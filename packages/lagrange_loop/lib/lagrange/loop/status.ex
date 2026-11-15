@@ -281,6 +281,7 @@ defmodule Lagrange.Loop.Status do
       overflows: Enum.map(overflows, & &1.data),
       arms: arms(closed, sessions),
       skipped: skipped(events),
+      crashes: for(e <- events, e.kind == "crashed", into: %{}, do: {e.loop_id, e.data["class"]}),
       outcomes: outcome_counts(overflows, closed)
     }
     |> rules()
@@ -538,6 +539,16 @@ defmodule Lagrange.Loop.Status do
   defp skipped_lines(skipped),
     do: ["", "Skipped:" | Enum.map(skipped, &"  #{&1.change} #{&1.task}: #{&1.reason}")]
 
+  # `coding-loop/FR-326`: a crashed loop's outcome carries its class.
+  defp outcome(%{outcome: :failed, id: id}, m) do
+    case Map.get(m, :crashes, %{})[id] do
+      "platform" -> "failed (platform crash)"
+      _ -> "failed"
+    end
+  end
+
+  defp outcome(loop, _m), do: loop.outcome || "running"
+
   @doc "The report's text."
   @spec format([struct()], [struct()], map()) :: String.t()
   def format(loops, runs, m) do
@@ -547,7 +558,7 @@ defmodule Lagrange.Loop.Status do
       ["Runs:"] ++
         Enum.flat_map(loops, fn loop ->
           [
-            "  loop #{short(loop.id)} #{Enum.join(loop.changes, ", ")}: #{loop.outcome || "running"}"
+            "  loop #{short(loop.id)} #{Enum.join(loop.changes, ", ")}: #{outcome(loop, m)}"
           ] ++
             for run <- runs, run.loop_id == loop.id do
               ask = if run.ask, do: " - #{run.ask}", else: ""

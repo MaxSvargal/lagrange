@@ -2,10 +2,13 @@ defmodule Lagrange.Loop.PlatformCrashTest do
   # protects: coding-loop/FR-324 a crash records its class, platform when
   # the platform's own code ended the run and change otherwise;
   # coding-loop/FR-325 a platform crash starts again on new code or after a
-  # doubling backoff.
+  # doubling backoff; coding-loop/FR-326 past the limit it asks a person
+  # once and status shows the class.
   use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Crashes
+  alias Lagrange.Loop.Inbox
+  alias Lagrange.Loop.Status
   alias Lagrange.Loop.Store.Loop
   alias Lagrange.Loop.Watch
   alias Lagrange.Loop.Worktree
@@ -170,5 +173,34 @@ defmodule Lagrange.Loop.PlatformCrashTest do
     decision = tick(root, identity: "A", now: later(loop, 3))
     assert {"d", reason} = List.keyfind(decision.waiting, "d", 0)
     assert reason =~ "c, whose loop #{String.slice(loop.id, 0, 8)} ended in a platform crash"
+  end
+
+  @tag scenario: "coding-loop/FR-326/S1"
+  test "the third platform crash asks a person once and status shows the class", %{dir: dir} do
+    log = Path.join(dir, "on_wait.log")
+    root = repo!(dir, @one, config: "[on_wait: \"cat >> #{log}; echo >> #{log}\"]")
+    loops = for _ <- 1..3, do: crash!(root, &boom/4, "A")
+    run = String.slice(List.last(loops).id, 0, 8)
+
+    assert tick(root).start == []
+    assert tick(root).start == []
+    refute_received {:started, _, _, _}
+
+    notices =
+      log |> File.read!() |> String.split("\n", trim: true) |> Enum.map(&JSON.decode!/1)
+
+    assert [%{"change" => "c"}] = Enum.filter(notices, &(&1["kind"] == "crashed"))
+
+    assert [item] = Enum.filter(Inbox.items(root), &(&1.kind == "crashed"))
+    assert item.addressee == "person"
+    assert item.change == "c"
+    assert item.reason =~ "its last 3 loops ended in a platform crash"
+    assert item.reason =~ "KeyError"
+    assert item.reason =~ "mix lagrange.loop run c --from #{run}"
+
+    text = Status.report(root)
+
+    for loop <- loops,
+        do: assert(text =~ "loop #{String.slice(loop.id, 0, 8)} c: failed (platform crash)")
   end
 end

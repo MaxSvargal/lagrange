@@ -744,6 +744,8 @@ defmodule Lagrange.Loop.Watch do
 
   defp exhausted(root, exhausted, rows, config) do
     approved = for r <- rows, r.status == "approved", into: MapSet.new(), do: r.id
+    crashes = for {change, {:crashed, n, loop}} <- exhausted, into: %{}, do: {change, {n, loop}}
+    Crashes.alert(root, config, crashes, approved)
 
     keys =
       for {change, {n, loop}} <- exhausted, MapSet.member?(approved, change) do

@@ -162,8 +162,10 @@ defmodule Lagrange.Loop.Crashes do
   and the command that runs it by hand, and closes the other `crashed:`
   items (`coding-loop/FR-326`).
   """
-  @spec alert(Path.t(), keyword() | nil, map(), MapSet.t(), map()) :: :ok
-  def alert(root, config, exhausted, approved, crashed) do
+  @spec alert(Path.t(), keyword() | nil, map(), MapSet.t()) :: :ok
+  def alert(root, config, exhausted, approved) do
+    crashed = if exhausted == %{}, do: %{}, else: events(root)
+
     keys =
       for {change, {n, loop}} <- exhausted, MapSet.member?(approved, change) do
         key = "crashed:#{change}:#{loop.id}"
@@ -178,7 +180,7 @@ defmodule Lagrange.Loop.Crashes do
           change: change,
           key: key,
           reason:
-            "its loops ended in #{n} platform crashes; the watch no longer restarts it. " <>
+            "its last #{n} loops ended in a platform crash or orphaned; the watch no longer restarts it. " <>
               "The last error: #{first}. Run it by hand with mix lagrange.loop run #{change} --from #{run}",
           evidence: "mix lagrange.loop log #{run}"
         })

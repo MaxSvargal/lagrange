@@ -12,7 +12,7 @@
 
 ## 3. Ask and show
 
-- [ ] 3.1 Write `coding-loop/FR-326/S1` first in the same file; red while the third crash is silent. Then open the one item in `exhausted/4` and print the class in `Status`. Verify the test file and `status_test.exs`. {tokens: 35000}
+- [x] 3.1 Write `coding-loop/FR-326/S1` first in the same file; red while the third crash is silent. Then open the one item in `exhausted/4` and print the class in `Status`. Verify the test file and `status_test.exs`. {tokens: 35000}
   Fault-injection: the item is opened on every tick, and then `status` omits the class.
   Caught-by: `packages/lagrange_loop/test/lagrange/loop/platform_crash_test.exs`.
 
