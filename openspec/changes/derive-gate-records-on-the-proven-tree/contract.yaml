@@ -25,6 +25,9 @@ scenarios:
   - id: coding-loop/FR-389/S3
     test: test/gatehouse/pass_import_records_test.exs
     app: gatehouse
+  - id: coding-loop/FR-389/S4
+    test: test/loop_rehearsal_pending_test.exs
+    app: ops
   - id: coding-loop/FR-390/S1
     test: test/loop_rehearsal_own_changes_test.exs
     app: ops

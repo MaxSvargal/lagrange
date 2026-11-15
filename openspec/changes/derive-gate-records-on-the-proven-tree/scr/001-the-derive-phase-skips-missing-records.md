@@ -1,6 +1,6 @@
 # SCR-001: the derive phase rehearses stale records only, the step also rejects missing ones
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; widen `coding-loop/FR-389` and the `--stale` sentence of `coding-loop/FR-351` to the set `coding-loop/FR-266` already names, and add scenario S4 below.
 
@@ -68,8 +68,8 @@ Capabilities affected: coding-loop
 
 ## Downstream regeneration required
 
-- [ ] contract.yaml (`coding-loop/FR-389/S4`)
-- [ ] specs/coding-loop/spec.md (FR-389, FR-351 text)
+- [x] contract.yaml (`coding-loop/FR-389/S4`)
+- [x] specs/coding-loop/spec.md (FR-389, FR-351 text)
 - [x] test: `ops/test/loop_rehearsal_pending_test.exs`, `packages/lagrange_loop/test/lagrange/loop/rehearsal_pending_test.exs` (tagged `coding-loop/FR-266/S1` and `FR-389/S1` until S4 exists)
 
 ## Alternatives considered
@@ -82,6 +82,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator, under the owner's standing permission 13
+Date: 2026-11-16
+Rationale: the derive phase must select what the step rejects, or the proved tree can never pass it; one selection function keeps both sides equal.
