@@ -3,7 +3,7 @@ defmodule Lagrange.Loop.MetricsStewardTest do
   # the age of those still open, the minutes a red verdict stood with
   # nothing queued or running, and the share of runs no person or
   # orchestrator touched.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Repo, Status, Verdicts}
   alias Lagrange.Loop.Store.Event

@@ -2,7 +2,7 @@ defmodule Lagrange.Loop.MetricsWakesTest do
   # protects: coding-loop/FR-369 metrics counts the orchestrator's wakes and
   # their tokens per day, compares them per ISO week, and opens one item for
   # a week that did not fall until the policy's floor.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Inbox, Repo, Status}
   alias Lagrange.Loop.Steward.Wakes

@@ -2,8 +2,8 @@
 # database's columns within one second, before any scratch repository or coder turn, and names
 # the cause and `--on HOST` when one fails.
 defmodule Lagrange.Loop.RehearsePreflightTest do
-  # async: false, as S2 drops a column of `items` inside the test's own transaction.
-  use Lagrange.Loop.Case, async: false
+  # S2 drops a column of `items` inside the test's own sandbox transaction, so the drop rolls back with it.
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Rehearsal, Repo}
 
