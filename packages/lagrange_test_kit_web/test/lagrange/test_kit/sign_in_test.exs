@@ -55,4 +55,31 @@ defmodule Lagrange.TestKit.SignInTest do
       refute_received {:request, ^ref}
     end
   end
+
+  describe "testing/FR-1183/S2" do
+    @describetag scenario: "testing/FR-1183/S2"
+
+    @tag subject: "testing/FR-1183/S2"
+    test "a product's own sign-in function is called once with the conn and the member",
+         %{conn: conn} do
+      tenant = Tenancy.active_tenant(name: "acme")
+      {member, _password} = Accounts.confirmed_user()
+      Accounts.membership(member, tenant)
+
+      signed = SignIn.sign_in(conn, member, sign_in: {__MODULE__, :product_sign_in})
+
+      assert_received {:product_sign_in, ^member}
+      refute_received {:product_sign_in, _}
+      assert Plug.Conn.get_session(signed, "product_signed_in") == to_string(member.email)
+    end
+  end
+
+  @doc false
+  def product_sign_in(conn, member) do
+    send(self(), {:product_sign_in, member})
+
+    conn
+    |> Phoenix.ConnTest.init_test_session(%{})
+    |> Plug.Conn.put_session("product_signed_in", to_string(member.email))
+  end
 end

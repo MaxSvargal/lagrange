@@ -32,7 +32,9 @@ The web test kits of a Lagrange product, compiled under the test env only.
   session holds the member's token and tenant as a completed sign-in leaves
   them. Pass `tenant:` when the member belongs to several tenants; a member
   with none fails before any request. Do not post the sign-in form from a
-  LiveView test.
+  LiveView test. A product with its own sign-in names it once in
+  `config :lagrange_test_kit_web, sign_in: {Module, :function}` (or passes
+  `sign_in:` to the call); the helper then calls `function.(conn, member)`.
 - Configure the kits in the app's test config under
   `config :lagrange_test_kit_web, LagrangeWeb.Journey` and
   `LagrangeWeb.Surface.Test`; a missing endpoint or case fails at compile

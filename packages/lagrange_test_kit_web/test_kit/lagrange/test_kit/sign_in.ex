@@ -16,10 +16,20 @@ if Mix.env() == :test do
 
     @doc """
     `conn` with `member` signed in. Options: `tenant:`, the tenant to bind to when the
-    member belongs to several. Raises, naming the member, when it belongs to none.
+    member belongs to several; `sign_in:`, a `{Module, :function}` that signs the member in
+    instead (default: `config :lagrange_test_kit_web, sign_in: {Module, :function}`), called
+    once with the conn and the member. Raises, naming the member, when the member belongs to
+    no tenant.
     """
     @spec sign_in(Plug.Conn.t(), struct(), keyword()) :: Plug.Conn.t()
     def sign_in(conn, member, opts \\ []) do
+      case opts[:sign_in] || Application.get_env(:lagrange_test_kit_web, :sign_in) do
+        {module, function} -> apply(module, function, [conn, member])
+        nil -> platform_sign_in(conn, member, opts)
+      end
+    end
+
+    defp platform_sign_in(conn, member, opts) do
       tenant_id = opts[:tenant] || tenant!(member)
       {:ok, token, _claims} = AshAuthentication.Jwt.token_for_user(member)
 
