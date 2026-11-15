@@ -7,6 +7,11 @@ defmodule Mix.Tasks.Gatehouse.Reach do
 
       mix gatehouse.reach --compare   # each test and file in a node closure, not in the module closure
       mix gatehouse.reach --stats     # p10, p50, p90 and max of the own reach and the full closure
+
+  `--compare` prints the pairs the node graph adds over the files the module
+  graph scans, then counts the pairs that pass through a file the module
+  graph does not scan (a file evaluated as code is a leaf there) and names
+  each such file.
   """
   use Mix.Task
 
@@ -23,9 +28,18 @@ defmodule Mix.Tasks.Gatehouse.Reach do
 
     cond do
       "--compare" in args ->
-        pairs = ReachReport.compare(nodes, Closure.build(root, cache: cache))
-        for {test, file} <- pairs, do: Mix.shell().info("#{test}  #{file}")
-        Mix.shell().info("gatehouse.reach: #{length(pairs)} pair(s)")
+        report = ReachReport.compare(nodes, Closure.build(root, cache: cache))
+        for {test, file} <- report.pairs, do: Mix.shell().info("#{test}  #{file}")
+        Mix.shell().info("gatehouse.reach: #{length(report.pairs)} pair(s)")
+
+        if report.through > 0 do
+          Mix.shell().info(
+            "gatehouse.reach: #{report.through} more pair(s) through files " <>
+              "the module closure does not scan (tests crossing each):"
+          )
+
+          for {file, n} <- report.files, do: Mix.shell().info("  #{n}  #{file}")
+        end
 
       "--stats" in args ->
         for line <- ReachReport.stats(nodes), do: Mix.shell().info(line)

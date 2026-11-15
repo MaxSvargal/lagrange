@@ -3,16 +3,28 @@
 - [x] 1.1 Write `testing/FR-1296/S1` to `S11` first over fixture repositories in `packages/gatehouse/test/gatehouse/tests/reach_test.exs`, then add `Gatehouse.Tests.Reach` (`parse/2`, `graph/1`, `reach/2`) as design.md Decisions 1 to 4 describe. Done when `reach_test.exs` grades S1 to S11 green and `closure_test.exs` still passes. Oracle: a reach over module-level edges passes S2, S4, S5 and S6 and fails S1 and S3; a parser that keeps `@behaviour` as a user attribute fails S7; a literal followed as code fails S9; a literal that never reaches code fails S10.
   Verify: `cd packages/gatehouse && mix test test/gatehouse/tests/reach_test.exs test/gatehouse/tests/closure_test.exs test/gatehouse/tests/affected_test.exs` (35 passed)
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach.ex -- a remote call reached all of the module and all of a module was every node (module-level reach)
-  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:60 -- "a function of a reached module that the test cannot run" (and :94, "an attribute a reached function reads")
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:63 -- "a function of a reached module that the test cannot run" (and :97, "an attribute a reached function reads")
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach.ex -- `@behaviour` and the other reserved attributes parsed as user attributes
-  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:169 -- "a behaviour declared in a nested module"
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:172 -- "a behaviour declared in a nested module"
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach.ex -- every literal followed as code, whatever the naming code and the file's extension
-  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:210 -- "a file read as data is a leaf"
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:213 -- "a file read as data is a leaf"
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach.ex -- a literal in code that evaluates files reached the file as a leaf only
-  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:233 -- "a file the code evaluates"
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:236 -- "a file the code evaluates"
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach.ex -- a file that fails to parse scanned as empty, as the module closure does
-  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:255 -- "a file the parser cannot read"
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:333 -- "a file the parser cannot read"
 - [ ] 1.2 Give a module defined in two files its nodes per file, add `mix gatehouse.reach --compare`, which prints each test-and-file pair in a node closure and not in the module closure, and write `testing/FR-1296/S12` first, then add `mix gatehouse.reach --stats`. Done when `reach_test.exs` grades a two-file fixture and S12 green and `mix gatehouse.reach --compare` on this tree prints no pair (the prototype printed 7, all from duplicate modules). Oracle: merging the two files' nodes fails the fixture; an own reach that keeps the helper's reach fails S12.
+  Open: SCR-001 (accepted) makes an evaluated data file a leaf; SCR-002 (proposed) counts apart the pairs through files the module graph does not scan. On this tree `--compare` prints 0 pairs and 16463 through such files.
+  Verify: `cd packages/gatehouse && mix test test/gatehouse/tests/reach_test.exs test/gatehouse/tests/closure_test.exs test/gatehouse/tests/affected_test.exs`, then `mix gatehouse.reach --compare` at the root
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach.ex -- a local call reached the name in every file that defines the module
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:354 -- "a module defined in two files keeps its nodes per file"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach_report.ex -- the own reach was the full closure
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:382 -- "the own reach leaves out the helper and the globals"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach.ex -- every evaluated file followed as code (no data leaf, SCR-001)
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:281 -- "an evaluated file that defines no module and makes no call is data"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/closure.ex -- the app's `mix.exs` started the node reach as code
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:312 -- "the app's mix.exs is a leaf of the closure"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach_report.ex -- the comparison kept the edges out of files the module graph does not scan
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:257 -- "the comparison counts apart the pairs through a file evaluated as code"
 - [ ] 1.3 Compute every closure per strongly connected component with bit sets over files, memoized. Done when, on one host and one load, building the graph and every closure takes at most 1.5 times `Closure.build/1`, recorded in design.md Decision 7 as `MEASURED <date>` with the host and load. Needs a quiet machine.
   {no-behavior: a performance measurement; the result is graded by 1.1}
 

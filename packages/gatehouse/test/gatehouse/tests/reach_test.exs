@@ -254,26 +254,78 @@ defmodule Gatehouse.Tests.ReachTest do
     assert "lib/fx/b.ex" in closure
   end
 
-  test "an evaluated file whose own code evaluates nothing names files as data",
+  test "the comparison counts apart the pairs through a file evaluated as code",
        %{tmp_dir: root} do
     project!(root, %{
       "lib/fx/a.ex" => """
       defmodule Fx.A do
-        def f, do: Code.eval_file("support/settings.exs")
+        def f, do: Code.require_file("support/x.exs")
       end
       """,
-      "support/settings.exs" => ~s|[sources: ["lib/fx/e.ex"]]\n|,
-      "lib/fx/e.ex" => """
-      defmodule Fx.E do
-        def h, do: Fx.B.h()
+      "support/x.exs" => """
+      defmodule Fx.X do
+        def run, do: Fx.B.h()
       end
       """,
       "lib/fx/b.ex" => leaf("B"),
       @test => test_calling("Fx.A.f()")
     })
 
+    nodes = Closure.build(root, mode: :node, ports: %{})
+    modules = Closure.build(root, ports: %{})
+
+    assert ReachReport.compare(nodes, modules) ==
+             %{pairs: [], through: 1, files: [{"support/x.exs", 1}]}
+  end
+
+  test "an evaluated file that defines no module and makes no call is data", %{tmp_dir: root} do
+    project!(root, %{
+      "lib/fx/a.ex" => """
+      defmodule Fx.A do
+        def f, do: Code.eval_file("support/settings.exs")
+        def g, do: Code.eval_file("support/boot.exs")
+      end
+      """,
+      "support/settings.exs" => ~s|[sources: ["lib/fx/e.ex"], gates: Fx.C, rule: ~r/x/]\n|,
+      "support/boot.exs" => "Fx.E.h()\n",
+      "lib/fx/e.ex" => """
+      defmodule Fx.E do
+        def h, do: Fx.B.h()
+      end
+      """,
+      "lib/fx/b.ex" => leaf("B"),
+      "lib/fx/c.ex" => leaf("C"),
+      @test => test_calling("Fx.A.f()"),
+      "test/fx/g_test.exs" => String.replace(test_calling("Fx.A.g()"), "ATest", "GTest")
+    })
+
+    data = closure(root)
+    assert "support/settings.exs" in data
+    refute "lib/fx/e.ex" in data
+    refute "lib/fx/c.ex" in data
+
+    code = Closure.closure(root, "test/fx/g_test.exs", mode: :node, ports: %{})
+    assert "support/boot.exs" in code
+    assert "lib/fx/b.ex" in code
+  end
+
+  test "the app's mix.exs is a leaf of the closure", %{tmp_dir: root} do
+    project!(root, %{
+      "mix.exs" => """
+      defmodule Fx.MixProject do
+        use Mix.Project
+        def project, do: [app: :fx, docs: [main: Fx.B]]
+      end
+      """,
+      "lib/fx/a.ex" => leaf("A"),
+      "lib/fx/b.ex" => leaf("B"),
+      "lib/fx/c.ex" => ~s|defmodule Fx.C do\n  def load, do: Code.eval_file("mix.exs")\nend\n|,
+      @test => test_calling("Fx.A.h()")
+    })
+
     closure = closure(root)
-    assert "lib/fx/e.ex" in closure
+    assert "mix.exs" in closure
+    assert "lib/fx/a.ex" in closure
     refute "lib/fx/b.ex" in closure
   end
 

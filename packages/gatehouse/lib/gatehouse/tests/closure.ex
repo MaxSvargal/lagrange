@@ -20,7 +20,7 @@ defmodule Gatehouse.Tests.Closure do
   alias Gatehouse.Tests.Settings
 
   @scan 3
-  @reach_scan 2
+  @reach_scan 3
 
   defmodule Graph do
     @moduledoc "The reference graph of one tree, built once per invocation."
@@ -235,7 +235,7 @@ defmodule Gatehouse.Tests.Closure do
       graph.edges |> reach([test | local_globals(graph, test)]) |> with_globals(graph, test)
     else
       reach
-      |> Reach.reach(Enum.map([test | local_globals(graph, test)], &{:source, &1}))
+      |> Reach.reach(node_starts(graph, test))
       |> Reach.files()
       |> with_globals(graph, test)
     end
@@ -250,15 +250,53 @@ defmodule Gatehouse.Tests.Closure do
   defp with_globals(files, graph, test),
     do: MapSet.union(files, MapSet.new(graph.globals ++ local_globals(graph, test)))
 
+  # The test file and its app's helper as code; the app's `mix.exs` is a
+  # leaf, its bytes in the key (Decision 5).
+  defp node_starts(graph, test) do
+    helper = helper(graph.settings, test)
+    for path <- [test | local_globals(graph, test)], path in [test, helper], do: {:source, path}
+  end
+
+  @doc """
+  `%{test => closure_in(graph, test)}` for each of `tests`; over the node
+  graph every closure is computed in one pass (`Reach.files_from/2`).
+  """
+  def closures_in(%Graph{mode: :node, reach: reach} = graph, tests) do
+    {tree, walked} = Enum.split_with(tests, &(&1 in graph.tree))
+
+    starts = Map.new(walked, &{&1, node_starts(graph, &1)})
+
+    reach
+    |> Reach.files_from(starts)
+    |> Map.new(fn {test, files} -> {test, with_globals(files, graph, test)} end)
+    |> Map.merge(Map.new(tree, &{&1, closure_in(graph, &1)}))
+  end
+
+  def closures_in(%Graph{} = graph, tests) do
+    tests
+    |> Task.async_stream(&{&1, closure_in(graph, &1)}, timeout: :infinity)
+    |> Map.new(fn {:ok, pair} -> pair end)
+  end
+
   @doc "Each test's key, over the closure paths `keep` accepts."
   def keys_in(%Graph{root: root} = graph, tests, keep \\ fn _path -> true end) do
     chunk = max(div(length(tests), System.schedulers_online()), 1)
 
-    tests
+    # Over nodes every closure comes from one pass; over modules each
+    # chunk walks its own tests.
+    pairs =
+      if graph.mode == :node,
+        do: Enum.to_list(closures_in(graph, tests)),
+        else: Enum.map(tests, &{&1, nil})
+
+    pairs
     |> Enum.chunk_every(chunk)
     |> Task.async_stream(
-      fn tests ->
-        closures = Map.new(tests, &{&1, MapSet.filter(closure_in(graph, &1), keep)})
+      fn pairs ->
+        closures =
+          Map.new(pairs, fn {test, closure} ->
+            {test, MapSet.filter(closure || closure_in(graph, test), keep)}
+          end)
 
         missing =
           for {_test, closure} <- closures,

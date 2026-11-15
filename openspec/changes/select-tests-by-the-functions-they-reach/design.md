@@ -170,7 +170,11 @@ each protocol implementation for that module, and the module's
   `Code.compile_quoted` and their kin, `Mix.Task.run`, `System.cmd` with
   `mix`, `elixir`, `iex`, `elixirc` or a command that is not a literal)
   treats the files its literals name as code: they reach their top-level
-  code and all of their modules.
+  code and all of their modules. A named file that defines no module and
+  makes no call (a remote call, an `import` or a `use`, or a local call
+  other than the forms that build a value) is data, a leaf as in the
+  module closure (SCR-001): `.gatehouse.exs`, which names 44 modules and
+  59 paths, would otherwise widen every closure that reaches the settings.
 - A file the parser cannot read reaches, and is reached as, every node of
   that file, and `--explain` prints `unparsed: <path>`.
 - A test tagged `closure: :tree` keeps every source in its closure.

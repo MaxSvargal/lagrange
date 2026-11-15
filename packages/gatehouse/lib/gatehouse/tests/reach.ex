@@ -57,6 +57,8 @@ defmodule Gatehouse.Tests.Reach do
     :compile
   ]
   @sets [:names, :public, :attrs, :imports, :uses, :ximports, :xuses]
+  # The forms that build a value and call nothing.
+  @data [:{}, :%{}, :<<>>, :"::", :-, :+, :.., :..//, :<>, :++, :|, :fn, :->, :=]
 
   @doc """
   The scan of one source at `path`: each node's raw references, the modules
@@ -73,7 +75,8 @@ defmodule Gatehouse.Tests.Reach do
           refs: %{},
           mods: %{},
           impls: [],
-          evals: false
+          evals: false,
+          calls: false
         }
 
         {_env, st} = w(ast, %{module: nil, aliases: %{}, scope: []}, st)
@@ -84,7 +87,8 @@ defmodule Gatehouse.Tests.Reach do
           refs: st.refs,
           mods: st.mods,
           impls: st.impls,
-          evals: st.evals
+          evals: st.evals,
+          calls: st.calls
         }
 
       _ ->
@@ -117,7 +121,8 @@ defmodule Gatehouse.Tests.Reach do
       refs: %{top: values ++ literals},
       mods: modules,
       impls: [],
-      evals: true
+      evals: true,
+      calls: true
     }
   end
 
@@ -159,7 +164,9 @@ defmodule Gatehouse.Tests.Reach do
 
   defp code_edges(ctx) do
     for {path, scan} <- ctx.scans, {local, refs} <- scan.refs, reduce: %{} do
-      acc -> add(acc, {path, local}, Enum.flat_map(refs, &resolve(&1, owner(local), path, ctx)))
+      acc ->
+        out = refs |> Enum.uniq() |> Enum.flat_map(&resolve(&1, owner(local), path, ctx))
+        add(acc, {path, local}, out)
     end
   end
 
@@ -202,6 +209,99 @@ defmodule Gatehouse.Tests.Reach do
 
   @doc "The files that hold `nodes`."
   def files(nodes), do: nodes |> Enum.flat_map(&file_of/1) |> MapSet.new()
+
+  @doc """
+  The files each value of `starts` (`%{key => [node]}`) reaches, the starts
+  included, in one pass: `files(reach(graph, nodes))` for each key. Each
+  strongly connected component gets one bit set over the files, holding its
+  own files and those of every component it reaches.
+  """
+  def files_from(%__MODULE__{edges: edges}, starts) do
+    paths =
+      for {from, tos} <- edges,
+          node <- [from | tos],
+          path <- file_of(node),
+          uniq: true,
+          do: path
+
+    started = for {_key, nodes} <- starts, node <- nodes, path <- file_of(node), do: path
+    paths = Enum.sort(Enum.uniq(paths ++ started))
+    index = paths |> Enum.with_index() |> Map.new()
+    st = %{edges: edges, index: index, order: %{}, low: %{}, stack: [], next: 0, bits: %{}}
+
+    st =
+      for {_key, nodes} <- starts, node <- nodes, reduce: st do
+        st -> if is_map_key(st.order, node), do: st, else: connect(node, st)
+      end
+
+    paths = List.to_tuple(paths)
+
+    Map.new(starts, fn {key, nodes} ->
+      set = Enum.reduce(nodes, 0, &Bitwise.bor(&2, Map.fetch!(st.bits, &1)))
+      {key, decode(set, paths)}
+    end)
+  end
+
+  # Tarjan's walk: a component closes after every component it reaches, so
+  # the bit sets of its successors are known when it closes.
+  defp connect(v, st) do
+    n = st.next
+
+    st = %{
+      st
+      | order: Map.put(st.order, v, n),
+        low: Map.put(st.low, v, n),
+        stack: [v | st.stack],
+        next: n + 1
+    }
+
+    st =
+      st.edges
+      |> Map.get(v, [])
+      |> Enum.reduce(st, fn w, st ->
+        cond do
+          not is_map_key(st.order, w) ->
+            st = connect(w, st)
+            %{st | low: Map.update!(st.low, v, &min(&1, st.low[w]))}
+
+          not is_map_key(st.bits, w) ->
+            %{st | low: Map.update!(st.low, v, &min(&1, st.order[w]))}
+
+          true ->
+            st
+        end
+      end)
+
+    if st.low[v] == n, do: close(v, st), else: st
+  end
+
+  defp close(v, st) do
+    {members, [^v | rest]} = Enum.split_while(st.stack, &(&1 != v))
+    members = [v | members]
+    inside = MapSet.new(members)
+
+    set =
+      Enum.reduce(members, 0, fn m, acc ->
+        acc =
+          Enum.reduce(file_of(m), acc, &Bitwise.bor(&2, Bitwise.bsl(1, st.index[&1])))
+
+        for w <- Map.get(st.edges, m, []), not MapSet.member?(inside, w), reduce: acc do
+          acc -> Bitwise.bor(acc, st.bits[w])
+        end
+      end)
+
+    %{st | stack: rest, bits: Enum.reduce(members, st.bits, &Map.put(&2, &1, set))}
+  end
+
+  defp decode(set, paths) do
+    size = tuple_size(paths)
+
+    for <<(bit::1 <- <<set::size(size)>>)>>, reduce: {[], size - 1} do
+      {acc, i} -> {if(bit == 1, do: [elem(paths, i) | acc], else: acc), i - 1}
+    end
+    |> elem(0)
+    |> MapSet.new()
+  end
 
   @doc "The file a node lives in, or none for `{:all, module}`."
   def file_of({:source, path}), do: [path]
@@ -345,10 +445,10 @@ defmodule Gatehouse.Tests.Reach do
   end
 
   defp resolve({:lit, literal}, owner, path, ctx) do
-    code? = if owner, do: ctx.mods[owner].paths[path].evals, else: ctx.scans[path].evals
+    evaluates = if owner, do: ctx.mods[owner].paths[path].evals, else: ctx.scans[path].evals
 
     for file <- literal_files(ctx, path, literal) do
-      if code? and is_map_key(ctx.scans, file), do: {:source, file}, else: {file, :file}
+      if evaluates and code?(ctx.scans[file]), do: {:source, file}, else: {file, :file}
     end
   end
 
@@ -359,6 +459,12 @@ defmodule Gatehouse.Tests.Reach do
     |> Path.wildcard()
     |> Enum.map(&{Path.relative_to(&1, ctx.root), :file})
   end
+
+  # Whether code that evaluates the file of `scan` runs code: an evaluated
+  # file that defines no module and makes no call is data, a leaf as in the
+  # module closure, and its literals and module names are values (SCR-001).
+  defp code?(nil), do: false
+  defp code?(scan), do: scan.unparsed or scan.evals or scan.calls or scan.mods != %{}
 
   defp bodies(mod, m), do: for({path, _} <- mod.paths, do: {path, {:body, m}})
 
@@ -371,20 +477,34 @@ defmodule Gatehouse.Tests.Reach do
 
   defp prefixes(parts), do: for(l <- (length(parts) - 1)..2//-1, l >= 2, do: Enum.take(parts, l))
 
+  # The listed files `literal` names, relative to the file's directory first,
+  # then to the root. A listed file is a regular file, so the file system is
+  # asked only for a glob, or when an unlisted file near the code could
+  # shadow a listed one at the root.
   defp literal_files(ctx, path, literal) do
     dir = Path.dirname(Path.join(ctx.root, path))
+    [near, far] = [Path.expand(literal, dir), Path.expand(literal, ctx.root)]
 
-    [Path.expand(literal, dir), Path.expand(literal, ctx.root)]
-    |> Enum.map(&regular_files/1)
-    |> Enum.find([], &(&1 != []))
-    |> Enum.map(&Path.relative_to(&1, ctx.root))
-    |> Enum.filter(&MapSet.member?(ctx.listed, &1))
-  end
+    if String.contains?(literal, "*") do
+      [near, far]
+      |> Enum.find_value([], fn full ->
+        case full |> wildcard() |> Enum.filter(&File.regular?/1) do
+          [] -> nil
+          files -> files
+        end
+      end)
+      |> Enum.map(&Path.relative_to(&1, ctx.root))
+      |> Enum.filter(&MapSet.member?(ctx.listed, &1))
+    else
+      [rel_near, rel_far] = Enum.map([near, far], &Path.relative_to(&1, ctx.root))
 
-  defp regular_files(full) do
-    if String.contains?(full, "*"),
-      do: full |> wildcard() |> Enum.filter(&File.regular?/1),
-      else: Enum.filter([full], &File.regular?/1)
+      cond do
+        MapSet.member?(ctx.listed, rel_near) -> [rel_near]
+        near == far or not MapSet.member?(ctx.listed, rel_far) -> []
+        File.regular?(near) -> []
+        true -> [rel_far]
+      end
+    end
   end
 
   defp wildcard(pattern) do
@@ -395,11 +515,11 @@ defmodule Gatehouse.Tests.Reach do
 
   # Files that evaluating code names are code: parse each listed `.ex` or
   # `.exs` one the scans lack, until none is left.
-  defp with_evaluated(root, scans, listed) do
+  defp with_evaluated(root, scans, listed, fresh \\ nil) do
     ctx = %{root: Path.expand(root), listed: listed}
 
     missing =
-      for {path, scan} <- scans,
+      for {path, scan} <- fresh || scans,
           {local, refs} <- scan.refs,
           evaluates?(scan, local),
           {:lit, literal} <- refs,
@@ -419,7 +539,7 @@ defmodule Gatehouse.Tests.Reach do
             {file, file |> then(&File.read!(Path.join(root, &1))) |> parse(file)}
           end)
 
-        with_evaluated(root, Map.merge(scans, parsed), listed)
+        with_evaluated(root, Map.merge(scans, parsed), listed, parsed)
     end
   end
 
@@ -673,6 +793,8 @@ defmodule Gatehouse.Tests.Reach do
        do: {env, ref(st, {:local, name})}
 
   defp w({{:., _, [target, fname]}, _, args}, env, st) when is_atom(fname) do
+    st = %{st | calls: true}
+
     st =
       cond do
         not evals?(target, fname, args) -> st
@@ -708,6 +830,8 @@ defmodule Gatehouse.Tests.Reach do
   end
 
   defp w({name, _, args}, env, st) when is_atom(name) and is_list(args) do
+    call? = name not in @data and not String.starts_with?(Atom.to_string(name), "sigil_")
+    st = if call?, do: %{st | calls: true}, else: st
     w(args, env, ref(st, {:local, name}))
   end
 
@@ -748,7 +872,7 @@ defmodule Gatehouse.Tests.Reach do
   defp directive(st, d, _full, %{module: nil}) when d in [:alias, :require], do: st
 
   defp directive(st, d, full, %{module: nil}) when d in [:import, :use],
-    do: ref(st, {:value, full})
+    do: ref(%{st | calls: true}, {:value, full})
 
   defp directive(st, d, _full, _env) when d in [:alias, :require], do: st
 

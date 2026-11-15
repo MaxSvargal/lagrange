@@ -298,6 +298,7 @@ fun Gatehouse.Tests.Closure.build/2
 fun Gatehouse.Tests.Closure.closure/2
 fun Gatehouse.Tests.Closure.closure/3
 fun Gatehouse.Tests.Closure.closure_in/2
+fun Gatehouse.Tests.Closure.closures_in/2
 fun Gatehouse.Tests.Closure.defined/1
 fun Gatehouse.Tests.Closure.defs/2
 fun Gatehouse.Tests.Closure.files/1
@@ -335,6 +336,7 @@ fun Gatehouse.Tests.Lanes.table/0
 fun Gatehouse.Tests.Lanes.table/1
 fun Gatehouse.Tests.Reach.file_of/1
 fun Gatehouse.Tests.Reach.files/1
+fun Gatehouse.Tests.Reach.files_from/2
 fun Gatehouse.Tests.Reach.graph/1
 fun Gatehouse.Tests.Reach.names/1
 fun Gatehouse.Tests.Reach.parse/2
