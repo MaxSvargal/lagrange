@@ -116,23 +116,25 @@ defmodule Lagrange.Loop.Crashes do
   first, refused ones aside) all ended orphaned or in a platform crash, at
   least one of them a crash (`crashed`, by loop id): `:start`, `{:wait,
   reason, blocker}` or `{:exhausted, count, newest}`. `identity` is the
-  code identity the watch reads now.
+  code identity the watch reads now, or a function that reads it. The limit
+  counts every one of `loops`, so orphanings and platform crashes together
+  stay under it (`coding-loop/FR-346`); the backoff doubles per platform
+  crash.
   """
-  @spec decide([struct()], map(), String.t(), DateTime.t()) ::
+  @spec decide([struct()], map(), String.t() | (-> String.t()), DateTime.t()) ::
           :start | {:wait, String.t(), String.t()} | {:exhausted, pos_integer(), struct()}
   def decide([newest | _] = loops, crashed, identity, now) do
-    platform = Enum.filter(loops, &platform?(crashed[&1.id]))
-    n = length(platform)
+    n = Enum.count(loops, &platform?(crashed[&1.id]))
     event = crashed[newest.id]
 
     cond do
-      n >= @limit ->
-        {:exhausted, n, hd(platform)}
+      length(loops) >= @limit ->
+        {:exhausted, length(loops), newest}
 
       not platform?(event) ->
         :start
 
-      event.data["identity"] not in [nil, identity] ->
+      event.data["identity"] not in [nil, read(identity)] ->
         :start
 
       DateTime.compare(now, next(event, n)) != :lt ->
@@ -150,6 +152,9 @@ defmodule Lagrange.Loop.Crashes do
   end
 
   defp next(event, n), do: DateTime.add(event.inserted_at, backoff(n))
+
+  defp read(identity) when is_function(identity, 0), do: identity.()
+  defp read(identity), do: identity
 
   @doc """
   Keeps one person item for each approved change of `exhausted` (`change

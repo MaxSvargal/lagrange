@@ -6,7 +6,7 @@
 
 ## 2. Restart
 
-- [ ] 2.1 Write `coding-loop/FR-325/S1` and `S2` first in the same file; red while `ran/3` counts every `failed` loop as finished. Then skip a platform crash that may restart, with the identity and backoff rule and the limit of 3, and resume from its branch. Verify the test file, `watch_unit_test.exs` and the `coding-loop/FR-015` tests. {tokens: 50000}
+- [x] 2.1 Write `coding-loop/FR-325/S1` and `S2` first in the same file; red while `ran/3` counts every `failed` loop as finished. Then skip a platform crash that may restart, with the identity and backoff rule and the limit of 3, and resume from its branch. Verify the test file, `watch_unit_test.exs` and the `coding-loop/FR-015` tests. {tokens: 50000}
   Fault-injection: the identity comparison is removed, and then the backoff doubles never.
   Caught-by: `packages/lagrange_loop/test/lagrange/loop/platform_crash_test.exs`.
 

@@ -112,7 +112,13 @@ defmodule Lagrange.Loop.Watch do
 
     host = if opts[:start] == :unit, do: path(opts)
     if host, do: own_kills(root, config, host, Keyword.get_lazy(opts, :unit, &own_unit/0))
-    {ran, resume, exhausted, ended} = ran(root, config[:health][:unit_retries])
+
+    crash = %{
+      now: opts[:now] || DateTime.utc_now(),
+      identity: fn -> Keyword.get_lazy(opts, :identity, &Crashes.identity/0) end
+    }
+
+    {ran, resume, exhausted, ended} = ran(root, config[:health][:unit_retries], crash)
     exhausted(root, exhausted, rows, config)
     refusals = Refusals.held(root, commit, opts[:now] || DateTime.utc_now())
     Refusals.alert(root, config, refusals)
@@ -221,12 +227,8 @@ defmodule Lagrange.Loop.Watch do
     {ready, blocked} = Enum.split_with(approved, &(&1.open == [] and &1.dangling == []))
 
     waiting =
-      for(
-        r <- ran,
-        {loop, outcome, at} <- [ended[r.id]],
-        do:
-          {r.id, "its loop #{loop} ended #{outcome} at #{at}; the watch does not start it again"}
-      ) ++ for(r <- blocked, do: {r.id, dependency_reason(r, by_id, ended)})
+      Enum.flat_map(ran, &ran_reason(&1.id, ended[&1.id])) ++
+        for(r <- blocked, do: {r.id, dependency_reason(r, by_id, ended)})
 
     {starts, waiting, _held} =
       Enum.reduce(ready, {[], waiting, held}, fn r, {starts, waiting, held} ->
@@ -351,6 +353,15 @@ defmodule Lagrange.Loop.Watch do
 
   defp holder(changes), do: Enum.join(changes, "+") <> "'s loop"
 
+  # The wait line of a change the tick does not start for its finished loop:
+  # a hold with its own line (`coding-loop/FR-325`), or the loop's outcome.
+  defp ran_reason(id, {:wait, line, _blocker}), do: [{id, line}]
+
+  defp ran_reason(id, {loop, outcome, at}),
+    do: [{id, "its loop #{loop} ended #{outcome} at #{at}; the watch does not start it again"}]
+
+  defp ran_reason(_id, nil), do: []
+
   defp dependency_reason(r, by_id, ended),
     do: "waiting on " <> blockers(r, by_id, ended, MapSet.new([r.id]))
 
@@ -368,6 +379,10 @@ defmodule Lagrange.Loop.Watch do
 
       r.status in [nil, "draft"] ->
         "#{id}, a draft"
+
+      match?({:wait, _, _}, ended[id]) ->
+        {:wait, _line, blocker} = ended[id]
+        "#{id}, #{blocker}"
 
       ended[id] ->
         {loop, outcome, _at} = ended[id]
@@ -622,7 +637,11 @@ defmodule Lagrange.Loop.Watch do
   # `@orphan_limit` times; `resume`, the branch of the newest such loop by change;
   # `exhausted`, the changes orphaned that often, with the newest loop; `ended`, the
   # changes in `ran` whose newest loop ended failed or stalled, as `{run, outcome, at}`.
-  defp ran(root, unit_retries) do
+  # `coding-loop/FR-015`, `coding-loop/FR-325`: a change is finished for the tick
+  # unless every finished code loop of it (refused ones aside) was orphaned or
+  # ended in a platform crash that may start again; `crash` holds the tick's time
+  # and a reader of the code identity.
+  defp ran(root, unit_retries, crash) do
     loops =
       Loop
       |> Ash.Query.for_read(:in_repo, %{repo_root: root})
@@ -636,28 +655,55 @@ defmodule Lagrange.Loop.Watch do
       |> Ash.read!()
       |> MapSet.new(& &1.loop_id)
 
+    crashed = Crashes.events(root)
+
+    platform =
+      for l <- loops,
+          l.outcome == :failed,
+          Crashes.platform?(crashed[l.id]),
+          into: MapSet.new(),
+          do: l.id
+
+    resumable = MapSet.union(orphaned, platform)
+
     by_change =
       for l <- loops,
           c <- l.changes,
           reduce: %{},
           do: (acc -> Map.update(acc, c, [l], &(&1 ++ [l])))
 
-    {ran, resume, exhausted} =
-      Enum.reduce(by_change, {MapSet.new(), %{}, %{}}, fn {change, [newest | _] = ls},
-                                                          {ran, resume, exhausted} ->
+    {ran, resume, exhausted, waits} =
+      Enum.reduce(by_change, {MapSet.new(), %{}, %{}, %{}}, fn {change, [newest | _] = ls},
+                                                               {ran, resume, exhausted, waits} ->
         cond do
-          not Enum.all?(ls, &MapSet.member?(orphaned, &1.id)) ->
-            {MapSet.put(ran, change), resume, exhausted}
+          not Enum.all?(ls, &MapSet.member?(resumable, &1.id)) ->
+            {MapSet.put(ran, change), resume, exhausted, waits}
 
-          length(ls) >= orphan_limit(newest, unit_retries) ->
-            {MapSet.put(ran, change), resume, Map.put(exhausted, change, {length(ls), newest})}
+          not Enum.any?(ls, &MapSet.member?(platform, &1.id)) and
+              length(ls) >= orphan_limit(newest, unit_retries) ->
+            {MapSet.put(ran, change), resume, Map.put(exhausted, change, {length(ls), newest}),
+             waits}
+
+          not Enum.any?(ls, &MapSet.member?(platform, &1.id)) ->
+            {ran, resume_from(root, resume, change, ls), exhausted, waits}
 
           true ->
-            {ran, resume_from(root, resume, change, ls), exhausted}
+            case Crashes.decide(ls, crashed, crash.identity, crash.now) do
+              :start ->
+                {ran, resume_from(root, resume, change, ls), exhausted, waits}
+
+              {:wait, line, blocker} ->
+                {MapSet.put(ran, change), resume, exhausted,
+                 Map.put(waits, change, {:wait, line, blocker})}
+
+              {:exhausted, n, loop} ->
+                {MapSet.put(ran, change), resume, Map.put(exhausted, change, {:crashed, n, loop}),
+                 waits}
+            end
         end
       end)
 
-    {ran, resume, exhausted, ended(root, ran, by_change)}
+    {ran, resume, exhausted, Map.merge(ended(root, ran, by_change), waits)}
   end
 
   defp ended(root, ran, by_change) do

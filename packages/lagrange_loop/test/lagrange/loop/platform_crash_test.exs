@@ -1,11 +1,14 @@
 defmodule Lagrange.Loop.PlatformCrashTest do
   # protects: coding-loop/FR-324 a crash records its class, platform when
-  # the platform's own code ended the run and change otherwise.
+  # the platform's own code ended the run and change otherwise;
+  # coding-loop/FR-325 a platform crash starts again on new code or after a
+  # doubling backoff.
   use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Crashes
   alias Lagrange.Loop.Store.Loop
   alias Lagrange.Loop.Watch
+  alias Lagrange.Loop.Worktree
 
   @one %{"c" => planned("status: approved\n", %{tasks: tasks(["1.1 First", "1.2 Second"])})}
 
@@ -84,5 +87,88 @@ defmodule Lagrange.Loop.PlatformCrashTest do
     assert Crashes.unit_class("oom-kill") == "platform"
     assert Crashes.unit_class("signal") == "platform"
     assert Crashes.unit_class("exit-code") == nil
+  end
+
+  defp boom(_, _, _, _) do
+    reraise %KeyError{key: :proofs, term: %{}}, [{Lagrange.Loop.Preflight, :shared, 2, []}]
+  end
+
+  defp branch!(root, loop) do
+    branch = Worktree.branch("c", String.slice(loop.id, 0, 8))
+    wt = Path.join(Path.dirname(root), "old-" <> String.slice(loop.id, 0, 8))
+    git!(root, ["worktree", "add", "-q", "-b", branch, wt, "main"])
+    path = "openspec/changes/c/tasks.md"
+
+    File.write!(
+      Path.join(wt, path),
+      String.replace(File.read!(Path.join(wt, path)), "- [ ] 1.1", "- [x] 1.1")
+    )
+
+    write!(wt, "lib/a.ex", "a")
+    git!(wt, ["add", "-A"])
+    git!(wt, ["commit", "-q", "-m", "c 1.1: First"])
+    branch
+  end
+
+  defp later(loop, minutes),
+    do: DateTime.add(crashed(loop).inserted_at, minutes * 60)
+
+  @tag scenario: "coding-loop/FR-325/S1"
+  test "changed code starts a platform crash again from its branch", %{dir: dir} do
+    root = repo!(dir, @one)
+    loop = crash!(root, &boom/4, "A")
+    branch = branch!(root, loop)
+
+    assert tick(root, identity: "A", now: later(loop, 1)).start == []
+    refute_received {:started, _, _, _}
+
+    assert tick(root, identity: "B", now: later(loop, 1)).start == [["c"]]
+    assert_received {:started, "code", ["c"], opts}
+    assert opts[:from] == %{"c" => branch}
+    refute opts[:loop].id == loop.id
+  end
+
+  @tag scenario: "coding-loop/FR-325/S2"
+  test "the same code waits for the backoff, then starts", %{dir: dir} do
+    root = repo!(dir, @one)
+    loop = crash!(root, &boom/4, "A")
+    run = String.slice(loop.id, 0, 8)
+
+    decision = tick(root, identity: "A", now: later(loop, 3))
+    assert decision.start == []
+    assert [{"c", reason}] = decision.waiting
+    assert reason =~ "its loop #{run} ended in a platform crash at "
+    next = later(loop, 10) |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+    assert reason =~ "the watch starts it again at #{next}"
+    refute_received {:started, _, _, _}
+
+    assert tick(root, identity: "A", now: later(loop, 11)).start == [["c"]]
+  end
+
+  @tag scenario: "coding-loop/FR-325/S2"
+  test "the backoff doubles for each earlier platform crash", %{dir: dir} do
+    root = repo!(dir, @one)
+    first = crash!(root, &boom/4, "A")
+    assert tick(root, identity: "A", now: later(first, 11)).start == [["c"]]
+    assert_received {:started, "code", ["c"], opts}
+    second = opts[:loop]
+    Watch.run_started(root, second.id, runner: &boom/4, identity: "A")
+
+    assert tick(root, identity: "A", now: later(second, 11)).start == []
+    assert tick(root, identity: "A", now: later(second, 21)).start == [["c"]]
+  end
+
+  @tag scenario: "coding-loop/FR-325/S2"
+  test "a dependant names the platform crash it waits on", %{dir: dir} do
+    root =
+      repo!(dir, %{
+        "c" => planned("status: approved\n", %{tasks: tasks(["1.1 First"])}),
+        "d" => planned("status: approved\ndepends_on: [c]\n", %{tasks: tasks(["1.1 First"])})
+      })
+
+    loop = crash!(root, &boom/4, "A")
+    decision = tick(root, identity: "A", now: later(loop, 3))
+    assert {"d", reason} = List.keyfind(decision.waiting, "d", 0)
+    assert reason =~ "c, whose loop #{String.slice(loop.id, 0, 8)} ended in a platform crash"
   end
 end
