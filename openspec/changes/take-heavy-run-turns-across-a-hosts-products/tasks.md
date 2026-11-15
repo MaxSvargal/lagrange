@@ -6,8 +6,8 @@
 
 ## 2. The host
 
-- [ ] 2.1 After 1.1, write the bound into the `loop_host` role's tenant environment and `prepush` units, and wrap a product's script push gate in `mix gatehouse.heavy --` (design D3), with the role's Molecule scenario asserting the variable in the unit. Verify the scenario and `mix host.converge --check` on staging. {no-behavior: role configuration graded by its scenario}
-- [ ] 2.2 Start the RESHER and Lagrange `prepush` together on the loop host twice and record the wall-clock and the timeout count under this task with `MEASURED <date>`. {no-behavior: a measurement}
+- [ ] 2.1 {person: person/001-converge-the-host-bound-on-the-loop-host.md} After 1.1, write the bound into the `loop_host` role's tenant environment and `prepush` units, and wrap a product's script push gate in `mix gatehouse.heavy --` (design D3), with the role's Molecule scenario asserting the variable in the unit. Verify the scenario and `mix host.converge --check` on staging. {no-behavior: role configuration graded by its scenario}
+- [ ] 2.2 {person: person/002-measure-two-products-prepush-together.md} Start the RESHER and Lagrange `prepush` together on the loop host twice and record the wall-clock and the timeout count under this task with `MEASURED <date>`. {no-behavior: a measurement}
 
 ## 3. Gates
 
