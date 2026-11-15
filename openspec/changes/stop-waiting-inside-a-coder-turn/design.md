@@ -68,16 +68,23 @@ The settings layer gains one `PreToolUse` entry on `Bash` that runs
 `$LAGRANGE_LOOP_TURN_HOOK`, set by `Agent.Cli` beside `LAGRANGE_LOOP_SOFT`, so
 the settings JSON stays a constant (`coding-loop/FR-033`). The script reads
 `tool_input.command` and `tool_input.run_in_background` with `jq` and refuses
-(exit 2, the reason on stderr) when:
+(exit 2, the reason on stderr) when a rule of
+`packages/lagrange_loop/priv/hooks/turn-waits.rules` matches. The rules file
+holds one rule per line, its name, its extended regex and its reason, and is
+the one source the script and `Lagrange.Loop.TurnWaits` (D7) both read, so the
+refusal and the count of polls that got through cannot drift apart.
 
-| Rule | Matches | Message points to |
+Each reason is one line, `turn-waits: RULE refused. Instead: ALTERNATIVE`,
+because the coder reads it inside the same turn and acts on it at once:
+
+| Rule | Matches | Instead |
 | --- | --- | --- |
-| `gate` | a `mix precommit`, `mix prepush` or `mix gatehouse.run` command word | `mix gatehouse.affected --since HEAD`; the runner runs the gate after the turn |
-| `sleep` | `sleep` as a command word | running the command in the foreground with an explicit `timeout`; for a heavy-run queue run, `mix gatehouse.heavy wait ID` |
-| `until` | an `until ...; do` loop | the same |
-| `while-true` | `while true`, `while :` | the same |
-| `follow` | `tail -f`, `tail -F`, `--follow` | the same |
-| `background` | `run_in_background: true` | the same; a job the turn needs runs in the foreground |
+| `gate` | a `mix precommit`, `mix prepush` or `mix gatehouse.run` command word | run `mix gatehouse.affected --since HEAD` and end the turn; the runner's gate runs after it |
+| `sleep` | `sleep` as a command word | run the command you are waiting on in the foreground with `timeout` up to 3600000; for a heavy-run queue run, `mix gatehouse.heavy wait ID` |
+| `until` | an `until ...; do` loop | the same as `sleep` |
+| `while-true` | `while true`, `while :` | the same as `sleep` |
+| `follow` | `tail -f`, `tail -F`, `--follow` | run the command in the foreground and read its output, or `tail -n 40` a finished log |
+| `background` | `run_in_background: true` | run it in the foreground with `timeout` up to 3600000, or leave the full proof to the runner's gate after the turn |
 
 A command word is matched at the start of the command or after `;`, `&&`,
 `||`, `|`, `(`, `do`, `then` or `else`, so `grep sleep file` and
@@ -134,6 +141,72 @@ A figure over its target is marked `!`. `--json` gives each as a number, or
 `null` when the day holds no event with it. The targets are module attributes:
 a ratchet over them is the weekly report's business, not this change's.
 
+### D6. The tool-use part of the prompt says what to do, why, and shows it
+
+The last sentence of `@system` (`prompt.ex:20`, "Batch independent tool calls
+in one message, and wait for a backgrounded job's completion notice rather
+than polling") gives way to three tagged blocks, in the style of Anthropic's
+prompting guidance: positive instructions, one reason clause each, and one
+short good and bad example. The reasons are the two costs the measurement
+shows: every model call re-reads the session's cached prefix (82k tokens per
+message), and a waiting turn holds one of the host's turn slots.
+
+```text
+<use_parallel_tool_calls>
+When calls do not depend on each other, make them all in one message: each message re-reads the cached prefix, so one message with three calls costs one round trip and three messages cost three.
+Good: one message holding Read lib/a.ex, Read lib/b.ex and Grep "def run" lib/
+Bad: a message with Read lib/a.ex, then a message with Read lib/b.ex, then a message with the Grep
+</use_parallel_tool_calls>
+<finish_the_turn>
+After your edits run `mix format` and `mix gatehouse.affected --since HEAD` in the foreground, fix what fails, and end the turn with the closing note: the runner runs the full gate after the turn and sends its findings as your next prompt.
+Good: mix gatehouse.affected --since HEAD; 2 failures; fix; rerun; closing note
+Bad: mix precommit; sleep 60; read its log; closing note
+</finish_the_turn>
+<long_jobs>
+Run each command you need in the foreground with an explicit `timeout`, and leave the full proof to the runner's gate: a turn that waits on a job holds its turn slot without working. For a run of the heavy-run queue, block on it with `mix gatehouse.heavy wait ID`.
+Good: Bash `mix test test/a_test.exs` with timeout 600000
+Bad: Bash `mix test` with run_in_background, then `until grep -q "^exit " log; do sleep 5; done`
+</long_jobs>
+```
+
+The blocks sit in the system prompt, which is constant per role, so they are
+part of the cached prefix and cost no tokens per turn after the first. The
+loop branch of `lagrange-lane-protocol` (the Harness lines lane
+`fewer-tool-calls` wrote, `SKILL.md:99`, `:100`, `:107`) gets the same three
+rules and the same examples, so the skill and the prompt teach one thing.
+
+A golden test renders `Prompt.system/0` and compares it with
+`packages/lagrange_loop/test/fixtures/loop/prompts/coder_system.txt`, and
+asserts that each of the three blocks holds one `Good:` and one `Bad:` line
+and is 3 to 6 lines long between its tags; a skill eval checks the skill gives
+the same answer.
+
+### D7. Adherence per turn, per change, and a miss that lasts a week
+
+`Lagrange.Loop.TurnWaits` reads the rules file of D2 and gives
+`Stream.figures/2` two more figures per turn:
+
+- `refused_waits`: tool results whose text starts with `turn-waits:`;
+- `polls`: Bash calls whose command matches a wait rule (`sleep`, `until`,
+  `while-true`, `follow`) and whose result is not a refusal: the polls that got
+  through, under `turn_waits: :allow` or a form the rule missed.
+
+Both go into the `turn` event and the `loop_turn` envelope beside D4's.
+`mix lagrange.loop metrics --by-change` prints one row per change over the
+window: turns, `tools/msg`, `wait`, `refused_waits`, `polls`, each target miss
+marked `!`.
+
+Once per UTC day the loop's watch pass reads the last 7 days of `turn` events.
+When each of the 7 days holds turns and its `tools/msg` is under 1.4, it opens
+one inbox item, `kind: "question"`, `addressee: "orchestrator"`, key
+`prompt-adherence:tools-per-message`, whose reason gives the 7 figures and
+asks for a revision of the D6 blocks. The key keeps it to one open item; the
+person is never the addressee.
+
+The weekly ratchet follows the data: after a week, the tool-wait share and
+tools per message become rows of the weekly report's targets file
+(`verification/FR-1134`) so `mix gatehouse.metrics --write` can tighten them.
+
 ## Reuse record
 
 - The runner's check, its findings and the repair prompt are reused unchanged.
@@ -153,6 +226,12 @@ a ratchet over them is the weekly report's business, not this change's.
   `:allow` setting).
 - `coding-loop/FR-482`: `packages/lagrange_loop/test/lagrange/loop/stream_cost_test.exs`
   over a recorded stream fixture, and `loop_metrics_test.exs` for the columns.
+- `coding-loop/FR-483`: `coder_prompt_test.exs` against the golden file
+  `test/fixtures/loop/prompts/coder_system.txt`.
+- `coding-loop/FR-484`: `stream_cost_test.exs` for the two counts,
+  `loop_metrics_test.exs` for `--by-change`, and
+  `packages/lagrange_loop/test/lagrange/loop/prompt_adherence_test.exs` for the
+  inbox item with injected events and clock.
 
 ## Risks
 
@@ -169,6 +248,7 @@ a ratchet over them is the weekly report's business, not this change's.
 
 ## Open Questions
 
-- Should a refused call also write a friction row (`verification/FR-1106`), so
-  the weekly report counts how often the coder reaches for a wait? Pick: yes,
-  in a later change once a week of refusals shows the volume.
+None. Decided with the owner on 2026-11-16: a friction row per refusal
+(`verification/FR-1106`) comes in a later change, once a week of
+`refused_waits` shows the volume; `turn_waits: :allow` is the only escape
+hatch; the weekly ratchet is added after the first week of data (task 4.2).

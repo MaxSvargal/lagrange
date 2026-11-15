@@ -52,12 +52,22 @@ runner repeats.
   `lagrange-lane-protocol` say so; the loop's settings layer refuses
   `mix precommit` and `mix prepush` in a coder turn and names the command to
   run instead.
-- **The loop's settings layer refuses waiting shells** (`coding-loop/FR-481`).
-  A `PreToolUse` rule on Bash refuses a `sleep`, an `until` loop, a
-  `while true` loop, a `tail -f` and a call with `run_in_background`, each with
-  a message that says to run the command in the foreground with an explicit
-  `timeout`, or, for a run of the heavy-run queue, to block on it with
-  `mix gatehouse.heavy wait ID`. Monitor leaves the coder's tools. A job the harness backgrounded on
+- **The coder's prompt teaches the three rules by example** (`coding-loop/FR-483`).
+  The tool-use part of the system prompt and the loop branch of
+  `lagrange-lane-protocol` are rewritten in current Anthropic prompting
+  practice: each rule says what to do, gives its reason in one clause (a turn
+  is billed per call on the cached prefix; waiting holds a turn slot) and
+  shows one good and one bad example of 3 to 6 lines. Parallel calls get their
+  own `<use_parallel_tool_calls>` block. A golden test keeps the rendered
+  prompt and its examples.
+- **The loop's settings layer refuses waiting shells, and each refusal teaches**
+  (`coding-loop/FR-481`). A `PreToolUse` rule on Bash refuses a `sleep`, an
+  `until` loop, a `while true` loop, a `tail -f` and a call with
+  `run_in_background`. Each refusal is one line that names the allowed
+  alternative: the foreground command with an explicit `timeout`, the runner's
+  gate after the turn, or `mix gatehouse.heavy wait ID` for a run of the
+  heavy-run queue, so the coder corrects course in the same turn. Monitor
+  leaves the coder's tools. A job the harness backgrounded on
   its timeout is stopped with TaskStop and named in the closing note.
 - **Each turn records its wait and its batching** (`coding-loop/FR-482`). The
   `turn` event and its `loop_turn` envelope gain `tool_wait_ms` (the `result`
@@ -65,6 +75,12 @@ runner repeats.
   calls that hold a tool call). `mix lagrange.loop metrics` prints per day the
   tool-wait share of turn time, the tool calls per tool-using message and the
   cache-read tokens per closed task, each against its target.
+- **Adherence is counted, and a lasting miss goes to the orchestrator**
+  (`coding-loop/FR-484`). Each turn also records `refused_waits` (calls the rule
+  refused) and `polls` (poll-shaped calls that ran). `metrics --by-change`
+  prints one adherence row per change. When `tools/msg` stays under its target
+  for 7 days in a row, the loop opens one inbox item to the orchestrator, not
+  the person, to revise the prompt.
 
 ## Non-Goals
 
@@ -84,8 +100,7 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: adds `coding-loop/FR-480`, `coding-loop/FR-481` and
-  `coding-loop/FR-482`.
+- `coding-loop`: adds `coding-loop/FR-480` to `coding-loop/FR-484`.
 
 ## Consumers
 
@@ -103,8 +118,9 @@ Escape hatch: `loop: [turn_waits: :allow]` drops the refusals of
 
 ## Impact
 
-`packages/lagrange_loop`: the settings layer, one hook script under `priv/`, the
-coder's fixed text, the turn figures and `metrics`. `packages/gatehouse_openspec`:
+`packages/lagrange_loop`: the settings layer, one hook script and its patterns
+file under `priv/`, the coder's system prompt and fixed text, the turn figures,
+`metrics` and one inbox rule. `packages/gatehouse_openspec`:
 the skill text. No data shape changes; the new event keys are additive.
 
 ## Metric
@@ -114,7 +130,11 @@ From `mix lagrange.loop metrics` on dev1 over a week of coder turns:
 - tool-wait share of turn wall time: target under 40%, from 79%;
 - tool calls per tool-using message: target at least 1.4, from 1.06;
 - cache-read tokens per closed task: recorded, no target until two weeks give a
-  base.
+  base;
+- polls that got through: target 0 under the default `turn_waits`.
+
+After the first week of data the tool-wait share and tools per message join
+the weekly report's ratcheted targets (`verification/FR-1134`, task 4.2).
 
 Guardrail: the first-pass share of closed tasks (`first_pass` of the `closed`
 event) falls by no more than 10 points against the two weeks before the

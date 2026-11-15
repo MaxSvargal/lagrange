@@ -38,7 +38,11 @@ SHALL hold a `PreToolUse` rule on Bash that refuses a call whose command holds
 `tail -f`, `tail -F` or `--follow`, or whose input sets `run_in_background`,
 each with a reason that says to run the command in the foreground with an
 explicit `timeout` and names `mix gatehouse.heavy wait ID` for a run of the
-heavy-run queue. A command word SHALL be one at the start of the command or
+heavy-run queue. Every refusal of this requirement and of `coding-loop/FR-480`
+SHALL be one line of the form `turn-waits: RULE refused. Instead: ALTERNATIVE`,
+where ALTERNATIVE names the allowed command, and the runner's gate where the
+refused call ran or waited on a gate. The rules SHALL be read from one rules
+file that the loop's adherence count (`coding-loop/FR-484`) reads too. A command word SHALL be one at the start of the command or
 after `;`, `&&`, `||`, `|`, `(`, `do`, `then` or `else`; the same words inside
 an argument or a quoted string SHALL pass, and so SHALL a `while read` loop.
 The coder's tools SHALL NOT include Monitor and SHALL include TaskStop. Under
@@ -48,7 +52,7 @@ refusal of `coding-loop/FR-480`, and the coder's tools SHALL include Monitor.
 #### Scenario: a poll on a file is refused {#coding-loop/FR-481/S1}
 - **GIVEN** the loop's settings layer under the default `turn_waits`
 - **WHEN** the coder's Bash call runs `until [ -s /tmp/out.exit ]; do sleep 5; done`
-- **THEN** the call is refused, and the reason says to run the command in the foreground with an explicit `timeout` and names `mix gatehouse.heavy wait ID`
+- **THEN** the call is refused with one line that starts `turn-waits: until refused. Instead:`, says to run the command in the foreground with an explicit `timeout` and names `mix gatehouse.heavy wait ID`
 
 #### Scenario: a counted poll is refused {#coding-loop/FR-481/S2}
 - **GIVEN** the loop's settings layer under the default `turn_waits`
@@ -58,7 +62,7 @@ refusal of `coding-loop/FR-480`, and the coder's tools SHALL include Monitor.
 #### Scenario: a background job is refused {#coding-loop/FR-481/S3}
 - **GIVEN** the loop's settings layer under the default `turn_waits`
 - **WHEN** the coder's Bash call runs `mix test` with `run_in_background` set
-- **THEN** the call is refused
+- **THEN** the call is refused with one line that starts `turn-waits: background refused. Instead:` and names the foreground run and the runner's gate
 
 #### Scenario: the words inside arguments pass {#coding-loop/FR-481/S4}
 - **GIVEN** the loop's settings layer under the default `turn_waits`
@@ -98,3 +102,66 @@ a number, or `null` for a day with no event that holds it.
 - **GIVEN** on one day two `turn` events with `wall_ms` 10000 and 30000, `tool_wait_ms` 6000 and 18000, `tool_calls` 4 and 6, `tool_messages` 4 and 4, and two `closed` events with `cache_read` 100000 and 300000
 - **WHEN** `metrics --days 1 --json` runs
 - **THEN** the day shows `wait` 60.0 marked `!`, `tools/msg` 1.25 marked `!` and `cache/task` 200000
+
+### Requirement: `coding-loop/FR-483` - the coder's system prompt teaches its tool rules by example
+
+The coder's system prompt SHALL hold three tagged blocks, `<use_parallel_tool_calls>`,
+`<finish_the_turn>` and `<long_jobs>`, and SHALL NOT hold the sentence that
+tells the coder to wait for a backgrounded job's completion notice. Each block
+SHALL state what to do with its reason in one clause, and SHALL hold one line
+that starts `Good:` and one that starts `Bad:`; each block SHALL be 3 to 6
+lines between its tags. `<use_parallel_tool_calls>` SHALL say that calls that
+do not depend on each other are made in one message, and its example SHALL set
+one message with three independent read calls against three messages with one
+call each. `<finish_the_turn>` SHALL set `mix gatehouse.affected --since HEAD`
+followed by the end of the turn against `mix precommit` followed by a sleep.
+`<long_jobs>` SHALL set a foreground command with an explicit `timeout`
+against `run_in_background` followed by an `until` and `sleep` poll, and SHALL
+name the runner's gate and `mix gatehouse.heavy wait ID`. The rendered system
+prompt SHALL equal a golden file kept with the tests. The loop branch of
+`lagrange-lane-protocol` SHALL state the same three rules with the same
+examples.
+
+#### Scenario: the rendered prompt matches its golden file {#coding-loop/FR-483/S1}
+- **WHEN** the loop renders the coder's system prompt
+- **THEN** it equals `test/fixtures/loop/prompts/coder_system.txt` byte for byte
+
+#### Scenario: each block holds its example pair {#coding-loop/FR-483/S2}
+- **WHEN** the rendered system prompt is split into its tagged blocks
+- **THEN** there are exactly the three blocks, each 3 to 6 lines with one `Good:` and one `Bad:` line, and no text says to wait for a completion notice
+
+### Requirement: `coding-loop/FR-484` - the loop counts adherence and tells the orchestrator when it lasts below target
+
+Each `turn` event and its `loop_turn` envelope SHALL hold `refused_waits`, the
+tool results of the turn whose text starts with `turn-waits:`, and `polls`,
+the Bash calls whose command matches a wait rule of the rules file of
+`coding-loop/FR-481` (`sleep`, `until`, `while-true`, `follow`) and whose
+result is not a refusal. `mix lagrange.loop metrics --by-change` SHALL print
+one row per change over the window with its turns, `tools/msg`, `wait`,
+`refused_waits` and `polls`, a target miss marked `!`; `polls` SHALL have
+target 0. Once per UTC day the loop SHALL read the last 7 UTC days of `turn`
+events; when each of them holds turns and its `tools/msg` is under 1.4, the
+loop SHALL open one inbox item with `addressee: "orchestrator"` and key
+`prompt-adherence:tools-per-message`, whose reason gives the 7 daily figures
+and asks for a revision of the coder's prompt. It SHALL NOT address the person,
+and SHALL NOT open a second item while one with that key is open.
+
+#### Scenario: a turn's adherence counts {#coding-loop/FR-484/S1}
+- **GIVEN** a recorded turn stream with a Bash call refused with `turn-waits: sleep refused. Instead: ...`, a Bash call `until [ -s f ]; do sleep 1; done` that ran, and a Bash call `grep -n sleep lib/a.ex`
+- **WHEN** the runner records the turn
+- **THEN** the `turn` event holds `refused_waits` 1 and `polls` 1
+
+#### Scenario: a row per change {#coding-loop/FR-484/S2}
+- **GIVEN** in the window turns of change `a` with `tool_calls` 6 over `tool_messages` 4 and no polls, and of change `b` with 4 over 4 and 2 polls
+- **WHEN** `metrics --by-change --json` runs
+- **THEN** `a` shows `tools/msg` 1.5 with no mark, and `b` shows `tools/msg` 1.0 and `polls` 2, both marked `!`
+
+#### Scenario: a week under target asks the orchestrator once {#coding-loop/FR-484/S3}
+- **GIVEN** turns on each of the last 7 UTC days with `tools/msg` 1.1 each day
+- **WHEN** the daily pass runs twice
+- **THEN** one open inbox item with key `prompt-adherence:tools-per-message` and addressee `orchestrator` lists the 7 figures, and no item addresses the person
+
+#### Scenario: one good day keeps the item closed {#coding-loop/FR-484/S4}
+- **GIVEN** the days of S3 with the fourth day at 1.6
+- **WHEN** the daily pass runs
+- **THEN** no item with that key opens

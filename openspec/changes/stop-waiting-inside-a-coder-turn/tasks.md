@@ -3,11 +3,14 @@
 - [ ] 1.1 Write `coding-loop/FR-480/S1` first in `packages/lagrange_loop/test/lagrange/loop/coder_prompt_test.exs`; red on the base, whose system prompt says to wait for a completion notice and whose fixed text names no affected tests. Then change `RolePrompt`'s coder `@stop` lines and `Prompt`'s `@system` (design D1). Verify S1 and the rest of `coder_prompt_test.exs`. {tokens: 30000}
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/role_prompt.ex -- keep "run the commit gate" in the coder's stop lines
   Caught-by: packages/lagrange_loop/test/lagrange/loop/coder_prompt_test.exs -- the fixed text names `mix precommit`
-- [ ] 1.2 Add the "Runner commits" branch to the Gates section of `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-lane-protocol/SKILL.md` (design D1) and one eval in `evals/evals.json` whose prompt is a coder turn after an edit and whose expectations are `mix gatehouse.affected --since HEAD` and no `mix precommit`. Verify the skill keeps `mix precommit` for lanes. {no-behavior: skill text and eval} {tokens: 20000}
+- [ ] 1.2 After 1.1, write `coding-loop/FR-483/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/coder_prompt_test.exs` with the golden file `packages/lagrange_loop/test/fixtures/loop/prompts/coder_system.txt` holding design D6's text; red on the base, which holds no tagged block. Then replace the last sentence of `Prompt`'s `@system` with the three blocks of D6. Verify S1, S2 and `prompt_budget_test.exs`. {tokens: 30000}
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/prompt.ex -- drop the `Bad:` line of `<long_jobs>`
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/coder_prompt_test.exs -- S2 finds `<long_jobs>` without a `Bad:` line
+- [ ] 1.3 After 1.2, add the "Runner commits" branch to the Gates section of `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-lane-protocol/SKILL.md` (design D1) and rewrite its loop wait lines (`SKILL.md:99`, `:100`, `:107`) into the three rules and examples of design D6. Add one eval in `evals/evals.json` whose prompt is a coder turn after an edit and whose expectations are one message for independent reads, `mix gatehouse.affected --since HEAD` and no `mix precommit`. Verify the skill keeps `mix precommit` for lanes. {no-behavior: skill text and eval} {tokens: 25000}
 
 ## 2. The settings rule
 
-- [ ] 2.1 Write `coding-loop/FR-480/S2`, `FR-480/S3` and `coding-loop/FR-481/S1` to `S4` first in `packages/lagrange_loop/test/lagrange/loop/turn_waits_hook_test.exs`, each running the script with a JSON input on stdin; red while the script is missing. Then add `packages/lagrange_loop/priv/hooks/turn-waits.sh` with the rules of design D2. Verify S1 to S4 and FR-480/S2, S3. {tokens: 50000}
+- [ ] 2.1 Write `coding-loop/FR-480/S2`, `FR-480/S3` and `coding-loop/FR-481/S1` to `S4` first in `packages/lagrange_loop/test/lagrange/loop/turn_waits_hook_test.exs`, each running the script with a JSON input on stdin; red while the script is missing. Then add `packages/lagrange_loop/priv/hooks/turn-waits.rules` and `turn-waits.sh` with the rules and one-line reasons of design D2. Verify S1 to S4 and FR-480/S2, S3. {tokens: 50000}
   Fault-injection: packages/lagrange_loop/priv/hooks/turn-waits.sh -- match `sleep` anywhere in the command, not only as a command word
   Caught-by: packages/lagrange_loop/test/lagrange/loop/turn_waits_hook_test.exs -- `grep -n sleep lib/a.ex` is refused
 - [ ] 2.2 After 2.1, write `coding-loop/FR-481/S5` first in `packages/lagrange_loop/test/lagrange/loop/settings_layer_test.exs`, plus a default case that asserts the `PreToolUse` entry and no Monitor in the tools; red on the base. Then add `turn_waits:` to `Config` (default `:deny`), the `PreToolUse` entry to `Prompt.settings`, `LAGRANGE_LOOP_TURN_HOOK` to `Agent.Cli`'s env and the Monitor switch to `RolePrompt.tools/1`. Verify S5, the default case and `coding-loop/FR-053/S8`. {tokens: 45000}
@@ -23,9 +26,19 @@
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/status.ex -- divide by the day's turn count instead of the sum of `tool_messages`
   Caught-by: packages/lagrange_loop/test/lagrange/loop/loop_metrics_test.exs -- `tools/msg` reads 5.0, not 1.25
 
+- [ ] 3.3 After 3.2, write `coding-loop/FR-484/S1` first in `stream_cost_test.exs` over a new fixture, and `FR-484/S2` in `loop_metrics_test.exs`; red while no `refused_waits` exists. Then add `Lagrange.Loop.TurnWaits` over the rules file of 2.1, the two counts in `Stream.figures/2`, the turn event and envelope, and `metrics --by-change` (design D7). Verify S1, S2 and FR-482/S1. {tokens: 45000}
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/turn_waits.ex -- count a refused call as a poll too
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/stream_cost_test.exs -- S1 reads `polls` 2
+- [ ] 3.4 After 3.3, write `coding-loop/FR-484/S3` and `S4` first in `packages/lagrange_loop/test/lagrange/loop/prompt_adherence_test.exs` with injected events and clock; red while no daily pass opens the item. Then add the daily pass to the loop's watch and the inbox item of design D7. Verify S3, S4 and `watch_orphan_test.exs`. {tokens: 35000}
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/watch.ex -- address the item to the person
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/prompt_adherence_test.exs -- S3 finds an item addressed to the person
+
 ## 4. Measure
 
 - [ ] 4.1 A week after the release reaches dev1, run `mix lagrange.loop metrics --days 7` there and record `wait`, `tools/msg` and `cache/task` against the proposal's Metric and its first-pass guardrail in `docs/agents/measurements.md` with `MEASURED <date>`. {no-behavior: measurement only} {tokens: 10000}
+- [ ] 4.2 After 4.1, add `loop_tool_wait_share` (lower, 40) and `loop_tools_per_message` (higher, 1.4) to the weekly report's figures and its targets file (`verification/FR-1134`), from the `loop_turn` envelope, so `mix gatehouse.metrics --write` ratchets them; write its test first in `packages/gatehouse_openspec/test/gatehouse/open_spec/metrics_test.exs`, red while the report has no such row. Verify it and the report's other tests. {tokens: 35000}
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/metrics/targets.ex -- read `loop_tools_per_message` as lower-is-better
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/metrics_test.exs -- 1.2 tools per message reads as meeting the 1.4 target
 
 ## 5. Gates
 

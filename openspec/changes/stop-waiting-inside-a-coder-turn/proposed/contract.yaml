@@ -40,3 +40,21 @@ scenarios:
   - id: coding-loop/FR-482/S3
     test: test/lagrange/loop/loop_metrics_test.exs
     app: lagrange_loop
+  - id: coding-loop/FR-483/S1
+    test: test/lagrange/loop/coder_prompt_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-483/S2
+    test: test/lagrange/loop/coder_prompt_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-484/S1
+    test: test/lagrange/loop/stream_cost_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-484/S2
+    test: test/lagrange/loop/loop_metrics_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-484/S3
+    test: test/lagrange/loop/prompt_adherence_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-484/S4
+    test: test/lagrange/loop/prompt_adherence_test.exs
+    app: lagrange_loop
