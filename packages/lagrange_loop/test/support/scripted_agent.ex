@@ -21,6 +21,8 @@ defmodule Lagrange.Loop.Test.ScriptedAgent do
   `stream-json` events the turn reports instead of its own, each call's
   context passed to `on_call`; or a function of the request that returns
   them when the turn runs, for events that hold a time relative to it).
+
+  `auth_status/1` answers the option `:auth` (default `:ok`).
   """
 
   @behaviour Lagrange.Loop.Agent
@@ -42,6 +44,9 @@ defmodule Lagrange.Loop.Test.ScriptedAgent do
 
   @doc "The steps the script has not played."
   def left(script), do: Elixir.Agent.get(script, & &1.steps)
+
+  @impl true
+  def auth_status(opts), do: Keyword.get(opts, :auth, :ok)
 
   @impl true
   def turn(request, opts) do

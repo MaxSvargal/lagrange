@@ -89,6 +89,29 @@ defmodule Lagrange.Loop.Agent.Cli do
     end
   end
 
+  @doc """
+  The sign-in of the CLI option `:executable` names, read from `auth status
+  --json` with no stdin (`coding-loop/FR-474`): `:unknown` when its answer
+  holds no `loggedIn`.
+  """
+  @impl true
+  def auth_status(opts \\ []) do
+    executable = Keyword.get(opts, :executable, "claude")
+
+    with path when is_binary(path) <- System.find_executable(executable),
+         {out, _status} <-
+           System.cmd(
+             "sh",
+             ["-c", ~s(exec "$0" "$@" < /dev/null 2> /dev/null), path, "auth", "status", "--json"]
+           ),
+         {:ok, %{"loggedIn" => logged_in}} <- JSON.decode(out) do
+      if logged_in == true, do: :ok, else: {:error, @not_signed_in}
+    else
+      nil -> {:error, missing(executable)}
+      _ -> :unknown
+    end
+  end
+
   @doc "The harness fault a turn returns when the agent CLI is not signed in."
   @spec not_signed_in() :: String.t()
   def not_signed_in, do: @not_signed_in

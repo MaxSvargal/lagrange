@@ -1,6 +1,8 @@
 ## 1. The local check
 
-- [ ] 1.1 Write `coding-loop/FR-474/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/rehearse_preflight_test.exs` with a scripted agent and a database missing a column; both red on the base, which fails minutes in. Then add the probe of design D1, reusing `auth_status/1` of `batch-the-tasks-that-need-a-signed-in-cli`. Verify S1 and S2 and `preflight_test.exs`. Oracle: a probe that checks only the sign-in passes S1 and fails S2. {tokens: 40000}
+- [x] 1.1 Write `coding-loop/FR-474/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/rehearse_preflight_test.exs` with a scripted agent and a database missing a column; both red on the base, which fails minutes in. Then add the probe of design D1, reusing `auth_status/1` of `batch-the-tasks-that-need-a-signed-in-cli`. Verify S1 and S2 and `preflight_test.exs`. Oracle: a probe that checks only the sign-in passes S1 and fails S2. {tokens: 40000}
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/preflight.ex -- `rehearsal/2` dropped the schema probe and checked only the sign-in
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/rehearse_preflight_test.exs:65 -- "a rehearsal database missing a column of items stops a local rehearsal, naming it"
 
 ## 2. The host file
 
