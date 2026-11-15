@@ -31,4 +31,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit`, `mix openspec.check` and `openspec validate cache-a-step-pass-by-its-inputs --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic}
+- [x] 4.1 Run `mix precommit`, `mix openspec.check` and `openspec validate cache-a-step-pass-by-its-inputs --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic}
