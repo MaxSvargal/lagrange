@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1291/S1
+    test: test/lagrange/loop/finish_archive_index_test.exs
+    app: lagrange_loop
+  - id: verification/FR-1291/S2
+    test: test/gatehouse/open_spec/archive_index_archive_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-464/S1
+    test: test/lagrange/loop/watch_archive_row_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-464/S2
+    test: test/lagrange/loop/watch_archive_row_test.exs
+    app: lagrange_loop
