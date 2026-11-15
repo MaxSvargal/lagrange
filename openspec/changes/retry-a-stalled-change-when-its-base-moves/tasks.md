@@ -1,7 +1,7 @@
 ## 1. Groundwork
 
 - [x] 1.1 Make `Refusals.tree/3` and `Git.ancestor?/3` public as `Git.tree/3` and `Git.ancestor?/3` (design D10) and point `Refusals` at them. Verify `watch_refusal_test.exs` passes unchanged. {no-behavior: a move of two private functions} {tokens: 15000}
-- [ ] 1.2 Write `coding-loop/FR-476/S5` first in `packages/lagrange_loop/test/lagrange/loop/watch_stall_retry_test.exs`; red while `@health` has no `stall_retries`. Then add `stall_retries: 2` and `stall_cooldown_minutes: 30` to `@health` in `Lagrange.Loop.Config`, checked by `health!/1` as whole numbers of 0 or more with no `nil`, and document them in the moduledoc. Verify S5 and `loop_health_test.exs`. {tokens: 15000}
+- [x] 1.2 Write `coding-loop/FR-476/S5` first in `packages/lagrange_loop/test/lagrange/loop/watch_stall_retry_test.exs`; red while `@health` has no `stall_retries`. Then add `stall_retries: 2` and `stall_cooldown_minutes: 30` to `@health` in `Lagrange.Loop.Config`, checked by `health!/1` as whole numbers of 0 or more with no `nil`, and document them in the moduledoc. Verify S5 and `loop_health_test.exs`. {tokens: 15000}
   Fault-injection: `stall_retries` is added to the keys that may be `nil`.
   Caught-by: `packages/lagrange_loop/test/lagrange/loop/watch_stall_retry_test.exs`.
 

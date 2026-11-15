@@ -11,7 +11,10 @@ defmodule Lagrange.Loop.Config do
   `build:`, `env:`), a build and `lagrange-serve` install (`coding-loop/FR-398`). `health:` holds `stall_minutes:` (default 30),
   `red_minutes:` (default 120), each `nil` for no item, `unit_retries:`
   (default 1) and `tail_lines:` (default 40), the thresholds of the
-  watch's health items (`coding-loop/FR-272` to `coding-loop/FR-274`). `lanes:`, `plan:` and
+  watch's health items (`coding-loop/FR-272` to `coding-loop/FR-274`), and
+  `stall_retries:` (default 2) and `stall_cooldown_minutes:` (default 30),
+  how often and how soon the watch starts a stalled change again once its
+  base moved (`coding-loop/FR-476`). `lanes:`, `plan:` and
   `budget: [weekly_tokens:, reserve:]` are the machine budgets a host
   profile may replace on its host (`coding-loop/FR-140`). `orchestrator:`
   holds `brief_bytes:` (default 8192), the cap of the brief's body, and
@@ -112,7 +115,14 @@ defmodule Lagrange.Loop.Config do
 
   @staging [host: nil, quiet_minutes: 30, smoke: [], deploy: nil, release: nil]
   @release [build: ["mix", "release", "--overwrite"], env: []]
-  @health [stall_minutes: 30, red_minutes: 120, unit_retries: 1, tail_lines: 40]
+  @health [
+    stall_minutes: 30,
+    red_minutes: 120,
+    unit_retries: 1,
+    tail_lines: 40,
+    stall_retries: 2,
+    stall_cooldown_minutes: 30
+  ]
   @orchestrator [brief_bytes: 8192, presence_minutes: 30, handoff: []]
   @handoff [on_compaction: true, context_tokens: 250_000, landings: 5]
 
@@ -248,12 +258,14 @@ defmodule Lagrange.Loop.Config do
 
   defp argv?(argv), do: is_list(argv) and argv != [] and Enum.all?(argv, &is_binary/1)
 
+  @no_nil [:unit_retries, :tail_lines, :stall_retries, :stall_cooldown_minutes]
+
   defp health!(section) do
     section = Keyword.validate!(section, @health)
 
     for {key, value} <- section,
         not (is_integer(value) and value >= 0),
-        value != nil or key in [:unit_retries, :tail_lines] do
+        value != nil or key in @no_nil do
       raise ArgumentError,
             "loop: [health: [#{key}: #{inspect(value)}]] is not a whole number >= 0"
     end
