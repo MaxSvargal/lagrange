@@ -1,0 +1,131 @@
+defmodule Gatehouse.StepKeyTest do
+  @moduledoc "`testing/FR-1186`, `testing/FR-1187`: a step with `paths:` is reused across worktrees on the content it reads."
+  use ExUnit.Case, async: true
+
+  alias Gatehouse.{Gates, GitFixture, Step}
+
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
+
+  # Two worktrees of one fixture repository: `main`, and `lane` on a branch cut from it.
+  defp worktrees(tmp) do
+    main = Path.join(tmp, "main")
+    lane = Path.join(tmp, "lane")
+    File.mkdir_p!(main)
+
+    GitFixture.repo!(main, %{
+      ".gitignore" => "/_build/\n",
+      "docs/a.md" => "a\n",
+      "docs/index.txt" => "ok\n",
+      "lib/a.ex" => "a\n"
+    })
+
+    GitFixture.git!(main, ["worktree", "add", "-q", "-b", "lane", lane])
+    {main, lane}
+  end
+
+  defp docs_step(marker, opts \\ []) do
+    struct!(
+      Step,
+      [
+        name: "docs",
+        paths: ["docs/**/*.md"],
+        fix: {:edit, "x"},
+        run: fn _argv -> File.write!(marker, "ran\n", [:append]) end
+      ] ++ opts
+    )
+  end
+
+  defp gate(root, steps, opts \\ []),
+    do:
+      Gates.run_with_ledger(steps, Path.join(root, "_build/prepush.passed"), [root: root] ++ opts)
+
+  defp runs(marker) do
+    case File.read(marker) do
+      {:ok, text} -> text |> String.split("\n", trim: true) |> length()
+      {:error, :enoent} -> 0
+    end
+  end
+
+  defp statuses(results), do: Enum.map(results, &{&1.step.name, &1.status})
+
+  defp store(root) do
+    dir = root |> GitFixture.git!(["rev-parse", "--git-common-dir"]) |> String.trim()
+    Path.join(Path.expand(dir, root), "gatehouse-test-steps")
+  end
+
+  defp keys(root) do
+    case File.ls(store(root)) do
+      {:ok, keys} -> keys
+      {:error, :enoent} -> []
+    end
+  end
+
+  defp check_module(body) do
+    module = Module.concat(__MODULE__, "Check#{System.unique_integer([:positive])}")
+    compile_check(module, body)
+  end
+
+  defp compile_check(module, body) do
+    :code.purge(module)
+    :code.delete(module)
+    Code.compile_string("defmodule #{inspect(module)} do\n def body, do: #{inspect(body)}\nend")
+    module
+  end
+
+  @tag scenario: "testing/FR-1186/S1"
+  test "a land tree reuses a lane's pass on the same docs", %{tmp_dir: tmp} do
+    {main, lane} = worktrees(tmp)
+    marker = Path.join(tmp, "marker")
+    step = docs_step(marker)
+
+    assert statuses(gate(main, [step])) == [{"docs", :ok}]
+    assert runs(marker) == 1
+    assert [_key] = keys(main)
+
+    File.write!(Path.join(lane, "lib/a.ex"), "changed\n")
+
+    assert [%{status: :earlier} = result] = gate(lane, [step])
+    assert runs(marker) == 1
+    assert Gates.summary([result]) =~ ~r/docs\s+passed earlier on its inputs/
+  end
+
+  @tag scenario: "testing/FR-1186/S2"
+  test "a changed or new matched file reruns the step", %{tmp_dir: tmp} do
+    {main, lane} = worktrees(tmp)
+    marker = Path.join(tmp, "marker")
+    step = docs_step(marker)
+
+    assert statuses(gate(main, [step])) == [{"docs", :ok}]
+
+    File.write!(Path.join(lane, "docs/new.md"), "untracked\n")
+    assert statuses(gate(lane, [step])) == [{"docs", :ok}]
+    assert runs(marker) == 2
+
+    File.write!(Path.join(lane, "docs/a.md"), "edited\n")
+    assert statuses(gate(lane, [step])) == [{"docs", :ok}]
+    assert runs(marker) == 3
+  end
+
+  @tag scenario: "testing/FR-1186/S3"
+  test "a changed inputs string or a rebuilt check reruns the step", %{tmp_dir: tmp} do
+    {main, lane} = worktrees(tmp)
+    marker = Path.join(tmp, "marker")
+    check = check_module("one")
+
+    assert statuses(gate(main, [docs_step(marker, inputs: fn -> "v1" end, check: check)])) ==
+             [{"docs", :ok}]
+
+    assert statuses(gate(lane, [docs_step(marker, inputs: fn -> "v2" end, check: check)])) ==
+             [{"docs", :ok}]
+
+    assert runs(marker) == 2
+
+    compile_check(check, "two")
+    File.write!(Path.join(lane, "lib/a.ex"), "moved\n")
+
+    assert statuses(gate(lane, [docs_step(marker, inputs: fn -> "v1" end, check: check)])) ==
+             [{"docs", :ok}]
+
+    assert runs(marker) == 3
+  end
+end

@@ -1,6 +1,12 @@
 ## 1. The key and the store
 
-- [ ] 1.1 Write `testing/FR-1186/S1` to `S3` first in `packages/gatehouse/test/gatehouse/step_key_test.exs`, over two temporary worktrees of one fixture repository, a temporary pass store and a step whose run writes a marker file. They are red on `main`, where the second worktree writes a marker. Then add the key of design D1 and the lookup of D3 to `Gatehouse.Gates.run_with_ledger/3`. Verify S1 to S3. Oracle: dropping the `inputs` string or the check build from the key fails S3; matching tracked files only fails S1 when the docs are untracked.
+- [x] 1.1 Write `testing/FR-1186/S1` to `S3` first in `packages/gatehouse/test/gatehouse/step_key_test.exs`, over two temporary worktrees of one fixture repository, a temporary pass store and a step whose run writes a marker file. They are red on `main`, where the second worktree writes a marker. Then add the key of design D1 and the lookup of D3 to `Gatehouse.Gates.run_with_ledger/3`. Verify S1 to S3. Oracle: dropping the `inputs` string or the check build from the key fails S3; matching tracked files only fails S1 when the docs are untracked.
+  Fault-injection: packages/gatehouse/lib/gatehouse/step_key.ex -- dropped the inputs string from the key parts in key/4
+  Caught-by: packages/gatehouse/test/gatehouse/step_key_test.exs -- "a changed inputs string or a rebuilt check reruns the step"
+  Fault-injection: packages/gatehouse/lib/gatehouse/step_key.ex -- dropped build/1 from the key parts in key/4
+  Caught-by: packages/gatehouse/test/gatehouse/step_key_test.exs -- "a changed inputs string or a rebuilt check reruns the step"
+  Fault-injection: packages/gatehouse/lib/gatehouse/step_key.ex -- listed tracked files only (`ls-files --cached`) in files/1
+  Caught-by: packages/gatehouse/test/gatehouse/step_key_test.exs -- "a changed or new matched file reruns the step"
 - [ ] 1.2 Write `testing/FR-1186/S4` first, then record a key only for `:ok` and `:warned`, and make `--all` bypass the lookup. Verify S4 and `verification/FR-069/S1` to `S4`. Oracle: recording on `:failed` or reading keys under `--all` fails S4.
 
 ## 2. Key misses
