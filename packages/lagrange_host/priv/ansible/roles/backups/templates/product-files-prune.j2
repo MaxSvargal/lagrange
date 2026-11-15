@@ -1,6 +1,9 @@
 #!/bin/sh
 # Managed by Ansible (role backups).
 set -eu
+{{ lagrange_backup_unlock }} files-prune
 restic --retry-lock {{ lagrange_backup_restic_lock_wait }} forget --keep-hourly 48 --keep-daily {{ lagrange_backup_retention_days }}
+{{ lagrange_backup_unlock }} files-prune
 restic --retry-lock {{ lagrange_backup_restic_lock_wait }} prune
+{{ lagrange_backup_unlock }} files-prune
 exec restic --retry-lock {{ lagrange_backup_restic_lock_wait }} check

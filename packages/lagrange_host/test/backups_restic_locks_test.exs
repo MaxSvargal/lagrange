@@ -20,9 +20,34 @@ defmodule LagrangeHost.BackupsResticLocksTest do
     retries=yes
     shift 2
   fi
-  read -r held fate <"$RESTIC_HELD"
-  case "$1:$held" in
-  forget:shared | prune:shared | check:shared | *:exclusive)
+  read -r held fate holder <"$RESTIC_HELD"
+  case "$*" in
+  *--no-lock*) nolock=yes ;;
+  *) nolock=no ;;
+  esac
+  case "$1" in
+  unlock)
+    case "${holder:-live}" in
+    broken)
+      echo "Fatal: unable to open repository" >&2
+      exit 1
+      ;;
+    dead) echo "none released live" >"$RESTIC_HELD" ;;
+    *) case "$*" in *--remove-all*) echo "none released live" >"$RESTIC_HELD" ;; esac ;;
+    esac
+    exit 0
+    ;;
+  list)
+    if [ "$held" != none ]; then echo lock0123abcd; fi
+    exit 0
+    ;;
+  cat)
+    echo '{"time":"2026-11-13T20:30:01.5+03:00","exclusive":false,"hostname":"host-a","username":"root","pid":1271334,"uid":0,"gid":0}'
+    exit 0
+    ;;
+  esac
+  case "$1:$held:$nolock" in
+  forget:shared:no | prune:shared:no | check:shared:no | *:exclusive:no)
     if [ "$retries:$fate" != yes:released ]; then
       echo "unable to create lock in backend: repository is already locked by PID 1 by root" >&2
       exit 1
@@ -35,11 +60,28 @@ defmodule LagrangeHost.BackupsResticLocksTest do
     bin = Path.join(dir, "bin")
     File.mkdir_p!(bin)
     File.write!(Path.join(bin, "restic"), @restic)
-    File.chmod!(Path.join(bin, "restic"), 0o755)
+    File.write!(Path.join(bin, "logger"), "#!/bin/sh\necho \"$*\" >>\"$LOGGER_LOG\"\n")
+    for tool <- ~w(restic logger), do: File.chmod!(Path.join(bin, tool), 0o755)
+    File.mkdir_p!(Path.join(dir, "state"))
     %{bin: bin, env_file: Path.join(dir, "restic.env")}
   end
 
+  # Renders a script with the unlock helper beside it, which the script calls by its rendered path.
   defp render(ctx, template, vars \\ []) do
+    unlock = "product-restic-unlock.j2"
+
+    shared = [
+      "lagrange_backup_state_dir=#{ctx.tmp_dir}/state",
+      "lagrange_backup_unlock=#{ctx.tmp_dir}/#{unlock}"
+    ]
+
+    if template != unlock and File.exists?(Path.join(@backups, "templates/#{unlock}")),
+      do: render_one(ctx, unlock, shared)
+
+    render_one(ctx, template, shared ++ vars)
+  end
+
+  defp render_one(ctx, template, vars) do
     dest = Path.join(ctx.tmp_dir, template)
 
     defaults =
@@ -66,23 +108,42 @@ defmodule LagrangeHost.BackupsResticLocksTest do
     dest
   end
 
+  # Returns the exit status, the restic calls of the backup steps (without the unlock helper's own
+  # reads) and the output. `calls/1` has every call, `logged/1` every line sent to the journal.
   defp run(ctx, script, held, args \\ []) do
+    for file <- [
+          "restic.log",
+          "logger.log",
+          "state/files-prune.detail",
+          "state/files-snapshot.detail"
+        ],
+        do: File.rm(Path.join(ctx.tmp_dir, file))
+
     File.write!(Path.join(ctx.tmp_dir, "held"), held <> "\n")
     File.write!(ctx.env_file, "")
-    log = Path.join(ctx.tmp_dir, "restic.log")
-    File.rm(log)
 
     {out, status} =
       System.cmd(script, args,
         env: [
           {"PATH", ctx.bin <> ":" <> System.get_env("PATH")},
-          {"RESTIC_LOG", log},
+          {"RESTIC_LOG", Path.join(ctx.tmp_dir, "restic.log")},
+          {"LOGGER_LOG", Path.join(ctx.tmp_dir, "logger.log")},
           {"RESTIC_HELD", Path.join(ctx.tmp_dir, "held")}
         ],
         stderr_to_stdout: true
       )
 
-    {status, File.read!(log) |> String.split("\n", trim: true), out}
+    {status, Enum.reject(calls(ctx), &(&1 =~ "--no-lock" or &1 =~ "restic unlock")), out}
+  end
+
+  defp calls(ctx), do: read_lines(Path.join(ctx.tmp_dir, "restic.log"))
+  defp logged(ctx), do: read_lines(Path.join(ctx.tmp_dir, "logger.log"))
+
+  defp read_lines(path) do
+    case File.read(path) do
+      {:ok, text} -> String.split(text, "\n", trim: true)
+      {:error, _} -> []
+    end
   end
 
   @tag subject: "LagrangeHost/files-snapshot-beside-a-drill"
@@ -167,118 +228,21 @@ defmodule LagrangeHost.BackupsResticLocksTest do
         String.trim(line)
       end
 
-    assert length(steps) == 9, inspect(steps)
+    assert length(steps) == 10, inspect(steps)
+
+    # The unlock helper reads lock files without taking a lock, so it cannot wait for one.
+    reads = &(&1 =~ ~r/^restic cat lock .* --no-lock/)
 
     for step <-
-          steps --
-            [
-              ~s(ansible.builtin.shell: set -a && . {{ lagrange_backup_restic_env }} && restic --no-lock cat config)
-            ] do
+          Enum.reject(
+            steps --
+              [
+                ~s(ansible.builtin.shell: set -a && . {{ lagrange_backup_restic_env }} && restic --no-lock cat config)
+              ],
+            reads
+          ) do
       assert step =~ "--retry-lock", step
       refute step =~ "--no-lock", step
-    end
-  end
-
-  @restic_locks """
-  #!/bin/sh
-  echo "restic $*" >>"$RESTIC_LOG"
-  retries=no
-  if [ "$1" = --retry-lock ]; then
-    retries=yes
-    shift 2
-  fi
-  read -r held fate holder <"$RESTIC_HELD"
-  case "$*" in
-  *--no-lock*) nolock=yes ;;
-  *) nolock=no ;;
-  esac
-  case "$1" in
-  unlock)
-    case "${holder:-live}" in
-    broken)
-      echo "Fatal: unable to open repository" >&2
-      exit 1
-      ;;
-    dead) echo "none released live" >"$RESTIC_HELD" ;;
-    esac
-    exit 0
-    ;;
-  list)
-    if [ "$held" != none ]; then echo lock0123abcd; fi
-    exit 0
-    ;;
-  cat)
-    echo '{"time":"2026-11-13T20:30:01.5+03:00","exclusive":false,"hostname":"axonn","username":"root","pid":1271334,"uid":0,"gid":0}'
-    exit 0
-    ;;
-  esac
-  case "$1:$held:$nolock" in
-  forget:shared:no | prune:shared:no | check:shared:no | *:exclusive:no)
-    if [ "$retries:$fate" != yes:released ]; then
-      echo "unable to create lock in backend: repository is already locked by PID 1 by root" >&2
-      exit 1
-    fi
-    ;;
-  esac
-  """
-
-  defp locked(ctx) do
-    File.write!(Path.join(ctx.bin, "restic"), @restic_locks)
-    File.write!(Path.join(ctx.bin, "logger"), "#!/bin/sh\necho \"$*\" >>\"$LOGGER_LOG\"\n")
-    File.chmod!(Path.join(ctx.bin, "logger"), 0o755)
-    File.mkdir_p!(Path.join(ctx.tmp_dir, "state"))
-    ctx
-  end
-
-  defp render_locked(ctx, template) do
-    locked(ctx)
-
-    render(ctx, template, [
-      "lagrange_backup_state_dir=#{ctx.tmp_dir}/state",
-      "lagrange_backup_unlock=#{ctx.tmp_dir}/product-restic-unlock.j2"
-    ])
-  end
-
-  defp run_locked(ctx, script, held) do
-    for file <- [
-          "restic.log",
-          "logger.log",
-          "state/files-prune.detail",
-          "state/files-snapshot.detail"
-        ],
-        do: File.rm(Path.join(ctx.tmp_dir, file))
-
-    File.write!(Path.join(ctx.tmp_dir, "held"), held <> "\n")
-    File.write!(ctx.env_file, "")
-
-    {out, status} =
-      System.cmd(script, [],
-        env: [
-          {"PATH", ctx.bin <> ":" <> System.get_env("PATH")},
-          {"RESTIC_LOG", Path.join(ctx.tmp_dir, "restic.log")},
-          {"LOGGER_LOG", Path.join(ctx.tmp_dir, "logger.log")},
-          {"RESTIC_HELD", Path.join(ctx.tmp_dir, "held")}
-        ],
-        stderr_to_stdout: true
-      )
-
-    {status, steps(calls(ctx)), out}
-  end
-
-  # The restic calls of the backup steps, without the unlock helper's own reads.
-  defp steps(lines), do: Enum.reject(lines, &(&1 =~ "--no-lock" or &1 =~ "restic unlock"))
-
-  defp calls(ctx) do
-    case File.read(Path.join(ctx.tmp_dir, "restic.log")) do
-      {:ok, text} -> String.split(text, "\n", trim: true)
-      {:error, _} -> []
-    end
-  end
-
-  defp logged(ctx) do
-    case File.read(Path.join(ctx.tmp_dir, "logger.log")) do
-      {:ok, text} -> String.split(text, "\n", trim: true)
-      {:error, _} -> []
     end
   end
 
@@ -286,11 +250,11 @@ defmodule LagrangeHost.BackupsResticLocksTest do
   @tag subject: "LagrangeHost/files-prune-clears-a-dead-holders-lock"
   test "a lock whose holder is gone is cleared and named, then forget, prune and check run",
        ctx do
-    helper = render_locked(ctx, "product-restic-unlock.j2")
+    helper = render(ctx, "product-restic-unlock.j2")
     assert File.exists?(helper)
 
     assert {0, steps, _} =
-             run_locked(ctx, render_locked(ctx, "product-files-prune.j2"), "shared released dead")
+             run(ctx, render(ctx, "product-files-prune.j2"), "shared released dead")
 
     assert steps == [
              "restic --retry-lock 6h forget --keep-hourly 48 --keep-daily 35",
@@ -301,16 +265,16 @@ defmodule LagrangeHost.BackupsResticLocksTest do
     assert [line] = logged(ctx)
 
     assert line ==
-             "-t demo-backup -p user.warning signal=files-prune state=lock-cleared lock=lock0123abcd pid=1271334 host=axonn created=2026-11-13T20:30:01.5+03:00"
+             "-t demo-backup -p user.warning signal=files-prune state=lock-cleared lock=lock0123abcd pid=1271334 host=host-a created=2026-11-13T20:30:01.5+03:00"
   end
 
   @tag scenario: "deployment/FR-411/S2"
   @tag subject: "LagrangeHost/files-prune-keeps-a-live-lock"
   test "a lock whose holder is alive is kept, nothing is logged, and forget waits for it", ctx do
-    render_locked(ctx, "product-restic-unlock.j2")
+    render(ctx, "product-restic-unlock.j2")
 
     assert {0, [forget | _] = steps, _} =
-             run_locked(ctx, render_locked(ctx, "product-files-prune.j2"), "shared released live")
+             run(ctx, render(ctx, "product-files-prune.j2"), "shared released live")
 
     assert forget == "restic --retry-lock 6h forget --keep-hourly 48 --keep-daily 35"
     assert length(steps) == 3
@@ -322,14 +286,14 @@ defmodule LagrangeHost.BackupsResticLocksTest do
   @tag subject: "LagrangeHost/restic-unlock-failure-names-its-cause"
   test "an unlock that fails stops the prune and the snapshot with the cause in the detail file",
        ctx do
-    render_locked(ctx, "product-restic-unlock.j2")
+    render(ctx, "product-restic-unlock.j2")
 
     for {template, signal} <- [
           {"product-files-prune.j2", "files-prune"},
           {"product-files-snapshot.j2", "files-snapshot"}
         ] do
       assert {status, steps, _} =
-               run_locked(ctx, render_locked(ctx, template), "shared released broken")
+               run(ctx, render(ctx, template), "shared released broken")
 
       assert status != 0
       assert steps == []
@@ -341,10 +305,10 @@ defmodule LagrangeHost.BackupsResticLocksTest do
 
   @tag scenario: "deployment/FR-411/S4"
   @tag subject: "LagrangeHost/unlock-never-widens-removal"
-  test "no script passes --remove-all, and the helper runs once before each locking step", ctx do
-    helper = render_locked(ctx, "product-restic-unlock.j2")
-    prune = render_locked(ctx, "product-files-prune.j2")
-    snapshot = render_locked(ctx, "product-files-snapshot.j2")
+  test "no script widens the unlock, and the helper runs once before each locking step", ctx do
+    helper = render(ctx, "product-restic-unlock.j2")
+    prune = render(ctx, "product-files-prune.j2")
+    snapshot = render(ctx, "product-files-snapshot.j2")
 
     for script <- [helper, prune, snapshot], do: refute(File.read!(script) =~ "remove-all")
 
@@ -353,7 +317,7 @@ defmodule LagrangeHost.BackupsResticLocksTest do
     end
 
     order = fn script ->
-      assert {0, _, _} = run_locked(ctx, script, "none released live")
+      assert {0, _, _} = run(ctx, script, "none released live")
 
       for line <- calls(ctx),
           tag = Enum.find(~w(unlock backup forget prune check), &(line =~ ~r/restic .*\b#{&1}\b/)),

@@ -7,7 +7,12 @@
 
 ## 2. Role
 
-- [ ] 2.1 Add `templates/product-restic-unlock.j2`, install it from `tasks/files.yml` beside the snapshot and prune scripts, and call it from `product-files-snapshot.j2` once and `product-files-prune.j2` before each locking step, by design D1 to D3. Verify S1 to S4 and the existing backups tests. Fault-injection plan: drop the failure branch so the helper ignores a failed unlock; S3 fails. Oracle: logging the line before the unlock result is known passes S1 and fails S3. Also check how the status reader treats `state=lock-cleared` (design open question) and add a case if it reports it as failed.
+- [x] 2.1 Add `templates/product-restic-unlock.j2`, install it from `tasks/files.yml` beside the snapshot and prune scripts, and call it from `product-files-snapshot.j2` once and `product-files-prune.j2` before each locking step, by design D1 to D3. Verify S1 to S4 and the existing backups tests. Fault-injection plan: drop the failure branch so the helper ignores a failed unlock; S3 fails. Oracle: logging the line before the unlock result is known passes S1 and fails S3. Also check how the status reader treats `state=lock-cleared` (design open question) and add a case if it reports it as failed.
+  Verify: `cd packages/lagrange_host && mix test test/backups_restic_locks_test.exs` (12 tests, S1 to S4 and the eight existing ones green); `mix test --include local_play test/lagrange_status_test.exs` (12 green, the reader already ignores `state=lock-cleared`: its pattern takes only ok and fail, so no reader change).
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/backups/templates/product-restic-unlock.j2 -- `restic unlock --remove-all`, which widens removal to a live holder's lock
+  Caught-by: packages/lagrange_host/test/backups_restic_locks_test.exs:273 -- "a lock whose holder is alive is kept, nothing is logged, and forget waits for it" (and :308 "no script widens the unlock")
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/backups/templates/product-restic-unlock.j2 -- the failure branch dropped, so a failed `restic unlock` is ignored
+  Caught-by: packages/lagrange_host/test/backups_restic_locks_test.exs:287 -- "an unlock that fails stops the prune and the snapshot with the cause in the detail file"
 - [ ] 2.2 Extend `priv/ansible/molecule/backups/verify.yml`: the helper exists with mode 0755, and a second converge reports no change. Verify the molecule `backups` scenario passes. {no-behavior: converge-state check; the logic is graded by 1.1 and 2.1}
 
 ## 3. Axonn
