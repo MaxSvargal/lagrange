@@ -84,8 +84,10 @@ defmodule Lagrange.Loop.Status do
   @doc """
   What `mix lagrange.loop metrics` prints: `health_metrics/3` with the
   steward's figures of `Lagrange.Loop.Steward.Metrics` (`coding-loop/FR-369`)
-  merged into each day and the total, from the verdict stream at
-  `opts[:stream]` (default `Lagrange.Loop.Verdicts.path/0`).
+  and the orchestrator's wakes of `Lagrange.Loop.Steward.Wakes` merged into
+  each day and the total, from the verdict stream at `opts[:stream]`
+  (default `Lagrange.Loop.Verdicts.path/0`) and the policy at
+  `opts[:policy]` (default the host's).
   """
   @spec metrics(Path.t(), pos_integer(), DateTime.t(), keyword()) :: [map()]
   def metrics(root, days, now, opts \\ []) do
@@ -100,8 +102,12 @@ defmodule Lagrange.Loop.Status do
     today = DateTime.to_date(now)
     dates = Enum.to_list(Date.range(Date.add(today, 1 - days), today))
     figures = Lagrange.Loop.Steward.Metrics.days(dates, Path.basename(root), rows, answered, now)
+    sessions = Lagrange.Loop.Steward.Wakes.settings(opts).orchestrator
 
-    [health_metrics(root, days, now), figures]
+    wakes =
+      Lagrange.Loop.Steward.Wakes.days(dates, Lagrange.Loop.Steward.Wakes.wakes(root, sessions))
+
+    [health_metrics(root, days, now), figures, wakes]
     |> Enum.zip_with(fn maps -> Enum.reduce(maps, &Map.merge(&2, &1)) end)
   end
 

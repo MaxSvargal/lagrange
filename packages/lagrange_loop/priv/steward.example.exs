@@ -43,5 +43,9 @@
       trigger: [row: "ask", addressee: "orchestrator"],
       limits: [options: ["continue", "split", "rewrite"]]
     ]
-  ]
+  ],
+  # coding-loop/FR-369: the sessions that are the orchestrator, whose turns
+  # a host event started are wakes, and the floors the weekly metrics item
+  # stops at. Set the first floors from a measured week (task 5.3).
+  wakes: [orchestrator: ["lagrange-orchestrator"]]
 ]

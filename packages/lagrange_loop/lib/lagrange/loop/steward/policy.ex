@@ -15,6 +15,7 @@ defmodule Lagrange.Loop.Steward.Policy do
   @actions ~w(answer rerun land converge deploy approve)a
   @caps ~w(turns_per_day tokens_per_day action_timeout_seconds)a
   @entry_keys ~w(id action repo trigger limits)a
+  @wake_floors ~w(wakes_per_day_floor tokens_per_wake_floor)a
   @timeout 30 * 60
 
   @type entry :: %{
@@ -24,7 +25,15 @@ defmodule Lagrange.Loop.Steward.Policy do
           trigger: %{String.t() => [String.t()]},
           limits: keyword()
         }
-  @type t :: %{caps: %{atom() => number() | nil}, entries: [entry()]}
+  @type t :: %{
+          caps: %{atom() => number() | nil},
+          entries: [entry()],
+          wakes: %{
+            orchestrator: [String.t()],
+            wakes_per_day_floor: number() | nil,
+            tokens_per_wake_floor: number() | nil
+          }
+        }
 
   @doc "The policy path: `opts[:policy]`, else the host's `/etc/lagrange/steward.exs`."
   @spec path(keyword()) :: Path.t()
@@ -36,10 +45,11 @@ defmodule Lagrange.Loop.Steward.Policy do
     with {:ok, text} <- file(path),
          {:ok, ast} <- quoted(text),
          {:ok, data} <- literal(ast),
-         {:ok, top} <- keyword(data, "the file", [:caps, :allow]),
+         {:ok, top} <- keyword(data, "the file", [:caps, :allow, :wakes]),
          {:ok, caps} <- caps(Keyword.get(top, :caps, [])),
-         {:ok, entries} <- entries(Keyword.get(top, :allow, [])) do
-      {:ok, %{caps: caps, entries: entries}}
+         {:ok, entries} <- entries(Keyword.get(top, :allow, [])),
+         {:ok, wakes} <- wakes(Keyword.get(top, :wakes, [])) do
+      {:ok, %{caps: caps, entries: entries, wakes: wakes}}
     end
   end
 
@@ -107,6 +117,26 @@ defmodule Lagrange.Loop.Steward.Policy do
 
       true ->
         {:ok, data}
+    end
+  end
+
+  # `coding-loop/FR-369` (design D11): the sessions that are the
+  # orchestrator, whose host-started turns are wakes, and the floors the
+  # weekly item stops at.
+  defp wakes(data) do
+    with {:ok, w} <- keyword(data, "wakes", [:orchestrator | @wake_floors]) do
+      sessions = Keyword.get(w, :orchestrator, [])
+
+      cond do
+        not (is_list(sessions) and Enum.all?(sessions, &is_binary/1)) ->
+          {:error, "wakes: orchestrator is #{inspect(sessions)}, not a list of session names"}
+
+        bad = Enum.find(@wake_floors, &(w[&1] != nil and not (is_number(w[&1]) and w[&1] > 0))) ->
+          {:error, "wakes: #{bad} is #{inspect(w[bad])}, not a positive number"}
+
+        true ->
+          {:ok, Map.new(@wake_floors, &{&1, w[&1]}) |> Map.put(:orchestrator, sessions)}
+      end
     end
   end
 
