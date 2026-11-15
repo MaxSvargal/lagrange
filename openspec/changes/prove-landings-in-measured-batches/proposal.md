@@ -33,6 +33,8 @@ GitHub merge queue test the candidate merge, not the branch; Zuul's gate
 pipeline runs cheap jobs before expensive ones and batches speculative
 heads; both bisect a red batch.
 
+The launcher that spends the proof is installed by `packages/lagrange_host/priv/ansible/roles/loop_host/tasks/prepush.yml:1`.
+
 ## What Changes
 
 All six requirements extend the lander of `coding-loop/FR-155`.

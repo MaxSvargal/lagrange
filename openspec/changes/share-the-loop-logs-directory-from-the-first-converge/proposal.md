@@ -9,6 +9,8 @@ the account has pool users. Every converge therefore flips `logs` between 0755
 and 2775 and reports a change, and the live host sits at 2775 `dev1:resher`
 after the last task. A converge that always reports a change hides real drift.
 
+The first answer is `packages/lagrange_host/priv/ansible/roles/loop_host/tasks/prepush.yml:30`.
+
 ## What Changes
 
 - **One owner of the logs directory's state** (`deployment/FR-407`). When the
