@@ -41,6 +41,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop record_turn TRANSCRIPT|- NAME  # a CLI transcript as test/fixtures/loop/turns/NAME.jsonl
       mix lagrange.loop rehearse CHANGE... [--model NAME]  # one real turn on a scratch repo, as each CHANGE's rehearsal.txt
       mix lagrange.loop rehearse --stale          # one turn for every open change whose rehearsal names another lib tree
+      mix lagrange.loop rehearse CHANGE... --on HOST  # the same on the loop host HOST names; the record returns as a lane commit
       mix lagrange.loop ledger put KIND KEY TEXT [--state S] [--data JSON] [--rev R]  # an orchestrator ledger entry
       mix lagrange.loop ledger done KIND KEY      # moves an entry to its kind's closing state
       mix lagrange.loop ledger list [--kind K] [--person NAME]
@@ -158,7 +159,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
     since: :string,
     next: :string,
     rev: :integer,
-    stale: :boolean
+    stale: :boolean,
+    on: :string
   ]
 
   @impl Mix.Task
@@ -301,7 +303,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       _ ->
         Mix.raise(
-          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | deploy --staging | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N|none [--rev R] | inbox | metrics [--days N] [--json] | prepared [--days N] [--json] | pause [--staging | --unprioritized] | resume [--staging | --unprioritized | --stream NAME | --change NAME] | limits [--turns N|none --rev R] | gc [--rehearsals] [--dry-run] | react | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE... | rehearse --stale | ledger put KIND KEY TEXT [--rev R] | ledger done KIND KEY | ledger list | brief --orchestrator | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT"
+          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | deploy --staging | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N|none [--rev R] | inbox | metrics [--days N] [--json] | prepared [--days N] [--json] | pause [--staging | --unprioritized] | resume [--staging | --unprioritized | --stream NAME | --change NAME] | limits [--turns N|none --rev R] | gc [--rehearsals] [--dry-run] | react | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE... [--on HOST] | rehearse --stale | ledger put KIND KEY TEXT [--rev R] | ledger done KIND KEY | ledger list | brief --orchestrator | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT"
         )
     end
   end
@@ -403,12 +405,16 @@ defmodule Mix.Tasks.Lagrange.Loop do
         if(cli = opts[:agent_cli], do: [executable: cli], else: [])
 
     stale = if opts[:stale], do: Lagrange.Loop.Rehearsal.stale(root), else: []
+    on = opts[:on]
 
     case Enum.uniq(names ++ stale) do
       [] ->
         Mix.shell().info(
           "no open change holds a rehearsal of another lib tree: nothing to rehearse"
         )
+
+      changes when on != nil ->
+        rehearse_on(root, changes, on)
 
       changes ->
         case Lagrange.Loop.Rehearsal.run(root, changes, rehearsal) do
@@ -420,6 +426,17 @@ defmodule Mix.Tasks.Lagrange.Loop do
           {:error, text} ->
             Mix.raise(text)
         end
+    end
+  end
+
+  # On the loop host (`coding-loop/FR-473`): the exit status is the rehearsal's.
+  defp rehearse_on(root, changes, name) do
+    with {:ok, host} <- Lagrange.Loop.RehearseOnHost.resolve(root, name),
+         {:ok, head, out} <- Lagrange.Loop.RehearseOnHost.run(root, changes, host) do
+      Mix.shell().info(out <> "the lane is at #{head}, the record's commit from #{name}")
+    else
+      {:error, text} -> Mix.raise(text, exit_status: 2)
+      {:error, status, text} -> Mix.raise(text, exit_status: status)
     end
   end
 

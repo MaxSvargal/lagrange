@@ -14,7 +14,9 @@
 
 ## 3. The command
 
-- [ ] 3.1 After 1.1 and 2.1, write `coding-loop/FR-473/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/rehearse_on_host_test.exs` with a local bare mirror and a stubbed host; red on the base, which has no `--on`. Then add `--on HOST` (design D3, D4). Verify S1 and S2. Oracle: pushing to main instead of the lane fails S2. {tokens: 40000}
+- [x] 3.1 After 1.1 and 2.1, write `coding-loop/FR-473/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/rehearse_on_host_test.exs` with a local bare mirror and a stubbed host; red on the base, which has no `--on`. Then add `--on HOST` (design D3, D4). Verify S1 and S2. Oracle: pushing to main instead of the lane fails S2. {tokens: 40000}
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/rehearse_on_host.ex -- the push sent the lane to `refs/heads/main` instead of the lane's own ref
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/rehearse_on_host_test.exs:110 -- "the host mirror's main stays put, converged or not, and a red rehearsal is its status"
 
 ## 4. Gates
 
