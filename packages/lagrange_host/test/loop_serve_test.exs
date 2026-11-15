@@ -303,7 +303,7 @@ defmodule LagrangeHost.LoopServeTest do
       end
 
       assert String.split(run.(), "\n", trim: true) ==
-               ~w(db_owner db_app basic_auth env.SECRET_KEY_BASE basic_auth.hash)
+               ~w(db_owner db_app basic_auth env.SECRET_KEY_BASE basic_auth.hash enter_link enter_cookie)
 
       assert File.read!(Path.join(secrets, "db_app")) =~ ~r/\A[0-9a-f]{64}\z/
       assert byte_size(File.read!(Path.join(secrets, "basic_auth"))) == 64
