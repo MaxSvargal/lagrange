@@ -456,6 +456,7 @@ defmodule Gatehouse.Tests.Lanes do
         log = Path.join(dir, "#{name}.log")
         tmp = lane_tmp(dir, index)
         File.mkdir_p!(tmp)
+        share_build_lock(tmp)
 
         command =
           case lane_args do
@@ -926,6 +927,32 @@ defmodule Gatehouse.Tests.Lanes do
   end
 
   defp lane_tmp(dir, index), do: Path.join(dir, "t#{index}")
+
+  # Links Mix's build-lock directory under `tmp`, a lane's `TMPDIR`, to the
+  # one under this process's temporary directory. Mix keeps the lock that
+  # serialises compiling one build under `System.tmp_dir!()`, so lanes with
+  # their own `TMPDIR` would each take a lock of their own, and two lanes of
+  # one directory would compile, and consolidate the protocols of, one
+  # `_build` at once. Returns the link.
+  @doc false
+  @spec share_build_lock(Path.t()) :: Path.t()
+  def share_build_lock(tmp) do
+    name = "mix_lock_user#{Mix.Utils.detect_user_id!()}"
+    shared = Path.join(System.tmp_dir!(), name)
+    link = Path.join(tmp, name)
+    File.mkdir_p!(shared)
+
+    case File.read_link(link) do
+      {:ok, ^shared} ->
+        :ok
+
+      _other ->
+        File.rm_rf!(link)
+        File.ln_s!(shared, link)
+    end
+
+    link
+  end
 
   defp tag_filters(args) do
     args
