@@ -16,6 +16,8 @@ the files by hand.
 Both are the same fault: the role treats the Caddyfile and the site directory
 as wholly its own on a host where they are not.
 
+The role's refusal of a port another process holds is at `packages/lagrange_host/priv/ansible/roles/loop_host/tasks/serve.yml:10`.
+
 ## What Changes
 
 - The Caddyfile global options block comes from the inventory variable

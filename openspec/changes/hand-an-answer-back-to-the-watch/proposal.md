@@ -10,6 +10,8 @@ MEASURED 2026-11-15 on the loop host:
 
 The person who answers 28 asks did nothing wrong, and the prepush that failed was not theirs. The platform let an answer take more of the machine than the machine's own limits allow, and a person's answer should never cost another person's proof.
 
+The inline answer path is `answer/4` at `packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:966`.
+
 ## What Changes
 
 - **`answer` records and returns (`coding-loop/FR-461`).** The decision, its text, person and time are written as today, under the item's lock. The run stays `waiting` with the decision on its ask. The command prints `run ID: answer recorded; the watch resumes it` and exits 0 at once. The chat's answer tool and `decide ID ANSWER` on a run's ask do the same, since they share `Decide.decide/4`.
