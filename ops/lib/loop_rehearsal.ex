@@ -164,11 +164,23 @@ defmodule Ops.LoopRehearsal do
 
   defp scope(opts), do: Keyword.get(opts, :scope, :touched)
 
-  defp changes_in(paths) do
+  # The changes whose directory the paths touch, drafts left out: a draft holds
+  # no implementation and cannot change the loop (`coding-loop/FR-246/S8`).
+  defp changes_in(root, paths) do
     for "openspec/changes/" <> rest <- paths,
         [name, _file] <- [String.split(rest, "/", parts: 2)],
         name != "archive",
+        not draft?(root, name),
         do: name
+  end
+
+  defp draft?(root, name) do
+    with {:ok, text} <- File.read(Path.join(root, "openspec/changes/#{name}/.openspec.yaml")),
+         {:ok, metadata} <- Gatehouse.OpenSpec.Metadata.parse(text) do
+      Gatehouse.OpenSpec.Metadata.text(metadata, "status") == "draft"
+    else
+      _ -> false
+    end
   end
 
   defp trailers(root, range) do
@@ -186,14 +198,14 @@ defmodule Ops.LoopRehearsal do
   # branch's commits name, merged lane commits included; prepush and land:
   # the changes the diff touches and the ones the range's trailers name.
   defp names(root, fork, paths, :all) do
-    Enum.uniq(trailers(root, "#{fork}..HEAD") ++ changes_in(paths))
+    Enum.uniq(trailers(root, "#{fork}..HEAD") ++ changes_in(root, paths))
   end
 
   defp names(root, fork, _paths, :touched) do
     {diff, 0} = System.cmd("git", ["diff", "--name-only", "HEAD", "--"], cd: root)
     {new, 0} = System.cmd("git", ["ls-files", "--others", "--exclude-standard"], cd: root)
 
-    case changes_in(String.split(diff <> new, "\n", trim: true)) do
+    case changes_in(root, String.split(diff <> new, "\n", trim: true)) do
       [] -> Enum.uniq(trailers(root, "#{fork}..HEAD"))
       touched -> Enum.uniq(touched)
     end
