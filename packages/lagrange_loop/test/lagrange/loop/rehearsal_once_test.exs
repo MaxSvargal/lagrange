@@ -27,8 +27,8 @@ defmodule Lagrange.Loop.RehearsalOnceTest do
     root
   end
 
-  # The agent CLI: `--version` answers, every other call is one replayed turn
-  # whose start the replay directory counts.
+  # The agent CLI: `--version` and `auth status` answer, every other call is one
+  # replayed turn whose start the replay directory counts.
   defp cli!(dir, turns) do
     replay = Path.join(dir, "replay")
     executable = ReplayCli.install!(replay, turns)
@@ -37,6 +37,7 @@ defmodule Lagrange.Loop.RehearsalOnceTest do
     File.write!(path, """
     #!/bin/sh
     if [ "$1" = "--version" ]; then echo '2.1.0 (Claude Code)'; exit 0; fi
+    if [ "$1" = "auth" ]; then echo '{"loggedIn": true}'; exit 0; fi
     exec #{executable} "$@"
     """)
 
