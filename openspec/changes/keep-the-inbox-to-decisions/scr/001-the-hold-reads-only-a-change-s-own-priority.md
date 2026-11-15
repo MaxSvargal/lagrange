@@ -1,6 +1,6 @@
 # SCR-001: `coding-loop/FR-233` holds a change by its own `priority:` alone, so the blocker of a prioritized change waits under the hold
 
-Status: proposed
+Status: accepted
 
 Recommended: accept the proposed text: the hold reads the priority of `coding-loop/FR-492`, own or inherited from a change that waits on it; behaviour YES.
 
@@ -53,9 +53,9 @@ Capabilities affected: coding-loop
 
 ## Downstream regeneration required
 
-- [ ] contract.yaml
+- [x] contract.yaml (no change: the scenarios stay)
 - [x] specs/coding-loop/spec.md
-- [ ] tasks.md (regenerate, do not hand-patch)
+- [x] tasks.md (no change: the new behaviour is built by wait-less-on-dependency-chains)
 - [x] tests for `coding-loop/FR-233/S1` (the inherited case is guarded by `coding-loop/FR-492/S3` in `wait-less-on-dependency-chains`)
 
 ## Alternatives considered
@@ -67,6 +67,6 @@ missed blocker deadlocks the prioritized change silently.
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator, under the owner's standing permission 13
+Date: 2026-11-16
+Rationale: wait-less-on-dependency-chains is approved and its met rule and priority order hold for the whole loop; one reading of the base for the roadmap and the watch.
