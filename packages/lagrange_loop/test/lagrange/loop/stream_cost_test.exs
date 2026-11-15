@@ -201,4 +201,14 @@ defmodule Lagrange.Loop.StreamCostTest do
       assert data["tool_messages"] == 2
     end
   end
+
+  # coding-loop/FR-484: a turn's refused waits and the polls that got through.
+  @tag scenario: "coding-loop/FR-484/S1"
+  test "a turn counts its refused waits and the polls that ran", %{dir: dir} do
+    {turn, envelope} = replayed_turn(dir, recorded("turn_adherence"))
+
+    for data <- [turn, envelope] do
+      assert {data["refused_waits"], data["polls"]} == {1, 1}
+    end
+  end
 end

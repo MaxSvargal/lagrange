@@ -1522,6 +1522,8 @@ defmodule Lagrange.Loop.Runner do
       "tool_calls" => figures.tool_calls,
       "tool_messages" => figures.tool_messages,
       "tool_wait_ms" => figures.tool_wait_ms,
+      "refused_waits" => figures.refused_waits,
+      "polls" => figures.polls,
       "before_first_edit" => figures.before_first_edit,
       "edited" => figures.edited,
       "compacted" => figures.compacted,
@@ -2144,6 +2146,8 @@ defmodule Lagrange.Loop.Runner do
       "tool_calls" => d["tool_calls"],
       "tool_messages" => d["tool_messages"],
       "tool_wait_ms" => d["tool_wait_ms"],
+      "refused_waits" => d["refused_waits"],
+      "polls" => d["polls"],
       "new_session" => d["new_session"]
     }
 

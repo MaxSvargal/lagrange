@@ -20,6 +20,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop priority CHANGE N|none [--by orchestrator] [--rev R]
       mix lagrange.loop inbox                     # what waits on a decision, and on whom
       mix lagrange.loop metrics [--days N] [--json]  # idle, red, failed and parked time and interventions per day
+      mix lagrange.loop metrics --by-change [--days N] [--json]  # turns, tools/msg, wait, refused waits and polls per change
       mix lagrange.loop prepared [--days N] [--json]  # what preparing a checkout cost: wall, CPU, seed hit rate
       mix lagrange.loop pause [--reason TEXT]     # holds every start
       mix lagrange.loop resume                    # lifts the hold
@@ -158,7 +159,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
     since: :string,
     next: :string,
     rev: :integer,
-    stale: :boolean
+    stale: :boolean,
+    by_change: :boolean
   ]
 
   @impl Mix.Task
@@ -229,7 +231,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
         with_repo(fn -> inbox() end)
 
       ["metrics"] ->
-        with_repo(fn -> metrics(opts) end)
+        with_repo(fn -> if opts[:by_change], do: change_metrics(opts), else: metrics(opts) end)
 
       ["prepared"] ->
         with_repo(fn -> prepared(opts) end)
@@ -301,7 +303,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       _ ->
         Mix.raise(
-          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | deploy --staging | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N|none [--rev R] | inbox | metrics [--days N] [--json] | prepared [--days N] [--json] | pause [--staging | --unprioritized] | resume [--staging | --unprioritized | --stream NAME | --change NAME] | limits [--turns N|none --rev R] | gc [--rehearsals] [--dry-run] | react | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE... | rehearse --stale | ledger put KIND KEY TEXT [--rev R] | ledger done KIND KEY | ledger list | brief --orchestrator | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT"
+          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | deploy --staging | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N|none [--rev R] | inbox | metrics [--days N] [--by-change] [--json] | prepared [--days N] [--json] | pause [--staging | --unprioritized] | resume [--staging | --unprioritized | --stream NAME | --change NAME] | limits [--turns N|none --rev R] | gc [--rehearsals] [--dry-run] | react | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE... | rehearse --stale | ledger put KIND KEY TEXT [--rev R] | ledger done KIND KEY | ledger list | brief --orchestrator | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT"
         )
     end
   end
@@ -368,6 +370,26 @@ defmodule Mix.Tasks.Lagrange.Loop do
       %{repo_root: File.cwd!(), kind: "intervention", data: %{"command" => command}},
       action: :record
     )
+  end
+
+  # One row per change (`coding-loop/FR-484`), `!` after a column that misses.
+  defp change_metrics(opts) do
+    rows = Status.by_change(File.cwd!(), opts[:days] || 7, DateTime.utc_now())
+
+    if opts[:json] do
+      Mix.shell().info(JSON.encode!(rows))
+    else
+      for r <- rows do
+        mark = &if(&1 in r["misses"], do: "!", else: "")
+        wait = if r["wait"], do: "#{r["wait"]}%", else: "n/a"
+
+        Mix.shell().info(
+          "#{r["change"]}  turns #{r["turns"]}  tools/msg #{r["tools_per_message"] || "n/a"}#{mark.("tools/msg")}  " <>
+            "wait #{wait}#{mark.("wait")}  refused waits #{r["refused_waits"] || "n/a"}  " <>
+            "polls #{r["polls"] || "n/a"}#{mark.("polls")}"
+        )
+      end
+    end
   end
 
   defp metrics(opts) do

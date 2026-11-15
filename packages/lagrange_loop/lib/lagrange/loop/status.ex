@@ -217,6 +217,52 @@ defmodule Lagrange.Loop.Status do
     }
   end
 
+  # `polls` has target 0 (`coding-loop/FR-484`): any poll that got through misses.
+  @polls_target 0
+
+  @doc """
+  One row per change over the last `days` UTC days up to `now`
+  (`coding-loop/FR-484`): its coder `turns`, the `wait` and
+  `tools_per_message` of `adherence/1`, the sums of `refused_waits` and
+  `polls` over the turns that hold them (`nil` when none does), and
+  `misses`, the columns that miss their target, `polls` above 0 among them.
+  Rows are in change order.
+  """
+  @spec by_change(Path.t(), pos_integer(), DateTime.t()) :: [map()]
+  def by_change(root, days, now) do
+    today = DateTime.to_date(now)
+
+    Event
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(kind == "turn" and not is_nil(change))
+    |> Ash.read!()
+    |> Enum.filter(&(&1.data["role"] != "reviewer" and in_days?(&1.inserted_at, today, days)))
+    |> Enum.group_by(& &1.change)
+    |> Enum.sort_by(&elem(&1, 0))
+    |> Enum.map(fn {change, turns} ->
+      figures = adherence(turns)
+      polls = held_sum(turns, "polls")
+
+      %{
+        "change" => change,
+        "turns" => length(turns),
+        "wait" => figures["wait"],
+        "tools_per_message" => figures["tools_per_message"],
+        "refused_waits" => held_sum(turns, "refused_waits"),
+        "polls" => polls,
+        "misses" =>
+          figures["misses"] ++ if(polls && polls > @polls_target, do: ["polls"], else: [])
+      }
+    end)
+  end
+
+  defp held_sum(events, key) do
+    case for(e <- events, is_number(e.data[key]), do: e.data[key]) do
+      [] -> nil
+      held -> Enum.sum(held)
+    end
+  end
+
   defp ratio(events, top, bottom, shape) do
     over = events |> Enum.map(&(&1.data[bottom] || 0)) |> Enum.sum()
 
