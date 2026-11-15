@@ -13,6 +13,7 @@ defmodule Lagrange.Loop.Steward.Authorship do
   """
   @moduledoc tier: :internal
 
+  alias Lagrange.Loop.Git
   alias Lagrange.Loop.Steward.Audit
 
   @doc """
@@ -47,11 +48,8 @@ defmodule Lagrange.Loop.Steward.Authorship do
 
   # The first commit of `range` whose message carries the mark, named.
   defp marked(root, range, what) do
-    case System.cmd("git", ["log", "--no-merges", "--format=%H%x00%B%x01"] ++ range,
-           cd: root,
-           stderr_to_stdout: true
-         ) do
-      {out, 0} ->
+    case Git.run(root, ["log", "--no-merges", "--format=%H%x00%B%x01"] ++ range) do
+      {:ok, out} ->
         out
         |> String.split("\x01")
         |> Enum.map(&String.trim_leading/1)
@@ -63,7 +61,7 @@ defmodule Lagrange.Loop.Steward.Authorship do
             do: "#{what} has commit #{String.slice(sha, 0, 12)}, which carries #{Audit.mark()}"
         end)
 
-      {out, _} ->
+      {:error, {_status, out}} ->
         "the steward cannot read the commits of #{what}: #{String.trim(out)}"
     end
   end
@@ -77,7 +75,7 @@ defmodule Lagrange.Loop.Steward.Authorship do
 
   def base(_trigger, root) do
     Enum.find(["origin/main", "main"], "main", fn ref ->
-      match?({_, 0}, System.cmd("git", ["rev-parse", "--verify", "--quiet", ref], cd: root))
+      match?({:ok, _}, Git.run(root, ["rev-parse", "--verify", "--quiet", ref]))
     end)
   end
 

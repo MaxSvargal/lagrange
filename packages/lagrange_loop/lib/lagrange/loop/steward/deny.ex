@@ -12,6 +12,7 @@ defmodule Lagrange.Loop.Steward.Deny do
   @moduledoc tier: :internal
 
   alias Gatehouse.OpenSpec.{Contract, Metadata}
+  alias Lagrange.Loop.Git
   alias Lagrange.Loop.Steward.Authorship
 
   @production ~r/\bprod(uction)?\b/i
@@ -147,9 +148,9 @@ defmodule Lagrange.Loop.Steward.Deny do
     dir = "#{branch}:openspec/changes/#{change}/"
 
     read = fn file ->
-      case System.cmd("git", ["show", dir <> file], cd: root, stderr_to_stdout: true) do
-        {out, 0} -> {:ok, out}
-        _ -> :error
+      case Git.run(root, ["show", dir <> file]) do
+        {:ok, out} -> {:ok, out}
+        {:error, _} -> :error
       end
     end
 
@@ -157,8 +158,8 @@ defmodule Lagrange.Loop.Steward.Deny do
   end
 
   defp git(root, args) do
-    case System.cmd("git", args, cd: root, stderr_to_stdout: true) do
-      {out, 0} -> out |> String.split("\n", trim: true) |> Enum.map(&String.trim/1)
+    case Git.run(root, args) do
+      {:ok, out} -> out |> String.split("\n", trim: true) |> Enum.map(&String.trim/1)
       _ -> []
     end
   end
