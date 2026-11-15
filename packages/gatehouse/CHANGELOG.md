@@ -5,6 +5,11 @@
 - `mix gatehouse.passed GATE COMMIT` with no recorded pass names a `mix.exs`
   alias of `GATE` that records no pass, by its line, and the step to append
   (`testing/FR-1226`, `Gatehouse.AliasFinding`).
+- `priv/mix/gate_alias.exs` defines `Gatehouse.GateAlias.wrap/2`, which a
+  product's `mix.exs` uses to end its own gate alias with
+  `gatehouse.passed.record GATE`, so a green run records its pass
+  (`testing/FR-1227`). On a dirty tree that step says the steps passed and
+  nothing was recorded.
 - `Gatehouse.SourceRules.listed/3` and `files/2` in a checkout no longer
   `stat` every listed path through the VM's one file server: a tracked entry
   git does not report as modified is a regular file by its index mode, and

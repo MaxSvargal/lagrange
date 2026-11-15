@@ -21,8 +21,11 @@
   (`_build/<gate>.passed`); a product's own `prepush` alias runs the steps and
   records nothing, so the push hook refuses and the whole suite reruns. Such
   an alias ends with `gatehouse.passed.record prepush`, which records `HEAD`
-  and exits 1 on a dirty tree.
-  (`testing/FR-1191`)
+  and exits 1 on a dirty tree (`testing/FR-1191`). `Gatehouse.GateAlias.wrap/2`
+  appends it: the `mix.exs` loads `deps/gatehouse/priv/mix/gate_alias.exs`
+  with `Code.require_file/2` and writes `prepush: Gatehouse.GateAlias.wrap(:prepush,
+  [...])` (`testing/FR-1227`). With no pass recorded, `mix gatehouse.passed`
+  names an alias that lacks it by its `mix.exs` line (`testing/FR-1226`).
 - The shipped `pre-commit` hook formats the fully staged Elixir files the
   formatter inputs match and refuses a partly staged one that is not
   formatted; a staged file outside the inputs is committed as staged
