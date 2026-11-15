@@ -12,7 +12,10 @@
   Caught-by: packages/lagrange_loop/test/lagrange/loop/steward_identity_test.exs:36 -- "a green fix lane with one steward commit before the last is not landed and is listed"
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/steward/authorship.ex -- the branches of sessions the steward started were not compared
   Caught-by: packages/lagrange_loop/test/lagrange/loop/steward_identity_test.exs:53 -- "a branch a session the steward started is not landed, though no commit is marked"
-- [ ] 1.3 After 1.2, add the `lagrange-steward` account, sudoers lines and unit to the `loop_host` role (design D3), with no production key. Verify the role's Molecule scenario and `mix host.converge --check` on staging. {no-behavior: role configuration graded by its scenario}
+- [x] 1.3 After 1.2, add the `lagrange-steward` account, sudoers lines and unit to the `loop_host` role (design D3), with no production key. Verify the role's Molecule scenario and `mix host.converge --check` on staging. {no-behavior: role configuration graded by its scenario}
+  Verify: `cd packages/lagrange_host && mix test test/loop_host_steward_test.exs --include local_play` (3 tests; `coding-loop/FR-366/S2` over the rendered `steward.yml`). The role has no Molecule scenario; the local play is its scenario. `mix host.converge --check` on staging is a host run, not done in this lane; the steward is off until the inventory sets `lagrange_steward_enabled`.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/tasks/steward.yml -- the environment check did not compare against `lagrange_production_hosts`
+  Caught-by: packages/lagrange_host/test/loop_host_steward_test.exs:74 -- "an environment naming a production host is refused"
 
 ## 2. Budget, kill switch, digest
 

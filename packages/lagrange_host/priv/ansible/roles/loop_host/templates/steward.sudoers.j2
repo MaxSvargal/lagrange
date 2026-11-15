@@ -1,0 +1,4 @@
+# Written by the loop_host role (coding-loop/FR-366); a hand edit is restored.
+{% for row in lagrange_steward_staging_rows %}
+{{ lagrange_steward_account }} ALL=(root) NOPASSWD: {{ lagrange_serve_script }} {{ row }} *
+{% endfor %}
