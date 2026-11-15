@@ -6,4 +6,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix lagrange.loop rehearse raise-the-loop-bash-timeout`, `MIX_ENV=test mix precommit` and `openspec validate raise-the-loop-bash-timeout --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic}
+- [x] 2.1 Run `mix lagrange.loop rehearse raise-the-loop-bash-timeout`, `MIX_ENV=test mix precommit` and `openspec validate raise-the-loop-bash-timeout --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic}
