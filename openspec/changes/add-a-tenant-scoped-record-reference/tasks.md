@@ -12,8 +12,7 @@
 
 ## 3. The resolver
 
-- [ ] 3.1.1 Write `tenancy/FR-039/S1` first in `packages/lagrange_resource/test/lagrange/resource/record_reference_resolve_test.exs`; red while no resolver exists. Then add `Lagrange.Resource.Reference.resolve/3`, looking the kind up in the registry and reading the target with `Ash.get/3` with `actor:` and `tenant:`, returning `{:ok, record}`. Verify S1. {tokens: 15000}
-- [ ] 3.1.2 After 3.1.1, write `tenancy/FR-039/S2` first in the same file; red while a refusal returns anything but `{:error, :not_found}`. Then map every failure of `resolve/3` (another tenant, a target the actor may not read, a deleted target, a kind in no registry) to `{:error, :not_found}` and log the cause with the kind and the tenant, without the id. Verify S1 and S2. {tokens: 25000}
+- [ ] 3.1 Write `tenancy/FR-039/S1` and `tenancy/FR-039/S2` first in `packages/lagrange_resource/test/lagrange/resource/record_reference_resolve_test.exs`; red while no resolver exists. Then add `Lagrange.Resource.Reference.resolve/3` over `Ash.get/3` with `actor:` and `tenant:`, mapping every failure to `{:error, :not_found}` and logging the cause without the id. Verify S1, S2. {tokens: 40000}
   Fault-injection: packages/lagrange_resource/lib/lagrange/resource/reference.ex -- return `{:error, :forbidden}` when the actor may not read the target
   Caught-by: packages/lagrange_resource/test/lagrange/resource/record_reference_resolve_test.exs -- the four refusals return one result
 
