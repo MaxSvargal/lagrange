@@ -467,7 +467,11 @@ defmodule Mix.Tasks.Lagrange.Loop do
       [model: opts[:model], profile: profile, progress: &say/1] ++
         if(cli = opts[:agent_cli], do: [executable: cli], else: [])
 
-    stale = if opts[:stale], do: Lagrange.Loop.Rehearsal.pending(root), else: []
+    stale =
+      if opts[:stale],
+        do: Lagrange.Loop.Rehearsal.pending(root, Lagrange.Loop.Config.rehearsal_pending()),
+        else: []
+
     on = opts[:on]
 
     case Enum.uniq(names ++ stale) do

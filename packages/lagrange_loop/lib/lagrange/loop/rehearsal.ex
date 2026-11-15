@@ -72,14 +72,13 @@ defmodule Lagrange.Loop.Rehearsal do
   @doc """
   The changes `mix lagrange.loop rehearse --stale` rehearses in `root`: what
   `selector`, a `{module, function}` of arity 1 the product configures as
-  `config :lagrange_loop, rehearsal_pending:`, returns for `root`, sorted, so
+  `config :lagrange_loop, rehearsal_pending:` (`Config.rehearsal_pending/0`),
+  returns for `root`, sorted, so
   the host prepush derive phase rehearses exactly the set its
   `loop.rehearsal` step rejects, missing records included
   (`coding-loop/FR-389`); `stale/1` when the product configures none.
   """
   @spec pending(Path.t(), {module(), atom()} | nil) :: [String.t()]
-  def pending(root, selector \\ Application.get_env(:lagrange_loop, :rehearsal_pending))
-
   def pending(root, nil), do: stale(root)
 
   def pending(root, {module, function}) do
