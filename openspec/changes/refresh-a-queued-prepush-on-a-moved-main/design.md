@@ -130,9 +130,11 @@ the unit.
 
 ## Open questions
 
-- `deployment/FR-402/S2` (draft `cancel-prepush-runs-on-a-passed-base`)
-  ends a queued run whose commit lacks a new main. Options: (a) narrow S2
-  to runs whose merge with the new main conflicts, (b) keep S2 and drop
-  the queued-run refresh, or (c) let S2 apply only with `PREPUSH_QUEUE`
-  set. Recommendation: (a). A clean merge then costs no wait, and a
-  conflicting one leaves the queue as early as S2 wants.
+- Resolved 2026-11-17, owner pick (a): `deployment/FR-402/S2` (draft
+  `cancel-prepush-runs-on-a-passed-base`) is narrowed to queued runs whose
+  merge with the new main conflicts, in that draft's spec, proposal,
+  design D4 and task 2.1. The change was a draft, so no SCR was needed.
+  Options were: (a) narrow S2 to runs whose merge with the new main
+  conflicts, (b) keep S2 and drop the queued-run refresh, or (c) let S2
+  apply only with `PREPUSH_QUEUE` set. A clean merge then costs no wait,
+  and a conflicting one leaves the queue as early as S2 wants.
