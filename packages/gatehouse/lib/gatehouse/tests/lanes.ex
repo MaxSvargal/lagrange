@@ -1583,7 +1583,9 @@ defmodule Gatehouse.Tests.Lanes do
   of each base lane's directory, one set per rank (`Gatehouse.Tests.Risk`),
   each cut by recorded duration into the fewest items predicted at most the
   step's share, the predicted total over the pinned lanes at once, else the
-  machine's slots, or one file an item. The queue runs by rank and then
+  machine's slots, or one file an item; a file predicted above the share is
+  an item of its own, no item names no file, and items below the
+  `item_floor:` setting merge (`testing/FR-1304`). The queue runs by rank and then
   longest first. A plain item's `MIX_TEST_PARTITION` is
   `Gatehouse.Tests.Risk.pooled/0`, handed out when it starts; with no serial
   lane, a directory's machine-global files of a rank are one item of their
@@ -1704,7 +1706,8 @@ defmodule Gatehouse.Tests.Lanes do
     cap = Keyword.get_lazy(opts, :cap, fn -> queue_cap(table) end)
     share = max(div(total, max(cap, 1)), 1)
     recorded = Store.durations(store, :lane)
-    items = Enum.flat_map(groups, &items(&1, share))
+    floor = {settings.item_floor[:files], floor_ms}
+    items = Enum.flat_map(groups, &items(&1, share, floor))
     longest = items |> Enum.map(&elem(&1, 1)) |> Enum.max(fn -> 0 end)
 
     # testing/FR-1243: the step's predicted wall time, kept for its bound;
@@ -1764,17 +1767,18 @@ defmodule Gatehouse.Tests.Lanes do
   # file an item; its items take their partition when they start. A
   # serial lane's items keep their fixed partitions and run after, never
   # beside, that partition's item of another rank.
-  defp items(%{lane: {name, app_dir, args, env}} = group, share) do
+  defp items(%{lane: {name, app_dir, args, env}} = group, share, floor) do
     bins =
       case group.kind do
         {:fixed, count} -> Affected.balanced(group.files, group.weighted, count)
-        :pooled -> cut(group.files, group.weighted, share)
+        :pooled -> cut(group.files, group.weighted, share, floor)
         :alone -> Affected.balanced(group.files, group.weighted, 1)
       end
 
     count = length(bins)
 
-    for {{predicted, files}, index} <- Enum.with_index(bins, 1) do
+    # testing/FR-1304: a fixed partition left empty runs nothing, not its whole suite.
+    for {{predicted, files}, index} <- Enum.with_index(bins, 1), files != [] do
       lane = if count == 1, do: name, else: "#{name}-#{index}of#{count}"
       Mix.shell().info("  #{lane}: #{length(files)} files, predicted #{div(predicted, 1000)} s")
 
@@ -1796,7 +1800,27 @@ defmodule Gatehouse.Tests.Lanes do
     end
   end
 
-  defp cut(files, weighted, share) do
+  @doc false
+  # testing/FR-1304 (design D3): a directory and rank's items, `[{ms,
+  # files}]`. Each file predicted above `share` is an item of its own; the
+  # rest are cut into the fewest bins of at most `share`, or one file a bin.
+  # An empty bin is dropped, so no item runs the whole suite. Longest first,
+  # a bin below the floor (fewer than `floor_files` files and under
+  # `floor_ms`) takes in the next until it reaches it; the last may stay below.
+  # Public for its test, which gives the predictions directly.
+  def cut(files, weighted, share, {floor_files, floor_ms}) do
+    {long, rest} = Enum.split_with(files, &(Map.get(weighted, &1, 0) > share))
+    alone = for file <- long, do: {Map.get(weighted, file, 0), [file]}
+
+    (alone ++ cut_rest(rest, weighted, share))
+    |> Enum.reject(fn {_ms, files} -> files == [] end)
+    |> Enum.sort_by(fn {ms, files} -> {-ms, -length(files), files} end)
+    |> merge_below(floor_files, floor_ms)
+  end
+
+  defp cut_rest([], _weighted, _share), do: []
+
+  defp cut_rest(files, weighted, share) do
     from = max(div(predicted(files, weighted) + share - 1, share), 1)
 
     Enum.find_value(from..length(files)//1, Affected.balanced(files, weighted, length(files)), fn
@@ -1804,6 +1828,21 @@ defmodule Gatehouse.Tests.Lanes do
         bins = Affected.balanced(files, weighted, count)
         if Enum.all?(bins, fn {ms, _files} -> ms <= share end), do: bins
     end)
+  end
+
+  defp merge_below([], _floor_files, _floor_ms), do: []
+
+  defp merge_below([first | rest], floor_files, floor_ms) do
+    below? = fn {ms, files} -> length(files) < floor_files and ms < floor_ms end
+
+    {last, done} =
+      Enum.reduce(rest, {first, []}, fn {ms, files} = bin, {{at_ms, at_files} = at, done} ->
+        if below?.(at),
+          do: {{at_ms + ms, Enum.sort(at_files ++ files)}, done},
+          else: {bin, [at | done]}
+      end)
+
+    Enum.reverse([last | done])
   end
 
   @doc """
