@@ -11,6 +11,7 @@ defmodule Gatehouse.HeavyRunTest do
   @prelude """
   Application.ensure_all_started(:mix)
   Gatehouse.Config.put_override(:docker_free_bytes, {:ok, 1_000_000_000_000})
+  Gatehouse.Config.put_override(:disk_free_bytes, 1_000_000_000_000)
   """
 
   @table """
