@@ -766,6 +766,16 @@ coding-loop/FR-268	b82cde6edbef
 	coding-loop/FR-268/S3	aecfacda4a65
 	coding-loop/FR-268/S4	de1e93e8d78f
 	coding-loop/FR-268/S5	ea50e526fbe0
+coding-loop/FR-269	9142cd927645
+	coding-loop/FR-269/S1	cbcd8dc1bca5
+	coding-loop/FR-269/S2	d8ed810bce35
+	coding-loop/FR-269/S3	fc57fc634753
+	coding-loop/FR-269/S4	b6bee77a883c
+	coding-loop/FR-269/S5	fb348fe3c588
+coding-loop/FR-270	4897ffc914c1
+	coding-loop/FR-270/S1	595e142032a3
+	coding-loop/FR-270/S2	5d473d36efad
+	coding-loop/FR-270/S3	966d31ca0f69
 coding-loop/FR-271	8a19fa43a574
 	coding-loop/FR-271/S1	746059fcaf50
 	coding-loop/FR-271/S2	505e92098be2
@@ -910,11 +920,23 @@ coding-loop/FR-399	aed9d0500e14
 coding-loop/FR-400	eaf868308ba2
 	coding-loop/FR-400/S1	a9391869081d
 	coding-loop/FR-400/S2	d1ef652d5ad4
+coding-loop/FR-412	22b62b8c4681
+	coding-loop/FR-412/S1	18f1403c2398
+	coding-loop/FR-412/S2	c313cfb683a2
+	coding-loop/FR-412/S3	997d693daf73
+coding-loop/FR-413	19b9d340fe1d
+	coding-loop/FR-413/S1	eeb669003634
 coding-loop/FR-475	ac2925cab930
 	coding-loop/FR-475/S1	376f3fdceaaa
 	coding-loop/FR-475/S2	db77b4caea82
 	coding-loop/FR-475/S3	b318ca4fd83c
 	coding-loop/FR-475/S4	c6d9584f4ac5
+coding-loop/FR-516	32837cdbf242
+	coding-loop/FR-516/S1	9486ce59c0a7
+	coding-loop/FR-516/S2	a9aa6742ed62
+coding-loop/FR-517	7a5e3c91b7d8
+	coding-loop/FR-517/S1	0c558962f73f
+	coding-loop/FR-517/S2	23ad40bcdc96
 deployment/FR-004	199a173a101d
 	deployment/FR-004/S1	9e33dbe7814c
 deployment/FR-006	d01ff33f7f23
@@ -2969,6 +2991,10 @@ testing/FR-1260	eb23fd5d288d
 	testing/FR-1260/S2	2cadbfdcfa31
 testing/FR-1261	c3b342715671
 	testing/FR-1261/S1	ef2eef6aae1b
+testing/FR-1277	d6697377a82b
+	testing/FR-1277/S1	f6e61e2bb7d3
+	testing/FR-1277/S2	cecfdb4bfe15
+	testing/FR-1277/S3	12944c36117f
 testing/FR-291	e56d94bfc079
 	testing/FR-291/S1	f744fbdb0b2f
 	testing/FR-291/S2	16c1222cf6a4

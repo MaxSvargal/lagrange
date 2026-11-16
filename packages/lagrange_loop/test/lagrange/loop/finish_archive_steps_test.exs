@@ -30,6 +30,7 @@ defmodule Lagrange.Loop.FinishArchiveStepsTest do
     repo!(dir, %{"c" => change}, config: config)
   end
 
+  @tag scenario: "coding-loop/FR-270/S1"
   test "coding-loop/FR-270/S1 archive steps run before the archive commit", %{dir: dir} do
     out = Path.join(dir, "archived.txt")
     root = fixture(dir, ["ls openspec/changes/archive > #{out}"])
@@ -44,6 +45,7 @@ defmodule Lagrange.Loop.FinishArchiveStepsTest do
              "openspec/changes/archive/"
   end
 
+  @tag scenario: "coding-loop/FR-270/S2"
   test "coding-loop/FR-270/S2 a failing archive step undoes the archive and goes to a repair",
        %{dir: dir} do
     root = fixture(dir, ["echo contract test failed; exit 3"])
@@ -70,6 +72,7 @@ defmodule Lagrange.Loop.FinishArchiveStepsTest do
     assert git!(root, ["rev-parse", "main"]) == head
   end
 
+  @tag scenario: "coding-loop/FR-270/S3"
   test "coding-loop/FR-270/S3 a contract test broken by the move reaches the coder with the move named",
        %{dir: dir} do
     change =

@@ -48,6 +48,7 @@ defmodule Lagrange.Loop.WatchFinishedTest do
     )
   end
 
+  @tag scenario: "coding-loop/FR-269/S4"
   test "coding-loop/FR-269/S4 the watch starts a finished change again on a new base commit" do
     assert %{start: [["c"]], waiting: []} = Watch.decide([row("c")], ctx(%{}))
 
@@ -64,6 +65,7 @@ defmodule Lagrange.Loop.WatchFinishedTest do
     assert %{start: [], waiting: []} = Watch.decide([row("c", %{finished: false})], ctx(%{}))
   end
 
+  @tag scenario: "coding-loop/FR-269/S5"
   test "coding-loop/FR-269/S5 a finished critical change waits on a person", %{dir: dir} do
     assert %{start: [], waiting: [{"c", reason}]} =
              Watch.decide([row("c", %{radius: "critical"})], ctx(%{ran: MapSet.new()}))
