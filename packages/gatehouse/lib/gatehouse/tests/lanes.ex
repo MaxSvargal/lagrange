@@ -1611,10 +1611,22 @@ defmodule Gatehouse.Tests.Lanes do
       plain: Store.durations(store, :plain)
     }
 
+    # testing/FR-1303: each file's slowest recorded time bounds its prediction.
+    slowest =
+      Map.new([:machine_global, :plain], fn tier ->
+        {tier,
+         Map.new(Store.samples(store, tier), fn {test, kept} ->
+           {test, Enum.max(List.wrap(kept))}
+         end)}
+      end)
+
     # testing/FR-1244: the per-test times a file with no row counts, and
     # each directory's measured ratio.
     tests = Store.durations(store, :tests)
     measured = Prediction.rows(store)
+    settings = Settings.get(root)
+    floor_ms = settings.item_floor[:seconds] * 1000
+    factor = Keyword.get(settings.targets || [], :prediction_factor, 2)
 
     case Enum.reject(selection.tests, fn test ->
            Enum.any?(dirs, &Affected.in_dir?(test, &1))
@@ -1649,13 +1661,26 @@ defmodule Gatehouse.Tests.Lanes do
 
         app_root = Path.expand(app_dir, root)
         missing = Enum.reject(files, &is_map_key(relative, &1))
-        ratio = Prediction.ratio(Map.get(measured, app_dir, []))
+        ratio = Prediction.ratio(Map.get(measured, app_dir, []), floor_ms)
 
-        weighted =
+        own_slowest =
+          for {test, ms} <- slowest[tier],
+              Affected.in_dir?(test, app_dir),
+              into: %{},
+              do: {Path.relative_to(test, app_dir), ms}
+
+        dir_slowest = own_slowest |> Map.values() |> Enum.max(fn -> nil end)
+
+        base =
           relative
           |> Prediction.fill(files, app_root, Prediction.per_test(tests, app_dir))
           |> Affected.async_weighted(files, app_root, max_cases)
-          |> Map.new(fn {file, ms} -> {file, Prediction.scale(ms, ratio)} end)
+
+        weighted =
+          Map.new(base, fn {file, ms} ->
+            cap = Map.get(own_slowest, file, dir_slowest)
+            {file, ms |> Prediction.scale(ratio) |> Prediction.bound(cap, factor)}
+          end)
 
         ranked = Risk.groups(files, &Path.join(app_dir, &1), Map.get(selection, :ranks, %{}))
         partitioned? = count != nil and min(count, length(files)) > 1
@@ -1669,8 +1694,8 @@ defmodule Gatehouse.Tests.Lanes do
               kind: kind,
               files: files,
               weighted: weighted,
+              base: base,
               missing: missing,
-              ratio: ratio,
               partitioned?: partitioned?
             }
       end)
@@ -1762,7 +1787,7 @@ defmodule Gatehouse.Tests.Lanes do
 
       check = %{
         dir: app_dir,
-        base_ms: round(predicted / group.ratio),
+        base_ms: files |> Enum.map(&Map.get(group.base, &1, 0)) |> Enum.sum(),
         predicted_ms: predicted,
         missing: Enum.filter(files, &(&1 in group.missing))
       }
