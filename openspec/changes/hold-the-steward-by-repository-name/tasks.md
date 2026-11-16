@@ -25,4 +25,5 @@
 
 ## 4. Close
 
-- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate hold-the-steward-by-repository-name --strict`. Verify each exits 0.
+- [x] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate hold-the-steward-by-repository-name --strict`. Verify each exits 0.
+  Verify: `mix precommit` exit 0 (MEASURED 2026-11-16); `mix gatehouse.openspec.ids` 0 collisions; `mix gatehouse.openspec.check` exit 0 (spec-size findings are on the base); `openspec validate hold-the-steward-by-repository-name --strict` valid.
