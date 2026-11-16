@@ -7,6 +7,7 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
 
       mix gatehouse.heavy enqueue [--after ID] [--timeout MIN] [--branch B --sha S [--repo DIR]] -- mix prepush
       mix gatehouse.heavy wait ID [--deadline MIN]
+      mix gatehouse.heavy cancel ID [--note TEXT]
       mix gatehouse.heavy status | boot
       mix gatehouse.heavy -- molecule test -s push_deploy
 
@@ -15,7 +16,9 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
   With `--branch` and `--sha` a run supersedes each queued run of that branch
   but `main` whose sha is an ancestor of `S` in the repository `DIR`. `wait`
   exits with the run's status after its log's last 40 lines: 75 for a lost
-  run, 130 for a superseded one, 124 at the deadline. `boot` is a host's start
+  run, 130 for a superseded one, 124 at the deadline. `cancel` ends a queued
+  run with exit 130 and the note in its log, and refuses, exit 2, a run that
+  is not queued (`deployment/FR-393`). `boot` is a host's start
   pass. A bare command is `enqueue` then `wait`; inside a heavy run it runs.
   """
   use Mix.Task
@@ -25,7 +28,7 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
 
   @usage "usage: mix gatehouse.heavy enqueue [--after ID] [--timeout MIN] " <>
            "[--branch B --sha S [--repo DIR]] -- COMMAND [ARGS] | " <>
-           "wait ID [--deadline MIN] | status | boot | -- COMMAND [ARGS]"
+           "wait ID [--deadline MIN] | cancel ID [--note TEXT] | status | boot | -- COMMAND [ARGS]"
 
   @impl Mix.Task
   def run(["enqueue" | args]) do
@@ -48,6 +51,19 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
   def run(["wait", id | args]) do
     {opts, _, _} = OptionParser.parse(args, strict: [deadline: :float])
     finish(Queue.wait(id, deadline_ms: ms(opts[:deadline])))
+  end
+
+  def run(["cancel", id | args]) do
+    {opts, _, _} = OptionParser.parse(args, strict: [note: :string])
+
+    case Queue.cancel(id, note: opts[:note]) do
+      :ok ->
+        IO.puts("cancelled #{id}")
+
+      {:error, message} ->
+        IO.puts(:stderr, "mix gatehouse.heavy: #{message}")
+        exit({:shutdown, 2})
+    end
   end
 
   def run(["status"]), do: IO.puts(Queue.status())
