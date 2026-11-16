@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-16
+status: approved
+level: process
+depends_on: [infer-dependencies-from-contracts, wait-less-on-dependency-chains, run-a-task-after-the-tasks-it-builds-on]
+blast_radius: coupled
+stream: gates
+origin: agent
