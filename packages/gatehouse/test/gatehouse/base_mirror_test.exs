@@ -50,7 +50,7 @@ defmodule Gatehouse.BaseMirrorTest do
        %{work: work, old: old} = ctx do
     new = advance!(ctx)
 
-    assert {:error, text} = Base.mirror(work, fetch_age: 7200)
+    assert {:behind, ^old, ^new, text} = Base.mirror(work, fetch_age: 7200)
     assert text =~ String.slice(old, 0, 9)
     assert text =~ String.slice(new, 0, 9)
     assert text =~ "git -C #{work} fetch"
@@ -65,7 +65,7 @@ defmodule Gatehouse.BaseMirrorTest do
     advance!(ctx)
     git!(work, ["checkout", "-q", "-b", "feature"])
 
-    assert {:error, text} = Base.mirror(work, fetch_age: 7200)
+    assert {:behind, _local, _up, text} = Base.mirror(work, fetch_age: 7200)
     assert text =~ "git -C #{work} fetch origin main:main"
     refute text =~ "merge --ff-only"
   end
@@ -78,7 +78,7 @@ defmodule Gatehouse.BaseMirrorTest do
     holder = Path.join(tmp, "holder")
     git!(work, ["worktree", "add", "-q", holder, "main"])
 
-    assert {:error, text} = Base.mirror(work, fetch_age: 7200)
+    assert {:behind, _local, _up, text} = Base.mirror(work, fetch_age: 7200)
     assert text =~ "git -C #{holder} merge --ff-only origin/main"
   end
 
@@ -99,9 +99,9 @@ defmodule Gatehouse.BaseMirrorTest do
        %{work: work} = ctx do
     advance!(ctx)
 
-    assert {:error, _} = Base.mirror(work, fetch_age: 601)
+    assert {:behind, _local, _up, _text} = Base.mirror(work, fetch_age: 601)
     # the fetch just ran, and a fresh age does not fetch again
-    assert {:error, text} = Base.mirror(work, fetch_age: 30)
+    assert {:behind, _local, _up, text} = Base.mirror(work, fetch_age: 30)
     assert text =~ "ahead of it"
   end
 

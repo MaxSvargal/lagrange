@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Managed by ops/ansible (role loop_host, deployment/FR-359).
+# Managed by ops/ansible (role loop_host, deployment/FR-359, deployment/FR-417).
 #
 # Append one row to the host's verdict stream:
 #   lagrange-verdict started GATE SHA RUN [KEY=VALUE ...]   the run began
@@ -7,9 +7,11 @@
 #   lagrange-verdict boot [BOOT_ID]                         write `lost` for each run of an earlier boot that never ended
 #
 # KEY is one of repo, base, log, failed (comma list), steps_from (a log whose `NAME  FAILED` lines name the failed
-# steps), started_at, rerun_of and status (overrides the status EXIT gives). Each row is one JSON line under 4 KiB,
+# steps), started_at, rerun_of, status (overrides the status EXIT gives) and refreshed_from (the commit the run
+# started on, when it proved SHA, its merge with main: deployment/FR-417). Each row is one JSON line under 4 KiB,
 # written by a single write to a file opened for append, so two writers never interleave. The row id is
-# GATE:SHA:RUN; a `started` row's id ends in `/started`. Only the run's own end writes its verdict: a command
+# GATE:SHA:RUN, with the refreshed_from commit for SHA when it is given, so a refreshed verdict names the run its
+# `started` row began; a `started` row's id ends in `/started`. Only the run's own end writes its verdict: a command
 # that queues a run and returns writes nothing.
 #
 # The stream is $LAGRANGE_VERDICTS, default /var/lib/lagrange/verdicts/stream.jsonl.
@@ -80,7 +82,7 @@ append() {
   [ "$code" -eq 0 ] || die "could not append to $stream"
 }
 
-KEYS="repo base log failed steps_from started_at rerun_of status"
+KEYS="repo base log failed steps_from started_at rerun_of status refreshed_from"
 for k in $KEYS; do eval "kv_$k="; done
 parse_kv() {
   local pair key
@@ -97,14 +99,15 @@ set_opt() { eval "kv_$1=\$2"; }
 
 row() {
   local kind="$1" gate="$2" sha="$3" run="$4" status="$5" exit_code="$6" failed="$7"
-  local id="$gate:$sha:$run"
+  local key="${kv_refreshed_from:-$sha}"
+  local id="$gate:$key:$run"
   [ "$kind" = verdict ] || id="$id/$kind"
   local line
-  line="{\"row\":$(str "$kind"),\"id\":$(str "$id"),\"run\":$(str "$gate:$sha:$run")"
+  line="{\"row\":$(str "$kind"),\"id\":$(str "$id"),\"run\":$(str "$gate:$key:$run")"
   line="$line,\"repo\":$(str "$(opt repo)"),\"gate\":$(str "$gate"),\"commit\":$(str "$sha"),\"base\":$(str "$(opt base)")"
   line="$line,\"status\":$(str "$status"),\"failed\":$(list "$failed"),\"exit\":${exit_code:-null}"
   line="$line,\"log\":$(str "$(opt log)"),\"started_at\":$(str "$(opt started_at)"),\"ended_at\":$(str "${8:-}")"
-  line="$line,\"load\":$(load),\"turns\":$(turns),\"boot\":$(str "$(boot_id)"),\"rerun_of\":$(str "$(opt rerun_of)")}"
+  line="$line,\"load\":$(load),\"turns\":$(turns),\"boot\":$(str "$(boot_id)"),\"rerun_of\":$(str "$(opt rerun_of)"),\"refreshed_from\":$(str "$(opt refreshed_from)")}"
   # A row over 4 KiB keeps its first failed steps only.
   if [ "${#line}" -ge 4096 ] && [ -n "$failed" ]; then
     row "$kind" "$gate" "$sha" "$run" "$status" "$exit_code" "$(printf '%s' "$failed" | cut -d, -f1-20)" "${8:-}"

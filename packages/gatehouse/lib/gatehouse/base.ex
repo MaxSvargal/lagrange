@@ -121,12 +121,16 @@ defmodule Gatehouse.Base do
 
   Returns `{:ok, nil}` when the base has no upstream (the base is used as it
   is, "no mirror"), `{:ok, %{ref, branch, commit, fetched, source}}` when the
-  mirror is fresh and the local branch is not behind it, and `{:error, text}`
-  when the local branch is strictly behind the upstream ref, or the fetch
+  mirror is fresh and the local branch is not behind it,
+  `{:behind, local, upstream, text}` when the local branch is strictly behind
+  the upstream ref (`testing/FR-1316`), and `{:error, text}` when the fetch
   fails with a last fetch older than ten minutes. `fetch_age:` (seconds)
-  stands in for the age of `FETCH_HEAD`.
+  stands in for the age of `FETCH_HEAD`; `nil` fetches whatever its age.
   """
-  @spec mirror(Path.t(), keyword()) :: {:ok, map() | nil} | {:error, String.t()}
+  @spec mirror(Path.t(), keyword()) ::
+          {:ok, map() | nil}
+          | {:behind, String.t(), String.t(), String.t()}
+          | {:error, String.t()}
   def mirror(root \\ Config.root(), opts \\ []) do
     {branch, source} = resolve(root)
 
@@ -178,7 +182,7 @@ defmodule Gatehouse.Base do
 
   defp not_behind(root, branch, ref, local, up, remote) do
     if local != up and ancestor?(root, local, up) do
-      {:error,
+      {:behind, local, up,
        "the local #{branch} is at #{String.slice(local, 0, 9)} and #{ref} is at #{String.slice(up, 0, 9)}, " <>
          "ahead of it: a verdict judged against the stale base would be false; run " <>
          update_command(root, branch, remote)}

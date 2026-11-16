@@ -37,7 +37,7 @@ defmodule Mix.Tasks.Gatehouse.Run do
         Gatehouse.Gates.main(
           String.to_atom(gate),
           Gatehouse.Config.read(),
-          Keyword.take(opts, [:all, :base, :since]) ++ printing
+          Keyword.take(opts, [:all, :base, :since, :json]) ++ printing
         )
 
       _other ->

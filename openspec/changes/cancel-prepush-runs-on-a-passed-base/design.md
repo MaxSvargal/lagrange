@@ -28,3 +28,11 @@ green verdict proves.
   unit looks it up in the queue, ends the entry with exit 130 under the
   queue lock, and prints `cancelled queued <id>`. A sha known to neither
   is still refused.
+- **D4. A queued run is stale only on a conflict.** A queued run whose
+  commit lacks the new main is tried with `git merge-tree --write-tree
+  NEWMAIN SHA` in the mirror, which writes no ref and touches no
+  checkout. A clean result leaves the entry queued, because its unit
+  merges the new main when it starts (`deployment/FR-416`); a conflict
+  ends it as D2 says. A running run is ended as D1 says, since it is past
+  the base check where it would refresh. Owner pick 2026-11-17, option (a)
+  of the open question in `refresh-a-queued-prepush-on-a-moved-main`.

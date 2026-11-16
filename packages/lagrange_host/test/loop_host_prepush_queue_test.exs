@@ -312,8 +312,9 @@ esac
     %{"name" => "other", "branch" => "develop", "prepush" => true}
   ]
 
-  # `other`'s mirror: develop's first commit F; main m1 and its child m2; on lane a base B, l1 and its child l2
-  # on `lane`, and l3, l1's sibling, on `lane-sibling`.
+  # `other`'s mirror: develop's first commit F; main m1 and its child m2; on lane, cut from m2 so a run proves its
+  # commit unmerged (deployment/FR-416), a base B, l1 and its child l2 on `lane`, and l3, l1's sibling, on
+  # `lane-sibling`.
   defp seed_other(dir) do
     mirror = Path.join(dir, "srv/git/other.git")
     work = Path.join(dir, "work-other")
@@ -330,7 +331,7 @@ esac
     m1 = head.()
     commit.("m2")
     m2 = head.()
-    git(~w(checkout -q -b lane develop), cd: work)
+    git(~w(checkout -q -b lane main), cd: work)
     commit.("base")
     commit.("l1")
     l1 = head.()
