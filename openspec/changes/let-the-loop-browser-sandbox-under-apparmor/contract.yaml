@@ -1,0 +1,15 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-415/S1
+    test: test/loop_browser_profile_test.exs
+    app: lagrange_host
+  - id: deployment/FR-415/S2
+    test: test/host_loop_molecule_test.exs
+    app: lagrange_host
