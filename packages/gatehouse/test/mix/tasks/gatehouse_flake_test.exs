@@ -35,15 +35,6 @@ defmodule Mix.Tasks.Gatehouse.FlakeTest do
     """
   end
 
-  # The iterations of `work/1` that take about 50 ms on this machine now.
-  defp iterations_for_50_ms do
-    probe = 200_000
-    micros = Enum.min(for _ <- 1..3, do: elem(:timer.tc(fn -> work(probe) end), 0))
-    max(div(probe * 50_000, max(micros, 1)), probe)
-  end
-
-  defp work(n), do: Enum.reduce(1..n, 0, fn i, acc -> rem(acc + i * i, 1_000_003) end)
-
   defp shell_lines do
     receive do
       {:mix_shell, _kind, [line]} -> [line | shell_lines()]
@@ -71,22 +62,20 @@ defmodule Mix.Tasks.Gatehouse.FlakeTest do
     end
   end
 
+  # protects: testing/FR-1047/S1 - a failure that appears only beside load is reported with its seed.
+  # The fixture test is slow by the harness: it fails exactly when the flake task's load
+  # processes run beside it, so no wall-clock budget or timing probe decides the outcome.
   @tag scenario: "testing/FR-1047/S1"
   test "a test that fails only when slow fails under load, with its seed", %{tmp_dir: dir} do
-    n = iterations_for_50_ms()
-
     path =
       package!(dir, """
       defmodule SlowTest do
         use ExUnit.Case, async: true
 
-        test "a 50 ms computation finishes within 60 ms" do
-          {micros, _} =
-            :timer.tc(fn ->
-              Enum.reduce(1..#{n}, 0, fn i, acc -> rem(acc + i * i, 1_000_003) end)
-            end)
-
-          assert micros < 60_000
+        test "runs only without load beside it" do
+          {ps, 0} = System.cmd("ps", ["-axo", "command="])
+          load = ps |> String.split("\\n") |> Enum.count(&(&1 =~ "gatehouse-flake-load"))
+          assert load == 0
         end
       end
       """)
@@ -102,7 +91,7 @@ defmodule Mix.Tasks.Gatehouse.FlakeTest do
     failed = Enum.filter(shell_lines(), &(&1 =~ ~r/^run \d+\/5 .*failed/))
     assert failed != []
     for line <- failed, do: assert(line =~ ~r/seed \d+/)
-    assert Enum.any?(failed, &(&1 =~ "a 50 ms computation finishes within 60 ms"))
+    assert Enum.any?(failed, &(&1 =~ "runs only without load beside it"))
   end
 
   @tag scenario: "testing/FR-1047/S2"
