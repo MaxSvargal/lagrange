@@ -1,6 +1,6 @@
 # SCR-001: task 1.2 says "over `Lagrange.Engine.Mcp`", which answers only a granted token over HTTP and lives in a package the loop does not depend on
 
-Status: proposed
+Status: accepted
 
 Recommended: accept the server as built, `Lagrange.Loop.Mcp` in `lagrange_loop`, which keeps the engine's conventions (a tool's failure is an `isError` result, never a JSON-RPC error; `-32601` for an unknown method) on standard input and output; change the task's "over `Lagrange.Engine.Mcp`" to "with `Lagrange.Engine.Mcp`'s conventions" and the design's reuse record to match.
 
@@ -63,8 +63,8 @@ Capabilities affected: coding-loop
 ## Downstream regeneration required
 
 - [ ] contract.yaml
-- [ ] tasks.md (task 1.2 wording)
-- [ ] design.md (reuse record)
+- [x] tasks.md (task 1.2 wording)
+- [x] design.md (reuse record)
 
 ## Alternatives considered
 
@@ -77,6 +77,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (MaxSvargal, standing permission 13)
+Date: 2026-11-16
+Rationale: the loop runs as a stdio server with no HTTP request or grant; pulling the engine into every loop command for one protocol helper costs more than it reuses. Behavior and scenarios are unchanged; a shared protocol package stays possible later.
