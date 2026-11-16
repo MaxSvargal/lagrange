@@ -341,10 +341,54 @@ support resources of `lagrange_kernel/test/support` and generated
 `Ash.Signals` index modules. The 3 with one are `Gatehouse.MixProject`,
 loaded by Mix from a dependency's `mix.exs`. A test that loads nothing
 beyond its helper's set (14 of 20) shows nothing either way, so the sample
-is a check of the test files' own reach only. Task 4.3 stays open on the
-helper-loaded modules: whether the platform start runs code of a module it
+is a check of the test files' own reach only. The
+helper-loaded modules are a separate risk (Decision 9): whether the platform start runs code of a module it
 loads by enumeration, which would make such a module a dependency of every
 test of that app that the node closure misses.
+
+A second sample of the same method, MEASURED 2026-11-16 on the developer
+Mac at tree `740ffeb91` (`GATEHOUSE_CLOSURE=node`, closures from
+`Closure.closure_in/2` over the node graph, each file run alone with
+`MIX_ENV=test` and an `at_exit` hook listing the loaded modules compiled
+from repository files, less the same run over an empty test file of its
+app): two files drawn with seed 20261117, not the five named above, from
+each of ten packages. Every file passed or, for the two `lagrange_host`
+files (tagged `machine_global`, excluded in this run, so their module is
+loaded and no test ran), ran 0 tests.
+
+| Package | Test files | Modules loaded beyond the empty run | Outside the node closure |
+|---|---|---|---|
+| `gatehouse` | `base_mirror_test`, `mix/tasks/gatehouse_githooks_test` | 4, 3 | 0, 0 |
+| `gatehouse_openspec` | `claude_plugin/session_mismatch_test`, `claude_plugin/contract_guard_test` | 2, 2 | 0, 0 |
+| `lagrange_billing` | `keep_paid_tenants_paid_test`, `current_periods_test` | 3, 1 | 0, 0 |
+| `lagrange_engine` | `admission_concurrency_test`, `promoted/run_the_engine_without_the_builder/step_queue_test` | 1, 1 | 0, 0 |
+| `lagrange_host` | `backup_before_setup_test`, `apparmor_foreign_test` | 3, 3 | 0, 0 |
+| `lagrange_hosting` | `beam/launch_limit_test`, `beam/gateway_admission_test` | 1, 1 | 0, 0 |
+| `lagrange_kernel` | `accounts/bound_sessions_test`, `promoted/resume_suspended_jobs_and_check_queues/resume_suspended_jobs_test` | 1, 1 | 0, 0 |
+| `lagrange_loop` | `loop/accounts_test`, `host_parity_test` | 1, 1 | 0, 0 |
+| `lagrange_model_access` | `engine/models/fake_conformance_test`, `engine/harness/fake_conformance_test` | 1, 1 | 0, 0 |
+| `lagrange_test_kit` | `examples/committing_tenant_test`, `examples/clock_test` | 1, 1 | 0, 0 |
+
+In all 20 files every module the file loads beyond its app's empty run is
+in that file's node closure; 13 of the 20 loaded only the test file's own
+module. No hole, so no scenario or rule change. Counted against the whole
+loaded set, the files of the platform-starting apps (`lagrange_billing`,
+`lagrange_engine`, `lagrange_hosting`, `lagrange_kernel`, `lagrange_loop`,
+`lagrange_model_access`, `lagrange_test_kit`) have 224 to 917 modules
+outside the closure, and `gatehouse_openspec` and `lagrange_host` one
+(`packages/gatehouse/mix.exs`, loaded by Mix): the same helper-loaded
+modules as in the first sample, with the same open question, a named
+risk of Decision 9.
+
+Named risk, helper-loaded modules: the samples do not show whether the
+start of the platform (`LagrangeTestKit.start_platform/1`, a test kit
+helper) runs code of the 224 to 917 modules it loads by enumeration that lie
+outside a test's node closure. If it does, such a module is a dependency of
+every test of that app and the closure misses it. A call-trace of one start
+(`:dbg` or `:erlang.trace` over the repository modules, the same run over an
+empty test file) would list the modules whose functions run, and each one
+outside the closure would be a hole. Task 4.3 is scoped to the test files'
+own reach and does not answer it.
 
 ## Risks
 
