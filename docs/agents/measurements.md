@@ -167,3 +167,5 @@ MEASURED 2026-11-16 on the developer Mac (14 cores, 36 GiB RAM, about 9.2 GiB fr
 MEASURED 2026-11-16 over 255 dev1 prepush logs: about 22 runs failed a step that took under 60 s (`loop.rehearsal` in 17) and still ran `affected`, about 38,000 s of it in all. Record: `stop-a-prepush-at-its-first-cheap-red` design, Evidence.
 
 MEASURED 2026-11-16 at `server/main` `d90b69eac`, first-parent since 2026-11-01: the `packages/lagrange_loop/lib` tree moved 95 times and the tree of the accounting files of `coding-loop/FR-246` 58 times; 167 open changes carry a `rehearsal.txt`. Record: `derive-gate-records-on-the-proven-tree` SCR-002.
+
+MEASURED 2026-11-16 over 257 dev1 prepush logs in `~/loops/logs` (2026-11-14 to 2026-11-16): 1 run (a76f139a, `land/1116b`) ended with the `testing/FR-1234` refusal, after 2,456 s of host-seat waiting and no failed fetch; two more logs (e406606a, 56b263fe) hold the refusal text only inside failing `affected` test output. Record: `refresh-a-queued-prepush-on-a-moved-main` design, Evidence.
