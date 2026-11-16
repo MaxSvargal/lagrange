@@ -288,13 +288,21 @@ target: task 5.1 records it next to the target. Narrowing what a helper
 boots is the follow-up `narrow-what-a-test-helper-boots` (proposal.md,
 Non-Goals); the globals stay with `testing/FR-1097`.
 
-The acceptance check of task 5.1 is therefore:
+Changed on 2026-11-17 by SCR-006 (accepted by the owner): the own reach
+p50 measures how wide a key is, a cost, and no longer gates the
+default. The acceptance check of task 5.2, the default, is:
 
-- `aaee19ef` to `baf90dae` selects under 200 tests under the node mode;
-- the p50 of the own reach over every test file not tagged
-  `closure: :tree` is under 150 files;
-- recorded, with no target: the full closure's p10, p50, p90 and max,
-  with and without the globals.
+- `aaee19ef` to `baf90dae` selects under 200 tests under the node mode
+  (task 5.1);
+- the replay of task 4.1 reports no miss: no test file that fails under
+  a fault is outside the node selection while the module-level closure
+  selects it;
+- recorded, with no target: the own reach's and the full closure's p10,
+  p50, p90 and max, the full closure with and without the globals.
+
+After the switch the safety net is the full run on `main` with the
+module mode (`mix test.lanes --full` and its closure-miss line,
+`testing/FR-1298`), watched by task 6.2.
 
 Task 5.1, MEASURED 2026-11-17 on the developer Mac, the lane's
 `packages/gatehouse` (`ec7b3e0`) over a scratch worktree at `baf90dae`,
@@ -315,6 +323,20 @@ functions. With that `use` not driving its module (an experiment, not
 committed) the selection is 175 and the own reach p50 251. SCR-005
 proposes the settings list that makes it so; the own reach target stays
 missed after it, so task 5.1 stays open and task 5.2 waits.
+
+After SCR-005 (task 1.5), MEASURED 2026-11-17 on the developer Mac at
+load average 31 to 34, the lane's `packages/gatehouse` over a scratch
+worktree at `baf90dae` with `inert_uses: ["Boundary"]` in its settings
+(the settings file left out of the diff), the same functions:
+
+- the node mode selects 175 of 1612 test files, the module mode 1612;
+- the own reach: p10 3, p50 251, p90 906, max 1765 files over 1593 test
+  files;
+- the full closure: p10 253, p50 1116, p90 1336, max 1990; without the
+  globals p10 22, p50 885, p90 1105, max 1759.
+
+The selection target is met (175 against 200); the own reach p50 (251)
+is recorded with no target (SCR-006).
 
 ### Decision 9. Soundness evidence
 

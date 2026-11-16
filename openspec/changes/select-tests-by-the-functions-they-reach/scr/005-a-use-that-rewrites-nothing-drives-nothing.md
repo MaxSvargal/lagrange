@@ -95,10 +95,10 @@ Capabilities affected: testing
 
 ## Downstream regeneration required
 
-- [ ] contract.yaml (one scenario line)
+- [x] contract.yaml (one scenario line)
 - [x] specs/testing/spec.md (the sentence and the scenario above)
 - [x] tasks.md (a task: write S14 first in `reach_test.exs`, then read `inert_uses` in `Gatehouse.Tests.Reach`; Oracle: a reach that ignores the list fails S14, one that drops the `use` edge to `D` fails S14's first clause, and S6 still passes)
-- [ ] tests for `testing/FR-1296/S14`
+- [x] tests for `testing/FR-1296/S14`
 - [ ] task 4.1's replay runs with the list in place, so a miss it finds counts against it
 
 ## Alternatives considered
