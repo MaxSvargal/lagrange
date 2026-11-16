@@ -202,6 +202,10 @@ defmodule Gatehouse.Gates do
       :skip ->
         %Result{step: step, status: :unaffected}
 
+      {:warn, text} ->
+        Mix.shell().info([:yellow, "==> #{step.name}: #{text}", :reset])
+        %Result{step: step, status: :warned, message: text}
+
       {:run, argv} ->
         ctx.before_step.(step)
         timed(step, step.args ++ argv, ctx)
