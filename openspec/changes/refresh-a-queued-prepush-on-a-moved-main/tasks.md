@@ -26,4 +26,4 @@
 
 ## 6. Gates
 
-- [ ] 6.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate refresh-a-queued-prepush-on-a-moved-main --strict`. Verify that each exits 0. {tokens: 15000}
+- [x] 6.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate refresh-a-queued-prepush-on-a-moved-main --strict`. Verify that each exits 0. {tokens: 15000}
