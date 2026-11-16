@@ -5,6 +5,7 @@ an answer. Nothing withdraws it by command, by age, or when a newer run
 of the same task replaces it, so parked runs pile up and gc keeps their
 loops. A run whose answer died mid-effect, or whose restored diff was left
 in the worktree, blocks the next answer with no command to clear it.
+Evidence: the measurements below, recorded in design.md, `## Evidence`.
 
 MEASURED 2026-11-16, triage of 233 parked runs on the loop host (source:
 `~/loops/logs/parked-triage-2026-11-16.tsv` on dev1), by the point numbers

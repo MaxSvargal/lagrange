@@ -3,7 +3,8 @@
 `mix lagrange.loop gc` keeps a loop whose recorded outcome is `waiting`
 even after every run of it converged, and it prints `removed branch` for
 a branch git refused to delete. So disk stays held and the output a
-person reads is wrong.
+person reads is wrong. Evidence: the measurements below, recorded in
+design.md, `## Evidence`.
 
 MEASURED 2026-11-16, triage of the loop host (source:
 `~/loops/logs/parked-triage-2026-11-16.tsv` on dev1), by the point numbers
