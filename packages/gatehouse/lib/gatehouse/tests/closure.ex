@@ -305,10 +305,11 @@ defmodule Gatehouse.Tests.Closure do
 
   def keys_in(%Graph{mode: :node} = graph, tests, keep) do
     {tree, walked} = Enum.split_with(tests, &(&1 in graph.tree))
+    entries = node_entries(graph.reach)
 
     walked
     |> Enum.chunk_every(chunk(walked))
-    |> Task.async_stream(&node_keys(graph, &1, keep), timeout: :infinity)
+    |> Task.async_stream(&node_keys(graph, entries, &1, keep), timeout: :infinity)
     |> Enum.flat_map(fn {:ok, keys} -> keys end)
     |> Map.new()
     |> Map.merge(file_keys(graph, Enum.map(tree, &{&1, nil}), keep))
@@ -319,7 +320,18 @@ defmodule Gatehouse.Tests.Closure do
 
   defp chunk(tests), do: max(div(length(tests), System.schedulers_online()), 1)
 
-  defp node_keys(graph, tests, keep) do
+  # Each code node's key entry, built once for every test: building it per
+  # reached node per test was most of the cost of the node keys.
+  defp node_entries(%Reach{scans: scans}) do
+    for {path, %{hashes: hashes}} <- scans, {local, hash} <- hashes, into: %{} do
+      {{path, local}, node_entry(path, local, hash)}
+    end
+  end
+
+  defp node_entry(path, local, hash),
+    do: IO.iodata_to_binary([?n, path, 0, inspect(local), 0, hash, ?\n])
+
+  defp node_keys(graph, entries, tests, keep) do
     parts =
       for test <- tests do
         {code, leaves} =
@@ -346,9 +358,8 @@ defmodule Gatehouse.Tests.Closure do
 
     for {test, code, files} <- parts do
       nodes =
-        Enum.map(code, fn {path, local} ->
-          hash = get_in(graph.reach.scans, [path, :hashes, local]) || "none"
-          [?n, path, 0, inspect(local), 0, hash, ?\n]
+        Enum.map(code, fn {path, local} = node ->
+          Map.get_lazy(entries, node, fn -> node_entry(path, local, "none") end)
         end)
 
       entries =
