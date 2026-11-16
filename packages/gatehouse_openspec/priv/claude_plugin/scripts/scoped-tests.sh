@@ -34,7 +34,10 @@ if [ -z "${MIX_DEPS_PATH:-}" ] && [ ! -d "$dir/deps" ] && [ -d "$root/deps" ]; t
   export MIX_DEPS_PATH="$root/deps"
 fi
 
-if ! output=$(cd "$dir" && mix test "$file" 2>&1); then
+# verification/FR-1300: mix runs with the checkout's own kit checkout.
+# shellcheck source=gate-lib.sh
+. "$(dirname "$0")/gate-lib.sh"
+if ! output=$(cd "$dir" && kit_export "$dir" && mix test "$file" 2>&1); then
   printf '%s\n' "$output" >&2
   exit 2
 fi

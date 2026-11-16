@@ -6,7 +6,8 @@ defmodule Lagrange.Product.Wiring do
   the product's `config/` other than a package's `priv/` file found through
   `Mix.Project.deps_paths/0`, and a test helper naming a package's migrations
   directory. `findings/1` adds a suite on the kit whose `test` alias starts the application
-  (`testing/FR-920`) and the product's departures from the standard shape
+  (`testing/FR-920`), a root pin written as a literal git dependency
+  (`platform/FR-271`) and the product's departures from the standard shape
   (`platform/FR-093`).
   """
 
@@ -14,6 +15,10 @@ defmodule Lagrange.Product.Wiring do
   @code ~w(.ex .exs)
   @prose ~w(.md .yml .yaml .txt)
   @migrations ~r/lagrange_\w+\/(?:priv\/repo|dev\/standalone)|packages\[:lagrange_\w+\]|dev\/standalone\/migrations/
+
+  @literal_pin "pins :lagrange as a literal git dependency, which LAGRANGE_PATH never reaches; " <>
+                 "write it as {:lagrange, lagrange_source(git: URL, ref: REF)}, as " <>
+                 "`mix lagrange_kernel.upgrade` does"
 
   @type finding :: {path :: String.t(), line :: pos_integer(), message :: String.t()}
 
@@ -23,7 +28,49 @@ defmodule Lagrange.Product.Wiring do
     checkout(root) ++
       Enum.flat_map(sources(root), &file_findings(&1, File.read!(Path.join(root, &1)))) ++
       starting_suites(root) ++
+      root_pin(root) ++
       Lagrange.Product.Shape.findings(root)
+  end
+
+  defp root_pin(root) do
+    with {:ok, source} <- File.read(Path.join(root, "mix.exs")),
+         {:ok, ast} <- parse(source) do
+      for {:literal, node, _pairs} <- root_pins(ast),
+          do: {"mix.exs", line(node), @literal_pin}
+    else
+      _none -> []
+    end
+  end
+
+  @doc """
+  Each `{:lagrange, ...}` tuple of a root `mix.exs` parsed by `parse/1` or
+  Sourceror: `{:literal, node, pairs}` for a git pin written as a keyword
+  list, and `{:unread, node}` for one built from an expression other than
+  `lagrange_source/1` (`platform/FR-271`).
+  """
+  @spec root_pins(Macro.t()) :: [
+          {:literal, Macro.t(), [{Macro.t(), Macro.t()}]} | {:unread, Macro.t()}
+        ]
+  def root_pins(ast) do
+    for node <- Macro.prewalker(ast), pin = pin(node), do: pin
+  end
+
+  defp pin({:__block__, _, [{{:__block__, _, [:lagrange]}, value}]} = node) do
+    case value do
+      {:__block__, _, [pairs]} when is_list(pairs) -> literal(node, pairs)
+      pairs when is_list(pairs) -> literal(node, pairs)
+      {:lagrange_source, _, args} when is_list(args) -> nil
+      {:__block__, _, _literal} -> nil
+      {_form, _meta, _args} -> {:unread, node}
+      _other -> nil
+    end
+  end
+
+  defp pin(_node), do: nil
+
+  defp literal(node, pairs) do
+    if Enum.any?(pairs, &match?({{:__block__, _, [:git]}, _}, &1)),
+      do: {:literal, node, pairs}
   end
 
   defp starting_suites(root) do

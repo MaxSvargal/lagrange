@@ -12,8 +12,10 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     `gatehouse.githooks` run, after the aliases are written, warns about a gate
     alias that still records no pass (`testing/FR-1228`). With
     `gatehouse_openspec` a dependency, `.claude/settings.json` enables its
-    plugin (`testing/FR-1137`). Run it again freely; a `.gatehouse.exs`
-    already there stays as it is, and so does a plugin entry.
+    plugin (`testing/FR-1137`), and the report names an enabled `elixir@` plugin,
+    whose own pre-commit hook runs beside it, leaving it enabled. Run it again
+    freely; a `.gatehouse.exs` already there stays as it is, and so does a
+    plugin entry.
 
     ```bash
     #{@example}
@@ -124,9 +126,28 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     end
 
     defp plugin(igniter) do
-      if Igniter.Project.Deps.has_dep?(igniter, :gatehouse_openspec),
-        do: Igniter.create_or_update_file(igniter, @settings, encode(enable(%{})), &enable_in/1),
-        else: igniter
+      if Igniter.Project.Deps.has_dep?(igniter, :gatehouse_openspec) do
+        igniter
+        |> Igniter.create_or_update_file(@settings, encode(enable(%{})), &enable_in/1)
+        |> name_overlapping_plugins()
+      else
+        igniter
+      end
+    end
+
+    # The elixir plugin's own pre-commit hook runs beside this plugin's gate; the
+    # report names it and leaves the choice to the owner.
+    defp name_overlapping_plugins(igniter) do
+      {:ok, source} = Rewrite.source(igniter.rewrite, @settings)
+      enabled = Jason.decode!(Rewrite.Source.get(source, :content))["enabledPlugins"] || %{}
+
+      for {"elixir@" <> _ = name, true} <- enabled, reduce: igniter do
+        igniter ->
+          Igniter.add_notice(
+            igniter,
+            "#{@settings} enables #{name}, whose own pre-commit hook also runs on each git commit beside the gatehouse-openspec gate; it stays enabled. Set it to false there if the two overlap."
+          )
+      end
     end
 
     defp enable_in(source) do

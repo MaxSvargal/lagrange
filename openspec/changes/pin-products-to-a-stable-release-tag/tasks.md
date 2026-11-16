@@ -5,8 +5,8 @@
 
 ## 2. The pin
 
-- [ ] 2.1 Add a precommit step for products that fails when the Lagrange dependency is not a `stable-*` tag, naming the newest tag. Verify: a fixture `mix.exs` with `branch: "main"` fails and one with a tag passes.
-- [ ] 2.2 Write the move as one commit by `mix lagrange.pin.move TAG` changing the pin and lock only. Verify: a fixture product's diff touches only those two files.
+- [ ] 2.1 Add a precommit step for products that fails when the `ref:` of the root `mix.exs` Lagrange entry, read from the source and inside `lagrange_source/1` when present, is not a `stable-*` tag, naming the newest tag. Verify: fixture `mix.exs` files with `branch: "main"`, with a tag, and with `lagrange_source(git: URL, ref: TAG)` under `LAGRANGE_PATH` set; the first fails, the other two pass.
+- [ ] 2.2 Move a product to a tag by `mix lagrange.upgrade TAG`, in one commit holding the pin, the lock and the upgraders' edits between the two tags. Verify: a fixture product's move between two tags with no upgrader touches only `mix.exs` and `mix.lock`, and a revert of the commit restores the old tag's lock.
 
 ## 3. A tag that breaks
 
