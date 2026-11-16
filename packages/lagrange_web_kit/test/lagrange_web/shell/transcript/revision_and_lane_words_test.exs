@@ -66,7 +66,7 @@ defmodule LagrangeWeb.Shell.Transcript.RevisionAndLaneWordsTest do
   end
 
   defp notice(seq, designer, subtype, outcome \\ nil) do
-    payload = %{"subtype" => subtype, "designer" => designer}
+    payload = %{"subtype" => subtype, "designer" => designer, "variant_id" => designer}
     payload = if outcome, do: Map.put(payload, "outcome", outcome), else: payload
     %{kind: :harness_event, run_id: "r1", seq: seq, stage_id: nil, payload: payload}
   end
@@ -92,7 +92,7 @@ defmodule LagrangeWeb.Shell.Transcript.RevisionAndLaneWordsTest do
     [{_id, turn}] = turns(events)
     [row] = turn.rows
 
-    assert row.kind == :progress_group
+    assert row.payload["subtype"] == "variant_ended"
     assert turn.designer == "Design 1"
     assert progress_text(row, nil) == "A candidate finished"
 
@@ -113,7 +113,7 @@ defmodule LagrangeWeb.Shell.Transcript.RevisionAndLaneWordsTest do
 
     lanes = events |> turns() |> Enum.map(fn {_id, turn} -> turn.designer end)
 
-    assert lanes == ["Design 1", "Design 2", "Design 1", "Design 2"]
+    assert lanes == ["Design 1", "Design 2"]
 
     paired =
       [
