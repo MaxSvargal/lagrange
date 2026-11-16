@@ -1,6 +1,6 @@
 # SCR-003: a red cheap step still lets a prepush run its unit lanes
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; keep `testing/FR-1123` as it is for the heavy tier, add that its keep-going sentence does not apply after a red of the prepush cheap stage, and let the draft `stop-a-prepush-at-its-first-cheap-red` own the stop of unit lanes and running steps.
 
@@ -74,8 +74,8 @@ Capabilities affected: testing
 ## Downstream regeneration required
 
 - [ ] contract.yaml (`proposed/contract.yaml`, one scenario added under `testing/FR-1123`, in whichever change holds it when accepted)
-- [ ] specs/testing/spec.md (`testing/FR-1123` last sentence and S4)
-- [ ] tasks.md (task 10.1, or `bound-the-prepush-plan-and-stop-it-at-the-first-red` 2.3)
+- [x] specs/testing/spec.md (`testing/FR-1123` last sentence and S4)
+- [x] tasks.md (task 10.1, or `bound-the-prepush-plan-and-stop-it-at-the-first-red` 2.3)
 - [ ] tests for `testing/FR-1123/S3` and `S4`
 
 ## Alternatives considered
@@ -94,6 +94,6 @@ Capabilities affected: testing
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (owner)
+Date: 2026-11-16
+Rationale: accepted as recommended; testing/FR-1123 keeps its text for the heavy tier and its keep-going sentence yields to testing/FR-1308 after a red of the prepush cheap stage.

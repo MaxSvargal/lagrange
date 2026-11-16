@@ -256,7 +256,7 @@ A Molecule scenario SHALL replay a converge to prove it changes nothing at most 
 
 ### Requirement: `testing/FR-1123` - a gate's first failure stops its waiting heavy work and is reported at once
 
-When a blocking lane or step of a push gate fails, the gate SHALL print its step, lane, file and first failing test, and SHALL write that failure to the run's record within 5 seconds of the lane or step ending, before the gate ends. From then on the gate SHALL start no heavy-tier lane in any step and SHALL take no further heavy-run turn (`testing/FR-935`, `testing/FR-1094`): a container scenario waiting for its turn SHALL leave the queue and SHALL be named as not run. Lanes and turns already running SHALL finish and record. `GATEHOUSE_KEEP_GOING=1` SHALL keep every lane and turn as `testing/FR-1073` does.
+When a blocking lane or step of a push gate fails, the gate SHALL print its step, lane, file and first failing test, and SHALL write that failure to the run's record within 5 seconds of the lane or step ending, before the gate ends. From then on the gate SHALL start no heavy-tier lane in any step and SHALL take no further heavy-run turn (`testing/FR-935`, `testing/FR-1094`): a container scenario waiting for its turn SHALL leave the queue and SHALL be named as not run. Lanes and turns already running SHALL finish and record. `GATEHOUSE_KEEP_GOING=1` SHALL keep every lane and turn as `testing/FR-1073` does, except after a red of the prepush cheap stage, where `testing/FR-1308` applies.
 
 #### Scenario: a unit lane fails while a scenario waits for its turn {#testing/FR-1123/S1}
 - **GIVEN** a push gate with a failing unit lane, a running fake scenario holding the only turn and a second fake scenario waiting for it
@@ -272,6 +272,11 @@ When a blocking lane or step of a push gate fails, the gate SHALL print its step
 - **GIVEN** the state of S1 with `GATEHOUSE_KEEP_GOING=1`
 - **WHEN** the unit lane ends
 - **THEN** the failure is still printed at once and both scenarios run
+
+#### Scenario: keep going after a cheap red {#testing/FR-1123/S4}
+- **GIVEN** the state of S1 where the failing step is a cheap prepush step, and `GATEHOUSE_KEEP_GOING=1`
+- **WHEN** it ends
+- **THEN** the failure prints at once and neither scenario starts
 
 ### Requirement: `testing/FR-1124` - a package's lanes wait only for the builds they read
 
@@ -289,7 +294,7 @@ In a push gate, a lane of the suites step SHALL start once `compile` and every b
 
 ### Requirement: `testing/FR-1125` - a static step skips a project whose inputs already passed
 
-`boundary.packages` and `sobelow` SHALL record a project as passed in the pass store under a hash of the project's files outside `test/`, `deps/` and `_build/`, the lock, the files of the path dependencies the project compiles against, the step's configuration and the tool's version, and SHALL skip, printing it as passed on that hash, a project whose hash has a recorded pass. A project with an input that cannot be hashed SHALL be run. A failure, a finding or an interrupted run SHALL record no pass, and `mix prepush --all` SHALL run every project.
+`boundary.packages` and `sobelow` SHALL record a project as passed in the pass store under a hash of its inputs, and SHALL skip, printing it as passed on that hash, a project whose hash has a recorded pass. For `sobelow` the inputs SHALL be the project's files outside `test/`, `deps/` and `_build/`, the step's configuration and the tool's version. For `boundary.packages` they SHALL be those, the lock, and the files of each path dependency the project compiles against at runtime; a path dependency declared `only: [:dev, :test]` with `runtime: false` SHALL enter only through the files the project's `mix.exs` evaluates from it and the files of its modules the project's `lib` names. A project with an input that cannot be hashed, or whose dependency declarations cannot be read, SHALL be run. A failure, a finding or an interrupted run SHALL record no pass, and `mix prepush --all` SHALL run every project.
 
 #### Scenario: an unchanged package {#testing/FR-1125/S1}
 - **GIVEN** two fixture packages, both recorded passing `boundary.packages` and `sobelow`
@@ -305,6 +310,16 @@ In a push gate, a lane of the suites step SHALL start once `compile` and every b
 - **GIVEN** a fixture package with a Sobelow finding not in its skips file
 - **WHEN** the step runs twice on the same tree
 - **THEN** both runs scan the package and fail
+
+#### Scenario: a dev-only dependency changed {#testing/FR-1125/S4}
+- **GIVEN** two fixture packages recorded passing both steps, where the second declares the first `only: [:dev, :test], runtime: false` and its `mix.exs` evaluates one file of it
+- **WHEN** a `lib` module of the first changes
+- **THEN** both steps run the first package and print the second as passed; when instead the evaluated file changes, `boundary.packages` runs both and `sobelow` runs only the first
+
+#### Scenario: sobelow ignores dependencies {#testing/FR-1125/S5}
+- **GIVEN** the runtime path dependency of S2
+- **WHEN** a module of the first package changes
+- **THEN** `sobelow` runs the first package only, and `boundary.packages` runs both, as in S2
 
 ### Requirement: `testing/FR-1126` - a heavy-tier harness waits for a state, not for a time
 

@@ -315,6 +315,7 @@ The cohost converge replays `single`, `owner` and `guest`. `single-shop-tree` co
 - Saving: on a red run, the verdict arrives when the first failing lane ends instead of after the turn queue drains: about 1000 to 2000 s per red run on the measured mix, and about 45 % of server runs are red. Elbaum et al. (FSE'14) report most of the gain of prioritisation comes from reaching the first failure sooner.
 - Could miss: nothing in the verdict, which is red either way. A second, independent fault in a cancelled scenario is found one round later.
 - Closed by: cancelled scenarios are named and record no pass, so the next run selects them; `GATEHOUSE_KEEP_GOING=1` runs everything when a full list of failures is worth the wait.
+- After a red of the prepush cheap stage the flag does not apply: `testing/FR-1308` of `stop-a-prepush-at-its-first-cheap-red` owns the stop of unit lanes and running steps, and a keep-going run still starts none (SCR-003).
 
 ### 12. Per-package edges for the suites (`testing/FR-1124`)
 
@@ -326,7 +327,7 @@ The cohost converge replays `single`, `owner` and `guest`. `single-shop-tree` co
 
 ### 13. Skip a static step on a passed input hash (`testing/FR-1125`)
 
-Both steps get the pass store's existing key form (`testing/FR-003`) over a project's inputs: its files outside `test/`, `deps/`, `_build/`, `mix.lock`, the files of in-repo path dependencies (Boundary checks calls into them), the step's config (`.boundary.exs`, `.sobelow-skips.tsv`, the step's `.gatehouse.exs` entry) and the tool version from `mix.lock`. `gates/FR-006` already plans sobelow by changed paths at precommit; this adds the prepush skip.
+Both steps get the pass store's existing key form (`testing/FR-003`) over a project's inputs. For `sobelow`: its files outside `test/`, `deps/`, `_build/`, the step's config (`.sobelow-skips.tsv`, the step's `.gatehouse.exs` entry) and the tool version from `mix.lock`, since Sobelow scans only the project's own source. For `boundary.packages`: the same, `mix.lock`, `.boundary.exs` and the files of in-repo path dependencies the project compiles against at runtime (Boundary checks calls into them). A path dependency declared `only: [:dev, :test]` with `runtime: false` enters only through the files the project's `mix.exs` evaluates from it (for example `deps/gatehouse/priv/mix/gate_slot.exs`) and the files of its modules the project's `lib` names, so a gatehouse `lib` change no longer reruns 25 projects (SCR-002). A project whose dependency declarations cannot be read is run. `gates/FR-006` already plans sobelow by changed paths at precommit; this adds the prepush skip.
 
 - Saving: `boundary.packages` 43 to 373 s and `sobelow` 75 to 524 s, mostly skipped on a run touching one to three packages (ESTIMATED 70 to 85 % of each). Sobelow runs beside the suites, so its saving is machine time; boundary's is on the critical path.
 - Could miss: an input outside the hash (an environment variable a project reads at compile time, a config file outside the project).

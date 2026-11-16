@@ -77,9 +77,9 @@ a fallback or the from-scratch full run (`testing/FR-1131`) covers it.
 - Each test of a multi-scenario Molecule file is keyed on its own scenario, roles reached by path count as reached, and an include that cannot be resolved keys the scenario over every role (`testing/FR-1120`).
 - A container test such as the backups drill is keyed over the files its container mounts and the role files its script names, not the whole roles tree (`testing/FR-1121`).
 - A scenario replays each converged play at most once to prove no change; a replay leaves only when another check catches its fault, and runs in the from-scratch run (`testing/FR-1122`). The `cohost` scenario loses two of its three replays.
-- A gate's first blocking failure is printed and recorded at once, and container scenarios still waiting for a turn never start (`testing/FR-1123`).
+- A gate's first blocking failure is printed and recorded at once, and container scenarios still waiting for a turn never start (`testing/FR-1123`); with `GATEHOUSE_KEEP_GOING=1` a red of the prepush cheap stage still starts none (`testing/FR-1308`).
 - A package's lanes wait only for the build writers' work on that package and its dependencies, not for all of `boundary.packages` (`testing/FR-1124`).
-- `boundary.packages` and `sobelow` skip a project whose input hash already passed (`testing/FR-1125`).
+- `boundary.packages` and `sobelow` skip a project whose input hash already passed (`testing/FR-1125`); a `runtime: false` dev and test path dependency enters the hash only through the files `mix.exs` evaluates from it, and `sobelow` ignores dependencies.
 - Fixed sleeps and fixed-interval retries in the heavy-tier harness become readiness checks with a deadline (`testing/FR-1126`).
 - Each Molecule stage and each step of a container drill records its start and end in the run's timing record (`testing/FR-1127`).
 - A heavy-tier failure is classified before any retry; only a transient infrastructure failure is retried once, and a pass on retry is a flake event, never a pass in the store (`testing/FR-1128`).

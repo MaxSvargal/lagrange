@@ -1,6 +1,6 @@
 # SCR-002: a change to a dev and test path dependency rehashes every project
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; key `sobelow` on the project's own files only, and let a path dependency declared `only: [:dev, :test], runtime: false` enter the other static hashes only through the files the project evaluates from it.
 
@@ -103,8 +103,8 @@ Capabilities affected: testing
 ## Downstream regeneration required
 
 - [ ] contract.yaml (`proposed/contract.yaml`, two scenarios added under `testing/FR-1125`)
-- [ ] specs/testing/spec.md (`testing/FR-1125` body and scenarios)
-- [ ] tasks.md (task 12.1, or task 2.0 of `spend-the-prepush-on-what-changed` once the amendment moves it)
+- [x] specs/testing/spec.md (`testing/FR-1125` body and scenarios)
+- [x] tasks.md (task 12.1, or task 2.0 of `spend-the-prepush-on-what-changed` once the amendment moves it)
 - [ ] tests for `testing/FR-1125/S1` to `S5`
 
 ESTIMATE, not measured: on a gatehouse-only diff, `sobelow` scans 1
@@ -128,6 +128,6 @@ saves in proportion under `testing/FR-1289`.
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (owner)
+Date: 2026-11-16
+Rationale: accepted as recommended; sobelow is keyed on the project's own files only, and a runtime: false dev and test path dependency enters the boundary.packages hash only through the files mix.exs evaluates from it.

@@ -79,7 +79,7 @@ Needs task 3.2 (`LagrangeHost.MovedChecks`).
 
 ## 10. Fail fast across steps (`testing/FR-1123`)
 
-- [ ] 10.1 Write `testing/FR-1123/S1` to `S3` first in `packages/gatehouse/test/gatehouse/tests/fail_fast_test.exs` with a fake failing lane in one step, a second step with a lane not yet started and two fake scenarios waiting for a turn; red on `main`, where the waiting scenarios start. Then add the run-wide failed flag, the `:cancelled` answer of `Gatehouse.HeavyRun.turn/2` and the immediate report line and record row by design.md Decision 11. Done when S1 to S3 and the `testing/FR-1073` scenarios pass. Oracle: the failure line's timestamp is within 5 s of the failing lane's end, and neither waiting fake scenario writes its marker file; with `GATEHOUSE_KEEP_GOING=1` both do.
+- [ ] 10.1 Write `testing/FR-1123/S1` to `S4` first in `packages/gatehouse/test/gatehouse/tests/fail_fast_test.exs` with a fake failing lane in one step, a second step with a lane not yet started and two fake scenarios waiting for a turn; red on `main`, where the waiting scenarios start. Then add the run-wide failed flag, the `:cancelled` answer of `Gatehouse.HeavyRun.turn/2` and the immediate report line and record row by design.md Decision 11. Skip keep-going after a red of the prepush cheap stage (S4; the stop itself is `testing/FR-1308`). Done when S1 to S4 and the `testing/FR-1073` scenarios pass. Oracle: the failure line's timestamp is within 5 s of the failing lane's end, and neither waiting fake scenario writes its marker file; with `GATEHOUSE_KEEP_GOING=1` both do.
   Fault-injection: the flag is read only at step start, and then the report waits for the run's end.
   Caught-by: `packages/gatehouse/test/gatehouse/tests/fail_fast_test.exs`.
 
@@ -91,7 +91,7 @@ Needs task 3.2 (`LagrangeHost.MovedChecks`).
 
 ## 12. Static step skip (`testing/FR-1125`)
 
-- [ ] 12.1 Write `testing/FR-1125/S1` to `S3` first in `ops/test/gates/static_skip_test.exs` over fixture projects and a temporary pass store, with a fake `boundary` and `sobelow` that write a marker per project; red on `main`, where every project runs. Then add the project input hash and the skip to both steps by design.md Decision 13, and make `mix prepush --all` ignore it. Done when S1 to S3 pass. Oracle: after one green run, an edit in project A's `test/` writes no marker, an edit in its path dependency writes A's marker, and a project with an unhashable input writes its marker every run.
+- [ ] 12.1 Write `testing/FR-1125/S1` to `S5` first in `ops/test/gates/static_skip_test.exs` over fixture projects and a temporary pass store, with a fake `boundary` and `sobelow` that write a marker per project; red on `main`, where every project runs. Then add the project input hash and the skip to both steps by design.md Decision 13, and make `mix prepush --all` ignore it. Key `sobelow` on the project's own files only and let a `runtime: false` dev and test path dependency enter `boundary.packages` only through the files `mix.exs` evaluates from it (SCR-002). Done when S1 to S5 pass. Oracle: after one green run, an edit in project A's `test/` writes no marker, an edit in its path dependency writes A's marker, and a project with an unhashable input writes its marker every run.
   Fault-injection: the hash leaves out path dependencies, and then a run with a finding records a pass.
   Caught-by: `ops/test/gates/static_skip_test.exs`.
 
