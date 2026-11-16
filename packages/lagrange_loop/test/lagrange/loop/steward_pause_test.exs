@@ -1,0 +1,62 @@
+defmodule Lagrange.Loop.StewardPauseTest do
+  # protects: coding-loop/FR-516 the steward's hold and digest belong to the
+  # repository's name, so a pause typed in one checkout stops a pass run from
+  # another and a digest item written from one is listed from the other.
+  use Lagrange.Loop.Case, async: false
+
+  import Lagrange.Loop.Test.StewardCase
+
+  alias Lagrange.Loop.Steward.{Pause, Repository}
+
+  @answer [
+    id: "answer-overflow",
+    action: :answer,
+    repo: "product",
+    trigger: [row: "ask"],
+    limits: [answer: "continue"]
+  ]
+
+  setup %{dir: dir} do
+    ctx = steward_setup(dir)
+    # A plain clone of the repository (the steward's checkout) and a lane
+    # worktree of the first checkout under a name of its own.
+    clone = Path.join([dir, "steward", "product"])
+    File.mkdir_p!(Path.dirname(clone))
+    git!(ctx.root, ["clone", "-q", ctx.root, clone])
+    lane = Path.join([dir, "lanes", "lane-b"])
+    File.mkdir_p!(Path.dirname(lane))
+    git!(ctx.root, ["worktree", "add", "-q", "-b", "lane/b", lane])
+    {:ok, Map.merge(ctx, %{clone: clone, lane: lane})}
+  end
+
+  defp loop!(root, args),
+    do:
+      File.cd!(root, fn ->
+        ExUnit.CaptureIO.capture_io(fn -> Mix.Tasks.Lagrange.Loop.run(args) end)
+      end)
+
+  test "the repository's name is the main working tree's, whatever the checkout", ctx do
+    assert Repository.name(ctx.root) == "product"
+    assert Repository.name(ctx.clone) == "product"
+    assert Repository.name(ctx.lane) == "product"
+    assert Repository.name(Path.join(ctx.dir, "no_such_checkout")) == "no_such_checkout"
+  end
+
+  @tag scenario: "coding-loop/FR-516/S1"
+  test "a pause typed in a lane worktree stops a pass run from the steward's checkout", ctx do
+    policy!(ctx, [@answer])
+    row!(ctx, %{"row" => "ask", "id" => "ask:1", "run" => "run-1"})
+
+    loop!(ctx.lane, ["pause", "--steward", "--by", "person", "--reason", "looking"])
+
+    assert Pause.held(ctx.clone) =~ "paused by person: looking"
+    assert [{"paused", text}] = pass(%{ctx | root: ctx.clone})
+    assert text =~ "person"
+    refute_received {:steward, _, _}
+
+    assert loop!(ctx.root, ["resume", "--steward"]) =~ "lifted 1 steward hold"
+    assert Pause.held(ctx.clone) == nil
+    assert [{_, "answer done"}] = pass(%{ctx | root: ctx.clone})
+    assert_received {:steward, {:answer, "continue"}, "ask:1"}
+  end
+end
