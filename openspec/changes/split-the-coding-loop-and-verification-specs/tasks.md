@@ -1,6 +1,6 @@
 ## 1. Plan
 
-- [ ] 1.1 Put the four capability names and their requirement lists of the proposal to the owner as one SCR (`openspec/templates/scr.md`), with the sizes re-measured on the `main` of that day, the waiting-id table rescanned over `openspec/changes/*/specs/**`, and two questions: are the names and groups right, and does `bring-the-other-specs-under-their-bytes-ceilings` drop its `verification` row in favour of this change's `spec-process`. Verify the SCR records the decision and its date. Switch this change to the `lagrange` schema once it is answered. {tokens: 30000}
+- [ ] 1.1 The owner answered both questions on 2026-11-17 (relayed by the orchestrator): the four capability names and groups stand as drafted, and `bring-the-other-specs-under-their-bytes-ceilings` drops its `verification` row through its SCR-001. Once that SCR is accepted, re-measure the sizes on the `main` of the day the deltas are written, rescan the waiting-id table over `openspec/changes/*/specs/**`, correct the proposal's tables to them, and switch this change to the `lagrange` schema. Verify SCR-001 of that change reads `Status: accepted` and the proposal's tables equal the re-measured numbers. {tokens: 20000}
   {no-behavior: planning only}
 
 ## 2. Prove the move
