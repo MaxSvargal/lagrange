@@ -11,4 +11,5 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix precommit` and `openspec validate report-no-change-on-a-converged-host --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [x] 2.1 Run `mix precommit` and `openspec validate report-no-change-on-a-converged-host --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+  Progress: `mix precommit` exit 0; `openspec validate report-no-change-on-a-converged-host --strict` exit 0; loop_host_no_change and pool tests 17 passed.
