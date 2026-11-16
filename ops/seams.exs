@@ -95,6 +95,10 @@
     "packages/lagrange_kernel/lib/lagrange/platform_migrations.ex" =>
       "reads the repo's migration config and inserts split parts' versions into " <>
         "`schema_migrations`, which `Ecto.Migrator` owns and no Ash resource does",
+    "packages/lagrange_loop/lib/lagrange/loop/rehearsal/migrations.ex" =>
+      "reads `schema_migrations`, which `Ecto.Migrator` owns and no Ash resource does, " <>
+        "and runs the checkout's pending loop migrations in the rehearsal sandbox's " <>
+        "transaction, where `Ecto.Migrator`'s own task would commit them on another connection",
     "packages/lagrange_kernel/lib/lagrange/metering/actions/run_spend.ex" =>
       "one aggregate over a run's consumption records and its stages' open " <>
         "reservations; no Ash aggregate spans the two domains",
