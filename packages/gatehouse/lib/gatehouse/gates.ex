@@ -393,13 +393,20 @@ defmodule Gatehouse.Gates do
   defp status_text(%Result{status: :warned}), do: "warned"
   defp status_text(%Result{status: :skipped}), do: "skipped"
 
-  defp note(%Result{status: :failed, step: step}), do: "  " <> fix_text(step.fix)
+  defp note(%Result{status: :failed, step: step, stats: stats}),
+    do: "  " <> skipped_text(stats || %{}) <> fix_text(step.fix)
 
   defp note(%Result{status: :environment, kind: kind}),
     do: "  #{Gatehouse.Environment.label(kind)}: #{Gatehouse.Environment.fix(kind)}"
 
   defp note(%Result{message: message}) when is_binary(message), do: "  " <> first_line(message)
   defp note(_result), do: ""
+
+  # testing/FR-1302: what a red test step did not start or rerun.
+  defp skipped_text(%{"not_started" => started, "not_rerun" => rerun}),
+    do: "#{started} items not started, #{rerun} failed tests not rerun; "
+
+  defp skipped_text(_stats), do: ""
 
   defp first_line(text) do
     case String.split(text, "\n", trim: true) do

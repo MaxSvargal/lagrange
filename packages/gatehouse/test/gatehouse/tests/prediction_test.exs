@@ -194,7 +194,11 @@ defmodule Gatehouse.Tests.PredictionTest do
   @tag scenario: "testing/FR-1244/S3"
   test "a directory that runs slow is predicted slower next time", %{tmp_dir: tmp} do
     {root, store} = project!(tmp, %{"a/test/x_test.exs" => 3})
-    Store.record_duration(store, "a/test/x_test.exs", :plain, 100_000)
+
+    # Median 100 s; its slowest 160 s keeps the cap of `testing/FR-1303`
+    # (twice that) above the scaled 300 s.
+    for ms <- [160_000, 100_000, 100_000],
+        do: Store.record_duration(store, "a/test/x_test.exs", :plain, ms)
 
     for ratio <- [3, 3, 10, 3, 2],
         do: Prediction.record(store, "a", 100_000, 100_000, ratio * 100_000)
