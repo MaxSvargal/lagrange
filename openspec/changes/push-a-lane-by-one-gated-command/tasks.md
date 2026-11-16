@@ -16,4 +16,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix gatehouse.openspec.id_next coding-loop --peek` and confirm `coding-loop/FR-495` and `FR-496` are still this change's, renumbering spec, contract and tasks if another change took one. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate push-a-lane-by-one-gated-command --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [x] 3.1 Run `mix gatehouse.openspec.id_next coding-loop --peek` and confirm `coding-loop/FR-495` and `FR-496` are still this change's, renumbering spec, contract and tasks if another change took one. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate push-a-lane-by-one-gated-command --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
