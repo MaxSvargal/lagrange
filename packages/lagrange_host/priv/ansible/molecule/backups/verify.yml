@@ -17,6 +17,31 @@
       loop: [platform, tenants]
       changed_when: false
 
+    - name: The lock-clearing helper is installed, root-owned and mode 0755
+      ansible.builtin.stat:
+        path: /usr/local/sbin/{{ lagrange_product }}-restic-unlock
+      register: lagrange_verify_unlock
+
+    - name: The helper stands, and runs clean against a repository with no stale lock
+      ansible.builtin.assert:
+        that:
+          - lagrange_verify_unlock.stat.exists
+          - lagrange_verify_unlock.stat.mode == '0755'
+          - lagrange_verify_unlock.stat.pw_name == 'root'
+        quiet: true
+
+    - name: The helper clears nothing when no lock is stale and logs nothing
+      ansible.builtin.shell: |
+        set -eu
+        set -a
+        . {{ lagrange_backup_restic_env }}
+        since=$(date -u '+%Y-%m-%d %H:%M:%S')
+        /usr/local/sbin/{{ lagrange_product }}-restic-unlock files-snapshot
+        test "$(journalctl -t {{ lagrange_product }}-backup --since "$since" --no-pager -o cat | grep -c 'state=lock-cleared' || true)" = 0
+      args:
+        executable: /bin/bash
+      changed_when: false
+
     - name: A full backup of each cluster completes
       ansible.builtin.command: pgbackrest --stanza={{ item }} --type=full backup
       become_user: postgres

@@ -1,6 +1,7 @@
 #!/bin/sh
 # Managed by Ansible (role backups).
 set -eu
+{{ lagrange_backup_unlock }} files-snapshot
 {% if lagrange_host_products | length == 1 %}
 exec restic --retry-lock {{ lagrange_backup_restic_lock_wait }} backup --one-file-system {{ lagrange_backup_tenant_root }}
 {% else %}

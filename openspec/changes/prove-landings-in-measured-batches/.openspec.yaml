@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-15
+status: approved
+level: process
+depends_on: [land-every-lane-through-one-queue, schedule-gate-work-by-measured-cost, queue-heavy-runs-and-wait-on-them-by-id, block-the-next-landing-on-a-red-full-run, bind-prepush-seats-and-supersede-older-proofs, land-a-batch-in-one-command]
+blast_radius: coupled
+autonomy: attended
+stream: gates

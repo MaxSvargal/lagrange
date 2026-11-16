@@ -7,6 +7,8 @@ specs and tasks, no approval and no implementation, so it cannot change the
 loop's behaviour. A rehearsal of it spends a real agent turn and proves
 nothing.
 
+The rehearsal that judged the drafts is `stale/1` at `packages/lagrange_loop/lib/lagrange/loop/rehearsal.ex:56`.
+
 ## What Changes
 
 - `Ops.LoopRehearsal` stops naming a change whose `.openspec.yaml` reads

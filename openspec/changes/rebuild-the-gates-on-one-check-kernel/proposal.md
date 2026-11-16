@@ -10,6 +10,8 @@ ships its own `Files`, `Readonly` and `Ceilings`. About 33 open changes each
 add one more piece. This change gives the gates one check framework, so a
 new rule is a small extension and not mechanism number nine.
 
+The behaviour every rule implements is `Gatehouse.Check` at `packages/gatehouse/lib/gatehouse/check.ex:11`.
+
 ## What Changes
 
 - **A check kernel** (`verification/FR-1280`). `Gatehouse.Check` gains

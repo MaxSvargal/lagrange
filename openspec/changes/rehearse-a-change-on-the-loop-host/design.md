@@ -15,11 +15,14 @@ host; a local failure that is fast and names the way out.
 ## Decisions
 
 - **D1. Probe before any work.** The local check runs `auth_status/1` (one
-  CLI call, about 250 ms) and one query of the rehearsal database for the
-  columns the loop's resources need (`information_schema` read, no
-  migration). Both run in parallel and the total stays under 1 second.
+  CLI call, about 250 ms) and reads each AshPostgres resource of
+  `Lagrange.Loop.Store` through Ash (`Ash.Query.limit(1)`, no migration);
+  the first read that fails names its table and the Postgres cause. Both
+  run in parallel and the total stays under 1 second.
   *Alternative:* try the rehearsal and parse the failure. Rejected: that is
-  the minutes-in failure.
+  the minutes-in failure. *Changed 2026-11-16:* an `information_schema`
+  query was the first plan; it is raw SQL in lib, which the `raw_ecto`
+  source rule forbids, and an Ash read checks the same columns.
 - **D2. The host file is a role file.** `lagrange-rehearse LANE CHANGE`
   ships in `loop_host/files/` beside `lagrange-prepush`, starts under
   `systemd-run --user` with the loop unit's `EnvironmentFile` and its
@@ -31,5 +34,9 @@ host; a local failure that is fast and names the way out.
   `rehearsal.txt` on the lane in its mirror and the local command fetches
   that commit into the lane. Nothing is pushed to main, and the person's
   worktree is not touched while the run is active.
-- **D4. HOST is a name from the host registry** (`lagrange_host`), not an
-  address, so no host detail lives in the command line.
+- **D4. HOST is a name from the `handback:` section of `.gatehouse.exs`**
+  (its remote name, such as `server`, or its account, such as `dev1`),
+  never an address, so no host detail lives in the command line.
+  *Changed 2026-11-16:* the `lagrange_host` registry was the first plan; it
+  holds no loop host in this repository, and `lagrange_loop` does not
+  depend on `lagrange_host`.

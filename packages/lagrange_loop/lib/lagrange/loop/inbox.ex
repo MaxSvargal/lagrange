@@ -12,7 +12,7 @@ defmodule Lagrange.Loop.Inbox do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Config, Spend, Tasks}
+  alias Lagrange.Loop.{Config, Spend, Steward, Tasks}
   alias Lagrange.Loop.Store.{Event, Item, TaskRun}
 
   @doc "Opens an item unless one with the same `key` exists; the item."
@@ -339,7 +339,7 @@ defmodule Lagrange.Loop.Inbox do
       entries = entries(root, rows) |> Enum.reject(&(&1.kind == "digest"))
       person = Enum.filter(entries, &(&1.addressee == "person"))
       orchestrator = Enum.count(entries, &(&1.addressee == "orchestrator"))
-      close(root, "digest:")
+      close(root, "digest:", for(i <- items(root), Steward.Digest.key?(i.key), do: i.key))
 
       open(root, %{
         kind: "digest",

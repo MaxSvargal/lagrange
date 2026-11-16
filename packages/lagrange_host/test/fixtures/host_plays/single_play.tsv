@@ -305,7 +305,7 @@ roles	backups	The sync and prune scripts
 roles	backups	The restic package
 roles	backups	The restic environment, readable by root only
 roles	backups	What the snapshot and prune scripts hold now, read once
-roles	backups	The snapshot and prune scripts
+roles	backups	The snapshot, prune and lock-clearing scripts
 roles	backups	Whether the restic repository exists
 roles	backups	Initialise the restic repository
 roles	backups	What the backup scripts and units hold now, read once

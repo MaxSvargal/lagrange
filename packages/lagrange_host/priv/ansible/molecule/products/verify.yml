@@ -105,3 +105,25 @@
           - lagrange_removed_report.results | length == 1
           - "'database ghost_prod, /var/lib/ghost, /etc/ghost, /opt/ghost and the ghost backups (/var/lib/demo-backup/dumps/ghost_prod.dump)' in lagrange_removed_report.results[0].msg"
         fail_msg: "{{ lagrange_removed_report | to_json }}"
+
+- name: Verify deployment/FR-202/S8
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: The host ledger
+      ansible.builtin.stat:
+        path: /etc/lagrange/host.json
+      register: lagrange_verify_ledger
+
+    - name: What the converge lock's unit logged
+      ansible.builtin.command: journalctl -q --no-pager -u lagrange-converge
+      register: lagrange_verify_lock_journal
+      changed_when: false
+
+    - name: An inventory with neither guests nor an owner writes no ledger and takes no lock
+      ansible.builtin.assert:
+        that:
+          - not lagrange_verify_ledger.stat.exists
+          - lagrange_verify_lock_journal.stdout | trim == ''
+        fail_msg: "ledger: {{ lagrange_verify_ledger.stat.exists }}; lock: {{ lagrange_verify_lock_journal.stdout }}"

@@ -11,6 +11,10 @@ defmodule Lagrange.Loop.Agent do
   each `assistant` event that answers `:halt` to stop the session at the
   hard limit (`coding-loop/FR-053`). One call streams several events with
   one key; the caller counts each key once (`coding-loop/FR-376`).
+
+  The optional `auth_status/1` answers whether the agent is signed in:
+  `:ok`, `{:error, reason}` or `:unknown` when it cannot tell
+  (`coding-loop/FR-474`).
   """
   @moduledoc tier: :extension
 
@@ -36,4 +40,6 @@ defmodule Lagrange.Loop.Agent do
         }
 
   @callback turn(request(), opts :: keyword()) :: {:ok, turn()} | {:error, term()}
+  @callback auth_status(opts :: keyword()) :: :ok | {:error, String.t()} | :unknown
+  @optional_callbacks auth_status: 1
 end

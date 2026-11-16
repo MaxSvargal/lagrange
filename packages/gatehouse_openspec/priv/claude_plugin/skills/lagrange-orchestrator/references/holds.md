@@ -1,0 +1,40 @@
+# Holds and waits
+
+A loop that stands still raises no item. Silence is the symptom to look
+for, so check for it yourself.
+
+1. **Record every hold you place.** A pause, a breaker lift, a claim on a
+   change, a priority freeze or a deferred task gets one row in the
+   orchestrator's holds register, outside the repository: what is held,
+   why, and the condition that lifts it ("load below 32", "lane hands
+   back", "archive lands", "operator sends files"). A hold without a
+   lift condition is not placed.
+2. **Each cycle, read why work waits.** Read the register, the loop's
+   held reasons for every waiting change (`status`, the watch's log), and
+   the host load. Lift every hold whose condition is met at once. An idle
+   host with waiting work means a cause to answer now, not later.
+3. **A landing includes its archive.** When a change's last task closes,
+   archive it in the same landing. A landed, unarchived change blocks
+   every change that depends on it, and nothing reports that.
+4. **A park is not a failure.** Before you count a park against a change
+   or a stream, ask what blocks it: a dependency, a person, an external
+   resource, or the change itself. Only the last is a failure. A breaker
+   that fired on blocked parks is lifted, and the block gets its own
+   item.
+5. **Keep external resources out of the loop.** A task that needs a live
+   external system, a device or a person carries the label the loop
+   skips (`{person: ...}`). Tests compare against recorded oracles, never
+   a live external system; recording runs on that resource on demand.
+6. **Prove a lane on the current base.** Merge the base into a lane
+   before its gate run: ceilings and gates move on the base, and a lane
+   proven on an old base fails at landing.
+7. **Server loops are the default.** A local lane is the exception: it
+   claims its change in the register and releases the claim when it
+   hands back.
+8. **Measure before you blame.** When a gate run is slow, read its step
+   timings and the host load first. Contention and static steps can cost
+   more than the tests.
+
+When the operator asks why something did not move, answer with the
+cause, the check that was missing, and the fix already applied. Then
+make the fix a draft change if the platform could have caught it.

@@ -74,7 +74,9 @@ Repeat until the operator stops you:
    rest for the operator.
 3. After each landing, digest, hand-back or staging deploy, run the
    proactive pass.
-4. Report to the operator only when something changed for them: a
+4. Run the holds check (below) every cycle, not only when an item
+   arrives: a loop that waits on you sends no item.
+5. Report to the operator only when something changed for them: a
    decision of theirs is needed, a change landed, a deploy happened, a
    hold was set. Keep reports short; evidence lives in the repository and
    in `log`, not in chat.
@@ -82,6 +84,15 @@ Repeat until the operator stops you:
 Never end a turn with a question about process. Never stop because a
 deadline passed or a lane is slow: keep the next independent work
 moving.
+
+## Holds and waits
+
+A loop that stands still raises no item, so look for silence yourself.
+Every hold, pause, claim or deferral you place gets a row in the holds
+register with its lift condition; each cycle read the register, the
+loop's held reasons and the host load, and lift what is due. A landing
+includes its archive; a park counts as a failure only when the change
+itself caused it. Rules and why: `references/holds.md`.
 
 ## Parallel work
 
@@ -260,6 +271,8 @@ tightens targets, and loosening one takes a change
 - Give an agent the loop's tools, or run a coder yourself for a change
   the loop runs.
 - Keep a decision, a risk or a debt item only in chat.
+- Place a hold, pause or claim without a register row and a lift
+  condition.
 - Run in sequence work that has no dependency between its parts.
 - Write Cyrillic or any non-English text into the repository. Speak to
   the operator in the operator's language.
@@ -272,6 +285,8 @@ tightens targets, and loosening one takes a change
   examples and the exact escalation list.
 - `references/playbooks.md`: per item kind, what to do; drafting a
   proposal; pacing lanes; staging.
+- `references/holds.md`: the holds register, the per-cycle check, parks,
+  external resources, and why work stood still.
 - `references/lanes.md`: lane mode end to end; review and landing go
   through the `lagrange-reviewer` skill, a lane's rules through
   `lagrange-lane-protocol`.

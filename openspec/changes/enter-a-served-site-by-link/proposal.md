@@ -1,7 +1,7 @@
 ## Why
 
 A row the `loop_host` role serves (`deployment/FR-345`) is guarded only by
-Caddy `basic_auth`. On 2026-11-15 the owner could not open the RESHER staging
+Caddy `basic_auth` (`packages/lagrange_host/priv/ansible/roles/loop_host/templates/serve-site.caddy.j2:14`). On 2026-11-15 the owner could not open the RESHER staging
 (`resher.130-17-17-61.sslip.io`) in the browser pane of the Claude desktop
 app: the pane shows no basic-auth prompt, so the request ends at 401 with no
 way in. Putting the password into the URL (`https://user:password@host/`) is
