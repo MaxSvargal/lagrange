@@ -1,0 +1,33 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-269/S1
+    test: test/lagrange/loop/finish_arrived_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-269/S2
+    test: test/lagrange/loop/finish_arrived_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-269/S3
+    test: test/lagrange/loop/finish_arrived_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-269/S4
+    test: test/lagrange/loop/watch_finished_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-269/S5
+    test: test/lagrange/loop/watch_finished_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-270/S1
+    test: test/lagrange/loop/finish_archive_steps_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-270/S2
+    test: test/lagrange/loop/finish_archive_steps_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-270/S3
+    test: test/lagrange/loop/finish_archive_steps_test.exs
+    app: lagrange_loop

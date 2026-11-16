@@ -14,7 +14,9 @@ defmodule Lagrange.Loop.Config do
   watch's health items (`coding-loop/FR-272` to `coding-loop/FR-274`), and
   `stall_retries:` (default 2) and `stall_cooldown_minutes:` (default 30),
   how often and how soon the watch starts a stalled change again once its
-  base moved (`coding-loop/FR-476`). `lanes:`, `plan:` and
+  base moved (`coding-loop/FR-476`). `archive:` lists the commands run on
+  the archived tree before the archive commit (`coding-loop/FR-270`).
+  `lanes:`, `plan:` and
   `budget: [weekly_tokens:, reserve:]` are the machine budgets a host
   profile may replace on its host (`coding-loop/FR-140`). `load_per_core:`
   (default 2.0, `nil` for off) is the one-minute load per core over which a
@@ -118,7 +120,8 @@ defmodule Lagrange.Loop.Config do
     session_spend: 18,
     staging: [],
     health: [],
-    orchestrator: []
+    orchestrator: [],
+    archive: []
   ]
 
   @staging [host: nil, quiet_minutes: 30, smoke: [], deploy: nil, release: nil]
@@ -160,6 +163,7 @@ defmodule Lagrange.Loop.Config do
     |> Keyword.update!(:staging, &staging!/1)
     |> Keyword.update!(:health, &health!/1)
     |> Keyword.update!(:orchestrator, &orchestrator!/1)
+    |> Keyword.update!(:archive, &archive!/1)
     |> plan_approval!()
     |> turn_waits!()
     |> batching!()
@@ -226,6 +230,16 @@ defmodule Lagrange.Loop.Config do
         |> Keyword.update!(:host, &(&1 && to_string(&1)))
         |> Keyword.update!(:release, &(&1 && Keyword.merge(@release, &1)))
     end
+  end
+
+  defp archive!(commands) do
+    if is_list(commands) and Enum.all?(commands, &is_binary/1),
+      do: commands,
+      else:
+        raise(
+          ArgumentError,
+          "loop: [archive: #{inspect(commands)}] is not a list of commands"
+        )
   end
 
   # `staging: [release:]` (`coding-loop/FR-398`, `coding-loop/FR-400`): the row, the
