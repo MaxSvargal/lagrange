@@ -319,8 +319,10 @@ defmodule Mix.Tasks.Lagrange.UpgradeTest do
              JSON.decode!(output())
   end
 
-  @tag subject: "Mix.Tasks.Lagrange.Upgrade/fetches-from-the-checkout"
-  test "a ref only the framework checkout has is pinned without reaching the pin's URL", %{
+  # platform/FR-272: the ref the checkout holds is checked against the pin's own
+  # URL, never through the redirect to the checkout that `deps.update` fetches by.
+  @tag subject: "Mix.Tasks.Lagrange.Upgrade/checks-the-url-not-the-checkout"
+  test "a ref only the framework checkout has is refused naming the pin's URL", %{
     product: product,
     new: new,
     tmp_dir: tmp
@@ -336,15 +338,13 @@ defmodule Mix.Tasks.Lagrange.UpgradeTest do
       )
     end
 
-    checkout = Path.join(product, "deps/lagrange")
-    {_out, 0} = System.cmd("git", ["-C", checkout, "remote", "set-url", "origin", unreachable])
+    before = tree(product)
 
-    File.cd!(product, fn -> Mix.Tasks.Lagrange.Upgrade.run([new]) end)
+    assert_raise Mix.Error, ~r/Could not read #{Regex.escape(unreachable)}/, fn ->
+      File.cd!(product, fn -> Mix.Tasks.Lagrange.Upgrade.run([new]) end)
+    end
 
-    printed = output()
-    assert printed =~ "deps.update: ok"
-    assert printed =~ "precommit: ok"
-    assert File.read!(Path.join(product, "mix.lock")) =~ new
+    assert tree(product) == before
   end
 
   @tag subject: "Mix.Tasks.Lagrange.Upgrade/refuses-an-unknown-ref"

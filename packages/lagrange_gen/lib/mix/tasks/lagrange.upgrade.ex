@@ -33,9 +33,13 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
 
   The framework checkout is `LAGRANGE_PATH` when set, else `deps/lagrange`;
   `mix deps.update lagrange` fetches the ref from it rather than the pin's
-  `git:` URL, so a ref that exists only in that checkout works; a `LAGRANGE_PATH`
-  ref must be on one of its branches. Once the pin has moved and `deps.get` has
-  fetched the new ref, the task hands off when the new ref's task accepts
+  `git:` URL; a `LAGRANGE_PATH` ref must be on one of its branches. Before it
+  writes anything, it refuses a ref that no branch or tag of the pin's URL holds,
+  read with `git ls-remote` and never through that redirect, naming the push to
+  make, and refuses when the URL cannot be read (`platform/FR-272`). Before the
+  first fetch, a `deps` or `_build` that links elsewhere is replaced by a copy.
+  Once the pin has moved and `deps.get` has fetched the new ref, the task hands
+  off when the new ref's task accepts
   `--handed-off` (`platform/FR-130`): it runs that task with `--from` and
   `--handed-off`, which finishes the bump from the new ref's code and leaves the
   restore to this run, so a fix to the task applies on the bump that takes it.
@@ -126,6 +130,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
             "Run `git -C #{checkout()} branch <name> #{ref}`, then run this task again."
         )
 
+    pushed!(mix_exs, ref)
     from = opts[:from] || old
 
     if opts[:from] && !commit?(from),
@@ -583,11 +588,70 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   end
 
   defp from_checkout(mix_exs) do
+    if url = pin_url(mix_exs), do: redirect(url), else: []
+  end
+
+  defp pin_url(mix_exs) do
     case Regex.run(@url, mix_exs) do
-      [_pin, "git", url] -> redirect(url)
-      [_pin, "github", repo] -> redirect("https://github.com/#{repo}.git")
-      nil -> []
+      [_pin, "git", url] -> url
+      [_pin, "github", repo] -> "https://github.com/#{repo}.git"
+      nil -> nil
     end
+  end
+
+  # platform/FR-272: the ref must be a branch or tag tip of the pin's own URL, or an
+  # ancestor of one, read without the redirect, so every other clone can fetch it.
+  defp pushed!(mix_exs, ref) do
+    with url when is_binary(url) <- pin_url(mix_exs) do
+      {:ok, sha} = git(["rev-parse", "#{ref}^{commit}"])
+      sha = String.trim(sha)
+      tips = tips!(url, ref)
+
+      unless sha in tips or Enum.any?(tips, &ancestor?(sha, &1)) or fetched?(url, tips, sha),
+        do: Mix.raise(unpushed(url, ref, sha))
+    end
+  end
+
+  defp tips!(url, ref) do
+    case System.cmd("git", ["ls-remote", "--heads", "--tags", url],
+           env: @git_env,
+           stderr_to_stdout: true
+         ) do
+      {out, 0} ->
+        for [sha] <- Regex.scan(~r/^[0-9a-f]{40}(?=\t)/m, out), uniq: true, do: sha
+
+      {out, _status} ->
+        Mix.raise(
+          "Could not read #{url}, the pin's git: URL, to check that #{ref} is pushed there:\n" <>
+            String.trim(out) <> "\nFix the URL or the access to it, then run this task again."
+        )
+    end
+  end
+
+  defp ancestor?(sha, tip), do: match?({:ok, _}, git(["merge-base", "--is-ancestor", sha, tip]))
+
+  # The tips the checkout lacks, fetched by sha into FETCH_HEAD, then checked again.
+  defp fetched?(url, tips, sha) do
+    case Enum.reject(tips, &commit?/1) do
+      [] ->
+        false
+
+      missing ->
+        match?({:ok, _}, git(["fetch", "--quiet", url | missing])) and
+          Enum.any?(missing, &ancestor?(sha, &1))
+    end
+  end
+
+  defp unpushed(url, ref, sha) do
+    branch =
+      case git(["for-each-ref", "--contains", sha, "--format=%(refname:short)", "refs/heads"]) do
+        {:ok, <<_, _::binary>> = out} -> out |> String.split("\n", trim: true) |> hd()
+        _none -> "#{sha}:refs/heads/<branch>"
+      end
+
+    "#{ref} (#{sha}) is on no branch or tag of #{url}, the pin's git: URL, so no other " <>
+      "clone of the product could fetch it. Push it first: `git -C #{checkout()} push #{url} #{branch}`, " <>
+      "then run this task again."
   end
 
   defp redirect(url) do
