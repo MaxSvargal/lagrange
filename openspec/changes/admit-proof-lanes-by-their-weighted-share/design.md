@@ -46,12 +46,20 @@ any change on a host without weights.
 - **D2. Larger of the two.** Idle cores are still free whatever the
   weights, so the count is the larger of host idle and owed-less-used; a
   quiet host behaves as today.
-- **D3. Niceness, not a quota, for other steps.** A step's processes start
-  under `nice -n 10` while lanes run or wait. Within one group the
-  scheduler then gives lanes the cores first, and the step still uses
-  whatever the lanes leave. *Alternative:* `cpu.max` on a sub-group per
-  step. Rejected: the run's unit may not create sub-groups on every host,
-  and a quota idles cores the lanes do not want.
+- **D3. Niceness, not a quota, for other steps.** While the suites step
+  runs and the lane pool holds or queues a lane, `Gatehouse.Gates.Yield`
+  renices to 10, once a second, each OS process a port of another step
+  opened and its descendants; a step's ports are found by the group
+  leader `Gatehouse.Gates` gives the step. Children forked after a sweep
+  inherit 10. Within one group the scheduler then gives lanes the cores
+  first, and the step still uses whatever the lanes leave. A `nice -n 10`
+  prefix is not used: a step is a function in the gate's VM that spawns
+  its own commands, so `Gatehouse.Gates` has no command line to prefix.
+  *Alternative:* `cpu.max` on a sub-group per step. Rejected: the run's
+  unit may not create sub-groups on every host, and a quota idles cores
+  the lanes do not want. *Alternative:* a `nice` prefix in every step's
+  own runner. Rejected: it touches each step, and a step that forgets it
+  takes the lanes' cores unseen.
 - **D4. Same sampler.** The share is read in the sampler process of
   `idle_reader/1` on the same cadence, so no reader call waits.
 - **D5. Enforcement.** `testing/FR-1312/S1` to `S3` run the reader over a
@@ -69,8 +77,8 @@ any change on a host without weights.
   host, and does not size suite lanes.
 - `give-the-main-proof-priority` (`testing/FR-294`): complementary; it
   orders runs, this rule lets the admitted run use its weight.
-- `systemd-run --nice`: not adopted; a gate step is a child process, and
-  `nice` on its command line needs no unit.
+- `systemd-run --nice`: not adopted; a step's commands are children of
+  the gate's VM, and `renice` on their pids needs no unit.
 
 ## Risks / Trade-offs
 
@@ -84,6 +92,9 @@ any change on a host without weights.
 - [A static step on the critical path runs slower beside lanes] In a run
   where it ends after the suites it does; the summary's step times show
   it, and `testing/FR-1313` only applies while lanes run or wait.
+- [A step's new command runs at the gate's niceness until the next
+  sweep] Up to one second per command; a long scan is caught on the next
+  sweep, and the descendants it forks after that inherit 10.
 
 ## Migration Plan
 
