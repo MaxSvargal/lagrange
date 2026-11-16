@@ -219,7 +219,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["run" | [_ | _] = changes] ->
         cond do
           opts[:dry_run] -> dry_run(changes, opts)
-          opts[:loop] -> started(opts, profile)
+          opts[:loop] -> as_runner(fn -> started(opts, profile) end)
           true -> loop(changes, opts, profile)
         end
 
@@ -239,10 +239,10 @@ defmodule Mix.Tasks.Lagrange.Loop do
         with_repo(fn -> answer(run, text, opts, profile) end)
 
       ["watch"] ->
-        with_repo(fn -> watch(opts, profile) end)
+        with_repo(fn -> as_runner(fn -> watch(opts, profile) end) end)
 
       ["plan", change] ->
-        with_repo(fn -> plan(change, opts, profile) end)
+        with_repo(fn -> as_runner(fn -> plan(change, opts, profile) end) end)
 
       ["roadmap"] ->
         Mix.Task.rerun("gatehouse.openspec.roadmap", if(opts[:json], do: ["--json"], else: []))
@@ -269,7 +269,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
         with_repo(fn -> prepared(opts) end)
 
       ["deploy"] when staging ->
-        with_repo(fn -> deploy_staging(opts) end)
+        with_repo(fn -> as_runner(fn -> deploy_staging(opts) end) end)
 
       ["pause"] when steward ->
         with_repo(fn -> pause_steward(opts) end)
@@ -612,7 +612,6 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   defp watch(opts, profile) do
     root = File.cwd!()
-    System.put_env("GATEHOUSE_ACTOR", "runner")
     agent_opts = if cli = opts[:agent_cli], do: [executable: cli], else: []
     tick_opts = Keyword.take(opts, [:base]) ++ [agent_opts: agent_opts, profile: profile]
 
@@ -643,7 +642,6 @@ defmodule Mix.Tasks.Lagrange.Loop do
   end
 
   defp plan(change, opts, profile) do
-    System.put_env("GATEHOUSE_ACTOR", "runner")
     agent_opts = if cli = opts[:agent_cli], do: [executable: cli], else: []
     notes = List.wrap(opts[:note])
 
@@ -740,7 +738,6 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   # `coding-loop/FR-045`: the deploy out of turn skips only the quiet window.
   defp deploy_staging(opts) do
-    System.put_env("GATEHOUSE_ACTOR", "runner")
     base = if b = opts[:base], do: [base: b], else: []
 
     case Lagrange.Loop.Staging.call(File.cwd!(), by(opts), base) do
@@ -1111,6 +1108,22 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
+  # The runner's commands act as `GATEHOUSE_ACTOR=runner` for as long as they run, and the
+  # variable is restored as they return, raise or exit: a test that runs the task in the same
+  # node never leaves the actor set for the tests after it.
+  defp as_runner(fun) do
+    before = System.get_env("GATEHOUSE_ACTOR")
+    System.put_env("GATEHOUSE_ACTOR", "runner")
+
+    try do
+      fun.()
+    after
+      if before,
+        do: System.put_env("GATEHOUSE_ACTOR", before),
+        else: System.delete_env("GATEHOUSE_ACTOR")
+    end
+  end
+
   defp with_repo(fun) do
     {:ok, _} = Application.ensure_all_started([:ecto_sql, :postgrex, :ash])
 
@@ -1164,7 +1177,6 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   defp started(opts, profile) do
     with_repo(fn ->
-      System.put_env("GATEHOUSE_ACTOR", "runner")
       agent_opts = if cli = opts[:agent_cli], do: [executable: cli], else: []
 
       File.cwd!()
