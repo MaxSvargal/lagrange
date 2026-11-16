@@ -10,9 +10,12 @@ defmodule LagrangeGen.GeneratedAppGatesTest do
   end
 
   @tag scenario: "verification/FR-066/S1"
-  test "the scaffold depends on gatehouse for dev and test" do
+  test "the scaffold depends on gatehouse and sobelow for dev and test" do
     assert Enum.find(LagrangeGen.dependencies(), &(&1 =~ "{:gatehouse,")) ==
              ~s({:gatehouse, path: "vendor/gatehouse", only: [:dev, :test], runtime: false})
+
+    assert Enum.find(LagrangeGen.dependencies(), &(&1 =~ "{:sobelow,")) ==
+             ~s({:sobelow, "~> 0.15", only: [:dev, :test], runtime: false})
   end
 
   @tag scenario: "verification/FR-066/S2"
@@ -31,10 +34,12 @@ defmodule LagrangeGen.GeneratedAppGatesTest do
                "test_hygiene",
                "restated deps",
                "encapsulated libraries",
+               "sobelow",
                "quarantine"
              ]
 
-    assert "test.affected" in names.(prepush)
+    assert names.(prepush) == names.(precommit) ++ ["test.affected"]
+    assert section(config, "sobelow") =~ ~s(projects: ".")
 
     mix = File.read!(Path.join(@base, "mix.exs.eex"))
     assert mix =~ ~s(precommit: [&fetch_locked/1, "gatehouse.run precommit"])
