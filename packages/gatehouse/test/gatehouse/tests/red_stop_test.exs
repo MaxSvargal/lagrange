@@ -13,6 +13,13 @@ defmodule Gatehouse.Tests.RedStopTest do
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag timeout: 120_000
 
+  # The lane runner keeps its records under the root's repository, as a gate
+  # in a checkout does; the tmp folder is fenced from the enclosing one.
+  setup %{tmp_dir: root} do
+    {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
+    :ok
+  end
+
   # A lane runner in its own BEAM: a pool of `units` lanes, the lanes read
   # from the file given, the step's error and stats printed.
   @runner """
