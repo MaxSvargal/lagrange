@@ -1,6 +1,6 @@
 # SCR-002: a product's preflight at an older gatehouse pin asks for the full chromium, which the role does not install
 
-Status: proposed
+Status: accepted
 
 Recommended: install the full `chromium` beside `chromium-headless-shell` with one `npx playwright install chromium chromium-headless-shell`, and run it again whenever a pinned browser directory has no `INSTALLATION_COMPLETE` marker, not only when the Playwright version stamp moved.
 
@@ -71,9 +71,9 @@ Capabilities affected: deployment
 
 ## Downstream regeneration required
 
-- [ ] specs/deployment/spec.md (the sentence above)
-- [ ] proposal.md (the non-goal)
-- [ ] contract.yaml (no change: the scenarios keep their ids)
+- [x] specs/deployment/spec.md (the sentence above)
+- [x] proposal.md (the non-goal)
+- [x] contract.yaml (no change: the scenarios keep their ids)
 - [x] tasks.md (task 2.3)
 
 ## Alternatives considered
@@ -87,6 +87,6 @@ Capabilities affected: deployment
 
 ## Decision
 
-By: (pending person)
-Date:
-Rationale:
+By: person (owner)
+Date: 2026-11-16
+Rationale: option (a). A host serves products at different gatehouse pins, so the role installs both pinned browsers and reinstalls on a missing marker. RESHER also moves to a Lagrange pin at or after 582cb193f in its next pin bump.

@@ -7,7 +7,7 @@ No open or archived change covers it: `clone-assets-into-lane-worktrees` (archiv
 ## What Changes
 
 - A `lagrange_loop_repos` row MAY carry `assets`, the directory of the clone that holds the product's `package-lock.json` (RESHER: `assets`). This is the row shape the role already reads (`env`, `watch`, `prepush`, `serve`, `checkout`); no new surface.
-- For a row with `assets`, the `loop_host` role runs, as each loop account, `npm ci` in that directory of the loop checkout and of every prepush seat clone, then `npx playwright install chromium-headless-shell` from the same directory, so the browser is the one the product's lockfile pins. Both run only when the lock file (or, for the browser, the installed Playwright version) changed since the last good run, recorded in a stamp like the setup's.
+- For a row with `assets`, the `loop_host` role runs, as each loop account, `npm ci` in that directory of the loop checkout and of every prepush seat clone, then `npx playwright install chromium chromium-headless-shell` from the same directory, so the browser is the one the product's lockfile pins. Both run only when the lock file (or, for the browser, the installed Playwright version) changed since the last good run, recorded in a stamp like the setup's.
 - No root step. If the browser binary's shared libraries do not resolve, the converge names the missing libraries and does not install them.
 - A failed step is named with the end of its output and leaves no stamp, like the setup (`deployment/FR-250` design D7); the converge goes on.
 - The loop rows check refuses an `assets` that is not a relative path without `..`.
@@ -15,7 +15,7 @@ No open or archived change covers it: `clone-assets-into-lane-worktrees` (archiv
 ## Non-Goals
 
 - Installing apt packages for the browser (`playwright install --with-deps`). Revisit if a binary's libraries stop resolving.
-- Browsers other than `chromium-headless-shell`.
+- Browsers other than `chromium` and `chromium-headless-shell`.
 - Lane worktrees (`testing/FR-1184`).
 
 ## Capabilities
