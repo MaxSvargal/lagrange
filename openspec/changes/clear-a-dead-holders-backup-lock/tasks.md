@@ -16,6 +16,11 @@
 - [x] 2.2 Extend `priv/ansible/molecule/backups/verify.yml`: the helper exists with mode 0755, and a second converge reports no change. Verify the molecule `backups` scenario passes. {no-behavior: converge-state check; the logic is graded by 1.1 and 2.1}
   Verify: `mix lagrange.molecule backups` was not run in this lane (needs the docker host); the verify tasks are linted by `mix precommit` (ansible_lint, role_render). The idempotence step of the scenario already asserts that a second converge changes nothing.
 
+- [x] 2.3 Render `restic-unlock` (and `rehearsal-export`, which the list also lacked) in `priv/molecule/backups-scenario.sh`: the scenario's hand list missed the helper that `files-snapshot` now calls, so the container tier failed with exit 127 on main. Add a unit test that every script the role installs under `/usr/local/sbin` is in that list.
+  Verify: `cd packages/lagrange_host && mix test test/backups_scenario_render_test.exs` (2 passed; the scenario's render test renders every listed template, including the two added). The container tier, 2026-11-16 on a workstation with free disk: `cd ops && mix test --only integration_docker test/platform/backups_container_test.exs:122:147:157` fails all three with `files_snapshot_exit=127` on the scenario of `bb645fdc5` and passes all three with this list, so the nightly failure was the list, not low disk.
+  Fault-injection: packages/lagrange_host/priv/molecule/backups-scenario.sh -- `demo-restic-unlock` removed from the render list
+  Caught-by: packages/lagrange_host/test/backups_scenario_render_test.exs -- "the molecule scenario renders every script the role installs under /usr/local/sbin"
+
 ## 3. Axonn
 
 - [ ] 3.1 {person: person/001-converge-axonn-and-confirm-files-prune.md} On the Axonn production host, converge the new role, run `axonn-backup-files-prune.service` once, and confirm `files-prune` reads ok in the status reader and `mix host.deploy` exits 0. Record the cleared lock's `signal=` line. {no-behavior: a recorded run on a real host; the logic is graded by 1.1 to 2.1}

@@ -153,7 +153,8 @@ render() { python3 /tmp/render.py "/roles/$1" "$2" "${3:-}"; chmod "$4" "$2"; }
 render_script() { render "backups/templates/product-${1#demo-}.j2" "/usr/local/sbin/$1" '{}' 0755; }
 
 for script in demo-backup-signal demo-wal-archive-check demo-restore demo-restore-drill \
-  demo-objects-sync demo-objects-prune demo-files-snapshot demo-files-prune demo-product-dumps; do
+  demo-objects-sync demo-objects-prune demo-files-snapshot demo-files-prune demo-restic-unlock \
+  demo-rehearsal-export demo-product-dumps; do
   render_script "$script"
 done
 install -d -o postgres -g postgres -m 0750 /var/spool/pgbackrest /var/log/pgbackrest
