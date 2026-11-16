@@ -71,6 +71,18 @@ conflicts; ending runs that are already running when main moves
   that a person moved the branch, so the run keeps its verdict and leaves
   the branch alone. A red run publishes nothing, because the person's next
   push supersedes it (`deployment/FR-386`).
+  MEASURED 2026-11-17 on dev1 (task 1.1, read only): the prepush units run
+  as the loop account `dev1` (`PREPUSH_AS` with `-s`), and every seat clone
+  (`~/prepush/lagrange`, `-2`, `~/prepush/resher`, `-2`) has `origin` at
+  the mirror under `PREPUSH_MIRRORS=/srv/git`. Neither `/srv/git/lagrange.git`
+  nor `/srv/git/resher.git` has an `update` or `pre-receive` hook (only the
+  `.sample` files), and no `core.hooksPath` is set in the system, global or
+  repository config. The only receive rule is `receive.denyNonFastForwards=true`
+  in both mirrors, which a fast-forward passes. `dev1` owns
+  `lagrange.git` and is in the `resher` group that owns `resher.git`
+  (`core.sharedRepository=group`, refs and objects group-writable). So the
+  leased fast-forward push from the loop account is accepted; the land tool
+  need not read R from the verdict.
 - **D6. Bounded.** At most two refreshes in one run, so a main that keeps
   moving cannot hold a seat in a loop.
 - **D7. Enforcement.** `testing/FR-1316/S1` to `S4` run a fixture checkout

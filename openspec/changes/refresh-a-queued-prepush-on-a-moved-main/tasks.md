@@ -1,6 +1,6 @@
 ## 1. Confirm the push path
 
-- [ ] 1.1 {no-behavior: a reading; its result edits design.md} On dev1, read the update hooks of the Lagrange and RESHER mirrors under `PREPUSH_MIRRORS` and the seat clones' `origin`. Record in design.md, D5, whether a fast-forward push from the loop account to a lane branch is accepted. Verify that D5 names the hook. If the push is refused, stop and say so in the hand-back, since `deployment/FR-417` then needs the land tool to read R from the verdict instead. {tokens: 8000}
+- [x] 1.1 {no-behavior: a reading; its result edits design.md} On dev1, read the update hooks of the Lagrange and RESHER mirrors under `PREPUSH_MIRRORS` and the seat clones' `origin`. Record in design.md, D5, whether a fast-forward push from the loop account to a lane branch is accepted. Verify that D5 names the hook. If the push is refused, stop and say so in the hand-back, since `deployment/FR-417` then needs the land tool to read R from the verdict instead. {tokens: 8000}
 
 ## 2. The gate refresh (`testing/FR-1316`)
 
