@@ -221,18 +221,26 @@ defmodule Gatehouse.GatePreflightTest do
     assert line =~ "mix deps.get"
   end
 
-  defp playwright!(dir, revision) do
+  defp playwright!(dir, revision, shell_revision \\ nil) do
     File.mkdir_p!(Path.join(dir, "assets/node_modules/playwright-core"))
 
     File.write!(
       Path.join(dir, "assets/node_modules/playwright-core/browsers.json"),
       JSON.encode!(%{
-        "browsers" => [
-          %{"name" => "chromium", "revision" => revision, "installByDefault" => true}
-        ]
+        "browsers" =>
+          [
+            %{"name" => "chromium", "revision" => revision, "installByDefault" => true}
+          ] ++ shell_entry(shell_revision)
       })
     )
   end
+
+  defp shell_entry(nil), do: []
+
+  defp shell_entry(revision),
+    do: [
+      %{"name" => "chromium-headless-shell", "revision" => revision, "installByDefault" => true}
+    ]
 
   @tag scenario: "testing/FR-1236/S2"
   test "a browser revision absent from the cache is named with the install command", %{dir: dir} do
@@ -257,6 +265,33 @@ defmodule Gatehouse.GatePreflightTest do
 
     assert {:ok, line} = Preflight.run(root: dir, free: 40 * @gib, browsers_path: cache)
     assert line =~ "browser"
+  end
+
+  # protects: a host prepared with only the headless shell (deployment/FR-358) is not blocked
+  @tag scenario: "testing/FR-1236/S2"
+  test "a cache holding only the headless shell passes", %{dir: dir} do
+    assets!(dir, %{}, %{})
+    playwright!(dir, "1148", "1149")
+    cache = Path.join(dir, "cache")
+    File.mkdir_p!(Path.join(cache, "chromium_headless_shell-1149"))
+    File.mkdir_p!(Path.join(cache, "ffmpeg-1013"))
+
+    assert {:ok, line} = Preflight.run(root: dir, free: 40 * @gib, browsers_path: cache)
+    assert line =~ "browser"
+  end
+
+  @tag scenario: "testing/FR-1236/S2"
+  test "a cache with neither browser is a gap naming the headless shell install", %{dir: dir} do
+    assets!(dir, %{}, %{})
+    playwright!(dir, "1148", "1149")
+    cache = Path.join(dir, "cache")
+    File.mkdir_p!(Path.join(cache, "ffmpeg-1013"))
+
+    assert {:gaps, [_head, line]} =
+             Preflight.run(root: dir, free: 40 * @gib, browsers_path: cache)
+
+    assert line =~ "chromium_headless_shell-1149"
+    assert line =~ "playwright install chromium-headless-shell"
   end
 
   @tag scenario: "testing/FR-1236/S3"
