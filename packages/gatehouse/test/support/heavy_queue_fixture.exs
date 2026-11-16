@@ -36,6 +36,33 @@ defmodule Gatehouse.HeavyQueueFixture do
     context
   end
 
+  @doc """
+  The queue's runners start as user units of a user manager whose own
+  environment adds `manager_env`, as `environment.d` does on a host: a
+  `systemd-run` first on the enqueuer's PATH starts each runner detached,
+  its log where the unit's would go, with the caller's environment plus
+  `manager_env`.
+  """
+  def user_manager(context, manager_env) do
+    bin = Path.join(context.dir, "manager-bin")
+    File.mkdir_p!(bin)
+    exports = Enum.map_join(manager_env, "", fn {name, value} -> "export #{name}=#{value}\n" end)
+
+    File.write!(Path.join(bin, "systemd-run"), """
+    #!/bin/sh
+    while [ "$1" != "--" ]; do
+      case "$1" in --property=StandardOutput=append:*) log="${1#*append:}" ;; esac
+      shift
+    done
+    shift
+    #{exports}nohup "$@" >>"$log" 2>&1 </dev/null &
+    """)
+
+    File.chmod!(Path.join(bin, "systemd-run"), 0o755)
+    path = {"PATH", bin <> ":" <> System.get_env("PATH", "")}
+    %{context | env: [path | context.env]}
+  end
+
   # The listener stays with the test's process; an acceptor hands each
   # command's socket to it, so `{:tcp, socket, "NAME\n"}` arrives there.
   defp listen do

@@ -64,6 +64,33 @@ defmodule Gatehouse.HeavyRun.Queue.Runner do
 
   defp code_path, do: Enum.flat_map(:code.get_path(), &["-pa", to_string(&1)])
 
+  @doc "The names of the enqueuer's environment, which its ticket records for the runner."
+  @spec env_names() :: [String.t()]
+  def env_names, do: for({name, _} <- System.get_env(), env_name?(name), do: name)
+
+  @doc """
+  Keeps in the runner's environment only the names `ticket` recorded. A user
+  unit starts in the user manager's environment and `--setenv` only adds the
+  enqueuer's names, so a variable the enqueuer unset, such as a host's
+  `GATEHOUSE_HOST_HEAVY_RUNS` from `environment.d`, would come back and bound
+  the run by host seats its enqueuer never asked for.
+  """
+  @spec adopt_env(map() | nil) :: :ok
+  def adopt_env(%{"env" => names}) when is_list(names) do
+    kept = MapSet.new(names)
+
+    for {name, _} <- System.get_env(),
+        env_name?(name),
+        not MapSet.member?(kept, name),
+        do: System.delete_env(name)
+
+    :ok
+  end
+
+  def adopt_env(_ticket), do: :ok
+
+  defp env_name?(name), do: name =~ ~r/\A[A-Za-z_][A-Za-z0-9_]*\z/
+
   @doc """
   Runs the admitted ticket's command inside the seat `token` names, its output
   to this process's, and returns its exit code with what the ticket gains.
