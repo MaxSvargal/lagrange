@@ -3,7 +3,8 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   @example "mix lagrange.upgrade e10b9f07bbb3fdd79ca7b8d6e7ce94bba3c3f21b"
   @moduledoc """
   Moves the product's Lagrange pin to a ref in one command (`platform/FR-075`):
-  rewrites the `ref:` of `{:lagrange, git: ...}` in `mix.exs`, runs
+  rewrites the `ref:` of `{:lagrange, git: ...}` or
+  `{:lagrange, lagrange_source(git: ...)}` in `mix.exs`, runs
   `mix deps.update lagrange`, then `mix deps.get`, so the lock takes the
   dependencies the new ref's packages pin (`platform/FR-105`); before each, an entry
   of the product's `mix.lock` takes the new ref's `mix.lock` entry for a dependency
@@ -33,7 +34,10 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
 
   The framework checkout is `LAGRANGE_PATH` when set, else `deps/lagrange`;
   `mix deps.update lagrange` fetches the ref from it rather than the pin's
-  `git:` URL; a `LAGRANGE_PATH` ref must be on one of its branches. Before it
+  `git:` URL; a `LAGRANGE_PATH` ref must be on one of its branches. The
+  fetching steps run with `LAGRANGE_PATH` unset, so a root pin written as
+  `{:lagrange, lagrange_source(git: ..., ref: ...)}` is the git pin that
+  `mix.lock` records (`platform/FR-271`). Before it
   writes anything, it refuses a ref that no branch or tag of the pin's URL holds,
   read with `git ls-remote` and never through that redirect, naming the push to
   make, and refuses when the URL cannot be read (`platform/FR-272`). Before the
@@ -111,7 +115,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
     old =
       case Regex.run(@pin, mix_exs) do
         [_pin, _head, old, _tail] -> old
-        nil -> Mix.raise(~s|mix.exs pins no {:lagrange, git: ..., ref: "..."}|)
+        nil -> Mix.raise(~s|mix.exs pins no {:lagrange, lagrange_source(git: ..., ref: "...")}|)
       end
 
     unless commit?(ref), do: git(["fetch", "--quiet", "origin"])
@@ -480,7 +484,15 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
     env = if fetching?, do: @git_env ++ env, else: env
     limit = if fetching?, do: Process.get(:step_timeout, @step_timeout), else: 0
 
-    case shell(command, quiet?, child_env() ++ env, limit) do
+    # A fetching step sees no LAGRANGE_PATH, so a pin through lagrange_source/1 is the
+    # git pin mix.lock records; the redirect still fetches it from the checkout
+    # (platform/FR-271).
+    inherited =
+      if fetching?,
+        do: List.keyreplace(child_env(), "LAGRANGE_PATH", 0, {"LAGRANGE_PATH", nil}),
+        else: child_env()
+
+    case shell(command, quiet?, inherited ++ env, limit) do
       {_output, 0} ->
         %{step: name, result: "ok"}
 

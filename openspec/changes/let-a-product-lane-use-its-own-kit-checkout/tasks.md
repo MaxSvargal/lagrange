@@ -40,6 +40,10 @@
   Caught-by: packages/lagrange_gen/test/mix/tasks/lagrange_upgrade_root_pin_test.exs -- "platform/FR-271/S5 the pin command reads and bumps the new form"
 - [ ] 3.4 Document the root pin form, the kit file and `--kit` in `README.md` (the pin section) and in `mix help lagrange.upgrade` and `mix help gatehouse.lane.new`. Verify `mix gatehouse.openspec.check` and the README's example compile in the S1 fixture.
   {no-behavior: documentation; no logic}
+- [x] 3.5 Write `platform/FR-271/S5/with-a-kit-set` first in `packages/lagrange_gen/test/mix/tasks/lagrange_upgrade_root_pin_test.exs`: S5's product bumped with `LAGRANGE_PATH` naming the framework clone; red before the change, where the fetching steps inherit the variable, so `lagrange_source/1` hands Mix the path dependency, `mix.exs` moves to B and `mix.lock` stays at A. Then run `mix lagrange.upgrade`'s fetching steps (`deps.update`, `deps.get`, `restore`) with `LAGRANGE_PATH` unset, the redirect still fetching from the checkout, by design D1. Verify it, S5 and the existing `lagrange_upgrade_*_test.exs`.
+  Verified: `mix test test/mix/tasks/` in `packages/lagrange_gen`, 63 passed; the new test red before the change with the lock at A. Found while writing 3.4: FR-271 has the pin command move the ref inside the form, and S5 runs with the variable unset, so no scenario held the case a lane with a kit file meets.
+  Fault-injection: packages/lagrange_gen/lib/mix/tasks/lagrange.upgrade.ex -- the fetching steps inherited `LAGRANGE_PATH`, as on `main`
+  Caught-by: packages/lagrange_gen/test/mix/tasks/lagrange_upgrade_root_pin_test.exs -- "with LAGRANGE_PATH set the bump still moves the lock's git pin"
 
 ## 4. Gates
 

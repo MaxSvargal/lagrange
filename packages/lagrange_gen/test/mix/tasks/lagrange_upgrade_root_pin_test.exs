@@ -75,7 +75,7 @@ defmodule Mix.Tasks.Lagrange.UpgradeRootPinTest do
       )
 
     assert status == 0, out
-    %{remote: remote, product: product, a: a, b: b}
+    %{remote: remote, framework: framework, product: product, a: a, b: b}
   end
 
   defp git!(dir, args) do
@@ -113,5 +113,17 @@ defmodule Mix.Tasks.Lagrange.UpgradeRootPinTest do
 
     assert mix_exs =~ @function
     assert File.read!(Path.join(ctx.product, "mix.lock")) =~ ctx.b
+  end
+
+  @tag subject: "platform/FR-271/S5/with-a-kit-set"
+  test "with LAGRANGE_PATH set the bump still moves the lock's git pin", ctx do
+    LagrangeTestKit.Env.with_env(%{"LAGRANGE_PATH" => ctx.framework})
+    lock = Path.join(ctx.product, "mix.lock")
+    before = File.read!(lock)
+
+    File.cd!(ctx.product, fn -> Mix.Tasks.Lagrange.Upgrade.run([ctx.b]) end)
+
+    assert File.read!(lock) == String.replace(before, ctx.a, ctx.b)
+    assert File.read!(Path.join(ctx.product, "mix.exs")) =~ ~s|ref: "#{ctx.b}"|
   end
 end
