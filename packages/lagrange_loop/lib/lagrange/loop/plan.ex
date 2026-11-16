@@ -6,7 +6,7 @@ defmodule Lagrange.Loop.Plan do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Batch, Config, Handoff, Prompt, Skills, Tasks}
+  alias Lagrange.Loop.{Batch, Config, Handoff, Prompt, Schedule, Skills, Tasks}
 
   @doc "The plan of `changes` in the repository at `root`."
   @spec text(Path.t(), [String.t()], keyword()) :: String.t()
@@ -82,22 +82,48 @@ defmodule Lagrange.Loop.Plan do
     e in ArgumentError -> {:error, Exception.message(e)}
   end
 
+  # The runner's order (`coding-loop/FR-348`): `Schedule.next/4` picks each
+  # task against the open batch, as the runner does at a task boundary.
   defp batches(root, tasks, config) do
+    model_of = fn task ->
+      Config.model(config, :coder, Tasks.radius(root, task.change))[:model]
+    end
+
+    refusal = fn batch, task ->
+      Batch.refusal(
+        batch,
+        task,
+        model_of.(task),
+        :line,
+        config[:batch_tasks],
+        config[:batch_rule],
+        config[:batch_affinity]
+      )
+    end
+
     tasks
-    |> Enum.reduce([], fn task, acc ->
-      model = Config.model(config, :coder, Tasks.radius(root, task.change))[:model]
-
-      case acc do
-        [{batch, list} | rest] ->
-          if Batch.refusal(batch, task, model, :line, config[:batch_tasks]),
-            do: [{Batch.new(task, model, :line), [task]}, {batch, list} | rest],
-            else: [{Batch.add(batch, task), list ++ [task]} | rest]
-
-        [] ->
-          [{Batch.new(task, model, :line), [task]}]
-      end
-    end)
-    |> Enum.reverse()
+    |> fold(nil, [], refusal, model_of, config[:batch_rule])
     |> Enum.map(fn {batch, list} -> {batch.model, list} end)
+  end
+
+  defp fold([], _open, acc, _refusal, _model_of, _rule), do: Enum.reverse(acc)
+
+  defp fold(tasks, open, acc, refusal, model_of, rule) do
+    batch = if open, do: elem(open, 0)
+    {task, rest, _ahead} = Schedule.next(tasks, batch, rule, &is_nil(refusal.(batch, &1)))
+
+    {open, acc} =
+      if open && is_nil(refusal.(batch, task)) do
+        {batch, list} = open
+        {{Batch.add(batch, task), list ++ [task]}, acc}
+      else
+        acc = if open, do: [open | acc], else: acc
+        {{Batch.new(task, model_of.(task), :line), [task]}, acc}
+      end
+
+    case rest do
+      [] -> Enum.reverse([open | acc])
+      _ -> fold(rest, open, acc, refusal, model_of, rule)
+    end
   end
 end

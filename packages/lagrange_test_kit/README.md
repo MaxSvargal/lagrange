@@ -23,6 +23,12 @@ Every test may then run `async: true`: configuration, OS variables, time and
 port fakes belong to the test and the processes it starts, read through
 `LagrangeApp.Config`, `LagrangeApp.Env`, `LagrangeApp.Clock` and `LagrangeApp.Port`.
 
+A product whose production database separates an owner role from the application role
+names both: `roles: [owner: "shop_owner", app: "shop_app"]` (and `grants: {Module, :function}`
+when its grants differ from the default) in `LagrangeTestKit.start/1` or under
+`config :lagrange_test_kit, LagrangeTestKit.Database`. The suite then runs as the application
+role against tables the owner owns (`testing/FR-1182`).
+
 ## Surface
 
 Each entry names the practice it serves, the hygiene rules it replaces and

@@ -31,6 +31,7 @@ defmodule Ops.Gates do
     "source_rules" => :reads,
     "text" => :reads,
     "readonly" => :reads,
+    "shebang_mode" => :reads,
     "prompt_names" => :reads,
     "doc_links" => :reads,
     "task_ledger" => :reads,
@@ -38,6 +39,7 @@ defmodule Ops.Gates do
     "loop.rehearsal" => :reads,
     "shellcheck" => :reads,
     "ansible_lint" => :reads,
+    "role_render" => :reads,
     "package_tests" => :reads,
     "tree_guards" => :writes,
     "quarantine" => :reads,
@@ -63,6 +65,7 @@ defmodule Ops.Gates do
     "openspec.check",
     "shellcheck",
     "ansible_lint",
+    "role_render",
     "gettext",
     "ash_codegen",
     "deps.audit"
@@ -151,7 +154,7 @@ defmodule Ops.Gates do
     [compile | rest] = checks()
 
     static =
-      ([compile | Enum.map(rest, &fail_late_deprecations/1)] ++
+      ([compile | Enum.map(rest, &(&1 |> fail_late_deprecations() |> all_scope()))] ++
          [
            step("openspec.check", "every OpenSpec and docs process check",
              command: "openspec.check --all",
@@ -306,6 +309,16 @@ defmodule Ops.Gates do
       spec_check("archived scenarios promoted", Gatehouse.OpenSpec.ArchivedScenarios,
         fix: {:edit, "each finding above: `mix fix` for a rename, else restore the scenario"}
       ),
+      spec_check("lessons", Gatehouse.OpenSpec.Lessons,
+        fix:
+          {:edit,
+           "each lessons: entry printed above: name a signature the ledger holds, a requirement its spec holds, and a gate step, contract test or mix task as the check"}
+      ),
+      spec_check("citations", Gatehouse.OpenSpec.Citations,
+        fix:
+          {:edit,
+           "each citation printed above: point it at a path and line that exist, or cite the design's ## Evidence"}
+      ),
       ash_sync(),
       %Step{
         name: "evidence",
@@ -362,6 +375,23 @@ defmodule Ops.Gates do
            "each row printed above: name the raised file or key in that change's design.md, or keep the row at its base value"}
       )
     ]
+  end
+
+  # Rendered, sourced and data files keep mode 100644 on purpose; every other
+  # script must be 100755 (`testing/FR-1237`). Exception rule asked for in
+  # openspec/changes/fail-a-gate-in-seconds-on-a-missing-input/scr/001 (SCR-001).
+  @shebang_allow [
+    "packages/lagrange_host/priv/ansible/roles/*/templates/*.j2",
+    "packages/gatehouse_openspec/priv/claude_plugin/scripts/gate-lib.sh",
+    "packages/lagrange_host/test/fixtures/nftables/*.conf",
+    "packages/lagrange_hosting/priv/ansible/roles/gateway/files/nftables.conf"
+  ]
+
+  defp shebang_mode do
+    %{
+      Gatehouse.Steps.step(:shebang_mode)
+      | run: fn _argv -> Gatehouse.ShebangMode.run(@root, allow: @shebang_allow) end
+    }
   end
 
   # `docs: [links:]` of `.gatehouse.exs` wins; until it is set the step reads
@@ -463,6 +493,7 @@ defmodule Ops.Gates do
       },
       Gatehouse.Steps.step(:text),
       Gatehouse.Steps.step(:readonly),
+      shebang_mode(),
       prompt_names(),
       doc_links(),
       Gatehouse.OpenSpec.TaskLedger.step(),
@@ -480,7 +511,7 @@ defmodule Ops.Gates do
         "loop.rehearsal",
         "a diff to the loop's accounting carries a rehearsal of its tree (`coding-loop/FR-246`)",
         command: "Ops.LoopRehearsal.run/1",
-        run: fn _argv -> Ops.LoopRehearsal.run(@root) end,
+        run: fn argv -> Ops.LoopRehearsal.step(@root, argv) end,
         paths: ["packages/lagrange_loop/lib/**"],
         fix: {:command, "mix lagrange.loop rehearse CHANGE"}
       ),
@@ -494,6 +525,21 @@ defmodule Ops.Gates do
         run: fn _argv -> Gatehouse.Gates.script!("ops/scripts/ansible-lint.sh", [], @root) end,
         after: [],
         fix: {:edit, "each file:line above"}
+      ),
+      step(
+        "role_render",
+        "each Molecule scenario's roles render with no undefined name, with no container (`testing/FR-1004`)",
+        command: "mix host.scenarios render",
+        paths: [
+          "packages/*/priv/ansible/**",
+          "packages/lagrange_host/priv/bin/render-roles.py",
+          "packages/lagrange_host/lib/lagrange_host/molecule/render.ex",
+          "packages/lagrange_host/lib/mix/tasks/host.scenarios.ex"
+        ],
+        run: fn _argv -> Mix.Task.run("host.scenarios", ["render"]) end,
+        fix:
+          {:edit,
+           "each file:line above, or list the name under `provisioner.lagrange_render_unbound` in that scenario's molecule.yml with who sets it"}
       ),
       step(
         "package_tests",
@@ -745,6 +791,12 @@ defmodule Ops.Gates do
     }
 
   defp fail_late_deprecations(step), do: step
+
+  # The prepush list judges every open change; the scope is an argument of the
+  # step, so the step run alone with the same arguments judges the same set
+  # (`coding-loop/FR-360`).
+  defp all_scope(%Step{name: "loop.rehearsal"} = step), do: %{step | args: ["--scope", "all"]}
+  defp all_scope(step), do: step
 
   defp step(name, checks, opts), do: struct!(Step, [name: name, checks: checks] ++ opts)
 

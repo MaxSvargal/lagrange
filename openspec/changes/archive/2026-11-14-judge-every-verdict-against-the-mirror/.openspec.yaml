@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-13
+status: approved
+level: process
+depends_on: [follow-the-loop-base-upstream, exclude-both-forks-of-a-diverged-base]
+blast_radius: coupled
+autonomy: attended
+stream: gates

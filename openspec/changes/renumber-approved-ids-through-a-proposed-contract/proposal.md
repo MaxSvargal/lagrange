@@ -31,9 +31,14 @@ offers no lawful path instead.
   renames in the change's spec headings. The orchestrator may run it;
   the status stays as it was; anything beyond the id map is refused
   with the first differing line.
-- `verification/FR-1031` is MODIFIED (SCR-001, accepted): S2 replaces
+- `verification/FR-1031` is MODIFIED (SCR-001, pending the person; task 2.2): S2 replaces
   "fails ... and renumbers nothing" with "renumbers through the
   proposed contract and queues an ids-only approval".
+- **A loosening the person must decide.** `--ids-only` lets the
+  orchestrator approve a contract change without a person, which
+  `Gatehouse.OpenSpec.Approve` refuses today. The path stays as written
+  here, narrowed to a pure id map, and it is the person's decision
+  (task 2.2), not the orchestrator's.
 
 ## Non-Goals
 

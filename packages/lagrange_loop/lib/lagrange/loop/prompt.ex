@@ -9,7 +9,7 @@ defmodule Lagrange.Loop.Prompt do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Config, RolePrompt}
+  alias Lagrange.Loop.{Config, Progress, RolePrompt}
 
   @system """
   You are the coder of an unattended coding loop. Work on the task each prompt names, in the \
@@ -17,7 +17,8 @@ defmodule Lagrange.Loop.Prompt do
   point, end your turn with the closing note the output schema asks for: what you did, what is \
   fragile, and what comes next. When the task cannot be done in this checkout, because another \
   change has not landed, a step needs a person, or a machine is missing, set `blocked` to that \
-  blocker and change nothing.\
+  blocker and change nothing. Batch independent tool calls in one message, and wait for a \
+  backgrounded job's completion notice rather than polling.\
   """
 
   @note_schema %{
@@ -54,11 +55,17 @@ defmodule Lagrange.Loop.Prompt do
   @doc """
   The loop's settings layer: a `PostToolUse` hook that prints the file
   `LAGRANGE_LOOP_SOFT` names, which the runner writes when the session
-  passes its soft limit (`coding-loop/FR-053`).
+  passes its soft limit (`coding-loop/FR-053`), and an `env` map that gives a
+  Bash call a 10-minute default timeout and a 1-hour ceiling, so a gate the
+  harness backgrounds is not killed at the 2-minute default.
   """
   @spec settings() :: String.t()
   def settings do
     JSON.encode!(%{
+      "env" => %{
+        "BASH_DEFAULT_TIMEOUT_MS" => "600000",
+        "BASH_MAX_TIMEOUT_MS" => "3600000"
+      },
       "hooks" => %{
         "PostToolUse" => [
           %{
@@ -136,7 +143,8 @@ defmodule Lagrange.Loop.Prompt do
   then the fields and the handoff.
   """
   @spec first(map()) :: String.t()
-  def first(ctx), do: Enum.join([head(ctx), body(ctx), notes(ctx), ctx.handoff], "\n")
+  def first(ctx),
+    do: Enum.join([head(ctx), body(ctx), passing(ctx), notes(ctx), ctx.handoff], "\n")
 
   @doc "A later task of the session's batch."
   @spec next(map()) :: String.t()
@@ -146,6 +154,7 @@ defmodule Lagrange.Loop.Prompt do
         head(ctx),
         switch(ctx[:switch]),
         body(ctx),
+        passing(ctx),
         notes(ctx),
         findings("Start check findings", ctx.findings)
       ],
@@ -244,6 +253,12 @@ defmodule Lagrange.Loop.Prompt do
     """
   end
 
+  defp passing(%{passed: true}),
+    do:
+      "The task's check already passes with nothing failing. If the task's verify step already holds, prove it with the command's output; otherwise name what is still missing, then build that part."
+
+  defp passing(_ctx), do: ""
+
   defp notes(ctx) do
     case Map.get(ctx, :notes, []) do
       [] -> ""
@@ -258,17 +273,38 @@ defmodule Lagrange.Loop.Prompt do
       bullets(files)
   end
 
-  @doc "A titled list of findings, or the empty string when there are none."
+  @findings_shown 20
+  @finding_chars 300
+
+  @doc "How many findings a prompt lists (`coding-loop/FR-279`)."
+  @spec findings_shown() :: pos_integer()
+  def findings_shown, do: @findings_shown
+
+  @doc """
+  A titled list of the first `findings_shown/0` findings, each cut to a
+  line, then the count of the rest and the gate log that holds them; the
+  empty string when there are none (`coding-loop/FR-279`).
+  """
   @spec findings(String.t(), [map()]) :: String.t()
   def findings(_title, []), do: ""
 
   def findings(title, findings) do
+    {shown, rest} = Enum.split(findings, @findings_shown)
+
     "#{title}:\n" <>
-      Enum.map_join(findings, "\n", fn f ->
+      Enum.map_join(shown, "\n", fn f ->
         place = Enum.join(Enum.reject([f.file, f.line], &is_nil/1), ":")
         fix = if f.fix, do: " (fix: #{f.fix})", else: ""
-        "- #{place} #{f.message}#{fix}"
-      end) <> "\n"
+        Progress.cut("- #{place} #{f.message}#{fix}", @finding_chars)
+      end) <> "\n" <> rest(rest)
+  end
+
+  defp rest([]), do: ""
+
+  defp rest(rest) do
+    log = Enum.find_value(rest, &Map.get(&1, :log))
+    where = if log, do: "; the gate log `#{log}` holds them all", else: ""
+    "- and #{length(rest)} more findings#{where}\n"
   end
 
   defp bullets([]), do: "- none\n"

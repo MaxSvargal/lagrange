@@ -180,8 +180,45 @@
       ansible.builtin.assert:
         that: not loop_fresh.stat.exists
 
+    # deployment/FR-370/S1: the idempotence step is the second converge that changes nothing
+    - name: The lane-gate entry, its settings and both seats' clones of the demo row
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          test -x /usr/local/bin/lagrange-lane-gate
+          env=/home/dev1/.config/lagrange/lane-gate-demo.env
+          grep -qx 'LANE_GATE_SEATS=2' "$env"
+          grep -qx 'LANE_GATE_FLOOR=4' "$env"
+          grep -qx 'LANE_GATE_CLONE=/home/dev1/lane-gate/demo' "$env"
+          sudo -u dev1 git -C /home/dev1/lane-gate/demo rev-parse --git-dir
+          sudo -u dev1 git -C /home/dev1/lane-gate/demo-2 rev-parse --git-dir
+          test ! -e /home/dev1/lane-gate/demo-3
+          test ! -e /home/dev1/.config/lagrange/lane-gate-fresh.env
+      changed_when: false
+
+    # testing/FR-1189 : the topology suite's container variant
+    - name: The mirror's green is main or behind it, and the owner's clone holds no local commit on main
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          m=/srv/git/demo.git
+          main=$(git -c safe.directory='*' -C "$m" rev-parse refs/heads/main)
+          if green=$(git -c safe.directory='*' -C "$m" rev-parse -q --verify refs/heads/green); then
+            git -c safe.directory='*' -C "$m" merge-base --is-ancestor "$green" "$main" \
+              || { echo "green $green is not main $main or behind it"; exit 1; }
+          fi
+          for ref in HEAD refs/heads/main; do
+            sha=$(sudo -u dev1 git -C /home/dev1/loops/demo rev-parse -q --verify "$ref") || continue
+            sudo -u dev1 git -C /home/dev1/loops/demo merge-base --is-ancestor "$sha" "$main" \
+              || { echo "the clone's $ref $sha is not on the mirror's main $main"; exit 1; }
+          done
+      when: lookup('ansible.builtin.env', 'LAGRANGE_TOPOLOGY_CONTAINER') in ['1', 'true']
+      changed_when: false
+
     # deployment/FR-250/S2 : an existing checkout keeps its work
-    - name: A local commit and an uncommitted file in dev1's clone
+    - name: A local commit and an uncommitted change to a tracked file in dev1's clone
       ansible.builtin.shell:
         executable: /bin/bash
         cmd: |
@@ -190,7 +227,7 @@
           echo mine > mine.txt
           git add mine.txt
           git -c user.name=dev1 -c user.email=dev1@example.com commit -q -m mine
-          echo scratch > scratch.txt
+          echo scratch >> mine.txt
           git rev-parse HEAD
       become_user: dev1
       register: loop_head_before
@@ -234,14 +271,14 @@
       changed_when: false
       failed_when: false
 
-    - name: The clone's commit and file are unchanged and the old profile file is left as it was
+    - name: The clone's commit and uncommitted change are unchanged and the old profile file is left as it was
       ansible.builtin.shell:
         executable: /bin/bash
         cmd: |
           set -euo pipefail
           cd /home/dev1/loops/demo
           test "$(git rev-parse HEAD)" = "{{ loop_head_before.stdout_lines[-1] }}"
-          test -f scratch.txt
+          grep -qx scratch mine.txt
           grep -q LAGRANGE_LOOP_DATABASE_URL /home/dev1/.profile.loop
       become_user: dev1
       changed_when: false
@@ -316,6 +353,23 @@
           ! grep -rls LAGRANGE_TEST_DATABASE_URL /etc/ssh/sshd_config.d /home/dev1/.config/environment.d /home/dev2/.config/environment.d 2>/dev/null
       changed_when: false
 
+    # testing/FR-1231: a host under 32 GB bounds every product's heavy runs to one, and the owner's user units carry it
+    - name: The host's memory, which sets the host bound
+      ansible.builtin.command: awk '/^MemTotal:/ {print int($2 / 1024)}' /proc/meminfo
+      register: loop_memtotal
+      changed_when: false
+
+    - name: A user unit of the owner runs with the host bound
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          want="{{ '1' if (loop_memtotal.stdout | int) < 32768 else '' }}"
+          got="$(sudo -u dev1 env HOME=/home/dev1 XDG_RUNTIME_DIR=/run/user/{{ loop_dev1_uid.stdout }} \
+            systemd-run --user --wait --pipe --quiet printenv GATEHOUSE_HOST_HEAVY_RUNS || true)"
+          [ "$got" = "$want" ] || { echo "GATEHOUSE_HOST_HEAVY_RUNS in a user unit: want '$want', got '$got'"; exit 1; }
+      changed_when: false
+
     # deployment/FR-247 refusal: an account that does not exist stops a converge before any task
     - name: A declaration naming dev3, which the host lacks
       block:
@@ -335,3 +389,152 @@
           ansible.builtin.assert:
             that: "'dev3' in ansible_failed_result.msg"
             fail_msg: "{{ ansible_failed_result.msg | default(ansible_failed_result | to_json) }}"
+
+    # deployment/FR-345/S1: the staging asks for credentials, says noindex and proxies to the row's port
+    - name: The demo staging without credentials
+      ansible.builtin.command:
+        argv: [curl, -sk, --resolve, "demo.localhost:443:127.0.0.1", -D, "-", -o, /dev/null, "https://demo.localhost/"]
+      register: serve_anonymous
+      changed_when: false
+
+    - name: Without credentials the edge answers 401 with noindex
+      ansible.builtin.assert:
+        that:
+          - serve_anonymous.stdout is search('^HTTP/\S+ 401', multiline=true)
+          - serve_anonymous.stdout is search('(?i)^x-robots-tag:\s*noindex', multiline=true)
+        fail_msg: "{{ serve_anonymous.stdout }}"
+
+    - name: The unit runs as demo-stage, outside the loop group
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          [ "$(systemctl show -p User --value demo-serve.service)" = demo-stage ]
+          ! id -nG demo-stage | grep -qw loopers
+          [ "$(stat -c '%U:%G %a' /etc/demo/serve.env)" = "root:demo-stage 640" ]
+          [ "$(stat -c '%U %a' /etc/lagrange/serve/demo/basic_auth)" = "root 600" ]
+      changed_when: false
+
+    # deployment/FR-346/S1: a release that answers becomes current, and the edge proxies to it
+    - name: The stand-in release's bin directory, in the loop owner's home and in root's
+      ansible.builtin.file:
+        path: "{{ item }}/demo-release/bin"
+        state: directory
+        mode: "0755"
+      loop: [/home/dev1, /root]
+
+    - name: A stand-in release that serves the port it is given
+      ansible.builtin.copy:
+        dest: "{{ item }}/demo-release/bin/demo"
+        mode: "0755"
+        content: |
+          #!/bin/sh
+          [ "$1" = start ] && exec python3 -m http.server "$PORT" --bind 127.0.0.1
+          exit 0
+      loop: [/home/dev1, /root]
+
+    - name: The loop owner's copy is its own
+      ansible.builtin.file:
+        path: /home/dev1/demo-release
+        owner: dev1
+        recurse: true
+
+    # deployment/FR-346: root copies only what the caller could read itself
+    - name: A release the loop owner cannot read is refused and nothing is installed
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -uo pipefail
+          before="$(ls /opt/demo/releases | wc -l)"
+          if sudo -n -u dev1 sudo -n /usr/local/sbin/lagrange-serve demo /root/demo-release; then exit 1; fi
+          [ "$(ls /opt/demo/releases | wc -l)" = "$before" ]
+      changed_when: false
+
+    - name: The loop owner installs its release through sudo
+      ansible.builtin.command: sudo -n -u dev1 sudo -n /usr/local/sbin/lagrange-serve demo /home/dev1/demo-release
+      changed_when: true
+
+    - name: With the generated credentials the edge proxies to 127.0.0.1:4950
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          curl -sk --resolve demo.localhost:443:127.0.0.1 -o /dev/null -w '%{http_code}' \
+            -u "demo:$(cat /etc/lagrange/serve/demo/basic_auth)" https://demo.localhost/
+      register: serve_authorized
+      changed_when: false
+      failed_when: serve_authorized.stdout != '200'
+
+    # deployment/FR-404: the entry link sets the row's cookie, the cookie passes without credentials,
+    # a wrong token or cookie gets basic auth, and the loop owner cannot print the link
+    - name: The entry link opens the staging without credentials
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          get() { curl -sk --resolve demo.localhost:443:127.0.0.1 -D - -o /dev/null "$@"; }
+          link="$(/usr/local/sbin/lagrange-serve --link demo)"
+          case "$link" in https://demo.localhost/_lagrange/enter/????????????????????????????????????????????????????????????????) ;; *) echo "link: $link"; exit 1 ;; esac
+          entered="$(get "$link")"
+          echo "$entered" | grep -qE '^HTTP/\S+ 302'
+          echo "$entered" | grep -qiE '^location: /\s*$'
+          cookie="$(echo "$entered" | sed -n 's/^[Ss]et-[Cc]ookie: *\(__Host-lagrange_enter=[0-9a-f]\{64\}\);.*/\1/p')"
+          [ -n "$cookie" ]
+          echo "$entered" | grep -i '^set-cookie:' | grep -q 'Path=/; Max-Age=2592000; Secure; HttpOnly; SameSite=Lax'
+          [ "$(get -H "Cookie: $cookie" -w '%{http_code}' https://demo.localhost/ | tail -n1)" = 200 ]
+          [ "$(get -H "Cookie: other=1; $cookie" -w '%{http_code}' https://demo.localhost/ | tail -n1)" = 200 ]
+          wrong="$(get "https://demo.localhost/_lagrange/enter/$(printf '0%.0s' $(seq 64))")"
+          echo "$wrong" | grep -qE '^HTTP/\S+ 401'
+          ! echo "$wrong" | grep -qi '^set-cookie:'
+          last="${cookie: -1}"
+          [ "$(get -H "Cookie: ${cookie%?}$([ "$last" = 0 ] && echo 1 || echo 0)" -w '%{http_code}' https://demo.localhost/ | tail -n1)" = 401 ]
+          [ "$(get -H "Cookie: x$cookie" -w '%{http_code}' https://demo.localhost/ | tail -n1)" = 401 ]
+          if sudo -n -u dev1 sudo -n /usr/local/sbin/lagrange-serve --link demo; then exit 1; fi
+          [ "$(stat -c '%U %a' /etc/lagrange/serve/demo/enter_link)" = "root 600" ]
+      changed_when: false
+
+    # deployment/FR-400: pruning keeps what the host owner wrote
+    - name: A foreign site file stays
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          grep -q 'respond "hand-made"' /etc/caddy/serve/hand-made.caddy
+          ! head -n1 /etc/caddy/serve/hand-made.caddy | grep -q '^# Written by the loop_host role'
+          [ -s /etc/caddy/serve/demo.caddy ]
+      changed_when: false
+
+    # deployment/FR-399: a port another process holds is refused, and caddy's own passes
+    - name: The port guard, as the role runs it
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../roles/loop_host/files/lagrange-serve-ports"
+        dest: /usr/local/sbin/lagrange-serve-ports-check
+        mode: "0755"
+
+    - name: A listener on port 8999 that is not caddy
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          nohup python3 -m http.server 8999 --bind 127.0.0.1 > /dev/null 2>&1 &
+          echo $! > /tmp/serve-ports-listener.pid
+          for _ in $(seq 1 50); do ss -H -ltn "sport = :8999" | grep -q . && exit 0; sleep 0.2; done
+          exit 1
+      changed_when: true
+
+    - name: The guard refuses the held port and names the process
+      ansible.builtin.command: /usr/local/sbin/lagrange-serve-ports-check 8999
+      register: serve_ports_held
+      changed_when: false
+      failed_when: serve_ports_held.rc != 1 or 'port 8999 is held by python3' not in serve_ports_held.stderr
+
+    - name: The guard passes the port caddy holds
+      ansible.builtin.command: /usr/local/sbin/lagrange-serve-ports-check 443
+      changed_when: false
+
+    - name: The listener stops
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          pid=$(cat /tmp/serve-ports-listener.pid)
+          [ "$pid" -gt 0 ] && kill "$pid"
+      changed_when: true

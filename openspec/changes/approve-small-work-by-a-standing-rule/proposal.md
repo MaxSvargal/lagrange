@@ -76,3 +76,7 @@ None.
   patches, mutant-killing tests and dead code. Cost: none until a rule
   exists. Escape hatch: delete the rules.
 - axonn, Reelsberry. Cost: none until they adopt the loop.
+
+## Evidence
+
+- 2026-11-12: RESHER change 151 stopped on an SCR for accounts and tenancy, both provided by the platform. `grow-a-contract-by-rule` adds a `covers: scr` kind to this rule table, which is the first product request for a rule that the Deferred note above waits for.

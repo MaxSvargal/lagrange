@@ -7,12 +7,15 @@ defmodule Lagrange.Loop.Status do
   closed task, peak and budget, and over the last 20 closed tasks the
   figures that say whether the restart and batching pay, per tier, and
   the overflows. Figures from turns that reported no usage are marked
-  incomplete.
+  incomplete. `health_metrics/3` is what `mix lagrange.loop metrics`
+  prints (`coding-loop/FR-275`).
   """
   @moduledoc tier: :internal
 
+  require Ash.Query
+
   alias Lagrange.Loop.{Config, HostProfile}
-  alias Lagrange.Loop.Store.{Event, Loop, TaskRun}
+  alias Lagrange.Loop.Store.{Event, Item, Loop, TaskRun}
 
   @window 20
 
@@ -24,7 +27,7 @@ defmodule Lagrange.Loop.Status do
   def report(root, profile \\ nil) do
     {loops, runs, events} = rows(root)
     text = format(loops, runs, metrics(events))
-    text = red_main_line(root) <> holds(root) <> text
+    text = red_main_line(root) <> diverged_lines(root) <> holds(root) <> text
 
     case profile do
       nil -> text
@@ -36,6 +39,17 @@ defmodule Lagrange.Loop.Status do
     case red_main(root) do
       nil -> ""
       red -> "Red main: #{red}\n\n"
+    end
+  end
+
+  defp diverged_lines(root) do
+    Item
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(like(key, "diverged:%"))
+    |> Ash.read!()
+    |> case do
+      [] -> ""
+      items -> Enum.map_join(items, "", &"Diverged: #{&1.reason}\n") <> "\n"
     end
   end
 
@@ -55,6 +69,162 @@ defmodule Lagrange.Loop.Status do
     else
       _ -> nil
     end
+  end
+
+  @doc """
+  The loop's autonomy in `root` per UTC day for the `days` days up to
+  `now`, oldest first, and a total row: idle hours with work, red base
+  hours, failed units, parked changes, interventions, units the OOM killer
+  ended (`coding-loop/FR-322`), refused starts and crashed loops
+  (`coding-loop/FR-314`), and whether the day ran `unattended`.
+  """
+  @spec health_metrics(Path.t(), pos_integer(), DateTime.t()) :: [map()]
+  def health_metrics(root, days, now), do: health_rows(root, days, now)
+
+  @doc """
+  What `mix lagrange.loop metrics` prints: `health_metrics/3` with the
+  steward's figures of `Lagrange.Loop.Steward.Metrics` (`coding-loop/FR-369`)
+  and the orchestrator's wakes of `Lagrange.Loop.Steward.Wakes` merged into
+  each day and the total, from the verdict stream at `opts[:stream]`
+  (default `Lagrange.Loop.Verdicts.path/0`) and the policy at
+  `opts[:policy]` (default the host's).
+  """
+  @spec metrics(Path.t(), pos_integer(), DateTime.t(), keyword()) :: [map()]
+  def metrics(root, days, now, opts \\ []) do
+    rows = Lagrange.Loop.Verdicts.read(opts[:stream] || Lagrange.Loop.Verdicts.path())
+
+    answered =
+      for e <- Event |> Ash.Query.for_read(:in_repo, %{repo_root: root}) |> Ash.read!(),
+          e.kind == "answered",
+          e.task_run_id,
+          do: %{run: e.task_run_id, data: e.data}
+
+    today = DateTime.to_date(now)
+    dates = Enum.to_list(Date.range(Date.add(today, 1 - days), today))
+    figures = Lagrange.Loop.Steward.Metrics.days(dates, Path.basename(root), rows, answered, now)
+    sessions = Lagrange.Loop.Steward.Wakes.settings(opts).orchestrator
+
+    wakes =
+      Lagrange.Loop.Steward.Wakes.days(dates, Lagrange.Loop.Steward.Wakes.wakes(root, sessions))
+
+    [health_metrics(root, days, now), figures, wakes]
+    |> Enum.zip_with(fn maps -> Enum.reduce(maps, &Map.merge(&2, &1)) end)
+  end
+
+  defp health_rows(root, days, now) do
+    events =
+      Event
+      |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+      |> Ash.Query.filter(
+        kind in [
+          "base_red",
+          "base_green",
+          "orphaned",
+          "intervention",
+          "finish_parked",
+          "oom_killed",
+          "refused_start",
+          "crashed"
+        ]
+      )
+      |> Ash.read!()
+
+    items = Item |> Ash.Query.filter(repo_root == ^root) |> Ash.read!()
+
+    stalls =
+      for %{kind: "stall", data: %{"since" => since}} = i <- items,
+          {:ok, from, _} <- [DateTime.from_iso8601(since)],
+          do: {from, i.closed_at || now}
+
+    reds =
+      events
+      |> Enum.filter(&(&1.kind in ["base_red", "base_green"]))
+      |> Enum.chunk_while(
+        nil,
+        fn
+          %{kind: "base_red"} = e, nil -> {:cont, e.inserted_at}
+          %{kind: "base_green"} = e, from when from != nil -> {:cont, {from, e.inserted_at}, nil}
+          _e, acc -> {:cont, acc}
+        end,
+        fn
+          nil -> {:cont, nil}
+          from -> {:cont, {from, now}, nil}
+        end
+      )
+
+    parked =
+      for(i <- items, i.kind in ["orphaned", "question"], i.change, do: {i.change, i.inserted_at}) ++
+        for e <- events, e.kind == "finish_parked", e.change, do: {e.change, e.inserted_at}
+
+    today = DateTime.to_date(now)
+
+    rows =
+      for d <- Date.range(Date.add(today, 1 - days), today) do
+        from = DateTime.new!(d, ~T[00:00:00])
+        to = Enum.min([DateTime.add(from, 86_400), now], DateTime)
+        on = &(Date.compare(DateTime.to_date(&1), d) == :eq)
+
+        day(
+          Date.to_iso8601(d),
+          hours(stalls, from, to),
+          hours(reds, from, to),
+          Enum.count(
+            events,
+            &((&1.kind == "orphaned" and &1.data["unit"]) && on.(&1.inserted_at))
+          ),
+          for({c, at} <- parked, on.(at), uniq: true, do: c),
+          Enum.count(events, &(&1.kind == "intervention" and on.(&1.inserted_at))),
+          Enum.count(events, &(&1.kind == "oom_killed" and on.(&1.inserted_at))),
+          Enum.count(events, &(&1.kind == "refused_start" and on.(&1.inserted_at))),
+          Enum.count(events, &(&1.kind == "crashed" and on.(&1.inserted_at)))
+        )
+      end
+
+    total =
+      day(
+        "total",
+        rows |> Enum.map(& &1["idle_hours"]) |> Enum.sum() |> Float.round(2),
+        rows |> Enum.map(& &1["red_hours"]) |> Enum.sum() |> Float.round(2),
+        rows |> Enum.map(& &1["failed_units"]) |> Enum.sum(),
+        rows |> Enum.flat_map(& &1["parked_changes"]) |> Enum.uniq(),
+        rows |> Enum.map(& &1["interventions"]) |> Enum.sum(),
+        rows |> Enum.map(& &1["oom_killed"]) |> Enum.sum(),
+        rows |> Enum.map(& &1["refused"]) |> Enum.sum(),
+        rows |> Enum.map(& &1["crashed"]) |> Enum.sum()
+      )
+
+    Enum.map(rows ++ [total], &Map.delete(&1, "parked_changes"))
+  end
+
+  defp day(day, idle, red, failed, parked, interventions, oom, refused, crashed) do
+    %{
+      "day" => day,
+      "idle_hours" => idle,
+      "red_hours" => red,
+      "failed_units" => failed,
+      "parked" => length(parked),
+      "parked_changes" => parked,
+      "interventions" => interventions,
+      "oom_killed" => oom,
+      "refused" => refused,
+      "crashed" => crashed,
+      "unattended" =>
+        interventions == 0 and idle == 0 and failed == 0 and oom == 0 and refused == 0 and
+          crashed == 0
+    }
+  end
+
+  defp hours(periods, from, to) do
+    seconds =
+      for {a, b} <- periods, reduce: 0 do
+        acc ->
+          overlap =
+            DateTime.diff(Enum.min([b, to], DateTime), Enum.max([a, from], DateTime))
+
+          acc + max(overlap, 0)
+      end
+
+    Float.round(seconds / 3600, 2)
   end
 
   defp holds(root) do
@@ -101,7 +271,7 @@ defmodule Lagrange.Loop.Status do
   @doc "The figures of `events` (`kind`, `data`, `loop_id`, `change`), in order."
   @spec metrics([map()]) :: map()
   def metrics(events) do
-    turns = Enum.filter(events, &(&1.kind == "turn"))
+    turns = Enum.filter(events, &(&1.kind == "turn" and &1.data["role"] != "reviewer"))
     closed = Enum.filter(events, &(&1.kind == "closed"))
     sessions = sessions(turns, closed)
     recent = Enum.take(closed, -@window)
@@ -141,14 +311,17 @@ defmodule Lagrange.Loop.Status do
         complete: Enum.all?(recent, &(&1.data["complete"] != false))
       },
       overflows: Enum.map(overflows, & &1.data),
-      arms: arms(closed),
+      arms: arms(closed, sessions),
       skipped: skipped(events),
       outcomes: outcome_counts(overflows, closed)
     }
     |> rules()
   end
 
-  defp arms(closed) do
+  # Per arm the closed tasks and, from `kind_figures/2` over the sessions
+  # that closed them, the sessions, ramp-up and tokens per closed task
+  # (`coding-loop/FR-254`, `coding-loop/FR-350`).
+  defp arms(closed, sessions) do
     closed
     |> Enum.filter(& &1.data["arm"])
     |> Enum.group_by(& &1.data["arm"])
@@ -162,7 +335,14 @@ defmodule Lagrange.Loop.Status do
         first_pass: share(done, & &1.data["first_pass"]),
         repairs: mean(Enum.map(done, & &1.data["repairs"]))
       }
+      |> Map.merge(arm_figures(done, sessions))
     end)
+  end
+
+  defp arm_figures(done, sessions) do
+    ids = MapSet.new(done, & &1.data["session"])
+    held = Enum.filter(sessions, &MapSet.member?(ids, &1.id))
+    held |> kind_figures(done) |> Map.take([:sessions, :tokens_per_task, :ramp_per_task])
   end
 
   defp skipped(events) do
@@ -347,7 +527,30 @@ defmodule Lagrange.Loop.Status do
          ],
          else: rules
 
+    rules = rule_arms(m.arms, rules)
+
     Map.put(m, :rules, Enum.reverse(rules))
+  end
+
+  # `coding-loop/FR-350`: each rule arm at 6 sessions and 10 closed tasks,
+  # and the affinity arm dearer per closed task or more than 10 points
+  # lower at first pass.
+  defp rule_arms(arms, rules) do
+    overlap = Enum.find(arms, &(&1.arm == "overlap"))
+    affinity = Enum.find(arms, &(&1.arm == "affinity"))
+
+    if overlap && affinity && worse?(affinity, overlap),
+      do: [
+        "affinity batching does not pay: #{affinity.tokens_per_task} tokens per closed task in affinity sessions against #{overlap.tokens_per_task} in overlap sessions, first-pass #{pct(affinity.first_pass)} against #{pct(overlap.first_pass)}; set loop: [batch_rule: :overlap]"
+        | rules
+      ],
+      else: rules
+  end
+
+  defp worse?(affinity, overlap) do
+    Enum.all?([overlap, affinity], &(&1.sessions >= 6 and &1.closed >= 10)) and
+      ((affinity.tokens_per_task || 0) > (overlap.tokens_per_task || 0) or
+         (overlap.first_pass || 0) - (affinity.first_pass || 0) > 0.10)
   end
 
   defp share([], _fun), do: nil
@@ -428,7 +631,7 @@ defmodule Lagrange.Loop.Status do
 
     ["", "Batch arms (closed tasks per arm):"] ++
       Enum.map(arms, fn a ->
-        "  #{a.arm}: #{a.closed} closed, #{a.tokens} tokens and $#{a.cost} per closed task, first-pass #{pct(a.first_pass)}, repair rounds #{fmt(a.repairs)}"
+        "  #{a.arm}: #{a.closed} closed, #{a.tokens} tokens and $#{a.cost} per closed task, first-pass #{pct(a.first_pass)}, repair rounds #{fmt(a.repairs)}, #{a.sessions} sessions, #{a.ramp_per_task || "n/a"} ramp-up per closed task"
       end) ++
       if(small == [],
         do: [],

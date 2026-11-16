@@ -6,7 +6,7 @@ defmodule Lagrange.Loop.AccountsTest do
   # refuses (limit or sign-in) is held while the turn moves on; an account
   # naming another Unix user runs its turns as that user and keeps its
   # sessions there.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   import LagrangeTestKit.Env, only: [with_env: 1]
 
@@ -61,7 +61,7 @@ defmodule Lagrange.Loop.AccountsTest do
       resume: resume,
       schema: %{},
       env: [],
-      on_call: fn _ -> :cont end
+      on_call: fn _, _ -> :cont end
     }
 
   defp opts(profile, extra \\ []) do

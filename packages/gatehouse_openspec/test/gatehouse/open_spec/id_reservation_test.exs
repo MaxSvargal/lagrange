@@ -4,7 +4,7 @@ defmodule Gatehouse.OpenSpec.IdReservationTest do
 
   import Gatehouse.OpenSpec.TreeFixture
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   # A clone whose `verification` spec runs to FR-010, committed on `main`.
   defp fixture!(root) do

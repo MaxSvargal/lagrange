@@ -1,7 +1,7 @@
 defmodule Lagrange.Loop.CoderToolsTest do
   # protects: a coder turn loads only the tools a coder calls, from the one
   # list the role prompt and the reviewer share.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Agent.Cli
   alias Lagrange.Loop.{Reviewer, RolePrompt}

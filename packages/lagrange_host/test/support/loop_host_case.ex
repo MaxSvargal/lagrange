@@ -171,6 +171,27 @@ if [ "$n" -le 0 ]; then rm -f "$turn"; echo "ended: turn" >> "$STUB_LOG"; exit 0
 { echo $((n - 1)); tail -n +2 "$turn"; } > "$turn.next" && mv "$turn.next" "$turn"
 tail -n +2 "$turn"
 |,
+    "npm" => ~S|#!/bin/sh
+echo "npm $* in $(pwd)" >> "$STUB_LOG"
+if [ -e "$STUB_NPM_FAIL" ]; then mkdir -p node_modules; echo "npm ERR! boom" >&2; exit 1; fi
+mkdir -p node_modules
+|,
+    "npx" => ~S|#!/bin/sh
+echo "npx $* in $(pwd)" >> "$STUB_LOG"
+case "$*" in
+  *"--version") echo "Version 1.64.1" ;;
+  *"install chromium-headless-shell")
+    d="$PLAYWRIGHT_BROWSERS_PATH/chromium_headless_shell-1248/chrome-linux"
+    mkdir -p "$d"
+    printf '#!/bin/sh\n' > "$d/headless_shell"
+    chmod +x "$d/headless_shell" ;;
+esac
+|,
+    "ldd" => ~S|#!/bin/sh
+echo "ldd $*" >> "$STUB_LOG"
+if [ -e "$STUB_LDD_MISSING" ]; then echo "	libnss3.so => not found"; fi
+echo "	libc.so.6 => /lib/libc.so.6"
+|,
     "visudo" => ~S|#!/bin/sh
 echo "visudo $*" >> "$STUB_LOG"
 |,
@@ -226,6 +247,11 @@ done
     if opts[:unit_fails], do: File.touch!(unit_fail), else: File.rm(unit_fail)
     claude_fail = Path.join(dir, "claude_fails")
     if opts[:claude_fails], do: File.touch!(claude_fail), else: File.rm(claude_fail)
+
+    for {flag, file} <- [npm_fails: "npm_fails", ldd_missing: "ldd_missing"] do
+      if opts[flag], do: File.touch!(Path.join(dir, file)), else: File.rm(Path.join(dir, file))
+    end
+
     fail = Path.join(dir, "mix_fails")
     if opts[:mix_fails], do: File.touch!(fail), else: File.rm(fail)
 
@@ -238,6 +264,9 @@ done
         "lagrange_loop_mirror_root_group" => group(),
         "lagrange_loop_as" => Path.join(bin, "lagrange-as"),
         "lagrange_loop_prepush" => Path.join(bin, "lagrange-prepush"),
+        "lagrange_loop_browser" => Path.join(bin, "lagrange-browser"),
+        "lagrange_loop_lane_gate" => Path.join(bin, "lagrange-lane-gate"),
+        "lagrange_loop_rehearse" => Path.join(bin, "lagrange-rehearse"),
         "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
         "lagrange_loop_prepush_owner" => user(),
         "lagrange_loop_pool_sudoers" => Path.join(dir, "sudoers.d/lagrange-loop-pool"),
@@ -252,6 +281,8 @@ done
         {"STUB_HOMES", Path.join(dir, "homes")},
         {"STUB_LOG", Path.join(dir, "log")},
         {"STUB_MIX_FAIL", fail},
+        {"STUB_NPM_FAIL", Path.join(dir, "npm_fails")},
+        {"STUB_LDD_MISSING", Path.join(dir, "ldd_missing")},
         {"STUB_CLAUDE_FAIL", claude_fail},
         {"STUB_UNIT_FAIL", unit_fail},
         {"STUB_MEMBERS", Enum.join(opts[:members] || [], ",")},

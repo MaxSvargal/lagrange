@@ -4,7 +4,7 @@ lagrange_host_tenant: false
 lagrange_product: lagrange-loop
 lagrange_masked_services: []
 lagrange_confinement_slices: []
-lagrange_base_extra_packages: [tmux, inotify-tools, dbus-user-session]
+lagrange_base_extra_packages: [tmux, inotify-tools, dbus-user-session, zip]
 lagrange_toolchain_owner: root
 lagrange_toolchain_root: /opt/lagrange-loop
 lagrange_mise_data: /opt/mise
@@ -26,6 +26,15 @@ lagrange_loop_group: loopers
 lagrange_loop_repos:
   - name: demo
     branch: main
+    # deployment/FR-345: a *.localhost domain gets Caddy's internal certificate, so no ACME runs.
+    serve:
+      domain: demo.localhost
+      port: 4950
+      release: demo
+      migrate: Demo.Release.migrate()
+      generate: [SECRET_KEY_BASE]
+    # deployment/FR-370: lane-gate seats without the prepush clones and the nightly proof.
+    lane_gate: true
   - name: fresh
     branch: main
 lagrange_loop_owner:
@@ -40,4 +49,3 @@ lagrange_restart_services: true
 # policy, bwrap and the rootless engines alone unless LAGRANGE_MOLECULE_OWN_KERNEL=1 says the
 # Docker host is a disposable machine (a VM). The loop host's own converge sets it true.
 lagrange_kernel_apply: "{{ lookup('ansible.builtin.env', 'LAGRANGE_MOLECULE_OWN_KERNEL', default='') == '1' }}"
-

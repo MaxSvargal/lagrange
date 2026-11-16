@@ -67,24 +67,40 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   @skills_config ~r/\busage_rules:/
   @skills_env [{"MIX_ENV", "dev"}, {"MIX_BUILD_PATH", nil}]
   @prebuilt "docker/sandbox-prewarm"
+  @step_timeout 600
+  @fetching ~w(deps.update deps.get restore)
+  @git_env [
+    {"GIT_TERMINAL_PROMPT", "0"},
+    {"GIT_HTTP_LOW_SPEED_LIMIT", "1000"},
+    {"GIT_HTTP_LOW_SPEED_TIME", "60"}
+  ]
 
   @impl Mix.Task
   def run(argv) do
     {opts, ref} =
       case OptionParser.parse(argv,
-             strict: [dry_run: :boolean, json: :boolean, from: :string, handed_off: :boolean]
+             strict: [
+               dry_run: :boolean,
+               json: :boolean,
+               from: :string,
+               handed_off: :boolean,
+               step_timeout: :integer
+             ]
            ) do
         {opts, [ref], []} ->
           {opts, ref}
 
         _other ->
-          Mix.raise("Usage: mix lagrange.upgrade <ref> [--from <ref>] [--dry-run] [--json]")
+          Mix.raise(
+            "Usage: mix lagrange.upgrade <ref> [--from <ref>] [--dry-run] [--json] [--step-timeout SECONDS]"
+          )
       end
 
     for given <- [ref | List.wrap(opts[:from])],
         not (given =~ ~r/^[\w.\/-]+$/),
         do: Mix.raise("Not a git ref: #{inspect(given)}")
 
+    Process.put(:step_timeout, Keyword.get(opts, :step_timeout, @step_timeout))
     mix_exs = File.read!("mix.exs")
 
     old =
@@ -177,7 +193,10 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   defp failed?(steps), do: Enum.any?(steps, &(&1.result == "failed"))
 
   # The new ref's task accepts `--handed-off` (`platform/FR-130`).
-  defp hands_off?(ref),
+  defp hands_off?(ref), do: knows?(ref, "handed_off")
+
+  # The new ref's task declares `option`; a ref older than the option would refuse the flag.
+  defp knows?(ref, option),
     do:
       match?(
         {:ok, _},
@@ -185,7 +204,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
           "grep",
           "-q",
           "-e",
-          "handed_off",
+          option,
           ref,
           "--",
           "packages/*/lib/mix/tasks/lagrange.upgrade.ex"
@@ -195,11 +214,15 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   defp hand_off(from, new, quiet?, env) do
     args =
       ["lagrange.upgrade", new, "--from", from, "--handed-off"] ++
+        if(knows?(new, "step_timeout"),
+          do: ["--step-timeout", to_string(Process.get(:step_timeout, @step_timeout))],
+          else: []
+        ) ++
         if(quiet?, do: ["--json"], else: [])
 
     handed = %{step: "lagrange.upgrade", from: from, to: new}
 
-    case shell(Enum.join(["mix" | args], " "), quiet?, child_env() ++ env) do
+    case shell(Enum.join(["mix" | args], " "), quiet?, child_env() ++ env, 0) do
       {nil, 0} ->
         [Map.put(handed, :result, "ok")]
 
@@ -401,20 +424,116 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
 
   defp step(name, args, quiet?, env \\ []) do
     command = Enum.join(["mix" | args], " ")
+    fetching? = name in @fetching
+    env = if fetching?, do: @git_env ++ env, else: env
+    limit = if fetching?, do: Process.get(:step_timeout, @step_timeout), else: 0
 
-    case shell(command, quiet?, child_env() ++ env) do
-      {_output, 0} -> %{step: name, result: "ok"}
-      {nil, status} -> %{step: name, result: "failed", exit: status}
-      {output, status} -> %{step: name, result: "failed", exit: status, output: output}
+    case shell(command, quiet?, child_env() ++ env, limit) do
+      {_output, 0} ->
+        %{step: name, result: "ok"}
+
+      {:timeout, seconds} ->
+        %{
+          step: name,
+          result: "failed",
+          exit: 124,
+          output:
+            "#{name} timed out after #{seconds} s and was ended with everything it started. " <>
+              "A fetching step hangs on git or network; check the connection and the remote, " <>
+              "then run this task again (--step-timeout SECONDS changes the deadline, 0 removes it)."
+        }
+
+      {nil, status} ->
+        %{step: name, result: "failed", exit: status}
+
+      {output, status} ->
+        %{step: name, result: "failed", exit: status, output: output}
     end
   end
 
-  defp shell(command, true, env) do
-    {output, status} = System.shell(command, env: env, stderr_to_stdout: true)
-    {String.replace_invalid(output), status}
+  # Runs `command` under `sh`, ending it and all its descendants at `limit` seconds (0: no limit).
+  defp shell(command, quiet?, env, limit) do
+    pidfile =
+      Path.join(System.tmp_dir!(), "lagrange_step_#{System.unique_integer([:positive])}.pid")
+
+    port =
+      Port.open({:spawn_executable, System.find_executable("sh")}, [
+        :binary,
+        :exit_status,
+        :stderr_to_stdout,
+        args: ["-c", "echo $$ > #{pidfile}; exec #{command}"],
+        env:
+          for(
+            {k, v} <- env,
+            do: {String.to_charlist(k), if(v, do: String.to_charlist(v), else: false)}
+          )
+      ])
+
+    deadline =
+      if limit > 0, do: System.monotonic_time(:millisecond) + limit * 1000, else: :infinity
+
+    result = collect(port, quiet?, deadline, [])
+
+    result =
+      case result do
+        :timeout ->
+          kill_tree(pidfile)
+          {:timeout, limit}
+
+        {output, status} ->
+          {if(quiet?, do: String.replace_invalid(output), else: nil), status}
+      end
+
+    File.rm(pidfile)
+    result
   end
 
-  defp shell(command, _printing, env), do: {nil, Mix.shell().cmd(command, env: env)}
+  defp collect(port, quiet?, deadline, acc) do
+    wait =
+      if deadline == :infinity,
+        do: :infinity,
+        else: max(deadline - System.monotonic_time(:millisecond), 0)
+
+    receive do
+      {^port, {:data, data}} ->
+        unless quiet?, do: print(data)
+        collect(port, quiet?, deadline, [acc | data])
+
+      {^port, {:exit_status, status}} ->
+        {IO.iodata_to_binary(acc), status}
+    after
+      wait ->
+        :timeout
+    end
+  end
+
+  # Mix.Shell.IO prints the step's bytes as they come; any other shell (a test's
+  # Mix.Shell.Process, a caller's) receives them as info, as `Mix.shell().cmd/2` did.
+  defp print(data) do
+    if Mix.shell() == Mix.Shell.IO, do: IO.binwrite(data), else: Mix.shell().info(data)
+  end
+
+  defp kill_tree(pidfile) do
+    with {:ok, text} <- File.read(pidfile),
+         {pid, _} <- Integer.parse(String.trim(text)) do
+      pids = descendants(pid)
+
+      System.cmd("kill", ["-KILL" | Enum.map([pid | pids], &Integer.to_string/1)],
+        stderr_to_stdout: true
+      )
+    end
+  end
+
+  defp descendants(pid) do
+    case System.cmd("pgrep", ["-P", Integer.to_string(pid)], stderr_to_stdout: true) do
+      {out, 0} ->
+        children = out |> String.split("\n", trim: true) |> Enum.map(&String.to_integer/1)
+        children ++ Enum.flat_map(children, &descendants/1)
+
+      _none ->
+        []
+    end
+  end
 
   defp from_checkout(mix_exs) do
     case Regex.run(@url, mix_exs) do

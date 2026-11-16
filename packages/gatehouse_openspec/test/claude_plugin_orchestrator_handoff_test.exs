@@ -1,0 +1,164 @@
+defmodule Gatehouse.OpenSpec.ClaudePluginOrchestratorHandoffTest do
+  @moduledoc """
+  The hand-off hook speaks only to a session that ran `brief
+  --orchestrator`, once per trigger, and never stops a tool call
+  (`coding-loop/FR-198`).
+  """
+  use ExUnit.Case, async: true
+
+  # protects: coding-loop/FR-198 the hook raises the compaction and context
+  # triggers once per session that is an orchestrator client.
+
+  @script Path.expand("../priv/claude_plugin/scripts/orchestrator-handoff.sh", __DIR__)
+
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
+
+  setup %{tmp_dir: dir} do
+    project = Path.join(dir, "project")
+    {_, 0} = System.cmd("git", ["init", "-q", project])
+    common = Path.join([project, ".git", "gatehouse"])
+    File.mkdir_p!(common)
+
+    File.write!(
+      Path.join(common, "orchestrator-handoff.json"),
+      JSON.encode!(%{on_compaction: true, context_tokens: 250_000, landings: 5})
+    )
+
+    File.write!(Path.join(common, "orchestrator-client-client"), "2026-11-07T10:00:00Z\n")
+    {:ok, project: project, dir: dir}
+  end
+
+  defp transcript!(dir, name, lines) do
+    path = Path.join(dir, name)
+    File.write!(path, Enum.map_join(lines, "", &(JSON.encode!(&1) <> "\n")))
+    path
+  end
+
+  defp assistant(usage) do
+    message = if usage, do: %{role: "assistant", usage: usage}, else: %{role: "assistant"}
+    %{type: "assistant", message: message}
+  end
+
+  defp hook(input) do
+    System.cmd("bash", ["-c", ~s(printf '%s' "$1" | "$0"), @script, JSON.encode!(input)],
+      stderr_to_stdout: true
+    )
+  end
+
+  defp context(out) do
+    out = String.trim(out)
+    refute out =~ "permissionDecision"
+    if out == "", do: nil, else: JSON.decode!(out)["hookSpecificOutput"]["additionalContext"]
+  end
+
+  defp used(ctx, session, transcript) do
+    %{
+      hook_event_name: "PostToolUse",
+      session_id: session,
+      transcript_path: transcript,
+      cwd: ctx.project,
+      tool_name: "Bash",
+      tool_input: %{command: "ls"}
+    }
+  end
+
+  @tag scenario: "coding-loop/FR-198/S7"
+  test "the hook speaks to a client session, once", %{dir: dir} = ctx do
+    transcript =
+      transcript!(dir, "t.jsonl", [
+        %{type: "user", message: %{role: "user", content: "go"}},
+        assistant(%{
+          input_tokens: 1000,
+          cache_read_input_tokens: 290_000,
+          cache_creation_input_tokens: 9000
+        }),
+        %{type: "user", message: %{role: "user", content: [%{type: "tool_result"}]}}
+      ])
+
+    assert {first, 0} = hook(used(ctx, "client", transcript))
+    text = context(first)
+    assert text =~ "300000 tokens of 250000"
+    assert text =~ "mix lagrange.loop handoff --reason context"
+
+    assert {second, 0} = hook(used(ctx, "client", transcript))
+    assert context(second) == nil
+
+    assert {other, 0} = hook(used(ctx, "other", transcript))
+    assert context(other) == nil
+
+    # A client below the setting hears nothing.
+    small = transcript!(dir, "small.jsonl", [assistant(%{input_tokens: 10})])
+    File.write!(Path.join(ctx.project, ".git/gatehouse/orchestrator-client-low"), "x\n")
+    assert {"", 0} = hook(used(ctx, "low", small))
+  end
+
+  @tag scenario: "coding-loop/FR-198/S8"
+  test "a source of compact raises the compaction trigger", ctx do
+    input = %{
+      hook_event_name: "SessionStart",
+      source: "compact",
+      session_id: "client",
+      cwd: ctx.project
+    }
+
+    assert {out, 0} = hook(input)
+    text = context(out)
+    assert text =~ "mix lagrange.loop handoff --reason compaction"
+    assert text =~ "mix lagrange.loop brief --orchestrator"
+    assert {again, 0} = hook(input)
+    assert context(again) == nil
+
+    # session-start.sh, the plugin's one SessionStart entry, relays it.
+    File.rm!(Path.join(ctx.project, ".git/gatehouse/orchestrator-client-client.compaction"))
+    File.write!(Path.join(ctx.project, ".gatehouse.exs"), "[]\n")
+    bin = Path.join(ctx.dir, "bin")
+    File.mkdir_p!(bin)
+    File.write!(Path.join(bin, "mix"), "#!/usr/bin/env bash\nexit 0\n")
+    File.chmod!(Path.join(bin, "mix"), 0o755)
+    start = Path.expand("../priv/claude_plugin/scripts/session-start.sh", __DIR__)
+
+    assert {relayed, 0} =
+             System.cmd("bash", ["-c", ~s(printf '%s' "$1" | "$0"), start, JSON.encode!(input)],
+               env: [
+                 {"PATH", bin <> ":" <> System.get_env("PATH")},
+                 {"CLAUDE_PROJECT_DIR", nil},
+                 {"CLAUDE_ENV_FILE", nil}
+               ]
+             )
+
+    assert context(relayed) =~ "mix lagrange.loop handoff --reason compaction"
+
+    assert {start, 0} = hook(%{input | source: "startup", session_id: "client"})
+    assert context(start) == nil
+    assert {other, 0} = hook(%{input | session_id: "other"})
+    assert context(other) == nil
+  end
+
+  @tag scenario: "coding-loop/FR-198/S9"
+  test "a transcript the hook cannot read changes nothing", %{dir: dir} = ctx do
+    missing = Path.join(dir, "missing.jsonl")
+    bare = transcript!(dir, "bare.jsonl", [assistant(nil)])
+    broken = Path.join(dir, "broken.jsonl")
+    File.write!(broken, "not json\n")
+
+    for transcript <- [missing, bare, broken, nil] do
+      assert {"", 0} = hook(used(ctx, "client", transcript))
+    end
+
+    assert {"", 0} = System.cmd("bash", ["-c", ~s(printf 'not json' | "$0"), @script])
+  end
+
+  @tag scenario: "coding-loop/FR-198/S7"
+  test "session start exports the session id the brief names its client by", %{dir: dir} do
+    env_file = Path.join(dir, "env")
+    script = Path.expand("../priv/claude_plugin/scripts/session-start.sh", __DIR__)
+    input = JSON.encode!(%{session_id: "client", cwd: "/", source: "startup"})
+
+    assert {_, 0} =
+             System.cmd("bash", ["-c", ~s(printf '%s' "$1" | "$0"), script, input],
+               env: [{"CLAUDE_ENV_FILE", env_file}, {"CLAUDE_PROJECT_DIR", nil}]
+             )
+
+    assert File.read!(env_file) == "export LAGRANGE_SESSION_ID=client\n"
+  end
+end

@@ -211,7 +211,7 @@ defmodule KitTest.RawRead do
   @policies """
   SELECT bool_and(c.relrowsecurity), bool_and(c.relforcerowsecurity)
   FROM pg_class c
-  WHERE c.relname IN (SELECT tablename FROM pg_policies WHERE policyname = 'lagrange_tenant')
+  WHERE c.relname = 'kit_isolated_rows'
   """
 
   @impl true

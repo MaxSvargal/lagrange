@@ -2,7 +2,7 @@ defmodule Lagrange.Loop.WithdrawTest do
   # protects: an ask parked before the picker learned to skip its task
   # leaves the inbox with the skip reason, and the task is picked again
   # once the reason clears.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Inbox, Status, Tasks}
   alias Lagrange.Loop.Store.{Loop, TaskRun}

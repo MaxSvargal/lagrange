@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-252 the finish rehearses a loop change itself and sends a coder only what it can fix
 defmodule Lagrange.Loop.FinishRehearsalTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   @config "[models: [coder: \"opus\", fallback: \"sonnet\"]]"
   @lib "packages/lagrange_loop/lib/lagrange/loop/runner.ex"

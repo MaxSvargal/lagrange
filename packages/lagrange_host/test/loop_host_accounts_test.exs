@@ -4,7 +4,7 @@ defmodule LagrangeHost.LoopHostAccountsTest do
 
   @moduletag :local_play
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag scenario: "deployment/FR-247/S1"
 
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")

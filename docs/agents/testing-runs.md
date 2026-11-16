@@ -17,7 +17,11 @@ seat, a loopback port from 47047 down in steps of two; one beyond the count
 waits and prints who holds the first. A light run, `mix test` or `mix
 precommit`, takes no seat and waits on no seat. A dead holder frees its seat, so
 nobody kills anything. Run other heavy work under `mix gatehouse.heavy --
-COMMAND`, never a process that only sleeps on the port. Inside a run, its
+COMMAND`, never a process that only sleeps on the port.
+`GATEHOUSE_HOST_HEAVY_RUNS` adds host seats from 47000 down, shared by a host's
+products (`testing/FR-1231`). `enqueue [--after ID] -- CMD` queues in turn,
+prints an id; `wait ID` and `status` read it (`testing/FR-1239`, `FR-1240`).
+Inside a run, its
 container scenarios take `GATEHOUSE_DOCKER_TURNS` turns at once, else the
 Docker VM's memory over `GATEHOUSE_DOCKER_SCENARIO_GIB` and half its CPUs,
 one when neither is set (`testing/FR-1094`). Container tests stay out of a
@@ -108,6 +112,16 @@ from the main checkout, runs `mix deps.get` and stamps
 `_build/gatehouse_prepared` against `mix.lock`. Do not copy `deps/` by hand.
 A worktree with no `deps/` needs one `mix deps.get` first, which the session
 hook runs (`testing/FR-1003`). (check: ops/test/seed_builds_test.exs)
+
+**A hand-back's trial tree keeps its builds between runs.** `mix
+gatehouse.handback` puts the trial merge at one path per lane,
+`_build/gatehouse_handback/trial`, and parks each ignored `_build/` of it in
+`_build/gatehouse_handback/builds` for the next run, so an unchanged lock
+compiles no dependency again. Mix's manifests hold the tree's path, so a
+clone at a new path compiles every path dependency. A second hand-back of
+the same lane at once takes a throwaway path. Deleting
+`_build/gatehouse_handback` frees the disk and costs one full compile.
+(check: packages/gatehouse/test/mix/tasks/gatehouse_handback_test.exs)
 
 ⚠️ **A worktree needs its own `_build`, cloned, not symlinked.** Mix keys
 its build lock on the path string, symlinks unresolved, so checkouts sharing

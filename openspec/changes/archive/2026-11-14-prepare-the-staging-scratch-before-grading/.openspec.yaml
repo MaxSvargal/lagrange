@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-12
+status: approved
+level: platform
+depends_on: [deploy-a-stable-base-to-staging]
+blast_radius: contained
+autonomy: attended
+stream: coding-loop

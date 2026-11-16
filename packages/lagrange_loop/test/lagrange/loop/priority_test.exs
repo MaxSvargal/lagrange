@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-055 only a person or the orchestrator sets the start order, in one commit through the hooks
 defmodule Lagrange.Loop.PriorityTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Priority
 

@@ -4,14 +4,14 @@ defmodule LagrangeHost.LocalPlayTest do
   on the real host. `LocalPlay` is the one door, and it stays shut to
   escalation and to a working directory that is not scratch.
   """
-  # protects: a local play never escalates to root on the machine that runs the suite
-  use ExUnit.Case, async: true
+  # protects: a local play never escalates to root on the machine that runs the suite, and never runs on a host the loop_host role converged (deployment/FR-304/S1, S2)
+  use ExUnit.Case, async: false
 
   @moduletag :local_play
 
   alias LagrangeHost.LocalPlay
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
 
   describe "local?/1" do
@@ -78,5 +78,47 @@ defmodule LagrangeHost.LocalPlayTest do
 
     assert status != 0 and out =~ "FAILED", out
     refute File.exists?(Path.join(dir, "escalated"))
+  end
+
+  describe "the converged marker" do
+    setup %{tmp_dir: dir} do
+      before = Application.fetch_env(:lagrange_host, :converged_marker)
+
+      on_exit(fn ->
+        case before do
+          {:ok, path} -> Application.put_env(:lagrange_host, :converged_marker, path)
+          :error -> Application.delete_env(:lagrange_host, :converged_marker)
+        end
+      end)
+
+      stub = Path.join(dir, "ansible-playbook")
+      File.write!(stub, "#!/bin/sh\necho ran >> #{Path.join(dir, "calls")}\n")
+      File.chmod!(stub, 0o755)
+      %{stub: stub, calls: Path.join(dir, "calls"), marker: Path.join(dir, "host-converged")}
+    end
+
+    @tag scenario: "deployment/FR-304/S1"
+    test "a converged host refuses a local play, naming the marker, and never calls ansible-playbook",
+         %{tmp_dir: dir, stub: stub, calls: calls, marker: marker} do
+      File.write!(marker, "")
+      Application.put_env(:lagrange_host, :converged_marker, marker)
+
+      assert {:error, reason} =
+               LocalPlay.run(stub, ["-i", "localhost,", "-c", "local", "play.yml"], cd: dir)
+
+      assert reason =~ marker
+      refute File.exists?(calls)
+    end
+
+    @tag scenario: "deployment/FR-304/S2"
+    test "a scratch host without the marker runs the play once",
+         %{tmp_dir: dir, stub: stub, calls: calls, marker: marker} do
+      Application.put_env(:lagrange_host, :converged_marker, marker)
+
+      assert {_, 0} =
+               LocalPlay.run(stub, ["-i", "localhost,", "-c", "local", "play.yml"], cd: dir)
+
+      assert File.read!(calls) == "ran\n"
+    end
   end
 end

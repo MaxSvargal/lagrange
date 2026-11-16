@@ -1,0 +1,33 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-321/S1
+    test: test/lagrange/loop/limits_memory_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-321/S2
+    test: test/lagrange/loop/limits_memory_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-321/S3
+    test: test/lagrange/loop/limits_memory_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-322/S1
+    test: test/lagrange/loop/status_oom_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-322/S2
+    test: test/lagrange/loop/status_oom_test.exs
+    app: lagrange_loop
+  - id: deployment/FR-349/S1
+    test: test/loop_host_runs_slice_test.exs
+    app: lagrange_host
+  - id: deployment/FR-349/S2
+    test: test/lagrange/loop/watch_slice_test.exs
+    app: lagrange_loop
+  - id: deployment/FR-349/S3
+    test: test/lagrange/loop/watch_slice_test.exs
+    app: lagrange_loop

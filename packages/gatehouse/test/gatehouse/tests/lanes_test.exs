@@ -144,19 +144,19 @@ defmodule Gatehouse.Tests.LanesTest do
     refute File.exists?(Path.join(root, "ran"))
   end
 
-  test "runs two lanes side by side and retries a failure alone", %{root: root} do
+  test "runs two lanes side by side and reruns a failure alone", %{root: root} do
     lanes = [
       {"one", "one", [], [{"MIX_ENV", "test"}]},
       {"two", "two", [], [{"MIX_ENV", "test"}]}
     ]
 
-    assert :ok = Lanes.run(lanes, nil, root: root, compile: false)
+    assert {:warned, _} = Lanes.run(lanes, nil, root: root, compile: false)
 
     assert_received {:mix_shell, :info, ["Running one, two side by side"]}
-    assert_received {:mix_shell, :info, ["  two: retrying 1 failed test(s) alone, " <> _]}
+    assert_received {:mix_shell, :info, ["  two: rerunning 1 failed test(s) alone, " <> _]}
 
     assert_received {:mix_shell, :error,
-                     ["  two: flaky, passed on retry: test/flaky_test.exs:" <> _]}
+                     ["  two: passes alone 3 times, failed under load: test/flaky_test.exs:" <> _]}
 
     assert_received {:mix_shell, :info, ["  one: Result: 1 passed"]}
   end
@@ -207,8 +207,11 @@ defmodule Gatehouse.Tests.LanesTest do
 
     lanes = [{"bind", "bind", [], [{"MIX_ENV", "test"}, {"LANE_PORT", "#{taken}"}]}]
 
-    assert :ok = Lanes.run(lanes, nil, root: root, compile: false, table: PortTable)
-    assert_received {:mix_shell, :error, ["  bind: flaky, passed on retry: " <> _]}
+    assert {:warned, _} = Lanes.run(lanes, nil, root: root, compile: false, table: PortTable)
+
+    assert_received {:mix_shell, :error,
+                     ["  bind: passes alone 3 times, failed under load: " <> _]}
+
     :gen_tcp.close(held)
   end
 
@@ -291,9 +294,17 @@ defmodule Gatehouse.Tests.LanesTest do
     {_, 0} = System.cmd("git", ["add", "tiers"], cd: root)
     lanes = [{"tiers", "tiers", ["--exclude", "integration_cli"], [{"MIX_ENV", "test"}]}]
 
-    assert :ok = Lanes.run(lanes, nil, root: root, compile: false)
-    assert_received {:mix_shell, :info, ["  tiers: retrying 2 failed test(s) alone, " <> _]}
-    assert_received {:mix_shell, :error, ["  tiers: flaky, passed on retry: " <> _]}
+    assert {:warned, _} = Lanes.run(lanes, nil, root: root, compile: false)
+    assert_received {:mix_shell, :info, ["  tiers: rerunning 2 failed test(s) alone, " <> _]}
+
+    assert_received {:mix_shell, :error,
+                     [
+                       "  tiers: passes alone 3 times, failed under load: test/line_test.exs:" <>
+                         _
+                     ]}
+
+    assert_received {:mix_shell, :error,
+                     ["  tiers: passes alone 3 times, failed under load: test/setup_all_test.exs"]}
   end
 
   test "a setup_all module no test file defines leaves the lane failed, unretried", %{
@@ -330,8 +341,8 @@ defmodule Gatehouse.Tests.LanesTest do
       Lanes.run(lanes, nil, root: root, compile: false)
     end
 
-    refute_received {:mix_shell, :info, ["  nameless: retrying " <> _]}
-    refute_received {:mix_shell, :error, ["  nameless: flaky, passed on retry: " <> _]}
+    refute_received {:mix_shell, :info, ["  nameless: rerunning " <> _]}
+    refute_received {:mix_shell, :error, ["  nameless: passes alone " <> _]}
   end
 
   describe "the watch" do
@@ -361,6 +372,15 @@ defmodule Gatehouse.Tests.LanesTest do
       assert :ok = Lanes.run(lanes, nil, root: root, compile: false)
     end
 
+    @tag subject: "Gatehouse.Tests.Lanes/share-build-lock"
+    test "a lane's own TMPDIR holds Mix's build-lock directory as a link to the gate's",
+         %{root: root} do
+      name = "mix_lock_user#{Mix.Utils.detect_user_id!()}"
+      lanes = script(root, "lock.sh", "test -L \"${TMPDIR%/}/#{name}\"\n")
+
+      assert :ok = Lanes.run(lanes, nil, root: root, compile: false)
+    end
+
     @tag scenario: "testing/FR-905/S2"
     test "a link back into the checkout fails the run, and an older one is removed", %{root: root} do
       File.mkdir_p!(Path.join(root, "tmp"))
@@ -379,7 +399,7 @@ defmodule Gatehouse.Tests.LanesTest do
       refute File.exists?(Path.join(root, "tmp/old"))
     end
 
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     test "a lane runs its suite with no actor, whatever env it is handed",
          %{root: root, tmp_dir: tmp} do
       out = Path.join(tmp, "actor")
@@ -396,7 +416,7 @@ defmodule Gatehouse.Tests.LanesTest do
       assert File.read!(out) == "unset"
     end
 
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     test "a lane's Python writes no bytecode beside the checkout's sources",
          %{root: root, tmp_dir: tmp} do
       out = Path.join(tmp, "bytecode")

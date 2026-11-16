@@ -1,7 +1,7 @@
 defmodule Lagrange.Loop.GreenStartTest do
   # protects: coding-loop/FR-261 a loop on main starts from origin/green and
   # proves nothing; a given base or a change edited on main keeps the base.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   import ExUnit.CaptureIO
 

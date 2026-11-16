@@ -4,7 +4,7 @@ defmodule LagrangeHost.HostLoopMoleculeTest do
   use ExUnit.Case, async: true
 
   @moduletag :integration_docker
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag timeout: :timer.minutes(90)
 
   defp run(root, scenario) do
@@ -48,7 +48,14 @@ defmodule LagrangeHost.HostLoopMoleculeTest do
            "deployment/FR-250/S3",
            "deployment/FR-250/S4",
            "deployment/FR-252/S1",
-           "deployment/FR-252/S3"
+           "deployment/FR-252/S3",
+           "deployment/FR-345/S1",
+           "deployment/FR-345/S2",
+           "deployment/FR-346/S1",
+           "deployment/FR-404/S1",
+           "deployment/FR-404/S2",
+           "deployment/FR-404/S3",
+           "deployment/FR-404/S5"
          ]
     test "a clean host converges, then to no change, and every account works", %{tmp_dir: root} do
       run(root, "loop_host")

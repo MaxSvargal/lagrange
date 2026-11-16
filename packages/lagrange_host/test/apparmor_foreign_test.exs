@@ -4,7 +4,7 @@ defmodule LagrangeHost.ApparmorForeignTest do
 
   @moduletag :local_play
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
   @tasks Path.join(LagrangeHost.package_roles(), "confinement/tasks/apparmor_foreign.yml")

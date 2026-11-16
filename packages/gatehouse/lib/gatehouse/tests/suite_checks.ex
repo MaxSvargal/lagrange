@@ -463,12 +463,13 @@ defmodule Gatehouse.Tests.SuiteChecks do
 
   # Runs `program`; past `deadline` milliseconds its process tree is killed,
   # so no `mix test` of a stopped seed lives on.
-  defp cmd(program, args, dir, env, :infinity) do
+  @doc false
+  def cmd(program, args, dir, env, :infinity) do
     {out, _status} = System.cmd(program, args, cd: dir, env: env, stderr_to_stdout: true)
     {:ok, out}
   end
 
-  defp cmd(program, args, dir, env, deadline) do
+  def cmd(program, args, dir, env, deadline) do
     port =
       Port.open({:spawn_executable, System.find_executable(program) || program}, [
         :binary,
@@ -479,7 +480,19 @@ defmodule Gatehouse.Tests.SuiteChecks do
         env: for({key, value} <- env, do: {~c"#{key}", if(value, do: ~c"#{value}", else: false)})
       ])
 
-    {:os_pid, pid} = Port.info(port, :os_pid)
+    await(port, deadline)
+  end
+
+  @doc false
+  def await(port, deadline) do
+    # A command that exits before this line closes its port: `Port.info/2`
+    # answers nil, but its output and exit status are already in the mailbox.
+    pid =
+      case Port.info(port, :os_pid) do
+        {:os_pid, pid} -> pid
+        nil -> nil
+      end
+
     timer = Process.send_after(self(), {:deadline, port}, deadline)
     result = collect(port, pid, [])
     Process.cancel_timer(timer)
@@ -502,8 +515,13 @@ defmodule Gatehouse.Tests.SuiteChecks do
         {:ok, IO.iodata_to_binary(out)}
 
       {:deadline, ^port} ->
-        pids = pid |> Gatehouse.Tests.Watch.tree() |> Map.keys() |> Enum.map(&Integer.to_string/1)
-        System.cmd("kill", ["-9" | pids], stderr_to_stdout: true)
+        if pid do
+          pids =
+            pid |> Gatehouse.Tests.Watch.tree() |> Map.keys() |> Enum.map(&Integer.to_string/1)
+
+          System.cmd("kill", ["-9" | pids], stderr_to_stdout: true)
+        end
+
         {:stopped, IO.iodata_to_binary(drain(port, out))}
     end
   end

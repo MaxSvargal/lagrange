@@ -29,7 +29,7 @@ an agent from writing the same line.
 
 ## What Changes
 
-- **Principle X is amended** (text in `principle-x.patch`). A person's
+- **Principle X is amended** (text in `person/002-principle-x.patch`). A person's
   acts are approving a change's proposal and specs, answering an ask,
   deciding a Spec Change Request the reviewing agent may not decide,
   reviewing results, and amending the principles. The plan carries the

@@ -1,0 +1,10 @@
+# Written by the databases role (deployment/FR-374); a hand edit is restored.
+[Unit]
+Description=Dump each PostgreSQL cluster of the loop host every day
+
+[Timer]
+OnCalendar={{ lagrange_pg_dump_daily_schedule }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target

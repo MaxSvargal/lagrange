@@ -10,7 +10,10 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   touching anything. With a change, claims it for the lane on the claims
   remote first (`coding-loop/FR-241`) and creates nothing when the claim is
   taken or the remote does not answer, dropping the claim when the
-  worktree is not added.
+  worktree is not added. A base on a remote (`REMOTE/BRANCH`) is fetched
+  first and the lane starts at the fetched tip; any other base must be a
+  commit some remote holds, and `local` starts the lane at the invoking
+  checkout's HEAD.
   """
 
   alias Gatehouse.OpenSpec.IdClaims
@@ -28,7 +31,8 @@ defmodule Gatehouse.OpenSpec.LaneNew do
 
   @doc """
   Creates and prepares the worktree for `name` from checkout `root`. Options:
-  `:base` (default the upstream of the base branch, else the base branch), `:dir` (default `default_dir/2`),
+  `:base` (default the upstream of the base branch, else the base branch;
+  `local` for this checkout's HEAD), `:dir` (default `default_dir/2`),
   `:branch` (default `lane/NAME`), `:env` (extra environment for the
   preparation) and `:change` (the change the lane claims).
   """
@@ -41,7 +45,7 @@ defmodule Gatehouse.OpenSpec.LaneNew do
     with :ok <- check_name(name),
          :ok <- check_free(root, branch, dir),
          :ok <- claim(root, branch, opts[:change]),
-         :ok <- add(root, branch, dir, base) |> unclaim(root, opts[:change]),
+         :ok <- root |> start(branch, dir, base) |> unclaim(root, opts[:change]),
          :ok <- clone_in(root, dir),
          :ok <- node_modules(root, dir, opts[:env] || []) do
       prepare(dir, opts[:env] || [])
@@ -98,6 +102,49 @@ defmodule Gatehouse.OpenSpec.LaneNew do
     error
   end
 
+  defp start(root, branch, dir, base) do
+    with {:ok, from} <- base(root, base), do: add(root, branch, dir, from)
+  end
+
+  defp base(_root, "local"), do: {:ok, "HEAD"}
+
+  defp base(root, base) do
+    with [remote, branch] <- String.split(base, "/", parts: 2),
+         {_, 0} <- git(root, ["remote", "get-url", remote]) do
+      fetch(root, remote, branch, base)
+    else
+      _ -> held(root, base)
+    end
+  end
+
+  defp fetch(root, remote, branch, base) do
+    case git(root, ["fetch", "-q", remote, "+refs/heads/#{branch}:refs/remotes/#{base}"]) do
+      {_, 0} ->
+        {:ok, base}
+
+      {out, _} ->
+        {:error,
+         "could not fetch #{branch} from #{remote}; nothing created:\n" <>
+           String.trim(out) <>
+           "\nfix: make `git -C #{root} fetch #{remote} #{branch}` succeed, " <>
+           "or pass --base local to start from this checkout's HEAD"}
+    end
+  end
+
+  defp held(root, base) do
+    with {remotes, 0} when remotes != "" <- git(root, ["remote"]),
+         {sha, 0} <- git(root, ["rev-parse", "--verify", "-q", base <> "^{commit}"]),
+         {"", 0} <-
+           git(root, ["for-each-ref", "--count=1", "--contains", String.trim(sha), "refs/remotes"]) do
+      {:error,
+       "#{base} is a commit no remote holds, and a lane starts from the mirror; nothing created\n" <>
+         "fix: push it, start from a remote branch such as origin/main, " <>
+         "or pass --base local to start from this checkout's HEAD"}
+    else
+      _ -> {:ok, base}
+    end
+  end
+
   defp add(root, branch, dir, base) do
     File.mkdir_p!(Path.dirname(dir))
 
@@ -107,7 +154,9 @@ defmodule Gatehouse.OpenSpec.LaneNew do
     end
   end
 
-  defp clone_in(root, dir) do
+  @doc false
+  @spec clone_in(Path.t(), Path.t()) :: :ok
+  def clone_in(root, dir) do
     for name <- ~w(deps _build), File.dir?(Path.join(root, name)) do
       File.rm_rf!(Path.join(dir, name))
       copy(Path.join(root, name), Path.join(dir, name))

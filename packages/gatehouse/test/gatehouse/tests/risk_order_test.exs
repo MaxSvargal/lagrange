@@ -9,7 +9,7 @@ defmodule Gatehouse.Tests.RiskOrderTest do
 
   alias Gatehouse.Tests.{Affected, Closure, Lanes, Recorder, Risk, Store}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defmodule Table do
     @behaviour Gatehouse.Tests.Lanes.Table
@@ -200,6 +200,7 @@ defmodule Gatehouse.Tests.RiskOrderTest do
         {"GATEHOUSE_MACHINE_SLOTS", 1},
         {"XDG_STATE_HOME", dir},
         {"GATEHOUSE_HEAVY_RUN", nil},
+        {"GATEHOUSE_HOST_HEAVY_RUNS", nil},
         {"GATEHOUSE_MACHINE_SLOT", nil},
         {"GATEHOUSE_TEST_PASSES", nil},
         {"GATEHOUSE_KEEP_GOING", nil}

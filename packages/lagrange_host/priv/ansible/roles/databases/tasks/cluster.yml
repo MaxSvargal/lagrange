@@ -1,3 +1,6 @@
+- name: An older major of this name that holds databases is upgraded, not left beside an empty one
+  ansible.builtin.import_tasks: cluster_upgrade.yml
+
 - name: The cluster exists
   ansible.builtin.command:
     cmd: >-

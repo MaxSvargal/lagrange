@@ -1,0 +1,60 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-271/S1
+    test: test/lagrange/loop/loop_health_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-271/S2
+    test: test/lagrange/loop/loop_health_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-271/S3
+    test: test/lagrange/loop/loop_health_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-272/S1
+    test: test/lagrange/loop/loop_health_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-272/S2
+    test: test/lagrange/loop/loop_health_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-272/S3
+    test: test/lagrange/loop/loop_health_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-272/S4
+    test: test/lagrange/loop/loop_health_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-272/S5
+    test: test/lagrange/loop/loop_health_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-273/S1
+    test: test/lagrange/loop/loop_health_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-273/S2
+    test: test/lagrange/loop/loop_health_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-273/S3
+    test: test/lagrange/loop/loop_health_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-274/S1
+    test: test/lagrange/loop/loop_health_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-274/S2
+    test: test/lagrange/loop/loop_health_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-274/S3
+    test: test/lagrange/loop/loop_health_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-275/S1
+    test: test/lagrange/loop/loop_metrics_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-275/S2
+    test: test/lagrange/loop/loop_metrics_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-275/S3
+    test: test/lagrange/loop/loop_metrics_test.exs
+    app: lagrange_loop

@@ -6,6 +6,9 @@
 # the newest waiting commit is judged next. The gate runs in a shadow
 # worktree at the commit, with the checkout's deps/ and a copy-on-write
 # clone of its _build/, so the agent's edits after the commit do not reach it.
+# Each run keeps its whole output in gate.<key>.log beside the queue files and a failed
+# verdict names it; a failed run also removes the shadow _build/, so the next run clones
+# the checkout's build again and not a copy that failed or was torn mid-compile.
 set -u
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -20,6 +23,7 @@ want="$queue/want.$key"
 lock="$queue/lock.$key"
 shadow="${TMPDIR:-/tmp}"
 shadow="${shadow%/}/gatehouse-shadow-$key"
+gate_log="$queue/gate.$key.log"
 
 # A lock whose holder is gone is taken over.
 if ! mkdir "$lock" 2>/dev/null; then
@@ -72,6 +76,7 @@ judge() {
     GATEHOUSE_ACTOR=agent mix gatehouse.run precommit --json 2>&1
   )
   status=$?
+  printf '%s\n' "$out" >"$gate_log"
 
   failed=$(jq -cnR '[inputs | fromjson? // empty | objects
     | select(.status == "failed" or .status == "blocked")
@@ -83,13 +88,16 @@ judge() {
            end)}]' <<<"$out")
 
   if [ "$status" -ne 0 ] && [ "$failed" = "[]" ]; then
-    failed=$(jq -cn --arg line "$(grep -v '^[[:space:]]*$' <<<"$out" | tail -n 1)" \
-      '[{step: "mix gatehouse.run precommit", finding: $line}]')
+    failed=$(jq -cn --arg log "$gate_log" --arg line "$(grep -v '^[[:space:]]*$' <<<"$out" | tail -n 1)" \
+      '[{step: "mix gatehouse.run precommit", finding: ($line + " (log " + $log + ")")}]')
   fi
 
+  logname=""
+  { [ "$status" -eq 0 ] && [ "$failed" = "[]" ]; } || { logname="$gate_log"; rm -rf "$shadow/_build"; }
   jq -cn --arg tree "$tree" --arg commit "$commit" --argjson failed "$failed" \
-    '{tree: $tree, gate: "precommit", status: (if $failed == [] then "ok" else "failed" end),
-      commit: $commit, at: (now | todate), failed: $failed}' >>"$record"
+    --arg log "$logname" '{tree: $tree, gate: "precommit", status: (if $failed == [] then "ok" else "failed" end),
+      commit: $commit, at: (now | todate), failed: $failed}
+    + (if $log == "" then {} else {log: $log} end)' >>"$record"
 }
 
 done_commit=""

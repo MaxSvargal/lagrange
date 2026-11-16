@@ -90,8 +90,9 @@ For the repository marked `prepush: true`, the loop_host play SHALL install `/us
 `lagrange-prepush BRANCH SHA SINCE` SHALL run `mix prepush --since SINCE` in
 the seat's clone, and without SINCE `mix prepush` as before.
 `lagrange-prepush BRANCH SHA --nightly` SHALL run `mix prepush` and then
-`mix test.tiers` with the `integration_docker` and `local_play` tiers and
-the container variant of the topology suite (`testing/FR-1189`) turned
+`mix test.tiers` with the `integration_docker` and `local_play` tiers (the
+`local_play` tier only where the host carries no converged marker,
+`deployment/FR-304`) and the container variant of the topology suite (`testing/FR-1189`) turned
 on, and SHALL pass only when both pass. Each run of `lagrange-green`
 (`deployment/FR-258`) SHALL write `<sha><TAB>passed` or `<sha><TAB>failed
 <log path>` to `lagrange-green-full` in the mirror; a failed one SHALL also

@@ -1,7 +1,7 @@
 defmodule Lagrange.Loop.StoreReadTest do
   # protects: a loop's stored rows read back through Ash, so `log` lists
   # runs whose radius and loops whose outcome the database holds as text.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Repo
   alias Lagrange.Loop.Store.{Loop, TaskRun}

@@ -6,7 +6,9 @@ cd "$(git rev-parse --show-toplevel)"
 
 # Read all of stdin (one line per pushed ref) first: an unread stdin is a broken pipe for git.
 trunk_heads=""
+tree=""
 while read -r _local_ref local_sha remote_ref _remote_sha; do
+  case "$remote_ref" in refs/heads/* | refs/tags/*) tree=1 ;; esac
   case "$remote_ref" in
     refs/heads/main | refs/heads/master)
       # An all-zero sha deletes the branch and pushes no commit.
@@ -14,6 +16,9 @@ while read -r _local_ref local_sha remote_ref _remote_sha; do
       ;;
   esac
 done
+
+# Claim and id refs carry no tree to check.
+[ -n "$tree" ] || exit 0
 
 # Inherited, git's hook variables point every child `git` (tests' repos) at this index.
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR

@@ -7,7 +7,7 @@ defmodule LagrangeHost.HostScenariosAffectedTest do
   import ExUnit.CaptureIO
 
   # protects: a diff of one role file reruns the scenarios that converge that role, no more and no fewer
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: root} do
     ansible = Path.join(root, "ops/ansible")

@@ -162,9 +162,7 @@ packages/lagrange_gen/test/mix/tasks/lagrange_gen_upgrade_test.exs	AxonnKit\.Ext
 packages/lagrange_gen/test/promoted/scaffold_generated_app_tests_on_the_kit/fixtures/old_app.json	Axonn\.Design\.Materializer|Axonn\.Design\.Backend\.Seed	test fixture: a neutral name when the file is next touched
 packages/lagrange_host/priv/ansible/roles/base/tasks/old_names.yml	axonn_|axonn	window: the rename reads the old names	port-the-products-to-the-standard-connection	2026-12-31
 packages/lagrange_host/test/host_logs_test.exs	axonn\.service	test fixture: a neutral name when the file is next touched
-packages/lagrange_host/test/host_products_molecule_test.exs	axonn	test fixture: a neutral name when the file is next touched
 packages/lagrange_host/test/host_products_test.exs	/usr/local/sbin/axonn\-wait\-ready|/var/lib/axonn/tenants|/run/axonn/deploy\.lock|axonn@a\.service|axonn@b\.service|axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_host/test/host_wide_names_test.exs	axonn	test fixture: a neutral name when the file is next touched
 packages/lagrange_host/test/lagrange_as_test.exs	axonn\-ci	test fixture: a neutral name when the file is next touched
 packages/lagrange_host/test/old_names_test.exs	r/axonn_release_name|axonn_release_name|axonn	test fixture: a neutral name when the file is next touched
 packages/lagrange_host/test/product_names_test.exs	/etc/axonn/axonn\.env|/opt/axonn/deployed|/opt/axonn/current|axonn_a@127\.0\.0\.1|axonn_b@127\.0\.0\.1|/var/lib/axonn|axonn\.service|axonn\.slice|axonn_prod|/opt/axonn|axonn_app|r/axonn/i|axonn	test fixture: a neutral name when the file is next touched

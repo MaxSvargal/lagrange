@@ -75,7 +75,7 @@ defmodule Lagrange.Workspace.MixProject do
       "test.contracts": GateSlot.alias("gatehouse.lanes --set contracts"),
       "test.tiers": GateSlot.alias("gatehouse.lanes --set tiers"),
       "test.live": GateSlot.alias("gatehouse.lanes --set live"),
-      "openspec.check": GateSlot.alias("openspec.check"),
+      "openspec.check": GateSlot.alias("openspec.check", light: true),
       "gatehouse.handback": GateSlot.alias("gatehouse.handback", heavy: true),
       mutate: ["gatehouse.mutate"],
       "openspec.ids.check": ["gatehouse.openspec.ids"],
@@ -100,8 +100,10 @@ defmodule Lagrange.Workspace.MixProject do
   end
 
   defp install_git_hooks(_args) do
-    case System.cmd("git", ["config", "core.hooksPath", ".githooks"], stderr_to_stdout: true) do
-      {_, 0} -> Mix.shell().info("git core.hooksPath -> .githooks")
+    case System.cmd("git", ["config", "core.hooksPath", "packages/gatehouse/priv/githooks"],
+           stderr_to_stdout: true
+         ) do
+      {_, 0} -> Mix.shell().info("git core.hooksPath -> packages/gatehouse/priv/githooks")
       {output, status} -> Mix.shell().info("could not set core.hooksPath (#{status})\n" <> output)
     end
   end
@@ -114,5 +116,20 @@ defmodule Lagrange.Workspace.MixProject do
     end
 
     Mix.shell().info("git merge.bookkeeping -> #{driver}")
+
+    # coding-loop/FR-358: tasks.md checkboxes and generated snapshots. The
+    # values match Gatehouse.MergeDrivers.config/1, which mix.exs cannot load.
+    tasks = "elixir packages/gatehouse/priv/tasks_merge.exs %O %A %B %P %L"
+
+    for {key, value} <- [
+          {"merge.tasks.name", "tasks.md checkboxes, the ticked side"},
+          {"merge.tasks.driver", tasks},
+          {"merge.regenerate.name", "generated files, rewritten by their writer after the merge"},
+          {"merge.regenerate.driver", "cp %O %A"}
+        ] do
+      System.cmd("git", ["config", key, value], stderr_to_stdout: true)
+    end
+
+    Mix.shell().info("git merge.tasks -> #{tasks}; merge.regenerate -> cp %O %A")
   end
 end

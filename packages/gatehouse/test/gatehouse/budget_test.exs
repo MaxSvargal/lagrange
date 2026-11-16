@@ -108,6 +108,7 @@ defmodule Gatehouse.BudgetTest do
       {"GATEHOUSE_MACHINE_SLOTS", Integer.to_string(slots)},
       {"XDG_STATE_HOME", dir},
       {"GATEHOUSE_HEAVY_RUN", nil},
+      {"GATEHOUSE_HOST_HEAVY_RUNS", nil},
       {"GATEHOUSE_MACHINE_SLOT", nil},
       {"GATEHOUSE_TEST_PASSES", nil}
     ]
@@ -171,7 +172,7 @@ defmodule Gatehouse.BudgetTest do
     end
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag timeout: 180_000
   @tag scenario: "testing/FR-901/S5"
   test "two runners of 3 lanes on 4 slots run at most 4 lanes at once", %{tmp_dir: dir} do
@@ -201,7 +202,7 @@ defmodule Gatehouse.BudgetTest do
     assert peak <= 4, "#{peak} lanes ran at once on 4 slots"
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag timeout: 120_000
   @tag scenario: "testing/FR-901/S6"
   test "a lane killed with SIGKILL frees its slot for a waiting lane", %{tmp_dir: dir} do

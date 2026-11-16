@@ -67,7 +67,7 @@ leaves as soon as the change it names lands.
 
 `.githooks/commit-msg` is protected from agents in this workspace, so the
 check is a shipped script, `packages/gatehouse/priv/githooks/commit-msg-text`,
-that a product's hook can call too, and `patches/commit-msg.patch` makes
+that a product's hook can call too, and `person/001-commit-msg.patch` makes
 Lagrange's hook call it and count the subject in characters (dropping
 UTF-8 continuation bytes before `wc -c`). The helper's name is no git hook
 name, so a product whose `core.hooksPath` is gatehouse's `priv/githooks`

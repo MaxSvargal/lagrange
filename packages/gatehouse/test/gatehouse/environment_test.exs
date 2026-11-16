@@ -6,7 +6,7 @@ defmodule Gatehouse.EnvironmentTest do
   alias Gatehouse.{Catches, Config, Gates, GitFixture, Memory, Result, Step, Verdicts}
   alias Mix.Tasks.Gatehouse.Run
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @mib 1024 * 1024
   @gib 1024 * @mib
@@ -23,6 +23,7 @@ defmodule Gatehouse.EnvironmentTest do
     :gen_tcp.close(socket)
 
     Config.put_override(:heavy_port, port)
+    Config.put_override(:heavy_runs, 1)
     Config.put_override(:disk_floor_env, :unset)
     Config.put_override(:root, dir)
     Config.put_override(:docker_free_bytes, {:ok, 100 * @gib})
@@ -32,10 +33,12 @@ defmodule Gatehouse.EnvironmentTest do
     on_exit(fn ->
       File.chmod(Path.join(dir, "_build"), 0o755)
       Config.delete_override(:environment_test_steps)
+      Config.delete_override(:environment_test_ran)
       Config.delete_override(:root)
       Config.delete_override(:docker_free_bytes)
       Config.delete_override(:disk_free_bytes)
       Config.delete_override(:heavy_port)
+      Config.delete_override(:heavy_runs)
       Config.delete_override(:disk_floor_env)
       Config.delete_override(:docker)
     end)
@@ -50,20 +53,23 @@ defmodule Gatehouse.EnvironmentTest do
         %Step{
           name: name,
           fix: {:edit, "x"},
-          run: fn _ -> if message, do: {:error, message}, else: :ok end
+          run: fn _ ->
+            if ran = Config.override(:environment_test_ran), do: :counters.add(ran, 1, 1)
+            if message, do: {:error, message}, else: :ok
+          end
         }
       end
     )
   end
 
   # A reading that has room for the run's start and none once a step has run.
+  # It counts steps, not readings: the start reads free space more than once
+  # (the floor and the prepush preflight, `testing/FR-1236`).
   defp fills(after_bytes) do
-    counter = :counters.new(1, [])
+    ran = :counters.new(1, [])
+    Config.put_override(:environment_test_ran, ran)
 
-    fn ->
-      :counters.add(counter, 1, 1)
-      if :counters.get(counter, 1) == 1, do: 40 * @gib, else: after_bytes
-    end
+    fn -> if :counters.get(ran, 1) == 0, do: 40 * @gib, else: after_bytes end
   end
 
   defp fake_docker(dir, status) do

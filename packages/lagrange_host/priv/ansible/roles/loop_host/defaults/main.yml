@@ -1,8 +1,12 @@
 # The group the loop accounts share, and the rows the declaration holds (`deployment/FR-247`).
 lagrange_loop_group: loopers
 # A repository row may carry `env`, variables its loop unit reads from an owner-only file (`deployment/FR-301`),
-# and `git_insteadof`, urls that the loop owner and the pool fetch from the mirror of the row each names (`deployment/FR-302`).
+# `git_insteadof`, urls that the loop owner and the pool fetch from the mirror of the row each names (`deployment/FR-302`),
+# `forward`, a URL every push to the mirror is forwarded to in the background (`deployment/FR-303`),
+# and `forward_key`, the SSH key a person installs for it (default `~<mirror owner>/.ssh/lagrange_forward`).
 lagrange_loop_repos: []
+# A row with `checkout: false` keeps its mirror and `git_insteadof` rewrites and gets no clone, setup or loop (`deployment/FR-305`).
+lagrange_loop_checkout_repos: "{{ lagrange_loop_repos | rejectattr('name', 'in', lagrange_loop_repos | selectattr('checkout', 'defined') | rejectattr('checkout') | map(attribute='name') | list) | list }}"
 # The agent CLI accounts every loop on the host shares (`deployment/FR-264`): rows of `name`, optionally `dir` and `turns`.
 lagrange_loop_claude_accounts: []
 # The users whose default sign-ins a row names, run as through lagrange-as, and the sudoers file that allows it (design D8).
@@ -14,6 +18,8 @@ lagrange_loop_retire_wait: 3600
 lagrange_loop_mirror_root: /srv/git
 # The git config file of the rows' `git_insteadof` rewrites, included by each loop account's global config (`deployment/FR-302`).
 lagrange_loop_insteadof_file: /etc/lagrange-loop.gitconfig
+# The file that marks a host this role converged; `LagrangeHost.LocalPlay` refuses to run there (`deployment/FR-304`).
+lagrange_loop_converged_marker: /etc/lagrange/host-converged
 lagrange_loop_mirror_owner: root
 lagrange_loop_mirror_root_group: root
 
@@ -33,6 +39,8 @@ lagrange_loop_database_socket_dir: /var/run/postgresql
 # A repository row with `prepush: true` is the one the helper proves.
 lagrange_loop_prepush: /usr/local/bin/lagrange-prepush
 lagrange_loop_prepush_owner: root
+# Prepares a row's browser tier as an account: npm ci in the row's `assets` directory and the Playwright browser (`deployment/FR-358`).
+lagrange_loop_browser: /usr/local/bin/lagrange-browser
 # Proves the mirror's main whole each night and moves its green forward on a pass (`deployment/FR-258`).
 lagrange_loop_green: /usr/local/bin/lagrange-green
 # When each account's lagrange-green-full.timer proves the tip of main whole with every tier (`deployment/FR-295`).
@@ -40,17 +48,45 @@ lagrange_loop_green_full_schedule: "*-*-* 03:00:00"
 lagrange_loop_prepush_dir: "~/prepush"
 # How many prepush runs an account holds at once, each in its own clone: `<repo>`, `<repo>-2` and so on (`deployment/FR-259`).
 lagrange_loop_prepush_seats: 2
+# The command that enqueues a heavy run and waits for it by id, e.g. `mix gatehouse.heavy` run in a checkout (`deployment/FR-361`).
+# Set, `lagrange-prepush` enqueues each run, runs the alias of the product through `mix gatehouse.run prepush` and writes a verdict row;
+# empty, a start with every seat busy is refused (`deployment/FR-256`). Set, each account also runs `QUEUE boot` as its
+# user manager starts (`testing/FR-1241`), and `lagrange-prepush --wait` on a queued run returns what `QUEUE wait` returns.
+lagrange_loop_prepush_queue: ""
 lagrange_loop_logs_dir: "~/loops/logs"
+# The entry that runs a lane's commit gate on a bundled tree in a seat of its own, in lagrange-runs.slice (`deployment/FR-370`).
+# Every row marked prepush gets its seats, unless it sets `lane_gate: false`; a row with `lane_gate: true` gets them without prepush.
+lagrange_loop_lane_gate: /usr/local/bin/lagrange-lane-gate
+lagrange_loop_lane_gate_dir: "~/lane-gate"
+# The entry that rehearses a lane's changes in a clone per loop row under the rehearse dir, in a unit carrying the
+# loop unit's environment, and pushes the record back to the lane (`coding-loop/FR-473`).
+lagrange_loop_rehearse: /usr/local/bin/lagrange-rehearse
+lagrange_loop_rehearse_dir: "~/rehearse"
+# How many lane gates a repository runs at once, each in its own clone: `<repo>`, `<repo>-2` and so on.
+lagrange_loop_lane_gate_seats: 2
+# The fewest idle cores, the cores less the one-minute load, at which a lane gate starts; below it the entry exits 75.
+lagrange_loop_lane_gate_floor: 4
+lagrange_loop_lane_gate_rows: "{{ lagrange_loop_repos | selectattr('lane_gate', 'defined') | selectattr('lane_gate') | list + (lagrange_loop_repos | rejectattr('lane_gate', 'defined') | selectattr('prepush', 'defined') | selectattr('prepush') | list) }}"
 # How many heavy runs the machine holds at once (`GATEHOUSE_HEAVY_RUNS`, `testing/FR-935`, `deployment/FR-257`).
 lagrange_loop_heavy_runs: 2
+# How many heavy runs the host holds at once across every product (`GATEHOUSE_HOST_HEAVY_RUNS`, `testing/FR-1231`):
+# 1 on a host under 32 GB, otherwise empty, which takes no host seat. Each account's user units read it.
+lagrange_loop_host_heavy_runs: "{{ 1 if (lagrange_total_mb is defined and (lagrange_total_mb | int) < 32768) else '' }}"
 # Whether the server proof starts every test lane after a failure (`GATEHOUSE_KEEP_GOING`, `testing/FR-1073`, `deployment/FR-257`).
 lagrange_loop_keep_going: 1
 # The memory ceilings of the owner's prepush.slice and of app.slice, which holds the loop units and attended
 # runs (`deployment/FR-294`), as systemd takes them: bytes with a K, M, G suffix or a share of physical memory.
 lagrange_loop_proof_memory_high: "14G"
 lagrange_loop_proof_memory_max: "18G"
+# The ceilings of heavy.slice, where the heavy-run queue starts the runs it admits (`testing/FR-1239`, design D3).
+lagrange_loop_heavy_memory_high: "{{ lagrange_loop_proof_memory_high }}"
+lagrange_loop_heavy_memory_max: "{{ lagrange_loop_proof_memory_max }}"
 lagrange_loop_work_memory_high: "50%"
 lagrange_loop_work_memory_max: "60%"
+# The ceilings of lagrange-runs.slice, where the watch starts run and gate units; below app.slice's, so memory
+# pressure throttles or kills a run before a watch (`deployment/FR-349`).
+lagrange_loop_runs_memory_high: "40%"
+lagrange_loop_runs_memory_max: "45%"
 # The docker-buildx-plugin package version; empty installs the newest and holds nothing.
 lagrange_docker_buildx_apt: ""
 
@@ -60,3 +96,48 @@ lagrange_docker_buildx_apt: ""
 # that is not disposable sets it false and the steps that would write that kernel are
 # skipped (design D3a, D5a). Every other task, and every file the steps read, runs.
 lagrange_kernel_apply: true
+
+# The rows whose `serve:` the host serves as a staging behind basic auth (`deployment/FR-345`, `deployment/FR-346`).
+lagrange_serve_rows: "{{ lagrange_loop_repos | selectattr('serve', 'defined') | list }}"
+lagrange_serve_etc: /etc/lagrange/serve
+lagrange_serve_opt: /opt
+lagrange_serve_home: /var/lib
+lagrange_serve_script: /usr/local/sbin/lagrange-serve
+lagrange_serve_sudoers: /etc/sudoers.d/lagrange-serve
+lagrange_serve_units: /etc/systemd/system
+lagrange_serve_slice: lagrange-serve.slice
+lagrange_serve_memory_max: 2G
+lagrange_serve_cpu_weight: 20
+lagrange_serve_io_weight: 20
+lagrange_serve_pg_port: 5432
+lagrange_serve_pg_host: 127.0.0.1
+lagrange_serve_caddyfile: /etc/caddy/Caddyfile
+lagrange_serve_sites: /etc/caddy/serve
+
+# The Caddyfile global options, typed keys only (`deployment/FR-398`): https_port, http_port, auto_https, default_sni, protocols.
+lagrange_serve_caddy_global: {}
+
+# Hand-made file_server sites kept in the inventory (`deployment/FR-401`): name, domains, root, optional encode, header_remove, adopt.
+lagrange_serve_static_sites: []
+
+# The first-line prefix of every file the role writes into the site directory; pruning and adoption read it (`deployment/FR-400`, `deployment/FR-401`).
+lagrange_serve_header_prefix: "# Written by the loop_host role"
+
+# The steward (`coding-loop/FR-365` to `FR-368`, design D3): its own account in the loop
+# group, its policy (the owner's, as data; `lagrange_steward_policy` is the file's text and
+# nothing is written while it is unset), its environment, its sudoers lines (lagrange-serve
+# for the staging rows only) and its timer. It holds no key and no name of a production host.
+lagrange_steward_enabled: false
+lagrange_steward_account: lagrange-steward
+lagrange_steward_home: /var/lib/lagrange/steward
+lagrange_steward_create_account: true
+lagrange_steward_etc: /etc/lagrange
+lagrange_steward_sudoers: /etc/sudoers.d/lagrange-steward
+lagrange_steward_unit_dir: /etc/systemd/system
+lagrange_steward_file_owner: root
+lagrange_steward_checkout: /var/lib/lagrange/steward/lagrange
+lagrange_steward_every: 5min
+lagrange_steward_env: {}
+lagrange_steward_staging_rows: "{{ lagrange_serve_rows | selectattr('staging', 'defined') | selectattr('staging') | map(attribute='name') | list }}"
+# Hosts and key paths the steward's files must never name (deployment/FR-366/S2 guard).
+lagrange_production_hosts: []

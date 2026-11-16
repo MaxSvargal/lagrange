@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-473/S1
+    test: test/lagrange/loop/rehearse_on_host_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-473/S2
+    test: test/lagrange/loop/rehearse_on_host_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-474/S1
+    test: test/lagrange/loop/rehearse_preflight_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-474/S2
+    test: test/lagrange/loop/rehearse_preflight_test.exs
+    app: lagrange_loop

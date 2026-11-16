@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-13
+status: approved
+level: process
+depends_on: [queue-heavy-runs-and-wait-on-them-by-id, act-on-every-red-verdict-at-once, record-a-pass-from-a-products-own-prepush, serve-a-loop-rows-staging-from-the-loop-host]
+blast_radius: coupled
+autonomy: attended
+stream: gates

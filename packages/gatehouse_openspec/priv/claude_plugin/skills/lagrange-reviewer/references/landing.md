@@ -42,7 +42,9 @@ files back to the lane.
 (cd LANE && mix prepush)
 ```
 
-Both green, or nothing lands. `mix gatehouse.handback` records the
+Both green, or nothing lands. Several finished lanes land together
+with one `mix lagrange.land BRANCH... --name NAME` instead, which runs
+the trial merge and one prepush for all of them. `mix gatehouse.handback` records the
 verdict under the merged tree's hash; the rebased head's tree is the
 tree the merge commit will carry.
 
@@ -87,10 +89,25 @@ GATEHOUSE_ACTOR=runner git -C BASE notes --ref loop-review add -F NOTE HEAD
 
 ## 6. Clean up
 
+Read the lane's report first, so its notes reach the review record and
+the landing queue before the worktree goes:
+
 ```sh
-git -C BASE worktree remove LANE
-git -C BASE branch -d BRANCH
+(cd BASE && mix gatehouse.lane.report LANE --json)
+```
+
+Then remove the lane with the one command that never loses work. It
+removes the worktree and the branch only once the branch is on the local
+`origin/main`, refuses with the commits or uncommitted paths it found
+otherwise, and never forces:
+
+```sh
+(cd BASE && mix gatehouse.lane.done LANE --branch BRANCH)
 (cd BASE && mix gatehouse.lanes.prune)
 ```
+
+A refusal because `origin/main` lacks the landing is expected until the
+person pushes; run it again after the push. Never remove a worktree with
+git directly.
 
 Never push. A push is the person's act, asked for in their own message.

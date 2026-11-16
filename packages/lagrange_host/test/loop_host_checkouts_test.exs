@@ -1,10 +1,10 @@
-# protects: a loop account's clone is made from the mirror and reset only when every local commit is upstream by patch, a clean one behind the mirror fast-forwards and any other is kept and named, a foreign origin is kept and named, the host profile is written from the row and restored, a leftover ~/.profile.loop is noticed and untouched, and the setup runs once per lock file or profile and again after a failed one without failing the converge (deployment/FR-250/S2, S4, deployment/FR-253/S1 to S4, S8, deployment/FR-247/S1 idempotence, and each checkout has a server remote at its mirror, verification/FR-1158/S6)
+# protects: a loop account's clone is made from the mirror, a clean one is detached at the mirror's row branch with every local branch kept, a dirty one is kept and named, a foreign origin is kept and named, the host profile is written from the row and restored, a leftover ~/.profile.loop is noticed and untouched, and the setup runs once per lock file or profile and again after a failed one without failing the converge (deployment/FR-250/S2, S4, deployment/FR-253/S1 to S4, S6 to S8, deployment/FR-247/S1 idempotence, and each checkout has a server remote at its mirror, verification/FR-1158/S6)
 defmodule LagrangeHost.LoopHostCheckoutsTest do
   use ExUnit.Case, async: true
 
   @moduletag :local_play
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   import LagrangeHost.LoopHostCase
   import LagrangeHost.LoopHostCheckoutsCase
@@ -54,13 +54,13 @@ defmodule LagrangeHost.LoopHostCheckoutsTest do
       File.mkdir_p!(Path.dirname(clone(dir, "dev1")))
       git(~w(clone --branch develop #{mirror} #{clone(dir, "dev1")}))
       git(~w(commit --allow-empty -m mine), cd: clone(dir, "dev1"))
-      File.write!(Path.join(clone(dir, "dev1"), "scratch.txt"), "mine\n")
+      File.write!(Path.join(clone(dir, "dev1"), "mix.lock"), "%{mine: 1}\n")
       head = git(~w(rev-parse HEAD), cd: clone(dir, "dev1"))
 
       {out, 0} = converge(dir, @accounts)
 
       assert git(~w(rev-parse HEAD), cd: clone(dir, "dev1")) == head, out
-      assert File.read!(Path.join(clone(dir, "dev1"), "scratch.txt")) == "mine\n"
+      assert File.read!(Path.join(clone(dir, "dev1"), "mix.lock")) == "%{mine: 1}\n"
     end
 
     test "a foreign origin is kept and both URLs are named", %{tmp_dir: dir} do
@@ -100,32 +100,202 @@ defmodule LagrangeHost.LoopHostCheckoutsTest do
     end
   end
 
+  describe "deployment/FR-358" do
+    @describetag scenario: "deployment/FR-358"
+
+    @assets_rows [%{"name" => "demo", "branch" => "develop", "assets" => "assets"}]
+
+    defp with_assets(dir) do
+      mirror = seed_mirror(dir)
+      File.mkdir_p!(Path.join(dir, "work/assets"))
+      advance_mirror(dir, mirror, "assets/package-lock.json")
+      mirror
+    end
+
+    defp log_lines(dir),
+      do: dir |> Path.join("log") |> File.read!() |> String.split("\n", trim: true)
+
+    defp calls(dir, prefix),
+      do: Enum.filter(log_lines(dir), &String.starts_with?(&1, prefix))
+
+    @tag scenario: "deployment/FR-358/S1"
+    test "S1: a row with assets gets npm ci and the pinned browser in the clone, as the account",
+         %{tmp_dir: dir} do
+      with_assets(dir)
+
+      {out, 0} = converge(dir, @accounts, repos: @assets_rows)
+
+      assets = Path.join(clone(dir, "dev1"), "assets")
+      assert ["npm ci in " <> ^assets] = calls(dir, "npm ci"), out
+      assert [line] = calls(dir, "npx playwright install")
+      assert line == "npx playwright install chromium-headless-shell in #{assets}"
+
+      browser =
+        Path.join(home(dir, "dev1"), ".cache/ms-playwright/chromium_headless_shell-1248")
+
+      assert File.dir?(browser), out
+
+      assert Enum.any?(
+               File.ls!(Path.join(home(dir, "dev1"), ".local/state/lagrange")),
+               &(&1 =~ "browser")
+             )
+    end
+
+    @tag scenario: "deployment/FR-358/S2"
+    test "S2: a second converge runs neither command, and a moved lock file runs npm ci again",
+         %{tmp_dir: dir} do
+      mirror = with_assets(dir)
+      {_, 0} = converge(dir, @accounts, repos: @assets_rows)
+
+      {out, 0} = converge(dir, @accounts, repos: @assets_rows)
+      assert out =~ "changed=0", out
+      assert length(calls(dir, "npm ci")) == 1
+      assert length(calls(dir, "npx playwright install")) == 1
+
+      File.write!(Path.join(dir, "work/assets/package-lock.json"), "{\"v\":2}\n")
+      work = Path.join(dir, "work")
+      git(~w(add assets), cd: work)
+      git(~w(commit -m lock2), cd: work)
+      git(~w(push #{mirror} develop), cd: work)
+      {out, 0} = converge(dir, @accounts, repos: @assets_rows)
+      assert length(calls(dir, "npm ci")) == 2, out
+      assert length(calls(dir, "npx playwright install")) == 1
+    end
+
+    @tag scenario: "deployment/FR-358/S3"
+    test "S3: a failed npm ci is named, leaves no stamp, passes, and runs again next converge",
+         %{tmp_dir: dir} do
+      with_assets(dir)
+
+      {out, 0} = converge(dir, @accounts, repos: @assets_rows, npm_fails: true)
+      assert out =~ "warning", out
+      assert out =~ "npm ERR! boom", out
+      assert calls(dir, "npx playwright install") == []
+
+      # The failed `npm ci` left node_modules behind, so only the missing stamp makes the next converge run it again.
+      state = Path.join(home(dir, "dev1"), ".local/state/lagrange")
+      assert File.dir?(Path.join([clone(dir, "dev1"), "assets", "node_modules"]))
+      refute Enum.any?(File.ls!(state), &(&1 =~ "browser_npm")), inspect(File.ls!(state))
+
+      {out, 0} = converge(dir, @accounts, repos: @assets_rows)
+      assert length(calls(dir, "npm ci")) == 2, out
+      assert length(calls(dir, "npx playwright install")) == 1
+    end
+
+    @tag scenario: "deployment/FR-358/S4"
+    test "S4: a row without assets gets neither command, a bad assets value is refused naming the row",
+         %{tmp_dir: dir} do
+      seed_mirror(dir)
+      {_, 0} = converge(dir, @accounts)
+      assert calls(dir, "npm") == []
+      assert calls(dir, "npx") == []
+
+      for bad <- ["../x", "/etc", "", 1, nil, "a/../b"] do
+        assert {:error, message} =
+                 LagrangeHost.LoopRows.check(
+                   %{"name" => "dev1"},
+                   nil,
+                   [%{"name" => "resher", "assets" => bad}],
+                   [],
+                   "loop.yml"
+                 )
+
+        assert message =~ "resher" and message =~ "assets"
+      end
+
+      assert {:ok, _} =
+               LagrangeHost.LoopRows.check(
+                 %{"name" => "dev1"},
+                 nil,
+                 [%{"name" => "resher", "assets" => "assets"}],
+                 [],
+                 "loop.yml"
+               )
+    end
+
+    @tag scenario: "deployment/FR-358/S5"
+    test "S5: an unresolved library is named and no package is installed", %{tmp_dir: dir} do
+      with_assets(dir)
+
+      {out, 0} = converge(dir, @accounts, repos: @assets_rows, ldd_missing: true)
+      assert out =~ "libnss3.so", out
+      assert out =~ "warning", out
+      assert calls(dir, "apt") == []
+    end
+
+    @tag scenario: "deployment/FR-358/S1"
+    test "S1: the helper a prepush seat runs prepares a clone that kept its node_modules across a clean",
+         %{tmp_dir: dir} do
+      with_assets(dir)
+      {_, 0} = converge(dir, @accounts, repos: @assets_rows)
+      seat = Path.join(dir, "seat")
+      File.mkdir_p!(Path.join(seat, "assets"))
+      File.write!(Path.join(seat, "assets/package-lock.json"), "{}\n")
+      state = Path.join(home(dir, "dev1"), ".local/state/lagrange")
+
+      run = fn ->
+        System.cmd(
+          Path.join(dir, "bin/lagrange-browser"),
+          [Path.join(seat, "assets"), state, "seat", home(dir, "dev1")],
+          env: [
+            {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")},
+            {"STUB_LOG", Path.join(dir, "log")},
+            {"STUB_LDD_MISSING", Path.join(dir, "none")}
+          ],
+          stderr_to_stdout: true
+        )
+      end
+
+      assert {out, 0} = run.()
+      assert out =~ "changed: npm", out
+      assert {out, 0} = run.()
+      refute out =~ "changed:", out
+      File.rm_rf!(Path.join(seat, "assets/node_modules"))
+      assert {out, 0} = run.()
+      assert out =~ "changed: npm", out
+    end
+  end
+
+  defp detached?(path) do
+    {_, status} = System.cmd("git", ~w(symbolic-ref -q HEAD), cd: path)
+    status != 0
+  end
+
   describe "deployment/FR-253/S1" do
     @describetag scenario: "deployment/FR-253/S1"
 
-    test "a clean checkout behind the mirror fast-forwards and its setup runs again",
+    test "a clean checkout behind the mirror is detached at the branch of the mirror and a second converge changes nothing",
          %{tmp_dir: dir} do
       mirror = seed_mirror(dir)
       seed_clone(dir, mirror)
       advance_mirror(dir, mirror, "second.txt")
       want = git(~w(rev-parse develop), cd: mirror)
+      path = clone(dir, "dev1")
 
       {out, 0} = converge(dir, @accounts)
 
-      assert git(~w(rev-parse HEAD), cd: clone(dir, "dev1")) == want, out
-      assert File.exists?(Path.join(clone(dir, "dev1"), "second.txt"))
+      assert git(~w(rev-parse HEAD), cd: path) == want, out
+      assert detached?(path), out
+      assert File.exists?(Path.join(path, "second.txt"))
       refute out =~ "warning:", out
       assert setups(dir) == 1
+
+      {out, 0} = converge(dir, @accounts)
+      assert out =~ "changed=0", out
     end
 
-    test "a checkout already at the mirror is left and a second converge changes nothing",
+    test "a checkout already detached at the mirror is left and a second converge changes nothing",
          %{tmp_dir: dir} do
       mirror = seed_mirror(dir)
       seed_clone(dir, mirror)
-
+      path = clone(dir, "dev1")
       {_, 0} = converge(dir, @accounts)
+      want = git(~w(rev-parse develop), cd: mirror)
+
       {out, 0} = converge(dir, @accounts)
 
+      assert git(~w(rev-parse HEAD), cd: path) == want, out
+      assert detached?(path), out
       assert out =~ "changed=0", out
       refute out =~ "warning:", out
     end
@@ -141,69 +311,33 @@ defmodule LagrangeHost.LoopHostCheckoutsTest do
       %{mirror: mirror, path: clone(dir, "dev1")}
     end
 
-    defp assert_kept(dir, path, head, reason) do
+    test "a modified tracked file keeps the checkout and is named", %{tmp_dir: dir, path: path} do
+      File.write!(Path.join(path, "mix.lock"), "%{mine: 1}\n")
+      head = git(~w(rev-parse HEAD), cd: path)
+
       {out, 0} = converge(dir, @accounts)
+
       assert git(~w(rev-parse HEAD), cd: path) == head, out
-      assert out =~ ~r/warning: dev1's checkout \S+ stays where it is;[^"]*#{reason}/s, out
-      out
+      assert git(~w(rev-parse --abbrev-ref HEAD), cd: path) == "develop", out
+      assert File.read!(Path.join(path, "mix.lock")) == "%{mine: 1}\n"
+
+      assert out =~
+               ~r/warning: dev1's checkout #{Regex.escape(path)} stays where it is;[^"]*dirty/s,
+             out
     end
 
-    test "a dirty worktree is kept and named", %{tmp_dir: dir, path: path} do
-      File.write!(Path.join(path, "scratch.txt"), "mine\n")
-      head = git(~w(rev-parse HEAD), cd: path)
-      assert_kept(dir, path, head, "dirty")
-      assert File.read!(Path.join(path, "scratch.txt")) == "mine\n"
-    end
-
-    test "another branch with a local commit is kept and named", %{tmp_dir: dir, path: path} do
-      git(~w(checkout -b topic), cd: path)
-      git(~w(commit --allow-empty -m mine), cd: path)
-      head = git(~w(rev-parse HEAD), cd: path)
-      assert_kept(dir, path, head, "branch topic")
-      assert git(~w(rev-parse --abbrev-ref HEAD), cd: path) == "topic"
-    end
-
-    test "another branch with a modified tracked file is kept and named",
+    test "a modified tracked file on another branch keeps the checkout and is named",
          %{tmp_dir: dir, path: path} do
       git(~w(checkout -b topic), cd: path)
       File.write!(Path.join(path, "mix.lock"), "%{mine: 1}\n")
       head = git(~w(rev-parse HEAD), cd: path)
-      assert_kept(dir, path, head, "branch topic")
-      assert git(~w(rev-parse --abbrev-ref HEAD), cd: path) == "topic"
+
+      {out, 0} = converge(dir, @accounts)
+
+      assert git(~w(rev-parse HEAD), cd: path) == head, out
+      assert git(~w(rev-parse --abbrev-ref HEAD), cd: path) == "topic", out
       assert File.read!(Path.join(path, "mix.lock")) == "%{mine: 1}\n"
-    end
-
-    test "another branch beside a local row branch the mirror does not contain is kept and named",
-         %{tmp_dir: dir, path: path} do
-      git(~w(commit --allow-empty -m mine), cd: path)
-      git(~w(checkout -b topic develop~1), cd: path)
-      head = git(~w(rev-parse HEAD), cd: path)
-      assert_kept(dir, path, head, "branch topic")
-      assert git(~w(rev-parse --abbrev-ref HEAD), cd: path) == "topic"
-    end
-
-    test "a detached HEAD is kept and named", %{tmp_dir: dir, path: path} do
-      git(~w(checkout --detach), cd: path)
-      head = git(~w(rev-parse HEAD), cd: path)
-      assert_kept(dir, path, head, "detached")
-    end
-
-    test "a diverged branch is kept and named", %{tmp_dir: dir, path: path} do
-      git(~w(commit --allow-empty -m mine), cd: path)
-      head = git(~w(rev-parse HEAD), cd: path)
-      assert_kept(dir, path, head, "diverged")
-    end
-
-    test "a branch ahead of the mirror is kept and named", %{
-      tmp_dir: dir,
-      mirror: mirror,
-      path: path
-    } do
-      git(~w(pull --ff-only), cd: path)
-      git(~w(commit --allow-empty -m mine), cd: path)
-      head = git(~w(rev-parse HEAD), cd: path)
-      assert git(~w(rev-parse develop), cd: mirror) != head
-      assert_kept(dir, path, head, "ahead")
+      assert out =~ ~r/warning: dev1's checkout \S+ stays where it is;[^"]*dirty/s, out
     end
   end
 
@@ -214,18 +348,23 @@ defmodule LagrangeHost.LoopHostCheckoutsTest do
       mirror = seed_mirror(dir)
       seed_clone(dir, mirror)
       advance_mirror(dir, mirror, "second.txt")
-      git(~w(checkout -b topic), cd: clone(dir, "dev1"))
       %{path: clone(dir, "dev1"), want: git(~w(rev-parse develop), cd: mirror)}
     end
 
-    test "a clean checkout on another branch switches to the branch of its row and fast-forwards",
+    test "a clean checkout on a topic with a commit the mirror lacks is detached at the branch of the mirror",
          %{tmp_dir: dir, path: path, want: want} do
+      git(~w(checkout -b topic), cd: path)
+      git(~w(commit --allow-empty -m mine), cd: path)
       File.write!(Path.join(path, "scratch.txt"), "mine\n")
+      topic = git(~w(rev-parse topic), cd: path)
+      develop = git(~w(rev-parse develop), cd: path)
 
       {out, 0} = converge(dir, @accounts)
 
-      assert git(~w(rev-parse --abbrev-ref HEAD), cd: path) == "develop", out
       assert git(~w(rev-parse HEAD), cd: path) == want, out
+      assert detached?(path), out
+      assert git(~w(rev-parse topic), cd: path) == topic
+      assert git(~w(rev-parse develop), cd: path) == develop
       assert File.read!(Path.join(path, "scratch.txt")) == "mine\n"
       refute out =~ "warning:", out
 
@@ -233,16 +372,21 @@ defmodule LagrangeHost.LoopHostCheckoutsTest do
       assert out =~ "changed=0", out
     end
 
-    test "a missing local branch is created tracking the mirror",
+    test "a clean checkout on a local branch ahead of the mirror is detached at the branch of the mirror",
          %{tmp_dir: dir, path: path, want: want} do
-      git(~w(branch -D develop), cd: path)
+      git(~w(pull --ff-only), cd: path)
+      git(~w(commit --allow-empty -m mine), cd: path)
+      ahead = git(~w(rev-parse develop), cd: path)
 
       {out, 0} = converge(dir, @accounts)
 
-      assert git(~w(rev-parse --abbrev-ref HEAD), cd: path) == "develop", out
       assert git(~w(rev-parse HEAD), cd: path) == want, out
-      assert git(~w(rev-parse --abbrev-ref develop@{upstream}), cd: path) == "origin/develop"
+      assert detached?(path), out
+      assert git(~w(rev-parse develop), cd: path) == ahead
       refute out =~ "warning:", out
+
+      {out, 0} = converge(dir, @accounts)
+      assert out =~ "changed=0", out
     end
   end
 
@@ -267,7 +411,7 @@ defmodule LagrangeHost.LoopHostCheckoutsTest do
   describe "deployment/FR-253/S8" do
     @describetag scenario: "deployment/FR-253/S8"
 
-    test "a diverged checkout whose every local commit the mirror holds by patch moves onto the branch of the mirror",
+    test "a diverged checkout is detached at the branch of the mirror whether or not the mirror holds its commit by patch",
          %{tmp_dir: dir} do
       mirror = seed_mirror(dir)
       seed_clone(dir, mirror)
@@ -275,42 +419,37 @@ defmodule LagrangeHost.LoopHostCheckoutsTest do
       File.write!(Path.join(path, "local.txt"), "new\n")
       git(~w(add local.txt), cd: path)
       git(~w(commit -m priority), cd: path)
+      local = git(~w(rev-parse develop), cd: path)
       advance_mirror(dir, mirror, "local.txt")
       advance_mirror(dir, mirror, "second.txt")
       want = git(~w(rev-parse develop), cd: mirror)
-      assert git(~w(rev-parse HEAD), cd: path) != git(~w(rev-parse develop~1), cd: mirror)
 
       {out, 0} = converge(dir, @accounts)
 
       assert git(~w(rev-parse HEAD), cd: path) == want, out
-      assert git(~w(rev-parse --abbrev-ref HEAD), cd: path) == "develop", out
-      assert File.exists?(Path.join(path, "second.txt"))
+      assert detached?(path), out
+      assert git(~w(rev-parse develop), cd: path) == local
       refute out =~ "warning:", out
       assert setups(dir) == 1
 
-      {out, 0} = converge(dir, @accounts)
-      assert out =~ "changed=0", out
-    end
-
-    test "a diverged checkout with one local commit the mirror lacks is kept and named",
-         %{tmp_dir: dir} do
-      mirror = seed_mirror(dir)
-      seed_clone(dir, mirror)
-      path = clone(dir, "dev1")
-      File.write!(Path.join(path, "local.txt"), "new\n")
-      git(~w(add local.txt), cd: path)
-      git(~w(commit -m priority), cd: path)
+      git(~w(checkout develop), cd: path)
       File.write!(Path.join(path, "other.txt"), "mine\n")
       git(~w(add other.txt), cd: path)
       git(~w(commit -m other), cd: path)
-      advance_mirror(dir, mirror, "local.txt")
-      advance_mirror(dir, mirror, "second.txt")
-      head = git(~w(rev-parse HEAD), cd: path)
+      local = git(~w(rev-parse develop), cd: path)
+      advance_mirror(dir, mirror, "mix.lock")
+      want = git(~w(rev-parse develop), cd: mirror)
 
       {out, 0} = converge(dir, @accounts)
 
-      assert git(~w(rev-parse HEAD), cd: path) == head, out
-      assert out =~ ~r/warning: dev1's checkout \S+ stays where it is;[^"]*diverged/s, out
+      assert git(~w(rev-parse HEAD), cd: path) == want, out
+      assert detached?(path), out
+      assert git(~w(rev-parse develop), cd: path) == local
+      refute out =~ "warning:", out
+      assert setups(dir) == 2
+
+      {out, 0} = converge(dir, @accounts)
+      assert out =~ "changed=0", out
     end
   end
 
@@ -356,16 +495,51 @@ defmodule LagrangeHost.LoopHostCheckoutsTest do
 
     test "a missing checkout is cloned, set up once, and a second converge changes nothing",
          %{tmp_dir: dir} do
-      seed_mirror(dir)
+      mirror = seed_mirror(dir)
 
       {out, 0} = converge(dir, @accounts)
       assert File.exists?(Path.join(clone(dir, "dev1"), "mix.lock")), out
-      assert git(~w(rev-parse --abbrev-ref HEAD), cd: clone(dir, "dev1")) == "develop"
+
+      assert git(~w(rev-parse HEAD), cd: clone(dir, "dev1")) ==
+               git(~w(rev-parse develop), cd: mirror)
+
       assert setups(dir) == 1
 
       {out, 0} = converge(dir, @accounts)
       assert out =~ "changed=0", out
       assert setups(dir) == 1
+    end
+  end
+
+  describe "testing/FR-1190/S3" do
+    @describetag scenario: "testing/FR-1190/S3"
+
+    test "a checkout runs the hooks gatehouse ships, and a repository keeps its own",
+         %{tmp_dir: dir} do
+      mirror = seed_mirror(dir)
+      work = Path.join(dir, "work")
+      hook = Path.join(work, "packages/gatehouse/priv/githooks/pre-push")
+      File.mkdir_p!(Path.dirname(hook))
+      File.write!(hook, "#!/bin/sh\n")
+      git(~w(add packages), cd: work)
+      git(~w(commit -m hooks), cd: work)
+      git(~w(push #{mirror} develop), cd: work)
+      seed_clone(dir, mirror)
+      git(~w(config core.hooksPath .githooks), cd: clone(dir, "dev1"))
+
+      {out, 0} = converge(dir, @accounts)
+
+      assert git(~w(config core.hooksPath), cd: clone(dir, "dev1")) ==
+               "packages/gatehouse/priv/githooks",
+             out
+
+      {out, 0} = converge(dir, @accounts)
+      assert out =~ "changed=0", out
+
+      File.mkdir_p!(Path.join(clone(dir, "dev1"), "own"))
+      git(~w(config core.hooksPath own), cd: clone(dir, "dev1"))
+      {out, 0} = converge(dir, @accounts)
+      assert git(~w(config core.hooksPath), cd: clone(dir, "dev1")) == "own", out
     end
   end
 end

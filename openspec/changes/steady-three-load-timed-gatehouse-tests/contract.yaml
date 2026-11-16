@@ -1,0 +1,14 @@
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1294/S1
+    test: test/gatehouse/gates_beside_test.exs
+    app: gatehouse
+  - id: testing/FR-1294/S2
+    test: test/gatehouse/first_red_test.exs
+    app: gatehouse
+  - id: testing/FR-1294/S3
+    test: test/gatehouse/tests/live_admission_test.exs
+    app: gatehouse

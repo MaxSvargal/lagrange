@@ -14,12 +14,16 @@ until a person noticed. Two gaps let it happen:
 
 ## What Changes
 
-- **The probe checks the path unit.** The loop host probe
+- **The probe checks the proof unit.** `0ee6d3041` (2026-11-11)
+  retired `lagrange-green.path`: `main` is now proved by each
+  account's nightly `lagrange-green-full.timer`, which starts
+  `lagrange-green-full.service` on the mirror. The loop host probe
   (`LagrangeHost.LoopProbe`, shown by `mix lagrange.loop status`)
   adds a row per prepush mirror: `ok` when the user unit
-  `lagrange-green.path` has `PathChanged` on that mirror's
-  `lagrange-green-request`, `fail` naming the watched path and the
-  expected one when it does not or the unit is absent.
+  `lagrange-green-full.service` has `ExecStart` on that mirror and
+  `lagrange-green-full.timer` is linked under `timers.target.wants`,
+  `fail` naming the mirror the service names and the expected one
+  when it does not, or when either unit is absent.
 - **Role tests are off the real host.** Audit every default of the
   `lagrange_host` roles that points under `/etc`, `/usr/local`,
   `/srv` or a real home, and make each test that runs a play, a role

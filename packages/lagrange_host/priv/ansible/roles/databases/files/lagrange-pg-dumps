@@ -1,0 +1,118 @@
+#!/bin/bash
+# Written by the databases role (deployment/FR-373, deployment/FR-374); a hand edit is restored.
+#
+#   lagrange-pg-dumps DIR KIND KEEP [--check]
+#
+# Dumps every running PostgreSQL cluster of this host whole with pg_dumpall, gzipped, to
+# DIR/KIND/<UTC stamp>-<major>-<name>.sql.gz, under directories only root can enter, and
+# keeps the newest KEEP dumps of each cluster. A cluster that is down is named and skipped:
+# its data stays on disk. With --check, each new dump is restored into a scratch server on a
+# private socket, and its databases with their table counts are compared with the running
+# cluster's. Any failed dump or check exits non-zero after the other clusters are done.
+set -euo pipefail
+
+usage() {
+  echo "usage: lagrange-pg-dumps DIR KIND KEEP [--check]" >&2
+  exit 2
+}
+
+[ $# -ge 3 ] || usage
+dir=$1 kind=$2 keep=$3 check=${4:-}
+case "$keep" in '' | *[!0-9]*) usage ;; esac
+[ "$keep" -ge 1 ] || usage
+case "$kind" in '' | */* | .*) usage ;; esac
+
+as_pg() { runuser -u postgres -- "$@"; }
+
+part=""
+scratch=""
+scratch_bin=""
+cleanup() {
+  [ -z "$part" ] || rm -f "$part"
+  if [ -n "$scratch" ]; then
+    as_pg "$scratch_bin/pg_ctl" -D "$scratch/data" -m immediate stop >/dev/null 2>&1 || true
+    rm -rf "$scratch"
+  fi
+}
+trap cleanup EXIT
+
+umask 077
+out="$dir/$kind"
+install -d -m 0700 "$dir" "$out"
+chmod 0700 "$dir" "$out"
+
+databases="select datname from pg_database where datallowconn order by 1"
+tables="select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind in ('r', 'p') and n.nspname not in ('pg_catalog', 'information_schema') and n.nspname not like 'pg_toast%'"
+
+# One line per database a server holds, "<name> <user tables>"; the arguments reach psql.
+inventory() {
+  local db
+  as_pg psql -X -At "$@" -d postgres -c "$databases" | while IFS= read -r db; do
+    printf '%s %s\n' "$db" "$(as_pg psql -X -At "$@" -d "$db" -c "$tables" </dev/null)"
+  done
+}
+
+# Restores dump $1 of cluster $2/$3 (port $4) into a scratch server and compares it.
+restore_check() {
+  local file=$1 ver=$2 name=$3 port=$4 want got sport=5499
+  scratch_bin="${LAGRANGE_PG_BIN:-/usr/lib/postgresql/$ver/bin}"
+  scratch=$(mktemp -d "${TMPDIR:-/var/tmp}/lagrange-pg-check.XXXXXX")
+  chown postgres "$scratch"
+  as_pg "$scratch_bin/initdb" -D "$scratch/data" -U postgres --auth=trust >/dev/null
+  as_pg "$scratch_bin/pg_ctl" -D "$scratch/data" -l "$scratch/log" -w \
+    -o "-p $sport -c listen_addresses='' -c unix_socket_directories='$scratch'" start >/dev/null
+  # The dump creates roles the scratch server already has; those errors are expected, and
+  # what counts is what the restored server holds.
+  gunzip -c "$file" | as_pg psql -X -q -h "$scratch" -p "$sport" -U postgres -d postgres \
+    >/dev/null 2>"$scratch/restore.err" || true
+  want=$(inventory -p "$port")
+  got=$(inventory -h "$scratch" -p "$sport" -U postgres)
+  as_pg "$scratch_bin/pg_ctl" -D "$scratch/data" -m fast stop >/dev/null 2>&1 || true
+  rm -rf "$scratch"
+  scratch=""
+  if [ "$want" != "$got" ]; then
+    echo "restore check failed for $ver/$name: $file restores to [$(echo $got)]" \
+      "but the cluster holds [$(echo $want)]; the dump is kept" >&2
+    return 1
+  fi
+  echo "restore check passed for $ver/$name: $(printf '%s\n' "$want" | grep -c .) databases"
+}
+
+status=0
+while read -r ver name port state _ <&3; do
+  case "$state" in
+    online*) ;;
+    *)
+      echo "notice: $ver/$name is $state and not dumped; its data stays on disk"
+      continue
+      ;;
+  esac
+  file="$out/$(date -u +%Y%m%dT%H%M%SZ)-$ver-$name.sql.gz"
+  part="$file.part"
+  if ! as_pg pg_dumpall -p "$port" </dev/null | gzip -c >"$part" || ! gzip -t "$part"; then
+    rm -f "$part"
+    part=""
+    echo "dump of $ver/$name on port $port failed" >&2
+    status=1
+    continue
+  fi
+  mv "$part" "$file"
+  part=""
+  echo "dumped $ver/$name to $file"
+  # The glob sorts by name, so by stamp: the oldest come first and all but the last KEEP go.
+  dumps=()
+  for old in "$out"/*-"$ver-$name".sql.gz; do
+    if [[ ${old##*/} =~ ^[0-9]{8}T[0-9]{6}Z"-$ver-$name.sql.gz"$ ]]; then dumps+=("$old"); fi
+  done
+  drop=$((${#dumps[@]} - keep))
+  if [ "$drop" -gt 0 ]; then
+    for old in "${dumps[@]:0:drop}"; do
+      rm -f "$old"
+    done
+  fi
+  if [ "$check" = --check ]; then
+    restore_check "$file" "$ver" "$name" "$port" || status=1
+  fi
+done 3< <(pg_lsclusters -h 2>/dev/null)
+
+exit "$status"

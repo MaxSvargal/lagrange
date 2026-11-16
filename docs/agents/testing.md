@@ -56,7 +56,8 @@ repository's `ops/tiers.exs`.
 | `:quarantine` | nothing (it flips) | `--only quarantine` | `prepush` report-only step `test.quarantine` |
 | `:soak` | nothing — time | `LAGRANGE_SOAK=1` | a product's web lane |
 | `:benchmark` | a quiet machine: it asserts a wall-clock bound | `LAGRANGE_BENCHMARK=1` | `mix test.live` on request |
-| `:local_play` | Ansible through `LagrangeHost.LocalPlay` in a scratch directory | `--only local_play`; `mix test.tiers` when `packages/lagrange_host/priv/**` changed | `mix test.tiers` and the loop host's nightly proof; a plain `mix test`, `mix test.affected` and `prepush` hold it back |
+| `:local_play` | Ansible through `LagrangeHost.LocalPlay` in a scratch directory | `--only local_play`; `mix test.tiers` when `packages/lagrange_host/priv/**` or the lane package's `priv/**` changed, except on a converged host | `mix test.tiers`; a plain `mix test`, `mix test.affected` and `prepush` hold it back |
+| `:topology_container` | a Docker daemon; the loop_host Molecule scenario with the loop's topology checks | `LAGRANGE_TOPOLOGY_CONTAINER=1` with `mix test.tiers` | the loop host's nightly proof; a plain `mix test`, `mix test.affected` and `prepush` hold it back |
 | `:integration_caddy` | a real Caddy admin socket | probed | a product's routing lane, where Caddy runs |
 | `:ameriabank` | AmeriaBank's public test merchant and its `AMERIABANK_*` credentials in `.env` | `mix test.live` | `mix test.live` on request |
 | `:gateway_wire` | the network, the first time a ref in `ops/baselines/gateway_wire.tsv` is built | `LAGRANGE_GATEWAY_WIRE=1` | `prepush` tier lanes; a plain `mix test` and `mix test.affected` hold it back |
@@ -74,16 +75,11 @@ hand (`verification/FR-029` to `FR-037`).
 
 - **The registry.** `LagrangeWeb.Surface.Test` lists each generic renderer by
   kind (`:gate_ask`, `:run_progress`, `:role_word`, `:terminal_cause`,
-  `:refusal`, `:action_form`, `:wall`, `:screen`) with its
+  `:refusal`, `:action_form`, `:wall`) with its
   suite or the reason it has none. A suite is one line, `use LagrangeWeb.Surface.Test, kind: kind`, in
   a product's `test/<app>_web/surfaces/`; it registers one test per
   declaration and check, keyed `surface:<renderer>:<declaration>/<check>`,
   so a new declaration is tested on the next compile.
-- **The screen check.** The `:screen` kind presses each item action a
-  product screen declares on a seeded record's card as an actor its policy
-  allows, asserts the record changed, and asserts the control is absent for
-  an actor the policy refuses; it is keyed `surface:screen:<key>/<action>`
-  (`testing/FR-1013`).
 - **The four gate checks.** Every declared gate ask is drawn and checked:
   `renders` (its presentation), `fields` (every input, option and action,
   with defaults), `refusals` (each refused value is shown beside its field

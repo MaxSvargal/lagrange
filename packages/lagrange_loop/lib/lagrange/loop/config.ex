@@ -5,11 +5,22 @@ defmodule Lagrange.Loop.Config do
   at `@defaults`; `models:` holds `coder:`, `planner:`, `reviewer:` and
   `fallback:`, each one model entry or one per blast radius. `staging:`
   holds `host:` (an inventory host; none deploys nothing), `quiet_minutes:`
-  (default 30) and `smoke:`, the commands run after a staging deploy
-  (`coding-loop/FR-045`). `archive:` lists the commands run on the archived
-  tree before the archive commit (`coding-loop/FR-270`). `lanes:`, `plan:` and
+  (default 30), `smoke:`, the commands run after a staging deploy
+  (`coding-loop/FR-045`), and `deploy:`, the argv run in place of
+  `mix host.deploy` (`coding-loop/FR-309`), or `release:` (`row:`, `dir:`,
+  `build:`, `env:`), a build and `lagrange-serve` install (`coding-loop/FR-398`). `health:` holds `stall_minutes:` (default 30),
+  `red_minutes:` (default 120), each `nil` for no item, `unit_retries:`
+  (default 1) and `tail_lines:` (default 40), the thresholds of the
+  watch's health items (`coding-loop/FR-272` to `coding-loop/FR-274`).
+  `archive:` lists the commands run on the archived tree before the archive
+  commit (`coding-loop/FR-270`). `lanes:`, `plan:` and
   `budget: [weekly_tokens:, reserve:]` are the machine budgets a host
-  profile may replace on its host (`coding-loop/FR-140`).
+  profile may replace on its host (`coding-loop/FR-140`). `orchestrator:`
+  holds `brief_bytes:` (default 8192), the cap of the brief's body, and
+  `presence_minutes:` (default 30), the window of its presence line
+  (`coding-loop/FR-196`), and `handoff: [on_compaction:, context_tokens:,
+  landings:]` (defaults true, 250000 and 5, each `nil` for off), the
+  triggers of `handoff --check` (`coding-loop/FR-198`).
 
   A model entry is a model name or a keyword list with `model:` and
   optionally `effort:`, `window:` (its context window, default 1000000),
@@ -19,6 +30,34 @@ defmodule Lagrange.Loop.Config do
   `cost_window:` (default 10), `cost_ceiling:` (tokens per converged task,
   no default) and `park_ceiling:` (default 0.3) hold a stream that spends
   without converging (`coding-loop/FR-031`).
+
+  `budget: [weights:]` sets the weight of each token class of a model call
+  (`coding-loop/FR-453`): `input:` (default 1.0), `cache_creation:` (1.25),
+  `cache_read:` (0.1) and `output:` (5.0), the price shares; all four at 1.0
+  sum raw tokens. A call's weighted tokens are the sum of its counts times
+  these weights. `session_spend:` (default 18, `nil` turns it off) halts a
+  turn once its session's calls weigh that many times `session_tokens`
+  weighted tokens (`coding-loop/FR-285`): 3960000 at `session_tokens: 220000`,
+  so a 200-call session at the measured p90 rate of about 10500 weighted
+  tokens per call (about 2.1M) passes and a runaway halts near 400 calls. The
+  per-call context wall at `session_tokens` is unweighted. A turn that halts
+  there or at the spend with no closing note continues in a fresh session
+  while its session moved the tree, up to `repairs:` times
+  (`coding-loop/FR-377`). `change_spend:` (default 72, `nil` turns it off)
+  holds a change whose turns weighed more than that many times
+  `session_tokens` weighted tokens since its last closed task
+  (`coding-loop/FR-282`): 15840000 at 220000, four session walls, one task's
+  autonomous allowance of three sessions plus one answered session.
+
+  `batch_rule:` (default `:affinity`, or `:overlap`) and `batch_affinity:`
+  (default 0.2, above 0 and at most 1) are the join test of a coder
+  session's batch (`coding-loop/FR-347`). `line_affinity:` (default 0.5,
+  above 0 and at most 1) is the Jaccard index of two changes' app sets at
+  which the watch puts them in one line (`coding-loop/FR-349`).
+  `batch_rotate:` (default `false`) alternates coder sessions between two
+  arms: `true` one-task and configured sessions (`coding-loop/FR-254`),
+  `:rule` sessions under `batch_rule: :overlap` and `:affinity`
+  (`coding-loop/FR-350`).
 
   `skills:` names each role's skill (`coding-loop/FR-144`): `code:`
   (default `openspec-apply-change`) and `review:` (default
@@ -45,12 +84,15 @@ defmodule Lagrange.Loop.Config do
     skills: [code: "openspec-apply-change", review: "lagrange-reviewer"],
     batch_tasks: 6,
     batch_rotate: false,
+    batch_rule: :affinity,
+    batch_affinity: 0.2,
     session_tokens: 220_000,
     soft_share: 0.8,
     interval: 60,
     plan_approval: :auto,
     task_share: 0.25,
     line_tasks: 12,
+    line_affinity: 0.5,
     finish: [],
     migration_paths: ["priv/repo/migrations", "priv/resource_snapshots"],
     followups_max: 10,
@@ -63,11 +105,19 @@ defmodule Lagrange.Loop.Config do
     cost_window: 10,
     cost_ceiling: nil,
     park_ceiling: 0.3,
+    change_spend: 72,
+    session_spend: 18,
     staging: [],
+    health: [],
+    orchestrator: [],
     archive: []
   ]
 
-  @staging [host: nil, quiet_minutes: 30, smoke: []]
+  @staging [host: nil, quiet_minutes: 30, smoke: [], deploy: nil, release: nil]
+  @release [build: ["mix", "release", "--overwrite"], env: []]
+  @health [stall_minutes: 30, red_minutes: 120, unit_retries: 1, tail_lines: 40]
+  @orchestrator [brief_bytes: 8192, presence_minutes: 30, handoff: []]
+  @handoff [on_compaction: true, context_tokens: 250_000, landings: 5]
 
   @skills [
     code: "openspec-apply-change",
@@ -88,16 +138,52 @@ defmodule Lagrange.Loop.Config do
     section
     |> Keyword.put(:models, models)
     |> Keyword.put(:lanes, lanes!(section[:lanes]))
-    |> Keyword.update!(:budget, &Keyword.validate!(&1, weekly_tokens: nil, reserve: nil))
+    |> Keyword.update!(:budget, &budget_setting!/1)
     |> Keyword.update!(:skills, &Keyword.merge(@skills, &1))
     |> Keyword.update!(:finish, &Keyword.merge([shape: [], critical: []], &1))
     |> Keyword.update!(:staging, &staging!/1)
+    |> Keyword.update!(:health, &health!/1)
+    |> Keyword.update!(:orchestrator, &orchestrator!/1)
     |> Keyword.update!(:archive, &archive!/1)
     |> plan_approval!()
+    |> batching!()
+  end
+
+  # `batch_rule:`, `batch_affinity:` (`coding-loop/FR-347`) and
+  # `line_affinity:` (`coding-loop/FR-349`) and `batch_rotate:` (`coding-loop/FR-350`).
+  defp batching!(section) do
+    unless section[:batch_rotate] in [false, nil, true, :rule],
+      do:
+        raise(
+          ArgumentError,
+          "loop: [batch_rotate: #{inspect(section[:batch_rotate])}] is neither a boolean nor :rule"
+        )
+
+    unless section[:batch_rule] in [:affinity, :overlap],
+      do:
+        raise(
+          ArgumentError,
+          "loop: [batch_rule: #{inspect(section[:batch_rule])}] is neither :affinity nor :overlap"
+        )
+
+    section |> share!(:batch_affinity) |> share!(:line_affinity)
+  end
+
+  defp share!(section, key) do
+    value = section[key]
+
+    if is_number(value) and value > 0 and value <= 1,
+      do: section,
+      else:
+        raise(
+          ArgumentError,
+          "loop: [#{key}: #{inspect(value)}] is not a number above 0 and at most 1"
+        )
   end
 
   # `staging:` (`coding-loop/FR-045`): the inventory host the watch deploys a
-  # stable base to, the quiet window in minutes and the smoke commands.
+  # stable base to, the quiet window in minutes, the smoke commands and the
+  # product's deploy command (`coding-loop/FR-309`).
   defp staging!(section) do
     section = Keyword.validate!(section, @staging)
 
@@ -110,8 +196,19 @@ defmodule Lagrange.Loop.Config do
         raise ArgumentError,
               "loop: [staging: [smoke: #{inspect(section[:smoke])}]] is not a list of commands"
 
+      not (is_nil(section[:deploy]) or
+               (is_list(section[:deploy]) and section[:deploy] != [] and
+                  Enum.all?(section[:deploy], &is_binary/1))) ->
+        raise ArgumentError,
+              "loop: [staging: [deploy: #{inspect(section[:deploy])}]] is not a command's argv, a non-empty list of strings"
+
+      reason = release_refusal(section) ->
+        raise ArgumentError, "loop: [staging: [release: ...]] " <> reason
+
       true ->
-        Keyword.update!(section, :host, &(&1 && to_string(&1)))
+        section
+        |> Keyword.update!(:host, &(&1 && to_string(&1)))
+        |> Keyword.update!(:release, &(&1 && Keyword.merge(@release, &1)))
     end
   end
 
@@ -124,6 +221,104 @@ defmodule Lagrange.Loop.Config do
           "loop: [archive: #{inspect(commands)}] is not a list of commands"
         )
   end
+
+  # `staging: [release:]` (`coding-loop/FR-398`, `coding-loop/FR-400`): the row, the
+  # release directory inside the worktree, the build argv and its env pairs.
+  defp release_refusal(section), do: release_refusal(section[:release], section[:deploy])
+
+  defp release_refusal(nil, _deploy), do: nil
+
+  defp release_refusal(release, deploy) do
+    release = if Keyword.keyword?(release), do: release, else: nil
+
+    cond do
+      is_nil(release) ->
+        "is not a keyword list"
+
+      deploy != nil ->
+        "cannot be set together with deploy:"
+
+      Keyword.keys(release) -- [:row, :dir, :build, :env] != [] ->
+        "takes only row:, dir:, build: and env:"
+
+      not (is_binary(release[:row]) and release[:row] =~ ~r/^[a-z][a-z0-9-]*$/) ->
+        "needs row:, a lowercase account name"
+
+      not (is_binary(release[:dir]) and release[:dir] != "" and
+             Path.type(release[:dir]) == :relative and ".." not in Path.split(release[:dir])) ->
+        "needs dir:, a path inside the worktree"
+
+      not (Keyword.get(release, :build, ["mix", "release", "--overwrite"]) |> argv?()) ->
+        "build: is not a command's argv"
+
+      not (Keyword.get(release, :env, [])
+           |> Enum.all?(&match?({a, b} when is_binary(a) and is_binary(b), &1))) ->
+        "env: is not a list of {name, value} string pairs"
+
+      true ->
+        nil
+    end
+  end
+
+  defp argv?(argv), do: is_list(argv) and argv != [] and Enum.all?(argv, &is_binary/1)
+
+  defp health!(section) do
+    section = Keyword.validate!(section, @health)
+
+    for {key, value} <- section,
+        not (is_integer(value) and value >= 0),
+        value != nil or key in [:unit_retries, :tail_lines] do
+      raise ArgumentError,
+            "loop: [health: [#{key}: #{inspect(value)}]] is not a whole number >= 0"
+    end
+
+    section
+  end
+
+  # `orchestrator:` (`coding-loop/FR-196`): the byte cap of the brief's body
+  # and the minutes within which an act names its person on the presence line.
+  # `handoff:` (`coding-loop/FR-198`) holds the three hand-off triggers, each
+  # `nil` for off: `on_compaction:` a boolean, `context_tokens:` and
+  # `landings:` positive whole numbers.
+  defp orchestrator!(section) do
+    section = Keyword.validate!(section, @orchestrator)
+
+    for {key, value} <- section, key != :handoff, not (is_integer(value) and value > 0) do
+      raise ArgumentError,
+            "loop: [orchestrator: [#{key}: #{inspect(value)}]] is not a positive whole number"
+    end
+
+    Keyword.update!(section, :handoff, &handoff!/1)
+  end
+
+  defp handoff!(section) do
+    section = Keyword.validate!(section, @handoff)
+
+    for {key, value} <- section, value != nil do
+      valid =
+        if key == :on_compaction, do: is_boolean(value), else: is_integer(value) and value > 0
+
+      if not valid do
+        kind =
+          if key == :on_compaction,
+            do: "true, false or nil",
+            else: "a positive whole number or nil"
+
+        raise ArgumentError,
+              "loop: [orchestrator: [handoff: [#{key}: #{inspect(value)}]]] is not #{kind}"
+      end
+    end
+
+    section
+  end
+
+  # The product's `{module, function}` that names the changes
+  # `mix lagrange.loop rehearse --stale` rehearses
+  # (`config :lagrange_loop, rehearsal_pending:`), or nil. The package's own
+  # read, kept off the extension surface.
+  @doc false
+  @spec rehearsal_pending() :: {module(), atom()} | nil
+  def rehearsal_pending, do: Application.get_env(:lagrange_loop, :rehearsal_pending)
 
   @doc "The validated `loop:` section of `.gatehouse.exs` under `root`, defaults filled in."
   @spec load(Path.t()) :: keyword()
@@ -230,6 +425,11 @@ defmodule Lagrange.Loop.Config do
         ArgumentError,
         "loop: [lanes:] is the machine's limit of turns at once, a positive integer: #{inspect(other)}"
       )
+
+  defp budget_setting!(budget) do
+    budget = Keyword.validate!(budget, weekly_tokens: nil, reserve: nil, weights: [])
+    Keyword.update!(budget, :weights, &Lagrange.Loop.Weights.validate!/1)
+  end
 
   defp budget!(tokens, models) do
     for {role, by_radius} <- models, {radius, entry} <- by_radius do

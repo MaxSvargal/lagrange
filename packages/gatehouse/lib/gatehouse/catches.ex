@@ -91,6 +91,28 @@ defmodule Gatehouse.Catches do
     :ok
   end
 
+  @doc """
+  Appends a `step_red` event for a step that failed, the moment it ends
+  (`testing/FR-1238`): the gate, the step, the tree and the number of lines
+  its message holds. Returns what `Gatehouse.Events.append/4` does.
+  """
+  @spec step_red(Path.t(), String.t() | atom(), Result.t(), keyword()) ::
+          :ok | {:error, String.t()}
+  def step_red(root, gate, %Result{} = result, opts \\ []) do
+    gate = to_string(gate)
+    lines = (result.message || "") |> String.split("\n", trim: true) |> length()
+
+    data = %{
+      "gate" => Events.key(gate),
+      "step" => Events.key(result.step.name),
+      "failures" => max(lines, 1),
+      "seconds" => Float.round(result.seconds / 1, 1)
+    }
+
+    data = if tree = tree(root), do: Map.put(data, "tree", tree), else: data
+    Events.append(root, "step_red", data, [source: gate] ++ opts)
+  end
+
   defp run_status([_ | _], _results), do: "failed"
 
   defp run_status([], results),
@@ -117,6 +139,8 @@ defmodule Gatehouse.Catches do
       "status" => Atom.to_string(result.status),
       "seconds" => Float.round(result.seconds / 1, 1)
     }
+
+    data = Map.merge(data, result.stats || %{})
 
     data = if tree, do: Map.put(data, "tree", tree), else: data
 

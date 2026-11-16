@@ -1,23 +1,23 @@
 defmodule Gatehouse.HeavyRun do
   @moduledoc """
   Heavy runs on this machine take turns (`testing/FR-935`): a full suite, a
-  push gate, a Molecule scenario or an image build. A run holds one seat, a
-  listening loopback port, so the kernel frees it when its holder dies, and no
-  sleeper can keep it past the work. There is one seat unless
-  `GATEHOUSE_HEAVY_RUNS` names more; the extra seats are the ports below the
-  first, two apart. A record beside the port says who holds it, for a waiter
-  to print; the port alone decides. A light run, such as a lane's
-  `mix precommit`, takes no seat and waits on none.
+  push gate, a Molecule scenario or an image build. A run holds a seat, a
+  loopback port the kernel frees when its holder dies: one seat unless
+  `GATEHOUSE_HEAVY_RUNS` names more, the ports below the first, two apart. A
+  record beside the port names the holder for a waiter; the port alone
+  decides. A light run, such as `mix precommit`, takes no seat.
 
   `hold/2` is a whole run, `turn/2` one scenario or image build and `slot/2` a
-  test lane's seat (`testing/FR-901`); a run's turns take one of its turn
-  slots, past the lane slots (`testing/FR-1094`). `GATEHOUSE_HEAVY_PORT` moves the first
-  seat and the slots after it, for a test. Holding a seat, a run first refuses
-  below the Docker VM's free-disk floor (`Gatehouse.HeavyRun.DockerDisk`,
-  `testing/FR-945`).
+  test lane's seat (`testing/FR-901`); turns take slots past the lane slots
+  (`testing/FR-1094`). `GATEHOUSE_HEAVY_PORT` moves the first seat, for a test.
+  A run first refuses below the Docker VM's free-disk floor
+  (`Gatehouse.HeavyRun.DockerDisk`, `testing/FR-945`). Under
+  `GATEHOUSE_HOST_HEAVY_RUNS` a run alone then takes one of that many seats
+  shared by every product on the host, from `GATEHOUSE_HOST_HEAVY_PORT` (47000)
+  down, their records in `/tmp` (`testing/FR-1231`).
   """
 
-  alias Gatehouse.HeavyRun.{DockerDisk, Turns}
+  alias Gatehouse.HeavyRun.{DockerDisk, Records, Turns}
 
   @port 47_047
   @port_env "GATEHOUSE_HEAVY_PORT"
@@ -42,15 +42,19 @@ defmodule Gatehouse.HeavyRun do
     if inside() do
       fun.()
     else
-      locked(seats(), label, Keyword.put_new_lazy(opts, :limit, &wait_limit/0), fn token ->
-        DockerDisk.check!()
-        System.put_env(@inside_env, token)
+      opts = Keyword.put_new_lazy(opts, :limit, &wait_limit/0)
 
-        try do
-          fun.()
-        after
-          System.delete_env(@inside_env)
-        end
+      locked(seats(), label, opts, fn token ->
+        host_seat(label, opts, fn ->
+          DockerDisk.check!()
+          System.put_env(@inside_env, token)
+
+          try do
+            fun.()
+          after
+            System.delete_env(@inside_env)
+          end
+        end)
       end)
     end
   end
@@ -70,9 +74,70 @@ defmodule Gatehouse.HeavyRun do
       end)
     else
       locked(seats(), label, [], fn _token ->
-        DockerDisk.check!()
-        fun.()
+        host_seat(label, [], fn ->
+          DockerDisk.check!()
+          fun.()
+        end)
       end)
+    end
+  end
+
+  @doc """
+  Takes a free seat and a free host seat for `label` without waiting, for
+  the queue's admission (`Gatehouse.HeavyRun.Queue`): the token marks the
+  run's children, and `release` frees both.
+  """
+  @spec admit(String.t()) :: {:ok, String.t(), (-> :ok)} | :busy
+  def admit(label) do
+    with {socket, port} <- Enum.find_value(seats(), &seize/1) || :busy,
+         {:ok, host} <- admit_host(socket) do
+      token = Records.write(port, label)
+      host_port = host && elem(host, 1)
+      if host_port, do: Records.write(host_port, label)
+
+      {:ok, token,
+       fn ->
+         for {held, at} <- [{socket, port}, host], held do
+           File.rm(Records.path(at))
+           :gen_tcp.close(held)
+         end
+
+         :ok
+       end}
+    end
+  end
+
+  defp admit_host(socket) do
+    case Records.host_seats() do
+      [] ->
+        {:ok, nil}
+
+      ports ->
+        case Enum.find_value(ports, &seize/1) do
+          nil ->
+            :gen_tcp.close(socket)
+            :busy
+
+          host ->
+            {:ok, host}
+        end
+    end
+  end
+
+  @doc false
+  @spec inside?() :: boolean()
+  def inside?, do: inside() != nil
+
+  @doc false
+  @spec record_wait(Path.t(), String.t(), non_neg_integer()) :: :ok
+  def record_wait(root, label, ms), do: waited(root, label, ms)
+
+  # Taken after the product's seat, so no run holds a host seat while it waits
+  # for its own product; its wait is recorded by the product seat's alone.
+  defp host_seat(label, opts, fun) do
+    case Records.host_seats() do
+      [] -> fun.()
+      ports -> locked(ports, label, Keyword.delete(opts, :root), fn _token -> fun.() end)
     end
   end
 
@@ -92,7 +157,7 @@ defmodule Gatehouse.HeavyRun do
       fun.([{@seat_env, seat}])
     else
       first = port() + 2
-      {socket, port} = take_slot(Enum.to_list(first..(first + slots() - 1)), label, false)
+      {socket, port} = take_slot(Enum.to_list(first..(first + machine_slots() - 1)), label, false)
 
       try do
         fun.([{@seat_env, Integer.to_string(port)}])
@@ -104,11 +169,12 @@ defmodule Gatehouse.HeavyRun do
 
   defp turn_ports(seat) do
     extra = Turns.count() - 1
-    first = port() + 2 + slots() + div(port() - seat, 2) * extra
+    first = port() + 2 + machine_slots() + div(port() - seat, 2) * extra
     [seat + 1 | Enum.to_list(first..(first + extra - 1)//1)]
   end
 
-  defp slots do
+  @doc "The machine's slots: `GATEHOUSE_MACHINE_SLOTS`, else its schedulers (`testing/FR-901`)."
+  def machine_slots do
     case Integer.parse(System.get_env(@slots_env, "")) do
       {count, ""} when count > 0 -> count
       _ -> System.schedulers_online()
@@ -150,16 +216,16 @@ defmodule Gatehouse.HeavyRun do
 
     case take(ports, label, nil, wait) do
       :ran_out ->
-        ran_out(hd(ports), label, opts, clock.() - wait.started)
+        ran_out(ports, label, opts, clock.() - wait.started)
 
       {socket, port} ->
         waited(opts[:root], label, clock.() - wait.started)
-        token = write_record(port, label)
+        token = Records.write(port, label)
 
         try do
           fun.(token)
         after
-          File.rm(record_path(port))
+          File.rm(Records.path(port))
           :gen_tcp.close(socket)
         end
     end
@@ -171,7 +237,7 @@ defmodule Gatehouse.HeavyRun do
         if wait.limit && wait.clock.() - wait.started >= wait.limit do
           :ran_out
         else
-          noted = note(hd(ports), label, noted)
+          noted = note(ports, label, noted)
           wait.sleep.(@retry_ms)
           take(ports, label, noted, wait)
         end
@@ -181,9 +247,9 @@ defmodule Gatehouse.HeavyRun do
     end
   end
 
-  defp ran_out(port, label, opts, ms) do
+  defp ran_out(ports, label, opts, ms) do
     waited(opts[:root], label, ms, %{"ran_out" => true})
-    message = "#{label} waited #{div(ms, 60_000)} min for #{holder(port)}"
+    message = "#{label} waited #{div(ms, 60_000)} min for #{holders(ports)}"
 
     case opts[:ran_out] do
       nil ->
@@ -233,9 +299,9 @@ defmodule Gatehouse.HeavyRun do
 
   defp listen(port), do: :gen_tcp.listen(port, ip: {127, 0, 0, 1}, active: false, backlog: 1)
 
-  defp note(port, label, noted) do
+  defp note(ports, label, noted) do
     now = System.monotonic_time(:millisecond)
-    holder = holder(port)
+    holder = holders(ports)
 
     case noted do
       {^holder, at} when now - at < @note_every_ms ->
@@ -247,8 +313,10 @@ defmodule Gatehouse.HeavyRun do
     end
   end
 
+  defp holders(ports), do: Enum.map_join(ports, "; ", &holder/1)
+
   defp holder(port) do
-    with %{"label" => label, "pid" => pid, "dir" => dir, "since" => since} <- read_record(port),
+    with %{"label" => label, "pid" => pid, "dir" => dir, "since" => since} <- Records.read(port),
          true <- alive?(pid) do
       "#{label} (pid #{pid}, in #{dir}, since #{since})"
     else
@@ -262,7 +330,7 @@ defmodule Gatehouse.HeavyRun do
 
   defp inside?(seat) do
     with token when is_binary(token) <- System.get_env(@inside_env),
-         %{"token" => ^token} <- read_record(seat),
+         %{"token" => ^token} <- Records.read(seat),
          {:error, :eaddrinuse} <- listen(seat) do
       true
     else
@@ -278,49 +346,25 @@ defmodule Gatehouse.HeavyRun do
   defp seats, do: for(index <- 0..(runs() - 1), do: port() - 2 * index)
 
   defp runs do
+    case Gatehouse.Config.override(:heavy_runs) do
+      count when is_integer(count) and count > 0 -> count
+      _ -> env_runs()
+    end
+  end
+
+  defp env_runs do
     case Integer.parse(System.get_env(@runs_env, "")) do
       {count, ""} when count > 0 -> count
       _ -> 1
     end
   end
 
-  defp port do
+  @doc false
+  @spec port() :: pos_integer()
+  def port do
     case Gatehouse.Config.override(:heavy_port) || System.get_env(@port_env) do
       nil -> @port
       port -> String.to_integer(to_string(port))
     end
-  end
-
-  defp write_record(port, label) do
-    token = "#{System.pid()}-#{System.os_time()}"
-    path = record_path(port)
-    File.mkdir_p!(Path.dirname(path))
-
-    record = %{
-      token: token,
-      label: label,
-      pid: System.pid(),
-      dir: File.cwd!(),
-      since: DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
-    }
-
-    temporary = "#{path}.#{token}"
-    File.write!(temporary, JSON.encode!(record))
-    File.rename!(temporary, path)
-    token
-  end
-
-  defp read_record(port) do
-    with {:ok, text} <- File.read(record_path(port)),
-         {:ok, record} <- JSON.decode(text) do
-      record
-    else
-      _ -> nil
-    end
-  end
-
-  defp record_path(port) do
-    state = System.get_env("XDG_STATE_HOME") || Path.join(System.user_home!(), ".local/state")
-    Path.join(state, "gatehouse/heavy-#{port}")
   end
 end

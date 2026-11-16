@@ -2,7 +2,7 @@ defmodule Lagrange.Loop.TurnFiguresTest do
   # protects: a turn's output comes from its result event, and status shows a
   # session's start context beside its budget and the ramp-up as re-read
   # tokens.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Status
 

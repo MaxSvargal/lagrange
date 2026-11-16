@@ -1,0 +1,207 @@
+# One serving row: its account, database, secrets, env, site and unit (deployment/FR-345, design D2-D5).
+- name: The row's names and paths
+  ansible.builtin.set_fact:
+    lagrange_serve: "{{ lagrange_serve_row.serve }}"
+    lagrange_serve_name: "{{ lagrange_serve_row.name }}"
+    lagrange_serve_user: "{{ lagrange_serve_row.serve.user | default(lagrange_serve_row.name ~ '-stage') }}"
+    lagrange_serve_db: "{{ lagrange_serve_row.name | replace('-', '_') }}_staging"
+    lagrange_serve_secrets: "{{ lagrange_serve_etc }}/{{ lagrange_serve_row.name }}"
+    lagrange_serve_root: "{{ lagrange_serve_opt }}/{{ lagrange_serve_row.name }}"
+    lagrange_serve_unit: "{{ lagrange_serve_row.name }}-serve.service"
+
+- name: The row's account group
+  ansible.builtin.group:
+    name: "{{ lagrange_serve_user }}"
+    system: true
+
+- name: The row's nologin account, outside the loop group
+  ansible.builtin.user:
+    name: "{{ lagrange_serve_user }}"
+    group: "{{ lagrange_serve_user }}"
+    system: true
+    shell: /usr/sbin/nologin
+    home: "{{ lagrange_serve_home }}/{{ lagrange_serve_name }}"
+    create_home: true
+
+- name: The row's release, env and secret directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - {path: "{{ lagrange_serve_root }}", group: root, mode: "0755"}
+    - {path: "{{ lagrange_serve_root }}/releases", group: root, mode: "0755"}
+    - {path: "/etc/{{ lagrange_serve_name }}", group: "{{ lagrange_serve_user }}", mode: "0750"}
+    - {path: "{{ lagrange_serve_etc }}", group: root, mode: "0755"}
+    - {path: "{{ lagrange_serve_secrets }}", group: root, mode: "0700"}
+  loop_control:
+    label: "{{ item.path }}"
+
+- name: The row's secrets, generated once and never regenerated
+  ansible.builtin.shell:
+    cmd: |
+      set -eo pipefail
+      umask 077
+      d={{ lagrange_serve_secrets | quote }}
+      make() {
+        [ -s "$d/$1" ] && return 0
+        case "$2" in
+          hex) head -c 32 /dev/urandom | od -An -tx1 -v | tr -d ' \n' ;;
+          *) head -c 64 /dev/urandom | base64 | tr -d '\n' ;;
+        esac > "$d/$1.new"
+        mv "$d/$1.new" "$d/$1"
+        echo "$1"
+      }
+      make db_owner hex
+      make db_app hex
+      # bcrypt (caddy hash-password) takes at most 72 bytes: 64 hex characters fit.
+      make basic_auth hex
+      {% for name in lagrange_serve.generate | default([]) %}
+      make env.{{ name }}
+      {% endfor %}
+      if [ ! -s "$d/basic_auth.hash" ] || [ "$d/basic_auth" -nt "$d/basic_auth.hash" ]; then
+        printf '%s\n' "$(cat "$d/basic_auth")" | caddy hash-password > "$d/basic_auth.hash.new"
+        mv "$d/basic_auth.hash.new" "$d/basic_auth.hash"
+        echo basic_auth.hash
+      fi
+      # The entry link's token and cookie (deployment/FR-404), derived from the password with a
+      # label ahead of it, so they change with it and neither gives the other; written only when they differ.
+      derive() {
+        local v
+        v="$(printf 'lagrange-enter-%s\n%s\n' "$2" "$(cat "$d/basic_auth")" | sha256sum | cut -c1-64)"
+        [ -s "$d/$1" ] && [ "$(cat "$d/$1")" = "$v" ] && return 0
+        printf '%s' "$v" > "$d/$1.new"
+        mv "$d/$1.new" "$d/$1"
+        echo "$1"
+      }
+      derive enter_link link
+      derive enter_cookie cookie
+    executable: /bin/bash
+  register: lagrange_serve_made
+  changed_when: lagrange_serve_made.stdout | length > 0
+  no_log: true
+
+- name: The row's secrets, read
+  ansible.builtin.slurp:
+    src: "{{ lagrange_serve_secrets }}/{{ item }}"
+  loop: "{{ ['db_owner', 'db_app', 'basic_auth.hash', 'enter_link', 'enter_cookie'] + (lagrange_serve.generate | default([]) | map('regex_replace', '^', 'env.') | list) }}"
+  register: lagrange_serve_read
+  no_log: true
+
+- name: The row's secret values
+  ansible.builtin.set_fact:
+    lagrange_serve_values: "{{ dict(lagrange_serve_read.results | map(attribute='item') | zip(lagrange_serve_read.results | map(attribute='content') | map('b64decode') | map('trim'))) }}"
+  no_log: true
+
+- name: The owner role, which migrations run as, and the app role the release runs as
+  community.postgresql.postgresql_user:
+    name: "{{ lagrange_serve_db }}_{{ item }}"
+    password: "{{ lagrange_serve_values['db_' ~ item] }}"
+    # A secret made this run sets the password; otherwise the role keeps its own.
+    no_password_changes: "{{ lagrange_serve_made.stdout is not search('db_' ~ item) }}"
+    role_attr_flags: LOGIN,NOSUPERUSER,NOCREATEDB,NOCREATEROLE
+    login_unix_socket: "{{ lagrange_db_socket }}"
+    port: "{{ lagrange_serve_pg_port }}"
+    db: postgres
+  loop: [owner, app]
+  become: true
+  become_user: postgres
+  no_log: true
+
+- name: The row's staging database, which the owner role owns
+  community.postgresql.postgresql_db:
+    name: "{{ lagrange_serve_db }}"
+    owner: "{{ lagrange_serve_db }}_owner"
+    login_unix_socket: "{{ lagrange_db_socket }}"
+    port: "{{ lagrange_serve_pg_port }}"
+  become: true
+  become_user: postgres
+  register: lagrange_serve_db_made
+
+- name: The app role connects and holds DML on what the owner role creates
+  community.postgresql.postgresql_query:
+    query: |
+      REVOKE ALL ON DATABASE "{{ lagrange_serve_db }}" FROM PUBLIC;
+      GRANT CONNECT ON DATABASE "{{ lagrange_serve_db }}" TO "{{ lagrange_serve_db }}_app";
+      GRANT USAGE ON SCHEMA public TO "{{ lagrange_serve_db }}_app";
+      ALTER DEFAULT PRIVILEGES FOR ROLE "{{ lagrange_serve_db }}_owner" IN SCHEMA public
+        GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO "{{ lagrange_serve_db }}_app";
+      ALTER DEFAULT PRIVILEGES FOR ROLE "{{ lagrange_serve_db }}_owner" IN SCHEMA public
+        GRANT USAGE, SELECT ON SEQUENCES TO "{{ lagrange_serve_db }}_app";
+    login_unix_socket: "{{ lagrange_db_socket }}"
+    port: "{{ lagrange_serve_pg_port }}"
+    db: "{{ lagrange_serve_db }}"
+  become: true
+  become_user: postgres
+  when: lagrange_serve_db_made is changed
+
+- name: The release's environment, which only root and the row's account read
+  ansible.builtin.template:
+    src: serve.env.j2
+    dest: "/etc/{{ lagrange_serve_name }}/serve.env"
+    owner: root
+    group: "{{ lagrange_serve_user }}"
+    mode: "0640"
+  register: lagrange_serve_env_written
+  no_log: true
+
+- name: The owner role's URL, which only the install script reads
+  ansible.builtin.copy:
+    content: |
+      DATABASE_URL="ecto://{{ lagrange_serve_db }}_owner:{{ lagrange_serve_values.db_owner }}@{{ lagrange_serve_pg_host }}:{{ lagrange_serve_pg_port }}/{{ lagrange_serve_db }}"
+    dest: "{{ lagrange_serve_secrets }}/migrate.env"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: What the install script reads of the row
+  ansible.builtin.template:
+    src: serve.conf.j2
+    dest: "{{ lagrange_serve_secrets }}/serve.conf"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: The row's Caddy site, behind basic auth
+  ansible.builtin.template:
+    src: serve-site.caddy.j2
+    dest: "{{ lagrange_serve_sites }}/{{ lagrange_serve_name }}.caddy"
+    owner: root
+    group: caddy
+    mode: "0640"
+  register: lagrange_serve_site_written
+  no_log: true
+
+- name: A changed site reloads Caddy
+  ansible.builtin.set_fact:
+    lagrange_serve_edge_changed: true
+  when: lagrange_serve_site_written is changed
+
+- name: The row's unit
+  ansible.builtin.template:
+    src: serve.service.j2
+    dest: "{{ lagrange_serve_units }}/{{ lagrange_serve_unit }}"
+    owner: root
+    group: root
+    mode: "0644"
+  register: lagrange_serve_unit_written
+
+- name: The unit starts at boot
+  ansible.builtin.systemd_service:
+    name: "{{ lagrange_serve_unit }}"
+    enabled: true
+    daemon_reload: "{{ lagrange_serve_unit_written is changed }}"
+
+- name: Whether a release is installed
+  ansible.builtin.stat:
+    path: "{{ lagrange_serve_root }}/current"
+  register: lagrange_serve_current
+
+- name: An installed release runs, restarted when its environment or unit changed
+  ansible.builtin.systemd_service:
+    name: "{{ lagrange_serve_unit }}"
+    state: "{{ 'restarted' if lagrange_serve_env_written is changed or lagrange_serve_unit_written is changed else 'started' }}"
+  when: lagrange_serve_current.stat.exists

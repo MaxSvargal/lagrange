@@ -93,7 +93,7 @@ A test declares what it changes, and the kit undoes it (`testing/FR-039`):
 
 * `@tag config: [app: %{Key => value}]` reads through the per-test override;
   `without_config/2` reads a key as unset.
-* `@tag :tmp_dir` gives a directory removed at exit.
+* `@tag tmp_dir: Gatehouse.Tests.TmpDir.run()` gives a directory of its own to each run, removed at exit.
 * `@tag telemetry: [[:event, :name]]` sends `{:telemetry, event, measurements,
   metadata}` to the test and detaches at exit; no `:telemetry.detach` in an `on_exit`.
 * A key the per-test override cannot reach (Swoosh, an endpoint, a payments

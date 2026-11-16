@@ -593,11 +593,6 @@ msgstr "Домены"
 msgid "Don't show again"
 msgstr "Больше не показывать"
 
-#: lib/lagrange_web/screen/action.ex
-#, elixir-autogen, elixir-format
-msgid "Done."
-msgstr "Готово."
-
 #: lib/lagrange_web/shell/composer.ex
 #, elixir-autogen, elixir-format
 msgid "Download the file"
@@ -1868,11 +1863,6 @@ msgstr "Этот браузер не может записывать звук д
 #, elixir-autogen, elixir-format
 msgid "This cannot be undone. An archived chat can be restored."
 msgstr "Это нельзя отменить. Архивированный чат можно восстановить."
-
-#: lib/lagrange_web/screen/action.ex
-#, elixir-autogen, elixir-format
-msgid "This could not be done."
-msgstr "Не получилось."
 
 #: lib/lagrange_web/controllers/export_html/unavailable.html.heex
 #, elixir-autogen, elixir-format

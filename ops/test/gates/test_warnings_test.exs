@@ -84,7 +84,7 @@ defmodule Ops.Gates.TestWarningsTest do
   end
 
   @tag subject: "testing/FR-1025/S1"
-  test "a flaky test that passes on its retry does not wash out a warning in another file",
+  test "a test that passes alone does not wash out a warning in another file",
        %{root: root} do
     package(
       root,
@@ -117,7 +117,8 @@ defmodule Ops.Gates.TestWarningsTest do
 
     assert {{:raised, message}, output} = run(root)
     assert message =~ "the suite failed in: fixture"
-    refute output =~ "flaky, passed on retry"
+    refute output =~ "passes alone"
+    refute output =~ "rerunning"
     [log] = Regex.run(~r/full log at (\S+)/, output, capture: :all_but_first)
     assert File.read!(log) =~ "test/other_test.exs:8"
   end

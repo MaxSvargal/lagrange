@@ -1,0 +1,166 @@
+{
+  "attributes": [
+    {
+      "allow_nil?": false,
+      "default": "fragment(\"uuid_generate_v7()\")",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": true,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "id",
+      "type": "uuid"
+    },
+    {
+      "allow_nil?": false,
+      "default": "nil",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "tenant_id",
+      "type": "uuid"
+    },
+    {
+      "allow_nil?": false,
+      "default": "5",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "concurrent_run_cap",
+      "type": "bigint"
+    },
+    {
+      "allow_nil?": false,
+      "default": "0",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "active_runs",
+      "type": "bigint"
+    },
+    {
+      "allow_nil?": true,
+      "default": "nil",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "last_admitted_thread_id",
+      "type": "uuid"
+    },
+    {
+      "allow_nil?": false,
+      "default": "fragment(\"(now() AT TIME ZONE 'utc')\")",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "inserted_at",
+      "type": "utc_datetime_usec"
+    },
+    {
+      "allow_nil?": false,
+      "default": "fragment(\"(now() AT TIME ZONE 'utc')\")",
+      "generated?": false,
+      "precision": null,
+      "primary_key?": false,
+      "references": null,
+      "scale": null,
+      "size": null,
+      "source": "updated_at",
+      "type": "utc_datetime_usec"
+    }
+  ],
+  "base_filter": null,
+  "check_constraints": [],
+  "create_table_options": null,
+  "custom_indexes": [
+    {
+      "all_tenants?": false,
+      "concurrently": true,
+      "error_fields": [
+        "tenant_id",
+        "id"
+      ],
+      "fields": [
+        {
+          "type": "atom",
+          "value": "tenant_id"
+        },
+        {
+          "type": "atom",
+          "value": "id"
+        }
+      ],
+      "include": null,
+      "include_base_filter?": true,
+      "message": null,
+      "name": "engine_tenant_admissions_tenant_id_id_index",
+      "nulls_distinct": true,
+      "prefix": null,
+      "table": null,
+      "unique": false,
+      "using": null,
+      "where": null
+    }
+  ],
+  "custom_statements": [
+    {
+      "after_tables": [],
+      "code?": false,
+      "down": "DROP POLICY IF EXISTS lagrange_tenant ON \"engine_tenant_admissions\"",
+      "global?": false,
+      "name": "lagrange_tenant_policy",
+      "up": "CREATE POLICY lagrange_tenant ON \"engine_tenant_admissions\" AS RESTRICTIVE USING (\"tenant_id\" = NULLIF(current_setting('lagrange.tenant', true), '')::uuid) WITH CHECK (\"tenant_id\" = NULLIF(current_setting('lagrange.tenant', true), '')::uuid)"
+    },
+    {
+      "after_tables": [],
+      "code?": false,
+      "down": "DROP POLICY IF EXISTS lagrange_tenant_base ON \"engine_tenant_admissions\"",
+      "global?": false,
+      "name": "lagrange_tenant_base_policy",
+      "up": "CREATE POLICY lagrange_tenant_base ON \"engine_tenant_admissions\" USING (NOT EXISTS (SELECT 1 FROM pg_catalog.pg_policy p WHERE p.polrelid = '\"engine_tenant_admissions\"'::regclass AND p.polpermissive AND p.polname <> 'lagrange_tenant_base')) WITH CHECK (NOT EXISTS (SELECT 1 FROM pg_catalog.pg_policy p WHERE p.polrelid = '\"engine_tenant_admissions\"'::regclass AND p.polpermissive AND p.polname <> 'lagrange_tenant_base'))"
+    }
+  ],
+  "has_create_action": true,
+  "hash": "16D8625B5C4B297260707CF2F3F86B3D3FC1EC549545255FDBD5A224EE3A8675",
+  "identities": [
+    {
+      "all_tenants?": false,
+      "base_filter": null,
+      "index_name": "engine_tenant_admissions_unique_tenant_index",
+      "keys": [
+        {
+          "type": "atom",
+          "value": "tenant_id"
+        }
+      ],
+      "name": "unique_tenant",
+      "nils_distinct?": true,
+      "where": null
+    }
+  ],
+  "multitenancy": {
+    "attribute": null,
+    "global": null,
+    "strategy": null
+  },
+  "repo": "Elixir.Lagrange.Workspace.Repo",
+  "schema": null,
+  "table": "engine_tenant_admissions",
+  "temporal": null
+}

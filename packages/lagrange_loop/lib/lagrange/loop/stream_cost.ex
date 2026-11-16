@@ -1,8 +1,9 @@
 defmodule Lagrange.Loop.StreamCost do
   @moduledoc """
   The stream breaker (`coding-loop/FR-031`): over the last `cost_window`
-  converged or parked tasks of a stream, a median of tokens per converged
-  task above `cost_ceiling`, or a parked share above `park_ceiling`, places
+  ended task runs of a stream, each counted once (`coding-loop/FR-282`), a
+  median of tokens per converged task above `cost_ceiling`, or a share of
+  runs ended by a verdict or a harness fault above `park_ceiling`, places
   the hold `stream:<name>`. A window with fewer tasks than `cost_window`
   holds nothing, and a burst of changes is volume, which is never read.
   Tokens per converged task are the `closed` event's `tokens`: input,
@@ -20,9 +21,13 @@ defmodule Lagrange.Loop.StreamCost do
   @spec name(map()) :: String.t()
   def name(row), do: Map.get(row, :stream) || row.id
 
-  @doc "The reason `row`'s stream is held in `ctx`, or `nil`."
+  @doc """
+  The reason `row` is held in `ctx`: its change's hold (`:changes`,
+  `coding-loop/FR-282`) or its stream's, or `nil`.
+  """
   @spec held(map(), map()) :: String.t() | nil
-  def held(row, ctx), do: ctx |> Map.get(:streams, %{}) |> Map.get(name(row))
+  def held(row, ctx),
+    do: Map.get(ctx[:changes] || %{}, row.id) || Map.get(ctx[:streams] || %{}, name(row))
 
   @doc """
   Reads each stream of `rows` against the ceilings of `config`, places the
@@ -90,7 +95,7 @@ defmodule Lagrange.Loop.StreamCost do
   end
 
   defp judge(stream, window, config) do
-    parked = Enum.count(window, &(&1.kind == "verdict"))
+    parked = Enum.count(window, &(&1.kind != "closed"))
     share = parked / length(window)
     tokens = for %{kind: "closed"} = e <- window, do: e.data["tokens"] || 0
     median = median(tokens)
@@ -111,13 +116,14 @@ defmodule Lagrange.Loop.StreamCost do
     Event
     |> Ash.Query.for_read(:in_repo, %{repo_root: root})
     |> Ash.Query.filter(
-      fragment("?->>'stream'", data) == ^stream and
-        (kind == "closed" or fragment("?->>'verdict'", data) == "waiting")
+      (fragment("?->>'stream'", data) == ^stream or
+         (fragment("(?->>'stream') IS NULL", data) and change == ^stream)) and
+        kind in ["closed", "verdict", "harness_fault"]
     )
     |> since(lifted_at(root, stream))
     |> Ash.read!()
     |> Enum.reverse()
-    |> Enum.uniq_by(&{&1.change, &1.data["task"]})
+    |> Enum.uniq_by(&(&1.task_run_id || &1.seq))
     |> Enum.take(size)
   end
 

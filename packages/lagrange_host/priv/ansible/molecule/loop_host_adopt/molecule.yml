@@ -6,6 +6,11 @@ platforms:
   - name: lagrange-lima
 provisioner:
   name: ansible
+  # Names `mix host.scenarios render` cannot bind, each with who sets it (`testing/FR-1004`).
+  lagrange_render_unbound:
+    lagrange_postgres_version: pins.yml sets each services.env pin as its lagrange_ variable, by a templated set_fact key
+    lagrange_postgres_apt: pins.yml sets each services.env pin as its lagrange_ variable, by a templated set_fact key
+    lagrange_pgvector_apt: pins.yml sets each services.env pin as its lagrange_ variable, by a templated set_fact key
   config_options:
     defaults:
       roles_path: ${MOLECULE_PROJECT_DIRECTORY}/roles

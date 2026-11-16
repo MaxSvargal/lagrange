@@ -7,8 +7,14 @@ defmodule Lagrange.Loop.Agent do
   A request holds the prompt, the fixed system prompt and settings layer,
   the worktree, the model entry, the session to resume (`nil` for a new
   one), the closing note's schema and `on_call`, a function called with
-  each model call's context that answers `:halt` to stop the session at
-  the hard limit (`coding-loop/FR-053`).
+  the context and the call key (`Lagrange.Loop.Agent.Stream.call/1`) of
+  each `assistant` event that answers `:halt` to stop the session at the
+  hard limit (`coding-loop/FR-053`). One call streams several events with
+  one key; the caller counts each key once (`coding-loop/FR-376`).
+
+  The optional `auth_status/1` answers whether the agent is signed in:
+  `:ok`, `{:error, reason}` or `:unknown` when it cannot tell
+  (`coding-loop/FR-474`).
   """
   @moduledoc tier: :extension
 
@@ -21,7 +27,7 @@ defmodule Lagrange.Loop.Agent do
           resume: String.t() | nil,
           schema: map(),
           env: [{String.t(), String.t() | false}],
-          on_call: (non_neg_integer() -> :cont | :halt)
+          on_call: (non_neg_integer(), map() -> :cont | :halt)
         }
 
   @type turn :: %{
@@ -34,4 +40,6 @@ defmodule Lagrange.Loop.Agent do
         }
 
   @callback turn(request(), opts :: keyword()) :: {:ok, turn()} | {:error, term()}
+  @callback auth_status(opts :: keyword()) :: :ok | {:error, String.t()} | :unknown
+  @optional_callbacks auth_status: 1
 end

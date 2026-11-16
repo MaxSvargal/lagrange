@@ -1,0 +1,73 @@
+# The steward's identity on the loop host (`coding-loop/FR-366`, design D3): its own account
+# in the loop group, read-only policy, an environment and sudoers lines that reach staging
+# and the mirror through gated verbs, and no production key or host.
+- name: The steward's environment names no production host
+  ansible.builtin.assert:
+    that:
+      - >-
+        lagrange_production_hosts | select('in', (lagrange_steward_env | dict2items | map(attribute='value') | map('string') | join(' '))) | list | length == 0
+      - >-
+        lagrange_steward_env | dict2items | map(attribute='key') | select('search', '(?i)(ssh|key|token|secret|password|production)') | list | length == 0
+    fail_msg: >-
+      lagrange_steward_env names a production host or a key; the steward holds neither (coding-loop/FR-366)
+    quiet: true
+
+- name: The steward's account, in the loop group, with no key
+  ansible.builtin.user:
+    name: "{{ lagrange_steward_account }}"
+    group: "{{ lagrange_loop_group }}"
+    home: "{{ lagrange_steward_home }}"
+    shell: /bin/sh
+    system: true
+    create_home: true
+    generate_ssh_key: false
+  when: lagrange_steward_create_account | bool
+
+- name: The steward's configuration directory
+  ansible.builtin.file:
+    path: "{{ lagrange_steward_etc }}"
+    state: directory
+    owner: "{{ lagrange_steward_file_owner }}"
+    mode: "0755"
+
+- name: The steward's policy, the owner's, which the steward cannot write (design D1)
+  ansible.builtin.copy:
+    content: "{{ lagrange_steward_policy }}"
+    dest: "{{ lagrange_steward_etc }}/steward.exs"
+    owner: "{{ lagrange_steward_file_owner }}"
+    mode: "0644"
+  when: lagrange_steward_policy is defined
+
+- name: The steward's environment
+  ansible.builtin.template:
+    src: steward.env.j2
+    dest: "{{ lagrange_steward_etc }}/steward.env"
+    owner: "{{ lagrange_steward_file_owner }}"
+    mode: "0644"
+
+- name: The steward runs lagrange-serve for each staging row and nothing else
+  ansible.builtin.template:
+    src: steward.sudoers.j2
+    dest: "{{ lagrange_steward_sudoers }}"
+    owner: "{{ lagrange_steward_file_owner }}"
+    mode: "0440"
+    validate: "{{ 'visudo -cf %s' if lagrange_steward_create_account | bool else omit }}"
+
+- name: The steward's service and timer
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ lagrange_steward_unit_dir }}/{{ item }}"
+    owner: "{{ lagrange_steward_file_owner }}"
+    mode: "0644"
+  loop:
+    - lagrange-steward.service
+    - lagrange-steward.timer
+  register: lagrange_steward_units
+
+- name: The steward's timer runs
+  ansible.builtin.systemd:
+    name: lagrange-steward.timer
+    enabled: true
+    state: started
+    daemon_reload: "{{ lagrange_steward_units is changed }}"
+  when: lagrange_steward_create_account | bool

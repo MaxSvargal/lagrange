@@ -17,9 +17,20 @@
   failed; a step whose fix is text prints it.
 - The shipped `pre-push` hook runs no suite: a push to `main` needs the pass
   `mix prepush` records when it passes on a clean tree, which `mix
-  gatehouse.passed prepush <sha>` reads. Run `mix prepush`, then push.
-- The shipped `pre-commit` hook formats the fully staged Elixir files and
-  refuses a partly staged one that is not formatted. A refusal ends with a
+  gatehouse.passed prepush <sha>` reads. Run `mix prepush`, then push. Only `mix gatehouse.run <gate>` records a pass
+  (`_build/<gate>.passed`); a product's own `prepush` alias runs the steps and
+  records nothing, so the push hook refuses and the whole suite reruns. Such
+  an alias ends with `gatehouse.passed.record prepush`, which records `HEAD`
+  and exits 1 on a dirty tree (`testing/FR-1191`). `Gatehouse.GateAlias.wrap/2`
+  appends it: the `mix.exs` loads `deps/gatehouse/priv/mix/gate_alias.exs`
+  with `Code.require_file/2` and writes `prepush: Gatehouse.GateAlias.wrap(:prepush,
+  [...])` (`testing/FR-1227`). With no pass recorded, `mix gatehouse.passed`
+  names an alias that lacks it by its `mix.exs` line (`testing/FR-1226`).
+- The shipped `pre-commit` hook formats the fully staged Elixir files the
+  formatter inputs match and refuses a partly staged one that is not
+  formatted; a staged file outside the inputs is committed as staged
+  (`verification/FR-1290`). It runs `mix format --no-compile` and names a
+  file a plugin it cannot load leaves unformatted. A refusal ends with a
   `fix:` line (`verification/FR-1102`) from `priv/refusal_fixes.tsv`; a new
   refusal key gets a row there. Elixir reads it through
   `Gatehouse.Refusal.fix/1`, `Gatehouse.Refusal.lines/1` and
@@ -39,6 +50,14 @@
   by key (`verification/FR-050`, `FR-051`): a ceiling row both sides changed
   adds if a count (ours + theirs - base), else takes each field's lower; a
   baseline row conflicts, its marker naming the re-measure command.
+- `Gatehouse.MergeDrivers` holds the `tasks` and `regenerate` drivers
+  (`coding-loop/FR-358`): `Gatehouse.MergeDrivers.config/1` lists their git
+  config and `register/2` writes it; `priv/tasks_merge.exs` calls
+  `Gatehouse.MergeDrivers.main/1`, and `Gatehouse.MergeDrivers.tasks/4` is the
+  same merge on three texts, keeping a task's ticked side only where the other
+  side left it as the base had it. After a merge, a landing calls
+  `Gatehouse.MergeDrivers.regenerate/3` on the merged tree to rewrite each
+  `merge=regenerate` file from its writer and commit it into the merge.
 - `mix prepush` and `mix gatehouse.lanes` hold the machine's heavy-run lock, so
   a second one waits and prints who holds it. Wrap another heavy command in
   `mix gatehouse.heavy -- COMMAND`; a test that builds images or starts
@@ -46,6 +65,12 @@
 - Holding the machine's turn, a run reads the Docker VM's free disk
   (`Gatehouse.HeavyRun.DockerDisk.free_bytes/0`) and refuses below
   `heavy_run: [docker_free_floor:]`, 3 GB by default; `0` turns it off.
+- Every child VM of a gate or lane runs on its seat's share of the cores
+  (`testing/FR-1284`): `+S N:N` in `ERL_AFLAGS`, N the online schedulers
+  over `GATEHOUSE_SEATS`, over the lane's units, at least 2.
+  `Gatehouse.Budget.vm_flags/1` gives the words for a VM another runner
+  starts; an operator's `+S` is kept, and `vm_schedulers: :off` in
+  `.gatehouse.exs` or `GATEHOUSE_VM_SCHEDULERS=off` leaves `+S` out.
 - Every gate run writes `gate_step` and `gate_run` events to
   `gatehouse/events.jsonl` under the common git directory
   (`verification/FR-1127`). Another writer calls
@@ -114,11 +139,31 @@
   or untracked work, merges the base into a throwaway worktree of the
   lane's head, runs `mix gatehouse.run prepush --json` there and records
   the verdict. `Gatehouse.Handback.run/2` is the same as a function.
+  With `handback: [host:, path:, remote:]` in `.gatehouse.exs` it runs
+  only `mix gatehouse.run precommit --all --json` there (`fast:` replaces
+  it), then `lagrange-prepush BRANCH SHA` on the host over ssh, waits for
+  it and imports the pass; a host it cannot reach, or a mirror without
+  the commit, records `pending-heavy` and prints the commands that finish.
   Verdicts live in `Gatehouse.Verdicts`, one JSON line per verdict keyed
   by the tree hash it judged under the common git directory:
   `Gatehouse.Verdicts.record/2` appends, `Gatehouse.Verdicts.fetch/3`
   reads a tree's last verdict, `Gatehouse.Verdicts.all/1` every row and
   `Gatehouse.Verdicts.path/1` the file for a reader outside Elixir.
+- A lane's hand-back report is `lagrange/handback.json` under the
+  worktree's own git directory, `Gatehouse.LaneReport.path/1`, outside
+  every commit (`coding-loop/FR-153`). `Gatehouse.LaneReport.write/2`
+  recomputes its git and verdict fields, keeps its notes and merges the
+  fields it is given (the task and id fields an extension adds);
+  `Gatehouse.LaneReport.read/1` reads it, `Gatehouse.LaneReport.describe/1`
+  renders it for a person, and `mix gatehouse.lane.note KIND TEXT [--lane
+  PATH]` (`Gatehouse.LaneReport.note/3`, KIND one of
+  `Gatehouse.LaneReport.kinds/0`) appends a note at once.
+- With a `handback: [host:]`, a plain `mix precommit` that waited `tests:
+  [offload_wait:]` seconds (60) for a gate slot, or meets a one-minute load
+  above the cores, runs on the host's `lagrange-lane-gate` on its exact
+  working tree and records the host's pass as the tree's verdict; a busy or
+  silent host leaves it waiting locally after one line.
+  `GATEHOUSE_LOCAL_ONLY=1` keeps it local.
 - `mix gatehouse.brief --codemap` and `--gates` print the codemap's and the
   gate tables, generated on demand and never committed; edit a package's
   `mix.exs` description or a context's `@moduledoc`, not a row.
@@ -161,3 +206,12 @@
   or one test N times (default 20) under fresh seeds beside K busy OS
   processes per online scheduler (default 2), and prints each failing run's
   seed and test. `Gatehouse.Tests.Load.run/2` is its library form.
+- Commit an empty `openspec/lessons.tsv` with `openspec/lessons.tsv
+  merge=union` in `.gitattributes` to keep lessons (`verification/FR-1013`):
+  each failed gate step then appends, through `Gatehouse.Lessons.record/3`,
+  a scrubbed row to the checkout's journal, `Gatehouse.Lessons.journal/2`.
+  Another recorder appends a row with `Gatehouse.Lessons.note/5`; `Gatehouse.Lessons.read/1`,
+  `Gatehouse.Lessons.ledger/1`, `Gatehouse.Lessons.enabled?/1`,
+  `Gatehouse.Lessons.scrub/2`, `Gatehouse.Lessons.line/6`,
+  `Gatehouse.Lessons.write/2` and `Gatehouse.Lessons.guard/2` read and
+  append the rows of either file.

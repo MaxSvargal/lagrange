@@ -7,7 +7,7 @@ defmodule Gatehouse.Tests.FlakeRateTest do
   alias Gatehouse.Events
   alias Gatehouse.Tests.{Flake, FlakeRate, Store}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @today ~D[2026-11-06]
 

@@ -6,7 +6,8 @@ defmodule Lagrange.Platform.MigrationClassifier do
   forward: its `up/0`, or its `change/0` when it has no `up/0`
   (`deployment/FR-072`).
 
-  Additive DDL and concurrent index creation apply. A drop, a rename or a
+  Additive DDL, concurrent index creation, and row level security on a table the
+  same migration creates (`deployment/FR-383`) apply. A drop, a rename or a
   narrowing type change is withheld and recorded against the environment. So is
   anything this module cannot read — **including any `execute` whose argument is
   not a literal string**.
@@ -120,7 +121,7 @@ defmodule Lagrange.Platform.MigrationClassifier do
   def analyze(source) when is_binary(source) do
     with {:ok, quoted} <- parse(source),
          {:ok, body} <- forward_body(quoted) do
-      {:ok, Enum.flat_map(statements(body), &entries/1)}
+      {:ok, body |> statements() |> Enum.flat_map(&entries/1) |> admit_row_level_security()}
     end
   end
 
@@ -247,17 +248,97 @@ defmodule Lagrange.Platform.MigrationClassifier do
     end
   end
 
+  # Row level security on a table this migration created earlier, by a plain
+  # `create table`, is part of creating it: no serving release reads the table
+  # yet. The same statements on any other table change who may read existing
+  # rows and stay unclassifiable (`deployment/FR-383`).
+  defp admit_row_level_security(entries) do
+    {admitted, _created} =
+      Enum.map_reduce(entries, MapSet.new(), fn entry, created ->
+        {if(rls_on?(entry, created), do: %{entry | category: :additive}, else: entry),
+         remember_created(entry, created)}
+      end)
+
+    admitted
+  end
+
+  defp remember_created(%Entry{node: {:create, _, [{:table, _, [table | _]} | _]}}, created) do
+    case literal(table) do
+      {:ok, name} when is_atom(name) or is_binary(name) -> MapSet.put(created, to_string(name))
+      _other -> created
+    end
+  end
+
+  defp remember_created(_entry, created), do: created
+
+  defp rls_on?(
+         %Entry{category: :unclassifiable, container: nil, node: {:execute, _, [statement | _]}},
+         created
+       ) do
+    with {:ok, sql} when is_binary(sql) <- rls_sql(statement),
+         {:ok, table} <- rls_table(sql) do
+      MapSet.member?(created, table)
+    else
+      _other -> false
+    end
+  end
+
+  defp rls_on?(_entry, _created), do: false
+
+  # A string or a `~S` sigil, which has no interpolation to read.
+  defp rls_sql({:sigil_S, _, [{:<<>>, _, [sql]}, _mods]}) when is_binary(sql), do: {:ok, sql}
+  defp rls_sql(statement), do: literal(statement)
+
+  @rls_table ~S{(?:"?public"?\.)?"?([a-z_][a-z0-9_]*)"?}
+
+  defp rls_alter,
+    do:
+      Regex.compile!(
+        "\\AALTER\\s+TABLE\\s+#{@rls_table}\\s+(?:ENABLE|FORCE)\\s+ROW\\s+LEVEL\\s+SECURITY\\s*;?\\z",
+        "i"
+      )
+
+  defp rls_policy,
+    do: Regex.compile!("\\ACREATE\\s+POLICY\\s+\\S+\\s+ON\\s+#{@rls_table}(?:\\s|\\z)", "i")
+
+  # One statement only: a second one after a `;` is read by nothing here.
+  defp rls_table(sql) do
+    sql = String.trim(sql)
+
+    cond do
+      String.contains?(String.trim_trailing(sql, ";"), ";") ->
+        :error
+
+      match = Regex.run(rls_alter(), sql) ->
+        {:ok, Enum.at(match, 1) |> String.downcase()}
+
+      Regex.match?(rls_policy(), sql) ->
+        [_all, table] = Regex.run(rls_policy(), sql)
+        {:ok, String.downcase(table)}
+
+      true ->
+        :error
+    end
+  end
+
   # Positively recognised, and nothing else. Concurrent index creation is the
   # one raw statement a publish applies, so it is the one raw
   # statement recognised here.
   defp sql_category(sql) do
     normalised = sql |> String.trim() |> String.upcase()
 
-    if Regex.match?(~r/\ACREATE\s+(UNIQUE\s+)?INDEX\s/, normalised) and
-         not String.contains?(normalised, "DROP") do
-      :additive
-    else
-      :unclassifiable
+    cond do
+      String.contains?(normalised, "DROP") ->
+        :unclassifiable
+
+      Regex.match?(~r/\ACREATE\s+(UNIQUE\s+)?INDEX\s/, normalised) ->
+        :additive
+
+      Regex.match?(~r/\ACREATE\s+EXTENSION\s+IF\s+NOT\s+EXISTS\s+[\w"]+\s*;?\z/, normalised) ->
+        :additive
+
+      true ->
+        :unclassifiable
     end
   end
 

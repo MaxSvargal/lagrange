@@ -1,0 +1,11 @@
+# Written by the loop_host role (coding-loop/FR-365); a hand edit is restored.
+[Unit]
+Description=The loop host's steward, every {{ lagrange_steward_every }}
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec={{ lagrange_steward_every }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -5,7 +5,7 @@ defmodule Lagrange.Hosting.GatewayBuildTest do
   """
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @step Path.expand("../../../priv/bin/gateway-build.sh", __DIR__)
   @protocol Path.expand("../../fixtures/gateway_wire_protocol.txt", __DIR__)

@@ -2,7 +2,8 @@ defmodule Lagrange.Hosting.GatewayAccountDefaultTest do
   @moduledoc "`deployment/FR-278`: the gateway account is named from the product unless the inventory names it."
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag :local_play
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @defaults Path.expand("../../../priv/ansible/roles/gateway/defaults/main.yml", __DIR__)
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")

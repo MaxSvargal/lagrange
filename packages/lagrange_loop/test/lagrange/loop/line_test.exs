@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-038 small changes in one package run as a line in one worktree, each on its own branch
 defmodule Lagrange.Loop.LineTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   @config "[line_tasks: 12, models: [coder: \"opus\", fallback: \"sonnet\"]]"
 

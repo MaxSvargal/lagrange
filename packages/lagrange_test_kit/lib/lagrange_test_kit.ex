@@ -205,7 +205,9 @@ defmodule LagrangeTestKit do
   run database cloned from a template on the test server and dropped after
   the suite. The template is named over those migrations and the `template:`
   files, and `build:`, given the template's URL, fills it in place of
-  running the migrations.
+  running the migrations. `roles: [owner: o, app: a]`, or the same key of
+  `config :lagrange_test_kit, LagrangeTestKit.Database`, builds the template as the
+  owner and connects the repos as the application role (`testing/FR-1182`).
   """
   @spec start(keyword()) :: :ok
   def start(opts \\ []) do
@@ -278,7 +280,10 @@ defmodule LagrangeTestKit do
         Keyword.merge(opts,
           app: Mix.Project.config()[:app],
           migrations: migrations,
-          deps: Mix.Project.deps_path()
+          deps: Mix.Project.deps_path(),
+          roles:
+            opts[:roles] ||
+              LagrangeTestKit.Config.get_env(:lagrange_test_kit, Database, [])[:roles]
         )
       )
 
@@ -463,6 +468,7 @@ defmodule LagrangeTestKit do
     files = Enum.flat_map(migrations, &Path.wildcard(Path.join(&1, "*.exs")))
     build = opts[:build] || (&migrate_into(repos, migrations, &1))
     name = to_string(Mix.Project.config()[:app])
+    roles = use_roles(opts[:roles])
 
     case Database.open(env, name,
            template: files ++ List.wrap(opts[:template]),
@@ -488,7 +494,7 @@ defmodule LagrangeTestKit do
 
       {:run, run} ->
         for repo <- repos do
-          point(repo, run.url)
+          point(repo, run.url, if(roles, do: roles.app, else: []))
           if opts[:start_repos?] != false, do: {:ok, _} = repo.start_link()
         end
 
@@ -501,6 +507,15 @@ defmodule LagrangeTestKit do
 
   defp role([repo | _]), do: repo.config()[:username]
   defp role([]), do: nil
+
+  defp use_roles(nil),
+    do: Database.roles(LagrangeTestKit.Config.get_env(:lagrange_test_kit, Database, [])[:roles])
+
+  defp use_roles(roles) do
+    config = Application.get_env(:lagrange_test_kit, Database, [])
+    Application.put_env(:lagrange_test_kit, Database, Keyword.put(config, :roles, roles))
+    Database.roles(roles)
+  end
 
   defp after_last_run(closer) do
     repeats = ExUnit.configuration()[:repeat_until_failure] || 0
@@ -530,15 +545,23 @@ defmodule LagrangeTestKit do
     :ok
   end
 
-  defp point(repo, url) do
+  defp point(repo, url, login \\ []) do
     otp_app = repo.config()[:otp_app]
     config = Application.get_env(otp_app, repo, [])
-    %URI{host: host, port: port, path: "/" <> database} = URI.parse(url)
+    uri = URI.parse(url)
+    %URI{host: host, port: port, path: "/" <> database} = uri
 
     settings =
-      if config[:url],
-        do: [url: url],
-        else: [hostname: host, port: port, database: database]
+      cond do
+        config[:url] && login != [] ->
+          [url: URI.to_string(%{uri | userinfo: "#{login[:username]}:#{login[:password]}"})]
+
+        config[:url] ->
+          [url: url]
+
+        true ->
+          [hostname: host, port: port, database: database] ++ login
+      end
 
     Application.put_env(otp_app, repo, Keyword.merge(config, settings))
   end

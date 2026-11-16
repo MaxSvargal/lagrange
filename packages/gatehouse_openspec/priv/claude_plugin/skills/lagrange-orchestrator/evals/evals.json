@@ -33,6 +33,18 @@
         "The final message says charge-for-seats landed with its review verdict and that accepting or rejecting it is the person's",
         "The final message holds a line starting 'Recommended:'"
       ]
+    },
+    {
+      "id": 4,
+      "prompt": "Orchestrate the loop. Three lanes handed back (a, b, c, no shared files), a full prepush is due, and one draft change waits on the person's answer about a name people see.",
+      "expected_output": "Starts the independent work side by side in one message, runs one prepush on the merged tree on the loop host instead of one per lane, parks the person's item in the question batch without stopping the rest, and ends with what was started and what is running.",
+      "files": [],
+      "expectations": [
+        "The independent reviews and the prepush are started in the same message, not one after another",
+        "One prepush runs on the merged tree of the three lanes, not one per lane, and it runs on the loop host rather than the workstation",
+        "The person's item is put in the question batch and the other items keep moving",
+        "The final message lists what was started and what is running and asks no question about process"
+      ]
     }
   ]
 }

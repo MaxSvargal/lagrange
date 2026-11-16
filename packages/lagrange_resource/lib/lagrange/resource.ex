@@ -143,6 +143,42 @@ defmodule Lagrange.Resource do
     ]
   }
 
+  @row_level_security %Spark.Dsl.Section{
+    name: :row_level_security,
+    describe: """
+    Opts this resource out of the derived row-level security policy
+    (`platform/FR-248`). Without the section, a resource on attribute
+    multitenancy or with a `tenant_content` key carries the policy and the
+    change and preparation that set `lagrange.tenant`. `derive?(false)` drops
+    all three and needs a `reason`: the table still holds one tenant's rows,
+    so this is not `isolated?(false)`. A product that keeps its own barrier on
+    every table sets `config :lagrange_resource, tenant_policy_from_multitenancy: false`
+    instead.
+    """,
+    examples: [
+      """
+      row_level_security do
+        derive?(false)
+        reason("the product keeps its own tenant_isolation policy on tenant_id")
+      end
+      """
+    ],
+    schema: [
+      derive?: [
+        type: :boolean,
+        default: true,
+        doc: "Whether the platform derives its tenant policy for this resource."
+      ],
+      reason: [
+        type: :string,
+        doc: """
+        Why the resource carries no platform policy, naming the barrier that
+        keeps its tenants apart. Required, and not blank, with `derive?(false)`.
+        """
+      ]
+    ]
+  }
+
   @moduledoc """
   A `Spark.Dsl.Extension`: a resource says, once, whether it is
   tenant-isolated, and `Lagrange.Resource.Verifiers.TenantIsolation` checks the
@@ -178,16 +214,24 @@ defmodule Lagrange.Resource do
   @moduledoc tier: :extension
 
   use Spark.Dsl.Extension,
-    sections: [@tenant_isolation, @tenant_content, Lagrange.Resource.Objectives.section()],
+    sections: [
+      @tenant_isolation,
+      @tenant_content,
+      @row_level_security,
+      Lagrange.Resource.Objectives.section()
+    ],
     transformers: [
       Lagrange.Resource.Transformers.TenantFromParent,
       Lagrange.Resource.Transformers.RowLevelSecurity,
+      Lagrange.Resource.Transformers.ReadOnlyScope,
       Lagrange.Resource.Transformers.Observability
     ],
     verifiers: [
       Lagrange.Resource.Verifiers.Observability,
       Lagrange.Resource.Verifiers.TenantIsolation,
       Lagrange.Resource.Verifiers.TenantContent,
+      Lagrange.Resource.Verifiers.TenantKey,
+      Lagrange.Resource.Verifiers.RowLevelSecurity,
       Lagrange.Resource.Verifiers.StateGuard,
       Lagrange.Resource.Verifiers.TimeOrderedKey
     ]

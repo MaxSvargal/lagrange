@@ -1,0 +1,22 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-401/S1
+    test: test/gatehouse/branches_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-401/S2
+    test: test/gatehouse/branches_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-401/S3
+    test: test/gatehouse/branches_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-401/S4
+    test: test/gatehouse/branches_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-401/S5
+    test: test/gatehouse/branches_test.exs
+    app: gatehouse

@@ -15,7 +15,7 @@
     get_checksum: false
   register: lagrange_repo_git
 
-# An existing checkout is never cleaned and is reset only when every local commit is already upstream by patch; it moves onto the row's branch and fast-forwards only when that is safe (design D6).
+# The clone holds no branch of its own: a clean checkout is detached at the mirror's row branch and every local branch is left as it is (design D5).
 - name: A missing checkout is cloned from the mirror, as the account
   ansible.builtin.command:
     argv: "{{ [lagrange_loop_as, '-n', lagrange_acct.name, 'git', 'clone', '--branch', lagrange_repo.branch, lagrange_repo_mirror, lagrange_repo_path] }}"
@@ -66,7 +66,7 @@
   changed_when: lagrange_repo_server.stdout | trim != ''
   when: lagrange_repo_git.stat.exists
 
-- name: Whether the checkout can fast-forward to the mirror's branch, read as the account
+- name: A clean checkout is fetched and detached at the mirror's row branch, as the account
   ansible.builtin.command:
     argv:
       - "{{ lagrange_loop_as }}"
@@ -75,46 +75,22 @@
       - sh
       - -c
       - |
-        path=$1; branch=$2; fetch=$3
+        path=$1; branch=$2
         cd "$path" || exit 0
-        cur=$(git symbolic-ref --short -q HEAD) || { echo "warn: the checkout is on a detached HEAD"; exit 0; }
-        other=0
-        if [ "$cur" != "$branch" ]; then
-          other=1
-          [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "warn: the checkout is on branch $cur, not $branch"; exit 0; }
-        else
-          [ -z "$(git status --porcelain)" ] || { echo "warn: the checkout's worktree is dirty"; exit 0; }
-        fi
-        if [ "$fetch" = 1 ] && ! err=$(git fetch --quiet origin 2>&1); then
-          echo "warn: the fetch from the mirror failed: $(printf '%s' "$err" | tail -n 1)"; exit 0
-        fi
+        err=$(git fetch --quiet origin 2>&1) || { echo "warn: the fetch from the mirror failed: $(printf '%s' "$err" | tail -n 1)"; exit 0; }
+        [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "warn: the checkout's worktree is dirty"; exit 0; }
         up=refs/remotes/origin/$branch
-        git rev-parse --quiet --verify "$up" >/dev/null || { echo "warn: the mirror holds no branch $branch"; exit 0; }
-        if [ "$other" = 1 ]; then
-          if git merge-base --is-ancestor HEAD "$up" && { ! git rev-parse --quiet --verify "refs/heads/$branch" >/dev/null || git merge-base --is-ancestor "refs/heads/$branch" "$up"; }; then
-            echo switch
-          else
-            echo "warn: the checkout is on branch $cur, not $branch"
-          fi
-          exit 0
-        fi
-        if git merge-base --is-ancestor HEAD "$up"; then
-          if [ "$(git rev-parse HEAD)" = "$(git rev-parse "$up")" ]; then echo current; else echo fast-forward; fi
-        elif git merge-base --is-ancestor "$up" HEAD; then
-          echo "warn: the checkout is ahead of the mirror's $branch"
-        elif ! git cherry "$up" HEAD | grep -q '^+'; then
-          echo absorbed
-        else
-          echo "warn: the checkout has diverged from the mirror's $branch"
-        fi
+        want=$(git rev-parse --quiet --verify "$up^{commit}") || { echo "warn: the mirror holds no branch $branch"; exit 0; }
+        was=$(git rev-parse HEAD)
+        if ! git symbolic-ref -q HEAD >/dev/null && [ "$was" = "$want" ]; then exit 0; fi
+        err=$(git checkout --quiet --detach "$want" 2>&1) || { echo "warn: the checkout did not move onto the mirror's $branch: $(printf '%s' "$err" | tail -n 1)"; exit 0; }
+        if [ "$was" = "$want" ]; then echo detached; else echo moved; fi
       - sh
       - "{{ lagrange_repo_path }}"
       - "{{ lagrange_repo.branch }}"
-      - "{{ '0' if ansible_check_mode else '1' }}"
-  register: lagrange_repo_ff
-  changed_when: false
+  register: lagrange_repo_moved
+  changed_when: lagrange_repo_moved.stdout | trim in ['moved', 'detached']
   failed_when: false
-  check_mode: false
   when:
     - lagrange_repo_git.stat.exists
     - lagrange_repo_origin.stdout | default('') | trim == lagrange_repo_mirror
@@ -123,53 +99,10 @@
   ansible.builtin.debug:
     msg: >-
       warning: {{ lagrange_acct.name }}'s checkout {{ lagrange_repo_path }} stays where it is;
-      {{ lagrange_repo_ff.stdout | trim | regex_replace('^warn: ', '') }}
+      {{ lagrange_repo_moved.stdout | trim | regex_replace('^warn: ', '') }}
   when:
-    - lagrange_repo_ff is not skipped
-    - "lagrange_repo_ff.stdout | trim is match('warn: ')"
-
-- name: A checkout behind the mirror's branch, clean on another branch behind it, or holding only commits the mirror has, moves onto the branch, as the account
-  ansible.builtin.command:
-    argv:
-      - "{{ lagrange_loop_as }}"
-      - -n
-      - "{{ lagrange_acct.name }}"
-      - sh
-      - -c
-      - |
-        path=$1; branch=$2; mode=$3
-        cd "$path" || exit 1
-        up=refs/remotes/origin/$branch
-        if [ "$mode" = switch ]; then
-          if git rev-parse --quiet --verify "refs/heads/$branch" >/dev/null; then
-            git switch "$branch" && git merge --ff-only "$up"
-          else
-            git switch -c "$branch" --track "$up"
-          fi
-        elif [ "$mode" = absorbed ]; then
-          git reset --keep "$up"
-        else
-          git merge --ff-only "$up"
-        fi
-      - sh
-      - "{{ lagrange_repo_path }}"
-      - "{{ lagrange_repo.branch }}"
-      - "{{ lagrange_repo_ff.stdout | trim }}"
-  register: lagrange_repo_merged
-  changed_when: true
-  failed_when: false
-  when:
-    - lagrange_repo_ff is not skipped
-    - lagrange_repo_ff.stdout | trim in ['fast-forward', 'switch', 'absorbed']
-
-- name: A fast-forward that failed is named and the checkout is kept
-  ansible.builtin.debug:
-    msg: >-
-      warning: {{ lagrange_acct.name }}'s checkout {{ lagrange_repo_path }} did not move onto the mirror's branch:
-      {{ (lagrange_repo_merged.stderr | default('')) | trim }}
-  when:
-    - lagrange_repo_merged is not skipped
-    - lagrange_repo_merged.rc != 0
+    - lagrange_repo_moved is not skipped
+    - "lagrange_repo_moved.stdout | trim is match('warn: ')"
 
 # A checkout that holds a marketplace becomes each Claude account's marketplace, so the plugins its settings enable resolve without the network (`deployment/FR-255`, `deployment/FR-264`).
 - name: The checkout's own marketplace and the plugins its settings enable, installed as the account
@@ -210,10 +143,13 @@
       - -c
       - |
         grp=$1 home=$2 shared=$3 repo=$4 me=$(id -u)
-        if [ -n "$(find "$shared" -user "$me" ! -type l \( ! -group "$grp" -o ! -perm -0060 -o -type d ! -perm -2070 \) -print | head -n 1)" ]; then
+        # Each find below touches only the entries its own predicate names, and the
+        # guard is their union: a tree that is already shared is only read.
+        # g+rwX gives g+x to a directory and to an entry with u+x, so both count as unshared.
+        if [ -n "$(find "$shared" -user "$me" ! -type l \( ! -group "$grp" -o ! -perm -0060 -o \( -type d -o -perm -0100 \) ! -perm -0010 -o -type d ! -perm -2000 \) -print -quit)" ]; then
           find "$shared" -user "$me" ! -type l ! -group "$grp" -exec chgrp "$grp" {} +
-          find "$shared" -user "$me" ! -type l -exec chmod g+rwX {} +
-          find "$shared" -user "$me" -type d -exec chmod g+s {} +
+          find "$shared" -user "$me" ! -type l \( ! -perm -0060 -o \( -type d -o -perm -0100 \) ! -perm -0010 \) -exec chmod g+rwX {} +
+          find "$shared" -user "$me" -type d ! -perm -2000 -exec chmod g+s {} +
           echo "changed: $shared is shared with $grp"
         fi
         if [ "$(git -C "$repo" config --get core.sharedRepository)" != group ]; then
@@ -245,13 +181,14 @@
       - sh
       - -c
       - |
-        lock=$1; profile=$2; stamp=$3
-        printf '%s %s\n' "$(sha256sum < "$lock")" "$(sha256sum < "$profile")"
+        lock=$1; profile=$2; stamp=$3; repo=$4
+        printf '%s %s %s\n' "$(sha256sum < "$lock")" "$(sha256sum < "$profile")" "$(git -C "$repo" rev-parse HEAD 2>/dev/null || echo none)"
         cat "$stamp" 2>/dev/null || true
       - sh
       - "{{ lagrange_repo_path }}/mix.lock"
       - "{{ lagrange_acct_profile }}"
       - "{{ lagrange_repo_stamp }}"
+      - "{{ lagrange_repo_path }}"
   register: lagrange_repo_state
   changed_when: false
   check_mode: false
@@ -262,7 +199,7 @@
     lagrange_repo_setup_due: "{{ lagrange_repo_git.stat.exists and ((lagrange_repo_state.stdout_lines[0] | default('')) != (lagrange_repo_state.stdout_lines[1] | default('')) or lagrange_acct_profile_written is changed) }}"
 
 # A failed setup is recorded, not raised: no stamp is written, so the next converge runs it again (design D7).
-- name: Dependencies and setup run as the account when the lock file or profile changed
+- name: Dependencies and setup run as the account when the lock file, the profile or the checkout's commit changed
   ansible.builtin.command:
     argv:
       - "{{ lagrange_loop_as }}"
@@ -288,7 +225,7 @@
     - lagrange_repo_setup is not skipped
     - lagrange_repo_setup.rc != 0
 
-# The dependencies step may rewrite the lock file, so the stamp is read from what the checkout holds after it.
+# The dependencies step may rewrite the lock file, so the stamp is read from what the checkout holds after it. The stamp also holds the checkout's HEAD, so a move onto a main that adds a migration under the same lock file runs the setup again.
 - name: The stamp records what the setup ran against
   ansible.builtin.command:
     argv:
@@ -297,15 +234,47 @@
       - "{{ lagrange_acct.name }}"
       - sh
       - -c
-      - printf '%s %s\n' "$(sha256sum < "$1")" "$(sha256sum < "$2")" > "$3"
+      - printf '%s %s %s\n' "$(sha256sum < "$1")" "$(sha256sum < "$2")" "$(git -C "$4" rev-parse HEAD 2>/dev/null || echo none)" > "$3"
       - sh
       - "{{ lagrange_repo_path }}/mix.lock"
       - "{{ lagrange_acct_profile }}"
       - "{{ lagrange_repo_stamp }}"
+      - "{{ lagrange_repo_path }}"
   when:
     - lagrange_repo_setup is not skipped
     - lagrange_repo_setup.rc == 0
   changed_when: true
+
+- name: With assets, the browser tier is prepared (deployment/FR-358)
+  ansible.builtin.include_tasks: browser.yml
+  when: lagrange_repo.assets is defined
+
+# testing/FR-1190/S3: a repository's own hooks directory is kept, as `mix gatehouse.githooks` keeps it.
+- name: The checkout runs the hooks gatehouse ships, as the account
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - sh
+      - -c
+      - |
+        cd "$1" || exit 0
+        for d in packages/gatehouse/priv/githooks deps/gatehouse/priv/githooks deps/lagrange/packages/gatehouse/priv/githooks; do
+          [ -d "$d" ] || continue
+          cur=$(git config core.hooksPath) || cur=""
+          case "$cur" in
+            "$d") exit 0 ;;
+            "" | */gatehouse/priv/githooks) ;;
+            *) [ -d "$cur" ] && exit 0 ;;
+          esac
+          git config core.hooksPath "$d" && echo "set $d"
+          exit 0
+        done
+      - sh
+      - "{{ lagrange_repo_path }}"
+  register: lagrange_repo_hooks
+  changed_when: lagrange_repo_hooks.stdout | trim != ''
 
 # The unit is the one `mix lagrange.loop setup` writes for the checkout; its name is the checkout's (Lagrange.Loop.ServiceUnit.name/1).
 - name: The loop's user unit and whether it is enabled or active
@@ -314,6 +283,16 @@
 
 - name: The row's env in the unit's environment
   ansible.builtin.import_tasks: repo_env.yml
+
+# `lagrange-rehearse REPO LANE CHANGE...` reads these to rehearse a lane in the row's own clone, with the unit's
+# Environment and EnvironmentFile lines (`coding-loop/FR-473`).
+- name: The settings of lagrange-rehearse for the row
+  ansible.builtin.template:
+    src: rehearse.env.j2
+    dest: "{{ lagrange_acct_home }}/.config/lagrange/rehearse-{{ lagrange_repo_name }}.env"
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0644"
 
 - name: Whether setup wrote the unit
   ansible.builtin.stat:
@@ -393,7 +372,7 @@
     - lagrange_repo_unit_state.stdout | trim == '11'
     - >-
       (lagrange_repo_setup is not skipped and lagrange_repo_setup.rc == 0) or
-      (lagrange_repo_merged is not skipped and lagrange_repo_merged.rc == 0) or
+      (lagrange_repo_moved is not skipped and lagrange_repo_moved.stdout | trim == 'moved') or
       (lagrange_repo_env_written is changed) or (lagrange_repo_env_read is changed) or
       (lagrange_repo_env_removed is changed)
 

@@ -26,6 +26,8 @@ lagrange_sandboxes_low_mb: 0
 lagrange_sandboxes_high_mb: 2304
 lagrange_sandboxes_max_mb: 2688
 lagrange_swap_max_mb: 512
+lagrange_platform_swap_max_mb: 128
+lagrange_tenants_swap_max_mb: 256
 # The container runs on the Docker VM's kernel, whose sysctls the scenario leaves as they are, so no value is read back.
 lagrange_sysctls: {}
 

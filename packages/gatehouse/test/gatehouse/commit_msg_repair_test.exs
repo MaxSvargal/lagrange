@@ -8,21 +8,16 @@ defmodule Gatehouse.CommitMsgRepairTest do
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
-  @repo Path.expand("../../../..", __DIR__)
-  @hook Path.join(@repo, ".githooks/commit-msg")
-  @pre_commit Path.join(@repo, ".githooks/pre-commit")
   @priv Path.expand("../../priv", __DIR__)
-  @scripts ~w(commit-msg-repair commit-msg-text fix-line pre-commit)
+  @hook Path.join(@priv, "githooks/commit-msg")
+  @pre_commit Path.join(@priv, "githooks/pre-commit")
+  @scripts ~w(commit-msg-repair commit-msg-text fix-line format-inputs.exs pre-commit)
   @author ["-c", "user.name=t", "-c", "user.email=t@t"]
 
-  # Both hooks are protected from the lane: until a person wires the repair
-  # into `.githooks/commit-msg` and adds `.githooks/pre-commit` (SCR-001 of
-  # remove-the-places-agents-get-stuck), the scenarios over them cannot
-  # pass, so they wait rather than fail the suite.
+  # The scenarios over a hook wait while the hook lacks the repair.
   @external_resource @hook
   @external_resource @pre_commit
   @commit_msg_wired File.read!(@hook) =~ "commit-msg-repair"
-  @pre_commit_wired File.exists?(@pre_commit)
 
   # A repository whose hooks are Lagrange's own, as `mix setup` installs
   # them, with gatehouse's scripts at the path the hooks call.
@@ -32,8 +27,8 @@ defmodule Gatehouse.CommitMsgRepairTest do
 
     for {hook, source} <- [{"commit-msg", @hook}, {"pre-commit", @pre_commit}],
         File.exists?(source) do
-      put!(root, ".githooks/#{hook}", File.read!(source))
-      File.chmod!(Path.join(root, ".githooks/#{hook}"), 0o755)
+      put!(root, "packages/gatehouse/priv/githooks/#{hook}", File.read!(source))
+      File.chmod!(Path.join(root, "packages/gatehouse/priv/githooks/#{hook}"), 0o755)
     end
 
     for script <- @scripts do
@@ -49,8 +44,10 @@ defmodule Gatehouse.CommitMsgRepairTest do
     )
 
     put!(root, ".gatehouse.exs", inspect(text: [cyrillic: :forbid]))
+    # The pre-commit hook formats only the formatter's inputs (FR-1290).
+    put!(root, ".formatter.exs", ~s([inputs: ["lib/**/*.ex"]]\n))
 
-    git!(root, ["config", "core.hooksPath", ".githooks"])
+    git!(root, ["config", "core.hooksPath", "packages/gatehouse/priv/githooks"])
     git!(root, ["add", "-A"])
     git!(root, @author ++ ["commit", "-q", "--no-verify", "-m", "Base"])
     root
@@ -86,7 +83,7 @@ defmodule Gatehouse.CommitMsgRepairTest do
 
   describe "commit-msg" do
     unless @commit_msg_wired do
-      @describetag skip: "SCR-001: .githooks/commit-msg does not call commit-msg-repair yet"
+      @describetag skip: "the commit-msg hook does not call commit-msg-repair yet"
     end
 
     @tag subject: "verification/FR-1100/S1"
@@ -129,11 +126,13 @@ defmodule Gatehouse.CommitMsgRepairTest do
     end
 
     @tag subject: "verification/FR-1100/S3"
-    test "a long subject and a past-tense subject are refused unchanged", %{tmp_dir: root} do
+    test "a one-token long subject and a past-tense subject are refused unchanged", %{
+      tmp_dir: root
+    } do
       fixture(root)
 
       for {typed, finding} <- [
-            {col(80, "Shorten") <> "\n", "subject is 80 characters"},
+            {"S" <> String.duplicate("x", 79) <> "\n", "subject is 80 characters"},
             {"Added a thing\n", "subject opens with \"Added\""}
           ] do
         assert {out, 1} = commit(root, typed)
@@ -141,6 +140,17 @@ defmodule Gatehouse.CommitMsgRepairTest do
         assert File.read!(Path.join(root, ".git/COMMIT_EDITMSG")) == typed
         assert last_line(out) =~ ~r/^fix: \S/
       end
+    end
+
+    @tag subject: "verification/FR-1208/S1"
+    test "an overlong subject of words is folded and the commit succeeds", %{tmp_dir: root} do
+      fixture(root)
+      typed = col(85, "Shorten") <> "\n\nBody line.\n"
+
+      assert {_out, 0} = commit(root, typed)
+      [subject, "", folded, "", "Body line." | _] = String.split(head_message(root), "\n")
+      assert String.length(subject) <= 72 and String.ends_with?(subject, " ...")
+      assert String.starts_with?(folded, "...")
     end
 
     # The repair capitalises every subject the lowercase check would name
@@ -154,7 +164,7 @@ defmodule Gatehouse.CommitMsgRepairTest do
 
       cases = [
         {"\n\n", ["--cleanup=verbatim"], "commit_msg.subject_empty"},
-        {col(80, "Shorten") <> "\n", [], "commit_msg.subject_long"},
+        {"S" <> String.duplicate("x", 79) <> "\n", [], "commit_msg.subject_long"},
         {"Fix the parser..\n", [], "commit_msg.subject_period"},
         {"Added a thing\n", [], "commit_msg.subject_past_tense"},
         {"WIP on the parser\n", [], "commit_msg.subject_placeholder"},
@@ -177,10 +187,6 @@ defmodule Gatehouse.CommitMsgRepairTest do
   end
 
   describe "pre-commit" do
-    unless @pre_commit_wired do
-      @describetag skip: "SCR-001: .githooks/pre-commit is not in the repository yet"
-    end
-
     # A `mix` first on the PATH that fails as a broken formatter would, so
     # each branch of the hook refuses.
     defp failing_mix(root) do
@@ -193,8 +199,7 @@ defmodule Gatehouse.CommitMsgRepairTest do
     defp commit_elixir(root, env) do
       System.cmd("git", @author ++ ["commit", "-q", "-m", "Change the fixture"],
         cd: root,
-        env: env,
-        env: [{"GATEHOUSE_ACTOR", nil}],
+        env: [{"GATEHOUSE_ACTOR", nil} | env],
         stderr_to_stdout: true
       )
     end

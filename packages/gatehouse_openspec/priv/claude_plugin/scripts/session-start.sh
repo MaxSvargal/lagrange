@@ -11,10 +11,20 @@
 # blocks the session: a failed or still-running step goes to the agent as
 # context. A session whose project directory is another repository than the
 # checkout is told that the checkout's own hooks are not active
-# (testing/FR-1035).
+# (testing/FR-1035). The session's id is exported to the session as
+# LAGRANGE_SESSION_ID through CLAUDE_ENV_FILE, the name an orchestrator
+# client's acts and its hand-off client file carry (coding-loop/FR-197,
+# coding-loop/FR-198).
 set -u
 
-dir=$(jq -r '.cwd // ""' <<<"$(cat)")
+input=$(cat)
+session=$(jq -r '.session_id // "" | tostring' <<<"$input" 2>/dev/null || true)
+case "$session" in
+"" | *[!A-Za-z0-9_-]*) ;;
+*) [ -z "${CLAUDE_ENV_FILE:-}" ] || echo "export LAGRANGE_SESSION_ID=$session" >>"$CLAUDE_ENV_FILE" ;;
+esac
+
+dir=$(jq -r '.cwd // ""' <<<"$input")
 [ -n "$dir" ] || dir=$PWD
 while [ "$dir" != / ] && [ ! -f "$dir/.gatehouse.exs" ]; do dir=$(dirname "$dir"); done
 [ -f "$dir/.gatehouse.exs" ] || exit 0
@@ -49,6 +59,12 @@ emit() {
     jq -n --arg text "$notes" '{hookSpecificOutput: {hookEventName: "SessionStart", additionalContext: $text}}'
 }
 trap emit EXIT
+
+# An orchestrator client's compaction trigger (coding-loop/FR-198) goes out
+# with this hook's context, hooks.json holding one SessionStart entry.
+handoff=$(printf '%s' "$input" | "$(dirname "$0")/orchestrator-handoff.sh" 2>/dev/null |
+  jq -r '.hookSpecificOutput.additionalContext // empty' 2>/dev/null || true)
+[ -z "$handoff" ] || context "$handoff"
 
 common_dir() { git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null; }
 

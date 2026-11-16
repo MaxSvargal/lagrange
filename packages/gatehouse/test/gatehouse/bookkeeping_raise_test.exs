@@ -5,7 +5,7 @@ defmodule Gatehouse.BookkeepingRaiseTest do
   alias Gatehouse.Bookkeeping.Raises
   alias Gatehouse.GitFixture
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @config """
   [

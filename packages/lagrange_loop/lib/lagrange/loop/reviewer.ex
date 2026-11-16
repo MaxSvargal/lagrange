@@ -4,11 +4,14 @@ defmodule Lagrange.Loop.Reviewer do
   session on the `reviewer:` model of the change's radius, read-only
   tools, a prompt from the change and its diff, and a JSON verdict
   `pass`, `block` or `unknown` with findings. An `unknown` is asked once
-  more in a new session; a second one stays `unknown`.
+  more in a new session; a second one stays `unknown`. A turn halts a call
+  at `session_tokens`, takes the machine's turn slot and returns its figures
+  as `:turns`; a turn that fails is not asked again (`coding-loop/FR-284`).
   """
   @moduledoc tier: :internal
 
   alias Lagrange.Loop.{Accounts, Config, Prompt, RolePrompt}
+  alias Lagrange.Loop.Agent.Stream
 
   @tools RolePrompt.tools(:reviewer)
 
@@ -52,14 +55,17 @@ defmodule Lagrange.Loop.Reviewer do
 
   @doc """
   Reviews in `worktree` with `prompt`. `ctx` holds `:config`, `:radius`,
-  `:agent` and `:agent_opts`, and optionally `:pool` (`Lagrange.Loop.Accounts`). `%{verdict:, findings:, session:, model:}`
-  where `verdict` is `:pass`, `:block` or `:unknown`.
+  `:agent` and `:agent_opts`, and optionally `:pool` (`Lagrange.Loop.Accounts`) and
+  `:machine` (`{turns dir, lanes}`). `%{verdict:, findings:, session:, model:, turns:}`
+  where `verdict` is `:pass`, `:block` or `:unknown` and `turns` the data of each
+  turn's `turn` event.
   """
   @spec review(Path.t(), String.t(), map()) :: map()
-  def review(worktree, prompt, ctx), do: ask(worktree, prompt, ctx, 2)
+  def review(worktree, prompt, ctx), do: ask(worktree, prompt, ctx, 2, [])
 
-  defp ask(worktree, prompt, ctx, left) do
+  defp ask(worktree, prompt, ctx, left, turns) do
     entry = Config.model(ctx.config, :reviewer, ctx.radius)
+    budget = ctx.config[:session_tokens]
 
     request = %{
       prompt: prompt,
@@ -71,38 +77,70 @@ defmodule Lagrange.Loop.Reviewer do
       schema: @schema,
       tools: @tools,
       env: [],
-      on_call: fn _ -> :cont end
+      on_call: fn context, _id -> if context >= budget, do: :halt, else: :cont end
     }
 
     result =
       Accounts.turn(request, &ctx.agent.turn(&1, ctx.agent_opts),
         pool: Map.get_lazy(ctx, :pool, fn -> Accounts.pool(nil) end),
-        machine: nil,
+        machine: Map.get(ctx, :machine),
         waiting: fn -> :ok end,
         limit_wait: ctx.config[:limit_wait],
         notify: Map.get(ctx, :limit_notify, fn _ -> :ok end)
       )
 
-    verdict =
+    {verdict, turns} =
       case result do
         {:ok, turn} ->
-          turn.note
-          |> verdict(turn.session_id, entry[:model])
-          |> Map.put(:denials, denials(turn.events))
+          v =
+            turn.note
+            |> verdict(turn.session_id, entry[:model])
+            |> Map.put(:denials, denials(turn.events))
+
+          {v, turns ++ [figures(turn, entry, budget, ctx.config)]}
 
         {:error, reason} ->
-          %{
+          text = if is_binary(reason), do: reason, else: inspect(reason, limit: 5)
+
+          error = %{
             verdict: :unknown,
             findings: [],
             session: nil,
             model: entry[:model],
-            error: inspect(reason)
+            error: text
           }
+
+          {error, turns}
       end
 
-    if verdict.verdict == :unknown and left > 1,
-      do: ask(worktree, prompt, ctx, left - 1),
-      else: verdict
+    if verdict.verdict == :unknown and left > 1 and not Map.has_key?(verdict, :error),
+      do: ask(worktree, prompt, ctx, left - 1, turns),
+      else: Map.put(verdict, :turns, turns)
+  end
+
+  defp figures(turn, entry, budget, config) do
+    f = Stream.figures(turn.events, Lagrange.Loop.Weights.from(config))
+
+    %{
+      "task" => "review",
+      "role" => "reviewer",
+      "model" => entry[:model],
+      "effort" => entry[:effort],
+      "session" => turn.session_id,
+      "new_session" => true,
+      "input" => f.input,
+      "cache_creation" => f.cache_creation,
+      "cache_read" => f.cache_read,
+      "output" => f.output,
+      "weighted" => f.weighted,
+      "turn_peak" => f.peak,
+      "start_context" => f.start_context,
+      "budget" => budget,
+      "cost_usd" => f.cost_usd,
+      "wall_ms" => turn.wall_ms,
+      "tool_calls" => f.tool_calls,
+      "usage_reported" => f.usage_reported
+    }
   end
 
   defp verdict(%{"verdict" => v, "findings" => findings}, session, model)

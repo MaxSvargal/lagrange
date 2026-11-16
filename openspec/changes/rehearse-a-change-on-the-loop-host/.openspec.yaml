@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-15
+status: approved
+level: process
+depends_on: [batch-the-tasks-that-need-a-signed-in-cli, keep-rehearsal-runs-out-of-the-loop-database]
+blast_radius: contained
+autonomy: attended
+stream: coding-loop

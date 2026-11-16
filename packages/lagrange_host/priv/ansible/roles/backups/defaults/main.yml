@@ -43,6 +43,7 @@ lagrange_backup_rclone_env: "/etc/{{ lagrange_product }}/backup-rclone.env"
 
 lagrange_backup_restic_env: "/etc/{{ lagrange_product }}/backup-restic.env"
 lagrange_backup_restic_lock_wait: 6h
+lagrange_backup_unlock: "/usr/local/sbin/{{ lagrange_product }}-restic-unlock"
 lagrange_backup_tenant_root: "{{ lagrange_tenant_root | default('/var/lib/' ~ lagrange_product ~ '/tenants') }}"
 
 lagrange_backup_units:

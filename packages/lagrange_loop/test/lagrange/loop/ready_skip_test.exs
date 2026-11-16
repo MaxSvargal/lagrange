@@ -1,6 +1,6 @@
 defmodule Lagrange.Loop.ReadySkipTest do
   # protects: the loop starts no model turn for a task whose Verify names a Mix task the base does not define (verification/FR-1178)
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Status
 

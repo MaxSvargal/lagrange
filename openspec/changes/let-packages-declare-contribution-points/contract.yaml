@@ -1,0 +1,27 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: platform/FR-258/S1
+    test: test/lagrange/contribution_test.exs
+    app: lagrange_resource
+  - id: platform/FR-258/S2
+    test: test/lagrange/contribution_test.exs
+    app: lagrange_resource
+  - id: platform/FR-259/S1
+    test: test/lagrange/contribution_check_test.exs
+    app: lagrange_resource
+  - id: platform/FR-259/S2
+    test: test/lagrange/contribution_boot_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-260/S1
+    test: test/mix/tasks/lagrange.contributions_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-260/S2
+    test: test/mix/tasks/lagrange.contributions_test.exs
+    app: lagrange_kernel

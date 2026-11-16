@@ -65,6 +65,8 @@ fun Gatehouse.OpenSpec.IdReservations.reserve/3
 fun Gatehouse.OpenSpec.Ids.collisions/1
 fun Gatehouse.OpenSpec.Ids.describe/1
 fun Gatehouse.OpenSpec.Ids.tree_findings/1
+fun Gatehouse.OpenSpec.Lane.report/1
+fun Gatehouse.OpenSpec.Lessons.entries/2
 fun Gatehouse.OpenSpec.Metrics.week/2
 fun Gatehouse.OpenSpec.MutationRecorder.accept/4
 fun Gatehouse.OpenSpec.MutationRecorder.to_task/2
@@ -101,6 +103,7 @@ fun Gatehouse.OpenSpec.ScenarioSkeleton.render/2
 fun Gatehouse.OpenSpec.Sessions.ingest/1
 fun Gatehouse.OpenSpec.Sessions.ingest/2
 fun Gatehouse.OpenSpec.SkillsInstall.agents/0
+fun Gatehouse.OpenSpec.SkillsInstall.declared/1
 fun Gatehouse.OpenSpec.SkillsInstall.run/2
 fun Gatehouse.OpenSpec.SpecBytes.sizes/1
 fun Gatehouse.OpenSpec.SpecBytes.write/1
@@ -120,6 +123,7 @@ fun Gatehouse.OpenSpec.Status.tree_findings/2
 fun Gatehouse.OpenSpec.Status.verdict/2
 fun Gatehouse.OpenSpec.Status.verdict/3
 fun Gatehouse.OpenSpec.TaskLedger.step/0
+fun Gatehouse.OpenSpec.TaskLedger.tasks/1
 fun Gatehouse.OpenSpec.TaskLedger.unnoted/3
 fun Gatehouse.OpenSpec.Tasks.line/1
 fun Gatehouse.OpenSpec.Tasks.parse/1
@@ -143,6 +147,7 @@ module Gatehouse.OpenSpec.AshVerify
 module Gatehouse.OpenSpec.AshVerify.Solo
 module Gatehouse.OpenSpec.ChangeFiles
 module Gatehouse.OpenSpec.ChangeShape
+module Gatehouse.OpenSpec.Citations
 module Gatehouse.OpenSpec.Consumers
 module Gatehouse.OpenSpec.ContractTestLocation
 module Gatehouse.OpenSpec.Evidence
@@ -153,12 +158,15 @@ module Gatehouse.OpenSpec.IdClaims
 module Gatehouse.OpenSpec.IdNext
 module Gatehouse.OpenSpec.IdReservations
 module Gatehouse.OpenSpec.Ids
+module Gatehouse.OpenSpec.Lane
+module Gatehouse.OpenSpec.Lessons
 module Gatehouse.OpenSpec.Metrics
 module Gatehouse.OpenSpec.MutationRecorder
 module Gatehouse.OpenSpec.ObligationLock
 module Gatehouse.OpenSpec.PendingGraders
 module Gatehouse.OpenSpec.PromotedPointers
 module Gatehouse.OpenSpec.ProposedContract
+module Gatehouse.OpenSpec.ReviewScope
 module Gatehouse.OpenSpec.ScenarioLinks
 module Gatehouse.OpenSpec.ScenarioSkeleton
 module Gatehouse.OpenSpec.Sessions

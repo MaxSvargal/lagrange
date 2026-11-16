@@ -4,7 +4,7 @@
 # protects: coding-loop/FR-005 a blocked finish repair waits on a person and the answer resumes it
 # protects: coding-loop/FR-026the runner removes the worktree and branch it made once the change lands
 defmodule Lagrange.Loop.FinishTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Land, Runner}
   alias Lagrange.Loop.Store.TaskRun
@@ -57,7 +57,7 @@ defmodule Lagrange.Loop.FinishTest do
     assert File.read!(Path.join(root, "openspec/specs/x/spec.md")) =~ @req
 
     assert git!(root, ["log", "--reverse", "--format=%s", "main^1..main^2"]) |> String.split("\n") ==
-             for(i <- 1..4, do: "Edit `lib/c#{i}.ex` {tokens: 1000}") ++ ["c: archive"]
+             for(i <- 1..4, do: "Edit `lib/c#{i}.ex`") ++ ["c: archive"]
 
     assert [%{data: %{"merge" => m, "tree" => tree, "pushed" => false}}] = events(loop, "landed")
     assert m == git!(root, ["rev-parse", "main"])

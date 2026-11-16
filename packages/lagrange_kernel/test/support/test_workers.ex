@@ -55,3 +55,14 @@ defmodule Lagrange.Platform.TestSupport.SystemNoteWriter do
     end
   end
 end
+
+defmodule Lagrange.Platform.TestSupport.NoteReader do
+  @moduledoc "A worker that reads the notes of the tenant its args name and returns their bodies (`platform/FR-249`)."
+  use Lagrange.Tenancy.Workers.TenantWorker, queue: :tenant_work
+
+  @impl true
+  def perform_scoped(%Oban.Job{}, scope) do
+    with {:ok, notes} <- Lagrange.Platform.TestSupport.Notes.list_notes(scope: scope),
+         do: {:ok, notes |> Enum.map(& &1.body) |> Enum.sort()}
+  end
+end

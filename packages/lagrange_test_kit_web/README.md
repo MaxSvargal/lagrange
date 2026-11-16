@@ -36,6 +36,14 @@ config :lagrange_test_kit_web, LagrangeWeb.Surface.Test,
   renderers: [%{kind: :gate_ask, renderer: MyAppWeb.Gate, function: :gate, ...}]
 ```
 
+A product that signs members in its own way names its function once, and
+`Lagrange.TestKit.SignIn.sign_in/3` calls it with the conn and the member in place of the
+platform accounts' session:
+
+```elixir
+config :lagrange_test_kit_web, sign_in: {MyAppWeb.TestSignIn, :sign_in}
+```
+
 A `use` may pass any journey option itself. A journey module whose
 `endpoint:` or case module is missing does not compile, and the error names
 the option. The tenant a journey or a surface check parks its run in comes

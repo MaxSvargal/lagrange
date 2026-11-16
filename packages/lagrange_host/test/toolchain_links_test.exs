@@ -4,7 +4,7 @@ defmodule LagrangeHost.ToolchainLinksTest do
 
   @moduletag :local_play
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
   @links Path.join(LagrangeHost.package_roles(), "toolchain/tasks/links.yml")

@@ -252,7 +252,8 @@ defmodule Gatehouse.Tests.Affected do
     end
   end
 
-  defp since(graph, ref) do
+  @doc "`[{test, cause}]`: every test of `graph` whose closure holds a file changed since `ref`, or one `ref` held that is now gone."
+  def since(graph, ref) do
     root = graph.root
 
     changed =

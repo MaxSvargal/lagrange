@@ -5,7 +5,7 @@ defmodule LagrangeHost.HostHealthScriptTest do
   """
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag subject: "LagrangeHost.Health.command/2"
 
   @script Path.join(LagrangeHost.priv(), "bin/host-health.sh")

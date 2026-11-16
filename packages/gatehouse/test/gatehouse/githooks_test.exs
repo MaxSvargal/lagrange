@@ -49,9 +49,19 @@ defmodule Gatehouse.GithooksTest do
 
   test "hooks of the repository's own are kept", %{tmp_dir: root} do
     git!(root, ["init", "-q"])
+    File.mkdir_p!(Path.join(root, ".githooks"))
     git!(root, ["config", "core.hooksPath", ".githooks"])
 
     assert Githooks.install(root) == {:kept, ".githooks"}
     assert git!(root, ["config", "core.hooksPath"]) == ".githooks"
+  end
+
+  @tag scenario: "testing/FR-1190/S3"
+  test "a hooks path naming no directory gets the shipped hooks", %{tmp_dir: root} do
+    git!(root, ["init", "-q"])
+    git!(root, ["config", "core.hooksPath", ".githooks"])
+
+    assert Githooks.install(root) == :ok
+    assert git!(root, ["config", "core.hooksPath"]) == Githooks.dir()
   end
 end

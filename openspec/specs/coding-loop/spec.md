@@ -10,14 +10,16 @@ The coding loop runs a change through an agent from a person's chat, within limi
 
 `mix gatehouse.openspec.skills --agents AGENTS` SHALL copy every skill
 folder under the gatehouse-openspec package's `priv/claude_plugin/skills/`
+that the run's role takes (`coding-loop/FR-380`, `coding-loop/FR-383`)
 into each named agent's skill folder under the scope's root: the project
 directory for `--scope project` (the default), the home directory for
-`--scope user`. `claude` SHALL be served from `.claude/skills/<name>/` and
-`cursor` from `.cursor/skills/<name>/`, except that `cursor` SHALL get no
-copy of its own when `claude` is installed in the same scope, because
-Cursor reads `.claude/skills/`. The command SHALL record each file it
-writes, by path relative to the root and SHA-256 of what it wrote, in
-`.gatehouse/skills.json` under the root, and a second run with an
+`--scope user`. `claude` SHALL be served from `.claude/skills/<name>/`,
+`cursor` from `.cursor/skills/<name>/`, and `codex` and `agents` from
+`.agents/skills/<name>/`, one copy per folder; `cursor` SHALL get no
+copy of its own when another agent of the run writes `.claude/skills/`
+or `.agents/skills/`, because Cursor reads both. The command SHALL record
+each file it writes, by path relative to the root and SHA-256 of what it
+wrote, in its role's record under the root, and a second run with an
 unchanged source SHALL write nothing. An unknown agent SHALL be refused
 before anything is written.
 
@@ -35,6 +37,11 @@ before anything is written.
 - **GIVEN** a project where the command ran and nothing changed since
 - **WHEN** it runs again
 - **THEN** it reports nothing written, and no installed file's modification time changed
+
+#### Scenario: Codex and the shared folder get one copy {#coding-loop/FR-128/S4}
+- **GIVEN** a project with no installed skills
+- **WHEN** the command runs with `--agents claude,codex,agents,cursor`
+- **THEN** `.claude/skills/lagrange-orchestrator/SKILL.md` and `.agents/skills/lagrange-orchestrator/SKILL.md` equal the shipped file, `.cursor/skills/` does not exist, and the record names each `.agents/skills/` file once
 
 ### Requirement: `coding-loop/FR-129` - the install never overwrites a file it did not write
 
@@ -89,31 +96,44 @@ left.
 ### Requirement: `coding-loop/FR-131` - the install registers the loop's MCP server for each agent once the loop exists
 
 At project scope, when `Mix.Tasks.Lagrange.Loop` loads in the project,
-the command SHALL set the `lagrange-loop` entry of `mcpServers` to
-`{"command": "mix", "args": ["lagrange.loop", "mcp"]}` in `.mcp.json`
-for `claude` and in `.cursor/mcp.json` for `cursor`, creating the file
-when it is missing and keeping every other key, and SHALL record the
-entry's SHA-256 under the same rules as a file: an entry it did not
-write or that changed since is reported and left. When the module does
-not load it SHALL write no MCP entry and SHALL say the loop is not
+the command with `--role operator` SHALL set the `lagrange-loop` entry of
+`mcpServers` to `{"command": "mix", "args": ["lagrange.loop", "mcp"]}`
+in `.mcp.json` for `claude` and in `.cursor/mcp.json` for `cursor`,
+creating the file when it is missing and keeping every other key, and
+SHALL write `.codex/config.toml` holding a `[mcp_servers.lagrange-loop]`
+table with the same command and arguments for `codex` when that file is
+missing. It SHALL record each entry's SHA-256 under the same rules as a
+file: an entry it did not write or that changed since is reported and
+left. The loop role SHALL write no MCP entry. When the module does not
+load it SHALL write no MCP entry and SHALL say the loop is not
 installed. At user scope it SHALL write no MCP entry and SHALL print the
 `claude mcp add` command for the person to run in a project.
 `--uninstall` SHALL remove an entry that matches its record.
 
 #### Scenario: both agents get the entry {#coding-loop/FR-131/S1}
 - **GIVEN** a project whose `.mcp.json` holds another server, and a loadable loop module
-- **WHEN** the command runs with `--agents claude,cursor`
+- **WHEN** the command runs with `--role operator --agents claude,cursor`
 - **THEN** `.mcp.json` holds the other server unchanged and the `lagrange-loop` entry, and `.cursor/mcp.json` holds the `lagrange-loop` entry
 
 #### Scenario: no loop, no entry {#coding-loop/FR-131/S2}
 - **GIVEN** a project where the loop module does not load
-- **WHEN** the command runs
+- **WHEN** the command runs with `--role operator`
 - **THEN** no `.mcp.json` or `.cursor/mcp.json` exists and the output says the loop is not installed
 
 #### Scenario: a person's own entry {#coding-loop/FR-131/S3}
 - **GIVEN** a `.cursor/mcp.json` whose `lagrange-loop` entry a person wrote over SSH, with no record
-- **WHEN** the command runs with `--agents cursor`
+- **WHEN** the command runs with `--role operator --agents cursor`
 - **THEN** the entry is unchanged and reported as foreign
+
+#### Scenario: the loop role removes the entry it recorded {#coding-loop/FR-131/S4}
+- **GIVEN** a `.mcp.json` holding only the `lagrange-loop` entry, recorded in `.gatehouse/skills.json` by an earlier install, and a loadable loop module
+- **WHEN** the command runs with `--agents claude`
+- **THEN** `.mcp.json` does not exist and the record holds no `.mcp.json#lagrange-loop` row
+
+#### Scenario: Codex gets its own config file {#coding-loop/FR-131/S5}
+- **GIVEN** a project with no `.codex/` and a loadable loop module
+- **WHEN** the command runs with `--role operator --agents codex`
+- **THEN** `.codex/config.toml` holds `[mcp_servers.lagrange-loop]`, `command = "mix"` and `args = ["lagrange.loop", "mcp"]`, and a second run writes nothing
 
 ### Requirement: `coding-loop/FR-233` - a hold lets the watch start only changes that have a priority
 
@@ -222,15 +242,19 @@ function the runner SHALL print nothing. `mix lagrange.loop run` SHALL pass
 ### Requirement: `coding-loop/FR-237` - a task commit's subject is a short sentence
 
 The subject of a task commit, written for the loop and for a lane by
-`Gatehouse.OpenSpec.TaskCommit.message/3`, SHALL be `CHANGE TASK: TEXT`,
-TEXT being the first sentence of the task's first line, cut at a word
-boundary to at most 50 characters; the trailers `Change:` and `Task:` SHALL
+`Gatehouse.OpenSpec.TaskCommit.message/3`, SHALL be TEXT alone, with no change or task prefix (the `Change:` and `Task:` trailers carry them), TEXT being the first sentence of the task's first line, cut at a word
+boundary to at most 50 characters, so the subject is within the 72 characters the commit-msg hook allows for any change name; the trailers `Change:` and `Task:` SHALL
 follow as before.
 
 #### Scenario: the sentence is cut at a word {#coding-loop/FR-237/S1}
 - **GIVEN** a task "Prove the test kit under rootless, after 3.5. As each account starts it runs more"
 - **WHEN** its commit message is built
-- **THEN** the subject is `c 3.6: Prove the test kit under rootless, after 3.5`, and a longer sentence ends at the last whole word within 50 characters
+- **THEN** the subject is `Prove the test kit under rootless, after 3.5`, and a longer sentence ends at the last whole word within 50 characters
+
+#### Scenario: every open change name fits the hook {#coding-loop/FR-237/S3}
+- **GIVEN** every change name under `openspec/changes` including the longest, and a task text of 90 characters
+- **WHEN** `TaskCommit.message/3` builds each message
+- **THEN** every subject is 72 characters or fewer, and the commit-msg hook accepts it
 
 #### Scenario: the loop writes it {#coding-loop/FR-237/S2}
 - **GIVEN** a loop run of a task with a long text
@@ -952,7 +976,8 @@ by the branch carries no `rehearsal.txt` or one whose tree hash differs from
 the tree being committed, and SHALL name `mix lagrange.loop rehearse CHANGE`
 as the fix. The step SHALL read the `rehearsal.txt` of a change already
 archived, `openspec/changes/archive/*-CHANGE/rehearsal.txt` (the newest
-match), when the open directory has none. A lane hand-back for such a change
+match), when the open directory has none. At `precommit` the step SHALL judge only the changes whose directory under `openspec/changes/` the diff touches or that a `Change:` trailer names; in `prepush` it SHALL judge every open change with a `rehearsal.txt`. `mix lagrange.land` SHALL judge every open change too, and when it finds stale rehearsals it SHALL run `mix lagrange.loop rehearse CHANGE` for each as the orchestrator actor on the land tree and commit the new `rehearsal.txt` files there, instead of failing.
+A lane hand-back for such a change
 SHALL quote the status lines.
 
 #### Scenario: an accounting diff without a rehearsal fails the step {#coding-loop/FR-246/S1}
@@ -974,6 +999,21 @@ SHALL quote the status lines.
 - **GIVEN** a branch whose diff changes `runner.ex`, a commit naming change `c`, and `c` archived under `openspec/changes/archive/` with a `rehearsal.txt`
 - **WHEN** `precommit` runs with that file's tree hash first that of the committed `packages/lagrange_loop/lib`, then another tree
 - **THEN** the first passes and the second fails naming `mix lagrange.loop rehearse c`
+
+#### Scenario: precommit leaves untouched changes alone {#coding-loop/FR-246/S5}
+- **GIVEN** a diff that changes `runner.ex` and `openspec/changes/c/`, and open changes `x` and `y` whose `rehearsal.txt` records an older tree
+- **WHEN** `precommit` runs
+- **THEN** the `loop.rehearsal` step judges `c` alone and does not name `x` or `y`
+
+#### Scenario: prepush judges the whole set {#coding-loop/FR-246/S6}
+- **GIVEN** the same tree
+- **WHEN** `prepush` runs
+- **THEN** the step fails naming `x` and `y` with `mix lagrange.loop rehearse` as the fix
+
+#### Scenario: land rehearses what is stale {#coding-loop/FR-246/S7}
+- **GIVEN** a land tree where open changes `x` and `y` hold a stale `rehearsal.txt`
+- **WHEN** `mix lagrange.land` reaches its gates
+- **THEN** it rehearses `x` and `y` as the orchestrator actor on that tree, commits both `rehearsal.txt` files there, and goes on to the gates
 
 ### Requirement: `coding-loop/FR-249` — one command lands branches up to the push
 
@@ -1171,3 +1211,1355 @@ When a loop starts with no base given, or with the base `main` or `origin/main`,
 - **GIVEN** a loop of two tasks started from `origin/green` while `main` is ahead of it
 - **WHEN** a commit lands on `main` during the first task, and in a second run `origin/green` also moves to it
 - **THEN** the second task's turn sees neither commit of `main` and no base merge is recorded; in the second run it sees both, and the base merge names `origin/green`
+
+### Requirement: `coding-loop/FR-253` - the runner brings a moved base into the loop branch
+
+Before a task's turn and before an answer's turn (`coding-loop/FR-005`),
+the runner SHALL fetch the remote the loop's base names, and when the base
+holds commits the checked-out loop branch lacks and the worktree is clean,
+SHALL merge the base into the branch as the runner (`coding-loop/FR-007`)
+and record a `base_merged` event naming the base, its commit and the
+branch's head before and after. An answer's kept diff SHALL go back on the
+tree on top of the merged branch. When the merge conflicts before a task's
+turn, the runner SHALL leave HEAD and the tree as they were before the
+merge, record a `base_conflict` event with the conflicting paths, and park
+the task with an ask naming those paths. When the merge or the kept diff
+conflicts before an answer's turn, the answer's turn SHALL take the
+conflict as `coding-loop/FR-382` says. When the base holds no commit the
+branch lacks, the runner SHALL neither merge nor record. The coder's stop
+rule SHALL say that the runner merges the base, so the coder makes no merge
+of its own unless an answer's prompt hands it a conflicted merge.
+
+#### Scenario: a base moved during a task is merged before the next turn {#coding-loop/FR-253/S1}
+- **GIVEN** a change with two tasks and a commit landed on the base during the first task's turn
+- **WHEN** the runner starts the second task
+- **THEN** the landed file is in the worktree when the second turn starts, one `base_merged` event names the landed commit, the branch holds it, and every coder prompt says the runner merges the base
+
+#### Scenario: a base moved while a task waited is merged before the answer's turn {#coding-loop/FR-253/S2}
+- **GIVEN** a task parked on a change request with a kept diff, and a commit landed on the base afterwards
+- **WHEN** the person answers the task
+- **THEN** the answer's turn sees the landed file and the kept diff, and one `base_merged` event names the landed commit
+
+#### Scenario: a conflict parks the task with its paths, the tree unchanged {#coding-loop/FR-253/S3}
+- **GIVEN** a base commit that changes a file the loop branch changes too
+- **WHEN** the runner starts the next task
+- **THEN** the task waits with an ask naming the file, a `base_conflict` event lists it, no coder turn runs, HEAD is the head before the merge, and the tree is clean with no merge in progress
+
+#### Scenario: an unchanged base is not merged {#coding-loop/FR-253/S4}
+- **GIVEN** a change with two tasks and no commit landed on the base
+- **WHEN** the loop runs both tasks
+- **THEN** no `base_merged` or `base_conflict` event is recorded and the branch holds no merge commit
+
+### Requirement: `coding-loop/FR-266` - landing rehearses every change whose rehearsal is missing or stale
+
+`mix lagrange.land` SHALL rehearse, before its gates, each open change whose
+`rehearsal.txt` is missing or records another tree of
+`packages/lagrange_loop/lib` than the landing tree, the set the
+`loop.rehearsal` step of `prepush` fails on, and commit each file written.
+
+#### Scenario: a change with no rehearsal is rehearsed {#coding-loop/FR-266/S1}
+- **GIVEN** an open change with no `rehearsal.txt`, and one whose file records another tree
+- **WHEN** `mix lagrange.land` reaches its rehearsal step
+- **THEN** both are rehearsed and a `rehearsal.txt` of each is committed before the gates run
+
+### Requirement: `coding-loop/FR-267` - a task commit passes the test-integrity guard
+
+`mix gatehouse.openspec.task_commit` SHALL run the `test_integrity` step as an
+agent before it commits, and SHALL refuse, with the step's message and
+nothing committed, when the step fails.
+
+#### Scenario: a task commit that deletes assertions is refused {#coding-loop/FR-267/S1}
+- **GIVEN** a staged diff that removes assertion lines from a test file and changes no more than the hook's rule allows
+- **WHEN** `task_commit` runs
+- **THEN** it exits non-zero with the `test_integrity` message and `HEAD` is unchanged
+
+### Requirement: `coding-loop/FR-255` — landing fetches deps after a merge that changed a lock
+
+After each merge into the landing tree, `mix lagrange.land` SHALL run
+`mix deps.get` in the directory of every `mix.lock` that merge changed,
+before the next gate, and SHALL run it for no merge that left every
+`mix.lock` unchanged. A `mix deps.get` that fails SHALL stop the command
+with its output, the directory and the fix, before any gate runs.
+
+#### Scenario: a branch changed the lock {#coding-loop/FR-255/S1}
+- **WHEN** a landed branch changes `mix.lock`
+- **THEN** `mix deps.get` runs in the land tree before the first gate
+
+#### Scenario: main changed the lock before the run {#coding-loop/FR-255/S2}
+- **WHEN** `origin/main` changed `mix.lock` before `mix lagrange.land` runs
+- **THEN** `mix deps.get` runs before the first gate
+
+#### Scenario: main changed the lock during the gates {#coding-loop/FR-255/S3}
+- **WHEN** `origin/main` changes `mix.lock` while the gates run
+- **THEN** `mix deps.get` runs after the first round and before the second round's gates
+
+#### Scenario: no lock changed {#coding-loop/FR-255/S4}
+- **WHEN** a moved `origin/main` leaves every `mix.lock` unchanged
+- **THEN** `mix deps.get` does not run
+
+#### Scenario: deps.get fails {#coding-loop/FR-255/S5}
+- **WHEN** `mix deps.get` exits non-zero
+- **THEN** the command fails naming `mix deps.get`, the directory and the fix, and no gate runs
+
+### Requirement: `coding-loop/FR-263` - a gate run keeps its whole output in a file outside the worktree
+
+Every gate run the loop starts (a task gate, the finish gate, a plan
+run's gate, the preflight's proof of the base) SHALL write the whole
+output of the gate command, standard output and standard error, to a file
+under the `gates` directory of the host profile's `root`, named by the
+run or loop, the gate and the first seven characters of the commit it
+graded, and SHALL return the file's path as `log` in the check. A second
+run of the same name SHALL NOT overwrite the first. Removing the run's
+worktree SHALL NOT remove the file. A log that cannot be written SHALL
+NOT fail the check; its `log` is nil.
+
+#### Scenario: a failed gate's output outlives its worktree {#coding-loop/FR-263/S1}
+- **GIVEN** a gate command that prints a line `boom: the real reason` on standard error and exits 1 in a scratch worktree
+- **WHEN** the loop runs the gate and then removes the worktree
+- **THEN** the check's `log` names a file outside the worktree that holds `boom: the real reason`, and the file still exists
+
+#### Scenario: a repeat run keeps the first log {#coding-loop/FR-263/S2}
+- **WHEN** the loop runs the same gate on the same commit twice
+- **THEN** two files exist and each holds its own run's output
+
+### Requirement: `coding-loop/FR-264` - a message that cites a failed gate names its log and, without a finding, shows the output's tail
+
+Every refusal, park, hand-back finding and run event that cites a failed
+gate SHALL name the gate's log path. When the gate failed and no finding
+parsed from its output, the message SHALL carry the last 20 lines of the
+output in place of a bare "failed".
+
+#### Scenario: a base proof that parsed nothing says why {#coding-loop/FR-264/S1}
+- **GIVEN** a finish gate on the base that exits 1 and prints 30 lines, the last of which is `mix: cannot compile`, with no `--json` step line
+- **WHEN** the preflight refuses the start because the base is red
+- **THEN** the refusal names the log path and carries the last 20 of those lines, `mix: cannot compile` among them, and not the first 10
+
+#### Scenario: a park for a red task gate names the log {#coding-loop/FR-264/S2}
+- **GIVEN** a task gate that fails with parsed findings and the coder cannot fix them within its attempts
+- **WHEN** the runner parks the task
+- **THEN** the park's reason names the gate's log path
+
+### Requirement: `coding-loop/FR-265` - each gate run is one run event
+
+Each gate run SHALL record one run event `gate_run` with the gate, the
+exit status, the duration in milliseconds and the log path, whether it
+passed or not, so that `mix lagrange.loop log` prints it among the loop's
+steps.
+
+#### Scenario: the log shows the gate trace {#coding-loop/FR-265/S1}
+- **GIVEN** a loop whose task gate failed once and passed on the second run
+- **WHEN** a person runs `mix lagrange.loop log`
+- **THEN** it prints two `gate_run` lines in order, the first with a non-zero `exit`, the second with `exit=0`, each with `gate`, `duration_ms` and `log`
+
+### Requirement: `coding-loop/FR-259` - a loop session loads no MCP server
+
+Every coder and reviewer turn SHALL start the agent CLI with
+`--strict-mcp-config` and no `--mcp-config`, so that no MCP server from
+the repository, the user or a plugin loads into the session.
+
+#### Scenario: a turn's argv carries --strict-mcp-config {#coding-loop/FR-259/S1}
+- **GIVEN** a turn request for any role
+- **WHEN** the loop builds the agent CLI's argv
+- **THEN** the argv contains `--strict-mcp-config` and does not contain `--mcp-config`
+
+### Requirement: `coding-loop/FR-254` - the runner can rotate the batch size between coder sessions
+
+With `loop: [batch_rotate: true]` (default `false`) the runner SHALL give
+each new coder session an arm in turn, `one` first: a session of arm
+`one` SHALL hold one task, as with `batch_tasks: 1`, and a session of arm
+`config` SHALL be batched under `loop: [batch_tasks:]` as without the
+flag (`coding-loop/FR-051`). The `turn` and `closed` events of a session
+SHALL carry its `arm`. `status` SHALL report per arm the closed tasks,
+the tokens and the cost per closed task, the first-pass share and the
+repair rounds per closed task, and SHALL say that the comparison is not
+yet meaningful while an arm has fewer than 10 closed tasks. Without the
+flag no event SHALL carry an arm and `status` SHALL report none.
+
+#### Scenario: the arms alternate {#coding-loop/FR-254/S1}
+- **GIVEN** `batch_rotate: true`, `batch_tasks: 6` and four overlapping tasks
+- **WHEN** the loop runs the change
+- **THEN** task 1.1 runs alone in a session of arm `one` and tasks 1.2 to 1.4 run in one session of arm `config`, and the `turn` and `closed` events of each carry that arm
+
+#### Scenario: the flag is off {#coding-loop/FR-254/S2}
+- **GIVEN** `batch_tasks: 6` and no `batch_rotate`
+- **WHEN** the loop runs three overlapping tasks
+- **THEN** one session runs them and no event carries an arm
+
+#### Scenario: figures per arm {#coding-loop/FR-254/S3}
+- **GIVEN** 12 closed tasks of arm `one` at 50000 tokens and 4 of arm `config` at 30000
+- **WHEN** a person runs `status`
+- **THEN** it shows both arms with their counts, tokens, cost, first-pass share and repair rounds per closed task
+
+#### Scenario: a small arm is not yet meaningful {#coding-loop/FR-254/S4}
+- **GIVEN** 12 closed tasks of arm `one` and 4 of arm `config`
+- **WHEN** a person runs `status`
+- **THEN** it says that arm `config` has 4 closed tasks and that the comparison is not yet meaningful, and says so for no arm with 10 or more
+
+### Requirement: `coding-loop/FR-271` - a waiting change's item names the root cause it waits on
+
+The watch SHALL give each approved change it does not start a waiting
+reason that names why the blocker is still open. For a dependency that
+has no open task and is not archived, the reason SHALL say so. For a
+dependency that is a draft, it SHALL say that. For a dependency that
+itself waits, it SHALL name that dependency's own cause. An approved change whose code loop
+ended failed or stalled, and which the watch does not start again, SHALL
+wait with a reason that names the loop, its outcome and when it ended.
+It SHALL NOT drop out of the waiting list.
+
+#### Scenario: a dependency finished but not archived {#coding-loop/FR-271/S1}
+- **GIVEN** approved change B that depends on approved change A, and A has every task ticked and is not archived
+- **WHEN** the watch ticks
+- **THEN** B's open `wait` item reads that B waits on A, which has no open task and is not archived
+
+#### Scenario: a chain names the first cause {#coding-loop/FR-271/S2}
+- **GIVEN** approved C that depends on approved B, which depends on draft A
+- **WHEN** the watch ticks
+- **THEN** C's reason names B and that B waits on A, a draft
+
+#### Scenario: a failed loop's change stays in the list {#coding-loop/FR-271/S3}
+- **GIVEN** approved change D whose only code loop ended `failed`
+- **WHEN** the watch ticks
+- **THEN** D starts no loop, and D's open `wait` item names that loop's id, the outcome `failed` and its end time
+
+### Requirement: `coding-loop/FR-272` - a loop idle with work opens one stall item and says so once
+
+The watch SHALL treat a tick as stalled when all of these hold: nothing
+started and nothing was planned; at least one change waits; no loop is live; and the last loop start, loop end or opening of
+a waiting item is at least `loop: [health: [stall_minutes:]]` old
+(default 30). A loop stays live while its unit is active or its owner process
+answers. A unit that `systemctl` reads with a non-zero exit, or cannot
+read, SHALL NOT count as alive; `coding-loop/FR-273` treats it as a
+failed unit.
+
+On a stalled tick, the watch SHALL keep one open item of kind `stall`
+addressed to the orchestrator. The item SHALL list each waiting change
+with its reason, and the red base when `coding-loop/FR-274` reports one.
+When it opens the item, it SHALL run `on_wait` once and write one line
+beginning `warning:` to its standard error. A later stalled tick SHALL
+NOT open a second item, run `on_wait` again or repeat the line. On the
+first tick that is not stalled, the watch SHALL close the item. With
+`stall_minutes: nil` it SHALL open no stall item.
+
+#### Scenario: no item before the threshold, one after {#coding-loop/FR-272/S1}
+- **GIVEN** an approved change waiting on a draft dependency, no live loop, the last loop start 29 minutes ago and its waiting item opened then, and `stall_minutes: 30`
+- **WHEN** the watch ticks, and ticks again two minutes later
+- **THEN** the first tick opens no `stall` item, and the second opens one that names the change and its reason, runs `on_wait` once and writes one `warning:` line
+
+#### Scenario: later ticks repeat nothing {#coding-loop/FR-272/S2}
+- **GIVEN** an open `stall` item and the same waiting changes
+- **WHEN** the watch ticks three more times
+- **THEN** one `stall` item stays open, `on_wait` ran once in all, and the `warning:` line was written once
+
+#### Scenario: the item closes when work moves {#coding-loop/FR-272/S3}
+- **GIVEN** an open `stall` item
+- **WHEN** the blocker clears and the next tick starts a loop
+- **THEN** the `stall` item is closed
+
+#### Scenario: an unreadable unit is not alive {#coding-loop/FR-272/S4}
+- **GIVEN** a live code loop of change C owned by a unit, and a `systemctl` that exits 1 for it
+- **WHEN** the watch ticks
+- **THEN** the loop is `failed`, its `orphaned` event reads the result as `unavailable`, and the claim on C is released
+
+#### Scenario: a long gate in a live unit is not a stall {#coding-loop/FR-272/S5}
+- **GIVEN** one live loop whose unit `systemctl` reads as `active`, which has recorded no event for two hours, and waiting changes
+- **WHEN** the watch ticks
+- **THEN** no `stall` item opens
+
+### Requirement: `coding-loop/FR-273` - a failed loop unit is released, retried, then parked with its log tail
+
+When the unit of a live code loop is no longer active and the loop
+recorded no `loop_ended`, the watch SHALL do four things:
+- record the unit's result, its main exit status and the last
+  `loop: [health: [tail_lines:]]` lines of its journal (default 40) on
+  the loop's `orphaned` event, or `unavailable` with the error when a
+  read fails;
+- finish the loop `failed`;
+- release the watch's claim on each of the loop's changes;
+- start the change again from its branch, up to
+  `loop: [health: [unit_retries:]]` times (default 1).
+
+When the retries are used up, the watch SHALL start the change no more.
+It SHALL open one item addressed to the orchestrator that names the
+change, the unit, the result and the tail, and that gives the command to
+continue the change by hand, and it SHALL run `on_wait` once for that
+item. A loop whose owner is a process keeps the limit of
+`coding-loop/FR-015`.
+
+#### Scenario: a first failure is recorded, released and retried {#coding-loop/FR-273/S1}
+- **GIVEN** a live code loop of change C whose unit `systemctl` reads as `failed` with result `exit-code`, a journal whose last line is `** (RuntimeError) boom`, and `unit_retries: 1`
+- **WHEN** the watch ticks
+- **THEN** the loop is `failed`, its `orphaned` event holds the result and a tail that ends in `** (RuntimeError) boom`, the claim on C is released, and a new loop of C starts from the failed loop's branch
+
+#### Scenario: a second failure parks the change {#coding-loop/FR-273/S2}
+- **GIVEN** change C whose two code loops both ended through failed units, and `unit_retries: 1`
+- **WHEN** the watch ticks twice
+- **THEN** no loop of C starts, one item for the orchestrator names C, the unit and the tail, and `on_wait` ran once
+
+#### Scenario: an unreadable journal still parks {#coding-loop/FR-273/S3}
+- **GIVEN** a failed unit and a `journalctl` that exits 1
+- **WHEN** the watch ticks
+- **THEN** the `orphaned` event's tail reads `unavailable` with the error, and the loop is released as in S1
+
+### Requirement: `coding-loop/FR-274` - a base red past a threshold opens an item
+
+On the first tick that finds the red marker of `coding-loop/FR-238`
+after a green one, the watch SHALL record a `base_red` event with the
+marker's sha and reason. On the first tick that finds no marker after a
+`base_red`, it SHALL record a `base_green` event. While the base has
+been red for `loop: [health: [red_minutes:]]` or longer (default 120),
+counted from that `base_red`, the watch SHALL keep one open item
+addressed to the orchestrator. The item SHALL name the sha, the time the
+base turned red, the marker's reason, and how many commits `green` is
+behind the base when `green` exists. The watch SHALL run `on_wait` once
+when it opens the item, and SHALL close the item on `base_green`. With
+`red_minutes: nil` it SHALL open no item; the events stay.
+
+#### Scenario: red under the threshold opens nothing {#coding-loop/FR-274/S1}
+- **GIVEN** a mirror marker `abc123\tlog /srv/x.log` first seen 60 minutes ago, and `red_minutes: 120`
+- **WHEN** the watch ticks
+- **THEN** one `base_red` event exists and no red base item is open
+
+#### Scenario: red past the threshold opens one item {#coding-loop/FR-274/S2}
+- **GIVEN** the same marker first seen 121 minutes ago
+- **WHEN** the watch ticks twice
+- **THEN** one item names `abc123`, the time the base turned red and `/srv/x.log`, and `on_wait` ran once
+
+#### Scenario: green closes it {#coding-loop/FR-274/S3}
+- **GIVEN** an open red base item
+- **WHEN** the marker is removed and the watch ticks
+- **THEN** a `base_green` event is recorded and the item is closed
+
+### Requirement: `coding-loop/FR-275` - `metrics` prints the loop's autonomy per day
+
+`mix lagrange.loop metrics [--days N] [--json]` SHALL print one row per
+UTC day for the last N days (default 7) and a total row. Each row SHALL
+show:
+- the hours idle with work: the time `stall` items covered, counted from
+  each item's `since`;
+- the hours of red base: from each `base_red` to the next `base_green`,
+  or to now;
+- the failed units;
+- the distinct parked changes;
+- the manual interventions.
+
+A period that crosses midnight SHALL be split between the two days. The
+commands `answer`, `release --force`, `pause`, `resume`, and `run`
+without `--loop` SHALL each record one `intervention` event with the
+command. A day with no interventions, no stall time and no failed unit
+SHALL be marked `unattended`. `--json` SHALL print the same rows as a
+list of maps.
+
+#### Scenario: a day's figures {#coding-loop/FR-275/S1}
+- **GIVEN** on one day a `stall` item that covered 02:00 to 05:30, a `base_red` at 22:00 with no `base_green` and the clock at 23:00, one `orphaned` event with a unit, and one `intervention` event
+- **WHEN** `metrics --days 1 --json` runs
+- **THEN** the day shows 3.5 idle hours, 1.0 red hours, 1 failed unit, 1 intervention, and is not `unattended`
+
+#### Scenario: a period over midnight is split {#coding-loop/FR-275/S2}
+- **GIVEN** a `stall` item that covered 23:00 to 01:00 of the next day
+- **WHEN** `metrics --days 2` runs
+- **THEN** each of the two days shows 1.0 idle hour
+
+#### Scenario: a manual command counts {#coding-loop/FR-275/S3}
+- **WHEN** `mix lagrange.loop resume` runs
+- **THEN** one `intervention` event with the command `resume` is recorded, and that day is not `unattended`
+
+### Requirement: `coding-loop/FR-256` — one command lands branches and pushes the green tree
+
+`mix lagrange.ship BRANCH... [--name NAME] [--log PATH]` SHALL run the
+landing of `coding-loop/FR-249` with the same arguments and, only when it
+passes, fetch `origin` in the land tree, check that `origin/main` is an
+ancestor of the tree's head, push `HEAD:main` with ssh keepalives, and
+check with `git ls-remote` that origin's `main` is the tree's head. With
+`--log`, it SHALL then append one tab-separated row to PATH naming the
+date, the pushed sha, the branches and a command that undoes the push.
+The first failing step SHALL stop it with the step and its fix, and
+nothing SHALL be pushed unless every step before the push passed.
+
+#### Scenario: a red land pushes nothing {#coding-loop/FR-256/S1}
+- **WHEN** `mix precommit` fails in the land tree
+- **THEN** the command fails naming `mix precommit`, origin's `main` is unchanged and PATH gains no row
+
+#### Scenario: a green land is pushed and logged {#coding-loop/FR-256/S2}
+- **WHEN** `mix lagrange.ship lane/one lane/two --log PATH` runs and every step passes
+- **THEN** origin's `main` is the land tree's head, and PATH gains one row with `push main <sha>`, both branches and a command that restores the previous `main`'s content
+
+#### Scenario: main moved after the land {#coding-loop/FR-256/S3}
+- **WHEN** origin's `main` gains a commit the land tree lacks after the landing passed
+- **THEN** the command fails naming `origin/main moved` and its fix, origin's `main` stays where it moved, and PATH gains no row
+
+### Requirement: `coding-loop/FR-257` — a landed lane is removed in one command
+
+`mix gatehouse.lane.done NAME [--branch BRANCH]` SHALL remove the
+worktree `mix gatehouse.lane.new NAME` made and its branch (`lane/NAME`
+unless `--branch` names another) only when the branch is an ancestor of
+the local `origin/main`. Otherwise it SHALL name the branch's commits
+`origin/main` lacks and remove nothing. A worktree with uncommitted files
+SHALL be kept.
+
+#### Scenario: a merged lane is removed {#coding-loop/FR-257/S1}
+- **WHEN** `lane/one` is an ancestor of `origin/main` and the command runs for `one`
+- **THEN** its worktree and branch are gone and other lanes are untouched
+
+#### Scenario: an unmerged lane is refused {#coding-loop/FR-257/S2}
+- **WHEN** `lane/two` has a commit `origin/main` lacks and the command runs for `two`
+- **THEN** it fails naming that commit, and the worktree and branch remain
+
+### Requirement: `coding-loop/FR-258` — one table shows the lane worktrees
+
+`mix lagrange.lanes` SHALL print one row per worktree under the lanes
+root beside the main checkout, with its directory, its branch, its
+commits ahead of the local `origin/main`, whether `origin/main` holds it,
+the age of its last commit, its count of uncommitted files, and each
+OpenSpec change it touches with that change's `status`. It SHALL fetch
+nothing and change no ref, index or file.
+
+#### Scenario: the table rows {#coding-loop/FR-258/S1}
+- **WHEN** one lane has a committed draft change, an uncommitted approved change and an untracked file, a second lane equals `main`, and a third worktree lies outside the lanes root
+- **THEN** the first row shows 1 ahead, not merged, 2 uncommitted files and both changes with their status, the second shows 0 ahead and merged with no change, and the third worktree has no row
+
+### Requirement: `coding-loop/FR-321` - the turn limit follows memory and counts the whole host
+
+When no turn limit is set, the default limit SHALL be the smaller of the
+online cores and the memory runs may hold divided by `run_memory` of the host
+profile (default 2 GB), and at least 1. The memory runs may hold SHALL be the
+`MemoryMax` of `lagrange-runs.slice` when the user manager gives one in bytes,
+else the host's total memory. The runs in flight SHALL be counted over every
+loop run unit of the owner on the host, so two watches share one limit.
+
+#### Scenario: memory binds {#coding-loop/FR-321/S1}
+- **GIVEN** 16 cores, 32 GB and `run_memory` 4 GB with no limit set
+- **WHEN** the default limit is read
+- **THEN** it is 8
+
+#### Scenario: two watches share the limit {#coding-loop/FR-321/S2}
+- **GIVEN** a limit of 4 and 3 live run units of another watch's repository
+- **WHEN** this watch ticks with room for many starts
+- **THEN** it starts one run
+
+#### Scenario: the run slice binds {#coding-loop/FR-321/S3}
+- **GIVEN** 16 cores, 32 GB, a `lagrange-runs.slice` `MemoryMax` of 14 GB and the default `run_memory`, with no limit set
+- **WHEN** the default limit is read
+- **THEN** it is 7
+
+### Requirement: `coding-loop/FR-322` - a killed unit is recorded
+
+When a watch finds its own unit or a run unit ended by the OOM killer, it
+SHALL record one `oom_killed` event per kill and keep one open inbox item for
+the orchestrator naming the unit. `Status.health_metrics/3` SHALL count these
+events per day, and a day with one SHALL NOT read `unattended`.
+
+#### Scenario: a kill shows in the metrics {#coding-loop/FR-322/S1}
+- **GIVEN** a run unit whose result is `oom-kill`
+- **WHEN** the watch ticks and `metrics --days 1` runs
+- **THEN** one open inbox item names the unit and the day counts 1 `oom_killed` and is not `unattended`
+
+#### Scenario: the watch's own kill is recorded once {#coding-loop/FR-322/S2}
+- **GIVEN** the journal of the watch's own unit records that it failed with result `oom-kill`
+- **WHEN** the restarted watch ticks twice
+- **THEN** there is one `oom_killed` event and one open inbox item naming the watch's unit
+
+### Requirement: `coding-loop/FR-347` - a task joins a batch by its affinity to it
+
+`loop: [batch_rule:]` SHALL take `:affinity` (the default) or `:overlap`,
+and config load SHALL refuse any other value, and a `loop:
+[batch_affinity:]` (default 0.2) outside the range above 0 to 1,
+naming the setting and the value. Under `:overlap` the join test of
+`coding-loop/FR-051` SHALL hold unchanged. Under `:affinity` a task SHALL
+pass the join test when the `:overlap` test passes or when its affinity
+to the batch is at least `batch_affinity`, where a write set's keys are
+the apps it names, the app each of its paths lies under
+(`packages/NAME/` or `apps/NAME/`) and, by its path from the repository
+root, every directory between that app's root and each path, and the
+affinity is the largest Jaccard index
+between the task's keys and the keys of one task already in the batch (0
+when either key set is empty). The model, line, cap and budget tests of
+`coding-loop/FR-051` and `coding-loop/FR-052` SHALL apply under both
+rules, and the `rotated` event of a task the affinity refused SHALL name
+its affinity and `batch_affinity`.
+
+#### Scenario: one directory, no shared path and no app {#coding-loop/FR-347/S1}
+- **GIVEN** `batch_rule: :affinity`, a change whose contract names no app for tasks 1.1 and 1.2, and 1.1 naming only `packages/lagrange_loop/lib/lagrange/loop/batch.ex` and 1.2 only `packages/lagrange_loop/lib/lagrange/loop/plan.ex`
+- **WHEN** the loop runs the change
+- **THEN** one coder session runs 1.1 and 1.2
+
+#### Scenario: the old rule refuses the same pair {#coding-loop/FR-347/S2}
+- **GIVEN** the tasks of S1 and `batch_rule: :overlap`
+- **WHEN** the loop runs the change
+- **THEN** 1.2 starts in a new session
+
+#### Scenario: a shared app above the threshold {#coding-loop/FR-347/S3}
+- **GIVEN** `batch_rule: :affinity`, 1.1 naming only `packages/lagrange_loop/lib/lagrange/loop/batch.ex` and 1.2 only `packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex`, whose affinity is 2 keys of 6
+- **WHEN** the loop runs the change with `batch_affinity: 0.2` and again with `batch_affinity: 0.5`
+- **THEN** with 0.2 one session runs both, and with 0.5 1.2 starts in a new session and the `rotated` event names an affinity of 0.33 and `batch_affinity` 0.5
+
+#### Scenario: no shared app or directory {#coding-loop/FR-347/S4}
+- **GIVEN** `batch_rule: :affinity`, 1.1 naming only `packages/lagrange_loop/lib/lagrange/loop/batch.ex` and 1.2 only `packages/gatehouse/lib/gatehouse/run.ex`
+- **WHEN** 1.1 closes
+- **THEN** 1.2 starts in a new session
+
+#### Scenario: affinity never joins less than overlap {#coding-loop/FR-347/S5}
+- **GIVEN** every pair of write sets of up to two paths and up to two apps, drawn from six paths in three packages and those three apps
+- **WHEN** the join test runs under `:overlap` and under `:affinity` with `batch_affinity: 1.0`
+- **THEN** every pair the `:overlap` rule joins is joined by the `:affinity` rule
+
+#### Scenario: a value config refuses {#coding-loop/FR-347/S6}
+- **GIVEN** `loop: [batch_rule: :nearest]` in one checkout and `loop: [batch_affinity: 0]` in another
+- **WHEN** the loop loads its settings in each
+- **THEN** it refuses naming `batch_rule` and `:nearest` in the first and `batch_affinity` and 0 in the second, and no coder turn ran
+
+### Requirement: `coding-loop/FR-348` - the runner picks a change's next task by affinity within its dependency order
+
+Under `batch_rule: :affinity` the run order of `coding-loop/FR-002` and
+`coding-loop/FR-051` SHALL be a topological order of each change's open
+tasks, built at each task boundary: a task SHALL be ready when every
+task it depends on is closed or skipped by the loop, and a task SHALL
+depend on every earlier task its `{after: ID ...}` marker names or its
+text names by number, every earlier task that shares a path with it, and
+every earlier task when either of the two has an empty write set. While a session is open the
+runner SHALL take, among the ready tasks of the session's change that
+pass the join test of `coding-loop/FR-347`, the one with the highest
+affinity to the batch, the earlier in `tasks.md` on a tie; when none
+passes, the session SHALL end at the boundary and the next session SHALL
+start with the first ready task in `tasks.md` order. The `turn` event of a
+task that ran before an earlier open task SHALL name those tasks, and
+`mix lagrange.loop run --dry-run` SHALL print its sessions in the order
+the runner takes them. Under `:overlap` no task SHALL run before an
+earlier open task of its change.
+
+#### Scenario: a later task joins ahead of an unrelated one {#coding-loop/FR-348/S1}
+- **GIVEN** `batch_rule: :affinity`, tasks 1.1 and 1.3 naming paths in `packages/lagrange_loop/lib/lagrange/loop/` and 1.2 a path in `packages/gatehouse/lib/gatehouse/`, no marker and no shared path
+- **WHEN** the loop runs the change
+- **THEN** one session runs 1.1 and then 1.3, a second runs 1.2, and the `turn` event of 1.3 names 1.2
+
+#### Scenario: a marked dependency holds the order {#coding-loop/FR-348/S2}
+- **GIVEN** the tasks of S1 with 1.3 marked `{after: 1.2}`
+- **WHEN** the loop runs the change
+- **THEN** 1.2 closes before 1.3 starts, and no `turn` event names a task it ran ahead of
+
+#### Scenario: a shared path is a dependency {#coding-loop/FR-348/S3}
+- **GIVEN** tasks 1.1 naming `packages/lagrange_loop/lib/lagrange/loop/batch.ex`, 1.2 naming `packages/gatehouse/lib/gatehouse/run.ex` and `packages/lagrange_loop/lib/lagrange/loop/plan.ex`, and 1.3 naming `packages/lagrange_loop/lib/lagrange/loop/plan.ex`
+- **WHEN** the loop runs the change
+- **THEN** 1.3 starts after 1.2 closed
+
+#### Scenario: an empty write set is a barrier {#coding-loop/FR-348/S4}
+- **GIVEN** tasks 1.1 and 1.4 naming paths in `packages/lagrange_loop/lib/lagrange/loop/`, 1.2 a path in `packages/gatehouse/lib/gatehouse/`, and 1.3 whose write set is empty
+- **WHEN** the loop runs the change
+- **THEN** 1.4 starts after 1.2 and 1.3 closed
+
+#### Scenario: the dry-run plan shows the same order {#coding-loop/FR-348/S5}
+- **GIVEN** the tasks of S1
+- **WHEN** a person runs `mix lagrange.loop run --dry-run` under `batch_rule: :affinity` and again under `:overlap`
+- **THEN** the first prints session 1 with 1.1 and 1.3 and session 2 with 1.2, and the second prints three sessions in `tasks.md` order
+
+#### Scenario: a task that names an earlier one {#coding-loop/FR-348/S6}
+- **GIVEN** the tasks of S1 with 1.3's text reading "extend the function task 1.2 adds"
+- **WHEN** the loop runs the change
+- **THEN** 1.2 closes before 1.3 starts
+
+### Requirement: `coding-loop/FR-349` - changes share a line by the affinity of their app sets
+
+The watch SHALL put startable changes in one line of `coding-loop/FR-038`
+when each change's app set and the app set of the line's first change
+have a Jaccard index of at least `loop: [line_affinity:]` (default 0.5),
+in place of equal app sets; the lock test and `line_tasks` of
+`coding-loop/FR-038` SHALL hold unchanged. A dependent change SHALL join a
+line under the same test against the line's first change, and its open
+dependencies SHALL all be earlier changes of the line, as
+`coding-loop/FR-038` states. A change whose contract names no app SHALL
+run in a line of its own. Config load SHALL refuse a `line_affinity`
+outside the range above 0 to 1, naming the setting and the value.
+
+#### Scenario: overlapping app sets share a line {#coding-loop/FR-349/S1}
+- **GIVEN** approved changes C naming `app: stock` and `app: ledger` and D naming `app: stock`, no dependency or lock conflict, 3 and 4 open tasks, and `line_tasks: 12`
+- **WHEN** the watch reads the base with the default `line_affinity`
+- **THEN** one line runs C and then D
+
+#### Scenario: the equal-set rule by setting {#coding-loop/FR-349/S2}
+- **GIVEN** the changes of S1 and `line_affinity: 1.0`
+- **WHEN** the watch reads the base
+- **THEN** C and D start in two lines
+
+#### Scenario: disjoint app sets {#coding-loop/FR-349/S3}
+- **GIVEN** the changes of S1 and a change E naming only `app: billing`
+- **WHEN** the watch reads the base
+- **THEN** E starts in a line of its own
+
+#### Scenario: a dependent joins by affinity {#coding-loop/FR-349/S4}
+- **GIVEN** the changes of S1 with C the line's first change, and a change F depending only on C and naming only `app: ledger`
+- **WHEN** the watch reads the base
+- **THEN** F runs in C's line after C, and F's branch is cut from C's
+
+### Requirement: `coding-loop/FR-350` - the arm compares the affinity rule with the overlap rule, and `status` says when to go back
+
+`loop: [batch_rotate:]` SHALL take `false`, `true` (the arms of
+`coding-loop/FR-254`) or `:rule`; with `:rule` the runner SHALL give each
+new coder session an arm in turn, `overlap` first, and a session SHALL
+join and pick its tasks under `batch_rule: :overlap` in arm `overlap` and
+under `batch_rule: :affinity` in arm `affinity`, each under `batch_tasks`.
+`status` SHALL show per arm the coder sessions, the closed tasks, and per
+closed task the tokens, the ramp-up and the first-pass share, with the
+not-yet-meaningful line of `coding-loop/FR-254`. When each arm holds at
+least 6 sessions and 10 closed tasks, and arm `affinity` spent more
+tokens per closed task than arm `overlap` or its first-pass share is more
+than 10 points lower, `status` SHALL name the removal rule "affinity
+batching does not pay" with both arms' figures and the setting `loop:
+[batch_rule: :overlap]`.
+
+#### Scenario: the rule arms alternate {#coding-loop/FR-350/S1}
+- **GIVEN** `batch_rotate: :rule`, `batch_tasks: 6` and the tasks of `coding-loop/FR-348/S1`
+- **WHEN** the loop runs the change
+- **THEN** the first session, of arm `overlap`, runs 1.1 alone, the second, of arm `affinity`, runs 1.2, the third, of arm `overlap`, runs 1.3, and each `turn` and `closed` event carries its session's arm
+
+#### Scenario: figures per rule arm {#coding-loop/FR-350/S2}
+- **GIVEN** closed events of 7 `overlap` sessions holding 12 tasks at 900000 tokens and 400000 ramp-up per closed task, and of 6 `affinity` sessions holding 20 tasks at 300000 and 120000, both arms at first pass 80%
+- **WHEN** a person runs `status`
+- **THEN** it shows both arms with their sessions, closed tasks, tokens, ramp-up and first-pass share per closed task, and names no removal rule for them
+
+#### Scenario: a worse affinity arm {#coding-loop/FR-350/S3}
+- **GIVEN** closed events of 6 `overlap` sessions holding 10 tasks at 300000 tokens per closed task and first pass 80%, and of 6 `affinity` sessions holding 18 tasks at 350000 and first pass 75%
+- **WHEN** a person runs `status`
+- **THEN** it names "affinity batching does not pay" with both arms' tokens and first-pass share and the setting `loop: [batch_rule: :overlap]`
+
+#### Scenario: too few sessions to judge {#coding-loop/FR-350/S4}
+- **GIVEN** the events of S3 with only 5 `affinity` sessions
+- **WHEN** a person runs `status`
+- **THEN** it names no removal rule for the arms
+
+#### Scenario: the old rule restored {#coding-loop/FR-350/S5}
+- **GIVEN** `batch_rule: :overlap`, no `batch_rotate`, and the tasks of `coding-loop/FR-348/S1`
+- **WHEN** the loop runs the change
+- **THEN** three sessions run 1.1, 1.2 and 1.3 in `tasks.md` order, and no event carries an arm
+
+### Requirement: `coding-loop/FR-281` - a plan run that did not land runs once per change text
+
+The watch SHALL NOT start a plan run for a change whose newest ended
+plan run did not land, while the change's directory on the base is the
+tree that run started from, unless a person answered that run and it
+does not wait again. The change SHALL wait with a reason that names the
+run, its outcome and the directory. A replan whose resumed planner
+session faults before its first call SHALL go on once in a new session
+from the last closing note.
+
+#### Scenario: a plan run that ended without landing {#coding-loop/FR-281/S1}
+- **GIVEN** an approved change without a plan under `plan_approval: :auto` whose plan run stalled
+- **WHEN** the watch ticks twice on the same base
+- **THEN** neither tick plans the change, and its waiting reason names the run and `openspec/changes/c/`
+
+#### Scenario: the change's text changes {#coding-loop/FR-281/S2}
+- **GIVEN** that change held by its stalled plan run
+- **WHEN** a commit on the base edits `openspec/changes/c/proposal.md` and the watch ticks
+- **THEN** the tick plans the change
+
+#### Scenario: a resumed planner session that faults {#coding-loop/FR-281/S3}
+- **GIVEN** change C planned by session P in an earlier plan run
+- **WHEN** a replan resumes P and the agent answers that it has no such session
+- **THEN** the run goes on in a new session whose prompt holds the earlier closing note
+
+### Requirement: `coding-loop/FR-282` - every end of a task counts, and a change that spends without closing a task is held
+
+The stream breaker SHALL count each task run once in its window, SHALL
+count every verdict and harness fault besides converged tasks, and SHALL
+read a change without `stream:` as its own stream. When the turns of a
+change spent more than `change_spend` (default 3) times
+`session_tokens` in input, cache-creation and output tokens since its
+last closed task, landing or the last lift of its hold, the loop SHALL
+place the hold `change:<id>`, open one alert, and start no turn of the
+change until `mix lagrange.loop resume --change NAME` lifts it.
+
+#### Scenario: ten parks of one task in ten runs {#coding-loop/FR-282/S1}
+- **GIVEN** a change without `stream:` whose task `plan` parked in ten task runs
+- **WHEN** the watch ticks
+- **THEN** the change's stream is held naming its parked share
+
+#### Scenario: a change over its spend {#coding-loop/FR-282/S2}
+- **GIVEN** `session_tokens: 220000` and turns of change C that spent 700000 fresh tokens since its last closed task
+- **WHEN** the watch ticks and a loop of C reaches its next turn
+- **THEN** the hold `change:C` stands with one alert naming 700000 and 660000, the tick does not start C, and the loop parks C's task without a turn
+
+### Requirement: `coding-loop/FR-283` - an answer to an overflow starts a new session
+
+An answer other than `rewrite:` to a parked task whose ask starts with
+`overflow:` SHALL start a new session with the continue prompt, the
+handoff and the answer, and SHALL NOT resume the session that overflowed.
+
+#### Scenario: continue after an overflow {#coding-loop/FR-283/S1}
+- **GIVEN** a task parked on `overflow: choose continue, split or rewrite`
+- **WHEN** a person answers `continue`
+- **THEN** the next turn resumes no session and its prompt holds the earlier session's partial note and the answer
+
+### Requirement: `coding-loop/FR-284` - a reviewer turn runs under the coder's guards
+
+A reviewer turn SHALL halt a call at `session_tokens`, SHALL take the
+machine's turn slot, SHALL be recorded as a `turn` event with role
+`reviewer`, and SHALL NOT be asked again after a harness error.
+
+#### Scenario: a reviewer turn {#coding-loop/FR-284/S1}
+- **GIVEN** a reviewer whose first turn fails with a harness error
+- **WHEN** the finish reviews the change
+- **THEN** one reviewer turn ran, with the machine slot and a budget halt, and the review is `unknown` naming the error
+
+#### Scenario: a reviewer turn is recorded {#coding-loop/FR-284/S2}
+- **GIVEN** a reviewer that passes the change in one turn
+- **WHEN** the finish reviews the change
+- **THEN** a `turn` event with role `reviewer` holds the turn's tokens
+
+### Requirement: `coding-loop/FR-285` - a session's total spend is bounded
+
+A turn SHALL halt once the contexts of its session's calls sum to
+`session_spend` (default 20) times `session_tokens`, and the task SHALL
+park `blocked` with an ask that names the total and the cap.
+
+#### Scenario: a session over its total {#coding-loop/FR-285/S1}
+- **GIVEN** `session_tokens: 100000` and `session_spend: 2`
+- **WHEN** a turn's calls of 90000 tokens each sum past 200000
+- **THEN** the turn halts at its third call and the run parks blocked naming the total and 200000
+
+### Requirement: `coding-loop/FR-286` - runs waiting on the same ask alert once
+
+When three or more runs of a change wait on the same ask, ids and
+numbers aside, the watch SHALL open one alert and SHALL place the hold
+`change:<id>`. A usage-limit refusal repeated past its reset SHALL keep
+one open item per change.
+
+#### Scenario: three runs on one ask {#coding-loop/FR-286/S1}
+- **GIVEN** three parked runs of change C whose asks differ only in their run ids
+- **WHEN** the watch ticks twice
+- **THEN** one alert names the ask and the three runs, and the hold `change:C` stands
+
+#### Scenario: a repeated limit fault {#coding-loop/FR-286/S2}
+- **GIVEN** a usage-limit refusal repeated past its reset twice for change C
+- **WHEN** the loop records both
+- **THEN** one open item names the fault
+
+### Requirement: `coding-loop/FR-287` - a restarted unit resumes the task's session
+
+The runner SHALL record each turn's session on its running task run,
+and a start of the same task in the same loop SHALL resume that session.
+
+#### Scenario: exit 75 after a turn {#coding-loop/FR-287/S1}
+- **GIVEN** a task whose first turn ran in session S and whose check then exits 75
+- **WHEN** the loop starts again
+- **THEN** the task's next turn resumes S
+
+### Requirement: `coding-loop/FR-288` - the finish rehearses once per tree
+
+The finish SHALL NOT run a rehearsal turn when the change's
+`rehearsal.txt` records outcome `converged` for the current
+`packages/lagrange_loop/lib` tree.
+
+#### Scenario: a rehearsal already recorded {#coding-loop/FR-288/S1}
+- **GIVEN** a change whose `rehearsal.txt` records the current lib tree and the finish gate asks for a rehearsal
+- **WHEN** the finish grades the change
+- **THEN** no rehearsal turn runs
+
+### Requirement: `coding-loop/FR-289` - a task whose check already passes is told so
+
+When a task's start check passes with nothing failing, the task's first
+prompt SHALL say that the check already passes and ask the coder to
+prove the task done by its verify step, or name what is still missing,
+before changing code.
+
+#### Scenario: a passing start check {#coding-loop/FR-289/S1}
+- **GIVEN** a task whose start check passes with no findings
+- **WHEN** the runner starts the task
+- **THEN** the first prompt says the check already passes and asks for the proof or the missing part
+
+### Requirement: `coding-loop/FR-290` - a loop diffs against the commit its worktree was cut from
+
+The runner SHALL grade, hand off and review a branch against the fork
+point of the branch and the start point the worktree was cut from, and
+SHALL NOT diff against the base branch's name, which a host's checkout
+may hold at an older commit.
+
+#### Scenario: a local base older than the start point {#coding-loop/FR-290/S1}
+- **GIVEN** a repository whose local `main` lags `origin/green` by a commit that adds `lib/other.ex`, and the plan worktree cut from `origin/green`
+- **WHEN** the plan run checks its plan of change C
+- **THEN** no finding names `lib/other.ex` and the plan converges
+
+### Requirement: `coding-loop/FR-387` - a loop process holds the few loop-database connections its role needs
+
+A loop process SHALL start the loop database's repository with a pool
+sized for its role, whatever pool the repository's library defaults
+to: two connections for a loop run, four for the watch and two for
+any other `mix lagrange.loop` command.
+
+#### Scenario: a loop run holds two connections {#coding-loop/FR-387/S1}
+- **GIVEN** a `mix lagrange.loop run <change> --loop <id>` process
+- **WHEN** six of its queries wait on the loop database at once
+- **THEN** two backends answer them, and the cluster lists two sessions under its name
+
+#### Scenario: the watch holds four and a one-off command two {#coding-loop/FR-387/S2}
+- **GIVEN** a `mix lagrange.loop watch` process and a `mix lagrange.loop status` process
+- **WHEN** six queries of each wait on the loop database at once
+- **THEN** four backends answer the watch's and two the command's
+
+### Requirement: `coding-loop/FR-388` - a loop process names itself to the database
+
+Every session a loop process opens on the loop database SHALL carry
+an `application_name` that names its holder:
+`lagrange-loop:run:<loop>:<first change>` for a run,
+`lagrange-loop:watch:<repository>` for the watch and
+`lagrange-loop:<command>:<repository>` for any other command, cut to
+the 63 bytes PostgreSQL keeps.
+
+#### Scenario: each holder is named {#coding-loop/FR-388/S1}
+- **GIVEN** a run of loop `04748f36` on changes `close-the-gap` and `and-another`, the watch and `mix lagrange.loop gc`, in a checkout named `<repository>`
+- **WHEN** each reads its own `application_name`
+- **THEN** they read `lagrange-loop:run:04748f36:close-the-gap`, `lagrange-loop:watch:<repository>` and `lagrange-loop:gc:<repository>`, and a run on a change name too long for 63 bytes reads the first 63 bytes of its name and still connects
+
+### Requirement: `coding-loop/FR-398` - the staging deploy builds and installs a release
+
+When `loop: [staging: [release: [row: ROW, dir: DIR]]]` is set, the staging
+deploy of `coding-loop/FR-045` SHALL run, in the clean scratch worktree at H
+with `GATEHOUSE_ACTOR=runner` and the `env:` pairs of the setting, the
+`build:` argv (default `mix release --overwrite`), then `sudo -n
+/usr/local/sbin/lagrange-serve ROW DIR` with DIR resolved in that worktree,
+in place of `mix host.deploy --host HOST --json`. Every other rule of
+`coding-loop/FR-045` SHALL hold, and the annotated tag SHALL carry the digest
+H.
+
+#### Scenario: the loop builds and installs without a product script {#coding-loop/FR-398/S1}
+
+- GIVEN `staging: [host: "dev", release: [row: "app", dir: "_build/prod/rel/app", env: [{"MIX_ENV", "prod"}]]]` and a stable head H
+- WHEN the watch deploys
+- THEN the build runs at H with `MIX_ENV=prod`, then `lagrange-serve app` runs on the absolute release path inside the worktree, `refs/deploy/staging` moves to H and the tag says `digest: H`
+
+#### Scenario: a custom build argv replaces the default {#coding-loop/FR-398/S2}
+
+- GIVEN the config of S1 with `build: ["mix", "do", "deps.get", "+", "release"]`
+- WHEN the watch deploys
+- THEN that argv runs in place of `mix release --overwrite`
+
+### Requirement: `coding-loop/FR-399` - a failed build or install holds staging without a rollback
+
+A build that exits non-zero SHALL fail the deploy before `lagrange-serve`
+runs. A `lagrange-serve` that exits non-zero SHALL fail the deploy. Either
+failure SHALL set the hold `staging` (`coding-loop/FR-046`) with the failing
+step's name and last lines, SHALL leave `refs/deploy/staging` unchanged and
+SHALL NOT run `mix host.rollback`, because `lagrange-serve` swaps the previous
+release back on a failed probe (`deployment/FR-346`).
+
+#### Scenario: a failing build never installs {#coding-loop/FR-399/S1}
+
+- GIVEN the config of `coding-loop/FR-398/S1` and a build that exits 1
+- WHEN the watch deploys
+- THEN `lagrange-serve` is not run, the hold `staging` is set naming the build step and the ref stays
+
+#### Scenario: a failing install holds without a rollback {#coding-loop/FR-399/S2}
+
+- GIVEN the config of `coding-loop/FR-398/S1` and a `lagrange-serve` that exits 1
+- WHEN the watch deploys
+- THEN no rollback runs, the hold `staging` is set naming the serve step and the ref stays
+
+### Requirement: `coding-loop/FR-400` - the release setting refuses what cannot deploy
+
+`Lagrange.Loop.Config` SHALL raise an `ArgumentError` naming the key for a
+`staging: [release:]` that is set together with `deploy:`, lacks `row:` or
+`dir:`, has a `row:` that is not a lowercase account name (letters, digits and
+`-`, starting with a letter), has a `dir:` that is absolute or contains `..`,
+or has a `build:` or `env:` of the wrong shape.
+
+#### Scenario: release and deploy together are refused {#coding-loop/FR-400/S1}
+
+- GIVEN `staging: [release: [row: "app", dir: "rel"], deploy: ["true"]]`
+- WHEN the loop config is validated
+- THEN it raises naming both keys
+
+#### Scenario: a dir leaving the worktree is refused {#coding-loop/FR-400/S2}
+
+- GIVEN `staging: [release: [row: "app", dir: "../rel"]]` or an absolute `dir:`
+- WHEN the loop config is validated
+- THEN it raises naming `dir:`
+
+### Requirement: `coding-loop/FR-268` - a local base follows its upstream
+
+When the loop fetches its base and the base is a local branch with an
+upstream, the loop SHALL fetch the upstream's remote and SHALL move the
+branch to the upstream's commit only by a fast-forward: by a fast-forward
+merge when the checkout is on that branch and its tracked tree is clean,
+and by a fast-forward of the ref when no checkout is on that branch. The
+loop SHALL NOT reset the branch or merge a commit that is not a
+fast-forward. When the branch and its upstream have diverged, the loop
+SHALL leave the branch where it is and print one line naming the branch's
+commit and the upstream's commit. A base written `remote/branch` SHALL
+keep being fetched from that remote.
+
+#### Scenario: a base behind its upstream is fast-forwarded {#coding-loop/FR-268/S1}
+- **GIVEN** a loop checkout on a clean `main` whose upstream gained a commit on the remote
+- **WHEN** the loop fetches its base `main`
+- **THEN** `main` and the working tree are at the remote's commit
+
+#### Scenario: a base equal to its upstream is left alone {#coding-loop/FR-268/S2}
+- **GIVEN** a loop checkout on `main` at its upstream's commit
+- **WHEN** the loop fetches its base `main`
+- **THEN** `main` keeps its commit and nothing is printed
+
+#### Scenario: a diverged base is kept and named {#coding-loop/FR-268/S3}
+- **GIVEN** a `main` with a local commit its upstream lacks, and an upstream with a commit `main` lacks
+- **WHEN** the loop fetches its base `main`
+- **THEN** `main` keeps its local commit, and one printed line names both commits
+
+#### Scenario: a dirty checkout is not merged {#coding-loop/FR-268/S4}
+- **GIVEN** a loop checkout on `main` behind its upstream with a tracked file changed
+- **WHEN** the loop fetches its base `main`
+- **THEN** `main` keeps its commit and the changed file keeps its content
+
+#### Scenario: a base not checked out is fast-forwarded as a ref {#coding-loop/FR-268/S5}
+- **GIVEN** a checkout with `HEAD` detached and a `main` behind its upstream
+- **WHEN** the loop fetches its base `main`
+- **THEN** `main` names the upstream's commit and `HEAD` is where it was
+
+### Requirement: `coding-loop/FR-360` - the rehearsal step's scope comes from its arguments
+
+The `loop.rehearsal` step SHALL take its scope only from its arguments,
+`--scope all` or `--scope touched` (the default), and the prepush and landing
+step lists SHALL pass `--scope all`. The step run alone with the same
+arguments on the same tree SHALL judge the same changes and reach the same
+verdict as inside the gate, whatever the environment holds.
+
+#### Scenario: alone and inside prepush {#coding-loop/FR-360/S1}
+- **GIVEN** a tree where 37 open changes hold a rehearsal of an older loop tree and the diff changes `runner.ex`
+- **WHEN** `mix gatehouse.step loop.rehearsal --scope all` runs alone, and then `mix prepush` runs
+- **THEN** both refuse the same 37 changes
+
+#### Scenario: the environment does not switch scope {#coding-loop/FR-360/S2}
+- **GIVEN** `LAGRANGE_PREPUSH=1` in the environment and no `--scope` argument
+- **WHEN** the step runs
+- **THEN** it judges the touched changes only, and its line says scope `touched`
+
+### Requirement: `coding-loop/FR-374` - gc and the orphan rule keep a parked run's worktree
+
+`mix lagrange.loop gc` SHALL count a loop as parked when any of its task
+runs is in state `waiting` or `stalled`, whatever the loop's outcome,
+and SHALL keep that loop's worktree and branches, listing it as
+`parked` with the task run and the first line of its ask. When the
+watch finds a loop's owner gone (`orphaned`), it SHALL leave that loop's
+`waiting` and `stalled` task runs in their state.
+
+#### Scenario: an orphaned loop with a waiting run {#coding-loop/FR-374/S1}
+- **GIVEN** a loop whose outcome is `failed` after an `orphaned` event, one task run of it in state `waiting` with an ask, its worktree and its branch
+- **WHEN** `mix lagrange.loop gc` runs
+- **THEN** the worktree and the branch remain, the output lists the loop as parked with the run and the ask's first line, and the task run is still `waiting`
+
+#### Scenario: an ended loop with no parked run {#coding-loop/FR-374/S2}
+- **GIVEN** a loop whose outcome is `failed` and whose task runs are all `converged` or `failed`
+- **WHEN** `mix lagrange.loop gc` runs
+- **THEN** its worktree and its branches are gone
+
+#### Scenario: the orphan rule leaves a waiting run {#coding-loop/FR-374/S3}
+- **GIVEN** a running loop whose owner process is gone and whose task runs are one `waiting` and one `running`
+- **WHEN** the watch ticks
+- **THEN** the loop ends `failed` with an `orphaned` event, the waiting run is still `waiting` with its ask, and the loop's worktree remains
+
+### Requirement: `coding-loop/FR-375` - an answer re-creates a missing worktree
+
+When `mix lagrange.loop answer RUN TEXT` finds no directory at the
+loop's recorded worktree, it SHALL add the worktree at that path from
+the run's branch; when the branch is gone, on a branch of the run's
+branch name at the parent of the run's kept ref, the head the run parked
+on, so the kept diff goes back on top as before; and when both are gone, from the
+loop's base on a branch of that name, telling the coder in the answer's
+prompt that the run's earlier work is gone. It SHALL record a
+`worktree_restored` run event naming the source before the answer goes
+on as before.
+
+#### Scenario: the branch survives {#coding-loop/FR-375/S1}
+- **GIVEN** a waiting run whose worktree directory was removed and whose branch holds one commit of its task
+- **WHEN** a person runs `mix lagrange.loop answer` on it
+- **THEN** the worktree exists at the recorded path on the run's branch, a `worktree_restored` event names the branch, and the answer's turn starts
+
+#### Scenario: only the kept ref survives {#coding-loop/FR-375/S2}
+- **GIVEN** a waiting run whose worktree and branch are gone and whose kept ref `refs/loop/<run>/<task>` exists
+- **WHEN** a person runs `mix lagrange.loop answer` on it
+- **THEN** the worktree exists on a branch of the run's branch name at the kept ref's parent, the kept diff is on the tree, the `worktree_restored` event names the ref, and the answer's turn starts
+
+#### Scenario: nothing survives {#coding-loop/FR-375/S3}
+- **GIVEN** a waiting run whose worktree, branch and kept ref are all gone
+- **WHEN** a person runs `mix lagrange.loop answer` on it
+- **THEN** the worktree exists on a branch of the run's branch name at the base's commit, the `worktree_restored` event names the base, and the answer's prompt says the earlier work is gone
+
+### Requirement: `coding-loop/FR-381` - a run whose process is gone does not stay running
+
+A task run in state `running` SHALL count as live only while the process
+that runs it exists: the loop's owner while the loop has no outcome, or
+the `answer` process that resumed it, whose OS pid its `answered` event
+records. When the watch starts and on each tick, it SHALL return each
+task run in state `running` that is not live to `waiting` with its ask
+and kept ref when it has an ask, and to `failed` otherwise, recording a
+`reaped` run event, and the reaped run SHALL be answerable again. When any step of `answer` fails after it resumed
+the run, `answer` SHALL return the run to `waiting` with its ask and
+kept ref, SHALL print one line naming the failed step, and SHALL exit 1
+without raising.
+
+#### Scenario: a ghost under an ended loop {#coding-loop/FR-381/S1}
+- **GIVEN** a task run in state `running` with an ask and a kept ref, whose loop's outcome is `waiting`, and whose newest `answered` event names a pid that does not exist
+- **WHEN** the watch ticks
+- **THEN** the run is `waiting` with the same ask and ref, a `reaped` event names it, and `mix lagrange.loop answer` on it starts the answer's turn
+
+#### Scenario: a live answer is left alone {#coding-loop/FR-381/S2}
+- **GIVEN** the run of S1 whose `answered` event names the pid of a live process
+- **WHEN** the watch ticks
+- **THEN** the run is still `running` and no `reaped` event is recorded
+
+#### Scenario: a running run with no ask {#coding-loop/FR-381/S3}
+- **GIVEN** a task run in state `running` with no ask, whose loop ended `failed` and whose owner is gone
+- **WHEN** the watch starts
+- **THEN** the run is `failed` and a `reaped` event names it
+
+#### Scenario: a dirty tree stops the answer, nothing lost {#coding-loop/FR-381/S4}
+- **GIVEN** a waiting run with a kept ref that changes `lib/app.ex`, and an uncommitted change to `lib/app.ex` in its worktree made after it parked
+- **WHEN** a person runs `mix lagrange.loop answer` on it
+- **THEN** the command exits 1 with one line naming the restore of the kept ref and `lib/app.ex`, raises no error, the run is `waiting` with its ask and ref, and the uncommitted change is still in the file
+
+### Requirement: `coding-loop/FR-382` - the answer's turn resolves a base conflict
+
+When `answer` brings the base into the run's branch (`coding-loop/FR-253`)
+and the merge conflicts, it SHALL leave the merge in progress and SHALL
+start the answer's coder turn with the answer, the conflicted paths, and
+the instruction to resolve them, commit the merge, and then put the kept
+diff back with the command that names the run's kept ref. When no
+merge is needed or the merge is clean, and the run's kept diff conflicts
+with the branch's tree, it SHALL leave the kept diff on the tree with
+conflict markers in the conflicted paths and nothing staged, and start
+the turn with the answer and those paths; `base_merged` is recorded
+when a merge was made. A `base_conflict` event SHALL name the
+paths in both cases. When the turn ends with a merge still in progress,
+with the base not in the branch, or with a conflict marker left in a
+named path, the runner SHALL reset the branch to the head before the
+merge, clean the tree, and park the run with the base-conflict ask of
+`coding-loop/FR-253`, the kept diff still under its ref.
+
+#### Scenario: the coder resolves a conflicting merge {#coding-loop/FR-382/S1}
+- **GIVEN** a waiting run whose branch and the moved base both change one line of one file, and a fake coder that resolves the file, commits the merge and closes the task
+- **WHEN** a person answers "merge the base and resolve"
+- **THEN** the coder's prompt names the file and the answer, the branch holds a merge commit with the base as a parent, and the task closes
+
+#### Scenario: the conflict stays {#coding-loop/FR-382/S2}
+- **GIVEN** the run of S1 and a fake coder that ends its turn without committing the merge
+- **WHEN** a person answers
+- **THEN** the run is `waiting` with the base-conflict ask naming the file, HEAD is the head before the merge, no merge is in progress, and the kept diff is still under its ref
+
+#### Scenario: the kept diff conflicts with the merged base {#coding-loop/FR-382/S3}
+- **GIVEN** a waiting run whose kept diff changes a line of a file that a base commit landed after it parked also changes, and a fake coder that removes the markers and closes the task
+- **WHEN** a person answers
+- **THEN** the coder's prompt names the file, the tree at the turn's start holds the file with conflict markers and nothing staged, a `base_merged` and a `base_conflict` event are recorded, and the task closes
+
+#### Scenario: the kept diff conflicts with its own branch {#coding-loop/FR-382/S4}
+- **GIVEN** a waiting run with a kept ref, an unmoved base, a commit added to its branch after it parked that changes the line the kept diff changes, and a fake coder that removes the markers and closes the task
+- **WHEN** a person answers
+- **THEN** the coder's prompt names the file, no `base_merged` event is recorded, a `base_conflict` event names the file, and the task closes
+
+### Requirement: `coding-loop/FR-380` - a product declares which shipped skills its loop sessions get
+
+The loop role SHALL install the shipped skills named under `skills:
+[only:]` of the project's `.gatehouse.exs`, and every shipped skill when
+the key is absent. A name that is not a shipped skill SHALL be refused
+before anything is written. An install SHALL treat each row of its
+record under the run's agents' folders and MCP files that is not a
+target of the run as stale: it SHALL remove the file or entry when it
+matches the row and drop the row, report an edited one and keep it, and
+drop a row whose file is gone. `--check` SHALL name each stale row as
+`stale`, SHALL NOT name a skill the product does not declare as
+missing, and SHALL write nothing.
+
+#### Scenario: only the declared skills are installed {#coding-loop/FR-380/S1}
+- **GIVEN** a project whose `.gatehouse.exs` holds `skills: [only: ["lagrange-lane-protocol"]]`
+- **WHEN** the command runs with `--agents claude`
+- **THEN** `.claude/skills/` holds only `lagrange-lane-protocol`, every record row is under it, and `--check` names nothing and exits zero
+
+#### Scenario: a skill no longer declared is removed {#coding-loop/FR-380/S2}
+- **GIVEN** an install of every shipped skill, then `lagrange-reviewer`'s `SKILL.md` edited, `lagrange-orchestrator`'s folder deleted with its rows kept, and the declaration narrowed to `lagrange-lane-protocol`
+- **WHEN** the command runs
+- **THEN** the reviewer's unedited files are gone, its edited `SKILL.md` remains and is reported edited, no row names `lagrange-orchestrator`, and the command exits non-zero
+
+#### Scenario: check tells a stale row from a missing file {#coding-loop/FR-380/S3}
+- **GIVEN** the declaration of S1, an install, a deleted `lagrange-lane-protocol/SKILL.md`, and a row for `lagrange-orchestrator/SKILL.md` added to the record by hand
+- **WHEN** `--check` runs
+- **THEN** it names the lane protocol's `SKILL.md` as missing and the orchestrator's row as stale, and names no other `lagrange-orchestrator` or `lagrange-reviewer` file
+
+#### Scenario: an unknown name is refused {#coding-loop/FR-380/S4}
+- **GIVEN** a declaration naming `lagrange-lane-protocl`
+- **WHEN** the command runs
+- **THEN** it raises naming `lagrange-lane-protocl` and the shipped names, and writes nothing
+
+### Requirement: `coding-loop/FR-383` - an operator installs the remaining skills as local-only files
+
+`--role operator` SHALL install the shipped skills the product does not
+declare and the MCP entries of `coding-loop/FR-131`, SHALL record them
+in `.gatehouse/skills.local.json`, and in a git checkout SHALL keep a
+marked block in the file `git rev-parse --git-path info/exclude` names
+that lists each skill folder, MCP file and that record it owns, removing
+the block with its last row. It SHALL NOT write `.gitignore`. A target
+git tracks SHALL be left and reported as `tracked`. `--check` SHALL also
+name each recorded path the block does not list as `unexcluded`. A target
+that exists without a row but that the other role's record holds with
+the same SHA-256 SHALL be adopted, not reported; removing a row the other
+role's record also holds SHALL keep the file.
+
+#### Scenario: the operator's files stay out of git {#coding-loop/FR-383/S1}
+- **GIVEN** a git checkout with a loadable loop module, the declaration `skills: [only: ["lagrange-lane-protocol"]]` and a committed loop-role install
+- **WHEN** the command runs with `--role operator --agents claude,codex`
+- **THEN** `.claude/skills/lagrange-orchestrator/SKILL.md`, `.agents/skills/lagrange-reviewer/SKILL.md`, `.mcp.json` and `.codex/config.toml` exist, `.gatehouse/skills.local.json` records them, `.gatehouse/skills.json` is unchanged, `.gitignore` does not exist, and `git status --porcelain` prints nothing
+
+#### Scenario: check and uninstall work on the operator's files {#coding-loop/FR-383/S2}
+- **GIVEN** the install of S1, then one operator file edited and the exclude block's `.mcp.json` line deleted
+- **WHEN** `--check` runs with the same role and agents, then `--uninstall`
+- **THEN** check names the file as edited and `/.mcp.json` as unexcluded; uninstall keeps the edited file, removes every other operator file and the MCP entries, and leaves the loop-role files and `.gatehouse/skills.json` unchanged
+
+#### Scenario: a tracked target is left {#coding-loop/FR-383/S3}
+- **GIVEN** S1's checkout where `.mcp.json` is committed holding another server
+- **WHEN** the command runs with `--role operator --agents claude`
+- **THEN** `.mcp.json` is unchanged, it is reported as tracked, the skills are written, and the command exits non-zero
+
+#### Scenario: a skill moves between roles {#coding-loop/FR-383/S4}
+- **GIVEN** a loop-role install of every shipped skill, then the declaration narrowed to `lagrange-lane-protocol`
+- **WHEN** the operator install runs, then the loop-role install
+- **THEN** the operator install reports nothing for `lagrange-orchestrator` and records it locally, and after the loop-role install `.claude/skills/lagrange-orchestrator/SKILL.md` still exists and `.gatehouse/skills.json` has no row for it
+
+### Requirement: `coding-loop/FR-320` - the staging gate prepares its scratch worktree and records no verdict for a run that graded nothing
+
+Before `prepush` runs in the scratch worktree of `coding-loop/FR-045`, the
+runner SHALL prepare that worktree as it prepares a loop worktree: the
+product's `assets/node_modules`, then `mix deps.get`, `mix compile` and
+`mix gatehouse.githooks` under `MIX_ENV=test`. When the preparation fails,
+or the `prepush` run names no failing step (it ended before any step ran, or
+ended `environment` per `testing/FR-1059`), the runner SHALL record no
+verdict for the head's tree, SHALL record a `staging_not_graded` event with
+the commit and the reason, and the watch SHALL wait with that reason, naming
+the failed command and its output's last line. The next try of the same head
+SHALL come no sooner than 5 minutes after the last one, doubling with each
+further try up to 60 minutes. Such a wait SHALL set no hold and open no
+inbox item.
+
+#### Scenario: a fresh scratch worktree is prepared {#coding-loop/FR-320/S1}
+- **GIVEN** a head with no `prepush` verdict and no scratch worktree, and a gate that fails before any step when `deps/` is absent
+- **WHEN** the watch reads the base
+- **THEN** `mix deps.get`, `mix compile` and `mix gatehouse.githooks` run under `MIX_ENV=test` in the scratch worktree before the gate, the `ok` verdict is recorded and the head deploys
+
+#### Scenario: a failed preparation {#coding-loop/FR-320/S2}
+- **GIVEN** a head with no `prepush` verdict and a `mix deps.get` that exits 1
+- **WHEN** the watch reads the base, then again a minute later, then six minutes after the first read
+- **THEN** the first read waits naming `mix deps.get` and its last line with no verdict, hold or item; the second runs nothing and names the next try; the third prepares, grades and deploys
+
+#### Scenario: a gate run that ends before any step {#coding-loop/FR-320/S3}
+- **GIVEN** a prepared scratch worktree whose gate exits 1 printing no step
+- **WHEN** the watch reads the base
+- **THEN** no verdict is recorded and the wait names "before any step" and the gate's last line
+
+### Requirement: `coding-loop/FR-252` - the finish rehearses a loop change itself
+
+When the finish gate of a converged change, or the gate of its
+landing, fails with `loop.rehearsal` (`coding-loop/FR-246`) naming only
+that change as its one failing step, the finish SHALL rehearse the
+change on its worktree as `mix lagrange.loop rehearse` does, SHALL
+commit the `rehearsal.txt` it writes on the change's loop branch, and
+SHALL run the gate again. A rehearsal that does not converge SHALL
+replace the step's finding with one that carries the rehearsal's
+outcome. A repair task SHALL NOT carry a `loop.rehearsal` finding for
+the change it repairs.
+
+#### Scenario: a converged rehearsal is committed and the change lands {#coding-loop/FR-252/S1}
+- **GIVEN** a change whose task edits `packages/lagrange_loop/lib/` and a finish gate that fails `loop.rehearsal` for it until its `rehearsal.txt` exists
+- **WHEN** the loop finishes the change and the rehearsal's turn converges
+- **THEN** a commit `CHANGE: rehearsal` holding `rehearsal.txt` lands with the change, the reviewer runs, and no repair task opens
+
+#### Scenario: a rehearsal that does not converge goes to a repair with its outcome {#coding-loop/FR-252/S2}
+- **GIVEN** the change of S1 whose landing's gate fails `loop.rehearsal` for it
+- **WHEN** the finish rehearses it and the rehearsal's turn ends blocked
+- **THEN** repair task `finish-1` opens, its prompt holds the rehearsal's outcome and not the `loop.rehearsal` finding, and nothing lands
+
+### Requirement: `coding-loop/FR-351` - one rehearsal turn serves every change on one lib tree
+
+`mix lagrange.loop rehearse` SHALL accept several changes, and `--stale`
+for every open change whose `rehearsal.txt` records another
+`packages/lagrange_loop/lib` tree, and SHALL run one rehearsal turn for
+all of them. When the turn converges it SHALL write the same record
+(`coding-loop/FR-246`) into the `rehearsal.txt` of each named change;
+when it does not, it SHALL write none and SHALL exit non-zero naming each
+change. `mix lagrange.land` SHALL rehearse its pending changes through
+one such run and SHALL commit their records in one commit.
+
+#### Scenario: three stale changes, one turn {#coding-loop/FR-351/S1}
+- **GIVEN** a checkout with three open changes whose `rehearsal.txt` names an older lib tree and a fake agent that converges
+- **WHEN** `mix lagrange.loop rehearse --stale` runs
+- **THEN** the agent is started once and all three records name the current lib tree with outcome `converged`
+
+#### Scenario: a turn that does not converge {#coding-loop/FR-351/S2}
+- **GIVEN** the checkout of S1 and a fake agent whose turn fails
+- **WHEN** `mix lagrange.loop rehearse --stale` runs
+- **THEN** it exits non-zero naming the three changes and no `rehearsal.txt` changes
+
+#### Scenario: the land commits once {#coding-loop/FR-351/S3}
+- **GIVEN** a land tree with two pending rehearsals and a fake agent that converges
+- **WHEN** the land's rehearsal phase runs
+- **THEN** the agent is started once and one commit holds both records
+
+### Requirement: `coding-loop/FR-386` - the preflight extract resolves links that point inside the repository
+
+The extract of `coding-loop/FR-315` SHALL hold, from the same commit, the
+target of every symbolic link under `openspec/` that points inside the
+repository, so that a change validates in the extract as it does in a full
+checkout. A link whose target lies outside the repository SHALL NOT be
+followed. A refusal from `openspec validate --strict` SHALL carry its first
+finding on its first line, after "fails openspec validate --strict:".
+
+#### Scenario: a schema behind a link validates {#coding-loop/FR-386/S1}
+- **GIVEN** a base commit whose `openspec/schemas` is a link to a schema directory elsewhere in the repository, and a change that uses a schema from it
+- **WHEN** the preflight runs for the change with the real `openspec` validation
+- **THEN** it returns no reason
+
+#### Scenario: a link outside the repository is not followed {#coding-loop/FR-386/S2}
+- **GIVEN** a base commit whose `openspec/schemas` is a link to a path outside the repository
+- **WHEN** the preflight builds its extract
+- **THEN** nothing outside the repository is copied into the extract
+
+#### Scenario: the first finding is on the first line {#coding-loop/FR-386/S3}
+- **GIVEN** a change that fails validation with a finding
+- **WHEN** the preflight refuses it
+- **THEN** the reason's first line holds "fails openspec validate --strict:" followed by the first finding
+
+### Requirement: `coding-loop/FR-309` - the staging deploy runs the product's command
+
+When `loop: [staging: [deploy: ARGV]]` is set, the staging deploy of
+`coding-loop/FR-045` SHALL run ARGV in the clean scratch worktree at H with
+`GATEHOUSE_ACTOR=runner` in place of `mix host.deploy --host HOST --json`, and
+every other rule of `coding-loop/FR-045` SHALL hold. Exit 0 SHALL count as a
+deployed release; any other exit SHALL fail the deploy without a rollback and
+set the hold `staging` (`coding-loop/FR-046`). The tag SHALL carry the digest
+from the command's last output line when it reads `digest VALUE`, else
+`digest: none`.
+
+#### Scenario: the product's command deploys {#coding-loop/FR-309/S1}
+
+- GIVEN `staging: [host: "dev", deploy: ["sh", "scripts/staging-deploy.sh"]]` and a stable head H
+- WHEN the watch deploys
+- THEN the script runs at H in a clean worktree, `refs/deploy/staging` moves to H and the tag says `digest: none`
+
+#### Scenario: a failing command holds staging without rollback {#coding-loop/FR-309/S2}
+
+- GIVEN the config of S1 and a script that exits 1
+- WHEN the watch deploys
+- THEN no rollback runs, the hold `staging` is set and the ref stays
+
+### Requirement: `coding-loop/FR-279` - a session's prompt stays inside its budget
+
+A prompt that lists findings SHALL list at most the first 20, each on
+one line of at most 300 characters, followed by the count of the rest
+and the gate log that holds them. A turn that halts at the hard limit
+with no tool call and a start context at or over the session budget
+SHALL park its task `blocked`, with an ask that names the prompt's size
+and the budget, and SHALL NOT ask for continue, split or rewrite.
+
+#### Scenario: a start check of many findings {#coding-loop/FR-279/S1}
+- **GIVEN** a start check that reports 1360 findings with a gate log
+- **WHEN** the loop starts the task's session
+- **THEN** the first prompt lists 20 findings, says "and 1340 more findings" and names the gate log
+
+#### Scenario: a first prompt over the budget {#coding-loop/FR-279/S2}
+- **GIVEN** a session budget of 220000 tokens
+- **WHEN** the first turn halts at a start context of 223872 tokens with no tool call
+- **THEN** the overflow outcome is `blocked` and the parked run's ask names 223872 and 220000 and offers no choice
+
+### Requirement: `coding-loop/FR-280` - the watch plans a change once while its plan run waits on an answer
+
+The watch SHALL NOT start a plan run for a change that has a plan run
+parked on an answer. It SHALL list the change as waiting, with a reason
+that names the parked run and the command that answers it.
+
+#### Scenario: a parked plan run {#coding-loop/FR-280/S1}
+- **GIVEN** an approved change without a plan under `plan_approval: :auto` whose plan run parked
+- **WHEN** the watch ticks twice
+- **THEN** neither tick plans the change, and its waiting reason names the parked run
+
+### Requirement: `coding-loop/FR-045` - the loop deploys a stable base to staging
+
+When `loop: [staging: [host:]]` names a host from the product's host
+inventory, the watch SHALL deploy the base head H to that host when H is
+stable: the `prepush` gate passed on H's tree, read from the verdict
+record keyed by tree hash (`testing/FR-1034`, written at landing by
+`coding-loop/FR-032`), or run in a scratch worktree at H when the record
+holds no `prepush` verdict for that tree, its verdict then written to
+the same record; no hold on the base and no
+revert started and not yet landed (`coding-loop/FR-044`); no landing in
+progress; at least one change landed since the commit
+`refs/deploy/staging` names, or that ref absent; and no landing within
+the last `quiet_minutes` (default 30). The deploy SHALL run `mix
+host.deploy --host HOST --json` with `GATEHOUSE_ACTOR=runner` in a clean
+scratch worktree checked out at H, then each command of `smoke:`
+(default none) in order. When both pass, the runner SHALL move
+`refs/deploy/staging` to H and create an annotated tag
+`staging-YYYY-MM-DD-N` (N counting that day's staging deploys from 1)
+on H whose message holds H, the release's content digest, the changes
+landed since the previous staging deploy and each smoke command's exit.
+The ref and the tag SHALL be pushed only when `push: true`. With no
+`host:` the watch SHALL deploy nothing. `mix lagrange.loop deploy
+--staging` and the loop's MCP tool `deploy` SHALL run the same deploy
+out of turn, for the person or under `--by orchestrator`
+(`coding-loop/FR-009`): it SHALL skip only the quiet window, SHALL
+refuse, naming the rule, a head that fails any other condition above,
+the hold `staging` included (`coding-loop/FR-046`), and the tag's
+message SHALL name who called it.
+
+#### Scenario: a quiet green base {#coding-loop/FR-045/S1}
+- **GIVEN** `staging: [host: :staging, quiet_minutes: 30]`, a base head H recorded green on `prepush` 31 minutes ago, one change landed since `refs/deploy/staging`, and no loop landing
+- **WHEN** the watch reads the base
+- **THEN** a scripted `mix host.deploy` receives `--host staging --json` in a clean worktree at H, `refs/deploy/staging` names H, and tag `staging-YYYY-MM-DD-1` on H names the digest and the landed change
+
+#### Scenario: a landing inside the quiet window {#coding-loop/FR-045/S2}
+- **GIVEN** the setup of S1, with the last landing 10 minutes ago
+- **WHEN** the watch reads the base
+- **THEN** no deploy runs, and the watch deploys once 30 minutes have passed since that landing with no new one
+
+#### Scenario: nothing new since the last deploy {#coding-loop/FR-045/S3}
+- **GIVEN** `refs/deploy/staging` names the base head
+- **WHEN** the watch reads the base
+- **THEN** no deploy runs
+
+#### Scenario: a head not graded on prepush {#coding-loop/FR-045/S4}
+- **GIVEN** a base head a person pushed, with no recorded landing
+- **WHEN** the watch reads the base after the quiet window
+- **THEN** `prepush` runs in a scratch worktree at that head before any deploy, and a red `prepush` deploys nothing
+
+#### Scenario: staging off {#coding-loop/FR-045/S5}
+- **GIVEN** no `staging: [host:]`
+- **WHEN** a change lands and the quiet window passes
+- **THEN** no deploy runs and no `staging-` tag exists
+
+#### Scenario: a deploy out of turn {#coding-loop/FR-045/S6}
+- **GIVEN** the setup of S1, with the last landing 10 minutes ago
+- **WHEN** a chat calls `deploy --staging --by orchestrator`
+- **THEN** a scripted `mix host.deploy` receives `--host staging --json` in a clean worktree at H, and the tag on H names the orchestrator as the caller
+
+#### Scenario: out of turn under a hold {#coding-loop/FR-045/S7}
+- **GIVEN** the setup of S1 and the hold `staging` set
+- **WHEN** a chat calls `deploy --staging`
+- **THEN** it is refused naming the hold, and no deploy runs
+
+### Requirement: `coding-loop/FR-046` - a failed staging deploy rolls back and holds deploys
+
+When `mix host.deploy` exits 1, the previous release still serves
+(`deployment/FR-026`), and the runner SHALL NOT roll back. When it exits
+3, or a smoke command fails, the runner SHALL run `mix host.rollback
+--host HOST`. In every failure the runner SHALL leave
+`refs/deploy/staging` and the tags unchanged, set a hold named
+`staging` (`coding-loop/FR-011`) that stops staging deploys and nothing
+else, and open one item for the orchestrator (`coding-loop/FR-054`) with
+the commit, the failing step, its output's last lines and the
+rollback's result; a staging failure SHALL NOT be an escalation item.
+`mix lagrange.loop pause --staging` SHALL set the same hold, and
+`resume --staging` SHALL lift it, each for the person or under `--by
+orchestrator`.
+
+#### Scenario: a failed smoke {#coding-loop/FR-046/S1}
+- **GIVEN** a stable base and a smoke command that fails
+- **WHEN** the deploy runs
+- **THEN** `mix host.rollback --host staging` runs, `refs/deploy/staging` is unchanged, the hold `staging` is set, the orchestrator's inbox holds one item with the command and its output, `on_wait` did not run, and loops keep running
+
+#### Scenario: a failed cutover {#coding-loop/FR-046/S2}
+- **WHEN** a scripted `mix host.deploy` exits 1
+- **THEN** no rollback runs, the hold `staging` is set, and the next stable base deploys nothing until `resume --staging`
+
+#### Scenario: the orchestrator lifts the hold {#coding-loop/FR-046/S3}
+- **GIVEN** the hold `staging` set by a failed smoke, and a later stable base
+- **WHEN** a chat calls `resume --staging --by orchestrator`
+- **THEN** the hold is gone, `log` names the orchestrator as the one who lifted it, and the next watch deploys the stable base

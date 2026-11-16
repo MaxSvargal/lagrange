@@ -1,13 +1,15 @@
 defmodule Gatehouse.Tests.Risk do
   @moduledoc """
   Likely failures first (`testing/FR-1073`). Each selected test file gets a
-  rank: 0 when it failed in its last run, 1 when it or a file it references
+  rank: 0 when it failed in its last run or is itself in the change
+  (`testing/FR-1238`), 1 when it or a file it references
   directly is in the change, the reference distance to the nearest changed
   file after that, and `:last` with no reference path to the change. The
   change is every file changed since the merge base of `HEAD` and
   `origin/main`. Lanes are built per rank and start in rank order; lanes
-  that share a directory, a partition and their arguments run one after
-  another, so a split lane never runs beside itself.
+  that share a directory, a fixed partition and their arguments run one
+  after another, so a split lane never runs beside itself. An item whose
+  partition is handed out at its start runs beside any (`testing/FR-1243`).
   """
   @moduledoc tier: :public
 
@@ -21,11 +23,13 @@ defmodule Gatehouse.Tests.Risk do
   @spec ranks(%Graph{}, [Path.t()], Path.t(), [Path.t()]) :: %{Path.t() => rank()}
   def ranks(%Graph{} = graph, changed, store, tests) do
     distance = distances(graph, changed)
+    own = MapSet.new(changed, &Path.relative_to(&1, graph.root))
 
     Map.new(tests, fn test ->
       rank =
         cond do
           Store.failed?(store, test) -> 0
+          MapSet.member?(own, test) -> 0
           near = nearest(graph, distance, test) -> max(near, 1)
           true -> :last
         end
@@ -169,9 +173,17 @@ defmodule Gatehouse.Tests.Risk do
   defp test_file?(arg), do: String.ends_with?(arg, ".exs")
 
   @doc """
+  The `MIX_TEST_PARTITION` of a queue item whose partition is handed out
+  when it starts (`testing/FR-1243`, design D3).
+  """
+  @pooled "pool"
+  def pooled, do: @pooled
+
+  @doc """
   For each of `lanes`, the index of the lane before it that shares its
   directory, `MIX_TEST_PARTITION` and arguments other than test files, or
-  `nil`: such a lane starts once that one has finished.
+  `nil`: such a lane starts once that one has finished. An item whose
+  partition is handed out (`pooled/0`) waits for none (`testing/FR-1243`).
   """
   def after_lanes(lanes) do
     {indexes, _last} =
@@ -188,8 +200,10 @@ defmodule Gatehouse.Tests.Risk do
   end
 
   defp chain({_name, dir, args, env}) when is_list(args) do
-    partition = with {_, value} <- List.keyfind(env, "MIX_TEST_PARTITION", 0), do: value
-    {dir, partition, Enum.reject(args, &test_file?/1)}
+    case List.keyfind(env, "MIX_TEST_PARTITION", 0) do
+      {_, @pooled} -> nil
+      found -> {dir, found && elem(found, 1), Enum.reject(args, &test_file?/1)}
+    end
   end
 
   defp chain(_lane), do: nil

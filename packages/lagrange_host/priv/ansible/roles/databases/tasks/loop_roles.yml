@@ -1,10 +1,15 @@
 # One login role for the loop owner, peer-authenticated over the local socket and
 # holding no password, and one database it owns (design D5). The role can create
-# databases and nothing else; no test database exists on the host.
+# databases and nothing else; no test database exists on the host. The loop
+# database's connection limit leaves the cluster's rest to the gates' databases,
+# and a session left idle closes (`deployment/FR-377`). The limit is never set below the sessions already open
+# plus the reserve (the next requirement), so a converge cannot lock out a new session.
 - name: The loop owner is a login role without superuser or role creation
   community.postgresql.postgresql_user:
     name: "{{ item.name }}"
     role_attr_flags: LOGIN,CREATEDB,NOSUPERUSER,NOCREATEROLE
+    configuration:
+      idle_session_timeout: "{{ lagrange_loop_db_idle_session_timeout }}"
     login_unix_socket: "{{ lagrange_db_socket }}"
     port: "{{ lagrange_db_clusters[0].port }}"
     db: postgres
@@ -14,10 +19,39 @@
   become: true
   become_user: postgres
 
-- name: The loop owner owns its loop database
+- name: Count the sessions already open on the loop database
+  community.postgresql.postgresql_query:
+    query: "SELECT count(*) AS live FROM pg_stat_activity WHERE datname = 'lagrange_loop_{{ item.name }}'"
+    login_unix_socket: "{{ lagrange_db_socket }}"
+    port: "{{ lagrange_db_clusters[0].port }}"
+    db: postgres
+  loop: "{{ [lagrange_loop_owner] }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: lagrange_loop_db_live_query
+  changed_when: false
+  check_mode: false
+  become: true
+  become_user: postgres
+
+- name: The limit never locks out a new session while old ones are open
+  ansible.builtin.set_fact:
+    lagrange_loop_db_live: "{{ lagrange_loop_db_live_query.results[0].query_result[0].live | int }}"
+    lagrange_loop_db_effective_limit: "{{ [lagrange_loop_db_conn_limit | int, (lagrange_loop_db_live_query.results[0].query_result[0].live | int) + (lagrange_loop_db_reserve | int)] | max }}"
+
+- name: Say when the limit is held above the computed one
+  ansible.builtin.debug:
+    msg: >-
+      notice: lagrange_loop_{{ lagrange_loop_owner.name }} has {{ lagrange_loop_db_live }} live sessions, so its CONNECTION LIMIT is
+      {{ lagrange_loop_db_effective_limit }}, not the computed {{ lagrange_loop_db_conn_limit }}; the limit will drop to the computed
+      figure on a later converge once the old sessions end
+  when: (lagrange_loop_db_effective_limit | int) > (lagrange_loop_db_conn_limit | int)
+
+- name: The loop owner owns its loop database, held to the loop's connections
   community.postgresql.postgresql_db:
     name: "lagrange_loop_{{ item.name }}"
     owner: "{{ item.name }}"
+    conn_limit: "{{ lagrange_loop_db_effective_limit }}"
     login_unix_socket: "{{ lagrange_db_socket }}"
     port: "{{ lagrange_db_clusters[0].port }}"
   loop: "{{ [lagrange_loop_owner] }}"

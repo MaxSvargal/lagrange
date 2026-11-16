@@ -1,0 +1,8 @@
+class	commits	possible rule	covered today by
+stale name after a rename: a string or regex still names the retired prefix or module	62a0a7872, a692dc558	flag a changed line whose literal names a module or prefix absent from the tree	nothing; blast.removed covers only calls
+merge breakage: two lanes green apart, main red after the merge	7c184bc09, f42aea7da, cb78e4d15, 04615629e, e617f9fc9, 4b543b366	run the affected tests of the merged tree, not the lane's	affected source, run on the lane only
+check text keyed to code that moved: a gate or golden check reads a section, label or hook name the change renamed	2e076088c, 5409439ba, 807231b37	name each gate or golden file that quotes a literal the diff changes	nothing
+public surface leak: a function documented as public that the engine does not mean to publish	e7a1c2496	flag a new public function absent from the base api.snapshot	package_surface and api.snapshot diff at review
+fixture code reaching product checks: a fixture package's tests or pipelines picked up by a product glob	6f0c33c75, c35e4c061	flag a glob in gate or test config that matches a fixture directory	nothing
+tests that fail only under load: timing or resource races in tests	9e515891a	flag a test that waits on wall time or a fixed timeout	nothing
+package does not compile alone: a module only defined in another env or package	2e076088c, b2b8a6b78	compile each changed package alone in prod	compile per package in prepush

@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-11
+status: approved
+level: process
+blast_radius: contained
+autonomy: unattended
+stream: coding-loop
+origin: agent
+priority: 2

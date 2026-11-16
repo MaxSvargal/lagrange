@@ -38,9 +38,11 @@ mode. Otherwise run `mix help lagrange.loop` in the product: if it
 prints the task, use loop mode through `mix lagrange.loop`. Never mix: in
 loop mode do not spawn coders for a change the loop runs.
 
-Outside the plugin (Cursor, or a Claude Code project without the
-marketplace), `mix gatehouse.openspec.skills --agents claude,cursor`
-installs this skill and, once the loop exists, the `lagrange-loop` entry.
+Outside the plugin (Cursor, Codex, or a Claude Code project without the
+marketplace), `mix gatehouse.openspec.skills --role operator --agents
+claude,codex` installs this skill, unless the product ships it to its
+loop sessions, and, once the loop exists, the `lagrange-loop` entry, as
+files git ignores in this checkout only.
 
 ## Start of a session
 
@@ -72,7 +74,9 @@ Repeat until the operator stops you:
    rest for the operator.
 3. After each landing, digest, hand-back or staging deploy, run the
    proactive pass.
-4. Report to the operator only when something changed for them: a
+4. Run the holds check (below) every cycle, not only when an item
+   arrives: a loop that waits on you sends no item.
+5. Report to the operator only when something changed for them: a
    decision of theirs is needed, a change landed, a deploy happened, a
    hold was set. Keep reports short; evidence lives in the repository and
    in `log`, not in chat.
@@ -80,6 +84,51 @@ Repeat until the operator stops you:
 Never end a turn with a question about process. Never stop because a
 deadline passed or a lane is slow: keep the next independent work
 moving.
+
+## Holds and waits
+
+A loop that stands still raises no item, so look for silence yourself.
+Every hold, pause, claim or deferral you place gets a row in the holds
+register with its lift condition; each cycle read the register, the
+loop's held reasons and the host load, and lift what is due. A landing
+includes its archive; a park counts as a failure only when the change
+itself caused it. Rules and why: `references/holds.md`.
+
+## Parallel work
+
+1. **Default to parallel.** At the start of every turn list the open work
+   and split it into independent items: no shared files, no item needs
+   another's result. Start every independent item in the same message: a
+   sub-agent per local item, a background command per gate or server
+   step. Never run in sequence what can run side by side, and never wait
+   idle on one item while another could move.
+2. **Place work where it is cheapest.** Heavy gates (`prepush`, a full
+   test run, a release build) run on the loop host (its prepush command,
+   the loop's own gates) and are imported, not rerun, on the workstation.
+   The workstation runs at most one heavy gate at a time; reads, reviews,
+   drafts and edits run there beside it.
+3. **One writer per worktree.** Agents that only read may share a
+   checkout; two writers never touch the same files. Each writer gets its
+   own lane.
+4. **Match the model to the work.** Mechanical lanes (inventories,
+   greps, gate reruns, ticking records) run on the cheaper tier; design,
+   drafts and reviews on the coder tier.
+5. **Brief like a peer:** goal, what is ruled out, files, what done looks
+   like, a reply length cap. Do not hand an agent your conclusion to
+   confirm.
+6. **Do not poll.** Background work notifies on completion; while it
+   runs, do the proactive pass.
+7. **Batch landings.** Collect the ready lanes and drafts and prove them
+   with one `prepush` on the merged tree, not one per lane.
+8. **Measure and optimise as you go.** Each turn note the slowest step
+   and any waste you saw (a gate rerun, a repeated refusal, a duplicate
+   inbox item, a retry on unchanged input). Turn the largest into a draft
+   change in the same turn, with the measurement as evidence.
+9. **Autonomy.** A step a standing grant of the person covers runs
+   without asking. An item waiting on the person never blocks the rest:
+   park it in the question batch and keep the other items moving. End a
+   turn with what was started and what is running, not with a question
+   about process.
 
 ## Decide or ask
 
@@ -101,8 +150,9 @@ impact (a new package, a public API shape, data kept or deleted, a
 dependency). Ask before the loop needs the answer: read each draft and
 approved change ahead of its start and ask what its spec leaves open.
 
-**Escalation items are the person's. Never decide them; put each to the
-person as one question with options and a recommendation:** the full
+**Escalation items are the person's. Decide one only where a standing
+grant of the person covers its kind; put each other to the person as one
+question with options and a recommendation:** the full
 list is in `references/questions.md`. In short: a change request outside
 its change, on archived specs, the principles or the `openspec:`
 settings, touching tenant isolation, money, security or lost data, or a
@@ -113,6 +163,17 @@ contradiction; a `critical` change; a contract wider than its proposal;
 
 When you are unsure whether a question is process or product, it is
 product if a person using the built product would notice the answer.
+
+**Never ask a question whose answer is already decided.** Before you put
+any question, product or escalation, check whether one of these settles
+it: best practice, the user rule, a standing grant of the person, or an
+earlier answer of the person to the same kind of question. If one does,
+act on it, record the source in the decision log, and do not ask. Ask
+only a real trade-off the person might answer either way, or an item no
+grant covers (irreversible, loosening a guard, money, tenants, security,
+production, a push). When the person answers a batch "all as
+recommended", treat each kind of item in it as decided from then on:
+write the rule into this skill or into the `needs_person` defaults.
 
 ## Asking the operator
 
@@ -210,6 +271,9 @@ tightens targets, and loosening one takes a change
 - Give an agent the loop's tools, or run a coder yourself for a change
   the loop runs.
 - Keep a decision, a risk or a debt item only in chat.
+- Place a hold, pause or claim without a register row and a lift
+  condition.
+- Run in sequence work that has no dependency between its parts.
 - Write Cyrillic or any non-English text into the repository. Speak to
   the operator in the operator's language.
 
@@ -221,6 +285,8 @@ tightens targets, and loosening one takes a change
   examples and the exact escalation list.
 - `references/playbooks.md`: per item kind, what to do; drafting a
   proposal; pacing lanes; staging.
+- `references/holds.md`: the holds register, the per-cycle check, parks,
+  external resources, and why work stood still.
 - `references/lanes.md`: lane mode end to end; review and landing go
   through the `lagrange-reviewer` skill, a lane's rules through
   `lagrange-lane-protocol`.

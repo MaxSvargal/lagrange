@@ -50,6 +50,7 @@ defmodule Ops.TierPreflightTest do
       {"GATEHOUSE_MACHINE_SLOTS", "1"},
       {"XDG_STATE_HOME", dir},
       {"GATEHOUSE_HEAVY_RUN", nil},
+      {"GATEHOUSE_HOST_HEAVY_RUNS", nil},
       {"GATEHOUSE_MACHINE_SLOT", nil},
       {"GATEHOUSE_TEST_PASSES", nil},
       {"GATEHOUSE_KEEP_GOING", nil}

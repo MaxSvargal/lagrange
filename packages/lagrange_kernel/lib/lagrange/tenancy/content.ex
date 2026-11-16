@@ -162,7 +162,9 @@ defmodule Lagrange.Tenancy.Content do
     end
   end
 
-  defp all_resources do
+  @doc "Every resource of the configured domains that carries `Lagrange.Resource`."
+  @spec all_resources() :: [module()]
+  def all_resources do
     domains =
       Lagrange.Config.ash_domains() ++
         Lagrange.Config.get_env(:lagrange_kernel, :tenant_content_domains, [])

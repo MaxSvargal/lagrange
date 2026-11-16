@@ -11,7 +11,7 @@ The steps are the aliases in `mix.exs`; this page is why they sit where they do.
 | — | on demand | `mix mutate`, fault injection on the logic authored; never in a gate (`testing.md`) |
 | T2 | per change | tenancy + policy matrices, `mix ash.codegen --check`, contract snapshots, browser journeys for the flows it touches |
 | T3 | per change | `mix gatehouse.openspec.ash_verify --strict`; LLM evaluator on prose residue only |
-| T4 | pre-merge | `mix gatehouse.handback`: trial merge with the base in a throwaway worktree, re-run T2 (`mix prepush`) there |
+| T4 | pre-merge | `mix gatehouse.handback`: trial merge with the base in a throwaway worktree, re-run T2 (`mix prepush`) there; with `handback: [host:]` the fast checks run there and the heavy tiers on the loop host |
 | — | nightly | full properties, fuzzing, chaos, soak |
 | — | weekly | fault-injection audit, escape rate, judge calibration |
 
@@ -38,9 +38,11 @@ from them; `mix gates.check` fails on a step with no fix.
   `verification/FR-069`), whole when it cannot be read; how `prepush`
   skips a passed step: Gatehouse's usage rules.
 - **Only a Claude Code session's commit runs `precommit`**, via the `elixir`
-  plugin's hook; `.githooks/` has `commit-msg` and `pre-push`.
-- **The `pre-commit` hook formats what is staged** (`verification/FR-1101`;
-  Gatehouse's usage rules).
+  plugin's hook; `packages/gatehouse/priv/githooks/` has `commit-msg`, `pre-commit` and `pre-push`.
+- **The `pre-commit` hook formats the staged files in the formatter
+  inputs** (`verification/FR-1101`, `verification/FR-1290`; Gatehouse's
+  usage rules): a staged file outside `.formatter.exs` `inputs` is
+  committed as staged.
 - **A `precommit` of a tree that already passed runs nothing**
   (`testing/FR-1113`): the verdict record holds a green `precommit` for the
   working-tree hash, so `mix precommit` prints `precommit: passed on tree
@@ -78,18 +80,7 @@ from them; `mix gates.check` fails on a step with no fix.
   Linux, naming skips.
 - **`pre-push` unsets `GIT_DIR` and `GIT_INDEX_FILE`**, which would aim the
   suites' scratch repositories here.
-- **`mix lagrange.land BRANCH... [--name NAME]` lands up to the push**
-  (`coding-loop/FR-249`): a `land/NAME` worktree from `origin/main` made by
-  `mix gatehouse.lane.new`, each branch merged with `git merge --no-edit` as
-  the orchestrator, `origin/main` merged in, one `mix prepush`
-  (`--since origin/green` when `green` was the merged `main`, whole
-  otherwise), and `origin/main` fetched again; if it moved, it is
-  merged and proved once more (`coding-loop/FR-251`, two rounds; a conflict
-  aborts the merge). After a merge that changed a `mix.lock` it
-  runs `mix deps.get` in that lock's directory first (`coding-loop/FR-255`). It
-  prints one atomic push of `HEAD` to `main` and `green`, each leased on
-  the commit it read, and never pushes; the first red step stops it with its fix, and a second run
-  reuses the tree. (check: ops/test/land_test.exs)
+- **Land with `mix lagrange.land BRANCH... --batch NAME --push`** (`coding-loop/FR-357` to `FR-359`; `--plan` forecasts only, no `--batch` keeps the `land/NAME` path of `coding-loop/FR-249`). (check: ops/test/land_batch_test.exs)
 - **`mix gatehouse.push` pushes `main`** (`verification/FR-1166`): when
   main moved meanwhile, it rebases, the `pre-push` hook gates the rebased
   tree, and it pushes again, at most three times; a conflict aborts the
@@ -102,8 +93,8 @@ from them; `mix gates.check` fails on a step with no fix.
 - **`main` is proved whole each night** (`deployment/FR-258`,
   `deployment/FR-295`): a landing pushes `main` and `green` together, and
   no push starts a proof. The loop host's nightly `lagrange-green-full.timer`
-  runs `lagrange-prepush main <tip> --nightly`, which is `mix prepush` and
-  then `mix test.tiers`. A pass moves `refs/heads/green` to the tip, forward
+  runs, for each repository marked prepush in turn, `lagrange-prepush <repo>
+  main <tip> --nightly`, which is `mix prepush` and then `mix test.tiers`. A pass moves `refs/heads/green` to the tip, forward
   only; a failure writes the log path to `lagrange-green-failed` in the
   mirror, which `mix lagrange.loop status` shows as `Red main:`
   (`coding-loop/FR-238`), and holds no landing. Each run records its verdict

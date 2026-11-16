@@ -1,0 +1,93 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-334/S1
+    test: test/host_instances_test.exs
+    app: lagrange_host
+  - id: deployment/FR-334/S2
+    test: test/host_instances_test.exs
+    app: lagrange_host
+  - id: deployment/FR-334/S3
+    test: test/host_instances_test.exs
+    app: lagrange_host
+  - id: deployment/FR-335/S1
+    test: test/edge_instances_test.exs
+    app: lagrange_host
+  - id: deployment/FR-335/S2
+    test: test/edge_instances_test.exs
+    app: lagrange_host
+  - id: deployment/FR-335/S3
+    test: test/edge_instances_test.exs
+    app: lagrange_host
+  - id: deployment/FR-335/S4
+    test: test/edge_instances_test.exs
+    app: lagrange_host
+  - id: deployment/FR-336/S1
+    test: test/edge_instances_test.exs
+    app: lagrange_host
+  - id: deployment/FR-336/S2
+    test: test/edge_instances_test.exs
+    app: lagrange_host
+  - id: deployment/FR-336/S3
+    test: test/host_only_cookie_test.exs
+    app: lagrange_admin_kit
+  - id: deployment/FR-337/S1
+    test: test/host_deploy_instance_test.exs
+    app: lagrange_host
+  - id: deployment/FR-337/S2
+    test: test/host_deploy_instance_test.exs
+    app: lagrange_host
+  - id: deployment/FR-337/S3
+    test: test/host_deploy_instance_test.exs
+    app: lagrange_host
+  - id: deployment/FR-338/S1
+    test: test/host_promote_test.exs
+    app: lagrange_host
+  - id: deployment/FR-338/S2
+    test: test/host_promote_test.exs
+    app: lagrange_host
+  - id: deployment/FR-338/S3
+    test: test/host_promote_test.exs
+    app: lagrange_host
+  - id: deployment/FR-338/S4
+    test: test/host_promote_test.exs
+    app: lagrange_host
+  - id: deployment/FR-339/S1
+    test: test/product_slices_test.exs
+    app: lagrange_host
+  - id: deployment/FR-340/S1
+    test: test/lagrange/environment_label_test.exs
+    app: lagrange_kernel
+  - id: deployment/FR-340/S2
+    test: test/edge_instances_test.exs
+    app: lagrange_host
+  - id: deployment/FR-341/S1
+    test: test/lagrange_payments/live_key_boot_check_test.exs
+    app: lagrange_payments
+  - id: deployment/FR-341/S2
+    test: test/lagrange/mailer_boot_check_test.exs
+    app: lagrange_kernel
+  - id: deployment/FR-341/S3
+    test: test/host_instances_test.exs
+    app: lagrange_host
+  - id: routing/FR-062/S1
+    test: test/lagrange/hosting/routing/sibling_labels_test.exs
+    app: lagrange_hosting
+  - id: routing/FR-062/S2
+    test: test/lagrange/hosting/routing/sibling_labels_test.exs
+    app: lagrange_hosting
+  - id: routing/FR-062/S3
+    test: test/lagrange/hosting/routing/sibling_labels_test.exs
+    app: lagrange_hosting
+  - id: coding-loop/FR-308/S1
+    test: test/lagrange/loop/staging_instance_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-308/S2
+    test: test/lagrange/loop/staging_instance_test.exs
+    app: lagrange_loop

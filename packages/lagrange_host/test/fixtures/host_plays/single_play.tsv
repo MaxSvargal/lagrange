@@ -220,7 +220,7 @@ roles	databases	The PGDG apt source
 roles	databases	Refresh the package index after the source changed
 roles	databases	PostgreSQL and its client
 roles	databases	The cluster the package creates on its own
-roles	databases	Drop the default cluster, only the named ones are used
+roles	databases	Drop the install's own default cluster, only the named ones are used
 roles	databases	The vector extension package
 roles	databases	Hold the database packages at the pinned versions
 roles	databases	Read the installed database package versions
@@ -305,7 +305,7 @@ roles	backups	The sync and prune scripts
 roles	backups	The restic package
 roles	backups	The restic environment, readable by root only
 roles	backups	What the snapshot and prune scripts hold now, read once
-roles	backups	The snapshot and prune scripts
+roles	backups	The snapshot, prune and lock-clearing scripts
 roles	backups	Whether the restic repository exists
 roles	backups	Initialise the restic repository
 roles	backups	What the backup scripts and units hold now, read once

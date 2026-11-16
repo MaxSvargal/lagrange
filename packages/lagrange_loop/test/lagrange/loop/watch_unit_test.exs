@@ -1,6 +1,6 @@
 defmodule Lagrange.Loop.WatchUnitTest do
   # protects: coding-loop/FR-262 each loop runs in its own unit and outlives the watch
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Store.Loop
   alias Lagrange.Loop.{Watch, Worktree}
@@ -103,6 +103,24 @@ defmodule Lagrange.Loop.WatchUnitTest do
     {_, 0} = System.cmd("sh", ["-c", "echo go > #{bin}/release"])
     assert done(bin) == "1\n"
     assert [_] = calls(bin, "mix.calls")
+  end
+
+  @tag scenario: "coding-loop/FR-475/S1"
+  test "the unit reaps the processes of its run under a pool user when it stops", %{dir: dir} do
+    root = repo!(dir, @two)
+    bin = fakes(dir, 0)
+
+    assert watch(root, bin).start == [["c"]]
+    [loop] = Watch.live(root) |> Enum.map(& &1.loop)
+    run = String.slice(loop.id, 0, 8)
+
+    [call] = calls(bin, "systemd-run.calls")
+    assert call =~ "-p ExecStopPost="
+    assert call =~ " lagrange.loop reap --loop #{run}"
+    assert call =~ "--setenv LAGRANGE_LOOP_RUN=#{run}"
+
+    {_, 0} = System.cmd("sh", ["-c", "echo go > #{bin}/release"])
+    assert done(bin) == "1\n"
   end
 
   @tag scenario: "coding-loop/FR-262/S2"

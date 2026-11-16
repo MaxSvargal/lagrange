@@ -6,7 +6,7 @@ defmodule Gatehouse.LimitsReportTest do
 
   alias Gatehouse.Limits
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp two_over!(dir) do
     lane!(dir, %{

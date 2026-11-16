@@ -71,6 +71,26 @@ defmodule Gatehouse.PushRecordTest do
     assert refused =~ parent
   end
 
+  @tag scenario: "testing/FR-1191/S1"
+  test "mix gatehouse.passed.record records a clean tree and refuses a dirty one", %{
+    tmp_dir: repo,
+    head: head
+  } do
+    File.write!(Path.join(repo, ".gatehouse.exs"), "[]\n")
+
+    record = fn ->
+      File.cd!(repo, fn -> Mix.Tasks.Gatehouse.Passed.Record.run(["prepush"]) end)
+    end
+
+    File.write!(Path.join(repo, "a.txt"), "dirty\n")
+    assert catch_exit(record.()) == {:shutdown, 1}
+    refute File.exists?(Gates.ledger(:prepush, repo))
+
+    File.write!(Path.join(repo, "a.txt"), "b\n")
+    record.()
+    assert Gates.passed?(:prepush, head, repo)
+  end
+
   defp hook(repo, stdin, status) do
     bin = Path.join(repo, "_build/bin")
     File.mkdir_p!(bin)

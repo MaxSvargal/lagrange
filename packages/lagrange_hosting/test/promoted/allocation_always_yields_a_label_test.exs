@@ -63,6 +63,19 @@ defmodule Lagrange.Hosting.Promoted.AllocationAlwaysYieldsALabelTest do
     assert NormalizeHostname.validate(label <> "." <> @base, :derived) == :ok
   end
 
+  @tag subject: "Lagrange.Hosting.Routing.Label/control-characters-leave-the-label"
+  test "a name of control characters gets a usable address, as seed 605095 generated" do
+    for name <- ["\b", "a\bb", "\u0007x", <<0>>, "a\u007fb"] do
+      project = %{id: Ash.UUID.generate(), name: name, tenant_id: Ash.UUID.generate()}
+
+      assert {:ok, label} = Allocate.allocate(project)
+      assert NormalizeHostname.validate(label <> "." <> @base, :derived) == :ok, inspect(label)
+    end
+
+    assert Label.from_project_name("a\bb") == "a-b"
+    assert Label.from_project_name("\b") == nil
+  end
+
   @tag subject: "Lagrange.Hosting.Routing.Allocate/walk-ends-at-candidate-no"
   test "the walk ends at a candidate no other project can hold" do
     # The bound is only safe because of what it falls to. Stated separately from

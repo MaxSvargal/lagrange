@@ -5,8 +5,12 @@ defmodule Gatehouse.Tests.Settings do
   tags that make a test serial or keep it off a shared machine, the ports
   file, the pass store's name, the lane table and the parts a gate splits
   the selection into, the tags that key a test (`key_tags:`, the first
-  one a test holds wins), when a test is flaky (`flake:`), and the project's
-  tier file (`tiers:`).
+  one a test holds wins), when a test is flaky (`flake:`), the project's
+  tier file (`tiers:`), the idle cores the lane pool keeps free
+  (`headroom:`, `testing/FR-1242`) and a step's targets (`targets:`).
+  `offload_wait:` (seconds, 60) is how long a plain `mix precommit` waits
+  for a local gate slot before it asks the loop host
+  (`Gatehouse.GateSlot.Offload`, `testing/FR-1247`).
   """
 
   defstruct [
@@ -27,7 +31,9 @@ defmodule Gatehouse.Tests.Settings do
     parts: [],
     suites: "test.ceiling",
     key_tags: [:subject, :scenario],
-    flake: [min_events: 2, rate: 0.01, min_runs: 20, days: 28]
+    flake: [min_events: 2, rate: 0.01, min_runs: 20, days: 28],
+    headroom: 2,
+    targets: []
   ]
 
   @flake [min_events: 2, rate: 0.01, min_runs: 20, days: 28]
@@ -49,7 +55,11 @@ defmodule Gatehouse.Tests.Settings do
     rule_tests: nil,
     tiers: "ops/tiers.exs",
     key_tags: [:subject, :scenario],
-    flake: @flake
+    flake: @flake,
+    headroom: 2,
+    targets: [],
+    # Read by `priv/mix/gate_slot.exs` before compile (`testing/FR-1247`).
+    offload_wait: 60
   ]
 
   @doc "The settings of the project at `root`, cached until its `.gatehouse.exs` changes."
@@ -91,7 +101,9 @@ defmodule Gatehouse.Tests.Settings do
       parts: section[:parts],
       suites: section[:suites],
       key_tags: section[:key_tags],
-      flake: Keyword.validate!(section[:flake], @flake)
+      flake: Keyword.validate!(section[:flake], @flake),
+      headroom: section[:headroom],
+      targets: section[:targets]
     }
   end
 

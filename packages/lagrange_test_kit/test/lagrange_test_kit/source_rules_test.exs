@@ -5,7 +5,7 @@ defmodule LagrangeTestKit.SourceRulesTest do
 
   alias LagrangeTestKit.SourceRules.{FormRecovery, JourneyWaits, PlatformReads, SmokeFiles}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp put(dir, rel, body) do
     path = Path.join(dir, rel)

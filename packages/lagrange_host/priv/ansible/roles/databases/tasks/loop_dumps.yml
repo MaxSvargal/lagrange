@@ -1,0 +1,17 @@
+# deployment/FR-374: the loop host dumps its running clusters every day with the script
+# package_dump.yml installs, restores each dump into a scratch server to check it, and keeps
+# the newest `lagrange_pg_dump_daily_keep` of each cluster under the root-only dump directory.
+- name: The daily dump service and its timer
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    mode: "0644"
+  loop: [lagrange-pg-dumps.service, lagrange-pg-dumps.timer]
+  register: lagrange_pg_dump_units
+
+- name: The timer runs and comes back after a reboot
+  ansible.builtin.systemd_service:
+    name: lagrange-pg-dumps.timer
+    enabled: true
+    state: started
+    daemon_reload: "{{ lagrange_pg_dump_units is changed }}"

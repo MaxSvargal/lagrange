@@ -1,12 +1,10 @@
-# protects: a converge that fast-forwards a loop checkout or runs its setup restarts the running unit once after a daemon-reload, leaves a stopped unit to the enable step and a quiet converge alone, and names a failed restart without failing (deployment/FR-284/S1 to S4)
+# protects: a converge that moves a loop checkout's HEAD or runs its setup restarts the running unit once after a daemon-reload, leaves a stopped unit to the enable step and a quiet converge alone, and names a failed restart without failing (deployment/FR-284/S1 to S4)
 defmodule LagrangeHost.LoopHostUnitRestartTest do
   use ExUnit.Case, async: true
 
   @moduletag :local_play
 
-  @moduletag :local_play
-
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
   @unit "lagrange-loop-demo.service"
@@ -124,6 +122,9 @@ done
             "lagrange_loop_mirror_root_group" => group(),
             "lagrange_loop_as" => Path.join(bin, "lagrange-as"),
             "lagrange_loop_prepush" => Path.join(bin, "lagrange-prepush"),
+            "lagrange_loop_browser" => Path.join(bin, "lagrange-browser"),
+            "lagrange_loop_lane_gate" => Path.join(bin, "lagrange-lane-gate"),
+            "lagrange_loop_rehearse" => Path.join(bin, "lagrange-rehearse"),
             "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
             "lagrange_loop_prepush_owner" => user(),
             "lagrange_loop_pool_sudoers" => Path.join(dir, "sudoers.d/lagrange-loop-pool"),
@@ -176,13 +177,17 @@ done
   describe "deployment/FR-284/S1" do
     @describetag scenario: "deployment/FR-284/S1"
 
-    test "a fast-forward restarts the running unit once, after a daemon-reload", %{tmp_dir: dir} do
+    test "a moved checkout restarts the running unit once, after a daemon-reload", %{tmp_dir: dir} do
       assert restarts(dir) == 0
       advance_mirror(dir)
+      checkout = Path.join(home(dir, "dev1"), "loops/demo")
 
       {out, 0} = converge(dir, @owner)
 
       assert restarts(dir) == 1, out
+      green = git(~w(rev-parse develop), cd: Path.join(dir, "srv/git/demo.git"))
+      assert git(~w(rev-parse HEAD), cd: checkout) == green
+      assert {_, 1} = System.cmd("git", ~w(symbolic-ref -q HEAD), cd: checkout)
 
       calls = dir |> log() |> Enum.filter(&(&1 =~ ~r/daemon-reload|restart/))
       assert [reload, restart] = Enum.take(calls, -2)

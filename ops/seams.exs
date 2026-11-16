@@ -255,8 +255,6 @@
       "a gate tool: names modules the specs cite, in a mix run",
     "packages/lagrange_admin_kit/lib/lagrange_admin_web/pages.ex" =>
       "names the admin's compiled live resources, a closed set",
-    "packages/lagrange_web_kit/lib/lagrange_web/shell/router/screens.ex" =>
-      "names the screen modules the project's source declares, as the router compiles",
     "packages/lagrange_ai/lib/mix/tasks/lagrange_ai.install.assistant.ex" =>
       "a generator: names the app's own modules, in a mix run",
     "packages/lagrange_ai/lib/mix/tasks/lagrange_ai.install.chat.ex" =>
@@ -388,6 +386,8 @@
       "links a fixture root under the system temp directory back to itself for the run hygiene check to find (`testing/FR-905`)",
     "packages/gatehouse/test/mix/tasks/gatehouse_handback_test.exs" =>
       "links a build's dependency directory to a sibling `deps/`, as Mix does, never an ancestor",
+    "packages/lagrange_loop/test/lagrange/loop/slot_test.exs" =>
+      "links a slot build's dependency `priv` and `src` to the slot's sibling `deps/`, as Mix does, never an ancestor (`coding-loop/FR-447`)",
     "packages/gatehouse_openspec/test/claude_plugin/background_gate_test.exs" =>
       "links a build's dependency directory to a sibling `deps/`, as Mix does, never an ancestor (`testing/FR-1175`)",
     "packages/gatehouse_openspec/test/claude_plugin_session_start_test.exs" =>
@@ -418,6 +418,8 @@
       "links a host's serving path through its deployed directory to a sibling release, never an ancestor",
     "packages/lagrange_host/test/sandbox_launch_test.exs" =>
       "links release names that resolve to nothing, as a host's deployed slots do",
+    "packages/lagrange_host/test/toolchain_backends_test.exs" =>
+      "links a link directory's name to an install's script, as an earlier converge left it, never a directory",
     "packages/lagrange_hosting/test/lagrange/hosting/gateway_upgrade_test.exs" =>
       "links a gateway root's `current` to a sibling gateway, as the host's does; the switch repoints it",
     "packages/lagrange_hosting/test/lagrange/hosting/host_gateway_test.exs" =>

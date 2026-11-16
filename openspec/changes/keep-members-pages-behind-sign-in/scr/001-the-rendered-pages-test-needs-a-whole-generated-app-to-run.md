@@ -2,7 +2,7 @@
 
 Recommended: accept the proposed text: S1 is decided over the rendered router and the rendered `@paths`, and the real run joins the generated-application check of `platform/FR-233`.
 
-Status: open
+Status: proposed
 
 ## Trigger
 

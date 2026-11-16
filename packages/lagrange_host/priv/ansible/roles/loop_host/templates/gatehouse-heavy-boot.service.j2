@@ -1,0 +1,12 @@
+# Written by the loop_host role (testing/FR-1241, design D5); a hand edit is restored.
+# As the account's user manager starts, a heavy run a reboot ended is written `lost` and every queued run gets its runner back.
+[Unit]
+Description=End the heavy runs a reboot stopped as lost and start the queued ones again
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h
+ExecStart={{ lagrange_loop_prepush_queue }} boot
+
+[Install]
+WantedBy=default.target

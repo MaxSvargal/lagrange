@@ -1,6 +1,6 @@
 defmodule Lagrange.Loop.ProgressTest do
   # protects: a loop run prints one short line per phase as the runner records it, and prints nothing when no sink is given (coding-loop/FR-236)
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Progress
 
@@ -30,7 +30,12 @@ defmodule Lagrange.Loop.ProgressTest do
     assert "task 1.1: #{Progress.cut(@long, 60)}" in lines
     assert String.length(Progress.cut(@long, 60)) == 60
     assert "  coder session started" in lines
-    assert Enum.any?(lines, &(&1 =~ ~r/^  coder turn ended: \d+ tokens$/))
+
+    assert Enum.any?(
+             lines,
+             &(&1 =~ ~r/^  coder turn ended: \d+ weighted tokens, peak context \d+$/)
+           )
+
     assert "  check failed: 1 findings (format)" in lines
     assert "  check passed" in lines
     assert Enum.any?(lines, &(&1 =~ ~r/^  task 1.1 ticked, commit [0-9a-f]{8}$/))
@@ -76,6 +81,39 @@ defmodule Lagrange.Loop.ProgressTest do
       end)
 
     assert output == ""
+  end
+
+  @tag scenario: "coding-loop/FR-236/S4"
+  test "a cache-heavy turn's line shows its weighted tokens and peak context" do
+    turn = %{
+      "role" => "coder",
+      "usage_reported" => true,
+      "input" => 400,
+      "cache_creation" => 140_000,
+      "cache_read" => 17_930_000,
+      "output" => 20_000,
+      "weighted" => 2_068_400,
+      "turn_peak" => 160_002
+    }
+
+    assert Progress.line("turn", turn) ==
+             "  coder turn ended: 2068400 weighted tokens, peak context 160002"
+  end
+
+  @tag scenario: "coding-loop/FR-236/S5"
+  test "a turn recorded before the weights is weighed at the default weights" do
+    turn = %{
+      "role" => "coder",
+      "usage_reported" => true,
+      "input" => 1_000,
+      "cache_creation" => 2_000,
+      "cache_read" => 100_000,
+      "output" => 3_000,
+      "turn_peak" => 103_000
+    }
+
+    assert Progress.line("turn", turn) ==
+             "  coder turn ended: 28500 weighted tokens, peak context 103000"
   end
 
   @tag scenario: "coding-loop/FR-237/S2"

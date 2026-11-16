@@ -1,22 +1,28 @@
 defmodule Lagrange.Loop.Preflight do
   @moduledoc """
   The checks before a change's first coder turn (`coding-loop/FR-021`):
-  each change validates strictly, the base ref exists, the tools the
+  each change validates strictly in an extract of the `openspec/` tree of
+  `start.base` and the in-tree targets of its symlinks, never in the
+  checkout (`coding-loop/FR-315`), the base ref exists, the tools the
   settings name are on `PATH`, the coder's environment holds no variable
   `forbidden_env` matches (named, never its value), the loop's database
-  answers, the checkout provides `lagrange-lane-protocol`
-  (`coding-loop/FR-144`), and a `critical` change has a `finish: [critical:]`
-  command running `mix gatehouse.mutate`. It runs no finish gate and
-  refuses nothing over the state of the base: the landing's finish gate
-  proves it (`coding-loop/FR-032`). Each failed check is one reason.
+  answers, the checkout provides
+  `lagrange-lane-protocol` (`coding-loop/FR-144`), and a `critical` change
+  has a `finish: [critical:]` command running `mix gatehouse.mutate`. It
+  runs no finish gate and refuses nothing over the state of the base
+  (`coding-loop/FR-032`). Each failed check is one reason. The extract in
+  the host's temp dir carries the OS process id, so loops on one host
+  never share it.
 
-  Options replace a check for a test: `:validate` (`fn root, change ->
-  :ok | {:error, text} end`) and `:database` (`fn -> :ok | {:error, text}
-  end`).
+  Options replace a check for a test: `:validate` (`fn dir, change ->
+  :ok | {:error, text} end`, `dir` the extract) and `:database`
+  (`fn -> :ok | {:error, text} end`).
   """
   @moduledoc tier: :internal
 
   alias Lagrange.Loop.{Git, Skills, Tasks}
+
+  @rehearsal_ms 1_000
 
   @doc "The reasons to refuse the start, empty when it may go on."
   @spec run(map(), keyword()) :: [String.t()]
@@ -26,7 +32,15 @@ defmodule Lagrange.Loop.Preflight do
     base? = Git.commit(start.root, start.base) != nil
 
     List.flatten([
-      Enum.flat_map(start.changes, &error(validate.(start.root, &1))),
+      if(base?,
+        do:
+          extracted(
+            start.root,
+            start.base,
+            &Enum.flat_map(start.changes, fn c -> error(validate.(&1, c)) end)
+          ),
+        else: []
+      ),
       if(base?, do: [], else: ["the base ref #{start.base} is missing"]),
       for(
         tool <- start.config[:tools],
@@ -67,6 +81,103 @@ defmodule Lagrange.Loop.Preflight do
     end
   end
 
+  defp extracted(root, ref, fun) do
+    dir =
+      Path.join(
+        System.tmp_dir!(),
+        "loop-preflight-#{System.pid()}-#{System.unique_integer([:positive])}"
+      )
+
+    File.mkdir_p!(dir)
+    tar = dir <> ".tar"
+
+    try do
+      case Git.run(root, ["archive", "--format=tar", "-o", tar, ref | archive_paths(root, ref)]) do
+        {:ok, _} -> :ok = :erl_tar.extract(String.to_charlist(tar), cwd: String.to_charlist(dir))
+        {:error, _} -> :ok
+      end
+
+      fun.(dir)
+    after
+      File.rm_rf!(dir)
+      File.rm(tar)
+    end
+  end
+
+  # The pathspecs of the extract: `openspec/` itself, the in-repository
+  # target of every symlink under it (`coding-loop/FR-386`), and an exclusion
+  # for each link that leaves the repository, which is never followed.
+  defp archive_paths(root, ref), do: links(root, ref, ["openspec"], ["openspec"], [], 0)
+
+  @link_rounds 8
+
+  defp links(root, ref, scan, paths, excluded, round) do
+    if scan == [] or round >= @link_rounds do
+      paths ++ Enum.map(Enum.uniq(excluded), &(":(exclude)" <> &1))
+    else
+      found = for path <- scan, entry <- link_entries(root, ref, path), do: entry
+
+      {inside, outside} =
+        Enum.reduce(found, {[], []}, fn {link, target}, {inside, outside} ->
+          case resolve(link, target) do
+            {:ok, dest} ->
+              if exists?(root, ref, dest), do: {[dest | inside], outside}, else: {inside, outside}
+
+            :outside ->
+              {inside, [link | outside]}
+          end
+        end)
+
+      new = inside |> Enum.uniq() |> Enum.reject(&(&1 in paths))
+      links(root, ref, new, paths ++ new, excluded ++ outside, round + 1)
+    end
+  end
+
+  # Mode 120000 entries under `path` at `ref`: `{link path, target}`.
+  defp link_entries(root, ref, path) do
+    case Git.run(root, ["ls-tree", "-r", "-z", ref, "--", path]) do
+      {:ok, out} ->
+        for line <- String.split(out, <<0>>, trim: true),
+            [meta, link] <- [String.split(line, "\t", parts: 2)],
+            ["120000", "blob", sha] <- [String.split(meta, " ")],
+            {:ok, target} <- [Git.run(root, ["cat-file", "blob", sha])],
+            do: {link, target}
+
+      {:error, _} ->
+        []
+    end
+  end
+
+  defp exists?(root, ref, path),
+    do: match?({:ok, out} when out != "", Git.run(root, ["ls-tree", ref, "--", path]))
+
+  # The repository path a link at `link` with `target` names, or `:outside`
+  # when the target is absolute or climbs above the repository root.
+  defp resolve(link, target) do
+    if String.starts_with?(target, "/") do
+      :outside
+    else
+      (Path.split(Path.dirname(link)) ++ Path.split(target))
+      |> Enum.reduce_while([], fn
+        ".", acc -> {:cont, acc}
+        "..", [] -> {:halt, :outside}
+        "..", [_ | rest] -> {:cont, rest}
+        seg, acc -> {:cont, [seg | acc]}
+      end)
+      |> case do
+        [_ | _] = acc -> {:ok, acc |> Enum.reverse() |> Path.join()}
+        _ -> :outside
+      end
+    end
+  end
+
+  # The first finding rides on the first line, so a one-line log shows it.
+  defp refusal(change, out) do
+    lines = out |> String.split("\n") |> Enum.map(&String.trim/1) |> Enum.reject(&(&1 == ""))
+    [first | rest] = if lines == [], do: ["no output"], else: lines
+    Enum.join(["#{change} fails openspec validate --strict: #{first}" | rest], "\n")
+  end
+
   defp validate(root, change) do
     case System.find_executable("openspec") do
       nil ->
@@ -75,9 +186,73 @@ defmodule Lagrange.Loop.Preflight do
       exe ->
         case System.cmd(exe, ["validate", change, "--strict"], cd: root, stderr_to_stdout: true) do
           {_, 0} -> :ok
-          {out, _} -> {:error, "#{change} fails openspec validate --strict:\n#{String.trim(out)}"}
+          {out, _} -> {:error, refusal(change, out)}
         end
     end
+  end
+
+  @doc """
+  The reasons a local rehearsal cannot start on this machine
+  (`coding-loop/FR-474`), empty when it may go on: `agent`'s
+  `auth_status/1` with `agent_opts`, and the columns the loop's resources
+  need that the loop's database lacks. Both run side by side for at most
+  one second; a check that has not answered by then, or a sign-in the
+  agent cannot tell, is no reason.
+  """
+  @spec rehearsal(module(), keyword()) :: [String.t()]
+  def rehearsal(agent, agent_opts) do
+    [Task.async(fn -> sign_in(agent, agent_opts) end), Task.async(&schema/0)]
+    |> Task.yield_many(@rehearsal_ms)
+    |> Enum.flat_map(fn
+      {_task, {:ok, reasons}} ->
+        reasons
+
+      {task, _} ->
+        Task.shutdown(task, :brutal_kill)
+        []
+    end)
+  end
+
+  defp sign_in(agent, agent_opts) do
+    with {:module, _} <- Code.ensure_loaded(agent),
+         true <- function_exported?(agent, :auth_status, 1),
+         {:error, reason} <- agent.auth_status(agent_opts) do
+      [reason]
+    else
+      _ -> []
+    end
+  end
+
+  # One read of each of the loop's resources: a column a resource needs and
+  # the database lacks fails its read. The first failure is the reason, as a
+  # failed statement leaves the reads after it nothing to tell.
+  defp schema do
+    Lagrange.Loop.Store
+    |> Ash.Domain.Info.resources()
+    |> Enum.filter(&(Ash.DataLayer.data_layer(&1) == AshPostgres.DataLayer))
+    |> Enum.reduce_while([], fn resource, [] ->
+      case resource |> Ash.Query.limit(1) |> Ash.read() do
+        {:ok, _} -> {:cont, []}
+        {:error, e} -> {:halt, [unmigrated(resource, Exception.message(e))]}
+      end
+    end)
+  rescue
+    e -> ["the loop's database is unreachable: #{Exception.message(e)}"]
+  catch
+    :exit, reason -> ["the loop's database is unreachable: #{inspect(reason)}"]
+  end
+
+  defp unmigrated(resource, message) do
+    "the loop's database cannot read #{AshPostgres.DataLayer.Info.table(resource)} " <>
+      "(#{cause(message)}): is it migrated?"
+  end
+
+  # The line of an Ash error that names its cause (`* ** (Postgrex.Error) ...`),
+  # without the breadcrumbs, the query and the stack around it.
+  defp cause(message) do
+    lines = message |> String.split("\n") |> Enum.map(&String.trim/1) |> Enum.reject(&(&1 == ""))
+    found = Enum.find(lines, &String.starts_with?(&1, "* "))
+    if found, do: String.trim_leading(found, "* "), else: List.last(lines, "no message")
   end
 
   defp database do

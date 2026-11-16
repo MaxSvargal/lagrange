@@ -1,8 +1,10 @@
 defmodule Lagrange.Loop.SubscriptionLimitTest do
+  # guards: the turn-start stamps are read from the same OS clock the hold uses,
+  # so "not before the reset" cannot fail on clock skew between two clocks.
   # protects: a coder turn the agent CLI refuses for the plan's usage limit
   # holds the loops of its account until the reset, spends no repair,
   # leaves the loops of another account running and resumes the session.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Inbox, LimitHold}
   alias Lagrange.Loop.Agent.Stream
@@ -37,10 +39,24 @@ defmodule Lagrange.Loop.SubscriptionLimitTest do
     ]
   end
 
-  defp now_s, do: System.system_time(:second)
+  # The module under test reads the OS wall clock (`DateTime.utc_now/0`), so the
+  # test reads the same clock. `System.system_time/1` is the Erlang clock, which
+  # drifts from the OS clock by milliseconds under load.
+  defp now_s, do: System.os_time(:second)
+
+  # A refusal whose reset lies `seconds` after the turn that reads it, told to the test as
+  # `{:reset, at}`: a reset taken when the test starts may be past by the time a slow turn
+  # reaches it.
+  defp refused_in(type, seconds) do
+    fn _request ->
+      reset = now_s() + seconds
+      send(self(), {:reset, reset})
+      rejected(type, reset)
+    end
+  end
 
   defp stamp(request),
-    do: send(self(), {:turn_at, System.system_time(:millisecond), request.resume})
+    do: send(self(), {:turn_at, System.os_time(:millisecond), request.resume})
 
   test "a rejected rate_limit_event reads as a refusal of its kind with the reset time" do
     assert %{kind: :quota, resets_at: 1_700_000_000} =
@@ -79,15 +95,15 @@ defmodule Lagrange.Loop.SubscriptionLimitTest do
   test "a refused repair waits for the reset, keeps its repair count and resumes its session",
        %{dir: dir} do
     root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}}, config: "[limit_wait: 1]")
-    reset = now_s() + 2
 
     steps = [
       %{write: %{"lib/a.ex" => "RED"}},
-      %{replay: rejected("seven_day", reset), run: &stamp/1},
+      %{replay: refused_in("seven_day", 2), run: &stamp/1},
       %{write: %{"lib/a.ex" => "a"}, run: &stamp/1}
     ]
 
     {{:ok, :converged, loop}, script} = run_loop(root, ["c"], steps)
+    assert_received {:reset, reset}
 
     [first, refused, resumed] = ScriptedAgent.requests(script)
     assert refused.resume == first.session
@@ -240,13 +256,12 @@ defmodule Lagrange.Loop.SubscriptionLimitTest do
   @tag scenario: "coding-loop/FR-013/S5"
   test "a rejected event with a future reset keeps waiting past three refusals", %{dir: dir} do
     root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
-    base = now_s()
 
     steps =
       [
-        %{replay: rejected("five_hour", base + 1)},
-        %{replay: rejected("five_hour", base + 2)},
-        %{replay: rejected("five_hour", base + 3)},
+        %{replay: refused_in("five_hour", 2)},
+        %{replay: refused_in("five_hour", 2)},
+        %{replay: refused_in("five_hour", 2)},
         %{write: %{"lib/a.ex" => "a"}}
       ]
 
@@ -257,11 +272,10 @@ defmodule Lagrange.Loop.SubscriptionLimitTest do
 
   test "a refused review holds the account and is asked again, not graded", %{dir: dir} do
     config = Lagrange.Loop.Config.validate(limit_wait: 1)
-    reset = now_s() + 2
 
     script =
       ScriptedAgent.start([
-        %{replay: rejected("five_hour", reset), run: &stamp/1},
+        %{replay: refused_in("five_hour", 2), run: &stamp/1},
         %{note: %{"verdict" => "pass", "findings" => []}, run: &stamp/1}
       ])
 
@@ -273,6 +287,7 @@ defmodule Lagrange.Loop.SubscriptionLimitTest do
     }
 
     assert %{verdict: :pass} = Lagrange.Loop.Reviewer.review(dir, "review", ctx)
+    assert_received {:reset, reset}
     assert_received {:turn_at, _, _}
     assert_received {:turn_at, at, _}
     assert at >= reset * 1000

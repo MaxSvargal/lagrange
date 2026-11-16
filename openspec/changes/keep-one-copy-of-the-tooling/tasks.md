@@ -7,7 +7,7 @@
 ## 2. Move
 
 - [ ] 2.1 Move the `openspec.*` group to `gatehouse_openspec`, with tests; verify `mix test` there and the tasks running in Lagrange.
-- [ ] 2.2 Move the `lint`, `docs` and `migrations` group and the four `ops/lib` tools to `gatehouse`, with tests; verify `mix test` there and `mix precommit` in Lagrange.
+- [ ] 2.2 {person: person/001-on-a-machine-with-the-axonn-source.md} Move the `lint`, `docs` and `migrations` group and the four `ops/lib` tools to `gatehouse`, with tests; verify `mix test` there and `mix precommit` in Lagrange. A person's task: the loop host holds no Axonn source to move from.
 - [ ] 2.3 Split and move the shared `lib` files; verify `mix prepush` in Lagrange; oracle: the moved code holds no `axonn` word.
 - [ ] 2.4 Add the copy gate; verify `testing/FR-927/S1` and `S2`, and that Reelsberry passes unchanged.
 

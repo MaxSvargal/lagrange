@@ -12,7 +12,7 @@ defmodule Mix.Tasks.Lagrange.Engine.LintsTest do
 
   alias Mix.Tasks.Lagrange.Engine.Lint
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @ledger """
   defmodule Shop.Ledger do

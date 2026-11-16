@@ -8,7 +8,7 @@ defmodule Lagrange.Loop.Worktree do
 
   alias Gatehouse.OpenSpec.LaneNew
   alias Gatehouse.OpenSpec.TaskCommit
-  alias Lagrange.Loop.Git
+  alias Lagrange.Loop.{Git, Prepared, Slot, Warm}
 
   @prepare [["deps.get"], ["compile"], ["gatehouse.githooks"]]
 
@@ -20,14 +20,105 @@ defmodule Lagrange.Loop.Worktree do
   Adds a worktree at `path` on a new branch `branch` cut from `from`, a
   commit-ish of `repo`, and prepares it as a session's checkout is
   prepared (`testing/FR-1003`) unless `prepare: false`.
-  """
-  @spec create(Path.t(), Path.t(), String.t(), String.t(), keyword()) :: :ok | {:error, term()}
-  def create(repo, path, branch, from, opts \\ []) do
-    File.mkdir_p!(Path.dirname(path))
 
-    with {:ok, _} <- Git.run(repo, ["worktree", "add", "-b", branch, path, from]) do
-      LaneNew.node_modules(repo, path)
-      if Keyword.get(opts, :prepare, true), do: prepare(path), else: :ok
+  With `slots:` (a pool, `Lagrange.Loop.Slot`) the checkout is instead a
+  warm slot of that pool taken for `owner:` (`coding-loop/FR-447`), waiting
+  while the pool is full, and the result is `{:ok, slot}`; `path` is not
+  used. A cold worktree's preparation records its cost in `repo` too.
+  """
+  @spec create(Path.t(), Path.t(), String.t(), String.t(), keyword()) ::
+          :ok | {:ok, Path.t()} | {:error, term()}
+  def create(repo, path, branch, from, opts \\ []) do
+    if pool = opts[:slots] do
+      slotted(repo, pool, {:create, branch, from}, from, opts)
+    else
+      File.mkdir_p!(Path.dirname(path))
+
+      with {:ok, _} <- Git.run(repo, ["worktree", "add", "-b", branch, path, from]),
+           do: placed(repo, path, opts)
+    end
+  end
+
+  @doc """
+  Adds a worktree at `path` on the existing `branch`, prepared as `create/5`
+  prepares one; with `slots:` a slot of that pool, `{:ok, slot}`.
+  """
+  @spec checkout(Path.t(), Path.t(), String.t(), keyword()) ::
+          :ok | {:ok, Path.t()} | {:error, term()}
+  def checkout(repo, path, branch, opts \\ []) do
+    if pool = opts[:slots] do
+      slotted(repo, pool, {:checkout, branch}, branch, opts)
+    else
+      File.mkdir_p!(Path.dirname(path))
+
+      with {:ok, _} <- Git.run(repo, ["worktree", "add", path, branch]),
+           do: placed(repo, path, opts)
+    end
+  end
+
+  defp placed(repo, path, opts) do
+    LaneNew.node_modules(repo, path)
+
+    if Keyword.get(opts, :prepare, true),
+      do: prepare(path, Keyword.merge(prep_opts(opts), root: repo, source: "cold")),
+      else: :ok
+  end
+
+  defp slotted(repo, pool, how, from, opts) do
+    {:ok, slot} = Slot.wait(pool, opts[:owner], Keyword.take(opts, [:waiting, :sleep, :every_ms]))
+
+    with :ok <- Slot.switch(repo, slot, how),
+         :ok <- warm(repo, slot, Keyword.put(opts, :warm, pool[:warm])) do
+      {:ok, slot}
+    else
+      error ->
+        Slot.return(slot, from)
+        error
+    end
+  end
+
+  defp prep_opts(opts) do
+    Keyword.merge(Keyword.take(opts, [:cmd, :clock, :cpu]), loop_id: opts[:owner])
+  end
+
+  @doc """
+  Prepares the checkout at the fixed path `dir` of `repo` from the warm
+  seed under `warm:` (`coding-loop/FR-446` to `coding-loop/FR-448`): a
+  checkout last prepared at its lock key (`<dir>.key`) is a `slot` and
+  compiles only what changed; one at another key is seeded from the seed of
+  its key (`seed`) when that is whole, else prepared from nothing (`cold`).
+  With the seed whole, `deps.get` runs offline first. The preparation
+  records a `prepared` event in `repo`; `prepare: false` seeds and stops.
+  """
+  @spec warm(Path.t(), Path.t(), keyword()) :: :ok | {:error, term()}
+  def warm(repo, dir, opts \\ []) do
+    LaneNew.node_modules(repo, dir)
+    key = Warm.key_of_dir(dir)
+    file = dir <> ".key"
+    warm = opts[:warm]
+    same = key != nil and File.read(file) == {:ok, key}
+    whole = key != nil and warm != nil and match?({:ok, _}, Warm.seed(warm, key))
+
+    {source, offline} =
+      cond do
+        same -> {"slot", whole}
+        whole and Warm.seed_slot(warm, key, dir) == :hit -> {"seed", true}
+        true -> {"cold", false}
+      end
+
+    if source != "slot", do: File.rm(file)
+
+    if Keyword.get(opts, :prepare, true) do
+      result =
+        prepare(
+          dir,
+          Keyword.merge(prep_opts(opts), root: repo, source: source, offline: offline)
+        )
+
+      if result == :ok and key, do: File.write!(file, key)
+      result
+    else
+      :ok
     end
   end
 
@@ -43,16 +134,62 @@ defmodule Lagrange.Loop.Worktree do
     with {:ok, _} <- Git.run(path, ["switch", branch]), do: :ok
   end
 
-  @doc "Prepares a checkout as `testing/FR-1003` prepares a session's: deps, compile, git hooks."
-  @spec prepare(Path.t()) :: :ok | {:error, term()}
-  def prepare(path) do
-    Enum.reduce_while(@prepare, :ok, fn args, :ok ->
-      case System.cmd("mix", args, cd: path, env: [{"MIX_ENV", "test"}], stderr_to_stdout: true) do
-        {_, 0} -> {:cont, :ok}
-        {out, _} -> {:halt, {:error, {:prepare, Enum.join(args, " "), out}}}
+  @doc """
+  Prepares a checkout as `testing/FR-1003` prepares a session's: deps,
+  compile, git hooks. Option `:cmd` (`fn argv, dir, env -> {output,
+  status} end`) runs each mix command in place of `System.cmd/3`.
+
+  With `offline: true` (the seed of the checkout's lock key is there,
+  `coding-loop/FR-448`) `deps.get` runs with `HEX_OFFLINE=1` and, when that
+  fails, once more with the network. With `:root` the preparation records a
+  `prepared` event there (`coding-loop/FR-451`) once its last step ended:
+  its wall and CPU time (`:clock` and `:cpu` move them, for a test),
+  `:source` (default `cold`), `:loop_id`, `hit` and `miss`.
+  """
+  @spec prepare(Path.t(), keyword()) :: :ok | {:error, term()}
+  def prepare(path, opts \\ []) do
+    run = opts[:cmd] || (&Prepared.run_mix/3)
+    offline = opts[:offline] == true
+
+    {{result, fetch}, cost} =
+      Prepared.measure(fn -> steps(path, run, offline) end, Keyword.take(opts, [:clock, :cpu]))
+
+    if root = opts[:root] do
+      Prepared.record(
+        root,
+        opts[:loop_id],
+        Map.merge(cost, %{
+          "source" => opts[:source] || "cold",
+          "hit" => fetch == :hit,
+          "miss" => fetch == :miss,
+          "dir" => path,
+          "status" => if(result == :ok, do: "ok", else: "failed")
+        })
+      )
+    end
+
+    result
+  end
+
+  defp steps(path, run, offline) do
+    Enum.reduce_while(@prepare, {:ok, :online}, fn args, {:ok, fetch} ->
+      case step(run, path, args, offline) do
+        {{_, 0}, f} -> {:cont, {:ok, f || fetch}}
+        {{out, _}, f} -> {:halt, {{:error, {:prepare, Enum.join(args, " "), out}}, f || fetch}}
       end
     end)
   end
+
+  @env [{"MIX_ENV", "test"}]
+
+  defp step(run, path, ["deps.get"] = args, true) do
+    case run.(["mix" | args], path, @env ++ [{"HEX_OFFLINE", "1"}]) do
+      {_, 0} = done -> {done, :hit}
+      _ -> {run.(["mix" | args], path, @env), :miss}
+    end
+  end
+
+  defp step(run, path, args, _offline), do: {run.(["mix" | args], path, @env), nil}
 
   @doc "Commits everything the worktree holds as the runner (`coding-loop/FR-007`); the new commit's sha."
   @spec commit(Path.t(), String.t()) :: {:ok, String.t()} | {:error, term()}
@@ -100,10 +237,19 @@ defmodule Lagrange.Loop.Worktree do
     end
   end
 
-  @doc "The tree of the worktree as it stands, untracked files included, the index untouched."
+  @doc """
+  The tree of the worktree as it stands, untracked files included, the index untouched. The
+  scratch index in the host's temp dir carries the OS process id, so loops on one host never
+  share it.
+  """
   @spec snapshot_tree(Path.t()) :: String.t()
   def snapshot_tree(path) do
-    index = Path.join(System.tmp_dir!(), "loop-index-#{System.unique_integer([:positive])}")
+    index =
+      Path.join(
+        System.tmp_dir!(),
+        "loop-index-#{System.pid()}-#{System.unique_integer([:positive])}"
+      )
+
     real = Git.run!(path, ["rev-parse", "--path-format=absolute", "--git-path", "index"])
     if File.exists?(real), do: File.cp!(real, index)
     env = [{"GIT_INDEX_FILE", index}]

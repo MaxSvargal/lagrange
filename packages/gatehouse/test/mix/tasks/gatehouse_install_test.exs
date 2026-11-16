@@ -67,6 +67,7 @@ defmodule Mix.Tasks.Gatehouse.InstallTest do
     @tag scenario: "testing/FR-1002/S2"
     test "testing/FR-1002/S2 a product's own hooks stay", ctx do
       top = checkout(ctx.tmp_dir)
+      File.mkdir_p!(Path.join(top, ".githooks"))
       git(top, ["config", "core.hooksPath", ".githooks"])
 
       run_scheduled(install(), "gatehouse.githooks", top)

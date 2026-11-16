@@ -1,0 +1,180 @@
+defmodule Lagrange.Loop.Spend do
+  @moduledoc """
+  The change breaker (`coding-loop/FR-282`): a change whose `turn` events
+  weighed more than `change_spend` times `session_tokens` weighted tokens
+  (`coding-loop/FR-453`) since its last `closed`, `landed` or `plan_landed`
+  event and the last lift of its hold gets the hold `change:<id>` and one
+  alert. Three or more runs of a change waiting on the same ask, ids and
+  numbers aside, place the same hold and one alert (`coding-loop/FR-286`).
+  `mix lagrange.loop resume --change NAME` lifts it.
+  """
+  @moduledoc tier: :internal
+
+  require Ash.Query
+
+  alias Lagrange.Loop.{Inbox, Weights}
+  alias Lagrange.Loop.Store.{Event, Hold, TaskRun}
+
+  @ends ["closed", "landed", "plan_landed"]
+
+  @doc """
+  The reason by change of `changes` held in `root`: an active `change:`
+  hold, or the one this call places on a change over its spend.
+  """
+  @spec held(Path.t(), [String.t()], keyword()) :: %{String.t() => String.t()}
+  def held(_root, [], _config), do: %{}
+
+  def held(root, changes, config) do
+    holds = holds(root)
+    cap = cap(config)
+    open = Enum.reject(changes, &Map.has_key?(holds, &1))
+    spent = if cap && open != [], do: spent(root, open, config), else: %{}
+
+    for {change, n} <- spent,
+        n > cap,
+        into: Map.take(holds, changes),
+        do: {change, place(root, change, config, n, cap)}
+  end
+
+  @doc """
+  Alerts once on each group of 3 or more waiting runs of one change in
+  `root` whose asks match with ids and numbers aside, and holds the change.
+  """
+  @spec same_ask(Path.t(), keyword()) :: :ok
+  def same_ask(root, config) do
+    TaskRun
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(state == :waiting and not is_nil(ask))
+    |> Ash.read!()
+    |> Enum.group_by(&{&1.change, shape(&1.ask)})
+    |> Enum.filter(fn {_, runs} -> length(runs) >= 3 end)
+    |> Enum.each(fn {{change, shape}, runs} -> same(root, config, change, shape, runs) end)
+  end
+
+  @doc """
+  The shape of `text`: uuids and hex shas become `ID` and other digit runs
+  `N`, so two texts that differ only in ids and counts share one shape.
+  """
+  @spec shape(String.t()) :: String.t()
+  def shape(text) do
+    text
+    |> String.replace(~r/\b[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/, "ID")
+    |> String.replace(~r/\b(?=[0-9a-f]*[0-9])[0-9a-f]{7,40}\b/, "ID")
+    |> String.replace(~r/\d+/, "N")
+  end
+
+  defp same(root, config, change, shape, runs) do
+    ids = Enum.map_join(runs, ", ", &String.slice(&1.id, 0, 8))
+
+    reason =
+      "held: #{length(runs)} runs of change #{change} wait on the same ask (#{ids}): " <>
+        "#{hd(runs).ask}; answer one, then lift it with mix lagrange.loop resume --change #{change}"
+
+    alert =
+      Inbox.alert(root, config, %{
+        kind: "same_ask",
+        addressee: "orchestrator",
+        change: change,
+        reason: reason,
+        evidence: "mix lagrange.loop status",
+        key: "same-ask:#{change}:#{:erlang.phash2(shape)}"
+      })
+
+    if alert == :new and not Map.has_key?(holds(root), change), do: hold(root, change, reason)
+  end
+
+  @doc "The reason `change` is held, as `held/3`; `nil` when it is not."
+  @spec check(Path.t(), String.t(), keyword()) :: String.t() | nil
+  def check(root, change, config), do: Map.get(held(root, [change], config), change)
+
+  @doc "Lifts the holds of `change` in `root` for `by`; `{:ok, holds lifted}`."
+  @spec resume(Path.t(), String.t(), String.t()) :: {:ok, non_neg_integer()}
+  def resume(root, change, by) do
+    lifted =
+      Hold
+      |> Ash.Query.for_read(:active)
+      |> Ash.Query.filter(target == ^"change:#{change}" and repo_root == ^root)
+      |> Ash.read!()
+      |> Enum.map(&Ash.update!(&1, %{lifted_by: by}, action: :lift))
+
+    {:ok, length(lifted)}
+  end
+
+  defp holds(root) do
+    Hold
+    |> Ash.Query.for_read(:active)
+    |> Ash.Query.filter(repo_root == ^root and like(target, "change:%"))
+    |> Ash.read!()
+    |> Map.new(fn %{target: "change:" <> change, reason: reason} -> {change, reason} end)
+  end
+
+  defp cap(config) do
+    if n = config[:change_spend], do: round(n * config[:session_tokens])
+  end
+
+  defp spent(root, changes, config) do
+    weights = Weights.from(config)
+    lifts = lifts(root, changes)
+
+    Event
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(change in ^changes and kind in ^["turn" | @ends])
+    |> Ash.Query.sort(seq: :asc)
+    |> Ash.read!()
+    |> Enum.group_by(& &1.change)
+    |> Map.new(fn {change, events} -> {change, tail(events, lifts[change], weights)} end)
+  end
+
+  defp tail(events, lifted, weights) do
+    events
+    |> Enum.reject(&(lifted && DateTime.compare(&1.inserted_at, lifted) != :gt))
+    |> Enum.reverse()
+    |> Enum.take_while(&(&1.kind == "turn"))
+    |> Enum.map(&(&1.data["weighted"] || Weights.weigh(&1.data, weights)))
+    |> Enum.sum()
+  end
+
+  defp lifts(root, changes) do
+    targets = Enum.map(changes, &"change:#{&1}")
+
+    Hold
+    |> Ash.Query.filter(repo_root == ^root and target in ^targets and not is_nil(lifted_at))
+    |> Ash.read!()
+    |> Enum.group_by(fn %{target: "change:" <> c} -> c end, & &1.lifted_at)
+    |> Map.new(fn {c, ats} -> {c, Enum.max(ats, DateTime)} end)
+  end
+
+  defp place(root, change, config, spent, cap) do
+    reason =
+      "held: change #{change} spent #{spent} tokens in turns since its last closed task, " <>
+        "over change_spend #{config[:change_spend]} times session_tokens = #{cap}; " <>
+        "lift it with mix lagrange.loop resume --change #{change}"
+
+    hold(root, change, reason)
+
+    Inbox.alert(root, config, %{
+      kind: "spend",
+      addressee: "orchestrator",
+      change: change,
+      reason: reason,
+      evidence: "mix lagrange.loop log",
+      key: "spend:#{change}"
+    })
+
+    reason
+  end
+
+  defp hold(root, change, reason) do
+    Ash.create!(
+      Hold,
+      %{
+        repo_root: root,
+        target: "change:#{change}",
+        reason: reason,
+        by: "loop",
+        lifts: "resume --change #{change}"
+      },
+      action: :place
+    )
+  end
+end

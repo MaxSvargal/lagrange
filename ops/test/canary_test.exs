@@ -94,7 +94,10 @@ defmodule Ops.CanaryTest do
   end
   """
 
-  @hook %{".githooks/pre-push" => "nohup mix lagrange.canary --after-push \"$head\" &\n"}
+  @hook %{
+    "packages/gatehouse/priv/githooks/pre-push" =>
+      "nohup mix lagrange.canary --after-push \"$head\" &\n"
+  }
 
   defp repo(dir, files) do
     for {path, text} <- files do
@@ -300,8 +303,9 @@ defmodule Ops.CanaryTest do
   test "the canary's stamp names the commit each product resolves to", %{tmp_dir: tmp} do
     {lagrange, _commit} = lagrange(tmp, %{"marker" => "here"})
     {sha, 0} = System.cmd("git", ["rev-parse", "HEAD"], cd: Path.join(tmp, "product"))
+    head = at_origin_main(lagrange)
 
-    assert Ops.Canary.stamp(lagrange) == "fixture=#{String.trim(sha)}"
+    assert Ops.Canary.stamp(lagrange) == "#{head}..#{head};fixture=#{String.trim(sha)}"
     assert %{inputs: inputs} = Enum.find(Ops.Gates.list(:prepush), &(&1.name == "canary"))
     assert is_function(inputs, 0)
   end
@@ -363,7 +367,15 @@ defmodule Ops.CanaryTest do
                      ["canary: no blocking product, the rest run after the push"]}
 
     refute File.exists?(Path.join(lagrange, "tmp/canary/fixture"))
-    assert Ops.Canary.stamp(lagrange) == ""
+    head = at_origin_main(lagrange)
+    assert Ops.Canary.stamp(lagrange) == "#{head}..#{head};"
+  end
+
+  # Points `origin/main` at the checkout's head and returns it, the base of a pushed range.
+  defp at_origin_main(lagrange) do
+    {_, 0} = System.cmd("git", ["update-ref", "refs/remotes/origin/main", "HEAD"], cd: lagrange)
+    {head, 0} = System.cmd("git", ["rev-parse", "HEAD"], cd: lagrange)
+    String.trim(head)
   end
 
   @tag subject: "testing/FR-295/S5"
@@ -593,14 +605,15 @@ defmodule Ops.CanaryTest do
        %{tmp_dir: tmp} do
     {lagrange, _commit} = in_repo(tmp)
     {tree, 0} = System.cmd("git", ["rev-parse", "HEAD:example"], cd: lagrange)
+    head = at_origin_main(lagrange)
 
-    assert Ops.Canary.stamp(lagrange) == "fixture=#{String.trim(tree)}"
+    assert Ops.Canary.stamp(lagrange) == "#{head}..#{head};fixture=#{String.trim(tree)}"
 
     File.write!(Path.join(lagrange, "example/added.txt"), "")
     commit_all!(lagrange, "change the product")
 
-    refute Ops.Canary.stamp(lagrange) == "fixture=#{String.trim(tree)}"
-    assert Ops.Canary.stamp(lagrange) =~ ~r/^fixture=[0-9a-f]{40}$/
+    refute Ops.Canary.stamp(lagrange) =~ ";fixture=#{String.trim(tree)}"
+    assert Ops.Canary.stamp(lagrange) =~ ~r/;fixture=[0-9a-f]{40}$/
   end
 
   @tag scenario: "testing/FR-1176/S3"

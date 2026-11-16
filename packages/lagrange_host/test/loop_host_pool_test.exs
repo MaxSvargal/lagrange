@@ -1,10 +1,10 @@
-# protects: one owner holds a checkout of every repository row and each Claude account gets a 0700 directory, its plugins and a sign-in notice (deployment/FR-264/S1); a listed retired account's units stop once its running work ends and its data stays, a wait that runs out or a silent user manager fails the converge, and the owner listed as retired is refused; a live loop and an agent turn are waited for after a pause, and only the units found are stopped; a retired account a pool row names as user keeps its engine (deployment/FR-265/S1 to S5); a pool row naming another user writes no directory, a sudoers rule for lagrange-as alone, and the checkouts shared with the loop group (deployment/FR-264/S3)
+# protects: one owner holds a checkout of every repository row and each Claude account gets a 0700 directory, its plugins and a sign-in notice (deployment/FR-264/S1); a listed retired account's units stop once its running work ends and its data stays, a wait that runs out or a silent user manager fails the converge, and the owner listed as retired is refused; a live loop and an agent turn are waited for after a pause, and only the units found are stopped; a retired account a pool row names as user keeps its engine (deployment/FR-265/S1 to S5); a pool row naming another user writes no directory, a sudoers rule for lagrange-as alone, and the checkouts shared with the loop group, a later converge changing only the entries not shared yet (deployment/FR-264/S3)
 defmodule LagrangeHost.LoopHostPoolTest do
   use ExUnit.Case, async: true
 
   @moduletag :local_play
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   import LagrangeHost.LoopHostCase
   import LagrangeHost.LoopHostCheckoutsCase
@@ -133,6 +133,80 @@ defmodule LagrangeHost.LoopHostPoolTest do
       {out, 0} = converge(dir, %{"name" => "dev1"}, opts)
       assert out =~ "changed=0", out
       assert snapshot(home(dir, "dev2")) == before
+    end
+
+    test "a converge over shared checkouts changes only the entries that are not shared yet",
+         %{tmp_dir: dir} do
+      mirror = seed_mirror(dir)
+      seed_clone(dir, mirror)
+
+      write_bins(dir, %{
+        "chmod" => ~S'#!/bin/sh
+echo "chmod $*" >> "$STUB_LOG"
+for c in /bin/chmod /usr/bin/chmod; do [ -x "$c" ] && exec "$c" "$@"; done
+exit 127
+',
+        "chgrp" => ~S'#!/bin/sh
+echo "chgrp $*" >> "$STUB_LOG"
+for c in /usr/bin/chgrp /bin/chgrp; do [ -x "$c" ] && exec "$c" "$@"; done
+exit 127
+'
+      })
+
+      opts = [claude: [%{"name" => "dev1"}, %{"user" => "dev2"}]]
+      {_, 0} = converge(dir, %{"name" => "dev1"}, opts)
+
+      loops = Path.dirname(clone(dir, "dev1"))
+      many = Path.join(clone(dir, "dev1"), "many")
+      File.mkdir_p!(many)
+      File.chmod!(many, 0o2775)
+
+      for n <- 1..200 do
+        path = Path.join(many, "f#{n}")
+        File.write!(path, "")
+        File.chmod!(path, 0o664)
+      end
+
+      odd = Path.join(many, "odd")
+      File.write!(odd, "")
+      File.chmod!(odd, 0o600)
+      exec = Path.join(many, "exec")
+      File.write!(exec, "")
+      File.chmod!(exec, 0o760)
+      flat = Path.join(clone(dir, "dev1"), "flat")
+      File.mkdir_p!(flat)
+      File.chmod!(flat, 0o770)
+
+      log = Path.join(dir, "log")
+      File.write!(log, "")
+      {out, 0} = converge(dir, %{"name" => "dev1"}, opts)
+
+      touched = fn ->
+        for line <- String.split(File.read!(log), "\n", trim: true),
+            [tool, arg | paths] = String.split(line, " "),
+            tool in ~w(chmod chgrp),
+            path <- paths,
+            String.starts_with?(path, loops),
+            into: MapSet.new(),
+            do: {tool, arg, path}
+      end
+
+      assert touched.() ==
+               MapSet.new([
+                 {"chmod", "g+rwX", odd},
+                 {"chmod", "g+rwX", exec},
+                 {"chmod", "g+s", flat}
+               ]),
+             out
+
+      assert Bitwise.band(File.stat!(odd).mode, 0o060) == 0o060
+      assert Bitwise.band(File.stat!(exec).mode, 0o070) == 0o070
+      assert Bitwise.band(File.stat!(flat).mode, 0o2000) != 0
+
+      File.write!(log, "")
+      {out, 0} = converge(dir, %{"name" => "dev1"}, opts)
+      assert out =~ "changed=0", out
+      assert touched.() == MapSet.new(), out
     end
 
     test "with no user row the sudoers file of the pool is removed", %{tmp_dir: dir} do

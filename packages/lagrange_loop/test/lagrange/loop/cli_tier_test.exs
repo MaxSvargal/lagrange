@@ -5,7 +5,7 @@ defmodule Lagrange.Loop.CliTierTest do
   # guards: a CLI that is not signed in fails loud with the sign-in hint in
   # the tier tests, in record.sh and in the loop (a harness fault, exit 20),
   # and record.sh keeps no local path or account detail in a stream.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Agent.Cli
 
@@ -32,7 +32,7 @@ defmodule Lagrange.Loop.CliTierTest do
       resume: nil,
       schema: Lagrange.Loop.Prompt.note_schema(),
       env: [],
-      on_call: fn _ -> :cont end
+      on_call: fn _, _ -> :cont end
     }
 
   defp executable!(path, body) do
@@ -160,7 +160,7 @@ defmodule Lagrange.Loop.CliTierTest do
       resume: nil,
       schema: %{},
       env: [],
-      on_call: fn _ -> :cont end
+      on_call: fn _, _ -> :cont end
     }
 
     for req <- [request, %{request | resume: "id"}] do
@@ -180,7 +180,7 @@ defmodule Lagrange.Loop.CliTierTest do
       resume: nil,
       schema: %{},
       env: [],
-      on_call: fn _ -> :cont end
+      on_call: fn _, _ -> :cont end
     }
 
     args = Cli.args(request, "id")

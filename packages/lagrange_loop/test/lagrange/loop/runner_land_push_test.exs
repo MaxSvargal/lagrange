@@ -4,7 +4,7 @@ defmodule Lagrange.Loop.RunnerLandPushTest do
 
   alias Lagrange.Loop.{Git, Land}
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: dir} do
     origin = Path.join(dir, "origin.git")
@@ -71,5 +71,5 @@ defmodule Lagrange.Loop.RunnerLandPushTest do
     assert git!(ctx.origin, ["rev-parse", "main^1"]) == x
   end
 
-  defp git!(dir, args), do: Git.run!(dir, args, env: Git.runner_env())
+  defp git!(dir, args), do: Lagrange.Loop.Case.git!(dir, args, Git.runner_env())
 end

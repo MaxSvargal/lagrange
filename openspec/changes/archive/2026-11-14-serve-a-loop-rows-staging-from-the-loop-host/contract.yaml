@@ -1,0 +1,30 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-345/S1
+    test: test/loop_serve_test.exs
+    app: lagrange_host
+  - id: deployment/FR-345/S2
+    test: test/loop_serve_test.exs
+    app: lagrange_host
+  - id: deployment/FR-345/S3
+    test: test/loop_serve_test.exs
+    app: lagrange_host
+  - id: deployment/FR-346/S1
+    test: test/lagrange_serve_script_test.exs
+    app: lagrange_host
+  - id: deployment/FR-346/S2
+    test: test/lagrange_serve_script_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-309/S1
+    test: test/lagrange/loop/staging_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-309/S2
+    test: test/lagrange/loop/staging_test.exs
+    app: lagrange_loop

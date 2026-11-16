@@ -37,10 +37,10 @@
 
 ## 5. Owner answers
 
-- [ ] 5.1 (attended) The owner answers `scr/001-webhooks-fr-004-s3-has-no-subject.md`, `scr/002-billing-fr-016-s3-has-no-provider-cancel.md` and `scr/003-billing-fr-009-s2-is-a-product-screen.md`, each by writing its decision and date in the SCR; the spec and contract edits each answer names follow as their own task. Verify: each answered scenario's row leaves `ops/baselines/unlinked_scenarios.baseline` and `mix openspec.check` passes; oracle: dropping a scenario's row without linking or moving the scenario fails `mix openspec.check` with an unlinked finding.
+- [ ] 5.1 {person: person/001-the-owner-answers-scr-001-webhooks.md} The owner answers `scr/001-webhooks-fr-004-s3-has-no-subject.md`, `scr/002-billing-fr-016-s3-has-no-provider-cancel.md` and `scr/003-billing-fr-009-s2-is-a-product-screen.md`, each by writing its decision and date in the SCR; the spec and contract edits each answer names follow as their own task. Verify: each answered scenario's row leaves `ops/baselines/unlinked_scenarios.baseline` and `mix openspec.check` passes; oracle: dropping a scenario's row without linking or moving the scenario fails `mix openspec.check` with an unlinked finding.
   Deferred: a person decides; agents do not answer an SCR.
   Answered 2026-11-05 (owner) in each SCR's `## Decision`; the edits follow as tasks 6.1 to 6.6, and this task's verify passes once they land.
-- [ ] 5.2 (attended) Close 2.3 before the baseline rows' debt date (2027-01-27): link the 20 billing scenarios or record each as an SCR. Verify: `mix openspec.check` reports no billing row in the baseline; oracle: a billing row dropped while its scenario is still unlinked fails it.
+- [ ] 5.2 {person: person/002-close-2-3-before-the-baseline.md} Close 2.3 before the baseline rows' debt date (2027-01-27): link the 20 billing scenarios or record each as an SCR. Verify: `mix openspec.check` reports no billing row in the baseline; oracle: a billing row dropped while its scenario is still unlinked fails it.
   Deferred: 2.3 is open; this task holds its date.
 
 ## 6. Apply the owner's answers

@@ -93,3 +93,15 @@ ops/host.exs
 ops/ported_references.exs
 packages/ledger/lib/ledger/entry.ex
 lib/stock/lot.ex
+
+
+# Illustrative: fixtures and examples in scenarios archived on 2026-11-14.
+openspec/changes/c/
+openspec/changes/c/proposal.md
+openspec/changes/C/
+packages/NAME/
+packages/gatehouse/lib/gatehouse/run.ex
+lib/other.ex
+lib/app.ex
+lib/npm-cli
+openspec/specs/x.md

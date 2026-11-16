@@ -1,36 +1,119 @@
 #!/usr/bin/env bash
-# Managed by ops/ansible (role loop_host, deployment/FR-256, deployment/FR-259, deployment/FR-263, deployment/FR-294, deployment/FR-295).
+# Managed by ops/ansible (role loop_host, deployment/FR-256, deployment/FR-259, deployment/FR-263, deployment/FR-294, deployment/FR-295, deployment/FR-317, deployment/FR-318, deployment/FR-358, deployment/FR-359, deployment/FR-386, coding-loop/FR-389, testing/FR-1231).
 #
 # Run `mix prepush` for a branch in a free seat's prepush clone, detached:
-#   lagrange-prepush BRANCH [SHA [SINCE|--nightly]]  start; print the unit, log and exit file, return at once;
+#   lagrange-prepush [REPO] BRANCH [SHA [SINCE|--nightly]]  start; print the unit, log and exit file, return at once;
+#                                         REPO names a repository marked prepush (settings in
+#                                         prepush-REPO.env); without it the first one is used (deployment/FR-360);
 #                                         SINCE runs `mix prepush --since SINCE`, --nightly runs
 #                                         `mix prepush` and then `mix test.tiers`
 #   lagrange-prepush --wait SHORTSHA  block until the exit file exists, exit with its code
+#   lagrange-prepush --wait ID  with a queue set, `QUEUE wait ID`: block until the queued or running run ends
 #   lagrange-prepush --cancel SHORTSHA  stop the unit and record exit code 130
+#
+#   A start waits for the start lock, so the seat count binds: every active lagrange-prepush-* unit counts, and a start
+#   over the limit is refused naming the running units. A start of a branch other than main first cancels (exit 130,
+#   "superseded by SHORTSHA" in its log) the active run of the same branch whose sha is an ancestor of the new one.
+#   With a queue set ($PREPUSH_QUEUE, e.g. `mix gatehouse.heavy`), a start is never refused: it enqueues the run with
+#   its branch and sha, prints `queued ID` and exits 0; the queue ends a queued run of the same branch whose sha is an
+#   ancestor (exit 130, never on main), and admits the run, which then waits for a seat (deployment/FR-361, FR-386).
+#
+#   The unit, not the start, records the verdict: it writes the exit file and, when lagrange-verdict is installed
+#   ($PREPUSH_VERDICT or on PATH), a `started` row as it begins and one row with the gate result as it ends
+#   (deployment/FR-359), gate `prepush`, or `green-full` for --nightly. A start that returns has recorded nothing.
+#
+#   Before the steps the unit derives the gate records (coding-loop/FR-389): `mix lagrange.loop rehearse --stale` and
+#   `mix gatehouse.surface --drop-stale`, then prepush-SHORTSHA.records.patch and prepush-SHORTSHA.tree beside the exit
+#   file; a green run of a derived tree records SHA under that tree. PREPUSH_DERIVE=0 in the settings turns it off.
 #
 # Run by the loop account itself; the unit lives in its own `systemd --user` manager, in its prepush.slice.
 set -euo pipefail
 
 die() { printf 'lagrange-prepush: %s\n' "$*" >&2; exit 2; }
 
+# Started by the heavy-run queue once a seat is free (deployment/FR-361): the run itself, waited for here.
+admitted=""
+if [ "${1:-}" = --admitted ]; then admitted=1; shift; fi
+repo_arg=""
 conf="${LAGRANGE_PREPUSH_CONF:-$HOME/.config/lagrange/prepush.env}"
+# A first argument naming a repository with its own settings file selects it (deployment/FR-360).
+if [ -z "${LAGRANGE_PREPUSH_CONF:-}" ] && [ $# -ge 2 ] && [ "${1#-}" = "$1" ] && [ -r "$HOME/.config/lagrange/prepush-$1.env" ]; then
+  conf="$HOME/.config/lagrange/prepush-$1.env"; repo_arg="$1"; shift
+fi
 [ -r "$conf" ] || die "no $conf; this account has no repository marked prepush, converge the loop host"
 # shellcheck disable=SC1090
 . "$conf"
+queue="${PREPUSH_QUEUE:-}"
 
 short() { printf '%s' "${1:0:8}"; }
 
 seats="${PREPUSH_SEATS:-1}"
 seat_clone() { if [ "$1" -eq 1 ]; then printf '%s' "$PREPUSH_CLONE"; else printf '%s-%s' "$PREPUSH_CLONE" "$1"; fi; }
-active_units() { systemctl --user list-units 'lagrange-prepush-*' --state=active,activating --plain --no-legend 2>/dev/null | awk '{print $1}' || true; }
+active_units() { systemctl --user list-units 'lagrange-prepush-*' --state=active,activating --plain --no-legend 2>/dev/null | awk '{sub(/\.service$/, "", $1); print $1}' || true; }
 unit_seat() { local f="$PREPUSH_LOGS/prepush-${1#lagrange-prepush-}.seat"; if [ -s "$f" ]; then tr -d '[:space:]' < "$f"; else printf 1; fi; }
 
+verdict="${PREPUSH_VERDICT:-$(command -v lagrange-verdict || true)}"
+
+# The `cancelled` row of the run the unit of short sha $1 recorded in its .run file, when the writer is installed.
+cancelled_row() {
+  local f="$PREPUSH_LOGS/prepush-$1.run" gate sha run
+  [ -n "$verdict" ] && [ -s "$f" ] || return 0
+  read -r gate sha run < "$f" || return 0
+  "$verdict" end "$gate" "$sha" "$run" 130 repo="${PREPUSH_REPO:-}" log="$PREPUSH_LOGS/prepush-$1.log" || true
+}
+
+cancel_unit() {
+  local s="$1" note="${2:-}" unit="lagrange-prepush-$1" done_file="$PREPUSH_LOGS/prepush-$1.exit"
+  systemctl --user stop "$unit"
+  [ -z "$note" ] || printf '%s\n' "$note" >> "$PREPUSH_LOGS/prepush-$s.log"
+  if [ ! -s "$done_file" ]; then
+    echo 130 > "$done_file.tmp" && mv "$done_file.tmp" "$done_file"
+    cancelled_row "$s"
+  fi
+}
+
+lock="${PREPUSH_LOGS:-/nonexistent}/.start.lock.d"
+acquire() {
+  mkdir -p "$PREPUSH_LOGS"
+  until mkdir "$lock" 2>/dev/null; do
+    holder="$(cat "$lock/pid" 2>/dev/null || true)"
+    if [ -n "$holder" ]; then
+      kill -0 "$holder" 2>/dev/null || { rm -rf "$lock"; continue; }
+    elif [ -n "$(find "$lock" -maxdepth 0 -mmin +1 2>/dev/null)" ]; then
+      rm -rf "$lock"; continue
+    fi
+    sleep 0.2
+  done
+  echo "$$" > "$lock/pid"
+  trap 'rm -rf "$lock"' EXIT
+}
+
 if [ "${1:-}" = "--wait" ]; then
-  [ $# -eq 2 ] && [ -n "$2" ] || die "usage: lagrange-prepush --wait SHORTSHA"
+  [ $# -eq 2 ] && [ -n "$2" ] || die "usage: lagrange-prepush --wait SHORTSHA|ID"
+  # A queue id, which is not a sha, is waited on in the queue, queued or running, and returns what its wait returns
+  # (deployment/FR-386).
+  case "$2" in
+    *[!0-9a-f]*)
+      [ -n "$queue" ] || die "no queue is set in $conf, so $2 is no run id; wait with a short sha"
+      cd "$HOME"
+      # shellcheck disable=SC2086
+      exec $queue wait "$2"
+      ;;
+  esac
   s="$(short "$2")"
   unit="lagrange-prepush-$s"
   log="$PREPUSH_LOGS/prepush-$s.log"
   done_file="$PREPUSH_LOGS/prepush-$s.exit"
+  # A queued run has no unit until it is admitted: wait for it by its queue id (deployment/FR-361). A run the queue
+  # ended before it wrote an exit file, lost or stopped at its timeout, returns what the queue's wait returns.
+  if [ -z "${LAGRANGE_PREPUSH_ADMITTED:-}" ] && [ -n "$queue" ] && [ ! -s "$done_file" ] && [ -s "$PREPUSH_LOGS/prepush-$s.queue" ]; then
+    # shellcheck disable=SC2086
+    qout="$(cd "$HOME" && $queue wait "$(cat "$PREPUSH_LOGS/prepush-$s.queue")" 2>&1)" && qcode=0 || qcode=$?
+    if [ ! -s "$done_file" ]; then
+      printf '%s\n' "$qout"
+      exit "$qcode"
+    fi
+  fi
   until [ -s "$done_file" ]; do
     if ! systemctl --user is-active --quiet "$unit"; then
       sleep 1
@@ -56,29 +139,76 @@ if [ "${1:-}" = "--cancel" ]; then
   unit="lagrange-prepush-$s"
   done_file="$PREPUSH_LOGS/prepush-$s.exit"
   systemctl --user is-active --quiet "$unit" || die "$unit is not running"
-  systemctl --user stop "$unit"
-  if [ ! -s "$done_file" ]; then
-    echo 130 > "$done_file.tmp" && mv "$done_file.tmp" "$done_file"
-  fi
+  cancel_unit "$s"
   printf 'prepush %s cancelled; exit file %s\n' "$s" "$done_file"
   exit 0
 fi
 
-[ $# -ge 1 ] && [ $# -le 3 ] || die "usage: lagrange-prepush BRANCH [SHA [SINCE|--nightly]] | --wait SHORTSHA | --cancel SHORTSHA"
+[ $# -ge 1 ] && [ $# -le 3 ] || die "usage: lagrange-prepush [REPO] BRANCH [SHA [SINCE|--nightly]] | --wait SHORTSHA | --cancel SHORTSHA"
 branch="$1" since="${3:-}" nightly=""
 [ "$since" = --nightly ] && since="" nightly=1
 
-running="$(active_units)"
-busy=" "
-for u in $running; do busy="$busy$(unit_seat "$u") "; done
-seat=""
-for n in $(seq 1 "$seats"); do
-  case "$busy" in *" $n "*) ;; *) seat="$n"; break ;; esac
-done
-if [ -z "$seat" ]; then
-  names="$(printf '%s' "$running" | tr '\n' ' ')"
-  die "all $seats seats of $(id -un) are busy: ${names% } still running; wait for one with 'lagrange-prepush --wait SHORTSHA' or stop one with 'lagrange-prepush --cancel SHORTSHA'"
+if [ $# -ge 2 ]; then
+  sha="$2"
+else
+  sha="$(git -C "$(seat_clone 1)" ls-remote origin "refs/heads/$branch" | awk '{print $1}')"
+  [ -n "$sha" ] || die "the mirror holds no branch $branch"
 fi
+s="$(short "$sha")"
+
+# With a queue set, a start enqueues the run and returns its id; the queue starts this helper again with --admitted
+# when a seat is free (deployment/FR-361).
+if [ -n "$queue" ] && [ -z "$admitted" ]; then
+  mkdir -p "$PREPUSH_LOGS"
+  rm -f "$PREPUSH_LOGS/prepush-$s.log" "$PREPUSH_LOGS/prepush-$s.exit" "$PREPUSH_LOGS/prepush-$s.verdict"
+  echo "$branch" > "$PREPUSH_LOGS/prepush-$s.branch"
+  # The queue counts the same heavy seats as the run, so the seat it admits on is one the gate in the unit knows.
+  # shellcheck disable=SC2086
+  # The ticket names the branch and the sha, so the queue ends a queued run of the same branch whose sha is an ancestor
+  # of this one, read in the mirror (deployment/FR-386).
+  mirror="${PREPUSH_MIRRORS:-}/${PREPUSH_REPO:-}.git"
+  [ -d "$mirror" ] || mirror="$(seat_clone 1)"
+  id="$(cd "$HOME" && GATEHOUSE_HEAVY_RUNS="${PREPUSH_HEAVY_RUNS:-1}" GATEHOUSE_HOST_HEAVY_RUNS="${PREPUSH_HOST_HEAVY_RUNS:-}" $queue enqueue --branch "$branch" --sha "$sha" --repo "$mirror" -- "$0" --admitted ${repo_arg:+"$repo_arg"} "$branch" "$sha" ${3:+"$3"} | tail -n 1 | tr -d '[:space:]')"
+  [ -n "$id" ] || die "the queue gave no id for $s"
+  echo "$id" > "$PREPUSH_LOGS/prepush-$s.queue"
+  printf 'queued %s\nunit lagrange-prepush-%s\nlog %s\nexit %s\nverdict %s\n' "$id" "$s" "$PREPUSH_LOGS/prepush-$s.log" "$PREPUSH_LOGS/prepush-$s.exit" "$PREPUSH_LOGS/prepush-$s.verdict"
+  exit 0
+fi
+
+acquire
+
+if [ "$branch" != main ]; then
+  for u in $(active_units); do
+    os="${u#lagrange-prepush-}"
+    [ "$os" != "$s" ] || continue
+    [ "$(cat "$PREPUSH_LOGS/prepush-$os.branch" 2>/dev/null)" = "$branch" ] || continue
+    oclone="$(seat_clone "$(unit_seat "$u")")"
+    git -C "$oclone" fetch -q origin "$branch" 2>/dev/null || true
+    git -C "$oclone" merge-base --is-ancestor "$os" "$sha" 2>/dev/null || continue
+    cancel_unit "$os" "superseded by $s"
+  done
+fi
+
+while :; do
+  running="$(active_units)"
+  busy=" "
+  for u in $running; do busy="$busy$(unit_seat "$u") "; done
+  seat=""
+  active_count="$(printf '%s\n' "$running" | grep -c . || true)"
+  for n in $(seq 1 "$seats"); do
+    [ "$active_count" -lt "$seats" ] || break
+    case "$busy" in *" $n "*) ;; *) seat="$n"; break ;; esac
+  done
+  [ -z "$seat" ] || break
+  if [ -z "$admitted" ]; then
+    names="$(printf '%s' "$running" | tr '\n' ' ')"
+    die "all $seats seats of $(id -un) are busy: ${names% } still running; wait for one with 'lagrange-prepush --wait SHORTSHA' or stop one with 'lagrange-prepush --cancel SHORTSHA'"
+  fi
+  # An admitted run holds a heavy seat already: it waits for a prepush seat instead of being refused.
+  rm -rf "$lock"; trap - EXIT
+  sleep "${LAGRANGE_PREPUSH_POLL:-2}"
+  acquire
+done
 clone="$(seat_clone "$seat")"
 [ -d "$clone/.git" ] || die "no clone at $clone; converge the loop host"
 
@@ -97,37 +227,113 @@ if [ -d "${PREPUSH_PASSES:-}" ]; then
   done
 fi
 
-if [ $# -ge 2 ]; then
-  sha="$2"
-else
-  sha="$(git -C "$clone" ls-remote origin "refs/heads/$branch" | awk '{print $1}')"
-  [ -n "$sha" ] || die "the mirror holds no branch $branch"
-fi
-s="$(short "$sha")"
 unit="lagrange-prepush-$s"
 log="$PREPUSH_LOGS/prepush-$s.log"
 done_file="$PREPUSH_LOGS/prepush-$s.exit"
 
 mkdir -p "$PREPUSH_LOGS"
-rm -f "$log" "$done_file"
+rm -f "$log" "$done_file" "$PREPUSH_LOGS/prepush-$s.run"
+vfile="$PREPUSH_LOGS/prepush-$s.verdict"
 echo "$seat" > "$PREPUSH_LOGS/prepush-$s.seat"
+echo "$branch" > "$PREPUSH_LOGS/prepush-$s.branch"
+gate=prepush
+[ -z "$nightly" ] || gate=green-full
 
-systemd-run --user --quiet --collect --unit="$unit" --slice=prepush.slice \
+# An admitted run already holds the queue's heavy seat: its token (and the seat port, when moved) goes into the unit,
+# so the gate runs inside that seat instead of taking a second one (deployment/FR-361).
+heavy_env=()
+if [ -n "$admitted" ] && [ -n "${GATEHOUSE_HEAVY_RUN:-}" ]; then
+  heavy_env+=(--setenv=GATEHOUSE_HEAVY_RUN="$GATEHOUSE_HEAVY_RUN")
+  [ -z "${GATEHOUSE_HEAVY_PORT:-}" ] || heavy_env+=(--setenv=GATEHOUSE_HEAVY_PORT="$GATEHOUSE_HEAVY_PORT")
+fi
+
+# --expand-environment=no: systemd >= 254 expands ${...} in the arguments by default, which empties every braced expansion of the inline script.
+systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --slice=prepush.slice \
   --working-directory="$clone" \
   --setenv=DOCKER_HOST="$PREPUSH_DOCKER_HOST" \
   --setenv=GATEHOUSE_HEAVY_RUNS="${PREPUSH_HEAVY_RUNS:-1}" \
+  --setenv=GATEHOUSE_HOST_HEAVY_RUNS="${PREPUSH_HOST_HEAVY_RUNS:-}" \
   --setenv=GATEHOUSE_KEEP_GOING="${PREPUSH_KEEP_GOING:-1}" \
   --setenv=LAGRANGE_CANARY_MIRRORS="${PREPUSH_MIRRORS:-}" \
+  ${heavy_env[@]+"${heavy_env[@]}"} \
+  --setenv=PREPUSH_DERIVE="${PREPUSH_DERIVE:-1}" \
   "$PREPUSH_AS" -e -s sh -c '
     umask 002
-    branch=$1 sha=$2 log=$3 done_file=$4 since=$5 nightly=$6
-    ( git fetch -q origin "$branch" \
-      && git checkout -q --detach "$sha" \
-      && git clean -fdxq -e deps -e _build \
+    branch=$1 sha=$2 log=$3 done_file=$4 since=$5 nightly=$6 assets=$7 wrap=$8 repo=$9 vfile=${10} verdict=${11} gate=${12} browser=${14}
+    [ -z "${13}" ] || export LAGRANGE_VERDICTS="${13}"
+    run="${INVOCATION_ID:-$(date -u +%Y%m%dT%H%M%SZ)-$$}"
+    started_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    echo "$gate $sha $run" > "${done_file%.exit}.run"
+    [ -z "$verdict" ] || "$verdict" started "$gate" "$sha" "$run" repo="$repo" log="$log" || true
+    # The assets steps of the row (deployment/FR-360/S2, deployment/FR-358): npm ci when the lock file changed since the
+    # last good run, then the browser the installed Playwright pins; a failed step is named in the log and the gate runs on.
+    prepare_assets() { "$browser" "$PWD/$assets" "$HOME/.local/state/lagrange" "${PWD##*/}" "$HOME"; }
+    # With a queue set the alias of the product runs through the gate wrapper, so a green run records its pass (`testing/FR-1226`).
+    # Under a host bound it runs through the wrapper too, which holds the product seat and then the host seat for the
+    # life of the unit, so a product alias that takes no seat of its own takes its turn on the host (`testing/FR-1231`).
+    run_gate() {
+      if [ -n "$wrap" ]; then mix gatehouse.run prepush --json ${since:+--since "$since"}
+      elif [ -n "${GATEHOUSE_HOST_HEAVY_RUNS:-}" ]; then mix gatehouse.run prepush ${since:+--since "$since"}
+      else mix prepush ${since:+--since "$since"}; fi
+    }
+    # The derive phase (coding-loop/FR-389): one rehearsal turn for every open change whose record names another lib
+    # tree, the baseline rows that no longer hold dropped, then the patch that took SHA to the tree the steps prove and
+    # that tree beside the exit file. A failed turn or drop leaves its records to the steps that judge them.
+    # PREPUSH_DERIVE=0, or a nightly run, derives nothing.
+    records="${done_file%.exit}.records.patch" proved="${done_file%.exit}.tree" index="${done_file%.exit}.index"
+    rm -f "$records" "$proved" "$index"
+    derive() {
+      [ "${PREPUSH_DERIVE:-1}" != 0 ] && [ -z "$nightly" ] || return 0
+      mix lagrange.loop rehearse --stale || echo "derive: the rehearsal turn failed; loop.rehearsal judges the records it left"
+      mix gatehouse.surface --drop-stale || echo "derive: the baseline drop failed; package_surface judges the rows it left"
+      GIT_INDEX_FILE="$index" git read-tree HEAD \
+        && GIT_INDEX_FILE="$index" git add -A \
+        && GIT_INDEX_FILE="$index" git diff --cached --binary HEAD > "$records" \
+        && GIT_INDEX_FILE="$index" git write-tree > "$proved" \
+        || { rm -f "$records" "$proved" "$index"; return 1; }
+      rm -f "$index"
+      [ -s "$records" ] || rm -f "$records" "$proved"
+      [ ! -s "$proved" ] || echo "derive: records patch $records proves tree $(cat "$proved")"
+    }
+    # Every branch of the mirror, the base included: the gates diff against the local base branch, and a
+    # base older than the mirrors names changes this branch never made. The checkout is forced: the records a
+    # derive phase left are not carried to the next run.
+    ( git fetch -q --update-head-ok origin "$branch" "+refs/heads/*:refs/heads/*" \
+      && git checkout -q -f --detach "$sha" \
+      && git clean -fdxq -e deps -e _build ${assets:+-e "$assets/node_modules"} \
       && mix deps.get \
-      && mix prepush ${since:+--since "$since"} \
-      && { [ -z "$nightly" ] || mix test.tiers; } ) > "$log" 2>&1
-    echo $? > "$done_file.tmp" && mv "$done_file.tmp" "$done_file"
-  ' sh "$branch" "$sha" "$log" "$done_file" "$since" "$nightly"
+      && { [ -z "$assets" ] || prepare_assets || true; } \
+      && derive \
+      && run_gate \
+      && { [ -z "$nightly" ] || LAGRANGE_TOPOLOGY_CONTAINER=1 mix test.tiers; } ) > "$log" 2>&1
+    code=$?
+    # A pass of a derived tree is recorded for SHA under that tree, the row an import with the patch reads; the gate
+    # wrapper records none for a checkout that is not clean at SHA.
+    if [ "$code" -eq 0 ] && [ -s "$proved" ]; then
+      mkdir -p _build && printf "%s\t%s\t%s\n" "$gate" "$sha" "$(cat "$proved")" >> "_build/$gate.passed"
+    fi
+    # The row of the run (deployment/FR-361): the gate wrapper records the pass, this is the verdict a reader of the stream sees.
+    if [ -n "$wrap" ]; then
+      step=""
+      if [ "$code" -ne 0 ]; then
+        step="$(grep "\"status\":\"failed\"" "$log" | sed -n "s/.*\"name\":\"\([^\"]*\)\".*/\1/p" | head -n 1)"
+        [ -n "$step" ] || step="prepush"
+      fi
+      if [ "$code" -eq 0 ]; then st=ok; failed="[]"; else st=failed; failed="[{\"step\":\"$step\",\"finding\":\"failed\"}]"; fi
+      printf "{\"gate\":\"prepush\",\"repo\":\"%s\",\"commit\":\"%s\",\"branch\":\"%s\",\"status\":\"%s\",\"failed\":%s,\"at\":\"%s\"}\n" \
+        "$repo" "$sha" "$branch" "$st" "$failed" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$vfile.tmp" && mv "$vfile.tmp" "$vfile"
+    fi
+    echo $code > "$done_file.tmp" && mv "$done_file.tmp" "$done_file"
+    base="$(git rev-parse -q --verify refs/heads/main 2>/dev/null || true)"
+    [ -z "$verdict" ] || "$verdict" end "$gate" "$sha" "$run" "$code" repo="$repo" base="$base" log="$log" \
+      steps_from="$log" started_at="$started_at" || true
+  ' sh "$branch" "$sha" "$log" "$done_file" "$since" "$nightly" "${PREPUSH_ASSETS:-}" "${queue:+1}" "${PREPUSH_REPO:-}" "$vfile" "$verdict" "$gate" \
+  "${LAGRANGE_VERDICTS:-}" "${PREPUSH_BROWSER:-}"
 
 printf 'unit %s\nlog %s\nexit %s\n' "$unit" "$log" "$done_file"
+
+# An admitted run ends with its unit, so the queue holds its seat as long as the run lasts.
+if [ -n "$admitted" ]; then
+  rm -rf "$lock"; trap - EXIT
+  LAGRANGE_PREPUSH_ADMITTED=1 exec "$0" --wait "$s"
+fi

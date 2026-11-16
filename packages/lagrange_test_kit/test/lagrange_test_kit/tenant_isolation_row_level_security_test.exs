@@ -36,4 +36,26 @@ defmodule LagrangeTestKit.TenantIsolationRowLevelSecurityTest do
     assert_received {:row_level_security, true, true}
     refute_received {:row_level_security, false, _forced}
   end
+
+  @tag subject: "platform/FR-248/S5/test-kit-finds-a-product-policy"
+  test "a checked table carrying only a product's own policy still runs with row-level security on" do
+    product = "tenant_id = NULLIF(current_setting('lagrange.tenant', true), '')::uuid"
+
+    for sql <- [
+          "DROP POLICY lagrange_tenant ON kit_isolated_rows",
+          "CREATE POLICY kit_product_tenant ON kit_isolated_rows USING (#{product}) WITH CHECK (#{product})"
+        ],
+        do: KitTest.Repo.query!(sql)
+
+    {error, _skipped} =
+      with_io(fn ->
+        assert_raise ExUnit.AssertionError, fn ->
+          TenantIsolation.assert_isolated([KitTest.RawLeaking])
+        end
+      end)
+
+    assert error.message =~ "KitTest.RawLeaky :everything (read)"
+    assert_received {:row_level_security, true, true}
+    refute_received {:row_level_security, false, _forced}
+  end
 end

@@ -1,0 +1,22 @@
+## 1. Known keys and agent diffs
+
+- [ ] 1.1 Write `verification/FR-1271/S1` to `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/metadata_keys_test.exs` over fixture trees; red on the base, which passes any key. Then add the key list, `metadata_keys` and the value and marker findings to `Gatehouse.OpenSpec.Status` by design D5, and list `hold` and `hold_by` in `docs/agents/conventions.md`, Change metadata. Verify the new test and `status_test.exs`. Oracle: a list that ignores `metadata_keys` fails S3; a check that skips `hold_by` without `hold` fails S2. {tokens: 30000}
+- [ ] 1.2 After 1.1, write `verification/FR-1272/S1` to `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/hold_diff_test.exs` with a base ref and `GATEHOUSE_ACTOR` set per case; red on the base. Then add the rule beside `approval_findings/3` by design D5. Verify the new test and `status_agent_test.exs`. Oracle: a rule that compares only `.openspec.yaml` fails S2. {tokens: 25000}
+
+## 2. The file hold in the watch and the runner
+
+- [ ] 2.1 After 1.1, write `coding-loop/FR-427/S1`, `S3`, `S4` and `coding-loop/FR-428/S1`, `S2` first in `packages/lagrange_loop/test/lagrange/loop/file_hold_test.exs` over a fixture repository; red on the base, which starts C. Then read `hold` in `Watch.read/2`, add the mirror and its lift by design D1, the sources in `Status`, the `resume --change` message, and the `run --by orchestrator` refusal. Verify the new test and `priority_hold_test.exs`. Oracle: a `resume --change` that lifts the mirror fails FR-428/S1. {tokens: 40000}
+- [ ] 2.2 After 2.1, write `coding-loop/FR-427/S2` first in the same file with a fake agent CLI whose turn blocks on a file the test removes; red on the base, where the next turn starts. Then add the runner's turn check by design D2. Verify the test file and `stopped_short_test.exs`. Oracle: a check placed after the turn starts fails S2's turn count. {tokens: 35000}
+
+## 3. The commands
+
+- [ ] 3.1 After 2.1, write `coding-loop/FR-429/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/file_hold_command_test.exs` with the fixture repository and hooks `priority_test.exs` uses; red on the base, where `hold` is an unknown command. Then add `Lagrange.Loop.FileHold` and `hold`/`unhold` to `mix lagrange.loop` and its usage text by design D3. Verify the new test and `priority_test.exs`. Oracle: an `unhold --by orchestrator` that reads `hold_by` from the working tree instead of the base fails S2 after a local edit. {tokens: 30000}
+
+## 4. Task markers
+
+- [ ] 4.1 After 1.1, write `coding-loop/FR-430/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/task_marker_test.exs`; red on the base, which runs every task. Then parse the markers in `Gatehouse.OpenSpec.Tasks` and honor them in `Lagrange.Loop.Tasks.pick/2` by design D6. Verify the new test and `skip_test.exs`. Oracle: a picker that reads only the run tree fails S3. {tokens: 30000}
+
+## 5. Reference and gates
+
+- [ ] 5.1 Name `hold`, `unhold` and the task markers in the orchestrator skill's loop reference, with `pause --change` as the instant path. Verify `mix gatehouse.openspec.check` exits 0. {no-behavior: documentation of the command} {tokens: 10000}
+- [ ] 5.2 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate hold-a-change-from-its-spec-file --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}

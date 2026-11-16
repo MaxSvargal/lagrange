@@ -179,7 +179,8 @@ defmodule LagrangeHost.Inventory do
 
   # The rows of a loop host's `lagrange_loop_owner`, `lagrange_loop_repos` and
   # `lagrange_loop_claude_accounts` (`deployment/FR-247`, `deployment/FR-264`), with a loop
-  # group that is no listed tenant's account (`deployment/FR-297`).
+  # group that is no listed tenant's account (`deployment/FR-297`), and a loop cluster whose
+  # connections fit (`deployment/FR-376`).
   @doc false
   @spec loop_rows(LagrangeHost.config(), Path.t()) ::
           {:ok, LagrangeHost.LoopRows.rows()} | {:error, String.t()}
@@ -196,7 +197,62 @@ defmodule LagrangeHost.Inventory do
              path
            ),
          :ok <- loop_group(var(vars, "lagrange_loop_group"), var(vars, "lagrange_tenants"), path),
+         :ok <-
+           serving(
+             rows.repos,
+             var(vars, "lagrange_loop_group"),
+             var(vars, "lagrange_tenants"),
+             path
+           ),
+         :ok <- LagrangeHost.LoopConnections.check(&var(vars, &1), path),
+         :ok <-
+           serve_edge(
+             var(vars, "lagrange_serve_caddy_global"),
+             var(vars, "lagrange_serve_static_sites"),
+             Enum.filter(rows.repos, &Map.has_key?(&1, "serve")),
+             path
+           ),
          do: {:ok, rows}
+  end
+
+  # The Caddyfile global options of a shared edge (`deployment/FR-398`) and the static sites it shares with the serving rows (`deployment/FR-401`).
+  defp serve_edge(global, static, serving, path) do
+    with :ok <- LagrangeHost.ServeEdge.check_global(global),
+         :ok <- LagrangeHost.ServeEdge.check_static(static, serving) do
+      :ok
+    else
+      {:error, message} -> {:error, "#{path}: #{message}"}
+    end
+  end
+
+  # A serving row's account is not the loop group, and a host whose host play owns the edge
+  # and the firewall for tenants serves no loop row (`deployment/FR-345`).
+  defp serving(repos, group, tenants, path) do
+    group = group || loop_default("lagrange_loop_group")
+
+    Enum.find_value(repos, :ok, fn
+      %{"name" => name, "serve" => serve} ->
+        user = LagrangeHost.LoopRows.serve_user(name, serve)
+
+        cond do
+          user == group ->
+            {:error,
+             "#{path}: row #{name} of lagrange_loop_repos serves as #{user}, which is the loop " <>
+               "group; set serve.user to another account name"}
+
+          is_list(tenants) and tenants != [] ->
+            {:error,
+             "#{path}: row #{name} of lagrange_loop_repos has serve, and this loop host lists " <>
+               "lagrange_tenants, whose host play owns Caddy and the firewall; serve the " <>
+               "staging as a tenant or drop serve"}
+
+          true ->
+            nil
+        end
+
+      _row ->
+        nil
+    end)
   end
 
   defp loop_group(group, tenants, path) when is_list(tenants) do

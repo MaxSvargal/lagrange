@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-14
+status: approved
+level: process
+depends_on: [scan-the-repository-once-per-gate-run, fail-a-gate-in-seconds-on-a-missing-input, report-every-failure-in-one-run, schedule-gate-work-by-measured-cost]
+blast_radius: coupled
+autonomy: attended
+stream: gates

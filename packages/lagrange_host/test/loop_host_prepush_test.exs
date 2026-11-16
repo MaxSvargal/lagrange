@@ -6,7 +6,7 @@ defmodule LagrangeHost.LoopHostPrepushTest do
 
   import Bitwise
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag timeout: 300_000
 
   import LagrangeHost.LoopHostCase
@@ -35,6 +35,8 @@ while [ "${1#--}" != "$1" ]; do
   shift
 done
 echo "systemd-run unit=$unit in $(pwd) slice=$slice" >> "$STUB_LOG"
+[ -n "$STUB_SLOW" ] && sleep "$STUB_SLOW"
+[ -n "$STUB_REGISTER" ] && echo "$unit" >> "$STUB_ACTIVE"
 exec "$@"
 |,
     "systemctl" => ~S|#!/bin/sh
@@ -63,6 +65,9 @@ esac
         "lagrange_loop_as" => Path.join(bin, "lagrange-as"),
         "lagrange_loop_pool_sudoers" => Path.join(dir, "sudoers.d/lagrange-loop-pool"),
         "lagrange_loop_prepush" => Path.join(bin, "lagrange-prepush"),
+        "lagrange_loop_browser" => Path.join(bin, "lagrange-browser"),
+        "lagrange_loop_lane_gate" => Path.join(bin, "lagrange-lane-gate"),
+        "lagrange_loop_rehearse" => Path.join(bin, "lagrange-rehearse"),
         "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
         "lagrange_loop_prepush_owner" => user(),
         "lagrange_loop_repos" => repos,
@@ -77,20 +82,22 @@ esac
     )
   end
 
-  defp helper(dir, args) do
+  defp helper(dir, args, extra \\ []) do
     System.cmd(Path.join(dir, "bin/lagrange-prepush"), args,
       stderr_to_stdout: true,
-      env: [
-        {"HOME", home(dir)},
-        {"GIT_CONFIG_GLOBAL", "/dev/null"},
-        {"GIT_CONFIG_SYSTEM", "/dev/null"},
-        {"STUB_HOMES", Path.join(dir, "homes")},
-        {"STUB_LOG", Path.join(dir, "log")},
-        {"STUB_ACTIVE", Path.join(dir, "active")},
-        {"STUB_MIX_FAIL", Path.join(dir, "mix_fails")},
-        {"LAGRANGE_PREPUSH_POLL", "0.1"},
-        {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")}
-      ]
+      env:
+        extra ++
+          [
+            {"HOME", home(dir)},
+            {"GIT_CONFIG_GLOBAL", "/dev/null"},
+            {"GIT_CONFIG_SYSTEM", "/dev/null"},
+            {"STUB_HOMES", Path.join(dir, "homes")},
+            {"STUB_LOG", Path.join(dir, "log")},
+            {"STUB_ACTIVE", Path.join(dir, "active")},
+            {"STUB_MIX_FAIL", Path.join(dir, "mix_fails")},
+            {"LAGRANGE_PREPUSH_POLL", "0.1"},
+            {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")}
+          ]
     )
   end
 
@@ -189,6 +196,18 @@ esac
       assert git(~w(rev-parse --abbrev-ref HEAD), cd: clone(dir)) == "HEAD"
       refute File.exists?(Path.join(clone(dir), "junk.txt"))
       assert File.exists?(Path.join(clone(dir), "deps/keep"))
+    end
+
+    test "the clone's branches follow the mirror, so the gates diff against the base it holds now",
+         %{tmp_dir: dir, mirror: mirror, sha: sha} do
+      moved =
+        git(["commit-tree", "#{sha}^{tree}", "-p", sha, "-m", "base moved"], cd: mirror)
+
+      git(["update-ref", "refs/heads/develop", moved], cd: mirror)
+
+      {_out, 0} = helper(dir, ["develop"])
+
+      assert git(~w(rev-parse refs/heads/develop), cd: clone(dir)) == moved
     end
 
     test "an explicit sha names the unit and is the commit proved", %{tmp_dir: dir, sha: sha} do
@@ -321,6 +340,131 @@ esac
     end
   end
 
+  defp push_commit(dir, mirror, parent, branch) do
+    work = Path.join(dir, "work")
+
+    sha =
+      git(
+        ~w(commit-tree -m #{branch}-#{System.unique_integer([:positive])} #{parent}^{tree} -p #{parent}),
+        cd: work
+      )
+
+    git(~w(push #{mirror} +#{sha}:refs/heads/#{branch}), cd: work)
+    sha
+  end
+
+  describe "deployment/FR-317" do
+    @describetag scenario: "deployment/FR-317"
+    setup :ready
+
+    test "S1 every active prepush unit counts against the seats, whatever seat it records",
+         %{tmp_dir: dir} do
+      File.write!(
+        Path.join(dir, "active"),
+        "lagrange-prepush-deadbeef\nlagrange-prepush-feedface\n"
+      )
+
+      {out, code} = helper(dir, ["develop"])
+
+      assert code != 0, out
+      assert out =~ "all 2 seats", out
+      refute Enum.any?(log_lines(dir), &(&1 =~ "systemd-run"))
+    end
+
+    test "S2 starts that arrive together never run more units than the seats",
+         %{tmp_dir: dir, mirror: mirror, sha: sha} do
+      second = push_commit(dir, mirror, sha, "second")
+      third = push_commit(dir, mirror, sha, "third")
+      env = [{"STUB_REGISTER", "1"}, {"STUB_SLOW", "1"}]
+
+      results =
+        [{"develop", sha}, {"second", second}, {"third", third}]
+        |> Task.async_stream(fn {branch, s} -> helper(dir, [branch, s], env) end,
+          timeout: 60_000
+        )
+        |> Enum.map(fn {:ok, {_, code}} -> code end)
+
+      assert Enum.count(results, &(&1 == 0)) == 2, inspect(results)
+      starts = Enum.filter(log_lines(dir), &(&1 =~ "systemd-run unit="))
+      assert length(starts) == 2, inspect(starts)
+      active = dir |> Path.join("active") |> File.read!() |> String.split("\n", trim: true)
+      assert length(active) == 2
+    end
+
+    test "S3 a start lock left by a holder that is gone is taken over", %{tmp_dir: dir} do
+      lock = Path.join(logs(dir), ".start.lock.d")
+
+      for pid <- [nil, "999999"] do
+        File.rm_rf!(lock)
+        File.mkdir_p!(lock)
+        if pid, do: File.write!(Path.join(lock, "pid"), pid <> "\n")
+        {_, 0} = System.cmd("touch", ["-t", "202001010000", lock])
+        {out, code} = helper(dir, ["develop"])
+        assert code == 0, out
+        assert out =~ "unit lagrange-prepush-", out
+        File.write!(Path.join(dir, "active"), "")
+      end
+    end
+  end
+
+  describe "deployment/FR-318" do
+    @describetag scenario: "deployment/FR-318"
+    setup :ready
+
+    defp branch_run(dir, mirror, sha) do
+      older = push_commit(dir, mirror, sha, "lane")
+      {_, 0} = helper(dir, ["lane", older])
+      File.rm!(Path.join(logs(dir), "prepush-#{String.slice(older, 0, 8)}.exit"))
+      File.write!(Path.join(dir, "active"), "lagrange-prepush-#{String.slice(older, 0, 8)}\n")
+      older
+    end
+
+    test "S1 a start for a descendant cancels the running proof of its ancestor",
+         %{tmp_dir: dir, mirror: mirror, sha: sha} do
+      older = branch_run(dir, mirror, sha)
+      newer = push_commit(dir, mirror, older, "lane")
+      old_short = String.slice(older, 0, 8)
+      new_short = String.slice(newer, 0, 8)
+
+      {out, 0} = helper(dir, ["lane", newer])
+
+      assert out =~ "unit lagrange-prepush-#{new_short}", out
+      exit_file = Path.join(logs(dir), "prepush-#{old_short}.exit")
+      assert exit_file |> File.read!() |> String.trim() == "130"
+
+      assert File.read!(Path.join(logs(dir), "prepush-#{old_short}.log")) =~
+               "superseded by #{new_short}"
+
+      refute File.read!(Path.join(dir, "active")) =~ old_short
+    end
+
+    test "S2 a proof of main is never cancelled by a later start",
+         %{tmp_dir: dir, mirror: mirror, sha: sha} do
+      older = push_commit(dir, mirror, sha, "main")
+      {_, 0} = helper(dir, ["main", older])
+      File.rm!(Path.join(logs(dir), "prepush-#{String.slice(older, 0, 8)}.exit"))
+      File.write!(Path.join(dir, "active"), "lagrange-prepush-#{String.slice(older, 0, 8)}\n")
+      newer = push_commit(dir, mirror, older, "main")
+
+      {out, 0} = helper(dir, ["main", newer])
+
+      assert out =~ "unit lagrange-prepush-#{String.slice(newer, 0, 8)}", out
+      old_short = String.slice(older, 0, 8)
+      refute File.exists?(Path.join(logs(dir), "prepush-#{old_short}.exit"))
+      assert File.read!(Path.join(dir, "active")) =~ old_short
+    end
+
+    test "S3 a proof that is not an ancestor is left running",
+         %{tmp_dir: dir, mirror: mirror, sha: sha} do
+      older = branch_run(dir, mirror, sha)
+      sibling = push_commit(dir, mirror, sha, "lane")
+
+      {_, 0} = helper(dir, ["lane", sibling])
+
+      refute File.exists?(Path.join(logs(dir), "prepush-#{String.slice(older, 0, 8)}.exit"))
+    end
+  end
+
   describe "deployment/FR-259/S1" do
     @describetag scenario: "deployment/FR-259/S1"
 
@@ -367,6 +511,25 @@ esac
 
       seat = Path.join(logs(dir), "prepush-#{other_short}.seat")
       assert seat |> File.read!() |> String.trim() == "2"
+    end
+
+    test "a running unit listed with its .service suffix holds the seat its file records",
+         %{tmp_dir: dir, mirror: mirror, sha: sha, short: short} do
+      {_, 0} = helper(dir, ["develop"])
+      other = git(~w(commit-tree -m other develop^{tree} -p #{sha}), cd: Path.join(dir, "work"))
+      git(~w(push #{mirror} #{other}:refs/heads/other), cd: Path.join(dir, "work"))
+      other_short = String.slice(other, 0, 8)
+
+      for {held, taken_clone} <- [{1, 2}, {2, 1}] do
+        File.write!(Path.join(dir, "active"), "lagrange-prepush-#{short}.service\n")
+        File.write!(Path.join(logs(dir), "prepush-#{short}.seat"), "#{held}\n")
+        File.rm(Path.join(logs(dir), "prepush-#{other_short}.seat"))
+
+        {out, 0} = helper(dir, ["other"])
+
+        seat = Path.join(logs(dir), "prepush-#{other_short}.seat")
+        assert seat |> File.read!() |> String.trim() == "#{taken_clone}", out
+      end
     end
 
     test "a freed first seat is taken again", %{tmp_dir: dir, short: short} do

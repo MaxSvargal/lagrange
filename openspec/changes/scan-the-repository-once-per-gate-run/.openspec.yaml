@@ -1,8 +1,8 @@
 schema: lagrange
 created: 2026-11-05
-status: draft
+status: approved
 level: platform
-depends_on: []
+depends_on: [rebuild-the-gates-on-one-check-kernel]
 blast_radius: contained
 autonomy: attended
 stream: gates

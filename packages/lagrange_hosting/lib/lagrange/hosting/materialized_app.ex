@@ -84,6 +84,11 @@ defmodule Lagrange.Hosting.MaterializedApp do
   # redirect error, and every publish would smoke-test a port nothing listens on.
   @log_path ~S|$(for d in /tmp "$HOME"; do [ -d "$d" ] && [ -w "$d" ] && { echo "$d"; break; }; done)/lagrange-app.log|
 
+  # Tailwind and esbuild are Bun binaries that unpack native addons into the
+  # temporary directory; with no `/tmp` and no `TMPDIR` the watcher dies and the
+  # application serves no CSS.
+  @tmpdir ~S'[ -d /tmp ] && [ -w /tmp ] || { export TMPDIR="$HOME/.tmp"; mkdir -p "$TMPDIR"; }'
+
   # Enough to hold a compile failure's diagnostic and the pass that preceded
   # it, bounded so a long-lived server's request log is not shipped every read.
   @tail_lines 200
@@ -135,6 +140,10 @@ defmodule Lagrange.Hosting.MaterializedApp do
   """
   @spec log_path() :: String.t()
   def log_path, do: @log_path
+
+  @doc "The script line that gives the application a writable temporary directory."
+  @spec tmpdir() :: String.t()
+  def tmpdir, do: @tmpdir
 
   @doc """
   Starts the materialized application, collecting its output at `log_path/0`.
@@ -276,6 +285,7 @@ defmodule Lagrange.Hosting.MaterializedApp do
     : > "$log" || exit 66
     set -a; #{ApplicationEnv.source_optional(@workspace)}; set +a
     set -a; #{Credentials.source_optional(@workspace)}; set +a
+    #{@tmpdir}
     export PORT=#{port}
     from_source() {
     #{Schema.prewarm_command()}
@@ -370,6 +380,7 @@ defmodule Lagrange.Hosting.MaterializedApp do
     : > "$log" || exit 66
     set -a; #{ApplicationEnv.source_optional(workspace)}; set +a
     set -a; #{Credentials.source_optional(workspace)}; set +a
+    #{@tmpdir}
     #{Schema.prewarm_command()}
     #{MixCommand.command("mix deps.get")} >>"$log" 2>&1 || exit 65
     #{boot_mark()}

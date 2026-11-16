@@ -1,7 +1,7 @@
 defmodule Lagrange.Loop.ChangeRequestTest do
   # protects: a change request parks only its task with an ask naming the
   # file, and the answer resumes that task's own session with it.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Runner
 

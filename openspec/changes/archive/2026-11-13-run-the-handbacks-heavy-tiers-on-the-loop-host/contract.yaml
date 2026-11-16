@@ -1,0 +1,21 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1210/S1
+    test: test/gatehouse/handback_test.exs
+    app: gatehouse
+  - id: testing/FR-1210/S2
+    test: test/gatehouse/handback_test.exs
+    app: gatehouse
+  - id: testing/FR-1211/S1
+    test: test/gatehouse/handback_test.exs
+    app: gatehouse
+  - id: testing/FR-1211/S2
+    test: test/gatehouse/handback_test.exs
+    app: gatehouse

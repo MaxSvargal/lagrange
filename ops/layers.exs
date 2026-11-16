@@ -9,6 +9,11 @@
 # is the violation count the `layers` gate allows; it only goes down
 # (`platform/FR-046`).
 #
+# `incubating: %{"packages/NAME" => PRODUCT_KEY}` marks a product's generic package (ADR 0013):
+# its files are the product's, and it names no module of the product outside it and no internal
+# module of another incubating package (`platform/FR-255`). A row needs a `mix.exs` and a `test`
+# directory.
+#
 # A package's role is the layer that names its directory (`platform/FR-011`).
 # `tenant_runtime` and `platform_client` sit below `framework` and above
 # `library`; a tenant application installs only those three.
@@ -27,6 +32,10 @@
       {[Gatehouse.HeavyRun],
        "a real scenario takes its turn where Gatehouse is loaded; a product has Gatehouse only " <>
          "in dev and test, so a dependency here would diverge from its `only:`"},
+    "packages/lagrange_host/lib/mix/tasks/host.deploy.ex" =>
+      {[Gatehouse.Lessons],
+       "a deploy's outcome reaches the lessons journal where Gatehouse is loaded; a product " <>
+         "has Gatehouse only in dev and test, so a dependency here would diverge from its `only:`"},
     "packages/lagrange_host/lib/mix/tasks/host.rehearse.ex" =>
       {[Gatehouse.HeavyRun],
        "a fixture rehearsal takes its turn where Gatehouse is loaded, as a scenario does; " <>

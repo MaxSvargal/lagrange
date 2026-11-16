@@ -5,38 +5,53 @@ defmodule Gatehouse.Handback do
   base into a throwaway worktree of the lane's head, renumbers the lane's
   draft ids the base took (`verification/FR-1031`, through the `handback/3`
   of each extension `.gatehouse.exs` names), runs the whole-tree
-  checks there with the lane's `deps/` and a clone of its `_build/`, records
+  checks there with a clone of the lane's `deps/` and a clone of its `_build/`, records
   the verdict under the merged tree's hash in `Gatehouse.Verdicts` and
   removes the throwaway worktree. The lane's own worktree is left as it was,
-  but for the renumbering commit.
+  but for the renumbering commit and the hand-back's slot under its ignored
+  `_build/`: the throwaway worktree sits at one path per lane there, and each
+  ignored `_build/` of it waits in the slot for the next run, which compiles
+  only what changed (`prepare-a-worktree-once-per-lock` 4.1).
 
   The checks are the prepush gate (`docs/agents/gates.md` T4 re-runs
   T2), `mix gatehouse.run prepush --json`, then the seed repeat
   (`testing/FR-009`) of each package whose test files the lane changed.
+  With a loop host (`run/2`) the workstation runs only the fast checks.
   """
   @moduledoc tier: :public
 
-  alias Gatehouse.{Base, Config, PackageSurface, Verdicts}
+  alias Gatehouse.{Base, Config, Gates, PackageSurface, Verdicts}
+  alias Gatehouse.Handback.{Host, Report, Slot}
   alias Gatehouse.Tests.{Lanes, Repeat}
 
   @tail 40
   @seeds 3
+  @fast ["mix", "gatehouse.run", "precommit", "--all", "--json"]
 
   @doc """
   Hands back the lane at `root`. `base:` the ref to merge (`Gatehouse.Base`
   by default), `command:` the checks' argv, `renumber:` a
   `(merged, root, base -> :ok | {:renumbered, text} | {:error, text})`,
   `repeat:` a `(merged, dirs, base -> :ok | {:error, text})` run over the
-  packages whose test files the lane changed.
+  packages whose test files the lane changed, `cmd:` an
+  `(argv, dir, env -> {output, status})` that runs the checks.
+
+  With a loop host in `.gatehouse.exs` (`handback: [host:, path:, remote:,
+  fast:]`, `testing/FR-1210`) the checks are `fast:`, by default `mix
+  gatehouse.run precommit --all --json`, which takes no heavy-run slot of
+  `testing/FR-935` and holds no canary, and it prints the prepush steps it
+  left to the host. Every exit writes the lane's report (`Report`).
   """
   @spec run(Path.t(), keyword()) :: {:ok, Verdicts.verdict()} | {:error, String.t()}
-  def run(root, opts \\ []) do
-    base = opts[:base] || Base.ref(root)
+  def run(root, opts \\ []),
+    do: Report.around(root, fn -> hand_back(root, opts[:base] || Base.ref(root), opts) end)
 
+  defp hand_back(root, base, opts) do
     with :ok <- clean(root),
+         {:ok, host} <- loop_host(root),
          {:ok, head} <- git(root, ["rev-parse", "HEAD"]),
          {:ok, _} <- git(root, ["rev-parse", "--verify", "-q", base <> "^{commit}"]) do
-      trial(root, head, base, opts, _renumbered = false)
+      trial(root, head, base, Keyword.put(opts, :loop_host, host), _renumbered = false)
     else
       {:error, message} -> {:error, message}
       :error -> {:error, "hand-back: no base #{base} to merge"}
@@ -61,14 +76,12 @@ defmodule Gatehouse.Handback do
   end
 
   defp trial(root, head, base, opts, renumbered?) do
-    dir =
-      Path.join(
-        System.tmp_dir!(),
-        "gatehouse-handback-#{System.pid()}-#{System.unique_integer([:positive])}"
-      )
+    {dir, slot} = Slot.take(root)
 
     try do
-      with {:ok, _} <- git(root, ["worktree", "add", "-q", "--detach", dir, head]),
+      with :ok <- Slot.clear(root, dir),
+           {:ok, _} <- git(root, ["worktree", "add", "-q", "--detach", dir, head]),
+           :ok <- Slot.restore(slot, dir),
            :ok <- merge(dir, base),
            {:ok, tree} <- git(dir, ["write-tree"]) do
         case renumber(opts, dir, root, base) do
@@ -89,9 +102,11 @@ defmodule Gatehouse.Handback do
         :error -> {:error, "hand-back: git could not set up the trial merge in #{dir}"}
       end
     after
+      Slot.park(slot, dir)
       git(root, ["worktree", "remove", "--force", dir])
       File.rm_rf(dir)
       git(root, ["worktree", "prune"])
+      Slot.release(slot)
     end
     |> case do
       {:renumbered, text} ->
@@ -154,32 +169,62 @@ defmodule Gatehouse.Handback do
   defp check(root, dir, verdict, opts) do
     deps = Path.join(root, "deps")
     build = Path.join(root, "_build")
-    if File.dir?(build), do: clone(build, Path.join(dir, "_build"))
-    if File.dir?(build), do: relink(build, Path.join(dir, "_build"))
-    if File.dir?(deps), do: File.ln_s(deps, Path.join(dir, "deps"))
+    trial_build = Path.join(dir, "_build")
+    if File.dir?(build) and not File.dir?(trial_build), do: clone_build(build, trial_build)
+    if File.dir?(build), do: relink(build, trial_build)
+    trial_deps = Path.join(dir, "deps")
+    if File.dir?(deps) and :ok == File.mkdir_p(trial_deps), do: clone(deps <> "/.", trial_deps)
 
     env =
       for name <- ~w(MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS),
           do: {name, nil}
 
-    [command | args] = Keyword.get_lazy(opts, :command, &command/0)
-    {out, status} = System.cmd(command, args, cd: dir, env: env, stderr_to_stdout: true)
+    host = opts[:loop_host]
+    say_split(root, host)
+    argv = Keyword.get_lazy(opts, :command, fn -> command(host) end)
+    {out, status} = Keyword.get(opts, :cmd, &cmd/3).(argv, dir, env)
 
     {out, failed} =
       if status == 0,
         do: repeat(root, dir, verdict["commit"], opts),
-        else: {out, failed(out, Enum.join([command | args], " "))}
+        else: {out, failed(out, Enum.join(argv, " "))}
 
-    status = if failed == [], do: "ok", else: "failed"
+    {status, failed, out, pending} = heavy(root, verdict["commit"], host, {out, failed}, opts)
     verdict = Map.merge(verdict, %{"gate" => "handback", "status" => status, "failed" => failed})
+    verdict = if pending == [], do: verdict, else: Map.put(verdict, "pending", pending)
     Verdicts.record(root, verdict)
+    result(status, verdict, out)
+  end
 
-    if status == "ok",
-      do: {:ok, verdict},
-      else:
-        {:error,
-         "hand-back failed on the merged tree:\n" <>
-           Verdicts.describe(verdict) <> "\n\n" <> tail(out)}
+  # The heavy tiers on the loop host once the fast checks passed
+  # (`testing/FR-1211`): `{status, failed, output, pending commands}`.
+  defp heavy(root, sha, host, {out, []}, opts) when host != nil do
+    case Host.run(root, sha, host, opts) do
+      :ok ->
+        {"ok", [], out, []}
+
+      {:pending, reason, commands} ->
+        {"pending-heavy", [], reason, commands}
+
+      {:failed, finding, out} ->
+        {"failed", [%{"step" => "host prepush", "finding" => finding}], out, []}
+    end
+  end
+
+  defp heavy(_root, _sha, _host, {out, []}, _opts), do: {"ok", [], out, []}
+  defp heavy(_root, _sha, _host, {out, failed}, _opts), do: {"failed", failed, out, []}
+
+  defp result("ok", verdict, _out), do: {:ok, verdict}
+
+  defp result("pending-heavy", verdict, reason) do
+    {:error,
+     "hand-back: pending-heavy on merged tree #{verdict["tree"]}: the fast checks passed, the heavy tiers did not run on the host: #{reason}\nFinish them with:\n" <>
+       Enum.map_join(verdict["pending"], "\n", &("  " <> &1))}
+  end
+
+  defp result(_failed, verdict, out) do
+    {:error,
+     "hand-back failed on the merged tree:\n" <> Verdicts.describe(verdict) <> "\n\n" <> tail(out)}
   end
 
   defp repeat(root, dir, head, opts) do
@@ -223,8 +268,50 @@ defmodule Gatehouse.Handback do
     error in Mix.Error -> {:error, error.message}
   end
 
-  # The checks' argv: the prepush gate, as `--json` lines.
-  defp command, do: ["mix", "gatehouse.run", "prepush", "--json"]
+  # The checks' argv: the prepush gate, as `--json` lines; with a loop host
+  # its fast checks alone (`testing/FR-1210`).
+  defp command(nil), do: ["mix", "gatehouse.run", "prepush", "--json"]
+  defp command(host), do: host.fast
+
+  defp cmd([command | args], dir, env),
+    do: System.cmd(command, args, cd: dir, env: env, stderr_to_stdout: true)
+
+  # The loop host `handback:` in `.gatehouse.exs` names, or nil.
+  defp loop_host(root) do
+    section = Config.section(:handback, root)
+
+    case {section[:host], section[:path]} do
+      {nil, _path} ->
+        {:ok, nil}
+
+      {host, path} when is_binary(host) and is_binary(path) ->
+        remote = Keyword.get(section, :remote, "server")
+        {:ok, %{host: host, path: path, remote: remote, fast: Keyword.get(section, :fast, @fast)}}
+
+      _other ->
+        {:error,
+         "hand-back: `handback: [host:]` in .gatehouse.exs needs `path:`, the host's prepush checkout"}
+    end
+  end
+
+  defp say_split(_root, nil) do
+    Mix.shell().info(
+      "hand-back: no loop host in .gatehouse.exs (`handback: [host:]`), so the whole prepush gate runs here and takes this machine's heavy-run slot"
+    )
+  end
+
+  defp say_split(root, host) do
+    tiers = heavy_tiers(root)
+    named = if tiers == [], do: "the prepush gate", else: Enum.join(tiers, ", ")
+    Mix.shell().info("hand-back: heavy tiers left to #{host.host}: #{named}")
+  end
+
+  # The prepush steps the precommit gate does not run.
+  defp heavy_tiers(root) do
+    config = Config.read(root)
+    fast = MapSet.new(Gates.steps(:precommit, config), & &1.name)
+    for step <- Gates.steps(:prepush, config), step.name not in fast, do: step.name
+  end
 
   # Each failed step of a `--json` run with its first finding; else the
   # command's first line that reads as a failure.
@@ -252,6 +339,15 @@ defmodule Gatehouse.Handback do
   end
 
   defp tail(out), do: out |> String.split("\n") |> Enum.take(-@tail) |> Enum.join("\n")
+
+  # The lane's build but the hand-back's own slot in it.
+  defp clone_build(from, to) do
+    File.mkdir_p!(to)
+
+    for entry <- File.ls!(from),
+        entry != Slot.name(),
+        do: clone(Path.join(from, entry), Path.join(to, entry))
+  end
 
   defp clone(from, to) do
     flags =

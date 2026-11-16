@@ -159,7 +159,15 @@
     ]
   ],
   mutation: [recorder: Gatehouse.OpenSpec.MutationRecorder],
-  loop: [finish: [critical: ["mix gatehouse.mutate"]]],
+  review: [
+    sources: [
+      Gatehouse.Review.Blast,
+      Gatehouse.Review.Affected,
+      Gatehouse.Review.Mutants,
+      Gatehouse.OpenSpec.ReviewScope
+    ]
+  ],
+  loop: [session_tokens: 400_000, finish: [critical: ["mix gatehouse.mutate"]]],
   shell: [
     operator: ["ops/scripts/**/*.sh", "packages/lagrange_host/priv/**/*.sh"],
     scripts: [],
@@ -180,6 +188,9 @@
   ],
   sobelow: [projects: "packages/*"],
   heavy_run: [docker_free_floor: 3_000_000_000],
+  # The hand-back's heavy tiers run on the loop host (testing/FR-1211);
+  # delete this to run the whole prepush gate on this machine again.
+  handback: [host: "dev1@130.17.17.61", path: "/home/dev1/prepush/lagrange", remote: "server"],
   text: [
     cyrillic: :forbid,
     allow: [

@@ -10,6 +10,10 @@ defmodule LagrangeHost.LoopRows do
   names the row and the key and never the value, so a pasted secret does not reach a log.
   The budget keys `lanes`, `plan`, `weekly_tokens` and `reserve` are not credentials,
   whatever words their names hold.
+
+  A repository row's `serve` names the staging the host serves for it (`deployment/FR-345`):
+  `domain`, `port`, `release`, `migrate`, optionally `env`, `generate` and `user`. The names
+  under `generate` are secrets the host makes, so they are not credentials either.
   """
 
   @budgets ~w(lanes plan weekly_tokens reserve)
@@ -17,6 +21,8 @@ defmodule LagrangeHost.LoopRows do
   @account ~r/\A[a-z_][a-z0-9_-]{0,31}\z/
   @env_name ~r/\A[A-Za-z_][A-Za-z0-9_]*\z/
   @url_password ~r{://[^/@\s]*:[^/@\s]*@}
+  @domain ~r/\A(?=.{1,253}\z)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}\z/i
+  @reserved_ports [22, 80, 443, 2019, 3900, 3901, 3902, 3903, 4000, 5432, 5433, 6432, 9000]
 
   @type rows :: %{owner: map(), repos: [map()], claude: [map()]}
 
@@ -32,10 +38,13 @@ defmodule LagrangeHost.LoopRows do
          {:ok, repos} <- rows(repos, "lagrange_loop_repos", path),
          :ok <- envs(repos, path),
          :ok <- insteadofs(repos, path),
+         :ok <- checkouts(repos, path),
+         :ok <- assets(repos, path),
          {:ok, claude} <- rows(claude, "lagrange_loop_claude_accounts", path),
          :ok <- sign_ins(claude, path),
          :ok <- name(owner, path),
-         :ok <- owner(owner, path) do
+         :ok <- owner(owner, path),
+         :ok <- serves(repos, owner, claude, path) do
       {:ok, %{owner: owner, repos: repos, claude: claude}}
     end
   end
@@ -154,6 +163,143 @@ defmodule LagrangeHost.LoopRows do
 
   defp mirror(url),
     do: url |> String.split("/") |> List.last() |> String.replace_suffix(".git", "")
+
+  # A row's `checkout` (`deployment/FR-305`): a boolean.
+  defp checkouts(repos, path) do
+    repos
+    |> Enum.with_index(1)
+    |> Enum.find_value(:ok, fn {row, index} ->
+      case row do
+        %{"checkout" => value} when not is_boolean(value) ->
+          {:error,
+           "#{path}: row #{label(row, index)} of lagrange_loop_repos has a checkout that is not " <>
+             "true or false; give it one"}
+
+        _ ->
+          nil
+      end
+    end)
+  end
+
+  # A row's `assets` (`deployment/FR-358`): a relative directory of the clone, without `..`.
+  defp assets(repos, path) do
+    repos
+    |> Enum.with_index(1)
+    |> Enum.find_value(:ok, fn {row, index} ->
+      case row do
+        %{"assets" => value} ->
+          if relative_dir?(value),
+            do: nil,
+            else:
+              {:error,
+               "#{path}: row #{label(row, index)} of lagrange_loop_repos has an assets that is not " <>
+                 "a relative directory without ..; give the directory of the lock file"}
+
+        _ ->
+          nil
+      end
+    end)
+  end
+
+  defp relative_dir?(value) when is_binary(value) do
+    value != "" and Path.type(value) == :relative and ".." not in Path.split(value) and
+      not String.contains?(value, ["\n", "\r"])
+  end
+
+  defp relative_dir?(_value), do: false
+
+  @doc "The account that runs a serving row's staging: `serve.user`, else the row's name and `-stage`."
+  @spec serve_user(String.t(), map()) :: String.t()
+  def serve_user(_name, %{"user" => user}), do: user
+  def serve_user(name, _serve), do: name <> "-stage"
+
+  # A row's `serve` (`deployment/FR-345`, design D7).
+  defp serves(repos, owner, claude, path) do
+    taken = [owner["name"] | for(%{"user" => user} <- claude, do: user)]
+
+    repos
+    |> Enum.with_index(1)
+    |> Enum.find_value(:ok, fn
+      {%{"serve" => serve} = row, index} ->
+        name = label(row, index)
+
+        if reason = serve_name_refusal(name) || serve_refusal(name, serve, taken),
+          do: {:error, "#{path}: row #{name} of lagrange_loop_repos #{reason}"}
+
+      _row ->
+        nil
+    end)
+  end
+
+  # The loop owner's sudoers entry names the row first; a name like `--link` would reach
+  # another form of lagrange-serve (`deployment/FR-404`).
+  defp serve_name_refusal(name) do
+    if Regex.match?(@account, name),
+      do: nil,
+      else: "has a row name that is no account name; a serving row is named like shop or shop_two"
+  end
+
+  defp serve_refusal(_name, serve, _taken) when not is_map(serve),
+    do: "has a serve that is not a map; give it domain, port, release and migrate"
+
+  defp serve_refusal(name, serve, taken) do
+    user = serve_user(name, serve)
+
+    cond do
+      key = Enum.find(~w(domain port release migrate), &(serve[&1] in [nil, ""])) ->
+        "has a serve without #{key}; a staging needs domain, port, release and migrate"
+
+      not (is_binary(serve["domain"]) and serve["domain"] =~ @domain) ->
+        "has a serve domain that is no host name; give one like shop.example.org"
+
+      serve["port"] in reserved_ports() ->
+        "has the serve port #{serve["port"]}, which the host reserves for a service or a " <>
+          "slot; pick another"
+
+      not (is_integer(serve["port"]) and serve["port"] in 1024..65_535) ->
+        "has a serve port that is not a number from 1024 to 65535; give one"
+
+      not (is_binary(serve["release"]) and serve["release"] =~ ~r/\A[a-z][a-z0-9_]*\z/) ->
+        "has a serve release that is no release name; give the name under rel/ or releases:"
+
+      not is_binary(serve["migrate"]) or serve["migrate"] =~ ~r/[\r\n]/ ->
+        "has a serve migrate that is not one line of Elixir; give one"
+
+      not (is_binary(user) and Regex.match?(@account, user)) or user in taken ->
+        "has the serve account #{inspect(user)}, which is no account name or names the loop " <>
+          "owner or a pool user; set serve.user to a new account name"
+
+      reason = serve_env(serve["env"]) ->
+        reason
+
+      not generate?(serve["generate"]) ->
+        "has a serve generate that is not a list of env names; list names like SECRET_KEY_BASE"
+
+      true ->
+        nil
+    end
+  end
+
+  defp serve_env(nil), do: nil
+
+  defp serve_env(env) when is_map(env),
+    do: Enum.find_value(env, fn {name, value} -> env_refusal(to_string(name), value) end)
+
+  defp serve_env(_env), do: "has a serve env that is not a map; give it one"
+
+  defp generate?(nil), do: true
+
+  defp generate?(names) when is_list(names),
+    do: Enum.all?(names, &(is_binary(&1) and Regex.match?(@env_name, &1)))
+
+  defp generate?(_names), do: false
+
+  defp reserved_ports do
+    {:ok, rows} =
+      LagrangeHost.Allocation.rows(for i <- 0..15, do: %{"name" => "t#{i}", "index" => i})
+
+    @reserved_ports ++ Enum.flat_map(rows, &LagrangeHost.Allocation.ports/1)
+  end
 
   defp sign_ins(claude, path) do
     claude

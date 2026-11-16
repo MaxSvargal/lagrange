@@ -15,6 +15,8 @@ defmodule Lagrange.Resource.RowLevelSecurity do
   @setting "lagrange.tenant"
   @policy "lagrange_tenant"
   @statement :lagrange_tenant_policy
+  @base_policy "lagrange_tenant_base"
+  @base_statement :lagrange_tenant_base_policy
 
   @doc "The setting the policies read."
   @spec setting() :: String.t()
@@ -28,7 +30,24 @@ defmodule Lagrange.Resource.RowLevelSecurity do
   @spec statement() :: atom()
   def statement, do: @statement
 
-  @doc "The `{up, down}` SQL of the policy admitting `table`'s rows whose `key` is the current tenant."
+  @doc "The name of the permissive base policy beside the tenant policy (`platform/FR-248`)."
+  @spec base_policy() :: String.t()
+  def base_policy, do: @base_policy
+
+  @doc "The name of the `custom_statements` entry that carries the base policy."
+  @spec base_statement() :: atom()
+  def base_statement, do: @base_statement
+
+  @doc "The platform's own policies on a tenant table: the tenant policy and its base."
+  @spec policies() :: [String.t()]
+  def policies, do: [@policy, @base_policy]
+
+  @doc """
+  The `{up, down}` SQL of the tenant policy: a RESTRICTIVE policy admitting
+  `table`'s rows whose `key` is the current tenant (`platform/FR-078`). Being
+  restrictive, it only narrows what the table's permissive policies admit
+  (`platform/FR-248`); `base_statements/1` is the permissive one beside it.
+  """
   @spec statements(String.t(), atom(), :uuid | :text) :: {String.t(), String.t()}
   def statements(table, key, type) do
     current =
@@ -39,8 +58,27 @@ defmodule Lagrange.Resource.RowLevelSecurity do
 
     predicate = ~s{"#{key}" = #{current}}
 
-    {~s{CREATE POLICY #{@policy} ON "#{table}" USING (#{predicate}) WITH CHECK (#{predicate})},
+    {~s{CREATE POLICY #{@policy} ON "#{table}" AS RESTRICTIVE } <>
+       ~s{USING (#{predicate}) WITH CHECK (#{predicate})},
      ~s{DROP POLICY IF EXISTS #{@policy} ON "#{table}"}}
+  end
+
+  @doc """
+  The `{up, down}` SQL of the base policy: a permissive policy on `table`
+  that admits every row exactly when no other permissive policy is on the
+  table (`platform/FR-248`). Alone with the tenant policy, the table admits the
+  current tenant's rows; beside a product's own permissive policy it admits
+  nothing, so the product's policy and the tenant policy both bind.
+  """
+  @spec base_statements(String.t()) :: {String.t(), String.t()}
+  def base_statements(table) do
+    alone =
+      "NOT EXISTS (SELECT 1 FROM pg_catalog.pg_policy p " <>
+        ~s{WHERE p.polrelid = '"#{table}"'::regclass AND p.polpermissive } <>
+        "AND p.polname <> '#{@base_policy}')"
+
+    {~s{CREATE POLICY #{@base_policy} ON "#{table}" USING (#{alone}) WITH CHECK (#{alone})},
+     ~s{DROP POLICY IF EXISTS #{@base_policy} ON "#{table}"}}
   end
 
   @doc "Whether the platform's row-level security switch is on."

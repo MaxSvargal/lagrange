@@ -2,7 +2,8 @@ defmodule Lagrange.Hosting.TenantConnectionBudgetTest do
   @moduledoc "`deployment/FR-271`: the tenant connection budget covers the sandbox ceiling."
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag :local_play
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @roles Path.expand("../../../priv/ansible/roles", __DIR__)
   @role Path.join(@roles, "sandbox_databases")

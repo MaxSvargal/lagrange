@@ -1,0 +1,129 @@
+# deployment/FR-372 and deployment/FR-249: the older cluster `lagrange_up_from` (a
+# `pg_lsclusters -h` row, split) is upgraded by copy into the pinned major under the same name.
+# The old cluster stays intact on disk, stopped and on `manual`, until a person drops it. A
+# cluster of the pinned major with that name is replaced only when it holds no database; a copy
+# that would not fit is refused before anything moves; the databases are read back after.
+- name: The databases the older cluster holds, before the upgrade
+  ansible.builtin.command:
+    argv: [sh, -c, "{{ lagrange_pg_dbdirs_sh }}", sh, "{{ lagrange_up_from[5] }}"]
+  register: lagrange_up_from_dbs
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: The older cluster's databases can be read
+  ansible.builtin.assert:
+    that: lagrange_up_from_dbs.rc == 0
+    fail_msg: >-
+      {{ lagrange_up_from[0] }}/{{ lagrange_up_from[1] }} at {{ lagrange_up_from[5] }}: its databases
+      cannot be read ({{ lagrange_up_from_dbs.stderr }}), so it is not upgraded and nothing moves;
+      check the data directory, then converge again
+    quiet: true
+
+- name: The size of the old data directory and the room beside it
+  ansible.builtin.command:
+    argv:
+      - sh
+      - -c
+      - 'printf "%s %s\n" "$(du -sk "$1" | cut -f1)" "$(df -Pk "$1" | awk "NR==2 {print \$4}")"'
+      - sh
+      - "{{ lagrange_up_from[5] }}"
+  register: lagrange_up_room
+  changed_when: false
+  check_mode: false
+
+- name: The copy fits beside the old data
+  ansible.builtin.assert:
+    that: lagrange_up_room.stdout.split()[1] | int > lagrange_up_room.stdout.split()[0] | int
+    fail_msg: >-
+      upgrading {{ lagrange_up_from[0] }}/{{ lagrange_up_from[1] }} copies {{ (lagrange_up_room.stdout.split()[0] | int / 1024) | round | int }}MB
+      and {{ lagrange_up_from[5] }} has {{ (lagrange_up_room.stdout.split()[1] | int / 1024) | round | int }}MB free; free the space
+      or drop the cluster, then converge again
+    quiet: true
+
+- name: The pinned major's cluster of this name, if there is one
+  ansible.builtin.shell:
+    cmd: >-
+      set -o pipefail;
+      pg_lsclusters -h | awk -v v={{ lagrange_pg_version }} -v n={{ lagrange_up_from[1] }} '$1 == v && $2 == n {print $6}'
+    executable: /bin/bash
+  register: lagrange_up_target_dir
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: The databases it holds
+  ansible.builtin.command:
+    argv: [sh, -c, "{{ lagrange_pg_dbdirs_sh }}", sh, "{{ lagrange_up_target_dir.stdout | trim }}"]
+  register: lagrange_up_target_dbs
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: lagrange_up_target_dir.stdout | trim | length > 0
+
+- name: The pinned major's cluster of this name holds no database, so the upgrade may replace it
+  ansible.builtin.assert:
+    that: >-
+      lagrange_up_target_dir.stdout | trim | length == 0
+      or (lagrange_up_target_dbs.rc == 0
+          and (lagrange_up_target_dbs.stdout_lines[0] | default('')).split() | length <= 3
+          and (lagrange_up_target_dbs.stdout_lines[1] | default('1')) | int == 0)
+    fail_msg: >-
+      {{ lagrange_pg_version }}/{{ lagrange_up_from[1] }} already holds databases, or they cannot be read
+      (base: {{ lagrange_up_target_dbs.stdout_lines[0] | default('') | trim or 'unreadable' }}), so
+      {{ lagrange_up_from[0] }}/{{ lagrange_up_from[1] }} is not upgraded over it and nothing moves; keep
+      the one you need, drop the other with `pg_dropcluster`, then converge again
+    quiet: true
+
+- name: The empty cluster of the pinned major makes way for the upgrade
+  ansible.builtin.command: pg_dropcluster --stop {{ lagrange_pg_version }} {{ lagrange_up_from[1] }}
+  when: lagrange_up_target_dir.stdout | trim | length > 0
+  changed_when: true
+
+- name: The older cluster is upgraded, the old one left intact
+  ansible.builtin.command: >-
+    pg_upgradecluster -v {{ lagrange_pg_version }} -m upgrade
+    {{ lagrange_up_from[0] }} {{ lagrange_up_from[1] }}
+  changed_when: true
+
+- name: The old cluster does not start with the machine
+  ansible.builtin.copy:
+    content: "manual\n"
+    dest: "{{ lagrange_pg_etc }}/{{ lagrange_up_from[0] }}/{{ lagrange_up_from[1] }}/start.conf"
+    mode: "0644"
+
+- name: Read-back, the upgraded cluster's data directory
+  ansible.builtin.shell:
+    cmd: >-
+      set -o pipefail;
+      pg_lsclusters -h | awk -v v={{ lagrange_pg_version }} -v n={{ lagrange_up_from[1] }} '$1 == v && $2 == n {print $6}'
+    executable: /bin/bash
+  register: lagrange_up_new_dir
+  changed_when: false
+  failed_when: false
+  when: not ansible_check_mode
+
+- name: Read-back, the databases the upgraded cluster holds
+  ansible.builtin.command:
+    argv: [sh, -c, "{{ lagrange_pg_dbdirs_sh }}", sh, "{{ lagrange_up_new_dir.stdout | trim }}"]
+  register: lagrange_up_new_dbs
+  changed_when: false
+  failed_when: false
+  when: not ansible_check_mode
+
+# Database directories are named by OID, which pg_upgrade keeps from PostgreSQL 15 on.
+- name: Read-back, every database of the older cluster is in the upgraded one
+  ansible.builtin.assert:
+    that: lagrange_up_missing | length == 0 and lagrange_up_new_dbs.rc == 0
+    fail_msg: >-
+      after pg_upgradecluster, {{ lagrange_pg_version }}/{{ lagrange_up_from[1] }} lacks the database
+      directories {{ lagrange_up_missing | join(', ') }} of {{ lagrange_up_from[0] }}/{{ lagrange_up_from[1] }}.
+      The old cluster is intact at {{ lagrange_up_from[5] }}; to serve from it again run
+      `pg_dropcluster --stop {{ lagrange_pg_version }} {{ lagrange_up_from[1] }}` and
+      `pg_ctlcluster {{ lagrange_up_from[0] }} {{ lagrange_up_from[1] }} start` after setting its port back
+    quiet: true
+  vars:
+    lagrange_up_missing: >-
+      {{ (lagrange_up_from_dbs.stdout_lines[0] | default('')).split()
+      | difference((lagrange_up_new_dbs.stdout_lines[0] | default('')).split()) }}
+  when: not ansible_check_mode

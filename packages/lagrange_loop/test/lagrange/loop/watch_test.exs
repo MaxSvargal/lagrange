@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-015 the watch starts one loop per approved change whose dependencies are archived
 defmodule Lagrange.Loop.WatchTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Store.Loop
 

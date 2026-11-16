@@ -58,13 +58,13 @@ defmodule LagrangeTestKitWeb.MixProject do
        path: "../lagrange_billing", env: Mix.env(), only: :test, optional: true},
       {:lagrange_storage,
        path: "../lagrange_storage", env: Mix.env(), only: :test, optional: true},
-      {:lagrange_web_kit,
-       path: "../lagrange_web_kit", env: Mix.env(), only: :test, optional: true},
       {:phoenix, "~> 1.8.7"},
       {:phoenix_live_view, "~> 1.2"},
       {:lazy_html, ">= 0.1.0"},
       {:gettext, "~> 1.0"},
       {:stream_data, "~> 1.0"},
+      {:ash_authentication_phoenix, "~> 2.0", only: :test},
+      {:assent, "~> 0.3.2", only: :test, override: true},
       {:phoenix_test, "~> 0.12", only: :test, runtime: false},
       {:phoenix_test_playwright, "~> 0.17", only: :test, runtime: false}
     ]

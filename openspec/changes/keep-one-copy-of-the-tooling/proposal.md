@@ -6,7 +6,7 @@ Depends on: `stop-the-gates-reporting-green` for `gatehouse.githooks --check`.
 
 ## What Changes
 
-- **Generic tasks move to the Gatehouse packages.** The `openspec.*` family, `verify.change` and `mutants.check` go to `gatehouse_openspec`. The `lint.*`, `docs.*`, `migrations.check` tasks and `merge_check`, `main_failures`, `migration_layers`, `platform_mechanics` go to `gatehouse`.
+- **Generic tasks move to the Gatehouse packages.** The `openspec.*` family and `verify.change` go to `gatehouse_openspec`. `mutants.check` does not move: `run-mutation-testing-on-demand-and-weekly` takes mutation out of every gate, and a product deletes its copy and runs `mix gatehouse.mutate` instead (amended 2026-11-14). The `lint.*`, `docs.*`, `migrations.check` tasks and `merge_check`, `main_failures`, `migration_layers`, `platform_mechanics` go to `gatehouse`.
 - **A product's `ops` holds data and product rules.** The 14 shared `lib` files split into generic code in Gatehouse and data read from the product. A gate reports Elixir in a product's `ops` that matches a framework file.
 - **Hooks come from one place.** `.githooks` copies and Axonn's hand-rolled hook and merge-driver install give way to `mix gatehouse.githooks`.
 - **A product's deploy extends the package's.** `host.deploy` takes hooks for Axonn's checkout and role converge, rather than a fork of the package's script. The gateway step is `encapsulate-the-sandbox-libraries`' `mix host.gateway`.

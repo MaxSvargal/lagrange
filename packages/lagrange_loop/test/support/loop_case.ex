@@ -18,9 +18,14 @@ defmodule Lagrange.Loop.Case do
   end
 
   # Every loop test reads a host profile path that holds no file, so a
-  # profile on the machine running the tests never reaches it.
+  # profile on the machine running the tests never reaches it. The verdict
+  # stream is the test's own, so a park never reaches the host's.
   setup %{tmp_dir: dir} do
-    LagrangeTestKit.Env.with_env(%{"LAGRANGE_LOOP_HOST" => Path.join(dir, "no_loop_host.exs")})
+    LagrangeTestKit.Env.with_env(%{
+      "LAGRANGE_LOOP_HOST" => Path.join(dir, "no_loop_host.exs"),
+      "LAGRANGE_VERDICTS" => Path.join([dir, "verdicts", "stream.jsonl"])
+    })
+
     {:ok, dir: dir}
   end
 
@@ -91,7 +96,24 @@ defmodule Lagrange.Loop.Case do
     File.write!(file, body)
   end
 
-  def git!(dir, args, env \\ []), do: Git.run!(dir, args, env: env)
+  def git!(dir, args, env \\ []), do: Git.run!(dir, explicit(dir) ++ args, env: env)
+
+  @doc "`Lagrange.Loop.Git.run/3` that also reaches a bare repository under `safe.bareRepository=explicit`."
+  def git(dir, args), do: Git.run(dir, explicit(dir) ++ args)
+
+  @doc "`Lagrange.Loop.Git.commit/2` through `git/2`."
+  def commit(dir, ref) do
+    case git(dir, ["rev-parse", "--verify", "-q", ref <> "^{commit}"]) do
+      {:ok, sha} -> sha
+      {:error, _} -> nil
+    end
+  end
+
+  defp explicit(dir) do
+    if File.regular?(Path.join(dir, "HEAD")) and File.dir?(Path.join(dir, "objects")),
+      do: ["--git-dir=."],
+      else: []
+  end
 
   @doc "Runs the loop with the scripted coder `steps` and the scripted check; `{result, script}`."
   def run_loop(root, changes, steps, opts \\ []) do

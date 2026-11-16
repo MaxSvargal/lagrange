@@ -1,0 +1,8 @@
+# Written by the loop_host role (deployment/FR-345); a hand edit is restored.
+[Unit]
+Description=Staging releases the loop host serves, capped below the loop's work
+
+[Slice]
+MemoryMax={{ lagrange_serve_memory_max }}
+CPUWeight={{ lagrange_serve_cpu_weight }}
+IOWeight={{ lagrange_serve_io_weight }}

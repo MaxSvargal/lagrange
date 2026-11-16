@@ -1,0 +1,72 @@
+# deployment/FR-371: the cluster `main` a package install creates on its own is dropped only
+# when this install made it (it was absent before the install), no named cluster is called
+# `main`, and it holds no database besides postgres, template0 and template1. When it may hold
+# data, the play stops instead of dropping it.
+- name: The cluster the package creates on its own
+  ansible.builtin.stat:
+    path: "{{ lagrange_pg_etc }}/{{ lagrange_pg_version }}/main/postgresql.conf"
+  register: lagrange_pg_main
+
+- name: Whether the default cluster is this install's own and no named cluster is called main
+  ansible.builtin.set_fact:
+    lagrange_pg_main_named: "{{ 'main' in (lagrange_db_clusters | map(attribute='name') | list) }}"
+    lagrange_pg_main_ours: >-
+      {{ (lagrange_pg_installed is changed) and lagrange_pg_main.stat.exists
+      and not (lagrange_pg_main_before.stat.exists | default(true)) }}
+
+- name: A default cluster the install did not make, and no row names, is kept
+  ansible.builtin.debug:
+    msg: >-
+      notice: {{ lagrange_pg_version }}/main is kept: it was there before this package install
+      and no named cluster is called main; when its data is not needed, drop it by hand with
+      `pg_dropcluster --stop {{ lagrange_pg_version }} main`
+  when:
+    - lagrange_pg_installed is changed
+    - lagrange_pg_main.stat.exists
+    - not lagrange_pg_main_ours | bool
+    - not lagrange_pg_main_named | bool
+
+- name: The install's own default cluster is read and dropped
+  when:
+    - lagrange_pg_main_ours | bool
+    - not lagrange_pg_main_named | bool
+  block:
+    - name: Its data directory
+      ansible.builtin.shell:
+        cmd: >-
+          set -o pipefail;
+          pg_lsclusters -h | awk -v v={{ lagrange_pg_version }} '$1 == v && $2 == "main" {print $6}'
+        executable: /bin/bash
+      register: lagrange_pg_main_dir
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: The databases it holds
+      ansible.builtin.command:
+        argv: [sh, -c, "{{ lagrange_pg_dbdirs_sh }}", sh, "{{ lagrange_pg_main_dir.stdout | trim }}"]
+      register: lagrange_pg_main_dbs
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      when: lagrange_pg_main_dir.stdout | trim | length > 0
+
+    - name: Refuse rather than drop a default cluster that may hold data
+      ansible.builtin.assert:
+        that:
+          - lagrange_pg_main_dbs.rc | default(1) == 0
+          - (lagrange_pg_main_dbs.stdout_lines[0] | default('')).split() | length <= 3
+          - (lagrange_pg_main_dbs.stdout_lines[1] | default('1')) | int == 0
+        fail_msg: >-
+          {{ lagrange_pg_version }}/main was made by this package install, but it holds databases
+          besides postgres, template0 and template1, a tablespace, or its data cannot be read
+          (base: {{ lagrange_pg_main_dbs.stdout_lines[0] | default('') | trim or 'unreadable' }};
+          {{ lagrange_pg_main_dbs.stderr | default('no data directory listed') }}), so it is not dropped.
+          Look at it with `pg_lsclusters` and `psql -p <port> -l`, then either drop it by hand with
+          `pg_dropcluster --stop {{ lagrange_pg_version }} main` or name it in the host declaration,
+          and converge again
+        quiet: true
+
+    - name: Drop the install's own default cluster, only the named ones are used
+      ansible.builtin.command: pg_dropcluster --stop {{ lagrange_pg_version }} main
+      changed_when: true

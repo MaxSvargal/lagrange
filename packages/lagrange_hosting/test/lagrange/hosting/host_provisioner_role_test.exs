@@ -8,6 +8,7 @@ defmodule Lagrange.Hosting.HostProvisionerRoleTest do
   alias Lagrange.Product.Names
   alias LagrangeHost.Playbook
 
+  @moduletag :local_play
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @role_defaults Path.expand(

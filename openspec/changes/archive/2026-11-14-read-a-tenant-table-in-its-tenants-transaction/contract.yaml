@@ -1,0 +1,27 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: platform/FR-249/S1
+    test: test/lagrange/tenant_read_transaction_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-249/S2
+    test: test/lagrange/tenant_read_transaction_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-249/S3
+    test: test/lagrange/tenant_read_transaction_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-249/S4
+    test: test/lagrange/tenant_read_transaction_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-249/S5
+    test: test/lagrange/tenant_read_transaction_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-249/S6
+    test: test/lagrange/tenant_read_transaction_test.exs
+    app: lagrange_kernel

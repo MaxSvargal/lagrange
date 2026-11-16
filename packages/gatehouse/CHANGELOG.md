@@ -2,6 +2,104 @@
 
 ## Unreleased
 
+- `mix gatehouse.passed GATE COMMIT` with no recorded pass names a `mix.exs`
+  alias of `GATE` that records no pass, by its line, and the step to append
+  (`testing/FR-1226`, `Gatehouse.AliasFinding`).
+- `priv/mix/gate_alias.exs` defines `Gatehouse.GateAlias.wrap/2`, which a
+  product's `mix.exs` uses to end its own gate alias with
+  `gatehouse.passed.record GATE`, so a green run records its pass
+  (`testing/FR-1227`). On a dirty tree that step says the steps passed and
+  nothing was recorded.
+- `mix gatehouse.githooks`, and so `mix gatehouse.install`, warns about a
+  `precommit` or `prepush` alias in `mix.exs` that records no pass and still
+  exits 0 (`testing/FR-1228`).
+- `Gatehouse.SourceRules.listed/3` and `files/2` in a checkout no longer
+  `stat` every listed path through the VM's one file server: a tracked entry
+  git does not report as modified is a regular file by its index mode, and
+  only links, modified and untracked paths are checked on disk. The listing
+  is the same, now sorted; one listing of a 9,607-file checkout went from
+  507 ms to 171 ms (MEASURED 2026-11-15, `docs/measurements/2026.md`).
+- The shipped `pre-commit` hook formats, checks and stages only the staged
+  files the project's formatter inputs match (`verification/FR-1290`): the
+  files `mix format` with no argument would format, by the root
+  `.formatter.exs` and its `subdirectories`. Every other staged file, in a
+  merge commit too, is committed as staged, without a refusal or a line of
+  output. `priv/githooks/format-inputs.exs` decides membership with
+  `elixir` alone, loading no Mix project, and a `.formatter.exs` it cannot
+  evaluate refuses the commit with `pre_commit.format_failed`. A tree with
+  no `.formatter.exs` has no inputs, so nothing is formatted there.
+- The shipped `pre-commit` hook (`verification/FR-1101`) runs `mix format
+  --no-compile`, so a commit never compiles the project or its path
+  dependencies. A file it cannot format because a formatter plugin is not
+  compiled is committed as it is and named.
+- `Gatehouse.Step` gains `npm`, the package directories whose
+  `node_modules` the step runs; a prepush preflight requires an unlocked
+  Playwright `package.json` only when a step of the run lists its directory
+  (`testing/FR-1236`).
+- `.gatehouse.exs` accepts `skills:`, read by `mix
+  gatehouse.openspec.skills` (`coding-loop/FR-380`).
+- `priv/mix/gate_slot.exs` moves a plain `mix precommit` to the loop host
+  (`testing/FR-1247`, `Gatehouse.GateSlot.Offload`). With `handback:
+  [host:, path:, remote:]` in `.gatehouse.exs`, a run that waited `tests:
+  [offload_wait:]` seconds (60) for a local slot, or that finds the
+  one-minute load above the cores, commits its working tree through a copy
+  of the index (no branch, index or stash entry changes), bundles it over
+  the newest commit the `remote:` mirror holds and pipes it to `ssh HOST
+  lagrange-lane-gate REPO` (`REPO` is `handback: [repo:]` or the last
+  segment of `path:`). The host's output streams and its status is the
+  command's; a pass is recorded as the tree's `precommit` verdict, so the
+  next local run reports it passed. A busy host (exit 75), one that does not
+  answer (255) or one that refuses prints one line and the run waits for
+  its local slot; each run asks once. `GATEHOUSE_LOCAL_ONLY=1` keeps every
+  run local.
+
+- `mix gatehouse.handback` hands the heavy tiers to a loop host
+  (`testing/FR-1210`, `testing/FR-1211`). With `handback: [host:, path:,
+  remote:, fast:]` in `.gatehouse.exs` the trial-merge worktree runs only
+  `fast:` (by default `mix gatehouse.run precommit --all --json`, which
+  takes no heavy-run slot) and prints the prepush steps left to the host;
+  `Gatehouse.Handback.Host` then checks the `remote:` mirror holds the
+  lane's head, runs `lagrange-prepush BRANCH SHA` and `lagrange-prepush
+  --wait SHORTSHA` over ssh and imports the pass through
+  `Gatehouse.PassImport`. The verdict is `ok` only when both halves
+  passed; an unreachable host, a refused start or a missing commit records
+  `pending-heavy` with the commands that finish the run. With no host the
+  hand-back runs the whole prepush gate locally, as before, and says so.
+
+- `mix gatehouse.review` (`verification/FR-906`) prints one report per
+  diff: each source of `review: [sources:]` in `.gatehouse.exs` runs on the
+  working tree against `--base`, and the report, Markdown or `--format
+  json`, holds its findings (`Gatehouse.Review.Finding`) and names each
+  source that did not run with its reason. A source implements
+  `Gatehouse.Review.Source`. The command exits 0 whatever it finds.
+  `Gatehouse.Review.Blast` names each file still calling a published
+  function the diff removes or changes the arity of.
+  `Gatehouse.Review.Affected` names each test `mix gatehouse.affected
+  --since BASE` selects, through `Gatehouse.Tests.Affected.since/2`, now
+  public. `Gatehouse.Review.Mutants` (`verification/FR-907`) names each
+  mutant of a changed clause no test killed, file by file within
+  `review: [mutant_budget:]` milliseconds (default 600000), and lists the
+  functions past the budget as unchecked. Each run appends yield rows to
+  `.git/gatehouse/review.tsv` (or `review: [yield:]`), a finding keyed by
+  rule, file and normalized line text (`verification/FR-908`), and
+  `mix gatehouse.review --yield` lists each rule's firings and acted-on
+  count, naming for removal a rule with 20 or more firings of which fewer
+  than half were acted on. `mix gatehouse.review.benchmark`
+  (`verification/FR-909`) replays each defect of a corpus TSV in a scratch
+  clone, prints per source the defects caught and the false alarms on clean
+  commits, and prints `warned` naming each defect the baseline caught that a
+  source now misses; `--write-baseline` records the catches.
+  `review: [judge: {cmd, env: [name]}]` (`verification/FR-910`) runs an
+  outside judge with only `PATH` and the named variables, the report and
+  diff as JSON on stdin; its findings join the report as comments, those
+  citing lines outside the diff and the blast callers are dropped and
+  counted, and a failing judge is listed as not run. Markdown shows 20 findings per
+  source and counts the rest. `Gatehouse.Mutation.Scope.changed/2` and
+  `clauses_in/2` are public.
+
+- `Gatehouse.Lessons` (`verification/FR-1013`): with `openspec/lessons.tsv`
+  committed, each failed gate step appends a scrubbed row to a journal in the
+  user cache directory that a checkout's worktrees share.
 - `priv/mix/gate_slot.exs` defines `Gatehouse.GateSlot` (`testing/FR-1181`):
   a project's `mix.exs` loads it before its dependencies compile and wraps
   a gate alias with `Gatehouse.GateSlot.alias(command, heavy: boolean)`, so

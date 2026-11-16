@@ -19,9 +19,10 @@ runner changes nothing a reviewer reads. You never push.
 3. Before a lane, run `mix gatehouse.disk prepush`; on status 75 wait
    and start nothing until it exits 0. Each lane: a new worktree and
    branch from the local base (`loop/CHANGE/lane-N`, N counting from 1
-   per change), made by `mix gatehouse.lane.new CHANGE-lane-N --base
+   per change), made only by `mix gatehouse.lane.new CHANGE-lane-N --base
    BASE --branch loop/CHANGE/lane-N`, which clones the build so the
-   lane compiles no dependency again; one sub-agent, the model the
+   lane compiles no dependency again, never a worktree made with git
+   directly; one sub-agent, the model the
    settings pin for the change's blast radius. Its prompt is fields,
    not instructions, in this order:
    - the skill invocation line, if the role has a skill;
@@ -39,15 +40,26 @@ runner changes nothing a reviewer reads. You never push.
      requirement ids if it writes specs.
    The rules (git, commits, gates, text, budget, hand-back format) live
    in `lagrange-lane-protocol`; do not restate them in the prompt.
+   A requirement about a gate run goes under `specs/gates/`, one about
+   determinism or isolation under `specs/test-isolation/`, and one about
+   the kit or its fixtures under `specs/test-kit/`, each with an id from
+   `mix gatehouse.openspec.id_next` for that capability.
 4. While lanes run, do proactive work and ask the operator product
    questions. Do not wait idle on a lane.
 
 ## Review a hand-back
 
+When a lane's agent ends, read its report first, whether its final
+message holds a hand-back or not: `mix gatehouse.lane.report PATH`
+(`--json` for a script). It is derived from git and the verdict record
+and holds the notes the lane wrote as it went, so a lane whose last call
+was refused lost nothing. The final message's hand-back is a summary of
+it. Never resume a lane to obtain its report; resume a lane only to send
+it findings or a task.
+
 Review and route each hand-back with the `lagrange-reviewer` skill: its
-deterministic checks first (committed work, trial merge and gates with
-`mix gatehouse.handback`, the verdict record, protected paths, task
-records, named apps), then the judgement against the specs, then its
+deterministic checks first (committed work, the verdict record,
+protected paths, task records, named apps), then the judgement against the specs, then its
 route table (`lagrange-reviewer`, "3. Route"): back to the same lane,
 one question to the person for an escalation item, or land.
 
@@ -57,12 +69,18 @@ green, every ticked task states its verify step and, for behaviour, its
 `Fault-injection:` and `Caught-by:` lines, and the change's ids are free
 of collisions (`mix gatehouse.openspec.ids`).
 
-Pass: land as `lagrange-reviewer/references/landing.md` says, step by
-step: the archive commit on the lane's branch, the rebase, the finish
+Pass: land it with its batch. When the batch is done or the queue idles, land every
+passed lane at once with `mix lagrange.land BRANCH... --name NAME`: one
+trial merge and one prepush for the batch, never one per lane. A lane
+that lands alone follows `lagrange-reviewer/references/landing.md` step
+by step: the archive commit on the lane's branch, the rebase, the finish
 gate, one merge commit naming the change, the verdict record entry and
 the review note marked `"driver": "lane"`. Then run the proactive pass
-and remove the worktree, then run `mix gatehouse.lanes.prune`
-to free the other finished ones. Never a plain merge of the lane branch.
+and remove the lane with `mix gatehouse.lane.done PATH` (it removes the
+worktree and branch only once the branch is on `origin/main`, names any
+uncommitted path it keeps, and never forces), then run
+`mix gatehouse.lanes.prune` to free the other finished ones. Never remove a
+worktree with git directly. Never a plain merge of the lane branch.
 
 Fail: send the findings back to the same lane (resume the same
 sub-agent so it keeps its context); spawn a fresh lane only when the

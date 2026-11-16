@@ -111,6 +111,33 @@ defmodule Gatehouse.SourceRulesTest do
       assert micros < 1_000_000
     end
 
+    @tag subject: "Gatehouse.SourceRules.listed/2/in-a-checkout"
+    test "listed/2 in a checkout keeps what is a regular file on disk, tracked or new, and not ignored" do
+      dir = outside_tmp("listed-git")
+
+      for rel <- ~w(lib/keep.ex lib/gone.ex lib/to_dir.ex lib/to_link.ex),
+          do: put(dir, rel, "x")
+
+      File.ln_s!("keep.ex", Path.join(dir, "lib/link.ex"))
+      File.ln_s!("lib", Path.join(dir, "dir_link.ex"))
+      git = fn args -> {_, 0} = System.cmd("git", args, cd: dir, stderr_to_stdout: true) end
+      git.(~w(init -q))
+      git.(~w(add -A))
+
+      # Changed on disk after staging: the index mode no longer tells.
+      File.rm!(Path.join(dir, "lib/gone.ex"))
+      File.rm!(Path.join(dir, "lib/to_dir.ex"))
+      put(dir, "lib/to_dir.ex/inner.txt", "")
+      File.rm!(Path.join(dir, "lib/to_link.ex"))
+      File.ln_s!("keep.ex", Path.join(dir, "lib/to_link.ex"))
+      put(dir, "lib/new.ex", "")
+      put(dir, "lib/ignored.ex", "")
+      put(dir, ".gitignore", "/lib/ignored.ex\n")
+
+      assert SourceRules.listed(dir, "**/*.ex") ==
+               ~w(lib/keep.ex lib/link.ex lib/new.ex lib/to_link.ex)
+    end
+
     @tag subject: "Gatehouse.SourceRules.listed/2/outside-a-checkout"
     test "listed/2 outside a checkout walks the tree with the same exclusions, not following a link" do
       dir = outside_tmp("listed")
@@ -247,7 +274,7 @@ defmodule Gatehouse.SourceRulesTest do
   end
 
   describe "test hygiene rows" do
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     @tag scenario: "testing/FR-053/S4"
     test "the ceiling only falls, and a count over its row is reported, not failed", %{
       tmp_dir: dir

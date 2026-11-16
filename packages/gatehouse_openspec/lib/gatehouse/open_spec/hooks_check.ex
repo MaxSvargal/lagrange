@@ -258,7 +258,14 @@ defmodule Gatehouse.OpenSpec.HooksCheck do
         env: Enum.map(env, fn {key, value} -> {~c"#{key}", ~c"#{value}"} end)
       ])
 
-    {:os_pid, pid} = Port.info(port, :os_pid)
+    # A hook that exits at once can close the port before it is asked for its pid; its
+    # exit status is then already in the mailbox and there is no tree left to kill.
+    pid =
+      case Port.info(port, :os_pid) do
+        {:os_pid, pid} -> pid
+        nil -> nil
+      end
+
     deadline = System.monotonic_time(:millisecond) + bound
 
     try do
@@ -290,6 +297,8 @@ defmodule Gatehouse.OpenSpec.HooksCheck do
       2000 -> :ok
     end
   end
+
+  defp kill_tree(nil), do: :ok
 
   defp kill_tree(root) do
     {out, _} = System.cmd("ps", ["-A", "-o", "pid=,ppid="])

@@ -1,0 +1,54 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-281/S1
+    test: test/lagrange/loop/unlanded_plan_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-281/S2
+    test: test/lagrange/loop/unlanded_plan_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-281/S3
+    test: test/lagrange/loop/unlanded_plan_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-282/S1
+    test: test/lagrange/loop/spend_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-282/S2
+    test: test/lagrange/loop/spend_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-283/S1
+    test: test/lagrange/loop/overflow_answer_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-284/S1
+    test: test/lagrange/loop/reviewer_turn_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-284/S2
+    test: test/lagrange/loop/reviewer_turn_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-285/S1
+    test: test/lagrange/loop/session_spend_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-286/S1
+    test: test/lagrange/loop/same_ask_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-286/S2
+    test: test/lagrange/loop/same_ask_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-287/S1
+    test: test/lagrange/loop/restart_session_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-288/S1
+    test: test/lagrange/loop/rehearse_once_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-289/S1
+    test: test/lagrange/loop/passing_start_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-290/S1
+    test: test/lagrange/loop/fork_point_test.exs
+    app: lagrange_loop

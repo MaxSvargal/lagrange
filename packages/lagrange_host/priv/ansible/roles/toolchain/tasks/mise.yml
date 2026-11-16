@@ -30,9 +30,16 @@
     - name: The apt index serves the current mise
       ansible.builtin.apt:
         update_cache: true
+      register: lagrange_mise_refresh
+      ignore_errors: true
       changed_when: false
       check_mode: false
       when: lagrange_mise_source is changed or lagrange_mise_before[0] | default('') != lagrange_mise_apt
+
+    - name: Warn, the package index of the mise source was not refreshed
+      ansible.builtin.debug:
+        msg: "WARNING: apt could not refresh its package index on {{ inventory_hostname }} and goes on with the index it has: {{ lagrange_mise_refresh.msg | default('') }}"
+      when: lagrange_mise_refresh is failed
 
     - name: The mise versions the repository serves
       ansible.builtin.command: apt-cache madison mise

@@ -1,0 +1,24 @@
+# Written by the loop_host role (deployment/FR-345); a hand edit is restored.
+{% set global = lagrange_serve_caddy_global | default({}) %}
+{% if global | length > 0 %}
+{
+{% if global.https_port is defined %}
+	https_port {{ global.https_port }}
+{% endif %}
+{% if global.http_port is defined %}
+	http_port {{ global.http_port }}
+{% endif %}
+{% if global.auto_https is defined %}
+	auto_https {{ global.auto_https }}
+{% endif %}
+{% if global.default_sni is defined %}
+	default_sni {{ global.default_sni }}
+{% endif %}
+{% if global.protocols is defined %}
+	servers {
+		protocols {{ global.protocols | join(' ') }}
+	}
+{% endif %}
+}
+{% endif %}
+import {{ lagrange_serve_sites }}/*.caddy

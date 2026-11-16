@@ -4,34 +4,23 @@ defmodule Gatehouse.FrictionTest do
 
   import Gatehouse.GitFixture
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @workspace Path.expand("../../../..", __DIR__)
   @shipped Path.expand("../../priv/githooks", __DIR__)
-  @hook ".githooks/commit-msg"
-  @patch "openspec/changes/count-every-refusal-an-agent-meets/patches/commit-msg-friction.patch"
+  @hook "packages/gatehouse/priv/githooks/commit-msg"
   @author ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
 
-  # Lagrange's commit-msg hook calls the shipped helper; until a person applies
-  # the change's patch to the read-only `.githooks/`, the fixture applies it to
-  # its own copy, so the test grades the hook as it will run.
   defp hooked_repo!(root) do
     repo!(root, %{"README" => "base\n"})
     git!(root, ["checkout", "-q", "-b", "lane"])
 
     hook = File.read!(Path.join(@workspace, @hook))
-    put!(root, @hook, hook)
+    assert hook =~ "friction-record", "#{@hook} records no refusal"
 
-    unless hook =~ "friction-record" do
-      patch = Path.join(@workspace, @patch)
-      assert File.regular?(patch), "neither #{@hook} nor #{@patch} records a refusal"
-      git!(root, ["apply", "--include=#{@hook}", patch])
-    end
-
-    File.chmod!(Path.join(root, @hook), 0o755)
     File.mkdir_p!(Path.join(root, "packages/gatehouse/priv"))
     {:ok, _} = File.cp_r(@shipped, Path.join(root, "packages/gatehouse/priv/githooks"))
-    git!(root, ["config", "core.hooksPath", ".githooks"])
+    git!(root, ["config", "core.hooksPath", "packages/gatehouse/priv/githooks"])
     root
   end
 

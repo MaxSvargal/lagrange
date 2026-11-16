@@ -30,6 +30,10 @@
     lagrange_sysctl_dropins: ["60-{{ lagrange_product }}-memory.conf"]
   tags: [swap_and_oom]
 
+- name: The swap bounds fit in the host's swap, before the machine's drop-ins are written
+  ansible.builtin.import_tasks: swap_bounds.yml
+  tags: [swap_and_oom]
+
 - name: What the machine's memory drop-ins hold now, read once
   ansible.builtin.command:
     argv: "{{ ['sh', '-c', lagrange_files_read, 'sh'] + (['/etc/tmpfiles.d/' ~ lagrange_product ~ '-zswap.conf', '/etc/systemd/system/system.slice.d/10-memory.conf'] + (lagrange_confinement_machine_dropin_dirs | map('regex_replace', '^', '/etc/systemd/system/') | list) + (lagrange_confinement_machine_oom_dropins | map(attribute='dest') | map('regex_replace', '^', '/etc/systemd/system/') | list) + (lagrange_pg_clusters | map(attribute='name') | map('regex_replace', '^', '/etc/systemd/system/postgresql@' ~ lagrange_pg_version ~ '-') | map('regex_replace', '$', '.service.d/10-memory.conf') | list)) }}"

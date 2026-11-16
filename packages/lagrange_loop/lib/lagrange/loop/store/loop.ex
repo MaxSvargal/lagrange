@@ -17,6 +17,12 @@ defmodule Lagrange.Loop.Store.Loop do
     create :start do
       description("Records a loop over a line of changes.")
       accept([:repo_root, :changes, :base, :worktree, :kind, :commit, :locks, :owner])
+      validate(Lagrange.Loop.Store.OutsideRehearsal)
+    end
+
+    destroy :destroy do
+      description("Removes a loop a rehearsal left behind (`coding-loop/FR-379`).")
+      primary?(true)
     end
 
     update :place do

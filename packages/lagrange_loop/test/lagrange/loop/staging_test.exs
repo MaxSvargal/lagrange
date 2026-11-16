@@ -1,5 +1,10 @@
 # protects: coding-loop/FR-045 the watch deploys a stable base to staging and records it as a ref and a tag
 # protects: coding-loop/FR-046 a failed staging deploy rolls back when the new release serves and holds staging deploys only
+# protects: coding-loop/FR-309 the staging deploy runs the product's command
+# protects: coding-loop/FR-398 the staging deploy builds and installs a release
+# protects: coding-loop/FR-399 a failed build or install holds staging without a rollback
+# protects: coding-loop/FR-400 the release setting refuses what cannot deploy
+# protects: coding-loop/FR-320 the staging gate prepares its scratch worktree and records no verdict for a run that graded nothing
 defmodule Lagrange.Loop.StagingTest do
   use Lagrange.Loop.Case, async: false
 
@@ -100,17 +105,69 @@ defmodule Lagrange.Loop.StagingTest do
   defp tag(root, name), do: git!(root, ["tag", "-l", "--format=%(contents)", name])
   defp today, do: Calendar.strftime(later(31), "%Y-%m-%d")
 
-  # A grader that reports the commit it ran on and answers `passed`.
+  # A grader that reports the commit it ran on and answers `passed`; a red
+  # answer names a failing step, as a gate run that graded the tree does.
   defp grader(passed) do
     test = self()
 
     fn dir ->
       send(test, {:graded, git!(dir, ["rev-parse", "HEAD"])})
-      %{passed: passed, findings: []}
+
+      if passed,
+        do: %{passed: true, failing: [], findings: []},
+        else: %{
+          passed: false,
+          failing: ["format"],
+          findings: [%{step: "format", message: "lib/a.ex is not formatted"}]
+        }
     end
   end
 
+  # A `mix gatehouse.run` stand-in: in a checkout without `deps/` it fails
+  # before any step as mix does, else it passes one step.
+  @gate_script """
+  #!/bin/sh
+  if [ ! -d deps ]; then
+    echo 'Unchecked dependencies for environment test:'
+    echo '* jason (Hex package)'
+    echo '  the dependency is not available, run "mix deps.get"'
+    exit 1
+  fi
+  echo '{"name":"format","status":"ok","findings":[]}'
+  """
+
+  defp mix_gate(dir) do
+    path = Path.join(dir, "gate.sh")
+    File.write!(path, @gate_script)
+    File.chmod!(path, 0o755)
+    test = self()
+
+    fn scratch ->
+      send(test, {:graded, git!(scratch, ["rev-parse", "HEAD"])})
+      Lagrange.Loop.Gate.check(scratch, "prepush", "main", command: [path])
+    end
+  end
+
+  # The scripted host, where `mix deps.get` also fills `deps/` as mix does.
+  defp fetching(answers) do
+    run = host(answers)
+
+    fn argv, dir, env ->
+      if argv == ["mix", "deps.get"], do: File.mkdir_p!(Path.join(dir, "deps"))
+      run.(argv, dir, env)
+    end
+  end
+
+  defp prepared(runs, dir),
+    do:
+      for(
+        {["mix" | args], ^dir, env} <- runs,
+        {"MIX_ENV", "test"} in env,
+        do: Enum.join(args, " ")
+      )
+
   describe "a stable base" do
+    @tag scenario: "coding-loop/FR-045/S1"
     test "coding-loop/FR-045/S1 a quiet green base deploys and is recorded as the ref and a tag",
          %{dir: dir} do
       root = product!(dir, "[host: :staging, quiet_minutes: 30]")
@@ -134,6 +191,72 @@ defmodule Lagrange.Loop.StagingTest do
       assert message =~ "called by: runner"
     end
 
+    @tag scenario: "coding-loop/FR-045/S6"
+    test "coding-loop/FR-045/S6 a deploy out of turn skips the quiet window and names its caller",
+         %{dir: dir} do
+      root = product!(dir, "[host: :staging, quiet_minutes: 30]")
+      h = head(root)
+      landed!(root, h)
+      green!(root, h)
+
+      assert {:waiting, _} = staging_tick(root, @deployed, now: later(10)).staging
+      assert ran() == []
+
+      assert {:deployed, %{commit: ^h}} =
+               Staging.call(root, "orchestrator", now: later(10), cmd: host(@deployed))
+
+      assert [{["--host", "staging", "--json"], _dir}] = deploys(ran())
+      assert_received {:worktree, ^h, []}
+      assert ref(root) == h
+      message = tag(root, "staging-#{today()}-1")
+      assert message =~ "called by: orchestrator"
+      assert message =~ "digest: #{@digest}"
+      assert loop!(root, ["log", "--staging"]) =~ ~r/staging_deployed .*by=orchestrator/
+    end
+
+    @tag scenario: "coding-loop/FR-045/S6"
+    test "coding-loop/FR-045/S6 the rest of the rule still holds out of turn", %{dir: dir} do
+      root = product!(dir, "[host: :staging, quiet_minutes: 30]")
+      h = head(root)
+      landed!(root, h)
+
+      # not graded green: the head is graded in a scratch worktree, red here
+      assert {:waiting, reason} =
+               Staging.call(root, "orchestrator",
+                 now: later(10),
+                 cmd: host(@deployed),
+                 grade: grader(false)
+               )
+
+      assert reason =~ "prepush"
+      assert deploys(ran()) == []
+      assert ref(root) == nil
+    end
+
+    @tag scenario: "coding-loop/FR-045/S7"
+    test "coding-loop/FR-045/S7 out of turn under a hold is refused naming the hold",
+         %{dir: dir} do
+      root = product!(dir, "[host: :staging, quiet_minutes: 30]")
+      h = head(root)
+      landed!(root, h)
+      green!(root, h)
+      Staging.pause(root, "person", "someone is testing")
+
+      assert {:waiting, reason} =
+               Staging.call(root, "orchestrator", now: later(31), cmd: host(@deployed))
+
+      assert reason =~ "hold staging"
+      assert deploys(ran()) == []
+      assert ref(root) == nil
+
+      assert_raise Mix.Error, ~r/hold staging/, fn ->
+        loop!(root, ["deploy", "--staging", "--by", "orchestrator"])
+      end
+
+      assert deploys(ran()) == []
+    end
+
+    @tag scenario: "coding-loop/FR-045/S2"
     test "coding-loop/FR-045/S2 a landing inside the quiet window waits for the window",
          %{dir: dir} do
       root = product!(dir, "[host: :staging, quiet_minutes: 30]")
@@ -149,6 +272,7 @@ defmodule Lagrange.Loop.StagingTest do
       assert length(deploys(ran())) == 1
     end
 
+    @tag scenario: "coding-loop/FR-045/S3"
     test "coding-loop/FR-045/S3 nothing new since the last deploy deploys nothing", %{dir: dir} do
       root = product!(dir, "[host: :staging]")
       h = head(root)
@@ -160,6 +284,7 @@ defmodule Lagrange.Loop.StagingTest do
       assert deploys(ran()) == []
     end
 
+    @tag scenario: "coding-loop/FR-045/S4"
     test "coding-loop/FR-045/S4 a head not graded on prepush is graded in a scratch worktree first",
          %{dir: dir} do
       root = product!(dir, "[host: :staging]")
@@ -177,6 +302,7 @@ defmodule Lagrange.Loop.StagingTest do
       refute_received {:graded, _}
     end
 
+    @tag scenario: "coding-loop/FR-045/S4"
     test "coding-loop/FR-045/S4 a green prepush in the scratch worktree deploys and is recorded",
          %{dir: dir} do
       root = product!(dir, "[host: :staging]")
@@ -189,6 +315,68 @@ defmodule Lagrange.Loop.StagingTest do
       assert tag(root, "staging-#{today()}-1") =~ "landed: fixture"
     end
 
+    test "coding-loop/FR-320/S1 a fresh scratch worktree is prepared before prepush grades it",
+         %{dir: dir} do
+      root = product!(dir, "[host: :staging]")
+      h = head(root)
+      scratch = Path.join(Path.dirname(root), "worktrees/staging")
+      refute File.exists?(scratch)
+
+      assert {:deployed, %{commit: ^h}} =
+               staging_tick(root, [], cmd: fetching(@deployed), grade: mix_gate(dir)).staging
+
+      assert_received {:graded, ^h}
+      assert ["deps.get", "compile", "gatehouse.githooks"] = prepared(ran(), scratch)
+      assert Gatehouse.Verdicts.fetch(root, tree(root, h), "prepush")["status"] == "ok"
+    end
+
+    test "coding-loop/FR-320/S2 a failed preparation records no verdict and is retried after a backoff",
+         %{dir: dir} do
+      root = product!(dir, "[host: :staging, quiet_minutes: 0]")
+      h = head(root)
+      now = DateTime.utc_now()
+      unfetchable = [{["mix", "deps.get"], {"** (Mix) could not reach hex.pm\n", 1}}]
+
+      assert {:waiting, reason} =
+               staging_tick(root, unfetchable, now: now, grade: grader(true)).staging
+
+      assert reason =~ "preparing the scratch worktree"
+      assert reason =~ "mix deps.get"
+      assert reason =~ "could not reach hex.pm"
+      refute_received {:graded, _}
+      assert Gatehouse.Verdicts.fetch(root, tree(root, h), "prepush") == nil
+      assert length(for {["mix", "deps.get"], _, _} <- ran(), do: 1) == 1
+      assert Staging.held(root) == nil
+      assert staging_items(root) == []
+
+      assert {:waiting, reason} =
+               staging_tick(root, unfetchable, now: DateTime.add(now, 60), grade: grader(true)).staging
+
+      assert reason =~ "next try"
+      assert ran() == []
+
+      assert {:deployed, %{commit: ^h}} =
+               staging_tick(root, @deployed, now: DateTime.add(now, 6 * 60), grade: grader(true)).staging
+
+      assert_received {:graded, ^h}
+      assert Gatehouse.Verdicts.fetch(root, tree(root, h), "prepush")["status"] == "ok"
+    end
+
+    test "coding-loop/FR-320/S3 a gate run that ends before any step records no verdict",
+         %{dir: dir} do
+      root = product!(dir, "[host: :staging]")
+      h = head(root)
+
+      assert {:waiting, reason} = staging_tick(root, [], grade: mix_gate(dir)).staging
+
+      assert_received {:graded, ^h}
+      assert reason =~ "before any step"
+      assert reason =~ "the dependency is not available"
+      assert Gatehouse.Verdicts.fetch(root, tree(root, h), "prepush") == nil
+      assert deploys(ran()) == []
+    end
+
+    @tag scenario: "coding-loop/FR-045/S5"
     test "coding-loop/FR-045/S5 with no staging host nothing deploys", %{dir: dir} do
       root = repo!(dir, %{"draft" => unplanned()})
       h = head(root)
@@ -198,6 +386,36 @@ defmodule Lagrange.Loop.StagingTest do
       assert staging_tick(root, @deployed).staging == :off
       assert ran() == []
       assert git!(root, ["tag", "-l", "staging-*"]) == ""
+    end
+
+    test "coding-loop/FR-309/S1 the product's command deploys from a clean worktree at the head",
+         %{dir: dir} do
+      root = product!(dir, ~s([host: "dev", deploy: ["sh", "scripts/staging-deploy.sh"]]))
+      h = head(root)
+      landed!(root, h)
+      green!(root, h)
+
+      assert {:deployed, %{commit: ^h}} = staging_tick(root, []).staging
+
+      runs = ran()
+      assert deploys(runs) == []
+      assert [{dir, env}] = for({["sh", "scripts/staging-deploy.sh"], d, e} <- runs, do: {d, e})
+      assert {"GATEHOUSE_ACTOR", "runner"} in env
+      assert git!(dir, ["rev-parse", "HEAD"]) == h
+      assert Lagrange.Loop.Git.changed(dir) == []
+      assert ref(root) == h
+      assert tag(root, "staging-#{today()}-1") =~ "digest: none"
+    end
+
+    test "the product command's last line `digest VALUE` names the digest", %{dir: dir} do
+      root = product!(dir, ~s([host: "dev", deploy: ["sh", "deploy.sh"]]))
+      h = head(root)
+      landed!(root, h)
+      green!(root, h)
+
+      out = "digest early\nbuilt\ndigest #{@digest}\n"
+      assert {:deployed, _} = staging_tick(root, [{["sh", "deploy.sh"], {out, 0}}]).staging
+      assert tag(root, "staging-#{today()}-1") =~ "digest: #{@digest}\n"
     end
 
     test "a second deploy on the same day is tagged 2 and names only its own landings",
@@ -290,6 +508,7 @@ defmodule Lagrange.Loop.StagingTest do
   end
 
   describe "a failed deploy" do
+    @tag scenario: "coding-loop/FR-046/S1"
     test "coding-loop/FR-046/S1 a failed smoke rolls back, holds staging only and asks the orchestrator",
          %{dir: dir} do
       marker = Path.join(dir, "on_wait_ran")
@@ -351,6 +570,7 @@ defmodule Lagrange.Loop.StagingTest do
       assert length(staging_items(root)) == 1
     end
 
+    @tag scenario: "coding-loop/FR-046/S2"
     test "coding-loop/FR-046/S2 a failed cutover does not roll back and holds until resume",
          %{dir: dir} do
       root = product!(dir, "[host: :staging]")
@@ -376,6 +596,7 @@ defmodule Lagrange.Loop.StagingTest do
       assert deploys(ran()) == []
     end
 
+    @tag scenario: "coding-loop/FR-046/S2"
     test "coding-loop/FR-046/S2 exit 3 after the cutover rolls back", %{dir: dir} do
       root = product!(dir, "[host: :staging]")
       h = head(root)
@@ -389,6 +610,7 @@ defmodule Lagrange.Loop.StagingTest do
       assert ref(root) == nil
     end
 
+    @tag scenario: "coding-loop/FR-046/S3"
     test "coding-loop/FR-046/S3 the orchestrator lifts the hold and the next watch deploys",
          %{dir: dir} do
       root = product!(dir, ~s([host: :staging, smoke: ["exit 1"]]))
@@ -409,6 +631,142 @@ defmodule Lagrange.Loop.StagingTest do
       assert {:deployed, %{commit: ^h}} = staging_tick(root, []).staging
       assert length(deploys(ran())) == 1
       assert ref(root) == h
+    end
+
+    test "coding-loop/FR-309/S2 a failing product command holds staging without rollback",
+         %{dir: dir} do
+      root = product!(dir, ~s([host: "dev", deploy: ["sh", "scripts/staging-deploy.sh"]]))
+      h = head(root)
+      landed!(root, h)
+      green!(root, h)
+
+      decision =
+        staging_tick(root, [{["sh", "scripts/staging-deploy.sh"], {"probe failed\n", 1}}])
+
+      runs = ran()
+      assert deploys(runs) == []
+      assert rollbacks(runs) == []
+      assert {:failed, %{step: "deploy"}} = decision.staging
+      assert ref(root) == nil
+      assert Staging.held(root) =~ "staging"
+      assert [item] = staging_items(root)
+      assert item.data["command"] == "sh scripts/staging-deploy.sh"
+      assert item.data["output"] =~ "probe failed"
+      assert item.data["rollback"] == nil
+    end
+
+    @release ~s([host: "dev", release: [row: "app", dir: "_build/prod/rel/app", env: [{"MIX_ENV", "prod"}]]])
+    @serve ["sudo", "-n", "/usr/local/sbin/lagrange-serve", "app"]
+
+    defp serves(runs),
+      do:
+        for(
+          {[_, _, _, _, _] = argv, d, _} <- runs,
+          List.starts_with?(argv, @serve),
+          do: {argv, d}
+        )
+
+    defp releasing(root) do
+      h = head(root)
+      landed!(root, h)
+      green!(root, h)
+      h
+    end
+
+    test "coding-loop/FR-398/S1 the loop builds and installs the release without a product script",
+         %{dir: dir} do
+      root = product!(dir, @release)
+      h = releasing(root)
+
+      assert {:deployed, %{commit: ^h}} = staging_tick(root, []).staging
+
+      runs = ran()
+      assert deploys(runs) == []
+
+      assert [{["mix", "release", "--overwrite"], wt, env}] =
+               Enum.filter(runs, &match?({["mix", "release" | _], _, _}, &1))
+
+      assert {"MIX_ENV", "prod"} in env
+      assert {"GATEHOUSE_ACTOR", "runner"} in env
+      assert git!(wt, ["rev-parse", "HEAD"]) == h
+      assert [{argv, _}] = serves(runs)
+      assert List.last(argv) == Path.join(wt, "_build/prod/rel/app")
+      assert ref(root) == h
+      assert tag(root, "staging-#{today()}-1") =~ "digest: #{h}
+"
+    end
+
+    test "coding-loop/FR-398/S2 a custom build argv replaces the default", %{dir: dir} do
+      config =
+        ~s([host: "dev", release: [row: "app", dir: "rel", build: ["mix", "do", "deps.get", "+", "release"]]])
+
+      root = product!(dir, config)
+      releasing(root)
+
+      assert {:deployed, _} = staging_tick(root, []).staging
+      runs = ran()
+      assert Enum.any?(runs, &match?({["mix", "do", "deps.get", "+", "release"], _, _}, &1))
+      refute Enum.any?(runs, &match?({["mix", "release", "--overwrite"], _, _}, &1))
+    end
+
+    test "coding-loop/FR-399/S1 a failing build never installs", %{dir: dir} do
+      root = product!(dir, @release)
+      releasing(root)
+
+      assert {:failed, %{step: "build"}} =
+               staging_tick(root, [{["mix", "release"], {"compile error\n", 1}}]).staging
+
+      runs = ran()
+      assert serves(runs) == []
+      assert rollbacks(runs) == []
+      assert ref(root) == nil
+      assert Staging.held(root) =~ "staging"
+      assert [item] = staging_items(root)
+      assert item.data["output"] =~ "compile error"
+    end
+
+    test "coding-loop/FR-399/S2 a failing install holds without a rollback", %{dir: dir} do
+      root = product!(dir, @release)
+      releasing(root)
+
+      assert {:failed, %{step: "serve"}} =
+               staging_tick(root, [{@serve, {"probe failed\n", 1}}]).staging
+
+      runs = ran()
+      assert length(serves(runs)) == 1
+      assert rollbacks(runs) == []
+      assert deploys(runs) == []
+      assert ref(root) == nil
+      assert Staging.held(root) =~ "staging"
+    end
+
+    test "coding-loop/FR-400/S1 release and deploy together are refused" do
+      assert_raise ArgumentError, ~r/release.*deploy|deploy.*release/, fn ->
+        Lagrange.Loop.Config.validate(
+          staging: [release: [row: "app", dir: "rel"], deploy: ["true"]]
+        )
+      end
+    end
+
+    test "coding-loop/FR-400/S2 a release setting that cannot deploy is refused" do
+      for bad <- [
+            [row: "app", dir: "../rel"],
+            [row: "app", dir: "/abs/rel"],
+            [row: "app"],
+            [dir: "rel"],
+            [row: "App", dir: "rel"],
+            [row: "app", dir: "rel", build: []],
+            [row: "app", dir: "rel", env: ["MIX_ENV=prod"]]
+          ] do
+        assert_raise ArgumentError, ~r/release/, fn ->
+          Lagrange.Loop.Config.validate(staging: [release: bad])
+        end
+      end
+
+      assert Lagrange.Loop.Config.validate(staging: [release: [row: "app", dir: "rel"]])[
+               :staging
+             ][:release][:build] ==
+               ["mix", "release", "--overwrite"]
     end
 
     test "pause --staging holds staging deploys, named by its setter", %{dir: dir} do

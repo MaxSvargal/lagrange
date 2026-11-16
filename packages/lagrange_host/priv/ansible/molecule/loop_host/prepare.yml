@@ -69,3 +69,19 @@
           git init -q --bare --initial-branch=main /srv/git/demo.git
           git push -q /srv/git/demo.git main
       changed_when: true
+
+    # deployment/FR-400: a site the host owner wrote by hand, which no converge may prune
+    - name: The site directory Caddy imports
+      ansible.builtin.file:
+        path: /etc/caddy/serve
+        state: directory
+        mode: "0755"
+
+    - name: A hand-made site with no header from the role
+      ansible.builtin.copy:
+        dest: /etc/caddy/serve/hand-made.caddy
+        mode: "0644"
+        content: |
+          http://hand-made.localhost:8089 {
+          	respond "hand-made"
+          }

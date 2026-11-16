@@ -1,0 +1,19 @@
+# Written by the loop_host role (deployment/FR-345, deployment/FR-404); a hand edit is restored.
+{{ lagrange_serve.domain }} {
+	header X-Robots-Tag noindex
+	@lagrange_enter path /_lagrange/enter/{{ lagrange_serve_values['enter_link'] }}
+	handle @lagrange_enter {
+		header Set-Cookie "__Host-lagrange_enter={{ lagrange_serve_values['enter_cookie'] }}; Path=/; Max-Age=2592000; Secure; HttpOnly; SameSite=Lax"
+		redir * / 302
+	}
+	@lagrange_entered header_regexp Cookie (^|;\s*)__Host-lagrange_enter={{ lagrange_serve_values['enter_cookie'] }}(;|$)
+	handle @lagrange_entered {
+		reverse_proxy 127.0.0.1:{{ lagrange_serve.port }}
+	}
+	handle {
+		basic_auth {
+			{{ lagrange_serve_name }} {{ lagrange_serve_values['basic_auth.hash'] }}
+		}
+		reverse_proxy 127.0.0.1:{{ lagrange_serve.port }}
+	}
+}

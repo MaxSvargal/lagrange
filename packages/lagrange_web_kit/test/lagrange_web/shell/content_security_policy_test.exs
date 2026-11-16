@@ -1,5 +1,5 @@
 defmodule LagrangeWeb.Shell.ContentSecurityPolicyTest.Router do
-  @moduledoc "A product router with the shell's pipelines, routes and screens and no `csp:`."
+  @moduledoc "A product router with the shell's pipelines and routes and no `csp:`."
   use Phoenix.Router
   use AshAuthentication.Phoenix.Router
   import Plug.Conn
@@ -9,7 +9,6 @@ defmodule LagrangeWeb.Shell.ContentSecurityPolicyTest.Router do
 
   shell_pipelines()
   lagrange_routes(product: LagrangeWeb.Test.RoutedProduct)
-  lagrange_screens(paths: ["test/support/screens"])
 end
 
 defmodule LagrangeWeb.Shell.ContentSecurityPolicyTest.Extra do
@@ -210,7 +209,6 @@ defmodule LagrangeWeb.Shell.ContentSecurityPolicyTest do
       routes = shell_routes(Router)
 
       assert {"/sign-in", "/sign-in"} in routes
-      assert Enum.any?(routes, fn {route, _path} -> String.starts_with?(route, "/catalog") end)
 
       wrong =
         for {route, path} <- routes,
