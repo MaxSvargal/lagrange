@@ -18,5 +18,6 @@
 
 ## 2. Gates and the pass
 
-- [ ] 2.1 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate run-one-steward-pass-in-shadow --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic}
+- [x] 2.1 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate run-one-steward-pass-in-shadow --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic}
+  Evidence: on dev1, `mix precommit` green on tree 2ab1b448b742 (head 80ec2db44); `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate --strict` exit 0.
 - [ ] 2.2 After 2.1 lands and staging runs it, run one shadow pass on the staging loop host as the steward's account with the host's policy (`mix lagrange.loop steward --dry-run`), and record under this task the records, the escalations it would make and the model's usage, `MEASURED <date>`. This record stands for task 3.2 of `steward-the-loop-host-by-a-written-policy`. Verify: the records are pasted here and the steward's state file and the inbox on the host are unchanged. {no-behavior: a measurement}
