@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-270 a product's archive steps run on the archived tree before the archive commit
 defmodule Lagrange.Loop.FinishArchiveStepsTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Test.ScriptedAgent
 

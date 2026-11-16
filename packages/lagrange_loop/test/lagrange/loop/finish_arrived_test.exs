@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-269 a change whose every task was ticked before the run is archived and landed without a coder
 defmodule Lagrange.Loop.FinishArrivedTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Test.ScriptedAgent
 
