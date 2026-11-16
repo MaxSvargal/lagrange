@@ -16,7 +16,9 @@ defmodule Lagrange.Loop.Config do
   how often and how soon the watch starts a stalled change again once its
   base moved (`coding-loop/FR-476`). `lanes:`, `plan:` and
   `budget: [weekly_tokens:, reserve:]` are the machine budgets a host
-  profile may replace on its host (`coding-loop/FR-140`). `orchestrator:`
+  profile may replace on its host (`coding-loop/FR-140`). `load_per_core:`
+  (default 2.0, `nil` for off) is the one-minute load per core over which a
+  new coder turn waits (`coding-loop/FR-412`). `orchestrator:`
   holds `brief_bytes:` (default 8192), the cap of the brief's body, and
   `presence_minutes:` (default 30), the window of its presence line
   (`coding-loop/FR-196`), and `handoff: [on_compaction:, context_tokens:,
@@ -82,6 +84,7 @@ defmodule Lagrange.Loop.Config do
     forbidden_env: [],
     tools: [],
     lanes: nil,
+    load_per_core: 2.0,
     plan: nil,
     budget: [],
     tier: :delegated_cli,
@@ -150,6 +153,7 @@ defmodule Lagrange.Loop.Config do
     section
     |> Keyword.put(:models, models)
     |> Keyword.put(:lanes, lanes!(section[:lanes]))
+    |> Keyword.put(:load_per_core, load_per_core!(section[:load_per_core]))
     |> Keyword.update!(:budget, &budget_setting!/1)
     |> Keyword.update!(:skills, &Keyword.merge(@skills, &1))
     |> Keyword.update!(:finish, &Keyword.merge([shape: [], critical: []], &1))
@@ -439,6 +443,16 @@ defmodule Lagrange.Loop.Config do
       raise(
         ArgumentError,
         "loop: [lanes:] is the machine's limit of turns at once, a positive integer: #{inspect(other)}"
+      )
+
+  defp load_per_core!(nil), do: nil
+  defp load_per_core!(x) when is_number(x) and x > 0, do: x
+
+  defp load_per_core!(other),
+    do:
+      raise(
+        ArgumentError,
+        "loop: [load_per_core:] is the load per core over which a new turn waits, a positive number or nil: #{inspect(other)}"
       )
 
   defp budget_setting!(budget) do
