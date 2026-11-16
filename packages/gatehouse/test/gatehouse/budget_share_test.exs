@@ -87,6 +87,7 @@ defmodule Gatehouse.BudgetShareTest do
 
   # guards: a sibling far below its weighted share keeps only what it uses,
   # or dev1's tunnel.slice of weight 10000 at 0.004 cores owes the run nothing
+  @tag scenario: "testing/FR-1312/S5"
   test "a sibling that uses less than its weighted share gives the rest away",
        %{tmp_dir: root} do
     {before, now} =
