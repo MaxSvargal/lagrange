@@ -25,7 +25,12 @@
 
 ## 2. The gates
 
-- [ ] 2.1 Write `testing/FR-1232/S1` to `S3` first in `packages/gatehouse/test/gatehouse/reap_temp_worktrees_test.exs` over a fixture checkout and a temporary `TMPDIR`; S1 is red on the base. Then add the reaper of design D4, removing through the gc removal of `coding-loop/FR-352`, and call it from `Gatehouse.Handback` and `gate-worker.sh`. Verify S1 to S3. Oracle: reaping by name alone, without the pid check, fails S2.
+- [x] 2.1 Write `testing/FR-1232/S1` to `S3` first in `packages/gatehouse/test/gatehouse/reap_temp_worktrees_test.exs` over a fixture checkout and a temporary `TMPDIR`; S1 is red on the base. Then add the reaper of design D4, removing through the gc removal of `coding-loop/FR-352`, and call it from `Gatehouse.Handback` and `gate-worker.sh`. Verify S1 to S3. Oracle: reaping by name alone, without the pid check, fails S2.
+  Verify: `cd packages/gatehouse && mix test test/gatehouse/reap_temp_worktrees_test.exs test/gatehouse/handback_test.exs` (5 and 9 passed); the removal moved to `Gatehouse.WorktreeRemoval`, which `Lagrange.Loop.Gc` also calls (17 gc tests passed).
+  Fault-injection: packages/gatehouse/lib/gatehouse/handback/reap.ex -- a trial reaped by name alone, with no check that its pid is alive
+  Caught-by: packages/gatehouse/test/gatehouse/reap_temp_worktrees_test.exs -- "a trial whose process lives stays when another hand-back starts" (S2)
+  Fault-injection: packages/gatehouse/lib/gatehouse/handback/reap.ex -- a shadow reaped whatever its age
+  Caught-by: packages/gatehouse/test/gatehouse/reap_temp_worktrees_test.exs -- "an orphan shadow of 3 days goes when the gate worker starts" (S3, the fresh shadow must stay)
 
 ## 3. The host
 

@@ -43,8 +43,14 @@ defmodule Gatehouse.Handback do
   left to the host. Every exit writes the lane's report (`Report`).
   """
   @spec run(Path.t(), keyword()) :: {:ok, Verdicts.verdict()} | {:error, String.t()}
-  def run(root, opts \\ []),
-    do: Report.around(root, fn -> hand_back(root, opts[:base] || Base.ref(root), opts) end)
+  def run(root, opts \\ []) do
+    Report.around(root, fn ->
+      if Application.get_env(:gatehouse, :reap_worktrees, true),
+        do: Gatehouse.Handback.Reap.run(root)
+
+      hand_back(root, opts[:base] || Base.ref(root), opts)
+    end)
+  end
 
   defp hand_back(root, base, opts) do
     with :ok <- clean(root),
