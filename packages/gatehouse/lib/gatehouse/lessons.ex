@@ -79,7 +79,7 @@ defmodule Gatehouse.Lessons do
         |> Enum.uniq_by(&elem(&1, 0))
         |> Enum.reject(fn {sig, _} -> MapSet.member?(seen, head <> "\t" <> sig) end)
 
-      rows = for {sig, r} <- fresh, do: line(at, sig, "gate", ceil(r.seconds / 60))
+      rows = for {sig, r} <- fresh, do: line(at, sig, "gate", minutes(r.seconds))
       marks = for {sig, _} <- fresh, do: head <> "\t" <> sig <> "\n"
       write(path, rows) == :ok and write(seen_path, marks)
     end
@@ -224,6 +224,10 @@ defmodule Gatehouse.Lessons do
       :error -> 0
     end
   end
+
+  # A failed step's seconds rounded up to a minute: a step that ran costs at
+  # least one, also when it ended inside the millisecond its clock counts in.
+  defp minutes(seconds), do: max(ceil(seconds / 60), 1)
 
   @doc "Appends `lines` to `path`, making its directory; a failed write is printed."
   @spec write(Path.t(), [String.t()]) :: :ok

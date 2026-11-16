@@ -37,9 +37,11 @@ defmodule Ops.Gates.SourceRules.Core do
       only_in(
         "no_root_walk",
         ["packages/gatehouse*/lib/**/*.ex", "ops/lib/**/*.ex"],
-        re(~r/Path\.wildcard\([^\n]*"\*\*|"\*\*[^"\n]*"\)\s*\|>\s*Path\.wildcard\(/),
+        re(
+          ~r/(?:Path|RawFile)\.wildcard\([^\n]*"\*\*|"\*\*[^"\n]*"\)\s*\|>\s*(?:Gatehouse\.)?(?:Path|RawFile)\.wildcard\(/
+        ),
         seam("no_root_walk"),
-        "walks every directory under a root with Path.wildcard, following its symlinks; " <>
+        "walks every directory under a root with a wildcard, following its symlinks; " <>
           "list through Gatehouse.SourceRules.files/2 or listed/2 (`verification/FR-903`)",
         exact: true
       )

@@ -60,6 +60,31 @@ defmodule Lagrange.Loop.Steward.Audit do
     :ok
   end
 
+  @doc """
+  Appends the decision-log row of a shadow pass's `record`
+  (`coding-loop/FR-497`, design D4); a shadow writes no stream row. A log
+  it cannot write is `{:error, reason}`, so the records still print.
+  """
+  @spec shadow(map(), map()) :: :ok | {:error, String.t()}
+  def shadow(ctx, record) do
+    why =
+      if record.entry,
+        do: "trigger #{record.trigger}; policy entry #{record.entry}; #{record.why}",
+        else: record.why
+
+    append_log(ctx.log, [
+      DateTime.to_iso8601(ctx.now),
+      "steward",
+      ctx.repo,
+      "shadow #{record.action}: #{record.outcome}",
+      why,
+      "shadow: true; nothing ran; command: #{record.command}; #{@mark}",
+      "nothing ran"
+    ])
+  rescue
+    error in File.Error -> {:error, Exception.message(error)}
+  end
+
   defp append_log(path, columns) do
     File.mkdir_p!(Path.dirname(path))
     if not File.exists?(path), do: File.write!(path, Enum.join(@header, "\t") <> "\n")

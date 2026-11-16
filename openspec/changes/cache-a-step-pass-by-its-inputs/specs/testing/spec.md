@@ -2,7 +2,7 @@
 
 ### Requirement: `testing/FR-1186` - a step's pass is reused on the content of the paths it reads
 
-A gate step that declares `paths:` SHALL have a content key: a hash over the sorted relative paths and contents of the tracked and untracked files its globs match, the step's name, its `inputs` string (`nil` gives no key), and the build of its check. When such a step passes or warns, its key SHALL be recorded in the pass store under the repository's git common directory, with the warning text if there is one. A run in any worktree of the repository SHALL report the step as passed earlier, keeping that warning, when its key has a recorded entry and the worktree ledger of `verification/FR-069` does not already skip it. A failure, an `:environment` end and an interrupted run SHALL record no key. `--all` SHALL neither read nor skip on a key.
+A gate step that declares `paths:` SHALL have a content key: a hash over the sorted relative paths and contents of the tracked and untracked files its globs match and of `.gatehouse.exs` and the `tests:` globals, the step's name, its `inputs` string (`nil` gives no key), and the build of its check. When such a step passes or warns, its key SHALL be recorded in the pass store under the repository's git common directory, with the warning text if there is one. A run in any worktree of the repository SHALL report the step as passed earlier, keeping that warning, when its key has a recorded entry and the worktree ledger of `verification/FR-069` does not already skip it. A failure, an `:environment` end and an interrupted run SHALL record no key. `--all` SHALL neither read nor skip on a key.
 
 #### Scenario: a land tree reuses a lane's pass {#testing/FR-1186/S1}
 - **GIVEN** two worktrees of one fixture repository, and a step with `paths: ["docs/**/*.md"]` that passed in the first
@@ -23,6 +23,11 @@ A gate step that declares `paths:` SHALL have a content key: a hash over the sor
 - **GIVEN** a step with `paths:` that fails
 - **WHEN** the gate runs twice on the same files, then once with `--all` after the step is fixed
 - **THEN** the step runs all three times and the store holds no key for it
+
+#### Scenario: a precommit reuses a key {#testing/FR-1186/S5}
+- **GIVEN** a lane whose diff against the base reaches a step with `paths: ["docs/**/*.md"]`, and a key recorded for the current `docs/` contents
+- **WHEN** a commit changes only `lib/` and `mix precommit` runs
+- **THEN** the step is reported as passed earlier on its inputs and its check does not run, and a precommit that runs it records its key
 
 ### Requirement: `testing/FR-1187` - a full run that contradicts a recorded key drops it
 

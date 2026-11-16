@@ -76,7 +76,7 @@ defmodule Gatehouse.Mutation.Runner do
       Enum.reduce_while(groups, {:ok, %{}}, fn {app, app_tests}, {:ok, kept} ->
         env = base_env(root, app, work, opts)
 
-        case baseline(root, app, app_tests, env, baseline_timeout(opts), work, log) do
+        case baseline(root, app, app_tests, env, baseline_timeout(opts), log) do
           {:ok, []} -> {:cont, {:ok, kept}}
           {:ok, tests} -> {:cont, {:ok, Map.put(kept, app, tests)}}
           {:red, why} -> {:halt, {:red, why}}
@@ -102,8 +102,8 @@ defmodule Gatehouse.Mutation.Runner do
 
   defp baseline_timeout(opts), do: opts[:baseline_timeout] || @baseline_timeout
 
-  defp baseline(root, app, tests, env, timeout, work, log) do
-    case exec(root, app, tests, env, timeout, work, nil) do
+  defp baseline(root, app, tests, env, timeout, log) do
+    case mix_test(root, app, tests, env, timeout) do
       {:exit, 0, _out} ->
         {:ok, tests}
 
@@ -115,7 +115,7 @@ defmodule Gatehouse.Mutation.Runner do
             {:red, "#{app} exited #{status}, log #{log}"}
 
           flaky ->
-            case exec(root, app, flaky, env, timeout, work, nil) do
+            case mix_test(root, app, flaky, env, timeout) do
               {:exit, 0, _out} ->
                 IO.puts(
                   :stderr,
@@ -164,7 +164,7 @@ defmodule Gatehouse.Mutation.Runner do
     File.mkdir_p!(Path.join(dir, "tmp"))
 
     Enum.reduce_while(groups, %{mutant | outcome: :survived}, fn {app, app_tests}, acc ->
-      case exec(root, app, app_tests, env.(app), timeout, dir, 1) do
+      case mix_test(root, app, app_tests, env.(app), timeout, 1) do
         {:exit, 0, _out} ->
           {:cont, acc}
 
@@ -248,7 +248,14 @@ defmodule Gatehouse.Mutation.Runner do
     if File.dir?(deps) and not File.dir?(Path.join([root, app, "deps"])), do: deps, else: false
   end
 
-  defp exec(root, app, tests, env, timeout, _dir, max_failures) do
+  @doc """
+  Runs `mix test` over `tests` (repository paths) in `app` with `env`, in
+  its own process group, and ends the group when `timeout` ms pass: TERM,
+  then KILL after a grace. `env` must set `MUTATION_PIDFILE` to a path the
+  wrapper may write. Returns `{:exit, status, output}` or `{:timeout, output}`.
+  Shared with `Gatehouse.Tests.ReachReplay`.
+  """
+  def mix_test(root, app, tests, env, timeout, max_failures \\ nil) do
     mix = System.find_executable("mix") || raise "mix is not on PATH"
     files = if app == "", do: tests, else: Enum.map(tests, &Path.relative_to(&1, app))
     pidfile = env |> List.keyfind("MUTATION_PIDFILE", 0) |> elem(1)

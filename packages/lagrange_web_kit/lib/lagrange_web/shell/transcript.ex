@@ -454,9 +454,12 @@ defmodule LagrangeWeb.Shell.Transcript do
         :latest,
         Wording.run_sentence(List.last(events).kind, List.last(events).payload, assigns[:panes])
       )
+      |> assign(:notice, Panes.notice(assigns[:panes], List.last(events)))
 
     ~H"""
+    {@notice}
     <p
+      :if={!@notice}
       data-part="transcript-progress"
       class={"min-w-0 break-words #{Type.at(:annotation)} text-muted-foreground"}
     >
@@ -465,8 +468,8 @@ defmodule LagrangeWeb.Shell.Transcript do
     """
   end
 
-  # A group of calls, open by default. The header says the count only; each
-  # call keeps its own disclosure.
+  # A group of calls, open while they run and closed once settled. The header
+  # says the count only; each call keeps its own disclosure.
   def transcript_row(%{event: %{kind: :tool_group, events: events}} = assigns) do
     assigns =
       assigns
@@ -483,6 +486,7 @@ defmodule LagrangeWeb.Shell.Transcript do
         id={"studio-transcript-tools-#{@event.run_id}-#{@event.seq}-fold"}
         class="ax-arrive group/tools block min-w-0"
         data-collapsible="tool-group"
+        phx-hook=".ToolGroupFold"
         open
       >
         <Collapsible.collapsible_trigger
@@ -520,6 +524,10 @@ defmodule LagrangeWeb.Shell.Transcript do
         </Collapsible.collapsible_content>
       </Collapsible.collapsible>
     </div>
+    <script :type={Phoenix.LiveView.ColocatedHook} name=".ToolGroupFold">
+      import hook from "@/js/studio/transcript/tool_group_fold.js";
+      export default hook;
+    </script>
     """
   end
 
@@ -531,8 +539,12 @@ defmodule LagrangeWeb.Shell.Transcript do
       |> assign(:cause, Presenter.cause(assigns.event))
       |> assign_new(:panes, fn -> nil end)
 
+    assigns = assign(assigns, :notice, Panes.notice(assigns.panes, assigns.event))
+
     ~H"""
+    {@notice}
     <p
+      :if={!@notice}
       data-part="transcript-progress"
       class={"min-w-0 break-words #{Type.at(:annotation)} text-muted-foreground"}
     >

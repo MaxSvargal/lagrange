@@ -1,0 +1,140 @@
+# The checkout the steward's service names as its WorkingDirectory (`coding-loop/FR-366`, design D3):
+# the steward's own clone of the mirror, owned by the steward, kept on the branch by each converge,
+# with its dependencies fetched and compiled as the steward. Every command runs as the steward.
+- name: Whether the mirror holds the steward's branch
+  ansible.builtin.command:
+    argv: "{{ [lagrange_loop_as, '-n', lagrange_steward_account, 'git', '--git-dir=' ~ lagrange_steward_mirror, 'rev-parse', '--verify', '--quiet', 'refs/heads/' ~ lagrange_steward_branch] }}"
+  register: lagrange_steward_mirror_head
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: A mirror without the branch leaves the steward without a checkout, named
+  ansible.builtin.debug:
+    msg: >-
+      warning: the mirror {{ lagrange_steward_mirror }} holds no branch {{ lagrange_steward_branch }},
+      so the steward's checkout {{ lagrange_steward_checkout }} is not made and its pass cannot start
+  when: lagrange_steward_mirror_head.rc != 0
+
+- name: A missing checkout is cloned from the mirror, as the steward
+  ansible.builtin.command:
+    argv: "{{ [lagrange_loop_as, '-n', lagrange_steward_account, 'git', 'clone', '--quiet', '--branch', lagrange_steward_branch, lagrange_steward_mirror, lagrange_steward_checkout] }}"
+    creates: "{{ lagrange_steward_checkout }}/.git"
+  when: lagrange_steward_mirror_head.rc == 0
+
+- name: Whether the steward's checkout exists
+  ansible.builtin.stat:
+    path: "{{ lagrange_steward_checkout }}/.git"
+    get_checksum: false
+  register: lagrange_steward_git
+
+# A fast-forward only: a commit the steward made and the mirror lacks is kept and named, never reset away.
+- name: A clean checkout is fetched and kept on the mirror's branch, as the steward
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_steward_account }}"
+      - sh
+      - -c
+      - |
+        path=$1; branch=$2
+        cd "$path" || exit 0
+        err=$(git fetch --quiet origin 2>&1) || { echo "warn: the fetch from the mirror failed: $(printf '%s' "$err" | tail -n 1)"; exit 0; }
+        [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "warn: the checkout's worktree is dirty"; exit 0; }
+        want=$(git rev-parse --quiet --verify "refs/remotes/origin/$branch^{commit}") || { echo "warn: the mirror holds no branch $branch"; exit 0; }
+        on=$(git symbolic-ref -q --short HEAD || true)
+        [ "$on" = "$branch" ] && [ "$(git rev-parse HEAD)" = "$want" ] && exit 0
+        if git rev-parse --quiet --verify "refs/heads/$branch" >/dev/null; then
+          git merge-base --is-ancestor "refs/heads/$branch" "$want" || { echo "warn: the checkout's $branch holds commits the mirror's lacks"; exit 0; }
+          err=$(git checkout --quiet "$branch" 2>&1 && git merge --quiet --ff-only "$want" 2>&1) || { echo "warn: the checkout did not move onto the mirror's $branch: $(printf '%s' "$err" | tail -n 1)"; exit 0; }
+        else
+          err=$(git checkout --quiet -b "$branch" "$want" 2>&1) || { echo "warn: the checkout did not move onto the mirror's $branch: $(printf '%s' "$err" | tail -n 1)"; exit 0; }
+        fi
+        echo moved
+      - sh
+      - "{{ lagrange_steward_checkout }}"
+      - "{{ lagrange_steward_branch }}"
+  register: lagrange_steward_moved
+  changed_when: lagrange_steward_moved.stdout | trim == 'moved'
+  failed_when: false
+  when: lagrange_steward_git.stat.exists
+
+- name: A steward's checkout that stays where it is is named
+  ansible.builtin.debug:
+    msg: >-
+      warning: the steward's checkout {{ lagrange_steward_checkout }} stays where it is;
+      {{ lagrange_steward_moved.stdout | trim | regex_replace('^warn: ', '') }}
+  when:
+    - lagrange_steward_moved is not skipped
+    - "lagrange_steward_moved.stdout | trim is match('warn: ')"
+
+- name: What the steward's setup last ran against, and what the checkout holds now
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_steward_account }}"
+      - sh
+      - -c
+      - |
+        repo=$1; stamp=$2
+        printf '%s %s\n' "$(sha256sum < "$repo/mix.lock")" "$(git -C "$repo" rev-parse HEAD 2>/dev/null || echo none)"
+        cat "$stamp" 2>/dev/null || true
+      - sh
+      - "{{ lagrange_steward_checkout }}"
+      - "{{ lagrange_steward_stamp }}"
+  register: lagrange_steward_state
+  changed_when: false
+  check_mode: false
+  when: lagrange_steward_git.stat.exists
+
+# A failed setup is recorded, not raised: no stamp is written, so the next converge runs it again.
+- name: Dependencies are fetched and compiled as the steward when mix.lock or the checkout's commit changed
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_steward_account }}"
+      - sh
+      - -c
+      - cd "$1" && mix local.hex --force --if-missing && mix local.rebar --force --if-missing && mix deps.get && mix compile
+      - sh
+      - "{{ lagrange_steward_checkout }}"
+  register: lagrange_steward_setup
+  when:
+    - lagrange_steward_git.stat.exists
+    - (lagrange_steward_state.stdout_lines[0] | default('')) != (lagrange_steward_state.stdout_lines[1] | default(''))
+  changed_when: true
+  failed_when: false
+
+- name: A steward's setup that failed is named with the end of its output
+  ansible.builtin.debug:
+    msg: >-
+      warning: the setup of the steward's checkout {{ lagrange_steward_checkout }} failed
+      with status {{ lagrange_steward_setup.rc }} and left no stamp, so the next converge runs it again:
+      {{ (((lagrange_steward_setup.stderr_lines | default([])) + (lagrange_steward_setup.stdout_lines | default([]))) | select | list)[-5:] | join(' | ') }}
+  when:
+    - lagrange_steward_setup is not skipped
+    - lagrange_steward_setup.rc != 0
+
+# The dependencies step may rewrite the lock file, so the stamp is read from what the checkout holds after it.
+- name: The stamp records what the steward's setup ran against
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_steward_account }}"
+      - sh
+      - -c
+      - |
+        repo=$1; stamp=$2
+        mkdir -p "$(dirname "$stamp")"
+        printf '%s %s\n' "$(sha256sum < "$repo/mix.lock")" "$(git -C "$repo" rev-parse HEAD 2>/dev/null || echo none)" > "$stamp"
+      - sh
+      - "{{ lagrange_steward_checkout }}"
+      - "{{ lagrange_steward_stamp }}"
+  when:
+    - lagrange_steward_setup is not skipped
+    - lagrange_steward_setup.rc == 0
+  changed_when: true

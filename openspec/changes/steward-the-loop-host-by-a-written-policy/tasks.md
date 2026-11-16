@@ -15,7 +15,11 @@
 - [x] 1.3 After 1.2, add the `lagrange-steward` account, sudoers lines and unit to the `loop_host` role (design D3), with no production key. Verify the role's Molecule scenario and `mix host.converge --check` on staging. {no-behavior: role configuration graded by its scenario}
   Verify: `cd packages/lagrange_host && mix test test/loop_host_steward_test.exs --include local_play` (3 tests; `coding-loop/FR-366/S2` over the rendered `steward.yml`). The role has no Molecule scenario; the local play is its scenario. `mix host.converge --check` on staging is a host run, not done in this lane; the steward is off until the inventory sets `lagrange_steward_enabled`.
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/tasks/steward.yml -- the environment check did not compare against `lagrange_production_hosts`
-  Caught-by: packages/lagrange_host/test/loop_host_steward_test.exs:74 -- "an environment naming a production host is refused"
+  Caught-by: packages/lagrange_host/test/loop_host_steward_test.exs:131 -- "an environment naming a production host is refused"
+- [x] 1.4 After 1.3, prepare the checkout the steward's service names as its WorkingDirectory (design D3): the role clones the host's Lagrange mirror at main into `lagrange_steward_checkout` as the steward, keeps it on main by a fast-forward each converge, fetches and compiles its dependencies as the steward only when mix.lock or HEAD changed (a failed setup is named and leaves no stamp), and gives the pass the loop's database as the steward's own peer-authenticated login role with row access. On dev1 on 2026-11-16 the first timer pass failed with status=200/CHDIR. {no-behavior: role configuration graded by its local play}
+  Verify: `cd packages/lagrange_host && mix test test/loop_host_steward_test.exs --include local_play` (8 tests; the 5 new ones were red on the base, where no task made the checkout and the environment named no database). The database role and grants run only with `lagrange_steward_create_account` and are not exercised by the local play.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/tasks/steward_checkout.yml -- the setup ran on every converge, not only when mix.lock or HEAD changed
+  Caught-by: packages/lagrange_host/test/loop_host_steward_test.exs:156 -- "the checkout the service's WorkingDirectory names is a clone of the mirror's main, compiled once, and a second converge changes nothing"
 
 ## 2. Budget, kill switch, digest
 

@@ -1,7 +1,8 @@
 defmodule Gatehouse.Planner do
   @moduledoc """
   Decides, from the changed paths, whether a scoped step runs and with which
-  arguments: `:skip`, or `{:run, argv}`. The project names its planner under
+  arguments: `:skip`, `{:run, argv}`, or `{:warn, text}` from a step's own
+  `plan:` (`gates/FR-006`). The project names its planner under
   `planner:` in `.gatehouse.exs`; `Gatehouse.Planner.Whole` runs every step
   whole.
   """
@@ -9,17 +10,22 @@ defmodule Gatehouse.Planner do
 
   @callback plan(scope :: String.t(), changed :: [Path.t()]) :: :skip | {:run, [String.t()]}
 
-  @doc "Whether `step` is scoped by the diff: it declares `paths:` or a `scope:`."
-  def scoped?(%Gatehouse.Step{paths: paths, scope: scope}), do: is_list(paths) or is_binary(scope)
+  @doc "Whether `step` is scoped by the diff: it declares `plan:`, `paths:` or a `scope:`."
+  def scoped?(%Gatehouse.Step{plan: plan, paths: paths, scope: scope}),
+    do: is_function(plan, 1) or is_list(paths) or is_binary(scope)
 
   @doc """
-  `:skip` or `{:run, argv}` for `step` on the `changed` paths: a step with
-  `paths:` runs, whole, when a changed path matches one of its globs; a step
-  with a `scope:` asks `planner`; any other step runs whole.
+  `:skip`, `{:run, argv}` or `{:warn, text}` for `step` on the `changed`
+  paths: a step with `plan:` answers itself; a step with `paths:` runs,
+  whole, when a changed path matches one of its globs; a step with a
+  `scope:` asks `planner`; any other step runs whole.
   """
   @spec plan(Gatehouse.Step.t(), [Path.t()], (String.t(), [Path.t()] ->
                                                 :skip | {:run, [String.t()]})) ::
-          :skip | {:run, [String.t()]}
+          :skip | {:run, [String.t()]} | {:warn, String.t()}
+  def plan(%Gatehouse.Step{plan: plan}, changed, _planner) when is_function(plan, 1),
+    do: plan.(changed)
+
   def plan(%Gatehouse.Step{paths: paths}, changed, _planner) when is_list(paths) do
     regex = Gatehouse.Glob.to_regex(paths)
     if Enum.any?(changed, &Regex.match?(regex, &1)), do: {:run, []}, else: :skip

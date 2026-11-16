@@ -178,8 +178,9 @@ CLI is signed in with.
 
 ## Reuse record
 
-- `Lagrange.Engine.Mcp`, the MCP protocol as one pure function, for
-  `mix lagrange.loop mcp`; the loop's tools are declared as engine tools.
+- `Lagrange.Engine.Mcp`'s conventions for `mix lagrange.loop mcp`: a
+  tool's failure is an `isError` result, never a JSON-RPC error. The
+  server is `Lagrange.Loop.Mcp`, one tool per command.
 - `Lagrange.ModelAccess.Backend.Refusal` with `:rate_limit`, `:quota` and
   `retry_after_ms`, already the shape of a provider's refusal.
 - Not `concurrent_run_cap` for the turn limit: it is a per-tenant column

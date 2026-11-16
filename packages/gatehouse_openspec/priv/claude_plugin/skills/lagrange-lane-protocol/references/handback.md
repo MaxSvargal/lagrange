@@ -29,6 +29,14 @@ each: `mix gatehouse.lane.note KIND "TEXT"`, KIND `decision`,
 summary of the report, not its only copy, so a refused last call loses
 nothing. `mix gatehouse.handback` writes the report on every exit.
 
+## The push
+
+The last command of a lane is `mix gatehouse.lane.push`. It is the push
+the orchestrator requests: it pushes `HEAD` to your `lane/NAME` branch on
+`server` once the tree is clean and `mix precommit` is green for it, and
+prints the hand-back block with the pushed head. Use that head in the
+final message. It is the only push a lane makes.
+
 ## Hand-back, field by field
 
 - **Head**: the full sha of your last commit and the branch. Check it

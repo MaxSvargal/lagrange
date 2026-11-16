@@ -104,7 +104,7 @@ defmodule Gatehouse.HeavyRun.Queue do
       "path" => path,
       "cwd" => File.cwd!(),
       "root" => opts[:root],
-      "env" => env_names(),
+      "env" => Runner.env_names(),
       "after" => opts[:after],
       "branch" => opts[:branch],
       "sha" => opts[:sha],
@@ -248,6 +248,7 @@ defmodule Gatehouse.HeavyRun.Queue do
   def runner(path) do
     queue = Path.dirname(path)
     id = Path.basename(path, ".json")
+    Runner.adopt_env(Tickets.read(queue, id))
     System.put_env("GATEHOUSE_HEAVY_PORT", Integer.to_string(Tickets.port_of(queue)))
 
     if Tickets.locked(queue, fn -> claim(queue, id) end) == :ok,
@@ -389,10 +390,6 @@ defmodule Gatehouse.HeavyRun.Queue do
     tickets
     |> queued()
     |> Enum.find(&(states[&1["after"]] not in ["queued", "running"]))
-  end
-
-  defp env_names do
-    for {name, _} <- System.get_env(), name =~ ~r/\A[A-Za-z_][A-Za-z0-9_]*\z/, do: name
   end
 
   defp now_ms, do: System.monotonic_time(:millisecond)

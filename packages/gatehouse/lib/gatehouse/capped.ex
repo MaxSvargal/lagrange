@@ -14,7 +14,12 @@ defmodule Gatehouse.Capped do
   `fun.()` in a process capped at `cap` bytes of heap: `{:ok, value, peak}`,
   `{:killed, peak}` when the cap stopped it, or `{:exit, reason}`. `peak` is
   the most memory the process and those sharing its group leader held at
-  once, sampled; 0 without `sample: true`.
+  once, sampled every #{@sample_ms} ms; 0 without `sample: true` or for a
+  process that ended before its first sample.
+
+  A sample walks every process of the node, so it runs in a sampler of its
+  own: the end of `fun` is answered at once, never after a walk that a busy
+  node slows down. `held:` replaces the walk, for a test.
   """
   def run(fun, cap, opts \\ []) do
     sample? = Keyword.get(opts, :sample, false)
@@ -33,25 +38,27 @@ defmodule Gatehouse.Capped do
         [:monitor, max_heap_size: %{size: words, kill: true, error_logger: false}]
       )
 
-    if sample?, do: Process.send_after(self(), {:sample, ref}, @sample_ms)
+    sampler = if sample?, do: sampler(parent, ref, leader, Keyword.get(opts, :held, &held/1))
+    result = await(pid, ref, 0, nil)
 
-    result = await(pid, ref, leader, sample?, 0, nil)
-    if sample?, do: Process.exit(leader, :kill)
+    if sample? do
+      Process.exit(sampler, :kill)
+      Process.exit(leader, :kill)
+    end
+
     result
   end
 
-  defp await(pid, ref, leader, sample?, peak, value) do
+  defp await(pid, ref, peak, value) do
     receive do
       {^pid, :value, value} ->
-        await(pid, ref, leader, sample?, peak, {:value, value})
+        await(pid, ref, peak, {:value, value})
 
-      {:sample, ^ref} ->
-        Process.send_after(self(), {:sample, ref}, @sample_ms)
-        await(pid, ref, leader, sample?, max(peak, held(leader)), value)
+      {:peak, ^ref, bytes} ->
+        await(pid, ref, max(peak, bytes), value)
 
       {:DOWN, ^ref, :process, ^pid, reason} ->
-        flush(ref)
-        peak = if sample?, do: max(peak, held(leader)), else: peak
+        peak = flush(ref, peak)
 
         case {value, reason} do
           {{:value, value}, :normal} -> {:ok, value, peak}
@@ -61,18 +68,30 @@ defmodule Gatehouse.Capped do
     end
   end
 
-  defp flush(ref) do
+  defp flush(ref, peak) do
     receive do
-      {:sample, ^ref} -> flush(ref)
+      {:peak, ^ref, bytes} -> flush(ref, max(peak, bytes))
     after
-      0 -> :ok
+      0 -> peak
     end
+  end
+
+  defp sampler(parent, ref, leader, held) do
+    spawn(fn -> sample(parent, ref, leader, held) end)
+  end
+
+  defp sample(parent, ref, leader, held) do
+    receive do
+    after
+      @sample_ms -> send(parent, {:peak, ref, held.(leader)})
+    end
+
+    sample(parent, ref, leader, held)
   end
 
   defp held(leader) do
     for pid <- Process.list(),
-        {:group_leader, ^leader} <- [Process.info(pid, :group_leader)],
-        {:memory, bytes} <- [Process.info(pid, :memory)],
+        [group_leader: ^leader, memory: bytes] <- [Process.info(pid, [:group_leader, :memory])],
         reduce: 0,
         do: (sum -> sum + bytes)
   end

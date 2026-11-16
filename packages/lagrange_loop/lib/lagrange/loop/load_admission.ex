@@ -1,0 +1,95 @@
+defmodule Lagrange.Loop.LoadAdmission do
+  @moduledoc """
+  Whether a new coder turn may start on a machine that runs turns already
+  (`coding-loop/FR-412`): not while the one-minute load is over
+  `load_per_core` times the cores, half that while a proof runs
+  (`coding-loop/FR-413`). With no turn running, or every machine slot
+  taken, it does not ask. The wait is the hold `load:<turns dir>`, which
+  status shows with the load and the bound and which lifts once the load
+  falls.
+  """
+  @moduledoc tier: :internal
+
+  require Ash.Query
+
+  alias Lagrange.Loop.{HostProfile, TurnSlots}
+  alias Lagrange.Loop.Store.Hold
+
+  @prefix "load:"
+  @refresh_s 60
+
+  @doc """
+  Whether a turn may take a slot of `machine` (`{dir, lanes}` or `nil`)
+  under `per_core` (`nil` for no check), reading the load with `reader`
+  (default `HostProfile.reading/0`).
+  """
+  @spec admit?({Path.t(), pos_integer() | nil} | nil, number() | nil, (-> map()) | nil) ::
+          boolean()
+  def admit?(nil, _per_core, _reader), do: true
+  def admit?(_machine, nil, _reader), do: true
+
+  def admit?({dir, lanes}, per_core, reader) do
+    running = TurnSlots.count(dir)
+
+    if running == 0 or (lanes != nil and running >= lanes) do
+      true
+    else
+      reading = (reader || (&HostProfile.reading/0)).()
+      bound = per_core * reading.cores / if(reading.proof, do: 2, else: 1)
+
+      if reading.load > bound do
+        hold(dir, "waiting: load #{figure(reading.load)} over #{figure(bound)}", bound)
+        false
+      else
+        lift(dir)
+        true
+      end
+    end
+  end
+
+  defp hold(dir, reason, bound) do
+    target = @prefix <> dir
+
+    case active(target) do
+      [] ->
+        place(target, reason, bound)
+
+      [%{reason: ^reason} | _] ->
+        :ok
+
+      [hold | _] = holds ->
+        if DateTime.diff(DateTime.utc_now(), hold.inserted_at) >= @refresh_s do
+          Enum.each(holds, &Ash.update!(&1, %{lifted_by: "loop"}, action: :lift))
+          place(target, reason, bound)
+        end
+    end
+  end
+
+  defp place(target, reason, bound) do
+    Ash.create!(
+      Hold,
+      %{
+        target: target,
+        reason: reason,
+        by: "loop",
+        lifts: "itself when the load falls to #{figure(bound)}"
+      },
+      action: :place
+    )
+  end
+
+  defp lift(dir) do
+    Enum.each(active(@prefix <> dir), &Ash.update!(&1, %{lifted_by: "loop"}, action: :lift))
+  end
+
+  defp active(target) do
+    Hold
+    |> Ash.Query.for_read(:active)
+    |> Ash.Query.filter(target == ^target)
+    |> Ash.read!()
+  end
+
+  defp figure(x) do
+    x |> Kernel./(1) |> :erlang.float_to_binary(decimals: 1) |> String.replace_suffix(".0", "")
+  end
+end

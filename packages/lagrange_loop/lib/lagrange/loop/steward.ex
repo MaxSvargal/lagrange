@@ -10,6 +10,11 @@ defmodule Lagrange.Loop.Steward do
   before it calls the verb (`Lagrange.Loop.Steward.Actions`). What fails a
   check is escalated to the digest (`Lagrange.Loop.Steward.Digest`); every
   action gets a start and a result row (`Lagrange.Loop.Steward.Audit`).
+
+  A shadow pass (`coding-loop/FR-497`) decides by the same checks through
+  `Lagrange.Loop.Steward.Shadow`, and in place of each action and
+  escalation records what it would do; it saves no state and writes no
+  stream row or digest entry.
   """
   @moduledoc tier: :internal
 
@@ -23,10 +28,13 @@ defmodule Lagrange.Loop.Steward do
     Digest,
     HostActions,
     Pause,
-    Policy
+    Policy,
+    Shadow
   }
 
-  @type result :: {String.t(), String.t() | {:error, term()} | {:escalated, String.t()}}
+  @type result ::
+          {String.t(),
+           String.t() | {:error, term()} | {:escalated, String.t()} | {:shadow, Shadow.t()}}
 
   @doc """
   One pass for the repository at `opts[:root]`; each action taken, failed
@@ -37,22 +45,30 @@ defmodule Lagrange.Loop.Steward do
 
   Options: `:root`, `:repo` (default the root's basename), `:stream`,
   `:policy`, `:log`, `:state`, `:now`, `:actions` (default
-  `Lagrange.Loop.Steward.HostActions`) and `:on_queue`, a function called
-  once the queue of a pass is built, before its first action.
+  `Lagrange.Loop.Steward.HostActions`), `:on_queue`, a function called
+  once the queue of a pass is built, before its first action, and
+  `:shadow`, true for a shadow pass, whose results are `{key, {:shadow,
+  record}}`, the hold first when there is one.
   """
   @spec pass(keyword()) :: [result()]
   def pass(opts) do
     ctx = context(opts)
+    held = Pause.held(ctx.root)
 
-    with nil <- Pause.held(ctx.root) do
-      run_pass(ctx)
-    else
+    cond do
+      # FR-497, design D5: a shadow names the hold and decides as if it were lifted.
+      ctx.shadow -> Shadow.held(ctx, held) ++ run_pass(ctx)
       held -> [{"paused", held}]
+      true -> run_pass(ctx)
     end
   end
 
   defp run_pass(ctx) do
     case Policy.read(ctx.policy_path) do
+      {:error, reason} when ctx.shadow ->
+        why = "the policy #{ctx.policy_path} does not read: #{reason}"
+        [Shadow.escalated(ctx, "policy", nil, nil, "would allow nothing", why)]
+
       {:error, reason} ->
         escalate(ctx, %{
           key: "policy:#{ctx.policy_path}:#{:erlang.phash2(reason)}",
@@ -86,16 +102,19 @@ defmodule Lagrange.Loop.Steward do
   defp context(opts) do
     root = Keyword.fetch!(opts, :root)
     stream = opts[:stream] || Verdicts.path()
+    shadow = opts[:shadow] == true
 
     %{
+      shadow: shadow,
       root: root,
-      repo: opts[:repo] || Path.basename(root),
+      repo: opts[:repo] || Lagrange.Loop.Steward.Repository.name(root),
       stream: stream,
       state_path: opts[:state] || stream <> ".steward",
       policy_path: Policy.path(opts),
       log: Audit.path(opts),
       now: opts[:now] || DateTime.utc_now(),
-      actions: opts[:actions] || HostActions,
+      # FR-497, design D2: a shadow's verbs never reach the actions module.
+      actions: if(shadow, do: Shadow, else: opts[:actions] || HostActions),
       opts: opts
     }
   end
@@ -108,33 +127,49 @@ defmodule Lagrange.Loop.Steward do
     key = entry.id <> "|" <> trigger["id"]
 
     cond do
+      Map.has_key?(state["done"], key) and ctx.shadow ->
+        why = "done earlier: #{state["done"][key]}"
+        rec = Shadow.record(ctx, key, entry, trigger, %{kind: :skip, outcome: "skip", why: why})
+        {state, [rec | results], nil}
+
       Map.has_key?(state["done"], key) ->
         {state, results, nil}
 
       # FR-367: the pause and the caps are read before every action.
-      held = Pause.held(ctx.root) ->
+      held = not ctx.shadow and Pause.held(ctx.root) ->
         {state, [{"paused", held} | results], :paused}
 
       capped = Budget.capped(ctx.policy.caps, state, ctx.now) ->
-        escalate(ctx, %{key: "cap:#{Budget.day(ctx.now)}", kind: "budget", text: capped})
-        {state, [{"cap", {:escalated, capped}} | results], :cap}
+        {state, [stopped(entry, trigger, capped, ctx) | results], :cap}
 
       Budget.thrash?(state, key, ctx.rows, trigger) ->
         text =
           "stopped: #{entry.action} on #{trigger["id"]} was taken three times with no new " <>
             "row since; the steward takes it no more"
 
-        go_on(escalated(key, "thrash", text, trigger, state, results, ctx))
+        go_on(escalated(entry, key, "thrash", text, trigger, state, results, ctx))
 
       true ->
         go_on(
           case denied(entry, trigger, ctx) || own_work(entry, trigger, state, ctx) ||
                  check(entry, trigger, ctx) do
-            {:ok, call} -> act(entry, trigger, key, call, state, results, ctx)
-            {:escalate, kind, text} -> escalated(key, kind, text, trigger, state, results, ctx)
+            {:ok, call} ->
+              act(entry, trigger, key, call, state, results, ctx)
+
+            {:escalate, kind, text} ->
+              escalated(entry, key, kind, text, trigger, state, results, ctx)
           end
         )
     end
+  end
+
+  defp stopped(entry, trigger, capped, %{shadow: true} = ctx) do
+    Shadow.escalated(ctx, "cap", entry, trigger, "would stop at its cap", capped)
+  end
+
+  defp stopped(_entry, _trigger, capped, ctx) do
+    escalate(ctx, %{key: "cap:#{Budget.day(ctx.now)}", kind: "budget", text: capped})
+    {"cap", {:escalated, capped}}
   end
 
   defp go_on({state, results}), do: {state, results, nil}
@@ -248,6 +283,19 @@ defmodule Lagrange.Loop.Steward do
     end
   end
 
+  # FR-497, design D3: the would-be action is done and its model usage spent
+  # in this pass's memory only.
+  defp act(entry, trigger, key, call, state, results, %{shadow: true} = ctx) do
+    case run(call, action_ctx(ctx, entry), Policy.timeout_ms(ctx.policy)) do
+      {:escalate, kind, text} ->
+        escalated(entry, key, kind, text, trigger, state, results, ctx)
+
+      result ->
+        rec = Shadow.acted(ctx, key, entry, trigger, result)
+        {Shadow.remember(state, key, result, trigger, ctx), [rec | results]}
+    end
+  end
+
   defp act(entry, trigger, key, call, state, results, ctx) do
     attempt = Budget.tries(state, key, ctx.rows, trigger)
     fields = %{what: "on #{trigger["id"]}", evidence: "trigger row #{trigger["id"]}"}
@@ -273,7 +321,7 @@ defmodule Lagrange.Loop.Steward do
 
       {:escalate, kind, text} ->
         row.("escalated: #{text}", fields.evidence)
-        escalated(key, kind, text, trigger, state, results, ctx)
+        escalated(entry, key, kind, text, trigger, state, results, ctx)
 
       {:error, reason} ->
         row.("failed: #{inspect_reason(reason)}", fields.evidence)
@@ -303,7 +351,12 @@ defmodule Lagrange.Loop.Steward do
     end
   end
 
-  defp escalated(key, kind, text, trigger, state, results, ctx) do
+  defp escalated(entry, key, kind, text, trigger, state, results, %{shadow: true} = ctx) do
+    rec = Shadow.escalated(ctx, key, entry, trigger, "would escalate (#{kind})", text)
+    {put_in(state, ["done", key], "escalated"), [rec | results]}
+  end
+
+  defp escalated(_entry, key, kind, text, trigger, state, results, ctx) do
     escalate(ctx, %{key: key, kind: kind, text: text, trigger: trigger["id"]})
     state = put_in(state, ["done", key], "escalated")
     save!(ctx, state)

@@ -83,4 +83,34 @@ defmodule LagrangeHost.BackupsScenarioRenderTest do
       assert File.read!(out) != ""
     end
   end
+
+  @tag subject: "LagrangeHost/scenario-renders-every-installed-script"
+  test "the molecule scenario renders every script the role installs under /usr/local/sbin" do
+    role = Path.join(@roles, "backups")
+    name = ~r/\{\{ lagrange_product \}\}-([a-z-]+)/
+
+    from_tasks =
+      for file <- Path.wildcard("#{role}/tasks/*.yml"),
+          line <- String.split(File.read!(file), "\n"),
+          line =~ ~r/^\s*loop: \[/,
+          [_, script] <- Regex.scan(name, line),
+          do: script
+
+    from_defaults =
+      for line <- String.split(File.read!(Path.join(role, "defaults/main.yml")), "\n"),
+          line =~ ~r/^lagrange_backup_scripts:/,
+          [_, script] <- Regex.scan(name, line),
+          do: script
+
+    installed = Enum.uniq(from_tasks ++ from_defaults)
+    assert "restic-unlock" in installed, inspect(installed)
+
+    [scripts] =
+      Regex.run(~r/for script in (.*?); do/s, File.read!(@script), capture: :all_but_first)
+
+    rendered = for "demo-" <> s <- String.split(scripts, ~r/[\s\\]+/, trim: true), do: s
+
+    assert installed -- rendered == [],
+           "the scenario does not render these installed scripts: #{inspect(installed -- rendered)}"
+  end
 end

@@ -86,12 +86,13 @@ defmodule Lagrange.Loop.Agent.Stream do
   @spec peak([map()]) :: non_neg_integer()
   def peak(events), do: events |> calls() |> Enum.map(& &1.context) |> Enum.max(fn -> 0 end)
 
-  @doc "The turn's figures: usage summed over its calls, cost, tool calls, ramp-up and compaction."
+  @doc "The turn's figures: usage summed over its calls, cost, tool calls and messages, tool wait, refused waits and polls (`coding-loop/FR-484`), ramp-up and compaction."
   @spec figures([map()], Lagrange.Loop.Weights.t()) :: map()
   def figures(events, weights \\ Lagrange.Loop.Weights.defaults()) do
     calls = calls(events)
     result = result(events) || %{}
     sum = fn key -> calls |> Enum.map(&Map.fetch!(&1, key)) |> Enum.sum() end
+    waits = Lagrange.Loop.TurnWaits.counts(events)
 
     output =
       case result["usage"] do
@@ -113,12 +114,25 @@ defmodule Lagrange.Loop.Agent.Stream do
       peak: peak(events),
       cost_usd: result["total_cost_usd"],
       tool_calls: calls |> Enum.map(&length(&1.tools)) |> Enum.sum(),
+      tool_messages: Enum.count(calls, &(&1.tools != [])),
+      tool_wait_ms: tool_wait(result),
+      refused_waits: waits.refused_waits,
+      polls: waits.polls,
       before_first_edit: before_first_edit(calls),
       edited: Enum.any?(calls, &edits?/1),
       compacted: Enum.any?(events, &compaction?/1),
       usage_reported: calls != []
     })
   end
+
+  # The turn's time outside model calls (`coding-loop/FR-482`): the result's
+  # `duration_ms` less its `duration_api_ms`, floored at 0; nil when either
+  # is missing, so an older stream reads as unknown, not as no wait.
+  defp tool_wait(%{"duration_ms" => all, "duration_api_ms" => api})
+       when is_number(all) and is_number(api),
+       do: max(round(all - api), 0)
+
+  defp tool_wait(_result), do: nil
 
   @doc "The `result` event of `events`, or `nil`."
   @spec result([map()]) :: map() | nil

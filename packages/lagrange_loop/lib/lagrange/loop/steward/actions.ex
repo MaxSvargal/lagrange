@@ -48,4 +48,14 @@ defmodule Lagrange.Loop.Steward.Actions do
 
   @doc "Converges the trigger's host."
   @callback converge(trigger :: map(), context()) :: result()
+
+  @doc """
+  The command `verb` (`:land`, `:rerun`, `:deploy`, `:approve`, `{:answer,
+  text}` or `:converge`) runs for the trigger, without running it; the
+  shadow pass names it (`coding-loop/FR-497`).
+  """
+  @callback command(verb :: atom() | {:answer, String.t()}, trigger :: map(), context()) ::
+              String.t()
+
+  @optional_callbacks command: 3
 end

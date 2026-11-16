@@ -25,7 +25,9 @@ defmodule Lagrange.Engine.StageRunner do
 
   - `concurrency`: the node's stage cap (default 4);
   - `lease_ms`: how long a lease lives unrenewed (default 90_000);
-  - `renew_ms`: how often the keeper renews (default 30_000);
+  - `renew_ms`: how often the keeper renews (default 30_000); `:infinity`
+    renews only when asked, as in a suite, where the node's keeper holds no
+    sandbox connection of a test;
   - `resume_allowance`: how many times a lapsed stage is resumed before its
     run is stranded (default 2);
   - `await_ms`: how long a start job waits on a silent stage before leaving it

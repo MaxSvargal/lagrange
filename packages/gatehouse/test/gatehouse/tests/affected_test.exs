@@ -2,6 +2,7 @@ defmodule Gatehouse.Tests.AffectedTest do
   use ExUnit.Case, async: true
 
   alias Gatehouse.Fixture
+  alias Gatehouse.GitFixture
   alias Gatehouse.Tests.Affected
   alias Gatehouse.Tests.Closure
   alias Gatehouse.Tests.Store
@@ -77,6 +78,26 @@ defmodule Gatehouse.Tests.AffectedTest do
 
     assert Affected.moved(ctx.graph, ctx.store, started, ports: Fixture.ports()) == [@a]
     refute Store.passed?(ctx.store, key)
+  end
+
+  @tag scenario: "testing/FR-002/S4"
+  test "--explain names the changed node or the changed file", ctx do
+    GitFixture.repo!(ctx.root, %{})
+
+    File.write!(
+      Path.join(ctx.root, "lib/shop/hosting/b.ex"),
+      "defmodule Shop.Hosting.B do\n  def go, do: :changed\nend\n"
+    )
+
+    args = ["--since", "HEAD", "--explain", "--dry-run"]
+
+    node = Closure.build(ctx.root, mode: :node, ports: Fixture.ports())
+    assert :none = Affected.select(ctx.root, args, graph: node, store: ctx.store)
+    assert_received {:mix_shell, :info, ["  #{@a}  <- lib/shop/hosting/b.ex: Shop.Hosting.B.go"]}
+
+    module = Closure.build(ctx.root, mode: :module, ports: Fixture.ports())
+    assert :none = Affected.select(ctx.root, args, graph: module, store: ctx.store)
+    assert_received {:mix_shell, :info, ["  #{@a}  <- lib/shop/hosting/b.ex"]}
   end
 
   test "the scan cache sits beside the store", ctx do

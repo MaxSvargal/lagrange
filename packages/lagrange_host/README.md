@@ -44,6 +44,13 @@ A product's production host, run from the product's own data:
   framework's `services.env` with the product's merged over it, with upstream's
   apt indexes and tags, and fails naming each pin behind with the lines to paste.
   It needs `docker buildx`, `curl` and network access.
+- `lagrange-prepush [--keep-going] [REPO] BRANCH [SHA [SINCE|--nightly]]`
+  (role `loop_host`): proves a branch on the loop host in a detached user unit.
+  Its test step stops at the first red lane: the unit's `GATEHOUSE_KEEP_GOING`
+  is `PREPUSH_KEEP_GOING` from `lagrange_loop_keep_going` (default 0), and 0
+  when the settings hold none. `--keep-going` starts every lane after a
+  failure and is kept while the run waits in the heavy-run queue; a
+  `--nightly` run always keeps going (`deployment/FR-257`).
 
 The library reads no application environment.
 

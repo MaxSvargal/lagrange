@@ -1,0 +1,45 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-476/S1
+    test: test/lagrange/loop/watch_stall_retry_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-476/S2
+    test: test/lagrange/loop/watch_stall_retry_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-476/S3
+    test: test/lagrange/loop/watch_stall_retry_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-476/S4
+    test: test/lagrange/loop/watch_stall_retry_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-476/S5
+    test: test/lagrange/loop/watch_stall_retry_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-477/S1
+    test: test/lagrange/loop/stall_retry_prompt_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-477/S2
+    test: test/lagrange/loop/stall_retry_prompt_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-478/S1
+    test: test/lagrange/loop/watch_stall_retry_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-478/S2
+    test: test/lagrange/loop/watch_stall_retry_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-478/S3
+    test: test/lagrange/loop/watch_stall_retry_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-478/S4
+    test: test/lagrange/loop/watch_stall_retry_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-479/S1
+    test: test/lagrange/loop/watch_stall_retry_test.exs
+    app: lagrange_loop

@@ -20,9 +20,10 @@ defmodule Lagrange.Loop.Preflight do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Git, Skills, Tasks}
+  alias Lagrange.Loop.{Git, Rehearsal, Skills, Tasks}
 
   @rehearsal_ms 1_000
+  @reading {__MODULE__, :reading}
 
   @doc "The reasons to refuse the start, empty when it may go on."
   @spec run(map(), keyword()) :: [String.t()]
@@ -195,13 +196,15 @@ defmodule Lagrange.Loop.Preflight do
   The reasons a local rehearsal cannot start on this machine
   (`coding-loop/FR-474`), empty when it may go on: `agent`'s
   `auth_status/1` with `agent_opts`, and the columns the loop's resources
-  need that the loop's database lacks. Both run side by side for at most
-  one second; a check that has not answered by then, or a sign-in the
-  agent cannot tell, is no reason.
+  need that the loop's database lacks once the pending migrations of
+  `migrations` (default the checkout's) are applied, as the rehearsal
+  sandbox applies them (`Lagrange.Loop.Rehearsal.migrate/1`). Both run side
+  by side for at most one second; a check that has not answered by then, or
+  a sign-in the agent cannot tell, is no reason.
   """
-  @spec rehearsal(module(), keyword()) :: [String.t()]
-  def rehearsal(agent, agent_opts) do
-    [Task.async(fn -> sign_in(agent, agent_opts) end), Task.async(&schema/0)]
+  @spec rehearsal(module(), keyword(), Path.t()) :: [String.t()]
+  def rehearsal(agent, agent_opts, migrations \\ Rehearsal.migrations()) do
+    [Task.async(fn -> sign_in(agent, agent_opts) end), Task.async(fn -> schema(migrations) end)]
     |> Task.yield_many(@rehearsal_ms)
     |> Enum.flat_map(fn
       {_task, {:ok, reasons}} ->
@@ -223,23 +226,43 @@ defmodule Lagrange.Loop.Preflight do
     end
   end
 
-  # One read of each of the loop's resources: a column a resource needs and
-  # the database lacks fails its read. The first failure is the reason, as a
-  # failed statement leaves the reads after it nothing to tell.
-  defp schema do
+  # One read of each of the loop's resources, in a rehearsal sandbox holding the checkout's
+  # pending migrations: a column a resource needs and the database lacks, even after them,
+  # fails its read. The first failure is the reason, as a failed statement leaves the reads
+  # after it nothing to tell. A read that fails inside the sandbox rolls it back and raises,
+  # so the resource being read is kept in the process dictionary for the reason. A migration
+  # waits for a lock at most half the check's second, so a table the live loop holds is a
+  # reason before the check is cut off.
+  defp schema(migrations) do
+    Rehearsal.sandbox(fn ->
+      case Rehearsal.migrate(migrations, lock_timeout_ms: div(@rehearsal_ms, 2)) do
+        :ok -> reads()
+        {:error, reason} -> [reason]
+      end
+    end)
+  rescue
+    e ->
+      case Process.delete(@reading) do
+        nil -> ["the loop's database is unreachable: #{Exception.message(e)}"]
+        resource -> [unmigrated(resource, Exception.message(e))]
+      end
+  catch
+    :exit, reason -> ["the loop's database is unreachable: #{inspect(reason)}"]
+  end
+
+  defp reads do
     Lagrange.Loop.Store
     |> Ash.Domain.Info.resources()
     |> Enum.filter(&(Ash.DataLayer.data_layer(&1) == AshPostgres.DataLayer))
     |> Enum.reduce_while([], fn resource, [] ->
+      Process.put(@reading, resource)
+
       case resource |> Ash.Query.limit(1) |> Ash.read() do
         {:ok, _} -> {:cont, []}
         {:error, e} -> {:halt, [unmigrated(resource, Exception.message(e))]}
       end
     end)
-  rescue
-    e -> ["the loop's database is unreachable: #{Exception.message(e)}"]
-  catch
-    :exit, reason -> ["the loop's database is unreachable: #{inspect(reason)}"]
+    |> tap(fn _ -> Process.delete(@reading) end)
   end
 
   defp unmigrated(resource, message) do

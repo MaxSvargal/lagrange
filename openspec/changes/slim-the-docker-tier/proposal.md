@@ -77,9 +77,6 @@ a fallback or the from-scratch full run (`testing/FR-1131`) covers it.
 - Each test of a multi-scenario Molecule file is keyed on its own scenario, roles reached by path count as reached, and an include that cannot be resolved keys the scenario over every role (`testing/FR-1120`).
 - A container test such as the backups drill is keyed over the files its container mounts and the role files its script names, not the whole roles tree (`testing/FR-1121`).
 - A scenario replays each converged play at most once to prove no change; a replay leaves only when another check catches its fault, and runs in the from-scratch run (`testing/FR-1122`). The `cohost` scenario loses two of its three replays.
-- A gate's first blocking failure is printed and recorded at once, and container scenarios still waiting for a turn never start (`testing/FR-1123`).
-- A package's lanes wait only for the build writers' work on that package and its dependencies, not for all of `boundary.packages` (`testing/FR-1124`).
-- `boundary.packages` and `sobelow` skip a project whose input hash already passed (`testing/FR-1125`).
 - Fixed sleeps and fixed-interval retries in the heavy-tier harness become readiness checks with a deadline (`testing/FR-1126`).
 - Each Molecule stage and each step of a container drill records its start and end in the run's timing record (`testing/FR-1127`).
 - A heavy-tier failure is classified before any retry; only a transient infrastructure failure is retried once, and a pass on retry is a flake event, never a pass in the store (`testing/FR-1128`).
@@ -102,10 +99,14 @@ a fallback or the from-scratch full run (`testing/FR-1131`) covers it.
 - Running the heavy tier less often than every landing. That belongs to
   `block-the-next-landing-on-a-red-full-run`, which makes a keyless full
   run the safety net for a keyed pass, and owns its from-scratch form
-  (`testing/FR-1131`) that checks the cuts of groups 7 to 16.
+  (`testing/FR-1131`) that checks the cuts of groups 7 to 9 and 13 to 16.
 - Ranking likely failures first and stopping new lanes inside one step:
-  `speed-up-the-dev-loop` (`testing/FR-1073`). This change adds the
-  cross-step stop, the turn queue and the immediate report.
+  `speed-up-the-dev-loop` (`testing/FR-1073`). The cross-step stop, the
+  turn queue's exit and the immediate report moved on 2026-11-16 to
+  `bound-the-prepush-plan-and-stop-it-at-the-first-red`.
+- Per-package suite edges and the static step skip of `boundary.packages`
+  and `sobelow`: moved on 2026-11-16 to `spend-the-prepush-on-what-changed`
+  (design.md, Decision 7).
 - The unit-lane slowness of `loop_host_prepush_test.exs` and
   `loop_host_checkouts_test.exs`: `make-tests-fast-by-construction`.
 - Mitogen. It stays a later option behind a toggle, off by default.
@@ -121,7 +122,8 @@ None.
 ### Modified Capabilities
 
 - `testing`: adds `testing/FR-1089` to `testing/FR-1094` and
-  `testing/FR-1120` to `testing/FR-1130`.
+  `testing/FR-1120` to `testing/FR-1122` and `testing/FR-1126` to
+  `testing/FR-1130`.
 
 ## Impact
 
@@ -136,12 +138,9 @@ None.
   ledger replay.
 - `packages/gatehouse`: `Gatehouse.HeavyRun.turn/2` (a turn count) and
   its docs table row in `docs/agents/testing-runs.md`; the lane runner
-  (cross-step stop, turn-queue exit, immediate report, heavy-tier retry
-  classification), the `:sobelow` step (hash skip) and the timing record.
+  (heavy-tier retry classification) and the timing record.
 - `ops` also: `ops/tiers.exs` and `Ops.TierLanes` (per-test scenario keys,
-  container mount keys), `Ops.Gates` (per-package suite edges),
-  `Ops.Gates.Runs.boundary_packages/2` (per-package report, hash skip) and
-  the backups drill test.
+  container mount keys) and the backups drill test.
 - `packages/lagrange_host` also: `LagrangeHost.Molecule` (readiness wait,
   stage times, Ansible connection settings, fact cache), the cohost
   scenario's replays and `nodes.yml`, `priv/molecule/backups-scenario.sh`

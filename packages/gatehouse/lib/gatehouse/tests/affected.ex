@@ -42,6 +42,9 @@ defmodule Gatehouse.Tests.Affected do
       Mix.shell().info(
         "Pruned #{Store.prune(Store.skipped_dir(store), @prune_days)} recorded skips"
       )
+
+      steps = Store.beside(store, "steps")
+      Mix.shell().info("Pruned #{Store.prune(steps, @prune_days)} recorded step keys")
     end
 
     if args == ["--prune"],
@@ -210,7 +213,9 @@ defmodule Gatehouse.Tests.Affected do
           mtime >= since,
           do: {test, key}
 
-    now = TestClosure.build(graph.root, Keyword.put_new(opts, :cache, cache(store)))
+    now =
+      TestClosure.build(graph.root, Keyword.merge([cache: cache(store), mode: graph.mode], opts))
+
     present = MapSet.new(now.tests)
     current = TestClosure.keys_in(now, for({test, _} <- recorded, test in present, do: test))
 
@@ -232,6 +237,17 @@ defmodule Gatehouse.Tests.Affected do
       {:error, _} ->
         []
     end
+  end
+
+  @doc """
+  The line a full run prints for each closure miss, naming the mode the
+  stale pass was keyed under (`testing/FR-1298`).
+  """
+  def miss_lines(%{run: run} = selection) do
+    mode = run |> File.read!() |> :erlang.binary_to_term() |> Map.get(:mode, :module)
+
+    for file <- misses(selection),
+        do: "closure miss: #{file} failed under a #{mode} key that had passed"
   end
 
   defp choose(graph, store, opts) do
@@ -269,7 +285,7 @@ defmodule Gatehouse.Tests.Affected do
           modules != [],
           do: {path, modules}
 
-    TestClosure.affected_in(graph, changed, removed: removed)
+    TestClosure.affected_in(graph, changed, removed: removed, base: ref)
   end
 
   defp git(root, args) do
@@ -344,6 +360,7 @@ defmodule Gatehouse.Tests.Affected do
         root: graph.root,
         store: store,
         misses: Path.join(dir, "misses"),
+        mode: graph.mode,
         keys: Map.new(keys, fn {test, key} -> {Path.join(graph.root, test), key} end),
         ranks: Map.new(ranks, fn {test, rank} -> {Path.join(graph.root, test), rank} end)
       })

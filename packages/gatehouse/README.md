@@ -34,9 +34,9 @@ Three built-in steps read a section of their own and check nothing without it:
 
 ```elixir
 [
-  gates: [precommit: [:compile, :ash_codegen, :source_rules], prepush: [:sobelow]],
+  gates: [precommit: [:compile, :ash_codegen, :source_rules, :sobelow], prepush: [:sobelow]],
   ash_codegen: [projects: [{"apps/shop", [:shop]}]],
-  sobelow: [projects: "apps/*"],
+  sobelow: [projects: "apps/*", precommit_cap: 4],
   source_rules: [
     modules: [Gatehouse.SourceRules.AshWay, Shop.Rules],
     exclude: [~r{/test_kit/}],

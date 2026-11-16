@@ -72,8 +72,9 @@ lagrange_loop_heavy_runs: 2
 # How many heavy runs the host holds at once across every product (`GATEHOUSE_HOST_HEAVY_RUNS`, `testing/FR-1231`):
 # 1 on a host under 32 GB, otherwise empty, which takes no host seat. Each account's user units read it.
 lagrange_loop_host_heavy_runs: "{{ 1 if (lagrange_total_mb is defined and (lagrange_total_mb | int) < 32768) else '' }}"
-# Whether the server proof starts every test lane after a failure (`GATEHOUSE_KEEP_GOING`, `testing/FR-1073`, `deployment/FR-257`).
-lagrange_loop_keep_going: 1
+# Whether the server proof starts every test lane after a failure (`GATEHOUSE_KEEP_GOING`, `testing/FR-1073`, `deployment/FR-257`):
+# 0 stops a red proof at its first failure (`testing/FR-1302`); `lagrange-prepush --keep-going` and `--nightly` set 1.
+lagrange_loop_keep_going: 0
 # The memory ceilings of the owner's prepush.slice and of app.slice, which holds the loop units and attended
 # runs (`deployment/FR-294`), as systemd takes them: bytes with a K, M, G suffix or a share of physical memory.
 lagrange_loop_proof_memory_high: "14G"
@@ -136,8 +137,40 @@ lagrange_steward_sudoers: /etc/sudoers.d/lagrange-steward
 lagrange_steward_unit_dir: /etc/systemd/system
 lagrange_steward_file_owner: root
 lagrange_steward_checkout: /var/lib/lagrange/steward/lagrange
+# The checkout is the steward's own clone of this mirror, kept on this branch by each converge,
+# with its dependencies fetched and compiled as the steward when mix.lock or HEAD moved.
+lagrange_steward_repo: lagrange
+lagrange_steward_branch: main
+lagrange_steward_mirror: "{{ lagrange_loop_mirror_root }}/{{ lagrange_steward_repo }}.git"
+lagrange_steward_stamp: "{{ lagrange_steward_home }}/.local/state/lagrange/steward_setup"
+# The pass reaches the loop's database as its own login role, peer-authenticated over the
+# socket with no password, holding row access to the owner's tables and nothing more.
+lagrange_steward_database: "ecto://{{ lagrange_steward_account }}@localhost{% if (lagrange_loop_db_port | default(5432)) != 5432 %}:{{ lagrange_loop_db_port }}{% endif %}/lagrange_loop_{{ lagrange_loop_owner.name }}?socket_dir={{ lagrange_loop_database_socket_dir }}"
 lagrange_steward_every: 5min
 lagrange_steward_env: {}
 lagrange_steward_staging_rows: "{{ lagrange_serve_rows | selectattr('staging', 'defined') | selectattr('staging') | map(attribute='name') | list }}"
 # Hosts and key paths the steward's files must never name (deployment/FR-366/S2 guard).
 lagrange_production_hosts: []
+
+# The loop host's scratch ceiling (`deployment/FR-357`): tmpfiles rules for the temporary paths of every account, one daily
+# sweep per loop account run through lagrange-as, and a journal cap. The base role's journal drop-in sets 2G; this one sorts after it.
+lagrange_loop_scratch: /usr/local/bin/lagrange-scratch
+lagrange_loop_scratch_tmpfiles: /etc/tmpfiles.d/lagrange-loop-scratch.conf
+lagrange_loop_scratch_units: /etc/systemd/system
+lagrange_loop_scratch_age: 1d
+lagrange_loop_scratch_age_minutes: 1440
+lagrange_loop_scratch_image_age: 48h
+lagrange_loop_scratch_schedule: "*-*-* 05:00:00"
+# Loop accounts the daily sweep runs for: the owner and each pool user.
+lagrange_loop_scratch_accounts: "{{ ([lagrange_loop_owner.name] + lagrange_loop_pool_users) | unique | list }}"
+lagrange_loop_scratch_temp_paths: [/tmp/gl-*, /tmp/loop-base-*]
+# Paths under each checkout that the converge may have installed as root; the checkout's account owns them.
+lagrange_loop_scratch_owned: [ops/ansible/.collections]
+lagrange_loop_journald_dropin: /etc/systemd/journald.conf.d/90-loop-host.conf
+lagrange_loop_scratch_file_owner: root
+lagrange_loop_scratch_checkout_owner: "{{ lagrange_loop_owner.name }}"
+loop_host_journal_max: 500M
+# The age of the rule over all of /tmp, of any owner (SCR-003); empty turns the rule off. The entries kept are other services' own.
+loop_host_tmp_age: 3d
+lagrange_loop_scratch_tmp_age: "{{ loop_host_tmp_age }}"
+lagrange_loop_scratch_tmp_keep: [/tmp/systemd-private-*, /tmp/tmux-*, /tmp/ssh-*, /tmp/snap-private-tmp, /tmp/.X11-unix, /tmp/.ICE-unix, /tmp/.font-unix, /tmp/.XIM-unix, /tmp/.Test-unix]

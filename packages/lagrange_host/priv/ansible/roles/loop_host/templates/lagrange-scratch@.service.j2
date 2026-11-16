@@ -1,0 +1,10 @@
+# Written by the loop_host role (deployment/FR-357); a hand edit is restored.
+[Unit]
+Description=Sweep the scratch space of the loop account %i
+
+[Service]
+Type=oneshot
+ExecStart={{ lagrange_loop_as }} %i {{ lagrange_loop_scratch }} --age-minutes {{ lagrange_loop_scratch_age_minutes }} --image-age {{ lagrange_loop_scratch_image_age }}
+TimeoutStartSec=2h
+Nice=10
+IOSchedulingClass=idle

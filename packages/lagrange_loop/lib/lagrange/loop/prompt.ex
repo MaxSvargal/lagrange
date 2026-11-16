@@ -17,8 +17,25 @@ defmodule Lagrange.Loop.Prompt do
   point, end your turn with the closing note the output schema asks for: what you did, what is \
   fragile, and what comes next. When the task cannot be done in this checkout, because another \
   change has not landed, a step needs a person, or a machine is missing, set `blocked` to that \
-  blocker and change nothing. Batch independent tool calls in one message, and wait for a \
-  backgrounded job's completion notice rather than polling.\
+  blocker and change nothing. Before you end a task's turn, run `mix format` and \
+  `mix gatehouse.affected --since HEAD` in the foreground and fix what fails: the runner's check \
+  after the turn is the task's proof.
+
+  <use_parallel_tool_calls>
+  When calls do not depend on each other, make them all in one message: each message re-reads the cached prefix, so one message with three calls costs one round trip and three messages cost three.
+  Good: one message holding Read lib/a.ex, Read lib/b.ex and Grep "def run" lib/
+  Bad: a message with Read lib/a.ex, then a message with Read lib/b.ex, then a message with the Grep
+  </use_parallel_tool_calls>
+  <finish_the_turn>
+  After your edits run `mix format` and `mix gatehouse.affected --since HEAD` in the foreground, fix what fails, and end the turn with the closing note: the runner runs the full gate after the turn and sends its findings as your next prompt.
+  Good: mix gatehouse.affected --since HEAD; 2 failures; fix; rerun; closing note
+  Bad: mix precommit; sleep 60; read its log; closing note
+  </finish_the_turn>
+  <long_jobs>
+  Run each command you need in the foreground with an explicit `timeout`, and leave the full proof to the runner's gate: a turn that waits on a job holds its turn slot without working. For a run of the heavy-run queue, block on it with `mix gatehouse.heavy wait ID`.
+  Good: Bash `mix test test/a_test.exs` with timeout 600000
+  Bad: Bash `mix test` with run_in_background, then `until grep -q "^exit " log; do sleep 5; done`
+  </long_jobs>
   """
 
   @note_schema %{
@@ -57,29 +74,47 @@ defmodule Lagrange.Loop.Prompt do
   `LAGRANGE_LOOP_SOFT` names, which the runner writes when the session
   passes its soft limit (`coding-loop/FR-053`), and an `env` map that gives a
   Bash call a 10-minute default timeout and a 1-hour ceiling, so a gate the
-  harness backgrounds is not killed at the 2-minute default.
+  harness backgrounds is not killed at the 2-minute default. Under
+  `turn_waits` `:deny` (the default) it also holds a `PreToolUse` entry on
+  Bash that runs the hook `LAGRANGE_LOOP_TURN_HOOK` names, which refuses an
+  in-turn gate, a waiting shell and a background job (`coding-loop/FR-480`,
+  `coding-loop/FR-481`); `:allow` leaves it out.
   """
-  @spec settings() :: String.t()
-  def settings do
+  @spec settings(:deny | :allow) :: String.t()
+  def settings(turn_waits \\ :deny) do
+    soft = %{
+      "matcher" => "*",
+      "hooks" => [
+        %{
+          "type" => "command",
+          "command" =>
+            ~s(test -n "$LAGRANGE_LOOP_SOFT" && cat "$LAGRANGE_LOOP_SOFT" 2>/dev/null || true)
+        }
+      ]
+    }
+
+    waits = %{
+      "matcher" => "Bash",
+      "hooks" => [
+        %{
+          "type" => "command",
+          "command" =>
+            ~s(test -z "$LAGRANGE_LOOP_TURN_HOOK" || exec bash "$LAGRANGE_LOOP_TURN_HOOK")
+        }
+      ]
+    }
+
+    hooks =
+      if turn_waits == :allow,
+        do: %{"PostToolUse" => [soft]},
+        else: %{"PostToolUse" => [soft], "PreToolUse" => [waits]}
+
     JSON.encode!(%{
       "env" => %{
         "BASH_DEFAULT_TIMEOUT_MS" => "600000",
         "BASH_MAX_TIMEOUT_MS" => "3600000"
       },
-      "hooks" => %{
-        "PostToolUse" => [
-          %{
-            "matcher" => "*",
-            "hooks" => [
-              %{
-                "type" => "command",
-                "command" =>
-                  ~s(test -n "$LAGRANGE_LOOP_SOFT" && cat "$LAGRANGE_LOOP_SOFT" 2>/dev/null || true)
-              }
-            ]
-          }
-        ]
-      }
+      "hooks" => hooks
     })
   end
 
@@ -111,7 +146,8 @@ defmodule Lagrange.Loop.Prompt do
       soft: round(budget * config[:soft_share]),
       left: max(budget - peak, 0),
       turns: entry[:max_turns],
-      worktree: worktree
+      worktree: worktree,
+      turn_waits: config[:turn_waits] || :deny
     }
   end
 
@@ -144,7 +180,11 @@ defmodule Lagrange.Loop.Prompt do
   """
   @spec first(map()) :: String.t()
   def first(ctx),
-    do: Enum.join([head(ctx), body(ctx), passing(ctx), notes(ctx), ctx.handoff], "\n")
+    do:
+      Enum.join(
+        [head(ctx), body(ctx), stall(ctx[:stall]), passing(ctx), notes(ctx), ctx.handoff],
+        "\n"
+      )
 
   @doc "A later task of the session's batch."
   @spec next(map()) :: String.t()
@@ -154,6 +194,7 @@ defmodule Lagrange.Loop.Prompt do
         head(ctx),
         switch(ctx[:switch]),
         body(ctx),
+        stall(ctx[:stall]),
         passing(ctx),
         notes(ctx),
         findings("Start check findings", ctx.findings)
@@ -251,6 +292,28 @@ defmodule Lagrange.Loop.Prompt do
     #{ctx.task.text}
     #{ctx.brief}
     """
+  end
+
+  # `coding-loop/FR-477`: an earlier loop stalled on this task; its finding
+  # and the base move since.
+  defp stall(nil), do: ""
+
+  defp stall(stall) do
+    short = &String.slice(&1 || "", 0, 8)
+
+    Enum.join(
+      [
+        "## Earlier stall",
+        "",
+        "Loop #{short.(stall["loop"])} stalled on task #{stall["task"]} with this finding:",
+        "",
+        "#{stall["finding"]}",
+        "",
+        "The base moved from #{short.(stall["base"])} to #{short.(stall["head"])} since. Check whether that cause is gone before you repeat the earlier approach.",
+        ""
+      ],
+      "\n"
+    )
   end
 
   defp passing(%{passed: true}),

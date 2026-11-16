@@ -29,19 +29,29 @@ defmodule Axonn.Promoted.SplitTheFrameworkIntoItsOwnRepo.PackageNamesItsDependen
       |> Enum.map(&(&1 |> Module.split() |> hd() |> String.to_atom()))
       |> Enum.uniq()
 
-    %{packages: packages, lib: lib, test_support: test, namespaces: namespaces}
+    # Every lib file's names, less those `ops/layers.exs` declares it
+    # reaches, walked once for both scenarios: a walk per test and a read of
+    # the declaration per name outlast the test's time limit on a busy host.
+    declaration = Ops.Layers.declaration(@root)
+
+    named =
+      for package <- packages,
+          {path, names} <- names(package, namespaces),
+          reached = Ops.Layers.reached(declaration, Path.relative_to(path, @root)),
+          do: {package, path, Enum.reject(names, &(&1 in reached))}
+
+    %{packages: packages, lib: lib, test_support: test, namespaces: namespaces, named: named}
   end
 
   @tag scenario: "platform/FR-067/S1"
   test "every module a package's lib names is its own, a production dependency's or a guarded optional one's",
-       %{packages: packages, lib: lib, namespaces: namespaces} do
+       %{packages: packages, lib: lib, named: named} do
     deps = Map.new(packages, &{&1, deps(&1, packages)})
 
     bad =
-      for package <- packages,
-          {path, names} <- names(package, namespaces),
+      for {package, path, names} <- named,
           guarded <- [guarded(path, lib)],
-          name <- Enum.reject(names, &(&1 in reached(path))),
+          name <- names,
           owners = owners(name, lib),
           owners != [],
           package not in owners,
@@ -54,11 +64,10 @@ defmodule Axonn.Promoted.SplitTheFrameworkIntoItsOwnRepo.PackageNamesItsDependen
 
   @tag scenario: "platform/FR-067/S2"
   test "no package's lib names a module defined under a package's test tree",
-       %{packages: packages, lib: lib, test_support: test, namespaces: namespaces} do
+       %{lib: lib, test_support: test, named: named} do
     bad =
-      for package <- packages,
-          {path, names} <- names(package, namespaces),
-          name <- Enum.reject(names, &(&1 in reached(path))),
+      for {_package, path, names} <- named,
+          name <- names,
           Map.has_key?(test, name),
           not Map.has_key?(lib, name),
           uniq: true,
@@ -145,9 +154,6 @@ defmodule Axonn.Promoted.SplitTheFrameworkIntoItsOwnRepo.PackageNamesItsDependen
       {path, path |> References.walk(namespaces) |> References.full_names(namespaces)}
     end
   end
-
-  defp reached(path),
-    do: @root |> Ops.Layers.declaration() |> Ops.Layers.reached(Path.relative_to(path, @root))
 
   defp owners(name, lib) do
     name

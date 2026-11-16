@@ -112,43 +112,46 @@ defmodule Gatehouse.GateAliasTest do
     assert Gatehouse.AliasFinding.finding(:prepush, dir) =~ "mix.exs:10 "
   end
 
-  defp wrapped!(dir, name, steps) do
+  defp wrapped!(dir, steps) do
     repo!(dir, """
     Code.require_file(#{inspect(@gate_alias)})
 
-    defmodule #{name}.MixProject do
+    defmodule Scratch.MixProject do
       use Mix.Project
 
       def project do
-        [app: :#{Macro.underscore(name)}, version: "0.1.0", aliases: [prepush: Gatehouse.GateAlias.wrap(:prepush, #{steps})]]
+        [app: :scratch, version: "0.1.0", aliases: [prepush: Gatehouse.GateAlias.wrap(:prepush, #{steps})]]
       end
     end
     """)
   end
 
-  # Mix caches a loaded project by its app, so each scratch project has an app of its own.
-  defp in_scratch(dir, app, fun), do: Mix.Project.in_project(app, dir, fn _ -> fun.() end)
+  # `mix prepush` runs in a VM of its own, as an operator runs it, so no project
+  # it loads stays on this VM's Mix stack.
+  defp prepush(dir) do
+    System.cmd("elixir", ["-pa", Application.app_dir(:gatehouse, "ebin"), "-S", "mix", "prepush"],
+      cd: dir,
+      env: [{"MIX_ENV", "dev"}, {"MIX_DEPS_PATH", nil}],
+      stderr_to_stdout: true
+    )
+  end
 
   @tag scenario: "testing/FR-1227/S1"
   test "a green wrapped run records its pass, and the hook's read finds it", %{tmp_dir: dir} do
-    wrapped!(dir, "WrapGreen", ~s(["help"]))
+    wrapped!(dir, ~s(["help"]))
 
-    in_scratch(dir, :wrap_green, fn ->
-      Mix.Task.run("prepush")
-      assert_received {:mix_shell, :info, ["prepush: pass recorded"]}
+    assert {out, 0} = prepush(dir)
+    assert out =~ "prepush: pass recorded"
 
-      Mix.Tasks.Gatehouse.Passed.run(["prepush", "HEAD"])
-      assert_received {:mix_shell, :info, ["prepush: passed on HEAD"]}
-    end)
-
-    assert Gates.passed?(:prepush, "HEAD", dir)
+    File.cd!(dir, fn -> Mix.Tasks.Gatehouse.Passed.run(["prepush", "HEAD"]) end)
+    assert_received {:mix_shell, :info, ["prepush: passed on HEAD"]}
   end
 
   @tag scenario: "testing/FR-1227/S2"
   test "a red step stops the wrapped alias before it records", %{tmp_dir: dir} do
-    wrapped!(dir, "WrapRed", ~s(["cmd false", "cmd true"]))
+    wrapped!(dir, ~s(["cmd false", "cmd true"]))
 
-    assert in_scratch(dir, :wrap_red, fn -> catch_exit(Mix.Task.run("prepush")) end) == 1
+    assert {_out, 1} = prepush(dir)
     refute File.exists?(Gates.ledger(:prepush, dir))
   end
 
@@ -156,15 +159,11 @@ defmodule Gatehouse.GateAliasTest do
   test "a wrapped run on a dirty tree says its steps passed and nothing was recorded", %{
     tmp_dir: dir
   } do
-    wrapped!(dir, "WrapDirty", ~s(["cmd true"]))
+    wrapped!(dir, ~s(["cmd true"]))
     File.write!(Path.join(dir, "mix.exs"), "# changed\n", [:append])
 
-    assert in_scratch(dir, :wrap_dirty, fn -> catch_exit(Mix.Task.run("prepush")) end) ==
-             {:shutdown, 1}
-
-    assert_received {:mix_shell, :error,
-                     ["prepush: the steps passed but no pass was recorded" <> _]}
-
+    assert {out, 1} = prepush(dir)
+    assert out =~ "prepush: the steps passed but no pass was recorded"
     refute File.exists?(Gates.ledger(:prepush, dir))
   end
 

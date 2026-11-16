@@ -1,0 +1,64 @@
+origin: agent
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-512/S1
+    test: test/lagrange/loop/schema_check_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-512/S2
+    test: test/lagrange/loop/schema_check_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-512/S3
+    test: test/lagrange/loop/schema_check_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-513/S1
+    test: test/lagrange/loop/mcp_stdout_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-513/S2
+    test: test/lagrange/loop/mcp_stdout_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-514/S1
+    test: test/lagrange/loop/pool_files_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-514/S2
+    test: test/lagrange/loop/pool_files_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-514/S3
+    test: test/lagrange/loop/pool_files_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-515/S1
+    test: test/task_commit_claim_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-515/S2
+    test: test/task_commit_claim_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-515/S3
+    test: test/task_commit_claim_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-515/S4
+    test: test/task_commit_claim_test.exs
+    app: gatehouse_openspec
+  - id: gates/FR-023/S1
+    test: test/mix/tasks/gatehouse_measured_test.exs
+    app: gatehouse
+  - id: gates/FR-023/S2
+    test: test/mix/tasks/gatehouse_measured_test.exs
+    app: gatehouse
+  - id: gates/FR-023/S3
+    test: test/mix/tasks/gatehouse_measured_test.exs
+    app: gatehouse
+  - id: gates/FR-024/S1
+    test: test/gatehouse/memory_bound_test.exs
+    app: gatehouse
+  - id: gates/FR-024/S2
+    test: test/gatehouse/memory_bound_test.exs
+    app: gatehouse
+  - id: gates/FR-024/S3
+    test: test/gatehouse/memory_bound_test.exs
+    app: gatehouse

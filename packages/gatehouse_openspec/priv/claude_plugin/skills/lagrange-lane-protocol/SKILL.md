@@ -27,8 +27,13 @@ where they say more, follow them too.
   temporary commit on your branch. If you must stash: `git -C <wt> stash
   push -u -m "<unique-tag>"`, read its sha from `git -C <wt> stash list
   --format='%H %gs'`, restore with `stash apply <sha>`, never `pop`.
-- **Never push.** Never `git push`, never a force, never a branch
-  delete on a remote. Pushing is a person's act.
+- **Never `git push` by hand**, never a force, never a branch delete on a
+  remote. The one push a lane makes is `mix gatehouse.lane.push`, run as
+  the last step of the hand-back: it is the requested push of your lane
+  branch to `server`, so run it and do not weigh it against this rule. It
+  checks the branch is `lane/*`, the tree is clean and `mix precommit` is
+  green for HEAD, then pushes only `lane/NAME` on `server`. Every other
+  push stays forbidden.
 - Run other tools from the worktree in a subshell:
   `(cd /abs/worktree && mix test)`. Never put a git command in it.
 
@@ -52,8 +57,11 @@ where they say more, follow them too.
 
 ## Gates
 
-- After each task: the product's commit gate (`mix precommit` where the
-  product defines it). Fix everything it reports before the next task.
+- **Runner commits (your prompt says so): run no `mix precommit`, `mix prepush` or `mix gatehouse.run` in the turn.** The runner runs the full gate after the turn and sends its findings as your next prompt; a turn that waits on a job holds its turn slot without working.
+  - Calls that do not depend on each other go in one message: each message re-reads the cached prefix. Good: one message holding Read lib/a.ex, Read lib/b.ex and Grep "def run" lib/. Bad: a message with Read lib/a.ex, then a message with Read lib/b.ex, then a message with the Grep.
+  - Finish with `mix format` and `mix gatehouse.affected --since HEAD` in the foreground, fix what fails, end the turn with the closing note. Good: mix gatehouse.affected --since HEAD; 2 failures; fix; rerun; closing note. Bad: mix precommit; sleep 60; read its log; closing note.
+  - Run each command in the foreground with an explicit `timeout`; for a heavy-run queue run, block with `mix gatehouse.heavy wait ID`. Good: Bash `mix test test/a_test.exs` with timeout 600000. Bad: Bash `mix test` with run_in_background, then `until grep -q "^exit " log; do sleep 5; done`.
+- In a lane, after each task: the product's commit gate (`mix precommit` where the product defines it). Fix everything it reports before the next task. The rest of this section is for lanes.
 - **Before the first gate of a task, run `mix format`** (and `mix
   gatehouse.fix` where it has fixes), so the gate does not fail on what
   a tool fixes alone.
@@ -70,6 +78,7 @@ where they say more, follow them too.
   of a red verdict is refused with its findings: fix them and
   `git commit --amend`.
 - End the lane with one `mix precommit`; never `mix gatehouse.handback` or `mix prepush` in a lane: the orchestrator lands it with `mix lagrange.land BRANCH... --batch NAME --push`.
+- **After the last commit and that `mix precommit`, run `mix gatehouse.lane.push`** (Bash timeout 600000), then write the hand-back from the block it prints. If it refuses, fix what it names and run it again; never push by other means.
 - Before handing back a change that edits specs:
   `openspec validate <change> --strict`, `mix gatehouse.openspec.ids`
   (no collision) and `mix gatehouse.openspec.check`.
@@ -96,15 +105,15 @@ where they say more, follow them too.
 - **Read a file with the read tool before you edit it**, and read it
   again after a formatter or a hook rewrote it. A file shown by `cat`
   or `sed` counts as unread, and the edit is refused.
-- **Give every gate or test command (`mix precommit`, `mix test`, `mix gatehouse.step`, `openspec`) one Bash call with an explicit `timeout`: 600000, up to 3600000.** If the harness backgrounds it, end the step and wait for its completion notice. Add no `sleep`, until-loop, Monitor or TaskStop for a job the harness tracks: each wake-up pings the orchestrator. Send exactly one hand-back.
-- **A Monitor until-loop only for state the harness cannot track** (an exit file another process or host writes): one Monitor whose loop exits on every terminal state, with a timeout that covers the wait; then no TaskStop. Never `sleep`.
+- **Give every gate or test command (`mix precommit`, `mix test`, `mix gatehouse.step`, `openspec`) one foreground Bash call with an explicit `timeout`: 600000, up to 3600000.** No `run_in_background`, `sleep`, until-loop, Monitor or TaskStop to wait on it: each wake-up re-reads the context and pings the orchestrator. For a heavy-run queue run, block with `mix gatehouse.heavy wait ID`. Send exactly one hand-back.
+- **A Monitor only in a lane, for state no command can block on** (an exit file another host writes): one Monitor whose loop exits on every terminal state, with a timeout that covers the wait; then no TaskStop. A loop turn has no Monitor.
 - **Send independent read-only calls (reads, greps, `git show`) in one message.**
 - **Read a file once.** When you need more than two slices of one file, read it whole or in one wider range.
 - **Do not re-read a file to check your own Edit**: the tool reports a failed edit. Re-read only after a formatter, hook, merge or checkout changed it.
 - **Never skip a gate, a verify step, or a read needed for a correct edit to save calls.**
 - **Never delete your worktree or your branch.** `mix gatehouse.lane.done`
   removes them once the lane is on `origin/main`.
-- **Never end a turn while a job you started runs.** Waiting for its completion notice is the way to wait; a Monitor you started ends on its own. A subagent that ends its turn is gone; its job's result reaches no one.
+- **Never end a turn while a job you started runs**, so start none in the background: a subagent that ends its turn is gone, and its job's result reaches no one.
 - **Stop every background job of yours before the hand-back.** After the
   hand-back, stop: no pacing timers, monitors or "waiting" turns; each wake
   costs tokens.

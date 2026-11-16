@@ -26,10 +26,14 @@ None.
 ### Modified Capabilities
 
 - `testing`: ADDED `testing/FR-1186`, a step's pass is reused on the content of the paths it reads, and `testing/FR-1187`, a full run that contradicts a key drops it.
+- `deployment`: MODIFIED `deployment/FR-263`, the seat clones of a loop host also share the step key store (SCR-005).
 
 ## Impact
 
 - `packages/gatehouse/lib/gatehouse/gates.ex`: `run_with_ledger/3` consults the key store after the worktree ledger and records to it.
 - `packages/gatehouse/lib/gatehouse/tests/store.ex`: a `steps` directory beside the pass store (`beside/2`), pruned with the rest.
 - `packages/gatehouse/lib/gatehouse/catches.ex`: the failed row's detail marks a key miss.
+- `packages/gatehouse/lib/gatehouse/gates.ex`, precommit path: `mix precommit` reads and records keys too (SCR-004).
+- `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-prepush` and `lagrange-lane-gate`: the `steps` store is linked with the other pass stores (SCR-005).
+- `ops/lib/gates.ex` and `packages/gatehouse/lib/gatehouse/steps.ex`: `source_rules`, `replay_keys` and `loop.rehearsal` name their fork in `inputs` (design D1, task 1.6).
 - Gate wall time on lanes and land trees drops by the reused steps. The figures are recorded at task 3.

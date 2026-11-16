@@ -6,6 +6,7 @@ defmodule LagrangeHost.PgLiveClusterTest do
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
+  @script Path.join(LagrangeHost.package_roles(), "databases/files/lagrange-pg-dumps")
   @packages Path.join(LagrangeHost.package_roles(), "databases/tasks/packages.yml")
 
   @bins %{
@@ -33,14 +34,21 @@ defmodule LagrangeHost.PgLiveClusterTest do
     """,
     "runuser" => ~S"""
     #!/bin/sh
+    user=$2
     while [ "$1" != "--" ]; do shift; done
     shift
     echo "runuser $*" >> "$STUB_LOG"
+    echo "as $user: $*" >> "$STUB_LOG"
     exec "$@"
+    """,
+    "pg_conftool" => ~S"""
+    #!/bin/sh
+    [ -f "${STUB_SOCKETS:-}" ] || exit 1
+    awk -v v="$2" -v n="$3" '$1 == v && $2 == n {print $3; f = 1} END {exit !f}' "$STUB_SOCKETS"
     """,
     "pg_dumpall" => ~S"""
     #!/bin/sh
-    echo "-- dump of $*"
+    echo "-- dump of $* on $PGHOST"
     [ -z "$STUB_DUMP_FAIL" ] || exit 1
     """,
     "dpkg-query" => ~S"""
@@ -382,6 +390,48 @@ defmodule LagrangeHost.PgLiveClusterTest do
       assert out =~ "17/main", out
     end
 
+    test "a cluster is dumped as its owner through its own socket directory", %{tmp_dir: dir} do
+      bin = mkdir(Path.join(dir, "bin"))
+
+      for {name, body} <- @bins do
+        File.write!(Path.join(bin, name), body)
+        File.chmod!(Path.join(bin, name), 0o755)
+      end
+
+      File.write!(
+        Path.join(dir, "clusters"),
+        "18  platform  5432 online postgres #{dir}/data/platform /dev/null\n" <>
+          "18  ci  5435 online loop-ci #{dir}/data/ci /dev/null\n"
+      )
+
+      File.write!(Path.join(dir, "sockets"), "18 ci '/var/lib/loop-ci/pg-socket'\n")
+      File.write!(Path.join(dir, "log"), "")
+
+      {out, 0} =
+        System.cmd("bash", [@script, Path.join(dir, "dumps"), "pre-change", "3"],
+          stderr_to_stdout: true,
+          env: [
+            {"STUB_CLUSTERS", Path.join(dir, "clusters")},
+            {"STUB_SOCKETS", Path.join(dir, "sockets")},
+            {"STUB_LOG", Path.join(dir, "log")},
+            {"STUB_DUMP_FAIL", ""},
+            {"PATH", bin <> ":" <> System.get_env("PATH")}
+          ]
+        )
+
+      log = File.read!(Path.join(dir, "log"))
+      assert log =~ "as postgres: pg_dumpall -p 5432", out
+      assert log =~ "as loop-ci: pg_dumpall -p 5435", out
+
+      read = fn name ->
+        file = Enum.find(dumps(dir), &String.ends_with?(&1, "-18-#{name}.sql.gz"))
+        :zlib.gunzip(File.read!(Path.join([dir, "dumps/pre-change", file])))
+      end
+
+      assert read.("ci") =~ "on /var/lib/loop-ci/pg-socket"
+      assert read.("platform") =~ "on /var/run/postgresql"
+    end
+
     test "a package that is not installed yet counts as a change", %{tmp_dir: dir} do
       {out, 0, _} = dumping(dir, [{"17", "main", 5432, "online", @held}], [])
 
@@ -445,7 +495,6 @@ defmodule LagrangeHost.PgLiveClusterTest do
   end
 
   @role Path.join(LagrangeHost.package_roles(), "databases")
-  @script Path.join(LagrangeHost.package_roles(), "databases/files/lagrange-pg-dumps")
 
   @check_bins %{
     "psql" => ~S"""

@@ -3,11 +3,14 @@ defmodule Lagrange.Loop.AsyncModulesTest do
   # shares, so the suite is not one serial queue of git-heavy tests that outlasts the gate.
   use ExUnit.Case, async: true
 
+  # A connection of its own (`Postgrex.start_link`) works outside the test's sandbox, so the
+  # locks it takes reach every other test's transaction.
   @shared [
     "File.cd",
     "Mix.Tasks.Lagrange.Loop.run",
     "Gatehouse.Config.put_override",
-    "capture_io(:stderr"
+    "capture_io(:stderr",
+    "Postgrex.start_link"
   ]
 
   defp modules do

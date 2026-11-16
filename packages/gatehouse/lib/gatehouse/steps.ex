@@ -209,6 +209,7 @@ defmodule Gatehouse.Steps do
       checks: "security findings at medium confidence or above",
       command: "mix sobelow --format json, in each project, against its .sobelow-skips.tsv",
       run: fn argv -> Gatehouse.Sobelow.run(argv) end,
+      plan: &Gatehouse.Sobelow.plan/1,
       guards: :security,
       fix:
         {:edit,

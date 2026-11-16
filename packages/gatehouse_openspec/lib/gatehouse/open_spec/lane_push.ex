@@ -1,0 +1,181 @@
+defmodule Gatehouse.OpenSpec.LanePush do
+  @moduledoc """
+  The one push a lane makes (`coding-loop/FR-495`). It checks that HEAD is
+  on a `lane/NAME` branch, that the worktree is clean and that the verdict
+  record holds an `ok` `precommit` verdict for HEAD's tree, then runs one
+  plain `git push server HEAD:refs/heads/BRANCH`. It takes no remote, ref
+  or flag, never forces, never rebases, and skips the push when `server`
+  already holds HEAD. Each refusal names its fix and pushes nothing.
+  """
+
+  alias Gatehouse.Verdicts
+  alias Gatehouse.OpenSpec.Lane
+
+  @remote "server"
+
+  @doc """
+  Pushes the lane at `path`. `:git` names another `git` executable. Returns
+  the hand-back block to print, or `{:error, reason}`.
+  """
+  @spec push(Path.t(), keyword()) :: {:ok, String.t()} | {:error, String.t()}
+  def push(path, opts \\ []) do
+    git = opts[:git] || "git"
+
+    with {:ok, branch} <- lane_branch(path, git),
+         :ok <- clean(path, git),
+         {:ok, head} <- green(path, git),
+         :ok <- remote(path, git),
+         :ok <- send_head(path, branch, head, git) do
+      {:ok, block(path, branch, head)}
+    end
+  end
+
+  defp lane_branch(path, git) do
+    case git(path, ["symbolic-ref", "--short", "-q", "HEAD"], git) do
+      {"lane/" <> name = branch, 0} when name != "" ->
+        {:ok, branch}
+
+      {out, _} ->
+        {:error,
+         "#{inspect(out)} is not a lane branch; nothing pushed\n" <>
+           "fix: work on a `lane/NAME` branch, started with `mix gatehouse.lane.new NAME`"}
+    end
+  end
+
+  defp clean(path, git) do
+    case git(path, ["status", "--porcelain", "--untracked-files=all"], git) do
+      {"", 0} ->
+        :ok
+
+      {out, 0} ->
+        paths = out |> String.split("\n", trim: true) |> Enum.map_join("\n", &("  " <> &1))
+
+        {:error,
+         "#{path} holds uncommitted work; nothing pushed:\n#{paths}\n" <>
+           "fix: commit it (mix gatehouse.openspec.task_commit) or remove it, then run this again"}
+
+      {out, _} ->
+        {:error, "cannot read the status of #{path}; nothing pushed:\n" <> String.trim(out)}
+    end
+  end
+
+  defp green(path, git) do
+    with {head, 0} <- git(path, ["rev-parse", "HEAD"], git),
+         {tree, 0} <- git(path, ["rev-parse", "HEAD^{tree}"], git) do
+      verdict(path, String.trim(head), String.trim(tree))
+    else
+      {out, _} -> {:error, "cannot read HEAD of #{path}; nothing pushed:\n" <> String.trim(out)}
+    end
+  end
+
+  defp verdict(path, head, tree) do
+    case Verdicts.fetch(path, tree, "precommit") do
+      %{"status" => "ok"} ->
+        {:ok, head}
+
+      %{"status" => status} = row ->
+        {:error,
+         "the last precommit on this tree is #{status}; nothing pushed\n" <>
+           Verdicts.describe(row) <> "\nfix: fix the findings, then run `mix precommit`"}
+
+      nil ->
+        {:error,
+         "no precommit verdict is recorded for HEAD's tree; nothing pushed\n" <>
+           "fix: run `mix precommit` on this commit, then run this again"}
+    end
+  end
+
+  defp remote(path, git) do
+    case git(path, ["remote", "get-url", @remote], git) do
+      {_, 0} -> :ok
+      _ -> {:error, "no remote #{@remote}; nothing pushed\nfix: git remote add #{@remote} URL"}
+    end
+  end
+
+  defp send_head(path, branch, head, git) do
+    case remote_sha(path, branch, git) do
+      {:ok, ^head} -> :ok
+      {:ok, _} -> do_push(path, branch, head, git)
+      {:error, message} -> {:error, message}
+    end
+  end
+
+  defp do_push(path, branch, head, git) do
+    case git(path, ["push", @remote, "HEAD:refs/heads/" <> branch], git) do
+      {_, 0} ->
+        case remote_sha(path, branch, git) do
+          {:ok, ^head} -> :ok
+          _ -> {:error, "#{@remote} does not hold #{head} on #{branch} after the push"}
+        end
+
+      {out, _} ->
+        {:error, rejected(path, branch, out, git)}
+    end
+  end
+
+  defp rejected(path, branch, out, git) do
+    held =
+      case remote_sha(path, branch, git) do
+        {:ok, sha} when sha != "" ->
+          "#{@remote}/#{branch} holds #{sha}, which HEAD does not contain; "
+
+        _ ->
+          ""
+      end
+
+    "the push to #{@remote} was refused; #{held}nothing was rebased or forced:\n" <>
+      String.trim(out) <> "\nfix: report it to the orchestrator, who decides how the lane moves"
+  end
+
+  defp remote_sha(path, branch, git) do
+    case git(path, ["ls-remote", @remote, "refs/heads/" <> branch], git) do
+      {out, 0} -> {:ok, out |> String.split() |> List.first() |> Kernel.||("")}
+      {out, _} -> {:error, "cannot read #{@remote}: " <> String.trim(out)}
+    end
+  end
+
+  defp block(path, branch, head) do
+    pushed = "Pushed: #{@remote} #{branch} at #{head}"
+
+    case Lane.report(path) do
+      {:ok, report} -> pushed <> "\n" <> handback(report, branch, head)
+      {:error, message} -> pushed <> "\n(the lane report could not be written: #{message})"
+    end
+  end
+
+  defp handback(report, branch, head) do
+    tasks = get_in(report, ["tasks", "items"]) || []
+    ids = get_in(report, ["ids", "items"]) || []
+
+    [
+      "## Hand-back: #{report["lane"] || branch}",
+      "Head: #{head} on #{branch}",
+      "Tasks: " <> list(tasks, &task/1),
+      "Ids taken: " <> list(ids, & &1),
+      "Gates: " <> gates(report["verdicts"]),
+      "Notes: " <> list(report["notes"] || [], &"#{&1["kind"]}: #{&1["text"]}")
+    ]
+    |> Enum.join("\n")
+  end
+
+  defp list([], _line), do: "none"
+  defp list(items, line), do: Enum.map_join(items, "; ", line)
+
+  defp task(t) do
+    "#{t["id"]} - #{t["verify"] || "no verify step"}" <>
+      if(t["missing"] in [nil, []],
+        do: " - Fault-injection: #{t["fault_injection"]} / Caught-by: #{t["caught_by"]}",
+        else: " - missing " <> Enum.join(t["missing"], ", ")
+      )
+  end
+
+  defp gates(rows) when is_list(rows) and rows != [],
+    do: Enum.map_join(rows, "; ", &"#{&1["gate"]} #{&1["status"]}")
+
+  defp gates(_), do: "none recorded"
+
+  defp git(path, args, git) do
+    {out, status} = System.cmd(git, args, cd: path, stderr_to_stdout: true)
+    {String.trim(out), status}
+  end
+end

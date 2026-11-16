@@ -36,6 +36,9 @@ defmodule Gatehouse.GatesSinceTest do
     Config.put_override(:disk_floor_env, :unset)
     Config.put_override(:root, dir)
     Config.put_override(:docker_free_bytes, {:ok, 100 * @gib})
+    # guards: the prepush read the host's own free space and refused below its floor
+    # (exit 75) on a loop host short of space; the fixture names its own free space
+    Config.put_override(:disk_free_bytes, 100 * @gib)
 
     GitFixture.repo!(dir, %{
       "lib/a.ex" => "a\n",
@@ -46,7 +49,7 @@ defmodule Gatehouse.GatesSinceTest do
     base = dir |> GitFixture.git!(~w(rev-parse HEAD)) |> String.trim()
 
     on_exit(fn ->
-      for key <- [:root, :docker_free_bytes, :heavy_port, :disk_floor_env],
+      for key <- [:root, :docker_free_bytes, :disk_free_bytes, :heavy_port, :disk_floor_env],
           do: Config.delete_override(key)
     end)
 

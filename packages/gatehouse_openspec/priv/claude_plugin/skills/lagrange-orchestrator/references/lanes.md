@@ -5,7 +5,7 @@ Use it only while no `lagrange-loop` MCP server is connected and
 loads, run `mix lagrange.loop` instead. Lane mode emulates the runner:
 you start lanes, review their hand-backs and land them leaving the
 records the runner leaves (`coding-loop/FR-145`), so switching to the
-runner changes nothing a reviewer reads. You never push.
+runner changes nothing a reviewer reads. You never push a lane branch by hand: each lane ends with `mix gatehouse.lane.push`, the requested push of its own branch to `server`.
 
 ## Start lanes
 
@@ -34,6 +34,8 @@ runner changes nothing a reviewer reads. You never push.
    - the escalation rule: a question the files cannot answer goes into
      the hand-back, never to a person directly;
    - the tool list;
+   - the push: the lane finishes with `mix gatehouse.lane.push`, which is
+     the requested push of its branch to `server`;
    - the line "Follow `lagrange-lane-protocol`.";
    - then the data: the brief, `mix gatehouse.brief --change CHANGE`
      output; the previous hand-back when you resume; the reserved
@@ -56,6 +58,8 @@ and holds the notes the lane wrote as it went, so a lane whose last call
 was refused lost nothing. The final message's hand-back is a summary of
 it. Never resume a lane to obtain its report; resume a lane only to send
 it findings or a task.
+
+A lane that ran `mix gatehouse.lane.push` is pushed: the report's head is the pushed head, and a lane whose command refused names the fix in its notes or final message.
 
 Review and route each hand-back with the `lagrange-reviewer` skill: its
 deterministic checks first (committed work, the verdict record,

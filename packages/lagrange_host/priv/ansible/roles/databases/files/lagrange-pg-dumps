@@ -5,7 +5,8 @@
 #
 # Dumps every running PostgreSQL cluster of this host whole with pg_dumpall, gzipped, to
 # DIR/KIND/<UTC stamp>-<major>-<name>.sql.gz, under directories only root can enter, and
-# keeps the newest KEEP dumps of each cluster. A cluster that is down is named and skipped:
+# keeps the newest KEEP dumps of each cluster, each read as its owner through its own socket
+# directory. A cluster that is down is named and skipped:
 # its data stays on disk. With --check, each new dump is restored into a scratch server on a
 # private socket, and its databases with their table counts are compared with the running
 # cluster's. Any failed dump or check exits non-zero after the other clusters are done.
@@ -23,6 +24,16 @@ case "$keep" in '' | *[!0-9]*) usage ;; esac
 case "$kind" in '' | */* | .*) usage ;; esac
 
 as_pg() { runuser -u postgres -- "$@"; }
+as_owner() { runuser -u "$owner" -- "$@"; }
+
+# The first socket directory cluster $1/$2 listens on.
+socket_dir() {
+  local dirs
+  dirs=$(pg_conftool -s "$1" "$2" show unix_socket_directories 2>/dev/null) || dirs=""
+  dirs=${dirs%%,*}
+  dirs=${dirs//[\' ]/}
+  echo "${dirs:-/var/run/postgresql}"
+}
 
 part=""
 scratch=""
@@ -44,11 +55,13 @@ chmod 0700 "$dir" "$out"
 databases="select datname from pg_database where datallowconn order by 1"
 tables="select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind in ('r', 'p') and n.nspname not in ('pg_catalog', 'information_schema') and n.nspname not like 'pg_toast%'"
 
-# One line per database a server holds, "<name> <user tables>"; the arguments reach psql.
+# One line per database a server holds, "<name> <user tables>", read with $1 (as_pg or
+# as_owner); the other arguments reach psql.
 inventory() {
-  local db
-  as_pg psql -X -At "$@" -d postgres -c "$databases" | while IFS= read -r db; do
-    printf '%s %s\n' "$db" "$(as_pg psql -X -At "$@" -d "$db" -c "$tables" </dev/null)"
+  local db run=$1
+  shift
+  $run psql -X -At "$@" -d postgres -c "$databases" | while IFS= read -r db; do
+    printf '%s %s\n' "$db" "$($run psql -X -At "$@" -d "$db" -c "$tables" </dev/null)"
   done
 }
 
@@ -65,8 +78,8 @@ restore_check() {
   # what counts is what the restored server holds.
   gunzip -c "$file" | as_pg psql -X -q -h "$scratch" -p "$sport" -U postgres -d postgres \
     >/dev/null 2>"$scratch/restore.err" || true
-  want=$(inventory -p "$port")
-  got=$(inventory -h "$scratch" -p "$sport" -U postgres)
+  want=$(inventory as_owner -p "$port")
+  got=$(inventory as_pg -h "$scratch" -p "$sport" -U postgres)
   as_pg "$scratch_bin/pg_ctl" -D "$scratch/data" -m fast stop >/dev/null 2>&1 || true
   rm -rf "$scratch"
   scratch=""
@@ -79,7 +92,7 @@ restore_check() {
 }
 
 status=0
-while read -r ver name port state _ <&3; do
+while read -r ver name port state owner _ <&3; do
   case "$state" in
     online*) ;;
     *)
@@ -87,9 +100,11 @@ while read -r ver name port state _ <&3; do
       continue
       ;;
   esac
+  export PGHOST
+  PGHOST=$(socket_dir "$ver" "$name")
   file="$out/$(date -u +%Y%m%dT%H%M%SZ)-$ver-$name.sql.gz"
   part="$file.part"
-  if ! as_pg pg_dumpall -p "$port" </dev/null | gzip -c >"$part" || ! gzip -t "$part"; then
+  if ! as_owner pg_dumpall -p "$port" </dev/null | gzip -c >"$part" || ! gzip -t "$part"; then
     rm -f "$part"
     part=""
     echo "dump of $ver/$name on port $port failed" >&2

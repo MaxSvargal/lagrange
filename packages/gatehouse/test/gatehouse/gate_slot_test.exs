@@ -342,4 +342,25 @@ defmodule Gatehouse.GateSlotTest do
       assert File.exists?(Path.join(project, "_build/dev/lib/scratch/ebin/Elixir.Scratch.beam"))
     end
   end
+
+  describe "a gate command stopped by SIGTERM" do
+    test "a waiter and a holder stopped by SIGTERM exit 143, and the slot frees", context do
+      first = holder(context, "first")
+      assert_in(first)
+      waiter = holder(context, "second")
+      heard(waiter, "waits")
+
+      System.cmd("kill", ["-TERM", to_string(waiter.pid)])
+      assert heard(waiter, "SIGTERM") =~ "gate slot: second stopped by SIGTERM; exiting 143"
+      assert exited(waiter) == 143
+
+      third = holder(context, "third")
+      heard(third, "waits")
+      System.cmd("kill", ["-TERM", to_string(first.pid)])
+      assert exited(first) == 143
+      assert_in(third, 5_000)
+      release(third)
+      assert exited(third) == 0
+    end
+  end
 end

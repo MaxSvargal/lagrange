@@ -213,7 +213,7 @@ enforcing, with the week's reports in the measurement task.
 | `LagrangeTestKit.DataCase` `:real_schemas` async guard | adopted as the model for the serial-tag guard |
 | `mix gatehouse.metrics` (`report-cost-speed-and-quality-each-week`) | adopted; this change adds a table and a journal append |
 | lesson journal, promotion and cap (`learn-from-each-incident`) | adopted; one source added |
-| `mix gatehouse.practices.propose` (`learn-agent-practices-from-run-metrics`) | adopted by `depends_on`, not copied |
+| `mix gatehouse.practices.propose` (`learn-agent-practices-from-run-metrics`) | adopted once it has landed (task 6.3 waits for it), not copied; not a `depends_on` edge since 2026-11-16, as only task 6.3 needs it |
 | Molecule run helper in `LagrangeHost.Molecule` | not adopted here; `slim-the-docker-tier` builds on `Converged` |
 | a lint that fails a slow test in `mix test` | not adopted, see Decision 6 |
 

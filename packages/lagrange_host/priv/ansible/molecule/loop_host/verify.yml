@@ -538,3 +538,100 @@
           pid=$(cat /tmp/serve-ports-listener.pid)
           [ "$pid" -gt 0 ] && kill "$pid"
       changed_when: true
+
+    # deployment/FR-357/S1 : the rules on a converged host
+    - name: The tmpfiles rules, the sweep timer per loop account and the journal limit
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          rules=$(systemd-tmpfiles --cat-config)
+          for p in '/tmp/gl-*' '/tmp/loop-base-*' '/home/dev1/loops/_wt/*' '/home/dev2/loops/_wt/*'; do
+            grep -Eq "^e $(printf %s "$p" | sed 's/[*]/[*]/g') +- +- +- +1d" <<<"$rules"
+          done
+          for a in dev1 dev2; do
+            systemctl is-enabled "lagrange-scratch@$a.timer"
+            systemctl is-active "lagrange-scratch@$a.timer"
+          done
+          grep -q -- '--image-age 48h' /etc/systemd/system/lagrange-scratch@.service
+          grep -q 'until=\$image_age' /usr/local/bin/lagrange-scratch
+          systemd-analyze cat-config systemd/journald.conf | grep -qx 'SystemMaxUse=500M'
+      changed_when: false
+
+    # deployment/FR-357/S2 : the clean removes an old directory and keeps a new one
+    - name: A directory 2 days old and one 1 hour old under /tmp
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          rm -rf /tmp/gl-old /tmp/gl-new
+          mkdir -p /tmp/gl-old/_build /tmp/gl-new/_build
+          touch /tmp/gl-old/_build/x /tmp/gl-new/_build/x
+          touch -d '2 days ago' /tmp/gl-old/_build/x /tmp/gl-old/_build /tmp/gl-old
+          touch -d '1 hour ago' /tmp/gl-new/_build/x /tmp/gl-new/_build /tmp/gl-new
+      changed_when: true
+
+    - name: The tmpfiles clean runs
+      ansible.builtin.command: systemd-tmpfiles --clean
+      changed_when: true
+
+    - name: The old directory is gone and the new one stays
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          test ! -e /tmp/gl-old
+          test -e /tmp/gl-new/_build/x
+      changed_when: false
+
+    # deployment/FR-357/S4 : each account's daily timer removes the directories its account owns
+    - name: A directory each account owns, older than 1 day
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          for a in dev1 dev2; do
+            rm -rf /tmp/gl-owned-$a
+            sudo -u "$a" mkdir -p /tmp/gl-owned-$a/_build
+            sudo -u "$a" touch -d '2 days ago' /tmp/gl-owned-$a/_build /tmp/gl-owned-$a
+          done
+      changed_when: true
+
+    - name: Each account's sweep service runs, as the timer starts it
+      ansible.builtin.command: systemctl start lagrange-scratch@{{ item }}.service
+      loop: [dev1, dev2]
+      changed_when: true
+
+    - name: Both directories are gone
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: test ! -e /tmp/gl-owned-dev1 && test ! -e /tmp/gl-owned-dev2
+      changed_when: false
+
+    # deployment/FR-357/S5 (SCR-003) : an entry of /tmp under any name is aged, the entries other services own are kept
+    - name: An old and a fresh build directory and an old private directory under /tmp
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          rm -rf /tmp/dev2-build-x /tmp/dev2-build-y /tmp/systemd-private-x
+          mkdir -p /tmp/dev2-build-x/obj /tmp/dev2-build-y/obj /tmp/systemd-private-x/obj
+          touch /tmp/dev2-build-x/obj/f /tmp/dev2-build-y/obj/f /tmp/systemd-private-x/obj/f
+          touch -d '4 days ago' /tmp/dev2-build-x/obj/f /tmp/dev2-build-x/obj /tmp/dev2-build-x \
+            /tmp/systemd-private-x/obj/f /tmp/systemd-private-x/obj /tmp/systemd-private-x
+      changed_when: true
+
+    - name: The tmpfiles clean runs
+      ansible.builtin.command: systemd-tmpfiles --clean
+      changed_when: true
+
+    - name: The old build directory is gone, the fresh one and the private directory stay
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          test ! -e /tmp/dev2-build-x
+          test -e /tmp/dev2-build-y/obj/f
+          test -e /tmp/systemd-private-x/obj/f
+          rm -rf /tmp/dev2-build-y /tmp/systemd-private-x
+      changed_when: true
