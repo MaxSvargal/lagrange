@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Managed by ops/ansible (role loop_host, deployment/FR-256, deployment/FR-259, deployment/FR-263, deployment/FR-294, deployment/FR-295, deployment/FR-317, deployment/FR-318, deployment/FR-358, deployment/FR-359, deployment/FR-386, deployment/FR-416, coding-loop/FR-389, testing/FR-1231).
+# Managed by ops/ansible (role loop_host, deployment/FR-256, deployment/FR-259, deployment/FR-263, deployment/FR-294, deployment/FR-295, deployment/FR-317, deployment/FR-318, deployment/FR-358, deployment/FR-359, deployment/FR-386, deployment/FR-416, deployment/FR-417, coding-loop/FR-389, testing/FR-1231).
 #
 # Run `mix prepush` for a branch in a free seat's prepush clone, detached:
 #   lagrange-prepush [REPO] BRANCH [SHA [SINCE|--nightly]]  start; print the unit, log and exit file, return at once;
@@ -28,6 +28,8 @@
 #   A run of a branch other than main proves its commit merged with the mirror's main (deployment/FR-416): the merge
 #   has a fixed identity, main's committer date and a fixed message, so the same pair gives the same commit; a merge
 #   that conflicts ends the run before its first step with a `stale base` row naming main and the paths.
+#   A green run that merged names the merge R in its verdict row with refreshed_from SHA, `--wait` prints
+#   `refreshed S to R`, and the unit pushes R to the branch, leased on SHA (deployment/FR-417).
 #
 #   Before the steps the unit derives the gate records (coding-loop/FR-389): `mix lagrange.loop rehearse --stale` and
 #   `mix gatehouse.surface --drop-stale`, then prepush-SHORTSHA.records.patch and prepush-SHORTSHA.tree beside the exit
@@ -205,6 +207,11 @@ if [ "${1:-}" = "--wait" ]; then
   done
   code="$(tr -d '[:space:]' < "$done_file")"
   case "$code" in ''|*[!0-9]*) die "$done_file holds '$code', not an exit code" ;; esac
+  # A run that merged main proved that merge, not the commit it was started on (deployment/FR-417).
+  if [ -s "$PREPUSH_LOGS/prepush-$s.refreshed" ]; then
+    read -r from to < "$PREPUSH_LOGS/prepush-$s.refreshed"
+    printf 'refreshed %s to %s\n' "$(short "$from")" "$(short "$to")"
+  fi
   if [ "$code" -ne 0 ]; then
     printf 'prepush %s failed with %s; log %s\n' "$s" "$code" "$log"
     grep -nE '(^|[^a-z])(error|failed|failure)([^a-z]|$)|^\*\*|^[[:space:]]+[0-9]+\) test|warning: .*(treated as error)' "$log" 2>/dev/null | tail -n 40 || true
@@ -377,6 +384,12 @@ systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --sl
     if [ "$code" -eq 0 ] && [ -s "$stem.tree" ]; then
       mkdir -p _build && printf "%s\t%s\t%s\n" "$gate" "$proved_commit" "$(cat "$stem.tree")" >> "_build/$gate.passed"
     fi
+    # A green refreshed run publishes the merge it proved to its branch on the mirror, a fast-forward leased on SHA:
+    # a branch a person moved meanwhile keeps their commit (deployment/FR-417). A red run publishes nothing.
+    if [ "$code" -eq 0 ] && [ "$proved_commit" != "$sha" ]; then
+      git push -q --force-with-lease="refs/heads/$branch:$sha" origin "$proved_commit:refs/heads/$branch" >> "$log" 2>&1 \
+        || echo "refresh: $branch moved past $(printf %.8s "$sha"), $(printf %.8s "$proved_commit") not published" >> "$log"
+    fi
     # The row of the run (deployment/FR-361): the gate wrapper records the pass, this is the verdict a reader of the stream sees.
     if [ -n "$wrap" ]; then
       step=""
@@ -396,7 +409,9 @@ systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --sl
       read -r base paths < "$stem.stale"
       set -- "$@" status="stale base" failed="$paths"
     fi
-    [ -z "$verdict" ] || "$verdict" end "$gate" "$sha" "$run" "$code" base="$base" "$@" || true
+    # A refreshed run names the merge it proved, and the commit it started on as refreshed_from (deployment/FR-417).
+    [ "$proved_commit" = "$sha" ] || set -- "$@" refreshed_from="$sha"
+    [ -z "$verdict" ] || "$verdict" end "$gate" "$proved_commit" "$run" "$code" base="$base" "$@" || true
   ' sh "$branch" "$sha" "$log" "$done_file" "$since" "$nightly" "${queue:+1}" "${PREPUSH_REPO:-}" "$vfile" "$verdict" "$gate" \
   "${LAGRANGE_VERDICTS:-}" "$self" "$conf" "$s"
 

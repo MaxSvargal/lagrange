@@ -1,4 +1,4 @@
-# protects: the loop_host play installs the prepush helper and writes an account's settings and clone only for a repository marked prepush, `lagrange-prepush` starts one transient user unit per account that fetches, checks out the sha detached, cleans, installs and proves and returns at once, refuses a second concurrent run, and `--wait` returns the recorded code with the failing lines (deployment/FR-256/S1 to S4), every seat clone of every prepush account keeps its recorded passes in one shared group-writable directory per repository (deployment/FR-263/S1 to S3), and the prepush runs since a SINCE it is given (deployment/FR-295/S1), a run of a branch other than main proves its commit merged with the mirror's main at its start and again on its gate's refresh, ends `stale base` on a conflict, and leaves a branch on main and main itself unmerged (deployment/FR-416/S1 to S4)
+# protects: the loop_host play installs the prepush helper and writes an account's settings and clone only for a repository marked prepush, `lagrange-prepush` starts one transient user unit per account that fetches, checks out the sha detached, cleans, installs and proves and returns at once, refuses a second concurrent run, and `--wait` returns the recorded code with the failing lines (deployment/FR-256/S1 to S4), every seat clone of every prepush account keeps its recorded passes in one shared group-writable directory per repository (deployment/FR-263/S1 to S3), and the prepush runs since a SINCE it is given (deployment/FR-295/S1), a run of a branch other than main proves its commit merged with the mirror's main at its start and again on its gate's refresh, ends `stale base` on a conflict, and leaves a branch on main and main itself unmerged (deployment/FR-416/S1 to S4), and a green refreshed run names and publishes its merge, leased on its commit (deployment/FR-417/S1 to S3)
 defmodule LagrangeHost.LoopHostPrepushTest do
   use ExUnit.Case, async: true
 
@@ -818,6 +818,73 @@ esac
       assert log =~ "base: main at #{b}", log
       assert Enum.any?(log_lines(dir), &(&1 =~ ~r/^mix prepush .* at #{a} /))
       refute Enum.any?(log_lines(dir), &(&1 =~ "refresh-env"))
+    end
+  end
+
+  defp verdicts(stream), do: [{"PREPUSH_VERDICT", @verdict}, {"LAGRANGE_VERDICTS", stream}]
+
+  # The run's `started` row and its one verdict row, which name one run.
+  defp rows_of(stream) do
+    rows = stream |> File.read!() |> String.split("\n", trim: true) |> Enum.map(&Jason.decode!/1)
+    assert [started] = Enum.filter(rows, &(&1["row"] == "started"))
+    assert [verdict] = Enum.filter(rows, &(&1["row"] == "verdict"))
+    assert started["run"] == verdict["run"]
+    verdict
+  end
+
+  describe "deployment/FR-417" do
+    setup :ready
+
+    @tag scenario: "deployment/FR-417/S1"
+    test "S1 a green refresh names the merge it proved and publishes it to the branch",
+         %{tmp_dir: dir, mirror: mirror} = ctx do
+      {_b, s} = moved(ctx, [{"b.txt", "b\n"}], [{"s.txt", "s\n"}])
+      stream = Path.join(dir, "verdicts.jsonl")
+
+      {_, 0} = helper(dir, ["land/x", s], verdicts(stream))
+
+      r = git(~w(rev-parse HEAD), cd: clone(dir))
+      refute r == s
+      assert run_exit(dir, s) == "0", run_log(dir, s)
+      assert %{"commit" => ^r, "refreshed_from" => ^s, "status" => "green"} = rows_of(stream)
+      assert git(~w(rev-parse refs/heads/land/x), cd: mirror) == r
+      {out, 0} = helper(dir, ["--wait", s8(s)])
+      assert out =~ "refreshed #{s8(s)} to #{s8(r)}\n", out
+    end
+
+    @tag scenario: "deployment/FR-417/S2"
+    test "S2 a branch a person moved while the run ran keeps that commit, and the merge is not published",
+         %{tmp_dir: dir, mirror: mirror} = ctx do
+      {_b, s} = moved(ctx, [{"b.txt", "b\n"}], [{"s.txt", "s\n"}])
+      t = commit_on(dir, mirror, s, "person", [{"t.txt", "t\n"}])
+      moves = Path.join(dir, "moves.sh")
+      File.write!(moves, "git --git-dir=#{mirror} update-ref refs/heads/land/x #{t}\n")
+      stream = Path.join(dir, "verdicts.jsonl")
+
+      {_, 0} = helper(dir, ["land/x", s], [{"STUB_MAIN_MOVES", moves} | verdicts(stream)])
+
+      r = git(~w(rev-parse HEAD), cd: clone(dir))
+      log = run_log(dir, s)
+      assert run_exit(dir, s) == "0", log
+      assert git(~w(rev-parse refs/heads/land/x), cd: mirror) == t
+      assert %{"commit" => ^r, "refreshed_from" => ^s, "status" => "green"} = rows_of(stream)
+      assert log =~ "refresh: land/x moved past #{s8(s)}, #{s8(r)} not published", log
+    end
+
+    @tag scenario: "deployment/FR-417/S3"
+    test "S3 a red refresh publishes nothing and still names the merge it ran on",
+         %{tmp_dir: dir, mirror: mirror} = ctx do
+      {_b, s} = moved(ctx, [{"b.txt", "b\n"}], [{"s.txt", "s\n"}])
+      File.write!(Path.join(dir, "mix_fails"), "")
+      stream = Path.join(dir, "verdicts.jsonl")
+
+      {_, 0} = helper(dir, ["land/x", s], verdicts(stream))
+
+      r = git(~w(rev-parse HEAD), cd: clone(dir))
+      refute r == s
+      assert run_exit(dir, s) == "1", run_log(dir, s)
+      assert git(~w(rev-parse refs/heads/land/x), cd: mirror) == s
+      assert %{"commit" => ^r, "refreshed_from" => ^s, "status" => "red"} = rows_of(stream)
     end
   end
 end

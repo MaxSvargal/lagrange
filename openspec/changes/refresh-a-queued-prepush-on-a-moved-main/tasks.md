@@ -16,7 +16,9 @@
 
 ## 4. The verdict and the push (`deployment/FR-417`)
 
-- [ ] 4.1 After 1.1 and 3.1, write `deployment/FR-417/S1` to `S3` first in the same file. S1 is red on 3.1, where the verdict names S. Then write `refreshed_from` in the verdict row, the `refreshed` line for `--wait`, and the leased fast-forward push on green (design D5). Verify S1 to S3. Oracle: a push without the lease overwrites T in S2. {tokens: 35000}
+- [x] 4.1 After 1.1 and 3.1, write `deployment/FR-417/S1` to `S3` first in the same file. S1 is red on 3.1, where the verdict names S. Then write `refreshed_from` in the verdict row, the `refreshed` line for `--wait`, and the leased fast-forward push on green (design D5). Verify S1 to S3. Oracle: a push without the lease overwrites T in S2. {tokens: 35000}
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-prepush -- line 390 `--force-with-lease="refs/heads/$branch:$sha"` -> `--force` in the unit's green push (the push overwrites T, the person's later commit on land/x)
+  Caught-by: packages/lagrange_host/test/loop_host_prepush_test.exs:856 -- "S2 a branch a person moved while the run ran keeps that commit, and the merge is not published"
 
 ## 5. Measure
 
