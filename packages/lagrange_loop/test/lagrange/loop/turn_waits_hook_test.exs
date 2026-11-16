@@ -6,7 +6,7 @@ defmodule Lagrange.Loop.TurnWaitsHookTest do
 
   @hook Path.expand("../../../priv/hooks/turn-waits.sh", __DIR__)
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   # Runs the hook on a Bash call's PreToolUse input: {exit status, stderr}.
   defp run(dir, command, input \\ %{}) do

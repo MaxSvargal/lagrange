@@ -17,7 +17,7 @@ defmodule Gatehouse.Tests.NodeKeyTest do
   alias Gatehouse.Tests.Closure
   alias Gatehouse.Tests.Store
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @test "test/fx/a_test.exs"
   @a "lib/fx/a.ex"
 

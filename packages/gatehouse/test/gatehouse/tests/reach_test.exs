@@ -20,7 +20,7 @@ defmodule Gatehouse.Tests.ReachTest do
   alias Gatehouse.Tests.Closure
   alias Gatehouse.Tests.ReachReport
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @test "test/fx/a_test.exs"
 
   @settings """
