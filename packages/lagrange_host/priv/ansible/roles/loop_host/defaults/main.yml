@@ -136,6 +136,15 @@ lagrange_steward_sudoers: /etc/sudoers.d/lagrange-steward
 lagrange_steward_unit_dir: /etc/systemd/system
 lagrange_steward_file_owner: root
 lagrange_steward_checkout: /var/lib/lagrange/steward/lagrange
+# The checkout is the steward's own clone of this mirror, kept on this branch by each converge,
+# with its dependencies fetched and compiled as the steward when mix.lock or HEAD moved.
+lagrange_steward_repo: lagrange
+lagrange_steward_branch: main
+lagrange_steward_mirror: "{{ lagrange_loop_mirror_root }}/{{ lagrange_steward_repo }}.git"
+lagrange_steward_stamp: "{{ lagrange_steward_home }}/.local/state/lagrange/steward_setup"
+# The pass reaches the loop's database as its own login role, peer-authenticated over the
+# socket with no password, holding row access to the owner's tables and nothing more.
+lagrange_steward_database: "ecto://{{ lagrange_steward_account }}@localhost{% if (lagrange_loop_db_port | default(5432)) != 5432 %}:{{ lagrange_loop_db_port }}{% endif %}/lagrange_loop_{{ lagrange_loop_owner.name }}?socket_dir={{ lagrange_loop_database_socket_dir }}"
 lagrange_steward_every: 5min
 lagrange_steward_env: {}
 lagrange_steward_staging_rows: "{{ lagrange_serve_rows | selectattr('staging', 'defined') | selectattr('staging') | map(attribute='name') | list }}"
