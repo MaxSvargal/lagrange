@@ -35,6 +35,10 @@ a fraction of a second most of the time and 10 to 60 s otherwise.
 | `rule_tests` | 138 | 0.2 s | 3.5 s | 0.15 s |
 | `signal_listeners` | 51 | 0.4 s | 4.7 s | 0.21 s |
 
+Remeasured 2026-11-17 under the source build of task 1.3 (task 3.1's
+record): hash alone 0.44, 0.52, 0.30, 0.27 and 0.36 s in the order above,
+each still over half the median and under half the mean.
+
 The median rule removes all five keys, and each removal costs more than it
 saves: `tree_guards` would give up 11.1 s per hit on average to save 0.58 s
 of hashing. `inputs: fn -> nil end` also turns off the `verification/FR-069`
