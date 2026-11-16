@@ -26,8 +26,8 @@ defmodule Gatehouse.Gates do
   is `:unaffected`), `:diff` to read them with `changed/0` when each scoped
   step starts, or `nil` to run every step whole; `planner:` `(scope, paths -> :skip
   | {:run, argv})`; `passed:` the step names, or a `(step -> boolean | detail)`
-  where a binary is the warning recorded with it, reported `:earlier` without
-  running; `on_result:` called with each result as it lands; `before_step:`
+  where a binary is the warning recorded with it and `{:key, warning}` a pass
+  on the step's content key, reported `:earlier` without running; `on_result:` called with each result as it lands; `before_step:`
   called with each step that runs, before it starts; `classify:` called with a
   failed step's message, a kind other than `nil` ends the step `:environment`
   (`testing/FR-1059`).
@@ -114,6 +114,9 @@ defmodule Gatehouse.Gates do
     earlier = ctx.passed.(step)
 
     cond do
+      match?({:key, _}, earlier) ->
+        %Result{step: step, status: :earlier, message: elem(earlier, 1), kind: :key}
+
       is_binary(earlier) ->
         %Result{step: step, status: :earlier, message: earlier}
 
@@ -392,6 +395,11 @@ defmodule Gatehouse.Gates do
   defp status_text(%Result{status: :unaffected}), do: "unaffected by the diff"
   defp status_text(%Result{status: :failed}), do: "FAILED"
   defp status_text(%Result{status: :ok}), do: "ok"
+
+  defp status_text(%Result{status: :earlier, kind: :key, message: nil}),
+    do: "passed earlier on its inputs"
+
+  defp status_text(%Result{status: :earlier, kind: :key}), do: "warned earlier on its inputs"
   defp status_text(%Result{status: :earlier, message: nil}), do: "passed earlier"
   defp status_text(%Result{status: :earlier}), do: "warned earlier"
   defp status_text(%Result{status: :warned}), do: "warned"
@@ -549,7 +557,8 @@ defmodule Gatehouse.Gates do
   Runs `gate` and raises naming every failed and skipped step when any did
   not pass. `precommit` runs scoped by the diff unless `all: true`; any other
   gate runs whole, skipping the steps its ledger records as passed on a tree
-  this one cannot have changed for them (`run_with_ledger/3`),
+  this one cannot have changed for them and those passed on their content key
+  (`run_with_ledger/3`; `all: true` reads no key),
   inside a test-closure snapshot when the project configures `tests:`. A
   `prepush` is a heavy run and waits its turn on the machine; any other gate
   is a light run and never waits on one (`testing/FR-935`). A prepush whose
@@ -716,8 +725,9 @@ defmodule Gatehouse.Gates do
   defp gate_run(:precommit, _config, steps, _root, step_opts, opts),
     do: fn -> run(steps, [changed: scope(:precommit, opts)] ++ step_opts) end
 
-  defp gate_run(gate, config, steps, root, step_opts, _opts) do
-    run = fn -> run_with_ledger(steps, ledger(gate, root), [root: root] ++ step_opts) end
+  defp gate_run(gate, config, steps, root, step_opts, opts) do
+    ledger_opts = [root: root, all: opts[:all] == true] ++ step_opts
+    run = fn -> run_with_ledger(steps, ledger(gate, root), ledger_opts) end
 
     if Keyword.has_key?(config, :tests),
       do: fn -> Gatehouse.Tests.Affected.around(gate, root, run) end,
@@ -799,9 +809,8 @@ defmodule Gatehouse.Gates do
          {_, 0} <- git(root, ["merge-base", "--is-ancestor", String.trim(sha), "HEAD"]),
          {:ok, changes} <- Gatehouse.Base.changes(root, String.trim(sha)) do
       paths = Enum.map(changes, &elem(&1, 1))
-      global = &(&1 == ".gatehouse.exs" or Gatehouse.Tests.Settings.global?(settings, &1))
 
-      case Enum.find(paths, global) do
+      case Enum.find(paths, &Gatehouse.Tests.Settings.whole?(settings, &1)) do
         nil -> {:ok, paths}
         path -> {:whole, "#{path} changed"}
       end
@@ -867,6 +876,12 @@ defmodule Gatehouse.Gates do
   the step's current `inputs`, and a warned row keeps its finding in the
   summary. `root:` the repository whose tree is hashed; `changed:`,
   `planner:`, `on_result:` and `before_step:` as for `run/2`.
+
+  A step with `paths:` the ledger does not skip is skipped on its content key
+  when another worktree recorded a pass under it, and each pass or warning
+  records its key (`testing/FR-1186`). `all: true` neither reads nor
+  records a key, and a step it fails whose key held a pass is a key miss: the
+  key is dropped and the failure's message begins `key miss` (`testing/FR-1187`).
   """
   @spec run_with_ledger([Step.t()], Path.t(), keyword()) :: [Result.t()]
   def run_with_ledger(steps, ledger, opts \\ []) do
@@ -875,20 +890,20 @@ defmodule Gatehouse.Gates do
     tree = tree_hash(root)
     recorded = read_ledger(ledger)
     inputs = Map.new(steps, &{&1.name, inputs(&1)})
-    passed = &passed_earlier(&1, recorded, inputs[&1.name], tree, root, planner)
-    earlier = Enum.count(steps, passed)
-
-    if earlier > 0,
-      do:
-        Mix.shell().info(
-          "#{Path.basename(ledger, ".passed")}: #{earlier} steps passed earlier on this tree, skipped"
-        )
-
+    keys = Gatehouse.StepKey.keys(steps, inputs, root)
+    live = if opts[:all], do: %{}, else: keys
+    store = if keys != %{}, do: Gatehouse.StepKey.store(root)
+    on_tree = &passed_earlier(&1, recorded, inputs[&1.name], tree, root, planner)
+    on_key = &on_key(store, live[&1.name])
+    passed = &(on_tree.(&1) || on_key.(&1))
+    say_earlier(ledger, Enum.count(steps, on_tree), "on this tree")
+    say_earlier(ledger, Enum.count(steps, &(!on_tree.(&1) and on_key.(&1))), "on their inputs")
     File.mkdir_p!(Path.dirname(ledger))
 
     on_result = Keyword.get(opts, :on_result, fn _result -> :ok end)
 
-    run(steps,
+    steps
+    |> run(
       changed: Keyword.get(opts, :changed),
       planner: planner,
       passed: passed,
@@ -896,10 +911,53 @@ defmodule Gatehouse.Gates do
       classify: Keyword.get(opts, :classify, fn _message -> nil end),
       on_result: fn result ->
         record(ledger, result, tree, inputs)
+        record_key(store, live[result.step.name], result)
         on_result.(result)
       end
     )
+    |> Enum.map(&if(opts[:all], do: key_miss(&1, store, keys[&1.step.name]), else: &1))
   end
+
+  defp say_earlier(_ledger, 0, _where), do: :ok
+
+  defp say_earlier(ledger, count, where),
+    do:
+      Mix.shell().info(
+        "#{Path.basename(ledger, ".passed")}: #{count} steps passed earlier #{where}, skipped"
+      )
+
+  defp on_key(_store, nil), do: false
+
+  defp on_key(store, key) do
+    case Gatehouse.StepKey.recorded(store, key) do
+      {:ok, warning} -> {:key, warning}
+      :none -> false
+    end
+  end
+
+  defp record_key(store, key, %Result{status: status} = result)
+       when is_binary(key) and status in [:ok, :warned],
+       do: Gatehouse.StepKey.record(store, key, result.message)
+
+  defp record_key(_store, _key, _result), do: :ok
+
+  defp key_miss(%Result{status: :failed, step: step} = result, store, key) when is_binary(key) do
+    case Gatehouse.StepKey.recorded(store, key) do
+      {:ok, _warning} ->
+        Gatehouse.StepKey.drop(store, key)
+
+        line =
+          "key miss: #{step.name} failed on key #{String.slice(key, 0, 12)}, which held a pass"
+
+        Mix.shell().error("#{line}; its paths: leave out a file it reads, and the key is dropped")
+        %{result | message: Enum.join(Enum.reject([line, result.message], &is_nil/1), "; ")}
+
+      :none ->
+        result
+    end
+  end
+
+  defp key_miss(result, _store, _key), do: result
 
   defp record(ledger, %Result{status: status, step: %Step{name: name}} = result, tree, inputs)
        when status in [:ok, :warned] and name != @compile_step and tree != nil,

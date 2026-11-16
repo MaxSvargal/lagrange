@@ -165,3 +165,7 @@ MEASURED 2026-11-16 at `server/main` `5169f4fe9` over the open changes' metadata
 MEASURED 2026-11-16 at `lane/wait-chains` `70074652e` with `mix gatehouse.openspec.roadmap --chains`: under the met rule 101 of 294 open changes wait (34%), the longest chain has 16 links from `spend-the-prepush-on-what-changed` to `drive-a-loop-from-a-chat-within-limits`, and 16 have every task ticked and are not archived; with `--rule archived` 138 wait (47%) and the longest chain has 18 links. The two ceilings were set to 34 and 16. Record: `2026.md`.
 
 MEASURED 2026-11-16 on the developer Mac at tree `740ffeb91` (task 4.3, second sample): 20 test files from 10 packages, each run alone under `GATEHOUSE_CLOSURE=node`; every repository module a file loads beyond its app's empty run is in the file's node closure (0 outside in all 20). Records: `select-tests-by-the-functions-they-reach` design.md, Decision 9.
+
+## From the step key (`cache-a-step-pass-by-its-inputs`, `testing/FR-1186`)
+
+MEASURED 2026-11-17 on the developer Mac, load 28 to 45 on 14 CPUs, at `0d39110c0`: the 18 keyed prepush steps through `run_with_ledger/3` took 208.4 s in a first land tree and 1.9 s in a second land tree of the same commit plus a README-only merge, all 18 skipped on their key; keying all 18 takes 887 ms warm (median of 5). Under the compiled-md5 build the second tree hit 0 of 18 (317.4 s), so a check is keyed by its source. Record: `cache-a-step-pass-by-its-inputs` tasks.md, task 3.1.
