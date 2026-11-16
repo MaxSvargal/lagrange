@@ -1,0 +1,11 @@
+# Written by the loop_host role (deployment/FR-357); a hand edit is restored.
+[Unit]
+Description=Sweep the scratch space of the loop account %i each day
+
+[Timer]
+OnCalendar={{ lagrange_loop_scratch_schedule }}
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,5 @@
+# Written by the loop_host role (deployment/FR-357); a hand edit is restored.
+# Entries of every account under the loop's and the gates' temporary paths, removed once older than {{ lagrange_loop_scratch_age }}.
+{% for path in lagrange_loop_scratch_paths %}
+e {{ path }} - - - {{ lagrange_loop_scratch_age }}
+{% endfor %}

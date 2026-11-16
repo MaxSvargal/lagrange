@@ -9,7 +9,12 @@
 
 ## 3. The host
 
-- [ ] 3.1 Write `deployment/FR-357/S1` to `S4` first in `packages/lagrange_host/test/loop_host_scratch_test.exs` over the role's Molecule scenario; red while the role installs no rule. Then add the tmpfiles rules, the daily timer per loop account through `lagrange-as`, the journal report of unremovable paths, the ownership of checkout files and the journald drop-in to the `loop_host` role (design D5). Verify S1 to S4 and `mix host.converge --check` on staging. Oracle: a timer without the image age filter is caught by S1's unit assertion; a rule with age 0 removes `/tmp/gl-new` and fails S2.
+- [x] 3.1 Write `deployment/FR-357/S1` to `S4` first in `packages/lagrange_host/test/loop_host_scratch_test.exs` over the role's Molecule scenario; red while the role installs no rule. Then add the tmpfiles rules, the daily timer per loop account through `lagrange-as`, the journal report of unremovable paths, the ownership of checkout files and the journald drop-in to the `loop_host` role (design D5). Verify S1 to S4 and `mix host.converge --check` on staging. Oracle: a timer without the image age filter is caught by S1's unit assertion; a rule with age 0 removes `/tmp/gl-new` and fails S2.
+  Verify: `cd packages/lagrange_host && mix test --include local_play test/loop_host_scratch_test.exs` (10 passed); `mix host.converge --check` on staging is pending for the orchestrator, and the Molecule scenario (verify.yml, S1 to S4) has not run on a Lima VM.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/defaults/main.yml -- `lagrange_loop_scratch_age` set to `0d`
+  Caught-by: packages/lagrange_host/test/loop_host_scratch_test.exs -- "no rule has an age of zero, so a new directory stays" (S2) and "the tmpfiles rules, the timer per loop account and the journal limit are in place" (S1)
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-scratch -- the `docker builder prune` and `docker image prune` lines lost their `until` filter
+  Caught-by: packages/lagrange_host/test/loop_host_scratch_test.exs -- "the sweep prunes build cache and images with the age filter" (S1)
 
 ## 4. The ceiling
 
