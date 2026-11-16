@@ -351,7 +351,8 @@ defmodule Gatehouse.Tests.Closure do
           [?n, path, 0, inspect(local), 0, hash, ?\n]
         end)
 
-      entries = nodes ++ Enum.map(files, &[?f, &1, 0, Map.fetch!(hashes, &1), ?\n])
+      entries =
+        [mode_entry(:node) | nodes] ++ Enum.map(files, &[?f, &1, 0, Map.fetch!(hashes, &1), ?\n])
 
       {test,
        entries |> Enum.sort() |> then(&:crypto.hash(:sha256, &1)) |> Base.encode16(case: :lower)}
@@ -376,7 +377,7 @@ defmodule Gatehouse.Tests.Closure do
               do: path
 
         hashes = Map.merge(graph.hashes, hash_all(missing, root))
-        Enum.map(closures, fn {test, closure} -> {test, digest(closure, hashes)} end)
+        Enum.map(closures, fn {test, closure} -> {test, digest(closure, hashes, graph.mode)} end)
       end,
       timeout: :infinity
     )
@@ -384,10 +385,16 @@ defmodule Gatehouse.Tests.Closure do
     |> Map.new()
   end
 
-  defp digest(closure, hashes) do
-    closure
-    |> Enum.sort()
-    |> Enum.map(&[&1, 0, Map.fetch!(hashes, &1), ?\n])
+  # The mode is part of every node-mode key, so a pass recorded under one
+  # mode is never read under the other (`testing/FR-1298`). A module key has
+  # no mode entry and keeps the value it had before the node mode existed;
+  # the entry starts with a byte no path holds, so no module key can equal it.
+  defp mode_entry(:node), do: [0, "mode node", ?\n]
+
+  defp digest(closure, hashes, mode) do
+    entries = closure |> Enum.sort() |> Enum.map(&[&1, 0, Map.fetch!(hashes, &1), ?\n])
+
+    if(mode == :node, do: [mode_entry(:node) | entries], else: entries)
     |> then(&:crypto.hash(:sha256, &1))
     |> Base.encode16(case: :lower)
   end
