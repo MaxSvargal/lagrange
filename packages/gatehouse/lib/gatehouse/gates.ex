@@ -583,12 +583,15 @@ defmodule Gatehouse.Gates do
   end
 
   # A recorded verdict is judged against the mirror's base, after a fetch
-  # no older than ten minutes (`testing/FR-1234`).
+  # no older than ten minutes (`testing/FR-1234`); a behind base is refreshed
+  # when the unit names how (`testing/FR-1316`).
   defp run_gate(:prepush, config, opts) do
-    case Gatehouse.Base.mirror(Config.root()) do
+    case Gatehouse.Base.mirror(Config.root(), Gatehouse.BaseRefresh.mirror_opts()) do
+      {:behind, _local, _up, message} ->
+        Gatehouse.BaseRefresh.behind(Config.root(), message, opts)
+
       {:error, message} ->
-        Mix.shell().error("prepush: " <> message)
-        Mix.raise("prepush refused before its first step: the base is not the mirror's")
+        Gatehouse.BaseRefresh.refuse!(message)
 
       {:ok, nil} ->
         Config.with_override(:base_mirror, :none, fn -> run_steps(:prepush, config, opts) end)

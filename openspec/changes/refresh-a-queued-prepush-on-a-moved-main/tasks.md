@@ -4,7 +4,9 @@
 
 ## 2. The gate refresh (`testing/FR-1316`)
 
-- [ ] 2.1 Write `testing/FR-1316/S1` to `S4` first in `packages/gatehouse/test/gatehouse/gates_base_refresh_test.exs`, with a fixture checkout, a fixture bare remote and stub refresh scripts. S1 is red on the base, where the gate refuses. Then make `Gatehouse.Base.mirror/1` return a behind result apart from a fetch failure, and add the refresh to `Gatehouse.Gates.run_gate(:prepush, ...)`: run the command, check the base again, and start the child gate with the parent's `GATEHOUSE_HEAVY_RUN` token, at most twice (design D1, D2, D6). Verify S1 to S4 and the `testing/FR-1234` tests. Oracle: a child started without the parent's token takes a second host seat, which S1's one-holder check catches. {tokens: 50000}
+- [x] 2.1 Write `testing/FR-1316/S1` to `S4` first in `packages/gatehouse/test/gatehouse/gates_base_refresh_test.exs`, with a fixture checkout, a fixture bare remote and stub refresh scripts. S1 is red on the base, where the gate refuses. Then make `Gatehouse.Base.mirror/1` return a behind result apart from a fetch failure, and add the refresh to `Gatehouse.Gates.run_gate(:prepush, ...)`: run the command, check the base again, and start the child gate with the parent's `GATEHOUSE_HEAVY_RUN` token, at most twice (design D1, D2, D6). Verify S1 to S4 and the `testing/FR-1234` tests. Oracle: a child started without the parent's token takes a second host seat, which S1's one-holder check catches. {tokens: 50000}
+  Fault-injection: packages/gatehouse/lib/gatehouse/base_refresh.ex -- `env: [{@count_env, Integer.to_string(count)}]` -> `env: [{@count_env, Integer.to_string(count)}, {"GATEHOUSE_HEAVY_RUN", nil}]` in Gatehouse.BaseRefresh.child/3, line 75 (the child waits for the seat its parent holds)
+  Caught-by: packages/gatehouse/test/gatehouse/gates_base_refresh_test.exs:150 -- "a base that moved during the wait is refreshed and proved by a child in the same seats"
 
 ## 3. The unit merge (`deployment/FR-416`)
 
