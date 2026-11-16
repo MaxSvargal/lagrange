@@ -21,6 +21,7 @@ defmodule Gatehouse.Tests.ReachReplay do
   """
   @moduledoc tier: :public
 
+  alias Gatehouse.Config
   alias Gatehouse.Mutation.Runner
   alias Gatehouse.Tests.Closure
   alias Gatehouse.Tests.Settings
@@ -257,10 +258,13 @@ defmodule Gatehouse.Tests.ReachReplay do
   defp run_tests(_ctx, [], _timeout), do: {:ok, []}
 
   defp run_tests(ctx, tests, timeout) do
+    # The `:mix_test` override stands in for the child, for a test.
+    mix_test = Config.override(:mix_test) || (&Runner.mix_test/5)
+
     tests
     |> Enum.group_by(&Settings.app_dir(ctx.settings, &1))
     |> Enum.reduce_while({:ok, []}, fn {app, app_tests}, {:ok, failed} ->
-      case Runner.mix_test(ctx.root, app, app_tests, env(ctx, app), timeout) do
+      case mix_test.(ctx.root, app, app_tests, env(ctx, app), timeout) do
         {:exit, 0, _out} ->
           {:cont, {:ok, failed}}
 

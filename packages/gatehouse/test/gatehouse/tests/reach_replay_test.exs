@@ -134,7 +134,8 @@ defmodule Gatehouse.Tests.ReachReplayTest do
   end
 
   # A test that rescues the fault and waits forever: the run ends only by
-  # the time limit.
+  # the time limit. A real run of it waits out that limit, so a hang test
+  # puts `stand_in/2` in place of the `mix test` child.
   defp hang(call),
     do: """
       test "hangs on a fault" do
@@ -146,12 +147,58 @@ defmodule Gatehouse.Tests.ReachReplayTest do
       end
     """
 
+  # The `mix test` child of a replay without its clock: what a run of the
+  # test files does is read off `outcomes`, each file's `{outcome,
+  # functions}` in order, the first whose function holds the fault now
+  # deciding, so a hang answers as its time limit passing at once. The
+  # outcomes are the ones the fixture's own test files give in a real run.
+  defp stand_in(root, outcomes) do
+    Config.put_override(:mix_test, fn _root, _app, tests, _env, _timeout ->
+      faulted = faulted(root)
+
+      results =
+        for test <- tests,
+            do:
+              {test,
+               Enum.find_value(outcomes[test] || [], :pass, fn {outcome, funs} ->
+                 if Enum.any?(funs, &(&1 in faulted)), do: outcome
+               end)}
+
+      failed = for {test, :fail} <- results, do: "     #{test}:1\n"
+
+      cond do
+        Enum.any?(results, &(elem(&1, 1) == :hang)) -> {:timeout, ""}
+        failed == [] -> {:exit, 0, ""}
+        true -> {:exit, 2, Enum.join(failed)}
+      end
+    end)
+
+    on_exit(fn -> Config.delete_override(:mix_test) end)
+  end
+
+  # The functions the replay's fault raises in, as it wrote them on disk.
+  defp faulted(root) do
+    for file <- Path.wildcard(Path.join(root, "lib/**/*.ex")),
+        [_, name] <-
+          Regex.scan(
+            ~r/^\s*defp?\s+(\w+)[^\n]*\bdo\n\s*raise "gatehouse.reach.replay: injected fault"/m,
+            File.read!(file)
+          ),
+        uniq: true,
+        do: name
+  end
+
   test "a fault that hangs only selected tests is not a miss", %{tmp_dir: root} do
     before =
       project!(root, %{
         "test/fx/a_test.exs" => test_file("A", hang("Fx.A.f()")),
         "test/fx/c_test.exs" => test_file("C", ~s|  test "g", do: assert(Fx.A.g(:y) == :ok)|)
       })
+
+    stand_in(root, %{
+      "test/fx/a_test.exs" => [hang: ["f", "h"]],
+      "test/fx/c_test.exs" => [fail: ["g"]]
+    })
 
     Replay.run(["--count", "3", "--seed", "1", "--timeout", "8000"])
 
@@ -175,6 +222,11 @@ defmodule Gatehouse.Tests.ReachReplayTest do
         "test/fx/a_test.exs" => test_file("A", built),
         "test/fx/c_test.exs" => test_file("C", ~s|  test "g", do: assert(Fx.A.g(:y) == :ok)|)
       })
+
+    stand_in(root, %{
+      "test/fx/a_test.exs" => [hang: ["g"], fail: ["f", "h"]],
+      "test/fx/c_test.exs" => [fail: ["g"]]
+    })
 
     assert_raise Mix.Error, ~r/0 miss\(es\), 1 timed out/, fn ->
       Replay.run(["--count", "3", "--seed", "1", "--timeout", "8000"])
