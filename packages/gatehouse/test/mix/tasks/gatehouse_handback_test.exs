@@ -14,6 +14,7 @@ defmodule Mix.Tasks.Gatehouse.HandbackTest do
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @checks ["mix", "compile", "--warnings-as-errors", "--force"]
+  @gate_slot Path.expand("../../../priv/mix/gate_slot.exs", __DIR__)
 
   setup %{tmp_dir: dir} do
     main = Path.join(dir, "main")
@@ -371,6 +372,80 @@ defmodule Mix.Tasks.Gatehouse.HandbackTest do
              report["verdicts"]
 
     assert verdict =~ "widget check is red"
+  end
+
+  test "a check whose child outlives it ends the hand-back when the check exits", ctx do
+    orphan = Path.join(ctx.dir, "orphan.pid")
+    on_exit(fn -> kill(orphan, "-KILL") end)
+    left = ["sh", "-c", "sleep 300 & echo $! > #{orphan}; echo 'error: the check is red'; exit 1"]
+
+    task = Task.async(fn -> Handback.run(ctx.lane, command: left) end)
+
+    assert {:ok, {:error, message}} =
+             Task.yield(task, 20_000) || Task.shutdown(task, :brutal_kill)
+
+    assert message =~ "error: the check is red"
+    assert %{"status" => "failed"} = LaneReport.read(ctx.lane)["handback"]
+  end
+
+  test "a hand-back stopped by SIGTERM under its gate slot exits 143 and reports the stop",
+       ctx do
+    check = Path.join(ctx.dir, "check.pid")
+    started = Path.join(ctx.dir, "check.started")
+    {_, 0} = System.cmd("mkfifo", [started])
+    on_exit(fn -> kill(check, "-KILL") end)
+    sleeper = ["sh", "-c", "echo $$ > #{check}; echo started > #{started}; exec sleep 300"]
+
+    reader =
+      Port.open({:spawn_executable, System.find_executable("cat")}, [:binary, args: [started]])
+
+    paths =
+      for path <- :code.get_path(),
+          String.contains?(to_string(path), "/_build/"),
+          do: ["-pa", to_string(path)]
+
+    script = """
+    Application.ensure_all_started(:mix)
+    Code.require_file(#{inspect(@gate_slot)})
+
+    Gatehouse.GateSlot.hold(
+      "mix gatehouse.handback",
+      fn -> Gatehouse.Handback.main([], #{inspect(ctx.lane)}, command: #{inspect(sleeper)}) end,
+      heavy: true
+    )
+    """
+
+    env = [
+      {~c"GATEHOUSE_HEAVY_PORT", ~c"#{Gatehouse.Ports.free_block(1) + 100}"},
+      {~c"GATEHOUSE_GATE_SLOTS", ~c"1"},
+      {~c"XDG_STATE_HOME", to_charlist(ctx.dir)},
+      {~c"GATEHOUSE_GATE_SLOT", false},
+      {~c"GATEHOUSE_HEAVY_RUN", false}
+    ]
+
+    port =
+      Port.open({:spawn_executable, System.find_executable("elixir")}, [
+        :binary,
+        :exit_status,
+        :stderr_to_stdout,
+        env: env,
+        args: List.flatten(paths) ++ ["-e", script]
+      ])
+
+    {:os_pid, beam} = Port.info(port, :os_pid)
+    on_exit(fn -> System.cmd("kill", ["-KILL", to_string(beam)], stderr_to_stdout: true) end)
+    assert_receive {^reader, {:data, "started\n"}}, 30_000
+
+    System.cmd("kill", ["-TERM", to_string(beam)])
+
+    assert_receive {^port, {:exit_status, 143}}, 20_000
+    assert %{"status" => "crashed", "finding" => finding} = LaneReport.read(ctx.lane)["handback"]
+    assert finding =~ "SIGTERM"
+  end
+
+  defp kill(pidfile, signal) do
+    with {:ok, pid} <- File.read(pidfile),
+         do: System.cmd("kill", [signal, String.trim(pid)], stderr_to_stdout: true)
   end
 
   test "a refused hand-back writes the refusal and a passing one its pass", ctx do

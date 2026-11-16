@@ -13,7 +13,8 @@ defmodule Gatehouse.GateSlot do
   kernel frees it when the process dies. The slots are the ports from
   `GATEHOUSE_HEAVY_PORT` (47047) less 100 downwards. A record beside each
   port names its holder for a waiter to print; the port alone decides.
-  The light slots are the two ports below those.
+  The light slots are the two ports below those. A command stopped by
+  `SIGTERM`, waiting or holding, exits 143, never 0.
 
   A plain `mix precommit` (`gatehouse.run precommit` with no arguments) may
   run on the loop host instead (`testing/FR-1247`, `Gatehouse.GateSlot.Offload`).
@@ -65,13 +66,34 @@ defmodule Gatehouse.GateSlot do
   """
   @spec hold(String.t(), (-> result), keyword()) :: result | :ok when result: term()
   def hold(label, fun, opts \\ []) do
-    if inside?() do
-      fun.()
-    else
-      case moved(Offload.plan(opts), label) do
-        {:ran, status} -> finish(status)
-        offer -> local(label, fun, opts, offer)
+    stoppable(label, fn ->
+      if inside?() do
+        fun.()
+      else
+        case moved(Offload.plan(opts), label) do
+          {:ran, status} -> finish(status)
+          offer -> local(label, fun, opts, offer)
+        end
       end
+    end)
+  end
+
+  # The BEAM's own SIGTERM handler stops with status 0, a pass for a gate
+  # that waited or ran unfinished: it exits 143 instead.
+  defp stoppable(label, fun) do
+    case System.trap_signal(:sigterm, fn ->
+           IO.puts(:stderr, "gate slot: #{label} stopped by SIGTERM; exiting 143")
+           System.halt(143)
+         end) do
+      {:ok, id} ->
+        try do
+          fun.()
+        after
+          System.untrap_signal(:sigterm, id)
+        end
+
+      {:error, :not_sup} ->
+        fun.()
     end
   end
 
