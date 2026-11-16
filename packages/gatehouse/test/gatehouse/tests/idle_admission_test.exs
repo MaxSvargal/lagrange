@@ -141,11 +141,15 @@ defmodule Gatehouse.Tests.IdleAdmissionTest do
   end
 
   # The report S2's lanes send: a lane's command tells the pool its CPU time
-  # at each sample of its process tree.
+  # at each sample of its process tree. The spin stops at 3 s of its own CPU
+  # time, not of the wall clock, so a loaded host only makes it run longer.
   @tag scenario: "testing/FR-1305/S2"
   @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "a lane's command reports the CPU time it used", %{tmp_dir: dir} do
-    spin = ~S|end=$((SECONDS + 3)); while [ "$SECONDS" -lt "$end" ]; do :; done|
+    spin =
+      ~S|while :; do for i in {1..20000}; do :; done; times > cpu; read u _ < cpu; | <>
+        ~S|u=${u%s}; s=${u#*m}; [ $(( ${u%%m*} * 60 + ${s%.*} )) -ge 3 ] && break; done|
+
     lane = make_ref()
 
     assert {0, _peak, :ok} =
@@ -153,7 +157,7 @@ defmodule Gatehouse.Tests.IdleAdmissionTest do
 
     reports = reports(lane)
     assert length(reports) >= 2
-    assert Enum.max(reports) >= 500, inspect(reports)
+    assert Enum.max(reports) >= 1_000, inspect(reports)
   end
 
   defp reports(lane) do
