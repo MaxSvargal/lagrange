@@ -9,6 +9,7 @@ defmodule Gatehouse.Gates do
   @moduledoc tier: :public
 
   alias Gatehouse.{Config, Result, Step}
+  alias Gatehouse.Gates.Yield
 
   @compile_step "compile"
   @note_width 120
@@ -30,7 +31,9 @@ defmodule Gatehouse.Gates do
   running; `on_result:` called with each result as it lands; `before_step:`
   called with each step that runs, before it starts; `classify:` called with a
   failed step's message, a kind other than `nil` ends the step `:environment`
-  (`testing/FR-1059`).
+  (`testing/FR-1059`); `yield:` the options of `Gatehouse.Gates.Yield.start/1`,
+  which lowers the CPU priority of the other steps while a `suites` step has
+  a lane running or waiting (`testing/FR-1313`).
 
   A step's run function gives its outcome: `{:error, message}` or a raise is
   `:failed`, `{:warned, detail}` found a problem and does not block,
@@ -46,11 +49,16 @@ defmodule Gatehouse.Gates do
       on_result: Keyword.get(opts, :on_result, fn _ -> :ok end),
       before_step: Keyword.get(opts, :before_step, fn _ -> :ok end),
       classify: Keyword.get(opts, :classify, fn _message -> nil end),
-      waits: waits(steps)
+      waits: waits(steps),
+      yield: if(Enum.any?(steps, & &1.suites), do: Yield.start(Keyword.get(opts, :yield, [])))
     }
 
-    done = schedule(steps, %{}, %{}, ctx)
-    Enum.map(steps, &Map.fetch!(done, &1.name))
+    try do
+      done = schedule(steps, %{}, %{}, ctx)
+      Enum.map(steps, &Map.fetch!(done, &1.name))
+    after
+      Yield.stop(ctx.yield)
+    end
   end
 
   defp waits(steps) do
@@ -142,10 +150,12 @@ defmodule Gatehouse.Gates do
     Task.async(fn ->
       lines = prefixed(Process.group_leader(), "[#{step.name}] ")
       Process.group_leader(self(), lines)
+      Yield.step(ctx.yield, lines, step)
 
       try do
         plan_step(step, ctx)
       after
+        Yield.done(ctx.yield, lines)
         send(lines, {:flush, self()})
 
         receive do

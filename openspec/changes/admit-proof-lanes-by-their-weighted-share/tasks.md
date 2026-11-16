@@ -11,7 +11,10 @@
 
 ## 2. Other steps yield (`testing/FR-1313`)
 
-- [ ] 2.1 Write `testing/FR-1313/S1` and `S2` first in `packages/gatehouse/test/gatehouse/gates_yield_test.exs` with a stub `affected` step that holds a lane and a stub step that records its own `ps -o ni=`; red on the base, where both read the gate's niceness. Then start other steps' commands under `nice -n 10` in `Gatehouse.Gates` while the lane runner reports a running or waiting lane (design D3). Verify S1, S2 and `gates_beside_test.exs`. Oracle: renicing the lanes instead of the step gives the lanes niceness 10 in S1. {tokens: 35000}
+- [x] 2.1 Write `testing/FR-1313/S1` and `S2` first in `packages/gatehouse/test/gatehouse/gates_yield_test.exs` with a stub `affected` step that holds a lane and a stub step that records its own `ps -o ni=`; red on the base, where both read the gate's niceness. Then start other steps' commands under `nice -n 10` in `Gatehouse.Gates` while the lane runner reports a running or waiting lane (design D3). Verify S1, S2 and `gates_beside_test.exs`. Oracle: renicing the lanes instead of the step gives the lanes niceness 10 in S1. {tokens: 35000}
+  Verify: `mix test test/gatehouse/gates_yield_test.exs test/gatehouse/gates_beside_test.exs test/gatehouse/gates_test.exs` in packages/gatehouse, 32 passed; S1 red on the base (the scan read 0). A step's commands are spawned by its own code, not by `Gatehouse.Gates`, so `Gatehouse.Gates.Yield` renices them once a second (`renice 10`) instead of prefixing `nice -n 10`: the processes the ports of a step's process tree opened, found by the step's group leader, and their descendants; children forked after the sweep inherit 10.
+  Fault-injection: packages/gatehouse/lib/gatehouse/gates/yield.ex -- the sweep renices the suites step's processes instead of the other steps'
+  Caught-by: packages/gatehouse/test/gatehouse/gates_yield_test.exs:80 -- "S1 a static step beside waiting lanes runs at niceness 10" reads 0 (and :106 catches a sweep that ignores whether the suites step runs, {10, 10})
 
 ## 3. Measure
 
