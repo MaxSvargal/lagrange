@@ -66,6 +66,14 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       {{Lagrange.Engine, :now, 0}, {Lagrange.Engine.Clock, :now}}
     ]
 
+    @engine_entries_covers [
+      "fun Lagrange.Engine.signal/4",
+      "fun Lagrange.Engine.stage_product/2",
+      "fun Lagrange.Engine.load_stage_products/1",
+      "fun Lagrange.Engine.stage_products_of/2",
+      "fun Lagrange.Engine.run_environment_id/1",
+      "fun Lagrange.Engine.now/0"
+    ]
     @run_internal_calls [
       {{Lagrange.Engine.Flow.Runner, :start, 3}, {Lagrange.Engine.Flow, :start},
        "it refuses with `{:error, %Lagrange.Engine.Port.AgentRuns.Refused{}}` (`engine/FR-574`)"},
@@ -136,18 +144,11 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         {"cd5f4856", &Upgrade.gate_host_playbook/1},
         {"3d575dda", &Upgrade.leave_out_defaults/1},
         {"e44ff055", &Lagrange.Product.Upgrade.Connection.migrate/1},
+        {"ad5d4a39", &Lagrange.Product.Upgrade.RootPin.migrate/1},
         {"e656de72", &Upgrade.gate_restated_deps/1},
         {"63757e74", &Upgrade.replace_removed_packages/1},
         {"97cf762b", &move_run_internals/1},
-        {"a554d337", &move_engine_entries/1,
-         covers: [
-           "fun Lagrange.Engine.signal/4",
-           "fun Lagrange.Engine.stage_product/2",
-           "fun Lagrange.Engine.load_stage_products/1",
-           "fun Lagrange.Engine.stage_products_of/2",
-           "fun Lagrange.Engine.run_environment_id/1",
-           "fun Lagrange.Engine.now/0"
-         ]},
+        {"a554d337", &move_engine_entries/1, covers: @engine_entries_covers},
         {"2917ace1", &Upgrade.rename_call(&1, @signal, @facade_signal, @facade_signal_answers),
          covers: ["fun Lagrange.Engine.signal/4"]},
         {"177a49a6", &Upgrade.gate_encapsulated/1},
