@@ -68,6 +68,19 @@ defmodule LagrangeWeb.Shell.Panes do
 
   def label(_no_panes, _key), do: nil
 
+  @doc "The first registered pane's own row for the notice `event`, or `nil`."
+  @spec notice(t() | nil, map()) :: Phoenix.LiveView.Rendered.t() | nil
+  def notice(%__MODULE__{artifacts: artifacts, asks: asks}, event) do
+    (Map.values(artifacts) ++ Map.values(asks))
+    |> Enum.uniq()
+    |> Enum.sort()
+    |> Enum.find_value(
+      &(Code.ensure_loaded?(&1) and function_exported?(&1, :notice, 1) and &1.notice(event))
+    )
+  end
+
+  def notice(_no_panes, _event), do: nil
+
   defp renders!({key, module}, what) do
     unless is_atom(module) and match?({:module, _}, Code.ensure_compiled(module)) and
              function_exported?(module, :render, 1) do

@@ -15,6 +15,7 @@ callback LagrangeWeb.Shell.Live.TranscriptPane.Host.template/3
 callback LagrangeWeb.Shell.Live.TranscriptPane.Host.tracked/1
 callback LagrangeWeb.Shell.Live.panes/0
 callback LagrangeWeb.Shell.Pane.label/1
+callback LagrangeWeb.Shell.Pane.notice/1
 callback LagrangeWeb.Shell.Pane.render/1
 event [:lagrange, :web, :capability_tier, :changed]
 event [:lagrange, :web, :capability_tier, :established]
@@ -219,6 +220,7 @@ fun LagrangeWeb.Shell.Panes.artifact/2
 fun LagrangeWeb.Shell.Panes.ask/2
 fun LagrangeWeb.Shell.Panes.label/2
 fun LagrangeWeb.Shell.Panes.new!/1
+fun LagrangeWeb.Shell.Panes.notice/2
 fun LagrangeWeb.Shell.Plan.checklist/1
 fun LagrangeWeb.Shell.Plan.fold/2
 fun LagrangeWeb.Shell.Plan.new/0

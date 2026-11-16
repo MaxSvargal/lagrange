@@ -328,6 +328,7 @@ defmodule LagrangeWeb.Shell.Transcript.Presenter do
       bound =
         Enum.min(
           backs ++
+            superseded(fold.events_rev, fold.n, delivered) ++
             Enum.map(opened, &Map.get(path_refs, &1, :infinity)) ++
             Enum.map(renamed, &Map.get(stage_refs, &1, :infinity))
         )
@@ -348,8 +349,8 @@ defmodule LagrangeWeb.Shell.Transcript.Presenter do
 
       top = {state.backs_rev, state.n - 1, bound}
 
-      case cut(state.metas_rev, state.count - 1, top, merged, state) do
-        nil -> rebuild(fold, delivered)
+      case bound >= 0 && cut(state.metas_rev, state.count - 1, top, merged, state) do
+        none when none in [nil, false] -> rebuild(fold, delivered)
         {turn, meta, unit} -> refold(state, turn, meta, unit)
       end
     end
@@ -407,6 +408,7 @@ defmodule LagrangeWeb.Shell.Transcript.Presenter do
     {annotated, _seg} = events |> Enum.with_index(start.k) |> annotate(start.seg)
     notes = Enum.filter(state.ctx.notes, &((&1.after_seq || -1) >= since))
     spine = events_spine(annotated, state.files, notes)
+
     {dropped, kept} = Enum.split(state.pairs_rev, state.count - turn)
 
     head =
@@ -526,6 +528,10 @@ defmodule LagrangeWeb.Shell.Transcript.Presenter do
 
   defp events_spine(annotated, files, notes) do
     drawn = Enum.reject(annotated, &match?({_event, _k, _before, :undrawn}, &1))
+    passed = drawn |> Enum.map(&elem(&1, 0)) |> passed()
+
+    drawn =
+      Enum.reject(drawn, fn {e, _k, _b, _o} -> MapSet.member?(passed, {e.run_id, e.seq}) end)
 
     merged =
       Enum.reduce(drawn, %{}, fn {event, _k, _b, ordinal}, acc ->
@@ -880,7 +886,11 @@ defmodule LagrangeWeb.Shell.Transcript.Presenter do
   def tool_dom_id(event), do: "studio-transcript-tool-#{event.run_id}-#{event.seq}"
 
   defp rows(events) do
-    segmented = events |> Enum.reject(&undrawn?/1) |> segment()
+    segmented =
+      events
+      |> Enum.reject(&undrawn?/1)
+      |> without_passed()
+      |> segment()
 
     merged = Enum.reduce(segmented, %{}, &collect/2)
 
@@ -903,6 +913,78 @@ defmodule LagrangeWeb.Shell.Transcript.Presenter do
   defp undrawn?(_event), do: false
 
   @noticed_subtypes ~w(api_retry compact_boundary thinking_tokens variant_ended)
+
+  defp without_passed(events) do
+    passed = passed(events)
+    Enum.reject(events, &MapSet.member?(passed, {&1.run_id, &1.seq}))
+  end
+
+  # A thinking notice is drawn only while it is its speaker's
+  # latest row, and an open gate's waiting sentence only once it is decided.
+  defp passed(events) do
+    {passed, _spoke} =
+      events
+      |> Enum.reverse()
+      |> Enum.reduce({MapSet.new(), MapSet.new()}, fn event, {passed, spoke} ->
+        speaker = speaker(event)
+
+        if thinking?(event) and MapSet.member?(spoke, speaker),
+          do: {MapSet.put(passed, {event.run_id, event.seq}), spoke},
+          else: {passed, MapSet.put(spoke, speaker)}
+      end)
+
+    events
+    |> Enum.filter(&gate_event?/1)
+    |> Enum.group_by(& &1.run_id)
+    |> Enum.reduce(passed, fn {_run, run_events}, passed ->
+      case List.last(run_events) do
+        %{kind: :gate_opened} = gate -> MapSet.put(passed, {gate.run_id, gate.seq})
+        _settled -> passed
+      end
+    end)
+  end
+
+  # The event before each held row `delivered` supersedes: with that row gone,
+  # what follows may join the row or turn before it, so the feed's first event
+  # gives -1, a rebuild.
+  defp superseded(events_rev, n, delivered) do
+    drawn = Enum.reject(delivered, &undrawn?/1)
+    speakers = drawn |> Enum.map(&speaker/1) |> Enum.uniq()
+    runs = drawn |> Enum.filter(&gate_event?/1) |> Enum.map(& &1.run_id) |> Enum.uniq()
+
+    thinking =
+      Enum.map(speakers, fn speaker ->
+        latest(events_rev, &(not undrawn?(&1) and speaker(&1) == speaker), &thinking?/1)
+      end)
+
+    gates =
+      Enum.map(runs, fn run_id ->
+        latest(
+          events_rev,
+          &(gate_event?(&1) and &1.run_id == run_id),
+          &(&1.kind == :gate_opened)
+        )
+      end)
+
+    for i <- thinking ++ gates, is_integer(i), do: n - 2 - i
+  end
+
+  defp latest(events_rev, scope, passes?) do
+    case events_rev |> Enum.with_index() |> Enum.find(fn {event, _i} -> scope.(event) end) do
+      {event, i} -> if passes?.(event), do: i
+      nil -> nil
+    end
+  end
+
+  defp speaker(event),
+    do: {event.run_id, Map.get(event, :stage_id), variant(Map.get(event, :payload) || %{})}
+
+  defp gate_event?(event), do: event.kind in [:gate_opened, :gate_decided, :terminal]
+
+  defp thinking?(%{kind: :harness_event, payload: payload}),
+    do: field(payload, "subtype") == "thinking_tokens"
+
+  defp thinking?(_event), do: false
 
   defp drawn_notice?(payload), do: field(payload, "subtype") in @noticed_subtypes
 
@@ -1344,6 +1426,9 @@ defmodule LagrangeWeb.Shell.Transcript.Presenter do
     stage_started stage_finished handoff self_check verification_attempt
     gate_opened gate_decided harness_event terminal
   )a
+
+  defp foldable?(%{kind: :check_judged, payload: payload}),
+    do: is_map(payload) and (payload["verdict"] || payload[:verdict]) in ["passed", :passed]
 
   defp foldable?(row), do: row.kind in @lifecycle_kinds and is_nil(cause(row))
 
