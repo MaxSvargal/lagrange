@@ -502,6 +502,8 @@ defmodule Gatehouse.Tests.Lanes do
     keep_going? = Keyword.get(opts, :keep_going, System.get_env("GATEHOUSE_KEEP_GOING") == "1")
     reruns = Keyword.get_lazy(opts, :alone_reruns, &alone_reruns/0)
     partitions = partition_pool(lanes)
+    rss_peaks = lane_peaks(Store.default(root))
+    fallback = Gatehouse.Budget.cost("lane")
 
     {runs, _tasks} =
       lanes
@@ -529,10 +531,11 @@ defmodule Gatehouse.Tests.Lanes do
 
         before = after_lane && Map.fetch!(tasks, after_lane)
         planned = sized_cases(table)
+        lane_cost = lane_cost(rss_peaks, app_dir, fallback)
 
         task =
           Task.async(fn ->
-            take_after(before, slots)
+            take_after(before, slots, lane_cost)
 
             command =
               receive do
@@ -555,7 +558,8 @@ defmodule Gatehouse.Tests.Lanes do
                        cd: Path.expand(app_dir, root),
                        env: [{"TMPDIR", tmp <> "/"} | seat ++ ports(table, env)],
                        cpu: peaks,
-                       usage: {slots, self()}
+                       usage: {slots, self()},
+                       hwm: &record_peak(Store.default(root), app_dir, &1)
                      ],
                      rss_cap
                    )}
@@ -584,11 +588,7 @@ defmodule Gatehouse.Tests.Lanes do
         # testing/FR-1073: lanes ask for a slot in list order, so they start in it.
         if before == nil do
           {cost, scenarios} =
-            scenario_cost(
-              env,
-              Gatehouse.Budget.cost("lane"),
-              Gatehouse.HeavyRun.Turns.scenario_bytes()
-            )
+            scenario_cost(env, lane_cost, Gatehouse.HeavyRun.Turns.scenario_bytes())
 
           send(slots, {:take, task.pid, cost, :sized, scenarios})
         end
@@ -833,17 +833,33 @@ defmodule Gatehouse.Tests.Lanes do
 
   # A lane that shares its directory, partition and arguments with an
   # earlier one asks for its slot once that one has finished.
-  defp take_after(nil, _slots), do: :ok
+  defp take_after(nil, _slots, _cost), do: :ok
 
-  defp take_after(before, slots) do
+  defp take_after(before, slots, cost) do
     ref = Process.monitor(before)
 
     receive do
       {:DOWN, ^ref, :process, _pid, _reason} -> :ok
     end
 
-    send(slots, {:take, self(), Gatehouse.Budget.cost("lane"), :sized})
+    send(slots, {:take, self(), cost, :sized})
   end
+
+  # testing/FR-1305: a lane's peak resident bytes, its OS process's `VmHWM`,
+  # are kept per directory beside its durations, the last five, and their
+  # median is that directory's lane cost; a directory without a row costs
+  # `fallback`, the `unit:lane` baseline. Public for their test.
+  @doc false
+  def record_peak(store, app_dir, bytes) when is_integer(bytes) and bytes > 0,
+    do: Store.record_duration(store, app_dir, :peak, bytes)
+
+  def record_peak(_store, _app_dir, _bytes), do: :ok
+
+  @doc false
+  def lane_peaks(store), do: Store.durations(store, :peak)
+
+  @doc false
+  def lane_cost(peaks, app_dir, fallback), do: Map.get(peaks, app_dir, fallback)
 
   # testing/FR-1243, design D3: the partition numbers each directory's
   # running items hold, the fixed ones its lanes name held throughout.

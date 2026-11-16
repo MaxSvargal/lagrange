@@ -425,6 +425,20 @@ defmodule Gatehouse.Budget do
     end
   end
 
+  @doc """
+  The peak resident bytes of OS process `pid`, its `VmHWM` read under `root`
+  (`/` on the machine), nil off Linux or once it has exited
+  (`testing/FR-1305`, design D4).
+  """
+  @spec peak_rss(pos_integer(), Path.t()) :: pos_integer() | nil
+  def peak_rss(pid, root \\ "/") do
+    with {:unix, :linux} <- if(root == "/", do: :os.type(), else: {:unix, :linux}),
+         {:ok, text} <- File.read(Path.join([root, "proc", Integer.to_string(pid), "status"])),
+         [_, kb] <- Regex.run(~r/^VmHWM:\s+(\d+) kB/m, text),
+         do: String.to_integer(kb) * 1024,
+         else: (_ -> nil)
+  end
+
   defp meminfo(root \\ "/", key) do
     with {:ok, text} <- File.read(Path.join(root, "proc/meminfo")),
          [_, kb] <- Regex.run(~r/^#{key}:\s+(\d+) kB/m, text),

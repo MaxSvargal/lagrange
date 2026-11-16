@@ -2,14 +2,20 @@ defmodule Gatehouse.Tests.IdleAdmissionTest do
   @moduledoc """
   The slot pool reads the idle cores as their mean over the last
   `admission_window` samples and counts a lane in its settle window by the
-  cores it used (`testing/FR-1305`, design D4). The sampler is fed a series
-  of readings, so no reading of this machine paces it.
+  cores it used, and costs a lane its directory's recorded peak
+  (`testing/FR-1305`, design D4). The sampler is fed a series of readings
+  and the peaks are read over a fake `/proc`, so no reading of this machine
+  paces it.
   """
   use ExUnit.Case, async: true
   # protects: testing/FR-1305: one quiet or busy second neither stalls nor floods the lane
-  # queue, and a lane starting up idle counts the cores it uses, not a whole core
+  # queue, and a lane starting up idle counts the cores it uses, not a whole core;
+  # a directory whose lanes peaked low starts beside a held lane, not on the fallback cost
 
+  alias Gatehouse.Budget
   alias Gatehouse.Tests.Lanes
+
+  @mb 1024 * 1024
 
   @gb 1024 * 1024 * 1024
   @cpus 16
@@ -60,12 +66,12 @@ defmodule Gatehouse.Tests.IdleAdmissionTest do
 
   # A lane process that asks `pool` for a slot and tells the test when it has
   # one. It returns once the lane has asked, so lanes ask in call order.
-  defp lane(pool, name) do
+  defp lane(pool, name, cost \\ @gb) do
     me = self()
 
     pid =
       spawn_link(fn ->
-        send(pool, {:take, self(), @gb, :sized})
+        send(pool, {:take, self(), cost, :sized})
         send(me, {:asked, self()})
         receive do: ({:slot, cases} -> send(me, {:started, name, cases}))
         receive do: (:never -> :ok)
@@ -173,5 +179,47 @@ defmodule Gatehouse.Tests.IdleAdmissionTest do
 
     line = Lanes.progress_line(pool, [{"r", running}, {"w", waiting}], 60)
     assert line == "  [60s] running: r; waiting: w; 2 idle cores"
+  end
+
+  defp write!(root, rel, body) do
+    path = Path.join(root, rel)
+    File.mkdir_p!(Path.dirname(path))
+    File.write!(path, body)
+  end
+
+  @tag scenario: "testing/FR-1305/S4"
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  test "a recorded peak replaces the fallback cost", %{tmp_dir: dir} do
+    # The lane's OS process peaked at 600 MB; the step's own VM at 3 GB.
+    write!(dir, "proc/4242/status", "Name:\tbeam.smp\nVmHWM:\t  614400 kB\nVmRSS:\t 1024 kB\n")
+    write!(dir, "proc/self/status", "Name:\tbeam.smp\nVmHWM:\t 3145728 kB\n")
+    store = Path.join(dir, "store/passes")
+    Lanes.record_peak(store, "apps/low", Budget.peak_rss(4242, dir))
+
+    peaks = Lanes.lane_peaks(store)
+    low = Lanes.lane_cost(peaks, "apps/low", 2 * @gb)
+    unknown = Lanes.lane_cost(peaks, "apps/new", 2 * @gb)
+
+    # 1.5 GB free above the reserve, one lane running past its settle window.
+    pool =
+      Lanes.slot_pool(
+        cap: @cpus,
+        idle: fn -> 12 end,
+        free: fn -> div(3 * @gb, 2) end,
+        reserve: 0,
+        headroom: 2,
+        settle: 50,
+        recheck: 100
+      )
+
+    lane(pool, :running)
+    assert started(200) == [:running]
+    wait(100)
+
+    lane(pool, :low, low)
+    lane(pool, :unknown, unknown)
+
+    assert started(400) == [:low]
+    assert low == 600 * @mb
   end
 end
