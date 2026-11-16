@@ -1231,7 +1231,9 @@ defmodule Lagrange.Loop.Watch do
         :ok
 
       pool ->
-        returned = for {:slot, _, _} = a <- Gc.plan(root, commit, slots: pool.dir), do: a
+        returned =
+          for {:slot, _, _} = a <- Gc.plan(root, commit, slots: pool.dir, worktrees: false), do: a
+
         Gc.apply(root, returned)
         if pool[:warm], do: Lagrange.Loop.Warm.refresh(root, commit, pool, opts[:warm] || [])
     end

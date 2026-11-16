@@ -32,6 +32,10 @@ defmodule Lagrange.Loop.Config do
   `max_output:` (its output reserve, default 64000), `max_turns:` and
   `max_budget_usd:`.
 
+  `worktree_ttl_days:` (default 3) is the age after which `gc` removes the
+  worktree of no live run, saving its uncommitted changes on
+  `refs/loop-attic/<branch>` and keeping the branch (`coding-loop/FR-353`).
+
   `cost_window:` (default 10), `cost_ceiling:` (tokens per converged task,
   no default) and `park_ceiling:` (default 0.3) hold a stream that spends
   without converging (`coding-loop/FR-031`).
@@ -113,6 +117,7 @@ defmodule Lagrange.Loop.Config do
     finish_repairs: 1,
     push: nil,
     scr_daily: 3,
+    worktree_ttl_days: 3,
     cost_window: 10,
     cost_ceiling: nil,
     park_ceiling: 0.3,
@@ -166,6 +171,7 @@ defmodule Lagrange.Loop.Config do
     |> Keyword.update!(:archive, &archive!/1)
     |> plan_approval!()
     |> turn_waits!()
+    |> worktree_ttl!()
     |> batching!()
   end
 
@@ -364,6 +370,19 @@ defmodule Lagrange.Loop.Config do
   end
 
   # `turn_waits:` (`coding-loop/FR-481`).
+  defp worktree_ttl!(section) do
+    days = section[:worktree_ttl_days]
+
+    unless is_integer(days) and days >= 1,
+      do:
+        raise(
+          ArgumentError,
+          "loop: [worktree_ttl_days: #{inspect(days)}] is not a whole number of days, 1 or more"
+        )
+
+    section
+  end
+
   defp turn_waits!(section) do
     if section[:turn_waits] in [:deny, :allow],
       do: section,

@@ -1035,21 +1035,42 @@ defmodule Mix.Tasks.Lagrange.Loop do
     root = File.cwd!()
     base = Lagrange.Loop.Land.branch_of(root, opts[:base] || Gatehouse.Base.ref(root))
     pool = HostProfile.pool(profile)
-    actions = Lagrange.Loop.Gc.plan(root, base, slots: pool && pool.dir)
-    if !opts[:dry_run], do: Lagrange.Loop.Gc.apply(root, actions)
-    verb = if opts[:dry_run], do: "would remove", else: "removed"
+    ttl = Lagrange.Loop.Config.load(root)[:worktree_ttl_days]
+    actions = Lagrange.Loop.Gc.plan(root, base, slots: pool && pool.dir, ttl_days: ttl)
 
-    for action <- actions do
+    accounts =
+      for a <- (profile && profile.accounts) || [], user = Map.get(a, :user), do: user
+
+    {done, failed} =
+      if opts[:dry_run] do
+        {actions, []}
+      else
+        %{done: done, failed: failed} =
+          Lagrange.Loop.Gc.apply(root, actions, accounts: accounts)
+
+        {done, failed}
+      end
+
+    verb = if opts[:dry_run], do: "would remove", else: "removed"
+    removal? = fn a -> elem(a, 0) in [:worktree, :aged, :slot, :branch] end
+
+    for action <- actions, not removal?.(action) or action in done do
       Mix.shell().info(
         case action do
           {:worktree, path} ->
             "#{verb} worktree #{path}"
+
+          {:aged, path, branch} ->
+            "#{verb} worktree #{path} (older than #{ttl} days; changes saved on refs/loop-attic/#{branch}, branch kept)"
 
           {:slot, path, base} ->
             "#{if opts[:dry_run], do: "would return", else: "returned"} slot #{path} detached at #{base}"
 
           {:branch, b} ->
             "#{verb} branch #{b}"
+
+          {:unclean, path} ->
+            "unclean: worktree #{path} has uncommitted changes (kept)"
 
           {:interrupted, id} ->
             "interrupted: loop #{id} (its runner is gone; kept)"
@@ -1061,6 +1082,13 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
 
     if actions == [], do: Mix.shell().info("nothing to remove")
+
+    for {wt, files} <- failed, {file, owner} <- files do
+      Mix.shell().info("cannot remove #{file} (owner #{owner}); worktree #{wt} kept whole")
+    end
+
+    if failed != [],
+      do: Mix.raise("gc could not remove #{length(failed)} worktree(s): files of other owners")
   end
 
   defp setup(profile) do

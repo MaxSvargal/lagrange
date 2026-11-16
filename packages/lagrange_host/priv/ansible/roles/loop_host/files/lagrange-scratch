@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Managed by ops/ansible (role loop_host, deployment/FR-357).
+#
+# One daily pass over the scratch space the calling account owns, run as that account through lagrange-as by
+# lagrange-scratch@ACCOUNT.service:
+#   lagrange-scratch [--age-minutes N] [--image-age DURATION]
+#
+# It removes the account's own /tmp/gl-* and /tmp/loop-base-* entries and ~/loops/_wt/* entries last changed more
+# than N minutes ago (default 1440), runs `mix lagrange.loop gc` in each checkout under ~/loops (the base-held
+# worktrees, the age rule and the attic refs of coding-loop/FR-352 and FR-353), and prunes the account's container
+# build cache and images older than DURATION (default 48h). Each path it could not remove is written to the journal
+# at warning level with its owner; the pass then exits 1, after every step ran. Entries of other accounts are the
+# business of their own timer and of the tmpfiles rules, which run as root.
+set -uo pipefail
+
+age=1440 image_age=48h
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --age-minutes) age="${2:?--age-minutes needs a number}"; shift 2 ;;
+    --image-age) image_age="${2:?--image-age needs a duration}"; shift 2 ;;
+    *) printf 'usage: lagrange-scratch [--age-minutes N] [--image-age DURATION]\n' >&2; exit 2 ;;
+  esac
+done
+
+tmp="${LAGRANGE_SCRATCH_TMP:-/tmp}"
+me="$(id -un)" uid="$(id -u)" home="${HOME:-$(getent passwd "$me" | cut -d: -f6)}"
+status=0
+
+stuck() {
+  local owner
+  owner="$(ls -ld -- "$1" 2>/dev/null | awk '{print $3}')"
+  owner="${owner:-unknown}"
+  printf '<4>lagrange-scratch: cannot remove %s (owner %s, run as %s)\n' "$1" "$owner" "$me" >&2
+  status=1
+}
+
+# Removes a top-level entry; names what a failed removal left behind, with the owner of each leftover.
+sweep() {
+  local entry="$1" left
+  rm -rf -- "$entry" 2>/dev/null
+  [ -e "$entry" ] || [ -L "$entry" ] || return 0
+  left="$(find "$entry" -mindepth 0 -maxdepth 4 ! -user "$me" 2>/dev/null | head -n 5)"
+  if [ -n "$left" ]; then
+    while IFS= read -r path; do stuck "$path"; done <<<"$left"
+  else
+    stuck "$entry"
+  fi
+}
+
+old_entries() {
+  find "$1" -mindepth 1 -maxdepth 1 -user "$me" -mmin "+$age" -name "$2" 2>/dev/null
+}
+
+for pattern in 'gl-*' 'loop-base-*'; do
+  while IFS= read -r entry; do sweep "$entry"; done < <(old_entries "$tmp" "$pattern")
+done
+[ -d "$home/loops/_wt" ] && while IFS= read -r entry; do sweep "$entry"; done < <(old_entries "$home/loops/_wt" '*')
+
+for checkout in "$home"/loops/*/; do
+  checkout="${checkout%/}"
+  case "$checkout" in */_wt | */logs) continue ;; esac
+  [ -e "$checkout/.git" ] || continue
+  (cd "$checkout" && mix lagrange.loop gc) || { printf '<4>lagrange-scratch: gc failed in %s\n' "$checkout" >&2; status=1; }
+done
+
+if command -v docker >/dev/null 2>&1 && [ -S "/run/user/$uid/docker.sock" ]; then
+  export DOCKER_HOST="unix:///run/user/$uid/docker.sock"
+  docker builder prune --force --filter "until=$image_age" >/dev/null || status=1
+  docker image prune --all --force --filter "until=$image_age" >/dev/null || status=1
+fi
+
+exit "$status"
