@@ -29,7 +29,8 @@ Other runs of the same week: `sobelow` 794.6 s (`5d80e995`), `packages compile a
 - The cut (`testing/FR-1243`): `cut/3` tries item counts upward from `ceil(predicted / share)` and takes the first cut whose every bin fits the share. When one file alone is above the share, no count fits, and the fallback is `Affected.balanced(files, weighted, length(files))`, one file per item. `balanced/3` is a longest-first packing that puts zero-time files into the lowest empty bin, so a cut with more bins than files that have time leaves bins with no file. `items/2` turns an empty bin into `mix test` with no file argument, which runs the whole directory.
 - The prediction (`testing/FR-1244`, train `train-1117` tree, not yet on `main`): `Prediction.ratio/1` is the median of `actual / base` over the directory's last five lanes. `Prediction.fill/4` predicts a file with no row as its test count times the directory's median per-test time. `Recorder` stores a test's time as `div(microseconds, 1000)`, so a sub-millisecond test records 0 ms.
 - Admission (`testing/FR-1242`): `room/2` admits when `cores - settling - 1 >= headroom + 1`, where `cores` is one 1-second `/proc/stat` sample of the whole machine and `settling` counts every lane admitted in the last 30 s as one core. Memory is checked against `Budget.cost("lane")`, a fallback until a baseline exists.
-- The static steps: `ops/lib/gates.ex` declares `sobelow` (`Gatehouse.Steps.step(:sobelow)`) and `packages compile alone` (`Runs.packages_compile_alone/0`) with no `paths:` or `scope:`. So `Gatehouse.Gates.passed_earlier/…` skips them only on an identical tree, and a proof is never on the tree of an earlier pass.
+- The static steps: `ops/lib/gates.ex` declares `sobelow` (`Gatehouse.Steps.step(:sobelow)`) and `packages compile alone` (`Runs.packages_compile_alone/0`) with no `paths:` or `scope:`. So `Gatehouse.Gates.passed_earlier/…` skips them only on an identical tree, and a proof is never on the tree of an earlier pass. This is the evidence for `testing/FR-1306`, which moved to `spend-the-prepush-on-what-changed` (D11) on 2026-11-16.
+- The heavy turns (`testing/FR-935`, `testing/FR-1094`): `Gatehouse.HeavyRun.turn/2` hands a waiting container scenario its turn whatever another step found, and the stop flag of `testing/FR-1073` lives inside one step, so a red unit lane does not stop the heavy work waiting beside it. `testing/FR-1123` closes this (D5).
 
 ## Goals / Non-Goals
 
@@ -38,7 +39,7 @@ Other runs of the same week: `sobelow` 794.6 s (`5d80e995`), `packages compile a
 - A red proof ends within the running items' time after its first red lane, plus at most one rerun alone.
 - No step predicts a lane above any recorded or derived bound, and no item runs a suite it was not given.
 - Admission uses the cores that are idle over a window, not in one sample.
-- The two static steps cost seconds, not minutes, when their inputs passed.
+- A gate's first failure stops its waiting heavy work and reaches the run record within seconds.
 
 **Non-Goals:**
 
@@ -95,11 +96,15 @@ Alternatives considered:
 - *Lower the headroom.* That admits more on a busy host as well, which is where `name-the-load-flakes-and-fix-them-at-their-causes` finds its flakes.
 - *Shorten the settle window.* A lane's start spike (compile check, sandbox checkout) is real. Measuring it is better than ignoring it sooner.
 
-### D5. The static steps compose with the approved per-project skips
+### D5. Stop waiting heavy work at the first failure and say so at once (`testing/FR-1123`)
 
-`testing/FR-1125` (sobelow, `slim-the-docker-tier` task 12.1) and `testing/FR-1289` (`packages compile alone`, `spend-the-prepush-on-what-changed` task 2.1) already key each project on a hash of its inputs. Both are approved and not built. This change does not restate them. `testing/FR-1306` adds only the step-level end: when every project is skipped, the step starts no process and is counted with the steps passed earlier. Tasks 5.1 and 5.2 build on those two tasks and do not duplicate them.
+Moved from `slim-the-docker-tier` Decision 11 with task 10.1 (now 2.3) on 2026-11-16. Decided by the owner, 2026-11-16: the stop at the first red is this change's subject, and leaving it in `slim-the-docker-tier` kept it behind that change's harness groups. The step-level end of a fully skipped static step (`testing/FR-1306`, the former D5 and task 6.1) moved the other way, to `spend-the-prepush-on-what-changed` D11, beside the per-project skips it builds on.
 
-Alternative considered: *give both steps `paths:` for the content key of `testing/FR-1186`.* The glob would cover every project's sources, the lock and config, so any change to one project would rerun the whole step. `cache-a-step-pass-by-its-inputs` also leaves `scope:` steps out of its scope.
+`testing/FR-1073` stops new lanes inside one step. The gate runner holds one run-wide "failed" flag, set by any blocking lane or step. While it is set, `Gatehouse.HeavyRun.turn/2` returns `:cancelled` to a waiter instead of a turn, and the tier lane marks that scenario not run. The failure line is written to stdout and appended to the run's record (the ledger row the server loop reads) as the lane ends, with step, lane, file and first failing test, so `lagrange-prepush` and the loop see red within seconds. D1 makes the stop the default on `dev1`; this decision carries it across steps and into the heavy-run turns.
+
+- Saving: on a red run, the verdict arrives when the first failing lane ends instead of after the turn queue drains: about 1000 to 2000 s per red run on the measured mix, and about 45 % of server runs are red. Elbaum et al. (FSE'14) report most of the gain of prioritisation comes from reaching the first failure sooner.
+- Could miss: nothing in the verdict, which is red either way. A second, independent fault in a cancelled scenario is found one round later.
+- Closed by: cancelled scenarios are named and record no pass, so the next run selects them; `GATEHOUSE_KEEP_GOING=1` runs everything when a full list of failures is worth the wait.
 
 ### D6. Where this change meets approved requirements that are not archived
 
@@ -109,7 +114,7 @@ Alternative considered: *give both steps `paths:` for the content key of `testin
 - `testing/FR-1304` makes the "unless one file alone is longer" clause of `testing/FR-1243` precise.
 - `testing/FR-1305` replaces the whole-core settle count of `testing/FR-1242`.
 
-Approving this change approves those narrowings. Archive order is `spend-a-gates-wall-time-on-its-idle-cores` first, then this change. `testing/FR-1303` also needs the `Prediction` module of `testing/FR-1244`, which is in the `train-1117` tree and not on `main` at `bb645fdc`, so task 3.1 starts after it lands.
+Approving this change approves those narrowings. Archive order is `spend-a-gates-wall-time-on-its-idle-cores` first, then this change. `testing/FR-1303` also needs the `Prediction` module of `testing/FR-1244`, which was in the `train-1117` tree and not on `main` at `bb645fdc`, so task 3.1 started after it landed. `Gatehouse.Tests.Prediction` is on `main` now (read 2026-11-16), so that precondition is met.
 
 ### Enforcement
 
@@ -119,7 +124,7 @@ Each requirement is graded by the scenario tests that `contract.yaml` names. The
 
 | candidate | what it does | decision |
 |---|---|---|
-| `Gatehouse.Tests.Lanes` stop flag and `not_started/1` (`testing/FR-1073`) | stops new lanes, names them | adopted; D1 only sets the default and adds the rerun limit |
+| `Gatehouse.Tests.Lanes` stop flag and `not_started/1` (`testing/FR-1073`) | stops new lanes, names them | adopted; D1 only sets the default and adds the rerun limit, and D5 sets one flag for the whole run |
 | `Gatehouse.Tests.Lanes` `retry_failures` (`testing/FR-1006`) | reruns failures alone | adopted; ordered by failure and limited under the stop rule |
 | `gates/FR-020` failure report (`report-every-failure-in-one-run`) | `not_run` list | adopted where written; not built yet, so the step's output carries the names too |
 | `Gatehouse.Tests.Prediction` (`testing/FR-1244`, train tree) | ratio and fill | adopted and bounded, not replaced |
@@ -128,10 +133,7 @@ Each requirement is graded by the scenario tests that `contract.yaml` names. The
 | `Gatehouse.Tests.Recorder` | per-test times | adopted; the 1 ms floor is applied where the median is taken, so stored rows stay as they are |
 | `Gatehouse.Budget.idle_reader/1` and `available/1` | 1 s idle sampler, free memory | adopted; the window is a mean over samples it already takes |
 | `Gatehouse.HeavyRun.machine_slots/0` | the machine cap | unchanged |
-| `testing/FR-1125` and `testing/FR-1289` project hash | per-project skip | adopted as the precondition of `testing/FR-1306` |
-| `testing/FR-1186` content key (`cache-a-step-pass-by-its-inputs`) | step reuse by `paths:` | considered, not adopted (D5) |
-| `Gatehouse.Gates` ledger and `passed_earlier` (`verification/FR-069`) | `passed earlier` count | adopted for the summary count |
-| `lagrange-prepush` option parsing and the heavy-run queue's `--admitted` start | run options | adopted; `--keep-going` travels like `--nightly` |
+| `Gatehouse.HeavyRun.turn/2` (`testing/FR-935`, `testing/FR-1094`) | hands a container scenario its turn | adopted; D5 adds the `:cancelled` answer under the run-wide flag || `lagrange-prepush` option parsing and the heavy-run queue's `--admitted` start | run options | adopted; `--keep-going` travels like `--nightly` |
 
 ## Risks / Trade-offs
 
@@ -144,7 +146,7 @@ Each requirement is graded by the scenario tests that `contract.yaml` names. The
 ## Migration Plan
 
 1. Land the gatehouse tasks (2-4). They take effect on the next proof without a converge.
-2. Converge the `loop_host` role on `dev1` for task 6.1. `PREPUSH_KEEP_GOING=0` lands in `prepush.env`.
+2. Converge the `loop_host` role on `dev1` for task 2.2. `PREPUSH_KEEP_GOING=0` lands in `prepush.env`.
 3. Measure (task 7.1).
 
 Rollback: set `lagrange_loop_keep_going: 1` in the host's variables and converge. `tests: [item_floor: [files: 1, seconds: 0]]` turns the floor off. `admission_window: 1` returns to one sample.

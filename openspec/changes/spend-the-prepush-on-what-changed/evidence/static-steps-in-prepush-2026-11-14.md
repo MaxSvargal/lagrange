@@ -1,7 +1,8 @@
 # Static steps in the Lagrange prepush, 2026-11-14
 
 Evidence for `testing/FR-1125` (a static step skips a project whose inputs
-already passed; task 12.1 open). Read-only analysis; nothing was changed.
+already passed; task 2.0 open, `slim-the-docker-tier` task 12.1 until it
+moved here on 2026-11-16). Read-only analysis; nothing was changed.
 
 ## Figures
 
@@ -37,7 +38,7 @@ land tree that changes two packages still scans all of them.
   of the long figures above are waiting for a core. Skipping projects cuts
   work; it does not by itself make a step's wall time predictable.
 
-## Measure after task 12.1
+## Measure after task 2.0
 
 Per run: projects scanned against projects skipped as passed on their hash,
 for both steps, and the step's wall time beside the host's one-minute load.

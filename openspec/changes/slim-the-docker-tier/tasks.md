@@ -9,7 +9,7 @@
 
 Needs `LagrangeTestKit.Converged` from `make-tests-fast-by-construction` task 4.1.
 
-- [ ] 2.1 Write `testing/FR-1089/S1` to `S5` first over a fake runner, then add `LagrangeHost.Molecule.open/3`, `verify/3` and `close/1` as design.md Decision 1 describes, and rebuild `run/4` from them. Done when `packages/lagrange_host/test/molecule_converged_test.exs` grades S1 to S5 green and the existing `molecule_turn_test.exs` still passes. Oracle: an `open/3` that converges once per `verify/3` passes S2 and fails S1's count.
+- [ ] 2.1 Needs `testing/FR-1101` (`LagrangeTestKit.Converged`, `make-tests-fast-by-construction` task 4.1). Write `testing/FR-1089/S1` to `S5` first over a fake runner, then add `LagrangeHost.Molecule.open/3`, `verify/3` and `close/1` as design.md Decision 1 describes, and rebuild `run/4` from them. Done when `packages/lagrange_host/test/molecule_converged_test.exs` grades S1 to S5 green and the existing `molecule_turn_test.exs` still passes. Oracle: an `open/3` that converges once per `verify/3` passes S2 and fails S1's count.
 - [ ] 2.2 Tag each `verify.yml` task of the `cohost` scenario with the scenario id it grades, and split `host_cohost_molecule_test.exs` into one test per id using `LagrangeTestKit.Converged`. Done when `rg -n "tags:" packages/lagrange_host/priv/ansible/molecule/cohost/verify.yml` names all eleven ids and `mix test --only integration_docker` of that file (one heavy run, orchestrator's go-ahead) shows eleven tests and one container start in the log.
 - [ ] 2.3 Do the same for `kernel_only`, `escrow` and `products`, and for the hosting package's `sandbox_databases_molecule_test.exs`. Done when each file names one test per scenario id it graded before, and `rg -c "Molecule.run" packages/lagrange_host/test packages/lagrange_hosting/test` finds only the fake-runner tests and `host.rehearse`.
 
@@ -42,7 +42,7 @@ Needs `make-tests-fast-by-construction` task 5.1 (`time.ceiling`).
 
 - [ ] 5.1 With the orchestrator's go-ahead on a quiet machine (load average under half the cores, read before and after), run the `integration_docker` lane of `packages/lagrange_host` and `ops`, the Molecule tier lane and the browser tier lane once each after groups 2 to 4, and record each wall time and waited time in design.md Decision 5 as `MEASURED <date>`. Done when design.md names both figures for every heavy lane and the load average of the run. Needs a heavy run.
   {no-behavior: a measurement; no logic}
-- [ ] 5.2 Write `testing/FR-1093/S1` to `S3` first, then make the recorder write waited time beside run time, make `Gatehouse.Tests.Speed` subtract it for a heavy tier, and write the heavy tiers' `wall` rows at the figures of 5.1 plus a fifth. Done when `packages/gatehouse/test/gatehouse/tests/heavy_speed_test.exs` grades S1 to S3 green and each row in `time.ceiling` carries `# change: slim-the-docker-tier`.
+- [ ] 5.2 Needs `testing/FR-1102` (`time.ceiling`, `make-tests-fast-by-construction` task 5.1). Write `testing/FR-1093/S1` to `S3` first, then make the recorder write waited time beside run time, make `Gatehouse.Tests.Speed` subtract it for a heavy tier, and write the heavy tiers' `wall` rows at the figures of 5.1 plus a fifth. Done when `packages/gatehouse/test/gatehouse/tests/heavy_speed_test.exs` grades S1 to S3 green and each row in `time.ceiling` carries `# change: slim-the-docker-tier`.
 
 ## 6. More turns on a bigger machine (`testing/FR-1094`)
 
@@ -77,23 +77,9 @@ Needs task 3.2 (`LagrangeHost.MovedChecks`).
   Caught-by: `packages/lagrange_host/test/molecule_replay_test.exs`.
 - [ ] 9.2 Drop `single-demo-tree-again` and `owner-again` from the `cohost` converge, one moved-check row each, and add them to the from-scratch run's replay list. Done when `moved_checks_test.exs` replays both rows green and one `cohost` run (heavy, orchestrator's go-ahead) shows five nested converges in its log.
 
-## 10. Fail fast across steps (`testing/FR-1123`)
+## 10 to 12. Moved out
 
-- [ ] 10.1 Write `testing/FR-1123/S1` to `S3` first in `packages/gatehouse/test/gatehouse/tests/fail_fast_test.exs` with a fake failing lane in one step, a second step with a lane not yet started and two fake scenarios waiting for a turn; red on `main`, where the waiting scenarios start. Then add the run-wide failed flag, the `:cancelled` answer of `Gatehouse.HeavyRun.turn/2` and the immediate report line and record row by design.md Decision 11. Done when S1 to S3 and the `testing/FR-1073` scenarios pass. Oracle: the failure line's timestamp is within 5 s of the failing lane's end, and neither waiting fake scenario writes its marker file; with `GATEHOUSE_KEEP_GOING=1` both do.
-  Fault-injection: the flag is read only at step start, and then the report waits for the run's end.
-  Caught-by: `packages/gatehouse/test/gatehouse/tests/fail_fast_test.exs`.
-
-## 11. Per-package suite edges (`testing/FR-1124`)
-
-- [ ] 11.1 Write `testing/FR-1124/S1` and `S2` first in `ops/test/gates/suites_wait_test.exs` with fixture packages A and B (B depends on A by path) and a fake `boundary.packages` that finishes A fast and B slow; red on `main`, where A's lane waits for B's build. Then have `Ops.Gates.Runs.boundary_packages/2` report each package done and narrow `stage_needs/2` for the suites step by design.md Decision 12. Done when S1 and S2 pass. Oracle: A's lane start is before B's build end, and B's lane start is after it; a lane started before its path dependency's build fails S2.
-  Fault-injection: the edge ignores path dependencies.
-  Caught-by: `ops/test/gates/suites_wait_test.exs`.
-
-## 12. Static step skip (`testing/FR-1125`)
-
-- [ ] 12.1 Write `testing/FR-1125/S1` to `S3` first in `ops/test/gates/static_skip_test.exs` over fixture projects and a temporary pass store, with a fake `boundary` and `sobelow` that write a marker per project; red on `main`, where every project runs. Then add the project input hash and the skip to both steps by design.md Decision 13, and make `mix prepush --all` ignore it. Done when S1 to S3 pass. Oracle: after one green run, an edit in project A's `test/` writes no marker, an edit in its path dependency writes A's marker, and a project with an unhashable input writes its marker every run.
-  Fault-injection: the hash leaves out path dependencies, and then a run with a finding records a pass.
-  Caught-by: `ops/test/gates/static_skip_test.exs`.
+Groups 10 to 12 moved out on 2026-11-16 (design.md Decision 7): the cross-step stop to `bound-the-prepush-plan-and-stop-it-at-the-first-red` task 2.3, the per-package suite edges and the static step skip to `spend-the-prepush-on-what-changed` tasks 2.4 and 2.0. Task 17.3, which documented those three, moved with them into the docs of the receiving tasks.
 
 ## 13. Readiness waits (`testing/FR-1126`)
 
@@ -130,10 +116,8 @@ Needs task 3.2 (`LagrangeHost.MovedChecks`).
 
 - [ ] 17.1 With the orchestrator's go-ahead and no other heavy run, run `mix prepush` on the finished branch with an empty tier store and record `MEASURED <date>` wall time of the whole gate and of the heavy lanes in design.md Context beside the baseline of task 1.1, with host and load. Add the line to `docs/agents/measurements.md`. Done when design.md holds a before and an after for the `tier-integration_docker-host` lane and the whole gate, and the after is below the before. If it is not, say so and stop. Needs a heavy run.
   {no-behavior: a measurement; no logic}
-- [ ] 17.2 With the orchestrator's go-ahead, repeat 1.2 on a head of the same shape after groups 7 to 16, and record the same figures as `MEASURED <date>` beside the baseline in design.md and `docs/agents/measurements.md`, with each decision's measured saving next to its estimate. Also record one red run's time to first failure line. Done when design.md holds both columns for every figure. Needs a heavy run.
+- [ ] 17.2 With the orchestrator's go-ahead, repeat 1.2 on a head of the same shape after groups 7 to 9 and 13 to 16, and record the same figures as `MEASURED <date>` beside the baseline in design.md and `docs/agents/measurements.md`, with each decision's measured saving next to its estimate. Also record one red run's time to first failure line. Done when design.md holds both columns for every figure. Needs a heavy run.
   {no-behavior: a measurement; no logic}
-- [ ] 17.3 Update `docs/agents/testing-runs.md` with the fail-fast report, `GATEHOUSE_KEEP_GOING`, the static skip and `--all`. Done when `rg -n "GATEHOUSE_KEEP_GOING" docs/agents/testing-runs.md` finds it.
-  {no-behavior: docs; no logic}
 - [ ] 17.4 Land the branch through the landing queue. Done when the landing's log shows `mix prepush` green, every row of `moved_checks.tsv` replayed, and the heavy lanes' times at or under the rows of task 5.2.
   {no-behavior: a landing}
 
