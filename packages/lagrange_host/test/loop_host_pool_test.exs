@@ -121,7 +121,8 @@ defmodule LagrangeHost.LoopHostPoolTest do
       for path <- tree(loops) do
         stat = File.stat!(path)
         assert stat.gid == gid, path
-        assert Bitwise.band(stat.mode, 0o060) == 0o060, path
+        owner = Bitwise.bsr(Bitwise.band(stat.mode, 0o700), 3)
+        assert Bitwise.band(stat.mode, owner) == owner, path
         if stat.type == :directory, do: assert(Bitwise.band(stat.mode, 0o2000) != 0, path)
       end
 
@@ -193,8 +194,9 @@ exit 127
 
       assert touched.() ==
                MapSet.new([
-                 {"chmod", "g+rwX", odd},
-                 {"chmod", "g+rwX", exec},
+                 {"chmod", "g+r", odd},
+                 {"chmod", "g+w", odd},
+                 {"chmod", "g+x", exec},
                  {"chmod", "g+s", flat}
                ]),
              out

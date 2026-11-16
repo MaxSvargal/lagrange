@@ -1,4 +1,4 @@
-# protects: a converge right after a converge reports no change from the retire task (a static unit is not retired again), the plugin task (an update that moves nothing) and the sharing task (an entry the loop created is repaired, not counted) (deployment/FR-414/S1 to S3)
+# protects: a converge never writes the plugin records of an inherited CLAUDE_CONFIG_DIR, only those under the test's own homes; a converge right after a converge reports no change from the retire task (a static unit is not retired again), the plugin task (an update that moves nothing) and the sharing task (an entry the loop created is repaired, not counted) (deployment/FR-414/S1 to S3)
 defmodule LagrangeHost.LoopHostNoChangeTest do
   use ExUnit.Case, async: true
 
@@ -56,22 +56,54 @@ defmodule LagrangeHost.LoopHostNoChangeTest do
   describe "deployment/FR-414/S3" do
     @describetag scenario: "deployment/FR-414/S3"
 
-    test "a file the loop created is repaired and not counted", %{tmp_dir: dir} do
+    test "a read-only entry counts as shared, a missing owner bit is repaired and reported",
+         %{tmp_dir: dir} do
       mirror = seed_mirror(dir)
       seed_clone(dir, mirror)
       opts = [claude: [%{"name" => "dev1"}, %{"user" => "dev2"}]]
       {_, 0} = converge(dir, @owner, opts)
 
-      fresh = Path.join(clone(dir, "dev1"), "fresh.txt")
-      File.write!(fresh, "")
-      File.chmod!(fresh, 0o644)
+      object = Path.join(clone(dir, "dev1"), "object")
+      File.write!(object, "")
+      File.chmod!(object, 0o444)
+      File.chmod!(Path.dirname(object), 0o2775)
 
       {out, 0} = converge(dir, @owner, opts)
 
-      assert Bitwise.band(File.stat!(fresh).mode, 0o060) == 0o060
-      assert out =~ "repaired: ", out
+      assert Bitwise.band(File.stat!(object).mode, 0o777) == 0o444
       assert status(out, "The checkout's directory is shared") == "ok", out
       assert out =~ "changed=0", out
+
+      loose = Path.join(clone(dir, "dev1"), "loose")
+      File.write!(loose, "")
+      File.chmod!(loose, 0o644)
+
+      {out, 0} = converge(dir, @owner, opts)
+
+      assert Bitwise.band(File.stat!(loose).mode, 0o777) == 0o664
+      assert status(out, "The checkout's directory is shared") == "changed", out
+    end
+  end
+
+  describe "the test case isolates the environment" do
+    test "an inherited CLAUDE_CONFIG_DIR is neither read nor written", %{tmp_dir: dir} do
+      mirror = seed_mirror(dir)
+      publish_marketplace(dir, mirror)
+      sentinel = Path.join(dir, "sentinel")
+      File.mkdir_p!(Path.join(sentinel, "plugins"))
+      records = Path.join(sentinel, "plugins/installed_plugins.json")
+      File.write!(records, ~s({"version":2,"plugins":{}}\n))
+      File.write!(Path.join(sentinel, "plugins/known_marketplaces.json"), "{}\n")
+      before = File.read!(records)
+
+      {out, 0} = converge(dir, @owner, env: [{"CLAUDE_CONFIG_DIR", sentinel}])
+
+      assert claude_calls(dir) != [], out
+      assert File.read!(records) == before
+      assert File.read!(Path.join(sentinel, "plugins/known_marketplaces.json")) == "{}\n"
+
+      assert File.ls!(Path.join(sentinel, "plugins")) |> Enum.sort() ==
+               ~w(installed_plugins.json known_marketplaces.json)
     end
   end
 end

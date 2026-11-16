@@ -11,9 +11,10 @@ tasks of the `loop_host` role that reported a change on every run:
 - the marketplace and plugin task (`tasks/repo.yml`) reported the `update` it
   ran on a plugin recorded at another commit, even when the update left the
   recorded commit where it was;
-- the sharing task (`tasks/repo.yml`) reported each repair of an entry the
-  running loop had just created with the default umask, so a host whose
-  loops work always showed a change.
+- the sharing task (`tasks/repo.yml`) called an entry unshared when its group
+  lacked write, so each of the read-only (mode 0444) objects git writes
+  counted as unshared and was repaired and reported on every run (on dev1,
+  220 git objects, plus 15 files of a loop worktree).
 
 A drift signal that is never zero tells the owner nothing. Several earlier
 changes already require "the second run reports no change" for their own
@@ -25,11 +26,10 @@ scenarios (`deployment/FR-247/S1`, `deployment/FR-264/S3`,
 - **A task reports `changed` only for a state it moved.** The retire task
   counts a unit only when it is enabled by a link or active, not when it is
   static. The plugin task reports an `update` only when the recorded plugin
-  entry differs after it. The sharing task reports a change of the
-  checkout's directory, the repository's `core.sharedRepository` and the
-  ACL of the home path; an entry created below it since the last run is
-  repaired as before and named `repaired:` without counting as a change
-  (`deployment/FR-414`).
+  entry differs after it. The sharing task calls an entry unshared only when its group lacks a
+  bit its owner has (read, write or execute), when its group is wrong, or
+  when a directory is not set-group-ID; a 0444 object is shared. Every
+  repair still reports `changed` (`deployment/FR-414`).
 
 ## Non-Goals
 
