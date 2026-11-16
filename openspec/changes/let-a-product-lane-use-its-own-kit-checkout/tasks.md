@@ -52,5 +52,6 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit`, `MIX_ENV=test mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate let-a-product-lane-use-its-own-kit-checkout --strict`. Verify each exits 0.
+- [x] 4.1 Run `mix precommit`, `MIX_ENV=test mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate let-a-product-lane-use-its-own-kit-checkout --strict`. Verify each exits 0.
   {no-behavior: gate runs; no logic}
+  Verified: `mix precommit` green on base main at 6f05c8593; `MIX_ENV=test mix gatehouse.openspec.ids` 0 collisions; `mix gatehouse.openspec.check` clean (spec bytes warnings on coding-loop and verification, base); strict validate valid, and valid for pin-products-to-a-stable-release-tag.
