@@ -3,6 +3,7 @@
   ansible.builtin.command: getent passwd {{ lagrange_loop_acct.name }}
   register: lagrange_acct_passwd
   changed_when: false
+  check_mode: false
 
 - name: The account's uid, home and runtime directory
   ansible.builtin.set_fact:

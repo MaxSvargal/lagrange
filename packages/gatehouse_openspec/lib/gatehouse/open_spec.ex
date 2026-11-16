@@ -42,6 +42,7 @@ defmodule Gatehouse.OpenSpec do
     archive_ready: [],
     ash_verify: [],
     metrics_targets: "metrics.tsv",
+    chain_ceilings: [],
     scr_statuses: %{},
     id_remote: "server"
   ]
@@ -114,6 +115,10 @@ defmodule Gatehouse.OpenSpec do
   * `metrics_targets` -- the file, relative to the root, holding the
     weekly report's targets (`verification/FR-1134`), `"metrics.tsv"` by
     default.
+  * `chain_ceilings` -- `waiting_share:` and `longest_chain:`, the files,
+    relative to the root, holding the two dependency-chain ceilings
+    (`verification/FR-1295`), `"blocked_share.ceiling"` and
+    `"longest_chain.ceiling"` by default.
   * `scr_statuses` -- a map from a product's own word on an SCR's
     `Status:` line to `proposed`, `accepted`, `rejected` or `superseded`
     (`verification/FR-1121`); `%{}`, the four words only.

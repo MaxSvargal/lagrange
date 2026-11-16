@@ -58,7 +58,10 @@ defmodule LagrangeHost.LoopHostRehearseTest do
       [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ] || { echo "agent CLI not signed in: export CLAUDE_CODE_OAUTH_TOKEN"; exit 1; }
       [ -z "$STUB_FAIL" ] || { echo "the rehearsal turn did not converge"; exit 1; }
       shift 2
-      for c in "$@"; do printf 'tree: t\noutcome: converged\n' > "openspec/changes/$c/rehearsal.txt"; done
+      for c in "$@"; do
+        d="openspec/changes/$c"; [ -d "$d" ] || d=$(ls -d openspec/changes/archive/*-"$c" | tail -n 1)
+        printf 'tree: t\noutcome: converged\n' > "$d/rehearsal.txt"
+      done
       echo "rehearsed $*" ;;
   esac
   """
@@ -87,8 +90,12 @@ defmodule LagrangeHost.LoopHostRehearseTest do
     git(~w(add README), cd: work)
     git(~w(commit -q -m base), cd: work)
     git(~w(checkout -q -b lane/x), cd: work)
-    File.mkdir_p!(Path.join(work, "openspec/changes/c"))
-    File.write!(Path.join(work, "openspec/changes/c/tasks.md"), "- [ ] 1.1 Do\n")
+
+    change =
+      if opts[:archived], do: "openspec/changes/archive/2026-01-02-c", else: "openspec/changes/c"
+
+    File.mkdir_p!(Path.join(work, change))
+    File.write!(Path.join(work, change <> "/tasks.md"), "- [ ] 1.1 Do\n")
     git(~w(add openspec), cd: work)
     git(~w(commit -q -m lane), cd: work)
     git(["push", "-q", mirror, "main", "lane/x"], cd: work)
@@ -168,6 +175,22 @@ defmodule LagrangeHost.LoopHostRehearseTest do
 
     assert git(["--git-dir", host.mirror, "for-each-ref", "--format=%(refname)"]) ==
              "refs/heads/lane/x\nrefs/heads/main"
+  end
+
+  # guards: the commit added only the open change's path, so an archived change's record was
+  # written, never staged, and the run named the lane's old head as the record's commit
+  test "an archived change's record is committed from its archive directory", %{tmp_dir: dir} do
+    host = host!(dir, archived: true)
+    lane = ref(host, "lane/x")
+
+    {out, code} = rehearse(host, ~w(demo lane/x c))
+
+    assert code == 0, out
+    head = ref(host, "lane/x")
+    refute head == lane
+
+    assert git(["--git-dir", host.mirror, "diff", "--name-only", lane, head]) ==
+             "openspec/changes/archive/2026-01-02-c/rehearsal.txt"
   end
 
   test "a rehearsal that does not converge pushes nothing and exits with its status", %{

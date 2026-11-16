@@ -96,12 +96,16 @@ systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" \
       && mix lagrange.loop rehearse "$@" ) > "$log" 2>&1
     code=$?
     if [ "$code" -eq 0 ]; then
-      trailers=()
+      trailers=() records=()
+      # An archived change keeps its record in its newest archive directory, as the rehearsal writes it.
       for change in "$@"; do
-        git add "openspec/changes/$change/rehearsal.txt"
+        dir="openspec/changes/$change"
+        [ -d "$dir" ] || dir=$(ls -d openspec/changes/archive/*-"$change" 2>/dev/null | sort | tail -n 1)
+        records+=("$dir/rehearsal.txt")
         trailers+=(--trailer "Change: $change")
       done
-      ( git diff --cached --quiet \
+      git add -- "${records[@]}" >> "$log" 2>&1 \
+        && ( git diff --cached --quiet \
         || git -c user.name=lagrange-rehearse -c user.email="lagrange-rehearse@$host" \
              commit -q -m "$*: rehearsal on $host" "${trailers[@]}" ) >> "$log" 2>&1 \
         && git push -q origin "HEAD:refs/heads/$lane" >> "$log" 2>&1 \

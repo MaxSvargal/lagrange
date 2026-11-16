@@ -5,8 +5,10 @@ defmodule Ops.DiffScopeTest do
 
   alias Ops.DiffScope
 
-  defp plan(name, paths, read) do
-    step = Enum.find(Ops.Gates.list(:precommit), &(&1.name == name))
+  defp plan(name, paths, read) when is_binary(name),
+    do: plan(Enum.find(Ops.Gates.list(:precommit), &(&1.name == name)), paths, read)
+
+  defp plan(step, paths, read) do
     Gatehouse.Planner.plan(step, paths, &DiffScope.plan(&1, &2, read))
   end
 
@@ -18,11 +20,15 @@ defmodule Ops.DiffScopeTest do
         step <- Ops.Gates.list(:precommit),
         Gatehouse.Planner.scoped?(step),
         step.name != "doc_links",
-        do: step.name
+        do: step
       )
 
   @tag subject: "Ops.DiffScope/diff-markdown-alone-runs-none"
   property "a diff of Markdown alone runs none of the scoped steps" do
+    # guards: the property built the whole gate list twice per step per run; on a loaded
+    # node a hundred runs of that outlasted the test timeout. The steps are built once.
+    steps = scoped_steps()
+
     check all(
             names <-
               uniq_list_of(string(:alphanumeric, min_length: 1), min_length: 1, max_length: 5),
@@ -31,8 +37,8 @@ defmodule Ops.DiffScopeTest do
       paths = Enum.map(names, &(dir <> &1 <> ".md"))
       read = fn _ -> {:ok, "# heading\n"} end
 
-      for step <- scoped_steps() do
-        assert plan(step, paths, read) == :skip, "#{step} ran for #{inspect(paths)}"
+      for step <- steps do
+        assert plan(step, paths, read) == :skip, "#{step.name} ran for #{inspect(paths)}"
       end
     end
   end

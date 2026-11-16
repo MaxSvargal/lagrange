@@ -31,7 +31,7 @@ defmodule Lagrange.Loop.LoopHealthTest do
     do: for(i <- Inbox.items(root), i.kind == "wait", into: %{}, do: {i.change, i.reason})
 
   @tag scenario: "coding-loop/FR-271/S1"
-  test "a dependency finished but not archived is named as such", %{dir: dir} do
+  test "a dependency finished but not archived holds no start", %{dir: dir} do
     root =
       repo!(dir, %{
         "a" => planned("status: approved\n", %{tasks: "## 1. Work\n\n- [x] 1.1 Done\n"}),
@@ -42,12 +42,33 @@ defmodule Lagrange.Loop.LoopHealthTest do
 
     decision = tick(root)
 
-    assert decision.start == []
+    assert decision.start == [["b"]]
     refute List.keymember?(decision.waiting, "a", 0)
+    refute List.keymember?(decision.waiting, "b", 0)
+    refute Map.has_key?(waits(root), "b")
+  end
 
-    assert waits(root) == %{
-             "b" => "waiting on a, which has no open task and is not archived"
-           }
+  @tag scenario: "coding-loop/FR-271/S4"
+  test "a cited requirement that has not landed is named with its open task", %{dir: dir} do
+    root =
+      repo!(dir, %{
+        "a" =>
+          planned("status: approved\n", %{
+            spec:
+              "## ADDED Requirements\n\n### Requirement: `fixture-x/FR-101` - a rule\n\nThe system SHALL hold.\n",
+            tasks:
+              "## 1. Work\n\n- [x] 1.1 Prepare\n\n## 2. Rule\n\n- [ ] 2.1 Build `fixture-x/FR-101`\n"
+          }),
+        "b" =>
+          planned("status: approved\ndepends_on: [a]\n", %{
+            tasks: tasks(["1.1 Use `fixture-x/FR-101`"])
+          })
+      })
+
+    tick(root)
+
+    assert waits(root)["b"] ==
+             "waiting on a, of which b cites `fixture-x/FR-101`, open in task 2.1"
   end
 
   @tag scenario: "coding-loop/FR-271/S2"
@@ -414,7 +435,14 @@ defmodule Lagrange.Loop.LoopHealthTest do
 
   test "health: holds the thresholds, each minutes key may be nil" do
     assert Enum.sort(Config.validate([])[:health]) ==
-             [red_minutes: 120, stall_minutes: 30, tail_lines: 40, unit_retries: 1]
+             [
+               red_minutes: 120,
+               stall_cooldown_minutes: 30,
+               stall_minutes: 30,
+               stall_retries: 2,
+               tail_lines: 40,
+               unit_retries: 1
+             ]
 
     assert Config.validate(health: [stall_minutes: nil])[:health][:stall_minutes] == nil
 

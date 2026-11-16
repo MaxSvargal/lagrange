@@ -2,7 +2,9 @@ defmodule Lagrange.Loop.Health do
   @moduledoc """
   The watch's health items: a tick idle with work keeps one `stall` item
   for the orchestrator and says so once (`coding-loop/FR-272`), and a base
-  red too long keeps one `red_base` item (`coding-loop/FR-274`).
+  red too long keeps one `red_base` item (`coding-loop/FR-274`), and a
+  base over a dependency-chain ceiling keeps one `chains` item
+  (`coding-loop/FR-493`).
   """
   @moduledoc tier: :internal
 
@@ -109,6 +111,43 @@ defmodule Lagrange.Loop.Health do
     end
 
     line
+  end
+
+  @doc """
+  Keeps one `chains` item for the orchestrator while the waiting share or
+  the longest chain of the base checkout `view` is above its ceiling,
+  naming each such figure and the chain's first change, and closes it at
+  the first tick with both at or under (`coding-loop/FR-493`). The reason,
+  or `nil`.
+  """
+  @spec chains(Path.t(), Path.t(), keyword() | nil, keyword()) :: String.t() | nil
+  def chains(root, view, settings, config) do
+    figures = Status.chains(view, settings)
+
+    case Status.over_ceilings(figures) do
+      [] ->
+        Inbox.close(root, "chains:")
+        nil
+
+      over ->
+        %{"from" => from, "to" => to} = figures["longest_chain"]
+
+        reason =
+          Enum.join(over, " and ") <>
+            "; the longest chain runs from #{from} to #{to}; land or cut its edges first"
+
+        Inbox.alert(root, config, %{
+          kind: "chains",
+          addressee: "orchestrator",
+          reason: reason,
+          evidence: "mix gatehouse.openspec.roadmap --chains",
+          key: "chains:ceiling",
+          data: figures
+        })
+
+        Inbox.revise(root, "chains:ceiling", reason)
+        reason
+    end
   end
 
   defp record(root, kind, data),

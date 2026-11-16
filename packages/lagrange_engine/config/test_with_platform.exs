@@ -18,7 +18,6 @@ config :lagrange_kernel, Lagrange.Platform,
 config :lagrange_engine, Lagrange.Engine.StageRunner,
   concurrency: 2,
   lease_ms: 300,
-  renew_ms: 100,
   resume_allowance: 2
 
 config :lagrange_engine, Lagrange.Engine.Profiles.Subjects,

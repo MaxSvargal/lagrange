@@ -17,12 +17,15 @@ defmodule Gatehouse.HeavyQueueFixture do
     File.write!(Path.join(dir, ".git/info/exclude"), "*\n")
     File.write!(Path.join(dir, ".gatehouse.exs"), "[heavy_run: [docker_free_floor: 0]]\n")
 
+    # No host bound, set to 0 rather than unset: a runner in a systemd user
+    # unit takes only the names its caller sets, every other from the user
+    # manager's environment, where a host's converge puts its bound.
     env = [
       {"GATEHOUSE_HEAVY_PORT", Integer.to_string(port)},
       {"XDG_STATE_HOME", dir},
       {"GATEHOUSE_HEAVY_RUN", nil},
       {"GATEHOUSE_HEAVY_RUNS", Integer.to_string(runs)},
-      {"GATEHOUSE_HOST_HEAVY_RUNS", nil}
+      {"GATEHOUSE_HOST_HEAVY_RUNS", "0"}
     ]
 
     context = %{

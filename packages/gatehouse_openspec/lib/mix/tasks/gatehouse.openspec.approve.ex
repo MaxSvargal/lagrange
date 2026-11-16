@@ -27,7 +27,9 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
   (`verification/FR-1178`): a line `ready: CHANGE TASK: LEVEL: MESSAGE` names
   each Mix task its Verify text names that the tree does not define, each
   wait on an open change, each open dependency and each missing estimate;
-  none of them refuses the approval.
+  none of them refuses the approval. A line `unbacked: ...` names each
+  `depends_on` edge the change neither cites nor names in its proposal
+  (`verification/FR-1294`); it does not refuse the approval either.
 
   `--check` is the dry run a spec lane runs before it hands a change
   back: it decides as the approval would, for any actor, names each
@@ -91,6 +93,7 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
            fixes: fixes,
            commit: commit,
            ready: ready,
+           unbacked: unbacked,
            guards: guards
          },
          check?
@@ -103,6 +106,8 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
 
     for finding <- ready,
         do: Mix.shell().info("ready: " <> Gatehouse.OpenSpec.Ready.describe(finding))
+
+    for line <- unbacked, do: Mix.shell().info("unbacked: " <> line)
 
     if commit, do: Mix.shell().info("committed #{String.slice(commit, 0, 12)}")
 

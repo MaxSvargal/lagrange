@@ -226,7 +226,7 @@ defmodule Gatehouse.Gates do
     cap = Gatehouse.Capped.cap(:step)
 
     {status, message, peak, stats} =
-      case Gatehouse.Capped.run(fn -> attempt(step, argv) end, cap, sample: true) do
+      case Gatehouse.Capped.run(fn -> raced(step, argv) end, cap, sample: true) do
         {:ok, {{status, message}, stats}, peak} ->
           {status, message, peak, stats}
 
@@ -236,6 +236,9 @@ defmodule Gatehouse.Gates do
         {:exit, reason} ->
           {:failed, "exited: #{inspect(reason)}", 0, %{}}
       end
+
+    if path = stats["build_race"],
+      do: Mix.shell().error("environment: build race in #{step.name}: #{path}; ran it once more")
 
     seconds = (System.monotonic_time(:millisecond) - started) / 1000
     kind = if status == :failed and message, do: ctx.classify.(message)
@@ -251,6 +254,21 @@ defmodule Gatehouse.Gates do
       kind: kind,
       stats: stats
     }
+  end
+
+  # testing/FR-1230: a file error under a build's consolidated protocols is
+  # another command's write, so the step runs once more; a second failure is
+  # the step's own. `stats` records the first run's path.
+  defp raced(step, argv) do
+    first = attempt(step, argv)
+
+    with {{:failed, message}, _stats} <- first,
+         path when is_binary(path) <- Gatehouse.Environment.build_race(message) do
+      {outcome, stats} = attempt(step, argv)
+      {outcome, Map.put(stats, "build_race", path)}
+    else
+      _ -> first
+    end
   end
 
   # A step that ran test lanes leaves its load fields in its process.

@@ -88,7 +88,9 @@ defmodule Lagrange.Engine.Kernel do
            meter: Lagrange.Engine.Meter.Fake
          ]},
         {:lagrange_engine, Lagrange.Engine.Roles.Model, [verify_at_boot?: false]},
-        {:lagrange_engine, Lagrange.Engine.StageRunner, [await_ms: 1_000]},
+        # The node's keeper is no test's process: a timed renewal reads outside
+        # every sandbox. A test renews with its own keeper and `tick_now/1`.
+        {:lagrange_engine, Lagrange.Engine.StageRunner, [await_ms: 1_000, renew_ms: :infinity]},
         {:lagrange_engine, Lagrange.Engine.Tenants.ActiveCache, [ttl_ms: 0]},
         {:lagrange_engine, Lagrange.Engine.Prompt.Versions, [cache: false]},
         {:lagrange_engine, Lagrange.Tracing, [enabled: false]},

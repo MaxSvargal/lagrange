@@ -54,11 +54,14 @@ defmodule Mix.Tasks.Lagrange.UpgradeDeadlineTest do
     %{product: product, old: old, new: new, real_mix: System.find_executable("mix")}
   end
 
-  # A `mix` that runs `deps.update` as `body` and everything else as the real one.
-  defp stub_mix!(tmp, real_mix, body) do
+  # A `mix` that runs `deps.update` as `body`, `deps.get` as `get` when one is given, and
+  # everything else as the real one.
+  defp stub_mix!(tmp, real_mix, body, get \\ nil) do
     bin = Path.join(tmp, "stub_bin")
     File.mkdir_p!(bin)
     path = Path.join(bin, "mix")
+
+    get = if get, do: "  deps.get)\n#{get}\n    ;;\n", else: ""
 
     File.write!(path, """
     #!/bin/sh
@@ -66,7 +69,7 @@ defmodule Mix.Tasks.Lagrange.UpgradeDeadlineTest do
       deps.update)
     #{body}
         ;;
-      *) exec #{real_mix} "$@" ;;
+    #{get}  *) exec #{real_mix} "$@" ;;
     esac
     """)
 
@@ -117,12 +120,20 @@ defmodule Mix.Tasks.Lagrange.UpgradeDeadlineTest do
     real_mix: real_mix,
     tmp_dir: tmp
   } do
-    stub_mix!(tmp, real_mix, """
-        echo $$ > "#{tmp}/shell.pid"
-        sleep 120 &
-        echo $! > "#{tmp}/child.pid"
-        wait
-    """)
+    # guards: the restore's deps.get runs under the same 1 s deadline as the stalled step,
+    # and a real one starts a VM and reads Hex, past 1 s on any host, so the restore always
+    # timed out; the restore's fetch answers at once and records that it ran.
+    stub_mix!(
+      tmp,
+      real_mix,
+      """
+          echo $$ > "#{tmp}/shell.pid"
+          sleep 120 &
+          echo $! > "#{tmp}/child.pid"
+          wait
+      """,
+      ~s|    echo restored > "#{tmp}/restore.ran"|
+    )
 
     assert catch_exit(
              File.cd!(product, fn ->
@@ -135,6 +146,7 @@ defmodule Mix.Tasks.Lagrange.UpgradeDeadlineTest do
     assert printed =~ "timed out after 1 s"
     assert printed =~ "git or network"
     assert printed =~ "restore: ok"
+    assert File.exists?(Path.join(tmp, "restore.ran"))
 
     for file <- ["shell.pid", "child.pid"] do
       refute alive?(File.read!(Path.join(tmp, file)))
