@@ -10,8 +10,11 @@
   Caught-by: packages/lagrange_loop/test/lagrange/loop/steward_shadow_test.exs:116 -- "the model is asked once and the record names its pick and the answer"
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/steward.ex -- a held shadow pass returned the hold record alone
   Caught-by: packages/lagrange_loop/test/lagrange/loop/steward_shadow_test.exs:161 -- "a held steward's shadow names the hold first and still decides each entry"
-- [ ] 1.2 After 1.1, add `--dry-run` to `mix lagrange.loop steward`, its usage line and the closing count line of design D6, and grade S1's standard output through the task with captured output in the same test file. Oracle: printing only the records that would act leaves the converge escalation out of S1's output.
+- [x] 1.2 After 1.1, add `--dry-run` to `mix lagrange.loop steward`, its usage line and the closing count line of design D6, and grade S1's standard output through the task with captured output in the same test file. Oracle: printing only the records that would act leaves the converge escalation out of S1's output.
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/steward_shadow_test.exs` (the task's case green; red before the flag, where `--dry-run` is an unknown option).
+  Done: 9 shadow tests green. Before the flag the task parsed `--dry-run` (the switch serves `run` and `gc`) and ran an act pass: it tried `mix lagrange.land` in the fixture and added a digest entry, so the case was red on the output, not on an unknown option. A record the decision log refused is named once on standard error.
+  Fault-injection: packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex -- the shadow lines printed only the records that would act
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/steward_shadow_test.exs:176 -- "mix lagrange.loop steward --dry-run prints each record and the counts"
 
 ## 2. Gates and the pass
 

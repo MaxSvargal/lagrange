@@ -170,4 +170,32 @@ defmodule Lagrange.Loop.StewardShadowTest do
     refute_verbs()
     assert Pause.held(ctx.root) =~ "orchestrator"
   end
+
+  # The command-line case runs the mix task in the fixture repository.
+  @tag scenario: "coding-loop/FR-497/S1"
+  test "mix lagrange.loop steward --dry-run prints each record and the counts", ctx do
+    before = snapshot(ctx)
+
+    out =
+      File.cd!(ctx.root, fn ->
+        ExUnit.CaptureIO.capture_io(fn ->
+          Mix.Tasks.Lagrange.Loop.run(
+            ~w(steward --dry-run --policy #{ctx.policy} --log #{ctx.log})
+          )
+        end)
+      end)
+
+    assert out =~
+             "shadow land-product on #{ctx.land}: would land; " <>
+               "command: mix lagrange.land lane/a --batch a --push; why: "
+
+    assert out =~ "shadow converge-loop-host on #{ctx.converge}: would escalate (precondition)"
+
+    assert out =~
+             "shadow pass: 1 would act, 1 would escalate, 0 would fail, 0 skipped; nothing ran"
+
+    assert snapshot(ctx) == before
+    refute File.exists?(ctx.stream <> ".steward")
+    assert [_, _] = log_rows(ctx.log)
+  end
 end

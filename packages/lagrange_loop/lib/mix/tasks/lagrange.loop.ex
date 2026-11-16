@@ -37,7 +37,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop limits [--turns N|none [--rev R]] # the most loops that run at once
       mix lagrange.loop gc [--dry-run]            # removes what ended runs left behind
       mix lagrange.loop react                     # acts on the host's new verdict rows, then checks for an idle red
-      mix lagrange.loop steward [--policy PATH] [--log PATH]  # one pass of the steward over its policy file
+      mix lagrange.loop steward [--dry-run] [--policy PATH] [--log PATH]  # one pass of the steward over its policy file; --dry-run records what it would do and runs nothing
       mix lagrange.loop gc --rehearsals [--dry-run]  # removes the rows rehearsals left in the database
       mix lagrange.loop claim CHANGE              # keeps the loop off CHANGE for this branch
       mix lagrange.loop release CHANGE            # drops this branch's claim on CHANGE
@@ -699,15 +699,33 @@ defmodule Mix.Tasks.Lagrange.Loop do
   end
 
   defp steward(opts) do
-    pass_opts = [root: File.cwd!(), policy: opts[:policy], log: opts[:log]]
+    shadow = opts[:dry_run] == true
+    pass_opts = [root: File.cwd!(), policy: opts[:policy], log: opts[:log], shadow: shadow]
+    results = Lagrange.Loop.Steward.pass(pass_opts)
 
-    for {key, result} <- Lagrange.Loop.Steward.pass(pass_opts) do
-      Mix.shell().info("#{key}: #{if is_binary(result), do: result, else: inspect(result)}")
-    end
+    if shadow, do: shadow_lines(results), else: steward_lines(results)
 
     case Lagrange.Loop.Steward.Digest.entries(File.cwd!(), DateTime.utc_now()) do
       [] -> :ok
       held -> Mix.shell().info("today's steward digest lists #{length(held)} escalation(s)")
+    end
+  end
+
+  defp steward_lines(results) do
+    for {key, result} <- results do
+      Mix.shell().info("#{key}: #{if is_binary(result), do: result, else: inspect(result)}")
+    end
+  end
+
+  # coding-loop/FR-497, design D6: each record, the counts, and whether the log took them.
+  defp shadow_lines(results) do
+    records = for {_key, {:shadow, record}} <- results, do: record
+    Enum.each(records, &Mix.shell().info(Lagrange.Loop.Steward.Shadow.line(&1)))
+    Mix.shell().info(Lagrange.Loop.Steward.Shadow.summary(records))
+
+    case for(%{log: {:error, reason}} <- records, do: reason) do
+      [] -> :ok
+      [reason | _] -> Mix.shell().error("the decision log took no shadow row: #{reason}")
     end
   end
 

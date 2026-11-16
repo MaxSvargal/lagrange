@@ -73,6 +73,27 @@ defmodule Lagrange.Loop.Steward.Shadow do
     {key, {:shadow, Map.put(record, :log, Audit.shadow(ctx, record))}}
   end
 
+  @doc "The standard-output line of `record` (design D6)."
+  @spec line(t()) :: String.t()
+  def line(%{entry: nil} = record), do: "shadow: #{record.outcome}; why: #{record.why}"
+
+  def line(record),
+    do:
+      "shadow #{record.entry} on #{record.trigger}: #{record.outcome}; " <>
+        "command: #{record.command}; why: #{record.why}"
+
+  @doc """
+  The closing line of a shadow pass over `records` (design D6), counted by
+  their kind.
+  """
+  @spec summary([t()]) :: String.t()
+  def summary(records) do
+    n = Enum.frequencies_by(records, & &1.kind)
+
+    "shadow pass: #{n[:act] || 0} would act, #{n[:escalate] || 0} would escalate, " <>
+      "#{n[:fail] || 0} would fail, #{n[:skip] || 0} skipped; nothing ran"
+  end
+
   @doc "The hold's record before the pass's own (design D5), none when not held."
   @spec held(map(), String.t() | nil) :: [{String.t(), {:shadow, t()}}]
   def held(_ctx, nil), do: []
