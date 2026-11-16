@@ -1,4 +1,4 @@
-# protects: the loop_host play installs the prepush helper and writes an account's settings and clone only for a repository marked prepush, `lagrange-prepush` starts one transient user unit per account that fetches, checks out the sha detached, cleans, installs and proves and returns at once, refuses a second concurrent run, and `--wait` returns the recorded code with the failing lines (deployment/FR-256/S1 to S4), every seat clone of every prepush account keeps its recorded passes in one shared group-writable directory per repository (deployment/FR-263/S1 to S3), and the prepush runs since a SINCE it is given (deployment/FR-295/S1)
+# protects: the loop_host play installs the prepush helper and writes an account's settings and clone only for a repository marked prepush, `lagrange-prepush` starts one transient user unit per account that fetches, checks out the sha detached, cleans, installs and proves and returns at once, refuses a second concurrent run, and `--wait` returns the recorded code with the failing lines (deployment/FR-256/S1 to S4), every seat clone of every prepush account keeps its recorded passes in one shared group-writable directory per repository (deployment/FR-263/S1 to S3), and the prepush runs since a SINCE it is given (deployment/FR-295/S1), a run of a branch other than main proves its commit merged with the mirror's main at its start and again on its gate's refresh, ends `stale base` on a conflict, and leaves a branch on main and main itself unmerged (deployment/FR-416/S1 to S4)
 defmodule LagrangeHost.LoopHostPrepushTest do
   use ExUnit.Case, async: true
 
@@ -22,6 +22,15 @@ exec "$@"
 |,
     "mix" => ~S|#!/bin/sh
 echo "mix $* in $(pwd) at $(git rev-parse HEAD 2>/dev/null) docker=$DOCKER_HOST keep=$GATEHOUSE_KEEP_GOING mirrors=$LAGRANGE_CANARY_MIRRORS heavy=$GATEHOUSE_HEAVY_RUNS" >> "$STUB_LOG"
+if [ -n "$GATEHOUSE_BASE_REFRESH" ]; then echo "refresh-env $GATEHOUSE_BASE_REFRESH" >> "$STUB_LOG"; fi
+if [ "$1" = lagrange.loop ] && [ -n "$STUB_REHEARSAL" ]; then echo derived > rehearsal.txt; fi
+gate=""
+case "$1" in prepush) gate=1 ;; gatehouse.run) gate=1 ;; esac
+if [ -n "$gate" ] && [ -n "$STUB_MAIN_MOVES" ]; then
+  sh "$STUB_MAIN_MOVES" && sh -c "$GATEHOUSE_BASE_REFRESH"
+  rc=$?; if [ "$rc" -ne 0 ]; then exit "$rc"; fi
+fi
+if [ -n "$gate" ]; then echo "base: main at $(git rev-parse -q --verify refs/heads/main)"; fi
 if [ "$1" = prepush ] && [ -e "$STUB_MIX_FAIL" ]; then echo "** (Mix) gate refused: boom error"; echo "all fine here"; exit 1; fi
 |,
     "systemd-run" => ~S|#!/bin/sh
@@ -687,6 +696,128 @@ esac
       assert [with, without] = log_lines(dir) |> Enum.filter(&(&1 =~ "mix prepush"))
       assert with =~ "mix prepush --since #{since} in", with
       assert without =~ "mix prepush in", without
+    end
+  end
+
+  @verdict Path.expand("../priv/ansible/roles/loop_host/files/lagrange-verdict", __DIR__)
+
+  # A commit on `parent` that writes `files`, pushed to `branch` of the mirror from a scratch clone.
+  defp commit_on(dir, mirror, parent, branch, files) do
+    scratch = Path.join(dir, "scratch-#{System.unique_integer([:positive])}")
+    git(~w(clone -q #{mirror} #{scratch}))
+    git(~w(checkout -q --detach #{parent}), cd: scratch)
+    for {rel, body} <- files, do: File.write!(Path.join(scratch, rel), body)
+    git(~w(add -A), cd: scratch)
+    git(~w(commit -q -m #{branch}), cd: scratch)
+    sha = git(~w(rev-parse HEAD), cd: scratch)
+    git(~w(push -q #{mirror} +#{sha}:refs/heads/#{branch}), cd: scratch)
+    sha
+  end
+
+  defp s8(sha), do: String.slice(sha, 0, 8)
+  defp run_file(dir, sha, ext), do: Path.join(logs(dir), "prepush-#{s8(sha)}.#{ext}")
+  defp run_log(dir, sha), do: dir |> run_file(sha, "log") |> File.read!()
+  defp run_exit(dir, sha), do: dir |> run_file(sha, "exit") |> File.read!() |> String.trim()
+
+  describe "deployment/FR-416" do
+    setup :ready
+
+    # The mirror's main at A, the develop commit, then moved to B; `land/x` at S, cut from A.
+    defp moved(%{tmp_dir: dir, mirror: mirror, sha: a}, main_files, lane_files) do
+      git(~w(update-ref refs/heads/main #{a}), cd: mirror)
+      b = commit_on(dir, mirror, a, "main", main_files)
+      s = commit_on(dir, mirror, a, "land/x", lane_files)
+      {b, s}
+    end
+
+    @tag scenario: "deployment/FR-416/S1"
+    test "S1 the train that waited behind two runs is merged with main at its start and again on its gate's refresh",
+         %{tmp_dir: dir, mirror: mirror} = ctx do
+      {b, s} = moved(ctx, [{"b.txt", "b\n"}], [{"s.txt", "s\n"}])
+
+      # While the run waits for its seat main moves on to C, which tracks the file the first derive left untracked.
+      c = commit_on(dir, mirror, b, "next", [{"rehearsal.txt", "tracked\n"}])
+      moves = Path.join(dir, "moves.sh")
+      File.write!(moves, "git --git-dir=#{mirror} update-ref refs/heads/main #{c}\n")
+
+      {_, 0} = helper(dir, ["land/x", s], [{"STUB_REHEARSAL", "1"}, {"STUB_MAIN_MOVES", moves}])
+
+      log = run_log(dir, s)
+      assert run_exit(dir, s) == "0", log
+      head = git(~w(rev-parse HEAD), cd: clone(dir))
+      assert git(~w(rev-parse HEAD^1 HEAD^2), cd: clone(dir)) == "#{s}\n#{c}"
+      assert log =~ ~r/refresh: #{s8(s)} \+ main #{s8(b)} = [0-9a-f]{8}\n/, log
+      assert log =~ "refresh: #{s8(s)} + main #{s8(c)} = #{s8(head)}\n", log
+      assert log =~ "base: main at #{c}", log
+      refute log =~ "refused before its first step", log
+
+      assert git(~w(log -1 --format=%an/%cn/%s), cd: clone(dir)) ==
+               "lagrange-prepush/lagrange-prepush/Merge main #{s8(c)} into land/x at #{s8(s)} for prepush"
+
+      assert git(~w(log -1 --format=%ct HEAD), cd: clone(dir)) ==
+               git(~w(log -1 --format=%ct #{c}), cd: clone(dir))
+    end
+
+    @tag scenario: "deployment/FR-416/S2"
+    test "S2 a main that conflicts ends the run before any step with a stale base row",
+         %{tmp_dir: dir} = ctx do
+      {b, s} = moved(ctx, [{"mix.lock", "%{b: 1}\n"}], [{"mix.lock", "%{s: 1}\n"}])
+      stream = Path.join(dir, "verdicts.jsonl")
+
+      {_, 0} =
+        helper(dir, ["land/x", s], [{"PREPUSH_VERDICT", @verdict}, {"LAGRANGE_VERDICTS", stream}])
+
+      log = run_log(dir, s)
+      assert run_exit(dir, s) == "1", log
+      assert log =~ "refresh: #{s8(s)} + main #{s8(b)} conflicts in mix.lock", log
+      in_clone = Enum.filter(log_lines(dir), &(&1 =~ "in #{clone(dir)} at "))
+
+      refute Enum.any?(in_clone, &(&1 =~ ~r/^mix (deps.get|prepush|gatehouse.run) /)),
+             Enum.join(in_clone, "\n")
+
+      refute File.exists?(Path.join(clone(dir), ".git/MERGE_HEAD"))
+      assert git(~w(rev-parse HEAD), cd: clone(dir)) == s
+
+      rows =
+        stream |> File.read!() |> String.split("\n", trim: true) |> Enum.map(&Jason.decode!/1)
+
+      assert [row] = Enum.filter(rows, &(&1["row"] == "verdict"))
+
+      assert %{"status" => "stale base", "base" => ^b, "failed" => ["mix.lock"], "exit" => 1} =
+               row
+    end
+
+    @tag scenario: "deployment/FR-416/S3"
+    test "S3 a branch that contains main is proved unchanged",
+         %{tmp_dir: dir, mirror: mirror, sha: a} do
+      git(~w(update-ref refs/heads/main #{a}), cd: mirror)
+      s = commit_on(dir, mirror, a, "land/x", [{"s.txt", "s\n"}])
+
+      {_, 0} = helper(dir, ["land/x", s])
+
+      log = run_log(dir, s)
+      assert run_exit(dir, s) == "0", log
+      refute log =~ "refresh:", log
+      assert git(~w(rev-parse HEAD), cd: clone(dir)) == s
+      assert Enum.any?(log_lines(dir), &(&1 =~ ~r/^mix prepush .* at #{s} /))
+      assert Enum.any?(log_lines(dir), &(&1 =~ "refresh-env LAGRANGE_PREPUSH_CONF="))
+    end
+
+    @tag scenario: "deployment/FR-416/S4"
+    test "S4 a run of main is never merged and sets no refresh command",
+         %{tmp_dir: dir, mirror: mirror, sha: a} do
+      git(~w(update-ref refs/heads/main #{a}), cd: mirror)
+      b = commit_on(dir, mirror, a, "main", [{"b.txt", "b\n"}])
+
+      {_, 0} = helper(dir, ["main", a])
+
+      log = run_log(dir, a)
+      assert run_exit(dir, a) == "0", log
+      refute log =~ "refresh:", log
+      assert git(~w(rev-parse HEAD), cd: clone(dir)) == a
+      assert log =~ "base: main at #{b}", log
+      assert Enum.any?(log_lines(dir), &(&1 =~ ~r/^mix prepush .* at #{a} /))
+      refute Enum.any?(log_lines(dir), &(&1 =~ "refresh-env"))
     end
   end
 end

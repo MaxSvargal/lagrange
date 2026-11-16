@@ -10,7 +10,9 @@
 
 ## 3. The unit merge (`deployment/FR-416`)
 
-- [ ] 3.1 After 2.1, write `deployment/FR-416/S1` to `S4` first in `packages/lagrange_host/test/loop_host_prepush_test.exs`, with fixture mirrors. S1 and S2 are red on the base, where no merge is made. Then, in `roles/loop_host/files/lagrange-prepush`, move the derive phase into a function, add the merge at checkout for a branch other than `main`, add a `--refresh SHORTSHA` entry that runs the forced checkout, clean, merge, `mix deps.get` and derive, and set `GATEHOUSE_BASE_REFRESH` in the unit for those runs only (design D3, D4). Verify S1 to S4 and the file's supersede and cancel scenarios. Oracle: a merge without `git clean` first fails S1 when the earlier derive left a changed `rehearsal.txt`. {tokens: 55000}
+- [x] 3.1 After 2.1, write `deployment/FR-416/S1` to `S4` first in `packages/lagrange_host/test/loop_host_prepush_test.exs`, with fixture mirrors. S1 and S2 are red on the base, where no merge is made. Then, in `roles/loop_host/files/lagrange-prepush`, move the derive phase into a function, add the merge at checkout for a branch other than `main`, add a `--refresh SHORTSHA` entry that runs the forced checkout, clean, merge, `mix deps.get` and derive, and set `GATEHOUSE_BASE_REFRESH` in the unit for those runs only (design D3, D4). Verify S1 to S4 and the file's supersede and cancel scenarios. Oracle: a merge without `git clean` first fails S1 when the earlier derive left a changed `rehearsal.txt`. {tokens: 55000}
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-prepush -- line 146 `git clean -fdxq -e deps -e _build ${assets:+-e "$assets/node_modules"}` deleted from the --refresh entry (the gate's refresh merges C over the rehearsal.txt the first derive left, and ends `conflicts in the tree`)
+  Caught-by: packages/lagrange_host/test/loop_host_prepush_test.exs:734 -- "S1 the train that waited behind two runs is merged with main at its start and again on its gate's refresh"
 
 ## 4. The verdict and the push (`deployment/FR-417`)
 
