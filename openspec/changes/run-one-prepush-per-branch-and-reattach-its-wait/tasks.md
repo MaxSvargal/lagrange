@@ -44,4 +44,5 @@ Verified: `mix precommit` green on the tree with the header comment, the `mix ga
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate run-one-prepush-per-branch-and-reattach-its-wait --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
+- [x] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate run-one-prepush-per-branch-and-reattach-its-wait --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
+Verified: `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate run-one-prepush-per-branch-and-reattach-its-wait --strict` each exit 0.
