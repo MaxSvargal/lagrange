@@ -1262,7 +1262,7 @@ defmodule Gatehouse.Tests.Lanes do
   end
 
   defp idle_cores(%{idle: nil}), do: nil
-  defp idle_cores(state), do: state.idle.() || state.seed
+  defp idle_cores(state), do: Gatehouse.Budget.cores(state.idle.()) || state.seed
 
   defp admit(state) do
     now = state.clock.()
