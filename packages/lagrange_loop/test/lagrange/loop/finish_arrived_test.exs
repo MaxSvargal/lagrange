@@ -32,6 +32,7 @@ defmodule Lagrange.Loop.FinishArrivedTest do
   defp archived?(root),
     do: Path.wildcard(Path.join(root, "openspec/changes/archive/*-c")) != []
 
+  @tag scenario: "coding-loop/FR-269/S1"
   test "coding-loop/FR-269/S1 a change ticked on the base is archived and lands without a coder",
        %{dir: dir} do
     root = fixture(dir)
@@ -49,6 +50,7 @@ defmodule Lagrange.Loop.FinishArrivedTest do
     assert [_] = events(loop, "landed")
   end
 
+  @tag scenario: "coding-loop/FR-269/S2"
   test "coding-loop/FR-269/S2 a reason against the archive parks the change with it",
        %{dir: dir} do
     root = fixture(dir, %{"openspec/changes/c/scr/1.md" => "# SCR 1\n\nNarrow the level.\n"})
@@ -67,6 +69,7 @@ defmodule Lagrange.Loop.FinishArrivedTest do
     assert item.key == "finish:c:archive_ready"
   end
 
+  @tag scenario: "coding-loop/FR-269/S3"
   test "coding-loop/FR-269/S3 a red landing gate on the archived tree goes to a repair, then lands",
        %{dir: dir} do
     root = fixture(dir)
