@@ -1,8 +1,8 @@
 # SCR-004: `mix precommit` reads and records step keys too
 
-Status: proposed
+Status: accepted
 
-Recommended: accept; add scenario `testing/FR-1186/S5`, its contract row and task 1.3 as below, and drop the precommit exclusion from design D3.
+Recommended: accept; add scenario `testing/FR-1186/S5`, its contract row and task 1.4 as below, and drop the precommit exclusion from design D3.
 
 ## Trigger
 
@@ -88,6 +88,6 @@ Capabilities affected: testing
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (owner)
+Date: 2026-11-17
+Rationale: Accepted as proposed. The goal is reuse at precommit too, and a precommit runs a `paths:` step whole, so its pass is the verdict a prepush would record.

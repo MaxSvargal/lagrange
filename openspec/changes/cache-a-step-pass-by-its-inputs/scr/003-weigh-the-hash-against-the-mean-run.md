@@ -1,6 +1,6 @@
 # SCR-003: task 3.1 weighs a key's hash against the step's mean run, not its median
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; replace the last sentence of task 3.1 and the second risk of design.md as below.
 
@@ -84,6 +84,6 @@ Capabilities affected: none
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (owner)
+Date: 2026-11-17
+Rationale: Accepted as proposed. A key hit saves the mean run, so the mean is the bar a hash must clear.

@@ -30,6 +30,8 @@ Decision (2026-11-17, found by measuring task 3.1): a module counts by the conte
 
 Decision (2026-11-16, found by the `verification/FR-1180/S2` test): the matched files also include every file whose change runs every step whole, `.gatehouse.exs` and the `tests:` globals (`Gatehouse.Tests.Settings.whole?/2`, shared with the since-ref scope). Without them a key hit skips a step after a `mix.lock` or `config/**` change that FR-1180 runs whole, so a dependency upgrade would keep an old pass.
 
+Decision (2026-11-17, by the person (owner)): a keyed step whose run reads the diff against the base names that base in its `inputs` string: the sha of the commit the diff is taken against (`Gatehouse.Base.fork/2` of `Gatehouse.Base.ref/1`), or the reason `Gatehouse.Base.skip/2` gives for not diffing. These are `source_rules` (its test integrity rule), `replay_keys` and `loop.rehearsal` (task 1.6). The same files against another fork can give another verdict, and no `paths:` glob can name a commit. The cost: these three rerun once the fork moves, while a lane and its land tree, cut from the same `main`, still share a fork.
+
 ### D2. The store
 
 `Gatehouse.Tests.Store.beside(store, "steps")`, one file per key whose content is the warning (empty for a clean pass). `Store.prune/2` already prunes by age, and the `steps` directory joins it. No new format: a key is a file name, as in `testing/FR-003`.
@@ -37,6 +39,10 @@ Decision (2026-11-16, found by the `verification/FR-1180/S2` test): the matched 
 ### D3. Order of lookup
 
 In `run_with_ledger/3`, `passed_earlier` checks the worktree ledger (FR-069) first, then the key. The FR-069 row is cheaper, needing no file reads, and it covers steps without `paths:`. A step skipped on a key prints `passed earlier on its inputs` so the summary tells the two apart.
+
+`mix precommit` reads and records keys the same way, after its tree verdict (`testing/FR-1113`) and its diff scope: a step the diff leaves `:unaffected` is not looked up, and a step the diff reaches is skipped on a recorded key. `mix precommit --all` reads none. (SCR-004.)
+
+On a loop host the key store is linked into each seat clone and lane gate clone with the other pass stores (`deployment/FR-263`, SCR-005), so a key recorded in one clone is read in every other clone of the account.
 
 ### D4. Enforcement: key misses (`testing/FR-1187`)
 
@@ -56,7 +62,7 @@ The risk is a `paths:` glob that leaves out a file the check reads. The loop hos
 ## Risks / Trade-offs
 
 - [A glob misses a read file, and a stale pass slips through precommit] → the next `--all` run catches it (D4). Precommit is not the last gate: the full prepush on main is.
-- [Hashing large globs costs more than the step] → task 3 measures each step's hash time against its run time, and a step whose hash takes longer than half its median run is left without a key (`inputs: fn -> nil end`).
+- [Hashing large globs costs more than the step] → task 3 measures each step's hash time against its run time, and a step whose hash takes longer than half its mean run is left without a key (`inputs: fn -> nil end`).
 - [Concurrent writers to the store] → one file per key, written whole by `File.write!/2`, the same as the test pass store.
 
 ## Migration Plan
@@ -69,3 +75,6 @@ Additive. Rollback is a revert. Keys left in `steps/` are pruned by age.
 - **`--all` keeps the `verification/FR-069` ledger.** That ledger trusts `paths:` too, so an `--all` run skips a step its ledger row covers and catches the miss only once a green run has removed the ledger. Decided 2026-11-16 by the person: leave it.
 - **Task 3.1 measures a gate that reads no key.** `mix precommit` does not call `run_with_ledger/3`. Raised as `scr/001-measure-the-key-on-prepush-land-trees.md`.
 - **The `testing/FR-1186` text leaves out the globals of the second D1 decision.** Raised as `scr/002-key-the-whole-run-globals.md`.
+- **The median run makes a key look dearer than it is.** Raised as `scr/003-weigh-the-hash-against-the-mean-run.md`; accepted 2026-11-17, task 3.1 weighs the hash against the mean run.
+- **A precommit reads no key.** Raised as `scr/004-read-and-record-keys-at-precommit.md`; accepted 2026-11-17, task 1.4.
+- **A loop host's seat clones do not share the key store.** Raised as `scr/005-share-the-step-keys-across-seat-clones.md`; accepted 2026-11-17, task 1.5.

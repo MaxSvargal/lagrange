@@ -24,6 +24,11 @@ A gate step that declares `paths:` SHALL have a content key: a hash over the sor
 - **WHEN** the gate runs twice on the same files, then once with `--all` after the step is fixed
 - **THEN** the step runs all three times and the store holds no key for it
 
+#### Scenario: a precommit reuses a key {#testing/FR-1186/S5}
+- **GIVEN** a lane whose diff against the base reaches a step with `paths: ["docs/**/*.md"]`, and a key recorded for the current `docs/` contents
+- **WHEN** a commit changes only `lib/` and `mix precommit` runs
+- **THEN** the step is reported as passed earlier on its inputs and its check does not run, and a precommit that runs it records its key
+
 ### Requirement: `testing/FR-1187` - a full run that contradicts a recorded key drops it
 
 When a `--all` run fails a step whose current content key has a recorded pass, the run SHALL print the step and the key as a key miss, SHALL remove the key, and SHALL begin the detail of the step's `failed` row in the catch ledger with `key miss`. The step's failure SHALL stand as it would without the key.

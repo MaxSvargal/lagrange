@@ -1,6 +1,6 @@
 # SCR-005: the loop host's seat clones share the step key store
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; add `-steps` to the stores of `deployment/FR-263` and to the lane gate's, with task 1.5 as below.
 
@@ -71,6 +71,6 @@ Capabilities affected: deployment
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (owner)
+Date: 2026-11-17
+Rationale: Accepted as proposed. The prepushes the change speeds up run in separate seat clones, so the key store must be shared like the other pass stores.
