@@ -6,7 +6,7 @@ mostly on one lane and printed "held there by idle cores". The lane
 runner counts the host's idle cores (`testing/FR-1242`), and on a host at
 load 50 on 16 cores that count is near zero, even though the kernel would
 give the prepush most of the machine the moment it asked. The run used
-about 2.2 cores on average.
+about 2.2 cores on average (design.md, Evidence).
 
 ## What Changes
 

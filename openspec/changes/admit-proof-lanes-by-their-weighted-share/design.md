@@ -1,7 +1,7 @@
 ## Context
 
 See proposal.md, Why. `Gatehouse.Budget.idle_reader/1` samples the host's
-idle share from `/proc/stat` every second (`budget.ex:325`), and
+idle share from `/proc/stat` every second (`packages/gatehouse/lib/gatehouse/budget.ex:325`), and
 `Gatehouse.Tests.Lanes` admits a lane while those idle cores, less lanes
 in the settle window, stay above the headroom (`testing/FR-1242`). The
 memory side already reads the run's own control group and its ancestors

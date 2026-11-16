@@ -4,7 +4,7 @@ On dev1 (2026-11-16) a RESHER prepush that ran for 113 s waited about
 40 minutes for a host seat, behind Lagrange prepush runs of 100 minutes
 and more. The host bound (`testing/FR-1231`) and the queue order
 (`testing/FR-1239`) treat a two-minute run like a two-hour one, so the
-product with the short proof pays the long product's wall time.
+product with the short proof pays the long product's wall time (design.md, Evidence).
 
 ## What Changes
 

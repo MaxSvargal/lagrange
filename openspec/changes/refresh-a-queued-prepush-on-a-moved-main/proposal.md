@@ -10,7 +10,7 @@ the back of the line to wait again. The seat clone checks out the branch
 and fetches the base when the unit starts. The run then waits for its seat
 inside `mix prepush`. So the longer the wait, the likelier the base is
 stale when the first step comes, and the refusal throws the whole wait
-away. Each time, a person or the orchestrator has to do the merge by hand.
+away. Each time, a person or the orchestrator has to do the merge by hand (design.md, Evidence).
 
 ## What Changes
 
