@@ -6,7 +6,8 @@ defmodule Lagrange.Loop.StewardPauseTest do
 
   import Lagrange.Loop.Test.StewardCase
 
-  alias Lagrange.Loop.Steward.{Pause, Repository}
+  alias Lagrange.Loop.Inbox
+  alias Lagrange.Loop.Steward.{Digest, Pause, Repository}
 
   @answer [
     id: "answer-overflow",
@@ -58,5 +59,30 @@ defmodule Lagrange.Loop.StewardPauseTest do
     assert Pause.held(ctx.clone) == nil
     assert [{_, "answer done"}] = pass(%{ctx | root: ctx.clone})
     assert_received {:steward, {:answer, "continue"}, "ask:1"}
+  end
+
+  @tag scenario: "coding-loop/FR-516/S2"
+  test "a digest item written from the steward's checkout is listed from another checkout once",
+       ctx do
+    # A policy that does not read escalates one entry to the digest.
+    File.rm(ctx.policy)
+    now = ~U[2026-11-14 10:00:00Z]
+
+    assert [{"policy", {:error, _}}] = pass(%{ctx | root: ctx.clone}, now: now)
+    pass(%{ctx | root: ctx.clone}, now: now)
+
+    assert [item] = Enum.filter(Inbox.items(ctx.root), &(&1.kind == "steward"))
+    assert [%{"kind" => "policy"}] = item.data["entries"]
+    assert [%{"kind" => "policy"}] = Digest.entries(ctx.lane, now)
+
+    # Control: another repository's digest is not listed here.
+    other = Path.join(ctx.dir, "other")
+    File.mkdir_p!(other)
+    git!(other, ["init", "-q", "-b", "main"])
+    entry = %{key: "k", kind: "budget", text: "capped"}
+    Digest.add(other, now, entry, fn _ -> :ok end)
+
+    assert [_] = Enum.filter(Inbox.items(ctx.root), &(&1.kind == "steward"))
+    assert [_] = Enum.filter(Inbox.items(other), &(&1.kind == "steward"))
   end
 end

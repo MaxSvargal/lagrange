@@ -4,7 +4,10 @@
   Verify: S1, `steward_budget_test.exs` and `steward_shadow_test.exs` pass (18 tests).
   Fault-injection: naming the repository by `Path.basename(root)` of the checkout.
   Caught-by: `steward_pause_test.exs` "a pause typed in a lane worktree stops a pass run from the steward's checkout" and the name test.
-- [ ] 1.2 After 1.1, write `coding-loop/FR-516/S2` first in `packages/lagrange_loop/test/lagrange/loop/steward_pause_test.exs`; red on the base, where the item sits under the second checkout's path. Then open and look up the digest item by name (design D3) and make `Inbox.items/1` list it beside the rows of `root`. Verify S2 and `steward_digest_test.exs`. Oracle: listing every open item of every path passes S2 and shows another repository's digest in the first checkout's inbox.
+- [x] 1.2 After 1.1, write `coding-loop/FR-516/S2` first in `packages/lagrange_loop/test/lagrange/loop/steward_pause_test.exs`; red on the base, where the item sits under the second checkout's path. Then open and look up the digest item by name (design D3) and make `Inbox.items/1` list it beside the rows of `root`. Verify S2 and `steward_digest_test.exs`. Oracle: listing every open item of every path passes S2 and shows another repository's digest in the first checkout's inbox.
+  Verify: S2 and `steward_digest_test.exs` pass.
+  Fault-injection: `Inbox.items/1` listing every open steward item of every path.
+  Caught-by: `steward_pause_test.exs` "a digest item written from the steward's checkout is listed from another checkout once" (control: another repository's digest stays out).
 
 ## 2. The unit's start condition
 

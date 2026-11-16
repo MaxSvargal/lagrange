@@ -10,6 +10,7 @@ defmodule Lagrange.Loop.Steward.Digest do
   @moduledoc tier: :internal
 
   alias Lagrange.Loop.Inbox
+  alias Lagrange.Loop.Steward.Repository
 
   @prefix "digest:steward:"
   @alert_every 3600
@@ -38,13 +39,14 @@ defmodule Lagrange.Loop.Steward.Digest do
   """
   @spec add(Path.t(), DateTime.t(), entry(), (map() -> term()) | nil) :: :added | :listed
   def add(root, now, entry, notify \\ nil) do
+    name = Repository.name(root)
     key = key(now)
-    Inbox.close(root, @prefix, [key])
+    Inbox.close(name, @prefix, [key])
     row = row(entry, now)
 
-    case Enum.find(Inbox.items(root), &(&1.key == key)) do
+    case Enum.find(Inbox.rows(name), &(&1.key == key)) do
       nil ->
-        Inbox.open(root, %{
+        Inbox.open(name, %{
           kind: "steward",
           addressee: "person",
           key: key,
@@ -53,7 +55,7 @@ defmodule Lagrange.Loop.Steward.Digest do
           data: %{"entries" => [row]}
         })
 
-        alert(root, key, now, notify)
+        alert(root, name, key, now, notify)
 
       item ->
         entries = item.data["entries"] || []
@@ -64,14 +66,14 @@ defmodule Lagrange.Loop.Steward.Digest do
           entries = entries ++ [row]
           data = Map.put(item.data, "entries", entries)
           Ash.update!(item, %{reason: reason(entries), data: data}, action: :fold)
-          alert(root, key, now, notify)
+          alert(root, name, key, now, notify)
         end
     end
   end
 
   # D8: one alert an hour at most, its time kept in the digest item.
-  defp alert(root, key, now, notify) do
-    item = Enum.find(Inbox.items(root), &(&1.key == key))
+  defp alert(root, name, key, now, notify) do
+    item = Enum.find(Inbox.rows(name), &(&1.key == key))
 
     last =
       with at when is_binary(at) <- item.data["alerted_at"],
@@ -97,9 +99,10 @@ defmodule Lagrange.Loop.Steward.Digest do
   @doc "The entries of the open digest of `root` for the day of `now`, oldest first."
   @spec entries(Path.t(), DateTime.t()) :: [map()]
   def entries(root, now) do
+    name = Repository.name(root)
     key = key(now)
 
-    case Enum.find(Inbox.items(root), &(&1.key == key)) do
+    case Enum.find(Inbox.rows(name), &(&1.key == key)) do
       nil -> []
       item -> item.data["entries"] || []
     end
