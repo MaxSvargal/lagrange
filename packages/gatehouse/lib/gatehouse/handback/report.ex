@@ -1,7 +1,7 @@
 defmodule Gatehouse.Handback.Report do
   @moduledoc """
-  The lane's report a hand-back writes on every exit, a refusal and a crash
-  included (`coding-loop/FR-153`): `Gatehouse.LaneReport`'s git, verdict and
+  The lane's report a hand-back writes on every exit, a refusal, a crash and
+  a stop by `SIGTERM` included (`coding-loop/FR-153`):`Gatehouse.LaneReport`'s git, verdict and
   note fields and `handback`, the run's status (`ok`, `failed`, `refused`,
   `pending-heavy` or `crashed`) with its first finding, keeping the task and
   id fields with the head they were computed at.
@@ -27,6 +27,31 @@ defmodule Gatehouse.Handback.Report do
 
     write(root, result)
     result
+  end
+
+  @doc """
+  Runs `fun` for the hand-back at `root` so that a `SIGTERM` writes a
+  `crashed` report and exits 143. The BEAM's own handler stops with status
+  0, a pass for a run whose checks never finished.
+  """
+  @spec stoppable(Path.t(), (-> result)) :: result when result: term()
+  def stoppable(root, fun) do
+    {:ok, id} =
+      System.trap_signal(:sigterm, fn ->
+        write(
+          root,
+          {:error, :crashed, "hand-back: stopped by SIGTERM before its checks finished"}
+        )
+
+        IO.puts(:stderr, "hand-back: stopped by SIGTERM; exiting 143")
+        System.halt(143)
+      end)
+
+    try do
+      fun.()
+    after
+      System.untrap_signal(:sigterm, id)
+    end
   end
 
   # The report of the hand-back at `root` that ended with `result`.
