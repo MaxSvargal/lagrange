@@ -83,6 +83,11 @@ Landing (FR-249, FR-251 to FR-258, FR-260, FR-261, FR-266, FR-268, FR-288)
 is 20954 and staging deploy (FR-045, FR-046, FR-309, FR-320, FR-398 to
 FR-400) is 12190. The owner picks in the SCR of task 1.1.
 
+Owner picks, 2026-11-16: coder sessions leave `coding-loop`; for
+`verification`, the smallest subject that brings it under the cap on the
+`main` of task 1.1. For D6 the owner takes (c), one re-run alone.
+Task 1.1 records these picks in its SCR instead of asking again.
+
 ## Risks
 
 - FR-512 adds a query to every command; D1 keeps it to one read of the
