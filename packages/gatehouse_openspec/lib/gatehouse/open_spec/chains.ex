@@ -14,18 +14,25 @@ defmodule Gatehouse.OpenSpec.Chains do
   @type t :: map()
 
   @ceilings [
-    waiting_share: "ops/baselines/blocked_share.ceiling",
-    longest_chain: "ops/baselines/longest_chain.ceiling"
+    waiting_share: "blocked_share.ceiling",
+    longest_chain: "longest_chain.ceiling"
   ]
 
-  @doc "The two ceiling files under a root, by the figure each bounds."
-  @spec ceiling_files() :: keyword(String.t())
-  def ceiling_files, do: @ceilings
+  @doc """
+  The two ceiling files under `root`, by the figure each bounds: the
+  `openspec:` section's `chain_ceilings`, each figure it leaves out at its
+  default file name in the root.
+  """
+  @spec ceiling_files(Path.t()) :: keyword(String.t())
+  def ceiling_files(root) do
+    set = Gatehouse.OpenSpec.settings(root)[:chain_ceilings]
+    for {figure, default} <- @ceilings, do: {figure, Keyword.get(set, figure, default)}
+  end
 
   @doc "The ceilings set under `root`, by figure; a missing or unreadable file is `nil`."
   @spec ceilings(Path.t()) :: %{atom() => non_neg_integer() | nil}
   def ceilings(root) do
-    Map.new(@ceilings, fn {figure, file} ->
+    Map.new(ceiling_files(root), fn {figure, file} ->
       with {:ok, text} <- File.read(Path.join(root, file)),
            {n, _} <- Integer.parse(String.trim(text)) do
         {figure, n}
@@ -49,7 +56,7 @@ defmodule Gatehouse.OpenSpec.Chains do
   def write(root, figures) do
     set = ceilings(root)
 
-    for {figure, file} <- @ceilings do
+    for {figure, file} <- ceiling_files(root) do
       now = value(figures, figure)
       before = set[figure]
       kept = if before == nil, do: now, else: min(before, now)

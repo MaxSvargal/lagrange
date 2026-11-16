@@ -19,8 +19,8 @@ defmodule Lagrange.Loop.MetricsChainsTest do
 
   defp ceilings(share, chain) do
     %{
-      "ops/baselines/blocked_share.ceiling" => "#{share}\n",
-      "ops/baselines/longest_chain.ceiling" => "#{chain}\n"
+      "blocked_share.ceiling" => "#{share}\n",
+      "longest_chain.ceiling" => "#{chain}\n"
     }
   end
 

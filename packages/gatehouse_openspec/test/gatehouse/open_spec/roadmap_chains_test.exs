@@ -32,7 +32,13 @@ defmodule Gatehouse.OpenSpec.RoadmapChainsTest do
     File.cd!(root)
     on_exit(fn -> File.cd!(cwd) end)
 
-    config(root, [])
+    config(root,
+      chain_ceilings: [
+        waiting_share: "ops/baselines/blocked_share.ceiling",
+        longest_chain: "ops/baselines/longest_chain.ceiling"
+      ]
+    )
+
     put(root, "openspec/changes/archive/2026-01-01-A/.openspec.yaml", "status: archived\n")
     open(root, "B", "status: approved\ndepends_on: [A]\n", "- [ ] 1.1 Open\n")
     open(root, "C", "status: approved\ndepends_on: [B]\n", "- [ ] 1.1 Open\n")

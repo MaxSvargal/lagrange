@@ -9,9 +9,9 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Roadmap do
   `--chains` prints the dependency-chain figures instead
   (`verification/FR-1295`, `Gatehouse.OpenSpec.Chains`); `--rule archived`
   reads a dependency as met only when it is archived, as before
-  `verification/FR-1293`. `--chains --write` lowers
-  `ops/baselines/blocked_share.ceiling` and `ops/baselines/longest_chain.ceiling`
-  to the figures it prints, never raising one; it is the only flag that writes.
+  `verification/FR-1293`. `--chains --write` lowers the two ceiling files
+  of `Gatehouse.OpenSpec.Chains.ceiling_files/1` to the figures it prints,
+  never raising one; it is the only flag that writes.
 
       mix gatehouse.openspec.roadmap
       mix gatehouse.openspec.roadmap --json
@@ -62,7 +62,8 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Roadmap do
 
   # verification/FR-1295: the ceilings only fall.
   defp write(root, figures) do
-    for {{figure, _file}, row} <- Enum.zip(Chains.ceiling_files(), Chains.write(root, figures)),
+    for {{figure, _file}, row} <-
+          Enum.zip(Chains.ceiling_files(root), Chains.write(root, figures)),
         do: Mix.shell().info(Chains.written(row, Chains.value(figures, figure)))
   end
 end

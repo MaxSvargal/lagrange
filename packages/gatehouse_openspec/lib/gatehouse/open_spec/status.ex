@@ -63,7 +63,7 @@ defmodule Gatehouse.OpenSpec.Status do
         before = Chains.figures(Roadmap.build(tree.root, settings, without: edges), :met)
         added = Enum.map_join(edges, ", ", fn {change, dep} -> "#{change} -> #{dep}" end)
 
-        for {figure, file} <- Chains.ceiling_files(),
+        for {figure, file} <- Chains.ceiling_files(tree.root),
             ceiling = ceilings[figure],
             ceiling != nil,
             value = Chains.value(now, figure),
