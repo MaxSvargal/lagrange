@@ -12,6 +12,7 @@ defmodule Gatehouse.Sobelow do
   `check`, `file` (from the project root), `line_text` and `reason`, under a
   header row. A non-empty `.sobelow-skips`, sobelow's own fingerprints tied to
   line numbers, fails the project until `mix gatehouse.sobelow.migrate` moves it.
+  On a diff the step scans only the changed projects (`plan/2`).
   """
 
   alias Gatehouse.Config
@@ -20,19 +21,67 @@ defmodule Gatehouse.Sobelow do
   @header "check\tfile\tline_text\treason"
   @retired ".sobelow-skips"
   @notes "SOBELOW-SKIPS.md"
+  @cap 4
+  @unscanned ~w(test deps _build)
 
   @type finding :: %{check: String.t(), file: Path.t(), line: non_neg_integer(), text: String.t()}
   @type row :: %{check: String.t(), file: Path.t(), line_text: String.t(), reason: String.t()}
 
-  @doc "Runs the scans side by side and raises with the problems of each project that has any."
-  @spec run([String.t()], Path.t()) :: :ok
-  def run(argv, root \\ Config.root()) do
-    projects = projects(root)
+  @doc """
+  The step's plan for the `changed` paths (`gates/FR-006`): `:skip` when no
+  project changed, `{:run, ["--project", dir, ...]}` for at most
+  `sobelow: [precommit_cap:]` (4 when unset), else `{:warn, text}` naming
+  them and `mix prepush`, which scans every project; a cap of `0` defers
+  every one. A project changes when a changed path lies under it, outside
+  its `test/`, `deps/` and `_build/`.
+  """
+  @spec plan([Path.t()], Path.t()) :: :skip | {:run, [String.t()]} | {:warn, String.t()}
+  def plan(changed, root \\ Config.root()) do
+    cap = Keyword.get(Config.section(:sobelow, root), :precommit_cap, @cap)
+
+    changed_projects =
+      for dir <- projects(root),
+          project = Path.relative_to(dir, root),
+          Enum.any?(changed, &changes?(project, &1)),
+          do: project
+
+    case changed_projects do
+      [] ->
+        :skip
+
+      projects when length(projects) <= cap ->
+        {:run, Enum.flat_map(projects, &["--project", &1])}
+
+      projects ->
+        {:warn,
+         "#{length(projects)} changed projects, over the precommit cap of #{cap}, " <>
+           "left to `mix prepush`: #{Enum.join(projects, ", ")}"}
+    end
+  end
+
+  defp changes?(".", path), do: scanned?(path)
+
+  defp changes?(project, path),
+    do:
+      String.starts_with?(path, project <> "/") and
+        scanned?(String.replace_prefix(path, project <> "/", ""))
+
+  defp scanned?(path), do: hd(Path.split(path)) not in @unscanned
+
+  @doc """
+  Runs the scans side by side and raises with the problems of each project
+  that has any. Each `--project DIR` in `argv` keeps the scan to that project;
+  none scans every one. `scan` judges one project, `scan/3` by default.
+  """
+  @spec run([String.t()], Path.t(), (Path.t(), Path.t(), [String.t()] -> [String.t()])) :: :ok
+  def run(argv, root \\ Config.root(), scan \\ &scan/3) do
+    {only, argv} = only(argv, [], [])
+    projects = Enum.filter(projects(root), &(only == [] or Path.relative_to(&1, root) in only))
 
     failures =
       projects
       |> Gatehouse.Tests.Lanes.side_by_side("sobelow", fn dir ->
-        {Path.relative_to(dir, root), scan(dir, root, argv)}
+        {Path.relative_to(dir, root), scan.(dir, root, argv)}
       end)
       |> Enum.flat_map(fn
         {_project, []} -> []
@@ -44,6 +93,10 @@ defmodule Gatehouse.Sobelow do
       reports -> Mix.raise("sobelow report:\n" <> Enum.join(reports, "\n"))
     end
   end
+
+  defp only(["--project", dir | rest], only, argv), do: only(rest, [dir | only], argv)
+  defp only([arg | rest], only, argv), do: only(rest, only, [arg | argv])
+  defp only([], only, argv), do: {only, Enum.reverse(argv)}
 
   # One project's problems: a retired skip file, a failed scan, or findings no row skips.
   @doc false

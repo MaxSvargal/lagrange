@@ -113,9 +113,11 @@
 - `:usage_rules` belongs in both gates of a project whose `mix.exs` has a
   `usage_rules:` config and the `usage_rules` dependency. It runs
   `mix usage_rules.sync --check` in `dev`, and `mix usage_rules.sync --yes` fixes it.
-- `:sobelow` belongs in `prepush`: it scans the Mix projects under the globs
+- `:sobelow` belongs in both gates: it scans the Mix projects under the globs
   of `sobelow: [projects:]` from the root, so `:sobelow` must be in the root's
-  dependencies or an umbrella app's. A reviewed false positive gets a row in
+  dependencies or an umbrella app's. On a diff it scans only the changed
+  projects, up to `sobelow: [precommit_cap:]` (4; `0` defers all), and warns
+  above it, leaving them to `prepush`, which scans every project. A reviewed false positive gets a row in
   that project's `.sobelow-skips.tsv`: check, file, the flagged line's trimmed
   text and a reason. `mix gatehouse.sobelow.migrate` moves an old
   `.sobelow-skips` there.

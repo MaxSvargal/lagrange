@@ -14,6 +14,7 @@
       {:test_hygiene, LagrangeGen.TestHygiene.Check},
       {:"restated deps", LagrangeGen.RestatedDeps.Check},
       {:"encapsulated libraries", LagrangeGen.Encapsulated.Check},
+      :sobelow,
       :quarantine
     ],
     prepush: [
@@ -23,10 +24,12 @@
       {:test_hygiene, LagrangeGen.TestHygiene.Check},
       {:"restated deps", LagrangeGen.RestatedDeps.Check},
       {:"encapsulated libraries", LagrangeGen.Encapsulated.Check},
+      :sobelow,
       :quarantine,
       :"test.affected"
     ]
   ],
+  sobelow: [projects: "."],
   tests: [
     sources: ["lib/**/*.ex"],
     tests: ["test/**/*_test.exs"],
@@ -362,7 +365,8 @@ defmodule ShopFloor.MixProject do
       {:lagrange_app, path: "vendor/lagrange_app"},
       {:lagrange_gen, path: "vendor/lagrange_gen", only: [:dev, :test], runtime: false},
       {:lagrange_test_kit, path: "vendor/lagrange_test_kit", only: :test},
-      {:gatehouse, path: "vendor/gatehouse", only: [:dev, :test], runtime: false}
+      {:gatehouse, path: "vendor/gatehouse", only: [:dev, :test], runtime: false},
+      {:sobelow, "~> 0.15", only: [:dev, :test], runtime: false}
     ]
   end
 end

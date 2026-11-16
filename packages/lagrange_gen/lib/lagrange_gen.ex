@@ -18,7 +18,8 @@ defmodule LagrangeGen do
       ~s({:lagrange_app, path: "vendor/lagrange_app"}),
       ~s({:lagrange_gen, path: "vendor/lagrange_gen", only: [:dev, :test], runtime: false}),
       ~s({:lagrange_test_kit, path: "vendor/lagrange_test_kit", only: :test}),
-      ~s({:gatehouse, path: "vendor/gatehouse", only: [:dev, :test], runtime: false})
+      ~s({:gatehouse, path: "vendor/gatehouse", only: [:dev, :test], runtime: false}),
+      ~s({:sobelow, "~> 0.15", only: [:dev, :test], runtime: false})
     ]
 
   @reserved ~w(do end fn true false nil when and or not in catch rescue after else)

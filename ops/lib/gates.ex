@@ -162,7 +162,6 @@ defmodule Ops.Gates do
              needs: [@compile_step],
              fix: {:edit, "what the Fix: line under each failing check above names"}
            ),
-           Gatehouse.Steps.step(:sobelow),
            Gatehouse.Steps.step(:"deps.audit")
          ])
       |> Enum.map(&beside_suites/1)
@@ -735,7 +734,8 @@ defmodule Ops.Gates do
         run: task("host.image_packages", ["--check"]),
         fix: {:run, "mix host.image_packages"}
       ),
-      Gatehouse.Steps.step(:ash_codegen)
+      Gatehouse.Steps.step(:ash_codegen),
+      Gatehouse.Steps.step(:sobelow)
     ]
   end
 
