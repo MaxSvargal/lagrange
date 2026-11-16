@@ -1,6 +1,17 @@
 ## 1. gc
 
-- [ ] 1.1 Write `coding-loop/FR-352/S1` to `S5` first in `packages/lagrange_loop/test/lagrange/loop/gc_base_test.exs` over a fixture repository; S1 is red on the base, where `Gc.plan/2` offers only recorded worktrees. Then list worktrees from git (design D1). Then keep every worktree a `waiting` or `stalled` task run names (SCR-002). Verify S1 to S5 and the existing `coding-loop/FR-026` scenarios. Oracle: removing an unclean worktree fails S2; reading only the store fails S1; `sudo rm` or skipping the owner switch fails S3; a half-deleted tree after a root-owned file fails S4. Treating clean and merged as proof of no work removes the parked worktree and fails S5.
+- [x] 1.1 Write `coding-loop/FR-352/S1` to `S5` first in `packages/lagrange_loop/test/lagrange/loop/gc_base_test.exs` over a fixture repository; S1 is red on the base, where `Gc.plan/2` offers only recorded worktrees. Then list worktrees from git (design D1). Then keep every worktree a `waiting` or `stalled` task run names (SCR-002). Verify S1 to S5 and the existing `coding-loop/FR-026` scenarios. Oracle: removing an unclean worktree fails S2; reading only the store fails S1; `sudo rm` or skipping the owner switch fails S3; a half-deleted tree after a root-owned file fails S4. Treating clean and merged as proof of no work removes the parked worktree and fails S5.
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/gc_base_test.exs test/lagrange/loop/gc_test.exs test/lagrange/loop/gc_parked_test.exs` (11 passed).
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/gc.ex -- the dirty check skipped, so an unclean worktree is removed
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/gc_base_test.exs -- "a merged worktree with a modified file stays and gc names it unclean" (S2)
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/gc.ex -- the in-use and parked-branch checks removed, so a clean merged parked worktree goes
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/gc_base_test.exs -- "a clean merged worktree of a parked run stays and is listed parked" (S5)
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/gc.ex -- only recorded loops select a worktree (the store alone)
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/gc_base_test.exs -- "an unrecorded clean worktree the base holds is removed with its branch" (S1)
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/gc.ex -- no owner switch, every foreign file counts as stuck
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/gc_base_test.exs -- "a file of a second loop account is removed through lagrange-as" (S3)
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/gc.ex -- the worktree removed before the stuck files are reported
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/gc_base_test.exs -- "a root-owned file keeps the worktree whole, is named and gc exits non-zero" (S4)
 - [ ] 1.2 Write `coding-loop/FR-353/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/gc_ttl_test.exs` with a fake `systemctl`; S1 is red on the base, where `kill -0` decides. Then add unit-based liveness (D2), `worktree_ttl_days` and the attic ref (D3). Verify S1 to S3. Oracle: ageing out a worktree whose loop has a `stalled` task run fails S3; removing before the attic commit loses the file and fails S2; deleting the branch fails S2.
 
 ## 2. The gates
