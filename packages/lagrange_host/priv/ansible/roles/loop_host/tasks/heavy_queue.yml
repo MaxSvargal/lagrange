@@ -1,5 +1,6 @@
 # The account's heavy-run queue (testing/FR-1239 to testing/FR-1241): its boot pass, a user unit enabled in
-# default.target, written when the host names a queue command (`lagrange_loop_prepush_queue`), and removed when it names none.
+# default.target, written when the host names a queue command (`lagrange_loop_prepush_queue`), and removed when it names none;
+# and the host bound of testing/FR-1231 in the account's user environment.
 - name: The account's user unit directory for the queue's boot pass
   ansible.builtin.file:
     path: "{{ lagrange_acct_home }}/{{ item }}"
@@ -38,7 +39,52 @@
   when: lagrange_loop_prepush_queue | length == 0
   register: lagrange_acct_heavy_gone
 
-- name: The user manager reads the boot pass
+# The host bound (testing/FR-1231) reaches every user unit of the account, its loop and its heavy runs, through the
+# user manager's environment; with no bound the file is gone and no run takes a host seat.
+- name: The host's memory, which sets the host bound's default, when the databases role did not read it
+  ansible.builtin.command: awk '/^MemTotal:/ {print int($2 / 1024)}' /proc/meminfo
+  register: lagrange_acct_meminfo
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: lagrange_total_mb is not defined
+
+- name: The memory as the host bound's input
+  ansible.builtin.set_fact:
+    lagrange_total_mb: "{{ lagrange_acct_meminfo.stdout }}"
+  when:
+    - lagrange_total_mb is not defined
+    - lagrange_acct_meminfo.stdout | default('') is match('^[0-9]+$')
+
+- name: The account's environment directory for the host bound
+  ansible.builtin.file:
+    path: "{{ lagrange_acct_home }}/.config/environment.d"
+    state: directory
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0755"
+  when: lagrange_loop_host_heavy_runs | string | length > 0
+
+- name: The host bound in the account's user environment
+  ansible.builtin.copy:
+    content: |
+      # Written by the loop_host role (testing/FR-1231); a hand edit is restored.
+      GATEHOUSE_HOST_HEAVY_RUNS={{ lagrange_loop_host_heavy_runs }}
+    dest: "{{ lagrange_acct_home }}/.config/environment.d/60-lagrange-host-heavy.conf"
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0644"
+  when: lagrange_loop_host_heavy_runs | string | length > 0
+  register: lagrange_acct_host_bound
+
+- name: With no host bound its file is gone
+  ansible.builtin.file:
+    path: "{{ lagrange_acct_home }}/.config/environment.d/60-lagrange-host-heavy.conf"
+    state: absent
+  when: lagrange_loop_host_heavy_runs | string | length == 0
+  register: lagrange_acct_host_bound_gone
+
+- name: The user manager reads the boot pass and the host bound
   ansible.builtin.command:
     argv:
       - "{{ lagrange_loop_as }}"
@@ -49,5 +95,7 @@
       - systemctl
       - --user
       - daemon-reload
-  when: lagrange_acct_heavy_boot is changed or lagrange_acct_heavy_wants is changed or lagrange_acct_heavy_gone is changed
+  when: >-
+    lagrange_acct_heavy_boot is changed or lagrange_acct_heavy_wants is changed or lagrange_acct_heavy_gone is changed
+    or lagrange_acct_host_bound is changed or lagrange_acct_host_bound_gone is changed
   changed_when: true

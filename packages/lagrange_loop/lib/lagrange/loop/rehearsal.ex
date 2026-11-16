@@ -9,7 +9,7 @@ defmodule Lagrange.Loop.Rehearsal do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Config, Git, Repo, Runner, Status, Worktree}
+  alias Lagrange.Loop.{Config, Git, Preflight, Repo, Runner, Status, Worktree}
   alias Lagrange.Loop.Store.{Event, Item, Loop, TaskRun}
 
   @lib "packages/lagrange_loop/lib"
@@ -69,10 +69,35 @@ defmodule Lagrange.Loop.Rehearsal do
     end
   end
 
+  @doc """
+  The changes `mix lagrange.loop rehearse --stale` rehearses in `root`: what
+  `selector`, a `{module, function}` of arity 1 the product configures as
+  `config :lagrange_loop, rehearsal_pending:` (`Config.rehearsal_pending/0`),
+  returns for `root`, sorted, so
+  the host prepush derive phase rehearses exactly the set its
+  `loop.rehearsal` step rejects, missing records included
+  (`coding-loop/FR-389`); `stale/1` when the product configures none.
+  """
+  @spec pending(Path.t(), {module(), atom()} | nil) :: [String.t()]
+  def pending(root, nil), do: stale(root)
+
+  def pending(root, {module, function}) do
+    unless Code.ensure_loaded?(module) and function_exported?(module, function, 1),
+      do:
+        raise(
+          ArgumentError,
+          "config :lagrange_loop, rehearsal_pending: #{inspect({module, function})} " <>
+            "names no function of arity 1 here"
+        )
+
+    module |> apply(function, [root]) |> Enum.uniq() |> Enum.sort()
+  end
+
   defp turn(root, changes, opts) do
     model = opts[:model] || cheapest(Config.load(root))
     agent_opts = Keyword.get(opts, :agent_opts, [])
     executable = agent_opts[:executable] || Keyword.get(opts, :executable, "claude")
+    agent_opts = Keyword.put(agent_opts, :executable, executable)
 
     scratch =
       opts[:scratch] ||
@@ -80,26 +105,15 @@ defmodule Lagrange.Loop.Rehearsal do
 
     with {:ok, dirs} <- dirs(root, changes),
          {:ok, tree} <- tree(root),
-         {:ok, version} <- version(executable) do
+         {:ok, version} <- version(executable),
+         :ok <- preflight(changes, Keyword.get(opts, :agent, Lagrange.Loop.Agent.Cli), agent_opts) do
       try do
         product = scratch!(scratch, model)
 
         # The scratch loop's rows live only inside the sandbox and are rolled back with it, so
         # the host's loop database never holds a rehearsal run (`coding-loop/FR-378`).
         sandbox(fn ->
-          result =
-            Runner.run(
-              product,
-              ["rehearsal"],
-              [
-                agent_opts: Keyword.put(agent_opts, :executable, executable),
-                check: &check/4,
-                prepare: false,
-                preflight: false,
-                land: false,
-                worktrees: Path.join(scratch, "worktrees")
-              ] ++ Keyword.take(opts, [:agent, :profile, :progress])
-            )
+          result = Runner.run(product, ["rehearsal"], runner_opts(opts, agent_opts, scratch))
 
           report(dirs, result, product, version, model, tree)
         end)
@@ -108,6 +122,32 @@ defmodule Lagrange.Loop.Rehearsal do
       after
         File.rm_rf(scratch)
       end
+    end
+  end
+
+  defp runner_opts(opts, agent_opts, scratch) do
+    [
+      agent_opts: agent_opts,
+      check: &check/4,
+      prepare: false,
+      preflight: false,
+      land: false,
+      worktrees: Path.join(scratch, "worktrees")
+    ] ++ Keyword.take(opts, [:agent, :profile, :progress])
+  end
+
+  # Before any scratch repository or coder turn (`coding-loop/FR-474`).
+  defp preflight(changes, agent, agent_opts) do
+    case Preflight.rehearsal(agent, agent_opts) do
+      [] ->
+        :ok
+
+      reasons ->
+        {:error,
+         "the rehearsal cannot start on this machine: " <>
+           Enum.join(reasons, "; ") <>
+           ". Rehearse on the loop host instead: mix lagrange.loop rehearse " <>
+           Enum.join(changes, " ") <> " --on HOST"}
     end
   end
 

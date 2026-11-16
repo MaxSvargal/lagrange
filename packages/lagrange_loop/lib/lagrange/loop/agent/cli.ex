@@ -89,6 +89,29 @@ defmodule Lagrange.Loop.Agent.Cli do
     end
   end
 
+  @doc """
+  The sign-in of the CLI option `:executable` names, read from `auth status
+  --json` with no stdin (`coding-loop/FR-474`): `:unknown` when its answer
+  holds no `loggedIn`.
+  """
+  @impl true
+  def auth_status(opts \\ []) do
+    executable = Keyword.get(opts, :executable, "claude")
+
+    with path when is_binary(path) <- System.find_executable(executable),
+         {out, _status} <-
+           System.cmd(
+             "sh",
+             ["-c", ~s(exec "$0" "$@" < /dev/null 2> /dev/null), path, "auth", "status", "--json"]
+           ),
+         {:ok, %{"loggedIn" => logged_in}} <- JSON.decode(out) do
+      if logged_in == true, do: :ok, else: {:error, @not_signed_in}
+    else
+      nil -> {:error, missing(executable)}
+      _ -> :unknown
+    end
+  end
+
   @doc "The harness fault a turn returns when the agent CLI is not signed in."
   @spec not_signed_in() :: String.t()
   def not_signed_in, do: @not_signed_in
@@ -122,13 +145,20 @@ defmodule Lagrange.Loop.Agent.Cli do
         [executable | args(request, session)]
 
       user ->
-        vars = Map.new(fixed_env() ++ @trust ++ vm_env(opts) ++ request.env)
+        vars = Map.new(fixed_env() ++ @trust ++ run_tag(opts) ++ vm_env(opts) ++ request.env)
         unset = for {k, false} <- vars, do: ["-u", k]
         set = for {k, v} when is_binary(v) <- vars, do: "#{k}=#{v}"
 
         [Keyword.get(opts, :sudo, "sudo"), "-n", @lagrange_as, user, "sh", "-c", @as_user, "sh"] ++
           [request.cwd, "env"] ++
           List.flatten(unset) ++ set ++ [executable | args(request, session)]
+    end
+  end
+
+  defp run_tag(opts) do
+    case Keyword.get_lazy(opts, :run, fn -> System.get_env("LAGRANGE_LOOP_RUN") end) do
+      nil -> []
+      run -> [{"LAGRANGE_LOOP_RUN", run}]
     end
   end
 

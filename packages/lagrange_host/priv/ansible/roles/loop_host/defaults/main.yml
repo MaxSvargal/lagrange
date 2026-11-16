@@ -58,6 +58,10 @@ lagrange_loop_logs_dir: "~/loops/logs"
 # Every row marked prepush gets its seats, unless it sets `lane_gate: false`; a row with `lane_gate: true` gets them without prepush.
 lagrange_loop_lane_gate: /usr/local/bin/lagrange-lane-gate
 lagrange_loop_lane_gate_dir: "~/lane-gate"
+# The entry that rehearses a lane's changes in a clone per loop row under the rehearse dir, in a unit carrying the
+# loop unit's environment, and pushes the record back to the lane (`coding-loop/FR-473`).
+lagrange_loop_rehearse: /usr/local/bin/lagrange-rehearse
+lagrange_loop_rehearse_dir: "~/rehearse"
 # How many lane gates a repository runs at once, each in its own clone: `<repo>`, `<repo>-2` and so on.
 lagrange_loop_lane_gate_seats: 2
 # The fewest idle cores, the cores less the one-minute load, at which a lane gate starts; below it the entry exits 75.
@@ -65,6 +69,9 @@ lagrange_loop_lane_gate_floor: 4
 lagrange_loop_lane_gate_rows: "{{ lagrange_loop_repos | selectattr('lane_gate', 'defined') | selectattr('lane_gate') | list + (lagrange_loop_repos | rejectattr('lane_gate', 'defined') | selectattr('prepush', 'defined') | selectattr('prepush') | list) }}"
 # How many heavy runs the machine holds at once (`GATEHOUSE_HEAVY_RUNS`, `testing/FR-935`, `deployment/FR-257`).
 lagrange_loop_heavy_runs: 2
+# How many heavy runs the host holds at once across every product (`GATEHOUSE_HOST_HEAVY_RUNS`, `testing/FR-1231`):
+# 1 on a host under 32 GB, otherwise empty, which takes no host seat. Each account's user units read it.
+lagrange_loop_host_heavy_runs: "{{ 1 if (lagrange_total_mb is defined and (lagrange_total_mb | int) < 32768) else '' }}"
 # Whether the server proof starts every test lane after a failure (`GATEHOUSE_KEEP_GOING`, `testing/FR-1073`, `deployment/FR-257`).
 lagrange_loop_keep_going: 1
 # The memory ceilings of the owner's prepush.slice and of app.slice, which holds the loop units and attended
@@ -115,3 +122,22 @@ lagrange_serve_static_sites: []
 
 # The first-line prefix of every file the role writes into the site directory; pruning and adoption read it (`deployment/FR-400`, `deployment/FR-401`).
 lagrange_serve_header_prefix: "# Written by the loop_host role"
+
+# The steward (`coding-loop/FR-365` to `FR-368`, design D3): its own account in the loop
+# group, its policy (the owner's, as data; `lagrange_steward_policy` is the file's text and
+# nothing is written while it is unset), its environment, its sudoers lines (lagrange-serve
+# for the staging rows only) and its timer. It holds no key and no name of a production host.
+lagrange_steward_enabled: false
+lagrange_steward_account: lagrange-steward
+lagrange_steward_home: /var/lib/lagrange/steward
+lagrange_steward_create_account: true
+lagrange_steward_etc: /etc/lagrange
+lagrange_steward_sudoers: /etc/sudoers.d/lagrange-steward
+lagrange_steward_unit_dir: /etc/systemd/system
+lagrange_steward_file_owner: root
+lagrange_steward_checkout: /var/lib/lagrange/steward/lagrange
+lagrange_steward_every: 5min
+lagrange_steward_env: {}
+lagrange_steward_staging_rows: "{{ lagrange_serve_rows | selectattr('staging', 'defined') | selectattr('staging') | map(attribute='name') | list }}"
+# Hosts and key paths the steward's files must never name (deployment/FR-366/S2 guard).
+lagrange_production_hosts: []

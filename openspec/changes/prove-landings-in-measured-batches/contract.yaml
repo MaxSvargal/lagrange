@@ -1,0 +1,72 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-454/S1
+    test: test/gatehouse/open_spec/land_proof_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-454/S4
+    test: test/gatehouse/open_spec/land_proof_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-454/S2
+    test: test/loop_host_prepush_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-454/S3
+    test: test/loop_host_prepush_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-455/S1
+    test: test/gatehouse/open_spec/land_cheap_tier_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-455/S2
+    test: test/gatehouse/open_spec/land_cheap_tier_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-455/S3
+    test: test/gatehouse/open_spec/land_cheap_tier_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-455/S4
+    test: test/gatehouse/open_spec/land_cheap_tier_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-456/S1
+    test: test/gatehouse/open_spec/land_batch_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-456/S2
+    test: test/gatehouse/open_spec/land_batch_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-456/S3
+    test: test/gatehouse/open_spec/land_batch_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-457/S1
+    test: test/gatehouse/open_spec/land_batch_size_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-457/S2
+    test: test/gatehouse/open_spec/land_batch_size_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-457/S3
+    test: test/gatehouse/open_spec/land_batch_size_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-457/S4
+    test: test/gatehouse/open_spec/land_batch_size_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-458/S1
+    test: test/gatehouse/open_spec/land_supersede_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-458/S2
+    test: test/gatehouse/open_spec/land_supersede_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-458/S3
+    test: test/gatehouse/open_spec/land_supersede_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-459/S1
+    test: test/gatehouse/open_spec/land_priority_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-459/S2
+    test: test/gatehouse/open_spec/land_priority_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-459/S3
+    test: test/gatehouse/open_spec/land_priority_test.exs
+    app: gatehouse_openspec

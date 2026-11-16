@@ -12,6 +12,8 @@ rewrites those contract tests and the product's read-only gate rejects
 the commit. A file the project chose not to format is not the hook's to
 change.
 
+The project formatter inputs are in `packages/gatehouse/.formatter.exs:1`, and the hook step is at `packages/gatehouse/priv/githooks/pre-commit:8`.
+
 ## What Changes
 
 - The hook formats, checks and stages only the staged files the

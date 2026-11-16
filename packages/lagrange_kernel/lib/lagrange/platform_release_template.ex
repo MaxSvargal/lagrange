@@ -31,9 +31,11 @@ defmodule Lagrange.Platform.Release.Template do
   migrate `migrations` and this package's test-support migrations, whose
   tables its test config declares, and hand ownership to the app role,
   compiling this package against the caller's `deps`. `role` is the app role the
-  template holds. Raises when two migration files share a version, naming both.
+  template holds, or `[owner: o, app: a]`: then the build connects, migrates and owns as
+  the owner, and the kit grants the app role its privileges after it (`testing/FR-1182`).
+  Raises when two migration files share a version, naming both.
   """
-  @spec build([Path.t()], Path.t(), String.t()) ::
+  @spec build([Path.t()], Path.t(), String.t() | keyword()) ::
           {Path.t(), [String.t()], [{String.t(), String.t()}]}
   def build(migrations, deps, role \\ @package_role) do
     migrations = Enum.uniq(Enum.map(migrations, &Path.expand/1) ++ [@support])
@@ -44,10 +46,17 @@ defmodule Lagrange.Platform.Release.Template do
      ~w(do lagrange.db.roles + lagrange.migrate --quiet) ++ paths ++ ~w(+ lagrange.db.own),
      [
        {"MIX_DEPS_PATH", deps},
-       {"MIX_BUILD_PATH", Path.join(@package, "_build/template")},
-       {"LAGRANGE_TEST_DB_USER", role}
-     ]}
+       {"MIX_BUILD_PATH", Path.join(@package, "_build/template")}
+     ] ++ connects_as(role)}
   end
+
+  defp connects_as(roles) when is_list(roles),
+    do: connects_as(name(Keyword.fetch!(roles, :owner)))
+
+  defp connects_as(role), do: [{"LAGRANGE_TEST_DB_USER", role}]
+
+  defp name(role) when is_list(role), do: Keyword.fetch!(role, :username)
+  defp name(role), do: role
 
   defp unique_versions!(dirs) do
     files = Enum.flat_map(dirs, &Path.wildcard(Path.join(&1, "*.exs")))

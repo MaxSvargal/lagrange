@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added
+
+- `Lagrange.TestKit.SignIn.sign_in/3` and `live_as/4` sign a member in for a
+  LiveView test with the platform accounts' session; a member with no tenant
+  fails naming the member, before any request (`testing/FR-1183`).
+
 ### Breaking
 
 - `lagrange_test_kit_web/*`: a module whose text moduledoc carries no `tier:` tag is

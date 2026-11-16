@@ -8,6 +8,8 @@ second gap showed in the same cleanup: `--cancel` of a queued sha that has
 no unit yet refuses with "is not running", so a queued stale run had to
 wait for its turn before it could be ended.
 
+The refusal is exercised at `packages/lagrange_host/test/loop_host_prepush_test.exs:566`, and its die is in `lagrange-prepush` at line 141.
+
 ## What Changes
 
 - **A stale base ends a run.** When main moves, every queued or running

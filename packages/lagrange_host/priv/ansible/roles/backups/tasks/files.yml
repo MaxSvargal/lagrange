@@ -18,19 +18,19 @@
     argv: "{{ ['sh', '-c', lagrange_files_read, 'sh'] + lagrange_scripts }}"
   vars:
     lagrange_files_read: for f; do [ -f "$f" ] && echo "$(stat -c %a:%U:%G "$f"):$(sha1sum "$f")"; done; true
-    lagrange_scripts: ["/usr/local/sbin/{{ lagrange_product }}-files-snapshot", "/usr/local/sbin/{{ lagrange_product }}-files-prune"]
+    lagrange_scripts: ["/usr/local/sbin/{{ lagrange_product }}-files-snapshot", "/usr/local/sbin/{{ lagrange_product }}-files-prune", "/usr/local/sbin/{{ lagrange_product }}-restic-unlock"]
   register: lagrange_backup_scripts_now
   changed_when: false
   check_mode: false
 
-- name: The snapshot and prune scripts
+- name: The snapshot, prune and lock-clearing scripts
   ansible.builtin.template:
     src: "{{ item | regex_replace('^' ~ lagrange_product, 'product') }}.j2"
     dest: "/usr/local/sbin/{{ item }}"
     owner: root
     group: root
     mode: "0755"
-  loop: ["{{ lagrange_product }}-files-snapshot", "{{ lagrange_product }}-files-prune"]
+  loop: ["{{ lagrange_product }}-files-snapshot", "{{ lagrange_product }}-files-prune", "{{ lagrange_product }}-restic-unlock"]
   when: >-
     ('755:root:root:' ~ (lookup('ansible.builtin.template', item | regex_replace('^' ~ lagrange_product, 'product') ~ '.j2') | hash('sha1'))
     ~ '  /usr/local/sbin/' ~ item) not in lagrange_backup_scripts_now.stdout_lines | default([])

@@ -79,7 +79,39 @@ defmodule Lagrange.Loop.Status do
   (`coding-loop/FR-314`), and whether the day ran `unattended`.
   """
   @spec health_metrics(Path.t(), pos_integer(), DateTime.t()) :: [map()]
-  def health_metrics(root, days, now) do
+  def health_metrics(root, days, now), do: health_rows(root, days, now)
+
+  @doc """
+  What `mix lagrange.loop metrics` prints: `health_metrics/3` with the
+  steward's figures of `Lagrange.Loop.Steward.Metrics` (`coding-loop/FR-369`)
+  and the orchestrator's wakes of `Lagrange.Loop.Steward.Wakes` merged into
+  each day and the total, from the verdict stream at `opts[:stream]`
+  (default `Lagrange.Loop.Verdicts.path/0`) and the policy at
+  `opts[:policy]` (default the host's).
+  """
+  @spec metrics(Path.t(), pos_integer(), DateTime.t(), keyword()) :: [map()]
+  def metrics(root, days, now, opts \\ []) do
+    rows = Lagrange.Loop.Verdicts.read(opts[:stream] || Lagrange.Loop.Verdicts.path())
+
+    answered =
+      for e <- Event |> Ash.Query.for_read(:in_repo, %{repo_root: root}) |> Ash.read!(),
+          e.kind == "answered",
+          e.task_run_id,
+          do: %{run: e.task_run_id, data: e.data}
+
+    today = DateTime.to_date(now)
+    dates = Enum.to_list(Date.range(Date.add(today, 1 - days), today))
+    figures = Lagrange.Loop.Steward.Metrics.days(dates, Path.basename(root), rows, answered, now)
+    sessions = Lagrange.Loop.Steward.Wakes.settings(opts).orchestrator
+
+    wakes =
+      Lagrange.Loop.Steward.Wakes.days(dates, Lagrange.Loop.Steward.Wakes.wakes(root, sessions))
+
+    [health_metrics(root, days, now), figures, wakes]
+    |> Enum.zip_with(fn maps -> Enum.reduce(maps, &Map.merge(&2, &1)) end)
+  end
+
+  defp health_rows(root, days, now) do
     events =
       Event
       |> Ash.Query.for_read(:in_repo, %{repo_root: root})

@@ -106,6 +106,23 @@ defmodule LagrangeHost.LagrangeStatusTest do
       assert out =~ "ok backup:restore-drill"
     end
 
+    test "a lock-cleared signal line does not turn the last ok or fail of its unit", ctx do
+      cleared = "signal=files-prune state=lock-cleared lock=l pid=1 host=h created=t"
+
+      stub(ctx.bin, "journalctl", "printf '%s\\n' '#{cleared}' 'signal=files-prune state=ok'")
+      assert {out, 0} = status(ctx)
+      assert out =~ "ok backup:files-prune last signal ok"
+
+      stub(
+        ctx.bin,
+        "journalctl",
+        "printf '%s\\n' 'signal=files-prune state=fail detail=old' '#{cleared}'"
+      )
+
+      assert {out, 1} = status(ctx)
+      assert out =~ "fail backup:files-prune old"
+    end
+
     @tag scenario: "deployment/FR-289/S2"
     test "a summary of an older tree is a pending check, not a failure", ctx do
       File.write!(
