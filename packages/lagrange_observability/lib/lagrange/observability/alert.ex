@@ -87,7 +87,7 @@ defmodule Lagrange.Observability.Alert do
 
     read :firing do
       description("Firing alerts whose rule starts with `prefix`.")
-      argument(:prefix, :string, allow_nil?: false)
+      argument(:prefix, :string, allow_nil?: false, constraints: [allow_empty?: true])
       filter(expr(state == :firing and like(rule, ^arg(:prefix) <> "%")))
     end
 
