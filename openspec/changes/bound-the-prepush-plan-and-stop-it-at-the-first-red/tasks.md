@@ -16,6 +16,7 @@
   Caught-by: packages/lagrange_host/test/loop_host_prepush_test.exs:289 -- "a queued run started with --keep-going keeps going once admitted, a plain one stops" (the admitted unit runs with 0)
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-prepush -- the `:-1` fallback is kept
   Caught-by: packages/lagrange_host/test/loop_host_prepush_test.exs:312 -- "the settings hold no keep-going and the prepush unit stops at the first red" (the settings file without the key gives 1)
+- [ ] 2.3 Write `testing/FR-1123/S1` to `S3` first in `packages/gatehouse/test/gatehouse/tests/fail_fast_test.exs` with a fake failing lane in one step, a second step with a lane not yet started and two fake scenarios waiting for a turn. It is red on `main`, where the waiting scenarios start. Then add the run-wide failed flag, the `:cancelled` answer of `Gatehouse.HeavyRun.turn/2` and the immediate report line and record row, by design D5. Document the fail-fast report and `GATEHOUSE_KEEP_GOING` in `docs/agents/testing-runs.md`. Verify S1 to S3, the `testing/FR-1073` scenarios and `red_stop_test.exs`, and that `rg -n "GATEHOUSE_KEEP_GOING" docs/agents/testing-runs.md` finds it. Fault-injection plan: read the flag only at step start; S1's waiting scenario starts. Second: hold the report line until the run ends; S1's 5 s check fails. Oracle: the failure line's timestamp is within 5 s of the failing lane's end, and neither waiting fake scenario writes its marker file; with `GATEHOUSE_KEEP_GOING=1` both do. Moved here from `slim-the-docker-tier` (task 10.1, and the fail-fast part of task 17.3) on 2026-11-16. {tokens: 35000}
 
 ## 3. Bounded predictions
 
@@ -52,13 +53,13 @@
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/lanes.ex -- a directory without a row takes another directory's peak
   Caught-by: packages/gatehouse/test/gatehouse/tests/idle_admission_test.exs:192 -- "a recorded peak replaces the fallback cost" (the item without a row starts too)
 
-## 6. Static steps
+## 6. Moved out
 
-- [ ] 6.1 After task 12.1 of `slim-the-docker-tier` (`testing/FR-1125`) and task 2.1 of `spend-the-prepush-on-what-changed` (`testing/FR-1289`) are on `main`, write `testing/FR-1306/S1` and `S2` first in `ops/test/gates/static_passed_earlier_test.exs` over the fixture projects and the fake tools of `static_skip_test.exs`. It is red on that tree, where each step still starts its tool process and is not counted as passed earlier. Then end each step before any process starts when every project is skipped on its hash, and count it with the steps passed earlier in the summary, by design D5. Verify S1, S2 and `static_skip_test.exs`. Fault-injection plan: start the tool and let it find nothing to do; S1's no-process check fails. Second: count a partly skipped step as passed earlier; S2 fails. Oracle: a step that is always counted as passed earlier passes S1 and fails S2. {tokens: 30000}
+Task 6.1 (`testing/FR-1306`, the early end of a fully skipped static step) moved to `spend-the-prepush-on-what-changed` task 2.3 on 2026-11-16, with its requirement and scenarios, beside the per-project skips it builds on.
 
 ## 7. Measurement
 
-- [ ] 7.1 After tasks 2 to 6 are on `main` and the `loop_host` role is converged on `dev1`, repeat task 1.1's two proofs on one landed head with this change, with the same red file. Record the same fields as the "after" rows, and the before and after wall-time comparison per step, `MEASURED <date>`, in `docs/agents/measurements.md` and in design.md, `## Evidence`. Expected: the red `affected` step ends within the running items' time after its first red lane plus one rerun alone, no item is predicted above twice its slowest recorded file, no item names no file, the idle cores beside waiting lanes fall, and both static steps take under 5 s on a tree whose projects passed. A miss is recorded as measured, with its cause. Verify both row pairs exist and name their shas. {no-behavior: measurement} {tokens: 20000}
+- [ ] 7.1 After tasks 2 to 5 are on `main` and the `loop_host` role is converged on `dev1`, repeat task 1.1's two proofs on one landed head with this change, with the same red file. Record the same fields as the "after" rows, and the before and after wall-time comparison per step, `MEASURED <date>`, in `docs/agents/measurements.md` and in design.md, `## Evidence`. Expected: the red `affected` step ends within the running items' time after its first red lane plus one rerun alone, no item is predicted above twice its slowest recorded file, no item names no file, the idle cores beside waiting lanes fall, and a failure line reaches the run record within 5 s of its lane's end. A miss is recorded as measured, with its cause. Verify both row pairs exist and name their shas. {no-behavior: measurement} {tokens: 20000}
 
 ## 8. Gates
 

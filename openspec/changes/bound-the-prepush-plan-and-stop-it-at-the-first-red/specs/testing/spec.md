@@ -1,5 +1,24 @@
 ## ADDED Requirements
 
+### Requirement: `testing/FR-1123` - a gate's first failure stops its waiting heavy work and is reported at once
+
+When a blocking lane or step of a push gate fails, the gate SHALL print its step, lane, file and first failing test, and SHALL write that failure to the run's record within 5 seconds of the lane or step ending, before the gate ends. From then on the gate SHALL start no heavy-tier lane in any step and SHALL take no further heavy-run turn (`testing/FR-935`, `testing/FR-1094`): a container scenario waiting for its turn SHALL leave the queue and SHALL be named as not run. Lanes and turns already running SHALL finish and record. `GATEHOUSE_KEEP_GOING=1` SHALL keep every lane and turn as `testing/FR-1073` does.
+
+#### Scenario: a unit lane fails while a scenario waits for its turn {#testing/FR-1123/S1}
+- **GIVEN** a push gate with a failing unit lane, a running fake scenario holding the only turn and a second fake scenario waiting for it
+- **WHEN** the unit lane ends
+- **THEN** the failure line is printed and in the run record within 5 seconds, the running scenario finishes and records, and the waiting one never starts and is named as not run
+
+#### Scenario: a failure beside the suites {#testing/FR-1123/S2}
+- **GIVEN** a push gate whose static step beside the suites fails while a heavy-tier lane has not started
+- **WHEN** the step ends
+- **THEN** the heavy-tier lane does not start, and the summary and exit code are those of a run where the step failed
+
+#### Scenario: keep going {#testing/FR-1123/S3}
+- **GIVEN** the state of S1 with `GATEHOUSE_KEEP_GOING=1`
+- **WHEN** the unit lane ends
+- **THEN** the failure is still printed at once and both scenarios run
+
 ### Requirement: `testing/FR-1302` - a red step stops its reruns alone and names what it skipped
 
 When the stop rule of `testing/FR-1073` holds, a step SHALL rerun failed tests alone (`testing/FR-1006`) in the order their lanes failed, and SHALL rerun no further failure once one test has failed alone. The step's summary row SHALL give the number of items it did not start and of failed tests it did not rerun, and its output SHALL name each of them with the lane whose failure stopped them. The failure report of `gates/FR-020`, where it is written, SHALL list them in `not_run`. With `GATEHOUSE_KEEP_GOING=1` the step SHALL start every item and rerun every failure as `testing/FR-1006` says.
@@ -85,17 +104,3 @@ The admission of `testing/FR-1242` SHALL read the idle cores as their mean over 
 - **GIVEN** a fallback cost of 2 GB, 1.5 GB free above the reserve, one lane running, a waiting item of a directory whose lanes peaked at 600 MB, and a waiting item of a directory with no recorded peak
 - **WHEN** admission rechecks with cores to spare
 - **THEN** the first item starts and the second waits
-
-### Requirement: `testing/FR-1306` - `sobelow` and `packages compile alone` pass earlier on their inputs
-
-When every project of `sobelow` is skipped on its `testing/FR-1125` hash, or every package of `packages compile alone` is skipped on its `testing/FR-1289` hash, the step SHALL start no scan or compile process, SHALL end within 5 seconds, and SHALL be printed and counted with the steps passed earlier in the run's summary. A step with at least one project to run SHALL run as those requirements say and SHALL NOT be counted as passed earlier.
-
-#### Scenario: an unchanged package tree passes earlier {#testing/FR-1306/S1}
-- **GIVEN** a fixture repository whose every project has a recorded pass of both steps on its hash
-- **WHEN** a commit changes only a Markdown file and the gate runs
-- **THEN** each step ends within 5 s, no `sobelow` or `mix compile` process starts, and the summary counts both among the steps passed earlier
-
-#### Scenario: a changed package runs {#testing/FR-1306/S2}
-- **GIVEN** the state of S1
-- **WHEN** one source file of one package changes and the gate runs
-- **THEN** each step runs the projects whose hash has no pass, and neither step is counted as passed earlier

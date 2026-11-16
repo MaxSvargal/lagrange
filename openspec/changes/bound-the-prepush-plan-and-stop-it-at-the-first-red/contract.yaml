@@ -5,6 +5,15 @@ requires: []
 resources: []
 
 scenarios:
+  - id: testing/FR-1123/S1
+    test: test/gatehouse/tests/fail_fast_test.exs
+    app: gatehouse
+  - id: testing/FR-1123/S2
+    test: test/gatehouse/tests/fail_fast_test.exs
+    app: gatehouse
+  - id: testing/FR-1123/S3
+    test: test/gatehouse/tests/fail_fast_test.exs
+    app: gatehouse
   - id: testing/FR-1302/S1
     test: test/gatehouse/tests/red_stop_test.exs
     app: gatehouse
@@ -47,12 +56,6 @@ scenarios:
   - id: testing/FR-1305/S4
     test: test/gatehouse/tests/idle_admission_test.exs
     app: gatehouse
-  - id: testing/FR-1306/S1
-    test: test/gates/static_passed_earlier_test.exs
-    app: ops
-  - id: testing/FR-1306/S2
-    test: test/gates/static_passed_earlier_test.exs
-    app: ops
   - id: deployment/FR-257/S1
     test: test/loop_host_prepush_test.exs
     app: lagrange_host
