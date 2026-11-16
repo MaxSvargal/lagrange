@@ -22,4 +22,5 @@
 
 ## 4. Gates
 
-- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate admit-proof-lanes-by-their-weighted-share --strict`. Verify each exits 0. {tokens: 15000}
+- [x] 4.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate admit-proof-lanes-by-their-weighted-share --strict`. Verify each exits 0. {tokens: 15000}
+  Verify: each exited 0 on the tree of 2.1: precommit green on base main at 6f05c8593, 0 id collisions, `openspec: clean`, the change is valid.
