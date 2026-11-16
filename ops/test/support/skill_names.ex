@@ -42,7 +42,7 @@ defmodule Ops.SkillNames do
   defp host_commands(root) do
     root
     |> Path.join("packages/lagrange_host/priv/ansible/roles/*/files/lagrange-*")
-    |> Path.wildcard()
+    |> RawFile.wildcard()
     |> MapSet.new(&Path.basename/1)
   end
 
