@@ -1,6 +1,6 @@
 # SCR-003: agents fill /tmp under ad-hoc names that no prefix rule of `deployment/FR-357` matches
 
-Status: proposed
+Status: accepted
 
 Recommended: on a loop host, age every top-level entry of `/tmp` of any owner after 3 days (keeping the sockets and private directories other services own), in addition to the 1-day rules for `/tmp/gl-*` and `/tmp/loop-base-*`; do not export a `TMPDIR` yet.
 
@@ -110,6 +110,6 @@ Capabilities affected: deployment
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (MaxSvargal, standing permission 13)
+Date: 2026-11-16
+Rationale: on 2026-11-16 dev1 held 25 GB of stale /tmp under ad-hoc names and reached 99% during a prepush; prefix rules miss them. Accepted as proposed, TMPDIR export left to its own change.
