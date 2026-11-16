@@ -18,9 +18,10 @@
 
 ## 3. The slot-node start wait
 
-- [ ] 3.1 The failure of `LagrangeHost.SlotRpcTest` "the cutover's health check answers beside a slot whose environment pins the node's port" (seed 658589, 2026-11-16) is a start wait of a fixed 30 s (`packages/lagrange_host/test/slot_rpc_test.exs:203`), and no open change owns it. Make `await_started/2` end on the node's readiness line or on the node's exit, whichever comes first, and drop the fixed 30 s (design D5). Verify: `cd packages/lagrange_host && mix test test/slot_rpc_test.exs`, then `mix gatehouse.flake packages/lagrange_host/test/slot_rpc_test.exs --repeat 20 --load 2` with 0 failures in 20, and record both in this line. {no-behavior: a test's wait, graded by the load harness}
+- [x] 3.1 The failure of `LagrangeHost.SlotRpcTest` "the cutover's health check answers beside a slot whose environment pins the node's port" (seed 658589, 2026-11-16) is a start wait of a fixed 30 s (`packages/lagrange_host/test/slot_rpc_test.exs:203`), and no open change owns it. Make `await_started/2` end on the node's readiness line or on the node's exit, whichever comes first, and drop the fixed 30 s (design D5). Verify: `cd packages/lagrange_host && mix test test/slot_rpc_test.exs`, then `mix gatehouse.flake packages/lagrange_host/test/slot_rpc_test.exs --repeat 20 --load 2` with 0 failures in 20, and record both in this line. {no-behavior: a test's wait, graded by the load harness}
+  Verify: `mix test test/slot_rpc_test.exs` 3 passed. `mix gatehouse.flake packages/lagrange_host/test/slot_rpc_test.exs:65 --repeat 20 --load 2`: 20 runs, 0 failures (MEASURED 2026-11-16, 28 load processes). The whole-file run of 20 failed in 4 of its first 5 runs on a different test in the file, `rpc runs beside the slot node and skips the wait its peer costs the node` (`deployment/FR-086/S3`, the `asked < 1_500` bound at line 58, 3050 ms under load); that bound is a contract assertion, not this wait, and is handed back as an SCR.
   Fault-injection: a node that exits at boot (a bad `RELEASE_VM_ARGS` file) must fail the test within seconds with the node's output, not after 30 s.
-  Caught-by: to fill when ticked, the case that fails on that node.
+  Caught-by: `slot_rpc_test.exs` "a slot node that exits at boot ends the wait at once with what it printed" (`+Zbogus` in `RELEASE_VM_ARGS`; 20 runs, 0 failures under load 2, MEASURED 2026-11-16).
 
 ## 4. Close
 

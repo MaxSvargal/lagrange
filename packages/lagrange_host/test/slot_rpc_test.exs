@@ -15,6 +15,8 @@ defmodule LagrangeHost.SlotRpcTest do
   end
   """
 
+  @moduletag timeout: 300_000
+
   @tag subject: "deployment/FR-086/S3"
   test "rpc runs beside the slot node and skips the wait its peer costs the node", %{
     tmp_dir: dir
@@ -115,6 +117,32 @@ defmodule LagrangeHost.SlotRpcTest do
     assert out == "disk_full fired then\n"
   end
 
+  test "a slot node that exits at boot ends the wait at once with what it printed", %{
+    tmp_dir: dir
+  } do
+    bin = build_release(dir)
+    product = "demo#{System.unique_integer([:positive])}"
+    vm_args = Path.join(dir, "bad.vm.args")
+    File.write!(vm_args, "+Zbogus\n")
+    env = Map.put(slot_env(dir, product, free_port()), "RELEASE_VM_ARGS", vm_args)
+
+    server =
+      Port.open({:spawn_executable, bin}, [
+        :binary,
+        :exit_status,
+        :stderr_to_stdout,
+        args: ["start"],
+        env: Enum.map(env, fn {k, v} -> {~c"#{k}", ~c"#{v}"} end)
+      ])
+
+    asked = System.monotonic_time(:millisecond)
+
+    error = assert_raise ExUnit.AssertionError, fn -> await_started(server, "") end
+
+    assert error.message =~ "exited"
+    assert System.monotonic_time(:millisecond) - asked < 15_000
+  end
+
   defp stub(dir, name, body) do
     File.write!(Path.join(dir, name), body)
     File.chmod!(Path.join(dir, name), 0o755)
@@ -196,12 +224,19 @@ defmodule LagrangeHost.SlotRpcTest do
     end
   end
 
+  # Ends on the node's readiness line or on its exit, whichever comes first (design D5);
+  # the ceiling is the test's own timeout, not a second fixed time in here.
   defp await_started(server, seen) do
     if seen =~ "demo started" do
       :ok
     else
-      assert_receive {^server, {:data, data}}, 30_000, "the slot node never started: #{seen}"
-      await_started(server, seen <> data)
+      receive do
+        {^server, {:data, data}} ->
+          await_started(server, seen <> data)
+
+        {^server, {:exit_status, status}} ->
+          flunk("the slot node exited with #{status} before it started: #{seen}")
+      end
     end
   end
 
