@@ -419,6 +419,7 @@ defmodule Mix.Tasks.Gatehouse.HandbackTest do
       {~c"GATEHOUSE_HEAVY_PORT", ~c"#{Gatehouse.Ports.free_block(1) + 100}"},
       {~c"GATEHOUSE_GATE_SLOTS", ~c"1"},
       {~c"XDG_STATE_HOME", to_charlist(ctx.dir)},
+      {~c"TMPDIR", to_charlist(ctx.dir)},
       {~c"GATEHOUSE_GATE_SLOT", false},
       {~c"GATEHOUSE_HEAVY_RUN", false}
     ]
