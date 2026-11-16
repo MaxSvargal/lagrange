@@ -559,7 +559,9 @@ esac
       main = start(context, "main", shas.m1)
       lane = start(context, "lane", shas.l1)
       start(context, "main", shas.m2)
-      start(context, "lane", shas.l3)
+      # A sibling start is refused while the run of its branch is queued (deployment/FR-393/S5).
+      {out, 2} = helper(context, ["other", "lane", shas.l3])
+      assert out =~ "queue id #{lane}", out
 
       assert state(context, main) == "queued"
       assert state(context, lane) == "queued"

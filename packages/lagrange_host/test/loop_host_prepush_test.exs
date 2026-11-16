@@ -541,7 +541,9 @@ esac
       older = branch_run(dir, mirror, sha)
       sibling = push_commit(dir, mirror, sha, "lane")
 
-      {_, 0} = helper(dir, ["lane", sibling])
+      # The sibling start is refused (deployment/FR-393/S1); only --supersede cancels the run.
+      {out, 2} = helper(dir, ["lane", sibling])
+      assert out =~ "--supersede", out
 
       refute File.exists?(Path.join(logs(dir), "prepush-#{String.slice(older, 0, 8)}.exit"))
     end

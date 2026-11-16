@@ -27,7 +27,7 @@ defmodule LagrangeHost.LoopHostPrepushBranchTest do
     case "$1" in
       enqueue) n=$(cat "$STUB_Q/n" 2>/dev/null || echo 0); n=$((n + 1)); echo $n > "$STUB_Q/n"; echo "enqueue $*" >> "$STUB_LOG"; echo "q$n" ;;
       status) printf 'holders:\n  none\nqueue:\n'; cat "$STUB_QSTATUS" 2>/dev/null; exit 0 ;;
-      cancel) echo "cancel $*" >> "$STUB_LOG"; grep -vF -- "$2" "$STUB_QSTATUS" > "$STUB_QSTATUS.new"; mv "$STUB_QSTATUS.new" "$STUB_QSTATUS"; echo 130 > "$STUB_Q/$2.exit"; printf '%s\n' "$4" > "$STUB_Q/$2.log" ;;
+      cancel) echo "cancel $2 $3 $4" >> "$STUB_LOG"; grep -vF -- "$2" "$STUB_QSTATUS" > "$STUB_QSTATUS.new"; mv "$STUB_QSTATUS.new" "$STUB_QSTATUS"; echo 130 > "$STUB_Q/$2.exit"; printf '%s\n' "$4" > "$STUB_Q/$2.log" ;;
       wait) echo "wait $2" >> "$STUB_LOG"; if [ -s "$STUB_Q/$2.exit" ]; then cat "$STUB_Q/$2.log"; exit "$(cat "$STUB_Q/$2.exit")"; fi; exit "${STUB_QWAIT:-0}" ;;
     esac
     """,
