@@ -105,3 +105,6 @@ lib/other.ex
 lib/app.ex
 lib/npm-cli
 openspec/specs/x.md
+
+# Outside lib: defined in packages/gatehouse/priv/mix/gate_alias.exs, which a consumer's mix.exs requires before its project compiles (testing/FR-1227).
+Gatehouse.GateAlias.wrap/2
