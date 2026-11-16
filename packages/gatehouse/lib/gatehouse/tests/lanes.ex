@@ -440,15 +440,16 @@ defmodule Gatehouse.Tests.Lanes do
 
   # The progress line: the `pending` lanes (`{name, pid}`) the pool `slots`
   # holds apart from those still waiting, and its idle cores
-  # (`testing/FR-1242`). Public for its test.
+  # (`testing/FR-1242`), with the cores a weighted group is owed
+  # (`testing/FR-1312`). Public for its test.
   @doc false
   def progress_line(slots, pending, elapsed) do
     case pool_status(slots) do
-      %{held: held, idle: idle} ->
+      %{held: held, idle: idle} = status ->
         {running, waiting} = Enum.split_with(pending, fn {_name, pid} -> pid in held end)
 
         "  [#{elapsed}s] running: #{names(running)}; waiting: #{names(waiting)}" <>
-          idle_text(idle)
+          idle_text(status[:reading] || idle)
 
       _none ->
         "  [#{elapsed}s] still running: #{names(pending)}"
@@ -459,6 +460,7 @@ defmodule Gatehouse.Tests.Lanes do
   defp names(lanes), do: Enum.map_join(lanes, ", ", &elem(&1, 0))
 
   defp idle_text(nil), do: ""
+  defp idle_text({idle, owed}), do: idle_text(idle) <> " (#{owed} owed)"
   defp idle_text(1), do: "; 1 idle core"
   defp idle_text(cores), do: "; #{cores} idle cores"
 
@@ -1356,6 +1358,7 @@ defmodule Gatehouse.Tests.Lanes do
       held: Map.keys(state.held),
       waiting: for({lane, _, _, _} <- :queue.to_list(state.waiting), do: lane),
       idle: idle_cores(state),
+      reading: reading(state),
       idle_queued: state.idle_queued,
       lane_ms: state.lane_ms,
       peak: state.peak,
@@ -1364,7 +1367,10 @@ defmodule Gatehouse.Tests.Lanes do
   end
 
   defp idle_cores(%{idle: nil}), do: nil
-  defp idle_cores(state), do: state.idle.() || state.seed
+  defp idle_cores(state), do: Gatehouse.Budget.cores(state.idle.()) || state.seed
+
+  defp reading(%{idle: nil}), do: nil
+  defp reading(state), do: state.idle.()
 
   defp admit(state) do
     now = state.clock.()

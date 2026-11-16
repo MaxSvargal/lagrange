@@ -1,0 +1,23 @@
+## 1. Confirm the push path
+
+- [ ] 1.1 {no-behavior: a reading; its result edits design.md} On dev1, read the update hooks of the Lagrange and RESHER mirrors under `PREPUSH_MIRRORS` and the seat clones' `origin`. Record in design.md, D5, whether a fast-forward push from the loop account to a lane branch is accepted. Verify that D5 names the hook. If the push is refused, stop and say so in the hand-back, since `deployment/FR-417` then needs the land tool to read R from the verdict instead. {tokens: 8000}
+
+## 2. The gate refresh (`testing/FR-1316`)
+
+- [ ] 2.1 Write `testing/FR-1316/S1` to `S4` first in `packages/gatehouse/test/gatehouse/gates_base_refresh_test.exs`, with a fixture checkout, a fixture bare remote and stub refresh scripts. S1 is red on the base, where the gate refuses. Then make `Gatehouse.Base.mirror/1` return a behind result apart from a fetch failure, and add the refresh to `Gatehouse.Gates.run_gate(:prepush, ...)`: run the command, check the base again, and start the child gate with the parent's `GATEHOUSE_HEAVY_RUN` token, at most twice (design D1, D2, D6). Verify S1 to S4 and the `testing/FR-1234` tests. Oracle: a child started without the parent's token takes a second host seat, which S1's one-holder check catches. {tokens: 50000}
+
+## 3. The unit merge (`deployment/FR-416`)
+
+- [ ] 3.1 After 2.1, write `deployment/FR-416/S1` to `S4` first in `packages/lagrange_host/test/loop_host_prepush_test.exs`, with fixture mirrors. S1 and S2 are red on the base, where no merge is made. Then, in `roles/loop_host/files/lagrange-prepush`, move the derive phase into a function, add the merge at checkout for a branch other than `main`, add a `--refresh SHORTSHA` entry that runs the forced checkout, clean, merge, `mix deps.get` and derive, and set `GATEHOUSE_BASE_REFRESH` in the unit for those runs only (design D3, D4). Verify S1 to S4 and the file's supersede and cancel scenarios. Oracle: a merge without `git clean` first fails S1 when the earlier derive left a changed `rehearsal.txt`. {tokens: 55000}
+
+## 4. The verdict and the push (`deployment/FR-417`)
+
+- [ ] 4.1 After 1.1 and 3.1, write `deployment/FR-417/S1` to `S3` first in the same file. S1 is red on 3.1, where the verdict names S. Then write `refreshed_from` in the verdict row, the `refreshed` line for `--wait`, and the leased fast-forward push on green (design D5). Verify S1 to S3. Oracle: a push without the lease overwrites T in S2. {tokens: 35000}
+
+## 5. Measure
+
+- [ ] 5.1 {no-behavior: measurement} After 4.1 reaches dev1, count over one week the prepush logs that end with the `testing/FR-1234` refusal while their base merges cleanly, and the refreshed runs and their waits. Oracle: 0 such refusals. Write the counts with `MEASURED <date>` in `docs/agents/measurements.md`. {tokens: 10000}
+
+## 6. Gates
+
+- [ ] 6.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate refresh-a-queued-prepush-on-a-moved-main --strict`. Verify that each exits 0. {tokens: 15000}
