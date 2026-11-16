@@ -39,7 +39,8 @@ Caught-by: packages/lagrange_host/test/loop_host_prepush_branch_test.exs:386 -- 
 
 ## 4. Docs and skill
 
-- [ ] 4.1 Add `--supersede` and `--attach` to the helper's header comment, `cancel` to `mix gatehouse.heavy`'s moduledoc and usage line, all three to `packages/lagrange_host/README.md` and to the orchestrator skill's prepush reference. Verify `mix precommit`'s `package_surface` step passes. {no-behavior: docs and skill text} {tokens: 10000}
+- [x] 4.1 Add `--supersede` and `--attach` to the helper's header comment, `cancel` to `mix gatehouse.heavy`'s moduledoc and usage line, all three to `packages/lagrange_host/README.md` and to the orchestrator skill's prepush reference. Verify `mix precommit`'s `package_surface` step passes. {no-behavior: docs and skill text} {tokens: 10000}
+Verified: `mix precommit` green on the tree with the header comment, the `mix gatehouse.heavy` moduledoc and usage line (landed with 1.3), the `packages/lagrange_host/README.md` paragraph and the orchestrator skill `references/tools.md` rows; its `package_surface` step is ok.
 
 ## 5. Gates
 
