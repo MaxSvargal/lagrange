@@ -365,7 +365,11 @@
     "packages/gatehouse/test/gatehouse/package_surface_cache_test.exs" =>
       "names the files a `package_surface` run parses, which it emits nowhere",
     "packages/lagrange_hosting/test/lagrange/hosting/routing/reconcile_schedule_test.exs" =>
-      "reads the interval the reconciler schedules on, which it emits nowhere"
+      "reads the interval the reconciler schedules on, which it emits nowhere",
+    "packages/gatehouse/test/gatehouse/raw_file_test.exs" =>
+      "traces the node's file server to show a read sends it nothing, which no event can show",
+    "packages/lagrange_kernel/test/lagrange/product/wiring_test.exs" =>
+      "traces the node's file server for the mix files a transform reads, which it emits nowhere"
   },
   "no_root_walk" => %{
     "packages/gatehouse/lib/gatehouse/brief/files.ex" =>

@@ -16,6 +16,7 @@ defmodule Gatehouse.Tests.Closure do
   """
   @moduledoc tier: :public
 
+  alias Gatehouse.RawFile
   alias Gatehouse.Tests.Reach
   alias Gatehouse.Tests.Settings
 
@@ -56,7 +57,7 @@ defmodule Gatehouse.Tests.Closure do
   def unpassed(root, store, opts \\ []), do: root |> build(opts) |> unpassed_in(store)
 
   def machine_global?(%Graph{root: root, settings: settings}, test) do
-    Regex.match?(settings.serial, File.read!(Path.join(root, test)))
+    Regex.match?(settings.serial, RawFile.read!(Path.join(root, test)))
   end
 
   @doc """
@@ -65,7 +66,7 @@ defmodule Gatehouse.Tests.Closure do
   """
   def shares_the_machine?(%Graph{root: root, settings: settings} = graph, test) do
     machine_global?(graph, test) or
-      Regex.match?(settings.shared, File.read!(Path.join(root, test)))
+      Regex.match?(settings.shared, RawFile.read!(Path.join(root, test)))
   end
 
   @doc "Whether `path` is a test-tree file other than a test helper."
@@ -99,7 +100,7 @@ defmodule Gatehouse.Tests.Closure do
 
     scanned = Enum.uniq(sources ++ tests ++ helpers)
     hashes = hash_all(Enum.uniq(scanned ++ globals), root)
-    tree = Enum.filter(tests, &Regex.match?(settings.tree, File.read!(Path.join(root, &1))))
+    tree = Enum.filter(tests, &Regex.match?(settings.tree, RawFile.read!(Path.join(root, &1))))
 
     graph = %Graph{
       root: root,
@@ -226,19 +227,23 @@ defmodule Gatehouse.Tests.Closure do
   @doc "The project files under `root`: git's tracked and unignored files, else every file."
   def files(root) do
     files =
-      if File.exists?(Path.join(root, ".git")) do
+      if RawFile.exists?(Path.join(root, ".git")) do
         {out, 0} =
-          System.cmd("git", ~w(ls-files -z --cached --others --exclude-standard), cd: root)
+          System.cmd(
+            RawFile.executable("git"),
+            ~w(ls-files -z --cached --others --exclude-standard),
+            cd: root
+          )
 
         String.split(out, <<0>>, trim: true)
       else
         root
         |> Path.join("**")
-        |> Path.wildcard()
+        |> RawFile.wildcard()
         |> Enum.map(&Path.relative_to(&1, root))
       end
 
-    files |> Enum.filter(&File.regular?(Path.join(root, &1))) |> Enum.uniq() |> Enum.sort()
+    files |> Enum.filter(&RawFile.regular?(Path.join(root, &1))) |> Enum.uniq() |> Enum.sort()
   end
 
   def closure_in(%Graph{mode: :node, reach: reach} = graph, test) do
@@ -516,7 +521,10 @@ defmodule Gatehouse.Tests.Closure do
     do: for(node <- [{path, :file} | Map.get(index, path, [])], do: {node, cause})
 
   defp base_hashes(root, base, path) do
-    case System.cmd("git", ["show", "#{base}:#{path}"], cd: root, stderr_to_stdout: true) do
+    case System.cmd(RawFile.executable("git"), ["show", "#{base}:#{path}"],
+           cd: root,
+           stderr_to_stdout: true
+         ) do
       {source, 0} ->
         case Reach.parse(source, path) do
           %{unparsed: true} -> :unparsed
@@ -621,7 +629,7 @@ defmodule Gatehouse.Tests.Closure do
     app = Settings.app_dir(settings, test)
 
     for path <- [Settings.in_app(app, "mix.exs"), Settings.in_app(app, "test/test_helper.exs")],
-        File.regular?(Path.join(root, path)),
+        RawFile.regular?(Path.join(root, path)),
         do: path
   end
 
@@ -647,7 +655,7 @@ defmodule Gatehouse.Tests.Closure do
     |> Task.async_stream(
       fn path ->
         digest =
-          case File.read(Path.join(root, path)) do
+          case RawFile.read(Path.join(root, path)) do
             {:ok, body} -> :crypto.hash(:sha256, body) |> Base.encode16(case: :lower)
             {:error, _} -> "missing"
           end
@@ -685,7 +693,7 @@ defmodule Gatehouse.Tests.Closure do
     ports_file = Path.join(root, ports)
     config_file = Path.join(root, "config/config.exs")
 
-    if File.regular?(ports_file) and File.regular?(config_file) do
+    if RawFile.regular?(ports_file) and RawFile.regular?(config_file) do
       {ports, _binding} = Code.eval_file(ports_file)
       config = Config.Reader.read!(config_file, env: :test, target: :host)
 
@@ -772,7 +780,9 @@ defmodule Gatehouse.Tests.Closure do
     parsed =
       misses
       |> Task.async_stream(
-        fn {path, hash} -> {path, hash, Reach.parse(File.read!(Path.join(root, path)), path)} end,
+        fn {path, hash} ->
+          {path, hash, Reach.parse(RawFile.read!(Path.join(root, path)), path)}
+        end,
         ordered: false,
         timeout: :infinity
       )
@@ -791,7 +801,7 @@ defmodule Gatehouse.Tests.Closure do
   defp read_cache(nil), do: %{}
 
   defp read_cache(cache) do
-    case File.read(cache) do
+    case RawFile.read(cache) do
       {:ok, binary} -> :erlang.binary_to_term(binary)
       {:error, _} -> %{}
     end
@@ -810,7 +820,7 @@ defmodule Gatehouse.Tests.Closure do
   end
 
   defp parse(full) do
-    with {:ok, source} <- File.read(full),
+    with {:ok, source} <- RawFile.read(full),
          {:ok, ast} <- Code.string_to_quoted(source, emit_warnings: false) do
       {_env, acc} = walk(ast, %{module: nil, aliases: %{}, scope: []}, empty())
       Map.new(acc, fn {field, values} -> {field, Enum.uniq(values)} end)
@@ -830,8 +840,8 @@ defmodule Gatehouse.Tests.Closure do
         |> Enum.map(&regular_files/1)
         |> Enum.find([], &(&1 != []))
       end) ++
-        Enum.flat_map(raw.embeds, &Path.wildcard(Path.join(dir, &1 <> ".heex"))) ++
-        Enum.filter([Path.rootname(full) <> ".html.heex"], &File.regular?/1)
+        Enum.flat_map(raw.embeds, &RawFile.wildcard(Path.join(dir, &1 <> ".heex"))) ++
+        Enum.filter([Path.rootname(full) <> ".html.heex"], &RawFile.regular?/1)
 
     files =
       files
@@ -844,12 +854,12 @@ defmodule Gatehouse.Tests.Closure do
 
   defp regular_files(full) do
     if String.contains?(full, "*"),
-      do: full |> wildcard() |> Enum.filter(&File.regular?/1),
-      else: Enum.filter([full], &File.regular?/1)
+      do: full |> wildcard() |> Enum.filter(&RawFile.regular?/1),
+      else: Enum.filter([full], &RawFile.regular?/1)
   end
 
   defp wildcard(pattern) do
-    Path.wildcard(pattern)
+    RawFile.wildcard(pattern)
   rescue
     ErlangError -> []
   end
