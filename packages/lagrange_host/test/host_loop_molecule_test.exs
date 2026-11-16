@@ -56,6 +56,7 @@ defmodule LagrangeHost.HostLoopMoleculeTest do
            "deployment/FR-357/S2",
            "deployment/FR-357/S3",
            "deployment/FR-357/S4",
+           "deployment/FR-357/S5",
            "deployment/FR-404/S1",
            "deployment/FR-404/S2",
            "deployment/FR-404/S3",

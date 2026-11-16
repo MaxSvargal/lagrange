@@ -168,14 +168,14 @@ exit 0
     end
   end
 
-  describe "deployment/FR-357/S2, whole /tmp (SCR-003, proposed S5)" do
+  describe "deployment/FR-357/S5" do
     defp rules(dir),
       do:
         File.read!(tmpfiles(dir))
         |> String.split("\n", trim: true)
         |> Enum.reject(&String.starts_with?(&1, "#"))
 
-    @tag scenario: "deployment/FR-357/S2"
+    @tag scenario: "deployment/FR-357/S5"
     test "all of /tmp is aged 3 days, with the entries other services own kept", %{tmp_dir: dir} do
       {_, 0} = converge(dir)
       rules = rules(dir)
@@ -189,7 +189,7 @@ exit 0
       assert "e /tmp/gl-* - - - 1d" in rules
     end
 
-    @tag scenario: "deployment/FR-357/S2"
+    @tag scenario: "deployment/FR-357/S5"
     test "the age is the variable's value and an empty one turns the rule off", %{tmp_dir: dir} do
       {_, 0} = converge(dir, %{"loop_host_tmp_age" => "5d"})
       assert "d /tmp 1777 root root 5d" in rules(dir)
@@ -199,12 +199,12 @@ exit 0
       assert "e /tmp/gl-* - - - 1d" in rules(dir)
     end
 
-    @tag scenario: "deployment/FR-357/S2"
+    @tag scenario: "deployment/FR-357/S5"
     test "the Molecule scenario cleans an old, a fresh and a private directory under /tmp" do
       verify = File.read!(@verify)
 
       for part <- [
-            "SCR-003",
+            "deployment/FR-357/S5",
             "/tmp/dev2-build-x",
             "/tmp/dev2-build-y",
             "/tmp/systemd-private-x"
