@@ -89,6 +89,41 @@ defmodule Gatehouse.StepKeyTest do
     assert Gates.summary([result]) =~ ~r/docs\s+passed earlier on its inputs/
   end
 
+  # Each worktree compiles its own copy of the check, and a module that
+  # holds its directory (`__DIR__`, a root attribute) compiles to other
+  # bytes in each one.
+  @tag scenario: "testing/FR-1186/S1"
+  test "a check compiled in each worktree from the same source keeps its key", %{tmp_dir: tmp} do
+    {main, lane} = worktrees(tmp)
+    marker = Path.join(tmp, "marker")
+    module = Module.concat(__MODULE__, "RootedCheck#{System.unique_integer([:positive])}")
+    source = "defmodule #{inspect(module)} do\n  @root __DIR__\n  def root, do: @root\nend\n"
+
+    compile_in = fn root ->
+      path = Path.join(root, "lib/check.ex")
+      File.write!(path, source)
+      :code.purge(module)
+      :code.delete(module)
+      Code.compile_file(path)
+    end
+
+    compile_in.(main)
+    md5 = module.module_info(:md5)
+    assert statuses(gate(main, [docs_step(marker, check: module)])) == [{"docs", :ok}]
+
+    compile_in.(lane)
+    refute module.module_info(:md5) == md5
+    assert statuses(gate(lane, [docs_step(marker, check: module)])) == [{"docs", :earlier}]
+    assert runs(marker) == 1
+
+    File.write!(Path.join(lane, "lib/check.ex"), String.replace(source, "@root", "@dir"))
+    :code.purge(module)
+    :code.delete(module)
+    Code.compile_file(Path.join(lane, "lib/check.ex"))
+    assert statuses(gate(lane, [docs_step(marker, check: module)])) == [{"docs", :ok}]
+    assert runs(marker) == 2
+  end
+
   @tag scenario: "testing/FR-1186/S2"
   test "a changed or new matched file reruns the step", %{tmp_dir: tmp} do
     {main, lane} = worktrees(tmp)

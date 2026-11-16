@@ -39,7 +39,13 @@ defmodule Gatehouse.StepKey do
         end)
 
       digests = digests(matched |> Map.values() |> List.flatten() |> Enum.uniq(), root)
-      Map.new(keyed, &{&1.name, key(&1, matched[&1.name], digests, inputs[&1.name])})
+      judging = Map.new(keyed, &{&1.name, judging(&1)})
+      codes = judging |> Map.values() |> List.flatten() |> Enum.uniq() |> codes()
+
+      Map.new(keyed, fn step ->
+        build = build(judging[step.name], codes)
+        {step.name, key(step, matched[step.name], digests, inputs[step.name], build)}
+      end)
     end
   end
 
@@ -92,22 +98,21 @@ defmodule Gatehouse.StepKey do
     end
   end
 
-  defp key(step, paths, digests, inputs) do
+  defp key(step, paths, digests, inputs, build) do
     files = Enum.flat_map(paths, &[&1, digests[&1]])
-    parts = [step.name | files] ++ [inputs | build(step)]
+    parts = [step.name | files] ++ [inputs | build]
     :crypto.hash(:sha256, Enum.intersperse(parts, <<0>>)) |> Base.encode16(case: :lower)
   end
 
-  # The build of the code that judges: every module of the application that
-  # defines the check and the run function, or the module alone outside one.
-  defp build(%Step{check: check, run: run}) do
+  # The code that judges a step: every module of the application that defines the
+  # check and the run function, or the module alone outside one.
+  defp judging(%Step{check: check, run: run}) do
     {:module, run_module} = Function.info(run, :module)
 
     [check, run_module]
     |> Enum.reject(&is_nil/1)
     |> Enum.flat_map(&modules/1)
     |> Enum.uniq()
-    |> Enum.map(&md5/1)
   end
 
   defp modules(module) do
@@ -117,10 +122,36 @@ defmodule Gatehouse.StepKey do
     end
   end
 
-  defp md5(module) do
+  # The build of `modules`: the distinct digests of their code under this
+  # Elixir and OTP.
+  defp build(modules, codes) do
+    digests = modules |> Enum.map(&codes[&1]) |> Enum.uniq() |> Enum.sort()
+    [System.version(), System.otp_release() | digests]
+  end
+
+  defp codes(modules) do
+    modules
+    |> Task.async_stream(&{&1, code(&1)}, ordered: false, timeout: :infinity)
+    |> Map.new(fn {:ok, pair} -> pair end)
+  end
+
+  # A module's code is the content of its source file: each worktree
+  # compiles its own copy, and a module that holds its own path (`__DIR__`)
+  # compiles to other bytes in each. A module with no readable source counts
+  # by its compiled md5.
+  defp code(module) do
     case Code.ensure_loaded(module) do
-      {:module, _} -> module.module_info(:md5)
+      {:module, _} -> source(module) || module.module_info(:md5)
       {:error, reason} -> "unloaded #{inspect(module)} #{reason}"
+    end
+  end
+
+  defp source(module) do
+    with source when is_list(source) <- module.module_info(:compile)[:source],
+         {:ok, text} <- File.read(source) do
+      :crypto.hash(:sha256, text)
+    else
+      _ -> nil
     end
   end
 end

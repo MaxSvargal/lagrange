@@ -16,6 +16,13 @@
   Caught-by: packages/gatehouse/test/gatehouse/step_key_test.exs -- "a failure and a full run record nothing"
   Fault-injection: packages/gatehouse/lib/gatehouse/step_key.ex -- keys/3 left `.gatehouse.exs` and the `tests:` globals out of the matched files
   Caught-by: packages/gatehouse/test/gatehouse/gates_since_test.exs -- "a changed test global or .gatehouse.exs runs every step whole"
+- [x] 1.3 (found by task 3.1, design D1 decision of 2026-11-17) Write a second `testing/FR-1186/S1` test first in `packages/gatehouse/test/gatehouse/step_key_test.exs`, a check that holds `__DIR__` compiled from the same source in each of two worktrees; red while the build is each module's md5. Then key a module by the content of its source file, with the Elixir and OTP versions, and by its md5 when it has no readable source. Verify S1 to S4 and `testing/FR-1187/S1`. Oracle: the md5 build fails the new test's reuse; a build blind to the source's content fails its rerun after an edit.
+  Fault-injection: packages/gatehouse/lib/gatehouse/step_key.ex -- code/1 returned the module's md5 only
+  Caught-by: packages/gatehouse/test/gatehouse/step_key_test.exs -- "a check compiled in each worktree from the same source keeps its key"
+  Fault-injection: packages/gatehouse/lib/gatehouse/step_key.ex -- source/1 hashed the source file's path, not its content
+  Caught-by: packages/gatehouse/test/gatehouse/step_key_test.exs -- "a check compiled in each worktree from the same source keeps its key"
+  Fault-injection: packages/gatehouse/lib/gatehouse/step_key.ex -- source/1 hashed a constant in place of the content
+  Caught-by: packages/gatehouse/test/gatehouse/step_key_test.exs -- "a check compiled in each worktree from the same source keeps its key" (the rerun after the edit, line 123)
 
 ## 2. Key misses
 
