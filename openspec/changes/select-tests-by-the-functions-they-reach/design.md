@@ -422,6 +422,11 @@ empty test file) would list the modules whose functions run, and each one
 outside the closure would be a hole. Task 4.3 is scoped to the test files'
 own reach and does not answer it.
 
+Task 4.2, 2026-11-17: task 2.1 of
+`fix-three-load-and-selection-holes-found-on-1109` has not landed (it is
+open on `server/main` at the lane's fetch), so its `CredentialsTest`
+case is not replayed here; the case is left to that change.
+
 ## Risks
 
 - A dependency the parser does not see: a module name built from a
