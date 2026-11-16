@@ -151,7 +151,7 @@ exit 0
       {_, 0} = converge(dir)
 
       for line <- File.read!(tmpfiles(dir)) |> String.split("\n", trim: true),
-          not String.starts_with?(line, "#") do
+          not String.starts_with?(line, "#") and hd(String.split(line)) in ["e", "d"] do
         [_type, _path, _mode, _user, _group, age] = String.split(line)
         assert {days, "d"} = Integer.parse(age)
         assert days >= 1, line
@@ -165,6 +165,51 @@ exit 0
       assert verify =~ "systemd-tmpfiles --clean"
       assert verify =~ "/tmp/gl-old"
       assert verify =~ "/tmp/gl-new"
+    end
+  end
+
+  describe "deployment/FR-357/S5 (SCR-003)" do
+    defp rules(dir),
+      do:
+        File.read!(tmpfiles(dir))
+        |> String.split("\n", trim: true)
+        |> Enum.reject(&String.starts_with?(&1, "#"))
+
+    @tag scenario: "deployment/FR-357/S5"
+    test "all of /tmp is aged 3 days, with the entries other services own kept", %{tmp_dir: dir} do
+      {_, 0} = converge(dir)
+      rules = rules(dir)
+
+      assert "d /tmp 1777 root root 3d" in rules
+
+      for kept <-
+            ~w(systemd-private-* tmux-* ssh-* snap-private-tmp .X11-unix .ICE-unix .font-unix .XIM-unix .Test-unix),
+          do: assert("x /tmp/#{kept}" in rules, kept)
+
+      assert "e /tmp/gl-* - - - 1d" in rules
+    end
+
+    @tag scenario: "deployment/FR-357/S5"
+    test "the age is the variable's value and an empty one turns the rule off", %{tmp_dir: dir} do
+      {_, 0} = converge(dir, %{"loop_host_tmp_age" => "5d"})
+      assert "d /tmp 1777 root root 5d" in rules(dir)
+
+      {_, 0} = converge(dir, %{"loop_host_tmp_age" => ""})
+      refute Enum.any?(rules(dir), &String.starts_with?(&1, "d /tmp "))
+      assert "e /tmp/gl-* - - - 1d" in rules(dir)
+    end
+
+    @tag scenario: "deployment/FR-357/S5"
+    test "the Molecule scenario cleans an old, a fresh and a private directory under /tmp" do
+      verify = File.read!(@verify)
+
+      for part <- [
+            "deployment/FR-357/S5",
+            "/tmp/dev2-build-x",
+            "/tmp/dev2-build-y",
+            "/tmp/systemd-private-x"
+          ],
+          do: assert(verify =~ part)
     end
   end
 

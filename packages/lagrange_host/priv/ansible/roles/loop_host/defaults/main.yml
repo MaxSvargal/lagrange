@@ -160,3 +160,7 @@ lagrange_loop_journald_dropin: /etc/systemd/journald.conf.d/90-loop-host.conf
 lagrange_loop_scratch_file_owner: root
 lagrange_loop_scratch_checkout_owner: "{{ lagrange_loop_owner.name }}"
 loop_host_journal_max: 500M
+# The age of the rule over all of /tmp, of any owner (SCR-003); empty turns the rule off. The entries kept are other services' own.
+loop_host_tmp_age: 3d
+lagrange_loop_scratch_tmp_age: "{{ loop_host_tmp_age }}"
+lagrange_loop_scratch_tmp_keep: [/tmp/systemd-private-*, /tmp/tmux-*, /tmp/ssh-*, /tmp/snap-private-tmp, /tmp/.X11-unix, /tmp/.ICE-unix, /tmp/.font-unix, /tmp/.XIM-unix, /tmp/.Test-unix]

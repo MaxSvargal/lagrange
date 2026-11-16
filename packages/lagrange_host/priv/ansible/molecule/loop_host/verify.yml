@@ -607,3 +607,31 @@
         executable: /bin/bash
         cmd: test ! -e /tmp/gl-owned-dev1 && test ! -e /tmp/gl-owned-dev2
       changed_when: false
+
+    # deployment/FR-357/S5 (SCR-003) : an entry of /tmp under any name is aged, the entries other services own are kept
+    - name: An old and a fresh build directory and an old private directory under /tmp
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          rm -rf /tmp/dev2-build-x /tmp/dev2-build-y /tmp/systemd-private-x
+          mkdir -p /tmp/dev2-build-x/obj /tmp/dev2-build-y/obj /tmp/systemd-private-x/obj
+          touch /tmp/dev2-build-x/obj/f /tmp/dev2-build-y/obj/f /tmp/systemd-private-x/obj/f
+          touch -d '4 days ago' /tmp/dev2-build-x/obj/f /tmp/dev2-build-x/obj /tmp/dev2-build-x \
+            /tmp/systemd-private-x/obj/f /tmp/systemd-private-x/obj /tmp/systemd-private-x
+      changed_when: true
+
+    - name: The tmpfiles clean runs
+      ansible.builtin.command: systemd-tmpfiles --clean
+      changed_when: true
+
+    - name: The old build directory is gone, the fresh one and the private directory stay
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          test ! -e /tmp/dev2-build-x
+          test -e /tmp/dev2-build-y/obj/f
+          test -e /tmp/systemd-private-x/obj/f
+          rm -rf /tmp/dev2-build-y /tmp/systemd-private-x
+      changed_when: true
