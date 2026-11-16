@@ -39,6 +39,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop limits [--turns N|none [--rev R]] # the most loops that run at once
       mix lagrange.loop gc [--dry-run]            # removes what ended runs left behind
       mix lagrange.loop react                     # acts on the host's new verdict rows, then checks for an idle red
+      mix lagrange.loop steward --check  # exit 0 when the steward is not held, 1 when held (prints who and why), 255 when the holds cannot be read; the unit's ExecCondition
       mix lagrange.loop steward [--dry-run] [--policy PATH] [--log PATH]  # one pass of the steward over its policy file; --dry-run records what it would do and runs nothing
       mix lagrange.loop gc --rehearsals [--dry-run]  # removes the rows rehearsals left in the database
       mix lagrange.loop claim CHANGE              # keeps the loop off CHANGE for this branch
@@ -199,6 +200,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     staging = opts[:staging] == true
     unprioritized = opts[:unprioritized] == true
     steward = opts[:steward] == true
+    check = opts[:check] == true
     stream = opts[:stream]
     stale = opts[:stale] == true
     change = opts[:change]
@@ -311,6 +313,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       ["react"] ->
         with_repo(fn -> react() end)
+
+      ["steward"] when check ->
+        steward_check()
 
       ["steward"] ->
         with_repo(fn -> steward(opts) end)
@@ -771,6 +776,35 @@ defmodule Mix.Tasks.Lagrange.Loop do
   defp resume_steward(opts) do
     {:ok, n} = Lagrange.Loop.Steward.Pause.resume(File.cwd!(), by(opts))
     Mix.shell().info("lifted #{n} steward hold(s)")
+  end
+
+  # `coding-loop/FR-517`, design D4: 0 free to start, 1 held (systemd skips the unit),
+  # 255 when the holds cannot be read (systemd fails the unit).
+  defp steward_check do
+    code =
+      try do
+        with_repo(fn ->
+          case Lagrange.Loop.Steward.Pause.held(File.cwd!()) do
+            nil ->
+              0
+
+            text ->
+              Mix.shell().info(text)
+              1
+          end
+        end)
+      rescue
+        error -> unreadable(Exception.message(error))
+      catch
+        :exit, reason -> unreadable(inspect(reason))
+      end
+
+    if code != 0, do: exit({:shutdown, code})
+  end
+
+  defp unreadable(why) do
+    Mix.shell().error("the steward's holds cannot be read: " <> why)
+    255
   end
 
   defp steward(opts) do

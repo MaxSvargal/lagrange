@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-516/S1
+    test: test/lagrange/loop/steward_pause_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-516/S2
+    test: test/lagrange/loop/steward_pause_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-517/S1
+    test: test/loop_host_steward_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-517/S2
+    test: test/lagrange/loop/steward_pause_test.exs
+    app: lagrange_loop

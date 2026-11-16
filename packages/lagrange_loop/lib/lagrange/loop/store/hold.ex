@@ -20,7 +20,7 @@ defmodule Lagrange.Loop.Store.Hold do
 
     create :place do
       description("Places a hold on a target.")
-      accept([:repo_root, :target, :reason, :by, :lifts])
+      accept([:repo_root, :repo, :target, :reason, :by, :lifts])
     end
 
     update :lift do
@@ -39,6 +39,7 @@ defmodule Lagrange.Loop.Store.Hold do
   attributes do
     uuid_primary_key(:id)
     attribute(:repo_root, :string, public?: true)
+    attribute(:repo, :string, public?: true)
     attribute(:target, :string, allow_nil?: false, public?: true)
     attribute(:reason, :string, allow_nil?: false, public?: true)
     attribute(:by, :string, allow_nil?: false, public?: true)

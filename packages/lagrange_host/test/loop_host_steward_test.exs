@@ -103,6 +103,18 @@ exit 0
     path
   end
 
+  @tag scenario: "coding-loop/FR-517/S1"
+  test "the steward's unit runs the check before its start, once", %{tmp_dir: dir} do
+    {out, 0} = converge(dir, %{"LAGRANGE_MIRROR" => "/srv/git/lagrange.git"})
+    unit = files(dir)["units/lagrange-steward.service"]
+
+    assert [condition] = Regex.scan(~r/^ExecCondition=.*$/m, unit) |> List.flatten(), out
+    assert condition =~ "mix lagrange.loop steward --check"
+    assert {at, _} = :binary.match(unit, "ExecCondition=")
+    assert {start, _} = :binary.match(unit, "ExecStart=")
+    assert at < start
+  end
+
   @tag scenario: "coding-loop/FR-366/S2"
   test "the steward's environment and files name no production host or key", %{tmp_dir: dir} do
     {out, 0} = converge(dir, %{"LAGRANGE_MIRROR" => "/srv/git/lagrange.git"})
