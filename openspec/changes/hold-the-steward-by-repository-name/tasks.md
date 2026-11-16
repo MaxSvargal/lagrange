@@ -11,7 +11,10 @@
 
 ## 2. The unit's start condition
 
-- [ ] 2.1 After 1.1, write `coding-loop/FR-517/S2` first in `packages/lagrange_loop/test/lagrange/loop/steward_pause_test.exs` over the check command's exit status and output, and `coding-loop/FR-517/S1` in `packages/lagrange_host/test/loop_host_steward_test.exs` over the rendered unit; both red on the base, where no check exists and the unit has no `ExecCondition`. Then add `mix lagrange.loop steward --check` (design D4) and the `ExecCondition` line in `packages/lagrange_host/priv/ansible/roles/loop_host/templates/lagrange-steward.service.j2`. Verify both. Oracle: a check that exits 1 on any error hides an unreachable database as a pause; S2 must also grade 255 for it.
+- [x] 2.1 After 1.1, write `coding-loop/FR-517/S2` first in `packages/lagrange_loop/test/lagrange/loop/steward_pause_test.exs` over the check command's exit status and output, and `coding-loop/FR-517/S1` in `packages/lagrange_host/test/loop_host_steward_test.exs` over the rendered unit; both red on the base, where no check exists and the unit has no `ExecCondition`. Then add `mix lagrange.loop steward --check` (design D4) and the `ExecCondition` line in `packages/lagrange_host/priv/ansible/roles/loop_host/templates/lagrange-steward.service.j2`. Verify both. Oracle: a check that exits 1 on any error hides an unreachable database as a pause; S2 must also grade 255 for it.
+  Verify: S2 (`steward_pause_test.exs`, 4 tests) and S1 (`loop_host_steward_test.exs --include local_play`, 9 tests) pass.
+  Fault-injection: the check exiting 1 on any error, an unreachable database included.
+  Caught-by: `steward_pause_test.exs` "the check exits 1 and names who paused while held, 0 once resumed, 255 when it cannot read".
 
 ## 3. The slot-node start wait
 

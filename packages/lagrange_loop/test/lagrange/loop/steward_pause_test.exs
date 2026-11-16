@@ -85,4 +85,50 @@ defmodule Lagrange.Loop.StewardPauseTest do
     assert [_] = Enum.filter(Inbox.items(ctx.root), &(&1.kind == "steward"))
     assert [_] = Enum.filter(Inbox.items(other), &(&1.kind == "steward"))
   end
+
+  defp check!(root) do
+    File.cd!(root, fn ->
+      parent = self()
+
+      err =
+        ExUnit.CaptureIO.capture_io(:stderr, fn ->
+          out =
+            ExUnit.CaptureIO.capture_io(fn ->
+              status =
+                try do
+                  Mix.Tasks.Lagrange.Loop.run(["steward", "--check"])
+                  0
+                catch
+                  :exit, {:shutdown, code} -> code
+                end
+
+              send(parent, {:status, status})
+            end)
+
+          send(parent, {:out, out})
+        end)
+
+      assert_received {:status, status}
+      assert_received {:out, out}
+      {status, out, err}
+    end)
+  end
+
+  @tag scenario: "coding-loop/FR-517/S2"
+  test "the check exits 1 and names who paused while held, 0 once resumed, 255 when it cannot read",
+       ctx do
+    assert {0, "", ""} = check!(ctx.clone)
+
+    loop!(ctx.lane, ["pause", "--steward", "--by", "person", "--reason", "looking"])
+    assert {1, out, _} = check!(ctx.clone)
+    assert out =~ "paused by person: looking"
+
+    loop!(ctx.root, ["resume", "--steward"])
+    assert {0, "", ""} = check!(ctx.clone)
+
+    # An unreadable hold table is a failed unit, not a silent skip.
+    Ecto.Adapters.SQL.query!(Lagrange.Loop.Repo, "ALTER TABLE holds RENAME TO holds_gone")
+    assert {255, _, err} = check!(ctx.clone)
+    assert err =~ "cannot be read"
+  end
 end
