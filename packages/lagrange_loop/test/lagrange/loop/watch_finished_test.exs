@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-269 the watch starts a finished change again once per base commit, and a critical one waits on a person
 defmodule Lagrange.Loop.WatchFinishedTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Inbox, Watch}
 

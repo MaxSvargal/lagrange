@@ -42,7 +42,9 @@ defmodule Lagrange.Loop.LoopHealthTest do
 
     decision = tick(root)
 
-    assert decision.start == [["b"]]
+    # `a` starts again to be archived: its only code loop ran at no commit of this
+    # base (`coding-loop/FR-269/S4`); `b` starts beside it on the met dependency.
+    assert decision.start == [["a"], ["b"]]
     refute List.keymember?(decision.waiting, "a", 0)
     refute List.keymember?(decision.waiting, "b", 0)
     refute Map.has_key?(waits(root), "b")
