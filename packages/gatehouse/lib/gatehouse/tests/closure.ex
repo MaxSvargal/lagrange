@@ -306,17 +306,24 @@ defmodule Gatehouse.Tests.Closure do
   def keys_in(%Graph{mode: :node} = graph, tests, keep) do
     {tree, walked} = Enum.split_with(tests, &(&1 in graph.tree))
     entries = node_entries(graph.reach)
+    slim = for_keys(graph)
 
     walked
     |> Enum.chunk_every(chunk(walked))
-    |> Task.async_stream(&node_keys(graph, entries, &1, keep), timeout: :infinity)
+    |> Task.async_stream(&node_keys(slim, entries, &1, keep), timeout: :infinity)
     |> Enum.flat_map(fn {:ok, keys} -> keys end)
     |> Map.new()
-    |> Map.merge(file_keys(graph, Enum.map(tree, &{&1, nil}), keep))
+    |> Map.merge(file_keys(slim, Enum.map(tree, &{&1, nil}), keep))
   end
 
   def keys_in(%Graph{} = graph, tests, keep),
-    do: file_keys(graph, Enum.map(tests, &{&1, nil}), keep)
+    do: file_keys(for_keys(graph), Enum.map(tests, &{&1, nil}), keep)
+
+  # What a key task reads. Each task gets a copy of the graph it is given,
+  # and the parsed sources and name tables, which no key reads, made that
+  # copy seconds long and a copy of the graph per scheduler.
+  defp for_keys(%Graph{reach: reach} = graph),
+    do: %Graph{graph | names: %{}, defs: %{}, reach: reach && %Reach{edges: reach.edges}}
 
   defp chunk(tests), do: max(div(length(tests), System.schedulers_online()), 1)
 

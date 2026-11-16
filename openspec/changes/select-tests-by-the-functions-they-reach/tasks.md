@@ -28,7 +28,7 @@
 - [ ] 1.3 Compute every closure per strongly connected component with bit sets over files, memoized. Done when, on one host and one load, building the graph and every closure takes at most 1.5 times `Closure.build/1`, recorded in design.md Decision 7 as `MEASURED <date>` with the host and load. Needs a quiet machine.
   {no-behavior: a performance measurement; the result is graded by 1.1}
   Note: deferred on 2026-11-16 by the orchestrator: the measurement needs a faster node build and a quiet host (load average 13 to 27 on the developer Mac that day); `Reach.files_from/2` already closes each component once with a bit set, and the timing waits.
-  Note: 2026-11-17, partial: each node's key entry is built once for all tests (node keys 41.3 s to 12.8 to 18.6 s, the keys unchanged); the 1.5 times bound measured 0.85 to 1.77 at load average 40 to 52 (design.md Decision 7), so the task stays open for a quiet host.
+  Note: 2026-11-17, partial: each node's key entry is built once for all tests (node keys 41.3 s to 12.8 to 18.6 s), and each key task gets the graph without its parsed sources (7.6 to 9.0 s), the keys unchanged; the 1.5 times bound measured 0.85 to 1.77 at load average 40 to 52 (design.md Decision 7), so the task stays open for a quiet host.
 
 ## 2. The key and the selection (`testing/FR-1297`, `testing/FR-001`, `testing/FR-002`, `testing/FR-003`)
 

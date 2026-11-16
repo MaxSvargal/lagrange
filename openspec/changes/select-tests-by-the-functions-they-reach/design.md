@@ -252,8 +252,11 @@ build. The load moved more than the method did, so task 1.3 stays open
 for a quiet host. The node keys, which `mix gatehouse.affected` computes
 on every run, took 41.3 s before each node's key entry was built once
 for all tests rather than once per test that reaches it, and 18.6, 13.9
-and 12.8 s after, against 1.1 to 1.4 s for the module keys. The keys are
-byte for byte the same (228 sampled tests on `baf90dae`).
+and 12.8 s after, against 1.1 to 1.4 s for the module keys. Handing each
+key task the graph without its parsed sources (76 MB of 130 MB, copied
+into each of 14 tasks) brought them to 7.6, 9.0 and 8.1 s at load
+average 53 to 109 (MEASURED 2026-11-17). The keys are byte for byte the
+same (228 sampled tests on `baf90dae`).
 
 ### Decision 8. The targets
 
