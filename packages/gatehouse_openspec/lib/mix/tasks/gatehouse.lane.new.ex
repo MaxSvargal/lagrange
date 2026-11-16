@@ -11,21 +11,27 @@ defmodule Mix.Tasks.Gatehouse.Lane.New do
   once-per-lock preparation and installs the githooks, then prints the path
   (`testing/FR-1109`). It refuses an existing branch or directory. With
   `--change`, it first claims CHANGE for `lane/NAME` (`coding-loop/FR-241`).
-  `--branch` names the branch in place of `lane/NAME`.
+  `--branch` names the branch in place of `lane/NAME`. `--kit PATH` names the
+  kit checkout the lane builds against: its absolute path goes to
+  `lagrange-path` in the worktree's own git directory, the `LAGRANGE_PATH`
+  the plugin's hooks give this lane's gates and sessions; a PATH that is
+  not a directory creates nothing (`verification/FR-1300`).
 
-      mix gatehouse.lane.new NAME [--base REF] [--dir PATH] [--branch BRANCH] [--change CHANGE]
+      mix gatehouse.lane.new NAME [--base REF] [--dir PATH] [--branch BRANCH] [--change CHANGE] [--kit PATH]
   """
   use Mix.Task
 
   @usage "usage: mix gatehouse.lane.new NAME [--base REF] [--dir PATH] " <>
-           "[--branch BRANCH] [--change CHANGE]"
+           "[--branch BRANCH] [--change CHANGE] [--kit PATH]"
 
   @impl Mix.Task
   def run(argv) do
-    {opts, args, _} =
+    {opts, args, invalid} =
       OptionParser.parse(argv,
-        strict: [base: :string, dir: :string, branch: :string, change: :string]
+        strict: [base: :string, dir: :string, branch: :string, change: :string, kit: :string]
       )
+
+    for {option, _} <- invalid, do: Mix.raise("unknown option #{option}; " <> @usage)
 
     name =
       case args do

@@ -8,7 +8,10 @@
   Verified: the plugin tests in `packages/gatehouse_openspec` (kit path, session start, commit dir, scoped tests, format on edit, `test/claude_plugin/`), 89 passed; S1 to S3 and the edit-hook test red before the change. The helper is `kit_export` (with `kit_file` and `kit_path`) rather than `kit_env`: each script calls it inside the subshell that runs `mix`.
   Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/scripts/gate-lib.sh -- `kit_file` read the common git directory, shared by every worktree, instead of the checkout's own
   Caught-by: packages/gatehouse_openspec/test/claude_plugin_kit_path_test.exs -- "verification/FR-1300/S1 each checkout runs its gate with its own kit"
-- [ ] 1.3 Write `verification/FR-1300/S4` and `S5` first in `packages/gatehouse_openspec/test/lane_new_test.exs`; both are red on `main`, where `--kit` is an unknown option. Then add `--kit` to `mix gatehouse.lane.new` and `Gatehouse.OpenSpec.LaneNew` by design D5. Verify S4, S5 and `testing/FR-1109`. Oracle: writing the file to the common git directory passes S4's first clause and fails its second, so S4 reads the main checkout's git directory too.
+- [x] 1.3 Write `verification/FR-1300/S4` and `S5` first in `packages/gatehouse_openspec/test/lane_new_test.exs`; both are red on `main`, where `--kit` is an unknown option. Then add `--kit` to `mix gatehouse.lane.new` and `Gatehouse.OpenSpec.LaneNew` by design D5. Verify S4, S5 and `testing/FR-1109`. Oracle: writing the file to the common git directory passes S4's first clause and fails its second, so S4 reads the main checkout's git directory too.
+  Verified: `mix test test/lane_new_test.exs` in `packages/gatehouse_openspec`, 16 passed; S4, S5 and the task test red before the change. On `main` the task dropped an unknown option without a word, so `--kitt` created a lane with no kit; it now refuses one, and the task test calls it with a name the lane check refuses, so a broken option never creates a lane in this repository.
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/lane_new.ex -- `write_kit` wrote to the common git directory, shared by every worktree, instead of the lane's own
+  Caught-by: packages/gatehouse_openspec/test/lane_new_test.exs -- "verification/FR-1300/S4 a lane is created on a kit checkout"
 
 ## 2. Links
 

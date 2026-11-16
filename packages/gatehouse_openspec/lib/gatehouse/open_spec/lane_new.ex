@@ -13,7 +13,10 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   worktree is not added. A base on a remote (`REMOTE/BRANCH`) is fetched
   first and the lane starts at the fetched tip; any other base must be a
   commit some remote holds, and `local` starts the lane at the invoking
-  checkout's HEAD.
+  checkout's HEAD. With a kit, refuses a path that is not a directory before
+  anything else, and writes its absolute path to `lagrange-path` in the
+  worktree's own git directory before the preparation, which then runs
+  with it as `LAGRANGE_PATH` (`verification/FR-1300`).
   """
 
   alias Gatehouse.OpenSpec.IdClaims
@@ -34,7 +37,8 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   `:base` (default the upstream of the base branch, else the base branch;
   `local` for this checkout's HEAD), `:dir` (default `default_dir/2`),
   `:branch` (default `lane/NAME`), `:env` (extra environment for the
-  preparation) and `:change` (the change the lane claims).
+  preparation), `:change` (the change the lane claims) and `:kit` (the kit
+  checkout, expanded against the current directory).
   """
   @spec create(Path.t(), String.t(), keyword()) :: {:ok, Path.t()} | {:error, String.t()}
   def create(root, name, opts \\ []) do
@@ -42,11 +46,15 @@ defmodule Gatehouse.OpenSpec.LaneNew do
     dir = Path.expand(opts[:dir] || default_dir(root, name))
     base = opts[:base] || default_base(root)
 
-    with :ok <- check_name(name),
+    kit = opts[:kit] && Path.expand(opts[:kit])
+
+    with :ok <- check_kit(kit),
+         :ok <- check_name(name),
          :ok <- check_free(root, branch, dir),
          :ok <- claim(root, branch, opts[:change]),
          :ok <- root |> start(branch, dir, base) |> unclaim(root, opts[:change]),
          :ok <- clone_in(root, dir),
+         :ok <- write_kit(dir, kit),
          :ok <- node_modules(root, dir, opts[:env] || []) do
       prepare(dir, opts[:env] || [])
     end
@@ -59,6 +67,21 @@ defmodule Gatehouse.OpenSpec.LaneNew do
       {out, 0} -> String.trim(out)
       _ -> base
     end
+  end
+
+  defp check_kit(nil), do: :ok
+
+  defp check_kit(kit) do
+    if File.dir?(kit),
+      do: :ok,
+      else: {:error, "--kit #{kit} is not a directory; nothing created"}
+  end
+
+  defp write_kit(_dir, nil), do: :ok
+
+  defp write_kit(dir, kit) do
+    {git_dir, 0} = git(dir, ["rev-parse", "--path-format=absolute", "--git-dir"])
+    File.write!(Path.join(String.trim(git_dir), "lagrange-path"), kit <> "\n")
   end
 
   defp check_name(name) do

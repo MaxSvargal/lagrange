@@ -275,4 +275,60 @@ defmodule Gatehouse.OpenSpec.LaneNewTest do
     assert {:ok, path} = LaneNew.create(ctx.main, "two", base: "local", dir: two, env: ctx.env)
     assert head(path) == head(ctx.main)
   end
+
+  defp git_dir(dir) do
+    {out, 0} = System.cmd("git", ["-C", dir, "rev-parse", "--path-format=absolute", "--git-dir"])
+    String.trim(out)
+  end
+
+  @tag scenario: "verification/FR-1300/S4"
+  test "verification/FR-1300/S4 a lane is created on a kit checkout", ctx do
+    kit = Path.join(ctx.tmp_dir, "kit")
+    File.mkdir_p!(kit)
+    relative = Path.join(ctx.main, "../kit")
+
+    assert {:ok, path} =
+             LaneNew.create(ctx.main, "one",
+               base: "main",
+               dir: ctx.wt,
+               env: ctx.env,
+               kit: relative
+             )
+
+    assert File.read!(Path.join(git_dir(path), "lagrange-path")) == kit <> "\n"
+    refute File.exists?(Path.join(git_dir(ctx.main), "lagrange-path"))
+    assert {"", 0} = System.cmd("git", ["-C", path, "status", "--porcelain"])
+  end
+
+  @tag scenario: "verification/FR-1300/S5"
+  test "verification/FR-1300/S5 a missing kit refuses the lane", ctx do
+    missing = Path.join(ctx.tmp_dir, "no/such/dir")
+
+    assert {:error, msg} =
+             LaneNew.create(ctx.main, "one",
+               base: "main",
+               dir: ctx.wt,
+               env: ctx.env,
+               kit: missing
+             )
+
+    assert msg =~ missing
+    refute File.exists?(ctx.wt)
+    assert {"", 0} = System.cmd("git", ["-C", ctx.main, "branch", "--list", "lane/one"])
+    refute File.exists?(ctx.log)
+  end
+
+  # The task runs on this repository's root, so each call carries a name
+  # the lane check refuses: a broken option can never create a lane here.
+  test "the task passes --kit through and refuses an unknown option", ctx do
+    missing = Path.join(ctx.tmp_dir, "no/such/dir")
+
+    assert_raise Mix.Error, ~r/unknown option --kitt/, fn ->
+      Mix.Tasks.Gatehouse.Lane.New.run(["not a name", "--kitt", missing])
+    end
+
+    assert_raise Mix.Error, ~r/#{Regex.escape(missing)}/, fn ->
+      Mix.Tasks.Gatehouse.Lane.New.run(["not a name", "--kit", missing])
+    end
+  end
 end
