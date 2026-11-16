@@ -127,6 +127,7 @@ defmodule Gatehouse.Tests.ItemFloorTest do
     @impl true
     def cases, do: 2
 
+    @impl true
     def partitions, do: 2
   end
 

@@ -8,13 +8,12 @@ defmodule Gatehouse.Tests.Settings do
   one a test holds wins), when a test is flaky (`flake:`), the project's
   tier file (`tiers:`), the idle cores the lane pool keeps free
   (`headroom:`, `testing/FR-1242`) and a step's targets (`targets:`).
-  `offload_wait:` (seconds, 60) is how long a plain `mix precommit` waits
-  for a local gate slot before it asks the loop host
-  (`Gatehouse.GateSlot.Offload`, `testing/FR-1247`).
-  `item_floor:` (`[files: 4, seconds: 20]`) is the smallest item a step's
-  cut makes, and its seconds the smallest lane prediction a directory's
-  ratio counts (`testing/FR-1303`, `testing/FR-1304`). `admission_window:`
-  (samples, 5) is how many 1-second idle readings the lane pool averages
+  `offload_wait:` (seconds, 60) is how long a plain `mix precommit` waits for
+  a local gate slot before it asks the loop host (`Gatehouse.GateSlot.Offload`,
+  `testing/FR-1247`). `item_floor:` (`[files: 4, seconds: 20]`) is the smallest
+  item a step's cut makes, its seconds the smallest lane prediction a
+  directory's ratio counts (`testing/FR-1303`, `testing/FR-1304`);
+  `admission_window:` (5) is how many idle readings the lane pool averages
   (`testing/FR-1305`). Neither changes a test's key.
   """
 
