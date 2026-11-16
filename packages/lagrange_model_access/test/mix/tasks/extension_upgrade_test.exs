@@ -87,7 +87,7 @@ defmodule Mix.Tasks.ExtensionUpgradeTest do
 
   # guards: the upgrade of a test project read the directory its suite runs in, where
   # other suites' partitions write and remove tmp files, and failed on a file gone mid-read
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag subject: "Lagrange.Product.Upgrade.run/4/test-project-reads-no-suite-directory"
   test "the upgrade of a test project reads none of the directory its suite runs in",
        %{tmp_dir: dir} do

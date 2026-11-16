@@ -7,7 +7,7 @@ defmodule Gatehouse.RawFileTest do
   use ExUnit.Case, async: false
   # guards: a whole-tree walk through the node's single file server made every other
   # test's file call wait behind it; the walks read in the caller instead
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   alias Gatehouse.RawFile
 
