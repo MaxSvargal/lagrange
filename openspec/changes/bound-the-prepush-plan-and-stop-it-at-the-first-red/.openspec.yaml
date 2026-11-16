@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-16
+status: draft
+level: process
+depends_on: [speed-up-the-dev-loop, spend-a-gates-wall-time-on-its-idle-cores, slim-the-docker-tier, spend-the-prepush-on-what-changed, report-every-failure-in-one-run]
+blast_radius: coupled
+stream: gates
+origin: agent
