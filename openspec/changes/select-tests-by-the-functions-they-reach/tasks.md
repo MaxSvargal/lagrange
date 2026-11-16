@@ -28,6 +28,9 @@
 - [ ] 1.3 Compute every closure per strongly connected component with bit sets over files, memoized. Done when, on one host and one load, building the graph and every closure takes at most 1.5 times `Closure.build/1`, recorded in design.md Decision 7 as `MEASURED <date>` with the host and load. Needs a quiet machine.
   {no-behavior: a performance measurement; the result is graded by 1.1}
   Note: deferred on 2026-11-16 by the orchestrator: the measurement needs a faster node build and a quiet host (load average 13 to 27 on the developer Mac that day); `Reach.files_from/2` already closes each component once with a bit set, and the timing waits.
+  Note: 2026-11-17, partial: each node's key entry is built once for all tests (node keys 41.3 s to 12.8 to 18.6 s), and each key task gets the graph without its parsed sources (7.6 to 9.0 s), the keys unchanged; the 1.5 times bound measured 0.85 to 1.77 at load average 40 to 52 (design.md Decision 7), so the task stays open for a quiet host.
+- [ ] 1.4 Write `testing/FR-1296/S13` first in `packages/gatehouse/test/gatehouse/tests/reach_test.exs` (SCR-004): an app whose `mix.exs` names a path dependency `only: [:dev, :test], runtime: false`, and a test that calls none of its functions. Done when `reach_test.exs` grades S13 green on the current code. Oracle: a reach that follows a `mix.exs` dependency as code fails S13.
+- [ ] 1.5 Write `testing/FR-1296/S14` first in `packages/gatehouse/test/gatehouse/tests/reach_test.exs` (SCR-005), then read `tests: [inert_uses: [...]]` in `Gatehouse.Tests.Reach`, so a `use` of a named module does not make its module's body reach every node of the module, and name `Boundary` there in `.gatehouse.exs`. Done when `reach_test.exs` grades S14 and S6 green and task 5.1's selection is measured again. Oracle: a reach that ignores the list fails S14; one that drops the `use` edge to the named module fails S14's first clause; S6 (a `use` the list does not name) still passes.
 
 ## 2. The key and the selection (`testing/FR-1297`, `testing/FR-001`, `testing/FR-002`, `testing/FR-003`)
 
@@ -50,7 +53,13 @@
 
 ## 3. The way back and the replay (`testing/FR-1298`)
 
-- [ ] 3.1 Write `testing/FR-1298/S3` and `S4` first in `packages/gatehouse/test/gatehouse/tests/closure_mode_test.exs`, then put the mode into the key and into the closure-miss line of `mix test.lanes --full`. Done when `closure_mode_test.exs` grades both green. Oracle: a key without the mode passes S3 and fails S4 after a mode switch reads a stale pass.
+- [x] 3.1 Write `testing/FR-1298/S3` and `S4` first in `packages/gatehouse/test/gatehouse/tests/closure_mode_test.exs`, then put the mode into the key and into the closure-miss line of `mix test.lanes --full`. Done when `closure_mode_test.exs` grades both green. Oracle: a key without the mode passes S3 and fails S4 after a mode switch reads a stale pass.
+  Note: every node-mode key holds a mode entry; a module key holds none and keeps its value, so landing this re-keys no test under the default. A `closure: :tree` test is keyed over its files in both modes and is the case where the two keys could be equal.
+  Verify: `cd packages/gatehouse && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/tests/closure_mode_test.exs test/gatehouse/tests/node_key_test.exs test/gatehouse/tests/closure_test.exs test/gatehouse/tests/affected_test.exs test/gatehouse/tests/reach_test.exs test/gatehouse/tests/closure_triggers_test.exs` (58 passed)
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/closure.ex -- the file key of a `closure: :tree` test held no mode entry under the node mode
+  Caught-by: packages/gatehouse/test/gatehouse/tests/closure_mode_test.exs:112 -- "a pass recorded under one mode is not read under the other"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/affected.ex -- `miss_lines/1` named the mode `module` whatever the run file held
+  Caught-by: packages/gatehouse/test/gatehouse/tests/closure_mode_test.exs:96 -- "a miss names its mode"
 - [x] 3.2 Write `testing/FR-1298/S1` and `S2` first in `packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs`, then add `mix gatehouse.reach.replay --count N --seed S`. Done when `reach_replay_test.exs` grades both green and each leaves the fixture byte for byte as it was. Oracle: a replay that compares with the node selection's own run passes S1 and fails S2; a replay that restores only on success fails S2's last clause.
   Note: the replay runs `mix test` with no time limit per run, and a test file that also fails without a fault is left out of the misses; a fault that does not compile is reported as skipped, not as a miss.
   Verify: `cd packages/gatehouse && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/tests/reach_replay_test.exs` (2 passed)
@@ -64,12 +73,15 @@
 - [ ] 4.1 With the orchestrator's go-ahead, run `GATEHOUSE_CLOSURE=node mix gatehouse.reach.replay --count 20 --seed 20261116` on the loop host. Record in design.md Decision 9 as `MEASURED <date>` the functions mutated, the tests each failed and selected, and the misses. Done when the run reports no miss. A miss stops the change: widen the rule that missed it, add its scenario, and run again. Needs a heavy run.
   {no-behavior: a measurement; no logic}
   Note: decided by the orchestrator on 2026-11-16 (standing permission 13), the replay first gets a time limit per `mix test` run like `mix gatehouse.mutate`'s (`Gatehouse.Mutation.Runner.mix_test/6`): `--baseline-timeout` (30 minutes) and `--timeout` (ten times the run without a fault, at least 30 seconds). A fault whose run times out runs again over its unselected test files only; when that times out too, the replay names them and exits non-zero. It prints one line per function: the test files run, selected and failed.
+  Note: SCR-005 (accepted 2026-11-17): the replay runs after task 1.5, with `inert_uses: ["Boundary"]` in `.gatehouse.exs`, so a miss it finds counts against the list.
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach_replay.ex -- a timed-out run counted as a pass, with no run of the unselected test files
   Caught-by: packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs:168 -- "a fault that hangs an unselected test fails the replay"
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach_replay.ex -- a timed-out run ran its whole run set again in place of the unselected test files
   Caught-by: packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs:149 -- "a fault that hangs only selected tests is not a miss"
-- [ ] 4.2 When task 2.1 of `fix-three-load-and-selection-holes-found-on-1109` has landed, replay its case under `GATEHOUSE_CLOSURE=node`: the change that should reach `CredentialsTest` selects it. Done when design.md records the result; a miss opens a scenario here and a fix. If that task has not landed by group 5, record that in design.md and tick this task with that line.
+- [x] 4.2 When task 2.1 of `fix-three-load-and-selection-holes-found-on-1109` has landed, replay its case under `GATEHOUSE_CLOSURE=node`: the change that should reach `CredentialsTest` selects it. Done when design.md records the result; a miss opens a scenario here and a fix. If that task has not landed by group 5, record that in design.md and tick this task with that line.
   {no-behavior: a measurement; no logic}
+  Note: 2026-11-17, task 2.1 of `fix-three-load-and-selection-holes-found-on-1109` has not landed (open on `server/main`), recorded in design.md Decision 9.
+  Verify: `git show server/main:openspec/changes/fix-three-load-and-selection-holes-found-on-1109/tasks.md` shows 2.1 unticked; `rg -n "Task 4.2" openspec/changes/select-tests-by-the-functions-they-reach/design.md`
 - [x] 4.3 Repeat the runtime sample of design.md "Options" over 20 test files from at least eight packages: run each alone and list the repository modules it loaded. Done when design.md records, as `MEASURED <date>`, that every loaded module is in that file's node closure. A module outside it is a hole: add its scenario to `testing/FR-1296` through this change and fix the rule.
   {no-behavior: a measurement; no logic}
   Note: sampled on 2026-11-16 (design.md Decision 9): over 20 test files from ten packages, no module a test file loads beyond its helper's is outside its node closure. A second sample (design.md Decision 9, tree `740ffeb91`) repeated it over 20 other files from ten packages with the same result. Scope: the test files' own reach; whether the platform start runs code of the modules it loads by enumeration is a named separate risk in Decision 9.
@@ -78,10 +90,13 @@
 
 - [ ] 5.1 Re-measure on one tree, with the branch's `packages/gatehouse` in a scratch worktree at `baf90dae`: `mix gatehouse.reach --stats` and `mix gatehouse.affected --since aaee19ef --dry-run` in both modes. Record each in design.md Decision 8 as `MEASURED <date>`, and the line in `docs/agents/measurements.md`. Done when the node selection is under 200 tests and the p50 of the own reach is under 150 files (Decision 8). The full closure's p10, p50, p90 and max, with and without the globals, are recorded with no target.
   {no-behavior: a measurement; no logic}
+  Note: measured 2026-11-17 (design.md Decision 8): node 296 of 1612, own reach p50 311, both targets missed; SCR-005 narrows `use Boundary` to 175 and 251. Stays open.
+  Note: SCR-004 and SCR-005 accepted on 2026-11-17 by the owner; task 1.5 builds SCR-005, and 4.1 runs after it.
 - [ ] 5.2 Make `node` the default after 4.1 and 5.1 pass, and keep `GATEHOUSE_CLOSURE=module` as the way back. Done when `closure_mode_test.exs` grades the default as `node` and `mix precommit` passes.
   {no-behavior: a default flip; the logic is tested in groups 1 to 3}
-- [ ] 5.3 Write the lines for `docs/agents/gates.md` and `docs/agents/testing-tiers.md`: what a key covers and `GATEHOUSE_CLOSURE`. Done when `rg -n "GATEHOUSE_CLOSURE" docs/agents` finds them and `mix docs.rules` passes.
+- [x] 5.3 Write the lines for `docs/agents/gates.md` and `docs/agents/testing-tiers.md`: what a key covers and `GATEHOUSE_CLOSURE`. Done when `rg -n "GATEHOUSE_CLOSURE" docs/agents` finds them and `mix docs.rules` passes.
   {no-behavior: documentation}
+  Verify: `rg -n "GATEHOUSE_CLOSURE" docs/agents` finds `gates.md` (what a key covers in each mode) and `testing-tiers.md`; `mix docs.rules` exits 0
 
 ## 6. Land
 

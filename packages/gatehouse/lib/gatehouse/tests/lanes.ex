@@ -662,7 +662,7 @@ defmodule Gatehouse.Tests.Lanes do
           not match?({:passes_alone, _}, statuses[name]),
           do: name
 
-    misses = if selection, do: Affected.misses(selection), else: []
+    misses = if selection, do: Affected.miss_lines(selection), else: []
 
     unrecorded =
       for {{name, log, _task}, lane} <- Enum.zip(runs, lanes),
@@ -672,10 +672,7 @@ defmodule Gatehouse.Tests.Lanes do
 
     left = left_behind(root, lanes, untracked) ++ over_cap(root, rss_cap)
 
-    Enum.each(
-      misses,
-      &Mix.shell().error("  closure miss: #{&1} failed under a key that had passed")
-    )
+    Enum.each(misses, &Mix.shell().error("  " <> &1))
 
     cond do
       failed != [] ->

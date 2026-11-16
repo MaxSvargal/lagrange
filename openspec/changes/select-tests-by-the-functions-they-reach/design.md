@@ -243,6 +243,21 @@ the implementation computes reach per strongly connected component with
 bit sets over files and memoizes it, and task 1.3 holds it to at most 1.5
 times `Closure.build/1` on one host.
 
+On this tree (1674 test files, 14 schedulers, the developer Mac, load
+average 40 to 52, three rounds in alternating order, MEASURED
+2026-11-17), `Closure.build/1` took 9.0, 9.8 and 12.2 s under the module
+mode; under the node mode building the graph took 10.6, 9.9 and 6.1 s and
+every closure 5.3, 6.2 and 4.3 s, so 1.77, 1.64 and 0.85 times the module
+build. The load moved more than the method did, so task 1.3 stays open
+for a quiet host. The node keys, which `mix gatehouse.affected` computes
+on every run, took 41.3 s before each node's key entry was built once
+for all tests rather than once per test that reaches it, and 18.6, 13.9
+and 12.8 s after, against 1.1 to 1.4 s for the module keys. Handing each
+key task the graph without its parsed sources (76 MB of 130 MB, copied
+into each of 14 tasks) brought them to 7.6, 9.0 and 8.1 s at load
+average 53 to 109 (MEASURED 2026-11-17). The keys are byte for byte the
+same (228 sampled tests on `baf90dae`).
+
 ### Decision 8. The targets
 
 The selection target (under 200 for `aaee19ef` to `baf90dae`) is met by
@@ -280,6 +295,26 @@ The acceptance check of task 5.1 is therefore:
   `closure: :tree` is under 150 files;
 - recorded, with no target: the full closure's p10, p50, p90 and max,
   with and without the globals.
+
+Task 5.1, MEASURED 2026-11-17 on the developer Mac, the lane's
+`packages/gatehouse` (`ec7b3e0`) over a scratch worktree at `baf90dae`,
+through the functions behind `mix gatehouse.reach --stats` and
+`mix gatehouse.affected --since aaee19ef --dry-run`:
+
+- the node mode selects 296 of 1612 test files, the module mode 1612;
+- the own reach: p10 3, p50 311, p90 911, max 1785 files over 1593 test
+  files;
+- the full closure: p10 257, p50 1122, p90 1403, max 2009; without the
+  globals p10 26, p50 891, p90 1172, max 1778.
+
+Both targets are missed (296 against 200, 311 against 150), and the
+prototype met them (156, 96). The gap is one rule: a module with a `use`
+is driven, so reaching one of its functions reaches all of it, and 217
+modules open with `use Boundary`, which rewrites none of their
+functions. With that `use` not driving its module (an experiment, not
+committed) the selection is 175 and the own reach p50 251. SCR-005
+proposes the settings list that makes it so; the own reach target stays
+missed after it, so task 5.1 stays open and task 5.2 waits.
 
 ### Decision 9. Soundness evidence
 
@@ -389,6 +424,11 @@ every test of that app and the closure misses it. A call-trace of one start
 empty test file) would list the modules whose functions run, and each one
 outside the closure would be a hole. Task 4.3 is scoped to the test files'
 own reach and does not answer it.
+
+Task 4.2, 2026-11-17: task 2.1 of
+`fix-three-load-and-selection-holes-found-on-1109` has not landed (it is
+open on `server/main` at the lane's fetch), so its `CredentialsTest`
+case is not replayed here; the case is left to that change.
 
 ## Risks
 

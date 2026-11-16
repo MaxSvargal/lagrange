@@ -277,6 +277,7 @@ fun Gatehouse.Tests.Affected.in_dir?/2
 fun Gatehouse.Tests.Affected.lane_files/4
 fun Gatehouse.Tests.Affected.lane_key/2
 fun Gatehouse.Tests.Affected.longest_first/2
+fun Gatehouse.Tests.Affected.miss_lines/1
 fun Gatehouse.Tests.Affected.misses/1
 fun Gatehouse.Tests.Affected.moved/3
 fun Gatehouse.Tests.Affected.moved/4

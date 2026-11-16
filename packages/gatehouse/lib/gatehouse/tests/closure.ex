@@ -305,21 +305,40 @@ defmodule Gatehouse.Tests.Closure do
 
   def keys_in(%Graph{mode: :node} = graph, tests, keep) do
     {tree, walked} = Enum.split_with(tests, &(&1 in graph.tree))
+    entries = node_entries(graph.reach)
+    slim = for_keys(graph)
 
     walked
     |> Enum.chunk_every(chunk(walked))
-    |> Task.async_stream(&node_keys(graph, &1, keep), timeout: :infinity)
+    |> Task.async_stream(&node_keys(slim, entries, &1, keep), timeout: :infinity)
     |> Enum.flat_map(fn {:ok, keys} -> keys end)
     |> Map.new()
-    |> Map.merge(file_keys(graph, Enum.map(tree, &{&1, nil}), keep))
+    |> Map.merge(file_keys(slim, Enum.map(tree, &{&1, nil}), keep))
   end
 
   def keys_in(%Graph{} = graph, tests, keep),
-    do: file_keys(graph, Enum.map(tests, &{&1, nil}), keep)
+    do: file_keys(for_keys(graph), Enum.map(tests, &{&1, nil}), keep)
+
+  # What a key task reads. Each task gets a copy of the graph it is given,
+  # and the parsed sources and name tables, which no key reads, made that
+  # copy seconds long and a copy of the graph per scheduler.
+  defp for_keys(%Graph{reach: reach} = graph),
+    do: %Graph{graph | names: %{}, defs: %{}, reach: reach && %Reach{edges: reach.edges}}
 
   defp chunk(tests), do: max(div(length(tests), System.schedulers_online()), 1)
 
-  defp node_keys(graph, tests, keep) do
+  # Each code node's key entry, built once for every test: building it per
+  # reached node per test was most of the cost of the node keys.
+  defp node_entries(%Reach{scans: scans}) do
+    for {path, %{hashes: hashes}} <- scans, {local, hash} <- hashes, into: %{} do
+      {{path, local}, node_entry(path, local, hash)}
+    end
+  end
+
+  defp node_entry(path, local, hash),
+    do: IO.iodata_to_binary([?n, path, 0, inspect(local), 0, hash, ?\n])
+
+  defp node_keys(graph, entries, tests, keep) do
     parts =
       for test <- tests do
         {code, leaves} =
@@ -346,12 +365,12 @@ defmodule Gatehouse.Tests.Closure do
 
     for {test, code, files} <- parts do
       nodes =
-        Enum.map(code, fn {path, local} ->
-          hash = get_in(graph.reach.scans, [path, :hashes, local]) || "none"
-          [?n, path, 0, inspect(local), 0, hash, ?\n]
+        Enum.map(code, fn {path, local} = node ->
+          Map.get_lazy(entries, node, fn -> node_entry(path, local, "none") end)
         end)
 
-      entries = nodes ++ Enum.map(files, &[?f, &1, 0, Map.fetch!(hashes, &1), ?\n])
+      entries =
+        [mode_entry(:node) | nodes] ++ Enum.map(files, &[?f, &1, 0, Map.fetch!(hashes, &1), ?\n])
 
       {test,
        entries |> Enum.sort() |> then(&:crypto.hash(:sha256, &1)) |> Base.encode16(case: :lower)}
@@ -376,7 +395,7 @@ defmodule Gatehouse.Tests.Closure do
               do: path
 
         hashes = Map.merge(graph.hashes, hash_all(missing, root))
-        Enum.map(closures, fn {test, closure} -> {test, digest(closure, hashes)} end)
+        Enum.map(closures, fn {test, closure} -> {test, digest(closure, hashes, graph.mode)} end)
       end,
       timeout: :infinity
     )
@@ -384,10 +403,16 @@ defmodule Gatehouse.Tests.Closure do
     |> Map.new()
   end
 
-  defp digest(closure, hashes) do
-    closure
-    |> Enum.sort()
-    |> Enum.map(&[&1, 0, Map.fetch!(hashes, &1), ?\n])
+  # The mode is part of every node-mode key, so a pass recorded under one
+  # mode is never read under the other (`testing/FR-1298`). A module key has
+  # no mode entry and keeps the value it had before the node mode existed;
+  # the entry starts with a byte no path holds, so no module key can equal it.
+  defp mode_entry(:node), do: [0, "mode node", ?\n]
+
+  defp digest(closure, hashes, mode) do
+    entries = closure |> Enum.sort() |> Enum.map(&[&1, 0, Map.fetch!(hashes, &1), ?\n])
+
+    if(mode == :node, do: [mode_entry(:node) | entries], else: entries)
     |> then(&:crypto.hash(:sha256, &1))
     |> Base.encode16(case: :lower)
   end

@@ -239,6 +239,17 @@ defmodule Gatehouse.Tests.Affected do
     end
   end
 
+  @doc """
+  The line a full run prints for each closure miss, naming the mode the
+  stale pass was keyed under (`testing/FR-1298`).
+  """
+  def miss_lines(%{run: run} = selection) do
+    mode = run |> File.read!() |> :erlang.binary_to_term() |> Map.get(:mode, :module)
+
+    for file <- misses(selection),
+        do: "closure miss: #{file} failed under a #{mode} key that had passed"
+  end
+
   defp choose(graph, store, opts) do
     case opts[:since] do
       nil ->
@@ -349,6 +360,7 @@ defmodule Gatehouse.Tests.Affected do
         root: graph.root,
         store: store,
         misses: Path.join(dir, "misses"),
+        mode: graph.mode,
         keys: Map.new(keys, fn {test, key} -> {Path.join(graph.root, test), key} end),
         ranks: Map.new(ranks, fn {test, rank} -> {Path.join(graph.root, test), rank} end)
       })
