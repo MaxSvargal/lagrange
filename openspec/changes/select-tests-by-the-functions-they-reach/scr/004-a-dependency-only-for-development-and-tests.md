@@ -1,6 +1,6 @@
 # SCR-004: no scenario holds a dependency only for development and tests out of the selection
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; add `testing/FR-1296/S13`, a change to an app named only as a development and test dependency selects no test that reaches none of its functions.
 
@@ -76,8 +76,8 @@ Capabilities affected: testing
 ## Downstream regeneration required
 
 - [ ] contract.yaml (one scenario line)
-- [ ] specs/testing/spec.md (the scenario above)
-- [ ] tasks.md (a task: write the scenario's test first in `reach_test.exs`; it passes on the current code, and a fault that follows `mix.exs` dependencies as code fails it)
+- [x] specs/testing/spec.md (the scenario above)
+- [x] tasks.md (a task: write the scenario's test first in `reach_test.exs`; it passes on the current code, and a fault that follows `mix.exs` dependencies as code fails it)
 - [ ] tests for `testing/FR-1296/S13`
 
 ## Alternatives considered
@@ -90,6 +90,6 @@ Capabilities affected: testing
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (owner)
+Date: 2026-11-17
+Rationale: The scenario holds the node reach that already keeps a development and test dependency out of the selection, so a later rule cannot put 25 packages back into every selection unseen.

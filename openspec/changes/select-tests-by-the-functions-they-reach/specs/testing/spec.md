@@ -29,8 +29,10 @@ module's body. From a node's code:
   matched files' top-level code and all of their modules.
 
 All of a module SHALL be its body, its docs and its public functions, and
-every node of the module when its body has a `use`, a `@before_compile`
-or a call to `Module`. A file the parser cannot read SHALL reach, and be
+every node of the module when its body has a `use` of a module the
+settings do not name in `tests: [inert_uses: [...]]`, a
+`@before_compile` or a call to `Module`. A `use` of a named module
+SHALL still reach that module's body and its `__using__`. A file the parser cannot read SHALL reach, and be
 reached as, every node of that file. A module defined in two files SHALL
 have its nodes per file.
 
@@ -99,6 +101,16 @@ reach, and of the full closure with and without the globals.
 - **GIVEN** a fixture app whose helper calls `K.boot` and whose single test calls `A.f`, with one global file
 - **WHEN** `mix gatehouse.reach --stats` runs
 - **THEN** the own-reach line counts the test file and `A`'s file only, and the full-closure lines count `K`'s file and the global as well
+
+#### Scenario: a dependency only for development and tests {#testing/FR-1296/S13}
+- **GIVEN** an app `P` whose `mix.exs` names an app `G` as a path dependency with `only: [:dev, :test], runtime: false`, and a test of `P` that calls `P.f`, which calls nothing in `G`
+- **WHEN** a function of `G` changes
+- **THEN** the change selects no test of `P`
+
+#### Scenario: a `use` the settings name as inert {#testing/FR-1296/S14}
+- **GIVEN** a module `A` with `use D`, `D` named in `tests: [inert_uses: ["D"]]`, a private function `p` no public function calls, and `p` calling `B.h`, and a test that calls `A.f`
+- **WHEN** the test's closure is computed
+- **THEN** it holds `D`'s file and not `B`'s file
 
 ### Requirement: `testing/FR-1297` - a key and a selection cover the nodes a test reaches
 

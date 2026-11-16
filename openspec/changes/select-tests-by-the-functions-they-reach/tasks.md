@@ -29,6 +29,8 @@
   {no-behavior: a performance measurement; the result is graded by 1.1}
   Note: deferred on 2026-11-16 by the orchestrator: the measurement needs a faster node build and a quiet host (load average 13 to 27 on the developer Mac that day); `Reach.files_from/2` already closes each component once with a bit set, and the timing waits.
   Note: 2026-11-17, partial: each node's key entry is built once for all tests (node keys 41.3 s to 12.8 to 18.6 s), and each key task gets the graph without its parsed sources (7.6 to 9.0 s), the keys unchanged; the 1.5 times bound measured 0.85 to 1.77 at load average 40 to 52 (design.md Decision 7), so the task stays open for a quiet host.
+- [ ] 1.4 Write `testing/FR-1296/S13` first in `packages/gatehouse/test/gatehouse/tests/reach_test.exs` (SCR-004): an app whose `mix.exs` names a path dependency `only: [:dev, :test], runtime: false`, and a test that calls none of its functions. Done when `reach_test.exs` grades S13 green on the current code. Oracle: a reach that follows a `mix.exs` dependency as code fails S13.
+- [ ] 1.5 Write `testing/FR-1296/S14` first in `packages/gatehouse/test/gatehouse/tests/reach_test.exs` (SCR-005), then read `tests: [inert_uses: [...]]` in `Gatehouse.Tests.Reach`, so a `use` of a named module does not make its module's body reach every node of the module, and name `Boundary` there in `.gatehouse.exs`. Done when `reach_test.exs` grades S14 and S6 green and task 5.1's selection is measured again. Oracle: a reach that ignores the list fails S14; one that drops the `use` edge to the named module fails S14's first clause; S6 (a `use` the list does not name) still passes.
 
 ## 2. The key and the selection (`testing/FR-1297`, `testing/FR-001`, `testing/FR-002`, `testing/FR-003`)
 
@@ -71,6 +73,7 @@
 - [ ] 4.1 With the orchestrator's go-ahead, run `GATEHOUSE_CLOSURE=node mix gatehouse.reach.replay --count 20 --seed 20261116` on the loop host. Record in design.md Decision 9 as `MEASURED <date>` the functions mutated, the tests each failed and selected, and the misses. Done when the run reports no miss. A miss stops the change: widen the rule that missed it, add its scenario, and run again. Needs a heavy run.
   {no-behavior: a measurement; no logic}
   Note: decided by the orchestrator on 2026-11-16 (standing permission 13), the replay first gets a time limit per `mix test` run like `mix gatehouse.mutate`'s (`Gatehouse.Mutation.Runner.mix_test/6`): `--baseline-timeout` (30 minutes) and `--timeout` (ten times the run without a fault, at least 30 seconds). A fault whose run times out runs again over its unselected test files only; when that times out too, the replay names them and exits non-zero. It prints one line per function: the test files run, selected and failed.
+  Note: SCR-005 (accepted 2026-11-17): the replay runs after task 1.5, with `inert_uses: ["Boundary"]` in `.gatehouse.exs`, so a miss it finds counts against the list.
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach_replay.ex -- a timed-out run counted as a pass, with no run of the unselected test files
   Caught-by: packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs:168 -- "a fault that hangs an unselected test fails the replay"
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach_replay.ex -- a timed-out run ran its whole run set again in place of the unselected test files
@@ -87,7 +90,8 @@
 
 - [ ] 5.1 Re-measure on one tree, with the branch's `packages/gatehouse` in a scratch worktree at `baf90dae`: `mix gatehouse.reach --stats` and `mix gatehouse.affected --since aaee19ef --dry-run` in both modes. Record each in design.md Decision 8 as `MEASURED <date>`, and the line in `docs/agents/measurements.md`. Done when the node selection is under 200 tests and the p50 of the own reach is under 150 files (Decision 8). The full closure's p10, p50, p90 and max, with and without the globals, are recorded with no target.
   {no-behavior: a measurement; no logic}
-  Note: measured 2026-11-17 (design.md Decision 8): node 296 of 1612, own reach p50 311, both targets missed; SCR-005 (proposed) narrows `use Boundary` to 175 and 251. Stays open.
+  Note: measured 2026-11-17 (design.md Decision 8): node 296 of 1612, own reach p50 311, both targets missed; SCR-005 narrows `use Boundary` to 175 and 251. Stays open.
+  Note: SCR-004 and SCR-005 accepted on 2026-11-17 by the owner; task 1.5 builds SCR-005, and 4.1 runs after it.
 - [ ] 5.2 Make `node` the default after 4.1 and 5.1 pass, and keep `GATEHOUSE_CLOSURE=module` as the way back. Done when `closure_mode_test.exs` grades the default as `node` and `mix precommit` passes.
   {no-behavior: a default flip; the logic is tested in groups 1 to 3}
 - [x] 5.3 Write the lines for `docs/agents/gates.md` and `docs/agents/testing-tiers.md`: what a key covers and `GATEHOUSE_CLOSURE`. Done when `rg -n "GATEHOUSE_CLOSURE" docs/agents` finds them and `mix docs.rules` passes.

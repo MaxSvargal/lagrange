@@ -1,6 +1,6 @@
 # SCR-005: every `use` drives its module, and `use Boundary` makes 217 modules whole
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; a `use` of a module that the settings name in `tests: [inert_uses: [...]]` does not drive the module, and this repository names `Boundary`.
 
@@ -96,8 +96,8 @@ Capabilities affected: testing
 ## Downstream regeneration required
 
 - [ ] contract.yaml (one scenario line)
-- [ ] specs/testing/spec.md (the sentence and the scenario above)
-- [ ] tasks.md (a task: write S14 first in `reach_test.exs`, then read `inert_uses` in `Gatehouse.Tests.Reach`; Oracle: a reach that ignores the list fails S14, one that drops the `use` edge to `D` fails S14's first clause, and S6 still passes)
+- [x] specs/testing/spec.md (the sentence and the scenario above)
+- [x] tasks.md (a task: write S14 first in `reach_test.exs`, then read `inert_uses` in `Gatehouse.Tests.Reach`; Oracle: a reach that ignores the list fails S14, one that drops the `use` edge to `D` fails S14's first clause, and S6 still passes)
 - [ ] tests for `testing/FR-1296/S14`
 - [ ] task 4.1's replay runs with the list in place, so a miss it finds counts against it
 
@@ -116,6 +116,6 @@ Capabilities affected: testing
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (owner)
+Date: 2026-11-17
+Rationale: `use Boundary` rewrites no function, so naming it inert in the settings narrows the selection from 296 to 175 test files while an unlisted `use` still drives its module.
