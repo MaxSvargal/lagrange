@@ -695,10 +695,11 @@ esac
     defp shared(dir), do: Path.join(dir, "srv/git/demo.passes")
     defp store(dir, seat, name), do: Path.join(clone(dir, seat), ".git/lagrange-test-#{name}")
 
-    defp two_seats(%{tmp_dir: dir, short: short}) do
+    # The second run is another commit: a start of a sha that is already running attaches to it (deployment/FR-393/S3).
+    defp two_seats(%{tmp_dir: dir, short: short, mirror: mirror, sha: sha}) do
       {_, 0} = helper(dir, ["develop"])
       File.write!(Path.join(dir, "active"), "lagrange-prepush-#{short}\n")
-      {_, 0} = helper(dir, ["develop"])
+      {_, 0} = helper(dir, ["second", push_commit(dir, mirror, sha, "second")])
       :ok
     end
 

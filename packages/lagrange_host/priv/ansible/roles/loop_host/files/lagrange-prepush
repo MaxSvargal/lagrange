@@ -100,6 +100,34 @@ acquire() {
   trap 'rm -rf "$lock"' EXIT
 }
 
+# Whether the run of short sha $1 is live: its unit is active, or the queue still lists its ticket, queued or running
+# (deployment/FR-393).
+run_live() {
+  local s="$1" id
+  systemctl --user is-active --quiet "lagrange-prepush-$s" && return 0
+  [ -n "$queue" ] && [ ! -s "$PREPUSH_LOGS/prepush-$s.exit" ] && [ -s "$PREPUSH_LOGS/prepush-$s.queue" ] || return 1
+  id="$(tr -d '[:space:]' < "$PREPUSH_LOGS/prepush-$s.queue")"
+  # shellcheck disable=SC2086
+  (cd "$HOME" && $queue status 2>/dev/null) | grep -qF -- "$id"
+}
+
+# The handle of the run of short sha $1: its queue id when it has one, then its unit, log and exit file.
+print_handle() {
+  local s="$1"
+  [ -z "$queue" ] || [ ! -s "$PREPUSH_LOGS/prepush-$s.queue" ] || printf 'queued %s\n' "$(tr -d '[:space:]' < "$PREPUSH_LOGS/prepush-$s.queue")"
+  printf 'unit lagrange-prepush-%s\nlog %s\nexit %s\n' "$s" "$PREPUSH_LOGS/prepush-$s.log" "$PREPUSH_LOGS/prepush-$s.exit"
+}
+
+# A start of a sha whose run is queued or running is a caller trying again: it prints the run's handle, waits on the run
+# as --wait does and exits as the run exits, before it touches any file of the run (deployment/FR-393).
+attach_same() {
+  run_live "$s" || return 0
+  rm -rf "$lock"; trap - EXIT
+  printf 'attached to %s\n' "$s"
+  print_handle "$s"
+  exec "$0" ${repo_arg:+"$repo_arg"} --wait "$s"
+}
+
 if [ "${1:-}" = "--wait" ]; then
   [ $# -eq 2 ] && [ -n "$2" ] || die "usage: lagrange-prepush --wait SHORTSHA|ID"
   # A queue id, which is not a sha, is waited on in the queue, queued or running, and returns what its wait returns
@@ -171,9 +199,11 @@ s="$(short "$sha")"
 # With a queue set, a start enqueues the run and returns its id; the queue starts this helper again with --admitted
 # when a seat is free (deployment/FR-361).
 if [ -n "$queue" ] && [ -z "$admitted" ]; then
-  mkdir -p "$PREPUSH_LOGS"
+  acquire
+  attach_same
   rm -f "$PREPUSH_LOGS/prepush-$s.log" "$PREPUSH_LOGS/prepush-$s.exit" "$PREPUSH_LOGS/prepush-$s.verdict"
   echo "$branch" > "$PREPUSH_LOGS/prepush-$s.branch"
+  echo "${PREPUSH_REPO:-}" > "$PREPUSH_LOGS/prepush-$s.repo"
   # The queue counts the same heavy seats as the run, so the seat it admits on is one the gate in the unit knows.
   # shellcheck disable=SC2086
   # The ticket names the branch and the sha, so the queue ends a queued run of the same branch whose sha is an ancestor
@@ -188,6 +218,7 @@ if [ -n "$queue" ] && [ -z "$admitted" ]; then
 fi
 
 acquire
+[ -n "$admitted" ] || attach_same
 
 if [ "$branch" != main ]; then
   for u in $(active_units); do
@@ -248,6 +279,7 @@ rm -f "$log" "$done_file" "$PREPUSH_LOGS/prepush-$s.run"
 vfile="$PREPUSH_LOGS/prepush-$s.verdict"
 echo "$seat" > "$PREPUSH_LOGS/prepush-$s.seat"
 echo "$branch" > "$PREPUSH_LOGS/prepush-$s.branch"
+echo "${PREPUSH_REPO:-}" > "$PREPUSH_LOGS/prepush-$s.repo"
 gate=prepush
 [ -z "$nightly" ] || gate=green-full
 
