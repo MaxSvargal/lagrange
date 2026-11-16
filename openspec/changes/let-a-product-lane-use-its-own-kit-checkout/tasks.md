@@ -19,7 +19,10 @@
   Verified: `mix test test/claude_plugin_session_start_test.exs test/claude_plugin_kit_path_test.exs test/lane_new_test.exs` in `packages/gatehouse_openspec`, 30 passed; S1 and S2 red before the change. `_build` is replaced before `deps`, so the stamp the hook removes is the checkout's own and never the link target's.
   Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/scripts/session-start.sh -- the link was removed and its target never copied
   Caught-by: packages/gatehouse_openspec/test/claude_plugin_session_start_test.exs -- "testing/FR-1307/S1 a linked _build is copied, its target untouched"
-- [ ] 2.2 Write `platform/FR-272/S4` first in `packages/lagrange_gen/test/mix/tasks/lagrange_upgrade_linked_deps_test.exs`, over a fixture product with a linked worktree; red on `main`, where the main checkout's `mix.lock` stays and its `deps` changes. Then replace the links in `mix lagrange.upgrade` before its first fetch, with the `--dry-run` report, by design D4. Verify S4 and the existing `lagrange_upgrade_*_test.exs`. Oracle: comparing only the main checkout's `mix.lock` passes on `main`, so S4 hashes the main checkout's `deps` and `_build` trees before and after.
+- [x] 2.2 Write `platform/FR-272/S4` first in `packages/lagrange_gen/test/mix/tasks/lagrange_upgrade_linked_deps_test.exs`, over a fixture product with a linked worktree; red on `main`, where the main checkout's `mix.lock` stays and its `deps` changes. Then replace the links in `mix lagrange.upgrade` before its first fetch, with the `--dry-run` report, by design D4. Verify S4 and the existing `lagrange_upgrade_*_test.exs`. Oracle: comparing only the main checkout's `mix.lock` passes on `main`, so S4 hashes the main checkout's `deps` and `_build` trees before and after.
+  Verified: `mix test test/mix/tasks/` in `packages/lagrange_gen`, 57 passed; S4 and the dry-run test red before the change. Each replaced link is an `unlink deps` or `unlink _build` step naming the link and its target; `--dry-run` plans it.
+  Fault-injection: packages/lagrange_gen/lib/mix/tasks/lagrange.upgrade.ex -- the links were replaced after `deps.update`, the first fetching step, instead of before it
+  Caught-by: packages/lagrange_gen/test/mix/tasks/lagrange_upgrade_linked_deps_test.exs -- "platform/FR-272/S4 a linked deps is copied before the fetch"
 
 ## 3. Pin
 

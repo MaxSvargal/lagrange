@@ -69,6 +69,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   @prebuilt "docker/sandbox-prewarm"
   @step_timeout 600
   @fetching ~w(deps.update deps.get restore)
+  @linked ~w(deps _build)
   @git_env [
     {"GIT_TERMINAL_PROMPT", "0"},
     {"GIT_HTTP_LOW_SPEED_LIMIT", "1000"},
@@ -150,6 +151,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
     lock = File.read("mix.lock")
     File.write!("mix.exs", Regex.replace(@pin, mix_exs, "\\g{1}#{new}\\g{3}", global: false))
     pin = if opts[:handed_off], do: [], else: [%{step: "pin", from: old, to: new, result: "ok"}]
+    pin = links(true) ++ pin
     env = from_checkout(mix_exs)
     follow_lock(new)
     update = step("deps.update", ["deps.update", "lagrange"], quiet?, env)
@@ -188,6 +190,50 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
       true ->
         steps
     end
+  end
+
+  # platform/FR-272: a `deps` or `_build` linked to another checkout becomes a
+  # copy of its own before the first fetching step, so the bump writes only this
+  # checkout; `replace?` false only reports it.
+  defp links(replace?) do
+    for name <- @linked, {:ok, target} <- [File.read_link(name)] do
+      shared = resolved(name)
+
+      if replace? do
+        File.rm!(name)
+        if shared, do: copy(shared, name)
+      end
+
+      %{
+        step: "unlink #{name}",
+        result: if(replace?, do: "ok", else: "planned"),
+        output:
+          if(shared,
+            do:
+              "#{name} linked to #{shared}; the bump runs in a copy of its own, and #{shared} is left as it was.",
+            else:
+              "#{name} linked to #{Path.expand(target)}, which does not exist; the link is removed."
+          )
+      }
+    end
+  end
+
+  defp resolved(link) do
+    case System.cmd("sh", ["-c", ~s(cd -P "$1" 2>/dev/null && pwd), "sh", link]) do
+      {dir, 0} -> String.trim(dir)
+      _missing -> nil
+    end
+  end
+
+  # The `cp` sequence of the plugin's session-start.sh: copy-on-write where the disk allows.
+  defp copy(from, to) do
+    copied? =
+      Enum.any?([["-c", "-R"], ["--reflink=auto", "-R"], ["-R"]], fn flags ->
+        File.rm_rf!(to)
+        match?({_, 0}, System.cmd("cp", flags ++ [from, to], stderr_to_stdout: true))
+      end)
+
+    copied? || Mix.raise("could not copy #{from} to #{to}")
   end
 
   defp failed?(steps), do: Enum.any?(steps, &(&1.result == "failed"))
@@ -334,15 +380,16 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   end
 
   defp plan(old, from, new) do
-    [
-      %{
-        step: "pin",
-        from: old,
-        to: new,
-        result: "planned",
-        diff: ~s|- ref: "#{old}"\n+ ref: "#{new}"|
-      }
-    ] ++
+    links(false) ++
+      [
+        %{
+          step: "pin",
+          from: old,
+          to: new,
+          result: "planned",
+          diff: ~s|- ref: "#{old}"\n+ ref: "#{new}"|
+        }
+      ] ++
       impact(from, new) ++
       for(package <- upgraders(new), do: %{step: "#{package}.upgrade", result: "planned"}) ++
       for(task <- playbook() ++ skills(), do: %{step: task, result: "planned"}) ++
