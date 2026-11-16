@@ -85,6 +85,7 @@
 
 - [ ] 5.1 Re-measure on one tree, with the branch's `packages/gatehouse` in a scratch worktree at `baf90dae`: `mix gatehouse.reach --stats` and `mix gatehouse.affected --since aaee19ef --dry-run` in both modes. Record each in design.md Decision 8 as `MEASURED <date>`, and the line in `docs/agents/measurements.md`. Done when the node selection is under 200 tests and the p50 of the own reach is under 150 files (Decision 8). The full closure's p10, p50, p90 and max, with and without the globals, are recorded with no target.
   {no-behavior: a measurement; no logic}
+  Note: measured 2026-11-17 (design.md Decision 8): node 296 of 1612, own reach p50 311, both targets missed; SCR-005 (proposed) narrows `use Boundary` to 175 and 251. Stays open.
 - [ ] 5.2 Make `node` the default after 4.1 and 5.1 pass, and keep `GATEHOUSE_CLOSURE=module` as the way back. Done when `closure_mode_test.exs` grades the default as `node` and `mix precommit` passes.
   {no-behavior: a default flip; the logic is tested in groups 1 to 3}
 - [ ] 5.3 Write the lines for `docs/agents/gates.md` and `docs/agents/testing-tiers.md`: what a key covers and `GATEHOUSE_CLOSURE`. Done when `rg -n "GATEHOUSE_CLOSURE" docs/agents` finds them and `mix docs.rules` passes.

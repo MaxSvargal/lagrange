@@ -293,6 +293,26 @@ The acceptance check of task 5.1 is therefore:
 - recorded, with no target: the full closure's p10, p50, p90 and max,
   with and without the globals.
 
+Task 5.1, MEASURED 2026-11-17 on the developer Mac, the lane's
+`packages/gatehouse` (`ec7b3e0`) over a scratch worktree at `baf90dae`,
+through the functions behind `mix gatehouse.reach --stats` and
+`mix gatehouse.affected --since aaee19ef --dry-run`:
+
+- the node mode selects 296 of 1612 test files, the module mode 1612;
+- the own reach: p10 3, p50 311, p90 911, max 1785 files over 1593 test
+  files;
+- the full closure: p10 257, p50 1122, p90 1403, max 2009; without the
+  globals p10 26, p50 891, p90 1172, max 1778.
+
+Both targets are missed (296 against 200, 311 against 150), and the
+prototype met them (156, 96). The gap is one rule: a module with a `use`
+is driven, so reaching one of its functions reaches all of it, and 217
+modules open with `use Boundary`, which rewrites none of their
+functions. With that `use` not driving its module (an experiment, not
+committed) the selection is 175 and the own reach p50 251. SCR-005
+proposes the settings list that makes it so; the own reach target stays
+missed after it, so task 5.1 stays open and task 5.2 waits.
+
 ### Decision 9. Soundness evidence
 
 Three checks, each a task:
