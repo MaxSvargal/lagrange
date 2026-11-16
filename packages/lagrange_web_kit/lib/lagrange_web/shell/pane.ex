@@ -3,7 +3,8 @@ defmodule LagrangeWeb.Shell.Pane do
   A module a product registers in its panes (`web-shell/FR-402`, `web-shell/FR-406`):
   `render/1` draws the artifact or ask, and the optional `label/1` gives the
   product's words for a transcript row the shell would otherwise word
-  generically, or `nil`. `draw/2` wraps a pane's output, naming the module in
+  generically, or `nil`. The optional `notice/1` draws a run notice as the
+  product's own row, or `nil` to leave it to the shell. `draw/2` wraps a pane's output, naming the module in
   dev and test; `missing/2` logs, once per key, a kind drawn generically.
   """
   @moduledoc tier: :extension
@@ -13,8 +14,9 @@ defmodule LagrangeWeb.Shell.Pane do
 
   @callback render(map()) :: Phoenix.LiveView.Rendered.t()
   @callback label(key :: term()) :: String.t() | nil
+  @callback notice(event :: map()) :: Phoenix.LiveView.Rendered.t() | nil
 
-  @optional_callbacks label: 1
+  @optional_callbacks label: 1, notice: 1
 
   @markers Application.compile_env(:lagrange_web_kit, :pane_markers, false)
 

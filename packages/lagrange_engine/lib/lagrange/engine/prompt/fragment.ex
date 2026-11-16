@@ -49,6 +49,7 @@ defmodule Lagrange.Engine.Prompt.Fragment do
     "fragment.section.conversation" => %{"text" => [:turns]},
     "fragment.section.direction" => %{"text" => [:direction]},
     "fragment.section.tool_labels" => %{"text" => []},
+    "fragment.section.voice" => %{"text" => []},
     "fragment.contract" => %{"text" => [:keys, :person_language]},
     "fragment.contract.schema" => %{"text" => [:person_language]},
     "fragment.language" => %{"text" => [:language, :product]},

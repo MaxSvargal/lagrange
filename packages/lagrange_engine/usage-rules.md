@@ -24,6 +24,9 @@ and behaviours, and the engine that runs them.
 - A model option (`subjects`, `grants`, `sections`, ...) is declared in the
   `model` section's `role_options` under its concern (`tools:`,
   `escalation:`, `prompt:`, `watch:`), never flat and never on the role.
+- Every role's prompt ends with the shared voice section
+  (`Lagrange.Engine.Roles.PromptSections.voice/1`). A product role says how
+  it speaks to the person there, never in its own method text.
 - A spent verification bound fails the run `:verification_exhausted`.
   Declare `on_bound(:park)` when a person should decide instead: the run
   waits on the engine's `:bound_spent` gate with the last verdict, and
