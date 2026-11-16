@@ -23,7 +23,7 @@ once. This change builds on it.
   approved design D8) the watch starts one task run of the held stream and
   nothing else of it. A converged probe lifts the hold and the window
   counts from that lift. An own park keeps the hold and doubles the
-  cool-off, at most `breaker_hold_max` (default 24 hours). A probe that the
+  cool-off, at most `breaker_hold_max` (default 48 hours). A probe that the
   host failed keeps the hold and the cool-off unchanged.
 - **A fault the platform attributes to the host is not the stream's
   (`coding-loop/FR-499`).** A park or harness fault is recorded with cause
@@ -62,10 +62,9 @@ once. This change builds on it.
 
 ## Risks and decided questions
 
-- The cool-off default (2 hours) and the cap (24 hours) are taken from the
-  orchestrator's brief and design D3; they supersede the approved design
-  D8 (6 hours, cap 48 hours). Recorded as the first open question for the
-  owner, with the pick.
+- The cool-off default (2 hours) supersedes the approved design D8
+  (6 hours); the cap keeps D8's 48 hours (design D3). Decided 2026-11-16
+  under standing permission 13.
 - A turn error of the agent CLI stays a task fault (design D4). It is the
   most common harness fault and the platform cannot tell a crash of the
   session from a fault of the machine.

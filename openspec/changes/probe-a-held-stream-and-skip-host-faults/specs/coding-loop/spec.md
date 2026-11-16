@@ -67,7 +67,7 @@ The closing note's schema SHALL take `blocked_on`, one of `task`, `dependency`, 
 
 ### Requirement: `coding-loop/FR-498` - a held stream lets one task through after a cool-off
 
-When a breaker hold (`stream:<name>` or `breaker:<change>`) has stood for its cool-off, the watch SHALL start one probe: one task run of the first change of the hold that the watch would otherwise start, in a loop that ends after that task run, and SHALL start no second probe of the hold while one is live. The first cool-off SHALL be `breaker_hold` (default 2 hours). A probe that converges SHALL lift the hold with `lifted_by: probe`; a probe that parks for its own cause or ends on an own harness fault SHALL keep the hold and double the cool-off, at most `breaker_hold_max` (default 24 hours); a probe that ends on a host fault (`coding-loop/FR-499`) or ends with no task run ended SHALL keep the hold and its cool-off. Each probe start and each probe end SHALL be one event naming the hold, the change, the task, the outcome and the next probe time, and the next probe time SHALL survive a restart of the watch.
+When a breaker hold (`stream:<name>` or `breaker:<change>`) has stood for its cool-off, the watch SHALL start one probe: one task run of the first change of the hold that the watch would otherwise start, in a loop that ends after that task run, and SHALL start no second probe of the hold while one is live. The first cool-off SHALL be `breaker_hold` (default 2 hours). A probe that converges SHALL lift the hold with `lifted_by: probe`; a probe that parks for its own cause or ends on an own harness fault SHALL keep the hold and double the cool-off, at most `breaker_hold_max` (default 48 hours); a probe that ends on a host fault (`coding-loop/FR-499`) or ends with no task run ended SHALL keep the hold and its cool-off. Each probe start and each probe end SHALL be one event naming the hold, the change, the task, the outcome and the next probe time, and the next probe time SHALL survive a restart of the watch.
 
 #### Scenario: one task through after the cool-off {#coding-loop/FR-498/S1}
 - **GIVEN** `breaker_hold: 2h`, the hold `stream:core` placed at 02:00, and the approved changes A (open tasks 2.1 and 2.2) and B of `core`, A first in the watch's order
@@ -80,9 +80,9 @@ When a breaker hold (`stream:<name>` or `breaker:<change>`) has stood for its co
 - **THEN** the hold is lifted with `lifted_by: probe`, one `breaker_probe_end` event holds outcome `converged`, the tick starts A for task 2.2 and starts B, and the breaker's window read after the lift counts 0 task runs
 
 #### Scenario: an own park doubles the cool-off up to the cap {#coding-loop/FR-498/S3}
-- **GIVEN** the probe of S1, `breaker_hold_max: 24h`, and a probe that parks for its own cause each time it runs, five times in a row
+- **GIVEN** the probe of S1, `breaker_hold_max: 48h`, and a probe that parks for its own cause each time it runs, five times in a row
 - **WHEN** the watch ticks after each park
-- **THEN** the hold stays active, and the next probe of each `breaker_probe_end` event is 4, 8, 16, 24 and 24 hours after that probe's park
+- **THEN** the hold stays active, and the next probe of each `breaker_probe_end` event is 4, 8, 16, 32 and 48 hours after that probe's park
 
 #### Scenario: a probe the host failed keeps the cool-off {#coding-loop/FR-498/S4}
 - **GIVEN** the probe of S1

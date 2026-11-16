@@ -73,9 +73,9 @@ Alternative: a separate probe runner. Rejected: the code loop already
 gates, keeps and parks a task the same way, and a probe must judge the
 task as a normal run would.
 
-### D3. Cool-off 2 hours, doubled to at most 24 hours
+### D3. Cool-off 2 hours, doubled to at most 48 hours
 
-`breaker_hold` defaults to 2 hours and `breaker_hold_max` to 24 hours,
+`breaker_hold` defaults to 2 hours and `breaker_hold_max` to 48 hours,
 both in `Lagrange.Loop.Config`. The doubling uses the formula of
 `Refusals.backoff/1`, extracted to take the first wait and the cap; this
 is its second user. A host or `none` outcome keeps the cool-off: the
@@ -83,11 +83,11 @@ stream did not fail.
 
 Rationale: the night of 2026-11-16 the host faults cleared within hours,
 and the loop sat idle until a person resumed it. A 2 hour first probe
-costs one task run; a stream that truly fails reaches the cap after four
-failed probes (2, 4, 8, 16, then 24 hours) and then costs one task a day.
-This supersedes the approved change's D8 (6 hours, at most 48 hours),
-which the owner decided on 2026-11-14 under standing permission 13; the
-pick is the first open question of the hand-back.
+costs one task run; a stream that truly fails reaches the cap after five
+failed probes (2, 4, 8, 16, 32, then 48 hours) and then costs one task
+every two days. The first wait supersedes the approved change's D8
+(6 hours); the cap keeps D8's 48 hours, which the owner decided on
+2026-11-14. Decided 2026-11-16 under standing permission 13.
 
 ### D4. Host attribution is one pure rule of the platform's evidence
 
