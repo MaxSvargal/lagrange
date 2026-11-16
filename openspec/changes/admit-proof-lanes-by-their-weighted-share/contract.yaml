@@ -25,3 +25,6 @@ scenarios:
   - id: testing/FR-1313/S2
     test: test/gatehouse/gates_yield_test.exs
     app: gatehouse
+  - id: testing/FR-1312/S5
+    test: test/gatehouse/budget_share_test.exs
+    app: gatehouse

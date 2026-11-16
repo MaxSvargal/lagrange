@@ -36,9 +36,11 @@ any change on a host without weights.
 - **D1. Share from weights and live use.** For each level from the run's
   group up to the root's child, read `cpu.weight` of the group and of its
   siblings, and the siblings' `cpu.stat` `usage_usec` over the reading
-  window; a sibling that used no CPU does not count, since the kernel
-  gives an idle sibling's share away. The share is the product of the
-  level fractions times the cores. *Alternative:* read `cpu.pressure`.
+  window. Down each level from the root's child, the cores the parent is
+  owed are split by weight among the group and its siblings that used
+  CPU, and a sibling whose use is below its part keeps only its use, the
+  rest split again among the others, since the kernel gives an unused
+  share away (scr/001). *Alternative:* read `cpu.pressure`.
   Rejected: pressure says the run waits, not how many more lanes it may
   start.
 - **D2. Larger of the two.** Idle cores are still free whatever the

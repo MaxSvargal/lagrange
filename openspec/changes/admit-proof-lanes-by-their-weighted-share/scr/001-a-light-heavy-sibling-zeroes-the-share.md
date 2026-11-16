@@ -1,6 +1,6 @@
 # SCR-001: testing/FR-1312 lets a sibling that uses a sliver of CPU erase the run's share
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; a sibling that used less than its weighted part counts by what it used, so the kernel's give-away of an unused share counts for a busy sibling too, not only for an idle one.
 
@@ -79,10 +79,16 @@ Capabilities affected: testing
 
 ## Downstream regeneration required
 
-- [ ] contract.yaml
-- [x] specs/testing/spec.md
-- [ ] tasks.md (regenerate, do not hand-patch)
-- [x] tests for `testing/FR-1312/S1` to `S3` (unchanged; one guard case added)
+- [x] contract.yaml (person): add the row `id: testing/FR-1312/S5`,
+  `test: test/gatehouse/budget_share_test.exs`, `app: gatehouse`; the six
+  existing rows stand
+- [x] specs/testing/spec.md (the replacement text in `testing/FR-1312`,
+  and `testing/FR-1312/S5` for the guard case, which the old text fails)
+- [x] design.md (D1 states the split)
+- [x] tasks.md (no change: 1.1 already implements the replacement)
+- [x] tests for `testing/FR-1312/S1` to `S4` (unchanged); the guard case
+  in `budget_share_test.exs` takes `@tag scenario: "testing/FR-1312/S5"`
+  once the contract row lands
 
 ## Alternatives considered
 
@@ -98,6 +104,6 @@ Capabilities affected: testing
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (owner)
+Date: 2026-11-17
+Rationale: accepted as proposed; the kernel gives any unused share away, so only the split that keeps a light sibling at its use owes dev1's prepush slice the cores the change exists to admit.
