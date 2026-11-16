@@ -167,7 +167,7 @@
       Gatehouse.OpenSpec.ReviewScope
     ]
   ],
-  loop: [finish: [critical: ["mix gatehouse.mutate"]]],
+  loop: [session_tokens: 400_000, finish: [critical: ["mix gatehouse.mutate"]]],
   shell: [
     operator: ["ops/scripts/**/*.sh", "packages/lagrange_host/priv/**/*.sh"],
     scripts: [],
@@ -290,6 +290,11 @@
     # patches a person applies, probe scripts and a back-translation check.
     change_files: [extensions: [".patch", ".ed"], dirs: ["patches", "probe", "check"]],
     # The weekly report's targets (verification/FR-1134, design D6).
-    metrics_targets: "ops/baselines/metrics.tsv"
+    metrics_targets: "ops/baselines/metrics.tsv",
+    # The dependency-chain ceilings `--chains --write` only lowers (verification/FR-1295).
+    chain_ceilings: [
+      waiting_share: "ops/baselines/blocked_share.ceiling",
+      longest_chain: "ops/baselines/longest_chain.ceiling"
+    ]
   ]
 ]

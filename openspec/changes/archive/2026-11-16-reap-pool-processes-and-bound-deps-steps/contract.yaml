@@ -1,0 +1,30 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-475/S1
+    test: test/lagrange/loop/pool_reap_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-475/S2
+    test: test/lagrange/loop/pool_reap_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-475/S3
+    test: test/lagrange/loop/pool_reap_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-475/S4
+    test: test/lagrange_as_test.exs
+    app: lagrange_host
+  - id: platform/FR-270/S1
+    test: test/mix/tasks/lagrange_upgrade_deadline_test.exs
+    app: lagrange_gen
+  - id: platform/FR-270/S2
+    test: test/mix/tasks/lagrange_upgrade_deadline_test.exs
+    app: lagrange_gen
+  - id: platform/FR-270/S3
+    test: test/mix/tasks/lagrange_upgrade_deadline_test.exs
+    app: lagrange_gen

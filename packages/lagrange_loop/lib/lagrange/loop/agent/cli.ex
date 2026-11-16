@@ -30,6 +30,7 @@ defmodule Lagrange.Loop.Agent.Cli do
   @not_signed_in "agent CLI not signed in: export CLAUDE_CODE_OAUTH_TOKEN (claude setup-token)"
 
   alias Lagrange.Loop.Agent.Stream
+  alias Lagrange.Loop.VmSchedulers
 
   @impl true
   def turn(request, opts \\ []) do
@@ -39,11 +40,11 @@ defmodule Lagrange.Loop.Agent.Cli do
 
     case System.find_executable(program) do
       nil -> {:error, missing(program)}
-      path -> start(request, session, [path | argv])
+      path -> start(request, session, [path | argv], opts)
     end
   end
 
-  defp start(request, session, command) do
+  defp start(request, session, command, opts) do
     prompt_file =
       Path.join(System.tmp_dir!(), "loop-prompt-#{System.unique_integer([:positive])}")
 
@@ -57,7 +58,7 @@ defmodule Lagrange.Loop.Agent.Cli do
           :exit_status,
           {:line, 4_194_304},
           {:cd, request.cwd},
-          {:env, env(request, prompt_file)},
+          {:env, env(request, prompt_file, opts)},
           {:args,
            [
              "-c",
@@ -85,6 +86,29 @@ defmodule Lagrange.Loop.Agent.Cli do
       end
     after
       File.rm(prompt_file)
+    end
+  end
+
+  @doc """
+  The sign-in of the CLI option `:executable` names, read from `auth status
+  --json` with no stdin (`coding-loop/FR-474`): `:unknown` when its answer
+  holds no `loggedIn`.
+  """
+  @impl true
+  def auth_status(opts \\ []) do
+    executable = Keyword.get(opts, :executable, "claude")
+
+    with path when is_binary(path) <- System.find_executable(executable),
+         {out, _status} <-
+           System.cmd(
+             "sh",
+             ["-c", ~s(exec "$0" "$@" < /dev/null 2> /dev/null), path, "auth", "status", "--json"]
+           ),
+         {:ok, %{"loggedIn" => logged_in}} <- JSON.decode(out) do
+      if logged_in == true, do: :ok, else: {:error, @not_signed_in}
+    else
+      nil -> {:error, missing(executable)}
+      _ -> :unknown
     end
   end
 
@@ -121,7 +145,9 @@ defmodule Lagrange.Loop.Agent.Cli do
         [executable | args(request, session)]
 
       user ->
-        vars = Map.new(fixed_env() ++ @trust ++ request.env)
+        vars =
+          Map.new(fixed_env() ++ @trust ++ run_tag(opts) ++ vm_env(opts) ++ turn_env(request))
+
         unset = for {k, false} <- vars, do: ["-u", k]
         set = for {k, v} when is_binary(v) <- vars, do: "#{k}=#{v}"
 
@@ -131,14 +157,38 @@ defmodule Lagrange.Loop.Agent.Cli do
     end
   end
 
+  defp run_tag(opts) do
+    case Keyword.get_lazy(opts, :run, fn -> System.get_env("LAGRANGE_LOOP_RUN") end) do
+      nil -> []
+      run -> [{"LAGRANGE_LOOP_RUN", run}]
+    end
+  end
+
   defp fixed_env,
     do: [{"GATEHOUSE_ACTOR", "agent"}, {"GATEHOUSE_LOOP", "1"}, {"CLAUDECODE", false}]
+
+  @doc """
+  The turn's own variables: the request's `env`, then
+  `LAGRANGE_LOOP_TURN_HOOK`, the path of the turn-waits hook the settings
+  layer's `PreToolUse` entry runs (`coding-loop/FR-481`).
+  """
+  @spec env_vars(Lagrange.Loop.Agent.request()) :: [{String.t(), String.t() | false}]
+  def env_vars(request), do: turn_env(request)
+
+  @doc "The turn-waits hook the loop ships (`coding-loop/FR-481`)."
+  @spec turn_hook() :: Path.t()
+  def turn_hook, do: Application.app_dir(:lagrange_loop, "priv/hooks/turn-waits.sh")
+
+  defp turn_env(request), do: request.env ++ [{"LAGRANGE_LOOP_TURN_HOOK", turn_hook()}]
+
+  # The seat's share (`coding-loop/FR-419`): `opts` may pin `:seats`, `:cpus`, `:loop_env`.
+  defp vm_env(opts), do: VmSchedulers.env(Keyword.take(opts, [:seats, :cpus, :loop_env]))
 
   defp optional(_flag, nil), do: []
   defp optional(flag, value), do: [flag, to_string(value)]
 
-  defp env(request, prompt_file) do
-    [{"LAGRANGE_LOOP_PROMPT", prompt_file} | fixed_env() ++ request.env]
+  defp env(request, prompt_file, opts) do
+    [{"LAGRANGE_LOOP_PROMPT", prompt_file} | fixed_env() ++ vm_env(opts) ++ turn_env(request)]
     |> Enum.map(fn {k, v} -> {String.to_charlist(k), value(v)} end)
   end
 
@@ -158,8 +208,8 @@ defmodule Lagrange.Loop.Agent.Cli do
           event ->
             events = [event | events]
 
-            with {id, context} <- Stream.call(event),
-                 :halt <- on_call.(context, id) do
+            with {_key, %{context: context} = call} <- Stream.call(event),
+                 :halt <- on_call.(context, call) do
               stop(port)
               {Enum.reverse(events), :halted, true}
             else

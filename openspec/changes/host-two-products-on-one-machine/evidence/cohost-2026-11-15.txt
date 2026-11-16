@@ -1,0 +1,13 @@
+# The full cohost scenario, task 13.2
+# Run: 2026-11-15, on the lane/finish-hosting tree at aaee19efb0095f64690074bb3861dfeea12e881c plus the 13.1 subject tag
+# Command: (cd packages/lagrange_host && mix test --only integration_docker test/host_cohost_molecule_test.exs)
+# The run took the machine's heavy-run turn: it waited for another lane's loop_host scenario before it started.
+heavy run: molecule cohost is waiting for molecule loop_host (in lagrange-wt/heavy-turns/packages/lagrange_host, since 2026-11-15T16:06:42Z)
+Running ExUnit with seed: 358193, max_cases: 28
+Excluding tags: [:test, :local_play]
+Including tags: [:integration_docker]
+
+.
+Finished in 1752.6 seconds (1752.6s async, 0.00s sync)
+
+Result: 1 passed

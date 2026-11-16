@@ -11,7 +11,10 @@ defmodule Lagrange.Loop.Config do
   `build:`, `env:`), a build and `lagrange-serve` install (`coding-loop/FR-398`). `health:` holds `stall_minutes:` (default 30),
   `red_minutes:` (default 120), each `nil` for no item, `unit_retries:`
   (default 1) and `tail_lines:` (default 40), the thresholds of the
-  watch's health items (`coding-loop/FR-272` to `coding-loop/FR-274`). `lanes:`, `plan:` and
+  watch's health items (`coding-loop/FR-272` to `coding-loop/FR-274`), and
+  `stall_retries:` (default 2) and `stall_cooldown_minutes:` (default 30),
+  how often and how soon the watch starts a stalled change again once its
+  base moved (`coding-loop/FR-476`). `lanes:`, `plan:` and
   `budget: [weekly_tokens:, reserve:]` are the machine budgets a host
   profile may replace on its host (`coding-loop/FR-140`). `load_per_core:`
   (default 2.0, `nil` for off) is the one-minute load per core over which a
@@ -29,11 +32,25 @@ defmodule Lagrange.Loop.Config do
 
   `cost_window:` (default 10), `cost_ceiling:` (tokens per converged task,
   no default) and `park_ceiling:` (default 0.3) hold a stream that spends
-  without converging (`coding-loop/FR-031`). `change_spend:` (default 3,
-  `nil` turns it off) holds a change whose turns spent more than that many
-  times `session_tokens` since its last closed task (`coding-loop/FR-282`). `session_spend:` (default
-  20, `nil` turns it off) halts a turn once its session's calls sum to that
-  many times `session_tokens` (`coding-loop/FR-285`).
+  without converging (`coding-loop/FR-031`).
+
+  `budget: [weights:]` sets the weight of each token class of a model call
+  (`coding-loop/FR-453`): `input:` (default 1.0), `cache_creation:` (1.25),
+  `cache_read:` (0.1) and `output:` (5.0), the price shares; all four at 1.0
+  sum raw tokens. A call's weighted tokens are the sum of its counts times
+  these weights. `session_spend:` (default 18, `nil` turns it off) halts a
+  turn once its session's calls weigh that many times `session_tokens`
+  weighted tokens (`coding-loop/FR-285`): 3960000 at `session_tokens: 220000`,
+  so a 200-call session at the measured p90 rate of about 10500 weighted
+  tokens per call (about 2.1M) passes and a runaway halts near 400 calls. The
+  per-call context wall at `session_tokens` is unweighted. A turn that halts
+  there or at the spend with no closing note continues in a fresh session
+  while its session moved the tree, up to `repairs:` times
+  (`coding-loop/FR-377`). `change_spend:` (default 72, `nil` turns it off)
+  holds a change whose turns weighed more than that many times
+  `session_tokens` weighted tokens since its last closed task
+  (`coding-loop/FR-282`): 15840000 at 220000, four session walls, one task's
+  autonomous allowance of three sessions plus one answered session.
 
   `batch_rule:` (default `:affinity`, or `:overlap`) and `batch_affinity:`
   (default 0.2, above 0 and at most 1) are the join test of a coder
@@ -44,6 +61,10 @@ defmodule Lagrange.Loop.Config do
   arms: `true` one-task and configured sessions (`coding-loop/FR-254`),
   `:rule` sessions under `batch_rule: :overlap` and `:affinity`
   (`coding-loop/FR-350`).
+
+  `turn_waits:` (default `:deny`, or `:allow`) puts the turn-waits hook in
+  the coder's settings layer and leaves Monitor out of its tools
+  (`coding-loop/FR-481`); `:allow` leaves the hook out and gives Monitor back.
 
   `skills:` names each role's skill (`coding-loop/FR-144`): `code:`
   (default `openspec-apply-change`) and `review:` (default
@@ -77,6 +98,7 @@ defmodule Lagrange.Loop.Config do
     soft_share: 0.8,
     interval: 60,
     plan_approval: :auto,
+    turn_waits: :deny,
     task_share: 0.25,
     line_tasks: 12,
     line_affinity: 0.5,
@@ -92,8 +114,8 @@ defmodule Lagrange.Loop.Config do
     cost_window: 10,
     cost_ceiling: nil,
     park_ceiling: 0.3,
-    change_spend: 3,
-    session_spend: 20,
+    change_spend: 72,
+    session_spend: 18,
     staging: [],
     health: [],
     orchestrator: []
@@ -101,7 +123,14 @@ defmodule Lagrange.Loop.Config do
 
   @staging [host: nil, quiet_minutes: 30, smoke: [], deploy: nil, release: nil]
   @release [build: ["mix", "release", "--overwrite"], env: []]
-  @health [stall_minutes: 30, red_minutes: 120, unit_retries: 1, tail_lines: 40]
+  @health [
+    stall_minutes: 30,
+    red_minutes: 120,
+    unit_retries: 1,
+    tail_lines: 40,
+    stall_retries: 2,
+    stall_cooldown_minutes: 30
+  ]
   @orchestrator [brief_bytes: 8192, presence_minutes: 30, handoff: []]
   @handoff [on_compaction: true, context_tokens: 250_000, landings: 5]
 
@@ -125,13 +154,14 @@ defmodule Lagrange.Loop.Config do
     |> Keyword.put(:models, models)
     |> Keyword.put(:lanes, lanes!(section[:lanes]))
     |> Keyword.put(:load_per_core, load_per_core!(section[:load_per_core]))
-    |> Keyword.update!(:budget, &Keyword.validate!(&1, weekly_tokens: nil, reserve: nil))
+    |> Keyword.update!(:budget, &budget_setting!/1)
     |> Keyword.update!(:skills, &Keyword.merge(@skills, &1))
     |> Keyword.update!(:finish, &Keyword.merge([shape: [], critical: []], &1))
     |> Keyword.update!(:staging, &staging!/1)
     |> Keyword.update!(:health, &health!/1)
     |> Keyword.update!(:orchestrator, &orchestrator!/1)
     |> plan_approval!()
+    |> turn_waits!()
     |> batching!()
   end
 
@@ -238,12 +268,14 @@ defmodule Lagrange.Loop.Config do
 
   defp argv?(argv), do: is_list(argv) and argv != [] and Enum.all?(argv, &is_binary/1)
 
+  @no_nil [:unit_retries, :tail_lines, :stall_retries, :stall_cooldown_minutes]
+
   defp health!(section) do
     section = Keyword.validate!(section, @health)
 
     for {key, value} <- section,
         not (is_integer(value) and value >= 0),
-        value != nil or key in [:unit_retries, :tail_lines] do
+        value != nil or key in @no_nil do
       raise ArgumentError,
             "loop: [health: [#{key}: #{inspect(value)}]] is not a whole number >= 0"
     end
@@ -288,6 +320,14 @@ defmodule Lagrange.Loop.Config do
     section
   end
 
+  # The product's `{module, function}` that names the changes
+  # `mix lagrange.loop rehearse --stale` rehearses
+  # (`config :lagrange_loop, rehearsal_pending:`), or nil. The package's own
+  # read, kept off the extension surface.
+  @doc false
+  @spec rehearsal_pending() :: {module(), atom()} | nil
+  def rehearsal_pending, do: Application.get_env(:lagrange_loop, :rehearsal_pending)
+
   @doc "The validated `loop:` section of `.gatehouse.exs` under `root`, defaults filled in."
   @spec load(Path.t()) :: keyword()
   def load(root) do
@@ -307,6 +347,17 @@ defmodule Lagrange.Loop.Config do
     Enum.any?(config[:models], fn {_role, by_radius} ->
       Enum.any?(by_radius, fn {_radius, entry} -> entry[:model] == name end)
     end)
+  end
+
+  # `turn_waits:` (`coding-loop/FR-481`).
+  defp turn_waits!(section) do
+    if section[:turn_waits] in [:deny, :allow],
+      do: section,
+      else:
+        raise(
+          ArgumentError,
+          "loop: [turn_waits: #{inspect(section[:turn_waits])}] is neither :deny nor :allow"
+        )
   end
 
   defp plan_approval!(section) do
@@ -403,6 +454,11 @@ defmodule Lagrange.Loop.Config do
         ArgumentError,
         "loop: [load_per_core:] is the load per core over which a new turn waits, a positive number or nil: #{inspect(other)}"
       )
+
+  defp budget_setting!(budget) do
+    budget = Keyword.validate!(budget, weekly_tokens: nil, reserve: nil, weights: [])
+    Keyword.update!(budget, :weights, &Lagrange.Loop.Weights.validate!/1)
+  end
 
   defp budget!(tokens, models) do
     for {role, by_radius} <- models, {radius, entry} <- by_radius do

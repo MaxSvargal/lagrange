@@ -343,3 +343,34 @@ that set it and to the processes whose `$callers` lead back to it.
 - **GIVEN** one async test set `fail_next_releases("sbx-1", :infinity, :boom)`
 - **WHEN** a second async test calls `release("sbx-1")`
 - **THEN** it returns `:ok`
+
+### Requirement: `sandbox/FR-310` — a caller that waits for a browser run's room names how long
+
+A caller that opens a browser run SHALL be able to name the longest it waits for room on the host, and that wait SHALL replace the configured admission wait for that call only. A caller that names no wait SHALL wait as configured. A caller that names a wait SHALL NOT wait past what is left of its own budget.
+
+#### Scenario: a caller's wait bounds the admission {#sandbox/FR-310/S1}
+
+- **GIVEN** a configured admission wait of 15 minutes and a host with no room
+- **WHEN** a caller asks for admission with a wait of 600 ms
+- **THEN** the admission is refused after at least 600 ms and within seconds, not minutes
+
+#### Scenario: a browser run passes its wait on, capped at its budget {#sandbox/FR-310/S2}
+
+- **WHEN** a browser run is opened naming an admission wait
+- **THEN** the admission is asked with that wait
+- **AND** the render never passes a wait longer than what is left of its own budget
+
+### Requirement: `sandbox/FR-312` — the mix commands of one sandbox run one at a time
+
+The mix commands sent to one sandbox SHALL run one at a time, in the order they get the sandbox's turn, so two never race for one build directory. A command that is not a mix command, and a command for another sandbox, SHALL NOT wait for that turn. A mix command run while the same caller holds the turn SHALL run at once.
+
+#### Scenario: two mix commands for one sandbox take turns {#sandbox/FR-312/S1}
+
+- **WHEN** two mix commands are sent to one sandbox at the same time
+- **THEN** the second starts only after the first ended
+
+#### Scenario: other sandboxes and other commands do not wait {#sandbox/FR-312/S2}
+
+- **GIVEN** a mix command holds a sandbox's turn, and runs a nested mix command itself
+- **WHEN** a command that is not mix is sent to that sandbox, and a mix command to another sandbox
+- **THEN** the nested command and both others run without waiting for the turn

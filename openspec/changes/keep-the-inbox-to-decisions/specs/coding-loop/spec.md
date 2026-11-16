@@ -108,10 +108,13 @@ Inbox items of the same addressee and two or more changes whose questions share 
 TEXT]` SHALL place the hold `unprioritized` for the repository, and
 `mix lagrange.loop resume --unprioritized [--by orchestrator]` SHALL lift
 it and print how many holds it lifted. While the hold is active, the
-watch SHALL NOT start a code loop or a plan run for a change whose
-metadata sets no `priority:`, SHALL list each such startable change as
+watch SHALL NOT start a code loop or a plan run for a change that
+has no priority as `coding-loop/FR-492` reads it (its own `priority:`, or
+one inherited from an open change that waits on it), SHALL list each such startable change as
 waiting in `status` (`coding-loop/FR-421`) with a reason that names who
-set the hold, the reason given and the command that lifts it, and SHALL
+set the hold, the reason given and the command that lifts it, SHALL name in the reason `status` prints
+for a change it starts under the hold on an inherited priority the change
+the priority came from, and SHALL
 start the changes that have a priority as it does without the hold,
 within `limits` and the locks.
 The generic `resume` SHALL NOT lift this hold. `status` SHALL list every

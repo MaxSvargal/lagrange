@@ -28,7 +28,14 @@ defmodule Ops.Gates.GuardTest do
     Mix.Project.in_project(:gatehouse, dir, fn _ -> pause(150) end)
 
     assert length(Task.await(reader)) > 1
-    assert [{_project, ^dir}] = Ops.Gates.Guard.stop(guard)
+
+    # `in_project` changes the directory before it pushes the project and pops
+    # the project before it changes back, so a sample may also land on the
+    # caller's project in the entered directory. Every state the guard reports
+    # is in the entered directory, and the entered project is among them.
+    seen = Ops.Gates.Guard.stop(guard)
+    assert {Gatehouse.MixProject, dir} in seen
+    assert Enum.uniq(for {_project, cwd} <- seen, do: cwd) == [dir]
   end
 
   @tag scenario: "testing/FR-1117/S2"

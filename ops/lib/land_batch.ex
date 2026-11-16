@@ -317,7 +317,7 @@ defmodule Ops.Land.Batch do
   end
 
   defp rehearse(ctx, names) do
-    files = Enum.map(names, &"openspec/changes/#{&1}/rehearsal.txt")
+    files = Enum.map(names, &LoopRehearsal.record(ctx.dir, &1))
 
     with 0 <- Land.run_mix(ctx.mix, ctx.dir, ["lagrange.loop", "rehearse" | names], ctx.env),
          :ok <- git(ctx.dir, ["add", "--" | files], ctx.env, "git add") do

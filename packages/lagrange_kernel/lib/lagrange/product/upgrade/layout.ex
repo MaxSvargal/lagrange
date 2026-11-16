@@ -56,15 +56,15 @@ if Code.ensure_loaded?(Igniter) do
       igniter =
         Enum.reduce(@sources, igniter, fn glob, igniter ->
           Enum.reduce(
-            Path.wildcard(glob, match_dot: true),
+            matching(igniter, glob),
             igniter,
             &Igniter.include_existing_file(&2, &1)
           )
         end)
 
       igniter =
-        for path <- Lagrange.Product.Wiring.sources("."),
-            File.read!(path) =~ "lagrange.exs",
+        for {path, content} <- project_files(igniter, [".ex", ".exs"]),
+            content =~ "lagrange.exs",
             reduce: igniter,
             do: (igniter -> Igniter.include_existing_file(igniter, path))
 
@@ -79,8 +79,59 @@ if Code.ensure_loaded?(Igniter) do
       igniter |> remove_checkout() |> prose()
     end
 
+    # The project's files are the test project's own in Igniter's test mode and
+    # the checkout's otherwise: a test project never reads the directory its
+    # suite runs in, where other suites write and remove their tmp files.
+    defp test_files(igniter),
+      do: if(igniter.assigns[:test_mode?], do: igniter.assigns[:test_files])
+
+    defp matching(igniter, glob) do
+      case test_files(igniter) do
+        nil ->
+          Path.wildcard(glob, match_dot: true)
+
+        files ->
+          regex = glob_regex(glob)
+          files |> Map.keys() |> Enum.filter(&Regex.match?(regex, &1)) |> Enum.sort()
+      end
+    end
+
+    # The `@sources` globs use only `*` and `**/`, matched as `Path.wildcard/2`
+    # with `match_dot: true` matches them.
+    defp glob_regex(glob) do
+      source =
+        glob
+        |> String.split("**/")
+        |> Enum.map_join("(?:.*/)?", fn part ->
+          part |> String.split("*") |> Enum.map_join("[^/]*", &Regex.escape/1)
+        end)
+
+      Regex.compile!("^" <> source <> "$")
+    end
+
+    defp project_files(igniter, extensions) do
+      case test_files(igniter) do
+        nil ->
+          "."
+          |> Lagrange.Product.Wiring.sources(extensions)
+          |> Stream.map(&{&1, File.read!(&1)})
+
+        files ->
+          files
+          |> Enum.filter(fn {path, _content} ->
+            Lagrange.Product.Wiring.scanned?(path, extensions)
+          end)
+          |> Enum.sort()
+      end
+    end
+
     defp prose(igniter) do
-      case Lagrange.Product.Wiring.prose_findings(".") do
+      found =
+        igniter
+        |> project_files(Lagrange.Product.Wiring.prose_extensions())
+        |> Lagrange.Product.Wiring.prose_findings()
+
+      case found do
         [] ->
           igniter
 
@@ -103,7 +154,7 @@ if Code.ensure_loaded?(Igniter) do
             do: "#{path}:#{line} #{message}"
 
       cond do
-        not File.exists?("lagrange.exs") ->
+        not Igniter.exists?(igniter, "lagrange.exs") ->
           igniter
 
         callers == [] ->
@@ -339,15 +390,26 @@ if Code.ensure_loaded?(Igniter) do
     defp packages(mix),
       do: for([_all, name] <- Regex.scan(~r/\{:(lagrange_\w+)\b/, mix), do: name)
 
+    # Asked once per reference a transform meets; the framework's packages do not
+    # change within a run, so each process reads their mix files once per checkout.
     defp kernel_users do
+      root = Path.expand(Lagrange.Env.get("LAGRANGE_PATH") || "deps/lagrange")
+      key = {__MODULE__, :kernel_users, root}
+
+      case Process.get(key) do
+        nil ->
+          users = kernel_users(root)
+          Process.put(key, users)
+          users
+
+        users ->
+          users
+      end
+    end
+
+    defp kernel_users(root) do
       graph =
-        for mix <-
-              Path.wildcard(
-                Path.join(
-                  Lagrange.Env.get("LAGRANGE_PATH") || "deps/lagrange",
-                  "packages/*/mix.exs"
-                )
-              ),
+        for mix <- Path.wildcard(Path.join(root, "packages/*/mix.exs")),
             into: %{},
             do: {mix |> Path.dirname() |> Path.basename(), mix |> File.read!() |> packages()}
 
@@ -495,8 +557,8 @@ if Code.ensure_loaded?(Igniter) do
 
     defp owned(path, content, own, wiring) do
       dir = Path.dirname(path)
-      probe = Path.join(dir, ".lagrange_layout_#{System.unique_integer([:positive])}.exs")
-      own_probe = Path.join(dir, ".lagrange_layout_own_#{System.unique_integer([:positive])}.exs")
+      probe = Path.join(dir, ".lagrange_layout_#{probe_id()}.exs")
+      own_probe = Path.join(dir, ".lagrange_layout_own_#{probe_id()}.exs")
       File.write!(probe, "import Config\n\n" <> Enum.map_join(wiring, "\n\n", &text(content, &1)))
       File.write!(own_probe, own)
 
@@ -514,6 +576,10 @@ if Code.ensure_loaded?(Igniter) do
         File.rm(own_probe)
       end
     end
+
+    # Unique across the VMs that upgrade in one directory at once, as a
+    # partitioned suite does: a counter alone starts over in each VM.
+    defp probe_id, do: "#{System.pid()}_#{System.unique_integer([:positive])}"
 
     defp missing({app, key}, framework, product), do: missing({app, key, []}, framework, product)
 

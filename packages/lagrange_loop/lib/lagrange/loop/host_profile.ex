@@ -11,6 +11,9 @@ defmodule Lagrange.Loop.HostProfile do
   with the cores sets the default turn limit (`coding-loop/FR-321`, default
   2 GB). A `verify_host` is the ssh destination the run's gates run on
   (`Lagrange.Loop.Gate`); without one they run here.
+  `slots` is the size of the pool of warm slots a loop takes its checkout
+  from (`coding-loop/FR-447`); without it the pool has as many slots as the
+  profile's `lanes`, and 0 keeps the cold worktree of each loop.
   """
   @moduledoc tier: :internal
 
@@ -26,7 +29,8 @@ defmodule Lagrange.Loop.HostProfile do
     :weekly_tokens,
     :reserve,
     :accounts,
-    :run_memory
+    :run_memory,
+    :slots
   ]
   @budgets [:lanes, :plan, :weekly_tokens, :reserve]
   @services [:launchd, :systemd, :none]
@@ -185,6 +189,40 @@ defmodule Lagrange.Loop.HostProfile do
   def worktrees_dir(%__MODULE__{root: root, checkout: checkout}),
     do: Path.join([root, "worktrees", Path.basename(checkout)])
 
+  @doc """
+  The warm-slot pool of the checkout of `profile` (`coding-loop/FR-447`):
+  `%{dir:, size:, warm:}`, the slots under `root/slots/<checkout>-<hash>` and
+  the seeds under `root/warm`, or nil for no profile or a pool of 0. A slot
+  is a worktree of one repository, so the hash of the checkout's absolute
+  path keeps two checkouts of the same name on one host apart.
+  """
+  @spec pool(t() | nil) :: %{dir: Path.t(), size: pos_integer(), warm: Path.t()} | nil
+  def pool(nil), do: nil
+
+  def pool(%__MODULE__{root: root, checkout: checkout} = profile) do
+    case profile.slots || profile.lanes || 0 do
+      0 ->
+        nil
+
+      size ->
+        %{
+          dir: Path.join([root, "slots", pool_name(checkout)]),
+          size: size,
+          warm: warm_dir(profile)
+        }
+    end
+  end
+
+  defp pool_name(checkout) do
+    path = Path.expand(checkout)
+    hash = :crypto.hash(:sha256, path) |> Base.encode16(case: :lower) |> binary_part(0, 8)
+    Path.basename(path) <> "-" <> hash
+  end
+
+  @doc "Where the loop keeps the warm seed of each lock key (`coding-loop/FR-446`)."
+  @spec warm_dir(t()) :: Path.t()
+  def warm_dir(%__MODULE__{root: root}), do: Path.join(root, "warm")
+
   @doc "The profile block `status` prints: its file, values and budgets."
   @spec block(t(), keyword()) :: map()
   def block(%__MODULE__{} = profile, config) do
@@ -291,7 +329,8 @@ defmodule Lagrange.Loop.HostProfile do
         weekly_tokens: nil,
         reserve: nil,
         accounts: [],
-        run_memory: @run_memory
+        run_memory: @run_memory,
+        slots: nil
       }
 
       fields = Map.merge(defaults, supplied)
@@ -356,6 +395,7 @@ defmodule Lagrange.Loop.HostProfile do
 
   defp value(:plan, v) when is_atom(v) and not is_nil(v), do: {:ok, v}
   defp value(:run_memory, v) when is_integer(v) and v > 0, do: {:ok, v}
+  defp value(:slots, v) when is_integer(v) and v >= 0, do: {:ok, v}
   defp value(:reserve, v) when is_number(v) and v >= 0 and v < 1, do: {:ok, v}
   defp value(:accounts, v) when is_list(v), do: accounts(v, [])
   defp value(_key, _v), do: :error
@@ -403,6 +443,7 @@ defmodule Lagrange.Loop.HostProfile do
   defp expected(key) when key in [:lanes, :weekly_tokens], do: "expected a positive integer"
   defp expected(:plan), do: "expected an atom such as :max_5x"
   defp expected(:run_memory), do: "expected a positive number of bytes a run may take"
+  defp expected(:slots), do: "expected a number of warm slots, 0 or more"
   defp expected(:reserve), do: "expected a share from 0 up to 1"
   defp expected(_key), do: "expected a non-empty string"
 

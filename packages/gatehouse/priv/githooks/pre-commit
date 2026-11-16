@@ -1,10 +1,13 @@
 #!/usr/bin/env sh
-# verification/FR-1101: formats what is staged. Each staged Elixir source
-# file whose working copy equals its staged copy is formatted by one
-# `mix format` and staged again. A file with unstaged edits is never
-# formatted or staged: if its staged copy is not formatted, the commit is
-# refused with the commands that format and stage it. With no Elixir
-# source file staged, `mix` is not started.
+# verification/FR-1101, FR-1290: formats what is staged. Each staged Elixir
+# source file the formatter inputs match and whose working copy equals its
+# staged copy is formatted by one `mix format` and staged again. A file
+# with unstaged edits is never formatted or staged: if its staged copy is
+# not formatted, the commit is refused with the commands that format and
+# stage it. A staged file outside the inputs is committed as staged. With
+# no such input file staged, `mix` is not started. `mix format` runs with
+# `--no-compile`: a file it cannot format without compiling a plugin is
+# committed as it is and named.
 set -eu
 
 top=$(git rev-parse --show-toplevel)
@@ -30,6 +33,15 @@ esac
 staged=$(git diff --cached --name-only --diff-filter=ACMR -- '*.ex' '*.exs' '*.heex')
 [ -n "$staged" ] || exit 0
 
+# verification/FR-1290: only the staged files the formatter inputs match are
+# formatted, checked or staged; `format-inputs.exs` decides without loading
+# the Mix project. Every other staged file is committed as staged, unnamed.
+if ! staged=$(printf '%s\n' "$staged" | elixir "$(dirname "$0")/format-inputs.exs"); then
+  "$fixes" pre_commit.format_failed >&2
+  exit 1
+fi
+[ -n "$staged" ] || exit 0
+
 clean=""
 partial=""
 nl='
@@ -43,10 +55,18 @@ for file in $staged; do
   fi
 done
 
+unloaded=""
+reason=""
 refused=""
 for file in $partial; do
-  if ! git show ":$file" | mix format --check-formatted --stdin-filename "$file" - >/dev/null 2>&1; then
-    refused="$refused$file$nl"
+  if ! out=$(git show ":$file" | mix format --no-compile --check-formatted --stdin-filename "$file" - 2>&1); then
+    case $out in
+      *"Formatter plugin "*" cannot be found"*)
+        unloaded="$unloaded$file$nl"
+        reason=$out
+        ;;
+      *) refused="$refused$file$nl" ;;
+    esac
   fi
 done
 
@@ -62,12 +82,32 @@ fi
 
 if [ -n "$clean" ]; then
   # shellcheck disable=SC2086 # IFS is a newline: one word per file
-  if ! mix format $clean; then
-    "$fixes" pre_commit.format_failed >&2
-    exit 1
+  if out=$(mix format --no-compile $clean 2>&1); then
+    [ -z "$out" ] || printf '%s\n' "$out" >&2
+    # shellcheck disable=SC2086
+    git add -- $clean
+  else
+    case $out in
+      *"Formatter plugin "*" cannot be found"*)
+        unloaded="$unloaded$clean"
+        reason=$out
+        ;;
+      *)
+        printf '%s\n' "$out" >&2
+        "$fixes" pre_commit.format_failed >&2
+        exit 1
+        ;;
+    esac
   fi
-  # shellcheck disable=SC2086
-  git add -- $clean
+fi
+
+if [ -n "$unloaded" ]; then
+  printf '  pre-commit  the formatter plugins are not compiled and the hook starts no compile, so these files are committed as they are:\n' >&2
+  for file in $unloaded; do
+    printf '                %s\n' "$file" >&2
+  done
+  printf '              %s\n' "$(printf '%s\n' "$reason" | grep 'cannot be found' | head -n 1)" >&2
+  printf '              mix compile && mix format formats them\n' >&2
 fi
 
 exit 0

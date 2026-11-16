@@ -24,8 +24,13 @@ lagrange_base_packages:
   - python3-psycopg2
   - inotify-tools
 
-# What a play adds to the list without replacing it; the loop play adds tmux and inotify-tools.
+# What a play adds to the list without replacing it: the loop play sets the merge of the
+# `packages:` its registered manifests declare (`deployment/FR-405`).
 lagrange_base_extra_packages: []
+
+# What a host inventory adds, in `group_vars`, without replacing either list above. No play
+# sets it, so a play var never outranks it (`deployment/FR-405`).
+lagrange_base_host_packages: []
 
 # A daemon's timer is masked with it: left running, it fires the masked
 # service, which fails and shows as a failed unit.

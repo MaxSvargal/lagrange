@@ -26,6 +26,8 @@ roles under their own `priv/ansible/roles`.
   (check: packages/lagrange_host/test/host_context_test.exs)
 - A `register:` never reuses a default's name: it leaks into the next play.
 - A package names no product. `ops/baselines/old_names.tsv` rows only fall.
+- A list variable a play sets is platform default + extension part + host part, merged and never replaced. Apt packages: a manifest's `packages:` (a product or extension adds what its tests or hooks run) joins the kernel's in the loop play's `lagrange_base_extra_packages`; an inventory adds its own in `group_vars` as `lagrange_base_host_packages`, which no play sets. Never put a package in `vars:`, where it would hide the inventory's.
+  (check: packages/lagrange_host/test/base_packages_test.exs)
 
 ## Converging a real host
 
@@ -63,6 +65,49 @@ site behind basic auth, user `<row>`, password in
   scratch worktree, then `lagrange-serve ROW DIR` (`coding-loop/FR-398`). A failed
   build or install holds staging without a rollback (`coding-loop/FR-399`).
   `release:` and `deploy:` are exclusive (`coding-loop/FR-400`).
+
+### Entering a staging by link
+
+A browser that shows no basic-auth prompt (the Claude desktop browser pane) enters
+by link (`deployment/FR-404`). Never put the password in a URL.
+
+- `mix host.serve_link ROW [--host NAME]` runs `sudo -n lagrange-serve --link ROW`
+  on the loop host and prints `https://DOMAIN/_lagrange/enter/<token>`. Only root
+  prints it; the loop owner's sudoers entry cannot reach `--link`. A row the
+  inventory does not serve, or a row name that is no account name, stops before
+  any connection.
+- Opening the link sets the `__Host-lagrange_enter` cookie (Secure, HttpOnly,
+  SameSite=Lax, Path=/, 30 days) and redirects to `/`. A request with that cookie
+  is proxied without basic auth. A wrong token or cookie gets basic auth, with no
+  hint that a link exists.
+- The token and cookie are derived from the basic-auth password and kept as
+  `enter_link` and `enter_cookie` under `/etc/lagrange/serve/<row>/` (root only).
+  The repository never holds them. Treat the link like the password.
+- To rotate, remove `/etc/lagrange/serve/<row>/basic_auth` and converge. The
+  password, the link and the cookie all change; old links and cookies get basic
+  auth. Print the new link with `mix host.serve_link ROW`.
+
+### Sharing the edge with other things
+
+A host that other processes share keeps the loop role from owning the edge outright
+(`deployment/FR-398` to `deployment/FR-401`).
+
+- `lagrange_serve_caddy_global` renders the Caddyfile global options ahead of the
+  `import`: `https_port`, `http_port`, `auto_https`, `default_sni`, `protocols`. Any other
+  key, or a value out of range, refuses the declaration naming the key. Unset, the
+  Caddyfile is the two lines it always was.
+- Before the Caddyfile is written the role runs `lagrange-serve-ports` on the resolved
+  `https_port` (default 443) and `http_port` (default 80). A port held by a process other
+  than `caddy` refuses the converge with `port N is held by PROCESS`; set the key or stop
+  the process, then converge again. The Caddyfile is also validated before it replaces the
+  old one.
+- Pruning (`lagrange-serve-sites`) removes only a `*.caddy` file whose first line starts
+  with `# Written by the loop_host role` and that no row serves. Any other file stays and
+  the converge output lists it as `kept-foreign`.
+- `lagrange_serve_static_sites` renders a hand-made `file_server` site from rows of `name`,
+  `domains`, `root`, optional `encode` (`gzip`, `zstd`) and `header_remove`. A hand-made
+  file already at `<name>.caddy` stops the converge unless the row sets `adopt: true`; then
+  the old text is kept once as `<name>.caddy.pre-adopt`.
 
 ## Molecule
 

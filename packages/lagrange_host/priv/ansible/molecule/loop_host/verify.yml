@@ -353,6 +353,23 @@
           ! grep -rls LAGRANGE_TEST_DATABASE_URL /etc/ssh/sshd_config.d /home/dev1/.config/environment.d /home/dev2/.config/environment.d 2>/dev/null
       changed_when: false
 
+    # testing/FR-1231: a host under 32 GB bounds every product's heavy runs to one, and the owner's user units carry it
+    - name: The host's memory, which sets the host bound
+      ansible.builtin.command: awk '/^MemTotal:/ {print int($2 / 1024)}' /proc/meminfo
+      register: loop_memtotal
+      changed_when: false
+
+    - name: A user unit of the owner runs with the host bound
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          want="{{ '1' if (loop_memtotal.stdout | int) < 32768 else '' }}"
+          got="$(sudo -u dev1 env HOME=/home/dev1 XDG_RUNTIME_DIR=/run/user/{{ loop_dev1_uid.stdout }} \
+            systemd-run --user --wait --pipe --quiet printenv GATEHOUSE_HOST_HEAVY_RUNS || true)"
+          [ "$got" = "$want" ] || { echo "GATEHOUSE_HOST_HEAVY_RUNS in a user unit: want '$want', got '$got'"; exit 1; }
+      changed_when: false
+
     # deployment/FR-247 refusal: an account that does not exist stops a converge before any task
     - name: A declaration naming dev3, which the host lacks
       block:
@@ -447,3 +464,77 @@
       register: serve_authorized
       changed_when: false
       failed_when: serve_authorized.stdout != '200'
+
+    # deployment/FR-404: the entry link sets the row's cookie, the cookie passes without credentials,
+    # a wrong token or cookie gets basic auth, and the loop owner cannot print the link
+    - name: The entry link opens the staging without credentials
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          get() { curl -sk --resolve demo.localhost:443:127.0.0.1 -D - -o /dev/null "$@"; }
+          link="$(/usr/local/sbin/lagrange-serve --link demo)"
+          case "$link" in https://demo.localhost/_lagrange/enter/????????????????????????????????????????????????????????????????) ;; *) echo "link: $link"; exit 1 ;; esac
+          entered="$(get "$link")"
+          echo "$entered" | grep -qE '^HTTP/\S+ 302'
+          echo "$entered" | grep -qiE '^location: /\s*$'
+          cookie="$(echo "$entered" | sed -n 's/^[Ss]et-[Cc]ookie: *\(__Host-lagrange_enter=[0-9a-f]\{64\}\);.*/\1/p')"
+          [ -n "$cookie" ]
+          echo "$entered" | grep -i '^set-cookie:' | grep -q 'Path=/; Max-Age=2592000; Secure; HttpOnly; SameSite=Lax'
+          [ "$(get -H "Cookie: $cookie" -w '%{http_code}' https://demo.localhost/ | tail -n1)" = 200 ]
+          [ "$(get -H "Cookie: other=1; $cookie" -w '%{http_code}' https://demo.localhost/ | tail -n1)" = 200 ]
+          wrong="$(get "https://demo.localhost/_lagrange/enter/$(printf '0%.0s' $(seq 64))")"
+          echo "$wrong" | grep -qE '^HTTP/\S+ 401'
+          ! echo "$wrong" | grep -qi '^set-cookie:'
+          last="${cookie: -1}"
+          [ "$(get -H "Cookie: ${cookie%?}$([ "$last" = 0 ] && echo 1 || echo 0)" -w '%{http_code}' https://demo.localhost/ | tail -n1)" = 401 ]
+          [ "$(get -H "Cookie: x$cookie" -w '%{http_code}' https://demo.localhost/ | tail -n1)" = 401 ]
+          if sudo -n -u dev1 sudo -n /usr/local/sbin/lagrange-serve --link demo; then exit 1; fi
+          [ "$(stat -c '%U %a' /etc/lagrange/serve/demo/enter_link)" = "root 600" ]
+      changed_when: false
+
+    # deployment/FR-400: pruning keeps what the host owner wrote
+    - name: A foreign site file stays
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          grep -q 'respond "hand-made"' /etc/caddy/serve/hand-made.caddy
+          ! head -n1 /etc/caddy/serve/hand-made.caddy | grep -q '^# Written by the loop_host role'
+          [ -s /etc/caddy/serve/demo.caddy ]
+      changed_when: false
+
+    # deployment/FR-399: a port another process holds is refused, and caddy's own passes
+    - name: The port guard, as the role runs it
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../roles/loop_host/files/lagrange-serve-ports"
+        dest: /usr/local/sbin/lagrange-serve-ports-check
+        mode: "0755"
+
+    - name: A listener on port 8999 that is not caddy
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          nohup python3 -m http.server 8999 --bind 127.0.0.1 > /dev/null 2>&1 &
+          echo $! > /tmp/serve-ports-listener.pid
+          for _ in $(seq 1 50); do ss -H -ltn "sport = :8999" | grep -q . && exit 0; sleep 0.2; done
+          exit 1
+      changed_when: true
+
+    - name: The guard refuses the held port and names the process
+      ansible.builtin.command: /usr/local/sbin/lagrange-serve-ports-check 8999
+      register: serve_ports_held
+      changed_when: false
+      failed_when: serve_ports_held.rc != 1 or 'port 8999 is held by python3' not in serve_ports_held.stderr
+
+    - name: The guard passes the port caddy holds
+      ansible.builtin.command: /usr/local/sbin/lagrange-serve-ports-check 443
+      changed_when: false
+
+    - name: The listener stops
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          pid=$(cat /tmp/serve-ports-listener.pid)
+          [ "$pid" -gt 0 ] && kill "$pid"
+      changed_when: true

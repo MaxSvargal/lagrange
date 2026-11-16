@@ -86,6 +86,14 @@ defmodule LagrangeHost.LagrangeAsTest do
       assert out =~ "MISE_STATE_DIR=/inherited/home/.local/state/mise\n"
     end
 
+    @tag scenario: "coding-loop/FR-475/S4"
+    test "a script run with sh -c and arguments reaches the account with them and returns its status",
+         ctx do
+      {out, 3} = run(ctx, ["sh", "-c", ~S{echo "$1 $2"; exit 3}, "sh", "aaaa1111", "5"], ["-n"])
+
+      assert out == "aaaa1111 5\n"
+    end
+
     test "both branches set LANG=C.UTF-8 and drop LC_ALL", ctx do
       path = ctx.bin <> ":" <> System.get_env("PATH")
       {user, 0} = System.cmd("id", ["-un"])

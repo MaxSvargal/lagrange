@@ -247,6 +247,8 @@
       "a gate tool: names test partitions of the tree, in a mix run",
     "packages/gatehouse/lib/gatehouse/tests/closure.ex" =>
       "a gate tool: names modules the scanned tests reference, in a mix run",
+    "packages/gatehouse/lib/gatehouse/tests/reach.ex" =>
+      "a gate tool: names modules the scanned source references, in a mix run",
     "packages/gatehouse/lib/gatehouse/tests/quarantine.ex" =>
       "a gate tool: names test kinds of the tree, in a mix run",
     "packages/gatehouse/lib/mix/tasks/gatehouse.run.ex" =>
@@ -363,7 +365,11 @@
     "packages/gatehouse/test/gatehouse/package_surface_cache_test.exs" =>
       "names the files a `package_surface` run parses, which it emits nowhere",
     "packages/lagrange_hosting/test/lagrange/hosting/routing/reconcile_schedule_test.exs" =>
-      "reads the interval the reconciler schedules on, which it emits nowhere"
+      "reads the interval the reconciler schedules on, which it emits nowhere",
+    "packages/gatehouse/test/gatehouse/raw_file_test.exs" =>
+      "traces the node's file server to show a read sends it nothing, which no event can show",
+    "packages/lagrange_kernel/test/lagrange/product/wiring_test.exs" =>
+      "traces the node's file server for the mix files a transform reads, which it emits nowhere"
   },
   "no_root_walk" => %{
     "packages/gatehouse/lib/gatehouse/brief/files.ex" =>
@@ -386,6 +392,8 @@
       "links a fixture root under the system temp directory back to itself for the run hygiene check to find (`testing/FR-905`)",
     "packages/gatehouse/test/mix/tasks/gatehouse_handback_test.exs" =>
       "links a build's dependency directory to a sibling `deps/`, as Mix does, never an ancestor",
+    "packages/lagrange_loop/test/lagrange/loop/slot_test.exs" =>
+      "links a slot build's dependency `priv` and `src` to the slot's sibling `deps/`, as Mix does, never an ancestor (`coding-loop/FR-447`)",
     "packages/gatehouse_openspec/test/claude_plugin/background_gate_test.exs" =>
       "links a build's dependency directory to a sibling `deps/`, as Mix does, never an ancestor (`testing/FR-1175`)",
     "packages/gatehouse_openspec/test/claude_plugin_session_start_test.exs" =>

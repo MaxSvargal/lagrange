@@ -7,7 +7,7 @@ defmodule Gatehouse.BudgetEnvTest do
 
   @tag scenario: "testing/FR-908/S1"
   test "child VMs get busy-wait off and the budget's compile partitions, an operator's value kept" do
-    assert Budget.child_env(%{"ERL_AFLAGS" => "+pc unicode"}, 3) == [
+    assert Budget.child_env(%{"ERL_AFLAGS" => "+pc unicode"}, 3, setting: :off) == [
              {"ERL_AFLAGS", "+pc unicode " <> @quiet},
              {"MIX_OS_DEPS_COMPILE_PARTITION_COUNT", "3"}
            ]
@@ -17,7 +17,7 @@ defmodule Gatehouse.BudgetEnvTest do
       "MIX_OS_DEPS_COMPILE_PARTITION_COUNT" => "1"
     }
 
-    assert Budget.child_env(current, 5) == []
-    assert Budget.child_env(%{}, nil) == [{"ERL_AFLAGS", @quiet}]
+    assert Budget.child_env(current, 5, setting: :off) == []
+    assert Budget.child_env(%{}, nil, setting: :off) == [{"ERL_AFLAGS", @quiet}]
   end
 end

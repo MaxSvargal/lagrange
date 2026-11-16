@@ -35,6 +35,7 @@ Applied to every action of the matching type, not to one action.
 
 - change `Lagrange.Resource.Changes.SetTenantSetting`
 - change `Lagrange.Tenancy.Changes.SetRowTenant`
+- validate `Lagrange.Resource.Validations.ReadOnlyScope`
 - prepare `Lagrange.Resource.Preparations.SetTenantSetting`
 
 #### Policies
@@ -130,6 +131,7 @@ Applied to every action of the matching type, not to one action.
 
 - change `Lagrange.Resource.Changes.SetTenantSetting`
 - change `Lagrange.Tenancy.Changes.SetRowTenant`
+- validate `Lagrange.Resource.Validations.ReadOnlyScope`
 - prepare `Lagrange.Resource.Preparations.SetTenantSetting`
 
 #### Policies
@@ -287,6 +289,7 @@ Applied to every action of the matching type, not to one action.
 
 - change `Lagrange.Resource.Changes.Audit`
 - change `Lagrange.Tenancy.Changes.NormalizeName`
+- validate `Lagrange.Resource.Validations.ReadOnlyScope`
 - validate `Lagrange.Tenancy.Validations.NameIsWellFormed`
 - prepare build(ensure_selected: `[ok: :state]`)
 

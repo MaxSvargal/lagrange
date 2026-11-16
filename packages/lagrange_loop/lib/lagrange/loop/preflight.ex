@@ -22,6 +22,8 @@ defmodule Lagrange.Loop.Preflight do
 
   alias Lagrange.Loop.{Git, Skills, Tasks}
 
+  @rehearsal_ms 1_000
+
   @doc "The reasons to refuse the start, empty when it may go on."
   @spec run(map(), keyword()) :: [String.t()]
   def run(start, opts \\ []) do
@@ -187,6 +189,70 @@ defmodule Lagrange.Loop.Preflight do
           {out, _} -> {:error, refusal(change, out)}
         end
     end
+  end
+
+  @doc """
+  The reasons a local rehearsal cannot start on this machine
+  (`coding-loop/FR-474`), empty when it may go on: `agent`'s
+  `auth_status/1` with `agent_opts`, and the columns the loop's resources
+  need that the loop's database lacks. Both run side by side for at most
+  one second; a check that has not answered by then, or a sign-in the
+  agent cannot tell, is no reason.
+  """
+  @spec rehearsal(module(), keyword()) :: [String.t()]
+  def rehearsal(agent, agent_opts) do
+    [Task.async(fn -> sign_in(agent, agent_opts) end), Task.async(&schema/0)]
+    |> Task.yield_many(@rehearsal_ms)
+    |> Enum.flat_map(fn
+      {_task, {:ok, reasons}} ->
+        reasons
+
+      {task, _} ->
+        Task.shutdown(task, :brutal_kill)
+        []
+    end)
+  end
+
+  defp sign_in(agent, agent_opts) do
+    with {:module, _} <- Code.ensure_loaded(agent),
+         true <- function_exported?(agent, :auth_status, 1),
+         {:error, reason} <- agent.auth_status(agent_opts) do
+      [reason]
+    else
+      _ -> []
+    end
+  end
+
+  # One read of each of the loop's resources: a column a resource needs and
+  # the database lacks fails its read. The first failure is the reason, as a
+  # failed statement leaves the reads after it nothing to tell.
+  defp schema do
+    Lagrange.Loop.Store
+    |> Ash.Domain.Info.resources()
+    |> Enum.filter(&(Ash.DataLayer.data_layer(&1) == AshPostgres.DataLayer))
+    |> Enum.reduce_while([], fn resource, [] ->
+      case resource |> Ash.Query.limit(1) |> Ash.read() do
+        {:ok, _} -> {:cont, []}
+        {:error, e} -> {:halt, [unmigrated(resource, Exception.message(e))]}
+      end
+    end)
+  rescue
+    e -> ["the loop's database is unreachable: #{Exception.message(e)}"]
+  catch
+    :exit, reason -> ["the loop's database is unreachable: #{inspect(reason)}"]
+  end
+
+  defp unmigrated(resource, message) do
+    "the loop's database cannot read #{AshPostgres.DataLayer.Info.table(resource)} " <>
+      "(#{cause(message)}): is it migrated?"
+  end
+
+  # The line of an Ash error that names its cause (`* ** (Postgrex.Error) ...`),
+  # without the breadcrumbs, the query and the stack around it.
+  defp cause(message) do
+    lines = message |> String.split("\n") |> Enum.map(&String.trim/1) |> Enum.reject(&(&1 == ""))
+    found = Enum.find(lines, &String.starts_with?(&1, "* "))
+    if found, do: String.trim_leading(found, "* "), else: List.last(lines, "no message")
   end
 
   defp database do

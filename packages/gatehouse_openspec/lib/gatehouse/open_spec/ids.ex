@@ -28,6 +28,7 @@ defmodule Gatehouse.OpenSpec.Ids do
   @id_source "[A-Za-z0-9-]+/FR-[0-9a-z]+|[0-9]{3}-FR-[0-9a-z]+"
   @id ~r/`(?<id>#{@id_source})`/
   @leading ~r/\A(?<id>#{@id_source})(?=\s|\z)/
+  @scenario ~r/\{#((?:#{@id_source})\/S[0-9a-z]+)\}/
 
   @impl true
   def findings(root), do: root |> Tree.load() |> tree_findings()
@@ -204,6 +205,23 @@ defmodule Gatehouse.OpenSpec.Ids do
   @spec modified_ids(String.t()) :: [String.t()]
   def modified_ids(body),
     do: body |> titles_under(["MODIFIED", "REMOVED"]) |> Enum.flat_map(&ids/1)
+
+  @doc false
+  # The ids of the requirement headings a delta adds or modifies (`verification/FR-1293`).
+  @spec anchor_ids(String.t()) :: [String.t()]
+  def anchor_ids(body),
+    do: body |> titles_under(["ADDED", "MODIFIED"]) |> Enum.flat_map(&ids/1)
+
+  @doc false
+  # The ids of every requirement heading in `text`, in order.
+  @spec heading_ids(String.t()) :: [String.t()]
+  def heading_ids(text), do: text |> all_titles() |> Enum.flat_map(&ids/1)
+
+  @doc false
+  # The ids of every scenario anchor `{#ID/SN}` in `text`, in order.
+  @spec scenario_ids(String.t()) :: [String.t()]
+  def scenario_ids(text),
+    do: for([_, id] <- Regex.scan(@scenario, text), do: id)
 
   defp titles_under(content, verbs) do
     content

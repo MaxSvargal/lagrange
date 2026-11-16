@@ -372,6 +372,15 @@ defmodule Gatehouse.Tests.LanesTest do
       assert :ok = Lanes.run(lanes, nil, root: root, compile: false)
     end
 
+    @tag subject: "Gatehouse.Tests.Lanes/share-build-lock"
+    test "a lane's own TMPDIR holds Mix's build-lock directory as a link to the gate's",
+         %{root: root} do
+      name = "mix_lock_user#{Mix.Utils.detect_user_id!()}"
+      lanes = script(root, "lock.sh", "test -L \"${TMPDIR%/}/#{name}\"\n")
+
+      assert :ok = Lanes.run(lanes, nil, root: root, compile: false)
+    end
+
     @tag scenario: "testing/FR-905/S2"
     test "a link back into the checkout fails the run, and an older one is removed", %{root: root} do
       File.mkdir_p!(Path.join(root, "tmp"))

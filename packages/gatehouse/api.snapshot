@@ -154,6 +154,13 @@ fun Gatehouse.Handback.main/2
 fun Gatehouse.Handback.main/3
 fun Gatehouse.Handback.run/1
 fun Gatehouse.Handback.run/2
+fun Gatehouse.LaneReport.describe/1
+fun Gatehouse.LaneReport.kinds/0
+fun Gatehouse.LaneReport.note/3
+fun Gatehouse.LaneReport.path/1
+fun Gatehouse.LaneReport.read/1
+fun Gatehouse.LaneReport.write/1
+fun Gatehouse.LaneReport.write/2
 fun Gatehouse.Lessons.enabled?/1
 fun Gatehouse.Lessons.guard/2
 fun Gatehouse.Lessons.journal/1
@@ -291,6 +298,7 @@ fun Gatehouse.Tests.Closure.build/2
 fun Gatehouse.Tests.Closure.closure/2
 fun Gatehouse.Tests.Closure.closure/3
 fun Gatehouse.Tests.Closure.closure_in/2
+fun Gatehouse.Tests.Closure.closures_in/2
 fun Gatehouse.Tests.Closure.defined/1
 fun Gatehouse.Tests.Closure.defs/2
 fun Gatehouse.Tests.Closure.files/1
@@ -300,6 +308,9 @@ fun Gatehouse.Tests.Closure.keys_in/2
 fun Gatehouse.Tests.Closure.keys_in/3
 fun Gatehouse.Tests.Closure.machine_global?/2
 fun Gatehouse.Tests.Closure.names/2
+fun Gatehouse.Tests.Closure.node_cause/2
+fun Gatehouse.Tests.Closure.node_selection/2
+fun Gatehouse.Tests.Closure.reached/1
 fun Gatehouse.Tests.Closure.references/1
 fun Gatehouse.Tests.Closure.references/2
 fun Gatehouse.Tests.Closure.resolve/2
@@ -326,6 +337,18 @@ fun Gatehouse.Tests.Lanes.side_by_side/3
 fun Gatehouse.Tests.Lanes.side_by_side_lanes/2
 fun Gatehouse.Tests.Lanes.table/0
 fun Gatehouse.Tests.Lanes.table/1
+fun Gatehouse.Tests.Reach.file_of/1
+fun Gatehouse.Tests.Reach.files/1
+fun Gatehouse.Tests.Reach.files_from/2
+fun Gatehouse.Tests.Reach.graph/1
+fun Gatehouse.Tests.Reach.names/1
+fun Gatehouse.Tests.Reach.parse/2
+fun Gatehouse.Tests.Reach.reach/2
+fun Gatehouse.Tests.Reach.unparsed?/2
+fun Gatehouse.Tests.ReachReplay.run/3
+fun Gatehouse.Tests.ReachReplay.run/4
+fun Gatehouse.Tests.ReachReport.compare/2
+fun Gatehouse.Tests.ReachReport.stats/1
 fun Gatehouse.Tests.Repeat.changed_dirs/2
 fun Gatehouse.Tests.Repeat.package_reports/3
 fun Gatehouse.Tests.Repeat.package_reports/4
@@ -360,6 +383,7 @@ fun Gatehouse.Tests.Store.record_duration/4
 fun Gatehouse.Tests.Store.record_failure/3
 fun Gatehouse.Tests.Store.record_skip/2
 fun Gatehouse.Tests.Store.record_test_durations/3
+fun Gatehouse.Tests.Store.samples/2
 fun Gatehouse.Tests.Store.skipped?/2
 fun Gatehouse.Tests.Store.skipped_dir/1
 fun Gatehouse.Tests.Store.test_durations/1
@@ -420,6 +444,7 @@ module Gatehouse.Graph.Migrations
 module Gatehouse.Graph.References
 module Gatehouse.Graph.Source
 module Gatehouse.Handback
+module Gatehouse.LaneReport
 module Gatehouse.Lessons
 module Gatehouse.MergeDrivers
 module Gatehouse.Planner
@@ -448,6 +473,9 @@ module Gatehouse.Tests.Affected
 module Gatehouse.Tests.Closure
 module Gatehouse.Tests.Lanes
 module Gatehouse.Tests.Lanes.Table
+module Gatehouse.Tests.Reach
+module Gatehouse.Tests.ReachReplay
+module Gatehouse.Tests.ReachReport
 module Gatehouse.Tests.Repeat
 module Gatehouse.Tests.Risk
 module Gatehouse.Tests.RuleTests

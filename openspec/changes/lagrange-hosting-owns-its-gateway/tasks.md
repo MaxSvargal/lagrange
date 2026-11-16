@@ -41,3 +41,4 @@
 ## 5. On staging (operator)
 
 - [ ] 5.1 After Axonn takes the pin, `mix host.deploy` and `mix host.gateway` from the Axonn checkout; verify the deploy log shows the hosting steps, `readlink /opt/axonn/gateway/current` names the locked release, and `lagrange-status` is all `ok`.
+  {person: person/001-deploy-axonn-and-read-the-hosting-steps.md}

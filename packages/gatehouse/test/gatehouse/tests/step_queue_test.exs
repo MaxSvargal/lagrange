@@ -53,7 +53,8 @@ defmodule Gatehouse.Tests.StepQueueTest do
   defp files({_name, _dir, args, _env}), do: Enum.filter(args, &String.ends_with?(&1, ".exs"))
 
   # A lane runner in its own BEAM with three slots, its lanes read from a
-  # file, on slot ports moved by GATEHOUSE_HEAVY_PORT.
+  # file, on slot ports moved by GATEHOUSE_HEAVY_PORT. Its `mix` is a stub
+  # that only times the lanes, so it compiles no lane directory first.
   @runner """
   Application.ensure_all_started(:mix)
 
@@ -69,7 +70,12 @@ defmodule Gatehouse.Tests.StepQueueTest do
 
   [path] = System.argv()
   lanes = path |> File.read!() |> :erlang.binary_to_term()
-  Gatehouse.Tests.Lanes.run(lanes, nil, root: File.cwd!(), table: Table, compile: false)
+  Gatehouse.Tests.Lanes.run(lanes, nil,
+    root: File.cwd!(),
+    table: Table,
+    compile: false,
+    compile_lanes: false
+  )
   IO.puts("in")
   """
 

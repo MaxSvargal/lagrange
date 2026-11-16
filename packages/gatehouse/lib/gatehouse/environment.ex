@@ -84,9 +84,27 @@ defmodule Gatehouse.Environment do
     _ -> false
   end
 
+  # A file error names its path in quotes: `could not write to file "PATH": ...`,
+  # `could not rename from "A" to "B": ...`.
+  @build_race ~r{could not [^"\n]*"([^"\n]*/consolidated(?:/[^"\n]*)?)"}
+
+  @doc """
+  The path under a build's consolidated protocols that a file error in
+  `message` names, or `nil`: the build race of `testing/FR-1230`, which
+  another command over the same build causes and a second run does not meet.
+  """
+  @spec build_race(String.t()) :: String.t() | nil
+  def build_race(message) do
+    case Regex.run(@build_race, message, capture: :all_but_first) do
+      [path] -> path
+      nil -> nil
+    end
+  end
+
   @doc "The kind as a word for the table and the `environment:` line."
   @spec label(atom()) :: String.t()
   def label(:read_only), do: "read-only"
+  def label(:build_race), do: "build race"
   def label(kind), do: Atom.to_string(kind)
 
   @doc "The way out of an environment failure of `kind`."
@@ -95,6 +113,9 @@ defmodule Gatehouse.Environment do
 
   def fix(:read_only),
     do: "make the checkout's `_build` and the temp directory writable, then run again"
+
+  def fix(:build_race),
+    do: "run again; another command over the same build moved its consolidated protocols"
 
   def fix(:heavy_run),
     do: "wait for the run holding the machine, or raise GATEHOUSE_HEAVY_WAIT_MS, then run again"

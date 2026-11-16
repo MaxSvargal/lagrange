@@ -33,14 +33,19 @@ defmodule Lagrange.Hosting.Workers.SampleGateways do
 
   @doc """
   Records one reading of `gateway`'s slice, follows its total to the slice's
-  limit, and records each running sandbox's peak (`sandbox/FR-287`).
+  throttle line or limit, and records each running
+  sandbox's peak (`sandbox/FR-287`).
   """
   @spec sample(Gateway.t()) :: :ok
   def sample(gateway) do
     with {:ok, reading} <- Slice.read(gateway),
          {:ok, _sample} <-
            GatewaySample
-           |> Ash.Changeset.for_create(:record, Map.put(reading, :gateway_id, gateway.id),
+           |> Ash.Changeset.for_create(
+             :record,
+             reading
+             |> Map.take([:current_bytes, :cap_bytes])
+             |> Map.put(:gateway_id, gateway.id),
              authorize?: false
            )
            |> Ash.create() do
@@ -55,8 +60,8 @@ defmodule Lagrange.Hosting.Workers.SampleGateways do
     sample_sandboxes(gateway)
   end
 
-  defp follow_slice(gateway, %{cap_bytes: cap_bytes}) do
-    total_mb = div(cap_bytes, @mib)
+  defp follow_slice(gateway, reading) do
+    total_mb = div(Slice.total_bytes(reading), @mib)
 
     if total_mb > 0 and total_mb != gateway.memory_total_mb do
       Placements.set_total(gateway, total_mb)

@@ -5,13 +5,24 @@ defmodule Gatehouse.GatesBesideTest do
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
+  # testing/FR-1294: a ceiling that only ends a hung run, never a pace. A wait
+  # ends when its message arrives; the host runs lanes at a load far above its cores.
+  @ceiling 60_000
+
   defp step(test, name, opts \\ []) do
     {hold?, opts} = Keyword.pop(opts, :hold, false)
     {fail?, opts} = Keyword.pop(opts, :fail, false)
+    {lag, opts} = Keyword.pop(opts, :lag, 0)
 
     run = fn _argv ->
       send(test, {:started, name, self()})
       if hold?, do: receive(do: (:release -> :ok))
+      # The injected slowness: the step takes `lag` ms to end after its release.
+      receive do
+      after
+        lag -> :ok
+      end
+
       send(test, {:ended, name})
       if fail?, do: {:error, "#{name} failed on purpose"}, else: :ok
     end
@@ -19,32 +30,44 @@ defmodule Gatehouse.GatesBesideTest do
     struct!(Step, [name: name, run: run, fix: {:edit, "the #{name} file"}] ++ opts)
   end
 
-  defp gate(suites_needs, held) do
+  defp gate(suites_needs, held, lag \\ 0) do
     test = self()
 
     [
       step(test, "compile"),
       step(test, "format", needs: ["compile"], hold: "format" in held),
       step(test, "text", needs: ["compile"], after: [], hold: "text" in held),
-      step(test, "affected", needs: suites_needs, after: [], suites: true, hold: true),
+      step(test, "affected", needs: suites_needs, after: [], suites: true, hold: true, lag: lag),
       step(test, "package_repeat", needs: ["compile", "format", "text"], after: ["affected"])
     ]
   end
 
   @tag scenario: "testing/FR-1115/S1"
   test "S1 the steps the suites do not read run while the suites run" do
-    steps = gate(["compile"], [])
+    assert_beside(0)
+  end
+
+  # testing/FR-1294/S1: the suites step takes 6 s to end after its release, a
+  # loaded host's pace. The next step starts when the suites end, not at 5 s.
+  @tag scenario: "testing/FR-1294/S1"
+  @tag timeout: 120_000
+  test "S1 a slow end of the suites still starts the next step" do
+    assert_beside(6_000)
+  end
+
+  defp assert_beside(lag) do
+    steps = gate(["compile"], [], lag)
     task = Task.async(fn -> Gates.run(steps) end)
 
-    assert_receive {:started, "affected", suites}, 5_000
-    assert_receive {:ended, "format"}, 5_000
-    assert_receive {:ended, "text"}, 5_000
+    assert_receive {:started, "affected", suites}, @ceiling
+    assert_receive {:ended, "format"}, @ceiling
+    assert_receive {:ended, "text"}, @ceiling
     refute_receive {:started, "package_repeat", _}, 100
 
     send(suites, :release)
-    assert_receive {:started, "package_repeat", _}, 5_000
+    assert_receive {:started, "package_repeat", _}, @ceiling
 
-    results = Task.await(task)
+    results = Task.await(task, @ceiling)
 
     assert Enum.map(results, &{&1.step.name, &1.status}) == [
              {"compile", :ok},
@@ -60,17 +83,17 @@ defmodule Gatehouse.GatesBesideTest do
     steps = gate(["compile", "format"], ["format", "text"])
     task = Task.async(fn -> Gates.run(steps) end)
 
-    assert_receive {:started, "format", format}, 5_000
-    assert_receive {:started, "text", text}, 5_000
+    assert_receive {:started, "format", format}, @ceiling
+    assert_receive {:started, "text", text}, @ceiling
     refute_receive {:started, "affected", _}, 100
 
     send(format, :release)
-    assert_receive {:started, "affected", suites}, 5_000
+    assert_receive {:started, "affected", suites}, @ceiling
     refute_received {:ended, "text"}
 
     send(text, :release)
     send(suites, :release)
-    assert Enum.all?(Task.await(task), &(&1.status == :ok))
+    assert Enum.all?(Task.await(task, @ceiling), &(&1.status == :ok))
   end
 
   @runner """

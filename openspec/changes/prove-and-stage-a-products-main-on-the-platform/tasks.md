@@ -14,6 +14,9 @@
 - [x] 1.4 After 1.3, make the loop checkout's setup due also when the converge moved the checkout onto another commit: the stamp of `loop_host/tasks/repo.yml` records the checkout's HEAD beside the lock file and profile hashes (`deployment/FR-264`, design D7), because a move onto a main that adds a migration under the same lock file left the loop database unmigrated. Verify `packages/lagrange_host/test/loop_setup_on_move_test.exs`.
   - Verified: `loop_setup_on_move_test.exs` 2 of 2 (2026-11-14).
   - Fault-injection: the HEAD part of the state line and the stamp replaced by a constant / Caught-by: `a move to another commit under the same lock and profile differs from the stamp` (1 of 2 passed).
+- [x] 1.5 After 1.4, make a queued prepush hold one heavy seat, the queue's (`deployment/FR-361/S1`): `lagrange-prepush` enqueues with `GATEHOUSE_HEAVY_RUNS` from `PREPUSH_HEAVY_RUNS`, and an admitted run passes the queue's `GATEHOUSE_HEAVY_RUN` token (and `GATEHOUSE_HEAVY_PORT` when set) into its unit, because a `systemd-run` unit does not inherit the caller's environment, so `mix gatehouse.run prepush` in the unit took a second seat beside the one the queue held. Verify `packages/lagrange_host/test/loop_host_prepush_queue_test.exs`.
+  - Verified: `loop_host_prepush_queue_test.exs`, `loop_host_prepush_test.exs`, `loop_host_prepush_repos_test.exs` and `systemd_run_no_expand_test.exs` pass (2026-11-14).
+  - Fault-injection: the base script (no token into the unit, no seat count at enqueue) / Caught-by: `a queued run holds one heavy seat: the queue's, counted from the account's heavy runs` (red on the base: `enqueue seats=unset`, `mix seat=none`).
 
 ## 2. Stage from the verdict
 

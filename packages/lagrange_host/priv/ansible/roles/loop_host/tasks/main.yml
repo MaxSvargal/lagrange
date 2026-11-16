@@ -54,9 +54,13 @@
 - name: The loop owner's profile, checkouts and setup
   ansible.builtin.import_tasks: checkouts.yml
 
-- name: Each row with serve, its staging behind basic auth
+- name: Each row with serve, its staging behind basic auth, and each static site
   ansible.builtin.include_tasks: serve.yml
-  when: lagrange_serve_rows | length > 0
+  when: lagrange_serve_rows | length > 0 or lagrange_serve_static_sites | length > 0
+
+- name: The steward's account, policy, sudoers lines and timer, with no production key (coding-loop/FR-366)
+  ansible.builtin.include_tasks: steward.yml
+  when: lagrange_steward_enabled | bool
 
 - name: The converged marker's directory
   ansible.builtin.file:

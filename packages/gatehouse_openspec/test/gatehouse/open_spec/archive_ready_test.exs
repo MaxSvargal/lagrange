@@ -72,6 +72,35 @@ defmodule Gatehouse.OpenSpec.ArchiveReadyTest do
     assert ArchiveReady.reasons(root, "a") == []
   end
 
+  @tag scenario: "verification/FR-1293/S5"
+  test "verification/FR-1293/S5 a met but unarchived dependency still holds the archive of what modifies it",
+       %{tmp_dir: root} do
+    change(root, "a", %{
+      "tasks.md" => ticked(),
+      "specs/orders/spec.md" => delta("ADDED", "`fixture-orders/FR-002` - an order ships"),
+      "scr/001-x.md" => "# SCR-001\n\n## Proposed replacement\n"
+    })
+
+    change(root, "b", %{
+      "tasks.md" => ticked(),
+      "specs/orders/spec.md" => delta("MODIFIED", "`fixture-orders/FR-002` - an order ships")
+    })
+
+    put(root, "openspec/changes/b/.openspec.yaml", "status: approved\ndepends_on: [a]\n")
+
+    roadmap = Gatehouse.OpenSpec.Roadmap.build(root)
+
+    assert %{state: :startable, unmet_dependencies: []} =
+             Enum.find(roadmap.changes, &(&1.id == "b"))
+
+    assert_raise Mix.Error, ~r/SCR 001-x.md is undecided/, fn -> task(["a"]) end
+    error = assert_raise Mix.Error, fn -> task(["b"]) end
+    assert error.message =~ "is added by a: archive that change first"
+
+    assert File.dir?(Path.join(root, "openspec/changes/a"))
+    assert File.dir?(Path.join(root, "openspec/changes/b"))
+  end
+
   @tag scenario: "verification/FR-1073/S3"
   test "--verify with no grader set fails saying so", %{tmp_dir: root} do
     change(root, "settle-orders", %{"tasks.md" => ticked()})

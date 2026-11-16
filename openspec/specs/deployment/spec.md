@@ -898,8 +898,8 @@ change to its derived names.
 
 #### Scenario: a host-wide rename leaves one unit and converges again cleanly {#deployment/FR-093/S3}
 
-- **WHEN** a host with today's `axonn-*` host-wide units and scripts converges, and then converges again
-- **THEN** after the first run only the `lagrange-*` units are enabled and each old script name links to its new one
+- **WHEN** a host with an owner and a guest product converges, and then converges again
+- **THEN** only the `lagrange-*` host-wide units and the guest's own units are enabled, and the guest's helper and status reader are files of its own
 - **AND** the second run reports no change
 
 ### Requirement: `deployment/FR-094` — one host serves several products
@@ -1872,7 +1872,7 @@ For the repository marked `prepush: true`, the `loop_host` play SHALL create `<l
 
 ### Requirement: `deployment/FR-262` - the mirror hook records a request and the prepush account proves it
 
-For the repository marked `prepush: true`, the `post-receive` hook of `deployment/FR-258` SHALL, for each push of `refs/heads/main` that is not a deletion, write the pushed sha to `lagrange-green-request` in the mirror through a temporary file moved into place, group-writable, and SHALL start no process and call no other account. When the write fails it SHALL write `<sha><TAB>request not written: <reason>` to `lagrange-green-failed` and still exit 0. The loop_host play SHALL install for the prepush account a `systemd --user` `lagrange-green.path` unit with `PathChanged` on the request, enabled, and a oneshot `lagrange-green.service` that runs `lagrange-green <mirror> <sha> <lagrange-prepush>` with the sha read from the request. A second converge SHALL change nothing. This replaces how `deployment/FR-258` starts `lagrange-green`; the proof itself is unchanged. When `lagrange-prepush` refuses the start because every seat is busy, `lagrange-green` SHALL wait for a running prepush the refusal names and start again from the mirror's current `main` tip; any other refusal SHALL write the marker. A running proof SHALL never be cancelled by `lagrange-green`; it runs to its end and a pass moves `green` to the sha it proved. When a proof ends, `lagrange-green` SHALL read the mirror's `main` and, when that tip is not the sha just proved and has no verdict, prove it next and skip every sha between, without waiting for another request; this holds after a failed proof too, which writes its marker first. After taking the mirror lock, `lagrange-green` SHALL exit 0 without proving when `green` equals or descends from the sha, or `lagrange-green-failed` names the same sha; a different sha SHALL still be proved.
+For the repository marked `prepush: true`, the `post-receive` hook of `deployment/FR-258` SHALL, for each push of `refs/heads/main` that is not a deletion, write the pushed sha to `lagrange-green-request` in the mirror in place (an open, a write and a close on the existing path, which fires `PathChanged`), group-writable, and SHALL start no process and call no other account. When the write fails it SHALL write `<sha><TAB>request not written: <reason>` to `lagrange-green-failed` and still exit 0. The loop_host play SHALL install for the prepush account a `systemd --user` `lagrange-green.path` unit with `PathChanged` on the request, enabled, and a oneshot `lagrange-green.service` that runs `lagrange-green <mirror> <sha> <lagrange-prepush>` with the sha read from the request. A second converge SHALL change nothing. This replaces how `deployment/FR-258` starts `lagrange-green`; the proof itself is unchanged. When `lagrange-prepush` refuses the start because every seat is busy, `lagrange-green` SHALL wait for a running prepush the refusal names and start again from the mirror's current `main` tip; any other refusal SHALL write the marker. A running proof SHALL never be cancelled by `lagrange-green`; it runs to its end and a pass moves `green` to the sha it proved. When a proof ends, `lagrange-green` SHALL read the mirror's `main` and, when that tip is not the sha just proved and has no verdict, prove it next and skip every sha between, without waiting for another request; this holds after a failed proof too, which writes its marker first. After taking the mirror lock, `lagrange-green` SHALL exit 0 without proving when `green` equals or descends from the sha, or `lagrange-green-failed` names the same sha; a different sha SHALL still be proved.
 
 #### Scenario: a push by another user writes the request and starts nothing {#deployment/FR-262/S1}
 - **GIVEN** the converged mirror and a pusher who is not the prepush account
@@ -1880,9 +1880,9 @@ For the repository marked `prepush: true`, the `post-receive` hook of `deploymen
 - **THEN** `lagrange-green-request` holds the sha, is group-writable, and no proof process starts, no `green` moves and no marker is written; the other branch writes no request
 
 #### Scenario: a request that cannot be written is recorded {#deployment/FR-262/S2}
-- **GIVEN** the move of the request into place fails
+- **GIVEN** writing the request fails
 - **WHEN** `main` is pushed
-- **THEN** the push succeeds, no request or temporary file remains, and `lagrange-green-failed` holds the sha and the reason
+- **THEN** the push succeeds, and `lagrange-green-failed` holds the sha and the reason
 
 #### Scenario: the converge installs and enables the units {#deployment/FR-262/S3}
 - **GIVEN** a repository row marked `prepush: true` that `dev1` works in
@@ -1977,3 +1977,303 @@ member of it. A second converge SHALL report no change.
 - **GIVEN** a watch on a host with a user manager and a staging head with no `prepush` verdict
 - **WHEN** the watch grades the head
 - **THEN** the `prepush` runs in its own scope unit in `lagrange-runs.slice`, not in the watch's unit
+
+### Requirement: `deployment/FR-317` - the prepush seat count binds every start
+
+`lagrange-prepush` SHALL hold a lock from reading the active units to starting its own, and SHALL count every active `lagrange-prepush-*` unit, whatever seat it records and whoever started it, `lagrange-green` included. A start while that count is `PREPUSH_SEATS` or more SHALL be refused, naming the running units, and SHALL start nothing, so starts that arrive together never run more units than seats.
+
+#### Scenario: units with no recorded seat fill the seats {#deployment/FR-317/S1}
+- **GIVEN** `PREPUSH_SEATS=2` and two active prepush units that record no seat
+- **WHEN** a start arrives
+- **THEN** it is refused naming `all 2 seats` and `systemd-run` is not called
+
+#### Scenario: starts that arrive together stay within the seats {#deployment/FR-317/S2}
+- **GIVEN** `PREPUSH_SEATS=2` and three starts of different branches at once
+- **WHEN** they all run
+- **THEN** exactly two start a unit and one is refused
+
+#### Scenario: a stale start lock is taken over {#deployment/FR-317/S3}
+- **GIVEN** a start lock left by a holder that is gone: a dead pid, or no pid and older than a minute
+- **WHEN** a start arrives
+- **THEN** it takes the lock and starts its unit
+
+### Requirement: `deployment/FR-318` - a newer commit supersedes the older proof of its branch
+
+A start of a branch other than `main` SHALL cancel, as `--cancel` does, each active run of the same branch whose sha is an ancestor of the new sha, and SHALL append `superseded by <short>` to that run's log; the cancelled run's exit file SHALL hold 130. A run of `main` SHALL never be cancelled by a start.
+
+#### Scenario: a descendant cancels its ancestor's proof {#deployment/FR-318/S1}
+- **GIVEN** an active run of a commit on branch `lane`
+- **WHEN** a start arrives for a descendant commit of branch `lane`
+- **THEN** the older run's exit file holds 130, its log holds `superseded by <short>`, and the new unit starts
+
+#### Scenario: a run of main is left alone {#deployment/FR-318/S2}
+- **GIVEN** an active run of a commit on `main`
+- **WHEN** a start arrives for a descendant commit of `main`
+- **THEN** the older run is not cancelled and the new unit starts
+
+#### Scenario: a run that is not an ancestor is left alone {#deployment/FR-318/S3}
+- **GIVEN** an active run of a commit on branch `lane`
+- **WHEN** a start arrives for a sibling commit of branch `lane`
+- **THEN** the older run is not cancelled
+
+### Requirement: `deployment/FR-376` - a loop host whose connections do not fit its cluster is refused
+
+Before any command runs, a loop host's declaration SHALL be refused
+when its loop cluster's connection budget exceeds the cluster's
+`max_connections` less its reserve. The budget SHALL be the loop
+database's limit (`deployment/FR-377`), plus the heavy runs times
+what one gate needs free, plus each staging's `POOL_SIZE`, ten where
+the staging sets none. The refusal SHALL name every figure and the
+variable that raises the cluster's share. Each figure SHALL be the
+inventory's variable, else the role's default.
+
+#### Scenario: the dev server's rows {#deployment/FR-376/S1}
+- **GIVEN** two accounts of 16 turns, two watching repositories, three heavy runs, a staging of pool 5 and `lagrange_loop_db_max_connections: 400`
+- **WHEN** the declaration loads with a run pool of 2, and again with a run pool of 10
+- **THEN** the first loads, and the second is refused with budget 397 over 380, naming the loop database's 344 as 32 turns x 10, 2 watches x 4 and 16 for commands, 3 heavy runs x 16, staging 5, max_connections 400 and reserve 20
+
+#### Scenario: the role's defaults {#deployment/FR-376/S2}
+- **GIVEN** rows that name no connection figure, and the dev server's rows on the default cluster of 200
+- **WHEN** each declaration loads, and the dev server's again with 32 turns per account
+- **THEN** both load, and the third is refused naming `lagrange_loop_db_max_connections`
+
+#### Scenario: a staging without a pool size {#deployment/FR-376/S3}
+- **GIVEN** one account of 4 turns, a staging with no `POOL_SIZE` and one with `POOL_SIZE` 3
+- **WHEN** the budget is counted
+- **THEN** the stagings count 13 and the loop database 24
+
+### Requirement: `deployment/FR-377` - the loop database is held to the loop's connections
+
+The databases role SHALL give the loop owner's database a
+`CONNECTION LIMIT` of each account's turns times a run's pool, plus
+each watching repository with a checkout times a watch's pool, plus
+the one-off commands' share, the same figure the budget counts
+(`deployment/FR-376`). It SHALL give the loop owner's role an
+`idle_session_timeout`. The cluster's other databases, which the
+gates use, keep the rest.
+
+#### Scenario: the limit the budget counts {#deployment/FR-377/S1}
+- **GIVEN** the dev server's rows: two accounts of 16 turns, two watching repositories, a watching row without a checkout and a row without watch
+- **WHEN** the databases role converges the loop owner
+- **THEN** `lagrange_loop_dev1` gets connection limit 88, the budget's figure for the same rows, the owner role gets `idle_session_timeout` `15min`, and rows that declare nothing give 48
+
+### Requirement: `deployment/FR-383` - row level security on a table the migration creates is additive
+
+The migration classifier of `deployment/FR-072` SHALL read `ALTER TABLE t ENABLE ROW LEVEL SECURITY`, `ALTER TABLE t FORCE ROW LEVEL SECURITY` and `CREATE POLICY p ON t ...`, each a single literal `execute` statement, as additive when `t` is created by a plain `create table` earlier in the same migration body. The same statements on any other table, and every other row level security statement (`DISABLE`, `NO FORCE`, `DROP POLICY`, `ALTER POLICY`) or a string holding a second statement, SHALL stay unclassifiable.
+
+#### Scenario: security on a table created in the same migration is additive {#deployment/FR-383/S1}
+- **GIVEN** a migration whose `up/0` or `change/0` creates `widgets` and then enables and forces row level security on it and creates a policy
+- **WHEN** it is classified
+- **THEN** every operation is additive
+
+#### Scenario: security on an existing table is not additive {#deployment/FR-383/S2}
+- **GIVEN** the same statements on a table the migration did not create, ahead of its create, or after a `create_if_not_exists`
+- **WHEN** it is classified
+- **THEN** each of those statements is unclassifiable
+
+#### Scenario: removing or relaxing security is not additive {#deployment/FR-383/S3}
+- **GIVEN** a migration that creates `widgets` and then disables its security, drops or alters a policy, or runs a second statement in the same string
+- **WHEN** it is classified
+- **THEN** that statement is unclassifiable
+
+### Requirement: `deployment/FR-379` - the loop database's limit never locks out an open session
+
+The databases role SHALL count the sessions open on the loop owner's
+database and SHALL set its `CONNECTION LIMIT` to the larger of
+`deployment/FR-377`'s figure and that count plus the reserve, so a
+converge never leaves a new session refused while old ones are open.
+When it holds the limit above `deployment/FR-377`'s figure, it SHALL
+print one line saying so and that the limit drops to that figure on a
+later converge once the old sessions end. The budget SHALL count the
+limit the role sets.
+
+#### Scenario: old sessions above the computed limit {#deployment/FR-379/S1}
+- **GIVEN** the dev server's rows, which compute a limit of 88, and 240 sessions open on `lagrange_loop_dev1`
+- **WHEN** the databases role converges the loop owner
+- **THEN** the database's connection limit is 260, the budget's figure for the same rows and sessions, and the converge prints that the limit will drop on a later converge once old sessions end
+
+#### Scenario: few sessions leave the computed limit {#deployment/FR-379/S2}
+- **GIVEN** the same rows and 10 sessions open
+- **WHEN** the databases role converges the loop owner
+- **THEN** the limit is 88 and no such line is printed
+
+#### Scenario: the budget counts the held limit {#deployment/FR-379/S3}
+- **GIVEN** one account of 4 turns, which computes a loop database of 24, and 240 open sessions
+- **WHEN** the budget is counted with the open sessions
+- **THEN** the loop database counts 260, and the whole budget adds the heavy runs' share to it; with 4 open sessions it counts 24
+
+### Requirement: `deployment/FR-295` - a landed main is proved since green, and whole each night
+
+`lagrange-prepush BRANCH SHA SINCE` SHALL run `mix prepush --since SINCE` in
+the seat's clone, and without SINCE `mix prepush` as before. `lagrange-green`
+(`deployment/FR-258`, `deployment/FR-262`) SHALL pass the current `green`
+as SINCE when `green` exists, is an ancestor of the tip it proves, and the
+last whole proof recorded in `lagrange-green-full` in the mirror did not
+fail. Otherwise, and when `lagrange-green-full-request` exists in the
+mirror, it SHALL prove the tip whole. A whole proof asked by that request
+SHALL run even when `green` already covers the tip, SHALL consume the
+request, and SHALL be skipped when `lagrange-green-full` or
+`lagrange-green-failed` already names the tip. Each whole proof SHALL write
+`<sha><TAB>passed` or `<sha><TAB>failed <log path>` to
+`lagrange-green-full`; a failed one SHALL also write `lagrange-green-failed`
+and leave `green`, as a failed proof does under `deployment/FR-258`. The
+loop_host play SHALL install for the prepush account a `systemd --user`
+`lagrange-green-full.timer`, enabled, on `lagrange_loop_green_full_schedule`
+(default `*-*-* 03:00:00`, `Persistent=true`), whose oneshot service writes
+the request, and SHALL add a second `PathChanged` on the request to
+`lagrange-green.path`; `lagrange-green.service` SHALL run `lagrange-green`
+once more when the request exists after its push-request loop. A second
+converge SHALL change nothing.
+
+#### Scenario: a tip green is an ancestor of is proved since green {#deployment/FR-295/S1}
+- **GIVEN** a mirror whose `green` is the parent of the tip of `main`
+- **WHEN** `lagrange-green` runs
+- **THEN** it starts `lagrange-prepush main <tip> <green>`, moves `green` to the tip on a pass, and writes no `lagrange-green-full`; and `lagrange-prepush develop <sha> <since>` runs `mix prepush --since <since>`
+
+#### Scenario: without green the tip is proved whole {#deployment/FR-295/S2}
+- **GIVEN** a mirror with no `green`
+- **WHEN** `lagrange-green` runs
+- **THEN** it starts `lagrange-prepush main <tip>` with no SINCE, writes `<tip><TAB>passed` to `lagrange-green-full`, and moves `green` to the tip
+
+#### Scenario: the nightly request proves a covered tip whole {#deployment/FR-295/S3}
+- **GIVEN** a converged loop host, a mirror whose `green` is the tip, and `lagrange-green-full-request` written by the timer's service
+- **WHEN** `lagrange-green.service` runs
+- **THEN** `lagrange-green` runs once, proves the tip whole, writes `lagrange-green-full`, and removes the request; with `lagrange-green-full` already naming the tip it proves nothing and removes the request; the converge writes and enables the timer, watches the request in the path unit, and a second converge changes nothing
+
+#### Scenario: a failed whole proof marks main red and keeps the next proof whole {#deployment/FR-295/S4}
+- **GIVEN** a mirror whose `green` is the tip and a nightly request, and a prepush that fails
+- **WHEN** `lagrange-green` runs, and runs again after `main` moves and the prepush passes
+- **THEN** the first run writes `<tip><TAB>failed <log>` to `lagrange-green-full` and the log to `lagrange-green-failed`, leaves `green` and exits 1; the second proves the new tip whole, writes `passed`, moves `green` and removes the marker
+
+### Requirement: `deployment/FR-288` — package roles name no product's old units
+
+No package role, scenario or test SHALL name a product's pre-rename unit or link. A product that needs its own old names removed SHALL do so in a product role, once, recorded by a marker it writes.
+
+#### Scenario: the old-name rows are gone {#deployment/FR-288/S1}
+- **GIVEN** `ops/baselines/old_names.tsv`
+- **WHEN** it is read
+- **THEN** no row names a file under `packages/lagrange_host/priv/ansible/roles/` with the reason "the old-name links and units a converge removes"
+
+### Requirement: `deployment/FR-351` - a linked script runs from its install
+
+Where the `toolchain` role links the pinned executables into its link directory (`deployment/FR-248`), an executable that is a regular file starting with `#!` SHALL get a two-line wrapper there instead, `#!/bin/sh` then `exec '<install path>' "$@"`, with mode 0755; a binary or a link SHALL keep the link. A wrapper or a link to another file SHALL be replaced without writing through a link, and a second converge SHALL change nothing. The read-back SHALL, as each link account under an environment holding only `HOME` and `PATH`, resolve each executable through its link or wrapper to its install, and run `node`, `npm`, `npx`, `elixir` and `mix` with `--version` and `erl` with `-noshell -eval 'halt().'` where the installs carry them, failing the converge naming the account and the executable when one exits non-zero.
+
+#### Scenario: a script that finds its files by its own directory runs from the link directory {#deployment/FR-351/S1}
+- **GIVEN** a node install whose `bin/npm` is a script that reads `$(dirname "$0")/../lib/npm-cli`, and a link directory where an earlier converge linked it
+- **WHEN** the role converges, then converges again
+- **THEN** `npm --version` run from the link directory under an empty environment exits 0, the install's `bin/npm` is unchanged, and the second run reports `changed=0`
+
+#### Scenario: an executable that cannot run fails the converge {#deployment/FR-351/S2}
+- **GIVEN** a converged link directory whose node install has lost `lib/npm-cli`
+- **WHEN** the role converges
+- **THEN** the converge fails naming the account and `npm`
+
+### Requirement: `deployment/FR-345` - a loop host serves a row's staging behind basic auth
+
+When a loop repository row carries `serve:` with `domain`, `port`, `release`
+and `migrate`, the `loop_host` role SHALL create a nologin account named after
+the row outside the loop group, a database `<row>_staging` with an owner role
+and an app role on the loop's Postgres cluster, the env names under `generate`
+and the database passwords generated once on the host into a file only root
+and the account read, a basic-auth password generated once into a file only
+root reads, a Caddy site for `domain` that asks for basic auth and sets
+`X-Robots-Tag: noindex` before it proxies to `127.0.0.1:port`, inbound 80 and
+443 on the firewall, and a unit `<row>-serve` in a slice capped at 2G of
+memory. A second converge SHALL change nothing and SHALL NOT regenerate a
+secret. `LagrangeHost.LoopRows.check/1` SHALL refuse a `serve:` that misses
+one of the four keys, names a reserved or slot port, reuses the loop group or
+an account as the row name, or lists a `generate` entry that is not an env
+name.
+
+#### Scenario: the staging asks for a password {#deployment/FR-345/S1}
+
+- GIVEN a loop row `shop` with `serve: [domain: "shop.example.test", port: 4950, release: "shop", migrate: "Shop.Release.migrate()"]`
+- WHEN the loop host converges
+- THEN a request to `shop.example.test` without credentials gets 401, the Caddy site proxies to `127.0.0.1:4950`, and the unit `shop-serve` runs as `shop`
+
+#### Scenario: a second converge keeps the secrets {#deployment/FR-345/S2}
+
+- GIVEN the converged host of S1
+- WHEN it converges again
+- THEN every task reports no change and the generated env file is byte-for-byte the same
+
+#### Scenario: a bad serve row is refused before the play {#deployment/FR-345/S3}
+
+- GIVEN a row whose `serve:` names port 5432
+- WHEN `LoopRows.check/1` reads the rows
+- THEN it fails naming the row and the reserved port
+
+### Requirement: `deployment/FR-346` - installing a row's release swaps back on a failed probe
+
+`lagrange-serve ROW DIR`, run by the loop owner through sudo, SHALL install the
+release in DIR as a new release of ROW, run ROW's `migrate` as ROW's account
+with the owner role, point `current` at it, restart `<row>-serve` and probe
+`127.0.0.1:port`. When the probe gets no answer below 500 within 60 seconds it
+SHALL point `current` back at the previous release, restart the unit and exit
+1. It SHALL keep the three newest releases. The sudoers entry SHALL allow the
+loop owner this command and no other.
+
+#### Scenario: a good release serves {#deployment/FR-346/S1}
+
+- GIVEN a serving row with release R1 current
+- WHEN the owner runs `lagrange-serve shop DIR` with a release that answers 200
+- THEN `current` names the new release and the command exits 0
+
+#### Scenario: a broken release is swapped back {#deployment/FR-346/S2}
+
+- GIVEN a serving row with release R1 current
+- WHEN the owner runs `lagrange-serve shop DIR` with a release that never answers
+- THEN `current` names R1 again, the unit runs R1 and the command exits 1
+
+### Requirement: `deployment/FR-226` — a package scenario rehearses from the platform checkout
+
+`lagrange_host` SHALL ship a demo product root. `mix host.rehearse NAME` run in a directory without `ops/host.exs` SHALL load that root and run `NAME` as a scenario when a package keeps one by that name. A name that is no scenario SHALL be rehearsed as a fixture, as before. A directory with `ops/host.exs` SHALL keep its own root.
+
+#### Scenario: a package scenario from the Lagrange checkout {#deployment/FR-226/S1}
+- **GIVEN** the Lagrange checkout, with no `ops/host.exs` at its root
+- **WHEN** `mix host.rehearse cohost` runs
+- **THEN** it runs the package's `cohost` scenario against the demo root
+
+#### Scenario: a fixture name {#deployment/FR-226/S2}
+- **GIVEN** the Lagrange checkout
+- **WHEN** `mix host.rehearse` runs with a fixture's name that is no scenario
+- **THEN** it rehearses that fixture as before
+
+#### Scenario: a product root {#deployment/FR-226/S3}
+- **GIVEN** a product checkout with `ops/host.exs` and a scenario of its own named `cohost`
+- **WHEN** `mix host.rehearse cohost` runs there
+- **THEN** it runs the product's scenario against the product's root
+
+### Requirement: `deployment/FR-405` - the loop host's apt packages are the platform's, the extensions' and the host's, merged
+
+The base role SHALL install `lagrange_base_packages + lagrange_base_extra_packages + lagrange_base_host_packages`. A roles manifest MAY name `packages:`, a list of apt packages. The loop play SHALL set `lagrange_base_extra_packages` to the manifests' lists concatenated in manifest order, each package once, and a manifest whose extension the product does not register SHALL add none. `lagrange_base_host_packages` SHALL default to `[]` in the base role, SHALL be set by no generated play, and is for an inventory's `group_vars`.
+
+#### Scenario: the loop play merges every registered manifest's packages {#deployment/FR-405/S1}
+- **GIVEN** the kernel's manifest, a registered extension naming `ghostscript` and `zip`, and a product manifest naming `qpdf` and `poppler-utils`
+- **WHEN** the loop play is derived
+- **THEN** its `lagrange_base_extra_packages` holds the kernel's packages, `ghostscript`, `qpdf` and `poppler-utils`, each once, in that order
+- **AND** an extension the product does not register adds nothing
+
+#### Scenario: no generated play sets the host part {#deployment/FR-405/S2}
+- **WHEN** the loop play is derived
+- **THEN** it does not set `lagrange_base_host_packages`
+- **AND** the base role's default for it is the empty list
+
+#### Scenario: the apt task installs the sum {#deployment/FR-405/S3}
+- **GIVEN** an inventory setting `lagrange_base_host_packages` to `qpdf` and `poppler-utils`
+- **WHEN** the base role's apt task is read
+- **THEN** it installs the base list, the play's list and the host's list together
+
+### Requirement: `deployment/FR-407` - the loop account's logs directory has one state a converge reaches and keeps
+
+The `loop_host` play SHALL create the account's logs directory (`lagrange_loop_logs_dir`) from its prepush and lane-gate tasks with group `lagrange_loop_group` and mode 2775 when the account has pool users (a `lagrange_loop_claude_accounts` row with a `user`), the state the task that shares the checkout's directory with the loop group sets, and with the account's own group and mode 0755 otherwise. A second converge SHALL report no change for the logs directory. The directory above the prepush clones and the one above the lane-gate clones SHALL keep the account's group and mode 0755.
+
+#### Scenario: an account with pool users gets the shared logs directory once {#deployment/FR-407/S1}
+- **GIVEN** an account whose loop has a pool user, a prepush repository and a lane-gate repository, and a checkout under the same parent as the logs directory
+- **WHEN** the loop play converges, and then converges again
+- **THEN** the logs directory has group `lagrange_loop_group` and mode 2775 after the first converge, the second converge reports no change for it from the prepush, lane-gate and share tasks, and `~/prepush` and `~/lane-gate` stay 0755
+
+#### Scenario: an account without pool users keeps a private logs directory {#deployment/FR-407/S2}
+- **GIVEN** an account whose loop has no pool user and a prepush repository
+- **WHEN** the loop play converges, and then converges again
+- **THEN** the logs directory has the account's group and mode 0755, and the second converge reports no change for it

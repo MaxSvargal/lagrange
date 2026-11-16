@@ -249,6 +249,7 @@ defmodule Lagrange.Loop.Orchestrator do
         "mix lagrange.loop ledger list --kind merge"
       ),
       waiting(root),
+      approved(root),
       part("notices", notices(root), "mix lagrange.loop inbox"),
       part("holds and budget", holds(root), "mix lagrange.loop status", [budget(config)]),
       part("plan", open_entries(root, "plan"), nil),
@@ -272,6 +273,14 @@ defmodule Lagrange.Loop.Orchestrator do
   # out, and the fixed lines after the rows.
   defp part(title, rows, more, tail \\ []),
     do: %{title: title, rows: rows, more: more, hidden: 0, tail: tail}
+
+  # The approved changes in the watch's start order with their waiting
+  # counts (`coding-loop/FR-492`); over the cap the last ones go first.
+  defp approved(root) do
+    "approved"
+    |> part(Lagrange.Loop.Watch.approved(root), "mix lagrange.loop status")
+    |> Map.put(:drop, :last)
+  end
 
   # Drops the oldest row of the droppable section with the most rows until
   # the body fits. Waiting items and open plan entries stay, and a body they
@@ -307,6 +316,9 @@ defmodule Lagrange.Loop.Orchestrator do
       {index, _} -> index
     end
   end
+
+  defp drop_oldest(%{drop: :last, rows: rows} = section),
+    do: %{section | rows: Enum.drop(rows, -1), hidden: section.hidden + 1}
 
   defp drop_oldest(%{rows: [_ | rows]} = section),
     do: %{section | rows: rows, hidden: section.hidden + 1}
