@@ -18,11 +18,15 @@ defmodule Ops.SkillNames do
   @doc """
   The failures of every `lagrange-*` skill under the first of
   `skill_roots`; every root's skill directories count as the plugin's
-  skills. `loop` is the loop's server module, whose tools win over the
+  skills. The host commands a `lagrange_host` role ships under `root`
+  (`files/lagrange-NAME`, such as `lagrange-prepush`) share the prefix and
+  count too. `loop` is the loop's server module, whose tools win over the
   drafts once it loads.
   """
   def plugin_failures([skills | _] = skill_roots, root, loop) do
-    known = for dir <- skill_roots, name <- File.ls!(dir), into: MapSet.new(), do: name
+    known =
+      for dir <- skill_roots, name <- File.ls!(dir), into: host_commands(root), do: name
+
     # Read once per call: every skill checks against the same specs and changes.
     named = named(root, loop)
 
@@ -33,6 +37,13 @@ defmodule Ops.SkillNames do
           named_failures(skill, named) ++
             skill_name_failures(skill, known) ++ reference_failures(skill, skills),
         do: "#{name}: #{failure}"
+  end
+
+  defp host_commands(root) do
+    root
+    |> Path.join("packages/lagrange_host/priv/ansible/roles/*/files/lagrange-*")
+    |> Path.wildcard()
+    |> MapSet.new(&Path.basename/1)
   end
 
   @doc "The loop tools and mix tasks `skill` names that do not exist (`coding-loop/FR-121`)."

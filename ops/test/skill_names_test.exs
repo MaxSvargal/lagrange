@@ -63,6 +63,21 @@ defmodule Ops.SkillNamesTest do
            ]
   end
 
+  test "a host command a lagrange_host role ships passes, and a mistyped one fails",
+       %{tmp_dir: dir} do
+    skills = copy(dir)
+
+    edit(
+      skills,
+      "lagrange-reviewer/SKILL.md",
+      &(&1 <> "\nRun `lagrange-rehearse`, then `lagrange-prepsh`.\n")
+    )
+
+    assert failures(skills) == [
+             "lagrange-reviewer: skill `lagrange-prepsh` named in SKILL.md is no skill directory of the plugin"
+           ]
+  end
+
   test "another skill's reference resolves beside that skill", %{tmp_dir: dir} do
     skills = copy(dir)
     File.rm!(Path.join(skills, "lagrange-reviewer/references/landing.md"))
