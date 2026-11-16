@@ -359,7 +359,11 @@ defmodule Gatehouse.Tests.Lanes do
           {List.wrap(verdict), data}
       end
 
-    Process.put(:gatehouse_step_stats, data)
+    # testing/FR-1302: a red step's counts of what it did not start or rerun.
+    Process.put(
+      :gatehouse_step_stats,
+      Map.merge(data, Process.delete(:gatehouse_red_stop) || %{})
+    )
 
     case {Enum.join(verdicts, "\n"), result} do
       {"", result} -> result
@@ -535,7 +539,7 @@ defmodule Gatehouse.Tests.Lanes do
                 {:slot, cases} -> resize(command, cases, planned)
               end
 
-            if :atomics.get(stop, 1) == 1 do
+            if :atomics.get(stop, 1) != 0 do
               send(slots, {:give, self()})
               :not_started
             else
@@ -557,7 +561,11 @@ defmodule Gatehouse.Tests.Lanes do
                 end)
 
               # Before the slot goes back, so the lane it admits sees it.
-              if status != 0 and not keep_going?, do: :atomics.put(stop, 1, 1)
+              if status != 0 do
+                if not keep_going?, do: :atomics.compare_exchange(stop, 1, 0, index + 1)
+                send(peaks, {:failed_at, name, System.monotonic_time()})
+              end
+
               give_partition(partitions, app_dir, partition)
               send(slots, {:give, self()})
               send(peaks, {:peak, name, peak, watched})
@@ -593,22 +601,30 @@ defmodule Gatehouse.Tests.Lanes do
       |> await_side_by_side(slots, started, [])
       |> Map.new()
 
-    statuses =
-      Map.new(statuses, fn
-        {name, :not_started} ->
-          {name, :not_started}
+    # testing/FR-1302: reruns alone in the order the lanes failed; under the
+    # stop rule none after the first test that fails alone.
+    {statuses, rerun_stop, not_rerun} =
+      lanes
+      |> failure_order(statuses)
+      |> Enum.reduce({statuses, nil, []}, fn name, {statuses, rerun_stop, not_rerun} ->
+        index = Enum.find_index(lanes, &(elem(&1, 0) == name))
 
-        {name, status} ->
-          index = Enum.find_index(lanes, &(elem(&1, 0) == name))
+        if rerun_stop do
+          log = File.read!(Path.join(dir, "#{name}.log"))
+          {statuses, rerun_stop, not_rerun ++ for(test <- failed_names(log), do: {test, name})}
+        else
+          status =
+            retry_failures(
+              assigned(partitions, index, Enum.at(lanes, index)),
+              table,
+              {root, dir, lane_tmp(dir, index)},
+              reruns,
+              statuses[name]
+            )
 
-          {name,
-           retry_failures(
-             assigned(partitions, index, Enum.at(lanes, index)),
-             table,
-             {root, dir, lane_tmp(dir, index)},
-             reruns,
-             status
-           )}
+          stops? = not keep_going? and match?({:fails_alone, _, _}, status)
+          {Map.put(statuses, name, status), if(stops?, do: name), not_rerun}
+        end
       end)
 
     Agent.stop(partitions)
@@ -662,9 +678,21 @@ defmodule Gatehouse.Tests.Lanes do
 
     cond do
       failed != [] ->
+        stopper =
+          case :atomics.get(stop, 1) do
+            0 -> nil
+            index -> elem(Enum.at(lanes, index - 1), 0)
+          end
+
+        Process.put(:gatehouse_red_stop, %{
+          "not_started" => length(held_back),
+          "not_rerun" => length(not_rerun)
+        })
+
         Mix.raise(
           "the suite failed in: #{Enum.join(failed, ", ")}" <>
-            fails_alone(bugs) <> not_started(held_back) <> unclean(left)
+            fails_alone(bugs) <>
+            not_started(held_back, stopper) <> not_rerun(not_rerun, rerun_stop) <> unclean(left)
         )
 
       misses != [] ->
@@ -746,11 +774,60 @@ defmodule Gatehouse.Tests.Lanes do
 
   defp record_lane(_root, _lane_key, _ms), do: :ok
 
-  defp not_started([]), do: ""
+  defp not_started([], _stopper), do: ""
 
-  defp not_started(names) do
-    "\nnot started after the first failure (GATEHOUSE_KEEP_GOING=1 starts every lane): " <>
-      Enum.join(names, ", ")
+  defp not_started(names, stopper) do
+    "\nnot started after the first failure#{if stopper, do: ", in #{stopper}"} " <>
+      "(GATEHOUSE_KEEP_GOING=1 starts every lane): " <> Enum.join(names, ", ")
+  end
+
+  defp not_rerun([], _stopper), do: ""
+
+  defp not_rerun(tests, stopper) do
+    "\nnot rerun after #{stopper} failed alone (GATEHOUSE_KEEP_GOING=1 reruns every failure): " <>
+      Enum.map_join(tests, ", ", fn {test, lane} -> "#{test} (#{lane})" end)
+  end
+
+  # The failed lanes in the order they ended, then any that sent no end.
+  defp failure_order(lanes, statuses) do
+    ended = failed_at([]) |> Enum.sort_by(&elem(&1, 1)) |> Enum.map(&elem(&1, 0))
+
+    rest =
+      for {name, _dir, _args, _env} <- lanes,
+          statuses[name] not in [0, :not_started],
+          name not in ended,
+          do: name
+
+    Enum.filter(ended, &(statuses[&1] not in [0, :not_started])) ++ rest
+  end
+
+  defp failed_at(acc) do
+    receive do
+      {:failed_at, name, at} -> failed_at([{name, at} | acc])
+    after
+      0 -> acc
+    end
+  end
+
+  # The failed tests a lane's log names, and the modules whose `setup_all` failed.
+  defp failed_names(text) do
+    {tests, modules} = failures(text)
+    tests ++ modules
+  end
+
+  defp failures(text) do
+    tests =
+      for [_, location] <-
+            Regex.scan(~r/^\s+\d+\) (?:test|property) .*\n\s+(\S+_test\.exs:\d+)$/m, text),
+          uniq: true,
+          do: location
+
+    modules =
+      for [_, module] <- Regex.scan(~r/^\s+\d+\) ([\w.]+): failure on setup_all/m, text),
+          uniq: true,
+          do: module
+
+    {tests, modules}
   end
 
   # A lane that shares its directory, partition and arguments with an
@@ -896,15 +973,10 @@ defmodule Gatehouse.Tests.Lanes do
     cd = Path.expand(app_dir, root)
     compiled = compiled(table, app_dir)
 
-    tests =
-      for [_, location] <-
-            Regex.scan(~r/^\s+\d+\) (?:test|property) .*\n\s+(\S+_test\.exs:\d+)$/m, text),
-          uniq: true,
-          do: location
+    {tests, modules} = failures(text)
 
     modules =
-      for [_, module] <- Regex.scan(~r/^\s+\d+\) ([\w.]+): failure on setup_all/m, text),
-          uniq: true,
+      for module <- modules,
           do:
             {module,
              for(
