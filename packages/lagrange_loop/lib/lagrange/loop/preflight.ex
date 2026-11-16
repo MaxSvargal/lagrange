@@ -230,10 +230,12 @@ defmodule Lagrange.Loop.Preflight do
   # pending migrations: a column a resource needs and the database lacks, even after them,
   # fails its read. The first failure is the reason, as a failed statement leaves the reads
   # after it nothing to tell. A read that fails inside the sandbox rolls it back and raises,
-  # so the resource being read is kept in the process dictionary for the reason.
+  # so the resource being read is kept in the process dictionary for the reason. A migration
+  # waits for a lock at most half the check's second, so a table the live loop holds is a
+  # reason before the check is cut off.
   defp schema(migrations) do
     Rehearsal.sandbox(fn ->
-      case Rehearsal.migrate(migrations) do
+      case Rehearsal.migrate(migrations, lock_timeout_ms: div(@rehearsal_ms, 2)) do
         :ok -> reads()
         {:error, reason} -> [reason]
       end

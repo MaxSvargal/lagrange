@@ -34,16 +34,20 @@ defmodule Lagrange.Loop.RehearsalMigratesTest do
     path
   end
 
-  defp rehearse(dir, migrations, step) do
+  defp rehearse(dir, migrations, step, opts \\ []) do
     script = ScriptedAgent.start([Map.put(step, :write, %{"lib/a.ex" => "defmodule A do end\n"})])
 
     result =
-      Rehearsal.run(checkout!(dir), "c",
-        model: "haiku",
-        scratch: Path.join(dir, "scratch"),
-        migrations: migrations,
-        agent: ScriptedAgent,
-        agent_opts: [script: script, executable: cli!(dir)]
+      Rehearsal.run(
+        checkout!(dir),
+        "c",
+        [
+          model: "haiku",
+          scratch: Path.join(dir, "scratch"),
+          migrations: migrations,
+          agent: ScriptedAgent,
+          agent_opts: [script: script, executable: cli!(dir)]
+        ] ++ opts
       )
 
     {result, ScriptedAgent.requests(script)}
@@ -131,5 +135,43 @@ defmodule Lagrange.Loop.RehearsalMigratesTest do
     assert text =~ "disables its DDL transaction"
     assert text =~ "mix lagrange.loop setup"
     assert requests == []
+  end
+
+  # Another connection, as the live loop reading `table`, holds its lock in an open transaction
+  # until it stops; it is linked to the test, so it stops with it at the latest.
+  defp hold_lock!(table) do
+    {:ok, conn} = Postgrex.start_link(Keyword.drop(Repo.config(), [:pool, :pool_size]))
+    Postgrex.query!(conn, "BEGIN", [])
+    Postgrex.query!(conn, "LOCK TABLE #{table} IN ACCESS SHARE MODE", [])
+    conn
+  end
+
+  test "a pending migration waiting on a table the live loop holds stops the rehearsal fast, naming the table",
+       %{dir: dir} do
+    holder = hold_lock!("loops")
+
+    migrations =
+      migrations!(dir, 29_990_101_000_003, "add_loops_probe_locked", """
+        use Ecto.Migration
+
+        def change do
+          alter table(:loops) do
+            add(:rehearsal_locked_probe, :text)
+          end
+        end
+      """)
+
+    {result, requests} = rehearse(dir, migrations, %{}, lock_timeout_ms: 200)
+    GenServer.stop(holder)
+
+    assert {:error, text} = result
+    assert text =~ "29990101000003_add_loops_probe_locked.exs"
+    assert text =~ ~s("loops")
+    assert text =~ "lock"
+    assert requests == []
+    # The wait is bounded by the lock timeout, the turn's or the preflight's, not by the wall
+    # clock of a loaded machine; with none the rehearsal waits on the holder for good.
+    assert text =~ ~r/waited more than (200|500) ms for a lock/
+    refute column?("loops", "rehearsal_locked_probe")
   end
 end

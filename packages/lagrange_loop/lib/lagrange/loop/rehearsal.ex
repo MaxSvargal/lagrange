@@ -26,9 +26,10 @@ defmodule Lagrange.Loop.Rehearsal do
   `:model` (default the cheapest of the loop's model table), `:executable`
   (the agent CLI, default `claude`), `:scratch` (the scratch directory),
   `:agent`, `:agent_opts` (whose `:executable` wins), `:profile`,
-  `:progress` and `:migrations` (the loop's migrations directory, default
+  `:progress`, `:migrations` (the loop's migrations directory, default
   this checkout's, whose pending migrations `migrate/1` applies inside the
-  sandbox). It writes into the newest archived directory of a change when
+  sandbox) and `:lock_timeout_ms` (how long each of their statements waits
+  for a lock, default `Lagrange.Loop.Rehearsal.Migrations.run/2`'s). It writes into the newest archived directory of a change when
   the open one is gone.
   """
   @spec run(Path.t(), String.t() | [String.t(), ...], keyword()) ::
@@ -119,7 +120,7 @@ defmodule Lagrange.Loop.Rehearsal do
         # the host's loop database never holds a rehearsal run (`coding-loop/FR-378`). So do the
         # checkout's pending migrations: a lane that adds one rehearses on its own schema.
         sandbox(fn ->
-          with :ok <- migrate(migrations) do
+          with :ok <- migrate(migrations, Keyword.take(opts, [:lock_timeout_ms])) do
             result = Runner.run(product, ["rehearsal"], runner_opts(opts, agent_opts, scratch))
 
             report(dirs, result, product, version, model, tree)
@@ -228,15 +229,16 @@ defmodule Lagrange.Loop.Rehearsal do
   the database never keeps them (`coding-loop/FR-378`): a lane that adds a
   loop migration rehearses on the schema it brings. Takes no migration lock
   and records no version. `:ok`, or `{:error, text}` naming the migration
-  that cannot run in a transaction or that failed. Raises outside the
-  sandbox.
+  that cannot run in a transaction, that failed, or that waited longer than
+  the lock timeout for a table the live loop holds (`:lock_timeout_ms`,
+  `Lagrange.Loop.Rehearsal.Migrations.run/2`). Raises outside the sandbox.
   """
-  @spec migrate(Path.t()) :: :ok | {:error, String.t()}
-  def migrate(dir) do
+  @spec migrate(Path.t(), keyword()) :: :ok | {:error, String.t()}
+  def migrate(dir, opts \\ []) do
     unless sandboxed?(),
       do: raise(ArgumentError, "the loop's migrations of a rehearsal run only inside its sandbox")
 
-    __MODULE__.Migrations.run(dir)
+    __MODULE__.Migrations.run(dir, opts)
   end
 
   @doc """
