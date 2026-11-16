@@ -5,6 +5,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
   Runs a product's OpenSpec change through the coding loop.
 
       mix lagrange.loop setup                     # the loop's database and the profile's OS service unit
+      mix lagrange.loop mcp                       # the loop's commands as MCP tools on standard input and output
       mix lagrange.loop run CHANGE [CHANGE ...]   # one line of changes, in order
       mix lagrange.loop run CHANGE --dry-run      # the plan and the first prompt, no agent
       mix lagrange.loop status [--json]           # this repository's runs, figures and host profile
@@ -124,6 +125,12 @@ defmodule Mix.Tasks.Lagrange.Loop do
   user agent, a `systemd` user unit, or nothing for `none`. The unit
   runs `mix lagrange.loop watch` in this checkout. `setup` prints the
   unit's path and the command that enables it, and never enables it.
+
+  `mcp` serves every other command but `setup` as one MCP tool on standard
+  input and output (`coding-loop/FR-009`, `Lagrange.Loop.Mcp`); its acts
+  are recorded on the `mcp` surface with their actor, `person` or, under
+  `--by orchestrator`, `orchestrator`. While a server runs, `status` names
+  an orchestrator present.
   """
   use Mix.Task
 
@@ -132,6 +139,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
   alias Lagrange.Loop.{Git, HostProfile, Log, Runner, ServiceUnit, Status, Watch}
 
   @repo_child :lagrange_loop_repo_child
+  @context :lagrange_loop_context
   @pool_sizes %{run: 2, watch: 4, command: 2}
 
   @switches [
@@ -177,7 +185,14 @@ defmodule Mix.Tasks.Lagrange.Loop do
   ]
 
   @impl Mix.Task
-  def run(args) do
+  def run(args), do: command(args, [])
+
+  @doc false
+  # `args` as `run/1` takes them, from the `:surface` given (default
+  # `cli`), with `:runner` merged into the options of a run `answer` resumes.
+  @spec command([String.t()], keyword()) :: term()
+  def command(args, context) do
+    Process.put(@context, context)
     {opts, rest, invalid} = OptionParser.parse(args, strict: @switches)
     if invalid != [], do: Mix.raise("unknown options: #{inspect(invalid)}")
     Mix.Task.run("app.config")
@@ -191,12 +206,15 @@ defmodule Mix.Tasks.Lagrange.Loop do
     profile = HostProfile.load!(File.cwd!())
     Process.put(@repo_child, repo_child(rest, opts))
     if command = intervention(rest, opts), do: with_repo(fn -> intervene(command) end)
-    if act = act(rest, opts), do: with_repo(fn -> record_act(act) end)
+    if act = act(rest, opts), do: with_repo(fn -> record_act(act, opts) end)
     person = opts[:person]
 
     case rest do
       ["setup"] ->
         setup(profile)
+
+      ["mcp"] ->
+        with_repo(&mcp/0)
 
       ["run" | [_ | _] = changes] ->
         cond do
@@ -281,7 +299,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
         with_repo(fn -> pause(opts) end)
 
       ["resume"] ->
-        with_repo(fn -> resume() end)
+        with_repo(fn -> resume(opts) end)
 
       ["limits"] ->
         with_repo(fn -> limits(opts, profile) end)
@@ -329,7 +347,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       _ ->
         Mix.raise(
-          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | deploy --staging | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N|none [--rev R] | inbox | metrics [--days N | --weeks N] [--by-change] [--json] | prepared [--days N] [--json] | pause [--staging | --unprioritized | --steward] | resume [--staging | --unprioritized | --steward | --stream NAME | --change NAME] | limits [--turns N|none --rev R] | gc [--rehearsals] [--dry-run] | react | steward | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE... [--on HOST] | rehearse --stale | ledger put KIND KEY TEXT [--rev R] | ledger done KIND KEY | ledger list | brief --orchestrator | reap --loop RUN | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT"
+          "usage: mix lagrange.loop setup | mcp | run CHANGE... | status | log [LOOP | --staging] | deploy --staging | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N|none [--rev R] | inbox | metrics [--days N | --weeks N] [--by-change] [--json] | prepared [--days N] [--json] | pause [--staging | --unprioritized | --steward] | resume [--staging | --unprioritized | --steward | --stream NAME | --change NAME] | limits [--turns N|none --rev R] | gc [--rehearsals] [--dry-run] | react | steward | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE... [--on HOST] | rehearse --stale | ledger put KIND KEY TEXT [--rev R] | ledger done KIND KEY | ledger list | brief --orchestrator | reap --loop RUN | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT"
         )
     end
   end
@@ -389,8 +407,28 @@ defmodule Mix.Tasks.Lagrange.Loop do
   defp act([command | args], _opts) when command in @acts, do: {command, Enum.join(args, " ")}
   defp act(_rest, _opts), do: nil
 
-  defp record_act({command, subject}),
-    do: Lagrange.Loop.Orchestrator.act(File.cwd!(), command, subject)
+  defp record_act({command, subject}, opts),
+    do:
+      Lagrange.Loop.Orchestrator.act(File.cwd!(), command, subject,
+        surface: surface(),
+        actor: by(opts)
+      )
+
+  defp surface, do: Keyword.get(Process.get(@context, []), :surface) || "cli"
+
+  # `coding-loop/FR-009`: standard output carries the protocol, so the
+  # log goes to standard error.
+  defp mcp do
+    _ = :logger.remove_handler(:default)
+
+    :ok =
+      :logger.add_handler(:default, :logger_std_h, %{
+        config: %{type: :standard_error},
+        formatter: Logger.default_formatter()
+      })
+
+    Lagrange.Loop.Mcp.serve(root: File.cwd!())
+  end
 
   defp acts(person) do
     case Lagrange.Loop.Orchestrator.acts(File.cwd!(), person) do
@@ -649,7 +687,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
-  defp steer(opts), do: Keyword.take(opts, [:rev, :by])
+  defp steer(opts), do: Keyword.take(opts, [:rev, :by]) ++ [surface: surface()]
 
   defp inbox do
     root = File.cwd!()
@@ -676,21 +714,21 @@ defmodule Mix.Tasks.Lagrange.Loop do
   defp pause(opts) do
     Ash.create!(
       Lagrange.Loop.Store.Hold,
-      %{repo_root: File.cwd!(), target: "all", reason: opts[:reason] || "paused", by: "person"},
+      %{repo_root: File.cwd!(), target: "all", reason: opts[:reason] || "paused", by: by(opts)},
       action: :place
     )
 
     Mix.shell().info("every start is held until mix lagrange.loop resume")
   end
 
-  defp resume do
+  defp resume(opts) do
     holds =
       Lagrange.Loop.Store.Hold
       |> Ash.Query.for_read(:active)
       |> Ash.Query.filter(target == "all" and repo_root == ^File.cwd!())
       |> Ash.read!()
 
-    Enum.each(holds, &Ash.update!(&1, %{lifted_by: "person"}, action: :lift))
+    Enum.each(holds, &Ash.update!(&1, %{lifted_by: by(opts)}, action: :lift))
     Mix.shell().info("lifted #{length(holds)} hold(s)")
   end
 
@@ -817,7 +855,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
   end
 
   defp ledger_done(kind, key) do
-    case Lagrange.Loop.Orchestrator.done(File.cwd!(), kind, key) do
+    case Lagrange.Loop.Orchestrator.done(File.cwd!(), kind, key, surface: surface()) do
       {:ok, entry} -> Mix.shell().info(Lagrange.Loop.Orchestrator.line(entry))
       {:error, reason} -> Mix.raise("ledger done: " <> reason)
     end
@@ -1060,8 +1098,20 @@ defmodule Mix.Tasks.Lagrange.Loop do
     Lagrange.Loop.Inbox.withdraw(root, root)
 
     if opts[:json],
-      do: Mix.shell().info(JSON.encode!(Status.json(root, profile))),
-      else: Mix.shell().info(revs(root) <> Status.report(root, profile))
+      do:
+        Mix.shell().info(
+          JSON.encode!(
+            Map.put(
+              Status.json(root, profile),
+              "orchestrators",
+              length(Lagrange.Loop.Mcp.present(root))
+            )
+          )
+        ),
+      else:
+        Mix.shell().info(
+          revs(root) <> Lagrange.Loop.Mcp.line(root) <> "\n\n" <> Status.report(root, profile)
+        )
   end
 
   # `coding-loop/FR-207`: the rev a steering command carries.
@@ -1131,7 +1181,12 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   defp answer(run, text, opts, profile) do
     agent_opts = if cli = opts[:agent_cli], do: [executable: cli], else: []
-    runner = [agent_opts: agent_opts, profile: profile]
+
+    runner =
+      Keyword.merge(
+        [agent_opts: agent_opts, profile: profile],
+        Keyword.get(Process.get(@context, []), :runner) || []
+      )
 
     case Lagrange.Loop.Decide.decide(
            File.cwd!(),
@@ -1175,7 +1230,11 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
-  defp actor(opts), do: [by: if(opts[:by] == "orchestrator", do: :orchestrator, else: :person)]
+  defp actor(opts),
+    do: [
+      by: if(opts[:by] == "orchestrator", do: :orchestrator, else: :person),
+      surface: surface()
+    ]
 
   # The drafts among `names` that wait for approval are decided one at a
   # time first (`coding-loop/FR-206/S5`): an approval another client already

@@ -175,6 +175,9 @@
         "no Ash resource owns `oban_jobs`"
   },
   "read_then_filter" => %{
+    "packages/lagrange_loop/lib/lagrange/loop/mcp.ex" =>
+      "a presence row counts only while its server's process lives, " <>
+        "checked with `Process.alive?/1` or `kill -0`; no column holds that",
     "packages/lagrange_hosting/lib/lagrange/hosting/reconcile.ex" =>
       "`Enum.count/2` over rows the query already chose, counting which " <>
         "`:mark_failed` updates succeeded; nothing is filtered out",
