@@ -54,9 +54,16 @@
 - name: The loop owner's profile, checkouts and setup
   ansible.builtin.import_tasks: checkouts.yml
 
+- name: The scratch ceiling, the daily sweep per loop account and the journal cap (`deployment/FR-357`)
+  ansible.builtin.import_tasks: scratch.yml
+
 - name: Each row with serve, its staging behind basic auth, and each static site
   ansible.builtin.include_tasks: serve.yml
   when: lagrange_serve_rows | length > 0 or lagrange_serve_static_sites | length > 0
+
+- name: The steward's account, policy, sudoers lines and timer, with no production key (coding-loop/FR-366)
+  ansible.builtin.include_tasks: steward.yml
+  when: lagrange_steward_enabled | bool
 
 - name: The converged marker's directory
   ansible.builtin.file:

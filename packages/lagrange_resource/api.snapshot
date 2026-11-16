@@ -190,6 +190,7 @@ module Lagrange.Resource.Verification
 module Lagrange.Resource.Verifiers.TenantIsolation
 module Lagrange.Scope
 module Lagrange.Scope.Checks.OwnsParent
+module Lagrange.Scope.ReadOnly
 module Lagrange.Scope.TenantSource
 module Lagrange.Verification.Recorder
 module Lagrange.Verification.Runtime

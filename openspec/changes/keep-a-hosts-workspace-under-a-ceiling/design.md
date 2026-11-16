@@ -45,6 +45,13 @@ Per the host rule that every server step is a role, the tmpfiles rules,
 the timer and the journald drop-in live in the `loop_host` role, and
 converge is idempotent.
 
+The `/tmp` rule is `d /tmp 1777 root root 3d` with `x` lines for the
+kept entries. It sorts before the distribution's `tmp.conf`, whose
+`D /tmp` line then yields to it. The rule is installed on loop hosts
+only: a host that is not a loop host keeps the distribution's no-age
+default. The 1-day rules for `/tmp/gl-*` and `/tmp/loop-base-*` stay
+(SCR-003).
+
 ## Risks
 
 - A TTL that is too short removes a worktree a person is reading. The

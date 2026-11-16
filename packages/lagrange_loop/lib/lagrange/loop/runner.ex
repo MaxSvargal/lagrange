@@ -6,8 +6,9 @@ defmodule Lagrange.Loop.Runner do
   (`coding-loop/FR-051`) rotated by budget (`coding-loop/FR-052`), the
   check after every turn (`coding-loop/FR-003`), repairs, one restart and
   a park (`coding-loop/FR-004`), change requests (`coding-loop/FR-005`),
-  overflows (`coding-loop/FR-053`) and a named outcome
-  (`coding-loop/FR-006`).
+  overflows (`coding-loop/FR-053`), a named outcome
+  (`coding-loop/FR-006`) and the archive of a change that arrives finished
+  (`coding-loop/FR-269`).
 
   Options: `:base`, `:from` (a loop id or its prefix, or the branch to resume
   by change), `:model`, `:agent`
@@ -263,6 +264,7 @@ defmodule Lagrange.Loop.Runner do
       last_check: nil,
       last_note: nil,
       notes: List.wrap(Keyword.get(opts, :notes, [])),
+      stalled: Keyword.get(opts, :stalled, %{}),
       prior: if(mode == :plan, do: PlanRun.prior(root, first)),
       soft: Path.join(System.tmp_dir!(), "loop-soft-#{run}"),
       land: Keyword.get(opts, :land, true),
@@ -430,7 +432,12 @@ defmodule Lagrange.Loop.Runner do
           {st, done ++ [{change, :waiting}]}
 
         false ->
-          {st, done}
+          if mine == [] and st.land and st.mode == :code and finished?(st.worktree, change) do
+            {st, outcome} = arrived(st, change)
+            if outcome == :converged, do: {st, done}, else: {st, done ++ [{change, outcome}]}
+          else
+            {st, done}
+          end
       end
     end)
   end
@@ -450,6 +457,34 @@ defmodule Lagrange.Loop.Runner do
 
       true ->
         {st, done}
+    end
+  end
+
+  defp finished?(worktree, change) do
+    tasks = Tasks.all(worktree, change)
+    tasks != [] and Enum.all?(tasks, &(&1.box == :ticked))
+  end
+
+  defp arrived(st, change) do
+    case switch(st, change) do
+      {%{} = st, _} ->
+        case Gatehouse.OpenSpec.ArchiveReady.reasons(st.worktree, change) do
+          [] ->
+            archive(st, change, %{repairs: 0, rounds: 0})
+
+          reasons ->
+            park(
+              st,
+              change,
+              "every task is ticked, but the change cannot be archived: " <>
+                Enum.join(reasons, "; "),
+              "archive_ready"
+            )
+        end
+
+      {:error, reason} ->
+        record(st, nil, change, "harness_fault", %{"reason" => reason})
+        {st, :waiting}
     end
   end
 
@@ -528,7 +563,7 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp archive(st, change, k) do
-    case Finish.archive(st.worktree, change) do
+    case Finish.archive(st.worktree, change, st.config[:archive]) do
       {:ok, sha} ->
         record(st, nil, change, "archived", %{"commit" => sha})
         land(st, change, k)
@@ -985,7 +1020,8 @@ defmodule Lagrange.Loop.Runner do
       "skills" => if(mode != :same, do: session_skills(st, task))
     })
 
-    ctx = context(st, task, start_check, skill, switched)
+    {st, stall} = stall_for(st, task)
+    ctx = Map.put(context(st, task, start_check, skill, switched), :stall, stall)
     prompt = if mode == :same, do: Prompt.next(ctx), else: Prompt.first(ctx)
 
     attempt(st, run, task, %{
@@ -1004,6 +1040,18 @@ defmodule Lagrange.Loop.Runner do
       ctx: ctx,
       fresh: if(mode == :same, do: Prompt.first(fresh(st, task, ctx, start_check)))
     })
+  end
+
+  # `coding-loop/FR-477`: the stall a retry carries goes to the first turn on
+  # its task and to no later one.
+  defp stall_for(st, task) do
+    case Map.get(st, :stalled, %{})[task.change] do
+      %{"task" => id} = stall when id == task.id ->
+        {%{st | stalled: Map.delete(st.stalled, task.change)}, stall}
+
+      _ ->
+        {st, nil}
+    end
   end
 
   defp fresh(st, task, ctx, check) do
@@ -1392,12 +1440,12 @@ defmodule Lagrange.Loop.Runner do
     request = %{
       prompt: a.prompt,
       system: Prompt.system(),
-      settings: Prompt.settings(),
+      settings: Prompt.settings(st.config[:turn_waits]),
       cwd: st.worktree,
       model: entry,
       resume: a.resume,
       schema: Prompt.note_schema(),
-      tools: RolePrompt.tools(:coder),
+      tools: RolePrompt.tools(:coder, st.config[:turn_waits]),
       env: [{"LAGRANGE_LOOP_SOFT", soft_file}],
       on_call: on_call
     }
@@ -1430,6 +1478,7 @@ defmodule Lagrange.Loop.Runner do
           record(st, nil, st.change, "turn_waiting", %{"lanes" => lanes, "source" => source})
         end,
         limit_wait: st.config[:limit_wait],
+        load_per_core: st.config[:load_per_core],
         notify: limit_notify(st, st.change)
       ] ++ st.waits
     )
@@ -1520,6 +1569,10 @@ defmodule Lagrange.Loop.Runner do
       "cost_usd" => figures.cost_usd,
       "wall_ms" => turn.wall_ms,
       "tool_calls" => figures.tool_calls,
+      "tool_messages" => figures.tool_messages,
+      "tool_wait_ms" => figures.tool_wait_ms,
+      "refused_waits" => figures.refused_waits,
+      "polls" => figures.polls,
       "before_first_edit" => figures.before_first_edit,
       "edited" => figures.edited,
       "compacted" => figures.compacted,
@@ -1686,11 +1739,19 @@ defmodule Lagrange.Loop.Runner do
     attempt(st, run, task, %{a | prompt: prompt, resume: nil, role: :fallback, restarted: true})
   end
 
+  # `coding-loop/FR-476`: the stall keeps the base commit its branch held
+  # and the change's tree there, so the watch starts it again once the base
+  # moved past it.
   defp stall(st, run, task, reason) do
+    fork = Git.fork_point(st.worktree, st.base)
+    base = Git.commit(st.worktree, fork) || fork
+
     record(st, run, task.change, "verdict", %{
       "task" => task.id,
       "verdict" => "stalled",
-      "reason" => reason
+      "reason" => reason,
+      "base" => base,
+      "tree" => Git.tree(st.worktree, base, task.change)
     })
 
     {:ok, _} = keep(st, run, task)
@@ -2140,6 +2201,10 @@ defmodule Lagrange.Loop.Runner do
       "usd" => d["cost_usd"],
       "wall_ms" => d["wall_ms"],
       "tool_calls" => d["tool_calls"],
+      "tool_messages" => d["tool_messages"],
+      "tool_wait_ms" => d["tool_wait_ms"],
+      "refused_waits" => d["refused_waits"],
+      "polls" => d["polls"],
       "new_session" => d["new_session"]
     }
 

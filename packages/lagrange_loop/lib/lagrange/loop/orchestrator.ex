@@ -157,7 +157,9 @@ defmodule Lagrange.Loop.Orchestrator do
 
   @doc """
   Records the act `command` on `subject` in `root` under the person,
-  surface and session of `opts`, as `put/5` takes them: one `act` event.
+  surface and session of `opts`, as `put/5` takes them, and its `:actor`,
+  `person` (the default) or `orchestrator` (`coding-loop/FR-009`): one
+  `act` event.
   """
   @spec act(Path.t(), String.t(), String.t(), keyword()) :: :ok
   def act(root, command, subject, opts \\ []) do
@@ -173,7 +175,8 @@ defmodule Lagrange.Loop.Orchestrator do
           "subject" => subject,
           "person" => by.person,
           "surface" => by.surface,
-          "session" => by.session
+          "session" => by.session,
+          "actor" => Keyword.get(opts, :actor, "person")
         }
       },
       action: :record
@@ -196,12 +199,15 @@ defmodule Lagrange.Loop.Orchestrator do
 
       what =
         if event.kind == "act",
-          do: String.trim("#{d["command"]} #{d["subject"]}"),
+          do: String.trim("#{d["command"]} #{d["subject"]}") <> actor(d["actor"]),
           else: "ledger #{d["act"]} #{d["entry"]} rev #{d["rev"]}"
 
       "#{at(event.inserted_at)} #{d["person"]} #{d["surface"]}#{session}: #{what}"
     end)
   end
+
+  defp actor(nil), do: ""
+  defp actor(actor), do: ", actor #{actor}"
 
   @doc "The ledger of `root` oldest first, narrowed by `:kind` and `:person`."
   @spec list(Path.t(), keyword()) :: [struct()]
@@ -249,6 +255,7 @@ defmodule Lagrange.Loop.Orchestrator do
         "mix lagrange.loop ledger list --kind merge"
       ),
       waiting(root),
+      approved(root),
       part("notices", notices(root), "mix lagrange.loop inbox"),
       part("holds and budget", holds(root), "mix lagrange.loop status", [budget(config)]),
       part("plan", open_entries(root, "plan"), nil),
@@ -272,6 +279,14 @@ defmodule Lagrange.Loop.Orchestrator do
   # out, and the fixed lines after the rows.
   defp part(title, rows, more, tail \\ []),
     do: %{title: title, rows: rows, more: more, hidden: 0, tail: tail}
+
+  # The approved changes in the watch's start order with their waiting
+  # counts (`coding-loop/FR-492`); over the cap the last ones go first.
+  defp approved(root) do
+    "approved"
+    |> part(Lagrange.Loop.Watch.approved(root), "mix lagrange.loop status")
+    |> Map.put(:drop, :last)
+  end
 
   # Drops the oldest row of the droppable section with the most rows until
   # the body fits. Waiting items and open plan entries stay, and a body they
@@ -307,6 +322,9 @@ defmodule Lagrange.Loop.Orchestrator do
       {index, _} -> index
     end
   end
+
+  defp drop_oldest(%{drop: :last, rows: rows} = section),
+    do: %{section | rows: Enum.drop(rows, -1), hidden: section.hidden + 1}
 
   defp drop_oldest(%{rows: [_ | rows]} = section),
     do: %{section | rows: rows, hidden: section.hidden + 1}

@@ -178,12 +178,22 @@ defmodule Lagrange.Product.WiringTest do
   } do
     product = Path.join(tmp, "compiled")
 
+    # guards: with the suite's whole code path kept, consolidating protocols read every
+    # beam of every dependency; on a loaded node that ran past the test timeout, and the
+    # killed test left the node's cwd in a removed directory for every test after it
     write(product, %{
       "mix.exs" => """
       defmodule CompiledProduct.MixProject do
         use Mix.Project
 
-        def project, do: [app: :compiled_product, version: "0.1.0", deps: [], prune_code_paths: false]
+        def project,
+          do: [
+            app: :compiled_product,
+            version: "0.1.0",
+            deps: [],
+            prune_code_paths: false,
+            consolidate_protocols: false
+          ]
       end
       """,
       "lib/compiled_product.ex" => "defmodule CompiledProduct do\nend\n"
@@ -205,6 +215,10 @@ defmodule Lagrange.Product.WiringTest do
     end)
 
     assert File.exists?(beam)
+
+    refute File.exists?(
+             Path.join(product, "_build/#{Mix.env()}/lib/compiled_product/consolidated")
+           )
   end
 
   @tag scenario: "platform/FR-079/S2"
@@ -407,6 +421,45 @@ defmodule Lagrange.Product.WiringTest do
           assert inlined == source
         end
       end
+    end)
+  end
+
+  # guards: each reference a transform met read every framework package's mix file again
+  # through the node's file server; on a loaded node one test's hundreds of reads ran past
+  # the test timeout. A process reads them once per checkout.
+  @tag subject: "Lagrange.Product.Upgrade.Layout.transform/2/repeat-reads-no-framework-mix-file"
+  test "a repeated transform reads no framework package's mix file again", %{product: product} do
+    File.cd!(product, fn ->
+      {form, _default} = hd(@forms)
+      source = "defmodule ProductApp.Framework do\n  def framework, do: #{form}\nend\n"
+      # A source outside mix.exs and config/ asks whether its project uses the kernel.
+      lib = "apps/product_app/lib/product_app/framework.ex"
+      {:ok, rewritten, %{}} = Layout.transform(lib, source)
+
+      server = Process.whereis(:file_server_2)
+      me = self()
+      :erlang.trace(server, true, [:receive])
+
+      try do
+        assert {:ok, ^rewritten, %{}} = Layout.transform(lib, source)
+      after
+        :erlang.trace(server, false, [:receive])
+      end
+
+      reads =
+        Stream.repeatedly(fn ->
+          receive do
+            {:trace, ^server, :receive, {:"$gen_call", {^me, _}, request}} -> request
+            {:trace, ^server, :receive, _other} -> :other
+          after
+            100 -> :done
+          end
+        end)
+        |> Enum.take_while(&(&1 != :done))
+        |> Enum.filter(&(is_tuple(&1) and elem(&1, 0) == :read_file))
+        |> Enum.map(&to_string(elem(&1, 1)))
+
+      assert Enum.filter(reads, &(&1 =~ ~r{packages/[^/]+/mix\.exs$})) == []
     end)
   end
 

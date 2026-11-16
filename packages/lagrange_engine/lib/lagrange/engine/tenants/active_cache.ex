@@ -23,20 +23,25 @@ defmodule Lagrange.Engine.Tenants.ActiveCache do
     {:ok, nil}
   end
 
-  @doc "The active tenant ids, at most `ttl_ms` old. `opts`: `ttl_ms`."
+  @doc """
+  The active tenant ids, at most `ttl_ms` old. `opts`: `ttl_ms`, and `table`,
+  an ETS table to keep them in instead of the node's, for a caller whose
+  reads must not see another caller's, such as a test beside others.
+  """
   @spec active(keyword()) :: [term()]
   def active(opts \\ []) do
     ttl = Keyword.get_lazy(opts, :ttl_ms, &ttl_ms/0)
+    table = Keyword.get(opts, :table, @table)
     now = System.monotonic_time(:millisecond)
 
-    case lookup() do
+    case lookup(table) do
       {at, ids} when ttl > 0 and now - at < ttl -> ids
-      _stale -> keep(now, Lagrange.Engine.Tenants.active())
+      _stale -> keep(table, now, Lagrange.Engine.Tenants.active())
     end
   end
 
-  defp lookup do
-    case :ets.lookup(@table, :active) do
+  defp lookup(table) do
+    case :ets.lookup(table, :active) do
       [{:active, at, ids}] -> {at, ids}
       [] -> nil
     end
@@ -44,8 +49,8 @@ defmodule Lagrange.Engine.Tenants.ActiveCache do
     ArgumentError -> nil
   end
 
-  defp keep(now, ids) do
-    :ets.insert(@table, {:active, now, ids})
+  defp keep(table, now, ids) do
+    :ets.insert(table, {:active, now, ids})
     ids
   rescue
     ArgumentError -> ids

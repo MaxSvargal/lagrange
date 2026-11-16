@@ -229,7 +229,7 @@ defmodule Gatehouse.Gates do
     cap = Gatehouse.Capped.cap(:step)
 
     {status, message, peak, stats} =
-      case Gatehouse.Capped.run(fn -> attempt(step, argv) end, cap, sample: true) do
+      case Gatehouse.Capped.run(fn -> raced(step, argv) end, cap, sample: true) do
         {:ok, {{status, message}, stats}, peak} ->
           {status, message, peak, stats}
 
@@ -239,6 +239,9 @@ defmodule Gatehouse.Gates do
         {:exit, reason} ->
           {:failed, "exited: #{inspect(reason)}", 0, %{}}
       end
+
+    if path = stats["build_race"],
+      do: Mix.shell().error("environment: build race in #{step.name}: #{path}; ran it once more")
 
     seconds = (System.monotonic_time(:millisecond) - started) / 1000
     kind = if status == :failed and message, do: ctx.classify.(message)
@@ -254,6 +257,21 @@ defmodule Gatehouse.Gates do
       kind: kind,
       stats: stats
     }
+  end
+
+  # testing/FR-1230: a file error under a build's consolidated protocols is
+  # another command's write, so the step runs once more; a second failure is
+  # the step's own. `stats` records the first run's path.
+  defp raced(step, argv) do
+    first = attempt(step, argv)
+
+    with {{:failed, message}, _stats} <- first,
+         path when is_binary(path) <- Gatehouse.Environment.build_race(message) do
+      {outcome, stats} = attempt(step, argv)
+      {outcome, Map.put(stats, "build_race", path)}
+    else
+      _ -> first
+    end
   end
 
   # A step that ran test lanes leaves its load fields in its process.
@@ -383,13 +401,20 @@ defmodule Gatehouse.Gates do
   defp status_text(%Result{status: :warned}), do: "warned"
   defp status_text(%Result{status: :skipped}), do: "skipped"
 
-  defp note(%Result{status: :failed, step: step}), do: "  " <> fix_text(step.fix)
+  defp note(%Result{status: :failed, step: step, stats: stats}),
+    do: "  " <> skipped_text(stats || %{}) <> fix_text(step.fix)
 
   defp note(%Result{status: :environment, kind: kind}),
     do: "  #{Gatehouse.Environment.label(kind)}: #{Gatehouse.Environment.fix(kind)}"
 
   defp note(%Result{message: message}) when is_binary(message), do: "  " <> first_line(message)
   defp note(_result), do: ""
+
+  # testing/FR-1302: what a red test step did not start or rerun.
+  defp skipped_text(%{"not_started" => started, "not_rerun" => rerun}),
+    do: "#{started} items not started, #{rerun} failed tests not rerun; "
+
+  defp skipped_text(_stats), do: ""
 
   defp first_line(text) do
     case String.split(text, "\n", trim: true) do

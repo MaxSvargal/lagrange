@@ -33,6 +33,14 @@
   is. Call either from an `async: false` test; an `async: true` one is refused.
 - The template a run builds from a set of files and a role is named by
   `LagrangeTestKit.Database.template_name/2`.
+- A product with an owner role and a narrower application role passes
+  `roles: [owner: o, app: a]` to `LagrangeTestKit.start/1` or
+  `LagrangeTestKit.Database.open/3`, or sets it in
+  `config :lagrange_test_kit, LagrangeTestKit.Database`: migrations run as the
+  owner, the suite connects as the app role and cleanup runs as the owner
+  (`testing/FR-1182`). `grants: {Module, :function}` replaces the default
+  grants to the app role; the function takes the template's URL and the two
+  role names. `role:` alone keeps one role for both.
 - The PostgreSQL image a run starts: `LagrangeTestKit.Database.image/3` reads
   `LAGRANGE_POSTGRES_IMAGE`, then the product's `services.env`, then the
   framework's pin (`deployment/FR-053`).

@@ -18,9 +18,15 @@ defmodule Ops.Gates.TreeGuardsTest do
     Gatehouse.Planner.plan(step, paths, fn _scope, _paths -> :skip end)
   end
 
+  # guards: a graph of the whole repository is seconds of reads; built per test it was
+  # three walks of every file at once, and a loaded node ran them past the test timeout
+  # The scan cache is keyed by each file's hash, so a run reuses the last one's.
+  setup_all do
+    %{graph: Affected.graph(@root, Path.expand("../../tmp/tree_guards_scans", __DIR__))}
+  end
+
   setup %{tmp_dir: dir} do
-    store = Path.join(dir, "passes")
-    %{store: store, graph: Affected.graph(@root, store)}
+    %{store: Path.join(dir, "passes")}
   end
 
   @tag scenario: "testing/FR-1119/S1"

@@ -51,7 +51,10 @@ One role per commit, each with the snapshot from 3.3 as its oracle, and each lea
 - [x] 6.12 Gate `accounts/tasks/proc_hidepid.yml` for a guest, which edits `/etc/fstab`, the process-visibility group and the `/proc` mount; verify `deployment/FR-202/S2`; oracle: a local `--check` converge as a guest reports it skipped, and the snapshot shows `/etc/fstab` and `/etc/group` unchanged apart from the guest's own accounts.
 - [x] 6.13 Import `confinement`, `toolchain` and `drift` in `molecule/cohost/steps/guest.yml` in the generated site's order, so the scenario's guest runs every gated role; verify `deployment/FR-202/S2`, `deployment/FR-202/S15`; oracle: the `cohost` snapshot passes with these roles in the guest step, `shop-as`, `shop-status` and `shop-drift.timer` exist, and `/opt/pipx` and `/usr/local/bin/ansible-playbook` are unchanged.
 - [x] 6.14 Gate the `backups` role off for a guest in `backups/tasks/main.yml`, so a guest writes no stanza, dump, timer, slice or backup secret while `harden-the-shared-host` builds its own form; oracle: a local `--check` converge as a guest reports every task of the role skipped, and the owner's render is unchanged.
-- [ ] 6.15 Confirm a single-product host changes nothing; verify `deployment/FR-202/S8`; oracle: the `default` and `products` scenarios' steps stay green, and the rendered files match the previous ref's.
+- [x] 6.15 Confirm a single-product host changes nothing; verify `deployment/FR-202/S8`; oracle: the `default` and `products` scenarios' steps stay green, and the rendered files match the previous ref's.
+  Evidence: 2026-11-15 on aaee19efb, `products` passed (`host_products_molecule_test.exs`, 185 s) with a new FR-202/S8 verify play, no `/etc/lagrange/host.json` and nothing in the `lagrange-converge` journal; `mix host.rehearse default` passed converge, idempotence and verify. The rendered single-product files are held byte for byte by the 5.1 and 5.4 render tests (`host_cohost_test.exs`, "the default port renders the unit a single product has today", "two products of one inventory share one rule"), not by a diff against an older ref, because roles changed by other changes since 2026-11-04 would differ for reasons outside this one.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/platform/tasks/host_ledger_write.yml -- the `when: lagrange_host_allocation is defined` guard removed; converge_lock.yml -- `lagrange_host_cohosted | bool` replaced by `true`
+  Caught-by: packages/lagrange_host/test/host_cohost_test.exs -- "a declaration with no allocation writes none" and "a product with neither variable takes no lock" (FR-202/S8, 2 of 2 failed)
 
 ## 7. Helper, build and deploy
 
@@ -66,5 +69,7 @@ One role per commit, each with the snapshot from 3.3 as its oracle, and each lea
 
 ## 13. Final run and target
 
-- [ ] 13.1 Grade a second converge of each product; verify `deployment/FR-209/S5`; oracle: `changed=0` on both.
-- [ ] 13.2 Run the full `cohost` scenario once on the final head and archive the log; oracle: one pass, and one heavy run at a time.
+- [x] 13.1 Grade a second converge of each product; verify `deployment/FR-209/S5`; oracle: `changed=0` on both.
+  Evidence: the `cohost` scenario's "A second converge of each changes nothing" play runs `owner-again` and `guest-again` with `unchanged: true`, which `step.yml` asserts as `changed=0 `; `host_cohost_molecule_test.exs` now names `deployment/FR-209/S5`, and the 13.2 run passed it. No behaviour changed: the grade existed, the subject tag was missing.
+- [x] 13.2 Run the full `cohost` scenario once on the final head and archive the log; oracle: one pass, and one heavy run at a time.
+  Evidence: `evidence/cohost-2026-11-15.txt`, one pass, 1752.6 s including the wait, after the run waited its heavy-run turn behind another lane's `loop_host` scenario.

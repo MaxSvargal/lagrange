@@ -125,6 +125,61 @@ defmodule Lagrange.Loop.HostProfile do
   @spec turns_dir(t()) :: Path.t()
   def turns_dir(%__MODULE__{root: root}), do: Path.join(root, "turns")
 
+  @doc """
+  The machine's one-minute load, its cores and whether a proof runs
+  (`coding-loop/FR-412`, `coding-loop/FR-413`): on Linux `/proc/loadavg` and an
+  active `lagrange-prepush-*` user unit, elsewhere `sysctl -n vm.loadavg`
+  and a live heavy-run record. A load that does not read is 0.
+  """
+  @spec reading() :: %{load: float(), cores: pos_integer(), proof: boolean()}
+  def reading do
+    linux? = :os.type() == {:unix, :linux}
+    %{load: one_minute(linux?), cores: System.schedulers_online(), proof: proof?(linux?)}
+  end
+
+  defp one_minute(true) do
+    case File.read("/proc/loadavg") do
+      {:ok, text} -> first_number(text)
+      _ -> 0.0
+    end
+  end
+
+  defp one_minute(false) do
+    case System.cmd("sysctl", ~w(-n vm.loadavg), stderr_to_stdout: true) do
+      {text, 0} -> first_number(String.trim_leading(text, "{"))
+      _ -> 0.0
+    end
+  rescue
+    ErlangError -> 0.0
+  end
+
+  defp first_number(text) do
+    case text |> String.split() |> List.first("") |> Float.parse() do
+      {x, _} -> x
+      :error -> 0.0
+    end
+  end
+
+  defp proof?(true) do
+    args =
+      ~w(--user list-units --plain --no-legend --state=active,activating lagrange-prepush-*)
+
+    case System.find_executable("systemctl") do
+      nil ->
+        false
+
+      exe ->
+        match?({out, 0} when byte_size(out) > 0, System.cmd(exe, args, stderr_to_stdout: true))
+    end
+  end
+
+  defp proof?(false) do
+    case Gatehouse.HeavyRun.Records.read(Gatehouse.HeavyRun.port()) do
+      %{"pid" => pid} -> Lagrange.Loop.TurnSlots.os_alive?(to_string(pid))
+      _ -> false
+    end
+  end
+
   @doc "Where the loop keeps a gate run's whole output (`coding-loop/FR-263`)."
   @spec gates_dir(t()) :: Path.t()
   def gates_dir(%__MODULE__{root: root}), do: Path.join(root, "gates")

@@ -6,7 +6,8 @@
 
 - [ ] 2.1 Add the policy of D3 to `:change_password`; verify `accounts/FR-068/S1` and `S2` in `packages/lagrange_kernel/test/lagrange/accounts/change_password_actor_test.exs`; oracle: a policy that authorizes any member of the person's organization passes S1 and fails S2.
 - [ ] 2.2 Add the password page under the signed-in settings and point `:password_change_required` at it (D2); verify `web-shell/FR-424/S1` and `S2` in `packages/lagrange_web_kit/test/lagrange_web/live/password_live_test.exs`; oracle: a refusal that still links the reset mail fails S1, which expects the binding to complete without a new sign-in.
-- [ ] 2.3 Add an upgrade step that names every product call of `:change_password` whose actor is not the record (`Upgrade.notice_calls/3`), and run its dry run on Axonn, Reelsberry and RESHER read-only; verify the step's test with a fixture product holding one such call; oracle: a step that matches only `Ash.update/3` misses `Ash.Changeset.for_update(..., :change_password, ...)` and the fixture has both.
+- [ ] 2.3.1 Add an upgrade step that names every product call of `:change_password` whose actor is not the record (`Upgrade.notice_calls/3`); verify the step's test with a fixture product holding one such call; oracle: a step that matches only `Ash.update/3` misses `Ash.Changeset.for_update(..., :change_password, ...)` and the fixture has both.
+- [ ] 2.3.2 {person: person/002-run-the-upgrade-dry-run-on-the-products.md} After 2.3.1, run the step's dry run on Axonn, Reelsberry and RESHER read-only and record the calls it names. A person's task: the loop host has no GitHub access to Axonn or Reelsberry. {no-behavior: a recorded read-only run; the step is graded by 2.3.1}
 
 ## 3. Isolation and coupling
 

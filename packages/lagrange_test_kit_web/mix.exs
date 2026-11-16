@@ -63,6 +63,8 @@ defmodule LagrangeTestKitWeb.MixProject do
       {:lazy_html, ">= 0.1.0"},
       {:gettext, "~> 1.0"},
       {:stream_data, "~> 1.0"},
+      {:ash_authentication_phoenix, "~> 2.0", only: :test},
+      {:assent, "~> 0.3.2", only: :test, override: true},
       {:phoenix_test, "~> 0.12", only: :test, runtime: false},
       {:phoenix_test_playwright, "~> 0.17", only: :test, runtime: false}
     ]

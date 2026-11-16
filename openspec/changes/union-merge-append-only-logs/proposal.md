@@ -9,6 +9,8 @@ the `bookkeeping` driver for ceilings (`verification/FR-050`), but a
 generated product gets neither for the append-only logs its own docs name,
 and nothing fails when such a log lacks the attribute.
 
+The attribute Lagrange ships for its own log is checked in `packages/gatehouse/lib/gatehouse/lessons.ex:1` (`.gitattributes` line 14).
+
 ## What Changes
 
 - **A declaration.** A product lists its append-only logs under an

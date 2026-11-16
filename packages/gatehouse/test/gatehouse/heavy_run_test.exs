@@ -11,6 +11,7 @@ defmodule Gatehouse.HeavyRunTest do
   @prelude """
   Application.ensure_all_started(:mix)
   Gatehouse.Config.put_override(:docker_free_bytes, {:ok, 1_000_000_000_000})
+  Gatehouse.Config.put_override(:disk_free_bytes, 1_000_000_000_000)
   """
 
   @table """
@@ -40,7 +41,9 @@ defmodule Gatehouse.HeavyRunTest do
       {"GATEHOUSE_HEAVY_PORT", Integer.to_string(port)},
       {"XDG_STATE_HOME", dir},
       {"GATEHOUSE_HEAVY_RUN", nil},
-      {"GATEHOUSE_HOST_HEAVY_RUNS", nil},
+      # 0, not unset: a queued run's systemd unit fills an unset name from
+      # the user manager's environment, where a host puts its bound.
+      {"GATEHOUSE_HOST_HEAVY_RUNS", "0"},
       {"GATEHOUSE_HEAVY_RUNS", nil},
       {"GATEHOUSE_TEST_PASSES", nil}
     ]

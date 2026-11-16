@@ -1,5 +1,38 @@
 ## ADDED Requirements
 
+### Requirement: `testing/FR-1124` - a package's lanes wait only for the builds they read
+
+In a push gate, a lane of the suites step SHALL start once `compile` and every build-writing step's work on that lane's package and the packages it depends on have passed, and SHALL NOT wait for a build writer's work on any other package. `boundary.packages` SHALL report each package as it finishes it, so its lanes can start before the step ends.
+
+#### Scenario: an unrelated package still compiling {#testing/FR-1124/S1}
+- **GIVEN** a push gate whose `boundary.packages` has finished package A and is still compiling package B, which A does not depend on
+- **WHEN** A's lane is ready
+- **THEN** it starts before `boundary.packages` ends
+
+#### Scenario: a dependency still compiling {#testing/FR-1124/S2}
+- **GIVEN** the state of S1, where package C depends on B
+- **WHEN** C's lane is ready
+- **THEN** it starts only after `boundary.packages` has finished B
+
+### Requirement: `testing/FR-1125` - a static step skips a project whose inputs already passed
+
+`boundary.packages` and `sobelow` SHALL record a project as passed in the pass store under a hash of the project's files outside `test/`, `deps/` and `_build/`, the lock, the files of the path dependencies the project compiles against, the step's configuration and the tool's version, and SHALL skip, printing it as passed on that hash, a project whose hash has a recorded pass. A project with an input that cannot be hashed SHALL be run. A failure, a finding or an interrupted run SHALL record no pass, and `mix prepush --all` SHALL run every project.
+
+#### Scenario: an unchanged package {#testing/FR-1125/S1}
+- **GIVEN** two fixture packages, both recorded passing `boundary.packages` and `sobelow`
+- **WHEN** one source file of the first changes and the gate runs both steps
+- **THEN** each step runs the first package and prints the second as passed on its hash
+
+#### Scenario: a path dependency changed {#testing/FR-1125/S2}
+- **GIVEN** the state of S1, where the second package depends on the first by path
+- **WHEN** a module of the first that the second calls changes
+- **THEN** `boundary.packages` runs both packages
+
+#### Scenario: a finding records nothing {#testing/FR-1125/S3}
+- **GIVEN** a fixture package with a Sobelow finding not in its skips file
+- **WHEN** the step runs twice on the same tree
+- **THEN** both runs scan the package and fail
+
 ### Requirement: `testing/FR-1289` - packages compile alone skips a package whose inputs passed
 
 `packages compile alone` SHALL record each package it compiled alone as passed in the pass store under the project hash of `testing/FR-1125`, and SHALL skip, printing it as passed on that hash, a package whose hash has a recorded pass. The starter product's install, boot and run SHALL be keyed on the hashes of every kernel package and the starter's template together, and SHALL run when any of them has no pass. A failure or an interrupted run SHALL record no pass, and `mix prepush --all` SHALL compile every package and run the starter.
@@ -61,3 +94,17 @@ In a prepush, the test step SHALL print, as each lane ends, one line `lane NAME:
 - **GIVEN** the durations of S2
 - **WHEN** the test step of `mix precommit` ends
 - **THEN** its log holds five serial rows
+
+### Requirement: `testing/FR-1306` - `sobelow` and `packages compile alone` pass earlier on their inputs
+
+When every project of `sobelow` is skipped on its `testing/FR-1125` hash, or every package of `packages compile alone` is skipped on its `testing/FR-1289` hash, the step SHALL start no scan or compile process, SHALL end within 5 seconds, and SHALL be printed and counted with the steps passed earlier in the run's summary. A step with at least one project to run SHALL run as those requirements say and SHALL NOT be counted as passed earlier.
+
+#### Scenario: an unchanged package tree passes earlier {#testing/FR-1306/S1}
+- **GIVEN** a fixture repository whose every project has a recorded pass of both steps on its hash
+- **WHEN** a commit changes only a Markdown file and the gate runs
+- **THEN** each step ends within 5 s, no `sobelow` or `mix compile` process starts, and the summary counts both among the steps passed earlier
+
+#### Scenario: a changed package runs {#testing/FR-1306/S2}
+- **GIVEN** the state of S1
+- **WHEN** one source file of one package changes and the gate runs
+- **THEN** each step runs the projects whose hash has no pass, and neither step is counted as passed earlier

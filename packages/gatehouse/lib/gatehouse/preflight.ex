@@ -230,8 +230,8 @@ defmodule Gatehouse.Preflight do
       for dir <- lock_dirs(root),
           file = Path.join([root, dir, "node_modules", "playwright-core", "browsers.json"]),
           File.regular?(file),
-          revision = chromium_revision(file),
-          do: {dir, revision}
+          revisions = browser_revisions(file),
+          do: {dir, revisions}
 
     case needing do
       [] ->
@@ -240,28 +240,59 @@ defmodule Gatehouse.Preflight do
       list ->
         cache = browsers_path(root, list, opts)
 
-        case Enum.reject(list, fn {_dir, rev} ->
-               File.dir?(Path.join(cache, "chromium-#{rev}"))
-             end) do
+        case Enum.reject(list, fn {_dir, revisions} -> installed?(cache, revisions) end) do
           [] ->
             :ok
 
           missing ->
             {:gaps,
-             for {dir, rev} <- missing do
-               {"Playwright browser chromium-#{rev} is not in #{cache}",
-                "npm exec --prefix #{relative(dir)} -- playwright install chromium"}
+             for {dir, revisions} <- missing do
+               {wanted, command} = repair(revisions)
+
+               {"Playwright browser #{wanted} is not in #{cache}",
+                "npm exec --prefix #{relative(dir)} -- playwright install #{command}"}
              end}
         end
     end
   end
 
-  defp chromium_revision(file) do
+  # The directories the cache may hold for a package: the headless shell the
+  # host role installs (deployment/FR-358) and the full chromium. Either one
+  # serves, because a headless Playwright run uses the headless shell.
+  defp installed?(cache, revisions) do
+    Enum.any?(candidates(revisions), fn {name, _command} -> File.dir?(Path.join(cache, name)) end)
+  end
+
+  defp repair(revisions) do
+    {name, command} = revisions |> candidates() |> List.first()
+    {name, command}
+  end
+
+  defp candidates(%{shell: shell, chromium: chromium}) do
+    shell_dir =
+      if shell, do: [{"chromium_headless_shell-#{shell}", "chromium-headless-shell"}], else: []
+
+    chromium_dir = if chromium, do: [{"chromium-#{chromium}", "chromium"}], else: []
+    shell_dir ++ chromium_dir
+  end
+
+  defp browser_revisions(file) do
     with {:ok, text} <- File.read(file),
-         {:ok, %{"browsers" => browsers}} <- JSON.decode(text),
-         %{"revision" => revision} <- Enum.find(browsers, &(&1["name"] == "chromium")) do
-      to_string(revision)
+         {:ok, %{"browsers" => browsers}} <- JSON.decode(text) do
+      revisions = %{
+        shell: revision_of(browsers, "chromium-headless-shell"),
+        chromium: revision_of(browsers, "chromium")
+      }
+
+      if revisions.shell || revisions.chromium, do: revisions
     else
+      _ -> nil
+    end
+  end
+
+  defp revision_of(browsers, name) do
+    case Enum.find(browsers, &(&1["name"] == name)) do
+      %{"revision" => revision} -> to_string(revision)
       _ -> nil
     end
   end

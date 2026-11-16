@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+# Managed by ops/ansible (role loop_host, coding-loop/FR-473).
+#
+# Rehearse a lane's changes on this host, with the loop's signed-in agent CLI:
+#   lagrange-rehearse REPO LANE CHANGE...  fetch LANE from the mirror into the rehearsal clone and run
+#                                         `mix lagrange.loop rehearse CHANGE...` there in a transient unit;
+#                                         on a converged turn commit each change's rehearsal.txt on LANE and
+#                                         push only LANE to the mirror; wait for the exit file, print the
+#                                         log's tail and `commit SHA`, and exit with the rehearsal's status
+#   lagrange-rehearse --wait REPO ID       block until run ID (the lane's short sha) ends, as above
+#
+#   The unit carries the loop unit's own `Environment=` and `EnvironmentFile=` lines, its drop-ins included,
+#   read with `systemctl --user cat`: the environment file holds the CLI's sign-in and no PATH, the unit's
+#   Environment sets the PATH that holds the CLI. A loop unit that sets no PATH is refused, starting nothing.
+#   Settings: ~/.config/lagrange/rehearse-REPO.env, written by the role from the repository row.
+#
+# Run by the loop account itself; the unit lives in its own `systemd --user` manager.
+set -euo pipefail
+
+die() { printf 'lagrange-rehearse: %s\n' "$*" >&2; exit 2; }
+
+usage="usage: lagrange-rehearse REPO LANE CHANGE... | --wait REPO ID"
+wait_only=""
+if [ "${1:-}" = --wait ]; then wait_only=1; shift; fi
+[ $# -ge 2 ] || die "$usage"
+repo="$1"; shift
+conf="${LAGRANGE_REHEARSE_CONF:-$HOME/.config/lagrange/rehearse-$repo.env}"
+[ -r "$conf" ] || die "no $conf; the loop host has no loop row $repo, converge it"
+# shellcheck disable=SC1090
+. "$conf"
+
+# Waits for the exit file of run $1 and exits with its code (coding-loop/FR-473).
+await() {
+  local id="$1" unit="lagrange-rehearse-$1" log="$REHEARSE_LOGS/rehearse-$1.log" done_file="$REHEARSE_LOGS/rehearse-$1.exit"
+  until [ -s "$done_file" ]; do
+    if ! systemctl --user is-active --quiet "$unit"; then
+      sleep 1
+      [ -s "$done_file" ] && break
+      die "$unit ended without writing $done_file; see $log"
+    fi
+    sleep "${LAGRANGE_REHEARSE_POLL:-2}"
+  done
+  code="$(tr -d '[:space:]' < "$done_file")"
+  case "$code" in ''|*[!0-9]*) die "$done_file holds '$code', not an exit code" ;; esac
+  tail -n 40 "$log" 2>/dev/null || true
+  if [ "$code" -eq 0 ]; then
+    printf 'rehearsal %s passed; log %s\ncommit %s\n' "$id" "$log" "$(cat "$REHEARSE_LOGS/rehearse-$id.commit")"
+  else
+    printf 'rehearsal %s failed with %s; log %s\n' "$id" "$code" "$log"
+  fi
+  exit "$code"
+}
+
+if [ -n "$wait_only" ]; then
+  [ $# -eq 1 ] || die "$usage"
+  await "$1"
+fi
+
+[ $# -ge 2 ] || die "$usage"
+lane="$1"; shift
+case "$lane" in
+  main|master|develop) die "$lane is no lane: a rehearsal commits on a lane branch and never on $lane" ;;
+esac
+
+# The loop unit's environment, verbatim: each line becomes one property of the transient unit.
+props=()
+path_set=""
+while IFS= read -r line; do
+  props+=(-p "$line")
+  case "$line" in Environment=*PATH=*) path_set=1 ;; esac
+done < <(systemctl --user cat "$REHEARSE_UNIT" 2>/dev/null | grep -E '^(Environment|EnvironmentFile)=' || true)
+[ -n "$path_set" ] || die "$REHEARSE_UNIT sets no PATH, so the agent CLI is not found; run mix lagrange.loop setup in the loop checkout"
+
+[ -d "$REHEARSE_CLONE/.git" ] || git clone -q "$REHEARSE_MIRROR" "$REHEARSE_CLONE"
+sha="$(git -C "$REHEARSE_CLONE" ls-remote origin "refs/heads/$lane" | awk '{print $1}')"
+[ -n "$sha" ] || die "the mirror holds no branch $lane; push it first"
+id="${sha:0:8}"
+unit="lagrange-rehearse-$id"
+log="$REHEARSE_LOGS/rehearse-$id.log"
+done_file="$REHEARSE_LOGS/rehearse-$id.exit"
+
+mkdir -p "$REHEARSE_LOGS"
+rm -f "$log" "$done_file" "$REHEARSE_LOGS/rehearse-$id.commit"
+
+# --expand-environment=no: systemd >= 254 expands ${...} in the arguments by default, which empties every braced expansion of the inline script.
+systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" \
+  --working-directory="$REHEARSE_CLONE" \
+  "${props[@]}" \
+  bash -c '
+    lane=$1 sha=$2 log=$3 done_file=$4 host=$5
+    shift 5
+    ( git fetch -q origin "+refs/heads/$lane:refs/remotes/origin/$lane" \
+      && git checkout -q -f -B "$lane" "$sha" \
+      && git clean -fdxq -e deps -e _build \
+      && mix deps.get \
+      && mix lagrange.loop rehearse "$@" ) > "$log" 2>&1
+    code=$?
+    if [ "$code" -eq 0 ]; then
+      trailers=() records=()
+      # An archived change keeps its record in its newest archive directory, as the rehearsal writes it.
+      for change in "$@"; do
+        dir="openspec/changes/$change"
+        [ -d "$dir" ] || dir=$(ls -d openspec/changes/archive/*-"$change" 2>/dev/null | sort | tail -n 1)
+        records+=("$dir/rehearsal.txt")
+        trailers+=(--trailer "Change: $change")
+      done
+      git add -- "${records[@]}" >> "$log" 2>&1 \
+        && ( git diff --cached --quiet \
+        || git -c user.name=lagrange-rehearse -c user.email="lagrange-rehearse@$host" \
+             commit -q -m "$*: rehearsal on $host" "${trailers[@]}" ) >> "$log" 2>&1 \
+        && git push -q origin "HEAD:refs/heads/$lane" >> "$log" 2>&1 \
+        && git rev-parse HEAD > "${done_file%.exit}.commit" \
+        || code=$?
+    fi
+    echo "$code" > "$done_file.tmp" && mv "$done_file.tmp" "$done_file"
+  ' rehearse "$lane" "$sha" "$log" "$done_file" "$(hostname)" "$@"
+
+await "$id"

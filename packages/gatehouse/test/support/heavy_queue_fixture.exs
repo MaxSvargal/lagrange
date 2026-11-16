@@ -17,6 +17,8 @@ defmodule Gatehouse.HeavyQueueFixture do
     File.write!(Path.join(dir, ".git/info/exclude"), "*\n")
     File.write!(Path.join(dir, ".gatehouse.exs"), "[heavy_run: [docker_free_floor: 0]]\n")
 
+    # No host bound: unset, so a runner in a systemd user unit drops the
+    # bound a host's converge puts in the user manager's environment.
     env = [
       {"GATEHOUSE_HEAVY_PORT", Integer.to_string(port)},
       {"XDG_STATE_HOME", dir},
@@ -34,6 +36,37 @@ defmodule Gatehouse.HeavyQueueFixture do
 
     on_exit(fn -> kill_runners(context) end)
     context
+  end
+
+  @doc """
+  The queue's runners start as user units of a user manager whose own
+  environment adds `manager_env`, as `environment.d` does on a host: a
+  `systemd-run` first on the enqueuer's PATH starts each runner detached,
+  its log where the unit's would go, with the caller's environment and each
+  name of `manager_env` the caller does not set, as `--setenv` names win.
+  """
+  def user_manager(context, manager_env) do
+    bin = Path.join(context.dir, "manager-bin")
+    File.mkdir_p!(bin)
+
+    exports =
+      Enum.map_join(manager_env, "", fn {name, value} ->
+        ": \"${#{name}=#{value}}\"; export #{name}\n"
+      end)
+
+    File.write!(Path.join(bin, "systemd-run"), """
+    #!/bin/sh
+    while [ "$1" != "--" ]; do
+      case "$1" in --property=StandardOutput=append:*) log="${1#*append:}" ;; esac
+      shift
+    done
+    shift
+    #{exports}nohup "$@" >>"$log" 2>&1 </dev/null &
+    """)
+
+    File.chmod!(Path.join(bin, "systemd-run"), 0o755)
+    path = {"PATH", bin <> ":" <> System.get_env("PATH", "")}
+    %{context | env: [path | context.env]}
   end
 
   # The listener stays with the test's process; an acceptor hands each

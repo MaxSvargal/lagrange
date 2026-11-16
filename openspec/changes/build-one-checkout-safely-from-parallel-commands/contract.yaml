@@ -7,12 +7,12 @@ requires: []
 resources: []
 
 scenarios:
-  - id: testing/FR-1229/S1
-    test: test/consolidation_lock_test.exs
-    app: lagrange_ops
-  - id: testing/FR-1229/S2
-    test: test/consolidation_lock_test.exs
-    app: lagrange_ops
+  - id: testing/FR-1229/S3
+    test: test/gatehouse/tests/lanes_one_compile_test.exs
+    app: gatehouse
+  - id: testing/FR-1229/S4
+    test: test/gatehouse/tests/lanes_one_compile_test.exs
+    app: gatehouse
   - id: testing/FR-1230/S1
     test: test/gatehouse/build_race_test.exs
     app: gatehouse

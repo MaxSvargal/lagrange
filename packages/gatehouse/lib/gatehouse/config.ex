@@ -65,7 +65,8 @@ defmodule Gatehouse.Config do
   # `:base_env` (the `GATEHOUSE_BASE` reading, a value or `:unset`),
   # `:cache_dir`, `:docker_free_bytes`, `:disk_free_bytes`, `:disk_floor_env`
   # (a value or `:unset`), `:heavy_port`, `:heavy_runs`, `:docker`, `:git` and `:shellcheck`
-  # (executables).
+  # (executables), and `:mix_test` (a function in place of
+  # `Gatehouse.Mutation.Runner.mix_test/5` for `Gatehouse.Tests.ReachReplay`).
   @doc false
   @spec override(atom()) :: term()
   def override(key), do: Keyword.get(overrides(), key)

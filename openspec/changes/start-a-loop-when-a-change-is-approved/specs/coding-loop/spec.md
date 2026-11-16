@@ -1,12 +1,13 @@
 ## ADDED Requirements
 
-### Requirement: `coding-loop/FR-015` — the watch starts an approved change once its dependencies are archived
+### Requirement: `coding-loop/FR-015` — the watch starts an approved change once its dependencies are met
 
 `mix lagrange.loop watch` SHALL, at a configured interval, fetch the
 product's base and start one loop for each change whose metadata on the
 base reads approved, read through the product's dialect
 (`verification/FR-999`), that is planned as `verification/FR-1011` reads
-it, whose every `depends_on` is archived on the base, and that has no
+it, whose every `depends_on` is met on the base (`verification/FR-1293`),
+and that has no
 live or finished loop. Blast radius SHALL NOT decide
 whether the watch starts a change. Each start SHALL be a run event naming
 the commit it was read from.
@@ -38,8 +39,9 @@ while another live loop holds it. It SHALL start no change whose locks
 conflict with those held, start a change with `exclusive: true` only
 when no loop is live, and start nothing while such a change's loop is
 live. `stream:` SHALL NOT bound starts. Among startable changes it SHALL
-start them in order of `priority:`, lowest first and unset last, then of
-change id. `status` SHALL name the reason each approved change
+start them in the order of `coding-loop/FR-492`: priority as that
+requirement reads it, lowest first and unset last, then the number of
+changes waiting on each, most first, then change id. `status` SHALL name the reason each approved change
 waits, naming the lock and the loop that holds it. The watch SHALL start
 nothing while it is paused or past the machine's limits
 (`coding-loop/FR-011`, `coding-loop/FR-012`). The finish of a change that

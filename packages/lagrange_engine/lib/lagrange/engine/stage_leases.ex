@@ -31,7 +31,7 @@ defmodule Lagrange.Engine.StageLeases do
 
   @doc """
   Options, each defaulting to the node's own: `:holder`, `:registry`,
-  `:renew_ms`, `:name`.
+  `:renew_ms`, `:name`. `renew_ms: :infinity` renews only on `tick_now/1`.
   """
   @spec start_link(keyword()) :: GenServer.on_start()
   def start_link(opts \\ []) do
@@ -128,5 +128,6 @@ defmodule Lagrange.Engine.StageLeases do
   defp shutdown?({:shutdown, _}), do: true
   defp shutdown?(_crash), do: false
 
+  defp schedule(%{renew_ms: :infinity}), do: :ok
   defp schedule(state), do: Process.send_after(self(), :tick, state.renew_ms)
 end

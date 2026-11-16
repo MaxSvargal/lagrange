@@ -95,6 +95,10 @@
     "packages/lagrange_kernel/lib/lagrange/platform_migrations.ex" =>
       "reads the repo's migration config and inserts split parts' versions into " <>
         "`schema_migrations`, which `Ecto.Migrator` owns and no Ash resource does",
+    "packages/lagrange_loop/lib/lagrange/loop/rehearsal/migrations.ex" =>
+      "reads `schema_migrations`, which `Ecto.Migrator` owns and no Ash resource does, " <>
+        "and runs the checkout's pending loop migrations in the rehearsal sandbox's " <>
+        "transaction, where `Ecto.Migrator`'s own task would commit them on another connection",
     "packages/lagrange_kernel/lib/lagrange/metering/actions/run_spend.ex" =>
       "one aggregate over a run's consumption records and its stages' open " <>
         "reservations; no Ash aggregate spans the two domains",
@@ -175,6 +179,9 @@
         "no Ash resource owns `oban_jobs`"
   },
   "read_then_filter" => %{
+    "packages/lagrange_loop/lib/lagrange/loop/mcp.ex" =>
+      "a presence row counts only while its server's process lives, " <>
+        "checked with `Process.alive?/1` or `kill -0`; no column holds that",
     "packages/lagrange_hosting/lib/lagrange/hosting/reconcile.ex" =>
       "`Enum.count/2` over rows the query already chose, counting which " <>
         "`:mark_failed` updates succeeded; nothing is filtered out",
@@ -247,6 +254,8 @@
       "a gate tool: names test partitions of the tree, in a mix run",
     "packages/gatehouse/lib/gatehouse/tests/closure.ex" =>
       "a gate tool: names modules the scanned tests reference, in a mix run",
+    "packages/gatehouse/lib/gatehouse/tests/reach.ex" =>
+      "a gate tool: names modules the scanned source references, in a mix run",
     "packages/gatehouse/lib/gatehouse/tests/quarantine.ex" =>
       "a gate tool: names test kinds of the tree, in a mix run",
     "packages/gatehouse/lib/mix/tasks/gatehouse.run.ex" =>
@@ -363,7 +372,11 @@
     "packages/gatehouse/test/gatehouse/package_surface_cache_test.exs" =>
       "names the files a `package_surface` run parses, which it emits nowhere",
     "packages/lagrange_hosting/test/lagrange/hosting/routing/reconcile_schedule_test.exs" =>
-      "reads the interval the reconciler schedules on, which it emits nowhere"
+      "reads the interval the reconciler schedules on, which it emits nowhere",
+    "packages/gatehouse/test/gatehouse/raw_file_test.exs" =>
+      "traces the node's file server to show a read sends it nothing, which no event can show",
+    "packages/lagrange_kernel/test/lagrange/product/wiring_test.exs" =>
+      "traces the node's file server for the mix files a transform reads, which it emits nowhere"
   },
   "no_root_walk" => %{
     "packages/gatehouse/lib/gatehouse/brief/files.ex" =>

@@ -18,6 +18,8 @@ EnvironmentFile=~/.config/lagrange/loop.env`. It fetches the lane, runs
 (landed) re-derives a stale record on the host, but a new change still
 needs its first record, and both failures above show up minutes into a run.
 
+The gate that failed reads `rehearsal.txt` as described at `packages/lagrange_loop/lib/lagrange/loop/rehearsal.ex:4`.
+
 ## What Changes
 
 - **`mix lagrange.loop rehearse CHANGE --on HOST`** pushes the lane to the

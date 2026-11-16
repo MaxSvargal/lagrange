@@ -125,6 +125,25 @@ defmodule Gatehouse.OpenSpec.RoadmapTest do
     end
   end
 
+  describe "a met dependency that is not archived" do
+    @tag scenario: "verification/FR-1011/S5"
+    test "A and B are in wave 0, B startable, C in wave 1 a draft", %{tmp_dir: root} do
+      config(root, [])
+      open(root, "A", "status: approved\n")
+      put(root, "openspec/changes/A/tasks.md", "- [x] 1.1 Done\n")
+      open(root, "B", "status: approved\ndepends_on: [A]\n")
+      put(root, "openspec/changes/B/tasks.md", "- [ ] 1.1 Open\n")
+      open(root, "C", "status: draft\ndepends_on: [B]\n")
+
+      roadmap = Roadmap.build(root)
+
+      assert %{wave: 0} = row(roadmap, "A")
+      assert %{wave: 0, state: :startable, open_dependencies: ["A"]} = row(roadmap, "B")
+      assert %{wave: 1, state: :to_plan, unmet_dependencies: ["B"]} = row(roadmap, "C")
+      assert [%{wave: 0, changes: ["A", "B"]}, %{wave: 1, changes: ["C"]}] = roadmap.waves
+    end
+  end
+
   describe "a block list of dependencies" do
     @tag scenario: "verification/FR-1011/S2"
     test "names both and gives the waves a one-line list gives", %{tmp_dir: root} do

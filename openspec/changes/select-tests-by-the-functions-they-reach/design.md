@@ -1,0 +1,416 @@
+## Context
+
+`Gatehouse.Tests.Closure` builds a file-to-file graph. An edge comes from
+a module reference (resolved to the file of the longest defined prefix),
+from port and config wiring, from a `defimpl`, and from a string literal
+that names a file or a glob without `**`. Reach is transitive. Every
+closure also holds the 230 globals of `.gatehouse.exs` (224 of them
+migrations), the app's `mix.exs` and `test/test_helper.exs`, and what the
+helper reaches. A test tagged `closure: :tree` holds every source. The
+key (`testing/FR-003`) is a sha256 over the sorted closure paths and
+their bytes.
+
+The numbers in proposal.md show the effect: a median closure of 1545 of
+3986 files, and one edited `usage-rules.md` selecting 1448 tests. The
+causes, MEASURED 2026-11-15 and 2026-11-16 on tree `31bce847` with the
+prototype described below:
+
+- A module-level edge makes every function of a module reach what any of
+  its functions reaches. `Gatehouse.Steps.step/1` has a clause per gate
+  step, so a test that calls one step function of a module that calls
+  `Steps` reaches every step.
+- A string literal that names a file is followed as code: the files the
+  glob matches join the closure and their own edges are followed. The
+  glob `packages/*/usage-rules.md` in `prompt_names.ex` and the path of
+  `rehearsal.txt` in `rehearsal.ex` are data: the code reads the bytes and
+  never loads what the bytes name.
+- A test file that references a module only through an attribute key
+  (`@scan {__MODULE__, :scan}`), a `defimpl`, or an `import` it never
+  calls still reaches the whole module.
+
+All prototype measurements below ran on the developer Mac, load average
+31 to 37, with scripts in the session's scratchpad; no test was run except
+where a row says so.
+
+## Options
+
+Each option was built as a prototype over the same tree and measured on
+the same three numbers: closure size, the closure of `text_test.exs`, and
+the tests selected for the diff `aaee19ef` to `baf90dae` (25 changed
+files). MEASURED 2026-11-16 on tree `31bce847`.
+
+| Option | p10 | p50 | p90 | max | text_test | selected |
+|---|---|---|---|---|---|---|
+| Today (module-level, literals followed) | 1520 | 1545 | 1750 | 3299 | 1522 | 1612 |
+| (b) literal file edges stop the walk | 234 | 652 | 1552 | 2688 | 1231 | not run |
+| (a) function-level reach, file key | 252 | 610 | 1275 | 2580 | 260 | 293 |
+| (a) function-level reach, node key | 252 | 610 | 1275 | 2580 | 260 | 156 |
+| (a), without the 230 globals | 22 | 380 | 1045 | 2350 | 30 | - |
+| (a), own reach: no helper, no globals | 3 | 96 | 737 | 1576 | - | - |
+
+(b) is a code-only closure that drops every literal edge, so it is a lower
+bound for any variant of (b) and is itself unsound (a test that reads a
+fixture would lose it). Counting a literal only where the test names it
+directly gave p50 652 and max 3302. Module-level code reach dominates, so
+(b) cannot meet the targets alone. Its sound core, that a file read as
+data is a leaf, is kept inside (a) as Decision 4.
+
+(a) "file key" keys a test over the files of its reached nodes, so a
+change anywhere in a reached file still selects it. "Node key" keys it
+over the nodes themselves (Decision 6). For the diff, the file key
+selects 293 (212 by `ids.ex`, 57 by `usage-rules.md`, 23 by `handback.ex`);
+the node key selects 156: 113 by changed code nodes (in `ids.ex` only the
+new `@scenario` attribute, `heading_ids/1` and `scenario_ids/1` changed)
+and 64 by changed non-code files, 61 of them by `usage-rules.md`, which
+those tests read. The diff `aaee19ef` to `31bce847` (149 files) selects
+298 with the file key and 279 with the node key; 136 of its tests read
+`rehearsal.txt`.
+
+(c) per-test runtime evidence was sampled by running one test file alone
+under `mix test` and listing the repository's modules loaded during the
+run. MEASURED 2026-11-16:
+
+| Test file | project modules loaded | outside the (a) closure | (a) non-global files |
+|---|---|---|---|
+| `text_test.exs` | 16 | 0 | 30 |
+| `events_hygiene_test.exs` | 22 | 0 | 108 |
+| `tests/closure_test.exs` | 16 | 0 | 25 |
+| `tests/affected_test.exs` | 18 | 0 | 28 |
+| `steps_test.exs` | 19 | 0 | 107 |
+
+(c) is the narrowest, and it is not sound alone. A module loaded at
+compile time (a macro, a `use`, an Ash or Spark transformer, an
+attribute) runs before the test and is not loaded by it; a file the test
+reads is not a module; modules Mix loads before the run cannot be told
+apart; an async VM loads modules for several files at once, so
+attributing them needs call tracing; and a run must be recorded before
+the first selection.
+
+It is a good check of (a), though. The first run of this sample found
+`Gatehouse.Gate` loaded by `steps_test.exs` and outside its (a) closure:
+the test's nested module declares `@behaviour Gatehouse.Gate`, and the
+prototype parsed `@behaviour` as a user attribute that nobody reads.
+Decision 1 now puts every reserved attribute in the module body, and the
+table above is the rerun. (c) is kept as a cross-check of (a) (Decision
+9), not as the base.
+
+**Chosen: (a), function-level reach with a node key.** It is the only
+option that is sound by construction, it meets the selection target, and
+it subsumes the sound part of (b).
+
+## Decisions
+
+### Decision 1. The nodes
+
+A node is one of:
+
+- `{:fun, Module, name}`: every clause and arity of a `def`, `defp`,
+  `defmacro`, `defmacrop`, `defguard` or `defdelegate` of that name. One
+  node for all arities keeps a default-argument or multi-arity function
+  together, and costs little: few names have arities with disjoint
+  bodies;
+- `{:body, Module}`: the module's code outside any definition, including
+  `use`, `require`, `import`, `alias`, `defstruct` and every reserved
+  attribute that changes what the module is: `@behaviour`,
+  `@before_compile`, `@after_compile`, `@after_verify`, `@on_load`,
+  `@on_definition`, `@derive`, `@compile`, `@enforce_keys`,
+  `@external_resource`, `@fallback_to_any`, `@optional_callbacks`,
+  `@nifs`, `@vsn` and `@file`;
+- `{:attr, Module, name}`: a user attribute and the code of its value. An
+  attribute nobody reads cannot change a test's outcome except by failing
+  the compile, which the gate's compile step catches whatever the
+  selection;
+- `{:docs, Module}`: the `@moduledoc`, `@doc`, `@typedoc`, `@spec`,
+  `@type`, `@callback` and similar attributes of the module;
+- `{:top, path}`: a file's code outside any module (an `.exs` helper);
+- `{:file, path}`: a non-code file, a leaf.
+
+A module defined in two files (two test files with the same module name)
+gets one set of nodes per file; the prototype merged them, which put 7
+extra files into closures that today's closure does not hold.
+
+### Decision 2. The edges
+
+From a node's code:
+
+- a remote call `M.f(...)`, a capture `&M.f/n` or a pipe into `M.f`
+  reaches `{:fun, M, f}` when `M` defines `f`. When `M` exists but does not
+  define `f` (a function generated by a macro or by `use`), it reaches all
+  of `M` (below). An unknown `M` reaches all of its longest defined
+  prefix, as today;
+- a module used as a value (an alias not in call position, `__MODULE__`,
+  an atom `Elixir.M`, `Module.concat/1` with literal parts) reaches all of
+  `M`. This covers `apply/3`, behaviour callbacks, `GenServer.start_link(M, ...)`
+  and every other dynamic dispatch whose module is spelled in the code;
+- a struct `%M{}` reaches `{:body, M}` (the `defstruct` lives there);
+- `use M` reaches `{:body, M}` and `{:fun, M, :__using__}`;
+- a local call or a local capture reaches the local function; a name with
+  no local definition reaches that name in each module the caller imports,
+  directly or through a `use` whose `__using__` quotes an `import`. A
+  plain atom that names a local function reaches it, so a
+  `function_exported?`/`apply(__MODULE__, :name, ...)` style call is kept;
+- a read `@name` reaches `{:attr, Module, name}`;
+- a string literal that names a file, or a glob without `**`, reaches the
+  matched files (Decision 4); `embed_templates` reaches its templates.
+
+"All of `M`" is `{:body, M}`, `{:docs, M}` and every public function of
+`M`; when `M` is driven (Decision 3) it is every node of `M`. Every
+function node reaches its module's body. A module body reaches all of
+each protocol implementation for that module, and the module's
+`.html.heex` sibling.
+
+### Decision 3. Fail wide where the parser cannot decide
+
+- A module is driven when its body has a `use`, a `@before_compile`, or a
+  call to `Module` (`Module.register_attribute/3`, `Module.put_attribute/3`
+  and the rest). A driven module's code is rewritten at compile time, so
+  anything that reaches it reaches all of it.
+- A file whose code evaluates or compiles other files (`Code.require_file`,
+  `Code.eval_file`, `Code.compile_file`, `Code.eval_string`,
+  `Code.compile_quoted` and their kin, `Mix.Task.run`, `System.cmd` with
+  `mix`, `elixir`, `iex`, `elixirc` or a command that is not a literal)
+  treats the files its literals name as code: they reach their top-level
+  code and all of their modules. A named file that defines no module and
+  makes no call (a remote call, an `import` or a `use`, or a local call
+  other than the forms that build a value) is data, a leaf as in the
+  module closure (SCR-001): `.gatehouse.exs`, which names 44 modules and
+  59 paths, would otherwise widen every closure that reaches the settings.
+- A file the parser cannot read reaches, and is reached as, every node of
+  that file, and `--explain` prints `unparsed: <path>`.
+- A test tagged `closure: :tree` keeps every source in its closure.
+
+### Decision 4. A file read as data is a leaf
+
+A literal that names a file, in code that does not evaluate files
+(Decision 3), reaches `{:file, path}`, which has no out-edges. The file's
+bytes are in the key; the modules its text may name are not reached.
+This is the sound core of option (b). The test's own literals follow the
+same rule, so a test that reads a fixture keeps it in its key.
+
+### Decision 5. The closure is the files of the reached nodes
+
+The closure of `testing/FR-001` stays a set of files: the test file, the
+files that define the nodes reached from it and from its app's helper,
+the leaf files, the app's `mix.exs` and the globals. `--explain`, the
+cross-check against today's closure (task 1.2) and the closure-size
+measurement read it. In the prototype every file of the new closure was in
+today's closure except 7 test-and-file pairs, all from Decision 1's
+duplicate modules.
+
+### Decision 6. The key and the selection over nodes
+
+Each node has a hash: sha256 of its AST with every position and counter
+stripped from the metadata, its clauses in source order. A test's key is
+sha256 over the sorted `{node, hash}` of its reach, the sorted
+`{path, bytes}` of its leaf files and globals, and the reached app's
+`mix.exs` and `test/test_helper.exs` bytes. The test file itself is keyed
+by its bytes.
+
+Positions are stripped so that an edit above a function does not move the
+keys of every test that reaches functions below it. The exception: a node
+whose code names `__ENV__`, `__CALLER__`, `__STACKTRACE__` or
+`Macro.Env` keeps its positions in its hash, because its behaviour reads
+them.
+
+`mix gatehouse.affected --since <ref>` selects a test when:
+
+- its reach in the working tree holds a node whose hash differs from the
+  base, or that the base did not have (an added clause, function or
+  attribute; a new local function that now shadows an import is reached by
+  the caller's new edge);
+- its closure holds a non-code file that changed;
+- its reach in the working tree holds any node of a file that lost a node
+  (a removed function: the caller now resolves to all of the module, which
+  lives in the same file), or it is selected by today's `removed:` seed of
+  a module that is gone;
+- the test file, its helper or its app's `mix.exs` changed.
+
+The base hashes come from the base blobs of the changed `.ex` files only,
+read with `git show`; no base graph is built.
+
+### Decision 7. Way back and cost
+
+`GATEHOUSE_CLOSURE=module` builds today's graph and keys. The switch is
+read by the closure, the key and `mix gatehouse.affected` alike, so a
+pass recorded under one mode is never read under the other (the mode is
+part of the key).
+
+The prototype took 6.2 s to parse and build a graph of 42671 nodes and
+63.0 s to compute every closure with an Erlang `:digraph` condensation;
+`Closure.build/1` on the same host took 10.7 s (MEASURED 2026-11-16, load
+average 31 to 67, so the times are rough). The closure pass is the prototype's cost, not the method's:
+the implementation computes reach per strongly connected component with
+bit sets over files and memoizes it, and task 1.3 holds it to at most 1.5
+times `Closure.build/1` on one host.
+
+### Decision 8. The targets
+
+The selection target (under 200 for `aaee19ef` to `baf90dae`) is met by
+the prototype (156). The orchestrator's first closure target, p50 under
+300 files, was not met by the full closure: p50 is 610, 380 without the
+globals, and 477 when each closure keeps only the migrations of the
+packages it reaches (MEASURED 2026-11-16). A test's own reach, without
+its helper and the globals, is p50 96. The rest is the test helpers. The helpers of `lagrange_kernel`, `lagrange_engine`,
+`lagrange_storage`, `lagrange_observability`, `lagrange_model_access`
+and `lagrange_billing` reach about 367 files each; the kernel's does it
+through `LagrangeTestKit.start_platform/1`, which reaches kernel,
+resource, storage and test kit code. `lagrange_hosting`'s helper reaches
+1028 files and `admin_kit`'s 899. That reach is real: the helper
+boots the platform once per test VM, and a fault in any of those
+functions can fail every test of the app. No sound static rule drops it.
+
+What the key sees is narrower than the file count: a change to a kernel
+function reached only through the boot moves the keys of the apps that
+boot the platform and of no other test.
+
+Decided on 2026-11-16 by the orchestrator for the owner (standing rule
+R13), from three options (own reach; 300 total after `testing/FR-1097`
+and a narrower helper boot; 400 without globals): the closure target is
+measured on a test's own reach, without its app's helper and without the
+globals, and is p50 under 150 files (prototype 96). The p50 of the full
+closure, with and without the globals, is a tracked figure with no
+target: task 5.1 records it next to the target. Narrowing what a helper
+boots is the follow-up `narrow-what-a-test-helper-boots` (proposal.md,
+Non-Goals); the globals stay with `testing/FR-1097`.
+
+The acceptance check of task 5.1 is therefore:
+
+- `aaee19ef` to `baf90dae` selects under 200 tests under the node mode;
+- the p50 of the own reach over every test file not tagged
+  `closure: :tree` is under 150 files;
+- recorded, with no target: the full closure's p10, p50, p90 and max,
+  with and without the globals.
+
+### Decision 9. Soundness evidence
+
+Three checks, each a task:
+
+- A unit suite over fixture repositories with one scenario per edge rule
+  and per fail-wide rule (`testing/FR-1296`, `testing/FR-1297`).
+- A mutation replay (`mix gatehouse.reach.replay`, `testing/FR-1298`):
+  pick functions at random from the reached nodes of the current tree,
+  inject a fault that raises in each clause body, run the tests today's
+  closure selects for that file (a superset), and fail when a test that
+  fails is not in the node selection. It runs on the loop host, 20
+  mutants per run.
+- The full run of `block-the-next-landing-on-a-red-full-run` reports a
+  closure miss (`testing/FR-004`); each miss names the mode it was keyed
+  under.
+
+The prototype's fault injection, MEASURED 2026-11-16 on tree `31bce847`
+(selection computed by the prototype, then the fault applied on disk and
+the named tests run, then reverted):
+
+| Fault | Changed nodes | Selected | `text_test` | Run |
+|---|---|---|---|---|
+| F1 private `git_files/3`, two local hops below `listed/3`: drop untracked files | `SourceRules.git_files` | 201 | selected | `text_test` 3 of 5 failed |
+| F2 `Steps.defaults/1`: drop `:format` | `Steps.defaults` | 61 | not selected | `steps_test` 2 failed, it is selected |
+| F3 attribute `@sniff 8000` to `0` in `text.ex` | `Text` attribute `sniff` | 61 | selected | `text_test` 1 failed |
+| F4 a clause of `Glob.to_regex/1` | `Glob.to_regex` | 257 | selected | not run |
+| F5 a comment above `Glob.to_regex/1` | none | 0 | not selected | not run |
+
+Today each of the four source files selects all 1612 tests.
+
+Runtime evidence (option (c)) is the cross-check that already found one
+hole (`@behaviour`, under "Options"). Task 4.3 repeats the sample over 20
+test files of different packages before the default flips. Making it a
+standing gate is left to a later change.
+
+The task 4.3 sample, MEASURED 2026-11-16 on the developer Mac at tree
+`a1de2339` (load 8 to 13; the counts do not depend on load): two test
+files drawn with seed 20261116 from each of `gatehouse`,
+`gatehouse_openspec`, `lagrange_kernel`, `lagrange_engine`,
+`lagrange_loop`, `lagrange_host`, `lagrange_web_kit`, `lagrange_test_kit`,
+`lagrange_model_access` and `lagrange_billing`. Each file ran alone with
+its app compiled beforehand, and an `at_exit` hook listed the loaded
+modules compiled from repository files; the same run over an empty test
+file in that app gave the modules its helper and Mix load. All 20 passed.
+
+| Measure | Result |
+|---|---|
+| modules a test file loads beyond its helper's | 1 to 17 per file |
+| of those, outside the file's node closure | 0 in all 20 |
+| modules loaded by the helper or Mix, all | 10 to 1829 per file |
+| of those, outside the node closure | 0 in 6 files (`gatehouse`, `lagrange_host`), 1 in 3, 248 to 886 in 11 |
+
+The 11 are the apps whose helper starts the platform
+(`LagrangeTestKit.start_platform/1`) or the test kit: the start loads
+most of the VM's repository modules (833 in `lagrange_kernel`, 1829 in
+`lagrange_web_kit`), among them every mix task of the packages, the test
+support resources of `lagrange_kernel/test/support` and generated
+`Ash.Signals` index modules. The 3 with one are `Gatehouse.MixProject`,
+loaded by Mix from a dependency's `mix.exs`. A test that loads nothing
+beyond its helper's set (14 of 20) shows nothing either way, so the sample
+is a check of the test files' own reach only. The
+helper-loaded modules are a separate risk (Decision 9): whether the platform start runs code of a module it
+loads by enumeration, which would make such a module a dependency of every
+test of that app that the node closure misses.
+
+A second sample of the same method, MEASURED 2026-11-16 on the developer
+Mac at tree `740ffeb91` (`GATEHOUSE_CLOSURE=node`, closures from
+`Closure.closure_in/2` over the node graph, each file run alone with
+`MIX_ENV=test` and an `at_exit` hook listing the loaded modules compiled
+from repository files, less the same run over an empty test file of its
+app): two files drawn with seed 20261117, not the five named above, from
+each of ten packages. Every file passed or, for the two `lagrange_host`
+files (tagged `machine_global`, excluded in this run, so their module is
+loaded and no test ran), ran 0 tests.
+
+| Package | Test files | Modules loaded beyond the empty run | Outside the node closure |
+|---|---|---|---|
+| `gatehouse` | `base_mirror_test`, `mix/tasks/gatehouse_githooks_test` | 4, 3 | 0, 0 |
+| `gatehouse_openspec` | `claude_plugin/session_mismatch_test`, `claude_plugin/contract_guard_test` | 2, 2 | 0, 0 |
+| `lagrange_billing` | `keep_paid_tenants_paid_test`, `current_periods_test` | 3, 1 | 0, 0 |
+| `lagrange_engine` | `admission_concurrency_test`, `promoted/run_the_engine_without_the_builder/step_queue_test` | 1, 1 | 0, 0 |
+| `lagrange_host` | `backup_before_setup_test`, `apparmor_foreign_test` | 3, 3 | 0, 0 |
+| `lagrange_hosting` | `beam/launch_limit_test`, `beam/gateway_admission_test` | 1, 1 | 0, 0 |
+| `lagrange_kernel` | `accounts/bound_sessions_test`, `promoted/resume_suspended_jobs_and_check_queues/resume_suspended_jobs_test` | 1, 1 | 0, 0 |
+| `lagrange_loop` | `loop/accounts_test`, `host_parity_test` | 1, 1 | 0, 0 |
+| `lagrange_model_access` | `engine/models/fake_conformance_test`, `engine/harness/fake_conformance_test` | 1, 1 | 0, 0 |
+| `lagrange_test_kit` | `examples/committing_tenant_test`, `examples/clock_test` | 1, 1 | 0, 0 |
+
+In all 20 files every module the file loads beyond its app's empty run is
+in that file's node closure; 13 of the 20 loaded only the test file's own
+module. No hole, so no scenario or rule change. Counted against the whole
+loaded set, the files of the platform-starting apps (`lagrange_billing`,
+`lagrange_engine`, `lagrange_hosting`, `lagrange_kernel`, `lagrange_loop`,
+`lagrange_model_access`, `lagrange_test_kit`) have 224 to 917 modules
+outside the closure, and `gatehouse_openspec` and `lagrange_host` one
+(`packages/gatehouse/mix.exs`, loaded by Mix): the same helper-loaded
+modules as in the first sample, with the same open question, a named
+risk of Decision 9.
+
+Named risk, helper-loaded modules: the samples do not show whether the
+start of the platform (`LagrangeTestKit.start_platform/1`, a test kit
+helper) runs code of the 224 to 917 modules it loads by enumeration that lie
+outside a test's node closure. If it does, such a module is a dependency of
+every test of that app and the closure misses it. A call-trace of one start
+(`:dbg` or `:erlang.trace` over the repository modules, the same run over an
+empty test file) would list the modules whose functions run, and each one
+outside the closure would be a hole. Task 4.3 is scoped to the test files'
+own reach and does not answer it.
+
+## Risks
+
+- A dependency the parser does not see: a module name built from a
+  variable (`Module.concat([base, name])` with a variable part), a module
+  read from config, a function called through `apply/3` with a variable
+  module. Today's closure misses these too, since it follows only module
+  names in the code; the node graph is no narrower for them. A module
+  read from application config is covered by the config globals and by
+  the port wiring of `testing/FR-001`.
+- Code generated at compile time from another module's functions (a DSL
+  that calls the module's functions while compiling). The user of the DSL
+  is driven (it has a `use`), so it reaches all of itself, and its `use`
+  reaches the DSL's `__using__` and body; a DSL extension module named as
+  a value reaches all of its public functions.
+- The way back costs one rebuild of keys, so every test runs once after
+  the switch either way.
+
+## Migration
+
+The first run under the node key re-keys every test once. Task 2.1 lands
+the new mode behind `GATEHOUSE_CLOSURE=node`, task 5.2 makes it the
+default after the replay of task 4.1 and the measurement of task 5.1, and
+task 6.2 watches three full runs after the landing and sets it back on a
+miss.

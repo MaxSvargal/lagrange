@@ -50,7 +50,7 @@ None.
 
 ## Consumers
 
-- Axonn and Reelsberry: the password page appears in their settings through the web kit; neither calls `:change_password` directly today (to be confirmed by task 2.3's upgrade step on each).
+- Axonn and Reelsberry: the password page appears in their settings through the web kit; neither calls `:change_password` directly today (to be confirmed by the dry run of task 2.3.2 on each).
 - RESHER: takes the page and policy through its pin.
 
 Cost: one timer test, one policy, one LiveView, one seeded row, one compile edge.

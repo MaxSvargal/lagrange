@@ -28,6 +28,13 @@
     owner: "{{ lagrange_loop_prepush_owner }}"
     mode: "0755"
 
+- name: The entry that rehearses a lane's changes with the loop's signed-in CLI and commits the record on the lane (`coding-loop/FR-473`)
+  ansible.builtin.copy:
+    src: lagrange-rehearse
+    dest: "{{ lagrange_loop_rehearse }}"
+    owner: "{{ lagrange_loop_prepush_owner }}"
+    mode: "0755"
+
 - name: The helper that proves the mirror's main whole and moves its green
   ansible.builtin.copy:
     src: lagrange-green

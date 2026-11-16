@@ -860,6 +860,7 @@ defmodule LagrangeHost.HostCohostTest do
       assert calls(root) == ""
     end
 
+    @tag scenario: "deployment/FR-202/S8"
     test "a product with neither variable takes no lock", %{tmp_dir: root} do
       vars = %{"lagrange_product" => "demo", "lagrange_products" => [%{"name" => "demo"}]}
       passed(root, vars, tasks: lock(root), env: systemd_stubs(root, true))
@@ -940,6 +941,7 @@ defmodule LagrangeHost.HostCohostTest do
                "has no row for next"
     end
 
+    @tag scenario: "deployment/FR-202/S8"
     test "a declaration with no allocation writes none", %{tmp_dir: root} do
       passed(root, %{"lagrange_product" => "demo"}, tasks: [writer()], env: with_filters(root))
       refute File.exists?(Path.join(root, "host.json"))

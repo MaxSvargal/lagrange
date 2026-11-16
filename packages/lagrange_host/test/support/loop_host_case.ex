@@ -174,17 +174,27 @@ tail -n +2 "$turn"
     "npm" => ~S|#!/bin/sh
 echo "npm $* in $(pwd)" >> "$STUB_LOG"
 if [ -e "$STUB_NPM_FAIL" ]; then mkdir -p node_modules; echo "npm ERR! boom" >&2; exit 1; fi
-mkdir -p node_modules
+mkdir -p node_modules/playwright-core
+printf '{\n  "browsers": [\n    {\n      "name": "chromium",\n      "revision": "1248"\n    },\n    {\n      "name": "chromium-headless-shell",\n      "revision": "1248"\n    },\n    {\n      "name": "webkit",\n      "revision": "2370",\n      "revisionOverrides": {\n        "mac14": "2251"\n      }\n    }\n  ]\n}\n' > node_modules/playwright-core/browsers.json
 |,
     "npx" => ~S|#!/bin/sh
 echo "npx $* in $(pwd)" >> "$STUB_LOG"
 case "$*" in
   *"--version") echo "Version 1.64.1" ;;
-  *"install chromium-headless-shell")
-    d="$PLAYWRIGHT_BROWSERS_PATH/chromium_headless_shell-1248/chrome-linux"
-    mkdir -p "$d"
-    printf '#!/bin/sh\n' > "$d/headless_shell"
-    chmod +x "$d/headless_shell" ;;
+  *"playwright install "*)
+    shift 2
+    for b in "$@"; do
+      if [ "$b" = chromium-headless-shell ]; then
+        d="$PLAYWRIGHT_BROWSERS_PATH/chromium_headless_shell-1248" bin=headless_shell
+      else
+        d="$PLAYWRIGHT_BROWSERS_PATH/$b-1248" bin=chrome
+      fi
+      bin="$d/chrome-linux/$bin"
+      mkdir -p "${bin%/*}"
+      printf '#!/bin/sh\n' > "$bin"
+      chmod +x "$bin"
+      if [ ! -e "$STUB_NPX_PARTIAL" ]; then : > "$d/INSTALLATION_COMPLETE"; fi
+    done ;;
 esac
 |,
     "ldd" => ~S|#!/bin/sh
@@ -266,6 +276,7 @@ done
         "lagrange_loop_prepush" => Path.join(bin, "lagrange-prepush"),
         "lagrange_loop_browser" => Path.join(bin, "lagrange-browser"),
         "lagrange_loop_lane_gate" => Path.join(bin, "lagrange-lane-gate"),
+        "lagrange_loop_rehearse" => Path.join(bin, "lagrange-rehearse"),
         "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
         "lagrange_loop_prepush_owner" => user(),
         "lagrange_loop_pool_sudoers" => Path.join(dir, "sudoers.d/lagrange-loop-pool"),

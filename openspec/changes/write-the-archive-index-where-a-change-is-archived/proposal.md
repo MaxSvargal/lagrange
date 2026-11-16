@@ -6,6 +6,8 @@ MEASURED 2026-11-15 in a product repository: the archives of changes 09 and 177 
 
 `verification/FR-075/S2` already says the process check fails an archive without its row, and `ArchiveIndex.findings/1` reports `CHANGE has no row`. That finding came after the archive, on a later gate, and meanwhile the loop stopped. The platform let a missing bookkeeping row halt a person's work, which the user rule forbids: it can tolerate the row, and it can write it.
 
+The reader that counts a dependency is `changes/1` at `packages/gatehouse_openspec/lib/gatehouse/open_spec/archive_index.ex:82`.
+
 ## What Changes
 
 - **The archive step writes the row (`verification/FR-1291`).** `Lagrange.Loop.Finish.archive/2` and the landing reference's step 1 run `mix gatehouse.openspec.archive_index --write` before the archive commit, so the commit holds the archived directory, the INDEX row and, where set, the lock. The shipped `openspec-archive-change` skill names the command.

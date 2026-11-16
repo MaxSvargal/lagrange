@@ -85,6 +85,24 @@ defmodule Mix.Tasks.ExtensionUpgradeTest do
     assert runtime =~ "Application.fetch_env!(:lagrange_storage, Lagrange.Storage.Filesystem)"
   end
 
+  # guards: the upgrade of a test project read the directory its suite runs in, where
+  # other suites' partitions write and remove tmp files, and failed on a file gone mid-read
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  @tag subject: "Lagrange.Product.Upgrade.run/4/test-project-reads-no-suite-directory"
+  test "the upgrade of a test project reads none of the directory its suite runs in",
+       %{tmp_dir: dir} do
+    note = Path.join(dir, "note.md")
+    source = Path.join(dir, "named.ex")
+    File.write!(note, "Run lagrange.exs first.\n")
+    File.write!(source, ~s|Code.eval_file("lagrange.exs")\n|)
+
+    igniter = upgrade(project())
+    said = Enum.join(igniter.notices ++ igniter.issues ++ igniter.warnings, "\n")
+
+    refute said =~ "lagrange.exs"
+    refute Enum.any?(Rewrite.sources(igniter.rewrite), &(&1.path =~ "tmp/"))
+  end
+
   @tag subject: "Lagrange.Product.Upgrade.run/4/a-second-run-changes-nothing"
   test "a second run changes nothing" do
     project()

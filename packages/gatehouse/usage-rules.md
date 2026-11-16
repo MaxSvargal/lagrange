@@ -21,8 +21,11 @@
   (`_build/<gate>.passed`); a product's own `prepush` alias runs the steps and
   records nothing, so the push hook refuses and the whole suite reruns. Such
   an alias ends with `gatehouse.passed.record prepush`, which records `HEAD`
-  and exits 1 on a dirty tree.
-  (`testing/FR-1191`)
+  and exits 1 on a dirty tree (`testing/FR-1191`). `Gatehouse.GateAlias.wrap/2`
+  appends it: the `mix.exs` loads `deps/gatehouse/priv/mix/gate_alias.exs`
+  with `Code.require_file/2` and writes `prepush: Gatehouse.GateAlias.wrap(:prepush,
+  [...])` (`testing/FR-1227`). With no pass recorded, `mix gatehouse.passed`
+  names an alias that lacks it by its `mix.exs` line (`testing/FR-1226`).
 - The shipped `pre-commit` hook formats the fully staged Elixir files the
   formatter inputs match and refuses a partly staged one that is not
   formatted; a staged file outside the inputs is committed as staged
@@ -146,6 +149,15 @@
   `Gatehouse.Verdicts.record/2` appends, `Gatehouse.Verdicts.fetch/3`
   reads a tree's last verdict, `Gatehouse.Verdicts.all/1` every row and
   `Gatehouse.Verdicts.path/1` the file for a reader outside Elixir.
+- A lane's hand-back report is `lagrange/handback.json` under the
+  worktree's own git directory, `Gatehouse.LaneReport.path/1`, outside
+  every commit (`coding-loop/FR-153`). `Gatehouse.LaneReport.write/2`
+  recomputes its git and verdict fields, keeps its notes and merges the
+  fields it is given (the task and id fields an extension adds);
+  `Gatehouse.LaneReport.read/1` reads it, `Gatehouse.LaneReport.describe/1`
+  renders it for a person, and `mix gatehouse.lane.note KIND TEXT [--lane
+  PATH]` (`Gatehouse.LaneReport.note/3`, KIND one of
+  `Gatehouse.LaneReport.kinds/0`) appends a note at once.
 - With a `handback: [host:]`, a plain `mix precommit` that waited `tests:
   [offload_wait:]` seconds (60) for a gate slot, or meets a one-minute load
   above the cores, runs on the host's `lagrange-lane-gate` on its exact

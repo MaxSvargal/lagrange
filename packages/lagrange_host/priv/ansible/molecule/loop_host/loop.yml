@@ -49,3 +49,5 @@ lagrange_restart_services: true
 # policy, bwrap and the rootless engines alone unless LAGRANGE_MOLECULE_OWN_KERNEL=1 says the
 # Docker host is a disposable machine (a VM). The loop host's own converge sets it true.
 lagrange_kernel_apply: "{{ lookup('ansible.builtin.env', 'LAGRANGE_MOLECULE_OWN_KERNEL', default='') == '1' }}"
+# deployment/FR-357: the daily sweep runs for both accounts, so S4 sees two accounts' directories.
+lagrange_loop_scratch_accounts: [dev1, dev2]

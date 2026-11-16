@@ -2,8 +2,8 @@ schema: lagrange
 created: 2026-11-14
 status: approved
 level: platform
-depends_on: [budget-each-loops-machine-share]
+depends_on: []
 blast_radius: contained
-autonomy: attended
+autonomy: unattended
 stream: coding-loop
 priority: 1

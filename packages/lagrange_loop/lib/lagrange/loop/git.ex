@@ -169,7 +169,20 @@ defmodule Lagrange.Loop.Git do
     end
   end
 
-  defp ancestor?(dir, a, b), do: match?({:ok, _}, run(dir, ["merge-base", "--is-ancestor", a, b]))
+  @doc "Whether commit `a` is an ancestor of (or is) commit `b` in `dir`."
+  @spec ancestor?(Path.t(), String.t(), String.t()) :: boolean()
+  def ancestor?(dir, a, b), do: match?({:ok, _}, run(dir, ["merge-base", "--is-ancestor", a, b]))
+
+  @doc "The tree id of `change`'s directory at `commit` in `dir`, or `nil` when it has none."
+  @spec tree(Path.t(), String.t() | nil, String.t()) :: String.t() | nil
+  def tree(_dir, nil, _change), do: nil
+
+  def tree(dir, commit, change) do
+    case run(dir, ["rev-parse", "#{commit}:openspec/changes/#{change}"]) do
+      {:ok, sha} -> String.trim(sha)
+      _ -> nil
+    end
+  end
 
   defp say(line), do: IO.puts(:stderr, "loop: " <> line)
 

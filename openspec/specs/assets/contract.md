@@ -185,6 +185,7 @@ Applied to every action of the matching type, not to one action.
 
 - change `Lagrange.Resource.Changes.SetTenantSetting`
 - change `Lagrange.Resource.Changes.Audit`
+- validate `Lagrange.Resource.Validations.ReadOnlyScope`
 - prepare `Lagrange.Resource.Preparations.SetTenantSetting`
 
 #### Policies
@@ -272,6 +273,7 @@ Applied to every action of the matching type, not to one action.
 
 - change `Lagrange.Resource.Changes.SetTenantSetting`
 - change `Lagrange.Resource.Changes.Audit`
+- validate `Lagrange.Resource.Validations.ReadOnlyScope`
 - prepare `Lagrange.Resource.Preparations.SetTenantSetting`
 
 #### Policies
@@ -350,6 +352,7 @@ Applied to every action of the matching type, not to one action.
 
 - change `Lagrange.Resource.Changes.SetTenantSetting`
 - change `Lagrange.Resource.Changes.Audit`
+- validate `Lagrange.Resource.Validations.ReadOnlyScope`
 - prepare `Lagrange.Resource.Preparations.SetTenantSetting`
 
 #### Policies

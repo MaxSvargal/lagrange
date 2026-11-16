@@ -111,7 +111,10 @@ defmodule LagrangeTestKit.DataCase do
 
   defdelegate start_owner(tags), to: LagrangeTestKit.Owner, as: :start
 
-  @doc "Truncates every public table that holds a row, but `schema_migrations` and the kept ones."
+  @doc """
+  Truncates every public table that holds a row, but `schema_migrations` and the kept ones,
+  as the owner when the kit's config names two roles (`testing/FR-1182`).
+  """
   def sweep!(config) do
     repo = config[:repo]
     keep = ["schema_migrations" | config[:keep_tables] || []]
@@ -123,7 +126,7 @@ defmodule LagrangeTestKit.DataCase do
           do: ~s("#{table}")
 
     truncate = "TRUNCATE TABLE #{Enum.join(dirty, ", ")} RESTART IDENTITY CASCADE"
-    if dirty != [], do: SQL.query!(repo, truncate, [])
+    if dirty != [], do: LagrangeTestKit.Database.owner_query!(repo, truncate)
 
     :persistent_term.put({__MODULE__, repo}, true)
     refute_tenant_schemas!(repo)

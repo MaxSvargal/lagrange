@@ -15,7 +15,12 @@ defmodule Ops.OrchestratorSkillNamesTest do
            @root,
            "packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator"
          )
-  @loop Mix.Tasks.Lagrange.Loop
+  # `coding-loop/FR-121`: a loop tool exists when the loop's MCP server lists
+  # it, and until that server is built when a coding-loop spec names it.
+  # `Mix.Tasks.Lagrange.Loop` is the CLI, not the MCP server (it has no `mcp`
+  # command and lists no tools), so it is not the module that owns the tool
+  # list; the shipped skill is checked against the drafts until the server lands.
+  @loop Ops.NoLoopServerBuilt
   # A requirement number no spec holds, for a fixture spec only.
   @unheld_number 9999
 

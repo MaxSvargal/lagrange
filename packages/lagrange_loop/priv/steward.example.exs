@@ -1,0 +1,51 @@
+# An example steward policy (coding-loop/FR-365): the owner's standing
+# grants as data. The host's real file is /etc/lagrange/steward.exs (or
+# the path of `mix lagrange.loop steward --policy PATH`); this one is an
+# example and is not read there.
+#
+# The file is read as literals and never evaluated: lists, keyword lists,
+# strings, numbers and atoms only. An entry allows one action for one
+# repository on the stream rows its `trigger` matches. The fixed deny list
+# (product behaviour, money, stock, tenants, security, production rows,
+# guard paths, the steward's own work) holds whatever an entry allows.
+[
+  caps: [turns_per_day: 40, tokens_per_day: 4_000_000, action_timeout_seconds: 1800],
+  allow: [
+    # Land a batch the host proved green.
+    [
+      id: "land-lagrange",
+      action: :land,
+      repo: "lagrange",
+      trigger: [row: "verdict", gate: "prepush", status: "green"]
+    ],
+    # Rerun a step the reactor classified as flaky or lost.
+    [id: "rerun-lagrange", action: :rerun, repo: "lagrange", trigger: [row: "classified"]],
+    # Deploy a green main to staging; production is never a steward target.
+    [
+      id: "stage-lagrange",
+      action: :deploy,
+      repo: "lagrange",
+      trigger: [row: "verdict", gate: "prepush", status: "green"]
+    ],
+    # Converge the loop host when only its own role changes.
+    [
+      id: "converge-loop-host",
+      action: :converge,
+      repo: "lagrange",
+      trigger: [row: "verdict", gate: "converge"],
+      limits: [roles: ["loop_host"]]
+    ],
+    # Answer an orchestrator ask with one of the listed options.
+    [
+      id: "answer-overflow",
+      action: :answer,
+      repo: "lagrange",
+      trigger: [row: "ask", addressee: "orchestrator"],
+      limits: [options: ["continue", "split", "rewrite"]]
+    ]
+  ],
+  # coding-loop/FR-369: the sessions that are the orchestrator, whose turns
+  # a host event started are wakes, and the floors the weekly metrics item
+  # stops at. Set the first floors from a measured week (task 5.3).
+  wakes: [orchestrator: ["lagrange-orchestrator"]]
+]

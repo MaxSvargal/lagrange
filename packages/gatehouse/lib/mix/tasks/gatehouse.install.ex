@@ -8,7 +8,9 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     whose `precommit` runs the graph and read-only steps, the `precommit`,
     `prepush` and `fix` aliases in the `test` environment, a
     `.gitattributes` line for each bookkeeping glob, and the merge driver and
-    git hooks (`testing/FR-1002`) set in this clone and by `mix setup`. With
+    git hooks (`testing/FR-1002`) set in this clone and by `mix setup`. Its
+    `gatehouse.githooks` run, after the aliases are written, warns about a gate
+    alias that still records no pass (`testing/FR-1228`). With
     `gatehouse_openspec` a dependency, `.claude/settings.json` enables its
     plugin (`testing/FR-1137`). Run it again freely; a `.gatehouse.exs`
     already there stays as it is, and so does a plugin entry.

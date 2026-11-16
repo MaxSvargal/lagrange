@@ -6,6 +6,8 @@ pushed and queued a red tree: a check it ran was refused, and the script,
 with no `set -e`, went on. Each script is a fresh chance to drop a guard,
 split a trailer paragraph, or skip a log line.
 
+A person step a runbook would carry is the answer to a parked run, at `packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:966`.
+
 ## What Changes
 
 - **A runbook command.** `mix gatehouse.person RUNBOOK` runs a declared

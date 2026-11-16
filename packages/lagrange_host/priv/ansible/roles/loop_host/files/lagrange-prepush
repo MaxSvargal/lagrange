@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
-# Managed by ops/ansible (role loop_host, deployment/FR-256, deployment/FR-259, deployment/FR-263, deployment/FR-294, deployment/FR-295, deployment/FR-317, deployment/FR-318, deployment/FR-358, deployment/FR-359, deployment/FR-386, coding-loop/FR-389).
+# Managed by ops/ansible (role loop_host, deployment/FR-256, deployment/FR-259, deployment/FR-263, deployment/FR-294, deployment/FR-295, deployment/FR-317, deployment/FR-318, deployment/FR-358, deployment/FR-359, deployment/FR-386, coding-loop/FR-389, testing/FR-1231).
 #
 # Run `mix prepush` for a branch in a free seat's prepush clone, detached:
-#   lagrange-prepush [REPO] BRANCH [SHA [SINCE|--nightly]]  start; print the unit, log and exit file, return at once;
+#   lagrange-prepush [--keep-going] [REPO] BRANCH [SHA [SINCE|--nightly]]  start; print the unit, log and exit file,
+#                                         return at once;
 #                                         REPO names a repository marked prepush (settings in
 #                                         prepush-REPO.env); without it the first one is used (deployment/FR-360);
 #                                         SINCE runs `mix prepush --since SINCE`, --nightly runs
 #                                         `mix prepush` and then `mix test.tiers`
+#                                         The test step stops at its first red lane: the unit's GATEHOUSE_KEEP_GOING is
+#                                         PREPUSH_KEEP_GOING, 0 when the settings hold none. --keep-going, and every
+#                                         --nightly run, sets 1 and starts every lane; a queued run keeps --keep-going
+#                                         until its unit starts (deployment/FR-257, testing/FR-1302)
 #   lagrange-prepush --wait SHORTSHA  block until the exit file exists, exit with its code
 #   lagrange-prepush --wait ID  with a queue set, `QUEUE wait ID`: block until the queued or running run ends
 #   lagrange-prepush --cancel SHORTSHA  stop the unit and record exit code 130
@@ -32,8 +37,15 @@ set -euo pipefail
 die() { printf 'lagrange-prepush: %s\n' "$*" >&2; exit 2; }
 
 # Started by the heavy-run queue once a seat is free (deployment/FR-361): the run itself, waited for here.
-admitted=""
-if [ "${1:-}" = --admitted ]; then admitted=1; shift; fi
+# --keep-going starts every test lane after a failure (deployment/FR-257); the queue starts the run again with it.
+admitted="" keep=""
+while :; do
+  case "${1:-}" in
+    --admitted) admitted=1; shift ;;
+    --keep-going) keep=1; shift ;;
+    *) break ;;
+  esac
+done
 repo_arg=""
 conf="${LAGRANGE_PREPUSH_CONF:-$HOME/.config/lagrange/prepush.env}"
 # A first argument naming a repository with its own settings file selects it (deployment/FR-360).
@@ -144,9 +156,9 @@ if [ "${1:-}" = "--cancel" ]; then
   exit 0
 fi
 
-[ $# -ge 1 ] && [ $# -le 3 ] || die "usage: lagrange-prepush [REPO] BRANCH [SHA [SINCE|--nightly]] | --wait SHORTSHA | --cancel SHORTSHA"
+[ $# -ge 1 ] && [ $# -le 3 ] || die "usage: lagrange-prepush [--keep-going] [REPO] BRANCH [SHA [SINCE|--nightly]] | --wait SHORTSHA | --cancel SHORTSHA"
 branch="$1" since="${3:-}" nightly=""
-[ "$since" = --nightly ] && since="" nightly=1
+[ "$since" = --nightly ] && since="" nightly=1 keep=1
 
 if [ $# -ge 2 ]; then
   sha="$2"
@@ -168,7 +180,7 @@ if [ -n "$queue" ] && [ -z "$admitted" ]; then
   # of this one, read in the mirror (deployment/FR-386).
   mirror="${PREPUSH_MIRRORS:-}/${PREPUSH_REPO:-}.git"
   [ -d "$mirror" ] || mirror="$(seat_clone 1)"
-  id="$(cd "$HOME" && GATEHOUSE_HEAVY_RUNS="${PREPUSH_HEAVY_RUNS:-1}" $queue enqueue --branch "$branch" --sha "$sha" --repo "$mirror" -- "$0" --admitted ${repo_arg:+"$repo_arg"} "$branch" "$sha" ${3:+"$3"} | tail -n 1 | tr -d '[:space:]')"
+  id="$(cd "$HOME" && GATEHOUSE_HEAVY_RUNS="${PREPUSH_HEAVY_RUNS:-1}" GATEHOUSE_HOST_HEAVY_RUNS="${PREPUSH_HOST_HEAVY_RUNS:-}" $queue enqueue --branch "$branch" --sha "$sha" --repo "$mirror" -- "$0" --admitted ${keep:+--keep-going} ${repo_arg:+"$repo_arg"} "$branch" "$sha" ${3:+"$3"} | tail -n 1 | tr -d '[:space:]')"
   [ -n "$id" ] || die "the queue gave no id for $s"
   echo "$id" > "$PREPUSH_LOGS/prepush-$s.queue"
   printf 'queued %s\nunit lagrange-prepush-%s\nlog %s\nexit %s\nverdict %s\n' "$id" "$s" "$PREPUSH_LOGS/prepush-$s.log" "$PREPUSH_LOGS/prepush-$s.exit" "$PREPUSH_LOGS/prepush-$s.verdict"
@@ -252,7 +264,8 @@ systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --sl
   --working-directory="$clone" \
   --setenv=DOCKER_HOST="$PREPUSH_DOCKER_HOST" \
   --setenv=GATEHOUSE_HEAVY_RUNS="${PREPUSH_HEAVY_RUNS:-1}" \
-  --setenv=GATEHOUSE_KEEP_GOING="${PREPUSH_KEEP_GOING:-1}" \
+  --setenv=GATEHOUSE_HOST_HEAVY_RUNS="${PREPUSH_HOST_HEAVY_RUNS:-}" \
+  --setenv=GATEHOUSE_KEEP_GOING="${keep:-${PREPUSH_KEEP_GOING:-0}}" \
   --setenv=LAGRANGE_CANARY_MIRRORS="${PREPUSH_MIRRORS:-}" \
   ${heavy_env[@]+"${heavy_env[@]}"} \
   --setenv=PREPUSH_DERIVE="${PREPUSH_DERIVE:-1}" \
@@ -268,7 +281,13 @@ systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --sl
     # last good run, then the browser the installed Playwright pins; a failed step is named in the log and the gate runs on.
     prepare_assets() { "$browser" "$PWD/$assets" "$HOME/.local/state/lagrange" "${PWD##*/}" "$HOME"; }
     # With a queue set the alias of the product runs through the gate wrapper, so a green run records its pass (`testing/FR-1226`).
-    run_gate() { if [ -n "$wrap" ]; then mix gatehouse.run prepush --json ${since:+--since "$since"}; else mix prepush ${since:+--since "$since"}; fi; }
+    # Under a host bound it runs through the wrapper too, which holds the product seat and then the host seat for the
+    # life of the unit, so a product alias that takes no seat of its own takes its turn on the host (`testing/FR-1231`).
+    run_gate() {
+      if [ -n "$wrap" ]; then mix gatehouse.run prepush --json ${since:+--since "$since"}
+      elif [ -n "${GATEHOUSE_HOST_HEAVY_RUNS:-}" ]; then mix gatehouse.run prepush ${since:+--since "$since"}
+      else mix prepush ${since:+--since "$since"}; fi
+    }
     # The derive phase (coding-loop/FR-389): one rehearsal turn for every open change whose record names another lib
     # tree, the baseline rows that no longer hold dropped, then the patch that took SHA to the tree the steps prove and
     # that tree beside the exit file. A failed turn or drop leaves its records to the steps that judge them.

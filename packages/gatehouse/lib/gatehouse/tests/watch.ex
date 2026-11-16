@@ -23,7 +23,12 @@ defmodule Gatehouse.Tests.Watch do
   Runs `argv` with `opts` `cd:` and `env:`, sampling its process tree's RSS;
   past `cap` bytes the tree is killed. `{status, peak, :ok | :killed}`. With
   `cpu: pid`, `pid` is sent `{:lane_cpu, ms}` at the end, the CPU time the
-  tree's processes had used at their last samples (`testing/FR-1242`).
+  tree's processes had used at their last samples (`testing/FR-1242`). With
+  `usage: {pool, lane}`, `pool` is sent `{:cpu, lane, ms}`, that time so far,
+  at each sample, so the slot pool counts what a starting lane uses
+  (`testing/FR-1305`). With `hwm: fun`, `fun` is called at the end with the
+  command's OS process's peak resident bytes, its last `VmHWM` reading on
+  Linux, when one was read.
   """
   def cmd([program | args], opts, cap \\ cap()) do
     port =
@@ -38,13 +43,19 @@ defmodule Gatehouse.Tests.Watch do
     # A command that exits before this line closes its port: `Port.info/2`
     # answers nil, but the exit status is already in the mailbox.
     case Port.info(port, :os_pid) do
-      {:os_pid, pid} -> port |> watch(pid, cap, {0, %{}}) |> report_cpu(opts[:cpu])
-      nil -> exited(port)
+      {:os_pid, pid} ->
+        port
+        |> watch({pid, cap, opts[:usage], opts[:hwm]}, {0, %{}, nil})
+        |> report_cpu(opts[:cpu])
+
+      nil ->
+        exited(port)
     end
   end
 
-  defp report_cpu({status, peak, watched, cpu}, to) do
+  defp report_cpu({status, peak, watched, cpu, {hwm, bytes}}, to) do
     if to, do: send(to, {:lane_cpu, cpu |> Map.values() |> Enum.sum()})
+    if hwm && bytes, do: hwm.(bytes)
     {status, peak, watched}
   end
 
@@ -63,25 +74,32 @@ defmodule Gatehouse.Tests.Watch do
 
   # `cpu` keeps each process's CPU milliseconds at its last sample, so a
   # process that has exited still counts what it used.
-  defp watch(port, pid, cap, {peak, cpu} = seen) do
+  defp watch(port, {pid, cap, report, hwm} = tree, {peak, cpu, bytes} = seen) do
     receive do
-      {^port, {:exit_status, status}} -> {status, peak, :ok, cpu}
-      {^port, {:data, _}} -> watch(port, pid, cap, seen)
+      {^port, {:exit_status, status}} -> {status, peak, :ok, cpu, {hwm, bytes}}
+      {^port, {:data, _}} -> watch(port, tree, seen)
     after
       @sample_ms ->
         usage = usage(pid)
         peak = max(peak, usage |> Map.values() |> Enum.map(&elem(&1, 0)) |> Enum.sum())
         cpu = Enum.reduce(usage, cpu, fn {p, {_rss, ms}}, acc -> Map.put(acc, p, ms) end)
+        report_usage(report, cpu)
+        bytes = if hwm, do: Gatehouse.Budget.peak_rss(pid) || bytes, else: bytes
 
         if peak > cap do
           System.cmd("kill", ["-9" | Enum.map(Map.keys(usage), &Integer.to_string/1)])
           drain(port)
-          {137, peak, :killed, cpu}
+          {137, peak, :killed, cpu, {hwm, bytes}}
         else
-          watch(port, pid, cap, {peak, cpu})
+          watch(port, tree, {peak, cpu, bytes})
         end
     end
   end
+
+  defp report_usage(nil, _cpu), do: :ok
+
+  defp report_usage({pool, lane}, cpu),
+    do: send(pool, {:cpu, lane, cpu |> Map.values() |> Enum.sum()})
 
   defp drain(port) do
     receive do

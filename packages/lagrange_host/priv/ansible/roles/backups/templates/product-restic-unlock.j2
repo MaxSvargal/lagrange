@@ -1,0 +1,34 @@
+#!/bin/sh
+# Managed by Ansible (role backups). Usage: {{ lagrange_product }}-restic-unlock <signal>
+# Clears the locks whose holder is gone before a step takes the repository. Never widens removal:
+# a lock whose holder is alive stays, and the step waits for it.
+set -eu
+signal="$1"
+detail="{{ lagrange_backup_state_dir }}/$signal.detail"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+fail() {
+  reason=$(head -n 1 "$tmp/err" 2>/dev/null || true)
+  printf 'restic unlock failed: %s\n' "${reason:-no reason given}" >"$detail"
+  cat "$detail" >&2
+  exit 1
+}
+
+restic list locks --no-lock >"$tmp/before" 2>"$tmp/err" || fail
+# A removed lock cannot be read afterwards, so each one is read first.
+while read -r id; do
+  restic cat lock "$id" --no-lock >"$tmp/lock.$id" 2>/dev/null || true
+done <"$tmp/before"
+restic unlock >/dev/null 2>"$tmp/err" || fail
+restic list locks --no-lock >"$tmp/after" 2>"$tmp/err" || fail
+
+grep -vxF -f "$tmp/after" "$tmp/before" >"$tmp/removed" || true
+while read -r id; do
+  info="$tmp/lock.$id"
+  pid=$(sed -n 's/.*"pid":\([0-9]*\).*/\1/p' "$info" 2>/dev/null || true)
+  host=$(sed -n 's/.*"hostname":"\([^"]*\)".*/\1/p' "$info" 2>/dev/null || true)
+  created=$(sed -n 's/.*"time":"\([^"]*\)".*/\1/p' "$info" 2>/dev/null || true)
+  logger -t {{ lagrange_product }}-backup -p user.warning \
+    "signal=$signal state=lock-cleared lock=$id pid=${pid:-unknown} host=${host:-unknown} created=${created:-unknown}"
+done <"$tmp/removed"

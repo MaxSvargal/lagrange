@@ -8,12 +8,14 @@ defmodule Lagrange.Loop.Status do
   figures that say whether the restart and batching pay, per tier, and
   the overflows. Figures from turns that reported no usage are marked
   incomplete. `health_metrics/3` is what `mix lagrange.loop metrics`
-  prints (`coding-loop/FR-275`).
+  prints (`coding-loop/FR-275`), after the lines of `chains/2`
+  (`coding-loop/FR-493`).
   """
   @moduledoc tier: :internal
 
   require Ash.Query
 
+  alias Gatehouse.OpenSpec.{Chains, Roadmap}
   alias Lagrange.Loop.{Config, HostProfile}
   alias Lagrange.Loop.Store.{Event, Item, Loop, TaskRun}
 
@@ -27,7 +29,13 @@ defmodule Lagrange.Loop.Status do
   def report(root, profile \\ nil) do
     {loops, runs, events} = rows(root)
     text = format(loops, runs, metrics(events))
-    text = red_main_line(root) <> diverged_lines(root) <> holds(root) <> text
+
+    text =
+      red_main_line(root) <>
+        diverged_lines(root) <>
+        holds(root) <>
+        in_progress(root) <>
+        approved(root) <> text
 
     case profile do
       nil -> text
@@ -76,10 +84,43 @@ defmodule Lagrange.Loop.Status do
   `now`, oldest first, and a total row: idle hours with work, red base
   hours, failed units, parked changes, interventions, units the OOM killer
   ended (`coding-loop/FR-322`), refused starts and crashed loops
-  (`coding-loop/FR-314`), and whether the day ran `unattended`.
+  (`coding-loop/FR-314`), whether the day ran `unattended`, and the turn
+  figures of `adherence/1` (`coding-loop/FR-482`).
   """
   @spec health_metrics(Path.t(), pos_integer(), DateTime.t()) :: [map()]
-  def health_metrics(root, days, now) do
+  def health_metrics(root, days, now), do: health_rows(root, days, now)
+
+  @doc """
+  What `mix lagrange.loop metrics` prints: `health_metrics/3` with the
+  steward's figures of `Lagrange.Loop.Steward.Metrics` (`coding-loop/FR-369`)
+  and the orchestrator's wakes of `Lagrange.Loop.Steward.Wakes` merged into
+  each day and the total, from the verdict stream at `opts[:stream]`
+  (default `Lagrange.Loop.Verdicts.path/0`) and the policy at
+  `opts[:policy]` (default the host's).
+  """
+  @spec metrics(Path.t(), pos_integer(), DateTime.t(), keyword()) :: [map()]
+  def metrics(root, days, now, opts \\ []) do
+    rows = Lagrange.Loop.Verdicts.read(opts[:stream] || Lagrange.Loop.Verdicts.path())
+
+    answered =
+      for e <- Event |> Ash.Query.for_read(:in_repo, %{repo_root: root}) |> Ash.read!(),
+          e.kind == "answered",
+          e.task_run_id,
+          do: %{run: e.task_run_id, data: e.data}
+
+    today = DateTime.to_date(now)
+    dates = Enum.to_list(Date.range(Date.add(today, 1 - days), today))
+    figures = Lagrange.Loop.Steward.Metrics.days(dates, Path.basename(root), rows, answered, now)
+    sessions = Lagrange.Loop.Steward.Wakes.settings(opts).orchestrator
+
+    wakes =
+      Lagrange.Loop.Steward.Wakes.days(dates, Lagrange.Loop.Steward.Wakes.wakes(root, sessions))
+
+    [health_metrics(root, days, now), figures, wakes]
+    |> Enum.zip_with(fn maps -> Enum.reduce(maps, &Map.merge(&2, &1)) end)
+  end
+
+  defp health_rows(root, days, now) do
     events =
       Event
       |> Ash.Query.for_read(:in_repo, %{repo_root: root})
@@ -92,7 +133,9 @@ defmodule Lagrange.Loop.Status do
           "finish_parked",
           "oom_killed",
           "refused_start",
-          "crashed"
+          "crashed",
+          "turn",
+          "closed"
         ]
       )
       |> Ash.read!()
@@ -146,6 +189,7 @@ defmodule Lagrange.Loop.Status do
           Enum.count(events, &(&1.kind == "refused_start" and on.(&1.inserted_at))),
           Enum.count(events, &(&1.kind == "crashed" and on.(&1.inserted_at)))
         )
+        |> Map.merge(adherence(Enum.filter(events, &on.(&1.inserted_at))))
       end
 
     total =
@@ -160,8 +204,115 @@ defmodule Lagrange.Loop.Status do
         rows |> Enum.map(& &1["refused"]) |> Enum.sum(),
         rows |> Enum.map(& &1["crashed"]) |> Enum.sum()
       )
+      |> Map.merge(adherence(Enum.filter(events, &in_days?(&1.inserted_at, today, days))))
 
     Enum.map(rows ++ [total], &Map.delete(&1, "parked_changes"))
+  end
+
+  defp in_days?(at, today, days) do
+    d = DateTime.to_date(at)
+    Date.compare(d, Date.add(today, 1 - days)) != :lt and Date.compare(d, today) != :gt
+  end
+
+  # The targets of `coding-loop/FR-482`: tool wait under 40 percent of the
+  # turns' wall time and at least 1.4 tool calls per tool message.
+  @wait_target 40
+  @tools_target 1.4
+
+  @doc "The tool-wait share target in percent and the tools-per-message target (`coding-loop/FR-482`)."
+  @spec targets() :: %{wait: number(), tools_per_message: number()}
+  def targets, do: %{wait: @wait_target, tools_per_message: @tools_target}
+
+  @doc """
+  The turn figures of `events` (`coding-loop/FR-482`): `wait`, the percent
+  of the `wall_ms` of the coder turns that hold `tool_wait_ms` spent outside
+  model calls; `tools_per_message`, their `tool_calls` over their
+  `tool_messages`; `cache_per_task`, the mean `cache_read` of the `closed`
+  events; each `nil` when no event holds it, and `misses`, the column names
+  of the figures that miss their target.
+  """
+  @spec adherence([map()]) :: map()
+  def adherence(events) do
+    turns = Enum.filter(events, &(&1.kind == "turn" and &1.data["role"] != "reviewer"))
+
+    timed =
+      Enum.filter(turns, &(is_number(&1.data["tool_wait_ms"]) and is_number(&1.data["wall_ms"])))
+
+    batched = Enum.filter(turns, &is_number(&1.data["tool_messages"]))
+    reads = for %{kind: "closed", data: %{"cache_read" => n}} when is_number(n) <- events, do: n
+
+    wait = ratio(timed, "tool_wait_ms", "wall_ms", &Float.round(&1 * 100, 1))
+    tools = ratio(batched, "tool_calls", "tool_messages", &Float.round(&1, 2))
+    cache = if reads == [], do: nil, else: round(Enum.sum(reads) / length(reads))
+
+    misses =
+      if(wait && wait >= @wait_target, do: ["wait"], else: []) ++
+        if tools && tools < @tools_target, do: ["tools/msg"], else: []
+
+    %{
+      "wait" => wait,
+      "tools_per_message" => tools,
+      "cache_per_task" => cache,
+      "misses" => misses
+    }
+  end
+
+  # `polls` has target 0 (`coding-loop/FR-484`): any poll that got through misses.
+  @polls_target 0
+
+  @doc """
+  One row per change over the last `days` UTC days up to `now`
+  (`coding-loop/FR-484`): its coder `turns`, the `wait` and
+  `tools_per_message` of `adherence/1`, the sums of `refused_waits` and
+  `polls` over the turns that hold them (`nil` when none does), and
+  `misses`, the columns that miss their target, `polls` above 0 among them.
+  Rows are in change order.
+  """
+  @spec by_change(Path.t(), pos_integer(), DateTime.t()) :: [map()]
+  def by_change(root, days, now) do
+    today = DateTime.to_date(now)
+    from = DateTime.new!(Date.add(today, 1 - days), ~T[00:00:00])
+    to = DateTime.new!(Date.add(today, 1), ~T[00:00:00])
+
+    Event
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(
+      kind == "turn" and not is_nil(change) and inserted_at >= ^from and inserted_at < ^to and
+        (is_nil(data[:role]) or data[:role] != "reviewer")
+    )
+    |> Ash.read!()
+    |> Enum.group_by(& &1.change)
+    |> Enum.sort_by(&elem(&1, 0))
+    |> Enum.map(fn {change, turns} ->
+      figures = adherence(turns)
+      polls = held_sum(turns, "polls")
+
+      %{
+        "change" => change,
+        "turns" => length(turns),
+        "wait" => figures["wait"],
+        "tools_per_message" => figures["tools_per_message"],
+        "refused_waits" => held_sum(turns, "refused_waits"),
+        "polls" => polls,
+        "misses" =>
+          figures["misses"] ++ if(polls && polls > @polls_target, do: ["polls"], else: [])
+      }
+    end)
+  end
+
+  defp held_sum(events, key) do
+    case for(e <- events, is_number(e.data[key]), do: e.data[key]) do
+      [] -> nil
+      held -> Enum.sum(held)
+    end
+  end
+
+  defp ratio(events, top, bottom, shape) do
+    over = events |> Enum.map(&(&1.data[bottom] || 0)) |> Enum.sum()
+
+    if over > 0,
+      do: shape.((events |> Enum.map(&(&1.data[top] || 0)) |> Enum.sum()) / over),
+      else: nil
   end
 
   defp day(day, idle, red, failed, parked, interventions, oom, refused, crashed) do
@@ -195,10 +346,84 @@ defmodule Lagrange.Loop.Status do
     Float.round(seconds / 3600, 2)
   end
 
+  # `coding-loop/FR-346`: the in-progress changes the watch does not start.
+  defp in_progress(root) do
+    case for(i <- Lagrange.Loop.Inbox.items(root), i.kind == "in_progress", do: i) do
+      [] ->
+        ""
+
+      items ->
+        Enum.join(["In progress:" | Enum.map(items, &"  #{&1.change}: #{&1.reason}")], "\n") <>
+          "\n\n"
+    end
+  end
+
+  @doc """
+  The dependency chains of the tree at `root` under the met rule, each
+  figure beside its ceiling, `nil` when unset (`coding-loop/FR-493`,
+  `verification/FR-1295`): the waiting share, the longest chain with its
+  ends, and the changes with every task ticked that are not archived.
+  """
+  @spec chains(Path.t(), keyword() | nil) :: map()
+  def chains(root, settings \\ nil) do
+    f = Chains.figures(Roadmap.build(root, settings || Gatehouse.OpenSpec.settings(root)), :met)
+    ceilings = Chains.ceilings(root)
+    chain = f.longest_chain
+
+    %{
+      "waiting_share" => %{"value" => f.waiting_share, "ceiling" => ceilings.waiting_share},
+      "longest_chain" => %{
+        "value" => chain.length,
+        "ceiling" => ceilings.longest_chain,
+        "from" => chain.from,
+        "to" => chain.to
+      },
+      "finished" => %{"value" => length(f.finished), "changes" => f.finished}
+    }
+  end
+
+  @doc "The lines `metrics` opens with for `chains/2`."
+  @spec chain_lines(map()) :: [String.t()]
+  def chain_lines(%{"waiting_share" => share, "longest_chain" => chain, "finished" => done}) do
+    ends = if chain["from"], do: ", from #{chain["from"]} to #{chain["to"]}", else: ""
+    names = if done["changes"] != [], do: " (#{Enum.join(done["changes"], ", ")})", else: ""
+
+    [
+      "waiting on a dependency: #{share["value"]}%" <> beside(share["ceiling"], "%"),
+      "longest chain: #{chain["value"]}#{ends}" <> beside(chain["ceiling"], ""),
+      "every task ticked, not archived: #{done["value"]}#{names}"
+    ]
+  end
+
+  defp beside(nil, _unit), do: ""
+  defp beside(ceiling, unit), do: ", ceiling #{ceiling}#{unit}"
+
+  @doc "Each figure of `chains/2` above its set ceiling, as one clause."
+  @spec over_ceilings(map()) :: [String.t()]
+  def over_ceilings(chains) do
+    for {key, label, unit} <- [
+          {"waiting_share", "waiting share", "%"},
+          {"longest_chain", "longest chain", ""}
+        ],
+        %{"value" => value, "ceiling" => ceiling} = chains[key],
+        ceiling != nil and value > ceiling,
+        do: "#{label} #{value}#{unit} is above its ceiling #{ceiling}#{unit}"
+  end
+
   defp holds(root) do
     case Lagrange.Loop.PriorityHold.lines(root) do
       [] -> ""
       lines -> Enum.join(["Holds:" | lines], "\n") <> "\n\n"
+    end
+  end
+
+  # The approved changes of the checkout in the watch's start order, each
+  # with the changes waiting on it and an inherited priority's source
+  # (`coding-loop/FR-492`).
+  defp approved(root) do
+    case Lagrange.Loop.Watch.approved(root) do
+      [] -> ""
+      lines -> Enum.join(["Approved:" | Enum.map(lines, &("  " <> &1))], "\n") <> "\n\n"
     end
   end
 
@@ -281,6 +506,7 @@ defmodule Lagrange.Loop.Status do
       overflows: Enum.map(overflows, & &1.data),
       arms: arms(closed, sessions),
       skipped: skipped(events),
+      crashes: for(e <- events, e.kind == "crashed", into: %{}, do: {e.loop_id, e.data["class"]}),
       outcomes: outcome_counts(overflows, closed)
     }
     |> rules()
@@ -538,6 +764,16 @@ defmodule Lagrange.Loop.Status do
   defp skipped_lines(skipped),
     do: ["", "Skipped:" | Enum.map(skipped, &"  #{&1.change} #{&1.task}: #{&1.reason}")]
 
+  # `coding-loop/FR-326`: a crashed loop's outcome carries its class.
+  defp outcome(%{outcome: :failed, id: id}, m) do
+    case Map.get(m, :crashes, %{})[id] do
+      "platform" -> "failed (platform crash)"
+      _ -> "failed"
+    end
+  end
+
+  defp outcome(loop, _m), do: loop.outcome || "running"
+
   @doc "The report's text."
   @spec format([struct()], [struct()], map()) :: String.t()
   def format(loops, runs, m) do
@@ -547,7 +783,7 @@ defmodule Lagrange.Loop.Status do
       ["Runs:"] ++
         Enum.flat_map(loops, fn loop ->
           [
-            "  loop #{short(loop.id)} #{Enum.join(loop.changes, ", ")}: #{loop.outcome || "running"}"
+            "  loop #{short(loop.id)} #{Enum.join(loop.changes, ", ")}: #{outcome(loop, m)}"
           ] ++
             for run <- runs, run.loop_id == loop.id do
               ask = if run.ask, do: " - #{run.ask}", else: ""

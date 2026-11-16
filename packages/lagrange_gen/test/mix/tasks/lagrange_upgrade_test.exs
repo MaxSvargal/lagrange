@@ -731,11 +731,11 @@ defmodule Mix.Tasks.Lagrange.UpgradeTest do
   end
   """
 
-  defp handing(tmp) do
+  defp handing(tmp, task \\ @handing_task) do
     framework = Path.join(tmp, "framework")
 
     write(framework, %{
-      "packages/lagrange_fixture/lib/mix/tasks/lagrange.upgrade.ex" => @handing_task
+      "packages/lagrange_fixture/lib/mix/tasks/lagrange.upgrade.ex" => task
     })
 
     record(framework, "Hand the bump off to the new ref's task")
@@ -792,6 +792,26 @@ defmodule Mix.Tasks.Lagrange.UpgradeTest do
 
     assert File.read!(Path.join(product, "handed_off")) ==
              inspect({hand, [from: old, handed_off: true, json: true]})
+  end
+
+  @tag subject: "Mix.Tasks.Lagrange.Upgrade/handed-off-step-timeout"
+  test "the step deadline reaches a new ref's task that declares it, and only that one", %{
+    product: product,
+    old: old,
+    tmp_dir: tmp
+  } do
+    task =
+      String.replace(
+        @handing_task,
+        "json: :boolean]",
+        "json: :boolean, step_timeout: :integer]"
+      )
+
+    hand = handing(tmp, task)
+    File.cd!(product, fn -> Mix.Tasks.Lagrange.Upgrade.run([hand, "--step-timeout", "42"]) end)
+
+    assert File.read!(Path.join(product, "handed_off")) ==
+             inspect({hand, [from: old, handed_off: true, step_timeout: 42]})
   end
 
   @tag scenario: "platform/FR-130/S2"

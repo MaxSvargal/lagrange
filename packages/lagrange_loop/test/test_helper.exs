@@ -3,6 +3,12 @@
 # max_cases plus the reserve (`testing/FR-060`).
 repo = Application.fetch_env!(:lagrange_loop, Lagrange.Loop.Repo)
 
+# A test takes the heavy-run seats it sets up, never the host's: a host bound in the
+# environment a prepush runs in would make a test's run wait on the host seats that
+# prepush and its neighbours hold (`testing/FR-1231`).
+System.delete_env("GATEHOUSE_HOST_HEAVY_RUNS")
+System.delete_env("GATEHOUSE_HOST_HEAVY_PORT")
+
 Application.put_env(
   :lagrange_loop,
   Lagrange.Loop.Repo,

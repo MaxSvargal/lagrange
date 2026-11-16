@@ -103,7 +103,7 @@ defmodule Ops.Land do
   end
 
   defp rehearse(mix, dir, env, names) do
-    files = Enum.map(names, &"openspec/changes/#{&1}/rehearsal.txt")
+    files = Enum.map(names, &LoopRehearsal.record(dir, &1))
     subject = "Rehearse #{length(names)} open change" <> if(length(names) == 1, do: "", else: "s")
     body = "On the landed tree, one turn for:\n\n" <> Enum.map_join(names, "\n", &"- #{&1}")
 

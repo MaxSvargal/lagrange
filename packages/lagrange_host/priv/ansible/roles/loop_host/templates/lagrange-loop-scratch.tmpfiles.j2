@@ -1,0 +1,13 @@
+# Written by the loop_host role (deployment/FR-357); a hand edit is restored.
+# Entries of every account under the loop's and the gates' temporary paths, removed once older than {{ lagrange_loop_scratch_age }}.
+{% for path in lagrange_loop_scratch_paths %}
+e {{ path }} - - - {{ lagrange_loop_scratch_age }}
+{% endfor %}
+{% if lagrange_loop_scratch_tmp_age %}
+# SCR-003: every top-level entry of /tmp of any owner, removed once nothing in it was touched for {{ lagrange_loop_scratch_tmp_age }}.
+# This line sorts before the distribution's `D /tmp`, so it is the one that applies; the entries below are kept.
+d /tmp 1777 root root {{ lagrange_loop_scratch_tmp_age }}
+{% for path in lagrange_loop_scratch_tmp_keep %}
+x {{ path }}
+{% endfor %}
+{% endif %}

@@ -6,3 +6,11 @@ config :lagrange_kernel, repo: Lagrange.Workspace.Repo
 
 config :phoenix, :json_library, Jason
 config :logger, level: :warning
+
+# `mix lagrange.loop rehearse --stale` rehearses the set the workspace's
+# loop.rehearsal step rejects (coding-loop/FR-389); ops builds in dev and test only.
+if config_env() in [:dev, :test],
+  do: config(:lagrange_loop, rehearsal_pending: {Ops.LoopRehearsal, :pending})
+
+# A hand-back reaps the real temporary directory (testing/FR-1232); tests opt in.
+if config_env() == :test, do: config(:gatehouse, reap_worktrees: false)

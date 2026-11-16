@@ -106,6 +106,25 @@ defmodule Gatehouse.Tests.ClosureTest do
       assert Closure.shares_the_machine?(graph, "test/shop/hosting/c_test.exs")
       refute Closure.machine_global?(graph, @a)
     end
+
+    @tag scenario: "testing/FR-001/S7"
+    test "the module-level closure holds the files of a module's other functions",
+         %{root: root} do
+      File.write!(
+        Path.join(root, "lib/shop/hosting/a.ex"),
+        "defmodule Shop.Hosting.A do\n  def go, do: :ok\n  def g, do: Shop.Hosting.B.go()\nend\n"
+      )
+
+      assert "lib/shop/hosting/b.ex" in Closure.closure(root, @a,
+               mode: :module,
+               ports: Fixture.ports()
+             )
+
+      refute "lib/shop/hosting/b.ex" in Closure.closure(root, @a,
+               mode: :node,
+               ports: Fixture.ports()
+             )
+    end
   end
 
   describe "the selection" do

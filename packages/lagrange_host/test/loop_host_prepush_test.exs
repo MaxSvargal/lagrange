@@ -1,4 +1,5 @@
 # protects: the loop_host play installs the prepush helper and writes an account's settings and clone only for a repository marked prepush, `lagrange-prepush` starts one transient user unit per account that fetches, checks out the sha detached, cleans, installs and proves and returns at once, refuses a second concurrent run, and `--wait` returns the recorded code with the failing lines (deployment/FR-256/S1 to S4), every seat clone of every prepush account keeps its recorded passes in one shared group-writable directory per repository (deployment/FR-263/S1 to S3), and the prepush runs since a SINCE it is given (deployment/FR-295/S1)
+# protects: a prepush unit stops at its first red unless its run was started with --keep-going, kept through the queue, or --nightly, and a settings file without the key stops too (deployment/FR-257/S2 to S4)
 defmodule LagrangeHost.LoopHostPrepushTest do
   use ExUnit.Case, async: true
 
@@ -12,6 +13,13 @@ defmodule LagrangeHost.LoopHostPrepushTest do
   import LagrangeHost.LoopHostCase
 
   @bins %{
+    "fakeq" => ~S|#!/bin/sh
+# A fake heavy-run queue: enqueue stores the command for the test to admit.
+case "$1" in
+  enqueue) shift; while [ $# -gt 0 ] && [ "$1" != -- ]; do shift; done; shift; mkdir -p "$STUB_Q"; printf '%s\n' "$@" > "$STUB_Q/q1.cmd"; echo q1 ;;
+  wait) exit 0 ;;
+esac
+|,
     "getent" => ~S|#!/bin/sh
 echo "$2:x:$(id -u):$(id -g):$2:$STUB_HOMES/$2:/bin/sh"
 |,
@@ -67,6 +75,7 @@ esac
         "lagrange_loop_prepush" => Path.join(bin, "lagrange-prepush"),
         "lagrange_loop_browser" => Path.join(bin, "lagrange-browser"),
         "lagrange_loop_lane_gate" => Path.join(bin, "lagrange-lane-gate"),
+        "lagrange_loop_rehearse" => Path.join(bin, "lagrange-rehearse"),
         "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
         "lagrange_loop_prepush_owner" => user(),
         "lagrange_loop_repos" => repos,
@@ -243,15 +252,89 @@ esac
     end
   end
 
+  # The keep-going value each `mix prepush` (or `mix gatehouse.run prepush`) and `mix test.tiers` ran with.
+  defp kept(dir, step) do
+    for line <- log_lines(dir),
+        [_, keep] <- [
+          Regex.run(~r/^mix (?:gatehouse\.run )?#{step}(?: --\S+)* in .* keep=(\S*) /, line)
+        ],
+        do: keep
+  end
+
+  # What the heavy-run queue does once a seat is free: it runs the command it stored.
+  defp admit(dir) do
+    [cmd | args] =
+      dir |> Path.join("queue/q1.cmd") |> File.read!() |> String.split("\n", trim: true)
+
+    System.cmd(cmd, args,
+      stderr_to_stdout: true,
+      env: [
+        {"HOME", home(dir)},
+        {"GIT_CONFIG_GLOBAL", "/dev/null"},
+        {"GIT_CONFIG_SYSTEM", "/dev/null"},
+        {"STUB_HOMES", Path.join(dir, "homes")},
+        {"STUB_LOG", Path.join(dir, "log")},
+        {"STUB_ACTIVE", Path.join(dir, "active")},
+        {"STUB_MIX_FAIL", Path.join(dir, "mix_fails")},
+        {"LAGRANGE_PREPUSH_POLL", "0.1"},
+        {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")}
+      ]
+    )
+  end
+
   describe "deployment/FR-257/S2" do
     @describetag scenario: "deployment/FR-257/S2"
     setup :ready
 
-    test "the settings hold keep-going and the prepush unit runs with it", %{tmp_dir: dir} do
-      assert File.read!(settings(dir)) =~ "PREPUSH_KEEP_GOING=1"
+    test "a queued run started with --keep-going keeps going once admitted, a plain one stops",
+         %{tmp_dir: dir, sha: sha} do
+      File.write!(settings(dir), File.read!(settings(dir)) <> "PREPUSH_QUEUE=fakeq\n")
+      queue = [{"STUB_Q", Path.join(dir, "queue")}]
 
-      {_, 0} = helper(dir, ["develop"])
-      assert Enum.any?(log_lines(dir), &(&1 =~ ~r/^mix prepush .* keep=1 /))
+      {out, 0} = helper(dir, ["--keep-going", "develop", sha], queue)
+      assert out =~ "queued q1", out
+      assert kept(dir, "prepush") == [], "the start ran no unit before the queue admitted it"
+      {out, 0} = admit(dir)
+      assert kept(dir, "prepush") == ["1"], out
+
+      File.rm!(Path.join(dir, "log"))
+      {out, 0} = helper(dir, ["develop", sha], queue)
+      assert out =~ "queued q1", out
+      {out, 0} = admit(dir)
+      assert kept(dir, "prepush") == ["0"], out
+    end
+  end
+
+  describe "deployment/FR-257/S3" do
+    @describetag scenario: "deployment/FR-257/S3"
+    setup :ready
+
+    test "the settings hold no keep-going and the prepush unit stops at the first red",
+         %{tmp_dir: dir, sha: sha} do
+      body = File.read!(settings(dir))
+      assert body =~ ~r/^PREPUSH_KEEP_GOING=0$/m, body
+
+      {_, 0} = helper(dir, ["develop", sha])
+      assert kept(dir, "prepush") == ["0"]
+
+      # A settings file written before the key existed holds none: the unit stops too.
+      File.write!(settings(dir), String.replace(body, ~r/^PREPUSH_KEEP_GOING=.*\n/m, ""))
+      File.rm!(Path.join(dir, "log"))
+      {_, 0} = helper(dir, ["develop", sha])
+      assert kept(dir, "prepush") == ["0"]
+    end
+  end
+
+  describe "deployment/FR-257/S4" do
+    @describetag scenario: "deployment/FR-257/S4"
+    setup :ready
+
+    test "a nightly run keeps going through the prepush and the tiers", %{tmp_dir: dir, sha: sha} do
+      assert File.read!(settings(dir)) =~ ~r/^PREPUSH_KEEP_GOING=0$/m
+
+      {_, 0} = helper(dir, ["develop", sha, "--nightly"])
+      assert kept(dir, "prepush") == ["1"]
+      assert kept(dir, "test.tiers") == ["1"]
     end
   end
 

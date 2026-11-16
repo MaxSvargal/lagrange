@@ -11,25 +11,33 @@ defmodule Ops.NoopCompileTest do
   @moduletag timeout: 900_000
 
   @root Path.expand("../..", __DIR__)
-  @build Path.join(@root, "_build/test")
   @view "compile.boundary_view_v2"
-  @env [
-    {"MIX_ENV", "test"},
-    {"MIX_DEPS_PATH", Path.join(@root, "deps")},
-    {"MIX_BUILD_PATH", nil},
-    {"MIX_BUILD_ROOT", nil}
-  ]
 
-  defp compile(args) do
+  # guards: the root `_build/test` is shared with every lane of a gate run, and a lane
+  # that compiled it between the two compiles here made the second one recompile; both
+  # compiles run on a private copy, which no other run writes
+  defp env(build),
+    do: [
+      {"MIX_ENV", "test"},
+      {"MIX_DEPS_PATH", Path.join(@root, "deps")},
+      {"MIX_BUILD_PATH", build},
+      {"MIX_BUILD_ROOT", nil}
+    ]
+
+  defp compile(build, args) do
     {output, status} =
-      System.cmd("mix", ["compile" | args], cd: @root, env: @env, stderr_to_stdout: true)
+      System.cmd("mix", ["compile" | args],
+        cd: @root,
+        env: env(build),
+        stderr_to_stdout: true
+      )
 
     assert status == 0, output
     output
   end
 
-  defp views do
-    for path <- Path.wildcard(Path.join(@build, "lib/*/.mix/#{@view}")),
+  defp views(build) do
+    for path <- Path.wildcard(Path.join(build, "lib/*/.mix/#{@view}")),
         into: %{},
         do: {path, :erlang.md5(File.read!(path))}
   end
@@ -37,19 +45,21 @@ defmodule Ops.NoopCompileTest do
   @tag subject: "testing/FR-1053/S1"
   test "a second compile with nothing changed consolidates nothing and writes no build file",
        %{tmp_dir: tmp} do
-    compile([])
-    views = views()
+    build = Path.join(tmp, "build")
+    {_, 0} = System.cmd("cp", ["-a", Path.join(@root, "_build/test"), build])
+    compile(build, [])
+    views = views(build)
 
     stamp = Path.join(tmp, "stamp")
     {_, 0} = System.cmd("touch", [stamp])
 
-    output = compile(["--verbose"])
+    output = compile(build, ["--verbose"])
 
-    {newer, 0} = System.cmd("find", [@build, "-newer", stamp, "-type", "f"])
+    {newer, 0} = System.cmd("find", [build, "-newer", stamp, "-type", "f"])
     written = String.split(newer, "\n", trim: true)
 
     assert Regex.scan(~r/^Consolidated .*$/m, output) == []
     assert Enum.reject(written, &(Path.basename(&1) == @view)) == []
-    assert views() == views
+    assert views(build) == views
   end
 end
