@@ -23,6 +23,46 @@
     generate_ssh_key: false
   when: lagrange_steward_create_account | bool
 
+- name: The steward's checkout, cloned from the mirror, kept on its branch and compiled, as the steward
+  ansible.builtin.import_tasks: steward_checkout.yml
+
+# The pass places holds and folds digest items in the loop's database (`coding-loop/FR-367`, `FR-368`):
+# a login role named for the account, peer-authenticated, with row access to what the owner creates.
+- name: The steward's database role, a login without a password or any role attribute
+  community.postgresql.postgresql_user:
+    name: "{{ lagrange_steward_account }}"
+    role_attr_flags: LOGIN,NOSUPERUSER,NOCREATEDB,NOCREATEROLE
+    login_unix_socket: "{{ lagrange_db_socket }}"
+    port: "{{ lagrange_loop_db_port | default(5432) }}"
+    db: postgres
+  become: true
+  become_user: postgres
+  when: lagrange_steward_create_account | bool
+
+- name: The steward connects to the loop's database and holds row access to its tables and sequences
+  community.postgresql.postgresql_privs:
+    database: "lagrange_loop_{{ lagrange_loop_owner.name }}"
+    roles: "{{ lagrange_steward_account }}"
+    type: "{{ item.type }}"
+    objs: "{{ item.objs }}"
+    privs: "{{ item.privs }}"
+    schema: "{{ item.schema | default(omit) }}"
+    target_roles: "{{ item.target_roles | default(omit) }}"
+    login_unix_socket: "{{ lagrange_db_socket }}"
+    port: "{{ lagrange_loop_db_port | default(5432) }}"
+  loop:
+    - { type: database, objs: "lagrange_loop_{{ lagrange_loop_owner.name }}", privs: CONNECT }
+    - { type: schema, objs: public, privs: USAGE }
+    - { type: table, objs: ALL_IN_SCHEMA, schema: public, privs: "SELECT,INSERT,UPDATE,DELETE" }
+    - { type: sequence, objs: ALL_IN_SCHEMA, schema: public, privs: "USAGE,SELECT" }
+    - { type: default_privs, objs: TABLES, schema: public, privs: "SELECT,INSERT,UPDATE,DELETE", target_roles: "{{ lagrange_loop_owner.name }}" }
+    - { type: default_privs, objs: SEQUENCES, schema: public, privs: "USAGE,SELECT", target_roles: "{{ lagrange_loop_owner.name }}" }
+  loop_control:
+    label: "{{ item.type }} {{ item.objs }}"
+  become: true
+  become_user: postgres
+  when: lagrange_steward_create_account | bool
+
 - name: The steward's configuration directory
   ansible.builtin.file:
     path: "{{ lagrange_steward_etc }}"
