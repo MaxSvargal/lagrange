@@ -159,3 +159,11 @@ MEASURED 2026-11-16 by reading `~/loops/logs/prepush-59633cbc.log` and `/tmp/gl-
 MEASURED 2026-11-16 at `server/main` `5169f4fe9` over the open changes' metadata, tasks and deltas: 148 of 293 open changes wait on an open dependency; the longest chain has 18 links; 16 changes have every task ticked and are not archived; 104 of 335 open edges cite no requirement id of the dependency, 53 of them not named in the proposal either; read as met once cited work landed and with those 53 edges dropped, 101 would wait and the longest chain would have 16 links. Record: `2026.md`; the change's design, Evidence.
 
 MEASURED 2026-11-16 at `lane/wait-chains` `70074652e` with `mix gatehouse.openspec.roadmap --chains`: under the met rule 101 of 294 open changes wait (34%), the longest chain has 16 links from `spend-the-prepush-on-what-changed` to `drive-a-loop-from-a-chat-within-limits`, and 16 have every task ticked and are not archived; with `--rule archived` 138 wait (47%) and the longest chain has 18 links. The two ceilings were set to 34 and 16. Record: `2026.md`.
+
+## From the gate speed drafts (`gate-speed-2`)
+
+MEASURED 2026-11-16 on the developer Mac (14 cores, 36 GiB RAM, about 9.2 GiB free), lane worktree at `d90b69eac`, `GATEHOUSE_LOCAL_ONLY=1 /usr/bin/time -l mix precommit --all`, three runs, the process tree's summed RSS sampled every 2 s: tree peak median 1.78 GiB (1.93, 1.49, 1.78), largest single process median 1.45 GiB, wall 547.2 s cold and 88.7 s and 95.2 s warm; the 6 GiB slot reservation gives 1 slot. Record: `size-local-gate-slots-by-measured-peak` design, Evidence.
+
+MEASURED 2026-11-16 over 255 dev1 prepush logs: about 22 runs failed a step that took under 60 s (`loop.rehearsal` in 17) and still ran `affected`, about 38,000 s of it in all. Record: `stop-a-prepush-at-its-first-cheap-red` design, Evidence.
+
+MEASURED 2026-11-16 at `server/main` `d90b69eac`, first-parent since 2026-11-01: the `packages/lagrange_loop/lib` tree moved 95 times and the tree of the accounting files of `coding-loop/FR-246` 58 times; 167 open changes carry a `rehearsal.txt`. Record: `derive-gate-records-on-the-proven-tree` SCR-002.
