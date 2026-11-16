@@ -81,6 +81,9 @@ setting `limits`. The loop runs `watch` as a service; you do not call it.
 | `mix gatehouse.openspec.task_commit CHANGE TASK` | the one task commit shape the runner writes; a lane commits each task with it |
 | `mix precommit` | the commit gate, after each task |
 | `mix prepush` | the whole-tree gate, before a merge into the base |
+| `lagrange-prepush [--supersede] [REPO] BRANCH [SHA]` on the loop host | one prepush runs per repository and branch: a start of a sibling sha is refused with exit 2 naming the live run, `--supersede` cancels it, and a start of a sha already queued or running attaches to it (`deployment/FR-393`) |
+| `lagrange-prepush --attach [REPO] BRANCH`, `--wait SHA` | reattach to the newest run of a branch, or wait on a run again after a lost wait; a killed waiter leaves the run alone, and `--wait` can repeat (`deployment/FR-394`) |
+| `mix gatehouse.heavy cancel ID [--note TEXT]` | end a queued heavy run before it starts, exit 130; a running or ended run is refused |
 | `mix gatehouse.metrics [--repo PATH]...` | the weekly report: cost, speed and quality against their targets; each `MISSED` becomes a lane or a person item |
 | `mix host.status` | staging host state |
 | `openspec validate CHANGE --strict` | a draft you wrote |

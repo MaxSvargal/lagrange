@@ -12,12 +12,19 @@
 #                                         PREPUSH_KEEP_GOING, 0 when the settings hold none. --keep-going, and every
 #                                         --nightly run, sets 1 and starts every lane; a queued run keeps --keep-going
 #                                         until its unit starts (deployment/FR-257, testing/FR-1302)
-#   lagrange-prepush --wait SHORTSHA  block until the exit file exists, exit with its code
+#   lagrange-prepush --supersede [REPO] BRANCH [SHA]  cancel the live run of the same repository and branch whose sha is
+#                                         not an ancestor (exit 130, "superseded by SHORTSHA" in its log) and start this one
+#   lagrange-prepush --attach [REPO] BRANCH  print the handle of the branch's newest run and wait on it as --wait does
+#   lagrange-prepush --wait SHORTSHA  block until the exit file exists, exit with its code; again on an ended run, the same
 #   lagrange-prepush --wait ID  with a queue set, `QUEUE wait ID`: block until the queued or running run ends
 #   lagrange-prepush --cancel SHORTSHA  stop the unit and record exit code 130
 #
 #   A start waits for the start lock, so the seat count binds: every active lagrange-prepush-* unit counts, and a start
-#   over the limit is refused naming the running units. A start of a branch other than main first cancels (exit 130,
+#   over the limit is refused naming the running units. One run per repository and branch (deployment/FR-393): a start of
+#   a branch other than main is refused, exit 2, while a run of that repository and branch is queued or running whose sha
+#   is neither this one nor an ancestor of it, unless --supersede; a start of a sha whose run is queued or running prints
+#   `attached to SHORTSHA` and the run's handle, waits on it and exits as it exits, whatever the branch, and touches no file of
+#   the run. A start of a branch other than main first cancels (exit 130,
 #   "superseded by SHORTSHA" in its log) the active run of the same branch whose sha is an ancestor of the new one.
 #   With a queue set ($PREPUSH_QUEUE, e.g. `mix gatehouse.heavy`), a start is never refused: it enqueues the run with
 #   its branch and sha, prints `queued ID` and exits 0; the queue ends a queued run of the same branch whose sha is an
@@ -38,10 +45,12 @@ die() { printf 'lagrange-prepush: %s\n' "$*" >&2; exit 2; }
 
 # Started by the heavy-run queue once a seat is free (deployment/FR-361): the run itself, waited for here.
 # --keep-going starts every test lane after a failure (deployment/FR-257); the queue starts the run again with it.
-admitted="" keep=""
+admitted="" keep="" supersede="" attach=""
 while :; do
   case "${1:-}" in
     --admitted) admitted=1; shift ;;
+    --supersede) supersede=1; shift ;;
+    --attach) attach=1; shift ;;
     --keep-going) keep=1; shift ;;
     *) break ;;
   esac
@@ -99,6 +108,104 @@ acquire() {
   echo "$$" > "$lock/pid"
   trap 'rm -rf "$lock"' EXIT
 }
+
+# Whether the run of short sha $1 is live: its unit is active, or the queue still lists its ticket, queued or running
+# (deployment/FR-393).
+run_live() {
+  local s="$1" id
+  systemctl --user is-active --quiet "lagrange-prepush-$s" && return 0
+  [ -n "$queue" ] && [ ! -s "$PREPUSH_LOGS/prepush-$s.exit" ] && [ -s "$PREPUSH_LOGS/prepush-$s.queue" ] || return 1
+  id="$(tr -d '[:space:]' < "$PREPUSH_LOGS/prepush-$s.queue")"
+  # shellcheck disable=SC2086
+  (cd "$HOME" && $queue status 2>/dev/null) | grep -qF -- "$id"
+}
+
+# The handle of the run of short sha $1: its queue id when it has one, then its unit, log and exit file.
+print_handle() {
+  local s="$1"
+  [ -z "$queue" ] || [ ! -s "$PREPUSH_LOGS/prepush-$s.queue" ] || printf 'queued %s\n' "$(tr -d '[:space:]' < "$PREPUSH_LOGS/prepush-$s.queue")"
+  printf 'unit lagrange-prepush-%s\nlog %s\nexit %s\n' "$s" "$PREPUSH_LOGS/prepush-$s.log" "$PREPUSH_LOGS/prepush-$s.exit"
+}
+
+# The repository of the run of short sha $1; a run written before the repository was recorded belongs to the account's
+# first repository, the one a start without REPO uses (deployment/FR-393).
+first_repo=""
+repo_of() {
+  local f="$PREPUSH_LOGS/prepush-$1.repo"
+  if [ -s "$f" ]; then tr -d '[:space:]' < "$f"; else printf '%s' "$first_repo"; fi
+}
+first_repo="$(sed -n 's/^PREPUSH_REPO=//p' "${LAGRANGE_PREPUSH_CONF:-$HOME/.config/lagrange/prepush.env}" 2>/dev/null | head -n 1 | tr -d "'\"")" || true
+
+# The short shas of the live runs of repository $1 and branch $2, one per line.
+live_runs() {
+  local f o
+  for f in "$PREPUSH_LOGS"/prepush-*.branch; do
+    [ -e "$f" ] || continue
+    [ "$(cat "$f")" = "$2" ] || continue
+    o="${f##*/prepush-}"; o="${o%.branch}"
+    [ "$(repo_of "$o")" = "$1" ] || continue
+    if run_live "$o"; then printf '%s\n' "$o"; fi
+  done
+  return 0
+}
+
+# A start of a branch other than main is refused while a run of the same repository and branch is live whose sha is
+# neither this one nor an ancestor of it; --supersede cancels that run instead, as a superseded ancestor ends: exit 130 and
+# "superseded by SHORTSHA" in its log (deployment/FR-393).
+siblings() {
+  [ "$branch" != main ] || return 0
+  local o m found="" id
+  m="${PREPUSH_MIRRORS:-}/${PREPUSH_REPO:-}.git"
+  [ -d "$m" ] || m="$(seat_clone 1)"
+  for o in $(live_runs "${PREPUSH_REPO:-}" "$branch"); do
+    [ "$o" != "$s" ] || continue
+    ! git -C "$m" merge-base --is-ancestor "$o" "$sha" 2>/dev/null || continue
+    found="$found $o"
+  done
+  [ -n "$found" ] || return 0
+  if [ -z "$supersede" ]; then
+    o="${found# }"; o="${o%% *}"
+    id=""
+    [ ! -s "$PREPUSH_LOGS/prepush-$o.queue" ] || id=" (queue id $(tr -d '[:space:]' < "$PREPUSH_LOGS/prepush-$o.queue"))"
+    die "branch $branch of ${PREPUSH_REPO:-this repository} already has a prepush: lagrange-prepush-$o$id; wait for it with 'lagrange-prepush --wait $o' or start again with --supersede to cancel it"
+  fi
+  for o in $found; do
+    if systemctl --user is-active --quiet "lagrange-prepush-$o"; then
+      cancel_unit "$o" "superseded by $s"
+    else
+      id="$(tr -d '[:space:]' < "$PREPUSH_LOGS/prepush-$o.queue")"
+      # shellcheck disable=SC2086
+      (cd "$HOME" && $queue cancel "$id" --note "superseded by $s") >/dev/null
+    fi
+  done
+}
+
+# A start of a sha whose run is queued or running is a caller trying again: it prints the run's handle, waits on the run
+# as --wait does and exits as the run exits, before it touches any file of the run (deployment/FR-393).
+attach_same() {
+  run_live "$s" || return 0
+  rm -rf "$lock"; trap - EXIT
+  printf 'attached to %s\n' "$s"
+  print_handle "$s"
+  exec "$0" ${repo_arg:+"$repo_arg"} --wait "$s"
+}
+
+# --attach [REPO] BRANCH: the handle of the newest run of the repository and branch, by the time its branch file was
+# written, then a wait on it as --wait does; a caller that lost its session needs no sha (deployment/FR-394).
+if [ -n "$attach" ]; then
+  [ $# -eq 1 ] || die "usage: lagrange-prepush --attach [REPO] BRANCH"
+  newest=""
+  # shellcheck disable=SC2012,SC2045
+  for f in $(ls -t "$PREPUSH_LOGS"/prepush-*.branch 2>/dev/null); do
+    [ "$(cat "$f")" = "$1" ] || continue
+    o="${f##*/prepush-}"; o="${o%.branch}"
+    [ "$(repo_of "$o")" = "${PREPUSH_REPO:-}" ] || continue
+    newest="$o"; break
+  done
+  [ -n "$newest" ] || die "no run of branch $1 of ${PREPUSH_REPO:-this repository}"
+  print_handle "$newest"
+  exec "$0" ${repo_arg:+"$repo_arg"} --wait "$newest"
+fi
 
 if [ "${1:-}" = "--wait" ]; then
   [ $# -eq 2 ] && [ -n "$2" ] || die "usage: lagrange-prepush --wait SHORTSHA|ID"
@@ -171,9 +278,12 @@ s="$(short "$sha")"
 # With a queue set, a start enqueues the run and returns its id; the queue starts this helper again with --admitted
 # when a seat is free (deployment/FR-361).
 if [ -n "$queue" ] && [ -z "$admitted" ]; then
-  mkdir -p "$PREPUSH_LOGS"
+  acquire
+  attach_same
+  siblings
   rm -f "$PREPUSH_LOGS/prepush-$s.log" "$PREPUSH_LOGS/prepush-$s.exit" "$PREPUSH_LOGS/prepush-$s.verdict"
   echo "$branch" > "$PREPUSH_LOGS/prepush-$s.branch"
+  echo "${PREPUSH_REPO:-}" > "$PREPUSH_LOGS/prepush-$s.repo"
   # The queue counts the same heavy seats as the run, so the seat it admits on is one the gate in the unit knows.
   # shellcheck disable=SC2086
   # The ticket names the branch and the sha, so the queue ends a queued run of the same branch whose sha is an ancestor
@@ -188,6 +298,7 @@ if [ -n "$queue" ] && [ -z "$admitted" ]; then
 fi
 
 acquire
+if [ -z "$admitted" ]; then attach_same; siblings; fi
 
 if [ "$branch" != main ]; then
   for u in $(active_units); do
@@ -248,6 +359,7 @@ rm -f "$log" "$done_file" "$PREPUSH_LOGS/prepush-$s.run"
 vfile="$PREPUSH_LOGS/prepush-$s.verdict"
 echo "$seat" > "$PREPUSH_LOGS/prepush-$s.seat"
 echo "$branch" > "$PREPUSH_LOGS/prepush-$s.branch"
+echo "${PREPUSH_REPO:-}" > "$PREPUSH_LOGS/prepush-$s.repo"
 gate=prepush
 [ -z "$nightly" ] || gate=green-full
 
