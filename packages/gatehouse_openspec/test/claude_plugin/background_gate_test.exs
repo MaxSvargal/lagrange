@@ -284,7 +284,9 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
 
     File.write!(
       input,
-      JSON.encode!(%{tool_input: %{command: "git -C #{ctx.project} commit -qm b"}, cwd: "/"})
+      # Quoted as a shell command must be: the test's directory name holds
+      # backquotes, which the hook reads as a command substitution.
+      JSON.encode!(%{tool_input: %{command: "git -C '#{ctx.project}' commit -qm b"}, cwd: "/"})
     )
 
     assert {_, 0} =

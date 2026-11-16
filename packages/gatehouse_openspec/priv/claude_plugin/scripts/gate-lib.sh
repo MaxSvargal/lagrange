@@ -4,8 +4,13 @@
 
 # The directory each `git ... commit` of a Bash command commits in, one per
 # line (verification/FR-1050): its -C options applied in order, each relative
-# to the one before, from $2, the hook's cwd. Parsing is approximate: words
-# split on blanks outside quotes, commands on ; & | ( ) and newlines.
+# to the one before, from the directory the last `cd` or `pushd` before it
+# moved to, else from $2, the hook's cwd. A `cd` inside `( ... )` ends with
+# it. `$NAME` and `${NAME}` outside single quotes expand from an assignment
+# (`NAME=value`, `export NAME=value`) earlier in the command, else from HOME.
+# A directory still naming a variable, a `$( )` or a backquote prints as
+# `unresolved:<the path as written>`. Parsing is approximate: words split on
+# blanks outside quotes, commands on ; & | ( ) and newlines.
 commit_dirs() {
   local cwd=${2:-$PWD}
   case "$1" in *commit*) ;; *) return 0 ;; esac
@@ -14,11 +19,36 @@ commit_dirs() {
       if (tok != "" || quoted) words[n++] = tok
       tok = ""; quoted = 0
     }
+    function unresolved(s) { return index(s, D) || index(s, B) }
+    function shown(s) { gsub(D, "$", s); gsub(B, "", s); return s }
+    # Expands each $NAME and ${NAME} marked by D from vars, then HOME; any
+    # other reference keeps its marker.
+    function expand(s,    out, p, rest, name, used, e) {
+      out = ""
+      while ((p = index(s, D)) > 0) {
+        out = out substr(s, 1, p - 1)
+        rest = substr(s, p + 1)
+        name = ""; used = 0
+        if (substr(rest, 1, 1) == "{") {
+          e = index(rest, "}")
+          if (e > 0) { name = substr(rest, 2, e - 2); used = e }
+        } else if (match(rest, /^[A-Za-z_][A-Za-z0-9_]*/)) {
+          name = substr(rest, 1, RLENGTH); used = RLENGTH
+        }
+        if (name != "" && (name in vars)) out = out vars[name]
+        else if (name == "HOME" && home != "") out = out home
+        else out = out D substr(rest, 1, used)
+        s = substr(rest, used + 1)
+      }
+      return out s
+    }
     function resolve(base, path,    parts, out, k, m, j, seg, abs) {
       if (path == "") return base
       if (path == "~") path = home
       else if (substr(path, 1, 2) == "~/") path = home substr(path, 2)
       abs = substr(path, 1, 1) == "/" ? path : base "/" path
+      if (unresolved(path)) return path
+      if (unresolved(abs)) return abs
       m = split(abs, parts, "/")
       k = 0
       for (j = 1; j <= m; j++) {
@@ -31,13 +61,37 @@ commit_dirs() {
       for (j = 1; j <= k; j++) abs = abs "/" out[j]
       return abs == "" ? "/" : abs
     }
+    # A $( ... ) from text position i, its parentheses balanced, kept as
+    # written behind B; returns the position of its closing parenthesis.
+    function subst(i,    depth, c) {
+      tok = tok B "$("
+      depth = 1
+      for (i += 2; i <= len && depth > 0; i++) {
+        c = substr(text, i, 1)
+        if (c == "(") depth++
+        else if (c == ")") depth--
+        tok = tok c
+      }
+      return i - 1
+    }
+    function backquote(i,    e) {
+      e = index(substr(text, i + 1), "`")
+      if (e == 0) e = len - i + 1
+      tok = tok B substr(text, i, e + 1)
+      return i + e
+    }
     { text = text (NR > 1 ? "\n" : "") $0 }
     END {
+      D = "\001"; B = "\002"
+      SEP = SUBSEP; OPEN = SUBSEP "("; CLOSE = SUBSEP ")"
       n = 0; tok = ""; quoted = 0; q = ""
       len = length(text)
       for (i = 1; i <= len; i++) {
         c = substr(text, i, 1)
         if (q == "\047") { if (c == "\047") q = ""; else tok = tok c; continue }
+        if (c == "$" && substr(text, i + 1, 1) == "(") { i = subst(i); continue }
+        if (c == "`") { i = backquote(i); continue }
+        if (c == "$") { tok = tok D; continue }
         if (q == "\"") {
           if (c == "\\" && i < len) { i++; tok = tok substr(text, i, 1); continue }
           if (c == "\"") q = ""; else tok = tok c
@@ -46,30 +100,50 @@ commit_dirs() {
         if (c == "\047" || c == "\"") { q = c; quoted = 1; continue }
         if (c == "\\" && i < len) { i++; c = substr(text, i, 1); if (c != "\n") tok = tok c; continue }
         if (c == " " || c == "\t") { flush(); continue }
-        if (index(";&|()\n", c)) { flush(); words[n++] = SUBSEP; continue }
+        if (c == "(") { flush(); words[n++] = OPEN; continue }
+        if (c == ")") { flush(); words[n++] = CLOSE; continue }
+        if (index(";&|\n", c)) { flush(); words[n++] = SEP; continue }
         tok = tok c
       }
       flush()
 
+      cur = resolve("/", cwd)
+      depth = 0
       start = 1
       for (i = 0; i < n; i++) {
         w = words[i]
-        if (w == SUBSEP) { start = 1; continue }
+        if (w == SEP) { start = 1; continue }
+        if (w == OPEN) { stack[++depth] = cur; start = 1; continue }
+        if (w == CLOSE) { if (depth > 0) cur = stack[depth--]; start = 1; continue }
         if (!start) continue
-        if (w ~ /^[A-Za-z_][A-Za-z0-9_]*=/) continue
-        if (w ~ /^(!|\{|if|then|else|elif|do|while|until|time|command|exec|nohup|env)$/) continue
+        if (w ~ /^[A-Za-z_][A-Za-z0-9_]*=/) {
+          e = index(w, "=")
+          vars[substr(w, 1, e - 1)] = expand(substr(w, e + 1))
+          continue
+        }
+        if (w ~ /^(!|\{|if|then|else|elif|do|while|until|time|command|exec|nohup|env|export)$/) continue
         start = 0
+        if (w == "cd" || w == "pushd") {
+          path = home
+          for (j = i + 1; j < n && substr(words[j], 1, 1) != SUBSEP; j++) {
+            if (words[j] ~ /^-[LPe@]+$/) continue
+            path = words[j] == "-" ? B "-" : expand(words[j])
+            break
+          }
+          cur = resolve(cur, path)
+          continue
+        }
         if (w != "git" && w !~ /\/git$/) continue
-        dir = resolve("/", cwd)
-        for (i++; i < n && words[i] != SUBSEP; i++) {
+        dir = cur
+        for (i++; i < n && substr(words[i], 1, 1) != SUBSEP; i++) {
           w = words[i]
           if (w == "-C") {
-            if (i + 1 < n && words[i + 1] != SUBSEP) dir = resolve(dir, words[++i])
+            if (i + 1 < n && substr(words[i + 1], 1, 1) != SUBSEP) dir = resolve(dir, expand(words[++i]))
             continue
           }
           if (w == "-c" || w ~ /^--(git-dir|work-tree|namespace|super-prefix|config-env)$/) { i++; continue }
           if (w ~ /^-/) continue
-          if (w == "commit") print dir
+          if (w == "commit") print (unresolved(dir) ? "unresolved:" shown(dir) : dir)
           break
         }
         i--
@@ -78,10 +152,12 @@ commit_dirs() {
 }
 
 # The nearest directory at or above each line of stdin holding .gatehouse.exs,
-# once each; a line with none prints nothing.
+# once each; a line with none, or an `unresolved:` one, prints nothing.
 gated_roots() {
   local dir
-  while IFS= read -r dir; do gated_root "$dir"; done | awk '!seen[$0]++'
+  while IFS= read -r dir; do
+    case $dir in "" | unresolved:*) ;; *) gated_root "$dir" ;; esac
+  done | awk '!seen[$0]++'
 }
 
 # The nearest directory at or above $1 holding .gatehouse.exs; fails when none.
