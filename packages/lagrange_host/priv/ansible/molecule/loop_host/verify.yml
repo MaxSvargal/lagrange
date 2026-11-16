@@ -39,6 +39,43 @@
       changed_when: false
       when: lagrange_kernel_apply | bool
 
+    # deployment/FR-415: the browser path of dev1 may create a user namespace, the same binary elsewhere may not
+    - name: The browser path holds a copy of unshare, and so does another path
+      ansible.builtin.shell: |
+        set -e
+        d=/home/dev1/.cache/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-linux64
+        mkdir -p "$d" /home/dev1/elsewhere
+        cp /usr/bin/unshare "$d/chrome-headless-shell"
+        cp /usr/bin/unshare /home/dev1/elsewhere/unshare-copy
+        chown -R dev1: /home/dev1/.cache /home/dev1/elsewhere
+      changed_when: false
+      when: lagrange_kernel_apply | bool
+
+    - name: The browser path creates a user namespace as dev1
+      ansible.builtin.command: >-
+        /usr/local/bin/lagrange-as -n dev1
+        /home/dev1/.cache/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-linux64/chrome-headless-shell
+        --user /bin/true
+      changed_when: false
+      when: lagrange_kernel_apply | bool
+
+    - name: The same binary at another path is denied
+      ansible.builtin.command: /usr/local/bin/lagrange-as -n dev1 /home/dev1/elsewhere/unshare-copy --user /bin/true
+      register: loop_browser_elsewhere
+      changed_when: false
+      failed_when: loop_browser_elsewhere.rc == 0
+      when: lagrange_kernel_apply | bool
+
+    - name: The browser profile names no wildcard home and no recursive path
+      ansible.builtin.shell: test -f /etc/apparmor.d/lagrange-loop-browser && ! grep -E '\*\*|/home/\*' /etc/apparmor.d/lagrange-loop-browser
+      changed_when: false
+
+    - name: The browser test files are removed
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop: [/home/dev1/.cache/ms-playwright, /home/dev1/elsewhere]
+
     # deployment/FR-247 renamed foreign file: a profile the platform does not own, renamed, is kept out of the way
     - name: A hand-made profile renamed to bwrap-local is not attached to bwrap
       ansible.builtin.copy:

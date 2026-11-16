@@ -1,0 +1,93 @@
+# deployment/FR-415: the loop accounts' Playwright browser may create a user namespace, and nothing else may.
+# One profile file attaches the browser by exact path under each account's own home, with a wildcard for the
+# Playwright revision, is loaded in the kernel, and is read back by starting the browser as each account.
+- name: The homes of the loop accounts, from the passwd rows read once
+  ansible.builtin.set_fact:
+    lagrange_browser_homes: >-
+      {{ lagrange_loop_passwd.results | selectattr('rc', 'equalto', 0) | map(attribute='stdout')
+         | map('regex_replace', '^(?:[^:]*:){5}([^:]*):.*$', '\1') | list }}
+
+- name: The browser's AppArmor profile
+  ansible.builtin.template:
+    src: loop-browser.j2
+    dest: "{{ lagrange_browser_aa_dir }}/{{ lagrange_product }}-browser"
+    mode: "0644"
+  register: lagrange_browser_profile
+
+- name: The browser's profile is loaded in the kernel when it is new or its file changed
+  when:
+    - lagrange_kernel_apply | default(true) | bool
+    - not ansible_check_mode
+  block:
+    - name: Loaded, then the kernel's profiles read once
+      ansible.builtin.command:
+        argv:
+          - sh
+          - -c
+          - >-
+            if [ "$1" = changed ] || ! grep -q "^$2 " "$4" 2>/dev/null; then
+            apparmor_parser -r -W "$3" || exit 1; echo "loaded $2"; fi;
+            sed 's/^/profile /' "$4" 2>/dev/null; true
+          - sh
+          - "{{ 'changed' if lagrange_browser_profile is changed else 'unchanged' }}"
+          - "{{ lagrange_product }}-browser"
+          - "{{ lagrange_browser_aa_dir }}/{{ lagrange_product }}-browser"
+          - "{{ lagrange_browser_aa_profiles }}"
+      register: lagrange_browser_loaded
+      changed_when: lagrange_browser_loaded.stdout_lines | select('match', '^loaded ') | list | length > 0
+      check_mode: false
+
+    - name: Read-back, the browser's profile is loaded in the kernel
+      ansible.builtin.assert:
+        that: lagrange_browser_loaded.stdout_lines | select('match', '^profile ' ~ lagrange_product ~ '-browser ') | list | length > 0
+        fail_msg: "{{ lagrange_product }}-browser AppArmor profile is not loaded in the kernel"
+        quiet: true
+
+    - name: The browser each loop account has installed, if any
+      ansible.builtin.command:
+        argv:
+          - find
+          - "{{ item.stdout.split(':')[5] }}/.cache/ms-playwright"
+          - -type
+          - f
+          - -path
+          - "*/{{ lagrange_browser_rel | regex_replace('^.cache/ms-playwright/', '') }}"
+      loop: "{{ lagrange_loop_passwd.results | selectattr('rc', 'equalto', 0) | list }}"
+      loop_control:
+        label: "{{ item.item }}"
+      register: lagrange_browser_found
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: The browser is started as the account that owns it
+      ansible.builtin.command:
+        argv: "{{ [lagrange_loop_as, '-n', item.item.item, 'timeout', '30', (item.stdout_lines | sort | last), '--headless', '--dump-dom', 'about:blank'] }}"
+      loop: "{{ lagrange_browser_found.results | selectattr('stdout_lines', 'truthy') | list }}"
+      loop_control:
+        label: "{{ item.item.item }}"
+      register: lagrange_browser_started
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Read-back, the browser starts with its sandbox as each account
+      ansible.builtin.assert:
+        that: >-
+          item.rc == 0 or 'error while loading shared libraries' in item.stderr
+        fail_msg: >-
+          the browser of {{ item.item.item.item }} does not start sandboxed (exit {{ item.rc }}):
+          {{ (item.stderr_lines | default([]) | last) | default('no output') }};
+          {{ lagrange_product }}-browser attaches {{ (item.item.stdout_lines | sort | last) }} -
+          setting kernel.apparmor_restrict_unprivileged_userns=0 or --no-sandbox would hide this and is rejected
+        quiet: true
+      loop: "{{ lagrange_browser_started.results }}"
+      loop_control:
+        label: "{{ item.item.item.item }}"
+
+    - name: An account whose browser is not installed yet is named, and read back on the next converge
+      ansible.builtin.debug:
+        msg: "warning: the browser of {{ item.item.item }} is not installed yet; its sandbox is read back on the next converge"
+      loop: "{{ lagrange_browser_found.results | rejectattr('stdout_lines', 'truthy') | list }}"
+      loop_control:
+        label: "{{ item.item.item }}"

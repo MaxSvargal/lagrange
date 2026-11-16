@@ -141,3 +141,8 @@ lagrange_steward_env: {}
 lagrange_steward_staging_rows: "{{ lagrange_serve_rows | selectattr('staging', 'defined') | selectattr('staging') | map(attribute='name') | list }}"
 # Hosts and key paths the steward's files must never name (deployment/FR-366/S2 guard).
 lagrange_production_hosts: []
+# The browser's AppArmor profile (`deployment/FR-415`): where profile files live, where the kernel lists loaded ones,
+# and the browser's path under an account's home, with a wildcard for the Playwright revision.
+lagrange_browser_aa_dir: /etc/apparmor.d
+lagrange_browser_aa_profiles: /sys/kernel/security/apparmor/profiles
+lagrange_browser_rel: .cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell

@@ -45,6 +45,10 @@
   vars:
     lagrange_bwrap_accounts: "{{ [lagrange_loop_owner.name] }}"
 
+# The browser the loop accounts install may create its sandbox, and no other path may (deployment/FR-415).
+- name: The loop accounts' browser may create a user namespace
+  ansible.builtin.import_tasks: apparmor_browser.yml
+
 - name: The loop owner's rootless Docker engine
   ansible.builtin.import_tasks: docker.yml
 
