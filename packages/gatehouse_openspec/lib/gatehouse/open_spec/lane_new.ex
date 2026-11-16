@@ -1,22 +1,19 @@
 defmodule Gatehouse.OpenSpec.LaneNew do
   @moduledoc """
-  Creates a lane worktree ready to commit in (`testing/FR-1109`): `git
-  worktree add -b lane/NAME DIR BASE`, the directories the invoking
-  checkout's `deps/`, `_build/` and `assets/node_modules` resolve to cloned
-  in (copy-on-write where the OS allows), never a link to them, `npm ci`
-  in `assets` instead when there is no `node_modules` to clone, then the session hook's
-  once-per-lock preparation (`testing/FR-1003`) run on it, which also
-  installs the githooks. Refuses an existing branch or directory before
-  touching anything. With a change, claims it for the lane on the claims
-  remote first (`coding-loop/FR-241`) and creates nothing when the claim is
-  taken or the remote does not answer, dropping the claim when the
-  worktree is not added. A base on a remote (`REMOTE/BRANCH`) is fetched
-  first and the lane starts at the fetched tip; any other base must be a
-  commit some remote holds, and `local` starts the lane at the invoking
-  checkout's HEAD. With a kit, refuses a path that is not a directory before
-  anything else, and writes its absolute path to `lagrange-path` in the
-  worktree's own git directory before the preparation, which then runs
-  with it as `LAGRANGE_PATH` (`verification/FR-1300`).
+  Creates a lane worktree ready to commit in (`testing/FR-1109`): `git worktree
+  add -b lane/NAME DIR BASE`, the directories the invoking checkout's `deps/`,
+  `_build/` and `assets/node_modules` resolve to cloned in (copy-on-write where
+  the OS allows), never a link to them, `npm ci` in `assets` instead when there
+  is no `node_modules` to clone, then the session hook's once-per-lock
+  preparation (`testing/FR-1003`) run on it, which also installs the githooks.
+  Refuses an existing branch or directory before touching anything. With a
+  change, claims it for the lane on the claims remote first
+  (`coding-loop/FR-241`) and creates nothing when the claim is taken or the
+  remote does not answer, dropping the claim when the worktree is not added. A
+  base on a remote (`REMOTE/BRANCH`) is fetched first and the lane starts at the
+  fetched tip; any other base must be a commit some remote holds, and `local`
+  starts the lane at the invoking checkout's HEAD. A kit that is no directory
+  creates nothing; else its path is the lane's `lagrange-path` (`create/3`).
   """
 
   alias Gatehouse.OpenSpec.IdClaims
@@ -37,8 +34,11 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   `:base` (default the upstream of the base branch, else the base branch;
   `local` for this checkout's HEAD), `:dir` (default `default_dir/2`),
   `:branch` (default `lane/NAME`), `:env` (extra environment for the
-  preparation), `:change` (the change the lane claims) and `:kit` (the kit
-  checkout, expanded against the current directory).
+  preparation), `:change` (the change the lane claims) and `:kit` (the kit checkout,
+  expanded against the current directory: refused before anything else when
+  it is not a directory, else its absolute path is written to `lagrange-path`
+  in the worktree's own git directory before the preparation, which runs with
+  it as `LAGRANGE_PATH`, `verification/FR-1300`).
   """
   @spec create(Path.t(), String.t(), keyword()) :: {:ok, Path.t()} | {:error, String.t()}
   def create(root, name, opts \\ []) do

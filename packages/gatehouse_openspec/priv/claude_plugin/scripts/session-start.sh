@@ -4,9 +4,10 @@
 # the gates' env in a background subshell logging to _build/; the stamp
 # _build/gatehouse_prepared holds the lock's hash and the env, then the deps
 # and build paths set, once all three pass, and a matching stamp runs only
-# gatehouse.githooks. A deps/ that links elsewhere is first replaced by a
-# clone of its own, copy-on-write where the disk allows, with no stamp, so
-# this lock's fetch never reaches a checkout on another. The hook waits
+# gatehouse.githooks. A deps/ or _build/ that links elsewhere is first replaced
+# by a clone of its own, copy-on-write where the disk allows, with no stamp,
+# so this lock's fetch and build never reach a checkout on another; a
+# dangling link is removed, and each is named (testing/FR-1307). The hook waits
 # GATEHOUSE_PREPARE_WAIT seconds (240, inside hooks.json's 300) and never
 # blocks the session: a failed or still-running step goes to the agent as
 # context. A session whose project directory is another repository than the
@@ -92,15 +93,23 @@ elif [ $? -eq 2 ]; then
   context "$(kit_file "$dir") names $(head -n 1 "$(kit_file "$dir")"), which is not a directory, so this session keeps LAGRANGE_PATH=${LAGRANGE_PATH:-(unset)}. Write the kit checkout's absolute path there, or remove the file."
 fi
 
-if [ -L deps ]; then
-  shared=$(cd -P deps 2>/dev/null && pwd) || shared=""
-  rm -f deps "$stamp"
+# testing/FR-1307: _build first, so the stamp removed is this checkout's
+# own and never the link target's.
+for link in _build deps; do
+  [ -L "$link" ] || continue
+  target=$(readlink "$link")
+  shared=$(cd -P "$link" 2>/dev/null && pwd) || shared=""
+  rm -f "$link"
   if [ -n "$shared" ]; then
-    cp -c -R "$shared" deps 2>/dev/null ||
-      { rm -rf deps && cp --reflink=auto -R "$shared" deps 2>/dev/null; } ||
-      { rm -rf deps && cp -R "$shared" deps; }
+    cp -c -R "$shared" "$link" 2>/dev/null ||
+      { rm -rf "$link" && cp --reflink=auto -R "$shared" "$link" 2>/dev/null; } ||
+      { rm -rf "$link" && cp -R "$shared" "$link"; }
+    context "$dir/$link linked to $shared; this session builds in a copy of its own there, and $shared is left as it was."
+  else
+    context "$dir/$link linked to $target, which does not exist; the link is removed and $link starts empty."
   fi
-fi
+  rm -f "$stamp"
+done
 
 if [ -f "$stamp" ] && [ -d deps ] && [ "$(cat "$stamp")" = "$want" ]; then
   output=$(mix gatehouse.githooks 2>&1) || failed gatehouse.githooks "$output"
