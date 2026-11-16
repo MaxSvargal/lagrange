@@ -62,14 +62,23 @@ function-level reach (chosen), literal file edges that do not propagate
 
 ## Targets
 
-Two acceptance targets, re-measured by task 5.1 (the second as decided
-by the orchestrator for the owner on 2026-11-16, design.md Decision 8):
+One acceptance target, re-measured by task 5.1 (SCR-006, accepted by
+the owner on 2026-11-17, design.md Decision 8):
 
 - the `aaee19ef` to `baf90dae` diff selects under 200 tests. The
-  prototype selects 156 (MEASURED 2026-11-16);
-- the p50 of a test's own reach, without its app's helper and without
-  the globals, is under 150 files. The prototype measures 96 (MEASURED
-  2026-11-16).
+  prototype selects 156 (MEASURED 2026-11-16), the node mode 175 after
+  SCR-005 (MEASURED 2026-11-17).
+
+The node mode becomes the default (task 5.2) when that target is met
+and the replay of task 4.1 reports no failing test that the node
+selection misses and the module-level closure selects. The full run on
+`main` with the module mode stays the safety net after the switch.
+
+The p50 of a test's own reach, without its app's helper and without the
+globals, is recorded with no target: it measures how wide a key is, a
+cost, not whether a selection misses a failing test. The prototype
+measures 96 (MEASURED 2026-11-16), the node mode 251 after SCR-005
+(MEASURED 2026-11-17).
 
 The p50 of the full closure is tracked and has no target. The prototype
 reaches 610 files, 380 without the 230 globals. The gap to the own reach
