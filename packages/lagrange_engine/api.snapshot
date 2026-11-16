@@ -1093,6 +1093,8 @@ fun Lagrange.Engine.Roles.PromptSections.sections/1
 fun Lagrange.Engine.Roles.PromptSections.sent_message_ids/2
 fun Lagrange.Engine.Roles.PromptSections.tool_labels/0
 fun Lagrange.Engine.Roles.PromptSections.tool_labels/1
+fun Lagrange.Engine.Roles.PromptSections.voice/0
+fun Lagrange.Engine.Roles.PromptSections.voice/1
 fun Lagrange.Engine.Roles.Reply.decode/1
 fun Lagrange.Engine.Roles.Reply.stated?/2
 fun Lagrange.Engine.Roles.Reply.stated?/3

@@ -48,6 +48,13 @@ defmodule Lagrange.Engine.Roles.PromptSections do
   def with_tool_labels(prompt, %Context{profiles: profiles}),
     do: prompt <> "\n\n" <> tool_labels(profiles)
 
+  @doc "How every role speaks to the person."
+  @spec voice(Lagrange.Engine.Profiles.Context.t() | nil) :: String.t()
+  def voice(profiles \\ nil), do: Fragment.render("fragment.section.voice", "text", %{}, profiles)
+
+  @doc false
+  def with_voice(prompt, %Context{profiles: profiles}), do: prompt <> "\n\n" <> voice(profiles)
+
   # The resume notes (`fragment.resume.out_of_room`, `fragment.resume.paused`,
   # `fragment.resume.sent_back`)
   # are kept beside `preset_session/2` and asked of the same fact -- with one
@@ -63,7 +70,8 @@ defmodule Lagrange.Engine.Roles.PromptSections do
     build: &__MODULE__.with_items/2,
     direction: &__MODULE__.with_choice/2,
     conversation: &__MODULE__.with_conversation/2,
-    tool_labels: &__MODULE__.with_tool_labels/2
+    tool_labels: &__MODULE__.with_tool_labels/2,
+    voice: &__MODULE__.with_voice/2
   ]
 
   @doc """
