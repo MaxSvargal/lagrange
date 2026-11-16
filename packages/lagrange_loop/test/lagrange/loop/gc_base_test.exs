@@ -37,14 +37,17 @@ defmodule Lagrange.Loop.GcBaseTest do
 
     File.chmod!(helper, 0o755)
 
-    Application.put_env(:lagrange_loop, :gc_removal,
-      helper: helper,
-      sudo: nil,
-      accounts: accounts,
-      owner_of: fn path -> Enum.find_value(owners, "me", fn {p, o} -> if path =~ p, do: o end) end
+    LagrangeTestKit.State.global_config(:lagrange_loop,
+      gc_removal: [
+        helper: helper,
+        sudo: nil,
+        accounts: accounts,
+        owner_of: fn path ->
+          Enum.find_value(owners, "me", fn {p, o} -> if path =~ p, do: o end)
+        end
+      ]
     )
 
-    on_exit(fn -> Application.delete_env(:lagrange_loop, :gc_removal) end)
     Path.join(dir, "as.log")
   end
 

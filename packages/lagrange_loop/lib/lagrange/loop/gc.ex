@@ -314,7 +314,7 @@ defmodule Lagrange.Loop.Gc do
   # A loop started under systemd records its unit; it is live while the unit
   # is active, however its pid fares (`coding-loop/FR-353`).
   defp alive?("lagrange-loop-" <> _ = unit) do
-    case System.find_executable("systemctl") do
+    case Application.get_env(:lagrange_loop, :systemctl) || System.find_executable("systemctl") do
       nil ->
         false
 

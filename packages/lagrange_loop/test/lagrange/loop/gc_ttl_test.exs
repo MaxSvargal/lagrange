@@ -30,9 +30,7 @@ defmodule Lagrange.Loop.GcTtlTest do
     """)
 
     File.chmod!(path, 0o755)
-    old = System.get_env("PATH")
-    System.put_env("PATH", bin <> ":" <> old)
-    on_exit(fn -> System.put_env("PATH", old) end)
+    LagrangeTestKit.State.global_config(:lagrange_loop, systemctl: path)
   end
 
   # An unmerged worktree on `branch` whose every sign of life is `days` old
