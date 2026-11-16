@@ -42,6 +42,10 @@ MEASURED 2026-11-13 on the owner's laptop, load 8 to 17: a first `mix gatehouse.
 
 MEASURED 2026-11-13 on the owner's laptop: `lagrange_loop` 797.3 s serial at load 25, 273.2 s with its modules async at load 32 to 49, green; no default `@moduletag timeout` needed. Record: `2026.md`.
 
+### Test closures and the affected selection (`testing/FR-001`, `testing/FR-1296`)
+
+MEASURED 2026-11-15 and 2026-11-16 on tree `31bce847`: module-level closures p50 1545 of 3986 files, and `mix gatehouse.affected --since aaee19ef` selected 1612 of 1612 tests (1448 through `usage-rules.md`); a function-level prototype gave p50 610 files (380 without globals, 96 for a test's own reach) and selected 156 for `aaee19ef` to `baf90dae`. Records: `select-tests-by-the-functions-they-reach` design, "Options".
+
 ## From the commit gate (`testing/FR-1033`)
 
 ### What stays in front of a commit
@@ -136,3 +140,22 @@ MEASURED 2026-11-15 (orchestrator's report, RESHER lanes): a task commit of a Ru
 ## From tool calls spent on waiting and rereading (`fewer-tool-calls`)
 
 MEASURED 2026-11-15 on loop host dev1, transcripts of the last 2 days (265 loop sessions, 4515 tool calls): 315 background commands were "stopped after reaching its background time limit" (the harness backgrounds a long command and kills it when its Bash `timeout` runs out, default 120000 ms; mostly `mix test` and `mix precommit` started without a timeout, then rerun); 14.5% of calls were waiting (sleep or until-loops in Bash, Monitor, TaskStop), typically Bash auto-backgrounded, then a Monitor until-loop on its output file, then TaskStop, although headless loop sessions receive `<task-notification>` completion notices (1158 seen); 127 extra `sed -n` slices of a file already sliced in the same session; 457 single read-only calls followed by another single read-only call. The lane protocol skill gave two opposite wait rules, one against a Monitor and one for a Monitor until-loop. Records: the commit messages of lane `fewer-tool-calls`.
+## From waiting inside a coder turn (`stop-waiting-inside-a-coder-turn`)
+
+MEASURED 2026-11-16 on loop host dev1 over the 40 newest coder transcripts, deduplicated by message id: 79% of turn wall time was tool wait (30.9 h against 8.0 h of model time); `mix precommit` inside the turn held 4.9 h in 24 calls although the runner runs the gate after the turn; polling loops held about 6 h (108 Bash and 36 Monitor calls with an until, for or sleep loop); 1.06 tool calls per tool-using message; 82k cache-read tokens per message. Of 122 queued `<task-notification>` notices, 91 reached the model as an attachment of its next tool round and 31 did not reach it; 7 foreground calls were backgrounded at their timeout (`timedOutAfterMs`). Records: the change's proposal and design.
+
+## From a gate's idle cores (`spend-a-gates-wall-time-on-its-idle-cores`)
+
+MEASURED 2026-11-15 by the orchestrator, prepush of `aaee19ef` on loop host dev1: 2601 s of wall against a bound of 1157 s, 3.5 cores busy on average, 1744 s of idle cores beside waiting lanes. This is the base task 7.1 compares three prepushes of the change against. Records: the change's design, Measurements.
+
+## From shards that consolidate one build (`build-one-checkout-safely-from-parallel-commands`, SCR-001)
+
+MEASURED 2026-11-15 (orchestrator's report, dev1 prepush `a0e60572`, first attempt): at 19:38 to 19:39 shards `ops-r4-10of15` and `ops-r5-1of5` of the `affected` step failed together; one with "Error loading module 'Elixir.Enumerable'" and `Req.Finch` failing to start, the other with `File.Error` "could not write to file .../ops/_build/test/lib/lagrange_ops/consolidated/Elixir.Reactor.Argument.Build.beam: no such file or directory". Its log `~/loops/logs/prepush-a0e60572.log` now holds the green rerun of 19:44. MEASURED 2026-11-15 by reading `~/loops/logs/prepush-51fae451.log` on dev1 (2026-11-14): 6 `File.Error` lines under the same `ops/_build/test/lib/lagrange_ops/consolidated/`, raised from `Mix.Compilers.Protocol.consolidate_each/4`, failing shard `ops-rlast-24of68`. Records: the change's proposal, Why, and SCR-001, Evidence.
+
+MEASURED 2026-11-16 by reading `~/loops/logs/prepush-59633cbc.log` and `/tmp/gl-3412132-58178/gatehouse-r1.log` on dev1: with the lanes run under `--no-compile`, slice `gatehouse-r1` failed 51 of 262 tests, 48 failure lines naming a gatehouse module "not available" after `Gatehouse.ReportedEdgeTest` ran an in-process `Mix.Task.run("compile")` from its fixture directory; `packages/gatehouse/_build/test/lib/gatehouse/ebin` kept its 22:06:09 directory time and the failing modules' beams their older times, so no process rewrote the build. 0 of the 39 other prepush logs on dev1 from 2026-11-15 hold that error, and none ran lanes with `--no-compile`. MEASURED 2026-11-16 on the Mac seat: a probe test under `mix test --no-compile` that runs `Mix.Task.run("compile")` inside `File.cd!/2` went from 33 `_build/test` code paths to 0; under plain `mix test` and under `--no-deps-check` the call returned `:noop` and kept 33. The same `gatehouse-r1` files beside `gatehouse-r0`, seed 739623, under `--no-deps-check`: 262 of 262 and 9 of 9 passed. Records: the change's design, D3.
+
+## From the dependency chains the loop waits behind (`wait-less-on-dependency-chains`)
+
+MEASURED 2026-11-16 at `server/main` `5169f4fe9` over the open changes' metadata, tasks and deltas: 148 of 293 open changes wait on an open dependency; the longest chain has 18 links; 16 changes have every task ticked and are not archived; 104 of 335 open edges cite no requirement id of the dependency, 53 of them not named in the proposal either; read as met once cited work landed and with those 53 edges dropped, 101 would wait and the longest chain would have 16 links. Record: `2026.md`; the change's design, Evidence.
+
+MEASURED 2026-11-16 at `lane/wait-chains` `70074652e` with `mix gatehouse.openspec.roadmap --chains`: under the met rule 101 of 294 open changes wait (34%), the longest chain has 16 links from `spend-the-prepush-on-what-changed` to `drive-a-loop-from-a-chat-within-limits`, and 16 have every task ticked and are not archived; with `--rule archived` 138 wait (47%) and the longest chain has 18 links. The two ceilings were set to 34 and 16. Record: `2026.md`.

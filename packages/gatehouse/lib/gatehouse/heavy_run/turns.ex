@@ -25,6 +25,13 @@ defmodule Gatehouse.HeavyRun.Turns do
     end
   end
 
+  @doc """
+  The memory one container scenario declares, `GATEHOUSE_DOCKER_SCENARIO_GIB`
+  in bytes, or 0 when none is declared (`testing/FR-1246`).
+  """
+  @spec scenario_bytes() :: non_neg_integer()
+  def scenario_bytes, do: (positive(@scenario_env) || 0) * @gib
+
   @doc false
   @spec fit({:ok, {non_neg_integer(), non_neg_integer()}} | {:error, String.t()}, pos_integer()) ::
           pos_integer()

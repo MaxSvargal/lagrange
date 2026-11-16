@@ -98,17 +98,30 @@ defmodule Lagrange.Product.Wiring do
   Each line of the product's prose that names `lagrange.exs`: a Markdown,
   YAML or text file, or a comment in a source file. These do not block and
   are never rewritten; whoever reads them rewords them.
+
+  `root` is the product's directory, or its files as `{path, content}` pairs
+  for a product that is not on disk, such as an Igniter test project.
   """
-  @spec prose_findings(Path.t()) :: [finding()]
-  def prose_findings(root) do
-    for path <- sources(root, @prose ++ @code),
+  @spec prose_findings(Path.t() | Enumerable.t({Path.t(), String.t()})) :: [finding()]
+  def prose_findings(root) when is_binary(root) do
+    root
+    |> sources(prose_extensions())
+    |> Stream.map(&{&1, File.read!(Path.join(root, &1))})
+    |> prose_findings()
+  end
+
+  def prose_findings(files) do
+    for {path, content} <- files,
         not String.starts_with?(path, "openspec/changes/"),
         Path.basename(path) != "CHANGELOG.md",
-        {text, line} <-
-          root |> Path.join(path) |> File.read!() |> String.split("\n") |> Enum.with_index(1),
+        {text, line} <- content |> String.split("\n") |> Enum.with_index(1),
         prose_mention?(path, text),
         do: {path, line, "mentions lagrange.exs in prose; reword it by hand"}
   end
+
+  @doc false
+  @spec prose_extensions() :: [String.t()]
+  def prose_extensions, do: @prose ++ @code
 
   defp prose_mention?(path, text) do
     if Path.extname(path) in @code,
@@ -137,6 +150,18 @@ defmodule Lagrange.Product.Wiring do
 
   defp hidden_dir?(root, entry),
     do: String.starts_with?(entry, ".") and File.dir?(Path.join(root, entry))
+
+  @doc false
+  # Whether `sources/2` lists the project-relative `path`, decided from the path
+  # alone, for a project that is not on disk: no skipped directory, no hidden
+  # name below the top level and no hidden top-level directory.
+  @spec scanned?(Path.t(), [String.t()]) :: boolean()
+  def scanned?(path, extensions \\ @code) do
+    segments = Path.split(path)
+
+    Path.extname(path) in extensions and not Enum.any?(segments, &(&1 in @skipped)) and
+      (length(segments) == 1 or not Enum.any?(segments, &String.starts_with?(&1, ".")))
+  end
 
   @doc false
   @spec file_findings(Path.t(), String.t()) :: [finding()]

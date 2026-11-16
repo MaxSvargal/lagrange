@@ -2,4 +2,4 @@ schema: lagrange
 created: 2026-11-09
 level: platform
 status: in-progress
-depends_on: [deploy-every-product-with-the-framework-scripts, lagrange-hosting-owns-its-gateway]
+depends_on: [lagrange-hosting-owns-its-gateway]

@@ -19,8 +19,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop approve CHANGE... [--by orchestrator]  # one approval commit
       mix lagrange.loop priority CHANGE N|none [--by orchestrator] [--rev R]
       mix lagrange.loop inbox                     # what waits on a decision, and on whom
-      mix lagrange.loop metrics [--days N] [--json]  # idle, red, failed and parked time, interventions, asks, red idle minutes, untouched runs and wakes per day
+      mix lagrange.loop metrics [--days N] [--json]  # dependency chains, then idle, red, failed and parked time, interventions, asks, red idle minutes, untouched runs, wakes and turn figures per day
       mix lagrange.loop metrics --weeks N [--json]   # the orchestrator's wakes per day and tokens per wake per ISO week
+      mix lagrange.loop metrics --by-change [--days N] [--json]  # turns, tools/msg, wait, refused waits and polls per change
       mix lagrange.loop prepared [--days N] [--json]  # what preparing a checkout cost: wall, CPU, seed hit rate
       mix lagrange.loop pause [--reason TEXT]     # holds every start
       mix lagrange.loop resume                    # lifts the hold
@@ -71,7 +72,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   `answer`, `release --force`, `pause`, `resume` and `run` without
   `--loop` or `--dry-run` each record an `intervention` event that
-  `metrics` counts (`coding-loop/FR-275`).
+  `metrics` counts (`coding-loop/FR-275`). `metrics` opens with the
+  base's dependency chains beside their ceilings, and `--json` puts them
+  under `chains` in the total row (`coding-loop/FR-493`).
 
   `ledger` writes and reads the orchestrator ledger (`coding-loop/FR-196`):
   KIND is `lane`, `merge`, `decision` or `plan`, TEXT is at most 280
@@ -169,7 +172,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
     next: :string,
     rev: :integer,
     stale: :boolean,
-    on: :string
+    on: :string,
+    by_change: :boolean
   ]
 
   @impl Mix.Task
@@ -241,7 +245,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
         with_repo(fn -> inbox() end)
 
       ["metrics"] ->
-        with_repo(fn -> metrics(opts) end)
+        with_repo(fn -> if opts[:by_change], do: change_metrics(opts), else: metrics(opts) end)
 
       ["prepared"] ->
         with_repo(fn -> prepared(opts) end)
@@ -325,7 +329,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       _ ->
         Mix.raise(
-          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | deploy --staging | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N|none [--rev R] | inbox | metrics [--days N | --weeks N] [--json] | prepared [--days N] [--json] | pause [--staging | --unprioritized | --steward] | resume [--staging | --unprioritized | --steward | --stream NAME | --change NAME] | limits [--turns N|none --rev R] | gc [--rehearsals] [--dry-run] | react | steward | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE... [--on HOST] | rehearse --stale | ledger put KIND KEY TEXT [--rev R] | ledger done KIND KEY | ledger list | brief --orchestrator | reap --loop RUN | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT"
+          "usage: mix lagrange.loop setup | run CHANGE... | status | log [LOOP | --staging] | deploy --staging | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N|none [--rev R] | inbox | metrics [--days N | --weeks N] [--by-change] [--json] | prepared [--days N] [--json] | pause [--staging | --unprioritized | --steward] | resume [--staging | --unprioritized | --steward | --stream NAME | --change NAME] | limits [--turns N|none --rev R] | gc [--rehearsals] [--dry-run] | react | steward | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE... [--on HOST] | rehearse --stale | ledger put KIND KEY TEXT [--rev R] | ledger done KIND KEY | ledger list | brief --orchestrator | reap --loop RUN | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT"
         )
     end
   end
@@ -426,18 +430,45 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
-  defp metrics_days(opts) do
-    rows =
-      Status.metrics(File.cwd!(), opts[:days] || 7, DateTime.utc_now(), policy: opts[:policy])
+  # One row per change (`coding-loop/FR-484`), `!` after a column that misses.
+  defp change_metrics(opts) do
+    rows = Status.by_change(File.cwd!(), opts[:days] || 7, DateTime.utc_now())
 
     if opts[:json] do
       Mix.shell().info(JSON.encode!(rows))
     else
       for r <- rows do
+        mark = &if(&1 in r["misses"], do: "!", else: "")
+        wait = if r["wait"], do: "#{r["wait"]}%", else: "n/a"
+
+        Mix.shell().info(
+          "#{r["change"]}  turns #{r["turns"]}  tools/msg #{r["tools_per_message"] || "n/a"}#{mark.("tools/msg")}  " <>
+            "wait #{wait}#{mark.("wait")}  refused waits #{r["refused_waits"] || "n/a"}  " <>
+            "polls #{r["polls"] || "n/a"}#{mark.("polls")}"
+        )
+      end
+    end
+  end
+
+  defp metrics_days(opts) do
+    rows =
+      Status.metrics(File.cwd!(), opts[:days] || 7, DateTime.utc_now(), policy: opts[:policy])
+
+    chains = Status.chains(File.cwd!())
+
+    if opts[:json] do
+      # The rows stay a list of maps (`coding-loop/FR-275`); the chain
+      # figures are a snapshot, not a sum, and ride on the total row.
+      {days, [total]} = Enum.split(rows, -1)
+      Mix.shell().info(JSON.encode!(days ++ [Map.put(total, "chains", chains)]))
+    else
+      for line <- Status.chain_lines(chains), do: Mix.shell().info(line)
+
+      for r <- rows do
         Mix.shell().info(
           "#{r["day"]}  idle #{r["idle_hours"]}h  red #{r["red_hours"]}h  failed units #{r["failed_units"]}  parked #{r["parked"]}  interventions #{r["interventions"]}  oom kills #{r["oom_killed"]}  refused #{r["refused"]}  crashed #{r["crashed"]}" <>
-            "  asks #{r["asks"]} (open age median #{figure(r["ask_age_median_hours"])}h, largest #{figure(r["ask_age_max_hours"])}h)  red idle #{r["red_idle_minutes"]}m  untouched #{figure(r["untouched_share"])}  wakes #{r["wakes"]} (tokens per wake median #{figure(r["tokens_per_wake_median"])}, largest #{figure(r["tokens_per_wake_max"])})" <>
-            if(r["unattended"], do: "  unattended", else: "")
+            "  asks #{r["asks"]} (open age median #{figure(r["ask_age_median_hours"])}h, largest #{figure(r["ask_age_max_hours"])}h)  red idle #{r["red_idle_minutes"]}m  untouched #{figure(r["untouched_share"])}  wakes #{r["wakes"]} (tokens per wake median #{figure(r["tokens_per_wake_median"])}, largest #{figure(r["tokens_per_wake_max"])})  " <>
+            adherence_line(r) <> if(r["unattended"], do: "  unattended", else: "")
         )
       end
     end
@@ -449,6 +480,15 @@ defmodule Mix.Tasks.Lagrange.Loop do
   defp percent(nil), do: "-"
   defp percent(change) when change > 0, do: "+#{change} percent"
   defp percent(change), do: "#{change} percent"
+
+  # The turn figures of `coding-loop/FR-482`, `!` after one that misses its target.
+  defp adherence_line(r) do
+    mark = &if(&1 in r["misses"], do: "!", else: "")
+    wait = if r["wait"], do: "#{r["wait"]}%", else: "n/a"
+
+    "wait #{wait}#{mark.("wait")}  tools/msg #{r["tools_per_message"] || "n/a"}#{mark.("tools/msg")}  " <>
+      "cache/task #{r["cache_per_task"] || "n/a"}"
+  end
 
   defp prepared(opts) do
     days = opts[:days] || 7

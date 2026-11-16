@@ -4,18 +4,20 @@ defmodule Gatehouse.OpenSpec.Roadmap do
   `build/2` reads every open change and the archive index, `render/2`
   prints it as text, JSON or a markdown table, and nothing is written.
 
-  Wave 0 holds the open changes whose dependencies are all archived; wave
-  n those whose latest open dependency is in wave n-1. A change in a
-  dependency cycle, or depending on one, is in no wave. A dependency names
-  a change by its id, or, when it is a number, the change whose id starts
-  with that number and `-`.
+  Wave 0 holds the open changes whose dependencies are all met
+  (`verification/FR-1293`, read by `Gatehouse.OpenSpec.DependencyMet`);
+  wave n those whose latest unmet dependency is in wave n-1. A change in a
+  cycle of unmet dependencies, or depending on one, is in no wave. A
+  dependency names a change by its id, or, when it is a number, the change
+  whose id starts with that number and `-`. `rule: :archived` reads a
+  dependency as met only when it is archived.
 
   `planned?/3` and `maintenance?/3` say once, for every command that
   asks, whether a draft is planned and whether it is maintenance.
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.OpenSpec.{ArchiveIndex, Metadata, Tree}
+  alias Gatehouse.OpenSpec.{ArchiveIndex, DependencyMet, Metadata, Tree}
 
   @type state :: :to_plan | :awaiting_approval | :startable | :waiting
   @type t :: %{
@@ -28,13 +30,13 @@ defmodule Gatehouse.OpenSpec.Roadmap do
           dangling: [{String.t(), String.t()}]
         }
 
-  @doc "The roadmap of the tree under `root`."
-  @spec build(Path.t(), keyword() | nil) :: t()
-  def build(root, settings \\ nil) do
+  @doc "The roadmap of the tree under `root`; `opts` are those of `graph/3` (`rule:`, `without:`)."
+  @spec build(Path.t(), keyword() | nil, keyword()) :: t()
+  def build(root, settings \\ nil, opts \\ []) do
     settings = settings || Gatehouse.OpenSpec.settings(root)
     tree = Tree.load(root, settings)
     archived = ArchiveIndex.changes(root)
-    graph = graph(tree, archived)
+    graph = graph(tree, archived, Keyword.put(opts, :settings, settings))
     waves = waves(graph)
 
     changes = for change <- tree.changes, do: row(root, change, settings, graph, waves)
@@ -51,16 +53,20 @@ defmodule Gatehouse.OpenSpec.Roadmap do
   end
 
   defp row(root, change, settings, graph, waves) do
-    open_deps = graph.open[change.id]
+    unmet = graph.unmet[change.id]
     meta = change.metadata
+    tasks = Gatehouse.OpenSpec.Tasks.parse(change.tasks)
 
     %{
       id: change.id,
       status: Metadata.text(meta, "status"),
-      state: state(root, change, settings, open_deps),
+      state: state(root, change, settings, unmet),
       wave: waves[change.id],
       depends_on: Metadata.names(meta, "depends_on"),
-      open_dependencies: open_deps,
+      open_dependencies: graph.open[change.id],
+      unmet_dependencies: unmet,
+      waiting_reasons: graph.reasons[change.id],
+      tasks: %{ticked: Enum.count(tasks, &(&1.box == :ticked)), total: length(tasks)},
       radius: Metadata.text(meta, "blast_radius"),
       stream: Metadata.text(meta, "stream"),
       exclusive: Metadata.text(meta, "exclusive") == "true",
@@ -81,26 +87,52 @@ defmodule Gatehouse.OpenSpec.Roadmap do
 
   @doc """
   The dependency graph of `tree`: `open` maps each open change to the open
-  changes it depends on, `dangling` lists each `{change, dependency}` that
-  names no open or archived change.
+  changes it depends on, `unmet` to those of them not met
+  (`verification/FR-1293`), `reasons` to each unmet one's reason, and
+  `dangling` lists each `{change, dependency}` that names no open or
+  archived change. `opts`: `settings:`, `rule: :archived` to read every
+  open dependency as unmet, and `without:`, the `{change, dependency}`
+  edges to leave out.
   """
-  @spec graph(Tree.t(), [String.t()]) :: %{
+  @spec graph(Tree.t(), [String.t()], keyword()) :: %{
           open: %{String.t() => [String.t()]},
+          unmet: %{String.t() => [String.t()]},
+          reasons: %{String.t() => %{String.t() => String.t()}},
           dangling: [{String.t(), String.t()}]
         }
-  def graph(%Tree{} = tree, archived) do
+  def graph(%Tree{} = tree, archived, opts \\ []) do
     ids = Enum.map(tree.changes, & &1.id)
+
+    without = MapSet.new(opts[:without] || [])
 
     resolved =
       for change <- tree.changes,
           dep <- Metadata.names(change.metadata, "depends_on"),
+          not MapSet.member?(without, {change.id, dep}),
           do: {change.id, dep, resolve(dep, ids, archived)}
 
+    open =
+      Map.new(ids, fn id ->
+        {id, for({^id, _dep, {:open, to}} <- resolved, do: to) |> Enum.uniq() |> Enum.sort()}
+      end)
+
+    pairs = for {id, deps} <- open, dep <- deps, do: {id, dep}
+
+    verdicts =
+      case opts[:rule] do
+        :archived -> Map.new(pairs, &{&1, {:unmet, "is not archived"}})
+        _ -> DependencyMet.verdicts(tree, pairs, opts[:settings])
+      end
+
+    reasons =
+      Map.new(open, fn {id, deps} ->
+        {id, for(dep <- deps, {:unmet, why} <- [verdicts[{id, dep}]], into: %{}, do: {dep, why})}
+      end)
+
     %{
-      open:
-        Map.new(ids, fn id ->
-          {id, for({^id, _dep, {:open, to}} <- resolved, do: to) |> Enum.uniq() |> Enum.sort()}
-        end),
+      open: open,
+      unmet: Map.new(open, fn {id, deps} -> {id, Enum.filter(deps, &reasons[id][&1])} end),
+      reasons: reasons,
       dangling: for({id, dep, :dangling} <- resolved, do: {id, dep})
     }
   end
@@ -133,7 +165,7 @@ defmodule Gatehouse.OpenSpec.Roadmap do
 
       true ->
         {child_waves, done} =
-          Enum.map_reduce(graph.open[id], done, &wave(&1, graph, &2, [id | stack]))
+          Enum.map_reduce(graph.unmet[id], done, &wave(&1, graph, &2, [id | stack]))
 
         wave =
           cond do
@@ -170,12 +202,12 @@ defmodule Gatehouse.OpenSpec.Roadmap do
     Enum.drop(cycle, at) ++ Enum.take(cycle, at)
   end
 
-  defp state(root, %{metadata: metadata} = change, settings, open_deps) do
+  defp state(root, %{metadata: metadata} = change, settings, unmet) do
     cond do
       Metadata.text(metadata, "status") in [nil, "draft"] ->
         if planned?(root, change, settings), do: :awaiting_approval, else: :to_plan
 
-      open_deps == [] ->
+      unmet == [] ->
         :startable
 
       true ->
@@ -296,7 +328,7 @@ defmodule Gatehouse.OpenSpec.Roadmap do
   defp label(%{state: :awaiting_approval}), do: "planned, waiting for approval"
   defp label(%{state: :startable, status: status}), do: "#{status}, startable"
 
-  defp label(%{state: :waiting, status: status, open_dependencies: deps}),
+  defp label(%{state: :waiting, status: status, unmet_dependencies: deps}),
     do: "#{status}, waiting on #{Enum.join(deps, ", ")}"
 
   @doc """

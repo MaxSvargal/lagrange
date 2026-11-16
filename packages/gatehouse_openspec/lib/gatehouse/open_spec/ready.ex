@@ -3,8 +3,9 @@ defmodule Gatehouse.OpenSpec.Ready do
   Reads a change's open tasks against a tree before any turn is spent on
   them (`verification/FR-1178`): a `mix` task named in a task's Verify text
   that the tree does not define, a task that waits for a change still under
-  `openspec/changes/`, a `depends_on` change not archived, and a task with no
-  `{tokens: N}` estimate.
+  `openspec/changes/` with an open task (or no task), a `depends_on` change
+  not met (`verification/FR-1293`), and a task with no `{tokens: N}`
+  estimate.
 
   A finding is `%{change:, task:, kind:, level:, message:}`, `kind` one of
   `:mix_task`, `:waits`, `:depends`, `:estimate`, and `level` `:error` when
@@ -14,7 +15,7 @@ defmodule Gatehouse.OpenSpec.Ready do
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.OpenSpec.{Roadmap, Tasks}
+  alias Gatehouse.OpenSpec.{DependencyMet, Roadmap, Tasks}
 
   @type finding :: %{
           change: String.t(),
@@ -61,13 +62,14 @@ defmodule Gatehouse.OpenSpec.Ready do
   defp waits(root, change, task) do
     for [_, name] <- Regex.scan(@lands, task.text),
         File.dir?(Path.join([root, "openspec", "changes", name])),
+        not finished?(root, name),
         do:
           finding(
             change,
             task,
             :waits,
             :error,
-            "waits for #{name} to land, and it is not archived"
+            "waits for #{name} to land, and it has an open task"
           )
   end
 
@@ -101,14 +103,24 @@ defmodule Gatehouse.OpenSpec.Ready do
         []
 
       row ->
-        for dep <- row.open_dependencies,
+        for dep <- row.unmet_dependencies,
             do: %{
               change: change,
               task: nil,
               kind: :depends,
               level: :error,
-              message: "depends on #{dep}, which is not archived"
+              message: "depends on #{dep}, which " <> landed(row.waiting_reasons[dep])
             }
+    end
+  end
+
+  defp landed("has not landed"), do: "has not landed"
+  defp landed(reason), do: "has not landed: " <> reason
+
+  defp finished?(root, name) do
+    case File.read(Path.join([root, "openspec", "changes", name, "tasks.md"])) do
+      {:ok, body} -> body |> Tasks.parse() |> DependencyMet.finished?()
+      {:error, _} -> false
     end
   end
 

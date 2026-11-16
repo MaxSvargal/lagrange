@@ -41,6 +41,9 @@ defmodule Gatehouse.HeavyRunDiskTest do
     script = """
     Application.ensure_all_started(:mix)
     Gatehouse.Config.put_override(:docker_free_bytes, #{probe})
+    # The volume's room is the disk floor's (testing/FR-1057), not this test's:
+    # the reading stands in, so a host's own free space never refuses the run.
+    Gatehouse.Config.put_override(:disk_free_bytes, 1_000_000_000_000)
     Gatehouse.Config.put_override(:root, #{inspect(context.dir)})
     #{@gate}
     Gatehouse.Gates.main(:prepush, gates: Gate)

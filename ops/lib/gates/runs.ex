@@ -268,7 +268,7 @@ defmodule Ops.Gates.Runs do
     guards =
       for test <- graph.tests,
           String.starts_with?(test, "ops/test/"),
-          Regex.match?(graph.settings.tree, File.read!(Path.join(graph.root, test))),
+          Regex.match?(graph.settings.tree, Gatehouse.RawFile.read!(Path.join(graph.root, test))),
           do: test
 
     Gatehouse.Tests.Closure.unpassed_in(graph, store, guards)

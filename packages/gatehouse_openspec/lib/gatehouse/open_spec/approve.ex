@@ -31,13 +31,15 @@ defmodule Gatehouse.OpenSpec.Approve do
   would be approved. It returns `{:ok, %{approved:, refused:, fixes:,
   commit:}}`, `fixes:` holding the `Gatehouse.Refusal` key of each refused
   change in order (`verification/FR-1102`), `ready:` the `Gatehouse.OpenSpec.Ready`
-  findings of each approved change (`verification/FR-1178`), or `{:error, reason}` when
+  findings of each approved change (`verification/FR-1178`), `unbacked:` a line for each of
+  their unbacked `depends_on` edges (`verification/FR-1294`), or `{:error, reason}` when
   the actor may not approve this way; nothing is written then. Its callers
   are `mix gatehouse.openspec.approve` and the coding loop's plan approval.
   """
   @moduledoc tier: :public
 
   alias Gatehouse.OpenSpec.{
+    DependencyMet,
     Escalation,
     Guards,
     Metadata,
@@ -55,6 +57,7 @@ defmodule Gatehouse.OpenSpec.Approve do
           refused: [{String.t(), String.t()}],
           fixes: [String.t()],
           ready: [Ready.finding()],
+          unbacked: [String.t()],
           guards: %{optional(String.t()) => [String.t()]},
           commit: String.t() | nil
         }
@@ -102,10 +105,20 @@ defmodule Gatehouse.OpenSpec.Approve do
          refused: for({name, {_key, why}} <- refused, do: {name, why}),
          fixes: for({_name, {key, _why}} <- refused, do: key),
          ready: Enum.flat_map(approved, &Ready.change(root, &1.id)),
+         unbacked: unbacked(tree, settings, approved),
          guards: guards,
          commit: commit
        }}
     end
+  end
+
+  # verification/FR-1294: the unbacked edges of each approved change, as lines.
+  defp unbacked(tree, settings, approved) do
+    ids = MapSet.new(approved, & &1.id)
+
+    for edge <- DependencyMet.unbacked(tree, settings),
+        edge.change.id in ids,
+        do: Status.unbacked_message(edge)
   end
 
   defp allowed(:agent, _by),

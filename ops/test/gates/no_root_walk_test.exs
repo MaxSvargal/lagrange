@@ -9,7 +9,9 @@ defmodule Ops.Gates.NoRootWalkTest do
   @bodies %{
     "called.ex" => ~S|def a(root), do: Path.wildcard(Path.join(root, "**/*.ex"))|,
     "piped.ex" => ~S{def b(root), do: root |> Path.join("**/*.exs") |> Path.wildcard()},
-    "scoped.ex" => ~S{def c(root), do: root |> Path.join("lib/**/*.ex") |> Path.wildcard()}
+    "scoped.ex" => ~S{def c(root), do: root |> Path.join("lib/**/*.ex") |> Path.wildcard()},
+    # guards: a walk through Gatehouse.RawFile follows symlinks as Path.wildcard does
+    "raw.ex" => ~S{def d(root), do: root |> Path.join("**") |> Gatehouse.RawFile.wildcard()}
   }
 
   @tag scenario: "verification/FR-903/S1"
@@ -28,6 +30,6 @@ defmodule Ops.Gates.NoRootWalkTest do
           line != nil,
           do: {name, line}
 
-    assert Enum.sort(strays) == [{"called.ex", 2}, {"piped.ex", 2}]
+    assert Enum.sort(strays) == [{"called.ex", 2}, {"piped.ex", 2}, {"raw.ex", 2}]
   end
 end

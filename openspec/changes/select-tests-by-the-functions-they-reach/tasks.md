@@ -1,0 +1,96 @@
+## 1. The node graph (`testing/FR-1296`)
+
+- [x] 1.1 Write `testing/FR-1296/S1` to `S11` first over fixture repositories in `packages/gatehouse/test/gatehouse/tests/reach_test.exs`, then add `Gatehouse.Tests.Reach` (`parse/2`, `graph/1`, `reach/2`) as design.md Decisions 1 to 4 describe. Done when `reach_test.exs` grades S1 to S11 green and `closure_test.exs` still passes. Oracle: a reach over module-level edges passes S2, S4, S5 and S6 and fails S1 and S3; a parser that keeps `@behaviour` as a user attribute fails S7; a literal followed as code fails S9; a literal that never reaches code fails S10.
+  Verify: `cd packages/gatehouse && mix test test/gatehouse/tests/reach_test.exs test/gatehouse/tests/closure_test.exs test/gatehouse/tests/affected_test.exs` (35 passed)
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach.ex -- a remote call reached all of the module and all of a module was every node (module-level reach)
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:63 -- "a function of a reached module that the test cannot run" (and :97, "an attribute a reached function reads")
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach.ex -- `@behaviour` and the other reserved attributes parsed as user attributes
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:172 -- "a behaviour declared in a nested module"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach.ex -- every literal followed as code, whatever the naming code and the file's extension
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:213 -- "a file read as data is a leaf"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach.ex -- a literal in code that evaluates files reached the file as a leaf only
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:236 -- "a file the code evaluates"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach.ex -- a file that fails to parse scanned as empty, as the module closure does
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:333 -- "a file the parser cannot read"
+- [x] 1.2 Give a module defined in two files its nodes per file, add `mix gatehouse.reach --compare`, which prints each test-and-file pair in a node closure and not in the module closure, and write `testing/FR-1296/S12` first, then add `mix gatehouse.reach --stats`. Done when `reach_test.exs` grades a two-file fixture and S12 green and `mix gatehouse.reach --compare` on this tree prints no pair over the files the module graph scans (the prototype printed 7, all from duplicate modules), and names each file outside them that the other pairs pass through, with their count. Oracle: merging the two files' nodes fails the fixture; an own reach that keeps the helper's reach fails S12.
+  Note: SCR-001 (accepted) makes an evaluated data file a leaf; SCR-002 (accepted) counts apart the pairs through files the module graph does not scan. On tree `560525f3` `--compare` prints 0 pairs and 16463 through 41 such files, each named with its count (`ops/tiers.exs` and the test kit's `tiers.exs` 1037 tests each, `lagrange_hosting/test/shares.exs` 131, the packages' `mix.exs` 118 to 121, `config/config.exs` 91).
+  Verify: `cd packages/gatehouse && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/tests/reach_test.exs test/gatehouse/tests/closure_test.exs test/gatehouse/tests/affected_test.exs` (40 passed), then `mix gatehouse.reach --compare` at the root ("0 pair(s)")
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach.ex -- a local call reached the name in every file that defines the module
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:354 -- "a module defined in two files keeps its nodes per file"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach_report.ex -- the own reach was the full closure
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:382 -- "the own reach leaves out the helper and the globals"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach.ex -- every evaluated file followed as code (no data leaf, SCR-001)
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:281 -- "an evaluated file that defines no module and makes no call is data"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/closure.ex -- the app's `mix.exs` started the node reach as code
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:312 -- "the app's mix.exs is a leaf of the closure"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach_report.ex -- the comparison kept the edges out of files the module graph does not scan
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:257 -- "the comparison counts apart the pairs through a file evaluated as code"
+- [ ] 1.3 Compute every closure per strongly connected component with bit sets over files, memoized. Done when, on one host and one load, building the graph and every closure takes at most 1.5 times `Closure.build/1`, recorded in design.md Decision 7 as `MEASURED <date>` with the host and load. Needs a quiet machine.
+  {no-behavior: a performance measurement; the result is graded by 1.1}
+  Note: deferred on 2026-11-16 by the orchestrator: the measurement needs a faster node build and a quiet host (load average 13 to 27 on the developer Mac that day); `Reach.files_from/2` already closes each component once with a bit set, and the timing waits.
+
+## 2. The key and the selection (`testing/FR-1297`, `testing/FR-001`, `testing/FR-002`, `testing/FR-003`)
+
+- [x] 2.1 Write `testing/FR-1297/S1` to `S6` and `testing/FR-003/S6` first in `packages/gatehouse/test/gatehouse/tests/node_key_test.exs`, then add the node hash and the node key of Decision 6 behind `GATEHOUSE_CLOSURE=node`, with the module closure still the default. Done when `node_key_test.exs` grades them green and `closure_test.exs` passes in both modes. Oracle: a hash that keeps positions fails S1; a key over whole files fails S3 and `testing/FR-003/S6`; a hash that strips positions everywhere fails S6.
+  Note: S1 to S6 grade the key here; their selection clauses (S1 selects nothing, S2's `--explain` line, S3 not selected, S4 and S5 selected) need the node selection and are graded with task 2.2.
+  Verify: `cd packages/gatehouse && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/tests/node_key_test.exs test/gatehouse/tests/reach_test.exs test/gatehouse/tests/closure_test.exs test/gatehouse/tests/affected_test.exs` (49 passed), and the same with `GATEHOUSE_CLOSURE=node` plus `closure_triggers_test.exs` (52 passed)
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach.ex -- `node_hash/1` kept `:line` and `:column` in every node
+  Caught-by: packages/gatehouse/test/gatehouse/tests/node_key_test.exs:72 -- "a comment or format change" (and :179, "a node that does not read its position keeps its key when it moves")
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/closure.ex -- the node key took each reached code node's file bytes in place of the node's hash
+  Caught-by: packages/gatehouse/test/gatehouse/tests/node_key_test.exs:114 -- "an unreached function of the same file changes" (and :227, "a change to an unreached function keeps the pass")
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach.ex -- `node_hash/1` stripped the positions of a node that names `__ENV__`
+  Caught-by: packages/gatehouse/test/gatehouse/tests/node_key_test.exs:164 -- "a node that reads its position"
+- [x] 2.2 Write `testing/FR-1297/S7`, `testing/FR-001/S7` and the new wording of `testing/FR-002/S4` first, then select by changed nodes in `Closure.affected_in/3` (base hashes from `git show` of the changed `.ex` files, Decision 6) and print node causes in `mix gatehouse.affected --explain`. Done when `node_key_test.exs`, `closure_test.exs` and `affected_test.exs` grade them green. Oracle: a selection that ignores a file which lost a node fails `testing/FR-1297/S5`; one that reads only the working tree's hashes fails S2.
+  Note: a change to a module's docs or types selects through its `{:docs, m}` node and `--explain` prints it as `<path>: @doc`, a form the requirement does not list.
+  Verify: `cd packages/gatehouse && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/tests/node_key_test.exs test/gatehouse/tests/closure_test.exs test/gatehouse/tests/affected_test.exs test/gatehouse/tests/reach_test.exs test/gatehouse/tests/closure_triggers_test.exs` (55 passed), and the same with `GATEHOUSE_CLOSURE=node` (55 passed)
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/closure.ex -- `node_seeds/4` ignored the nodes a file lost since the base and seeded only its changed nodes
+  Caught-by: packages/gatehouse/test/gatehouse/tests/node_key_test.exs:148 -- "a removed function"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/closure.ex -- `node_seeds/4` took the base hashes from the working tree's scan in place of `git show` of the base
+  Caught-by: packages/gatehouse/test/gatehouse/tests/node_key_test.exs:98 -- "a reached function changes" (and :131, :148, :164)
+
+## 3. The way back and the replay (`testing/FR-1298`)
+
+- [ ] 3.1 Write `testing/FR-1298/S3` and `S4` first in `packages/gatehouse/test/gatehouse/tests/closure_mode_test.exs`, then put the mode into the key and into the closure-miss line of `mix test.lanes --full`. Done when `closure_mode_test.exs` grades both green. Oracle: a key without the mode passes S3 and fails S4 after a mode switch reads a stale pass.
+- [x] 3.2 Write `testing/FR-1298/S1` and `S2` first in `packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs`, then add `mix gatehouse.reach.replay --count N --seed S`. Done when `reach_replay_test.exs` grades both green and each leaves the fixture byte for byte as it was. Oracle: a replay that compares with the node selection's own run passes S1 and fails S2; a replay that restores only on success fails S2's last clause.
+  Note: the replay runs `mix test` with no time limit per run, and a test file that also fails without a fault is left out of the misses; a fault that does not compile is reported as skipped, not as a miss.
+  Verify: `cd packages/gatehouse && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/tests/reach_replay_test.exs` (2 passed)
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach_replay.ex -- each fault ran the node selection's own test files in place of the module-level closure's
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs:107 -- "a replay that finds a miss"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach_replay.ex -- the fault's file was written back only when no test file failed
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs:130 -- "a replay that finds a miss", its last clause (and :93)
+
+## 4. Evidence on this tree
+
+- [ ] 4.1 With the orchestrator's go-ahead, run `GATEHOUSE_CLOSURE=node mix gatehouse.reach.replay --count 20 --seed 20261116` on the loop host. Record in design.md Decision 9 as `MEASURED <date>` the functions mutated, the tests each failed and selected, and the misses. Done when the run reports no miss. A miss stops the change: widen the rule that missed it, add its scenario, and run again. Needs a heavy run.
+  {no-behavior: a measurement; no logic}
+  Note: decided by the orchestrator on 2026-11-16 (standing permission 13), the replay first gets a time limit per `mix test` run like `mix gatehouse.mutate`'s (`Gatehouse.Mutation.Runner.mix_test/6`): `--baseline-timeout` (30 minutes) and `--timeout` (ten times the run without a fault, at least 30 seconds). A fault whose run times out runs again over its unselected test files only; when that times out too, the replay names them and exits non-zero. It prints one line per function: the test files run, selected and failed.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach_replay.ex -- a timed-out run counted as a pass, with no run of the unselected test files
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs:168 -- "a fault that hangs an unselected test fails the replay"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach_replay.ex -- a timed-out run ran its whole run set again in place of the unselected test files
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs:149 -- "a fault that hangs only selected tests is not a miss"
+- [ ] 4.2 When task 2.1 of `fix-three-load-and-selection-holes-found-on-1109` has landed, replay its case under `GATEHOUSE_CLOSURE=node`: the change that should reach `CredentialsTest` selects it. Done when design.md records the result; a miss opens a scenario here and a fix. If that task has not landed by group 5, record that in design.md and tick this task with that line.
+  {no-behavior: a measurement; no logic}
+- [ ] 4.3 Repeat the runtime sample of design.md "Options" over 20 test files from at least eight packages: run each alone and list the repository modules it loaded. Done when design.md records, as `MEASURED <date>`, that every loaded module is in that file's node closure. A module outside it is a hole: add its scenario to `testing/FR-1296` through this change and fix the rule.
+  {no-behavior: a measurement; no logic}
+  Note: sampled on 2026-11-16 (design.md Decision 9): over 20 test files from ten packages, no module a test file loads beyond its helper's is outside its node closure. Open: the helpers that start the platform load 248 to 886 repository modules outside the closure by enumeration; the task stays open until it is shown whether the start runs their code.
+
+## 5. Targets, the default and the record
+
+- [ ] 5.1 Re-measure on one tree, with the branch's `packages/gatehouse` in a scratch worktree at `baf90dae`: `mix gatehouse.reach --stats` and `mix gatehouse.affected --since aaee19ef --dry-run` in both modes. Record each in design.md Decision 8 as `MEASURED <date>`, and the line in `docs/agents/measurements.md`. Done when the node selection is under 200 tests and the p50 of the own reach is under 150 files (Decision 8). The full closure's p10, p50, p90 and max, with and without the globals, are recorded with no target.
+  {no-behavior: a measurement; no logic}
+- [ ] 5.2 Make `node` the default after 4.1 and 5.1 pass, and keep `GATEHOUSE_CLOSURE=module` as the way back. Done when `closure_mode_test.exs` grades the default as `node` and `mix precommit` passes.
+  {no-behavior: a default flip; the logic is tested in groups 1 to 3}
+- [ ] 5.3 Write the lines for `docs/agents/gates.md` and `docs/agents/testing-tiers.md`: what a key covers and `GATEHOUSE_CLOSURE`. Done when `rg -n "GATEHOUSE_CLOSURE" docs/agents` finds them and `mix docs.rules` passes.
+  {no-behavior: documentation}
+
+## 6. Land
+
+- [ ] 6.1 Land the branch through the landing queue. Done when the landing log shows `mix prepush` green and the next full run on `main` is green or `warned`.
+  {no-behavior: a landing}
+- [ ] 6.2 Watch the next three full runs of `block-the-next-landing-on-a-red-full-run` after the landing and record in design.md each closure miss and its mode. Done when design.md holds the three results; a miss under `node` sets the default back to `module` and opens a change that widens the rule.
+  {no-behavior: an observation after landing}
+
+## 7. Gates
+
+- [ ] 7.1 Run `mix precommit`, `mix gatehouse.openspec.check` and `openspec validate select-tests-by-the-functions-they-reach --strict`; verify each exits 0.
+  {no-behavior: gate runs; no logic}

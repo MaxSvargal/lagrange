@@ -67,14 +67,18 @@ defmodule Gatehouse.Tests.Store do
   @doc """
   Records `test`'s wall time under `tier` (`:machine_global`, `:lane` or
   `:plain`), keeping its last #{@samples}, one file per test and tier beside
-  `store`, so lanes finishing together never overwrite each other.
+  `store`, so lanes finishing together never overwrite each other. A tuple
+  sample (a `:prediction` row, `Gatehouse.Tests.Prediction`) is kept the same way.
   """
   def record_duration(store, test, tier, ms) do
     dir = durations_dir(store)
     File.mkdir_p!(dir)
     name = :sha256 |> :crypto.hash("#{tier}:#{test}") |> Base.encode16(case: :lower)
     path = Path.join(dir, name)
-    kept = if is_integer(ms), do: Enum.take([ms | samples(path)], @samples), else: ms
+
+    kept =
+      if is_integer(ms) or is_tuple(ms), do: Enum.take([ms | samples(path)], @samples), else: ms
+
     tmp = Path.join(dir, ".#{name}.#{System.unique_integer([:positive])}")
     File.write!(tmp, :erlang.term_to_binary({test, tier, kept}))
     File.rename!(tmp, path)
@@ -86,6 +90,7 @@ defmodule Gatehouse.Tests.Store do
         case :erlang.binary_to_term(binary) do
           {_test, _tier, kept} when is_list(kept) -> kept
           {_test, _tier, kept} when is_integer(kept) -> [kept]
+          {_test, _tier, kept} when is_tuple(kept) -> [kept]
           _other -> []
         end
 
@@ -100,7 +105,11 @@ defmodule Gatehouse.Tests.Store do
   defp typical(kept), do: kept
 
   @doc "`%{test => ms}`, the median of each file's recorded wall times under `tier`."
-  def durations(store, tier) do
+  def durations(store, tier),
+    do: store |> samples(tier) |> Map.new(fn {test, kept} -> {test, typical(kept)} end)
+
+  @doc "`%{test => samples}`, each row's kept samples under `tier`, newest first."
+  def samples(store, tier) do
     dir = durations_dir(store)
 
     case File.ls(dir) do
@@ -110,7 +119,7 @@ defmodule Gatehouse.Tests.Store do
             {:ok, binary} <- [File.read(Path.join(dir, name))],
             {test, ^tier, kept} <- [:erlang.binary_to_term(binary)],
             into: %{},
-            do: {test, typical(kept)}
+            do: {test, kept}
 
       {:error, _} ->
         %{}

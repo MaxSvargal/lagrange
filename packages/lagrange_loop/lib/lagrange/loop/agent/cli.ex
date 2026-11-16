@@ -145,7 +145,9 @@ defmodule Lagrange.Loop.Agent.Cli do
         [executable | args(request, session)]
 
       user ->
-        vars = Map.new(fixed_env() ++ @trust ++ run_tag(opts) ++ vm_env(opts) ++ request.env)
+        vars =
+          Map.new(fixed_env() ++ @trust ++ run_tag(opts) ++ vm_env(opts) ++ turn_env(request))
+
         unset = for {k, false} <- vars, do: ["-u", k]
         set = for {k, v} when is_binary(v) <- vars, do: "#{k}=#{v}"
 
@@ -165,6 +167,20 @@ defmodule Lagrange.Loop.Agent.Cli do
   defp fixed_env,
     do: [{"GATEHOUSE_ACTOR", "agent"}, {"GATEHOUSE_LOOP", "1"}, {"CLAUDECODE", false}]
 
+  @doc """
+  The turn's own variables: the request's `env`, then
+  `LAGRANGE_LOOP_TURN_HOOK`, the path of the turn-waits hook the settings
+  layer's `PreToolUse` entry runs (`coding-loop/FR-481`).
+  """
+  @spec env_vars(Lagrange.Loop.Agent.request()) :: [{String.t(), String.t() | false}]
+  def env_vars(request), do: turn_env(request)
+
+  @doc "The turn-waits hook the loop ships (`coding-loop/FR-481`)."
+  @spec turn_hook() :: Path.t()
+  def turn_hook, do: Application.app_dir(:lagrange_loop, "priv/hooks/turn-waits.sh")
+
+  defp turn_env(request), do: request.env ++ [{"LAGRANGE_LOOP_TURN_HOOK", turn_hook()}]
+
   # The seat's share (`coding-loop/FR-419`): `opts` may pin `:seats`, `:cpus`, `:loop_env`.
   defp vm_env(opts), do: VmSchedulers.env(Keyword.take(opts, [:seats, :cpus, :loop_env]))
 
@@ -172,7 +188,7 @@ defmodule Lagrange.Loop.Agent.Cli do
   defp optional(flag, value), do: [flag, to_string(value)]
 
   defp env(request, prompt_file, opts) do
-    [{"LAGRANGE_LOOP_PROMPT", prompt_file} | fixed_env() ++ vm_env(opts) ++ request.env]
+    [{"LAGRANGE_LOOP_PROMPT", prompt_file} | fixed_env() ++ vm_env(opts) ++ turn_env(request)]
     |> Enum.map(fn {k, v} -> {String.to_charlist(k), value(v)} end)
   end
 
