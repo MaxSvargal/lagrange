@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Shared by precommit.sh, background-gate.sh and gate-worker.sh
-# (testing/FR-1033). Sourced, never run.
+# Shared by the plugin's hook scripts (testing/FR-1033, verification/FR-1300).
+# Sourced, never run.
 
 # The directory each `git ... commit` of a Bash command commits in, one per
 # line (verification/FR-1050): its -C options applied in order, each relative
@@ -202,5 +202,34 @@ verdict_stands() {
 # of its own, so a stale environment cannot move the base. Prints nothing
 # when the command is missing or fails; the caller then does not guess.
 gate_base() {
-  (cd "$1" && mix gatehouse.base --ref 2>/dev/null) || true
+  (cd "$1" && kit_export "$1" && mix gatehouse.base --ref 2>/dev/null) || true
+}
+
+# The kit checkout file of checkout $1 (verification/FR-1300): `lagrange-path`
+# in its own git directory, one per worktree and never tracked.
+kit_file() {
+  local git_dir
+  git_dir=$(git -C "$1" rev-parse --path-format=absolute --git-dir 2>/dev/null) || return 1
+  printf '%s/lagrange-path\n' "$git_dir"
+}
+
+# The kit checkout that file names, when it names an existing directory.
+# Fails with nothing printed when there is no file, and with status 2 when
+# the file names no directory; the caller then keeps the inherited value.
+kit_path() {
+  local file kit
+  file=$(kit_file "$1") || return 1
+  [ -f "$file" ] || return 1
+  kit=$(head -n 1 "$file")
+  [ -n "$kit" ] && [ -d "$kit" ] || return 2
+  printf '%s\n' "$kit"
+}
+
+# Exports LAGRANGE_PATH from checkout $1's kit file when it names a
+# directory; every `mix` a hook runs in a checkout runs after this, in a
+# subshell, so the value never reaches another checkout. Always succeeds.
+kit_export() {
+  local kit
+  if kit=$(kit_path "$1"); then export LAGRANGE_PATH=$kit; fi
+  return 0
 }

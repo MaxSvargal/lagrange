@@ -72,7 +72,7 @@ grade() {
   fi
 
   for step in readonly test_integrity; do
-    if ! output=$(cd "$dir" && GATEHOUSE_ACTOR=agent mix gatehouse.step "$step" 2>&1); then
+    if ! output=$(cd "$dir" && kit_export "$dir" && GATEHOUSE_ACTOR=agent mix gatehouse.step "$step" 2>&1); then
       friction "$step" "fix the failed step above; \`mix fix\` runs the mechanical ones"
       printf '%s\n' "$output" >&2
       return 2

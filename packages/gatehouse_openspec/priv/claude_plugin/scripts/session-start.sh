@@ -14,7 +14,9 @@
 # (testing/FR-1035). The session's id is exported to the session as
 # LAGRANGE_SESSION_ID through CLAUDE_ENV_FILE, the name an orchestrator
 # client's acts and its hand-off client file carry (coding-loop/FR-197,
-# coding-loop/FR-198).
+# coding-loop/FR-198). A kit checkout the checkout's own `lagrange-path`
+# file names is the steps' LAGRANGE_PATH and is exported to the session the
+# same way (verification/FR-1300).
 set -u
 
 input=$(cat)
@@ -77,6 +79,18 @@ failed() {
   context "gatehouse could not prepare $dir: \`mix $1\` failed. Run it there before \`mix precommit\`, which fails until it passes. Its output ends:
 $(tail -n 20 <<<"$2")"
 }
+
+# verification/FR-1300: the checkout's own kit file beats the inherited
+# LAGRANGE_PATH for the steps and for the session; a file naming no
+# directory is named and ignored.
+# shellcheck source=gate-lib.sh
+. "$(dirname "$0")/gate-lib.sh"
+if kit=$(kit_path "$dir"); then
+  export LAGRANGE_PATH=$kit
+  [ -z "${CLAUDE_ENV_FILE:-}" ] || printf 'export LAGRANGE_PATH=%q\n' "$kit" >>"$CLAUDE_ENV_FILE"
+elif [ $? -eq 2 ]; then
+  context "$(kit_file "$dir") names $(head -n 1 "$(kit_file "$dir")"), which is not a directory, so this session keeps LAGRANGE_PATH=${LAGRANGE_PATH:-(unset)}. Write the kit checkout's absolute path there, or remove the file."
+fi
 
 if [ -L deps ]; then
   shared=$(cd -P deps 2>/dev/null && pwd) || shared=""
