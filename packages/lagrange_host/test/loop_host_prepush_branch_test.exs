@@ -404,9 +404,11 @@ defmodule LagrangeHost.LoopHostPrepushBranchTest do
 
     test "attach finds the newest run of the branch and exits as it exits",
          %{tmp_dir: dir, mirror: mirror, base: base} do
-      a = push_commit(dir, mirror, base, "lane")
+      # A is the branch head and ended; B, its ancestor, runs and is the newer run.
+      b0 = push_commit(dir, mirror, base, "lane")
+      a = push_commit(dir, mirror, b0, "lane")
       {_, 0} = helper(dir, ["lane", a])
-      b = running(dir, [], "lane", push_commit(dir, mirror, base, "lane"))
+      b = running(dir, [], "lane", b0)
       File.touch!(run_file(dir, a, "branch"), {{2026, 11, 16}, {9, 0, 0}})
       File.touch!(run_file(dir, b, "branch"), {{2026, 11, 16}, {10, 0, 0}})
 

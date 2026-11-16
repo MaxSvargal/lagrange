@@ -30,7 +30,12 @@ Caught-by: packages/lagrange_host/test/loop_host_prepush_branch_test.exs:232 -- 
 
 ## 3. A wait survives its caller
 
-- [ ] 3.1 Write `deployment/FR-394/S1` to `S4` first in `loop_host_prepush_branch_test.exs`; red while `--attach` is not an option. Then add `--attach [REPO] BRANCH` by design D3 and its usage line. Verify S1 to S4. Fault-injection plan: pick the oldest branch file; S2 fails on A's handle. Second: remove the exit file at the end of `--wait`; S1's second wait fails. Oracle: an attach that only prints the handle passes S4 and fails S2's exit 0 after B ends. {tokens: 30000}
+- [x] 3.1 Write `deployment/FR-394/S1` to `S4` first in `loop_host_prepush_branch_test.exs`; red while `--attach` is not an option. Then add `--attach [REPO] BRANCH` by design D3 and its usage line. Verify S1 to S4. Fault-injection plan: pick the oldest branch file; S2 fails on A's handle. Second: remove the exit file at the end of `--wait`; S1's second wait fails. Oracle: an attach that only prints the handle passes S4 and fails S2's exit 0 after B ends. {tokens: 30000}
+Verified: `deployment/FR-394/S1` to `S4` pass in `loop_host_prepush_branch_test.exs` (14 of 14); S2 makes the branch head an ended run and a newer-by-time running ancestor, so a handle-only attach fails it.
+Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-prepush -- `--attach` picks the oldest branch file (`ls -tr`)
+Caught-by: packages/lagrange_host/test/loop_host_prepush_branch_test.exs:405 -- "attach finds the newest run of the branch and exits as it exits"
+Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-prepush -- the exit file removed at the end of `--wait`
+Caught-by: packages/lagrange_host/test/loop_host_prepush_branch_test.exs:386 -- "a second wait on an ended run returns the same code and log tail"
 
 ## 4. Docs and skill
 
