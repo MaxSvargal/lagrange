@@ -90,8 +90,9 @@
   Note: measured 2026-11-17 (design.md Decision 8): node 296 of 1612, own reach p50 311, both targets missed; SCR-005 (proposed) narrows `use Boundary` to 175 and 251. Stays open.
 - [ ] 5.2 Make `node` the default after 4.1 and 5.1 pass, and keep `GATEHOUSE_CLOSURE=module` as the way back. Done when `closure_mode_test.exs` grades the default as `node` and `mix precommit` passes.
   {no-behavior: a default flip; the logic is tested in groups 1 to 3}
-- [ ] 5.3 Write the lines for `docs/agents/gates.md` and `docs/agents/testing-tiers.md`: what a key covers and `GATEHOUSE_CLOSURE`. Done when `rg -n "GATEHOUSE_CLOSURE" docs/agents` finds them and `mix docs.rules` passes.
+- [x] 5.3 Write the lines for `docs/agents/gates.md` and `docs/agents/testing-tiers.md`: what a key covers and `GATEHOUSE_CLOSURE`. Done when `rg -n "GATEHOUSE_CLOSURE" docs/agents` finds them and `mix docs.rules` passes.
   {no-behavior: documentation}
+  Verify: `rg -n "GATEHOUSE_CLOSURE" docs/agents` finds `gates.md` (what a key covers in each mode) and `testing-tiers.md`; `mix docs.rules` exits 0
 
 ## 6. Land
 

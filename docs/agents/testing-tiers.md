@@ -47,6 +47,9 @@ app runs under the `:ash_codegen` share in `test/shares.exs`. The hosting
 docker tests build on `MaterializedSandbox.offline_image/0`, built once per
 bake digest; each file keeps one `:cold_image` test that builds it fresh.
 
+A tier changes no key: a pass is keyed over the test's closure under
+`GATEHOUSE_CLOSURE` (`module`, the default, or `node`; gates.md).
+
 ## Writing a tier's switch
 
 * **Probe, do not assume.** Probe the dependency and exclude the tier, so a
