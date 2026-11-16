@@ -27,8 +27,13 @@ where they say more, follow them too.
   temporary commit on your branch. If you must stash: `git -C <wt> stash
   push -u -m "<unique-tag>"`, read its sha from `git -C <wt> stash list
   --format='%H %gs'`, restore with `stash apply <sha>`, never `pop`.
-- **Never push.** Never `git push`, never a force, never a branch
-  delete on a remote. Pushing is a person's act.
+- **Never `git push` by hand**, never a force, never a branch delete on a
+  remote. The one push a lane makes is `mix gatehouse.lane.push`, run as
+  the last step of the hand-back: it is the requested push of your lane
+  branch to `server`, so run it and do not weigh it against this rule. It
+  checks the branch is `lane/*`, the tree is clean and `mix precommit` is
+  green for HEAD, then pushes only `lane/NAME` on `server`. Every other
+  push stays forbidden.
 - Run other tools from the worktree in a subshell:
   `(cd /abs/worktree && mix test)`. Never put a git command in it.
 
@@ -73,6 +78,7 @@ where they say more, follow them too.
   of a red verdict is refused with its findings: fix them and
   `git commit --amend`.
 - End the lane with one `mix precommit`; never `mix gatehouse.handback` or `mix prepush` in a lane: the orchestrator lands it with `mix lagrange.land BRANCH... --batch NAME --push`.
+- **After the last commit and that `mix precommit`, run `mix gatehouse.lane.push`** (Bash timeout 600000), then write the hand-back from the block it prints. If it refuses, fix what it names and run it again; never push by other means.
 - Before handing back a change that edits specs:
   `openspec validate <change> --strict`, `mix gatehouse.openspec.ids`
   (no collision) and `mix gatehouse.openspec.check`.
