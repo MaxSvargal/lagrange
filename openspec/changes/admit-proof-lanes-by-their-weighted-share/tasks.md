@@ -4,7 +4,10 @@
   Verify: `mix test test/gatehouse/budget_share_test.exs test/gatehouse/budget_test.exs test/gatehouse/budget_cgroup_test.exs test/gatehouse/tests/live_admission_test.exs` in packages/gatehouse, 30 passed; red (5 of 5) before the reader. The split keeps a sibling below its weighted part at its use (scr/001).
   Fault-injection: packages/gatehouse/lib/gatehouse/budget.ex -- `busy/3` keeps siblings that used no CPU and `fill/4` never gives a light sibling's rest away, so every sibling counts by its weight
   Caught-by: packages/gatehouse/test/gatehouse/budget_share_test.exs:77 -- "an idle sibling does not shrink the share" reads {13, 5}, 13 cores (and :90, {0, 0})
-- [ ] 1.2 After 1.1, write `testing/FR-1312/S4` first in `packages/gatehouse/test/gatehouse/tests/live_admission_test.exs` beside the `testing/FR-1242/S1` and `S2` cases, with a scripted reader; then print `<n> idle cores (<m> owed)` in the progress line of `Gatehouse.Tests.Lanes`. Verify S4, S1's progress line and the existing lane admission tests. Oracle: a runner that ignores memory when the share is high admits 10 lanes in S4. {tokens: 30000}
+- [x] 1.2 After 1.1, write `testing/FR-1312/S4` first in `packages/gatehouse/test/gatehouse/tests/live_admission_test.exs` beside the `testing/FR-1242/S1` and `S2` cases, with a scripted reader; then print `<n> idle cores (<m> owed)` in the progress line of `Gatehouse.Tests.Lanes`. Verify S4, S1's progress line and the existing lane admission tests. Oracle: a runner that ignores memory when the share is high admits 10 lanes in S4. {tokens: 30000}
+  Verify: `mix test test/gatehouse/tests/live_admission_test.exs test/gatehouse/budget_share_test.exs test/gatehouse/budget_cgroup_test.exs` in packages/gatehouse, 22 passed; S4 red on its progress line before the change. S4 asserts S1's line, `0 idle cores (12 owed)`.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/lanes.ex -- `room/3` waits on memory only while fewer than 10 cores read free
+  Caught-by: packages/gatehouse/test/gatehouse/tests/live_admission_test.exs:142 -- "memory still binds a slice owed most of the host" admits lanes 5 to 9
 
 ## 2. Other steps yield (`testing/FR-1313`)
 
