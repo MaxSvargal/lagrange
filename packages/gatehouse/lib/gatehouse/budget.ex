@@ -323,38 +323,56 @@ defmodule Gatehouse.Budget do
 
   @doc """
   Starts a sampler of this machine's idle cores, linked to the caller, and
-  returns a reader of its latest reading, nil before the first
-  (`testing/FR-1242`, design D1). Linux reads `/proc/stat` twice 1 s
-  apart, again and again; macOS the `top -l 2` reading every 5 s. No
-  reader call waits on a reading.
+  returns a reader of the mean of its last `window:` readings (5), rounded,
+  nil before the first (`testing/FR-1242` design D1, `testing/FR-1305`
+  design D4). Linux reads `/proc/stat` twice 1 s apart, again and again;
+  macOS the `top -l 2` reading every 5 s. `sample:` (a function giving the
+  idle share, 0.0 to 1.0, or nil) and `cadence:` (ms) stand in for them in
+  tests. No reader call waits on a reading.
   """
-  @spec idle_reader(pos_integer()) :: (-> non_neg_integer() | nil)
-  def idle_reader(cpus \\ System.schedulers_online()) do
-    cell = :atomics.new(1, signed: true)
-    :atomics.put(cell, 1, -1)
-    spawn_link(fn -> sample(cell, cpus) end)
+  @spec idle_reader(pos_integer(), keyword()) :: (-> non_neg_integer() | nil)
+  def idle_reader(cpus \\ System.schedulers_online(), opts \\ []) do
+    window = max(Keyword.get(opts, :window, 5), 1)
+
+    {sample, cadence} =
+      case opts[:sample] do
+        nil -> os_sampler()
+        sample -> {sample, Keyword.get(opts, :cadence, 1_000)}
+      end
+
+    # Slot 1 counts the readings; slots 2 to window + 1 hold the last ones in
+    # milli-cores, a ring.
+    ring = :atomics.new(window + 1, signed: true)
+    spawn_link(fn -> sample(ring, window, cpus, sample, cadence) end)
 
     fn ->
-      case :atomics.get(cell, 1) do
-        -1 -> nil
-        cores -> cores
+      case min(:atomics.get(ring, 1), window) do
+        0 -> nil
+        n -> round(Enum.sum(for i <- 2..(n + 1), do: :atomics.get(ring, i)) / n / 1000)
       end
     end
   end
 
-  defp sample(cell, cpus) do
+  defp os_sampler do
+    case :os.type() do
+      {:unix, :linux} -> {fn -> stat_idle(1_000) end, 1_000}
+      {:unix, :darwin} -> {&top_idle/0, 5_000}
+      _ -> {fn -> nil end, 5_000}
+    end
+  end
+
+  defp sample(ring, window, cpus, sample, cadence) do
     began = System.monotonic_time(:millisecond)
+    idle = sample.()
 
-    {idle, cadence} =
-      case :os.type() do
-        {:unix, :linux} -> {stat_idle(1_000), 1_000}
-        {:unix, :darwin} -> {top_idle(), 5_000}
-        _ -> {nil, 5_000}
-      end
+    if is_number(idle) do
+      count = :atomics.get(ring, 1)
+      :atomics.put(ring, rem(count, window) + 2, round(cpus * idle * 1000))
+      :atomics.add(ring, 1, 1)
+    end
 
-    if is_float(idle), do: :atomics.put(cell, 1, round(cpus * idle))
     Process.sleep(max(cadence - (System.monotonic_time(:millisecond) - began), 0))
-    sample(cell, cpus)
+    sample(ring, window, cpus, sample, cadence)
   end
 
   defp stat_idle(gap \\ 250) do
@@ -405,6 +423,20 @@ defmodule Gatehouse.Budget do
     else
       _ -> nil
     end
+  end
+
+  @doc """
+  The peak resident bytes of OS process `pid`, its `VmHWM` read under `root`
+  (`/` on the machine), nil off Linux or once it has exited
+  (`testing/FR-1305`, design D4).
+  """
+  @spec peak_rss(pos_integer(), Path.t()) :: pos_integer() | nil
+  def peak_rss(pid, root \\ "/") do
+    with {:unix, :linux} <- if(root == "/", do: :os.type(), else: {:unix, :linux}),
+         {:ok, text} <- File.read(Path.join([root, "proc", Integer.to_string(pid), "status"])),
+         [_, kb] <- Regex.run(~r/^VmHWM:\s+(\d+) kB/m, text),
+         do: String.to_integer(kb) * 1024,
+         else: (_ -> nil)
   end
 
   defp meminfo(root \\ "/", key) do

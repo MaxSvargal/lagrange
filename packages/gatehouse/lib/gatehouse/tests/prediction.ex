@@ -30,12 +30,13 @@ defmodule Gatehouse.Tests.Prediction do
 
   @doc """
   The ratio a directory's next prediction is scaled by: the median of its
-  `rows`' actual over files' prediction, 1.0 with none.
+  `rows`' actual over files' prediction, counting only rows whose files'
+  prediction is at least `floor_ms` (`testing/FR-1303`), 1.0 with none.
   """
-  def ratio(rows) do
+  def ratio(rows, floor_ms \\ 0) do
     rows
     |> Enum.flat_map(fn
-      {base, _predicted, actual} when base > 0 -> [actual / base]
+      {base, _predicted, actual} when base > 0 and base >= floor_ms -> [actual / base]
       _other -> []
     end)
     |> median(1.0)
@@ -45,12 +46,20 @@ defmodule Gatehouse.Tests.Prediction do
   def scale(ms, ratio), do: round(ms * ratio)
 
   @doc """
+  `ms` capped at `factor` times `slowest`, a file's largest recorded time or
+  its directory's slowest file's (`testing/FR-1303`); `ms` when `slowest` is nil.
+  """
+  def bound(ms, nil, _factor), do: ms
+  def bound(ms, slowest, factor), do: min(ms, round(slowest * factor))
+
+  @doc """
   The per-test time a file with no row of directory `app_dir` counts: the
   median of the recorded tests of the files under it in `tests` (the store's
-  `:tests` rows, by root-relative path), else of every recorded test.
+  `:tests` rows, by root-relative path), else of every recorded test. A test
+  recorded under 1 ms counts as 1 ms (`testing/FR-1303`).
   """
   def per_test(tests, app_dir) do
-    times = fn rows -> for {_file, times} <- rows, {_name, ms} <- times, do: ms end
+    times = fn rows -> for {_file, times} <- rows, {_name, ms} <- times, do: max(ms, 1) end
     own = tests |> Enum.filter(fn {file, _} -> Affected.in_dir?(file, app_dir) end) |> times.()
 
     case own do
