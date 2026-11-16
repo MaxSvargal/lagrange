@@ -15,4 +15,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit`, `mix openspec.check` and `openspec validate let-the-loop-browser-sandbox-under-apparmor --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic}
+- [x] 3.1 Run `mix precommit`, `mix openspec.check` and `openspec validate let-the-loop-browser-sandbox-under-apparmor --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic}
