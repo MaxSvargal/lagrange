@@ -1,6 +1,6 @@
 # SCR-001: the `verification` row no longer brings `verification` under the cap
 
-Status: proposed
+Status: accepted
 
 Recommended: drop the `verification` to `spec-process` row; `split-the-coding-loop-and-verification-specs` moves a larger `spec-process` group instead, as the owner chose on 2026-11-17.
 
@@ -79,6 +79,6 @@ Capabilities affected: verification (planning only)
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (owner)
+Date: 2026-11-17
+Rationale: one change owns the `verification` split, sized on today's spec, so no id moves twice.
