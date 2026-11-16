@@ -56,7 +56,7 @@ defmodule Gatehouse.Tests.Reach do
     :require,
     :compile
   ]
-  @sets [:names, :public, :attrs, :imports, :uses, :ximports, :xuses]
+  @sets [:names, :public, :attrs, :imports, :uses, :ximports, :xuses, :drivers]
   # The forms that build a value and call nothing.
   @data [:{}, :%{}, :<<>>, :"::", :-, :+, :.., :..//, :<>, :++, :|, :fn, :->, :=]
 
@@ -180,13 +180,14 @@ defmodule Gatehouse.Tests.Reach do
   @doc """
   The node graph over `input`: `root`, `files` (the listed project files),
   `scans` (`%{path => parse/2}`) and `wiring` (`%{module => [module]}`, the
-  ports and configuration edges). A file a node evaluates is parsed here when
-  `scans` lacks it.
+  ports and configuration edges) and `inert_uses` (the module names whose
+  `use` does not drive the module that has it). A file a node evaluates is
+  parsed here when `scans` lacks it.
   """
   def graph(%{root: root, scans: scans} = input) do
     listed = MapSet.new(Map.get(input, :files, Map.keys(scans)))
     scans = with_evaluated(root, scans, listed)
-    mods = modules(scans)
+    mods = modules(scans, inert(Map.get(input, :inert_uses, [])))
 
     ctx = %{
       root: Path.expand(root),
@@ -410,11 +411,12 @@ defmodule Gatehouse.Tests.Reach do
     if MapSet.member?(listed, heex), do: [{heex, :file}], else: []
   end
 
-  defp modules(scans) do
+  defp modules(scans, inert) do
     for {path, scan} <- scans, {m, entry} <- scan.mods, reduce: %{} do
       acc ->
         mod = Map.get(acc, m, %{paths: %{}, names: MapSet.new()})
         entry = Map.merge(entry(), entry)
+        entry = %{entry | driven: entry.driven or driven_by?(entry.drivers, inert)}
 
         Map.put(acc, m, %{
           mod
@@ -423,6 +425,13 @@ defmodule Gatehouse.Tests.Reach do
         })
     end
   end
+
+  # A module-level `use` drives its module unless the settings name the
+  # used module in `inert_uses:` (SCR-005): such a `use` only annotates.
+  defp driven_by?(drivers, inert), do: Enum.any?(drivers, &(not MapSet.member?(inert, &1)))
+
+  defp inert(names),
+    do: MapSet.new(names, fn name -> name |> String.split(".") |> Enum.map(&String.to_atom/1) end)
 
   defp imports(mods, entry) do
     uses = used(mods, MapSet.to_list(entry.uses), MapSet.new())
@@ -656,7 +665,8 @@ defmodule Gatehouse.Tests.Reach do
       imports: MapSet.new(),
       uses: MapSet.new(),
       ximports: MapSet.new(),
-      xuses: MapSet.new()
+      xuses: MapSet.new(),
+      drivers: MapSet.new()
     }
   end
 
@@ -969,7 +979,7 @@ defmodule Gatehouse.Tests.Reach do
 
   defp directive(st, :use, full, env) do
     st = st |> reg(env.module, :uses, full) |> ref({:use, full})
-    if st.in_def, do: st, else: reg(st, env.module, :driven, true)
+    if st.in_def, do: st, else: reg(st, env.module, :drivers, full)
   end
 
   defp evals?({:__aliases__, _, [:Code]}, f, _args), do: f in @evals

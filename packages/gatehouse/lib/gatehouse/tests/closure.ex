@@ -21,7 +21,7 @@ defmodule Gatehouse.Tests.Closure do
   alias Gatehouse.Tests.Settings
 
   @scan 3
-  @reach_scan 4
+  @reach_scan 5
 
   defmodule Graph do
     @moduledoc "The reference graph of one tree, built once per invocation."
@@ -132,7 +132,15 @@ defmodule Gatehouse.Tests.Closure do
     root = graph.root
     scans = reach_all(root, scanned, hashes, opts[:cache])
     wiring = wiring(root, graph.settings, opts)
-    reach = Reach.graph(%{root: root, files: files, scans: scans, wiring: wiring})
+
+    reach =
+      Reach.graph(%{
+        root: root,
+        files: files,
+        scans: scans,
+        wiring: wiring,
+        inert_uses: graph.settings.inert_uses
+      })
 
     edges =
       for {from, tos} <- reach.edges,

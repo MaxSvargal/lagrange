@@ -14,7 +14,9 @@ defmodule Gatehouse.Tests.Settings do
   item a step's cut makes, its seconds the smallest lane prediction a
   directory's ratio counts (`testing/FR-1303`, `testing/FR-1304`);
   `admission_window:` (5) is how many idle readings the lane pool averages
-  (`testing/FR-1305`). Neither changes a test's key.
+  (`testing/FR-1305`). Neither changes a test's key. `inert_uses:` names the
+  modules whose `use` does not drive the module that has it in the node
+  reach (`testing/FR-1296`, SCR-005 of `select-tests-by-the-functions-they-reach`).
   """
 
   defstruct [
@@ -39,7 +41,8 @@ defmodule Gatehouse.Tests.Settings do
     headroom: 2,
     targets: [],
     item_floor: [files: 4, seconds: 20],
-    admission_window: 5
+    admission_window: 5,
+    inert_uses: []
   ]
 
   @flake [min_events: 2, rate: 0.01, min_runs: 20, days: 28]
@@ -66,6 +69,7 @@ defmodule Gatehouse.Tests.Settings do
     targets: [],
     item_floor: [files: 4, seconds: 20],
     admission_window: 5,
+    inert_uses: [],
     # Read by `priv/mix/gate_slot.exs` before compile (`testing/FR-1247`).
     offload_wait: 60
   ]
@@ -113,7 +117,8 @@ defmodule Gatehouse.Tests.Settings do
       headroom: section[:headroom],
       targets: section[:targets],
       item_floor: Keyword.validate!(section[:item_floor], files: 4, seconds: 20),
-      admission_window: section[:admission_window]
+      admission_window: section[:admission_window],
+      inert_uses: section[:inert_uses]
     }
   end
 

@@ -29,8 +29,17 @@
   {no-behavior: a performance measurement; the result is graded by 1.1}
   Note: deferred on 2026-11-16 by the orchestrator: the measurement needs a faster node build and a quiet host (load average 13 to 27 on the developer Mac that day); `Reach.files_from/2` already closes each component once with a bit set, and the timing waits.
   Note: 2026-11-17, partial: each node's key entry is built once for all tests (node keys 41.3 s to 12.8 to 18.6 s), and each key task gets the graph without its parsed sources (7.6 to 9.0 s), the keys unchanged; the 1.5 times bound measured 0.85 to 1.77 at load average 40 to 52 (design.md Decision 7), so the task stays open for a quiet host.
-- [ ] 1.4 Write `testing/FR-1296/S13` first in `packages/gatehouse/test/gatehouse/tests/reach_test.exs` (SCR-004): an app whose `mix.exs` names a path dependency `only: [:dev, :test], runtime: false`, and a test that calls none of its functions. Done when `reach_test.exs` grades S13 green on the current code. Oracle: a reach that follows a `mix.exs` dependency as code fails S13.
-- [ ] 1.5 Write `testing/FR-1296/S14` first in `packages/gatehouse/test/gatehouse/tests/reach_test.exs` (SCR-005), then read `tests: [inert_uses: [...]]` in `Gatehouse.Tests.Reach`, so a `use` of a named module does not make its module's body reach every node of the module, and name `Boundary` there in `.gatehouse.exs`. Done when `reach_test.exs` grades S14 and S6 green and task 5.1's selection is measured again. Oracle: a reach that ignores the list fails S14; one that drops the `use` edge to the named module fails S14's first clause; S6 (a `use` the list does not name) still passes.
+- [x] 1.4 Write `testing/FR-1296/S13` first in `packages/gatehouse/test/gatehouse/tests/reach_test.exs` (SCR-004): an app whose `mix.exs` names a path dependency `only: [:dev, :test], runtime: false`, and a test that calls none of its functions. Done when `reach_test.exs` grades S13 green on the current code. Oracle: a reach that follows a `mix.exs` dependency as code fails S13.
+  Verify: `cd packages/gatehouse && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/tests/reach_test.exs` (S13 green before any code change)
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/closure.ex -- each test file reached as code every scanned file under the path dependencies its app's `mix.exs` names
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:200 -- "a dependency only for development and tests"
+- [x] 1.5 Write `testing/FR-1296/S14` first in `packages/gatehouse/test/gatehouse/tests/reach_test.exs` (SCR-005), then read `tests: [inert_uses: [...]]` in `Gatehouse.Tests.Reach`, so a `use` of a named module does not make its module's body reach every node of the module, and name `Boundary` there in `.gatehouse.exs`. Done when `reach_test.exs` grades S14 and S6 green and task 5.1's selection is measured again. Oracle: a reach that ignores the list fails S14; one that drops the `use` edge to the named module fails S14's first clause; S6 (a `use` the list does not name) still passes.
+  Note: a module-level `use` is recorded per module in the scan (`drivers`), and the graph decides whether it drives against the settings, so a changed list needs no new parse; the settings digest is in every key, so the list re-keys every test. Task 5.1's selection after it is 175 of 1612 and the own reach p50 251 (design.md Decision 8).
+  Verify: `cd packages/gatehouse && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/tests/reach_test.exs test/gatehouse/tests/node_key_test.exs test/gatehouse/tests/closure_test.exs test/gatehouse/tests/affected_test.exs test/gatehouse/tests/closure_mode_test.exs test/gatehouse/tests/closure_triggers_test.exs test/gatehouse/tests/settings_test.exs` (65 passed)
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach.ex -- `driven_by?/2` ignored `inert_uses` and every module-level `use` drove its module
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:174 -- "a use the settings name as inert"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach.ex -- a module-level `use` recorded no edge to the used module
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:174 -- "a use the settings name as inert", its first clause (and :150, S6)
 
 ## 2. The key and the selection (`testing/FR-1297`, `testing/FR-001`, `testing/FR-002`, `testing/FR-003`)
 
@@ -92,6 +101,7 @@
   {no-behavior: a measurement; no logic}
   Note: measured 2026-11-17 (design.md Decision 8): node 296 of 1612, own reach p50 311, both targets missed; SCR-005 narrows `use Boundary` to 175 and 251. Stays open.
   Note: SCR-004 and SCR-005 accepted on 2026-11-17 by the owner; task 1.5 builds SCR-005, and 4.1 runs after it.
+  Note: after task 1.5 (design.md Decision 8): node 175 of 1612, own reach p50 251; the selection target is met, the own reach target is not.
 - [ ] 5.2 Make `node` the default after 4.1 and 5.1 pass, and keep `GATEHOUSE_CLOSURE=module` as the way back. Done when `closure_mode_test.exs` grades the default as `node` and `mix precommit` passes.
   {no-behavior: a default flip; the logic is tested in groups 1 to 3}
 - [x] 5.3 Write the lines for `docs/agents/gates.md` and `docs/agents/testing-tiers.md`: what a key covers and `GATEHOUSE_CLOSURE`. Done when `rg -n "GATEHOUSE_CLOSURE" docs/agents` finds them and `mix docs.rules` passes.

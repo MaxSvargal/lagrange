@@ -75,10 +75,10 @@ Capabilities affected: testing
 
 ## Downstream regeneration required
 
-- [ ] contract.yaml (one scenario line)
+- [x] contract.yaml (one scenario line)
 - [x] specs/testing/spec.md (the scenario above)
 - [x] tasks.md (a task: write the scenario's test first in `reach_test.exs`; it passes on the current code, and a fault that follows `mix.exs` dependencies as code fails it)
-- [ ] tests for `testing/FR-1296/S13`
+- [x] tests for `testing/FR-1296/S13`
 
 ## Alternatives considered
 

@@ -316,6 +316,20 @@ committed) the selection is 175 and the own reach p50 251. SCR-005
 proposes the settings list that makes it so; the own reach target stays
 missed after it, so task 5.1 stays open and task 5.2 waits.
 
+After SCR-005 (task 1.5), MEASURED 2026-11-17 on the developer Mac at
+load average 31 to 34, the lane's `packages/gatehouse` over a scratch
+worktree at `baf90dae` with `inert_uses: ["Boundary"]` in its settings
+(the settings file left out of the diff), the same functions:
+
+- the node mode selects 175 of 1612 test files, the module mode 1612;
+- the own reach: p10 3, p50 251, p90 906, max 1765 files over 1593 test
+  files;
+- the full closure: p10 253, p50 1116, p90 1336, max 1990; without the
+  globals p10 22, p50 885, p90 1105, max 1759.
+
+The selection target is met (175 against 200); the own reach target is
+still missed (251 against 150).
+
 ### Decision 9. Soundness evidence
 
 Three checks, each a task:
