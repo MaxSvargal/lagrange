@@ -356,6 +356,26 @@ defmodule Gatehouse.Base do
     end
   end
 
+  @doc """
+  The `inputs` of a step that diffs against the base (`testing/FR-1186/S3`):
+  the tree of the commit its diff starts from, or the reason it does not
+  look. The tree, not the commit, so a merged fork made afresh on each call
+  keeps its key; a base that advances past HEAD's fork moves nothing.
+  """
+  @spec inputs(Path.t()) :: String.t()
+  def inputs(root \\ Config.root()) do
+    ref = ref(root)
+
+    with nil <- skip(root, ref),
+         {:ok, fork} <- fork(root, ref),
+         {:ok, tree} <- git(root, ["rev-parse", fork <> "^{tree}"]) do
+      "fork tree " <> tree
+    else
+      {:error, reason} -> "no fork: " <> reason
+      reason -> "skipped: " <> reason
+    end
+  end
+
   @doc "The commit where HEAD left `ref`, which every diff against the base starts from."
   @spec fork(Path.t(), String.t()) :: {:ok, String.t()} | {:error, String.t()}
   def fork(root, ref) do

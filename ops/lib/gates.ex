@@ -502,6 +502,7 @@ defmodule Ops.Gates do
         "a change to code a role macro injects names the replay keys it moves in the engine CHANGELOG (`engine/FR-605`)",
         command: "Ops.ReplayKeys.run/1",
         run: fn _argv -> Ops.ReplayKeys.run(@root) end,
+        inputs: fn -> Gatehouse.Base.inputs(@root) end,
         paths: ["packages/lagrange_engine/{lib/**,CHANGELOG.md}"],
         fix:
           {:edit,
@@ -512,6 +513,7 @@ defmodule Ops.Gates do
         "a diff to the loop's accounting carries a rehearsal of its tree (`coding-loop/FR-246`)",
         command: "Ops.LoopRehearsal.run/1",
         run: fn argv -> Ops.LoopRehearsal.step(@root, argv) end,
+        inputs: fn -> Gatehouse.Base.inputs(@root) end,
         paths: ["packages/lagrange_loop/lib/**"],
         fix: {:command, "mix lagrange.loop rehearse CHANGE"}
       ),

@@ -35,7 +35,13 @@
   Caught-by: packages/lagrange_host/test/loop_host_prepush_test.exs -- "S2 two seat clones keep their stores in the same directory, and a pass shows in both"
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate -- `steps` left out of its store loop
   Caught-by: none; no requirement names the lane gate's store links, and `loop_host_lane_gate_test.exs` (7 passed with `--include local_play`) checks none of them
-- [ ] 1.6 (design D1 decision of 2026-11-17) Write a test first in `ops/test/step_key_base_test.exs`, tagged `testing/FR-1186/S3`: `source_rules`, `replay_keys` and `loop.rehearsal` each have an `inputs` string that names the commit their diff is taken against (`Gatehouse.Base.fork/2` of `Gatehouse.Base.ref/1`), or the reason `Gatehouse.Base.skip/2` gives, and that string changes when the fork moves in a fixture repository; red while the three steps have no `inputs`. Then give the three steps that `inputs`, from one function in `Gatehouse.Base`. Verify the new test, `testing/FR-1186/S1` to `S4`, `ops/test/replay_keys_test.exs` and the `loop_rehearsal_*` tests. Oracle: a step left without the `inputs` keeps its key across a moved fork; an `inputs` of the base ref's name, not its fork's sha, keeps it when the base advances.
+- [x] 1.6 (design D1 decision of 2026-11-17) Write a test first in `ops/test/step_key_base_test.exs`, tagged `testing/FR-1186/S3`: `source_rules`, `replay_keys` and `loop.rehearsal` each have an `inputs` string that names the commit their diff is taken against (`Gatehouse.Base.fork/2` of `Gatehouse.Base.ref/1`), or the reason `Gatehouse.Base.skip/2` gives, and that string changes when the fork moves in a fixture repository; red while the three steps have no `inputs`. Then give the three steps that `inputs`, from one function in `Gatehouse.Base`. Verify the new test, `testing/FR-1186/S1` to `S4`, `ops/test/replay_keys_test.exs` and the `loop_rehearsal_*` tests. Oracle: a step left without the `inputs` keeps its key across a moved fork; an `inputs` of the base ref's name, not its fork's sha, keeps it when the base advances.
+  Fault-injection: ops/lib/gates.ex -- `loop.rehearsal` left without `inputs:`
+  Caught-by: ops/test/step_key_base_test.exs -- "the steps that diff against the base take the base's inputs" (loop.rehearsal has no inputs)
+  Fault-injection: packages/gatehouse/lib/gatehouse/base.ex -- inputs/1 returned the base ref's name (`"base main"`)
+  Caught-by: ops/test/step_key_base_test.exs -- "the inputs move with the fork, not with the base's name"
+  Fault-injection: packages/gatehouse/lib/gatehouse/base.ex -- inputs/1 named the fork commit, not its tree
+  Caught-by: ops/test/step_key_base_test.exs -- "the inputs move with the fork, not with the base's name" (a merged fork is a new commit on each call, so the string names the tree)
 
 ## 2. Key misses
 
