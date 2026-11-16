@@ -6,7 +6,9 @@ lanes. Each was searched for in the living specs and the open changes
 draft that owns its area: the four open `draft` changes are about prepush
 cancellation, pages, person runbooks and append-only log merges. The
 approved changes that touch the neighbouring text are cited per row and
-are not edited.
+are not edited. Two of the figures sit in tracked files: the page row
+`docs/agents/bytes.ceiling:10` (2676 bytes) and the memory baseline
+`ops/baselines/memory.tsv:10` (`registries`, 17 MB).
 
 | # | Evidence (MEASURED 2026-11-16) | Already covered by | Gap | Where it lands |
 |---|---|---|---|---|
