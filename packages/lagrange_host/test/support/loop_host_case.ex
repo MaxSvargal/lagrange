@@ -222,7 +222,9 @@ for unit; do
   state="$STUB_HOMES/on.$STUB_USER.$unit"
   run="$STUB_HOMES/run.$STUB_USER.$unit"
   case "$cmd" in
-    is-enabled) [ -e "$state" ] || exit 1 ;;
+    is-enabled)
+      if [ -e "$STUB_HOMES/static.$STUB_USER.$unit" ]; then echo static; continue; fi
+      if [ -e "$state" ]; then echo enabled; else echo disabled; exit 1; fi ;;
     is-active)
       if [ -s "$run" ]; then
         n=$(cat "$run")

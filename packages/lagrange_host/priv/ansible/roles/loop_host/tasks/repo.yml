@@ -147,10 +147,16 @@
         # guard is their union: a tree that is already shared is only read.
         # g+rwX gives g+x to a directory and to an entry with u+x, so both count as unshared.
         if [ -n "$(find "$shared" -user "$me" ! -type l \( ! -group "$grp" -o ! -perm -0060 -o \( -type d -o -perm -0100 \) ! -perm -0010 -o -type d ! -perm -2000 \) -print -quit)" ]; then
+          # What the running loops create below the checkout is repaired every run; only the directory itself is a change.
+          top=$(find "$shared" -maxdepth 0 -user "$me" ! -type l \( ! -group "$grp" -o ! -perm -0060 -o ! -perm -0010 -o ! -perm -2000 \) -print)
           find "$shared" -user "$me" ! -type l ! -group "$grp" -exec chgrp "$grp" {} +
           find "$shared" -user "$me" ! -type l \( ! -perm -0060 -o \( -type d -o -perm -0100 \) ! -perm -0010 \) -exec chmod g+rwX {} +
           find "$shared" -user "$me" -type d ! -perm -2000 -exec chmod g+s {} +
-          echo "changed: $shared is shared with $grp"
+          if [ -n "$top" ]; then
+            echo "changed: $shared is shared with $grp"
+          else
+            echo "repaired: entries below $shared are shared with $grp"
+          fi
         fi
         if [ "$(git -C "$repo" config --get core.sharedRepository)" != group ]; then
           git -C "$repo" config core.sharedRepository group && echo "changed: $repo is a shared repository"
@@ -171,6 +177,13 @@
   when:
     - lagrange_repo_git.stat.exists
     - lagrange_acct_claude | selectattr('user') | list | length > 0
+
+- name: Entries the loops created below the checkout are named as repaired
+  ansible.builtin.debug:
+    msg: "{{ lagrange_repo_shared.stdout_lines | select('match', 'repaired: ') | join('; ') }}"
+  when:
+    - lagrange_repo_shared is not skipped
+    - "lagrange_repo_shared.stdout_lines | default([]) | select('match', 'repaired: ') | list | length > 0"
 
 - name: What the setup last ran against, and what the checkout and profile hold now
   ansible.builtin.command:
