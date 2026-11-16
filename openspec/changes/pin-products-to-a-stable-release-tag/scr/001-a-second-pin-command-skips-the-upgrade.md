@@ -1,6 +1,6 @@
 # SCR-001: tasks 2.1 and 2.2 move and read the pin outside `mix lagrange.upgrade`
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; task 2.2 moves a product by `mix lagrange.upgrade TAG` (no second pin command), and task 2.1 reads the ref from the root `mix.exs` source, inside `lagrange_source/1` when present.
 
@@ -99,6 +99,6 @@ Capabilities affected: testing, platform
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (owner)
+Date: 2026-11-16
+Rationale: accept as recommended. Task 2.2 moves a product by `mix lagrange.upgrade TAG`, so the upgraders and the pushed-ref check of let-a-product-lane-use-its-own-kit-checkout run; task 2.1 reads the ref from the root `mix.exs` source, inside `lagrange_source/1` when present.
