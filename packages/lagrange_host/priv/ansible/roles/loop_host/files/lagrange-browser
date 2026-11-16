@@ -5,7 +5,8 @@
 #   lagrange-browser ASSETS_DIR STATE_DIR KEY ACCOUNT_HOME
 #
 #   `npm ci` in ASSETS_DIR when its package-lock.json changed since the last good run or node_modules is gone,
-#   then the Playwright browser the installed Playwright pins, when that version changed. Each step records a
+#   then the Playwright browsers the installed Playwright pins (the full chromium and the headless shell, SCR-002),
+#   when that version changed or a pinned browser directory is not complete in the cache. Each step records a
 #   stamp in STATE_DIR (named with KEY) only after it succeeded. No root step: when the browser's shared
 #   libraries do not resolve, they are named and nothing is installed.
 #
@@ -17,11 +18,26 @@ lock="$dir/package-lock.json"
 [ -f "$lock" ] || { echo "warning: no package-lock.json in $dir"; exit 0; }
 mkdir -p "$state"
 export PLAYWRIGHT_BROWSERS_PATH="$home/.cache/ms-playwright"
+browsers="chromium chromium-headless-shell"
 
 fail() {
   echo "failed: $1"
   printf '%s\n' "$2" | tail -n 5
   exit 1
+}
+
+# The cache directories of the pinned browsers that hold no INSTALLATION_COMPLETE marker, read from the installed
+# Playwright's browsers.json: another checkout's install may prune a browser the version stamp still names.
+absent() {
+  for name in $browsers; do
+    rev="$(awk -v want="$name" '
+      /"name":/ { n = $0; sub(/.*"name": *"/, "", n); sub(/".*/, "", n) }
+      /"revision":/ && n == want { r = $0; sub(/.*"revision": *"/, "", r); sub(/".*/, "", r); print r; exit }
+    ' "$dir/node_modules/playwright-core/browsers.json" 2>/dev/null)"
+    [ -n "$rev" ] || continue
+    d="$PLAYWRIGHT_BROWSERS_PATH/$(printf '%s' "$name" | tr - _)-$rev"
+    [ -f "$d/INSTALLATION_COMPLETE" ] || printf '%s ' "$d"
+  done
 }
 
 hash="$(sha256sum < "$lock")"
@@ -33,8 +49,12 @@ fi
 
 out="$(cd "$dir" && npx --no-install playwright --version 2>&1)" || fail "playwright --version in $dir" "$out"
 version="$(printf '%s\n' "$out" | awk '{print $NF}' | tail -n 1)"
-if [ "$(cat "$state/browser_pw.$key" 2>/dev/null)" != "$version" ] || [ ! -d "$PLAYWRIGHT_BROWSERS_PATH" ]; then
-  out="$(cd "$dir" && npx playwright install chromium-headless-shell 2>&1)" || fail "playwright install in $dir" "$out"
+if [ "$(cat "$state/browser_pw.$key" 2>/dev/null)" != "$version" ] || [ ! -d "$PLAYWRIGHT_BROWSERS_PATH" ] \
+  || [ -n "$(absent)" ]; then
+  # shellcheck disable=SC2086
+  out="$(cd "$dir" && npx playwright install $browsers 2>&1)" || fail "playwright install in $dir" "$out"
+  left="$(absent)"
+  [ -z "$left" ] || fail "playwright install in $dir left ${left% } incomplete" "$out"
   printf '%s\n' "$version" > "$state/browser_pw.$key"
   echo "changed: browser"
 fi
