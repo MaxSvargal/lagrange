@@ -554,7 +554,8 @@ defmodule Gatehouse.Tests.Lanes do
                      [
                        cd: Path.expand(app_dir, root),
                        env: [{"TMPDIR", tmp <> "/"} | seat ++ ports(table, env)],
-                       cpu: peaks
+                       cpu: peaks,
+                       usage: {slots, self()}
                      ],
                      rss_cap
                    )}
@@ -1209,7 +1210,8 @@ defmodule Gatehouse.Tests.Lanes do
         idle: :sample,
         seed: plan.idle,
         headroom: Settings.get().headroom,
-        db_cases: plan.db_cases
+        db_cases: plan.db_cases,
+        window: Settings.get().admission_window
       ]
     end
   end
@@ -1217,9 +1219,11 @@ defmodule Gatehouse.Tests.Lanes do
   # The lane pool (`testing/FR-901`, `testing/FR-1242`, design D1). `units:`
   # pins a fixed ceiling, as a pinned lane count does. Unpinned, `cap:` (the
   # machine's slots) bounds it and `idle:` (a reader of idle cores, or
-  # `:sample` for this machine's sampler, `seed:` standing in until its first
-  # reading) admits a lane only while the idle cores, less one per lane in
-  # the settle window and one for it, stay at least one above `headroom:`.
+  # `:sample` for this machine's sampler, its mean over `window:` readings,
+  # `seed:` standing in until its first reading) admits a lane only while the
+  # idle cores, less the cores each lane in the settle window used since it
+  # started (a `{:cpu, lane, ms}` report, one core before the first;
+  # `testing/FR-1305`) and one for it, stay at least one above `headroom:`.
   # Free memory less `reserve:` and the costs in the settle window must
   # cover a lane's cost either way, and one lane always starts when none
   # runs. A `{:take, lane, cost, :sized}` is answered `{:slot, cases}`, the
@@ -1243,6 +1247,8 @@ defmodule Gatehouse.Tests.Lanes do
       held: %{},
       waiting: :queue.new(),
       recent: [],
+      used: %{},
+      window: Keyword.get(opts, :window, 5),
       timer: nil,
       clock: Keyword.get(opts, :clock, fn -> System.monotonic_time(:millisecond) end),
       idle_queued: 0,
@@ -1256,7 +1262,11 @@ defmodule Gatehouse.Tests.Lanes do
     }
 
     spawn(fn ->
-      idle = if state.idle == :sample, do: Gatehouse.Budget.idle_reader(), else: state.idle
+      idle =
+        if state.idle == :sample,
+          do: Gatehouse.Budget.idle_reader(System.schedulers_online(), window: state.window),
+          else: state.idle
+
       pool_loop(%{state | idle: idle, last: state.clock.()})
     end)
   end
@@ -1299,11 +1309,15 @@ defmodule Gatehouse.Tests.Lanes do
 
   defp handle(state, {:give, lane}) when is_map_key(state.held, lane) do
     Process.demonitor(elem(state.held[lane], 0), [:flush])
-    state |> Map.update!(:held, &Map.delete(&1, lane)) |> admit()
+    state |> release(lane) |> admit()
   end
 
   defp handle(state, {:DOWN, _ref, :process, lane, _reason}) when is_map_key(state.held, lane),
-    do: state |> Map.update!(:held, &Map.delete(&1, lane)) |> admit()
+    do: state |> release(lane) |> admit()
+
+  # testing/FR-1305: a held lane's CPU milliseconds since it started.
+  defp handle(state, {:cpu, lane, ms}) when is_map_key(state.held, lane),
+    do: %{state | used: Map.put(state.used, lane, ms)}
 
   defp handle(state, {:withdraw, lane, ref}) do
     send(lane, {ref, :withdrawn})
@@ -1320,6 +1334,9 @@ defmodule Gatehouse.Tests.Lanes do
   defp handle(state, _other), do: state
 
   defp enqueue(state, item), do: Map.update!(state, :waiting, &:queue.in(item, &1))
+
+  defp release(state, lane),
+    do: %{state | held: Map.delete(state.held, lane), used: Map.delete(state.used, lane)}
 
   defp status(state) do
     %{
@@ -1341,7 +1358,7 @@ defmodule Gatehouse.Tests.Lanes do
 
     state = %{
       state
-      | recent: Enum.filter(state.recent, fn {at, _} -> now - at < state.settle end)
+      | recent: Enum.filter(state.recent, fn {at, _, _} -> now - at < state.settle end)
     }
 
     case :queue.out(state.waiting) do
@@ -1361,7 +1378,7 @@ defmodule Gatehouse.Tests.Lanes do
               state
               | waiting: waiting,
                 held: Map.put(state.held, lane, {Process.monitor(lane), cases, scenarios}),
-                recent: [{now, cost - outside(scenarios)} | state.recent],
+                recent: [{now, cost - outside(scenarios), lane} | state.recent],
                 peak: peak,
                 held_by: held_by
             })
@@ -1381,10 +1398,10 @@ defmodule Gatehouse.Tests.Lanes do
 
   defp room(state, cost, scenarios) do
     cores = idle_cores(state)
-    settling = length(state.recent)
+    settling = settling(state)
 
     cases =
-      cores && min(Gatehouse.Budget.lane_cases(max(cores - settling, 0)), db_room(state))
+      cores && min(Gatehouse.Budget.lane_cases(max(trunc(cores - settling), 0)), db_room(state))
 
     cond do
       map_size(state.held) == 0 -> {:ok, cases && max(cases, 1)}
@@ -1395,6 +1412,19 @@ defmodule Gatehouse.Tests.Lanes do
       cores - settling - 1 >= state.headroom + 1 and cases >= 2 -> {:ok, cases}
       true -> {:wait, :cores}
     end
+  end
+
+  # testing/FR-1305: the cores the lanes in the settle window used since they
+  # started, each one core until it reports.
+  defp settling(state) do
+    now = state.clock.()
+
+    Enum.sum_by(state.recent, fn {at, _cost, lane} ->
+      case state.used do
+        %{^lane => ms} when now > at -> ms / (now - at)
+        _ -> 1
+      end
+    end)
   end
 
   defp db_room(%{db_cases: nil}), do: :infinity
