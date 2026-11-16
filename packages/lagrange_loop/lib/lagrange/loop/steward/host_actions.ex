@@ -7,7 +7,8 @@ defmodule Lagrange.Loop.Steward.HostActions do
   (`coding-loop/FR-361`), `Gatehouse.OpenSpec.Approve` with the trailer
   `Acted-By: steward` for an approval, and `mix lagrange.loop answer` for an
   answer. A model choice and a converge are not on the host yet: each
-  returns an error, which the steward escalates.
+  returns an error, which the steward escalates. `command/3` is the text
+  each verb runs, which a shadow pass names (`coding-loop/FR-497`).
   """
   @moduledoc tier: :internal
 
@@ -18,18 +19,14 @@ defmodule Lagrange.Loop.Steward.HostActions do
 
   @impl true
   def land(trigger, ctx) do
-    case Authorship.branches(trigger) do
-      [] ->
-        {:error, "the row names no branches to land"}
-
-      [first | _] = branches ->
-        batch = trigger["batch"] || Path.basename(first)
-        mix(ctx.root, ["lagrange.land" | branches] ++ ["--batch", batch, "--push"])
+    case mix_args(:land, trigger) do
+      nil -> {:error, "the row names no branches to land"}
+      args -> mix(ctx.root, args)
     end
   end
 
   @impl true
-  def rerun(trigger, _ctx) do
+  def rerun(trigger, ctx) do
     request = %{
       repo: trigger["repo"],
       commit: trigger["commit"],
@@ -39,14 +36,12 @@ defmodule Lagrange.Loop.Steward.HostActions do
     }
 
     with :ok <- VerdictReact.enqueue(request),
-         do:
-           {:ok,
-            %{command: "queue #{request.gate} #{request.commit}", result: "queued the rerun"}}
+         do: {:ok, %{command: command(:rerun, trigger, ctx), result: "queued the rerun"}}
   end
 
   @impl true
   def deploy(trigger, ctx) do
-    command = "Lagrange.Loop.Staging.from_verdict #{trigger["commit"]}"
+    command = command(:deploy, trigger, ctx)
 
     case Staging.from_verdict(ctx.root, trigger) do
       {:deployed, %{commit: commit}} -> {:ok, %{command: command, result: "deployed #{commit}"}}
@@ -59,7 +54,7 @@ defmodule Lagrange.Loop.Steward.HostActions do
   @impl true
   def approve(trigger, ctx) do
     change = trigger["change"]
-    command = "Gatehouse.OpenSpec.Approve.approve #{change} (Acted-By: steward)"
+    command = command(:approve, trigger, ctx)
 
     case Gatehouse.OpenSpec.Approve.approve(ctx.root, [change],
            by: :orchestrator,
@@ -78,8 +73,7 @@ defmodule Lagrange.Loop.Steward.HostActions do
   end
 
   @impl true
-  def answer(trigger, text, ctx),
-    do: mix(ctx.root, ["lagrange.loop", "answer", trigger["run"], text, "--by", "orchestrator"])
+  def answer(trigger, text, ctx), do: mix(ctx.root, mix_args({:answer, text}, trigger))
 
   @impl true
   def choose(_trigger, _options, _ctx),
@@ -92,6 +86,38 @@ defmodule Lagrange.Loop.Steward.HostActions do
   @impl true
   def converge(_trigger, _ctx),
     do: {:error, "mix host.converge --check names no changed roles yet"}
+
+  @impl true
+  def command(:rerun, trigger, _ctx), do: "queue #{trigger["gate"]} #{trigger["commit"]}"
+
+  def command(:deploy, trigger, _ctx),
+    do: "Lagrange.Loop.Staging.from_verdict #{trigger["commit"]}"
+
+  def command(:approve, trigger, _ctx),
+    do: "Gatehouse.OpenSpec.Approve.approve #{trigger["change"]} (Acted-By: steward)"
+
+  def command(:converge, _trigger, _ctx), do: "mix host.converge"
+
+  def command(verb, trigger, _ctx) do
+    case mix_args(verb, trigger) do
+      nil -> "none: the row names no branches to land"
+      args -> Enum.join(["mix" | args], " ")
+    end
+  end
+
+  defp mix_args(:land, trigger) do
+    case Authorship.branches(trigger) do
+      [] ->
+        nil
+
+      [first | _] = branches ->
+        ["lagrange.land" | branches] ++
+          ["--batch", trigger["batch"] || Path.basename(first), "--push"]
+    end
+  end
+
+  defp mix_args({:answer, text}, trigger),
+    do: ["lagrange.loop", "answer", trigger["run"], text, "--by", "orchestrator"]
 
   defp mix(root, args) do
     command = Enum.join(["mix" | args], " ")
