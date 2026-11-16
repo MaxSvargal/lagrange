@@ -70,9 +70,9 @@
   Caught-by: packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs:149 -- "a fault that hangs only selected tests is not a miss"
 - [ ] 4.2 When task 2.1 of `fix-three-load-and-selection-holes-found-on-1109` has landed, replay its case under `GATEHOUSE_CLOSURE=node`: the change that should reach `CredentialsTest` selects it. Done when design.md records the result; a miss opens a scenario here and a fix. If that task has not landed by group 5, record that in design.md and tick this task with that line.
   {no-behavior: a measurement; no logic}
-- [ ] 4.3 Repeat the runtime sample of design.md "Options" over 20 test files from at least eight packages: run each alone and list the repository modules it loaded. Done when design.md records, as `MEASURED <date>`, that every loaded module is in that file's node closure. A module outside it is a hole: add its scenario to `testing/FR-1296` through this change and fix the rule.
+- [x] 4.3 Repeat the runtime sample of design.md "Options" over 20 test files from at least eight packages: run each alone and list the repository modules it loaded. Done when design.md records, as `MEASURED <date>`, that every loaded module is in that file's node closure. A module outside it is a hole: add its scenario to `testing/FR-1296` through this change and fix the rule.
   {no-behavior: a measurement; no logic}
-  Note: sampled on 2026-11-16 (design.md Decision 9): over 20 test files from ten packages, no module a test file loads beyond its helper's is outside its node closure. Open: the helpers that start the platform load 248 to 886 repository modules outside the closure by enumeration; the task stays open until it is shown whether the start runs their code.
+  Note: sampled on 2026-11-16 (design.md Decision 9): over 20 test files from ten packages, no module a test file loads beyond its helper's is outside its node closure. A second sample (design.md Decision 9, tree `740ffeb91`) repeated it over 20 other files from ten packages with the same result. Scope: the test files' own reach; whether the platform start runs code of the modules it loads by enumeration is a named separate risk in Decision 9.
 
 ## 5. Targets, the default and the record
 

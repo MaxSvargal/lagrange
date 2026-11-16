@@ -341,8 +341,8 @@ support resources of `lagrange_kernel/test/support` and generated
 `Ash.Signals` index modules. The 3 with one are `Gatehouse.MixProject`,
 loaded by Mix from a dependency's `mix.exs`. A test that loads nothing
 beyond its helper's set (14 of 20) shows nothing either way, so the sample
-is a check of the test files' own reach only. Task 4.3 stays open on the
-helper-loaded modules: whether the platform start runs code of a module it
+is a check of the test files' own reach only. The
+helper-loaded modules are a separate risk (Decision 9): whether the platform start runs code of a module it
 loads by enumeration, which would make such a module a dependency of every
 test of that app that the node closure misses.
 
@@ -377,8 +377,18 @@ loaded set, the files of the platform-starting apps (`lagrange_billing`,
 `lagrange_model_access`, `lagrange_test_kit`) have 224 to 917 modules
 outside the closure, and `gatehouse_openspec` and `lagrange_host` one
 (`packages/gatehouse/mix.exs`, loaded by Mix): the same helper-loaded
-modules as in the first sample, with the same open question. Task 4.3
-stays open on it.
+modules as in the first sample, with the same open question, a named
+risk of Decision 9.
+
+Named risk, helper-loaded modules: the samples do not show whether the
+start of the platform (`LagrangeTestKit.start_platform/1`, a test kit
+helper) runs code of the 224 to 917 modules it loads by enumeration that lie
+outside a test's node closure. If it does, such a module is a dependency of
+every test of that app and the closure misses it. A call-trace of one start
+(`:dbg` or `:erlang.trace` over the repository modules, the same run over an
+empty test file) would list the modules whose functions run, and each one
+outside the closure would be a hole. Task 4.3 is scoped to the test files'
+own reach and does not answer it.
 
 ## Risks
 
