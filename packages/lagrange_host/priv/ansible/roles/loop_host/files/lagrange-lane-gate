@@ -123,7 +123,7 @@ head_ref="$(git -C "$clone" bundle list-heads "$bundle" | awk 'NR == 1 { print $
 git -C "$clone" fetch -q "$bundle" "+$head_ref:refs/lane-gate/head"
 
 if [ -d "${LANE_GATE_PASSES:-}" ]; then
-  for n in passes skipped failed durations steady; do
+  for n in passes skipped failed durations steady steps; do
     link="$clone/.git/lagrange-test-$n" target="$LANE_GATE_PASSES/$n"
     [ -L "$link" ] && continue
     mkdir -p "$target"

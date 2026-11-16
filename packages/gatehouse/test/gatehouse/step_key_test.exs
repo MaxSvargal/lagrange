@@ -191,6 +191,58 @@ defmodule Gatehouse.StepKeyTest do
     assert runs(marker) == 5
   end
 
+  # `mix precommit` in `root`, in its own VM: the gate exits and reads its
+  # root from the config override.
+  defp precommit(root, marker, opts \\ "[]") do
+    script = """
+    Application.ensure_all_started(:mix)
+    Gatehouse.Config.put_override(:root, #{inspect(root)})
+
+    defmodule Steps do
+      def steps(:precommit),
+        do: [
+          %Gatehouse.Step{
+            name: "docs",
+            paths: ["docs/**/*.md"],
+            fix: {:edit, "x"},
+            run: fn _argv -> File.write!(#{inspect(marker)}, "ran\\n", [:append]) end
+          }
+        ]
+    end
+
+    Gatehouse.Gates.main(:precommit, [gates: Steps], #{opts})
+    """
+
+    paths = Enum.flat_map(:code.get_path(), &["-pa", to_string(&1)])
+
+    System.cmd("elixir", paths ++ ["-e", script],
+      cd: root,
+      stderr_to_stdout: true,
+      env: [{"GATEHOUSE_BASE", nil}]
+    )
+  end
+
+  @tag scenario: "testing/FR-1186/S5"
+  test "a precommit reuses a key", %{tmp_dir: tmp} do
+    {_main, lane} = worktrees(tmp)
+    marker = Path.join(tmp, "marker")
+
+    File.write!(Path.join(lane, "docs/a.md"), "edited\n")
+    GitFixture.commit!(lane, "docs")
+    assert {_output, 0} = precommit(lane, marker)
+    assert runs(marker) == 1
+    assert [_key] = keys(lane)
+
+    File.write!(Path.join(lane, "lib/a.ex"), "changed\n")
+    GitFixture.commit!(lane, "lib")
+    assert {output, 0} = precommit(lane, marker)
+    assert runs(marker) == 1
+    assert output =~ ~r/docs\s+passed earlier on its inputs/
+
+    assert {_output, 0} = precommit(lane, marker, "[all: true]")
+    assert runs(marker) == 2
+  end
+
   @tag scenario: "testing/FR-1187/S1"
   test "a full run that fails a keyed step drops the key and marks the ledger row", %{
     tmp_dir: tmp
