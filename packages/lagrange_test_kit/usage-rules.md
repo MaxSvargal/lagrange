@@ -20,6 +20,8 @@
   the test ends).
 - Rows: `seed!(Resource, attrs)` writes a row through `Ash.Seed` with a sample
   for every required attribute; walk an action only when it is under test.
+  `Seed.seed!/3` with `tenant: id` writes a tenant row as that tenant, under
+  row-level security too.
 - Tenant isolation: one test calls `assert_isolated(domains)`, which proves
   every resource declaring `isolated?(true)` across two tenants: each read,
   update and destroy reaches a tenant A row for A and never for B. Pass

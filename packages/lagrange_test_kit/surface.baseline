@@ -2,7 +2,7 @@
 dead LagrangeTestKit.Clock.advance/1
 dead LagrangeTestKit.Ports.expect_port/3
 dead LagrangeTestKit.Ports.stub_port/2
-dead LagrangeTestKit.Seed.seed!/2
+dead LagrangeTestKit.Seed.seed!/3
 dead LagrangeTestKit.Watchdog.after_suite/1
 test-only LagrangeTestKit.NetworkGuard.install/1
 env lib/lagrange_test_kit.ex 4
