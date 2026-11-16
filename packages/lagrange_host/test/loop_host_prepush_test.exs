@@ -690,7 +690,7 @@ esac
     @describetag scenario: "deployment/FR-263"
     setup :ready
 
-    @stores ~w(passes skipped failed durations steady)
+    @stores ~w(passes skipped failed durations steady steps)
 
     defp shared(dir), do: Path.join(dir, "srv/git/demo.passes")
     defp store(dir, seat, name), do: Path.join(clone(dir, seat), ".git/lagrange-test-#{name}")
