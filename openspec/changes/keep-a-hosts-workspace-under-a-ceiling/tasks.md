@@ -12,7 +12,16 @@
   Caught-by: packages/lagrange_loop/test/lagrange/loop/gc_base_test.exs -- "a file of a second loop account is removed through lagrange-as" (S3)
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/gc.ex -- the worktree removed before the stuck files are reported
   Caught-by: packages/lagrange_loop/test/lagrange/loop/gc_base_test.exs -- "a root-owned file keeps the worktree whole, is named and gc exits non-zero" (S4)
-- [ ] 1.2 Write `coding-loop/FR-353/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/gc_ttl_test.exs` with a fake `systemctl`; S1 is red on the base, where `kill -0` decides. Then add unit-based liveness (D2), `worktree_ttl_days` and the attic ref (D3). Verify S1 to S3. Oracle: ageing out a worktree whose loop has a `stalled` task run fails S3; removing before the attic commit loses the file and fails S2; deleting the branch fails S2.
+- [x] 1.2 Write `coding-loop/FR-353/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/gc_ttl_test.exs` with a fake `systemctl`; S1 is red on the base, where `kill -0` decides. Then add unit-based liveness (D2), `worktree_ttl_days` and the attic ref (D3). Verify S1 to S3. Oracle: ageing out a worktree whose loop has a `stalled` task run fails S3; removing before the attic commit loses the file and fails S2; deleting the branch fails S2.
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/gc_ttl_test.exs test/lagrange/loop/gc_base_test.exs test/lagrange/loop/gc_test.exs test/lagrange/loop/gc_parked_test.exs` (17 passed).
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/gc.ex -- the unit clause of `alive?` disabled, so `kill -0` decides
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/gc_ttl_test.exs -- "a loop whose unit is active is live though its owner is no pid" (S1)
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/gc.ex -- the attic ref not written before the removal
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/gc_ttl_test.exs -- "an old dirty worktree goes with its file on the attic ref and its branch kept" (S2)
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/gc.ex -- the branch of an aged worktree deleted
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/gc_ttl_test.exs -- "an old dirty worktree goes with its file on the attic ref and its branch kept" (S2)
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/gc.ex -- the stalled run no longer keeps its worktree, so the age rule takes it
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/gc_ttl_test.exs -- "an old worktree a stalled run uses stays and gets no attic ref" (S3)
 
 ## 2. The gates
 

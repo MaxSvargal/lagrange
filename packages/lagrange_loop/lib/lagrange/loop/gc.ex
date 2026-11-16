@@ -35,7 +35,7 @@ defmodule Lagrange.Loop.Gc do
     {kept, ended, interrupted} = sort(loops, parked)
     keep = MapSet.new(Enum.flat_map(kept ++ interrupted, &own_branches/1))
 
-    in_use = MapSet.new(for l <- kept ++ interrupted, l.worktree, do: l.worktree)
+    in_use = MapSet.new(for l <- kept, l.worktree, do: l.worktree)
     recorded = MapSet.new(for l <- ended, l.worktree, do: l.worktree)
 
     parked_branches =
@@ -44,12 +44,18 @@ defmodule Lagrange.Loop.Gc do
     tree =
       if opts[:worktrees] == false,
         do: [],
-        else: classify(root, base, in_use, recorded, parked_branches)
+        else: classify(root, base, in_use, recorded, parked_branches, opts[:ttl_days])
 
     removed = for {:worktree, _, b} <- tree, b, do: b
     worktrees = for {:worktree, path, _} <- tree, do: {:worktree, path}
+    aged = for {:aged, path, b} <- tree, do: {:aged, path, b}
     unclean = for {:unclean, path, _} <- tree, do: {:unclean, path}
-    keep = MapSet.union(keep, MapSet.new(for {:unclean, _, b} <- tree, b, do: b))
+
+    keep =
+      MapSet.union(
+        keep,
+        MapSet.new(for {kind, _, b} <- tree, kind in [:unclean, :aged], b, do: b)
+      )
 
     holders = MapSet.new(kept ++ interrupted, & &1.id)
 
@@ -72,20 +78,79 @@ defmodule Lagrange.Loop.Gc do
       end
 
     worktrees ++
-      unclean ++ slots ++ gone ++ Enum.map(interrupted, &{:interrupted, &1.id}) ++ held
+      aged ++ unclean ++ slots ++ gone ++ Enum.map(interrupted, &{:interrupted, &1.id}) ++ held
   end
 
   # Every worktree on a `plan/` or `loop/` branch, and the recorded worktree
   # of an ended loop, that no live, interrupted or parked run uses: removed
   # when recorded as ended, or clean and held by the base; listed unclean
   # when it holds uncommitted changes.
-  defp classify(root, base, in_use, recorded, parked_branches) do
+  defp classify(root, base, in_use, recorded, parked_branches, ttl_days) do
     for {path, branch} <- git_worktrees(root),
         not Slot.slot?(path),
         not MapSet.member?(in_use, path),
         not MapSet.member?(parked_branches, branch),
-        MapSet.member?(recorded, path) or (loop_branch?(branch) and merged?(path, base)),
-        do: if(dirty?(path), do: {:unclean, path, branch}, else: {:worktree, path, branch})
+        kind = kind(root, base, path, branch, recorded, ttl_days),
+        do: {kind, path, branch}
+  end
+
+  # What gc does with one worktree no live or parked run uses: remove it
+  # when the store says its loop ended, or it is clean and the base holds it;
+  # list it unclean when it has changes; age it out, saving the changes, once
+  # it is older than `ttl_days` (`coding-loop/FR-353`).
+  defp kind(_root, base, path, branch, recorded, ttl_days) do
+    removable? = MapSet.member?(recorded, path) or (loop_branch?(branch) and merged?(path, base))
+    ours? = removable? or loop_branch?(branch)
+    aged? = ours? and aged?(path, ttl_days)
+
+    cond do
+      removable? and not dirty?(path) -> :worktree
+      aged? -> :aged
+      removable? -> :unclean
+      true -> nil
+    end
+  end
+
+  defp aged?(_path, nil), do: false
+
+  defp aged?(path, ttl_days) do
+    last_change(path) < System.os_time(:second) - ttl_days * 86_400
+  end
+
+  # The newest sign of life: the head commit, the worktree directory, its
+  # index and each changed file.
+  defp last_change(path) do
+    index = Git.run(path, ["rev-parse", "--path-format=absolute", "--git-path", "index"])
+    commit = Git.run(path, ["log", "-1", "--format=%ct"])
+
+    changed =
+      case Git.run(path, ["--no-optional-locks", "status", "--porcelain"]) do
+        {:ok, out} ->
+          for <<_::binary-size(3), file::binary>> <- String.split(out, "\n", trim: true),
+              do: Path.join(path, String.trim(file, "\""))
+
+        _ ->
+          []
+      end
+
+    times =
+      for p <- [path | changed] ++ List.wrap(elem_ok(index)),
+          {:ok, %{mtime: m}} <- [File.stat(p, time: :posix)],
+          do: m
+
+    Enum.max([parse_int(elem_ok(commit)) | times])
+  end
+
+  defp elem_ok({:ok, v}), do: v
+  defp elem_ok(_), do: nil
+
+  defp parse_int(nil), do: 0
+
+  defp parse_int(s) do
+    case Integer.parse(s) do
+      {n, _} -> n
+      :error -> 0
+    end
   end
 
   defp loop_branch?(b), do: is_binary(b) and String.starts_with?(b, ["loop/", "plan/"])
@@ -94,7 +159,7 @@ defmodule Lagrange.Loop.Gc do
     do: match?({:ok, _}, Git.run(path, ["merge-base", "--is-ancestor", "HEAD", base]))
 
   defp dirty?(path) do
-    case Git.run(path, ["status", "--porcelain"]) do
+    case Git.run(path, ["--no-optional-locks", "status", "--porcelain"]) do
       {:ok, ""} -> false
       _ -> true
     end
@@ -143,13 +208,20 @@ defmodule Lagrange.Loop.Gc do
     cfg = Keyword.merge(opts, Application.get_env(:lagrange_loop, :gc_removal, []))
 
     results =
-      for {:worktree, path} = a <- actions, do: {a, remove_worktree(root, path, cfg)}
+      for a <- actions, match?({:worktree, _}, a) or match?({:aged, _, _}, a) do
+        path = elem(a, 1)
 
-    failed = for {{:worktree, path}, {:error, files}} <- results, do: {path, files}
+        case save_attic(root, a) do
+          :ok -> {a, remove_worktree(root, path, cfg)}
+          {:error, why} -> {a, {:error, [{path, why}]}}
+        end
+      end
+
+    failed = for {a, {:error, files}} <- results, do: {elem(a, 1), files}
     failed_paths = Enum.map(failed, &elem(&1, 0))
 
     done_trees =
-      for {{:worktree, path} = a, :ok} <- results, path not in failed_paths, do: a
+      for {a, :ok} <- results, elem(a, 1) not in failed_paths, do: a
 
     for {:slot, path, base} <- actions, do: Slot.return(path, base)
 
@@ -162,6 +234,52 @@ defmodule Lagrange.Loop.Gc do
       done_trees ++ done_branches ++ for({:slot, _, _} = a <- actions, do: a)
 
     %{done: done, failed: failed}
+  end
+
+  # Writes the worktree's uncommitted changes, untracked files included, as a
+  # commit on `refs/loop-attic/<branch>` before an aged worktree goes, so a
+  # person can recover them; a clean worktree needs none (`coding-loop/FR-353`).
+  defp save_attic(_root, {:worktree, _}), do: :ok
+
+  defp save_attic(_root, {:aged, path, branch}) do
+    case Git.run(path, ["--no-optional-locks", "status", "--porcelain"]) do
+      {:ok, ""} -> :ok
+      {:ok, _} -> write_attic(path, branch || Path.basename(path))
+      {:error, _} -> {:error, "attic not written"}
+    end
+  end
+
+  defp write_attic(path, name) do
+    index = Git.run!(path, ["rev-parse", "--path-format=absolute", "--git-path", "index"])
+    tmp = Path.join(System.tmp_dir!(), "gc-attic-#{System.unique_integer([:positive])}")
+    env = [{"GIT_INDEX_FILE", tmp}]
+
+    try do
+      File.cp!(index, tmp)
+
+      with {:ok, _} <- Git.run(path, ["add", "-A"], env: env),
+           {:ok, tree} <- Git.run(path, ["write-tree"], env: env),
+           {:ok, commit} <-
+             Git.run(path, ["commit-tree", tree, "-p", "HEAD", "-m", "gc attic: " <> name],
+               env: env ++ identity()
+             ),
+           {:ok, _} <- Git.run(path, ["update-ref", "refs/loop-attic/" <> name, commit]) do
+        :ok
+      else
+        _ -> {:error, "attic not written"}
+      end
+    after
+      File.rm(tmp)
+    end
+  end
+
+  defp identity do
+    [
+      {"GIT_AUTHOR_NAME", "lagrange gc"},
+      {"GIT_AUTHOR_EMAIL", "gc@lagrange.invalid"},
+      {"GIT_COMMITTER_NAME", "lagrange gc"},
+      {"GIT_COMMITTER_EMAIL", "gc@lagrange.invalid"}
+    ]
   end
 
   @doc false
@@ -289,6 +407,21 @@ defmodule Lagrange.Loop.Gc do
   end
 
   defp alive?(nil), do: false
+
+  # A loop started under systemd records its unit; it is live while the unit
+  # is active, however its pid fares (`coding-loop/FR-353`).
+  defp alive?("lagrange-loop-" <> _ = unit) do
+    case System.find_executable("systemctl") do
+      nil ->
+        false
+
+      systemctl ->
+        match?(
+          {"active\n", 0},
+          System.cmd(systemctl, ["--user", "is-active", unit], stderr_to_stdout: true)
+        )
+    end
+  end
 
   defp alive?(pid),
     do: match?({_, 0}, System.cmd("kill", ["-0", pid], stderr_to_stdout: true))

@@ -979,7 +979,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
     root = File.cwd!()
     base = Lagrange.Loop.Land.branch_of(root, opts[:base] || Gatehouse.Base.ref(root))
     pool = HostProfile.pool(profile)
-    actions = Lagrange.Loop.Gc.plan(root, base, slots: pool && pool.dir)
+    ttl = Lagrange.Loop.Config.load(root)[:worktree_ttl_days]
+    actions = Lagrange.Loop.Gc.plan(root, base, slots: pool && pool.dir, ttl_days: ttl)
 
     accounts =
       for a <- (profile && profile.accounts) || [], user = Map.get(a, :user), do: user
@@ -995,13 +996,16 @@ defmodule Mix.Tasks.Lagrange.Loop do
       end
 
     verb = if opts[:dry_run], do: "would remove", else: "removed"
-    removal? = fn a -> elem(a, 0) in [:worktree, :slot, :branch] end
+    removal? = fn a -> elem(a, 0) in [:worktree, :aged, :slot, :branch] end
 
     for action <- actions, not removal?.(action) or action in done do
       Mix.shell().info(
         case action do
           {:worktree, path} ->
             "#{verb} worktree #{path}"
+
+          {:aged, path, branch} ->
+            "#{verb} worktree #{path} (older than #{ttl} days; changes saved on refs/loop-attic/#{branch}, branch kept)"
 
           {:slot, path, base} ->
             "#{if opts[:dry_run], do: "would return", else: "returned"} slot #{path} detached at #{base}"
