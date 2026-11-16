@@ -459,15 +459,22 @@ defmodule Ops.Lanes do
       )
     end
 
-    store = Store.default(@root)
-    graph = Affected.graph(@root, store)
     lanes = lanes.(&suite_env/1)
     off = LagrangeTestKit.Lanes.off(lanes |> Enum.map(&elem(&1, 0)) |> Enum.uniq())
 
     for tag <- off, do: Mix.shell().info("#{tag}: not run, its probe answers no on this machine")
 
+    # The graph reads the whole tree; lanes whose probes all answer no need none of it.
+    case for({tag, _lane} = row <- lanes, tag not in off, do: row) do
+      [] -> []
+      lanes -> due_tiers(lanes, Store.default(@root))
+    end
+  end
+
+  defp due_tiers(lanes, store) do
+    graph = Affected.graph(@root, store)
+
     for {tag, {_, dir, _, _} = lane} <- lanes,
-        tag not in off,
         inputs = LagrangeTestKit.Lanes.inputs(tag, dir),
         due <- due_tier(lane, inputs, graph, store),
         item <- by_scenario(due, inputs),

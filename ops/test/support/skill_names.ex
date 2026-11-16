@@ -10,6 +10,8 @@ defmodule Ops.SkillNames do
   A failure names the skill, the name and the file that names it.
   """
 
+  alias Gatehouse.RawFile
+
   @skill_name ~r/(?<![\w\/.-])((?:lagrange|openspec)-[a-z][a-z0-9]*(?:-[a-z0-9]+)*)/
   @reference ~r/(?<![\w.-])(?:((?:lagrange|openspec)-[a-z0-9-]+)\/)?references\/([\w-]+\.md)/
 
@@ -21,19 +23,26 @@ defmodule Ops.SkillNames do
   """
   def plugin_failures([skills | _] = skill_roots, root, loop) do
     known = for dir <- skill_roots, name <- File.ls!(dir), into: MapSet.new(), do: name
+    # Read once per call: every skill checks against the same specs and changes.
+    named = named(root, loop)
 
     for name <- Enum.sort(File.ls!(skills)),
         String.starts_with?(name, "lagrange-"),
         skill = Path.join(skills, name),
         failure <-
-          name_failures(skill, root, loop) ++
+          named_failures(skill, named) ++
             skill_name_failures(skill, known) ++ reference_failures(skill, skills),
         do: "#{name}: #{failure}"
   end
 
   @doc "The loop tools and mix tasks `skill` names that do not exist (`coding-loop/FR-121`)."
-  def name_failures(skill, root, loop),
-    do: loop_failures(skill, tool_list(root, loop)) ++ mix_failures(skill, root)
+  def name_failures(skill, root, loop), do: named_failures(skill, named(root, loop))
+
+  defp named(root, loop),
+    do: %{tools: tool_list(root, loop), aliases: root_aliases(root), open: open_change_text(root)}
+
+  defp named_failures(skill, named),
+    do: loop_failures(skill, named.tools) ++ mix_failures(skill, named)
 
   defp skill_name_failures(skill, known) do
     servers = server_names(skill)
@@ -59,7 +68,7 @@ defmodule Ops.SkillNames do
     for {file, text} <- skill_files(skill),
         match <- Regex.scan(@reference, text, capture: :all_but_first),
         {owner, name} = owner(match, skill, skills),
-        not File.regular?(Path.join([owner, "references", name])),
+        not RawFile.regular?(Path.join([owner, "references", name])),
         uniq: true do
       "#{Path.relative_to(Path.join([owner, "references", name]), skills)} named in #{file} does not exist"
     end
@@ -117,7 +126,7 @@ defmodule Ops.SkillNames do
   end
 
   defp tools_sections(skill) do
-    case File.read(Path.join(skill, "references/tools.md")) do
+    case RawFile.read(Path.join(skill, "references/tools.md")) do
       {:ok, text} ->
         text
         |> String.split(~r/^(?=## )/m)
@@ -147,10 +156,7 @@ defmodule Ops.SkillNames do
     List.flatten(named ++ server)
   end
 
-  defp mix_failures(skill, root) do
-    aliases = root_aliases(root)
-    open = open_change_text(root)
-
+  defp mix_failures(skill, %{aliases: aliases, open: open}) do
     for {task, file} <- skill_mix_tasks(skill),
         Mix.Task.get(task) == nil,
         task not in aliases,
@@ -169,7 +175,7 @@ defmodule Ops.SkillNames do
   end
 
   defp root_aliases(root) do
-    text = File.read!(Path.join(root, "mix.exs"))
+    text = RawFile.read!(Path.join(root, "mix.exs"))
     [aliases] = Regex.run(~r/defp aliases do\n(.*?)\n  end/s, text, capture: :all_but_first)
     for [name] <- Regex.scan(~r/^\s+"?([\w.]+)"?: /m, aliases, capture: :all_but_first), do: name
   end
@@ -178,14 +184,14 @@ defmodule Ops.SkillNames do
   # left out: one may quote a mistyped name as its fixture.
   defp open_change_text(root) do
     changes = Path.join(root, "openspec/changes")
-    proposals = Path.wildcard(Path.join(changes, "*/proposal.md"))
-    specs = Path.wildcard(Path.join(changes, "*/specs/**/*.md"))
+    proposals = RawFile.wildcard(Path.join(changes, "*/proposal.md"))
+    specs = RawFile.wildcard(Path.join(changes, "*/specs/**/*.md"))
 
-    Enum.map_join(proposals, "\n", &File.read!/1) <>
+    Enum.map_join(proposals, "\n", &RawFile.read!/1) <>
       Enum.map_join(
         specs,
         "\n",
-        &(&1 |> File.read!() |> String.replace(~r/^#### Scenario.*?(?=^###|\z)/ms, ""))
+        &(&1 |> RawFile.read!() |> String.replace(~r/^#### Scenario.*?(?=^###|\z)/ms, ""))
       )
   end
 
@@ -200,11 +206,11 @@ defmodule Ops.SkillNames do
             "openspec/changes/*/specs/#{capability}/**/*.md",
             "openspec/changes/archive/*/specs/#{capability}/**/*.md"
           ],
-          file <- Path.wildcard(Path.join(root, glob)),
+          file <- RawFile.wildcard(Path.join(root, glob)),
           do: file
 
     for file <- files,
-        block <- file |> File.read!() |> String.split(~r/^### Requirement:/m) |> Enum.drop(1),
+        block <- file |> RawFile.read!() |> String.split(~r/^### Requirement:/m) |> Enum.drop(1),
         [id] <- [Regex.run(~r/`([a-z-]+\/FR-\d+)`/, block, capture: :all_but_first) || []] do
       body = block |> String.split(~r/^#### Scenario/m) |> hd()
       {id, String.replace(body, ~r/\s+/, " ")}
@@ -212,7 +218,7 @@ defmodule Ops.SkillNames do
   end
 
   defp skill_files(skill) do
-    for path <- Path.wildcard(Path.join(skill, "**/*.md")),
-        do: {Path.relative_to(path, skill), File.read!(path)}
+    for path <- RawFile.wildcard(Path.join(skill, "**/*.md")),
+        do: {Path.relative_to(path, skill), RawFile.read!(path)}
   end
 end
