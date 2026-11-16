@@ -1,0 +1,18 @@
+## 1. Hold and digest by repository name
+
+- [ ] 1.1 Write `coding-loop/FR-516/S1` first in `packages/lagrange_loop/test/lagrange/loop/steward_pause_test.exs`: two fixture checkouts of one repository, a pause written from the first by the `pause --steward` command, a pass run from the second with an action queued; red on the base, where the pass acts. Then add one function that names the repository (design D1), the `repo` column on `Lagrange.Loop.Store.Hold` with its migration and backfill (D2), and key `Pause.pause/3`, `held/1` and `resume/2` by it. Verify S1, and the existing `steward_budget_test.exs` and `steward_shadow_test.exs`. Oracle: keying the name by `Path.basename(root)` of the checkout passes a plain clone and fails a lane worktree of the first checkout.
+- [ ] 1.2 After 1.1, write `coding-loop/FR-516/S2` first in `packages/lagrange_loop/test/lagrange/loop/steward_pause_test.exs`; red on the base, where the item sits under the second checkout's path. Then open and look up the digest item by name (design D3) and make `Inbox.items/1` list it beside the rows of `root`. Verify S2 and `steward_digest_test.exs`. Oracle: listing every open item of every path passes S2 and shows another repository's digest in the first checkout's inbox.
+
+## 2. The unit's start condition
+
+- [ ] 2.1 After 1.1, write `coding-loop/FR-517/S2` first in `packages/lagrange_loop/test/lagrange/loop/steward_pause_test.exs` over the check command's exit status and output, and `coding-loop/FR-517/S1` in `packages/lagrange_host/test/loop_host_steward_test.exs` over the rendered unit; both red on the base, where no check exists and the unit has no `ExecCondition`. Then add `mix lagrange.loop steward --check` (design D4) and the `ExecCondition` line in `packages/lagrange_host/priv/ansible/roles/loop_host/templates/lagrange-steward.service.j2`. Verify both. Oracle: a check that exits 1 on any error hides an unreachable database as a pause; S2 must also grade 255 for it.
+
+## 3. The slot-node start wait
+
+- [ ] 3.1 The failure of `LagrangeHost.SlotRpcTest` "the cutover's health check answers beside a slot whose environment pins the node's port" (seed 658589, 2026-11-16) is a start wait of a fixed 30 s (`packages/lagrange_host/test/slot_rpc_test.exs:203`), and no open change owns it. Make `await_started/2` end on the node's readiness line or on the node's exit, whichever comes first, and drop the fixed 30 s (design D5). Verify: `cd packages/lagrange_host && mix test test/slot_rpc_test.exs`, then `mix gatehouse.flake packages/lagrange_host/test/slot_rpc_test.exs --repeat 20 --load 2` with 0 failures in 20, and record both in this line. {no-behavior: a test's wait, graded by the load harness}
+  Fault-injection: a node that exits at boot (a bad `RELEASE_VM_ARGS` file) must fail the test within seconds with the node's output, not after 30 s.
+  Caught-by: to fill when ticked, the case that fails on that node.
+
+## 4. Close
+
+- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate hold-the-steward-by-repository-name --strict`. Verify each exits 0.
