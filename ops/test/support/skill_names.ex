@@ -191,9 +191,17 @@ defmodule Ops.SkillNames do
 
   @doc "The requirements of one capability, from the archive and from every change, as `{id, body}`."
   def requirements(root, capability) do
+    # A change's specs at their one depth, open or archived: a `**` from
+    # `openspec/changes` lists every directory of every change, each a call
+    # to the file server the suite's other cases wait on too.
     files =
-      Path.wildcard(Path.join(root, "openspec/specs/#{capability}/**/*.md")) ++
-        Path.wildcard(Path.join(root, "openspec/changes/**/specs/#{capability}/**/*.md"))
+      for glob <- [
+            "openspec/specs/#{capability}/**/*.md",
+            "openspec/changes/*/specs/#{capability}/**/*.md",
+            "openspec/changes/archive/*/specs/#{capability}/**/*.md"
+          ],
+          file <- Path.wildcard(Path.join(root, glob)),
+          do: file
 
     for file <- files,
         block <- file |> File.read!() |> String.split(~r/^### Requirement:/m) |> Enum.drop(1),
