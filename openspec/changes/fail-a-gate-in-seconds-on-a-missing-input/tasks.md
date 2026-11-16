@@ -45,3 +45,8 @@
   - Verified: `gate_preflight_test.exs` 14 tests pass, 1 of them new; `gates_test.exs` and `gates_since_test.exs` pass.
   - Fault-injection: the run's step list reduced to no `npm` directories (`needed/1` returning `[]`), and the `dir in needed` filter bypassed.
   - Caught-by: `testing/FR-1236/S1` "a Playwright dependency with no tracked lock and no node_modules is a gap" (the browser-step prepush) and `testing/FR-1236/S4` "a run with no step that uses the unlocked Playwright package starts without it" in `gate_preflight_test.exs` (each fails).
+
+- [x] 5.5 The browser check accepts the `chromium_headless_shell-<rev>` directory, with the revision of the `chromium-headless-shell` entry of `browsers.json`, and keeps accepting a full `chromium-<rev>`; the gap names the headless shell and `playwright install chromium-headless-shell`. Reported 2026-11-16 for `dev1`: the cache held `chromium_headless_shell-1248` and `ffmpeg-1013`, the host role installs only the headless shell (`deployment/FR-358`), and the preflight stopped every prepush at exit 75 asking for `chromium-1248`. The requirement text names "the browser revision the installed Playwright package needs", so it is not contradicted.
+  - Verified: `gate_preflight_test.exs` 17 tests pass, 2 of them new.
+  - Fault-injection: the headless shell candidate dropped from `candidates/1` in `Gatehouse.Preflight`, so only `chromium-<rev>` is accepted.
+  - Caught-by: `testing/FR-1236/S2` "a cache holding only the headless shell passes" and "a cache with neither browser is a gap naming the headless shell install" in `gate_preflight_test.exs` (each fails).

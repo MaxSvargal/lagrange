@@ -29,6 +29,26 @@ defmodule Lagrange.Loop.GateEnvironmentTest do
     assert %{environment: :unknown, findings: []} = Gate.parse("", 75)
   end
 
+  # testing/FR-1230: a check that a build race crashed before any step is the
+  # machine's, as a step that ended `environment` is.
+  @tag scenario: "testing/FR-1059/S6"
+  test "a check a build race crashed ends build_race, with no finding" do
+    crashed =
+      "** (File.Error) could not write to file " <>
+        ~s("/w/_build/dev/lib/lagrange_workspace/consolidated/Elixir.Enumerable.beam": ) <>
+        "no such file or directory\n"
+
+    assert %{environment: :build_race, findings: [], passed: false} = Gate.parse(crashed, 1)
+
+    named = ~s({"name":"affected","status":"environment","kind":"build race","findings":[]}\n)
+    assert %{environment: :build_race} = Gate.parse(named, 75)
+
+    failed =
+      ~s({"name":"affected","status":"failed","findings":[{"message":"x"}]}\n) <> crashed
+
+    assert %{environment: nil, findings: [%{step: "affected"}]} = Gate.parse(failed, 1)
+  end
+
   @tag scenario: "testing/FR-1059/S6"
   test "a plain failure still reaches the coder as a finding" do
     assert %{environment: nil, findings: [%{step: "gate"}]} = Gate.parse("boom\n", 1)

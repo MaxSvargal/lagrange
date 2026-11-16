@@ -59,6 +59,9 @@ defmodule Ops.TierLanesTest do
     assert LagrangeTestKit.Lanes.held(@root, [peer, plain]) == %{peer => :gateway_wire}
   end
 
+  # guards: the probe check ran every tier's due lanes in a fresh node, a whole-tree graph
+  # built cold; on a loaded host that walk ran for minutes past the test timeout. With the
+  # tier's own lanes only and its probe answering no, no graph is built.
   @tag subject: "testing/FR-936/S3"
   test "testing/FR-936/S3 a probe answering no takes the tier's lanes out and says so", %{
     tmp_dir: dir
@@ -66,13 +69,16 @@ defmodule Ops.TierLanesTest do
     {output, 0} =
       with_docker_answering(dir, 1, """
       IO.inspect(LagrangeTestKit.Lanes.off([:integration_docker]), label: "off")
-      names = for {name, _dir, _args, _env} <- Ops.Lanes.due_tiers(), do: name
+      docker = fn env -> for {:integration_docker, _} = row <- LagrangeTestKit.Lanes.tiers(env), do: row end
+      names = for {name, _dir, _args, _env} <- Ops.Lanes.due_tiers(docker), do: name
       IO.inspect(Enum.filter(names, &(&1 =~ "integration_docker")), label: "docker lanes")
+      IO.inspect(:code.is_loaded(Gatehouse.Tests.Closure) != false, label: "graph built")
       """)
 
     assert output =~ "off: [:integration_docker]"
     assert output =~ "integration_docker: not run"
     assert output =~ "docker lanes: []"
+    assert output =~ "graph built: false"
   end
 
   @tag subject: "testing/FR-936/S3"

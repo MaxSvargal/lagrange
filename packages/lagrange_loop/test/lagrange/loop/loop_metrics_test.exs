@@ -2,6 +2,7 @@ defmodule Lagrange.Loop.LoopMetricsTest do
   # protects: coding-loop/FR-275 metrics prints the loop's autonomy per UTC
   # day, and a manual command counts as an intervention.
   # protects: coding-loop/FR-314 metrics counts refused starts and crashed loops.
+  # protects: coding-loop/FR-484 metrics --by-change gives a row per change.
   use Lagrange.Loop.Case, async: false
 
   alias Lagrange.Loop.{Inbox, Repo, Status}
@@ -54,7 +55,11 @@ defmodule Lagrange.Loop.LoopMetricsTest do
              "oom_killed" => 0,
              "refused" => 0,
              "crashed" => 0,
-             "unattended" => false
+             "unattended" => false,
+             "wait" => nil,
+             "tools_per_message" => nil,
+             "cache_per_task" => nil,
+             "misses" => []
            }
 
     assert total["day"] == "total"
@@ -141,5 +146,106 @@ defmodule Lagrange.Loop.LoopMetricsTest do
 
     assert [%{"refused" => 0, "crashed" => 0}, %{"refused" => 2, "crashed" => 1}, _total] =
              JSON.decode!(json)
+  end
+
+  @tag scenario: "coding-loop/FR-482/S3"
+  test "a day's wait and batching against the targets", %{dir: dir} do
+    root = repo!(dir, %{})
+    today = DateTime.new!(Date.utc_today(), ~T[00:00:01], "Etc/UTC")
+
+    for {wall, wait, calls, messages} <- [{10_000, 6000, 4, 4}, {30_000, 18_000, 6, 4}] do
+      event!(root, "turn", today, %{
+        "role" => "coder",
+        "wall_ms" => wall,
+        "tool_wait_ms" => wait,
+        "tool_calls" => calls,
+        "tool_messages" => messages
+      })
+    end
+
+    # An older turn holds neither figure: it is left out, not read as zero.
+    event!(root, "turn", today, %{"role" => "coder", "wall_ms" => 50_000, "tool_calls" => 9})
+    for read <- [100_000, 300_000], do: event!(root, "closed", today, %{"cache_read" => read})
+    LagrangeTestKit.Shell.capture()
+
+    File.cd!(root, fn -> Mix.Tasks.Lagrange.Loop.run(["metrics", "--days", "1", "--json"]) end)
+    assert [json] = said()
+    assert [day, total] = JSON.decode!(json)
+
+    for row <- [day, total] do
+      assert {row["wait"], row["tools_per_message"], row["cache_per_task"]} ==
+               {60.0, 1.25, 200_000}
+
+      assert row["misses"] == ["wait", "tools/msg"]
+    end
+
+    File.cd!(root, fn -> Mix.Tasks.Lagrange.Loop.run(["metrics", "--days", "1"]) end)
+
+    assert [line] =
+             Enum.filter(said(), &String.starts_with?(&1, Date.to_iso8601(Date.utc_today())))
+
+    assert line =~ "wait 60.0%!  tools/msg 1.25!  cache/task 200000"
+  end
+
+  @tag scenario: "coding-loop/FR-484/S2"
+  test "a row per change", %{dir: dir} do
+    root = repo!(dir, %{})
+    today = DateTime.new!(Date.utc_today(), ~T[00:00:01], "Etc/UTC")
+
+    turn = fn change, calls, messages, polls ->
+      e =
+        Ash.create!(
+          Event,
+          %{
+            repo_root: root,
+            change: change,
+            kind: "turn",
+            data: %{
+              "role" => "coder",
+              "tool_calls" => calls,
+              "tool_messages" => messages,
+              "refused_waits" => 0,
+              "polls" => polls
+            }
+          },
+          action: :record
+        )
+
+      Repo.query!("update events set inserted_at = $1 where seq = $2", [today, e.seq])
+    end
+
+    turn.("a", 4, 3, 0)
+    turn.("a", 2, 1, 0)
+    turn.("b", 4, 4, 2)
+    LagrangeTestKit.Shell.capture()
+
+    File.cd!(root, fn ->
+      Mix.Tasks.Lagrange.Loop.run(["metrics", "--by-change", "--days", "1", "--json"])
+    end)
+
+    assert [json] = said()
+    assert [a, b] = JSON.decode!(json)
+
+    assert {a["change"], a["turns"], a["tools_per_message"], a["polls"], a["misses"]} ==
+             {"a", 2, 1.5, 0, []}
+
+    assert {b["change"], b["tools_per_message"], b["polls"]} == {"b", 1.0, 2}
+    assert b["misses"] == ["tools/msg", "polls"]
+
+    File.cd!(root, fn ->
+      Mix.Tasks.Lagrange.Loop.run(["metrics", "--by-change", "--days", "1"])
+    end)
+
+    assert [line_a, line_b] = Enum.sort(said())
+    assert line_a =~ "tools/msg 1.5  "
+    assert line_b =~ "tools/msg 1.0!"
+    assert line_b =~ "polls 2!"
+  end
+
+  test "a day with no turn figures prints n/a and gives null", %{dir: dir} do
+    root = repo!(dir, %{})
+    assert [day, _total] = Status.health_metrics(root, 1, ~U[2026-11-10 12:00:00Z])
+    assert {day["wait"], day["tools_per_message"], day["cache_per_task"]} == {nil, nil, nil}
+    assert day["misses"] == []
   end
 end

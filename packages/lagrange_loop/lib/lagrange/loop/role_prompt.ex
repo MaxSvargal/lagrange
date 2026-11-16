@@ -16,7 +16,9 @@ defmodule Lagrange.Loop.RolePrompt do
         "and any git command you run names the worktree with one `-C` and its absolute path: " <>
         "`git -C WORKTREE ...`.",
       "At the soft share, reach a stable point and end the turn with a partial closing note.",
-      "End each task's turn with the closing note's JSON."
+      "Run `mix format` and `mix gatehouse.affected --since HEAD` in the foreground, fix what fails, " <>
+        "then end each task's turn with the closing note's JSON: the runner's check after the turn is " <>
+        "the task's proof, and its findings come back as your next prompt."
     ],
     planner: [
       "The runner commits the change's planning files; make no commit of your own.",
@@ -29,17 +31,23 @@ defmodule Lagrange.Loop.RolePrompt do
   @escalation "A question the files cannot answer goes into the closing note, never to a person directly."
 
   @tools %{
-    coder: "Read,Edit,Write,Bash,Grep,Glob,Skill,Monitor,TaskStop",
+    coder: "Read,Edit,Write,Bash,Grep,Glob,Skill,TaskStop",
     planner: nil,
     reviewer: "Read,Grep,Glob"
   }
 
-  @doc "The agent CLI's `--tools` list of a role, or nil when the role takes every tool."
-  @spec tools(atom()) :: String.t() | nil
-  def tools(role), do: Map.fetch!(@tools, role)
+  @doc """
+  The agent CLI's `--tools` list of a role, or nil when the role takes
+  every tool. The coder gets Monitor only under `turn_waits: :allow`
+  (`coding-loop/FR-481`).
+  """
+  @spec tools(atom(), :deny | :allow) :: String.t() | nil
+  def tools(role, turn_waits \\ :deny)
+  def tools(:coder, :allow), do: String.replace(@tools.coder, ",TaskStop", ",Monitor,TaskStop")
+  def tools(role, _turn_waits), do: Map.fetch!(@tools, role)
 
-  defp tools_line(role) do
-    case tools(role) do
+  defp tools_line(role, turn_waits) do
+    case tools(role, turn_waits) do
       nil -> "every tool the product's project settings allow"
       list -> String.replace(list, ",", ", ")
     end
@@ -56,6 +64,7 @@ defmodule Lagrange.Loop.RolePrompt do
             left: nil,
             turns: nil,
             worktree: nil,
+            turn_waits: :deny,
             data: []
 
   @type t :: %__MODULE__{}
@@ -75,7 +84,7 @@ defmodule Lagrange.Loop.RolePrompt do
       Enum.map(Map.fetch!(@stop, p.role), &{:stop, "Stop: " <> stop(&1, p)}) ++
       [
         {:escalation, "Escalation: " <> @escalation},
-        {:tools, "Tools: " <> tools_line(p.role)},
+        {:tools, "Tools: " <> tools_line(p.role, p.turn_waits)},
         {:protocol, @protocol}
       ]
   end

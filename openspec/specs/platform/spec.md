@@ -21,8 +21,8 @@ define. What the kernel needs from the platform SHALL come from the
 check and the audit change that `OperatorAccess` injects, the repo
 `PlatformRepo` sets, and the tenant source `Scope` reads a tenant through.
 
-A scope SHALL be built only for an active tenant, as before; which tenant
-is active SHALL be the tenant source's answer.
+A scope that can write SHALL be built only for an active tenant, as before;
+a read-only scope SHALL follow `platform/FR-246`. Which tenant is active SHALL be the tenant source's answer.
 
 #### Scenario: the package names nothing outside itself {#platform/FR-004/S1}
 - **WHEN** every `Axonn.*` module name in the package's source is collected
@@ -34,7 +34,7 @@ is active SHALL be the tenant source's answer.
 - **AND** its global changes include the configured audit change on create, update and destroy
 
 #### Scenario: an inactive tenant gets no scope {#platform/FR-004/S3}
-- **WHEN** `Lagrange.Scope.for_tenant/2` is called for a suspended tenant
+- **WHEN** `Lagrange.Scope.for_tenant/2` is called for a suspended tenant without `access: :read`
 - **THEN** it returns `{:error, :tenant_suspended}`
 - **AND** for an active tenant it returns a scope whose `tenant_id/1` is that tenant's id
 
@@ -2482,3 +2482,48 @@ transaction. A read with no tenant SHALL set none.
 #### Scenario: the tenant ends with the read {#platform/FR-249/S6}
 - **WHEN** the read of S1 returns and the same process then reads `current_setting('lagrange.tenant', true)` on a fresh checkout outside a transaction
 - **THEN** it reads NULL or an empty string
+
+### Requirement: `platform/FR-246` - a suspended tenant gets a read-only scope on request
+
+`Lagrange.Scope.for_tenant/2`, and the constructors that call it, SHALL
+take an `access:` option, `:write` by default. With `access: :read` they
+SHALL return `{:ok, scope}` for an active or a suspended tenant, and the
+scope SHALL say it is read-only. A provisioning or offboarding tenant
+SHALL get the same error as without the option.
+
+A create, update or destroy action run under a read-only scope SHALL be
+refused before it touches a row, with an error that names the tenant and
+its state, so a product can tell its person why. A read action under it
+SHALL return the tenant's rows as under a write scope.
+
+#### Scenario: a suspended tenant reads through a read-only scope {#platform/FR-246/S1}
+- **GIVEN** a tenant with one row of a tenant-scoped resource, then suspended
+- **WHEN** `Lagrange.Scope.for_tenant(tenant_id, access: :read)` is called and the resource is read with that scope
+- **THEN** the call returns `{:ok, scope}` whose `tenant_id/1` is the tenant's id
+- **AND** the read returns that row
+
+#### Scenario: a write under a read-only scope is refused {#platform/FR-246/S2}
+- **GIVEN** the read-only scope of S1
+- **WHEN** a create and an update of the resource run with that scope
+- **THEN** both are refused with an error naming the tenant and `:suspended`
+- **AND** the table holds the same rows as before
+
+#### Scenario: the option opens no other state {#platform/FR-246/S3}
+- **WHEN** `Lagrange.Scope.for_tenant/2` is called with `access: :read` for an offboarding tenant, and without it for a suspended tenant
+- **THEN** the first returns `{:error, :tenant_offboarding}` and the second `{:error, :tenant_suspended}`
+
+### Requirement: `platform/FR-270` - a fetching step of `mix lagrange.upgrade` ends at a deadline and says what hung
+
+`mix lagrange.upgrade` SHALL run its `deps.update` and `deps.get` steps under a deadline, default 600 seconds, set by `--step-timeout SECONDS` (0 disables), kill the step's whole process tree when it is reached, and report the step as failed with the step's name, the deadline and `git or network`; the task's restore after a failed step SHALL still run. A step's git and Hex fetches SHALL never wait on a credential prompt. See design D3.
+
+#### Scenario: a stalled fetch ends at the deadline {#platform/FR-270/S1}
+- **WHEN** `deps.update` produces no exit within `--step-timeout`
+- **THEN** the step is failed, its output names `deps.update`, the deadline and `git or network`, no process of the step remains, and `mix.exs`, `mix.lock` and `deps/lagrange` are restored
+
+#### Scenario: a zero timeout waits as before {#platform/FR-270/S2}
+- **WHEN** `--step-timeout 0` is given and a step takes longer than the default
+- **THEN** the step runs to its own exit
+
+#### Scenario: a missing credential fails at once {#platform/FR-270/S3}
+- **WHEN** a fetch reaches a remote that asks for a username
+- **THEN** the step fails with git's error and does not wait

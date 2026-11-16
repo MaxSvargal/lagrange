@@ -26,4 +26,11 @@ defmodule Lagrange.Engine.StageLeasesTest do
     assert :ok = StageLeases.tick_now(keeper)
     assert Process.alive?(keeper)
   end
+
+  # guards: a node-global process that reaches the repo on a timer reads outside every
+  # test's sandbox (an OwnershipError per tick); in a suite the node's keeper never ticks alone
+  @tag subject: "Lagrange.Engine.StageLeases/suite-keeper-renews-only-when-asked"
+  test "in a suite the node's keeper renews only when asked" do
+    assert Lagrange.Engine.StageRunner.config(:renew_ms) == :infinity
+  end
 end

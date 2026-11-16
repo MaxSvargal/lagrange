@@ -2,7 +2,7 @@ schema: lagrange
 created: 2026-11-13
 status: approved
 level: process
-depends_on: [speed-up-the-dev-loop, slim-the-docker-tier, schedule-gate-work-by-measured-cost, give-the-main-proof-priority-on-a-loop-host]
+depends_on: [speed-up-the-dev-loop, slim-the-docker-tier, schedule-gate-work-by-measured-cost]
 blast_radius: coupled
 autonomy: attended
 stream: gates
