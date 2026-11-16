@@ -128,12 +128,13 @@ defmodule LagrangeHost.LoopHostCheckoutsTest do
       assets = Path.join(clone(dir, "dev1"), "assets")
       assert ["npm ci in " <> ^assets] = calls(dir, "npm ci"), out
       assert [line] = calls(dir, "npx playwright install")
-      assert line == "npx playwright install chromium-headless-shell in #{assets}"
+      assert line == "npx playwright install chromium chromium-headless-shell in #{assets}"
 
-      browser =
-        Path.join(home(dir, "dev1"), ".cache/ms-playwright/chromium_headless_shell-1248")
-
-      assert File.dir?(browser), out
+      # SCR-002: the full chromium too, the directory a product's preflight at an older gatehouse pin asks for.
+      for name <- ["chromium_headless_shell-1248", "chromium-1248"] do
+        browser = Path.join(home(dir, "dev1"), ".cache/ms-playwright/#{name}")
+        assert File.regular?(Path.join(browser, "INSTALLATION_COMPLETE")), "#{name}\n#{out}"
+      end
 
       assert Enum.any?(
                File.ls!(Path.join(home(dir, "dev1"), ".local/state/lagrange")),
@@ -253,6 +254,50 @@ defmodule LagrangeHost.LoopHostCheckoutsTest do
       File.rm_rf!(Path.join(seat, "assets/node_modules"))
       assert {out, 0} = run.()
       assert out =~ "changed: npm", out
+    end
+
+    # guards: a pinned browser pruned from the cache while the version stamp still names it (2026-11-16, dev1: the
+    # cache held only chromium_headless_shell-1248 and every RESHER prepush stopped at exit 75 asking for chromium-1248).
+    @tag scenario: "deployment/FR-358/S2"
+    @tag subject: "LagrangeHost/browser-tier-reinstalls-a-pruned-browser"
+    test "S2: a pinned browser gone from the cache is installed again, an incomplete install is named and leaves no stamp",
+         %{tmp_dir: dir} do
+      with_assets(dir)
+      {_, 0} = converge(dir, @accounts, repos: @assets_rows)
+      assets = Path.join(clone(dir, "dev1"), "assets")
+      cache = Path.join(home(dir, "dev1"), ".cache/ms-playwright")
+      state = Path.join(home(dir, "dev1"), ".local/state/lagrange")
+
+      run = fn env ->
+        System.cmd(
+          Path.join(dir, "bin/lagrange-browser"),
+          [assets, state, "demo", home(dir, "dev1")],
+          env:
+            [
+              {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")},
+              {"STUB_LOG", Path.join(dir, "log")},
+              {"STUB_LDD_MISSING", Path.join(dir, "none")}
+            ] ++ env,
+          stderr_to_stdout: true
+        )
+      end
+
+      assert {out, 0} = run.([])
+      refute out =~ "changed:", out
+
+      File.rm_rf!(Path.join(cache, "chromium-1248"))
+      assert {out, 0} = run.([])
+      assert out =~ "changed: browser", out
+      assert File.regular?(Path.join(cache, "chromium-1248/INSTALLATION_COMPLETE")), out
+      assert length(calls(dir, "npx playwright install")) == 2
+
+      File.rm!(Path.join(cache, "chromium-1248/INSTALLATION_COMPLETE"))
+      File.rm!(Path.join(state, "browser_pw.demo"))
+      partial = Path.join(dir, "partial")
+      File.write!(partial, "")
+      assert {out, 1} = run.([{"STUB_NPX_PARTIAL", partial}])
+      assert out =~ "failed: playwright install in #{assets} left #{cache}/chromium-1248", out
+      refute File.exists?(Path.join(state, "browser_pw.demo"))
     end
   end
 
