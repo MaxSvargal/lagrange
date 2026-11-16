@@ -1,6 +1,6 @@
 # SCR-002: a loop lib change outside the accounting files stales every rehearsal record
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; key a rehearsal record on the tree of the accounting files `coding-loop/FR-246` already names (`runner.ex`, `prompt.ex`, `status.ex`, `agent/`), not on the whole `packages/lagrange_loop/lib` tree.
 
@@ -87,8 +87,8 @@ Capabilities affected: coding-loop
 ## Downstream regeneration required
 
 - [ ] contract.yaml (`proposed/contract.yaml`, the new scenario)
-- [ ] specs/coding-loop/spec.md (`coding-loop/FR-246` MODIFIED, `FR-351` and `FR-389` wording)
-- [ ] tasks.md (a task for the key in `ops/lib/loop_rehearsal.ex` `tree/1` and `Lagrange.Loop.Rehearsal`, and the one-time restale)
+- [x] specs/coding-loop/spec.md (`coding-loop/FR-246` MODIFIED, `FR-351` and `FR-389` wording)
+- [x] tasks.md (a task for the key in `ops/lib/loop_rehearsal.ex` `tree/1` and `Lagrange.Loop.Rehearsal`, and the one-time restale)
 - [ ] tests for `coding-loop/FR-246/S2` and the new scenario
 
 ESTIMATE, not measured: about 39% fewer stale-record events, so about as
@@ -110,6 +110,6 @@ prepush runs from a failed derive turn.
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (owner)
+Date: 2026-11-16
+Rationale: accepted as recommended; a rehearsal record is keyed on the tree of the accounting files coding-loop/FR-246 names, not on the whole packages/lagrange_loop/lib tree.
