@@ -1,6 +1,6 @@
 # SCR-001: coding-loop/FR-366 promises the steward "its own key", and D3 and the role give it none
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; reword the requirement to "no key to any production host", which is what design D3 and the role already do.
 
@@ -82,6 +82,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (owner)
+Date: 2026-11-16
+Rationale: the role already sets generate_ssh_key: false and D3 gives the steward no production key; FR-366 is reworded to say no key to any production host. Behaviour does not change.
