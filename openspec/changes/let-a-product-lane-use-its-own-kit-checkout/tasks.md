@@ -40,10 +40,14 @@
   Caught-by: packages/lagrange_gen/test/mix/tasks/lagrange_upgrade_root_pin_test.exs -- "platform/FR-271/S5 the pin command reads and bumps the new form"
 - [ ] 3.4 Document the root pin form, the kit file and `--kit` in `README.md` (the pin section) and in `mix help lagrange.upgrade` and `mix help gatehouse.lane.new`. Verify `mix gatehouse.openspec.check` and the README's example compile in the S1 fixture.
   {no-behavior: documentation; no logic}
-- [x] 3.5 Write `platform/FR-271/S5/with-a-kit-set` first in `packages/lagrange_gen/test/mix/tasks/lagrange_upgrade_root_pin_test.exs`: S5's product bumped with `LAGRANGE_PATH` naming the framework clone; red before the change, where the fetching steps inherit the variable, so `lagrange_source/1` hands Mix the path dependency, `mix.exs` moves to B and `mix.lock` stays at A. Then run `mix lagrange.upgrade`'s fetching steps (`deps.update`, `deps.get`, `restore`) with `LAGRANGE_PATH` unset, the redirect still fetching from the checkout, by design D1. Verify it, S5 and the existing `lagrange_upgrade_*_test.exs`.
+- [x] 3.5 Write `platform/FR-271/S5/with-a-kit-set` first in `packages/lagrange_gen/test/mix/tasks/lagrange_upgrade_root_pin_test.exs`: S5's product bumped with `LAGRANGE_PATH` naming the framework clone; red before the change, where the fetching steps inherit the variable, so `lagrange_source/1` hands Mix the path dependency, `mix.exs` moves to B and `mix.lock` stays at A. Then run `mix lagrange.upgrade`'s fetching steps (`deps.update`, `deps.get`, `restore`) with `LAGRANGE_PATH` unset, the redirect still fetching from the checkout, by design D9. Verify it, S5 and the existing `lagrange_upgrade_*_test.exs`.
   Verified: `mix test test/mix/tasks/` in `packages/lagrange_gen`, 63 passed; the new test red before the change with the lock at A. Found while writing 3.4: FR-271 has the pin command move the ref inside the form, and S5 runs with the variable unset, so no scenario held the case a lane with a kit file meets.
   Fault-injection: packages/lagrange_gen/lib/mix/tasks/lagrange.upgrade.ex -- the fetching steps inherited `LAGRANGE_PATH`, as on `main`
   Caught-by: packages/lagrange_gen/test/mix/tasks/lagrange_upgrade_root_pin_test.exs -- "with LAGRANGE_PATH set the bump still moves the lock's git pin"
+- [x] 3.6 Write `Mix.Tasks.Gatehouse.Install/names-the-elixir-plugin-hook` first in `packages/gatehouse/test/mix/tasks/gatehouse_install_test.exs`: settings that enable `elixir@elixir` keep it enabled and the install report holds one notice naming it and its pre-commit hook; a plain install names no `elixir@` plugin. Then add the notice in `Mix.Tasks.Gatehouse.Install`'s plugin step, by design D8.
+  Verified: `mix test test/mix/tasks/gatehouse_install_test.exs --exclude scratch_project` in `packages/gatehouse`, 12 passed.
+  Fault-injection: packages/gatehouse/lib/mix/tasks/gatehouse.install.ex -- the plugin step no longer called `name_overlapping_plugins/1`
+  Caught-by: packages/gatehouse/test/mix/tasks/gatehouse_install_test.exs -- "an enabled elixir plugin is named in the report and stays enabled"
 
 ## 4. Gates
 

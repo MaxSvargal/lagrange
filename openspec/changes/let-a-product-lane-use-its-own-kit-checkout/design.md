@@ -153,6 +153,25 @@ Item 5 (D6) and the kit file (D5) touch only the plugin and land first,
 because they also stop a kit commit from a product session being graded
 in the product. D4 next, then D1 to D3, which need a product fixture.
 
+### D8. The install report names the elixir plugin's hook
+
+`mix gatehouse.install` leaves an enabled `elixir@` plugin enabled and adds
+one notice to its report: the plugin's own pre-commit hook runs on each git
+commit beside the `gatehouse-openspec` gate, and the owner sets it to false
+in `.claude/settings.json` if the two overlap. Alternatives: disable it
+(rejected: a person's choice per product, and the plugin also carries
+skills the product may use).
+
+### D9. Fetching steps of the pin command run with `LAGRANGE_PATH` unset
+
+`mix lagrange.upgrade` runs `deps.update`, `deps.get` and the restore with
+`LAGRANGE_PATH` removed from the child environment, so `lagrange_source/1`
+returns the git pin and `mix.lock` records the new ref; the redirect still
+fetches from the checkout. Found while documenting D1: with the variable
+set, as in a lane with a kit file, the bump moved `mix.exs` and left the
+lock at the old ref. Alternatives: refuse the bump while the variable is
+set (rejected: a lane with a kit file is the case this change serves).
+
 ## Reuse record
 
 - `Gatehouse.OpenSpec.LaneNew.clone_in/2`
@@ -210,10 +229,6 @@ creation or writes the file by hand.
 
 ## Open Questions
 
-- Should `mix gatehouse.install` disable the `elixir` plugin's pre-commit
-  hook in a product's `.claude/settings.json`? Not needed by these specs;
-  a person's choice per product. Recommendation: name it in the install
-  report only.
-- Should a `WorktreeCreate` hook copy `deps` and `_build` at creation, so
-  no link exists to replace? Not needed by these specs. Recommendation:
-  not now; D4 covers every link whatever made it.
+None. Disabling the elixir plugin's hook was decided as D8 (name it, do
+not disable it). A `WorktreeCreate` hook that copies `deps` and `_build`
+at creation is not added now; D4 covers every link whatever made it.
