@@ -1,23 +1,23 @@
 ## Context
 
 See proposal.md, Why. Today a stalled code loop ends in the runner's
-`stall/4` (`runner.ex:1688-1699`): it records a `verdict` event with
+`stall/4` (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1706-1721`): it records a `verdict` event with
 `task`, `verdict: "stalled"` and `reason`, keeps the branch (`keep/3`,
-`runner.ex:1713`), stores the reason as the task run's `ask` and ends the
-loop `stalled`. The watch's `ran/2` (`watch.ex:625-661`) puts every change
-with a non-orphaned loop into `ran`, `ended/3` (`watch.ex:663-684`) maps
+`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1735-1739`), stores the reason as the task run's `ask` and ends the
+loop `stalled`. The watch's `ran/2` (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:725-789`) puts every change
+with a non-orphaned loop into `ran`, `ended/3` (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:806-827`) maps
 the newest `failed` or `stalled` loop to `{run, outcome, at}`, and
-`decide/2` turns that into the final wait line (`watch.ex:223-229`). The
+`decide/2` turns that into the final wait line (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:439-444`). The
 loop resource records the base ref and the start commit (`base`, `commit`,
-`store/loop.ex:59,68`).
+`packages/lagrange_loop/lib/lagrange/loop/store/loop.ex:59,68`).
 
 The closest existing rule is `Lagrange.Loop.Refusals`
 (`coding-loop/FR-312`): it keys a refused loop by change, kind, the tree
 of `openspec/changes/<change>/` at the loop's commit and the shape of its
 reasons, holds it while the tree is the same and a backoff runs, and
-alerts once on a repeat (`refusals.ex:1-151`). The orphan rule resumes a
-change from its newest branch (`resume_from/4`, `watch.ex:686-694`) and
-asks a person past its limit (`exhausted/4`, `watch.ex:699-742`).
+alerts once on a repeat (`packages/lagrange_loop/lib/lagrange/loop/refusals.ex:1-144`). The orphan rule resumes a
+change from its newest branch (`resume_from/4`, `packages/lagrange_loop/lib/lagrange/loop/watch.ex:829-837`) and
+asks a person past its limit (`exhausted/4`, `packages/lagrange_loop/lib/lagrange/loop/watch.ex:842-887`).
 
 Evidence, observed on the dev1 watch on 2026-11-16 (orchestrator report,
 not a timed measurement): 26 changes held as "ended stalled ... does not
@@ -73,7 +73,7 @@ changing what the runner calls a stall; retrying `failed`, `refused` or
   the repository once per tick and returns, by change, a head with `:loop`,
   `:task`, `:finding`, `:base`, `:count`, `:case` (`:moved`, `:cooling`,
   `:unmoved` or `:final`) and `:reason`, as `Refusals.held/3` does
-  (`refusals.ex:42`). `ran/2` takes a change out of `ran` and into
+  (`packages/lagrange_loop/lib/lagrange/loop/refusals.ex:42`). `ran/2` takes a change out of `ran` and into
   `resume` when its head's case is `:moved`; every other case keeps it in
   `ran` and its reason replaces the `ended` text. The decision itself is a
   pure function over the head, the head commit, the two git answers, `now`
@@ -87,7 +87,7 @@ changing what the runner calls a stall; retrying `failed`, `refused` or
 - **D5. The retry goes through `decide/2` like any start.** A `:moved`
   change is an ordinary ready change: pause, claims, refusals, priority,
   stream cost, the follow-up backlog, room, exclusives and locks apply in
-  their usual order (`watch.ex:231-273`). The start event's `data` gets
+  their usual order (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:253-295`). The start event's `data` gets
   `retry_of` (the stalled loop's id) and `retry` (its number), which the
   next count reads. *Alternative:* a separate retry queue ahead of new
   starts. Rejected: a retry is not more urgent than the work behind it,
@@ -96,7 +96,7 @@ changing what the runner calls a stall; retrying `failed`, `refused` or
 - **D6. The count is a run of identical stalls.** Walking a change's code
   loops newest first, refused and orphaned ones skipped, `Stalls` counts
   the loops that ended `stalled` on the newest stall's task with the same
-  finding shape (`Spend.shape/1`, `spend.ex:59`, the shape asks fold by)
+  finding shape (`Spend.shape/1`, `packages/lagrange_loop/lib/lagrange/loop/spend.ex:59`, the shape asks fold by)
   and stops at the first other loop. A stall on another task or with
   another shape means the change progressed and starts a new count. The
   case is `:final` when the count exceeds `stall_retries`. A change that
@@ -108,14 +108,14 @@ changing what the runner calls a stall; retrying `failed`, `refused` or
   Rejected: unbounded.
 
 - **D7. The final ask is the orphan ask's shape.** `Stalls.alert/3` opens,
-  through `Inbox.alert/3` (`inbox.ex:48`, which runs `on_wait` once per
+  through `Inbox.alert/3` (`packages/lagrange_loop/lib/lagrange/loop/inbox.ex:48`, which runs `on_wait` once per
   key), an item of kind `stalled`, addressed to the person, keyed
   `stalled:CHANGE:LOOP` with LOOP the newest stalled loop, whose reason
   names the change, the task, "stalled C times, R of R retries used", the
   finding's first line and `mix lagrange.loop run CHANGE --from RUN`, and
   whose evidence is `mix lagrange.loop log RUN`; then it closes the other
   `stalled:` items (`Inbox.close/3`), as `exhausted/4` does for
-  `orphaned:` (`watch.ex:741`). A change that left approved, or that a new
+  `orphaned:` (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:886`). A change that left approved, or that a new
   loop runs, has no final head, so its item closes on the next tick.
   *Alternative:* address the orchestrator first. Rejected by the brief: a
   repeated stall after retries is a judgement on the change.
@@ -123,7 +123,7 @@ changing what the runner calls a stall; retrying `failed`, `refused` or
 - **D8. The finding enters the first turn as a prompt section.** The
   watch passes `stalled: %{change => %{loop, task, finding, base, head}}`
   to the launch next to `resume:`; the runner hands it to the first
-  `Prompt.first/1` (`prompt.ex:146`) of that task only, as a section
+  `Prompt.first/1` (`packages/lagrange_loop/lib/lagrange/loop/prompt.ex:146`) of that task only, as a section
   "Earlier stall" after the task body: the loop's short id, the task, the
   finding text as recorded and "base moved from SHORT to SHORT". *Alternative:*
   write it into the change's handoff file. Rejected: the handoff belongs to
@@ -131,12 +131,12 @@ changing what the runner calls a stall; retrying `failed`, `refused` or
 
 - **D9. The wait lines come from the head.** `Stalls` builds the three
   texts of `coding-loop/FR-479`; `decide/2` uses them for the change's own
-  line in place of `watch.ex:228`, and `blocker/4` (`watch.ex:372-374`)
+  line in place of `packages/lagrange_loop/lib/lagrange/loop/watch.ex:441-442`, and `blocker/4` (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:468-470`)
   uses them for a dependant's blocker in place of "whose loop X ended
   stalled". `failed` loops keep the current text.
 
 - **D10. The git reads move to `Git`.** `Refusals.tree/3`
-  (`refusals.ex:145-151`) and `Git.ancestor?/3` (`git.ex:172`) become
+  (`packages/lagrange_loop/lib/lagrange/loop/git.ex:178-185`) and `Git.ancestor?/3` (`packages/lagrange_loop/lib/lagrange/loop/git.ex:174`) become
   public `Git.tree/3` and `Git.ancestor?/3`, used by both modules, with no
   behaviour change for refusals.
 
@@ -160,13 +160,13 @@ changing what the runner calls a stall; retrying `failed`, `refused` or
   `lagrange-loop-<id8>` of the new loop, `RestartForceExitStatus=75`,
   the slice of `Limits.slice/0` (`lagrange-runs.slice`), and the loop
   unit's `EnvironmentFile` and passed environment. Only that shape counts
-  as live for the watch's orphan and unit rules (`watch.ex` `@unit`); a
+  as live for the watch's orphan and unit rules (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:712` `@unit`); a
   `lagrange-loop-op-*` unit a person starts by hand is not counted, so the
   retry must not use one.
 
 - **D14. A change with a parked ask is never retried.** When a run of the
   change is `waiting` (`Inbox.waiting/1`), `Runner.hold_parked`
-  (`runner.ex:358`) holds the change at the start of the new loop and the
+  (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:359-386`) holds the change at the start of the new loop and the
   loop ends `waiting` at once. `Stalls.held/4` reads the waiting runs and
   gives such a change the case `:unmoved` with the reason "a run of it
   waits on an answer", whether or not the base moved, until the ask is
@@ -178,19 +178,19 @@ The rule is enforced in the watch's tick: `Stalls.held/4` feeds `ran/2`
 and `decide/2`, so a stalled change can start only through the ordinary
 start path. The scenarios of `coding-loop/FR-476` to `coding-loop/FR-479`
 grade it; the config keys are checked at load by `Config.health!/1`
-(`config.ex:250-262`).
+(`packages/lagrange_loop/lib/lagrange/loop/config.ex:261-274`).
 
 ## Reuse record
 
-- `Lagrange.Loop.Refusals` (`refusals.ex`): adopted as the model (head per
+- `Lagrange.Loop.Refusals` (`packages/lagrange_loop/lib/lagrange/loop/refusals.ex`): adopted as the model (head per
   change, `held`/`alert` pair, tree key); not extended, see D4.
-- `Lagrange.Loop.Watch.resume_from/4` (`watch.ex:686`): adopted for the
+- `Lagrange.Loop.Watch.resume_from/4` (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:829`): adopted for the
   branch to start from.
-- `Lagrange.Loop.Watch.exhausted/4` (`watch.ex:699`): adopted as the shape
+- `Lagrange.Loop.Watch.exhausted/4` (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:842`): adopted as the shape
   of the person item and its closing.
-- `Lagrange.Loop.Inbox.alert/3`, `Inbox.close/3` (`inbox.ex:48,83`):
+- `Lagrange.Loop.Inbox.alert/3`, `Inbox.close/3` (`packages/lagrange_loop/lib/lagrange/loop/inbox.ex:48,83`):
   adopted, the existing ask path.
-- `Lagrange.Loop.Spend.shape/1` (`spend.ex:59`): adopted for "the same
+- `Lagrange.Loop.Spend.shape/1` (`packages/lagrange_loop/lib/lagrange/loop/spend.ex:59`): adopted for "the same
   finding".
 - `Lagrange.Loop.Git` `ancestor?/3`, `Refusals.tree/3`: adopted, made
   public (D10).
