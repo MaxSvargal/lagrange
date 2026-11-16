@@ -17,15 +17,14 @@ defmodule Gatehouse.HeavyQueueFixture do
     File.write!(Path.join(dir, ".git/info/exclude"), "*\n")
     File.write!(Path.join(dir, ".gatehouse.exs"), "[heavy_run: [docker_free_floor: 0]]\n")
 
-    # No host bound, set to 0 rather than unset: a runner in a systemd user
-    # unit takes only the names its caller sets, every other from the user
-    # manager's environment, where a host's converge puts its bound.
+    # No host bound: unset, so a runner in a systemd user unit drops the
+    # bound a host's converge puts in the user manager's environment.
     env = [
       {"GATEHOUSE_HEAVY_PORT", Integer.to_string(port)},
       {"XDG_STATE_HOME", dir},
       {"GATEHOUSE_HEAVY_RUN", nil},
       {"GATEHOUSE_HEAVY_RUNS", Integer.to_string(runs)},
-      {"GATEHOUSE_HOST_HEAVY_RUNS", "0"}
+      {"GATEHOUSE_HOST_HEAVY_RUNS", nil}
     ]
 
     context = %{
@@ -43,13 +42,17 @@ defmodule Gatehouse.HeavyQueueFixture do
   The queue's runners start as user units of a user manager whose own
   environment adds `manager_env`, as `environment.d` does on a host: a
   `systemd-run` first on the enqueuer's PATH starts each runner detached,
-  its log where the unit's would go, with the caller's environment plus
-  `manager_env`.
+  its log where the unit's would go, with the caller's environment and each
+  name of `manager_env` the caller does not set, as `--setenv` names win.
   """
   def user_manager(context, manager_env) do
     bin = Path.join(context.dir, "manager-bin")
     File.mkdir_p!(bin)
-    exports = Enum.map_join(manager_env, "", fn {name, value} -> "export #{name}=#{value}\n" end)
+
+    exports =
+      Enum.map_join(manager_env, "", fn {name, value} ->
+        ": \"${#{name}=#{value}}\"; export #{name}\n"
+      end)
 
     File.write!(Path.join(bin, "systemd-run"), """
     #!/bin/sh
