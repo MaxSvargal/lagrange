@@ -229,6 +229,11 @@ defmodule Gatehouse.OpenSpec.Roadmap do
     end
   end
 
+  @doc "The open changes `id` reaches through `graph`'s open dependencies, `id` left out unless a cycle returns to it."
+  @spec reachable(map(), String.t()) :: MapSet.t(String.t())
+  def reachable(graph, id),
+    do: (graph.open[id] || []) |> closure(graph, MapSet.new()) |> MapSet.new()
+
   defp closure([], _graph, seen), do: MapSet.to_list(seen)
 
   defp closure([id | rest], graph, seen) do

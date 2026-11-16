@@ -9,10 +9,12 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Status do
   cites nor names in its proposal is printed as a warning, and `--fix`
   drops it (`verification/FR-1294`). A diff whose added `depends_on` edges take
   the waiting share or the longest chain above its ceiling is a warning, and
-  a failure under `GATEHOUSE_ACTOR=agent` (`verification/FR-1295`).
+  a failure under `GATEHOUSE_ACTOR=agent` (`verification/FR-1295`). So is a module a
+  change uses that another open contract adds, unreached through `depends_on`;
+  `--fix` adds the adder unless it closes a cycle (`verification/FR-1022`).
 
       mix gatehouse.openspec.status
-      mix gatehouse.openspec.status --fix      # applies the renames, draft -> in-progress, drops unbacked edges
+      mix gatehouse.openspec.status --fix      # applies the renames, draft -> in-progress, drops unbacked edges, adds inferred ones
       mix gatehouse.openspec.status --list     # every offender, with its reason
       mix gatehouse.openspec.status --waiting  # open work, then the tasks waiting on the operator
 
@@ -20,7 +22,7 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Status do
   """
   use Mix.Task
 
-  alias Gatehouse.OpenSpec.{DependencyMet, Status, Tree}
+  alias Gatehouse.OpenSpec.{DependencyMet, InferredDependencies, Status, Tree}
 
   @impl Mix.Task
   def run(argv) do
@@ -34,6 +36,7 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Status do
     offenders = Enum.reject(rows, &(&1.verdict == :ok))
     offenders = if opts[:fix], do: Status.fix(root, offenders, settings), else: offenders
     tree = if opts[:fix], do: drop_unbacked(root, settings), else: tree
+    tree = if opts[:fix], do: add_inferred(root, tree, settings), else: tree
 
     for edge <- DependencyMet.unbacked(tree, settings),
         do: Mix.shell().info("warning: " <> Status.unbacked_message(edge))
@@ -41,13 +44,11 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Status do
     actor = Gatehouse.Actor.current()
     base = Gatehouse.Base.ref(root)
 
-    {chain_warnings, chains} =
-      Enum.split_with(Status.chain_findings(tree, actor, base), & &1.advisory)
-
-    for finding <- chain_warnings, do: Mix.shell().info("warning: " <> finding.message)
-
     findings =
-      Status.marker_findings(tree) ++ Status.approval_findings(tree, actor, base) ++ chains
+      Status.marker_findings(tree) ++
+        Status.approval_findings(tree, actor, base) ++
+        warn(Status.chain_findings(tree, actor, base)) ++
+        warn(InferredDependencies.findings(tree, settings, actor))
 
     lines =
       Enum.map(offenders, &"  #{&1.file}  #{Status.reason(&1, settings)}") ++
@@ -81,6 +82,27 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Status do
     Tree.load(root, settings)
   end
 
+  # verification/FR-1022: adds the inferred dependencies and reads the tree again.
+  defp add_inferred(root, tree, settings) do
+    %{added: added, refused: refused} = InferredDependencies.fix(root, tree, settings)
+    for {change, dep} <- added, do: Mix.shell().info("added #{change} -> #{dep}")
+
+    for row <- refused,
+        do:
+          Mix.shell().info(
+            "not added #{row.change} -> #{row.adder}: it would close a dependency cycle"
+          )
+
+    Tree.load(root, settings)
+  end
+
+  # Prints the advisory findings as warnings and returns the blocking ones.
+  defp warn(findings) do
+    {warnings, blocking} = Enum.split_with(findings, & &1.advisory)
+    for finding <- warnings, do: Mix.shell().info("warning: " <> finding.message)
+    blocking
+  end
+
   # verification/FR-1102: the `Gatehouse.Refusal` key of each finding.
   defp fix_key(:missing), do: "status.missing"
   defp fix_key({:unreadable, _why}), do: "status.unreadable"
@@ -90,6 +112,7 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Status do
   defp fix_key("operator marker"), do: "status.operator_marker"
   defp fix_key("change status"), do: "status.agent_approval"
   defp fix_key("dependency chains"), do: "status.chain_ceiling"
+  defp fix_key("inferred dependency"), do: "status.inferred_dependency"
 
   defp print_waiting(rows) do
     Mix.shell().info("open work:")
