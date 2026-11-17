@@ -1,9 +1,9 @@
 # Lines that may still say `axonn` (`testing/FR-309`, `testing/FR-919`): glob<TAB>regex<TAB>reason, and for a row that ends, <TAB>owner<TAB>until. A reason says who reads the name and why it stays.
 # A row only falls: rename the name and delete the row. A `window` row names no variable and has an owner and an `until` date: `old_names_window` fails any row left after its date. Only a `not a read:` row covers `AXONN_` in a package outside `lagrange_hosting` (`deployment/FR-123`).
-packages/lagrange_kernel/test/lagrange/product/wiring_test.exs	axonn|AXONN	asserts an upgraded product names no old variable
-packages/lagrange_gen/test/lagrange_gen/package_split_test.exs	(?i)axonn	asserts the split packages depend on and name no Axonn module
-packages/lagrange_host/test/fixtures/host_plays/single_play.tsv	axonn	records the task names a product alone ran before the host and tenant plays
-packages/lagrange_host/test/release_script_test.exs	(?i)axonn	asserts release.sh names no product but the old serving probe
+packages/lagrange_kernel/test/lagrange/product/wiring_test.exs	axonn|AXONN	not a read: asserts an upgraded product names no old variable
+packages/lagrange_gen/test/lagrange_gen/package_split_test.exs	(?i)axonn	not a read: asserts the split packages depend on and name no Axonn module
+packages/lagrange_host/test/fixtures/host_plays/single_play.tsv	axonn	persisted: the task names a product alone ran before the host and tenant plays
+packages/lagrange_host/test/release_script_test.exs	(?i)axonn	not a read: asserts release.sh names no product but the old serving probe
 ops/test/gates/old_names_test.exs	(?i)axonn	test fixture: what the rule reads
 packages/lagrange_gen/test/promoted/scaffold_generated_app_tests_on_the_kit/fixtures/old_app.json	AXONN_(DB|AI)_\w*|AXONN_SECRET_KEY_BASE|AXONN_PREVIEW_FRAME_ANCESTORS	generated-app contract: deployed apps read these variables
 packages/lagrange_hosting/lib/lagrange/hosting/ai_token.ex	AXONN_(DB|AI)_\w*|AXONN_SECRET_KEY_BASE|AXONN_PREVIEW_FRAME_ANCESTORS	generated-app contract: deployed apps read these variables
@@ -16,10 +16,6 @@ packages/lagrange_kernel/UPGRADING.md	AXONN_(DB|AI)_\w*|AXONN_SECRET_KEY_BASE|AX
 packages/lagrange_model_access/test/mix/tasks/old_names_upgrade_test.exs	AXONN_(DB|AI)_\w*|AXONN_SECRET_KEY_BASE|AXONN_PREVIEW_FRAME_ANCESTORS	generated-app contract: deployed apps read these variables
 packages/*/priv/resource_snapshots/**	(?i)axonn	persisted: snapshots of migrations already run
 packages/*/priv/repo/migrations/**	(?i)axonn	persisted: migrations already run
-packages/lagrange_browser/priv/template-recorder/shoot.mjs	\.axonn/|\.axonn-[\w-]+\.env|refs/axonn|data-axonn-|_axonn-(challenge|join)	persisted: files, refs, stored designs and DNS labels products already hold
-packages/lagrange_canvas/lib/lagrange_canvas/fold.ex	\.axonn/|\.axonn-[\w-]+\.env|refs/axonn|data-axonn-|_axonn-(challenge|join)	persisted: files, refs, stored designs and DNS labels products already hold
-packages/lagrange_canvas/lib/lagrange_canvas/fold/scanner.ex	\.axonn/|\.axonn-[\w-]+\.env|refs/axonn|data-axonn-|_axonn-(challenge|join)	persisted: files, refs, stored designs and DNS labels products already hold
-packages/lagrange_canvas/test/fold_test.exs	\.axonn/|\.axonn-[\w-]+\.env|refs/axonn|data-axonn-|_axonn-(challenge|join)	persisted: files, refs, stored designs and DNS labels products already hold
 packages/lagrange_gen/lib/lagrange_gen/plan.ex	\.axonn/|\.axonn-[\w-]+\.env|refs/axonn|data-axonn-|_axonn-(challenge|join)	persisted: files, refs, stored designs and DNS labels products already hold
 packages/lagrange_gen/test/promoted/scaffold_generated_app_tests_on_the_kit/fixtures/old_app.json	\.axonn/|\.axonn-[\w-]+\.env|refs/axonn|data-axonn-|_axonn-(challenge|join)	persisted: files, refs, stored designs and DNS labels products already hold
 packages/lagrange_hosting/lib/lagrange/hosting/application_env.ex	\.axonn/|\.axonn-[\w-]+\.env|refs/axonn|data-axonn-|_axonn-(challenge|join)	persisted: files, refs, stored designs and DNS labels products already hold
@@ -36,7 +32,6 @@ packages/lagrange_storage/test/lagrange/storage/repository_refs_test.exs	\.axonn
 packages/lagrange_host/priv/ansible/roles/platform/tasks/caddy.yml	_axonn_(passkey|known)|/_axonn/serving	window: old cookies and the serving path read second	port-the-products-to-the-standard-connection	2026-12-31
 packages/lagrange_host/priv/ansible/roles/platform/templates/product-wait-ready.j2	_axonn_(passkey|known)|/_axonn/serving	window: old cookies and the serving path read second	port-the-products-to-the-standard-connection	2026-12-31
 packages/lagrange_host/priv/bin/release.sh	_axonn_(passkey|known)|/_axonn/serving	window: old cookies and the serving path read second	port-the-products-to-the-standard-connection	2026-12-31
-packages/lagrange_hosting/lib/lagrange/hosting/routing/caddy_client.ex	_axonn_(passkey|known)|/_axonn/serving	window: old cookies and the serving path read second	port-the-products-to-the-standard-connection	2026-12-31
 packages/lagrange_kernel/UPGRADING.md	_axonn_(passkey|known)|/_axonn/serving	window: old cookies and the serving path read second	port-the-products-to-the-standard-connection	2026-12-31
 packages/lagrange_kernel/lib/lagrange/passkeys/strategy/plug.ex	_axonn_(passkey|known)|/_axonn/serving	window: old cookies and the serving path read second	port-the-products-to-the-standard-connection	2026-12-31
 packages/lagrange_kernel/test/lagrange/accounts/passkey_test.exs	_axonn_(passkey|known)|/_axonn/serving	window: old cookies and the serving path read second	port-the-products-to-the-standard-connection	2026-12-31
@@ -44,39 +39,25 @@ packages/lagrange_web_kit/lib/lagrange_web/auth/throttle.ex	_axonn_(passkey|know
 packages/lagrange_web_kit/lib/lagrange_web_kit/serving.ex	_axonn_(passkey|known)|/_axonn/serving	window: old cookies and the serving path read second	port-the-products-to-the-standard-connection	2026-12-31
 packages/lagrange_web_kit/test/lagrange_web/auth/throttle_known_test.exs	_axonn_(passkey|known)|/_axonn/serving	window: old cookies and the serving path read second	port-the-products-to-the-standard-connection	2026-12-31
 packages/lagrange_web_kit/test/lagrange_web_kit/serving_test.exs	_axonn_(passkey|known)|/_axonn/serving	window: old cookies and the serving path read second	port-the-products-to-the-standard-connection	2026-12-31
-packages/lagrange_kernel/UPGRADING.md	mcp__axonn__	persisted: stored profiles and events name the old tool, read second
-packages/lagrange_model_access/lib/lagrange/model_access/tool_names.ex	mcp__axonn__	persisted: stored profiles and events name the old tool, read second
-packages/lagrange_model_access/test/lagrange/model_access/api/platform_server_name_test.exs	mcp__axonn__	persisted: stored profiles and events name the old tool, read second
-packages/lagrange_model_access/test/promoted/reach_models_over_api/api_loop_test.exs	mcp__axonn__	persisted: stored profiles and events name the old tool, read second
-packages/lagrange_web_kit/lib/lagrange_web/shell/wording.ex	mcp__axonn__	persisted: stored profiles and events name the old tool, read second
-packages/lagrange_browser/lib/lagrange_browser/egress_proxy.ex	x-axonn-|\baxonn:[a-z-]+	cross-boundary: `x-axonn-*`, `axonn:*` are a product's JavaScript's contract and fall with the web-kit plumbing change
-packages/lagrange_browser/priv/template-recorder/capture.mjs	x-axonn-|\baxonn:[a-z-]+	cross-boundary: `x-axonn-*`, `axonn:*` are a product's JavaScript's contract and fall with the web-kit plumbing change
-packages/lagrange_browser/test/egress_proxy_test.exs	x-axonn-|\baxonn:[a-z-]+	cross-boundary: `x-axonn-*`, `axonn:*` are a product's JavaScript's contract and fall with the web-kit plumbing change
-packages/lagrange_browser/test/egress_route_test.exs	x-axonn-|\baxonn:[a-z-]+	cross-boundary: `x-axonn-*`, `axonn:*` are a product's JavaScript's contract and fall with the web-kit plumbing change
-packages/lagrange_gen/test/promoted/scaffold_generated_app_tests_on_the_kit/fixtures/old_app.json	x-axonn-|\baxonn:[a-z-]+	cross-boundary: `x-axonn-*`, `axonn:*` are a product's JavaScript's contract and fall with the web-kit plumbing change
-packages/lagrange_kernel/UPGRADING.md	x-axonn-|\baxonn:[a-z-]+	cross-boundary: `x-axonn-*`, `axonn:*` are a product's JavaScript's contract and fall with the web-kit plumbing change
-packages/lagrange_kernel/lib/lagrange/platform_drain.ex	x-axonn-|\baxonn:[a-z-]+	cross-boundary: `x-axonn-*`, `axonn:*` are a product's JavaScript's contract and fall with the web-kit plumbing change
-packages/lagrange_web_kit/lib/lagrange_web/controllers/organization_controller.ex	x-axonn-|\baxonn:[a-z-]+	cross-boundary: `x-axonn-*`, `axonn:*` are a product's JavaScript's contract and fall with the web-kit plumbing change
-packages/lagrange_web_kit/lib/lagrange_web/live/new_version_hook.ex	x-axonn-|\baxonn:[a-z-]+	cross-boundary: `x-axonn-*`, `axonn:*` are a product's JavaScript's contract and fall with the web-kit plumbing change
-packages/lagrange_web_kit/lib/lagrange_web/plugs/background_answer.ex	x-axonn-|\baxonn:[a-z-]+	cross-boundary: `x-axonn-*`, `axonn:*` are a product's JavaScript's contract and fall with the web-kit plumbing change
-packages/lagrange_web_kit/lib/lagrange_web/plugs/bind_organization.ex	x-axonn-|\baxonn:[a-z-]+	cross-boundary: `x-axonn-*`, `axonn:*` are a product's JavaScript's contract and fall with the web-kit plumbing change
-packages/lagrange_web_kit/lib/lagrange_web/plugs/load_scope.ex	x-axonn-|\baxonn:[a-z-]+	cross-boundary: `x-axonn-*`, `axonn:*` are a product's JavaScript's contract and fall with the web-kit plumbing change
-packages/lagrange_web_kit/lib/lagrange_web/shell/layout.ex	x-axonn-|\baxonn:[a-z-]+	cross-boundary: `x-axonn-*`, `axonn:*` are a product's JavaScript's contract and fall with the web-kit plumbing change
-packages/lagrange_web_kit/lib/lagrange_web/shell/rail.ex	x-axonn-|\baxonn:[a-z-]+	cross-boundary: `x-axonn-*`, `axonn:*` are a product's JavaScript's contract and fall with the web-kit plumbing change
-packages/lagrange_web_kit/lib/lagrange_web/shell/resize_handle.ex	x-axonn-|\baxonn:[a-z-]+	cross-boundary: `x-axonn-*`, `axonn:*` are a product's JavaScript's contract and fall with the web-kit plumbing change
-packages/lagrange_web_kit/lib/lagrange_web/shell/ui/dialog.ex	x-axonn-|\baxonn:[a-z-]+	cross-boundary: `x-axonn-*`, `axonn:*` are a product's JavaScript's contract and fall with the web-kit plumbing change
-packages/lagrange_web_kit/lib/lagrange_web/shell/ui/popover.ex	x-axonn-|\baxonn:[a-z-]+	cross-boundary: `x-axonn-*`, `axonn:*` are a product's JavaScript's contract and fall with the web-kit plumbing change
+packages/lagrange_kernel/UPGRADING.md	mcp__axonn__	persisted: stored profiles and events name the old tool, read second until no product but Axonn stores an event under the old name
+packages/lagrange_model_access/lib/lagrange/model_access/tool_names.ex	mcp__axonn__	persisted: stored profiles and events name the old tool, read second until no product but Axonn stores an event under the old name
+packages/lagrange_model_access/test/lagrange/model_access/api/platform_server_name_test.exs	mcp__axonn__	persisted: stored profiles and events name the old tool, read second until no product but Axonn stores an event under the old name
+packages/lagrange_model_access/test/promoted/reach_models_over_api/api_loop_test.exs	mcp__axonn__	persisted: stored profiles and events name the old tool, read second until no product but Axonn stores an event under the old name
+packages/lagrange_web_kit/lib/lagrange_web/shell/wording.ex	mcp__axonn__	persisted: stored profiles and events name the old tool, read second until no product but Axonn stores an event under the old name
+packages/lagrange_gen/test/promoted/scaffold_generated_app_tests_on_the_kit/fixtures/old_app.json	x-axonn-|\baxonn:[a-z-]+	upgrade: a generated app from before the kit's event and header renames
+packages/lagrange_kernel/UPGRADING.md	x-axonn-|\baxonn:[a-z-]+	upgrade: the kit's renamed events and headers
+packages/lagrange_kernel/lib/lagrange/platform_drain.ex	axonn:drain	window: an old node mid-restart broadcasts the old drain topic	take-the-product-name-out-of-the-packages	2026-12-31
 packages/*/LICENSE	(?i)axonn	copyright
 packages/lagrange_host/priv/ansible/roles/alerting/tasks/main.yml	LAGRANGE_\w*.*AXONN_|AXONN_\w*.*LAGRANGE_|AXONN_\$|\(\?:?LAGRANGE\|AXONN\)|LAGRANGE\|AXONN	not a read: refuses a secret file still under its old name
 packages/lagrange_hosting/lib/lagrange/hosting/application_secret.ex	LAGRANGE_\w*.*AXONN_|AXONN_\w*.*LAGRANGE_|AXONN_\$|\(\?:?LAGRANGE\|AXONN\)|LAGRANGE\|AXONN	generated-app contract: deployed apps read these variables
 packages/lagrange_hosting/lib/lagrange/hosting/credentials.ex	LAGRANGE_\w*.*AXONN_|AXONN_\w*.*LAGRANGE_|AXONN_\$|\(\?:?LAGRANGE\|AXONN\)|LAGRANGE\|AXONN	generated-app contract: deployed apps read these variables
 packages/lagrange_hosting/lib/lagrange/hosting/materialized_app.ex	LAGRANGE_\w*.*AXONN_|AXONN_\w*.*LAGRANGE_|AXONN_\$|\(\?:?LAGRANGE\|AXONN\)|LAGRANGE\|AXONN	generated-app contract: deployed apps read these variables
-packages/lagrange_hosting/test/lagrange/hosting/credentials_test.exs	LAGRANGE_\w*.*AXONN_|AXONN_\w*.*LAGRANGE_|AXONN_\$|\(\?:?LAGRANGE\|AXONN\)|LAGRANGE\|AXONN	test fixture: the generated-app contract
-packages/lagrange_model_access/test/mix/tasks/old_names_upgrade_test.exs	LAGRANGE_\w*.*AXONN_|AXONN_\w*.*LAGRANGE_|AXONN_\$|\(\?:?LAGRANGE\|AXONN\)|LAGRANGE\|AXONN	test fixture: what the upgrader rewrites
+packages/lagrange_hosting/test/lagrange/hosting/credentials_test.exs	LAGRANGE_\w*.*AXONN_|AXONN_\w*.*LAGRANGE_|AXONN_\$|\(\?:?LAGRANGE\|AXONN\)|LAGRANGE\|AXONN	generated-app contract: deployed apps read these variables
+packages/lagrange_model_access/test/mix/tasks/old_names_upgrade_test.exs	LAGRANGE_\w*.*AXONN_|AXONN_\w*.*LAGRANGE_|AXONN_\$|\(\?:?LAGRANGE\|AXONN\)|LAGRANGE\|AXONN	upgrade: what the upgrader rewrites
 ops/baselines/**	(?i)axonn	generated baselines mirror the tree and fall with it
-{packages,ops}/**	organization: "axonn"	cross-boundary: the Hex organization the packages are published under
+{packages,ops}/**	organization: "axonn"	persisted: the Hex organization the packages are published under
 packages/lagrange_host/lib/lagrange_host/services_outdated.ex	AXONN_	not a read: tells a product its old pins are no longer read
-packages/lagrange_host/test/services_outdated_test.exs	AXONN_	test fixture: the old pins the migration warning names
+packages/lagrange_host/test/services_outdated_test.exs	AXONN_	upgrade: the old pins the migration warning names
 ops/canary.exs	git@github\.com:GravitinoUp/axonn\.io\-elixir\.git|axonn	reference: the address of Axonn's repository the canary builds
 ops/consumer_guards.exs	axonn	reference: the canary product whose guard a row mirrors, as ops/canary.exs names it
 ops/lib/gates/source_rules/core.ex	Axonn\.Repo|r/Axonn|bAxonn|axonn|Axonn	gate pattern: names the old name to refuse or classify it
@@ -111,196 +92,72 @@ ops/test/promoted/split_the_framework_into_its_own_repo/package_owns_its_data_te
 ops/test/promoted/split_the_framework_into_its_own_repo/package_roles_test.exs	Axonn\.Promoted\.SplitTheFrameworkIntoItsOwnRepo\.PackageRolesTest|axonn_admin|axonn_web|axonn	test fixture: a neutral name when the file is next touched
 ops/test/promoted/split_the_framework_into_its_own_repo/package_tree_closed_test.exs	Axonn\.Promoted\.SplitTheFrameworkIntoItsOwnRepo\.PackageTreeClosedTest|axonn_admin|axonn_web|axonn	test fixture: a neutral name when the file is next touched
 ops/test/promoted/stop_false_greens_and_reds_in_the_gates/stop_false_greens_and_reds_in_the_gates_test.exs	Axonn\.Promoted\.StopFalseGreensAndRedsInTheGates\.CountMergeTest|Axonn\.Promoted\.StopFalseGreensAndRedsInTheGates\.RepeatLoadTest|apps/axonn_web/studio\-surface\.ceiling|apps/axonn/max_runs\.ceiling|apps/axonn/test\.ceiling|axonn	test fixture: a neutral name when the file is next touched
-packages/gatehouse/lib/gatehouse/source_rules/shell.ex	axonn_accounts|baxonn|axonn	gate pattern: names the old name to refuse or classify it
-packages/gatehouse/test/gatehouse/skill_budget_test.exs	\.claude/skills/axonn/SKILL\.md|axonn	test fixture: a neutral name when the file is next touched
-packages/gatehouse/test/gatehouse/source_rules/shell_test.exs	n/usr/local/bin/axonn\-as|/etc/axonn/accounts\.env|PROBE_ACCOUNT:\-axonn|AXONN_BUILD_USER|axonn\-deploy|axonn\-ci|axonn\-gw|axonn	test fixture: a neutral name when the file is next touched
-packages/gatehouse/test/mix/tasks/gatehouse_prompt_names_test.exs	Axonn	scenario fixture: platform/FR-213/S3 names a line that starts "Axonn:"
-packages/gatehouse/test/gatehouse/tests/durations_test.exs	apps/axonn/test/excluded_test\.exs|apps/axonn/test/failing_test\.exs|apps/axonn/test/global_test\.exs|apps/axonn/test/plain_test\.exs|apps/axonn/test/mixed_test\.exs|apps/axonn/test/a_test\.exs|axonn\-test\-passes|axonn\-1of2|apps/axonn|axonn\-2of2	test fixture: a neutral name when the file is next touched
-packages/gatehouse_openspec/test/gatehouse/open_spec/archive_index_test.exs	axonn	test fixture: a neutral name when the file is next touched
-packages/gatehouse_openspec/test/gatehouse/open_spec/contract_fixture_test.exs	Axonn	test fixture: a neutral name when the file is next touched
-packages/gatehouse_openspec/test/gatehouse/open_spec/promotion_ledger_test.exs	apps/axonn/test/live_test\.exs|apps/axonn/test/gone_test\.exs|axonn	test fixture: a neutral name when the file is next touched
-packages/gatehouse_openspec/test/gatehouse/open_spec/principles_template_test.exs	Axonn	asserts the shipped principles template names no product (platform/FR-215)
-packages/gatehouse_openspec/test/gatehouse/open_spec/shipped_schema_test.exs	axonn\-minimal|axonn	test fixture: a neutral name when the file is next touched
-packages/gatehouse_openspec/test/gatehouse/open_spec/spec_refs_test.exs	apps/axonn/lib/axonn/invoice\.ex|apps/axonn/test/test_helper\.exs|apps/axonn/lib/axonn/gone\.ex|apps/axonn/lib/axonn\.ex|apps/axonn/lib/nowhere/|Axonn\.Invoice\.issue/2|nAxonn\.Example\.Widget|Axonn\.Example\.Widget|Axonn\.Nowhere\.Thing|nAxonn\.Unused\.Name|Axonn\.Fenced\.Away|Axonn\.Unused\.Name|apps/axonn/lib/|nAxonn\.Invoice|Axonn\.Invoice|Axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_admin_kit/test/lagrange_admin_web/components/product_name_test.exs	Axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_admin_kit/test/lagrange_admin_web/live/observability_live_test.exs	axonn\.slo\.test\.firing|axonn\.slo\.test\.old	test fixture: a neutral name when the file is next touched
-packages/lagrange_admin_kit/test/lagrange_admin_web/pages_test.exs	AxonnAdminWeb\.Product\.UndeclaredLive|AxonnAdminWeb\.Product\.NoSuchSection|AxonnAdminWeb\.UndeclaredLive|AxonnAdminWeb\.ElsewhereLive	test fixture: a neutral name when the file is next touched
+packages/gatehouse/test/mix/tasks/gatehouse_prompt_names_test.exs	Axonn	not a read: platform/FR-213/S3 names a line that starts "Axonn:"
+packages/gatehouse_openspec/test/gatehouse/open_spec/principles_template_test.exs	Axonn	not a read: asserts the shipped principles template names no product (platform/FR-215)
 packages/lagrange_app/lib/lagrange_app/extensions.ex	axonn_extensions	persisted: a table in a generated app's own database
-packages/lagrange_app/test/lagrange_app/extensions_test.exs	axonn_extensions	test fixture: a neutral name when the file is next touched
-packages/lagrange_app/test/lagrange_app/readers_test.exs	AXONN_APP_NO_SUCH_VARIABLE	test fixture: a neutral name when the file is next touched
-packages/lagrange_app/test/promoted/publish_the_test_kit_as_one_surface/publish_the_test_kit_as_one_surface_test.exs	/axonn_kit_|bAxonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_canvas/test/fold_test.exs	LagrangeCanvas\.Fold\.fold/3/element\-already\-carries\-data\-axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_engine/dev/fakes/engine/workspace/fake.ex	axonn\-engine\-workspace\-fake|platform@axonn\.invalid|Axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_engine/lib/lagrange/engine/roles/model/transcript.ex	axonn_run_transcript	internal: an ETS table name no person, model or operator reads
 packages/lagrange_engine/lib/lagrange/tracing/egress.ex	axonn	window: the rename reads the old names	port-the-products-to-the-standard-connection	2026-12-31
-packages/lagrange_engine/test/lagrange/engine/admission_concurrency_test.exs	Axonn\.Engine\.SkeletonTest	test fixture: a neutral name when the file is next touched
-packages/lagrange_engine/test/lagrange/engine/admission_test.exs	Axonn\.Hosting\.Beam\.Gateway\.Changes\.ReserveMemory	test fixture: a neutral name when the file is next touched
-packages/lagrange_engine/test/lagrange/engine/port/fake_obligations_test.exs	Axonn\.Engine\.Port\.BindingTest	test fixture: a neutral name when the file is next touched
-packages/lagrange_engine/test/lagrange/engine/roles/model/guard_test.exs	axonn|AXONN	test fixture: a neutral name when the file is next touched
-packages/lagrange_engine/test/lagrange/engine/roles/role_using_test.exs	Axonn\.Build\.Roles\.Verifier	test fixture: a neutral name when the file is next touched
-packages/lagrange_engine/test/lagrange/engine/scheduling/a_gate_that_cannot_expire_is_discarded_not_retried_forever_test.exs	Axonn\.Workers\.GateExpiryWorker\.expire/1|Axonn\.Workers\.GateExpiryWorker	test fixture: a neutral name when the file is next touched
-packages/lagrange_engine/test/lagrange/engine/scope_seam_test.exs	Lagrange\.Engine/scope\-built\-axonn\-scope\-carries|Axonn\.Engine\.SkeletonTest	test fixture: a neutral name when the file is next touched
-packages/lagrange_engine/test/lagrange/engine/stage_clock_test.exs	Axonn\.Engine\.StageDispatchTest	test fixture: a neutral name when the file is next touched
-packages/lagrange_engine/test/lagrange/engine/stage_continuation_count_test.exs	Axonn\.Engine\.StageSessionTest	test fixture: a neutral name when the file is next touched
-packages/lagrange_engine/test/lagrange/engine/terminal_cause_test.exs	Axonn\.Build\.Roles\.PlannerTest	test fixture: a neutral name when the file is next touched
-packages/lagrange_engine/test/lagrange/engine/vocabulary_test.exs	axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_engine/test/lagrange/tracing/framework_names_test.exs	axonn\.run_id|axonn\.step|axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_engine/test/promoted/compile_the_engine_registry_in_the_host/registry_test.exs	Axonn\.Promoted\.DuplicateRegistry	test fixture: a neutral name when the file is next touched
-packages/lagrange_engine/test/promoted/declare_artifact_types/artifact_types_dsl_test.exs	Axonn\.Promoted\.DeclareArtifactTypes\.Probe	test fixture: a neutral name when the file is next touched
-packages/lagrange_engine/test/promoted/derive_surface_tests_from_declarations/flow_steps_test.exs	Axonn\.Promoted\.DeriveSurfaceTestsFromDeclarations\.FX\.ParentExamples	test fixture: a neutral name when the file is next touched
-packages/lagrange_engine/test/promoted/drop_the_old_engine_names/old_engine_names_are_gone_test.exs	Axonn\.Agents|axonn|Axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_engine/test/promoted/let_flow_steps_name_themselves/step_words_test.exs	Axonn\.Promoted\.LetFlowStepsNameThemselves\.Probe	test fixture: a neutral name when the file is next touched
-packages/lagrange_engine/test/promoted/read_the_run_once_per_event/one_parent_read_test.exs	axonn_parent	test fixture: a neutral name when the file is next touched
-packages/lagrange_engine/test/promoted/replay_runs_from_recordings/request_key_test.exs	/srv/axonn/runs/another\-run/ws|/srv/axonn/runs/r1/ws|/srv/axonn/runs/	test fixture: a neutral name when the file is next touched
-packages/lagrange_engine/test/promoted/specify_code_with_contracts_and_examples/fixtures.exs	Axonn\.Promoted\.SpecifyCodeWithContractsAndExamples\.Fx	test fixture: a neutral name when the file is next touched
-packages/lagrange_engine/test/support/shared_helpers.ex	axonn	test fixture: a neutral name when the file is next touched
 packages/lagrange_gen/lib/mix/tasks/lagrange_gen.upgrade.ex	AxonnKit\.Extensions\.Migration|AxonnKit\.Probe\.Form|vendor/axonn_kit|AxonnKit\.Wiring|AxonnKit\.Naming|AxonnKit\.Probe|axonn_kit|AxonnKit	window: the rename reads the old names	port-the-products-to-the-standard-connection	2026-12-31
-packages/lagrange_gen/test/lagrange_gen/extensions_test.exs	axonn_extensions	test fixture: a neutral name when the file is next touched
-packages/lagrange_gen/test/mix/tasks/lagrange_gen_upgrade_test.exs	AxonnKit\.Extensions\.Migration|AxonnKit\.Probe\.Form\.fields|AxonnKit\.Probe\.findings|AxonnKit\.Samples\.text|vendor/axonn_kit|axonn_kit|AxonnKit	test fixture: a neutral name when the file is next touched
-packages/lagrange_gen/test/promoted/scaffold_generated_app_tests_on_the_kit/fixtures/old_app.json	Axonn\.Design\.Materializer|Axonn\.Design\.Backend\.Seed	test fixture: a neutral name when the file is next touched
 packages/lagrange_host/priv/ansible/roles/base/tasks/old_names.yml	axonn_|axonn	window: the rename reads the old names	port-the-products-to-the-standard-connection	2026-12-31
-packages/lagrange_host/test/host_logs_test.exs	axonn\.service	test fixture: a neutral name when the file is next touched
-packages/lagrange_host/test/host_products_test.exs	/usr/local/sbin/axonn\-wait\-ready|/var/lib/axonn/tenants|/run/axonn/deploy\.lock|axonn@a\.service|axonn@b\.service|axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_host/test/lagrange_as_test.exs	axonn\-ci	test fixture: a neutral name when the file is next touched
-packages/lagrange_host/test/old_names_test.exs	r/axonn_release_name|axonn_release_name|axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_host/test/product_names_test.exs	/etc/axonn/axonn\.env|/opt/axonn/deployed|/opt/axonn/current|axonn_a@127\.0\.0\.1|axonn_b@127\.0\.0\.1|/var/lib/axonn|axonn\.service|axonn\.slice|axonn_prod|/opt/axonn|axonn_app|r/axonn/i|axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_host/test/release_probe_test.exs	active\-axonn@b\.service|axonn@a\.service|axonn\-probe@|axonn\-setup@|axonn\-setup|axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_hosting/README.md	Axonn\.Hosting|Axonn\.Routing	history: names the stored values the migrations move
 packages/lagrange_hosting/lib/lagrange/hosting/credentials.ex	axonn	persisted: the HMAC label is an input to a derived secret, changing it rotates every sandbox's sessions
 packages/lagrange_hosting/lib/lagrange/hosting/declaration.ex	axonn\.yaml	persisted: a generated app's source holds the old file name, read second
 packages/lagrange_hosting/lib/lagrange/hosting/materialized_app.ex	/tmp/axonn\-app\.log|_build/\.axonn\-boot|/axonn\-app\.log|axonn\-locked|\-axonn\-slot|axonn\-mark|axonn\-slot|axonn\-app|axonn	persisted: a running server keeps its tag and log, matched second
 packages/lagrange_hosting/lib/lagrange/hosting/payment_webhook.ex	axonn_project	persisted: metadata on Stripe endpoints already created, read second
-packages/lagrange_hosting/lib/lagrange/hosting/routing/caddy_client.ex	X\-Axonn\-Upstream\-Failed	operator: ids in the configuration running Caddys hold; falls with the web-kit plumbing change
-packages/lagrange_hosting/README.md	Axonn\.Hosting|Axonn\.Routing	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
-packages/lagrange_hosting/lib/lagrange/hosting/application_env.ex	axonn|AXONN	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
-packages/lagrange_hosting/lib/lagrange/hosting/application_secret.ex	axonn|AXONN	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
-packages/lagrange_hosting/lib/lagrange/hosting/credentials.ex	axonn	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
-packages/lagrange_hosting/lib/lagrange/hosting/declaration.ex	axonn\.yaml	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
-packages/lagrange_hosting/lib/lagrange/hosting/materialized_app.ex	/tmp/axonn\-app\.log|_build/\.axonn\-boot|/axonn\-app\.log|axonn\-locked|\-axonn\-slot|axonn\-mark|axonn\-slot|axonn\-app|axonn	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
-packages/lagrange_hosting/lib/lagrange/hosting/payment_webhook.ex	axonn_project	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
-packages/lagrange_hosting/lib/lagrange/hosting/routing/caddy_client.ex	X\-Axonn\-Upstream\-Failed	product-facing: read by products, hosts or stored data across release versions; renamed under its own window
+packages/lagrange_hosting/README.md	Axonn\.Hosting|Axonn\.Routing	persisted: names the stored values the migrations move
+packages/lagrange_hosting/lib/lagrange/hosting/application_env.ex	axonn|AXONN	persisted: read by products, hosts or stored data across release versions; renamed under its own window
+packages/lagrange_hosting/lib/lagrange/hosting/application_secret.ex	axonn|AXONN	persisted: read by products, hosts or stored data across release versions; renamed under its own window
+packages/lagrange_hosting/lib/lagrange/hosting/credentials.ex	axonn	persisted: read by products, hosts or stored data across release versions; renamed under its own window
+packages/lagrange_hosting/lib/lagrange/hosting/declaration.ex	axonn\.yaml	persisted: read by products, hosts or stored data across release versions; renamed under its own window
+packages/lagrange_hosting/lib/lagrange/hosting/materialized_app.ex	/tmp/axonn\-app\.log|_build/\.axonn\-boot|/axonn\-app\.log|axonn\-locked|\-axonn\-slot|axonn\-mark|axonn\-slot|axonn\-app|axonn	persisted: read by products, hosts or stored data across release versions; renamed under its own window
+packages/lagrange_hosting/lib/lagrange/hosting/payment_webhook.ex	axonn_project	persisted: read by products, hosts or stored data across release versions; renamed under its own window
+packages/lagrange_hosting/lib/lagrange/hosting/routing/caddy_client.ex	X\-Axonn\-Upstream\-Failed	window: a route a running Caddy holds sets the old header until its next update	take-the-product-name-out-of-the-packages	2026-12-31
 packages/lagrange_hosting/priv/templates/migrations/move_hosting_names.exs	Axonn\.Hosting|Axonn\.Routing	persisted: migrations that move stored old names
 packages/lagrange_hosting/priv/templates/migrations/move_the_old_node_hosting_names.exs	Axonn\.Hosting|Axonn\.Routing	persisted: migrations that move stored old names
-packages/lagrange_hosting/test/lagrange/hosting/beam/gateway_admission_test.exs	axonn\-gw@10\.77\.0\.2	test fixture: a neutral name when the file is next touched
-packages/lagrange_hosting/test/lagrange/hosting/boundary_test.exs	bAxonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_hosting/test/lagrange/hosting/declaration_test.exs	axonn\.yaml	test fixture: a neutral name when the file is next touched
-packages/lagrange_hosting/test/lagrange/hosting/host_playbook_test.exs	@axonn|axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_hosting/test/lagrange/hosting/image_user_test.exs	axonn\-sandbox\-fullstack:abc|axonn\-nonexistent	test fixture: a neutral name when the file is next touched
-packages/lagrange_hosting/test/lagrange/hosting/library_boundary_test.exs	Lagrange\.Hosting/nothing\-under\-apps\-axonn\-apps\-axonn\-web\-names\-ashsandbox|Lagrange\.Hosting/nothing\-under\-apps\-axonn\-apps\-axonn\-web\-names\-exsandbox|Lagrange\.Hosting/every\-library\-module\-axonn\-names|apps/axonn|Axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_hosting/test/lagrange/hosting/limits_test.exs	Axonn\.LibraryBoundaryTest	test fixture: a neutral name when the file is next touched
-packages/lagrange_hosting/test/lagrange/hosting/mechanism_registry_test.exs	AXONN_SANDBOX_MECHANISMS	test fixture: a neutral name when the file is next touched
-packages/lagrange_hosting/test/lagrange/hosting/mix_command_test.exs	vendor/axonn_kit/mix\.exs|vendor/axonn_kit	test fixture: a neutral name when the file is next touched
-packages/lagrange_hosting/test/lagrange/hosting/name_migrations_test.exs	Axonn\.Hosting\.ApplicationSecret\.Effects\.RefreshWorkspaces|Axonn\.Hosting\.Workers\.RequestActivityScrapeWorker|Axonn\.Hosting\.Workers\.ColdStartWorker|Axonn\.Hosting\.Workers\.ReleaseSweep|Axonn\.Routing\.DomainRegistration|Axonn\.Hosting\.ApplicationSecret|Axonn\.Routing\.Workers\.Verify|Axonn\.Routing\.Effects\.Attach	test fixture: a neutral name when the file is next touched
-packages/lagrange_hosting/test/lagrange/hosting/provision_plan_test.exs	Axonn\.Hosting\.ProvisionTest	test fixture: a neutral name when the file is next touched
-packages/lagrange_hosting/test/lagrange/hosting/routing/platform_host_authorization_test.exs	axonn\.example\.evil\.test|evil\.axonn\.example|axonn\-example\.test|axonn\.example|AXONN\.EXAMPLE	test fixture: a neutral name when the file is next touched
-packages/lagrange_hosting/test/lagrange/hosting/routing/postfix_words_test.exs	axonn\.io	test fixture: a neutral name when the file is next touched
-packages/lagrange_hosting/test/lagrange/hosting/routing/reserved_labels_test.exs	axonn\.io	test fixture: a neutral name when the file is next touched
-packages/lagrange_hosting/test/lagrange/hosting/routing/tenant_id_is_never_an_actor_source_test.exs	axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_hosting/test/lagrange/hosting/service_port_test.exs	Axonn\.Studio\.PreviewMechanismTest|Axonn\.Routing\.RouteSourceTest|Axonn\.Hosting\.ProvisionTest	test fixture: a neutral name when the file is next touched
-packages/lagrange_hosting/test/lagrange/hosting/store_snapshots_test.exs	Axonn\.Hosting\.CredentialProbeTest	test fixture: a neutral name when the file is next touched
-packages/lagrange_hosting/test/lagrange/hosting/workers/cold_start_pin_test.exs	axonn_a@127\.0\.0\.1	test fixture: a neutral name when the file is next touched
-packages/lagrange_hosting/test/promoted/allocation_always_yields_a_label_test.exs	axonn\.io	test fixture: a neutral name when the file is next touched
-packages/lagrange_hosting/test/promoted/route_set_test.exs	axonn\.test	test fixture: a neutral name when the file is next touched
-packages/lagrange_hosting/test/promoted/the_crawler_route_precedes_the_proxy_route_test.exs	Axonn\.Routing\.CaddyMetricsShapeTest	test fixture: a neutral name when the file is next touched
 packages/lagrange_hosting/usage-rules.md	axonn\-slot|axonn	persisted: says which old wire names stay readable
-packages/lagrange_kernel/config/config.exs	https://admin\.axonn\.test|noreply@axonn\.test|axonn_test|axonn_app|Axonn	test fixture: the kernel's test environment's addresses
-packages/lagrange_kernel/lib/lagrange/tenancy/fair_engine.ex	axonn_owner	persisted: a meta key on Oban jobs already queued
-packages/lagrange_kernel/test/lagrange/accounts/identity_mail_test.exs	noreply@axonn\.test|Axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_kernel/test/lagrange/accounts/invitation_test.exs	axonn_web|axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_kernel/test/lagrange/accounts/mail_layout_test.exs	Axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_kernel/test/lagrange/accounts/no_handwritten_auth_test.exs	Axonn\.Hosting\.DataStore	test fixture: a neutral name when the file is next touched
-packages/lagrange_kernel/test/lagrange/accounts/notify_on_membership_test.exs	apps/axonn/test/axonn/engine/notify_on_run_failure_test\.exs	test fixture: a neutral name when the file is next touched
-packages/lagrange_kernel/test/lagrange/accounts/placement_test.exs	Lagrange\.Accounts/resource\-under\-axonn\-accounts\-declares|Lagrange\.Accounts/resource\-under\-axonn\-accounts\-stores	test fixture: a neutral name when the file is next touched
-packages/lagrange_kernel/test/lagrange/accounts/token_presence_test.exs	Lagrange\.Accounts\.User/tokens\-enabled\-point\-axonn\-accounts	test fixture: a neutral name when the file is next touched
-packages/lagrange_kernel/test/lagrange/accounts/unisender/unisender_credential_test.exs	Axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_kernel/test/lagrange/accounts/unisender/unisender_outcomes_test.exs	Axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_kernel/test/lagrange/mailer/identity_test.exs	Axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_kernel/test/lagrange/mailer/unisender_go_test.exs	noreply@axonn\.test|Axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_kernel/test/lagrange/metering/migration_placement_test.exs	apps/axonn/priv/repo/migrations/|axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_kernel/test/lagrange/metering/no_gating_surface_test.exs	Axonn\.Workers\.MeteringReconciler|axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_kernel/test/lagrange/metering/placement_test.exs	Lagrange\.Metering/resource\-under\-axonn\-metering\-declares	test fixture: a neutral name when the file is next touched
-packages/lagrange_kernel/test/lagrange/operators/passkey_test.exs	https://admin\.axonn\.test|admin\.axonn\.test	test fixture: a neutral name when the file is next touched
-packages/lagrange_kernel/test/lagrange/passkeys_test.exs	https://studio\.axonn\.example\.evil\.example|https://admin\.axonn\.example:8443/path|https://studio\.axonn\.example:8443|https://studio\.eu\.axonn\.example/|https://admin\.axonn\.example:8443|https://studio\.eu\.axonn\.example|https://studio\.axonn\.example|http://studio\.axonn\.example|https://evil\.axonn\.example|studio\.eu\.axonn\.example|https://axonn\.example|studio\.axonn\.example|admin\.axonn\.example|evil\.axonn\.example|axonn\.example|Axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_kernel/test/lagrange/platform_drain_test.exs	axonn_a@127\.0\.0\.1	test fixture: a neutral name when the file is next touched
-packages/lagrange_kernel/test/lagrange/promoted/confirmation_gate_test.exs	apps/axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_kernel/test/lagrange/promoted/credential_held_test.exs	noreply@axonn\.test|Axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_kernel/test/lagrange/promoted/daily_limit_test.exs	noreply@axonn\.test|Axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_kernel/test/lagrange/promoted/identity_mail_retry_test.exs	axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_kernel/test/lagrange/tenancy/house_name_test.exs	Lagrange\.Operators/organization\-named\-axonn\-leaves\-house|Lagrange\.Operators/house\-named\-axonn\-name\-free	test fixture: a neutral name when the file is next touched
-packages/lagrange_kernel/test/lagrange/tenancy/isolation_test.exs	Lagrange\.Tenancy/axonn\-scope\-exposes\-ambient\-accessor	test fixture: a neutral name when the file is next touched
-packages/lagrange_kernel/test/lagrange/tenancy/list_active_tenants_test.exs	Lagrange\.Tenancy/axonn\-tenancy\-listactivetenants\-ashoban\-listtenants	test fixture: a neutral name when the file is next touched
-packages/lagrange_kernel/test/promoted/move_release_and_operator_tasks_to_the_platform/template_build_test.exs	\.\./\.\./\.\./\.\./\.\./apps/axonn|apps/axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_kernel/test/promoted/platform_role_test.exs	apps/axonn_web|axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_kernel/test/promoted/sign_in_with_passkeys/customer_passkeys_test.exs	axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_kernel/test/promoted/sign_in_with_passkeys/operator_passkey_step_up_test.exs	axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_kernel/test/promoted/sign_in_with_passkeys/operator_passkey_throttle_test.exs	axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_kernel/test/support/operators/passkeys.ex	axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_kernel/test/support/tenant_note.ex	axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_model_access/lib/lagrange/model_access/api.ex	axonn_backend	persisted: a field in stored events
-packages/lagrange_model_access/test/lagrange/engine/roles/model/delegated_raw_record_test.exs	Axonn\.Engine\.Roles\.Model\.Delegated\.CliTest	test fixture: a neutral name when the file is next touched
-packages/lagrange_model_access/test/lagrange/engine/roles/model/operator_credential_test.exs	AXONN_TEST_CREDENTIAL_	test fixture: a neutral name when the file is next touched
-packages/lagrange_model_access/test/lagrange/model_access/credential_leak_test.exs	Axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_model_access/test/lagrange/model_access/credential_placement_test.exs	Lagrange\.ModelAccess/resource\-under\-axonn\-modelaccess\-declares	test fixture: a neutral name when the file is next touched
-packages/lagrange_model_access/test/lagrange/model_access/delegated_deadline_test.exs	Axonn\.Metering\.DelegatedMeteringTest	test fixture: a neutral name when the file is next touched
-packages/lagrange_model_access/test/lagrange/model_access/delegated_dev_grant_test.exs	AXONN_TEST_CRED_A|AXONN_TEST_CRED_B	test fixture: a neutral name when the file is next touched
-packages/lagrange_model_access/test/lagrange/model_access/delegated_launch_test.exs	axonn\-definitely\-not\-a\-real\-binary|axonn@\.service	test fixture: a neutral name when the file is next touched
-packages/lagrange_model_access/test/lagrange/model_access/delegated_live_launch_test.exs	axonn\-scratch\-ok	test fixture: a neutral name when the file is next touched
-packages/lagrange_model_access/test/lagrange/model_access/delegated_stdin_test.exs	axonn\.run\.trace	test fixture: a neutral name when the file is next touched
-packages/lagrange_model_access/test/lagrange/model_access/delegated_tenant_home_test.exs	projects/\-opt\-axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_model_access/test/lagrange/model_access/harness_failure_test.exs	Axonn\.Engine\.Roles\.Model\.Delegated\.CliTest	test fixture: a neutral name when the file is next touched
-packages/lagrange_model_access/test/lagrange/model_access/product_name_test.exs	Axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_model_access/test/promoted/generate_media_through_model_access/media_provider_behaviour_test.exs	Axonn|axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_model_access/test/promoted/inject_credentials_not_os_env/test_env_test.exs	Axonn\.Eval\.GoldenSetOfflineTest|AXONN_CONTRACT_DECLARED_ENV|AXONN_CONTRACT_DEV_GRANT|AXONN_CONTRACT_PROD_ENV|Axonn\.Promoted\.ProdEnv	test fixture: a neutral name when the file is next touched
-packages/lagrange_model_access/test/promoted/move_release_and_operator_tasks_to_the_platform/boot_list_test.exs	axonn|Axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_model_access/test/promoted/stop_a_run_at_once/cli_interrupt_test.exs	Axonn\.Engine\.Roles\.Model\.Delegated\.CliTest	test fixture: a neutral name when the file is next touched
-packages/lagrange_model_access/test/support/config.ex	axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_observability/lib/lagrange/observability/step_cost.ex	axonn\-observability\-step\-cost	internal: a telemetry handler id
-packages/lagrange_observability/test/lagrange/observability/notify_operators_test.exs	axonn\.slo\.test\.refused|axonn\.slo\.test\.nochat|axonn\.slo\.test\.chat|axonn_test_bot	test fixture: a neutral name when the file is next touched
-packages/lagrange_observability/test/lagrange/observability/objectives_test.exs	axonn\.slo\.test\.objective|axonn\.test\.objective	test fixture: a neutral name when the file is next touched
-packages/lagrange_observability/test/lagrange/observability/rollup_reporter_test.exs	axonn\.test\.rollup|axonn\.test\.prune	test fixture: a neutral name when the file is next touched
-packages/lagrange_resource/lib/lagrange/resource/changes/read_parent.ex	axonn_parent	internal: a changeset context key
-packages/lagrange_resource/lib/lagrange/scope/checks.ex	axonn_parent	internal: a changeset context key
-packages/lagrange_resource/test/lagrange/resource/names_nothing_outside_test.exs	bAxonn|Axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_resource/test/promoted/give_tests_their_context_by_declaration/per_process_config_test.exs	Axonn\.Promoted\.GiveTestsTheirContextByDeclaration\.SyncKey|Axonn\.Promoted\.GiveTestsTheirContextByDeclaration\.Key|axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_storage/test/lagrange/assets/materialization_test.exs	axonn\-assets	test fixture: a neutral name when the file is next touched
-packages/lagrange_storage/test/lagrange/storage/filesystem_test.exs	/srv/axonn/tenants	test fixture: a neutral name when the file is next touched
-packages/lagrange_storage/test/lagrange/storage/one_door_into_a_workspace_test.exs	Axonn\.Hosting\.Provision\.workspace_path/1|axonn_web|axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_storage/test/lagrange/storage/one_git_call_site_test.exs	Lagrange\.Storage\.Repository/module\-outside\-axonn\-storage\-repository|apps/axonn/lib|axonn_web|axonn	test fixture: a neutral name when the file is next touched
-packages/lagrange_storage/test/lagrange/storage/repository_refs_test.exs	refs/heads/axonn\-published	test fixture: a neutral name when the file is next touched
-packages/lagrange_test_kit_web/test/promoted/derive_surface_tests_from_declarations/journey_test.exs	Axonn\.Promoted\.DeriveSurfaceTestsFromDeclarations\.FX\.Journeys	test fixture: a neutral name when the file is next touched
-packages/lagrange_test_kit_web/test/promoted/derive_surface_tests_from_declarations/overlap_test.exs	Axonn\.Promoted\.DeriveSurfaceTestsFromDeclarations\.FX\.HandWritten	test fixture: a neutral name when the file is next touched
 packages/lagrange_web_kit/lib/lagrange_web/shell/ui/LICENSE	Axonn	copyright
 packages/lagrange_web_kit/lib/lagrange_web_kit/serving.ex	_axonn	window: the old probe path answered	port-the-products-to-the-standard-connection	2026-12-31
-packages/lagrange_web_kit/test/lagrange_web/components/capability_tier_state_test.exs	AxonnWeb\.ViewportProbeTest	test fixture: a neutral name when the file is next touched
-packages/lagrange_web_kit/test/lagrange_web/interaction_test.exs	AxonnWeb\.Browser\.WorkspaceTest\.LocalTier	test fixture: a neutral name when the file is next touched
-packages/lagrange_web_kit/test/lagrange_web/shell/live/activity_test.exs	AxonnWeb\.Live\.StudioRunControlTest|AxonnWeb\.Shell\.WaitingTest	test fixture: a neutral name when the file is next touched
-packages/lagrange_web_kit/test/lagrange_web/shell/live/panes_callback_test.exs	AxonnWeb\.Shell\.Live\.PanesCallbackTest\.BadLive	test fixture: a neutral name when the file is next touched
-packages/lagrange_web_kit/test/lagrange_web/shell/state_test.exs	AxonnWeb\.Browser\.SelectorDisciplineTest|AxonnWeb\.Browser\.StateCompletenessTest	test fixture: a neutral name when the file is next touched
-packages/lagrange_web_kit/test/lagrange_web_kit/origin_test.exs	https://admin\.axonn\.test:8443|https://admin\.axonn\.test:443|https://admin\.axonn\.test|HTTPS://Admin\.Axonn\.Test|http://admin\.axonn\.test|https://axonn\.test:443|http://axonn\.test:443|https://axonn\.test|admin\.axonn\.test|axonn\.test	test fixture: a neutral name when the file is next touched
-packages/lagrange_web_kit/test/lagrange_web_kit/security_headers_test.exs	https://admin\.axonn\.test:443|https://admin\.axonn\.test|wss://admin\.axonn\.test	test fixture: a neutral name when the file is next touched
 packages/lagrange_kernel/lib/lagrange/product/upgrade.ex	axonn|AXONN	window: not a read: the upgrader rewrites a product's old names until both products have taken it	port-the-products-to-the-standard-connection	2026-12-31
-packages/lagrange_kernel/lib/mix/tasks/lagrange_kernel.upgrade.ex	axonn	upgrader: its doc says what it renames
-packages/lagrange_model_access/test/mix/tasks/old_names_upgrade_test.exs	axonn|axonn|AXONN	test fixture
+packages/lagrange_kernel/lib/mix/tasks/lagrange_kernel.upgrade.ex	axonn	upgrade: its doc says what it renames
+packages/lagrange_model_access/test/mix/tasks/old_names_upgrade_test.exs	axonn|axonn|AXONN	upgrade: what the upgrader rewrites
 packages/lagrange_storage/config/storage.exs	"axonn-test-assets"|GKaxonndev|axonndevsecretkey	window: the dev object store's defaults, the same in `LagrangeTestKit.Bucket`	port-the-products-to-the-standard-connection	2026-12-31
-packages/lagrange_kernel/test/support/test_repo.ex	AXONN_|axonn_app|axonn_test	test fixture: `axonn_app` and `axonn_test` are the role and database of the local test postgres, which nobody outside this repo reads; `AXONN_` reads the old variables	port-the-products-to-the-standard-connection	2026-12-31
 docs/agents/**	(?i)axonn	reference: a measurement or worked example from the Axonn product, read by a developer of this repository
 docs/measurements/**	(?i)axonn	reference: a measurement or worked example from the Axonn product, moved out of docs/agents with a pointer
 docs/harvest/**	(?i)axonn	history: a harvest record says what was taken from the Axonn product and why, read by a developer of this repository
 openspec/specs/**	(?i)axonn	spec text: changes when a change archives, read by a developer of this repository
 openspec/adr/**	(?i)axonn	history: a decision record is not rewritten
-.gatehouse.exs	axonn_owner	persisted: the meta key on Oban jobs already queued
 .gatehouse.exs	\.\./axonn-elixir	names a sibling checkout: the directory a platform draft's first consumer is checked out in (`verification/FR-058`)
-packages/lagrange_engine/test/lagrange/engine/prompt/restructure_test.exs	"Axonn"	test fixture: proves the declared name reaches the prompt
-packages/lagrange_hosting/test/lagrange/hosting/materialized_app_slots_test.exs	\(lagrange\|axonn\)-slot	test fixture: a running server keeps its old tag
-packages/lagrange_kernel/test/lagrange/product/slug_test.exs	"Axonn"|"axonn"	test fixture: Axonn's derived slug stays its deployed value
-packages/lagrange_kernel/test/lagrange/accounts/passkey_test.exs	"Axonn"	test fixture: a product whose own cookie has the old name
-packages/lagrange_kernel/UPGRADING.md	(?i)axonn	upgrade notes: what a product does for each renamed value
+packages/lagrange_engine/test/lagrange/engine/prompt/restructure_test.exs	"Axonn"	not a read: asserts the person's language names no product
+packages/lagrange_hosting/test/lagrange/hosting/materialized_app_slots_test.exs	\(lagrange\|axonn\)-slot	persisted: a running server keeps its old tag
+packages/lagrange_kernel/test/lagrange/product/slug_test.exs	"Axonn"|"axonn"	persisted: Axonn's derived slug stays its deployed value
+packages/lagrange_kernel/test/lagrange/accounts/passkey_test.exs	"Axonn"	persisted: a product whose own cookie has the old name
+packages/lagrange_kernel/UPGRADING.md	(?i)axonn	upgrade: what a product does for each renamed value
 packages/lagrange_engine/test_kit/lagrange/test_kit/generated_app.ex	\.axonn/plan\.json	window: the old name read beside the new one	port-the-products-to-the-standard-connection	2026-12-31
 packages/lagrange_test_kit/lib/lagrange_test_kit/bucket.ex	lagrange\|axonn	window: sweeps buckets an old pin left on a machine	port-the-products-to-the-standard-connection	2026-12-31
-packages/lagrange_test_kit/lib/lagrange_test_kit/bucket.ex	axonn-dev-admin-token|axonn-test-assets|GKaxonndev|axonndevsecretkey	test fixture: the dev object store's defaults, the same in `lagrange_storage/config/storage.exs`
+packages/lagrange_test_kit/lib/lagrange_test_kit/bucket.ex	axonn-dev-admin-token|axonn-test-assets|GKaxonndev|axonndevsecretkey	persisted: the dev object store's defaults, the same in `lagrange_storage/config/storage.exs`
 packages/lagrange_test_kit/lib/lagrange_test_kit/database.ex	axonn_test_|axonn_tpl_|axonn\.test|axonn\.worktree|`axonn`	window: sweeps the servers, databases and templates an old pin left on a machine	port-the-products-to-the-standard-connection	2026-12-31
 packages/lagrange_test_kit/test/lagrange_test_kit/database_old_pin_test.exs	axonn	window: pins the sweep of what an old pin left on a machine	port-the-products-to-the-standard-connection	2026-12-31
-packages/lagrange_test_kit/lib/lagrange_test_kit/owner.ex	axonn_owner	persisted: `fair_engine` writes this key into jobs already queued
-packages/lagrange_test_kit/test/lagrange_test_kit/renamed_variables_test.exs	AXONN_	test fixture: the name the kit no longer reads
-packages/lagrange_host/test/lagrange_status_test.exs	AXONN_ROOT	test fixture: the name a host script no longer reads
-packages/lagrange_test_kit/test/lagrange_test_kit/untested_actions_test.exs	no-axonn-paths	the subject slugs the title of `verification/FR-1075/S1`, which says the task needs no axonn path
+packages/lagrange_test_kit/test/lagrange_test_kit/renamed_variables_test.exs	AXONN_	not a read: the name the kit no longer reads
+packages/lagrange_host/test/lagrange_status_test.exs	AXONN_ROOT	not a read: the name a host script no longer reads
+packages/lagrange_test_kit/test/lagrange_test_kit/untested_actions_test.exs	no-axonn-paths	not a read: the subject slugs the title of `verification/FR-1075/S1`, which says the task needs no axonn path
+.gatehouse.exs	"axonn(?:-ci|-deploy|-gw)?"	gate pattern: the first product's host account names, which the host scripts must read from the account map
+packages/gatehouse_openspec/test/gatehouse/open_spec/contract_fixture_test.exs	\bAxonn\b	not a read: refuses a product module in the kit's contract fixture
+packages/lagrange_app/test/promoted/publish_the_test_kit_as_one_surface/publish_the_test_kit_as_one_surface_test.exs	\\bAxonn\\.	not a read: refuses the first product's modules in the test kit's sources
+packages/lagrange_engine/test/lagrange/engine/roles/model/guard_test.exs	AXONN_	not a read: refuses the old variable in the guard's message
+packages/lagrange_hosting/test/lagrange/hosting/boundary_test.exs	\\bAxonn\(Web\)	not a read: refuses the first product's modules in the package
+packages/lagrange_host/test/product_names_test.exs	~r/axonn/i	not a read: refuses the first product's names in a second product's units
+packages/lagrange_resource/test/lagrange/resource/names_nothing_outside_test.exs	Axonn	not a read: refuses the first product's modules the package does not define
+packages/lagrange_test_kit/lib/lagrange_test_kit/owner.ex	axonn_owner	window: a job queued before the rename carries the old owner key	take-the-product-name-out-of-the-packages	2026-12-31
+packages/lagrange_kernel/test/lagrange/tenancy/owner_meta_test.exs	axonn_owner	window: a job queued before the rename carries the old owner key	take-the-product-name-out-of-the-packages	2026-12-31
+packages/lagrange_kernel/test/lagrange/platform_drain_test.exs	axonn:drain	window: an old node mid-restart broadcasts the old drain topic	take-the-product-name-out-of-the-packages	2026-12-31
+packages/lagrange_hosting/test/lagrange/hosting/routing/upstream_failed_header_test.exs	x-axonn-upstream-failed	window: a route a running Caddy holds sets the old header until its next update	take-the-product-name-out-of-the-packages	2026-12-31
+packages/lagrange_hosting/test/lagrange/hosting/routing/slot_health_route_test.exs	/_axonn/serving	not a read: asserts the route never asks the old path
+packages/lagrange_browser/test/egress_proxy_test.exs	~r/axonn/i	not a read: asserts a refusal names no product
+packages/lagrange_web_kit/lib/mix/tasks/lagrange_web_kit.upgrade.ex	axonn	upgrade: the upgrader rewrites a product's old kit event, header and serving names
+packages/lagrange_web_kit/test/mix/tasks/lagrange_web_kit_upgrade_test.exs	axonn	upgrade: what the upgrader rewrites and leaves
+packages/lagrange_web_kit/test/lagrange_web/shell/no_product_name_test.exs	axonn	not a read: asserts the kit names no product outside its persisted reads
+packages/gatehouse_openspec/test/gatehouse/open_spec/shipped_schema_test.exs	schema: axonn	persisted: a repository's config still names the old schema, which its alias resolves
+packages/lagrange_app/test/lagrange_app/extensions_test.exs	axonn_extensions	persisted: the table a generated app's database already holds
+packages/lagrange_engine/test/lagrange/tracing/framework_names_test.exs	axonn\.	window: the exporter writes the old names	port-the-products-to-the-standard-connection	2026-12-31
+packages/lagrange_gen/test/lagrange_gen/extensions_test.exs	axonn_extensions	persisted: the table a generated app's database already holds
+packages/lagrange_gen/test/mix/tasks/lagrange_gen_upgrade_test.exs	AxonnKit|axonn_kit	upgrade: the old kit names the upgrader rewrites
+packages/lagrange_hosting/test/lagrange/hosting/declaration_test.exs	axonn\.yaml	persisted: a generated app's source holds the old file name, read second
+packages/lagrange_hosting/test/lagrange/hosting/name_migrations_test.exs	Axonn\.(Hosting|Routing)\.	upgrade: the job and outbox names the migrations rename

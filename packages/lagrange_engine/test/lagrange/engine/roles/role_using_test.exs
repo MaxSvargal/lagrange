@@ -10,7 +10,7 @@ defmodule Lagrange.Engine.Roles.RoleUsingTest do
   writing `use` and a name -- and it does not exist yet.
 
   ⚠️ This said "the four roles" and "the fifth role"; there are five now, the
-  last being `Axonn.Build.Roles.Verifier`. The number was never the claim.
+  last being `Acme.Build.Roles.Verifier`. The number was never the claim.
   What matters is that the set of roles that override the defaults is *all of
   them*, which stays true every time the set grows -- and that is precisely why
   this file reads the macro's output rather than any role module.

@@ -14,7 +14,7 @@ defmodule LagrangeWeb.Shell.Rail do
     * Selection is a `phx-click`, never `<.link patch>` (`027`):
       the product's `Live.StudioLive` updates and `push_patch`es itself.
     * Collapse and panel choice are client-only:
-      dispatched as `axonn:client-state` at `#studio` and restored
+      dispatched as `lagrange:client-state` at `#studio` and restored
       by `StudioLive`'s `.ClientState` hook. No assign, no event, no address.
       `data-state` on `#studio-sidebar` is `expanded`/`collapsed`;
       `data-expanded` on a project's list is `true`/`false`.
@@ -466,8 +466,8 @@ defmodule LagrangeWeb.Shell.Rail do
                 "rename_conversation",
                 "conversation-title-#{@selected_conversation_id}",
                 "conversation[title]",
-                exec: JS.dispatch("phx:axonn:close-dialog", detail: %{id: "studio-rename-session-content"}),
-                refused: JS.dispatch("axonn:show-modal", to: "#studio-rename-session-content")
+                exec: JS.dispatch("phx:lagrange:close-dialog", detail: %{id: "studio-rename-session-content"}),
+                refused: JS.dispatch("lagrange:show-modal", to: "#studio-rename-session-content")
               )}
             >
               <.form_item class="min-w-0 space-y-ax-75">
@@ -982,7 +982,7 @@ defmodule LagrangeWeb.Shell.Rail do
   # handled by `.ClientState` in the product's `Live.StudioLive`. Values are the
   # `<aside>`'s `data-state` vocabulary, `expanded`/`collapsed`.
   defp collapse_command do
-    JS.dispatch("axonn:client-state",
+    JS.dispatch("lagrange:client-state",
       to: "#studio",
       detail: %{
         target: "studio-sidebar",
@@ -995,7 +995,7 @@ defmodule LagrangeWeb.Shell.Rail do
   # As `collapse_command/0`. ⚠️ `agent` first: it is the rendered
   # default and the hook cycles from the current value.
   defp rail_tab_command do
-    JS.dispatch("axonn:client-state",
+    JS.dispatch("lagrange:client-state",
       to: "#studio",
       detail: %{
         target: "studio-sidebar",
@@ -1016,7 +1016,7 @@ defmodule LagrangeWeb.Shell.Rail do
   # ⚠️ One value makes the hook's `(indexOf + 1) % length` cycle idempotent, and
   # the hook replays it after patch/rejoin; do not set the attribute directly.
   defp show_agent_panel(js) do
-    JS.dispatch(js, "axonn:client-state",
+    JS.dispatch(js, "lagrange:client-state",
       to: "#studio",
       detail: %{
         target: "studio-sidebar",
@@ -1108,7 +1108,7 @@ defmodule LagrangeWeb.Shell.Rail do
       variant="outline"
       size="icon-lg"
       aria-controls="studio-sidebar"
-      phx-click={JS.dispatch("axonn:layer", detail: %{layer: "menu", toggle: true})}
+      phx-click={JS.dispatch("lagrange:layer", detail: %{layer: "menu", toggle: true})}
       data-part="rail-overlay-trigger"
       aria-label={gettext("Menu")}
       class={["shrink-0", Tiers.at(:columns, "hidden")]}
@@ -1120,5 +1120,5 @@ defmodule LagrangeWeb.Shell.Rail do
     """
   end
 
-  defp show_layer(layer), do: JS.dispatch("axonn:layer", detail: %{layer: layer})
+  defp show_layer(layer), do: JS.dispatch("lagrange:layer", detail: %{layer: layer})
 end

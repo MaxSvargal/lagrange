@@ -21,7 +21,7 @@ defmodule LagrangeWeb.Components.Studio.CapabilityTierStateTest do
     * the first width a socket learns is not a crossing.
 
   `:established` belongs to `on_mount/4`, the only caller that knows whether
-  this is a live session; `AxonnWeb.ViewportProbeTest` asserts it.
+  this is a live session; `AcmeWeb.ViewportProbeTest` asserts it.
 
   Handlers are global, so each test tags its socket with a unique `project_id`
   and ignores events carrying anyone else's -- otherwise `async: true` would

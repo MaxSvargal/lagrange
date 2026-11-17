@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Oban job meta carries the test owner as `lagrange_owner`, and the platform drain broadcasts and listens on `lagrange:drain`; both still read the old `axonn_owner` and `axonn:drain` until 2026-12-31 (`platform/FR-274`). The kernel's test repo defaults its database to `lagrange_kernel_test`.
+
 ### Breaking
 
 - Email-domain joining is gone: `Lagrange.Accounts.EmailDomainClaim` (`join_label/0`, `join_name/1`) and the `Lagrange.Platform.TestSupport.Generators.Accounts.domain_offer/0` generator. A migration drops the `email_domain_claims` and `join_exclusions` tables. The upgrade names each call of `Lagrange.Accounts.DomainJoining.offers_for/1` and `join/2` a product still makes.

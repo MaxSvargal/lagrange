@@ -41,7 +41,7 @@ defmodule Lagrange.Engine.AdmissionTest do
   describe "🔒 the reservation is one statement (T062)" do
     # ⚠️ This is the assertion `quickstart.md` Scenario 9 asks for **by name**,
     # and it is here rather than in the concurrency file deliberately. The
-    # module it warns about, `Axonn.Hosting.Beam.Gateway.Changes.ReserveMemory`,
+    # module it warns about, `Acme.Hosting.Beam.Gateway.Changes.ReserveMemory`,
     # ships a read-then-write `change/3` and documents the race in its own
     # moduledoc. Copying it is a two-line edit that leaves every behavioural
     # test passing.

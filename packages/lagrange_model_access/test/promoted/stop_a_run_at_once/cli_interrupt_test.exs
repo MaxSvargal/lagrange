@@ -5,7 +5,7 @@ defmodule Lagrange.Promoted.StopARunAtOnce.CliInterruptTest do
 
   ## ⚠️ The child is a shell script, and that is not a fake
 
-  As in `Axonn.Engine.Roles.Model.Delegated.CliTest`: substituting the binary
+  As in `Acme.Engine.Roles.Model.Delegated.CliTest`: substituting the binary
   keeps the argv, the confinement, the muontrap wrapper, the stdin channel,
   the read loop and the metering under test. The script plays the harness's
   side of the stream-JSON protocol:

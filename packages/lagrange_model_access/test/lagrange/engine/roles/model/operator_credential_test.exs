@@ -61,5 +61,5 @@ defmodule Lagrange.Engine.Roles.Model.OperatorCredentialTest do
     end
   end
 
-  defp unique_name, do: "AXONN_TEST_CREDENTIAL_#{System.unique_integer([:positive])}"
+  defp unique_name, do: "ACME_TEST_CREDENTIAL_#{System.unique_integer([:positive])}"
 end

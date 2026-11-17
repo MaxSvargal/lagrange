@@ -97,7 +97,7 @@ defmodule Lagrange.Engine.Roles.Model.Transcript do
 
   def stream(%Identity{} = identity, phase, opts, fun)
       when is_atom(phase) and is_list(opts) and is_function(fun, 1) do
-    state = :ets.new(:axonn_run_transcript, [:set, :public])
+    state = :ets.new(:lagrange_run_transcript, [:set, :public])
     blocks = Prose.carried_blocks(Keyword.get(opts, :reply, :prose))
     summary? = Keyword.get(opts, :summary, false)
     ToolCalls.withhold(state, Keyword.get(opts, :withhold_tools, []))

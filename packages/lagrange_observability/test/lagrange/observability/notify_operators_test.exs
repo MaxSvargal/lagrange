@@ -15,7 +15,7 @@ defmodule Lagrange.Observability.NotifyOperatorsTest do
   @chat "-1001"
   @telegram [
     bot_token: "test-bot-token",
-    bot_username: "axonn_test_bot",
+    bot_username: "acme_test_bot",
     req_options: [plug: {Req.Test, Telegram}, retry: false]
   ]
 
@@ -51,13 +51,13 @@ defmodule Lagrange.Observability.NotifyOperatorsTest do
   @tag subject: "Lagrange.Observability.Effects.NotifyOperators/mails-and-posts-chat"
   test "a firing alert mails every operator and posts its rule to the operator chat" do
     chat()
-    alert = fire("axonn.slo.test.chat")
+    alert = fire("acme.slo.test.chat")
 
     assert :ok = NotifyOperators.run(%{"id" => alert.id}, %{})
 
     assert_email_sent(to: "ops@example.com")
     assert_received {:telegram, %{"chat_id" => @chat, "text" => text}}
-    assert text =~ "axonn.slo.test.chat"
+    assert text =~ "acme.slo.test.chat"
     assert text =~ "14.4"
   end
 
@@ -69,7 +69,7 @@ defmodule Lagrange.Observability.NotifyOperatorsTest do
       conn |> Plug.Conn.put_status(403) |> Req.Test.json(%{ok: false})
     end)
 
-    alert = fire("axonn.slo.test.refused")
+    alert = fire("acme.slo.test.refused")
 
     log =
       ExUnit.CaptureLog.capture_log(fn ->
@@ -82,7 +82,7 @@ defmodule Lagrange.Observability.NotifyOperatorsTest do
 
   @tag subject: "Lagrange.Observability.Effects.NotifyOperators/no-chat-posts-nothing"
   test "no operator chat configured posts nothing" do
-    alert = fire("axonn.slo.test.nochat")
+    alert = fire("acme.slo.test.nochat")
 
     assert :ok = NotifyOperators.run(%{"id" => alert.id}, %{})
 

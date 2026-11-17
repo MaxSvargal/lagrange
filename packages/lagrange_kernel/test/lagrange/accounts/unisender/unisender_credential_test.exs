@@ -49,7 +49,7 @@ defmodule Lagrange.Accounts.Unisender.UnisenderCredentialTest do
 
       email =
         Swoosh.Email.new()
-        |> Swoosh.Email.from({"Axonn", "noreply@example.com"})
+        |> Swoosh.Email.from({"Acme", "noreply@example.com"})
         |> Swoosh.Email.to("someone@example.test")
         |> Swoosh.Email.subject("subject")
         |> Swoosh.Email.html_body("<p>body</p>")

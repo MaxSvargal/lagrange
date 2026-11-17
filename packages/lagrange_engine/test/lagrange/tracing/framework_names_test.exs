@@ -61,12 +61,12 @@ defmodule Lagrange.Tracing.FrameworkNamesTest do
       assert_receive {:span, span(name: name) = root}
       assert name == "lagrange.flow.build.run"
 
-      product = :otel_resource.create([{:"service.name", "axonn"}])
+      product = :otel_resource.create([{:"service.name", "acme"}])
       {exported, resource} = export(root, product)
 
       assert span(exported, :name) == "lagrange.flow.build.run"
 
-      assert {:"service.name", "axonn"} in :otel_attributes.map(
+      assert {:"service.name", "acme"} in :otel_attributes.map(
                :otel_resource.attributes(resource)
              )
     end

@@ -46,7 +46,7 @@ defmodule Lagrange.Mailer.UnisenderGoTest do
 
   defp email do
     Swoosh.Email.new()
-    |> Swoosh.Email.from({"Axonn", "noreply@axonn.test"})
+    |> Swoosh.Email.from({"Acme", "noreply@acme.test"})
     |> Swoosh.Email.to("recipient@example.test")
     |> Swoosh.Email.subject("subject")
     |> Swoosh.Email.html_body("<p>body</p>")

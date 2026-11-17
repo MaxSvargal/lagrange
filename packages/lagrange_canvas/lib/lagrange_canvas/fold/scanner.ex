@@ -18,14 +18,13 @@ defmodule LagrangeCanvas.Fold.Scanner do
   - after `style`, `script`, `xmp`, `iframe`, `noembed`, `noframes` (RAWTEXT)
     and `title`, `textarea` (RCDATA), nothing is a tag until that element's own
     end tag, unless the start tag was self-closing;
-  - a start tag already carrying `data-axonn-element` keeps that identity and
+  - a start tag already carrying `data-lagrange-element` keeps that identity and
     does not advance the count (`identity.js` `stamp`).
 
-  Each counted start tag gains `data-axonn-fold="#<n>"` directly after its name.
+  Each counted start tag gains `data-lagrange-fold="#<n>"` directly after its name.
   Everything else in the source is left byte for byte.
   """
 
-  @marker "data-axonn-fold"
   @skip ~w(html head body)
   @void ~w(area base br col embed hr img input link meta param source track wbr)
   @raw ~w(style script xmp iframe noembed noframes title textarea)
@@ -44,7 +43,7 @@ defmodule LagrangeCanvas.Fold.Scanner do
         part = [
           binary_part(html, from, offset - from),
           " ",
-          @marker,
+          LagrangeCanvas.Fold.attribute("fold"),
           "=\"",
           key,
           "\""
@@ -133,7 +132,7 @@ defmodule LagrangeCanvas.Fold.Scanner do
 
       {:done, next, self_closing, attrs} ->
         {count, acc} =
-          if "data-axonn-element" in attrs,
+          if LagrangeCanvas.Fold.attribute("element") in attrs,
             do: {count, acc},
             else:
               {count + 1,

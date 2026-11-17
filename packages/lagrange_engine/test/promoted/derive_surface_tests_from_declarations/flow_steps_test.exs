@@ -14,7 +14,7 @@ defmodule Lagrange.Promoted.DeriveSurfaceTestsFromDeclarations.FlowStepsTest do
 
   defp companion(body) do
     name =
-      "Axonn.Promoted.DeriveSurfaceTestsFromDeclarations.FX.ParentExamples" <>
+      "Acme.Promoted.DeriveSurfaceTestsFromDeclarations.FX.ParentExamples" <>
         "#{System.unique_integer([:positive])}"
 
     [{module, _binary}] =

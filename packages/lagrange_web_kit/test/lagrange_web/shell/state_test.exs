@@ -15,7 +15,7 @@ defmodule LagrangeWeb.Components.Studio.StateTest do
     * A component that renders five distinct sentences and no attribute is
       legible and unassertable -- every browser check that wanted to locate a
       state would have to anchor on a class, which
-      `AxonnWeb.Browser.SelectorDisciplineTest` forbids and states why.
+      `AcmeWeb.Browser.SelectorDisciplineTest` forbids and states why.
 
   So both are asserted, per state and per surface value, and neither is
   inferred from the other.
@@ -167,7 +167,7 @@ defmodule LagrangeWeb.Components.Studio.StateTest do
   end
 
   describe "every surface renders every value it declares" do
-    # ⚠️ The claim `AxonnWeb.Browser.StateCompletenessTest` cannot make. That
+    # ⚠️ The claim `AcmeWeb.Browser.StateCompletenessTest` cannot make. That
     # file checks the declared SET against the module that defines what the
     # surface can be handed; this one checks that each member of the set
     # actually renders, which needs one render per value and no browser.

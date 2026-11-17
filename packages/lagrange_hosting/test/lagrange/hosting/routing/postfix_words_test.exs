@@ -19,7 +19,7 @@ defmodule Lagrange.Hosting.Routing.PostfixWordsTest do
 
   # Any base the walk could append to; the words are graded as the hostname's
   # first label, which is the only position they ever occupy.
-  @base "axonn.io"
+  @base "acme.io"
 
   @tag subject: "Lagrange.Hosting.Routing.PostfixWords/list-empty"
   test "the list is not empty" do

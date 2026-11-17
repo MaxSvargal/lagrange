@@ -140,7 +140,7 @@ defmodule Lagrange.Hosting.Beam.GatewayAdmissionTest do
 
       Admission.register(%{
         node_name: "gw-#{System.unique_integer([:positive])}",
-        launch_target: "axonn-gw@10.77.0.2",
+        launch_target: "acme-gw@10.77.0.2",
         max_sandboxes: 10,
         memory_total_mb: 65_536
       })

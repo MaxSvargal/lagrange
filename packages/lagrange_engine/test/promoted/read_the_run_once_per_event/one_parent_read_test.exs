@@ -76,7 +76,7 @@ defmodule Lagrange.Promoted.ReadTheRunOncePerEvent.OneParentReadTest do
   test "a caller's context cannot supply the parent", ctx do
     %Run{} = run = ctx.run
     forged = %{run | tenant_id: ctx.other.id, state: :running}
-    claim = %{axonn_parent: %{{Run, ctx.run.id} => forged}}
+    claim = %{lagrange_parent: %{{Run, ctx.run.id} => forged}}
 
     assert {:error, %Ash.Error.Forbidden{}} =
              emit(ctx.run, scope: ctx.other_scope, context: claim)

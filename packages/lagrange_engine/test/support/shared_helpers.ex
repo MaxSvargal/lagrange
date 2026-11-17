@@ -123,10 +123,10 @@ defmodule Lagrange.Engine.Test.SharedHelpers do
       ["Lagrange", "Tracing" | _] -> :lagrange_engine
       ["Lagrange", "ModelAccess" | _] -> :lagrange_model_access
       ["Lagrange" | _] -> :lagrange_kernel
-      _ -> :axonn
+      _ -> :acme
     end
   rescue
-    ArgumentError -> :axonn
+    ArgumentError -> :acme
   end
 
   def reload(record), do: Ash.get!(record.__struct__, record.id, authorize?: false)

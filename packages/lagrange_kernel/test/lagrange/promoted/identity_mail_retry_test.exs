@@ -17,7 +17,7 @@ defmodule Lagrange.Promoted.IdentityMailKeepsTryingWhileItsLinkLives.IdentityMai
   alias Lagrange.Accounts.IdentityMail
   alias Lagrange.Accounts.User
 
-  @moduletag app: :axonn
+  @moduletag app: :acme
 
   @half_hour 30 * 60
 

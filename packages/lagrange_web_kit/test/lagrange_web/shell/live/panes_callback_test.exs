@@ -55,7 +55,7 @@ defmodule LagrangeWeb.Shell.Live.PanesCallbackTest do
     message =
       compile_error(
         quote do
-          defmodule AxonnWeb.Shell.Live.PanesCallbackTest.BadLive do
+          defmodule AcmeWeb.Shell.Live.PanesCallbackTest.BadLive do
             use Phoenix.LiveView
             use LagrangeWeb.Shell.Live
 

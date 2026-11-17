@@ -1152,7 +1152,7 @@ async function record(response, responses, out, maxBody) {
     status: response.status(),
     content_type: headers["content-type"] ?? null,
     size: headers["content-length"] ? Number(headers["content-length"]) : null,
-    refused: headers["x-axonn-refused"] ?? null,
+    refused: headers["x-lagrange-refused"] ?? null,
     hash: null,
     body: null,
   };
@@ -1206,7 +1206,7 @@ async function hashOversized(page, responses, maxBody, left) {
 async function judge(page, url, main, { documents, idle }) {
   const status = main ? main.status() : null;
   const headers = main ? main.headers() : {};
-  const refused = headers["x-axonn-refused"];
+  const refused = headers["x-lagrange-refused"];
 
   if (refused) return { failure: `the platform refused the site's address (${refused})` };
 
@@ -1355,7 +1355,7 @@ async function fetchOne(page, { url, kind, responses, out, maxBody, timeout }) {
     const headers = response.headers();
     entry.status = response.status();
     entry.content_type = headers["content-type"] ?? null;
-    entry.refused = headers["x-axonn-refused"] ?? null;
+    entry.refused = headers["x-lagrange-refused"] ?? null;
     const length = headers["content-length"] ? Number(headers["content-length"]) : null;
 
     if (response.ok() && (length === null || length <= maxBody * HASH_LIMIT_FACTOR)) {

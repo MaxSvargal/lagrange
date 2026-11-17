@@ -64,7 +64,7 @@ defmodule LagrangeAdminWeb.PagesTest do
   @tag subject: "LagrangeAdminWeb.Pages/a-liveresource-with-no-pages-entry-fails"
   test "a LiveResource with no Pages entry fails compilation and names the module" do
     source = """
-    defmodule AxonnAdminWeb.UndeclaredLive do
+    defmodule AcmeAdminWeb.UndeclaredLive do
       use LagrangeAdminWeb.LiveResource
 
       backpex do
@@ -81,7 +81,7 @@ defmodule LagrangeAdminWeb.PagesTest do
     """
 
     message = undeclared_live_resource(source)
-    assert message =~ "AxonnAdminWeb.UndeclaredLive"
+    assert message =~ "AcmeAdminWeb.UndeclaredLive"
     assert message =~ "LagrangeAdminWeb.Pages"
   end
 
@@ -153,18 +153,18 @@ defmodule LagrangeAdminWeb.PagesTest do
         use LagrangeAdminWeb.ProductAdmin
 
         run_sections do
-          section :build, AxonnAdminWeb.Product.NoSuchSection
+          section :build, AcmeAdminWeb.Product.NoSuchSection
         end
       end
       """)
 
-    assert message =~ "AxonnAdminWeb.Product.NoSuchSection"
+    assert message =~ "AcmeAdminWeb.Product.NoSuchSection"
     assert message =~ "fixture_admin.ex"
 
     errors =
       Validate.errors(%{
-        run_sections: [section(:build, AxonnAdminWeb.Product.NoSuchSection)],
-        pages: [page("/promos", live_resource: AxonnAdminWeb.ElsewhereLive)]
+        run_sections: [section(:build, AcmeAdminWeb.Product.NoSuchSection)],
+        pages: [page("/promos", live_resource: AcmeAdminWeb.ElsewhereLive)]
       })
 
     assert [:missing_module, :missing_module] == Enum.map(errors, &elem(&1, 0))
@@ -211,7 +211,7 @@ defmodule LagrangeAdminWeb.PagesTest do
   @tag subject: "LagrangeAdminWeb.LiveResource/a-product-liveresource-its-declaration-leaves-out"
   test "a product LiveResource its declaration leaves out fails compilation, naming it" do
     source = """
-    defmodule AxonnAdminWeb.Product.UndeclaredLive do
+    defmodule AcmeAdminWeb.Product.UndeclaredLive do
       use LagrangeAdminWeb.LiveResource
 
       backpex do
@@ -228,7 +228,7 @@ defmodule LagrangeAdminWeb.PagesTest do
     """
 
     message = undeclared_live_resource(source)
-    assert message =~ "AxonnAdminWeb.Product.UndeclaredLive"
+    assert message =~ "AcmeAdminWeb.Product.UndeclaredLive"
     assert message =~ "the product's admin declaration"
   end
 end

@@ -46,7 +46,7 @@ defmodule LagrangeWeb.Shell.ResizeHandle do
       {render_slot(@inner_block)}
     </div>
     <%!-- The drag writes one custom property on the region it names and
-          announces it on `axonn:client-state`, so `Layout`'s `.ClientState`
+          announces it on `lagrange:client-state`, so `Layout`'s `.ClientState`
           replays it after a patch or rejoin. Display state stays off the wire:
           no `pushEvent`, no patch, no query parameter.
           Bounds are read from `--ax-rail-w-min`/`-max` on `:root`, since

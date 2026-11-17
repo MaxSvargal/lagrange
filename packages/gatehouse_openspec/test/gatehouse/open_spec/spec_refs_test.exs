@@ -15,12 +15,12 @@ defmodule Gatehouse.OpenSpec.SpecRefsTest do
 
     put(
       root,
-      "apps/axonn/lib/axonn/invoice.ex",
-      "defmodule Axonn.Invoice do\n  defmodule Line do\n  end\nend\n"
+      "apps/acme/lib/acme/invoice.ex",
+      "defmodule Acme.Invoice do\n  defmodule Line do\n  end\nend\n"
     )
 
-    put(root, "apps/axonn/lib/axonn.ex", "defmodule Axonn do\nend\n")
-    put(root, "apps/axonn/test/test_helper.exs", "")
+    put(root, "apps/acme/lib/acme.ex", "defmodule Acme do\nend\n")
+    put(root, "apps/acme/test/test_helper.exs", "")
     put(root, @baseline, "")
     :ok
   end
@@ -32,12 +32,12 @@ defmodule Gatehouse.OpenSpec.SpecRefsTest do
 
   test "names that exist pass", %{tmp_dir: root} do
     spec(root, """
-    `Axonn.Invoice` in `apps/axonn/lib/axonn/invoice.ex`, `apps/axonn/lib/**/*.ex`,
-    `Axonn.Invoice.issue/2`, `%Axonn.Invoice{}`, `Gatehouse.Finding`, `text/html`,
+    `Acme.Invoice` in `apps/acme/lib/acme/invoice.ex`, `apps/acme/lib/**/*.ex`,
+    `Acme.Invoice.issue/2`, `%Acme.Invoice{}`, `Gatehouse.Finding`, `text/html`,
     `Gatehouse.OpenSpec` as a namespace and `Invoice.Line` as an alias.
 
     ```
-    `Axonn.Fenced.Away`
+    `Acme.Fenced.Away`
     ```
     """)
 
@@ -46,49 +46,49 @@ defmodule Gatehouse.OpenSpec.SpecRefsTest do
 
   @tag scenario: "verification/FR-073/S1"
   test "a removed module fails its spec, though its prefix exists", %{tmp_dir: root} do
-    spec(root, "Line one.\nCalls `Axonn.Nowhere.Thing` to bill.\n")
+    spec(root, "Line one.\nCalls `Acme.Nowhere.Thing` to bill.\n")
 
     assert messages(SpecRefs.findings(root)) == [
-             "#{@spec_path}:4: spec refs: `Axonn.Nowhere.Thing` names nothing in the tree"
+             "#{@spec_path}:4: spec refs: `Acme.Nowhere.Thing` names nothing in the tree"
            ]
   end
 
   @tag scenario: "verification/FR-073/S2"
   test "a moved file fails its spec", %{tmp_dir: root} do
-    spec(root, "See `apps/axonn/lib/axonn/gone.ex` and `apps/axonn/lib/nowhere/*.ex`.\n")
+    spec(root, "See `apps/acme/lib/acme/gone.ex` and `apps/acme/lib/nowhere/*.ex`.\n")
 
     assert messages(SpecRefs.findings(root)) == [
-             "#{@spec_path}:3: spec refs: `apps/axonn/lib/axonn/gone.ex` names nothing in the tree",
-             "#{@spec_path}:3: spec refs: `apps/axonn/lib/nowhere/*.ex` names nothing in the tree"
+             "#{@spec_path}:3: spec refs: `apps/acme/lib/acme/gone.ex` names nothing in the tree",
+             "#{@spec_path}:3: spec refs: `apps/acme/lib/nowhere/*.ex` names nothing in the tree"
            ]
   end
 
   @tag scenario: "verification/FR-073/S3"
   test "a baseline row that resolves, or that no spec names, is stale", %{tmp_dir: root} do
-    spec(root, "Calls `Axonn.Example.Widget` and `Axonn.Invoice`.\n")
+    spec(root, "Calls `Acme.Example.Widget` and `Acme.Invoice`.\n")
 
     put(
       root,
       @baseline,
-      "# illustrative\nAxonn.Example.Widget\nAxonn.Invoice\nAxonn.Unused.Name\n"
+      "# illustrative\nAcme.Example.Widget\nAcme.Invoice\nAcme.Unused.Name\n"
     )
 
     assert messages(SpecRefs.findings(root)) == [
-             "#{@baseline}: spec refs: `Axonn.Invoice` now resolves; remove the row",
-             "#{@baseline}: spec refs: `Axonn.Unused.Name` is named by no spec; remove the row"
+             "#{@baseline}: spec refs: `Acme.Invoice` now resolves; remove the row",
+             "#{@baseline}: spec refs: `Acme.Unused.Name` is named by no spec; remove the row"
            ]
   end
 
   test "a beam left in _build by an app the project no longer has resolves nothing",
        %{tmp_dir: root} do
     ebin = Path.join(root, "_build/test/lib/gone_engine/ebin")
-    stale_beam(ebin, Axonn.Engine.StaleGates)
+    stale_beam(ebin, Acme.Engine.StaleGates)
     on_exit(fn -> Code.delete_path(ebin) end)
 
-    spec(root, "Runs `Axonn.Engine.StaleGates`.\n")
-    put(root, @baseline, "Axonn.Engine.StaleGates\n")
+    spec(root, "Runs `Acme.Engine.StaleGates`.\n")
+    put(root, @baseline, "Acme.Engine.StaleGates\n")
 
-    assert Code.ensure_loaded?(Axonn.Engine.StaleGates)
+    assert Code.ensure_loaded?(Acme.Engine.StaleGates)
     assert SpecRefs.findings(root) == []
   end
 
@@ -103,7 +103,7 @@ defmodule Gatehouse.OpenSpec.SpecRefsTest do
 
   test "with no refs setting the check finds nothing", %{tmp_dir: root} do
     config(root, [])
-    spec(root, "`Axonn.Nowhere.Thing`\n")
+    spec(root, "`Acme.Nowhere.Thing`\n")
     assert SpecRefs.findings(root) == []
   end
 end

@@ -215,7 +215,7 @@ defmodule LagrangeWeb.Shell.Layout do
           the address. A hook, not `JS.toggle_attribute/1` alone: the patcher
           resets server-rendered attributes on every patch and rejoin, so the
           hook re-applies the builder's choice. Controls dispatch
-          `axonn:client-state`; choices are kept per person and workspace in
+          `lagrange:client-state`; choices are kept per person and workspace in
           `localStorage`. --%>
     <script :type={Phoenix.LiveView.ColocatedHook} name=".ClientState">
       import hook from "@/js/studio/layout/client_state.js";
@@ -305,7 +305,7 @@ defmodule LagrangeWeb.Shell.Layout do
           aria-controls="studio-inspector-dock"
           aria-label={gettext("Show the editor")}
           phx-click={
-            JS.dispatch("axonn:client-state",
+            JS.dispatch("lagrange:client-state",
               to: "#studio",
               detail: %{target: "studio-inspector-dock", attribute: "data-dock", values: ["open"]}
             )

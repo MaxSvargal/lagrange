@@ -2,7 +2,7 @@ defmodule Lagrange.Engine.Scheduling.AGateThatCannotExpireIsDiscardedNotRetriedF
   @moduledoc """
   `agents/schedule-from-the-resource/S1`.
 
-  `Axonn.Workers.GateExpiryWorker.expire/1` swallowed every failure: on any
+  `Acme.Workers.GateExpiryWorker.expire/1` swallowed every failure: on any
   error it `Logger.warning`d and returned `:ok` regardless, so a gate that
   could never expire was retried forever, once per crontab tick, with
   nothing to count and nothing to bound it -- the exact defect this change's
@@ -68,7 +68,7 @@ defmodule Lagrange.Engine.Scheduling.AGateThatCannotExpireIsDiscardedNotRetriedF
   alias Lagrange.Engine.Test.Generators
   alias Lagrange.Engine.Test.Triggers
 
-  # `schedule-from-the-resource` 6.2 deleted `Axonn.Workers.GateExpiryWorker`.
+  # `schedule-from-the-resource` 6.2 deleted `Acme.Workers.GateExpiryWorker`.
   # Before the cutover, this file had a `describe "the old worker (before
   # this change)"` block here that called `GateExpiryWorker.perform/1`
   # directly against a gate whose run's tenant was suspended, and asserted

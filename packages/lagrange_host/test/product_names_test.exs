@@ -57,24 +57,24 @@ defmodule LagrangeHost.ProductNamesTest do
     @describetag scenario: "deployment/FR-093/S1"
 
     @tag subject: "deployment/FR-093/S1"
-    test "axonn's inventory renders today's names", %{tmp_dir: dir} do
-      vars = ["lagrange_release_name=axonn"]
+    test "acme's inventory renders today's names", %{tmp_dir: dir} do
+      vars = ["lagrange_release_name=acme"]
 
       assert names(dir, vars) == """
-             role=axonn_app
-             database=axonn_prod
-             User=axonn
-             Group=axonn
-             Slice=axonn.slice
-             WorkingDirectory=/opt/axonn
-             EnvironmentFile=/etc/axonn/axonn.env
-             release=/opt/axonn/current
-             storage=/var/lib/axonn
-             deployed=/opt/axonn/deployed
-             units=axonn.service,axonn@a.service,axonn@b.service
+             role=acme_app
+             database=acme_prod
+             User=acme
+             Group=acme
+             Slice=acme.slice
+             WorkingDirectory=/opt/acme
+             EnvironmentFile=/etc/acme/acme.env
+             release=/opt/acme/current
+             storage=/var/lib/acme
+             deployed=/opt/acme/deployed
+             units=acme.service,acme@a.service,acme@b.service
              """
 
-      assert nodes(dir, vars) == ["axonn_a@127.0.0.1", "axonn_b@127.0.0.1"]
+      assert nodes(dir, vars) == ["acme_a@127.0.0.1", "acme_b@127.0.0.1"]
     end
   end
 
@@ -85,12 +85,12 @@ defmodule LagrangeHost.ProductNamesTest do
     test "lagrange_product: reelsberry names reelsberry's role, env file and nodes", %{
       tmp_dir: dir
     } do
-      vars = ["lagrange_release_name=axonn", "lagrange_product=reelsberry"]
+      vars = ["lagrange_release_name=acme", "lagrange_product=reelsberry"]
       out = names(dir, vars)
 
       assert out =~ "role=reelsberry_app\n"
       assert out =~ "EnvironmentFile=/etc/reelsberry/reelsberry.env\n"
-      refute out =~ "axonn"
+      refute out =~ "acme"
       assert nodes(dir, vars) == ["reelsberry_a@127.0.0.1", "reelsberry_b@127.0.0.1"]
     end
   end

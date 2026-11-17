@@ -104,7 +104,7 @@ defmodule LagrangeWeb.Shell.UI.Popover do
   slot :inner_block, required: true
 
   # An open popover is not an attribute, so a patch cannot close it.
-  # `open={true}` dispatches `axonn:show-popover` on mount and `events.js`
+  # `open={true}` dispatches `lagrange:show-popover` on mount and `events.js`
   # calls `showPopover()`; it never re-runs on a later patch.
   #
   # Entrance and exit are CSS transitions on `:popover-open` (`app.css`,
@@ -116,7 +116,7 @@ defmodule LagrangeWeb.Shell.UI.Popover do
       |> assign(:on_close, command(assigns[:"on-close"]))
       |> assign(
         :mounted,
-        if(assigns.open, do: Phoenix.LiveView.JS.dispatch("axonn:show-popover"))
+        if(assigns.open, do: Phoenix.LiveView.JS.dispatch("lagrange:show-popover"))
       )
       |> assign(:offset, assigns[:"side-offset"])
 

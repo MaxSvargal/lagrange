@@ -4,6 +4,7 @@
 
 ### Breaking
 
+- The kit's browser events are `lagrange:<name>` and its response headers `x-lagrange-<name>`; the slot health check asks `/_lagrange/serving`. `mix lagrange_web_kit.upgrade`, run by `mix lagrange.upgrade`, rewrites a product's `axonn:` kit events, `x-axonn-` kit headers and `/_axonn/serving` in its `lib`, `assets`, `dev`, `test` and `ops/caddy` sources, and leaves its own names (`web-shell/FR-416`, `web-shell/FR-417`).
 - `LagrangeWeb.OrganizationController.join/2`, `LagrangeWeb.OrganizationHTML.join_offers/1` and the `POST /organizations/:tenant_id/join` route are removed with email-domain joining. The organizations pages offer creating one and the invitations.
 
 - Run as its own project from a product's `deps/lagrange`, as a product's `mix gettext.extract` alias runs it, the kit builds under `_build/lagrange_web_kit` beside the product's `deps` instead of a `_build` inside them (`platform/FR-107`). A `_build` left inside the kit by an older pin is no longer read, and can be deleted.

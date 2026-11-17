@@ -34,7 +34,7 @@ defmodule Lagrange.Hosting.Promoted.AllocationAlwaysYieldsALabelTest do
   alias Lagrange.Hosting.Routing.Changes.NormalizeHostname
   alias Lagrange.Hosting.Routing.Label
 
-  @base "axonn.io"
+  @base "acme.io"
 
   property "every project name yields a claimable label" do
     check all(name <- project_name(), max_runs: 30) do

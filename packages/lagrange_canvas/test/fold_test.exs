@@ -102,9 +102,9 @@ defmodule LagrangeCanvas.FoldTest do
       assert Enum.map(Scanner.starts(source), & &1.name) == ["p"]
     end
 
-    @tag subject: "LagrangeCanvas.Fold.fold/3/element-already-carries-data-axonn"
-    test "an element that already carries data-axonn-element keeps it and takes no number" do
-      source = doc(~s(<p data-axonn-element="keep">a</p><p>b</p>))
+    @tag subject: "LagrangeCanvas.Fold.fold/3/element-already-carries-data-lagrange"
+    test "an element that already carries data-lagrange-element keeps it and takes no number" do
+      source = doc(~s(<p data-lagrange-element="keep">a</p><p>b</p>))
 
       folded =
         Fold.fold(
@@ -229,7 +229,7 @@ defmodule LagrangeCanvas.FoldTest do
     @tag subject: "LagrangeCanvas.Fold.fold/3/no-fold-marker-left-output"
     test "no fold marker is left in the output and the doctype is kept" do
       folded = Fold.fold(doc("<p>a</p>"), [edit(1, 0, "text", "b")], @v)
-      refute folded =~ "data-axonn-fold"
+      refute folded =~ "data-lagrange-fold"
       assert folded =~ ~r/\A<!doctype html>/i
     end
   end
@@ -268,8 +268,8 @@ defmodule LagrangeCanvas.FoldTest do
   # ── generators ──────────────────────────────────────────────────────────────
 
   describe "structure and reversals" do
-    @row ~s(<div data-axonn-element="row"><a data-axonn-element="a">A</a>) <>
-           ~s(<b data-axonn-element="b">B</b><i data-axonn-element="c">C</i></div>)
+    @row ~s(<div data-lagrange-element="row"><a data-lagrange-element="a">A</a>) <>
+           ~s(<b data-lagrange-element="b">B</b><i data-lagrange-element="c">C</i></div>)
 
     defp row_edit(seq, identity, property, value, reverses \\ nil),
       do: %{
@@ -283,8 +283,8 @@ defmodule LagrangeCanvas.FoldTest do
     defp row(html) do
       html
       |> LazyHTML.from_document()
-      |> LazyHTML.query(~s([data-axonn-element="row"] > *))
-      |> Enum.map(&(&1 |> LazyHTML.attribute("data-axonn-element") |> List.first()))
+      |> LazyHTML.query(~s([data-lagrange-element="row"] > *))
+      |> Enum.map(&(&1 |> LazyHTML.attribute("data-lagrange-element") |> List.first()))
     end
 
     @tag subject: "LagrangeCanvas.Fold.fold/3/move-lands-at-index-clamped"
@@ -311,8 +311,8 @@ defmodule LagrangeCanvas.FoldTest do
         )
 
       assert row(folded) == ["a", "b", "#{@v}:d4.0", "c"]
-      assert text_of(folded, ~s([data-axonn-element="#{@v}:d4.0"])) == "copy"
-      assert text_of(folded, ~s([data-axonn-element="b"])) == "B"
+      assert text_of(folded, ~s([data-lagrange-element="#{@v}:d4.0"])) == "copy"
+      assert text_of(folded, ~s([data-lagrange-element="b"])) == "B"
     end
 
     @tag subject: "LagrangeCanvas.Fold.fold/3/duplicate-keeps-style-element-carried"
@@ -331,7 +331,7 @@ defmodule LagrangeCanvas.FoldTest do
       copy =
         folded
         |> LazyHTML.from_document()
-        |> LazyHTML.query(~s([data-axonn-element="#{@v}:d2.0"]))
+        |> LazyHTML.query(~s([data-lagrange-element="#{@v}:d2.0"]))
 
       assert copy |> LazyHTML.attribute("class") |> List.first("") =~ "ff0000"
     end
@@ -339,7 +339,7 @@ defmodule LagrangeCanvas.FoldTest do
     @tag subject: "LagrangeCanvas.Fold.fold/3/rich-content-replaces-children"
     test "rich content replaces the children" do
       folded = Fold.fold(doc(@row), [row_edit(1, "a", "content", "x <strong>y</strong>")], @v)
-      assert folded =~ ~s(<a data-axonn-element="a">x <strong>y</strong></a>)
+      assert folded =~ ~s(<a data-lagrange-element="a">x <strong>y</strong></a>)
     end
 
     @tag subject: "LagrangeCanvas.Fold.fold/3/reversed-reversal-restores-edit-reversing"

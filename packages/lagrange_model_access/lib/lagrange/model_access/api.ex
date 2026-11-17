@@ -149,7 +149,7 @@ defmodule Lagrange.ModelAccess.Api do
       "model" => state.model,
       "session_id" => session_id,
       "tools" => Tools.names(tools),
-      "axonn_backend" => "api",
+      "lagrange_backend" => "api",
       "lagrange_provider" => provider_name(provider),
       "prompt_version" => prompt_version(system)
     }

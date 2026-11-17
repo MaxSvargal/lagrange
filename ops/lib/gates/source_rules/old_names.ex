@@ -5,7 +5,7 @@ defmodule Ops.Gates.SourceRules.OldNames do
   (`testing/FR-919`). A package outside `lagrange_hosting` names `AXONN_` only under a
   `not a read:` row, and a window row names no variable and, in its `owner` and `until`
   columns, its owner and end date; past that date it fails (`deployment/FR-123`,
-  `testing/FR-929`).
+  `testing/FR-929`). A row that reaches `packages/` gives a kept kind (`testing/FR-1320`).
   """
 
   @behaviour Gatehouse.SourceRules
@@ -20,6 +20,8 @@ defmodule Ops.Gates.SourceRules.OldNames do
   @package_code ~r{^packages/(?!lagrange_hosting/)[^/]+/((lib|config|priv)/|mix\.exs$)}
   @variable ~r/AXONN_/
   @not_a_read "not a read:"
+  @package_glob ~r/^(packages\/|\{[^}]*\bpackages\b)/
+  @kept ["persisted:", "window:", "generated-app contract:", "upgrade:", @not_a_read, "copyright"]
   @message "names `axonn`: name it after the product (`Lagrange.Config.product_slug/0`) or `lagrange`/`LAGRANGE_`, " <>
              "or add a `glob<TAB>regex<TAB>reason` row to #{@allowlist} (`testing/FR-309`)"
   @read_message "names an `AXONN_` variable: a package reads the `LAGRANGE_` name, or a `#{@not_a_read}` " <>
@@ -32,7 +34,8 @@ defmodule Ops.Gates.SourceRules.OldNames do
       rule("old_names_read", &reads/1),
       rule("old_names_rows", &stale/1),
       rule("old_names_window", &window/1),
-      rule("old_names_window_rows", &window_rows/1)
+      rule("old_names_window_rows", &window_rows/1),
+      rule("old_names_package_rows", &package_rows/1)
     ]
   end
 
@@ -46,6 +49,19 @@ defmodule Ops.Gates.SourceRules.OldNames do
           line: line,
           message:
             "the window for `#{glob}` of #{owner} ended on #{ends}: drop the old name and this row"
+        }
+  end
+
+  defp package_rows(root) do
+    for %{line: line, glob: glob, reason: reason} <- rows(root),
+        Regex.match?(@package_glob, glob),
+        not String.starts_with?(reason, @kept),
+        do: %{
+          file: @allowlist,
+          line: line,
+          message:
+            "the row for `#{glob}` keeps an old name in a package for no kept reason: " <>
+              "rename it, or start the reason with one of #{Enum.join(@kept, ", ")} (`testing/FR-1320`)"
         }
   end
 

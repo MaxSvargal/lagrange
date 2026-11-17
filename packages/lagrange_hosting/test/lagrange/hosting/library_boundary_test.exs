@@ -47,7 +47,7 @@ defmodule Lagrange.Hosting.LibraryBoundaryTest do
   * `Boundary.Checker.errors/2` calls `cycles/1` unconditionally
     (`deps/boundary/lib/boundary/checker.ex:12`) with no option to disable it.
     Both checks above would have to be declared on a boundary inside
-    `apps/axonn`, and a boundary with `deps:` over Build, Design and Studio,
+    `apps/acme`, and a boundary with `deps:` over Build, Design and Studio,
     the three domain pairs `mix gatehouse.graph` measures as mutually
     referencing, emits a `dependency cycle found` warning, which
     `--warnings-as-errors` turns into a red build.
@@ -492,7 +492,7 @@ defmodule Lagrange.Hosting.LibraryBoundaryTest do
     # each file and every check below would pass while reading nothing.
     #
     # Asserted over the real corpus rather than a fixture: the failure being
-    # guarded against is the stripper misbehaving on Axonn's actual sources.
+    # guarded against is the stripper misbehaving on Acme's actual sources.
     found =
       source_files()
       |> Enum.flat_map(&referenced_modules(File.read!(&1)))
@@ -690,7 +690,7 @@ defmodule Lagrange.Hosting.LibraryBoundaryTest do
   end
 
   describe "no references to library internals (FR-004, SC-005)" do
-    @tag subject: "Lagrange.Hosting/nothing-under-apps-axonn-apps-axonn-web-names-exsandbox"
+    @tag subject: "Lagrange.Hosting/nothing-under-apps-acme-apps-acme-web-names-exsandbox"
     test "nothing under lib or test names ExSandbox.Internal.*" do
       offenders =
         for path <- source_files(),
@@ -703,7 +703,7 @@ defmodule Lagrange.Hosting.LibraryBoundaryTest do
                "An internal has no compatibility promise -- see contracts/boundary.md."
     end
 
-    @tag subject: "Lagrange.Hosting/nothing-under-apps-axonn-apps-axonn-web-names-ashsandbox"
+    @tag subject: "Lagrange.Hosting/nothing-under-apps-acme-apps-acme-web-names-ashsandbox"
     test "nothing under lib or test names AshSandbox.Internal.*" do
       offenders =
         for path <- source_files(),
@@ -717,7 +717,7 @@ defmodule Lagrange.Hosting.LibraryBoundaryTest do
   end
 
   describe "only documented-public modules are referenced (T037, FR-014)" do
-    @tag subject: "Lagrange.Hosting/every-library-module-axonn-names"
+    @tag subject: "Lagrange.Hosting/every-library-module-acme-names"
     test "every library module the package names appears on the public list" do
       # The check the Internal-namespace one misses: a module that is private by
       # the contract but public-looking because it was never namespaced.

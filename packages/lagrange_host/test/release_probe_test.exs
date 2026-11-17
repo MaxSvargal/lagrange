@@ -27,14 +27,14 @@ defmodule LagrangeHost.ReleaseProbeTest do
       exit 3 ;;
     start)
       case "$2" in
-      axonn-probe@*)
-        slot="${2#axonn-probe@}"
+      acme-probe@*)
+        slot="${2#acme-probe@}"
         f="#{dir}/probe-${slot%.service}"
         code="$(head -n 1 "$f")"
         tail -n +2 "$f" >"$f.next"
         mv "$f.next" "$f"
         exit "${code:-0}" ;;
-      axonn-setup@*)
+      acme-setup@*)
         [ -f #{dir}/setup-fails ] && exit 1 ;;
       esac ;;
     esac
@@ -55,7 +55,7 @@ defmodule LagrangeHost.ReleaseProbeTest do
   defp env(dir, bin) do
     [
       {"LAGRANGE_ROOT", Path.join(dir, "opt")},
-      {"LAGRANGE_RELEASE", "axonn"},
+      {"LAGRANGE_RELEASE", "acme"},
       {"LAGRANGE_PRODUCT_ENV", Path.join(dir, "none.env")},
       {"LAGRANGE_SYSTEMCTL", Path.join(bin, "systemctl")},
       {"LAGRANGE_JOURNALCTL", Path.join(bin, "journalctl")},
@@ -70,7 +70,7 @@ defmodule LagrangeHost.ReleaseProbeTest do
     File.ln_s!(@old, Path.join(ctx.deployed, "current"))
     File.ln_s!(@old, Path.join(ctx.deployed, "slot-b"))
     File.mkdir_p!(Path.join(ctx.deployed, @old))
-    File.write!(Path.join(ctx.dir, "active-axonn@b.service"), "")
+    File.write!(Path.join(ctx.dir, "active-acme@b.service"), "")
   end
 
   defp probes(ctx, slot, codes) do
@@ -100,7 +100,7 @@ defmodule LagrangeHost.ReleaseProbeTest do
       probes(ctx, "b", [1])
 
       assert {_, 0} = activate(ctx)
-      assert calls(ctx) =~ "start axonn@a.service"
+      assert calls(ctx) =~ "start acme@a.service"
       assert outcome(ctx) == "degraded"
     end
 
@@ -118,8 +118,8 @@ defmodule LagrangeHost.ReleaseProbeTest do
 
       assert {out, 1} = activate(ctx)
       assert out =~ @new and out =~ @old
-      refute calls(ctx) =~ "axonn-setup"
-      refute calls(ctx) =~ "start axonn@a.service"
+      refute calls(ctx) =~ "acme-setup"
+      refute calls(ctx) =~ "start acme@a.service"
       assert outcome(ctx) == ""
       assert File.read_link!(Path.join(ctx.deployed, "current")) == @old
     end
@@ -130,7 +130,7 @@ defmodule LagrangeHost.ReleaseProbeTest do
       probes(ctx, "b", [0])
 
       assert {_, 0} = activate(ctx)
-      assert calls(ctx) =~ "start axonn@a.service"
+      assert calls(ctx) =~ "start acme@a.service"
       assert outcome(ctx) == ""
       assert File.read_link!(Path.join(ctx.deployed, "current")) == @new
     end
@@ -154,7 +154,7 @@ defmodule LagrangeHost.ReleaseProbeTest do
                  stderr_to_stdout: true
                )
 
-      assert out =~ "WARNING: cannot write the deploy marker /run/axonn-deploy/axonn/active"
+      assert out =~ "WARNING: cannot write the deploy marker /run/acme-deploy/acme/active"
       assert File.read_link!(Path.join(ctx.deployed, "current")) == @new
     end
   end
@@ -166,8 +166,8 @@ defmodule LagrangeHost.ReleaseProbeTest do
       File.write!(Path.join(ctx.dir, "no-probe-unit"), "")
 
       assert {_, 0} = activate(ctx)
-      refute calls(ctx) =~ "start axonn-probe@"
-      assert calls(ctx) =~ "start axonn@a.service"
+      refute calls(ctx) =~ "start acme-probe@"
+      assert calls(ctx) =~ "start acme@a.service"
       assert outcome(ctx) == ""
     end
   end
@@ -192,7 +192,7 @@ defmodule LagrangeHost.ReleaseProbeTest do
       assert {out, 1} = activate(ctx)
       assert out =~ "fail identity_base_url `config :lagrange_kernel, :identity_base_url`"
       assert out =~ "#{@old} is still serving"
-      refute calls(ctx) =~ "start axonn@a.service"
+      refute calls(ctx) =~ "start acme@a.service"
       assert File.read_link!(Path.join(ctx.deployed, "current")) == @old
     end
 

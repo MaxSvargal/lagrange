@@ -290,6 +290,7 @@ fun Lagrange.Hosting.Routing.CaddyClient.admin_url/1
 fun Lagrange.Hosting.Routing.CaddyClient.admin_url/2
 fun Lagrange.Hosting.Routing.CaddyClient.crawler_path/0
 fun Lagrange.Hosting.Routing.CaddyClient.failed_header/0
+fun Lagrange.Hosting.Routing.CaddyClient.failed_headers/0
 fun Lagrange.Hosting.Routing.CaddyClient.metrics/0
 fun Lagrange.Hosting.Routing.CaddyClient.metrics/1
 fun Lagrange.Hosting.Routing.CaddyClient.place/2

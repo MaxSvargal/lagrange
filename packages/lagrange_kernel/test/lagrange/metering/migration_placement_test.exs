@@ -39,7 +39,7 @@ defmodule Lagrange.Metering.MigrationPlacementTest do
                        "..",
                        "..",
                        "apps",
-                       "axonn",
+                       "acme",
                        "priv",
                        "repo",
                        "tenant_migrations"
@@ -65,7 +65,7 @@ defmodule Lagrange.Metering.MigrationPlacementTest do
              This is almost always `mix ash.codegen` following a resource that
              declares `multitenancy do strategy :context end`. Fix the resource
              (placement_test.exs asserts the same thing on the DSL) and move the
-             migration to apps/axonn/priv/repo/migrations/.
+             migration to apps/acme/priv/repo/migrations/.
              """
     end
   end

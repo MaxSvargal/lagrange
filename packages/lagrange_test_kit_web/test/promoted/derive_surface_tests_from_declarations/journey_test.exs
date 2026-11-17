@@ -24,7 +24,7 @@ defmodule Lagrange.Promoted.DeriveSurfaceTestsFromDeclarations.JourneyTest do
 
   defp sign_off(press, expect) do
     name =
-      "Axonn.Promoted.DeriveSurfaceTestsFromDeclarations.FX.Journeys" <>
+      "Acme.Promoted.DeriveSurfaceTestsFromDeclarations.FX.Journeys" <>
         "#{System.unique_integer([:positive])}"
 
     body =

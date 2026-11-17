@@ -80,7 +80,7 @@ defmodule Lagrange.Engine.AdmissionConcurrencyTest do
 
   describe "🔒 two starts on one thread (FR-070, Scenario 9a)" do
     # ⚠️ **Simultaneous**, which is the whole of the oracle. The sequential
-    # version of this is already asserted in `Axonn.Engine.SkeletonTest` and it
+    # version of this is already asserted in `Acme.Engine.SkeletonTest` and it
     # passes against a read-then-write check, because there is nothing to race.
     @tag subject: "Lagrange.Engine/exactly-one-runs-other-distinguishably"
     test "exactly one runs and the other is distinguishably refused", ctx do

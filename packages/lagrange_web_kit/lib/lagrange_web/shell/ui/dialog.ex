@@ -14,14 +14,14 @@ defmodule LagrangeWeb.Shell.UI.Dialog do
   * A `<button commandfor="<content id>" command="show-modal">`, before the
     socket connects too. `events.js` runs the same command where
     `commandfor` is not supported.
-  * `JS.dispatch("axonn:show-modal", to: "#<content id>")`, from anything
+  * `JS.dispatch("lagrange:show-modal", to: "#<content id>")`, from anything
     that is not a button (a menu item, say).
   * `open={true}` on `dialog_content/1`: opened when it mounts.
 
   ## Closing it
 
   * The close button, Escape, or the backdrop.
-  * `push_event(socket, "axonn:close-dialog", %{id: "<content id>"})`.
+  * `push_event(socket, "lagrange:close-dialog", %{id: "<content id>"})`.
 
   ## Component events
 
@@ -77,7 +77,7 @@ defmodule LagrangeWeb.Shell.UI.Dialog do
   slot :inner_block, required: true
 
   # ⚠️ `open` is never rendered: `<dialog open>` is non-modal. `open={true}`
-  # dispatches `axonn:show-modal` so `events.js` calls `showModal()`; then the
+  # dispatches `lagrange:show-modal` so `events.js` calls `showModal()`; then the
   # browser owns `open` and `keepReaderState` carries it through patches.
   #
   # ⚠️ **`open:grid`, never `grid`.** A display utility beats the user-agent
@@ -95,7 +95,10 @@ defmodule LagrangeWeb.Shell.UI.Dialog do
       |> assign(:on_close, command(assigns[:"on-close"]))
       |> assign(:closedby, if(close_on_outside, do: "any", else: "closerequest"))
       |> assign(:close_on_backdrop, close_on_outside)
-      |> assign(:mounted, if(assigns.open, do: Phoenix.LiveView.JS.dispatch("axonn:show-modal")))
+      |> assign(
+        :mounted,
+        if(assigns.open, do: Phoenix.LiveView.JS.dispatch("lagrange:show-modal"))
+      )
 
     ~H"""
     <dialog

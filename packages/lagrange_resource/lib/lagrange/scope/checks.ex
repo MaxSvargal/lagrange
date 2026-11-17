@@ -50,7 +50,7 @@ defmodule Lagrange.Scope.Checks do
   @spec parent(Ash.Changeset.t(), Ash.Resource.t(), term()) :: Ash.Resource.Record.t() | nil
   def parent(%Ash.Changeset{context: context}, resource, id) do
     case context do
-      %{axonn_parent: %{{^resource, ^id} => row}} -> row
+      %{lagrange_parent: %{{^resource, ^id} => row}} -> row
       _absent -> read(resource, id)
     end
   end

@@ -16,8 +16,8 @@ defmodule LagrangeCanvas.Fold do
   spec tree builder reorders nodes (implied end tags, foster parenting, head
   relocation), so counting elements of LazyHTML's tree would name the wrong
   one. `Scanner` walks the source as `parse5`'s tokenizer and `stack.js` do, and
-  marks each counted start tag with `data-axonn-fold="#<n>"` before the parse.
-  An element that already carried `data-axonn-element` keeps that identity and
+  marks each counted start tag with `data-lagrange-fold="#<n>"` before the parse.
+  An element that already carried `data-lagrange-element` keeps that identity and
   does not advance the count, as in `stamp`.
 
   An edit that finds no element is skipped and logged.
@@ -26,7 +26,7 @@ defmodule LagrangeCanvas.Fold do
 
   A `class` or `style` edit sets that attribute. A `token` edit
   (`--name: value`) is a declaration in the editor's own theme block, the
-  `<style data-axonn-theme>` that `port.js` writes, appended to the body when
+  `<style data-lagrange-theme>` that `port.js` writes, appended to the body when
   absent. An earlier edit of one of the twelve style ids is written as the class
   `Fold.ClassExpression` finds for it, and only the last such edit of a property
   on an element is folded, since it overrode the ones before.
@@ -49,6 +49,12 @@ defmodule LagrangeCanvas.Fold do
   a `var(--x)` value is kept, a value equal to a declared `:root` variable
   becomes that variable, and anything else is written as a literal. The
   rendering is the same.
+
+  ## Attribute names
+
+  The marks are `<prefix>-fold`, `<prefix>-element` and `<prefix>-theme`, the
+  prefix `config :lagrange_canvas, attribute_prefix:` sets, `data-lagrange` when
+  unset. The examples above use the default.
   """
   @moduledoc tier: :public
   require Logger
@@ -57,11 +63,8 @@ defmodule LagrangeCanvas.Fold do
   alias LagrangeCanvas.Fold.Scanner
   alias LagrangeCanvas.Vocabulary
 
-  @marker "data-axonn-fold"
-  @element "data-axonn-element"
   @reference ~r/^var\(\s*(--[\w-]+)\s*(?:,[^()]*)?\)$/
   @doctype ~r/\A\s*(<!doctype[^>]*>)/i
-  @theme_block "data-axonn-theme"
 
   @typedoc "What the fold needs of an edit, as `packages/canvas-editor` records it."
   @type edit :: %{
@@ -72,6 +75,14 @@ defmodule LagrangeCanvas.Fold do
           optional(:kind) => :element | :document,
           optional(atom()) => term()
         }
+
+  @doc """
+  The mark `name` takes under the configured prefix: `attribute("fold")` is
+  `data-lagrange-fold` by default.
+  """
+  @spec attribute(String.t()) :: String.t()
+  def attribute(name),
+    do: Application.get_env(:lagrange_canvas, :attribute_prefix, "data-lagrange") <> "-" <> name
 
   @doc """
   `document` with `edits` applied in `seq` order, whatever order they are
@@ -203,7 +214,7 @@ defmodule LagrangeCanvas.Fold do
   end
 
   # `"<variant_id>:<n>"` is the n-th stamped element; anything else is a
-  # `data-axonn-element` value the document already carried.
+  # `data-lagrange-element` value the document already carried.
   defp key(identity, variant_id) do
     prefix = variant_id <> ":"
 
@@ -293,7 +304,9 @@ defmodule LagrangeCanvas.Fold do
   end
 
   defp image(%{src: src, alt: alt}, identity),
-    do: {"img", [{"src", src}, {"alt", alt}, {"loading", "lazy"}, {@element, identity}], []}
+    do:
+      {"img", [{"src", src}, {"alt", alt}, {"loading", "lazy"}, {attribute("element"), identity}],
+       []}
 
   # The copy's elements, in document order, take `prefix <> k`; the fold
   # marker stays with the original.
@@ -307,8 +320,8 @@ defmodule LagrangeCanvas.Fold do
       {tag, attrs, children}, k when is_binary(tag) ->
         attrs =
           attrs
-          |> List.keydelete(@marker, 0)
-          |> put_attr(@element, prefix <> Integer.to_string(k))
+          |> List.keydelete(attribute("fold"), 0)
+          |> put_attr(attribute("element"), prefix <> Integer.to_string(k))
 
         {children, next} = number(children, prefix, k + 1)
         {{tag, attrs, children}, next}
@@ -396,10 +409,10 @@ defmodule LagrangeCanvas.Fold do
   defp descend([node | rest], key, op, seen), do: descend(rest, key, op, [node | seen])
 
   defp matches?({tag, attrs, _children}, {:marker, marker}) when is_binary(tag),
-    do: List.keyfind(attrs, @marker, 0) == {@marker, marker}
+    do: List.keyfind(attrs, attribute("fold"), 0) == {attribute("fold"), marker}
 
   defp matches?({tag, attrs, _children}, {:element, identity}) when is_binary(tag),
-    do: List.keyfind(attrs, @element, 0) == {@element, identity}
+    do: List.keyfind(attrs, attribute("element"), 0) == {attribute("element"), identity}
 
   defp matches?(_node, _key), do: false
 
@@ -547,7 +560,7 @@ defmodule LagrangeCanvas.Fold do
       :miss ->
         append_to_body(
           tree,
-          {"style", [{@theme_block, ""}], [theme_css(%{name => value}, [name])]}
+          {"style", [{attribute("theme"), ""}], [theme_css(%{name => value}, [name])]}
         )
     end
   end
@@ -555,7 +568,7 @@ defmodule LagrangeCanvas.Fold do
   defp update_theme_block(nodes, name, value) do
     Enum.reduce_while(Enum.with_index(nodes), :miss, fn
       {{"style", attrs, children}, index}, :miss ->
-        if List.keymember?(attrs, @theme_block, 0) do
+        if List.keymember?(attrs, attribute("theme"), 0) do
           {declared, order} = theme_declarations(Enum.join(Enum.filter(children, &is_binary/1)))
           order = if Map.has_key?(declared, name), do: order, else: order ++ [name]
           css = theme_css(Map.put(declared, name, value), order)
@@ -616,7 +629,7 @@ defmodule LagrangeCanvas.Fold do
   defp strip(tree) do
     LazyHTML.Tree.postwalk(tree, fn
       {tag, attrs, children} when is_binary(tag) ->
-        {tag, List.keydelete(attrs, @marker, 0), children}
+        {tag, List.keydelete(attrs, attribute("fold"), 0), children}
 
       node ->
         node
