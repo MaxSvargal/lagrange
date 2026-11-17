@@ -193,6 +193,7 @@ defmodule Gatehouse.Tests.Reach do
       root: Path.expand(root),
       listed: listed,
       mods: mods,
+      tasks: task_names(mods),
       scans: scans,
       wiring: Map.get(input, :wiring, %{}),
       imports:
@@ -509,6 +510,13 @@ defmodule Gatehouse.Tests.Reach do
 
     for file <- literal_files(ctx, path, literal) do
       if evaluates and code?(ctx.scans[file]), do: {:source, file}, else: {file, :file}
+    end
+  end
+
+  defp resolve({:task, name}, _owner, _path, ctx) do
+    case ctx.tasks do
+      %{^name => m} -> [{:all, m}]
+      _ -> []
     end
   end
 
@@ -955,7 +963,11 @@ defmodule Gatehouse.Tests.Reach do
   end
 
   defp w(bin, env, st) when is_binary(bin) do
-    if path_literal?(bin), do: {env, ref(st, {:lit, bin})}, else: {env, st}
+    cond do
+      path_literal?(bin) -> {env, ref(st, {:lit, bin})}
+      task_name?(bin) -> {env, ref(st, {:task, bin})}
+      true -> {env, st}
+    end
   end
 
   defp w(_other, env, st), do: {env, st}
@@ -998,6 +1010,19 @@ defmodule Gatehouse.Tests.Reach do
   defp head_args({:when, _, [h | guards]}), do: [head_args(h) | guards]
   defp head_args({_name, _, args}) when is_list(args), do: args
   defp head_args(other), do: other
+
+  # A string that can name a Mix task: dot-separated lowercase words.
+  defp task_name?(binary),
+    do:
+      byte_size(binary) < 100 and
+        Regex.match?(~r/\A[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*\z/, binary)
+
+  # The name Mix runs the task module `m` by (`Mix.Tasks.A.Bc` is `a.bc`).
+  defp task_names(mods) do
+    for [:Mix, :Tasks | [_ | _] = rest] = m <- Map.keys(mods),
+        into: %{},
+        do: {Enum.map_join(rest, ".", &Macro.underscore(Atom.to_string(&1))), m}
+  end
 
   defp path_literal?(binary) do
     byte_size(binary) < 200 and Path.extname(binary) != "" and
