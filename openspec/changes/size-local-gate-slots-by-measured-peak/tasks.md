@@ -23,4 +23,5 @@ Caught-by: packages/gatehouse/test/gatehouse/gate_slot_peak_test.exs -- "testing
 
 ## 4. Gates
 
-- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate size-local-gate-slots-by-measured-peak --strict`. Verify each exits 0. {tokens: 15000}
+- [x] 4.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate size-local-gate-slots-by-measured-peak --strict`. Verify each exits 0. {tokens: 15000}
+Verify: `mix precommit` green on base main at 76cb64beb, `mix gatehouse.openspec.ids` with 0 id collisions, `mix gatehouse.openspec.check` clean and `openspec validate size-local-gate-slots-by-measured-peak --strict` valid; each exited 0.
