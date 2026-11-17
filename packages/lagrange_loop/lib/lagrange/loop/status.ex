@@ -32,6 +32,7 @@ defmodule Lagrange.Loop.Status do
 
     text =
       red_main_line(root) <>
+        gate_spend_line(root) <>
         diverged_lines(root) <>
         holds(root) <>
         in_progress(root) <>
@@ -49,6 +50,68 @@ defmodule Lagrange.Loop.Status do
       red -> "Red main: #{red}\n\n"
     end
   end
+
+  @outcomes ~w(green red_agent red_person harness capped)
+
+  @doc """
+  The `coding-loop/FR-527` figures of one day's `gate_run` and `turn`
+  events: per outcome the count of gate runs and their summed wall time,
+  and the coder turns, their wall time and those that made no edit. A
+  `gate_run` with no outcome counts by its exit: 0 `green`, 75 `capped`,
+  any other `red_agent`.
+  """
+  @spec gate_spend([map()]) :: map()
+  def gate_spend(events) do
+    runs = for %{kind: "gate_run", data: d} <- events, do: {spent_outcome(d), d["duration_ms"]}
+
+    outcomes =
+      Map.new(@outcomes, fn outcome ->
+        mine = for {^outcome, ms} <- runs, do: ms || 0
+        {outcome, %{"runs" => length(mine), "wall_ms" => Enum.sum(mine)}}
+      end)
+
+    turns = for %{kind: "turn", data: d} <- events, d["role"] != "reviewer", do: d
+    still = Enum.filter(turns, &(&1["edited"] == false))
+    wall = fn ts -> ts |> Enum.map(&(&1["wall_ms"] || 0)) |> Enum.sum() end
+
+    %{
+      "outcomes" => outcomes,
+      "turns" => length(turns),
+      "turns_wall_ms" => wall.(turns),
+      "no_edit" => length(still),
+      "no_edit_wall_ms" => wall.(still)
+    }
+  end
+
+  defp spent_outcome(%{"outcome" => outcome}) when outcome in @outcomes, do: outcome
+  defp spent_outcome(%{"exit" => 0}), do: "green"
+  defp spent_outcome(%{"exit" => 75}), do: "capped"
+  defp spent_outcome(_data), do: "red_agent"
+
+  # The newest `gate_spend` as one line (`coding-loop/FR-527`).
+  defp gate_spend_line(root) do
+    Event
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(kind == "gate_spend")
+    |> Ash.read!()
+    |> List.last()
+    |> case do
+      %{data: %{"outcomes" => outcomes} = d} ->
+        ms = fn o -> get_in(outcomes, [o, "wall_ms"]) || 0 end
+        total = @outcomes |> Enum.map(ms) |> Enum.sum()
+        hours = Enum.map_join(@outcomes, ", ", &"#{&1} #{Float.round(ms.(&1) / 3_600_000, 1)} h")
+
+        "Gate time #{d["day"]}: #{hours}; #{percent(total - ms.("green"), total)} of gate time " <>
+          "not green; #{percent(d["no_edit"], d["turns"])} of #{d["turns"]} coder turns made " <>
+          "no edit\n\n"
+
+      _ ->
+        ""
+    end
+  end
+
+  defp percent(_part, total) when total in [0, nil], do: "0%"
+  defp percent(part, total), do: "#{round(part * 100 / total)}%"
 
   defp diverged_lines(root) do
     Item

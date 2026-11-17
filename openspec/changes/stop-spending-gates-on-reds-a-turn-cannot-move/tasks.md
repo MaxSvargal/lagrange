@@ -51,7 +51,14 @@
 
 ## 4. Where the gate time went
 
-- [ ] 4.1 Write `coding-loop/FR-527/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/gate_spend_test.exs` with `gate_run` and `turn` events inserted for the day before; red while no `gate_spend` event exists. Then add `Lagrange.Loop.Status.gate_spend/1`, the daily pass of design D7 in `Lagrange.Loop.Watch`'s tick beside `prompt_adherence/2`, and the status line. Verify the three scenarios pass. Oracle: S1's line reads `71%` and `75%`; a pass that counts exit 75 as red changes the `capped` hours and fails S3. {tokens: 60000}
+- [x] 4.1 Write `coding-loop/FR-527/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/gate_spend_test.exs` with `gate_run` and `turn` events inserted for the day before; red while no `gate_spend` event exists. Then add `Lagrange.Loop.Status.gate_spend/1`, the daily pass of design D7 in `Lagrange.Loop.Watch`'s tick beside `prompt_adherence/2`, and the status line. Verify the three scenarios pass. Oracle: S1's line reads `71%` and `75%`; a pass that counts exit 75 as red changes the `capped` hours and fails S3. {tokens: 60000}
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/gate_spend_test.exs test/lagrange/loop/prompt_adherence_test.exs` and the watch and status tests (S1 to S3 and the pure figures test green; red before the change, where `Watch.gate_spend/2` is undefined). The `gate_spend` event is its own once-a-day marker; `status` prints it as `Gate time DAY: green H h, ...; N% of gate time not green; M% of T coder turns made no edit`, and a turn with no `edited` field is not counted as one with no edit.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/status.ex -- `spent_outcome/1` counted exit 75 as `red_agent`
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/gate_spend_test.exs:81 -- "events from before this change count by their exit"
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/watch.ex -- `gate_spend/2` did not read its marker
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/gate_spend_test.exs:70 -- "once per day"
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/status.ex -- the status line counted only `red_agent` as not green
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/gate_spend_test.exs:42 -- "one day's figures"
 
 ## 5. A contract the diff does not touch
 
