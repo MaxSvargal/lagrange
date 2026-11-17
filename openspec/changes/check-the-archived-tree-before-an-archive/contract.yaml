@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1073/S4
+    test: test/gatehouse/open_spec/archive_ready_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1073/S5
+    test: test/gatehouse/open_spec/archive_ready_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1301/S1
+    test: test/gatehouse/open_spec/archive_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1301/S2
+    test: test/gatehouse/open_spec/archive_test.exs
+    app: gatehouse_openspec

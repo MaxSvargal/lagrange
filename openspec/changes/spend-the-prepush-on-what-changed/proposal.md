@@ -33,7 +33,10 @@ says nothing.
 - **`boundary.packages` and `sobelow` skip a project whose input hash
   already passed (`testing/FR-1125`).** Moved here from
   `slim-the-docker-tier` (task 12.1, now 2.0) on 2026-11-16, so the
-  project hash is built in the change that uses it for four steps.
+  project hash is built in the change that uses it for four steps. A
+  `runtime: false` dev and test path dependency enters the hash only
+  through the files `mix.exs` evaluates from it, and `sobelow` ignores
+  dependencies (SCR-001).
 - **`packages compile alone` skips a package whose inputs passed
   (`testing/FR-1289`).** It joins the per-project skip
   `testing/FR-1125` gives `boundary.packages` and `sobelow`.
