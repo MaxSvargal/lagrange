@@ -88,6 +88,7 @@ defmodule LagrangeWebKit.MixProject do
       {:telemetry_metrics, "~> 1.0"},
       {:tw_merge, "~> 0.1"},
       {:boundary, "~> 0.10", runtime: false},
+      {:igniter, "~> 0.6", optional: true},
       {:lucide,
        github: "lucide-icons/lucide",
        tag: "1.48.0",

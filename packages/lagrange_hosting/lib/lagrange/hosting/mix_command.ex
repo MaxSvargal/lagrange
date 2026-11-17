@@ -1,14 +1,16 @@
 defmodule Lagrange.Hosting.MixCommand do
   @moduledoc """
   A sandbox mix task that skips mix's dependency check while the
-  dependencies are unchanged since a full check passed (`agents/FR-354`), and
-  a `mix deps.get` that keeps the compiled dependencies it did not change
+  dependencies are unchanged since a full check passed (`agents/FR-354`),
+  running it once more with the check when the skipped form fails the way a
+  build racing another mix fails (`agents/FR-548`), and a `mix deps.get` that keeps the compiled dependencies it did not change
   (`agents/FR-490`).
   """
   @moduledoc tier: :public
 
   @skip "do deps.loadpaths --no-deps-check + "
   @untouched ["deps.", "hex."]
+  @raced "is not loaded and could not be found|Waiting for lock on the build directory"
 
   @doc """
   The shell command that runs `command`, a `mix <task>` line, from the
@@ -47,12 +49,23 @@ defmodule Lagrange.Hosting.MixCommand do
       env = Keyword.get(opts, :env, "${MIX_ENV:-dev}")
       marker = "_build/.lagrange-deps-#{env}"
 
+      checked =
+        "#{launcher} #{task}; s=$?; " <>
+          "if [ $s -eq 0 ]; then { mkdir -p _build && echo \"$fp\" > #{marker}; } 2>/dev/null; fi"
+
       "{ fp=$(#{fingerprint()}); " <>
         "if [ \"$(cat #{marker} 2>/dev/null)\" = \"$fp\" ]; then " <>
-        "#{launcher} #{@skip}#{task}; " <>
-        "else #{launcher} #{task}; s=$?; " <>
-        "if [ $s -eq 0 ]; then { mkdir -p _build && echo \"$fp\" > #{marker}; } 2>/dev/null; fi; " <>
-        "(exit $s); fi; }"
+        "o=_build/.lagrange-out.$$; e=_build/.lagrange-err.$$; " <>
+        "#{launcher} #{@skip}#{task} >\"$o\" 2>\"$e\"; s=$?; " <>
+        "if [ $s -ne 0 ] && { grep -Eq '#{@raced}' \"$o\" \"$e\" || " <>
+        "{ grep -q 'Compilation error in file' \"$o\" \"$e\" && " <>
+        "grep -q 'UndefinedFunctionError' \"$o\" \"$e\"; }; }; then " <>
+        "rm -f \"$o\" \"$e\" #{marker}; " <>
+        "echo 'lagrange: the build raced another mix; running it again with the dependency check' >&2; " <>
+        "#{checked}; " <>
+        "else cat \"$o\"; cat \"$e\" >&2; rm -f \"$o\" \"$e\"; fi; " <>
+        "(exit $s); " <>
+        "else #{checked}; (exit $s); fi; }"
     end
   end
 

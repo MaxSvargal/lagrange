@@ -48,6 +48,23 @@ defmodule Lagrange.Hosting.CompletionRedirectTest do
     assert said =~ "302"
   end
 
+  @encoded "/%C3%9Cber-uns"
+
+  @tag scenario: "sandbox/FR-319/S1"
+  test "a route with letters outside ASCII is asked percent-encoded" do
+    address = stub(fn _port -> %{@encoded => {200, nil}} end)
+
+    assert :ok = Probe.serves(address, ["/Über-uns", @encoded], deadline: @deadline)
+  end
+
+  @tag scenario: "sandbox/FR-319/S2"
+  test "a route that fails is named as the router declares it" do
+    address = stub(fn _port -> %{@encoded => {500, nil}} end)
+
+    assert {:error, {:route, "/Über-uns answered 500"}} =
+             Probe.serves(address, ["/Über-uns"], deadline: @deadline)
+  end
+
   defp stub(routes_for) do
     {:ok, listen} = :gen_tcp.listen(0, [:binary, active: false, ip: {127, 0, 0, 1}, backlog: 64])
     {:ok, port} = :inet.port(listen)

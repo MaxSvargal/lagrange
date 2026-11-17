@@ -77,23 +77,33 @@ defmodule Lagrange.Engine.Roles.Model.ToolCalls do
   copy with the reloaded one would find two different maps.
   """
   @spec payload(map(), String.t()) :: map()
+  def payload(event, name) do
+    case {base_payload(event, name), Map.get(event, :parent_tool_use_id)} do
+      {payload, parent} when is_binary(parent) and parent != "" ->
+        Map.put(payload, "parent_tool_use_id", parent)
+
+      {payload, _none} ->
+        payload
+    end
+  end
+
   # ⚠️ The announcement carries no `input` key, and neither does its row: the
   # renderer merges by overwrite, so `"input" => nil` would blank the
   # arguments the completing emission carries.
-  def payload(%{status: "invoked", tool_use_id: id} = event, name)
-      when not is_map_key(event, :input) and is_binary(id) and id != "" and is_binary(name) and
-             name != "" do
+  defp base_payload(%{status: "invoked", tool_use_id: id} = event, name)
+       when not is_map_key(event, :input) and is_binary(id) and id != "" and is_binary(name) and
+              name != "" do
     %{"tool_use_id" => id, "name" => name, "status" => "invoked"}
   end
 
-  def payload(%{status: "invoked", tool_use_id: id, input: input}, name)
-      when is_binary(id) and id != "" and is_binary(name) and name != "" do
+  defp base_payload(%{status: "invoked", tool_use_id: id, input: input}, name)
+       when is_binary(id) and id != "" and is_binary(name) and name != "" do
     %{"tool_use_id" => id, "name" => name, "status" => "invoked", "input" => input}
   end
 
-  def payload(%{status: status, tool_use_id: id, result: result} = event, name)
-      when status in ["ok", "error"] and is_binary(id) and id != "" and is_binary(name) and
-             name != "" do
+  defp base_payload(%{status: status, tool_use_id: id, result: result} = event, name)
+       when status in ["ok", "error"] and is_binary(id) and id != "" and is_binary(name) and
+              name != "" do
     # ⚠️ `"result"` is written even when `nil`: `TranscriptPayload` requires the
     # key, so success-with-nothing and failure stay different rows.
     %{"tool_use_id" => id, "name" => name, "status" => status, "result" => result}

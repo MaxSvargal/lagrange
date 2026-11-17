@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `Script` keys a sandbox's mix turn on the build directory the command's `MIX_ENV` names: a `MIX_ENV=test` suite and a dev mix command no longer wait on each other, and two commands into one build directory still take turns (`sandbox/FR-312`).
+- `MixCommand.command/2`'s skipped-check form runs a task once more with mix's dependency check when it fails the way a build racing another mix fails: a module "is not loaded and could not be found", "Waiting for lock on the build directory", or a compilation error raised by `UndefinedFunctionError`. The step answers the rerun's status and output; any other failure answers its own (`agents/FR-548`).
+- `Probe` percent-encodes a route's path before asking it, keeping an escape already in it, so a route outside ASCII such as `/Über-uns` is asked rather than refused by the HTTP client; failures still name the path as written (`sandbox/FR-319`).
 ### Breaking
 
 - `Lagrange.Hosting.Routing.Verification.attempt/1` is removed with email-domain joining; the module verifies custom domains only.

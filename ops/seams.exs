@@ -310,6 +310,8 @@
       "a generator: the names an operator types, in a mix run",
     "packages/lagrange_gen/lib/mix/tasks/lagrange_gen.gen.owner_area.ex" =>
       "a generator: the names an operator types, in a mix run",
+    "packages/lagrange_gen/lib/mix/tasks/lagrange_gen.gen.owner_list.ex" =>
+      "a generator: the names an operator types, in a mix run",
     "packages/lagrange_gen/lib/mix/tasks/lagrange_gen.gen.page.ex" =>
       "a generator: the names an operator types, in a mix run",
     "packages/lagrange_gen/lib/mix/tasks/lagrange_gen.gen.relation.ex" =>
