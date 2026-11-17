@@ -128,6 +128,36 @@ defmodule Gatehouse.HeavyRun do
   @spec inside?() :: boolean()
   def inside?, do: inside() != nil
 
+  @doc """
+  Whether a whole run started now would wait for its seats
+  (`testing/FR-1318`): outside a run, no seat of this product is free, a
+  live run waits before it, or every host seat is held. It looks at each
+  seat and takes none.
+  """
+  @spec waits?() :: boolean()
+  def waits? do
+    inside() == nil and
+      (Arrival.waiting?() or not Enum.any?(seats(), &free?/1) or host_full?())
+  end
+
+  defp host_full? do
+    case Records.host_seats() do
+      [] -> false
+      ports -> not Enum.any?(ports, &free?/1)
+    end
+  end
+
+  defp free?(port) do
+    case listen(port) do
+      {:ok, socket} ->
+        :gen_tcp.close(socket)
+        true
+
+      {:error, _reason} ->
+        false
+    end
+  end
+
   @doc false
   @spec record_wait(Path.t(), String.t(), non_neg_integer()) :: :ok
   def record_wait(root, label, ms), do: waited(root, label, ms)

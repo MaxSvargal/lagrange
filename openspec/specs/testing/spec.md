@@ -1539,3 +1539,102 @@ waiter whose process is gone SHALL not hold up those behind it.
 - **GIVEN** one seat held, waiters A then B, and A killed while it waits
 - **WHEN** the seat frees
 - **THEN** B takes it within five seconds
+
+### Requirement: `testing/FR-1229` - the lanes of one directory share one compile
+
+The lane runner SHALL compile, in the test env, each directory its lanes
+run in once before the first lane of that directory starts, and each
+lane SHALL then run without compiling its dependencies, over a build its
+own compile finds fresh, so that no lane writes the consolidated
+protocols of a build it shares with another lane. A compile that a
+lane's suite runs in its own process SHALL then change nothing and SHALL
+leave the build on the code path, whatever the test's working directory. This
+SHALL hold for every lane of a directory, whether it is a partition of
+one lane or a lane of another rank. A directory whose compilation fails
+SHALL start none of its lanes, and the run SHALL name the directory and
+the compiler's output.
+
+#### Scenario: the shards of one directory share one compile {#testing/FR-1229/S3}
+- **GIVEN** a fixture lane table with one directory, a path dependency and a protocol, whose lanes over one `_build/test` are 8 shards: partitions of one lane and lanes of two ranks
+- **WHEN** the lane runner runs the 8 shards side by side, 20 times
+- **THEN** every shard of every run exits 0, a module of the app that no test loaded before an in-process compile from another directory still loads after it, the consolidated directory's files keep the modification time they had when the first shard started, and no output holds a `File.Error` or a failure to load a protocol module
+
+#### Scenario: a directory that does not compile starts no shard {#testing/FR-1229/S4}
+- **GIVEN** the fixture of S3 with a compile error in its `lib/`
+- **WHEN** the lane runner runs it
+- **THEN** no `mix test` of that directory starts, and the run fails naming the directory and the compile error
+
+### Requirement: `testing/FR-1230` - a build race is an environment end that runs once more
+
+A gate step or loop check that fails with a file error on a path under a
+build's consolidated protocols SHALL end `environment`, naming the path,
+and SHALL run once more at once.
+A second failure SHALL be reported as the step's failure.
+
+#### Scenario: a race then a pass {#testing/FR-1230/S1}
+- **GIVEN** a step whose first run fails with a file error under `_build/dev/lib/app/consolidated/` and whose second run passes
+- **WHEN** the gate runs it
+- **THEN** the step passes and the run records one `environment` end naming the path
+
+#### Scenario: a fault that stays {#testing/FR-1230/S2}
+- **GIVEN** a step that fails with that error twice
+- **WHEN** the gate runs it
+- **THEN** the step fails with the second run's output
+
+### Requirement: `testing/FR-1186` - a step's pass is reused on the content of the paths it reads
+
+A gate step that declares `paths:` SHALL have a content key: a hash over the sorted relative paths and contents of the tracked and untracked files its globs match and of `.gatehouse.exs` and the `tests:` globals, the step's name, its `inputs` string (`nil` gives no key), and the build of its check. When such a step passes or warns, its key SHALL be recorded in the pass store under the repository's git common directory, with the warning text if there is one. A run in any worktree of the repository SHALL report the step as passed earlier, keeping that warning, when its key has a recorded entry and the worktree ledger of `verification/FR-069` does not already skip it. A failure, an `:environment` end and an interrupted run SHALL record no key. `--all` SHALL neither read nor skip on a key.
+
+#### Scenario: a land tree reuses a lane's pass {#testing/FR-1186/S1}
+- **GIVEN** two worktrees of one fixture repository, and a step with `paths: ["docs/**/*.md"]` that passed in the first
+- **WHEN** the second worktree holds the same `docs/` contents and a different `lib/`, and the gate runs there
+- **THEN** the step is reported as passed earlier on its key and its check does not run
+
+#### Scenario: a changed matched file reruns the step {#testing/FR-1186/S2}
+- **GIVEN** the state of S1
+- **WHEN** one file under `docs/` changes in the second worktree and the gate runs
+- **THEN** the step runs
+
+#### Scenario: a changed check or input reruns the step {#testing/FR-1186/S3}
+- **GIVEN** the state of S1
+- **WHEN** the step's `inputs` string changes, or its check module is rebuilt with other code, and the gate runs
+- **THEN** the step runs
+
+#### Scenario: a failure and a full run record nothing {#testing/FR-1186/S4}
+- **GIVEN** a step with `paths:` that fails
+- **WHEN** the gate runs twice on the same files, then once with `--all` after the step is fixed
+- **THEN** the step runs all three times and the store holds no key for it
+
+#### Scenario: a precommit reuses a key {#testing/FR-1186/S5}
+- **GIVEN** a lane whose diff against the base reaches a step with `paths: ["docs/**/*.md"]`, and a key recorded for the current `docs/` contents
+- **WHEN** a commit changes only `lib/` and `mix precommit` runs
+- **THEN** the step is reported as passed earlier on its inputs and its check does not run, and a precommit that runs it records its key
+
+### Requirement: `testing/FR-1187` - a full run that contradicts a recorded key drops it
+
+When a `--all` run fails a step whose current content key has a recorded pass, the run SHALL print the step and the key as a key miss, SHALL remove the key, and SHALL begin the detail of the step's `failed` row in the catch ledger with `key miss`. The step's failure SHALL stand as it would without the key.
+
+#### Scenario: a glob that leaves out a read file {#testing/FR-1187/S1}
+- **GIVEN** a step with `paths: ["docs/*.md"]` whose check also reads `docs/index.txt`, and a recorded key for the current `docs/*.md` contents
+- **WHEN** `docs/index.txt` is broken and the gate runs with `--all`
+- **THEN** the step fails, the run prints a key miss naming it, the key is gone from the store and the step's `failed` row in the catch ledger begins with `key miss`
+
+### Requirement: `testing/FR-1307` - a session never builds through a link to another checkout
+
+Before its first `mix` step, the plugin's `SessionStart` hook SHALL
+replace each of the checkout's `deps` and `_build` that is a symbolic
+link by a copy of the directory the link resolves to, copy-on-write where
+the disk allows, and SHALL leave that directory unchanged. A link whose
+target does not exist SHALL be removed, and the step then starts from an
+empty directory. The hook's context SHALL name each link it replaced and
+its target.
+
+#### Scenario: a linked _build is copied, its target untouched {#testing/FR-1307/S1}
+- **GIVEN** a linked worktree whose `_build` is a symbolic link to the main checkout's `_build`, which holds a marker file, and a `mix` stub that writes a file into `_build/` on `compile`
+- **WHEN** a session opens in the worktree
+- **THEN** the worktree's `_build` is a directory holding the marker and the stub's file, the main checkout's `_build` holds the marker and not the stub's file, and the context names the link and its target
+
+#### Scenario: a dangling link starts empty {#testing/FR-1307/S2}
+- **GIVEN** a worktree whose `_build` links to a path that does not exist
+- **WHEN** a session opens in it
+- **THEN** `_build` is a directory of the worktree's own and the steps ran

@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- A gate run that held a gate slot and ends with exit 0 or 1 appends its
+  gate, wall seconds and the peak resident memory of its process tree to
+  `gate-peaks` beside the slot records (`testing/FR-1310`,
+  `Gatehouse.GateSlot.Peak`).
+- A gate slot reserves 1.5 times the median peak of its gate's last 5 rows,
+  rounded up to 0.5 GiB, and 6 GiB until 3 rows exist;
+  `GATEHOUSE_GATE_SLOT_GIB` sets it, and a waiting run prints it with its
+  source (`testing/FR-1311`, `Gatehouse.GateSlot.reservation/3`, `count/4`).
+- Gate runs waiting for a gate slot take a freed slot in the order they began
+  to wait, among the waiters whose kind can use that port; a dead waiter's
+  ticket is dropped, a waiter that moves to the loop host leaves the line,
+  and where tickets cannot be written a waiter says so once and waits
+  unordered (`testing/FR-1317`, `Gatehouse.GateSlot.Arrival`).
+
 - `mix gatehouse.passed GATE COMMIT` with no recorded pass names a `mix.exs`
   alias of `GATE` that records no pass, by its line, and the step to append
   (`testing/FR-1226`, `Gatehouse.AliasFinding`).

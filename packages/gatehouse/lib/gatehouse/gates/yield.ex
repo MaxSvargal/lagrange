@@ -4,7 +4,8 @@ defmodule Gatehouse.Gates.Yield do
   D3): while a gate's suites step runs and the lane pool holds or queues a
   lane, each OS process a port of another step opened, with its
   descendants, runs at niceness 10 or more. The lanes keep the gate's.
-  A sweeper renices them once a cadence.
+  A sweeper renices them once a cadence. The same walk names the processes
+  a stopped step leaves (`processes/1`).
   """
 
   @niceness 10
@@ -91,19 +92,46 @@ defmodule Gatehouse.Gates.Yield do
 
   defp lanes?(_pool), do: false
 
+  @doc """
+  The processes of the step whose output goes to `leader`, for a stop
+  (`testing/FR-1308`): its BEAM processes, registered ones left out since
+  a step may start a pool the gate shares, and the OS processes their
+  ports opened with every descendant.
+  """
+  @spec processes(pid()) :: {[pid()], [pos_integer()]}
+  def processes(leader) do
+    leaders = MapSet.new([leader])
+
+    beam =
+      for pid <- Process.list(),
+          pid != self(),
+          stepped?(pid, leaders, @hops),
+          Process.info(pid, :registered_name) == {:registered_name, []},
+          do: pid
+
+    os =
+      case os_roots(leaders) do
+        [] -> []
+        roots -> roots |> tree() |> elem(0)
+      end
+
+    {beam, os}
+  end
+
   defp sweep([]), do: :ok
 
   defp sweep(leaders) do
-    leaders = MapSet.new(leaders)
-
-    roots =
-      for port <- Port.list(),
-          {:connected, owner} <- [Port.info(port, :connected)],
-          stepped?(owner, leaders, @hops),
-          {:os_pid, pid} when is_integer(pid) <- [Port.info(port, :os_pid)],
-          do: pid
-
+    roots = os_roots(MapSet.new(leaders))
     if roots != [], do: roots |> under() |> renice()
+  end
+
+  # The OS processes the ports of the leaders' processes opened.
+  defp os_roots(leaders) do
+    for port <- Port.list(),
+        {:connected, owner} <- [Port.info(port, :connected)],
+        stepped?(owner, leaders, @hops),
+        {:os_pid, pid} when is_integer(pid) <- [Port.info(port, :os_pid)],
+        do: pid
   end
 
   # A process whose group leader, or a leader up its chain, is a step's.
@@ -120,8 +148,14 @@ defmodule Gatehouse.Gates.Yield do
     end
   end
 
-  # The processes `roots` and their descendants below the niceness, from `ps`.
+  # The processes `roots` and their descendants below the niceness.
   defp under(roots) do
+    {pids, nice} = tree(roots)
+    Enum.filter(pids, &(Map.get(nice, &1, @niceness) < @niceness))
+  end
+
+  # The processes `roots` and their descendants, and each one's niceness, from `ps`.
+  defp tree(roots) do
     {out, _} = System.cmd("ps", ["-A", "-o", "pid=,ppid=,ni="], stderr_to_stdout: true)
 
     rows =
@@ -134,10 +168,7 @@ defmodule Gatehouse.Gates.Yield do
 
     children = Enum.group_by(rows, &elem(&1, 1), &elem(&1, 0))
     nice = Map.new(rows, fn {pid, _ppid, ni} -> {pid, ni} end)
-
-    roots
-    |> descend(children, MapSet.new())
-    |> Enum.filter(&(Map.get(nice, &1, @niceness) < @niceness))
+    {descend(roots, children, MapSet.new()), nice}
   end
 
   defp descend([], _children, seen), do: MapSet.to_list(seen)
