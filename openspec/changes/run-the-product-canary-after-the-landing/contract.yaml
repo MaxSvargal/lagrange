@@ -1,0 +1,48 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-295/S5
+    test: test/canary_test.exs
+    app: ops
+  - id: testing/FR-295/S6
+    test: test/canary_landed_test.exs
+    app: ops
+  - id: testing/FR-295/S7
+    test: test/canary_test.exs
+    app: ops
+  - id: testing/FR-1043/S4
+    test: test/canary_removed_package_test.exs
+    app: ops
+  - id: deployment/FR-418/S1
+    test: test/loop_host_canary_test.exs
+    app: lagrange_host
+  - id: deployment/FR-418/S2
+    test: test/loop_host_canary_test.exs
+    app: lagrange_host
+  - id: deployment/FR-418/S3
+    test: test/loop_host_canary_test.exs
+    app: lagrange_host
+  - id: deployment/FR-418/S4
+    test: test/loop_host_canary_test.exs
+    app: lagrange_host
+  - id: deployment/FR-419/S1
+    test: test/loop_host_canary_test.exs
+    app: lagrange_host
+  - id: deployment/FR-419/S2
+    test: test/loop_host_canary_test.exs
+    app: lagrange_host
+  - id: deployment/FR-419/S3
+    test: test/loop_host_canary_test.exs
+    app: lagrange_host
+  - id: deployment/FR-419/S4
+    test: test/loop_host_canary_test.exs
+    app: lagrange_host
+  - id: deployment/FR-419/S5
+    test: test/loop_host_canary_test.exs
+    app: lagrange_host
