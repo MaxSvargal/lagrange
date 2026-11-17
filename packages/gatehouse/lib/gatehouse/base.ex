@@ -146,7 +146,7 @@ defmodule Gatehouse.Base do
     with {:ok, age} <- refresh(root, remote, age),
          {:ok, local} <- git(root, ["rev-parse", "--verify", "-q", branch <> "^{commit}"]),
          {:ok, up} <- git(root, ["rev-parse", "--verify", "-q", ref <> "^{commit}"]),
-         :ok <- not_behind(root, branch, ref, local, up, remote) do
+         :ok <- not_behind(root, branch, ref, local, up, remote, opts) do
       fetched = DateTime.utc_now() |> DateTime.add(-age) |> Calendar.strftime("%H:%M:%SZ")
 
       {:ok,
@@ -180,15 +180,61 @@ defmodule Gatehouse.Base do
   defp minutes(nil), do: "more than ten minutes"
   defp minutes(age), do: "#{div(age, 60)} minutes"
 
-  defp not_behind(root, branch, ref, local, up, remote) do
+  defp not_behind(root, branch, ref, local, up, remote, opts) do
     if local != up and ancestor?(root, local, up) do
       {:behind, local, up,
        "the local #{branch} is at #{String.slice(local, 0, 9)} and #{ref} is at #{String.slice(up, 0, 9)}, " <>
          "ahead of it: a verdict judged against the stale base would be false; run " <>
          update_command(root, branch, remote)}
     else
-      :ok
+      ahead_or_ok(root, branch, ref, local, up, remote, opts)
     end
+  end
+
+  # `testing/FR-1320`: a local base ahead of its mirror, or diverged from
+  # it, makes every step judge commits the mirror does not hold.
+  defp ahead_or_ok(_root, _branch, _ref, same, same, _remote, _opts), do: :ok
+
+  defp ahead_or_ok(root, branch, ref, local, up, remote, opts) do
+    ahead = count(root, up <> ".." <> local)
+    behind = count(root, local <> ".." <> up)
+
+    ok? =
+      Keyword.get_lazy(opts, :ahead_ok, fn ->
+        System.get_env("GATEHOUSE_MIRROR_AHEAD_OK") == "1"
+      end)
+
+    cond do
+      behind == 0 and git(root, ["rev-parse", "--abbrev-ref", "HEAD"]) == {:ok, branch} ->
+        :ok
+
+      behind == 0 and ok? ->
+        Mix.shell().info(
+          "warning: the local #{branch} is #{ahead} commits ahead of #{ref} " <>
+            "(GATEHOUSE_MIRROR_AHEAD_OK=1); steps judge against #{ref}"
+        )
+
+        :ok
+
+      true ->
+        {:error, diverged_message(branch, ref, local, up, {ahead, behind}, remote)}
+    end
+  end
+
+  defp count(root, range) do
+    case git(root, ["rev-list", "--count", range]) do
+      {:ok, n} -> String.to_integer(n)
+      _error -> 0
+    end
+  end
+
+  defp diverged_message(branch, ref, local, up, {ahead, behind}, remote) do
+    kind = if behind == 0, do: "ahead of", else: "diverged from"
+
+    "the local #{branch} at #{String.slice(local, 0, 9)} is #{kind} #{ref} at #{String.slice(up, 0, 9)} " <>
+      "(#{ahead} commits in #{ref}..#{branch}, #{behind} in #{branch}..#{ref}): steps would judge " <>
+      "commits the mirror does not hold; run `git branch --set-upstream-to=#{remote}/#{branch} #{branch}` " <>
+      "if #{remote} is not where the landing pushes, or fetch and move #{branch} to #{ref}"
   end
 
   # The commands that bring the local base branch up to its upstream ref: a
