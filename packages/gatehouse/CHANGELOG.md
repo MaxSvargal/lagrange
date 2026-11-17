@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The heavy-run queue stops a running run that printed nothing and used no
+  CPU, with every process it started, for `heavy_run: [hang_minutes:]`
+  minutes, 30 by default and read at enqueue; it ends 124 as `hung` and
+  appends a `heavy_end` event, as each stop and signal does (`testing/FR-1356`,
+  `Gatehouse.HeavyRun.Queue.Watch`). `0` turns the check off.
 - `mix gatehouse.heavy cancel ID` stops a running queue run too: the run's
   runner reads the request in its ticket within a second and stops the run
   as a timeout does, TERM to its command and every process it started and

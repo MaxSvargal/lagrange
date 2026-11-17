@@ -10,7 +10,7 @@ defmodule Gatehouse.HeavyRun.Queue.Runner do
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.HeavyRun.Queue.Tickets
+  alias Gatehouse.HeavyRun.Queue.{Tickets, Watch}
 
   @kill_grace_ms 10_000
   @guard_grace_ms 20_000
@@ -105,7 +105,8 @@ defmodule Gatehouse.HeavyRun.Queue.Runner do
   which records a signal's sender in `ID.signal`; a run that got one ends
   with 128 plus its number and the record (`testing/FR-1355`). The run
   reads its ticket each second and stops on a cancel request
-  (`testing/FR-1354`).
+  (`testing/FR-1354`), and stops a run that printed nothing and used no CPU
+  for the ticket's `hang_ms` (`testing/FR-1356`, `Gatehouse.HeavyRun.Queue.Watch`).
   """
   @spec execute(map(), String.t(), keyword()) :: {integer(), map()}
   def execute(ticket, token, opts \\ []) do
@@ -135,7 +136,8 @@ defmodule Gatehouse.HeavyRun.Queue.Runner do
       notice?: false,
       tail: "",
       queue: opts[:queue],
-      id: ticket["id"]
+      id: ticket["id"],
+      watch: Watch.new(ticket["hang_ms"], pid, now_ms())
     }
     |> tick()
     |> collect()
@@ -164,13 +166,13 @@ defmodule Gatehouse.HeavyRun.Queue.Runner do
     receive do
       {^port, {:data, data}} ->
         IO.binwrite(data)
-        collect(seen(s, data))
+        collect(%{seen(s, data) | watch: Watch.output(s.watch)})
 
       {^port, {:exit_status, status}} ->
         ended(s, status)
 
       :tick ->
-        s |> requested() |> tick() |> collect()
+        s |> requested() |> watched() |> tick() |> collect()
 
       :kill ->
         if Port.info(port, :os_pid), do: signal("KILL", s.pid)
@@ -204,9 +206,10 @@ defmodule Gatehouse.HeavyRun.Queue.Runner do
 
   defp stopping(:timeout), do: "the run's timeout passed"
   defp stopping({:cancel, request}), do: Gatehouse.HeavyRun.Queue.cancelled(request)
+  defp stopping({:hang, quiet_ms}), do: "hung, quiet for #{div(quiet_ms, 1000)} s"
 
   defp tick(s) do
-    Process.send_after(self(), :tick, @tick_ms)
+    Process.send_after(self(), :tick, min(@tick_ms, Watch.every(s.watch)))
     s
   end
 
@@ -220,12 +223,25 @@ defmodule Gatehouse.HeavyRun.Queue.Runner do
 
   defp requested(s), do: s
 
+  # The hang watch (`testing/FR-1356`): a run quiet for its `hang_ms` stops.
+  defp watched(%{stop: nil, pid: pid} = s) when is_binary(pid) do
+    case Watch.tick(s.watch, now_ms()) do
+      {:ok, watch} -> %{s | watch: watch}
+      {:hung, quiet_ms} -> stop(s, {:hang, quiet_ms})
+    end
+  end
+
+  defp watched(s), do: s
+
   defp signal(name, pid), do: System.cmd("kill", ["-#{name}", pid], stderr_to_stdout: true)
 
   defp ended(%{stop: :timeout}, _status),
     do: {@timeout_exit, %{"timed_out" => true, "ended_by" => "timeout"}}
 
   defp ended(%{stop: {:cancel, _}}, _status), do: {@cancel_exit, %{"ended_by" => "cancel"}}
+
+  defp ended(%{stop: {:hang, quiet_ms}}, _status),
+    do: {@timeout_exit, %{"hung" => true, "ended_by" => "hang", "quiet_ms" => quiet_ms}}
 
   defp ended(s, status) do
     case {signalled(s.record), status} do

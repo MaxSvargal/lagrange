@@ -14,7 +14,10 @@
 
 ## 3. End a hung run (`testing/FR-1356`)
 
-- [ ] 3.1 After 1.1, write `testing/FR-1356/S1` to `S3` first in `packages/gatehouse/test/gatehouse/heavy_hang_test.exs` with `hang_minutes` written into the fixture's `.gatehouse.exs` before each enqueue; S1 is red on the base, where A runs on. Then read `hang_minutes` at enqueue into the ticket's `hang_ms`, sample the guard's process tree in the runner, stop a quiet run through the stop of 1.1 with exit 124, `hung` and a `heavy_end` event (design D5). Verify S1 to S3 and `heavy_wait_test.exs`. Oracle: a watch that reads output alone and ignores CPU stops S2's busy run A. {tokens: 50000}
+- [x] 3.1 After 1.1, write `testing/FR-1356/S1` to `S3` first in `packages/gatehouse/test/gatehouse/heavy_hang_test.exs` with `hang_minutes` written into the fixture's `.gatehouse.exs` before each enqueue; S1 is red on the base, where A runs on. Then read `hang_minutes` at enqueue into the ticket's `hang_ms`, sample the guard's process tree in the runner, stop a quiet run through the stop of 1.1 with exit 124, `hung` and a `heavy_end` event (design D5). Verify S1 to S3 and `heavy_wait_test.exs`. Oracle: a watch that reads output alone and ignores CPU stops S2's busy run A. {tokens: 50000}
+  Verify: `cd packages/gatehouse && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/heavy_hang_test.exs test/gatehouse/heavy_wait_test.exs test/gatehouse/heavy_run_disk_test.exs` (16 passed; on the base no ticket holds `hang_ms` and nothing stops a quiet run, so S1's `wait A` does not return)
+  Fault-injection: packages/gatehouse/lib/gatehouse/heavy_run/queue/watch.ex -- a span counted as active on output alone, ignoring the tree's CPU time and pid set
+  Caught-by: packages/gatehouse/test/gatehouse/heavy_hang_test.exs:50 -- "a busy run and a talking run are left alone while an idle one ends hung" (busy run A ended)
 
 ## 4. A replay leaves no fault (`testing/FR-1357`)
 

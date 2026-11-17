@@ -25,12 +25,20 @@ defmodule Gatehouse.HeavyRun.DockerDisk do
       else: :ok
   end
 
-  # Unvalidated: a turn taken from one package's suite may not have loaded
-  # the extensions `.gatehouse.exs` names, and the floor needs none of them.
-  defp configured_floor(root) do
+  defp configured_floor(root),
+    do: root |> settings() |> Keyword.get(:docker_free_floor, @default_floor)
+
+  @doc """
+  The `heavy_run:` keyword of `.gatehouse.exs` at `root`: the floor, and the
+  queue's `hang_minutes` (`testing/FR-1356`). Unvalidated: a turn taken from
+  one package's suite may not have loaded the extensions `.gatehouse.exs`
+  names, and these keys need none of them.
+  """
+  @spec settings(Path.t()) :: keyword()
+  def settings(root) do
     file = Config.path(root)
     {config, _} = if File.regular?(file), do: Code.eval_file(file), else: {[], []}
-    config |> Keyword.get(:heavy_run, []) |> Keyword.get(:docker_free_floor, @default_floor)
+    Keyword.get(config, :heavy_run, [])
   end
 
   defp refuse_below({:ok, free}, floor) when free < floor do

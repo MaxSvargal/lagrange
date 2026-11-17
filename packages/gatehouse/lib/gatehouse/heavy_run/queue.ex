@@ -25,6 +25,8 @@ defmodule Gatehouse.HeavyRun.Queue do
   @tail_lines 40
   # The stop's grace, TERM to the guard's KILL 20 s on, and 30 s more.
   @cancel_wait_ms 50_000
+  @hang_minutes 30
+  @ends %{"timeout" => "timeout", "cancel" => "cancel", "hang" => "hung", "signal" => "signal"}
   @final ["ended", "lost", "superseded"]
 
   @doc "This machine's queue directory, one per first seat port."
@@ -49,18 +51,39 @@ defmodule Gatehouse.HeavyRun.Queue do
         {:error, "no executable named #{executable}"}
 
       path ->
-        Tickets.locked(queue, fn ->
-          if opts[:after] && !Tickets.read(queue, opts[:after]) do
-            {:error, "no run with id #{opts[:after]}"}
-          else
-            supersede(queue, opts[:branch], opts[:sha], opts[:repo] || File.cwd!())
-            {:ok, record(queue, command, path, opts)}
-          end
-        end)
+        case hang_ms(opts[:root]) do
+          {:ok, hang_ms} -> queue_run(queue, command, path, Keyword.put(opts, :hang_ms, hang_ms))
+          error -> error
+        end
     end
   end
 
   def enqueue([], _opts), do: {:error, "no command to run"}
+
+  defp queue_run(queue, command, path, opts) do
+    Tickets.locked(queue, fn ->
+      if opts[:after] && !Tickets.read(queue, opts[:after]) do
+        {:error, "no run with id #{opts[:after]}"}
+      else
+        supersede(queue, opts[:branch], opts[:sha], opts[:repo] || File.cwd!())
+        {:ok, record(queue, command, path, opts)}
+      end
+    end)
+  end
+
+  # `heavy_run: [hang_minutes:]` of the root's `.gatehouse.exs`, read here so
+  # the runner, which loads no project, needs no config (`testing/FR-1356`).
+  defp hang_ms(root) do
+    minutes = if root, do: DockerDisk.settings(root)[:hang_minutes], else: nil
+
+    case minutes || @hang_minutes do
+      minutes when is_number(minutes) and minutes >= 0 ->
+        {:ok, round(minutes * 60_000)}
+
+      other ->
+        {:error, "heavy_run: [hang_minutes:] must be a number of minutes, got #{inspect(other)}"}
+    end
+  end
 
   # Under the queue lock: each queued run of `branch` at an ancestor of `sha` ends `superseded`, its log
   # naming the newer sha; its runner finds the ticket no longer queued and leaves.
@@ -111,6 +134,7 @@ defmodule Gatehouse.HeavyRun.Queue do
       "branch" => opts[:branch],
       "sha" => opts[:sha],
       "timeout_ms" => opts[:timeout_ms],
+      "hang_ms" => opts[:hang_ms],
       "enqueued" => now,
       "state" => "queued"
     }
@@ -260,7 +284,19 @@ defmodule Gatehouse.HeavyRun.Queue do
   defp ending(%{"ended_by" => "cancel", "cancel" => request} = ticket),
     do: "#{cancelled(request)}, exit #{ticket["exit"]}"
 
+  defp ending(%{"ended_by" => "hang"} = ticket),
+    do: "hung: #{quiet(ticket["hang_ms"])}, exit #{ticket["exit"]}"
+
   defp ending(ticket), do: "exit #{ticket["exit"]}"
+
+  @doc false
+  # The words of a hang, shared with the runner that stops the run.
+  @spec quiet(non_neg_integer()) :: String.t()
+  def quiet(hang_ms) do
+    minutes = hang_ms / 60_000
+    shown = if minutes == trunc(minutes), do: trunc(minutes), else: Float.round(minutes, 2)
+    "printed nothing and used no CPU for #{shown} minutes"
+  end
 
   @doc false
   # The log line of a cancel request, shared with the runner that stops the run.
@@ -455,9 +491,31 @@ defmodule Gatehouse.HeavyRun.Queue do
         final
       end)
 
-    if final["ended_by"], do: IO.puts("heavy run: #{ending(final)}")
+    if final["ended_by"] do
+      IO.puts("heavy run: #{ending(final)}")
+      record_end(final)
+    end
+
     release.()
   end
+
+  # A `heavy_end` event for each stop and signal, so a review counts them.
+  defp record_end(%{"root" => root} = ticket) when is_binary(root) do
+    data =
+      %{
+        "end" => @ends[ticket["ended_by"]],
+        "exit" => ticket["exit"],
+        "holder" => Gatehouse.Events.key(Tickets.label(ticket))
+      }
+      |> then(&if ticket["quiet_ms"], do: Map.put(&1, "quiet_ms", ticket["quiet_ms"]), else: &1)
+
+    case Gatehouse.Events.append(root, "heavy_end", data, source: "heavy_run") do
+      :ok -> :ok
+      {:error, line} -> IO.puts("heavy run: #{line}")
+    end
+  end
+
+  defp record_end(_ticket), do: :ok
 
   # Under the queue lock: a running ticket whose runner is gone is `lost`,
   # tickets ended a week ago go, and the first admissible ticket gets its
