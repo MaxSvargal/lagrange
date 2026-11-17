@@ -1,6 +1,6 @@
 # SCR-007: a Mix task run by its name is reached by no edge
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; a string literal equal to the name of a Mix task the graph defines reaches all of that task's module, as a module used as a value does.
 
@@ -107,8 +107,6 @@ Capabilities affected: testing
 
 ## Decision
 
-<!-- Left empty until the person decides. -->
-
-By:
-Date:
-Rationale:
+By: person (owner)
+Date: 2026-11-17
+Rationale: accepted as recommended; a Mix task is run by its name, so the string is the only edge that selects its tests.

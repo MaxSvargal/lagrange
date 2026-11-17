@@ -1,6 +1,6 @@
 # SCR-008: a test file that fails from load reads as a miss
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; a test file the node selection did not select that failed under a fault runs again alone under the same fault, and counts as a miss only when it fails again.
 
@@ -110,8 +110,6 @@ Capabilities affected: testing
 
 ## Decision
 
-<!-- Left empty until the person decides. -->
-
-By:
-Date:
-Rationale:
+By: person (owner)
+Date: 2026-11-17
+Rationale: accepted as recommended; a failure that does not repeat under the same fault is load, not a gap in the reach, and the full run on main stays the net.
