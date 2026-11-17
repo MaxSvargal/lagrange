@@ -4,10 +4,10 @@
   Verify: `mix test test/gatehouse/tests/boot_overhead_test.exs test/gatehouse/tests/lanes_test.exs test/gatehouse/tests/settings_test.exs test/gatehouse/tests/serial_report_test.exs` in packages/gatehouse, 34 passed; S3 and S4 red before `Gatehouse.Tests.StartOverhead` (module missing). The report lines live in `StartOverhead.finish/2` (called from `Lanes` after `check_predictions/1`), not in `SerialReport`, so `Lanes` gains two sends and one call; S4 also reads `merge_floor:` through `Settings`.
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/start_overhead.ex -- `finish/2` records the ExUnit time as the overhead
   Caught-by: packages/gatehouse/test/gatehouse/tests/boot_overhead_test.exs:21 -- "S3: the report prints each item's overhead and the items under 10 s" reads 3.0, 40.0 and 5.0 s
-- [ ] 1.2 Write `testing/FR-1332/S1` and `S2` first in the same file with recorded overheads; then add the floor reader (`merge_floor:` key in `Gatehouse.Tests.Settings`, median of five, bounds 10 and 60, the `item_floor` seconds with no row). Verify S1, S2, `settings_test.exs`. Oracle: the mean instead of the median gives 30 s for S1's first directory. {tokens: 35000}
-  Verify: -
-  Fault-injection: -
-  Caught-by: -
+- [x] 1.2 Write `testing/FR-1332/S1` and `S2` first in the same file with recorded overheads; then add the floor reader (`merge_floor:` key in `Gatehouse.Tests.Settings`, median of five, bounds 10 and 60, the `item_floor` seconds with no row). Verify S1, S2, `settings_test.exs`. Oracle: the mean instead of the median gives 30 s for S1's first directory. {tokens: 35000}
+  Verify: `mix test test/gatehouse/tests/boot_overhead_test.exs test/gatehouse/tests/settings_test.exs` in packages/gatehouse, 4 passed in the first file. The floor reader and the `merge_floor:` key were already written under 1.1 (S4 needs them), so S1 and S2 were green on arrival; their proof is the fault injection below, which turns 3 of 4 red.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/start_overhead.ex -- `floor_ms/3` adds 3 s to the median before the factor
+  Caught-by: packages/gatehouse/test/gatehouse/tests/boot_overhead_test.exs:57 -- "S1: the floor follows the measured start" reads 50 s, not 20 s (and :68 S2, :47 S4)
 
 ## 2. Merge small items (`testing/FR-1331`)
 

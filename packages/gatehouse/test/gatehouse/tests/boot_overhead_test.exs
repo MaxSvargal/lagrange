@@ -52,4 +52,25 @@ defmodule Gatehouse.Tests.BootOverheadTest do
 
     assert StartOverhead.floor_ms(ctx.store, "apps/a", Settings.build("/r", [])) == 20_000
   end
+
+  @tag scenario: "testing/FR-1332/S1"
+  test "S1: the floor follows the measured start", ctx do
+    for ms <- [9000, 3000, 2000, 2000, 1000],
+        do: Store.record_duration(ctx.store, "apps/a", :boot, ms)
+
+    settings = Settings.build("/r", [])
+
+    assert StartOverhead.floor_ms(ctx.store, "apps/a", settings) == 20_000
+    assert StartOverhead.floor_ms(ctx.store, "apps/none", settings) == 20_000
+  end
+
+  @tag scenario: "testing/FR-1332/S2"
+  test "S2: the floor is held between 10 s and 60 s", ctx do
+    Store.record_duration(ctx.store, "apps/fast", :boot, 400)
+    Store.record_duration(ctx.store, "apps/slow", :boot, 25_000)
+    settings = Settings.build("/r", [])
+
+    assert StartOverhead.floor_ms(ctx.store, "apps/fast", settings) == 10_000
+    assert StartOverhead.floor_ms(ctx.store, "apps/slow", settings) == 60_000
+  end
 end
