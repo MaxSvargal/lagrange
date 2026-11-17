@@ -312,8 +312,16 @@ defmodule Gatehouse.Base do
   """
   @spec changes(Path.t(), String.t()) :: {:ok, [change()]} | {:error, String.t()}
   def changes(root, ref) do
-    with {:ok, fork} <- fork(root, ref),
-         {:ok, diff} <-
+    with {:ok, fork} <- fork(root, ref), do: changes_since(root, fork)
+  end
+
+  @doc """
+  `changes/2` from `commit` instead of the base's fork point
+  (`verification/FR-1302`).
+  """
+  @spec changes_since(Path.t(), String.t()) :: {:ok, [change()]} | {:error, String.t()}
+  def changes_since(root, fork) do
+    with {:ok, diff} <-
            git(root, ["diff", "--name-status", "--no-renames", "--relative", fork, "--"]),
          {:ok, new} <- git(root, ["ls-files", "--others", "--exclude-standard"]) do
       tracked =
@@ -339,13 +347,66 @@ defmodule Gatehouse.Base do
   def diff(_root, _ref, []), do: {:ok, ""}
 
   def diff(root, ref, paths) do
-    with {:ok, fork} <- fork(root, ref) do
-      git(
-        root,
-        ["diff", "--unified=0", "--no-color", "--no-ext-diff", "--no-renames", "--relative", fork] ++
-          ["--" | paths]
-      )
+    with {:ok, fork} <- fork(root, ref), do: diff_since(root, fork, paths)
+  end
+
+  @doc "`diff/3` from `commit` instead of the base's fork point (`verification/FR-1302`)."
+  @spec diff_since(Path.t(), String.t(), [String.t()]) :: {:ok, String.t()} | {:error, String.t()}
+  def diff_since(_root, _commit, []), do: {:ok, ""}
+
+  def diff_since(root, commit, paths) do
+    git(
+      root,
+      ["diff", "--unified=0", "--no-color", "--no-ext-diff", "--no-renames", "--relative", commit] ++
+        ["--" | paths]
+    )
+  end
+
+  @doc """
+  The last person commit between where HEAD left `ref` and HEAD that touched
+  `path`, as `{sha, person}`, or `nil` (`verification/FR-1302`). A person
+  commit has one parent and the trailers `Approved-By: person`,
+  `Approval-Rule: by-name` and a non-empty `Person:`. Trailers are all the
+  proof there is: a commit records neither its actor nor a signature.
+  """
+  @spec person_commit(Path.t(), String.t(), String.t()) :: {String.t(), String.t()} | nil
+  def person_commit(root, ref, path) do
+    with {:ok, fork} <- fork(root, ref),
+         {:ok, log} <-
+           git(root, [
+             "log",
+             "--no-merges",
+             "--format=%H%x1f%P%x1f%(trailers:only,unfold)%x1e",
+             fork <> "..HEAD",
+             "--",
+             path
+           ]) do
+      log
+      |> String.split("\x1e", trim: true)
+      |> Enum.find_value(&person/1)
+    else
+      _ -> nil
     end
+  end
+
+  defp person(entry) do
+    with [sha, parents, trailers] <- String.split(String.trim(entry), "\x1f", parts: 3),
+         [_one] <- String.split(parents),
+         fields = trailer_fields(trailers),
+         "person" <- fields["approved-by"],
+         "by-name" <- fields["approval-rule"],
+         person when person not in [nil, ""] <- fields["person"] do
+      {sha, person}
+    else
+      _ -> nil
+    end
+  end
+
+  defp trailer_fields(text) do
+    for line <- String.split(text, "\n", trim: true),
+        [key, value] <- [String.split(line, ":", parts: 2)],
+        into: %{},
+        do: {key |> String.trim() |> String.downcase(), String.trim(value)}
   end
 
   @doc "The text of `rel` under `root` where HEAD left `ref`, or `:error` when that commit holds none."
