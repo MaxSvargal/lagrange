@@ -97,6 +97,19 @@ from them; `mix gates.check` fails on a step with no fix.
   ServerAliveCountMax=200"`.
 - **The `push_deploy` rehearsal runs by hand** (`deployment/FR-078`):
   [`lagrange_host`'s usage rules](../../packages/lagrange_host/usage-rules.md).
+- **The products' canary builds run after a landing, not in `prepush`**
+  (`testing/FR-295`, `deployment/FR-418`, `deployment/FR-419`): `prepush`
+  builds only a product marked `blocking: true` in `ops/canary.exs` (`example`)
+  and runs the removal check (`testing/FR-1043`). A push that moves `main` of a
+  mirror row marked `canary: true` makes the mirror's `post-receive` hook write
+  the sha to `lagrange-canary-request`; the prepush account's
+  `lagrange-canary.path` starts `lagrange-canary`, which runs `mix
+  lagrange.canary --landed <sha> --host` inside the heavy-run hold and appends
+  one `canary` row to the verdict stream: `ok`, or `warned` with
+  `failed=PRODUCT:STEP,...` (never `red`). The host never builds Axonn: the
+  list is a constant of `Ops.Canary`, applied before any fetch. A landing
+  during a run costs one more run at the newest sha
+  (check: packages/lagrange_host/test/loop_host_canary_test.exs)
 - **`main` is proved whole each night** (`deployment/FR-258`,
   `deployment/FR-295`): a landing pushes `main` and `green` together, and
   no push starts a proof. The loop host's nightly `lagrange-green-full.timer`

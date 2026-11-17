@@ -3,7 +3,8 @@ lagrange_loop_group: loopers
 # A repository row may carry `env`, variables its loop unit reads from an owner-only file (`deployment/FR-301`),
 # `git_insteadof`, urls that the loop owner and the pool fetch from the mirror of the row each names (`deployment/FR-302`),
 # `forward`, a URL every push to the mirror is forwarded to in the background (`deployment/FR-303`),
-# and `forward_key`, the SSH key a person installs for it (default `~<mirror owner>/.ssh/lagrange_forward`).
+# and `forward_key`, the SSH key a person installs for it (default `~<mirror owner>/.ssh/lagrange_forward`),
+# and `canary: true`, a landing on the mirror's main that starts the product canary on the host (`deployment/FR-418`).
 lagrange_loop_repos: []
 # A row with `checkout: false` keeps its mirror and `git_insteadof` rewrites and gets no clone, setup or loop (`deployment/FR-305`).
 lagrange_loop_checkout_repos: "{{ lagrange_loop_repos | rejectattr('name', 'in', lagrange_loop_repos | selectattr('checkout', 'defined') | rejectattr('checkout') | map(attribute='name') | list) | list }}"
@@ -43,6 +44,8 @@ lagrange_loop_prepush_owner: root
 lagrange_loop_browser: /usr/local/bin/lagrange-browser
 # Proves the mirror's main whole each night and moves its green forward on a pass (`deployment/FR-258`).
 lagrange_loop_green: /usr/local/bin/lagrange-green
+# Builds the landed commit's non-blocking products after a push to a row marked `canary: true` (`deployment/FR-418`, `deployment/FR-419`).
+lagrange_loop_canary: /usr/local/bin/lagrange-canary
 # When each account's lagrange-green-full.timer proves the tip of main whole with every tier (`deployment/FR-295`).
 lagrange_loop_green_full_schedule: "*-*-* 03:00:00"
 lagrange_loop_prepush_dir: "~/prepush"

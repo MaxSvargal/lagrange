@@ -186,7 +186,7 @@ registry and the `tests:` settings of the gate configuration.
 
 ### Requirement: `testing/FR-295` — the products are built at Lagrange HEAD
 
-After a push to main lands, the pre-push hook SHALL start a background run that builds each product named in the canary file against the pushed commit. It SHALL fetch the product's dependencies and compile it with warnings as errors, and SHALL stop that product at the first of the two that fails. After a clean compile it SHALL run the product's precommit gate and its test suite, each whatever the other's result, and SHALL report each product's result with every failed step and the Lagrange commit, in its log and its ledger row. A product's failure SHALL be reported and SHALL NOT fail the push. A product the canary file declares blocking SHALL instead be built before the push, by the push gate's `canary` step. A blocking product that fails, or that cannot be fetched, SHALL fail the push. A push that does not land SHALL build no product. The next push gate SHALL print the last landed commit's canary result before its first step.
+Each product named in the canary file SHALL be built against a Lagrange commit. It SHALL fetch the product's dependencies and compile it with warnings as errors, and SHALL stop that product at the first of the two that fails. After a clean compile it SHALL run the product's precommit gate and its test suite, each whatever the other's result, and SHALL report each product's result with every failed step and the Lagrange commit. A product the canary file declares blocking SHALL be built before the push, by the push gate's `canary` step, and a blocking product that fails, or that cannot be fetched, SHALL fail the push. A product that does not block SHALL be built after the push lands, by a host, and its failure SHALL NOT fail the push.
 
 #### Scenario: a broken product is reported {#testing/FR-295/S1}
 - **WHEN** a framework change makes a product fail to compile
@@ -204,21 +204,6 @@ After a push to main lands, the pre-push hook SHALL start a background run that 
 - **GIVEN** the canary file declares a product `blocking: true`
 - **WHEN** that product fails a step, or cannot be fetched
 - **THEN** the push gate's `canary` step fails, naming the product, its step and the Lagrange commit
-
-#### Scenario: no blocking product, no wait {#testing/FR-295/S5}
-- **GIVEN** a canary file that declares no product blocking
-- **WHEN** the push gate runs
-- **THEN** its `canary` step builds no product and passes, printing that the products run after the push
-
-#### Scenario: the run waits for the push to land {#testing/FR-295/S6}
-- **GIVEN** a trunk push the hook has accepted, and a remote whose `main` is not yet the pushed commit
-- **WHEN** the remote's `main` becomes the pushed commit
-- **THEN** the run builds each product then, and when the remote never moves within its limit it builds nothing and says so
-
-#### Scenario: the next push gate prints the last result {#testing/FR-295/S7}
-- **GIVEN** a landed commit whose background canary reported a product failing
-- **WHEN** a push gate starts in any worktree
-- **THEN** it prints that product's line and the commit, marked `warned`, before its first step
 
 ### Requirement: `testing/FR-923` — a step's recorded outcome is what happened
 

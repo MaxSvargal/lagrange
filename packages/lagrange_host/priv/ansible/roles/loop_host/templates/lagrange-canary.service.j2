@@ -1,0 +1,12 @@
+# Written by the loop_host role (deployment/FR-418, deployment/FR-419); a hand edit is restored.
+[Unit]
+Description=Build the products at the newest landed commit of {{ lagrange_acct_canary_rows | map(attribute='name') | join(', ') }}
+
+[Service]
+Type=oneshot
+Environment=LAGRANGE_CANARY_DIR={{ lagrange_acct_home }}/canary
+Environment=LAGRANGE_CANARY_LOGS={{ lagrange_acct_logs }}
+Environment=LAGRANGE_CANARY_MIRRORS={{ lagrange_loop_mirror_root }}
+{% for row in lagrange_acct_canary_rows %}
+ExecStart=-{{ lagrange_loop_canary | quote }} {{ (lagrange_loop_mirror_root ~ '/' ~ row.name ~ '.git') | quote }}
+{% endfor %}

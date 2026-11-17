@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Managed by ops/ansible (role loop_host, deployment/FR-418, deployment/FR-419).
+#
+# Build the products of the landed Lagrange commit that no push gate builds:
+#   lagrange-canary MIRROR
+#
+# MIRROR's post-receive hook writes the sha a push moved main to in MIRROR/lagrange-canary-request. This reads the
+# newest sha there, builds it with `mix lagrange.canary --landed SHA --host` in the account's own clone of the
+# mirror, inside the heavy-run hold, and appends one `canary` row to the verdict stream: `ok`, or `warned` with
+# `failed=PRODUCT:STEP,...` when a product failed or could not be fetched. The row is never `red`: no product built
+# here blocks a push. It removes the request only when it still names the sha it built; a landing during the run
+# leaves the request, and one more run at the newest sha follows, so shas between are built by no run.
+#
+# $LAGRANGE_CANARY_DIR is the account's clones (default ~/canary), $LAGRANGE_CANARY_LOGS the run logs (default
+# ~/loops/logs) and $LAGRANGE_CANARY_HEAVY the command that holds a heavy seat for the one after it (default
+# `mix gatehouse.heavy --`). The skip of the products no host builds is in `mix lagrange.canary --host`, before any
+# fetch; nothing here names them.
+set -uo pipefail
+
+[ $# -eq 1 ] || { printf 'usage: lagrange-canary MIRROR\n' >&2; exit 2; }
+mirror="$1"
+name="$(basename "$mirror" .git)"
+request="$mirror/lagrange-canary-request"
+clones="${LAGRANGE_CANARY_DIR:-$HOME/canary}"
+logs="${LAGRANGE_CANARY_LOGS:-$HOME/loops/logs}"
+heavy="${LAGRANGE_CANARY_HEAVY:-mix gatehouse.heavy --}"
+verdict="${LAGRANGE_VERDICT:-$(command -v lagrange-verdict || true)}"
+clone="$clones/$name"
+
+row() { [ -z "$verdict" ] || "$verdict" "$@" || true; }
+
+newest() { tr -d '[:space:]' < "$request" 2>/dev/null; }
+
+# One run at $1: the log, the verdict rows and the clone it built in.
+build() {
+  local sha="$1" run="${INVOCATION_ID:-$$}-${1:0:8}" log failed code
+  mkdir -p "$logs" "$clones"
+  log="$logs/canary-${sha:0:8}.log"
+  row started canary "$sha" "$run" repo="$name"
+  # A subshell: a failed clone or fetch ends this run, not the loop, and its end row still follows.
+  (
+    if [ ! -d "$clone/.git" ]; then git clone --quiet "$mirror" "$clone" || exit 1; fi
+    git -C "$clone" fetch --quiet origin '+refs/heads/*:refs/remotes/origin/*' || exit 1
+    git -C "$clone" checkout --quiet --force --detach "$sha" || exit 1
+    cd "$clone" || exit 1
+    mix deps.get || true
+    # shellcheck disable=SC2086 # the hold command is one word per argument
+    $heavy mix lagrange.canary --landed "$sha" --host
+  ) > "$log" 2>&1
+  code=$?
+  failed="$(sed -n 's/^canary-failed: //p' "$log" | tail -n 1 | tr -d '[:space:]')"
+  fetch="$(sed -n 's/^canary: skipped \([^ ]*\) fetch .*/\1:fetch/p' "$log" | paste -sd, -)"
+  failed="${failed:+$failed${fetch:+,}}${fetch}"
+  [ "$code" -eq 0 ] || failed="${failed:+$failed,}canary:run"
+  if [ -n "$failed" ]; then
+    row end canary "$sha" "$run" 1 repo="$name" log="$log" failed="$failed" status=warned
+  else
+    row end canary "$sha" "$run" 0 repo="$name" log="$log" status=ok
+  fi
+}
+
+while sha="$(newest)" && [ -n "$sha" ]; do
+  case "$sha" in *[!0-9a-f]*) rm -f "$request"; exit 0 ;; esac
+  build "$sha"
+  [ "$(newest)" = "$sha" ] && rm -f "$request"
+done
+exit 0

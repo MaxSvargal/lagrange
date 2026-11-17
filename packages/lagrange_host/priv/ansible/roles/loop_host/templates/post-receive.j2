@@ -1,14 +1,27 @@
 #!/bin/sh
-# Forwards every head and tag to the row's forward URL in the background with the row's key alone, deletions of this push included (`deployment/FR-303`).
+# Forwards every head and tag to the row's forward URL in the background with the row's key alone, deletions of this push included (`deployment/FR-303`),
+# and, for a row marked canary, writes the sha a push moved main to as lagrange-canary-request, by a rename, and returns (`deployment/FR-418`).
 umask 002
+{% if item.forward is defined %}
 url={{ item.forward | quote }}
 key={{ item.forward_key | default(lagrange_mirror_owner_home.stat.path ~ '/.ssh/lagrange_forward') | quote }}
+{% endif %}
 dels=""
+landed=""
 while read -r _old new ref; do
+  case "$ref" in
+    refs/heads/main) case "$new" in *[!0]*) landed="$new" ;; esac ;;
+  esac
   case "$ref" in
     refs/heads/* | refs/tags/*) case "$new" in *[!0]*) ;; *) dels="$dels :$ref" ;; esac ;;
   esac
 done
+{% if item.canary | default(false) %}
+if [ -n "$landed" ]; then
+  printf '%s\n' "$landed" > lagrange-canary-request.$$ && mv lagrange-canary-request.$$ lagrange-canary-request
+fi
+{% endif %}
+{% if item.forward is defined %}
 if [ ! -f "$key" ]; then
   echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) forward to $url skipped: no key at $key" >>forward.log
   exit 0
@@ -20,4 +33,5 @@ fi
     git push --porcelain "$url" '+refs/heads/*:refs/heads/*' '+refs/tags/*:refs/tags/*' $dels
   echo "exit $?"
 ) </dev/null >>forward.log 2>&1 &
+{% endif %}
 exit 0

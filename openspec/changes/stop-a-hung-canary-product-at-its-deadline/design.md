@@ -3,7 +3,7 @@
 `Mix.Tasks.Lagrange.Canary` builds each product of `ops/canary.exs` at
 the Lagrange commit under test: fetch, `deps.get`, `compile`, then
 `usage_rules.sync`, `precommit --all` and `test`. Each step is one
-`System.cmd("mix", ...)` with no timeout (`ops/lib/canary.ex:718`), and
+`System.cmd("mix", ...)` with no timeout (`ops/lib/canary.ex:650`), and
 the products run side by side under `Task.async_stream` with
 `timeout: :infinity` (`ops/lib/canary.ex:105`, `ops/lib/canary.ex:335`).
 The run after a push holds a heavy seat through
@@ -18,7 +18,7 @@ seat too.
   the gate still waited for it.
 - `ops/lib/canary.ex:105` and `ops/lib/canary.ex:335`: both waits are
   `timeout: :infinity`.
-- `ops/lib/canary.ex:719`: the step is `System.cmd` with no deadline and
+- `ops/lib/canary.ex:650`: the step is `System.cmd` with no deadline and
   no process group, so even a task timeout would leave the `mix` process
   and its BEAM children running.
 

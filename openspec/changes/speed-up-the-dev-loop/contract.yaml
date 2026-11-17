@@ -56,15 +56,6 @@ scenarios:
   - id: testing/FR-295/S4
     test: test/canary_test.exs
     app: ops
-  - id: testing/FR-295/S5
-    test: test/canary_test.exs
-    app: ops
-  - id: testing/FR-295/S6
-    test: test/canary_test.exs
-    app: ops
-  - id: testing/FR-295/S7
-    test: test/canary_test.exs
-    app: ops
   - id: testing/FR-923/S1
     test: test/canary_test.exs
     app: ops

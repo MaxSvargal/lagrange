@@ -3,7 +3,7 @@
 The canary waits on each product without a deadline: `Task.async_stream`
 runs the products with `timeout: :infinity` (`ops/lib/canary.ex:105`), the
 removed-package refusal does the same (`ops/lib/canary.ex:335`), and each
-step is a bare `System.cmd("mix", ...)` (`ops/lib/canary.ex:719`). On
+step is a bare `System.cmd("mix", ...)` (`ops/lib/canary.ex:650`). On
 2026-11-17 the axonn `mix test` sat at 0% CPU for 33 minutes, and the whole
 gate, with the heavy seat it holds, waited on it. Axonn is not blocking, so
 its hang decided nothing and still cost the gate its time. See design,

@@ -1,0 +1,12 @@
+# Written by the loop_host role (deployment/FR-418); a hand edit is restored.
+[Unit]
+Description=Build the products after a landing on the main of {{ lagrange_acct_canary_rows | map(attribute='name') | join(', ') }}
+
+[Path]
+{% for row in lagrange_acct_canary_rows %}
+PathChanged={{ lagrange_loop_mirror_root }}/{{ row.name }}.git/lagrange-canary-request
+{% endfor %}
+Unit=lagrange-canary.service
+
+[Install]
+WantedBy=paths.target
