@@ -102,7 +102,9 @@ defmodule Gatehouse.GateSlotTest do
       assert_in(second)
       release(second)
       assert exited(second) == 0
-      assert Path.wildcard(Path.join(context.dir, "gatehouse/*")) == []
+
+      assert Path.wildcard(Path.join(context.dir, "gatehouse/*")) --
+               [Path.join(context.dir, "gatehouse/gate-peaks")] == []
     end
   end
 

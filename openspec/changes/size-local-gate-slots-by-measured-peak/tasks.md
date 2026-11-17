@@ -1,6 +1,12 @@
 ## 1. Record the peak (`testing/FR-1310`)
 
-- [ ] 1.1 Write `testing/FR-1310/S1` and `S2` first in `packages/gatehouse/test/gatehouse/gate_slot_peak_test.exs`, running a fixture alias that starts two children holding known memory and one killed run, over a temporary `XDG_STATE_HOME`; red with no row. Then add the tree sampler and the `gate-peaks` row to `Gatehouse.GateSlot.hold/3` (design D1, D4). Verify S1, S2 and the existing gate slot tests. Oracle: a sampler that reads only the gate's own process records under 1,000 MB in S1. {tokens: 40000}
+- [x] 1.1 Write `testing/FR-1310/S1` and `S2` first in `packages/gatehouse/test/gatehouse/gate_slot_peak_test.exs`, running a fixture alias that starts two children holding known memory and one killed run, over a temporary `XDG_STATE_HOME`; red with no row. Then add the tree sampler and the `gate-peaks` row to `Gatehouse.GateSlot.hold/3` (design D1, D4). Verify S1, S2 and the existing gate slot tests. Oracle: a sampler that reads only the gate's own process records under 1,000 MB in S1. {tokens: 40000}
+Verify: `mix test test/gatehouse/gate_slot_peak_test.exs test/gatehouse/gate_slot_test.exs test/gatehouse/precommit_offload_test.exs` in `packages/gatehouse`, 24 passed; S1 and S2 were red with no row before the sampler.
+Fault-injection: packages/gatehouse/priv/mix/gate_slot.exs -- `tree_kib/2` sums only `[root]`, the gate's own process
+Caught-by: packages/gatehouse/test/gatehouse/gate_slot_peak_test.exs -- "testing/FR-1310/S1 a run records its tree, not its largest process" failed with "peak 491 MiB"
+Fault-injection: packages/gatehouse/priv/mix/gate_slot.exs -- `Peak.stop/2` appends a row whatever the exit status
+Caught-by: packages/gatehouse/test/gatehouse/gate_slot_peak_test.exs -- "testing/FR-1310/S2 a killed run leaves no row" failed with two rows, the `exit 3` run's among them
+Decision: the Linux `memory.peak` reading of design D1 is not built: a gate's process gives no sign whether its control group is its own, and a shared group's peak would count other processes; `ps` sums the tree on both systems.
 
 ## 2. Size the slot (`testing/FR-1311`)
 

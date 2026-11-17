@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- A gate run that held a gate slot and ends with exit 0 or 1 appends its
+  gate, wall seconds and the peak resident memory of its process tree to
+  `gate-peaks` beside the slot records (`testing/FR-1310`,
+  `Gatehouse.GateSlot.Peak`).
+
 - `mix gatehouse.passed GATE COMMIT` with no recorded pass names a `mix.exs`
   alias of `GATE` that records no pass, by its line, and the step to append
   (`testing/FR-1226`, `Gatehouse.AliasFinding`).

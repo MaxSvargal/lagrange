@@ -21,6 +21,7 @@ defmodule Gatehouse.GateSlot do
   """
 
   alias Gatehouse.GateSlot.Offload
+  alias Gatehouse.GateSlot.Peak
 
   @port 47_047
   @below 100
@@ -54,7 +55,8 @@ defmodule Gatehouse.GateSlot do
           do: Keyword.put_new(opts, :offload, true),
           else: opts
 
-      hold(label, fn -> Mix.Task.run(task, args ++ more) end, opts)
+      gate = if task == "gatehouse.run" and args != [], do: hd(args), else: task
+      hold(label, fn -> Mix.Task.run(task, args ++ more) end, Keyword.put_new(opts, :gate, gate))
     end
   end
 
@@ -62,7 +64,8 @@ defmodule Gatehouse.GateSlot do
   Runs `fun` holding a slot; at once and with none inside a holder or a heavy
   run. With `offload: true` and a loop host, a run that waits past the
   offload wait, or meets a load above the cores, runs on the host instead and
-  ends with its status (`Gatehouse.GateSlot.Offload`).
+  ends with its status (`Gatehouse.GateSlot.Offload`). A run that held a slot
+  records its peak under `gate:` (the label by default, `Gatehouse.GateSlot.Peak`).
   """
   @spec hold(String.t(), (-> result), keyword()) :: result | :ok when result: term()
   def hold(label, fun, opts \\ []) do
@@ -110,7 +113,7 @@ defmodule Gatehouse.GateSlot do
 
   defp local(label, fun, opts, offer) do
     case take(label, kind(opts), false, offer) do
-      {:ok, socket, port} -> held(socket, port, label, fun)
+      {:ok, socket, port} -> held(socket, port, label, fun, Keyword.get(opts, :gate, label))
       :unbound -> fun.()
       {:ran, status} -> finish(status)
     end
@@ -136,19 +139,31 @@ defmodule Gatehouse.GateSlot do
     end
   end
 
-  defp held(socket, port, label, fun) do
+  defp held(socket, port, label, fun, gate) do
     token = "#{port}:#{System.pid()}-#{System.os_time()}"
     write_record(port, token, label)
     System.put_env(@slot_env, token)
+    peak = Peak.start(gate)
 
     try do
-      fun.()
+      result = fun.()
+      Peak.stop(peak, 0)
+      result
+    catch
+      kind, reason ->
+        Peak.stop(peak, status(kind, reason))
+        :erlang.raise(kind, reason, __STACKTRACE__)
     after
       System.delete_env(@slot_env)
       File.rm(record_path(port))
       :gen_tcp.close(socket)
     end
   end
+
+  # The exit status a run ends with when `fun` stops by `kind` and `reason`.
+  defp status(:exit, {:shutdown, status}) when is_integer(status), do: status
+  defp status(:exit, reason) when reason in [:normal, :shutdown], do: 0
+  defp status(_kind, _reason), do: 1
 
   defp take(label, kind, noted?, offer) do
     ports = ports(kind)
@@ -314,6 +329,137 @@ defmodule Gatehouse.GateSlot do
   defp record_path(port) do
     state = System.get_env("XDG_STATE_HOME") || Path.join(System.user_home!(), ".local/state")
     Path.join(state, "gatehouse/gate-#{port}")
+  end
+end
+
+defmodule Gatehouse.GateSlot.Peak do
+  @moduledoc """
+  The peak resident memory of a gate run's process tree (`testing/FR-1310`):
+  the gate's process and every process it started, summed from `ps` every
+  2 s while the run holds its slot. A run that ends with
+  exit 0 or 1 appends one row (gate, wall seconds, peak bytes) to `gate-peaks`
+  beside the slot records, which keeps the last 50 rows of each gate.
+  """
+
+  @sample_ms 2_000
+  @kept 50
+  @stop_ms 5_000
+
+  @type t :: %{gate: String.t(), sampler: pid(), started: integer()}
+
+  @doc "Starts sampling the tree of this OS process for `gate`."
+  @spec start(String.t()) :: t()
+  def start(gate) do
+    root = System.pid()
+
+    %{
+      gate: gate,
+      sampler: spawn(fn -> sample(root, 0) end),
+      started: System.monotonic_time(:millisecond)
+    }
+  end
+
+  @doc "Stops sampling; a run ending with `status` 0 or 1 appends its row."
+  @spec stop(t(), non_neg_integer()) :: :ok
+  def stop(%{sampler: sampler} = run, status) do
+    ref = make_ref()
+    send(sampler, {:stop, self(), ref})
+
+    receive do
+      {^ref, peak} when status in [0, 1] and peak > 0 -> append(row(run, peak))
+      {^ref, _peak} -> :ok
+    after
+      @stop_ms ->
+        Process.exit(sampler, :kill)
+        :ok
+    end
+  end
+
+  @doc "This machine's rows, oldest first."
+  @spec rows() :: [map()]
+  def rows do
+    with {:ok, text} <- File.read(path()) do
+      for line <- String.split(text, "\n", trim: true), {:ok, row} <- [JSON.decode(line)], do: row
+    else
+      _ -> []
+    end
+  end
+
+  defp sample(root, peak) do
+    peak = max(peak, tree_bytes(root))
+
+    receive do
+      {:stop, from, ref} -> send(from, {ref, peak})
+    after
+      @sample_ms -> sample(root, peak)
+    end
+  end
+
+  defp tree_bytes(root) do
+    case System.cmd("ps", ["-A", "-o", "pid=,ppid=,rss="]) do
+      {out, 0} -> out |> processes() |> tree_kib(root) |> Kernel.*(1024)
+      _ -> 0
+    end
+  rescue
+    _ -> 0
+  end
+
+  defp processes(ps) do
+    for line <- String.split(ps, "\n", trim: true),
+        [pid, ppid, rss] <- [String.split(line)],
+        {kib, ""} <- [Integer.parse(rss)],
+        do: {pid, ppid, kib}
+  end
+
+  defp tree_kib(processes, root) do
+    children = Enum.group_by(processes, &elem(&1, 1))
+    kib = Map.new(processes, fn {pid, _ppid, kib} -> {pid, kib} end)
+    root |> tree(children) |> Enum.map(&Map.get(kib, &1, 0)) |> Enum.sum()
+  end
+
+  defp tree(pid, children),
+    do: [pid | Enum.flat_map(Map.get(children, pid, []), &tree(elem(&1, 0), children))]
+
+  defp row(run, peak) do
+    %{
+      gate: run.gate,
+      wall_s: round((System.monotonic_time(:millisecond) - run.started) / 1000),
+      peak: peak,
+      pid: System.pid(),
+      at: DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+    }
+  end
+
+  # The whole file is rewritten through a rename, so a reader never meets half a row.
+  defp append(row) do
+    path = path()
+    temporary = "#{path}.#{System.pid()}"
+    rows = keep(rows() ++ [row |> JSON.encode!() |> JSON.decode!()])
+
+    with :ok <- File.mkdir_p(Path.dirname(path)),
+         :ok <- File.write(temporary, Enum.map_join(rows, &(JSON.encode!(&1) <> "\n"))),
+         :ok <- File.rename(temporary, path) do
+      :ok
+    else
+      _ -> :ok
+    end
+  end
+
+  defp keep(rows) do
+    counts = Enum.frequencies_by(rows, & &1["gate"])
+
+    {kept, _left} =
+      Enum.flat_map_reduce(rows, counts, fn row, left ->
+        count = left[row["gate"]]
+        {if(count <= @kept, do: [row], else: []), Map.put(left, row["gate"], count - 1)}
+      end)
+
+    kept
+  end
+
+  defp path do
+    state = System.get_env("XDG_STATE_HOME") || Path.join(System.user_home!(), ".local/state")
+    Path.join(state, "gatehouse/gate-peaks")
   end
 end
 
