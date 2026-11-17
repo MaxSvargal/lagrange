@@ -1,6 +1,6 @@
 # SCR-001: an early stage on a free seat delays every green run
 
-Status: proposed
+Status: accepted
 
 Recommended: option 1, run the early stage only when the run would wait for a seat, as built in task 1.1.
 
@@ -83,8 +83,8 @@ Capabilities affected: testing
 
 ## Downstream regeneration required
 
-- [ ] specs/testing/spec.md (`testing/FR-1318` first sentence; option 2: `testing/FR-1308/S5`)
-- [ ] design.md (D1, the second risk)
+- [x] specs/testing/spec.md (`testing/FR-1318` first sentence; option 2: `testing/FR-1308/S5`)
+- [x] design.md (D1, the second risk)
 - [ ] tests for `testing/FR-1308/S5` (option 2 only)
 
 ## Alternatives considered
@@ -92,3 +92,9 @@ Capabilities affected: testing
 - Run the early stage while the run waits for its seat, in parallel.
   Rejected: a seat freed mid-stage needs the stage's running steps handed
   to the seat run, a second scheduler for no measured gain.
+
+## Decision
+
+By: person (owner)
+Date: 2026-11-17
+Rationale: option 1 as recommended and built in task 1.1; a green run on a free seat keeps the start times of testing/FR-1308/S5.

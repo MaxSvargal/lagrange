@@ -16,7 +16,7 @@ MEASURED 2026-11-17 on dev1 (SCR-001 of `let-a-short-proof-pass-a-long-one`): `P
 
 ## Decisions
 
-- **D1. The stage runs before `hold/3`.** `Gatehouse.Gates.main/3` runs the early cheap stage, then enters `hold/3` only when it is green. *Alternative:* a short seat for the cheap stage. Rejected: it adds a seat kind and a setting for work that needs no machine bound.
+- **D1. The stage runs before `hold/3`.** `Gatehouse.Gates.main/3` runs the early cheap stage only when the run would wait for a seat (`Gatehouse.HeavyRun.waits?/0`, which looks and takes no seat), then enters `hold/3` only when it is green; a run whose seats are free takes them at once and runs its cheap stage inside the seat (SCR-001). *Alternative:* a short seat for the cheap stage. Rejected: it adds a seat kind and a setting for work that needs no machine bound.
 - **D2. Only steps that need nothing outside the stage.** A cheap step whose `needs` or `after` names a step outside the stage (for example one that needs `compile`) stays for the seat run; the early stage runs the cheap steps whose prerequisites are all in the stage. *Alternative:* run all cheap steps early. Rejected: a step that needs the build would build outside a seat.
 - **D3. The early stage is the same code.** It runs `run_with_ledger/3` over the early steps with the stage's red stop, so findings, summary and `GATEHOUSE_CHEAP_STOP=0` and `--all` behave as in `stop-a-prepush-at-its-first-cheap-red`; under `--all` or `GATEHOUSE_CHEAP_STOP=0` no early stage runs.
 - **D4. A pass is recorded on the tree.** The early stage writes its passes to the same ledger and content key store the seat run reads, so the seat run skips them with no new store. *Alternative:* a separate record. Rejected: it is a second place to go stale.
@@ -33,7 +33,7 @@ MEASURED 2026-11-17 on dev1 (SCR-001 of `let-a-short-proof-pass-a-long-one`): `P
 ## Risks / Trade-offs
 
 - [A cheap step that needs the seat's isolation] None is known: the stage runs in the worktree as it does in a seat; the step list shows any that need `compile` and leaves them to the seat run.
-- [The early stage runs while a seat is free too] It adds nothing: its passes are skipped inside the seat, so a green run costs the same total steps.
+- [A seat that frees while the early stage runs] The run takes it only after the stage ends, at most the stage's length (up to 60 s) late; its passes are skipped inside the seat, so a green run costs the same total steps.
 - [A stage with no steps measured] It is empty and the run goes to its seat at once, as today.
 
 ## Migration Plan

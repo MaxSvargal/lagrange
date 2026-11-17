@@ -2,7 +2,7 @@
 
 ### Requirement: `testing/FR-1318` - a prepush runs its cheap stage before it waits for a seat
 
-A prepush SHALL, before it takes or waits for a product seat or a host seat, run the steps of its cheap stage (`testing/FR-1309`) whose prerequisites all lie in the stage, holding no seat. When one of them fails, the gate SHALL let the other early cheap steps that started finish and print their findings, SHALL start no further step and take no seat, SHALL list the steps it did not run as `not run: cheap red in <step>`, and SHALL exit 1. `mix prepush --all` and `GATEHOUSE_CHEAP_STOP=0` SHALL run no early stage.
+A prepush that would wait for a product seat or a host seat SHALL, before it waits, run the steps of its cheap stage (`testing/FR-1309`) whose prerequisites all lie in the stage, holding no seat. A prepush whose seats are free SHALL take them and run its cheap stage inside the seat as `testing/FR-1308` says. When one of them fails, the gate SHALL let the other early cheap steps that started finish and print their findings, SHALL start no further step and take no seat, SHALL list the steps it did not run as `not run: cheap red in <step>`, and SHALL exit 1. `mix prepush --all` and `GATEHOUSE_CHEAP_STOP=0` SHALL run no early stage.
 
 #### Scenario: a cheap red takes no seat {#testing/FR-1318/S1}
 - **GIVEN** both host seats held by other runs, a prepush whose cheap stage holds `loop.rehearsal` and `text`, and `text` failing
