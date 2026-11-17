@@ -27,13 +27,7 @@ where they say more, follow them too.
   temporary commit on your branch. If you must stash: `git -C <wt> stash
   push -u -m "<unique-tag>"`, read its sha from `git -C <wt> stash list
   --format='%H %gs'`, restore with `stash apply <sha>`, never `pop`.
-- **Never `git push` by hand**, never a force, never a branch delete on a
-  remote. The one push a lane makes is `mix gatehouse.lane.push`, run as
-  the last step of the hand-back: it is the requested push of your lane
-  branch to `server`, so run it and do not weigh it against this rule. It
-  checks the branch is `lane/*`, the tree is clean and the precommit
-  verdict on HEAD is green, then pushes only `lane/NAME` on `server`. Every other
-  push stays forbidden.
+- **Never `git push` by hand**, never a force, never a branch delete on a remote. The one push a lane makes is `mix gatehouse.lane.push`, run as the last step of the hand-back: it is the requested push of your lane branch to `server`, so run it and do not weigh it against this rule. It checks the branch is `lane/*`, the tree is clean and the precommit verdict on HEAD is green, then pushes only `lane/NAME` on `server`. Every other push stays forbidden.
 - Run other tools from the worktree in a subshell:
   `(cd /abs/worktree && mix test)`. Never put a git command in it.
 

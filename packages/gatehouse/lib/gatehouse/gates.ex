@@ -36,7 +36,8 @@ defmodule Gatehouse.Gates do
   a lane running or waiting (`testing/FR-1313`); `cheap:` the names of the
   cheap stage, whose first failed step lets the started cheap steps finish,
   stops every other running step and starts none, each of them `:blocked`
-  with `kind: :cheap_red` (`testing/FR-1308`); `budget_s:` the seconds the
+  with `kind: :cheap_red` (`testing/FR-1308`); `overload:` a `(result -> boolean)`
+  naming an overload red (`testing/FR-1349`), which is no cheap red; `budget_s:` the seconds the
   whole run may take, past which it prints a `budget:` line naming `gate:`
   (`gates/FR-027`), as a step does past its own `budget_s`; `max_parallel:`
   the most steps that run side by side, so steps that share a loaded disk do
@@ -60,6 +61,7 @@ defmodule Gatehouse.Gates do
       yield: if(Enum.any?(steps, & &1.suites), do: Yield.start(Keyword.get(opts, :yield, []))),
       cheap: MapSet.new(Keyword.get(opts, :cheap, [])),
       fast_red: Keyword.get(opts, :fast_red),
+      overload: Keyword.get(opts, :overload, fn _result -> false end),
       max_parallel: Keyword.get(opts, :max_parallel),
       steps: steps,
       red: nil
@@ -228,7 +230,8 @@ defmodule Gatehouse.Gates do
          done,
          %{red: nil} = ctx
        ) do
-    if MapSet.member?(ctx.cheap, name) or Cheap.fast?(result, ctx.fast_red) do
+    if not ctx.overload.(result) and
+         (MapSet.member?(ctx.cheap, name) or Cheap.fast?(result, ctx.fast_red)) do
       ctx = %{ctx | red: name}
 
       {stopped, running} =
@@ -944,6 +947,7 @@ defmodule Gatehouse.Gates do
     start = clean_head(root)
     checked = if gate == :precommit, do: tree_hash(root)
     overload = Overload.start(root)
+    over? = &Overload.over?(overload, &1)
 
     step_opts = [
       changed: since(gate, root, opts[:since]),
@@ -954,13 +958,14 @@ defmodule Gatehouse.Gates do
           red_first(
             gate,
             root,
-            {cheap, fast_red},
+            {cheap, fast_red, over?},
             Keyword.get(opts, :on_result, fn _result -> :ok end)
           )
         ),
       classify: &Gatehouse.Environment.classify(&1, [gate: gate, root: root] ++ free),
       cheap: cheap,
-      fast_red: fast_red
+      fast_red: fast_red,
+      overload: over?
     ]
 
     run = gate_run(gate, config, steps, root, step_opts, opts)
@@ -1020,13 +1025,20 @@ defmodule Gatehouse.Gates do
 
   # A failing step is said and recorded as it ends, not at the summary
   # (`testing/FR-1238`); its findings were printed by the step runner.
-  defp red_first(gate, root, {cheap, fast_red}, on_result) do
+  defp red_first(gate, root, {cheap, fast_red, over?}, on_result) do
     fn result ->
       if result.status == :failed do
         rest =
-          if result.step.name in cheap or Cheap.fast?(result, fast_red),
-            do: "a cheap red: the cheap steps finish and no other step runs",
-            else: "the gate goes on"
+          cond do
+            over?.(result) ->
+              "an overload red: it reruns once and the gate goes on"
+
+            result.step.name in cheap or Cheap.fast?(result, fast_red) ->
+              "a cheap red: the cheap steps finish and no other step runs"
+
+            true ->
+              "the gate goes on"
+          end
 
         Mix.shell().error(
           "red: #{result.step.name} failed after #{Float.round(result.seconds / 1, 1)}s; #{rest}"
@@ -1272,6 +1284,7 @@ defmodule Gatehouse.Gates do
       classify: Keyword.get(opts, :classify, fn _message -> nil end),
       cheap: Keyword.get(opts, :cheap, []),
       fast_red: Keyword.get(opts, :fast_red),
+      overload: Keyword.get(opts, :overload, fn _result -> false end),
       on_result: fn result ->
         record(ledger, result, tree, inputs)
         record_key(store, live[result.step.name], result)

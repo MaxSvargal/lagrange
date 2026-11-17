@@ -83,6 +83,18 @@ defmodule Gatehouse.Gates.Overload do
 
   defp overload?(_result, _load, _ceiling), do: false
 
+  @doc """
+  Whether the landed `result` is an overload red, one `apply/4` reruns: a
+  red whose load `watch/2` noted is at or over the ceiling. Such a red is
+  no cheap red (`testing/FR-1308`): stopping the other steps on it would
+  fail the gate its green rerun passes.
+  """
+  @spec over?(t(), Result.t()) :: boolean()
+  def over?(state, result) do
+    load = Agent.get(state.loads, &Map.get(&1, result.step.name))
+    overload?(result, load, state.ceiling)
+  end
+
   @doc "Whether `result` is a green overload rerun, which passes its gate."
   @spec passed?(Result.t()) :: boolean()
   def passed?(%Result{status: :environment, kind: :overload}), do: true
