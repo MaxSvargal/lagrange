@@ -1,0 +1,23 @@
+## 1. One stop path and the guard (`testing/FR-1355`)
+
+- [ ] 1.1 Write `testing/FR-1355/S1` to `S3` first in `packages/gatehouse/test/gatehouse/heavy_signal_test.exs` over the fixture of `test/support/heavy_queue_fixture.exs`, the sender a `/bin/sh` port kept alive by the test in its own directory; S1 and S3 are red on the base, where the run ends 143 or 0 with no sender. Then add `packages/gatehouse/priv/heavy_guard.pl`, start the command under it from `Gatehouse.HeavyRun.Queue.Runner.execute/2`, read its `ID.signal` record into the ticket and the ending, treat the BEAM notice as TERM, and route the timeout through the one stop of design D2 to D4. Verify S1 to S3, `heavy_wait_test.exs` (the timeout) and `heavy_queue_test.exs`. Oracle: a guard that takes the command's exit status instead of 128 plus the signal makes S2 exit 0. {tokens: 60000}
+
+## 2. Cancel a running run (`testing/FR-1354`)
+
+- [ ] 2.1 After 1.1, write `testing/FR-1354/S1` and `S2` first in `packages/gatehouse/test/gatehouse/heavy_cancel_test.exs`; S1 is red on the base, where `cancel` refuses a running run. Then write the cancel request into a running ticket in `Gatehouse.HeavyRun.Queue.cancel/2`, have the runner check its ticket each second and stop the run through the stop of 1.1, and wait in `cancel` for the final state (design D1). Rewrite the existing test that asserts a running ticket is refused (trailer `Test-Rewrite:`), keeping the ended and lost cases. Verify S1, S2, `deployment/FR-393/S6` in the same file, and `heavy_reboot_test.exs`. Oracle: a stop that signals the guard alone, without its group, leaves S1's child alive. {tokens: 45000}
+
+## 3. End a hung run (`testing/FR-1356`)
+
+- [ ] 3.1 After 1.1, write `testing/FR-1356/S1` to `S3` first in `packages/gatehouse/test/gatehouse/heavy_hang_test.exs` with `hang_minutes` written into the fixture's `.gatehouse.exs` before each enqueue; S1 is red on the base, where A runs on. Then read `hang_minutes` at enqueue into the ticket's `hang_ms`, sample the guard's process tree in the runner, stop a quiet run through the stop of 1.1 with exit 124, `hung` and a `heavy_end` event (design D5). Verify S1 to S3 and `heavy_wait_test.exs`. Oracle: a watch that reads output alone and ignores CPU stops S2's busy run A. {tokens: 50000}
+
+## 4. A replay leaves no fault (`testing/FR-1357`)
+
+- [ ] 4.1 Write `testing/FR-1357/S1` and `S2` first in `packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs`, S2 running the replay in an `elixir` process with the `:mix_test` stand-in blocking under the fault; both are red on the base. Then add the clean-tree refusal to `Gatehouse.Tests.ReachReplay.run/4` and the fault guard of design D6 and D7. Verify S1, S2 and the file's `testing/FR-1298` scenarios. Oracle: a guard that is an Erlang process of the replay instead of an OS process dies with it under `SIGKILL`, and S2 finds the fault. {tokens: 40000}
+
+## 5. Guidance
+
+- [ ] 5.1 {no-behavior: agent guidance text} After 2.1, say in `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-lane-protocol/SKILL.md`, the `cancel` row of `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/references/tools.md`, `docs/agents/testing-runs.md` and the moduledoc of `Mix.Tasks.Gatehouse.Heavy` that a session stops its own heavy run with `mix gatehouse.heavy cancel ID` and never with `pkill` or `killall` by name (design D8). Verify the skill tests in `packages/gatehouse_openspec/test/claude_plugin/` and the plugin's skill budget step of `mix precommit`. {tokens: 15000}
+
+## 6. Gates
+
+- [ ] 6.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate stop-only-your-own-heavy-run-and-end-a-hung-one --strict`. Verify each exits 0. {tokens: 15000}
