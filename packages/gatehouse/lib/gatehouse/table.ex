@@ -77,18 +77,63 @@ defmodule Gatehouse.Table do
   # static step of a push gate that needs another (`testing/FR-939`) and
   # each step judged per actor with no `actor: true` (`testing/FR-1343`).
   @doc false
-  @spec check(%{atom() => [Step.t()]}) :: :ok | {:error, [String.t()]}
-  def check(lists) do
+  @spec check(%{atom() => [Step.t()]}, keyword()) :: :ok | {:error, [String.t()]}
+  def check(lists, opts \\ []) do
     fixless =
       for {gate, steps} <- lists,
           step <- steps,
           blank_fix?(step.fix),
           do: "#{gate} step `#{step.name}` declares no fix"
 
-    case fixless ++ edges(lists) ++ actorless(lists) do
+    case fixless ++ edges(lists) ++ actorless(lists) ++ undeclared(lists, opts[:step_inputs]) do
       [] -> :ok
       problems -> {:error, problems}
     end
+  end
+
+  # gates/FR-032: in the commit and push gates, with a baseline (`%{step => row}`), a step other than
+  # `compile` and a suite declares one of `paths:`, `reads:` and `tree:` or
+  # has a row; a row names a step that exists and does not declare one; a
+  # `tree:` reason is not blank and stands alone. No baseline, no rule.
+  defp undeclared(_lists, nil), do: []
+
+  defp undeclared(lists, baseline) do
+    steps =
+      lists
+      |> Map.take([:precommit, :prepush])
+      |> Map.values()
+      |> List.flatten()
+      |> Enum.uniq_by(& &1.name)
+
+    declared? = &(is_list(&1.paths) or is_list(&1.reads) or is_binary(&1.tree))
+
+    missing =
+      for step <- steps,
+          step.name != @compile_step and not step.suites and not declared?.(step),
+          not Map.has_key?(baseline, step.name),
+          do:
+            "step `#{step.name}` declares none of `paths:`, `reads:` and `tree:`; declare its inputs, or add the row `#{step.name}<TAB>owner<TAB>end date<TAB>reason` to the step_inputs baseline"
+
+    stale =
+      for {name, _row} <- Enum.sort(baseline),
+          step <- [Enum.find(steps, &(&1.name == name))],
+          is_nil(step) or declared?.(step),
+          do:
+            "step_inputs baseline row `#{name}` is stale: " <>
+              if(is_nil(step), do: "no such step", else: "the step declares its inputs") <>
+              "; remove the row"
+
+    blank =
+      for step <- steps,
+          is_binary(step.tree) and String.trim(step.tree) == "",
+          do: "step `#{step.name}` declares `tree:` with no reason"
+
+    both =
+      for step <- steps,
+          is_binary(step.tree) and (is_list(step.paths) or is_list(step.reads)),
+          do: "step `#{step.name}` declares `tree:` beside `paths:` or `reads:`; keep one"
+
+    missing ++ stale ++ blank ++ both
   end
 
   # testing/FR-1343: a step whose check or run calls `Gatehouse.Actor` is
@@ -135,6 +180,40 @@ defmodule Gatehouse.Table do
   defp blank_fix?({_, text}), do: String.trim(text) == ""
   defp blank_fix?(_), do: true
 
+  # `step_inputs: [baseline: path]` in the config: `%{step => [owner, end, reason]}`,
+  # or nil with no section. A missing file, and a row with no owner, end date
+  # or reason, stop the check.
+  @doc false
+  @spec step_inputs(keyword()) :: %{String.t() => [String.t()]} | nil
+  def step_inputs(config) do
+    case get_in(config, [:step_inputs, :baseline]) do
+      nil ->
+        nil
+
+      path ->
+        case File.read(Path.join(Config.root(), path)) do
+          {:ok, text} -> rows(text)
+          {:error, _} -> Mix.raise("gates.check: step_inputs baseline `#{path}` is missing")
+        end
+    end
+  end
+
+  @doc false
+  @spec rows(String.t()) :: %{String.t() => [String.t()]}
+  def rows(text) do
+    for line <- String.split(text, "\n", trim: true),
+        not String.starts_with?(line, "#"),
+        [name | rest] = String.split(line, "\t"),
+        into: %{} do
+      if length(rest) < 3 or Enum.any?(Enum.take(rest, 3), &(String.trim(&1) == "")),
+        do:
+          Mix.raise(
+            "gates.check: baseline row `#{name}` needs an owner, an end date and a reason"
+          ),
+        else: {name, rest}
+    end
+  end
+
   @doc "The gate table of the configured gates, then each step a `skip:` drops with its reason."
   @spec text(keyword()) :: String.t()
   def text(config \\ Config.read()) do
@@ -176,7 +255,7 @@ defmodule Gatehouse.Table do
     File.mkdir_p!(Path.dirname(path))
     File.write!(path, table(lists, sections))
 
-    case check(lists) do
+    case check(lists, step_inputs: step_inputs(config)) do
       :ok ->
         Mix.shell().info(
           "gates.check: every step has a fix; `mix gatehouse.brief --gates` prints the table"

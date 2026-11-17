@@ -220,6 +220,7 @@ fun Gatehouse.SkillBudget.inventory/1
 fun Gatehouse.SkillBudget.settings/0
 fun Gatehouse.SkillBudget.settings/1
 fun Gatehouse.SourceCache.fetch/4
+fun Gatehouse.SourceCache.fetch/5
 fun Gatehouse.SourceCache.memoized/1
 fun Gatehouse.SourceCache.memoized/2
 fun Gatehouse.SourceCache.once/2

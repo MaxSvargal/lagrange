@@ -407,4 +407,68 @@ defmodule Gatehouse.GatesTest do
              precommit: [pass("compile"), %{reads | actor: true}, Gatehouse.Steps.step(:readonly)]
            }) == :ok
   end
+
+  defp timed_out(call),
+    do: exit({:timeout, {:gen_server, :call, [call, {:set_env, [ash: []]}, 5000]}})
+
+  defp counted do
+    counter = :counters.new(1, [])
+    fn -> :counters.add(counter, 1, 1) && :counters.get(counter, 1) end
+  end
+
+  @tag scenario: "gates/FR-033/S1"
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  test "a slow controller costs one rerun, and the ledger row says so", %{tmp_dir: tmp} do
+    Gatehouse.GitFixture.repo!(tmp, %{"a" => "a\n"})
+    next = counted()
+
+    step =
+      pass("pubsub_check",
+        run: fn _ -> if next.() == 1, do: timed_out(:application_controller), else: :ok end
+      )
+
+    assert [%{status: :ok} = result] = Gates.run([step])
+    assert next.() == 3
+
+    assert_received {:mix_shell, :error,
+                     ["environment: pubsub_check exited on a timed-out call" <> _]}
+
+    Gatehouse.Catches.record(tmp, "precommit", [result])
+    [row] = tmp |> Gatehouse.Catches.path() |> File.read!() |> String.split("\n", trim: true)
+
+    assert [_, "precommit", "pubsub_check", "ok", _, _, "reran after :application_controller"] =
+             String.split(row, "\t")
+  end
+
+  @tag scenario: "gates/FR-033/S2"
+  test "two timeouts fail the step with the second run's message" do
+    next = counted()
+
+    step =
+      pass("pubsub_check",
+        run: fn _ ->
+          n = next.()
+
+          exit(
+            {:timeout,
+             {:gen_server, :call, [:application_controller, {:set_env, [run: n]}, 5000]}}
+          )
+        end
+      )
+
+    assert [%{status: :failed} = result] = Gates.run([step])
+    assert result.message =~ "run: 2"
+    assert next.() == 3
+  end
+
+  @tag scenario: "gates/FR-033/S3"
+  test "a timeout on another process is not rerun" do
+    next = counted()
+
+    step =
+      pass("slow", run: fn _ -> next.() && timed_out(:some_other_server) end)
+
+    assert [%{status: :failed}] = Gates.run([step])
+    assert next.() == 2
+  end
 end

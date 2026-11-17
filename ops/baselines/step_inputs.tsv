@@ -1,0 +1,18 @@
+# Gate steps that declare none of `paths:`, `reads:` and `tree:`, so their input
+# key is the whole tree (`gates/FR-032`). Shrink only: step<TAB>owner<TAB>end date<TAB>reason.
+# A row for a step that declares its inputs, or that no longer exists, fails `mix gates.check`.
+deps.unlock	gatehouse	2027-03-01	not declared yet: reads the lock files and deps
+format	gatehouse	2027-03-01	not declared yet: formatter inputs are every .formatter.exs and source file
+readonly	gatehouse	2027-03-01	not declared yet: judges the diff from the base
+shebang_mode	gatehouse	2027-03-01	not declared yet: reads the mode of every tracked file
+doc_links	gatehouse	2027-03-01	not declared yet: scoped by the diff, reads the agent docs
+shellcheck	gatehouse	2027-03-01	not declared yet: scoped by the diff, reads every shell script
+package_tests	gatehouse	2027-03-01	not declared yet: scoped by the diff, reads package tests
+test_put_env	gatehouse	2027-03-01	not declared yet: scoped by the diff, reads package tests
+ash_codegen	gatehouse	2027-03-01	not declared yet: reads resources and snapshots
+packages compile alone	gatehouse	2027-03-01	not declared yet: prepush only, compiles each package
+layers	gatehouse	2027-03-01	not declared yet: prepush only, reads the compiled graph
+openspec.check	gatehouse	2027-03-01	not declared yet: prepush only, reads the OpenSpec tree
+deps.audit	gatehouse	2027-03-01	not declared yet: prepush only, reads the lock file and the advisory feed
+test.quarantine	gatehouse	2027-03-01	not declared yet: prepush only, a report lane
+canary	gatehouse	2027-03-01	not declared yet: prepush only, keyed on the canary stamp

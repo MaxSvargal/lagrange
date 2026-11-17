@@ -6,8 +6,14 @@
 
 ## 2. Declared inputs
 
-- [ ] 2.1 Write `gates/FR-030/S1` to `S5` first, then add `reads:` and `tree:` to `Gatehouse.Step` and read them in `Gatehouse.StepKey`; verify those scenarios and `step_key_test.exs`; oracle: dropping the path-only globs from the key fails S3.
-- [ ] 2.2 Write `gates/FR-031/S1` to `S4` first, then declare the inputs of the eight steps in `Ops.Gates`, each naming every file its check opens; run the key-miss oracle (`testing/FR-1187`) on each; verify the scenarios.
+- [x] 2.1 Write `gates/FR-030/S1` to `S5` first, then add `reads:` and `tree:` to `Gatehouse.Step` and read them in `Gatehouse.StepKey`; verify those scenarios and `step_key_test.exs`; oracle: dropping the path-only globs from the key fails S3.
+  Verify: `cd packages/gatehouse && mix test test/gatehouse/step_key_test.exs`
+  Fault-injection: packages/gatehouse/lib/gatehouse/step_key.ex -- the path-only globs of `reads:` left out of the key
+  Caught-by: packages/gatehouse/test/gatehouse/step_key_test.exs -- gates/FR-030/S3
+- [x] 2.2 Write `gates/FR-031/S1` to `S4` first, then declare the inputs of the eight steps in `Ops.Gates`, each naming every file its check opens; run the key-miss oracle (`testing/FR-1187`) on each; verify the scenarios.
+  Verify: `cd ops && mix test test/ops/gates_inputs_test.exs`; the key-miss oracle (`testing/FR-1187`) on the eight steps
+  Fault-injection: ops/lib/gates.ex -- sobelow declared without its `lib/` content glob
+  Caught-by: ops/test/ops/gates_inputs_test.exs -- gates/FR-031/S2
 
 ## 3. The check
 
@@ -15,8 +21,14 @@
 
 ## 4. The two flakes
 
-- [ ] 4.1 Write `gates/FR-033/S1` to `S3` first, then rerun once in `Gatehouse.Gates.raced/2` on a timed-out call to `:application_controller`, with `catch :exit`; verify the scenarios.
-- [ ] 4.2 Write `gates/FR-034/S1` to `S4` first, then add the portable scan to `Gatehouse.SourceCache` and use it in `Gatehouse.Registries.Source.facts`; verify the scenarios and `verification/FR-902`.
+- [x] 4.1 Write `gates/FR-033/S1` to `S3` first, then rerun once in `Gatehouse.Gates.raced/2` on a timed-out call to `:application_controller`, with `catch :exit`; verify the scenarios.
+  Verify: `cd packages/gatehouse && mix test test/gatehouse/gates_test.exs test/gatehouse/build_race_test.exs`
+  Fault-injection: packages/gatehouse/lib/gatehouse/gates.ex -- `controller_timeout?` always false
+  Caught-by: packages/gatehouse/test/gatehouse/gates_test.exs -- gates/FR-033/S1 and S2 (2 of 26 red)
+- [x] 4.2 Write `gates/FR-034/S1` to `S4` first, then add the portable scan to `Gatehouse.SourceCache` and use it in `Gatehouse.Registries.Source.facts`; verify the scenarios and `verification/FR-902`.
+  Verify: `cd packages/gatehouse && mix test test/gatehouse/source_cache_test.exs test/gatehouse/registries_test.exs`; `mix gatehouse.step registries` green on a warm cache
+  Fault-injection: packages/gatehouse/lib/gatehouse/source_cache.ex -- the portable key built on the path, not the content hash
+  Caught-by: packages/gatehouse/test/gatehouse/source_cache_test.exs -- gates/FR-034/S1
 
 ## 5. Close
 

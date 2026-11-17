@@ -7,7 +7,10 @@ defmodule Gatehouse.SourceCache do
   makes and a stale scan costs nothing. Saving a scan removes the files of the
   same module and name under an older module hash or another project root,
   so a `_build` cloned from another tree is never read and its files go at the
-  first save (`verification/FR-902`); a
+  first save (`verification/FR-902`). A scan fetched with `portable: true`
+  is the exception: its result depends on the bytes alone, so it is kept under
+  the content hash in a file named without the root, a cloned `_build` serves
+  it, and a save keeps only the entries a run used (`gates/FR-034`). A
   file unread for a week is removed.
   """
   @moduledoc tier: :public
@@ -17,21 +20,30 @@ defmodule Gatehouse.SourceCache do
   @name ~r/\A[^-]+-[0-9a-f]{32}-[0-9a-f]{32}\.etf(\.\d+)?\z/
   @memo {__MODULE__, :memo}
 
-  @doc "`fun.(source)` for `path`, from the cache when `module`'s scan already read this content."
-  def fetch(module, name, path, fun) do
+  @doc """
+  `fun.(source)` for `path`, from the cache when `module`'s scan already read
+  this content. With `portable: true` the result must be a function of the
+  file's bytes alone: it is kept under the content hash in a cache file whose
+  name holds no checkout root, so a cloned `_build` serves it, and a save keeps
+  only the entries this run used (`gates/FR-034`).
+  """
+  def fetch(module, name, path, fun, opts \\ []) do
     {source, hash} = once({:read, path}, &read_hashed/1)
     scan = {module, name, module.module_info(:md5)}
-    key = {scan, path}
+    portable = Keyword.get(opts, :portable, false)
+    key = if portable, do: {scan, {:content, hash}}, else: {scan, path}
     table = table()
-    load(table, scan)
+    load(table, scan, portable)
 
     case :ets.lookup(table, key) do
       [{^key, ^hash, value}] ->
+        if portable, do: :ets.insert(table, {{:used, key}, nil, nil})
         value
 
       _ ->
         value = fun.(source)
-        :ets.insert(table, [{key, hash, value}, {{:dirty, scan}, nil, nil}])
+        used = if portable, do: [{{:used, key}, nil, nil}], else: []
+        :ets.insert(table, [{key, hash, value}, {{:dirty, scan}, portable, nil}] ++ used)
         value
     end
   end
@@ -93,16 +105,12 @@ defmodule Gatehouse.SourceCache do
   def save do
     table = table()
 
-    for {{:dirty, scan}, _, _} <- :ets.match_object(table, {{:dirty, :_}, :_, :_}),
+    for {{:dirty, scan}, portable, _} <- :ets.match_object(table, {{:dirty, :_}, :_, :_}),
         :ets.take(table, {:dirty, scan}) != [] do
-      path = file(scan)
+      path = file(scan, portable)
       tmp = "#{path}.#{System.unique_integer([:positive])}"
       File.mkdir_p!(store())
-
-      rows =
-        for {{_, file}, _, _} = row <- :ets.match_object(table, {{scan, :_}, :_, :_}),
-            File.exists?(file),
-            do: row
+      rows = rows(table, scan, portable)
 
       File.write!(tmp, :erlang.term_to_binary(rows))
       File.rename!(tmp, path)
@@ -127,13 +135,23 @@ defmodule Gatehouse.SourceCache do
       Path.join(Path.dirname(Mix.Project.build_path()), "gatehouse_cache")
   end
 
-  defp file(scan) do
-    {module, name, _md5} = scan
+  # A per-root scan keeps the rows of files that exist; a portable one the
+  # rows whose content a file of this run held.
+  defp rows(table, scan, false) do
+    for {{_, file}, _, _} = row <- :ets.match_object(table, {{scan, :_}, :_, :_}),
+        File.exists?(file),
+        do: row
+  end
 
-    Path.join(
-      store(),
-      "#{inspect(module)}-#{hash({module, name})}-#{hash({scan, Gatehouse.Config.root()})}.etf"
-    )
+  defp rows(table, scan, true) do
+    for {key, _, _} = row <- :ets.match_object(table, {{scan, :_}, :_, :_}),
+        :ets.member(table, {:used, key}),
+        do: row
+  end
+
+  defp file({module, name, _md5} = scan, portable) do
+    owner = if portable, do: scan, else: {scan, Gatehouse.Config.root()}
+    Path.join(store(), "#{inspect(module)}-#{hash({module, name})}-#{hash(owner)}.etf")
   end
 
   defp hash(term),
@@ -150,14 +168,14 @@ defmodule Gatehouse.SourceCache do
         do: File.rm(Path.join(store(), name))
   end
 
-  defp load(table, scan) do
+  defp load(table, scan, portable) do
     cond do
       :ets.member(table, {:loaded, scan}) ->
         :ok
 
       :ets.insert_new(table, {{:loading, scan}, self(), nil}) ->
         try do
-          :ets.insert(table, read(file(scan)))
+          :ets.insert(table, read(file(scan, portable)))
         after
           :ets.insert(table, {{:loaded, scan}, nil, nil})
         end
@@ -165,7 +183,7 @@ defmodule Gatehouse.SourceCache do
       true ->
         release_dead_loader(table, scan)
         Process.sleep(5)
-        load(table, scan)
+        load(table, scan, portable)
     end
   end
 

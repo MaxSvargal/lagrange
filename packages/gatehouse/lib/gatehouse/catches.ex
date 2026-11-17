@@ -260,10 +260,16 @@ defmodule Gatehouse.Catches do
        when status in [:warned, :skipped] and is_binary(message),
        do: [flat(message)]
 
-  defp detail(%Result{status: :failed, message: message}) when is_binary(message),
-    do: [String.slice(flat(message), 0, @failed_detail)]
+  defp detail(%Result{status: :failed, message: message} = result) when is_binary(message),
+    do: [rerun(result) <> String.slice(flat(message), 0, @failed_detail)]
 
+  # A step that ran twice on a timed-out `:application_controller` call says
+  # so in its row, passed or failed (`gates/FR-033`).
+  defp detail(%Result{status: :ok, stats: %{"rerun" => call}}), do: ["reran after #{call}"]
   defp detail(_result), do: []
+
+  defp rerun(%Result{stats: %{"rerun" => call}}), do: "reran after #{call}: "
+  defp rerun(_result), do: ""
 
   defp flat(message), do: String.replace(message, ~r/\s*[\n\t]\s*/, " ")
 
