@@ -1,6 +1,6 @@
 # SCR-001: the measured short run is not predicted short
 
-Status: proposed
+Status: accepted
 
 Recommended: hold tasks 2.1 to 3.2; replace the prediction by a cheap stage run before the host seat is taken (option 2 below), as a new draft, or close this change.
 
@@ -75,9 +75,9 @@ Capabilities affected: testing
 
 ## Downstream regeneration required
 
-- [ ] specs/testing/spec.md (`testing/FR-1314`, `testing/FR-1315` withdrawn or replaced)
-- [ ] contract.yaml (the seven scenario rows)
-- [ ] tasks.md (2.1 to 4.1)
+- [x] specs/testing/spec.md (`testing/FR-1314`, `testing/FR-1315` withdrawn or replaced)
+- [x] contract.yaml (the seven scenario rows)
+- [x] tasks.md (2.1 to 4.1)
 
 ## Alternatives considered
 
@@ -93,6 +93,6 @@ Capabilities affected: testing
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (owner)
+Date: 2026-11-17
+Rationale: option 2; replaced by run-the-cheap-stage-before-a-seat-wait
