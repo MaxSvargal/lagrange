@@ -85,7 +85,13 @@
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach_replay.ex -- the fault's file was written back only when no test file failed
   Caught-by: packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs:130 -- "a replay that finds a miss", its last clause (and :93)
 
-- [ ] 3.3 Write `testing/FR-1298/S5` first in `packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs` (SCR-008), with the `:mix_test` stand-in failing the unselected test file on its first run only, then run each unselected failed test file again alone under the same fault in `Gatehouse.Tests.ReachReplay`, count it as a miss only when it fails again, and name it as not repeated otherwise. Done when `reach_replay_test.exs` grades S5, S1 and S2 green. Oracle: a replay with no second run fails S5; one that runs the second time without the fault fails S2.
+- [x] 3.3 Write `testing/FR-1298/S5` first in `packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs` (SCR-008), with the `:mix_test` stand-in failing the unselected test file on its first run only, then run each unselected failed test file again alone under the same fault in `Gatehouse.Tests.ReachReplay`, count it as a miss only when it fails again, and name it as not repeated otherwise. Done when `reach_replay_test.exs` grades S5, S1 and S2 green. Oracle: a replay with no second run fails S5; one that runs the second time without the fault fails S2.
+  Note: each unselected failed test file runs alone, one `mix test` per file, after a fault's run; one whose second run does not finish is reported as timed out, and one whose second run does not compile counts as a miss. After a run that timed out, the unselected test files that failed when run together get the same second run. The stand-in passes a test file in its `once` list on every run after its first under the same fault.
+  Verify: `cd packages/gatehouse && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/tests/reach_replay_test.exs test/gatehouse/tests/closure_mode_test.exs` (9 passed)
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach_replay.ex -- `again/4` counted each unselected failed test file as a miss with no second run
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs:238 -- "a failure that does not repeat"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach_replay.ex -- `again/4` ran the second time with no fault on disk
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs:127 -- "a replay that finds a miss"
 
 ## 4. Evidence on this tree
 

@@ -2,6 +2,7 @@ defmodule Gatehouse.Tests.ReachReplayTest do
   @moduledoc """
   `testing/FR-1298/S1` -- a replay where every failing test file is in the node selection reports no miss.
   `testing/FR-1298/S2` -- a replay names the function and the test file the node selection missed.
+  `testing/FR-1298/S5` -- an unselected failure that passes its second run under the same fault is named as not repeated, not a miss.
   The time limit of each run: a fault that hangs only selected test files is
   no miss once its unselected ones pass alone; one that hangs an unselected
   test file fails the replay.
@@ -183,17 +184,18 @@ defmodule Gatehouse.Tests.ReachReplayTest do
   # functions}` in order, the first whose function holds the fault now
   # deciding, so a hang answers as its time limit passing at once. The
   # outcomes are the ones the fixture's own test files give in a real run.
-  defp stand_in(root, outcomes) do
+  # A test file in `once` gives its outcome on its first run under a fault
+  # and passes every later run under that fault, as a failure from load does.
+  defp stand_in(root, outcomes, once \\ []) do
+    {:ok, seen} = Agent.start_link(fn -> MapSet.new() end)
+
     Config.put_override(:mix_test, fn _root, _app, tests, _env, _timeout ->
       faulted = faulted(root)
 
       results =
         for test <- tests,
             do:
-              {test,
-               Enum.find_value(outcomes[test] || [], :pass, fn {outcome, funs} ->
-                 if Enum.any?(funs, &(&1 in faulted)), do: outcome
-               end)}
+              {test, outcome(outcomes[test] || [], faulted, test in once, {test, faulted}, seen)}
 
       failed = for {test, :fail} <- results, do: "     #{test}:1\n"
 
@@ -207,6 +209,19 @@ defmodule Gatehouse.Tests.ReachReplayTest do
     on_exit(fn -> Config.delete_override(:mix_test) end)
   end
 
+  defp outcome(outcomes, faulted, once?, key, seen) do
+    outcome =
+      Enum.find_value(outcomes, :pass, fn {outcome, funs} ->
+        if Enum.any?(funs, &(&1 in faulted)), do: outcome
+      end)
+
+    cond do
+      outcome == :pass or not once? -> outcome
+      Agent.get_and_update(seen, &{key in &1, MapSet.put(&1, key)}) -> :pass
+      true -> outcome
+    end
+  end
+
   # The functions the replay's fault raises in, as it wrote them on disk.
   defp faulted(root) do
     for file <- Path.wildcard(Path.join(root, "lib/**/*.ex")),
@@ -217,6 +232,45 @@ defmodule Gatehouse.Tests.ReachReplayTest do
           ),
         uniq: true,
         do: name
+  end
+
+  @tag scenario: "testing/FR-1298/S5"
+  test "a failure that does not repeat", %{tmp_dir: root} do
+    built = """
+      test "g through a built name" do
+        name = "A"
+        assert Module.concat(Fx, name).g(:y) == :ok
+      end
+
+      test "f", do: assert(Fx.A.f() == :ok)
+    """
+
+    before =
+      project!(root, %{
+        "test/fx/a_test.exs" => test_file("A", built),
+        "test/fx/c_test.exs" => test_file("C", ~s|  test "g", do: assert(Fx.A.g(:y) == :ok)|)
+      })
+
+    stand_in(
+      root,
+      %{
+        "test/fx/a_test.exs" => [fail: ["g", "f", "h"]],
+        "test/fx/c_test.exs" => [fail: ["g"]]
+      },
+      ["test/fx/a_test.exs"]
+    )
+
+    Replay.run(["--count", "5", "--seed", "1"])
+
+    assert_received {:mix_shell, :info,
+                     [
+                       "  not repeated: lib/fx/a.ex: Fx.A.g  failed test/fx/a_test.exs, " <>
+                         "not selected, passed when run again"
+                     ]}
+
+    assert_received {:mix_shell, :info, ["gatehouse.reach.replay: " <> summary]}
+    assert summary =~ ", 0 miss(es)"
+    assert unchanged?(root, before)
   end
 
   test "a fault that hangs only selected tests is not a miss", %{tmp_dir: root} do
