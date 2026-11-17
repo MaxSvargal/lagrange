@@ -10,12 +10,18 @@ defmodule LagrangeTestKit.DataCase do
   test module; a case with its own `using` block passes `imports: false`.
   A test needing a scratch directory tags itself `@tag :tmp_dir` and reads the
   `tmp_dir` key of its context.
+
+  A test module that passes no `async:` runs async when
+  `LAGRANGE_TEST_ASYNC_DEFAULT` is `on`; one that opts out says
+  `async: false, reason: "..."`, and one tagged with a tag of
+  `tests: [serial_tags:]` runs serially whatever it passes (`testing/FR-1098`).
   """
   @moduledoc tier: :extension
 
   alias Ecto.Adapters.SQL
 
   @tables "SELECT tablename FROM pg_tables WHERE schemaname = 'public'"
+  @async_default "LAGRANGE_TEST_ASYNC_DEFAULT"
   @schemas "SELECT nspname FROM pg_namespace WHERE nspname LIKE 'tenant\\_%'"
 
   defmacro __using__(opts) do
@@ -23,6 +29,8 @@ defmodule LagrangeTestKit.DataCase do
 
     quote bind_quoted: [opts: opts] do
       use ExUnit.CaseTemplate
+      require LagrangeTestKit.DataCase
+      LagrangeTestKit.DataCase.__template__()
       alias LagrangeTestKit.DataCase, as: Core
       @data_case [core: Core] ++ opts
       def __data_case__, do: @data_case
@@ -51,6 +59,57 @@ defmodule LagrangeTestKit.DataCase do
       def errors_on(changeset), do: Core.errors_on(changeset)
     end
   end
+
+  @doc false
+  defmacro __template__ do
+    quote do
+      import ExUnit.CaseTemplate, except: [using: 1, using: 2]
+      import LagrangeTestKit.DataCase, only: [using: 1, using: 2]
+      defmacro __using__(opts), do: LagrangeTestKit.DataCase.proxy(__MODULE__, opts)
+      defoverridable __using__: 1
+    end
+  end
+
+  @doc false
+  defmacro using(var \\ quote(do: _), do: block) do
+    quote do
+      defmacro __using__(unquote(var) = opts) do
+        parent = LagrangeTestKit.DataCase.proxy(__MODULE__, opts)
+        result = unquote(block)
+        {:__block__, [], [parent, result]}
+      end
+    end
+  end
+
+  @doc false
+  def proxy(module, opts) do
+    opts = Keyword.put_new(opts, :async, LagrangeTestKit.Env.get(@async_default) == "on")
+
+    quote do
+      @before_compile LagrangeTestKit.DataCase
+      unquote(ExUnit.CaseTemplate.__proxy__(module, opts))
+    end
+  end
+
+  @doc false
+  defmacro __before_compile__(%{module: module}) do
+    serial = LagrangeTestKit.Tiers.serial_tags()
+
+    if module |> Module.get_attribute(:moduletag, []) |> Enum.any?(&serial?(&1, serial)) do
+      opts = Module.get_attribute(module, :ex_unit_module, [])
+      Module.put_attribute(module, :ex_unit_module, Keyword.put(opts, :async, false))
+    end
+
+    nil
+  end
+
+  defp serial?(tag, serial) when is_atom(tag), do: tag in serial
+  defp serial?({tag, value}, serial), do: value not in [nil, false] and tag in serial
+
+  defp serial?(tags, serial) when is_list(tags) or is_map(tags),
+    do: Enum.any?(tags, &serial?(&1, serial))
+
+  defp serial?(_tag, _serial), do: false
 
   @doc false
   def imports do
