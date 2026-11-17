@@ -95,8 +95,8 @@ defmodule Gatehouse.HeavyRun.Queue.Runner do
   Runs the admitted ticket's command inside the seat `token` names, its output
   to this process's, and returns its exit code with what the ticket gains.
   """
-  @spec execute(map(), String.t()) :: {integer(), map()}
-  def execute(ticket, token) do
+  @spec execute(map(), String.t(), (String.t() -> any())) :: {integer(), map()}
+  def execute(ticket, token, on_start \\ fn _pid -> :ok end) do
     [_ | args] = ticket["command"]
 
     port =
@@ -109,8 +109,72 @@ defmodule Gatehouse.HeavyRun.Queue.Runner do
         env: [{~c"GATEHOUSE_HEAVY_RUN", to_charlist(token)}]
       ])
 
+    {:os_pid, os_pid} = Port.info(port, :os_pid)
+    on_start.(Integer.to_string(os_pid))
     deadline = ticket["timeout_ms"] && now_ms() + ticket["timeout_ms"]
     collect(port, deadline)
+  end
+
+  @doc """
+  Stops the process `root` and every descendant it has (`testing/FR-1324`): TERM to the whole tree,
+  then KILL to what lives `grace_ms` later, the tree read again so a child started meanwhile goes too.
+  """
+  @spec stop_tree(String.t(), non_neg_integer()) :: :ok
+  def stop_tree(root, grace_ms \\ @kill_grace_ms) do
+    pids = tree(root)
+    signal("TERM", pids)
+    deadline = now_ms() + grace_ms
+    survivors = until_dead(pids, deadline)
+    survivors = if survivors == [], do: [], else: Enum.uniq(survivors ++ tree(root))
+    signal("KILL", survivors)
+  end
+
+  defp tree(root) do
+    {out, _} = System.cmd("ps", ["-A", "-o", "pid=,ppid="], stderr_to_stdout: true)
+
+    children =
+      for line <- String.split(out, "\n", trim: true),
+          [pid, ppid] <- [String.split(line)],
+          reduce: %{} do
+        acc -> Map.update(acc, ppid, [pid], &[pid | &1])
+      end
+
+    descend([root], children, [])
+  end
+
+  defp descend([], _children, seen), do: seen
+
+  defp descend([pid | rest], children, seen),
+    do: descend(Map.get(children, pid, []) ++ rest, children, [pid | seen])
+
+  defp signal(_name, []), do: :ok
+
+  defp signal(name, pids) do
+    System.cmd("kill", ["-" <> name | pids], stderr_to_stdout: true)
+    :ok
+  end
+
+  defp until_dead(pids, deadline) do
+    case Enum.filter(pids, &alive?/1) do
+      [] ->
+        []
+
+      alive ->
+        if now_ms() >= deadline do
+          alive
+        else
+          Process.sleep(100)
+          until_dead(alive, deadline)
+        end
+    end
+  end
+
+  # A zombie waits only for its parent to reap it: it is stopped.
+  defp alive?(pid) do
+    case System.cmd("ps", ["-o", "stat=", "-p", pid], stderr_to_stdout: true) do
+      {out, 0} -> not String.starts_with?(String.trim(out), "Z")
+      _ -> false
+    end
   end
 
   defp collect(port, deadline) do

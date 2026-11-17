@@ -1,6 +1,8 @@
 ## 1. Cancel a running run
 
-- [ ] 1.1 Write `testing/FR-1324/S1` to `S5` first in `packages/gatehouse/test/gatehouse/heavy_cancel_test.exs`; red while `cancel/2` refuses a running run. Then record `command_pid` on admission, stop the tree and finish the ticket by designs D1 to D4, and let `mix gatehouse.heavy cancel` reach it. Verify the file's tests and `heavy_queue_test.exs`, `heavy_wait_test.exs` unedited. Fault-injection plan: signal only the command pid, not its descendants; S1 finds the grandchild alive. Oracle: the 45-minute hold of 2026-11-17, which ended only when the BEAM was killed by pid.
+- [x] 1.1 Write `testing/FR-1324/S1` to `S5` first in `packages/gatehouse/test/gatehouse/heavy_cancel_test.exs`; red while `cancel/2` refuses a running run. Then record `command_pid` on admission, stop the tree and finish the ticket by designs D1 to D4, and let `mix gatehouse.heavy cancel` reach it. Verify the file's tests and `heavy_queue_test.exs`, `heavy_wait_test.exs` unedited. Fault-injection plan: signal only the command pid, not its descendants; S1 finds the grandchild alive. Oracle: the 45-minute hold of 2026-11-17, which ended only when the BEAM was killed by pid.
+  - Fault-injection: signalled only the command pid, not its descendants (`stop_tree` started from `[root]`).
+  - Caught-by: `heavy_cancel_test.exs` testing/FR-1324/S1 (grandchild alive) and S5.
 
 ## 2. Supersede by key
 

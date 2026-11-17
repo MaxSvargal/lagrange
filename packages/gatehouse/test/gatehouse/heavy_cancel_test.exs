@@ -2,7 +2,7 @@ defmodule Gatehouse.HeavyCancelTest do
   # Sync: each test holds loopback ports it found by closing probes.
   use ExUnit.Case, async: false
 
-  # protects: deployment/FR-393/S6, a queued heavy run is ended by `cancel` with exit 130 and a note, and a run that is not queued is refused and left as it is
+  # protects: deployment/FR-393/S6, testing/FR-1324, a heavy run is ended by `cancel` with exit 130 and a note, a running one with its whole process tree and its seat, and an ended or lost run is refused and left as it is
 
   import Gatehouse.HeavyQueueFixture
 
@@ -34,22 +34,16 @@ defmodule Gatehouse.HeavyCancelTest do
       refute_started(1_500)
     end
 
-    test "a running, ended or lost ticket is refused with exit 2 and left unchanged", %{
-      tmp_dir: dir
-    } do
+    test "an ended or lost ticket is refused with exit 2 and left unchanged", %{tmp_dir: dir} do
       context = queue(dir)
-      running = enqueue(context, "H")
+      holder_id = enqueue(context, "H")
       holder = assert_started("H")
-      before_running = ticket(context, running)
-
-      assert {out, 2} = heavy(context, ["cancel", running])
-      assert out =~ "running"
-      assert ticket(context, running) == before_running
 
       ended = enqueue(context, "E", hold: false, exit: 3)
       release(holder)
       assert {_, 3} = heavy(context, ["wait", ended])
       before_ended = ticket(context, ended)
+      assert holder_id != ended
 
       assert {out, 2} = heavy(context, ["cancel", ended])
       assert out =~ "ended"
@@ -68,4 +62,153 @@ defmodule Gatehouse.HeavyCancelTest do
       assert out =~ "no run with id zz"
     end
   end
+
+  describe "testing/FR-1324" do
+    @describetag scenario: "testing/FR-1324"
+
+    # A command that holds its seat with a child and a grandchild beside it.
+    defp tree_command(context, name) do
+      "sleep 300 & echo $! > child-#{name}; " <>
+        "bash -c 'sleep 300 & echo $! > grand-#{name}; wait' & " <>
+        script(context, name)
+    end
+
+    defp enqueue_tree(context, name) do
+      {out, 0} = heavy(context, ["enqueue", "--", "/bin/bash", "-c", tree_command(context, name)])
+      out |> String.split("\n", trim: true) |> List.last() |> String.trim()
+    end
+
+    defp pids(context, name) do
+      for file <- ["pid-#{name}", "child-#{name}", "grand-#{name}"] do
+        context.dir |> Path.join(file) |> read_pid(50)
+      end
+    end
+
+    # The grandchild writes its file as it starts, which may be after the command signals.
+    defp read_pid(path, tries) do
+      case File.read(path) do
+        {:ok, pid} when pid != "" ->
+          String.trim(pid)
+
+        _ when tries > 0 ->
+          receive do
+          after
+            100 -> read_pid(path, tries - 1)
+          end
+
+        _ ->
+          flunk("no pid in #{path}")
+      end
+    end
+
+    # Dead for good: no process, or a zombie its parent has not reaped yet.
+    defp dead?(pid) do
+      case System.cmd("ps", ["-o", "stat=", "-p", pid], stderr_to_stdout: true) do
+        {out, 0} -> String.starts_with?(String.trim(out), "Z")
+        _ -> true
+      end
+    end
+
+    defp assert_dead(pids, tries \\ 40) do
+      case Enum.reject(pids, &dead?/1) do
+        [] ->
+          :ok
+
+        alive when tries > 0 ->
+          receive do
+          after
+            100 -> assert_dead(alive, tries - 1)
+          end
+
+        alive ->
+          flunk("still alive: #{inspect(alive)}")
+      end
+    end
+
+    @tag scenario: "testing/FR-1324/S1"
+    test "a running run, its child and its grandchild stop; the ticket is ended 130 with the note",
+         %{tmp_dir: dir} do
+      context = queue(dir)
+      id = enqueue_tree(context, "H")
+      _holder = assert_started("H")
+      all = pids(context, "H")
+
+      assert {out, 0} = heavy(context, ["cancel", id, "--note", "bad base"])
+      assert out =~ "cancelled #{id}"
+      assert_dead(all)
+
+      ended = ticket(context, id)
+      assert ended["state"] == "ended"
+      assert ended["exit"] == 130
+      assert {waited, 130} = heavy(context, ["wait", id])
+      assert waited =~ "bad base"
+    end
+
+    @tag scenario: "testing/FR-1324/S2"
+    test "the seat is free at once: the next queued run starts and ends", %{tmp_dir: dir} do
+      context = queue(dir)
+      id = enqueue_tree(context, "H")
+      _holder = assert_started("H")
+      queued = enqueue(context, "A", hold: false)
+
+      assert {_, 0} = heavy(context, ["cancel", id])
+      assert_started("A")
+      assert {_, 0} = heavy(context, ["wait", queued])
+    end
+
+    @tag scenario: "testing/FR-1324/S3"
+    test "a command that ignores TERM is killed after the grace", %{tmp_dir: dir} do
+      context = queue(dir)
+
+      command =
+        "trap '' TERM; echo $$ > pid-T; exec 3<>/dev/tcp/127.0.0.1/#{context.signal}; " <>
+          "echo T >&3; while :; do sleep 1; done"
+
+      {out, 0} = heavy(context, ["enqueue", "--", "/bin/bash", "-c", command])
+      id = out |> String.split("\n", trim: true) |> List.last() |> String.trim()
+      _holder = assert_started("T")
+      pid = command_pid(context, "T")
+
+      assert {_, 0} = heavy(context, ["cancel", id])
+      assert_dead([pid], 200)
+      assert ticket(context, id)["exit"] == 130
+    end
+
+    @tag scenario: "testing/FR-1324/S5"
+    test "a run that ends as the cancel arrives keeps its own exit code", %{tmp_dir: dir} do
+      context = queue(dir)
+
+      command =
+        "echo $$ > pid-R; exec 3<>/dev/tcp/127.0.0.1/#{context.signal}; echo R >&3; sleep 1; exit 7"
+
+      {out, 0} = heavy(context, ["enqueue", "--", "/bin/bash", "-c", command])
+      id = out |> String.split("\n", trim: true) |> List.last() |> String.trim()
+      _socket = assert_started("R")
+
+      # The cancel finds the run running and signals it only after it has ended.
+      script = """
+      Application.ensure_all_started(:mix)
+      Gatehouse.Config.put_override(:root, #{inspect(context.dir)})
+      pause = fn ->
+        receive do
+        after
+          2_500 -> :ok
+        end
+      end
+      IO.inspect(Gatehouse.HeavyRun.Queue.cancel(#{inspect(id)}, before_signal: pause))
+      """
+
+      {output, 0} =
+        System.cmd("elixir", code_path() ++ ["-e", script],
+          cd: context.dir,
+          env: context.env,
+          stderr_to_stdout: true
+        )
+
+      assert output =~ ":ok"
+      assert ticket(context, id)["exit"] == 7
+    end
+  end
+
+  defp code_path, do: Enum.flat_map(:code.get_path(), &["-pa", to_string(&1)])
 end

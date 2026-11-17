@@ -22,6 +22,8 @@ defmodule Gatehouse.HeavyRun.Queue do
   @lost_exit 75
   @timeout_exit 124
   @superseded_exit 130
+  @term_exit 143
+  @kill_exit 137
   @tail_lines 40
   @final ["ended", "lost", "superseded"]
 
@@ -118,37 +120,118 @@ defmodule Gatehouse.HeavyRun.Queue do
   end
 
   @doc """
-  Ends the queued run `id` (`deployment/FR-393`): under the queue lock its ticket becomes `ended` with exit 130
-  and `note:` in its log, so `wait` returns 130 and its runner finds the ticket no longer queued and leaves.
-  A run that is `running`, `ended` or `lost` is refused and left as it is: a running one is stopped through
-  its unit by whoever started it.
+  Ends run `id` (`deployment/FR-393`, `testing/FR-1324`). A queued run's ticket becomes `ended` with exit 130 and
+  `note:` in its log under the queue lock, so `wait` returns 130 and its runner finds the ticket no longer queued
+  and leaves. A running run is marked `cancelling`, its command and every process under it stopped (TERM, then KILL
+  after the grace) and its seat freed as its runner ends the ticket with exit 130; a run that ends by itself as the
+  cancel arrives keeps its own exit code. `before_signal:` is a function called between the mark and the stop.
+  An `ended` or `lost` run is refused and left as it is.
   """
   @spec cancel(String.t(), keyword()) :: :ok | {:error, String.t()}
   def cancel(id, opts \\ []) do
     queue = dir()
 
-    Tickets.locked(queue, fn ->
-      case Tickets.read(queue, id) do
-        nil ->
-          {:error, "no run with id #{id}"}
+    case Tickets.locked(queue, fn -> cancel_locked(queue, id, opts[:note]) end) do
+      {:stop, ticket} -> stop_running(queue, ticket, opts)
+      result -> result
+    end
+  end
 
-        %{"state" => "queued"} = ticket ->
-          if note = opts[:note],
-            do: File.write!(Tickets.log_path(queue, id), note <> "\n", [:append])
+  defp cancel_locked(queue, id, note) do
+    case Tickets.read(queue, id) do
+      nil ->
+        {:error, "no run with id #{id}"}
 
-          Tickets.write(
-            queue,
-            Map.merge(ticket, %{
-              "state" => "ended",
-              "exit" => @superseded_exit,
-              "ended" => System.os_time(:microsecond)
-            })
-          )
+      %{"state" => "queued"} = ticket ->
+        log_note(queue, id, note)
 
-        %{"state" => state} ->
-          {:error, "run #{id} is #{state}, only a queued run can be cancelled"}
-      end
-    end)
+        Tickets.write(
+          queue,
+          Map.merge(ticket, %{
+            "state" => "ended",
+            "exit" => @superseded_exit,
+            "ended" => System.os_time(:microsecond)
+          })
+        )
+
+      %{"state" => "running"} = ticket ->
+        log_note(queue, id, note)
+        ticket = Map.put(ticket, "cancelling", true)
+        :ok = Tickets.write(queue, ticket)
+        {:stop, ticket}
+
+      %{"state" => state} ->
+        {:error, "run #{id} is #{state}, only a queued or running run can be cancelled"}
+    end
+  end
+
+  defp log_note(_queue, _id, nil), do: :ok
+
+  defp log_note(queue, id, note),
+    do: File.write!(Tickets.log_path(queue, id), note <> "\n", [:append])
+
+  defp stop_running(queue, %{"id" => id}, opts) do
+    if hook = opts[:before_signal], do: hook.()
+
+    case command_pid(queue, id, 50) do
+      {:running, pid} -> Runner.stop_tree(pid)
+      _ -> :ok
+    end
+
+    await_end(queue, id, 50)
+  end
+
+  # The command's pid, once its runner recorded it; `:ended` when the run has ended meanwhile.
+  defp command_pid(queue, id, tries) do
+    case Tickets.read(queue, id) do
+      %{"state" => "running", "command_pid" => pid} when is_binary(pid) ->
+        {:running, pid}
+
+      %{"state" => "running"} when tries > 0 ->
+        Process.sleep(100)
+        command_pid(queue, id, tries - 1)
+
+      %{"state" => "running"} ->
+        :unknown
+
+      _ ->
+        :ended
+    end
+  end
+
+  # The runner ends the ticket as the command dies; a runner that does not is stopped and the ticket ended here.
+  defp await_end(queue, id, tries) do
+    case Tickets.read(queue, id) do
+      %{"state" => "running"} when tries > 0 ->
+        Process.sleep(100)
+        await_end(queue, id, tries - 1)
+
+      %{"state" => "running"} ->
+        Tickets.locked(queue, fn -> end_stuck(queue, id) end)
+
+      _ ->
+        :ok
+    end
+  end
+
+  defp end_stuck(queue, id) do
+    case Tickets.read(queue, id) do
+      %{"state" => "running", "pid" => pid} = ticket ->
+        if is_binary(pid) and pid != "",
+          do: System.cmd("kill", ["-KILL", pid], stderr_to_stdout: true)
+
+        Tickets.write(
+          queue,
+          Map.merge(ticket, %{
+            "state" => "ended",
+            "exit" => @superseded_exit,
+            "ended" => System.os_time(:microsecond)
+          })
+        )
+
+      _ ->
+        :ok
+    end
   end
 
   @doc """
@@ -350,24 +433,39 @@ defmodule Gatehouse.HeavyRun.Queue do
     {code, extra} =
       try do
         DockerDisk.check!(ticket["root"] || ticket["cwd"])
-        Runner.execute(ticket, token)
+        Runner.execute(ticket, token, &record_command(queue, ticket["id"], &1))
       rescue
         error ->
           IO.puts("heavy run: #{Exception.message(error)}")
           {1, %{}}
       end
 
-    ended = Map.merge(extra, %{"exit" => code, "ended" => System.os_time(:microsecond)})
-
     Tickets.locked(queue, fn ->
-      Tickets.write(
-        queue,
-        queue |> Tickets.read(ticket["id"]) |> Map.merge(ended) |> Map.put("state", "ended")
-      )
+      fresh = Tickets.read(queue, ticket["id"])
+
+      ended =
+        Map.merge(extra, %{
+          "exit" => exit_code(fresh, code),
+          "ended" => System.os_time(:microsecond)
+        })
+
+      Tickets.write(queue, fresh |> Map.merge(ended) |> Map.put("state", "ended"))
     end)
 
     release.()
   end
+
+  defp record_command(queue, id, pid) do
+    Tickets.locked(queue, fn ->
+      Tickets.write(queue, queue |> Tickets.read(id) |> Map.put("command_pid", pid))
+    end)
+  end
+
+  # A cancelled run whose command died of TERM or KILL ends 130; one that exited on its own keeps its code.
+  defp exit_code(%{"cancelling" => true}, code) when code in [@term_exit, @kill_exit],
+    do: @superseded_exit
+
+  defp exit_code(_ticket, code), do: code
 
   # Under the queue lock: a running ticket whose runner is gone is `lost`,
   # tickets ended a week ago go, and the first admissible ticket gets its
