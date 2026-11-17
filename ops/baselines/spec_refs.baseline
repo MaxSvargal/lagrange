@@ -110,3 +110,5 @@ openspec/specs/x.md
 Gatehouse.GateAlias.wrap/2
 docs/index.txt
 openspec/changes/c/contract/a_test.exs
+openspec/changes/a/
+openspec/changes/d/

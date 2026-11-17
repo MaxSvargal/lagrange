@@ -977,6 +977,10 @@ the tree being committed, and SHALL name `mix lagrange.loop rehearse CHANGE`
 as the fix. The step SHALL read the `rehearsal.txt` of a change already
 archived, `openspec/changes/archive/*-CHANGE/rehearsal.txt` (the newest
 match), when the open directory has none. At `precommit` the step SHALL judge only the changes whose directory under `openspec/changes/` the diff touches or that a `Change:` trailer names; in `prepush` it SHALL judge every open change with a `rehearsal.txt`. `mix lagrange.land` SHALL judge every open change too, and when it finds stale rehearsals it SHALL run `mix lagrange.loop rehearse CHANGE` for each as the orchestrator actor on the land tree and commit the new `rehearsal.txt` files there, instead of failing.
+The step SHALL NOT name a change whose `.openspec.yaml` reads `status: draft`
+because the diff touches its directory, in `prepush`, at `precommit` and in
+the landing's set; a change a `Change:` trailer of the range names is still
+named, draft or not.
 A lane hand-back for such a change
 SHALL quote the status lines.
 
@@ -1014,6 +1018,11 @@ SHALL quote the status lines.
 - **GIVEN** a land tree where open changes `x` and `y` hold a stale `rehearsal.txt`
 - **WHEN** `mix lagrange.land` reaches its gates
 - **THEN** it rehearses `x` and `y` as the orchestrator actor on that tree, commits both `rehearsal.txt` files there, and goes on to the gates
+
+#### Scenario: a draft change is not rehearsed, an approved one is {#coding-loop/FR-246/S8}
+- **GIVEN** a diff that changes `runner.ex` and touches `openspec/changes/d/` with `status: draft` and `openspec/changes/a/` with `status: approved`, and no `rehearsal.txt` for either
+- **WHEN** the step judges the range in `prepush` and `pending/2` lists the changes to rehearse
+- **THEN** both name `a` and neither names `d`, and a commit with a `Change: d` trailer makes both name `d` too
 
 ### Requirement: `coding-loop/FR-249` — one command lands branches up to the push
 
