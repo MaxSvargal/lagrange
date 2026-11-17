@@ -52,12 +52,14 @@ from them; `mix gates.check` fails on a step with no fix.
   `Caught-by:` lines. Per-task history is read from `tasks.md`, never from
   the commit count. A mid-lane commit is a checkpoint before a risky step
   or a handover only.
+  (check: packages/gatehouse_openspec/test/task_commit_test.exs)
 - **Every step is keyed on the blobs it reads** (`testing/FR-1343`), plus
   its build, its inputs, and its scope and base when it judges a diff, and
   the actor with `actor: true`; a key that holds a pass reports the step
   `cached`. Prepush and the hand-back look up the same keys
   (`testing/FR-1345`). A changed input always runs the step, and an
   unreadable store runs every step.
+  (check: packages/gatehouse/test/gatehouse/step_key_test.exs)
 - `packages/gatehouse/priv/githooks/` has `commit-msg`, `pre-commit` and `pre-push`.
 - **The `pre-commit` hook formats the staged files in the formatter
   inputs** (`verification/FR-1101`, `verification/FR-1290`; Gatehouse's
