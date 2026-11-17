@@ -366,8 +366,10 @@ defmodule Gatehouse.Handback do
   # `_build/<env>/lib/<app>` by a relative path (`testing/FR-1175`). Each
   # link that dangles in the clone is pointed at the absolute path its twin
   # in the lane's build resolves to; a link that resolves in the merged
-  # tree is kept.
-  defp relink(build, clone) do
+  # tree is kept. `Gatehouse.OpenSpec.Warm` repairs a copied build the same way.
+  @doc false
+  @spec relink(Path.t(), Path.t()) :: :ok
+  def relink(build, clone) do
     for link <- Path.wildcard(Path.join(clone, "*/lib/*/*")),
         match?({:ok, _}, :file.read_link(link)),
         not File.exists?(link),
@@ -378,6 +380,8 @@ defmodule Gatehouse.Handback do
       File.rm!(link)
       File.ln_s!(resolved, link)
     end
+
+    :ok
   end
 
   defp git(dir, args) do

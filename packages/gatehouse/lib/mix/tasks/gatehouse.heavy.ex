@@ -5,7 +5,7 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
   The door to the machine's heavy-run queue (`Gatehouse.HeavyRun.Queue`,
   `testing/FR-1239` to `testing/FR-1241`, `deployment/FR-386`).
 
-      mix gatehouse.heavy enqueue [--after ID] [--timeout MIN] [--branch B --sha S [--repo DIR]] -- mix prepush
+      mix gatehouse.heavy enqueue [--after ID] [--timeout MIN] [--supersede] [--branch B --sha S [--repo DIR]] -- mix prepush
       mix gatehouse.heavy wait ID [--deadline MIN]
       mix gatehouse.heavy cancel ID [--note TEXT]
       mix gatehouse.heavy status | boot
@@ -17,9 +17,11 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
   but `main` whose sha is an ancestor of `S` in the repository `DIR`. `wait`
   exits with the run's status after its log's last 40 lines: 75 for a lost
   run, 130 for a superseded one, 124 at the deadline. `cancel` ends a queued
-  run with exit 130 and the note in its log, and refuses, exit 2, a run that
-  is not queued (`deployment/FR-393`). `boot` is a host's start
-  pass. A bare command is `enqueue` then `wait`; inside a heavy run it runs.
+  run, or stops a running one with every process under it and frees its seat,
+  with exit 130 and the note in its log, and refuses, exit 2, an ended or
+  lost run (`deployment/FR-393`, `testing/FR-1324`). `boot` is a host's start
+  pass. `--supersede` first cancels each queued or running run of the same command in the same
+  worktree or on the same branch but `main` (`testing/FR-1325`). A bare command is `enqueue` then `wait`; inside a heavy run it runs.
   """
   use Mix.Task
 
@@ -27,7 +29,7 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
   alias Gatehouse.HeavyRun.Queue
 
   @usage "usage: mix gatehouse.heavy enqueue [--after ID] [--timeout MIN] " <>
-           "[--branch B --sha S [--repo DIR]] -- COMMAND [ARGS] | " <>
+           "[--supersede] [--branch B --sha S [--repo DIR]] -- COMMAND [ARGS] | " <>
            "wait ID [--deadline MIN] | cancel ID [--note TEXT] | status | boot | -- COMMAND [ARGS]"
 
   @impl Mix.Task
@@ -36,11 +38,18 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
 
     {opts, _, _} =
       OptionParser.parse(flags,
-        strict: [after: :string, timeout: :float, branch: :string, sha: :string, repo: :string]
+        strict: [
+          after: :string,
+          timeout: :float,
+          branch: :string,
+          sha: :string,
+          repo: :string,
+          supersede: :boolean
+        ]
       )
 
     ticket = [after: opts[:after], timeout_ms: ms(opts[:timeout]), root: root()]
-    ticket = ticket ++ Keyword.take(opts, [:branch, :sha, :repo])
+    ticket = ticket ++ Keyword.take(opts, [:branch, :sha, :repo, :supersede])
 
     case Queue.enqueue(command, ticket) do
       {:ok, id} -> IO.puts(id)

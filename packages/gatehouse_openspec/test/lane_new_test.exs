@@ -45,7 +45,9 @@ defmodule Gatehouse.OpenSpec.LaneNewTest do
     assert File.read!(Path.join(path, "deps/dep_x/marker")) == "x"
     assert File.read!(Path.join(path, "_build/test/marker")) == "built"
     assert File.exists?(Path.join(path, "_build/gatehouse_prepared"))
-    assert File.read!(ctx.log) =~ "one deps.get"
+
+    # The warm step wrote the stamp for this lock, so the preparation fetches nothing (`testing/FR-1339`).
+    refute File.read!(ctx.log) =~ "deps.get"
     assert File.read!(ctx.log) =~ "one gatehouse.githooks"
 
     {branch, 0} = System.cmd("git", ["-C", path, "branch", "--show-current"])
@@ -74,7 +76,8 @@ defmodule Gatehouse.OpenSpec.LaneNewTest do
       assert File.read!(Path.join(wt, "deps/dep_x/marker")) == "x"
     end
 
-    assert File.read!(Path.join(ctx.wt, "deps/fetched.lock")) == "%{}\n"
+    # Lane one's lock equals the checkout's: warmed, nothing fetched (`testing/FR-1339`).
+    refute File.exists?(Path.join(ctx.wt, "deps/fetched.lock"))
     assert File.read!(Path.join(two, "deps/fetched.lock")) == "%{bumped: true}\n"
     refute File.exists?(Path.join(shared, "fetched.lock"))
   end
@@ -173,8 +176,12 @@ defmodule Gatehouse.OpenSpec.LaneNewTest do
 
   @tag scenario: "testing/FR-1109/S3"
   test "a failed preparation names the worktree and keeps it", ctx do
+    git!(ctx.main, ["checkout", "-q", "-b", "bump"])
+    put(ctx.main, "mix.lock", "%{bumped: true}\n")
+    commit(ctx.main, "bump")
+    git!(ctx.main, ["checkout", "-q", "main"])
     env = [{"STUB_FAIL", "1"} | ctx.env]
-    assert {:error, msg} = LaneNew.create(ctx.main, "one", base: "main", dir: ctx.wt, env: env)
+    assert {:error, msg} = LaneNew.create(ctx.main, "one", base: "bump", dir: ctx.wt, env: env)
     assert msg =~ ctx.wt
     assert msg =~ "mix deps.get"
     assert File.dir?(ctx.wt)

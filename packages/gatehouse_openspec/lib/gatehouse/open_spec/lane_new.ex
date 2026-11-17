@@ -53,7 +53,7 @@ defmodule Gatehouse.OpenSpec.LaneNew do
          :ok <- check_free(root, branch, dir),
          :ok <- claim(root, branch, opts[:change]),
          :ok <- root |> start(branch, dir, base) |> unclaim(root, opts[:change]),
-         :ok <- clone_in(root, dir),
+         :ok <- warm(root, dir, opts[:env] || []),
          :ok <- write_kit(dir, kit),
          :ok <- node_modules(root, dir, opts[:env] || []) do
       prepare(dir, opts[:env] || [])
@@ -174,6 +174,35 @@ defmodule Gatehouse.OpenSpec.LaneNew do
     case git(root, ["worktree", "add", "-q", "-b", branch, dir, base]) do
       {_, 0} -> :ok
       {out, _} -> {:error, "git worktree add failed:\n" <> String.trim(out)}
+    end
+  end
+
+  # The lane's `deps/` and `_build/` from the checkout's (`testing/FR-1339`): warmed when the lane's `mix.lock`
+  # equals the checkout's, cloned as before (`testing/FR-1109`) when it differs, for `deps.get` to bring to the
+  # lock. A refusal of the warm step is a note on stderr and the lane is still made, as `node_modules/3` does,
+  # since a lane without a warm build still works.
+  defp warm(root, dir, env) do
+    cond do
+      not File.dir?(Path.join(root, "_build")) ->
+        clone_in(root, dir)
+
+      File.read(Path.join(root, "mix.lock")) != File.read(Path.join(dir, "mix.lock")) ->
+        clone_in(root, dir)
+
+      true ->
+        case Gatehouse.OpenSpec.Warm.warm(dir, from: root, env: env, mix: mix_in(env)) do
+          {:ok, _} -> :ok
+          {:error, message} -> IO.puts(:stderr, "gatehouse.lane.new: " <> message)
+        end
+    end
+
+    :ok
+  end
+
+  # The `mix` first on the `PATH` the caller gave, when it gave one.
+  defp mix_in(env) do
+    with {_, path} <- List.keyfind(env, "PATH", 0) do
+      path |> String.split(":") |> Enum.map(&Path.join(&1, "mix")) |> Enum.find(&File.regular?/1)
     end
   end
 

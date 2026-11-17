@@ -1,0 +1,39 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1326/S1
+    test: test/gatehouse/open_spec/warm_worktree_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1326/S2
+    test: test/gatehouse/open_spec/warm_worktree_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1326/S3
+    test: test/gatehouse/open_spec/warm_worktree_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1326/S4
+    test: test/gatehouse/open_spec/warm_worktree_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1326/S5
+    test: test/gatehouse/open_spec/warm_worktree_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1327/S1
+    test: test/gatehouse/open_spec/warm_worktree_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1327/S2
+    test: test/gatehouse/open_spec/warm_worktree_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1327/S3
+    test: test/gatehouse/open_spec/warm_worktree_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1327/S4
+    test: test/gatehouse/open_spec/warm_worktree_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1327/S5
+    test: test/starter_warm_check_test.exs
+    app: ops
