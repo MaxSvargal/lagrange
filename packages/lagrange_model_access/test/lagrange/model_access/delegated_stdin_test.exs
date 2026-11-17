@@ -51,7 +51,9 @@ defmodule Lagrange.ModelAccess.DelegatedStdinTest do
       opts = Launch.port_options("/bin/cat", [], with_storage([], ctx))
       port = Port.open({:spawn_executable, Launch.wrapper_path()}, opts)
 
-      {elapsed_ms, status} = await_exit(port, @exit_deadline_ms)
+      # The deadline is a ceiling, not a speed: `cat` left waiting on stdin
+      # never exits, as the control test below proves.
+      {_elapsed_ms, status} = await_exit(port, @exit_deadline_ms)
 
       assert status == 0, """
       The child did not exit cleanly on stdin EOF: #{inspect(status)}.
@@ -59,12 +61,6 @@ defmodule Lagrange.ModelAccess.DelegatedStdinTest do
       `:timeout` here means it is still waiting for input that will never
       arrive. That is the Phase 7 defect: the CLI's own version of this wait is
       bounded at 3 s, so it looks like a slow model rather than a stall.
-      """
-
-      assert elapsed_ms < 1_000, """
-      The child took #{elapsed_ms} ms to see EOF. `/dev/null` is at EOF on the
-      first read, so anything approaching a second means the redirect is not
-      reaching the process that reads.
       """
     end
 

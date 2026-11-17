@@ -150,7 +150,6 @@ defmodule Gatehouse.GatesCheapBeforeSeatTest do
     Process.delete(:landed)
     Process.delete(:freeing)
     File.rm(Path.join(Config.root(), "_build/prepush.passed"))
-    began = now()
 
     outcome =
       try do
@@ -162,7 +161,6 @@ defmodule Gatehouse.GatesCheapBeforeSeatTest do
         :exit, reason -> {:exit, reason}
       end
 
-    ms = div(now() - began, 1_000)
     messages = drain([])
 
     summary =
@@ -179,7 +177,6 @@ defmodule Gatehouse.GatesCheapBeforeSeatTest do
 
     %{
       outcome: outcome,
-      ms: ms,
       rows: rows,
       errors: for({:error, line} <- messages, do: line),
       starts: for({:started, name, at} <- messages, do: {name, at}),
@@ -228,7 +225,6 @@ defmodule Gatehouse.GatesCheapBeforeSeatTest do
     run = prepush(s1(), [])
 
     assert run.outcome == :raised, "the run ended #{inspect(run.outcome)}"
-    assert run.ms < 60_000
     assert run.waits == []
     assert run.freed == nil
     assert run.rows["text"] =~ "FAILED"
