@@ -105,6 +105,7 @@ Moved from `slim-the-docker-tier` Decision 11 with task 10.1 (now 2.3) on 2026-1
 - Saving: on a red run, the verdict arrives when the first failing lane ends instead of after the turn queue drains: about 1000 to 2000 s per red run on the measured mix, and about 45 % of server runs are red. Elbaum et al. (FSE'14) report most of the gain of prioritisation comes from reaching the first failure sooner.
 - Could miss: nothing in the verdict, which is red either way. A second, independent fault in a cancelled scenario is found one round later.
 - Closed by: cancelled scenarios are named and record no pass, so the next run selects them; `GATEHOUSE_KEEP_GOING=1` runs everything when a full list of failures is worth the wait.
+- After a red of the prepush cheap stage the flag does not apply: `testing/FR-1308` of `stop-a-prepush-at-its-first-cheap-red` owns the stop of unit lanes and running steps, and a keep-going run still starts none (SCR-001).
 
 ### D6. Where this change meets approved requirements that are not archived
 

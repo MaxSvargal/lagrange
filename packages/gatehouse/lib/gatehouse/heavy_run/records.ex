@@ -11,9 +11,16 @@ defmodule Gatehouse.HeavyRun.Records do
   @host_port_env "GATEHOUSE_HOST_HEAVY_PORT"
   @host_runs_env "GATEHOUSE_HOST_HEAVY_RUNS"
 
-  @doc "The host seats, none unless `GATEHOUSE_HOST_HEAVY_RUNS` names a count."
+  @doc "The host seats, none unless `GATEHOUSE_HOST_HEAVY_RUNS` names a count, or the ports of the `:host_seats` override a test sets."
   @spec host_seats() :: [pos_integer()]
   def host_seats do
+    case Gatehouse.Config.override(:host_seats) do
+      ports when is_list(ports) -> ports
+      nil -> env_host_seats()
+    end
+  end
+
+  defp env_host_seats do
     case Integer.parse(System.get_env(@host_runs_env, "")) do
       {count, ""} when count > 0 -> for index <- 0..(count - 1), do: host_port() - 2 * index
       _ -> []

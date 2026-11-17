@@ -36,6 +36,7 @@ fun Gatehouse.Bookkeeping.Attributes.uncovered/1
 fun Gatehouse.Bookkeeping.Attributes.uncovered/2
 fun Gatehouse.Bookkeeping.CLI.main/1
 fun Gatehouse.Bookkeeping.CLI.run/1
+fun Gatehouse.Catches.cheap/3
 fun Gatehouse.Catches.path/1
 fun Gatehouse.Catches.record/3
 fun Gatehouse.Catches.record/4

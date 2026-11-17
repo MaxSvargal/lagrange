@@ -2,7 +2,8 @@ defmodule Gatehouse.GateSlotTest do
   # Sync: each test holds loopback ports it found by closing probes.
   use ExUnit.Case, async: false
 
-  # protects: testing/FR-1181, gate runs on one machine take a slot from one pool; testing/FR-1208, a light command has slots of its own
+  # protects: testing/FR-1181, gate runs on one machine take a slot from one pool; testing/FR-1208, a light command has slots of its own;
+  # testing/FR-1317, a gate run waiting for a gate slot before compiling is served in arrival order
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag timeout: 120_000
@@ -102,7 +103,9 @@ defmodule Gatehouse.GateSlotTest do
       assert_in(second)
       release(second)
       assert exited(second) == 0
-      assert Path.wildcard(Path.join(context.dir, "gatehouse/*")) == []
+
+      assert Path.wildcard(Path.join(context.dir, "gatehouse/*")) --
+               [Path.join(context.dir, "gatehouse/gate-peaks")] == []
     end
   end
 
@@ -362,5 +365,197 @@ defmodule Gatehouse.GateSlotTest do
       release(third)
       assert exited(third) == 0
     end
+  end
+
+  @retry "GATEHOUSE_GATE_SLOT_RETRY_MS"
+
+  # The beam of `beams` that says "in" first.
+  defp first_in(beams, timeout \\ 10_000) do
+    receive do
+      {port, {:data, {:eol, "in"}}} when is_port(port) ->
+        Enum.find(beams, &(&1.port == port)) || first_in(beams, timeout)
+    after
+      timeout -> flunk("none of #{length(beams)} waiters came in")
+    end
+  end
+
+  defp tickets(dir), do: Path.wildcard(Path.join(dir, "gatehouse/gate-arrivals-*/*"))
+
+  defp ticket?(dir, %{pid: pid}), do: Enum.any?(tickets(dir), &String.ends_with?(&1, "-#{pid}"))
+
+  describe "testing/FR-1317/S1" do
+    @tag subject: "testing/FR-1317/S1"
+    test "testing/FR-1317/S1 waiters take a freed slot in arrival order", context do
+      first = holder(context, "first")
+      assert_in(first)
+
+      a = holder(context, "a")
+      heard(a, "waits")
+      b = holder(context, "b")
+      heard(b, "waits")
+      c = holder(context, "c", [], [{@retry, "10"}])
+      heard(c, "waits")
+
+      release(first)
+      assert first_in([a, b, c]) == a
+      release(a)
+      assert first_in([b, c]) == b
+      release(b)
+      assert first_in([c]) == c
+      release(c)
+      assert exited(c) == 0
+      assert tickets(context.dir) == []
+    end
+  end
+
+  describe "testing/FR-1317/S2" do
+    @tag subject: "testing/FR-1317/S2"
+    test "testing/FR-1317/S2 a dead waiter leaves the line", context do
+      first = holder(context, "first")
+      assert_in(first)
+      a = holder(context, "a")
+      heard(a, "waits")
+      b = holder(context, "b")
+      heard(b, "waits")
+      assert ticket?(context.dir, a)
+
+      System.cmd("kill", ["-9", to_string(a.pid)])
+      release(first)
+      assert_in(b, 2_000)
+      refute ticket?(context.dir, a)
+      release(b)
+    end
+  end
+
+  describe "testing/FR-1317/S3" do
+    @tag subject: "testing/FR-1317/S3"
+    test "testing/FR-1317/S3 a heavy waiter does not block a port it cannot use", context do
+      env = [{"GATEHOUSE_GATE_SLOTS", "2"}]
+      shared = holder(context, "shared", [], env)
+      assert_in(shared)
+      gate_only = holder(context, "gate only", [], env)
+      assert_in(gate_only)
+
+      heavy = holder(context, "mix prepush", [heavy: true], env)
+      heard(heavy, "waits")
+      gate = holder(context, "mix precommit", [], env)
+      heard(gate, "waits")
+
+      release(gate_only)
+      assert first_in([heavy, gate]) == gate
+      refute_in(heavy, 1_000)
+
+      release(shared)
+      assert_in(heavy)
+      release(heavy)
+      release(gate)
+    end
+  end
+
+  describe "testing/FR-1317/S4" do
+    @tag subject: "testing/FR-1317/S4"
+    test "testing/FR-1317/S4 an unwritable ticket directory leaves the run unordered", context do
+      first = holder(context, "first")
+      assert_in(first)
+
+      locked = Path.join(context.dir, "locked")
+      File.mkdir_p!(locked)
+      File.chmod!(locked, 0o555)
+      on_exit(fn -> File.chmod(locked, 0o755) end)
+
+      waiter = holder(context, "waiter", [], [{"XDG_STATE_HOME", locked}])
+      line = heard(waiter, "cannot order waiters")
+      assert line =~ Path.join(locked, "gatehouse")
+      heard(waiter, "waits")
+      refute_receive {_, {:data, {:eol, "gate slot: cannot order" <> _}}}, 1_500
+
+      release(first)
+      assert_in(waiter)
+      release(waiter)
+      assert exited(waiter) == 0
+    end
+  end
+
+  describe "testing/FR-1317/S5" do
+    @tag subject: "testing/FR-1317/S5"
+    test "testing/FR-1317/S5 a waiter that moves to the loop host leaves the line", context do
+      lane = offload_lane(context.dir)
+      first = holder(context, "first")
+      assert_in(first)
+
+      a =
+        start(
+          context,
+          "elixir",
+          [
+            "-e",
+            """
+            Code.require_file(#{inspect(@source)})
+            Gatehouse.GateSlot.hold("mix gatehouse.run precommit", fn -> IO.puts("local run") end,
+              offload: true, load: fn -> 0.0 end, cores: 4)
+            """
+          ],
+          lane.env,
+          lane.dir
+        )
+
+      heard(a, "waits")
+      b = holder(context, "b", [], [{@retry, "5000"}])
+      heard(b, "waits")
+      assert ticket?(context.dir, a)
+
+      assert heard(a, "moves to loop@host")
+      refute ticket?(context.dir, a)
+
+      release(first)
+      assert_in(b, 10_000)
+      File.write!(Path.join(context.dir, "go"), "")
+      assert exited(a) == 0
+      release(b)
+    end
+  end
+
+  # A lane whose precommit may move to `loop@host`, a stub `ssh` that starts its run and passes
+  # once `go` exists in `dir`.
+  defp offload_lane(dir) do
+    lane = Path.join(dir, "lane")
+    bin = Path.join(dir, "bin")
+    File.mkdir_p!(lane)
+    File.mkdir_p!(bin)
+
+    File.write!(Path.join(bin, "ssh"), """
+    #!/bin/sh
+    cat > /dev/null
+    echo "lane-gate: seat 1 of demo runs tree 0000"
+    until [ -e "#{dir}/go" ]; do sleep 0.1; done
+    exit 0
+    """)
+
+    File.chmod!(Path.join(bin, "ssh"), 0o755)
+
+    File.write!(Path.join(lane, ".gatehouse.exs"), """
+    [handback: [host: "loop@host", path: "/home/loop/prepush/demo", remote: "server"], tests: [offload_wait: 1]]
+    """)
+
+    git = [
+      {"GIT_CONFIG_GLOBAL", "/dev/null"},
+      {"GIT_CONFIG_SYSTEM", "/dev/null"},
+      {"GIT_AUTHOR_NAME", "t"},
+      {"GIT_AUTHOR_EMAIL", "t@t"},
+      {"GIT_COMMITTER_NAME", "t"},
+      {"GIT_COMMITTER_EMAIL", "t@t"}
+    ]
+
+    for args <- [
+          ~w(init -q --initial-branch=main),
+          ~w(add .gatehouse.exs),
+          ~w(commit -q -m base),
+          ["remote", "add", "server", lane]
+        ] do
+      {_, 0} = System.cmd("git", args, cd: lane, env: git, stderr_to_stdout: true)
+    end
+
+    env = git ++ [{"GATEHOUSE_LOCAL_ONLY", nil}, {"PATH", bin <> ":" <> System.get_env("PATH")}]
+    %{dir: lane, env: env}
   end
 end

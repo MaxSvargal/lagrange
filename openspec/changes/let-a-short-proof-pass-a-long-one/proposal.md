@@ -35,7 +35,7 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: `testing/FR-1314` and `testing/FR-1315` (added).
+None: `testing/FR-1314` and `testing/FR-1315` are withdrawn (SCR-001, accepted 2026-11-17); `run-the-cheap-stage-before-a-seat-wait` replaces them.
 
 ## Metric
 
