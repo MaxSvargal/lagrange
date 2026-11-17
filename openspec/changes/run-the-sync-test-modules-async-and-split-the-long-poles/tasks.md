@@ -40,7 +40,14 @@
   Caught-by: packages/lagrange_gen/test/mix/tasks/lagrange_upgrade_scoped_test.exs:134 -- "two async upgrades keep to their own products" finds the node in the root_pin product's directory, on run 10 of `--repeat-until-failure 12`
   Fault-injection: packages/lagrange_gen/lib/mix/tasks/lagrange.upgrade.ex -- the impact rows' files made relative to the root without expanding the cwd-relative paths `LagrangeGen.UpgradeImpact.rows/3` returns (the 4.1 code, found by this conversion)
   Caught-by: packages/lagrange_gen/test/mix/tasks/lagrange_upgrade_dry_run_test.exs:124 -- "a dry run names a dropped function, the two files calling it and no upgrader" prints tmp/.../product/lib/product/a.ex (and :148)
-- [ ] 4.3 After 4.2, read the gen modules still `async: false`, convert each a seam covers, keep the rest with a one-line reason, and write the `sync` row of `packages/lagrange_gen/test.ceiling` at its count. Verify the count is at most 4. Oracle: as in 3.6. {tokens: 20000}
+- [x] 4.3 After 4.2, read the gen modules still `async: false`, convert each a seam covers, keep the rest with a one-line reason, and write the `sync` row of `packages/lagrange_gen/test.ceiling` at its count. Verify the count is at most 4. Oracle: as in 3.6. {tokens: 20000}
+  Decision: `package_split_test` only reads, and becomes `async: true`; `lagrange_lessons_test` takes the `:shell` option `Mix.Tasks.Lagrange.Lessons.run/2` now reads (as D4 gives the upgrade); `atom_source_test` checks that its own names stay uncreated with `String.to_existing_atom/1` in place of the node's atom count; `lagrange_gen_upgrade_test` keeps `node_cwd` (Igniter). The count is 1.
+  Fault-injection: packages/lagrange_gen/lib/mix/tasks/lagrange.lessons.ex -- `run/2` ignores `:shell` and prints through `Mix.shell/0`
+  Caught-by: packages/lagrange_gen/test/mix/tasks/lagrange_lessons_test.exs:45 -- "three journal rows are promoted and drafted" receives no shell line (and :76, :90, :118)
+  Fault-injection: packages/lagrange_gen/lib/lagrange_gen.ex -- `atom_source/1` creates the atom it writes
+  Caught-by: packages/lagrange_gen/test/lagrange_gen/atom_source_test.exs:40 -- "an atom that does not exist yet stays uncreated" finds the name an existing atom
+  Fault-injection: packages/lagrange_gen/test.ceiling -- the `sync` row at 0, below the count (the ceilings check refuses a count over its row; a row above the count is the target test of 7.1)
+  Caught-by: packages/gatehouse/lib/gatehouse/tests/suite_checks.ex:210 -- `over/2` reports "lagrange_gen: sync 1 > 0"
 
 ## 5. lagrange_kernel (design D5)
 

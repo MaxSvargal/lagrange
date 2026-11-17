@@ -1,6 +1,5 @@
 defmodule LagrangeGen.AtomSourceTest do
-  # Sync: node_global -- the atom table is one per node
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   use ExUnitProperties
 
   @operators ~w(+ - * / < > = | & ^ ~ ! . : @ \\ % { } [ ] < >)
@@ -33,12 +32,12 @@ defmodule LagrangeGen.AtomSourceTest do
 
   test "an atom that does not exist yet stays uncreated" do
     name = "lagrange_gen_atom_source_#{System.unique_integer([:positive])}"
-    LagrangeGen.atom_keys_source([{name <> "_warm", "1"}, {name <> " warm", "1"}], :map)
-    before = :erlang.system_info(:atom_count)
 
     assert LagrangeGen.atom_source(name) == ":" <> name
     assert LagrangeGen.atom_source(name <> " x") == ~s(:"#{name} x")
     assert LagrangeGen.atom_keys_source([{name, "1"}], :map) == "%{#{name}: 1}"
-    assert :erlang.system_info(:atom_count) == before
+    # The names, not the node's atom count, so a neighbour's atoms never count.
+    for made <- [name, name <> " x"],
+        do: assert_raise(ArgumentError, fn -> String.to_existing_atom(made) end)
   end
 end
