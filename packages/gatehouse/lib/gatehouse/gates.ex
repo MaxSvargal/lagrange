@@ -405,9 +405,13 @@ defmodule Gatehouse.Gates do
       message: message,
       peak: peak,
       kind: kind,
-      stats: stats
+      stats: stats,
+      owner: owner(step.fix)
     }
   end
+
+  defp owner({:person, _command}), do: :person
+  defp owner(_fix), do: :agent
 
   # testing/FR-1230: a file error under a build's consolidated protocols is
   # another command's write, so the step runs once more; a second failure is
@@ -503,6 +507,8 @@ defmodule Gatehouse.Gates do
           %{
             result
             | status: :failed,
+              owner: :person,
+              step: %{result.step | fix: {:person, "mix gatehouse.memory --write"}},
               message: message <> "; `mix gatehouse.memory --write` accepts it"
           }
       end
@@ -629,6 +635,7 @@ defmodule Gatehouse.Gates do
   def fix_text({:run, command}), do: "run `#{command}`"
   def fix_text({:command, command}), do: "run `#{command}`"
   def fix_text({:edit, text}), do: "edit #{text}"
+  def fix_text({:person, command}), do: "a person runs `#{command}`"
   def fix_text(nil), do: "no fix declared"
 
   @doc """
@@ -861,7 +868,7 @@ defmodule Gatehouse.Gates do
           end)
         end)
 
-      close(:prepush, root, results, started)
+      close(:prepush, root, results, started, on_result)
     end
   end
 
@@ -977,7 +984,9 @@ defmodule Gatehouse.Gates do
 
     if green?, do: File.rm(ledger(gate, root))
 
-    results = close(gate, root, results, started)
+    results =
+      close(gate, root, results, started, Keyword.get(opts, :on_result, fn _result -> :ok end))
+
     if gate == :precommit, do: record_tree_pass(root, checked)
 
     if gate == :precommit and
@@ -994,9 +1003,14 @@ defmodule Gatehouse.Gates do
 
   # The end of a run: its memory, catches and lessons recorded, then its
   # summary, which raises when a step did not pass; the results as held.
-  defp close(gate, root, results, started) do
+  # A result the hold turned red lands once more, so a reader of the
+  # results as they land sees the verdict last (`gates/FR-035`).
+  defp close(gate, root, results, started, on_result) do
     Gatehouse.Memory.record(root, results)
-    results = held(results, Gatehouse.Memory.accepted(root))
+    held = held(results, Gatehouse.Memory.accepted(root))
+    for {before, now} <- Enum.zip(results, held), before.status != now.status, do: on_result.(now)
+    results = held
+
     seconds = (System.monotonic_time(:millisecond) - started) / 1000
     Gatehouse.Catches.record(root, Atom.to_string(gate), results, seconds: seconds)
     Gatehouse.Lessons.record(root, results)

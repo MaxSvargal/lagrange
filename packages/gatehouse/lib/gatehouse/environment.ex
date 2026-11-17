@@ -6,7 +6,8 @@ defmodule Gatehouse.Environment do
   `:environment` only when a probe confirms the cause as the step ends: free
   bytes under the run's floor or a failed write probe in `_build` and the temp
   directory, or a failing `docker info`. A signature the probe does not
-  confirm leaves the step failed.
+  confirm leaves the step failed. `fingerprint/1` names the machine a gate
+  ran on, so a loop reuses a red only where it was seen (`coding-loop/FR-526`).
   """
   @moduledoc tier: :internal
 
@@ -121,4 +122,41 @@ defmodule Gatehouse.Environment do
     do: "wait for the run holding the machine, or raise GATEHOUSE_HEAVY_WAIT_MS, then run again"
 
   def fix(_docker), do: "start Docker, then run again"
+
+  @per_run ~w(LANE CHANGE TASK MODEL EFFORT RUN)
+
+  @doc """
+  A hash of what a gate run on this machine depends on besides the tree
+  (`coding-loop/FR-526`): the OTP release, the Elixir version, the system
+  architecture, the PATH (from `env` when it sets one), each PATH directory's
+  modification time and entry count, and `env`, the `{name, value}` pairs the
+  gate runs with, less the per-run names `LANE`, `CHANGE`, `TASK`, `MODEL`,
+  `EFFORT` and `RUN`, bare or under `GATEHOUSE_`.
+  """
+  @spec fingerprint([{String.t(), String.t()}]) :: String.t()
+  def fingerprint(env) do
+    path = List.keyfind(env, "PATH", 0, {"PATH", System.get_env("PATH", "")}) |> elem(1)
+
+    dirs =
+      for dir <- String.split(path, ":", trim: true) do
+        case {File.stat(dir, time: :posix), File.ls(dir)} do
+          {{:ok, stat}, {:ok, names}} -> {dir, stat.mtime, length(names)}
+          _ -> {dir, nil, nil}
+        end
+      end
+
+    kept =
+      env
+      |> Enum.reject(fn {name, _} ->
+        String.replace_prefix(name, "GATEHOUSE_", "") in @per_run
+      end)
+      |> Enum.sort()
+
+    {System.otp_release(), System.version(), :erlang.system_info(:system_architecture), path,
+     dirs, kept}
+    |> :erlang.term_to_binary()
+    |> then(&:crypto.hash(:sha256, &1))
+    |> Base.encode16(case: :lower)
+    |> binary_part(0, 16)
+  end
 end

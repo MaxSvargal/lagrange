@@ -1,0 +1,13 @@
+precommit: base main (from .gatehouse.exs)
+==> format
+{"name":"format","status":"ok","findings":[],"fix":"run `mix format`"}
+==> registries
+{"name":"registries","status":"ok","findings":[],"fix":"edit the registry entry above"}
+
+registries failed:
+registries peaked at 197 MB against its baseline of 17 MB; `mix gatehouse.memory --write` accepts it
+
+precommit:
+  format      ok                           0.4
+  registries  FAILED                       2.1   197 MB  edit the registry entry above
+** (Mix) precommit: 1 failed, 0 skipped: registries

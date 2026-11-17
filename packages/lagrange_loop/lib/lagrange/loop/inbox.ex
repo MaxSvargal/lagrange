@@ -321,6 +321,13 @@ defmodule Lagrange.Loop.Inbox do
         do: withdrawn(root, other, reason)
   end
 
+  @doc """
+  Withdraws the waiting `run` as `withdraw/2` ends a run, with `reason`
+  (`coding-loop/FR-524`). The withdrawn run.
+  """
+  @spec withdraw_run(Path.t(), struct(), String.t()) :: struct()
+  def withdraw_run(root, run, reason), do: withdrawn(root, run, reason)
+
   defp withdrawn(root, run, reason) do
     Ash.create!(
       Event,

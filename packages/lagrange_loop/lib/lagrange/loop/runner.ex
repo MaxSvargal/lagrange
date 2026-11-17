@@ -251,6 +251,7 @@ defmodule Lagrange.Loop.Runner do
       coder: coder,
       profile: opts[:profile],
       check: if(mode == :plan, do: PlanRun.check(check, config, first, opts), else: check),
+      fingerprint: Keyword.get(opts, :fingerprint, &Gatehouse.Environment.fingerprint/1),
       agent: Keyword.get(opts, :agent, Lagrange.Loop.Agent.Cli),
       agent_opts: Keyword.get(opts, :agent_opts, []),
       branches: branches,
@@ -1020,6 +1021,60 @@ defmodule Lagrange.Loop.Runner do
       "skills" => if(mode != :same, do: session_skills(st, task))
     })
 
+    settle_person_reds(st, task.change, start_check)
+
+    cond do
+      findings = person_red(start_check) -> person_park(st, run, task, findings)
+      red_unmoved?(st, run, task, start_check) -> red_unmoved_park(st, run, task, start_check)
+      true -> first_attempt(st, run, task, start_check, {skill, switched, mode})
+    end
+  end
+
+  # `coding-loop/FR-526/S5`: the reused red is the last check of the task's
+  # last run, and that run stalled on it.
+  defp red_unmoved?(st, run, task, %{reused: seq}) do
+    last =
+      TaskRun
+      |> Ash.Query.for_read(:in_repo, %{repo_root: st.root})
+      |> Ash.Query.filter(change == ^task.change and task == ^task.id and id != ^run.id)
+      |> Ash.read!()
+      |> List.last()
+
+    match?(%{state: :stalled}, last) and last_check(last) == seq
+  end
+
+  defp red_unmoved?(_st, _run, _task, _check), do: nil
+
+  # The `gate_run` event the last check of `run` ran or reused.
+  defp last_check(run) do
+    Event
+    |> Ash.Query.for_read(:of_loop, %{loop_id: run.loop_id})
+    |> Ash.Query.filter(task == ^run.task and kind in ["gate_run", "check_reused"])
+    |> Ash.read!()
+    |> List.last()
+    |> case do
+      %{kind: "gate_run", seq: seq} -> seq
+      %{kind: "check_reused", data: %{"seq" => seq}} -> seq
+      _ -> nil
+    end
+  end
+
+  defp red_unmoved_park(st, run, task, check) do
+    messages = check.findings |> Enum.map(& &1.message) |> Enum.uniq() |> Enum.join("; ")
+
+    ask =
+      "task #{task.id} stalled on this red and neither the tree, the base nor the machine " <>
+        "moved since: #{messages}; the gate's log #{check.log}; move one of them, then answer " <>
+        "with mix lagrange.loop answer"
+
+    park(st, run, task, ask, %{
+      "red_unmoved" => check.reused,
+      "key" => "red-unmoved:#{task.change}:#{task.id}",
+      "log" => check.log
+    })
+  end
+
+  defp first_attempt(st, run, task, start_check, {skill, switched, mode}) do
     {st, stall} = stall_for(st, task)
     ctx = Map.put(context(st, task, start_check, skill, switched), :stall, stall)
     prompt = if mode == :same, do: Prompt.next(ctx), else: Prompt.first(ctx)
@@ -1057,7 +1112,69 @@ defmodule Lagrange.Loop.Runner do
   defp fresh(st, task, ctx, check) do
     note = (st[:prior] && st.prior.note) || st.last_note
     wt = st.worktree
-    %{ctx | handoff: Handoff.build(wt, task.change, since(st, wt), check.findings, note)}
+    findings = agent_findings(check.findings)
+    %{ctx | handoff: Handoff.build(wt, task.change, since(st, wt), findings, note)}
+  end
+
+  # `coding-loop/FR-524`: the blocking findings of a red check when a person
+  # owns every one of them, else `nil`.
+  defp person_red(%{passed: false, findings: [_ | _] = findings} = check) do
+    if Map.get(check, :environment) == nil and Enum.all?(findings, &(&1[:owner] == :person)),
+      do: findings
+  end
+
+  defp person_red(_check), do: nil
+
+  defp agent_findings(findings), do: Enum.reject(findings, &(&1[:owner] == :person))
+
+  defp person_park(st, run, task, findings) do
+    steps = findings |> Enum.map(& &1.step) |> Enum.uniq()
+
+    for step <- steps do
+      mine = Enum.filter(findings, &(&1.step == step))
+
+      Inbox.open(st.root, %{
+        kind: "person_red",
+        addressee: "person",
+        change: task.change,
+        task: task.id,
+        reason: person_reason(step, mine),
+        evidence: "openspec/changes/#{task.change}",
+        key: "person-red:#{task.change}:#{step}"
+      })
+    end
+
+    fork = Git.fork_point(st.worktree, st.base)
+    base = Git.commit(st.worktree, fork) || fork
+
+    ask =
+      Enum.map_join(steps, "; ", fn step ->
+        person_reason(step, Enum.filter(findings, &(&1.step == step)))
+      end) <> "; then answer with mix lagrange.loop answer"
+
+    park(st, run, task, ask, %{
+      "person_red" => steps,
+      "base" => base,
+      "tree" => Git.tree(st.worktree, base, task.change)
+    })
+  end
+
+  defp person_reason(step, findings) do
+    messages = findings |> Enum.map(& &1.message) |> Enum.uniq() |> Enum.join("; ")
+    fix = findings |> Enum.map(& &1[:fix]) |> Enum.find(&is_binary/1)
+
+    "step #{step} is red and only a person can clear it: #{messages}" <>
+      if(fix, do: "; #{fix}", else: "")
+  end
+
+  # The open person items of `change` whose step the check no longer holds red.
+  defp settle_person_reds(st, change, check) do
+    if Map.get(check, :environment) == nil do
+      keep =
+        for f <- check.findings, f[:owner] == :person, do: "person-red:#{change}:#{f.step}"
+
+      Inbox.close(st.root, "person-red:#{change}:", keep)
+    end
   end
 
   defp switch(%{change: change} = st, change), do: {st, nil}
@@ -1091,16 +1208,98 @@ defmodule Lagrange.Loop.Runner do
   defp start_check(st, task) do
     tree = Worktree.snapshot_tree(st.worktree)
 
-    case st.last_check do
-      %{tree: ^tree} = check ->
-        record(st, nil, task.change, "check_reused", %{"task" => task.id, "tree" => tree})
-        {st, check}
+    held =
+      case st.last_check do
+        %{tree: ^tree} = check -> check
+        _ -> reused(st, task, tree)
+      end
+
+    case held do
+      %{} = check ->
+        reused!(st, task, check, %{})
+        {%{st | last_check: check}, check}
 
       _ ->
         check = run_check(st, task)
         record(st, nil, task.change, "start_check", Map.put(check_data(check), "task", task.id))
         {%{st | last_check: check}, check}
     end
+  end
+
+  defp reused!(st, task, check, data) do
+    record(
+      st,
+      nil,
+      task.change,
+      "check_reused",
+      Map.merge(data, %{
+        "task" => task.id,
+        "tree" => check.tree,
+        "seq" => check[:event],
+        "log" => check[:log]
+      })
+    )
+  end
+
+  # `coding-loop/FR-526`, design D5: the newest `gate_run` of the change and
+  # gate on `tree`, this base commit and this machine, as the check it
+  # recorded when it is a red that did not exit 75; never on a verify host.
+  defp reused(st, task, tree) do
+    unless is_binary(Map.get(Map.get(st, :profile) || %{}, :verify_host)) do
+      gate = to_string(st.config[:gate])
+      base = Git.commit(st.worktree, st.base) || st.base
+      env = fingerprint(st, task.change, task.id)
+
+      Event
+      |> Ash.Query.for_read(:in_repo, %{repo_root: st.root})
+      |> Ash.Query.filter(change == ^task.change and kind == "gate_run")
+      |> Ash.read!()
+      |> Enum.reverse()
+      |> Enum.find(fn %{data: d} ->
+        d["tree"] == tree and d["base"] == base and d["env"] == env and
+          to_string(d["gate"]) == gate
+      end)
+      |> recorded_red()
+    end
+  end
+
+  defp recorded_red(%{data: %{"exit" => exit, "outcome" => outcome, "findings" => [_ | _]}} = e)
+       when outcome in ["red_agent", "red_person"] and exit not in [0, 75] do
+    findings = Enum.map(e.data["findings"], &recorded_finding/1)
+
+    %{
+      passed: false,
+      gaming: e.data["gaming"] == true,
+      failing: e.data["failing"] || findings |> Enum.map(& &1.step) |> Enum.uniq(),
+      findings: findings,
+      environment: nil,
+      tree: e.data["tree"],
+      log: e.data["log"],
+      exit: exit,
+      duration_ms: e.data["duration_ms"],
+      event: e.seq,
+      reused: e.seq
+    }
+  end
+
+  defp recorded_red(_event), do: nil
+
+  defp recorded_finding(f) do
+    owner =
+      case f["owner"] do
+        o when o in ["person", :person] -> :person
+        o when o in ["agent", :agent] -> :agent
+        _ -> nil
+      end
+
+    %{
+      step: f["step"],
+      file: f["file"],
+      line: f["line"],
+      message: f["message"],
+      fix: f["fix"],
+      owner: owner
+    }
   end
 
   defp since(st, wt), do: Git.fork_point(wt, st.brings || st.base)
@@ -1110,10 +1309,10 @@ defmodule Lagrange.Loop.Runner do
 
     check =
       st.check.(st.worktree, gate, st.base, gate_opts(st, task.change, task.id))
+      |> Map.put_new_lazy(:tree, fn -> Worktree.snapshot_tree(st.worktree) end)
 
-    trace(st, task.change, task.id, gate, check)
-    check = ran_out(check, st, task.change, gate)
-    Map.put_new_lazy(check, :tree, fn -> Worktree.snapshot_tree(st.worktree) end)
+    event = trace(st, task.change, task.id, gate, check)
+    check |> Map.put(:event, event.seq) |> ran_out(st, task.change, gate)
   end
 
   defp ran_out(%{environment: :heavy_run}, st, change, gate) do
@@ -1285,19 +1484,20 @@ defmodule Lagrange.Loop.Runner do
 
   defp context(st, task, check, skill, switched) do
     peak = st.session.peak
+    findings = agent_findings(check.findings)
 
     %{
       task: task,
       skill: skill,
       fixed: Prompt.fields(st.worktree, task, st.config, st.session.model, peak),
-      findings: check.findings,
+      findings: findings,
       passed: check.passed == true and Map.get(check, :failing, []) == [],
       handoff:
         Handoff.build(
           st.worktree,
           task.change,
           since(st, st.worktree),
-          check.findings,
+          findings,
           st.last_note
         ),
       brief: if(skill, do: "", else: Handoff.brief(st.worktree, task.change, task.text)),
@@ -1382,7 +1582,17 @@ defmodule Lagrange.Loop.Runner do
   defp checked(st, run, task, a, turn, figures, before) do
     a = a |> Map.delete(:answer) |> Map.put(:fresh, nil)
     a = %{a | turns: a.turns ++ [Map.put(figures, :wall_ms, turn.wall_ms)]}
-    check = run_check(st, task)
+
+    check =
+      case reused(st, task, Worktree.snapshot_tree(st.worktree)) do
+        nil ->
+          run_check(st, task)
+
+        check ->
+          reused!(st, task, check, %{"attempt" => length(a.turns)})
+          check
+      end
+
     st = %{st | last_check: check}
 
     record(
@@ -1610,6 +1820,9 @@ defmodule Lagrange.Loop.Runner do
           %{"environment" => to_string(kind)}
         )
 
+      findings = person_red(check) ->
+        person_park(st, run, task, findings)
+
       scr != [] ->
         file = hd(scr)
 
@@ -1642,7 +1855,7 @@ defmodule Lagrange.Loop.Runner do
                 fix: "end the turn with the closing note the schema asks for"
               }
             ],
-            else: check.findings
+            else: agent_findings(check.findings)
 
         ladder(st, run, task, a, turn, findings, check, before)
     end
@@ -1758,6 +1971,11 @@ defmodule Lagrange.Loop.Runner do
     Ash.update!(run, %{ask: reason}, action: :stall)
     {%{st | session: nil}, :stalled}
   end
+
+  defp machine(:harness, check),
+    do:
+      "the gate failed and named no step, a harness fault (harness): its log #{check[:log]}, " <>
+        "its last lines:\n#{check[:tail]}\nfix the harness, then answer with mix lagrange.loop answer"
 
   defp machine(kind, %{fix: fix}),
     do: "the machine failed the gate (#{kind}): #{fix}; then answer with mix lagrange.loop answer"
@@ -2229,15 +2447,55 @@ defmodule Lagrange.Loop.Runner do
   defp figures("loop_ended", d),
     do: %{"scope" => "loop", "outcome" => to_string(d["outcome"]), "exit" => d["exit"]}
 
-  @doc "Records `check` of `gate` for `change` and `task` as one `gate_run` event (`coding-loop/FR-265`)."
+  @doc """
+  Records `check` of `gate` for `change` and `task` as one `gate_run` event
+  (`coding-loop/FR-265`) with the tree, the base commit, the environment
+  fingerprint, the outcome and, for a red, its findings (`coding-loop/FR-526`,
+  `coding-loop/FR-527`).
+  """
   def trace(st, change, task, gate, check) do
-    record(st, nil, change, "gate_run", %{
+    exit = Map.get(check, :exit, if(check.passed, do: 0, else: 1))
+    outcome = outcome(check, exit)
+
+    data = %{
       "task" => task,
       "gate" => gate,
-      "exit" => Map.get(check, :exit, if(check.passed, do: 0, else: 1)),
+      "exit" => exit,
       "duration_ms" => Map.get(check, :duration_ms),
-      "log" => Map.get(check, :log)
-    })
+      "log" => Map.get(check, :log),
+      "tree" => check[:tree] || (st[:worktree] && Worktree.snapshot_tree(st.worktree)),
+      "base" => st[:worktree] && (Git.commit(st.worktree, st.base) || st.base),
+      "env" => fingerprint(st, change, task),
+      "outcome" => outcome
+    }
+
+    data =
+      if outcome == "green",
+        do: data,
+        else:
+          Map.merge(data, %{
+            "findings" =>
+              Enum.map(check.findings, &Map.new(&1, fn {k, v} -> {Atom.to_string(k), v} end)),
+            "failing" => Map.get(check, :failing, []),
+            "gaming" => Map.get(check, :gaming, false)
+          })
+
+    record(st, nil, change, "gate_run", data)
+  end
+
+  defp fingerprint(st, change, task),
+    do: (st[:fingerprint] || (&Gatehouse.Environment.fingerprint/1)).(env(st, change, task))
+
+  @doc "The `coding-loop/FR-527` outcome of `check`, whose gate exited `exit`."
+  @spec outcome(map(), integer() | nil) :: String.t()
+  def outcome(check, exit) do
+    cond do
+      exit == 0 and check.passed -> "green"
+      exit == 75 -> "capped"
+      Map.get(check, :environment) == :harness -> "harness"
+      person_red(check) != nil -> "red_person"
+      true -> "red_agent"
+    end
   end
 
   # The `GATEHOUSE_*` context of a gate run or event for `change` and

@@ -5,9 +5,12 @@ defmodule Mix.Tasks.Gatehouse.Openspec.AshVerify do
   Grades a change's `contract.yaml` against the Ash DSL and the scenario
   tests in the change, as `Gatehouse.OpenSpec.AshVerify` does
   (`verification/FR-1077`). Exits 0 satisfied, 1 remaining work, 2 scope
-  creep, 3 cannot grade.
+  creep, 3 cannot grade. With `--base REF`, a change the diff from REF does
+  not touch and only a missing capability keeps from grading prints one
+  warning line and exits 0 (`verification/FR-1309`).
 
       mix gatehouse.openspec.ash_verify <change>
+      mix gatehouse.openspec.ash_verify <change> --base main
       mix gatehouse.openspec.ash_verify <change> --snapshot
       mix gatehouse.openspec.ash_verify <change> --format json --strict
       mix gatehouse.openspec.ash_verify <change> --isolate regressions --isolate-limit 5
@@ -22,6 +25,7 @@ defmodule Mix.Tasks.Gatehouse.Openspec.AshVerify do
 
   @switches [
     format: :string,
+    base: :string,
     snapshot: :boolean,
     strict: :boolean,
     emit_tasks: :boolean,
@@ -56,10 +60,16 @@ defmodule Mix.Tasks.Gatehouse.Openspec.AshVerify do
   defp grade(change, settings, opts) do
     {result, code} = AshVerify.grade(change, settings, opts)
 
-    if opts[:format] == "json" do
-      IO.puts(Output.json(result, code))
-    else
-      for {level, line} <- Output.lines(result, code, opts), do: apply(Mix.shell(), level, [line])
+    cond do
+      opts[:format] == "json" ->
+        IO.puts(Output.json(result, code))
+
+      warning = result["untouched_warning"] ->
+        Mix.shell().info(warning)
+
+      true ->
+        for {level, line} <- Output.lines(result, code, opts),
+            do: apply(Mix.shell(), level, [line])
     end
 
     if code != 0, do: System.at_exit(fn _ -> exit({:shutdown, code}) end)

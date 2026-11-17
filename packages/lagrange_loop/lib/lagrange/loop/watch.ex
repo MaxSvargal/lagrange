@@ -135,6 +135,7 @@ defmodule Lagrange.Loop.Watch do
 
     Stalls.alert(root, config, heads)
     {ran, resume, ended, stalled} = stalled(root, heads, {ran, resume, ended})
+    {ran, resume} = person_reds(root, commit, {ran, resume}, newest)
     exhausted(root, exhausted, rows, config)
     {in_progress, ended} = in_progress(root, rows, {live, claimed}, {ran, ended, newest})
     critical(root, rows)
@@ -213,6 +214,7 @@ defmodule Lagrange.Loop.Watch do
     red = Lagrange.Loop.Health.red(root, tick, config)
     Lagrange.Loop.Health.stall(root, Map.put(tick, :red, red), config)
     prompt_adherence(root, tick.now)
+    gate_spend(root, tick.now)
     Lagrange.Loop.Health.chains(root, view, settings, config)
 
     scope = if host, do: [scope: find("systemd-run", host)], else: []
@@ -224,6 +226,47 @@ defmodule Lagrange.Loop.Watch do
       )
 
     Map.put(decision, :staging, Lagrange.Loop.Staging.tick(root, commit, config, staging_opts))
+  end
+
+  @doc """
+  The daily gate spend pass (`coding-loop/FR-527`, design D7): once per UTC
+  day of `now`, records one `gate_spend` event for the day before holding
+  `Lagrange.Loop.Status.gate_spend/1` over that day's `gate_run` and `turn`
+  events. The event is its own marker. Returns `:recorded` or `:done`.
+  """
+  @spec gate_spend(Path.t(), DateTime.t()) :: :recorded | :done
+  def gate_spend(root, now) do
+    today = DateTime.to_date(now)
+    stamp = today |> Date.add(-1) |> Date.to_iso8601()
+    from = DateTime.new!(Date.add(today, -1), ~T[00:00:00])
+    to = DateTime.new!(today, ~T[00:00:00])
+
+    passed =
+      Event
+      |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+      |> Ash.Query.filter(kind == "gate_spend" and data[:day] == ^stamp)
+      |> Ash.exists?()
+
+    if passed do
+      :done
+    else
+      figures =
+        Event
+        |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+        |> Ash.Query.filter(
+          kind in ["gate_run", "turn"] and inserted_at >= ^from and inserted_at < ^to
+        )
+        |> Ash.read!()
+        |> Lagrange.Loop.Status.gate_spend()
+
+      Ash.create!(
+        Event,
+        %{repo_root: root, kind: "gate_spend", data: Map.put(figures, "day", stamp)},
+        action: :record
+      )
+
+      :recorded
+    end
   end
 
   @adherence_key "prompt-adherence:tools-per-message"
@@ -1036,6 +1079,40 @@ defmodule Lagrange.Loop.Watch do
       at = (last[l.id] || l.inserted_at) |> DateTime.truncate(:second) |> DateTime.to_iso8601()
       {change, {String.slice(l.id, 0, 8), l.outcome, at}}
     end)
+  end
+
+  # `coding-loop/FR-524`: a run parked on a person-owned red holds its change
+  # until it is answered or the base or the change's tree moved past the park;
+  # then the run is withdrawn and the change may start again.
+  defp person_reds(root, commit, {ran, resume}, newest) do
+    for run <- Inbox.waiting(root),
+        park = person_park(root, run),
+        park != nil,
+        person_moved?(root, commit, run.change, park),
+        reduce: {ran, resume} do
+      {ran, resume} ->
+        Inbox.withdraw_run(root, run, "the base or the change moved past its person-owned red")
+        loops = if l = newest[run.change], do: [l], else: []
+        {MapSet.delete(ran, run.change), resume_from(root, resume, run.change, loops)}
+    end
+  end
+
+  defp person_park(root, run) do
+    Event
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(task_run_id == ^run.id and kind == "verdict")
+    |> Ash.Query.sort(inserted_at: :desc, seq: :desc)
+    |> Ash.Query.limit(1)
+    |> Ash.read_one!()
+    |> case do
+      %{data: %{"person_red" => [_ | _], "base" => base} = data} when is_binary(base) -> data
+      _ -> nil
+    end
+  end
+
+  defp person_moved?(root, commit, change, %{"base" => base} = park) do
+    (commit != base and Git.ancestor?(root, base, commit)) or
+      Git.tree(root, commit, change) != park["tree"]
   end
 
   defp resume_from(root, resume, change, loops) do

@@ -347,6 +347,9 @@ defmodule Lagrange.Loop.Staging do
       check.passed ->
         {:ok, check}
 
+      check[:environment] == :harness ->
+        {:ungraded, "#{@gate} ended before any step ran", check[:tail] || ""}
+
       kind = check[:environment] ->
         {:ungraded, "#{@gate} could not run on this machine (#{kind})", check[:fix] || ""}
 

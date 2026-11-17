@@ -51,14 +51,15 @@ defmodule Lagrange.Loop.GateEnvironmentTest do
 
   @tag scenario: "testing/FR-1059/S6"
   test "a plain failure still reaches the coder as a finding" do
-    assert %{environment: nil, findings: [%{step: "gate"}]} = Gate.parse("boom\n", 1)
+    assert %{environment: nil, findings: [%{step: "compile"}]} =
+             Gate.parse("== Compilation error in file lib/a.ex ==\n", 1)
   end
 
   @tag scenario: "testing/FR-1059/S6"
   test "a printed environment line is not a machine failure" do
     printed = "environment: docker, the daemon is down\n"
 
-    assert %{environment: nil, findings: [%{step: "gate"}]} = Gate.parse(printed, 1)
+    assert %{environment: :harness, findings: []} = Gate.parse(printed, 1)
     assert %{environment: :unknown} = Gate.parse(printed, 75)
   end
 

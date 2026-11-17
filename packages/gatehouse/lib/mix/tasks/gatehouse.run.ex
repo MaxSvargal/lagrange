@@ -14,8 +14,9 @@ defmodule Mix.Tasks.Gatehouse.Run do
   `--base REF` is the ref the diff checks compare against, over `base:` in `.gatehouse.exs`
   (`verification/FR-1005`); `--since REF` scopes a gate but `precommit` by the paths changed since
   REF (`verification/FR-1180`). Each `--json` line holds the step's `name`, its `status`, its
-  `findings` (`file`, `line`, `message`, read from the step's message) and the step's `fix`. A step
-  that ended `environment` adds its `kind` (`disk`, `read-only`, `docker` or `heavy_run`), and the run exits 75 (`testing/FR-1059`).
+  `findings` (`file`, `line`, `message`, read from the step's message), the step's `fix` and its
+  `owner`, `agent` or `person`, who clears its red (`gates/FR-035`); a step the memory hold turns
+  red prints a second line. A step that ended `environment` adds its `kind` (`disk`, `read-only`, `docker` or `heavy_run`), and the run exits 75 (`testing/FR-1059`).
 
   `--tree SHA` judges the staged tree SHA for the `pre-commit` hook (`testing/FR-1344`,
   `Gatehouse.CommitGate`): a verdict that stands on it decides, else the steps run in the checkout
@@ -59,10 +60,11 @@ defmodule Mix.Tasks.Gatehouse.Run do
     end
   end
 
-  defp print(%Gatehouse.Result{step: step, status: status, message: message, kind: kind}) do
+  defp print(%Gatehouse.Result{step: step, status: status, message: message, kind: kind} = result) do
     row = %{
       name: step.name,
       status: Atom.to_string(status),
+      owner: Atom.to_string(result.owner),
       findings: findings(message),
       fix: Gatehouse.Gates.fix_text(step.fix)
     }

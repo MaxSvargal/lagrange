@@ -13,8 +13,10 @@ defmodule Gatehouse.Step do
   the same (`nil` from the function means it cannot tell, and nothing is reused).
 
   A fix is `{:run, command}`, a command with no judgment that `mix
-  gatehouse.fix` runs; `{:command, command}`, one a person decides to run; or
-  `{:edit, text}`, where to edit and what to put there.
+  gatehouse.fix` runs; `{:command, command}`, one a person decides to run;
+  `{:edit, text}`, where to edit and what to put there; or `{:person,
+  command}`, a command only a person may run, which makes the step's red a
+  person's (`gates/FR-035`).
 
   `slot` names a budget kind: the step holds one of the run's lane slots and
   one of the machine's seats while it runs (`testing/FR-1115`), so it shares
@@ -61,7 +63,12 @@ defmodule Gatehouse.Step do
     npm: []
   ]
 
-  @type fix :: {:run, String.t()} | {:command, String.t()} | {:edit, String.t()} | nil
+  @type fix ::
+          {:run, String.t()}
+          | {:command, String.t()}
+          | {:edit, String.t()}
+          | {:person, String.t()}
+          | nil
   @type t :: %__MODULE__{
           name: String.t(),
           run: ([String.t()] -> term()),
