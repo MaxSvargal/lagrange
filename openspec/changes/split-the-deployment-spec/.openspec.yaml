@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-17
+status: draft
+level: process
+skip_specs: true
+depends_on: [split-the-coding-loop-and-verification-specs]
+blast_radius: coupled
+autonomy: attended
+stream: gates
