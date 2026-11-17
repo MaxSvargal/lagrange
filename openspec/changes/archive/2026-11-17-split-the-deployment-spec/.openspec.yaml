@@ -2,7 +2,6 @@ schema: lagrange
 created: 2026-11-17
 status: approved
 level: process
-skip_specs: true
 depends_on: [split-the-coding-loop-and-verification-specs]
 blast_radius: coupled
 autonomy: attended

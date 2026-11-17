@@ -34,10 +34,10 @@ platform names, the sandbox gateway, host status and the shared host.
 Names `host-hardening`, `host-backup` and `loop-host` are proposals for the
 owner (the hand-back asks).
 
-### D2. Seven ids wait for open changes
+### D2. Six ids wait for open changes
 
 The scan of `openspec/changes/*/specs/deployment/spec.md` on 223de52c0
-found nineteen ids that open changes MODIFY; seven are inside the three
+found nineteen ids that open changes MODIFY; six are inside the three
 groups and stay in `deployment` until their change archives: `FR-147`
 (`harden-the-shared-host`), `FR-253`, `FR-258` and `FR-295`
 (`stabilize-the-loop-and-main-gate`), `FR-257`

@@ -27,7 +27,7 @@ over the cap and adds the script this change uses.
 | `host-backup` | the backup a deploy takes, escrow keys, restore and passphrase rules | FR-145, FR-146, FR-148, FR-149, FR-201, FR-211, FR-212 | 10289 |
 | `loop-host` | the loop host: its checkouts, accounts, prepush runs, mirror hook, staging row and database limit | FR-255, FR-256, FR-259, FR-261, FR-263, FR-305, FR-306, FR-317, FR-318, FR-345, FR-346, FR-349, FR-376, FR-377, FR-379, FR-393, FR-394, FR-405, FR-407 | 29980 |
 
-- **Seven ids wait for the open changes that modify them** (design D2, scan
+- **Six ids wait for the open changes that modify them** (design D2, scan
   of `openspec/changes/*/specs/**` on 223de52c0) and move in a one-id
   follow-up when that change archives (task 4.2):
 
