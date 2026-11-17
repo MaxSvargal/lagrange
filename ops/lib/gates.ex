@@ -12,6 +12,8 @@ defmodule Ops.Gates do
 
   @root Path.expand("../..", __DIR__)
   @compile_step "compile"
+  # Reads the tree and waits for nothing: the prepush's first step, which `compile` waits for (`gates/FR-026`).
+  @first_step "worktree_check"
   @build_writers ["packages compile alone", "boundary.packages", "gettext", "ash_codegen"]
   @off_the_chain ["gettext", "ash_codegen"]
   # The class of every static step (`testing/FR-1116`): `:alone` runs right
@@ -27,6 +29,7 @@ defmodule Ops.Gates do
     "complexity" => :writes,
     "layers" => :alone,
     "format" => :alone,
+    "worktree_check" => :reads,
     "deps.unlock" => :reads,
     "source_rules" => :reads,
     "text" => :reads,
@@ -152,9 +155,13 @@ defmodule Ops.Gates do
 
   def list(:prepush) do
     [compile | rest] = checks()
+    compile = %{compile | needs: [@first_step]}
 
     static =
-      ([compile | Enum.map(rest, &(&1 |> fail_late_deprecations() |> all_scope()))] ++
+      ([
+         worktree_check(),
+         compile | Enum.map(rest, &(&1 |> fail_late_deprecations() |> all_scope()))
+       ] ++
          [
            step("openspec.check", "every OpenSpec and docs process check",
              command: "openspec.check --all",
@@ -455,6 +462,16 @@ defmodule Ops.Gates do
     }
   end
 
+  defp worktree_check do
+    step(
+      @first_step,
+      "the build's links resolve and its native dependencies hold their artifacts (`gates/FR-026`)",
+      command: "Ops.Gates.WorktreeCheck.run/1",
+      run: fn _argv -> Ops.Gates.WorktreeCheck.run(@root) end,
+      fix: {:command, "mix gatehouse.worktree.warm"}
+    )
+  end
+
   defp checks do
     [
       step(@compile_step, "compiles with warnings as errors",
@@ -750,6 +767,9 @@ defmodule Ops.Gates do
         :alone ->
           step = %{step | run: guard_alone(step.run), after: [@compile_step | alone_so_far]}
           {step, {writer, alone_so_far ++ [step.name]}}
+
+        :reads when step.name == @first_step ->
+          {step, {writer, alone_so_far}}
 
         :reads ->
           {%{step | after: alone, needs: Enum.uniq(step.needs ++ [@compile_step])},

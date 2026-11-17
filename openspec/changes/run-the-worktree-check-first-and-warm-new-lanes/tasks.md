@@ -1,6 +1,8 @@
 ## 1. The first prepush step
 
-- [ ] 1.1 Write `gates/FR-026/S1` to `S3` first in `ops/test/gates_worktree_check_test.exs`; red while the prepush list has no such step. Then add `worktree_check` to `ops/lib/gates.ex` by designs D1 and D2. Verify the file's tests and `ops/test/starter_warm_check_test.exs` unedited. Fault-injection plan: put the step after `starter`; S1 finds it not first.
+- [x] 1.1 Write `gates/FR-026/S1` to `S3` first in `ops/test/gates_worktree_check_test.exs`; red while the prepush list has no such step. Then add `worktree_check` to `ops/lib/gates.ex` by designs D1 and D2. Verify the file's tests and `ops/test/starter_warm_check_test.exs` unedited. Fault-injection plan: put the step after `starter`; S1 finds it not first.
+  Fault-injection: ops/lib/gates.ex -- `worktree_check` listed after `compile`
+  Caught-by: ops/test/gates_worktree_check_test.exs -- "the first prepush step is worktree_check, which waits for nothing and compile waits for it"
 
 ## 2. Lanes are warmed
 
