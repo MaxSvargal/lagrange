@@ -39,6 +39,9 @@ defmodule Gatehouse.HeavyPullTest do
       sha = pushed_lane(seats)
       history(local, greens("prepush", 790))
       history(remote, greens("prepush", 2000))
+
+      # Whole seconds around the running run's start and the pull's end: floor before, ceiling after.
+      before = System.os_time(:second)
       put_ticket(remote, "running", "prepush", 0)
 
       id =
@@ -54,10 +57,12 @@ defmodule Gatehouse.HeavyPullTest do
       assert %{"state" => "claimed", "claimed_by" => "mac"} = ticket(remote, id)
       release(socket)
       {out, 0} = Task.await(puller, 120_000)
+      later = div(System.os_time(:millisecond) + 999, 1000)
 
-      # The running remote run is a second or two in: 2000 s left of it, then 2000 s for this one.
+      # What is left of the running remote run, then 2000 s for this one: 4000 s less
+      # the seconds the running run had held its seat when the pull read it.
       [_, there] = Regex.run(~r/pull #{id} prepush: 790 s here against (\d+) s on dev1/, out)
-      assert String.to_integer(there) in 3995..4000, out
+      assert String.to_integer(there) in (4000 - (later - before))..4000, out
       assert out =~ "pulled #{id}: exit 0", out
       assert %{"state" => "ended", "exit" => 0} = ticket(remote, id)
       assert log(remote, id) =~ "mix-out prepush", log(remote, id)
