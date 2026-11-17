@@ -23,7 +23,9 @@
   Fault-injection: packages/gatehouse/lib/gatehouse/gates.ex -- `cheap_red/4` awaits a stopped step's task (`Task.await(run.task, :infinity)`) in place of `stop(run, ctx)`
   Caught-by: packages/gatehouse/test/gatehouse/gates_cheap_stop_test.exs:232 -- a running expensive step is stopped, its OS process with it, and records no pass (boundary.packages ran its sleep to the end)
   Rows 7 and 9 each remove an assertion line (`run.ms < 60_000`, `ctx.elapsed < 240_000`), which `test_integrity` leaves to a person commit; that rewrite is in the hand-back.
-- [ ] 2.5 Apply design D5 to `testing/FR-1033/S1` in `packages/gatehouse_openspec/test/claude_plugin/background_gate_test.exs` and its stub step. Verify S1 to S4. Oracle: a commit hook that runs the gate in the foreground leaves no commit while the step waits and fails S1. {tokens: 30000}
+- [x] 2.5 Apply design D5 to `testing/FR-1033/S1` in `packages/gatehouse_openspec/test/claude_plugin/background_gate_test.exs` and its stub step. Verify S1 to S4. Oracle: a commit hook that runs the gate in the foreground leaves no commit while the step waits and fails S1. {tokens: 30000}
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/scripts/background-gate.sh -- the gate worker runs in the foreground (no trailing `&` on its `nohup` line)
+  Caught-by: packages/gatehouse_openspec/test/claude_plugin/background_gate_test.exs:158 -- testing/FR-1033/S1 a commit returns at once and its verdict lands later (the commit never returned; test timed out after 120000ms)
 
 ## 3. Platform package tests
 
