@@ -19,8 +19,10 @@ pids. Outside the lock it stops the tree and waits for the runner.
 ### D2. Stop the tree
 
 The tree is the command pid and its descendants, read from `ps -A -o
-pid=,ppid=` once before the first signal, so a child that is re-parented
-by its parent's death is still named. TERM goes to all, leaves first; the
+pid=,ppid=` before the first signal and again before KILL, so a child
+started during the grace is named too. A process orphaned to parent 1
+before the cancel is not a descendant and is not stopped; a command that
+detaches work on purpose owns its cleanup. TERM goes to all, leaves first; the
 survivors get KILL after 10 s (`@kill_grace_ms`), as the timeout path
 does. Tools needed: `ps` and `kill`, both on the Mac and the hosts.
 
@@ -30,8 +32,7 @@ The runner's collect loop sees the exit status, the runner releases the
 seat, and its final write keeps `exit: 130` and the note when the ticket
 says `cancelling`. Cancel then returns `:ok` once the ticket is `ended`,
 at most 15 s after the signal. If the runner has not ended by then,
-cancel stops the runner pid too, writes `ended` 130 itself and releases
-the seat record the ticket's token names, so a stuck runner never holds
+cancel kills the runner pid (the runner holds the seat, so this frees it) and writes `ended` 130 itself, so a stuck runner never holds
 the seat longer than the grace.
 
 ### D4. A race with the end

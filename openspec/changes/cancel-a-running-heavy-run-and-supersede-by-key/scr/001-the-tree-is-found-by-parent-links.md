@@ -1,6 +1,6 @@
 # SCR-001: design D2 and D3 promise more than parent links and a runner kill give
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; state in D2 that the tree is the command pid and its descendants by `ps` parent links, so a process already orphaned before the cancel is not named, and in D3 that the stuck-runner fallback kills the runner pid, which frees the seat because the runner holds it.
 
@@ -47,13 +47,19 @@ Capabilities affected: testing
 
 ## Downstream regeneration required
 
-- [ ] contract.yaml (no change)
-- [ ] specs/testing/spec.md (no change: "descended from it" already says this)
-- [ ] design.md (D2 and D3 state the above)
-- [ ] tasks.md (no change)
-- [ ] tests (unchanged)
+- [x] contract.yaml (no change)
+- [x] specs/testing/spec.md (no change: "descended from it" already says this)
+- [x] design.md (D2 and D3 state the above)
+- [x] tasks.md (no change)
+- [x] tests (unchanged)
 
 ## Alternatives considered
 
 - Own process group or session for the command (`setsid`). Rejected: not on the Mac, and a `perl` wrapper adds a dependency.
 - Match the environment token. Rejected: the Mac shows no environment.
+
+## Decision
+
+By: person (owner)
+Date: 2026-11-17
+Rationale: accepted as recommended; the design may not promise to name a process the parent-link walk cannot reach, and the runner kill already frees the seat.
