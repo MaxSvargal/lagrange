@@ -43,7 +43,7 @@ what moved.
 |---|---|---|
 | `Lagrange.Billing.seed_plans/0` default file | Copy `priv/billing/plans.sample.yaml` into the product as `priv/billing/plans.yaml` and set `config :lagrange_billing, :plans_path, {:my_app, "priv/billing/plans.yaml"}` (or a path) | `seed_plans/0` returns an error naming the key and writes nothing |
 | Generated `contract.md` regions | Run `mix openspec.ash.sync` at the pin bump and commit the result. | `mix openspec.ash.sync --check` reports them stale, because action descriptions no longer cite specs that stayed with a product. Nothing changes at run time. |
-| `health_uri /_axonn/serving` in the product's Caddyfile | Change it to `/_lagrange/serving` in a deploy after the first one on this pin, so a rollback to the older pin still answers | Keeps working until 2026-12-31, when the plug stops answering the old path |
+| `health_uri /_axonn/serving` in the product's Caddyfile | Done by `mix lagrange_web_kit.upgrade`, which `mix lagrange.upgrade` runs; every pin since 2026-11-02 answers `/_lagrange/serving`, so a rollback still answers | Keeps working until 2026-12-31, when the plug stops answering the old path |
 
 | `lagrange_release_env_required` from `lagrange_hosting` | The hosting extension no longer requires `AXONN_SANDBOX_REAP_RECLAIM`, `AXONN_RUN_HISTORY_COMPACTION_ENABLED` or `AXONN_IDLE_STOP_ENABLED` in the release's env file, because no package reads them. A product whose own config reads them keeps them, and declares the check under `vars` in its own `roles.exs` to keep it. | The flags still work. Convergence just stops checking that the file sets them, so a new host without them runs without those sweeps. |
 
@@ -127,7 +127,8 @@ and new names. It does not see what this pin wrote only under a new name:
 
 ### What stays
 
-`ops/baselines/old_names.tsv` lists every remaining line and why. `axonn:*` browser
-events, `x-axonn-*` headers, `data-axonn-*` attributes and Caddy's route ids are the
-contract with a product's JavaScript, stored designs and running hosts, and move with
-the web-kit plumbing change.
+`ops/baselines/old_names.tsv` lists every remaining line and why. The kit's `axonn:*`
+browser events and `x-axonn-*` headers are now `lagrange:*` and `x-lagrange-*`, and
+`mix lagrange_web_kit.upgrade` rewrites a product's uses of them. The canvas fold's
+`data-*` marks take `config :lagrange_canvas, attribute_prefix:`, `data-lagrange` by
+default: a product whose stored designs carry `data-axonn-*` sets `"data-axonn"`.

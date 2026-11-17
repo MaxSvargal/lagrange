@@ -14,7 +14,7 @@ defmodule Lagrange.ModelAccess.DelegatedStdinTest do
   but a `Port.open`ed child inherits the BEAM's stdin **pipe**: not a tty, and
   not at EOF, so the CLI waits its full timeout before proceeding. Every model
   call paid it. At bullet 4's width that is 6 variants × 6 agents × 3 s, and
-  `mix axonn.run.trace` corroborated it independently — `started_at` →
+  `mix acme.run.trace` corroborated it independently — `started_at` →
   `terminated_at` of 3.77 s for a run that produced nothing.
 
   ## ⚠️ Measured with a stand-in, because this suite may not run the real binary

@@ -7,7 +7,7 @@ defmodule LagrangeWeb.Plugs.LoadScope do
   `Lagrange.Scope` without this plug.
 
   When no tenant can be determined, or the tenant is not `active`, the request
-  is halted with a status and an `x-axonn-scope-error` header naming the
+  is halted with a status and an `x-lagrange-scope-error` header naming the
   reason.
   """
   @moduledoc tier: :internal, facade: "LagrangeWeb.Router"
@@ -29,7 +29,7 @@ defmodule LagrangeWeb.Plugs.LoadScope do
       {:error, reason} ->
         conn
         |> put_status(status_for(reason))
-        |> put_resp_header("x-axonn-scope-error", to_string(reason))
+        |> put_resp_header("x-lagrange-scope-error", to_string(reason))
         |> send_resp(status_for(reason), message_for(reason))
         |> halt()
     end

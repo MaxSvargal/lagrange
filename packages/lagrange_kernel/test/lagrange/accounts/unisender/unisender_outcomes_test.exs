@@ -31,7 +31,7 @@ defmodule Lagrange.Accounts.Unisender.UnisenderOutcomesTest do
 
   defp email do
     Swoosh.Email.new()
-    |> Swoosh.Email.from({"Axonn", "noreply@example.com"})
+    |> Swoosh.Email.from({"Acme", "noreply@example.com"})
     |> Swoosh.Email.to("recipient@example.test")
     |> Swoosh.Email.subject("subject")
     |> Swoosh.Email.html_body("<p>body</p>")

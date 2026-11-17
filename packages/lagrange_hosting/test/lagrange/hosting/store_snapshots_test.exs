@@ -9,7 +9,7 @@ defmodule Lagrange.Hosting.StoreSnapshotsTest do
   nothing about the one thing this change exists for: that the bytes on disk
   put a store back.
 
-  `DataCase` for the reason `Axonn.Hosting.CredentialProbeTest` gives: the
+  `DataCase` for the reason `Acme.Hosting.CredentialProbeTest` gives: the
   ledger rows and `DataStore`'s audit rows go through `Lagrange.Platform.TestRepo`.
   """
   use Lagrange.Platform.DataCase, async: true
@@ -23,7 +23,7 @@ defmodule Lagrange.Hosting.StoreSnapshotsTest do
   alias Lagrange.Hosting.StoreSnapshots
 
   # `CREATE DATABASE` / `CREATE ROLE` live in the cluster, not in this run's
-  # database -- see `Axonn.Hosting.CredentialProbeTest`.
+  # database -- see `Acme.Hosting.CredentialProbeTest`.
   @moduletag :machine_global
   @moduletag shares: [:pg_cluster]
 

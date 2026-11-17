@@ -114,7 +114,7 @@ defmodule Lagrange.Hosting.MechanismRegistryTest do
     @tag subject: "Lagrange.Hosting.Registry/caught-per-module-check-rather-than-first"
     test "is caught by the per-module check rather than at first use" do
       # ⚠️ The per-module tests pass vacuously when nothing is registered, the
-      # default unless `AXONN_SANDBOX_MECHANISMS` names something; this gives
+      # default unless `ACME_SANDBOX_MECHANISMS` names something; this gives
       # the check an incomplete mechanism to fail against.
       defmodule HalfAMechanism do
         @moduledoc false

@@ -178,7 +178,8 @@
     accounts: [
       "packages/lagrange_host/priv/bin/**/*.sh",
       "packages/lagrange_host/priv/ansible/roles/*/tasks/**/*.yml"
-    ]
+    ],
+    account_names: ["axonn", "axonn-ci", "axonn-deploy", "axonn-gw"]
   ],
   ash_codegen: [
     projects: [
@@ -244,7 +245,7 @@
     owner: [
       module: Lagrange.Owner,
       file: "packages/lagrange_resource/lib/lagrange/owner.ex",
-      key: :axonn_owner
+      key: :lagrange_owner
     ],
     stages: [
       runner: Lagrange.Engine.StageRunner,

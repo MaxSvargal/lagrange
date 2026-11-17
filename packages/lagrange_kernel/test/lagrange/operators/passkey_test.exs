@@ -16,7 +16,7 @@ defmodule Lagrange.Operators.PasskeyTest do
   alias Lagrange.Passkeys.Challenges
   alias Lagrange.Test.SoftAuthenticator
 
-  @admin [origin: "https://admin.axonn.test", rp_id: "admin.axonn.test"]
+  @admin [origin: "https://admin.lagrange.test", rp_id: "admin.lagrange.test"]
 
   defp operator do
     {:ok, operator} =

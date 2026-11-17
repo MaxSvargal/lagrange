@@ -14,9 +14,6 @@ scenarios:
   - id: web-shell/FR-416/S3
     test: test/lagrange_web/shell/no_product_name_test.exs
     app: lagrange_web_kit
-  - id: web-shell/FR-416/S4
-    test: test/lagrange_web/shell/no_product_name_test.exs
-    app: lagrange_web_kit
   - id: web-shell/FR-417/S1
     test: test/mix/tasks/lagrange_web_kit_upgrade_test.exs
     app: lagrange_web_kit

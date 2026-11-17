@@ -12,7 +12,7 @@ defmodule Lagrange.Promoted.LetFlowStepsNameThemselves.StepWordsTest do
   alias Lagrange.Engine.Pipeline.Info
 
   defp compile(body) do
-    name = "Axonn.Promoted.LetFlowStepsNameThemselves.Probe#{System.unique_integer([:positive])}"
+    name = "Acme.Promoted.LetFlowStepsNameThemselves.Probe#{System.unique_integer([:positive])}"
 
     [{module, _binary}] =
       Code.compile_string("""

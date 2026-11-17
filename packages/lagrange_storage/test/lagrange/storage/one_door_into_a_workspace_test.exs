@@ -23,7 +23,7 @@ defmodule Lagrange.Storage.OneDoorIntoAWorkspaceTest do
   workspace. It is allowlisted by its exact text, and `the exception still
   names something real` fails if that line moves or is deleted.
 
-  mutant: `File.mkdir_p(path)` in `Axonn.Hosting.Provision.workspace_path/1` -> red, naming the file and line.
+  mutant: `File.mkdir_p(path)` in `Acme.Hosting.Provision.workspace_path/1` -> red, naming the file and line.
   """
   use ExUnit.Case, async: true
   # guards: sandbox requirement: a workspace is a history from the moment it exists
@@ -39,7 +39,7 @@ defmodule Lagrange.Storage.OneDoorIntoAWorkspaceTest do
   @not_a_workspace ["File.mkdir_p!(storage_path)"]
 
   defp source_files do
-    Enum.flat_map(~w(axonn axonn_web), fn app ->
+    Enum.flat_map(~w(acme acme_web), fn app ->
       Path.wildcard(Path.join([@root, "apps", app, "lib", "**", "*.ex"]))
     end) ++ Path.wildcard(Path.join([@root, "packages", "*", "lib", "**", "*.ex"]))
   end

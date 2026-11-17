@@ -181,7 +181,7 @@ defmodule Lagrange.Accounts.InvitationTest do
 
     @tag subject: "Lagrange.Accounts/link-absolute-built-without-phoenix"
     test "the link is absolute and built without a Phoenix endpoint", ctx do
-      # `:axonn` has no endpoint and must never depend on `:axonn_web` to get
+      # `:acme` has no endpoint and must never depend on `:acme_web` to get
       # one (`Lagrange.Accounts.IdentityUrl`). Asserting the configured base
       # appears is what would catch a later "improvement" to `url(~p"…")`.
       settle_emails()

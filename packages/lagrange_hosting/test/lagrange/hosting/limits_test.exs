@@ -82,7 +82,7 @@ defmodule Lagrange.Hosting.LimitsTest do
              any one of these being nil, which is what production did on every
              build. A mechanism that tolerates nil -- Docker -- is not evidence
              that the value arrived. The module is named in the moduledoc rather
-             than here on purpose: `Axonn.LibraryBoundaryTest` strips doc
+             than here on purpose: `Acme.LibraryBoundaryTest` strips doc
              heredocs and reads every other one, and a private library module
              named in an assertion string is a reference by its rules.
              """

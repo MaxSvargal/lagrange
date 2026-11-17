@@ -9,8 +9,8 @@ defmodule Gatehouse.SourceRules.Shell do
   The scripts each rule covers are the project's, under `shell:` in
   `.gatehouse.exs`: `operator:` for the scripts the bash 3.2 rule covers and
   `scripts:` for others; the first two rules cover both. `accounts:` lists the
-  scripts and Ansible task files the two account rules cover. An unset list
-  covers nothing.
+  scripts and Ansible task files the two account rules cover. `account_names:`
+  lists the names the literal rule refuses. An unset list covers nothing.
   """
   @moduledoc tier: :public
 
@@ -25,7 +25,6 @@ defmodule Gatehouse.SourceRules.Shell do
   @bash4 ~r/(?:declare\s+-[a-zA-Z]*A|local\s+-[a-zA-Z]*A|\bmapfile\b|\breadarray\b|\$\{[A-Za-z_][A-Za-z0-9_]*(?:\[[^\]]*\])?(?:,,?|\^\^?)\})/
 
   @raw_switch ~r/(?:\bsetpriv\b[^\n]*--reuid(?:=|\s+)(?!\d)|\bsudo\b(?:\s+-[A-Za-z-]+)*?\s+(?:-[A-Za-z]*u\b|--user\b)|\brunuser\b(?:\s+-[A-Za-z-]+)*?\s+-u\s+(?!postgres\b|nobody\b))/
-  @account_literal ~r/^\s*(?:(?:export|readonly|local)\s+)?[A-Za-z_]*(?:USER|ACCOUNT)=\S*\baxonn(?:-ci|-deploy|-gw)?\b|^\s*-?\s*(?:become_user|user|owner|group)\s*:\s*["']?axonn(?:-ci|-deploy|-gw)?["']?\s*$/
 
   @impl true
   def rules do
@@ -54,12 +53,7 @@ defmodule Gatehouse.SourceRules.Shell do
         code_lines(&Regex.match?(@raw_switch, &1)),
         "switch accounts through `lagrange-as`, not `setpriv`, `sudo -u` or `runuser -u`"
       ),
-      configured(
-        "account_name_literal",
-        [:accounts],
-        code_lines(&Regex.match?(@account_literal, &1)),
-        "an account name is read from `accounts.env` or `axonn_accounts`, not written out"
-      )
+      rule("account_name_literal", &account_literal/1)
     ]
   end
 
@@ -69,6 +63,31 @@ defmodule Gatehouse.SourceRules.Shell do
       globs = Enum.flat_map(keys, &Keyword.get(section, &1, []))
       forbids(name, globs, matcher, message).check.(root)
     end)
+  end
+
+  defp account_literal(root) do
+    section = Gatehouse.Config.section(:shell, root)
+
+    case Keyword.get(section, :account_names, []) do
+      [] ->
+        []
+
+      names ->
+        name = "(?:" <> Enum.map_join(names, "|", &Regex.escape/1) <> ")"
+
+        literal =
+          Regex.compile!(
+            "^\\s*(?:(?:export|readonly|local)\\s+)?[A-Za-z_]*(?:USER|ACCOUNT)=\\S*\\b#{name}\\b" <>
+              "|^\\s*-?\\s*(?:become_user|user|owner|group)\\s*:\\s*[\"']?#{name}[\"']?\\s*$"
+          )
+
+        forbids(
+          "account_name_literal",
+          Keyword.get(section, :accounts, []),
+          code_lines(&Regex.match?(literal, &1)),
+          "an account name is read from `accounts.env` or the inventory's account map, not written out"
+        ).check.(root)
+    end
   end
 
   defp early_grep(source) do

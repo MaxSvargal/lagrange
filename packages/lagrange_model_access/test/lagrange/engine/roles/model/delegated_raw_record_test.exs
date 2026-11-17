@@ -5,7 +5,7 @@ defmodule Lagrange.Engine.Roles.Model.Delegated.RawRecordTest do
 
   ## ⚠️ Driven through the real port, against a child that is not the agent CLI
 
-  Same seam as `Axonn.Engine.Roles.Model.Delegated.CliTest`: the binary is a
+  Same seam as `Acme.Engine.Roles.Model.Delegated.CliTest`: the binary is a
   shell script, and everything above it -- the storage path this file is
   written under, the line framing, the redaction and the sink itself -- is the
   shipping code. That matters more here than anywhere else in this change,

@@ -17,7 +17,7 @@ defmodule LagrangeHost.HostProductsTest do
   """
 
   defp product(root, products) do
-    write(root, "ops/host.exs", inspect(%{release: "axonn"}))
+    write(root, "ops/host.exs", inspect(%{release: "acme"}))
 
     write(
       root,
@@ -75,8 +75,8 @@ defmodule LagrangeHost.HostProductsTest do
     defp render(dir, src, roles) do
       dest = Path.join(dir, Path.basename(src, ".j2"))
       defaults = for role <- roles, do: "@" <> Path.join(@roles, "#{role}/defaults/main.yml")
-      accounts = ~s({"lagrange_accounts": {"serve": {"name": "axonn"}}})
-      vars = defaults ++ [@table, accounts, "lagrange_release_name=axonn", "lagrange_uid=1001"]
+      accounts = ~s({"lagrange_accounts": {"serve": {"name": "acme"}}})
+      vars = defaults ++ [@table, accounts, "lagrange_release_name=acme", "lagrange_uid=1001"]
 
       {out, status} =
         System.cmd(LagrangeHost.priv() <> "/bin/render.sh", [Path.join(@roles, src), dest | vars],
@@ -93,27 +93,27 @@ defmodule LagrangeHost.HostProductsTest do
       assert render(dir, "platform/templates/product-ready.service.j2", ~w(platform)) == """
              # Managed by Ansible (role platform).
              [Unit]
-             Description=axonn platform: wait for a slot's on-demand-TLS ask endpoint
-             After=axonn@a.service axonn@b.service
+             Description=acme platform: wait for a slot's on-demand-TLS ask endpoint
+             After=acme@a.service acme@b.service
 
              [Service]
              Type=oneshot
              RemainAfterExit=yes
-             ExecStart=/usr/local/sbin/axonn-wait-ready
+             ExecStart=/usr/local/sbin/acme-wait-ready
 
              [Install]
              WantedBy=multi-user.target
              """
 
       assert render(dir, "firewall/templates/nftables.conf.j2", ~w(firewall)) =~
-               ~s(\t\toif lo tcp dport { 4369, 4370, 4470 } meta skuid != "axonn" drop\n\t}\n}\n)
+               ~s(\t\toif lo tcp dport { 4369, 4370, 4470 } meta skuid != "acme" drop\n\t}\n}\n)
 
       assert render(dir, "backups/templates/product-files-snapshot.j2", ~w(backups)) == """
              #!/bin/sh
              # Managed by Ansible (role backups).
              set -eu
-             /usr/local/sbin/axonn-restic-unlock files-snapshot
-             exec restic --retry-lock 6h backup --one-file-system /var/lib/axonn/tenants
+             /usr/local/sbin/acme-restic-unlock files-snapshot
+             exec restic --retry-lock 6h backup --one-file-system /var/lib/acme/tenants
              """
     end
   end
@@ -125,7 +125,7 @@ defmodule LagrangeHost.HostProductsTest do
     test "two products on one index are refused before anything runs", %{tmp_dir: root} do
       product(root, """
       lagrange_tenants:
-        - {name: axonn, index: 1}
+        - {name: acme, index: 1}
         - {name: reelsberry, index: 1}
       """)
 
@@ -143,7 +143,7 @@ defmodule LagrangeHost.HostProductsTest do
           File.cd!(root, fn -> Mix.Tasks.Host.Converge.run([], runner: runner) end)
         end
 
-      assert error.message =~ "axonn and reelsberry both set index 1"
+      assert error.message =~ "acme and reelsberry both set index 1"
       refute_received {:ran, _, _}
     end
 
@@ -154,7 +154,7 @@ defmodule LagrangeHost.HostProductsTest do
       config =
         product(root, """
         lagrange_tenants:
-          - {name: axonn, index: 0}
+          - {name: acme, index: 0}
           - {name: reelsberry, index: 1}
         """)
 
@@ -201,7 +201,7 @@ defmodule LagrangeHost.HostProductsTest do
       File.chmod!(Path.join(dir, "bin/flock"), 0o755)
 
       paths =
-        for product <- ~w(axonn reelsberry) do
+        for product <- ~w(acme reelsberry) do
           {out, 0} =
             System.cmd("bash", ["-c", ". #{@lock}; echo $DEPLOY_LOCK"],
               env: [{"LAGRANGE_PRODUCT", product}]
@@ -210,22 +210,22 @@ defmodule LagrangeHost.HostProductsTest do
           String.trim(out)
         end
 
-      assert paths == ["/run/axonn/deploy.lock", "/run/reelsberry/deploy.lock"]
+      assert paths == ["/run/acme/deploy.lock", "/run/reelsberry/deploy.lock"]
 
-      axonn = hold(dir, "axonn", "aaa111")
-      assert_receive {^axonn, {:data, "held\n"}}, 10_000
+      acme = hold(dir, "acme", "aaa111")
+      assert_receive {^acme, {:data, "held\n"}}, 10_000
       reelsberry = hold(dir, "reelsberry", "bbb222")
       assert_receive {^reelsberry, {:data, "held\n"}}, 10_000
 
       {out, 1} =
         System.cmd("bash", ["-c", script("ccc333", "echo ran")],
-          env: lock_env(dir, "axonn"),
+          env: lock_env(dir, "acme"),
           stderr_to_stdout: true
         )
 
       assert out =~ "another deploy is running: aaa111"
 
-      for port <- [axonn, reelsberry] do
+      for port <- [acme, reelsberry] do
         Port.command(port, "go\n")
         assert_receive {^port, {:exit_status, 0}}, 10_000
       end

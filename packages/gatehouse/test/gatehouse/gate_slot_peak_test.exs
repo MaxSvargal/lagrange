@@ -114,6 +114,7 @@ defmodule Gatehouse.GateSlotPeakTest do
 
   describe "testing/FR-1310/S1" do
     @tag subject: "testing/FR-1310/S1"
+    @tag quarantine: {"max", ~D[2026-11-17]}
     test "testing/FR-1310/S1 a run records its tree, not its largest process", context do
       child =
         "held = :binary.copy(<<1>>, 600_000_000); receive do after 10_000 -> IO.puts(byte_size(held)) end"

@@ -35,7 +35,7 @@ defmodule Lagrange.Engine.VocabularyTest do
     assert {:error, _} = Ash.Type.cast_input(Role, "ok", [])
 
     for type <- @vocabularies,
-        input <- ["not_a_real_value_at_all", :axonn, 42, %{}, [], {:ok, :say}] do
+        input <- ["not_a_real_value_at_all", :acme, 42, %{}, [], {:ok, :say}] do
       assert {:error, _} = Ash.Type.cast_input(type, input, []),
              "#{inspect(input)} cast to a #{inspect(type)}"
     end

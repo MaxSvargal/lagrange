@@ -2,7 +2,7 @@ defmodule Lagrange.Hosting.ProvisionPlanTest do
   @moduledoc """
   The provision saga's refusals that create no Postgres cluster object
   (`FR-011`, `FR-025`): an unknown stack, and how a refusal is classified.
-  `Axonn.Hosting.ProvisionTest` applies the saga against the cluster.
+  `Acme.Hosting.ProvisionTest` applies the saga against the cluster.
   """
   use Lagrange.Platform.DataCase, async: true
   # guards: unstated -- a refused provision leaves no registry row

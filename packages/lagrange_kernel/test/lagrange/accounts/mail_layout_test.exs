@@ -15,7 +15,7 @@ defmodule Lagrange.Accounts.MailLayoutTest do
   alias Swoosh.Email
 
   defp framed(locale) do
-    Email.new(to: "person@example.test", from: {"Axonn", "mail@example.test"}, subject: "Title")
+    Email.new(to: "person@example.test", from: {"Acme", "mail@example.test"}, subject: "Title")
     |> MailLayout.put(
       locale,
       "Title <b>",
@@ -54,7 +54,7 @@ defmodule Lagrange.Accounts.MailLayoutTest do
   @tag subject: "Lagrange.Accounts.MailLayout/unmarked-mail-is-in-the-default-language"
   test "an unmarked mail is in the default language and sends none" do
     email =
-      Email.new(to: "person@example.test", from: {"Axonn", "mail@example.test"}, subject: "Hi")
+      Email.new(to: "person@example.test", from: {"Acme", "mail@example.test"}, subject: "Hi")
 
     assert MailLayout.language(email) == :en
     refute Map.has_key?(UnisenderGo.message(email), "global_language")

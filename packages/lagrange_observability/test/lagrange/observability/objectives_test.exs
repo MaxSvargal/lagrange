@@ -14,10 +14,10 @@ defmodule Lagrange.Observability.ObjectivesTest do
 
   setup do
     tag = System.unique_integer([:positive])
-    target = "axonn.test.objective#{tag}"
+    target = "acme.test.objective#{tag}"
 
     rule = %AlertRule{
-      name: "axonn.slo.test.objective#{tag}.latency.p95",
+      name: "acme.slo.test.objective#{tag}.latency.p95",
       target: target,
       metric: target <> ".duration",
       objective: {:p95, 100},

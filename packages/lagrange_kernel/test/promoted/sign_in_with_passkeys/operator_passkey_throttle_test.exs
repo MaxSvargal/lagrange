@@ -9,7 +9,7 @@ defmodule Lagrange.Promoted.SignInWithPasskeys.OperatorPasskeyThrottleTest do
   # Sync: app_env -- flips the node-global operator password flag.
   use Lagrange.Platform.DataCase, async: false
 
-  @moduletag app: :axonn
+  @moduletag app: :acme
 
   alias Lagrange.Platform.TestSupport.Passkeys
   alias Lagrange.Platform.TestSupport.PasskeyOperators, as: Operators

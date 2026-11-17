@@ -37,7 +37,7 @@ defmodule Lagrange.Storage.FilesystemTest do
   describe "run_path/1 with a configured root" do
     setup do
       LagrangeTestKit.Config.with_config(:lagrange_storage, %{
-        Filesystem => [root: "/srv/axonn/tenants"]
+        Filesystem => [root: "/srv/acme/tenants"]
       })
 
       :ok
@@ -50,7 +50,7 @@ defmodule Lagrange.Storage.FilesystemTest do
       assert {:ok, path} = Filesystem.run_path(attribution)
 
       assert path ==
-               Path.join(["/srv/axonn/tenants", attribution.tenant_ref, attribution.run_ref])
+               Path.join(["/srv/acme/tenants", attribution.tenant_ref, attribution.run_ref])
     end
 
     @tag subject: "Lagrange.Storage.Filesystem/two-runs-one-tenant-share"
@@ -121,7 +121,7 @@ defmodule Lagrange.Storage.FilesystemTest do
   describe "workspace_path/1" do
     setup do
       LagrangeTestKit.Config.with_config(:lagrange_storage, %{
-        Filesystem => [root: "/srv/axonn/tenants"]
+        Filesystem => [root: "/srv/acme/tenants"]
       })
 
       :ok
@@ -135,7 +135,7 @@ defmodule Lagrange.Storage.FilesystemTest do
 
       assert path ==
                Path.join([
-                 "/srv/axonn/tenants",
+                 "/srv/acme/tenants",
                  attribution.tenant_ref,
                  "workspaces",
                  attribution.environment_ref

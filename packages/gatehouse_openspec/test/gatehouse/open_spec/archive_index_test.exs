@@ -21,7 +21,7 @@ defmodule Gatehouse.OpenSpec.ArchiveIndexTest do
 
   defp archive(root, name, capability, added, modified \\ []) do
     dir = "openspec/changes/archive/#{name}"
-    put(root, "#{dir}/.openspec.yaml", "schema: axonn\nlevel: process\n")
+    put(root, "#{dir}/.openspec.yaml", "schema: acme\nlevel: process\n")
     put(root, "#{dir}/proposal.md", "## Why\n\nHosts need\nroutes. More text.\n\n## What\n")
 
     put(root, "#{dir}/specs/#{capability}/spec.md", """

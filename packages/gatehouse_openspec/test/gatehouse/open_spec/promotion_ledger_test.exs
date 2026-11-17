@@ -22,10 +22,10 @@ defmodule Gatehouse.OpenSpec.PromotionLedgerTest do
     scenarios:
       - id: fixture-testing/FR-900/S1
         test: contract/a_test.exs
-        app: axonn
+        app: acme
     """)
 
-    write(root, "apps/axonn/test/live_test.exs", "")
+    write(root, "apps/acme/test/live_test.exs", "")
     %{root: root}
   end
 
@@ -51,7 +51,7 @@ defmodule Gatehouse.OpenSpec.PromotionLedgerTest do
 
   @tag scenario: "testing/FR-080/S1"
   test "a declared test with a resolving row passes", %{root: root} do
-    ledger(root, [[@change, "contract/a_test.exs", "apps/axonn/test/live_test.exs"]])
+    ledger(root, [[@change, "contract/a_test.exs", "apps/acme/test/live_test.exs"]])
 
     assert ArchivedScenarios.findings(root) == []
   end
@@ -73,9 +73,9 @@ defmodule Gatehouse.OpenSpec.PromotionLedgerTest do
 
   @tag scenario: "testing/FR-080/S3"
   test "a row naming a missing live test fails, naming the path", %{root: root} do
-    ledger(root, [[@change, "contract/a_test.exs", "apps/axonn/test/gone_test.exs"]])
+    ledger(root, [[@change, "contract/a_test.exs", "apps/acme/test/gone_test.exs"]])
 
-    assert failure(root) =~ "apps/axonn/test/gone_test.exs"
+    assert failure(root) =~ "apps/acme/test/gone_test.exs"
   end
 
   @tag scenario: "testing/FR-080/S3"
@@ -92,7 +92,7 @@ defmodule Gatehouse.OpenSpec.PromotionLedgerTest do
 
   @tag scenario: "testing/FR-080/S4"
   test "any file left in an archived contract directory fails, named", %{root: root} do
-    ledger(root, [[@change, "contract/a_test.exs", "apps/axonn/test/live_test.exs"]])
+    ledger(root, [[@change, "contract/a_test.exs", "apps/acme/test/live_test.exs"]])
     write(root, "openspec/changes/archive/#{@change}/contract/support/world.exs", "")
 
     assert failure(root) =~ "openspec/changes/archive/#{@change}/contract/support/world.exs"
@@ -101,8 +101,8 @@ defmodule Gatehouse.OpenSpec.PromotionLedgerTest do
   @tag scenario: "testing/FR-080/S5"
   test "a row for an archived change that does not exist fails, named", %{root: root} do
     ledger(root, [
-      [@change, "contract/a_test.exs", "apps/axonn/test/live_test.exs"],
-      ["2026-01-02-never", "contract/b_test.exs", "apps/axonn/test/live_test.exs"]
+      [@change, "contract/a_test.exs", "apps/acme/test/live_test.exs"],
+      ["2026-01-02-never", "contract/b_test.exs", "apps/acme/test/live_test.exs"]
     ])
 
     assert failure(root) =~ "2026-01-02-never"
@@ -111,8 +111,8 @@ defmodule Gatehouse.OpenSpec.PromotionLedgerTest do
   @tag scenario: "testing/FR-080/S6"
   test "two rows with one key fail, naming the key", %{root: root} do
     ledger(root, [
-      [@change, "contract/a_test.exs", "apps/axonn/test/live_test.exs"],
-      [@change, "contract/a_test.exs", "apps/axonn/test/live_test.exs"]
+      [@change, "contract/a_test.exs", "apps/acme/test/live_test.exs"],
+      [@change, "contract/a_test.exs", "apps/acme/test/live_test.exs"]
     ])
 
     message = failure(root)

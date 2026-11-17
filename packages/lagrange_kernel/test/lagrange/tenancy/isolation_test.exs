@@ -110,7 +110,7 @@ defmodule Lagrange.Tenancy.IsolationTest do
   end
 
   describe "scope construction is the only entry point (FR-004)" do
-    @tag subject: "Lagrange.Tenancy/axonn-scope-exposes-ambient-accessor"
+    @tag subject: "Lagrange.Tenancy/acme-scope-exposes-ambient-accessor"
     test "Lagrange.Scope exposes no ambient accessor" do
       exported = Lagrange.Scope.__info__(:functions) |> Keyword.keys() |> Enum.uniq()
 

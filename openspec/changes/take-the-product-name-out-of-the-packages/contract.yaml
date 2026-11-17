@@ -1,0 +1,28 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1359/S1
+    test: test/gates/old_names_test.exs
+    app: ops
+  - id: testing/FR-1359/S2
+    test: test/gates/old_names_test.exs
+    app: ops
+  - id: platform/FR-274/S1
+    test: test/lagrange/tenancy/owner_meta_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-274/S2
+    test: test/lagrange/platform_drain_topic_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-274/S3
+    test: test/fold_prefix_test.exs
+    app: lagrange_canvas
+  - id: platform/FR-274/S4
+    test: test/egress_proxy_test.exs
+    app: lagrange_browser
+  - id: platform/FR-274/S5
+    test: test/lagrange/hosting/routing/upstream_failed_header_test.exs
+    app: lagrange_hosting

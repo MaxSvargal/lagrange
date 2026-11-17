@@ -26,15 +26,15 @@ defmodule Lagrange.Promoted.MoveReleaseAndOperatorTasksToThePlatform.BootListTes
         ],
         do: assert(supervisor in modules)
 
-    assert [] == Enum.filter(modules, &axonn?/1)
-    assert [] == Enum.filter(Process.registered(), &axonn?/1)
+    assert [] == Enum.filter(modules, &acme?/1)
+    assert [] == Enum.filter(Process.registered(), &acme?/1)
   end
 
   defp module(%{start: {module, _fun, _args}}), do: module
   defp module({module, _arg}), do: module
   defp module(module) when is_atom(module), do: module
 
-  defp axonn?(name), do: match?(["Axonn" | _], split(name))
+  defp acme?(name), do: match?(["Acme" | _], split(name))
 
   defp split(name) do
     Module.split(name)

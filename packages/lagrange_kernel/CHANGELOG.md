@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Oban job meta carries the test owner as `lagrange_owner`, and the platform drain broadcasts and listens on `lagrange:drain`; both still read the old `axonn_owner` and `axonn:drain` until 2026-12-31 (`platform/FR-274`). The kernel's test repo defaults its database to `lagrange_kernel_test`.
+
 - A product declares the languages it speaks besides English: `locales do locale :zh, name: "中文", english: "Chinese" end` (`platform/FR-035`). `Lagrange.Accounts.Locale` is `[:en | declared]` at run time, its `label/1` is the declared `name`, and a stored language the product no longer declares reads as English and is logged once (`accounts/FR-010`). The kernel's `language` Gettext domain is gone. The upgrade writes the section into a product whose `priv/gettext` has a `ru` or `zh` directory, each language's own name read from the kernel's `locales` catalogue, and names any other language it finds for the product to declare itself.
 ### Breaking
 

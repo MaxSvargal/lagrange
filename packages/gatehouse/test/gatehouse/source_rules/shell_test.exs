@@ -14,7 +14,8 @@ defmodule Gatehouse.SourceRules.ShellTest do
         "ops/{host,deploy}/**/*.sh",
         "packages/lagrange_host/priv/bin/*.sh",
         "ops/ansible/roles/*/tasks/**/*.yml"
-      ]
+      ],
+      account_names: ["acme", "acme-ci", "acme-deploy", "acme-gw"]
     ]
   ]
   """
@@ -33,24 +34,24 @@ defmodule Gatehouse.SourceRules.ShellTest do
     @tag subject: ["Gatehouse.SourceRules.Shell/account-name-literal", "deployment/FR-075/S2"]
     test "an assigned account name is named, a map read and a logger tag are not", %{tmp_dir: dir} do
       put(dir, ".gatehouse.exs", @config)
-      put(dir, "ops/host/a.sh", "BUILD_USER=axonn-ci\n")
-      put(dir, "ops/host/b.sh", "PROBE_ACCOUNT=\"${PROBE_ACCOUNT:-axonn}\"\n")
+      put(dir, "ops/host/a.sh", "BUILD_USER=acme-ci\n")
+      put(dir, "ops/host/b.sh", "PROBE_ACCOUNT=\"${PROBE_ACCOUNT:-acme}\"\n")
 
       put(
         dir,
         "ops/host/c.sh",
-        "BUILD_USER=\"$AXONN_BUILD_USER\"\nlogger -t axonn-deploy x\nACCOUNTS_ENV=/etc/axonn/accounts.env\n"
+        "BUILD_USER=\"$ACME_BUILD_USER\"\nlogger -t acme-deploy x\nACCOUNTS_ENV=/etc/acme/accounts.env\n"
       )
 
-      put(dir, "ops/deploy/release.sh", "export DEPLOY_USER=axonn-deploy\n")
+      put(dir, "ops/deploy/release.sh", "export DEPLOY_USER=acme-deploy\n")
 
       put(
         dir,
         "ops/ansible/roles/r/tasks/main.yml",
-        "    owner: axonn-gw\n    group: \"{{ x }}\"\n"
+        "    owner: acme-gw\n    group: \"{{ x }}\"\n"
       )
 
-      put(dir, "ops/other/d.sh", "BUILD_USER=axonn-ci\n")
+      put(dir, "ops/other/d.sh", "BUILD_USER=acme-ci\n")
 
       assert findings(dir, "account_name_literal") == [
                "ops/ansible/roles/r/tasks/main.yml",
@@ -58,6 +59,22 @@ defmodule Gatehouse.SourceRules.ShellTest do
                "ops/host/a.sh",
                "ops/host/b.sh"
              ]
+    end
+
+    test "a project that names no accounts refuses no literal", %{tmp_dir: dir} do
+      put(
+        dir,
+        ".gatehouse.exs",
+        String.replace(
+          @config,
+          ~s(account_names: ["acme", "acme-ci", "acme-deploy", "acme-gw"]),
+          "account_names: []"
+        )
+      )
+
+      put(dir, "ops/host/a.sh", "BUILD_USER=acme-ci\n")
+
+      assert findings(dir, "account_name_literal") == []
     end
   end
 
@@ -68,7 +85,7 @@ defmodule Gatehouse.SourceRules.ShellTest do
       put(dir, ".gatehouse.exs", @config)
       put(dir, "ops/host/a.sh", "setpriv --reuid=\"$BUILD_USER\" --regid=x cmd\n")
       put(dir, "ops/host/b.sh", "sudo -n -u build -H git status\n")
-      put(dir, "ops/deploy/release.sh", "runuser -u axonn -- cmd\n")
+      put(dir, "ops/deploy/release.sh", "runuser -u acme -- cmd\n")
       put(dir, "packages/lagrange_host/priv/bin/c.sh", "runuser -u alerts -- cmd\n")
       put(dir, "ops/ansible/roles/r/tasks/main.yml", "  command: runuser -u {{ acct }} -- id\n")
 
@@ -83,7 +100,7 @@ defmodule Gatehouse.SourceRules.ShellTest do
       put(
         dir,
         "ops/host/ok3.sh",
-        "# setpriv --reuid=axonn\n/usr/local/bin/axonn-as -n axonn cmd\n"
+        "# setpriv --reuid=acme\n/usr/local/bin/acme-as -n acme cmd\n"
       )
 
       assert findings(dir, "raw_account_switch") == [

@@ -68,7 +68,7 @@ defmodule Lagrange.Accounts.PlacementTest do
   end
 
   describe "no identity resource is tenant-scoped" do
-    @tag subject: "Lagrange.Accounts/resource-under-axonn-accounts-declares"
+    @tag subject: "Lagrange.Accounts/resource-under-acme-accounts-declares"
     test "every resource under Lagrange.Accounts declares no multitenancy strategy" do
       offenders =
         for resource <- accounts_resources(),
@@ -102,7 +102,7 @@ defmodule Lagrange.Accounts.PlacementTest do
              """
     end
 
-    @tag subject: "Lagrange.Accounts/resource-under-axonn-accounts-stores"
+    @tag subject: "Lagrange.Accounts/resource-under-acme-accounts-stores"
     test "every resource under Lagrange.Accounts stores its table in the public schema" do
       offenders =
         for resource <- accounts_resources(),

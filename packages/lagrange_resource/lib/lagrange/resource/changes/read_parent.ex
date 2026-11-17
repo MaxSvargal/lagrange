@@ -1,14 +1,14 @@
 defmodule Lagrange.Resource.Changes.ReadParent do
   @moduledoc """
   Reads a create's parent row once and keeps it on the changeset's context
-  under `:axonn_parent`, as `%{{parent_resource, parent_id} => row_or_nil}`
+  under `:lagrange_parent`, as `%{{parent_resource, parent_id} => row_or_nil}`
   (`tenancy/FR-017`).
 
   Added by `Lagrange.Resource.Transformers.TenantFromParent` at the head of
   every create action of a resource that declares `from` in
   `tenant_content`. `Lagrange.Scope.Checks.parent/3` is how a check reads it.
 
-  ⚠️ Load-bearing: it always replaces whatever `:axonn_parent` the caller's
+  ⚠️ Load-bearing: it always replaces whatever `:lagrange_parent` the caller's
   context held, and removes it when the foreign key is unset, so a caller
   cannot name a parent's owner.
 
@@ -49,7 +49,7 @@ defmodule Lagrange.Resource.Changes.ReadParent do
   @spec keep(Ash.Changeset.t(), Ash.Resource.t(), term(), Ash.Resource.Record.t() | nil) ::
           Ash.Changeset.t()
   def keep(changeset, resource, id, row) do
-    %{changeset | context: Map.put(changeset.context, :axonn_parent, %{{resource, id} => row})}
+    %{changeset | context: Map.put(changeset.context, :lagrange_parent, %{{resource, id} => row})}
   end
 
   @impl true
@@ -78,7 +78,7 @@ defmodule Lagrange.Resource.Changes.ReadParent do
     do: keep(changeset, relationship.destination, parent_id, Map.get(rows, parent_id))
 
   defp put(changeset, _relationship, _parent_id, _unread),
-    do: %{changeset | context: Map.delete(changeset.context, :axonn_parent)}
+    do: %{changeset | context: Map.delete(changeset.context, :lagrange_parent)}
 
   defp read(_relationship, []), do: {:ok, %{}}
 

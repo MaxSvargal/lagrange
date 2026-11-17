@@ -3,29 +3,23 @@
 ### Requirement: `web-shell/FR-416` — the kit ships no Axonn name or word
 
 No file under `packages/lagrange_web_kit/lib` SHALL name `axonn`, outside
-the allowlisted persisted reads: the old known-device cookie, the old
-serving path and the stored narration tool name. The kit's browser events
-SHALL be named `lagrange:<name>` and its response headers
-`x-lagrange-<name>`. The kit's catalogues SHALL hold no msgid that Axonn
-took. A narration call SHALL be offered under the product's name, and a
-stored call under the old name SHALL still read as narration.
+the allowlisted persisted reads: the old known-device cookie and the old
+serving path. The kit's browser events SHALL be named `lagrange:<name>`
+and its response headers `x-lagrange-<name>`. The kit's catalogues SHALL hold no msgid that Axonn
+took.
 
 #### Scenario: the old-names rule finds nothing in the kit {#web-shell/FR-416/S1}
 - **WHEN** the `old_names` rule of `source_rules` reads `packages/lagrange_web_kit`
 - **THEN** it reports no finding
-- **AND** the allowlist's rows for the kit cover only the cookie, the serving path and the narration tool name
+- **AND** the allowlist's rows for the kit cover only the cookie and the serving path
 
-#### Scenario: the kit's events and headers carry its name {#web-shell/FR-416/S2}
-- **WHEN** a kit dialog opens on mount, and an organization binding is refused
-- **THEN** the dialog dispatches `lagrange:show-modal`, and the refusal carries `x-lagrange-binding-error`
+#### Scenario: the kit's headers carry its name {#web-shell/FR-416/S2}
+- **WHEN** an organization binding is refused
+- **THEN** the refusal carries `x-lagrange-binding-error`
 
 #### Scenario: the moved words are gone from the catalogues {#web-shell/FR-416/S3}
 - **WHEN** the kit's catalogues are extracted
 - **THEN** none holds "Planning the designs", "Check that the app builds" or "Build the app"
-
-#### Scenario: a stored narration under the old name still reads as narration {#web-shell/FR-416/S4}
-- **WHEN** the configured product is named `Fixture`, and the transcript draws a stored `mcp__axonn__say` call and a new `mcp__fixture__say` call
-- **THEN** both are drawn as the sentences they said, not as tool rows
 
 ### Requirement: `web-shell/FR-417` — the upgrade moves a product onto the kit's event and header names
 

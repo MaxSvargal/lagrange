@@ -346,7 +346,7 @@ defmodule Lagrange.ModelAccess.CredentialLeakTest do
     # test compiling would turn a private implementation detail into a
     # compatibility promise for test convenience.
     #
-    # What stays here is the half that is tenant-shaped and therefore Axonn's,
+    # What stays here is the half that is tenant-shaped and therefore Acme's,
     # per `012`'s split of mechanism from tenancy.
 
     @tag subject: "Lagrange.ModelAccess.Consumption/delegated-cli-env-carries-deliberately"
