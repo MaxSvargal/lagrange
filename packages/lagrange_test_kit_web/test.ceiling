@@ -1,0 +1,2 @@
+# packages/lagrange_test_kit_web's test-hygiene rows (testing/FR-053).
+hygiene_sync_no_reason 1 # change: make-tests-fast-by-construction
