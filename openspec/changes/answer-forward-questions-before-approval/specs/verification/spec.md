@@ -33,7 +33,7 @@ For each change created on or after this requirement's archive date, `mix opensp
 
 ### Requirement: `verification/FR-1304` - a design answers the forward review
 
-The required headings of a schema SHALL be the `###` headings under `## Forward review` in its `templates/design.md` whose prompt comment does not begin `Optional`. For each change created on or after this requirement's archive date, `mix openspec.check` SHALL fail a `design.md` that lacks a required heading of the change's schema under `## Forward review`, or holds one whose body, HTML comments removed, is empty or is `n/a:` with no reason after it, naming the change and each heading. A change with tasks and no `design.md` SHALL fail the same way, and a change whose schema's template has no `## Forward review` SHALL pass. The check SHALL judge only that each heading is present and answered, never what an answer says.
+The required headings of a schema SHALL be the `###` headings under `## Forward review` in its `templates/design.md` whose prompt comment does not begin `Optional`. For each change created on or after this requirement's archive date, `mix openspec.check` SHALL fail a `design.md` that lacks a required heading of the change's schema under `## Forward review`, or holds one whose body, HTML comments removed, is empty or is `n/a:` with no reason after it, naming the change and each heading. A change with tasks and no `design.md` SHALL fail the same way, and a change whose schema's template has no `## Forward review` SHALL pass. The `Options` heading's body SHALL begin `One-way door:` or `Two-way door:` followed by a reason, else it fails the same way. The check SHALL judge only that each heading is present and answered, never what an answer says.
 
 #### Scenario: a missing heading fails {#verification/FR-1304/S1}
 - **GIVEN** a new change whose design's Forward review holds every required heading but `Recursion and re-entry`
@@ -54,6 +54,11 @@ The required headings of a schema SHALL be the `###` headings under `## Forward 
 - **GIVEN** a new change whose design answers every required heading and has no `Grounding` heading
 - **WHEN** `mix openspec.check` runs
 - **THEN** it reports nothing for that change
+
+#### Scenario: the Options heading opens with its door {#verification/FR-1304/S5}
+- **GIVEN** two new changes, every other required heading answered, whose `Options` bodies are `Two-way door: one template line, reverted by one commit` and `We weighed three options`
+- **WHEN** `mix openspec.check` runs
+- **THEN** it fails for the second change only, naming `Options`
 
 ### Requirement: `verification/FR-1305` - a change's citations are checked at commit
 

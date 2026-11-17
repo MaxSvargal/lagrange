@@ -39,7 +39,7 @@ is never resolved.
 ## What Changes
 
 - **A `## Forward review` section in the design template.** The lagrange
-  schema's `design.md` template gains fixed `###` headings: Related changes,
+  schema's `design.md` template gains fixed `###` headings: Related changes, Options (opening `One-way door:` or `Two-way door:`),
   Load and time budget, Complexity, Resource bounds, Recursion and re-entry,
   Failure and degraded mode, Security and tenancy, Public interface,
   Observability, Second and third step, and an optional Grounding.

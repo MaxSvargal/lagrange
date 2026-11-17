@@ -22,6 +22,9 @@ scenarios:
   - id: verification/FR-1304/S4
     test: test/gatehouse/open_spec/forward_review_test.exs
     app: gatehouse_openspec
+  - id: verification/FR-1304/S5
+    test: test/gatehouse/open_spec/forward_review_test.exs
+    app: gatehouse_openspec
   - id: verification/FR-1305/S1
     test: test/proposal_checks_step_test.exs
     app: ops

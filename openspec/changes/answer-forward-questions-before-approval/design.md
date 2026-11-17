@@ -40,9 +40,21 @@ ranking better than term overlap.
   one place, and a product on its own schema is untouched until its
   template adds the section. *Alternative:* a list in the check module.
   Rejected: a second copy drifts from the template.
+  The `### Options` heading comes first after Related changes. Its prompt:
+  open with `One-way door: <what is hard to undo>` (a public interface,
+  stored data or schema, host topology, a security boundary, a hot loop) or
+  `Two-way door: <why it is cheap to undo>`. A two-way door stops at that
+  line. A one-way door writes its criteria in order, then 2 or 3 options
+  from different angles, one of them reuse or extension of what exists by
+  name (from `related` or `brief`), as a table of option, cost now, cost at
+  10x, risk and lines. The choice, or a hybrid, is its own row checked
+  against the same criteria, and the answer ends `Switch if: <measurement
+  or event>`. An option a spike or measurement of under 15 minutes can
+  settle names it and its `MEASURED` result instead of arguing.
 - **D2. Presence, not quality.** `Gatehouse.OpenSpec.ForwardReview` fails a
-  missing heading, an empty body after HTML comments are removed, or a bare
-  `n/a:`. Whether "60 s" is right is the reviewer's to judge (D5). The
+  missing heading, an empty body after HTML comments are removed, a bare
+  `n/a:`, or an `Options` body that does not open with a door line; the
+  heading name and the two prefixes are its only fixed text. Whether "60 s" is right is the reviewer's to judge (D5). The
   owner rejected a filler detector on 2026-11-17: pattern rules on prose
   are cheap to satisfy and costly to keep. It shares `since` and `covered?`
   with `Citations`, keyed on this change's archive day, so the changes
@@ -57,13 +69,16 @@ ranking better than term overlap.
   path group gains a second branch, one or more `segment/` then a last
   segment with no dot required. The line part is unchanged. A bare word
   such as `S1:2` stays unmatched.
-- **D5. The reviewer's checklist.** Five lines in the skill's step 2, for a
-  diff that adds or edits a `design.md`: each Forward review answer holds a
-  number with a unit, a bound or a named test; an `n/a:` reason that a 10x
-  size, a crash or a re-entry would falsify is a blocking finding; a hot
-  path has a `MEASURED` baseline; Related changes names the `related` hits
-  it extends, supersedes or depends on, or says why none applies; a
-  parallel draft of an open change is a blocking finding.
+- **D5. The reviewer's checklist.** Seven lines in the skill's step 2, for
+  a diff that adds or edits a `design.md`: each Forward review answer holds
+  a number with a unit, a bound or a named test; an `n/a:` reason, or a
+  two-way door, that a 10x size, a crash or a re-entry would falsify is a
+  blocking finding; a hot path has a `MEASURED` baseline; Related changes
+  names the `related` hits it extends, supersedes or depends on, or says
+  why none applies; a parallel draft of an open change is a blocking
+  finding; each option of a one-way door is real, with a case where it
+  wins, not a strawman; the reuse option is present and its rejection names
+  a concrete gap.
 - **D6. `related` is tf-idf over the tree.** `Gatehouse.OpenSpec.Related`
   builds one entry per open change (its name split on `-`, its `## Why`
   and the requirement headings of its deltas) and one per living
@@ -96,6 +111,27 @@ change covers the design template or a topic search. Neighbours, not
 superseded: `end-every-gate-warning` (gate warnings), `fast-openspec-check`
 (the 228 s check; this change adds one check of O(changes) reads to it).
 
+### Options
+
+One-way door: the heading names become a format every new design writes
+and a check enforces; renaming one later breaks each design written since.
+
+Criteria, in order: (1) holds without a person reading every design;
+(2) lines added; (3) CPU per commit; (4) cost to undo.
+
+| Option | Cost now | Cost at 10x | Risk | Lines |
+|---|---|---|---|---|
+| A. Reuse: ask the questions in the existing `## Risks / Trade-offs`, reviewer only | 0 code | reviewer time grows with designs | nothing fails a skipped question; the 5 defects of the Why were written so | about 10 |
+| B. Template headings, presence check, reviewer checklist | 1 check, 1 step | O(changes) reads, under 10 s CPU | an answer can be filler; the reviewer catches it | about 250 |
+| C. B plus a filler detector and a reviewer agent call in approve | 2 checks, 1 agent pass per approval | 1 sonnet pass per approval | pattern rules drift; an agent call in approve can fail or re-enter | about 600 |
+| Chosen: B | (1) yes, by the check; (2) within 400; (3) one read per change; (4) one commit | | A's gap remains for answer quality only | about 250 |
+
+A loses on (1): it is the state that produced the Why. C loses on (2) and
+by the owner's 2026-11-17 review.
+
+Switch if: an incident traces to a Forward review answer that was filler
+and passed review; then add C's pattern rule for that heading alone.
+
 ### Load and time budget
 
 The `proposal checks` step runs only on a diff holding a change document:
@@ -109,7 +145,7 @@ gatehouse.openspec.related "warm slot pool"` in task 3.1.
 
 ### Complexity
 
-`ForwardReview`: O(covered changes x headings), 11 headings, at most one
+`ForwardReview`: O(covered changes x headings), 12 headings, at most one
 `design.md` read per change and one template read per schema; 302 open
 changes today. `related`: O(total bytes) to tokenize, then
 O(entries x query terms) to score, 1332 entries today; no per-ref or
