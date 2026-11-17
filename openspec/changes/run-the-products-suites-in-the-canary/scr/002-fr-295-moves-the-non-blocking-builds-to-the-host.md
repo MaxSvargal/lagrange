@@ -1,6 +1,6 @@
 # SCR-002: this change's `testing/FR-295` block says the products are built before a push, and `run-the-product-canary-after-the-landing` moves the non-blocking ones to a host after it
 
-Status: proposed
+Status: accepted
 
 ## Trigger
 
@@ -38,6 +38,16 @@ The steps, suites and blocking rule stay as this change defines them; only where
 contained
 Capabilities affected: testing
 
+## Downstream regeneration required
+
+- [x] none of specs/testing/spec.md, contract.yaml, tasks.md or tests; the overlap is resolved at archive in favour of `run-the-product-canary-after-the-landing`'s block
+
 ## Alternatives considered
 
 Option B above, rejected for coupling.
+
+## Decision
+
+By: person (owner)
+Date: 2026-11-17
+Rationale: Accepted as proposed, Option A. No edit to this change. The `testing/FR-295` block of `run-the-product-canary-after-the-landing` keeps this change's steps, suites and blocking clauses and moves the non-blocking builds to a host after the landing, so the later archive carries the requirement.
