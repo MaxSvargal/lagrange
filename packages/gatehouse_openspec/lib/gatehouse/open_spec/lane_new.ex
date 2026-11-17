@@ -50,6 +50,7 @@ defmodule Gatehouse.OpenSpec.LaneNew do
 
     with :ok <- check_kit(kit),
          :ok <- check_name(name),
+         :ok <- make_room(root),
          :ok <- check_free(root, branch, dir),
          :ok <- claim(root, branch, opts[:change]),
          :ok <- root |> start(branch, dir, base) |> unclaim(root, opts[:change]),
@@ -58,6 +59,23 @@ defmodule Gatehouse.OpenSpec.LaneNew do
          :ok <- node_modules(root, dir, opts[:env] || []) do
       prepare(dir, opts[:env] || [])
     end
+  end
+
+  # Below the prepush floor of `Gatehouse.Disk`, the worktrees whose work the
+  # base holds go first (`testing/FR-1341`). It never refuses the lane.
+  defp make_room(root) do
+    case Gatehouse.Disk.status(:prepush, root: root) do
+      {:environment, :disk, line} ->
+        Mix.shell().info(line)
+        report = fn text -> Mix.shell().info(text) end
+        %{freed: freed} = Gatehouse.Worktrees.Prune.run(root, report: report)
+        Mix.shell().info("freed #{Gatehouse.Disk.size(freed)} before creating the lane")
+
+      _ ->
+        :ok
+    end
+
+    :ok
   end
 
   defp default_base(root) do

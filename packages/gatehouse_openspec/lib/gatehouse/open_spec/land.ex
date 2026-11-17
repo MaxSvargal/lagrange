@@ -13,11 +13,16 @@ defmodule Gatehouse.OpenSpec.Land do
   step and its finding, and the lander stops there, the entry still queued.
   The loop runner queues its branch as the entry's owner and lands it itself
   when its turn comes, under the same lock (`run/2`'s `:own`).
+  A branch the lander itself landed has its finished worktree pruned
+  afterwards (`testing/FR-1340`), by the prune of `testing/FR-1060`; the
+  lines it printed ride in the outcome's `"pruned"`. A branch landed for its
+  owner is left to the owner, whose worktree it still reads.
   `command/3` is `mix gatehouse.land`.
   """
   @moduledoc tier: :internal
 
   alias Gatehouse.OpenSpec.Land.{Lock, Steps, Store}
+  alias Gatehouse.Worktrees.Prune
 
   @attempts 3
   @last 10
@@ -157,7 +162,7 @@ defmodule Gatehouse.OpenSpec.Land do
             settle(ctx, me, entry, outcome(entry, "failed", gone), done)
 
           true ->
-            outcome = land(ctx, entry, beat, @attempts)
+            outcome = ctx |> land(entry, beat, @attempts) |> prune_landed(ctx)
             Store.log(ctx.dir, outcome)
 
             case outcome do
@@ -179,6 +184,25 @@ defmodule Gatehouse.OpenSpec.Land do
     Store.remove(ctx.dir, entry)
     drain(ctx, me, [outcome | done])
   end
+
+  # A landing's housekeeping never changes its result (`testing/FR-1340`).
+  defp prune_landed(%{"outcome" => "landed", "branch" => branch} = outcome, ctx) do
+    {:ok, lines} = Agent.start_link(fn -> [] end)
+    report = fn line -> Agent.update(lines, &[line | &1]) end
+
+    try do
+      %{freed: freed} = Prune.run(ctx.root, only: [branch], report: report)
+      report.("freed #{Gatehouse.Disk.size(freed)}")
+    rescue
+      error -> report.("prune failed: " <> Exception.message(error))
+    end
+
+    pruned = lines |> Agent.get(& &1) |> Enum.reverse()
+    Agent.stop(lines)
+    Map.put(outcome, "pruned", pruned)
+  end
+
+  defp prune_landed(outcome, _ctx), do: outcome
 
   defp owned(entry, {:ok, merge} = result),
     do: entry |> outcome("landed", %{"merge" => merge}) |> Map.put(:result, result)
@@ -319,8 +343,10 @@ defmodule Gatehouse.OpenSpec.Land do
     )
   end
 
-  defp describe(%{"outcome" => "landed"} = o),
-    do: "#{o["time"]} landed #{o["branch"]} as #{short(o["merge"])}"
+  defp describe(%{"outcome" => "landed"} = o) do
+    pruned = Enum.map(o["pruned"] || [], &("  " <> &1))
+    Enum.join(["#{o["time"]} landed #{o["branch"]} as #{short(o["merge"])}" | pruned], "\n")
+  end
 
   defp describe(o), do: "#{o["time"]} failed #{o["branch"]} at #{o["step"]}: #{o["finding"]}"
 

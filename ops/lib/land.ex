@@ -22,6 +22,32 @@ defmodule Ops.Land do
   @ssh "ssh -o ServerAliveInterval=20 -o ServerAliveCountMax=200"
 
   @doc """
+  Prunes the finished worktrees of `branches` after they landed on a pushed
+  `main` (`testing/FR-1340`), printing each line. A failure prints one line
+  and changes nothing about the landing. Returns the lines.
+  """
+  @spec prune(Path.t(), [String.t()]) :: [String.t()]
+  def prune(root, branches) do
+    {:ok, lines} = Agent.start_link(fn -> [] end)
+
+    report = fn line ->
+      Agent.update(lines, &[line | &1])
+      Mix.shell().info(line)
+    end
+
+    try do
+      %{freed: freed} = Gatehouse.Worktrees.Prune.run(root, only: branches, report: report)
+      report.("freed " <> Gatehouse.Disk.size(freed))
+    rescue
+      error -> report.("prune failed: " <> Exception.message(error))
+    end
+
+    result = lines |> Agent.get(& &1) |> Enum.reverse()
+    Agent.stop(lines)
+    result
+  end
+
+  @doc """
   Lands `branches` from checkout `root`. Options: `:name` (default the
   first branch's last segment), `:dir` (default `<repo>-wt/land-NAME`),
   `:mix` (the executable, default `mix`) and `:env` (extra environment

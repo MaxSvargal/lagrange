@@ -1,0 +1,11 @@
+# Written by the loop_host role (testing/FR-1342); a hand edit is restored.
+[Unit]
+Description=Remove the lane worktrees of {{ lagrange_acct.name }} whose work main holds
+
+[Service]
+Type=oneshot
+WorkingDirectory={{ lagrange_acct_seat_prune_dir }}
+ExecStart=/bin/sh -lc 'exec mix gatehouse.seat.prune'
+TimeoutStartSec=1h
+Nice=10
+IOSchedulingClass=idle

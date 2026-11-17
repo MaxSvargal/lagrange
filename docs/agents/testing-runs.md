@@ -104,7 +104,12 @@ compiles every dependency again. MEASURED 2026-11-09 on the owner's Mac (load
 average 19 to 29): first `MIX_ENV=test mix compile` 370 s from an empty
 `_build`; the whole command 73 s, its compile only the workspace's packages.
 `--change` first claims the change for the lane, so the loop does not start it
-too (`coding-loop/FR-241`). Land branches with `mix lagrange.land`
+too (`coding-loop/FR-241`). Below the prepush disk floor it first prunes the
+finished worktrees (`testing/FR-1341`). Finished lane worktrees also go when a
+landing lands their branch (`testing/FR-1340`) and each day from the seat's
+agent: run `mix gatehouse.seat.install` once on each Mac seat (`testing/FR-1342`);
+dev1 gets the same daily run from the `loop_host` role's `lagrange-seat-prune`
+timer. Land branches with `mix lagrange.land`
 ([`gates.md`](gates.md), "Push").
 (check: packages/gatehouse_openspec/test/lane_new_test.exs)
 

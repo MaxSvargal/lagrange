@@ -112,11 +112,43 @@ exits 0 so launchd does not throttle it.
 | `Lagrange.Loop.ServiceUnit` | Not reused: it lives in `lagrange_loop`, writes a loop service and never loads. A seat needs only gatehouse. Its plist shape is followed. |
 | `mix gatehouse.reap_worktrees` | Not reused: it reaps gate temporaries, a different set. |
 
+### D6. Every landing path prunes, not only the queue
+
+Landing is not one function. The queue's lander (`Gatehouse.OpenSpec.Land`,
+`mix gatehouse.land run`) and the loop's `Lagrange.Loop.Land` reach the
+base through it, but `mix lagrange.land --batch ... --push` (`Ops.Land.Batch`)
+and `mix lagrange.ship` (`Ops.Ship`) merge in a throwaway tree and push
+themselves, so a prune in the lander alone would miss the path the
+orchestrator uses every day. Each path that moves the base calls the prune
+for the branches it landed:
+
+- the queue's lander, for an entry it lands itself;
+- `Ops.Land.Batch.run/3` after a pushed batch, and `Ops.Ship.run/3` after
+  its confirmed push, through `Ops.Land.prune/2`;
+- not for an entry landed for its loop owner (`own`): the loop runner still
+  reads that worktree after the landing and `Lagrange.Loop.Gc` removes it
+  (`coding-loop/FR-026`);
+- not for `mix lagrange.land` without `--push`: the base has not moved, so
+  nothing is held yet.
+
+The prune of a pushed landing finds the branch held because `git push`
+moves the remote-tracking ref the plan judges against.
+
+### D7. A Linux seat gets a systemd user timer from the host role
+
+`packages/lagrange_host`'s `loop_host` role writes the owner's
+`~/.config/lagrange/seat-repos` from the checkout rows and a user timer
+`lagrange-seat-prune.timer` (default `*-*-* 04:30:00`, `lagrange_loop_seat_prune_schedule`)
+whose service runs `mix gatehouse.seat.prune` in the first checkout
+(`lagrange_loop_seat_prune_repo`). It follows the `lagrange-green-full` units:
+templates, a `timers.target.wants` link and one `systemctl --user enable --now`
+through `lagrange-as` when a unit changed. A hand-made unit is replaced. The
+role test is `packages/lagrange_host/test/loop_host_seat_prune_test.exs`.
+
 ## Risks / Trade-offs
 
 - [A prune on every landing adds git calls to the lander's critical
-  section] -> it runs after the base moved and the lock is released, on
-  one branch only.
+  section] -> it runs after the base moved, on one branch only, and its errors are caught.
 - [The agent runs while a gate or a lane is mid-run] -> a worktree with
   work in progress is unclean or not on the base, and is kept; a
   worktree being created has no commits of its own yet and is kept
