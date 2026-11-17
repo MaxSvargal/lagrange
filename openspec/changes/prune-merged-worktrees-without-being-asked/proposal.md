@@ -7,7 +7,7 @@ work the base already holds. The command is safe and correct, but
 nothing runs it, so a person has to remember, and no one does until the
 disk is full and a gate refuses with `environment: disk`. The prune
 is `packages/gatehouse/lib/mix/tasks/gatehouse.lanes.prune.ex`, the floor
-is `packages/gatehouse/lib/gatehouse/disk.ex`.
+is `packages/gatehouse/lib/gatehouse/disk.ex`. The design's `## Evidence` holds the numbers.
 
 ## What Changes
 
