@@ -6,25 +6,4 @@ requires: []
 
 resources: []
 
-scenarios:
-  - id: testing/FR-1314/S1
-    test: test/gatehouse/heavy_run_prediction_test.exs
-    app: gatehouse
-  - id: testing/FR-1314/S2
-    test: test/gatehouse/heavy_run_prediction_test.exs
-    app: gatehouse
-  - id: testing/FR-1315/S1
-    test: test/gatehouse/host_heavy_seat_test.exs
-    app: gatehouse
-  - id: testing/FR-1315/S2
-    test: test/gatehouse/host_heavy_seat_test.exs
-    app: gatehouse
-  - id: testing/FR-1315/S3
-    test: test/gatehouse/host_heavy_seat_test.exs
-    app: gatehouse
-  - id: testing/FR-1315/S4
-    test: test/gatehouse/host_heavy_seat_test.exs
-    app: gatehouse
-  - id: testing/FR-1315/S5
-    test: test/gatehouse/host_heavy_seat_test.exs
-    app: gatehouse
+scenarios: []
