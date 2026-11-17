@@ -460,7 +460,9 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
 
     for row <- UpgradeImpact.rows(dropped, upgraders, [root() | apps]),
         do:
-          Map.update!(row, :files, fn files -> Enum.map(files, &Path.relative_to(&1, root())) end)
+          Map.update!(row, :files, fn files ->
+            Enum.map(files, &Path.relative_to(Path.expand(&1), root()))
+          end)
   end
 
   defp snapshot(ref, package) do

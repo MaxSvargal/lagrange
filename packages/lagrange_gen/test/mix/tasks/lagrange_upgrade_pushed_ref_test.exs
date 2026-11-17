@@ -6,17 +6,13 @@ defmodule Mix.Tasks.Lagrange.UpgradePushedRefTest do
   lacks, and a product pinned to the remote's commit A.
   """
   # protects: platform/FR-272
-  # Sync: node_cwd -- the task reads the product from the working directory and LAGRANGE_PATH from the env
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @cleared ~w(MIX_ENV MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_TARGET LAGRANGE_PATH)
 
   setup %{tmp_dir: tmp} do
     LagrangeTestKit.Env.with_env(Map.new(@cleared, &{&1, nil}))
-    previous_shell = Mix.shell()
-    Mix.shell(Mix.Shell.Process)
-    on_exit(fn -> Mix.shell(previous_shell) end)
 
     remote = Path.join(tmp, "remote.git")
     git!(tmp, ["init", "--quiet", "--bare", "--initial-branch=main", remote])
@@ -117,7 +113,7 @@ defmodule Mix.Tasks.Lagrange.UpgradePushedRefTest do
 
     error =
       assert_raise Mix.Error, fn ->
-        File.cd!(ctx.product, fn -> Mix.Tasks.Lagrange.Upgrade.run([ctx.c]) end)
+        Mix.Tasks.Lagrange.Upgrade.run([ctx.c], root: ctx.product, shell: Mix.Shell.Process)
       end
 
     assert error.message =~ ctx.remote
@@ -133,7 +129,7 @@ defmodule Mix.Tasks.Lagrange.UpgradePushedRefTest do
     git!(other, ["fetch", "--quiet", ctx.kit, "feature"])
     git!(other, ["push", "--quiet", "origin", "FETCH_HEAD:refs/heads/feature"])
 
-    File.cd!(ctx.product, fn -> Mix.Tasks.Lagrange.Upgrade.run([ctx.c]) end)
+    Mix.Tasks.Lagrange.Upgrade.run([ctx.c], root: ctx.product, shell: Mix.Shell.Process)
 
     printed = output()
     assert File.read!(Path.join(ctx.product, "mix.exs")) =~ ~s|ref: "#{ctx.c}"|
@@ -150,7 +146,7 @@ defmodule Mix.Tasks.Lagrange.UpgradePushedRefTest do
 
     error =
       assert_raise Mix.Error, fn ->
-        File.cd!(ctx.product, fn -> Mix.Tasks.Lagrange.Upgrade.run([ctx.a]) end)
+        Mix.Tasks.Lagrange.Upgrade.run([ctx.a], root: ctx.product, shell: Mix.Shell.Process)
       end
 
     assert error.message =~ missing
@@ -173,7 +169,7 @@ defmodule Mix.Tasks.Lagrange.UpgradePushedRefTest do
     record(other, "Add LagrangeFixture.D")
     git!(other, ["push", "--quiet", "origin", "feature"])
 
-    File.cd!(ctx.product, fn -> Mix.Tasks.Lagrange.Upgrade.run([ctx.c]) end)
+    Mix.Tasks.Lagrange.Upgrade.run([ctx.c], root: ctx.product, shell: Mix.Shell.Process)
 
     assert File.read!(Path.join(ctx.product, "mix.exs")) =~ ~s|ref: "#{ctx.c}"|
     assert output() =~ "precommit: ok"
