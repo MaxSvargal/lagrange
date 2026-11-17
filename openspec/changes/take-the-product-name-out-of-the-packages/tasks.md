@@ -39,7 +39,7 @@ Run `mix gatehouse.brief` for a package before its group, and that package's tes
 
 ## 6. Close
 
-- [ ] 6.1 Add the CHANGELOG entries for the renamed wire names, the canvas key and the gatehouse key. Verify: `mix precommit`, then `mix prepush` once on the head, and `git grep -n -i axonn -- packages ':!*/CHANGELOG.md'` lists only rows of the kept kinds. {tokens: 25000}
+- [x] 6.1 Add the CHANGELOG entries for the renamed wire names, the canvas key and the gatehouse key. Verify: `mix precommit`, then `mix prepush` once on the head, and `git grep -n -i axonn -- packages ':!*/CHANGELOG.md'` lists only rows of the kept kinds. {tokens: 25000}
   {no-behavior: changelog}
 - [ ] 6.2 In Axonn, bump the pin with `mix lagrange.upgrade`, set `attribute_prefix: "data-axonn"` and its account names, and run its precommit. Verify: Axonn's `mix precommit` and its canvas and edge-fallback tests pass. {tokens: 60000}
   {no-behavior: consumer pin bump}
