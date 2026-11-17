@@ -114,7 +114,6 @@ defmodule Gatehouse.GateSlotPeakTest do
 
   describe "testing/FR-1310/S1" do
     @tag subject: "testing/FR-1310/S1"
-    @tag quarantine: {"max", ~D[2026-11-17]}
     test "testing/FR-1310/S1 a run records its tree, not its largest process", context do
       # By order, not by each child's own clock: a child holds its bytes and
       # says so, then waits for its stdin to close, and the gate keeps both
