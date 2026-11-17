@@ -11,6 +11,7 @@ defmodule Gatehouse.Tests.Lanes do
   @moduledoc tier: :public
 
   alias Gatehouse.Tests.Affected
+  alias Gatehouse.Tests.ItemMerge
   alias Gatehouse.Tests.Prediction
   alias Gatehouse.Tests.Risk
   alias Gatehouse.Tests.Settings
@@ -1769,6 +1770,8 @@ defmodule Gatehouse.Tests.Lanes do
     recorded = Store.durations(store, :lane)
     floor = {settings.item_floor[:files], floor_ms}
     items = Enum.flat_map(groups, &items(&1, share, floor))
+    merge_floor = &StartOverhead.floor_ms(store, &1, settings)
+    items = ItemMerge.merge(items, merge_floor)
     longest = items |> Enum.map(&elem(&1, 1)) |> Enum.max(fn -> 0 end)
 
     # testing/FR-1243: the step's predicted wall time, kept for its bound;
@@ -1854,7 +1857,11 @@ defmodule Gatehouse.Tests.Lanes do
         dir: app_dir,
         base_ms: files |> Enum.map(&Map.get(group.base, &1, 0)) |> Enum.sum(),
         predicted_ms: predicted,
-        missing: Enum.filter(files, &(&1 in group.missing))
+        missing: Enum.filter(files, &(&1 in group.missing)),
+        # testing/FR-1331: what the merge of small items reads.
+        kind: if(match?({:fixed, _}, group.kind), do: {:fixed, index}, else: group.kind),
+        files: files,
+        ranks: Map.new(files, &{&1, group.rank})
       }
 
       {group.rank, predicted, {lane, app_dir, args ++ files, lane_env}, check}
