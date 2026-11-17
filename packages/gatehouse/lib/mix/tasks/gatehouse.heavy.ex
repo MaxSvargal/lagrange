@@ -17,9 +17,12 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
   but `main` whose sha is an ancestor of `S` in the repository `DIR`. `wait`
   exits with the run's status after its log's last 40 lines: 75 for a lost
   run, 130 for a superseded one, 124 at the deadline. `cancel` ends a queued
-  run with exit 130 and the note in its log, and refuses, exit 2, a run that
-  is not queued (`deployment/FR-393`). `boot` is a host's start
-  pass. A bare command is `enqueue` then `wait`; inside a heavy run it runs.
+  run with exit 130 and the note in its log (`deployment/FR-393`), stops a
+  running one, its command and every process it started, and returns once it
+  ended with exit 130, its log naming the cancel and the note
+  (`testing/FR-1354`); it refuses, exit 2, a run that already ended. `boot`
+  is a host's start pass. A bare command is `enqueue` then `wait`; inside a
+  heavy run it runs.
   """
   use Mix.Task
 

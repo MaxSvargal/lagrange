@@ -88,11 +88,6 @@ defmodule Gatehouse.HeavySignalTest do
     end
   end
 
-  defp enqueue_script(context, script) do
-    {output, 0} = heavy(context, ["enqueue", "--", "/bin/bash", "-c", script])
-    output |> String.split("\n", trim: true) |> List.last() |> String.trim()
-  end
-
   # A `/bin/sh` in its own directory that runs `command`, says `sent` and stays
   # until the test closes its port.
   defp sender(dir, command, env) do

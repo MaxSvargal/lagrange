@@ -117,7 +117,7 @@ defmodule Gatehouse.HeavyQueueFixture do
 
   defp code_path, do: Enum.flat_map(:code.get_path(), &["-pa", to_string(&1)])
 
-  def heavy(context, args) do
+  def heavy(context, args, opts \\ []) do
     script = """
     Application.ensure_all_started(:mix)
     Gatehouse.Config.put_override(:root, #{inspect(context.dir)})
@@ -125,10 +125,24 @@ defmodule Gatehouse.HeavyQueueFixture do
     """
 
     System.cmd("elixir", code_path() ++ ["-e", script],
-      cd: context.dir,
+      cd: Keyword.get(opts, :cd, context.dir),
       env: context.env,
       stderr_to_stdout: true
     )
+  end
+
+  @doc "Enqueues `/bin/bash -c script` and returns its id."
+  def enqueue_script(context, script, flags \\ []) do
+    {output, 0} = heavy(context, ["enqueue"] ++ flags ++ ["--", "/bin/bash", "-c", script])
+    output |> String.split("\n", trim: true) |> List.last() |> String.trim()
+  end
+
+  @doc "Whether OS process `pid` still runs."
+  def alive?(pid) do
+    case System.cmd("ps", ["-o", "stat=", "-p", to_string(pid)], stderr_to_stdout: true) do
+      {stat, 0} -> not String.starts_with?(String.trim(stat), "Z")
+      _ -> false
+    end
   end
 
   def enqueue(context, name, opts \\ [], flags \\ []) do

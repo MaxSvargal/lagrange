@@ -7,7 +7,10 @@
 
 ## 2. Cancel a running run (`testing/FR-1354`)
 
-- [ ] 2.1 After 1.1, write `testing/FR-1354/S1` and `S2` first in `packages/gatehouse/test/gatehouse/heavy_cancel_test.exs`; S1 is red on the base, where `cancel` refuses a running run. Then write the cancel request into a running ticket in `Gatehouse.HeavyRun.Queue.cancel/2`, have the runner check its ticket each second and stop the run through the stop of 1.1, and wait in `cancel` for the final state (design D1). Rewrite the existing test that asserts a running ticket is refused (trailer `Test-Rewrite:`), keeping the ended and lost cases. Verify S1, S2, `deployment/FR-393/S6` in the same file, and `heavy_reboot_test.exs`. Oracle: a stop that signals the guard alone, without its group, leaves S1's child alive. {tokens: 45000}
+- [x] 2.1 After 1.1, write `testing/FR-1354/S1` and `S2` first in `packages/gatehouse/test/gatehouse/heavy_cancel_test.exs`; S1 is red on the base, where `cancel` refuses a running run. Then write the cancel request into a running ticket in `Gatehouse.HeavyRun.Queue.cancel/2`, have the runner check its ticket each second and stop the run through the stop of 1.1, and wait in `cancel` for the final state (design D1). Rewrite the existing test that asserts a running ticket is refused (trailer `Test-Rewrite:`), keeping the ended and lost cases. Verify S1, S2, `deployment/FR-393/S6` in the same file, and `heavy_reboot_test.exs`. Oracle: a stop that signals the guard alone, without its group, leaves S1's child alive. {tokens: 45000}
+  Verify: `cd packages/gatehouse && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/heavy_cancel_test.exs test/gatehouse/heavy_reboot_test.exs test/gatehouse/heavy_signal_test.exs test/gatehouse/heavy_wait_test.exs test/gatehouse/heavy_queue_test.exs test/gatehouse/heavy_order_test.exs` (22 passed; S1 failed on the base, `cancel` exited 2 with "is running, only a queued run can be cancelled")
+  Fault-injection: packages/gatehouse/priv/heavy_guard.pl -- the guard passed TERM and its KILL to the command's pid alone, not its process group
+  Caught-by: packages/gatehouse/test/gatehouse/heavy_cancel_test.exs:48 -- "a running run cancelled by its id ends 130 naming the cancel, its child gone, B next" (the child kept the run's output open, so `cancel` exited 2, the run still running 50 s on)
 
 ## 3. End a hung run (`testing/FR-1356`)
 

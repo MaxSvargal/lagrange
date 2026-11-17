@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `mix gatehouse.heavy cancel ID` stops a running queue run too: the run's
+  runner reads the request in its ticket within a second and stops the run
+  as a timeout does, TERM to its command and every process it started and
+  KILL 10 seconds on; the run ends 130, and its log and `wait` name the
+  cancelling process's pid, command line and directory, and the note. The
+  cancel returns once the run ended (`testing/FR-1354`,
+  `Gatehouse.HeavyRun.Queue.cancel/2`).
 - A queued heavy run's command runs under a guard, `priv/heavy_guard.pl`, whose
   command line holds the command's words. A run that gets TERM, INT, HUP or
   QUIT ends with 128 plus the signal even when its command exits 0, and its
