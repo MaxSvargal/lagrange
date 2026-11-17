@@ -74,7 +74,8 @@
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check`, `mix gatehouse.step citations --all` and `openspec validate judge-tests-by-work-not-host-speed --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
+- [x] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check`, `mix gatehouse.step citations --all` and `openspec validate judge-tests-by-work-not-host-speed --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
+  `mix precommit` green on tree `f82d1aed23cc` (base main `c1fef3516`); `openspec validate --strict` valid; `gatehouse.openspec.ids` 0 collisions; `gatehouse.openspec.check` clean, with the spec-bytes warnings of `coding-loop`, `deployment` and `verification` already on the base; `citations --all` blocked once on `raise-the-loop-bash-timeout`, whose proposal cited `docs/agents/measurements.md:138` that task 4.1 moved, so the pointer now names `docs/measurements/2026.md:349`, then passed. After the precommit only text changed (this tick, 1.3 and that pointer).
 
 ## Handoff
 
