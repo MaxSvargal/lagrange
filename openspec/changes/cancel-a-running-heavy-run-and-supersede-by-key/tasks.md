@@ -6,7 +6,9 @@
 
 ## 2. Supersede by key
 
-- [ ] 2.1 Write `testing/FR-1325/S1` to `S5` first in `packages/gatehouse/test/gatehouse/heavy_supersede_test.exs`; red while `enqueue/2` supersedes only queued ancestors. Then add `supersede: true` and `--supersede` by designs D5 and D6. Verify the file's tests and `heavy_order_test.exs` unedited. Fault-injection plan: match on the command's first word only; S3 ends a `mix test.lanes` run. Oracle: S3's second run still running.
+- [x] 2.1 Write `testing/FR-1325/S1` to `S5` first in `packages/gatehouse/test/gatehouse/heavy_supersede_test.exs`; red while `enqueue/2` supersedes only queued ancestors. Then add `supersede: true` and `--supersede` by designs D5 and D6. Verify the file's tests and `heavy_order_test.exs` unedited. Fault-injection plan: match on the command's first word only; S3 ends a `mix test.lanes` run. Oracle: S3's second run still running.
+  - Fault-injection: matched on the command's first word only (`hd(ticket["command"]) == hd(command)`).
+  - Caught-by: `heavy_supersede_test.exs` testing/FR-1325/S3 (the other command's run was cancelled).
 
 ## 3. Gates
 

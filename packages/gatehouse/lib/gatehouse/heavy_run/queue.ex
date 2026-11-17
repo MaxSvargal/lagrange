@@ -37,6 +37,8 @@ defmodule Gatehouse.HeavyRun.Queue do
   admission; `root:` the checkout its wait event and disk floor are read in;
   `branch:` and `sha:` the commit, superseding the queued runs of an ancestor
   sha of that branch but `main`, read in the repository `repo:` (or the cwd).
+  With `supersede: true` each queued or running run of the same command and the same `root:` or `branch:`
+  but `main` is cancelled first (`testing/FR-1325`).
   """
   @spec enqueue([String.t()], keyword()) :: {:ok, String.t()} | {:error, String.t()}
   def enqueue(command, opts \\ [])
@@ -49,14 +51,21 @@ defmodule Gatehouse.HeavyRun.Queue do
         {:error, "no executable named #{executable}"}
 
       path ->
-        Tickets.locked(queue, fn ->
-          if opts[:after] && !Tickets.read(queue, opts[:after]) do
-            {:error, "no run with id #{opts[:after]}"}
-          else
-            supersede(queue, opts[:branch], opts[:sha], opts[:repo] || File.cwd!())
-            {:ok, record(queue, command, path, opts)}
-          end
-        end)
+        {result, stops} =
+          Tickets.locked(queue, fn ->
+            if opts[:after] && !Tickets.read(queue, opts[:after]) do
+              {{:error, "no run with id #{opts[:after]}"}, []}
+            else
+              supersede(queue, opts[:branch], opts[:sha], opts[:repo] || File.cwd!())
+              id = new_id()
+              stops = if opts[:supersede], do: supersede_key(queue, command, opts, id), else: []
+              {{:ok, record(queue, id, command, path, opts)}, stops}
+            end
+          end)
+
+        # A running run is stopped outside the lock: its runner ends the ticket under it.
+        for ticket <- stops, do: stop_running(queue, ticket, [])
+        result
     end
   end
 
@@ -96,9 +105,30 @@ defmodule Gatehouse.HeavyRun.Queue do
     status == 0
   end
 
-  defp record(queue, command, path, opts) do
+  defp new_id,
+    do:
+      "#{System.os_time(:microsecond)}-#{Base.encode16(:crypto.strong_rand_bytes(2), case: :lower)}"
+
+  # Under the queue lock (`testing/FR-1325`): each queued or running run of the same command that is not on `main`
+  # and shares the new run's worktree root or its branch is cancelled with a note naming `new_id`. Returns the
+  # running ones, which the caller stops once the lock is free.
+  defp supersede_key(queue, command, opts, new_id) do
+    for %{"state" => state} = ticket <- Tickets.all(queue),
+        state in ["queued", "running"],
+        ticket["command"] == command,
+        ticket["branch"] != "main",
+        same_key?(ticket, opts),
+        {:stop, running} <- [cancel_locked(queue, ticket["id"], "superseded by #{new_id}")],
+        do: running
+  end
+
+  defp same_key?(ticket, opts) do
+    (opts[:root] != nil and ticket["root"] == opts[:root]) or
+      (opts[:branch] not in [nil, "main"] and ticket["branch"] == opts[:branch])
+  end
+
+  defp record(queue, id, command, path, opts) do
     now = System.os_time(:microsecond)
-    id = "#{now}-#{Base.encode16(:crypto.strong_rand_bytes(2), case: :lower)}"
 
     ticket = %{
       "id" => id,
