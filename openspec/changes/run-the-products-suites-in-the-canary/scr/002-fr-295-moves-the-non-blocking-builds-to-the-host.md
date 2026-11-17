@@ -1,4 +1,4 @@
-# SCR-003: this change's `testing/FR-295` block says the products are built before a push, and `run-the-product-canary-after-the-landing` moves the non-blocking ones to a host after it
+# SCR-002: this change's `testing/FR-295` block says the products are built before a push, and `run-the-product-canary-after-the-landing` moves the non-blocking ones to a host after it
 
 Status: proposed
 
