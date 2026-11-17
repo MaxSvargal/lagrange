@@ -62,7 +62,7 @@
 - [ ] 3.4 Key the rehearsal record on the accounting files of
   `coding-loop/FR-246` (`runner.ex`, `prompt.ex`, `status.ex`, `agent/`)
   instead of the whole `packages/lagrange_loop/lib` tree (SCR-002): write
-  `coding-loop/FR-246/S8` first in the `loop.rehearsal` step test, red on
+  `coding-loop/FR-246/S9` first in the `loop.rehearsal` step test, red on
   the whole-lib key, then change `tree/1` in `ops/lib/loop_rehearsal.ex`
   and `Lagrange.Loop.Rehearsal`, and read a whole-lib record as stale once.
   Done when S2, S4 and S8 pass and the `--stale` set of `coding-loop/FR-351`
