@@ -6,6 +6,10 @@
   gate, wall seconds and the peak resident memory of its process tree to
   `gate-peaks` beside the slot records (`testing/FR-1310`,
   `Gatehouse.GateSlot.Peak`).
+- A gate slot reserves 1.5 times the median peak of its gate's last 5 rows,
+  rounded up to 0.5 GiB, and 6 GiB until 3 rows exist;
+  `GATEHOUSE_GATE_SLOT_GIB` sets it, and a waiting run prints it with its
+  source (`testing/FR-1311`, `Gatehouse.GateSlot.reservation/3`, `count/4`).
 
 - `mix gatehouse.passed GATE COMMIT` with no recorded pass names a `mix.exs`
   alias of `GATE` that records no pass, by its line, and the step to append

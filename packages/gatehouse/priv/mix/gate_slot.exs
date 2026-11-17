@@ -27,8 +27,11 @@ defmodule Gatehouse.GateSlot do
   @below 100
   @gib 1024 * 1024 * 1024
   @per_slot 6
+  @measured 5
+  @least 3
   @slot_env "GATEHOUSE_GATE_SLOT"
   @count_env "GATEHOUSE_GATE_SLOTS"
+  @gib_env "GATEHOUSE_GATE_SLOT_GIB"
   @heavy_env "GATEHOUSE_HEAVY_RUN"
   @retry_ms 500
   @light_slots 2
@@ -112,8 +115,10 @@ defmodule Gatehouse.GateSlot do
   end
 
   defp local(label, fun, opts, offer) do
-    case take(label, kind(opts), false, offer) do
-      {:ok, socket, port} -> held(socket, port, label, fun, Keyword.get(opts, :gate, label))
+    gate = Keyword.get(opts, :gate, label)
+
+    case take(label, {kind(opts), gate}, false, offer) do
+      {:ok, socket, port} -> held(socket, port, label, fun, gate)
       :unbound -> fun.()
       {:ran, status} -> finish(status)
     end
@@ -125,19 +130,69 @@ defmodule Gatehouse.GateSlot do
   @doc """
   The pool size: `setting` (`GATEHOUSE_GATE_SLOTS`) when a positive integer,
   else the larger of 1 and the smaller of `cores` over 4 and `free` bytes over
-  #{@per_slot} GiB; `cores` alone when `free` is unknown.
+  `per_slot` GiB (`reservation/3`); `cores` alone when `free` is unknown.
   """
-  @spec count(pos_integer(), non_neg_integer() | nil, String.t() | nil) :: pos_integer()
+  @spec count(pos_integer(), non_neg_integer() | nil, String.t() | nil, number()) ::
+          pos_integer()
   def count(
         cores \\ System.schedulers_online(),
         free \\ free(),
-        setting \\ System.get_env(@count_env)
+        setting \\ System.get_env(@count_env),
+        per_slot \\ @per_slot
       ) do
     case Integer.parse(setting || "") do
-      {count, ""} when count > 0 -> count
-      _ -> max(1, min(div(cores, 4), if(free, do: div(free, @per_slot * @gib), else: cores)))
+      {count, ""} when count > 0 ->
+        count
+
+      _ ->
+        max(1, min(div(cores, 4), if(free, do: div(free, round(per_slot * @gib)), else: cores)))
     end
   end
+
+  @doc """
+  The GiB one slot of `gate` reserves, and where it comes from
+  (`testing/FR-1311`): `setting` (`#{@gib_env}`) when a positive number,
+  `:set`; else 1.5 times the median peak of the gate's last #{@measured}
+  `rows`, rounded up to 0.5 GiB, once #{@least} exist, `:measured`; else
+  #{@per_slot}, `:default`.
+  """
+  @spec reservation(String.t(), [map()], String.t() | nil) ::
+          {number(), :set | :measured | :default}
+  def reservation(gate, rows \\ Peak.rows(), setting \\ System.get_env(@gib_env)) do
+    peaks =
+      for %{"gate" => ^gate, "peak" => peak} when is_integer(peak) and peak > 0 <- rows,
+          do: peak
+
+    case {positive(setting), Enum.take(peaks, -@measured)} do
+      {gib, _peaks} when is_number(gib) -> {gib, :set}
+      {nil, last} when length(last) >= @least -> {measured(last), :measured}
+      _ -> {@per_slot, :default}
+    end
+  end
+
+  defp positive(setting) do
+    case Float.parse(setting || "") do
+      {gib, ""} when gib > 0 -> whole(gib)
+      _ -> nil
+    end
+  end
+
+  # 1.5 times the median in whole half GiBs, over twice the median so an even
+  # count stays in integers.
+  defp measured(peaks) do
+    sorted = Enum.sort(peaks)
+    middle = div(length(sorted), 2)
+
+    twice =
+      if rem(length(sorted), 2) == 1,
+        do: 2 * Enum.at(sorted, middle),
+        else: Enum.at(sorted, middle - 1) + Enum.at(sorted, middle)
+
+    whole(div(3 * twice + 2 * @gib - 1, 2 * @gib) / 2)
+  end
+
+  defp whole(gib) when gib == trunc(gib), do: trunc(gib)
+  defp whole(gib), do: gib
 
   defp held(socket, port, label, fun, gate) do
     token = "#{port}:#{System.pid()}-#{System.os_time()}"
@@ -165,12 +220,12 @@ defmodule Gatehouse.GateSlot do
   defp status(:exit, reason) when reason in [:normal, :shutdown], do: 0
   defp status(_kind, _reason), do: 1
 
-  defp take(label, kind, noted?, offer) do
-    ports = ports(kind)
+  defp take(label, pool, noted?, offer) do
+    {ports, size} = ports(pool)
 
     case Enum.reduce_while(ports, :held, &bind/2) do
       :held ->
-        unless noted?, do: IO.puts(:stderr, waiting(label, ports))
+        unless noted?, do: IO.puts(:stderr, waiting(label, ports, size))
 
         case offered(offer, label) do
           {:ran, _status} = ran ->
@@ -178,7 +233,7 @@ defmodule Gatehouse.GateSlot do
 
           offer ->
             Process.sleep(@retry_ms)
-            take(label, kind, true, offer)
+            take(label, pool, true, offer)
         end
 
       {:error, port, reason} ->
@@ -220,18 +275,24 @@ defmodule Gatehouse.GateSlot do
     end
   end
 
-  defp ports(:light), do: for(index <- 0..(@light_slots - 1), do: first() - @below - index)
+  # The ports a run of `kind` may take, and the reservation they were counted with.
+  defp ports({:light, _gate}),
+    do: {for(index <- 0..(@light_slots - 1), do: first() - @below - index), nil}
 
-  defp ports(kind) do
-    count = count()
+  defp ports({kind, gate}) do
+    {gib, _source} = size = reservation(gate)
+    count = count(System.schedulers_online(), free(), System.get_env(@count_env), gib)
     usable = if kind == :heavy and count > 1, do: count - 1, else: count
-    for index <- 0..(usable - 1), do: first() - index
+    {for(index <- 0..(usable - 1), do: first() - index), size}
   end
 
-  defp waiting(label, ports) do
+  defp waiting(label, ports, size) do
     holders = Enum.map_join(ports, "; ", &holder/1)
-    "gate slot: #{label} waits, all #{length(ports)} held: #{holders}"
+    "gate slot: #{label} waits, all #{length(ports)} held: #{holders}#{reserved(size)}"
   end
+
+  defp reserved(nil), do: ""
+  defp reserved({gib, source}), do: " - #{gib} GiB a slot (#{source})"
 
   defp holder(port) do
     case read_record(port) do

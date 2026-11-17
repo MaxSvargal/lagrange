@@ -10,7 +10,12 @@ Decision: the Linux `memory.peak` reading of design D1 is not built: a gate's pr
 
 ## 2. Size the slot (`testing/FR-1311`)
 
-- [ ] 2.1 After 1.1, write `testing/FR-1311/S1` to `S4` first in the same file, calling `count` with fixture rows, cores and free bytes; S1 red on the base, which returns 1. Then derive the reservation from the gate's rows in `count`, read `GATEHOUSE_GATE_SLOT_GIB`, and print the reservation and its source in the waiting line (design D2, D3). Verify S1 to S4. Oracle: taking the maximum of the rows instead of the median gives 1 slot for a row set with one 4 GiB cold run among 1.8 GiB warm runs. {tokens: 35000}
+- [x] 2.1 After 1.1, write `testing/FR-1311/S1` to `S4` first in the same file, calling `count` with fixture rows, cores and free bytes; S1 red on the base, which returns 1. Then derive the reservation from the gate's rows in `count`, read `GATEHOUSE_GATE_SLOT_GIB`, and print the reservation and its source in the waiting line (design D2, D3). Verify S1 to S4. Oracle: taking the maximum of the rows instead of the median gives 1 slot for a row set with one 4 GiB cold run among 1.8 GiB warm runs. {tokens: 35000}
+Verify: `mix test test/gatehouse/gate_slot_peak_test.exs test/gatehouse/gate_slot_test.exs test/gatehouse/precommit_offload_test.exs` in `packages/gatehouse`, 28 passed; S1 was red before `reservation/3` existed. The reservation is `Gatehouse.GateSlot.reservation/3`, which `count/4` takes as its per-slot GiB.
+Fault-injection: packages/gatehouse/priv/mix/gate_slot.exs -- `measured/1` takes the maximum of the last rows instead of the median
+Caught-by: packages/gatehouse/test/gatehouse/gate_slot_peak_test.exs -- "testing/FR-1311/S1 a measured gate fits three slots" failed with `{"{6, :measured}", 1}` for the row set with one 4 GiB cold run
+Fault-injection: packages/gatehouse/priv/mix/gate_slot.exs -- `reservation/3` ignores `GATEHOUSE_GATE_SLOT_GIB`
+Caught-by: packages/gatehouse/test/gatehouse/gate_slot_peak_test.exs -- "testing/FR-1311/S4 the settings win" failed with `{"{6, :default}", 1}`
 
 ## 3. Measure
 

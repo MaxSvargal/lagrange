@@ -10,6 +10,7 @@ defmodule Gatehouse.GateSlotPeakTest do
 
   @source Path.expand("../../priv/mix/gate_slot.exs", __DIR__)
   @mib 1024 * 1024
+  @gib 1024 * @mib
 
   setup %{tmp_dir: dir} do
     first = Gatehouse.Ports.free_block(1)
@@ -90,6 +91,27 @@ defmodule Gatehouse.GateSlotPeakTest do
     end
   end
 
+  defp write_rows(dir, rows) do
+    path = Path.join(dir, "gatehouse/gate-peaks")
+    File.mkdir_p!(Path.dirname(path))
+    File.write!(path, Enum.map_join(rows, &(JSON.encode!(&1) <> "\n")))
+  end
+
+  defp peaks(gate, gibs), do: for(gib <- gibs, do: %{"gate" => gate, "peak" => round(gib * @gib)})
+
+  # The reservation for `gate` over `rows` and the pool size it gives, as
+  # `{reservation, count}` of `inspect`ed values.
+  defp sized(context, gate, rows, gib_setting, cores, free, count_setting) do
+    beam =
+      script(context, """
+      {gib, _source} = reservation = Gatehouse.GateSlot.reservation(#{inspect(gate)}, #{inspect(rows)}, #{inspect(gib_setting)})
+      IO.puts("sized \#{inspect(reservation)} \#{Gatehouse.GateSlot.count(#{cores}, #{free}, #{inspect(count_setting)}, gib)}")
+      """)
+
+    [_, reservation, count] = Regex.run(~r/^sized (\{.*\}) (\d+)$/, heard(beam, "sized "))
+    {reservation, String.to_integer(count)}
+  end
+
   describe "testing/FR-1310/S1" do
     @tag subject: "testing/FR-1310/S1"
     test "testing/FR-1310/S1 a run records its tree, not its largest process", context do
@@ -136,6 +158,72 @@ defmodule Gatehouse.GateSlotPeakTest do
 
       assert [%{"pid" => pid}] = rows(context.dir)
       assert pid == to_string(next.pid)
+    end
+  end
+
+  describe "testing/FR-1311/S1" do
+    @tag subject: "testing/FR-1311/S1"
+    test "testing/FR-1311/S1 a measured gate fits three slots", context do
+      rows = peaks("precommit", [1.5, 1.7, 1.8, 1.9, 2.0])
+      assert sized(context, "precommit", rows, nil, 14, 9 * @gib, nil) == {"{3, :measured}", 3}
+
+      cold = peaks("precommit", [1.8, 1.8, 4.0, 1.8, 1.8])
+      assert sized(context, "precommit", cold, nil, 14, 9 * @gib, nil) == {"{3, :measured}", 3}
+
+      older = peaks("precommit", [9.0, 9.0, 9.0]) ++ rows
+      assert sized(context, "precommit", older, nil, 14, 9 * @gib, nil) == {"{3, :measured}", 3}
+    end
+  end
+
+  describe "testing/FR-1311/S2" do
+    @tag subject: "testing/FR-1311/S2"
+    test "testing/FR-1311/S2 too few rows keep the default", context do
+      rows = peaks("precommit", [1.8, 1.8])
+      assert sized(context, "precommit", rows, nil, 14, 9 * @gib, nil) == {"{6, :default}", 1}
+
+      three = peaks("precommit", [1.8, 1.8, 1.8])
+      assert sized(context, "precommit", three, nil, 14, 9 * @gib, nil) == {"{3, :measured}", 3}
+
+      write_rows(context.dir, rows)
+      first = holder(context, "first")
+      heard(first, "in")
+      waiter = holder(context, "second")
+      assert heard(waiter, "waits") =~ "6 GiB a slot (default)"
+      release(first)
+      heard(waiter, "in")
+      release(waiter)
+    end
+  end
+
+  describe "testing/FR-1311/S3" do
+    @tag subject: "testing/FR-1311/S3"
+    test "testing/FR-1311/S3 a heavier gate gets bigger slots", context do
+      rows =
+        peaks("precommit", [1.5, 1.7, 1.8, 1.9, 2.0]) ++
+          peaks("prepush", [3.5, 3.8, 4.0, 4.2, 4.5])
+
+      assert sized(context, "prepush", rows, nil, 14, 9 * @gib, nil) == {"{6, :measured}", 1}
+      assert sized(context, "precommit", rows, nil, 14, 9 * @gib, nil) == {"{3, :measured}", 3}
+    end
+  end
+
+  describe "testing/FR-1311/S4" do
+    @tag subject: "testing/FR-1311/S4"
+    test "testing/FR-1311/S4 the settings win", context do
+      rows = peaks("precommit", [1.5, 1.7, 1.8, 1.9, 2.0])
+      assert sized(context, "precommit", rows, "4", 14, 9 * @gib, nil) == {"{4, :set}", 2}
+      assert sized(context, "precommit", rows, "4", 14, 9 * @gib, "2") == {"{4, :set}", 2}
+      assert sized(context, "precommit", rows, "4", 14, 1 * @gib, "2") == {"{4, :set}", 2}
+
+      write_rows(context.dir, rows)
+      env = [{"GATEHOUSE_GATE_SLOT_GIB", "4"}]
+      first = holder(context, "first", env)
+      heard(first, "in")
+      waiter = holder(context, "second", env)
+      assert heard(waiter, "waits") =~ "4 GiB a slot (set)"
+      release(first)
+      heard(waiter, "in")
+      release(waiter)
     end
   end
 end
