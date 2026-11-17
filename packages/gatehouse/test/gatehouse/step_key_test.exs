@@ -1,5 +1,5 @@
 defmodule Gatehouse.StepKeyTest do
-  @moduledoc "`testing/FR-1186`, `testing/FR-1187`: a step with `paths:` is reused across worktrees on the content it reads."
+  @moduledoc "`testing/FR-1186`, `testing/FR-1187`, `testing/FR-1343`: a step is reused across worktrees on the inputs it reads."
   use ExUnit.Case, async: true
 
   alias Gatehouse.{Catches, Gates, GitFixture, Step}
@@ -84,9 +84,9 @@ defmodule Gatehouse.StepKeyTest do
 
     File.write!(Path.join(lane, "lib/a.ex"), "changed\n")
 
-    assert [%{status: :earlier} = result] = gate(lane, [step])
+    assert [%{status: :cached} = result] = gate(lane, [step])
     assert runs(marker) == 1
-    assert Gates.summary([result]) =~ ~r/docs\s+passed earlier on its inputs/
+    assert Gates.summary([result]) =~ ~r/docs\s+cached [0-9a-f]{12}/
   end
 
   # Each worktree compiles its own copy of the check, and a module that
@@ -113,7 +113,7 @@ defmodule Gatehouse.StepKeyTest do
 
     compile_in.(lane)
     refute module.module_info(:md5) == md5
-    assert statuses(gate(lane, [docs_step(marker, check: module)])) == [{"docs", :earlier}]
+    assert statuses(gate(lane, [docs_step(marker, check: module)])) == [{"docs", :cached}]
     assert runs(marker) == 1
 
     File.write!(Path.join(lane, "lib/check.ex"), String.replace(source, "@root", "@dir"))
@@ -231,13 +231,13 @@ defmodule Gatehouse.StepKeyTest do
     GitFixture.commit!(lane, "docs")
     assert {_output, 0} = precommit(lane, marker)
     assert runs(marker) == 1
-    assert [_key] = keys(lane)
+    assert keys(lane) != []
 
     File.write!(Path.join(lane, "lib/a.ex"), "changed\n")
     GitFixture.commit!(lane, "lib")
     assert {output, 0} = precommit(lane, marker)
     assert runs(marker) == 1
-    assert output =~ ~r/docs\s+passed earlier on its inputs/
+    assert output =~ ~r/docs\s+cached [0-9a-f]{12}/
 
     assert {_output, 0} = precommit(lane, marker, "[all: true]")
     assert runs(marker) == 2
@@ -277,5 +277,209 @@ defmodule Gatehouse.StepKeyTest do
     [row] = main |> Catches.path() |> File.read!() |> String.split("\n", trim: true)
     assert [_time, "prepush", "docs", "failed", _seconds, _head, detail] = String.split(row, "\t")
     assert String.starts_with?(detail, "key miss")
+  end
+
+  # The precommit of `testing/FR-1343/S1`: `compile`, a `lib/**` step that
+  # needs it, an `openspec/**` step and a step with no `paths:`, each
+  # appending its name to `marker` when it runs.
+  defp four_steps(marker) do
+    run = fn name ->
+      "fn _argv -> File.write!(#{inspect(marker)}, #{inspect(name <> "\n")}, [:append]) end"
+    end
+
+    """
+    [
+      %Gatehouse.Step{name: "compile", fix: nil, run: #{run.("compile")}},
+      %Gatehouse.Step{name: "lib", paths: ["lib/**"], needs: ["compile"], fix: {:edit, "x"}, run: #{run.("lib")}},
+      %Gatehouse.Step{name: "openspec", paths: ["openspec/**"], fix: {:edit, "x"}, run: #{run.("openspec")}},
+      %Gatehouse.Step{name: "whole", fix: {:edit, "x"}, run: #{run.("whole")}}
+    ]
+    """
+  end
+
+  # `mix precommit` over the steps `source` evaluates to, in `root` in its own VM.
+  defp precommit_steps(root, source, env \\ []) do
+    script = """
+    Application.ensure_all_started(:mix)
+    Gatehouse.Config.put_override(:root, #{inspect(root)})
+
+    defmodule Steps do
+      def steps(:precommit), do: #{source}
+    end
+
+    Gatehouse.Gates.main(:precommit, [gates: Steps], [])
+    """
+
+    paths = Enum.flat_map(:code.get_path(), &["-pa", to_string(&1)])
+
+    System.cmd("elixir", paths ++ ["-e", script],
+      cd: root,
+      stderr_to_stdout: true,
+      env: [{"GATEHOUSE_BASE", nil}, {"GATEHOUSE_ACTOR", nil}] ++ env
+    )
+  end
+
+  defp ran(marker) do
+    case File.read(marker) do
+      {:ok, text} -> String.split(text, "\n", trim: true)
+      {:error, :enoent} -> []
+    end
+  end
+
+  # A lane whose diff reaches `lib/` and `openspec/`, after a green precommit.
+  defp green_lane(tmp) do
+    {main, lane} = worktrees(tmp)
+    marker = Path.join(tmp, "marker")
+    File.mkdir_p!(Path.join(lane, "openspec/changes/a"))
+    File.write!(Path.join(lane, "openspec/changes/a/tasks.md"), "- [ ] 1.1 one\n")
+    File.write!(Path.join(lane, "lib/a.ex"), "lane\n")
+    GitFixture.commit!(lane, "lane")
+    assert {_output, 0} = precommit_steps(lane, four_steps(marker))
+    assert Enum.sort(ran(marker)) == ~w(compile lib openspec whole)
+    File.rm!(marker)
+    {main, lane, marker}
+  end
+
+  @tag scenario: "testing/FR-1343/S1"
+  test "a tasks.md tick runs only the steps that read it", %{tmp_dir: tmp} do
+    {_main, lane, marker} = green_lane(tmp)
+    File.write!(Path.join(lane, "openspec/changes/a/tasks.md"), "- [x] 1.1 one\n")
+
+    assert {output, 0} = precommit_steps(lane, four_steps(marker))
+    assert Enum.sort(ran(marker)) == ~w(openspec whole)
+    assert output =~ ~r/lib\s+cached [0-9a-f]{12}/
+    assert output =~ ~r/compile\s+unaffected/
+  end
+
+  @tag scenario: "testing/FR-1343/S5"
+  test "a cached step is a cached ledger row with 0 seconds", %{tmp_dir: tmp} do
+    {_main, lane, marker} = green_lane(tmp)
+    before = lane |> Catches.path() |> File.read!() |> String.split("\n", trim: true) |> length()
+    File.write!(Path.join(lane, "openspec/changes/a/tasks.md"), "- [x] 1.1 one\n")
+    assert {_output, 0} = precommit_steps(lane, four_steps(marker))
+
+    rows =
+      lane
+      |> Catches.path()
+      |> File.read!()
+      |> String.split("\n", trim: true)
+      |> Enum.drop(before)
+      |> Enum.map(&String.split(&1, "\t"))
+      |> Enum.filter(&match?([_, "precommit", "lib" | _], &1))
+
+    assert [[_time, "precommit", "lib", "cached", "0.0", _head, key]] = rows
+    assert key =~ ~r/^[0-9a-f]{12}$/
+  end
+
+  @tag scenario: "testing/FR-1343/S2"
+  test "a rerun at the same tree in a second worktree runs no check", %{tmp_dir: tmp} do
+    {main, lane, marker} = green_lane(tmp)
+    other = Path.join(tmp, "other")
+    GitFixture.git!(main, ["worktree", "add", "-q", "--detach", other, "lane"])
+    # The tree verdict of testing/FR-1113 is shared; without it every key answers.
+    File.rm!(Path.join(store(lane) |> Path.dirname(), "gatehouse/verdicts.jsonl"))
+
+    assert {output, 0} = precommit_steps(other, four_steps(marker))
+    assert ran(marker) == []
+    assert output =~ ~r/whole\s+cached/
+    assert output =~ ~r/openspec\s+cached/
+  end
+
+  @tag scenario: "testing/FR-1343/S3"
+  test "a changed lib file reruns the lib step", %{tmp_dir: tmp} do
+    {_main, lane, marker} = green_lane(tmp)
+    File.write!(Path.join(lane, "lib/a.ex"), "edited\n")
+
+    assert {_output, 0} = precommit_steps(lane, four_steps(marker))
+    assert Enum.sort(ran(marker)) == ~w(compile lib whole)
+  end
+
+  @tag scenario: "testing/FR-1343/S3"
+  test "a moved base changes a scoped step's key and no other", %{tmp_dir: tmp} do
+    {main, lane} = worktrees(tmp)
+    scoped = %{docs_step(Path.join(tmp, "m")) | name: "scoped", scope: "docs"}
+    plain = docs_step(Path.join(tmp, "m"))
+
+    keys = fn ->
+      Gatehouse.StepKey.keys(
+        [scoped, plain],
+        %{"scoped" => "", "plain" => "", "docs" => ""},
+        lane
+      )
+    end
+
+    first = keys.()
+
+    File.write!(Path.join(main, "README.md"), "base moved\n")
+    GitFixture.commit!(main, "base")
+    GitFixture.git!(lane, ["merge", "-q", "--no-edit", "main"])
+    second = keys.()
+
+    refute first["scoped"] == second["scoped"]
+    assert first["docs"] == second["docs"]
+  end
+
+  @tag scenario: "testing/FR-1343/S4"
+  test "an unreadable store runs every step and passes", %{tmp_dir: tmp} do
+    {main, _lane} = worktrees(tmp)
+    marker = Path.join(tmp, "marker")
+
+    whole =
+      struct!(Step,
+        name: "whole",
+        fix: {:edit, "x"},
+        run: fn _ -> File.write!(marker, "ran\n", [:append]) end
+      )
+
+    assert statuses(gate(main, [whole])) == [{"whole", :ok}]
+    File.rm_rf!(Path.join(main, "_build"))
+    File.chmod!(store(main), 0o000)
+
+    try do
+      assert statuses(gate(main, [whole])) == [{"whole", :ok}]
+      assert runs(marker) == 2
+    after
+      File.chmod!(store(main), 0o755)
+    end
+  end
+
+  @tag scenario: "testing/FR-1343/S6"
+  test "a failing step with no paths records no key", %{tmp_dir: tmp} do
+    {main, _lane} = worktrees(tmp)
+    marker = Path.join(tmp, "marker")
+
+    broken =
+      struct!(Step,
+        name: "whole",
+        fix: {:edit, "x"},
+        run: fn _ ->
+          File.write!(marker, "ran\n", [:append])
+          {:error, "broken"}
+        end
+      )
+
+    assert statuses(gate(main, [broken])) == [{"whole", :failed}]
+    assert statuses(gate(main, [broken])) == [{"whole", :failed}]
+    assert runs(marker) == 2
+    assert keys(main) == []
+  end
+
+  @tag scenario: "testing/FR-1343/S3"
+  test "a step with no paths is keyed on the whole tree", %{tmp_dir: tmp} do
+    {main, lane} = worktrees(tmp)
+    marker = Path.join(tmp, "marker")
+
+    whole =
+      struct!(Step,
+        name: "whole",
+        fix: {:edit, "x"},
+        run: fn _ -> File.write!(marker, "ran\n", [:append]) end
+      )
+
+    assert statuses(gate(main, [whole])) == [{"whole", :ok}]
+    assert statuses(gate(lane, [whole])) == [{"whole", :cached}]
+    File.write!(Path.join(lane, "lib/a.ex"), "changed\n")
+    assert statuses(gate(lane, [whole])) == [{"whole", :ok}]
+    assert runs(marker) == 2
   end
 end

@@ -7,7 +7,8 @@
 # stage it. A staged file outside the inputs is committed as staged. With
 # no such input file staged, `mix` is not started. `mix format` runs with
 # `--no-compile`: a file it cannot format without compiling a plugin is
-# committed as it is and named.
+# committed as it is and named. For an actor, testing/FR-1344 then judges
+# the staged tree (below).
 set -eu
 
 top=$(git rev-parse --show-toplevel)
@@ -29,9 +30,9 @@ case "${GATEHOUSE_ACTOR:-}" in
     ;;
 esac
 
-
+format_staged() {
 staged=$(git diff --cached --name-only --diff-filter=ACMR -- '*.ex' '*.exs' '*.heex')
-[ -n "$staged" ] || exit 0
+[ -n "$staged" ] || return 0
 
 # verification/FR-1290: only the staged files the formatter inputs match are
 # formatted, checked or staged; `format-inputs.exs` decides without loading
@@ -40,7 +41,7 @@ if ! staged=$(printf '%s\n' "$staged" | elixir "$(dirname "$0")/format-inputs.ex
   "$fixes" pre_commit.format_failed >&2
   exit 1
 fi
-[ -n "$staged" ] || exit 0
+[ -n "$staged" ] || return 0
 
 clean=""
 partial=""
@@ -109,5 +110,49 @@ if [ -n "$unloaded" ]; then
   printf '              %s\n' "$(printf '%s\n' "$reason" | grep 'cannot be found' | head -n 1)" >&2
   printf '              mix compile && mix format formats them\n' >&2
 fi
+}
 
-exit 0
+format_staged
+IFS=' 	
+'
+
+# testing/FR-1344: an agent's, runner's or orchestrator's commit is the gate.
+# The precommit steps judge the staged tree, the one this commit records,
+# with the actor; `mix gatehouse.run precommit --tree` runs them in this
+# checkout when its working tree is that tree, else in a shadow worktree at
+# it, and records the verdict. A red or `environment` end refuses the commit.
+# A person's commit runs no step. The gate runs in the commit's own top
+# level, whatever repository the caller's session is in.
+# A commit made while a gate runs (GATEHOUSE_IN_HOOK set) runs no gate: a
+# step or a shadow that commits must never start another gate.
+[ -z "${GATEHOUSE_IN_HOOK:-}" ] || exit 0
+case "${GATEHOUSE_ACTOR:-}" in
+  agent | runner | orchestrator) ;;
+  *) exit 0 ;;
+esac
+[ -f mix.exs ] && [ -f .gatehouse.exs ] || exit 0
+
+tree=$(git write-tree)
+log="$(git rev-parse --absolute-git-dir)/gatehouse-commit.log"
+status=0
+(
+  unset GIT_INDEX_FILE GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_PREFIX GIT_OBJECT_DIRECTORY
+  unset MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS
+  export GATEHOUSE_IN_HOOK=1
+  exec mix gatehouse.run precommit --tree "$tree"
+) >"$log" 2>&1 || status=$?
+cat "$log" >&2
+
+case $status in
+  0) exit 0 ;;
+  75)
+    printf '  pre-commit  the gate on tree %s ended environment; no verdict is recorded (log %s)\n' "$(printf '%s' "$tree" | cut -c1-12)" "$log" >&2
+    "$fixes" pre_commit.gate_environment >&2
+    exit 75
+    ;;
+  *)
+    printf '  pre-commit  the gate on tree %s is red; the commit is refused (log %s)\n' "$(printf '%s' "$tree" | cut -c1-12)" "$log" >&2
+    "$fixes" pre_commit.gate_red >&2
+    exit 1
+    ;;
+esac

@@ -27,8 +27,8 @@ defmodule Gatehouse.Gates do
   is `:unaffected`), `:diff` to read them with `changed/0` when each scoped
   step starts, or `nil` to run every step whole; `planner:` `(scope, paths -> :skip
   | {:run, argv})`; `passed:` the step names, or a `(step -> boolean | detail)`
-  where a binary is the warning recorded with it and `{:key, warning}` a pass
-  on the step's content key, reported `:earlier` without running; `on_result:` called with each result as it lands; `before_step:`
+  where a binary is the warning recorded with it and `{:key, key, warning}` a pass
+  on the step's input key, reported `:cached` without running (`testing/FR-1343`); `on_result:` called with each result as it lands; `before_step:`
   called with each step that runs, before it starts; `classify:` called with a
   failed step's message, a kind other than `nil` ends the step `:environment`
   (`testing/FR-1059`); `yield:` the options of `Gatehouse.Gates.Yield.start/1`,
@@ -61,6 +61,7 @@ defmodule Gatehouse.Gates do
       cheap: MapSet.new(Keyword.get(opts, :cheap, [])),
       fast_red: Keyword.get(opts, :fast_red),
       max_parallel: Keyword.get(opts, :max_parallel),
+      steps: steps,
       red: nil
     }
 
@@ -164,8 +165,12 @@ defmodule Gatehouse.Gates do
     earlier = ctx.passed.(step)
 
     cond do
-      match?({:key, _}, earlier) ->
-        %Result{step: step, status: :earlier, message: elem(earlier, 1), kind: :key}
+      step.name == @compile_step and idle?(step, ctx) ->
+        %Result{step: step, status: :unaffected, message: "no step that needs it runs"}
+
+      match?({:key, _, _}, earlier) ->
+        {:key, key, warning} = earlier
+        %Result{step: step, status: :cached, message: warning, kind: :key, key: key}
 
       is_binary(earlier) ->
         %Result{step: step, status: :earlier, message: earlier}
@@ -184,6 +189,24 @@ defmodule Gatehouse.Gates do
       true ->
         nil
     end
+  end
+
+  # testing/FR-1343: `compile` is idle when each step that needs it is
+  # passed (on this tree or its key) or out of the diff's reach.
+  defp idle?(compile, ctx) do
+    needing = Enum.filter(ctx.steps, &(compile.name in &1.needs))
+
+    changed =
+      if ctx.changed == :diff and Enum.any?(needing, &Gatehouse.Planner.scoped?/1),
+        do: changed(),
+        else: ctx.changed
+
+    needing != [] and
+      Enum.all?(needing, fn step ->
+        ctx.passed.(step) ||
+          (Gatehouse.Planner.scoped?(step) and is_list(changed) and
+             Gatehouse.Planner.plan(step, changed, ctx.planner) == :skip)
+      end)
   end
 
   defp finish(result, done, ctx) do
@@ -533,10 +556,12 @@ defmodule Gatehouse.Gates do
   defp status_text(%Result{status: :failed}), do: "FAILED"
   defp status_text(%Result{status: :ok}), do: "ok"
 
-  defp status_text(%Result{status: :earlier, kind: :key, message: nil}),
-    do: "passed earlier on its inputs"
+  defp status_text(%Result{status: :cached, key: key, message: nil}),
+    do: "cached #{String.slice(key || "", 0, 12)}"
 
-  defp status_text(%Result{status: :earlier, kind: :key}), do: "warned earlier on its inputs"
+  defp status_text(%Result{status: :cached, key: key}),
+    do: "cached #{String.slice(key || "", 0, 12)}, warned"
+
   defp status_text(%Result{status: :earlier, message: nil}), do: "passed earlier"
   defp status_text(%Result{status: :earlier}), do: "warned earlier"
   defp status_text(%Result{status: :warned}), do: "warned"
@@ -995,17 +1020,23 @@ defmodule Gatehouse.Gates do
   @doc false
   @spec record_tree_pass(Path.t(), String.t() | nil) :: :ok
   def record_tree_pass(root, checked) do
-    if checked != nil and tree_hash(root) == checked do
-      {base, source} = Gatehouse.Base.resolve(root)
+    if checked != nil and tree_hash(root) == checked, do: record_pass(root, checked)
+    :ok
+  end
 
-      Gatehouse.Verdicts.record(root, %{
-        tree: checked,
-        gate: "precommit",
-        status: "ok",
-        base: base,
-        base_source: Gatehouse.Base.source_label(source)
-      })
-    end
+  # The ok precommit verdict on `tree`, with the base it was judged against.
+  @doc false
+  @spec record_pass(Path.t(), String.t()) :: :ok
+  def record_pass(root, tree) do
+    {base, source} = Gatehouse.Base.resolve(root)
+
+    Gatehouse.Verdicts.record(root, %{
+      tree: tree,
+      gate: "precommit",
+      status: "ok",
+      base: base,
+      base_source: Gatehouse.Base.source_label(source)
+    })
 
     :ok
   end
@@ -1137,7 +1168,7 @@ defmodule Gatehouse.Gates do
     tree = tree_hash(root)
     recorded = read_ledger(ledger)
     inputs = Map.new(steps, &{&1.name, inputs(&1)})
-    keys = Gatehouse.StepKey.keys(steps, inputs, root)
+    keys = Gatehouse.StepKey.keys(steps, inputs, root, tree: tree, mode: key_mode(opts[:changed]))
     live = if opts[:all], do: %{}, else: keys
     store = if keys != %{}, do: Gatehouse.StepKey.store(root)
     on_tree = &passed_earlier(&1, recorded, inputs[&1.name], tree, root, planner)
@@ -1179,7 +1210,7 @@ defmodule Gatehouse.Gates do
 
   defp on_key(store, key) do
     case Gatehouse.StepKey.recorded(store, key) do
-      {:ok, warning} -> {:key, warning}
+      {:ok, warning} -> {:key, key, warning}
       :none -> false
     end
   end
@@ -1204,7 +1235,12 @@ defmodule Gatehouse.Gates do
           Gatehouse.Planner.plan(step, changed, planner) == :skip
       end)
 
-    keys = Gatehouse.StepKey.keys(reached, Map.new(reached, &{&1.name, inputs(&1)}), root)
+    keys =
+      Gatehouse.StepKey.keys(reached, Map.new(reached, &{&1.name, inputs(&1)}), root,
+        tree: Keyword.get_lazy(step_opts, :tree, fn -> tree_hash(root) end),
+        mode: "diff"
+      )
+
     store = if keys != %{}, do: Gatehouse.StepKey.store(root)
 
     [
@@ -1215,6 +1251,14 @@ defmodule Gatehouse.Gates do
       end
     ] ++ step_opts
   end
+
+  # The scope a diff-scoped step's key is under (`testing/FR-1345`): a
+  # whole run, or the changed paths it was given.
+  defp key_mode(nil), do: "whole"
+  defp key_mode(:diff), do: "diff"
+
+  defp key_mode(changed) when is_list(changed),
+    do: "paths " <> Base.encode16(:crypto.hash(:sha256, Enum.join(Enum.sort(changed), <<0>>)))
 
   defp key_miss(%Result{status: :failed, step: step} = result, store, key) when is_binary(key) do
     case Gatehouse.StepKey.recorded(store, key) do
@@ -1270,6 +1314,13 @@ defmodule Gatehouse.Gates do
     else
       _ -> nil
     end
+  end
+
+  # A step judged per actor counts a row or a key only for the actor it
+  # was judged for (`testing/FR-1343`).
+  defp inputs(%Step{actor: true} = step) do
+    with text when is_binary(text) <- inputs(%{step | actor: false}),
+         do: text <> " actor " <> (System.get_env("GATEHOUSE_ACTOR") || "")
   end
 
   defp inputs(%Step{inputs: nil}), do: ""
@@ -1377,7 +1428,7 @@ defmodule Gatehouse.Gates do
     if environmental != [], do: exit({:shutdown, @tempfail})
 
     results
-    |> Enum.filter(&(&1.status == :warned or (&1.status == :earlier and &1.message)))
+    |> Enum.filter(&(&1.status == :warned or (&1.status in [:earlier, :cached] and &1.message)))
     |> Enum.map(& &1.step.name)
     |> case do
       [] -> :ok

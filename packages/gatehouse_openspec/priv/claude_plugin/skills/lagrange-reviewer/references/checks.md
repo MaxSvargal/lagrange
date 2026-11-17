@@ -12,6 +12,13 @@ git -C LANE status --porcelain
 
 Empty output passes. Anything else: send back, naming the paths.
 
+A lane makes one commit at its end (`task_commit CHANGE --ticked`), with
+a checkpoint commit only before a risky step or a handover. Read each
+task's history from its tick and evidence lines in `tasks.md`, never from
+the number of commits or `Task:` trailers: one commit for many tasks is
+not a finding. Its precommit verdict was recorded by the commit itself,
+on the staged tree.
+
 ## Trial merge and gates
 
 ```sh

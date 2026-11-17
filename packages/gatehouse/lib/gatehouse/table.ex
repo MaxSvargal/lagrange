@@ -73,8 +73,9 @@ defmodule Gatehouse.Table do
 
   defp cell(text), do: String.replace(text, "|", "\\|")
 
-  # `:ok`, or `{:error, problems}` naming each step with no fix and each
-  # static step of a push gate that needs another (`testing/FR-939`).
+  # `:ok`, or `{:error, problems}` naming each step with no fix, each
+  # static step of a push gate that needs another (`testing/FR-939`) and
+  # each step judged per actor with no `actor: true` (`testing/FR-1343`).
   @doc false
   @spec check(%{atom() => [Step.t()]}) :: :ok | {:error, [String.t()]}
   def check(lists) do
@@ -84,10 +85,21 @@ defmodule Gatehouse.Table do
           blank_fix?(step.fix),
           do: "#{gate} step `#{step.name}` declares no fix"
 
-    case fixless ++ edges(lists) do
+    case fixless ++ edges(lists) ++ actorless(lists) do
       [] -> :ok
       problems -> {:error, problems}
     end
+  end
+
+  # testing/FR-1343: a step whose check or run calls `Gatehouse.Actor` is
+  # judged per actor, so its input key must hold the actor.
+  defp actorless(lists) do
+    for {gate, steps} <- lists,
+        step <- steps,
+        !step.actor,
+        module = Gatehouse.Actor.read_by(step),
+        do:
+          "#{gate} step `#{step.name}` calls `Gatehouse.Actor` in #{inspect(module)} and declares no `actor: true`"
   end
 
   # In a push gate a static step needs only compile, so one run reports every
@@ -174,7 +186,7 @@ defmodule Gatehouse.Table do
         Mix.raise("""
         gates.check:
         #{Enum.map_join(problems, "\n", &"  #{&1}")}
-        Fix: give a step with no fix a `fix:`, and drop an edge between static steps, in #{inspect(module || :"gates: in .gatehouse.exs")}
+        Fix: give a step with no fix a `fix:`, drop an edge between static steps, and declare `actor: true` on a step that reads the actor, in #{inspect(module || :"gates: in .gatehouse.exs")}
         """)
     end
   end

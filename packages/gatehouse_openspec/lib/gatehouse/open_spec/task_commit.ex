@@ -17,10 +17,12 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
   `tasks.md` leaves it open, or when a trailer is outside the list.
   """
 
-  alias Gatehouse.OpenSpec.Tasks
+  alias Gatehouse.OpenSpec.{TaskLedger, Tasks}
 
   @trailers ~w(Test-Rewrite Co-Authored-By)
   @text_limit 50
+  @lines ["Fault-injection:", "Caught-by:"]
+  @no_behavior ~r/\{no-behavior:[^}]*\}/
   @dangling ~w(a an the in on at of to for from by with into and or but while than as)
 
   @type task :: %{
@@ -36,12 +38,12 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
   """
   @spec message(String.t(), task(), [String.t()]) :: String.t()
   def message(change, %{id: id, text: text}, trailers) do
-    subject = summary(text)
+    subject = summary(text, @text_limit)
 
     Enum.join([subject, "", "Change: #{change}", "Task: #{id}" | trailers], "\n") <> "\n"
   end
 
-  defp summary(text) do
+  defp summary(text, limit) do
     line =
       text
       |> String.split("\n", parts: 2)
@@ -52,18 +54,18 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
     words = for [word] <- Regex.scan(~r/(?:`[^`]*`|[^\s`]+)+|`/, first), do: word
     sentence = Enum.join(words, " ")
 
-    if String.length(sentence) <= @text_limit do
+    if String.length(sentence) <= limit do
       sentence
     else
       words
       |> Enum.reduce_while([], fn word, kept ->
-        if String.length(Enum.join(Enum.reverse([word | kept]), " ")) <= @text_limit,
+        if String.length(Enum.join(Enum.reverse([word | kept]), " ")) <= limit,
           do: {:cont, [word | kept]},
           else: {:halt, kept}
       end)
       |> Enum.drop_while(&(String.trim_trailing(&1, ",;:") in @dangling))
       |> case do
-        [] -> String.slice(sentence, 0, @text_limit)
+        [] -> String.slice(sentence, 0, limit)
         kept -> kept |> Enum.reverse() |> Enum.join(" ") |> String.trim_trailing(",;: ")
       end
     end
@@ -87,6 +89,83 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
          {:ok, body} <- staged_tasks(root, change, tasks_md),
          {:ok, found} <- ticked(body, change, task) do
       run(root, message(change, found, trailers), Keyword.get(opts, :env, []))
+    end
+  end
+
+  # The message of one commit of `tasks` (each as for `message/3`, in task
+  # order) in `change`, with `trailers` after the `Change:` and `Task:` ones.
+  defp ticked_message(change, [task], trailers), do: message(change, task, trailers)
+
+  defp ticked_message(change, [first | _] = tasks, trailers) do
+    prefix = "#{length(tasks)} tasks: "
+    subject = prefix <> summary(first.text, @text_limit - String.length(prefix))
+    ids = Enum.map(tasks, &"Task: #{&1.id}")
+
+    Enum.join([subject, "", "Change: #{change}" | ids] ++ trailers, "\n") <> "\n"
+  end
+
+  @doc """
+  Commits what is staged in `root` as every task of `change` that the
+  staged `tasks.md` ticks and HEAD's leaves open, with the options of
+  `commit/5`. Returns the new commit's sha, or the reason nothing was
+  committed.
+  """
+  @spec commit_ticked(Path.t(), String.t(), [String.t()], keyword()) ::
+          {:ok, String.t()} | {:error, String.t()}
+  def commit_ticked(root, change, trailers, opts \\ []) do
+    tasks_md =
+      Path.join([Keyword.get(opts, :openspec, "openspec"), "changes", change, "tasks.md"])
+
+    with :ok <- trailers(trailers),
+         :ok <- staged(root),
+         {:ok, body} <- staged_tasks(root, change, tasks_md),
+         {:ok, tasks} <- newly_ticked(root, body, change, tasks_md),
+         :ok <- evidence(tasks) do
+      found = Map.new(Tasks.parse(body), &{&1.id, &1})
+      ordered = Enum.map(tasks, &(found[&1.key] || %{id: &1.key, text: &1.text}))
+      run(root, ticked_message(change, ordered, trailers), Keyword.get(opts, :env, []))
+    end
+  end
+
+  defp newly_ticked(root, body, change, tasks_md) do
+    held =
+      case git(root, ["show", "HEAD:./" <> tasks_md]) do
+        {:ok, head} ->
+          for task <- TaskLedger.tasks(head), task.ticked?, into: MapSet.new(), do: task.key
+
+        {:error, _} ->
+          MapSet.new()
+      end
+
+    case for(
+           task <- TaskLedger.tasks(body),
+           task.ticked?,
+           not MapSet.member?(held, task.key),
+           do: task
+         ) do
+      [] ->
+        {:error,
+         "the staged tasks.md of #{change} ticks no task that HEAD leaves open; tick the tasks done and stage tasks.md"}
+
+      tasks ->
+        {:ok, tasks}
+    end
+  end
+
+  defp evidence(tasks) do
+    missing =
+      for task <- tasks,
+          not Regex.match?(@no_behavior, task.text),
+          line <- @lines,
+          not Enum.any?(task.notes, &String.starts_with?(&1, line)),
+          do: "task #{task.key} has no `#{line}` line"
+
+    case missing do
+      [] ->
+        :ok
+
+      _ ->
+        {:error, Enum.join(missing, "; ") <> " (verification/FR-1004); add each under its task"}
     end
   end
 

@@ -7,15 +7,16 @@ run hangs, or before recording a speed. The run table is in
 ## Which run, and when
 
 **Lines code in parallel; heavy runs take turns** (`testing/FR-935`). While
-iterating run the failing tests, then `mix test.affected`, then the cheap
-gates. [`mix prepush`](gates.md#push) runs the full suite.
+iterating run the failing tests, then `mix test.affected`, then the
+steps you touched with `mix gatehouse.step NAME`; the commit runs the
+cheap gates on the staged tree. [`mix prepush`](gates.md#push) runs the full suite.
 
 **A machine runs `GATEHOUSE_HEAVY_RUNS` heavy runs at a time, one unless set**
 (`testing/FR-935`; a loop host sets 2). `mix test.lanes`, `mix test.lanes
 --full`, `mix prepush`, a Molecule scenario and an image-building test hold a
 seat, a loopback port from 47047 down in steps of two; one beyond the count
-waits and prints who holds the first. A light run, `mix test` or `mix
-precommit`, takes no seat and waits on no seat. A dead holder frees its seat, so
+waits and prints who holds the first. A light run, `mix test`, `mix
+precommit` or the commit's own gate, takes no seat and waits on no seat. A dead holder frees its seat, so
 nobody kills anything. Run other heavy work under `mix gatehouse.heavy --
 COMMAND`, never a process that only sleeps on the port.
 `GATEHOUSE_HOST_HEAVY_RUNS` adds host seats from 47000 down, shared by a host's

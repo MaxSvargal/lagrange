@@ -9,6 +9,7 @@ defmodule Mix.Tasks.Gatehouse.Run do
       mix gatehouse.run prepush     # every step, skipping those passed since the last green run
       mix gatehouse.run precommit --base develop   # the diff checks compare against develop
       mix gatehouse.run precommit --json   # one JSON line per step result, as each lands
+      mix gatehouse.run precommit --tree SHA   # the staged tree SHA, as the pre-commit hook judges it
 
   `--base REF` is the ref the diff checks compare against, over `base:` in `.gatehouse.exs`
   (`verification/FR-1005`); `--since REF` scopes a gate but `precommit` by the paths changed since
@@ -16,11 +17,16 @@ defmodule Mix.Tasks.Gatehouse.Run do
   `findings` (`file`, `line`, `message`, read from the step's message) and the step's `fix`. A step
   that ended `environment` adds its `kind` (`disk`, `read-only`, `docker` or `heavy_run`), and the run exits 75 (`testing/FR-1059`).
 
+  `--tree SHA` judges the staged tree SHA for the `pre-commit` hook (`testing/FR-1344`,
+  `Gatehouse.CommitGate`): a verdict that stands on it decides, else the steps run in the checkout
+  when its working tree is SHA and in a shadow worktree at SHA otherwise, and the verdict is
+  recorded, red included.
+
   It prints a summary and raises naming each failed or skipped step.
   """
   use Mix.Task
 
-  @switches [all: :boolean, base: :string, since: :string, json: :boolean]
+  @switches [all: :boolean, base: :string, since: :string, json: :boolean, tree: :string]
   @at ~r/^\s*(?:\[[^\]]+\]\s+)?(?<file>[^\s:]+):(?<line>\d+)(?::\d+)?:?\s*(?<message>.*)$/
   @listed ~r/^\s*(?:\*\s+(?<file>\S+)|(?<path>\/\S+))\s*$/
   @ansi ~r/\e\[[0-9;]*m/
@@ -33,15 +39,23 @@ defmodule Mix.Tasks.Gatehouse.Run do
     case OptionParser.parse(args, strict: @switches) do
       {opts, [gate], []} ->
         printing = if opts[:json], do: [on_result: &print/1], else: []
+        gate_opts = Keyword.take(opts, [:all, :base, :since, :json]) ++ printing
 
-        Gatehouse.Gates.main(
-          String.to_atom(gate),
-          Gatehouse.Config.read(),
-          Keyword.take(opts, [:all, :base, :since, :json]) ++ printing
-        )
+        case {gate, opts[:tree]} do
+          {_gate, nil} ->
+            Gatehouse.Gates.main(String.to_atom(gate), Gatehouse.Config.read(), gate_opts)
+
+          {"precommit", tree} ->
+            Gatehouse.CommitGate.run(tree, Gatehouse.Config.read(), gate_opts)
+
+          _other ->
+            Mix.raise("--tree judges a staged tree and takes the precommit gate only")
+        end
 
       _other ->
-        Mix.raise("usage: mix gatehouse.run GATE [--all] [--base REF] [--since REF] [--json]")
+        Mix.raise(
+          "usage: mix gatehouse.run GATE [--all] [--base REF] [--since REF] [--json] [--tree SHA]"
+        )
     end
   end
 
@@ -58,9 +72,10 @@ defmodule Mix.Tasks.Gatehouse.Run do
 
   defp kind_name(kind), do: Gatehouse.Environment.label(kind)
 
-  defp findings(message) when message in [nil, ""], do: []
+  @doc false
+  def findings(message) when message in [nil, ""], do: []
 
-  defp findings(message) do
+  def findings(message) do
     plain = String.replace(message, @ansi, "")
 
     case Enum.flat_map(String.split(plain, "\n"), &finding/1) do

@@ -169,6 +169,7 @@ defmodule Ops.Gates do
            step("openspec.check", "every OpenSpec and docs process check",
              command: "openspec.check --all",
              run: task("openspec.check", ["--all"]),
+             actor: true,
              needs: [@compile_step],
              fix: {:edit, "what the Fix: line under each failing check above names"}
            ),
@@ -260,11 +261,13 @@ defmodule Ops.Gates do
            "the colliding id printed above in the open change; `mix openspec.id.next` gives a free one"}
       ),
       spec_check("unreserved ids", Gatehouse.OpenSpec.UnreservedIds,
+        actor: true,
         fix:
           {:edit,
            "each id printed above: run the `mix gatehouse.openspec.id_next --claim ID` it names, or renumber to the free id it names"}
       ),
       spec_check("openspec.status.check", Gatehouse.OpenSpec.Status,
+        actor: true,
         fix:
           {:edit, "each change printed above: its status in tasks.md must match its ticked tasks"}
       ),
@@ -450,12 +453,13 @@ defmodule Ops.Gates do
     }
   end
 
-  defp spec_check(name, check, fix: fix) do
+  defp spec_check(name, check, opts) do
     %Step{
       name: name,
       check: check,
       after: [],
-      fix: fix,
+      fix: Keyword.fetch!(opts, :fix),
+      actor: Keyword.get(opts, :actor, false),
       run: fn _argv ->
         case Gatehouse.Gates.run_check(check, Gatehouse.Config.root()) do
           {:ok, ""} ->
@@ -528,6 +532,7 @@ defmodule Ops.Gates do
         "a change to code a role macro injects names the replay keys it moves in the engine CHANGELOG (`engine/FR-605`)",
         command: "Ops.ReplayKeys.run/1",
         run: fn _argv -> Ops.ReplayKeys.run(@root) end,
+        actor: true,
         inputs: fn -> Gatehouse.Base.inputs(@root) end,
         paths: ["packages/lagrange_engine/{lib/**,CHANGELOG.md}"],
         fix:

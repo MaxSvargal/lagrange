@@ -197,3 +197,23 @@ MEASURED 2026-11-17 on the developer Mac (14 cores, load average 45 to 96), trai
 ## From the openspec check budget (`check-the-openspec-tree-in-thirty-seconds`, `gates/FR-028`)
 
 MEASURED 2026-11-17 on the developer Mac (14 CPUs), `time mix openspec.check --all` on the lane tree cut from `223de52c0`: base 110.6 s at load 54 to 72; after the change, at most 2 steps side by side, 18.1 s at load 31 to 30 with no `budget:` line, 38.1 s at load 67 and 64.9 s (run 35.4 s) at load 65 to 102, where scenario links and spec refs pass their 5 s budget. With the file lists from git, 82.9 s (run 34.0 s, scenario links 11.6 s) at load 91 to 79. Record: `check-the-openspec-tree-in-thirty-seconds` design.md, Evidence.
+
+## Commit gate (`make-the-commit-the-gate`)
+
+MEASURED 2026-11-17 on the developer Mac (14 CPUs), worktree at `f2e65fb70` before any code change of the lane (task 1.1), `GATEHOUSE_ACTOR=agent GATEHOUSE_LOCAL_ONLY=1`, three runs per case in order edit, again, tick. Method: "commit" is what a commit costs the lane today, the PreToolUse guards (`mix gatehouse.step readonly`, `mix gatehouse.step test_integrity`) plus the background `mix gatehouse.run precommit --json` until its verdict lands, on an uncommitted edit; "again" is `mix gatehouse.run precommit --json` with nothing changed since the previous run. Seconds, with the 5-minute load average at the start:
+
+| Case | Run 1 | Run 2 | Run 3 |
+|---|---|---|---|
+| one-line edit in `packages/gatehouse/lib` | 828.2 s (load 48.8, red: `pubsub_check` timed out) | 269.3 s (load 40.7) | 504.3 s (load 32.6) |
+| `tasks.md` tick only | 99.6 s (load 51.5) | 63.5 s (load 33.4) | 129.9 s (load 137.7) |
+| `mix precommit` again, nothing changed | 95.4 s (load 45.5) | 5.3 s (load 33.6) | 20.1 s (load 157.4) |
+
+After, MEASURED 2026-11-17 on the same Mac, lane worktree with every code change of the lane in place (task 5.3), after a green `mix precommit` dry run, `MIX_ENV=test GATEHOUSE_ACTOR=agent GATEHOUSE_LOCAL_ONLY=1`, three runs per case in order edit, again, tick. Method: "commit" is what the `pre-commit` hook now runs, `mix gatehouse.run precommit --tree <tree>` in place on the tree a temporary index writes after `git add -A`; the edit is a blank line and a comment appended to `packages/gatehouse/lib/gatehouse/result.ex`; "again" is the same call on the same tree; "tick" is the edit undone and one `tasks.md` box ticked. Seconds, with the 5-minute load average at the start:
+
+| Case | Run 1 | Run 2 | Run 3 |
+|---|---|---|---|
+| one-line edit in `packages/gatehouse/lib` | 585.7 s (load 66.2) | 495.4 s (load 78.9, red: `pubsub_check` timed out, `registries` over its memory baseline) | 691.2 s (load 55.7, red: `pubsub_check` timed out) |
+| `tasks.md` tick only | 228.1 s (load 74.7) | 101.0 s (load 58.5) | 72.6 s (load 72.8) |
+| `mix precommit` again, nothing changed | 31.6 s (load 73.6) | 10.6 s (load 60.2, the red verdict stands) | 8.6 s (load 74.0, the red verdict stands) |
+
+Reading: the load was 1.5 to 2 times the before runs, so the edit case shows no gain; its cost is the steps the diff reaches, which the cache does not shorten by design. "Again" decides on the recorded verdict in one boot. A tick still runs every step that declares no `paths:` (`text`, `prompt_names`, `task_ledger`, `quarantine`, `gate_answers`, `boundary.packages`, `sobelow`, `dead_paths`), since such a step keys on the whole tree (design D2); about ten keyed steps report `cached`, and `compile` does not rebuild. Declaring `paths:` on those steps is the follow-on that makes the tick case cheap. The before "commit" also left the lane waiting for a background verdict; the after commit holds its verdict when it returns.

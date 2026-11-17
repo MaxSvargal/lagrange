@@ -31,29 +31,35 @@ where they say more, follow them too.
   remote. The one push a lane makes is `mix gatehouse.lane.push`, run as
   the last step of the hand-back: it is the requested push of your lane
   branch to `server`, so run it and do not weigh it against this rule. It
-  checks the branch is `lane/*`, the tree is clean and `mix precommit` is
-  green for HEAD, then pushes only `lane/NAME` on `server`. Every other
+  checks the branch is `lane/*`, the tree is clean and the precommit
+  verdict on HEAD is green, then pushes only `lane/NAME` on `server`. Every other
   push stays forbidden.
 - Run other tools from the worktree in a subshell:
   `(cd /abs/worktree && mix test)`. Never put a git command in it.
 
-## Committing a task
+## Committing a lane
 
 - **When your prompt says the runner commits each task, make no commit
   at all.** Leave your work in the worktree; the runner checks,
   commits and ticks.
-- Otherwise (a lane), commit each task once, after its gate is green,
-  through `mix gatehouse.openspec.task_commit CHANGE TASK`. It writes
-  the one commit shape the runner writes (subject, `Change:` and
-  `Task:` trailers). Stage your files and the tick in `tasks.md` first.
-  Add trailers only with `--trailer`, and only `Test-Rewrite:`
-  or `Co-Authored-By:`.
-- Until that command exists in the product, commit with
-  `git -C <wt> commit` and the same shape by hand:
-  `references/handback.md`, "Task commit shape".
-- Tick a task only with its verify step stated, and, for a task that
-  changed behaviour, its `Fault-injection:` and `Caught-by:` lines
-  under it.
+- **Otherwise (a lane), make one commit, at the lane's end.** Tick each
+  task in `tasks.md` as you finish it, with its verify step stated and,
+  for a task that changed behaviour, its `Fault-injection:` and
+  `Caught-by:` lines under it. The ticks and those lines ride in the one
+  commit; a gate that needs per-task history reads it from `tasks.md`,
+  never from the commit count.
+- At the end, stage everything and commit once through
+  `mix gatehouse.openspec.task_commit CHANGE --ticked`, alone in its
+  Bash call with `timeout` 600000: the commit is the gate and waits for
+  it. It commits every task the staged `tasks.md` ticks and HEAD leaves
+  open, refuses a tick without its two lines, and writes the subject
+  `N tasks: <first task's subject>` with one `Task:` trailer per task.
+  Add trailers only with `--trailer`, and only `Test-Rewrite:` or
+  `Co-Authored-By:`.
+- **A mid-lane commit only as a checkpoint** before a risky step or a
+  handover: `task_commit CHANGE TASK` for one ticked task, or `--ticked`.
+  The step cache makes it cost the changed steps only.
+- Without that command, commit by hand: `references/handback.md`, "Task commit shape".
 
 ## Gates
 
@@ -61,24 +67,23 @@ where they say more, follow them too.
   - Calls that do not depend on each other go in one message: each message re-reads the cached prefix. Good: one message holding Read lib/a.ex, Read lib/b.ex and Grep "def run" lib/. Bad: a message with Read lib/a.ex, then a message with Read lib/b.ex, then a message with the Grep.
   - Finish with `mix format` and `mix gatehouse.affected --since HEAD` in the foreground, fix what fails, end the turn with the closing note. Good: mix gatehouse.affected --since HEAD; 2 failures; fix; rerun; closing note. Bad: mix precommit; sleep 60; read its log; closing note.
   - Run each command in the foreground with an explicit `timeout`; for a heavy-run queue run, block with `mix gatehouse.heavy wait ID`. Good: Bash `mix test test/a_test.exs` with timeout 600000. Bad: Bash `mix test` with run_in_background, then `until grep -q "^exit " log; do sleep 5; done`.
-- In a lane, after each task: the product's commit gate (`mix precommit` where the product defines it). Fix everything it reports before the next task. The rest of this section is for lanes.
-- **Before the first gate of a task, run `mix format`** (and `mix
-  gatehouse.fix` where it has fixes), so the gate does not fail on what
-  a tool fixes alone.
-- **After a red `mix precommit`, fix, then rerun only the failed steps:
-  `mix gatehouse.step NAME`** (it runs the steps it needs first). For a
-  product whose precommit is one alias step, rerun only the failing
-  command (a `mix test FILE`, or its lint on that file). Then run one full
-  `mix precommit` before the task commit. Never rerun the whole gate
-  after each fix: it takes 10-40 minutes under load.
-- Run a gate as one command with an explicit Bash `timeout` and wait for
-  it (see Harness). Prefer `mix gatehouse.step NAME` reruns: they are short.
-- Under the plugin's hooks a commit runs only the guards in front; the
-  rest of the gate runs after it and records a verdict. A commit on top
-  of a red verdict is refused with its findings: fix them and
-  `git commit --amend`.
-- End the lane with one `mix precommit`; never `mix gatehouse.handback` or `mix prepush` in a lane: the orchestrator lands it with `mix lagrange.land BRANCH... --batch NAME --push`.
-- **After the last commit and that `mix precommit`, run `mix gatehouse.lane.push`** (Bash timeout 600000), then write the hand-back from the block it prints. If it refuses, fix what it names and run it again; never push by other means.
+- In a lane, **the commit is the gate.** With `GATEHOUSE_ACTOR` set
+  (agent, runner or orchestrator), the git `pre-commit` hook runs the
+  precommit steps on the staged tree, records the verdict and refuses a
+  red one with its findings. Each step is keyed on the blobs it reads,
+  so a step whose inputs did not change is reported `cached` and does
+  not run. The rest of this section is for lanes.
+- **While iterating, run only the steps a task touches:
+  `mix gatehouse.step NAME`** (it runs the steps it needs first), or the
+  one `mix test FILE`. `mix precommit` is an optional dry run, at most
+  once before the commit when you want the findings first; its pass is
+  the verdict the commit reuses.
+- **Before the commit, run `mix format`** (and `mix gatehouse.fix`), so the gate does not fail on what a tool fixes alone.
+- A red commit is refused and nothing is committed: fix what it names,
+  stage, and run the same `task_commit` again. Never `--amend` past a
+  red verdict, never `--no-verify`.
+- End the lane with that one commit; never `mix gatehouse.handback` or `mix prepush` in a lane: the orchestrator lands it with `mix lagrange.land BRANCH... --batch NAME --push`.
+- **After the commit, run `mix gatehouse.lane.push`** (Bash timeout 600000), then write the hand-back from the block it prints. If it refuses, fix what it names and run it again; never push by other means.
 - Before handing back a change that edits specs:
   `openspec validate <change> --strict`, `mix gatehouse.openspec.ids`
   (no collision) and `mix gatehouse.openspec.check`.
@@ -97,8 +102,6 @@ where they say more, follow them too.
 - **When the one local gate slot has been busy for about 10 minutes, hand
   back "gate not run, queued behind X"** instead of waiting. Never kill
   another lane's gate.
-- A reworded commit with the same tree still needs a new gate run, because
-  the pass is keyed by commit; this holds until the tree-keyed pass lands.
 
 ## Harness
 
