@@ -84,7 +84,11 @@ defmodule Gatehouse.FirstRedTest do
     dir: dir
   } do
     # The gate raises at its end for the failed step; the red was out by then.
-    assert_raise Mix.Error, fn -> Gates.main(:prepush, [gates: Gate], free: 40 * @gib) end
+    # `all: true`: `early` fails fast needing nothing, a cheap red under
+    # `testing/FR-1321` that would stop `late`; the whole run keeps going.
+    assert_raise Mix.Error, fn ->
+      Gates.main(:prepush, [gates: Gate], free: 40 * @gib, all: true)
+    end
 
     assert [event] = dir |> Path.join("seen.bin") |> File.read!() |> :erlang.binary_to_term()
     assert event["data"]["step"] == "early"
@@ -102,7 +106,9 @@ defmodule Gatehouse.FirstRedTest do
   test "the red is read from inside the later step even when the early step ends late", %{
     dir: dir
   } do
-    assert_raise Mix.Error, fn -> Gates.main(:prepush, [gates: SlowGate], free: 40 * @gib) end
+    assert_raise Mix.Error, fn ->
+      Gates.main(:prepush, [gates: SlowGate], free: 40 * @gib, all: true)
+    end
 
     assert [event] = dir |> Path.join("seen.bin") |> File.read!() |> :erlang.binary_to_term()
     assert event["data"]["step"] == "early"

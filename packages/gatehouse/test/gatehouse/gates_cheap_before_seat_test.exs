@@ -171,9 +171,11 @@ defmodule Gatehouse.GatesCheapBeforeSeatTest do
         _ -> nil
       end)
 
+    # A row is indented by two spaces; the error lines under a failed row
+    # (`testing/FR-1322`) by four, and are not rows.
     rows =
       for line <- String.split(summary, "\n", trim: true),
-          [name, rest] <- [line |> String.trim_leading() |> String.split(" ", parts: 2)],
+          [_, name, rest] <- [Regex.run(~r/^  (\S+)\s+(.*)$/, line) || []],
           into: %{},
           do: {name, String.trim(rest)}
 
