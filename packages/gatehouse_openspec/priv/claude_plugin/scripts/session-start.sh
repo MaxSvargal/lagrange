@@ -27,6 +27,14 @@ case "$session" in
 *) [ -z "${CLAUDE_ENV_FILE:-}" ] || echo "export LAGRANGE_SESSION_ID=$session" >>"$CLAUDE_ENV_FILE" ;;
 esac
 
+# testing/FR-1351: every shell of the session starts its VMs with scheduler
+# busy-wait off. The line is evaluated when the env file is sourced, so it
+# keeps the shell's own ERL_AFLAGS and any +sbwt already in it, adds no +S
+# and adds nothing a second time.
+[ -z "${CLAUDE_ENV_FILE:-}" ] || cat >>"$CLAUDE_ENV_FILE" <<'LINE'
+case " ${ERL_AFLAGS:-} " in *" +sbwt "*) ;; *) export ERL_AFLAGS="${ERL_AFLAGS:+$ERL_AFLAGS }+sbwt none +sbwtdcpu none +sbwtdio none" ;; esac
+LINE
+
 dir=$(jq -r '.cwd // ""' <<<"$input")
 [ -n "$dir" ] || dir=$PWD
 while [ "$dir" != / ] && [ ! -f "$dir/.gatehouse.exs" ]; do dir=$(dirname "$dir"); done
