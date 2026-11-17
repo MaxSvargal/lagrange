@@ -185,6 +185,37 @@ defmodule Gatehouse.OpenSpec.WarmWorktreeTest do
     assert message =~ "brotli"
   end
 
+  @tag scenario: "testing/FR-1326/S3"
+  test "a different lock falls back to a cold preparation and copies no build", %{tmp_dir: dir} do
+    r = repo(dir)
+    File.write!(Path.join(r.main, "mix.lock"), "%{\"x\" => 1}\n")
+
+    stderr =
+      ExUnit.CaptureIO.capture_io(:stderr, fn ->
+        assert {:ok, %{copied: false, compiled: []}} = Warm.warm(r.wt, from: r.main, mix: r.mix)
+      end)
+
+    assert stderr =~ "mix.lock differs"
+    refute File.exists?(Path.join(r.wt, "_build/test"))
+    assert mix_calls(r.log) == "test deps.get\ntest compile\n"
+    assert File.read!(Path.join(r.wt, "_build/gatehouse_prepared")) =~ ~r/ test\n\z/
+  end
+
+  @tag scenario: "testing/FR-1326/S4"
+  test "a refresh copies nothing and touches no source", %{tmp_dir: dir} do
+    r = repo(dir)
+    assert {:ok, %{copied: true}} = Warm.warm(r.wt, from: r.main, mix: r.mix)
+    File.write!(Path.join(r.wt, "mix.exs"), "# an edit\n")
+    File.write!(Path.join(r.wt, "_build/marker"), "kept")
+    {before, 0} = System.cmd("git", ["-C", r.wt, "status", "--porcelain"])
+
+    assert {:ok, %{copied: false, compiled: []}} = Warm.warm(r.wt, from: r.main, mix: r.mix)
+    assert File.read!(Path.join(r.wt, "_build/marker")) == "kept"
+    assert File.read!(Path.join(r.wt, "mix.exs")) == "# an edit\n"
+    assert {^before, 0} = System.cmd("git", ["-C", r.wt, "status", "--porcelain"])
+    assert mix_calls(r.log) == ""
+  end
+
   @tag scenario: "testing/FR-1326/S5"
   test "a directory that is not a worktree, or a source with no _build, is refused and unchanged",
        %{

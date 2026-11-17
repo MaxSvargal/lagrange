@@ -15,7 +15,9 @@
 - [x] 2.2 Write `testing/FR-1326/S2` first; red while no dependency is built on a gap. Then run `deps.compile DEP --force` for the dependencies the check names, by design D2 step 4. Verify the file's tests. Fault-injection plan: compile every dependency; S2's recorded stub arguments name both.
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/warm.ex -- every dependency of `deps/` compiled, not the ones the check names
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/warm_worktree_test.exs -- "a missing artifact is built, for that dependency alone"
-- [ ] 2.3 Write `testing/FR-1326/S3` and `S4` first; red while a different lock or a second run is not told apart. Then add the lock comparison, the fallback and the idempotence by designs D3 and D4. Verify the file's tests. Fault-injection plan: copy on every run; S4's copy count is not zero.
+- [x] 2.3 Write `testing/FR-1326/S3` and `S4` first; red while a different lock or a second run is not told apart. Then add the lock comparison, the fallback and the idempotence by designs D3 and D4. Verify the file's tests. Fault-injection plan: copy on every run; S4's copy count is not zero.
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/warm.ex -- the warm-already clause dropped, so every run copies
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/warm_worktree_test.exs -- "a refresh copies nothing and touches no source"
 
 ## 3. Gates
 

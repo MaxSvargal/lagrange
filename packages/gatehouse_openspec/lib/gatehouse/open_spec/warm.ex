@@ -79,7 +79,11 @@ defmodule Gatehouse.OpenSpec.Warm do
 
     with :ok <- worktree(dir),
          {:ok, from} <- source(dir, opts[:from]) do
-      with {:ok, done} <- copy_from(from, dir), do: build_gaps(dir, done, opts)
+      cond do
+        read_lock(from) != read_lock(dir) -> cold(from, dir, opts)
+        warm?(dir) -> {:ok, %{copied: false, compiled: []}}
+        true -> with {:ok, done} <- copy_from(from, dir), do: build_gaps(dir, done, opts)
+      end
     end
   end
 
@@ -122,6 +126,40 @@ defmodule Gatehouse.OpenSpec.Warm do
         {:ok, from}
     end
   end
+
+  # Warm already: the stamp holds this lock, `deps/` is a directory of its own and the check passes.
+  defp warm?(dir) do
+    File.read(Path.join(dir, "_build/gatehouse_prepared")) == {:ok, stamp(dir)} and
+      match?({:ok, %{type: :directory}}, File.lstat(Path.join(dir, "deps"))) and check(dir) == []
+  end
+
+  # D4: a different lock copies no build; the worktree fetches and compiles as a cold preparation does.
+  defp cold(from, dir, opts) do
+    IO.puts(:stderr, "mix.lock differs between #{from} and #{dir}; preparing #{dir} cold")
+    mix = opts[:mix] || System.find_executable("mix")
+
+    Enum.reduce_while(~w(deps.get compile), :ok, fn step, :ok ->
+      case System.cmd(mix, [step],
+             cd: dir,
+             env: mix_env() ++ (opts[:env] || []),
+             stderr_to_stdout: true
+           ) do
+        {_, 0} -> {:cont, :ok}
+        {out, _} -> {:halt, {:error, "mix #{step} failed in #{dir}:\n" <> tail(out)}}
+      end
+    end)
+    |> case do
+      :ok ->
+        File.mkdir_p!(Path.join(dir, "_build"))
+        File.write!(Path.join(dir, "_build/gatehouse_prepared"), stamp(dir))
+        still_missing(dir, %{copied: false, compiled: []})
+
+      error ->
+        error
+    end
+  end
+
+  defp read_lock(dir), do: File.read(Path.join(dir, "mix.lock"))
 
   defp copy_from(from, dir) do
     LaneNew.clone_in(from, dir)
