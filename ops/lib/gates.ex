@@ -526,6 +526,7 @@ defmodule Ops.Gates do
       "the build's links resolve and its native dependencies hold their artifacts (`gates/FR-026`)",
       command: "Ops.Gates.WorktreeCheck.run/1",
       run: fn _argv -> Ops.Gates.WorktreeCheck.run(@root) end,
+      tree: "checks the build's links and native artifacts, which no tracked file names",
       fix: {:command, "mix gatehouse.worktree.warm"}
     )
   end
