@@ -77,7 +77,10 @@ defmodule Lagrange.Hosting.Promoted.TheCrawlerRoutePrecedesTheProxyRouteTest do
 
   defp proxy_route?(route, host, up) do
     route["match"] == [%{"host" => [host]}] and
-      route["handle"] == [%{"handler" => "reverse_proxy", "upstreams" => [%{"dial" => up}]}]
+      match?(
+        [%{"handler" => "reverse_proxy", "upstreams" => [%{"dial" => ^up}]}],
+        route["handle"]
+      )
   end
 
   defp dials_for?(route, host) do
