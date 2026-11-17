@@ -1,0 +1,57 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-528/S1
+    test: test/lagrange/loop/dependency_match_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-528/S2
+    test: test/lagrange/loop/dependency_match_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-528/S3
+    test: test/lagrange/loop/dependency_match_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-528/S4
+    test: test/lagrange/loop/dependency_match_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-529/S1
+    test: test/lagrange/loop/compiled_before_turn_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-529/S2
+    test: test/lagrange/loop/compiled_before_turn_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-529/S3
+    test: test/lagrange/loop/compiled_before_turn_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-529/S4
+    test: test/lagrange/loop/compiled_before_turn_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-530/S1
+    test: test/lagrange/loop/no_progress_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-530/S2
+    test: test/lagrange/loop/no_progress_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-530/S3
+    test: test/lagrange/loop/no_progress_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-530/S4
+    test: test/lagrange/loop/no_progress_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-530/S5
+    test: test/lagrange/loop/no_progress_test.exs
+    app: lagrange_loop
+  - id: deployment/FR-425/S1
+    test: test/loop_host_profile_slots_test.exs
+    app: lagrange_host
+  - id: deployment/FR-425/S2
+    test: test/loop_host_profile_slots_test.exs
+    app: lagrange_host
+  - id: deployment/FR-425/S3
+    test: test/loop_host_profile_slots_test.exs
+    app: lagrange_host
