@@ -602,7 +602,7 @@ axonn	LagrangeWeb.Shell.Draft	16	4
 axonn	LagrangeWeb.Shell.Gate	3	5
 axonn	LagrangeWeb.Shell.Guide	1	0
 axonn	LagrangeWeb.Shell.Header	1	1
-axonn	LagrangeWeb.Shell.Hooks	1	6
+axonn	LagrangeWeb.Hooks	1	6
 axonn	LagrangeWeb.Shell.Live.Activity	1	0
 axonn	LagrangeWeb.Shell.Live.CapabilityTier	2	0
 axonn	LagrangeWeb.Shell.Live.ClientScope	2	0
@@ -619,7 +619,7 @@ axonn	LagrangeWeb.Shell.Rail.Changes	1	0
 axonn	LagrangeWeb.Shell.Rail.Presenter	2	0
 axonn	LagrangeWeb.Shell.Redraw	4	1
 axonn	LagrangeWeb.Shell.ResizeHandle	2	0
-axonn	LagrangeWeb.Shell.Router	1	2
+axonn	LagrangeWeb.Router	1	2
 axonn	LagrangeWeb.Shell.Settings.Members	1	0
 axonn	LagrangeWeb.Shell.Settings.Notifications	1	0
 axonn	LagrangeWeb.Shell.SettingsCard	14	0
@@ -677,5 +677,5 @@ reelsberry	LagrangeTestKit.TenantIsolation	0	1
 reelsberry	LagrangeWeb.AuthOverrides	1	0
 reelsberry	LagrangeWeb.Plugs.RawBody	1	0
 reelsberry	LagrangeWeb.Shell.CapabilityTier	1	0
-reelsberry	LagrangeWeb.Shell.Router	1	0
+reelsberry	LagrangeWeb.Router	1	0
 reelsberry	LagrangeWebKit.Serving	1	0

@@ -4,8 +4,9 @@ defmodule LagrangeWeb.Shell.Draft do
   `LagrangeWeb.Shell.Live.Drafts.clear/2` forgets one.
   """
   @moduledoc tier: :public
+  use Phoenix.Component
 
-  @hook "LagrangeWeb.Shell.Layout.Draft"
+  @hook "LagrangeWeb.Shell.Draft.Draft"
 
   @doc "The composer's key: the open conversation's, a project's next one, or the landing's."
   @spec composer(map()) :: String.t()
@@ -37,4 +38,14 @@ defmodule LagrangeWeb.Shell.Draft do
   @spec over(String.t(), Phoenix.HTML.Form.t(), atom()) :: map()
   def over(form, %Phoenix.HTML.Form{data: data}, attribute),
     do: field(form(form, data.id), Map.get(data, attribute))
+
+  @doc false
+  def hook(assigns) do
+    ~H"""
+    <script :type={Phoenix.LiveView.ColocatedHook} name=".Draft">
+      import hook from "@/js/studio/draft/draft_hook.js";
+      export default hook;
+    </script>
+    """
+  end
 end

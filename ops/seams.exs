@@ -320,9 +320,7 @@
     "packages/lagrange_kernel/lib/lagrange/passkeys/strategy/transformer.ex" =>
       "a Spark transformer: names an action per declared strategy, at compile time",
     "packages/lagrange_resource/lib/lagrange/resource/effects/check.ex" =>
-      "a compile-time check: names modules the resource's source aliases",
-    "packages/lagrange_web_kit/lib/lagrange_web/shell/wording.ex" =>
-      "every caller passes literal keys"
+      "a compile-time check: names modules the resource's source aliases"
   },
   "owner_lookup_confined" => %{
     "packages/lagrange_resource/lib/lagrange/owner.ex" => "the one owner lookup",
@@ -341,7 +339,6 @@
     Lagrange.Metering.Workers.MeteringWriter,
     Lagrange.Observability.Health,
     Lagrange.Observability.Catalog,
-    LagrangeWeb.Shell.CapabilityTier,
     LagrangeWeb.Interaction.Telemetry,
     LagrangeWeb.Shell.Redraw
   ],

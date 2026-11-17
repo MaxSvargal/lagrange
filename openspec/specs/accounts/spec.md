@@ -798,9 +798,10 @@ browser's request from then on, including on a later visit from a browser
 asking for something else — a person who chose a language chose it, and a
 header is a preference someone else's software expressed on their behalf.
 
-The set of languages MUST be closed. A request for a language the product does
-not have MUST resolve to one it does, rather than producing a screen where some
-sentences are translated and the rest are not.
+The set of languages MUST be closed, and it MUST be English plus the
+languages the product declares. A request for a language the product does
+not have MUST resolve to one it does, rather than producing a screen where
+some sentences are translated and the rest are not.
 
 The language belongs to the person, not to an organization, a workspace or a
 conversation. A person who is a member of several organizations reads one
@@ -829,6 +830,20 @@ change it
 - **WHEN** a browser asks for a language the product does not have
 - **THEN** the person is given a supported language
 - **AND** no screen mixes a translated sentence with an untranslated one
+
+#### Scenario: a declared language is offered and chosen by its own name {#accounts/FR-010/S5}
+
+- **GIVEN** a product that declares `zh` named "中文"
+- **WHEN** a browser asks for `zh-CN`, and the person opens the language list
+- **THEN** their language is `zh`
+- **AND** the list offers English and "中文", each named in itself
+
+#### Scenario: a language the product stopped declaring reads as English {#accounts/FR-010/S6}
+
+- **GIVEN** a person whose stored language is `ru`, in a product that no longer declares `ru`
+- **WHEN** they sign in
+- **THEN** they read English and nothing raises
+- **AND** their row still holds `ru`, and the unknown value is logged once
 
 ### Requirement: `accounts/FR-022` — an operator can lock a user's sign-in without touching their data
 

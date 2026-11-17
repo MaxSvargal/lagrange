@@ -43,7 +43,7 @@ defmodule Lagrange.Product.InstallerTest do
   @router """
   defmodule TestWeb.Router do
     use Phoenix.Router
-    import LagrangeWeb.Shell.Router
+    import LagrangeWeb.Router
 
     shell_pipelines otp_app: :lagrange_kernel
   end

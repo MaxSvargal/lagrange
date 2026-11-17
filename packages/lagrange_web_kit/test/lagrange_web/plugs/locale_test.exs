@@ -4,7 +4,22 @@ defmodule LagrangeWeb.Plugs.LocaleTest do
 
   import Plug.Conn
 
+  import LagrangeTestKit.Config, only: [with_config: 2]
+
   alias LagrangeWeb.Plugs.Locale
+
+  defmodule Chinese do
+    use Lagrange.Product
+
+    identity do
+      name("Chinese")
+      currency(:usd)
+    end
+
+    locales do
+      locale(:zh, name: "中文", english: "Chinese")
+    end
+  end
 
   defp request(path, session, accept, user \\ nil) do
     Plug.Test.conn(:get, path)
@@ -40,5 +55,12 @@ defmodule LagrangeWeb.Plugs.LocaleTest do
     conn = request("/?locale=ru", %{}, "en", %{locale: :en})
 
     assert conn.assigns.locale == :en
+  end
+
+  test "zh-CN resolves to zh only for a product that declares it" do
+    assert Locale.parse("zh-CN,zh;q=0.9,en;q=0.5") == :en
+
+    with_config(:lagrange_kernel, product: Chinese)
+    assert Locale.parse("zh-CN,zh;q=0.9,en;q=0.5") == :zh
   end
 end

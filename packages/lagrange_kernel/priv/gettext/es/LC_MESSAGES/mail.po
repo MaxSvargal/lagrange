@@ -1,0 +1,235 @@
+## "msgid"s in this file come from POT (.pot) files.
+###
+### Do not add, change, or remove "msgid"s manually here as
+### they're tied to the ones in the corresponding POT file
+### (with the same domain).
+###
+### Use "mix gettext.extract --merge" or "mix gettext.merge"
+### to merge POT files into PO files.
+msgid ""
+msgstr ""
+"Language: es\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
+#, elixir-autogen, elixir-format
+msgid "%{day} %{month} %{year} at %{time} UTC"
+msgstr "%{day} de %{month} de %{year}, %{time} UTC"
+
+#: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
+#, elixir-autogen, elixir-format
+msgid "%{inviter} invited you to %{organization}"
+msgstr "%{inviter} te invitó a %{organization}"
+
+#: lib/lagrange/accounts/notification/senders/send_member_joined_email.ex
+#, elixir-autogen, elixir-format
+msgid "%{member} joined %{organization}"
+msgstr "%{member} se unió a %{organization}"
+
+#: lib/lagrange/accounts/notification/senders/send_member_joined_email.ex
+#, elixir-autogen, elixir-format
+msgid "<p><strong>%{member}</strong> accepted an invitation and is now a\nmember of <strong>%{organization}</strong>.</p>\n"
+msgstr "<p><strong>%{member}</strong> aceptó una invitación y ahora es\nmiembro de <strong>%{organization}</strong>.</p>\n"
+
+#: lib/lagrange/accounts/passkey/changes/notify_added.ex
+#, elixir-autogen, elixir-format
+msgid "<p>A new passkey can now sign in to your account.</p>\n<p>If you did not add it, remove it and change your password.</p>\n"
+msgstr "<p>Ya se puede iniciar sesión en tu cuenta con una nueva clave de acceso.</p>\n<p>Si no la añadiste tú, elimínala y cambia tu contraseña.</p>\n"
+
+#: lib/lagrange/webhooks/effects/notify_endpoint_disabled.ex
+#, elixir-autogen, elixir-format
+msgid "<p>Deliveries to <strong>%{url}</strong> failed\n%{count} times in a row, so the endpoint was disabled.</p>\n<p>The deliveries it missed are kept. Enable the endpoint once it answers,\nand replay the ones you need.</p>\n"
+msgstr "<p>Las entregas a <strong>%{url}</strong> fallaron\n%{count} veces seguidas, así que el endpoint se desactivó.</p>\n<p>Las entregas que no se recibieron se conservan. Activa el endpoint cuando responda\ny reenvía las que necesites.</p>\n"
+
+#: lib/lagrange/accounts/user/senders/send_new_user_confirmation_email.ex
+#, elixir-autogen, elixir-format
+msgid "<p>Someone signed in with %{provider} using your\nemail address and wants to link it to your account.</p>\n<p>If this was you, confirm here. If it wasn't you, ignore this email -\nnothing has changed.</p>\n"
+msgstr "<p>Alguien inició sesión con %{provider} usando tu\ncorreo electrónico y quiere vincularlo a tu cuenta.</p>\n<p>Si fuiste tú, confirma aquí. Si no fuiste tú, ignora este correo:\nno ha cambiado nada.</p>\n"
+
+#: lib/lagrange/accounts/user/senders/send_new_user_confirmation_email.ex
+#, elixir-autogen, elixir-format
+msgid "<p>Thanks for signing up. Confirm that this address is yours and your\naccount is ready to use.</p>\n<p>If you did not create an account, ignore this email.</p>\n"
+msgstr "<p>Gracias por registrarte. Confirma que esta dirección es tuya y tu\ncuenta estará lista para usarse.</p>\n<p>Si no creaste una cuenta, ignora este correo.</p>\n"
+
+#: lib/lagrange/accounts/user/senders/send_password_reset_email.ex
+#, elixir-autogen, elixir-format
+msgid "<p>We received a request to reset the password for your account. Press the\nbutton below to choose a new one.</p>\n<p>If you did not ask for this, ignore this email: your password stays as\nit is.</p>\n"
+msgstr "<p>Recibimos una solicitud para restablecer la contraseña de tu cuenta. Pulsa el\nbotón de abajo para elegir una nueva.</p>\n<p>Si no lo pediste, ignora este correo: tu contraseña se queda\ncomo está.</p>\n"
+
+#: lib/lagrange/accounts/notification/mail.ex
+#, elixir-autogen, elixir-format
+msgid "<p>You are receiving this because your <strong>%{label}</strong> notification\npreference is on. You can change it here:</p>\n<p><a href=\"%{url}\">%{url}</a></p>\n"
+msgstr "<p>Recibes esto porque tienes activada tu preferencia de notificación <strong>%{label}</strong>.\nPuedes cambiarla aquí:</p>\n<p><a href=\"%{url}\">%{url}</a></p>\n"
+
+#: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
+#, elixir-autogen, elixir-format
+msgid "<strong>%{inviter}</strong> invited you to join <strong>%{organization}</strong>."
+msgstr "<strong>%{inviter}</strong> te invitó a unirte a <strong>%{organization}</strong>."
+
+#: lib/lagrange/accounts/passkey/changes/notify_added.ex
+#, elixir-autogen, elixir-format
+msgid "A new passkey was added"
+msgstr "Se añadió una clave de acceso nueva"
+
+#: lib/lagrange/accounts/passkey/changes/notify_added.ex
+#, elixir-autogen, elixir-format
+msgid "A passkey was added to your account"
+msgstr "Se añadió una clave de acceso a tu cuenta"
+
+#: lib/lagrange/webhooks/effects/notify_endpoint_disabled.ex
+#, elixir-autogen, elixir-format
+msgid "A webhook endpoint was disabled"
+msgstr "Se desactivó un endpoint de webhook"
+
+#: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
+#, elixir-autogen, elixir-format
+msgctxt "date"
+msgid "April"
+msgstr "abril"
+
+#: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
+#, elixir-autogen, elixir-format
+msgctxt "date"
+msgid "August"
+msgstr "agosto"
+
+#: lib/lagrange/accounts/user/senders/send_new_user_confirmation_email.ex
+#, elixir-autogen, elixir-format
+msgid "Confirm address"
+msgstr "Confirmar dirección"
+
+#: lib/lagrange/accounts/user/senders/send_new_user_confirmation_email.ex
+#, elixir-autogen, elixir-format
+msgid "Confirm linking"
+msgstr "Confirmar vinculación"
+
+#: lib/lagrange/accounts/user/senders/send_new_user_confirmation_email.ex
+#, elixir-autogen, elixir-format
+msgid "Confirm linking your %{provider} login"
+msgstr "Confirma la vinculación de tu inicio de sesión de %{provider}"
+
+#: lib/lagrange/accounts/user/senders/send_new_user_confirmation_email.ex
+#, elixir-autogen, elixir-format
+msgid "Confirm your email address"
+msgstr "Confirma tu correo electrónico"
+
+#: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
+#, elixir-autogen, elixir-format
+msgctxt "date"
+msgid "December"
+msgstr "diciembre"
+
+#: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
+#, elixir-autogen, elixir-format
+msgctxt "date"
+msgid "February"
+msgstr "febrero"
+
+#: lib/lagrange/accounts/mail_layout.ex
+#, elixir-autogen, elixir-format
+msgid "If the button does not work, copy this address into your browser:"
+msgstr "Si el botón no funciona, copia esta dirección en tu navegador:"
+
+#: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
+#, elixir-autogen, elixir-format
+msgctxt "date"
+msgid "January"
+msgstr "enero"
+
+#: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
+#, elixir-autogen, elixir-format
+msgctxt "date"
+msgid "July"
+msgstr "julio"
+
+#: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
+#, elixir-autogen, elixir-format
+msgctxt "date"
+msgid "June"
+msgstr "junio"
+
+#: lib/lagrange/accounts/user/senders/send_new_user_confirmation_email.ex
+#, elixir-autogen, elixir-format
+msgid "Link your %{provider} login"
+msgstr "Vincula tu inicio de sesión de %{provider}"
+
+#: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
+#, elixir-autogen, elixir-format
+msgctxt "date"
+msgid "March"
+msgstr "marzo"
+
+#: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
+#, elixir-autogen, elixir-format
+msgctxt "date"
+msgid "May"
+msgstr "mayo"
+
+#: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
+#, elixir-autogen, elixir-format
+msgctxt "date"
+msgid "November"
+msgstr "noviembre"
+
+#: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
+#, elixir-autogen, elixir-format
+msgctxt "date"
+msgid "October"
+msgstr "octubre"
+
+#: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
+#, elixir-autogen, elixir-format
+msgid "Open the invitation"
+msgstr "Abrir la invitación"
+
+#: lib/lagrange/accounts/user/senders/send_password_reset_email.ex
+#, elixir-autogen, elixir-format
+msgid "Reset password"
+msgstr "Restablecer contraseña"
+
+#: lib/lagrange/accounts/user/senders/send_password_reset_email.ex
+#, elixir-autogen, elixir-format
+msgid "Reset your password"
+msgstr "Restablece tu contraseña"
+
+#: lib/lagrange/accounts/user/senders/send_password_reset_email.ex
+#, elixir-autogen, elixir-format
+msgctxt "subject"
+msgid "Reset your password"
+msgstr "Restablece tu contraseña"
+
+#: lib/lagrange/accounts/passkey/changes/notify_added.ex
+#, elixir-autogen, elixir-format
+msgid "Review passkeys"
+msgstr "Revisar claves de acceso"
+
+#: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
+#, elixir-autogen, elixir-format
+msgctxt "date"
+msgid "September"
+msgstr "septiembre"
+
+#: lib/lagrange/accounts/notification/senders/send_member_joined_email.ex
+#, elixir-autogen, elixir-format
+msgid "Someone joins"
+msgstr "Alguien se une"
+
+#: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
+#, elixir-autogen, elixir-format
+msgid "This invitation can be used once, and expires on %{expires_at}."
+msgstr "Esta invitación se puede usar una vez y caduca el %{expires_at}."
+
+#: lib/lagrange/accounts/mail_layout.ex
+#, elixir-autogen, elixir-format
+msgid "This is an automated message from %{brand}. There is no need to reply."
+msgstr "Este es un mensaje automático de %{brand}. No es necesario responder."
+
+#: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
+#, elixir-autogen, elixir-format
+msgid "You have been invited to %{organization}"
+msgstr "Te han invitado a %{organization}"
+
+#: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
+#, elixir-autogen, elixir-format
+msgid "You have been invited to join <strong>%{organization}</strong>."
+msgstr "Te han invitado a unirte a <strong>%{organization}</strong>."

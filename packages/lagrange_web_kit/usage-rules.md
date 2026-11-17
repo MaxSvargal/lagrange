@@ -8,8 +8,17 @@ invitations, and the endpoint's security headers.
   Translate the product's words with the backend
   `config :lagrange_web_kit, gettext:` names; `LagrangeWeb.Gettext` holds only
   the kit's own words.
-- Pass the product's panes to `LagrangeWeb.Shell`; the shell names no
-  product module, and product code never patches it.
+- Mount the kit's pipelines and routes with `LagrangeWeb.Router`'s
+  `shell_pipelines/1` and `lagrange_routes/1`; the product draws its own
+  shell, panes and words.
+- Run a live view's mount through `LagrangeWeb.Hooks.on_mount/4` stages
+  (`:sandbox`, `:member`, `:tenant`, `:locale`, `:identity`), listed by
+  `LagrangeWeb.Hooks.hooks/1`; pass a nested view what it rebinds with
+  `LagrangeWeb.Hooks.session/1`.
+- Follow a run's events with `use LagrangeWeb.RunFeed` and
+  `LagrangeWeb.RunFeed.follow/2`, `LagrangeWeb.RunFeed.follow/3` or
+  `LagrangeWeb.RunFeed.follow_topic/3`; drop
+  the subscription with `LagrangeWeb.RunFeed.unfollow/1`.
 - Name the router in `config :lagrange_web_kit, router:` so the kit's `~p`
   paths verify; `LagrangeWebKit.Routes.verify!/1` checks them.
 - Set `LagrangeWebKit.SecurityHeaders` and a `LagrangeWebKit.CSP` policy on
@@ -23,8 +32,6 @@ invitations, and the endpoint's security headers.
 - The shell's policy is report-only by default. Once the console
   reports no violation, enforce it with
   `shell_pipelines(enforce_csp: true)` (the plug's `enforce: true`).
-- List `LagrangeWeb.Shell.CapabilityTier` in `config :lagrange_observability,
-  :telemetry_modules`; `CapabilityTier.metrics/0` puts its events on the dashboard.
 - Mount `plug LagrangeWeb.Plugs.Health` in the endpoint, ahead of the router
   and the request logger, rather than writing a health check. Export links are
   routed by `lagrange_routes/1`.
@@ -37,7 +44,6 @@ invitations, and the endpoint's security headers.
   `LagrangeWeb.Interaction.Telemetry.painted/4`, from the view's handler of
   `live_optimistic`'s `"interaction_painted"` report.
 
-- `LagrangeWeb.Shell.Live.TranscriptPane.peek/2` draws a conversation's last turns as a string, off the LiveView's process, through the scope it is given.
 - A nested LiveView gets its parent's assigns on the dead render only
   (`assign_new`); the connected mount sees only `:session`, and a page
   reached by live navigation never had one. Pass what the child rebinds in

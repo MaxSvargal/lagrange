@@ -2,6 +2,8 @@
 defmodule Lagrange.Engine.WaitingPromptTest do
   use ExUnit.Case, async: true
 
+  import LagrangeTestKit.Config, only: [with_config: 2]
+
   alias Lagrange.Engine.Roles.Context
   alias Lagrange.Engine.Run
   alias Lagrange.Engine.Waiting
@@ -21,6 +23,27 @@ defmodule Lagrange.Engine.WaitingPromptTest do
 
     assert prompt =~ "Plain spoken sentences in Russian,"
     refute prompt =~ "sentences in ru,"
+  end
+
+  defmodule Chinese do
+    use Lagrange.Product
+
+    identity do
+      name("Chinese")
+      currency(:usd)
+    end
+
+    locales do
+      locale(:zh, name: "中文", english: "Chinese")
+    end
+  end
+
+  @tag scenario: "platform/FR-035/S5"
+  test "a run recorded in a declared language asks for it by its English name" do
+    with_config(:lagrange_kernel, product: Chinese)
+
+    assert Waiting.prompt(context(%{"locale" => "zh"}), "a bakery site") =~
+             "Plain spoken sentences in Chinese,"
   end
 
   @tag subject: "Lagrange.Engine.Waiting.prompt/2/falls-back-to-english"

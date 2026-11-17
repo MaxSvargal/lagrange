@@ -80,7 +80,7 @@ exist: the Purpose of each new capability, and `mix gatehouse.openspec.lock
 --write`, which changes no digest. The single `spec_cap` covers every new
 capability, so no row is written and none is lowered.
 
-### D5. Ordered after `let-the-product-word-the-shell`
+### D5. Ordered after `keep-only-shared-utilities-in-the-web-kit`
 
 Both changes edit `specs/web-shell/`. This change moves `FR-410` and
 `FR-425` to `FR-429`; that one adds `FR-413` to `FR-415` and `FR-418`, and

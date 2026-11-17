@@ -1,0 +1,19 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: platform/FR-035/S5
+    test: test/lagrange/product/locales_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-035/S6
+    test: test/lagrange/product/locales_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-010/S5
+    test: test/lagrange/accounts/declared_locale_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-010/S6
+    test: test/lagrange/accounts/declared_locale_test.exs
+    app: lagrange_kernel

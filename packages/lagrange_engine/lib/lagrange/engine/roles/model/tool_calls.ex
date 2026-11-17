@@ -4,7 +4,7 @@ defmodule Lagrange.Engine.Roles.Model.ToolCalls do
 
   `Lagrange.Engine.Harness.tool_events/1` reads the calls out of the
   stream; this module writes them as the rows
-  `LagrangeWeb.Shell.Transcript` renders and
+  the product's transcript renders and
   `Lagrange.Engine.RunEvent.Validations.TranscriptPayload` validates.
 
   ## Two emissions per call, because a result is not a kind

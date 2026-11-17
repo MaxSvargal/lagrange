@@ -14,7 +14,7 @@ defmodule LagrangeWeb.LiveUserAuth do
   The order is fixed: `ScopeHook` first would hand an unauthenticated visitor
   a suspended-tenant refusal that discloses the organization's state.
   """
-  @moduledoc tier: :internal, facade: LagrangeWeb.Shell.Hooks
+  @moduledoc tier: :internal, facade: LagrangeWeb.Hooks
 
   import Phoenix.Component
   use LagrangeWeb, :verified_routes

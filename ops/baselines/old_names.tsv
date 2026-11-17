@@ -50,7 +50,6 @@ packages/lagrange_kernel/UPGRADING.md	mcp__axonn__	persisted: stored profiles an
 packages/lagrange_model_access/lib/lagrange/model_access/tool_names.ex	mcp__axonn__	persisted: stored profiles and events name the old tool, read second
 packages/lagrange_model_access/test/lagrange/model_access/api/platform_server_name_test.exs	mcp__axonn__	persisted: stored profiles and events name the old tool, read second
 packages/lagrange_model_access/test/promoted/reach_models_over_api/api_loop_test.exs	mcp__axonn__	persisted: stored profiles and events name the old tool, read second
-packages/lagrange_web_kit/lib/lagrange_web/shell/wording.ex	mcp__axonn__	persisted: stored profiles and events name the old tool, read second
 packages/lagrange_browser/lib/lagrange_browser/egress_proxy.ex	x-axonn-|\baxonn:[a-z-]+	cross-boundary: `x-axonn-*`, `axonn:*` are a product's JavaScript's contract and fall with the web-kit plumbing change
 packages/lagrange_browser/priv/template-recorder/capture.mjs	x-axonn-|\baxonn:[a-z-]+	cross-boundary: `x-axonn-*`, `axonn:*` are a product's JavaScript's contract and fall with the web-kit plumbing change
 packages/lagrange_browser/test/egress_proxy_test.exs	x-axonn-|\baxonn:[a-z-]+	cross-boundary: `x-axonn-*`, `axonn:*` are a product's JavaScript's contract and fall with the web-kit plumbing change
@@ -63,11 +62,6 @@ packages/lagrange_web_kit/lib/lagrange_web/live/new_version_hook.ex	x-axonn-|\ba
 packages/lagrange_web_kit/lib/lagrange_web/plugs/background_answer.ex	x-axonn-|\baxonn:[a-z-]+	cross-boundary: `x-axonn-*`, `axonn:*` are a product's JavaScript's contract and fall with the web-kit plumbing change
 packages/lagrange_web_kit/lib/lagrange_web/plugs/bind_organization.ex	x-axonn-|\baxonn:[a-z-]+	cross-boundary: `x-axonn-*`, `axonn:*` are a product's JavaScript's contract and fall with the web-kit plumbing change
 packages/lagrange_web_kit/lib/lagrange_web/plugs/load_scope.ex	x-axonn-|\baxonn:[a-z-]+	cross-boundary: `x-axonn-*`, `axonn:*` are a product's JavaScript's contract and fall with the web-kit plumbing change
-packages/lagrange_web_kit/lib/lagrange_web/shell/layout.ex	x-axonn-|\baxonn:[a-z-]+	cross-boundary: `x-axonn-*`, `axonn:*` are a product's JavaScript's contract and fall with the web-kit plumbing change
-packages/lagrange_web_kit/lib/lagrange_web/shell/rail.ex	x-axonn-|\baxonn:[a-z-]+	cross-boundary: `x-axonn-*`, `axonn:*` are a product's JavaScript's contract and fall with the web-kit plumbing change
-packages/lagrange_web_kit/lib/lagrange_web/shell/resize_handle.ex	x-axonn-|\baxonn:[a-z-]+	cross-boundary: `x-axonn-*`, `axonn:*` are a product's JavaScript's contract and fall with the web-kit plumbing change
-packages/lagrange_web_kit/lib/lagrange_web/shell/ui/dialog.ex	x-axonn-|\baxonn:[a-z-]+	cross-boundary: `x-axonn-*`, `axonn:*` are a product's JavaScript's contract and fall with the web-kit plumbing change
-packages/lagrange_web_kit/lib/lagrange_web/shell/ui/popover.ex	x-axonn-|\baxonn:[a-z-]+	cross-boundary: `x-axonn-*`, `axonn:*` are a product's JavaScript's contract and fall with the web-kit plumbing change
 packages/*/LICENSE	(?i)axonn	copyright
 packages/lagrange_host/priv/ansible/roles/alerting/tasks/main.yml	LAGRANGE_\w*.*AXONN_|AXONN_\w*.*LAGRANGE_|AXONN_\$|\(\?:?LAGRANGE\|AXONN\)|LAGRANGE\|AXONN	not a read: refuses a secret file still under its old name
 packages/lagrange_hosting/lib/lagrange/hosting/application_secret.ex	LAGRANGE_\w*.*AXONN_|AXONN_\w*.*LAGRANGE_|AXONN_\$|\(\?:?LAGRANGE\|AXONN\)|LAGRANGE\|AXONN	generated-app contract: deployed apps read these variables
@@ -273,11 +267,8 @@ packages/lagrange_test_kit_web/test/promoted/derive_surface_tests_from_declarati
 packages/lagrange_test_kit_web/test/promoted/derive_surface_tests_from_declarations/overlap_test.exs	Axonn\.Promoted\.DeriveSurfaceTestsFromDeclarations\.FX\.HandWritten	test fixture: a neutral name when the file is next touched
 packages/lagrange_web_kit/lib/lagrange_web/shell/ui/LICENSE	Axonn	copyright
 packages/lagrange_web_kit/lib/lagrange_web_kit/serving.ex	_axonn	window: the old probe path answered	port-the-products-to-the-standard-connection	2026-12-31
-packages/lagrange_web_kit/test/lagrange_web/components/capability_tier_state_test.exs	AxonnWeb\.ViewportProbeTest	test fixture: a neutral name when the file is next touched
 packages/lagrange_web_kit/test/lagrange_web/interaction_test.exs	AxonnWeb\.Browser\.WorkspaceTest\.LocalTier	test fixture: a neutral name when the file is next touched
 packages/lagrange_web_kit/test/lagrange_web/shell/live/activity_test.exs	AxonnWeb\.Live\.StudioRunControlTest|AxonnWeb\.Shell\.WaitingTest	test fixture: a neutral name when the file is next touched
-packages/lagrange_web_kit/test/lagrange_web/shell/live/panes_callback_test.exs	AxonnWeb\.Shell\.Live\.PanesCallbackTest\.BadLive	test fixture: a neutral name when the file is next touched
-packages/lagrange_web_kit/test/lagrange_web/shell/state_test.exs	AxonnWeb\.Browser\.SelectorDisciplineTest|AxonnWeb\.Browser\.StateCompletenessTest	test fixture: a neutral name when the file is next touched
 packages/lagrange_web_kit/test/lagrange_web_kit/origin_test.exs	https://admin\.axonn\.test:8443|https://admin\.axonn\.test:443|https://admin\.axonn\.test|HTTPS://Admin\.Axonn\.Test|http://admin\.axonn\.test|https://axonn\.test:443|http://axonn\.test:443|https://axonn\.test|admin\.axonn\.test|axonn\.test	test fixture: a neutral name when the file is next touched
 packages/lagrange_web_kit/test/lagrange_web_kit/security_headers_test.exs	https://admin\.axonn\.test:443|https://admin\.axonn\.test|wss://admin\.axonn\.test	test fixture: a neutral name when the file is next touched
 packages/lagrange_kernel/lib/lagrange/product/upgrade.ex	axonn|AXONN	window: not a read: the upgrader rewrites a product's old names until both products have taken it	port-the-products-to-the-standard-connection	2026-12-31

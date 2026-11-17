@@ -45,6 +45,9 @@ Platform code never names a product module. Products join through
 configuration and behaviours: `config :lagrange_kernel, product:`, lifecycle
 participants, a payment provider, inbound sources, webhook catalogues.
 
+Declare the languages a product's people may read it in with a `locales`
+block in `Lagrange.Product`; read them with `Lagrange.Product.Info.locales/1`.
+
 ## No external call inside a transaction
 
 HTTP, mail, the payment provider, object storage and subprocesses run in a

@@ -516,7 +516,7 @@ interferes with, that work.
 | `LagrangeTestKit.Config.with_config/2` | `config.ex:19` | Yes | The fix the reset row names for `:persistent_term`. |
 | FairEngine `carry_owner/1` and Oban's `:oban_draining` flag | `fair_engine.ex:150`, `drainer.ex:12` | Yes | Owner meta and the drain gate already exist. |
 | LiveView `handle_event` telemetry | `channel.ex:569,858` | Yes | Covers components, unlike `on_mount`. |
-| `LagrangeWeb.Shell.Hooks` `:sandbox` stage | `hooks.ex:22` | No | An `on_mount` hook misses components. |
+| `LagrangeWeb.Hooks` `:sandbox` stage | `hooks.ex:22` | No | An `on_mount` hook misses components. |
 | `PhoenixTest.Playwright.evaluate/2`, `assert_has` | deps 0.17.0 | Yes | Listener install and the page wait. |
 | `Oban.Testing` `perform_job` | deps | No | It does not settle chained jobs (FR-076). |
 | `Lanes.affected_lanes/3`, `Affected.balanced/3` | `lanes.ex:637`, `affected.ex:283` | Kept | The gates already balance by duration, so nothing is added. |

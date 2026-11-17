@@ -1,13 +1,10 @@
 ## Why
 
-`let-the-product-word-the-shell` (stage 1) adds the hooks a product uses
-to word its own shell, with the kit's current Axonn words as their
-defaults. Those defaults are the reason for the work: while they stay, the
-kit still says "Planning the designs" and "Build the app", Reelsberry
-inherits them, and every Axonn wording change is still a Lagrange change.
-This change is stage 2. It removes the defaults and the Axonn parts once
-Axonn supplies its own words, and renames the names the kit shares with
-Axonn's JavaScript.
+`keep-only-shared-utilities-in-the-web-kit` deleted the kit's components
+and words and moved them to Axonn. What is left of the Axonn parts is the
+names the kit shares with Axonn's JavaScript (`axonn:*` events, `x-axonn-*`
+headers), the serving path, the Axonn run-event kinds and the last
+canvas modules. This change removes them.
 
 It is split from stage 1 because it is **BREAKING** and touches three
 capabilities (`web-shell`, `engine` and `deployment`) at a different time:
@@ -43,9 +40,7 @@ None.
 
 ### Modified Capabilities
 
-- `web-shell`: modifies `FR-413`, `FR-414`, `FR-415` and `FR-418` (the
-  defaults go, and the harness sentence replaces the product sentences),
-  and adds `FR-416` (the kit's own event and header names, no Axonn word)
+- `web-shell`: adds `FR-416` (the kit's own event and header names, no Axonn word)
   and `FR-417` (the upgrader).
 - `engine`: modifies `FR-551` (the engine's own kinds are only those the
   platform writes).

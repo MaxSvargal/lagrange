@@ -8,6 +8,8 @@ if Code.ensure_loaded?(Igniter) do
     already holds.
     """
 
+    use Gettext, backend: Lagrange.Accounts.Gettext
+
     alias Sourceror.Zipper
 
     @doc """
@@ -319,6 +321,26 @@ if Code.ensure_loaded?(Igniter) do
             igniter,
             "#{path}:#{line} calls #{inspect(module)}.#{function}/#{arity}: #{answer}"
           )
+      end
+    end
+
+    # Adds one notice per reference to any of `modules` in the product's Elixir
+    # sources, naming its file and line, the module, and `answer`. Rewrites nothing.
+    @doc false
+    @spec notice_modules(Igniter.t(), [module()], String.t()) :: Igniter.t()
+    def notice_modules(igniter, modules, answer) do
+      igniter = include_sources(igniter)
+
+      for source <- Rewrite.sources(igniter.rewrite),
+          path = Rewrite.Source.get(source, :path),
+          String.ends_with?(path, [".ex", ".exs"]),
+          content = Rewrite.Source.get(source, :content),
+          module <- modules,
+          String.contains?(content, module |> Module.split() |> List.last()),
+          line <- source |> call_lines(&module_reference?(&1, module)) |> Enum.uniq(),
+          reduce: igniter do
+        igniter ->
+          Igniter.add_notice(igniter, "#{path}:#{line} names #{inspect(module)}: #{answer}")
       end
     end
 
@@ -870,6 +892,73 @@ if Code.ensure_loaded?(Igniter) do
               )
           end
       end
+    end
+
+    @locale_names %{"ru" => "Russian", "zh" => "Chinese"}
+
+    @doc """
+    Writes a `locales` section into each product that has none, declaring the
+    languages its `priv/gettext` catalogues hold (`accounts/FR-010`), so a
+    product that served them before languages were declared keeps serving
+    them. A language whose names the platform does not know is left to a
+    notice. `codes` is the catalogue directories found unless given.
+    """
+    @spec declare_locales(Igniter.t(), [String.t()] | nil) :: Igniter.t()
+    def declare_locales(igniter, codes \\ nil) do
+      codes = (codes || catalogue_locales()) |> Enum.reject(&(&1 == "en")) |> Enum.uniq()
+      {known, unknown} = codes |> Enum.sort() |> Enum.split_with(&Map.has_key?(@locale_names, &1))
+      {igniter, products} = products(igniter)
+
+      for product <- products, codes != [], reduce: igniter do
+        igniter ->
+          case Spark.Igniter.find(igniter, product, &locales_section/2) do
+            {:ok, igniter, _module, _section} ->
+              igniter
+
+            {:error, igniter} ->
+              igniter |> add_locales(product, known) |> notice_locales(product, unknown)
+          end
+      end
+    end
+
+    defp locales_section(_module, zipper),
+      do: Igniter.Code.Function.move_to_function_call_in_current_scope(zipper, :locales, 1)
+
+    defp add_locales(igniter, _product, []), do: igniter
+
+    defp add_locales(igniter, product, codes) do
+      lines =
+        Enum.map_join(codes, "\n", fn code ->
+          english = Map.fetch!(@locale_names, code)
+          name = Gettext.with_locale(Lagrange.Accounts.Gettext, code, fn -> own_name(code) end)
+          "  locale(:#{code}, name: #{inspect(name)}, english: #{inspect(english)})"
+        end)
+
+      Igniter.Project.Module.find_and_update_module!(igniter, product, fn zipper ->
+        {:ok, Igniter.Code.Common.add_code(zipper, "locales do\n#{lines}\nend")}
+      end)
+    end
+
+    defp own_name("ru"), do: dgettext("locales", "Russian")
+    defp own_name("zh"), do: dgettext("locales", "Chinese")
+
+    defp notice_locales(igniter, _product, []), do: igniter
+
+    defp notice_locales(igniter, product, codes) do
+      Igniter.add_notice(
+        igniter,
+        "#{inspect(product)} has catalogues for #{Enum.join(codes, ", ")}: declare each in its " <>
+          "`locales` section as `locale(:code, name: ..., english: ...)` to keep offering it."
+      )
+    end
+
+    defp catalogue_locales do
+      roots =
+        if apps = Mix.Project.config()[:apps_path], do: [Path.join(apps, "*"), "."], else: ["."]
+
+      roots
+      |> Enum.flat_map(&Path.wildcard(Path.join(&1, "priv/gettext/*/LC_MESSAGES")))
+      |> Enum.map(&(&1 |> Path.dirname() |> Path.basename()))
     end
 
     @doc "Each module a `lib/` source defines that uses `Lagrange.Product`."

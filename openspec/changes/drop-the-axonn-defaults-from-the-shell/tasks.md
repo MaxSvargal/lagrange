@@ -1,16 +1,9 @@
-This change is stage 2. It starts only after `let-the-product-word-the-shell`
-(stage 1) has landed and Axonn's `take-the-studio-words-from-the-kit` has
-landed on the stage 1 pin. Run `mix gatehouse.brief` for the package before
+This change follows `keep-only-shared-utilities-in-the-web-kit`, which
+deleted the words FR-413, FR-414, FR-415 and FR-418 covered. Run `mix gatehouse.brief` for the package before
 each group, and its test command while iterating.
 
 ## 1. Remove the defaults and the Axonn parts
 
-- [ ] 1.1 Delete the stage 1 defaults and the fallbacks: `@events` and `label/1`'s Axonn clauses, `placeholder_tails/0`, the Axonn capability rows, the Axonn section titles, `build_label/1`, the slash descriptions, the `/gallery` poster path, and `sentence/2`'s clauses for Axonn kinds (word `run_restored` without "preview"), and the `connected` title. Verify: `FR-413/S2`, `FR-413/S3`, `FR-414` and `FR-415` pass with no value passed. {tokens: 90000}
-  Fault-injection: `placeholder_tails/0` is kept as the fallback when the product passes no examples, and then `sentence/2` keeps its `phase_changed` clause.
-  Caught-by: `packages/lagrange_web_kit/test/lagrange_web/shell/product_supplied_test.exs` (`FR-414/S2`) and `packages/lagrange_web_kit/test/lagrange_web/shell/wording_run_event_test.exs` (`FR-413/S2`).
-- [ ] 1.2 Cut `subject/1` and `step/1` to the harness sentence of design Decision 1. Verify: `FR-418/S2` passes. {tokens: 50000}
-  Fault-injection: `step/1` keeps its `mix compile` row.
-  Caught-by: `packages/lagrange_web_kit/test/lagrange_web/shell/wording_tool_test.exs` (`FR-418/S2`).
 - [ ] 1.3 Delete `shell/canvas/agent_presence.ex`, `shell/canvas/agent_cursors.ex`, `shell/live/activity.ex` and their tests, and the `tone/2` delegate. Verify: the kit compiles with `--warnings-as-errors`, and `FR-401/S1` still passes. {tokens: 40000}
   Fault-injection: the `tone/2` delegate is left in place, calling the deleted module.
   Caught-by: the kit's `mix compile --warnings-as-errors`, and `packages/lagrange_web_kit/test/lagrange_web/shell/no_product_name_test.exs`.
