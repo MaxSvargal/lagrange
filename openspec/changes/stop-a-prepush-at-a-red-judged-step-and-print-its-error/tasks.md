@@ -8,7 +8,10 @@
   Verified: `mix test` of `gates_summary_error_test.exs` S1 to S3 of FR-1322, 7 passed; `gates_test.exs`, `gates_outcome_test.exs` and `gates_fix_test.exs` fail the same 4 tests on the base when run from the repository root (the package helper that sets the process shell does not load there).
   Fault-injection: packages/gatehouse/lib/gatehouse/step_logs.ex -- `bound/1` returned every line, not the first 20
   Caught-by: packages/gatehouse/test/gatehouse/gates_summary_error_test.exs -- "long text is bounded to 20 lines and names the file" (testing/FR-1322/S2)
-- [ ] 2.2 After 2.1, write `testing/FR-1323/S1` to `S3` first in the same package, then write the failed step's log file and prune old runs (design D4), and name the path in the row. Verify S1 to S3 and the `testing/FR-1322/S2` path line. Oracle: writing a file for a passed step fails S2.
+- [x] 2.2 After 2.1, write `testing/FR-1323/S1` to `S3` first in the same package, then write the failed step's log file and prune old runs (design D4), and name the path in the row. Verify S1 to S3 and the `testing/FR-1322/S2` path line. Oracle: writing a file for a passed step fails S2.
+  Verified: `testing/FR-1323/S1` to `S3` in `gates_summary_error_test.exs`, 7 passed. The log writer shares its code path with 2.1 (`Gatehouse.StepLogs`, `Gatehouse.Gates.report/3`) and landed in the commit of 2.1.
+  Fault-injection: packages/gatehouse/lib/gatehouse/step_logs.ex -- `write/3` wrote a run directory even when no step failed
+  Caught-by: packages/gatehouse/test/gatehouse/gates_summary_error_test.exs -- "a passed step leaves nothing" (testing/FR-1323/S2)
 
 ## 3. Measure
 
