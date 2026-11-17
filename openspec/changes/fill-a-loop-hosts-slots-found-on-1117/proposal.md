@@ -4,7 +4,10 @@ On 2026-11-17 the owner ordered the loop host (dev1, 130.17.17.61) kept at
 full use. At 09:21 MSK it was not: RESHER started nothing for hours while its
 work waited on five causes, each traced to its first fault. The ones below are
 platform gaps; the RESHER-side and operational fixes are recorded in the
-orchestrator's decisions log of that day.
+orchestrator's decisions log of that day. The nightly run's extra step is at
+`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-prepush:501`.
+The fixed implementation directories are at
+`packages/gatehouse/lib/gatehouse/source_rules/test_integrity.ex:152`.
 
 | # | Evidence (MEASURED 2026-11-17) | Gap | Where it lands |
 |---|---|---|---|
