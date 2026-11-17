@@ -1,0 +1,45 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1328/S1
+    test: test/gatehouse/lanes_stop_queue_test.exs
+    app: gatehouse
+  - id: testing/FR-1328/S2
+    test: test/gatehouse/lanes_stop_queue_test.exs
+    app: gatehouse
+  - id: testing/FR-1328/S3
+    test: test/gatehouse/lanes_stop_queue_test.exs
+    app: gatehouse
+  - id: testing/FR-1328/S4
+    test: test/gatehouse/lanes_stop_queue_test.exs
+    app: gatehouse
+  - id: testing/FR-1328/S5
+    test: test/gatehouse/lanes_stop_queue_test.exs
+    app: gatehouse
+  - id: testing/FR-1329/S1
+    test: test/gatehouse/lanes_rerun_compile_test.exs
+    app: gatehouse
+  - id: testing/FR-1329/S2
+    test: test/gatehouse/lanes_rerun_compile_test.exs
+    app: gatehouse
+  - id: testing/FR-1330/S1
+    test: test/gatehouse/lanes_parallel_compile_test.exs
+    app: gatehouse
+  - id: testing/FR-1330/S2
+    test: test/gatehouse/lanes_parallel_compile_test.exs
+    app: gatehouse
+  - id: testing/FR-1330/S3
+    test: test/gatehouse/lanes_parallel_compile_test.exs
+    app: gatehouse
+  - id: testing/FR-1330/S4
+    test: test/gatehouse/lanes_parallel_compile_test.exs
+    app: gatehouse
+  - id: testing/FR-1330/S5
+    test: test/gatehouse/lanes_parallel_compile_test.exs
+    app: gatehouse
