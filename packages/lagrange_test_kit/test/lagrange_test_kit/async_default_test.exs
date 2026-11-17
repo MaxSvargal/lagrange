@@ -19,17 +19,11 @@ end
 defmodule LagrangeTestKit.AsyncDefaultTest do
   use ExUnit.Case, async: true
 
-  import LagrangeTestKit.Env, only: [with_env: 1]
-
   @cases [
     LagrangeTestKit.AsyncDefaultTest.DataCase,
     LagrangeTestKit.AsyncDefaultTest.ConnCase,
     LagrangeTestKit.AsyncDefaultTest.OwnUsingCase
   ]
-
-  setup do
-    with_env(%{"LAGRANGE_TEST_ASYNC_DEFAULT" => "on"})
-  end
 
   defp config(case, opts, body \\ "") do
     module = Module.concat(__MODULE__, "M#{System.unique_integer([:positive])}")
@@ -49,11 +43,6 @@ defmodule LagrangeTestKit.AsyncDefaultTest do
   @tag scenario: "testing/FR-1098/S1"
   test "a module that says nothing about async runs async, under each kit case" do
     for case <- @cases, do: assert(%{async?: true} = config(case, ""), inspect(case))
-  end
-
-  test "the default stays serial while the switch is off" do
-    with_env(%{"LAGRANGE_TEST_ASYNC_DEFAULT" => nil})
-    assert %{async?: false} = config(hd(@cases), "")
   end
 
   @tag scenario: "testing/FR-1098/S2"

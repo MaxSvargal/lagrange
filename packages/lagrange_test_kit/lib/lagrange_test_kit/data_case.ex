@@ -11,8 +11,7 @@ defmodule LagrangeTestKit.DataCase do
   A test needing a scratch directory tags itself `@tag :tmp_dir` and reads the
   `tmp_dir` key of its context.
 
-  A test module that passes no `async:` runs async when
-  `LAGRANGE_TEST_ASYNC_DEFAULT` is `on`; one that opts out says
+  A test module that passes no `async:` runs async; one that opts out says
   `async: false, reason: "..."`, and one tagged with a tag of
   `tests: [serial_tags:]` runs serially whatever it passes (`testing/FR-1098`).
   """
@@ -21,7 +20,6 @@ defmodule LagrangeTestKit.DataCase do
   alias Ecto.Adapters.SQL
 
   @tables "SELECT tablename FROM pg_tables WHERE schemaname = 'public'"
-  @async_default "LAGRANGE_TEST_ASYNC_DEFAULT"
   @schemas "SELECT nspname FROM pg_namespace WHERE nspname LIKE 'tenant\\_%'"
 
   defmacro __using__(opts) do
@@ -83,7 +81,7 @@ defmodule LagrangeTestKit.DataCase do
 
   @doc false
   def proxy(module, opts) do
-    opts = Keyword.put_new(opts, :async, LagrangeTestKit.Env.get(@async_default) == "on")
+    opts = Keyword.put_new(opts, :async, true)
 
     quote do
       @before_compile LagrangeTestKit.DataCase
