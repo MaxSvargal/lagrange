@@ -26,7 +26,7 @@ A repository row marked `canary: true` SHALL get, on its mirror, a `post-receive
 
 ### Requirement: `deployment/FR-419` - the canary result is a verdict row that names the product, the sha and the failed step, and Axonn is never built on the host
 
-`lagrange-canary` SHALL end each run by appending one row of gate `canary` to the host verdict stream (`deployment/FR-359`) for the landed sha, with `repo=lagrange`, the run's log path, and `failed=PRODUCT:STEP,...` listing every failed step of every product. The row SHALL be `red` when a product the canary file declares `blocking: true` failed or could not be fetched, `warned` when only other products failed or could not be fetched, and `ok` otherwise. A run killed before its end SHALL be `lost` at the next boot as any run is. The host run (`--host`) SHALL skip every product named in the host's never-built list, which holds `axonn` and no key or value of the canary file can empty, before it fetches, clones, mirrors or builds anything: no Axonn source, mirror or key SHALL exist on the host for the canary, and the log SHALL name the skipped product.
+`lagrange-canary` SHALL end each run by appending one row of gate `canary` to the host verdict stream (`deployment/FR-359`) for the landed sha, with `repo=lagrange`, the run's log path, and `failed=PRODUCT:STEP,...` listing every failed step of every product. The host run builds the products the canary file does not declare blocking (`testing/FR-295`). The row SHALL be `warned` when a product failed or could not be fetched, and `ok` otherwise; it is never `red`, because no product the host builds blocks a push. A run killed before its end SHALL be `lost` at the next boot as any run is. The host run (`--host`) SHALL skip every product named in the host's never-built list, which holds `axonn` and no key or value of the canary file can empty, before it fetches, clones, mirrors or builds anything: no Axonn source, mirror or key SHALL exist on the host for the canary, and the log SHALL name the skipped product.
 
 #### Scenario: a failing product is named in a warned row {#deployment/FR-419/S1}
 - **GIVEN** a landed sha at which the non-blocking product `reelsberry` fails its `precommit` step
@@ -38,10 +38,10 @@ A repository row marked `canary: true` SHALL get, on its mirror, a `post-receive
 - **WHEN** the canary run ends
 - **THEN** the row's status is `ok` and it holds no `failed` list
 
-#### Scenario: a blocking product failing gives a red row {#deployment/FR-419/S3}
-- **GIVEN** a landed sha at which the blocking product `example` fails its `test` step
+#### Scenario: a blocking product is not rebuilt on the host {#deployment/FR-419/S3}
+- **GIVEN** a canary file naming the blocking product `example` and a landed sha
 - **WHEN** the canary run ends
-- **THEN** the row is `red` with `failed=example:test`, and the orchestrator's red-verdict reaction (`coding-loop/FR-355`) reads it
+- **THEN** the log holds no line for `example`, the row has no `example` entry in `failed`, and the row is never `red`
 
 #### Scenario: Axonn is skipped by name before any fetch {#deployment/FR-419/S4}
 - **GIVEN** a canary file naming `axonn`, `reelsberry` and `example`, and a recording `git` on the path
