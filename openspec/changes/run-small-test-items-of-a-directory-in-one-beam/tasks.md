@@ -1,10 +1,9 @@
 ## 1. Measure the start (`testing/FR-1332`)
 
-- [ ] 1.1 Write `testing/FR-1332/S3` and `S4` first in `packages/gatehouse/test/gatehouse/tests/boot_overhead_test.exs`: a stub step whose three lanes print "Finished in" lines for known walls; red with no overhead row and no report line. Then record each lane's wall less ExUnit time in `Gatehouse.Tests.Store` and print it with the count under 10 s in `Gatehouse.Tests.SerialReport`. Verify S3, S4 and `serial_report_test.exs`. Oracle: using the ExUnit time as the overhead gives 40 s for the second item. {tokens: 40000}
-  Verify: -
-  Fault-injection: -
-  Caught-by: -
-
+- [x] 1.1 Write `testing/FR-1332/S3` and `S4` first in `packages/gatehouse/test/gatehouse/tests/boot_overhead_test.exs`: a stub step whose three lanes print "Finished in" lines for known walls; red with no overhead row and no report line. Then record each lane's wall less ExUnit time in `Gatehouse.Tests.Store` and print it with the count under 10 s in `Gatehouse.Tests.SerialReport`. Verify S3, S4 and `serial_report_test.exs`. Oracle: using the ExUnit time as the overhead gives 40 s for the second item. {tokens: 40000}
+  Verify: `mix test test/gatehouse/tests/boot_overhead_test.exs test/gatehouse/tests/lanes_test.exs test/gatehouse/tests/settings_test.exs test/gatehouse/tests/serial_report_test.exs` in packages/gatehouse, 34 passed; S3 and S4 red before `Gatehouse.Tests.StartOverhead` (module missing). The report lines live in `StartOverhead.finish/2` (called from `Lanes` after `check_predictions/1`), not in `SerialReport`, so `Lanes` gains two sends and one call; S4 also reads `merge_floor:` through `Settings`.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/start_overhead.ex -- `finish/2` records the ExUnit time as the overhead
+  Caught-by: packages/gatehouse/test/gatehouse/tests/boot_overhead_test.exs:21 -- "S3: the report prints each item's overhead and the items under 10 s" reads 3.0, 40.0 and 5.0 s
 - [ ] 1.2 Write `testing/FR-1332/S1` and `S2` first in the same file with recorded overheads; then add the floor reader (`merge_floor:` key in `Gatehouse.Tests.Settings`, median of five, bounds 10 and 60, the `item_floor` seconds with no row). Verify S1, S2, `settings_test.exs`. Oracle: the mean instead of the median gives 30 s for S1's first directory. {tokens: 35000}
   Verify: -
   Fault-injection: -

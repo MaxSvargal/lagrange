@@ -14,6 +14,7 @@ defmodule Gatehouse.Tests.Lanes do
   alias Gatehouse.Tests.Prediction
   alias Gatehouse.Tests.Risk
   alias Gatehouse.Tests.Settings
+  alias Gatehouse.Tests.StartOverhead
   alias Gatehouse.Tests.Store
   alias Gatehouse.Tests.SuiteChecks
   alias Gatehouse.Tests.Watch
@@ -581,6 +582,7 @@ defmodule Gatehouse.Tests.Lanes do
                 ms = System.monotonic_time(:millisecond) - began
                 record_lane(root, lane_key, ms)
                 send(peaks, {:lane_ms, name, ms})
+                send(peaks, {:lane_start, %{name: name, dir: app_dir, wall_ms: ms, log: log}})
               end
 
               status
@@ -633,6 +635,7 @@ defmodule Gatehouse.Tests.Lanes do
     Agent.stop(partitions)
     Enum.each(runs, fn {name, log, _task} -> report_side_by_side(name, log, statuses[name]) end)
     check_predictions(root)
+    StartOverhead.finish(Store.default(root), lane_starts([]))
 
     if selection,
       do:
@@ -763,6 +766,15 @@ defmodule Gatehouse.Tests.Lanes do
   defp lane_times(acc) do
     receive do
       {:lane_ms, name, ms} -> lane_times([{name, ms} | acc])
+    after
+      0 -> Enum.reverse(acc)
+    end
+  end
+
+  # testing/FR-1332: the passed lanes' wall times, for the start overhead.
+  defp lane_starts(acc) do
+    receive do
+      {:lane_start, item} -> lane_starts([item | acc])
     after
       0 -> Enum.reverse(acc)
     end
