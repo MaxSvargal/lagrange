@@ -4,7 +4,7 @@ MEASURED 2026-11-17 on the Mac seat: a prepush started on a known-bad
 base held the seat for 45 minutes. The correct run waited behind it until
 the orchestrator killed the BEAM by pid. `mix gatehouse.heavy cancel ID`
 refused the running run with "only a queued run can be cancelled"
-(`Gatehouse.HeavyRun.Queue.cancel/2`), and a new enqueue of the same
+(`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:149`), and a new enqueue of the same
 worktree or branch did not end the older run: the queue supersedes only a
 queued run of an ancestor sha on its branch (`deployment/FR-386`).
 
