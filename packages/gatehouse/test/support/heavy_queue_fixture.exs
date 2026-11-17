@@ -24,8 +24,15 @@ defmodule Gatehouse.HeavyQueueFixture do
       {"XDG_STATE_HOME", dir},
       {"GATEHOUSE_HEAVY_RUN", nil},
       {"GATEHOUSE_HEAVY_RUNS", Integer.to_string(runs)},
-      {"GATEHOUSE_HOST_HEAVY_RUNS", nil}
+      {"GATEHOUSE_HOST_HEAVY_RUNS", nil},
+      # A load the test sets, so a busy machine admits as an idle one (`testing/FR-1348`).
+      {"GATEHOUSE_LOADAVG", Path.join(dir, "loadavg")},
+      {"GATEHOUSE_LOAD_PER_CPU", nil},
+      {"GATEHOUSE_SEAT_CPUS", nil},
+      {"GATEHOUSE_LOCAL_ONLY", nil}
     ]
+
+    File.write!(Path.join(dir, "loadavg"), "0.5 0.5 0.5\n")
 
     context = %{
       dir: dir,
@@ -155,4 +162,61 @@ defmodule Gatehouse.HeavyQueueFixture do
 
   def command_pid(context, name),
     do: context.dir |> Path.join("pid-#{name}") |> File.read!() |> String.trim()
+
+  @doc "Sets the one-minute load the queue reads."
+  def load(context, load), do: File.write!(Path.join(context.dir, "loadavg"), "#{load} 0 0\n")
+
+  @doc "Writes the seat history rows `{kind, seconds, exit}`, oldest first."
+  def history(context, rows) do
+    File.mkdir_p!(Path.join(context.dir, "gatehouse"))
+
+    text =
+      Enum.map_join(rows, fn {kind, seconds, exit} -> "#{kind}\t#{seconds}\t#{exit}\t\t0\n" end)
+
+    File.write!(Path.join(context.dir, "gatehouse/seat-history.tsv"), text)
+  end
+
+  @doc """
+  Writes a ticket of `state` and `kind` with a live runner whose arguments
+  name it, admitted or enqueued `ago` seconds back; returns its id.
+  """
+  def put_ticket(context, state, kind, ago, extra \\ %{}) do
+    at = System.os_time(:microsecond) - ago * 1_000_000
+    id = "#{at}-#{Base.encode16(:crypto.strong_rand_bytes(2), case: :lower)}"
+    port = Port.open({:spawn_executable, "/bin/sh"}, args: ["-c", "sleep 600; :", id])
+    {:os_pid, pid} = Port.info(port, :os_pid)
+    on_exit(fn -> kill(pid) end)
+    File.mkdir_p!(context.queue)
+
+    command =
+      if kind == "prepush",
+        do: ["mix", "prepush"],
+        else: ["mix", "gatehouse.step", String.trim_leading(kind, "step:")]
+
+    ticket =
+      Map.merge(
+        %{
+          "id" => id,
+          "command" => command,
+          "path" => "/bin/true",
+          "cwd" => context.dir,
+          "env" => [],
+          "enqueued" => at,
+          "admitted" => if(state == "running", do: at),
+          "state" => state,
+          "kind" => kind,
+          "pid" => Integer.to_string(pid)
+        },
+        extra
+      )
+
+    File.write!(Path.join(context.queue, "#{id}.json"), JSON.encode!(ticket))
+    id
+  end
+
+  @doc "The JSON report the last line of `seat --json` prints."
+  def seat(context) do
+    {out, 0} = heavy(context, ["seat", "--json"])
+    out |> String.split("\n", trim: true) |> List.last() |> JSON.decode!()
+  end
 end

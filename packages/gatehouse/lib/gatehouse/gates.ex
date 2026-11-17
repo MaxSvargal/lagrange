@@ -9,7 +9,7 @@ defmodule Gatehouse.Gates do
   @moduledoc tier: :public
 
   alias Gatehouse.{Config, Result, Step}
-  alias Gatehouse.Gates.{Cheap, Yield}
+  alias Gatehouse.Gates.{Cheap, Overload, Yield}
 
   @compile_step "compile"
   @note_width 120
@@ -572,6 +572,7 @@ defmodule Gatehouse.Gates do
   defp status_text(%Result{status: :blocked, blocked_by: by, kind: kind}),
     do: "skipped, #{Enum.join(by, ", ")} #{if kind, do: "environment", else: "failed"}"
 
+  defp status_text(%Result{status: :environment, kind: :overload}), do: "ENVIRONMENT (overload)"
   defp status_text(%Result{status: :environment}), do: "ENVIRONMENT"
 
   defp status_text(%Result{status: :unaffected}), do: "unaffected by the diff"
@@ -591,6 +592,9 @@ defmodule Gatehouse.Gates do
 
   defp note(%Result{status: :failed, step: step, stats: stats}),
     do: "  " <> skipped_text(stats || %{}) <> fix_text(step.fix)
+
+  defp note(%Result{status: :environment, kind: :overload, message: message}),
+    do: "  " <> first_line(message)
 
   defp note(%Result{status: :environment, kind: kind}),
     do: "  #{Gatehouse.Environment.label(kind)}: #{Gatehouse.Environment.fix(kind)}"
@@ -923,16 +927,20 @@ defmodule Gatehouse.Gates do
     Gatehouse.Budget.export_child_env()
     start = clean_head(root)
     checked = if gate == :precommit, do: tree_hash(root)
+    overload = Overload.start(root)
 
     step_opts = [
       changed: since(gate, root, opts[:since]),
       planner: Gatehouse.Planner.function(config),
       on_result:
-        red_first(
-          gate,
-          root,
-          {cheap, fast_red},
-          Keyword.get(opts, :on_result, fn _result -> :ok end)
+        Overload.watch(
+          overload,
+          red_first(
+            gate,
+            root,
+            {cheap, fast_red},
+            Keyword.get(opts, :on_result, fn _result -> :ok end)
+          )
         ),
       classify: &Gatehouse.Environment.classify(&1, [gate: gate, root: root] ++ free),
       cheap: cheap,
@@ -943,13 +951,20 @@ defmodule Gatehouse.Gates do
     module = module(config)
 
     results =
-      if module && function_exported?(module, :wrap, 2),
-        do: module.wrap(gate, run),
-        else: run.()
+      try do
+        results =
+          if module && function_exported?(module, :wrap, 2),
+            do: module.wrap(gate, run),
+            else: run.()
+
+        Overload.apply(results, overload, root)
+      after
+        Overload.stop(overload)
+      end
 
     green? =
       gate != :precommit and
-        Enum.all?(results, &(&1.status not in [:failed, :blocked, :environment]))
+        Enum.all?(results, &green_result?/1)
 
     if green?, do: File.rm(ledger(gate, root))
 
@@ -957,11 +972,16 @@ defmodule Gatehouse.Gates do
     if gate == :precommit, do: record_tree_pass(root, checked)
 
     if gate == :precommit and
-         Enum.all?(results, &(&1.status not in [:failed, :blocked, :environment])),
+         Enum.all?(results, &green_result?/1),
        do: Mix.shell().info(pass_line(gate, root))
 
     if green? and gate == :prepush, do: say_pass(gate, step_opts[:changed], opts, start, root)
   end
+
+  # A result that lets its gate pass: anything but a red, a block or the
+  # environment, an overload red that reran green aside (`testing/FR-1349`).
+  defp green_result?(result),
+    do: Overload.passed?(result) or result.status not in [:failed, :blocked, :environment]
 
   # The end of a run: its memory, catches and lessons recorded, then its
   # summary, which raises when a step did not pass; the results as held.
@@ -1433,7 +1453,8 @@ defmodule Gatehouse.Gates do
           ),
         else: %{}
 
-    environmental = Enum.filter(results, &(&1.status == :environment))
+    environmental =
+      Enum.filter(results, &(&1.status == :environment and not Overload.passed?(&1)))
 
     for %Result{status: :failed, message: message, step: step} <- bad,
         message,

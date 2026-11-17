@@ -383,6 +383,10 @@ defmodule Gatehouse.HeavyRun do
 
   defp seats, do: for(index <- 0..(runs() - 1), do: port() - 2 * index)
 
+  @doc "The number of heavy seats of this product on this machine."
+  @spec count() :: pos_integer()
+  def count, do: runs()
+
   defp runs do
     case Gatehouse.Config.override(:heavy_runs) do
       count when is_integer(count) and count > 0 -> count

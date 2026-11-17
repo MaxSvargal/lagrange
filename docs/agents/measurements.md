@@ -220,3 +220,7 @@ Reading: the load was 1.5 to 2 times the before runs, so the edit case shows no 
 ## From the walk and read budget (`walk-no-disk-for-what-git-lists`, `verification/FR-903`, `verification/FR-1308`)
 
 MEASURED 2026-11-17 on the developer Mac, one-minute load 25 to 36: `mix openspec.check --all` warm and unchanged, `scenario links` 10.7 s, 5.9 s, 7.4 s (totals 29.4 s, 23.0 s, 40.5 s), over the 3 s target; `mix gatehouse.step source_rules --all` 139 s then 102 s; `no_root_walk` baseline sum 44.
+
+## From the seat routing draft (`route-heavy-runs-to-the-seat-that-finishes-first`)
+
+MEASURED 2026-11-17 on the developer Mac (owner's report), load average 40 to 65 on 14 CPUs: prepush steps `registries`, `pubsub_check` and `package_repeat` failed after an 1800 s seat wait, and `sobelow` took 383 s against 19 s on a calm run. Record: the change's proposal, Why.

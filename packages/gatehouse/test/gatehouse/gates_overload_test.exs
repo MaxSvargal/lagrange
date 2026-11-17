@@ -1,0 +1,163 @@
+defmodule Gatehouse.GatesOverloadTest do
+  @moduledoc """
+  `testing/FR-1349`: a step that failed over its seat's load ceiling runs
+  once more on the least loaded seat under its ceiling, and passes the gate
+  as `ENVIRONMENT (overload)` when that rerun is green. The local seat is
+  `mac` at ceiling 21 (14 CPUs); the remote one `dev1` of
+  `Gatehouse.HeavySeatsFixture` at ceiling 24, load 6. The stub step
+  `sobelow` sets the local load while it runs and fails, so it fails on any
+  seat over its ceiling.
+  """
+  # protects: testing/FR-1349, an overload red that fails the gate, reruns on the loaded seat, or reruns a calm red
+  # Sync: it sets the gate root, the environment overrides and a persistent step list.
+  use ExUnit.Case, async: false
+
+  import Gatehouse.HeavySeatsFixture
+
+  alias Gatehouse.{Config, Gates}
+
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  @moduletag timeout: 180_000
+
+  @gib 1024 * 1024 * 1024
+
+  defmodule Gate do
+    @moduledoc false
+    def steps(_gate), do: :persistent_term.get(__MODULE__)
+  end
+
+  setup %{tmp_dir: dir} do
+    seats = two_seats(dir, remote_env: [{"GATEHOUSE_SEAT_CPUS", "16"}])
+    File.write!(Path.join(seats.remote.dir, "loadavg"), "6 6 6\n")
+    root = seats.local.dir
+
+    {:ok, socket} = :gen_tcp.listen(0, ip: {127, 0, 0, 1})
+    {:ok, port} = :inet.port(socket)
+    :gen_tcp.close(socket)
+
+    Config.put_override(:heavy_port, port)
+    Config.put_override(:disk_floor_env, :unset)
+    Config.put_override(:root, root)
+    Config.put_override(:docker_free_bytes, {:ok, 100 * @gib})
+    Config.put_override(:cheap_env, %{})
+
+    Config.put_override(:loadavg, Path.join(root, "loadavg"))
+
+    Config.put_override(:env, %{
+      "PATH" => seats.bin <> ":" <> System.get_env("PATH", ""),
+      "XDG_STATE_HOME" => root,
+      "GATEHOUSE_SEAT_CPUS" => "14",
+      "GATEHOUSE_OVERLOAD_WAIT_MS" => "0",
+      "GATEHOUSE_LOAD_PER_CPU" => nil,
+      "GATEHOUSE_LOCAL_ONLY" => nil
+    })
+
+    on_exit(fn ->
+      :persistent_term.erase(Gate)
+      Config.put_override(:loadavg, 0.5)
+
+      for key <- [:root, :docker_free_bytes, :heavy_port, :disk_floor_env, :cheap_env, :env],
+          do: Config.delete_override(key)
+    end)
+
+    {:ok, seats: seats, root: root}
+  end
+
+  # A `sobelow` that runs at `load` and fails: the load the gate reads as
+  # the step ends, and the one this seat shows the rerun.
+  defp sobelow(root, load) do
+    run = fn _argv ->
+      File.write!(Path.join(root, "loadavg"), "#{load} #{load} #{load}\n")
+      {:error, "sobelow finding"}
+    end
+
+    %Gatehouse.Step{name: "sobelow", run: run, fix: nil, after: [], needs: []}
+  end
+
+  defp prepush(steps) do
+    :persistent_term.put(Gate, steps)
+
+    raised =
+      try do
+        Gates.main(:prepush, [gates: Gate], free: 40 * @gib)
+        false
+      rescue
+        Mix.Error -> true
+      end
+
+    %{raised: raised, out: drain("")}
+  end
+
+  defp drain(out) do
+    receive do
+      {:mix_shell, _kind, [line]} -> drain(out <> IO.iodata_to_binary(line) <> "\n")
+    after
+      0 -> out
+    end
+  end
+
+  defp ssh_calls(dir) do
+    case File.read(Path.join(dir, "ssh-calls")) do
+      {:ok, text} -> text
+      _ -> ""
+    end
+  end
+
+  defp overload_events(root),
+    do: Gatehouse.Events.read(root, kind: "step_overload", with_test: true)
+
+  describe "testing/FR-1349/S1" do
+    @describetag scenario: "testing/FR-1349/S1"
+
+    test "an overload red reruns green on the remote seat", %{seats: seats, root: root} do
+      %{raised: raised, out: out} = prepush([sobelow(root, 52)])
+
+      refute raised, out
+      assert out =~ ~r/sobelow\s+ENVIRONMENT \(overload\)/, out
+      assert out =~ "failed on mac, load 52/21", out
+      assert out =~ "passed on dev1, load 6/24", out
+      assert ssh_calls(seats.dir) =~ "lagrange-lane-gate dev1 step:sobelow", ssh_calls(seats.dir)
+
+      assert [%{"data" => %{"step" => "sobelow", "rerun" => %{"seat" => "dev1"}}}] =
+               overload_events(root)
+
+      [step] =
+        Gatehouse.Events.read(root, kind: "gate_step", with_test: true)
+        |> Enum.filter(&(&1["data"]["step"] == "sobelow"))
+
+      assert step["data"]["load_max"] == 52.0
+      assert step["data"]["ceiling"] == 21.0
+    end
+  end
+
+  describe "testing/FR-1349/S2" do
+    @describetag scenario: "testing/FR-1349/S2"
+
+    test "an overload red that is red again fails with both outputs", %{seats: seats, root: root} do
+      File.write!(Path.join(seats.dir, "remote-exit"), "1\n")
+      %{raised: raised, out: out} = prepush([sobelow(root, 52)])
+
+      assert raised, out
+      assert out =~ ~r/sobelow\s+FAILED/, out
+      assert out =~ "first run (mac, load 52/21", out
+      assert out =~ "sobelow finding", out
+      assert out =~ "rerun (dev1, load 6/24", out
+      assert out =~ "remote-out step:sobelow", out
+      assert overload_events(root) == []
+    end
+  end
+
+  describe "testing/FR-1349/S3" do
+    @describetag scenario: "testing/FR-1349/S3"
+
+    test "a calm red does not rerun", %{seats: seats, root: root} do
+      %{raised: raised, out: out} = prepush([sobelow(root, 12)])
+
+      assert raised, out
+      assert out =~ ~r/sobelow\s+FAILED/, out
+      refute out =~ "rerunning", out
+      refute ssh_calls(seats.dir) =~ "step:sobelow"
+      assert overload_events(root) == []
+    end
+  end
+end

@@ -1,0 +1,308 @@
+defmodule Gatehouse.HeavyRun.Remote do
+  @moduledoc """
+  The other seats a repository names (`testing/FR-1347`, `testing/FR-1350`,
+  design D4, D10): `heavy: [seats: [NAME: [host:, repo:, remote:]]]` in
+  `.gatehouse.exs`, else the `handback: [host:, repo:]` seat, none with
+  `GATEHOUSE_LOCAL_ONLY=1`. Each is asked through `ssh HOST lagrange-lane-gate
+  REPO heavy ...` (`deployment/FR-422`): its report, cached 30 s and given up
+  after 20 s (`GATEHOUSE_SEAT_REPORT_MS`), a claim, renewal or settle of one
+  of its tickets, and a run of a tree bundled as `Gatehouse.GateSlot.Offload`
+  bundles a precommit.
+  """
+  @moduledoc tier: :internal
+
+  alias Gatehouse.HeavyRun.Seat
+
+  @report_ms 20_000
+  @cache_ms 30_000
+  @started "lane-gate: seat "
+  @ssh ~w(-o BatchMode=yes -o ConnectTimeout=10)
+
+  @type seat :: %{name: String.t(), host: String.t(), repo: String.t(), remote: String.t()}
+
+  @doc "The remote seats `root`'s `.gatehouse.exs` names."
+  @spec seats(Path.t() | nil) :: [seat()]
+  def seats(nil), do: []
+
+  def seats(root) do
+    if Gatehouse.Config.env("GATEHOUSE_LOCAL_ONLY") == "1", do: [], else: configured(root)
+  end
+
+  defp configured(root) do
+    config = Gatehouse.Config.read(root)
+    handback = Keyword.get(config, :handback, [])
+
+    case Keyword.get(Keyword.get(config, :heavy, []), :seats) do
+      seats when is_list(seats) ->
+        for {name, opts} <- seats, seat = seat(to_string(name), opts, handback), do: seat
+
+      _ ->
+        List.wrap(seat(handback[:host], handback, handback))
+    end
+  rescue
+    _ -> []
+  end
+
+  defp seat(name, opts, handback) when is_binary(name) and name != "" do
+    host = opts[:host] || name
+    repo = opts[:repo] || handback[:repo] || basename(handback[:path])
+
+    if is_binary(repo) and repo != "",
+      do: %{name: name, host: host, repo: repo, remote: opts[:remote] || "server"}
+  end
+
+  defp seat(_name, _opts, _handback), do: nil
+
+  defp basename(path) when is_binary(path) and path != "", do: Path.basename(path)
+  defp basename(_path), do: nil
+
+  @doc "The gate `lagrange-lane-gate` runs for a run of `kind`, nil for one it cannot run."
+  @spec gate(String.t()) :: String.t() | nil
+  def gate("prepush"), do: "prepush"
+  def gate("mix precommit"), do: "precommit"
+  def gate("step:" <> _ = kind), do: kind
+  def gate(_kind), do: nil
+
+  @doc "`seat`'s report, from this process's 30 s cache or asked now."
+  @spec report(seat()) :: {:ok, map()} | {:error, String.t()}
+  def report(seat) do
+    key = {__MODULE__, :report, seat.name}
+    now = System.monotonic_time(:millisecond)
+
+    case Process.get(key) do
+      {at, answer} when now - at < @cache_ms ->
+        answer
+
+      _ ->
+        answer = ask(seat)
+        Process.put(key, {now, answer})
+        answer
+    end
+  end
+
+  defp ask(seat) do
+    case lane_gate(seat, ["heavy", "seat", "--json"], report_ms()) do
+      {:ok, 0, out} ->
+        out
+        |> String.split("\n", trim: true)
+        |> Enum.reverse()
+        |> Enum.find_value({:error, "answered no report"}, fn line ->
+          case JSON.decode(line) do
+            {:ok, %{"seat" => _} = report} -> {:ok, report}
+            _ -> nil
+          end
+        end)
+
+      {:ok, status, out} ->
+        {:error, "answered exit #{status}#{said(out)}"}
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
+  @doc """
+  Runs `mix gatehouse.heavy ARGS` on `seat` (claim, renew, settle) with
+  `input` on its stdin; its exit and output.
+  """
+  @spec heavy(seat(), [String.t()], String.t() | nil) ::
+          {:ok, integer(), String.t()} | {:error, String.t()}
+  def heavy(seat, args, input \\ nil), do: lane_gate(seat, ["heavy" | args], report_ms(), input)
+
+  defp lane_gate(seat, args, timeout, input \\ nil) do
+    file = input && temp("heavy-input")
+    if file, do: File.write!(file, input)
+    stdin = file || "/dev/null"
+
+    port =
+      Port.open({:spawn_executable, System.find_executable("sh")}, [
+        :binary,
+        :exit_status,
+        :stderr_to_stdout,
+        {:env, port_env()},
+        args: [
+          "-c",
+          ~S(f="$1"; shift; exec ssh "$@" < "$f"),
+          "sh",
+          stdin | @ssh ++ [seat.host, "lagrange-lane-gate", seat.repo | args]
+        ]
+      ])
+
+    deadline = System.monotonic_time(:millisecond) + timeout
+
+    try do
+      collect(port, deadline, "")
+    after
+      if file, do: File.rm(file)
+    end
+  end
+
+  defp collect(port, deadline, out) do
+    receive do
+      {^port, {:data, data}} -> collect(port, deadline, out <> data)
+      {^port, {:exit_status, status}} -> {:ok, status, out}
+    after
+      max(deadline - System.monotonic_time(:millisecond), 0) ->
+        with {:os_pid, pid} <- Port.info(port, :os_pid),
+             do: System.cmd("kill", ["-9", Integer.to_string(pid)], stderr_to_stdout: true)
+
+        {:error, "does not answer within #{div(report_ms(), 1000)} s"}
+    end
+  end
+
+  defp said(out) do
+    case out |> String.split("\n", trim: true) |> List.last() do
+      nil -> ""
+      line -> ": " <> String.trim(line)
+    end
+  end
+
+  defp report_ms do
+    case Integer.parse(Gatehouse.Config.env("GATEHOUSE_SEAT_REPORT_MS") || "") do
+      {ms, ""} when ms > 0 -> ms
+      _ -> @report_ms
+    end
+  end
+
+  @doc """
+  Runs `ticket` on `seat` from its root: a clean HEAD as it is,
+  else the working tree as a commit outside every branch, bundled over the
+  newest base `seat.remote` holds and piped to `lagrange-lane-gate REPO GATE`.
+  Its output goes to this process's, the transport seconds (start to the
+  host's seat line) to the history; a green prepush of a clean HEAD the host
+  checked records its pass. `{:ran, status}` once the host started it, else
+  `{:refused, reason}`.
+  """
+  @spec run(map(), seat()) :: {:ran, integer()} | {:refused, String.t()}
+  def run(ticket, seat) do
+    offload = offload()
+    root = ticket["root"] || ticket["cwd"]
+    head = Gatehouse.Gates.clean_head(root)
+    gate = gate(Seat.ticket_kind(ticket))
+    started = System.monotonic_time(:millisecond)
+
+    with {:ok, tree, commit} <- File.cd!(root, fn -> tree(offload, head, root) end),
+         {:ok, base} <- File.cd!(root, fn -> apply(offload, :base, [seat.remote]) end),
+         {:ok, bundle} <- File.cd!(root, fn -> apply(offload, :bundle, [base, commit]) end) do
+      try do
+        case stream(seat, gate, bundle, started) do
+          {:started, host_tree, status} ->
+            if status == 0 and gate == "prepush" and head != nil and host_tree == tree,
+              do: Gatehouse.Gates.record_commit("prepush", head, root)
+
+            {:ran, status}
+
+          {:refused, _} = refused ->
+            refused
+        end
+      after
+        File.rm(bundle)
+      end
+    else
+      {:error, reason} -> {:refused, reason}
+    end
+  end
+
+  defp tree(_offload, head, root) when is_binary(head) do
+    {tree, 0} = System.cmd("git", ["rev-parse", head <> "^{tree}"], cd: root)
+    {:ok, String.trim(tree), head}
+  end
+
+  defp tree(offload, nil, _root), do: apply(offload, :snapshot, [])
+
+  # The `:env` override of `Gatehouse.Config.env/1` for an `ssh` port.
+  defp port_env do
+    for {name, value} <- Gatehouse.Config.child_env(),
+        do: {String.to_charlist(name), if(value, do: String.to_charlist(value), else: false)}
+  end
+
+  defp stream(seat, gate, bundle, started) do
+    port =
+      Port.open({:spawn_executable, System.find_executable("sh")}, [
+        :binary,
+        :exit_status,
+        :stderr_to_stdout,
+        {:line, 65_536},
+        {:env, port_env()},
+        args: [
+          "-c",
+          ~S(f="$1"; shift; exec ssh "$@" < "$f"),
+          "sh",
+          bundle | @ssh ++ [seat.host, "lagrange-lane-gate", seat.repo, gate]
+        ]
+      ])
+
+    listen(port, nil, [], "", started)
+  end
+
+  defp listen(port, tree, before, partial, started) do
+    receive do
+      {^port, {:data, {:noeol, part}}} ->
+        listen(port, tree, before, partial <> part, started)
+
+      {^port, {:data, {:eol, part}}} ->
+        line = partial <> part
+        IO.puts(line)
+
+        cond do
+          tree != nil ->
+            listen(port, tree, before, "", started)
+
+          String.starts_with?(line, @started) ->
+            seconds = (System.monotonic_time(:millisecond) - started) / 1000
+            record_transport(seconds)
+            listen(port, started_tree(line), before, "", started)
+
+          true ->
+            listen(port, nil, [line | before], "", started)
+        end
+
+      {^port, {:exit_status, status}} when tree != nil ->
+        {:started, tree, status}
+
+      {^port, {:exit_status, status}} ->
+        said = Enum.find(before, &(String.trim(&1) != ""))
+        {:refused, "refused the run (exit #{status}#{if said, do: ": " <> said})"}
+    end
+  end
+
+  defp record_transport(seconds) do
+    queue = Gatehouse.HeavyRun.Queue.dir()
+
+    Gatehouse.HeavyRun.Queue.Tickets.locked(queue, fn ->
+      Seat.record("transport", seconds, 0, nil)
+    end)
+  end
+
+  defp started_tree(line) do
+    case Regex.run(~r/ runs tree ([0-9a-f]+)/, line) do
+      [_, tree] -> tree
+      _ -> ""
+    end
+  end
+
+  # The offload's snapshot, base and bundle, from `priv/mix/gate_slot.exs`,
+  # which a project loads before it compiles and so cannot call compiled code.
+  defp offload do
+    module = Gatehouse.GateSlot.Offload
+
+    unless Code.ensure_loaded?(module) do
+      Code.put_compiler_option(:ignore_module_conflict, true)
+      Code.require_file(gate_slot())
+    end
+
+    module
+  end
+
+  defp gate_slot do
+    priv = Path.join(:code.priv_dir(:gatehouse) |> to_string(), "mix/gate_slot.exs")
+    if File.exists?(priv), do: priv, else: Path.expand("../../../priv/mix/gate_slot.exs", __DIR__)
+  end
+
+  defp temp(name),
+    do:
+      Path.join(
+        System.tmp_dir!(),
+        "#{name}-#{System.pid()}-#{System.unique_integer([:positive])}"
+      )
+end

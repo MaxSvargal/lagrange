@@ -241,10 +241,13 @@ defmodule Gatehouse.GateSlot do
     dir = Arrival.dir(kind, hd(ports))
     ticket = Arrival.claim(ticket, ports)
 
-    case Enum.reduce_while(ports -- Arrival.claimed(dir, ticket), :held, &bind/2) do
+    open = ports -- Arrival.claimed(dir, ticket)
+    over = if kind == :light, do: nil, else: Offload.over(ports)
+
+    case if(over, do: :held, else: Enum.reduce_while(open, :held, &bind/2)) do
       :held ->
         ticket = ticket || Arrival.join(dir, label, ports)
-        unless noted?, do: IO.puts(:stderr, waiting(label, ports, size))
+        unless noted?, do: IO.puts(:stderr, over_line(label, over) || waiting(label, ports, size))
 
         case offered(offer, label, ticket) do
           {:ran, _status} = ran ->
@@ -320,6 +323,9 @@ defmodule Gatehouse.GateSlot do
     usable = if kind == :heavy and count > 1, do: count - 1, else: count
     {for(index <- 0..(usable - 1), do: first() - index), size}
   end
+
+  defp over_line(_label, nil), do: nil
+  defp over_line(label, over), do: "gate slot: #{label} waits: #{over}, and a slot of the pool is held"
 
   defp waiting(label, ports, size) do
     holders = Enum.map_join(ports, "; ", &holder/1)
@@ -764,7 +770,8 @@ defmodule Gatehouse.GateSlot.Offload do
           remote: String.t(),
           wait_ms: non_neg_integer(),
           load: (-> float() | nil),
-          cores: pos_integer()
+          cores: pos_integer(),
+          ceiling: float()
         }
 
   @doc """
@@ -780,28 +787,31 @@ defmodule Gatehouse.GateSlot.Offload do
          handback when is_list(handback) <- config[:handback],
          host when is_binary(host) and host != "" <- handback[:host],
          repo when is_binary(repo) and repo != "" <- handback[:repo] || basename(handback[:path]) do
+      cores = Keyword.get(opts, :cores, cpus())
+
       %{
         host: host,
         repo: repo,
         remote: handback[:remote] || "server",
         wait_ms: wait(config[:tests]) * 1000,
         load: Keyword.get(opts, :load, &load/0),
-        cores: Keyword.get(opts, :cores, System.schedulers_online())
+        cores: cores,
+        ceiling: per_cpu(config) * cores
       }
     else
       _ -> nil
     end
   end
 
-  @doc "The reason to move now, before any slot is taken: the load above the cores, else nil."
+  @doc "The reason to move now, before any slot is taken: the load over the ceiling, else nil."
   @spec loaded(plan() | nil, String.t()) :: String.t() | nil
   def loaded(nil, _label), do: nil
 
   def loaded(plan, label) do
     case plan.load.() do
-      load when is_number(load) and load > plan.cores ->
+      load when is_number(load) and load >= plan.ceiling ->
         "gate slot: #{label} moves to #{plan.host}: the one-minute load " <>
-          "#{Float.round(load * 1.0, 2)} is above #{plan.cores} cores"
+          "#{number(load)} is over the ceiling #{number(plan.ceiling)} of #{plan.cores} CPUs"
 
       _ ->
         nil
@@ -861,7 +871,8 @@ defmodule Gatehouse.GateSlot.Offload do
   # The working tree as `Gatehouse.Gates.tree_hash/1` keys it (tracked and
   # untracked files, no ignored ones), committed on HEAD through a copy of
   # the index, so the branch, the index and the stash stack stay as they are.
-  defp snapshot do
+  @doc false
+  def snapshot do
     with {:ok, index} <- git(~w(rev-parse --path-format=absolute --git-path index)),
          {:ok, head} <- git(~w(rev-parse --verify -q HEAD^{commit})) do
       copy =
@@ -892,7 +903,8 @@ defmodule Gatehouse.GateSlot.Offload do
   end
 
   # The newest commit of HEAD's history that a branch of the host's mirror holds.
-  defp base(remote) do
+  @doc false
+  def base(remote) do
     with {:ok, out} <- git(["ls-remote", "--heads", remote]),
          [_ | _] = shas <- present(out),
          {:ok, base} <- git(["merge-base", "HEAD" | shas]) do
@@ -930,7 +942,8 @@ defmodule Gatehouse.GateSlot.Offload do
 
   # A bundle of `commit` over `base`, through a ref no one else names and that
   # is gone again once the bundle is written.
-  defp bundle(base, commit) do
+  @doc false
+  def bundle(base, commit) do
     ref = "refs/gatehouse/lane-gate/#{System.pid()}-#{System.unique_integer([:positive])}"
     file = temp("gate-slot-bundle")
 
@@ -1076,9 +1089,10 @@ defmodule Gatehouse.GateSlot.Offload do
   @spec load() :: float() | nil
   def load do
     text =
-      case :os.type() do
-        {:unix, :linux} -> File.read("/proc/loadavg")
-        {:unix, :darwin} -> sysctl()
+      case {System.get_env("GATEHOUSE_LOADAVG"), :os.type()} do
+        {path, _} when is_binary(path) and path != "" -> File.read(path)
+        {_, {:unix, :linux}} -> File.read("/proc/loadavg")
+        {_, {:unix, :darwin}} -> sysctl()
         _ -> :error
       end
 
@@ -1099,6 +1113,66 @@ defmodule Gatehouse.GateSlot.Offload do
   rescue
     _ -> :error
   end
+
+  @doc """
+  Why the pool `ports` hands out no new slot now (`testing/FR-1348`): the
+  load at or over the ceiling while a slot of it is held, else nil. The
+  ceiling is `heavy: [load_per_cpu:]`, else `GATEHOUSE_LOAD_PER_CPU`, else
+  1.5, times the CPUs, as `Gatehouse.HeavyRun.Seat` reads it; this file runs
+  before compile and so keeps its own reader.
+  """
+  @spec over([pos_integer()]) :: String.t() | nil
+  def over(ports) do
+    ceiling = ceiling()
+    load = load()
+
+    if is_number(load) and load >= ceiling and Enum.any?(ports, &held?/1),
+      do: "load #{number(load)} over ceiling #{number(ceiling)}"
+  end
+
+  @doc "This machine's load ceiling, read once per process."
+  @spec ceiling() :: float()
+  def ceiling do
+    with nil <- Process.get({__MODULE__, :ceiling}) do
+      ceiling = per_cpu(config() || []) * cpus()
+      Process.put({__MODULE__, :ceiling}, ceiling)
+      ceiling
+    end
+  end
+
+  defp held?(port) do
+    case :gen_tcp.listen(port, ip: {127, 0, 0, 1}, active: false) do
+      {:ok, socket} ->
+        :gen_tcp.close(socket)
+        false
+
+      {:error, :eaddrinuse} ->
+        true
+
+      _ ->
+        false
+    end
+  end
+
+  defp per_cpu(config) do
+    heavy = if is_list(config[:heavy]), do: config[:heavy], else: []
+
+    case {heavy[:load_per_cpu], Float.parse(System.get_env("GATEHOUSE_LOAD_PER_CPU", ""))} do
+      {set, _} when is_number(set) and set > 0 -> set * 1.0
+      {_, {env, ""}} when env > 0 -> env
+      _ -> 1.5
+    end
+  end
+
+  defp cpus do
+    case Integer.parse(System.get_env("GATEHOUSE_SEAT_CPUS", "")) do
+      {cpus, ""} when cpus > 0 -> cpus
+      _ -> System.schedulers_online()
+    end
+  end
+
+  defp number(value) when value == trunc(value), do: Integer.to_string(trunc(value))
+  defp number(value), do: Float.to_string(Float.round(value * 1.0, 2))
 
   defp temp(name),
     do:

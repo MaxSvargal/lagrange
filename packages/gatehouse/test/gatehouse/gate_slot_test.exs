@@ -3,7 +3,8 @@ defmodule Gatehouse.GateSlotTest do
   use ExUnit.Case, async: false
 
   # protects: testing/FR-1181, gate runs on one machine take a slot from one pool; testing/FR-1208, a light command has slots of its own;
-  # testing/FR-1317, a gate run waiting for a gate slot before compiling is served in arrival order
+  # testing/FR-1317, a gate run waiting for a gate slot before compiling is served in arrival order;
+  # testing/FR-1348, a gate slot is not taken over the load ceiling while another slot is held
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag timeout: 120_000
@@ -21,9 +22,14 @@ defmodule Gatehouse.GateSlotTest do
       {"GATEHOUSE_GATE_SLOT", nil},
       {"GATEHOUSE_GATE_SLOTS", "1"},
       {"GATEHOUSE_HEAVY_RUN", nil},
-      {"GATEHOUSE_HOST_HEAVY_RUNS", nil}
+      {"GATEHOUSE_HOST_HEAVY_RUNS", nil},
+      # A load the test sets (`testing/FR-1348`): 0.5 under any ceiling.
+      {"GATEHOUSE_LOADAVG", Path.join(dir, "loadavg")},
+      {"GATEHOUSE_SEAT_CPUS", "14"},
+      {"GATEHOUSE_LOAD_PER_CPU", nil}
     ]
 
+    File.write!(Path.join(dir, "loadavg"), "0.5 0.5 0.5\n")
     {:ok, env: env, dir: dir}
   end
 
@@ -559,5 +565,28 @@ defmodule Gatehouse.GateSlotTest do
 
     env = git ++ [{"GATEHOUSE_LOCAL_ONLY", nil}, {"PATH", bin <> ":" <> System.get_env("PATH")}]
     %{dir: lane, env: env}
+  end
+
+  describe "testing/FR-1348/S3" do
+    @tag subject: "testing/FR-1348/S3"
+    test "testing/FR-1348/S3 over the ceiling no slot is taken while one is held", context do
+      context = %{context | env: context.env ++ [{"GATEHOUSE_GATE_SLOTS", "3"}]}
+      first = holder(context, "first")
+      assert_in(first)
+
+      File.write!(Path.join(context.dir, "loadavg"), "25 25 25\n")
+      waiter = holder(context, "mix precommit")
+      line = heard(waiter, "waits")
+
+      assert line =~
+               "gate slot: mix precommit waits: load 25 over ceiling 21, and a slot of the pool is held"
+
+      refute_in(waiter, 2_000)
+
+      release(first)
+      assert exited(first) == 0
+      assert_in(waiter)
+      release(waiter)
+    end
   end
 end
