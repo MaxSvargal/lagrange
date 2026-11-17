@@ -5,12 +5,12 @@ copied `_build` from a sibling worktree (`cp -Rc`) after a fresh
 `mix deps.get`. `_build/*/lib/<dep>/priv` are relative symlinks into
 `deps/<dep>/priv`, and the fresh `deps/` held no built NIFs
 (`picosat_elixir`'s `picosat_nif.so`, `brotli`'s `brotli.so`). The starter
-check of the step "packages compile alone" (`Ops.Starter`) then failed
+check of the step "packages compile alone" (`ops/lib/starter.ex:34`) then failed
 with a NIF load error, and one prepush was lost.
 
 A warm `_build` is made by hand today in three ways, and each has a hole:
 
-- `mix gatehouse.lane.new` clones the invoking checkout's `deps/` and
+- `mix gatehouse.lane.new` (`packages/gatehouse_openspec/lib/gatehouse/open_spec/lane_new.ex:182`) clones the invoking checkout's `deps/` and
   `_build/` (`testing/FR-1109`) but only for a worktree it creates, from
   the checkout it runs in, with no check that the two are consistent.
 - `Ops.Lanes.prepare_deps/3` brings `deps/` to the lock (`testing/FR-1045`)
