@@ -40,4 +40,4 @@
 ## Risks
 
 - A product red on dev1 only because dev1's environment lacks a service its suite needs. The row carries the log; classification of such a row is `env` by `coding-loop/FR-354`.
-- `speed-up-the-dev-loop` and `run-the-products-suites-in-the-canary` also modify `testing/FR-295`. This change does not wait for them: their open tasks stay with them, and a spec change request in each (`scr/002` and `scr/003`) names what this change supersedes. Whichever archives last holds the requirement text; the SCRs ask both to carry this change's block.
+- `speed-up-the-dev-loop` and `run-the-products-suites-in-the-canary` also modify `testing/FR-295`. This change does not wait for them: their open tasks stay with them, and a spec change request in each (`speed-up-the-dev-loop` `scr/003` and `run-the-products-suites-in-the-canary` `scr/002`) names what this change supersedes. Whichever archives last holds the requirement text; the SCRs ask both to carry this change's block.

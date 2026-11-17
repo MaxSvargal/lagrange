@@ -35,7 +35,7 @@ None. Two requirements join `deployment`: `deployment/FR-418` and `deployment/FR
 - `ops/lib/canary.ex`, `ops/lib/gates.ex` (the `canary` step), `ops/lib/mix/tasks/lagrange.canary.ex`, `ops/canary.exs` (unchanged data), and tests under `ops/test/`.
 - `packages/lagrange_host/priv/ansible/roles/loop_host/`: the `post-receive` template, a `lagrange-canary` helper, `lagrange-canary.path` and `lagrange-canary.service` units, defaults, and `packages/lagrange_host/test/loop_host_canary_test.exs`.
 - `docs/agents/gates.md`, `docs/agents/measurements.md`.
-- Two spec change requests, `speed-up-the-dev-loop` `scr/002` and `run-the-products-suites-in-the-canary` `scr/003`, withdraw what this change supersedes. This change depends on neither landing first.
+- Two spec change requests, `speed-up-the-dev-loop` `scr/003` and `run-the-products-suites-in-the-canary` `scr/002`, withdraw what this change supersedes. This change depends on neither landing first.
 
 ## Consumers
 
