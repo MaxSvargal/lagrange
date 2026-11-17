@@ -1,7 +1,7 @@
 defmodule Gatehouse.Tests.SerialReportTest do
   # protects: testing/FR-1245: the serial report ranks modules by the seconds each adds to a
   # run's wall time, and the test step prints the five that bounded it.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Gatehouse.Tests.{SerialReport, Store}
 

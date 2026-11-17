@@ -208,7 +208,7 @@ defmodule Gatehouse.BoundaryOptOutsTest do
 end
 
 defmodule Gatehouse.BoundaryOptOutsSettingsTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Gatehouse.BoundaryOptOuts
 
@@ -228,9 +228,7 @@ defmodule Gatehouse.BoundaryOptOutsSettingsTest do
       ~s([boundary: [uses: ["Boundary", "Wrap.Domain"]]])
     )
 
-    cwd = File.cwd!()
-    File.cd!(dir)
-    on_exit(fn -> File.cd!(cwd) end)
+    Gatehouse.Config.put_scoped(:root, dir)
 
     assert [{".", "Web.Wrapped", "lib/wrapped.ex"}] =
              BoundaryOptOuts.scan("lib/wrapped.ex", @wrapped)

@@ -1,6 +1,6 @@
 defmodule Mix.Tasks.Gatehouse.InstallTest do
-  use ExUnit.Case, async: false
   # Sync: node_global -- Igniter's test projects run tasks in this node.
+  use ExUnit.Case, async: false
   # guards: Mix.Tasks.Gatehouse.Install
 
   import Igniter.Test

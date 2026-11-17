@@ -1,7 +1,7 @@
 defmodule Mix.Tasks.Gatehouse.RunTest do
   @moduledoc "`mix gatehouse.run` names its base and prints its results (`verification/FR-1005`)."
   # guards: Mix.Tasks.Gatehouse.Run
-  # Sync: cwd -- the task reads `.gatehouse.exs` from the working directory.
+  # Sync: node_cwd -- the task reads `.gatehouse.exs` from the working directory.
   use ExUnit.Case, async: false
 
   import Gatehouse.GitFixture

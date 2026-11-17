@@ -1,5 +1,5 @@
 defmodule Gatehouse.GateSlotPeakTest do
-  # Sync: each test holds loopback ports it found by closing probes.
+  # Sync: node_global -- FR-1310/S1 reads its tree's resident peak, which async neighbours lower (1337 of 1500 MiB beside gate_slot_test).
   use ExUnit.Case, async: false
 
   # protects: testing/FR-1310, a gate run records the peak memory of its process tree; testing/FR-1311, a gate slot
@@ -13,10 +13,10 @@ defmodule Gatehouse.GateSlotPeakTest do
   @gib 1024 * @mib
 
   setup %{tmp_dir: dir} do
-    first = Gatehouse.Ports.free_block(1)
+    port = Gatehouse.Ports.heavy_port()
 
     env = [
-      {"GATEHOUSE_HEAVY_PORT", Integer.to_string(first + 100)},
+      {"GATEHOUSE_HEAVY_PORT", Integer.to_string(port)},
       {"XDG_STATE_HOME", dir},
       {"GATEHOUSE_GATE_SLOT", nil},
       {"GATEHOUSE_GATE_SLOTS", "1"},

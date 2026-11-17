@@ -6,7 +6,7 @@ defmodule Gatehouse.Graph.ReferencesWalkTest do
   """
   # guards: walking N namespaces parses the file N times, which put the
   # dependency check past its timeout
-  # Sync: the call trace pattern on Code.string_to_quoted!/1 is node-global.
+  # Sync: node_global -- the call trace pattern on Code.string_to_quoted!/1 is node-global.
   use ExUnit.Case, async: false
 
   alias Gatehouse.Graph.References
