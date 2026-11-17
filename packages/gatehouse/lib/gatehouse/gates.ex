@@ -9,6 +9,7 @@ defmodule Gatehouse.Gates do
   @moduledoc tier: :public
 
   alias Gatehouse.{Config, Result, Step}
+  alias Gatehouse.Gates.Yield
 
   @compile_step "compile"
   @note_width 120
@@ -30,7 +31,9 @@ defmodule Gatehouse.Gates do
   on the step's content key, reported `:earlier` without running; `on_result:` called with each result as it lands; `before_step:`
   called with each step that runs, before it starts; `classify:` called with a
   failed step's message, a kind other than `nil` ends the step `:environment`
-  (`testing/FR-1059`).
+  (`testing/FR-1059`); `yield:` the options of `Gatehouse.Gates.Yield.start/1`,
+  which lowers the CPU priority of the other steps while a `suites` step has
+  a lane running or waiting (`testing/FR-1313`).
 
   A step's run function gives its outcome: `{:error, message}` or a raise is
   `:failed`, `{:warned, detail}` found a problem and does not block,
@@ -46,11 +49,16 @@ defmodule Gatehouse.Gates do
       on_result: Keyword.get(opts, :on_result, fn _ -> :ok end),
       before_step: Keyword.get(opts, :before_step, fn _ -> :ok end),
       classify: Keyword.get(opts, :classify, fn _message -> nil end),
-      waits: waits(steps)
+      waits: waits(steps),
+      yield: if(Enum.any?(steps, & &1.suites), do: Yield.start(Keyword.get(opts, :yield, [])))
     }
 
-    done = schedule(steps, %{}, %{}, ctx)
-    Enum.map(steps, &Map.fetch!(done, &1.name))
+    try do
+      done = schedule(steps, %{}, %{}, ctx)
+      Enum.map(steps, &Map.fetch!(done, &1.name))
+    after
+      Yield.stop(ctx.yield)
+    end
   end
 
   defp waits(steps) do
@@ -145,10 +153,12 @@ defmodule Gatehouse.Gates do
     Task.async(fn ->
       lines = prefixed(Process.group_leader(), "[#{step.name}] ")
       Process.group_leader(self(), lines)
+      Yield.step(ctx.yield, lines, step)
 
       try do
         plan_step(step, ctx)
       after
+        Yield.done(ctx.yield, lines)
         send(lines, {:flush, self()})
 
         receive do
@@ -555,7 +565,8 @@ defmodule Gatehouse.Gates do
 
   @doc """
   Runs `gate` and raises naming every failed and skipped step when any did
-  not pass. `precommit` runs scoped by the diff unless `all: true`; any other
+  not pass. `precommit` runs scoped by the diff unless `all: true`, and skips
+  a step the diff reaches when its content key holds a pass; any other
   gate runs whole, skipping the steps its ledger records as passed on a tree
   this one cannot have changed for them and those passed on their content key
   (`run_with_ledger/3`; `all: true` reads no key),
@@ -603,12 +614,15 @@ defmodule Gatehouse.Gates do
   end
 
   # A recorded verdict is judged against the mirror's base, after a fetch
-  # no older than ten minutes (`testing/FR-1234`).
+  # no older than ten minutes (`testing/FR-1234`); a behind base is refreshed
+  # when the unit names how (`testing/FR-1316`).
   defp run_gate(:prepush, config, opts) do
-    case Gatehouse.Base.mirror(Config.root()) do
+    case Gatehouse.Base.mirror(Config.root(), Gatehouse.BaseRefresh.mirror_opts()) do
+      {:behind, _local, _up, message} ->
+        Gatehouse.BaseRefresh.behind(Config.root(), message, opts)
+
       {:error, message} ->
-        Mix.shell().error("prepush: " <> message)
-        Mix.raise("prepush refused before its first step: the base is not the mirror's")
+        Gatehouse.BaseRefresh.refuse!(message)
 
       {:ok, nil} ->
         Config.with_override(:base_mirror, :none, fn -> run_steps(:prepush, config, opts) end)
@@ -722,8 +736,14 @@ defmodule Gatehouse.Gates do
   # The thunk that runs `steps` for `gate`: scoped by the diff for a
   # precommit, else against the gate's ledger inside a test-closure snapshot
   # when the project configures `tests:`.
-  defp gate_run(:precommit, _config, steps, _root, step_opts, opts),
-    do: fn -> run(steps, [changed: scope(:precommit, opts)] ++ step_opts) end
+  defp gate_run(:precommit, _config, steps, root, step_opts, opts) do
+    fn ->
+      case scope(:precommit, opts) do
+        nil -> run(steps, [changed: nil] ++ step_opts)
+        changed -> run(steps, [changed: changed] ++ precommit_keys(steps, root, step_opts))
+      end
+    end
+  end
 
   defp gate_run(gate, config, steps, root, step_opts, opts) do
     ledger_opts = [root: root, all: opts[:all] == true] ++ step_opts
@@ -940,6 +960,32 @@ defmodule Gatehouse.Gates do
        do: Gatehouse.StepKey.record(store, key, result.message)
 
   defp record_key(_store, _key, _result), do: :ok
+
+  # The step options of a diff-scoped precommit: a step the diff reaches is
+  # skipped on its recorded content key and records the key of its pass; a
+  # step the diff leaves unaffected is not looked up (`testing/FR-1186/S5`).
+  defp precommit_keys(steps, root, step_opts) do
+    planner = Keyword.get(step_opts, :planner, &Gatehouse.Planner.Whole.plan/2)
+    on_result = Keyword.get(step_opts, :on_result, fn _result -> :ok end)
+    changed = changed()
+
+    reached =
+      Enum.reject(steps, fn step ->
+        Gatehouse.Planner.scoped?(step) and is_list(changed) and
+          Gatehouse.Planner.plan(step, changed, planner) == :skip
+      end)
+
+    keys = Gatehouse.StepKey.keys(reached, Map.new(reached, &{&1.name, inputs(&1)}), root)
+    store = if keys != %{}, do: Gatehouse.StepKey.store(root)
+
+    [
+      passed: &on_key(store, keys[&1.name]),
+      on_result: fn result ->
+        record_key(store, keys[result.step.name], result)
+        on_result.(result)
+      end
+    ] ++ step_opts
+  end
 
   defp key_miss(%Result{status: :failed, step: step} = result, store, key) when is_binary(key) do
     case Gatehouse.StepKey.recorded(store, key) do

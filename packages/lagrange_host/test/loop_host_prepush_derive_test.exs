@@ -45,7 +45,11 @@ while [ "${1#--}" != "$1" ]; do
 done
 exec "$@"
 |,
-    "systemctl" => "#!/bin/sh\nexit 0\n"
+    # The stub `systemd-run` runs the unit to its end, so no unit is ever active.
+    "systemctl" => ~S|#!/bin/sh
+[ "$2" = is-active ] && exit 3
+exit 0
+|
   }
 
   defp git(args, dir) do

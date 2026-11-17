@@ -12,11 +12,14 @@ The refusal is exercised at `packages/lagrange_host/test/loop_host_prepush_test.
 
 ## What Changes
 
-- **A stale base ends a run.** When main moves, every queued or running
-  prepush run of a branch other than `main` whose commit does not contain
-  the new main is cancelled with a verdict row `stale base` and exit 130,
-  naming the main sha it fell behind (`deployment/FR-402`). A run of
-  `main` is never cancelled this way. The heavy queue of
+- **A stale base ends a run.** When main moves, every running prepush run
+  of a branch other than `main` whose commit does not contain the new main
+  is cancelled with a verdict row `stale base` and exit 130, naming the
+  main sha it fell behind (`deployment/FR-402`). A queued run is cancelled
+  so only when its merge with the new main conflicts; one that merges
+  cleanly stays queued, since its unit merges the new main when it starts
+  (`refresh-a-queued-prepush-on-a-moved-main`, `deployment/FR-416`). A run
+  of `main` is never cancelled this way. The heavy queue of
   `queue-heavy-runs-and-wait-on-them-by-id` drops such an entry before it
   is admitted.
 - **The land tool builds on current main.** Batches are built only on the

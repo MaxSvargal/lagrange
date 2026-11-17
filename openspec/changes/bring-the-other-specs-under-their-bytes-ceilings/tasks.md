@@ -1,6 +1,6 @@
 ## 1. Plan
 
-- [ ] 1.1 Put the seven capability names and their requirement lists of the proposal to the owner as one SCR (`openspec/templates/scr.md`), with the sizes re-measured on the `main` of that day (the proposal holds those of 2026-11-14, when only `testing` was over the cap) and the question whether to split now, split `verification` and `platform` only, or not split. Verify the SCR records the decision and date. Switch this change to the `lagrange` schema once it is answered, with the deltas of task 2.1. {tokens: 30000}
+- [ ] 1.1 Put the six capability names and their requirement lists of the proposal to the owner as one SCR (`openspec/templates/scr.md`), with the sizes re-measured on the `main` of that day (the proposal holds those of 2026-11-14, when only `testing` was over the cap) and the question whether to split now, split `platform` only, or not split. Verify the SCR records the decision and date. Switch this change to the `lagrange` schema once it is answered, with the deltas of task 2.1. {tokens: 30000}
   {no-behavior: planning only}
 
 ## 2. The move

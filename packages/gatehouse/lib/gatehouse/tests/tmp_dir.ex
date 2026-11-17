@@ -8,6 +8,13 @@ defmodule Gatehouse.Tests.TmpDir do
   `tmp_dir: Gatehouse.Tests.TmpDir.run()` gets `tmp/<module>/<test>/run-<os
   pid>` instead. The run's directories are removed when its suite ends, and
   the first call removes those left by runs that are no longer alive.
+
+  The first call also puts the `tmp` folder on `GIT_CEILING_DIRECTORIES`
+  for this VM and every command it spawns. A test folder sits inside the
+  checkout the suite runs in, so a test folder that is no repository of its
+  own would otherwise be read by git as that checkout: a gate under test
+  would judge the host's real branches, such as a `main` behind
+  `origin/main` (`testing/FR-1234`), instead of the test's fixture.
   """
   @moduledoc tier: :public
 
@@ -22,9 +29,21 @@ defmodule Gatehouse.Tests.TmpDir do
 
   defp start(leaf) do
     :persistent_term.put(__MODULE__, leaf)
+    fence(Path.expand("tmp"))
     ExUnit.after_suite(fn _result -> remove(leaf) end)
     sweep(leaf)
     leaf
+  end
+
+  # Git stops its repository search below `root`, so a test folder with no
+  # repository of its own is no repository, not the enclosing checkout.
+  defp fence(root) do
+    ceilings = String.split(System.get_env("GIT_CEILING_DIRECTORIES", ""), ":", trim: true)
+
+    unless root in ceilings,
+      do: System.put_env("GIT_CEILING_DIRECTORIES", Enum.join([root | ceilings], ":"))
+
+    :ok
   end
 
   # Removes the folders of every run but `leaf` whose OS process is gone.

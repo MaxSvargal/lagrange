@@ -3,7 +3,8 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   @example "mix lagrange.upgrade e10b9f07bbb3fdd79ca7b8d6e7ce94bba3c3f21b"
   @moduledoc """
   Moves the product's Lagrange pin to a ref in one command (`platform/FR-075`):
-  rewrites the `ref:` of `{:lagrange, git: ...}` in `mix.exs`, runs
+  rewrites the `ref:` of `{:lagrange, git: ...}` or
+  `{:lagrange, lagrange_source(git: ...)}` in `mix.exs`, runs
   `mix deps.update lagrange`, then `mix deps.get`, so the lock takes the
   dependencies the new ref's packages pin (`platform/FR-105`); before each, an entry
   of the product's `mix.lock` takes the new ref's `mix.lock` entry for a dependency
@@ -33,9 +34,16 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
 
   The framework checkout is `LAGRANGE_PATH` when set, else `deps/lagrange`;
   `mix deps.update lagrange` fetches the ref from it rather than the pin's
-  `git:` URL, so a ref that exists only in that checkout works; a `LAGRANGE_PATH`
-  ref must be on one of its branches. Once the pin has moved and `deps.get` has
-  fetched the new ref, the task hands off when the new ref's task accepts
+  `git:` URL; a `LAGRANGE_PATH` ref must be on one of its branches. The
+  fetching steps run with `LAGRANGE_PATH` unset, so a root pin written as
+  `{:lagrange, lagrange_source(git: ..., ref: ...)}` is the git pin that
+  `mix.lock` records (`platform/FR-271`). Before it
+  writes anything, it refuses a ref that no branch or tag of the pin's URL holds,
+  read with `git ls-remote` and never through that redirect, naming the push to
+  make, and refuses when the URL cannot be read (`platform/FR-272`). Before the
+  first fetch, a `deps` or `_build` that links elsewhere is replaced by a copy.
+  Once the pin has moved and `deps.get` has fetched the new ref, the task hands
+  off when the new ref's task accepts
   `--handed-off` (`platform/FR-130`): it runs that task with `--from` and
   `--handed-off`, which finishes the bump from the new ref's code and leaves the
   restore to this run, so a fix to the task applies on the bump that takes it.
@@ -69,6 +77,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   @prebuilt "docker/sandbox-prewarm"
   @step_timeout 600
   @fetching ~w(deps.update deps.get restore)
+  @linked ~w(deps _build)
   @git_env [
     {"GIT_TERMINAL_PROMPT", "0"},
     {"GIT_HTTP_LOW_SPEED_LIMIT", "1000"},
@@ -106,7 +115,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
     old =
       case Regex.run(@pin, mix_exs) do
         [_pin, _head, old, _tail] -> old
-        nil -> Mix.raise(~s|mix.exs pins no {:lagrange, git: ..., ref: "..."}|)
+        nil -> Mix.raise(~s|mix.exs pins no {:lagrange, lagrange_source(git: ..., ref: "...")}|)
       end
 
     unless commit?(ref), do: git(["fetch", "--quiet", "origin"])
@@ -125,6 +134,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
             "Run `git -C #{checkout()} branch <name> #{ref}`, then run this task again."
         )
 
+    pushed!(mix_exs, ref)
     from = opts[:from] || old
 
     if opts[:from] && !commit?(from),
@@ -150,6 +160,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
     lock = File.read("mix.lock")
     File.write!("mix.exs", Regex.replace(@pin, mix_exs, "\\g{1}#{new}\\g{3}", global: false))
     pin = if opts[:handed_off], do: [], else: [%{step: "pin", from: old, to: new, result: "ok"}]
+    pin = links(true) ++ pin
     env = from_checkout(mix_exs)
     follow_lock(new)
     update = step("deps.update", ["deps.update", "lagrange"], quiet?, env)
@@ -188,6 +199,50 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
       true ->
         steps
     end
+  end
+
+  # platform/FR-272: a `deps` or `_build` linked to another checkout becomes a
+  # copy of its own before the first fetching step, so the bump writes only this
+  # checkout; `replace?` false only reports it.
+  defp links(replace?) do
+    for name <- @linked, {:ok, target} <- [File.read_link(name)] do
+      shared = resolved(name)
+
+      if replace? do
+        File.rm!(name)
+        if shared, do: copy(shared, name)
+      end
+
+      %{
+        step: "unlink #{name}",
+        result: if(replace?, do: "ok", else: "planned"),
+        output:
+          if(shared,
+            do:
+              "#{name} linked to #{shared}; the bump runs in a copy of its own, and #{shared} is left as it was.",
+            else:
+              "#{name} linked to #{Path.expand(target)}, which does not exist; the link is removed."
+          )
+      }
+    end
+  end
+
+  defp resolved(link) do
+    case System.cmd("sh", ["-c", ~s(cd -P "$1" 2>/dev/null && pwd), "sh", link]) do
+      {dir, 0} -> String.trim(dir)
+      _missing -> nil
+    end
+  end
+
+  # The `cp` sequence of the plugin's session-start.sh: copy-on-write where the disk allows.
+  defp copy(from, to) do
+    copied? =
+      Enum.any?([["-c", "-R"], ["--reflink=auto", "-R"], ["-R"]], fn flags ->
+        File.rm_rf!(to)
+        match?({_, 0}, System.cmd("cp", flags ++ [from, to], stderr_to_stdout: true))
+      end)
+
+    copied? || Mix.raise("could not copy #{from} to #{to}")
   end
 
   defp failed?(steps), do: Enum.any?(steps, &(&1.result == "failed"))
@@ -334,15 +389,16 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   end
 
   defp plan(old, from, new) do
-    [
-      %{
-        step: "pin",
-        from: old,
-        to: new,
-        result: "planned",
-        diff: ~s|- ref: "#{old}"\n+ ref: "#{new}"|
-      }
-    ] ++
+    links(false) ++
+      [
+        %{
+          step: "pin",
+          from: old,
+          to: new,
+          result: "planned",
+          diff: ~s|- ref: "#{old}"\n+ ref: "#{new}"|
+        }
+      ] ++
       impact(from, new) ++
       for(package <- upgraders(new), do: %{step: "#{package}.upgrade", result: "planned"}) ++
       for(task <- playbook() ++ skills(), do: %{step: task, result: "planned"}) ++
@@ -428,7 +484,15 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
     env = if fetching?, do: @git_env ++ env, else: env
     limit = if fetching?, do: Process.get(:step_timeout, @step_timeout), else: 0
 
-    case shell(command, quiet?, child_env() ++ env, limit) do
+    # A fetching step sees no LAGRANGE_PATH, so a pin through lagrange_source/1 is the
+    # git pin mix.lock records; the redirect still fetches it from the checkout
+    # (platform/FR-271).
+    inherited =
+      if fetching?,
+        do: List.keyreplace(child_env(), "LAGRANGE_PATH", 0, {"LAGRANGE_PATH", nil}),
+        else: child_env()
+
+    case shell(command, quiet?, inherited ++ env, limit) do
       {_output, 0} ->
         %{step: name, result: "ok"}
 
@@ -536,11 +600,70 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   end
 
   defp from_checkout(mix_exs) do
+    if url = pin_url(mix_exs), do: redirect(url), else: []
+  end
+
+  defp pin_url(mix_exs) do
     case Regex.run(@url, mix_exs) do
-      [_pin, "git", url] -> redirect(url)
-      [_pin, "github", repo] -> redirect("https://github.com/#{repo}.git")
-      nil -> []
+      [_pin, "git", url] -> url
+      [_pin, "github", repo] -> "https://github.com/#{repo}.git"
+      nil -> nil
     end
+  end
+
+  # platform/FR-272: the ref must be a branch or tag tip of the pin's own URL, or an
+  # ancestor of one, read without the redirect, so every other clone can fetch it.
+  defp pushed!(mix_exs, ref) do
+    with url when is_binary(url) <- pin_url(mix_exs) do
+      {:ok, sha} = git(["rev-parse", "#{ref}^{commit}"])
+      sha = String.trim(sha)
+      tips = tips!(url, ref)
+
+      unless sha in tips or Enum.any?(tips, &ancestor?(sha, &1)) or fetched?(url, tips, sha),
+        do: Mix.raise(unpushed(url, ref, sha))
+    end
+  end
+
+  defp tips!(url, ref) do
+    case System.cmd("git", ["ls-remote", "--heads", "--tags", url],
+           env: @git_env,
+           stderr_to_stdout: true
+         ) do
+      {out, 0} ->
+        for [sha] <- Regex.scan(~r/^[0-9a-f]{40}(?=\t)/m, out), uniq: true, do: sha
+
+      {out, _status} ->
+        Mix.raise(
+          "Could not read #{url}, the pin's git: URL, to check that #{ref} is pushed there:\n" <>
+            String.trim(out) <> "\nFix the URL or the access to it, then run this task again."
+        )
+    end
+  end
+
+  defp ancestor?(sha, tip), do: match?({:ok, _}, git(["merge-base", "--is-ancestor", sha, tip]))
+
+  # The tips the checkout lacks, fetched by sha into FETCH_HEAD, then checked again.
+  defp fetched?(url, tips, sha) do
+    case Enum.reject(tips, &commit?/1) do
+      [] ->
+        false
+
+      missing ->
+        match?({:ok, _}, git(["fetch", "--quiet", url | missing])) and
+          Enum.any?(missing, &ancestor?(sha, &1))
+    end
+  end
+
+  defp unpushed(url, ref, sha) do
+    branch =
+      case git(["for-each-ref", "--contains", sha, "--format=%(refname:short)", "refs/heads"]) do
+        {:ok, <<_, _::binary>> = out} -> out |> String.split("\n", trim: true) |> hd()
+        _none -> "#{sha}:refs/heads/<branch>"
+      end
+
+    "#{ref} (#{sha}) is on no branch or tag of #{url}, the pin's git: URL, so no other " <>
+      "clone of the product could fetch it. Push it first: `git -C #{checkout()} push #{url} #{branch}`, " <>
+      "then run this task again."
   end
 
   defp redirect(url) do

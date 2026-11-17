@@ -118,6 +118,40 @@ defmodule Gatehouse.HeavyRun.Queue do
   end
 
   @doc """
+  Ends the queued run `id` (`deployment/FR-393`): under the queue lock its ticket becomes `ended` with exit 130
+  and `note:` in its log, so `wait` returns 130 and its runner finds the ticket no longer queued and leaves.
+  A run that is `running`, `ended` or `lost` is refused and left as it is: a running one is stopped through
+  its unit by whoever started it.
+  """
+  @spec cancel(String.t(), keyword()) :: :ok | {:error, String.t()}
+  def cancel(id, opts \\ []) do
+    queue = dir()
+
+    Tickets.locked(queue, fn ->
+      case Tickets.read(queue, id) do
+        nil ->
+          {:error, "no run with id #{id}"}
+
+        %{"state" => "queued"} = ticket ->
+          if note = opts[:note],
+            do: File.write!(Tickets.log_path(queue, id), note <> "\n", [:append])
+
+          Tickets.write(
+            queue,
+            Map.merge(ticket, %{
+              "state" => "ended",
+              "exit" => @superseded_exit,
+              "ended" => System.os_time(:microsecond)
+            })
+          )
+
+        %{"state" => state} ->
+          {:error, "run #{id} is #{state}, only a queued run can be cancelled"}
+      end
+    end)
+  end
+
+  @doc """
   Blocks until run `id` ends and returns its exit code, 75 for a `lost` run,
   130 for a `superseded` one or 124 at `deadline_ms:`, which leaves the run
   where it is. It prints the last 40 lines of the run's log, or with

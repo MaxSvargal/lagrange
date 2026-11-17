@@ -12,6 +12,8 @@ defmodule Gatehouse.Tests.ReachTest do
   `testing/FR-1296/S10` -- a file the code evaluates is followed as code.
   `testing/FR-1296/S11` -- a file the parser cannot read is selected, named `unparsed:`.
   `testing/FR-1296/S12` -- the own reach leaves out the helper and the globals.
+  `testing/FR-1296/S13` -- a dependency only for development and tests selects no test that reaches none of it.
+  `testing/FR-1296/S14` -- a `use` the settings name as inert does not drive its module.
   A module defined in two files keeps its nodes per file.
   """
   # protects: testing/FR-1296
@@ -166,6 +168,79 @@ defmodule Gatehouse.Tests.ReachTest do
     closure = closure(root)
     assert "lib/fx/b.ex" in closure
     assert "lib/fx/d.ex" in closure
+  end
+
+  @tag scenario: "testing/FR-1296/S14"
+  test "a use the settings name as inert", %{tmp_dir: root} do
+    project!(root, %{
+      ".gatehouse.exs" =>
+        String.replace(@settings, "globals:", ~s|inert_uses: ["Fx.D"],\n    globals:|),
+      "lib/fx/a.ex" => """
+      defmodule Fx.A do
+        use Fx.D
+        def f, do: :ok
+        defp p, do: Fx.B.h()
+      end
+      """,
+      "lib/fx/d.ex" => """
+      defmodule Fx.D do
+        defmacro __using__(_opts), do: quote(do: :ok)
+      end
+      """,
+      "lib/fx/b.ex" => leaf("B"),
+      @test => test_calling("Fx.A.f()")
+    })
+
+    closure = closure(root)
+    assert "lib/fx/d.ex" in closure
+    refute "lib/fx/b.ex" in closure
+  end
+
+  @tag scenario: "testing/FR-1296/S13"
+  test "a dependency only for development and tests", %{tmp_dir: root} do
+    project!(root, %{
+      ".gatehouse.exs" => """
+      [
+        tests: [
+          sources: ["packages/*/lib/**/*.ex"],
+          tests: ["packages/*/test/**/*_test.exs"],
+          globals: ["mix.lock"],
+          app_depth: 2,
+          store: "fx-test-passes"
+        ]
+      ]
+      """,
+      "packages/p/mix.exs" => """
+      defmodule P.MixProject do
+        use Mix.Project
+        def project, do: [app: :p, deps: deps()]
+        defp deps, do: [{:g, path: "../g", only: [:dev, :test], runtime: false}]
+      end
+      """,
+      "packages/g/mix.exs" => """
+      defmodule G.MixProject do
+        use Mix.Project
+        def project, do: [app: :g]
+      end
+      """,
+      "packages/p/lib/p.ex" => "defmodule P do\n  def f, do: :ok\nend\n",
+      "packages/g/lib/g.ex" => "defmodule G do\n  def h, do: :ok\nend\n",
+      "packages/p/test/p_test.exs" => """
+      defmodule PTest do
+        use ExUnit.Case
+        test "f", do: P.f()
+      end
+      """,
+      "packages/g/test/g_test.exs" => """
+      defmodule GTest do
+        use ExUnit.Case
+        test "h", do: G.h()
+      end
+      """
+    })
+
+    selected = Closure.affected(root, ["packages/g/lib/g.ex"], mode: :node, ports: %{})
+    assert Enum.map(selected, &elem(&1, 0)) == ["packages/g/test/g_test.exs"]
   end
 
   @tag scenario: "testing/FR-1296/S7"

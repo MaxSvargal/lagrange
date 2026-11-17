@@ -24,7 +24,10 @@ if [ -f "$stamp" ]; then
   done
 fi
 
-if ! output=$(cd "$root" && mix format "$file" 2>&1); then
+# verification/FR-1300: mix runs with the checkout's own kit checkout.
+# shellcheck source=gate-lib.sh
+. "$(dirname "$0")/gate-lib.sh"
+if ! output=$(cd "$root" && kit_export "$root" && mix format "$file" 2>&1); then
   printf '%s\n' "$output" >&2
 fi
 exit 0

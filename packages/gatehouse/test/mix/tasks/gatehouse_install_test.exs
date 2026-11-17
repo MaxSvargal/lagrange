@@ -232,6 +232,19 @@ defmodule Mix.Tasks.Gatehouse.InstallTest do
     assert settings["hooks"] == %{"Stop" => []}
   end
 
+  @tag subject: "Mix.Tasks.Gatehouse.Install/names-the-elixir-plugin-hook"
+  test "an enabled elixir plugin is named in the report and stays enabled" do
+    existing = ~s({"enabledPlugins": {"elixir@elixir": true}}\n)
+    igniter = install(with_openspec(%{".claude/settings.json" => existing}))
+
+    assert settings(igniter)["enabledPlugins"]["elixir@elixir"] == true
+    assert [notice] = Enum.filter(igniter.notices, &(&1 =~ "elixir@elixir"))
+    assert notice =~ "pre-commit"
+
+    plain = install(with_openspec())
+    refute Enum.any?(plain.notices, &(&1 =~ "elixir@"))
+  end
+
   test "without gatehouse_openspec the install leaves the Claude settings alone" do
     refute_creates(install(), ".claude/settings.json")
   end

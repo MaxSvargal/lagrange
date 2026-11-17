@@ -1,0 +1,16 @@
+## 1. The cheap stage (`testing/FR-1309`)
+
+- [ ] 1.1 Write `testing/FR-1309/S1` to `S3` first in `packages/gatehouse/test/gatehouse/gates_cheap_stage_test.exs` over fixture `gate_step` events in a temporary events file; red with no stage reader. Then read the cheap stage from `Gatehouse.Catches` events in `Gatehouse.Gates.main/3` for the gate named `prepush` and print the stage line (design D1, D4). Verify S1 to S3 and `gates_test.exs`. Oracle: a reader that takes the mean instead of the median puts a step with one 900 s outlier among 12 s passes out of the stage in S1's fixture. {tokens: 35000}
+
+## 2. The stop (`testing/FR-1308`)
+
+- [ ] 2.1 After 1.1 and the run-wide failed flag of `testing/FR-1123` (`slim-the-docker-tier` 10.1) land, write `testing/FR-1308/S1` to `S4` and `S6` first in `packages/gatehouse/test/gatehouse/gates_cheap_stop_test.exs` with stub steps of fixed durations; S1 and S2 red on the base, where `affected` starts and `boundary.packages` runs on. Then add the stop to `Gatehouse.Gates.run/2` behind the stage option: let started cheap steps finish, end running expensive steps the way `Gatehouse.Capped` does, start none, mark them `not run: cheap red in <step>`, and skip the setting under `--all` or `GATEHOUSE_CHEAP_STOP=0` (design D2, D3). Verify S1 to S4, S6 and `gates_beside_test.exs`. Oracle: a stop that also skips cheap steps already started loses `openspec.check`'s findings in S1. {tokens: 50000}
+- [ ] 2.2 After 2.1, write `testing/FR-1308/S5` first in the same file, comparing start offsets of a five-step fixture gate with the rule on and off; it is green on 2.1 and guards D2. Verify S5. Oracle: holding expensive steps until the cheap stage ends makes S5 fail by the cheap stage's length. {tokens: 20000}
+
+## 3. Measure
+
+- [ ] 3.1 {no-behavior: measurement} After 2.1 reaches dev1, count over one week the prepush runs whose log shows an `affected` lane line after a cheap step's red, and the seat seconds of runs ended by a cheap red; oracle: 0 such runs, and a red run's tail after its first cheap red under 60 s; `MEASURED <date>` in `docs/agents/measurements.md`. {tokens: 10000}
+
+## 4. Gates
+
+- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate stop-a-prepush-at-its-first-cheap-red --strict`. Verify each exits 0. {tokens: 15000}

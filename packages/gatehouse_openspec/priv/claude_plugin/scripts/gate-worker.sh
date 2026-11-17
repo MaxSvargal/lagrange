@@ -76,6 +76,7 @@ judge() {
     cd "$shadow" || exit 1
     unset MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS
     [ -d "$dir/deps" ] && export MIX_DEPS_PATH="$dir/deps"
+    kit_export "$dir"
     GATEHOUSE_ACTOR=agent mix gatehouse.run precommit --json 2>&1
   )
   status=$?

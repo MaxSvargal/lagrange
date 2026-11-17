@@ -191,7 +191,10 @@ defmodule Gatehouse.Tests.RiskOrderTest do
   IO.puts("in")
   """
 
+  # The runner's root is a repository of its own, so its store and its
+  # clean-checkout check never read the checkout the suite runs in.
   defp runner(dir, scripts, extra \\ []) do
+    Gatehouse.GitFixture.repo!(dir, %{})
     port = Gatehouse.Ports.free_block(3)
 
     env =
@@ -220,10 +223,13 @@ defmodule Gatehouse.Tests.RiskOrderTest do
 
   defp lane_script(dir, name, body \\ "") do
     path = Path.join(dir, name <> ".sh")
-    File.write!(path, "#!/bin/sh\necho #{name} >> started\n" <> body)
+    File.write!(path, "#!/bin/sh\nmkdir -p tmp\necho #{name} >> tmp/started\n" <> body)
     File.chmod!(path, 0o755)
     "./" <> name <> ".sh"
   end
+
+  # Under the runner repository's `tmp`, which its clean-checkout check allows.
+  defp started_order(dir), do: dir |> Path.join("tmp/started") |> File.read!() |> String.split()
 
   @tag timeout: 120_000
   @tag subject: "Gatehouse.Tests.Lanes/starts-lanes-in-list-order"
@@ -233,7 +239,7 @@ defmodule Gatehouse.Tests.RiskOrderTest do
 
     assert {out, 0} = runner(dir, scripts)
     assert out =~ ~r/^in$/m
-    assert dir |> Path.join("started") |> File.read!() |> String.split() == names
+    assert started_order(dir) == names
   end
 
   @tag timeout: 120_000
@@ -252,7 +258,7 @@ defmodule Gatehouse.Tests.RiskOrderTest do
     assert status != 0
     assert out =~ "the suite failed in: red"
     assert out =~ ~r/not started after the first failure.*: two, three/
-    assert stopped |> Path.join("started") |> File.read!() |> String.split() == ["red"]
+    assert started_order(stopped) == ["red"]
 
     going = Path.join(dir, "going")
     File.mkdir_p!(going)
@@ -266,7 +272,7 @@ defmodule Gatehouse.Tests.RiskOrderTest do
     assert {out, status} = runner(going, scripts, [{"GATEHOUSE_KEEP_GOING", "1"}])
     assert status != 0
     refute out =~ "not started"
-    assert going |> Path.join("started") |> File.read!() |> String.split() == ~w(red two three)
+    assert started_order(going) == ~w(red two three)
   end
 
   @tag subject: "Gatehouse.Tests.Risk/gate-lane-split-by-rank"
