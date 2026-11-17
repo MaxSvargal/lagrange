@@ -18,4 +18,5 @@
 
 ## 4. Gates
 
-- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate run-the-cheap-stage-before-a-seat-wait --strict`. Verify each exits 0. {tokens: 15000}
+- [x] 4.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate run-the-cheap-stage-before-a-seat-wait --strict`. Verify each exits 0. {tokens: 15000}
+  Verified: each exits 0 on 232edc87f: precommit green, 0 id collisions, `openspec: clean` (it notes the coding-loop and verification specs over the spec byte cap, as on the base), and the change is valid under `--strict`.
