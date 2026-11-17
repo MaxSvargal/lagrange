@@ -134,5 +134,11 @@
   loop_control:
     loop_var: lagrange_repo_name
 
+- name: Each pool user that runs turns gets the pinned browsers and a chromium of its own (`deployment/FR-424`)
+  ansible.builtin.include_tasks: pool_browser.yml
+  loop: "{{ lagrange_loop_pool_users }}"
+  loop_control:
+    loop_var: lagrange_pool_user
+
 - name: The loop's turn limit, the sum of the accounts' turns, set after the setup (`deployment/FR-375`)
   ansible.builtin.import_tasks: turns.yml

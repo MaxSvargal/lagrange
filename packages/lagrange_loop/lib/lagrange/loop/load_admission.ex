@@ -4,7 +4,8 @@ defmodule Lagrange.Loop.LoadAdmission do
   (`coding-loop/FR-412`): not while the one-minute load is over
   `load_per_core` times the cores, half that while a proof runs
   (`coding-loop/FR-413`). With no turn running, or every machine slot
-  taken, it does not ask. The wait is the hold `load:<turns dir>`, which
+  taken, it does not ask. The load is net of the share of CPU time the
+  hypervisor stole since the previous reading (`coding-loop/FR-523`). The wait is the hold `load:<turns dir>`, which
   status shows with the load and the bound and which lifts once the load
   falls.
   """
@@ -36,9 +37,10 @@ defmodule Lagrange.Loop.LoadAdmission do
     else
       reading = (reader || (&HostProfile.reading/0)).()
       bound = per_core * reading.cores / if(reading.proof, do: 2, else: 1)
+      load = reading.load * (1 - Map.get(reading, :steal, 0))
 
-      if reading.load > bound do
-        hold(dir, "waiting: load #{figure(reading.load)} over #{figure(bound)}", bound)
+      if load > bound do
+        hold(dir, "waiting: load #{figure(load)} over #{figure(bound)}", bound)
         false
       else
         lift(dir)

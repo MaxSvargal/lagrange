@@ -14,6 +14,8 @@ defmodule Lagrange.Loop.HostProfile do
   `slots` is the size of the pool of warm slots a loop takes its checkout
   from (`coding-loop/FR-447`); without it the pool has as many slots as the
   profile's `lanes`, and 0 keeps the cold worktree of each loop.
+  `load_per_core` replaces the `loop:` load per core over which a new coder
+  turn waits on that host (`coding-loop/FR-412`, `coding-loop/FR-523`).
   """
   @moduledoc tier: :internal
 
@@ -30,9 +32,10 @@ defmodule Lagrange.Loop.HostProfile do
     :reserve,
     :accounts,
     :run_memory,
-    :slots
+    :slots,
+    :load_per_core
   ]
-  @budgets [:lanes, :plan, :weekly_tokens, :reserve]
+  @budgets [:lanes, :plan, :weekly_tokens, :reserve, :load_per_core]
   @services [:launchd, :systemd, :none]
   @default_database "ecto://localhost/lagrange_loop"
   @run_memory 2 * 1024 * 1024 * 1024
@@ -126,15 +129,66 @@ defmodule Lagrange.Loop.HostProfile do
   def turns_dir(%__MODULE__{root: root}), do: Path.join(root, "turns")
 
   @doc """
-  The machine's one-minute load, its cores and whether a proof runs
-  (`coding-loop/FR-412`, `coding-loop/FR-413`): on Linux `/proc/loadavg` and an
-  active `lagrange-prepush-*` user unit, elsewhere `sysctl -n vm.loadavg`
-  and a live heavy-run record. A load that does not read is 0.
+  The machine's one-minute load, its cores, whether a proof runs and the
+  share of CPU time stolen by the hypervisor (`coding-loop/FR-412`,
+  `coding-loop/FR-413`, `coding-loop/FR-523`): on Linux `/proc/loadavg`, an
+  active `lagrange-prepush-*` user unit and `steal/2` of `/proc/stat` since
+  this process's previous reading, elsewhere `sysctl -n vm.loadavg`, a live
+  heavy-run record and steal 0. A load that does not read is 0.
   """
-  @spec reading() :: %{load: float(), cores: pos_integer(), proof: boolean()}
+  @spec reading() :: %{load: float(), cores: pos_integer(), proof: boolean(), steal: float()}
   def reading do
     linux? = :os.type() == {:unix, :linux}
-    %{load: one_minute(linux?), cores: System.schedulers_online(), proof: proof?(linux?)}
+
+    %{
+      load: one_minute(linux?),
+      cores: System.schedulers_online(),
+      proof: proof?(linux?),
+      steal: stolen(linux?)
+    }
+  end
+
+  @doc """
+  The share of CPU time in the steal column of the `cpu` line of `/proc/stat`
+  between the texts `before` and `later`; with no `before`, since boot. A
+  line with no steal column, or no time between the two, gives 0.
+  """
+  @spec steal(String.t() | nil, String.t() | nil) :: float()
+  def steal(before, later) do
+    with [_, _, _, _, _, _, _, s1 | _] = t1 <- cpu_times(later),
+         [_, _, _, _, _, _, _, s0 | _] = t0 <- cpu_times(before) || List.duplicate(0, 8),
+         total when total > 0 <- total(t1) - total(t0) do
+      (s1 - s0) / total
+    else
+      _ -> 0.0
+    end
+  end
+
+  # user, nice, system, idle, iowait, irq, softirq and steal; guest time is in user already.
+  defp total(times), do: times |> Enum.take(8) |> Enum.sum()
+
+  defp cpu_times(nil), do: nil
+
+  defp cpu_times(text) do
+    case Regex.run(~r/^cpu\s+(.*)$/m, text) do
+      [_, fields] -> fields |> String.split() |> Enum.map(&String.to_integer/1)
+      _ -> nil
+    end
+  end
+
+  @stat_key {__MODULE__, :stat}
+
+  defp stolen(false), do: 0.0
+
+  defp stolen(true) do
+    case File.read("/proc/stat") do
+      {:ok, text} ->
+        before = Process.put(@stat_key, text)
+        steal(before, text)
+
+      _ ->
+        0.0
+    end
   end
 
   defp one_minute(true) do
@@ -330,7 +384,8 @@ defmodule Lagrange.Loop.HostProfile do
         reserve: nil,
         accounts: [],
         run_memory: @run_memory,
-        slots: nil
+        slots: nil,
+        load_per_core: nil
       }
 
       fields = Map.merge(defaults, supplied)
@@ -397,6 +452,7 @@ defmodule Lagrange.Loop.HostProfile do
   defp value(:run_memory, v) when is_integer(v) and v > 0, do: {:ok, v}
   defp value(:slots, v) when is_integer(v) and v >= 0, do: {:ok, v}
   defp value(:reserve, v) when is_number(v) and v >= 0 and v < 1, do: {:ok, v}
+  defp value(:load_per_core, v) when is_number(v) and v > 0, do: {:ok, v}
   defp value(:accounts, v) when is_list(v), do: accounts(v, [])
   defp value(_key, _v), do: :error
 
@@ -445,6 +501,7 @@ defmodule Lagrange.Loop.HostProfile do
   defp expected(:run_memory), do: "expected a positive number of bytes a run may take"
   defp expected(:slots), do: "expected a number of warm slots, 0 or more"
   defp expected(:reserve), do: "expected a share from 0 up to 1"
+  defp expected(:load_per_core), do: "expected a positive load per core"
   defp expected(_key), do: "expected a non-empty string"
 
   defp hostname do

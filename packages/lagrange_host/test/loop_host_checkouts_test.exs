@@ -9,7 +9,7 @@ defmodule LagrangeHost.LoopHostCheckoutsTest do
   import LagrangeHost.LoopHostCase
   import LagrangeHost.LoopHostCheckoutsCase
 
-  @accounts %{"name" => "dev1", "lanes" => 3, "plan" => "max_5x"}
+  @accounts %{"name" => "dev1", "lanes" => 3, "slots" => 4, "plan" => "max_5x"}
 
   describe "deployment/FR-250/S4" do
     @describetag scenario: "deployment/FR-250/S4"
@@ -29,6 +29,7 @@ defmodule LagrangeHost.LoopHostCheckoutsTest do
                "ecto://dev1@localhost/lagrange_loop_dev1?socket_dir=/var/run/postgresql"
 
       assert terms[:lanes] == 3
+      assert terms[:slots] == 4
       assert terms[:service] == :systemd
       assert terms[:plan] == :max_5x
       {uid, 0} = System.cmd("id", ["-u"])

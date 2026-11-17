@@ -16,7 +16,10 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
   A line counts once however many assertions it holds, and an assertion
   folded into a helper is not counted. `source_rules:` in `.gatehouse.exs`
   names the `tests:` globs, else `**/test/**/*_test.exs`, and
-  `integrity: [assertions: regex]`, else the ExUnit family.
+  `integrity: [assertions: regex]`, else the ExUnit family, and
+  `integrity: [code: globs]` naming the implementation files
+  (`verification/FR-1303`), else the rule above. The finding names the globs
+  it read.
 
   As a `Gatehouse.SourceRules` module it finds nothing on the base; the
   `:test_integrity` step runs it alone and ends `skipped` there.
@@ -74,7 +77,7 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
          tests = Enum.filter(changes, &test?(&1, config)),
          {:ok, lines} <- assertion_lines(root, base, tests, assertions(config)) do
       {lines, moved} = moves(lines)
-      found = weakened(tests, lines) ++ rewritten(tests, changes, lines, moved)
+      found = weakened(tests, lines) ++ rewritten(tests, changes, lines, moved, config)
       {:ok, Enum.map(found, &Map.put(&1, :report, report?))}
     else
       reason when is_binary(reason) -> {:skipped, reason}
@@ -101,8 +104,10 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
         }
   end
 
-  defp rewritten(tests, changes, lines, moved) do
-    if Enum.any?(changes, fn {_kind, path} -> implementation?(path) end) do
+  defp rewritten(tests, changes, lines, moved, config) do
+    code = get_in(config, [:integrity, :code])
+
+    if Enum.any?(changes, fn {_kind, path} -> implementation?(path, code) end) do
       []
     else
       for {kind, path} <- tests,
@@ -112,7 +117,7 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
             file: path,
             line: nil,
             message:
-              "an existing test changed while no file under lib/ or priv/ did; " <>
+              "an existing test changed while #{no_code(code)}; " <>
                 "change the code it covers with it, or have a person commit it"
           }
     end
@@ -144,6 +149,14 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
       {Map.update!(lines, from, fn {_r, a} -> {Enum.reverse(kept), a} end), moved}
     end)
   end
+
+  defp no_code(nil), do: "no file under lib/ or priv/ did (nor under the repository's .githooks/)"
+
+  defp no_code(code),
+    do: "no file matching #{Enum.map_join(List.wrap(code), ", ", &inspect/1)} did"
+
+  defp implementation?(path, nil), do: implementation?(path)
+  defp implementation?(path, code), do: Gatehouse.Glob.match?(code, path)
 
   defp implementation?(path) do
     dirs = path |> Path.split() |> Enum.drop(-1)
