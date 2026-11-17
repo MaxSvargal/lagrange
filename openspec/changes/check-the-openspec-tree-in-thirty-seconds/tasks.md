@@ -1,6 +1,9 @@
 ## 1. Glob refs in memory
 
-- [ ] 1.1 Write `gates/FR-029/S1` to `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/spec_refs_test.exs` with a temporary git repository; S2 is red on the base, where `Path.wildcard/1` finds the untracked file. Then match glob refs against the tracked set (design D1) and resolve each distinct ref and baseline row once (design D2). Verify S1 to S3, the existing `spec_refs_test.exs` cases, and that the 34 glob refs of `main` resolve as before. Oracle: a matcher that lets `*` match a leading dot passes S1 and S2 and fails S3; one that keeps `Path.wildcard/1` fails S2. {tokens: 60000}
+- [x] 1.1 Write `gates/FR-029/S1` to `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/spec_refs_test.exs` with a temporary git repository; S2 is red on the base, where `Path.wildcard/1` finds the untracked file. Then match glob refs against the tracked set (design D1) and resolve each distinct ref and baseline row once (design D2). Verify S1 to S3, the existing `spec_refs_test.exs` cases, and that the 34 glob refs of `main` resolve as before. Oracle: a matcher that lets `*` match a leading dot passes S1 and S2 and fails S3; one that keeps `Path.wildcard/1` fails S2. {tokens: 60000}
+  - Verified: `spec_refs_test.exs` 10 tests pass, S2 and the nested-checkout guard red on the base; the 47 distinct glob refs of the specs and changes of `main` resolve as `Path.wildcard/1` resolved them, in 63 ms.
+  - Fault-injection: a wildcard at a segment start allowed to match a leading dot.
+  - Caught-by: `gates/FR-029/S3` "a wildcard does not match a dot file" in `spec_refs_test.exs` (1 of 10 fails).
 
 ## 2. Step budgets
 
