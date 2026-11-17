@@ -1,0 +1,12 @@
+## 1. One archive
+
+- [ ] 1.1 Write `verification/FR-1301/S1` and `S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/archive_test.exs` on a fixture project with `lock:` set; red on the base, which has no task. Then move the archive and lock write of `Lagrange.Loop.Finish.archive/3` into `Gatehouse.OpenSpec.Archive.run/2` and add `mix gatehouse.openspec.archive` (design D2). Verify S1, S2 and the existing `finish_archive_steps_test.exs`. Oracle: a routine that skips the lock write leaves S1's row missing.
+- [ ] 1.2 After 1.1, make `Finish.archive/3`, `ops/scripts/archive-ready.sh` and the reviewer skill's `references/landing.md` call the shared archive. Verify the loop's finish tests and a skill test that the landing reference names `mix gatehouse.openspec.archive` and no separate lock write. Oracle: the old two-step text left in `landing.md` fails the skill test.
+
+## 2. Check the archived tree
+
+- [ ] 2.1 After 1.1, write `verification/FR-1073/S4` and `S5` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/archive_ready_test.exs`; S4 red on the base, which exits 0. Then add the throwaway archive and the two checks of design D1 to `Gatehouse.OpenSpec.ArchiveReady.reasons/3`. Verify S1 to S5 and that `git status` of the fixture is unchanged after each. Oracle: comparing against an empty finding set instead of the current tree's fails S5; skipping the scenario-link check passes S4's change. Record the added time of one run on this repository in `docs/measurements/2026.md`.
+
+## 3. Gates
+
+- [ ] 3.1 Run `mix precommit` and `openspec validate check-the-archived-tree-before-an-archive --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}

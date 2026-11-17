@@ -18,6 +18,31 @@ Assumption, checked by task 1.1: the wait was for a host seat, not for a
 RESHER seat or the RESHER queue. The measurement names a seat wait;
 task 1.1 reads the run's wait lines to confirm which seat.
 
+MEASURED 2026-11-17 on dev1 (task 1.1), from `~/loops/logs/prepush-beb2fd49.*`
+and the `resher-2` clone's events: the run is RESHER prepush `beb2fd49`
+(branch `land/1116s`, seat 2). It took its product seat at once (`wait`
+event `on: heavy_run`, 1 ms, 14:41:09Z) and then waited for a host seat:
+41 waiting lines, each naming two holders, the two host seats of
+`PREPUSH_HOST_HEAVY_RUNS=2` (its product seats are 3,
+`PREPUSH_HEAVY_RUNS=3`): `mix prepush (pid 217212, in
+/home/dev1/loops/_loop/worktrees/lagrange/1d73a37c, since
+2026-11-16T12:45:49Z)` and `mix prepush (pid 566264, in
+/home/dev1/prepush/lagrange, since 2026-11-16T13:36:11Z)`. Its gate ran
+140.7 s (`gate_run` 15:24:02Z), so the host-seat wait was about 40.5
+minutes. The seat is a host seat, so `testing/FR-1315` aims at the seat
+it waited for.
+
+Also read: the run's prepush step failed at 113.2 s on a text check, so
+the run was short because it was red early, not because RESHER's proof
+is short. RESHER's other prepush runs of 2026-11-16 in the `resher` clone
+took 542, 4,816, 3,428, 3,755, 3,599 and 2,358 s; the `resher-2` clone
+had no prepush before this one. On dev1 `PREPUSH_QUEUE` is empty, so no
+prepush has a queue ticket (`queue-47047` is empty) and RESHER and
+Lagrange share one account's queue directory and product seats. Under
+`testing/FR-1314` as written this run would have had no prediction, and
+with a history it would have been predicted near 3,600 s; either way it
+would have waited (SCR-001).
+
 ## Goals / Non-Goals
 
 **Goals:** a short run never waits a long run's wall time; long runs keep

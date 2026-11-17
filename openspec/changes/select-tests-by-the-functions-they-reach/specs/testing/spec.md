@@ -15,6 +15,9 @@ module's body. From a node's code:
   of `M` when `M` defines no `f`, or all of the longest defined prefix of
   an unknown `M`;
 - a module used as a value SHALL reach all of it;
+- a string literal equal to the name of a Mix task that a module of the
+  graph defines (`Mix.Tasks.A.B` is named `a.b`) SHALL reach all of that
+  module;
 - a struct SHALL reach the module's body, and `use M` its body and its
   `__using__`;
 - a local call or capture, or an atom naming a local function, SHALL reach
@@ -112,6 +115,11 @@ reach, and of the full closure with and without the globals.
 - **WHEN** the test's closure is computed
 - **THEN** it holds `D`'s file and not `B`'s file
 
+#### Scenario: a Mix task run by its name {#testing/FR-1296/S15}
+- **GIVEN** a module `Mix.Tasks.Fx.Up` whose `run/1` calls `B.h`, and a test that calls `Mix.Task.run("fx.up", [])`
+- **WHEN** the test's closure is computed
+- **THEN** it holds the task's file and `B`'s file
+
 ### Requirement: `testing/FR-1297` - a key and a selection cover the nodes a test reaches
 
 Each code node SHALL have a hash over its AST with positions and counters
@@ -172,9 +180,12 @@ module's docs and types) or `<path>: body`.
 `mix gatehouse.reach.replay --count N --seed S` SHALL pick `N` function
 nodes at random from the nodes the tests reach, and for each one inject a
 fault that raises at the start of every clause, run the test files the
-module-level closure selects for that file, and report every test file
-that failed and that the node selection did not select, naming the
-function and the test file. It SHALL exit non-zero when it reports one,
+module-level closure selects for that file, run again alone, under the
+same fault, each test file that failed and that the node selection did
+not select, and report every one that fails again, naming the function
+and the test file. A test file that passes its second run SHALL be named
+as not repeated and SHALL NOT count as a miss. It SHALL exit non-zero
+when it reports a miss,
 and SHALL restore every file it changed whatever the outcome. A closure
 miss that `mix test.lanes --full` reports (`testing/FR-004`) SHALL name the
 mode the stale pass was keyed under.
@@ -198,6 +209,11 @@ mode the stale pass was keyed under.
 - **GIVEN** a stale pass recorded under the node key
 - **WHEN** a full run fails that test file
 - **THEN** the closure miss line names the file and the mode `node`
+
+#### Scenario: a failure that does not repeat {#testing/FR-1298/S5}
+- **GIVEN** a fixture whose unselected test file fails under a fault on its first run and passes on its second
+- **WHEN** the replay runs
+- **THEN** it names the function and the test file as not repeated, reports no miss and exits 0
 
 ## MODIFIED Requirements
 

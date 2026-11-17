@@ -70,3 +70,9 @@ scenarios:
   - id: testing/FR-1306/S2
     test: test/gates/static_passed_earlier_test.exs
     app: ops
+  - id: testing/FR-1125/S4
+    test: test/gates/static_skip_test.exs
+    app: ops
+  - id: testing/FR-1125/S5
+    test: test/gates/static_skip_test.exs
+    app: ops
