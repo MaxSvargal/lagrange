@@ -13,7 +13,12 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
   moves one, is no rewrite. An agent's finding blocks; anyone else's is
   reported (`Gatehouse.Actor`).
 
-  A line counts once however many assertions it holds, and an assertion
+  A test file whose last commit between the base and HEAD that touched it
+  is a person's (`Gatehouse.Base.person_commit/3`) is measured from that
+  commit, for both checks, and the step names the commit
+  (`verification/FR-1302`).
+
+  A line counts once however many  assertions it holds, and an assertion
   folded into a helper is not counted. `source_rules:` in `.gatehouse.exs`
   names the `tests:` globs, else `**/test/**/*_test.exs`, and
   `integrity: [assertions: regex]`, else the ExUnit family.
@@ -35,7 +40,7 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
     [
       Gatehouse.SourceRules.rule("test_integrity", fn root ->
         case findings(root, config: Gatehouse.SourceRules.config()) do
-          {:ok, found} -> found
+          {:ok, found, _notes} -> found
           {:skipped, _reason} -> []
           {:error, message} -> [%{file: "", line: nil, message: message}]
         end
@@ -54,7 +59,8 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
     actor = Keyword.get_lazy(opts, :actor, &Actor.current/0)
 
     case findings(root, Keyword.put(opts, :actor, actor)) do
-      {:ok, found} ->
+      {:ok, found, notes} ->
+        Enum.each(notes, fn note -> Mix.shell().info(note) end)
         Actor.outcome("test_integrity", Enum.map(found, &"#{&1.file}: #{&1.message}"), actor)
 
       other ->
@@ -62,8 +68,10 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
     end
   end
 
-  # `{:ok, findings}` over the diff against the base, each marked
-  # `report: true` unless the actor is an agent.
+  # `{:ok, findings, notes}` over the diff against the base, each finding
+  # marked `report: true` unless the actor is an agent. A test file whose
+  # last commit on the lane is a person's is measured from that commit
+  # (`verification/FR-1302`), and a note names it.
   defp findings(root, opts) do
     base = Keyword.get_lazy(opts, :base, fn -> Base.ref(root) end)
     report? = Keyword.get_lazy(opts, :actor, &Actor.current/0) != :agent
@@ -72,10 +80,18 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
     with nil <- Base.skip(root, base),
          {:ok, changes} <- Base.changes(root, base),
          tests = Enum.filter(changes, &test?(&1, config)),
-         {:ok, lines} <- assertion_lines(root, base, tests, assertions(config)) do
+         {:ok, origins} <- origins(root, base, changes, tests),
+         {:ok, lines} <- assertion_lines(root, origins, assertions(config)) do
       {lines, moved} = moves(lines)
-      found = weakened(tests, lines) ++ rewritten(tests, changes, lines, moved)
-      {:ok, Enum.map(found, &Map.put(&1, :report, report?))}
+
+      found =
+        for origin <- origins,
+            finding <-
+              weakened(origin, lines) ++ rewritten(origin, lines, moved),
+            do: finding
+
+      notes = for %{note: note} <- origins, note != [], do: note
+      {:ok, Enum.map(found, &Map.put(&1, :report, report?)), List.flatten(notes)}
     else
       reason when is_binary(reason) -> {:skipped, reason}
       {:error, message} -> {:error, message}
@@ -87,7 +103,48 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
 
   defp assertions(config), do: get_in(config, [:integrity, :assertions]) || @assertions
 
-  defp weakened(tests, lines) do
+  # The baselines the tests are measured from: the base for a file no person
+  # commit touched on the lane, else the file's last person commit.
+  defp origins(root, base, changes, tests) do
+    owners = Map.new(tests, fn {_kind, path} -> {path, Base.person_commit(root, base, path)} end)
+    {own, owned} = Enum.split_with(tests, fn {_kind, path} -> owners[path] == nil end)
+    groups = Enum.group_by(owned, fn {_kind, path} -> owners[path] end)
+
+    base_origin = %{
+      tests: own,
+      implementation?: Enum.any?(changes, fn {_kind, path} -> implementation?(path) end),
+      diff: &Base.diff(root, base, &1),
+      label: "the base",
+      note: []
+    }
+
+    Enum.reduce_while(groups, {:ok, [base_origin]}, fn {{sha, person}, files}, {:ok, acc} ->
+      paths = Enum.map(files, &elem(&1, 1))
+
+      case Base.changes_since(root, sha) do
+        {:ok, since} ->
+          origin = %{
+            tests: Enum.filter(since, fn {_kind, path} -> path in paths end),
+            implementation?: Enum.any?(since, fn {_kind, path} -> implementation?(path) end),
+            diff: &Base.diff_since(root, sha, &1),
+            label: "person commit " <> String.slice(sha, 0, 9),
+            note:
+              for(
+                path <- paths,
+                do:
+                  "test_integrity: #{path}: measured from person commit #{String.slice(sha, 0, 9)} (#{person})"
+              )
+          }
+
+          {:cont, {:ok, acc ++ [origin]}}
+
+        {:error, message} ->
+          {:halt, {:error, message}}
+      end
+    end)
+  end
+
+  defp weakened(%{tests: tests, label: label}, lines) do
     for {_kind, path} <- tests,
         {removed, added} = Map.get(lines, path, {[], []}),
         {removed, added} = {length(removed), length(added)},
@@ -96,13 +153,13 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
           file: path,
           line: nil,
           message:
-            "#{removed} assertion lines removed and #{added} added against the base; " <>
+            "#{removed} assertion lines removed and #{added} added against #{label}; " <>
               "restore them, or have a person commit the rewrite"
         }
   end
 
-  defp rewritten(tests, changes, lines, moved) do
-    if Enum.any?(changes, fn {_kind, path} -> implementation?(path) end) do
+  defp rewritten(%{tests: tests, implementation?: implementation?}, lines, moved) do
+    if implementation? do
       []
     else
       for {kind, path} <- tests,
@@ -158,12 +215,21 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
 
   defp support?(entry), do: String.starts_with?(entry, "test") or entry in ["fixture", "fixtures"]
 
-  defp assertion_lines(root, base, tests, pattern) do
+  defp assertion_lines(root, origins, pattern) do
+    Enum.reduce_while(origins, {:ok, %{}}, fn origin, {:ok, acc} ->
+      case origin_lines(root, origin, pattern) do
+        {:ok, lines} -> {:cont, {:ok, Map.merge(acc, lines)}}
+        error -> {:halt, error}
+      end
+    end)
+  end
+
+  defp origin_lines(root, %{tests: tests, diff: diff}, pattern) do
     {new, tracked} = Enum.split_with(tests, fn {kind, _} -> kind == :added end)
     new = Enum.map(new, &elem(&1, 1))
     tracked = Enum.map(tracked, &elem(&1, 1))
 
-    with {:ok, diff} <- Base.diff(root, base, tracked ++ new) do
+    with {:ok, diff} <- diff.(tracked ++ new) do
       counted = diff_lines(diff, pattern)
 
       untracked =
