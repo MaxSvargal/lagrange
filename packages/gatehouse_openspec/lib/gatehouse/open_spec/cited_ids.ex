@@ -29,7 +29,11 @@ defmodule Gatehouse.OpenSpec.CitedIds do
 
   @doc "Every requirement id the files git does not ignore under the `trees:` cite, outside the OpenSpec root."
   @spec cited(Path.t()) :: [citation()]
-  def cited(root) do
+  def cited(root),
+    do: Gatehouse.SourceCache.once({__MODULE__, :cited, root}, fn _ -> grep(root) end)
+
+  # One `git grep` per run for both cited-id checks (`gates/FR-028`).
+  defp grep(root) do
     settings = Gatehouse.OpenSpec.settings(root)
     paths = settings[:trees] ++ [":(exclude)#{settings[:root]}"]
     args = ["grep", "--untracked", "-n", "-o", "-I", "-E", @pattern, "--" | paths]

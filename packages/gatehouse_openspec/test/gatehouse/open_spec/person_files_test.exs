@@ -104,4 +104,21 @@ defmodule Gatehouse.OpenSpec.PersonFilesTest do
     assert needs =~ "4.1"
     assert needs =~ "mark it {person: person/<file>}"
   end
+
+  # guards: the run's one git listing finds the files a walk of each change found (gates/FR-028)
+  @tag scenario: "verification/FR-1118/S2"
+  test "in a checkout, tracked and untracked person files are read and ignored ones are not",
+       %{tmp_dir: root} do
+    git_init(root)
+    put(root, ".gitignore", "*.local.patch\n")
+    change(root, "a", %{"person/001-key.md" => "Recommended: rotate\nCommand: rotate\n"})
+    commit(root, "change")
+    put(root, "openspec/changes/a/deep/nested/stray.patch", @diff)
+    put(root, "openspec/changes/a/kept.local.patch", @diff)
+
+    assert [stray, manifest] = findings(root)
+    assert manifest =~ "openspec/changes/a/person/001-key.md"
+    assert manifest =~ "`Blast-radius:`"
+    assert stray =~ "openspec/changes/a/deep/nested/stray.patch"
+  end
 end

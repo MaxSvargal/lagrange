@@ -500,9 +500,11 @@ defmodule Gatehouse.GateSlotTest do
         )
 
       heard(a, "waits")
+      # The ticket is checked before b boots: a moves after `offload_wait`,
+      # and a cold `elixir` start can take longer than that.
+      assert ticket?(context.dir, a)
       b = holder(context, "b", [], [{@retry, "5000"}])
       heard(b, "waits")
-      assert ticket?(context.dir, a)
 
       assert heard(a, "moves to loop@host")
       refute ticket?(context.dir, a)

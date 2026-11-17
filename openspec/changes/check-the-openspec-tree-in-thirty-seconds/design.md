@@ -130,8 +130,9 @@ MEASURED 2026-11-17 on the developer Mac, `time mix openspec.check --all`, load 
 | **at most 2 side by side** | **31 to 30** | **18.1 s** | **none** |
 | at most 2 side by side | 67 | 38.1 s | 3 steps |
 | at most 2 side by side | 65 to 102 | 64.9 s, run 35.4 s | 5 steps and the run |
+| at most 2, file lists from git (3.4) | 91 to 79 | 82.9 s, run 34.0 s | 5 steps and the run |
 
-At load 30 the run meets the goal: 18.1 s, no step over 5 s. Past load 60 the disk the other loads share keeps scenario links and spec refs over their budget; the `budget:` lines say so and the statuses do not change (`gates/FR-027`).
+At load 30 the run meets the goal: 18.1 s, no step over 5 s. With the file lists from git (3.4) the run at load 91 is 34.0 s and scenario links 11.6 s: what is left in it is reading and hashing the about 4800 source and test files it scans, not listing them. Past load 60 the disk the other loads share keeps scenario links and spec refs over their budget; the `budget:` lines say so and the statuses do not change (`gates/FR-027`).
 
 Fixes, largest first: glob refs matched against the tracked set (D1, D2); one memo per run shared by every step's process, with a waiter woken by message rather than by polling (D3); archive binaries reads only the files git does not find text (`git ls-files --eol -c -o`), 4.3 s to 0.6 s; the rest of the verdict key read beside the run; at most 2 steps side by side.
 

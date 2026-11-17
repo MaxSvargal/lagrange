@@ -25,6 +25,13 @@
   - Fault-injection: archive binaries listing without `-o`; separately, `SourceCache.once` claiming a key with `:ets.insert` instead of `insert_new`; separately, `Gates.run/2` ignoring `max_parallel:`.
   - Caught-by: "in a checkout, tracked, untracked and ignored binaries are refused and text passes" in `archive_binaries_test.exs` (1 of 4 fails); "once computes a key one time across the processes of a run" in `source_cache_test.exs` (1 of 5 fails); "a capped run holds at most that many steps at once" in `gates_max_parallel_test.exs` (1 of 2 fails).
 
+- [x] 3.4 After 3.3, read the file lists of scenario links (specs, active deltas, source and test files), person files and cited ids from the run's one git listing (`Gatehouse.SourceRules.listed/3`) instead of walking the tree, each check memoized on its own call. Verify the findings of `main` before and after. Oracle: a listing that drops active changes whose name starts with `archive` fails the scenario links guard. {tokens: 60000}
+  - Verified: `scenario_links_test.exs` 14, `person_files_test.exs` 5 and the `gatehouse_openspec` suite pass (2 renumber load flakes pass on rerun); `mix openspec.check --all` on `main` has the findings of the base. MEASURED 2026-11-17 at load 91 to 79: run 34.0 s, scenario links 11.6 s.
+  - Fault-injection: the archive prefix without its trailing slash, as first written, which drops `changes/archive-the-wal-before-the-drill-restores`; separately, the person listing glob `changes/*/*` instead of `changes/**`.
+  - Caught-by: "a change whose name starts with archive holds its requirements" in `scenario_links_test.exs` (1 of 14 fails); "in a checkout, tracked and untracked person files are read and ignored ones are not" in `person_files_test.exs` (3 of 5 fail).
+- [x] 3.5 Make `testing/FR-1317/S5` in `gate_slot_test.exs` pass alone: it checked the waiter's ticket only after a second `elixir` booted, and a cold boot outlasts the 1 s offload wait. {no-behavior: a test race; the product code is unchanged} {tokens: 20000}
+  - Verified: the test alone passes 3 runs of 3 at load 49 to 52 (it failed alone before), and the whole file passes.
+
 ## 4. Measure and gate
 
 - [x] 4.1 Measure `mix openspec.check --all` on `main` at load 30 or more on the 14-CPU machine: wall clock 30 s or less, no step over 5 s, no `budget:` line. Record a `MEASURED` row in `docs/agents/measurements.md` and the before and after table in this design's Evidence. {no-behavior: a measurement} {tokens: 20000}

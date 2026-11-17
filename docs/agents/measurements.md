@@ -190,4 +190,4 @@ MEASURED 2026-11-17 on the developer Mac under `mise exec --` (load average 14 t
 
 ## From the openspec check budget (`check-the-openspec-tree-in-thirty-seconds`, `gates/FR-028`)
 
-MEASURED 2026-11-17 on the developer Mac (14 CPUs), `time mix openspec.check --all` on the lane tree cut from `223de52c0`: base 110.6 s at load 54 to 72; after the change, at most 2 steps side by side, 18.1 s at load 31 to 30 with no `budget:` line, 38.1 s at load 67 and 64.9 s (run 35.4 s) at load 65 to 102, where scenario links and spec refs pass their 5 s budget. Record: `check-the-openspec-tree-in-thirty-seconds` design.md, Evidence.
+MEASURED 2026-11-17 on the developer Mac (14 CPUs), `time mix openspec.check --all` on the lane tree cut from `223de52c0`: base 110.6 s at load 54 to 72; after the change, at most 2 steps side by side, 18.1 s at load 31 to 30 with no `budget:` line, 38.1 s at load 67 and 64.9 s (run 35.4 s) at load 65 to 102, where scenario links and spec refs pass their 5 s budget. With the file lists from git, 82.9 s (run 34.0 s, scenario links 11.6 s) at load 91 to 79. Record: `check-the-openspec-tree-in-thirty-seconds` design.md, Evidence.
