@@ -11,9 +11,11 @@ defmodule Gatehouse.Tests.Lanes do
   @moduledoc tier: :public
 
   alias Gatehouse.Tests.Affected
+  alias Gatehouse.Tests.ItemMerge
   alias Gatehouse.Tests.Prediction
   alias Gatehouse.Tests.Risk
   alias Gatehouse.Tests.Settings
+  alias Gatehouse.Tests.StartOverhead
   alias Gatehouse.Tests.Store
   alias Gatehouse.Tests.SuiteChecks
   alias Gatehouse.Tests.Watch
@@ -581,6 +583,7 @@ defmodule Gatehouse.Tests.Lanes do
                 ms = System.monotonic_time(:millisecond) - began
                 record_lane(root, lane_key, ms)
                 send(peaks, {:lane_ms, name, ms})
+                send(peaks, {:lane_start, %{name: name, dir: app_dir, wall_ms: ms, log: log}})
               end
 
               status
@@ -633,6 +636,7 @@ defmodule Gatehouse.Tests.Lanes do
     Agent.stop(partitions)
     Enum.each(runs, fn {name, log, _task} -> report_side_by_side(name, log, statuses[name]) end)
     check_predictions(root)
+    StartOverhead.finish(Store.default(root), lane_starts([]))
 
     if selection,
       do:
@@ -650,13 +654,13 @@ defmodule Gatehouse.Tests.Lanes do
       for {name, _log, _task} <- runs,
           {:passes_alone, tests} <- [statuses[name]],
           test <- tests,
-          do: "#{test} (#{name})"
+          do: failure_label(test, name)
 
     bugs =
       for {name, _log, _task} <- runs,
           {:fails_alone, _status, tests} <- [statuses[name]],
           test <- tests,
-          do: "#{test} (#{name})"
+          do: failure_label(test, name)
 
     failed =
       for {name, _log, _task} <- runs,
@@ -768,6 +772,15 @@ defmodule Gatehouse.Tests.Lanes do
     end
   end
 
+  # testing/FR-1332: the passed lanes' wall times, for the start overhead.
+  defp lane_starts(acc) do
+    receive do
+      {:lane_start, item} -> lane_starts([item | acc])
+    after
+      0 -> Enum.reverse(acc)
+    end
+  end
+
   defp record_lane(root, lane_key, ms) when is_binary(lane_key) do
     Store.record_duration(Store.default(root), lane_key, :lane, ms)
   end
@@ -781,11 +794,23 @@ defmodule Gatehouse.Tests.Lanes do
       "(GATEHOUSE_KEEP_GOING=1 starts every lane): " <> Enum.join(names, ", ")
   end
 
+  @doc false
+  # testing/FR-1331: a failed test of a merged item names its file's own rank.
+  def failure_label(test, name) do
+    checks = Map.get(Process.get(:gatehouse_queue_plan) || %{}, :lanes, %{})
+    file = test |> String.split(":") |> hd()
+
+    case checks[name] do
+      %{merged: true, ranks: %{^file => rank}} -> "#{test} (#{name}, rank #{rank})"
+      _other -> "#{test} (#{name})"
+    end
+  end
+
   defp not_rerun([], _stopper), do: ""
 
   defp not_rerun(tests, stopper) do
     "\nnot rerun after #{stopper} failed alone (GATEHOUSE_KEEP_GOING=1 reruns every failure): " <>
-      Enum.map_join(tests, ", ", fn {test, lane} -> "#{test} (#{lane})" end)
+      Enum.map_join(tests, ", ", fn {test, lane} -> failure_label(test, lane) end)
   end
 
   # The failed lanes in the order they ended, then any that sent no end.
@@ -1757,6 +1782,8 @@ defmodule Gatehouse.Tests.Lanes do
     recorded = Store.durations(store, :lane)
     floor = {settings.item_floor[:files], floor_ms}
     items = Enum.flat_map(groups, &items(&1, share, floor))
+    merge_floor = &StartOverhead.floor_ms(store, &1, settings)
+    items = ItemMerge.merge(items, merge_floor)
     longest = items |> Enum.map(&elem(&1, 1)) |> Enum.max(fn -> 0 end)
 
     # testing/FR-1243: the step's predicted wall time, kept for its bound;
@@ -1842,7 +1869,11 @@ defmodule Gatehouse.Tests.Lanes do
         dir: app_dir,
         base_ms: files |> Enum.map(&Map.get(group.base, &1, 0)) |> Enum.sum(),
         predicted_ms: predicted,
-        missing: Enum.filter(files, &(&1 in group.missing))
+        missing: Enum.filter(files, &(&1 in group.missing)),
+        # testing/FR-1331: what the merge of small items reads.
+        kind: if(match?({:fixed, _}, group.kind), do: {:fixed, index}, else: group.kind),
+        files: files,
+        ranks: Map.new(files, &{&1, group.rank})
       }
 
       {group.rank, predicted, {lane, app_dir, args ++ files, lane_env}, check}
