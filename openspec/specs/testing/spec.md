@@ -1638,3 +1638,260 @@ its target.
 - **GIVEN** a worktree whose `_build` links to a path that does not exist
 - **WHEN** a session opens in it
 - **THEN** `_build` is a directory of the worktree's own and the steps ran
+
+### Requirement: `testing/FR-1324` - cancel stops a running heavy run and frees its seat
+
+`mix gatehouse.heavy cancel ID` on a running run SHALL stop the run's
+command and every process descended from it, TERM first and KILL for any
+that lives 10 seconds on, release the run's seat, and record the ticket as
+ended with exit 130 and the note in the run's log, within 15 seconds of
+the call. `wait ID` SHALL then return 130. A queued run SHALL be cancelled
+as before. An ended or lost run SHALL be refused, exit 2, and left as it
+is. A run that ends on its own as the cancel arrives SHALL keep its own
+exit code and the cancel SHALL succeed.
+
+#### Scenario: a running run and its children stop {#testing/FR-1324/S1}
+- **GIVEN** a running run whose command starts a child process and a grandchild that sleep
+- **WHEN** `cancel ID --note "bad base"` runs
+- **THEN** within 15 seconds no process of the tree lives, the ticket is `ended` with exit 130, the log holds `bad base`, and `wait ID` exits 130
+
+#### Scenario: the seat is free at once {#testing/FR-1324/S2}
+- **GIVEN** one seat, a running run and a queued run behind it
+- **WHEN** the running run is cancelled
+- **THEN** the queued run is admitted and runs to its end without the orchestrator touching a pid
+
+#### Scenario: a command that ignores TERM is killed {#testing/FR-1324/S3}
+- **GIVEN** a running run whose command traps TERM and sleeps
+- **WHEN** it is cancelled
+- **THEN** it is KILLed after the grace, the ticket is `ended` with exit 130, and the seat is free
+
+#### Scenario: an ended or lost run is refused {#testing/FR-1324/S4}
+- **GIVEN** an ended run and a lost run
+- **WHEN** each is cancelled
+- **THEN** each call exits 2 naming the state and the ticket is unchanged
+
+#### Scenario: a run that ends as the cancel arrives {#testing/FR-1324/S5}
+- **GIVEN** a running run whose command exits 0 between the cancel's read of the ticket and its first signal
+- **WHEN** the cancel completes
+- **THEN** it succeeds, signals no process, and the ticket keeps exit 0
+
+### Requirement: `testing/FR-1325` - a new enqueue supersedes the older run of its key
+
+`mix gatehouse.heavy enqueue --supersede ...` SHALL, before it records the
+new run, cancel by `testing/FR-1324` each queued or running run whose
+command equals the new command and whose worktree root equals the new
+run's or whose branch equals the new run's branch, a branch other than
+`main`. Each cancelled run's log SHALL end with `superseded by <new id>`,
+its ticket SHALL be `ended` with exit 130, and the new run SHALL be queued
+behind no cancelled run. A run of another command, a run of `main` and a
+run of another worktree and branch SHALL be left untouched. An enqueue
+without `--supersede` SHALL cancel nothing but the queued ancestors of
+`deployment/FR-386`.
+
+#### Scenario: a running run of the same worktree is superseded {#testing/FR-1325/S1}
+- **GIVEN** a running `mix prepush` run of a worktree
+- **WHEN** `enqueue --supersede -- mix prepush` runs in the same worktree
+- **THEN** the old run's log ends with `superseded by <new id>`, its ticket is `ended` with exit 130, its process tree is gone, and the new run is admitted and runs
+
+#### Scenario: a queued run of the same branch in another worktree {#testing/FR-1325/S2}
+- **GIVEN** a queued `mix prepush` run on branch `lane/x` of one worktree
+- **WHEN** the same command is enqueued with `--supersede --branch lane/x` from another worktree
+- **THEN** the queued run is `ended` with exit 130 and the note naming the new id
+
+#### Scenario: another command or `main` is untouched {#testing/FR-1325/S3}
+- **GIVEN** a running `mix test.lanes` run of the worktree and a running `mix prepush` run on branch `main`
+- **WHEN** `enqueue --supersede --branch main -- mix prepush` runs in the same worktree
+- **THEN** both runs are still running
+
+#### Scenario: no flag, no supersede {#testing/FR-1325/S4}
+- **GIVEN** a running `mix prepush` run of a worktree
+- **WHEN** the same command is enqueued without `--supersede`
+- **THEN** the running run is untouched and the new run waits
+
+#### Scenario: the key names a run of another worktree and branch {#testing/FR-1325/S5}
+- **GIVEN** a running `mix prepush` run of another worktree on another branch
+- **WHEN** `enqueue --supersede --branch lane/y -- mix prepush` runs
+- **THEN** that run is untouched
+
+### Requirement: `testing/FR-1340` - a landing prunes the worktrees it landed
+
+After a branch lands, the lander SHALL run the prune of
+`testing/FR-1060` on the worktrees of the landed branches that this
+checkout's repository lists, and print what it removed and the bytes
+freed. A worktree it keeps keeps for the reason `testing/FR-1060`
+names. A worktree on another seat is not reached: that seat prunes it
+on its next `mix gatehouse.lane.new` (`testing/FR-1341`) or its daily
+run (`testing/FR-1342`). A prune that fails or that git refuses SHALL
+NOT change the landing's result.
+
+#### Scenario: the landed lane's worktree goes {#testing/FR-1340/S1}
+- **GIVEN** a clean lane worktree whose branch the lander lands on the base
+- **WHEN** the landing finishes
+- **THEN** the worktree directory and its branch are gone and the output names the path and the bytes freed
+
+#### Scenario: an unclean landed worktree stays {#testing/FR-1340/S2}
+- **GIVEN** a landed lane whose worktree holds an untracked file git does not ignore
+- **WHEN** the landing finishes
+- **THEN** the worktree and its file remain, the output names it with `unclean`, and the landing's result is success
+
+#### Scenario: other worktrees are not touched by a landing {#testing/FR-1340/S3}
+- **GIVEN** a finished worktree of an earlier landing whose branch is not in this landing
+- **WHEN** the landing finishes
+- **THEN** that worktree remains
+
+### Requirement: `testing/FR-1341` - `mix gatehouse.lane.new` makes room first
+
+When the free bytes of the volumes `Gatehouse.Disk.status/2` reads are
+below the floor of the `prepush` kind, `mix gatehouse.lane.new` SHALL
+run the prune of `testing/FR-1060` on every worktree of the repository
+before it creates the lane, and print the bytes freed. When the room is
+at or above the floor, or `GATEHOUSE_DISK_FLOOR=0`, or the reading
+fails, it SHALL NOT prune. The lane is created in every case the
+existing refusals of `testing/FR-1109` allow; a prune that frees
+nothing does not refuse it.
+
+#### Scenario: below the floor, finished worktrees go first {#testing/FR-1341/S1}
+- **GIVEN** a disk reading below the prepush floor and a landed clean worktree
+- **WHEN** `mix gatehouse.lane.new NAME` runs
+- **THEN** the landed worktree is gone before the new lane's worktree exists, and the new lane is created
+
+#### Scenario: above the floor, nothing is pruned {#testing/FR-1341/S2}
+- **GIVEN** a disk reading above the floor and a landed clean worktree
+- **WHEN** `mix gatehouse.lane.new NAME` runs
+- **THEN** the landed worktree remains and the new lane is created
+
+#### Scenario: nothing to prune still creates the lane {#testing/FR-1341/S3}
+- **GIVEN** a disk reading below the floor and no finished worktree
+- **WHEN** `mix gatehouse.lane.new NAME` runs
+- **THEN** the lane is created and the output says that nothing was freed
+
+### Requirement: `testing/FR-1342` - each seat prunes daily from an installed agent
+
+`mix gatehouse.seat.install` SHALL add the main checkout of the current
+repository to the seat's registry (`~/.config/lagrange/seat-repos`, one
+absolute path per line, no duplicate) and, on macOS, write the user
+LaunchAgent `dev.lagrange.seat.prune` that runs `mix gatehouse.seat.prune`
+every day, with its standard output and error in
+`~/Library/Logs/lagrange/seat-prune.log`, then load it. A second run
+SHALL leave the registry, the plist and the loaded agent unchanged and
+say so. `mix gatehouse.seat.prune` SHALL run `mix gatehouse.lanes.prune`
+in each registered repository, skip with a logged line a path that no
+longer is a repository, continue after a failure, and exit 0. Where the
+seat is not macOS, `seat.install` SHALL register the repository, write no
+plist and say that landing and `lane.new` prune there. The daily run
+uses the prune of `testing/FR-1060`, so it SHALL never remove an
+unclean, unmerged, locked or current worktree.
+
+#### Scenario: install registers and writes the agent {#testing/FR-1342/S1}
+- **GIVEN** a macOS seat with an empty home directory and one repository
+- **WHEN** `mix gatehouse.seat.install` runs
+- **THEN** the registry holds the repository's main checkout, the plist exists with the daily schedule and the log path, and the agent was loaded through `launchctl`
+
+#### Scenario: a second install changes nothing {#testing/FR-1342/S2}
+- **GIVEN** the seat after S1
+- **WHEN** `mix gatehouse.seat.install` runs again, from a linked worktree of the same repository
+- **THEN** the registry, the plist bytes and the `launchctl` calls are unchanged and the output says it was already installed
+
+#### Scenario: the daily run prunes each registered repository and keeps what is not finished {#testing/FR-1342/S3}
+- **GIVEN** two registered repositories, each with one landed clean worktree, one unclean landed worktree and one unmerged worktree, and a third registered path that does not exist
+- **WHEN** `mix gatehouse.seat.prune` runs
+- **THEN** the two landed clean worktrees are gone, the other four remain, the missing path is logged and skipped, and the exit status is 0
+
+#### Scenario: a seat that is not macOS gets no plist {#testing/FR-1342/S4}
+- **GIVEN** an OS other than macOS
+- **WHEN** `mix gatehouse.seat.install` runs
+- **THEN** the repository is registered, no plist is written, and the output names landing and `lane.new` as the pruning paths
+
+### Requirement: `testing/FR-1339` - a new lane is warmed from its checkout
+
+`mix gatehouse.lane.new` SHALL give the lane's worktree its `deps/` and `_build/` through `Gatehouse.OpenSpec.Warm.warm/2` from the invoking checkout, so the lane's links resolve and its check passes when it is created. A failure of the warm step SHALL be a note on stderr and SHALL NOT fail the lane's creation.
+
+#### Scenario: a created lane passes the check {#testing/FR-1339/S1}
+- **GIVEN** a checkout with a built `_build/` and a native dependency holding its shared object
+- **WHEN** a lane is created from it
+- **THEN** `Warm.check/1` on the lane's worktree returns no finding
+
+#### Scenario: a missing artifact is built in the lane alone {#testing/FR-1339/S2}
+- **GIVEN** a checkout whose native dependency has no shared object, and a `mix` stub that records its arguments
+- **WHEN** a lane is created from it
+- **THEN** the stub ran `deps.compile` for that dependency only
+
+#### Scenario: a failed warm step does not fail the lane {#testing/FR-1339/S3}
+- **GIVEN** a checkout the warm step refuses
+- **WHEN** a lane is created from it
+- **THEN** the worktree exists, stderr names the refusal, and the call returns `{:ok, path}`
+
+### Requirement: `testing/FR-1326` - one command warms a worktree's build
+
+`mix gatehouse.worktree.warm [DIR] [--from SIBLING]` SHALL create or
+refresh the `deps/` and `_build/` of the worktree `DIR` (default the
+current one) from the sibling worktree or main checkout `SIBLING` when its
+`mix.lock` is byte-equal to `DIR`'s, repair the links of `_build/*/lib/*/`
+so each resolves in `DIR`, run `mix deps.compile DEP --force` for each
+native dependency whose built artifact is missing and for no other, and
+write the once-per-lock stamp, so no step of the prepare or the gates
+compiles a dependency again. With a `mix.lock` that differs it SHALL fetch
+and compile as a cold preparation does and say so. It SHALL change no
+tracked file and no git state of `DIR`, and run again with nothing changed
+it SHALL copy nothing.
+
+#### Scenario: a lock-equal sibling is copied whole {#testing/FR-1326/S1}
+- **GIVEN** a sibling with a built `_build/` and a `deps/` whose native dependency holds its shared object, and a new worktree with the same `mix.lock`
+- **WHEN** `mix gatehouse.worktree.warm DIR --from SIBLING` runs
+- **THEN** `DIR` holds both trees, each `_build/*/lib/*/` link resolves in `DIR`, no `deps.compile` ran, and the stamp is written
+
+#### Scenario: a missing artifact is built, alone {#testing/FR-1326/S2}
+- **GIVEN** a sibling whose `deps/` has two native dependencies, one without its shared object
+- **WHEN** the warm command runs with a `mix` stub that records its arguments
+- **THEN** the stub ran `deps.compile` for that dependency only, and the check passes afterwards
+
+#### Scenario: a different lock falls back to a cold preparation {#testing/FR-1326/S3}
+- **GIVEN** a sibling whose `mix.lock` differs from `DIR`'s
+- **WHEN** the warm command runs
+- **THEN** it says on stderr that the locks differ, copies no `_build/`, and runs `deps.get` and the compile through the stub
+
+#### Scenario: a refresh is idempotent and touches no source {#testing/FR-1326/S4}
+- **GIVEN** a worktree warmed by S1 with an uncommitted source edit
+- **WHEN** the command runs again
+- **THEN** it copies nothing, the edit and `git status` are unchanged, and it exits 0
+
+#### Scenario: a directory that is not a worktree is refused {#testing/FR-1326/S5}
+- **WHEN** `DIR` is not a worktree of the repository, or the source has no `_build/`
+- **THEN** the command exits 1 naming `DIR` or the source and changes nothing
+
+### Requirement: `testing/FR-1327` - a missing dependency artifact is refused within seconds
+
+`mix gatehouse.worktree.check [DIR]` SHALL read, with no `mix` started and
+no file content read, each link under `_build/*/lib/*/` and the `priv/`
+of each native dependency (one whose sources hold `c_src`, a `Makefile` or
+a `priv/native` directory), and exit 1 naming each dependency and its fix
+when a `_build/*/lib/*/` link whose target is under a `deps/` directory is
+missing, or a native dependency has a `priv/` that holds no file at all, in
+`deps/<dep>` and in each build's `priv/`. `Ops.Starter.check/2` SHALL run the same check before it generates the
+starter and raise with its findings, so the failure does not wait for the
+starter's compile.
+
+#### Scenario: a warm tree passes {#testing/FR-1327/S1}
+- **GIVEN** a tree whose links resolve and whose native dependency holds its shared object
+- **WHEN** the check runs
+- **THEN** it exits 0 and prints nothing
+
+#### Scenario: a dangling priv link names the dependency {#testing/FR-1327/S2}
+- **GIVEN** a `_build/test/lib/picosat_elixir/priv` link into a `deps/picosat_elixir/priv` that does not exist
+- **WHEN** the check runs
+- **THEN** it exits 1 and its output names `picosat_elixir` and `mix gatehouse.worktree.warm`
+
+#### Scenario: a native dependency with no shared object {#testing/FR-1327/S3}
+- **GIVEN** `deps/brotli` holds `c_src/` and an empty `priv/`
+- **WHEN** the check runs
+- **THEN** it exits 1 and its output names `brotli` and `mix deps.compile brotli --force`
+
+#### Scenario: the check starts nothing {#testing/FR-1327/S4}
+- **GIVEN** a `mix` on the path that fails when run
+- **WHEN** the check runs over a tree of 300 dependencies
+- **THEN** that `mix` never ran
+
+#### Scenario: the starter refuses before it generates {#testing/FR-1327/S5}
+- **GIVEN** a tree the check refuses
+- **WHEN** `Ops.Starter.check/2` runs
+- **THEN** it raises with the check's findings and `tmp/starter` is not generated
