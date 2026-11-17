@@ -20,4 +20,5 @@
 
 ## 5. Gates
 
-- [ ] 5.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate let-a-short-proof-pass-a-long-one --strict`. Verify each exits 0. {tokens: 15000}
+- [x] 5.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate let-a-short-proof-pass-a-long-one --strict`. Verify each exits 0. {tokens: 15000}
+  Verified: each exits 0 on the tree of `stop-a-prepush-at-its-first-cheap-red` 4.1 (`id collisions: 0`, `openspec: clean`, the change valid). 2.1, 3.1 and 3.2 wait on SCR-001; 4.1 waits on 3.2 reaching dev1.
