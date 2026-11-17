@@ -28,7 +28,8 @@ defmodule LagrangeGen.TestHygiene do
       match: {:regex, [~S/(?:\bProcess\.sleep|:timer\.sleep)\b/]},
       trees: :tests,
       instead: "LagrangeTestKit.Events.assert_event/2",
-      hint: "on the event the wait is for, or assert_receive",
+      hint:
+        "on the event the wait is for, or assert_receive; for a state with no event, LagrangeTestKit.Within.until/2",
       anchor: "wait-on-events",
       since: "make-the-framework-tests-open-source-ready"
     },

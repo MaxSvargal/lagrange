@@ -83,6 +83,8 @@ fun LagrangeTestKit.Tiers.all/0
 fun LagrangeTestKit.Tiers.all/1
 fun LagrangeTestKit.Tiers.file/1
 fun LagrangeTestKit.Tiers.project_file/1
+fun LagrangeTestKit.Within.until/1
+fun LagrangeTestKit.Within.until/2
 fun LagrangeTestKit.migration_paths/0
 fun LagrangeTestKit.on?/1
 fun LagrangeTestKit.start/0
@@ -107,3 +109,4 @@ module LagrangeTestKit.SourceRules.PlatformReads
 module LagrangeTestKit.SourceRules.SmokeFiles
 module LagrangeTestKit.TenantIsolation
 module LagrangeTestKit.Tiers
+module LagrangeTestKit.Within

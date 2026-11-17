@@ -14,6 +14,8 @@
   `DateTime.add(DateTime.utc_now(), ...)`. Lib code reads `LagrangeApp.Clock.now/0`.
 - Waiting: `listen/1` before the action, then `assert_event/2` or
   `refute_event/2` on the telemetry event the code emits. Never poll.
+  For a state that emits no event, `Within.until(fn -> state() end, label: "...")`
+  waits with a deadline and fails naming the label and the last value.
 - A heavy tier opens one container per module: `Converged.open(spec, turn: turn)`
   in `setup_all` brings it up, converges it once and puts `converged:` and the
   turn's `waited_ms` in the context; each test calls

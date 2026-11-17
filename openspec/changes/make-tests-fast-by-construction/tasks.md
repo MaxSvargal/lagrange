@@ -12,7 +12,7 @@
 
 ## 3. A wait and a fixture (`testing/FR-1099`, `testing/FR-1100`)
 
-- [ ] 3.1 Write `testing/FR-1099/S1` to `S4` first, then add `LagrangeTestKit.Within` and change the hint of the `sleep` rule. Done when `within_test.exs` grades S1 to S3 green with no real pause and `test_hygiene_within_test.exs` grades S4 green. Oracle: a `until/2` that sleeps first passes S2 and fails S1; one that pauses past the deadline passes S2 and fails S3.
+- [x] 3.1 Write `testing/FR-1099/S1` to `S4` first, then add `LagrangeTestKit.Within` and change the hint of the `sleep` rule. Done when `within_test.exs` grades S1 to S3 green with no real pause and `test_hygiene_within_test.exs` grades S4 green. Oracle: a `until/2` that sleeps first passes S2 and fails S1; one that pauses past the deadline passes S2 and fails S3.
 - [ ] 3.2 Write `testing/FR-1100/S1` to `S3` first, then add `LagrangeTestKit.Fixtures.once/2`. Done when `fixtures_test.exs` grades S1 to S3 green. Oracle: a builder called from `setup` passes S2 and fails S1.
 - [ ] 3.3 Write `testing/FR-1100/S4` and `S5` first, then add the `setup_rebuilds` rule and the `tests: [fixture_builders:]` key with the list of task 1.1. Done when `test_hygiene_setup_test.exs` grades S4 and S5 green, the rule's own test finds every listed builder as a real function, and the rule's count in each package's `test.ceiling` is written at today's value.
 - [ ] 3.4 Move three files that task 1.1 found rebuilding a fixture per test to `Fixtures.once/2`, one per commit, each with its median before and after in the commit body. Done when each file's median fell and the count of `setup_rebuilds` fell by three.
