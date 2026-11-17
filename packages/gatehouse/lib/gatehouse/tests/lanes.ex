@@ -241,7 +241,7 @@ defmodule Gatehouse.Tests.Lanes do
   `selection` reports its closure misses. Options: `root:`, `table:`,
   `compile: false` to skip compiling the shared build first, `compile_lanes:
   false` to let each lane compile its own directory instead of one compile
-  per directory before the lanes and `--no-deps-check` lanes (`testing/FR-1229`), `rss_cap:` the
+  per directory before the lanes and `--no-deps-check` lanes (`testing/FR-1229`), `compile_lanes: :built` to skip that compile because the directories were compiled on this tree already (`testing/FR-1329`), `rss_cap:` the
   bytes a lane's process tree may hold, else `Gatehouse.Tests.Watch.cap/0`,
   `alone_reruns:` how many times a failed test reruns alone, else `GATEHOUSE_ALONE_RERUNS` or 3.
   `:ok`, or `{:warned, detail}` when a red lane's failed tests each passed
@@ -483,8 +483,11 @@ defmodule Gatehouse.Tests.Lanes do
     # a suite's own in-process `Mix.Task.run("compile")` stays a no-op. Under
     # `--no-compile` that call compiles for real from the test's working
     # directory and drops the build from the code path.
-    compiled_once? = Keyword.get(opts, :compile_lanes, true)
-    if compiled_once?, do: compile_lane_dirs(lanes, root, table)
+    # testing/FR-1329: `:built` is the held-back rerun, whose directories the
+    # first pass compiled on this tree; its lanes still run `--no-deps-check`.
+    compile_lanes = Keyword.get(opts, :compile_lanes, true)
+    compiled_once? = compile_lanes != false
+    if compile_lanes == true, do: compile_lane_dirs(lanes, root, table)
     no_compile = if compiled_once?, do: ["--no-deps-check"], else: []
 
     started = System.monotonic_time(:second)
@@ -502,7 +505,9 @@ defmodule Gatehouse.Tests.Lanes do
     end
 
     # testing/FR-1073: once a lane fails, a lane not yet started stays so.
-    stop = :atomics.new(1, [])
+    # testing/FR-1328: the lanes that may still wait for a slot, so the stop withdraws them.
+    stop = Keyword.get_lazy(opts, :stop, fn -> :atomics.new(1, []) end)
+    {:ok, waiters} = Agent.start_link(fn -> [] end)
     keep_going? = Keyword.get(opts, :keep_going, System.get_env("GATEHOUSE_KEEP_GOING") == "1")
     reruns = Keyword.get_lazy(opts, :alone_reruns, &alone_reruns/0)
     partitions = partition_pool(lanes)
@@ -539,15 +544,11 @@ defmodule Gatehouse.Tests.Lanes do
 
         task =
           Task.async(fn ->
-            take_after(before, slots, lane_cost)
+            slot = await_slot(before, slots, lane_cost, stop)
+            command = with {:slot, cases} <- slot, do: resize(command, cases, planned)
 
-            command =
-              receive do
-                {:slot, cases} -> resize(command, cases, planned)
-              end
-
-            if :atomics.get(stop, 1) != 0 do
-              send(slots, {:give, self()})
+            if slot == :stopped or :atomics.get(stop, 1) != 0 do
+              if slot != :stopped, do: send(slots, {:give, self()})
               :not_started
             else
               {env, partition} = take_partition(partitions, index, app_dir, env)
@@ -571,7 +572,11 @@ defmodule Gatehouse.Tests.Lanes do
 
               # Before the slot goes back, so the lane it admits sees it.
               if status != 0 do
-                if not keep_going?, do: :atomics.compare_exchange(stop, 1, 0, index + 1)
+                if not keep_going? do
+                  :atomics.compare_exchange(stop, 1, 0, index + 1)
+                  withdraw_waiters(waiters, slots)
+                end
+
                 send(peaks, {:failed_at, name, System.monotonic_time()})
               end
 
@@ -598,8 +603,12 @@ defmodule Gatehouse.Tests.Lanes do
           send(slots, {:take, task.pid, cost, :sized, scenarios})
         end
 
+        Agent.update(waiters, &[task.pid | &1])
         {{name, log, task}, Map.put(tasks, index, task.pid)}
       end)
+
+    # Every take is in the pool's mailbox now, so this withdraws the ones a stop beat.
+    if not keep_going? and :atomics.get(stop, 1) != 0, do: withdraw_waiters(waiters, slots)
 
     statuses =
       runs
@@ -634,6 +643,7 @@ defmodule Gatehouse.Tests.Lanes do
       end)
 
     Agent.stop(partitions)
+    Agent.stop(waiters)
     Enum.each(runs, fn {name, log, _task} -> report_side_by_side(name, log, statuses[name]) end)
     check_predictions(root)
     StartOverhead.finish(Store.default(root), lane_starts([]))
@@ -723,7 +733,12 @@ defmodule Gatehouse.Tests.Lanes do
         rest
         |> run(
           selection,
-          Keyword.merge(opts, compile: false, alone_reruns: reruns, metered: false)
+          Keyword.merge(Keyword.delete(opts, :stop),
+            compile: false,
+            compile_lanes: :built,
+            alone_reruns: reruns,
+            metered: false
+          )
         )
         |> under_load(under_load, reruns)
 
@@ -855,18 +870,45 @@ defmodule Gatehouse.Tests.Lanes do
     {tests, modules}
   end
 
+  # testing/FR-1328: a lane that waits for its slot is withdrawn from the pool
+  # the moment the run stops, and one that finds the stop set asks for none.
+  # `{:slot, cases}` once admitted, `:stopped` when it will not run.
+  @doc false
+  def await_slot(before, slots, cost, stop) do
+    with :ok <- take_after(before, slots, cost, stop) do
+      receive do
+        {:slot, cases} -> {:slot, cases}
+        {:lane_stop, :withdrawn} -> :stopped
+      end
+    end
+  end
+
+  # Every lane of the run, so the pool drops the ones that wait (the pool is
+  # shared; these pids are this run's own).
+  defp withdraw_waiters(waiters, slots) do
+    for pid <- Agent.get(waiters, & &1), do: send(slots, {:withdraw, pid, :lane_stop})
+    :ok
+  end
+
   # A lane that shares its directory, partition and arguments with an
   # earlier one asks for its slot once that one has finished.
-  defp take_after(nil, _slots, _cost), do: :ok
+  defp take_after(nil, _slots, _cost, _stop), do: :ok
 
-  defp take_after(before, slots, cost) do
+  defp take_after(before, slots, cost, stop) do
     ref = Process.monitor(before)
 
     receive do
       {:DOWN, ^ref, :process, _pid, _reason} -> :ok
     end
 
-    send(slots, {:take, self(), cost, :sized})
+    if :atomics.get(stop, 1) != 0 do
+      :stopped
+    else
+      send(slots, {:take, self(), cost, :sized})
+      # A stop between the check and the take: the pool handles them in order.
+      if :atomics.get(stop, 1) != 0, do: send(slots, {:withdraw, self(), :lane_stop})
+      :ok
+    end
   end
 
   # testing/FR-1305: a lane's peak resident bytes, its OS process's `VmHWM`,
@@ -1603,15 +1645,33 @@ defmodule Gatehouse.Tests.Lanes do
   @build_vars ~w(MIX_ENV MIX_TARGET MIX_BUILD_PATH MIX_BUILD_ROOT MIX_DEPS_PATH)
 
   # testing/FR-1229 (design D3 and D4): one `mix compile` in the test env per
-  # lane directory and build, one at a time, before any lane starts, so a
-  # lane run with `--no-deps-check` never writes the consolidated protocols its
-  # neighbours read. A directory that fails starts no lane at all.
-  defp compile_lane_dirs(lanes, root, table) do
+  # lane directory and build before any lane starts, so a lane run with
+  # `--no-deps-check` never writes the consolidated protocols its neighbours
+  # read. A directory that fails starts no lane at all.
+  # testing/FR-1330: directories with their own build path compile side by
+  # side, up to `jobs`; those that share one build path compile in turn.
+  @doc false
+  def compile_lane_dirs(lanes, root, table, jobs \\ compile_jobs()) do
     failures =
       lanes
       |> Enum.filter(fn {_name, _dir, args, _env} -> is_list(args) end)
       |> Enum.uniq_by(fn {_name, dir, _args, env} -> {Path.expand(dir, root), build_env(env)} end)
-      |> Enum.flat_map(fn {_name, dir, _args, env} -> compile_lane_dir(dir, root, table, env) end)
+      |> Enum.with_index()
+      |> Enum.group_by(fn {{_name, dir, _args, env}, _index} -> build_path(dir, root, env) end)
+      |> Map.values()
+      |> Task.async_stream(
+        fn group ->
+          Enum.flat_map(group, fn {{_name, dir, _args, env}, index} ->
+            for failure <- compile_lane_dir(dir, root, table, env), do: {index, failure}
+          end)
+        end,
+        max_concurrency: jobs,
+        ordered: false,
+        timeout: :infinity
+      )
+      |> Enum.flat_map(fn {:ok, found} -> found end)
+      |> Enum.sort_by(&elem(&1, 0))
+      |> Enum.map(&elem(&1, 1))
 
     if failures != [] do
       Mix.raise(
@@ -1648,6 +1708,31 @@ defmodule Gatehouse.Tests.Lanes do
 
   defp build_env(env),
     do: env |> Enum.filter(fn {key, _} -> key in @build_vars end) |> Enum.sort()
+
+  # The directory a compile of this lane writes its build to: lanes whose
+  # directories share it must not compile at once.
+  defp build_path(dir, root, env) do
+    from = Path.expand(dir, root)
+
+    case List.keyfind(env, "MIX_BUILD_PATH", 0) do
+      {_, path} when is_binary(path) ->
+        Path.expand(path, from)
+
+      _ ->
+        base =
+          with {_, base} when is_binary(base) <- List.keyfind(env, "MIX_BUILD_ROOT", 0), do: base
+
+        Path.expand(Path.join(base || "_build", "test"), from)
+    end
+  end
+
+  # testing/FR-1330: `GATEHOUSE_COMPILE_JOBS` compiles at once, 4 when unset.
+  defp compile_jobs do
+    case Integer.parse(System.get_env("GATEHOUSE_COMPILE_JOBS", "")) do
+      {jobs, ""} when jobs > 0 -> jobs
+      _ -> 4
+    end
+  end
 
   defp shown_dir(""), do: "the root"
   defp shown_dir(app_dir), do: app_dir
