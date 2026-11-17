@@ -108,6 +108,8 @@
   ],
   compile_connected: [baseline: "ops/baselines/compile_connected.tsv"],
   memory: [baseline: "ops/baselines/memory.tsv"],
+  # A step declares what it reads, or is in this shrinking baseline (gates/FR-032).
+  step_inputs: [baseline: "ops/baselines/step_inputs.tsv"],
   boundary: [
     baseline: "ops/baselines/boundary_opt_outs.tsv",
     apps: "packages/*",
