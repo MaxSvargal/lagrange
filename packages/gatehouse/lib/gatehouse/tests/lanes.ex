@@ -654,13 +654,13 @@ defmodule Gatehouse.Tests.Lanes do
       for {name, _log, _task} <- runs,
           {:passes_alone, tests} <- [statuses[name]],
           test <- tests,
-          do: "#{test} (#{name})"
+          do: failure_label(test, name)
 
     bugs =
       for {name, _log, _task} <- runs,
           {:fails_alone, _status, tests} <- [statuses[name]],
           test <- tests,
-          do: "#{test} (#{name})"
+          do: failure_label(test, name)
 
     failed =
       for {name, _log, _task} <- runs,
@@ -794,11 +794,23 @@ defmodule Gatehouse.Tests.Lanes do
       "(GATEHOUSE_KEEP_GOING=1 starts every lane): " <> Enum.join(names, ", ")
   end
 
+  @doc false
+  # testing/FR-1331: a failed test of a merged item names its file's own rank.
+  def failure_label(test, name) do
+    checks = Map.get(Process.get(:gatehouse_queue_plan) || %{}, :lanes, %{})
+    file = test |> String.split(":") |> hd()
+
+    case checks[name] do
+      %{merged: true, ranks: %{^file => rank}} -> "#{test} (#{name}, rank #{rank})"
+      _other -> "#{test} (#{name})"
+    end
+  end
+
   defp not_rerun([], _stopper), do: ""
 
   defp not_rerun(tests, stopper) do
     "\nnot rerun after #{stopper} failed alone (GATEHOUSE_KEEP_GOING=1 reruns every failure): " <>
-      Enum.map_join(tests, ", ", fn {test, lane} -> "#{test} (#{lane})" end)
+      Enum.map_join(tests, ", ", fn {test, lane} -> failure_label(test, lane) end)
   end
 
   # The failed lanes in the order they ended, then any that sent no end.

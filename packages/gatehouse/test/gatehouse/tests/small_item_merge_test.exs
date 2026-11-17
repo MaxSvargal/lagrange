@@ -122,4 +122,21 @@ defmodule Gatehouse.Tests.SmallItemMergeTest do
     assert tests_of(first) == ["test/a_test.exs", "test/b_test.exs"]
     assert tests_of(second) == ["test/c_test.exs"]
   end
+
+  @tag scenario: "testing/FR-1331/S2"
+  test "S2: a failure names its own rank", %{tmp_dir: tmp} do
+    files = for n <- 1..3, do: "ops/test/f#{n}_test.exs"
+    {root, store} = project!(tmp, files, 30)
+    ranks = Map.new(Enum.with_index(files, 1), fn {file, rank} -> {file, rank} end)
+
+    assert [{name, _dir, _args, _env}] = lanes(root, store, Enum.map(files, &{&1, 4_000}), ranks)
+
+    assert Lanes.failure_label("test/f3_test.exs:7", name) ==
+             "test/f3_test.exs:7 (#{name}, rank 3)"
+
+    assert Lanes.failure_label("test/f1_test.exs:2", name) ==
+             "test/f1_test.exs:2 (#{name}, rank 1)"
+
+    assert Lanes.failure_label("test/f3_test.exs:7", "other") == "test/f3_test.exs:7 (other)"
+  end
 end

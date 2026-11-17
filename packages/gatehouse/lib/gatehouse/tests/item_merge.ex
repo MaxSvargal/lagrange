@@ -62,6 +62,7 @@ defmodule Gatehouse.Tests.ItemMerge do
 
     merged =
       Map.merge(check, %{
+        merged: true,
         files: files,
         ranks: parts |> Enum.map(fn {_r, _m, _l, c} -> c.ranks end) |> Enum.reduce(&Map.merge/2),
         base_ms: parts |> Enum.map(fn {_r, _m, _l, c} -> c.base_ms end) |> Enum.sum(),

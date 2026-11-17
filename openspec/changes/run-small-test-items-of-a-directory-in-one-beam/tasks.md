@@ -16,10 +16,10 @@
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/item_merge.ex -- `group_key/1` ignores the directory, so a merged item holds files of two directories
   Caught-by: packages/gatehouse/test/gatehouse/tests/small_item_merge_test.exs:75 -- "S3: what must not merge stays apart" reads 3 items, not 4 (and :94 S4 catches a bin over the floor, :110 S5 a merged item run at its highest rank)
 
-- [ ] 2.2 After 2.1, write `testing/FR-1331/S2` and `S5` first in the same file and `red_stop_test.exs`; then carry the file ranks in the item check and name the file's own rank in the failure line (design D2). Verify S2, S5 and the existing red-stop and lane tests. Oracle: naming the item's rank prints rank 1 for the r3 file in S2. {tokens: 45000}
-  Verify: -
-  Fault-injection: -
-  Caught-by: -
+- [x] 2.2 After 2.1, write `testing/FR-1331/S2` and `S5` first in the same file and `red_stop_test.exs`; then carry the file ranks in the item check and name the file's own rank in the failure line (design D2). Verify S2, S5 and the existing red-stop and lane tests. Oracle: naming the item's rank prints rank 1 for the r3 file in S2. {tokens: 45000}
+  Verify: `mix test test/gatehouse/tests/small_item_merge_test.exs test/gatehouse/tests/red_stop_test.exs test/gatehouse/tests/lanes_test.exs` in packages/gatehouse, 31 passed. `Lanes.failure_label/2` names `<file>:<line> (<lane>, rank <n>)` for a failed test of a merged item in the alone-rerun, under-load and not-rerun lines; a lane that was not merged keeps `<test> (<lane>)`. The per-file pass record is the existing recorder's (it writes per file, not per item), so the other files of the merged item stay recorded as passed; S5 (the order) was written and green under 2.1.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/item_merge.ex -- `combine/1` leaves out the `merged: true` flag of the check, so the report names the item and no file rank
+  Caught-by: packages/gatehouse/test/gatehouse/tests/small_item_merge_test.exs:127 -- "S2: a failure names its own rank" reads `test/f3_test.exs:7 (<lane>)` with no rank
 
 ## 3. Gates
 
