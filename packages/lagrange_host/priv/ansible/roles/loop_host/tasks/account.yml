@@ -125,6 +125,10 @@
   ansible.builtin.include_tasks: canary.yml
   when: lagrange_acct_prepush_rows | length > 0
 
+- name: The owner's daily prune of finished lane worktrees (`testing/FR-1342`)
+  ansible.builtin.include_tasks: seat_prune.yml
+  when: lagrange_loop_checkout_repos | length > 0
+
 - name: Each lane-gate repository's seat clones and the entry's settings (`deployment/FR-370`)
   ansible.builtin.include_tasks: lane_gate.yml
   loop: "{{ lagrange_loop_lane_gate_rows }}"

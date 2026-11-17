@@ -1,0 +1,11 @@
+# Written by the loop_host role (testing/FR-1342); a hand edit is restored.
+[Unit]
+Description=Remove finished lane worktrees of {{ lagrange_acct.name }} each day
+
+[Timer]
+OnCalendar={{ lagrange_loop_seat_prune_schedule }}
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

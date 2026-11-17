@@ -64,7 +64,9 @@ defmodule Ops.Land.Batch do
     with {:ok, plan} <- Plan.run(root, branches, env: ctx.env),
          {:ok, state} <- batches(ctx, plan) do
       remove(ctx)
-      {:ok, outcome(ctx, plan, state)}
+      outcome = outcome(ctx, plan, state)
+      if outcome.pushed, do: Land.prune(root, outcome.landed)
+      {:ok, outcome}
     end
   end
 

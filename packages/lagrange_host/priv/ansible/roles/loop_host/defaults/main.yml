@@ -48,6 +48,10 @@ lagrange_loop_green: /usr/local/bin/lagrange-green
 lagrange_loop_canary: /usr/local/bin/lagrange-canary
 # When each account's lagrange-green-full.timer proves the tip of main whole with every tier (`deployment/FR-295`).
 lagrange_loop_green_full_schedule: "*-*-* 03:00:00"
+# When the owner's lagrange-seat-prune.timer removes the lane worktrees main already holds (`testing/FR-1342`),
+# and the checkout (a row name, default the first row) whose `mix gatehouse.seat.prune` it runs.
+lagrange_loop_seat_prune_schedule: "*-*-* 04:30:00"
+lagrange_loop_seat_prune_repo: ""
 lagrange_loop_prepush_dir: "~/prepush"
 # How many prepush runs an account holds at once, each in its own clone: `<repo>`, `<repo>-2` and so on (`deployment/FR-259`).
 lagrange_loop_prepush_seats: 2
