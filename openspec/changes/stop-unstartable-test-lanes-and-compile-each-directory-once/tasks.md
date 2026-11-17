@@ -7,7 +7,10 @@
 
 ## 2. The rerun compiles nothing (`testing/FR-1329`)
 
-- [ ] 2.1 Write `testing/FR-1329/S1` and `S2` first in `packages/gatehouse/test/gatehouse/lanes_rerun_compile_test.exs` with a `mix` stub that logs each `compile`; S1 red on the base, which compiles A, B and C twice. Then pass `compile_lanes: false` next to `compile: false` in the held-back rerun in `Gatehouse.Tests.Lanes` (design D4). Verify S1, S2 and `lanes_one_compile_test.exs`. Oracle: dropping the option again makes the stub log six compiles in S1. {tokens: 25000}
+- [x] 2.1 Write `testing/FR-1329/S1` and `S2` first in `packages/gatehouse/test/gatehouse/lanes_rerun_compile_test.exs` with a `mix` stub that logs each `compile`; S1 red on the base, which compiles A, B and C twice. Then pass `compile_lanes: false` next to `compile: false` in the held-back rerun in `Gatehouse.Tests.Lanes` (design D4). Verify S1, S2 and `lanes_one_compile_test.exs`. Oracle: dropping the option again makes the stub log six compiles in S1. {tokens: 25000}
+  - Verified: `mix test test/gatehouse/lanes_rerun_compile_test.exs` passes S1 and S2; `lanes_one_compile_test.exs` and `lanes_alone_test.exs` still pass. The rerun passes `compile_lanes: :built`, not `false`, so its lanes keep `--no-deps-check` and the single compile of `testing/FR-1229` holds.
+  - Fault-injection: the rerun's `compile_lanes: :built` removed (the base behaviour).
+  - Caught-by: `testing/FR-1329/S1` in `lanes_rerun_compile_test.exs` (b and c compile twice: 5 compiles instead of 3).
 
 ## 3. Compile directories side by side (`testing/FR-1330`)
 

@@ -239,7 +239,7 @@ defmodule Gatehouse.Tests.Lanes do
   `selection` reports its closure misses. Options: `root:`, `table:`,
   `compile: false` to skip compiling the shared build first, `compile_lanes:
   false` to let each lane compile its own directory instead of one compile
-  per directory before the lanes and `--no-deps-check` lanes (`testing/FR-1229`), `rss_cap:` the
+  per directory before the lanes and `--no-deps-check` lanes (`testing/FR-1229`), `compile_lanes: :built` to skip that compile because the directories were compiled on this tree already (`testing/FR-1329`), `rss_cap:` the
   bytes a lane's process tree may hold, else `Gatehouse.Tests.Watch.cap/0`,
   `alone_reruns:` how many times a failed test reruns alone, else `GATEHOUSE_ALONE_RERUNS` or 3.
   `:ok`, or `{:warned, detail}` when a red lane's failed tests each passed
@@ -481,8 +481,11 @@ defmodule Gatehouse.Tests.Lanes do
     # a suite's own in-process `Mix.Task.run("compile")` stays a no-op. Under
     # `--no-compile` that call compiles for real from the test's working
     # directory and drops the build from the code path.
-    compiled_once? = Keyword.get(opts, :compile_lanes, true)
-    if compiled_once?, do: compile_lane_dirs(lanes, root, table)
+    # testing/FR-1329: `:built` is the held-back rerun, whose directories the
+    # first pass compiled on this tree; its lanes still run `--no-deps-check`.
+    compile_lanes = Keyword.get(opts, :compile_lanes, true)
+    compiled_once? = compile_lanes != false
+    if compile_lanes == true, do: compile_lane_dirs(lanes, root, table)
     no_compile = if compiled_once?, do: ["--no-deps-check"], else: []
 
     started = System.monotonic_time(:second)
@@ -728,6 +731,7 @@ defmodule Gatehouse.Tests.Lanes do
           selection,
           Keyword.merge(Keyword.delete(opts, :stop),
             compile: false,
+            compile_lanes: :built,
             alone_reruns: reruns,
             metered: false
           )
@@ -841,8 +845,6 @@ defmodule Gatehouse.Tests.Lanes do
     {tests, modules}
   end
 
-  # A lane that shares its directory, partition and arguments with an
-  # earlier one asks for its slot once that one has finished.
   # testing/FR-1328: a lane that waits for its slot is withdrawn from the pool
   # the moment the run stops, and one that finds the stop set asks for none.
   # `{:slot, cases}` once admitted, `:stopped` when it will not run.
@@ -863,6 +865,8 @@ defmodule Gatehouse.Tests.Lanes do
     :ok
   end
 
+  # A lane that shares its directory, partition and arguments with an
+  # earlier one asks for its slot once that one has finished.
   defp take_after(nil, _slots, _cost, _stop), do: :ok
 
   defp take_after(before, slots, cost, stop) do
