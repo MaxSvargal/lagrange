@@ -2,7 +2,7 @@
 
 ### Requirement: `testing/FR-1123` - a gate's first failure stops its waiting heavy work and is reported at once
 
-When a blocking lane or step of a push gate fails, the gate SHALL print its step, lane, file and first failing test, and SHALL write that failure to the run's record within 5 seconds of the lane or step ending, before the gate ends. From then on the gate SHALL start no heavy-tier lane in any step and SHALL take no further heavy-run turn (`testing/FR-935`, `testing/FR-1094`): a container scenario waiting for its turn SHALL leave the queue and SHALL be named as not run. Lanes and turns already running SHALL finish and record. `GATEHOUSE_KEEP_GOING=1` SHALL keep every lane and turn as `testing/FR-1073` does.
+When a blocking lane or step of a push gate fails, the gate SHALL print its step, lane, file and first failing test, and SHALL write that failure to the run's record within 5 seconds of the lane or step ending, before the gate ends. From then on the gate SHALL start no heavy-tier lane in any step and SHALL take no further heavy-run turn (`testing/FR-935`, `testing/FR-1094`): a container scenario waiting for its turn SHALL leave the queue and SHALL be named as not run. Lanes and turns already running SHALL finish and record. `GATEHOUSE_KEEP_GOING=1` SHALL keep every lane and turn as `testing/FR-1073` does, except after a red of the prepush cheap stage, where `testing/FR-1308` applies.
 
 #### Scenario: a unit lane fails while a scenario waits for its turn {#testing/FR-1123/S1}
 - **GIVEN** a push gate with a failing unit lane, a running fake scenario holding the only turn and a second fake scenario waiting for it
@@ -18,6 +18,11 @@ When a blocking lane or step of a push gate fails, the gate SHALL print its step
 - **GIVEN** the state of S1 with `GATEHOUSE_KEEP_GOING=1`
 - **WHEN** the unit lane ends
 - **THEN** the failure is still printed at once and both scenarios run
+
+#### Scenario: keep going after a cheap red {#testing/FR-1123/S4}
+- **GIVEN** the state of S1 where the failing step is a cheap prepush step, and `GATEHOUSE_KEEP_GOING=1`
+- **WHEN** it ends
+- **THEN** the failure prints at once and neither scenario starts
 
 ### Requirement: `testing/FR-1302` - a red step stops its reruns alone and names what it skipped
 
