@@ -373,7 +373,10 @@ defmodule Gatehouse.Gates do
 
   @doc "The results as a table: step, result, seconds, peak memory and, for a step that did not pass, its fix or what it found."
   @spec summary([Result.t()]) :: String.t()
-  def summary(results) do
+  def summary(results), do: summary_with(results, [])
+
+  defp summary_with(results, opts) do
+    logs = Keyword.get(opts, :logs, %{})
     width = results |> Enum.map(&String.length(&1.step.name)) |> Enum.max(fn -> 4 end)
 
     rows =
@@ -391,11 +394,31 @@ defmodule Gatehouse.Gates do
 
         String.trim_trailing(
           "  #{name}  #{status}#{seconds}#{String.pad_leading(peak, 9)}#{note(result)}"
-        )
+        ) <> error_lines(result, logs, "    ", opts[:errors] == true)
       end)
 
     "#{rows}\n"
   end
+
+  # `testing/FR-1322`: the error text a failed step returned, bounded to its
+  # first lines, with the file that keeps the rest.
+  defp error_lines(%Result{status: :failed, message: text} = result, logs, indent, true)
+       when is_binary(text) and text != "" do
+    {shown, left} = Gatehouse.StepLogs.bound(text)
+    path = logs[result.step.name]
+
+    tail =
+      cond do
+        left > 0 and path -> ["#{indent}... #{left} more lines in #{path}"]
+        left > 0 -> ["#{indent}... #{left} more lines"]
+        path -> ["#{indent}full output: #{path}"]
+        true -> []
+      end
+
+    "\n" <> Enum.map_join(Enum.map(shown, &(indent <> &1)) ++ tail, "\n", & &1)
+  end
+
+  defp error_lines(_result, _logs, _indent, _errors?), do: ""
 
   defp status_text(%Result{status: :blocked, blocked_by: by, kind: kind}),
     do: "skipped, #{Enum.join(by, ", ")} #{if kind, do: "environment", else: "failed"}"
@@ -1102,13 +1125,25 @@ defmodule Gatehouse.Gates do
   @spec report(String.t(), [Result.t()]) :: :ok | {:warned, String.t()}
   def report(gate, results) do
     bad = Enum.filter(results, &(&1.status in [:failed, :blocked]))
+
+    logs =
+      if gate == "prepush",
+        do:
+          Gatehouse.StepLogs.write(
+            Config.root(),
+            Config.override(:step_run_id) || Gatehouse.StepLogs.run_id(),
+            results
+          ),
+        else: %{}
+
     environmental = Enum.filter(results, &(&1.status == :environment))
 
     for %Result{status: :failed, message: message, step: step} <- bad,
         message,
         do: Mix.shell().error("\n#{step.name} failed:\n#{message}")
 
-    Mix.shell().info("\n#{gate}:\n" <> summary(results))
+    Mix.shell().info("\n#{gate}:\n" <> summary_with(results, logs: logs, errors: true))
+    closing_block(results, logs)
 
     for %Result{kind: kind, step: step} <- environmental,
         do:
@@ -1141,6 +1176,24 @@ defmodule Gatehouse.Gates do
     |> case do
       [] -> :ok
       names -> {:warned, Enum.join(names, ", ")}
+    end
+  end
+
+  # `testing/FR-1322`: after the summary, the error text of each failed step
+  # again, since the summary of a long run scrolls its first lines away.
+  defp closing_block(results, logs) do
+    failed =
+      for %Result{status: :failed, message: text} = r <- results,
+          is_binary(text) and text != "",
+          do: r
+
+    if failed != [] do
+      body =
+        Enum.map_join(failed, "\n", fn r ->
+          "  #{r.step.name}:" <> error_lines(r, logs, "    ", true)
+        end)
+
+      Mix.shell().error("\nfailed steps:\n" <> body)
     end
   end
 

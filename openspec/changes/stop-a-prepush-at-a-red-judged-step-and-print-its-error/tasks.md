@@ -4,7 +4,10 @@
 
 ## 2. The error text and its file (`testing/FR-1322`, `testing/FR-1323`)
 
-- [ ] 2.1 Write `testing/FR-1322/S1` to `S3` first in `packages/gatehouse/test/gatehouse/gates_summary_error_test.exs`; S1 and S2 red on the base, which prints the hint only. Then keep the step's error text in its result and print it in the row and the closing block (design D3). Verify S1 to S3 and `gates_test.exs`. Oracle: printing the full text breaks the 20-line bound in S2.
+- [x] 2.1 Write `testing/FR-1322/S1` to `S3` first in `packages/gatehouse/test/gatehouse/gates_summary_error_test.exs`; S1 and S2 red on the base, which prints the hint only. Then keep the step's error text in its result and print it in the row and the closing block (design D3). Verify S1 to S3 and `gates_test.exs`. Oracle: printing the full text breaks the 20-line bound in S2.
+  Verified: `mix test` of `gates_summary_error_test.exs` S1 to S3 of FR-1322, 7 passed; `gates_test.exs`, `gates_outcome_test.exs` and `gates_fix_test.exs` fail the same 4 tests on the base when run from the repository root (the package helper that sets the process shell does not load there).
+  Fault-injection: packages/gatehouse/lib/gatehouse/step_logs.ex -- `bound/1` returned every line, not the first 20
+  Caught-by: packages/gatehouse/test/gatehouse/gates_summary_error_test.exs -- "long text is bounded to 20 lines and names the file" (testing/FR-1322/S2)
 - [ ] 2.2 After 2.1, write `testing/FR-1323/S1` to `S3` first in the same package, then write the failed step's log file and prune old runs (design D4), and name the path in the row. Verify S1 to S3 and the `testing/FR-1322/S2` path line. Oracle: writing a file for a passed step fails S2.
 
 ## 3. Measure

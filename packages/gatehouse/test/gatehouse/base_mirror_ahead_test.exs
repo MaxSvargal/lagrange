@@ -83,9 +83,8 @@ defmodule Gatehouse.BaseMirrorAheadTest do
 
   @tag scenario: "testing/FR-1320/S4"
   test "the owner holds main ahead on purpose and the run says so", %{work: work} do
-    ahead!(work, 5)
     Mix.shell(Mix.Shell.Process)
-    on_exit(fn -> Mix.shell(Mix.Shell.IO) end)
+    ahead!(work, 5)
 
     assert {:ok, %{ref: "origin/main"}} = Base.mirror(work, fetch_age: 30, ahead_ok: true)
     assert_received {:mix_shell, :info, [line]}
@@ -104,9 +103,8 @@ defmodule Gatehouse.BaseMirrorAheadTest do
 
   @tag scenario: "testing/FR-1320/S5"
   test "equal refs pass on a lane without a refusal line", %{work: work} do
-    git!(work, ["checkout", "-q", "-b", "land"])
     Mix.shell(Mix.Shell.Process)
-    on_exit(fn -> Mix.shell(Mix.Shell.IO) end)
+    git!(work, ["checkout", "-q", "-b", "land"])
 
     assert {:ok, %{ref: "origin/main"}} = Base.mirror(work, fetch_age: 30, ahead_ok: false)
     refute_received {:mix_shell, _, _}
