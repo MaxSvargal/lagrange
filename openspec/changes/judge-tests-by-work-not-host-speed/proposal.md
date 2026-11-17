@@ -24,8 +24,10 @@ Known reds:
 - `testing/FR-1239/S2` in `packages/gatehouse/test/gatehouse/heavy_queue_test.exs`
   fails intermittently inside a 30 s start window that each start spends
   booting an `elixir` VM.
+- `testing/FR-1310/S1` in `packages/gatehouse/test/gatehouse/gate_slot_peak_test.exs`
+  went red in the 1117e train prepush on the Mac under load and passed 6 of 6 alone.
 
-A grep over `packages/*/test` and `ops/test` found 21 more test files that
+A grep over `packages/*/test` and `ops/test` found 22 more test files that
 bound a measured time, listed with file and line in design D1. The docs
 rules also warn on `docs/agents/measurements.md`, 26342 bytes against its
 row of 2676 bytes at `docs/agents/bytes.ceiling:10`.
