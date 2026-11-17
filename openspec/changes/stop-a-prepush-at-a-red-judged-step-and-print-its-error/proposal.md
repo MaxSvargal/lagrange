@@ -18,6 +18,8 @@ that was 235 commits ahead of its mirror, see
 `refuse-a-prepush-whose-base-and-mirror-diverge`) was in text the gate had
 and threw away.
 
+The measurements and their sources are in design.md, `## Evidence`.
+
 ## What Changes
 
 - **A fast red judged by this run ends the run.** A step that fails within
