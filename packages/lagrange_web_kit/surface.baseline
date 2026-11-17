@@ -9,37 +9,13 @@ dead LagrangeWeb.Live.SessionHook.on_mount/4
 dead LagrangeWeb.Plugs.TakePasskeyOffer.init/1
 dead LagrangeWeb.Plugs.UnchangedSession.call/2
 dead LagrangeWeb.Plugs.UnchangedSession.init/1
-dead LagrangeWeb.Shell.UI.Avatar.avatar_badge/1
-dead LagrangeWeb.Shell.UI.Card.card_content/1
-dead LagrangeWeb.Shell.UI.Card.card_description/1
-dead LagrangeWeb.Shell.UI.Card.card_header/1
-dead LagrangeWeb.Shell.UI.Card.card_title/1
-dead LagrangeWeb.Shell.UI.DropdownMenu.dropdown_menu_link_item/1
-dead LagrangeWeb.Shell.UI.Popover.popover/1
-dead LagrangeWeb.Shell.UI.Popover.popover_content/1
-dead LagrangeWeb.Shell.UI.Popover.popover_trigger/1
-dead LagrangeWeb.Shell.UI.Tabs.tabs/1
-dead LagrangeWeb.Shell.UI.Tabs.tabs_content/1
-dead LagrangeWeb.Shell.UI.Tabs.tabs_list/1
-dead LagrangeWeb.Shell.UI.Tabs.tabs_trigger/1
-dead LagrangeWeb.Shell.UI.ToggleGroup.toggle_group/1
-dead LagrangeWeb.Shell.UI.ToggleGroup.toggle_group_item/1
-test-only LagrangeWeb.Shell.UI.Checkbox.checkbox/1
-test-only LagrangeWeb.Shell.UI.IllustratedMessage.illustrated_message/1
-test-only LagrangeWeb.Shell.UI.InlineAlert.inline_alert/1
-test-only LagrangeWeb.Shell.UI.ProgressCircle.progress_circle/1
-test-only LagrangeWeb.Shell.UI.SegmentedControl.segmented_control/1
 env lib/lagrange_web.ex 3
 env lib/lagrange_web/controllers/asset_controller.ex 1
 env lib/lagrange_web/gettext.ex 1
+env lib/lagrange_web/hooks.ex 1
 env lib/lagrange_web/interaction/telemetry.ex 1
-env lib/lagrange_web/shell/hooks.ex 1
+env lib/lagrange_web/router.ex 1
 env lib/lagrange_web/shell/live/client_scope.ex 1
-env lib/lagrange_web/shell/live/transcript_pane/host.ex 1
-env lib/lagrange_web/shell/pane.ex 1
 env lib/lagrange_web/shell/redraw.ex 1
-env lib/lagrange_web/shell/router.ex 1
-env lib/lagrange_web/shell/transcript.ex 1
 env lib/lagrange_web/shell/ui/helpers.ex 1
-env lib/lagrange_web/shell/viewers.ex 1
 env lib/lagrange_web_kit/routes.ex 1

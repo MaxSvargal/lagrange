@@ -14,7 +14,7 @@ defmodule Lagrange.Accounts.NoHandwrittenAuthTest do
   revocation does not reach.
 
   Not searched for repository-wide: `:crypto.strong_rand_bytes/1`, which has
-  legitimate non-identity uses (`Axonn.Hosting.DataStore` role passwords,
+  legitimate non-identity uses (`Acme.Hosting.DataStore` role passwords,
   `Lagrange.Metering.Changes.DeidentifyTenantRecords` HMAC keys). It is searched
   for inside identity code only, where it has none.
   """

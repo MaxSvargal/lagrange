@@ -59,7 +59,7 @@ headers it sets is D7. Enforced, it runs before
 not sent from a shell pipeline; report-only, Phoenix's default is still
 sent and enforced as before this change.
 The pipeline names live in one list in
-`LagrangeWeb.Shell.Router`, read by the macro and by the test, so a new
+`LagrangeWeb.Router`, read by the macro and by the test, so a new
 pipeline cannot miss the plug.
 
 Alternatives: a `csp:` default in `LagrangeWebKit.SecurityHeaders`.

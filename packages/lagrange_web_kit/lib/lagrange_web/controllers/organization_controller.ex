@@ -10,7 +10,7 @@ defmodule LagrangeWeb.OrganizationController do
   `index/2` binds the only membership without asking, founds "Default" when
   there is none (`accounts/FR-016`), and presents the choice when there are
   several. `bind/2` refuses rather than falls back to another organization; a refusal carries a
-  status and an `x-axonn-binding-error` header, matching
+  status and an `x-lagrange-binding-error` header, matching
   `LagrangeWeb.Plugs.LoadScope`. `create/2` is the way out of the no-membership
   outcome and lands in the new organization.
   """
@@ -56,7 +56,7 @@ defmodule LagrangeWeb.OrganizationController do
 
   `Lagrange.Accounts.OrganizationCreation` makes the membership; this adds only
   the session write and redirect. A refusal re-renders the page the person was
-  on, with a status and an `x-axonn-organization-error` header.
+  on, with a status and an `x-lagrange-organization-error` header.
   """
   def create(conn, params) do
     user = conn.assigns.current_user
@@ -85,7 +85,7 @@ defmodule LagrangeWeb.OrganizationController do
     template = if organizations == [], do: :none, else: :index
 
     conn
-    |> put_resp_header("x-axonn-organization-error", to_string(reason || :creation_failed))
+    |> put_resp_header("x-lagrange-organization-error", to_string(reason || :creation_failed))
     |> put_status(creation_status_for(reason))
     |> render(template,
       organizations: organizations,
@@ -149,7 +149,7 @@ defmodule LagrangeWeb.OrganizationController do
         # rides along: an account whose only organization is unavailable lands
         # here from `index/2` and needs a way forward.
         conn
-        |> put_resp_header("x-axonn-binding-error", to_string(reason))
+        |> put_resp_header("x-lagrange-binding-error", to_string(reason))
         |> put_status(status_for(reason))
         |> render(:refused,
           reason: reason,

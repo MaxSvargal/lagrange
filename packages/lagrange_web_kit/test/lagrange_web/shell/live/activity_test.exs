@@ -3,12 +3,12 @@ defmodule LagrangeWeb.Shell.Live.ActivityTest do
   `LagrangeWeb.Shell.Live.Activity`, the three states a run on screen can be in.
 
   Hand-built lists and maps rather than a live surface, for the reason
-  `AxonnWeb.Shell.WaitingTest` gives about the slot it feeds: what
+  `AcmeWeb.Shell.WaitingTest` gives about the slot it feeds: what
   these ask is which answer a given pair of inputs produces, and a socket
   between the inputs and the answer would only add a way for the question to be
   about something else. The surface-level grading -- that the answer reaches the
   waiting slot and the composer's corner -- is
-  `AxonnWeb.Live.StudioRunControlTest`'s.
+  `AcmeWeb.Live.StudioRunControlTest`'s.
 
   ⚠️ The streaming conjunct is what most of this file is about, and it is not
   defensive. A `design_selection` gate opens when the designer stage returns,

@@ -156,7 +156,7 @@ defmodule Lagrange.ModelAccess.DelegatedLaunchTest do
     #
     # `invocation_args/2` passes `--permission-mode bypassPermissions`, which
     # the CLI gates on `getuid() === 0 && IS_SANDBOX !== "1" &&
-    # !CLAUDE_CODE_BUBBLEWRAP`, and `axonn@.service` execs the release through
+    # !CLAUDE_CODE_BUBBLEWRAP`, and `acme@.service` execs the release through
     # `unshare --user --map-auto --map-root-user` -- so the BEAM and every
     # child of it read uid 0 inside that user namespace. Nothing in the
     # platform's own test suite launches under that mapping, which is why this
@@ -285,13 +285,13 @@ defmodule Lagrange.ModelAccess.DelegatedLaunchTest do
       # instance, so the detail has to name the binary.
 
       LagrangeTestKit.Config.with_config(:lagrange_model_access, %{
-        DelegatedCli => [command: "axonn-definitely-not-a-real-binary"]
+        DelegatedCli => [command: "acme-definitely-not-a-real-binary"]
       })
 
       assert %Backend.Availability{available?: false, reason: :absent, detail: detail} =
                Backend.availability()
 
-      assert detail =~ "axonn-definitely-not-a-real-binary"
+      assert detail =~ "acme-definitely-not-a-real-binary"
     end
 
     @tag subject:

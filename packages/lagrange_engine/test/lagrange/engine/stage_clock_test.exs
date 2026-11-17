@@ -15,7 +15,7 @@ defmodule Lagrange.Engine.StageClockTest do
 
   What the worker owns and this file does not is the wiring: that the clock is
   started from the two `Bounds` functions, and that the stamp comes from
-  `Lagrange.Engine.Runtime.last_output_at/1`. `Axonn.Engine.StageDispatchTest`
+  `Lagrange.Engine.Runtime.last_output_at/1`. `Acme.Engine.StageDispatchTest`
   grades that end.
 
   ## ⚠️ The invariant is the one the old code violated BY CONSTRUCTION

@@ -44,7 +44,7 @@ defmodule Lagrange.Metering.PlacementTest do
   end
 
   describe "no metering resource is tenant-scoped" do
-    @tag subject: "Lagrange.Metering/resource-under-axonn-metering-declares"
+    @tag subject: "Lagrange.Metering/resource-under-acme-metering-declares"
     test "every resource under Lagrange.Metering declares no multitenancy strategy" do
       offenders =
         for resource <- metering_resources(),

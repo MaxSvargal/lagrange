@@ -13,11 +13,11 @@ defmodule Lagrange.Hosting.MixCommandTest do
     bin = Path.join(tmp, "bin")
     app = Path.join(tmp, "app")
     File.mkdir_p!(bin)
-    File.mkdir_p!(Path.join(app, "vendor/axonn_kit"))
+    File.mkdir_p!(Path.join(app, "vendor/acme_kit"))
     File.mkdir_p!(Path.join(app, "deps/ash"))
     File.write!(Path.join(app, "mix.exs"), "defmodule App.MixProject do end\n")
     File.write!(Path.join(app, "mix.lock"), "%{ash: 1}\n")
-    File.write!(Path.join(app, "vendor/axonn_kit/mix.exs"), "kit\n")
+    File.write!(Path.join(app, "vendor/acme_kit/mix.exs"), "kit\n")
 
     File.write!(Path.join(bin, "mix"), """
     #!/bin/sh
@@ -25,7 +25,7 @@ defmodule Lagrange.Hosting.MixCommandTest do
     echo "mix said $*"
     if [ "$1" = "deps.get" ]; then
       rm -f _build/*/lib/*/.mix/compile.elixir_scm
-      [ -n "$FAKE_VENDOR" ] && echo "$FAKE_VENDOR" > vendor/axonn_kit/mix.exs
+      [ -n "$FAKE_VENDOR" ] && echo "$FAKE_VENDOR" > vendor/acme_kit/mix.exs
     fi
     if [ "$1" = "do" ] && [ -n "$FAKE_SKIPPED_SAYS" ]; then
       echo "$FAKE_SKIPPED_SAYS" >&2
@@ -68,7 +68,7 @@ defmodule Lagrange.Hosting.MixCommandTest do
        ctx do
     changes = [
       fn -> File.write!(Path.join(ctx.app, "mix.lock"), "%{ash: 2}\n") end,
-      fn -> File.write!(Path.join(ctx.app, "vendor/axonn_kit/mix.exs"), "kit 2\n") end,
+      fn -> File.write!(Path.join(ctx.app, "vendor/acme_kit/mix.exs"), "kit 2\n") end,
       fn -> File.mkdir_p!(Path.join(ctx.app, "deps/req")) end,
       fn -> File.write!(Path.join(ctx.app, "mix.exs"), "changed\n") end
     ]

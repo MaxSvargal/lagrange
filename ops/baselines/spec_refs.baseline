@@ -38,8 +38,6 @@ Axonn.Agents
 Axonn.Agents.Workers.RunStageWorker
 Axonn.ImageGeneration
 Axonn.Workers
-AxonnWeb.Components.Studio.PageCollection
-AxonnWeb.Live.Studio.PageCollectionPane
 Ops.TestClosure.Recorder
 ops/baselines/engine_product_words.tsv
 ops/ci/successors.yml
@@ -76,7 +74,6 @@ Axonn.DataCase
 Axonn.Design
 Axonn.Design.PageCollection.offered/1
 Axonn.Design.Reference
-Axonn.Design.Variant
 Axonn.Hosting
 Axonn.Hosting.Project
 Axonn.Release
@@ -84,7 +81,6 @@ Axonn.Repo
 Axonn.Sandbox
 Axonn.Studio
 Axonn.TestSupport
-AxonnWeb.Components.Studio
 AxonnWeb.Surface.Targets
 docs/explanation/kernel-boundaries.md
 docs/reference/pipelines/
@@ -105,6 +101,8 @@ lib/other.ex
 lib/app.ex
 lib/npm-cli
 openspec/specs/x.md
+LagrangeWeb.Shell.Router
+LagrangeWeb.Shell.Live.RunFeed
 
 # Outside lib: defined in packages/gatehouse/priv/mix/gate_alias.exs, which a consumer's mix.exs requires before its project compiles (testing/FR-1227).
 Gatehouse.GateAlias.wrap/2

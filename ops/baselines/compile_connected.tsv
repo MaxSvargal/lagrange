@@ -228,7 +228,6 @@ packages/lagrange_kernel	lib/lagrange/accounts/user.ex	lib/lagrange/accounts/che
 packages/lagrange_kernel	lib/lagrange/accounts/user.ex	lib/lagrange/accounts/event.ex  # owner: @maxsvargal until: 2027-01-27
 # Kept (pay-down-the-ratchet-rows D4): an Ash attribute's type is a compile-time
 # reference; Locale is an Ash.Type.Enum using a Gettext backend. From main.
-packages/lagrange_kernel	lib/lagrange/accounts/user.ex	lib/lagrange/accounts/locale.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_kernel	lib/lagrange/accounts/user.ex	lib/lagrange/passkeys/strategy.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_kernel	lib/lagrange/metering/consumption_record.ex	lib/lagrange/metering/actions/period_totals.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_kernel	lib/lagrange/metering/metering.ex	lib/lagrange/metering/consumption_record.ex  # owner: @maxsvargal until: 2027-01-27
@@ -300,27 +299,8 @@ packages/lagrange_web_kit	lib/lagrange_web/controllers/organization_controller.e
 packages/lagrange_web_kit	lib/lagrange_web/controllers/organization_html.ex	lib/lagrange_web.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_web_kit	lib/lagrange_web/controllers/webhook_controller.ex	lib/lagrange_web.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_web_kit	lib/lagrange_web/front_door_auth_overrides.ex	lib/lagrange_web/shell/ui/helpers.ex  # owner: @maxsvargal until: 2027-01-27
-packages/lagrange_web_kit	lib/lagrange_web/live/locale_hook.ex	lib/lagrange_web/shell/hooks.ex  # owner: @maxsvargal until: 2027-01-27
-packages/lagrange_web_kit	lib/lagrange_web/live/membership_hook.ex	lib/lagrange_web/shell/hooks.ex  # owner: @maxsvargal until: 2027-01-27
-packages/lagrange_web_kit	lib/lagrange_web/live/new_version_hook.ex	lib/lagrange_web/shell/hooks.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_web_kit	lib/lagrange_web/live/passkey_offer.ex	lib/lagrange_web.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_web_kit	lib/lagrange_web/live/passkeys_live.ex	lib/lagrange_web.ex  # owner: @maxsvargal until: 2027-01-27
-packages/lagrange_web_kit	lib/lagrange_web/live/sandbox_hook.ex	lib/lagrange_web/shell/hooks.ex  # owner: @maxsvargal until: 2027-01-27
-packages/lagrange_web_kit	lib/lagrange_web/live/scope_hook.ex	lib/lagrange_web/shell/hooks.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_web_kit	lib/lagrange_web/live_user_auth.ex	lib/lagrange_web.ex  # owner: @maxsvargal until: 2027-01-27
-packages/lagrange_web_kit	lib/lagrange_web/live_user_auth.ex	lib/lagrange_web/shell/hooks.ex  # owner: @maxsvargal until: 2027-01-27
-packages/lagrange_web_kit	lib/lagrange_web/shell/hooks.ex	lib/lagrange_web/live/locale_hook.ex  # owner: @maxsvargal until: 2027-01-27
-packages/lagrange_web_kit	lib/lagrange_web/shell/hooks.ex	lib/lagrange_web/live/membership_hook.ex  # owner: @maxsvargal until: 2027-01-27
-packages/lagrange_web_kit	lib/lagrange_web/shell/hooks.ex	lib/lagrange_web/live/new_version_hook.ex  # owner: @maxsvargal until: 2027-01-27
 # Kept (pay-down-the-ratchet-rows D4): the `@stages` attribute names each hook at
 # compile time, as for the other hooks.
-packages/lagrange_web_kit	lib/lagrange_web/shell/hooks.ex	lib/lagrange_web/live/session_hook.ex  # owner: @maxsvargal until: 2027-01-27
-packages/lagrange_web_kit	lib/lagrange_web/shell/hooks.ex	lib/lagrange_web/live/passkey_offer.ex  # owner: @maxsvargal until: 2027-01-27
-packages/lagrange_web_kit	lib/lagrange_web/shell/hooks.ex	lib/lagrange_web/live/sandbox_hook.ex  # owner: @maxsvargal until: 2027-01-27
-packages/lagrange_web_kit	lib/lagrange_web/shell/hooks.ex	lib/lagrange_web/live/scope_hook.ex  # owner: @maxsvargal until: 2027-01-27
-packages/lagrange_web_kit	lib/lagrange_web/shell/hooks.ex	lib/lagrange_web/live_user_auth.ex  # owner: @maxsvargal until: 2027-01-27
-packages/lagrange_web_kit	lib/lagrange_web/shell/message_attachments.ex	lib/lagrange_web/controllers/asset_controller.ex  # owner: @maxsvargal until: 2027-01-27
-packages/lagrange_web_kit	lib/lagrange_web/shell/viewers.ex	lib/lagrange_web/shell/viewers/image.ex  # owner: @maxsvargal until: 2027-01-27
-packages/lagrange_web_kit	lib/lagrange_web/shell/viewers.ex	lib/lagrange_web/shell/viewers/json.ex  # owner: @maxsvargal until: 2027-01-27
-packages/lagrange_web_kit	lib/lagrange_web/shell/viewers.ex	lib/lagrange_web/shell/viewers/media.ex  # owner: @maxsvargal until: 2027-01-27
-packages/lagrange_web_kit	lib/lagrange_web/shell/viewers.ex	lib/lagrange_web/shell/viewers/text.ex  # owner: @maxsvargal until: 2027-01-27

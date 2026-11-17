@@ -38,7 +38,8 @@ defmodule Lagrange.Platform.Drain do
     siblings: &Node.list/0,
     name: __MODULE__
   ]
-  @topic "axonn:drain"
+  @topic "lagrange:drain"
+  @old_topic "axonn:drain"
   @poll_ms 100
   @hand_back_ms 5_000
   @margin_ms 30_000
@@ -89,7 +90,9 @@ defmodule Lagrange.Platform.Drain do
     Process.flag(:trap_exit, true)
     if opts[:signal], do: Lagrange.Platform.Drain.Signal.install()
     state = Map.new(opts)
-    :ok = Phoenix.PubSub.subscribe(Lagrange.Platform.Config.pubsub(), @topic)
+
+    for topic <- [@topic, @old_topic],
+        do: :ok = Phoenix.PubSub.subscribe(Lagrange.Platform.Config.pubsub(), topic)
 
     if Keyword.get_lazy(opts, :start_paused, &start_paused?/0),
       do: {:ok, hold(state)},
@@ -134,7 +137,14 @@ defmodule Lagrange.Platform.Drain do
     [
       Task.async(fn ->
         await(fn -> executing(state) == [] end, now + state.job_window_ms)
-        Phoenix.PubSub.broadcast(Lagrange.Platform.Config.pubsub(), @topic, {:jobs_released, me})
+
+        for topic <- [@topic, @old_topic],
+            do:
+              Phoenix.PubSub.broadcast(
+                Lagrange.Platform.Config.pubsub(),
+                topic,
+                {:jobs_released, me}
+              )
       end),
       Task.async(fn -> await(fn -> stages(state) == [] end, now + state.stage_window_ms) end)
     ]

@@ -8,7 +8,7 @@ defmodule Lagrange.Engine.Workspace.Fake do
   @behaviour Lagrange.Engine.Workspace
 
   @table __MODULE__
-  @author %{name: "Axonn", email: "platform@axonn.invalid"}
+  @author %{name: "Lagrange", email: "platform@lagrange.invalid"}
 
   @impl true
   def workspace_for(tenant_id, environment_id) do
@@ -246,7 +246,7 @@ defmodule Lagrange.Engine.Workspace.Fake do
   defp root(tenant_id, environment_id),
     do: Path.join([base(), "workspaces", to_string(tenant_id), to_string(environment_id)])
 
-  defp base, do: Path.join(System.tmp_dir!(), "axonn-engine-workspace-fake")
+  defp base, do: Path.join(System.tmp_dir!(), "lagrange-engine-workspace-fake")
 
   defp hold(holder, attachment) do
     :ets.delete(table(), {:holder, holder})

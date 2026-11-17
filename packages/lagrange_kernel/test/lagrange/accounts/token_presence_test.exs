@@ -63,7 +63,7 @@ defmodule Lagrange.Accounts.TokenPresenceTest do
            """
   end
 
-  @tag subject: "Lagrange.Accounts.User/tokens-enabled-point-axonn-accounts"
+  @tag subject: "Lagrange.Accounts.User/tokens-enabled-point-acme-accounts"
   test "tokens are enabled and point at Lagrange.Accounts.Token" do
     # The assertions above read options on a `tokens` block. This is what makes
     # that block mean anything: with `enabled? false` the two options above are

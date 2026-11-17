@@ -165,7 +165,7 @@ defmodule Lagrange.Promoted.PublishTheTestKitAsOneSurface.KitStandaloneTest do
   defp database_url(suffix) do
     if url = System.get_env("DATABASE_URL") do
       uri = URI.parse(url)
-      URI.to_string(%{uri | path: "/axonn_kit_#{suffix}#{System.get_env("MIX_TEST_PARTITION")}"})
+      URI.to_string(%{uri | path: "/acme_kit_#{suffix}#{System.get_env("MIX_TEST_PARTITION")}"})
     end
   end
 

@@ -23,13 +23,13 @@ defmodule Lagrange.PasskeysTest do
   describe "relying_party/1" do
     @tag subject: "Lagrange.Passkeys/rp-id-configured-host-never"
     test "the RP ID is the configured host, never a parent domain" do
-      with_base_url(:identity_base_url, "https://studio.eu.axonn.example/", fn ->
-        assert {:ok, %{id: "studio.eu.axonn.example", origin: "https://studio.eu.axonn.example"}} =
+      with_base_url(:identity_base_url, "https://studio.eu.acme.example/", fn ->
+        assert {:ok, %{id: "studio.eu.acme.example", origin: "https://studio.eu.acme.example"}} =
                  Passkeys.relying_party(:studio)
       end)
 
-      with_base_url(:admin_base_url, "https://admin.axonn.example:8443/path", fn ->
-        assert {:ok, %{id: "admin.axonn.example", origin: "https://admin.axonn.example:8443"}} =
+      with_base_url(:admin_base_url, "https://admin.acme.example:8443/path", fn ->
+        assert {:ok, %{id: "admin.acme.example", origin: "https://admin.acme.example:8443"}} =
                  Passkeys.relying_party(:admin)
       end)
     end
@@ -37,11 +37,11 @@ defmodule Lagrange.PasskeysTest do
     @tag subject: "Lagrange.Passkeys/admin-host-defaults-on-identity-host"
     test "an unset admin base URL takes admin. on the identity host" do
       with_base_url(:admin_base_url, nil, fn ->
-        with_base_url(:identity_base_url, "https://studio.axonn.example/", fn ->
+        with_base_url(:identity_base_url, "https://studio.acme.example/", fn ->
           assert {:ok,
                   %{
-                    id: "admin.studio.axonn.example",
-                    origin: "https://admin.studio.axonn.example"
+                    id: "admin.studio.acme.example",
+                    origin: "https://admin.studio.acme.example"
                   }} =
                    Passkeys.relying_party(:admin)
         end)
@@ -81,27 +81,27 @@ defmodule Lagrange.PasskeysTest do
 
   defp origins do
     StreamData.member_of([
-      "https://studio.axonn.example",
-      "http://studio.axonn.example",
-      "https://studio.axonn.example:8443",
-      "https://evil.axonn.example",
-      "https://axonn.example",
-      "https://studio.axonn.example.evil.example"
+      "https://studio.acme.example",
+      "http://studio.acme.example",
+      "https://studio.acme.example:8443",
+      "https://evil.acme.example",
+      "https://acme.example",
+      "https://studio.acme.example.evil.example"
     ])
   end
 
   defp rp_ids do
     StreamData.member_of([
-      "studio.axonn.example",
-      "axonn.example",
-      "evil.axonn.example",
+      "studio.acme.example",
+      "acme.example",
+      "evil.acme.example",
       "example"
     ])
   end
 
   @tag subject: "Lagrange.Passkeys/verify-assertion-3-accepts-assertion"
   property "verify_assertion/3 accepts an assertion only for the configured origin and RP ID" do
-    rp = %{id: "studio.axonn.example", origin: "https://studio.axonn.example", name: "Axonn"}
+    rp = %{id: "studio.acme.example", origin: "https://studio.acme.example", name: "Acme"}
     soft = SoftAuthenticator.new()
     public_key = CBOR.encode(soft.cose_key)
 
@@ -138,7 +138,7 @@ defmodule Lagrange.PasskeysTest do
 
   @tag subject: "Lagrange.Passkeys/required-user-verification-refuses-assertion"
   test "required user verification refuses an assertion without it" do
-    rp = %{id: "studio.axonn.example", origin: "https://studio.axonn.example", name: "Axonn"}
+    rp = %{id: "studio.acme.example", origin: "https://studio.acme.example", name: "Acme"}
     soft = SoftAuthenticator.new()
     challenge = :crypto.strong_rand_bytes(32)
 

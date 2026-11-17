@@ -40,6 +40,13 @@ defmodule Lagrange.Platform.Test.FixtureProduct do
   capabilities do
     capability(:report_hosting)
   end
+
+  locales do
+    locale(:ru,
+      name: "\u{0420}\u{0443}\u{0441}\u{0441}\u{043A}\u{0438}\u{0439}",
+      english: "Russian"
+    )
+  end
 end
 
 defmodule Lagrange.Platform.Test.FixtureProduct.Sender do

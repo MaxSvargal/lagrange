@@ -100,8 +100,6 @@ defmodule LagrangeWeb do
 
       # HTML escaping functionality
       import Phoenix.HTML
-      use LagrangeWeb.Shell.UI
-      import LagrangeWeb.Shell.CoreComponents
 
       # Common modules used in templates
       alias Phoenix.LiveView.JS

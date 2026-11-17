@@ -19,8 +19,7 @@ defmodule Lagrange.Engine.ClientError do
 
   `:report` accepts the variant and run its caller derived, and no tenant: the
   tenant is the caller's scope's. Studio derives the variant and run from the
-  canvas item it placed, never from the report's body
-  (`LagrangeWeb.Shell.Live.ErrorPane`).
+  canvas item it placed, never from the report's body.
   """
   @moduledoc tier: :public
   use Ash.Resource,

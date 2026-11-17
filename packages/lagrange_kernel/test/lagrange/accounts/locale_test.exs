@@ -3,9 +3,8 @@ defmodule Lagrange.Accounts.LocaleTest do
   A person has a language, from a closed set, and changes
   only their own.
 
-  The set is asserted exactly, not as "contains en and ru": a third value added
-  here without its catalogue is the half-translated screen `accounts/FR-010/S4`
-  forbids, so adding one has to turn something red.
+  The set is asserted exactly against the fixture product's declaration:
+  English, then what it declares.
   """
   use Lagrange.Platform.DataCase, async: true
 
@@ -15,8 +14,9 @@ defmodule Lagrange.Accounts.LocaleTest do
   alias Lagrange.Platform.TestSupport.Generators
 
   @tag subject: "Lagrange.Accounts/set-languages-exactly-english-russian"
-  test "the set of languages is exactly English and Russian, each with a name" do
-    assert Locale.values() == [:en, :ru]
+  test "the set of languages is English and the declared ones, each with a name" do
+    declared = Lagrange.Platform.Test.FixtureProduct |> Lagrange.Product.Info.locales()
+    assert Locale.values() == [:en | Enum.map(declared, & &1.code)]
 
     for value <- Locale.values() do
       assert is_binary(Locale.label(value)) and Locale.label(value) != "",

@@ -18,7 +18,7 @@ defmodule Lagrange.Hosting.Promoted.TheCrawlerRoutePrecedesTheProxyRouteTest do
       attributes a request's activity to its route's first handler;
     * every id is distinct, or the proxy refuses the whole write.
 
-  `Axonn.Routing.CaddyMetricsShapeTest` grades the outcome on a real proxy;
+  `Acme.Routing.CaddyMetricsShapeTest` grades the outcome on a real proxy;
   this grades the placement on every input shape.
   """
   use ExUnit.Case, async: true

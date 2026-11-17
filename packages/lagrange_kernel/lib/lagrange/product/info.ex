@@ -1,7 +1,7 @@
 defmodule Lagrange.Product.Info do
   @moduledoc "Reads a product declaration (`platform/FR-035`)."
 
-  alias Lagrange.Product.{Channel, Kind, Meter, Source, Subject}
+  alias Lagrange.Product.{Channel, Kind, Locale, Meter, Source, Subject}
   alias Spark.Dsl.Extension
 
   @doc "The product's identity: `name`, `theme`, `home` and `currency`."
@@ -45,6 +45,10 @@ defmodule Lagrange.Product.Info do
   @doc "The guidance kinds, in the order a person is asked."
   @spec kinds(module()) :: [Kind.t()]
   def kinds(product), do: Extension.get_entities(product, [:guidance])
+
+  @doc "The declared languages besides English, in declaration order."
+  @spec locales(module()) :: [Locale.t()]
+  def locales(product), do: Extension.get_entities(product, [:locales])
 
   @spec meters(module()) :: [Meter.t()]
   def meters(product), do: Extension.get_entities(product, [:meters])

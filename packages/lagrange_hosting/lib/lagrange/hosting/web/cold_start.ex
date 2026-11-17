@@ -165,7 +165,7 @@ defmodule Lagrange.Hosting.Web.ColdStart do
   end
 
   defp answer(conn, host, environment_id, %{state: :running}) do
-    case get_req_header(conn, CaddyClient.failed_header()) do
+    case Enum.flat_map(CaddyClient.failed_headers(), &get_req_header(conn, &1)) do
       [] -> route_missing(conn, host)
       [_status | _rest] -> upstream_failed(conn, environment_id)
     end

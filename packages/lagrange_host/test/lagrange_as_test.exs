@@ -146,13 +146,13 @@ defmodule LagrangeHost.LagrangeAsTest do
 
       if String.trim(me) != "0" do
         {out, status} =
-          System.cmd(ctx.helper, ["axonn-ci", "true"],
+          System.cmd(ctx.helper, ["acme-ci", "true"],
             env: [{"PATH", ctx.bin <> ":" <> System.get_env("PATH")}, {"ACCOUNT_HOME", ctx.home}],
             stderr_to_stdout: true
           )
 
         assert status == 2
-        assert out =~ "run as root to become axonn-ci"
+        assert out =~ "run as root to become acme-ci"
       end
     end
   end

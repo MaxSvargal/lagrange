@@ -277,7 +277,7 @@ defmodule Lagrange.ModelAccess.DelegatedDeadlineTest do
       # spend to someone who did not pay it.
       #
       # The atom is `:unfunded`, the reading of what the harness reported.
-      # `Axonn.Metering.DelegatedMeteringTest` asserts the recorded funding of
+      # `Acme.Metering.DelegatedMeteringTest` asserts the recorded funding of
       # a subscription run, which this test cannot.
       assert Lagrange.ModelAccess.Cli.Events.funding_source(@init_none, :platform) ==
                :unfunded,

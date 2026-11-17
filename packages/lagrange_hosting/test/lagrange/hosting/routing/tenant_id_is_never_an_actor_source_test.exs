@@ -85,7 +85,7 @@ defmodule Lagrange.Hosting.Routing.TenantIdIsNeverAnActorSourceTest do
     not_an_actor = """
     defmodule Scratch do
       def emit(tenant_id) do
-        :telemetry.execute([:axonn, :thing], %{count: 1}, %{tenant_id: tenant_id})
+        :telemetry.execute([:acme, :thing], %{count: 1}, %{tenant_id: tenant_id})
       end
 
       def read(tenant_id) do

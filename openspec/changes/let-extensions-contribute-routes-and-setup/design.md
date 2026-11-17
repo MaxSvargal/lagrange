@@ -6,7 +6,7 @@ See proposal.md, Why. Verified facts:
   - Implementers: billing, engine, hosting, model access, observability, storage and the kernel.
   - The web kit and admin kit have none.
   - A product may implement the behaviour too; Axonn's `Axonn.Environment` does.
-- **Routes.** `LagrangeWeb.Shell.Router.lagrange_routes/1` expands every registered extension's `routes/0` (`web-shell/FR-410`). `LagrangeWeb.InternalEndpoint` dispatches to `config(:router)`, a product module.
+- **Routes.** `LagrangeWeb.Router.lagrange_routes/1` expands every registered extension's `routes/0` (`web-shell/FR-410`). `LagrangeWeb.InternalEndpoint` dispatches to `config(:router)`, a product module.
 - **Hosting's web face.** lagrange_hosting depends on `phoenix_pubsub` but not `plug` or `phoenix`. The web kit depends on engine, kernel, billing and storage, not hosting; both sit in the `framework` layer of `ops/layers.exs`. Axonn holds the pieces:
   - `AxonnWeb.Plugs.ColdStart`, plugged in `AxonnWeb.Endpoint`;
   - `TlsAuthorizationController`, which calls `Lagrange.Hosting.Routing.authorize_hostname`;

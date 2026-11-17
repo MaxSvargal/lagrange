@@ -23,7 +23,7 @@ defmodule Lagrange.Promoted.DeriveSurfaceTestsFromDeclarations.OverlapTest do
     key = derived.tags[:subject]
 
     name =
-      "Axonn.Promoted.DeriveSurfaceTestsFromDeclarations.FX.HandWritten" <>
+      "Acme.Promoted.DeriveSurfaceTestsFromDeclarations.FX.HandWritten" <>
         "#{System.unique_integer([:positive])}"
 
     [{hand, _binary}] =

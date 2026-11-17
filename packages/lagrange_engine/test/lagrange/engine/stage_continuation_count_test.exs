@@ -54,7 +54,7 @@ defmodule Lagrange.Engine.StageContinuationCountTest do
       # ⚠️ NOT nil. `--session-id` assigns the id before launch, so `:begin`
       # mints it and the row names the session while the invocation is still
       # running -- which is what makes a continuation resumable at all. That
-      # minting is pinned by `Axonn.Engine.StageSessionTest`; asserted here
+      # minting is pinned by `Acme.Engine.StageSessionTest`; asserted here
       # only because a counter that starts at zero against a session that
       # starts at nil would leave "nothing has happened yet" ambiguous.
       assert is_binary(ctx.stage.model_session_id)

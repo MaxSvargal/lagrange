@@ -12,12 +12,12 @@ defmodule Lagrange.Tenancy.HouseNameTest do
 
   defp email, do: "operator-#{System.unique_integer([:positive])}@example.test"
 
-  @tag subject: "Lagrange.Operators/house-named-axonn-name-free"
+  @tag subject: "Lagrange.Operators/house-named-acme-name-free"
   test "the house is named after the product when the name is free" do
     assert Lagrange.Tenancy.provision_house_tenant!(authorize?: false).name == product()
   end
 
-  @tag subject: "Lagrange.Operators/organization-named-axonn-leaves-house"
+  @tag subject: "Lagrange.Operators/organization-named-acme-leaves-house"
   test "an organization named after the product leaves the house the product's house, and operators are created" do
     customer = Generators.Tenancy.generate(Generators.Tenancy.tenant(name: product()))
 

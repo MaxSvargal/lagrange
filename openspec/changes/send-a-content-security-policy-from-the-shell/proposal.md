@@ -4,7 +4,7 @@ A Sobelow triage of 2026-11-06 found that pages served through the shell's
 browser pipelines carry no content security policy that limits scripts.
 This covers Axonn's Studio and Reelsberry's sign-in and account pages.
 Sobelow cannot see it from a product: the pipelines come from the macro
-`LagrangeWeb.Shell.Router.shell_pipelines/1`, not from the product's router
+`LagrangeWeb.Router.shell_pipelines/1`, not from the product's router
 source. An injected `<script>` or `<object>` on any of these pages runs
 with the person's session, which is a security hole by the user rule.
 
@@ -67,7 +67,7 @@ None.
 ## Impact
 
 - `lagrange_web_kit`, the only app the proposed contract names:
-  `LagrangeWeb.Shell.Router` (`shell_pipelines/1` takes `csp:` and
+  `LagrangeWeb.Router` (`shell_pipelines/1` takes `csp:` and
   `enforce_csp:`, every
   pipeline gets the plug), the new `LagrangeWeb.Plugs.ContentSecurityPolicy`,
   `LagrangeWebKit.CSP` (`hash/1`), `LagrangeWeb.Layouts` (the theme script

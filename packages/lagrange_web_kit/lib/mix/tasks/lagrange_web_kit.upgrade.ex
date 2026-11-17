@@ -5,7 +5,9 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     @moduledoc """
     Names each product call of the removed
     `LagrangeWeb.Shell.Canvas.AgentCursors.agent_cursors/1` by file and line
-    (`platform/FR-101`), and rewrites nothing. `mix lagrange.upgrade` runs it.
+    (`platform/FR-101`), and rewrites the kit's `axonn:*` events, `x-axonn-*`
+    headers and the `/_axonn/serving` health path to the platform's names
+    (`web-shell/FR-417`). `mix lagrange.upgrade` runs it.
 
     ```bash
     #{@example}
@@ -19,6 +21,12 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
 
     @agent_cursors {Module.concat(["LagrangeWeb.Shell.Canvas.AgentCursors"]), :agent_cursors, 1}
     @agent_cursors_answer "the web kit no longer ships it; copy the component into the product"
+    @kit_names_ref "62bbfd9a"
+    @events ~w(client-state show-modal close-dialog show-popover layer new-version)
+    @headers ~w(scope-error binding-error join-error organization-error document)
+    @sources ~r{(?:^|/)(?:lib|assets|dev|test)/}
+    @serving_sources ~r{(?:^|/)(?:test/|ops/caddy/)}
+    @skipped ~r{(?:^|/)(?:deps|node_modules|_build)/}
 
     @impl Igniter.Mix.Task
     def info(_argv, _composing_task),
@@ -40,10 +48,57 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
            covers: [
              "module LagrangeWeb.Shell.Canvas.AgentCursors",
              "fun LagrangeWeb.Shell.Canvas.AgentCursors.agent_cursors/1"
-           ]}
+           ]},
+          {@kit_names_ref, &rename_kit_names/1}
         ],
         Lagrange.Env.get("LAGRANGE_PATH")
       )
+    end
+
+    defp rename_kit_names(igniter) do
+      names = [
+        {~r/\baxonn:(#{Enum.join(@events, "|")})(?![\w-])/, "lagrange:\\1"},
+        {~r/\bx-axonn-(#{Enum.join(@headers, "|")})(?![\w-])/, "x-lagrange-\\1"}
+      ]
+
+      serving = [{~r{/_axonn/serving(?![\w-])}, "/_lagrange/serving"}]
+
+      for path <- candidates(igniter),
+          not Regex.match?(@skipped, path),
+          rewrites = rewrites(path, names, serving),
+          rewrites != [],
+          reduce: igniter do
+        igniter ->
+          Igniter.update_file(igniter, path, fn source ->
+            Rewrite.Source.update(source, :content, fn content ->
+              Enum.reduce(rewrites, content, fn {pattern, to}, acc ->
+                Regex.replace(pattern, acc, to)
+              end)
+            end)
+          end)
+      end
+    end
+
+    defp rewrites(path, names, serving) do
+      if(Regex.match?(@sources, path), do: names, else: []) ++
+        if Regex.match?(@serving_sources, path), do: serving, else: []
+    end
+
+    defp candidates(igniter) do
+      if igniter.assigns[:test_mode?] do
+        igniter.assigns[:test_files] |> Map.keys() |> Enum.sort()
+      else
+        ["." | Map.values(Mix.Project.apps_paths() || %{})]
+        |> Enum.flat_map(fn root ->
+          root
+          |> Path.join("{lib,assets,dev,test}/**/*.{ex,exs,heex,eex,js,mjs,ts,jsx,tsx}")
+          |> Path.wildcard()
+          |> Enum.map(&Path.relative_to_cwd/1)
+        end)
+        |> Enum.concat(Path.wildcard("ops/caddy/**/*"))
+        |> Enum.filter(&File.regular?/1)
+        |> Enum.uniq()
+      end
     end
   end
 end

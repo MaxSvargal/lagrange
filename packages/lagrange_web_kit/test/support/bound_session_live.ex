@@ -3,8 +3,8 @@ defmodule LagrangeWeb.Test.BoundSessionLive do
   use Phoenix.LiveView
 
   on_mount({AshAuthentication.Phoenix.LiveSession, {:set_otp_app, :lagrange_kernel}})
-  on_mount({LagrangeWeb.Shell.Hooks, :member})
-  on_mount({LagrangeWeb.Shell.Hooks, :tenant})
+  on_mount({LagrangeWeb.Hooks, :member})
+  on_mount({LagrangeWeb.Hooks, :tenant})
 
   @impl true
   def mount(_params, _session, socket), do: {:ok, socket}

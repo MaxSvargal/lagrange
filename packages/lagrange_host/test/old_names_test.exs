@@ -57,15 +57,15 @@ defmodule LagrangeHost.OldNamesTest do
     @tag subject: "deployment/FR-099/S1"
     test "an inventory under the old names still converges, with one line naming the new ones",
          %{tmp_dir: dir} do
-      {out, 0} = play(dir, axonn_release_name: "reelsberry")
+      {out, 0} = play(dir, acme_release_name: "reelsberry")
 
       assert out =~ "product=reelsberry"
-      assert [_] = Regex.scan(~r/axonn_release_name are read until 2026-12-31/, out)
+      assert [_] = Regex.scan(~r/acme_release_name are read until 2026-12-31/, out)
       assert out =~ "set lagrange_release_name instead, or run mix lagrange.upgrade"
     end
 
     test "a new name in the inventory wins and nothing is named", %{tmp_dir: dir} do
-      {out, 0} = play(dir, axonn_release_name: "old", lagrange_release_name: "new")
+      {out, 0} = play(dir, acme_release_name: "old", lagrange_release_name: "new")
 
       assert out =~ "product=new"
       refute out =~ "are read until"
@@ -100,7 +100,7 @@ defmodule LagrangeHost.OldNamesTest do
         hosts:
           localhost:
             ansible_connection: local
-            axonn_release_name: reelsberry
+            acme_release_name: reelsberry
       """)
 
       File.write!(Path.join(root, "play.yml"), """

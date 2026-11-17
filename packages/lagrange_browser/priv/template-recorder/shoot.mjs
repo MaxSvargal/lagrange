@@ -235,7 +235,7 @@ async function hold(page) {
   await page
     .evaluate((css) => {
       const style = document.createElement("style");
-      style.setAttribute("data-axonn-hold", "");
+      style.setAttribute("data-lagrange-hold", "");
       style.textContent = css;
       document.head.appendChild(style);
     }, HOLD_CSS)
@@ -488,7 +488,7 @@ async function undo(page, keys) {
 async function restore(page) {
   await undo(page, ["__lagrangeHidden", "__lagrangeUnclipped", "__lagrangeSliders"]);
   await page
-    .evaluate(() => document.querySelectorAll("style[data-axonn-hold]").forEach((el) => el.remove()))
+    .evaluate(() => document.querySelectorAll("style[data-lagrange-hold]").forEach((el) => el.remove()))
     .catch(() => null);
 }
 

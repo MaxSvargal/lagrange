@@ -94,7 +94,7 @@ defmodule LagrangeBrowser.EgressRouteTest do
 
     capture_log(fn ->
       assert ask(port, "CONNECT internal.example:443 HTTP/1.1\r\n\r\n") =~
-               "x-axonn-refused: private"
+               "x-lagrange-refused: private"
     end)
 
     # Connections run side by side over the one channel.
@@ -260,7 +260,7 @@ defmodule LagrangeBrowser.EgressRouteTest do
 
       capture_log(fn ->
         assert fetch.("GET http://internal.example/ HTTP/1.1\r\n\r\n") =~
-                 "x-axonn-refused: private"
+                 "x-lagrange-refused: private"
       end)
     end)
   end

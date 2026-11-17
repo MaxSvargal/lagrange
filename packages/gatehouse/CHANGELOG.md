@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `account_name_literal` reads the account names it refuses from `shell: [account_names: [...]]` in `.gatehouse.exs`; with none set it refuses nothing.
+
 - A gate run that held a gate slot and ends with exit 0 or 1 appends its
   gate, wall seconds and the peak resident memory of its process tree to
   `gate-peaks` beside the slot records (`testing/FR-1310`,

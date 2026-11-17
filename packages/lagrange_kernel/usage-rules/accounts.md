@@ -21,7 +21,7 @@
   them manage sessions.
 - The product's authority sets the idle limit with `idle_after/1`, a
   `Duration` or `:never` (the default).
-- `LagrangeWeb.Shell.Hooks` and `LagrangeWeb.Plugs.BindOrganization` count
+- `LagrangeWeb.Hooks` and `LagrangeWeb.Plugs.BindOrganization` count
   the person's requests. A route or live view outside them calls
   `Lagrange.Accounts.BoundSessions.seen/4` on each request the person
   sends, never on a heartbeat.

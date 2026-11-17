@@ -26,7 +26,7 @@ defmodule Lagrange.Engine.Port.FakeObligationsTest do
     # a test that flipped the flag would be testing a runtime branch that
     # production does not have (`start_link/1` is chosen at compile time).
     # What is asserted is that the flag is the thing being read, so
-    # `Axonn.Engine.Port.BindingTest` can assert prod does not set it.
+    # `Acme.Engine.Port.BindingTest` can assert prod does not set it.
     assert Fake.enabled?()
   end
 

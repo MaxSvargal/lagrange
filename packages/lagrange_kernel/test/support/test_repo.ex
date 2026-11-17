@@ -19,7 +19,7 @@ defmodule Lagrange.Platform.TestRepo do
       port: String.to_integer(test_db("PORT") || "5432"),
       database:
         test_db("NAME") ||
-          "axonn_test#{System.get_env("MIX_TEST_PARTITION")}",
+          "lagrange_kernel_test#{System.get_env("MIX_TEST_PARTITION")}",
       pool: Ecto.Adapters.SQL.Sandbox,
       pool_size: {Lagrange.TestKit.PoolSize, :size, []},
       ownership_timeout: :infinity,

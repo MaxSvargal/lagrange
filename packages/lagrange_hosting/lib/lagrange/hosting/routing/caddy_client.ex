@@ -38,7 +38,8 @@ defmodule Lagrange.Hosting.Routing.CaddyClient do
 
   @server "srv0"
   @crawler_path "/robots.txt"
-  @failed_header "X-Axonn-Upstream-Failed"
+  @failed_header "X-Lagrange-Upstream-Failed"
+  @old_failed_header "X-Axonn-Upstream-Failed"
   @stream_close_delay "1h"
 
   @doc """
@@ -86,7 +87,7 @@ defmodule Lagrange.Hosting.Routing.CaddyClient do
   @doc """
   `config` with the platform's routes replaced by `routes`, and its error
   route replaced by one that sends a failed dial to a routed hostname to the
-  platform, marked `X-Axonn-Upstream-Failed` (`routing/FR-058`). A response
+  platform, marked `X-Lagrange-Upstream-Failed` (`routing/FR-058`). A response
   the sandbox sent is never an error, so it never reaches that route.
 
   The platform's upstreams are `platform_upstreams:`, else the config's;
@@ -142,10 +143,8 @@ defmodule Lagrange.Hosting.Routing.CaddyClient do
             "try_duration" => "30s",
             "try_interval" => "250ms"
           },
-          # A slot on the older release answers only the old path, so the check
-          # moves after the window (`deployment/FR-121`).
           "health_checks" => %{
-            "active" => %{"uri" => "/_axonn/serving", "interval" => "1s", "timeout" => "1s"}
+            "active" => %{"uri" => "/_lagrange/serving", "interval" => "1s", "timeout" => "1s"}
           }
         }
       ],
@@ -270,6 +269,10 @@ defmodule Lagrange.Hosting.Routing.CaddyClient do
   @doc "The request header, lowercased, the edge marks a failed dial with."
   @spec failed_header() :: String.t()
   def failed_header, do: String.downcase(@failed_header)
+
+  @doc "The failed-dial headers a route reads, the new and the one a route placed before the rename writes."
+  @spec failed_headers() :: [String.t()]
+  def failed_headers, do: Enum.map([@failed_header, @old_failed_header], &String.downcase/1)
 
   @doc "The path the crawler leg answers."
   @spec crawler_path() :: String.t()

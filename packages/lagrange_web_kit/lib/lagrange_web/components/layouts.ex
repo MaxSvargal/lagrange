@@ -4,6 +4,7 @@ defmodule LagrangeWeb.Layouts do
   `assets/css/app.css` (precedence rule: `LagrangeWeb.Shell.UI`).
   """
   use LagrangeWeb, :html
+  import LagrangeWeb.Shell.CoreComponents, only: [flash: 1, icon: 1, show: 1, hide: 1]
 
   # Embeds layouts/*, including the root.html.heex HTML skeleton.
   embed_templates "layouts/*"

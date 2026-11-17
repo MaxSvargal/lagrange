@@ -75,7 +75,7 @@ end
 
   ```elixir
   use AshAuthentication.Phoenix.Router
-  import LagrangeWeb.Shell.Router
+  import LagrangeWeb.Router
   shell_pipelines()
   lagrange_routes()
   ```

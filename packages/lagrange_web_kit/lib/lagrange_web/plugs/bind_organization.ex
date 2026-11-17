@@ -22,7 +22,7 @@ defmodule LagrangeWeb.Plugs.BindOrganization do
   The same memberships read answers `:organizations`, the header switcher's
   list, which `LagrangeWeb.Live.MembershipHook` reuses on the dead render.
   """
-  @moduledoc tier: :internal, facade: "LagrangeWeb.Shell.Router"
+  @moduledoc tier: :internal, facade: "LagrangeWeb.Router"
   @behaviour Plug
 
   import Plug.Conn
@@ -107,7 +107,7 @@ defmodule LagrangeWeb.Plugs.BindOrganization do
   # naming the reason.
   defp refuse(conn, reason) do
     conn
-    |> put_resp_header("x-axonn-binding-error", to_string(reason))
+    |> put_resp_header("x-lagrange-binding-error", to_string(reason))
     |> send_resp(403, "You are not a member of this organization.")
     |> halt()
   end

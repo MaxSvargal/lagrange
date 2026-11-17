@@ -9,7 +9,7 @@ defmodule Lagrange.Promoted.SpecifyCodeWithContractsAndExamples.Fixtures do
   bodies, checks and two flows.
   """
 
-  @prefix "Axonn.Promoted.SpecifyCodeWithContractsAndExamples.Fx"
+  @prefix "Acme.Promoted.SpecifyCodeWithContractsAndExamples.Fx"
 
   @ledger """
   defmodule __FX__.Checks do

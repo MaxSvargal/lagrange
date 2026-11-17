@@ -31,7 +31,7 @@ defmodule Lagrange.Tenancy.ListActiveTenantsTest do
   @shared_source {Lagrange.Tenancy, :list_active_tenants, 1}
 
   describe "the shared tenant source (D6)" do
-    @tag subject: "Lagrange.Tenancy/axonn-tenancy-listactivetenants-ashoban-listtenants"
+    @tag subject: "Lagrange.Tenancy/acme-tenancy-listactivetenants-ashoban-listtenants"
     test "Lagrange.Tenancy.ListActiveTenants (the AshOban.ListTenants callback) calls it" do
       calls = mfas_called_by(Lagrange.Tenancy.ListActiveTenants)
 

@@ -3,11 +3,12 @@ defmodule Lagrange.Product.Dsl do
   The sections of a product declaration (`platform/FR-035`): `identity`, `engine`,
   `tenancy` and `billing` (`platform/FR-102`), `sign_in` (`accounts/FR-059`), `notifications`, `guidance`, `meters`, `inbound`, `capabilities`
   (`platform/FR-037`), `extensions` (`platform/FR-072`), `names` (`platform/FR-084`)
-  and `departures` (`platform/FR-093`).
+  and `departures` (`platform/FR-093`) and `locales` (`accounts/FR-010`).
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Product.{Capability, Channel, Departure, Extension, Kind, Meter, Source, Subject}
+  alias Lagrange.Product.{Capability, Channel, Departure, Extension, Kind, Locale, Meter, Source}
+  alias Lagrange.Product.Subject
   alias Lagrange.Product.{Transformers, Verifiers}
 
   @identity %Spark.Dsl.Section{
@@ -250,6 +251,24 @@ defmodule Lagrange.Product.Dsl do
     entities: [@departure]
   }
 
+  @locale %Spark.Dsl.Entity{
+    name: :locale,
+    describe: "A language the product is read in, besides English.",
+    target: Locale,
+    args: [:code],
+    schema: [
+      code: [type: :atom, required: true, doc: "The language's code, as `:zh`."],
+      name: [type: :string, required: true, doc: "Its name in itself, which the picker shows."],
+      english: [type: :string, required: true, doc: "Its name in English, which a model is told."]
+    ]
+  }
+
+  @locales %Spark.Dsl.Section{
+    name: :locales,
+    describe: "The languages besides English, in the order the picker lists them.",
+    entities: [@locale]
+  }
+
   use Spark.Dsl.Extension,
     sections: [
       @names,
@@ -264,7 +283,8 @@ defmodule Lagrange.Product.Dsl do
       @inbound,
       @capabilities,
       @extensions,
-      @departures
+      @departures,
+      @locales
     ],
     transformers: [Transformers.Check],
     verifiers: [Verifiers.Modules, Verifiers.Extensions]

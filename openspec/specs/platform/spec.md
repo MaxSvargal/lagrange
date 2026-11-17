@@ -744,6 +744,7 @@ holds one product, named in configuration, and that product SHALL declare:
 - its notification subjects, each with its sender and its default;
 - its notification channels, each with its adapter;
 - its guidance kinds, in the order the person is asked;
+- its languages beyond English, each with its name in itself and in English;
 - its meters;
 - its inbound webhook sources and their verifiers.
 
@@ -789,6 +790,15 @@ provides.
 - **WHEN** the compile-time dependency graph of the umbrella is computed
 - **THEN** no platform module has a compile-time dependency on a product module
 - **AND** adding a subject to the product's declaration recompiles no platform module
+
+#### Scenario: a declared language needs no platform change {#platform/FR-035/S5}
+- **WHEN** a product adds `locale :zh, name: "中文", english: "Chinese"` to its declaration
+- **THEN** `zh` is a value a person's language can hold, labelled "中文", and a run in `zh` names Chinese to the model
+- **AND** no platform module is recompiled and no platform file changes
+
+#### Scenario: a language declared twice does not compile {#platform/FR-035/S6}
+- **WHEN** a product declares `en`, or declares one language twice
+- **THEN** the product's compilation fails, naming the language and the declaring file
 
 ### Requirement: `platform/FR-036` — framework source carries no product vocabulary
 

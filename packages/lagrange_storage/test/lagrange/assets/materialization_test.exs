@@ -38,7 +38,7 @@ defmodule Lagrange.Assets.MaterializationTest do
     LagrangeTestKit.Config.with_config(:lagrange_storage, %{
       Lagrange.Storage.Objects => [
         endpoint: @endpoint,
-        bucket: "axonn-assets",
+        bucket: "acme-assets",
         region: "us-east-1",
         access_key_id: "materialization-test",
         secret_access_key: @secret
@@ -136,11 +136,11 @@ defmodule Lagrange.Assets.MaterializationTest do
 
       refute Enum.any?(contents, &String.contains?(&1, @secret))
       refute Enum.any?(contents, &String.contains?(&1, @endpoint))
-      refute Enum.any?(contents, &String.contains?(&1, "axonn-assets"))
+      refute Enum.any?(contents, &String.contains?(&1, "acme-assets"))
       refute Enum.any?(contents, &(&1 =~ ~r/X-Amz-Signature|s3:\/\//))
 
       # And not in the names either.
-      refute Enum.any?(written, &String.contains?(&1, "axonn-assets"))
+      refute Enum.any?(written, &String.contains?(&1, "acme-assets"))
     end
 
     # The uploader's filename is a value a person chose and this is a directory

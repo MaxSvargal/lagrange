@@ -161,7 +161,7 @@ defmodule LagrangeWeb.InteractionTest do
       #
       # A predicate rather than a per-entry check, so a later cycle that
       # promotes a local control to an address-writing one fails here rather
-      # than in review. `AxonnWeb.Browser.WorkspaceTest.LocalTier` asserts the same thing
+      # than in review. `AcmeWeb.Browser.WorkspaceTest.LocalTier` asserts the same thing
       # in the browser; this is what makes it true of entries nobody has driven
       # yet.
       violations = Enum.reject(Interaction.by_tier(:local), &(&1.address == :none))

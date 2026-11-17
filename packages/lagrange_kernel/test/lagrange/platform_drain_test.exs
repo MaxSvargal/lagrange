@@ -3,7 +3,8 @@ defmodule Lagrange.Platform.DrainTest do
   A job still executing when the drain window ends is handed back to
   `available` and no longer runs here (`deployment/FR-071/S4`); the incoming
   release holds its queues until the outgoing one releases its jobs
-  (`deployment/FR-071/S3`).
+  (`deployment/FR-071/S3`), on the old drain topic as on the new one
+  (`platform/FR-274/S2`).
   """
   # Sync: shared_sandbox -- the test's Oban producer reads the job through the test's sandbox connection.
   use ExUnit.Case, async: false
@@ -140,7 +141,7 @@ defmodule Lagrange.Platform.DrainTest do
       {Lagrange.Platform.Drain,
        name: :incoming_drain,
        oban: :incoming_oban,
-       siblings: fn -> [:"axonn_a@127.0.0.1"] end,
+       siblings: fn -> [:"acme_a@127.0.0.1"] end,
        health_interval_ms: 10,
        job_window_ms: 5_000,
        stage_window_ms: 10,
@@ -164,5 +165,61 @@ defmodule Lagrange.Platform.DrainTest do
     assert :ok = Task.await(stopping, 10_000)
     :ok = stop_supervised(:incoming_drain)
     :ok = stop_supervised(:incoming_oban)
+  end
+
+  defmodule Held do
+    use Oban.Worker, queue: :drain_topic
+
+    @impl Oban.Worker
+    def perform(%Oban.Job{id: id}) do
+      send(Lagrange.Platform.DrainTest, {:held_ran, id})
+      :ok
+    end
+  end
+
+  for topic <- ["axonn:drain", "lagrange:drain"] do
+    @tag subject: "platform/FR-274/S2"
+    test "a held release runs its queue once a sibling releases on #{topic}" do
+      Process.register(self(), __MODULE__)
+
+      start_supervised!(
+        {Oban,
+         name: :held_oban,
+         repo: TestRepo,
+         queues: [drain_topic: [limit: 1, paused: true]],
+         notifier: Oban.Notifiers.PG,
+         peer: false,
+         plugins: false,
+         stage_interval: 50,
+         testing: :disabled},
+        id: :held_oban
+      )
+
+      start_supervised!(
+        {Lagrange.Platform.Drain,
+         name: :held_drain,
+         oban: :held_oban,
+         start_paused: true,
+         siblings: fn -> [:"acme_a@127.0.0.1"] end,
+         health_interval_ms: 10,
+         job_window_ms: 60_000,
+         stage_window_ms: 10,
+         signal: false}
+      )
+
+      {:ok, job} = Oban.insert(:held_oban, Held.new(%{}))
+      sibling = spawn(fn -> :ok end)
+
+      Phoenix.PubSub.broadcast(
+        Lagrange.Platform.Config.pubsub(),
+        unquote(topic),
+        {:jobs_released, sibling}
+      )
+
+      assert_receive {:held_ran, id}, 5_000
+      assert id == job.id
+      :ok = stop_supervised(:held_drain)
+      :ok = stop_supervised(:held_oban)
+    end
   end
 end

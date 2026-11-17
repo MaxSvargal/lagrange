@@ -193,11 +193,11 @@ left to the owner of `give-every-ratchet-an-owner-and-an-end`.
 
 ### D10. A facade is named, not referenced (decided in 3.2)
 
-`@moduledoc tier: :internal, facade: LagrangeWeb.Shell.Router` is
+`@moduledoc tier: :internal, facade: LagrangeWeb.Router` is
 evaluated in the module body, so the alias is a compile-time reference,
 and every module naming the router as its facade recompiled with it. Ten
 of web_kit's new edges were only that. The facade is now written as a
-string, `facade: "LagrangeWeb.Shell.Router"`, which
+string, `facade: "LagrangeWeb.Router"`, which
 `Gatehouse.Graph.References.facades/1` reads as the same module, as the
 kernel's `ActorPersister` writes `@resource` (3.1). An alias still
 reads; the older facades already recorded as rows are left to fall when

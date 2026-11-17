@@ -30,7 +30,7 @@ defmodule Lagrange.Engine.RunEvent do
   `:model_output` requires non-empty `text` and promises no token granularity.
 
   An event re-emitted under a stable id replaces the row a renderer shows
-  (`LagrangeWeb.Shell.Transcript`); each emission still gets its own
+  (the product's transcript); each emission still gets its own
   `seq`. A re-emission without the id appends.
   """
   @moduledoc tier: :public
