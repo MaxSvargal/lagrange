@@ -13,6 +13,13 @@ defmodule Gatehouse.Tests.ReachReplay do
   is left out. Each file is written back in an `after`,
   so it is restored whatever the run's outcome.
 
+  A tree with a changed or untracked file is refused before anything runs
+  (`testing/FR-1357`): a person's edit would mix into the faults' verdicts.
+  Each fault has a guard, a `/bin/sh` process that reads one line from the
+  replay. Should the replay's process end in any way, `SIGKILL` included,
+  the guard reads end of file and writes the original back if the file
+  still holds the fault.
+
   Each `mix test` runs under a time limit, as the mutation runner's does
   (`Gatehouse.Mutation.Runner.mix_test/6`): the baseline under
   `baseline_timeout:` (30 minutes), each fault under `timeout:`, by default
@@ -25,6 +32,7 @@ defmodule Gatehouse.Tests.ReachReplay do
 
   alias Gatehouse.Config
   alias Gatehouse.Mutation.Runner
+  alias Gatehouse.RawFile
   alias Gatehouse.Tests.Closure
   alias Gatehouse.Tests.Settings
 
@@ -55,6 +63,7 @@ defmodule Gatehouse.Tests.ReachReplay do
   `baseline_timeout:` in ms.
   """
   def run(root, count, seed, opts \\ []) do
+    clean!(root)
     build = Keyword.take(opts, [:ports, :cache])
     nodes = Closure.build(root, Keyword.put(build, :mode, :node))
     modules = Closure.build(root, Keyword.put(build, :mode, :module))
@@ -255,14 +264,75 @@ defmodule Gatehouse.Tests.ReachReplay do
     end
   end
 
+  # A changed or untracked file would mix into the faults' verdicts and may
+  # be a fault a killed replay left behind (design D7).
+  defp clean!(root) do
+    git = RawFile.executable("git")
+
+    case System.cmd(git, ["status", "--porcelain", "--untracked-files=all"],
+           cd: root,
+           stderr_to_stdout: true
+         ) do
+      {"", 0} ->
+        :ok
+
+      {out, 0} ->
+        paths = out |> String.split("\n", trim: true) |> Enum.map(&String.slice(&1, 3..-1//1))
+
+        Mix.raise(
+          "gatehouse.reach.replay: the tree has changes; commit or remove them first: " <>
+            Enum.join(paths, ", ")
+        )
+
+      {out, _status} ->
+        Mix.raise("gatehouse.reach.replay: git status failed in #{root}: #{String.trim(out)}")
+    end
+  end
+
   defp replay(ctx, fault, tests) do
     full = Path.join(ctx.root, fault.path)
+    guard = guard(ctx, full, fault)
 
     try do
       File.write!(full, fault.mutated)
       run_tests(ctx, tests, ctx.timeout)
     after
       File.write!(full, fault.original)
+      release(guard)
+    end
+  end
+
+  # The fault's guard (design D6): an OS process, so it outlives the BEAM.
+  # It ignores the signals a terminal or a stop sends the group and waits for
+  # one line. End of file means the replay died: it writes the original
+  # back, if the file still holds the fault.
+  @guard """
+  trap '' INT TERM HUP
+  if read -r _; then rm -f "$2" "$3"; exit 0; fi
+  cmp -s "$1" "$3" && cat "$2" > "$1"
+  rm -f "$2" "$3"
+  """
+
+  defp guard(ctx, full, fault) do
+    n = System.unique_integer([:positive])
+    original = Path.join(ctx.work, "original-#{n}")
+    faulted = Path.join(ctx.work, "fault-#{n}")
+    File.write!(original, fault.original)
+    File.write!(faulted, fault.mutated)
+
+    Port.open(
+      {:spawn_executable, "/bin/sh"},
+      [:binary, :exit_status, args: ["-c", @guard, "guard", full, original, faulted]]
+    )
+  end
+
+  # After the original is back: the guard ends on the line, so it never acts
+  # on a later fault of the same file.
+  defp release(port) do
+    Port.command(port, "done\n")
+
+    receive do
+      {^port, {:exit_status, _}} -> :ok
     end
   end
 

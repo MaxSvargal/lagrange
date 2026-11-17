@@ -8,7 +8,8 @@ defmodule Mix.Tasks.Gatehouse.Reach.Replay do
   fault each failing test file the node selection did not select, and fails
   on every one that fails again (`testing/FR-1298`). One that passes its
   second run is printed as not repeated. Every file it changes is written
-  back.
+  back, by a guard process too when the replay is killed; a tree with a
+  changed or untracked file is refused (`testing/FR-1357`).
 
       mix gatehouse.reach.replay --count 20 --seed 7 [--timeout MS] [--baseline-timeout MS]
 

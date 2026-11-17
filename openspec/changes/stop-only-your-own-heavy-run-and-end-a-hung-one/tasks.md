@@ -21,7 +21,10 @@
 
 ## 4. A replay leaves no fault (`testing/FR-1357`)
 
-- [ ] 4.1 Write `testing/FR-1357/S1` and `S2` first in `packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs`, S2 running the replay in an `elixir` process with the `:mix_test` stand-in blocking under the fault; both are red on the base. Then add the clean-tree refusal to `Gatehouse.Tests.ReachReplay.run/4` and the fault guard of design D6 and D7. Verify S1, S2 and the file's `testing/FR-1298` scenarios. Oracle: a guard that is an Erlang process of the replay instead of an OS process dies with it under `SIGKILL`, and S2 finds the fault. {tokens: 40000}
+- [x] 4.1 Write `testing/FR-1357/S1` and `S2` first in `packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs`, S2 running the replay in an `elixir` process with the `:mix_test` stand-in blocking under the fault; both are red on the base. Then add the clean-tree refusal to `Gatehouse.Tests.ReachReplay.run/4` and the fault guard of design D6 and D7. Verify S1, S2 and the file's `testing/FR-1298` scenarios. Oracle: a guard that is an Erlang process of the replay instead of an OS process dies with it under `SIGKILL`, and S2 finds the fault. {tokens: 40000}
+  Verify: `cd packages/gatehouse && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/tests/reach_replay_test.exs` (8 passed; on the base S1 raised nothing and ran the tests, and S2's `lib/fx/a.ex` kept the fault after the `SIGKILL`)
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach_replay.ex -- the fault guard was an Erlang process of the replay that wrote the original back on its monitor's `DOWN`, not a `/bin/sh` port
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_replay_test.exs:389 -- "a replay killed with SIGKILL under its fault leaves the committed tree" (the file kept the fault)
 
 ## 5. Guidance
 

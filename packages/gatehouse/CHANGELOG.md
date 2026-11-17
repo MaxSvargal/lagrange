@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `mix gatehouse.reach.replay` refuses a tree with a changed or untracked
+  file and names each path, and each fault it writes has a `/bin/sh` guard
+  that writes the original back when the replay's process ends in any way,
+  `SIGKILL` included, if the file still holds the fault (`testing/FR-1357`,
+  `Gatehouse.Tests.ReachReplay.run/4`).
 - The heavy-run queue stops a running run that printed nothing and used no
   CPU, with every process it started, for `heavy_run: [hang_minutes:]`
   minutes, 30 by default and read at enqueue; it ends 124 as `hung` and
