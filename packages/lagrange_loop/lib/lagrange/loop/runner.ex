@@ -1759,6 +1759,11 @@ defmodule Lagrange.Loop.Runner do
     {%{st | session: nil}, :stalled}
   end
 
+  defp machine(:harness, check),
+    do:
+      "the gate failed and named no step, a harness fault (harness): its log #{check[:log]}, " <>
+        "its last lines:\n#{check[:tail]}\nfix the harness, then answer with mix lagrange.loop answer"
+
   defp machine(kind, %{fix: fix}),
     do: "the machine failed the gate (#{kind}): #{fix}; then answer with mix lagrange.loop answer"
 
