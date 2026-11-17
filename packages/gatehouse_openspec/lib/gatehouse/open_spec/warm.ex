@@ -14,24 +14,36 @@ defmodule Gatehouse.OpenSpec.Warm do
 
   @type finding :: %{dep: String.t(), kind: :dangling | :no_shared_object, fix: String.t()}
 
-  @doc "The findings of `dir`'s build, `[]` when it is warm."
-  @spec check(Path.t()) :: [finding()]
-  def check(dir) do
+  # A bound on the `priv/` walk, so a link cycle under a build's `priv/` cannot keep it going.
+  @walk_depth 16
+
+  @doc """
+  The findings of `dir`'s build, `[]` when it is warm. `ls:` lists one directory (default
+  `File.ls/1`); a test passes its own to count what the check lists.
+  """
+  @spec check(Path.t(), keyword()) :: [finding()]
+  def check(dir, opts \\ []) do
+    ls = Keyword.get(opts, :ls, &File.ls/1)
     dangling = dangling(dir)
     named = MapSet.new(dangling, & &1.dep)
-    unbuilt = Enum.reject(unbuilt(dir), &MapSet.member?(named, &1.dep))
+    unbuilt = Enum.reject(unbuilt(dir, ls), &MapSet.member?(named, &1.dep))
     Enum.sort_by(dangling ++ unbuilt, &{&1.dep, &1.kind})
   end
 
-  # Each link under `_build/<env>/lib/<dep>/` whose target is missing.
+  # Each link under `_build/<env>/lib/<dep>/` whose target is missing. One listing per build directory
+  # and one `readlink` per entry; only a link into `deps/` costs a `stat`.
   defp dangling(dir) do
-    for link <- Path.wildcard(Path.join(dir, "_build/*/lib/*/*")),
-        match?({:ok, _}, :file.read_link(link)),
+    for lib <- Path.wildcard(Path.join(dir, "_build/*/lib/*")),
+        {:ok, names} <- [File.ls(lib)],
+        name <- names,
+        not String.starts_with?(name, "."),
+        link = Path.join(lib, name),
+        {:ok, target} <- [:file.read_link(link)],
+        into_deps?(link, target),
         not File.exists?(link),
-        into_deps?(link),
         uniq: true,
         do: %{
-          dep: link |> Path.dirname() |> Path.basename(),
+          dep: Path.basename(lib),
           kind: :dangling,
           fix: "mix gatehouse.worktree.warm #{dir} --from SIBLING"
         }
@@ -39,31 +51,55 @@ defmodule Gatehouse.OpenSpec.Warm do
 
   # A link whose target is a dependency's directory, the class a fresh `deps/` leaves dangling. A path
   # dependency's `priv/` that its package never made is Mix's own and is not a finding.
-  defp into_deps?(link) do
-    {:ok, target} = :file.read_link(link)
+  defp into_deps?(link, target) do
     "deps" in Path.split(Path.expand(to_string(target), Path.dirname(link)))
   end
 
   # Each native dependency (`c_src`, a `Makefile` or `priv/native`) whose `priv/` exists and holds no
   # file at all, here or in a build's `priv/`. A dependency with a port executable in `priv/` is built.
-  defp unbuilt(dir) do
+  defp unbuilt(dir, ls) do
     for dep_dir <- Path.wildcard(Path.join(dir, "deps/*")),
         dep = Path.basename(dep_dir),
         native?(dep_dir),
         File.dir?(Path.join(dep_dir, "priv")),
-        not built?(dir, dep_dir, dep),
+        not built?(dir, dep_dir, dep, ls),
         uniq: true,
         do: %{dep: dep, kind: :no_shared_object, fix: "mix deps.compile #{dep} --force"}
   end
 
+  # One listing of the dependency's directory; a `stat` only for a name it holds.
   defp native?(dep_dir) do
-    Enum.any?(~w(c_src Makefile priv/native), &File.exists?(Path.join(dep_dir, &1)))
+    case File.ls(dep_dir) do
+      {:ok, names} ->
+        Enum.any?(~w(c_src Makefile), &(&1 in names and File.exists?(Path.join(dep_dir, &1)))) or
+          ("priv" in names and File.exists?(Path.join(dep_dir, "priv/native")))
+
+      {:error, _} ->
+        false
+    end
   end
 
-  defp built?(dir, dep_dir, dep) do
-    [Path.join(dep_dir, "priv/**/*"), Path.join(dir, "_build/*/lib/#{dep}/priv/**/*")]
-    |> Enum.flat_map(&Path.wildcard/1)
-    |> Enum.any?(&File.regular?/1)
+  # The dependency's own `priv/` first, then each build's, each walked depth first until its first
+  # regular file: a built dependency costs a listing or two, not a walk of every file it ships.
+  defp built?(dir, dep_dir, dep, ls) do
+    [Path.join(dep_dir, "priv") | Path.wildcard(Path.join(dir, "_build/*/lib/#{dep}/priv"))]
+    |> Enum.any?(&any_file?(&1, ls, @walk_depth))
+  end
+
+  defp any_file?(_path, _ls, 0), do: false
+
+  defp any_file?(path, ls, depth) do
+    case ls.(path) do
+      {:ok, names} ->
+        # A dot file (a `.gitkeep`) is no artifact, as `Path.wildcard/1` never matched one.
+        paths = for name <- names, not String.starts_with?(name, "."), do: Path.join(path, name)
+
+        Enum.any?(paths, &File.regular?/1) or
+          paths |> Enum.filter(&File.dir?/1) |> Enum.any?(&any_file?(&1, ls, depth - 1))
+
+      {:error, _} ->
+        false
+    end
   end
 
   @doc """

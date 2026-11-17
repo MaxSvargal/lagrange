@@ -76,6 +76,41 @@ defmodule Gatehouse.OpenSpec.WarmWorktreeTest do
     refute File.exists?(started)
   end
 
+  # guards: the check stops at a native dependency's first artifact and walks no whole `priv/` tree,
+  # the full recursive glob that took 5 s on a loaded Mac and failed the prepush's 1 s budget (gates/FR-026)
+  @tag scenario: "testing/FR-1327/S4"
+  test "a built dependency costs a few listings, however much its priv/ ships", %{tmp_dir: dir} do
+    tree(dir)
+
+    for n <- 1..50 do
+      assets = Path.join(dir, "deps/nif/priv/assets/a#{n}")
+      File.mkdir_p!(assets)
+      for m <- 1..20, do: File.write!(Path.join(assets, "f#{m}.js"), "")
+    end
+
+    # 1: listings, 2: entries listed.
+    seen = :counters.new(2, [])
+
+    ls = fn path ->
+      result = File.ls(path)
+      :counters.add(seen, 1, 1)
+      with {:ok, names} <- result, do: :counters.add(seen, 2, length(names))
+      result
+    end
+
+    assert Warm.check(dir, ls: ls) == []
+    assert :counters.get(seen, 1) > 0, "the check listed no directory: it globs priv/ again"
+    entries = :counters.get(seen, 2)
+    assert entries <= 10, "the check listed #{entries} entries for one built dependency"
+  end
+
+  @tag scenario: "testing/FR-1327/S3"
+  test "a priv/ holding only a dot file is not built", %{tmp_dir: dir} do
+    tree(dir, so: false)
+    File.write!(Path.join(dir, "deps/nif/priv/.gitkeep"), "")
+    assert [%{dep: "nif", kind: :no_shared_object}] = Warm.check(dir)
+  end
+
   # A repository whose main checkout holds the built tree, a linked worktree `wt` of it, and a `mix` stub
   # that records its arguments in `mix.log` and, for `deps.compile DEP`, builds `deps/DEP/priv/DEP.so`.
   defp repo(dir, opts \\ []) do
