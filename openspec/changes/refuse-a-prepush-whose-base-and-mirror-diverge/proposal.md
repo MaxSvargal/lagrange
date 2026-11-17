@@ -15,6 +15,8 @@ alone used base `main` and passed. Two trains went red this way and each
 cost about 70 minutes of a seat. A refusal in under 10 s would have cost
 10 s.
 
+The measurements and their sources are in design.md, `## Evidence`.
+
 ## What Changes
 
 - **A divergence refusal.** After the fetch of `testing/FR-1234` and before
