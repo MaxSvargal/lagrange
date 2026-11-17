@@ -217,11 +217,6 @@ msgstr ""
 msgid "An organization needs a name."
 msgstr ""
 
-#: lib/lagrange_web/shell/settings_layout.ex
-#, elixir-autogen, elixir-format
-msgid "Application secrets"
-msgstr ""
-
 #: lib/lagrange_web/shell/wording.ex
 #, elixir-autogen, elixir-format
 msgid "Approved"
@@ -765,29 +760,9 @@ msgstr ""
 msgid "January"
 msgstr ""
 
-#: lib/lagrange_web/controllers/organization_html.ex
-#, elixir-autogen
-msgid "Join %{name}"
-msgstr ""
-
 #: lib/lagrange_web/controllers/invitation_html/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Join %{organization}"
-msgstr ""
-
-#: lib/lagrange_web/controllers/organization_html.ex
-#, elixir-autogen
-msgid "Join by your email address"
-msgstr ""
-
-#: lib/lagrange_web/shell/settings_layout.ex
-#, elixir-autogen, elixir-format
-msgid "Joining by email domain"
-msgstr ""
-
-#: lib/lagrange_web/controllers/organization_html.ex
-#, elixir-autogen
-msgid "Joining did not complete, and nothing was changed. Try again from your organizations."
 msgstr ""
 
 #: lib/lagrange_web/format.ex
@@ -874,11 +849,6 @@ msgstr ""
 #: lib/lagrange_web/shell/rail.ex
 #, elixir-autogen, elixir-format
 msgid "Menu"
-msgstr ""
-
-#: lib/lagrange_web/shell/settings_layout.ex
-#, elixir-autogen, elixir-format
-msgid "Model access"
 msgstr ""
 
 #: lib/lagrange_web/shell/wording.ex
@@ -1406,6 +1376,11 @@ msgstr ""
 msgid "Running"
 msgstr ""
 
+#: lib/lagrange_web/shell/settings_layout.ex
+#, elixir-autogen, elixir-format
+msgid "SEO"
+msgstr ""
+
 #: lib/lagrange_web/shell/wording.ex
 #, elixir-autogen, elixir-format
 msgid "Save the changes"
@@ -1421,11 +1396,6 @@ msgstr ""
 msgid "Schedules"
 msgstr ""
 
-#: lib/lagrange_web/shell/settings_layout.ex
-#, elixir-autogen, elixir-format
-msgid "Search engine metadata"
-msgstr ""
-
 #: lib/lagrange_web/shell/wording.ex
 #, elixir-autogen, elixir-format
 msgid "Search the project"
@@ -1434,6 +1404,11 @@ msgstr ""
 #: lib/lagrange_web/shell/wording.ex
 #, elixir-autogen, elixir-format
 msgid "Search the web for %{x}"
+msgstr ""
+
+#: lib/lagrange_web/shell/settings_layout.ex
+#, elixir-autogen, elixir-format
+msgid "Secrets"
 msgstr ""
 
 #: lib/lagrange_web/shell/budget_gate.ex
@@ -1812,18 +1787,13 @@ msgid "The run ended before this message could be passed on."
 msgstr ""
 
 #: lib/lagrange_web/controllers/organization_html/none.html.heex
-#, elixir-autogen
-msgid "There are three ways out of here: create one below, be invited to one by someone already in it, or join one that admits your email domain. An invitation or an organization you may join appears on this page."
+#, elixir-autogen, elixir-format
+msgid "There are two ways out of here: create one below, or be invited to one by someone already in it."
 msgstr ""
 
 #: lib/lagrange_web/shell/capability_tier.ex
 #, elixir-autogen, elixir-format
 msgid "These need a window at least %{threshold} pixels wide:"
-msgstr ""
-
-#: lib/lagrange_web/controllers/organization_html.ex
-#, elixir-autogen
-msgid "These organizations admit anyone with a confirmed address at your email domain. Joining makes you a member, and this session will start working in it."
 msgstr ""
 
 #: lib/lagrange_web/shell/wording.ex

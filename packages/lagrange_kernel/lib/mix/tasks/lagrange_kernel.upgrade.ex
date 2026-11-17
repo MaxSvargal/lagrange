@@ -104,6 +104,8 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     @recorded_callback_answer "the callback is `recorded?(effect, key, tenant_id)` now, `nil` for a " <>
                                 "platform effect; answer for that tenant only (`platform/FR-140`)"
 
+    @domain_joining_answer "email-domain joining is gone; remove the call, a person joins by invitation"
+
     @impl Mix.Task
     def run(argv) do
       if super(argv) == :issues, do: exit({:shutdown, 1})
@@ -155,8 +157,27 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         {"19b587ea", &Upgrade.fetch_locked/1},
         {"8292ced0", &Upgrade.notice_calls(&1, @recorded, @recorded_answer)},
         {"8292ced0", &Upgrade.notice_callbacks(&1, @recorded_callback, @recorded_callback_answer),
-         covers: ["callback Lagrange.Resource.Effects.Outbox.recorded?/2"]}
+         covers: ["callback Lagrange.Resource.Effects.Outbox.recorded?/2"]},
+        {"223de52c", &notice_domain_joining/1,
+         covers: [
+           "fun Lagrange.Accounts.EmailDomainClaim.join_label/0",
+           "fun Lagrange.Accounts.EmailDomainClaim.join_name/1",
+           "module Lagrange.Accounts.EmailDomainClaim",
+           "fun Lagrange.Hosting.Routing.Verification.attempt/1",
+           "fun LagrangeWeb.OrganizationController.join/2",
+           "fun LagrangeWeb.OrganizationHTML.join_offers/1",
+           "fun Lagrange.Platform.TestSupport.Generators.Accounts.domain_offer/0"
+         ]}
       ]
+    end
+
+    defp notice_domain_joining(igniter) do
+      igniter
+      |> Upgrade.notice_calls(
+        {Lagrange.Accounts.DomainJoining, :offers_for, 1},
+        @domain_joining_answer
+      )
+      |> Upgrade.notice_calls({Lagrange.Accounts.DomainJoining, :join, 2}, @domain_joining_answer)
     end
 
     defp move_run_internals(igniter) do

@@ -275,7 +275,6 @@ defmodule LagrangeWeb.Shell.Router do
         get "/organizations", OrganizationController, :index
         post "/organizations", OrganizationController, :create
         post "/organizations/:tenant_id", OrganizationController, :bind
-        post "/organizations/:tenant_id/join", OrganizationController, :join
       end
     end
   end

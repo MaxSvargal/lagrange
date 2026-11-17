@@ -139,19 +139,6 @@ defmodule Lagrange.Accounts do
       define(:outstanding_invitations_in, action: :pending_for_tenant, args: [:tenant_id])
     end
 
-    # The member-facing four are authorized as the member;
-    # the last three are the sweeps' and `DomainJoining`'s, called with
-    # `authorize?: false`, and refuse any actor.
-    resource Lagrange.Accounts.EmailDomainClaim do
-      define(:claim_email_domain, action: :claim, args: [:tenant_id, :domain])
-      define(:email_domain_claims_in, action: :for_tenant, args: [:tenant_id])
-      define(:set_domain_joining, action: :set_joining, args: [:enabled])
-      define(:release_email_domain_claim, action: :release)
-      define(:mark_email_domain_verified, action: :mark_verified)
-      define(:unverified_email_domain_claims, action: :unverified_before, args: [:cutoff])
-      define(:joinable_email_domain_claims, action: :joinable_for_domain, args: [:domain])
-    end
-
     # Never member-reachable.
     resource(Lagrange.Accounts.PasskeyChallenge)
 
@@ -160,12 +147,6 @@ defmodule Lagrange.Accounts do
       define(:my_passkeys, action: :mine)
       define(:rename_passkey, action: :rename, args: [:name])
       define(:remove_passkey, action: :remove)
-    end
-
-    resource Lagrange.Accounts.JoinExclusion do
-      define(:record_join_exclusion, action: :record, args: [:user_id, :tenant_id])
-      define(:join_exclusion_for, action: :for_user_in_tenant, args: [:user_id, :tenant_id])
-      define(:clear_join_exclusion, action: :clear)
     end
 
     resource Lagrange.Accounts.Event do

@@ -219,11 +219,6 @@ msgstr "Аккаунт с этой почтой уже есть. Мы отпра
 msgid "An organization needs a name."
 msgstr "У организации должно быть название."
 
-#: lib/lagrange_web/shell/settings_layout.ex
-#, elixir-autogen, elixir-format
-msgid "Application secrets"
-msgstr "Секреты приложения"
-
 #: lib/lagrange_web/shell/wording.ex
 #, elixir-autogen, elixir-format
 msgid "Approved"
@@ -700,7 +695,7 @@ msgstr "Перейти к вашим организациям"
 #: lib/lagrange_web/shell/settings_layout.ex
 #, elixir-autogen, elixir-format
 msgid "Guidance"
-msgstr "Указания"
+msgstr "Подсказки"
 
 #: lib/lagrange_web/shell/wording.ex
 #, elixir-autogen, elixir-format
@@ -767,30 +762,10 @@ msgstr "Вместе с ним удаляются его чаты, дизайн�
 msgid "January"
 msgstr "января"
 
-#: lib/lagrange_web/controllers/organization_html.ex
-#, elixir-autogen
-msgid "Join %{name}"
-msgstr "Вступить в %{name}"
-
 #: lib/lagrange_web/controllers/invitation_html/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Join %{organization}"
 msgstr "Вступить в %{organization}"
-
-#: lib/lagrange_web/controllers/organization_html.ex
-#, elixir-autogen
-msgid "Join by your email address"
-msgstr "Вступить по адресу почты"
-
-#: lib/lagrange_web/shell/settings_layout.ex
-#, elixir-autogen, elixir-format
-msgid "Joining by email domain"
-msgstr "Вступление по домену почты"
-
-#: lib/lagrange_web/controllers/organization_html.ex
-#, elixir-autogen
-msgid "Joining did not complete, and nothing was changed. Try again from your organizations."
-msgstr "Вступление не завершилось, ничего не изменилось. Попробуйте снова из списка ваших организаций."
 
 #: lib/lagrange_web/format.ex
 #, elixir-autogen, elixir-format
@@ -877,11 +852,6 @@ msgstr "Участники"
 #, elixir-autogen, elixir-format
 msgid "Menu"
 msgstr "Меню"
-
-#: lib/lagrange_web/shell/settings_layout.ex
-#, elixir-autogen, elixir-format
-msgid "Model access"
-msgstr "Доступ к моделям"
 
 #: lib/lagrange_web/shell/wording.ex
 #, elixir-autogen, elixir-format
@@ -1409,6 +1379,11 @@ msgstr "Запустить тесты"
 msgid "Running"
 msgstr "Выполняется"
 
+#: lib/lagrange_web/shell/settings_layout.ex
+#, elixir-autogen, elixir-format
+msgid "SEO"
+msgstr "SEO"
+
 #: lib/lagrange_web/shell/wording.ex
 #, elixir-autogen, elixir-format
 msgid "Save the changes"
@@ -1424,11 +1399,6 @@ msgstr "Сохранить эти страницы в шаблон, которы
 msgid "Schedules"
 msgstr "Расписания"
 
-#: lib/lagrange_web/shell/settings_layout.ex
-#, elixir-autogen, elixir-format
-msgid "Search engine metadata"
-msgstr "Метаданные для поисковых систем"
-
 #: lib/lagrange_web/shell/wording.ex
 #, elixir-autogen, elixir-format
 msgid "Search the project"
@@ -1438,6 +1408,11 @@ msgstr "Поиск по проекту"
 #, elixir-autogen, elixir-format
 msgid "Search the web for %{x}"
 msgstr "Найти в интернете %{x}"
+
+#: lib/lagrange_web/shell/settings_layout.ex
+#, elixir-autogen, elixir-format
+msgid "Secrets"
+msgstr "Секреты"
 
 #: lib/lagrange_web/shell/budget_gate.ex
 #, elixir-autogen, elixir-format
@@ -1815,19 +1790,14 @@ msgid "The run ended before this message could be passed on."
 msgstr "Запуск завершился раньше, чем сообщение удалось передать."
 
 #: lib/lagrange_web/controllers/organization_html/none.html.heex
-#, elixir-autogen
-msgid "There are three ways out of here: create one below, be invited to one by someone already in it, or join one that admits your email domain. An invitation or an organization you may join appears on this page."
-msgstr "Есть три пути: создать организацию ниже, получить приглашение от её участника или вступить в ту, что принимает домен вашей почты. Приглашения и доступные организации появятся на этой странице."
+#, elixir-autogen, elixir-format
+msgid "There are two ways out of here: create one below, or be invited to one by someone already in it."
+msgstr "Выйти отсюда можно двумя путями: создать организацию ниже или получить приглашение от того, кто уже в ней состоит."
 
 #: lib/lagrange_web/shell/capability_tier.ex
 #, elixir-autogen, elixir-format
 msgid "These need a window at least %{threshold} pixels wide:"
 msgstr "Этим возможностям нужно окно шириной не меньше %{threshold} пикселей:"
-
-#: lib/lagrange_web/controllers/organization_html.ex
-#, elixir-autogen
-msgid "These organizations admit anyone with a confirmed address at your email domain. Joining makes you a member, and this session will start working in it."
-msgstr "Эти организации принимают любого с подтверждённым адресом в домене вашей почты. Вступив, вы станете участником, и этот сеанс начнёт работать в организации."
 
 #: lib/lagrange_web/shell/wording.ex
 #, elixir-autogen, elixir-format

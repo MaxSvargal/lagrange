@@ -19,7 +19,7 @@ and on no umbrella app and not on `lagrange_engine`.
   `Lagrange.Scope.TenantSource` every scope is built from.
   `Lagrange.Tenancy.Lifecycle` is the extension point other contexts join, and
   `Lagrange.Tenancy.Workers.TenantWorker` is the base for tenant-scoped jobs.
-- `Lagrange.Accounts`: users, memberships, invitations, email domain claims,
+- `Lagrange.Accounts`: users, memberships, invitations,
   API tokens and notification preferences. `Lagrange.Passkeys` is the passkey
   sign-in strategy.
 - `Lagrange.Operators`: platform staff, who sign in to the admin app and are

@@ -518,9 +518,8 @@ What routing emits, and why each event exists.
 
 ## `Lagrange.Hosting.Routing.Verification`
 
-One pending custom domain or email domain claim: whether it has proved control, its promotion and its expiry.
+One pending custom domain: whether it has proved control, its promotion and its expiry.
 
-- `Lagrange.Hosting.Routing.Verification.attempt/1`
 - `Lagrange.Hosting.Routing.Verification.events/0`
 - `Lagrange.Hosting.Routing.Verification.expire/1`
 - `Lagrange.Hosting.Routing.Verification.pending?/1`

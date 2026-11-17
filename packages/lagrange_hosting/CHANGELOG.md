@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Breaking
+
+- `Lagrange.Hosting.Routing.Verification.attempt/1` is removed with email-domain joining; the module verifies custom domains only.
+
 - A sandbox started through the gateway client, `ExSandbox.Mechanism.Gateway`, is placed like one started in process: it reserves room on the local gateway and records a placement. It was never placed, so a host whose `:beam` stack resolved to the gateway client reserved nothing and took every start. Its placement outlives a platform restart as its sandbox does: boot and each gateway `hello` keep it, and place each running one that has none on the local gateway without the capacity check. After upgrading, a host's running sandboxes reserve their room at the first boot, so new starts wait until a stop frees room.
 - A gateway takes at most `:launch_limit` launches at once, 2 unless set and `nil` for none. A launch is an active placement whose record reads `:starting`, or `:running` within ten seconds of its placement, the window the memory stall share averages over. A start past the limit waits for capacity as one with no room does, and a browser run's `admit/3` waits too; a provision is not held. `Placements.room_for?/1` counts the limit. A launch that answers wakes the waits at its window's end (`Placements.launched/1`, `AwaitCapacity.wake_at/1`), and a wait rechecks no later than that end (`Placements.recheck_in/1`). A failed launch frees its slot at once.
 - A start waits while the host itself stalls on memory, not only the sandbox slice. `Slice.pressure/0` answers the larger of the slice's `some avg10` and the host's `full avg10` from `/proc/pressure/memory` (the `:host_pressure_path` setting of `Lagrange.Hosting.Beam.Slice`). A host where only some tasks wait keeps taking starts, and a file that cannot be read counts as no stall.
