@@ -1,0 +1,27 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1318/S1
+    test: test/gatehouse/gates_cheap_before_seat_test.exs
+    app: gatehouse
+  - id: testing/FR-1318/S2
+    test: test/gatehouse/gates_cheap_before_seat_test.exs
+    app: gatehouse
+  - id: testing/FR-1318/S3
+    test: test/gatehouse/gates_cheap_before_seat_test.exs
+    app: gatehouse
+  - id: testing/FR-1318/S4
+    test: test/gatehouse/gates_cheap_before_seat_test.exs
+    app: gatehouse
+  - id: testing/FR-1319/S1
+    test: test/gatehouse/gates_cheap_before_seat_test.exs
+    app: gatehouse
+  - id: testing/FR-1319/S2
+    test: test/gatehouse/gates_cheap_before_seat_test.exs
+    app: gatehouse
