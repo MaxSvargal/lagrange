@@ -1,6 +1,6 @@
 # SCR-001: a wall-clock budget fails the worktree check on a loaded host that did no more work
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; count the 1 second budget of `gates/FR-026` in the CPU time the check spends, measured in a child process that runs only the check, and report the wall time without judging it.
 
@@ -55,7 +55,7 @@ Capabilities affected: gates
 
 ## Downstream regeneration required
 
-- [ ] specs/gates/spec.md (the sentence and scenario above, by the person commit that accepts this SCR)
+- [x] specs/gates/spec.md (the sentence and scenario above, by the person commit that accepts this SCR)
 - [x] contract.yaml (no change)
 - [x] design.md (D2 states the CPU budget and the child)
 - [x] tasks.md (task 4.1)
@@ -68,3 +68,6 @@ Capabilities affected: gates
 
 ## Decision
 
+By: person (owner)
+Date: 2026-11-17
+Rationale: accepted as recommended; the CPU budget judges the check's work, the listing-count test guards the regression independent of host load.
