@@ -157,3 +157,12 @@ role test is `packages/lagrange_host/test/loop_host_seat_prune_test.exs`.
   `launchctl` error and exits non-zero only for a failed write; the
   registry still holds the repository and landing and `lane.new` still
   prune.
+
+## Evidence
+
+- MEASURED 2026-11-17 on the Mac seat: 45 GiB free of 926 GiB, and
+  `mix gatehouse.lanes.prune --dry-run` reported 142 GiB freeable across 85
+  worktrees (`packages/gatehouse/lib/mix/tasks/gatehouse.lanes.prune.ex`).
+- Code reading: the floor is `Gatehouse.Disk.status/2` in
+  `packages/gatehouse/lib/gatehouse/disk.ex`; the single verdict is
+  `Gatehouse.Worktrees.plan/1` in `packages/gatehouse/lib/gatehouse/worktrees.ex`.
