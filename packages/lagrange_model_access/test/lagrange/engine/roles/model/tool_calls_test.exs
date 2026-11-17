@@ -95,6 +95,55 @@ defmodule Lagrange.Engine.Roles.Model.ToolCallsTest do
     end
   end
 
+  describe "a sub-agent's call" do
+    @tag scenario: "engine/FR-545/S3"
+    test "names the call that spawned it, in its facts and rows; a top-level call does not" do
+      call = ~s({"type":"tool_use","id":"b","name":"Read","input":{"p":1}})
+      result = ~s({"type":"tool_result","tool_use_id":"b","content":"x"})
+
+      sub_agent = [
+        ~s({"type":"assistant","parent_tool_use_id":"spawn","message":{"content":[#{call}]}}),
+        ~s({"type":"user","parent_tool_use_id":"spawn","message":{"content":[#{result}]}}),
+        ~s({"type":"stream_event","parent_tool_use_id":"spawn","event":) <>
+          ~s({"type":"content_block_start","content_block":{"type":"tool_use","id":"b","name":"Read"}}})
+      ]
+
+      for line <- sub_agent do
+        assert [fact] = facts(line)
+        assert fact.parent_tool_use_id == "spawn"
+
+        assert Lagrange.Engine.Roles.Model.ToolCalls.payload(fact, "Read")["parent_tool_use_id"] ==
+                 "spawn"
+      end
+
+      for parent <- ["", nil] do
+        line =
+          ~s({"type":"assistant","parent_tool_use_id":#{Jason.encode!(parent)},) <>
+            ~s("message":{"content":[#{call}]}})
+
+        assert [fact] = facts(line)
+        refute Map.has_key?(fact, :parent_tool_use_id)
+
+        refute Map.has_key?(
+                 Lagrange.Engine.Roles.Model.ToolCalls.payload(fact, "Read"),
+                 "parent_tool_use_id"
+               )
+      end
+
+      assert [fact] = facts(~s({"type":"assistant","message":{"content":[#{call}]}}))
+
+      refute Map.has_key?(
+               Lagrange.Engine.Roles.Model.ToolCalls.payload(fact, "Read"),
+               "parent_tool_use_id"
+             )
+    end
+  end
+
+  defp facts(line) do
+    {:ok, event} = Lagrange.ModelAccess.Cli.Events.parse_event(line)
+    Lagrange.ModelAccess.Cli.Events.tool_events(event)
+  end
+
   defp init_line do
     ~s({"type":"system","subtype":"init","apiKeySource":"none","version":"2.1.219",) <>
       ~s("model":"claude-haiku-4-5-20251001","tools":["Read","Grep","Write"]})

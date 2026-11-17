@@ -50,7 +50,8 @@ defmodule Lagrange.ModelAccess.Seed do
       max_tier: :reasoning,
       max_effort: "max",
       stage_budget_usd: nil,
-      run_budget_usd: nil
+      run_budget_usd: nil,
+      fast_output: true
     }
   }
 
@@ -130,9 +131,14 @@ defmodule Lagrange.ModelAccess.Seed do
   defp replaceable?(_plan, nil), do: true
   defp replaceable?(_plan, %{author_id: @shipped, note: @no_clamp}), do: true
 
-  # The shipped depth from before plans carried a run budget gains it.
-  defp replaceable?(plan, %{author_id: @shipped, note: @note, run_budget_usd: nil}),
-    do: not is_nil(caps(plan).run_budget_usd)
+  # The shipped depth from before plans carried a run budget or fast output
+  # gains them.
+  defp replaceable?(plan, %{author_id: @shipped, note: @note} = cap) do
+    shipped = caps(plan)
+
+    (is_nil(cap.run_budget_usd) and not is_nil(shipped.run_budget_usd)) or
+      (cap.fast_output != true and Map.get(shipped, :fast_output, false))
+  end
 
   defp replaceable?(_plan, _operator_or_shipped_depth), do: false
 

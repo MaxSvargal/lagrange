@@ -3,7 +3,7 @@ defmodule Lagrange.Hosting.Script do
   Runs one shell command in an application's sandbox, the one way the
   platform does (`agents/FR-316`): in `/workspace` with its credential when
   present, stdin closed, its output tailed and its JSON lines decoded. A sandbox
-  runs one mix command at a time (`sandbox/FR-312`).
+  runs one mix command at a time per build directory (`sandbox/FR-312`).
   """
   @moduledoc tier: :public
 
@@ -69,11 +69,18 @@ defmodule Lagrange.Hosting.Script do
   @spec in_turn(struct(), String.t(), (-> result)) :: result when result: term()
   def in_turn(%{id: id}, command, fun) when is_function(fun, 0) do
     if mix?(command),
-      do: :global.trans({{__MODULE__, id}, self()}, fun, [node()], :infinity),
+      do: :global.trans({{__MODULE__, id, mix_env(command)}, self()}, fun, [node()], :infinity),
       else: fun.()
   end
 
   defp mix?(command), do: Regex.match?(~r/(^|[\s;&|({])mix\s/, command)
+
+  defp mix_env(command) do
+    case Regex.run(~r/(?:^|[\s;&|({])MIX_ENV=(\w+)/, command) do
+      [_match, env] when env != "dev" -> env
+      _dev -> nil
+    end
+  end
 
   @doc "Decodes the JSON objects among `output`'s lines, after `prefix` when given."
   @spec lines(String.t(), String.t() | nil) :: [map()]

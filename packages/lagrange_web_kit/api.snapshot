@@ -108,7 +108,6 @@ fun LagrangeWeb.Plugs.BackgroundAnswer.header/0
 fun LagrangeWeb.Plugs.RawBody.raw/1
 fun LagrangeWeb.Plugs.RawBody.read_body/2
 fun LagrangeWeb.Shell.BudgetGate.render/1
-fun LagrangeWeb.Shell.Canvas.AgentCursors.agent_cursors/1
 fun LagrangeWeb.Shell.Canvas.Presenter.box/2
 fun LagrangeWeb.Shell.Canvas.Presenter.default_viewport/1
 fun LagrangeWeb.Shell.Canvas.Presenter.default_viewport/2
@@ -392,7 +391,6 @@ module LagrangeWeb.Plugs.RawBody
 module LagrangeWeb.Shell
 module LagrangeWeb.Shell.BudgetGate
 module LagrangeWeb.Shell.Canvas
-module LagrangeWeb.Shell.Canvas.AgentCursors
 module LagrangeWeb.Shell.Canvas.Presenter
 module LagrangeWeb.Shell.CapabilityTier
 module LagrangeWeb.Shell.Chat

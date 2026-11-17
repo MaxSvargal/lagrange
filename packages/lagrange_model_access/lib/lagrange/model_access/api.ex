@@ -55,6 +55,9 @@ defmodule Lagrange.ModelAccess.Api do
       `:tools`, `:disallowed_tools`, `:session_id`, `:resume_session_id` --
       as the delegated CLI reads them.
     * `:thinking` -- `:off` leaves thinking out of each call.
+    * `:fast` -- `true` asks each call for fast output (`"speed": "fast"`)
+      when `Catalog.fast?/2` holds, and prices it at the fast rates
+      (`model-access/FR-077`).
     * `:tool_grant` -- a grant token: its platform tools are offered and its
       egress confinement applies to every tool command.
     * `:on_event` -- as `Lagrange.ModelAccess.Cli.invoke/3`.
@@ -354,7 +357,7 @@ defmodule Lagrange.ModelAccess.Api do
 
   defp replied(state, reply) do
     usage = Map.merge(%{cache_read_input_tokens: 0, cache_creation_input_tokens: 0}, reply.usage)
-    {priced, price} = Catalog.price(reply.model || state.model, usage)
+    {priced, price} = Catalog.price(reply.model || state.model, usage, fast: fast?(state))
     content = reply.content
 
     state
@@ -453,7 +456,14 @@ defmodule Lagrange.ModelAccess.Api do
     |> put_unless_empty("tools", state.tools)
     |> put_thinking(Keyword.get(state.opts, :thinking))
     |> put_effort(Keyword.get(state.opts, :effort))
+    |> put_speed(fast?(state))
   end
+
+  defp fast?(state),
+    do: Keyword.get(state.opts, :fast) == true and Catalog.fast?(state.model, :anthropic)
+
+  defp put_speed(body, true), do: Map.put(body, "speed", "fast")
+  defp put_speed(body, false), do: body
 
   defp cached(block), do: Map.put(block, "cache_control", %{"type" => "ephemeral"})
 

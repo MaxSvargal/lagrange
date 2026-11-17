@@ -59,7 +59,7 @@ defmodule Lagrange.Engine.Profiles.Context do
     * `tiers` -- tier => `%{model:, provider:, version:}` or `nil`, the
       current bindings (`Defaults.tiers/0` when the registry has none);
     * `cap` -- the run's plan cap, `%{plan:, max_tier:, max_effort:,
-      stage_budget_usd:, version:}`, or `nil` for none;
+      stage_budget_usd:, fast_output:, version:}`, or `nil` for none;
     * `plan`, `tenant_id`, `route`, `arm`, `run_id` -- which layers apply;
     * `attempt` -- the stage's attempt, which picks the ladder's rung;
     * `first_reader?` -- whether the stage is the first to read the
@@ -117,6 +117,8 @@ defmodule Lagrange.Engine.Profiles.Resolved do
     * `tier`, `effort`, `rung` -- the attempt's rung, clamped;
     * `model`, `provider`, `backend`, `fallback_model` -- the tiers' bindings;
     * `max_turns`, `tools`, `platform_tools`, `budget_usd` -- the launch's;
+    * `fast_output` -- whether the plan's cap grants fast output
+      (`model-access/FR-077`);
     * `run_budget_usd` -- the run's budget, the profile's clamped by the
       plan's cap, else the shipped default;
     * `provenance` -- field name => `%Source{}`;
@@ -143,6 +145,7 @@ defmodule Lagrange.Engine.Profiles.Resolved do
     :budget_usd,
     :run_budget_usd,
     attempt: 1,
+    fast_output: false,
     backend: :delegated_cli,
     provenance: %{},
     registry: :ok,

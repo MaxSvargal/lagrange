@@ -44,7 +44,7 @@ defmodule Lagrange.Engine.Profiles.Defaults do
   @reasoning_model "claude-opus-5-5"
 
   @escalation %{"max_steps" => 8, "max_files" => 12, "on_schema_change" => true}
-  @build_tools ~w(Bash Edit Glob Grep LS MultiEdit Read TodoWrite Write)
+  @build_tools ~w(Agent Bash Edit Glob Grep LS MultiEdit Read TodoWrite Write)
   @image %{
     "model" => "gemini-nano-banana-2.1",
     "max_size" => "2K",
