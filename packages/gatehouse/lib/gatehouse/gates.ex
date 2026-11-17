@@ -9,7 +9,7 @@ defmodule Gatehouse.Gates do
   @moduledoc tier: :public
 
   alias Gatehouse.{Config, Result, Step}
-  alias Gatehouse.Gates.Yield
+  alias Gatehouse.Gates.{Cheap, Yield}
 
   @compile_step "compile"
   @note_width 120
@@ -648,6 +648,7 @@ defmodule Gatehouse.Gates do
     )
 
     say_base(root)
+    Cheap.stage(gate, root, steps)
     Gatehouse.Budget.export_child_env()
     start = clean_head(root)
     checked = if gate == :precommit, do: tree_hash(root)

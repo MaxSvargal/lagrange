@@ -1,6 +1,9 @@
 ## 1. The cheap stage (`testing/FR-1309`)
 
-- [ ] 1.1 Write `testing/FR-1309/S1` to `S3` first in `packages/gatehouse/test/gatehouse/gates_cheap_stage_test.exs` over fixture `gate_step` events in a temporary events file; red with no stage reader. Then read the cheap stage from `Gatehouse.Catches` events in `Gatehouse.Gates.main/3` for the gate named `prepush` and print the stage line (design D1, D4). Verify S1 to S3 and `gates_test.exs`. Oracle: a reader that takes the mean instead of the median puts a step with one 900 s outlier among 12 s passes out of the stage in S1's fixture. {tokens: 35000}
+- [x] 1.1 Write `testing/FR-1309/S1` to `S3` first in `packages/gatehouse/test/gatehouse/gates_cheap_stage_test.exs` over fixture `gate_step` events in a temporary events file; red with no stage reader. Then read the cheap stage from `Gatehouse.Catches` events in `Gatehouse.Gates.main/3` for the gate named `prepush` and print the stage line (design D1, D4). Verify S1 to S3 and `gates_test.exs`. Oracle: a reader that takes the mean instead of the median puts a step with one 900 s outlier among 12 s passes out of the stage in S1's fixture. {tokens: 35000}
+  Verified: S1 to S3 red with no stage line, then green; `gates_test.exs` and `first_red_test.exs` green. The reader is `Gatehouse.Catches.cheap/3`; `Gatehouse.Gates.Cheap.stage/3` prints the line from `run_steps/3`, which `main/3` runs inside the heavy seat.
+  Fault-injection: `Catches.cheap/3` compares the mean of the passes instead of their median.
+  Caught-by: `packages/gatehouse/test/gatehouse/gates_cheap_stage_test.exs` (S1: `text`, nine 12 s passes and one 900 s, leaves the stage).
 
 ## 2. The stop (`testing/FR-1308`)
 
