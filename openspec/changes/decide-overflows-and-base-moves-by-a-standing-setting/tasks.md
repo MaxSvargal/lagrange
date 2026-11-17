@@ -18,7 +18,7 @@
 
 ## 5. Docs and skill
 
-- [ ] 5.1 Document `loop: [standing:]` in the `lagrange_loop` README's configuration table and the `mix lagrange.loop` moduledoc, and add the `standing_decided` row to the orchestrator skill's loop reference beside `rule_answered`. Verify `mix precommit`'s `package_surface` step passes. {no-behavior: docs and skill text} {tokens: 10000}
+- [x] 5.1 Document `loop: [standing:]` in the `lagrange_loop` README's configuration table and the `mix lagrange.loop` moduledoc, and add the `standing_decided` row to the orchestrator skill's loop reference beside `rule_answered`. Verify `mix precommit`'s `package_surface` step passes. {no-behavior: docs and skill text} {tokens: 10000}
 
 ## 6. Gates
 
