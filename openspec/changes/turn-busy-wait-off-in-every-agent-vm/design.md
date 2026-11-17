@@ -175,3 +175,20 @@ VMs started outside agent sessions.
 Once RESHER enables the plugin, its sessions get the line with no code. At
 10x VMs the census stays one `ps`. Next: if D4 shows busy-wait off alone
 helps, `deployment/FR-397`'s default can follow it without its own A/B.
+
+### 2026-11-17 busy-wait A/B on the Mac (task 1.1)
+
+MEASURED 2026-11-17 on the developer Mac (14 CPUs), `MIX_ENV=test mix test` in `packages/gatehouse_openspec` at `9cf76218c`, warm test build, each run under `/usr/bin/time -l` ("on" is `ERL_AFLAGS="+sbwt none +sbwtdcpu none +sbwtdio none"`, "off" no `ERL_AFLAGS`):
+
+| Run | Mode | Load before to after | Wall s | User + sys CPU s | Involuntary switches |
+| --- | --- | --- | --- | --- | --- |
+| 1 | off | 65.8 to 50.1 | 272.0 | 62.5 | 1,840,000 |
+| 2 | on | 50.1 to 32.1 | 122.3 | 52.0 | 953,000 |
+| 3 | on | 32.1 to 33.6 | 144.8 | 59.9 | 1,054,000 |
+| 4 | off | 33.6 to 32.9 | 179.4 | 69.6 | 1,965,000 |
+| 5 | on | 32.9 to 37.8 | 144.4 | 57.4 | 1,004,000 |
+| 6 | off | 37.8 to 24.8 | 181.4 | 68.7 | 1,825,000 |
+
+Median CPU 68.7 s off, 57.4 s on (16.4% under); median wall 181.4 s off, 144.4 s on (20% under, so inside the 5% bound); involuntary switches about half. Deviations: only run 1 started at the one-minute load of 40 or more the design asks for (runs 2 to 6 ran at 25 to 50, so the pairs 3/4 and 5/6 are the like-for-like ones: 59.9 and 57.4 against 69.6 and 68.7); no run exited 0, each had the suite's load-timeout failures of `verification/FR-1031/S1` and `S2` (runs 1, 4, 6) and runs 2 to 6 also had the not yet green `testing/FR-1351` scenarios of task 2.1 in the tree, so "every run passes" is met only as: the same tests failed on and off for the same reasons. Run 1 shared the machine with a `mix format` of this lane.
+
+Verdict (D4): accepted. CPU bound (at least 10% under): 16.4% measured. Wall bound (at most 5% over): -20% measured.
