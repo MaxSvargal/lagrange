@@ -84,7 +84,7 @@ defmodule Lagrange.ModelAccess.Catalog do
   # The CLI's built-in tools a profile may name. `--tools default` is not one
   # of them: it survives only as a role's shipped default
   # (`model-access/FR-027`).
-  @builtin_tools ~w(Bash Edit Glob Grep LS MultiEdit NotebookEdit NotebookRead Read
+  @builtin_tools ~w(Agent Bash Edit Glob Grep LS MultiEdit NotebookEdit NotebookRead Read
                     Task TodoWrite WebFetch WebSearch Write)
 
   @type model :: String.t()
