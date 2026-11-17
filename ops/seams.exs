@@ -409,6 +409,8 @@
       "links a checkout's `deps` to a sibling shared directory, never an ancestor (`testing/FR-1109`)",
     "ops/test/gates_worktree_check_test.exs" =>
       "links a build's dependency `priv` to a sibling `deps/`, as Mix does, never an ancestor (`gates/FR-026`)",
+    "packages/gatehouse_openspec/test/gatehouse/open_spec/lane_new_warm_test.exs" =>
+      "links a build's dependency `priv` to a sibling `deps/`, as Mix does, never an ancestor (`testing/FR-1339`)",
     "ops/test/starter_warm_check_test.exs" =>
       "links a build's dependency `priv` to a sibling `deps/`, as Mix does, never an ancestor (`testing/FR-1327`)",
     "packages/gatehouse_openspec/test/gatehouse/open_spec/warm_worktree_test.exs" =>
