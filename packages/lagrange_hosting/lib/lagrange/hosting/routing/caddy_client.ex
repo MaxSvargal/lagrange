@@ -39,6 +39,7 @@ defmodule Lagrange.Hosting.Routing.CaddyClient do
   @server "srv0"
   @crawler_path "/robots.txt"
   @failed_header "X-Axonn-Upstream-Failed"
+  @stream_close_delay "1h"
 
   @doc """
   Replaces the platform's whole route set with `routes`, in one
@@ -132,6 +133,7 @@ defmodule Lagrange.Hosting.Routing.CaddyClient do
         %{
           "handler" => "reverse_proxy",
           "upstreams" => Enum.map(upstreams, &%{"dial" => &1}),
+          "stream_close_delay" => @stream_close_delay,
           "headers" => %{
             "request" => %{"set" => %{@failed_header => ["{http.error.status_code}"]}}
           },
@@ -328,7 +330,8 @@ defmodule Lagrange.Hosting.Routing.CaddyClient do
   defp proxy_handler(upstream) do
     %{
       "handler" => "reverse_proxy",
-      "upstreams" => [%{"dial" => upstream}]
+      "upstreams" => [%{"dial" => upstream}],
+      "stream_close_delay" => @stream_close_delay
     }
   end
 
