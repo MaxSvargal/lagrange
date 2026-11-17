@@ -4,7 +4,11 @@
 
 ## 1. Scoped gatehouse seams (`testing/FR-1333`)
 
-- [ ] 1.1 Write `testing/FR-1333/S1` to `S4` first in `packages/gatehouse/test/gatehouse/config_scoped_test.exs` (`async: true`); red with no `Gatehouse.Config.put_scoped/2`. Then add `put_scoped/2`, `lend/1` and the walk of design D1 to `Gatehouse.Config`. Verify S1 to S4 and the existing `Gatehouse.Config` callers' tests (`mix test test/gatehouse/config_scoped_test.exs test/gatehouse/environment_test.exs test/gatehouse/gate_preflight_test.exs`). Oracle: a walk that skips `$callers` makes S1's `Task` read the node value; a holder that never drops lent rows leaves an entry in S3. {tokens: 40000}
+- [x] 1.1 Write `testing/FR-1333/S1` to `S4` first in `packages/gatehouse/test/gatehouse/config_scoped_test.exs` (`async: true`); red with no `Gatehouse.Config.put_scoped/2`. Then add `put_scoped/2`, `lend/1` and the walk of design D1 to `Gatehouse.Config`. Verify S1 to S4 and the existing `Gatehouse.Config` callers' tests (`mix test test/gatehouse/config_scoped_test.exs test/gatehouse/environment_test.exs test/gatehouse/gate_preflight_test.exs`). Oracle: a walk that skips `$callers` makes S1's `Task` read the node value; a holder that never drops lent rows leaves an entry in S3. {tokens: 40000}
+  Fault-injection: packages/gatehouse/lib/gatehouse/config.ex -- the walk drops `$callers` (a `Task` still names the test in `$ancestors`, so the oracle's reader is the S3 carrier, which names its owner in `$callers` only)
+  Caught-by: packages/gatehouse/test/gatehouse/config_scoped_test.exs:108 -- "a scope ends with its test" reads :node where :scoped was set
+  Fault-injection: packages/gatehouse/lib/gatehouse/config.ex -- the holder keeps an owner's lent rows on its `:DOWN`
+  Caught-by: packages/gatehouse/test/gatehouse/config_scoped_test.exs:116 -- "a scope ends with its test" finds the {borrower, owner} row after the owner ended
 
 ## 2. One port allocator (`testing/FR-1334`)
 

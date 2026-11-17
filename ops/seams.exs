@@ -335,6 +335,8 @@
     "packages/lagrange_resource/lib/lagrange/owner.ex" => "the one owner lookup",
     "packages/gatehouse/lib/gatehouse/capped.ex" =>
       "a capped rule or step keeps its caller's `$callers` chain, as Task does, and reads no owner",
+    "packages/gatehouse/lib/gatehouse/config.ex" =>
+      "a scoped seam (`testing/FR-1333`) reads the value its setter's chain holds, not an owner; gatehouse does not depend on Lagrange.Owner",
     "packages/gatehouse/lib/gatehouse/source_rules/owner_lookup.ex" =>
       "the rule itself, which names the walk it looks for"
   },

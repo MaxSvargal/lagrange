@@ -67,9 +67,154 @@ defmodule Gatehouse.Config do
   # (a value or `:unset`), `:heavy_port`, `:heavy_runs`, `:docker`, `:git` and `:shellcheck`
   # (executables), and `:mix_test` (a function in place of
   # `Gatehouse.Mutation.Runner.mix_test/5` for `Gatehouse.Tests.ReachReplay`).
+  #
+  # A seam is node-wide (`put_override/2`) or scoped (`put_scoped/2`). A
+  # scoped value lives in the setting process and reaches the processes that
+  # name it in `$callers` or `$ancestors`, and the ones it lends it to with
+  # `lend/1`; it ends with that process. A scoped value wins over the
+  # node-wide one.
+  @scoped {__MODULE__, :scoped}
+  @lent __MODULE__.Lent
+
   @doc false
   @spec override(atom()) :: term()
-  def override(key), do: Keyword.get(overrides(), key)
+  def override(key) do
+    case scoped(key) do
+      {:ok, value} -> value
+      :error -> Keyword.get(overrides(), key)
+    end
+  end
+
+  @doc false
+  @spec put_scoped(atom(), term()) :: :ok
+  def put_scoped(key, value) do
+    Process.put(@scoped, Map.put(Process.get(@scoped, %{}), key, value))
+    unless :persistent_term.get(@scoped, false), do: :persistent_term.put(@scoped, true)
+    :ok
+  end
+
+  @doc false
+  @spec lend(pid()) :: :ok
+  def lend(pid) when is_pid(pid), do: ask(holder(), {:lend, pid, self()})
+
+  @doc false
+  @spec lent_rows(pid()) :: [{pid(), pid()}]
+  def lent_rows(owner) do
+    case Process.whereis(@lent) do
+      nil -> []
+      holder -> ask(holder, {:rows, owner})
+    end
+  end
+
+  defp scoped(key) do
+    if :persistent_term.get(@scoped, false) do
+      Enum.find_value(chain(), :error, &scoped_in(&1, key))
+    else
+      :error
+    end
+  end
+
+  defp chain do
+    own = [self() | Process.get(:"$callers", [])] ++ ancestors()
+    own ++ Enum.flat_map(own, &lenders/1)
+  end
+
+  defp ancestors do
+    Process.get(:"$ancestors", [])
+    |> Enum.map(fn
+      pid when is_pid(pid) -> pid
+      name -> Process.whereis(name)
+    end)
+    |> Enum.filter(&is_pid/1)
+  end
+
+  defp lenders(pid) do
+    if :ets.whereis(@lent) == :undefined,
+      do: [],
+      else: for({_, owner} <- :ets.lookup(@lent, pid), do: owner)
+  end
+
+  defp scoped_in(pid, key) when pid == self(),
+    do: fetch(Process.get(@scoped), key)
+
+  defp scoped_in(pid, key) do
+    case Process.info(pid, {:dictionary, @scoped}) do
+      {_, map} -> fetch(map, key)
+      _ended -> nil
+    end
+  end
+
+  defp fetch(map, key) when is_map(map) do
+    case Map.fetch(map, key) do
+      {:ok, value} -> {:ok, value}
+      :error -> nil
+    end
+  end
+
+  defp fetch(_none, _key), do: nil
+
+  # One unlinked holder per node owns the lent table and drops an owner's
+  # rows when the owner ends. Whoever registers first is the holder.
+  defp holder do
+    case Process.whereis(@lent) do
+      nil ->
+        caller = self()
+        ref = make_ref()
+
+        spawn(fn ->
+          registered =
+            try do
+              Process.register(self(), @lent)
+            rescue
+              ArgumentError -> false
+            end
+
+          send(caller, ref)
+
+          if registered do
+            :ets.new(@lent, [:named_table, :public, :bag, read_concurrency: true])
+            hold()
+          end
+        end)
+
+        receive do: (^ref -> holder())
+
+      pid ->
+        pid
+    end
+  end
+
+  defp hold do
+    receive do
+      {from, ref, {:lend, pid, owner}} ->
+        Process.monitor(owner)
+        :ets.insert(@lent, {pid, owner})
+        send(from, {ref, :ok})
+
+      {from, ref, {:rows, owner}} ->
+        send(from, {ref, :ets.match_object(@lent, {:_, owner})})
+
+      {:DOWN, _, :process, owner, _} ->
+        :ets.match_delete(@lent, {:_, owner})
+    end
+
+    hold()
+  end
+
+  defp ask(holder, message) do
+    ref = Process.monitor(holder)
+
+    send(holder, {self(), ref, message})
+
+    receive do
+      {^ref, reply} ->
+        Process.demonitor(ref, [:flush])
+        reply
+
+      {:DOWN, ^ref, :process, _, reason} ->
+        exit({:gatehouse_lent_holder_down, reason})
+    end
+  end
 
   @doc false
   @spec put_override(atom(), term()) :: :ok
