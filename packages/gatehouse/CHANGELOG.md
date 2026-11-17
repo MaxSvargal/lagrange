@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A step result carries `owner`, `agent` or `person`, and each `mix gatehouse.run --json` line prints it; a step fix `{:person, command}` makes its red a person's, printed as "a person runs `command`". A step the memory hold turns red is owned by a person with the fix `mix gatehouse.memory --write`, and `--json` prints its line again after the hold (`gates/FR-035`).
+
 - `account_name_literal` reads the account names it refuses from `shell: [account_names: [...]]` in `.gatehouse.exs`; with none set it refuses nothing.
 
 - A gate run that held a gate slot and ends with exit 0 or 1 appends its
