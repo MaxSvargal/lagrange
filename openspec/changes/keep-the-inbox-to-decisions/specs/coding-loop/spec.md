@@ -173,7 +173,7 @@ waiting; the entry SHALL stay while a run of another of its tasks waits.
 - **WHEN** the oldest run of the group is answered "split"
 - **THEN** that run is answered, the other two have the ask `withdrawn: answered through <its id>` and one `skipped` event each, the group has no entry, and the other change's run still waits
 
-#### Scenario: other tasks share the entry and keep their answers {#coding-loop/FR-313/S3}
+#### Scenario: other tasks stay apart {#coding-loop/FR-313/S3}
 - **GIVEN** two waiting runs of change C with the same ask shape, one for task 1.1 and one for task 1.2
 - **WHEN** `Inbox.entries/2` runs, then the run of task 1.1 is answered and `Inbox.entries/2` runs again
 - **THEN** the first call returns one entry naming tasks 1.1 and 1.2 with their run ids, and the second returns one entry naming only 1.2, whose run still waits
