@@ -14,7 +14,10 @@
 
 ## 3. Compile directories side by side (`testing/FR-1330`)
 
-- [ ] 3.1 Write `testing/FR-1330/S1` to `S5` first in `packages/gatehouse/test/gatehouse/lanes_parallel_compile_test.exs` with compile stubs that sleep and log start and end times; S1, S3 and S4 red on the base. Then make `compile_lane_dirs/3` group directories by build path, run groups through `Task.async_stream` capped by `GATEHOUSE_COMPILE_JOBS` (default 4) with `timeout: :infinity`, and report every failure in table order (design D5, D6). Verify S1 to S5 and `lanes_one_compile_test.exs`. Oracle: a grouping by directory instead of build path lets the two directories of S2 compile at once and fails S2. {tokens: 40000}
+- [x] 3.1 Write `testing/FR-1330/S1` to `S5` first in `packages/gatehouse/test/gatehouse/lanes_parallel_compile_test.exs` with compile stubs that sleep and log start and end times; S1, S3 and S4 red on the base. Then make `compile_lane_dirs/3` group directories by build path, run groups through `Task.async_stream` capped by `GATEHOUSE_COMPILE_JOBS` (default 4) with `timeout: :infinity`, and report every failure in table order (design D5, D6). Verify S1 to S5 and `lanes_one_compile_test.exs`. Oracle: a grouping by directory instead of build path lets the two directories of S2 compile at once and fails S2. {tokens: 40000}
+  - Verified: `mix test test/gatehouse/lanes_parallel_compile_test.exs` passes S1 to S5; `lanes_one_compile_test.exs` still passes.
+  - Fault-injection: the concurrency cap forced to 1; and, separately, the grouping by build path replaced by a grouping by directory.
+  - Caught-by: `testing/FR-1330/S1` and `S3` (2 of 5 fail at a cap of 1), `testing/FR-1330/S2` (1 of 5 fails when grouped by directory) in `lanes_parallel_compile_test.exs`.
 
 ## 4. Measure
 

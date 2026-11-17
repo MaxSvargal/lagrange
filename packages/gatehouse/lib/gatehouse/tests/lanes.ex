@@ -1620,15 +1620,33 @@ defmodule Gatehouse.Tests.Lanes do
   @build_vars ~w(MIX_ENV MIX_TARGET MIX_BUILD_PATH MIX_BUILD_ROOT MIX_DEPS_PATH)
 
   # testing/FR-1229 (design D3 and D4): one `mix compile` in the test env per
-  # lane directory and build, one at a time, before any lane starts, so a
-  # lane run with `--no-deps-check` never writes the consolidated protocols its
-  # neighbours read. A directory that fails starts no lane at all.
-  defp compile_lane_dirs(lanes, root, table) do
+  # lane directory and build before any lane starts, so a lane run with
+  # `--no-deps-check` never writes the consolidated protocols its neighbours
+  # read. A directory that fails starts no lane at all.
+  # testing/FR-1330: directories with their own build path compile side by
+  # side, up to `jobs`; those that share one build path compile in turn.
+  @doc false
+  def compile_lane_dirs(lanes, root, table, jobs \\ compile_jobs()) do
     failures =
       lanes
       |> Enum.filter(fn {_name, _dir, args, _env} -> is_list(args) end)
       |> Enum.uniq_by(fn {_name, dir, _args, env} -> {Path.expand(dir, root), build_env(env)} end)
-      |> Enum.flat_map(fn {_name, dir, _args, env} -> compile_lane_dir(dir, root, table, env) end)
+      |> Enum.with_index()
+      |> Enum.group_by(fn {{_name, dir, _args, env}, _index} -> build_path(dir, root, env) end)
+      |> Map.values()
+      |> Task.async_stream(
+        fn group ->
+          Enum.flat_map(group, fn {{_name, dir, _args, env}, index} ->
+            for failure <- compile_lane_dir(dir, root, table, env), do: {index, failure}
+          end)
+        end,
+        max_concurrency: jobs,
+        ordered: false,
+        timeout: :infinity
+      )
+      |> Enum.flat_map(fn {:ok, found} -> found end)
+      |> Enum.sort_by(&elem(&1, 0))
+      |> Enum.map(&elem(&1, 1))
 
     if failures != [] do
       Mix.raise(
@@ -1665,6 +1683,31 @@ defmodule Gatehouse.Tests.Lanes do
 
   defp build_env(env),
     do: env |> Enum.filter(fn {key, _} -> key in @build_vars end) |> Enum.sort()
+
+  # The directory a compile of this lane writes its build to: lanes whose
+  # directories share it must not compile at once.
+  defp build_path(dir, root, env) do
+    from = Path.expand(dir, root)
+
+    case List.keyfind(env, "MIX_BUILD_PATH", 0) do
+      {_, path} when is_binary(path) ->
+        Path.expand(path, from)
+
+      _ ->
+        base =
+          with {_, base} when is_binary(base) <- List.keyfind(env, "MIX_BUILD_ROOT", 0), do: base
+
+        Path.expand(Path.join(base || "_build", "test"), from)
+    end
+  end
+
+  # testing/FR-1330: `GATEHOUSE_COMPILE_JOBS` compiles at once, 4 when unset.
+  defp compile_jobs do
+    case Integer.parse(System.get_env("GATEHOUSE_COMPILE_JOBS", "")) do
+      {jobs, ""} when jobs > 0 -> jobs
+      _ -> 4
+    end
+  end
 
   defp shown_dir(""), do: "the root"
   defp shown_dir(app_dir), do: app_dir
