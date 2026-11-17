@@ -34,6 +34,7 @@ defmodule Gatehouse.HeavyCancelTest do
       refute_started(1_500)
     end
 
+    @tag scenario: ["deployment/FR-393/S6", "testing/FR-1324/S4"]
     test "an ended or lost ticket is refused with exit 2 and left unchanged", %{tmp_dir: dir} do
       context = queue(dir)
       holder_id = enqueue(context, "H")

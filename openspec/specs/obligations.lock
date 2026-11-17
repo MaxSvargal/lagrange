@@ -1578,6 +1578,10 @@ engine/FR-605	a8d2a111d2c5
 engine/FR-606	c1f8d5a49d14
 	engine/FR-606/S1	58fdd2c1d341
 	engine/FR-606/S2	e38c54b7a659
+gates/FR-026	b295d34c5587
+	gates/FR-026/S1	377fa0d5e036
+	gates/FR-026/S2	cf12b2bbe849
+	gates/FR-026/S3	31f5cdb0a98c
 hosting/FR-007	5565cdc339e4
 	hosting/FR-007/S1	df2608514856
 	hosting/FR-007/S2	6e404ca3c170
@@ -3104,6 +3108,47 @@ testing/FR-1277	d6697377a82b
 testing/FR-1307	67ae11eed540
 	testing/FR-1307/S1	d9e986b106a6
 	testing/FR-1307/S2	e2b4cd3fd69a
+testing/FR-1324	1ea9479bf676
+	testing/FR-1324/S1	ecc8badf7dcc
+	testing/FR-1324/S2	baf53f792770
+	testing/FR-1324/S3	281c4b3f7f62
+	testing/FR-1324/S4	4905911d8eea
+	testing/FR-1324/S5	f476ac23e496
+testing/FR-1325	80fcd0fbe86a
+	testing/FR-1325/S1	ec486dda6a25
+	testing/FR-1325/S2	0362cf852505
+	testing/FR-1325/S3	9b1ccc9c1e31
+	testing/FR-1325/S4	63dfe47d7b0d
+	testing/FR-1325/S5	d3ffbb1e30f7
+testing/FR-1326	9748cdb6cf55
+	testing/FR-1326/S1	62e170980c49
+	testing/FR-1326/S2	e53aab10541a
+	testing/FR-1326/S3	b4e5dbf2d0f8
+	testing/FR-1326/S4	6420e90a781d
+	testing/FR-1326/S5	c711e2185477
+testing/FR-1327	1fae03624f45
+	testing/FR-1327/S1	05afd7dc3ffd
+	testing/FR-1327/S2	cf708cc17a47
+	testing/FR-1327/S3	c2a996f11b84
+	testing/FR-1327/S4	d601c2150b4f
+	testing/FR-1327/S5	dc89b5be7b35
+testing/FR-1339	6ef6c6a75086
+	testing/FR-1339/S1	9781a4672713
+	testing/FR-1339/S2	a273ae3ad6cd
+	testing/FR-1339/S3	74f373365799
+testing/FR-1340	668908c5e5d2
+	testing/FR-1340/S1	add44a3d9450
+	testing/FR-1340/S2	cee15dd5f4ea
+	testing/FR-1340/S3	0d9dcb7ef744
+testing/FR-1341	4583f54f513e
+	testing/FR-1341/S1	186fee5e73ec
+	testing/FR-1341/S2	a124e4f64f71
+	testing/FR-1341/S3	e376392af227
+testing/FR-1342	485e5f64b1ba
+	testing/FR-1342/S1	376c40ad0fbe
+	testing/FR-1342/S2	31662bd6a3c8
+	testing/FR-1342/S3	c7720ff5fadd
+	testing/FR-1342/S4	bb40e5bedc1b
 testing/FR-291	e56d94bfc079
 	testing/FR-291/S1	f744fbdb0b2f
 	testing/FR-291/S2	16c1222cf6a4
@@ -3778,6 +3823,12 @@ verification/FR-1300	e7aebe02c2d3
 	verification/FR-1300/S3	9830eb6b14e0
 	verification/FR-1300/S4	503be400439c
 	verification/FR-1300/S5	68852279bc74
+verification/FR-1302	a291012160b3
+	verification/FR-1302/S1	78c8297fa9e9
+	verification/FR-1302/S2	cfe3793b2f49
+	verification/FR-1302/S3	fa30efff7d7f
+	verification/FR-1302/S4	077faa8a32d4
+	verification/FR-1302/S5	f3a90a701e2d
 verification/FR-901	926374c63367
 	verification/FR-901/S1	a97fe1289e31
 verification/FR-902	215b3da5db0a
