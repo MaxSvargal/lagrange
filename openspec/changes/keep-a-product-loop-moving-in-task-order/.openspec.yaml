@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-18
-status: draft
+status: approved
 level: process
 depends_on: [run-a-task-after-the-tasks-it-builds-on, start-loop-worktrees-from-a-warm-build]
 blast_radius: coupled
