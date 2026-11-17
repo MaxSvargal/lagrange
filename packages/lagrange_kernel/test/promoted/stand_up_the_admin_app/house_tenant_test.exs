@@ -13,8 +13,7 @@ defmodule Lagrange.Promoted.StandUpTheAdminApp.HouseTenantTest do
   wrong tenant. The run is also metered here, through the production seam,
   with the attribution a run carries.
   """
-  # Sync: app_env -- flips the node-global operator password flag.
-  use Lagrange.Platform.DataCase, async: false
+  use Lagrange.Platform.DataCase, async: true
 
   require Ash.Query
 

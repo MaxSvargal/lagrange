@@ -6,8 +6,7 @@ defmodule Lagrange.Promoted.SignInWithPasskeys.OperatorPasskeyThrottleTest do
   lock exactly as password attempts do, through `Operator.sign_in_with_passkey`
   and the password strategy side by side.
   """
-  # Sync: app_env -- flips the node-global operator password flag.
-  use Lagrange.Platform.DataCase, async: false
+  use Lagrange.Platform.DataCase, async: true
 
   @moduletag app: :axonn
 

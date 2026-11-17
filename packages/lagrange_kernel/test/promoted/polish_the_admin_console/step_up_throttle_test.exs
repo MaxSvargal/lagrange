@@ -10,8 +10,7 @@ defmodule Lagrange.Promoted.PolishTheAdminConsole.StepUpThrottleTest do
   for this secret now. Operators come from the promoted
   `stand-up-the-admin-app` fixtures, made as a deployment makes them.
   """
-  # Sync: app_env -- the operator password flag is global.
-  use Lagrange.Platform.DataCase, async: false
+  use Lagrange.Platform.DataCase, async: true
 
   alias Lagrange.Platform.TestSupport.AdminOperators, as: Operators
 
