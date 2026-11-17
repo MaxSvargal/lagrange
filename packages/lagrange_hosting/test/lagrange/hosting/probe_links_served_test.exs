@@ -59,6 +59,17 @@ defmodule Lagrange.Hosting.ProbeLinksServedTest do
     assert said =~ "/assets/app.css"
   end
 
+  @tag scenario: "sandbox/FR-319/S1"
+  test "a page and a link with letters outside ASCII are asked percent-encoded" do
+    address =
+      stub(%{
+        "/%C3%A9" => {200, ~s(<script src="/assets/%C3%B1.js"></script>)},
+        "/assets/%C3%B1.js" => {200, "1"}
+      })
+
+    assert :ok = Probe.links_served(address, "/é")
+  end
+
   defp stub(routes) do
     {:ok, listen} = :gen_tcp.listen(0, [:binary, active: false, ip: {127, 0, 0, 1}, backlog: 64])
     {:ok, port} = :inet.port(listen)
