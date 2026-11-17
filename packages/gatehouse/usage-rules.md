@@ -62,9 +62,16 @@
   a second one waits and prints who holds it. Wrap another heavy command in
   `mix gatehouse.heavy -- COMMAND`; a test that builds images or starts
   containers takes `Gatehouse.HeavyRun.turn/2`.
+- Stop your own heavy run with `mix gatehouse.heavy cancel ID`, the id
+  `enqueue` printed, queued or running (`testing/FR-1354`); never `pkill` or
+  `killall` a run by name, which ends other sessions' runs too.
 - Holding the machine's turn, a run reads the Docker VM's free disk
   (`Gatehouse.HeavyRun.DockerDisk.free_bytes/0`) and refuses below
   `heavy_run: [docker_free_floor:]`, 3 GB by default; `0` turns it off.
+- The queue stops a run that printed nothing and used no CPU for
+  `heavy_run: [hang_minutes:]`, 30 by default, read when it is enqueued; it
+  ends 124 and leaves a `heavy_end` event (`testing/FR-1356`). `0` turns the
+  check off.
 - Every child VM of a gate or lane runs on its seat's share of the cores
   (`testing/FR-1284`): `+S N:N` in `ERL_AFLAGS`, N the online schedulers
   over `GATEHOUSE_SEATS`, over the lane's units, at least 2.

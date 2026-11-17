@@ -6,8 +6,11 @@ defmodule Gatehouse.Tests.ReachReplayTest do
   The time limit of each run: a fault that hangs only selected test files is
   no miss once its unselected ones pass alone; one that hangs an unselected
   test file fails the replay.
+  `testing/FR-1357/S1` -- a replay refuses a tree with an uncommitted change, naming the path.
+  `testing/FR-1357/S2` -- a replay killed with SIGKILL while its fault is on disk leaves the committed tree.
   """
   # protects: testing/FR-1298
+  # protects: testing/FR-1357
   # guards: Mix.Tasks.Gatehouse.Reach.Replay
   # Sync: the root is an override every reader shares.
   use ExUnit.Case, async: false
@@ -324,5 +327,122 @@ defmodule Gatehouse.Tests.ReachReplayTest do
                      ]}
 
     assert unchanged?(root, before)
+  end
+
+  @select """
+    test "f", do: assert(Fx.A.f() == :ok)
+  """
+
+  @tag scenario: "testing/FR-1357/S1"
+  test "a replay refuses a tree with an uncommitted change", %{tmp_dir: root} do
+    project!(root, %{
+      "test/fx/a_test.exs" => test_file("A", @select),
+      "test/fx/c_test.exs" => test_file("C", ~s|  test "g", do: assert(Fx.A.g(:y) == :ok)|)
+    })
+
+    edited = String.replace(@a, "def f, do: Fx.B.h()", "def f, do: Fx.B.h() # a person's edit")
+    File.write!(Path.join(root, "lib/fx/a.ex"), edited)
+    test = self()
+
+    Config.put_override(:mix_test, fn _root, _app, _tests, _env, _timeout ->
+      send(test, :ran)
+      {:exit, 0, ""}
+    end)
+
+    on_exit(fn -> Config.delete_override(:mix_test) end)
+
+    assert_raise Mix.Error, ~r/lib\/fx\/a\.ex/, fn ->
+      Replay.run(["--count", "1", "--seed", "1"])
+    end
+
+    refute_received :ran
+    assert File.read!(Path.join(root, "lib/fx/a.ex")) == edited
+  end
+
+  # The replay in an `elixir` process of its own, its `mix test` child a
+  # stand-in that passes the run without a fault and, once a fault is on
+  # disk, says so and waits forever.
+  defp child(root) do
+    """
+    Gatehouse.Config.put_override(:root, #{inspect(root)})
+
+    Gatehouse.Config.put_override(:mix_test, fn root, _app, _tests, _env, _timeout ->
+      faulted =
+        root
+        |> Path.join("lib/**/*.ex")
+        |> Path.wildcard()
+        |> Enum.any?(&(File.read!(&1) =~ "gatehouse.reach.replay: injected fault"))
+
+      if faulted do
+        IO.puts("faulted")
+        Process.sleep(:infinity)
+      end
+
+      {:exit, 0, ""}
+    end)
+
+    Gatehouse.Tests.ReachReplay.run(#{inspect(root)}, 1, 1)
+    """
+  end
+
+  @tag scenario: "testing/FR-1357/S2"
+  test "a replay killed with SIGKILL under its fault leaves the committed tree", %{
+    tmp_dir: root
+  } do
+    before =
+      project!(root, %{
+        "test/fx/a_test.exs" => test_file("A", @select),
+        "test/fx/c_test.exs" => test_file("C", ~s|  test "g", do: assert(Fx.A.g(:y) == :ok)|)
+      })
+
+    script = Path.join(System.tmp_dir!(), "replay-#{System.unique_integer([:positive])}.exs")
+    File.write!(script, child(root))
+    on_exit(fn -> File.rm(script) end)
+    paths = Enum.flat_map(:code.get_path(), &["-pa", to_string(&1)])
+
+    port =
+      Port.open(
+        {:spawn_executable, System.find_executable("elixir")},
+        [:binary, :exit_status, :stderr_to_stdout, args: paths ++ [script]]
+      )
+
+    {:os_pid, pid} = Port.info(port, :os_pid)
+    assert heard(port, "faulted") =~ "faulted"
+    refute unchanged?(root, before)
+
+    {_, 0} = System.cmd("kill", ["-KILL", to_string(pid)])
+    assert_receive {^port, {:exit_status, 137}}, 30_000
+
+    assert restored?(root, before, 200)
+    assert {"", 0} = System.cmd("git", ["status", "--porcelain"], cd: root)
+  end
+
+  defp heard(port, word, seen \\ "") do
+    receive do
+      {^port, {:data, data}} ->
+        seen = seen <> data
+        if seen =~ word, do: seen, else: heard(port, word, seen)
+
+      {^port, {:exit_status, status}} ->
+        flunk("the replay exited #{status} before its fault: #{seen}")
+    after
+      120_000 -> flunk("the replay wrote no fault in 120 s: #{seen}")
+    end
+  end
+
+  # The guard writes the file back once it reads end of file; up to `tries`
+  # looks, 50 ms apart.
+  defp restored?(root, before, tries) do
+    cond do
+      unchanged?(root, before) ->
+        true
+
+      tries == 0 ->
+        false
+
+      true ->
+        Process.sleep(50)
+        restored?(root, before, tries - 1)
+    end
   end
 end

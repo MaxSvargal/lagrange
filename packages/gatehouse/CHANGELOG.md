@@ -7,6 +7,30 @@
 - `source_rules: [integrity: [code: globs]]` names the implementation files
   of the rewrite check (`verification/FR-1303`); the finding names the globs it
   read. Without the key the rule is unchanged.
+- `mix gatehouse.reach.replay` refuses a tree with a changed or untracked
+  file and names each path, and each fault it writes has a `/bin/sh` guard
+  that writes the original back when the replay's process ends in any way,
+  `SIGKILL` included, if the file still holds the fault (`testing/FR-1357`,
+  `Gatehouse.Tests.ReachReplay.run/4`).
+- The heavy-run queue stops a running run that printed nothing and used no
+  CPU, with every process it started, for `heavy_run: [hang_minutes:]`
+  minutes, 30 by default and read at enqueue; it ends 124 as `hung` and
+  appends a `heavy_end` event, as each stop and signal does (`testing/FR-1356`,
+  `Gatehouse.HeavyRun.Queue.Watch`). `0` turns the check off.
+- `mix gatehouse.heavy cancel ID` stops a running queue run too: the run's
+  runner reads the request in its ticket within a second and stops the run
+  as a timeout does, TERM to its command and every process it started and
+  KILL 10 seconds on; the run ends 130, and its log and `wait` name the
+  cancelling process's pid, command line and directory, and the note. The
+  cancel returns once the run ended (`testing/FR-1354`,
+  `Gatehouse.HeavyRun.Queue.cancel/2`).
+- A queued heavy run's command runs under a guard, `priv/heavy_guard.pl`, whose
+  command line holds the command's words. A run that gets TERM, INT, HUP or
+  QUIT ends with 128 plus the signal even when its command exits 0, and its
+  log and `wait` name the sender's pid, command line and directory; a command
+  that printed the BEAM's `SIGTERM received` notice and exited 0 ends 143
+  (`testing/FR-1355`, `Gatehouse.HeavyRun.Queue.Runner.execute/3`). Without
+  `perl` the command runs as before.
 - A gate run that held a gate slot and ends with exit 0 or 1 appends its
   gate, wall seconds and the peak resident memory of its process tree to
   `gate-peaks` beside the slot records (`testing/FR-1310`,

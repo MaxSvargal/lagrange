@@ -20,13 +20,18 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
   but `main` whose sha is an ancestor of `S` in the repository `DIR`. `wait`
   exits with the run's status after its log's last 40 lines: 75 for a lost
   run, 130 for a superseded one, 124 at the deadline. `cancel` ends a queued
-  run, or stops a running one with every process under it and frees its seat,
-  with exit 130 and the note in its log, and refuses, exit 2, an ended or
-  lost run (`deployment/FR-393`, `testing/FR-1324`). An enqueuer on other pins than
-  `mise.toml` is refused with exit 75 and takes no ticket, and a run starts
-  under `mise exec --` where `mise` is on the PATH (`testing/FR-1353`). `boot` is a host's start
-  pass. `--supersede` first cancels each queued or running run of the same command in the same
-  worktree or on the same branch but `main` (`testing/FR-1325`). A bare command is `enqueue` then `wait`; inside a heavy run it runs.
+  run with exit 130 and the note in its log (`deployment/FR-393`), stops a
+  running one, its command and every process it started, frees its seat and
+  returns once it ended with exit 130, its log naming the cancel and the note
+  (`testing/FR-1324`, `testing/FR-1354`); it refuses, exit 2, an ended or
+  lost run. Stop your own run this way, by the id `enqueue` printed, never
+  with `pkill` or `killall` by name, which ends other sessions' runs too. An
+  enqueuer on other pins than `mise.toml` is refused with exit 75 and takes no
+  ticket, and a run starts under `mise exec --` where `mise` is on the PATH
+  (`testing/FR-1353`). `boot` is a host's start pass. `--supersede` first
+  cancels each queued or running run of the same command in the same worktree
+  or on the same branch but `main` (`testing/FR-1325`). A bare command is
+  `enqueue` then `wait`; inside a heavy run it runs.
 
   `seat` prints this seat's report (`testing/FR-1346`) and takes nothing;
   `--install` writes the `launchd` agent that runs `pull` every 120 s.

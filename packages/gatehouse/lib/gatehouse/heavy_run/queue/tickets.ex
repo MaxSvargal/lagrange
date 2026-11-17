@@ -42,11 +42,12 @@ defmodule Gatehouse.HeavyRun.Queue.Tickets do
     File.rename!(temporary, path)
   end
 
-  @doc "Removes ticket `id` and its log."
+  @doc "Removes ticket `id`, its log and its guard's signal record."
   @spec remove(Path.t(), String.t()) :: :ok
   def remove(queue, id) do
     File.rm(path(queue, id))
     File.rm(log_path(queue, id))
+    File.rm(signal_path(queue, id))
     :ok
   end
 
@@ -57,6 +58,10 @@ defmodule Gatehouse.HeavyRun.Queue.Tickets do
   @doc "The path of run `id`'s log."
   @spec log_path(Path.t(), String.t()) :: Path.t()
   def log_path(queue, id), do: Path.join(queue, "#{id}.log")
+
+  @doc "The path where run `id`'s guard records each signal it got and its sender."
+  @spec signal_path(Path.t(), String.t()) :: Path.t()
+  def signal_path(queue, id), do: Path.join(queue, "#{id}.signal")
 
   @doc "The first seat port a queue directory belongs to."
   @spec port_of(Path.t()) :: pos_integer()
