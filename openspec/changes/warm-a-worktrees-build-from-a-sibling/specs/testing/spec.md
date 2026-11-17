@@ -44,9 +44,9 @@ it SHALL copy nothing.
 no file content read, each link under `_build/*/lib/*/` and the `priv/`
 of each native dependency (one whose sources hold `c_src`, a `Makefile` or
 a `priv/native` directory), and exit 1 naming each dependency and its fix
-when a link's target is missing or a native dependency holds no shared
-object (`.so`, `.dylib` or `.dll`) in `deps/<dep>/priv` or the `_build`
-side. `Ops.Starter.check/2` SHALL run the same check before it generates the
+when a `_build/*/lib/*/` link whose target is under a `deps/` directory is
+missing, or a native dependency has a `priv/` that holds no file at all, in
+`deps/<dep>` and in each build's `priv/`. `Ops.Starter.check/2` SHALL run the same check before it generates the
 starter and raise with its findings, so the failure does not wait for the
 starter's compile.
 

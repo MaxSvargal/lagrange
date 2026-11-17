@@ -1,6 +1,6 @@
 # SCR-001: the check's two rules read a real warm tree as broken
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; narrow `testing/FR-1327` to a link into `deps/` and to a native dependency whose `priv/` holds no file.
 
@@ -31,3 +31,28 @@ Spec
 > exit 1 naming each dependency and its fix when a `_build/*/lib/*/` link whose target is under a `deps/` directory is missing, or a native dependency has a `priv/` that holds no file at all, in `deps/<dep>` and in each build's `priv/`.
 
 The implementation (task 1.1) does this; S2 and S3 hold as written, since S3's `priv/` is empty and S2's link goes into `deps/`. A native dependency whose `priv/` is absent and was never built is named by the warm command's compile step, not by the check.
+
+## Behavior change?
+
+**NO**
+
+The implementation of task 1.1 already does what the replacement says; `testing/FR-1327/S1` to `S5` hold as written.
+
+## Blast radius
+
+contained
+Capabilities affected: testing
+
+## Downstream regeneration required
+
+- [x] contract.yaml (no change: the ids and tests of `testing/FR-1327/S1` to `S5` stand)
+- [x] specs/testing/spec.md (the replacement text in `testing/FR-1327`)
+- [x] design.md (D1 states the two rules)
+- [x] tasks.md (no change: 1.1 already implements the replacement)
+- [x] tests for `testing/FR-1327/S1` to `S5` (unchanged)
+
+## Decision
+
+By: person (owner)
+Date: 2026-11-17
+Rationale: accepted as recommended; on this repository's warm tree the wider text named ten dependencies of a tree that compiles and passes, so only the narrowed rules let the check run first in a gate.

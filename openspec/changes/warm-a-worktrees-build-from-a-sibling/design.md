@@ -12,10 +12,13 @@ lives in `deps/<dep>/priv` and `_build/<env>/lib/<dep>/priv` links there.
 
 For each `_build/*/lib/<dep>` read each entry that is a symlink with
 `File.lstat`/`File.read_link` and stat its target. A target that is
-missing is a finding. For each dep under `deps/` whose directory holds
-`c_src` or `Makefile`, the dependency is native: a finding unless
-`deps/<dep>/priv` holds a file ending `.so`, `.dylib` or `.dll`, or the
-`_build` side does. A finding is `{dep, kind, fix}` where the fix is
+missing is a finding only when it points under a `deps/` directory (a path
+dependency's link may dangle on purpose). For each dep under `deps/` whose
+directory holds `c_src`, `Makefile` or `priv/native`, the dependency is
+native: a finding when `deps/<dep>/priv` exists and holds no file at all, or
+the `_build` side's `priv/` is a real directory holding no file. A native
+dependency whose `priv/` was never built is left to the warm command's
+compile step (SCR-001). A finding is `{dep, kind, fix}` where the fix is
 `mix deps.compile <dep> --force` for a native dependency and the warm
 command for a link. The check starts no `mix` and reads no file content.
 
