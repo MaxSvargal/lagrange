@@ -1,0 +1,66 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1346/S1
+    test: test/gatehouse/heavy_seat_test.exs
+    app: gatehouse
+  - id: testing/FR-1346/S2
+    test: test/gatehouse/heavy_seat_test.exs
+    app: gatehouse
+  - id: testing/FR-1346/S3
+    test: test/gatehouse/heavy_seat_test.exs
+    app: gatehouse
+  - id: testing/FR-1347/S1
+    test: test/gatehouse/heavy_route_test.exs
+    app: gatehouse
+  - id: testing/FR-1347/S2
+    test: test/gatehouse/heavy_route_test.exs
+    app: gatehouse
+  - id: testing/FR-1347/S3
+    test: test/gatehouse/heavy_route_test.exs
+    app: gatehouse
+  - id: testing/FR-1347/S4
+    test: test/gatehouse/heavy_route_test.exs
+    app: gatehouse
+  - id: testing/FR-1349/S1
+    test: test/gatehouse/gates_overload_test.exs
+    app: gatehouse
+  - id: testing/FR-1349/S2
+    test: test/gatehouse/gates_overload_test.exs
+    app: gatehouse
+  - id: testing/FR-1349/S3
+    test: test/gatehouse/gates_overload_test.exs
+    app: gatehouse
+  - id: testing/FR-1350/S1
+    test: test/gatehouse/heavy_pull_test.exs
+    app: gatehouse
+  - id: testing/FR-1350/S2
+    test: test/gatehouse/heavy_pull_test.exs
+    app: gatehouse
+  - id: testing/FR-1350/S3
+    test: test/gatehouse/heavy_pull_test.exs
+    app: gatehouse
+  - id: testing/FR-1348/S1
+    test: test/gatehouse/heavy_seat_test.exs
+    app: gatehouse
+  - id: testing/FR-1348/S2
+    test: test/gatehouse/heavy_seat_test.exs
+    app: gatehouse
+  - id: testing/FR-1348/S3
+    test: test/gatehouse/gate_slot_test.exs
+    app: gatehouse
+  - id: deployment/FR-422/S1
+    test: test/loop_host_lane_gate_test.exs
+    app: lagrange_host
+  - id: deployment/FR-422/S2
+    test: test/loop_host_prepush_queue_test.exs
+    app: lagrange_host
+  - id: deployment/FR-422/S3
+    test: test/gatehouse/heavy_pull_test.exs
+    app: gatehouse
