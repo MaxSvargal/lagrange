@@ -75,7 +75,11 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
     end
   end
 
-  def run(["status"]), do: IO.puts(Queue.status())
+  def run(["status"]) do
+    IO.puts(Queue.status())
+    IO.puts(Gatehouse.Budget.Schedulers.census_line())
+  end
+
   def run(["boot"]), do: Queue.boot()
   def run(["--" | command]), do: run_command(command)
   def run([]), do: Mix.raise(@usage)

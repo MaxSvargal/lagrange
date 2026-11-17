@@ -17,22 +17,53 @@ defmodule Gatehouse.SourceCache do
   @name ~r/\A[^-]+-[0-9a-f]{32}-[0-9a-f]{32}\.etf(\.\d+)?\z/
   @memo {__MODULE__, :memo}
 
-  @doc "`fun.(source)` for `path`, from the cache when `module`'s scan already read this content."
+  @doc """
+  `fun.(source)` for `path`, from the cache when `module`'s scan already read
+  this content. A file the run's git listing gives as tracked and not modified
+  is looked up by its object id before it is read; any other file by the hash
+  of its content (`verification/FR-1308`).
+  """
   def fetch(module, name, path, fun) do
-    {source, hash} = once({:read, path}, &read_hashed/1)
     scan = {module, name, module.module_info(:md5)}
     key = {scan, path}
     table = table()
     load(table, scan)
+    object = object_id(path)
 
-    case :ets.lookup(table, key) do
-      [{^key, ^hash, value}] ->
+    case object && :ets.lookup(table, key) do
+      [{^key, {:object, ^object}, value}] ->
         value
 
       _ ->
-        value = fun.(source)
-        :ets.insert(table, [{key, hash, value}, {{:dirty, scan}, nil, nil}])
-        value
+        {source, hash} = once({:read, path}, &read_hashed/1)
+        tag = if object, do: {:object, object}, else: {:sha256, hash}
+
+        case :ets.lookup(table, key) do
+          [{^key, ^tag, value}] ->
+            value
+
+          _ ->
+            value = fun.(source)
+            :ets.insert(table, [{key, tag, value}, {{:dirty, scan}, nil, nil}])
+            value
+        end
+    end
+  end
+
+  # The object id git's index holds for `path`, when the run listed the
+  # project root's files and git reports the file unmodified.
+  defp object_id(path) do
+    root = Gatehouse.Config.root()
+
+    with memo when memo != nil <- Process.get(@memo),
+         [{_, objects}] <- :ets.lookup(memo, {:objects, root}),
+         true <- String.starts_with?(path, root <> "/") do
+      Map.get(
+        objects,
+        binary_part(path, byte_size(root) + 1, byte_size(path) - byte_size(root) - 1)
+      )
+    else
+      _ -> nil
     end
   end
 
@@ -147,7 +178,7 @@ defmodule Gatehouse.SourceCache do
       File.mkdir_p!(store())
 
       rows =
-        for {{_, file}, _, _} = row <- :ets.match_object(table, {{scan, :_}, :_, :_}),
+        for {{_, file}, {_, _}, _} = row <- :ets.match_object(table, {{scan, :_}, :_, :_}),
             File.exists?(file),
             do: row
 
