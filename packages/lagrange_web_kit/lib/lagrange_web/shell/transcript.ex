@@ -71,12 +71,7 @@ defmodule LagrangeWeb.Shell.Transcript do
         :if={@turn.role_label}
         data-part="transcript-turn-role"
         data-role={@turn.role}
-        data-tone={
-          LagrangeWeb.Shell.Canvas.AgentPresence.tone(
-            @turn[:designer],
-            @lanes
-          )
-        }
+        data-tone={tone(@turn[:designer], @lanes)}
         class={"text-foreground #{Type.at(:annotation)}"}
       >
         {@turn.role_label}
@@ -142,7 +137,7 @@ defmodule LagrangeWeb.Shell.Transcript do
 
   attr(:lanes, :list,
     default: [],
-    doc: "The product's lane names, in order, for each turn's tone (`AgentPresence.tone/2`)."
+    doc: "The product's lane names, in order, each paired with one of the shell's six tones."
   )
 
   attr(:panes, :any,
@@ -1148,6 +1143,11 @@ defmodule LagrangeWeb.Shell.Transcript do
 
   # The sentence, split around the file it names so the name draws as its own
   # element. A sentence naming no file draws as written.
+  @tones ~w(pink cyan orange green yellow turquoise)
+
+  defp tone(name, lanes),
+    do: Enum.find_value(Enum.zip(lanes, @tones), fn {lane, tone} -> lane == name && tone end)
+
   defp sentence_parts(sentence, nil), do: {sentence, nil, ""}
 
   defp sentence_parts(sentence, path) do

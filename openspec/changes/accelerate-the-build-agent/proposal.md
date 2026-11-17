@@ -68,6 +68,10 @@ of a product's production (design.md, Evidence):
 - **The build roles may spawn sub-agents by default (`agents/FR-550`).**
   `Agent` joins the shipped built-in tools of every workspace role and
   the catalog's built-in tools.
+- **BREAKING: Axonn's canvas cursors leave the web kit.**
+  `LagrangeWeb.Shell.Canvas.AgentCursors` and `AgentPresence` move to
+  Axonn as `AxonnWeb.Studio.AgentCursors` and `AgentPresence`; the
+  transcript keeps its lane tone with a private helper.
 - **A warm mix node is designed (design.md, D6),** not built here.
 
 ## Non-Goals
@@ -112,6 +116,8 @@ None.
   `Profiles.Loader`, `Profiles.Defaults`, `Roles.Model.ToolCalls`.
 - `packages/lagrange_gen`: a new `owner_list` generator, its usage rule
   and its `ops/seams.exs` entry.
+- `packages/lagrange_web_kit`: `Shell.Transcript`; removes
+  `Shell.Canvas.AgentCursors` and `Shell.Canvas.AgentPresence`.
 
 ## Consumers
 

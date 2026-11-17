@@ -19,3 +19,7 @@
 ## 4. Warm mix node
 
 - [ ] 4.1 Build the warm mix node of design D6. Not built in this change: D6 records why (no long-lived sandbox process, no test kit for one) and the product-side batching to take first.
+
+## 5. The web kit
+
+- [x] 5.1 Remove `LagrangeWeb.Shell.Canvas.AgentCursors` and `LagrangeWeb.Shell.Canvas.AgentPresence` from `packages/lagrange_web_kit`; Axonn holds them as `AxonnWeb.Studio.AgentCursors` and `AxonnWeb.Studio.AgentPresence`. Give `Shell.Transcript` a private tone helper with the same six tones, paired with `lanes` in order, nil for an unknown name. Verify the transcript-pane, feed, activity and lane-words cases.
