@@ -68,3 +68,6 @@ scenarios:
   - id: deployment/FR-257/S4
     test: test/loop_host_prepush_test.exs
     app: lagrange_host
+  - id: testing/FR-1123/S4
+    test: test/gatehouse/tests/fail_fast_test.exs
+    app: gatehouse

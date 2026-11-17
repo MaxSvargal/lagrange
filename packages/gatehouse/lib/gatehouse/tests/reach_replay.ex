@@ -6,9 +6,11 @@ defmodule Gatehouse.Tests.ReachReplay do
   It draws function nodes at random, with a seed, from the nodes the test
   files reach. For each one it writes a fault that raises at the start of
   every clause of that function, runs the test files the module-level
-  closure selects for the file (a superset), and names each test file that
-  failed and that the node selection did not select. A test file that also
-  fails without a fault is left out. Each file is written back in an `after`,
+  closure selects for the file (a superset), and runs again alone, under the
+  same fault, each test file that failed and that the node selection did not
+  select. One that fails again is a miss; one that passes is named as not
+  repeated, a failure from load. A test file that also fails without a fault
+  is left out. Each file is written back in an `after`,
   so it is restored whatever the run's outcome.
 
   Each `mix test` runs under a time limit, as the mutation runner's does
@@ -41,7 +43,9 @@ defmodule Gatehouse.Tests.ReachReplay do
       timeout, `{count, failed}` of the unselected test files run again,
       with the failed ones or `:timeout`;
     * `misses:` each `{cause, test}` a fault failed that the node selection
-      missed;
+      missed, failing again when run alone under the same fault;
+    * `not_repeated:` each `{cause, test}` the node selection missed that
+      failed once and passed when run again alone under the same fault;
     * `invalid:` each function whose fault did not compile;
     * `timed_out:` each `{cause, tests}` whose unselected test files did not
       finish;
@@ -86,6 +90,7 @@ defmodule Gatehouse.Tests.ReachReplay do
         functions: [],
         runs: [],
         misses: [],
+        not_repeated: [],
         invalid: [],
         timed_out: [],
         timeout: ctx.timeout
@@ -106,8 +111,8 @@ defmodule Gatehouse.Tests.ReachReplay do
 
   defp outcome(acc, ctx, fault, selected, {:ok, failed}) do
     failed = failed -- ctx.broken
-    missed = for test <- failed, not MapSet.member?(selected, test), do: {fault.cause, test}
-    add_run(%{acc | misses: acc.misses ++ missed}, fault, selected, failed, nil)
+    acc = again(acc, ctx, fault, Enum.reject(failed, &MapSet.member?(selected, &1)))
+    add_run(acc, fault, selected, failed, nil)
   end
 
   # Which test files hung is unknown, so the ones a miss could come from
@@ -117,15 +122,9 @@ defmodule Gatehouse.Tests.ReachReplay do
 
     case replay(ctx, fault, open) do
       {:ok, failed} ->
-        missed = Enum.map(failed, &{fault.cause, &1})
-
-        add_run(
-          %{acc | misses: acc.misses ++ missed},
-          fault,
-          selected,
-          :timeout,
-          {length(open), failed}
-        )
+        acc
+        |> again(ctx, fault, failed)
+        |> add_run(fault, selected, :timeout, {length(open), failed})
 
       :timeout ->
         acc = %{acc | timed_out: acc.timed_out ++ [{fault.cause, open}]}
@@ -134,6 +133,20 @@ defmodule Gatehouse.Tests.ReachReplay do
       :invalid ->
         outcome(acc, ctx, fault, selected, :invalid)
     end
+  end
+
+  # Each unselected test file that failed runs again alone under the same
+  # fault: a miss when it fails again, not repeated when it passes (a
+  # failure from load), timed out when the run does not finish.
+  defp again(acc, ctx, fault, unselected) do
+    Enum.reduce(unselected, acc, fn test, acc ->
+      case replay(ctx, fault, [test]) do
+        {:ok, []} -> %{acc | not_repeated: acc.not_repeated ++ [{fault.cause, test}]}
+        {:ok, _failed} -> %{acc | misses: acc.misses ++ [{fault.cause, test}]}
+        :timeout -> %{acc | timed_out: acc.timed_out ++ [{fault.cause, [test]}]}
+        :invalid -> %{acc | misses: acc.misses ++ [{fault.cause, test}]}
+      end
+    end)
   end
 
   defp add_run(acc, fault, selected, failed, open) do

@@ -1897,10 +1897,10 @@ read these values from here.
 
 The base ref this step and `verification/FR-1002` and `FR-1004` compare
 against SHALL be `mix gatehouse.run --base REF` when given, else the
-`base:` setting, else `main`. When the base ref has an upstream (`REF@{upstream}`), the diff SHALL start from the nearer of where HEAD left the ref and where HEAD left the upstream, the one that descends from the other, so commits on either that HEAD already holds are not the work's, whether the local ref is behind its upstream or diverged from it. During a merge, HEAD SHALL count `MERGE_HEAD` as its parent, so the merged base's commits are not the work's before the merge commit either. When the current branch is the base branch,
+`base:` setting, else `main`. When the base ref has an upstream (`REF@{upstream}`), the diff SHALL start from the nearer of where HEAD left the ref and where HEAD left the upstream, the one that descends from the other, so commits on either that HEAD already holds are not the work's, whether the local ref is behind its upstream or diverged from it. When HEAD holds both and neither descends from the other, the diff SHALL start from a merge of the two, so the commits of both are not the work's; a merge that conflicts SHALL leave the diff starting where HEAD left the ref. During a merge, HEAD SHALL count `MERGE_HEAD` as its parent, so the merged base's commits are not the work's before the merge commit either. When the current branch is the base branch,
 or HEAD is detached at the base commit, the read-only, task-ledger and
 test-integrity steps SHALL end `skipped` and say why. A named branch at
-the base commit SHALL be checked.
+the base commit SHALL be checked. The pre-commit hook SHALL refuse a commit whose current branch is the base branch, except a merge commit made by `mix lagrange.land` and a commit by the person actor, and SHALL name a lane or intake branch as the place for the commit.
 
 #### Scenario: the gate config {#verification/FR-1003/S1}
 - **WHEN** an agent's diff changes `.gatehouse.exs`
@@ -1929,6 +1929,21 @@ the base commit SHALL be checked.
 - **GIVEN** a local `main` with a commit its upstream lacks, an upstream with a commit `main` lacks, and a branch cut from the upstream
 - **WHEN** the branch adds one file and a diff check runs against `main`, or against `origin/main` with `--base`
 - **THEN** the check sees only that file
+
+#### Scenario: a branch that merged both sides of a diverged base {#verification/FR-1003/S8}
+- **GIVEN** a local `main` with a commit its upstream lacks, an upstream with a commit `main` lacks, and a branch that merged both
+- **WHEN** the branch adds one file and a diff check runs against `main`
+- **THEN** the check sees only that file, not the commits of either side
+
+#### Scenario: a commit on the local base branch is refused {#verification/FR-1003/S9}
+- **GIVEN** a checkout on `main`, the base branch, and a staged draft change or an approval
+- **WHEN** an agent or orchestrator actor commits
+- **THEN** the pre-commit hook refuses, names `main` as the base branch and names a lane or intake branch as the place for the commit
+
+#### Scenario: a land merge and a person's commit pass {#verification/FR-1003/S10}
+- **GIVEN** a checkout on `main`
+- **WHEN** `mix lagrange.land` makes its merge commit, or the person actor commits
+- **THEN** the hook lets both through
 
 ### Requirement: `verification/FR-1004` — a change's task list keeps its tasks
 
@@ -2125,11 +2140,17 @@ count, zero included. It SHALL change no gate and no ledger.
 The plugin's `PreToolUse` hook on `Bash` SHALL find, for each `git`
 invocation in the command whose subcommand is `commit`, the directory
 that invocation commits in: its `-C` options applied in order, each
-relative to the one before, as git applies them, and the tool input's
-`cwd` when it has none. It SHALL grade each such directory's nearest
-checkout holding a `.gatehouse.exs`, and SHALL pass a commit whose
-directory has none, whatever the session's `cwd` holds. A command
-naming no `git commit` SHALL pass without grading.
+relative to the one before, as git applies them, starting from the
+directory the last `cd DIR` earlier in the command moved to, else from
+the tool input's `cwd`. A `-C` or `cd` path naming `$NAME` or `${NAME}`
+SHALL be expanded from an assignment `NAME=value` (or `export
+NAME=value`) earlier in the command, else from `HOME`. A commit whose
+directory still holds `$`, `$(` or a backquote after that SHALL be
+refused, the refusal naming the unexpanded path and `git -C <absolute
+path> commit` as the form to use. It SHALL grade each other directory's
+nearest checkout holding a `.gatehouse.exs`, and SHALL pass a commit whose
+directory has none, whatever the session's `cwd` holds. A command naming
+no `git commit` SHALL pass without grading.
 
 #### Scenario: a commit into another checkout {#verification/FR-1050/S1}
 - **GIVEN** a session whose `cwd` is a directory with no `.gatehouse.exs`, and a gated fixture checkout W whose gate fails
@@ -2145,6 +2166,21 @@ naming no `git commit` SHALL pass without grading.
 - **GIVEN** a gated fixture checkout at `R/w` whose gate fails
 - **WHEN** the hook receives `git -C R -C w commit -m x`
 - **THEN** it blocks with the gate report of `R/w`
+
+#### Scenario: a cd earlier in the command moves the commit {#verification/FR-1050/S4}
+- **GIVEN** a session whose `cwd` is gated checkout A whose gate fails, and a gated checkout K whose gate passes
+- **WHEN** the hook receives `cd K && git commit -m x`
+- **THEN** it passes, and A's gate did not run
+
+#### Scenario: a variable assigned in the command is expanded {#verification/FR-1050/S5}
+- **GIVEN** the checkouts of S4
+- **WHEN** the hook receives `W=K; git -C "$W" commit -m x`, and then `git -C "${W}" commit -m x` with `W=K` exported earlier in the same command
+- **THEN** both pass, and A's gate did not run
+
+#### Scenario: a path the hook cannot expand is refused {#verification/FR-1050/S6}
+- **GIVEN** a session whose `cwd` is gated checkout A whose gate passes
+- **WHEN** the hook receives `git -C "$UNSET_DIR" commit -m x`, and then `git -C "$(pwd)" commit -m x`
+- **THEN** it blocks both, each refusal naming the unexpanded path and `git -C <absolute path> commit`, and A's gate did not run
 
 ### Requirement: `verification/FR-1051` - the post-edit test runs with its checkout's deps
 
@@ -3001,3 +3037,89 @@ For each change created on or after this requirement's archive date, `mix opensp
 - **GIVEN** a new change whose Why has no citation and whose design has no Evidence section
 - **WHEN** `mix openspec.check` runs
 - **THEN** it fails naming the change
+
+### Requirement: `verification/FR-1290` - the pre-commit hook formats only the formatter's inputs
+
+Of the staged files `verification/FR-1101` names, the `pre-commit` hook
+gatehouse ships SHALL format, check and stage only those the project's
+formatter inputs match: the files `mix format` with no file argument
+would format, by the root `.formatter.exs` and the formatter files its
+`subdirectories` name. It SHALL commit every other staged file byte for
+byte as staged, with no refusal and no line in its output, in a merge
+commit as in any other. When no staged file is an input, it SHALL exit 0
+without starting `mix`. Membership SHALL be decided without loading the
+Mix project, so the check starts no compile.
+
+#### Scenario: a staged file outside the inputs is left unchanged {#verification/FR-1290/S1}
+- **GIVEN** a fixture Mix project with the shipped hooks, a `.formatter.exs` whose inputs are `*.exs` and `lib/**/*.ex`, a `mix` on the PATH that records its calls, and a staged, unformatted `openspec/changes/c/contract/a_test.exs` with no unstaged edits
+- **WHEN** it commits
+- **THEN** the commit is made, the committed `openspec/changes/c/contract/a_test.exs` equals its staged copy byte for byte, the hook's output does not name it, and `mix` was not started
+
+#### Scenario: an input file is still formatted {#verification/FR-1290/S2}
+- **GIVEN** the fixture of S1 whose `.formatter.exs` also names `priv/*/migrations` in `subdirectories`, with a `priv/repo/migrations/.formatter.exs` whose inputs are `*.exs`, and staged, unformatted `lib/a.ex`, `priv/repo/migrations/1_a.exs` and `openspec/changes/c/contract/a_test.exs`, none with unstaged edits
+- **WHEN** it commits
+- **THEN** the committed `lib/a.ex` and `priv/repo/migrations/1_a.exs` pass `mix format --check-formatted`, the committed contract test equals its staged copy byte for byte, and the one recorded `mix format` call names `lib/a.ex` and `priv/repo/migrations/1_a.exs` and no other file
+
+#### Scenario: a merge commit keeps a merged file outside the inputs {#verification/FR-1290/S3}
+- **GIVEN** the fixture of S1 with a branch `side` that adds an unformatted `openspec/changes/c/contract/a_test.exs`, committed without hooks, and one further commit on `main`
+- **WHEN** `git merge --no-ff --no-commit side` runs on `main` and then `git commit` concludes the merge
+- **THEN** the merge commit is made with two parents and its `openspec/changes/c/contract/a_test.exs` equals the copy on `side` byte for byte
+
+#### Scenario: a partly staged file outside the inputs is not refused {#verification/FR-1290/S4}
+- **GIVEN** the fixture of S1 with an unformatted `openspec/changes/c/contract/a_test.exs` staged and a further edit to it left unstaged
+- **WHEN** it commits
+- **THEN** the commit is made with the staged copy byte for byte, the working copy keeps the unstaged edit, and the hook's output names no `mix format` command
+
+### Requirement: `verification/FR-1300` - a checkout names its own kit checkout
+
+A file named `lagrange-path` in a checkout's own git directory (`git
+rev-parse --git-dir`, one per worktree) SHALL name the kit checkout for
+that checkout, as one absolute path on its first line. Each hook of the
+`gatehouse-openspec` plugin that runs `mix` in a checkout SHALL run it
+with `LAGRANGE_PATH` set from that checkout's file when the file names an
+existing directory, else with the `LAGRANGE_PATH` it inherited, and the
+`SessionStart` hook SHALL export the session checkout's value to the
+session. A file naming no existing directory SHALL be ignored, and the
+hook's context SHALL name the file and the path. `mix gatehouse.lane.new
+--kit PATH` SHALL write the new worktree's file with `PATH` made absolute,
+and SHALL refuse, creating nothing, a `PATH` that is not a directory.
+
+#### Scenario: each checkout's gate runs with its own kit {#verification/FR-1300/S1}
+- **GIVEN** a session whose environment sets `LAGRANGE_PATH=/kit/a`, gated fixture worktrees W and V of one repository, W's git directory holding `lagrange-path` with `/kit/b` (an existing directory) and V's holding none, and a `mix` stub that records `LAGRANGE_PATH`
+- **WHEN** the commit hook grades `git -C W commit -m x` and then `git -C V commit -m x`
+- **THEN** the stub recorded `/kit/b` for W and `/kit/a` for V
+
+#### Scenario: the session gets the worktree's kit {#verification/FR-1300/S2}
+- **GIVEN** W of S1 and a `CLAUDE_ENV_FILE`
+- **WHEN** a session opens in W
+- **THEN** the env file exports `LAGRANGE_PATH=/kit/b`, and the preparation steps recorded `/kit/b`
+
+#### Scenario: a stale file is ignored and named {#verification/FR-1300/S3}
+- **GIVEN** W's file naming a directory that does not exist
+- **WHEN** a session opens in W
+- **THEN** the steps run with the inherited `LAGRANGE_PATH`, nothing is exported for it, and the context names the file and the missing path
+
+#### Scenario: a lane is created on a kit checkout {#verification/FR-1300/S4}
+- **WHEN** `mix gatehouse.lane.new x --kit ../kit` runs from a fixture checkout beside an existing `../kit`
+- **THEN** the new worktree's git directory holds `lagrange-path` with the absolute path of `../kit`, its main checkout's git directory holds no such file, and `git status` in the worktree is clean
+
+#### Scenario: a missing kit refuses the lane {#verification/FR-1300/S5}
+- **WHEN** `mix gatehouse.lane.new x --kit /no/such/dir` runs
+- **THEN** it exits non-zero naming `/no/such/dir`, and no branch or directory was created
+
+### Requirement: `verification/FR-1186` - a lane is cut from the base's upstream
+
+`mix gatehouse.lane.new NAME` without `--base` SHALL cut the lane from the
+upstream of the configured base branch (`BASE@{upstream}`) when it has one,
+and from the local base branch only when it has none. The local base branch
+SHALL NOT be the default start of a lane while its upstream exists.
+
+#### Scenario: a local main behind its upstream {#verification/FR-1186/S1}
+- **GIVEN** a local `main` 53 commits behind `origin/main`
+- **WHEN** `mix gatehouse.lane.new one` runs with no `--base`
+- **THEN** the lane's branch starts at `origin/main`
+
+#### Scenario: a base with no upstream {#verification/FR-1186/S2}
+- **GIVEN** a repository whose base branch has no upstream
+- **WHEN** `mix gatehouse.lane.new one` runs with no `--base`
+- **THEN** the lane starts at the local base branch
