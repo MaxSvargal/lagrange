@@ -17,6 +17,7 @@ defmodule Gatehouse.GatesCheapStopTest do
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @gib 1024 * 1024 * 1024
+  @first_ms 5_000
   @cheap ~w(loop.rehearsal text openspec.check)
   @expensive ~w(compile affected boundary.packages)
 
@@ -70,7 +71,9 @@ defmodule Gatehouse.GatesCheapStopTest do
 
   # The conductor: once every step of `first` has started, it releases each
   # step of `order` in turn, after the one before it landed, and logs what
-  # it sees until asked for the log.
+  # it sees until asked for the log. A step of `first` that has not started
+  # in `@first_ms` of quiet after a start holds nothing back, so a gate that holds
+  # a step fails an assertion, not the test timeout.
   defp conductor(first, order) do
     spawn_link(fn -> conduct(%{first: first, order: order, waiting: nil, pids: %{}, log: []}) end)
   end
@@ -92,6 +95,8 @@ defmodule Gatehouse.GatesCheapStopTest do
 
       {:log, from} ->
         send(from, {:log, Enum.reverse(state.log)})
+    after
+      quiet(state) -> conduct(%{state | first: []})
     end
   end
 
@@ -107,10 +112,15 @@ defmodule Gatehouse.GatesCheapStopTest do
 
   defp release(state), do: state
 
-  # A step that tells the conductor it started and gives `outcome` once released.
+  # The quiet after which `first` holds nothing back: counted from a step's
+  # start, so the gate's own setup never counts.
+  defp quiet(%{first: [_ | _], pids: pids}) when pids != %{}, do: @first_ms
+  defp quiet(_state), do: :infinity
+
+  # A step that tells the conductor when it started and gives `outcome` once released.
   defp stub(conductor, name, outcome, opts \\ []) do
     run = fn _argv ->
-      send(conductor, {:started, name, self(), nil})
+      send(conductor, {:started, name, self(), System.monotonic_time(:millisecond)})
 
       receive do
         :go -> outcome
@@ -120,13 +130,17 @@ defmodule Gatehouse.GatesCheapStopTest do
     %Gatehouse.Step{name: name, run: run, fix: nil, after: [], needs: opts[:needs] || []}
   end
 
-  # The run of S1: `loop.rehearsal` fails first, `text` and `openspec.check`
+  # The run of S1: `loop.rehearsal` fails first (`rehearsal:` its outcome), `text` and `openspec.check`
   # pass with findings after it, and `affected` waits for `compile`.
   defp s1(opts \\ []) do
     c = conductor(@cheap ++ ["compile"], Keyword.get(opts, :order, @cheap))
 
     steps = [
-      stub(c, "loop.rehearsal", {:error, "loop.rehearsal finding"}),
+      stub(
+        c,
+        "loop.rehearsal",
+        Keyword.get(opts, :rehearsal, {:error, "loop.rehearsal finding"})
+      ),
       stub(c, "text", {:warned, "text finding"}),
       stub(c, "openspec.check", {:warned, "openspec.check finding"}),
       stub(c, "compile", :ok),
@@ -287,6 +301,47 @@ defmodule Gatehouse.GatesCheapStopTest do
       assert run.rows["affected"] =~ ~r/^ok/
       refute Enum.any?(Map.values(run.rows), &(&1 =~ "cheap red"))
     end
+  end
+
+  # testing/FR-1308/S5: each step's start as the number of steps landed
+  # before it and its milliseconds after the run's first start.
+  defp starts(log) do
+    t0 =
+      Enum.find_value(log, fn
+        {:started, _name, at} -> at
+        _ -> nil
+      end)
+
+    log
+    |> Enum.reduce({0, %{}}, fn
+      {:landed, _name, _status, _at}, {landed, acc} -> {landed + 1, acc}
+      {:started, name, at}, {landed, acc} -> {landed, Map.put(acc, name, {landed, at - t0})}
+    end)
+    |> elem(1)
+  end
+
+  @tag scenario: "testing/FR-1308/S5"
+  test "a green run starts every step outside the cheap stage as it does without the rule" do
+    [on, off] =
+      for env <- [%{}, %{"GATEHOUSE_CHEAP_STOP" => "0"}] do
+        Config.put_override(:cheap_env, env)
+        {c, steps} = s1(order: @cheap ++ ["compile", "affected"], rehearsal: :ok)
+        run = prepush(c, steps)
+        refute run.raised
+        starts(run.log)
+      end
+
+    for name <- ["compile", "affected"] do
+      {landed_on, at_on} = on[name]
+      {landed_off, at_off} = off[name]
+
+      assert landed_on == landed_off,
+             "#{name} started after #{landed_on} landings, not #{landed_off}"
+
+      assert abs(at_on - at_off) < 1_000
+    end
+
+    assert {0, _} = on["compile"]
   end
 
   @tag scenario: "testing/FR-1308/S6"
