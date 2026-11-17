@@ -1,7 +1,7 @@
 defmodule Gatehouse.SourceRules.TestIntegrityPersonTest do
   @moduledoc "A person's test rewrite is the baseline for its file (`verification/FR-1302`)."
   # guards: Gatehouse.SourceRules.TestIntegrity
-  use ExUnit.Case, async: true
+  use ExUnit.Case, async: false
 
   import ExUnit.CaptureIO
   import Gatehouse.GitFixture

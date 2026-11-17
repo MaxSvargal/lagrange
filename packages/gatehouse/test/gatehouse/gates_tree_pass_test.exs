@@ -30,7 +30,19 @@ defmodule Gatehouse.GatesTreePassTest do
     """
 
     paths = Enum.flat_map(:code.get_path(), &["-pa", to_string(&1)])
-    System.cmd("elixir", paths ++ ["-e", script], cd: repo, stderr_to_stdout: true)
+    # A load the test sets (`testing/FR-1348`): 0.5 under any ceiling, so a
+    # red is never an overload red that waits for a calmer seat.
+    loadavg = Path.join(repo, "_build/loadavg")
+    File.mkdir_p!(Path.dirname(loadavg))
+    File.write!(loadavg, "0.5 0.5 0.5\n")
+
+    env = [
+      {"GATEHOUSE_LOADAVG", loadavg},
+      {"GATEHOUSE_SEAT_CPUS", "14"},
+      {"GATEHOUSE_LOAD_PER_CPU", nil}
+    ]
+
+    System.cmd("elixir", paths ++ ["-e", script], cd: repo, env: env, stderr_to_stdout: true)
   end
 
   @tag subject: "Gatehouse.Gates/records-a-green-precommit"

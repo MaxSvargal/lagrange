@@ -22,9 +22,14 @@ defmodule Gatehouse.GateSlotPeakTest do
       {"GATEHOUSE_GATE_SLOTS", "1"},
       {"GATEHOUSE_GATE_SLOT_GIB", nil},
       {"GATEHOUSE_HEAVY_RUN", nil},
-      {"GATEHOUSE_LOCAL_ONLY", "1"}
+      {"GATEHOUSE_LOCAL_ONLY", "1"},
+      # A load the test sets (`testing/FR-1348`): 0.5 under any ceiling.
+      {"GATEHOUSE_LOADAVG", Path.join(dir, "loadavg")},
+      {"GATEHOUSE_SEAT_CPUS", "14"},
+      {"GATEHOUSE_LOAD_PER_CPU", nil}
     ]
 
+    File.write!(Path.join(dir, "loadavg"), "0.5 0.5 0.5\n")
     {:ok, env: env, dir: dir}
   end
 

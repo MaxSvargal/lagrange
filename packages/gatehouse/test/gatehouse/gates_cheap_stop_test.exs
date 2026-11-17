@@ -159,6 +159,9 @@ defmodule Gatehouse.GatesCheapStopTest do
   defp prepush(conductor, steps, opts \\ []) do
     :persistent_term.put(Gate, steps)
     File.rm(Path.join(Config.root(), "_build/prepush.passed"))
+    # A pass under a step key (testing/FR-1343) would report the next run's
+    # steps cached, unstarted: each run here starts from no recorded pass.
+    File.rm_rf(Gatehouse.StepKey.store(Config.root()))
 
     landed = fn result ->
       send(
