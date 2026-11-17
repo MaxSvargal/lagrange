@@ -182,8 +182,8 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         {"5416057e", &Upgrade.notice_pin_shadows/1},
         {"cd5f4856", &Upgrade.gate_host_playbook/1},
         {"3d575dda", &Upgrade.leave_out_defaults/1},
-        {"d71aae0d", &Upgrade.declare_locales/1},
-        {"d71aae0d", &Upgrade.rename(&1, @web_kit_names),
+        {"c0a75341", &Upgrade.declare_locales/1},
+        {"c0a75341", &Upgrade.rename(&1, @web_kit_names),
          covers: [
            "callback LagrangeWeb.Shell.Live.RunFeed.handle_feed/2",
            "fun LagrangeWeb.Shell.Hooks.hooks/1",
@@ -197,7 +197,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
            "module LagrangeWeb.Shell.Live.RunFeed",
            "module LagrangeWeb.Shell.Router"
          ]},
-        {"d71aae0d", &Upgrade.notice_modules(&1, @shell_moved, @shell_moved_answer),
+        {"c0a75341", &Upgrade.notice_modules(&1, @shell_moved, @shell_moved_answer),
          covers: [
            "callback LagrangeWeb.Shell.Live.TranscriptPane.Host.addressee_of/1",
            "callback LagrangeWeb.Shell.Live.TranscriptPane.Host.answer/1",
