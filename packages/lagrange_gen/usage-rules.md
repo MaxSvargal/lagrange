@@ -8,6 +8,8 @@
 - `lagrange_gen.gen.organizations`: organizations, members, roles and
   invitations.
 - `lagrange_gen.gen.owner_area`: a password-protected area at `/owner`.
+- `lagrange_gen.gen.owner_list RESOURCE`: a table of the resource's rows,
+  newest first, on `/owner`.
 - `lagrange_gen.gen.entity`, `.field`, `.relation`, `.page`, `.operation`,
   `.acceptance`: see the README's table.
 
