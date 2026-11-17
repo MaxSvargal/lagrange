@@ -452,6 +452,70 @@ Task 4.2, 2026-11-17: task 2.1 of
 open on `server/main` at the lane's fetch), so its `CredentialsTest`
 case is not replayed here; the case is left to that change.
 
+Task 4.1, MEASURED 2026-11-17 on the developer Mac under `mise exec --`
+(erlang 29.1.2), tree `bfec96e3c`, from 01:49 to 08:35 (load average 14
+to 30 at the start, 51 at the end, other gates running beside it):
+`GATEHOUSE_CLOSURE=node mix gatehouse.reach.replay --count 20 --seed
+20261116`. Of 20 functions drawn, 18 faults compiled and 2 did not
+(`Lagrange.Storage.Objects.listed_parts`,
+`Lagrange.Tenancy.Changes.QueueResumedJobs.change`). Test files run (the
+module closure), selected by the node selection, and failed:
+
+| function | run | selected | failed |
+|---|---|---|---|
+| `Lagrange.Metering.Calculations.PeriodPlatformTokens.calculate` | 1675 | 1197 | 2 |
+| `LagrangeWeb.Shell.Transcript.Presenter.directive_sentence` | 23 | 22 | 0 |
+| `LagrangeAdminWeb.ProductAdmin.Info.prompt_preview` | 101 | 73 | 1 |
+| `Mix.Tasks.Lagrange.Loop.steer_limits` | 53 | 52 | 1 |
+| `Lagrange.Engine.Changes.RecordInvocation.settled` | 1675 | 1197 | 3 |
+| `Lagrange.Loop.Mcp.restore` | 53 | 51 | 7 |
+| `Gatehouse.OpenSpec.AshVerify.Claims.type_matches?` | 25 | 23 | 3 |
+| `Gatehouse.Tests.Risk.test_file?` | 1675 | 109 | 8 |
+| `Gatehouse.OpenSpec.GraderRefs.resolve` | 1675 | 134 | 1 |
+| `Lagrange.Product.Upgrade.gate` | 29 | 26 | 5 |
+| `Lagrange.Loop.Runner.session_cap` | 170 | 168 | 27 |
+| `Lagrange.Loop.Staging.open_step` | 170 | 166 | 4 |
+| `Ops.Lanes.deps_get_env` | 1675 | 22 | 3 |
+| `Lagrange.Engine.Test.Triggers.enqueue_trigger!` | 32 | 24 | 4 |
+| `Gatehouse.Review.Blast.run` | 24 | 23 | 1 |
+| `Gatehouse.Bookkeeping.parse_as` | 1675 | 390 | 25 |
+| `Lagrange.Observability.Objectives.ratio` | 1675 | 345 | 1 |
+| `Lagrange.Engine.Evals.Experiments.Guardrails.breached?` | 1675 | 206 | 4 |
+
+It reported 11 misses and exited 1. Each was read again:
+
+- 2 under `Ops.Lanes.deps_get_env` (`staging_test`,
+  `operator_credential_test`) are a defect of the replay: `ops/lib/lanes.ex`
+  is a global, so `affected_in/3` selects all 1675 test files, but
+  `Closure.node_selection/2` skipped the globals rule and selected 22. It
+  now selects every test file for a global (task 4.1's note).
+- 1 under `Lagrange.Product.Upgrade.gate` is a real miss:
+  `upgrade_removed_packages_test` runs
+  `Igniter.compose_task("lagrange_kernel.upgrade", ...)`, a Mix task named
+  by a string, which no edge follows; the task calls the `gate_*`
+  functions, which call `gate`. The same fault over the same 8 test files
+  of `lagrange_kernel` fails it again, raising the injected fault at
+  `Upgrade.gate/2`. The module closure selects it, since the test reaches
+  the file through `Upgrade.replace_removed_packages/1`.
+- 8 did not fail again: 3 under `Gatehouse.Tests.Risk.test_file?`
+  (`background_gate_test`, `gatehouse_metrics_test`, `hooks_check_test` of
+  `gatehouse_openspec`), 1 under `Gatehouse.Bookkeeping.parse_as`
+  (`gatehouse_base_test`) and 4 under `Guardrails.breached?`
+  (`rehearse_preflight_test`, `finish_rehearsal_test`,
+  `partial_markdown_test`, `transcript_pane_test`). The same mutated file
+  over the same run set of each app, at load average 17 to 39, passed all
+  8; no edge reaches the mutated file from any of them. The files that
+  failed in those runs failed on time and load (a closed database pool,
+  `assert wall < 1000` at 2233 ms, a 60 s test timeout), none on the
+  injected fault. The replay counts as failed every test file that fails
+  under the fault and passed the run without one, so a failure from load
+  reads as a miss.
+
+The run does not meet "no miss", so task 4.1 stays open and task 5.2 (the
+node default) waits. SCR-007 proposes an edge for a Mix task named by a
+string, and SCR-008 a second run of each missed test file under the
+fault before it counts.
+
 ## Risks
 
 - A dependency the parser does not see: a module name built from a

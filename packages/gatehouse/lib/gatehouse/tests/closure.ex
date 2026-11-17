@@ -591,18 +591,23 @@ defmodule Gatehouse.Tests.Closure do
 
   @doc """
   The test files the node selection picks when only the node `{path, local}`
-  changes: those whose reach holds it or the file read as data, and every
-  test tagged `closure: :tree`, as `affected_in/3` does.
+  changes, as `affected_in/3` does: every test file when `path` is a
+  global; else those whose reach holds the node or the file read as data,
+  and every test tagged `closure: :tree`.
   """
   def node_selection(%Graph{mode: :node} = graph, {path, _local} = node) do
-    labels = graph.reach.edges |> reverse() |> labeled([{node, path}, {{path, :file}, path}])
+    if path in graph.globals do
+      Enum.sort(graph.tests)
+    else
+      labels = graph.reach.edges |> reverse() |> labeled([{node, path}, {{path, :file}, path}])
 
-    walked =
-      for test <- graph.tests,
-          labels[{:source, test}] || labels[{:source, helper(graph.settings, test)}],
-          do: test
+      walked =
+        for test <- graph.tests,
+            labels[{:source, test}] || labels[{:source, helper(graph.settings, test)}],
+            do: test
 
-    Enum.sort(Enum.uniq(walked ++ graph.tree))
+      Enum.sort(Enum.uniq(walked ++ graph.tree))
+    end
   end
 
   defp nodes_by_file(reach) do

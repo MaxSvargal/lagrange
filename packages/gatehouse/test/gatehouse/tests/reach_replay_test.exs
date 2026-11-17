@@ -55,11 +55,11 @@ defmodule Gatehouse.Tests.ReachReplayTest do
     on_exit(fn -> Config.delete_override(:root) end)
   end
 
-  defp project!(root, tests) do
+  defp project!(root, tests, settings \\ @settings) do
     files =
       Map.merge(
         %{
-          ".gatehouse.exs" => @settings,
+          ".gatehouse.exs" => settings,
           "mix.exs" => @mix,
           "lib/fx/a.ex" => @a,
           "lib/fx/b.ex" => @b,
@@ -130,6 +130,37 @@ defmodule Gatehouse.Tests.ReachReplayTest do
     assert_received {:mix_shell, :error,
                      ["  miss: lib/fx/a.ex: Fx.A.g  failed test/fx/a_test.exs, not selected"]}
 
+    assert unchanged?(root, before)
+  end
+
+  # A change to a global file selects every test file (`testing/FR-003`),
+  # so a fault there is no miss even where no test file's reach holds it.
+  test "a fault in a global file is no miss", %{tmp_dir: root} do
+    settings =
+      String.replace(@settings, ~s|globals: ["mix.exs"]|, ~s|globals: ["mix.exs", "lib/fx/g.ex"]|)
+
+    built = """
+      test "k through a built name" do
+        name = "G"
+        assert Module.concat(Fx, name).k() == :ok
+      end
+    """
+
+    before =
+      project!(
+        root,
+        %{
+          "lib/fx/g.ex" => "defmodule Fx.G do\n  def k, do: :ok\nend\n",
+          "test/fx/a_test.exs" => test_file("A", built),
+          "test/fx/c_test.exs" => test_file("C", ~s|  test "k", do: assert(Fx.G.k() == :ok)|)
+        },
+        settings
+      )
+
+    Replay.run(["--count", "1", "--seed", "1"])
+
+    assert_received {:mix_shell, :info, ["  lib/fx/g.ex: Fx.G.k - 2 run, 2 selected, 2 failed"]}
+    assert_received {:mix_shell, :info, ["gatehouse.reach.replay: 1 function(s), 0 miss(es)"]}
     assert unchanged?(root, before)
   end
 
