@@ -1,4 +1,4 @@
-# SCR-002: tasks 6.1 to 6.3 and `testing/FR-295/S5` to `S7` are superseded by `run-the-product-canary-after-the-landing`
+# SCR-003: tasks 6.1 to 6.3 and `testing/FR-295/S5` to `S7` are superseded by `run-the-product-canary-after-the-landing`
 
 Status: proposed
 
