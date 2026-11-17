@@ -101,6 +101,53 @@ defmodule Gatehouse.OpenSpec.SpecRefsTest do
     Code.prepend_path(ebin)
   end
 
+  @tag scenario: "gates/FR-029/S1"
+  test "a glob matching a tracked file resolves", %{tmp_dir: root} do
+    put(root, "packages/demo/lib/demo/thing.ex", "")
+    spec(root, "See `packages/*/lib/**/*.ex` and `packages/demo/{lib,test}/`.\n")
+
+    assert SpecRefs.findings(root) == []
+  end
+
+  @tag scenario: "gates/FR-029/S2"
+  test "a glob matching only an untracked file names nothing", %{tmp_dir: root} do
+    put(root, "packages/demo/lib/demo.ex", "")
+    spec(root, "Logs in `packages/*/tmp/*.log`.\n")
+    put(root, "packages/demo/tmp/run.log", "")
+
+    assert messages(SpecRefs.findings(root)) == [
+             "#{@spec_path}:3: spec refs: `packages/*/tmp/*.log` names nothing in the tree"
+           ]
+  end
+
+  @tag scenario: "gates/FR-029/S3"
+  test "a wildcard does not match a dot file", %{tmp_dir: root} do
+    put(root, "packages/demo/.formatter.exs", "")
+    spec(root, "Formats with `packages/demo/*.exs`.\n")
+
+    assert messages(SpecRefs.findings(root)) == [
+             "#{@spec_path}:3: spec refs: `packages/demo/*.exs` names nothing in the tree"
+           ]
+  end
+
+  # guards: gates/FR-029 - a nested untracked checkout with _build and deps
+  # under the root is neither read nor matched.
+  test "an untracked nested checkout with _build and deps resolves no glob", %{tmp_dir: root} do
+    put(root, "apps/axonn/lib/axonn/extra.ex", "")
+    spec(root, "Builds `apps/*/_build/**/*.beam` and `apps/*/deps/*/mix.exs`.\n")
+
+    nested = Path.join(root, "apps/park-probe")
+    put(nested, "_build/test/lib/x/ebin/X.beam", "")
+    put(nested, "deps/x/mix.exs", "")
+    File.chmod!(Path.join(nested, "deps"), 0o000)
+    on_exit(fn -> File.chmod(Path.join(nested, "deps"), 0o755) end)
+
+    assert messages(SpecRefs.findings(root)) == [
+             "#{@spec_path}:3: spec refs: `apps/*/_build/**/*.beam` names nothing in the tree",
+             "#{@spec_path}:3: spec refs: `apps/*/deps/*/mix.exs` names nothing in the tree"
+           ]
+  end
+
   test "with no refs setting the check finds nothing", %{tmp_dir: root} do
     config(root, [])
     spec(root, "`Acme.Nowhere.Thing`\n")

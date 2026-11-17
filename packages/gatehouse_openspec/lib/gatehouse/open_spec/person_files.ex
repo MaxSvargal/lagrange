@@ -32,15 +32,38 @@ defmodule Gatehouse.OpenSpec.PersonFiles do
 
   @impl true
   def findings(root) do
-    tree = Tree.load(root)
+    Gatehouse.SourceCache.memoized(fn _memo ->
+      tree = Tree.load(root)
+      held = held(root, tree)
 
-    for change <- tree.changes,
-        finding <- strays(root, change) ++ manifests(root, change) ++ markers(root, change),
-        do: finding
+      for change <- tree.changes,
+          files = Map.get(held, change.dir, []),
+          finding <-
+            strays(change, files) ++ manifests(root, change, files) ++ markers(root, change),
+          do: finding
+    end)
   end
 
-  defp strays(root, change) do
-    for path <- wildcard(root, Path.join(change.dir, "**/*.{patch,diff}")),
+  # The files under each change folder, from one listing of the checkout
+  # shared with the other checks of the run (`gates/FR-028`).
+  defp held(root, tree) do
+    dirs = MapSet.new(tree.changes, & &1.dir)
+
+    root
+    |> Gatehouse.SourceRules.listed(Tree.changes_dir(tree.dir) <> "/**")
+    |> Enum.group_by(&owner(&1, dirs))
+  end
+
+  defp owner(path, dirs) do
+    path
+    |> Path.dirname()
+    |> Stream.iterate(&Path.dirname/1)
+    |> Enum.find(&(MapSet.member?(dirs, &1) or &1 in [".", "/"]))
+  end
+
+  defp strays(change, files) do
+    for path <- files,
+        Path.extname(path) in [".patch", ".diff"],
         not String.starts_with?(path, Path.join(change.dir, "person/")) do
       %Finding{
         rule: "person files",
@@ -51,8 +74,10 @@ defmodule Gatehouse.OpenSpec.PersonFiles do
     end
   end
 
-  defp manifests(root, change) do
-    for path <- files(root, change.dir),
+  defp manifests(root, change, files) do
+    for path <- files,
+        Path.dirname(path) == Path.join(change.dir, "person"),
+        not String.starts_with?(Path.basename(path), "."),
         problem <- problems(path, File.read!(Path.join(root, path))) do
       %Finding{rule: "person files", file: path, message: problem}
     end

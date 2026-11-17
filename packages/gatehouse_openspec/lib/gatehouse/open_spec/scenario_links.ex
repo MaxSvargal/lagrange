@@ -32,7 +32,9 @@ defmodule Gatehouse.OpenSpec.ScenarioLinks do
   """
   @impl true
   @spec findings(Path.t()) :: [Finding.t()]
-  def findings(root) do
+  def findings(root), do: Gatehouse.SourceCache.memoized(fn _memo -> find(root) end)
+
+  defp find(root) do
     settings = Gatehouse.OpenSpec.settings(root)
     upstream = upstream(root, settings)
     [living | _] = held = held(root, settings, upstream)
@@ -270,14 +272,16 @@ defmodule Gatehouse.OpenSpec.ScenarioLinks do
   def requirements(root) do
     settings = Gatehouse.OpenSpec.settings(root)
 
-    root
-    |> held(settings, upstream(root, settings))
-    |> Enum.reduce(MapSet.new(), &MapSet.union(&1.requirements, &2))
+    Gatehouse.SourceCache.memoized(fn _memo ->
+      root
+      |> held(settings, upstream(root, settings))
+      |> Enum.reduce(MapSet.new(), &MapSet.union(&1.requirements, &2))
+    end)
   end
 
   defp held(root, settings, upstream) do
     dir = settings[:root]
-    living = ids(Path.wildcard(Path.join([root, dir, "specs/**/*.md"])), root)
+    living = ids(listed(root, "#{dir}/specs/**/*.md"), root)
     active = ids(active_delta_files(root, dir), root)
     [living, active | Enum.map(upstream, &upstream_ids/1)]
   end
@@ -287,15 +291,33 @@ defmodule Gatehouse.OpenSpec.ScenarioLinks do
 
   defp upstream_ids(root) do
     dir = Gatehouse.OpenSpec.settings(root)[:root]
-    ids(Path.wildcard(Path.join([root, dir, "specs/**/*.md"])), root)
+    ids(listed(root, "#{dir}/specs/**/*.md"), root)
   end
 
   defp active_delta_files(root, openspec) do
-    for dir <- Path.wildcard(Path.join([root, openspec, "changes/*"])),
-        Path.basename(dir) != "archive",
-        file <- Path.wildcard(Path.join(dir, "specs/**/*.md")),
+    for file <- listed(root, "#{openspec}/changes/*/specs/**/*.md"),
+        not String.starts_with?(file, Path.join([root, openspec, "changes/archive"]) <> "/"),
         do: file
   end
+
+  # The files git lists under `root` matching `glob`, read once per run with
+  # the other checks that list them (`gates/FR-028`); a walk outside a checkout.
+  defp listed(root, glob),
+    do: for(file <- Gatehouse.SourceRules.listed(root, glob), do: Path.join(root, file))
+
+  # The test files of the project `dir` from the run's listing; nil, a walk,
+  # when git lists none there, as under an ignored tree.
+  defp test_files(root, dir) do
+    prefix = if dir == ".", do: "", else: dir <> "/"
+
+    case Gatehouse.SourceRules.listed(root, prefix <> "test/**/*.{ex,exs}") do
+      [] -> nil
+      files -> for file <- files, do: String.replace_prefix(file, prefix, "")
+    end
+  end
+
+  defp source_glob("."), do: "**/*.{ex,exs}"
+  defp source_glob(dir), do: dir <> "/**/*.{ex,exs}"
 
   defp ids(files, root) do
     rows =
@@ -389,37 +411,20 @@ defmodule Gatehouse.OpenSpec.ScenarioLinks do
         do: Path.relative_to(dir, root)
   end
 
-  defp source_files(dir) do
-    case :file.list_dir_all(dir) do
-      {:ok, names} ->
-        for name <- Enum.sort(names),
-            path = Path.join(dir, name),
-            file <- source_files_in(path),
-            do: file
-
-      {:error, _} ->
-        []
-    end
-  end
-
-  defp source_files_in(path) do
-    cond do
-      File.dir?(path) -> source_files(path)
-      Path.extname(path) in [".ex", ".exs"] -> [path]
-      true -> []
-    end
-  end
-
   @doc "Each module defined under `root`'s source directories, with its public `{name, min_arity, max_arity}` functions."
   def definitions(root, cache? \\ false, settings \\ nil) do
     settings = settings || Gatehouse.OpenSpec.settings(root)
 
-    for dir <- source_dirs(root, settings),
-        file <- source_files(dir),
-        {module, funs} <- read_declared(file, cache?),
-        reduce: %{} do
-      defs -> Map.update(defs, module, funs, &(&1 ++ funs))
-    end
+    Gatehouse.SourceCache.memoized(fn _memo ->
+      Gatehouse.SourceCache.once({__MODULE__, :definitions, root, settings}, fn _ ->
+        for dir <- source_dirs(root, settings),
+            file <- listed(root, source_glob(Path.relative_to(dir, root))),
+            {module, funs} <- read_declared(file, cache?),
+            reduce: %{} do
+          defs -> Map.update(defs, module, funs, &(&1 ++ funs))
+        end
+      end)
+    end)
   end
 
   defp declared(source) do
@@ -521,7 +526,8 @@ defmodule Gatehouse.OpenSpec.ScenarioLinks do
         test <-
           Gatehouse.Tests.SuiteChecks.tests(Path.join(root, dir),
             cache: cache?,
-            key_tags: key_tags
+            key_tags: key_tags,
+            files: test_files(root, dir)
           ),
         do: %{test | file: if(dir == ".", do: test.file, else: Path.join(dir, test.file))}
   end

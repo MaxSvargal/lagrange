@@ -25,9 +25,7 @@ defmodule Gatehouse.OpenSpec.ArchiveBinaries do
   end
 
   defp binaries(root, archive) do
-    for path <- Path.wildcard(Path.join([root, archive, "**"]), match_dot: true),
-        File.regular?(path),
-        binary?(path) do
+    for path <- candidates(root, archive), binary?(path) do
       relative = Path.relative_to(path, root)
 
       change =
@@ -41,6 +39,35 @@ defmodule Gatehouse.OpenSpec.ArchiveBinaries do
       }
     end
   end
+
+  # Every file under the archive, ignored ones included. In a checkout, git
+  # lists them and reads their content, and a file it finds text holds no NUL
+  # byte, so only the rest are read here (`gates/FR-028`).
+  defp candidates(root, archive) do
+    case System.cmd("git", ["ls-files", "-z", "--eol", "-c", "-o", "--", archive],
+           cd: root,
+           stderr_to_stdout: true
+         ) do
+      {out, 0} ->
+        for entry <- String.split(out, <<0>>, trim: true),
+            [info, file] <- [String.split(entry, "\t", parts: 2)],
+            [_index, "w/" <> work | _] <- [String.split(info)],
+            (work != "lf" and work != "crlf" and work != "mixed" and work != "none") or
+              binary_extension?(file),
+            path = Path.join(root, file),
+            File.regular?(path),
+            uniq: true,
+            do: path
+
+      _ ->
+        for path <- Path.wildcard(Path.join([root, archive, "**"]), match_dot: true),
+            File.regular?(path),
+            do: path
+    end
+  end
+
+  defp binary_extension?(path),
+    do: Path.extname(path) |> String.downcase() |> Kernel.in(@extensions)
 
   defp binary?(path) do
     Path.extname(path) |> String.downcase() |> Kernel.in(@extensions) or

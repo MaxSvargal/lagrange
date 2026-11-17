@@ -7,7 +7,9 @@ defmodule Gatehouse.OpenSpec.SpecRefs do
   or an alias of it), or when it is loaded beside the check from a beam of
   the project, its apps or its dependencies; a beam an app the project no
   longer has left in `_build` resolves nothing. A path resolves when it is
-  a tracked file, a directory holding one, or a glob matching one. Fenced code and `ash-derived` regions are skipped.
+  a tracked file, a directory holding one, or a glob matching one, matched
+  against the `git ls-files` set without reading the work tree
+  (`gates/FR-029`). Fenced code and `ash-derived` regions are skipped.
   A ref in the `refs:` baseline passes, and a row that resolves, or that no
   living spec or active change's spec names, is stale. With no `refs:` setting the check finds nothing.
   """
@@ -35,7 +37,16 @@ defmodule Gatehouse.OpenSpec.SpecRefs do
   defp findings(root, settings, file) do
     baseline = baseline(root, file)
     refs = refs(root, settings[:root])
-    resolves? = resolver(root, settings)
+    resolver = resolver(root, settings)
+
+    resolved =
+      for {ref, _path, _line} <- refs,
+          ref not in baseline,
+          into: Map.new(baseline, &{&1, resolver.(&1)}),
+          uniq: true,
+          do: {ref, resolver.(ref)}
+
+    resolves? = &Map.fetch!(resolved, &1)
 
     stale =
       for {ref, path, line} <- refs,
@@ -142,7 +153,7 @@ defmodule Gatehouse.OpenSpec.SpecRefs do
           MapSet.member?(modules, module) or loaded?(module, apps)
 
         {:path, path} ->
-          not MapSet.member?(tops, path |> Path.split() |> hd()) or path?(root, path, tracked)
+          not MapSet.member?(tops, path |> Path.split() |> hd()) or path?(path, tracked)
 
         nil ->
           true
@@ -183,16 +194,59 @@ defmodule Gatehouse.OpenSpec.SpecRefs do
     |> MapSet.new(&to_string/1)
   end
 
-  defp path?(root, path, tracked) do
+  defp path?(path, tracked) do
+    path = String.trim_trailing(path, "/")
+
     if String.contains?(path, ["*", "{", "?"]) do
-      root |> Path.join(path) |> Path.wildcard() |> Enum.any?()
+      regex = Regex.compile!("\\A" <> glob(path, true) <> "\\z")
+      Enum.any?(tracked, &Regex.match?(regex, &1))
     else
-      path = String.trim_trailing(path, "/")
       MapSet.member?(tracked, path)
     end
   end
 
-  defp tracked(root) do
+  # A glob as `Path.wildcard/1` reads it, as a regex over the tracked
+  # paths: a wildcard that starts a segment matches no leading dot.
+  defp glob("**/" <> rest, true), do: "(?:(?!\\.)[^/]*/)*" <> glob(rest, true)
+
+  defp glob("**" <> rest, start),
+    do: dot(start) <> "[^/]*(?:/(?!\\.)[^/]*)*" <> glob(rest, false)
+
+  defp glob("*" <> rest, start), do: dot(start) <> "[^/]*" <> glob(rest, false)
+  defp glob("?" <> rest, start), do: dot(start) <> "[^/]" <> glob(rest, false)
+  defp glob("/" <> rest, _start), do: "/" <> glob(rest, true)
+
+  defp glob("{" <> rest, start) do
+    {alternatives, rest} = alternatives(rest, 0, "", [])
+    "(?:" <> Enum.map_join(alternatives, "|", &glob(&1, start)) <> ")" <> glob(rest, false)
+  end
+
+  defp glob(<<char::utf8, rest::binary>>, _start),
+    do: Regex.escape(<<char::utf8>>) <> glob(rest, false)
+
+  defp glob("", _start), do: ""
+
+  defp dot(true), do: "(?!\\.)"
+  defp dot(false), do: ""
+
+  defp alternatives("}" <> rest, 0, current, acc), do: {Enum.reverse([current | acc]), rest}
+  defp alternatives("," <> rest, 0, current, acc), do: alternatives(rest, 0, "", [current | acc])
+
+  defp alternatives("{" <> rest, depth, current, acc),
+    do: alternatives(rest, depth + 1, current <> "{", acc)
+
+  defp alternatives("}" <> rest, depth, current, acc),
+    do: alternatives(rest, depth - 1, current <> "}", acc)
+
+  defp alternatives(<<char::utf8, rest::binary>>, depth, current, acc),
+    do: alternatives(rest, depth, current <> <<char::utf8>>, acc)
+
+  defp alternatives("", _depth, current, acc), do: {Enum.reverse([current | acc]), ""}
+
+  defp tracked(root),
+    do: Gatehouse.SourceCache.once({__MODULE__, :tracked, root}, fn _ -> read_tracked(root) end)
+
+  defp read_tracked(root) do
     case System.cmd("git", ["ls-files"], cd: root, stderr_to_stdout: true) do
       {out, 0} ->
         files = String.split(out, "\n", trim: true)

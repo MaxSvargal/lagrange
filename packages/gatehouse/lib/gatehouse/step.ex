@@ -21,6 +21,9 @@ defmodule Gatehouse.Step do
   a step that runs test suites: in a push gate it may need the steps whose
   output it reads and no more, so the steps it does not read run beside it.
 
+  `budget_s` is the seconds the step may take before the gate prints a
+  `budget:` warning; its status stays what its run gave (`gates/FR-027`).
+
   `npm` lists the package directories (each holding a `package.json`) whose
   `node_modules` the step runs; the preflight of a run requires an unlocked
   package only when a step of that run lists its directory (`testing/FR-1236`).
@@ -44,6 +47,7 @@ defmodule Gatehouse.Step do
     paths: nil,
     plan: nil,
     guards: nil,
+    budget_s: nil,
     npm: []
   ]
 
@@ -65,6 +69,7 @@ defmodule Gatehouse.Step do
           paths: [String.t()] | nil,
           plan: ([Path.t()] -> :skip | {:run, [String.t()]} | {:warn, String.t()}) | nil,
           guards: :isolation | :security | nil,
+          budget_s: number() | nil,
           npm: [String.t()]
         }
 end

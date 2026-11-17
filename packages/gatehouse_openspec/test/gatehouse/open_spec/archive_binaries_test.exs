@@ -54,6 +54,23 @@ defmodule Gatehouse.OpenSpec.ArchiveBinariesTest do
     assert finding.message =~ "does not hold #{@change}/evidence/after.png"
   end
 
+  # guards: the git listing finds what a walk of the archive finds (gates/FR-028)
+  @tag subject: "verification/FR-076/S1"
+  test "in a checkout, tracked, untracked and ignored binaries are refused and text passes",
+       %{root: root} do
+    git_init(root)
+    put(root, ".gitignore", "*.log\n")
+    put(root, "#{@change}/evidence/tracked.dat", "a\0b")
+    put(root, "#{@change}/evidence/carriage.txt", "one\rtwo\r")
+    commit(root, "archive")
+    put(root, "#{@change}/evidence/untracked.dat", "c\0d")
+    put(root, "#{@change}/evidence/ignored.log", "e\0f")
+    put(root, "#{@change}/evidence/after.png", "\x89PNG")
+
+    assert root |> ArchiveBinaries.findings() |> Enum.map(&Path.basename(&1.file)) |> Enum.sort() ==
+             ["after.png", "ignored.log", "tracked.dat", "untracked.dat"]
+  end
+
   test "no archive directory finds nothing", %{root: root} do
     File.rm_rf!(Path.join(root, "openspec"))
     assert ArchiveBinaries.findings(root) == []
