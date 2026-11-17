@@ -109,7 +109,7 @@ from them; `mix gates.check` fails on a step with no fix.
   `failed=PRODUCT:STEP,...` (never `red`). The host never builds Axonn: the
   list is a constant of `Ops.Canary`, applied before any fetch. A landing
   during a run costs one more run at the newest sha
-  (check: packages/lagrange_host/test/loop_host_canary_test.exs).
+  (check: packages/lagrange_host/test/loop_host_canary_test.exs)
 - **`main` is proved whole each night** (`deployment/FR-258`,
   `deployment/FR-295`): a landing pushes `main` and `green` together, and
   no push starts a proof. The loop host's nightly `lagrange-green-full.timer`
