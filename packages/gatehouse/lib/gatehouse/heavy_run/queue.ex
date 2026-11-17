@@ -197,7 +197,18 @@ defmodule Gatehouse.HeavyRun.Queue do
     do: "superseded by #{String.slice(ticket["superseded_by"], 0, 8)}"
 
   defp ending(%{"timed_out" => true} = ticket), do: "timed out, exit #{ticket["exit"]}"
+
+  defp ending(%{"ended_by" => "signal", "signal" => signal} = ticket),
+    do: "signalled: #{signal["name"]} from #{sender(signal)}, exit #{ticket["exit"]}"
+
   defp ending(ticket), do: "exit #{ticket["exit"]}"
+
+  # A process as a signal's or a cancel's record names it.
+  defp sender(%{"pid" => pid} = record) when is_binary(pid) or is_integer(pid) do
+    "pid #{pid} (#{record["args"] || "gone"}) in #{record["cwd"] || "gone"}"
+  end
+
+  defp sender(_record), do: "an unknown sender"
 
   defp follow(_queue, _id, nil), do: nil
 
@@ -350,7 +361,7 @@ defmodule Gatehouse.HeavyRun.Queue do
     {code, extra} =
       try do
         DockerDisk.check!(ticket["root"] || ticket["cwd"])
-        Runner.execute(ticket, token)
+        Runner.execute(ticket, token, queue: queue)
       rescue
         error ->
           IO.puts("heavy run: #{Exception.message(error)}")
@@ -359,13 +370,16 @@ defmodule Gatehouse.HeavyRun.Queue do
 
     ended = Map.merge(extra, %{"exit" => code, "ended" => System.os_time(:microsecond)})
 
-    Tickets.locked(queue, fn ->
-      Tickets.write(
-        queue,
-        queue |> Tickets.read(ticket["id"]) |> Map.merge(ended) |> Map.put("state", "ended")
-      )
-    end)
+    final =
+      Tickets.locked(queue, fn ->
+        final =
+          queue |> Tickets.read(ticket["id"]) |> Map.merge(ended) |> Map.put("state", "ended")
 
+        :ok = Tickets.write(queue, final)
+        final
+      end)
+
+    if final["ended_by"], do: IO.puts("heavy run: #{ending(final)}")
     release.()
   end
 

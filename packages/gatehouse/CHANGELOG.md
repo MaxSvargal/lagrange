@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- A queued heavy run's command runs under a guard, `priv/heavy_guard.pl`, whose
+  command line holds the command's words. A run that gets TERM, INT, HUP or
+  QUIT ends with 128 plus the signal even when its command exits 0, and its
+  log and `wait` name the sender's pid, command line and directory; a command
+  that printed the BEAM's `SIGTERM received` notice and exited 0 ends 143
+  (`testing/FR-1355`, `Gatehouse.HeavyRun.Queue.Runner.execute/3`). Without
+  `perl` the command runs as before.
 - A gate run that held a gate slot and ends with exit 0 or 1 appends its
   gate, wall seconds and the peak resident memory of its process tree to
   `gate-peaks` beside the slot records (`testing/FR-1310`,
