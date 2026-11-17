@@ -44,6 +44,7 @@ defmodule Lagrange.Loop.Runner do
     HostProfile,
     Inbox,
     Land,
+    PlanCheck,
     PlanRun,
     Preflight,
     Progress,
@@ -1781,7 +1782,7 @@ defmodule Lagrange.Loop.Runner do
 
   defp close(st, run, task, a, note, overflow) do
     plan? = Map.get(st, :mode) == :plan
-    unless plan? or task[:repair], do: :ok = Tasks.tick(st.worktree, task.change, task.id)
+    unless plan? or task[:repair], do: :ok = tick_up(st.worktree, task.change, task.id)
 
     {:ok, sha} =
       cond do
@@ -1844,6 +1845,26 @@ defmodule Lagrange.Loop.Runner do
      :converged}
   end
 
+  # A task is ticked with its last open subtask (`coding-loop/FR-469/S2`).
+  defp tick_up(worktree, change, id) do
+    :ok = Tasks.tick(worktree, change, id)
+
+    case String.split(id, ".") do
+      [_, _, _ | _] = parts ->
+        parent = parts |> Enum.drop(-1) |> Enum.join(".")
+
+        if Enum.all?(Tasks.all(worktree, change), fn t ->
+             not (is_binary(t.id) and String.starts_with?(t.id, parent <> ".")) or
+               t.box == :ticked
+           end),
+           do: tick_up(worktree, change, parent),
+           else: :ok
+
+      _ ->
+        :ok
+    end
+  end
+
   defp overflowed(st, run, task, a, {kind, figures}, note, check) do
     kept_tree = Worktree.snapshot_tree(st.worktree)
     {:ok, ref} = keep(st, run, task)
@@ -1895,30 +1916,65 @@ defmodule Lagrange.Loop.Runner do
            "the rest fits but the kept tree holds #{length(check.findings)} blocking findings; a planner or reviewer chooses continue, split or rewrite"}
       end
 
-    record(st, run, task.change, "overflow", %{
-      "task" => task.id,
-      "kind" => kind,
-      "estimate" => task.estimate,
-      "size" => st.session.peak - a.start_peak,
-      "outcome" => outcome,
-      "reason" => reason,
-      "ref" => ref,
-      "stable" => stable,
-      "kept_tokens" => st.session.peak - a.start_peak,
-      "apps" => task.apps,
-      "note" => note
-    })
+    final =
+      if outcome == "continue" and a.continues >= st.config[:repairs], do: "choose", else: outcome
+
+    split = standing_split(st, run, task, final, ref, note)
+
+    {recorded, decided} =
+      case split do
+        {:ok, s} ->
+          {"split",
+           %{
+             "decided_by" => "standing",
+             "rest_tokens" => s.estimate,
+             "subtasks" => s.ids,
+             "split" => s.commit
+           }}
+
+        {:error, finding} ->
+          {outcome, %{"standing" => finding}}
+
+        nil ->
+          {outcome, %{}}
+      end
+
+    record(
+      st,
+      run,
+      task.change,
+      "overflow",
+      Map.merge(decided, %{
+        "task" => task.id,
+        "kind" => kind,
+        "estimate" => task.estimate,
+        "size" => st.session.peak - a.start_peak,
+        "outcome" => recorded,
+        "reason" => reason,
+        "ref" => ref,
+        "stable" => stable,
+        "kept_tokens" => st.session.peak - a.start_peak,
+        "apps" => task.apps,
+        "note" => note
+      })
+    )
 
     st = %{st | last_note: note || st.last_note}
 
-    outcome =
-      if outcome == "continue" and a.continues >= st.config[:repairs], do: "choose", else: outcome
+    failed =
+      case split do
+        {:error, finding} -> "; split by standing setting failed: " <> finding
+        _ -> ""
+      end
 
-    case outcome do
-      "blocked" ->
+    case {split, final} do
+      {{:ok, s}, _} ->
+        run_split(st, run, task, ref, s)
+
+      {_, "blocked"} ->
         park_kept(st, run, task, "blocked: task #{task.id}: #{reason}", ref)
 
-      "continue" ->
+      {_, "continue"} ->
         :ok = Worktree.restore(st.worktree, ref)
         entry = st.session.model
 
@@ -1955,12 +2011,12 @@ defmodule Lagrange.Loop.Runner do
             start_peak: 0
         })
 
-      "split" ->
+      {_, "split"} ->
         park_kept(
           st,
           run,
           task,
-          "overflow: split the rest of task #{task.id} around what is done (#{reason})",
+          "overflow: split the rest of task #{task.id} around what is done (#{reason})" <> failed,
           ref
         )
 
@@ -1969,10 +2025,204 @@ defmodule Lagrange.Loop.Runner do
           st,
           run,
           task,
-          "overflow: choose continue, split or rewrite for task #{task.id} (#{reason})",
+          "overflow: choose continue, split or rewrite for task #{task.id} (#{reason})" <> failed,
           ref
         )
     end
+  end
+
+  # `coding-loop/FR-469`: under `standing: [overflow: :split]` a planner turn
+  # splits the rest into subtasks the plan check accepts, unless the radius
+  # is reserved or the task lies `split_depth` levels below the first split.
+  defp standing_split(st, run, task, outcome, ref, note) do
+    standing = st.config[:standing] || []
+
+    cond do
+      outcome not in ["split", "choose"] or standing[:overflow] != :split or
+        Map.get(st, :mode) == :plan or task[:repair] != nil or
+          st.radius[task.change] in standing[:reserve] ->
+        nil
+
+      deep = too_deep(st, task, standing[:split_depth]) ->
+        {:error, deep}
+
+      true ->
+        plan_split(st, run, task, ref, note)
+    end
+  end
+
+  defp too_deep(st, task, depth) do
+    parts = String.split(task.id, ".")
+    ids = for n <- 1..length(parts), do: parts |> Enum.take(n) |> Enum.join(".")
+
+    root =
+      Event
+      |> Ash.Query.for_read(:in_repo, %{repo_root: st.root})
+      |> Ash.Query.filter(
+        change == ^task.change and kind == "overflow" and task in ^ids and
+          data[:decided_by] == "standing"
+      )
+      |> Ash.read!()
+      |> Enum.map(& &1.task)
+      |> Enum.min_by(&String.length/1, fn -> nil end)
+
+    levels = if root, do: levels(task.id) - levels(root), else: 0
+
+    if levels >= depth,
+      do:
+        "task #{task.id} is #{levels} levels below task #{root}, the task the loop first split, at split_depth #{depth}"
+  end
+
+  defp levels(id), do: length(String.split(id, "."))
+
+  defp plan_split(st, run, task, ref, note) do
+    wt = st.worktree
+    head = Git.run!(wt, ["rev-parse", "HEAD"])
+    first = subtasks(wt, task) + 1
+    cap = round(st.config[:session_tokens] * st.config[:task_share])
+    entry = Config.model(st.config, :planner, st.radius[task.change])
+    fields = Prompt.fields(wt, Map.put(task, :plan, true), st.config, entry, 0)
+    prompt = Prompt.split(fields, task, note, "#{task.id}.#{first}", cap)
+
+    session = %{
+      id: nil,
+      model: entry,
+      batch: Batch.new(task, entry[:model], :line),
+      peak: 0,
+      sizes: [],
+      ended: "the task overflowed"
+    }
+
+    result =
+      with :ok <- Worktree.restore(wt, ref),
+           before = Worktree.snapshot_tree(wt),
+           :ok <- planner_turn(%{st | session: session}, run, task, prompt),
+           {:ok, lines} <- split_lines(wt, task, before, first) do
+        ids = for line <- lines, %{id: id} <- [Gatehouse.OpenSpec.Tasks.line(line)], do: id
+        subs = Enum.filter(Tasks.all(wt, task.change), &(&1.id in ids))
+
+        case PlanCheck.tasks(subs, st.config[:session_tokens], st.config[:task_share]) do
+          [] ->
+            {:ok, %{ids: ids, lines: lines, estimate: Enum.sum(Enum.map(subs, & &1.estimate))}}
+
+          [finding | _] ->
+            {:error, finding.message}
+        end
+      else
+        {:error, reason} when is_binary(reason) -> {:error, reason}
+        {:error, reason} -> {:error, "the kept diff did not apply: #{one_line(reason)}"}
+      end
+
+    _ = Git.run(wt, ["cherry-pick", "--quit"])
+    Git.run!(wt, ["reset", "-q", "--hard", head])
+    Git.run!(wt, ["clean", "-q", "-fd"])
+
+    with {:ok, split} <- result do
+      :ok = insert_under(wt, task, split.lines)
+
+      {:ok, sha} =
+        Worktree.commit(
+          wt,
+          "#{task.change}: split task #{task.id} into #{Enum.join(split.ids, ", ")}"
+        )
+
+      {:ok, Map.put(split, :commit, sha)}
+    end
+  end
+
+  defp planner_turn(st, run, task, prompt) do
+    case turn(st, %{prompt: prompt, resume: nil, role: :planner}) do
+      {:ok, turn} ->
+        figures = Stream.figures(turn.events, Weights.from(st.config))
+        record_turn(st, run, task, %{role: :planner, resume: nil}, turn, figures)
+        if turn.halted, do: {:error, "the planner turn halted at the context budget"}, else: :ok
+
+      {:error, reason} ->
+        {:error, "the planner turn failed: #{one_line(reason)}"}
+    end
+  end
+
+  # The planner's diff: new open subtask lines, numbered from `first`, and nothing else.
+  defp split_lines(wt, task, before, first) do
+    progress = Path.relative_to(Tasks.file(wt, task.change), wt)
+    after_ = Worktree.snapshot_tree(wt)
+
+    changed =
+      wt |> Git.run!(["diff", "--name-only", before, after_]) |> String.split("\n", trim: true)
+
+    case changed -- [progress] do
+      [path | _] ->
+        {:error, "the planner changed #{path}; a split changes only #{progress}"}
+
+      [] ->
+        diff = Git.run!(wt, ["diff", "-U0", before, after_, "--", progress]) |> String.split("\n")
+
+        removed =
+          for "-" <> line <- diff, not String.starts_with?(line, "-- a/"), do: line
+
+        added =
+          for "+" <> line <- diff,
+              not String.starts_with?(line, "++ b/"),
+              String.trim(line) != "",
+              do: line
+
+        case removed do
+          [line | _] ->
+            {:error, "the planner changed the line `#{String.trim(line)}` of #{progress}"}
+
+          [] ->
+            subtask_lines(task, added, first)
+        end
+    end
+  end
+
+  defp subtask_lines(task, added, first) do
+    added
+    |> Enum.reduce_while({[], first}, fn line, {lines, n} ->
+      want = "#{task.id}.#{n}"
+
+      case Gatehouse.OpenSpec.Tasks.line(line) do
+        %{id: ^want, box: :open} ->
+          {:cont, {lines ++ [line], n + 1}}
+
+        nil when lines != [] ->
+          if String.match?(line, ~r/^\s+\S/),
+            do: {:cont, {lines ++ [line], n}},
+            else: {:halt, {:error, line, want}}
+
+        _ ->
+          {:halt, {:error, line, want}}
+      end
+    end)
+    |> case do
+      {:error, line, want} ->
+        {:error, "`#{String.trim(line)}` is not the next open subtask #{want} of task #{task.id}"}
+
+      {[], _} ->
+        {:error, "the planner wrote no subtask under task #{task.id}"}
+
+      {lines, _} ->
+        {:ok, lines}
+    end
+  end
+
+  defp run_split(st, run, task, ref, split) do
+    Ash.update!(run, %{session_id: st.session.id}, action: :converge)
+
+    AskStream.standing_decided(run, "overflow", "split", %{
+      "subtasks" => split.ids,
+      "estimate" => split.estimate,
+      "commit" => split.commit
+    })
+
+    :ok = Worktree.restore(st.worktree, ref)
+    st = %{st | session: nil, last_check: nil}
+    [first | rest] = Enum.filter(Tasks.all(st.worktree, task.change), &(&1.id in split.ids))
+
+    Enum.reduce_while(rest, start_task(st, first, nil), fn
+      sub, {st, :converged} -> {:cont, run_task(st, sub)}
+      _sub, done -> {:halt, done}
+    end)
   end
 
   defp stopped(st, run, task, figures, note, soft) do
@@ -2108,15 +2358,21 @@ defmodule Lagrange.Loop.Runner do
     |> Enum.count(&(is_binary(&1.id) and String.starts_with?(&1.id, prefix)))
   end
 
-  defp add_subtask(worktree, task, id, files) do
+  defp add_subtask(worktree, task, id, files),
+    do:
+      insert_under(worktree, task, [
+        "  - [x] #{id} Stable part: #{Enum.map_join(files, ", ", &"`#{&1}`")}"
+      ])
+
+  # `new` goes after the task's line, its continued lines and its subtasks.
+  defp insert_under(worktree, task, new) do
     task_id = task.id
     path = Tasks.file(worktree, task.change)
     lines = path |> File.read!() |> String.split("\n")
     at = Enum.find_index(lines, &match?(%{id: ^task_id}, Gatehouse.OpenSpec.Tasks.line(&1)))
     {before, after_} = Enum.split(lines, (at || task.line - 1) + 1)
     {continued, rest} = Enum.split_while(after_, &String.match?(&1, ~r/^\s+\S/))
-    line = "  - [x] #{id} Stable part: #{Enum.map_join(files, ", ", &"`#{&1}`")}"
-    File.write!(path, Enum.join(before ++ continued ++ [line] ++ rest, "\n"))
+    File.write!(path, Enum.join(before ++ continued ++ new ++ rest, "\n"))
   end
 
   defp scrs(worktree, change),

@@ -102,6 +102,29 @@ defmodule Lagrange.Loop.PlanCheck do
     end
   end
 
+  @doc """
+  The findings of the subtasks of a split (`coding-loop/FR-469`): each
+  needs a Verify step and a `{tokens: N}` estimate within `share` of `budget`.
+  """
+  @spec tasks([map()], pos_integer(), number()) :: [map()]
+  def tasks(tasks, budget, share) do
+    cap = round(budget * share)
+
+    for task <- tasks,
+        finding = verify(task) || estimate(task, cap, share, budget),
+        do: finding
+  end
+
+  defp verify(task) do
+    unless task.text =~ ~r/\bverify\b/i,
+      do:
+        finding(
+          "openspec/changes/#{task.change}/tasks.md",
+          task.line,
+          "task #{task.id} has no Verify step"
+        )
+  end
+
   defp estimate(%{estimate: nil} = task, _cap, _share, _budget),
     do:
       finding(

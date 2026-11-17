@@ -279,6 +279,26 @@ defmodule Lagrange.Loop.Prompt do
     )
   end
 
+  @doc """
+  The planner's split of an overflowed task (`coding-loop/FR-469`): the
+  rest as open subtasks from `first` under the task's line, each within `cap`.
+  """
+  @spec split(RolePrompt.t(), map(), map() | nil, String.t(), pos_integer()) :: String.t()
+  def split(fields, task, note, first, cap) do
+    Enum.join(
+      [
+        RolePrompt.fixed(fields),
+        "## Task #{task.id} of change #{task.change}\n\n#{task.text}\n",
+        "## Partial note of the earlier session\n\n" <> JSON.encode!(note || %{}),
+        "The worktree holds the earlier session's diff of task #{task.id}. Split the rest of the task into subtasks: " <>
+          "write them as new open task lines directly under its line in `openspec/changes/#{task.change}/tasks.md`, " <>
+          "numbered from #{first}, each with a Verify step and a `{tokens: N}` estimate of at most #{cap}. " <>
+          "Change no other line and no other file."
+      ],
+      "\n"
+    )
+  end
+
   # The fields, opening with the skill's invocation when there is a skill.
   defp head(ctx), do: RolePrompt.fixed(%{ctx.fixed | skill: ctx.skill})
 
