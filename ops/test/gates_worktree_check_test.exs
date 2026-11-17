@@ -31,23 +31,7 @@ defmodule Ops.GatesWorktreeCheckTest do
     assert Exception.message(error) =~ "mix gatehouse.worktree.warm"
   end
 
-  @tag scenario: "gates/FR-026/S3"
-  test "a check over the budget fails the step naming the budget", %{tmp_dir: root} do
-    slow = fn _root ->
-      receive do
-      after
-        60 -> []
-      end
-    end
-
-    error =
-      assert_raise Mix.Error, fn ->
-        Ops.Gates.WorktreeCheck.run(root, check: slow, budget_ms: 10)
-      end
-
-    assert Exception.message(error) =~ "budget"
-    assert Exception.message(error) =~ "10 ms"
-  end
+  # gates/FR-026/S3 is measured in CPU time; its tests are in gates_worktree_check_cpu_test.exs, alone.
 
   test "a warm tree passes in silence", %{tmp_dir: root} do
     assert :ok = Ops.Gates.WorktreeCheck.run(root)

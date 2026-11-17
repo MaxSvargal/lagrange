@@ -13,3 +13,9 @@
 ## 3. Gates
 
 - [x] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate run-the-worktree-check-first-and-warm-new-lanes --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+
+## 4. The budget in CPU time (SCR-001)
+
+- [x] 4.1 Measure the `worktree_check` budget in the CPU time of the check in a child `elixir` (design D2, SCR-001), and keep the check's listings few. Verify `ops/test/gates_worktree_check_cpu_test.exs`, `ops/test/gates_worktree_check_test.exs` and `packages/gatehouse_openspec/test/gatehouse/open_spec/warm_worktree_test.exs` pass. The spec sentence and `gates/FR-026/S3` change by the person commit that accepts SCR-001.
+  Fault-injection: ops/lib/gates/worktree_check.ex -- the budget judged on `wall` instead of `cpu`; and the measured CPU forced to 0
+  Caught-by: ops/test/gates_worktree_check_cpu_test.exs -- "a check that waits on a slow host but does little work passes" (wall judged) and "a check that does more work than its budget fails naming the budget and the wall time" (CPU forced to 0)
