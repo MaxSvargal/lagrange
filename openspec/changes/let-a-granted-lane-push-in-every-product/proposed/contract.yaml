@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-518/S1
+    test: test/claude_plugin/lane_push_skill_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-518/S2
+    test: test/claude_plugin/lane_push_skill_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-519/S1
+    test: test/mix/tasks/lagrange_upgrade_test.exs
+    app: lagrange_gen
+  - id: coding-loop/FR-519/S2
+    test: test/mix/tasks/lagrange_upgrade_test.exs
+    app: lagrange_gen
