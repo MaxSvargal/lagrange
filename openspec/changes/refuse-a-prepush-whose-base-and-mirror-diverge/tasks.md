@@ -11,4 +11,5 @@
 
 ## 3. Gates
 
-- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids` and `openspec validate refuse-a-prepush-whose-base-and-mirror-diverge --strict`. Verify each exits 0.
+- [x] 3.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids` and `openspec validate refuse-a-prepush-whose-base-and-mirror-diverge --strict`. Verify each exits 0.
+  Verified: `mix precommit` exit 0, `openspec validate --strict` valid, `mix gatehouse.openspec.ids` 0 collisions, `mix gatehouse.openspec.check` clean, `mix gatehouse.handback` finished with no red and left the heavy tiers to dev1.
