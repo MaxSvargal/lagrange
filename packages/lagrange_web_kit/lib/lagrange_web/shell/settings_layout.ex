@@ -155,12 +155,10 @@ defmodule LagrangeWeb.Shell.SettingsLayout do
   defp section_icon("schedules"), do: "lucide-calendar-clock"
   defp section_icon("name"), do: "lucide-pencil"
   defp section_icon("members"), do: "lucide-users"
-  defp section_icon("model-access"), do: "lucide-bot"
   defp section_icon("api-tokens"), do: "lucide-key-round"
   defp section_icon("usage"), do: "lucide-chart-column"
   defp section_icon("activity"), do: "lucide-activity"
   defp section_icon("organization-notifications"), do: "lucide-bell"
-  defp section_icon("domain-joining"), do: "lucide-at-sign"
   defp section_icon("guidance"), do: "lucide-signpost"
   defp section_icon("billing"), do: "lucide-credit-card"
 
@@ -174,21 +172,19 @@ defmodule LagrangeWeb.Shell.SettingsLayout do
   def section_title("environments"), do: gettext("Environments")
   def section_title("domains"), do: gettext("Domains")
   def section_title("notifications"), do: gettext("Notifications")
-  def section_title("seo"), do: gettext("Search engine metadata")
+  def section_title("seo"), do: gettext("SEO")
   def section_title("connected"), do: gettext("Connected")
-  def section_title("application-secrets"), do: gettext("Application secrets")
+  def section_title("application-secrets"), do: gettext("Secrets")
   def section_title("network"), do: gettext("Network access")
   def section_title("integrations"), do: gettext("Integrations")
   def section_title("schedules"), do: gettext("Schedules")
   # The organization's.
   def section_title("name"), do: gettext("Name")
   def section_title("members"), do: gettext("Members")
-  def section_title("model-access"), do: gettext("Model access")
   def section_title("api-tokens"), do: gettext("API tokens")
   def section_title("usage"), do: gettext("Usage")
   def section_title("activity"), do: gettext("Activity")
   def section_title("organization-notifications"), do: gettext("Notifications")
-  def section_title("domain-joining"), do: gettext("Joining by email domain")
   def section_title("guidance"), do: gettext("Guidance")
   def section_title("billing"), do: gettext("Billing and plan")
 end

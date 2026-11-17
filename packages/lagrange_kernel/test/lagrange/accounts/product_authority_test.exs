@@ -174,17 +174,12 @@ defmodule Lagrange.Accounts.ProductAuthorityTest do
       Generators.Accounts.membership(manager, ctx.tenant)
       Generators.Accounts.membership(refused, ctx.tenant)
 
-      claimed = "c#{System.unique_integer([:positive])}.example.test"
-      {claimant, _} = Generators.Accounts.confirmed_user(email: "c@#{claimed}")
-      Generators.Accounts.membership(claimant, ctx.tenant)
-      claim = Accounts.claim_email_domain!(ctx.tenant.id, claimed, actor: claimant)
       {:ok, pending} = invite(address(), ctx.tenant, manager)
 
       Map.merge(ctx, %{
         domain: domain,
         manager: manager,
         refused: refused,
-        claim: claim,
         pending: pending
       })
     end
@@ -210,26 +205,12 @@ defmodule Lagrange.Accounts.ProductAuthorityTest do
          end},
         {:for_tenant,
          fn actor ->
-           ctx.claim.id in ids(Accounts.email_domain_claims_in(ctx.tenant.id, actor: actor)) or
-             Accounts.events_in(ctx.tenant.id, actor: actor) |> rows() |> Enum.any?()
+           Accounts.events_in(ctx.tenant.id, actor: actor) |> rows() |> Enum.any?()
          end},
         {:for_shared_organization,
          fn actor ->
            ctx.colleague.id in ids(Accounts.organization_members(ctx.tenant.id, actor: actor))
-         end},
-        {:claim,
-         fn actor ->
-           match?(
-             {:ok, _},
-             Accounts.claim_email_domain(ctx.tenant.id, "#{ctx.domain}", actor: actor)
-           )
-         end},
-        {:set_joining,
-         fn actor ->
-           match?({:ok, _}, Accounts.set_domain_joining(ctx.claim, true, actor: actor))
-         end},
-        {:release,
-         fn actor -> :ok == Accounts.release_email_domain_claim(ctx.claim, actor: actor) end}
+         end}
       ]
     end
 

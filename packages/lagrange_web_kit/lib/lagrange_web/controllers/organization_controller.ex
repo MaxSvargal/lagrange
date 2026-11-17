@@ -8,9 +8,8 @@ defmodule LagrangeWeb.OrganizationController do
   to the old organization.
 
   `index/2` binds the only membership without asking, founds "Default" when
-  there is none and no domain-join offer (`accounts/FR-016`), states the offer
-  when there is one, and presents the choice when there are several. `bind/2`
-  refuses rather than falls back to another organization; a refusal carries a
+  there is none (`accounts/FR-016`), and presents the choice when there are
+  several. `bind/2` refuses rather than falls back to another organization; a refusal carries a
   status and an `x-axonn-binding-error` header, matching
   `LagrangeWeb.Plugs.LoadScope`. `create/2` is the way out of the no-membership
   outcome and lands in the new organization.
@@ -19,7 +18,6 @@ defmodule LagrangeWeb.OrganizationController do
   use LagrangeWeb, :controller
 
   alias Lagrange.Accounts.Binding
-  alias Lagrange.Accounts.DomainJoining
   alias Lagrange.Accounts.OrganizationCreation
   alias Lagrange.Accounts.Telemetry
   alias Lagrange.Product.Declaration
@@ -32,63 +30,25 @@ defmodule LagrangeWeb.OrganizationController do
         bind_session(conn, user, tenant_id)
 
       {:error, :no_memberships} ->
-        no_memberships(conn, user, DomainJoining.offers_for(user))
+        no_memberships(conn, user)
 
       {:error, :organization_not_chosen} ->
         render(conn, :index,
           organizations: Binding.organizations(user),
-          offers: DomainJoining.offers_for(user),
           creation_form: creation_form()
         )
     end
   end
 
-  # No offer: found "Default" and bind (`accounts/FR-016`). An offer keeps the
-  # choice on screen, so a colleague's organization is not hidden behind an
-  # empty one.
-  defp no_memberships(conn, user, []) do
+  defp no_memberships(conn, user) do
     case OrganizationCreation.create(user, "Default") do
       {:ok, %{tenant: tenant}} -> bind_session(conn, user, tenant.id)
       {:error, error} -> refuse_creation(conn, user, OrganizationCreation.refusal(error), nil)
     end
   end
 
-  defp no_memberships(conn, user, offers) do
-    # A stated outcome at 200: nothing went wrong. Never render the
-    # organization-scoped surface empty.
-    Telemetry.binding_refused(user.id, nil, :no_memberships)
-
-    render(conn, :none, organizations: [], offers: offers, creation_form: creation_form())
-  end
-
   def bind(conn, %{"tenant_id" => tenant_id}) do
     bind_session(conn, conn.assigns.current_user, tenant_id)
-  end
-
-  @doc """
-  Joins an organization that admits this person's email domain, and binds this
-  session to it, landing on the product's declared home.
-
-  The tenant id is only a request: `DomainJoining.join/2` re-derives the offer
-  and refuses one the person was never made, with nothing written.
-  """
-  def join(conn, %{"tenant_id" => tenant_id}) do
-    user = conn.assigns.current_user
-
-    case DomainJoining.join(user, tenant_id) do
-      {:ok, _membership} ->
-        bind_session(conn, user, tenant_id)
-
-      {:error, reason} ->
-        # One answer for every refusal: which clause failed is what someone
-        # probing identifiers would want to learn.
-        reason = if reason == :not_offered, do: :not_offered, else: :join_failed
-
-        conn
-        |> put_resp_header("x-axonn-join-error", to_string(reason))
-        |> put_status(if(reason == :not_offered, do: 403, else: 500))
-        |> render(:refused, reason: reason, message: nil, creation_form: creation_form())
-    end
   end
 
   @doc """
@@ -129,7 +89,6 @@ defmodule LagrangeWeb.OrganizationController do
     |> put_status(creation_status_for(reason))
     |> render(template,
       organizations: organizations,
-      offers: DomainJoining.offers_for(user),
       creation_form: creation_form(name),
       creation_error: reason || :creation_failed
     )

@@ -207,7 +207,6 @@ packages/lagrange_kernel	lib/lagrange/accounts.ex	lib/lagrange/accounts/api_toke
 # Kept (pay-down-the-ratchet-rows D4): an Ash domain's `resources` section is a
 # compile-time reference; BoundSession came from main after task 3.1.
 packages/lagrange_kernel	lib/lagrange/accounts.ex	lib/lagrange/accounts/bound_session.ex  # owner: @maxsvargal forced: resources
-packages/lagrange_kernel	lib/lagrange/accounts.ex	lib/lagrange/accounts/email_domain_claim.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_kernel	lib/lagrange/accounts.ex	lib/lagrange/accounts/event.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_kernel	lib/lagrange/accounts.ex	lib/lagrange/accounts/guidance_preference.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_kernel	lib/lagrange/accounts.ex	lib/lagrange/accounts/invitation.ex  # owner: @maxsvargal until: 2027-01-27
@@ -219,7 +218,6 @@ packages/lagrange_kernel	lib/lagrange/accounts/api_token.ex	lib/lagrange/account
 # reference, and ProductAllows calls Accounts.Authority, so each resource whose
 # policies name it is compile-connected to it (six rows).
 packages/lagrange_kernel	lib/lagrange/accounts/bound_session.ex	lib/lagrange/accounts/checks/product_allows.ex  # owner: @maxsvargal forced: policies
-packages/lagrange_kernel	lib/lagrange/accounts/email_domain_claim.ex	lib/lagrange/accounts/checks/product_allows.ex  # owner: @maxsvargal forced: policies
 packages/lagrange_kernel	lib/lagrange/accounts/event.ex	lib/lagrange/accounts/checks/product_allows.ex  # owner: @maxsvargal forced: policies
 packages/lagrange_kernel	lib/lagrange/accounts/invitation.ex	lib/lagrange/accounts/checks/product_allows.ex  # owner: @maxsvargal forced: policies
 packages/lagrange_kernel	lib/lagrange/accounts/invitation.ex	lib/lagrange/accounts/event.ex  # owner: @maxsvargal until: 2027-01-27

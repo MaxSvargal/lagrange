@@ -77,8 +77,7 @@ defmodule LagrangeWeb.RouterOptionsTest do
     assert paths(LagrangeWeb.Test.Router) -- paths(router) == [
              {:get, "/organizations"},
              {:post, "/organizations"},
-             {:post, "/organizations/:tenant_id"},
-             {:post, "/organizations/:tenant_id/join"}
+             {:post, "/organizations/:tenant_id"}
            ]
   end
 

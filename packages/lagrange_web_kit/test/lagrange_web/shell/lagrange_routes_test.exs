@@ -16,7 +16,6 @@ defmodule LagrangeWeb.Shell.LagrangeRoutesTest do
     assert {LagrangeWeb.AuthController, :request_reset} = plug("POST", "/reset")
     assert {LagrangeWeb.ConfirmationController, :show} = plug("GET", "/confirm_new_user/t")
     assert {LagrangeWeb.OrganizationController, :index} = plug("GET", "/organizations")
-    assert {LagrangeWeb.OrganizationController, :join} = plug("POST", "/organizations/t/join")
     assert {LagrangeWeb.InvitationController, :accept} = plug("POST", "/invitations/i/accept")
     assert {LagrangeWeb.ExportController, :show} = plug("GET", "/exports/t")
     assert {LagrangeWeb.WebhookController, :receive} = plug("POST", "/webhooks/telegram")
