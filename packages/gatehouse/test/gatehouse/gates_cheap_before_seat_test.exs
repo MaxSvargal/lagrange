@@ -3,13 +3,15 @@ defmodule Gatehouse.GatesCheapBeforeSeatTest do
   `testing/FR-1318`: a prepush that would wait for a seat first runs the
   cheap steps whose prerequisites all lie in the cheap stage, holding no
   seat; a red among them ends the run with no seat wait.
+  `testing/FR-1319`: the seat run then skips each early step that passed
+  on the same tree, or on the same inputs for a step with `paths:`.
 
   Both host seats are held by a holder process of the test, which frees
   them when the test says: after an early step lands, or after a delay. A
   stub step tells the test when it started, so each assertion compares the
   starts with the moment the seats were freed.
   """
-  # protects: testing/FR-1318, a prepush red on a cheap step that waits for a host seat first, or a cheap step that needs the build run outside the seat
+  # protects: testing/FR-1318, a prepush red on a cheap step that waits for a host seat first, or a cheap step that needs the build run outside the seat; testing/FR-1319, the seat run rerunning an early pass on the same tree or inputs
   # Sync: it sets the gate root, the heavy-run port, the host seats and the cheap settings.
   use ExUnit.Case, async: false
 
@@ -290,5 +292,45 @@ defmodule Gatehouse.GatesCheapBeforeSeatTest do
       refute Enum.any?(Map.values(run.rows), &(&1 =~ "cheap red"))
       assert run.rows["compile"] =~ ~r/^ok/
     end
+  end
+
+  defp starts_of(run, name), do: for({^name, at} <- run.starts, do: at)
+
+  @tag scenario: "testing/FR-1319/S1"
+  test "the seat run skips the passed steps", %{holder: holder} do
+    steps = s1() |> List.replace_at(1, stub("text", :ok))
+    run = prepush(steps, on_result: free_after(holder, @cheap))
+
+    assert run.outcome == :ok, "the run ended #{inspect(run.outcome)}"
+    assert run.freed, "the seats were never freed"
+
+    for name <- @cheap do
+      assert [at] = starts_of(run, name), "#{name} started #{length(starts_of(run, name))} times"
+      assert at < run.freed
+      assert run.rows[name] =~ ~r/^passed earlier/
+      refute run.rows[name] =~ "on its inputs"
+    end
+
+    assert [compile_at] = starts_of(run, "compile")
+    assert compile_at > run.freed
+  end
+
+  @tag scenario: "testing/FR-1319/S2"
+  test "a changed tree reruns the steps whose key changed", %{holder: holder, dir: dir} do
+    steps = [
+      stub("loop.rehearsal", :ok, paths: ["a.txt"]),
+      stub("text", :ok, paths: ["b.txt"]),
+      stub("compile", :ok)
+    ]
+
+    change = fn -> File.write!(Path.join(dir, "a.txt"), "changed while it waits\n") end
+    run = prepush(steps, on_result: free_after(holder, @cheap, change))
+
+    assert run.outcome == :ok, "the run ended #{inspect(run.outcome)}"
+    assert [early, again] = starts_of(run, "loop.rehearsal")
+    assert early < run.freed and again > run.freed
+    assert run.rows["loop.rehearsal"] =~ ~r/^ok/
+    assert [_once] = starts_of(run, "text")
+    assert run.rows["text"] =~ ~r/^passed earlier/
   end
 end

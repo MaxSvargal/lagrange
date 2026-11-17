@@ -7,7 +7,10 @@
 
 ## 2. Skip what passed (`testing/FR-1319`)
 
-- [ ] 2.1 After 1.1, write `testing/FR-1319/S1` and `S2` first in the same file, over a seat that frees after a delay; S1 red when the seat run restarts the passed steps. Then record the early passes in the ledger and content key store `run_with_ledger/3` reads (design D4). Verify S1, S2 and `gates_test.exs`. Oracle: recording a pass under the step name alone, not its tree key, fails S2. {tokens: 25000}
+- [x] 2.1 After 1.1, write `testing/FR-1319/S1` and `S2` first in the same file, over a seat that frees after a delay; S1 red when the seat run restarts the passed steps. Then record the early passes in the ledger and content key store `run_with_ledger/3` reads (design D4). Verify S1, S2 and `gates_test.exs`. Oracle: recording a pass under the step name alone, not its tree key, fails S2. {tokens: 25000}
+  Verified: S1 and S2 green with FR-1318/S1 to S4 and `gates_test.exs` (28 tests). The early stage of 1.1 already runs through `run_with_ledger/3`, so its passes land in `_build/prepush.passed` and the content key store with no new code. The held seats free once the early steps land, so the delay is the early stage itself. In S2, `a.txt` changes while the run waits: `loop.rehearsal` (reads it) runs again, `text` (reads `b.txt`) stays skipped. The two faults below were each put in, run, and reverted.
+  Fault-injection: the early stage runs through `run/2` with no ledger, so the seat run starts `loop.rehearsal` and `text` again; and, separately, a ledger row counts under the step name alone, not its tree.
+  Caught-by: `packages/gatehouse/test/gatehouse/gates_cheap_before_seat_test.exs` (FR-1319/S1: `loop.rehearsal started 2 times`; FR-1319/S2: `assert [early, again] = starts_of(run, "loop.rehearsal")`).
 
 ## 3. Measure
 
