@@ -9,6 +9,11 @@ defmodule Mix.Tasks.Lagrange.Canary do
 
       mix lagrange.canary
       mix lagrange.canary --json
+      mix lagrange.canary --landed SHA --host
+
+  `--landed SHA` builds the non-blocking products at that landed commit, in a detached worktree
+  of it, prints each line and ends with `canary-failed: PRODUCT:STEP,...`; a failing product
+  does not raise. The blocking products are built by the push gate and not here.
   """
 
   use Mix.Task
@@ -16,10 +21,19 @@ defmodule Mix.Tasks.Lagrange.Canary do
   @impl Mix.Task
   def run(argv) do
     {opts, _} =
-      OptionParser.parse!(argv, strict: [json: :boolean])
+      OptionParser.parse!(argv, strict: [json: :boolean, landed: :string, host: :boolean])
 
     root = Ops.Gates.root()
 
+    if sha = opts[:landed], do: landed(root, sha), else: build(root, opts)
+  end
+
+  defp landed(root, sha) do
+    {_outcome, failed} = Ops.Canary.landed(root, sha)
+    Mix.shell().info("canary-failed: " <> Enum.join(failed, ","))
+  end
+
+  defp build(root, opts) do
     results = Ops.Canary.run(Ops.Canary.products(root), root, Path.join(root, "tmp/canary"))
 
     if opts[:json],

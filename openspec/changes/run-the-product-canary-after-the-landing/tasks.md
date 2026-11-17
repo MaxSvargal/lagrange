@@ -8,7 +8,7 @@
 
 ## 2. The landed run (`testing/FR-295`, `deployment/FR-419`)
 
-- [ ] 2.1 Write `testing/FR-295/S9` first in `ops/test/canary_landed_test.exs` over fixture products, one blocking, then add `mix lagrange.canary --landed SHA --host`: a detached worktree of SHA, every non-blocking product built through `Ops.Canary.run/3`, the lines printed, the outcome returned with a `failed` list of `PRODUCT:STEP`. Done when S9 is green.
+- [x] 2.1 Write `testing/FR-295/S9` first in `ops/test/canary_landed_test.exs` over fixture products, one blocking, then add `mix lagrange.canary --landed SHA --host`: a detached worktree of SHA, every non-blocking product built through `Ops.Canary.run/3`, the lines printed, the outcome returned with a `failed` list of `PRODUCT:STEP`. Done when S9 is green.
   Fault-injection: the run builds the checkout's working tree and not the named sha, and then it builds the blocking product too.
   Caught-by: `ops/test/canary_landed_test.exs`, "the landed commit is built where it landed".
 

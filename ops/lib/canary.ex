@@ -145,6 +145,52 @@ defmodule Ops.Canary do
     outcome(results, root, base(root))
   end
 
+  @doc """
+  Builds the non-blocking products of the canary file as it stands at the landed commit `sha`,
+  in a detached worktree of that commit under `tmp/landed/`, with the clones kept in `tmp/canary`
+  (`testing/FR-295`). Prints each product's line and returns `{outcome, failed}`, the
+  outcome as `report_products/2` gives it and `failed` the `PRODUCT:STEP` of each product that
+  did not pass; it never raises for a failing product and never builds a blocking one.
+  """
+  @spec landed(Path.t(), String.t()) ::
+          {:ok | {:warned, String.t()} | {:skipped, String.t()}, [String.t()]}
+  def landed(root, sha) do
+    tree = Path.join([root, "tmp/landed", sha])
+    File.rm_rf!(tree)
+    File.mkdir_p!(Path.dirname(tree))
+    :ok = git(["worktree", "prune"], root)
+
+    with :ok <- git(["worktree", "add", "--detach", "--force", tree, sha], root) do
+      try do
+        products = tree |> products() |> Map.reject(fn {_name, source} -> source[:blocking] end)
+        results = run(products, tree, Path.join(root, "tmp/canary"))
+        print(results)
+
+        {landed_outcome(results),
+         for(
+           r <- results,
+           r.status != :ok,
+           do: "#{r.product}:#{r.step |> String.split(":") |> hd()}"
+         )}
+      after
+        git(["worktree", "remove", "--force", tree], root)
+      end
+    else
+      {:error, output} -> {{:skipped, "checkout #{sha}: " <> tail(output)}, ["lagrange:checkout"]}
+    end
+  end
+
+  defp landed_outcome(results) do
+    fails = for %{status: :fail} = result <- results, do: headline(result)
+    skips = for %{status: :skipped} = result <- results, do: headline(result)
+
+    cond do
+      fails != [] -> {:warned, Enum.join(fails ++ skips, "; ")}
+      skips != [] -> {:skipped, Enum.join(skips, "; ")}
+      true -> :ok
+    end
+  end
+
   defp print(results) do
     for result <- results do
       color = if result.status == :ok, do: :green, else: :yellow
