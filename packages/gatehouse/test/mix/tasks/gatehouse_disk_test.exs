@@ -1,7 +1,6 @@
 defmodule Mix.Tasks.GatehouseDiskTest do
   @moduledoc "`testing/FR-1057/S6`: `mix gatehouse.disk` answers the floor's question."
-  # Sync: the reading is an override every reader shares.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Gatehouse.Config
   alias Mix.Tasks.Gatehouse.Disk
@@ -11,15 +10,9 @@ defmodule Mix.Tasks.GatehouseDiskTest do
   @gib 1024 * 1024 * 1024
 
   setup %{tmp_dir: dir} do
-    Config.put_override(:disk_floor_env, :unset)
-    Config.put_override(:root, dir)
-    Config.put_override(:disk_free_bytes, 3 * @gib)
-
-    on_exit(fn ->
-      Config.delete_override(:root)
-      Config.delete_override(:disk_free_bytes)
-      Config.delete_override(:disk_floor_env)
-    end)
+    Config.put_scoped(:disk_floor_env, :unset)
+    Config.put_scoped(:root, dir)
+    Config.put_scoped(:disk_free_bytes, 3 * @gib)
   end
 
   @tag scenario: "testing/FR-1057/S6"

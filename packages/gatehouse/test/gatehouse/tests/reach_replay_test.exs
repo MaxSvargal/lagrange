@@ -9,8 +9,7 @@ defmodule Gatehouse.Tests.ReachReplayTest do
   """
   # protects: testing/FR-1298
   # guards: Mix.Tasks.Gatehouse.Reach.Replay
-  # Sync: the root is an override every reader shares.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Gatehouse.Config
   alias Mix.Tasks.Gatehouse.Reach.Replay
@@ -52,8 +51,7 @@ defmodule Gatehouse.Tests.ReachReplayTest do
   """
 
   setup %{tmp_dir: root} do
-    Config.put_override(:root, root)
-    on_exit(fn -> Config.delete_override(:root) end)
+    Config.put_scoped(:root, root)
   end
 
   defp project!(root, tests, settings \\ @settings) do
@@ -189,7 +187,7 @@ defmodule Gatehouse.Tests.ReachReplayTest do
   defp stand_in(root, outcomes, once \\ []) do
     {:ok, seen} = Agent.start_link(fn -> MapSet.new() end)
 
-    Config.put_override(:mix_test, fn _root, _app, tests, _env, _timeout ->
+    Config.put_scoped(:mix_test, fn _root, _app, tests, _env, _timeout ->
       faulted = faulted(root)
 
       results =
@@ -205,8 +203,6 @@ defmodule Gatehouse.Tests.ReachReplayTest do
         true -> {:exit, 2, Enum.join(failed)}
       end
     end)
-
-    on_exit(fn -> Config.delete_override(:mix_test) end)
   end
 
   defp outcome(outcomes, faulted, once?, key, seen) do

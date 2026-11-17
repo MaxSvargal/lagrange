@@ -9,8 +9,7 @@ defmodule Gatehouse.GatesCheapStopTest do
   clock.
   """
   # protects: testing/FR-1308, a cheap red that lets affected start or boundary.packages run on, or that drops the other cheap steps' findings
-  # Sync: it sets the gate root, the heavy-run port and the cheap settings.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Gatehouse.{Config, Gates, GitFixture}
 
@@ -27,23 +26,16 @@ defmodule Gatehouse.GatesCheapStopTest do
   end
 
   setup %{tmp_dir: dir} do
-    {:ok, socket} = :gen_tcp.listen(0, ip: {127, 0, 0, 1})
-    {:ok, port} = :inet.port(socket)
-    :gen_tcp.close(socket)
+    port = Gatehouse.Ports.heavy_port()
 
-    Config.put_override(:heavy_port, port)
-    Config.put_override(:disk_floor_env, :unset)
-    Config.put_override(:root, dir)
-    Config.put_override(:docker_free_bytes, {:ok, 100 * @gib})
-    Config.put_override(:cheap_env, %{})
+    Config.put_scoped(:heavy_port, port)
+    Config.put_scoped(:disk_floor_env, :unset)
+    Config.put_scoped(:root, dir)
+    Config.put_scoped(:docker_free_bytes, {:ok, 100 * @gib})
+    Config.put_scoped(:cheap_env, %{})
     GitFixture.repo!(dir, %{"a.txt" => "a\n", ".gitignore" => "/_build/\n"})
 
-    on_exit(fn ->
-      :persistent_term.erase(Gate)
-
-      for key <- [:root, :docker_free_bytes, :heavy_port, :disk_floor_env, :cheap_env],
-          do: Config.delete_override(key)
-    end)
+    on_exit(fn -> :persistent_term.erase(Gate) end)
 
     write_events(dir)
     {:ok, dir: dir}
@@ -277,7 +269,7 @@ defmodule Gatehouse.GatesCheapStopTest do
 
   @tag scenario: "testing/FR-1308/S3"
   test "GATEHOUSE_KEEP_GOING=1 does not keep it going" do
-    Config.put_override(:cheap_env, %{"GATEHOUSE_KEEP_GOING" => "1"})
+    Config.put_scoped(:cheap_env, %{"GATEHOUSE_KEEP_GOING" => "1"})
     {c, steps} = s1()
     run = prepush(c, steps)
 
@@ -290,7 +282,7 @@ defmodule Gatehouse.GatesCheapStopTest do
   @tag scenario: "testing/FR-1308/S4"
   test "--all and GATEHOUSE_CHEAP_STOP=0 run every step as without the rule" do
     for {opts, env} <- [{[all: true], %{}}, {[], %{"GATEHOUSE_CHEAP_STOP" => "0"}}] do
-      Config.put_override(:cheap_env, env)
+      Config.put_scoped(:cheap_env, env)
       {c, steps} = s1(order: @cheap ++ ["compile", "affected"])
       run = prepush(c, steps, opts)
 
@@ -324,7 +316,7 @@ defmodule Gatehouse.GatesCheapStopTest do
   test "a green run starts every step outside the cheap stage as it does without the rule" do
     [on, off] =
       for env <- [%{}, %{"GATEHOUSE_CHEAP_STOP" => "0"}] do
-        Config.put_override(:cheap_env, env)
+        Config.put_scoped(:cheap_env, env)
         {c, steps} = s1(order: @cheap ++ ["compile", "affected"], rehearsal: :ok)
         run = prepush(c, steps)
         refute run.raised

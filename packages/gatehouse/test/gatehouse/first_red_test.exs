@@ -5,8 +5,7 @@ defmodule Gatehouse.FirstRedTest do
   """
   # protects: a red that waits for the end of a 20-minute gate, and a changed
   # test that waits behind forty others.
-  # Sync: it sets the gate root and the heavy-run port.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Gatehouse.{Config, Events, Gates, GitFixture}
   alias Gatehouse.Tests.{Closure, Risk, Store}
@@ -61,20 +60,13 @@ defmodule Gatehouse.FirstRedTest do
   end
 
   setup %{tmp_dir: dir} do
-    {:ok, socket} = :gen_tcp.listen(0, ip: {127, 0, 0, 1})
-    {:ok, port} = :inet.port(socket)
-    :gen_tcp.close(socket)
+    port = Gatehouse.Ports.heavy_port()
 
-    Config.put_override(:heavy_port, port)
-    Config.put_override(:disk_floor_env, :unset)
-    Config.put_override(:root, dir)
-    Config.put_override(:docker_free_bytes, {:ok, 100 * @gib})
+    Config.put_scoped(:heavy_port, port)
+    Config.put_scoped(:disk_floor_env, :unset)
+    Config.put_scoped(:root, dir)
+    Config.put_scoped(:docker_free_bytes, {:ok, 100 * @gib})
     GitFixture.repo!(dir, %{"a.txt" => "a\n", ".gitignore" => "/_build/\n"})
-
-    on_exit(fn ->
-      for key <- [:root, :docker_free_bytes, :heavy_port, :disk_floor_env],
-          do: Config.delete_override(key)
-    end)
 
     {:ok, dir: dir}
   end

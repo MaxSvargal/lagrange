@@ -1,7 +1,12 @@
 defmodule Mix.Tasks.Lagrange.MaintainTest do
   @moduledoc "`mix lagrange.maintain --json` prints the summary as one JSON object (`testing/FR-302`)."
-  # Sync: node_global -- the task finds its root from the working directory.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
+
+  # The root the tasks find, scoped to this test in place of its working directory.
+  defp in_root(dir, fun) do
+    Gatehouse.Config.put_scoped(:root, dir)
+    fun.()
+  end
 
   setup %{tmp_dir: root} do
     File.write!(Path.join(root, ".gitignore"), "/_build/\n")
@@ -35,7 +40,7 @@ defmodule Mix.Tasks.Lagrange.MaintainTest do
   test "--json prints one object naming the branch, each commit and each left-out step", %{
     root: root
   } do
-    File.cd!(root, fn -> Mix.Tasks.Lagrange.Maintain.run(["--json"]) end)
+    in_root(root, fn -> Mix.Tasks.Lagrange.Maintain.run(["--json"]) end)
 
     assert_received {:mix_shell, :info, [json]}
     refute_received {:mix_shell, :info, _}

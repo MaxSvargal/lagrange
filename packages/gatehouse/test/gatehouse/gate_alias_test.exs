@@ -1,6 +1,11 @@
 defmodule Gatehouse.GateAliasTest do
-  # Sync: node_cwd -- the gatehouse tasks find the root from the working directory
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
+
+  # The root the tasks find, scoped to this test in place of its working directory.
+  defp in_root(dir, fun) do
+    Gatehouse.Config.put_scoped(:root, dir)
+    fun.()
+  end
 
   # protects: testing/FR-1226, the refusal names an alias that records no pass; testing/FR-1227, a wrapped alias records its pass only when green; testing/FR-1228, hook setup warns about an unwrapped gate alias
 
@@ -40,9 +45,8 @@ defmodule Gatehouse.GateAliasTest do
   end
 
   defp refusal(dir) do
-    assert catch_exit(
-             File.cd!(dir, fn -> Mix.Tasks.Gatehouse.Passed.run(["prepush", "HEAD"]) end)
-           ) == {:shutdown, 1}
+    assert catch_exit(in_root(dir, fn -> Mix.Tasks.Gatehouse.Passed.run(["prepush", "HEAD"]) end)) ==
+             {:shutdown, 1}
 
     assert_received {:mix_shell, :error, [message]}
     message
@@ -143,7 +147,7 @@ defmodule Gatehouse.GateAliasTest do
     assert {out, 0} = prepush(dir)
     assert out =~ "prepush: pass recorded"
 
-    File.cd!(dir, fn -> Mix.Tasks.Gatehouse.Passed.run(["prepush", "HEAD"]) end)
+    in_root(dir, fn -> Mix.Tasks.Gatehouse.Passed.run(["prepush", "HEAD"]) end)
     assert_received {:mix_shell, :info, ["prepush: passed on HEAD"]}
   end
 
@@ -168,7 +172,7 @@ defmodule Gatehouse.GateAliasTest do
   end
 
   defp githooks(dir) do
-    assert File.cd!(dir, fn -> Mix.Tasks.Gatehouse.Githooks.run([]) end) == :ok
+    assert in_root(dir, fn -> Mix.Tasks.Gatehouse.Githooks.run([]) end) == :ok
     assert_received {:mix_shell, :info, ["git core.hooksPath -> " <> _]}
   end
 
