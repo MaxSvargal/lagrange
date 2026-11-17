@@ -9,7 +9,8 @@ defmodule Lagrange.Engine.Profiles.Profile do
       `Lagrange.ModelAccess.Tier`; a shipped `fallback_tier` is `:environment`,
       the environment's CLI fallback (`model-access/FR-031`);
     * `ladder` -- one rung per attempt, the last repeating, each
-      `%{effort: effort, tier: tier | nil}` (`agents/FR-276`);
+      `%{effort: effort, tier: tier | nil}` (`agents/FR-276`), and
+      `model:` when the rung names one (`agents/FR-549`);
     * `max_turns` -- `nil` for no `--max-turns`;
     * `tools` -- the built-in tools as a list, or `:default` (every built-in
       tool), which only a role's shipped default may be;
@@ -78,7 +79,11 @@ defmodule Lagrange.Engine.Profiles.Profile do
             image: %{},
             run_budget_usd: nil
 
-  @type rung :: %{effort: String.t() | nil, tier: atom() | nil}
+  @type rung :: %{
+          required(:effort) => String.t() | nil,
+          required(:tier) => atom() | nil,
+          optional(:model) => String.t()
+        }
   @type t :: %__MODULE__{
           tier: atom(),
           fallback_tier: atom() | :environment | nil,
@@ -256,10 +261,11 @@ defmodule Lagrange.Engine.Profiles.Profile do
     rung = Map.new(rung, fn {key, value} -> {to_string(key), value} end)
     effort = rung["effort"]
     tier = rung["tier"]
+    model = rung["model"]
 
     cond do
-      Map.keys(rung) -- ["effort", "tier"] != [] ->
-        {:error, "a rung names only effort and tier"}
+      Map.keys(rung) -- ["effort", "tier", "model"] != [] ->
+        {:error, "a rung names only effort, tier and model"}
 
       not (is_nil(effort) or is_integer(Models.effort_rank(effort))) ->
         {:error, "effort #{inspect(effort)} is not one of #{Enum.join(Models.efforts(), ", ")}"}
@@ -267,13 +273,22 @@ defmodule Lagrange.Engine.Profiles.Profile do
       not (is_nil(tier) or not is_nil(Models.tier(tier))) ->
         {:error, "tier #{inspect(tier)} is not a tier"}
 
+      not (is_nil(model) or catalogued?(model)) ->
+        {:error, "model #{inspect(model)} is not a model the catalog holds"}
+
       true ->
-        {:ok, %{effort: effort && to_string(effort), tier: Models.tier(tier)}}
+        {:ok, put_model(%{effort: effort && to_string(effort), tier: Models.tier(tier)}, model)}
     end
   end
 
   defp cast_rung(effort) when is_binary(effort), do: cast_rung(%{"effort" => effort})
   defp cast_rung(_other), do: {:error, "each rung must be a map with an effort"}
+
+  defp catalogued?(model),
+    do: is_binary(model) and Models.check(model, :anthropic) != {:error, :unknown_model}
+
+  defp put_model(rung, nil), do: rung
+  defp put_model(rung, model), do: Map.put(rung, :model, model)
 
   defp cast_names(names) when is_list(names) do
     if Enum.all?(names, &is_binary/1),
