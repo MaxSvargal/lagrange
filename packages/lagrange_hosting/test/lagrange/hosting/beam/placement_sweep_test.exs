@@ -266,19 +266,23 @@ defmodule Lagrange.Hosting.Beam.PlacementSweepTest do
     gateway = gateway(2048)
     place(gateway, record(:running).id, 1536)
 
-    capture_log(fn ->
-      {waited_us, refused} =
-        :timer.tc(fn -> Placements.admit(PlacedMechanism, browser(1536), wait_ms: 0) end)
+    # the configured 15 minutes are past the test timeout: a call that used
+    # them ends the test there
+    log =
+      capture_log(fn ->
+        assert {:error, :no_capacity} =
+                 Placements.admit(PlacedMechanism, browser(1536), wait_ms: 0)
 
-      assert {:error, :no_capacity} = refused
-      assert waited_us < 5_000_000
+        {waited_us, refused} =
+          :timer.tc(fn -> Placements.admit(PlacedMechanism, browser(1536), wait_ms: 600) end)
 
-      {waited_us, refused} =
-        :timer.tc(fn -> Placements.admit(PlacedMechanism, browser(1536), wait_ms: 600) end)
+        assert {:error, :no_capacity} = refused
+        assert waited_us >= 600_000
+      end)
 
-      assert {:error, :no_capacity} = refused
-      assert waited_us in 600_000..5_000_000
-    end)
+    # the log is the node's, so another test's gateway is told apart by name
+    refusal = ~r/no room for \S+ \(1536MB\) on gateway #{Regex.escape(gateway.node_name)}:/
+    assert length(Regex.scan(refusal, log)) == 2, log
   end
 
   @tag scenario: "sandbox/FR-309/S1"
