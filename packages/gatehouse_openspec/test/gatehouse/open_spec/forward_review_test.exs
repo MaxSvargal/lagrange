@@ -112,6 +112,28 @@ defmodule Gatehouse.OpenSpec.ForwardReviewTest do
     assert message =~ "door-missing" and message =~ "Options"
   end
 
+  test "a schema without the section, or a change without a schema, is reported not checked", %{
+    tmp_dir: root
+  } do
+    put(root, "openspec/schemas/shop/templates/design.md", "## Context\n")
+
+    for id <- ["shop-a", "shop-b"] do
+      change(root, id, %{"design.md" => "x"})
+      put(root, "openspec/changes/#{id}/.openspec.yaml", "schema: shop\ncreated: 2026-11-20\n")
+    end
+
+    change(root, "bare", %{"design.md" => "x"})
+    put(root, "openspec/changes/bare/.openspec.yaml", "created: 2026-11-20\n")
+
+    findings = ForwardReview.findings(root, since: ~D[2026-11-12])
+
+    assert Enum.map(findings, & &1.message) |> Enum.sort() ==
+             ["not checked: bare (no schema)", "not checked: shop"]
+
+    assert Enum.all?(findings, & &1.advisory)
+    assert {:ok, _} = Gatehouse.Gates.run_check(ForwardReview, root)
+  end
+
   test "a change with tasks and no design fails; a schema with no section passes", %{
     tmp_dir: root
   } do

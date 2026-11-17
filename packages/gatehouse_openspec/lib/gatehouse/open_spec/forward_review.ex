@@ -29,14 +29,38 @@ defmodule Gatehouse.OpenSpec.ForwardReview do
         []
 
       since ->
-        for change <- tree.changes,
-            Citations.covered?(change, since),
-            required = required(root, Metadata.text(change.metadata, "schema")),
-            required != [],
-            finding <- judge(root, change, required),
-            do: finding
+        covered = Enum.filter(tree.changes, &Citations.covered?(&1, since))
+        schemas = covered |> Enum.map(&Metadata.text(&1.metadata, "schema")) |> Enum.uniq()
+        required = Map.new(schemas, &{&1, required(root, &1)})
+
+        unchecked =
+          for {schema, []} <- required,
+              schema != nil,
+              do:
+                advisory(
+                  "not checked: #{schema}",
+                  "openspec/schemas/#{schema}/templates/design.md"
+                )
+
+        for(
+          change <- covered,
+          schema = Metadata.text(change.metadata, "schema"),
+          do: {change, schema}
+        )
+        |> Enum.flat_map(fn {change, schema} ->
+          if required[schema] == [], do: [], else: judge(root, change, required[schema])
+        end)
+        |> Enum.concat(unchecked)
+        |> Enum.concat(
+          for change <- covered,
+              Metadata.text(change.metadata, "schema") == nil,
+              do: advisory("not checked: #{change.id} (no schema)", change.yaml_path)
+        )
     end
   end
+
+  defp advisory(message, file),
+    do: %Finding{rule: "forward review", file: file, message: message, advisory: true}
 
   defp required(_root, nil), do: []
 
