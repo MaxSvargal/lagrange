@@ -57,6 +57,7 @@ no assertion on time), **benchmark** (a time a scenario states, kept in a
 | 24 | `packages/lagrange_model_access/test/lagrange/model_access/delegated_termination_test.exs:93` | terminate under 3 s | work: the wedged child is gone and the wrapper's exit status is SIGKILL's; ceiling |
 | 25 | `packages/lagrange_model_access/test/lagrange/model_access/delegated_stdin_test.exs:64` | EOF seen under 1 s | work: exit 0 within the ceiling; the control test already proves the same child hangs without the fix |
 | 26 | `packages/lagrange_web_kit/test/lagrange_web/plugs/health_test.exs:60` | health under 2.5 s | work: the hanging stub matches `timeout: 2_000`, so the bound passed is the configured one (`testing/FR-048/S1`); ceiling |
+| 27 | `packages/gatehouse/test/gatehouse/gate_slot_peak_test.exs:117` (`testing/FR-1310/S1`), red in the 1117e train prepush on the Mac under load, 6 of 6 green alone | two children that each hold 600 MB for 10 s from their own boot, so a slow boot of one leaves the windows apart, and repeated bytes that the memory compressor shrinks under pressure | order: each child holds random bytes and says so, then waits for its stdin to close; the gate holds its own 400 MB of random bytes and keeps both children for 10 s from the moment both have said they hold, then closes their stdin; the peak bound (a lower bound) and `wall >= 10` stay |
 
 ### D2. A peak that does not depend on host speed
 

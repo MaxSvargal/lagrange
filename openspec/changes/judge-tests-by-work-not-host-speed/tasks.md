@@ -26,6 +26,10 @@
 - [x] 2.5 Apply design D5 to `testing/FR-1033/S1` in `packages/gatehouse_openspec/test/claude_plugin/background_gate_test.exs` and its stub step. Verify S1 to S4. Oracle: a commit hook that runs the gate in the foreground leaves no commit while the step waits and fails S1. {tokens: 30000}
   Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/scripts/background-gate.sh -- the gate worker runs in the foreground (no trailing `&` on its `nohup` line)
   Caught-by: packages/gatehouse_openspec/test/claude_plugin/background_gate_test.exs:158 -- testing/FR-1033/S1 a commit returns at once and its verdict lands later (the commit never returned; test timed out after 120000ms)
+- [x] 2.6 Apply design D1 row 27 to `testing/FR-1310/S1` in `packages/gatehouse/test/gatehouse/gate_slot_peak_test.exs`: the children hold random bytes until their stdin closes, and the gate keeps them 10 s from the moment both said they hold. Verify the file, and the scenario with one child booted 15 s late through an `elixir` wrapper on `PATH`. Oracle: a peak that keeps the largest process of the tree, not the sum, fails S1. {tokens: 30000}
+  Added 2026-11-17 at the orchestrator's word: S1 went red in the 1117e train prepush on the Mac under load and passed 6 of 6 alone. Reproduced with an `elixir` wrapper that boots the second child 15 s late: the base test read 1090 MiB; with row 27 it passed, and the file passed 6 of 6.
+  Fault-injection: packages/gatehouse/priv/mix/gate_slot.exs -- `tree_kib/2` keeps the largest process of the tree (`Enum.max()` in place of `Enum.sum()`)
+  Caught-by: packages/gatehouse/test/gatehouse/gate_slot_peak_test.exs:117 -- testing/FR-1310/S1 a run records its tree, not its largest process (peak 604 MiB)
 
 ## 3. Platform package tests
 
