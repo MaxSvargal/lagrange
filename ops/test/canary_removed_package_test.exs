@@ -141,6 +141,60 @@ defmodule Ops.CanaryRemovedPackageTest do
     refute refusal =~ "fixture_inside_a_package"
   end
 
+  @tag scenario: "testing/FR-1043/S4"
+  test "the refusal runs no product build and no git beyond fetching the sources",
+       %{tmp_dir: tmp} do
+    app = product(tmp, "app", @naming_product)
+    {lagrange, _removing} = lagrange(tmp, [%{name: :app, git: app}])
+
+    bin = Path.join(tmp, "bin")
+    record = Path.join(tmp, "record")
+    File.mkdir_p!(bin)
+
+    for tool <- ["git", "mix"] do
+      real = System.find_executable(tool)
+      path = Path.join(bin, tool)
+
+      File.write!(path, """
+      #!/bin/sh
+      echo "#{tool} $*" >> "#{record}"
+      exec "#{real}" "$@"
+      """)
+
+      File.chmod!(path, 0o755)
+    end
+
+    ops = Path.expand("..", __DIR__)
+    code = "IO.puts(inspect(Ops.Canary.report(#{inspect(lagrange)}, \"0\")))"
+
+    {out, 0} =
+      System.cmd(
+        "sh",
+        [
+          "-c",
+          ~s(PATH="$1:$PATH" exec "$2" run --no-compile --no-deps-check --no-start -e "$3"),
+          "sh",
+          bin,
+          System.find_executable("mix"),
+          code
+        ],
+        cd: ops,
+        env: [{"MIX_ENV", "test"}],
+        stderr_to_stdout: true
+      )
+
+    assert out =~ "app apps/app/mix.exs:9 names lagrange_platform"
+
+    calls = record |> File.read!() |> String.split("\n", trim: true)
+    refute Enum.any?(calls, &String.starts_with?(&1, "mix"))
+
+    for "git " <> args <- calls do
+      assert args =~
+               ~r/(^| )(rev-parse|log|diff|ls-tree|show|cat-file|merge-base|rev-list|fetch|clone|init|remote|config|checkout|clean|reset|archive|--no-pager)( |$)/,
+             "unexpected git call: git #{args}"
+    end
+  end
+
   @tag scenario: "testing/FR-1043/S2"
   test "a removed package no product names passes and is named as unused", %{tmp_dir: tmp} do
     app = product(tmp, "app", @commenting_product)
