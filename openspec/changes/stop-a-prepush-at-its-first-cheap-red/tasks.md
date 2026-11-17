@@ -22,4 +22,5 @@
 
 ## 4. Gates
 
-- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate stop-a-prepush-at-its-first-cheap-red --strict`. Verify each exits 0. {tokens: 15000}
+- [x] 4.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate stop-a-prepush-at-its-first-cheap-red --strict`. Verify each exits 0. {tokens: 15000}
+  Verified: each exits 0 on the tree of 2.2 (`id collisions: 0`, `openspec: clean`, the change valid); 3.1 stays open until 2.1 reaches dev1.
