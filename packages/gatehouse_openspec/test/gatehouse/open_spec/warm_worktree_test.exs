@@ -153,6 +153,38 @@ defmodule Gatehouse.OpenSpec.WarmWorktreeTest do
     end
   end
 
+  @tag scenario: "testing/FR-1326/S2"
+  test "a missing artifact is built, for that dependency alone", %{tmp_dir: dir} do
+    r = repo(dir)
+    File.mkdir_p!(Path.join(r.main, "deps/brotli/c_src"))
+    File.mkdir_p!(Path.join(r.main, "deps/brotli/priv"))
+    File.mkdir_p!(Path.join(r.main, "_build/test/lib/brotli"))
+
+    File.ln_s!(
+      "../../../../deps/brotli/priv",
+      Path.join(r.main, "_build/test/lib/brotli/priv")
+    )
+
+    assert {:ok, %{copied: true, compiled: ["brotli"]}} =
+             Warm.warm(r.wt, from: r.main, mix: r.mix)
+
+    assert mix_calls(r.log) == "test deps.compile brotli --force\n"
+    assert Warm.check(r.wt) == []
+  end
+
+  @tag scenario: "testing/FR-1326/S2"
+  test "an artifact the compile does not produce is an error naming the dependency", %{
+    tmp_dir: dir
+  } do
+    r = repo(dir)
+    File.mkdir_p!(Path.join(r.main, "deps/brotli/c_src"))
+    File.mkdir_p!(Path.join(r.main, "deps/brotli/priv"))
+    File.write!(r.mix, "#!/bin/sh\nexit 0\n")
+
+    assert {:error, message} = Warm.warm(r.wt, from: r.main, mix: r.mix)
+    assert message =~ "brotli"
+  end
+
   @tag scenario: "testing/FR-1326/S5"
   test "a directory that is not a worktree, or a source with no _build, is refused and unchanged",
        %{

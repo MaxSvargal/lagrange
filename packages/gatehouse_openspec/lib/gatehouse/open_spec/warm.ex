@@ -79,7 +79,7 @@ defmodule Gatehouse.OpenSpec.Warm do
 
     with :ok <- worktree(dir),
          {:ok, from} <- source(dir, opts[:from]) do
-      copy_from(from, dir)
+      with {:ok, done} <- copy_from(from, dir), do: build_gaps(dir, done, opts)
     end
   end
 
@@ -129,6 +129,51 @@ defmodule Gatehouse.OpenSpec.Warm do
     File.write!(Path.join(dir, "_build/gatehouse_prepared"), stamp(dir))
     {:ok, %{copied: true, compiled: []}}
   end
+
+  # Only a dependency the check names is built; one the copy brought whole is not touched (design D2).
+  defp build_gaps(dir, done, opts) do
+    case Enum.uniq(for finding <- check(dir), do: finding.dep) do
+      [] -> {:ok, done}
+      deps -> compile(dir, deps, done, opts)
+    end
+  end
+
+  defp compile(dir, deps, done, opts) do
+    mix = opts[:mix] || System.find_executable("mix")
+
+    Enum.reduce_while(deps, :ok, fn dep, :ok ->
+      case System.cmd(mix, ["deps.compile", dep, "--force"],
+             cd: dir,
+             env: mix_env() ++ (opts[:env] || []),
+             stderr_to_stdout: true
+           ) do
+        {_, 0} -> {:cont, :ok}
+        {out, _} -> {:halt, {:error, "mix deps.compile #{dep} failed in #{dir}:\n" <> tail(out)}}
+      end
+    end)
+    |> case do
+      :ok -> still_missing(dir, %{done | compiled: deps})
+      error -> error
+    end
+  end
+
+  defp still_missing(dir, done) do
+    case check(dir) do
+      [] ->
+        {:ok, done}
+
+      findings ->
+        {:error,
+         "#{dir} still lacks a dependency artifact:\n" <> Enum.join(describe(findings), "\n")}
+    end
+  end
+
+  defp mix_env,
+    do:
+      [{"MIX_ENV", "test"}] ++
+        Enum.map(~w(MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS), &{&1, nil})
+
+  defp tail(out), do: out |> String.split("\n") |> Enum.take(-20) |> Enum.join("\n")
 
   defp stamp(dir) do
     lock = Path.join(dir, "mix.lock") |> File.read() |> elem(1)
