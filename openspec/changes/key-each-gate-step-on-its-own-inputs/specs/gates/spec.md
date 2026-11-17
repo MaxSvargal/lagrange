@@ -84,12 +84,13 @@ When a project names a baseline under `step_inputs:` in `.gatehouse.exs`, `mix g
 
 ### Requirement: `gates/FR-033` - a step that timed out on the application controller runs once more
 
-A gate step that ends with an exit on a timed-out call to `:application_controller` SHALL run once more before it is judged; a second such end, and any other end, SHALL be the step's own. The gate SHALL print that it ran the step again and name the call.
+A gate step that ends with an exit on a timed-out call to `:application_controller` SHALL run once more before it is judged; a second such end, and any other end, SHALL be the step's own. The gate SHALL print that it ran the step again and name the call, and SHALL record the rerun in the step's catch-ledger row so the rerun rate can be read.
 
 #### Scenario: a slow controller costs one rerun {#gates/FR-033/S1}
 - **GIVEN** a step whose first run exits with a timed-out `GenServer.call` to `:application_controller` and whose second run passes
 - **WHEN** the gate runs it
 - **THEN** the step passes and the run prints that it ran the step again
+- **AND** the step's ledger row records one rerun
 
 #### Scenario: two timeouts fail the step {#gates/FR-033/S2}
 - **GIVEN** a step whose two runs both end that way
