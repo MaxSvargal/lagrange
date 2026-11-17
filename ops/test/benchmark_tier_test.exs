@@ -8,11 +8,18 @@ defmodule Ops.BenchmarkTierTest do
   use ExUnit.Case, async: true
 
   @root Path.expand("../..", __DIR__)
-  @suites ["packages/gatehouse", "packages/lagrange_engine", "packages/lagrange_kernel"]
+  @suites [
+    "packages/gatehouse",
+    "packages/lagrange_engine",
+    "packages/lagrange_kernel",
+    "packages/lagrange_loop"
+  ]
   @benchmarks [
     "packages/gatehouse/test/gatehouse/source_rules_test.exs",
+    "packages/gatehouse/test/gatehouse/gate_preflight_test.exs",
     "packages/lagrange_engine/test/lagrange/engine/admission_concurrency_test.exs",
-    "packages/lagrange_kernel/test/lagrange/http_test.exs"
+    "packages/lagrange_kernel/test/lagrange/http_test.exs",
+    "packages/lagrange_loop/test/lagrange/loop/rehearse_preflight_test.exs"
   ]
 
   defp tier, do: Enum.find(LagrangeTestKit.Tiers.all(), &(&1[:tag] == :benchmark))
