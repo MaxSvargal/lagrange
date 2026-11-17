@@ -113,6 +113,45 @@ defmodule Gatehouse.Catches do
     Events.append(root, "step_red", data, [source: gate] ++ opts)
   end
 
+  @cheap_window 50
+  @cheap_passes 5
+
+  @doc """
+  The step keys of `gate` measured as cheap (`testing/FR-1309`): among each
+  step's last #{@cheap_window} `gate_step` events, at least #{@cheap_passes}
+  passes whose median seconds is under `threshold`.
+  """
+  @spec cheap(Path.t(), String.t() | atom(), number()) :: MapSet.t(String.t())
+  def cheap(root, gate, threshold) do
+    gate = Events.key(to_string(gate))
+
+    for %{"data" => %{"gate" => ^gate, "step" => step} = data} <-
+          Events.read(root, kind: "gate_step"),
+        reduce: %{} do
+      acc -> Map.update(acc, step, [data], &[data | &1])
+    end
+    |> Enum.flat_map(fn {step, newest_first} ->
+      passes =
+        for %{"status" => status, "seconds" => seconds} <- Enum.take(newest_first, @cheap_window),
+            status in ["ok", "warned"],
+            is_number(seconds),
+            do: seconds
+
+      if length(passes) >= @cheap_passes and median(passes) < threshold, do: [step], else: []
+    end)
+    |> MapSet.new()
+  end
+
+  defp median(values) do
+    sorted = Enum.sort(values)
+    count = length(sorted)
+    middle = div(count, 2)
+
+    if rem(count, 2) == 1,
+      do: Enum.at(sorted, middle),
+      else: (Enum.at(sorted, middle - 1) + Enum.at(sorted, middle)) / 2
+  end
+
   defp run_status([_ | _], _results), do: "failed"
 
   defp run_status([], results),
