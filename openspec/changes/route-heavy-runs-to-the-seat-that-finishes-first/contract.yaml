@@ -64,3 +64,9 @@ scenarios:
   - id: deployment/FR-422/S3
     test: test/gatehouse/heavy_pull_test.exs
     app: gatehouse
+  - id: testing/FR-1353/S1
+    test: test/gatehouse/heavy_toolchain_test.exs
+    app: gatehouse
+  - id: testing/FR-1353/S2
+    test: test/gatehouse/heavy_toolchain_test.exs
+    app: gatehouse
