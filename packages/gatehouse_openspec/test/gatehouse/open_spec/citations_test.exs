@@ -84,6 +84,20 @@ defmodule Gatehouse.OpenSpec.CitationsTest do
            ]
   end
 
+  @tag scenario: "verification/FR-1018/S5"
+  test "an extensionless path is resolved", %{tmp_dir: root} do
+    put(root, "ops/bin/run-gate", Enum.map_join(1..20, &"line #{&1}\n"))
+    git_init(root)
+    commit(root, "b")
+    proposal(root, "cite-script", "Run at `ops/bin/run-gate:30` and `ops/bin/run-gate:12`.")
+    proposal(root, "cite-word", "Looked at `S1:2` only.")
+
+    assert failed(root) == [
+             "cite-script: `ops/bin/run-gate:30`: ops/bin/run-gate has 20 lines",
+             "cite-word: the Why cites no file, repository or `## Evidence`"
+           ]
+  end
+
   test "without the origin change archived no change is covered", %{tmp_dir: root} do
     proposal(root, "cite-nothing", "It felt slow.")
 

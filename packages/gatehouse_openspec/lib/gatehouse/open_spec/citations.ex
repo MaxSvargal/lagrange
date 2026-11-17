@@ -14,9 +14,8 @@ defmodule Gatehouse.OpenSpec.Citations do
   alias Gatehouse.Finding
   alias Gatehouse.OpenSpec.{Metadata, Tree}
 
-  @citation ~r/`([\w.\/-]+\.[A-Za-z]\w*):(\d+)(?:-(\d+))?`(?: to `:(\d+)`)?/
+  @citation ~r/`((?:[\w.\/-]+\.[A-Za-z]\w*|(?:[\w.-]+\/)+[\w-]+)):(\d+)(?:-(\d+))?`(?: to `:(\d+)`)?/
   @remote ~r/`[\w.-]+@[0-9a-f]{7,40}:[^`\s]+:\d+/
-  @archived ~r"/archive/(\d{4}-\d{2}-\d{2})-learn-from-each-incident/"
 
   @impl true
   def findings(root), do: findings(root, [])
@@ -40,16 +39,20 @@ defmodule Gatehouse.OpenSpec.Citations do
     end
   end
 
-  defp since(tree) do
+  @doc false
+  def since(tree, origin \\ "learn-from-each-incident") do
+    archived = ~r"/archive/(\d{4}-\d{2}-\d{2})-#{Regex.escape(origin)}/"
+
     Enum.find_value(tree.archived_deltas, fn {_cap, path, _text} ->
-      case Regex.run(@archived, path) do
+      case Regex.run(archived, path) do
         [_, day] -> Date.from_iso8601!(day)
         nil -> nil
       end
     end)
   end
 
-  defp covered?(change, since) do
+  @doc false
+  def covered?(change, since) do
     case Date.from_iso8601(to_string(Metadata.text(change.metadata, "created"))) do
       {:ok, day} -> Date.compare(day, since) != :lt
       _ -> false
