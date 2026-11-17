@@ -786,8 +786,34 @@ defmodule Lagrange.Loop.Runner do
               rule_answered(st, task, switched, ask, answer)
 
             {:left, note} ->
-              st = Map.put(st, :base_conflicts, MapSet.put(conflicts, task.change))
-              park_on_base(st, task, ask <> "; " <> note)
+              case standing_merge(st, task, paths) do
+                {:merged, run} ->
+                  start_task(st, task, switched, run)
+
+                left ->
+                  st = Map.put(st, :base_conflicts, MapSet.put(conflicts, task.change))
+                  ask = ask <> "; " <> note
+
+                  case left do
+                    {:failed, run, finding} ->
+                      ask = ask <> merge_failed(finding)
+
+                      record(st, run, task.change, "verdict", %{
+                        "task" => task.id,
+                        "verdict" => "waiting",
+                        "ask" => ask
+                      })
+
+                      Ash.update!(run, %{ask: ask}, action: :park)
+                      {%{st | session: nil, last_check: nil}, :waiting}
+
+                    {:left, finding} ->
+                      park_on_base(st, task, ask <> merge_failed(finding))
+
+                    nil ->
+                      park_on_base(st, task, ask)
+                  end
+              end
           end
       end
     end
@@ -835,6 +861,169 @@ defmodule Lagrange.Loop.Runner do
     run = Ash.update!(run, %{}, action: :resume)
     Inbox.withdraw_group(st.root, run, ask)
     start_task(st, task, switched, run)
+  end
+
+  defp merge_failed(finding), do: "; merge by standing setting failed: " <> finding
+
+  # `coding-loop/FR-470`: under `standing: [base_moved: :merge]` one coder turn
+  # resolves the conflict a rule left, once per change and base commit; a path
+  # reserved to a person or a reserved radius keeps the ask with no turn.
+  defp standing_merge(st, task, paths) do
+    standing = st.config[:standing] || []
+    commit = Git.commit(st.worktree, st.brings)
+
+    cond do
+      standing[:base_moved] != :merge or Map.get(st, :mode) == :plan or
+        st.radius[task.change] in standing[:reserve] or
+          Enum.any?(paths, &reserved?(st.root, &1)) ->
+        nil
+
+      earlier = earlier_merge(st, task, commit) ->
+        {:left, earlier}
+
+      true ->
+        merge_turn(st, task, paths, commit)
+    end
+  end
+
+  defp reserved?(root, path) do
+    String.starts_with?(path, "openspec/specs/") or Path.basename(path) == "contract.yaml" or
+      Regex.match?(~r{^openspec/changes/[^/]+/person/}, path) or
+      Enum.any?(
+        List.wrap(Gatehouse.Config.get(:readonly, [], root)),
+        &Gatehouse.Glob.match?(&1, path)
+      )
+  end
+
+  defp earlier_merge(st, task, commit) do
+    Event
+    |> Ash.Query.for_read(:in_repo, %{repo_root: st.root})
+    |> Ash.Query.filter(
+      change == ^task.change and kind == "standing_merge" and data[:commit] == ^commit
+    )
+    |> Ash.Query.limit(1)
+    |> Ash.read!()
+    |> case do
+      [event] -> event.data["finding"] || "an earlier attempt on #{commit}"
+      [] -> nil
+    end
+  end
+
+  defp merge_turn(st, task, paths, commit) do
+    wt = st.worktree
+    head = Git.run!(wt, ["rev-parse", "HEAD"])
+    _ = Git.run(wt, ["merge", "-q", "--no-edit", st.brings], env: Git.runner_env())
+    entry = coder_entry(st, task.change)
+
+    session = %{
+      id: nil,
+      model: entry,
+      batch: Batch.new(task, entry[:model], :line),
+      peak: 0,
+      sizes: [],
+      ended: "the merge turn ran"
+    }
+
+    run =
+      Ash.create!(
+        TaskRun,
+        %{
+          loop_id: st.loop.id,
+          repo_root: st.root,
+          change: task.change,
+          task: task.id,
+          branch: st.branches[task.change],
+          model: entry[:model],
+          radius: st.radius[task.change]
+        },
+        action: :start
+      )
+
+    fields = Prompt.fields(wt, task, st.config, entry, 0)
+    prompt = Prompt.merge(fields, st.brings, wt, paths)
+
+    finding =
+      case turn(%{st | session: session}, %{prompt: prompt, resume: nil, role: :coder}) do
+        {:ok, turn} ->
+          figures = Stream.figures(turn.events, Weights.from(st.config))
+
+          record_turn(
+            %{st | session: session},
+            run,
+            task,
+            %{role: :coder, resume: nil},
+            turn,
+            figures
+          )
+
+          merge_finding(st, task, paths)
+
+        {:error, reason} ->
+          "the merge turn failed: #{one_line(reason)}"
+      end
+
+    to = Git.run!(wt, ["rev-parse", "HEAD"])
+
+    record(st, run, task.change, "standing_merge", %{
+      "task" => task.id,
+      "base" => st.brings,
+      "commit" => commit,
+      "paths" => paths,
+      "finding" => finding
+    })
+
+    if finding do
+      Git.run!(wt, ["reset", "-q", "--hard", head])
+      Git.run!(wt, ["clean", "-q", "-fd"])
+      {:failed, run, finding}
+    else
+      record(st, run, task.change, "base_merged", %{
+        "base" => st.brings,
+        "commit" => commit,
+        "from" => head,
+        "to" => to,
+        "resolved_by" => "agent"
+      })
+
+      AskStream.standing_decided(run, "base_moved", "merge", %{"paths" => paths, "merge" => to})
+      {:merged, run}
+    end
+  end
+
+  # `coding-loop/FR-382`'s failure checks, then the commit gate on the merged tree.
+  defp merge_finding(st, task, paths) do
+    wt = st.worktree
+    base = Git.commit(wt, st.brings)
+
+    cond do
+      Git.commit(wt, "MERGE_HEAD") != nil ->
+        "the turn left the merge in progress"
+
+      not match?({:ok, _}, Git.run(wt, ["merge-base", "--is-ancestor", base, "HEAD"])) ->
+        "the branch does not hold #{st.brings}"
+
+      path = Enum.find(paths, &marked?(wt, &1)) ->
+        "a conflict marker is left in #{path}"
+
+      Git.changed(wt) != [] ->
+        "the turn left uncommitted changes in " <> Enum.join(Git.changed(wt), ", ")
+
+      true ->
+        gate = st.config[:gate]
+        check = st.check.(wt, gate, st.base, gate_opts(st, task.change, task.id))
+        trace(st, task.change, task.id, gate, check)
+
+        case check do
+          %{passed: true} ->
+            nil
+
+          %{findings: [f | _]} ->
+            "the commit gate failed on the merged tree: #{f.file}: #{f.message}"
+
+          _ ->
+            "the commit gate failed on the merged tree"
+        end
+    end
   end
 
   defp park_on_base(st, task, ask) do

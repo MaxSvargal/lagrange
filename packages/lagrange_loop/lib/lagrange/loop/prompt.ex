@@ -299,6 +299,23 @@ defmodule Lagrange.Loop.Prompt do
     )
   end
 
+  @doc """
+  The merge turn of a standing setting (`coding-loop/FR-470`): resolve the
+  conflicted `paths` of the merge of `base` the runner left in `worktree` and commit it.
+  """
+  @spec merge(RolePrompt.t(), String.t(), Path.t(), [String.t()]) :: String.t()
+  def merge(fields, base, worktree, paths) do
+    Enum.join(
+      [
+        RolePrompt.fixed(fields),
+        "The base #{base} conflicts with the branch: the runner left its merge in progress " <>
+          "with conflicts in #{Enum.join(paths, ", ")}. Resolve these paths, stage them and commit " <>
+          "the merge with `git -C #{worktree} commit --no-edit`. Change nothing else; the task's turn follows."
+      ],
+      "\n"
+    )
+  end
+
   # The fields, opening with the skill's invocation when there is a skill.
   defp head(ctx), do: RolePrompt.fixed(%{ctx.fixed | skill: ctx.skill})
 
