@@ -67,7 +67,8 @@
 
 - [x] 4.1 Cut `docs/agents/measurements.md` by design D7 and move its change sections whole to `docs/measurements/2026.md`. Verify `mix docs.rules` reports the page within its row of 2676 bytes and every moved record is in the year file. Tick task 3.2 of `fix-seven-loop-and-lane-gaps-found-on-1116` with a line naming this change. {no-behavior: moves recorded text between two pages} {tokens: 25000}
   The 25 sections from line 75 moved whole to the year file (each body line checked present there); each rule heading keeps one line with its pointer. `mix docs.rules` reports no byte warning; the page is 2674 bytes of its 2676 row, with the `verification/FR-905` line of task 1.3 in it. Task 3.2 of `fix-seven-loop-and-lane-gaps-found-on-1116` is ticked with a line naming this change.
-- [ ] 4.2 File `openspec/changes/fix-seven-loop-and-lane-gaps-found-on-1116/scr/001-a-memory-rerun-that-a-work-based-peak-makes-moot.md` from the SCR template, proposing that `gates/FR-024` and task 3.4 be dropped once `verification/FR-905` is modified here. Verify the SCR names both and the date. {no-behavior: planning only} {tokens: 10000}
+- [x] 4.2 File `openspec/changes/fix-seven-loop-and-lane-gaps-found-on-1116/scr/001-a-memory-rerun-that-a-work-based-peak-makes-moot.md` from the SCR template, proposing that `gates/FR-024` and task 3.4 be dropped once `verification/FR-905` is modified here. Verify the SCR names both and the date. {no-behavior: planning only} {tokens: 10000}
+  Deviation: by the coordinator, the SCR is not filed in `fix-seven-loop-and-lane-gaps-found-on-1116`, whose loop runs on dev1. It is written, dated 2026-11-17, names `gates/FR-024` and task 3.4, and goes to that loop in the hand-back.
 - [ ] 4.3 Run every test file of design D1 under `mix gatehouse.flake PATH --repeat 20 --load 3` and record the counts as one `MEASURED` line. Verify 0 failures in each. {no-behavior: measurement} {tokens: 20000}
 
 ## 5. Gates
