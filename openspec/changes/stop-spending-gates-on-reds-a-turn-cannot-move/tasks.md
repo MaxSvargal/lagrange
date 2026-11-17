@@ -38,7 +38,16 @@
   Caught-by: packages/lagrange_loop/test/lagrange/loop/red_reuse_test.exs:78 -- "a red under another fingerprint runs the gate and records the key"
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- `outcome/2` never gave `red_person`
   Caught-by: packages/lagrange_loop/test/lagrange/loop/red_reuse_test.exs:119 -- "each gate run records its outcome"
-- [ ] 3.2 Write `coding-loop/FR-526/S1`, `S2` and `S5` first in the same file; red on `main`, where the gate runs again after each park and after a turn with no edit. Then add the lookup of design D5 behind `start_check/2` and before the check of `checked/7`, the `check_reused` event naming the reused event, and the park keyed `red-unmoved:<change>:<task>` for a task whose last run stalled on the reused verdict; a check on a `verify_host` is never reused. Verify the five scenarios of FR-526 and `coding-loop/FR-033` S5 pass. Oracle: the scripted gate's run count is 1 across 1.1's park and 1.2's start in S1. {tokens: 90000}
+- [x] 3.2 Write `coding-loop/FR-526/S1`, `S2` and `S5` first in the same file; red on `main`, where the gate runs again after each park and after a turn with no edit. Then add the lookup of design D5 behind `start_check/2` and before the check of `checked/7`, the `check_reused` event naming the reused event, and the park keyed `red-unmoved:<change>:<task>` for a task whose last run stalled on the reused verdict; a check on a `verify_host` is never reused. Verify the five scenarios of FR-526 and `coding-loop/FR-033` S5 pass. Oracle: the scripted gate's run count is 1 across 1.1's park and 1.2's start in S1. {tokens: 90000}
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/red_reuse_test.exs test/lagrange/loop/handoff_test.exs test/lagrange/loop/restart_session_test.exs test/host_parity_test.exs` (S1 to S5, the verify host and the not-stalled restart green; S1, S2 and S5 red before the change), and the whole package suite (755 of 758, the three older parse assertions of 2.1). The `check_reused` event names the reused `gate_run` by its `seq`, the key the parity check reads as a database id. The one ask of S5 is the run's own, which the park folds into its inbox item (`coding-loop/FR-363`); the key `red-unmoved:<change>:<task>` is recorded on the park's verdict, since a second inbox item would make two asks. A red `gate_run` also records `failing` and `gaming`, so a reused gaming red is still refused.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- `reused/3` never found a recorded red
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/red_reuse_test.exs:156 -- "the next task after a park reuses the red"
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- `reused/3` read the database on a verify host
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/red_reuse_test.exs:264 -- "a check on a verify host is never reused"
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- `recorded_red/1` took a red that exited 75
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/red_reuse_test.exs:133 -- "a capped run on the same key runs the gate"
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- `red_unmoved?/4` did not compare the last run's last check
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/red_reuse_test.exs:226 -- "a restart after a run that did not stall on that red starts a turn"
 
 ## 4. Where the gate time went
 

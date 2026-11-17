@@ -3,8 +3,17 @@ defmodule Lagrange.Loop.RedReuseTest do
   # environment that already hold its red; each gate run records what keys it.
   use Lagrange.Loop.Case, async: true
 
-  alias Lagrange.Loop.Log
-  alias Lagrange.Loop.Store.{Event, Loop}
+  alias Lagrange.Loop.{Inbox, Log}
+  alias Lagrange.Loop.Store.{Event, Loop, TaskRun}
+
+  @red [%{"step" => "format", "file" => "lib/a.ex", "line" => 1, "message" => "RED marker"}]
+  @partial %{
+    "partial" => true,
+    "done" => "nothing",
+    "fragile" => "nothing",
+    "next" => "nothing",
+    "blocked" => "waits on a person"
+  }
 
   # The scripted check, counting its runs in the test's mailbox.
   defp counting(test) do
@@ -22,7 +31,8 @@ defmodule Lagrange.Loop.RedReuseTest do
     end
   end
 
-  # A `gate_run` of `change` recorded before this loop: red unless `exit` is 0.
+  # A `gate_run` of `change` recorded before this loop, in a loop that ended
+  # stalled; `{loop, event}`.
   defp prior_run!(root, change, data) do
     loop =
       Ash.create!(
@@ -33,22 +43,35 @@ defmodule Lagrange.Loop.RedReuseTest do
 
     Ash.update!(loop, %{outcome: :stalled}, action: :finish)
 
-    Ash.create!(
-      Event,
-      %{
-        loop_id: loop.id,
-        repo_root: root,
-        change: change,
-        task: "1.1",
-        kind: "gate_run",
-        data:
-          Map.merge(
-            %{"task" => "1.1", "gate" => "precommit", "duration_ms" => 1000, "log" => "/l.log"},
-            data
-          )
-      },
-      action: :record
+    event =
+      Ash.create!(
+        Event,
+        %{
+          loop_id: loop.id,
+          repo_root: root,
+          change: change,
+          task: "1.1",
+          kind: "gate_run",
+          data:
+            Map.merge(
+              %{"task" => "1.1", "gate" => "precommit", "duration_ms" => 1000, "log" => "/l.log"},
+              data
+            )
+        },
+        action: :record
+      )
+
+    {loop, event}
+  end
+
+  # The prior loop's task 1.1 ended stalled.
+  defp stalled_run!(root, loop) do
+    TaskRun
+    |> Ash.create!(
+      %{loop_id: loop.id, repo_root: root, change: "c", task: "1.1", branch: "b"},
+      action: :start
     )
+    |> Ash.update!(%{ask: "the turn moved no line"}, action: :stall)
   end
 
   defp red_repo(dir),
@@ -78,7 +101,13 @@ defmodule Lagrange.Loop.RedReuseTest do
   test "a red under another fingerprint runs the gate and records the key", %{dir: dir} do
     root = red_repo(dir)
     {tree, base} = key(root)
-    prior_run!(root, "c", %{"exit" => 1, "tree" => tree, "base" => base, "env" => "F1"})
+
+    prior_run!(
+      root,
+      "c",
+      %{"exit" => 1, "outcome" => "red_agent", "findings" => @red}
+      |> Map.merge(%{"tree" => tree, "base" => base, "env" => "F1"})
+    )
 
     {{:ok, _outcome, loop}, _script} =
       run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}}],
@@ -104,15 +133,156 @@ defmodule Lagrange.Loop.RedReuseTest do
   test "a capped run on the same key runs the gate", %{dir: dir} do
     root = red_repo(dir)
     {tree, base} = key(root)
-    prior_run!(root, "c", %{"exit" => 75, "tree" => tree, "base" => base, "env" => "F"})
 
-    {_result, _script} =
+    prior_run!(
+      root,
+      "c",
+      %{"exit" => 75, "outcome" => "red_agent", "findings" => @red}
+      |> Map.merge(%{"tree" => tree, "base" => base, "env" => "F"})
+    )
+
+    {{:ok, _outcome, loop}, _script} =
       run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}}],
         check: counting(self()),
         fingerprint: fn _env -> "F" end
       )
 
     assert gate_runs() >= 1
+    assert [_] = events(loop, "start_check")
+    assert events(loop, "check_reused") == []
+  end
+
+  @tag scenario: "coding-loop/FR-526/S1"
+  test "the next task after a park reuses the red", %{dir: dir} do
+    root =
+      repo!(dir, %{"c" => %{tasks: tasks(["1.1 One", "1.2 Two"])}}, files: %{"lib/a.ex" => "RED"})
+
+    {{:ok, _outcome, loop}, script} =
+      run_loop(root, ["c"], [%{note: @partial}, %{write: %{"lib/a.ex" => "a"}}],
+        check: counting(self()),
+        fingerprint: fn _env -> "F" end
+      )
+
+    [first, last] = events(loop, "gate_run")
+    assert first.data["task"] == "1.1"
+    assert last.data["outcome"] == "green"
+    assert gate_runs() == 2
+
+    assert [%{data: %{"task" => "1.2", "seq" => seq}}] =
+             Enum.filter(events(loop, "check_reused"), &(&1.data["task"] == "1.2"))
+
+    assert seq == first.seq
+    [_one, two] = ScriptedAgent.requests(script)
+    assert two.prompt =~ "RED marker"
+  end
+
+  @tag scenario: "coding-loop/FR-526/S2"
+  test "a turn that made no edit runs no gate", %{dir: dir} do
+    root = red_repo(dir)
+
+    {{:ok, :stalled, loop}, _script} =
+      run_loop(root, ["c"], [%{}], check: counting(self()), fingerprint: fn _env -> "F" end)
+
+    assert gate_runs() == 1
+    assert [run] = runs(loop)
+    assert run.ask =~ "the turn moved no line"
+  end
+
+  @tag scenario: "coding-loop/FR-526/S5"
+  test "a restart onto the red it stalled on parks before a gate and a turn", %{dir: dir} do
+    root = red_repo(dir)
+    {tree, base} = key(root)
+
+    {prior, event} =
+      prior_run!(
+        root,
+        "c",
+        %{"exit" => 1, "outcome" => "red_agent", "findings" => @red, "log" => "/gates/l.log"}
+        |> Map.merge(%{"tree" => tree, "base" => base, "env" => "F"})
+      )
+
+    stalled_run!(root, prior)
+
+    {{:ok, :waiting, loop}, script} =
+      run_loop(root, ["c"], [], check: counting(self()), fingerprint: fn _env -> "F" end)
+
+    assert gate_runs() == 0
+    assert ScriptedAgent.requests(script) == []
+    assert [run] = runs(loop)
+    assert run.ask =~ "/gates/l.log"
+
+    # The one ask is the run's, folded into its inbox item (`coding-loop/FR-363`).
+    assert [item] =
+             for(i <- Inbox.items(root), is_nil(i.closed_at), i.change == "c", do: i)
+
+    assert item.reason =~ "/gates/l.log"
+    seq = event.seq
+
+    assert [%{data: %{"key" => "red-unmoved:c:1.1", "red_unmoved" => ^seq}}] =
+             Enum.filter(events(loop, "verdict"), &(&1.data["verdict"] == "waiting"))
+  end
+
+  @tag scenario: "coding-loop/FR-526/S5"
+  test "a restart after a run that did not stall on that red starts a turn", %{dir: dir} do
+    root = red_repo(dir)
+    {tree, base} = key(root)
+
+    {prior, _event} =
+      prior_run!(
+        root,
+        "c",
+        %{"exit" => 1, "outcome" => "red_agent", "findings" => @red}
+        |> Map.merge(%{"tree" => tree, "base" => base, "env" => "F"})
+      )
+
+    # Its last check was a later gate run on another tree.
+    Ash.create!(
+      Event,
+      %{
+        loop_id: prior.id,
+        repo_root: root,
+        change: "c",
+        task: "1.1",
+        kind: "gate_run",
+        data: %{"task" => "1.1", "gate" => "precommit", "exit" => 0, "tree" => "other"}
+      },
+      action: :record
+    )
+
+    stalled_run!(root, prior)
+
+    {{:ok, :converged, _loop}, script} =
+      run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}}],
+        check: counting(self()),
+        fingerprint: fn _env -> "F" end
+      )
+
+    assert [_turn] = ScriptedAgent.requests(script)
+  end
+
+  @tag scenario: "coding-loop/FR-526/S5"
+  test "a check on a verify host is never reused", %{dir: dir} do
+    root = red_repo(dir)
+    {tree, base} = key(root)
+
+    prior_run!(
+      root,
+      "c",
+      %{"exit" => 1, "outcome" => "red_agent", "findings" => @red}
+      |> Map.merge(%{"tree" => tree, "base" => base, "env" => "F"})
+    )
+
+    {:ok, profile} = Lagrange.Loop.HostProfile.load(root)
+
+    {{:ok, _outcome, loop}, _script} =
+      run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}}],
+        check: counting(self()),
+        fingerprint: fn _env -> "F" end,
+        profile: %{profile | verify_host: "verify.example"}
+      )
+
+    assert [_] = events(loop, "start_check")
+    assert events(loop, "check_reused") == []
   end
 
   @tag scenario: "coding-loop/FR-527/S1"

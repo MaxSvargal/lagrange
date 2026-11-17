@@ -1023,10 +1023,55 @@ defmodule Lagrange.Loop.Runner do
 
     settle_person_reds(st, task.change, start_check)
 
-    case person_red(start_check) do
-      nil -> first_attempt(st, run, task, start_check, {skill, switched, mode})
-      findings -> person_park(st, run, task, findings)
+    cond do
+      findings = person_red(start_check) -> person_park(st, run, task, findings)
+      red_unmoved?(st, run, task, start_check) -> red_unmoved_park(st, run, task, start_check)
+      true -> first_attempt(st, run, task, start_check, {skill, switched, mode})
     end
+  end
+
+  # `coding-loop/FR-526/S5`: the reused red is the last check of the task's
+  # last run, and that run stalled on it.
+  defp red_unmoved?(st, run, task, %{reused: seq}) do
+    last =
+      TaskRun
+      |> Ash.Query.for_read(:in_repo, %{repo_root: st.root})
+      |> Ash.Query.filter(change == ^task.change and task == ^task.id and id != ^run.id)
+      |> Ash.read!()
+      |> List.last()
+
+    match?(%{state: :stalled}, last) and last_check(last) == seq
+  end
+
+  defp red_unmoved?(_st, _run, _task, _check), do: nil
+
+  # The `gate_run` event the last check of `run` ran or reused.
+  defp last_check(run) do
+    Event
+    |> Ash.Query.for_read(:of_loop, %{loop_id: run.loop_id})
+    |> Ash.Query.filter(task == ^run.task and kind in ["gate_run", "check_reused"])
+    |> Ash.read!()
+    |> List.last()
+    |> case do
+      %{kind: "gate_run", seq: seq} -> seq
+      %{kind: "check_reused", data: %{"seq" => seq}} -> seq
+      _ -> nil
+    end
+  end
+
+  defp red_unmoved_park(st, run, task, check) do
+    messages = check.findings |> Enum.map(& &1.message) |> Enum.uniq() |> Enum.join("; ")
+
+    ask =
+      "task #{task.id} stalled on this red and neither the tree, the base nor the machine " <>
+        "moved since: #{messages}; the gate's log #{check.log}; move one of them, then answer " <>
+        "with mix lagrange.loop answer"
+
+    park(st, run, task, ask, %{
+      "red_unmoved" => check.reused,
+      "key" => "red-unmoved:#{task.change}:#{task.id}",
+      "log" => check.log
+    })
   end
 
   defp first_attempt(st, run, task, start_check, {skill, switched, mode}) do
@@ -1163,16 +1208,98 @@ defmodule Lagrange.Loop.Runner do
   defp start_check(st, task) do
     tree = Worktree.snapshot_tree(st.worktree)
 
-    case st.last_check do
-      %{tree: ^tree} = check ->
-        record(st, nil, task.change, "check_reused", %{"task" => task.id, "tree" => tree})
-        {st, check}
+    held =
+      case st.last_check do
+        %{tree: ^tree} = check -> check
+        _ -> reused(st, task, tree)
+      end
+
+    case held do
+      %{} = check ->
+        reused!(st, task, check, %{})
+        {%{st | last_check: check}, check}
 
       _ ->
         check = run_check(st, task)
         record(st, nil, task.change, "start_check", Map.put(check_data(check), "task", task.id))
         {%{st | last_check: check}, check}
     end
+  end
+
+  defp reused!(st, task, check, data) do
+    record(
+      st,
+      nil,
+      task.change,
+      "check_reused",
+      Map.merge(data, %{
+        "task" => task.id,
+        "tree" => check.tree,
+        "seq" => check[:event],
+        "log" => check[:log]
+      })
+    )
+  end
+
+  # `coding-loop/FR-526`, design D5: the newest `gate_run` of the change and
+  # gate on `tree`, this base commit and this machine, as the check it
+  # recorded when it is a red that did not exit 75; never on a verify host.
+  defp reused(st, task, tree) do
+    unless is_binary(Map.get(Map.get(st, :profile) || %{}, :verify_host)) do
+      gate = to_string(st.config[:gate])
+      base = Git.commit(st.worktree, st.base) || st.base
+      env = fingerprint(st, task.change, task.id)
+
+      Event
+      |> Ash.Query.for_read(:in_repo, %{repo_root: st.root})
+      |> Ash.Query.filter(change == ^task.change and kind == "gate_run")
+      |> Ash.read!()
+      |> Enum.reverse()
+      |> Enum.find(fn %{data: d} ->
+        d["tree"] == tree and d["base"] == base and d["env"] == env and
+          to_string(d["gate"]) == gate
+      end)
+      |> recorded_red()
+    end
+  end
+
+  defp recorded_red(%{data: %{"exit" => exit, "outcome" => outcome, "findings" => [_ | _]}} = e)
+       when outcome in ["red_agent", "red_person"] and exit not in [0, 75] do
+    findings = Enum.map(e.data["findings"], &recorded_finding/1)
+
+    %{
+      passed: false,
+      gaming: e.data["gaming"] == true,
+      failing: e.data["failing"] || findings |> Enum.map(& &1.step) |> Enum.uniq(),
+      findings: findings,
+      environment: nil,
+      tree: e.data["tree"],
+      log: e.data["log"],
+      exit: exit,
+      duration_ms: e.data["duration_ms"],
+      event: e.seq,
+      reused: e.seq
+    }
+  end
+
+  defp recorded_red(_event), do: nil
+
+  defp recorded_finding(f) do
+    owner =
+      case f["owner"] do
+        o when o in ["person", :person] -> :person
+        o when o in ["agent", :agent] -> :agent
+        _ -> nil
+      end
+
+    %{
+      step: f["step"],
+      file: f["file"],
+      line: f["line"],
+      message: f["message"],
+      fix: f["fix"],
+      owner: owner
+    }
   end
 
   defp since(st, wt), do: Git.fork_point(wt, st.brings || st.base)
@@ -1184,8 +1311,8 @@ defmodule Lagrange.Loop.Runner do
       st.check.(st.worktree, gate, st.base, gate_opts(st, task.change, task.id))
       |> Map.put_new_lazy(:tree, fn -> Worktree.snapshot_tree(st.worktree) end)
 
-    trace(st, task.change, task.id, gate, check)
-    ran_out(check, st, task.change, gate)
+    event = trace(st, task.change, task.id, gate, check)
+    check |> Map.put(:event, event.seq) |> ran_out(st, task.change, gate)
   end
 
   defp ran_out(%{environment: :heavy_run}, st, change, gate) do
@@ -1455,7 +1582,17 @@ defmodule Lagrange.Loop.Runner do
   defp checked(st, run, task, a, turn, figures, before) do
     a = a |> Map.delete(:answer) |> Map.put(:fresh, nil)
     a = %{a | turns: a.turns ++ [Map.put(figures, :wall_ms, turn.wall_ms)]}
-    check = run_check(st, task)
+
+    check =
+      case reused(st, task, Worktree.snapshot_tree(st.worktree)) do
+        nil ->
+          run_check(st, task)
+
+        check ->
+          reused!(st, task, check, %{"attempt" => length(a.turns)})
+          check
+      end
+
     st = %{st | last_check: check}
 
     record(
@@ -2335,7 +2472,13 @@ defmodule Lagrange.Loop.Runner do
     data =
       if outcome == "green",
         do: data,
-        else: Map.put(data, "findings", check_data(check)["findings"])
+        else:
+          Map.merge(data, %{
+            "findings" =>
+              Enum.map(check.findings, &Map.new(&1, fn {k, v} -> {Atom.to_string(k), v} end)),
+            "failing" => Map.get(check, :failing, []),
+            "gaming" => Map.get(check, :gaming, false)
+          })
 
     record(st, nil, change, "gate_run", data)
   end
