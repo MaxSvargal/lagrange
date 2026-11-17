@@ -9,6 +9,7 @@
 - [x] 2.1 Write `testing/FR-1340/S1` to `S3` in `packages/gatehouse_openspec/test/gatehouse/open_spec/land_prune_test.exs`, then call `Prune.run(root, only: [branch])` from `Gatehouse.OpenSpec.Land` after a merge, catching and printing a failure (design D2). Verify S1 to S3 and the existing land tests: 7 of 7 pass. Oracle: pruning every worktree fails S3.
   - Fault-injection: changed `only: [branch]` to `only: nil` in `Land.prune_landed/2`
   - Caught-by: `land_prune_test.exs` `testing/FR-1340/S3` (2 of 3 pass)
+  - Added later: a `:prune` option on `Land.run/2` and a test that a raising prune still reports `landed`. Fault-injection: narrowed the `rescue` in `Land.prune_landed/2` to `ArgumentError`. Caught-by: `land_prune_test.exs` "a prune that raises does not fail the landing" (3 of 4 pass)
 - [x] 2.2 Every other landing path prunes too (design D6): add `Ops.Land.prune/2` in `ops/lib/land.ex`, call it from `Ops.Land.Batch.run/3` after a pushed batch and from `Ops.Ship.run/3` after the confirmed push. Verify `ops/test/land_prune_test.exs`, `land_batch_test.exs` and `land_test.exs`: 29 of 29 pass. Oracle: a prune that removes the worktree of a branch the push did not land fails `ops/test/land_prune_test.exs`.
   - Fault-injection: none run beyond 2.1; `Ops.Land.prune/2` is a thin wrapper over the `Prune.run/2` that 1.1 and 2.1 inject against
   - Caught-by: `ops/test/land_prune_test.exs` for the `only` scope

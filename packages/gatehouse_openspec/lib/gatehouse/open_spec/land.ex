@@ -94,6 +94,7 @@ defmodule Gatehouse.OpenSpec.Land do
   @doc """
   Lands the queue of the repository holding `root`. Options: `:steps`, the
   step runner (default `Gatehouse.OpenSpec.Land.Steps.run_step/3`);
+  `:prune`, the prune function (default `Gatehouse.Worktrees.Prune.run/2`);
   `:base`, the base branch (default the local branch `Gatehouse.Base.ref/1`
   names); `:own`, a map from a branch to `fn entry -> result end` that
   lands that entry itself under the lock, for the loop runner, whose
@@ -127,6 +128,7 @@ defmodule Gatehouse.OpenSpec.Land do
           dir: dir,
           base: base(root, opts[:base]),
           runner: opts[:steps] || (&Steps.run_step/3),
+          prune: opts[:prune] || (&Prune.run/2),
           own: opts[:own] || %{}
         }
 
@@ -191,7 +193,7 @@ defmodule Gatehouse.OpenSpec.Land do
     report = fn line -> Agent.update(lines, &[line | &1]) end
 
     try do
-      %{freed: freed} = Prune.run(ctx.root, only: [branch], report: report)
+      %{freed: freed} = ctx.prune.(ctx.root, only: [branch], report: report)
       report.("freed #{Gatehouse.Disk.size(freed)}")
     rescue
       error -> report.("prune failed: " <> Exception.message(error))

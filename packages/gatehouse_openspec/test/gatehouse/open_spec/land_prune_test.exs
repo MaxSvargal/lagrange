@@ -76,4 +76,17 @@ defmodule Gatehouse.OpenSpec.LandPruneTest do
     refute File.exists?(b)
     assert File.exists?(old)
   end
+
+  @tag scenario: "testing/FR-1340/S2"
+  test "a prune that raises does not fail the landing", ctx do
+    c = lane(ctx.main, ctx.dir, "c")
+    assert {:ok, _} = Land.enqueue(c, "lane/c", change: "c")
+    boom = fn _root, _opts -> raise "prune broke" end
+
+    assert {:ok, [outcome]} = Land.run(ctx.main, steps: &pass/3, prune: boom)
+
+    assert outcome["outcome"] == "landed"
+    assert Enum.any?(outcome["pruned"], &(&1 =~ "prune failed: prune broke"))
+    assert File.exists?(c)
+  end
 end
