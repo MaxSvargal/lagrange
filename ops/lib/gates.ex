@@ -35,6 +35,7 @@ defmodule Ops.Gates do
     "deps.unlock" => :reads,
     "source_rules" => :reads,
     "text" => :reads,
+    "proposal checks" => :reads,
     "readonly" => :reads,
     "shebang_mode" => :reads,
     "prompt_names" => :reads,
@@ -153,8 +154,8 @@ defmodule Ops.Gates do
   @doc "The steps of a gate list, in run order."
   @spec list(:precommit | :prepush | :openspec_check | :live) :: [Step.t()]
   def list(:precommit) do
-    checks()
-    |> Enum.reject(&(&1.name in ["packages compile alone", "layers"]))
+    (Enum.reject(checks(), &(&1.name in ["packages compile alone", "layers"])) ++
+       [proposal_checks()])
     |> fan_out()
   end
 
@@ -338,6 +339,11 @@ defmodule Ops.Gates do
           {:edit,
            "each citation printed above: point it at a path and line that exist, or cite the design's ## Evidence"}
       ),
+      spec_check("forward review", Gatehouse.OpenSpec.ForwardReview,
+        fix:
+          {:edit,
+           "each heading printed above: answer it under ## Forward review of design.md, or write `n/a: <reason>`; `Options` opens with `One-way door:` or `Two-way door:`"}
+      ),
       ash_sync(),
       %Step{
         name: "evidence",
@@ -465,6 +471,29 @@ defmodule Ops.Gates do
       checks: "each Ash domain's sidecar matches its DSL (`verification/FR-1069/S3`)",
       fix: {:run, "mix gatehouse.openspec.ash_sync"},
       run: task("gatehouse.openspec.ash_sync", ["--check"])
+    }
+  end
+
+  # The change-document checks at commit (`verification/FR-1305`); `openspec.check --all`
+  # runs both at push.
+  defp proposal_checks do
+    citations = list(:openspec_check) |> Enum.find(&(&1.name == "citations"))
+    review = list(:openspec_check) |> Enum.find(&(&1.name == "forward review"))
+
+    %Step{
+      name: "proposal checks",
+      checks:
+        "the citations and forward review of a changed proposal or design (`verification/FR-1305`)",
+      paths: ["openspec/changes/*/proposal.md", "openspec/changes/*/design.md"],
+      fix: citations.fix,
+      run: fn argv ->
+        case {citations.run.(argv), review.run.(argv)} do
+          {:ok, :ok} -> :ok
+          {{:error, a}, {:error, b}} -> {:error, a <> "\n" <> b}
+          {{:error, a}, _} -> {:error, a}
+          {_, other} -> other
+        end
+      end
     }
   end
 

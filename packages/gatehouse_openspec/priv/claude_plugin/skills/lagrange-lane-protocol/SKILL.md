@@ -163,6 +163,11 @@ where they say more, follow them too.
 - Do not explore beyond your tasks. Read what the change and your
   brief name first; `mix gatehouse.brief --change <id>` prints the
   brief when your prompt carries none.
+- Before drafting a change, run `mix gatehouse.openspec.related "<topic
+  words>"`; extend or supersede an open change that covers the topic
+  instead of writing a parallel one. Read `mix gatehouse.brief --codemap`
+  and `--change <id>` for the contexts a hit touches, and `mix
+  gatehouse.graph` for the layer edges.
 
 ## Stop and escalate
 

@@ -224,3 +224,5 @@ MEASURED 2026-11-17 on the developer Mac, one-minute load 25 to 36: `mix openspe
 ## From the seat routing draft (`route-heavy-runs-to-the-seat-that-finishes-first`)
 
 MEASURED 2026-11-17 on the developer Mac (owner's report), load average 40 to 65 on 14 CPUs: prepush steps `registries`, `pubsub_check` and `package_repeat` failed after an 1800 s seat wait, and `sobelow` took 383 s against 19 s on a calm run. Record: the change's proposal, Why.
+
+MEASURED 2026-11-17 on the developer Mac (load average 75 to 79 on 14 CPUs), lane `forward-design` (task 3.1): `mix gatehouse.openspec.related "warm slot pool"` warm over 302 open changes and the living specs took 39.5 s wall, 4.4 s user + 4.3 s sys; `mix gatehouse.step citations --all` on the same tree, same load, took 53.7 s wall, 3.3 s user + 3.1 s sys, so the command's own CPU net of the Mix boot is about 2 s (budget 3 s). Record: `answer-forward-questions-before-approval` design.md, Load and time budget.
