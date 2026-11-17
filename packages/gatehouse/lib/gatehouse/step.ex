@@ -2,10 +2,12 @@ defmodule Gatehouse.Step do
   @moduledoc """
   One gate step: what it checks, how to run it, its prerequisites, the steps
   it starts after (`nil`: the step listed before it), its diff scope (the
-  `paths:` globs it reads, or a `scope:` the project's planner decides), its
-  fix, what it guards (`:isolation` or `:security`, which keeps it off a
-  demotion report), the `Gatehouse.Check` behind it, whose findings `mix
-  gatehouse.step` reports one by one, and `inputs`, a function naming what it
+  `paths:` globs it reads, a `scope:` the project's planner decides, or its
+  own `plan:`, from the changed paths to `:skip`, `{:run, argv}` or `{:warn,
+  text}`, ahead of any planner: `gates/FR-006`), its fix, what it guards
+  (`:isolation` or `:security`, which keeps it off a demotion report), the
+  `Gatehouse.Check` behind it, whose findings `mix gatehouse.step` reports
+  one by one, and `inputs`, a function naming what it
   inspects outside this checkout, so a ledger row counts only while that stays
   the same (`nil` from the function means it cannot tell, and nothing is reused).
 
@@ -40,6 +42,7 @@ defmodule Gatehouse.Step do
     suites: false,
     scope: nil,
     paths: nil,
+    plan: nil,
     guards: nil,
     npm: []
   ]
@@ -60,6 +63,7 @@ defmodule Gatehouse.Step do
           suites: boolean(),
           scope: String.t() | nil,
           paths: [String.t()] | nil,
+          plan: ([Path.t()] -> :skip | {:run, [String.t()]} | {:warn, String.t()}) | nil,
           guards: :isolation | :security | nil,
           npm: [String.t()]
         }

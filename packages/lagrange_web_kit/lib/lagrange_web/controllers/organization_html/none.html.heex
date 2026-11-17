@@ -9,11 +9,9 @@
   </p>
   <p class="mt-4 text-sm text-muted-foreground">
     {gettext(
-      "There are three ways out of here: create one below, be invited to one by someone already in it, or join one that admits your email domain. An invitation or an organization you may join appears on this page."
+      "There are two ways out of here: create one below, or be invited to one by someone already in it."
     )}
   </p>
-
-  <.join_offers offers={assigns[:offers] || []} />
 
   <.create_organization_form form={@creation_form} error={assigns[:creation_error]} />
 </main>

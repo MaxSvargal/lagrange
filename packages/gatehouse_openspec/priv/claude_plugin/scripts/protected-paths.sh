@@ -25,7 +25,10 @@ if [ -f "$stamp" ]; then
   done
 fi
 
-out=$(cd "$root" && printf '%s' "$input" | mix gatehouse.openspec.protected_paths 2>/dev/null)
+# verification/FR-1300: mix runs with the checkout's own kit checkout.
+# shellcheck source=gate-lib.sh
+. "$(dirname "$0")/gate-lib.sh"
+out=$(cd "$root" && kit_export "$root" && printf '%s' "$input" | mix gatehouse.openspec.protected_paths 2>/dev/null)
 status=$?
 if [ "$status" -eq 2 ]; then
   printf '%s\n' "$out" | sed -n 's/^PROTECTED_PATH_DENIED: //p' | tail -n 1 >&2

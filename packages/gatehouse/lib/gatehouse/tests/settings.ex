@@ -8,9 +8,15 @@ defmodule Gatehouse.Tests.Settings do
   one a test holds wins), when a test is flaky (`flake:`), the project's
   tier file (`tiers:`), the idle cores the lane pool keeps free
   (`headroom:`, `testing/FR-1242`) and a step's targets (`targets:`).
-  `offload_wait:` (seconds, 60) is how long a plain `mix precommit` waits
-  for a local gate slot before it asks the loop host
-  (`Gatehouse.GateSlot.Offload`, `testing/FR-1247`).
+  `offload_wait:` (seconds, 60) is how long a plain `mix precommit` waits for
+  a local gate slot before it asks the loop host (`Gatehouse.GateSlot.Offload`,
+  `testing/FR-1247`). `item_floor:` (`[files: 4, seconds: 20]`) is the smallest
+  item a step's cut makes, its seconds the smallest lane prediction a
+  directory's ratio counts (`testing/FR-1303`, `testing/FR-1304`);
+  `admission_window:` (5) is how many idle readings the lane pool averages
+  (`testing/FR-1305`). Neither changes a test's key. `inert_uses:` names the
+  modules whose `use` does not drive the module that has it in the node
+  reach (`testing/FR-1296`, SCR-005 of `select-tests-by-the-functions-they-reach`).
   """
 
   defstruct [
@@ -33,7 +39,10 @@ defmodule Gatehouse.Tests.Settings do
     key_tags: [:subject, :scenario],
     flake: [min_events: 2, rate: 0.01, min_runs: 20, days: 28],
     headroom: 2,
-    targets: []
+    targets: [],
+    item_floor: [files: 4, seconds: 20],
+    admission_window: 5,
+    inert_uses: []
   ]
 
   @flake [min_events: 2, rate: 0.01, min_runs: 20, days: 28]
@@ -58,6 +67,9 @@ defmodule Gatehouse.Tests.Settings do
     flake: @flake,
     headroom: 2,
     targets: [],
+    item_floor: [files: 4, seconds: 20],
+    admission_window: 5,
+    inert_uses: [],
     # Read by `priv/mix/gate_slot.exs` before compile (`testing/FR-1247`).
     offload_wait: 60
   ]
@@ -103,7 +115,10 @@ defmodule Gatehouse.Tests.Settings do
       key_tags: section[:key_tags],
       flake: Keyword.validate!(section[:flake], @flake),
       headroom: section[:headroom],
-      targets: section[:targets]
+      targets: section[:targets],
+      item_floor: Keyword.validate!(section[:item_floor], files: 4, seconds: 20),
+      admission_window: section[:admission_window],
+      inert_uses: section[:inert_uses]
     }
   end
 
@@ -115,6 +130,9 @@ defmodule Gatehouse.Tests.Settings do
 
   @doc "Whether `path` is a global: its change selects every test."
   def global?(s, path), do: Regex.match?(s.global, path)
+
+  @doc "Whether a change to `path` runs every gate step whole: `.gatehouse.exs` or a global."
+  def whole?(s, path), do: path == ".gatehouse.exs" or global?(s, path)
 
   @doc "The app directory a test file runs in, `\"\"` for a single project."
   def app_dir(s, test), do: s |> app_parts(test) |> join()
@@ -135,7 +153,10 @@ defmodule Gatehouse.Tests.Settings do
   defp join([]), do: ""
   defp join(parts), do: Path.join(parts)
 
+  # The queue's sizing settings run the same tests, so they leave every key as it was.
   defp digest(section) do
+    section = Keyword.drop(section, [:item_floor, :admission_window])
+
     :sha256
     |> :crypto.hash(inspect(section, limit: :infinity, printable_limit: :infinity))
     |> Base.encode16(case: :lower)

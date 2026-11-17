@@ -3,6 +3,9 @@ defmodule Gatehouse.HeavyQueueTest do
   use ExUnit.Case, async: false
 
   # protects: testing/FR-1239, heavy runs queue first come, first served
+  # guards: a queued run waiting forever on host seats its enqueuer unset: a user unit
+  # starts in the user manager's environment, where a host's environment.d sets
+  # GATEHOUSE_HOST_HEAVY_RUNS, so FR-1239/S2 hung at its second start in a host prepush
 
   import Gatehouse.HeavyQueueFixture
 
@@ -44,6 +47,22 @@ defmodule Gatehouse.HeavyQueueTest do
 
       release(predecessor)
       assert_started("R")
+    end
+
+    test "a runner its user manager starts drops a host bound its enqueuer unset",
+         %{tmp_dir: dir} do
+      # The one host seat the manager's bound would name is held for good.
+      {:ok, held} = :gen_tcp.listen(0, ip: {127, 0, 0, 1}, active: false)
+      {:ok, host_seat} = :inet.port(held)
+
+      context =
+        dir
+        |> queue()
+        |> Map.update!(:env, &[{"GATEHOUSE_HOST_HEAVY_PORT", Integer.to_string(host_seat)} | &1])
+        |> user_manager([{"GATEHOUSE_HOST_HEAVY_RUNS", "1"}])
+
+      enqueue(context, "A")
+      "A" |> assert_started() |> release()
     end
   end
 

@@ -275,7 +275,7 @@ defect in the tree (the user rule).
 | `priv/mix/gate_slot.exs` (`testing/FR-1181`) | adopt, extend | the wait it already measures is the offload trigger (D8) |
 | `Gatehouse.Handback` host settings, `lagrange-prepush`, `mix gatehouse.passed.import` | adopt | same host, same SSH path, same import; only the precommit entry is new (D8) |
 | `Gatehouse.Tests.Load` | not adopted | synthetic load for flake runs, not a reading of real load |
-| `schedule-gate-work-by-measured-cost` `testing/FR-1220` | build on | D3 runs its pack as a queue; this change adds no second pack |
+| `schedule-gate-work-by-measured-cost` `testing/FR-1220` | build on | D3 runs its pack as a queue; this change adds no second pack. FR-1220 is not built, so task 2.1 runs the queue on the existing `Affected.balanced/3` and `longest_first/2`; not a `depends_on` edge since 2026-11-16 |
 | `make-tests-fast-by-construction` (`testing/FR-1098` to `FR-1103`, `verification/FR-1150`) | reference | it owns making modules async and the time ratchet; `testing/FR-1245` only ranks |
 | `queue-heavy-runs-and-wait-on-them-by-id`, `take-heavy-run-turns-across-a-hosts-products` | reference | heavy-run seats across a host; this change schedules inside one run |
 | ExUnit `--partitions`, `--max-cases`; Ecto's partition database names | adopt | the partition pool of D3 hands out the numbers ExUnit and the test kit already honour |

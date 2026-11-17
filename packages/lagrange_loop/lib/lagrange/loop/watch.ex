@@ -6,7 +6,8 @@ defmodule Lagrange.Loop.Watch do
   dialect, and starts a loop for each approved, planned change whose
   dependencies are met (`verification/FR-1293`), whose locks are free and that no one else
   claims (`coding-loop/FR-241`), again from its branch when its loops were
-  only orphaned (`coding-loop/FR-015`), and a plan run for each change that needs
+  only orphaned (`coding-loop/FR-015`), again once per base commit when every
+  task is ticked (`coding-loop/FR-269`), and a plan run for each change that needs
   a plan. Each tick also returns a task run left `running` with no process
   behind it (`Lagrange.Loop.Reap`, `coding-loop/FR-381`). Last, it hands the base head to the staging deploy
   (`Lagrange.Loop.Staging`, `coding-loop/FR-045`). With `systemd-run` on the
@@ -14,9 +15,10 @@ defmodule Lagrange.Loop.Watch do
   user unit and counts as live while the unit is active (`coding-loop/FR-262`).
   `decide/2` is the start rule, a pure
   function of the base's changes, the live loops and the holds; blast
-  radius is not in it. It starts first, after priority, the changes the
-  most open changes wait on, and a change takes the lowest priority of
-  what waits on it (`rank/1`, `coding-loop/FR-492`).
+  radius is in it only for a finished `critical` change, which waits on a person.
+  It starts first, after priority, the changes the most open changes wait
+  on, and a change takes the lowest priority of what waits on it
+  (`rank/1`, `coding-loop/FR-492`).
   """
   @moduledoc tier: :internal
 
@@ -45,7 +47,8 @@ defmodule Lagrange.Loop.Watch do
           specs: boolean(),
           state: atom(),
           person: [String.t()],
-          radius: String.t() | nil
+          radius: String.t() | nil,
+          finished: boolean()
         }
 
   @doc """
@@ -134,6 +137,7 @@ defmodule Lagrange.Loop.Watch do
     {ran, resume, ended, stalled} = stalled(root, heads, {ran, resume, ended})
     exhausted(root, exhausted, rows, config)
     {in_progress, ended} = in_progress(root, rows, {live, claimed}, {ran, ended, newest})
+    critical(root, rows)
     refusals = Refusals.held(root, commit, opts[:now] || DateTime.utc_now())
     Refusals.alert(root, config, refusals)
 
@@ -156,6 +160,8 @@ defmodule Lagrange.Loop.Watch do
       ran: ran,
       ended: ended,
       in_progress: in_progress,
+      tried: tried(root, commit),
+      person_items: person_items(root),
       planning: planning(root),
       parked: unlanded(root, commit),
       refused: for({key, h} <- refusals, h.held, into: %{}, do: {key, h.reason}),
@@ -295,8 +301,10 @@ defmodule Lagrange.Loop.Watch do
   the same change text (`coding-loop/FR-281`), `:unprioritized`, the reason `coding-loop/FR-233` holds changes
   without a priority, `:streams`, the reason by stream name that
   `coding-loop/FR-031` holds it, `:changes`, the reason by change that `coding-loop/FR-282`
-  holds it, and `:refused`, the reason by `{change, kind}` that the backoff of
-  `coding-loop/FR-312` holds it).
+  holds it, `:refused`, the reason by `{change, kind}` that the backoff of
+  `coding-loop/FR-312` holds it, `:tried`, the changes a code loop started
+  at this base commit, and `:person_items`, the reason of an open person
+  item by change).
   Returns `%{start: [line], plan: [change], waiting: [{change, reason}]}`,
   each line a list of changes in run order.
   """
@@ -318,12 +326,14 @@ defmodule Lagrange.Loop.Watch do
       rows
       |> Enum.filter(&(startable?(&1, ctx) and &1.planned))
       |> Enum.sort_by(&order/1)
-      |> Enum.split_with(&MapSet.member?(ctx.ran, &1.id))
+      |> Enum.split_with(&(MapSet.member?(ctx.ran, &1.id) and not Map.get(&1, :finished, false)))
 
+    {held_finished, approved} = Enum.split_with(approved, &finished_wait(&1, ctx))
     {ready, blocked} = Enum.split_with(approved, &(&1.open == [] and &1.dangling == []))
 
     waiting =
       Enum.flat_map(ran, &ran_reason(&1.id, ended[&1.id])) ++
+        for(r <- held_finished, do: {r.id, finished_wait(r, ctx)}) ++
         for(r <- blocked, do: {r.id, dependency_reason(r, by_id, ended)})
 
     {starts, waiting, _held} =
@@ -504,6 +514,28 @@ defmodule Lagrange.Loop.Watch do
   defp effective(r), do: Map.get(r, :priority)
 
   defp order(r), do: {effective(r) || :infinity, -Map.get(r, :waiting, 0), r.id}
+
+  defp finished_wait(%{finished: true} = r, ctx) do
+    cond do
+      r.radius == "critical" ->
+        critical_reason(r.id)
+
+      MapSet.member?(ctx[:tried] || MapSet.new(), r.id) ->
+        "a code loop of it already started at this base commit; it starts again on the next one"
+
+      reason = (ctx[:person_items] || %{})[r.id] ->
+        "waiting on the person's item: " <> reason
+
+      true ->
+        nil
+    end
+  end
+
+  defp finished_wait(_row, _ctx), do: nil
+
+  defp critical_reason(change),
+    do:
+      "a critical change with every task ticked; archive it after your review with mix lagrange.loop run #{change}"
 
   defp holder(changes), do: Enum.join(changes, "+") <> "'s loop"
 
@@ -773,7 +805,8 @@ defmodule Lagrange.Loop.Watch do
         state: row.state,
         person: Escalation.reasons(view, settings, change),
         radius: row.radius,
-        origin: row.origin
+        origin: row.origin,
+        finished: all != [] and Enum.all?(all, &(&1.box == :ticked))
       }
     end
   end
@@ -1033,6 +1066,44 @@ defmodule Lagrange.Loop.Watch do
     Inbox.close(root, "orphaned:", keys)
   end
 
+  defp critical(root, rows) do
+    keys =
+      for r <- rows, r.status == "approved", r.finished, r.radius == "critical" do
+        key = "archive:critical:#{r.id}"
+
+        Inbox.open(root, %{
+          kind: "archive",
+          addressee: "person",
+          change: r.id,
+          reason: critical_reason(r.id),
+          evidence: "openspec/changes/#{r.id}/tasks.md",
+          key: key
+        })
+
+        key
+      end
+
+    Inbox.close(root, "archive:critical:", keys)
+  end
+
+  defp tried(root, commit) do
+    Loop
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(kind == "code" and commit == ^commit)
+    |> Ash.read!()
+    |> Enum.flat_map(& &1.changes)
+    |> MapSet.new()
+  end
+
+  defp person_items(root) do
+    for i <- Inbox.items(root),
+        i.addressee == "person",
+        is_binary(i.change),
+        is_nil(i.closed_at),
+        into: %{},
+        do: {i.change, i.reason}
+  end
+
   defp planning(root) do
     root
     |> live()
@@ -1160,7 +1231,9 @@ defmodule Lagrange.Loop.Watch do
         :ok
 
       pool ->
-        returned = for {:slot, _, _} = a <- Gc.plan(root, commit, slots: pool.dir), do: a
+        returned =
+          for {:slot, _, _} = a <- Gc.plan(root, commit, slots: pool.dir, worktrees: false), do: a
+
         Gc.apply(root, returned)
         if pool[:warm], do: Lagrange.Loop.Warm.refresh(root, commit, pool, opts[:warm] || [])
     end

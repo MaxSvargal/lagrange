@@ -36,7 +36,9 @@ pool is `GATEHOUSE_GATE_SLOTS`, else the larger of 1 and the smaller of the
 schedulers over 4 and the free GiB over 6. A slot is a loopback port from 46947
 down; a waiter prints each holder's label, pid and directory once and waits.
 A command started inside a holder or a heavy run takes none. A plain `mix test`
-in a package takes none.
+in a package takes none. A gate command stopped by `SIGTERM`, waiting or
+holding, exits 143, never 0; a stopped hand-back also writes a `crashed`
+report.
 (check: packages/gatehouse/test/gatehouse/gate_slot_test.exs)
 
 ## What reruns

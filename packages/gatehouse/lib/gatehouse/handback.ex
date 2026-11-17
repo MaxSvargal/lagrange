@@ -21,7 +21,7 @@ defmodule Gatehouse.Handback do
   @moduledoc tier: :public
 
   alias Gatehouse.{Base, Config, Gates, PackageSurface, Verdicts}
-  alias Gatehouse.Handback.{Host, Report, Slot}
+  alias Gatehouse.Handback.{Checks, Host, Report, Slot}
   alias Gatehouse.Tests.{Lanes, Repeat}
 
   @tail 40
@@ -43,8 +43,14 @@ defmodule Gatehouse.Handback do
   left to the host. Every exit writes the lane's report (`Report`).
   """
   @spec run(Path.t(), keyword()) :: {:ok, Verdicts.verdict()} | {:error, String.t()}
-  def run(root, opts \\ []),
-    do: Report.around(root, fn -> hand_back(root, opts[:base] || Base.ref(root), opts) end)
+  def run(root, opts \\ []) do
+    Report.around(root, fn ->
+      if Application.get_env(:gatehouse, :reap_worktrees, true),
+        do: Gatehouse.Handback.Reap.run(root)
+
+      hand_back(root, opts[:base] || Base.ref(root), opts)
+    end)
+  end
 
   defp hand_back(root, base, opts) do
     with :ok <- clean(root),
@@ -182,7 +188,7 @@ defmodule Gatehouse.Handback do
     host = opts[:loop_host]
     say_split(root, host)
     argv = Keyword.get_lazy(opts, :command, fn -> command(host) end)
-    {out, status} = Keyword.get(opts, :cmd, &cmd/3).(argv, dir, env)
+    {out, status} = Keyword.get(opts, :cmd, &Checks.run/3).(argv, dir, env)
 
     {out, failed} =
       if status == 0,
@@ -272,9 +278,6 @@ defmodule Gatehouse.Handback do
   # its fast checks alone (`testing/FR-1210`).
   defp command(nil), do: ["mix", "gatehouse.run", "prepush", "--json"]
   defp command(host), do: host.fast
-
-  defp cmd([command | args], dir, env),
-    do: System.cmd(command, args, cd: dir, env: env, stderr_to_stdout: true)
 
   # The loop host `handback:` in `.gatehouse.exs` names, or nil.
   defp loop_host(root) do
@@ -392,7 +395,7 @@ defmodule Gatehouse.Handback do
   def main(argv, root \\ Config.root(), opts \\ []) do
     {parsed, _args} = OptionParser.parse!(argv, strict: [base: :string])
 
-    case run(root, Keyword.merge(opts, parsed)) do
+    case Report.stoppable(root, fn -> run(root, Keyword.merge(opts, parsed)) end) do
       {:ok, verdict} -> Mix.shell().info("hand-back: ok on merged tree #{verdict["tree"]}")
       {:error, message} -> Mix.raise(message)
     end

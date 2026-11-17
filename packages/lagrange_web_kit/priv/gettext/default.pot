@@ -209,24 +209,9 @@ msgstr ""
 msgid "January"
 msgstr ""
 
-#: lib/lagrange_web/controllers/organization_html.ex
-#, elixir-autogen
-msgid "Join %{name}"
-msgstr ""
-
 #: lib/lagrange_web/controllers/invitation_html/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Join %{organization}"
-msgstr ""
-
-#: lib/lagrange_web/controllers/organization_html.ex
-#, elixir-autogen
-msgid "Join by your email address"
-msgstr ""
-
-#: lib/lagrange_web/controllers/organization_html.ex
-#, elixir-autogen
-msgid "Joining did not complete, and nothing was changed. Try again from your organizations."
 msgstr ""
 
 #: lib/lagrange_web/format.ex
@@ -521,13 +506,8 @@ msgid "The passwords do not match."
 msgstr ""
 
 #: lib/lagrange_web/controllers/organization_html/none.html.heex
-#, elixir-autogen
-msgid "There are three ways out of here: create one below, be invited to one by someone already in it, or join one that admits your email domain. An invitation or an organization you may join appears on this page."
-msgstr ""
-
-#: lib/lagrange_web/controllers/organization_html.ex
-#, elixir-autogen
-msgid "These organizations admit anyone with a confirmed address at your email domain. Joining makes you a member, and this session will start working in it."
+#, elixir-autogen, elixir-format
+msgid "There are two ways out of here: create one below, or be invited to one by someone already in it."
 msgstr ""
 
 #: lib/lagrange_web/controllers/organization_html.ex

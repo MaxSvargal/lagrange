@@ -16,12 +16,6 @@ accounts/FR-011/S1  # owner: @maxsvargal until: 2027-01-26
 accounts/FR-011/S2  # owner: @maxsvargal until: 2027-01-26
 accounts/FR-011/S3  # owner: @maxsvargal until: 2027-01-26
 accounts/FR-012/S1  # owner: @maxsvargal until: 2027-01-26
-accounts/FR-013/S1  # owner: @maxsvargal until: 2027-01-26
-accounts/FR-013/S2  # owner: @maxsvargal until: 2027-01-26
-accounts/FR-013/S3  # owner: @maxsvargal until: 2027-01-26
-accounts/FR-013/S4  # owner: @maxsvargal until: 2027-01-26
-accounts/FR-013/S5  # owner: @maxsvargal until: 2027-01-26
-accounts/FR-013/S6  # owner: @maxsvargal until: 2027-01-26
 accounts/FR-014/S1  # owner: @maxsvargal until: 2027-01-26
 accounts/FR-014/S2  # owner: @maxsvargal until: 2027-01-26
 accounts/FR-014/S3  # owner: @maxsvargal until: 2027-01-26
@@ -1030,6 +1024,7 @@ deployment/FR-262/S7  # owner: stabilize-the-loop-and-main-gate until: 2026-12-1
 deployment/FR-262/S8  # owner: stabilize-the-loop-and-main-gate until: 2026-12-11
 deployment/FR-262/S9  # owner: stabilize-the-loop-and-main-gate until: 2026-12-11
 deployment/FR-262/S10  # owner: stabilize-the-loop-and-main-gate until: 2026-12-11
+deployment/FR-262/S11  # owner: stabilize-the-loop-and-main-gate until: 2026-12-11
 testing/FR-1112/S1  # owner: stabilize-the-loop-and-main-gate until: 2026-12-11
 testing/FR-1112/S2  # owner: stabilize-the-loop-and-main-gate until: 2026-12-11
 testing/FR-1112/S3  # owner: stabilize-the-loop-and-main-gate until: 2026-12-11
@@ -1059,3 +1054,13 @@ deployment/FR-383/S2  # owner: archive-1114 until: 2026-12-14
 deployment/FR-383/S3  # owner: archive-1114 until: 2026-12-14
 sandbox/FR-310/S1  # owner: archive-1114 until: 2026-12-14
 sandbox/FR-310/S2  # owner: archive-1114 until: 2026-12-14
+deployment/FR-202/S5  # owner: host-owns-the-machine until: 2026-12-17
+deployment/FR-202/S6  # owner: host-owns-the-machine until: 2026-12-17
+deployment/FR-202/S9  # owner: host-owns-the-machine until: 2026-12-17
+deployment/FR-203/S1  # owner: host-owns-the-machine until: 2026-12-17
+deployment/FR-203/S5  # owner: host-owns-the-machine until: 2026-12-17
+deployment/FR-204/S1  # owner: host-owns-the-machine until: 2026-12-17
+deployment/FR-204/S2  # owner: host-owns-the-machine until: 2026-12-17
+deployment/FR-204/S3  # owner: host-owns-the-machine until: 2026-12-17
+deployment/FR-206/S10  # owner: host-owns-the-machine until: 2026-12-17
+deployment/FR-209/S3  # owner: host-owns-the-machine until: 2026-12-17

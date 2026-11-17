@@ -63,14 +63,30 @@ defmodule Lagrange.Loop.Inbox do
     end
   end
 
-  @doc "The open items of `root`, oldest first."
+  @doc """
+  The open items of `root`, oldest first, and the open steward digest items
+  kept under the name of the repository `root` is a checkout of
+  (`coding-loop/FR-516`, design D3).
+  """
   @spec items(Path.t()) :: [struct()]
-  def items(root), do: Item |> Ash.Query.for_read(:in_repo, %{repo_root: root}) |> Ash.read!()
+  def items(root) do
+    name = Steward.Repository.name(root)
+
+    digests =
+      if name == root, do: [], else: Enum.filter(rows(name), &(&1.kind == "steward"))
+
+    Enum.sort_by(rows(root) ++ digests, & &1.inserted_at, DateTime)
+  end
+
+  @doc "The open items kept under `repo_root` exactly, oldest first."
+  @spec rows(String.t()) :: [struct()]
+  def rows(repo_root),
+    do: Item |> Ash.Query.for_read(:in_repo, %{repo_root: repo_root}) |> Ash.read!()
 
   @doc "Rewrites the reason of the open item keyed `key` in `root` when it differs."
   @spec revise(Path.t(), String.t(), String.t()) :: :ok
   def revise(root, key, reason) do
-    for item <- items(root),
+    for item <- rows(root),
         item.key == key,
         item.reason != reason,
         do: Ash.update!(item, %{reason: reason}, action: :revise)
@@ -81,7 +97,7 @@ defmodule Lagrange.Loop.Inbox do
   @doc "Closes every open item of `root` whose key starts with `prefix` and is not in `keep`."
   @spec close(Path.t(), String.t(), [String.t()]) :: :ok
   def close(root, prefix, keep \\ []) do
-    for item <- items(root),
+    for item <- rows(root),
         is_binary(item.key),
         String.starts_with?(item.key, prefix),
         item.key not in keep,

@@ -4,6 +4,10 @@
 
 - The kit keeps only shared utilities (`web-shell/FR-444`). Its studio components, panes, viewers, `Shell.UI` set beyond the field primitives, the pane registry, `Shell.Wording`, `Shell.Vocabulary`, `Shell.Plan`, `Shell.CapabilityTier`, `Shell.Layout` and the `studio` and `vocabulary` Gettext domains are gone; the product draws and words its own screens. `LagrangeWeb.html_helpers/0` no longer imports `Shell.UI` or the shell's `CoreComponents`. The `web_kit_draws_nothing` source rule keeps new markup and Gettext lookups out of the kit.
 - `LagrangeWeb.Shell.Router`, `LagrangeWeb.Shell.Hooks` and `LagrangeWeb.Shell.Live.RunFeed` are `LagrangeWeb.Router`, `LagrangeWeb.Hooks` and `LagrangeWeb.RunFeed` (`web-shell/FR-445`). `mix lagrange_kernel.upgrade` rewrites a product's references.
+### Breaking
+
+- `LagrangeWeb.OrganizationController.join/2`, `LagrangeWeb.OrganizationHTML.join_offers/1` and the `POST /organizations/:tenant_id/join` route are removed with email-domain joining. The organizations pages offer creating one and the invitations.
+
 - Run as its own project from a product's `deps/lagrange`, as a product's `mix gettext.extract` alias runs it, the kit builds under `_build/lagrange_web_kit` beside the product's `deps` instead of a `_build` inside them (`platform/FR-107`). A `_build` left inside the kit by an older pin is no longer read, and can be deleted.
 - The sign-in page's banner reads the declared name at run time through `LagrangeWeb.AuthBrand`, since `use AshAuthentication.Phoenix.Overrides` fixes a value at compile time (`platform/FR-103`).
 - `LagrangeWeb.Plugs.Health` answers `GET /health` and names the failing part;

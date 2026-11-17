@@ -104,7 +104,7 @@ defmodule Gatehouse.HeavyRun.Queue do
       "path" => path,
       "cwd" => File.cwd!(),
       "root" => opts[:root],
-      "env" => env_names(),
+      "env" => Runner.env_names(),
       "after" => opts[:after],
       "branch" => opts[:branch],
       "sha" => opts[:sha],
@@ -115,6 +115,40 @@ defmodule Gatehouse.HeavyRun.Queue do
 
     Runner.launch(queue, ticket)
     id
+  end
+
+  @doc """
+  Ends the queued run `id` (`deployment/FR-393`): under the queue lock its ticket becomes `ended` with exit 130
+  and `note:` in its log, so `wait` returns 130 and its runner finds the ticket no longer queued and leaves.
+  A run that is `running`, `ended` or `lost` is refused and left as it is: a running one is stopped through
+  its unit by whoever started it.
+  """
+  @spec cancel(String.t(), keyword()) :: :ok | {:error, String.t()}
+  def cancel(id, opts \\ []) do
+    queue = dir()
+
+    Tickets.locked(queue, fn ->
+      case Tickets.read(queue, id) do
+        nil ->
+          {:error, "no run with id #{id}"}
+
+        %{"state" => "queued"} = ticket ->
+          if note = opts[:note],
+            do: File.write!(Tickets.log_path(queue, id), note <> "\n", [:append])
+
+          Tickets.write(
+            queue,
+            Map.merge(ticket, %{
+              "state" => "ended",
+              "exit" => @superseded_exit,
+              "ended" => System.os_time(:microsecond)
+            })
+          )
+
+        %{"state" => state} ->
+          {:error, "run #{id} is #{state}, only a queued run can be cancelled"}
+      end
+    end)
   end
 
   @doc """
@@ -248,6 +282,7 @@ defmodule Gatehouse.HeavyRun.Queue do
   def runner(path) do
     queue = Path.dirname(path)
     id = Path.basename(path, ".json")
+    Runner.adopt_env(Tickets.read(queue, id))
     System.put_env("GATEHOUSE_HEAVY_PORT", Integer.to_string(Tickets.port_of(queue)))
 
     if Tickets.locked(queue, fn -> claim(queue, id) end) == :ok,
@@ -389,10 +424,6 @@ defmodule Gatehouse.HeavyRun.Queue do
     tickets
     |> queued()
     |> Enum.find(&(states[&1["after"]] not in ["queued", "running"]))
-  end
-
-  defp env_names do
-    for {name, _} <- System.get_env(), name =~ ~r/\A[A-Za-z_][A-Za-z0-9_]*\z/, do: name
   end
 
   defp now_ms, do: System.monotonic_time(:millisecond)

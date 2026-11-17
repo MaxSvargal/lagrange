@@ -277,9 +277,11 @@ thing `testing/FR-935` exists to bound.
 Group 1 measures. Groups 2 to 4 change the harness first (session, image),
 then move checks one scenario at a time, each with its replay row. Group 5
 measures again and sets the budget rows. Group 6 raises the turn count.
-Groups 7 to 16 cut the rest of the prepush wall (Decisions 8 to 18).
+Groups 7 to 9 and 13 to 16 cut the rest of the prepush wall (Decisions 8 to 10 and 14 to 18).
 Group 17 measures again and lands. The order puts the measure before every landing task, and
 no move waits on the turn change.
+
+Groups 10 to 12 (Decisions 11 to 13) moved out on 2026-11-16, since none of them needs `LagrangeTestKit.Converged`, `time.ceiling` or the from-scratch run, and each uses only code on `main` (`Ops.Gates.Runs.boundary_packages/2`, `stage_needs/2`, the pass store, `Gatehouse.HeavyRun.turn/2`). Each took its requirement, scenarios and decision with it: the cross-step stop to `bound-the-prepush-plan-and-stop-it-at-the-first-red` (task 2.3), and the per-package suite edges and the static step skip to `spend-the-prepush-on-what-changed` (tasks 2.4 and 2.0), which already planned to share the static skip's test file. Decided by the owner, 2026-11-16.
 
 For Decisions 8 to 18, savings are per server prepush on the measured run, ESTIMATED until tasks 1.2 and 17.2 measure them. "Could miss" is the fault a shortcut could let through; "closed by" is what still catches it.
 
@@ -308,33 +310,21 @@ The cohost converge replays `single`, `owner` and `guest`. `single-shop-tree` co
 - Could miss: a task that is idempotent under `guest` but not under `owner` or `single` (a `when:` branch only one play takes).
 - Closed by: the moved-check row must prove the kept replay or a lower tier catches an injected non-idempotent task in that play (`testing/FR-1092`); the from-scratch run (`testing/FR-1131`) replays every play.
 
-### 11. Stop waiting heavy work at the first failure and say so at once (`testing/FR-1123`)
+### 11. Moved: the cross-step stop
 
-`testing/FR-1073` stops new lanes inside one step. The gate runner holds one run-wide "failed" flag, set by any blocking lane or step. While it is set, `Gatehouse.HeavyRun.turn/2` returns `:cancelled` to a waiter instead of a turn, and the tier lane marks that scenario not run. The failure line is written to stdout and appended to the run's record (the ledger row the server loop reads) as the lane ends, with step, lane, file and first failing test, so `lagrange-prepush` and the loop see red within seconds.
+Moved on 2026-11-16 with its requirement and scenarios to `bound-the-prepush-plan-and-stop-it-at-the-first-red`, design D5 (Decision 7).
 
-- Saving: on a red run, the verdict arrives when the first failing lane ends instead of after the turn queue drains: about 1000 to 2000 s per red run on the measured mix, and about 45 % of server runs are red. Elbaum et al. (FSE'14) report most of the gain of prioritisation comes from reaching the first failure sooner.
-- Could miss: nothing in the verdict, which is red either way. A second, independent fault in a cancelled scenario is found one round later.
-- Closed by: cancelled scenarios are named and record no pass, so the next run selects them; `GATEHOUSE_KEEP_GOING=1` runs everything when a full list of failures is worth the wait.
+### 12. Moved: per-package edges for the suites
 
-### 12. Per-package edges for the suites (`testing/FR-1124`)
+Moved on 2026-11-16 with its requirement and scenarios to `spend-the-prepush-on-what-changed`, design D10 (Decision 7).
 
-`affected` needs every build writer today (`stage_needs/2`, `testing/FR-1115`) because `boundary.packages` compiles into the same `packages/<p>/_build/test` the lanes read. `boundary.packages` already compiles packages side by side; it now publishes "package P done" as each finishes, and a lane for package P starts once `compile` and the writers' work on P and its in-repo path dependencies are done. Two processes never compile the same build at once, which is what the whole-step edge protected.
+### 13. Moved: the static step skip
 
-- Saving: most of the 226 s late start, on the critical path (ESTIMATED 150 to 200 s; the remaining wait is the slowest package the first lanes need).
-- Could miss: a lane reading a dependency's build that is still being written (a race, seen as a spurious compile error or a stale beam).
-- Closed by: the edge covers path dependencies; a lane whose package graph cannot be read waits for the whole step, as today; the scenario test runs a dependent package against a slow fake writer.
-
-### 13. Skip a static step on a passed input hash (`testing/FR-1125`)
-
-Both steps get the pass store's existing key form (`testing/FR-003`) over a project's inputs: its files outside `test/`, `deps/`, `_build/`, `mix.lock`, the files of in-repo path dependencies (Boundary checks calls into them), the step's config (`.boundary.exs`, `.sobelow-skips.tsv`, the step's `.gatehouse.exs` entry) and the tool version from `mix.lock`. `gates/FR-006` already plans sobelow by changed paths at precommit; this adds the prepush skip.
-
-- Saving: `boundary.packages` 43 to 373 s and `sobelow` 75 to 524 s, mostly skipped on a run touching one to three packages (ESTIMATED 70 to 85 % of each). Sobelow runs beside the suites, so its saving is machine time; boundary's is on the critical path.
-- Could miss: an input outside the hash (an environment variable a project reads at compile time, a config file outside the project).
-- Closed by: a project with an input the step cannot hash (a path dependency outside the repository, an umbrella) is run; `mix prepush --all` and the keyless full run ignore the skip; a failure or finding never records a pass, as `testing/FR-003` and `testing/FR-924` require.
+Moved on 2026-11-16 with its requirement and scenarios to `spend-the-prepush-on-what-changed`, design D9 (Decision 7).
 
 ### 14. Readiness, not sleeps (`testing/FR-1126`)
 
-The Molecule ssh wait polls with a growing pause (25 ms doubling to 1 s) up to its 30 s deadline, the same shape as `LagrangeTestKit.Within.until/2` (`testing/FR-1099`), which `lagrange_host` cannot call from `lib`. `nodes.yml` keeps its `until:` and swaps the constant delay for a short one with a deadline. In `backups-scenario.sh`, the two `sleep 2` that separate the recovery target from the two commits become a loop on `SELECT clock_timestamp() > <ts>` with 10 ms pauses, and the Garage poll keeps its check with a growing pause. A scan over the harness files (allowlist with reasons) keeps new fixed waits out.
+The Molecule ssh wait polls with a growing pause (25 ms doubling to 1 s) up to its 30 s deadline, the same shape as `LagrangeTestKit.Within.until/2` of `make-tests-fast-by-construction`, which `lagrange_host` cannot call from `lib`. `nodes.yml` keeps its `until:` and swaps the constant delay for a short one with a deadline. In `backups-scenario.sh`, the two `sleep 2` that separate the recovery target from the two commits become a loop on `SELECT clock_timestamp() > <ts>` with 10 ms pauses, and the Garage poll keeps its check with a growing pause. A scan over the harness files (allowlist with reasons) keeps new fixed waits out.
 
 - Saving: 10 to 20 s per full Docker run (mostly the 4 s of `sleep 2` and partial seconds of each ssh and node wait). Small; its main gain is that a busy machine waits longer instead of failing at a fixed count.
 - Could miss: a readiness check that tests the wrong state passes early and the next step fails as a flake.
@@ -392,19 +382,13 @@ PostgreSQL documents `fsync=off`, `synchronous_commit=off` and `full_page_writes
 | `Ops.TierLanes.scenarios/1`, `LagrangeHost.Molecule.inputs/2` and `Reach` | Reused; Decision 8 adds one call level and the path scan. |
 | `ops/tiers.exs` `inputs:` and `{:scenario, fallback}` | Reused; Decision 9 adds the container-mount form beside it. |
 | `LagrangeHost.MovedChecks` and `moved_checks.tsv` (Decision 4) | Reused for Decision 10's replay rows. |
-| `testing/FR-1073` stop and `GATEHOUSE_KEEP_GOING` | Reused; Decision 11 extends the stop to other steps and the turn queue. |
-| `Gatehouse.HeavyRun.turn/2` | Reused; Decision 11 adds a cancelled answer for waiters. |
-| `stage_needs/2` in `ops/lib/gates.ex` | Narrowed by Decision 12 for the suites step. |
-| The pass store and its key (`testing/FR-003`) | Reused for Decision 13. |
-| `gates/FR-006` changed-project sobelow planning | Kept for precommit; Decision 13 adds the prepush skip. |
-| `LagrangeTestKit.Within.until/2` (`testing/FR-1099`) | Not callable from `lagrange_host` `lib`; Decision 14 copies its pause shape, not its code. |
+| `LagrangeTestKit.Within.until/2` in `make-tests-fast-by-construction` | Not callable from `lagrange_host` `lib`; Decision 14 copies its pause shape, not its code. |
 | `testing/FR-1093` timing record | Reused for Decision 15's stage rows. |
 | `retry_failures/6`, the flake event (`testing/FR-1083`) and the environment outcome (`testing/FR-1059`) | Reused by Decision 16; only the retry gate is new. |
 | `LagrangeHost.Proxy` (sets `ANSIBLE_SSH_COMMON_ARGS` and a control path dir) | Pattern reused for Decision 17's env. |
 | Mitogen | Not adopted now; a later toggle. |
 | The baked-image digest tag (`testing/FR-1090`) | Reused for Decision 18's image tag. |
 | The keyless full run (`gates/FR-010`) and its from-scratch form (`testing/FR-1131`) in `block-the-next-landing-on-a-red-full-run` | Reused as the catch-rate guard of Decisions 8 to 18; not built here. |
-| `key-tests-over-the-lock-rows-they-reach` | Unrelated to these inputs; its lock-row keys stay in Decision 13's hash through `mix.lock`. |
 
 ## Risks / Trade-offs
 
@@ -430,7 +414,6 @@ PostgreSQL documents `fsync=off`, `synchronous_commit=off` and `full_page_writes
   rises while its time falls. The docs table is regenerated.
 - [The evidence's own narrowing was wrong for the backups drill] → Decision 9 derives inputs from the script, and its scenario S2 pins the `databases` template.
 - [A keyed pass is wrong until the next full run] → the full run removes the pass and reports it; the next gate reruns the file (`gates/FR-013/S1`).
-- [Fail-fast hides a second fault for one round] → cancelled work is named and unrecorded; `GATEHOUSE_KEEP_GOING=1`.
 - [The fast Ansible settings diverge from production] → the from-scratch run uses production's; a contradiction names the setting.
 - [Dependency order] → Decision 10 needs the moved-check machinery of Decision 4, and the from-scratch run is `block-the-next-landing-on-a-red-full-run`'s; tasks name the order.
 

@@ -8,9 +8,9 @@ At `3cefcaf`:
   `affected` test step. `packages compile alone` (`Runs.packages_compile_alone/0`),
   `boundary.packages` and `gettext` (`Runs.catalogues/0`) are `:writes`
   steps; `openspec.check`, `sobelow` and `deps.audit` are `:reads`.
-- `testing/FR-1125` (`slim-the-docker-tier`, approved, task 12.1 open)
-  gives `boundary.packages` and `sobelow` a per-project input hash and a
-  skip on a recorded pass. `testing/FR-1186` (`cache-a-step-pass-by-its-inputs`,
+- `testing/FR-1125` (moved here from `slim-the-docker-tier` task 12.1 on
+  2026-11-16, task 2.0, D9) gives `boundary.packages` and `sobelow` a
+  per-project input hash and a skip on a recorded pass. `testing/FR-1186` (`cache-a-step-pass-by-its-inputs`,
   approved) gives a step that declares `paths:` a content key across
   worktrees. `gettext` already declares `paths:`, but they include
   `packages/*/lib/**`, so a whole-step key misses on every code lane.
@@ -52,9 +52,8 @@ load swings with each test lane. The cap on other load is the existing
 store that `testing/FR-1125` adds for `boundary.packages`, with the step's
 name in the key. The starter product's run is keyed on the sorted hashes
 of every kernel package and the starter's template. Building it once
-serves the three steps, so this change lands after task 12.1 of
-`slim-the-docker-tier` and puts its tests in that task's
-`ops/test/gates/static_skip_test.exs`.
+serves the three steps, so task 2.0 (D9) builds it first, and tasks 2.1
+and 2.2 put their tests in its `ops/test/gates/static_skip_test.exs`.
 
 ### D3. `openspec.check` loses `--all` in a prepush, and its checks keep their keys
 
@@ -103,10 +102,50 @@ keeps the queue order of `deployment/FR-386`, and giving it back would
 let another proof start on the same loaded cores. Decided by the owner,
 2026-11-14 (standing permission 13).
 
+### D9. Skip a static step on a passed input hash (`testing/FR-1125`)
+
+Moved from `slim-the-docker-tier` Decision 13 with task 12.1 (now 2.0) on 2026-11-16.
+
+Both steps get the pass store's existing key form (`testing/FR-003`) over a project's inputs. For `sobelow`: its files outside `test/`, `deps/`, `_build/`, the step's config (`.sobelow-skips.tsv`, the step's `.gatehouse.exs` entry) and the tool version from `mix.lock`, since Sobelow scans only the project's own source. For `boundary.packages`: the same, `mix.lock`, `.boundary.exs` and the files of in-repo path dependencies the project compiles against at runtime (Boundary checks calls into them). A path dependency declared `only: [:dev, :test]` with `runtime: false` enters only through the files the project's `mix.exs` evaluates from it (for example `deps/gatehouse/priv/mix/gate_slot.exs`) and the files of its modules the project's `lib` names, so a gatehouse `lib` change no longer reruns 25 projects (SCR-001). A project whose dependency declarations cannot be read is run. `gates/FR-006` already plans sobelow by changed paths at precommit; this adds the prepush skip.
+
+- Saving: `boundary.packages` 43 to 373 s and `sobelow` 75 to 524 s, mostly skipped on a run touching one to three packages (ESTIMATED 70 to 85 % of each). Sobelow runs beside the suites, so its saving is machine time; boundary's is on the critical path.
+- Could miss: an input outside the hash (an environment variable a project reads at compile time, a config file outside the project).
+- Closed by: a project with an input the step cannot hash (a path dependency outside the repository, an umbrella) is run; `mix prepush --all` and the keyless full run ignore the skip; a failure or finding never records a pass, as `testing/FR-003` and `testing/FR-924` require.
+
+Evidence: `evidence/static-steps-in-prepush-2026-11-14.md`, moved with the task.
+
+### D10. Per-package edges for the suites (`testing/FR-1124`)
+
+Moved from `slim-the-docker-tier` Decision 12 with task 11.1 (now 2.4) on 2026-11-16.
+
+`affected` needs every build writer today (`stage_needs/2`, `testing/FR-1115`) because `boundary.packages` compiles into the same `packages/<p>/_build/test` the lanes read. `boundary.packages` already compiles packages side by side; it now publishes "package P done" as each finishes, and a lane for package P starts once `compile` and the writers' work on P and its in-repo path dependencies are done. Two processes never compile the same build at once, which is what the whole-step edge protected. D9's skip and this report share `Ops.Gates.Runs.boundary_packages/2`: a package skipped on its hash is reported done at once.
+
+- Saving: most of the 226 s late start, on the critical path (ESTIMATED 150 to 200 s; the remaining wait is the slowest package the first lanes need). On a change that touches `gatehouse`, which 25 of 26 packages depend on by path, D9 skips little, and this edge still lets the first packages' lanes start before the whole step ends.
+- Could miss: a lane reading a dependency's build that is still being written (a race, seen as a spurious compile error or a stale beam).
+- Closed by: the edge covers path dependencies; a lane whose package graph cannot be read waits for the whole step, as today; the scenario test runs a dependent package against a slow fake writer.
+
+### D11. A static step whose every project passed ends at once (`testing/FR-1306`)
+
+Moved from `bound-the-prepush-plan-and-stop-it-at-the-first-red` D5 with task 6.1 (now 2.3) on 2026-11-16.
+
+`testing/FR-1125` (`sobelow`, task 2.0) and `testing/FR-1289` (`packages compile alone`, task 2.1) key each project on a hash of its inputs. `testing/FR-1306` adds only the step-level end: when every project is skipped, the step starts no process and is counted with the steps passed earlier (`verification/FR-069`). Task 2.3 builds on tasks 2.0 and 2.1 and does not duplicate them.
+
+Alternative considered: *give both steps `paths:` for the content key of `testing/FR-1186`.* The glob would cover every project's sources, the lock and config, so any change to one project would rerun the whole step. `cache-a-step-pass-by-its-inputs` also leaves `scope:` steps out of its scope.
+
 ## Reuse record
 
-- `testing/FR-1125`'s project hash and pass store: adopted for two more
+- `testing/FR-1125`'s project hash and pass store: built here (task 2.0,
+  D9) for `boundary.packages` and `sobelow`, and adopted for two more
   steps.
+- The pass store and its key (`testing/FR-003`): reused for D9.
+- `gates/FR-006` changed-project sobelow planning: kept for precommit; D9
+  adds the prepush skip.
+- `stage_needs/2` in `ops/lib/gates.ex`: narrowed by D10 for the suites
+  step.
+- `Gatehouse.Gates` ledger and `passed_earlier` (`verification/FR-069`):
+  adopted for D11's summary count.
+- `key-tests-over-the-lock-rows-they-reach`: unrelated to these inputs;
+  its lock-row keys stay in D9's hash through `mix.lock`.
 - `testing/FR-1186`'s content key: adopted for `openspec.check`'s checks.
 - `Gatehouse.Tests.SerialReport`: adopted, with a row count by gate.
 - `lagrange-lane-gate`'s load reader and its test path variable: adopted

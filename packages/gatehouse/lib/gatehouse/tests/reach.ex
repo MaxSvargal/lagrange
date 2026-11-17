@@ -56,7 +56,7 @@ defmodule Gatehouse.Tests.Reach do
     :require,
     :compile
   ]
-  @sets [:names, :public, :attrs, :imports, :uses, :ximports, :xuses]
+  @sets [:names, :public, :attrs, :imports, :uses, :ximports, :xuses, :drivers]
   # The forms that build a value and call nothing.
   @data [:{}, :%{}, :<<>>, :"::", :-, :+, :.., :..//, :<>, :++, :|, :fn, :->, :=]
 
@@ -180,18 +180,20 @@ defmodule Gatehouse.Tests.Reach do
   @doc """
   The node graph over `input`: `root`, `files` (the listed project files),
   `scans` (`%{path => parse/2}`) and `wiring` (`%{module => [module]}`, the
-  ports and configuration edges). A file a node evaluates is parsed here when
-  `scans` lacks it.
+  ports and configuration edges) and `inert_uses` (the module names whose
+  `use` does not drive the module that has it). A file a node evaluates is
+  parsed here when `scans` lacks it.
   """
   def graph(%{root: root, scans: scans} = input) do
     listed = MapSet.new(Map.get(input, :files, Map.keys(scans)))
     scans = with_evaluated(root, scans, listed)
-    mods = modules(scans)
+    mods = modules(scans, inert(Map.get(input, :inert_uses, [])))
 
     ctx = %{
       root: Path.expand(root),
       listed: listed,
       mods: mods,
+      tasks: task_names(mods),
       scans: scans,
       wiring: Map.get(input, :wiring, %{}),
       imports:
@@ -410,11 +412,12 @@ defmodule Gatehouse.Tests.Reach do
     if MapSet.member?(listed, heex), do: [{heex, :file}], else: []
   end
 
-  defp modules(scans) do
+  defp modules(scans, inert) do
     for {path, scan} <- scans, {m, entry} <- scan.mods, reduce: %{} do
       acc ->
         mod = Map.get(acc, m, %{paths: %{}, names: MapSet.new()})
         entry = Map.merge(entry(), entry)
+        entry = %{entry | driven: entry.driven or driven_by?(entry.drivers, inert)}
 
         Map.put(acc, m, %{
           mod
@@ -423,6 +426,13 @@ defmodule Gatehouse.Tests.Reach do
         })
     end
   end
+
+  # A module-level `use` drives its module unless the settings name the
+  # used module in `inert_uses:` (SCR-005): such a `use` only annotates.
+  defp driven_by?(drivers, inert), do: Enum.any?(drivers, &(not MapSet.member?(inert, &1)))
+
+  defp inert(names),
+    do: MapSet.new(names, fn name -> name |> String.split(".") |> Enum.map(&String.to_atom/1) end)
 
   defp imports(mods, entry) do
     uses = used(mods, MapSet.to_list(entry.uses), MapSet.new())
@@ -500,6 +510,13 @@ defmodule Gatehouse.Tests.Reach do
 
     for file <- literal_files(ctx, path, literal) do
       if evaluates and code?(ctx.scans[file]), do: {:source, file}, else: {file, :file}
+    end
+  end
+
+  defp resolve({:task, name}, _owner, _path, ctx) do
+    case ctx.tasks do
+      %{^name => m} -> [{:all, m}]
+      _ -> []
     end
   end
 
@@ -656,7 +673,8 @@ defmodule Gatehouse.Tests.Reach do
       imports: MapSet.new(),
       uses: MapSet.new(),
       ximports: MapSet.new(),
-      xuses: MapSet.new()
+      xuses: MapSet.new(),
+      drivers: MapSet.new()
     }
   end
 
@@ -945,7 +963,11 @@ defmodule Gatehouse.Tests.Reach do
   end
 
   defp w(bin, env, st) when is_binary(bin) do
-    if path_literal?(bin), do: {env, ref(st, {:lit, bin})}, else: {env, st}
+    cond do
+      path_literal?(bin) -> {env, ref(st, {:lit, bin})}
+      task_name?(bin) -> {env, ref(st, {:task, bin})}
+      true -> {env, st}
+    end
   end
 
   defp w(_other, env, st), do: {env, st}
@@ -969,7 +991,7 @@ defmodule Gatehouse.Tests.Reach do
 
   defp directive(st, :use, full, env) do
     st = st |> reg(env.module, :uses, full) |> ref({:use, full})
-    if st.in_def, do: st, else: reg(st, env.module, :driven, true)
+    if st.in_def, do: st, else: reg(st, env.module, :drivers, full)
   end
 
   defp evals?({:__aliases__, _, [:Code]}, f, _args), do: f in @evals
@@ -988,6 +1010,19 @@ defmodule Gatehouse.Tests.Reach do
   defp head_args({:when, _, [h | guards]}), do: [head_args(h) | guards]
   defp head_args({_name, _, args}) when is_list(args), do: args
   defp head_args(other), do: other
+
+  # A string that can name a Mix task: dot-separated lowercase words.
+  defp task_name?(binary),
+    do:
+      byte_size(binary) < 100 and
+        Regex.match?(~r/\A[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*\z/, binary)
+
+  # The name Mix runs the task module `m` by (`Mix.Tasks.A.Bc` is `a.bc`).
+  defp task_names(mods) do
+    for [:Mix, :Tasks | [_ | _] = rest] = m <- Map.keys(mods),
+        into: %{},
+        do: {Enum.map_join(rest, ".", &Macro.underscore(Atom.to_string(&1))), m}
+  end
 
   defp path_literal?(binary) do
     byte_size(binary) < 200 and Path.extname(binary) != "" and

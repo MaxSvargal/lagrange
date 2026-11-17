@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-14
+status: approved
+level: platform
+depends_on: []
+blast_radius: contained
+autonomy: unattended
+stream: coding-loop
+priority: 1

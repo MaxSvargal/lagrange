@@ -262,6 +262,111 @@ defmodule Gatehouse.Budget do
          else: (_ -> nil)
   end
 
+  @typedoc "A sampler's reading: the host's idle cores, with the cores a weighted group is owed when it is (`testing/FR-1312`)."
+  @type reading :: non_neg_integer() | {non_neg_integer(), non_neg_integer()}
+
+  # The CPU weights and use from the root's child down to the run's own
+  # control group under `root` (`testing/FR-1312`, design D1): each level's
+  # `cpu.weight` and its siblings' weights and `usage_usec`, with the run's
+  # own `usage_usec`. Nil when no such level carries a `cpu.weight`. Public
+  # for its test, which reads a fake root.
+  @doc false
+  @spec cpu_sample(Path.t()) :: map() | nil
+  def cpu_sample(root \\ "/") do
+    [own | _] = chain = cgroup_chain(root)
+    levels = chain |> Enum.reverse() |> Enum.drop(1) |> Enum.map(&cpu_level(root, &1))
+
+    if Enum.any?(levels, & &1.weight),
+      do: %{levels: levels, usage: usage(cgroup_dir(root, own))}
+  end
+
+  defp cpu_level(root, group) do
+    dir = cgroup_dir(root, group)
+    parent = Path.dirname(dir)
+
+    siblings =
+      for name <- ls(parent),
+          name != Path.basename(dir),
+          path = Path.join(parent, name),
+          File.dir?(path),
+          into: %{},
+          do: {name, {weight(path), usage(path)}}
+
+    %{weight: weight(dir), siblings: siblings}
+  end
+
+  defp cgroup_dir(root, group), do: Path.join([root, "sys/fs/cgroup", group])
+
+  defp ls(dir) do
+    case File.ls(dir) do
+      {:ok, names} -> names
+      {:error, _} -> []
+    end
+  end
+
+  defp weight(dir) do
+    case bytes(dir, "cpu.weight") do
+      [weight] when weight > 0 -> weight
+      _ -> nil
+    end
+  end
+
+  defp usage(dir) do
+    with {:ok, text} <- File.read(Path.join(dir, "cpu.stat")),
+         [_, usec] <- Regex.run(~r/^usage_usec (\d+)$/m, text),
+         do: String.to_integer(usec),
+         else: (_ -> 0)
+  end
+
+  # The reading of `idle` host cores beside the samples `before` and `now`,
+  # `wall` microseconds apart, on `cpus` cores (`testing/FR-1312`): `idle`
+  # alone without a weight, else `{idle, owed}`, `owed` the run's share less
+  # the cores its own group used, rounded down. Down each level the share
+  # is split by weight among the group and its siblings that used CPU, a
+  # sibling below its weighted part keeping only what it used (scr/001).
+  @doc false
+  @spec reading(non_neg_integer(), map() | nil, map() | nil, pos_integer(), pos_integer()) ::
+          reading()
+  def reading(idle, %{levels: l0, usage: u0}, %{levels: l1, usage: u1}, wall, cpus)
+      when wall > 0 and length(l0) == length(l1) do
+    share =
+      l0
+      |> Enum.zip(l1)
+      |> Enum.reduce(cpus * 1.0, fn {was, now}, cores ->
+        spread(cores, now.weight, busy(was, now, wall))
+      end)
+
+    {idle, max(floor(share - (u1 - u0) / wall), 0)}
+  end
+
+  def reading(idle, _before, _now, _wall, _cpus), do: idle
+
+  @doc "The cores lanes admit by: the larger of a reading's two figures."
+  @spec cores(reading() | nil) :: non_neg_integer() | nil
+  def cores({idle, owed}), do: max(idle, owed)
+  def cores(idle), do: idle
+
+  defp busy(was, now, wall) do
+    for {name, {weight, used}} <- now.siblings,
+        weight,
+        {_, before} <- [was.siblings[name]],
+        cores = (used - before) / wall,
+        cores > 0,
+        do: {weight, cores}
+  end
+
+  defp spread(cores, nil, _busy), do: cores
+
+  defp spread(cores, weight, busy) do
+    total = weight + Enum.sum(Enum.map(busy, &elem(&1, 0)))
+    fill(cores, weight, total, Enum.sort_by(busy, fn {w, used} -> used / w end))
+  end
+
+  defp fill(cores, weight, total, [{w, used} | rest]) when used < cores * w / total,
+    do: fill(cores - used, weight, total - w, rest)
+
+  defp fill(cores, weight, total, _busy), do: cores * weight / total
+
   # The run's group and each ancestor, the run's own first, as paths
   # relative to the cgroup mount; the root group alone without a v2 line.
   defp cgroup_chain(root) do
@@ -323,38 +428,92 @@ defmodule Gatehouse.Budget do
 
   @doc """
   Starts a sampler of this machine's idle cores, linked to the caller, and
-  returns a reader of its latest reading, nil before the first
-  (`testing/FR-1242`, design D1). Linux reads `/proc/stat` twice 1 s
-  apart, again and again; macOS the `top -l 2` reading every 5 s. No
-  reader call waits on a reading.
+  returns a reader of the mean of its last `window:` readings (5), rounded,
+  nil before the first (`testing/FR-1242` design D1, `testing/FR-1305`
+  design D4). Linux reads `/proc/stat` twice 1 s apart, again and again,
+  with the run's control group share over the same second, which the
+  reader returns as `{idle, owed}` from the latest reading that carried
+  one (`testing/FR-1312` design D4); macOS the `top -l 2` reading every
+  5 s. `sample:` (a function giving the idle share, 0.0 to 1.0, a
+  `{share, owed}` pair, or nil) and `cadence:` (ms) stand in for them in
+  tests. No reader call waits on a reading.
   """
-  @spec idle_reader(pos_integer()) :: (-> non_neg_integer() | nil)
-  def idle_reader(cpus \\ System.schedulers_online()) do
-    cell = :atomics.new(1, signed: true)
-    :atomics.put(cell, 1, -1)
-    spawn_link(fn -> sample(cell, cpus) end)
+  @spec idle_reader(pos_integer(), keyword()) :: (-> reading() | nil)
+  def idle_reader(cpus \\ System.schedulers_online(), opts \\ []) do
+    window = max(Keyword.get(opts, :window, 5), 1)
+
+    {sample, cadence} =
+      case opts[:sample] do
+        nil -> os_sampler(cpus)
+        sample -> {sample, Keyword.get(opts, :cadence, 1_000)}
+      end
+
+    # Slot 1 counts the readings; slot 2 holds the owed cores of the latest
+    # reading, -1 without a weight; slots 3 to window + 2 hold the last idle
+    # readings in milli-cores, a ring.
+    ring = :atomics.new(window + 2, signed: true)
+    :atomics.put(ring, 2, -1)
+    spawn_link(fn -> sample(ring, window, cpus, sample, cadence) end)
 
     fn ->
-      case :atomics.get(cell, 1) do
-        -1 -> nil
-        cores -> cores
+      case min(:atomics.get(ring, 1), window) do
+        0 ->
+          nil
+
+        n ->
+          idle = round(Enum.sum(for i <- 3..(n + 2), do: :atomics.get(ring, i)) / n / 1000)
+
+          case :atomics.get(ring, 2) do
+            -1 -> idle
+            owed -> {idle, owed}
+          end
       end
     end
   end
 
-  defp sample(cell, cpus) do
+  defp os_sampler(cpus) do
+    case :os.type() do
+      {:unix, :linux} -> {fn -> linux_sample(cpus) end, 1_000}
+      {:unix, :darwin} -> {&top_idle/0, 5_000}
+      _ -> {fn -> nil end, 5_000}
+    end
+  end
+
+  defp sample(ring, window, cpus, sample, cadence) do
     began = System.monotonic_time(:millisecond)
 
-    {idle, cadence} =
-      case :os.type() do
-        {:unix, :linux} -> {stat_idle(1_000), 1_000}
-        {:unix, :darwin} -> {top_idle(), 5_000}
-        _ -> {nil, 5_000}
-      end
+    case sample.() do
+      {idle, owed} when is_number(idle) -> put_reading(ring, window, cpus, idle, owed)
+      idle when is_number(idle) -> put_reading(ring, window, cpus, idle, -1)
+      _ -> :ok
+    end
 
-    if is_float(idle), do: :atomics.put(cell, 1, round(cpus * idle))
     Process.sleep(max(cadence - (System.monotonic_time(:millisecond) - began), 0))
-    sample(cell, cpus)
+    sample(ring, window, cpus, sample, cadence)
+  end
+
+  # The owed cores go in before the count moves, so a reader that sees the
+  # new reading sees its share too.
+  defp put_reading(ring, window, cpus, idle, owed) do
+    count = :atomics.get(ring, 1)
+    :atomics.put(ring, 2, owed)
+    :atomics.put(ring, rem(count, window) + 3, round(cpus * idle * 1000))
+    :atomics.add(ring, 1, 1)
+  end
+
+  # The idle share of one `/proc/stat` second, paired with the cores the
+  # run's group is owed over that second when a level carries a weight.
+  defp linux_sample(cpus) do
+    before = cpu_sample()
+    began = System.monotonic_time(:microsecond)
+    share = stat_idle(1_000)
+    now = cpu_sample()
+    wall = System.monotonic_time(:microsecond) - began
+
+    case is_float(share) and reading(0, before, now, wall, cpus) do
+      {0, owed} -> {share, owed}
+      _ -> share
+    end
   end
 
   defp stat_idle(gap \\ 250) do
@@ -405,6 +564,20 @@ defmodule Gatehouse.Budget do
     else
       _ -> nil
     end
+  end
+
+  @doc """
+  The peak resident bytes of OS process `pid`, its `VmHWM` read under `root`
+  (`/` on the machine), nil off Linux or once it has exited
+  (`testing/FR-1305`, design D4).
+  """
+  @spec peak_rss(pos_integer(), Path.t()) :: pos_integer() | nil
+  def peak_rss(pid, root \\ "/") do
+    with {:unix, :linux} <- if(root == "/", do: :os.type(), else: {:unix, :linux}),
+         {:ok, text} <- File.read(Path.join([root, "proc", Integer.to_string(pid), "status"])),
+         [_, kb] <- Regex.run(~r/^VmHWM:\s+(\d+) kB/m, text),
+         do: String.to_integer(kb) * 1024,
+         else: (_ -> nil)
   end
 
   defp meminfo(root \\ "/", key) do

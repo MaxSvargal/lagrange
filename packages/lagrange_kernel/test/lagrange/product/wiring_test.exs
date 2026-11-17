@@ -290,6 +290,33 @@ defmodule Lagrange.Product.WiringTest do
     refute File.read!(Path.join(product, "config/test.exs")) =~ "Lagrange.Engine.Store.Fake"
   end
 
+  @tag scenario: "platform/FR-271/S4"
+  test "platform/FR-271/S4 a literal pin is named", %{product: product} do
+    pin =
+      ~s|{:lagrange, git: "https://lagrange.invalid/lagrange.git", ref: "abc123", manager: :make, app: false, compile: false},\n      |
+
+    mix_exs = Path.join(product, "mix.exs")
+
+    File.write!(
+      mix_exs,
+      String.replace(File.read!(mix_exs), "[{:gatehouse", "[\n      " <> pin <> "{:gatehouse")
+    )
+
+    write(product, %{"apps/product_app/lib/product_app/product.ex" => @definition})
+
+    assert [{"mix.exs", 10, _message}] =
+             Enum.filter(Wiring.findings(product), &(elem(&1, 2) =~ "lagrange_source(git:"))
+
+    File.cd!(product, fn ->
+      Igniter.new()
+      |> Igniter.compose_task("lagrange_kernel.upgrade", ["old", "new"])
+      |> Igniter.do_or_dry_run(yes: true)
+    end)
+
+    assert File.read!(mix_exs) =~ "lagrange_source(git:"
+    assert Wiring.findings(product) == []
+  end
+
   @tag scenario: "platform/FR-079/S4"
   test "the upgrade keeps lagrange.exs while a source it cannot rewrite still names it", %{
     product: product

@@ -62,7 +62,11 @@
     shared_tags: [:integration_docker, :a11y, :playwright],
     store: "lagrange-test-passes",
     lanes: Ops.Lanes,
-    rule_tests: "ops/baselines/rule_tests.tsv"
+    rule_tests: "ops/baselines/rule_tests.tsv",
+    # `use Boundary` only annotates its module, so it does not make the node
+    # reach take every function of it (SCR-005 of
+    # select-tests-by-the-functions-they-reach; held by testing/FR-1296/S14).
+    inert_uses: ["Boundary"]
   ],
   bookkeeping: [
     kinds: [

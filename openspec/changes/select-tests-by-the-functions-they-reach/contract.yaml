@@ -82,3 +82,15 @@ scenarios:
   - id: testing/FR-003/S6
     test: test/gatehouse/tests/node_key_test.exs
     app: gatehouse
+  - id: testing/FR-1296/S13
+    test: test/gatehouse/tests/reach_test.exs
+    app: gatehouse
+  - id: testing/FR-1296/S14
+    test: test/gatehouse/tests/reach_test.exs
+    app: gatehouse
+  - id: testing/FR-1296/S15
+    test: test/gatehouse/tests/reach_test.exs
+    app: gatehouse
+  - id: testing/FR-1298/S5
+    test: test/gatehouse/tests/reach_replay_test.exs
+    app: gatehouse

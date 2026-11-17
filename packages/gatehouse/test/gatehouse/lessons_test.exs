@@ -1,7 +1,10 @@
 defmodule Gatehouse.LessonsTest do
   use ExUnit.Case, async: true
 
-  alias Gatehouse.{Gates, Lessons, Step}
+  # guards: a gate row costing 0 minutes when the failed step ended inside the millisecond
+  # its clock counts in, as lessons_test.exs:20 did in a hand-back's package_repeat
+
+  alias Gatehouse.{Gates, Lessons, Result, Step}
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
@@ -24,6 +27,16 @@ defmodule Gatehouse.LessonsTest do
 
     assert %{source: "gate", requirement: "-", status: "open", cost: 1} = row
     assert row.signature == "format: ** (Mix) lib/a.ex:<n> is not formatted"
+  end
+
+  @tag subject: "verification/FR-1013/S1"
+  test "a failed step that ended inside its clock's millisecond costs one minute", ctx do
+    step = %Step{name: "format", run: & &1, fix: {:edit, "x"}}
+    result = %Result{step: step, status: :failed, seconds: 0.0, message: "** (Mix) failed"}
+
+    Lessons.record(ctx.main, [result], dir: ctx.cache, env: %{})
+
+    assert [%{cost: 1}] = Lessons.read(Lessons.journal(ctx.main, dir: ctx.cache))
   end
 
   @tag subject: "verification/FR-1013/S2"

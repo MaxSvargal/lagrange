@@ -9,19 +9,15 @@ product built on it (`gatehouse`, `gatehouse_openspec`).
 A product pins this repository as one git dependency and takes each package
 it needs as a path dependency into that checkout.
 
-The root `mix.exs` adds the pin and resolves the checkout in one private
-function, so a local clone named by `LAGRANGE_PATH` can stand in for the
-pinned one:
+The root `mix.exs` adds the pin through `lagrange_source/1` and resolves
+the checkout in `lagrange/1`, so a local clone named by `LAGRANGE_PATH`
+can stand in for the pinned one:
 
 ```elixir
 defp deps do
   [
     {:lagrange,
-     git: "https://github.com/GravitinoUp/lagrange.git",
-     ref: "<sha>",
-     manager: :make,
-     app: false,
-     compile: false},
+     lagrange_source(git: "https://github.com/GravitinoUp/lagrange.git", ref: "<sha>")},
     {:gatehouse, path: lagrange("gatehouse"), only: [:dev, :test], runtime: false},
     {:gatehouse_openspec,
      path: lagrange("gatehouse_openspec"), only: [:dev, :test], runtime: false}
@@ -35,7 +31,21 @@ defp lagrange(package),
       "packages",
       package
     ])
+
+defp lagrange_source(pin) do
+  case System.get_env("LAGRANGE_PATH") do
+    nil -> pin ++ [manager: :make, app: false, compile: false]
+    path -> [path: path, manager: :make, app: false, compile: false]
+  end
+end
 ```
+
+With `LAGRANGE_PATH` set, the pin is a path dependency on that clone,
+which Mix neither fetches nor checks against `mix.lock`: the lock keeps
+the git pin byte for byte and nothing reads `deps/lagrange`
+(`platform/FR-271`). Unset, it is the git pin. `mix lagrange_kernel.upgrade`
+rewrites a literal `{:lagrange, git: ..., ref: ...}` pin into this form,
+and `Lagrange.Product.Wiring.findings/1` names one left.
 
 `manager: :make` with `compile: false` keeps Mix from loading this
 repository's workspace `mix.exs`, whose deps a product never needs; `app:
@@ -55,7 +65,21 @@ on the old `lagrange.exs` layout moves with `mix lagrange.upgrade <ref>`.
 the gatehouse deps, a default `.gatehouse.exs` and the git hooks. Bump the
 pin with `mix lagrange.upgrade <ref>`: it rewrites `ref:`, updates the
 dependency, runs the packages' upgraders and the precommit gate, and writes
-the commit message to `tmp/lagrange_upgrade_message.txt`.
+the commit message to `tmp/lagrange_upgrade_message.txt`. It moves only to
+a ref a branch or tag of the pin's `git:` URL holds, so no other clone of
+the product is left with a ref it cannot fetch, and in a worktree whose
+`deps` or `_build` links to another checkout's it first puts a copy of its
+own in place of each link (`platform/FR-272`). Its fetching steps run with
+`LAGRANGE_PATH` unset, so the lock records the new ref even in a checkout
+that builds on a kit checkout.
+
+Each checkout of a product can build on a kit checkout of its own: one
+absolute path in `lagrange-path` inside the checkout's own git directory
+(`git rev-parse --git-dir`). The `gatehouse-openspec` plugin's hooks run
+`mix` there with that path as `LAGRANGE_PATH` and export it to the session,
+so two worktrees of one product gate on two kit checkouts
+(`verification/FR-1300`). `mix gatehouse.lane.new NAME --kit PATH` writes
+the file for the lane it creates.
 
 ## Working in this repository
 

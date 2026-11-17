@@ -182,7 +182,7 @@ esac
       browser =
         Enum.find_index(
           lines,
-          &(&1 == "npx playwright install chromium-headless-shell in #{assets}")
+          &(&1 == "npx playwright install chromium chromium-headless-shell in #{assets}")
         )
 
       gate = Enum.find_index(lines, &(&1 =~ ~r/^mix prepush in /))

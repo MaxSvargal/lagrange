@@ -14,9 +14,13 @@ defmodule Lagrange.Loop.Config do
   watch's health items (`coding-loop/FR-272` to `coding-loop/FR-274`), and
   `stall_retries:` (default 2) and `stall_cooldown_minutes:` (default 30),
   how often and how soon the watch starts a stalled change again once its
-  base moved (`coding-loop/FR-476`). `lanes:`, `plan:` and
+  base moved (`coding-loop/FR-476`). `archive:` lists the commands run on
+  the archived tree before the archive commit (`coding-loop/FR-270`).
+  `lanes:`, `plan:` and
   `budget: [weekly_tokens:, reserve:]` are the machine budgets a host
-  profile may replace on its host (`coding-loop/FR-140`). `orchestrator:`
+  profile may replace on its host (`coding-loop/FR-140`). `load_per_core:`
+  (default 2.0, `nil` for off) is the one-minute load per core over which a
+  new coder turn waits (`coding-loop/FR-412`). `orchestrator:`
   holds `brief_bytes:` (default 8192), the cap of the brief's body, and
   `presence_minutes:` (default 30), the window of its presence line
   (`coding-loop/FR-196`), and `handoff: [on_compaction:, context_tokens:,
@@ -27,6 +31,10 @@ defmodule Lagrange.Loop.Config do
   optionally `effort:`, `window:` (its context window, default 1000000),
   `max_output:` (its output reserve, default 64000), `max_turns:` and
   `max_budget_usd:`.
+
+  `worktree_ttl_days:` (default 3) is the age after which `gc` removes the
+  worktree of no live run, saving its uncommitted changes on
+  `refs/loop-attic/<branch>` and keeping the branch (`coding-loop/FR-353`).
 
   `cost_window:` (default 10), `cost_ceiling:` (tokens per converged task,
   no default) and `park_ceiling:` (default 0.3) hold a stream that spends
@@ -82,6 +90,7 @@ defmodule Lagrange.Loop.Config do
     forbidden_env: [],
     tools: [],
     lanes: nil,
+    load_per_core: 2.0,
     plan: nil,
     budget: [],
     tier: :delegated_cli,
@@ -108,6 +117,7 @@ defmodule Lagrange.Loop.Config do
     finish_repairs: 1,
     push: nil,
     scr_daily: 3,
+    worktree_ttl_days: 3,
     cost_window: 10,
     cost_ceiling: nil,
     park_ceiling: 0.3,
@@ -115,7 +125,8 @@ defmodule Lagrange.Loop.Config do
     session_spend: 18,
     staging: [],
     health: [],
-    orchestrator: []
+    orchestrator: [],
+    archive: []
   ]
 
   @staging [host: nil, quiet_minutes: 30, smoke: [], deploy: nil, release: nil]
@@ -150,14 +161,17 @@ defmodule Lagrange.Loop.Config do
     section
     |> Keyword.put(:models, models)
     |> Keyword.put(:lanes, lanes!(section[:lanes]))
+    |> Keyword.put(:load_per_core, load_per_core!(section[:load_per_core]))
     |> Keyword.update!(:budget, &budget_setting!/1)
     |> Keyword.update!(:skills, &Keyword.merge(@skills, &1))
     |> Keyword.update!(:finish, &Keyword.merge([shape: [], critical: []], &1))
     |> Keyword.update!(:staging, &staging!/1)
     |> Keyword.update!(:health, &health!/1)
     |> Keyword.update!(:orchestrator, &orchestrator!/1)
+    |> Keyword.update!(:archive, &archive!/1)
     |> plan_approval!()
     |> turn_waits!()
+    |> worktree_ttl!()
     |> batching!()
   end
 
@@ -222,6 +236,16 @@ defmodule Lagrange.Loop.Config do
         |> Keyword.update!(:host, &(&1 && to_string(&1)))
         |> Keyword.update!(:release, &(&1 && Keyword.merge(@release, &1)))
     end
+  end
+
+  defp archive!(commands) do
+    if is_list(commands) and Enum.all?(commands, &is_binary/1),
+      do: commands,
+      else:
+        raise(
+          ArgumentError,
+          "loop: [archive: #{inspect(commands)}] is not a list of commands"
+        )
   end
 
   # `staging: [release:]` (`coding-loop/FR-398`, `coding-loop/FR-400`): the row, the
@@ -346,6 +370,19 @@ defmodule Lagrange.Loop.Config do
   end
 
   # `turn_waits:` (`coding-loop/FR-481`).
+  defp worktree_ttl!(section) do
+    days = section[:worktree_ttl_days]
+
+    unless is_integer(days) and days >= 1,
+      do:
+        raise(
+          ArgumentError,
+          "loop: [worktree_ttl_days: #{inspect(days)}] is not a whole number of days, 1 or more"
+        )
+
+    section
+  end
+
   defp turn_waits!(section) do
     if section[:turn_waits] in [:deny, :allow],
       do: section,
@@ -439,6 +476,16 @@ defmodule Lagrange.Loop.Config do
       raise(
         ArgumentError,
         "loop: [lanes:] is the machine's limit of turns at once, a positive integer: #{inspect(other)}"
+      )
+
+  defp load_per_core!(nil), do: nil
+  defp load_per_core!(x) when is_number(x) and x > 0, do: x
+
+  defp load_per_core!(other),
+    do:
+      raise(
+        ArgumentError,
+        "loop: [load_per_core:] is the load per core over which a new turn waits, a positive number or nil: #{inspect(other)}"
       )
 
   defp budget_setting!(budget) do

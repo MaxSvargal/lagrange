@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # PostToolUse on Bash: the back of the commit gate (testing/FR-1033). After
 # a `git commit`, each checkout it committed in (verification/FR-1050) that
-# holds a .gatehouse.exs has the commit queued for gate-worker.sh, started
+# holds a .gatehouse.exs (a directory the hook cannot expand is skipped;
+# precommit.sh refused it) has the commit queued for gate-worker.sh, started
 # detached, and the hook returns at once. A commit whose tree holds a verdict
 # already is not queued again; a green `mix precommit` of the same tree, with
 # no tracked file edited since, is that verdict and is named (testing/FR-1113).

@@ -157,7 +157,9 @@ defmodule Lagrange.Loop.Orchestrator do
 
   @doc """
   Records the act `command` on `subject` in `root` under the person,
-  surface and session of `opts`, as `put/5` takes them: one `act` event.
+  surface and session of `opts`, as `put/5` takes them, and its `:actor`,
+  `person` (the default) or `orchestrator` (`coding-loop/FR-009`): one
+  `act` event.
   """
   @spec act(Path.t(), String.t(), String.t(), keyword()) :: :ok
   def act(root, command, subject, opts \\ []) do
@@ -173,7 +175,8 @@ defmodule Lagrange.Loop.Orchestrator do
           "subject" => subject,
           "person" => by.person,
           "surface" => by.surface,
-          "session" => by.session
+          "session" => by.session,
+          "actor" => Keyword.get(opts, :actor, "person")
         }
       },
       action: :record
@@ -196,12 +199,15 @@ defmodule Lagrange.Loop.Orchestrator do
 
       what =
         if event.kind == "act",
-          do: String.trim("#{d["command"]} #{d["subject"]}"),
+          do: String.trim("#{d["command"]} #{d["subject"]}") <> actor(d["actor"]),
           else: "ledger #{d["act"]} #{d["entry"]} rev #{d["rev"]}"
 
       "#{at(event.inserted_at)} #{d["person"]} #{d["surface"]}#{session}: #{what}"
     end)
   end
+
+  defp actor(nil), do: ""
+  defp actor(actor), do: ", actor #{actor}"
 
   @doc "The ledger of `root` oldest first, narrowed by `:kind` and `:person`."
   @spec list(Path.t(), keyword()) :: [struct()]

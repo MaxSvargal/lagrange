@@ -1,0 +1,73 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1123/S1
+    test: test/gatehouse/tests/fail_fast_test.exs
+    app: gatehouse
+  - id: testing/FR-1123/S2
+    test: test/gatehouse/tests/fail_fast_test.exs
+    app: gatehouse
+  - id: testing/FR-1123/S3
+    test: test/gatehouse/tests/fail_fast_test.exs
+    app: gatehouse
+  - id: testing/FR-1302/S1
+    test: test/gatehouse/tests/red_stop_test.exs
+    app: gatehouse
+  - id: testing/FR-1302/S2
+    test: test/gatehouse/tests/red_stop_test.exs
+    app: gatehouse
+  - id: testing/FR-1302/S3
+    test: test/gatehouse/tests/red_stop_test.exs
+    app: gatehouse
+  - id: testing/FR-1303/S1
+    test: test/gatehouse/tests/prediction_bound_test.exs
+    app: gatehouse
+  - id: testing/FR-1303/S2
+    test: test/gatehouse/tests/prediction_bound_test.exs
+    app: gatehouse
+  - id: testing/FR-1303/S3
+    test: test/gatehouse/tests/prediction_bound_test.exs
+    app: gatehouse
+  - id: testing/FR-1303/S4
+    test: test/gatehouse/tests/prediction_bound_test.exs
+    app: gatehouse
+  - id: testing/FR-1304/S1
+    test: test/gatehouse/tests/item_floor_test.exs
+    app: gatehouse
+  - id: testing/FR-1304/S2
+    test: test/gatehouse/tests/item_floor_test.exs
+    app: gatehouse
+  - id: testing/FR-1304/S3
+    test: test/gatehouse/tests/item_floor_test.exs
+    app: gatehouse
+  - id: testing/FR-1305/S1
+    test: test/gatehouse/tests/idle_admission_test.exs
+    app: gatehouse
+  - id: testing/FR-1305/S2
+    test: test/gatehouse/tests/idle_admission_test.exs
+    app: gatehouse
+  - id: testing/FR-1305/S3
+    test: test/gatehouse/tests/idle_admission_test.exs
+    app: gatehouse
+  - id: testing/FR-1305/S4
+    test: test/gatehouse/tests/idle_admission_test.exs
+    app: gatehouse
+  - id: deployment/FR-257/S1
+    test: test/loop_host_prepush_test.exs
+    app: lagrange_host
+  - id: deployment/FR-257/S2
+    test: test/loop_host_prepush_test.exs
+    app: lagrange_host
+  - id: deployment/FR-257/S3
+    test: test/loop_host_prepush_test.exs
+    app: lagrange_host
+  - id: deployment/FR-257/S4
+    test: test/loop_host_prepush_test.exs
+    app: lagrange_host
+  - id: testing/FR-1123/S4
+    test: test/gatehouse/tests/fail_fast_test.exs
+    app: gatehouse

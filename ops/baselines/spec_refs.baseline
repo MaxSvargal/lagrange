@@ -103,3 +103,10 @@ lib/npm-cli
 openspec/specs/x.md
 LagrangeWeb.Shell.Router
 LagrangeWeb.Shell.Live.RunFeed
+
+# Outside lib: defined in packages/gatehouse/priv/mix/gate_alias.exs, which a consumer's mix.exs requires before its project compiles (testing/FR-1227).
+Gatehouse.GateAlias.wrap/2
+docs/index.txt
+openspec/changes/c/contract/a_test.exs
+openspec/changes/a/
+openspec/changes/d/

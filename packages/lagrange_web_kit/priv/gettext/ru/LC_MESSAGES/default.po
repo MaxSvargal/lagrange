@@ -209,25 +209,10 @@ msgstr "Неверная почта или пароль."
 msgid "January"
 msgstr "января"
 
-#: lib/lagrange_web/controllers/organization_html.ex
-#, elixir-autogen
-msgid "Join %{name}"
-msgstr "Вступить в %{name}"
-
 #: lib/lagrange_web/controllers/invitation_html/show.html.heex
 #, elixir-autogen, elixir-format
 msgid "Join %{organization}"
 msgstr "Вступить в %{organization}"
-
-#: lib/lagrange_web/controllers/organization_html.ex
-#, elixir-autogen
-msgid "Join by your email address"
-msgstr "Вступить по адресу почты"
-
-#: lib/lagrange_web/controllers/organization_html.ex
-#, elixir-autogen
-msgid "Joining did not complete, and nothing was changed. Try again from your organizations."
-msgstr "Вступление не завершилось, ничего не изменилось. Попробуйте снова из списка ваших организаций."
 
 #: lib/lagrange_web/format.ex
 #, elixir-autogen, elixir-format
@@ -521,14 +506,9 @@ msgid "The passwords do not match."
 msgstr "Пароли не совпадают."
 
 #: lib/lagrange_web/controllers/organization_html/none.html.heex
-#, elixir-autogen
-msgid "There are three ways out of here: create one below, be invited to one by someone already in it, or join one that admits your email domain. An invitation or an organization you may join appears on this page."
-msgstr "Есть три пути: создать организацию ниже, получить приглашение от её участника или вступить в ту, что принимает домен вашей почты. Приглашения и доступные организации появятся на этой странице."
-
-#: lib/lagrange_web/controllers/organization_html.ex
-#, elixir-autogen
-msgid "These organizations admit anyone with a confirmed address at your email domain. Joining makes you a member, and this session will start working in it."
-msgstr "Эти организации принимают любого с подтверждённым адресом в домене вашей почты. Вступив, вы станете участником, и этот сеанс начнёт работать в организации."
+#, elixir-autogen, elixir-format
+msgid "There are two ways out of here: create one below, or be invited to one by someone already in it."
+msgstr "Выйти отсюда можно двумя путями: создать организацию ниже или получить приглашение от того, кто уже в ней состоит."
 
 #: lib/lagrange_web/controllers/organization_html.ex
 #, elixir-autogen

@@ -15,6 +15,9 @@ module's body. From a node's code:
   of `M` when `M` defines no `f`, or all of the longest defined prefix of
   an unknown `M`;
 - a module used as a value SHALL reach all of it;
+- a string literal equal to the name of a Mix task that a module of the
+  graph defines (`Mix.Tasks.A.B` is named `a.b`) SHALL reach all of that
+  module;
 - a struct SHALL reach the module's body, and `use M` its body and its
   `__using__`;
 - a local call or capture, or an atom naming a local function, SHALL reach
@@ -29,8 +32,10 @@ module's body. From a node's code:
   matched files' top-level code and all of their modules.
 
 All of a module SHALL be its body, its docs and its public functions, and
-every node of the module when its body has a `use`, a `@before_compile`
-or a call to `Module`. A file the parser cannot read SHALL reach, and be
+every node of the module when its body has a `use` of a module the
+settings do not name in `tests: [inert_uses: [...]]`, a
+`@before_compile` or a call to `Module`. A `use` of a named module
+SHALL still reach that module's body and its `__using__`. A file the parser cannot read SHALL reach, and be
 reached as, every node of that file. A module defined in two files SHALL
 have its nodes per file.
 
@@ -100,6 +105,21 @@ reach, and of the full closure with and without the globals.
 - **WHEN** `mix gatehouse.reach --stats` runs
 - **THEN** the own-reach line counts the test file and `A`'s file only, and the full-closure lines count `K`'s file and the global as well
 
+#### Scenario: a dependency only for development and tests {#testing/FR-1296/S13}
+- **GIVEN** an app `P` whose `mix.exs` names an app `G` as a path dependency with `only: [:dev, :test], runtime: false`, and a test of `P` that calls `P.f`, which calls nothing in `G`
+- **WHEN** a function of `G` changes
+- **THEN** the change selects no test of `P`
+
+#### Scenario: a `use` the settings name as inert {#testing/FR-1296/S14}
+- **GIVEN** a module `A` with `use D`, `D` named in `tests: [inert_uses: ["D"]]`, a private function `p` no public function calls, and `p` calling `B.h`, and a test that calls `A.f`
+- **WHEN** the test's closure is computed
+- **THEN** it holds `D`'s file and not `B`'s file
+
+#### Scenario: a Mix task run by its name {#testing/FR-1296/S15}
+- **GIVEN** a module `Mix.Tasks.Fx.Up` whose `run/1` calls `B.h`, and a test that calls `Mix.Task.run("fx.up", [])`
+- **WHEN** the test's closure is computed
+- **THEN** it holds the task's file and `B`'s file
+
 ### Requirement: `testing/FR-1297` - a key and a selection cover the nodes a test reaches
 
 Each code node SHALL have a hash over its AST with positions and counters
@@ -160,9 +180,12 @@ module's docs and types) or `<path>: body`.
 `mix gatehouse.reach.replay --count N --seed S` SHALL pick `N` function
 nodes at random from the nodes the tests reach, and for each one inject a
 fault that raises at the start of every clause, run the test files the
-module-level closure selects for that file, and report every test file
-that failed and that the node selection did not select, naming the
-function and the test file. It SHALL exit non-zero when it reports one,
+module-level closure selects for that file, run again alone, under the
+same fault, each test file that failed and that the node selection did
+not select, and report every one that fails again, naming the function
+and the test file. A test file that passes its second run SHALL be named
+as not repeated and SHALL NOT count as a miss. It SHALL exit non-zero
+when it reports a miss,
 and SHALL restore every file it changed whatever the outcome. A closure
 miss that `mix test.lanes --full` reports (`testing/FR-004`) SHALL name the
 mode the stale pass was keyed under.
@@ -186,6 +209,11 @@ mode the stale pass was keyed under.
 - **GIVEN** a stale pass recorded under the node key
 - **WHEN** a full run fails that test file
 - **THEN** the closure miss line names the file and the mode `node`
+
+#### Scenario: a failure that does not repeat {#testing/FR-1298/S5}
+- **GIVEN** a fixture whose unselected test file fails under a fault on its first run and passes on its second
+- **WHEN** the replay runs
+- **THEN** it names the function and the test file as not repeated, reports no miss and exits 0
 
 ## MODIFIED Requirements
 

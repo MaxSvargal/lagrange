@@ -209,6 +209,7 @@ defmodule Gatehouse.Steps do
       checks: "security findings at medium confidence or above",
       command: "mix sobelow --format json, in each project, against its .sobelow-skips.tsv",
       run: fn argv -> Gatehouse.Sobelow.run(argv) end,
+      plan: &Gatehouse.Sobelow.plan/1,
       guards: :security,
       fix:
         {:edit,
@@ -222,6 +223,7 @@ defmodule Gatehouse.Steps do
       checks: "the rules about source text (`testing/FR-026`)",
       command: "Gatehouse.SourceRules.run/1",
       run: fn _argv -> Gatehouse.SourceRules.run() end,
+      inputs: &Gatehouse.Base.inputs/0,
       guards: :security,
       needs: [@compile_step],
       fix: {:edit, "each file:line above, or permit it in its rule"}

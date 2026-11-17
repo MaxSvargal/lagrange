@@ -13,12 +13,13 @@ defmodule Lagrange.Loop.Accounts do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{HostProfile, LimitHold, TurnSlots}
+  alias Lagrange.Loop.{HostProfile, LimitHold, LoadAdmission, TurnSlots}
   alias Lagrange.Loop.Agent.Cli
 
   require Logger
 
   @poll 250
+  @load_poll 5_000
   @slot_wait :timer.minutes(60)
   @pick_takeover 10
   @unset ["CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"]
@@ -73,6 +74,9 @@ defmodule Lagrange.Loop.Accounts do
   `:waiting`, called once when a turn waits for a slot. A slot wait ends
   after `:slot_wait` ms (60 minutes): `:notify` is told `{:ran_out,
   :turn_slot, ms}` and the process exits 75 (`coding-loop/FR-012`).
+  With `:load_per_core` a turn also waits while the machine's load is over
+  its bound (`Lagrange.Loop.LoadAdmission`, `coding-loop/FR-412`), outside
+  the slot wait; `:load_reader` replaces the load reader.
   `:clock` and `:sleep` are the seams a test moves time through.
   """
   @spec turn(map(), (map() -> term()), keyword()) :: term()
@@ -169,20 +173,25 @@ defmodule Lagrange.Loop.Accounts do
           else: wait(candidates, holds, opts, held?, since)
 
       free ->
-        case slots(free, opts[:machine]) do
-          nil ->
-            since = since || waiting(opts)
-            waited = now(opts) - since
+        if LoadAdmission.admit?(opts[:machine], opts[:load_per_core], opts[:load_reader]) do
+          case slots(free, opts) do
+            nil ->
+              since = since || waiting(opts)
+              waited = now(opts) - since
 
-            if waited >= Keyword.get(opts, :slot_wait, @slot_wait) do
-              {:ran_out, waited}
-            else
-              Keyword.get(opts, :sleep, &Process.sleep/1).(@poll)
-              take(candidates, opts, held?, since)
-            end
+              if waited >= Keyword.get(opts, :slot_wait, @slot_wait) do
+                {:ran_out, waited}
+              else
+                Keyword.get(opts, :sleep, &Process.sleep/1).(@poll)
+                take(candidates, opts, held?, since)
+              end
 
-          taken ->
-            taken
+            taken ->
+              taken
+          end
+        else
+          Keyword.get(opts, :sleep, &Process.sleep/1).(@load_poll)
+          take(candidates, opts, held?, nil)
         end
     end
   end
@@ -201,13 +210,13 @@ defmodule Lagrange.Loop.Accounts do
     take(candidates, opts, true, since)
   end
 
-  defp slots(free, machine) do
+  defp slots(free, opts) do
     case account_slot(free) do
       nil ->
         nil
 
       {account, slot} ->
-        case machine_slot(machine) do
+        case machine_slot(opts[:machine], opts[:load_per_core]) do
           nil ->
             Enum.each(slot, &File.rm/1)
             nil
@@ -218,10 +227,10 @@ defmodule Lagrange.Loop.Accounts do
     end
   end
 
-  defp machine_slot(nil), do: []
-  defp machine_slot({_dir, nil}), do: []
+  defp machine_slot(nil, _per_core), do: []
+  defp machine_slot({_dir, nil}, nil), do: []
 
-  defp machine_slot({dir, lanes}) do
+  defp machine_slot({dir, lanes}, _per_core) do
     case TurnSlots.take(dir, lanes) do
       nil -> nil
       slot -> [slot]

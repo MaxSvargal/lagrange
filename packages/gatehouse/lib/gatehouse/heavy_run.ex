@@ -17,7 +17,7 @@ defmodule Gatehouse.HeavyRun do
   down, their records in `/tmp` (`testing/FR-1231`).
   """
 
-  alias Gatehouse.HeavyRun.{DockerDisk, Records, Turns}
+  alias Gatehouse.HeavyRun.{Arrival, DockerDisk, Records, Turns}
 
   @port 47_047
   @port_env "GATEHOUSE_HEAVY_PORT"
@@ -44,7 +44,7 @@ defmodule Gatehouse.HeavyRun do
     else
       opts = Keyword.put_new_lazy(opts, :limit, &wait_limit/0)
 
-      locked(seats(), label, opts, fn token ->
+      locked(seats(), label, Keyword.put(opts, :order, true), fn token ->
         host_seat(label, opts, fn ->
           DockerDisk.check!()
           System.put_env(@inside_env, token)
@@ -127,6 +127,36 @@ defmodule Gatehouse.HeavyRun do
   @doc false
   @spec inside?() :: boolean()
   def inside?, do: inside() != nil
+
+  @doc """
+  Whether a whole run started now would wait for its seats
+  (`testing/FR-1318`): outside a run, no seat of this product is free, a
+  live run waits before it, or every host seat is held. It looks at each
+  seat and takes none.
+  """
+  @spec waits?() :: boolean()
+  def waits? do
+    inside() == nil and
+      (Arrival.waiting?() or not Enum.any?(seats(), &free?/1) or host_full?())
+  end
+
+  defp host_full? do
+    case Records.host_seats() do
+      [] -> false
+      ports -> not Enum.any?(ports, &free?/1)
+    end
+  end
+
+  defp free?(port) do
+    case listen(port) do
+      {:ok, socket} ->
+        :gen_tcp.close(socket)
+        true
+
+      {:error, _reason} ->
+        false
+    end
+  end
 
   @doc false
   @spec record_wait(Path.t(), String.t(), non_neg_integer()) :: :ok
@@ -212,9 +242,10 @@ defmodule Gatehouse.HeavyRun do
   defp locked(ports, label, opts, fun) do
     clock = Keyword.get(opts, :clock, fn -> System.monotonic_time(:millisecond) end)
     sleep = Keyword.get(opts, :sleep, &Process.sleep/1)
-    wait = %{clock: clock, started: clock.(), limit: opts[:limit], sleep: sleep}
+    ticket = if opts[:order], do: Arrival.join(label)
+    wait = %{clock: clock, started: clock.(), limit: opts[:limit], sleep: sleep, ticket: ticket}
 
-    case take(ports, label, nil, wait) do
+    case taking(ports, label, wait) do
       :ran_out ->
         ran_out(ports, label, opts, clock.() - wait.started)
 
@@ -231,8 +262,15 @@ defmodule Gatehouse.HeavyRun do
     end
   end
 
+  # The ticket is given up once the run has its seat or stops waiting.
+  defp taking(ports, label, wait) do
+    take(ports, label, nil, wait)
+  after
+    Arrival.leave(wait.ticket)
+  end
+
   defp take(ports, label, noted, wait) do
-    case Enum.find_value(ports, &seize/1) do
+    case if(Arrival.first?(wait.ticket), do: Enum.find_value(ports, &seize/1)) do
       nil ->
         if wait.limit && wait.clock.() - wait.started >= wait.limit do
           :ran_out

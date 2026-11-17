@@ -60,6 +60,18 @@
 
 **Migration**: Axonn's studio-shell spec carries the wording as studio FR-1096.
 
+### Requirement: `web-shell/FR-442` — a candidate's ending is drawn and folds into its lane
+
+**Reason**: The transcript and its lanes are the product's to draw.
+
+**Migration**: Axonn's `AxonnWeb.Shell.Transcript.Presenter` tests carry it.
+
+### Requirement: `web-shell/FR-443` — the addressee tag is drawn only with a label
+
+**Reason**: The composer is the product's to draw.
+
+**Migration**: Axonn's `AxonnWeb.Shell.Composer` tests carry it.
+
 ## ADDED Requirements
 
 ### Requirement: `web-shell/FR-444` — the web kit draws and words nothing

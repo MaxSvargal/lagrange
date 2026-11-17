@@ -50,13 +50,14 @@ defmodule Lagrange.Loop.Finish do
   end
 
   @doc """
-  Archives `change` in `worktree` with `openspec archive` and rewrites the
-  obligation lock when `openspec: [lock:]` is set, in one runner commit.
-  Each `lessons:` entry of its contract appends a `guarded` ledger row
-  (`verification/FR-1016`). `{:ok, sha}` or `{:error, findings}`.
+  Archives `change` in `worktree` with `openspec archive`, rewrites the
+  obligation lock when `openspec: [lock:]` is set and runs the product's
+  `steps` (`coding-loop/FR-270`), in one runner commit. A failure undoes
+  the archive. Each `lessons:` entry of its contract appends a `guarded`
+  ledger row (`verification/FR-1016`). `{:ok, sha}` or `{:error, findings}`.
   """
-  @spec archive(Path.t(), String.t()) :: {:ok, String.t()} | {:error, [map()]}
-  def archive(worktree, change) do
+  @spec archive(Path.t(), String.t(), [String.t()]) :: {:ok, String.t()} | {:error, [map()]}
+  def archive(worktree, change, steps \\ []) do
     settings = Gatehouse.OpenSpec.settings(worktree)
     dir = Path.join(Gatehouse.OpenSpec.Tree.changes_dir(settings[:root]), change)
     guarded = Gatehouse.OpenSpec.Lessons.entries(worktree, dir)
@@ -70,15 +71,40 @@ defmodule Lagrange.Loop.Finish do
         if settings[:lock], do: Gatehouse.OpenSpec.ObligationLock.write(worktree)
         Gatehouse.Lessons.guard(worktree, guarded)
 
-        Git.run!(worktree, ["add", "-A"])
-        Git.run!(worktree, ["commit", "-q", "-m", "#{change}: archive"], env: Git.runner_env())
-        {:ok, Git.run!(worktree, ["rev-parse", "HEAD"])}
+        case Enum.find_value(steps, &failed_step(worktree, &1)) do
+          nil ->
+            Git.run!(worktree, ["add", "-A"])
+
+            Git.run!(worktree, ["commit", "-q", "-m", "#{change}: archive"],
+              env: Git.runner_env()
+            )
+
+            {:ok, Git.run!(worktree, ["rev-parse", "HEAD"])}
+
+          finding ->
+            undo(worktree)
+            {:error, [finding]}
+        end
 
       {out, status} ->
-        _ = Git.run(worktree, ["checkout", "-q", "--", "."])
-        _ = Git.run(worktree, ["clean", "-fdq"])
+        undo(worktree)
         {:error, [finding("openspec archive #{change} exited #{status}: " <> String.trim(out))]}
     end
+  end
+
+  defp failed_step(worktree, cmd) do
+    case System.cmd("sh", ["-c", cmd], cd: worktree, stderr_to_stdout: true) do
+      {_, 0} ->
+        nil
+
+      {out, status} ->
+        finding("archive: `#{cmd}` exited #{status}: " <> String.slice(out, -2000, 2000))
+    end
+  end
+
+  defp undo(worktree) do
+    _ = Git.run(worktree, ["checkout", "-q", "--", "."])
+    _ = Git.run(worktree, ["clean", "-fdq"])
   end
 
   @doc """
@@ -102,10 +128,18 @@ defmodule Lagrange.Loop.Finish do
   def repair_task(change, kind, findings, n) do
     text =
       "Repair change #{change} before it lands (#{kind}). Fix each finding and change nothing else:\n" <>
-        Enum.map_join(findings, "\n", &("- " <> place(&1)))
+        Enum.map_join(findings, "\n", &("- " <> place(&1))) <> moved(change, kind)
 
     recorded_repair(change, kind, "finish-#{n}", text)
   end
+
+  defp moved(change, kind) when kind in [:archive, :gate] do
+    "\n\nThe archive moves openspec/changes/#{change}/ to openspec/changes/archive/YYYY-MM-DD-#{change}/; " <>
+      "a file under it must work from there, and a test the product's checks want promoted " <>
+      "(testing/FR-080) moves to the live test it grades, with its ledger row."
+  end
+
+  defp moved(_change, _kind), do: ""
 
   @doc "The repair task `id` of `change` again, from its recorded `kind` and `text`."
   @spec recorded_repair(String.t(), atom(), String.t(), String.t()) :: map()

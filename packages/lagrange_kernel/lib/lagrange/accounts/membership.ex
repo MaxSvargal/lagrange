@@ -235,10 +235,6 @@ defmodule Lagrange.Accounts.Membership do
 
       change(Lagrange.Accounts.Membership.Changes.RecordAuditSubject)
 
-      # In the action, not a caller: without it a joining-enabled domain would
-      # undo the withdrawal on the person's next sign-in.
-      change(Lagrange.Accounts.Membership.Changes.RecordJoinExclusion)
-
       # In the action, not a caller: without it open sessions keep serving
       # the organization.
       change(

@@ -19,6 +19,21 @@ scenarios:
   - id: deployment/FR-395/S4
     test: test/loop_host_prepush_load_test.exs
     app: lagrange_host
+  - id: testing/FR-1124/S1
+    test: test/gates/suites_wait_test.exs
+    app: ops
+  - id: testing/FR-1124/S2
+    test: test/gates/suites_wait_test.exs
+    app: ops
+  - id: testing/FR-1125/S1
+    test: test/gates/static_skip_test.exs
+    app: ops
+  - id: testing/FR-1125/S2
+    test: test/gates/static_skip_test.exs
+    app: ops
+  - id: testing/FR-1125/S3
+    test: test/gates/static_skip_test.exs
+    app: ops
   - id: testing/FR-1289/S1
     test: test/gates/static_skip_test.exs
     app: ops
@@ -49,3 +64,15 @@ scenarios:
   - id: testing/FR-1291/S3
     test: test/gatehouse/tests/lane_totals_test.exs
     app: gatehouse
+  - id: testing/FR-1306/S1
+    test: test/gates/static_passed_earlier_test.exs
+    app: ops
+  - id: testing/FR-1306/S2
+    test: test/gates/static_passed_earlier_test.exs
+    app: ops
+  - id: testing/FR-1125/S4
+    test: test/gates/static_skip_test.exs
+    app: ops
+  - id: testing/FR-1125/S5
+    test: test/gates/static_skip_test.exs
+    app: ops

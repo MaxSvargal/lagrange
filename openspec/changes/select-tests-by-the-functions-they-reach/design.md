@@ -243,6 +243,21 @@ the implementation computes reach per strongly connected component with
 bit sets over files and memoizes it, and task 1.3 holds it to at most 1.5
 times `Closure.build/1` on one host.
 
+On this tree (1674 test files, 14 schedulers, the developer Mac, load
+average 40 to 52, three rounds in alternating order, MEASURED
+2026-11-17), `Closure.build/1` took 9.0, 9.8 and 12.2 s under the module
+mode; under the node mode building the graph took 10.6, 9.9 and 6.1 s and
+every closure 5.3, 6.2 and 4.3 s, so 1.77, 1.64 and 0.85 times the module
+build. The load moved more than the method did, so task 1.3 stays open
+for a quiet host. The node keys, which `mix gatehouse.affected` computes
+on every run, took 41.3 s before each node's key entry was built once
+for all tests rather than once per test that reaches it, and 18.6, 13.9
+and 12.8 s after, against 1.1 to 1.4 s for the module keys. Handing each
+key task the graph without its parsed sources (76 MB of 130 MB, copied
+into each of 14 tasks) brought them to 7.6, 9.0 and 8.1 s at load
+average 53 to 109 (MEASURED 2026-11-17). The keys are byte for byte the
+same (228 sampled tests on `baf90dae`).
+
 ### Decision 8. The targets
 
 The selection target (under 200 for `aaee19ef` to `baf90dae`) is met by
@@ -273,13 +288,55 @@ target: task 5.1 records it next to the target. Narrowing what a helper
 boots is the follow-up `narrow-what-a-test-helper-boots` (proposal.md,
 Non-Goals); the globals stay with `testing/FR-1097`.
 
-The acceptance check of task 5.1 is therefore:
+Changed on 2026-11-17 by SCR-006 (accepted by the owner): the own reach
+p50 measures how wide a key is, a cost, and no longer gates the
+default. The acceptance check of task 5.2, the default, is:
 
-- `aaee19ef` to `baf90dae` selects under 200 tests under the node mode;
-- the p50 of the own reach over every test file not tagged
-  `closure: :tree` is under 150 files;
-- recorded, with no target: the full closure's p10, p50, p90 and max,
-  with and without the globals.
+- `aaee19ef` to `baf90dae` selects under 200 tests under the node mode
+  (task 5.1);
+- the replay of task 4.1 reports no miss: no test file that fails under
+  a fault is outside the node selection while the module-level closure
+  selects it;
+- recorded, with no target: the own reach's and the full closure's p10,
+  p50, p90 and max, the full closure with and without the globals.
+
+After the switch the safety net is the full run on `main` with the
+module mode (`mix test.lanes --full` and its closure-miss line,
+`testing/FR-1298`), watched by task 6.2.
+
+Task 5.1, MEASURED 2026-11-17 on the developer Mac, the lane's
+`packages/gatehouse` (`ec7b3e0`) over a scratch worktree at `baf90dae`,
+through the functions behind `mix gatehouse.reach --stats` and
+`mix gatehouse.affected --since aaee19ef --dry-run`:
+
+- the node mode selects 296 of 1612 test files, the module mode 1612;
+- the own reach: p10 3, p50 311, p90 911, max 1785 files over 1593 test
+  files;
+- the full closure: p10 257, p50 1122, p90 1403, max 2009; without the
+  globals p10 26, p50 891, p90 1172, max 1778.
+
+Both targets are missed (296 against 200, 311 against 150), and the
+prototype met them (156, 96). The gap is one rule: a module with a `use`
+is driven, so reaching one of its functions reaches all of it, and 217
+modules open with `use Boundary`, which rewrites none of their
+functions. With that `use` not driving its module (an experiment, not
+committed) the selection is 175 and the own reach p50 251. SCR-005
+proposes the settings list that makes it so; the own reach target stays
+missed after it, so task 5.1 stays open and task 5.2 waits.
+
+After SCR-005 (task 1.5), MEASURED 2026-11-17 on the developer Mac at
+load average 31 to 34, the lane's `packages/gatehouse` over a scratch
+worktree at `baf90dae` with `inert_uses: ["Boundary"]` in its settings
+(the settings file left out of the diff), the same functions:
+
+- the node mode selects 175 of 1612 test files, the module mode 1612;
+- the own reach: p10 3, p50 251, p90 906, max 1765 files over 1593 test
+  files;
+- the full closure: p10 253, p50 1116, p90 1336, max 1990; without the
+  globals p10 22, p50 885, p90 1105, max 1759.
+
+The selection target is met (175 against 200); the own reach p50 (251)
+is recorded with no target (SCR-006).
 
 ### Decision 9. Soundness evidence
 
@@ -341,10 +398,123 @@ support resources of `lagrange_kernel/test/support` and generated
 `Ash.Signals` index modules. The 3 with one are `Gatehouse.MixProject`,
 loaded by Mix from a dependency's `mix.exs`. A test that loads nothing
 beyond its helper's set (14 of 20) shows nothing either way, so the sample
-is a check of the test files' own reach only. Task 4.3 stays open on the
-helper-loaded modules: whether the platform start runs code of a module it
+is a check of the test files' own reach only. The
+helper-loaded modules are a separate risk (Decision 9): whether the platform start runs code of a module it
 loads by enumeration, which would make such a module a dependency of every
 test of that app that the node closure misses.
+
+A second sample of the same method, MEASURED 2026-11-16 on the developer
+Mac at tree `740ffeb91` (`GATEHOUSE_CLOSURE=node`, closures from
+`Closure.closure_in/2` over the node graph, each file run alone with
+`MIX_ENV=test` and an `at_exit` hook listing the loaded modules compiled
+from repository files, less the same run over an empty test file of its
+app): two files drawn with seed 20261117, not the five named above, from
+each of ten packages. Every file passed or, for the two `lagrange_host`
+files (tagged `machine_global`, excluded in this run, so their module is
+loaded and no test ran), ran 0 tests.
+
+| Package | Test files | Modules loaded beyond the empty run | Outside the node closure |
+|---|---|---|---|
+| `gatehouse` | `base_mirror_test`, `mix/tasks/gatehouse_githooks_test` | 4, 3 | 0, 0 |
+| `gatehouse_openspec` | `claude_plugin/session_mismatch_test`, `claude_plugin/contract_guard_test` | 2, 2 | 0, 0 |
+| `lagrange_billing` | `keep_paid_tenants_paid_test`, `current_periods_test` | 3, 1 | 0, 0 |
+| `lagrange_engine` | `admission_concurrency_test`, `promoted/run_the_engine_without_the_builder/step_queue_test` | 1, 1 | 0, 0 |
+| `lagrange_host` | `backup_before_setup_test`, `apparmor_foreign_test` | 3, 3 | 0, 0 |
+| `lagrange_hosting` | `beam/launch_limit_test`, `beam/gateway_admission_test` | 1, 1 | 0, 0 |
+| `lagrange_kernel` | `accounts/bound_sessions_test`, `promoted/resume_suspended_jobs_and_check_queues/resume_suspended_jobs_test` | 1, 1 | 0, 0 |
+| `lagrange_loop` | `loop/accounts_test`, `host_parity_test` | 1, 1 | 0, 0 |
+| `lagrange_model_access` | `engine/models/fake_conformance_test`, `engine/harness/fake_conformance_test` | 1, 1 | 0, 0 |
+| `lagrange_test_kit` | `examples/committing_tenant_test`, `examples/clock_test` | 1, 1 | 0, 0 |
+
+In all 20 files every module the file loads beyond its app's empty run is
+in that file's node closure; 13 of the 20 loaded only the test file's own
+module. No hole, so no scenario or rule change. Counted against the whole
+loaded set, the files of the platform-starting apps (`lagrange_billing`,
+`lagrange_engine`, `lagrange_hosting`, `lagrange_kernel`, `lagrange_loop`,
+`lagrange_model_access`, `lagrange_test_kit`) have 224 to 917 modules
+outside the closure, and `gatehouse_openspec` and `lagrange_host` one
+(`packages/gatehouse/mix.exs`, loaded by Mix): the same helper-loaded
+modules as in the first sample, with the same open question, a named
+risk of Decision 9.
+
+Named risk, helper-loaded modules: the samples do not show whether the
+start of the platform (`LagrangeTestKit.start_platform/1`, a test kit
+helper) runs code of the 224 to 917 modules it loads by enumeration that lie
+outside a test's node closure. If it does, such a module is a dependency of
+every test of that app and the closure misses it. A call-trace of one start
+(`:dbg` or `:erlang.trace` over the repository modules, the same run over an
+empty test file) would list the modules whose functions run, and each one
+outside the closure would be a hole. Task 4.3 is scoped to the test files'
+own reach and does not answer it.
+
+Task 4.2, 2026-11-17: task 2.1 of
+`fix-three-load-and-selection-holes-found-on-1109` has not landed (it is
+open on `server/main` at the lane's fetch), so its `CredentialsTest`
+case is not replayed here; the case is left to that change.
+
+Task 4.1, MEASURED 2026-11-17 on the developer Mac under `mise exec --`
+(erlang 29.1.2), tree `bfec96e3c`, from 01:49 to 08:35 (load average 14
+to 30 at the start, 51 at the end, other gates running beside it):
+`GATEHOUSE_CLOSURE=node mix gatehouse.reach.replay --count 20 --seed
+20261116`. Of 20 functions drawn, 18 faults compiled and 2 did not
+(`Lagrange.Storage.Objects.listed_parts`,
+`Lagrange.Tenancy.Changes.QueueResumedJobs.change`). Test files run (the
+module closure), selected by the node selection, and failed:
+
+| function | run | selected | failed |
+|---|---|---|---|
+| `Lagrange.Metering.Calculations.PeriodPlatformTokens.calculate` | 1675 | 1197 | 2 |
+| `LagrangeWeb.Shell.Transcript.Presenter.directive_sentence` | 23 | 22 | 0 |
+| `LagrangeAdminWeb.ProductAdmin.Info.prompt_preview` | 101 | 73 | 1 |
+| `Mix.Tasks.Lagrange.Loop.steer_limits` | 53 | 52 | 1 |
+| `Lagrange.Engine.Changes.RecordInvocation.settled` | 1675 | 1197 | 3 |
+| `Lagrange.Loop.Mcp.restore` | 53 | 51 | 7 |
+| `Gatehouse.OpenSpec.AshVerify.Claims.type_matches?` | 25 | 23 | 3 |
+| `Gatehouse.Tests.Risk.test_file?` | 1675 | 109 | 8 |
+| `Gatehouse.OpenSpec.GraderRefs.resolve` | 1675 | 134 | 1 |
+| `Lagrange.Product.Upgrade.gate` | 29 | 26 | 5 |
+| `Lagrange.Loop.Runner.session_cap` | 170 | 168 | 27 |
+| `Lagrange.Loop.Staging.open_step` | 170 | 166 | 4 |
+| `Ops.Lanes.deps_get_env` | 1675 | 22 | 3 |
+| `Lagrange.Engine.Test.Triggers.enqueue_trigger!` | 32 | 24 | 4 |
+| `Gatehouse.Review.Blast.run` | 24 | 23 | 1 |
+| `Gatehouse.Bookkeeping.parse_as` | 1675 | 390 | 25 |
+| `Lagrange.Observability.Objectives.ratio` | 1675 | 345 | 1 |
+| `Lagrange.Engine.Evals.Experiments.Guardrails.breached?` | 1675 | 206 | 4 |
+
+It reported 11 misses and exited 1. Each was read again:
+
+- 2 under `Ops.Lanes.deps_get_env` (`staging_test`,
+  `operator_credential_test`) are a defect of the replay: `ops/lib/lanes.ex`
+  is a global, so `affected_in/3` selects all 1675 test files, but
+  `Closure.node_selection/2` skipped the globals rule and selected 22. It
+  now selects every test file for a global (task 4.1's note).
+- 1 under `Lagrange.Product.Upgrade.gate` is a real miss:
+  `upgrade_removed_packages_test` runs
+  `Igniter.compose_task("lagrange_kernel.upgrade", ...)`, a Mix task named
+  by a string, which no edge follows; the task calls the `gate_*`
+  functions, which call `gate`. The same fault over the same 8 test files
+  of `lagrange_kernel` fails it again, raising the injected fault at
+  `Upgrade.gate/2`. The module closure selects it, since the test reaches
+  the file through `Upgrade.replace_removed_packages/1`.
+- 8 did not fail again: 3 under `Gatehouse.Tests.Risk.test_file?`
+  (`background_gate_test`, `gatehouse_metrics_test`, `hooks_check_test` of
+  `gatehouse_openspec`), 1 under `Gatehouse.Bookkeeping.parse_as`
+  (`gatehouse_base_test`) and 4 under `Guardrails.breached?`
+  (`rehearse_preflight_test`, `finish_rehearsal_test`,
+  `partial_markdown_test`, `transcript_pane_test`). The same mutated file
+  over the same run set of each app, at load average 17 to 39, passed all
+  8; no edge reaches the mutated file from any of them. The files that
+  failed in those runs failed on time and load (a closed database pool,
+  `assert wall < 1000` at 2233 ms, a 60 s test timeout), none on the
+  injected fault. The replay counts as failed every test file that fails
+  under the fault and passed the run without one, so a failure from load
+  reads as a miss.
+
+The run does not meet "no miss", so task 4.1 stays open and task 5.2 (the
+node default) waits. SCR-007 proposes an edge for a Mix task named by a
+string, and SCR-008 a second run of each missed test file under the
+fault before it counts.
 
 ## Risks
 

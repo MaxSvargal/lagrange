@@ -2,7 +2,7 @@ schema: lagrange
 created: 2026-11-14
 status: approved
 level: process
-depends_on: [slim-the-docker-tier, cache-a-step-pass-by-its-inputs, spend-a-gates-wall-time-on-its-idle-cores, admit-loop-turns-by-measured-load]
+depends_on: [cache-a-step-pass-by-its-inputs]
 blast_radius: coupled
 stream: gates
 origin: agent

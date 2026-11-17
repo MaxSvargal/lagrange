@@ -15,6 +15,13 @@ under the loop's checkouts (such as the Ansible collections) owned by the
 loop account that uses them, not by root. A second converge SHALL change
 nothing.
 
+The role SHALL also age the top-level entries of `/tmp` of any owner on a
+loop host: an entry none of whose files was accessed or modified in the
+last `loop_host_tmp_age` (default 3 days) is removed. The rule SHALL keep
+`systemd-private-*`, `tmux-*`, `ssh-*`, `snap-private-tmp` and the
+`.X11-unix`, `.ICE-unix`, `.font-unix`, `.XIM-unix` and `.Test-unix`
+entries.
+
 #### Scenario: the rules on a converged host {#deployment/FR-357/S1}
 - **GIVEN** the role's Molecule scenario
 - **WHEN** it converges
@@ -29,6 +36,11 @@ nothing.
 - **GIVEN** two loop accounts that each own a `/tmp/gl-*` directory older than 1 day
 - **WHEN** the daily timer runs
 - **THEN** both are gone
+
+#### Scenario: any owner's old entry under an ad-hoc name {#deployment/FR-357/S5}
+- **GIVEN** the converged scenario with an `/tmp/dev2-build-x` directory 4 days old, an `/tmp/dev2-build-y` directory 1 hour old and an `/tmp/systemd-private-x` directory 4 days old
+- **WHEN** the tmpfiles clean runs
+- **THEN** `/tmp/dev2-build-x` is gone and the other two stay
 
 #### Scenario: idempotent {#deployment/FR-357/S3}
 - **GIVEN** the converged scenario

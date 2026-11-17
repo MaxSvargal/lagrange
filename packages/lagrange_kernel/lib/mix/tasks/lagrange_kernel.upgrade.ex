@@ -113,6 +113,14 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       {{Lagrange.Engine, :now, 0}, {Lagrange.Engine.Clock, :now}}
     ]
 
+    @engine_entries_covers [
+      "fun Lagrange.Engine.signal/4",
+      "fun Lagrange.Engine.stage_product/2",
+      "fun Lagrange.Engine.load_stage_products/1",
+      "fun Lagrange.Engine.stage_products_of/2",
+      "fun Lagrange.Engine.run_environment_id/1",
+      "fun Lagrange.Engine.now/0"
+    ]
     @run_internal_calls [
       {{Lagrange.Engine.Flow.Runner, :start, 3}, {Lagrange.Engine.Flow, :start},
        "it refuses with `{:error, %Lagrange.Engine.Port.AgentRuns.Refused{}}` (`engine/FR-574`)"},
@@ -142,6 +150,8 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     @recorded_callback {Lagrange.Resource.Effects.Outbox, :recorded?, 2}
     @recorded_callback_answer "the callback is `recorded?(effect, key, tenant_id)` now, `nil` for a " <>
                                 "platform effect; answer for that tenant only (`platform/FR-140`)"
+
+    @domain_joining_answer "email-domain joining is gone; remove the call, a person joins by invitation"
 
     @impl Mix.Task
     def run(argv) do
@@ -419,26 +429,38 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
            "module LagrangeWeb.Shell.WorkspaceViews"
          ]},
         {"e44ff055", &Lagrange.Product.Upgrade.Connection.migrate/1},
+        {"ad5d4a39", &Lagrange.Product.Upgrade.RootPin.migrate/1},
         {"e656de72", &Upgrade.gate_restated_deps/1},
         {"63757e74", &Upgrade.replace_removed_packages/1},
         {"97cf762b", &move_run_internals/1},
-        {"a554d337", &move_engine_entries/1,
-         covers: [
-           "fun Lagrange.Engine.signal/4",
-           "fun Lagrange.Engine.stage_product/2",
-           "fun Lagrange.Engine.load_stage_products/1",
-           "fun Lagrange.Engine.stage_products_of/2",
-           "fun Lagrange.Engine.run_environment_id/1",
-           "fun Lagrange.Engine.now/0"
-         ]},
+        {"a554d337", &move_engine_entries/1, covers: @engine_entries_covers},
         {"2917ace1", &Upgrade.rename_call(&1, @signal, @facade_signal, @facade_signal_answers),
          covers: ["fun Lagrange.Engine.signal/4"]},
         {"177a49a6", &Upgrade.gate_encapsulated/1},
         {"19b587ea", &Upgrade.fetch_locked/1},
         {"8292ced0", &Upgrade.notice_calls(&1, @recorded, @recorded_answer)},
         {"8292ced0", &Upgrade.notice_callbacks(&1, @recorded_callback, @recorded_callback_answer),
-         covers: ["callback Lagrange.Resource.Effects.Outbox.recorded?/2"]}
+         covers: ["callback Lagrange.Resource.Effects.Outbox.recorded?/2"]},
+        {"223de52c", &notice_domain_joining/1,
+         covers: [
+           "fun Lagrange.Accounts.EmailDomainClaim.join_label/0",
+           "fun Lagrange.Accounts.EmailDomainClaim.join_name/1",
+           "module Lagrange.Accounts.EmailDomainClaim",
+           "fun Lagrange.Hosting.Routing.Verification.attempt/1",
+           "fun LagrangeWeb.OrganizationController.join/2",
+           "fun LagrangeWeb.OrganizationHTML.join_offers/1",
+           "fun Lagrange.Platform.TestSupport.Generators.Accounts.domain_offer/0"
+         ]}
       ]
+    end
+
+    defp notice_domain_joining(igniter) do
+      igniter
+      |> Upgrade.notice_calls(
+        {Lagrange.Accounts.DomainJoining, :offers_for, 1},
+        @domain_joining_answer
+      )
+      |> Upgrade.notice_calls({Lagrange.Accounts.DomainJoining, :join, 2}, @domain_joining_answer)
     end
 
     defp move_run_internals(igniter) do

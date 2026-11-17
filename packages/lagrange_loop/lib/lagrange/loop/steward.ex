@@ -107,7 +107,7 @@ defmodule Lagrange.Loop.Steward do
     %{
       shadow: shadow,
       root: root,
-      repo: opts[:repo] || Path.basename(root),
+      repo: opts[:repo] || Lagrange.Loop.Steward.Repository.name(root),
       stream: stream,
       state_path: opts[:state] || stream <> ".steward",
       policy_path: Policy.path(opts),

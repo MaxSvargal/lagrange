@@ -25,9 +25,12 @@ defmodule Lagrange.Loop.Rehearsal do
   written unless the turn converged (`coding-loop/FR-351`). Options:
   `:model` (default the cheapest of the loop's model table), `:executable`
   (the agent CLI, default `claude`), `:scratch` (the scratch directory),
-  `:agent`, `:agent_opts` (whose `:executable` wins), `:profile` and
-  `:progress`. It writes into the newest archived directory of a change
-  when the open one is gone.
+  `:agent`, `:agent_opts` (whose `:executable` wins), `:profile`,
+  `:progress`, `:migrations` (the loop's migrations directory, default
+  this checkout's, whose pending migrations `migrate/1` applies inside the
+  sandbox) and `:lock_timeout_ms` (how long each of their statements waits
+  for a lock, default `Lagrange.Loop.Rehearsal.Migrations.run/2`'s). It writes into the newest archived directory of a change when
+  the open one is gone.
   """
   @spec run(Path.t(), String.t() | [String.t(), ...], keyword()) ::
           {:ok, :converged, Path.t() | [Path.t()]} | {:error, String.t()}
@@ -103,19 +106,25 @@ defmodule Lagrange.Loop.Rehearsal do
       opts[:scratch] ||
         Path.join(System.tmp_dir!(), "lagrange-rehearsal-#{System.unique_integer([:positive])}")
 
+    migrations = opts[:migrations] || migrations()
+    agent = Keyword.get(opts, :agent, Lagrange.Loop.Agent.Cli)
+
     with {:ok, dirs} <- dirs(root, changes),
          {:ok, tree} <- tree(root),
          {:ok, version} <- version(executable),
-         :ok <- preflight(changes, Keyword.get(opts, :agent, Lagrange.Loop.Agent.Cli), agent_opts) do
+         :ok <- preflight(changes, agent, agent_opts, migrations) do
       try do
         product = scratch!(scratch, model)
 
         # The scratch loop's rows live only inside the sandbox and are rolled back with it, so
-        # the host's loop database never holds a rehearsal run (`coding-loop/FR-378`).
+        # the host's loop database never holds a rehearsal run (`coding-loop/FR-378`). So do the
+        # checkout's pending migrations: a lane that adds one rehearses on its own schema.
         sandbox(fn ->
-          result = Runner.run(product, ["rehearsal"], runner_opts(opts, agent_opts, scratch))
+          with :ok <- migrate(migrations, Keyword.take(opts, [:lock_timeout_ms])) do
+            result = Runner.run(product, ["rehearsal"], runner_opts(opts, agent_opts, scratch))
 
-          report(dirs, result, product, version, model, tree)
+            report(dirs, result, product, version, model, tree)
+          end
         end)
       rescue
         error -> {:error, "the rehearsal failed inside its sandbox: " <> Exception.message(error)}
@@ -137,8 +146,8 @@ defmodule Lagrange.Loop.Rehearsal do
   end
 
   # Before any scratch repository or coder turn (`coding-loop/FR-474`).
-  defp preflight(changes, agent, agent_opts) do
-    case Preflight.rehearsal(agent, agent_opts) do
+  defp preflight(changes, agent, agent_opts, migrations) do
+    case Preflight.rehearsal(agent, agent_opts, migrations) do
       [] ->
         :ok
 
@@ -209,6 +218,28 @@ defmodule Lagrange.Loop.Rehearsal do
   @doc "Whether the calling process writes inside the rehearsal sandbox (`coding-loop/FR-378`)."
   @spec sandboxed?() :: boolean()
   def sandboxed?, do: Process.get(@sandbox) == true and Repo.in_transaction?()
+
+  @doc "The loop's migrations directory of the running checkout."
+  @spec migrations() :: Path.t()
+  def migrations, do: Application.app_dir(:lagrange_loop, "priv/repo/migrations")
+
+  @doc """
+  Applies, in version order, the migrations of `dir` the loop's database has
+  not run, inside the open rehearsal sandbox, so they roll back with it and
+  the database never keeps them (`coding-loop/FR-378`): a lane that adds a
+  loop migration rehearses on the schema it brings. Takes no migration lock
+  and records no version. `:ok`, or `{:error, text}` naming the migration
+  that cannot run in a transaction, that failed, or that waited longer than
+  the lock timeout for a table the live loop holds (`:lock_timeout_ms`,
+  `Lagrange.Loop.Rehearsal.Migrations.run/2`). Raises outside the sandbox.
+  """
+  @spec migrate(Path.t(), keyword()) :: :ok | {:error, String.t()}
+  def migrate(dir, opts \\ []) do
+    unless sandboxed?(),
+      do: raise(ArgumentError, "the loop's migrations of a rehearsal run only inside its sandbox")
+
+    __MODULE__.Migrations.run(dir, opts)
+  end
 
   @doc """
   Whether `root` is the scratch repository of a rehearsal: it holds the

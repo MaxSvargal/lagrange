@@ -15,7 +15,6 @@ post /auth/user/password/reset_request LagrangeWeb.AuthController :request_reset
 post /invitations/:id/accept LagrangeWeb.InvitationController :accept nil [:browser]
 post /organizations LagrangeWeb.OrganizationController :create nil [:browser, :require_member]
 post /organizations/:tenant_id LagrangeWeb.OrganizationController :bind nil [:browser, :require_member]
-post /organizations/:tenant_id/join LagrangeWeb.OrganizationController :join nil [:browser, :require_member]
 post /reset LagrangeWeb.AuthController :request_reset nil [:browser, :identity_throttle]
 post /webhooks/:source LagrangeWeb.WebhookController :receive nil []
 

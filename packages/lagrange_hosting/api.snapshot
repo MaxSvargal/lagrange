@@ -351,7 +351,6 @@ fun Lagrange.Hosting.Routing.Targets.upstreams/1
 fun Lagrange.Hosting.Routing.Telemetry.classify_fault/1
 fun Lagrange.Hosting.Routing.Telemetry.events/0
 fun Lagrange.Hosting.Routing.Telemetry.issuance_failed/2
-fun Lagrange.Hosting.Routing.Verification.attempt/1
 fun Lagrange.Hosting.Routing.Verification.events/0
 fun Lagrange.Hosting.Routing.Verification.expire/1
 fun Lagrange.Hosting.Routing.Verification.pending?/1

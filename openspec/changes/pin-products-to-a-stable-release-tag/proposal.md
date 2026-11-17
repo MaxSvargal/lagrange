@@ -6,7 +6,7 @@ Products depend on Lagrange `main`. A red or half-landed main reaches a product'
 
 - **Tags named `stable-YYYY-MM-DD`.** A product's Lagrange dependency pins one such tag, never `main`.
 - **A tag is cut only on proof.** `mix lagrange.release.tag` refuses unless a `mix prepush` passed on the exact tree and the canary passed on RESHER, Axonn and Reelsberry at that tree. It records both results in the tag's annotation.
-- **A product moves in its own commit.** Moving to a newer tag is one commit that changes the pin and the lock and nothing else, so a revert returns the product to the old tag.
+- **A product moves in its own commit.** Moving to a newer tag is one commit made by `mix lagrange.upgrade TAG`, so a revert returns the product to the old tag.
 - **`main` never reaches a loop.** A product loop's checkout resolves Lagrange only to a `stable-*` tag; a pin to a branch fails the product's precommit with the fix.
 - **A tag that breaks a product.** The product's orchestrator opens a `blocking` intake branch (`take-product-proposals-through-intake-branches`) and stays on its old tag until the next tag fixes it.
 

@@ -35,6 +35,9 @@ fi
 printf '%s\n' "$$" >"$lock/pid"
 trap 'rm -rf "$lock"' EXIT
 
+# Temporary worktrees of dead owners go before the first step (testing/FR-1232).
+(cd "$dir" && mix gatehouse.reap_worktrees) >/dev/null 2>&1 || true
+
 checkout() {
   if [ -d "$shadow/.git" ] || [ -f "$shadow/.git" ]; then
     git -C "$shadow" checkout -q --detach -f "$1" && git -C "$shadow" clean -fdq || return 1
@@ -73,6 +76,7 @@ judge() {
     cd "$shadow" || exit 1
     unset MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS
     [ -d "$dir/deps" ] && export MIX_DEPS_PATH="$dir/deps"
+    kit_export "$dir"
     GATEHOUSE_ACTOR=agent mix gatehouse.run precommit --json 2>&1
   )
   status=$?
