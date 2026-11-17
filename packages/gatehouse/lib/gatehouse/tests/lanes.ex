@@ -1719,10 +1719,14 @@ defmodule Gatehouse.Tests.Lanes do
         Path.expand(path, from)
 
       _ ->
+        # `{"MIX_BUILD_ROOT", nil}` unsets it for the child: the default.
         base =
-          with {_, base} when is_binary(base) <- List.keyfind(env, "MIX_BUILD_ROOT", 0), do: base
+          case List.keyfind(env, "MIX_BUILD_ROOT", 0) do
+            {_, base} when is_binary(base) -> base
+            _ -> "_build"
+          end
 
-        Path.expand(Path.join(base || "_build", "test"), from)
+        Path.expand(Path.join(base, "test"), from)
     end
   end
 

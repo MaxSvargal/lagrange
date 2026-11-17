@@ -118,6 +118,10 @@ defmodule Gatehouse.GatesCheapStopTest do
   defp quiet(_state), do: :infinity
 
   # A step that tells the conductor when it started and gives `outcome` once released.
+  # A red needing a step beyond `compile` is no fast red (`testing/FR-1321`);
+  # `deps.sync` is no step here, so it orders and blocks nothing.
+  @beyond_compile ["deps.sync"]
+
   defp stub(conductor, name, outcome, opts \\ []) do
     run = fn _argv ->
       send(conductor, {:started, name, self(), System.monotonic_time(:millisecond)})
@@ -181,9 +185,11 @@ defmodule Gatehouse.GatesCheapStopTest do
         _ -> nil
       end)
 
+    # A row is indented by two spaces; the error lines under a failed row
+    # (`testing/FR-1322`) by four, and are not rows.
     rows =
       for line <- String.split(summary, "\n", trim: true),
-          [name, rest] <- [line |> String.trim_leading() |> String.split(" ", parts: 2)],
+          [_, name, rest] <- [Regex.run(~r/^  (\S+)\s+(.*)$/, line) || []],
           into: %{},
           do: {name, String.trim(rest)}
 
@@ -353,9 +359,11 @@ defmodule Gatehouse.GatesCheapStopTest do
         "affected"
       ])
 
+    # The scenario's red ends at 1,200 s; a stub ends at once, so it needs a
+    # step beyond `compile` to stay outside `testing/FR-1321` (its S3).
     steps = [
       stub(c, "text", :ok),
-      stub(c, "boundary.packages", {:error, "boundary finding"}),
+      stub(c, "boundary.packages", {:error, "boundary finding"}, needs: @beyond_compile),
       stub(c, "affected", :ok)
     ]
 
@@ -370,7 +378,13 @@ defmodule Gatehouse.GatesCheapStopTest do
   @tag scenario: "testing/FR-1309/S2"
   test "a step with fewer than 5 recorded passes stops no other step by its red" do
     c = conductor(["new_step", "compile"], ["new_step", "compile"])
-    run = prepush(c, [stub(c, "new_step", {:error, "new finding"}), stub(c, "compile", :ok)])
+    # Outside `testing/FR-1321` as in FR-1308/S6: the stage alone is judged.
+    steps = [
+      stub(c, "new_step", {:error, "new finding"}, needs: @beyond_compile),
+      stub(c, "compile", :ok)
+    ]
+
+    run = prepush(c, steps)
 
     assert run.raised
     assert run.rows["new_step"] =~ "FAILED"
