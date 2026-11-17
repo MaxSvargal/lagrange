@@ -23,7 +23,8 @@
 
 ## 3. Gates
 
-- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate run-small-test-items-of-a-directory-in-one-beam --strict`. Verify each exits 0. {tokens: 15000}
+- [x] 3.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate run-small-test-items-of-a-directory-in-one-beam --strict`. Verify each exits 0. {tokens: 15000}
+  Verify: each exited 0 on the tree of 2.2 merged with server/main 223de52c0: precommit green, 0 id collisions, `openspec: clean`, the change is valid.
 
 ## 4. Measure
 
