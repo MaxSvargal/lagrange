@@ -18,6 +18,7 @@ defmodule LagrangeWeb.Shell.Transcript do
   use Gettext, backend: LagrangeWeb.Gettext
 
   import LagrangeWeb.Shell.CoreComponents, only: [icon: 1]
+  import LagrangeWeb.Shell.UI.ActionButton, only: [action_button: 1]
 
   alias LagrangeWeb.Shell.MessageAttachments
   alias LagrangeWeb.Shell.Panes
@@ -386,19 +387,31 @@ defmodule LagrangeWeb.Shell.Transcript do
     """
   end
 
-  # A sentence the platform said, as plain text (never `markdown/1`). The
-  # stylesheet keys on `data-tone`.
+  # A sentence the platform said, as plain text (never `markdown/1`), on a
+  # raised surface with no rule: who said it, what was said, what can be done.
   def transcript_row(%{event: %{kind: :platform_note}} = assigns) do
+    assigns = assign(assigns, :tone, Presenter.field(assigns.event.payload, "tone"))
+
     ~H"""
     <div
       data-part="platform-note"
-      data-tone={Presenter.field(@event.payload, "tone")}
-      class={"ax-arrive flex flex-wrap gap-ax-100 border-l-2 pl-ax-200 #{Type.at(:prose)} text-foreground data-[tone=refusal]:border-destructive data-[tone=outcome]:border-border"}
+      data-tone={@tone}
+      class="ax-arrive flex w-fit max-w-full flex-col gap-ax-75 rounded-panel bg-card px-ax-300 py-ax-200 shadow-surface-xs"
     >
-      <span data-part="platform-note-author" class="shrink-0 font-medium">
+      <span
+        data-part="platform-note-author"
+        class={"flex items-center gap-ax-75 #{Type.at(:annotation)} font-medium text-muted-foreground"}
+      >
+        <.icon
+          name={if @tone == "refusal", do: "lucide-circle-alert", else: "lucide-info"}
+          class={["size-3.5 shrink-0", @tone == "refusal" && "text-destructive"]}
+        />
         {Lagrange.Platform.Config.product_name()}
       </span>
-      <span data-part="platform-note-text" class="min-w-0 flex-1 basis-48 break-words">
+      <p
+        data-part="platform-note-text"
+        class={"min-w-0 break-words #{Type.at(:prose)} text-foreground"}
+      >
         <.note_target
           :if={Presenter.field(@event.payload, "target")}
           target={Presenter.field(@event.payload, "target")}
@@ -418,25 +431,27 @@ defmodule LagrangeWeb.Shell.Transcript do
         >
           {Presenter.field(@event.payload, "link")}
         </a>
-      </span>
-      <%!-- Actions on a reading, outside the text span. --%>
-      <span
-        :for={action <- Presenter.field(@event.payload, "actions") || []}
-        class="flex shrink-0 gap-ax-100"
+      </p>
+      <div
+        :if={(Presenter.field(@event.payload, "actions") || []) != []}
+        data-part="platform-note-actions"
+        class="flex flex-wrap gap-ax-100 pt-ax-50"
       >
-        <button
+        <.action_button
+          :for={action <- Presenter.field(@event.payload, "actions")}
           id={"studio-transcript-#{@event.run_id}-#{@event.seq}-#{action["part"]}#{action["key"] && "-" <> action["key"]}"}
           type="button"
+          size="sm"
+          emphasis="filled"
           data-part={action["part"]}
           data-addressee={action["addressee"]}
           phx-click={action["event"]}
           phx-value-id={action["id"]}
           phx-value-addressee={action["addressee"]}
-          class="ax-focus rounded-sm underline underline-offset-2 hover:no-underline"
         >
           {action["label"]}
-        </button>
-      </span>
+        </.action_button>
+      </div>
     </div>
     """
   end

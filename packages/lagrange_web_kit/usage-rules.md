@@ -48,3 +48,20 @@ invitations, and the endpoint's security headers.
 - Send a person back to the studio with
   `LagrangeWeb.Live.PasskeysLive.studio_path/1`; it keeps a `return_to` only
   when it points under `/workspace/studio`.
+
+## Shell surfaces and text
+
+- Every piece of text is a `LagrangeWeb.Shell.Type` step. Rank by size and
+  weight first, then by colour: `text-foreground` for what is said,
+  `text-muted-foreground` for who said it and when. One accent per view.
+- Raise a surface (`bg-card` and a `shadow-surface-*`) rather than divide it
+  from its ground with a border or a rule. A control in a group takes its edge
+  from the group; a control's corner comes from its size, never the call site;
+  the composer field has no border.
+- Tone is an icon's colour, never a border's.
+- An action is a control, never an underlined link: `<.action_button>`,
+  `emphasis="filled"` when it stands alone under text, quiet in a toolbar.
+  Keep underlines for links to places.
+- A platform note is that pattern: a raised card, the author line
+  (`:annotation`, muted, a tone icon), the sentence (`:prose`), then its
+  actions in a row under it, aligned to the text's start.

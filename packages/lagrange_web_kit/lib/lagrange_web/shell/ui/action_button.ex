@@ -32,6 +32,9 @@ defmodule LagrangeWeb.Shell.UI.ActionButton do
   Quiet is the default and is what a toolbar wants. `emphasis="outlined"` adds
   a border for the case a toolbar sits on a surface its buttons would otherwise
   dissolve into -- an ActionButton over the canvas rather than in a bar.
+  `emphasis="filled"` is Spectrum's non-quiet face, a neutral fill and no
+  border: an action standing alone under text, where a quiet one would read
+  as more text.
 
   ## Selection
 
@@ -47,7 +50,7 @@ defmodule LagrangeWeb.Shell.UI.ActionButton do
 
   ## Options
 
-  * `:emphasis` - `"quiet"` (default) or `"outlined"`
+  * `:emphasis` - `"quiet"` (default), `"filled"` or `"outlined"`
   * `:shape` - `"rect"` (default, Spectrum's 4px corner) or `"pill"`
   * `:selected` - `true` or `false` in a toggle group, drawn as `aria-pressed`;
     `nil` (default) for a plain action
@@ -66,7 +69,7 @@ defmodule LagrangeWeb.Shell.UI.ActionButton do
   """
   attr :as, :string, default: "button"
   attr :type, :string, default: nil
-  attr :emphasis, :string, values: ~w(quiet outlined), default: "quiet"
+  attr :emphasis, :string, values: ~w(quiet filled outlined), default: "quiet"
   attr :shape, :string, values: ~w(rect pill), default: "rect"
 
   attr :selected, :boolean,
@@ -132,6 +135,7 @@ defmodule LagrangeWeb.Shell.UI.ActionButton do
   defp hover_classes(_), do: "ax-wash-hover"
 
   defp emphasis_classes("outlined"), do: "border border-input bg-background"
+  defp emphasis_classes("filled"), do: "bg-secondary text-secondary-foreground"
 
   defp emphasis_classes(_), do: nil
 
