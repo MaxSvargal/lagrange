@@ -21,7 +21,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
 
     @agent_cursors {Module.concat(["LagrangeWeb.Shell.Canvas.AgentCursors"]), :agent_cursors, 1}
     @agent_cursors_answer "the web kit no longer ships it; copy the component into the product"
-    @kit_names_ref "KIT_NAMES_REF"
+    @kit_names_ref "62bbfd9a"
     @events ~w(client-state show-modal close-dialog show-popover layer new-version)
     @headers ~w(scope-error binding-error join-error organization-error document)
     @sources ~r{(?:^|/)(?:lib|assets|dev|test)/}
