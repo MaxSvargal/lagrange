@@ -28,7 +28,8 @@
 
 ## 5. Guidance
 
-- [ ] 5.1 {no-behavior: agent guidance text} After 2.1, say in `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-lane-protocol/SKILL.md`, the `cancel` row of `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/references/tools.md`, `docs/agents/testing-runs.md` and the moduledoc of `Mix.Tasks.Gatehouse.Heavy` that a session stops its own heavy run with `mix gatehouse.heavy cancel ID` and never with `pkill` or `killall` by name (design D8). Verify the skill tests in `packages/gatehouse_openspec/test/claude_plugin/` and the plugin's skill budget step of `mix precommit`. {tokens: 15000}
+- [x] 5.1 {no-behavior: agent guidance text} After 2.1, say in `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-lane-protocol/SKILL.md`, the `cancel` row of `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/references/tools.md`, `docs/agents/testing-runs.md` and the moduledoc of `Mix.Tasks.Gatehouse.Heavy` that a session stops its own heavy run with `mix gatehouse.heavy cancel ID` and never with `pkill` or `killall` by name (design D8). Verify the skill tests in `packages/gatehouse_openspec/test/claude_plugin/` and the plugin's skill budget step of `mix precommit`. {tokens: 15000}
+  Verify: `cd packages/gatehouse_openspec && MIX_DEPS_PATH="$PWD/../../deps" mix test test/claude_plugin/` (26 passed); the skill budget step runs in the `mix precommit` of 6.1. The same line went into `packages/gatehouse/usage-rules.md`.
 
 ## 6. Gates
 

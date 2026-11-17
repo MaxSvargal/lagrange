@@ -62,6 +62,9 @@
   a second one waits and prints who holds it. Wrap another heavy command in
   `mix gatehouse.heavy -- COMMAND`; a test that builds images or starts
   containers takes `Gatehouse.HeavyRun.turn/2`.
+- Stop your own heavy run with `mix gatehouse.heavy cancel ID`, the id
+  `enqueue` printed, queued or running (`testing/FR-1354`); never `pkill` or
+  `killall` a run by name, which ends other sessions' runs too.
 - Holding the machine's turn, a run reads the Docker VM's free disk
   (`Gatehouse.HeavyRun.DockerDisk.free_bytes/0`) and refuses below
   `heavy_run: [docker_free_floor:]`, 3 GB by default; `0` turns it off.

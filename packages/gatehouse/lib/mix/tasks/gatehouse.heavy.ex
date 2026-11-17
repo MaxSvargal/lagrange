@@ -20,9 +20,11 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
   run with exit 130 and the note in its log (`deployment/FR-393`), stops a
   running one, its command and every process it started, and returns once it
   ended with exit 130, its log naming the cancel and the note
-  (`testing/FR-1354`); it refuses, exit 2, a run that already ended. `boot`
-  is a host's start pass. A bare command is `enqueue` then `wait`; inside a
-  heavy run it runs.
+  (`testing/FR-1354`); it refuses, exit 2, a run that already ended. Stop
+  your own run this way, by the id `enqueue` printed, never with `pkill` or
+  `killall` by name, which ends other sessions' runs too. `boot` is a host's
+  start pass. A bare command is `enqueue` then `wait`; inside a heavy run it
+  runs.
   """
   use Mix.Task
 

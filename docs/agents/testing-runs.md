@@ -21,6 +21,8 @@ COMMAND`, never a process that only sleeps on the port.
 `GATEHOUSE_HOST_HEAVY_RUNS` adds host seats from 47000 down, shared by a host's
 products (`testing/FR-1231`). `enqueue [--after ID] -- CMD` queues in turn,
 prints an id; `wait ID` and `status` read it (`testing/FR-1239`, `FR-1240`).
+`cancel ID` stops your own run, queued or running (`testing/FR-1354`); never
+`pkill` or `killall` a run by name.
 Inside a run, its
 container scenarios take `GATEHOUSE_DOCKER_TURNS` turns at once, else the
 Docker VM's memory over `GATEHOUSE_DOCKER_SCENARIO_GIB` and half its CPUs,
