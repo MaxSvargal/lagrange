@@ -482,4 +482,98 @@ defmodule Gatehouse.StepKeyTest do
     assert statuses(gate(lane, [whole])) == [{"whole", :ok}]
     assert runs(marker) == 2
   end
+
+  # The precommit of `gates/FR-030`: `compile`, a planned step reading `lib/**`
+  # by content, a step on `test/**`, a step reading `**` by path alone and a
+  # step with `tree:`.
+  defp declared_steps(marker) do
+    run = fn name ->
+      "fn _argv -> File.write!(#{inspect(marker)}, #{inspect(name <> "\n")}, [:append]) end"
+    end
+
+    """
+    [
+      %Gatehouse.Step{name: "compile", fix: nil, run: #{run.("compile")}},
+      %Gatehouse.Step{name: "reader", needs: ["compile"], plan: fn changed -> if Enum.any?(changed, &String.starts_with?(&1, "lib/")), do: {:run, []}, else: :skip end, reads: [content: ["lib/**"]], fix: {:edit, "x"}, run: #{run.("reader")}},
+      %Gatehouse.Step{name: "tests", needs: ["compile"], paths: ["test/**"], fix: {:edit, "x"}, run: #{run.("tests")}},
+      %Gatehouse.Step{name: "looker", needs: ["compile"], reads: [paths: ["**"]], fix: {:edit, "x"}, run: #{run.("looker")}},
+      %Gatehouse.Step{name: "everything", tree: "reads every text file", fix: {:edit, "x"}, run: #{run.("everything")}}
+    ]
+    """
+  end
+
+  defp declared_lane(tmp) do
+    {_main, lane, _marker} = green_lane(tmp)
+    marker = Path.join(tmp, "declared")
+    # The tree verdict of testing/FR-1113 is shared; without it every key answers.
+    File.rm(Path.join(store(lane) |> Path.dirname(), "gatehouse/verdicts.jsonl"))
+    assert {_output, 0} = precommit_steps(lane, declared_steps(marker))
+    File.rm!(marker)
+    {lane, marker}
+  end
+
+  @tag scenario: "gates/FR-030/S1"
+  test "a tick runs none of the code-only steps", %{tmp_dir: tmp} do
+    {lane, marker} = declared_lane(tmp)
+    File.write!(Path.join(lane, "openspec/changes/a/tasks.md"), "- [x] 1.1 one\n")
+
+    assert {output, 0} = precommit_steps(lane, declared_steps(marker))
+    assert ran(marker) == ["everything"]
+    assert output =~ ~r/reader\s+cached/
+    assert output =~ ~r/tests\s+(cached|unaffected)/
+    assert output =~ ~r/looker\s+cached/
+    refute "compile" in ran(marker)
+  end
+
+  @tag scenario: "gates/FR-030/S2"
+  test "an edit under a content glob reruns that step", %{tmp_dir: tmp} do
+    {lane, marker} = declared_lane(tmp)
+    File.write!(Path.join(lane, "lib/a.ex"), "edited\n")
+
+    assert {output, 0} = precommit_steps(lane, declared_steps(marker))
+    assert Enum.sort(ran(marker)) == ~w(compile everything reader)
+    assert output =~ ~r/tests\s+(cached|unaffected)/
+    assert output =~ ~r/looker\s+cached/
+  end
+
+  @tag scenario: "gates/FR-030/S3"
+  test "a path-only glob reruns on a new or removed file and not on an edit", %{tmp_dir: tmp} do
+    {lane, marker} = declared_lane(tmp)
+
+    File.write!(Path.join(lane, "lib/new.ex"), "new\n")
+    GitFixture.commit!(lane, "add")
+    assert {_output, 0} = precommit_steps(lane, declared_steps(marker))
+    assert "looker" in ran(marker)
+
+    File.rm!(marker)
+    File.rm!(Path.join(lane, "docs/index.txt"))
+    assert {_output, 0} = precommit_steps(lane, declared_steps(marker))
+    assert "looker" in ran(marker)
+
+    File.rm!(marker)
+    File.write!(Path.join(lane, "docs/a.md"), "edited again\n")
+    assert {_output, 0} = precommit_steps(lane, declared_steps(marker))
+    refute "looker" in ran(marker)
+  end
+
+  @tag scenario: "gates/FR-030/S4"
+  test "a tree: step reruns on any change", %{tmp_dir: tmp} do
+    {lane, marker} = declared_lane(tmp)
+    File.write!(Path.join(lane, "openspec/changes/a/tasks.md"), "- [x] 1.1 one\n")
+
+    assert {_output, 0} = precommit_steps(lane, declared_steps(marker))
+    assert "everything" in ran(marker)
+  end
+
+  @tag scenario: "gates/FR-030/S5"
+  test "reads: leaves the diff plan alone", %{tmp_dir: tmp} do
+    {_main, lane} = worktrees(tmp)
+    marker = Path.join(tmp, "plan")
+    File.write!(Path.join(lane, "docs/a.md"), "docs only\n")
+    GitFixture.commit!(lane, "docs")
+
+    assert {output, 0} = precommit_steps(lane, declared_steps(marker))
+    assert output =~ ~r/reader\s+unaffected/
+    refute "reader" in ran(marker)
+  end
 end

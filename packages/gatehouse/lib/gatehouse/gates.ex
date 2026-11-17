@@ -380,6 +380,12 @@ defmodule Gatehouse.Gates do
     if path = stats["build_race"],
       do: Mix.shell().error("environment: build race in #{step.name}: #{path}; ran it once more")
 
+    if call = stats["rerun"],
+      do:
+        Mix.shell().error(
+          "environment: #{step.name} exited on a timed-out call to #{call}; ran it once more"
+        )
+
     seconds = (System.monotonic_time(:millisecond) - started) / 1000
     if step.budget_s, do: over_budget(step.name, step.budget_s, started)
     kind = if status == :failed and message, do: ctx.classify.(message)
@@ -403,14 +409,30 @@ defmodule Gatehouse.Gates do
   defp raced(step, argv) do
     first = attempt(step, argv)
 
-    with {{:failed, message}, _stats} <- first,
-         path when is_binary(path) <- Gatehouse.Environment.build_race(message) do
-      {outcome, stats} = attempt(step, argv)
-      {outcome, Map.put(stats, "build_race", path)}
+    with {{:failed, message}, _stats} <- first do
+      cond do
+        path = Gatehouse.Environment.build_race(message) ->
+          {outcome, stats} = attempt(step, argv)
+          {outcome, Map.put(stats, "build_race", path)}
+
+        controller_timeout?(message) ->
+          {outcome, stats} = attempt(step, argv)
+          {outcome, Map.put(stats, "rerun", ":application_controller")}
+
+        true ->
+          first
+      end
     else
       _ -> first
     end
   end
+
+  # gates/FR-033: an exit on a timed-out call to `:application_controller`
+  # (a slow VM, not a defect in the tree) runs the step once more too, and
+  # `stats["rerun"]` names the call so the step's ledger row records it.
+  @controller_timeout ~r/\Aexited: \{:timeout, \{:gen_server, :call, \[:application_controller\b/
+
+  defp controller_timeout?(message), do: Regex.match?(@controller_timeout, message)
 
   # A step that ran test lanes leaves its load fields in its process.
   defp attempt(step, argv) do
@@ -611,8 +633,26 @@ defmodule Gatehouse.Gates do
       end
 
     if gate in [:precommit, :prepush],
-      do: declared ++ [Gatehouse.Steps.step(:dead_paths)],
+      do: declared ++ [dead_paths(config)],
       else: declared
+  end
+
+  # The step reads the settings, the source of the gates module and of each
+  # extension, the memory baseline, and every path by name alone
+  # (`gates/FR-031`).
+  defp dead_paths(config) do
+    sources =
+      for module <- List.wrap(config[:gates]) ++ List.wrap(config[:extensions]),
+          is_atom(module) and not is_nil(module) and Code.ensure_loaded?(module),
+          source = module.module_info(:compile)[:source],
+          do: Path.relative_to(to_string(source), Config.root())
+
+    memory = List.wrap(get_in(config, [:memory, :baseline]))
+
+    %{
+      Gatehouse.Steps.step(:dead_paths)
+      | reads: [content: [".gatehouse.exs" | sources ++ memory], paths: ["**"]]
+    }
   end
 
   defp keyword_steps(gates, gate, extensions) do

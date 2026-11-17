@@ -25,6 +25,12 @@ defmodule Gatehouse.Step do
   `budget_s` is the seconds the step may take before the gate prints a
   `budget:` warning; its status stays what its run gave (`gates/FR-027`).
 
+  `reads:` and `tree:` only narrow the input key (`gates/FR-030`), never the
+  diff plan or the arguments: `reads:` is `[content: globs, paths: globs]`, the
+  files whose content enters the key and the files whose path alone does, for a
+  step that carries a `scope:` and so cannot take `paths:`; `tree:` is the
+  reason the key is the whole tree.
+
   `npm` lists the package directories (each holding a `package.json`) whose
   `node_modules` the step runs; the preflight of a run requires an unlocked
   package only when a step of that run lists its directory (`testing/FR-1236`).
@@ -46,6 +52,8 @@ defmodule Gatehouse.Step do
     suites: false,
     scope: nil,
     paths: nil,
+    reads: nil,
+    tree: nil,
     plan: nil,
     guards: nil,
     budget_s: nil,
@@ -69,6 +77,8 @@ defmodule Gatehouse.Step do
           suites: boolean(),
           scope: String.t() | nil,
           paths: [String.t()] | nil,
+          reads: [content: [String.t()], paths: [String.t()]] | nil,
+          tree: String.t() | nil,
           plan: ([Path.t()] -> :skip | {:run, [String.t()]} | {:warn, String.t()}) | nil,
           guards: :isolation | :security | nil,
           budget_s: number() | nil,

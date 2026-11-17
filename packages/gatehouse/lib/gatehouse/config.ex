@@ -22,6 +22,7 @@ defmodule Gatehouse.Config do
     :boundary,
     :compile_connected,
     :memory,
+    :step_inputs,
     :skill_budget,
     :skills,
     :complexity,

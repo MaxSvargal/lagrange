@@ -11,6 +11,8 @@ defmodule Ops.Gates do
   alias Ops.Gates.Runs
 
   @root Path.expand("../..", __DIR__)
+  # The package code a check that reads sources opens (`gates/FR-031`).
+  @package_code ["packages/*/{lib,test_kit,dev,test}/**"]
   @compile_step "compile"
   # Reads the tree and waits for nothing: the prepush's first step, which `compile` waits for (`gates/FR-026`).
   @first_step "worktree_check"
@@ -427,7 +429,20 @@ defmodule Ops.Gates do
   defp prompt_names do
     %{
       Gatehouse.Steps.step(:prompt_names)
-      | checks:
+      | reads: [
+          content: [
+            ".gatehouse.exs",
+            "mix.exs",
+            "packages/*/mix.exs",
+            "packages/*/usage-rules.md",
+            "packages/*/usage-rules/**",
+            "packages/*/priv/**/*.{md,yaml,yml,sh,json}",
+            "packages/*/lib/**/shipped/*.md",
+            "packages/*/lib/mix/tasks/**"
+          ],
+          paths: ["packages/**", "docs/**", "openspec/**"]
+        ],
+        checks:
           "every mix task and path a shipped prompt names exists (report) (`platform/FR-213`)",
         run: fn _argv ->
           case Gatehouse.Gates.run_check(Gatehouse.PromptNames, @root) do
@@ -526,7 +541,7 @@ defmodule Ops.Gates do
       shebang_mode(),
       prompt_names(),
       doc_links(),
-      Gatehouse.OpenSpec.TaskLedger.step(),
+      task_ledger(),
       step(
         "replay_keys",
         "a change to code a role macro injects names the replay keys it moves in the engine CHANGELOG (`engine/FR-605`)",
@@ -597,12 +612,23 @@ defmodule Ops.Gates do
         "quarantine",
         "quarantine tags are owned and dated; the cap is reported (`testing/FR-050`)",
         run: task("gatehouse.quarantine", ["--check"]),
+        inputs: fn -> dated_base() end,
+        reads: [
+          content: [
+            ".gatehouse.exs",
+            "packages/*/test/**/*_test.exs",
+            "packages/*/test.ceiling",
+            "packages/*/test/**/*.exs"
+          ],
+          paths: ["openspec/changes/archive/*"]
+        ],
         fix: {:edit, "fix the test above, drop its tag"}
       ),
       step(
         "gate_answers",
         "test gate answers are declared, via the kit (`testing/FR-034`)",
         scope: "gate_answers",
+        reads: [content: [".gatehouse.exs"] ++ @package_code],
         run: fn argv -> Runs.gate_answers(argv) end,
         fix: {:edit, "each file:line above: a declared action, `refuses: true` or answer/3"}
       ),
@@ -630,6 +656,17 @@ defmodule Ops.Gates do
         "boundary.packages",
         "each package compiles with warnings as errors, and every project runs the boundary compiler (`verification/FR-089`, `FR-090`); on the diff, each changed package's test files load with warnings as errors (`verification/FR-1173`)",
         scope: "boundary.packages",
+        reads: [
+          content:
+            [
+              ".gatehouse.exs",
+              "config/**",
+              "mix.lock",
+              "packages/*/mix.exs",
+              "packages/*/config/**",
+              "ops/baselines/boundary_*"
+            ] ++ @package_code
+        ],
         run: &Runs.boundary_packages/1,
         needs: [@compile_step],
         after: [],
@@ -769,9 +806,43 @@ defmodule Ops.Gates do
         fix: {:run, "mix host.image_packages"}
       ),
       Gatehouse.Steps.step(:ash_codegen),
-      Gatehouse.Steps.step(:sobelow)
+      sobelow()
     ]
   end
+
+  # `gates/FR-031`: the check reads each project's code outside `test/`, its
+  # config and skips table; a project's findings do not depend on its tests.
+  defp sobelow do
+    %{
+      Gatehouse.Steps.step(:sobelow)
+      | reads: [
+          content: [
+            ".gatehouse.exs",
+            "packages/*/{lib,test_kit,dev,config,priv,web}/**",
+            "packages/*/{mix.exs,.sobelow-skips,.sobelow-skips.tsv,SOBELOW-SKIPS.md}"
+          ]
+        ]
+    }
+  end
+
+  # `gates/FR-031`: the tasks.md files and SCRs under the changes, the
+  # settings, and the paths a tick's evidence note names, by path alone.
+  defp task_ledger do
+    %{
+      Gatehouse.OpenSpec.TaskLedger.step()
+      | reads: [
+          content: [
+            ".gatehouse.exs",
+            "openspec/changes/**/tasks.md",
+            "openspec/changes/*/scr/*.md"
+          ],
+          paths: ["**"]
+        ]
+    }
+  end
+
+  # A step whose result depends on the date and the base it diffs from.
+  defp dated_base, do: "#{Date.utc_today()} #{Gatehouse.Base.inputs(@root)}"
 
   defp fan_out(steps) do
     alone = for step <- steps, @classes[step.name] == :alone, do: step.name

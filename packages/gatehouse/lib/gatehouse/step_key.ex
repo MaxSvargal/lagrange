@@ -7,7 +7,7 @@ defmodule Gatehouse.StepKey do
 
   The key reads the tree being judged, never the files on disk: one
   `git ls-tree` gives each path's mode and blob id. A step with `paths:` is
-  keyed on the paths its globs match, a step without on the whole tree. A
+  keyed on the paths its globs match. `reads:` adds content globs (by blob id) and path-only globs (by path alone), the way a diff-scoped step names its inputs; `tree:` names why a step reads the whole tree, which is also the key of a step declaring none of the three (`gates/FR-030`). A
   step scoped by the diff (`scope:` or `plan:`) adds the base it diffs
   from and the gate's scope mode, and a step with `actor: true` adds
   `GATEHOUSE_ACTOR` and the base, since it judges a diff from the base.
@@ -123,21 +123,35 @@ defmodule Gatehouse.StepKey do
     end
   end
 
-  # The `[path, blob]` parts a step's key reads: the tree itself for a
-  # step without `paths:`, else the paths its globs match and the files
-  # that make every step whole.
-  defp matched(%Step{paths: paths}, _files, _whole, tree, _blobs) when not is_list(paths),
-    do: ["tree", tree]
+  # The parts a step's key reads (`gates/FR-030`): the tree itself for a
+  # step with neither `paths:` nor `reads:` (`tree:` only says why), else
+  # `[path, blob]` for each file its `paths:` and the content globs of
+  # `reads:` match and for the files that make every step whole, then the
+  # paths alone of the files its path-only globs match.
+  defp matched(%Step{paths: paths, reads: nil}, _files, _whole, tree, _blobs)
+       when not is_list(paths),
+       do: ["tree", tree]
 
-  defp matched(%Step{paths: paths}, files, whole, _tree, blobs) do
-    regex = Gatehouse.Glob.to_regex(paths)
+  defp matched(%Step{paths: paths, reads: reads}, files, whole, _tree, blobs) do
+    reads = reads || []
+    content = Gatehouse.Glob.to_regex(List.wrap(paths) ++ List.wrap(reads[:content]))
 
-    files
-    |> Enum.filter(&Regex.match?(regex, &1))
-    |> Enum.concat(whole)
-    |> Enum.uniq()
-    |> Enum.sort()
-    |> Enum.flat_map(&[&1, blobs[&1]])
+    by_content =
+      files
+      |> Enum.filter(&Regex.match?(content, &1))
+      |> Enum.concat(whole)
+      |> Enum.uniq()
+      |> Enum.sort()
+      |> Enum.flat_map(&[&1, blobs[&1]])
+
+    case List.wrap(reads[:paths]) do
+      [] ->
+        by_content
+
+      globs ->
+        regex = Gatehouse.Glob.to_regex(globs)
+        by_content ++ ["paths" | Enum.filter(files, &Regex.match?(regex, &1))]
+    end
   end
 
   # A diff-scoped step reads the base and the gate's scope; a step judged

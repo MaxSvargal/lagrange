@@ -235,6 +235,7 @@ defmodule Gatehouse.Steps do
     %{
       step({:text, Gatehouse.Text})
       | after: [],
+        tree: "judges every text file git lists, so any file can change its verdict",
         fix:
           {:edit,
            "each file:line above in English, or its words in translation data; only a person adds a `text: [allow:]` entry"}
