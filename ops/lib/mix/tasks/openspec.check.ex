@@ -14,6 +14,9 @@ defmodule Mix.Tasks.Openspec.Check do
   alias Gatehouse.{Gates, Verdicts}
 
   @gate "openspec.check"
+  # Steps side by side: past a few, the checks wait on the disk together and
+  # the run is slower than these few (`gates/FR-028`).
+  @max_parallel 2
 
   @impl Mix.Task
   def run(argv) do
@@ -23,19 +26,30 @@ defmodule Mix.Tasks.Openspec.Check do
 
   @doc false
   def check(steps, root, opts) do
-    key = %{
-      tree: Gates.tree_hash(root),
-      source: Keyword.get_lazy(opts, :source, fn -> source(ebins()) end),
-      base: fork(root),
-      actor: to_string(Gatehouse.Actor.current())
-    }
+    tree = Gates.tree_hash(root)
+    ebins = ebins()
 
-    if !opts[:all] && passed?(root, key) do
+    # The rest of the key is read beside the run: `--all` waits for it only
+    # at the end (`gates/FR-028`).
+    pending =
+      Task.async(fn ->
+        %{
+          tree: tree,
+          source: Keyword.get_lazy(opts, :source, fn -> source(ebins) end),
+          base: fork(root),
+          actor: to_string(Gatehouse.Actor.current())
+        }
+      end)
+
+    key = if !opts[:all], do: Task.await(pending, :infinity)
+
+    if key && passed?(root, key) do
       Mix.shell().info(
         "#{@gate}: passed on tree #{String.slice(key.tree, 0, 12)}, nothing to rerun"
       )
     else
-      results = Gates.run(steps)
+      results = shared(steps)
+      key = key || Task.await(pending, :infinity)
       Gatehouse.Catches.record(root, @gate, results)
       outcome = Gates.report(@gate, results)
 
@@ -46,13 +60,36 @@ defmodule Mix.Tasks.Openspec.Check do
     end
   end
 
+  # gates/FR-028: one memo for the run, joined by each step's process, so the
+  # inputs several checks read are computed once.
+  defp shared(steps) do
+    Gatehouse.SourceCache.memoized(fn memo ->
+      steps
+      |> Enum.map(fn step ->
+        %{
+          step
+          | run: fn argv -> Gatehouse.SourceCache.memoized(memo, fn -> step.run.(argv) end) end
+        }
+      end)
+      |> Gates.run(
+        budget_s: Ops.Gates.run_budget_s(:openspec_check),
+        gate: @gate,
+        max_parallel: @max_parallel
+      )
+    end)
+  end
+
   @doc "A hash of every `.beam` under `dirs`, the build the checks run from."
   def source(dirs) do
     dirs
     |> Enum.flat_map(&Path.wildcard(Path.join(&1, "*.beam")))
     |> Enum.sort()
-    |> Enum.reduce(:crypto.hash_init(:sha256), fn path, acc ->
-      :crypto.hash_update(acc, [path |> Path.basename(), File.read!(path)])
+    |> Task.async_stream(&[Path.basename(&1), File.read!(&1)],
+      max_concurrency: 16,
+      timeout: :infinity
+    )
+    |> Enum.reduce(:crypto.hash_init(:sha256), fn {:ok, data}, acc ->
+      :crypto.hash_update(acc, data)
     end)
     |> :crypto.hash_final()
     |> Base.encode16(case: :lower)

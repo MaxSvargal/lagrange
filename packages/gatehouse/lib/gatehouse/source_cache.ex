@@ -68,20 +68,67 @@ defmodule Gatehouse.SourceCache do
     end
   end
 
-  @doc "`fun.(key)`, once per run within `memoized/1`, else on every call."
+  @doc """
+  `fun.(key)`, once per run within `memoized/1`, else on every call. A
+  process asking for a key another process of the run is computing waits
+  for that value (`gates/FR-028`).
+  """
   def once(key, fun) do
-    with memo when memo != nil <- Process.get(@memo),
-         [{^key, value}] <- :ets.lookup(memo, key) do
-      value
-    else
-      nil ->
-        fun.(key)
+    case Process.get(@memo) do
+      nil -> fun.(key)
+      memo -> once(memo, key, fun)
+    end
+  end
+
+  defp once(memo, key, fun) do
+    case :ets.lookup(memo, key) do
+      [{^key, value}] ->
+        value
 
       [] ->
-        value = fun.(key)
-        :ets.insert(Process.get(@memo), {key, value})
-        value
+        if :ets.insert_new(memo, {{:computing, key}, self()}) do
+          try do
+            value = fun.(key)
+            :ets.insert(memo, {key, value})
+            value
+          after
+            :ets.delete(memo, {:computing, key})
+
+            for {{:waiting, _key, ref} = row, waiter} <-
+                  :ets.match_object(memo, {{:waiting, key, :_}, :_}) do
+              :ets.delete(memo, row)
+              send(waiter, {__MODULE__, ref})
+            end
+          end
+        else
+          await(memo, key)
+          once(memo, key, fun)
+        end
     end
+  end
+
+  # Sleeps until the process computing `key` stores it, gives up or dies;
+  # polling would wake every waiter of a loaded machine for nothing.
+  defp await(memo, key) do
+    ref = make_ref()
+    :ets.insert(memo, {{:waiting, key, ref}, self()})
+
+    with [] <- :ets.lookup(memo, key),
+         [{_, computer}] <- :ets.lookup(memo, {:computing, key}) do
+      monitor = Process.monitor(computer)
+
+      receive do
+        {__MODULE__, ^ref} ->
+          :ok
+
+        {:DOWN, ^monitor, :process, _, _} ->
+          :ets.delete_object(memo, {{:computing, key}, computer})
+      end
+
+      Process.demonitor(monitor, [:flush])
+    end
+
+    :ets.delete(memo, {:waiting, key, ref})
   end
 
   defp read_hashed({:read, path}) do

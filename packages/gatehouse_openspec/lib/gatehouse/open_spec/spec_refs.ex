@@ -243,7 +243,10 @@ defmodule Gatehouse.OpenSpec.SpecRefs do
 
   defp alternatives("", _depth, current, acc), do: {Enum.reverse([current | acc]), ""}
 
-  defp tracked(root) do
+  defp tracked(root),
+    do: Gatehouse.SourceCache.once({__MODULE__, :tracked, root}, fn _ -> read_tracked(root) end)
+
+  defp read_tracked(root) do
     case System.cmd("git", ["ls-files"], cd: root, stderr_to_stdout: true) do
       {out, 0} ->
         files = String.split(out, "\n", trim: true)

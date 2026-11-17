@@ -89,6 +89,10 @@ defmodule Ops.Gates do
   @impl true
   def steps(gate), do: list(gate)
 
+  @doc "The seconds a whole run of `gate` may take before it prints a `budget:` line (`gates/FR-027`)."
+  def run_budget_s(:openspec_check), do: 30
+  def run_budget_s(_gate), do: nil
+
   @doc """
   The product preset's steps (`Gatehouse.Preset.steps/2`) Lagrange's gates
   run under another name or leave out, each with why (`testing/FR-1132`).
@@ -219,7 +223,12 @@ defmodule Ops.Gates do
     ]
   end
 
+  # gates/FR-028: every step within 5 s; the checks start at once, side by side.
   def list(:openspec_check) do
+    Enum.map(openspec_checks(), &%{&1 | budget_s: 5})
+  end
+
+  defp openspec_checks do
     [
       spec_check("change shape", Gatehouse.OpenSpec.ChangeShape,
         fix:
@@ -438,6 +447,8 @@ defmodule Ops.Gates do
   defp spec_check(name, check, fix: fix) do
     %Step{
       name: name,
+      check: check,
+      after: [],
       fix: fix,
       run: fn _argv ->
         case Gatehouse.Gates.run_check(check, Gatehouse.Config.root()) do

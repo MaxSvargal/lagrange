@@ -38,7 +38,9 @@ defmodule Gatehouse.Gates do
   stops every other running step and starts none, each of them `:blocked`
   with `kind: :cheap_red` (`testing/FR-1308`); `budget_s:` the seconds the
   whole run may take, past which it prints a `budget:` line naming `gate:`
-  (`gates/FR-027`), as a step does past its own `budget_s`.
+  (`gates/FR-027`), as a step does past its own `budget_s`; `max_parallel:`
+  the most steps that run side by side, so steps that share a loaded disk do
+  not all wait on it at once (`gates/FR-028`).
 
   A step's run function gives its outcome: `{:error, message}` or a raise is
   `:failed`, `{:warned, detail}` found a problem and does not block,
@@ -57,6 +59,7 @@ defmodule Gatehouse.Gates do
       waits: waits(steps),
       yield: if(Enum.any?(steps, & &1.suites), do: Yield.start(Keyword.get(opts, :yield, []))),
       cheap: MapSet.new(Keyword.get(opts, :cheap, [])),
+      max_parallel: Keyword.get(opts, :max_parallel),
       red: nil
     }
 
@@ -122,9 +125,10 @@ defmodule Gatehouse.Gates do
         [step] = ready
         land(plan_step(step, ctx), pending -- ready, running, done, ctx)
 
-      ready != [] ->
-        running = Map.merge(running, Map.new(ready, &start(&1, ctx)))
-        schedule(pending -- ready, running, done, ctx)
+      ready != [] and slots(ready, running, ctx) > 0 ->
+        now = Enum.take(ready, slots(ready, running, ctx))
+        running = Map.merge(running, Map.new(now, &start(&1, ctx)))
+        schedule(pending -- now, running, done, ctx)
 
       running != %{} ->
         receive do
@@ -141,6 +145,9 @@ defmodule Gatehouse.Gates do
               "steps that wait on each other: #{Enum.map_join(pending, ", ", & &1.name)}"
     end
   end
+
+  defp slots(ready, _running, %{max_parallel: nil}), do: length(ready)
+  defp slots(_ready, running, ctx), do: ctx.max_parallel - map_size(running)
 
   defp passed_fun(passed) when is_function(passed, 1), do: passed
   defp passed_fun(names) when is_list(names), do: &(&1.name in names)

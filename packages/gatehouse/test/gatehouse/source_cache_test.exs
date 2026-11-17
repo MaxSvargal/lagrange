@@ -115,4 +115,66 @@ defmodule Gatehouse.SourceCacheTest do
     assert [{{_, ^source}, _, :kept}] =
              name |> scan_file() |> File.read!() |> :erlang.binary_to_term()
   end
+
+  # guards: processes of one run asking for one key share one computation, and a
+  # computer that dies hands the key to a waiter (gates/FR-028)
+  test "once computes a key one time across the processes of a run" do
+    test = self()
+
+    SourceCache.memoized(fn memo ->
+      slow = fn key ->
+        send(test, {:computed, key})
+
+        receive do
+          :go -> key
+        end
+      end
+
+      tasks =
+        for _ <- 1..8 do
+          Task.async(fn -> SourceCache.memoized(memo, fn -> SourceCache.once(:k, slow) end) end)
+        end
+
+      assert_receive {:computed, :k}, 5000
+      waiting(memo, :k, 7)
+      Enum.each(tasks, &send(&1.pid, :go))
+      results = Task.await_many(tasks)
+
+      assert results == List.duplicate(:k, 8)
+      refute_received {:computed, :k}
+
+      dying =
+        spawn(fn ->
+          SourceCache.memoized(memo, fn ->
+            SourceCache.once(:d, fn _ ->
+              send(test, :computing)
+
+              receive do
+                :never -> :ok
+              end
+            end)
+          end)
+        end)
+
+      assert_receive :computing, 5000
+
+      waiter =
+        Task.async(fn ->
+          SourceCache.memoized(memo, fn -> SourceCache.once(:d, fn _ -> :taken_over end) end)
+        end)
+
+      waiting(memo, :d, 1)
+      Process.exit(dying, :kill)
+      assert Task.await(waiter) == :taken_over
+    end)
+  end
+
+  # The waiters of `key` in the memo reach `count`; each one waiting is
+  # blocked in a receive, so this spins only while they are starting.
+  defp waiting(memo, key, count) do
+    if :ets.select_count(memo, [{{{:waiting, key, :_}, :_}, [], [true]}]) < count do
+      :erlang.yield()
+      waiting(memo, key, count)
+    end
+  end
 end

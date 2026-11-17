@@ -414,12 +414,14 @@ defmodule Gatehouse.OpenSpec.ScenarioLinks do
   def definitions(root, cache? \\ false, settings \\ nil) do
     settings = settings || Gatehouse.OpenSpec.settings(root)
 
-    for dir <- source_dirs(root, settings),
-        file <- source_files(dir),
-        {module, funs} <- read_declared(file, cache?),
-        reduce: %{} do
-      defs -> Map.update(defs, module, funs, &(&1 ++ funs))
-    end
+    Gatehouse.SourceCache.once({__MODULE__, :definitions, root, settings}, fn _ ->
+      for dir <- source_dirs(root, settings),
+          file <- source_files(dir),
+          {module, funs} <- read_declared(file, cache?),
+          reduce: %{} do
+        defs -> Map.update(defs, module, funs, &(&1 ++ funs))
+      end
+    end)
   end
 
   defp declared(source) do
