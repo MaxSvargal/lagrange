@@ -26,3 +26,34 @@ least 0, naming the account and the value.
 - **GIVEN** a row with `slots: -1`
 - **WHEN** the role runs
 - **THEN** it fails naming the account and `-1`, and the existing `loop_host.exs` is unchanged
+
+### Requirement: `deployment/FR-426` - a nightly proof of a repository with no tiers is judged by its prepush
+
+This extends `deployment/FR-295`. `lagrange-prepush --nightly` SHALL run
+`mix test.tiers` after the prepush only when the repository's clone
+defines that task, read by `mix help test.tiers` exiting 0 in the clone
+after the refresh. When it does not, the helper SHALL write the log line
+`nightly: <repo> defines no test.tiers; judged by the prepush alone`, SHALL
+judge the run by the prepush's exit code alone, and SHALL pass
+`tiers=none` to the verdict, so the `green-full` verdict and its row in
+`lagrange-green-full` name that no tiers ran. A repository that defines
+the task SHALL keep running it as before, and a failing `mix test.tiers`
+SHALL still fail the run.
+
+#### Scenario: a repository with no tiers moves green on a green prepush {#deployment/FR-426/S1}
+
+- **GIVEN** a repository marked prepush whose clone defines `prepush` and no `test.tiers`, as RESHER does on 2026-11-18 in design.md, Evidence
+- **WHEN** `lagrange-green` proves the main tip with `--nightly` and the prepush passes
+- **THEN** `mix test.tiers` is not called, the log holds the no-tiers line, `lagrange-green-full` holds `<sha><TAB>passed`, `green` moves to the tip, `lagrange-green-failed` is not written, and the verdict carries `tiers=none`
+
+#### Scenario: a red prepush still fails with no tiers {#deployment/FR-426/S2}
+
+- **GIVEN** the repository of S1
+- **WHEN** the nightly prepush fails
+- **THEN** the run fails, `lagrange-green-failed` names the tip, and `green` stays
+
+#### Scenario: a repository with tiers still runs them {#deployment/FR-426/S3}
+
+- **GIVEN** a repository whose clone defines `test.tiers`, and the tiers fail
+- **WHEN** the nightly run passes its prepush
+- **THEN** `mix test.tiers` runs with `LAGRANGE_TOPOLOGY_CONTAINER=1`, the run fails, and the verdict carries no `tiers=none`

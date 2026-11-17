@@ -21,7 +21,10 @@ the silence of a product loop that converges nothing.
 
 Goals: no RESHER task starts on a tree that lacks its predecessor; a coder
 says "blocked on 1.1" once, not once per later task; no coder turn runs a
-full compile; a loop that stands still is named within hours, with a cause.
+full compile; a waiting later task never keeps an earlier runnable task
+from its turn; a repository without `test.tiers` gets a green nightly
+proof from a green prepush; a loop that stands still is named within
+hours, with a cause.
 
 Non-goals: see proposal.md.
 
@@ -67,7 +70,36 @@ held because a closed item with no converged task is the silence this
 change removes. It is keyed by repository, not change, so a product with
 many standing changes still opens one.
 
+### D5. Hold a task, not its change
+
+`coding-loop/FR-363` held the change so a parked task would not be asked
+again in the next run. That goal needs only the task held. Holding the
+change also held the earlier tasks the parked one waits for, which is the
+deadlock of loop `8c6f3cf9`: 2.1 to 4.3 wait for 1.1, and 1.1 waits behind
+them. The hold now covers the waiting task and, through
+`coding-loop/FR-465`, the tasks that build on it; everything before it
+runs in `tasks.md` order. An answered or stalled task is not waiting, so
+it is the first one picked. Alternative considered: clear the waiting runs
+of later tasks when an earlier task is answered. Rejected: it throws away
+answers the coder may still need.
+
+### D6. Ask the clone whether it has tiers
+
+The nightly step reads `mix help test.tiers` in the refreshed clone rather
+than a per-repository setting, so a repository that adds the task later is
+covered with no host change, and a typo in a setting cannot silence the
+tiers of Lagrange. Alternative considered: a `lagrange_loop_repos` flag for
+the tiers. Rejected: one more value to keep in step with the code it
+describes. The verdict names `tiers=none`, so a green that ran no tiers is
+never read as a full proof.
+
 ## Reuse record
+
+- `coding-loop/FR-363` hold of a parked task: adopted per task; its
+  change-wide scope is narrowed by D5.
+- `deployment/FR-295` nightly proof, `lagrange-green-full` and
+  `lagrange-green-failed`: adopted unchanged; only the tiers step is
+  conditional (D6).
 
 - `coding-loop/FR-465` predecessors and `coding-loop/FR-466` dependency
   cause: adopted; the match in front of them is replaced by D1.
@@ -141,3 +173,16 @@ MEASURED 2026-11-18 on dev1 (`ssh dev1@130.17.17.61`, database
   the host, of any product (`coding-loop/FR-321`), so no setting reserves
   units for one product.
 - Host load average 30.5 on 16 cores.
+- MEASURED 2026-11-18 (orchestrator, dev1): loop `8c6f3cf9` restarted at
+  21:17 and ended `waiting`, exit 10, `held ... waits on a56a271c
+  task=2.1`. Run `a8bfbe9f` of 1.1 was answered at 18:09Z and is still
+  `stalled`. The parked asks of 2.1, 2.3, 3.1, 3.4, 4.1, 4.2 and 4.3 all
+  say 1.1 has not landed, and each "Continue" answer to them was followed
+  by a `harness_fault`. Loop `501ac85f` (change 152) is held behind 2.3
+  while its 1.1 (`92a9bb00`) is stalled. The `harness_fault` after an
+  answer is not explained by this change; it is named here for a separate
+  investigation.
+- MEASURED 2026-11-18 (orchestrator, dev1): the nightly `green-full` of
+  RESHER passed `mix prepush` in 3069 s and then failed with `** (Mix) The
+  task "test.tiers" could not be found`;
+  `/srv/git/resher.git/lagrange-green-failed` holds `e12babfa`.

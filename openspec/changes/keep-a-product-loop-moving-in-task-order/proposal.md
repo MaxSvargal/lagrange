@@ -29,6 +29,19 @@ days. One RESHER loop (`8c6f3cf9`, 2026-11-16) shows the whole pattern
   `lanes`, so `Lagrange.Loop.HostProfile.pool/1` returns no pool and the
   warm slots of `coding-loop/FR-447` are never used. The `loop_host` role's
   profile template cannot write `slots` at all.
+- MEASURED 2026-11-18 21:17 on dev1: loop `8c6f3cf9` restarted on the same
+  change and ended `waiting`, exit 10, with `held ... waits on a56a271c
+  task=2.1`. Task 1.1 (run `a8bfbe9f`) was answered at 18:09Z and stays
+  `stalled`; the asks of 2.1, 2.3, 3.1, 3.4, 4.1, 4.2 and 4.3 all say 1.1
+  has not landed. `Lagrange.Loop.Runner.hold_parked/3` (`coding-loop/FR-363`)
+  holds the whole change when any picked task has a waiting run, so the one
+  task that could move, 1.1, never gets a turn. Loop `501ac85f` (change 152)
+  is held the same way behind 2.3 while its 1.1 (`92a9bb00`) stalls.
+- The nightly whole proof of RESHER is red every night: `lagrange-prepush
+  --nightly` runs `mix test.tiers` after a green `mix prepush` (3069 s on
+  2026-11-18), RESHER defines no such task, and the run fails with `The task
+  "test.tiers" could not be found`. `lagrange-green-failed` in
+  `/srv/git/resher.git` holds `e12babfa`, so RESHER's `green` never moves.
 - Nothing told anyone that a product loop stood still for a week.
   `coding-loop/FR-272` opens a stall item only while no loop of the
   repository is live, and `coding-loop/FR-431` only when the host is idle;
@@ -61,6 +74,15 @@ days. One RESHER loop (`8c6f3cf9`, 2026-11-16) shows the whole pattern
   (`same_task`, `red_gate`, `no_slot`, `refused`, `other`) with its
   evidence, open while loops are live, reopened if closed by hand, closed
   by the next converged task.
+- **A waiting later task does not hold an earlier task of its change
+  (`coding-loop/FR-531`).** It narrows `coding-loop/FR-363`: a waiting run
+  holds its own task and the tasks that build on it, not the change; the
+  earliest unticked task without a waiting run, such as an answered or
+  stalled 1.1, runs first, and a loop does not end `waiting` before it ran.
+- **A nightly proof of a repository with no tiers is judged by its prepush
+  (`deployment/FR-426`).** It extends `deployment/FR-295`: `mix test.tiers`
+  runs only when the clone defines it; otherwise the verdict is the
+  prepush's and names `tiers=none`.
 - **The loop host role writes the warm-slot pool into the profile
   (`deployment/FR-425`).** The profile template writes an account row's
   `slots`, defaulting to the sum of the account's `turns`, so a converged
@@ -93,8 +115,8 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: ADDED `coding-loop/FR-528` to `coding-loop/FR-530`.
-- `deployment`: ADDED `deployment/FR-425`.
+- `coding-loop`: ADDED `coding-loop/FR-528` to `coding-loop/FR-531`.
+- `deployment`: ADDED `deployment/FR-425` and `deployment/FR-426`.
 
 ## Impact
 
@@ -103,9 +125,11 @@ None.
   `bring_base/4`), `Lagrange.Loop.Worktree` (the compile step on its own),
   `Lagrange.Loop.Watch` (the backlog pass, the closing of withdrawn items),
   `Lagrange.Loop.Health` (the `no_progress` item), `Lagrange.Loop.Config`
-  (`prepare_minutes`, `health: [progress_hours:]`).
+  (`prepare_minutes`, `health: [progress_hours:]`), and the per-task hold of
+  `hold_parked/3`.
 - `packages/lagrange_host`, the app `lagrange_host`: the `loop_host` role's
-  `host_profile.exs.j2` and its defaults (`lagrange_loop_slots`).
+  `host_profile.exs.j2` and its defaults (`lagrange_loop_slots`), and the
+  nightly step of `files/lagrange-prepush`.
 - No resource, attribute or migration.
 
 ## Metric
@@ -118,5 +142,9 @@ None.
   events of `base_merge` give it. Target 0 turns ending on a compile limit.
 - Mean wall time of a run preparation on dev1: 1476 s, all cold. Target a
   `slot` or `seed` source in 90 percent of preparations.
+- Loops that end `waiting` while the change's earliest unticked task has
+  no waiting run: 2 on 2026-11-18 (`8c6f3cf9`, `501ac85f`). Target 0.
+- Nightly RESHER whole proofs red on a missing task: every night since the
+  timer was installed. Target 0; `green` moves on the first green prepush.
 - Hours a product loop stood without a converged task before an item said
   so: 168 for RESHER. Target at most `progress_hours` plus one tick.

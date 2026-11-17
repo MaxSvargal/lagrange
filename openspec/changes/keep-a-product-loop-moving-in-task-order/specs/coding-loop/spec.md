@@ -134,3 +134,43 @@ no `no_progress` item.
 - **GIVEN** one live loop of the repository whose unit `systemctl` reads as `active`, running a gate, and no converged task for 6 hours
 - **WHEN** the watch ticks
 - **THEN** a `no_progress` item is open
+
+### Requirement: `coding-loop/FR-531` - a waiting later task does not hold an earlier task of its change
+
+This narrows `coding-loop/FR-363`. A waiting run SHALL hold only its own
+task and the tasks that build on it under `coding-loop/FR-465`, not the
+whole change. `Lagrange.Loop.Runner` SHALL run the picked tasks of a change
+in `tasks.md` order and SHALL start with the earliest unticked task that has
+no waiting run of its own. A task whose last run stalled, or whose ask was
+answered, has no waiting run, so it SHALL be picked before every later task
+of the change. A later task's park that names an earlier task as its cause
+SHALL NOT hold that earlier task. When the earliest unticked task of a
+change has no waiting run, a loop SHALL NOT end `waiting` on that change
+before it ran a turn on that task in this loop; a loop that holds the
+change for another reason SHALL name that reason in its `held` event. The
+`held` event of a task SHALL name the task it holds and the run it waits
+on, so one held later task is not read as the whole change.
+
+#### Scenario: an answered 1.1 runs before the held later tasks {#coding-loop/FR-531/S1}
+
+- **GIVEN** a change whose tasks 1.1 to 4.3 are unticked, whose 1.1 run stalled after its ask was answered, and whose 2.1 to 4.3 runs wait on asks that each say 1.1 has not landed, as loop `8c6f3cf9` of 2026-11-18 shows in design.md, Evidence
+- **WHEN** the watch starts a loop on the change
+- **THEN** the loop runs a turn on 1.1 first, records `held` for 2.1 to 4.3 each naming its own run, and does not end with `held ... waits on` 2.1's run before 1.1 ran
+
+#### Scenario: a waiting later task holds only what builds on it {#coding-loop/FR-531/S2}
+
+- **GIVEN** a change with tasks 1.1, 1.2, 2.1 and 2.2, where 2.1 has a waiting run, the others have none, 2.1's predecessor is 1.2 and 2.2's is 2.1
+- **WHEN** a loop picks the change
+- **THEN** 1.1 and 1.2 run in order, 2.1 is held on its waiting run, and 2.2 is held naming 2.1
+
+#### Scenario: a converged predecessor lets the held task go {#coding-loop/FR-531/S3}
+
+- **GIVEN** the loop of S2, whose 1.2 converges in this loop, and 2.1's ask was answered
+- **WHEN** the loop reaches 2.1
+- **THEN** 2.1 runs in the same loop, after 1.2
+
+#### Scenario: every task waiting still holds the change {#coding-loop/FR-531/S4}
+
+- **GIVEN** a change whose every unticked task has a waiting run
+- **WHEN** a loop picks the change
+- **THEN** no session starts on it, the loop ends `waiting`, and the `held` event names the earliest task and its run
