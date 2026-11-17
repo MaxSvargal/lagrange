@@ -1,6 +1,9 @@
 ## 1. The fast-red stop (`testing/FR-1321`)
 
-- [ ] 1.1 After the stop of `stop-a-prepush-at-its-first-cheap-red` (its task 2.1) lands, write `testing/FR-1321/S1` to `S4` first in `packages/gatehouse/test/gatehouse/gates_fast_red_test.exs` with stub steps of fixed durations; S1 red on that base, where an empty stage stops nothing. Then add the this-run condition of design D1 beside the stage in `Gatehouse.Gates`. Verify S1 to S4. Oracle: a condition that ignores `needs` stops the run in S3.
+- [x] 1.1 After the stop of `stop-a-prepush-at-its-first-cheap-red` (its task 2.1) lands, write `testing/FR-1321/S1` to `S4` first in `packages/gatehouse/test/gatehouse/gates_fast_red_test.exs` with stub steps of fixed durations; S1 red on that base, where an empty stage stops nothing. Then add the this-run condition of design D1 beside the stage in `Gatehouse.Gates`. Verify S1 to S4. Oracle: a condition that ignores `needs` stops the run in S3.
+  Verified: `mix test` of `gates_fast_red_test.exs` S1 to S4, 4 passed. The stop is `Gatehouse.Gates` `cheap_red/4` of `testing/FR-1308` (built on server/main with `Gatehouse.Gates.Cheap`); `Cheap.fast_red/2` and `Cheap.fast?/2` add the this-run condition.
+  Fault-injection: packages/gatehouse/lib/gatehouse/gates/cheap.ex -- `fast?/2` dropped the needs test (`step.needs -- ["compile"] == []`) and counted any fast red
+  Caught-by: packages/gatehouse/test/gatehouse/gates_fast_red_test.exs -- "a red that needs more than compile stops nothing" (testing/FR-1321/S3)
 
 ## 2. The error text and its file (`testing/FR-1322`, `testing/FR-1323`)
 

@@ -55,6 +55,7 @@ defmodule Gatehouse.Gates do
       waits: waits(steps),
       yield: if(Enum.any?(steps, & &1.suites), do: Yield.start(Keyword.get(opts, :yield, []))),
       cheap: MapSet.new(Keyword.get(opts, :cheap, [])),
+      fast_red: Keyword.get(opts, :fast_red),
       red: nil
     }
 
@@ -172,12 +173,12 @@ defmodule Gatehouse.Gates do
   # testing/FR-1308: the first failed cheap step stops each running step
   # outside the cheap stage; the cheap ones run to their end.
   defp cheap_red(
-         %Result{status: :failed, step: %Step{name: name}},
+         %Result{status: :failed, step: %Step{name: name}} = result,
          running,
          done,
          %{red: nil} = ctx
        ) do
-    if MapSet.member?(ctx.cheap, name) do
+    if MapSet.member?(ctx.cheap, name) or Cheap.fast?(result, ctx.fast_red) do
       ctx = %{ctx | red: name}
 
       {stopped, running} =
@@ -733,7 +734,7 @@ defmodule Gatehouse.Gates do
       run_with_ledger(Enum.filter(steps, &(&1.name in early)), ledger(:prepush, root),
         root: root,
         planner: Gatehouse.Planner.function(config),
-        on_result: red_first(:prepush, root, early, landed),
+        on_result: red_first(:prepush, root, {early, nil}, landed),
         classify:
           &Gatehouse.Environment.classify(
             &1,
@@ -825,6 +826,7 @@ defmodule Gatehouse.Gates do
     say_base(root)
     stage = Keyword.get_lazy(opts, :stage, fn -> Cheap.stage(gate, root, steps) end)
     cheap = Cheap.stop(stage, opts)
+    fast_red = Cheap.fast_red(gate, opts)
     Gatehouse.Budget.export_child_env()
     start = clean_head(root)
     checked = if gate == :precommit, do: tree_hash(root)
@@ -833,9 +835,15 @@ defmodule Gatehouse.Gates do
       changed: since(gate, root, opts[:since]),
       planner: Gatehouse.Planner.function(config),
       on_result:
-        red_first(gate, root, cheap, Keyword.get(opts, :on_result, fn _result -> :ok end)),
+        red_first(
+          gate,
+          root,
+          {cheap, fast_red},
+          Keyword.get(opts, :on_result, fn _result -> :ok end)
+        ),
       classify: &Gatehouse.Environment.classify(&1, [gate: gate, root: root] ++ free),
-      cheap: cheap
+      cheap: cheap,
+      fast_red: fast_red
     ]
 
     run = gate_run(gate, config, steps, root, step_opts, opts)
@@ -876,11 +884,11 @@ defmodule Gatehouse.Gates do
 
   # A failing step is said and recorded as it ends, not at the summary
   # (`testing/FR-1238`); its findings were printed by the step runner.
-  defp red_first(gate, root, cheap, on_result) do
+  defp red_first(gate, root, {cheap, fast_red}, on_result) do
     fn result ->
       if result.status == :failed do
         rest =
-          if result.step.name in cheap,
+          if result.step.name in cheap or Cheap.fast?(result, fast_red),
             do: "a cheap red: the cheap steps finish and no other step runs",
             else: "the gate goes on"
 
@@ -1121,6 +1129,7 @@ defmodule Gatehouse.Gates do
       before_step: Keyword.get(opts, :before_step, fn _step -> :ok end),
       classify: Keyword.get(opts, :classify, fn _message -> nil end),
       cheap: Keyword.get(opts, :cheap, []),
+      fast_red: Keyword.get(opts, :fast_red),
       on_result: fn result ->
         record(ledger, result, tree, inputs)
         record_key(store, live[result.step.name], result)
