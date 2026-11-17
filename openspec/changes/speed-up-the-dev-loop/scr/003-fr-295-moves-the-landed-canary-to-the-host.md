@@ -1,6 +1,6 @@
 # SCR-003: tasks 6.1 to 6.3 and `testing/FR-295/S5` to `S7` are superseded by `run-the-product-canary-after-the-landing`
 
-Status: proposed
+Status: accepted
 
 ## Trigger
 
@@ -38,6 +38,19 @@ The run after a push moves from the Mac to dev1, and the push gate stops printin
 contained
 Capabilities affected: testing
 
+## Downstream regeneration required
+
+- [x] specs/testing/spec.md: the `testing/FR-295` block drops the hook-started run and the printed last result, and scenarios `S5` to `S7`
+- [x] contract.yaml: rows `testing/FR-295/S5` to `S7` removed
+- [x] tasks.md: tasks 6.1 to 6.3 withdrawn, a note kept
+- [ ] proposal.md and design.md: none; their canary text stays as history of the first reading
+
 ## Alternatives considered
 
 Option B above, rejected for the double run.
+
+## Decision
+
+By: person (owner)
+Date: 2026-11-17
+Rationale: Accepted as proposed, Option A. The owner agreed on 2026-11-17 to move the product canary out of `mix prepush` into a run on dev1 after the landing (`run-the-product-canary-after-the-landing`), after the `canary` step took 4237 s on the Mac, MEASURED 2026-11-17, train `land-1117c`. The hook patch that would have started the Mac run was never applied. Applied to `specs/testing/spec.md`, `contract.yaml` and `tasks.md`.
