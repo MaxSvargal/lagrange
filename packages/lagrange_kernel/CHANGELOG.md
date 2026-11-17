@@ -4,6 +4,7 @@
 
 - Oban job meta carries the test owner as `lagrange_owner`, and the platform drain broadcasts and listens on `lagrange:drain`; both still read the old `axonn_owner` and `axonn:drain` until 2026-12-31 (`platform/FR-274`). The kernel's test repo defaults its database to `lagrange_kernel_test`.
 
+- A product declares the languages it speaks besides English: `locales do locale :zh, name: "中文", english: "Chinese" end` (`platform/FR-035`). `Lagrange.Accounts.Locale` is `[:en | declared]` at run time, its `label/1` is the declared `name`, and a stored language the product no longer declares reads as English and is logged once (`accounts/FR-010`). The kernel's `language` Gettext domain is gone. The upgrade writes the section into a product whose `priv/gettext` has a `ru` or `zh` directory, each language's own name read from the kernel's `locales` catalogue, and names any other language it finds for the product to declare itself.
 ### Breaking
 
 - Email-domain joining is gone: `Lagrange.Accounts.EmailDomainClaim` (`join_label/0`, `join_name/1`) and the `Lagrange.Platform.TestSupport.Generators.Accounts.domain_offer/0` generator. A migration drops the `email_domain_claims` and `join_exclusions` tables. The upgrade names each call of `Lagrange.Accounts.DomainJoining.offers_for/1` and `join/2` a product still makes.

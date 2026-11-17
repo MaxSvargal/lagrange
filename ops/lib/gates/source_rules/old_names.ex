@@ -5,7 +5,7 @@ defmodule Ops.Gates.SourceRules.OldNames do
   (`testing/FR-919`). A package outside `lagrange_hosting` names `AXONN_` only under a
   `not a read:` row, and a window row names no variable and, in its `owner` and `until`
   columns, its owner and end date; past that date it fails (`deployment/FR-123`,
-  `testing/FR-929`). A row that reaches `packages/` gives a kept kind (`testing/FR-1320`).
+  `testing/FR-929`). A row that reaches `packages/` gives a kept kind (`testing/FR-1359`).
   """
 
   @behaviour Gatehouse.SourceRules
@@ -61,7 +61,7 @@ defmodule Ops.Gates.SourceRules.OldNames do
           line: line,
           message:
             "the row for `#{glob}` keeps an old name in a package for no kept reason: " <>
-              "rename it, or start the reason with one of #{Enum.join(@kept, ", ")} (`testing/FR-1320`)"
+              "rename it, or start the reason with one of #{Enum.join(@kept, ", ")} (`testing/FR-1359`)"
         }
   end
 

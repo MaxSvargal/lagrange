@@ -29,6 +29,7 @@ dsl Lagrange.Product.Dsl entity departures.departure
 dsl Lagrange.Product.Dsl entity extensions.extension
 dsl Lagrange.Product.Dsl entity guidance.kind
 dsl Lagrange.Product.Dsl entity inbound.source
+dsl Lagrange.Product.Dsl entity locales.locale
 dsl Lagrange.Product.Dsl entity meters.meter
 dsl Lagrange.Product.Dsl entity notifications.channel
 dsl Lagrange.Product.Dsl entity notifications.subject
@@ -49,6 +50,9 @@ dsl Lagrange.Product.Dsl option identity.name
 dsl Lagrange.Product.Dsl option identity.theme
 dsl Lagrange.Product.Dsl option inbound.source.name
 dsl Lagrange.Product.Dsl option inbound.source.verifier
+dsl Lagrange.Product.Dsl option locales.locale.code
+dsl Lagrange.Product.Dsl option locales.locale.english
+dsl Lagrange.Product.Dsl option locales.locale.name
 dsl Lagrange.Product.Dsl option meters.meter.name
 dsl Lagrange.Product.Dsl option meters.meter.unit
 dsl Lagrange.Product.Dsl option names.database
@@ -72,6 +76,7 @@ dsl Lagrange.Product.Dsl section extensions
 dsl Lagrange.Product.Dsl section guidance
 dsl Lagrange.Product.Dsl section identity
 dsl Lagrange.Product.Dsl section inbound
+dsl Lagrange.Product.Dsl section locales
 dsl Lagrange.Product.Dsl section meters
 dsl Lagrange.Product.Dsl section names
 dsl Lagrange.Product.Dsl section notifications
@@ -118,7 +123,10 @@ fun Lagrange.Accounts.Invitation.refusal/1
 fun Lagrange.Accounts.Locale.current/0
 fun Lagrange.Accounts.Locale.current/1
 fun Lagrange.Accounts.Locale.default/0
+fun Lagrange.Accounts.Locale.label/1
+fun Lagrange.Accounts.Locale.match/1
 fun Lagrange.Accounts.Locale.put_current/1
+fun Lagrange.Accounts.Locale.values/0
 fun Lagrange.Accounts.MailLayout.escape/1
 fun Lagrange.Accounts.MailLayout.language/1
 fun Lagrange.Accounts.MailLayout.put/4

@@ -217,7 +217,7 @@ defmodule Ops.Gates.OldNamesTest do
   end
 
   @tag subject: "Ops.Gates.SourceRules.OldNames.rules/0/walks-no-ignored-symlink-loop"
-  @tag scenario: "testing/FR-1320/S1"
+  @tag scenario: "testing/FR-1359/S1"
   test "a fixture row in a package is refused", %{tmp_dir: dir} do
     SourceRules.load()
 
@@ -231,10 +231,10 @@ defmodule Ops.Gates.OldNamesTest do
     assert [%{file: "ops/baselines/old_names.tsv", line: 1, message: message}, %{line: 2}] =
              dir |> SourceRules.findings("old_names_package_rows") |> Enum.sort_by(& &1.line)
 
-    assert message =~ "testing/FR-1320"
+    assert message =~ "testing/FR-1359"
   end
 
-  @tag scenario: "testing/FR-1320/S2"
+  @tag scenario: "testing/FR-1359/S2"
   test "a kept reason in a package and any reason outside one pass", %{tmp_dir: dir} do
     SourceRules.load()
 

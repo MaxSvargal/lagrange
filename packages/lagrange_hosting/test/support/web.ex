@@ -20,7 +20,7 @@ defmodule Lagrange.Hosting.Test.Router do
   import Plug.Conn
   import Phoenix.Controller
   import Phoenix.LiveView.Router
-  import LagrangeWeb.Shell.Router
+  import LagrangeWeb.Router
 
   shell_pipelines()
   lagrange_routes(product: Lagrange.Hosting.Test.WebProduct)
@@ -29,7 +29,7 @@ end
 defmodule Lagrange.Hosting.Test.InternalRouter do
   @moduledoc "The router a product's internal endpoint serves, mounting the loopback routes with one call."
   use Phoenix.Router
-  import LagrangeWeb.Shell.Router
+  import LagrangeWeb.Router
 
   lagrange_internal_routes(product: Lagrange.Hosting.Test.WebProduct)
 end
@@ -43,7 +43,7 @@ end
 defmodule Lagrange.Hosting.Test.Endpoint do
   @moduledoc "A product endpoint calling the extensions' endpoint plugs before its parsers."
   use Phoenix.Endpoint, otp_app: :lagrange_hosting
-  import LagrangeWeb.Shell.Router
+  import LagrangeWeb.Router
 
   lagrange_endpoint_plugs(product: Lagrange.Hosting.Test.WebProduct)
 

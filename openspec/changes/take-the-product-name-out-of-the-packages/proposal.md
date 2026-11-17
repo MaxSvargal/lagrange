@@ -48,7 +48,7 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: adds `FR-1320` (a package row keeps an old name only for a kept reason).
+- `testing`: adds `FR-1359` (a package row keeps an old name only for a kept reason).
 - `platform`: adds `FR-274` (a wire name a package writes carries the platform's or the product's name).
 
 ## Impact

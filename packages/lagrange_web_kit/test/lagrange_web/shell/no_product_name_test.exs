@@ -1,20 +1,14 @@
 defmodule LagrangeWeb.Shell.NoProductNameTest do
   @moduledoc """
-  The kit names its events and headers after the platform, and a narration
-  stored under the old tool name still reads as narration (`web-shell/FR-416`).
+  The kit names its events and headers after the platform (`web-shell/FR-416`).
   """
   use Lagrange.Platform.DataCase, async: true
 
-  import Phoenix.Component, only: [sigil_H: 2]
-  import Phoenix.LiveViewTest, only: [rendered_to_string: 1]
-
   alias Lagrange.Platform.TestSupport.Generators
   alias LagrangeWeb.Plugs.BindOrganization
-  alias LagrangeWeb.Shell.UI.Dialog
-  alias LagrangeWeb.Shell.Wording
 
   @kit_lib Path.expand("../../../lib", __DIR__)
-  @kept ["_axonn_known", "/_axonn/serving", ~s("_axonn"), "mcp__axonn__say"]
+  @kept ["_axonn_known", "/_axonn/serving", ~s("_axonn")]
 
   @tag subject: "web-shell/FR-416/S1"
   test "the kit's sources name axonn only in the persisted reads and the upgrader" do
@@ -27,19 +21,6 @@ defmodule LagrangeWeb.Shell.NoProductNameTest do
           do: {Path.relative_to(path, @kit_lib), line}
 
     assert lines == []
-  end
-
-  @tag subject: "web-shell/FR-416/S2"
-  test "a dialog opened on mount dispatches lagrange:show-modal" do
-    assigns = %{}
-
-    html =
-      rendered_to_string(~H"""
-      <Dialog.dialog_content id="d" open>body</Dialog.dialog_content>
-      """)
-
-    assert html =~ "lagrange:show-modal"
-    refute html =~ "axonn"
   end
 
   @tag subject: "web-shell/FR-416/S2"
@@ -56,12 +37,5 @@ defmodule LagrangeWeb.Shell.NoProductNameTest do
     assert conn.status == 403
     assert Plug.Conn.get_resp_header(conn, "x-lagrange-binding-error") == ["not_a_member"]
     assert Plug.Conn.get_resp_header(conn, "x-axonn-binding-error") == []
-  end
-
-  @tag subject: "web-shell/FR-416/S4"
-  test "a stored mcp__axonn__say and a new product-named call both read as narration" do
-    assert Wording.narration_tool() == "mcp__fixture__say"
-    assert Wording.narration?("mcp__axonn__say")
-    assert Wording.narration?("mcp__fixture__say")
   end
 end

@@ -61,14 +61,14 @@ defmodule LagrangeAdminKit.Test.IdentityRouter do
       import Plug.Conn
       import Phoenix.Controller
       import Phoenix.LiveView.Router
-      import LagrangeWeb.Shell.Router
+      import LagrangeWeb.Router
 
       shell_pipelines()
       lagrange_routes(unquote(routes))
 
       ash_authentication_live_session :member,
         otp_app: :lagrange_kernel,
-        on_mount: [{LagrangeWeb.Shell.Hooks, :member}] do
+        on_mount: [{LagrangeWeb.Hooks, :member}] do
         scope "/" do
           pipe_through :browser
           live "/held", LagrangeAdminKit.Test.HeldLive

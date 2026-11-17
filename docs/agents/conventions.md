@@ -255,7 +255,7 @@ A product's web app is no shared home: web code two apps share goes to a package
 
 ## Web layer
 
-- A live view follows a run or a resource through `LagrangeWeb.Shell.Live.RunFeed`
+- A live view follows a run or a resource through `LagrangeWeb.RunFeed`
   (`follow/2`, `follow_topic/3`) and reads `@feed` with no read per event;
   nothing under `live/` subscribes itself. (unenforced)
 

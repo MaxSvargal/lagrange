@@ -10,7 +10,7 @@ defmodule LagrangeWeb.Plugs.LoadScope do
   is halted with a status and an `x-lagrange-scope-error` header naming the
   reason.
   """
-  @moduledoc tier: :internal, facade: "LagrangeWeb.Shell.Router"
+  @moduledoc tier: :internal, facade: "LagrangeWeb.Router"
   @behaviour Plug
 
   import Plug.Conn

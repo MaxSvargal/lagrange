@@ -21,7 +21,7 @@ them:
 
 **Goals:**
 - A package says `axonn` only for a kept reason, and the gate holds that
-  (`testing/FR-1320`).
+  (`testing/FR-1359`).
 - No deployed application, queued job, stored design or running Caddy
   breaks across the bump (`platform/FR-274`).
 

@@ -2,9 +2,9 @@ Run `mix gatehouse.brief` for a package before its group, and that package's tes
 
 ## 1. The gate
 
-- [x] 1.1 Add the `old_names_package_rows` rule to `ops/lib/gates/source_rules/old_names.ex`, and give each kept package row in `ops/baselines/old_names.tsv` its kind's prefix. Verify: `testing/FR-1320/S1` and `S2` pass in `ops/test/gates/old_names_test.exs`. {tokens: 60000}
+- [x] 1.1 Add the `old_names_package_rows` rule to `ops/lib/gates/source_rules/old_names.ex`, and give each kept package row in `ops/baselines/old_names.tsv` its kind's prefix. Verify: `testing/FR-1359/S1` and `S2` pass in `ops/test/gates/old_names_test.exs`. {tokens: 60000}
   Fault-injection: the rule reads the whole reason with `=~` rather than its prefix, so `test fixture: persisted: x` passes.
-  Caught-by: `ops/test/gates/old_names_test.exs` (`testing/FR-1320/S1`).
+  Caught-by: `ops/test/gates/old_names_test.exs` (`testing/FR-1359/S1`).
 
 ## 2. Internal names
 

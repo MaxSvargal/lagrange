@@ -34,7 +34,7 @@ defmodule LagrangeWeb.Test.Router do
   import Plug.Conn
   import Phoenix.Controller
   import Phoenix.LiveView.Router
-  import LagrangeWeb.Shell.Router
+  import LagrangeWeb.Router
 
   shell_pipelines()
   lagrange_routes(product: LagrangeWeb.Test.RoutedProduct)
@@ -47,7 +47,7 @@ defmodule LagrangeWeb.Test.AccountRouter do
   import Plug.Conn
   import Phoenix.Controller
   import Phoenix.LiveView.Router
-  import LagrangeWeb.Shell.Router
+  import LagrangeWeb.Router
 
   shell_pipelines()
   lagrange_routes(product: LagrangeWeb.Test.RoutedProduct)
@@ -86,7 +86,7 @@ defmodule LagrangeWeb.Test.BillingRouter do
   import Plug.Conn
   import Phoenix.Controller
   import Phoenix.LiveView.Router
-  import LagrangeWeb.Shell.Router
+  import LagrangeWeb.Router
 
   shell_pipelines(otp_app: :lagrange_kernel)
   lagrange_routes(product: LagrangeWeb.Test.BillingProduct)
@@ -99,7 +99,7 @@ defmodule LagrangeWeb.Test.GroupRouter do
   import Plug.Conn
   import Phoenix.Controller
   import Phoenix.LiveView.Router
-  import LagrangeWeb.Shell.Router
+  import LagrangeWeb.Router
 
   shell_pipelines()
   lagrange_routes(product: LagrangeWeb.Test.RoutedProduct, except: [:organizations])

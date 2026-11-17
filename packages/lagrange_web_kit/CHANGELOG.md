@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The kit keeps only shared utilities (`web-shell/FR-444`). Its studio components, panes, viewers, `Shell.UI` set beyond the field primitives, the pane registry, `Shell.Wording`, `Shell.Vocabulary`, `Shell.Plan`, `Shell.CapabilityTier`, `Shell.Layout` and the `studio` and `vocabulary` Gettext domains are gone; the product draws and words its own screens. `LagrangeWeb.html_helpers/0` no longer imports `Shell.UI` or the shell's `CoreComponents`. The `web_kit_draws_nothing` source rule keeps new markup and Gettext lookups out of the kit.
+- `LagrangeWeb.Shell.Router`, `LagrangeWeb.Shell.Hooks` and `LagrangeWeb.Shell.Live.RunFeed` are `LagrangeWeb.Router`, `LagrangeWeb.Hooks` and `LagrangeWeb.RunFeed` (`web-shell/FR-445`). `mix lagrange_kernel.upgrade` rewrites a product's references.
 ### Breaking
 
 - The kit's browser events are `lagrange:<name>` and its response headers `x-lagrange-<name>`; the slot health check asks `/_lagrange/serving`. `mix lagrange_web_kit.upgrade`, run by `mix lagrange.upgrade`, rewrites a product's `axonn:` kit events, `x-axonn-` kit headers and `/_axonn/serving` in its `lib`, `assets`, `dev`, `test` and `ops/caddy` sources, and leaves its own names (`web-shell/FR-416`, `web-shell/FR-417`).
@@ -76,6 +78,48 @@
 
 ### Breaking
 
+- The studio shell's modules moved into the product (`web-shell/FR-444`);
+  `mix lagrange_kernel.upgrade` names each reference a product keeps. Gone:
+  `LagrangeWeb.Shell.BudgetGate` (`render/1`);
+  `LagrangeWeb.Shell.Canvas` (`canvas/1`);
+  `LagrangeWeb.Shell.Canvas.AgentCursors` (`agent_cursors/1`);
+  `LagrangeWeb.Shell.CapabilityTier` (`available?/2`, `capabilities/0`, `capability_tier/1`, `editing_threshold_px/0`, `events/0`, `for_width/1`, `metrics/0`, `tier_statement/1`, `unavailable/1`, `viewport_reporter/1`);
+  `LagrangeWeb.Shell.Chat` (`chat/1`, `frame/1`);
+  `LagrangeWeb.Shell.Composer` (`composer/1`);
+  `LagrangeWeb.Shell.Gate` (`gate/1`, `registered/1`);
+  `LagrangeWeb.Shell.Guide` (`host/1`, `id/1`, `panel/1`);
+  `LagrangeWeb.Shell.Header` (`header/1`);
+  `LagrangeWeb.Shell.LandingArrangement` (`landing_arrangement/1`);
+  `LagrangeWeb.Shell.Layout` (`layout/1`);
+  `LagrangeWeb.Shell.Live` (`panes/0`);
+  `LagrangeWeb.Shell.Live.CapabilityTier` (`assign_tier/2`, `on_mount/4`);
+  `LagrangeWeb.Shell.Live.ErrorPane` (`bucket/0`, `flush/1`, `handle_event/3`, `handle_info/2`, `init/2`);
+  `LagrangeWeb.Shell.Live.RailPane` (`init/1`);
+  `LagrangeWeb.Shell.Live.TranscriptPane` (`attach/2`, `directives/1`, `feed/2`, `handle_event/3`, `handle_info/2`, `init/1`, `note/3`, `note/4`, `peek/2`, `prompt/2`, `recorded_file/2`, `retrack/1`, `revisions/1`, `revisions/2`, `sending/2`, `settle_actions/1`, `settled/1`, `track/2`);
+  `LagrangeWeb.Shell.Live.TranscriptPane.Host` (`addressee_of/1`, `answer/1`, `answered_here/1`, `configured/0`, `design_names/1`, `directives/3`, `encode/1`, `follow/3`, `held_assets/2`, `label/2`, `revisions/2`, `send_anyway/1`, `template/3`, `tracked/1`);
+  `LagrangeWeb.Shell.Pane` (`draw/2`, `label/1`, `missing/2`, `notice/1`, `render/1`);
+  `LagrangeWeb.Shell.Panes` (`artifact/2`, `ask/2`, `label/2`, `new!/1`, `notice/2`);
+  `LagrangeWeb.Shell.Plan` (`checklist/1`, `fold/2`, `new/0`, `plan_pin/1`, `read/1`, `readable_keys/0`);
+  `LagrangeWeb.Shell.ProjectArrangement` (`project_arrangement/1`);
+  `LagrangeWeb.Shell.Rail` (`rail/1`, `rail_collapse_trigger/1`, `rail_expand_trigger/1`, `rail_overlay_trigger/1`, `sessions_nav/1`);
+  `LagrangeWeb.Shell.Rail.Presenter` (`fork_source/2`, `new_session_draft/2`, `ordered_projects/1`, `ordered_sessions/1`, `project_label/2`, `session_label/1`, `untitled/0`);
+  `LagrangeWeb.Shell.ResizeHandle` (`resize_handle/1`);
+  `LagrangeWeb.Shell.Settings.Members` (`member_identity/1`, `members/1`, `removal_confirmation/2`, `remove_label/2`);
+  `LagrangeWeb.Shell.Settings.Notifications` (`notifications/1`);
+  `LagrangeWeb.Shell.SettingsCard` (`control_id/2`, `notification_control/2`, `partly_built_statement/2`, `resolve_controls/2`, `settings_card/1`, `settings_control/1`, `settings_row/1`, `settings_section/1`, `statement_for/1`, `unbuilt_control?/1`);
+  `LagrangeWeb.Shell.SettingsLayout` (`section_title/1`, `settings_layout/1`);
+  `LagrangeWeb.Shell.State` (`determinate/1`, `determinate/2`, `failure/1`, `state_compact/1`, `state_dot/1`, `state_indicator/1`, `states/0`, `surfaces/0`, `unavailable/1`, `view/2`, `words/1`);
+  `LagrangeWeb.Shell.Suggestions` (`label/1`, `suggestions/1`);
+  `LagrangeWeb.Shell.Tiers` (`at/2`, `checked_widths/0`, `min_width/1`, `region_column/0`);
+  `LagrangeWeb.Shell.Transcript.Presenter` (`changed_rows/1`, `ended?/1`, `ended?/2`, `fold/1`, `fold/2`, `fold/3`, `fold/4`, `fold/5`, `fold/6`, `fold/7`, `fold/8`, `fold_tail/2`, `folded/1`, `header/1`, `held/1`, `held_refolded/1`, `redrawn_turn/2`, `refolded_at/1`, `refolded_from/1`, `turn_count/1`, `turn_rows/1`, `turn_rows/2`, `waiting_lines/1`, `waiting_lines/2`);
+  `LagrangeWeb.Shell.Type` (`at/1`);
+  `LagrangeWeb.Shell.Vocabulary` (`label/2`, `phrase/1`);
+  `LagrangeWeb.Shell.Waiting` (`label/0`, `waiting/1`);
+  `LagrangeWeb.Shell.Wording` (`cause_sentence/1`, `display_path/1`, `display_path/2`, `humanise/1`, `narration?/1`, `narration_text/1`, `narration_tool/0`, `project_path/1`, `project_path/2`, `relative/2`, `run_sentence/2`, `run_sentence/3`, `subject/1`, `tool_command/2`, `tool_command/3`, `tool_file/2`, `tool_group_sentence/1`, `tool_sentence/2`, `tool_subject/2`, `unbranded/1`);
+  `LagrangeWeb.Shell.WorkspaceViews` (`workspace_views/1`);
+  the `[:lagrange, :web, :capability_tier, :changed]`, `[:lagrange, :web, :capability_tier, :established]` events.
+- `LagrangeWeb.Shell.Router`, `LagrangeWeb.Shell.Hooks` and `LagrangeWeb.Shell.Live.RunFeed`
+  are `LagrangeWeb.Router`, `LagrangeWeb.Hooks` and `LagrangeWeb.RunFeed` (`web-shell/FR-445`): `follow/2`, `follow/3`, `follow_topic/3`, `handle_feed/2`, `hooks/1`, `on_mount/4`, `session/1`, `unfollow/1`.
 - `LagrangeWeb.Shell.Canvas.AgentCursors` (`agent_cursors/1`) and `LagrangeWeb.Shell.Canvas.AgentPresence` are gone; they were Axonn's studio canvas cursors and live there as `AxonnWeb.Studio.AgentCursors` and `AxonnWeb.Studio.AgentPresence`. `mix lagrange.upgrade` names each call left in a product (`mix lagrange_web_kit.upgrade`). A transcript turn keeps its lane's tone, from the shell's six tones paired with `lanes` in order.
 
 - `lagrange_web_kit/*`: a module whose text moduledoc carries no `tier:` tag is

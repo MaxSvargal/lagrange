@@ -93,7 +93,7 @@ defmodule LagrangeWeb.RouterOptionsTest do
         import Plug.Conn
         import Phoenix.Controller
         import Phoenix.LiveView.Router
-        import LagrangeWeb.Shell.Router
+        import LagrangeWeb.Router
 
         shell_pipelines()
         lagrange_routes(except: [:billing])

@@ -5,7 +5,7 @@ defmodule LagrangeWeb.Live.NewVersionHook do
   `lagrange:new-version`, which the product's `app/new_version.js` shows as a
   notice, and never reloads the page itself.
   """
-  @moduledoc tier: :internal, facade: LagrangeWeb.Shell.Hooks
+  @moduledoc tier: :internal, facade: LagrangeWeb.Hooks
 
   import Phoenix.LiveView, only: [connected?: 1, push_event: 3, static_changed?: 1]
 

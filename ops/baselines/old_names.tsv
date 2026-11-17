@@ -43,7 +43,6 @@ packages/lagrange_kernel/UPGRADING.md	mcp__axonn__	persisted: stored profiles an
 packages/lagrange_model_access/lib/lagrange/model_access/tool_names.ex	mcp__axonn__	persisted: stored profiles and events name the old tool, read second until no product but Axonn stores an event under the old name
 packages/lagrange_model_access/test/lagrange/model_access/api/platform_server_name_test.exs	mcp__axonn__	persisted: stored profiles and events name the old tool, read second until no product but Axonn stores an event under the old name
 packages/lagrange_model_access/test/promoted/reach_models_over_api/api_loop_test.exs	mcp__axonn__	persisted: stored profiles and events name the old tool, read second until no product but Axonn stores an event under the old name
-packages/lagrange_web_kit/lib/lagrange_web/shell/wording.ex	mcp__axonn__	persisted: stored profiles and events name the old tool, read second until no product but Axonn stores an event under the old name
 packages/lagrange_gen/test/promoted/scaffold_generated_app_tests_on_the_kit/fixtures/old_app.json	x-axonn-|\baxonn:[a-z-]+	upgrade: a generated app from before the kit's event and header renames
 packages/lagrange_kernel/UPGRADING.md	x-axonn-|\baxonn:[a-z-]+	upgrade: the kit's renamed events and headers
 packages/lagrange_kernel/lib/lagrange/platform_drain.ex	axonn:drain	window: an old node mid-restart broadcasts the old drain topic	take-the-product-name-out-of-the-packages	2026-12-31
