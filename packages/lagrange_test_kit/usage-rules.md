@@ -24,6 +24,8 @@
   read it through `LagrangeApp.Port.impl/2`, and fake it with `stub_port/2`
   (a module) or `expect_port/3` (a function and a call count, checked when
   the test ends).
+- An expensive fixture is built once per module: `Fixtures.once(:name, build: fun,
+  teardown: fun)` in `setup_all`; tests read it and never write to it.
 - Rows: `seed!(Resource, attrs)` writes a row through `Ash.Seed` with a sample
   for every required attribute; walk an action only when it is under test.
 - Tenant isolation: one test calls `assert_isolated(domains)`, which proves
