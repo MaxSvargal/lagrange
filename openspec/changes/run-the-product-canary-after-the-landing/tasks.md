@@ -12,7 +12,7 @@
   Fault-injection: the run builds the checkout's working tree and not the named sha, and then it builds the blocking product too.
   Caught-by: `ops/test/canary_landed_test.exs`, "the landed commit is built where it landed".
 
-- [ ] 2.2 Write `deployment/FR-419/S4` first, then add the never-built list (`axonn`) to `Ops.Canary` and apply it under `--host` before `fetch/3`. Done when S4 is green over a recording `git`.
+- [x] 2.2 Write `deployment/FR-419/S4` first, then add the never-built list (`axonn`) to `Ops.Canary` and apply it under `--host` before `fetch/3`. Done when S4 is green over a recording `git`.
   Fault-injection: the skip runs after `fetch/3`, and then the list is read from the canary file.
   Caught-by: `ops/test/canary_landed_test.exs`, "axonn is skipped by name before any fetch".
 

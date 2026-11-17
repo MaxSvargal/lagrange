@@ -29,6 +29,7 @@ defmodule Ops.Canary do
   @skills_config ~r/\busage_rules:/
   @unset ~w(MIX_ENV MIX_TARGET MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_EXS MIX_LOCKFILE LAGRANGE_PREPUSH)
   @tail 30
+  @never_built_on_host [:axonn]
   @gate_failure ~r/precommit: \d+ failed, \d+ skipped: ([^\n]+)/
   @identity ~w(-c user.name=canary -c user.email=canary@localhost -c commit.gpgsign=false -c core.hooksPath=/dev/null)
 
@@ -150,11 +151,11 @@ defmodule Ops.Canary do
   in a detached worktree of that commit under `tmp/landed/`, with the clones kept in `tmp/canary`
   (`testing/FR-295`). Prints each product's line and returns `{outcome, failed}`, the
   outcome as `report_products/2` gives it and `failed` the `PRODUCT:STEP` of each product that
-  did not pass; it never raises for a failing product and never builds a blocking one.
+  failed (a product that could not be fetched is in the outcome and the lines, not in `failed`); with `host: true` the products no host builds are skipped by name before any fetch; it never raises for a failing product and never builds a blocking one.
   """
-  @spec landed(Path.t(), String.t()) ::
+  @spec landed(Path.t(), String.t(), keyword()) ::
           {:ok | {:warned, String.t()} | {:skipped, String.t()}, [String.t()]}
-  def landed(root, sha) do
+  def landed(root, sha, opts \\ []) do
     tree = Path.join([root, "tmp/landed", sha])
     File.rm_rf!(tree)
     File.mkdir_p!(Path.dirname(tree))
@@ -163,13 +164,14 @@ defmodule Ops.Canary do
     with :ok <- git(["worktree", "add", "--detach", "--force", tree, sha], root) do
       try do
         products = tree |> products() |> Map.reject(fn {_name, source} -> source[:blocking] end)
+        products = if opts[:host], do: without_never_built(products), else: products
         results = run(products, tree, Path.join(root, "tmp/canary"))
         print(results)
 
         {landed_outcome(results),
          for(
            r <- results,
-           r.status != :ok,
+           r.status == :fail,
            do: "#{r.product}:#{r.step |> String.split(":") |> hd()}"
          )}
       after
@@ -178,6 +180,17 @@ defmodule Ops.Canary do
     else
       {:error, output} -> {{:skipped, "checkout #{sha}: " <> tail(output)}, ["lagrange:checkout"]}
     end
+  end
+
+  # The products no host builds, named here and nowhere else: a key in the canary file cannot
+  # re-enable one (`deployment/FR-419`).
+  defp without_never_built(products) do
+    {never, rest} = Map.split(products, @never_built_on_host)
+
+    for {name, _source} <- Enum.sort(never),
+        do: Mix.shell().info("canary: #{name}: skipped on the host")
+
+    rest
   end
 
   defp landed_outcome(results) do

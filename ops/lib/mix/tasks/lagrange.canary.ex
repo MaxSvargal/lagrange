@@ -11,6 +11,7 @@ defmodule Mix.Tasks.Lagrange.Canary do
       mix lagrange.canary --json
       mix lagrange.canary --landed SHA --host
 
+  `--landed SHA --host` skips the products no host builds by name before any fetch.
   `--landed SHA` builds the non-blocking products at that landed commit, in a detached worktree
   of it, prints each line and ends with `canary-failed: PRODUCT:STEP,...`; a failing product
   does not raise. The blocking products are built by the push gate and not here.
@@ -25,11 +26,11 @@ defmodule Mix.Tasks.Lagrange.Canary do
 
     root = Ops.Gates.root()
 
-    if sha = opts[:landed], do: landed(root, sha), else: build(root, opts)
+    if sha = opts[:landed], do: landed(root, sha, opts), else: build(root, opts)
   end
 
-  defp landed(root, sha) do
-    {_outcome, failed} = Ops.Canary.landed(root, sha)
+  defp landed(root, sha, opts) do
+    {_outcome, failed} = Ops.Canary.landed(root, sha, host: opts[:host] || false)
     Mix.shell().info("canary-failed: " <> Enum.join(failed, ","))
   end
 
