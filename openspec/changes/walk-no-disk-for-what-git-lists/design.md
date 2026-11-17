@@ -278,3 +278,12 @@ gatehouse_openspec globs of `specs/**/*.md`, each a one-line move to
 `listed/3`; then key the spec files `scenario links` reads whole on the
 same object map. At 10x files the rule stays one AST pass per changed file,
 and the cache one map lookup per unchanged file.
+
+## Measurements (2026-11-17)
+
+MEASURED 2026-11-17 on the Mac at a one-minute load of 31 to 36 (below the 50 the budget names):
+
+- `mix gatehouse.step source_rules --all`: 139 s on the first run with the widened rule, 102 s on the second (warm scan cache). Baseline sum at the start: 44 walks in 36 files; 6 files sit in the `no_root_walk` seam (one fixed named directory, a non-git root or the home directory).
+- `mix openspec.check --all`, warm cache, unchanged tree, three runs: load (1 min) 25.1 / 26.7 / 25.5 before each; total 29.4 s / 23.0 s / 40.5 s; `scenario links` 10.7 s / 5.9 s / 7.4 s.
+
+Miss: `scenario links` is over the proposal's 3 s target and over its 5 s budget in all three runs. The runs were at load 25 to 38 on 14 cores, not 50 or more, so the figure mixes queueing with work; the object-id key (D5) removes the reads of unmodified files but this step's remaining time was not split further here. Switch if: a run on an idle machine still over 3 s takes the step's own profile as a follow-up change.

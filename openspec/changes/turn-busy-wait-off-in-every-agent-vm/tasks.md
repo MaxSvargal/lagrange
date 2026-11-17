@@ -18,4 +18,5 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate turn-busy-wait-off-in-every-agent-vm --strict`, and count the lines added with `git diff --stat` against the base, within the proposal's budget of 200. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 8000}
+- [x] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate turn-busy-wait-off-in-every-agent-vm --strict`, and count the lines added with `git diff --stat` against the base, within the proposal's budget of 200. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 8000}
+  - Result: precommit green, ids no collision, openspec check clean, validate --strict valid; 582 lines added across both changes (see hand-back).

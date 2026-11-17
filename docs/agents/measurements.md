@@ -191,3 +191,7 @@ MEASURED 2026-11-17 on the developer Mac under `mise exec --` (load average 14 t
 ## From the openspec check budget (`check-the-openspec-tree-in-thirty-seconds`, `gates/FR-028`)
 
 MEASURED 2026-11-17 on the developer Mac (14 CPUs), `time mix openspec.check --all` on the lane tree cut from `223de52c0`: base 110.6 s at load 54 to 72; after the change, at most 2 steps side by side, 18.1 s at load 31 to 30 with no `budget:` line, 38.1 s at load 67 and 64.9 s (run 35.4 s) at load 65 to 102, where scenario links and spec refs pass their 5 s budget. With the file lists from git, 82.9 s (run 34.0 s, scenario links 11.6 s) at load 91 to 79. Record: `check-the-openspec-tree-in-thirty-seconds` design.md, Evidence.
+
+## From the walk and read budget (`walk-no-disk-for-what-git-lists`, `verification/FR-903`, `verification/FR-1308`)
+
+MEASURED 2026-11-17 on the developer Mac, one-minute load 25 to 36: `mix openspec.check --all` warm and unchanged, `scenario links` 10.7 s, 5.9 s, 7.4 s (totals 29.4 s, 23.0 s, 40.5 s), over the 3 s target; `mix gatehouse.step source_rules --all` 139 s then 102 s; `no_root_walk` baseline sum 44.

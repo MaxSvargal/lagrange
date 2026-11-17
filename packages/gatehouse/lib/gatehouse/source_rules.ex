@@ -222,23 +222,25 @@ defmodule Gatehouse.SourceRules do
     {if(base == [], do: ".", else: Path.join(base)), Path.join(rest)}
   end
 
-  defp list_dir(dir), do: for(rel <- list_files(dir), do: {rel, dotted?(rel)})
+  defp list_dir(dir), do: for(rel <- list_files(dir) |> elem(0), do: {rel, dotted?(rel)})
 
+  # `{files, objects}`: the object id of each tracked file git does not report
+  # modified, by path, for `Gatehouse.SourceCache.fetch/4` (`verification/FR-1308`).
   defp list_files(dir) do
     cond do
       not File.dir?(dir) ->
-        []
+        {[], %{}}
 
       git_dir?(dir) ->
         with {staged, 0} <- git(dir, ~w(ls-files -z --stage --cached)),
              {changed, 0} <- git(dir, ~w(ls-files -z --modified --others --exclude-standard)) do
           git_files(dir, staged, changed)
         else
-          _failed -> find(dir)
+          _failed -> {find(dir), %{}}
         end
 
       true ->
-        find(dir)
+        {find(dir), %{}}
     end
   end
 
@@ -251,16 +253,24 @@ defmodule Gatehouse.SourceRules do
 
     # `<mode> <object> <stage>\t<path>`, an entry of `ls-files --stage`.
     entries =
-      for <<mode::binary-size(6), _::binary>> = entry <- String.split(staged, <<0>>, trim: true),
-          [_meta, path] <- [String.split(entry, "\t", parts: 2)],
+      for entry <- String.split(staged, <<0>>, trim: true),
+          [meta, path] <- [String.split(entry, "\t", parts: 2)],
+          [mode, object, stage] <- [String.split(meta, " ")],
           path not in changed,
-          do: {mode, path}
+          do: {mode, object, stage, path}
 
-    regular = for {mode, path} <- entries, mode in ["100644", "100755"], do: path
-    linked = for {"120000", path} <- entries, do: path
+    regular = for {mode, _, _, path} <- entries, mode in ["100644", "100755"], do: path
+
+    objects =
+      for {mode, object, "0", path} <- entries,
+          mode in ["100644", "100755"],
+          into: %{},
+          do: {path, object}
+
+    linked = for {"120000", _, _, path} <- entries, do: path
     checked = Enum.filter(linked ++ MapSet.to_list(changed), &File.regular?(Path.join(dir, &1)))
 
-    Enum.sort(Enum.uniq(regular ++ checked))
+    {Enum.sort(Enum.uniq(regular ++ checked)), objects}
   end
 
   defp find(dir) do
@@ -287,7 +297,12 @@ defmodule Gatehouse.SourceRules do
   def listed(root, globs, opts \\ []) do
     regex = Gatehouse.Glob.to_regex(globs)
 
-    Gatehouse.SourceCache.once({:listed, root}, fn {:listed, root} -> list_files(root) end)
+    {files, objects} =
+      Gatehouse.SourceCache.once({:listed, root}, fn {:listed, root} -> list_files(root) end)
+
+    Gatehouse.SourceCache.once({:objects, root}, fn _ -> objects end)
+
+    files
     |> Enum.filter(&Regex.match?(regex, &1))
     |> Enum.reject(&(!opts[:excluded] && excluded?(&1)))
     |> Enum.uniq()

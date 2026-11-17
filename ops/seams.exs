@@ -367,6 +367,12 @@
       "proves `hold_global_config/0` undoes writes to the global env, so it has to write there"
   },
   "process_internals" => %{
+    "packages/gatehouse/test/gatehouse/ignored_tree_walks_test.exs" =>
+      "traces the node's file server to count the listings a rule makes, which no event shows",
+    "packages/gatehouse/test/gatehouse/source_cache_object_id_test.exs" =>
+      "traces the node's file server to count the reads a scan makes, which no event shows",
+    "packages/gatehouse_openspec/test/gatehouse/open_spec/spec_refs_ignored_tree_test.exs" =>
+      "traces the node's file server to count the listings a check makes, which no event shows",
     "packages/gatehouse/test/gatehouse/graph/references_walk_test.exs" =>
       "counts the parses of a walk, a pure call that emits nothing",
     "packages/gatehouse/test/gatehouse/package_surface_cache_test.exs" =>
@@ -385,6 +391,18 @@
       "walks the graph's configured lib tree and its callers' directories",
     "packages/gatehouse/lib/gatehouse/tests/closure.ex" =>
       "walks a fixture root that is no git checkout, where nothing lists it",
+    "packages/gatehouse/lib/gatehouse/worktree_removal.ex" =>
+      "walks a worktree directory that is no git checkout of the repository it is removed from",
+    "packages/gatehouse_openspec/lib/gatehouse/open_spec/archive_index.ex" =>
+      "walks the specs directory of one change",
+    "packages/gatehouse_openspec/lib/gatehouse/open_spec/skills_install.ex" =>
+      "walks the plugin's shipped skills directory, outside any checkout",
+    "packages/gatehouse_openspec/lib/gatehouse/open_spec/skills_install/store.ex" =>
+      "prunes a skills store directory in the home directory, outside any checkout",
+    "packages/gatehouse_openspec/lib/gatehouse/open_spec/spec_bytes.ex" =>
+      "walks the specs directory of one change",
+    "packages/gatehouse_openspec/lib/gatehouse/open_spec/spec_refs.ex" =>
+      "walks the specs directory of one change",
     "packages/gatehouse_openspec/lib/gatehouse/open_spec/archive_binaries.ex" =>
       "walks one archived change's directory"
   },
