@@ -171,3 +171,23 @@ refused. A waiter on the remote ticket SHALL see the settled exit.
 - **GIVEN** a remote queued run expected to finish there in 900 s and 1500 s on the local seat
 - **WHEN** the pull pass runs
 - **THEN** it claims nothing
+
+### Requirement: `testing/FR-1353` - a heavy run never waits its turn on the wrong toolchain
+
+`mix gatehouse.heavy enqueue`, and a bare `mix gatehouse.heavy -- COMMAND`,
+SHALL run the toolchain check of the gate preflight (`testing/FR-1236`), each
+pin of the `mise.toml` of the run's root against what the enqueuer resolves,
+before it takes a ticket. A gap SHALL refuse the enqueue with exit 75, a line
+per gap naming the fix `mise exec --`, and no ticket. The runner SHALL start
+an admitted run under `mise exec --` where `mise` is on its PATH, so the run
+gets the pins of its directory whatever PATH the enqueuer had.
+
+#### Scenario: an enqueuer on other pins is refused at once {#testing/FR-1353/S1}
+- **GIVEN** a `mise.toml` pinning an elixir the enqueuer does not run
+- **WHEN** it enqueues a run
+- **THEN** the enqueue exits 75 naming both versions and the fix `mise exec --`, and the queue holds no ticket
+
+#### Scenario: a queued run starts under mise exec {#testing/FR-1353/S2}
+- **GIVEN** `mise` on the runner's PATH
+- **WHEN** a queued run is admitted
+- **THEN** its command runs through `mise exec --` and its exit is the run's

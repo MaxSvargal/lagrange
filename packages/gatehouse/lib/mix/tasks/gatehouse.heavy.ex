@@ -21,7 +21,9 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
   exits with the run's status after its log's last 40 lines: 75 for a lost
   run, 130 for a superseded one, 124 at the deadline. `cancel` ends a queued
   run with exit 130 and the note in its log, and refuses, exit 2, a run that
-  is not queued (`deployment/FR-393`). `boot` is a host's start
+  is not queued (`deployment/FR-393`). An enqueuer on other pins than
+  `mise.toml` is refused with exit 75 and takes no ticket, and a run starts
+  under `mise exec --` where `mise` is on the PATH (`testing/FR-1353`). `boot` is a host's start
   pass. A bare command is `enqueue` then `wait`; inside a heavy run it runs.
 
   `seat` prints this seat's report (`testing/FR-1346`) and takes nothing;
@@ -54,7 +56,7 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
 
     case Queue.enqueue(command, ticket) do
       {:ok, id} -> IO.puts(id)
-      {:error, message} -> Mix.raise("mix gatehouse.heavy: #{message}")
+      refused -> finish(refused)
     end
   end
 
@@ -133,8 +135,8 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
           IO.puts(:stderr, "heavy run #{id}: queued")
           finish(Queue.wait(id, follow: true))
 
-        {:error, message} ->
-          Mix.raise("mix gatehouse.heavy: #{message}")
+        refused ->
+          finish(refused)
       end
     end
   end
@@ -158,6 +160,12 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
 
   defp finish({:ok, 0}), do: :ok
   defp finish({:ok, status}), do: exit({:shutdown, status})
+  # A refusal over the environment exits 75, as the gate's preflight does (`testing/FR-1353`).
+  defp finish({:error, {:environment, text}}) do
+    IO.puts(:stderr, text)
+    exit({:shutdown, 75})
+  end
+
   defp finish({:error, message}), do: Mix.raise("mix gatehouse.heavy: #{message}")
 
   defp split(args) do

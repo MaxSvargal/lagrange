@@ -47,30 +47,55 @@ defmodule Gatehouse.HeavyRun.Queue do
   the seat it was pulled from, which keeps it here (`testing/FR-1350`);
   `branch:` and `sha:` the commit, superseding the queued runs of an ancestor
   sha of that branch but `main`, read in the repository `repo:` (or the cwd).
+  An enqueuer whose toolchain differs from the pins of `root:`'s `mise.toml`
+  is refused as `{:environment, text}` before a ticket is taken
+  (`testing/FR-1353`).
   """
-  @spec enqueue([String.t()], keyword()) :: {:ok, String.t()} | {:error, String.t()}
+  @spec enqueue([String.t()], keyword()) ::
+          {:ok, String.t()} | {:error, String.t() | {:environment, String.t()}}
   def enqueue(command, opts \\ [])
 
   def enqueue([executable | _] = command, opts) do
     queue = dir()
 
-    case System.find_executable(executable) do
-      nil ->
-        {:error, "no executable named #{executable}"}
-
-      path ->
-        Tickets.locked(queue, fn ->
-          if opts[:after] && !Tickets.read(queue, opts[:after]) do
-            {:error, "no run with id #{opts[:after]}"}
-          else
-            supersede(queue, opts[:branch], opts[:sha], opts[:repo] || File.cwd!())
-            {:ok, record(queue, command, path, opts)}
-          end
-        end)
+    with {:path, path} when is_binary(path) <- {:path, System.find_executable(executable)},
+         :ok <- toolchain(opts[:root] || opts[:cwd] || File.cwd!()) do
+      Tickets.locked(queue, fn ->
+        if opts[:after] && !Tickets.read(queue, opts[:after]) do
+          {:error, "no run with id #{opts[:after]}"}
+        else
+          supersede(queue, opts[:branch], opts[:sha], opts[:repo] || File.cwd!())
+          {:ok, record(queue, command, path, opts)}
+        end
+      end)
+    else
+      {:path, nil} -> {:error, "no executable named #{executable}"}
+      {:error, _} = refused -> refused
     end
   end
 
   def enqueue([], _opts), do: {:error, "no command to run"}
+
+  # The toolchain preflight the run's gate would make, here before a ticket
+  # is taken (`testing/FR-1353`): an enqueuer on other pins than `mise.toml`
+  # learns it now, not after its wait.
+  defp toolchain(root) do
+    case Gatehouse.Preflight.Mise.check(root) do
+      {:gaps, gaps} ->
+        lines =
+          Enum.map(gaps, fn {input, _fix} -> "  #{input} - fix: enqueue under mise exec --" end)
+
+        {:error,
+         {:environment,
+          Enum.join(
+            ["environment: the toolchain is not the one mise.toml pins, no ticket taken" | lines],
+            "\n"
+          )}}
+
+      _ ->
+        :ok
+    end
+  end
 
   # Under the queue lock: each queued run of `branch` at an ancestor of `sha` ends `superseded`, its log
   # naming the newer sha; its runner finds the ticket no longer queued and leaves.

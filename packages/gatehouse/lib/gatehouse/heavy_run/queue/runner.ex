@@ -3,8 +3,9 @@ defmodule Gatehouse.HeavyRun.Queue.Runner do
   The process behind a queued heavy run (`testing/FR-1239`, `testing/FR-1240`):
   `launch/2` starts it apart from the caller, a user unit in `heavy.slice`
   where systemd runs one and a detached process elsewhere (design D3), and
-  `execute/2` runs the admitted command with its timeout counted from then,
-  stopping it with TERM and, 10 seconds on, KILL.
+  `execute/2` runs the admitted command, under `mise exec --` where `mise` is
+  on the PATH, with its timeout counted from then, stopping it with TERM and,
+  10 seconds on, KILL.
   """
   @moduledoc tier: :internal
 
@@ -98,9 +99,10 @@ defmodule Gatehouse.HeavyRun.Queue.Runner do
   @spec execute(map(), String.t()) :: {integer(), map()}
   def execute(ticket, token) do
     [_ | args] = ticket["command"]
+    {path, args} = toolchain(ticket["path"], args)
 
     port =
-      Port.open({:spawn_executable, ticket["path"]}, [
+      Port.open({:spawn_executable, path}, [
         :binary,
         :exit_status,
         :stderr_to_stdout,
@@ -111,6 +113,16 @@ defmodule Gatehouse.HeavyRun.Queue.Runner do
 
     deadline = ticket["timeout_ms"] && now_ms() + ticket["timeout_ms"]
     collect(port, deadline)
+  end
+
+  # Under `mise exec --` where `mise` is on the PATH, so the run gets the
+  # pins of the `mise.toml` of its directory whatever PATH the enqueuer had
+  # (`testing/FR-1353`); the executable stays the one the enqueue resolved.
+  defp toolchain(path, args) do
+    case System.find_executable("mise") do
+      nil -> {path, args}
+      mise -> {mise, ["exec", "--", path | args]}
+    end
   end
 
   defp collect(port, deadline) do

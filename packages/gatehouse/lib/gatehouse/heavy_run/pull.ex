@@ -156,6 +156,9 @@ defmodule Gatehouse.HeavyRun.Pull do
       {:ok, id} ->
         follow(Queue.dir(), id, seat, by, ticket["id"], System.monotonic_time(:millisecond))
 
+      {:error, {:environment, text}} ->
+        {75, "heavy pull: #{text}\n"}
+
       {:error, reason} ->
         {1, "heavy pull: #{reason}\n"}
     end
