@@ -36,7 +36,9 @@ defmodule Gatehouse.Gates do
   a lane running or waiting (`testing/FR-1313`); `cheap:` the names of the
   cheap stage, whose first failed step lets the started cheap steps finish,
   stops every other running step and starts none, each of them `:blocked`
-  with `kind: :cheap_red` (`testing/FR-1308`).
+  with `kind: :cheap_red` (`testing/FR-1308`); `budget_s:` the seconds the
+  whole run may take, past which it prints a `budget:` line naming `gate:`
+  (`gates/FR-027`), as a step does past its own `budget_s`.
 
   A step's run function gives its outcome: `{:error, message}` or a raise is
   `:failed`, `{:warned, detail}` found a problem and does not block,
@@ -58,12 +60,30 @@ defmodule Gatehouse.Gates do
       red: nil
     }
 
+    started = System.monotonic_time(:millisecond)
+
     try do
       done = schedule(steps, %{}, %{}, ctx)
+      over_budget(Keyword.get(opts, :gate, "gate"), opts[:budget_s], started)
       Enum.map(steps, &Map.fetch!(done, &1.name))
     after
       Yield.stop(ctx.yield)
     end
+  end
+
+  defp over_budget(_name, nil, _started), do: :ok
+
+  defp over_budget(name, budget, started) do
+    seconds = (System.monotonic_time(:millisecond) - started) / 1000
+
+    if seconds > budget,
+      do:
+        Mix.shell().info([
+          :yellow,
+          "budget: #{name} took #{:erlang.float_to_binary(seconds, decimals: 1)} s, " <>
+            "over its #{budget} s budget",
+          :reset
+        ])
   end
 
   @doc false
@@ -330,6 +350,7 @@ defmodule Gatehouse.Gates do
       do: Mix.shell().error("environment: build race in #{step.name}: #{path}; ran it once more")
 
     seconds = (System.monotonic_time(:millisecond) - started) / 1000
+    if step.budget_s, do: over_budget(step.name, step.budget_s, started)
     kind = if status == :failed and message, do: ctx.classify.(message)
     status = if kind, do: :environment, else: status
     if status in [:failed, :environment] and message, do: Mix.shell().error(message)

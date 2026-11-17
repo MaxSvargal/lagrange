@@ -7,7 +7,10 @@
 
 ## 2. Step budgets
 
-- [ ] 2.1 Write `gates/FR-027/S1` to `S3` first in `packages/gatehouse/test/gatehouse/gates_budget_test.exs` with stub steps of set durations; S1 is red on the base, which has no `budget_s`. Then add `budget_s` to `Gatehouse.Step` and `Gatehouse.Gates.run/2` and print the lines of design D5. Verify S1 to S3 and `gates_test.exs` and `gates_outcome_test.exs`. Oracle: a budget check that flips the step to `:warned` fails S1; one that sums step seconds instead of the run's span fails S3 for steps side by side. {tokens: 50000}
+- [x] 2.1 Write `gates/FR-027/S1` to `S3` first in `packages/gatehouse/test/gatehouse/gates_budget_test.exs` with stub steps of set durations; S1 is red on the base, which has no `budget_s`. Then add `budget_s` to `Gatehouse.Step` and `Gatehouse.Gates.run/2` and print the lines of design D5. Verify S1 to S3 and `gates_test.exs` and `gates_outcome_test.exs`. Oracle: a budget check that flips the step to `:warned` fails S1; one that sums step seconds instead of the run's span fails S3 for steps side by side. {tokens: 50000}
+  - Verified: `gates_budget_test.exs` S1 to S3 pass, with `gates_test.exs` and `gates_outcome_test.exs` (33 tests).
+  - Fault-injection: the budget comparison made always true, so every budgeted step and run prints a `budget:` line.
+  - Caught-by: `gates/FR-027/S2` "a step within its budget, or with none, is silent" in `gates_budget_test.exs` (1 of 3 fails).
 
 ## 3. openspec.check within its budget
 
