@@ -50,12 +50,14 @@ defmodule Lagrange.Passkeys.ChallengesTest do
 
       @tag subject: "Lagrange.Passkeys.Challenges/issued-holds-32-random-bytes/#{realm}"
       test "an issued challenge holds 32 random bytes and expires in five minutes" do
+        asked = System.system_time(:second)
         {:ok, a} = Challenges.issue(@resource, :sign_in)
+        issued = System.system_time(:second)
         {:ok, b} = Challenges.issue(@resource, :sign_in)
 
         assert byte_size(a.challenge) == 32
         assert a.challenge != b.challenge
-        assert_in_delta DateTime.diff(a.expires_at, DateTime.utc_now()), 300, 5
+        assert DateTime.to_unix(a.expires_at) in (asked + 300)..(issued + 300)
       end
 
       @tag subject: "Lagrange.Passkeys.Challenges/expired-never-spent-expunged/#{realm}"

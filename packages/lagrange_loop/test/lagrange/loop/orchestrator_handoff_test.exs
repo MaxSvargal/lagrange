@@ -146,7 +146,9 @@ defmodule Lagrange.Loop.OrchestratorHandoffTest do
       end)
 
     LagrangeTestKit.Env.with_env(%{"LAGRANGE_SESSION_ID" => "fresh"})
+    briefed = System.system_time(:second)
     fresh = as("ann", fn -> loop!(root, ["brief", "--orchestrator"]) end)
+    read = System.system_time(:second)
 
     assert hash_line(fresh) == hash_line(handoff)
 
@@ -155,7 +157,7 @@ defmodule Lagrange.Loop.OrchestratorHandoffTest do
     assert {:ok, at, _} =
              DateTime.from_iso8601(String.trim(File.read!(client_file(root, "fresh"))))
 
-    assert DateTime.diff(DateTime.utc_now(), at) < 60
+    assert DateTime.to_unix(at) in briefed..read
     assert ClientHandoff.started_at(root, "fresh") == at
 
     assert %{"on_compaction" => true, "context_tokens" => 250_000, "landings" => 5} =
