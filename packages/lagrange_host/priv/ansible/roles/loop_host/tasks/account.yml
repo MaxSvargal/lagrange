@@ -121,6 +121,10 @@
   ansible.builtin.include_tasks: green_full.yml
   when: lagrange_acct_prepush_rows | length > 0
 
+- name: The landing canary of every repository marked canary
+  ansible.builtin.include_tasks: canary.yml
+  when: lagrange_acct_prepush_rows | length > 0
+
 - name: Each lane-gate repository's seat clones and the entry's settings (`deployment/FR-370`)
   ansible.builtin.include_tasks: lane_gate.yml
   loop: "{{ lagrange_loop_lane_gate_rows }}"

@@ -308,3 +308,4 @@ packages/lagrange_host/test/lagrange_status_test.exs	AXONN_ROOT	test fixture: th
 packages/lagrange_test_kit/test/lagrange_test_kit/untested_actions_test.exs	no-axonn-paths	the subject slugs the title of `verification/FR-1075/S1`, which says the task needs no axonn path
 ops/lib/canary.ex	(?i)axonn	the product no host builds: the host canary skips it by name before any fetch (deployment/FR-419)
 ops/test/canary_landed_test.exs	(?i)axonn	test fixture: the product the host canary never builds (deployment/FR-419)
+packages/lagrange_host/test/loop_host_canary_test.exs	(?i)axonn	test subject: the product no host row names and the host canary never builds (deployment/FR-419/S4)
