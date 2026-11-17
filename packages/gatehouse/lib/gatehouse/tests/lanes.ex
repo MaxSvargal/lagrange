@@ -500,7 +500,9 @@ defmodule Gatehouse.Tests.Lanes do
     end
 
     # testing/FR-1073: once a lane fails, a lane not yet started stays so.
-    stop = :atomics.new(1, [])
+    # testing/FR-1328: the lanes that may still wait for a slot, so the stop withdraws them.
+    stop = Keyword.get_lazy(opts, :stop, fn -> :atomics.new(1, []) end)
+    {:ok, waiters} = Agent.start_link(fn -> [] end)
     keep_going? = Keyword.get(opts, :keep_going, System.get_env("GATEHOUSE_KEEP_GOING") == "1")
     reruns = Keyword.get_lazy(opts, :alone_reruns, &alone_reruns/0)
     partitions = partition_pool(lanes)
@@ -537,15 +539,11 @@ defmodule Gatehouse.Tests.Lanes do
 
         task =
           Task.async(fn ->
-            take_after(before, slots, lane_cost)
+            slot = await_slot(before, slots, lane_cost, stop)
+            command = with {:slot, cases} <- slot, do: resize(command, cases, planned)
 
-            command =
-              receive do
-                {:slot, cases} -> resize(command, cases, planned)
-              end
-
-            if :atomics.get(stop, 1) != 0 do
-              send(slots, {:give, self()})
+            if slot == :stopped or :atomics.get(stop, 1) != 0 do
+              if slot != :stopped, do: send(slots, {:give, self()})
               :not_started
             else
               {env, partition} = take_partition(partitions, index, app_dir, env)
@@ -569,7 +567,11 @@ defmodule Gatehouse.Tests.Lanes do
 
               # Before the slot goes back, so the lane it admits sees it.
               if status != 0 do
-                if not keep_going?, do: :atomics.compare_exchange(stop, 1, 0, index + 1)
+                if not keep_going? do
+                  :atomics.compare_exchange(stop, 1, 0, index + 1)
+                  withdraw_waiters(waiters, slots)
+                end
+
                 send(peaks, {:failed_at, name, System.monotonic_time()})
               end
 
@@ -595,8 +597,12 @@ defmodule Gatehouse.Tests.Lanes do
           send(slots, {:take, task.pid, cost, :sized, scenarios})
         end
 
+        Agent.update(waiters, &[task.pid | &1])
         {{name, log, task}, Map.put(tasks, index, task.pid)}
       end)
+
+    # Every take is in the pool's mailbox now, so this withdraws the ones a stop beat.
+    if not keep_going? and :atomics.get(stop, 1) != 0, do: withdraw_waiters(waiters, slots)
 
     statuses =
       runs
@@ -631,6 +637,7 @@ defmodule Gatehouse.Tests.Lanes do
       end)
 
     Agent.stop(partitions)
+    Agent.stop(waiters)
     Enum.each(runs, fn {name, log, _task} -> report_side_by_side(name, log, statuses[name]) end)
     check_predictions(root)
 
@@ -719,7 +726,11 @@ defmodule Gatehouse.Tests.Lanes do
         rest
         |> run(
           selection,
-          Keyword.merge(opts, compile: false, alone_reruns: reruns, metered: false)
+          Keyword.merge(Keyword.delete(opts, :stop),
+            compile: false,
+            alone_reruns: reruns,
+            metered: false
+          )
         )
         |> under_load(under_load, reruns)
 
@@ -832,16 +843,43 @@ defmodule Gatehouse.Tests.Lanes do
 
   # A lane that shares its directory, partition and arguments with an
   # earlier one asks for its slot once that one has finished.
-  defp take_after(nil, _slots, _cost), do: :ok
+  # testing/FR-1328: a lane that waits for its slot is withdrawn from the pool
+  # the moment the run stops, and one that finds the stop set asks for none.
+  # `{:slot, cases}` once admitted, `:stopped` when it will not run.
+  @doc false
+  def await_slot(before, slots, cost, stop) do
+    with :ok <- take_after(before, slots, cost, stop) do
+      receive do
+        {:slot, cases} -> {:slot, cases}
+        {:lane_stop, :withdrawn} -> :stopped
+      end
+    end
+  end
 
-  defp take_after(before, slots, cost) do
+  # Every lane of the run, so the pool drops the ones that wait (the pool is
+  # shared; these pids are this run's own).
+  defp withdraw_waiters(waiters, slots) do
+    for pid <- Agent.get(waiters, & &1), do: send(slots, {:withdraw, pid, :lane_stop})
+    :ok
+  end
+
+  defp take_after(nil, _slots, _cost, _stop), do: :ok
+
+  defp take_after(before, slots, cost, stop) do
     ref = Process.monitor(before)
 
     receive do
       {:DOWN, ^ref, :process, _pid, _reason} -> :ok
     end
 
-    send(slots, {:take, self(), cost, :sized})
+    if :atomics.get(stop, 1) != 0 do
+      :stopped
+    else
+      send(slots, {:take, self(), cost, :sized})
+      # A stop between the check and the take: the pool handles them in order.
+      if :atomics.get(stop, 1) != 0, do: send(slots, {:withdraw, self(), :lane_stop})
+      :ok
+    end
   end
 
   # testing/FR-1305: a lane's peak resident bytes, its OS process's `VmHWM`,
