@@ -3,7 +3,9 @@
 - [x] 1.1 Write `testing/FR-1327/S1` to `S4` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/warm_worktree_test.exs`; red while no check exists. Then add `Gatehouse.OpenSpec.Warm.check/1` and `mix gatehouse.worktree.check` by design D1. Verify the file's tests. Fault-injection plan: treat a link as fine when the link itself exists, not its target; S2 passes a dangling link. Oracle: the NIF load error of 2026-11-17, which named no dependency. Measured: `Warm.check/1` takes 80 to 112 ms on this tree (`docs/agents/measurements.md`), under the 1 s that makes it the first cheap prepush step. `scr/001` records that the spec text as written read this warm tree as broken, and the check implements its proposed narrowing.
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/warm.ex -- a link counted as fine when the link itself exists, not its target
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/warm_worktree_test.exs -- "a dangling priv link names the dependency and the fix"
-- [ ] 1.2 Write `testing/FR-1327/S5` first in `ops/test/starter_warm_check_test.exs`; red while `Ops.Starter.check/2` generates first. Then call the check first by design D5. Verify the file's tests. Fault-injection plan: call the check after `generate/2`; S5 finds `tmp/starter` written.
+- [x] 1.2 Write `testing/FR-1327/S5` first in `ops/test/starter_warm_check_test.exs`; red while `Ops.Starter.check/2` generates first. Then call the check first by design D5. Verify the file's tests. Fault-injection plan: call the check after `generate/2`; S5 finds `tmp/starter` written.
+  Fault-injection: ops/lib/starter.ex -- the check called after `generate/2`
+  Caught-by: ops/test/starter_warm_check_test.exs -- "a dangling dependency link raises with the check's findings and generates nothing"
 
 ## 2. The warm command
 
