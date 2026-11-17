@@ -251,6 +251,7 @@ Then:
 |---|---|---|---|---|
 | `author_id` | `UUID` | no | yes | -- |
 | `digest` | `String` | no | yes | -- |
+| `fast_output` | `Boolean` | no | yes | `false` |
 | `id` | `UUIDv7` | no | yes | _opaque (function)_ |
 | `inserted_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
 | `max_effort` | `String` | no | yes | -- |
@@ -271,7 +272,7 @@ Then:
 - **`publish`** (`create`)
   - Sets a plan's caps, as its next version.
   - change `Lagrange.Engine.Profiles.Changes.Validate`
-  - change `Lagrange.Engine.Profiles.Changes.Version`(content: `[:max_tier, :max_effort, :stage_budget_usd, :run_budget_usd]`, key: `[:plan]`)
+  - change `Lagrange.Engine.Profiles.Changes.Version`(content: `[:max_tier, :max_effort, :stage_budget_usd, :run_budget_usd, :fast_output]`, key: `[:plan]`)
   - change `Lagrange.Operators.Changes.Audit`
   - change `Lagrange.Resource.Changes.ReportTenant`
 - **`current`** (`read`)
