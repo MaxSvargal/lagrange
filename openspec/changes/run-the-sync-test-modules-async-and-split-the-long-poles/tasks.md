@@ -12,7 +12,11 @@
 
 ## 2. One port allocator (`testing/FR-1334`)
 
-- [ ] 2.1 Write `testing/FR-1334/S1` and `S2` first in `packages/gatehouse/test/gatehouse/ports_test.exs`; S1 red on the base's random probe within `--repeat-until-failure 20`. Then give `Gatehouse.Ports.free_block/1` the per-node counter of design D2. Verify S1 and S2 and every caller of `free_block/1` (`git grep -l free_block packages/gatehouse/test`). Oracle: a counter read and then written in two steps hands two callers one block in S1. {tokens: 25000}
+- [x] 2.1 Write `testing/FR-1334/S1` and `S2` first in `packages/gatehouse/test/gatehouse/ports_test.exs`; S1 red on the base's random probe within `--repeat-until-failure 20`. Then give `Gatehouse.Ports.free_block/1` the per-node counter of design D2. Verify S1 and S2 and every caller of `free_block/1` (`git grep -l free_block packages/gatehouse/test`). Oracle: a counter read and then written in two steps hands two callers one block in S1. {tokens: 25000}
+  Fault-injection: packages/gatehouse/test/support/ports.exs -- `claim/1` reads the counter, yields, then writes it (two steps in place of one `add_get`)
+  Caught-by: packages/gatehouse/test/gatehouse/ports_test.exs:36 -- "concurrent callers get disjoint blocks" reads 138 distinct ports of 150 (the base's random probe: 149 of 150 within 50 runs)
+  Fault-injection: packages/gatehouse/test/support/ports.exs -- `free_block/1` hands out its block without checking the probes
+  Caught-by: packages/gatehouse/test/gatehouse/ports_test.exs:48 -- "a taken port is skipped" gets a block holding the listened port
 
 ## 3. gatehouse conversions, by measured sync seconds
 
