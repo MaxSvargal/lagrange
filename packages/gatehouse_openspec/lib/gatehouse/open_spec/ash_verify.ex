@@ -9,6 +9,8 @@ defmodule Gatehouse.OpenSpec.AshVerify do
   """
   @moduledoc tier: :public
 
+  @compile {:no_warn_undefined, [Ash.Domain.Info]}
+
   alias Gatehouse.OpenSpec.AshVerify.{Claims, Creep, Facts, Scenarios, Vocabulary}
 
   @defaults [domains: nil, app: nil, capabilities: %{}, solo_task: nil, parallel: false]
@@ -250,7 +252,7 @@ defmodule Gatehouse.OpenSpec.AshVerify do
          [_ | _] <- missing,
          true <- code(stripped, opts[:strict] == true) != 3,
          {:ok, changes} <- Gatehouse.Base.changes(settings[:root], base),
-         guarded = guarded(settings[:root], dir, contract),
+         guarded = guarded(settings, dir, contract),
          false <- Enum.any?(changes, fn {_kind, path} -> touches?(path, guarded) end) do
       warning =
         "warning: #{change} cannot be graded here, missing: #{Enum.join(missing, ", ")}; " <>
@@ -265,16 +267,21 @@ defmodule Gatehouse.OpenSpec.AshVerify do
   defp untouched(graded, _change, _settings, _opts), do: graded
 
   # The change's directory, its scenarios' test files and the source files
-  # of the modules its resources name, relative to `root`.
-  defp guarded(root, dir, contract) do
+  # of the graded resources its contract names, relative to the root.
+  defp guarded(settings, dir, contract) do
+    root = settings[:root]
+
     tests =
       for %{"test" => test} when is_binary(test) <- List.wrap(contract["scenarios"]),
           do: Path.expand(test, dir)
 
+    names =
+      for %{"module" => name} when is_binary(name) <- List.wrap(contract["resources"]), do: name
+
     sources =
-      for %{"module" => name} when is_binary(name) <- List.wrap(contract["resources"]),
-          module = Module.concat([name]),
-          Code.ensure_loaded?(module),
+      for domain <- domains(settings),
+          module <- Ash.Domain.Info.resources(domain),
+          inspect(module) in names,
           source = module.__info__(:compile)[:source],
           do: to_string(source)
 

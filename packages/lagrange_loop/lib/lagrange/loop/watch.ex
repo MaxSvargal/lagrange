@@ -1069,8 +1069,9 @@ defmodule Lagrange.Loop.Watch do
     Event
     |> Ash.Query.for_read(:in_repo, %{repo_root: root})
     |> Ash.Query.filter(task_run_id == ^run.id and kind == "verdict")
-    |> Ash.read!()
-    |> Enum.max_by(& &1.inserted_at, DateTime, fn -> nil end)
+    |> Ash.Query.sort(inserted_at: :desc, seq: :desc)
+    |> Ash.Query.limit(1)
+    |> Ash.read_one!()
     |> case do
       %{data: %{"person_red" => [_ | _], "base" => base} = data} when is_binary(base) -> data
       _ -> nil
