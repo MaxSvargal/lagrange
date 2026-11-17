@@ -209,7 +209,7 @@ defmodule Gatehouse.HeavyRun.Queue.Runner do
   defp stopping({:hang, quiet_ms}), do: "hung, quiet for #{div(quiet_ms, 1000)} s"
 
   defp tick(s) do
-    Process.send_after(self(), :tick, min(@tick_ms, Watch.every(s.watch)))
+    Process.send_after(self(), :tick, min(@tick_ms, Watch.span(s.watch)))
     s
   end
 

@@ -77,13 +77,7 @@ defmodule Gatehouse.Tests.ReachReplay do
       |> Enum.take(count)
       |> Enum.map(&Map.put(&1, :run, run_set(modules, &1.path)))
 
-    work =
-      Path.join(
-        System.tmp_dir!(),
-        "gatehouse-replay-#{System.pid()}-#{System.unique_integer([:positive])}"
-      )
-
-    File.mkdir_p!(work)
+    work = work_dir!()
 
     try do
       ctx = %{root: root, settings: nodes.settings, work: work}
@@ -113,6 +107,14 @@ defmodule Gatehouse.Tests.ReachReplay do
     after
       File.rm_rf(work)
     end
+  end
+
+  # The guards' copies of each file live here, outside the tree.
+  defp work_dir! do
+    name = "gatehouse-replay-#{System.pid()}-#{System.unique_integer([:positive])}"
+    work = Path.join(System.tmp_dir!(), name)
+    File.mkdir_p!(work)
+    work
   end
 
   defp outcome(acc, _ctx, fault, _selected, :invalid),

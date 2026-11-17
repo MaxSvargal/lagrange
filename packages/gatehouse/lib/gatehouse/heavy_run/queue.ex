@@ -164,19 +164,7 @@ defmodule Gatehouse.HeavyRun.Queue do
             {:error, "no run with id #{id}"}
 
           %{"state" => "queued"} = ticket ->
-            if note = opts[:note],
-              do: File.write!(Tickets.log_path(queue, id), note <> "\n", [:append])
-
-            Tickets.write(
-              queue,
-              Map.merge(ticket, %{
-                "state" => "ended",
-                "exit" => @superseded_exit,
-                "ended" => System.os_time(:microsecond),
-                "ended_by" => "cancel",
-                "cancel" => request
-              })
-            )
+            end_queued(queue, ticket, request)
 
           %{"state" => "running", "cancel" => %{}} ->
             :running
@@ -193,6 +181,23 @@ defmodule Gatehouse.HeavyRun.Queue do
     if result == :running,
       do: stopped(queue, id, now_ms() + @cancel_wait_ms),
       else: result
+  end
+
+  # A queued run ends at once, the note in its log.
+  defp end_queued(queue, ticket, request) do
+    if note = request["note"],
+      do: File.write!(Tickets.log_path(queue, ticket["id"]), note <> "\n", [:append])
+
+    Tickets.write(
+      queue,
+      Map.merge(ticket, %{
+        "state" => "ended",
+        "exit" => @superseded_exit,
+        "ended" => System.os_time(:microsecond),
+        "ended_by" => "cancel",
+        "cancel" => request
+      })
+    )
   end
 
   defp stopped(queue, id, deadline) do

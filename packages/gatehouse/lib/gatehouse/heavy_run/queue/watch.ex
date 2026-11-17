@@ -9,13 +9,13 @@ defmodule Gatehouse.HeavyRun.Queue.Watch do
   """
   @moduledoc tier: :internal
 
-  @max_every_ms 60_000
-  @min_every_ms 100
+  @max_span_ms 60_000
+  @min_span_ms 100
 
   @type t :: %{
           hang_ms: non_neg_integer() | nil,
           pid: String.t(),
-          every: pos_integer(),
+          span_ms: pos_integer(),
           at: integer(),
           active_at: integer(),
           output?: boolean(),
@@ -25,15 +25,15 @@ defmodule Gatehouse.HeavyRun.Queue.Watch do
   @doc "A watch of the tree under OS pid `pid`, started at monotonic `now` ms."
   @spec new(non_neg_integer() | nil, String.t(), integer()) :: t()
   def new(hang_ms, pid, now) do
-    every =
+    span_ms =
       if hang_ms in [nil, 0],
-        do: @max_every_ms,
-        else: hang_ms |> div(6) |> min(@max_every_ms) |> max(@min_every_ms)
+        do: @max_span_ms,
+        else: hang_ms |> div(6) |> min(@max_span_ms) |> max(@min_span_ms)
 
     %{
       hang_ms: hang_ms,
       pid: pid,
-      every: every,
+      span_ms: span_ms,
       at: now,
       active_at: now,
       output?: false,
@@ -42,8 +42,8 @@ defmodule Gatehouse.HeavyRun.Queue.Watch do
   end
 
   @doc "How often the runner should look at the watch, in ms."
-  @spec every(t()) :: pos_integer()
-  def every(watch), do: watch.every
+  @spec span(t()) :: pos_integer()
+  def span(watch), do: watch.span_ms
 
   @doc "Notes that the run printed."
   @spec output(t()) :: t()
@@ -55,7 +55,7 @@ defmodule Gatehouse.HeavyRun.Queue.Watch do
   """
   @spec tick(t(), integer()) :: {:ok, t()} | {:hung, non_neg_integer()}
   def tick(%{hang_ms: off} = watch, _now) when off in [nil, 0], do: {:ok, watch}
-  def tick(watch, now) when now - watch.at < watch.every, do: {:ok, watch}
+  def tick(watch, now) when now - watch.at < watch.span_ms, do: {:ok, watch}
 
   def tick(watch, now) do
     tree = tree(watch.pid)

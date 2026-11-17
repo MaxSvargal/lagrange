@@ -33,4 +33,5 @@
 
 ## 6. Gates
 
-- [ ] 6.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate stop-only-your-own-heavy-run-and-end-a-hung-one --strict`. Verify each exits 0. {tokens: 15000}
+- [x] 6.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate stop-only-your-own-heavy-run-and-end-a-hung-one --strict`. Verify each exits 0. {tokens: 15000}
+  Verify: `mix precommit` (green, tree 9a18292b9864; the first run was red at `package_surface`, where the hang watch's `every:` key ended the `lagrange_engine` row `option every`, so the key is now `span_ms:`), `mix gatehouse.openspec.ids` (0 collisions), `mix gatehouse.openspec.check` (clean) and `openspec validate stop-only-your-own-heavy-run-and-end-a-hung-one --strict` (valid), each exit 0. In the same commit `cancel/2` and `ReachReplay.run/4` came back under the complexity step's 40 lines.
