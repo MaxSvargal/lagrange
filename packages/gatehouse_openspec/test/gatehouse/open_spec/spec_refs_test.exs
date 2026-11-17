@@ -133,7 +133,7 @@ defmodule Gatehouse.OpenSpec.SpecRefsTest do
   # guards: gates/FR-029 - a nested untracked checkout with _build and deps
   # under the root is neither read nor matched.
   test "an untracked nested checkout with _build and deps resolves no glob", %{tmp_dir: root} do
-    put(root, "apps/axonn/lib/axonn/extra.ex", "")
+    put(root, "apps/shop/lib/shop/extra.ex", "")
     spec(root, "Builds `apps/*/_build/**/*.beam` and `apps/*/deps/*/mix.exs`.\n")
 
     nested = Path.join(root, "apps/park-probe")
