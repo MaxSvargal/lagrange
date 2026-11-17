@@ -17,7 +17,16 @@
   Caught-by: packages/lagrange_loop/test/lagrange/loop/gate_unnamed_red_test.exs:42 -- "anything else is a harness fault with no finding"
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/gate.ex -- `last_per_step/1` kept the first JSON line of a step
   Caught-by: packages/lagrange_loop/test/lagrange/loop/gate_unnamed_red_test.exs:50 -- "a JSON line the memory hold printed again wins over the step's first line"
-- [ ] 2.2 Write `coding-loop/FR-524/S1` to `S5` first in `packages/lagrange_loop/test/lagrange/loop/person_red_test.exs` with the runner's scripted check and coder, and the watch's tick for S5; red while the runner sends the person-owned finding to a repair prompt. Then add the person-owned branch to `judge/8` and to the start of a task: park with the inbox item keyed `person-red:<change>:<step>` addressed to the person, and filter person-owned findings out of the prompts of `Prompt.repair/3` and the first prompt; make the watch skip the change while the item is open and the base and tree are unmoved. Verify the five scenarios pass. Oracle: no coder invocation is recorded in S1 and the inbox holds exactly one open item in S3. {tokens: 90000}
+- [x] 2.2 Write `coding-loop/FR-524/S1` to `S5` first in `packages/lagrange_loop/test/lagrange/loop/person_red_test.exs` with the runner's scripted check and coder, and the watch's tick for S5; red while the runner sends the person-owned finding to a repair prompt. Then add the person-owned branch to `judge/8` and to the start of a task: park with the inbox item keyed `person-red:<change>:<step>` addressed to the person, and filter person-owned findings out of the prompts of `Prompt.repair/3` and the first prompt; make the watch skip the change while the item is open and the base and tree are unmoved. Verify the five scenarios pass. Oracle: no coder invocation is recorded in S1 and the inbox holds exactly one open item in S3. {tokens: 90000}
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/person_red_test.exs` (6 tests, S1 to S5 and the first prompt; all 6 red before the change), and the whole package suite (745 of 749, the three older parse assertions of 2.1 and the shared temp-dir check of `preflight_test.exs:110`, green alone).
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- `person_red/1` never found a person-owned red
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/person_red_test.exs:58 -- "a memory baseline red parks before a turn"
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- `agent_findings/1` kept the person-owned findings
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/person_red_test.exs:107 -- "the repair prompt carries the agent's finding and not the person's"
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- the item key named the task as well as the step
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/person_red_test.exs:89 -- "a second park on the same step opens no second item"
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/watch.ex -- `person_moved?/4` never saw the base move
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/person_red_test.exs:189 -- "the watch waits for the person until the base moves"
 
 ## 3. No gate on a tree that already holds its red
 

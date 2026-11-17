@@ -1020,6 +1020,15 @@ defmodule Lagrange.Loop.Runner do
       "skills" => if(mode != :same, do: session_skills(st, task))
     })
 
+    settle_person_reds(st, task.change, start_check)
+
+    case person_red(start_check) do
+      nil -> first_attempt(st, run, task, start_check, {skill, switched, mode})
+      findings -> person_park(st, run, task, findings)
+    end
+  end
+
+  defp first_attempt(st, run, task, start_check, {skill, switched, mode}) do
     {st, stall} = stall_for(st, task)
     ctx = Map.put(context(st, task, start_check, skill, switched), :stall, stall)
     prompt = if mode == :same, do: Prompt.next(ctx), else: Prompt.first(ctx)
@@ -1057,7 +1066,69 @@ defmodule Lagrange.Loop.Runner do
   defp fresh(st, task, ctx, check) do
     note = (st[:prior] && st.prior.note) || st.last_note
     wt = st.worktree
-    %{ctx | handoff: Handoff.build(wt, task.change, since(st, wt), check.findings, note)}
+    findings = agent_findings(check.findings)
+    %{ctx | handoff: Handoff.build(wt, task.change, since(st, wt), findings, note)}
+  end
+
+  # `coding-loop/FR-524`: the blocking findings of a red check when a person
+  # owns every one of them, else `nil`.
+  defp person_red(%{passed: false, findings: [_ | _] = findings} = check) do
+    if Map.get(check, :environment) == nil and Enum.all?(findings, &(&1[:owner] == :person)),
+      do: findings
+  end
+
+  defp person_red(_check), do: nil
+
+  defp agent_findings(findings), do: Enum.reject(findings, &(&1[:owner] == :person))
+
+  defp person_park(st, run, task, findings) do
+    steps = findings |> Enum.map(& &1.step) |> Enum.uniq()
+
+    for step <- steps do
+      mine = Enum.filter(findings, &(&1.step == step))
+
+      Inbox.open(st.root, %{
+        kind: "person_red",
+        addressee: "person",
+        change: task.change,
+        task: task.id,
+        reason: person_reason(step, mine),
+        evidence: "openspec/changes/#{task.change}",
+        key: "person-red:#{task.change}:#{step}"
+      })
+    end
+
+    fork = Git.fork_point(st.worktree, st.base)
+    base = Git.commit(st.worktree, fork) || fork
+
+    ask =
+      Enum.map_join(steps, "; ", fn step ->
+        person_reason(step, Enum.filter(findings, &(&1.step == step)))
+      end) <> "; then answer with mix lagrange.loop answer"
+
+    park(st, run, task, ask, %{
+      "person_red" => steps,
+      "base" => base,
+      "tree" => Git.tree(st.worktree, base, task.change)
+    })
+  end
+
+  defp person_reason(step, findings) do
+    messages = findings |> Enum.map(& &1.message) |> Enum.uniq() |> Enum.join("; ")
+    fix = findings |> Enum.map(& &1[:fix]) |> Enum.find(&is_binary/1)
+
+    "step #{step} is red and only a person can clear it: #{messages}" <>
+      if(fix, do: "; #{fix}", else: "")
+  end
+
+  # The open person items of `change` whose step the check no longer holds red.
+  defp settle_person_reds(st, change, check) do
+    if Map.get(check, :environment) == nil do
+      keep =
+        for f <- check.findings, f[:owner] == :person, do: "person-red:#{change}:#{f.step}"
+
+      Inbox.close(st.root, "person-red:#{change}:", keep)
+    end
   end
 
   defp switch(%{change: change} = st, change), do: {st, nil}
@@ -1285,19 +1356,20 @@ defmodule Lagrange.Loop.Runner do
 
   defp context(st, task, check, skill, switched) do
     peak = st.session.peak
+    findings = agent_findings(check.findings)
 
     %{
       task: task,
       skill: skill,
       fixed: Prompt.fields(st.worktree, task, st.config, st.session.model, peak),
-      findings: check.findings,
+      findings: findings,
       passed: check.passed == true and Map.get(check, :failing, []) == [],
       handoff:
         Handoff.build(
           st.worktree,
           task.change,
           since(st, st.worktree),
-          check.findings,
+          findings,
           st.last_note
         ),
       brief: if(skill, do: "", else: Handoff.brief(st.worktree, task.change, task.text)),
@@ -1610,6 +1682,9 @@ defmodule Lagrange.Loop.Runner do
           %{"environment" => to_string(kind)}
         )
 
+      findings = person_red(check) ->
+        person_park(st, run, task, findings)
+
       scr != [] ->
         file = hd(scr)
 
@@ -1642,7 +1717,7 @@ defmodule Lagrange.Loop.Runner do
                 fix: "end the turn with the closing note the schema asks for"
               }
             ],
-            else: check.findings
+            else: agent_findings(check.findings)
 
         ladder(st, run, task, a, turn, findings, check, before)
     end

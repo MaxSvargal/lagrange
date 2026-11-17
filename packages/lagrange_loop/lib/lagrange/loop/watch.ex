@@ -135,6 +135,7 @@ defmodule Lagrange.Loop.Watch do
 
     Stalls.alert(root, config, heads)
     {ran, resume, ended, stalled} = stalled(root, heads, {ran, resume, ended})
+    {ran, resume} = person_reds(root, commit, {ran, resume}, newest)
     exhausted(root, exhausted, rows, config)
     {in_progress, ended} = in_progress(root, rows, {live, claimed}, {ran, ended, newest})
     critical(root, rows)
@@ -1004,6 +1005,39 @@ defmodule Lagrange.Loop.Watch do
       at = (last[l.id] || l.inserted_at) |> DateTime.truncate(:second) |> DateTime.to_iso8601()
       {change, {String.slice(l.id, 0, 8), l.outcome, at}}
     end)
+  end
+
+  # `coding-loop/FR-524`: a run parked on a person-owned red holds its change
+  # until it is answered or the base or the change's tree moved past the park;
+  # then the run is withdrawn and the change may start again.
+  defp person_reds(root, commit, {ran, resume}, newest) do
+    for run <- Inbox.waiting(root),
+        park = person_park(root, run),
+        park != nil,
+        person_moved?(root, commit, run.change, park),
+        reduce: {ran, resume} do
+      {ran, resume} ->
+        Inbox.withdraw_run(root, run, "the base or the change moved past its person-owned red")
+        loops = if l = newest[run.change], do: [l], else: []
+        {MapSet.delete(ran, run.change), resume_from(root, resume, run.change, loops)}
+    end
+  end
+
+  defp person_park(root, run) do
+    Event
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(task_run_id == ^run.id and kind == "verdict")
+    |> Ash.read!()
+    |> Enum.max_by(& &1.inserted_at, DateTime, fn -> nil end)
+    |> case do
+      %{data: %{"person_red" => [_ | _], "base" => base} = data} when is_binary(base) -> data
+      _ -> nil
+    end
+  end
+
+  defp person_moved?(root, commit, change, %{"base" => base} = park) do
+    (commit != base and Git.ancestor?(root, base, commit)) or
+      Git.tree(root, commit, change) != park["tree"]
   end
 
   defp resume_from(root, resume, change, loops) do
