@@ -41,7 +41,13 @@
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach.ex -- a module-level `use` recorded no edge to the used module
   Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:174 -- "a use the settings name as inert", its first clause (and :150, S6)
 
-- [ ] 1.6 Write `testing/FR-1296/S15` first in `packages/gatehouse/test/gatehouse/tests/reach_test.exs` (SCR-007), then add the edge in `Gatehouse.Tests.Reach`: a string literal equal to the name of a Mix task a module of the graph defines reaches all of that module. Done when `reach_test.exs` grades S15 green and the reach tests of task 1.5's Verify line still pass. Oracle: a reach with no string edge fails S15; one that maps the module to its name without `Macro.underscore` of each part fails S15 for a two-word part such as `lagrange_kernel`.
+- [x] 1.6 Write `testing/FR-1296/S15` first in `packages/gatehouse/test/gatehouse/tests/reach_test.exs` (SCR-007), then add the edge in `Gatehouse.Tests.Reach`: a string literal equal to the name of a Mix task a module of the graph defines reaches all of that module. Done when `reach_test.exs` grades S15 green and the reach tests of task 1.5's Verify line still pass. Oracle: a reach with no string edge fails S15; one that maps the module to its name without `Macro.underscore` of each part fails S15 for a two-word part such as `lagrange_kernel`.
+  Note: the scan records every string of dot-separated lowercase words as a task reference, and the graph resolves it against the `Mix.Tasks.*` modules it holds, so a renamed task needs no new parse of its callers; the reach scan version is now 6, so every cached reach scan is parsed again once. S15 runs one task through `Mix.Task.run/2` and one through a `mix` child, and a task no string names stays out.
+  Verify: `cd packages/gatehouse && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/tests/reach_test.exs test/gatehouse/tests/node_key_test.exs test/gatehouse/tests/closure_test.exs test/gatehouse/tests/affected_test.exs test/gatehouse/tests/closure_mode_test.exs test/gatehouse/tests/closure_triggers_test.exs test/gatehouse/tests/settings_test.exs` (66 passed)
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach.ex -- `resolve/4` of a `{:task, name}` reference reached nothing
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:201 -- "a Mix task run by its name"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/reach.ex -- `task_names/1` named each part with `String.downcase/1` in place of `Macro.underscore/1`
+  Caught-by: packages/gatehouse/test/gatehouse/tests/reach_test.exs:219 -- "a Mix task run by its name", its `fx_kit.down` clause
 
 ## 2. The key and the selection (`testing/FR-1297`, `testing/FR-001`, `testing/FR-002`, `testing/FR-003`)
 

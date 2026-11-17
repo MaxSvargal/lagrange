@@ -21,7 +21,7 @@ defmodule Gatehouse.Tests.Closure do
   alias Gatehouse.Tests.Settings
 
   @scan 3
-  @reach_scan 5
+  @reach_scan 6
 
   defmodule Graph do
     @moduledoc "The reference graph of one tree, built once per invocation."
