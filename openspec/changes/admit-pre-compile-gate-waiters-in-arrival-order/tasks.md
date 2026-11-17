@@ -17,4 +17,5 @@ Decision: a slot record that cannot be written no longer stops the run; the hold
 
 ## 3. Gates
 
-- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate admit-pre-compile-gate-waiters-in-arrival-order --strict`. Verify that each exits 0. {tokens: 15000}
+- [x] 3.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate admit-pre-compile-gate-waiters-in-arrival-order --strict`. Verify that each exits 0. {tokens: 15000}
+Verify: `mix precommit` green on base main at 76cb64beb, `mix gatehouse.openspec.ids` with 0 id collisions, `mix gatehouse.openspec.check` clean and `openspec validate admit-pre-compile-gate-waiters-in-arrival-order --strict` valid; each exited 0.
