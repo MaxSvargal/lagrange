@@ -64,7 +64,7 @@ defmodule Gatehouse.Config do
   # `:root`, `:base` (the ref `Gatehouse.Base.with_ref/2` scopes),
   # `:base_env` (the `GATEHOUSE_BASE` reading, a value or `:unset`),
   # `:cache_dir`, `:docker_free_bytes`, `:disk_free_bytes`, `:disk_floor_env`
-  # (a value or `:unset`), `:heavy_port`, `:heavy_runs`, `:docker`, `:git` and `:shellcheck`
+  # (a value or `:unset`), `:cheap_env` (the `GATEHOUSE_CHEAP_*` readings, a map), `:heavy_port`, `:heavy_runs`, `:docker`, `:git` and `:shellcheck`
   # (executables), and `:mix_test` (a function in place of
   # `Gatehouse.Mutation.Runner.mix_test/5` for `Gatehouse.Tests.ReachReplay`).
   @doc false

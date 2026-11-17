@@ -5,7 +5,7 @@ defmodule Gatehouse.GatesCheapStageTest do
   step starts.
   """
   # protects: testing/FR-1309, a cheap stage declared by hand or read as a mean, which one slow pass or a new step would bend
-  # Sync: it sets the gate root, the heavy-run port and GATEHOUSE_CHEAP_STEP_SECONDS.
+  # Sync: it sets the gate root, the heavy-run port and the cheap settings.
   use ExUnit.Case, async: false
 
   alias Gatehouse.{Config, Gates, GitFixture}
@@ -34,12 +34,10 @@ defmodule Gatehouse.GatesCheapStageTest do
     Config.put_override(:root, dir)
     Config.put_override(:docker_free_bytes, {:ok, 100 * @gib})
     GitFixture.repo!(dir, %{"a.txt" => "a\n", ".gitignore" => "/_build/\n"})
-    System.delete_env("GATEHOUSE_CHEAP_STEP_SECONDS")
+    Config.put_override(:cheap_env, %{})
 
     on_exit(fn ->
-      System.delete_env("GATEHOUSE_CHEAP_STEP_SECONDS")
-
-      for key <- [:root, :docker_free_bytes, :heavy_port, :disk_floor_env],
+      for key <- [:root, :docker_free_bytes, :heavy_port, :disk_floor_env, :cheap_env],
           do: Config.delete_override(key)
     end)
 
@@ -122,7 +120,7 @@ defmodule Gatehouse.GatesCheapStageTest do
   @tag scenario: "testing/FR-1309/S3"
   test "the threshold is GATEHOUSE_CHEAP_STEP_SECONDS" do
     assert "openspec.check" in named(run_prepush())
-    System.put_env("GATEHOUSE_CHEAP_STEP_SECONDS", "30")
+    Config.put_override(:cheap_env, %{"GATEHOUSE_CHEAP_STEP_SECONDS" => "30"})
     stage = named(run_prepush())
     refute "openspec.check" in stage
     assert "loop.rehearsal" in stage

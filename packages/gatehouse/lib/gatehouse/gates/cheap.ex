@@ -6,10 +6,11 @@ defmodule Gatehouse.Gates.Cheap do
   the first step starts.
   """
 
-  alias Gatehouse.{Catches, Events, Step}
+  alias Gatehouse.{Catches, Config, Events, Step}
 
   @threshold_env "GATEHOUSE_CHEAP_STEP_SECONDS"
   @threshold 60
+  @stop_env "GATEHOUSE_CHEAP_STOP"
 
   @doc "The names of `steps` in the cheap stage of `gate`, said in one line; none but for a prepush."
   @spec stage(atom(), Path.t(), [Step.t()]) :: [String.t()]
@@ -22,10 +23,28 @@ defmodule Gatehouse.Gates.Cheap do
 
   def stage(_gate, _root, _steps), do: []
 
+  @doc """
+  The stage whose first red stops the run (`testing/FR-1308`): none under
+  `all: true` or `GATEHOUSE_CHEAP_STOP=0`, which run every step.
+  """
+  @spec stop([String.t()], keyword()) :: [String.t()]
+  def stop(stage, opts) do
+    if opts[:all] == true or env(@stop_env) == "0", do: [], else: stage
+  end
+
   defp threshold do
-    case Float.parse(System.get_env(@threshold_env, "")) do
+    case Float.parse(env(@threshold_env) || "") do
       {seconds, ""} when seconds > 0 -> seconds
       _ -> @threshold
+    end
+  end
+
+  # The OS setting `name`, or its value in the `:cheap_env` seam a test sets,
+  # a map in which a missing name reads unset.
+  defp env(name) do
+    case Config.override(:cheap_env) do
+      nil -> System.get_env(name)
+      env -> Map.get(env, name)
     end
   end
 end

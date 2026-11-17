@@ -1,0 +1,324 @@
+defmodule Gatehouse.GatesCheapStopTest do
+  @moduledoc """
+  `testing/FR-1308`: a red in the prepush cheap stage lets the cheap steps
+  already started finish, stops every running step outside the stage and
+  starts none, unless the run is `--all` or `GATEHOUSE_CHEAP_STOP=0`.
+
+  The stub steps end when a conductor releases them, one at a time, each
+  once the step before has landed: the order of the spec's times, with no
+  clock.
+  """
+  # protects: testing/FR-1308, a cheap red that lets affected start or boundary.packages run on, or that drops the other cheap steps' findings
+  # Sync: it sets the gate root, the heavy-run port and the cheap settings.
+  use ExUnit.Case, async: false
+
+  alias Gatehouse.{Config, Gates, GitFixture}
+
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
+
+  @gib 1024 * 1024 * 1024
+  @cheap ~w(loop.rehearsal text openspec.check)
+  @expensive ~w(compile affected boundary.packages)
+
+  defmodule Gate do
+    @moduledoc false
+    def steps(_gate), do: :persistent_term.get(__MODULE__)
+  end
+
+  setup %{tmp_dir: dir} do
+    {:ok, socket} = :gen_tcp.listen(0, ip: {127, 0, 0, 1})
+    {:ok, port} = :inet.port(socket)
+    :gen_tcp.close(socket)
+
+    Config.put_override(:heavy_port, port)
+    Config.put_override(:disk_floor_env, :unset)
+    Config.put_override(:root, dir)
+    Config.put_override(:docker_free_bytes, {:ok, 100 * @gib})
+    Config.put_override(:cheap_env, %{})
+    GitFixture.repo!(dir, %{"a.txt" => "a\n", ".gitignore" => "/_build/\n"})
+
+    on_exit(fn ->
+      :persistent_term.erase(Gate)
+
+      for key <- [:root, :docker_free_bytes, :heavy_port, :disk_floor_env, :cheap_env],
+          do: Config.delete_override(key)
+    end)
+
+    write_events(dir)
+    {:ok, dir: dir}
+  end
+
+  # Five passes each: the cheap steps at 12 s, the others at 500 s, and
+  # `new_step` with four, outside the stage.
+  defp write_events(dir) do
+    rows =
+      for(step <- @cheap, _ <- 1..5, do: {step, 12.0}) ++
+        for(step <- @expensive, _ <- 1..5, do: {step, 500.0}) ++
+        for _ <- 1..4, do: {"new_step", 3.0}
+
+    lines =
+      for {{step, seconds}, n} <- Enum.with_index(rows) do
+        data = %{"gate" => "prepush", "step" => step, "status" => "ok", "seconds" => seconds}
+        event = %{"v" => 1, "id" => "fixture#{n}", "kind" => "gate_step", "data" => data}
+        [JSON.encode!(event), "\n"]
+      end
+
+    path = Path.join(dir, ".git/gatehouse/events.jsonl")
+    File.mkdir_p!(Path.dirname(path))
+    File.write!(path, lines)
+  end
+
+  # The conductor: once every step of `first` has started, it releases each
+  # step of `order` in turn, after the one before it landed, and logs what
+  # it sees until asked for the log.
+  defp conductor(first, order) do
+    spawn_link(fn -> conduct(%{first: first, order: order, waiting: nil, pids: %{}, log: []}) end)
+  end
+
+  defp conduct(state) do
+    state = release(state)
+
+    receive do
+      {:started, name, pid, info} ->
+        conduct(%{
+          state
+          | pids: Map.put(state.pids, name, pid),
+            log: [{:started, name, info} | state.log]
+        })
+
+      {:landed, name, status, at} ->
+        waiting = if state.waiting == name, do: nil, else: state.waiting
+        conduct(%{state | waiting: waiting, log: [{:landed, name, status, at} | state.log]})
+
+      {:log, from} ->
+        send(from, {:log, Enum.reverse(state.log)})
+    end
+  end
+
+  defp release(%{waiting: nil, order: [name | rest], pids: pids} = state)
+       when is_map_key(pids, name) do
+    if Enum.all?(state.first, &Map.has_key?(pids, &1)) do
+      send(pids[name], :go)
+      %{state | waiting: name, order: rest}
+    else
+      state
+    end
+  end
+
+  defp release(state), do: state
+
+  # A step that tells the conductor it started and gives `outcome` once released.
+  defp stub(conductor, name, outcome, opts \\ []) do
+    run = fn _argv ->
+      send(conductor, {:started, name, self(), nil})
+
+      receive do
+        :go -> outcome
+      end
+    end
+
+    %Gatehouse.Step{name: name, run: run, fix: nil, after: [], needs: opts[:needs] || []}
+  end
+
+  # The run of S1: `loop.rehearsal` fails first, `text` and `openspec.check`
+  # pass with findings after it, and `affected` waits for `compile`.
+  defp s1(opts \\ []) do
+    c = conductor(@cheap ++ ["compile"], Keyword.get(opts, :order, @cheap))
+
+    steps = [
+      stub(c, "loop.rehearsal", {:error, "loop.rehearsal finding"}),
+      stub(c, "text", {:warned, "text finding"}),
+      stub(c, "openspec.check", {:warned, "openspec.check finding"}),
+      stub(c, "compile", :ok),
+      stub(c, "affected", :ok, needs: ["compile"])
+    ]
+
+    {c, steps}
+  end
+
+  # Runs the prepush over `steps`: whether it raised, its summary rows by
+  # step, its error lines and the conductor's log.
+  defp prepush(conductor, steps, opts \\ []) do
+    :persistent_term.put(Gate, steps)
+    File.rm(Path.join(Config.root(), "_build/prepush.passed"))
+
+    landed = fn result ->
+      send(
+        conductor,
+        {:landed, result.step.name, result.status, System.monotonic_time(:millisecond)}
+      )
+    end
+
+    raised =
+      try do
+        Gates.main(:prepush, [gates: Gate], [free: 40 * @gib, on_result: landed] ++ opts)
+        false
+      rescue
+        Mix.Error -> true
+      end
+
+    send(conductor, {:log, self()})
+    assert_receive {:log, log}, 5_000
+    messages = drain([])
+
+    summary =
+      Enum.find_value(messages, "", fn
+        {:info, "\nprepush:\n" <> rows} -> rows
+        _ -> nil
+      end)
+
+    rows =
+      for line <- String.split(summary, "\n", trim: true),
+          [name, rest] <- [line |> String.trim_leading() |> String.split(" ", parts: 2)],
+          into: %{},
+          do: {name, String.trim(rest)}
+
+    %{
+      raised: raised,
+      rows: rows,
+      errors: for({:error, line} <- messages, do: line),
+      started: for({:started, name, _info} <- log, do: name),
+      log: log
+    }
+  end
+
+  defp drain(messages) do
+    receive do
+      {:mix_shell, kind, [line]} when kind in [:info, :error] ->
+        drain([{kind, IO.iodata_to_binary(line)} | messages])
+    after
+      0 -> Enum.reverse(messages)
+    end
+  end
+
+  defp landed_at(log, name),
+    do:
+      Enum.find_value(log, fn
+        {:landed, ^name, _, at} -> at
+        _ -> nil
+      end)
+
+  defp alive?(os_pid) do
+    case System.cmd("ps", ["-o", "stat=", "-p", Integer.to_string(os_pid)],
+           stderr_to_stdout: true
+         ) do
+      {stat, 0} -> not String.starts_with?(String.trim(stat), "Z")
+      _ -> false
+    end
+  end
+
+  @tag scenario: "testing/FR-1308/S1"
+  test "a cheap red keeps affected from starting and lets the other cheap steps finish" do
+    {c, steps} = s1()
+    run = prepush(c, steps)
+
+    assert run.raised
+    refute "affected" in run.started
+    assert run.rows["loop.rehearsal"] =~ "FAILED"
+    assert run.rows["text"] =~ "text finding"
+    assert run.rows["openspec.check"] =~ "openspec.check finding"
+    assert run.rows["affected"] =~ "not run: cheap red in loop.rehearsal"
+    assert run.rows["compile"] =~ "not run: cheap red in loop.rehearsal"
+  end
+
+  @tag scenario: "testing/FR-1308/S2"
+  test "a running expensive step is stopped, its OS process with it, and records no pass", %{
+    dir: dir
+  } do
+    c = conductor(["boundary.packages", "text"], ["text"])
+
+    boundary = %Gatehouse.Step{
+      name: "boundary.packages",
+      after: [],
+      fix: nil,
+      run: fn _argv ->
+        port =
+          Port.open({:spawn_executable, "/bin/sh"}, [:exit_status, args: ["-c", "exec sleep 20"]])
+
+        {:os_pid, os_pid} = Port.info(port, :os_pid)
+        send(c, {:started, "boundary.packages", self(), os_pid})
+
+        receive do
+          {^port, {:exit_status, _status}} -> :ok
+        end
+      end
+    }
+
+    run = prepush(c, [boundary, stub(c, "text", {:error, "text finding"})])
+    [os_pid] = for {:started, "boundary.packages", os_pid} <- run.log, do: os_pid
+
+    assert run.raised
+    assert run.rows["boundary.packages"] =~ "not run: cheap red in text"
+    assert landed_at(run.log, "boundary.packages") - landed_at(run.log, "text") < 5_000
+    refute alive?(os_pid)
+
+    ledger =
+      case File.read(Gates.ledger(:prepush, dir)) do
+        {:ok, text} -> text
+        {:error, _} -> ""
+      end
+
+    refute ledger =~ "boundary.packages"
+  end
+
+  @tag scenario: "testing/FR-1308/S3"
+  test "GATEHOUSE_KEEP_GOING=1 does not keep it going" do
+    Config.put_override(:cheap_env, %{"GATEHOUSE_KEEP_GOING" => "1"})
+    {c, steps} = s1()
+    run = prepush(c, steps)
+
+    assert run.raised
+    refute "affected" in run.started
+    assert run.rows["affected"] =~ "not run: cheap red in loop.rehearsal"
+    assert run.rows["openspec.check"] =~ "openspec.check finding"
+  end
+
+  @tag scenario: "testing/FR-1308/S4"
+  test "--all and GATEHOUSE_CHEAP_STOP=0 run every step as without the rule" do
+    for {opts, env} <- [{[all: true], %{}}, {[], %{"GATEHOUSE_CHEAP_STOP" => "0"}}] do
+      Config.put_override(:cheap_env, env)
+      {c, steps} = s1(order: @cheap ++ ["compile", "affected"])
+      run = prepush(c, steps, opts)
+
+      assert run.raised
+      assert "affected" in run.started
+      assert run.rows["loop.rehearsal"] =~ "FAILED"
+      assert run.rows["compile"] =~ ~r/^ok/
+      assert run.rows["affected"] =~ ~r/^ok/
+      refute Enum.any?(Map.values(run.rows), &(&1 =~ "cheap red"))
+    end
+  end
+
+  @tag scenario: "testing/FR-1308/S6"
+  test "an expensive red stops nothing" do
+    c =
+      conductor(["text", "boundary.packages", "affected"], [
+        "text",
+        "boundary.packages",
+        "affected"
+      ])
+
+    steps = [
+      stub(c, "text", :ok),
+      stub(c, "boundary.packages", {:error, "boundary finding"}),
+      stub(c, "affected", :ok)
+    ]
+
+    run = prepush(c, steps)
+
+    assert run.raised
+    assert run.rows["affected"] =~ ~r/^ok/
+    assert run.rows["boundary.packages"] =~ "FAILED"
+    assert Enum.any?(run.errors, &(&1 =~ "red: boundary.packages failed after"))
+  end
+
+  @tag scenario: "testing/FR-1309/S2"
+  test "a step with fewer than 5 recorded passes stops no other step by its red" do
+    c = conductor(["new_step", "compile"], ["new_step", "compile"])
+    run = prepush(c, [stub(c, "new_step", {:error, "new finding"}), stub(c, "compile", :ok)])
+
+    assert run.raised
+    assert run.rows["new_step"] =~ "FAILED"
+    assert run.rows["compile"] =~ ~r/^ok/
+  end
+end
