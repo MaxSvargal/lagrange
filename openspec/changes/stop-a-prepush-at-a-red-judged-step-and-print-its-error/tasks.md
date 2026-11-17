@@ -1,0 +1,16 @@
+## 1. The fast-red stop (`testing/FR-1321`)
+
+- [ ] 1.1 After the stop of `stop-a-prepush-at-its-first-cheap-red` (its task 2.1) lands, write `testing/FR-1321/S1` to `S4` first in `packages/gatehouse/test/gatehouse/gates_fast_red_test.exs` with stub steps of fixed durations; S1 red on that base, where an empty stage stops nothing. Then add the this-run condition of design D1 beside the stage in `Gatehouse.Gates`. Verify S1 to S4. Oracle: a condition that ignores `needs` stops the run in S3.
+
+## 2. The error text and its file (`testing/FR-1322`, `testing/FR-1323`)
+
+- [ ] 2.1 Write `testing/FR-1322/S1` to `S3` first in `packages/gatehouse/test/gatehouse/gates_summary_error_test.exs`; S1 and S2 red on the base, which prints the hint only. Then keep the step's error text in its result and print it in the row and the closing block (design D3). Verify S1 to S3 and `gates_test.exs`. Oracle: printing the full text breaks the 20-line bound in S2.
+- [ ] 2.2 After 2.1, write `testing/FR-1323/S1` to `S3` first in the same package, then write the failed step's log file and prune old runs (design D4), and name the path in the row. Verify S1 to S3 and the `testing/FR-1322/S2` path line. Oracle: writing a file for a passed step fails S2.
+
+## 3. Measure
+
+- [ ] 3.1 {no-behavior: measurement} After 1.1 reaches the Mac seat, force a red `loop.rehearsal` in a prepush and record the seconds from that red to the exit; oracle: under 60 s; `MEASURED <date>` in `docs/agents/measurements.md`.
+
+## 4. Gates
+
+- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids` and `openspec validate stop-a-prepush-at-a-red-judged-step-and-print-its-error --strict`. Verify each exits 0.
