@@ -2,10 +2,11 @@
 
 ## Task commit shape
 
-A lane makes one commit at its end, `mix gatehouse.openspec.task_commit
-CHANGE --ticked`, for every task the staged `tasks.md` ticks and HEAD
-leaves open; a checkpoint of one task is `task_commit CHANGE TASK`. By
-hand, only while that command is missing, one task:
+A lane makes one commit at its end,
+`mix gatehouse.openspec.task_commit CHANGE --ticked`, for every task the
+staged `tasks.md` ticks and HEAD leaves open; a checkpoint of one task is
+`task_commit CHANGE TASK`. By hand, only while that command is missing,
+one task:
 
 ```
 First sentence of the task text, cut at a word to 50 characters
