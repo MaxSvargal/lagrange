@@ -1,7 +1,7 @@
 ## Why
 
 Living specs have one readability cap, `spec_cap: 160_000` in
-`.gatehouse.exs` (`verification/FR-071`). Two specs are far over it, so
+`.gatehouse.exs`, read at `packages/gatehouse_openspec/lib/gatehouse/open_spec/spec_bytes.ex:3` (`verification/FR-071`). Two specs are far over it, so
 `mix gatehouse.openspec.bytes` reports them on every check and every
 OpenSpec step re-reads them. Measured with `wc -c` on `server/main`
 223de52c0 (2026-11-17):

@@ -2,7 +2,7 @@
 
 `openspec/specs/deployment/spec.md` holds 164138 bytes in 99 requirements
 (measured with `wc -c` on `server/main` 223de52c0, 2026-11-17), over the
-160000 of `spec_cap:` in `.gatehouse.exs` (`verification/FR-071`), so
+160000 of `spec_cap:` in `.gatehouse.exs`, read at `packages/gatehouse_openspec/lib/gatehouse/open_spec/spec_bytes.ex:3` (`verification/FR-071`), so
 `mix gatehouse.openspec.bytes` reports it and every OpenSpec step re-reads
 it. Open changes add 128 more `deployment` requirements. The capability
 holds one subject by its Purpose (how a production install is built,
