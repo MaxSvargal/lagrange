@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-17
+status: draft
+level: process
+depends_on: [queue-heavy-runs-and-wait-on-them-by-id, run-one-prepush-per-branch-and-reattach-its-wait]
+blast_radius: contained
+stream: gates
+origin: agent
