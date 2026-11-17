@@ -1,6 +1,5 @@
 defmodule Gatehouse.HeavyCancelTest do
-  # Sync: each test holds loopback ports it found by closing probes.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   # protects: deployment/FR-393/S6, a queued heavy run is ended by `cancel` with exit 130 and a note, and a run that is not queued is refused and left as it is
 

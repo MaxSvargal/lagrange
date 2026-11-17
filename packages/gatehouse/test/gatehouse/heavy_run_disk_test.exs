@@ -1,6 +1,5 @@
 defmodule Gatehouse.HeavyRunDiskTest do
-  # Sync: each test holds a loopback port it found by closing a probe.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Gatehouse.GitFixture
   alias Gatehouse.HeavyRun.DockerDisk
@@ -23,9 +22,7 @@ defmodule Gatehouse.HeavyRunDiskTest do
     # fixture into the checkout the suite runs in (whose main may lag origin/main).
     GitFixture.repo!(dir, %{"README" => "fixture\n"})
 
-    {:ok, socket} = :gen_tcp.listen(0, ip: {127, 0, 0, 1})
-    {:ok, port} = :inet.port(socket)
-    :gen_tcp.close(socket)
+    port = Gatehouse.Ports.heavy_port()
 
     env = [
       {"GATEHOUSE_HEAVY_PORT", Integer.to_string(port)},
