@@ -35,6 +35,24 @@ defmodule Gatehouse.Gates.Cheap do
   def stops?(opts), do: opts[:all] != true and env(@stop_env) != "0"
 
   @doc """
+  The seconds under which a failed step needing at most `compile` counts as
+  a cheap red whether or not the stage names it (`testing/FR-1321`), or
+  `nil` for a gate other than `prepush` and under `all: true` or
+  `GATEHOUSE_CHEAP_STOP=0`.
+  """
+  @spec fast_red(atom(), keyword()) :: number() | nil
+  def fast_red(:prepush, opts), do: if(stops?(opts), do: threshold())
+  def fast_red(_gate, _opts), do: nil
+
+  @doc "Whether `result` failed within `limit` seconds of its start and needs nothing beyond `compile`."
+  @spec fast?(Gatehouse.Result.t(), number() | nil) :: boolean()
+  def fast?(%Gatehouse.Result{status: :failed, seconds: seconds, step: step}, limit)
+      when is_number(limit),
+      do: seconds <= limit and step.needs -- ["compile"] == []
+
+  def fast?(_result, _limit), do: false
+
+  @doc """
   The steps of `stage` that can run before a seat (`testing/FR-1318`): each
   whose prerequisites in `waits` (`%{name => [name]}`, the steps it needs or
   starts after) are all such steps, in `stage` order.
