@@ -850,7 +850,7 @@ defmodule Gatehouse.Gates do
       run_with_ledger(Enum.filter(steps, &(&1.name in early)), ledger(:prepush, root),
         root: root,
         planner: Gatehouse.Planner.function(config),
-        on_result: red_first(:prepush, root, {early, nil}, landed),
+        on_result: red_first(:prepush, root, {early, nil, fn _result -> false end}, landed),
         classify:
           &Gatehouse.Environment.classify(
             &1,
