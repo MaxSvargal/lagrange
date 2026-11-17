@@ -51,3 +51,20 @@ tier's model SHALL stand.
 #### Scenario: an unknown model is refused {#agents/FR-549/S3}
 - **WHEN** a layer's rung names a model the catalog does not hold
 - **THEN** the layer is refused, naming the model, and a rung naming a catalogued model is accepted
+
+### Requirement: `agents/FR-550` — a build role may spawn the harness's own sub-agents by default
+
+The shipped profile of every role that works in the run's workspace SHALL
+list the harness's sub-agent tool, `Agent`, among its built-in tools, and
+the catalog's built-in tools a profile may name SHALL hold `Agent` beside
+its older name `Task`. A layer that sets the role's `tools` replaces the
+list as before, so an operator can take `Agent` out again.
+
+#### Scenario: a workspace role's shipped tools hold Agent {#agents/FR-550/S1}
+- **GIVEN** a pipeline whose `coder` stage works in the run's workspace and whose `prepare` stage does not
+- **WHEN** the shipped profiles of both are read
+- **THEN** the coder's built-in tools hold `Agent` and not `Task`, and `prepare` keeps `default`
+
+#### Scenario: the catalog names Agent and a launch passes it {#agents/FR-550/S2}
+- **WHEN** the catalog's built-in tools are read and a launch names `Read` and `Agent`
+- **THEN** the catalog holds `Agent` and `Task`, and the launch's `--tools` is `Read,Agent`

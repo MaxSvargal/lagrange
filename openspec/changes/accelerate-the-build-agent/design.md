@@ -231,3 +231,26 @@ with `MIX_ENV=test` builds into `_build/test` and no longer waits for the
 dev probe. A non-mix command still never waits, and a nested call by the
 holder still runs at once (`:global.trans` with the caller in the lock
 id).
+
+## D8. A sub-agent's call names its spawner (`engine/FR-545`)
+
+The harness puts `parent_tool_use_id` on every `assistant`, `user` and
+`stream_event` envelope a sub-agent produces, `null` at the top level.
+`Cli.Events.tool_events/1` copies a non-empty one onto each fact as
+`:parent_tool_use_id`, and `ToolCalls.payload/2` writes it beside
+`"tool_use_id"` only when present, so a top-level row and every older
+row are byte for byte as before. The canvas groups a sub-agent's calls
+under the spawning call by that key.
+
+## D9. `Agent` in the build tools (`agents/FR-550`)
+
+The pinned CLI (2.1.280, `lagrange_agent_cli_version`) defines the
+sub-agent tool with `name: "Agent"` and `aliases: ["Task"]`, and matches
+a tool by name or alias; its init event still lists `Task` for older
+readers, which is why `Cli.Events.spawning_tools/0` keeps both. Both
+names are accepted, so the shipped list uses `Agent`.
+No Lagrange test pipeline declares a workspace precondition, so S1
+declares one in its test and reads the coder's shipped profile through
+it. The API loop offers
+no sub-agent tool and leaves `Agent` out with a log line, as it does any
+name it cannot run.

@@ -390,12 +390,23 @@ defmodule Lagrange.ModelAccess.Cli.Events do
   A `tool_use` in an `assistant` envelope right after a text block whose last
   line is a label (`tool_label/1`) carries it as `:label` (`agents/FR-308`).
 
+  A call a sub-agent makes carries the spawning call's id as
+  `:parent_tool_use_id`, from the envelope's non-empty
+  `parent_tool_use_id`.
+
   Reads no `usage`: that is `extract_usage/1`'s, and summing per-turn usage
   double-counts. Unknown shapes yield `[]` rather than raising.
   """
   @spec tool_events(map()) :: [map()]
-  def tool_events(%{"type" => "assistant", "message" => %{"content" => content}})
-      when is_list(content) do
+  def tool_events(%{"parent_tool_use_id" => parent} = event)
+      when is_binary(parent) and parent != "" do
+    event |> tool_facts() |> Enum.map(&Map.put(&1, :parent_tool_use_id, parent))
+  end
+
+  def tool_events(event), do: tool_facts(event)
+
+  defp tool_facts(%{"type" => "assistant", "message" => %{"content" => content}})
+       when is_list(content) do
     {facts, _previous} =
       Enum.flat_map_reduce(content, nil, fn block, previous ->
         {Enum.map(invoked(block), &labelled(&1, previous)), block}
@@ -404,25 +415,25 @@ defmodule Lagrange.ModelAccess.Cli.Events do
     facts
   end
 
-  def tool_events(%{"type" => "user", "message" => %{"content" => content}})
-      when is_list(content) do
+  defp tool_facts(%{"type" => "user", "message" => %{"content" => content}})
+       when is_list(content) do
     Enum.flat_map(content, &resolved/1)
   end
 
   # The announcement. `input` is absent rather than `nil`, so merging it with
   # the completion under one `tool_use_id` cannot blank the input.
-  def tool_events(%{
-        "type" => "stream_event",
-        "event" => %{
-          "type" => "content_block_start",
-          "content_block" => %{"type" => "tool_use", "id" => id, "name" => name}
-        }
-      })
-      when is_binary(id) and id != "" and is_binary(name) and name != "" do
+  defp tool_facts(%{
+         "type" => "stream_event",
+         "event" => %{
+           "type" => "content_block_start",
+           "content_block" => %{"type" => "tool_use", "id" => id, "name" => name}
+         }
+       })
+       when is_binary(id) and id != "" and is_binary(name) and name != "" do
     [%{tool_use_id: id, name: name, status: "invoked"}]
   end
 
-  def tool_events(_event), do: []
+  defp tool_facts(_event), do: []
 
   # `TranscriptPayload` refuses a `:tool_call` row without both, so drop it here.
   defp invoked(%{"type" => "tool_use", "id" => id, "name" => name} = block)

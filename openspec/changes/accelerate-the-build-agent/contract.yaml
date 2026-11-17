@@ -52,3 +52,12 @@ scenarios:
   - id: platform/FR-273/S2
     test: test/lagrange_gen/owner_list_test.exs
     app: lagrange_gen
+  - id: engine/FR-545/S3
+    test: test/lagrange/engine/roles/model/tool_calls_test.exs
+    app: lagrange_model_access
+  - id: agents/FR-550/S1
+    test: test/lagrange/engine/profiles/build_tools_test.exs
+    app: lagrange_engine
+  - id: agents/FR-550/S2
+    test: test/lagrange/model_access/build_tools_test.exs
+    app: lagrange_model_access

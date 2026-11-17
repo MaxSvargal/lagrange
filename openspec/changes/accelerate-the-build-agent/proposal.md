@@ -61,6 +61,13 @@ of a product's production (design.md, Evidence):
   command's turn on its `MIX_ENV`, so a test step never waits behind a
   dev server's compile; commands into one build directory still run one
   at a time.
+- **A sub-agent's tool call names the call that spawned it
+  (`engine/FR-545`, modified).** `Cli.Events.tool_events/1` carries the
+  envelope's `parent_tool_use_id`, and a `:tool_call` row writes it, so
+  the canvas can show each sub-agent's focus.
+- **The build roles may spawn sub-agents by default (`agents/FR-550`).**
+  `Agent` joins the shipped built-in tools of every workspace role and
+  the catalog's built-in tools.
 - **A warm mix node is designed (design.md, D6),** not built here.
 
 ## Non-Goals
@@ -91,7 +98,8 @@ None.
 - `hosting`: adds `agents/FR-548` and `sandbox/FR-319`; modifies
   `sandbox/FR-312`.
 - `model-access`: adds `model-access/FR-077`.
-- `model-access`: adds `agents/FR-549`.
+- `model-access`: adds `agents/FR-549` and `agents/FR-550`.
+- `engine`: modifies `engine/FR-545`.
 - `platform`: adds `platform/FR-273`.
 
 ## Impact
@@ -99,9 +107,9 @@ None.
 - `packages/lagrange_hosting/lib/lagrange/hosting/mix_command.ex`,
   `probe.ex`, `script.ex`.
 - `packages/lagrange_model_access`: `PlanCap` (one migration), `Seed`,
-  `Catalog`, `Cli.Args`, `Api`.
+  `Catalog`, `Cli.Args`, `Cli.Events`, `Api`.
 - `packages/lagrange_engine`: `Profiles`, `Profiles.Profile`,
-  `Profiles.Loader`.
+  `Profiles.Loader`, `Profiles.Defaults`, `Roles.Model.ToolCalls`.
 - `packages/lagrange_gen`: a new `owner_list` generator, its usage rule
   and its `ops/seams.exs` entry.
 
