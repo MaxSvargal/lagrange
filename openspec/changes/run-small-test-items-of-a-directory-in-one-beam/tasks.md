@@ -1,0 +1,31 @@
+## 1. Measure the start (`testing/FR-1332`)
+
+- [ ] 1.1 Write `testing/FR-1332/S3` and `S4` first in `packages/gatehouse/test/gatehouse/tests/boot_overhead_test.exs`: a stub step whose three lanes print "Finished in" lines for known walls; red with no overhead row and no report line. Then record each lane's wall less ExUnit time in `Gatehouse.Tests.Store` and print it with the count under 10 s in `Gatehouse.Tests.SerialReport`. Verify S3, S4 and `serial_report_test.exs`. Oracle: using the ExUnit time as the overhead gives 40 s for the second item. {tokens: 40000}
+  Verify: -
+  Fault-injection: -
+  Caught-by: -
+
+- [ ] 1.2 Write `testing/FR-1332/S1` and `S2` first in the same file with recorded overheads; then add the floor reader (`merge_floor:` key in `Gatehouse.Tests.Settings`, median of five, bounds 10 and 60, the `item_floor` seconds with no row). Verify S1, S2, `settings_test.exs`. Oracle: the mean instead of the median gives 30 s for S1's first directory. {tokens: 35000}
+  Verify: -
+  Fault-injection: -
+  Caught-by: -
+
+## 2. Merge small items (`testing/FR-1331`)
+
+- [ ] 2.1 After 1.2, write `testing/FR-1331/S1`, `S3` and `S4` first in `packages/gatehouse/test/gatehouse/tests/small_item_merge_test.exs` with a table of fake lanes (as `item_floor_test.exs`); then add the merge to `Gatehouse.Tests.Lanes.affected_lanes/4` (design D1). Verify S1, S3, S4, `item_floor_test.exs` and `risk_order_test.exs`. Oracle: grouping by directory only merges a machine-global file with a pooled one in S3. {tokens: 60000}
+  Verify: -
+  Fault-injection: -
+  Caught-by: -
+
+- [ ] 2.2 After 2.1, write `testing/FR-1331/S2` and `S5` first in the same file and `red_stop_test.exs`; then carry the file ranks in the item check and name the file's own rank in the failure line (design D2). Verify S2, S5 and the existing red-stop and lane tests. Oracle: naming the item's rank prints rank 1 for the r3 file in S2. {tokens: 45000}
+  Verify: -
+  Fault-injection: -
+  Caught-by: -
+
+## 3. Gates
+
+- [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate run-small-test-items-of-a-directory-in-one-beam --strict`. Verify each exits 0. {tokens: 15000}
+
+## 4. Measure
+
+- [ ] 4.1 {no-behavior: measurement} After 2.2 reaches the Mac, read the per-item overhead lines of three `affected` runs: items under 10 s of ExUnit time, the tail after the last item of 10 s or more, and the overhead median per directory; oracle: at most 8 small items and a tail under 60 s, and the 10x floor within bounds; `MEASURED <date>` in `docs/agents/measurements.md`. If the median overhead differs from the 10x rule's basis, set the factor from it. {tokens: 15000}

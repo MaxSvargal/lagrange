@@ -1,0 +1,36 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1331/S1
+    test: test/gatehouse/tests/small_item_merge_test.exs
+    app: gatehouse
+  - id: testing/FR-1331/S2
+    test: test/gatehouse/tests/small_item_merge_test.exs
+    app: gatehouse
+  - id: testing/FR-1331/S3
+    test: test/gatehouse/tests/small_item_merge_test.exs
+    app: gatehouse
+  - id: testing/FR-1331/S4
+    test: test/gatehouse/tests/small_item_merge_test.exs
+    app: gatehouse
+  - id: testing/FR-1331/S5
+    test: test/gatehouse/tests/small_item_merge_test.exs
+    app: gatehouse
+  - id: testing/FR-1332/S1
+    test: test/gatehouse/tests/boot_overhead_test.exs
+    app: gatehouse
+  - id: testing/FR-1332/S2
+    test: test/gatehouse/tests/boot_overhead_test.exs
+    app: gatehouse
+  - id: testing/FR-1332/S3
+    test: test/gatehouse/tests/boot_overhead_test.exs
+    app: gatehouse
+  - id: testing/FR-1332/S4
+    test: test/gatehouse/tests/boot_overhead_test.exs
+    app: gatehouse
