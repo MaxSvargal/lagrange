@@ -1,11 +1,11 @@
 # Peak MB per gate step (verification/FR-905); `mix gatehouse.memory --write` records it.
 ash_codegen	12
-boundary.packages	10
+boundary.packages	10	# change: judge-tests-by-work-not-host-speed
 compile	214
-complexity	17
-gate_answers	9
+complexity	17	# change: judge-tests-by-work-not-host-speed
+gate_answers	9	# change: judge-tests-by-work-not-host-speed
 package_surface	241
 package_tests	9
 quarantine	7
-registries	22
+registries	22	# change: judge-tests-by-work-not-host-speed
 source_rules	140
