@@ -44,6 +44,12 @@ platform accounts' session:
 config :lagrange_test_kit_web, sign_in: {MyAppWeb.TestSignIn, :sign_in}
 ```
 
+The platform accounts' sign-in compiles only in a product that depends on
+`lagrange_web_kit`; without it, a `live_as/4` that would sign in that way fails
+the compile naming the package. The kit brings in none of the platform
+packages its own suite uses, and no dependency's `test/support`
+(`testing/FR-1088`).
+
 A `use` may pass any journey option itself. A journey module whose
 `endpoint:` or case module is missing does not compile, and the error names
 the option. The tenant a journey or a surface check parks its run in comes
