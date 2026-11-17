@@ -251,6 +251,7 @@ defmodule Lagrange.Loop.Runner do
       coder: coder,
       profile: opts[:profile],
       check: if(mode == :plan, do: PlanRun.check(check, config, first, opts), else: check),
+      fingerprint: Keyword.get(opts, :fingerprint, &Gatehouse.Environment.fingerprint/1),
       agent: Keyword.get(opts, :agent, Lagrange.Loop.Agent.Cli),
       agent_opts: Keyword.get(opts, :agent_opts, []),
       branches: branches,
@@ -1181,10 +1182,10 @@ defmodule Lagrange.Loop.Runner do
 
     check =
       st.check.(st.worktree, gate, st.base, gate_opts(st, task.change, task.id))
+      |> Map.put_new_lazy(:tree, fn -> Worktree.snapshot_tree(st.worktree) end)
 
     trace(st, task.change, task.id, gate, check)
-    check = ran_out(check, st, task.change, gate)
-    Map.put_new_lazy(check, :tree, fn -> Worktree.snapshot_tree(st.worktree) end)
+    ran_out(check, st, task.change, gate)
   end
 
   defp ran_out(%{environment: :heavy_run}, st, change, gate) do
@@ -2309,15 +2310,49 @@ defmodule Lagrange.Loop.Runner do
   defp figures("loop_ended", d),
     do: %{"scope" => "loop", "outcome" => to_string(d["outcome"]), "exit" => d["exit"]}
 
-  @doc "Records `check` of `gate` for `change` and `task` as one `gate_run` event (`coding-loop/FR-265`)."
+  @doc """
+  Records `check` of `gate` for `change` and `task` as one `gate_run` event
+  (`coding-loop/FR-265`) with the tree, the base commit, the environment
+  fingerprint, the outcome and, for a red, its findings (`coding-loop/FR-526`,
+  `coding-loop/FR-527`).
+  """
   def trace(st, change, task, gate, check) do
-    record(st, nil, change, "gate_run", %{
+    exit = Map.get(check, :exit, if(check.passed, do: 0, else: 1))
+    outcome = outcome(check, exit)
+
+    data = %{
       "task" => task,
       "gate" => gate,
-      "exit" => Map.get(check, :exit, if(check.passed, do: 0, else: 1)),
+      "exit" => exit,
       "duration_ms" => Map.get(check, :duration_ms),
-      "log" => Map.get(check, :log)
-    })
+      "log" => Map.get(check, :log),
+      "tree" => check[:tree] || (st[:worktree] && Worktree.snapshot_tree(st.worktree)),
+      "base" => st[:worktree] && (Git.commit(st.worktree, st.base) || st.base),
+      "env" => fingerprint(st, change, task),
+      "outcome" => outcome
+    }
+
+    data =
+      if outcome == "green",
+        do: data,
+        else: Map.put(data, "findings", check_data(check)["findings"])
+
+    record(st, nil, change, "gate_run", data)
+  end
+
+  defp fingerprint(st, change, task),
+    do: (st[:fingerprint] || (&Gatehouse.Environment.fingerprint/1)).(env(st, change, task))
+
+  @doc "The `coding-loop/FR-527` outcome of `check`, whose gate exited `exit`."
+  @spec outcome(map(), integer() | nil) :: String.t()
+  def outcome(check, exit) do
+    cond do
+      exit == 0 and check.passed -> "green"
+      exit == 75 -> "capped"
+      Map.get(check, :environment) == :harness -> "harness"
+      person_red(check) != nil -> "red_person"
+      true -> "red_agent"
+    end
   end
 
   # The `GATEHOUSE_*` context of a gate run or event for `change` and

@@ -30,7 +30,14 @@
 
 ## 3. No gate on a tree that already holds its red
 
-- [ ] 3.1 Write `coding-loop/FR-526/S3` and `S4` first in `packages/lagrange_loop/test/lagrange/loop/red_reuse_test.exs`, with a scripted gate that counts its runs; red while every start runs the gate. Then add `Gatehouse.Environment.fingerprint/1` by design D4 and the `tree`, `base`, `env`, `outcome` and red `findings` fields to the `gate_run` event of `trace/5`, with no reuse yet. Verify S3 and S4 pass and `mix lagrange.loop log` still prints each gate run. Oracle: one more executable on a PATH directory changes the fingerprint; the same PATH and times keep it. {tokens: 60000}
+- [x] 3.1 Write `coding-loop/FR-526/S3` and `S4` first in `packages/lagrange_loop/test/lagrange/loop/red_reuse_test.exs`, with a scripted gate that counts its runs; red while every start runs the gate. Then add `Gatehouse.Environment.fingerprint/1` by design D4 and the `tree`, `base`, `env`, `outcome` and red `findings` fields to the `gate_run` event of `trace/5`, with no reuse yet. Verify S3 and S4 pass and `mix lagrange.loop log` still prints each gate run. Oracle: one more executable on a PATH directory changes the fingerprint; the same PATH and times keep it. {tokens: 60000}
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/red_reuse_test.exs test/lagrange/loop/gate_log_test.exs` (S3, S4 and the outcome test green, and `Log.text` prints each `gate_run`; the `gate_log_test.exs:52` failure is the older assertion of 2.1). The runner takes a `fingerprint:` function, by default `Gatehouse.Environment.fingerprint/1`, so a test names the machine; besides each PATH directory's time the fingerprint holds its entry count, since a time has one-second grain.
+  Fault-injection: packages/gatehouse/lib/gatehouse/environment.ex -- `fingerprint/1` left out the PATH directories
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/red_reuse_test.exs:62 -- "one more executable on a PATH directory changes the fingerprint"
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- `trace/5` recorded no `tree`
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/red_reuse_test.exs:78 -- "a red under another fingerprint runs the gate and records the key"
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- `outcome/2` never gave `red_person`
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/red_reuse_test.exs:119 -- "each gate run records its outcome"
 - [ ] 3.2 Write `coding-loop/FR-526/S1`, `S2` and `S5` first in the same file; red on `main`, where the gate runs again after each park and after a turn with no edit. Then add the lookup of design D5 behind `start_check/2` and before the check of `checked/7`, the `check_reused` event naming the reused event, and the park keyed `red-unmoved:<change>:<task>` for a task whose last run stalled on the reused verdict; a check on a `verify_host` is never reused. Verify the five scenarios of FR-526 and `coding-loop/FR-033` S5 pass. Oracle: the scripted gate's run count is 1 across 1.1's park and 1.2's start in S1. {tokens: 90000}
 
 ## 4. Where the gate time went
