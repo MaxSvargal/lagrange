@@ -45,12 +45,6 @@ defmodule LagrangeWeb.OrganizationHTML do
   def refusal_message(:password_change_required),
     do: gettext("This organization asks you to set a new password before you continue.")
 
-  def refusal_message(:join_failed),
-    do:
-      gettext(
-        "Joining did not complete, and nothing was changed. Try again from your organizations."
-      )
-
   def refusal_message(_other), do: gettext("That organization is not available to you.")
 
   @doc """
@@ -115,51 +109,6 @@ defmodule LagrangeWeb.OrganizationHTML do
           {gettext("Create organization")}
         </Button.button>
       </.form>
-    </section>
-    """
-  end
-
-  @doc """
-  The organizations this person may join by their confirmed address's domain.
-
-  Drawn above the creation form on `none.html.heex` and `index.html.heex`, the
-  two pages a person without the organization they want lands on. Each offer
-  is a press, never a grant made on their behalf: joining is the person's own
-  act, and the controller re-derives the offer before it
-  grants anything.
-
-  ⚠️ Renders nothing when there is nothing to offer, so a person nobody's
-  domain admits sees the pages exactly as they were.
-  """
-  attr :offers, :list, required: true
-
-  def join_offers(assigns) do
-    ~H"""
-    <section :if={@offers != []} id="join-offers" class="mt-10 border-t border-border pt-8">
-      <h2 class="text-lg font-medium">{gettext("Join by your email address")}</h2>
-      <p class="mt-1 text-sm text-muted-foreground">
-        {gettext(
-          "These organizations admit anyone with a confirmed address at your email domain. Joining makes you a member, and this session will start working in it."
-        )}
-      </p>
-
-      <ul class="mt-4 space-y-3">
-        <li :for={offer <- @offers} id={"join-offer-#{offer.tenant_id}"}>
-          <.form
-            for={%{}}
-            action={~p"/organizations/#{offer.tenant_id}/join"}
-            method="post"
-            id={"join-#{offer.tenant_id}"}
-          >
-            <button
-              type="submit"
-              class="w-full rounded border border-input px-4 py-3 text-left hover:bg-wash-hover"
-            >
-              <span class="font-medium">{gettext("Join %{name}", name: offer.name)}</span>
-            </button>
-          </.form>
-        </li>
-      </ul>
     </section>
     """
   end

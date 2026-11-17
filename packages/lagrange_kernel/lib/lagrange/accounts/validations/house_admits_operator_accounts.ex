@@ -3,8 +3,8 @@ defmodule Lagrange.Accounts.Validations.HouseAdmitsOperatorAccounts do
   The house tenant admits operators' studio accounts and nobody else.
 
     * On `Membership :grant`, the user granted must be a studio account.
-    * On `Invitation :invite` and `EmailDomainClaim :claim`, a house tenant
-      is refused outright: nobody joins it by invitation or by domain.
+    * On `Invitation :invite`, a house tenant is refused outright: nobody
+      joins it by invitation.
 
   Runs whatever the actor and with authorization off, so no path into the
   house tenant skips it.

@@ -1,11 +1,11 @@
 defmodule Lagrange.Verification.Resolver do
   @moduledoc """
   The platform's DNS lookup seam (`platform/FR-034`): the CNAME chain and
-  TXT records that custom-domain and email-domain verification observe.
+  TXT records that custom-domain verification observes.
 
   A behaviour, so verification runs with no network in tests. It answers
   questions and decides nothing: whether an answer proves control is the
-  caller's, such as `Lagrange.Accounts.VerifyEmailDomain`.
+  caller's.
   Configured with `config :lagrange_kernel, Lagrange.Verification.Resolver, implementation:`.
   """
   @moduledoc tier: :extension

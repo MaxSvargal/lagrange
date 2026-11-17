@@ -24,4 +24,10 @@ defmodule Lagrange.Product.SlugTest do
 
     assert Lagrange.Config.product_slug() == "lagrange"
   end
+
+  @tag scenario: "platform/FR-083/S3"
+  test "no label under the old name proves anything" do
+    refute Code.ensure_loaded?(Lagrange.Accounts.EmailDomainClaim)
+    refute Code.ensure_loaded?(Lagrange.Accounts.DomainJoining)
+  end
 end

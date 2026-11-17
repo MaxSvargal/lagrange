@@ -711,8 +711,8 @@ The platform keeps what any product needs to sell to and serve its
 customers: accounts, tenancy, billing, metering, storage and assets,
 notifications, inbound and outbound webhooks, operators, passkeys,
 verification and observability. A platform service that needs a mechanism
-the hosting capability also uses, such as resolving a DNS TXT record to
-verify an email domain, gets it from a platform service, never from hosting.
+the hosting capability also uses, such as resolving a DNS record, gets it
+from a platform service, never from hosting.
 
 The rule is measured on the domain reference graph, like
 `platform/FR-001`. It is what lets a product that hosts nothing ship
@@ -724,9 +724,8 @@ without hosting.
 - **AND** adding one fails the build with the edge named, even after the baseline is regenerated
 
 #### Scenario: an email domain verifies without hosting {#platform/FR-034/S2}
-- **WHEN** a person verifies their organization's email domain by a DNS TXT record
-- **THEN** the record is resolved by a platform service
-- **AND** the verification succeeds and fails exactly as it did before, with the same message
+- **WHEN** the domain reference graph is measured after email-domain claims are removed
+- **THEN** a platform service that resolves DNS records reaches no `Hosting` or `Routing` module
 
 #### Scenario: a product without the extension hosts nothing {#platform/FR-034/S3}
 - **WHEN** a product that does not register the hosting extension boots
@@ -1737,9 +1736,10 @@ leaves nothing.
 
 The DNS labels a domain owner publishes, the cookies a browser holds, and the
 language fragment a model reads SHALL take the product's name or slug. A value the framework
-published under the old name SHALL still be accepted where it is read: a TXT
-record at `_axonn-join` still proves a domain, and a cookie named `_axonn_known`
-or `_axonn_passkey` is still read and is written back under the new name.
+published under the old name SHALL still be accepted where it is read: a cookie
+named `_axonn_known` or `_axonn_passkey` is still read and is written back under
+the new name. No DNS label is read under the old name: email-domain claims, the
+one proof that read `_axonn-join`, are removed.
 
 #### Scenario: the slug derives from the declared name {#platform/FR-083/S1}
 - **WHEN** the configured product's name is `My Product 2`
@@ -1750,8 +1750,8 @@ or `_axonn_passkey` is still read and is written back under the new name.
 - **THEN** `product_slug/0` is `lagrange`
 
 #### Scenario: a record at the old label still proves a domain {#platform/FR-083/S3}
-- **WHEN** a domain publishes its token at `_axonn-join` and nothing at the product's label
-- **THEN** the claim is verified
+- **WHEN** a domain publishes a token at `_axonn-join`
+- **THEN** nothing reads it, and no organization admits anybody by it
 
 #### Scenario: a browser's old cookie is read and rewritten {#platform/FR-083/S4}
 - **WHEN** a request carries only the signed `_axonn_known` cookie

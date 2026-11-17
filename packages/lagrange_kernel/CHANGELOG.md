@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Breaking
+
+- Email-domain joining is gone: `Lagrange.Accounts.EmailDomainClaim` (`join_label/0`, `join_name/1`) and the `Lagrange.Platform.TestSupport.Generators.Accounts.domain_offer/0` generator. A migration drops the `email_domain_claims` and `join_exclusions` tables. The upgrade names each call of `Lagrange.Accounts.DomainJoining.offers_for/1` and `join/2` a product still makes.
+
 - `Lagrange.Platform.Release.Template.build/3` and `Lagrange.Platform.Suite.prepare/2` take `roles: [owner: o, app: a]`: the template build connects, migrates and owns as the owner (`testing/FR-1182`).
 - The upgrade moves a product's `Lagrange.Engine.Run.Request.Refused` to `Lagrange.Engine.Port.AgentRuns.Refused`, and a match on its `reason`, in a struct pattern or in a function head of a `defimpl` for it, to `detail`, with one notice per site (`engine/FR-574`).
 - The upgrade moves a product's `Lagrange.Engine.Flow.Runner.start/3`, `Lagrange.Engine.Workers.StageWorker.enqueue/2,3,4` and `Lagrange.Engine.Admission` `claim/2`, `occupy/2` and `open/2` calls to `Lagrange.Engine.Flow.start/3` and `Lagrange.Engine.Port.AgentRuns`, a bare `StageWorker` or `Flow.Runner` to `AgentRuns.stage_worker/0` or `Flow.worker/0`, and drops the alias once nothing names the module (`engine/FR-574`). It names each reference it leaves, such as `Admission.release/1`, with one notice per line.

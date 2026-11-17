@@ -139,6 +139,7 @@ defmodule LagrangeHost.HostEdgeTest do
     \t\t\thealth_uri #{serving}
     \t\t\thealth_interval 1s
     \t\t\thealth_timeout 1s
+    \t\t\tstream_close_delay 1h
     """
   end
 
@@ -163,6 +164,7 @@ defmodule LagrangeHost.HostEdgeTest do
              \t\t\tlb_policy first
              \t\t\thealth_uri /_lagrange/serving
              \t\t\thealth_interval 1s
+             \t\t\tstream_close_delay 1h
              \t\t}
              \t}
              }

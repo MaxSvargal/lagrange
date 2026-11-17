@@ -112,8 +112,6 @@ fun Lagrange.Accounts.BoundSessions.seen/4
 fun Lagrange.Accounts.BoundSessions.topic/1
 fun Lagrange.Accounts.ConfirmationLinkHandoff.hold/2
 fun Lagrange.Accounts.ConfirmationLinkHandoff.take/1
-fun Lagrange.Accounts.EmailDomainClaim.join_label/0
-fun Lagrange.Accounts.EmailDomainClaim.join_name/1
 fun Lagrange.Accounts.IdentityUrl.absolute/1
 fun Lagrange.Accounts.Invitation.default_expiry/0
 fun Lagrange.Accounts.Invitation.refusal/1
@@ -371,7 +369,6 @@ module Lagrange.Accounts.Binding
 module Lagrange.Accounts.BoundSession
 module Lagrange.Accounts.BoundSessions
 module Lagrange.Accounts.ConfirmationLinkHandoff
-module Lagrange.Accounts.EmailDomainClaim
 module Lagrange.Accounts.Event
 module Lagrange.Accounts.IdentityUrl
 module Lagrange.Accounts.Invitation

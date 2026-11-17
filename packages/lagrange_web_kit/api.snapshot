@@ -99,10 +99,8 @@ fun LagrangeWeb.Live.PasskeysLive.studio_path/1
 fun LagrangeWeb.OrganizationController.bind/2
 fun LagrangeWeb.OrganizationController.create/2
 fun LagrangeWeb.OrganizationController.index/2
-fun LagrangeWeb.OrganizationController.join/2
 fun LagrangeWeb.OrganizationHTML.create_organization_form/1
 fun LagrangeWeb.OrganizationHTML.creation_error_message/1
-fun LagrangeWeb.OrganizationHTML.join_offers/1
 fun LagrangeWeb.OrganizationHTML.refusal_message/1
 fun LagrangeWeb.Plugs.BackgroundAnswer.document/1
 fun LagrangeWeb.Plugs.BackgroundAnswer.document_header/0

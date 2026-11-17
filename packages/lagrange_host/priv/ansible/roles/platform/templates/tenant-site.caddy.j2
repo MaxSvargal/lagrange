@@ -10,6 +10,7 @@
 			lb_policy first
 			health_uri {{ lagrange_edge_row.serving_path | default('/_lagrange/serving') }}
 			health_interval 1s
+			stream_close_delay 1h
 		}
 	}
 }

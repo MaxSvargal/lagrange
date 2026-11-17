@@ -269,9 +269,6 @@ defmodule Lagrange.Accounts.Invitation do
       change(set_attribute(:accepted_at, &DateTime.utc_now/0))
       change(Lagrange.Accounts.Invitation.Changes.RecordAuditSubject)
       change(Lagrange.Accounts.Invitation.Changes.GrantMembership)
-
-      # After the grant, in the same transaction.
-      change(Lagrange.Accounts.Invitation.Changes.ClearJoinExclusion)
     end
   end
 
