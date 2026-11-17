@@ -12,4 +12,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate run-the-worktree-check-first-and-warm-new-lanes --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [x] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate run-the-worktree-check-first-and-warm-new-lanes --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
