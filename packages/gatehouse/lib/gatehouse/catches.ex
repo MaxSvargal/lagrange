@@ -25,7 +25,8 @@ defmodule Gatehouse.Catches do
   end
 
   @doc """
-  Appends a row and a `gate_step` event per result that ran, and one
+  Appends a row and a `gate_step` event per result that ran (an overload
+  rerun, `testing/FR-1349`, among them), and one
   `gate_run` event; a failed write is printed and changes nothing. `env:`
   the environment the events' context is read from; `seconds:` the run's
   wall time, else the sum of its steps'.
@@ -57,7 +58,7 @@ defmodule Gatehouse.Catches do
   defp write_events(root, gate, results, opts) do
     ran =
       for %Result{status: status} = result <- results,
-          status not in [:earlier, :environment],
+          status not in [:earlier, :environment] or result.kind == :overload,
           do: result
 
     seconds = Keyword.get_lazy(opts, :seconds, fn -> Enum.sum_by(ran, & &1.seconds) end)

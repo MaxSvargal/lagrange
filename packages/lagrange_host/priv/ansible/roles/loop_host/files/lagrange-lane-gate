@@ -1,19 +1,26 @@
 #!/usr/bin/env bash
 # Managed by ops/ansible (role loop_host, deployment/FR-370).
 #
-# Run a lane's commit gate on its exact tree in a lane-gate seat, attached:
-#   lagrange-lane-gate REPO < BUNDLE
+# Run a lane's gate on its exact tree in a lane-gate seat, attached (deployment/FR-370, deployment/FR-422):
+#   lagrange-lane-gate REPO [GATE] < BUNDLE
+#   lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS]
+#
+#   GATE is precommit (the default), prepush or step:NAME. A prepush or a step runs as `mix prepush` or
+#   `mix gatehouse.step NAME --all` inside `mix gatehouse.heavy`, so it takes the host's heavy seats and queue order.
+#   `heavy` runs `mix gatehouse.heavy ARGS` in the first seat's clone: another seat asks for this one's report and
+#   claims, renews or settles one of its queued runs (testing/FR-1346, testing/FR-1350).
 #
 #   BUNDLE is a git bundle of one ref, the lane's tree as a commit, over a base commit the mirror holds
 #   (`git bundle create - BASE..REF`). The entry takes a free seat of REPO (settings in lane-gate-REPO.env),
 #   fetches the mirror into the seat's clone, checks the bundled commit out detached and runs `mix deps.get`
-#   and `mix precommit` there in a unit of lagrange-runs.slice, with GATEHOUSE_LOCAL_ONLY=1 so the gate
+#   and the gate there in a unit of lagrange-runs.slice, with GATEHOUSE_LOCAL_ONLY=1 so the gate
 #   runs here. It prints "lane-gate: seat N of REPO runs tree TREE ...", streams the gate's output and exits
 #   with its status; the clone is back at the base once the run ends, however it ends.
 #
-#   Exit 75, starting nothing: every seat is held (the holders are named), or the idle cores, the cores less
-#   the one-minute load, are fewer than the floor. Exit 2, starting nothing: a bundle over a commit the
-#   mirror does not hold, or no bundle at all.
+#   Exit 75, starting nothing: every seat is held (the holders are named), or, for a precommit, the idle cores, the
+#   cores less the one-minute load, are fewer than the floor, or, for a prepush or a step, the one-minute load is at or
+#   over the ceiling, LANE_GATE_LOAD_PER_CPU (1.5) times the cores (testing/FR-1348). Exit 2, starting nothing: a
+#   bundle over a commit the mirror does not hold, no bundle at all, a gate it does not know, or a repository with no settings.
 #
 # Run by the loop account itself, over ssh; the unit lives in its own `systemd --user` manager.
 set -euo pipefail
@@ -21,13 +28,33 @@ set -euo pipefail
 busy=75
 die() { printf 'lagrange-lane-gate: %s\n' "$*" >&2; exit 2; }
 
-[ $# -eq 1 ] || die "usage: lagrange-lane-gate REPO < BUNDLE"
+usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME] < BUNDLE, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS]"
+[ $# -ge 1 ] || die "$usage"
 repo="$1"
+shift
+gate="${1:-precommit}"
+case "$gate" in
+  heavy) ;;
+  precommit | prepush) [ $# -le 1 ] || die "$usage" ;;
+  step:*)
+    [ $# -eq 1 ] || die "$usage"
+    case "${gate#step:}" in '' | *[!A-Za-z0-9._-]*) die "$gate names no step" ;; esac
+    ;;
+  *) die "$gate is not a gate: precommit, prepush or step:NAME" ;;
+esac
 case "$repo" in '' | *[!A-Za-z0-9._-]*) die "$repo is not a repository name" ;; esac
 conf="${LAGRANGE_LANE_GATE_CONF:-$HOME/.config/lagrange/lane-gate-$repo.env}"
 [ -r "$conf" ] || die "no $conf; $repo has no lane-gate seats on this host, converge the loop host"
 # shellcheck disable=SC1090
 . "$conf"
+
+# Another seat's question to this one's heavy-run queue, answered from the first clone.
+if [ "$gate" = heavy ]; then
+  shift
+  case "${1:-}" in seat | claim | renew | settle | status) ;; *) die "$usage" ;; esac
+  cd "$LANE_GATE_CLONE" || die "no clone at $LANE_GATE_CLONE; converge the loop host"
+  exec "$LANE_GATE_AS" -e -s mix gatehouse.heavy "$@"
+fi
 
 seats="${LANE_GATE_SEATS:-2}"
 floor="${LANE_GATE_FLOOR:-4}"
@@ -99,7 +126,13 @@ fi
 cores="$(nproc)"
 load="$(awk '{ print $1; exit }' "${LAGRANGE_LANE_GATE_LOADAVG:-/proc/loadavg}" 2>/dev/null || true)"
 idle="$(awk -v c="$cores" -v l="${load:-0}" 'BEGIN { i = c - l; if (i < 0) i = 0; printf "%d", i }')"
-if [ "$idle" -lt "$floor" ]; then
+ceiling="$(awk -v c="$cores" -v p="${LANE_GATE_LOAD_PER_CPU:-1.5}" 'BEGIN { printf "%g", c * p }')"
+if [ "$gate" != precommit ]; then
+  if awk -v l="${load:-0}" -v c="$ceiling" 'BEGIN { exit !(l >= c) }'; then
+    printf 'lagrange-lane-gate: load %s at or over the ceiling %s of %s cores; the host is busy\n' "$load" "$ceiling" "$cores" >&2
+    exit "$busy"
+  fi
+elif [ "$idle" -lt "$floor" ]; then
   printf 'lagrange-lane-gate: %s idle cores of %s, below the floor of %s (load %s); the host is busy\n' \
     "$idle" "$cores" "$floor" "$load" >&2
   exit "$busy"
@@ -141,11 +174,17 @@ unit="$(seat_unit "$seat")"
 printf 'tree %s from %s since %s\n' "$tree" "$(printf %s "${SSH_CLIENT:-local}" | cut -d " " -f 1)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$lock/holder"
 printf 'lane-gate: seat %s of %s runs tree %s in lagrange-runs.slice as %s\n' "$seat" "$repo" "$tree" "$unit"
 
+case "$gate" in
+  precommit) run='mix deps.get && mix precommit' ;;
+  prepush) run='mix deps.get && mix gatehouse.heavy -- mix prepush' ;;
+  step:*) run="mix deps.get && mix gatehouse.heavy -- mix gatehouse.step ${gate#step:} --all" ;;
+esac
+
 # In the background, so a hangup or a stop reaches the trap at once and stops the unit.
 systemd-run --user --quiet --collect --expand-environment=no --pipe --wait --unit="$unit" --slice=lagrange-runs.slice \
   --working-directory="$clone" \
   --setenv=GATEHOUSE_LOCAL_ONLY=1 \
-  "$LANE_GATE_AS" -e -s sh -c 'mix deps.get && mix precommit' < /dev/null &
+  "$LANE_GATE_AS" -e -s sh -c "$run" < /dev/null &
 child=$!
 set +e
 wait "$child"

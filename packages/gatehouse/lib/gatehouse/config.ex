@@ -35,6 +35,7 @@ defmodule Gatehouse.Config do
     :ash_codegen,
     :sobelow,
     :heavy_run,
+    :heavy,
     :budget,
     :vm_schedulers,
     :brief,
@@ -64,12 +65,28 @@ defmodule Gatehouse.Config do
   # `:root`, `:base` (the ref `Gatehouse.Base.with_ref/2` scopes),
   # `:base_env` (the `GATEHOUSE_BASE` reading, a value or `:unset`),
   # `:cache_dir`, `:docker_free_bytes`, `:disk_free_bytes`, `:disk_floor_env`
-  # (a value or `:unset`), `:cheap_env` (the `GATEHOUSE_CHEAP_*` readings, a map), `:heavy_port`, `:heavy_runs`, `:host_seats` (the host seat ports), `:docker`, `:git` and `:shellcheck`
+  # (a value or `:unset`), `:cheap_env` (the `GATEHOUSE_CHEAP_*` readings, a map), `:heavy_port`, `:heavy_runs`, `:loadavg` (a load file or a number for `Gatehouse.HeavyRun.Seat.load/0`), `:env` (the OS variables `env/1` reads, a map), `:host_seats` (the host seat ports), `:docker`, `:git` and `:shellcheck`
   # (executables), and `:mix_test` (a function in place of
   # `Gatehouse.Mutation.Runner.mix_test/5` for `Gatehouse.Tests.ReachReplay`).
   @doc false
   @spec override(atom()) :: term()
   def override(key), do: Keyword.get(overrides(), key)
+
+  @doc """
+  The OS variable `name`, read through the `:env` override first: a map of
+  names to values, where a nil value reads as unset.
+  """
+  @spec env(String.t()) :: String.t() | nil
+  def env(name) do
+    case Map.fetch(override(:env) || %{}, name) do
+      {:ok, value} -> value
+      :error -> System.get_env(name)
+    end
+  end
+
+  @doc "The `:env` override as a child process's `env:` list, nil unsetting."
+  @spec child_env() :: [{String.t(), String.t() | nil}]
+  def child_env, do: Map.to_list(override(:env) || %{})
 
   @doc false
   @spec put_override(atom(), term()) :: :ok

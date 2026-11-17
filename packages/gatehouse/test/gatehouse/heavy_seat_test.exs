@@ -1,0 +1,170 @@
+defmodule Gatehouse.HeavySeatTest do
+  # Sync: each test holds loopback ports it found by closing probes.
+  use ExUnit.Case, async: false
+
+  # protects: testing/FR-1346, a seat reports its load, its queue and its measured durations;
+  # testing/FR-1348, a seat admits heavy work only under its load ceiling
+
+  import Gatehouse.HeavyQueueFixture
+
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  @moduletag timeout: 180_000
+
+  defp with_env(context, env), do: %{context | env: context.env ++ env}
+
+  describe "testing/FR-1346/S1" do
+    @describetag scenario: "testing/FR-1346/S1"
+
+    test "the duration is the median of the last 5 green rows", %{tmp_dir: dir} do
+      context = queue(dir)
+
+      history(
+        context,
+        [{"prepush", 30, 1}] ++ for(s <- [700, 760, 780, 790, 800, 5000], do: {"prepush", s, 0})
+      )
+
+      assert %{"seconds" => 790, "samples" => 5, "source" => "history"} =
+               seat(context)["durations"]["prepush"]
+    end
+  end
+
+  describe "testing/FR-1346/S2" do
+    @describetag scenario: "testing/FR-1346/S2"
+
+    test "a cold kind falls back to the passed gate runs", %{tmp_dir: dir} do
+      context = queue(dir)
+      history(context, [{"prepush", 700, 0}])
+
+      for seconds <- [6000, 6200, 6600, 6800] do
+        data = %{"gate" => "prepush", "status" => "passed", "seconds" => seconds}
+        :ok = Gatehouse.Events.append(dir, "gate_run", data, test: false)
+      end
+
+      failed = %{"gate" => "prepush", "status" => "failed", "seconds" => 10}
+      :ok = Gatehouse.Events.append(dir, "gate_run", failed, test: false)
+
+      assert %{"seconds" => 6400, "samples" => 4, "source" => "gate_run"} =
+               seat(context)["durations"]["prepush"]
+    end
+  end
+
+  describe "testing/FR-1346/S3" do
+    @describetag scenario: "testing/FR-1346/S3"
+
+    test "the report holds the queue and the load, and changes nothing", %{tmp_dir: dir} do
+      context = with_env(queue(dir), [{"GATEHOUSE_SEAT_CPUS", "14"}])
+      load(context, 30)
+      held = put_ticket(context, "running", "prepush", 300)
+      first = put_ticket(context, "queued", "prepush", 20)
+      second = put_ticket(context, "queued", "step:sobelow", 10)
+
+      before =
+        for file <- File.ls!(context.queue),
+            do: {file, File.read!(Path.join(context.queue, file))}
+
+      report = seat(context)
+
+      assert report["cpus"] == 14
+      assert report["load"] == 30.0
+      assert report["ceiling"] == 21.0
+      assert [%{"id" => ^held, "kind" => "prepush", "elapsed" => elapsed}] = report["held"]
+      assert elapsed in 300..305
+      assert [%{"id" => ^first}, %{"id" => ^second, "kind" => "step:sobelow"}] = report["queued"]
+
+      assert before ==
+               for(
+                 file <- File.ls!(context.queue),
+                 do: {file, File.read!(Path.join(context.queue, file))}
+               )
+    end
+
+    test "the text report names the same", %{tmp_dir: dir} do
+      context = with_env(queue(dir), [{"GATEHOUSE_SEAT_CPUS", "14"}])
+      load(context, 30)
+      {out, 0} = heavy(context, ["seat"])
+      assert out =~ "14 CPUs, load 30, ceiling 21", out
+    end
+  end
+
+  describe "testing/FR-1346 the history row" do
+    @describetag scenario: "testing/FR-1346/S1"
+
+    test "a run that ends appends its kind, seconds and exit", %{tmp_dir: dir} do
+      context = queue(dir)
+      id = enqueue(context, "A", exit: 3)
+      release(assert_started("A"))
+      {_, 3} = heavy(context, ["wait", id])
+
+      [row] =
+        dir
+        |> Path.join("gatehouse/seat-history.tsv")
+        |> File.read!()
+        |> String.split("\n", trim: true)
+
+      assert ["bash -c", _seconds, "3", "0.5", _at] = String.split(row, "\t")
+    end
+  end
+
+  describe "testing/FR-1348/S1" do
+    @describetag scenario: "testing/FR-1348/S1"
+
+    test "over the ceiling a run waits, and starts once the load falls under it", %{tmp_dir: dir} do
+      context = with_env(queue(dir), [{"GATEHOUSE_SEAT_CPUS", "14"}])
+      load(context, 40)
+      enqueue(context, "A")
+      refute_started(3_000)
+
+      {status, 0} = heavy(context, ["status"])
+      assert status =~ "waiting: load 40 over ceiling 21", status
+
+      load(context, 20)
+      release(assert_started("A"))
+    end
+  end
+
+  describe "testing/FR-1348/S2" do
+    @describetag scenario: "testing/FR-1348/S2"
+
+    test "the configured load per CPU wins over the environment", %{tmp_dir: dir} do
+      context =
+        with_env(queue(dir), [{"GATEHOUSE_SEAT_CPUS", "16"}, {"GATEHOUSE_LOAD_PER_CPU", "1.0"}])
+
+      File.write!(Path.join(dir, ".gatehouse.exs"), "[heavy: [load_per_cpu: 2.0]]\n")
+      assert seat(context)["ceiling"] == 32.0
+
+      File.write!(Path.join(dir, ".gatehouse.exs"), "[]\n")
+      assert seat(context)["ceiling"] == 16.0
+    end
+  end
+
+  describe "the load reader" do
+    @describetag scenario: "testing/FR-1348/S1"
+
+    test "gate_slot.exs reads the same load as the seat", %{tmp_dir: dir} do
+      source = Path.expand("../../priv/mix/gate_slot.exs", __DIR__)
+      file = Path.join(dir, "loadavg")
+      File.write!(file, "7.25 1 1\n")
+
+      {out, 0} =
+        System.cmd(
+          "elixir",
+          [
+            "-e",
+            "Code.require_file(#{inspect(source)}); IO.inspect(Gatehouse.GateSlot.Offload.load())"
+          ],
+          env: [{"GATEHOUSE_LOADAVG", file}]
+        )
+
+      Gatehouse.Config.delete_override(:loadavg)
+      Gatehouse.Config.put_override(:env, %{"GATEHOUSE_LOADAVG" => file})
+
+      on_exit(fn ->
+        Gatehouse.Config.delete_override(:env)
+        Gatehouse.Config.put_override(:loadavg, 0.5)
+      end)
+
+      assert String.trim(out) == inspect(Gatehouse.HeavyRun.Seat.load())
+      assert Gatehouse.HeavyRun.Seat.load() == 7.25
+    end
+  end
+end

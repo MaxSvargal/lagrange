@@ -8,12 +8,18 @@ defmodule Gatehouse.HeavyRun.Queue do
   `Gatehouse.HeavyRun` does, runs the command with its timeout counted from
   then, and writes the exit code into the ticket, all under the queue lock. A
   ticket is `queued`, `running`, `ended`, `lost` or `superseded`, by a run of
-  a descendant sha on its branch (`deployment/FR-386`).
+  a descendant sha on its branch (`deployment/FR-386`); `routed` while another
+  seat runs it for this queue (`testing/FR-1347`), `claimed` while another
+  seat runs it for this one under a lease (`testing/FR-1350`). A run is
+  admitted only under the seat's load ceiling (`testing/FR-1348`), and each
+  run that ends leaves a row in the seat's duration history
+  (`Gatehouse.HeavyRun.Seat`).
   """
   @moduledoc tier: :internal
 
   alias Gatehouse.HeavyRun
-  alias Gatehouse.HeavyRun.{DockerDisk, Records}
+  alias Gatehouse.HeavyRun.{DockerDisk, Records, Remote, Route, Seat}
+  alias Gatehouse.HeavyRun.Seat.Sampler
   alias Gatehouse.HeavyRun.Queue.{Runner, Tickets}
 
   @poll_ms 1_000
@@ -24,6 +30,10 @@ defmodule Gatehouse.HeavyRun.Queue do
   @superseded_exit 130
   @tail_lines 40
   @final ["ended", "lost", "superseded"]
+  @route_ms 30_000
+  @lease_s 300
+  @refused_s 60
+  @state_exit 2
 
   @doc "This machine's queue directory, one per first seat port."
   @spec dir() :: Path.t()
@@ -33,6 +43,8 @@ defmodule Gatehouse.HeavyRun.Queue do
   Records a run and starts its runner, returning its id at once. `after:` an
   id of a run that must end first; `timeout_ms:` the run's time from its
   admission; `root:` the checkout its wait event and disk floor are read in;
+  `cwd:` the directory it runs in, the working directory by default; `pulled:`
+  the seat it was pulled from, which keeps it here (`testing/FR-1350`);
   `branch:` and `sha:` the commit, superseding the queued runs of an ancestor
   sha of that branch but `main`, read in the repository `repo:` (or the cwd).
   """
@@ -102,13 +114,15 @@ defmodule Gatehouse.HeavyRun.Queue do
       "id" => id,
       "command" => command,
       "path" => path,
-      "cwd" => File.cwd!(),
+      "cwd" => opts[:cwd] || File.cwd!(),
+      "pulled" => opts[:pulled],
       "root" => opts[:root],
       "env" => Runner.env_names(),
       "after" => opts[:after],
       "branch" => opts[:branch],
       "sha" => opts[:sha],
       "timeout_ms" => opts[:timeout_ms],
+      "kind" => Seat.kind(command),
       "enqueued" => now,
       "state" => "queued"
     }
@@ -238,23 +252,30 @@ defmodule Gatehouse.HeavyRun.Queue do
     queue = dir()
     tickets = Tickets.locked(queue, fn -> tend(queue, false) end)
     now = System.os_time(:microsecond)
-    running = Enum.filter(tickets, &(&1["state"] == "running"))
+    running = Enum.filter(tickets, &(&1["state"] in ["running", "routed", "claimed"]))
     queued = Enum.filter(tickets, &(&1["state"] == "queued"))
 
     holders =
       for ticket <- running,
           do:
-            "  #{ticket["id"]}  running #{since(now, ticket["admitted"])}  #{Tickets.label(ticket)}"
+            "  #{ticket["id"]}  #{where(ticket)} #{since(now, ticket["admitted"] || ticket["enqueued"])}  #{Tickets.label(ticket)}"
 
     waiting =
       for {ticket, index} <- Enum.with_index(queued, 1) do
         after_id = if ticket["after"], do: "  after #{ticket["after"]}", else: ""
 
-        "  #{index}. #{ticket["id"]}  waiting #{since(now, ticket["enqueued"])}#{after_id}  #{Tickets.label(ticket)}"
+        line =
+          "  #{index}. #{ticket["id"]}  waiting #{since(now, ticket["enqueued"])}#{after_id}  #{Tickets.label(ticket)}"
+
+        if ticket["waiting"], do: line <> "\n     waiting: #{ticket["waiting"]}", else: line
       end
 
     Enum.join(["holders:" | none(holders)] ++ ["queue:" | none(waiting)], "\n")
   end
+
+  defp where(%{"state" => "routed"} = ticket), do: "routed to #{ticket["seat"]}"
+  defp where(%{"state" => "claimed"} = ticket), do: "claimed by #{ticket["claimed_by"]}"
+  defp where(_ticket), do: "running"
 
   defp none([]), do: ["  none"]
   defp none(lines), do: lines
@@ -284,14 +305,16 @@ defmodule Gatehouse.HeavyRun.Queue do
     id = Path.basename(path, ".json")
     Runner.adopt_env(Tickets.read(queue, id))
     System.put_env("GATEHOUSE_HEAVY_PORT", Integer.to_string(Tickets.port_of(queue)))
+    ticket = Tickets.read(queue, id) || %{}
+    Process.put(:heavy_ceiling, Seat.ceiling(ticket["root"] || ticket["cwd"] || File.cwd!()))
 
-    if Tickets.locked(queue, fn -> claim(queue, id) end) == :ok,
+    if Tickets.locked(queue, fn -> take_runner(queue, id) end) == :ok,
       do: run_admitted(queue, wait_seat(queue, id))
 
     System.halt(0)
   end
 
-  defp claim(queue, id) do
+  defp take_runner(queue, id) do
     case Tickets.read(queue, id) do
       %{"state" => "queued", "pid" => pid} = ticket when pid in [nil, ""] ->
         Tickets.write(queue, Map.put(ticket, "pid", System.pid()))
@@ -307,7 +330,9 @@ defmodule Gatehouse.HeavyRun.Queue do
   end
 
   defp wait_seat(queue, id) do
-    case Tickets.locked(queue, fn -> admit(queue, id) end) do
+    decision = route(queue, id)
+
+    case Tickets.locked(queue, fn -> admit(queue, id, decision) end) do
       :wait ->
         Process.sleep(@poll_ms)
         wait_seat(queue, id)
@@ -317,7 +342,7 @@ defmodule Gatehouse.HeavyRun.Queue do
     end
   end
 
-  defp admit(queue, id) do
+  defp admit(queue, id, decision) do
     tickets = tend(queue, false)
     mine = Enum.find(tickets, &(&1["id"] == id))
 
@@ -325,7 +350,28 @@ defmodule Gatehouse.HeavyRun.Queue do
       mine == nil or mine["state"] != "queued" or mine["pid"] != System.pid() ->
         :gone
 
-      next(tickets)["id"] != id ->
+      match?({:remote, _}, decision) and routable?(tickets, mine) ->
+        {:remote, seat} = decision
+        now = System.os_time(:microsecond)
+        ticket = Map.merge(mine, %{"state" => "routed", "seat" => seat.name, "admitted" => now})
+        :ok = Tickets.write(queue, Map.delete(ticket, "waiting"))
+        {:routed, ticket, seat}
+
+      true ->
+        mine = if decision == :local, do: mark(queue, mine, "route", "local"), else: mine
+        admit_local(queue, tickets, mine)
+    end
+  end
+
+  defp admit_local(queue, tickets, mine) do
+    over = Seat.over(Seat.load(), Process.get(:heavy_ceiling) || Seat.ceiling())
+
+    cond do
+      next(tickets)["id"] != mine["id"] ->
+        :wait
+
+      over != nil ->
+        mark(queue, mine, "waiting", over)
         :wait
 
       true ->
@@ -334,18 +380,133 @@ defmodule Gatehouse.HeavyRun.Queue do
             :wait
 
           {:ok, token, release} ->
-            ticket = Map.put(mine, "admitted", System.os_time(:microsecond))
+            ticket =
+              mine |> Map.put("admitted", System.os_time(:microsecond)) |> Map.delete("waiting")
+
             :ok = Tickets.write(queue, Map.put(ticket, "state", "running"))
             {:ok, ticket, token, release}
         end
     end
   end
 
+  # Under the queue lock: `ticket` with `key` set to `value`, written when it changes.
+  defp mark(queue, ticket, key, value) do
+    if ticket[key] == value do
+      ticket
+    else
+      ticket = Map.put(ticket, key, value)
+      :ok = Tickets.write(queue, ticket)
+      ticket
+    end
+  end
+
+  # A run may go to another seat once each queued run before it stays here.
+  defp routable?(tickets, mine) do
+    tickets
+    |> queued()
+    |> Enum.take_while(&(&1["id"] != mine["id"]))
+    |> Enum.all?(&(&1["route"] == "local"))
+  end
+
+  # Outside the queue lock, since it may ask other seats: where the run would
+  # finish first, nil when no other seat is named or may take it now. The
+  # decision holds 30 s, and its line goes to the run's log when it changes.
+  defp route(queue, id) do
+    tickets = Tickets.all(queue)
+    mine = Enum.find(tickets, &(&1["id"] == id))
+    root = mine && (mine["root"] || mine["cwd"])
+    kind = mine && Seat.ticket_kind(mine)
+
+    with %{"state" => "queued", "pulled" => nil} <- Map.put_new(mine || %{}, "pulled", nil),
+         [_ | _] = seats <- remote_seats(root),
+         gate when is_binary(gate) <- Remote.gate(kind),
+         true <- (mine["route_after"] || 0) <= System.os_time(:second),
+         true <- routable?(tickets, mine) do
+      cached(fn -> decide(tickets, mine, root, kind, seats) end)
+    else
+      _ -> nil
+    end
+  end
+
+  defp remote_seats(root) do
+    with nil <- Process.get(:heavy_seats) do
+      seats = Remote.seats(root)
+      Process.put(:heavy_seats, seats)
+      seats
+    end
+  end
+
+  defp cached(fun) do
+    now = System.monotonic_time(:millisecond)
+
+    case Process.get(:heavy_route) do
+      {at, decision} when now - at < @route_ms ->
+        decision
+
+      _ ->
+        decision = fun.()
+        Process.put(:heavy_route, {now, decision})
+        decision
+    end
+  end
+
+  defp decide(tickets, mine, root, kind, seats) do
+    local = Seat.report(root, ceiling: Process.get(:heavy_ceiling))
+
+    ahead =
+      tickets
+      |> queued()
+      |> Enum.take_while(&(&1["id"] != mine["id"]))
+      |> Enum.map(&Seat.ticket_kind/1)
+
+    remotes = for seat <- seats, do: {seat, Remote.report(seat)}
+    {decision, line} = Route.decide(kind, local, ahead, remotes)
+
+    if Process.get(:heavy_route_line) != line do
+      Process.put(:heavy_route_line, line)
+      IO.puts("heavy run #{mine["id"]}: #{line}")
+    end
+
+    decision
+  end
+
   defp run_admitted(_queue, :gone), do: :ok
+
+  defp run_admitted(queue, {:routed, ticket, seat}) do
+    case Remote.run(ticket, seat) do
+      {:ran, code} ->
+        Tickets.locked(queue, fn ->
+          ended = %{"exit" => code, "ended" => System.os_time(:microsecond), "state" => "ended"}
+          Tickets.write(queue, queue |> Tickets.read(ticket["id"]) |> Map.merge(ended))
+        end)
+
+      {:refused, reason} ->
+        IO.puts("heavy run #{ticket["id"]}: #{seat.name} #{reason}; it waits for a seat here")
+
+        Tickets.locked(queue, fn ->
+          back = %{
+            "state" => "queued",
+            "route" => "local",
+            "route_after" => System.os_time(:second) + @refused_s
+          }
+
+          Tickets.write(
+            queue,
+            queue |> Tickets.read(ticket["id"]) |> Map.merge(back) |> Map.delete("seat")
+          )
+        end)
+
+        Process.delete(:heavy_route)
+        run_admitted(queue, wait_seat(queue, ticket["id"]))
+    end
+  end
 
   defp run_admitted(queue, {:ok, ticket, token, release}) do
     waited = div(ticket["admitted"] - ticket["enqueued"], 1000)
     if ticket["root"], do: HeavyRun.record_wait(ticket["root"], Tickets.label(ticket), waited)
+
+    sampler = Sampler.start()
+    started = System.monotonic_time(:millisecond)
 
     {code, extra} =
       try do
@@ -357,9 +518,14 @@ defmodule Gatehouse.HeavyRun.Queue do
           {1, %{}}
       end
 
+    load_max = Sampler.max_since(sampler, started)
+    Sampler.stop(sampler)
+    seconds = (System.monotonic_time(:millisecond) - started) / 1000
     ended = Map.merge(extra, %{"exit" => code, "ended" => System.os_time(:microsecond)})
 
     Tickets.locked(queue, fn ->
+      Seat.record(Seat.ticket_kind(ticket), seconds, code, load_max)
+
       Tickets.write(
         queue,
         queue |> Tickets.read(ticket["id"]) |> Map.merge(ended) |> Map.put("state", "ended")
@@ -379,12 +545,19 @@ defmodule Gatehouse.HeavyRun.Queue do
 
     tickets =
       for ticket <- Tickets.all(queue), kept?(queue, ticket, now) do
-        if ticket["state"] == "running" and not Tickets.alive?(ticket) do
-          lost = Map.merge(ticket, %{"state" => "lost", "ended" => System.os_time(:microsecond)})
-          :ok = Tickets.write(queue, lost)
-          lost
-        else
-          ticket
+        cond do
+          ticket["state"] in ["running", "routed"] and not Tickets.alive?(ticket) ->
+            lost =
+              Map.merge(ticket, %{"state" => "lost", "ended" => System.os_time(:microsecond)})
+
+            :ok = Tickets.write(queue, lost)
+            lost
+
+          ticket["state"] == "claimed" and now - (ticket["lease"] || 0) > @lease_s ->
+            lapsed(queue, ticket)
+
+          true ->
+            ticket
         end
       end
 
@@ -409,6 +582,127 @@ defmodule Gatehouse.HeavyRun.Queue do
   end
 
   defp kept?(_queue, _ticket, _now), do: true
+
+  # A claim whose puller stopped renewing: the run is queued again in its
+  # first place, its enqueue time unchanged, and the puller's settle is refused.
+  defp lapsed(queue, ticket) do
+    note =
+      "heavy run #{ticket["id"]}: the lease of #{ticket["claimed_by"]} lapsed; queued again\n"
+
+    File.write!(Tickets.log_path(queue, ticket["id"]), note, [:append])
+
+    back =
+      ticket
+      |> Map.merge(%{"state" => "queued", "lapsed_by" => ticket["claimed_by"], "pid" => nil})
+      |> Map.drop(["claimed_by", "lease", "admitted"])
+
+    :ok = Tickets.write(queue, back)
+    back
+  end
+
+  @doc """
+  Claims the queued run `id` for the seat `by` (`testing/FR-1350`) under a
+  lease of #{@lease_s} s, returning the ticket; any other state is refused,
+  naming it, with exit #{@state_exit} from the task.
+  """
+  @spec claim(String.t(), String.t()) :: {:ok, map()} | {:error, String.t()}
+  def claim(id, by) do
+    on(id, "queued", fn queue, ticket ->
+      now = System.os_time(:second)
+
+      claimed =
+        ticket
+        |> Map.merge(%{
+          "state" => "claimed",
+          "claimed_by" => by,
+          "lease" => now,
+          "admitted" => System.os_time(:microsecond)
+        })
+        |> Map.drop(["lapsed_by", "waiting"])
+
+      :ok = Tickets.write(queue, claimed)
+      {:ok, claimed}
+    end)
+  end
+
+  @doc "Renews the lease of `by` on the claimed run `id`."
+  @spec renew(String.t(), String.t()) :: {:ok, map()} | {:error, String.t()}
+  def renew(id, by) do
+    on(id, "claimed", by, fn queue, ticket ->
+      renewed = Map.put(ticket, "lease", System.os_time(:second))
+      :ok = Tickets.write(queue, renewed)
+      {:ok, renewed}
+    end)
+  end
+
+  @doc """
+  Ends the run `id` that `by` claimed with `exit` and `log` appended to its
+  log; a green gate run of a sha records that sha's pass as imported from `by`.
+  """
+  @spec settle(String.t(), String.t(), integer(), String.t()) ::
+          {:ok, map()} | {:error, String.t()}
+  def settle(id, by, exit, log) do
+    on(id, "claimed", by, fn queue, ticket ->
+      File.write!(Tickets.log_path(queue, id), log, [:append])
+
+      ended =
+        Map.merge(ticket, %{
+          "state" => "ended",
+          "exit" => exit,
+          "ended" => System.os_time(:microsecond)
+        })
+
+      :ok = Tickets.write(queue, ended)
+      if exit == 0, do: import_pass(ticket, by)
+      {:ok, ended}
+    end)
+  end
+
+  defp on(id, state, by \\ nil, fun) do
+    queue = dir()
+
+    Tickets.locked(queue, fn ->
+      tickets = tend(queue, false)
+
+      case Enum.find(tickets, &(&1["id"] == id)) do
+        nil ->
+          {:error, "no run with id #{id}"}
+
+        %{"state" => "queued", "lapsed_by" => ^by} when by != nil ->
+          {:error, "run #{id} is queued: the lease of #{by} lapsed"}
+
+        %{"state" => ^state} = ticket ->
+          if by == nil or ticket["claimed_by"] == by,
+            do: fun.(queue, ticket),
+            else: {:error, "run #{id} is claimed by #{ticket["claimed_by"]}, not #{by}"}
+
+        %{"state" => other} ->
+          {:error, "run #{id} is #{other}, not #{state}"}
+      end
+    end)
+  end
+
+  @doc "The exit code `mix gatehouse.heavy` gives a refused claim, renewal or settle."
+  @spec state_exit() :: pos_integer()
+  def state_exit, do: @state_exit
+
+  # The `mix gatehouse.passed.import` row (`testing/FR-1111`): the pass of
+  # the ticket's sha, proved on the seat `by`.
+  defp import_pass(%{"sha" => sha, "root" => root} = ticket, by)
+       when is_binary(sha) and is_binary(root) do
+    with gate when gate != nil <- Remote.gate(Seat.ticket_kind(ticket)),
+         false <- String.starts_with?(gate, "step:"),
+         {tree, 0} <-
+           System.cmd("git", ["rev-parse", sha <> "^{tree}"], cd: root, stderr_to_stdout: true) do
+      ledger = Gatehouse.Gates.ledger(gate, root)
+      File.mkdir_p!(Path.dirname(ledger))
+      File.write!(ledger, "#{gate}\t#{sha}\t#{String.trim(tree)}\tfrom:#{by}\n", [:append])
+    end
+
+    :ok
+  end
+
+  defp import_pass(_ticket, _by), do: :ok
 
   defp starting?(%{"pid" => pid, "launched" => launched}, now) when pid in [nil, ""],
     do: now - launched < @launch_grace_s

@@ -241,14 +241,14 @@ defmodule Gatehouse.PrecommitOffloadTest do
       release(first)
     end
 
-    test "a one-minute load above the cores moves the run at once, with a slot free", context do
+    test "a one-minute load over the ceiling moves the run at once, with a slot free", context do
       {lines, status} = context |> precommit([], 9.5) |> until_exit()
       out = Enum.join(lines, "\n")
 
       assert status == 0, out
 
       assert out =~
-               "gate slot: #{@label} moves to loop@host: the one-minute load 9.5 is above 4 cores",
+               "gate slot: #{@label} moves to loop@host: the one-minute load 9.5 is over the ceiling 6 of 4 CPUs",
              out
 
       refute out =~ "local run", out

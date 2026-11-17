@@ -1,0 +1,375 @@
+defmodule Gatehouse.HeavyRun.Seat do
+  @moduledoc """
+  A machine as a place heavy runs go (`testing/FR-1346`, `testing/FR-1348`):
+  its name, CPUs, one-minute load, load ceiling, the duration history its
+  runs leave, and the report `mix gatehouse.heavy seat` prints and a remote
+  asker reads. The ceiling is the load per CPU (`heavy: [load_per_cpu:]`,
+  else `GATEHOUSE_LOAD_PER_CPU`, else 1.5) times the CPUs, read once by each
+  process that admits; `GATEHOUSE_LOADAVG` (or the `:loadavg` override, a
+  file or a number) names a file read in place of the machine's load, `GATEHOUSE_SEAT_CPUS` a CPU count.
+  """
+  @moduledoc tier: :internal
+
+  alias Gatehouse.HeavyRun
+  alias Gatehouse.HeavyRun.Records
+  alias Gatehouse.HeavyRun.Queue.Tickets
+
+  @per_cpu 1.5
+  @keep 200
+  @median_of 5
+  @least 3
+
+  @type duration :: %{String.t() => term()}
+
+  @doc "The seat's name: `heavy: [seat:]`, else the short host name."
+  @spec name(Path.t()) :: String.t()
+  def name(root \\ Gatehouse.Config.root()) do
+    case heavy(root)[:seat] do
+      name when is_binary(name) and name != "" ->
+        name
+
+      _ ->
+        {:ok, host} = :inet.gethostname()
+        host |> to_string() |> String.split(".") |> hd()
+    end
+  end
+
+  @doc "The CPUs heavy work may use: on Linux the lower of the online CPUs and the cgroup's `cpu.max`."
+  @spec cpus() :: pos_integer()
+  def cpus do
+    case Integer.parse(Gatehouse.Config.env("GATEHOUSE_SEAT_CPUS") || "") do
+      {cpus, ""} when cpus > 0 -> cpus
+      _ -> min(System.schedulers_online(), cgroup_cpus() || System.schedulers_online())
+    end
+  end
+
+  defp cgroup_cpus do
+    with {:unix, :linux} <- :os.type(),
+         {:ok, groups} <- File.read("/proc/self/cgroup"),
+         [_, path] <- Regex.run(~r/^0::(\S*)$/m, groups),
+         {:ok, max} <- File.read(Path.join(["/sys/fs/cgroup", path, "cpu.max"])),
+         [quota, period] <- String.split(max),
+         {quota, ""} <- Integer.parse(quota),
+         {period, ""} when period > 0 <- Integer.parse(period) do
+      max(1, ceil(quota / period))
+    else
+      _ -> nil
+    end
+  end
+
+  @doc "The one-minute load average, or nil where it cannot be read."
+  @spec load() :: float() | nil
+  def load do
+    text =
+      case {Gatehouse.Config.override(:loadavg) || Gatehouse.Config.env("GATEHOUSE_LOADAVG"),
+            :os.type()} do
+        {load, _} when is_number(load) -> {:ok, to_string(load)}
+        {path, _} when is_binary(path) and path != "" -> File.read(path)
+        {_, {:unix, :linux}} -> File.read("/proc/loadavg")
+        {_, {:unix, :darwin}} -> sysctl()
+        _ -> :error
+      end
+
+    with {:ok, text} <- text,
+         [_, first] <- Regex.run(~r/(\d+(?:\.\d+)?)/, text),
+         {load, _} <- Float.parse(first) do
+      load
+    else
+      _ -> nil
+    end
+  end
+
+  defp sysctl do
+    case System.cmd("sysctl", ~w(-n vm.loadavg), stderr_to_stdout: true) do
+      {out, 0} -> {:ok, out}
+      _ -> :error
+    end
+  rescue
+    _ -> :error
+  end
+
+  @doc "The load per CPU: `heavy: [load_per_cpu:]`, else `GATEHOUSE_LOAD_PER_CPU`, else #{@per_cpu}."
+  @spec per_cpu(Path.t()) :: float()
+  def per_cpu(root \\ Gatehouse.Config.root()) do
+    with nil <- positive(heavy(root)[:load_per_cpu]),
+         nil <- positive(Gatehouse.Config.env("GATEHOUSE_LOAD_PER_CPU")) do
+      @per_cpu
+    end
+  end
+
+  defp positive(value) when is_number(value) and value > 0, do: value * 1.0
+
+  defp positive(value) when is_binary(value) do
+    case Float.parse(value) do
+      {number, ""} when number > 0 -> number
+      _ -> nil
+    end
+  end
+
+  defp positive(_value), do: nil
+
+  @doc "The load ceiling: the load per CPU times the CPUs."
+  @spec ceiling(Path.t()) :: float()
+  def ceiling(root \\ Gatehouse.Config.root()), do: per_cpu(root) * cpus()
+
+  @doc "Why `load` keeps heavy work back under `ceiling`, else nil."
+  @spec over(number() | nil, number()) :: String.t() | nil
+  def over(load, ceiling) when is_number(load) and load >= ceiling,
+    do: "load #{number(load)} over ceiling #{number(ceiling)}"
+
+  def over(_load, _ceiling), do: nil
+
+  @doc "A load or a ceiling as a line prints it: whole numbers without a fraction."
+  @spec number(number()) :: String.t()
+  def number(value) when value == trunc(value), do: Integer.to_string(trunc(value))
+  def number(value), do: Float.to_string(Float.round(value * 1.0, 2))
+
+  @doc """
+  A command's gate kind: `prepush` for `mix prepush`, `step:NAME` for `mix
+  gatehouse.step NAME`, else its first two words; a leading `mise exec --` is
+  not part of it.
+  """
+  @spec kind([String.t()]) :: String.t()
+  def kind(command) do
+    words = Enum.map(command, &Path.basename/1)
+
+    words =
+      case words do
+        ["mise", "exec" | rest] -> rest |> Enum.drop_while(&(&1 != "--")) |> Enum.drop(1)
+        words -> words
+      end
+
+    case words do
+      ["mix", "prepush" | _] -> "prepush"
+      ["mix", "gatehouse.step", name | _] -> "step:" <> name
+      words -> words |> Enum.take(2) |> Enum.join(" ")
+    end
+  end
+
+  @doc "The duration history beside the queue."
+  @spec history_path() :: Path.t()
+  def history_path, do: Path.join(Records.state_dir(), "gatehouse/seat-history.tsv")
+
+  @doc """
+  Appends one run's row, `kind`, its seconds, its exit and the highest load it
+  saw, keeping the last #{@keep} rows of each kind. The caller holds the queue lock.
+  """
+  @spec record(String.t(), number(), integer(), number() | nil) :: :ok
+  def record(kind, seconds, exit, load_max) do
+    row = %{
+      "kind" => kind,
+      "seconds" => round(seconds),
+      "exit" => exit,
+      "load_max" => load_max,
+      "at" => System.os_time(:second)
+    }
+
+    rows = history() ++ [row]
+    over = Enum.count(rows, &(&1["kind"] == kind)) - @keep
+    rows = drop_oldest(rows, kind, over)
+
+    path = history_path()
+    File.mkdir_p!(Path.dirname(path))
+    temporary = "#{path}.#{System.pid()}"
+    File.write!(temporary, Enum.map(rows, &line/1))
+    File.rename!(temporary, path)
+  end
+
+  defp drop_oldest(rows, _kind, over) when over <= 0, do: rows
+  defp drop_oldest([%{"kind" => kind} | rows], kind, over), do: drop_oldest(rows, kind, over - 1)
+  defp drop_oldest([row | rows], kind, over), do: [row | drop_oldest(rows, kind, over)]
+
+  defp line(row) do
+    load = if is_number(row["load_max"]), do: number(row["load_max"]), else: ""
+    Enum.join([row["kind"], row["seconds"], row["exit"], load, row["at"]], "\t") <> "\n"
+  end
+
+  @doc "The history rows, oldest first."
+  @spec history() :: [map()]
+  def history do
+    case File.read(history_path()) do
+      {:ok, text} ->
+        for line <- String.split(text, "\n", trim: true),
+            [kind, seconds, exit, load, at] <- [String.split(line, "\t")],
+            {seconds, ""} <- [Integer.parse(seconds)],
+            {exit, ""} <- [Integer.parse(exit)] do
+          %{
+            "kind" => kind,
+            "seconds" => seconds,
+            "exit" => exit,
+            "load_max" => parse_load(load),
+            "at" => at
+          }
+        end
+
+      {:error, _} ->
+        []
+    end
+  end
+
+  defp parse_load(text) do
+    case Float.parse(text) do
+      {load, ""} -> load
+      _ -> nil
+    end
+  end
+
+  @doc """
+  The seat's duration for `kind`: the median of its last #{@median_of} green
+  rows once #{@least} exist, `source` `history`; else the median of the last
+  #{@median_of} passed `gate_run` events of that gate (`gate_step` of that step
+  for `step:NAME`) under `root`, `source` `gate_run`; else the rows there are;
+  else nil.
+  """
+  @spec duration(String.t(), Path.t(), [map()]) :: duration() | nil
+  def duration(kind, root, rows \\ history()) do
+    green = for %{"kind" => ^kind, "exit" => 0, "seconds" => s} <- rows, do: s
+    last = Enum.take(green, -@median_of)
+
+    cond do
+      length(last) >= @least -> measured(last, "history")
+      (events = events(kind, root)) != [] -> measured(events, "gate_run")
+      last != [] -> measured(last, "history")
+      true -> nil
+    end
+  end
+
+  defp measured(samples, source),
+    do: %{"seconds" => median(samples), "samples" => length(samples), "source" => source}
+
+  @doc "The median of `numbers`, the mean of the middle two for an even count, rounded."
+  @spec median([number()]) :: integer()
+  def median(numbers) do
+    sorted = Enum.sort(numbers)
+    middle = div(length(sorted), 2)
+
+    if rem(length(sorted), 2) == 1,
+      do: round(Enum.at(sorted, middle)),
+      else: round((Enum.at(sorted, middle - 1) + Enum.at(sorted, middle)) / 2)
+  end
+
+  defp events("step:" <> step, root) do
+    seconds =
+      for %{"data" => %{"step" => ^step, "status" => "ok", "seconds" => s}} <-
+            read_events(root, "gate_step"),
+          do: s
+
+    Enum.take(seconds, -@median_of)
+  end
+
+  defp events(gate, root) do
+    seconds =
+      for %{"data" => %{"gate" => ^gate, "status" => "passed", "seconds" => s}} <-
+            read_events(root, "gate_run"),
+          do: s
+
+    Enum.take(seconds, -@median_of)
+  end
+
+  defp read_events(root, kind) do
+    Gatehouse.Events.read(root, kind: kind)
+  rescue
+    _ -> []
+  end
+
+  @doc """
+  The seat's report: its name, CPUs, load, ceiling, heavy seats, each held run
+  with its kind and elapsed seconds, each queued run in admission order, and
+  the duration of every kind it recorded or holds. It reads the queue
+  without its lock and changes nothing. `ceiling:` a ceiling read earlier.
+  """
+  @spec report(Path.t(), keyword()) :: map()
+  def report(root \\ Gatehouse.Config.root(), opts \\ []) do
+    queue = Gatehouse.HeavyRun.Queue.dir()
+    tickets = Tickets.all(queue)
+    now = System.os_time(:microsecond)
+    rows = history()
+
+    held =
+      for %{"state" => state} = ticket <- tickets, state in ["running", "claimed"] do
+        %{
+          "id" => ticket["id"],
+          "kind" => ticket_kind(ticket),
+          "state" => state,
+          "elapsed" => div(now - (ticket["admitted"] || ticket["enqueued"]), 1_000_000)
+        }
+      end
+
+    queued =
+      for %{"state" => "queued"} = ticket <- tickets do
+        %{
+          "id" => ticket["id"],
+          "kind" => ticket_kind(ticket),
+          "branch" => ticket["branch"],
+          "sha" => ticket["sha"],
+          "repo" => repo_name(ticket),
+          "waiting" => ticket["waiting"]
+        }
+      end
+
+    kinds =
+      Enum.uniq(Enum.map(rows, & &1["kind"]) ++ Enum.map(held ++ queued, & &1["kind"]))
+      |> Enum.reject(&(&1 == "transport"))
+
+    durations =
+      for kind <- kinds, duration = duration(kind, root, rows), into: %{}, do: {kind, duration}
+
+    transport = duration("transport", root, rows)
+
+    %{
+      "seat" => name(root),
+      "cpus" => cpus(),
+      "load" => load(),
+      "ceiling" => Keyword.get_lazy(opts, :ceiling, fn -> ceiling(root) end),
+      "heavy_seats" => HeavyRun.count(),
+      "held" => held,
+      "queued" => queued,
+      "durations" => durations,
+      "transport" => transport && transport["seconds"]
+    }
+  end
+
+  @doc "A ticket's kind, read from its command when it predates the field."
+  @spec ticket_kind(map()) :: String.t()
+  def ticket_kind(%{"kind" => kind}) when is_binary(kind), do: kind
+  def ticket_kind(ticket), do: kind(ticket["command"] || [])
+
+  defp repo_name(%{"root" => root}) when is_binary(root), do: Path.basename(root)
+  defp repo_name(_ticket), do: nil
+
+  @doc "The report as `mix gatehouse.heavy seat` prints it."
+  @spec text(map()) :: String.t()
+  def text(report) do
+    held = for run <- report["held"], do: "  #{run["id"]}  #{run["kind"]}  #{run["elapsed"]} s"
+
+    queued =
+      for {run, index} <- Enum.with_index(report["queued"], 1),
+          do: "  #{index}. #{run["id"]}  #{run["kind"]}"
+
+    durations =
+      for {kind, d} <- Enum.sort(report["durations"]),
+          do: "  #{kind}  #{d["seconds"]} s over #{d["samples"]} (#{d["source"]})"
+
+    load = if report["load"], do: number(report["load"]), else: "unknown"
+
+    Enum.join(
+      [
+        "seat #{report["seat"]}: #{report["cpus"]} CPUs, load #{load}, ceiling #{number(report["ceiling"])}, #{report["heavy_seats"]} heavy seats",
+        "held:" | lines(held)
+      ] ++ ["queued:" | lines(queued)] ++ ["durations:" | lines(durations)],
+      "\n"
+    )
+  end
+
+  defp lines([]), do: ["  none"]
+  defp lines(lines), do: lines
+
+  defp heavy(root) do
+    case Gatehouse.Config.section(:heavy, root) do
+      section when is_list(section) -> section
+      _ -> []
+    end
+  rescue
+    _ -> []
+  end
+end

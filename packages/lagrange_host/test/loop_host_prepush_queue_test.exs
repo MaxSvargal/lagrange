@@ -1,5 +1,5 @@
 # protects: with a heavy-run queue set, `lagrange-prepush REPO BRANCH SHA` enqueues the run and prints its queue id instead of refusing on busy seats, the admitted run waits for a prepush seat, runs in prepush.slice through the gate wrapper so a green run records its pass, and writes a green verdict row, holding only the queue's heavy seat, whose token reaches the gate in the unit (deployment/FR-361/S1), and a red run records no pass and writes a red verdict row naming the failed step (deployment/FR-361/S2)
-# protects: with every prepush seat busy a start enqueues into the real heavy-run queue and prints `queued <id>` (deployment/FR-386/S1), `--wait <id>` on a queued run returns its exit code and log tail (deployment/FR-386/S2), a start of a descendant sha supersedes the queued run of its branch with exit 130 (deployment/FR-386/S3), and a queued run of main or of a sibling sha is left alone (deployment/FR-386/S4)
+# protects: with every prepush seat busy a start enqueues into the real heavy-run queue and prints `queued <id>` (deployment/FR-386/S1), `--wait <id>` on a queued run returns its exit code and log tail (deployment/FR-386/S2), a start of a descendant sha supersedes the queued run of its branch with exit 130 (deployment/FR-386/S3), and a queued run of main or of a sibling sha is left alone (deployment/FR-386/S4), and a start with the host heavy seats full and the prepush seats free is queued and listed (deployment/FR-422/S2)
 defmodule LagrangeHost.LoopHostPrepushQueueTest do
   use ExUnit.Case, async: true
 
@@ -566,6 +566,30 @@ esac
 
       assert state(context, main) == "queued"
       assert state(context, lane) == "queued"
+    end
+  end
+
+  describe "deployment/FR-422/S2" do
+    @describetag scenario: "deployment/FR-422/S2"
+
+    test "with the host's heavy seat held and the prepush seats free a start is queued and listed",
+         %{shas: shas} = context do
+      {:ok, seat} = :gen_tcp.listen(context.port, ip: {127, 0, 0, 1})
+      free_seats(context.tmp_dir)
+
+      {out, 0} = helper(context, ["other", "lane", shas.l1])
+      assert [_, id] = Regex.run(~r/^queued (\S+)$/m, out), out
+      assert state(context, id) == "queued"
+
+      {status, 0} =
+        System.cmd(Path.join(context.tmp_dir, "bin/mix"), ["gatehouse.heavy", "status"],
+          stderr_to_stdout: true,
+          env: env(context)
+        )
+
+      assert status =~ id, status
+      refute log(context.tmp_dir) =~ "unit=lagrange-prepush-#{short(shas.l1)}"
+      :gen_tcp.close(seat)
     end
   end
 end

@@ -97,5 +97,5 @@ defmodule Gatehouse.HeavyRun.Records do
   @doc "The account's state directory, `XDG_STATE_HOME` or `~/.local/state`."
   @spec state_dir() :: Path.t()
   def state_dir,
-    do: System.get_env("XDG_STATE_HOME") || Path.join(System.user_home!(), ".local/state")
+    do: Gatehouse.Config.env("XDG_STATE_HOME") || Path.join(System.user_home!(), ".local/state")
 end
