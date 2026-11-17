@@ -14,6 +14,10 @@
   `DateTime.add(DateTime.utc_now(), ...)`. Lib code reads `LagrangeApp.Clock.now/0`.
 - Waiting: `listen/1` before the action, then `assert_event/2` or
   `refute_event/2` on the telemetry event the code emits. Never poll.
+- A heavy tier opens one container per module: `Converged.open(spec, turn: turn)`
+  in `setup_all` brings it up, converges it once and puts `converged:` and the
+  turn's `waited_ms` in the context; each test calls
+  `Converged.check(converged, name, args)`, and `down` runs after the last test.
 - Ports: name each port's behaviour in `config :lagrange_test_kit, ports: [...]`,
   read it through `LagrangeApp.Port.impl/2`, and fake it with `stub_port/2`
   (a module) or `expect_port/3` (a function and a call count, checked when

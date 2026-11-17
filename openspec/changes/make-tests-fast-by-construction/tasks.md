@@ -19,7 +19,7 @@
 
 ## 4. A converged container (`testing/FR-1101`)
 
-- [ ] 4.1 Write `testing/FR-1101/S1` to `S5` first over a fake runner and a fake `turn:`, then add `LagrangeTestKit.Converged` (`open/2`, `check/3`, the `on_exit` teardown, `waited_ms` in the context) as Decision 4 describes. Done when `packages/lagrange_test_kit/test/lagrange_test_kit/converged_test.exs` grades S1 to S5 green with no container started. Oracle: an `open/2` that converges once per `check/3` passes S2 and fails S1; a teardown registered after the first check passes S1 and fails S3.
+- [x] 4.1 Write `testing/FR-1101/S1` to `S5` first over a fake runner and a fake `turn:`, then add `LagrangeTestKit.Converged` (`open/2`, `check/3`, the `on_exit` teardown, `waited_ms` in the context) as Decision 4 describes. Done when `packages/lagrange_test_kit/test/lagrange_test_kit/converged_test.exs` grades S1 to S5 green with no container started. Oracle: an `open/2` that converges once per `check/3` passes S2 and fails S1; a teardown registered after the first check passes S1 and fails S3.
 - [ ] 4.2 Add the module to the kit's surface baseline and its section to the kit's usage rules. Done when `mix gatehouse.package_surface` passes and `rg -n "Converged" packages/lagrange_test_kit/usage-rules.md` finds it.
 
 ## 5. The ratchet (`testing/FR-1102`, `testing/FR-1103`)

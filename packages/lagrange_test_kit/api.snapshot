@@ -3,6 +3,8 @@ fun LagrangeTestKit.Config.on_exit/1
 fun LagrangeTestKit.Config.with_config/2
 fun LagrangeTestKit.Config.without_config/2
 fun LagrangeTestKit.ConnCase.as_owner/2
+fun LagrangeTestKit.Converged.check/3
+fun LagrangeTestKit.Converged.open/2
 fun LagrangeTestKit.DataCase.errors_on/1
 fun LagrangeTestKit.DataCase.refute_tenant_schemas!/1
 fun LagrangeTestKit.DataCase.setup_sandbox/2
@@ -90,6 +92,7 @@ fun LagrangeTestKit.surface/0
 module LagrangeTestKit
 module LagrangeTestKit.Config
 module LagrangeTestKit.ConnCase
+module LagrangeTestKit.Converged
 module LagrangeTestKit.DataCase
 module LagrangeTestKit.Database
 module LagrangeTestKit.Env
