@@ -10,6 +10,8 @@ defmodule Gatehouse.Ports do
   @low 10_000
   @span 20_000
   @counter {__MODULE__, :counter}
+  @below 110
+  @above 40
 
   def free_block(count) when count in 1..@span do
     first = claim(count)
@@ -17,6 +19,13 @@ defmodule Gatehouse.Ports do
     for {:ok, socket} <- taken, do: :gen_tcp.close(socket)
     if Enum.all?(taken, &match?({:ok, _}, &1)), do: first, else: free_block(count)
   end
+
+  @doc """
+  A `GATEHOUSE_HEAVY_PORT` whose every derived port lies in one block of its
+  own: the queue lock, the gate slots and their light slots below it (down
+  to 102 under), and the seats, turns and machine slots above it.
+  """
+  def heavy_port, do: free_block(@below + @above) + @below
 
   @doc "The first port of the block the next caller would get, if it is free."
   def next, do: start(:atomics.get(counter(), 1))

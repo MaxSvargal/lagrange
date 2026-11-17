@@ -1,6 +1,5 @@
 defmodule Gatehouse.HeavyRunTest do
-  # Sync: each test holds a loopback port it found by closing a probe.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   # protects: testing/FR-935, heavy runs on the machine take turns, a light run waits on none;
   # coding-loop/FR-169, each wait for the lock is recorded with its length
@@ -31,7 +30,7 @@ defmodule Gatehouse.HeavyRunTest do
   """
 
   setup %{tmp_dir: dir} do
-    port = Gatehouse.Ports.free_block(4) + 2
+    port = Gatehouse.Ports.heavy_port()
     # Its own repository, ignoring every file as the outer one ignores
     # `tmp/`, so the events a run records stay in the test.
     {_, 0} = System.cmd("git", ~w(init -q), cd: dir)
