@@ -75,10 +75,14 @@ defmodule LagrangeAi.ChatTest do
   end
 
   test "the limiter refuses past the limit and says when the window frees" do
+    # The window frees an hour after the first hit, which falls between the
+    # two readings around the hits, however long a loaded host takes for them.
+    first = System.system_time(:second)
     assert :ok = Limiter.hit(:someone, 2, 3600)
     assert :ok = Limiter.hit(:someone, 2, 3600)
     assert {:error, %DateTime{} = at} = Limiter.hit(:someone, 2, 3600)
-    assert DateTime.diff(at, DateTime.utc_now()) in 3590..3600
+    last = System.system_time(:second)
+    assert DateTime.to_unix(at) in (first + 3600)..(last + 3600)
     assert :ok = Limiter.hit(:someone_else, 2, 3600)
   end
 

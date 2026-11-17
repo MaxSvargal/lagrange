@@ -105,7 +105,9 @@ defmodule LagrangePayments.RecurringTest do
         Application.put_env(:lagrange_payments, key, value)
 
         assert Clock.offset() == 0
-        assert DateTime.diff(Clock.now(), DateTime.utc_now()) < 60
+        before = System.system_time(:second)
+        now = Clock.now()
+        assert DateTime.to_unix(now) in before..System.system_time(:second)
         assert Clock.travel(60) == {:error, :not_fake}
 
         Application.delete_env(:lagrange_payments, key)

@@ -364,9 +364,13 @@ defmodule Gatehouse.Gates do
     Mix.shell().info([:cyan, "==> #{step.name}", :reset])
     started = System.monotonic_time(:millisecond)
     cap = Gatehouse.Capped.cap(:step)
+    measure = Gatehouse.Capped.measure()
 
     {status, message, peak, stats} =
-      case Gatehouse.Capped.run(fn -> raced(step, argv) end, cap, sample: true) do
+      case Gatehouse.Capped.run(fn -> raced(step, argv) end, cap,
+             sample: true,
+             measure: measure
+           ) do
         {:ok, {{status, message}, stats}, peak} ->
           {status, message, peak, stats}
 
@@ -376,6 +380,8 @@ defmodule Gatehouse.Gates do
         {:exit, reason} ->
           {:failed, "exited: #{inspect(reason)}", 0, %{}}
       end
+
+    stats = if measure == :sampled, do: Map.put(stats, "peak_by", "sampled"), else: stats
 
     if path = stats["build_race"],
       do: Mix.shell().error("environment: build race in #{step.name}: #{path}; ran it once more")
@@ -533,10 +539,13 @@ defmodule Gatehouse.Gates do
         seconds =
           :erlang.float_to_binary(result.seconds / 1, decimals: 1) |> String.pad_leading(6)
 
+        # verification/FR-905: a peak read by the fallback sampler says so.
         peak =
-          if Gatehouse.Capped.mb(result.peak) > 0,
-            do: "#{Gatehouse.Capped.mb(result.peak)} MB",
-            else: ""
+          case {Gatehouse.Capped.mb(result.peak), Map.get(result.stats || %{}, "peak_by")} do
+            {0, nil} -> ""
+            {mb, nil} -> "#{mb} MB"
+            {mb, by} -> "#{mb} MB #{by}"
+          end
 
         String.trim_trailing(
           "  #{name}  #{status}#{seconds}#{String.pad_leading(peak, 9)}#{note(result)}"

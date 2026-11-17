@@ -3,8 +3,8 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
   The commit gate runs beside the agent (`testing/FR-1033`): the plugin's
   `PreToolUse` hook keeps the guards and the red-verdict refusal in front of
   a commit, and its `PostToolUse` hook starts the rest of the gate detached,
-  recording the verdict by tree hash. `mix` is a stub whose gate sleeps
-  `STUB_SLEEP` seconds and fails `format` on `lib/a.ex` while `lib/bad.ex`
+  recording the verdict by tree hash. `mix` is a stub whose gate waits until
+  the file `STUB_HOLD` names exists, when it is set, and fails `format` on `lib/a.ex` while `lib/bad.ex`
   exists; its `readonly` step blocks a staged path under `locked/`.
   """
   use ExUnit.Case, async: true
@@ -32,7 +32,7 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
           exit 1
         fi ;;
       "gatehouse.run precommit --json"|precommit)
-        sleep "${STUB_SLEEP:-0}"
+        while [ -n "${STUB_HOLD:-}" ] && [ ! -e "$STUB_HOLD" ]; do sleep 0.1; done
         for link in _build/*/lib/*/*; do
           if [ -L "$link" ] && [ ! -e "$link" ]; then
             printf '{"name":"compile","status":"failed","findings":[{"file":"%s","line":null,"message":"dangles"}],"fix":""}\\n' "$link"
@@ -84,7 +84,7 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
       {"TMPDIR", ctx.tmp_dir},
       {"GATEHOUSE_LOOP", nil},
       {"GATEHOUSE_ACTOR", nil},
-      {"STUB_SLEEP", "0"}
+      {"STUB_HOLD", nil}
     ] ++ extra
   end
 
@@ -156,11 +156,18 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
   @tag timeout: 120_000
   @tag scenario: "testing/FR-1033/S1"
   test "testing/FR-1033/S1 a commit returns at once and its verdict lands later", ctx do
-    assert {:ok, elapsed} = agent_commit(ctx, "lib/b.ex", "b", [{"STUB_SLEEP", "30"}])
-    assert elapsed < 5_000, "the commit took #{elapsed} ms"
+    # By order, not the clock: the gate holds until the test writes `hold`,
+    # so a commit that waited for its gate never returns and meets the
+    # test's timeout.
+    hold = Path.join(ctx.tmp_dir, "hold")
+    assert {:ok, _elapsed} = agent_commit(ctx, "lib/b.ex", "b", [{"STUB_HOLD", hold}])
 
     tree = tree(ctx)
-    assert %{"status" => "ok", "commit" => commit} = await_verdict(ctx, tree, 60_000)
+    assert git!(ctx.project, ["log", "-1", "--format=%s"]) == "b"
+    assert Verdicts.fetch(ctx.project, tree, "precommit") == nil
+
+    File.write!(hold, "")
+    assert %{"status" => "ok", "commit" => commit} = await_verdict(ctx, tree, 110_000)
     assert commit == git!(ctx.project, ["rev-parse", "HEAD"])
 
     # The gate ran once, as the agent, outside the agent's worktree.

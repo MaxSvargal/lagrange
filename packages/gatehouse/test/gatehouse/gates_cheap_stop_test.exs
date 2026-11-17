@@ -211,13 +211,6 @@ defmodule Gatehouse.GatesCheapStopTest do
     end
   end
 
-  defp landed_at(log, name),
-    do:
-      Enum.find_value(log, fn
-        {:landed, ^name, _, at} -> at
-        _ -> nil
-      end)
-
   defp alive?(os_pid) do
     case System.cmd("ps", ["-o", "stat=", "-p", Integer.to_string(os_pid)],
            stderr_to_stdout: true
@@ -246,6 +239,7 @@ defmodule Gatehouse.GatesCheapStopTest do
     dir: dir
   } do
     c = conductor(["boundary.packages", "text"], ["text"])
+    test = self()
 
     boundary = %Gatehouse.Step{
       name: "boundary.packages",
@@ -259,7 +253,7 @@ defmodule Gatehouse.GatesCheapStopTest do
         send(c, {:started, "boundary.packages", self(), os_pid})
 
         receive do
-          {^port, {:exit_status, _status}} -> :ok
+          {^port, {:exit_status, status}} -> send(test, {:boundary_exit, status})
         end
       end
     }
@@ -269,7 +263,10 @@ defmodule Gatehouse.GatesCheapStopTest do
 
     assert run.raised
     assert run.rows["boundary.packages"] =~ "not run: cheap red in text"
-    assert landed_at(run.log, "boundary.packages") - landed_at(run.log, "text") < 5_000
+    # A stopped step sends nothing, or the status of a killed sleep; 0 is a
+    # sleep that ran its 20 s to the end.
+    exit = receive(do: ({:boundary_exit, status} -> status), after: (0 -> :stopped))
+    assert exit != 0, "boundary.packages ran its sleep to the end"
     refute alive?(os_pid)
 
     ledger =

@@ -104,15 +104,17 @@ defmodule Lagrange.Hosting.GatewayWireTest do
       capture_log(fn ->
         start_supervised!({ExSandbox.Mechanism.Gateway, socket_path: path})
         assert_receive {:hello, [3]}, 5_000
+        # the second hello comes once the client has taken the refusal; the
+        # gateway never answers it, so only the refusal the client holds can
+        # answer the call, and a client that waits for a hello waits the
+        # 30 s of `connect_wait_ms` and answers `:host_unreachable`
+        assert_receive {:hello, [3]}, 5_000
 
-        {elapsed_us, result} =
-          :timer.tc(fn ->
-            ExSandbox.Mechanism.Gateway.status(struct(ExSandbox.Sandbox, id: "s3"))
-          end)
+        result = ExSandbox.Mechanism.Gateway.status(struct(ExSandbox.Sandbox, id: "s3"))
 
         assert result == {:error, {:gateway_version, %{client: 3, gateway: [2, 1]}}}
-        assert elapsed_us < 5_000_000
-        assert_receive {:hello, [3]}, 5_000
+        # the held connection stays open, so no hello is due: one more is a retry
+        refute_received {:hello, _}
       end)
 
     assert log =~ "client speaks 3"
@@ -128,6 +130,14 @@ defmodule Lagrange.Hosting.GatewayWireTest do
     send(test, {:hello, offered})
     frame(socket, {:reply, id, {:error, {:unsupported_versions, [2, 1]}}})
     :gen_tcp.close(socket)
-    refuse(listen, test)
+    hold(listen, test)
+  end
+
+  defp hold(listen, test) do
+    {:ok, socket} = :gen_tcp.accept(listen)
+    {:ok, hello} = :gen_tcp.recv(socket, 0, 5_000)
+    {:request, _id, :hello, %{versions: offered}} = :erlang.binary_to_term(hello, [:safe])
+    send(test, {:hello, offered})
+    receive(do: (:never -> socket))
   end
 end

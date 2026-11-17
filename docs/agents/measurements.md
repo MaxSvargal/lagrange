@@ -12,61 +12,65 @@ A product's own suite figures live in that product's copy of this page.
 
 ### Package suites under load ("Tiers", `:benchmark`; `testing/FR-1025`)
 
-MEASURED 2026-11-05, load 8 to 60: two wall-clock bounds moved to `:benchmark`; the engine and kernel suites passed 20 seeded runs each. Records: `keep-the-package-suites-honest` design, "Measurements".
+MEASURED 2026-11-05: 20 runs green. Record: `keep-the-package-suites-honest`.
 
 ### Gate steps and the Rust question (`testing/FR-1055`)
 
-MEASURED 2026-11-05, load 7 to 10: `mix precommit --all` 114.5 s, 107.3 s of it `boundary.packages`; no heavy step pays to rewrite in Rust. Tables: `scan-the-repository-once-per-gate-run` design.
+MEASURED 2026-11-05: no step pays to rewrite. Record: `scan-the-repository-once-per-gate-run`.
 
 ### A no-op root compile (`testing/FR-1053`)
 
-MEASURED 2026-11-05: 9.26 s to 1.71 s wall (median of 3). Table: `keep-a-no-op-compile-from-rewriting-the-build` design.
+MEASURED 2026-11-05: 9.26 s to 1.71 s. Record: `keep-a-no-op-compile-from-rewriting-the-build`.
 
 ### The boundary step without forced compiles (`testing/FR-1054`)
 
-MEASURED 2026-11-06: 235.40 s to 72.65 s (median of 3), the same findings. Table: `check-boundaries-without-recompiling-every-package` design.
+MEASURED 2026-11-06: 235 s to 73 s. Record: `check-boundaries-without-recompiling-every-package`.
 
 ### The package surface scan from cached facts (`testing/FR-1052`)
 
-MEASURED 2026-11-05: 12.77 s to 2.92 s warm (median of 3), the same findings. Table: `cache-the-package-surface-scan-by-content` design.
+MEASURED 2026-11-05: 12.8 s to 2.9 s. Record: `cache-the-package-surface-scan-by-content`.
 
 ### Disk floors and lane footprint (`testing/FR-1057`)
 
-MEASURED 2026-11-06 on the owner's laptop: a fresh lane tree 40.9 MiB, a cloned `_build` 470 MiB. Table: `keep-lanes-from-filling-the-disk` design, "Measurements".
+MEASURED 2026-11-06: a `_build` 470 MiB. Record: `keep-lanes-from-filling-the-disk`.
 
 ### A hand-back from parked builds ([`testing-runs.md`](testing-runs.md))
 
-MEASURED 2026-11-13 on the owner's laptop, load 8 to 17: a first `mix gatehouse.handback` 401 s, a second on the same lock 253 s, adding 34,856 KiB of used blocks; the slot holds 2.2 GiB by `du`. Record: `prepare-a-worktree-once-per-lock` tasks.md, 4.1.
+MEASURED 2026-11-13: 401 s, then 253 s. Record: `prepare-a-worktree-once-per-lock` 4.1.
 
 ### The loop package's suite ([`testing-runs.md`](testing-runs.md), "What bounds a hung test")
 
-MEASURED 2026-11-13 on the owner's laptop: `lagrange_loop` 797.3 s serial at load 25, 273.2 s with its modules async at load 32 to 49, green; no default `@moduletag timeout` needed. Record: `2026.md`.
+MEASURED 2026-11-14: no default timeout needed. Record: `2026.md`.
 
 ### Test closures and the affected selection (`testing/FR-001`, `testing/FR-1296`)
 
-MEASURED 2026-11-15 and 2026-11-16 on tree `31bce847`: module-level closures p50 1545 of 3986 files, and `mix gatehouse.affected --since aaee19ef` selected 1612 of 1612 tests (1448 through `usage-rules.md`); a function-level prototype gave p50 610 files (380 without globals, 96 for a test's own reach) and selected 156 for `aaee19ef` to `baf90dae`. Records: `select-tests-by-the-functions-they-reach` design, "Options".
+MEASURED 2026-11-16: 156 tests, not 1612. Record: `select-tests-by-the-functions-they-reach`.
+
+## From [`gates.md`](gates.md)
+
+### A step's peak (`verification/FR-905`)
+
+MEASURED 2026-11-17: 21 MB in each of 3 runs. Record: `2026.md`.
 
 ## From the commit gate (`testing/FR-1033`)
 
 ### What stays in front of a commit
 
-MEASURED 2026-11-05, load 46 to 55: the `readonly` and `test_integrity` hooks take 30 to 37 s each, almost all of it booting `mix`, against 222 s for `mix precommit`. Table: `2026.md`.
+MEASURED 2026-11-05: 30 to 37 s a hook. Record: `2026.md`.
 
 ### The formatting hook (`verification/FR-1101`, "Commit" in [`gates.md`](gates.md))
 
-MEASURED 2026-11-06: a median 1.78 s with one staged `.ex` file, 0.02 s with none. Table: `remove-the-places-agents-get-stuck` design, Risks.
-
-MEASURED 2026-11-15, owner's Mac: with `--no-compile` a median 1.83 s for one staged `.ex` file at load 70 to 80 (91.7 s before); the `format-inputs.exs` helper a median 0.33 s over forty RESHER paths at load 24 to 26. Records: `2026.md`.
+MEASURED 2026-11-15: 1.83 s a file. Record: `2026.md`.
 
 ## From the change brief (`testing/FR-1036`)
 
-MEASURED 2026-11-05 and 2026-11-06: `mix gatehouse.brief --change` prints 0.5 to 17 KB per change, against a target of under 40 KB. Tables: `2026.md`.
+MEASURED 2026-11-06: 0.5 to 17 KB a change. Record: `2026.md`.
 
 ## From the coding loop design (`run-a-change-through-a-coding-loop`)
 
 ### Fresh-session ramp-up ("why batch tasks")
 
-MEASURED 2026-11-06 over 40 lane transcripts, to the first edit: a median of 11.0 minutes, 98K tokens of context growth and 10.6 KB of rules read. Record: `2026.md`.
+MEASURED 2026-11-06: 11 minutes to an edit. Record: `2026.md`.
 
 ### The agent CLI's real turns (task 2.7)
 
@@ -226,3 +230,4 @@ MEASURED 2026-11-17 on the developer Mac, one-minute load 25 to 36: `mix openspe
 MEASURED 2026-11-17 on the developer Mac (owner's report), load average 40 to 65 on 14 CPUs: prepush steps `registries`, `pubsub_check` and `package_repeat` failed after an 1800 s seat wait, and `sobelow` took 383 s against 19 s on a calm run. Record: the change's proposal, Why.
 
 MEASURED 2026-11-17 on the developer Mac (load average 75 to 79 on 14 CPUs), lane `forward-design` (task 3.1): `mix gatehouse.openspec.related "warm slot pool"` warm over 302 open changes and the living specs took 39.5 s wall, 4.4 s user + 4.3 s sys; `mix gatehouse.step citations --all` on the same tree, same load, took 53.7 s wall, 3.3 s user + 3.1 s sys, so the command's own CPU net of the Mix boot is about 2 s (budget 3 s). Record: `answer-forward-questions-before-approval` design.md, Load and time budget.
+MEASURED 2026-11-06: `record.sh` 33 s. Record: `2026.md`.

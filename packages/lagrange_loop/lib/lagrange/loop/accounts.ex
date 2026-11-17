@@ -206,7 +206,11 @@ defmodule Lagrange.Loop.Accounts do
   defp wait(candidates, holds, opts, held?, since) do
     at = holds |> Enum.map(&elem(&1, 1)) |> Enum.min(DateTime)
     unless held?, do: opts[:notify].({:waiting, at})
-    Process.sleep(max(1, min(DateTime.diff(at, DateTime.utc_now(), :millisecond), 1_000)))
+
+    Keyword.get(opts, :sleep, &Process.sleep/1).(
+      max(1, min(DateTime.diff(at, DateTime.utc_now(), :millisecond), 1_000))
+    )
+
     take(candidates, opts, true, since)
   end
 

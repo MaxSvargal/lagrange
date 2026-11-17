@@ -83,16 +83,18 @@ defmodule Lagrange.ModelAccess.DelegatedTerminationTest do
       duration = unique_duration()
       on_exit(fn -> reap(duration) end)
 
-      port = launch(duration, ctx)
-      on_exit(fn -> reap(duration) end)
+      # The child ignores SIGTERM, and an ignored signal stays ignored across
+      # `exec`, so only SIGKILL ends it. A terminate/2 that blocks on it ends
+      # this test at its timeout.
+      port = launch_wedged(duration, ctx)
 
-      t0 = System.monotonic_time(:millisecond)
+      assert wait_until(fn -> pids(duration) != [] end),
+             "the wedged child never started -- this test would pass vacuously"
+
       assert :ok = Launch.terminate(port, 1_000)
-      elapsed = System.monotonic_time(:millisecond) - t0
 
-      assert elapsed < 3_000,
-             "terminate/2 took #{elapsed}ms; it must escalate on its deadline " <>
-               "rather than wait unbounded"
+      assert wait_until(fn -> pids(duration) == [] end, 30_000),
+             "the child that ignores SIGTERM survived terminate/2: nothing escalated to SIGKILL"
     end
   end
 
@@ -223,6 +225,12 @@ defmodule Lagrange.ModelAccess.DelegatedTerminationTest do
     opts =
       Launch.port_options("/bin/sleep", [to_string(duration)], with_storage([], ctx))
 
+    Port.open({:spawn_executable, Launch.wrapper_path()}, opts)
+  end
+
+  defp launch_wedged(duration, ctx) do
+    wedged = "trap '' TERM; exec /bin/sleep #{duration}"
+    opts = Launch.port_options("/bin/sh", ["-c", wedged], with_storage([], ctx))
     Port.open({:spawn_executable, Launch.wrapper_path()}, opts)
   end
 

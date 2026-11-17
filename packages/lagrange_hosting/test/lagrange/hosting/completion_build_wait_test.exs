@@ -53,8 +53,9 @@ defmodule Lagrange.Hosting.CompletionBuildWaitTest do
         :millisecond
       )
 
+    # without the ceiling `forever` waits on past the test timeout
     assert {:error, {:route, _}} = served
-    assert elapsed < 10_000
+    assert elapsed >= 500
   end
 
   @tag subject: "Lagrange.Hosting.MaterializedApp/log-ending-compile-building-ending-boot"
