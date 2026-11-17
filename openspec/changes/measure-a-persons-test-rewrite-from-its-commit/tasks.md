@@ -7,4 +7,5 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix precommit`, `mix gatehouse.openspec.ids` and `openspec validate measure-a-persons-test-rewrite-from-its-commit --strict`.
+- [x] 2.1 Run `mix precommit`, `mix gatehouse.openspec.ids` and `openspec validate measure-a-persons-test-rewrite-from-its-commit --strict`.
+  - Verify: `mix precommit` exit 0, `mix gatehouse.openspec.ids` 0 collisions, `openspec validate --strict` valid, `mix gatehouse.openspec.check` clean.
