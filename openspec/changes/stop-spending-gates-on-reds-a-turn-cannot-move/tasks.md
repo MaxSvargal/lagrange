@@ -62,7 +62,16 @@
 
 ## 5. A contract the diff does not touch
 
-- [ ] 5.1 Write `verification/FR-1309/S1` to `S5` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/ash_verify_untouched_test.exs`, with a fixture change requiring `chrome`, a product probe answering `false` and a fixture git history for the diffs; red while `--base` is an unknown switch. Then add `--base` to `Mix.Tasks.Gatehouse.Openspec.AshVerify` and the rule of design D6 to `Gatehouse.OpenSpec.AshVerify.grade/3`. Verify the five scenarios and the existing `ash_verify` tests pass. Oracle: S1 exits 0 with one warning line and S2 exits 3; a rule that ignores the diff makes S2 exit 0. {tokens: 60000}
+- [x] 5.1 Write `verification/FR-1309/S1` to `S5` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/ash_verify_untouched_test.exs`, with a fixture change requiring `chrome`, a product probe answering `false` and a fixture git history for the diffs; red while `--base` is an unknown switch. Then add `--base` to `Mix.Tasks.Gatehouse.Openspec.AshVerify` and the rule of design D6 to `Gatehouse.OpenSpec.AshVerify.grade/3`. Verify the five scenarios and the existing `ash_verify` tests pass. Oracle: S1 exits 0 with one warning line and S2 exits 3; a rule that ignores the diff makes S2 exit 0. {tokens: 60000}
+  Verify: `cd packages/gatehouse_openspec && mix test test/gatehouse/open_spec/ash_verify_untouched_test.exs` and the existing `ash_verify` tests (77 green; before the change S1 was red). The warning applies only when the missing capabilities and their not-run scenarios are the only reasons the change cannot be graded; the guarded paths are the change directory, the scenario test files and the resource module sources.
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/ash_verify.ex -- `untouched/3` ignored the diff
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/ash_verify_untouched_test.exs:97 -- "a touched change still cannot be graded"
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/ash_verify.ex -- `guarded/3` left out the resource module sources
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/ash_verify_untouched_test.exs:105 -- "a touched resource source still cannot be graded"
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/ash_verify.ex -- `untouched/3` warned on any cannot-grade reason
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/ash_verify_untouched_test.exs:140 -- "an unknown capability is never a warning"
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/ash_verify.ex -- `untouched/3` read the diff from `main` when no base was given
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/ash_verify_untouched_test.exs:147 -- "no base keeps today's exit"
 
 ## 6. Gates
 
