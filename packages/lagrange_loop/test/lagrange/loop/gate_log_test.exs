@@ -4,7 +4,7 @@ defmodule Lagrange.Loop.GateLogTest do
   # and each run is one gate_run event.
   use Lagrange.Loop.Case, async: true
 
-  alias Lagrange.Loop.{Finish, Gate, Log}
+  alias Lagrange.Loop.{Gate, Log}
 
   defp gate!(dir, body) do
     path = Path.join(dir, "gate.sh")
@@ -59,11 +59,10 @@ exit 1\n")
 
     check = Gate.check(wt, "prepush", "main", command: [gate], log_dir: Path.join(dir, "gates"))
 
-    [finding] = check.findings
-    assert finding.message =~ "line 30"
-    assert finding.message =~ "line 11"
-    refute finding.message =~ "line 10\n"
-    assert Finish.place(finding) =~ check.log
+    assert %{environment: :harness, findings: [], tail: tail} = check
+    assert tail =~ "line 30"
+    assert tail =~ "line 11"
+    refute tail =~ "line 10\n"
   end
 
   @tag scenario: "coding-loop/FR-264/S2"
