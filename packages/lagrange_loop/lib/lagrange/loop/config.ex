@@ -20,7 +20,8 @@ defmodule Lagrange.Loop.Config do
   `budget: [weekly_tokens:, reserve:]` are the machine budgets a host
   profile may replace on its host (`coding-loop/FR-140`). `load_per_core:`
   (default 2.0, `nil` for off) is the one-minute load per core over which a
-  new coder turn waits (`coding-loop/FR-412`). `orchestrator:`
+  new coder turn waits (`coding-loop/FR-412`), which a host profile may
+  replace too (`coding-loop/FR-523`). `orchestrator:`
   holds `brief_bytes:` (default 8192), the cap of the brief's body, and
   `presence_minutes:` (default 30), the window of its presence line
   (`coding-loop/FR-196`), and `handoff: [on_compaction:, context_tokens:,

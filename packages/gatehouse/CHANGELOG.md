@@ -4,6 +4,9 @@
 
 - `account_name_literal` reads the account names it refuses from `shell: [account_names: [...]]` in `.gatehouse.exs`; with none set it refuses nothing.
 
+- `source_rules: [integrity: [code: globs]]` names the implementation files
+  of the rewrite check (`verification/FR-1303`); the finding names the globs it
+  read. Without the key the rule is unchanged.
 - A gate run that held a gate slot and ends with exit 0 or 1 appends its
   gate, wall seconds and the peak resident memory of its process tree to
   `gate-peaks` beside the slot records (`testing/FR-1310`,

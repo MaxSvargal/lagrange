@@ -21,7 +21,10 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
   A line counts once however many  assertions it holds, and an assertion
   folded into a helper is not counted. `source_rules:` in `.gatehouse.exs`
   names the `tests:` globs, else `**/test/**/*_test.exs`, and
-  `integrity: [assertions: regex]`, else the ExUnit family.
+  `integrity: [assertions: regex]`, else the ExUnit family, and
+  `integrity: [code: globs]` naming the implementation files
+  (`verification/FR-1303`), else the rule above. The finding names the globs
+  it read.
 
   As a `Gatehouse.SourceRules` module it finds nothing on the base; the
   `:test_integrity` step runs it alone and ends `skipped` there.
@@ -80,14 +83,14 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
     with nil <- Base.skip(root, base),
          {:ok, changes} <- Base.changes(root, base),
          tests = Enum.filter(changes, &test?(&1, config)),
-         {:ok, origins} <- origins(root, base, changes, tests),
+         {:ok, origins} <- origins(root, base, changes, tests, code(config)),
          {:ok, lines} <- assertion_lines(root, origins, assertions(config)) do
       {lines, moved} = moves(lines)
 
       found =
         for origin <- origins,
             finding <-
-              weakened(origin, lines) ++ rewritten(origin, lines, moved),
+              weakened(origin, lines) ++ rewritten(origin, lines, moved, code(config)),
             do: finding
 
       notes = for %{note: note} <- origins, note != [], do: note
@@ -103,16 +106,18 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
 
   defp assertions(config), do: get_in(config, [:integrity, :assertions]) || @assertions
 
+  defp code(config), do: get_in(config, [:integrity, :code])
+
   # The baselines the tests are measured from: the base for a file no person
   # commit touched on the lane, else the file's last person commit.
-  defp origins(root, base, changes, tests) do
+  defp origins(root, base, changes, tests, code) do
     owners = Map.new(tests, fn {_kind, path} -> {path, Base.person_commit(root, base, path)} end)
     {own, owned} = Enum.split_with(tests, fn {_kind, path} -> owners[path] == nil end)
     groups = Enum.group_by(owned, fn {_kind, path} -> owners[path] end)
 
     base_origin = %{
       tests: own,
-      implementation?: Enum.any?(changes, fn {_kind, path} -> implementation?(path) end),
+      implementation?: Enum.any?(changes, fn {_kind, path} -> implementation?(path, code) end),
       diff: &Base.diff(root, base, &1),
       label: "the base",
       note: []
@@ -125,7 +130,8 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
         {:ok, since} ->
           origin = %{
             tests: Enum.filter(since, fn {_kind, path} -> path in paths end),
-            implementation?: Enum.any?(since, fn {_kind, path} -> implementation?(path) end),
+            implementation?:
+              Enum.any?(since, fn {_kind, path} -> implementation?(path, code) end),
             diff: &Base.diff_since(root, sha, &1),
             label: "person commit " <> String.slice(sha, 0, 9),
             note:
@@ -158,7 +164,7 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
         }
   end
 
-  defp rewritten(%{tests: tests, implementation?: implementation?}, lines, moved) do
+  defp rewritten(%{tests: tests, implementation?: implementation?}, lines, moved, code) do
     if implementation? do
       []
     else
@@ -169,7 +175,7 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
             file: path,
             line: nil,
             message:
-              "an existing test changed while no file under lib/ or priv/ did; " <>
+              "an existing test changed while #{no_code(code)}; " <>
                 "change the code it covers with it, or have a person commit it"
           }
     end
@@ -201,6 +207,14 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
       {Map.update!(lines, from, fn {_r, a} -> {Enum.reverse(kept), a} end), moved}
     end)
   end
+
+  defp no_code(nil), do: "no file under lib/ or priv/ did (nor under the repository's .githooks/)"
+
+  defp no_code(code),
+    do: "no file matching #{Enum.map_join(List.wrap(code), ", ", &inspect/1)} did"
+
+  defp implementation?(path, nil), do: implementation?(path)
+  defp implementation?(path, code), do: Gatehouse.Glob.match?(code, path)
 
   defp implementation?(path) do
     dirs = path |> Path.split() |> Enum.drop(-1)

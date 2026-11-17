@@ -140,6 +140,7 @@ defmodule Lagrange.Loop.Watch do
     critical(root, rows)
     refusals = Refusals.held(root, commit, opts[:now] || DateTime.utc_now())
     Refusals.alert(root, config, refusals)
+    others = Lagrange.Loop.Limits.holders(root)
 
     ctx = %{
       paused: paused(root),
@@ -151,7 +152,10 @@ defmodule Lagrange.Loop.Watch do
           path: host,
           run_memory: opts[:profile] && opts[:profile].run_memory
         ),
-      in_flight: in_flight(live, host),
+      in_flight:
+        in_flight(live, host) +
+          if(host, do: 0, else: Enum.sum(for {_, h} <- others, do: h.running)),
+      others: others,
       plan_approval: config[:plan_approval],
       line_tasks: config[:line_tasks],
       line_affinity: config[:line_affinity],
@@ -319,6 +323,7 @@ defmodule Lagrange.Loop.Watch do
     backlog = drafts > ctx.followups_max
     held = for l <- ctx.live, l.kind == "code", do: {holder(l.changes), l.locks}
     room = room(ctx)
+    share = share(ctx)
 
     ended = ctx[:ended] || %{}
 
@@ -363,8 +368,10 @@ defmodule Lagrange.Loop.Watch do
              ], held}
 
           length(starts) >= room ->
-            {starts, [{r.id, "the machine's limit of #{ctx.limit} loops at once"} | waiting],
-             held}
+            {starts, [{r.id, limit_wait(share, length(starts), ctx)} | waiting], held}
+
+          reason = over_share(share, length(starts), ctx) ->
+            {starts, [{r.id, reason} | waiting], held}
 
           exclusive = behind_exclusive(r, starts, waiting, by_id) ->
             {starts, [{r.id, "waiting behind exclusive change #{exclusive}"} | waiting], held}
@@ -414,7 +421,9 @@ defmodule Lagrange.Loop.Watch do
       |> Enum.sort_by(&order/1)
       |> Enum.map(& &1.id)
       |> then(fn ids ->
-        if room == :infinity, do: ids, else: Enum.take(ids, max(room - length(lines), 0))
+        ids
+        |> then(&if(room == :infinity, do: &1, else: Enum.take(&1, max(room - length(lines), 0))))
+        |> then(&if(over_share(share, length(lines), ctx), do: [], else: &1))
       end)
 
     %{start: lines, plan: plans, waiting: Enum.reverse(waiting)}
@@ -426,6 +435,29 @@ defmodule Lagrange.Loop.Watch do
     do: if(effective(r) == nil, do: reason)
 
   defp unprioritized(_row, _ctx), do: nil
+
+  # The share of the limit (`coding-loop/FR-522`) when other repositories of the loop
+  # database hold or want slots (`:others`, as `Lagrange.Loop.Limits.holders/1` reads them).
+  defp share(%{limit: n, others: others}) when is_integer(n) and map_size(others) > 0,
+    do: Lagrange.Loop.Limits.share(n, others)
+
+  defp share(_ctx), do: nil
+
+  defp limit_wait(share, started, ctx) do
+    if share && length(ctx.live) + started < share,
+      do: Lagrange.Loop.Limits.share_wait(share, ctx.limit, ctx.others),
+      else: Lagrange.Loop.Limits.limit_wait(ctx.limit)
+  end
+
+  # At or over its share, a repository leaves a free slot to another that waits under its share.
+  defp over_share(nil, _started, _ctx), do: nil
+
+  defp over_share(share, started, ctx) do
+    starved = for {_, h} = holder <- ctx.others, h.waiting and h.running < share, do: holder
+
+    if starved != [] and length(ctx.live) + started >= share,
+      do: Lagrange.Loop.Limits.over_share_wait(share, ctx.limit, starved)
+  end
 
   defp room(%{limit: nil}), do: :infinity
   defp room(%{limit: n, live: live} = ctx), do: max(n - Map.get(ctx, :in_flight, length(live)), 0)
