@@ -137,8 +137,13 @@ defmodule Gatehouse.HeavyQueueFixture do
     output |> String.split("\n", trim: true) |> List.last() |> String.trim()
   end
 
+  # A start waits on the runner's `elixir` boot, which a loaded host slows
+  # without bound, so the window is the ceiling: 10 s under the 180 s timeout
+  # of each module that imports this fixture.
+  @start_window 170_000
+
   @doc "Asserts the next run to start is `name` and returns its socket."
-  def assert_started(name, timeout \\ 30_000) do
+  def assert_started(name, timeout \\ @start_window) do
     assert_receive {:tcp, socket, line}, timeout
     assert line == name <> "\n", "expected #{name} to start next, got #{String.trim(line)}"
     socket
