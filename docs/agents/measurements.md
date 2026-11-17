@@ -184,3 +184,7 @@ MEASURED 2026-11-16 at `server/main` `d90b69eac`, first-parent since 2026-11-01:
 
 MEASURED 2026-11-16 over 257 dev1 prepush logs in `~/loops/logs` (2026-11-14 to 2026-11-16): 1 run (a76f139a, `land/1116b`) ended with the `testing/FR-1234` refusal, after 2,456 s of host-seat waiting and no failed fetch; two more logs (e406606a, 56b263fe) hold the refusal text only inside failing `affected` test output. Record: `refresh-a-queued-prepush-on-a-moved-main` design, Evidence.
 MEASURED 2026-11-17 on the developer Mac (load average 31 to 34), the lane's `packages/gatehouse` after SCR-005 (on `240cbca6b`) over tree `baf90dae` with `inert_uses: ["Boundary"]`, `aaee19ef` to `baf90dae` (task 1.5): node mode selects 175 of 1612 test files (target under 200), module mode 1612; own reach p10 3, p50 251, p90 906, max 1765; full closure p50 1116 (885 without the globals); node graph build 9.6 s. Records: `select-tests-by-the-functions-they-reach` design.md, Decision 8.
+
+## From the warm worktree build (`warm-a-worktrees-build-from-a-sibling`, `testing/FR-1327`)
+
+MEASURED 2026-11-17 on the developer Mac at the lane tree on base `76cb64beb`: `Gatehouse.OpenSpec.Warm.check/1` over this repository's `deps/` and `_build/` (dev, test) took 112 ms, 85 ms and 80 ms in three calls of one `mix run`, and found nothing on a warm tree; it starts no `mix`. Task 1.1 of the change.
