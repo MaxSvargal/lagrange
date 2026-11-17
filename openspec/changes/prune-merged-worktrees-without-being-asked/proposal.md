@@ -5,7 +5,9 @@ had 45 GiB free of 926 GiB, and `mix gatehouse.lanes.prune`
 (`testing/FR-1060`) would have freed 142 GiB across 85 worktrees whose
 work the base already holds. The command is safe and correct, but
 nothing runs it, so a person has to remember, and no one does until the
-disk is full and a gate refuses with `environment: disk`.
+disk is full and a gate refuses with `environment: disk`. The prune
+is `packages/gatehouse/lib/mix/tasks/gatehouse.lanes.prune.ex`, the floor
+is `packages/gatehouse/lib/gatehouse/disk.ex`.
 
 ## What Changes
 
