@@ -28,8 +28,30 @@ defmodule Gatehouse.Gates.Cheap do
   `all: true` or `GATEHOUSE_CHEAP_STOP=0`, which run every step.
   """
   @spec stop([String.t()], keyword()) :: [String.t()]
-  def stop(stage, opts) do
-    if opts[:all] == true or env(@stop_env) == "0", do: [], else: stage
+  def stop(stage, opts), do: if(stops?(opts), do: stage, else: [])
+
+  @doc "Whether a cheap red stops the run: not under `all: true` or `GATEHOUSE_CHEAP_STOP=0`."
+  @spec stops?(keyword()) :: boolean()
+  def stops?(opts), do: opts[:all] != true and env(@stop_env) != "0"
+
+  @doc """
+  The steps of `stage` that can run before a seat (`testing/FR-1318`): each
+  whose prerequisites in `waits` (`%{name => [name]}`, the steps it needs or
+  starts after) are all such steps, in `stage` order.
+  """
+  @spec early([String.t()], %{String.t() => [String.t()]}) :: [String.t()]
+  def early(stage, waits), do: grow(MapSet.new(), stage, waits)
+
+  defp grow(early, stage, waits) do
+    next =
+      for name <- stage,
+          Enum.all?(Map.get(waits, name, []), &MapSet.member?(early, &1)),
+          into: MapSet.new(),
+          do: name
+
+    if next == early,
+      do: Enum.filter(stage, &MapSet.member?(early, &1)),
+      else: grow(next, stage, waits)
   end
 
   defp threshold do

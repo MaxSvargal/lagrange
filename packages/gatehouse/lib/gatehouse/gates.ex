@@ -66,7 +66,9 @@ defmodule Gatehouse.Gates do
     end
   end
 
-  defp waits(steps) do
+  @doc false
+  @spec waits([Step.t()]) :: %{String.t() => [String.t()]}
+  def waits(steps) do
     names = MapSet.new(steps, & &1.name)
 
     steps
@@ -651,18 +653,95 @@ defmodule Gatehouse.Gates do
   `base:` the ref the diff checks compare against, over `.gatehouse.exs`'s
   (`Gatehouse.Base`); `since:` a ref that scopes a whole gate's steps by the
   paths changed since it (`verification/FR-1180`); `on_result:` called with
-  each result as it lands.
+  each result as it lands. A prepush that would wait for its seats first runs
+  the cheap steps that need nothing outside the cheap stage, holding no
+  seat; a red among them ends the run (`testing/FR-1318`).
   """
   def main(gate, config \\ Config.read(), opts \\ []) do
-    run = fn -> Gatehouse.Base.with_ref(opts[:base], fn -> run_gate(gate, config, opts) end) end
+    with_base = fn fun -> Gatehouse.Base.with_ref(opts[:base], fun) end
 
-    if gate == :prepush,
-      do:
-        Gatehouse.HeavyRun.hold("mix prepush", run,
-          root: Config.root(),
-          ran_out: &ran_out(&1, opts)
-        ),
-      else: run.()
+    if gate == :prepush do
+      opts = with_base.(fn -> before_seat(config, opts) end)
+
+      Gatehouse.HeavyRun.hold(
+        "mix prepush",
+        fn -> with_base.(fn -> run_gate(gate, config, opts) end) end,
+        root: Config.root(),
+        ran_out: &ran_out(&1, opts)
+      )
+    else
+      with_base.(fn -> run_gate(gate, config, opts) end)
+    end
+  end
+
+  # testing/FR-1318: the early stage, when the run would wait and a cheap red
+  # stops it. Its passes go to the ledger the seat run reads; the opts it
+  # returns carry the stage, so the seat run reads and says it once.
+  defp before_seat(config, opts) do
+    if Cheap.stops?(opts) and Gatehouse.HeavyRun.waits?() do
+      root = Config.root()
+      steps = steps(:prepush, config)
+      stage = Cheap.stage(:prepush, root, steps)
+
+      case Cheap.early(stage, waits(steps)) do
+        [] -> :ok
+        early -> early_stage(steps, early, config, root, opts)
+      end
+
+      Keyword.put(opts, :stage, stage)
+    else
+      opts
+    end
+  end
+
+  defp early_stage(steps, early, config, root, opts) do
+    started = System.monotonic_time(:millisecond)
+    on_result = Keyword.get(opts, :on_result, fn _result -> :ok end)
+    tag = make_ref()
+    Mix.shell().info("cheap stage before the seat: " <> Enum.join(early, ", "))
+    Gatehouse.Budget.export_child_env()
+
+    landed = fn result ->
+      if result.status == :failed, do: send(self(), {tag, result.step.name})
+      on_result.(result)
+    end
+
+    ran =
+      run_with_ledger(Enum.filter(steps, &(&1.name in early)), ledger(:prepush, root),
+        root: root,
+        planner: Gatehouse.Planner.function(config),
+        on_result: red_first(:prepush, root, early, landed),
+        classify:
+          &Gatehouse.Environment.classify(
+            &1,
+            [gate: :prepush, root: root] ++ Keyword.take(opts, [:free])
+          ),
+        cheap: early
+      )
+
+    with red when is_binary(red) <- first_red(tag) do
+      by_name = Map.new(ran, &{&1.step.name, &1})
+
+      results =
+        Enum.map(steps, fn step ->
+          Map.get_lazy(by_name, step.name, fn ->
+            result = not_run(step, red)
+            on_result.(result)
+            result
+          end)
+        end)
+
+      close(:prepush, root, results, started)
+    end
+  end
+
+  # The first of the reds the early stage sent itself, the rest dropped.
+  defp first_red(tag, reds \\ []) do
+    receive do
+      {^tag, name} -> first_red(tag, [name | reds])
+    after
+      0 -> List.last(reds)
+    end
   end
 
   defp ran_out(message, opts) do
@@ -721,7 +800,8 @@ defmodule Gatehouse.Gates do
     )
 
     say_base(root)
-    cheap = gate |> Cheap.stage(root, steps) |> Cheap.stop(opts)
+    stage = Keyword.get_lazy(opts, :stage, fn -> Cheap.stage(gate, root, steps) end)
+    cheap = Cheap.stop(stage, opts)
     Gatehouse.Budget.export_child_env()
     start = clean_head(root)
     checked = if gate == :precommit, do: tree_hash(root)
@@ -749,12 +829,7 @@ defmodule Gatehouse.Gates do
 
     if green?, do: File.rm(ledger(gate, root))
 
-    Gatehouse.Memory.record(root, results)
-    results = held(results, Gatehouse.Memory.accepted(root))
-    seconds = (System.monotonic_time(:millisecond) - started) / 1000
-    Gatehouse.Catches.record(root, Atom.to_string(gate), results, seconds: seconds)
-    Gatehouse.Lessons.record(root, results)
-    report(Atom.to_string(gate), results)
+    results = close(gate, root, results, started)
     if gate == :precommit, do: record_tree_pass(root, checked)
 
     if gate == :precommit and
@@ -762,6 +837,18 @@ defmodule Gatehouse.Gates do
        do: Mix.shell().info(pass_line(gate, root))
 
     if green? and gate == :prepush, do: say_pass(gate, step_opts[:changed], opts, start, root)
+  end
+
+  # The end of a run: its memory, catches and lessons recorded, then its
+  # summary, which raises when a step did not pass; the results as held.
+  defp close(gate, root, results, started) do
+    Gatehouse.Memory.record(root, results)
+    results = held(results, Gatehouse.Memory.accepted(root))
+    seconds = (System.monotonic_time(:millisecond) - started) / 1000
+    Gatehouse.Catches.record(root, Atom.to_string(gate), results, seconds: seconds)
+    Gatehouse.Lessons.record(root, results)
+    report(Atom.to_string(gate), results)
+    results
   end
 
   # A failing step is said and recorded as it ends, not at the summary
