@@ -194,4 +194,107 @@ defmodule Gatehouse.OpenSpec.TaskCommitTest do
                )
     end
   end
+
+  # protects: coding-loop/FR-521 - a lane commits its ticked tasks in one commit
+
+  defp three(box, evidence \\ fn _id -> true end) do
+    lines = fn id ->
+      if evidence.(id),
+        do:
+          "  Fault-injection: lib/profile.ex -- return nil\n  Caught-by: test/profile_test.exs -- reads nil\n",
+        else: "  Fault-injection: lib/profile.ex -- return nil\n"
+    end
+
+    """
+    ## 1. Profiles
+
+    - [#{box}] 1.1 Add the profile reader in lagrange_loop and its whole wiring
+    #{if box == "x", do: lines.("1.1"), else: ""}- [#{box}] 1.2 Add the profile writer
+    #{if box == "x", do: lines.("1.2"), else: ""}
+    ## 2. Docs
+
+    - [#{box}] 2.1 Describe profiles in the guide
+    #{if box == "x", do: lines.("2.1"), else: ""}
+    """
+  end
+
+  # The base commit holds three open tasks; a lane branch stages a source
+  # file and `body` as tasks.md.
+  defp ticked_fixture(root, body) do
+    config(root, [])
+    change(root, @change, %{"tasks.md" => three(" ")})
+    git_init(root)
+    commit(root, "Base")
+    git(root, ["switch", "-q", "-c", "lane/profiles"])
+    put(root, "lib/profile.ex", "defmodule Profile do\nend\n")
+    put(root, @tasks, body)
+    git(root, ["add", "lib/profile.ex", @tasks])
+  end
+
+  @tag scenario: "coding-loop/FR-521/S1"
+  test "three newly ticked tasks make one commit", %{tmp_dir: root} do
+    ticked_fixture(root, three("x"))
+
+    assert {:ok, _sha} = TaskCommit.commit_ticked(root, @change, [@coauthor])
+
+    [subject | _] = String.split(body(root), "\n")
+    assert String.starts_with?(subject, "3 tasks: Add the profile reader")
+    assert String.length(subject) <= 50
+    assert body(root) =~ "\n\nChange: #{@change}\nTask: 1.1\nTask: 1.2\nTask: 2.1\n#{@coauthor}\n"
+    assert length(Regex.scan(~r/^Change: /m, body(root))) == 1
+  end
+
+  @tag scenario: "coding-loop/FR-521/S2"
+  test "nothing newly ticked is refused and HEAD stays", %{tmp_dir: root} do
+    ticked_fixture(root, three(" "))
+    head = head(root)
+
+    assert {:error, reason} = TaskCommit.commit_ticked(root, @change, [])
+    assert reason =~ "ticks no task that HEAD leaves open"
+    assert head(root) == head
+  end
+
+  @tag scenario: "coding-loop/FR-521/S2"
+  test "ticks only in the working tree are not taken", %{tmp_dir: root} do
+    ticked_fixture(root, three(" "))
+    put(root, @tasks, three("x"))
+    head = head(root)
+
+    assert {:error, _reason} = TaskCommit.commit_ticked(root, @change, [])
+    assert head(root) == head
+  end
+
+  @tag scenario: "coding-loop/FR-521/S3"
+  test "a tick without its Caught-by line is refused naming the task", %{tmp_dir: root} do
+    ticked_fixture(root, three("x", &(&1 != "1.2")))
+    head = head(root)
+
+    assert {:error, reason} = TaskCommit.commit_ticked(root, @change, [])
+    assert reason =~ "task 1.2 has no `Caught-by:` line"
+    refute reason =~ "task 1.1"
+    assert head(root) == head
+  end
+
+  @tag scenario: "coding-loop/FR-521/S3"
+  test "TASK and --ticked together are refused", %{tmp_dir: root} do
+    ticked_fixture(root, three("x"))
+    head = head(root)
+
+    assert {out, status} = task_commit(root, [@change, "1.1", "--ticked"])
+    assert status != 0
+    assert out =~ "not both"
+    assert head(root) == head
+  end
+
+  @tag scenario: "coding-loop/FR-521/S4"
+  test "the lane report reads the one commit's ticks from tasks.md", %{tmp_dir: root} do
+    ticked_fixture(root, three("x"))
+    assert {_, 0} = task_commit(root, [@change, "--ticked"])
+
+    assert {:ok, report} = Gatehouse.OpenSpec.Lane.report(root)
+    items = report["tasks"]["items"]
+    assert Enum.map(items, & &1["id"]) == ["1.1", "1.2", "2.1"]
+    assert Enum.all?(items, & &1["complete"])
+    assert Enum.all?(items, &(&1["caught_by"] =~ "test/profile_test.exs"))
+  end
 end

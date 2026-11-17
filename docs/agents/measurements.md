@@ -187,3 +187,23 @@ MEASURED 2026-11-17 on the developer Mac (load average 31 to 34), the lane's `pa
 
 MEASURED 2026-11-17 on dev1 from `~/loops/logs/prepush-beb2fd49.*` and the prepush clones' `gate_run` events: the 113 s RESHER prepush `beb2fd49` of 2026-11-16 took its product seat in 1 ms and waited about 40.5 minutes for a host seat held by two Lagrange prepush runs; RESHER's other prepush runs that day took 542 to 4,816 s and no dev1 prepush has a queue ticket (`PREPUSH_QUEUE` empty). Record: `let-a-short-proof-pass-a-long-one` design.md, Evidence, and its SCR-001.
 MEASURED 2026-11-17 on the developer Mac under `mise exec --` (load average 14 to 30 at the start, 51 at the end, 6 h 46 min), tree `bfec96e3c` (task 4.1): `GATEHOUSE_CLOSURE=node mix gatehouse.reach.replay --count 20 --seed 20261116`, 18 faults compiled, 11 misses: 2 a defect of the replay's selection for a global file, 1 a Mix task named by a string, 8 that passed a second run under the same fault at load 17 to 39. Records: `select-tests-by-the-functions-they-reach` design.md, Decision 9.
+
+## Commit gate (`make-the-commit-the-gate`)
+
+MEASURED 2026-11-17 on the developer Mac (14 CPUs), worktree at `f2e65fb70` before any code change of the lane (task 1.1), `GATEHOUSE_ACTOR=agent GATEHOUSE_LOCAL_ONLY=1`, three runs per case in order edit, again, tick. Method: "commit" is what a commit costs the lane today, the PreToolUse guards (`mix gatehouse.step readonly`, `mix gatehouse.step test_integrity`) plus the background `mix gatehouse.run precommit --json` until its verdict lands, on an uncommitted edit; "again" is `mix gatehouse.run precommit --json` with nothing changed since the previous run. Seconds, with the 5-minute load average at the start:
+
+| Case | Run 1 | Run 2 | Run 3 |
+|---|---|---|---|
+| one-line edit in `packages/gatehouse/lib` | 828.2 s (load 48.8, red: `pubsub_check` timed out) | 269.3 s (load 40.7) | 504.3 s (load 32.6) |
+| `tasks.md` tick only | 99.6 s (load 51.5) | 63.5 s (load 33.4) | 129.9 s (load 137.7) |
+| `mix precommit` again, nothing changed | 95.4 s (load 45.5) | 5.3 s (load 33.6) | 20.1 s (load 157.4) |
+
+After, MEASURED 2026-11-17 on the same Mac, lane worktree with every code change of the lane in place (task 5.3), after a green `mix precommit` dry run, `MIX_ENV=test GATEHOUSE_ACTOR=agent GATEHOUSE_LOCAL_ONLY=1`, three runs per case in order edit, again, tick. Method: "commit" is what the `pre-commit` hook now runs, `mix gatehouse.run precommit --tree <tree>` in place on the tree a temporary index writes after `git add -A`; the edit is a blank line and a comment appended to `packages/gatehouse/lib/gatehouse/result.ex`; "again" is the same call on the same tree; "tick" is the edit undone and one `tasks.md` box ticked. Seconds, with the 5-minute load average at the start:
+
+| Case | Run 1 | Run 2 | Run 3 |
+|---|---|---|---|
+| one-line edit in `packages/gatehouse/lib` | 585.7 s (load 66.2) | 495.4 s (load 78.9, red: `pubsub_check` timed out, `registries` over its memory baseline) | 691.2 s (load 55.7, red: `pubsub_check` timed out) |
+| `tasks.md` tick only | 228.1 s (load 74.7) | 101.0 s (load 58.5) | 72.6 s (load 72.8) |
+| `mix precommit` again, nothing changed | 31.6 s (load 73.6) | 10.6 s (load 60.2, the red verdict stands) | 8.6 s (load 74.0, the red verdict stands) |
+
+Reading: the load was 1.5 to 2 times the before runs, so the edit case shows no gain; its cost is the steps the diff reaches, which the cache does not shorten by design. "Again" decides on the recorded verdict in one boot. A tick still runs every step that declares no `paths:` (`text`, `prompt_names`, `task_ledger`, `quarantine`, `gate_answers`, `boundary.packages`, `sobelow`, `dead_paths`), since such a step keys on the whole tree (design D2); about ten keyed steps report `cached`, and `compile` does not rebuild. Declaring `paths:` on those steps is the follow-on that makes the tick case cheap. The before "commit" also left the lane waiting for a background verdict; the after commit holds its verdict when it returns.

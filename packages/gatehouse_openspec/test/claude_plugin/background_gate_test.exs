@@ -347,4 +347,42 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
     assert finding =~ log
     assert Path.wildcard(Path.join(ctx.tmp_dir, "gatehouse-shadow-*/_build")) == []
   end
+
+  # A subagent's hook input: the same command and cwd, with `agent_id`.
+  defp agent_hook(ctx, script, command) do
+    input = Path.join(ctx.tmp_dir, "agent-#{System.unique_integer([:positive])}.json")
+
+    File.write!(
+      input,
+      JSON.encode!(%{tool_input: %{command: command}, cwd: ctx.project, agent_id: "a1"})
+    )
+
+    System.cmd("bash", ["-c", ~s("$0" < "$1" 2>&1), Path.join(@scripts, script), input],
+      env: env(ctx, [])
+    )
+  end
+
+  @tag scenario: "testing/FR-1033/S3"
+  test "testing/FR-1033/S3 a subagent's commit starts no guard boot and queues no gate", ctx do
+    File.write!(Path.join(ctx.project, "lib/b.ex"), "b\n")
+    git!(ctx.project, ["add", "-A"])
+
+    assert {_, 0} = agent_hook(ctx, "precommit.sh", "git commit -qm b")
+    git!(ctx.project, ["commit", "-qm", "b"])
+    assert {_, 0} = agent_hook(ctx, "background-gate.sh", "git commit -qm b")
+
+    refute File.exists?(ctx.log)
+    queue = Path.join(Path.dirname(Verdicts.path(ctx.project)), "background")
+    refute File.exists?(queue)
+  end
+
+  test "a subagent's commit over a red verdict is still refused", ctx do
+    assert {:ok, _} = agent_commit(ctx, "lib/bad.ex", "bad")
+    assert %{"status" => "failed"} = await_verdict(ctx, tree(ctx), 30_000)
+    File.write!(Path.join(ctx.project, "lib/c.ex"), "c\n")
+    git!(ctx.project, ["add", "-A"])
+
+    assert {output, 2} = agent_hook(ctx, "precommit.sh", "git commit -qm c")
+    assert output =~ "red precommit verdict"
+  end
 end

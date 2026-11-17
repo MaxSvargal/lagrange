@@ -8,7 +8,9 @@ defmodule Gatehouse.Catches do
   `warned` or `skipped` row ends with what it found or why it did not look
   (`testing/FR-923`), and a `failed` row with the first
   #{@failed_detail} characters of what the step said, so a failure reads
-  from the ledger alone. Each row is also a `gate_step` event, and the
+  from the ledger alone. A step reused on its input key is a `cached` row with 0 seconds and
+  the key's first 12 characters (`testing/FR-1343`). Each row of a step that
+  ran is also a `gate_step` event, and the
   run a `gate_run` event (`Gatehouse.Events`, `verification/FR-1127`).
   """
   @moduledoc tier: :public
@@ -57,7 +59,7 @@ defmodule Gatehouse.Catches do
   defp write_events(root, gate, results, opts) do
     ran =
       for %Result{status: status} = result <- results,
-          status not in [:earlier, :environment],
+          status not in [:earlier, :cached, :environment],
           do: result
 
     seconds = Keyword.get_lazy(opts, :seconds, fn -> Enum.sum_by(ran, & &1.seconds) end)
@@ -250,6 +252,9 @@ defmodule Gatehouse.Catches do
         "\n"
     end
   end
+
+  defp detail(%Result{status: :cached, key: key}) when is_binary(key),
+    do: [String.slice(key, 0, 12)]
 
   defp detail(%Result{status: status, message: message})
        when status in [:warned, :skipped] and is_binary(message),

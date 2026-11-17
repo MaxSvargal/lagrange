@@ -358,4 +358,53 @@ defmodule Gatehouse.GatesTest do
            ) ==
              [:ok, :ok, :ok]
   end
+
+  # One run of `step_source` through `run_with_ledger/3` in `root`, in its own
+  # VM under `actor`; prints the step's status.
+  defp ledger_run(root, step_source, actor) do
+    script = """
+    Application.ensure_all_started(:mix)
+    [result] = Gatehouse.Gates.run_with_ledger([#{step_source}], Path.join(#{inspect(root)}, "_build/x.passed"), root: #{inspect(root)})
+    IO.puts("status=\#{result.status}")
+    """
+
+    paths = Enum.flat_map(:code.get_path(), &["-pa", to_string(&1)])
+
+    {output, 0} =
+      System.cmd("elixir", paths ++ ["-e", script], cd: root, env: [{"GATEHOUSE_ACTOR", actor}])
+
+    [_, status] = Regex.run(~r/status=(\w+)/, output)
+    status
+  end
+
+  @tag scenario: "testing/FR-1343/S7"
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  test "an actor-judged step is keyed per actor, and gates.check names one that does not say so",
+       %{tmp_dir: dir} do
+    Gatehouse.GitFixture.repo!(dir, %{".gitignore" => "/_build/\n", "lib/a.ex" => "a\n"})
+    marker = Path.join(dir, "_build/marker")
+    File.mkdir_p!(Path.dirname(marker))
+
+    source =
+      "%Gatehouse.Step{name: \"judged\", actor: true, fix: {:edit, \"x\"}, run: fn _ -> File.write!(#{inspect(marker)}, \"ran\\n\", [:append]) end}"
+
+    assert ledger_run(dir, source, nil) == "ok"
+    assert ledger_run(dir, source, "agent") == "ok"
+    assert ledger_run(dir, source, "agent") == "earlier"
+    assert marker |> File.read!() |> String.split("\n", trim: true) |> length() == 2
+
+    reads = pass("reads", check: Gatehouse.Readonly)
+    readonly = %{Gatehouse.Steps.step(:readonly) | actor: false}
+
+    assert {:error, problems} =
+             Gatehouse.Table.check(%{precommit: [pass("compile"), reads, readonly]})
+
+    assert "precommit step `reads` calls `Gatehouse.Actor` in Gatehouse.Readonly and declares no `actor: true`" in problems
+
+    assert Enum.any?(problems, &(&1 =~ "step `readonly` calls `Gatehouse.Actor`"))
+
+    assert Gatehouse.Table.check(%{
+             precommit: [pass("compile"), %{reads | actor: true}, Gatehouse.Steps.step(:readonly)]
+           }) == :ok
+  end
 end

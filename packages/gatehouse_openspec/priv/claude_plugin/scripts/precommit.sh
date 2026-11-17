@@ -8,10 +8,14 @@
 # checkout the commit is refused when the commit it builds on holds a red
 # precommit verdict, naming that commit, its failed steps and the first
 # finding of each; `--amend` builds on the red commit's parent, so it is how
-# the agent repairs one. Then the guards that judge who wrote what run with
-# GATEHOUSE_ACTOR=agent, `readonly` and `test_integrity`, and a failure
-# blocks the commit with its report. The rest of `mix precommit` runs after
-# the commit, from background-gate.sh.
+# the agent repairs one. For a session with no actor, the guards that judge
+# who wrote what then run with GATEHOUSE_ACTOR=agent, `readonly` and
+# `test_integrity`, and a failure blocks the commit with its report; the rest
+# of `mix precommit` runs after the commit, from background-gate.sh. A
+# subagent's command (the input holds agent_id) runs with an actor
+# (actor-env.sh), so its commit is the gate (testing/FR-1344): the git
+# pre-commit hook runs those guards as steps of the gate, in the commit's own
+# checkout, and this hook starts no `mix`.
 set -u
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -21,6 +25,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 input=$(cat)
 command=$(jq -r '.tool_input.command // ""' <<<"$input")
 dirs=$(commit_dirs "$command" "$(jq -r '.cwd // ""' <<<"$input")")
+agent=$(jq -r '(.agent_id // "") | tostring' <<<"$input")
 
 # verification/FR-1050: a commit whose directory names a variable, a $( ) or
 # a backquote the hook cannot expand is refused; it never guesses a checkout.
@@ -70,6 +75,8 @@ grade() {
       return 2
     fi
   fi
+
+  [ -z "$agent" ] || return 0
 
   for step in readonly test_integrity; do
     if ! output=$(cd "$dir" && kit_export "$dir" && GATEHOUSE_ACTOR=agent mix gatehouse.step "$step" 2>&1); then

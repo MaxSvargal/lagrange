@@ -224,6 +224,7 @@ defmodule Gatehouse.Steps do
       command: "Gatehouse.SourceRules.run/1",
       run: fn _argv -> Gatehouse.SourceRules.run() end,
       inputs: &Gatehouse.Base.inputs/0,
+      actor: true,
       guards: :security,
       needs: [@compile_step],
       fix: {:edit, "each file:line above, or permit it in its rule"}
@@ -269,6 +270,7 @@ defmodule Gatehouse.Steps do
       checks: "an agent's diff leaves the `readonly:` paths alone (`verification/FR-1003`)",
       command: "Gatehouse.Readonly.run/1",
       run: fn _argv -> Gatehouse.Readonly.run(Gatehouse.Config.root()) end,
+      actor: true,
       guards: :security,
       fix:
         {:edit,
@@ -283,6 +285,7 @@ defmodule Gatehouse.Steps do
         "an agent's diff keeps its tests' assertions and changes a test with its code (`verification/FR-1002`)",
       command: "Gatehouse.SourceRules.TestIntegrity.run/1",
       run: fn _argv -> Gatehouse.SourceRules.TestIntegrity.run(Gatehouse.Config.root()) end,
+      actor: true,
       guards: :security,
       fix:
         {:edit,
@@ -340,6 +343,9 @@ defmodule Gatehouse.Steps do
       check: check,
       checks: summary(check),
       run: fn _argv -> run_check(name, check) end,
+      # A check of `gates:` may hold others that read the actor
+      # (`Gatehouse.OpenSpec`), so its key holds it (`testing/FR-1343`).
+      actor: true,
       fix: {:edit, "each file:line above"}
     }
   end

@@ -7,7 +7,8 @@ defmodule Gatehouse.Step do
   text}`, ahead of any planner: `gates/FR-006`), its fix, what it guards
   (`:isolation` or `:security`, which keeps it off a demotion report), the
   `Gatehouse.Check` behind it, whose findings `mix gatehouse.step` reports
-  one by one, and `inputs`, a function naming what it
+  one by one, `actor`, set when its verdict depends on `GATEHOUSE_ACTOR`
+  (`Gatehouse.Actor`), which keys it on the actor (`testing/FR-1343`), and `inputs`, a function naming what it
   inspects outside this checkout, so a ledger row counts only while that stays
   the same (`nil` from the function means it cannot tell, and nothing is reused).
 
@@ -44,6 +45,7 @@ defmodule Gatehouse.Step do
     paths: nil,
     plan: nil,
     guards: nil,
+    actor: false,
     npm: []
   ]
 
@@ -65,6 +67,7 @@ defmodule Gatehouse.Step do
           paths: [String.t()] | nil,
           plan: ([Path.t()] -> :skip | {:run, [String.t()]} | {:warn, String.t()}) | nil,
           guards: :isolation | :security | nil,
+          actor: boolean(),
           npm: [String.t()]
         }
 end

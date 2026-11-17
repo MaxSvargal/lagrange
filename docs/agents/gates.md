@@ -6,7 +6,7 @@ The steps are the aliases in `mix.exs`; this page is why they sit where they do.
 
 | Tier | Runs | What |
 |---|---|---|
-| T0 | every iteration | `mix precommit` |
+| T0 | every commit | `precommit`, run by the `pre-commit` hook for an actor on the staged tree; `mix precommit` is its dry run |
 | T1 | every iteration | tests scoped to touched domains, properties at low `max_runs` |
 | — | on demand | `mix mutate`, fault injection on the logic authored; never in a gate (`testing.md`) |
 | T2 | per change | tenancy + policy matrices, `mix ash.codegen --check`, contract snapshots, browser journeys for the flows it touches |
@@ -37,8 +37,28 @@ from them; `mix gates.check` fails on a step with no fix.
 - **Steps marked `diff` read only the diff** (`Ops.DiffScope`,
   `verification/FR-069`), whole when it cannot be read; how `prepush`
   skips a passed step: Gatehouse's usage rules.
-- **Only a Claude Code session's commit runs `precommit`**, via the `elixir`
-  plugin's hook; `packages/gatehouse/priv/githooks/` has `commit-msg`, `pre-commit` and `pre-push`.
+- **The commit is the gate** (`testing/FR-1344`): with `GATEHOUSE_ACTOR`
+  `agent`, `runner` or `orchestrator`, the git `pre-commit` hook runs
+  `mix gatehouse.run precommit --tree <staged tree>` in the commit's own
+  worktree, in place when the working tree is the staged tree and else in
+  a shadow worktree at it, records the verdict and refuses a red or
+  `environment` end. A verdict that already stands on the tree decides
+  at once. A person's commit runs no step. `mix precommit` is an optional
+  dry run whose pass the commit reuses.
+  (check: packages/gatehouse/test/gatehouse/githooks_commit_gate_test.exs)
+- **A lane commits once, at its end** (`coding-loop/FR-521`):
+  `mix gatehouse.openspec.task_commit CHANGE --ticked` commits every task
+  the staged `tasks.md` ticks, each with its `Fault-injection:` and
+  `Caught-by:` lines. Per-task history is read from `tasks.md`, never from
+  the commit count. A mid-lane commit is a checkpoint before a risky step
+  or a handover only.
+- **Every step is keyed on the blobs it reads** (`testing/FR-1343`), plus
+  its build, its inputs, and its scope and base when it judges a diff, and
+  the actor with `actor: true`; a key that holds a pass reports the step
+  `cached`. Prepush and the hand-back look up the same keys
+  (`testing/FR-1345`). A changed input always runs the step, and an
+  unreadable store runs every step.
+- `packages/gatehouse/priv/githooks/` has `commit-msg`, `pre-commit` and `pre-push`.
 - **The `pre-commit` hook formats the staged files in the formatter
   inputs** (`verification/FR-1101`, `verification/FR-1290`; Gatehouse's
   usage rules): a staged file outside `.formatter.exs` `inputs` is

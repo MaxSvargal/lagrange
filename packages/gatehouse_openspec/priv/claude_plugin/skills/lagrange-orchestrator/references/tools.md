@@ -78,8 +78,8 @@ setting `limits`. The loop runs `watch` as a service; you do not call it.
 | `mix gatehouse.brief --change CHANGE` | a lane's brief |
 | `mix gatehouse.handback` | trial merge of one lane with the base and whole-tree checks, when it lands alone |
 | `mix lagrange.land BRANCH... --name NAME` | land a batch of finished lanes: merge in a `land/` tree, one prepush, print the push |
-| `mix gatehouse.openspec.task_commit CHANGE TASK` | the one task commit shape the runner writes; a lane commits each task with it |
-| `mix precommit` | the commit gate, after each task |
+| `mix gatehouse.openspec.task_commit CHANGE --ticked` | a lane's one commit at its end, of every task the staged `tasks.md` ticks (`CHANGE TASK`: one task, the runner's shape and a lane's checkpoint) |
+| `mix precommit` | an optional dry run of the commit gate; an actor's commit runs it in the `pre-commit` hook on the staged tree, reusing step passes by key |
 | `mix prepush` | the whole-tree gate, before a merge into the base |
 | `lagrange-prepush [--supersede] [REPO] BRANCH [SHA]` on the loop host | one prepush runs per repository and branch: a start of a sibling sha is refused with exit 2 naming the live run, `--supersede` cancels it, and a start of a sha already queued or running attaches to it (`deployment/FR-393`) |
 | `lagrange-prepush --attach [REPO] BRANCH`, `--wait SHA` | reattach to the newest run of a branch, or wait on a run again after a lost wait; a killed waiter leaves the run alone, and `--wait` can repeat (`deployment/FR-394`) |

@@ -10,6 +10,8 @@ commit_msg.body_wide	wrap each named body line at 72 columns (docs/commit-conven
 commit_msg.cyrillic	write each named line in English; only a person adds a `text: [allow:]` entry (docs/agents/gates.md#which-gate-runs-what, the `text` row)
 pre_commit.partly_staged	run the `mix format FILE && git add FILE` line printed for each named file, or format its staged copy by hand to keep the unstaged edits out (docs/agents/gates.md#which-gate-runs-what)
 pre_commit.format_failed	fix the error `mix format` printed above, then commit again (docs/agents/gates.md#which-gate-runs-what)
+pre_commit.gate_red	fix each failed step above (its fix is in the summary, the whole run in the log named), stage the fix, then commit again; `mix precommit` runs the same steps on the working tree (docs/agents/gates.md#which-gate-runs-what)
+pre_commit.gate_environment	the machine, not the change, stopped the gate (see the cause above); free what it names, then commit again (docs/agents/gates.md#which-gate-runs-what)
 approve.actor	ask the person, or the orchestrator in its main session, to run `mix gatehouse.openspec.approve CHANGE`; any actor may run it with `--check`
 approve.usage	run `mix gatehouse.openspec.approve CHANGE... [--by person|orchestrator] [--commit | --check]`
 approve.no_change	run `openspec list` for the open changes and name one of them by its id

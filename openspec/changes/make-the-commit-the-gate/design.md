@@ -35,8 +35,8 @@ passed.
 | `Gatehouse.StepKey` (`keys/3`, `recorded/2`, `record/3`, `drop/2`, `store/1`) | extended, not replaced: the key gains blob ids, scope, base and actor; the store and its directory stay |
 | `Gatehouse.Gates.precommit_keys/3`, `run_with_ledger/3`, `key_miss/3` | the one lookup path for precommit, prepush and handback |
 | `Gatehouse.Gates.tree_hash/1`, `record_tree_pass/2`, `Gatehouse.Verdicts` | the verdict the hook writes and `lane.push` reads |
-| `gate-worker.sh` `checkout`/`relink` (shadow worktree with a copy-on-write `_build`) | moved to `gate-lib.sh` so the `pre-commit` hook and the worker share it |
-| `gate-lib.sh` `verdict_stands`, `last_verdict` | the hook's "already judged" test |
+| `gate-worker.sh` `checkout`/`relink` (shadow worktree with a copy-on-write `_build`) | ported to `Gatehouse.CommitGate`, which the hook calls through `mix gatehouse.run precommit --tree`; the worker keeps its shell copy |
+| `gate-lib.sh` `verdict_stands`, `last_verdict` | its rule (a recorded verdict on the tree decides) is `Gatehouse.CommitGate`'s first test, read through `Gatehouse.Verdicts.fetch/3` |
 | `Gatehouse.Tests.closure` and the test pass store | untouched; suites keep their own keys |
 | `Gatehouse.Catches.record/4` | gains the `cached` row |
 | `Gatehouse.OpenSpec.TaskCommit`, `Gatehouse.OpenSpec.TaskLedger`, `Gatehouse.OpenSpec.Lane` | `--ticked` reads ticks the way `TaskLedger` and `Lane` already do (staged `tasks.md` against HEAD) |
@@ -111,6 +111,29 @@ passed.
   `mix gates.check`; the one-commit rule is the skill text plus
   `task_commit --ticked`, held by `lane_protocol` skill tests; the
   `cached` ledger row is checked by `testing/FR-1343/S5`.
+- **D11. Implementation notes.**
+  - The verdict test and the shadow live in `Gatehouse.CommitGate`
+    (Elixir), not in `gate-lib.sh`: the hook has one `mix` boot either way,
+    and the shadow then shares `Gatehouse.Verdicts` and `Gates.tree_hash/1`
+    with the in-place run.
+  - The hook gates only a checkout holding `mix.exs` and `.gatehouse.exs`,
+    in the repository of the commit's own worktree (git runs the hook
+    there), never the session's.
+  - A step with `actor: true` keys on the base as well as the actor, since
+    every such step judges a diff from the base.
+  - A precommit `compile` that no running step needs reports
+    `unaffected`, as a step the diff does not reach.
+  - No recursion. The hook exits 0 when `GATEHOUSE_IN_HOOK` is set and sets
+    it for its own `mix` run; it unsets `GIT_INDEX_FILE`, `GIT_DIR`,
+    `GIT_WORK_TREE`, `GIT_COMMON_DIR`, `GIT_PREFIX` and
+    `GIT_OBJECT_DIRECTORY` before it. The shadow run carries
+    `GATEHOUSE_COMMIT_SHADOW=1` and never shadows again: it judges in place
+    when its HEAD's tree is the staged tree and otherwise ends
+    `environment` (exit 75). The shadow's working tree hash is not that
+    test, since an unignored `_build` (which the gate writes into) makes it
+    differ from the staged tree in every shadow, which once started one
+    shadow VM per level. A green shadow run records the ok verdict on the
+    staged tree itself for the same reason.
 
 ## Measurements
 

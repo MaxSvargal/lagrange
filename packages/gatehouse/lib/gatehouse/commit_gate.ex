@@ -1,0 +1,259 @@
+defmodule Gatehouse.CommitGate do
+  @moduledoc """
+  The precommit gate on one staged tree, run by the `pre-commit` hook for an
+  actor (`testing/FR-1344`): `mix gatehouse.run precommit --tree SHA`.
+
+  A verdict that already stands on the tree decides at once: green passes,
+  red refuses. Else the steps run in the checkout when its working tree hash
+  is the tree, and otherwise in a shadow worktree checked out at the tree,
+  so an unstaged or untracked edit never reaches the verdict. The run
+  appends its verdict, red included, to `Gatehouse.Verdicts`; an
+  `environment` end records none and exits 75.
+  """
+  @moduledoc tier: :internal
+
+  alias Gatehouse.{Config, Gates, Result, Verdicts}
+
+  @tempfail 75
+  # What git exports to a hook: each would point a step's git, or the
+  # shadow's, at the commit's own repository and index.
+  @git_env ~w(GIT_INDEX_FILE GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_PREFIX GIT_OBJECT_DIRECTORY)
+  @shadow_env "GATEHOUSE_COMMIT_SHADOW"
+
+  @doc "Judges the staged tree `tree` with the precommit `config` and `opts` of `mix gatehouse.run`."
+  @spec run(String.t(), keyword(), keyword()) :: :ok
+  def run(tree, config, opts) do
+    # git sets the index of the commit for its hook; a step's own git calls
+    # read the checkout's index, and the tree is already written.
+    for name <- @git_env, do: System.delete_env(name)
+    root = Config.root()
+
+    case Verdicts.fetch(root, tree, "precommit") do
+      %{"status" => "ok"} ->
+        Mix.shell().info("precommit: passed on tree #{String.slice(tree, 0, 12)}")
+
+      %{} = red ->
+        Mix.raise(
+          "the recorded precommit verdict on this tree is red\n" <> Verdicts.describe(red)
+        )
+
+      nil ->
+        if System.get_env(@shadow_env),
+          do: in_shadow(root, tree, config, opts),
+          else: here(root, tree, config, opts)
+    end
+  end
+
+  defp here(root, tree, config, opts) do
+    if Gates.tree_hash(root) == tree,
+      do: in_place(root, tree, config, opts),
+      else: shadow(root, tree)
+  end
+
+  # The shadow holds the tree by construction: checked out at a commit of
+  # it, cleaned, with only `_build` copied in. Its working tree hash can
+  # still differ when `_build` is not ignored, so it checks its HEAD's tree
+  # instead, and never shadows again: a shadow of a shadow would start one
+  # more VM per level.
+  defp in_shadow(root, tree, config, opts) do
+    case git(root, ["rev-parse", "HEAD^{tree}"]) do
+      {head, 0} ->
+        if String.trim(head) == tree,
+          do: in_place(root, tree, config, opts),
+          else: shadow_differs(root, tree, String.trim(head))
+
+      _ ->
+        shadow_differs(root, tree, nil)
+    end
+  end
+
+  defp in_place(root, tree, config, opts) do
+    me = self()
+    collect = fn result -> send(me, {__MODULE__, result}) end
+    on_result = Keyword.get(opts, :on_result, fn _ -> :ok end)
+
+    opts =
+      Keyword.put(opts, :on_result, fn result ->
+        collect.(result)
+        on_result.(result)
+      end)
+
+    try do
+      Gates.main(:precommit, config, opts)
+    rescue
+      error in Mix.Error ->
+        record_red(root, tree, drain([]))
+        reraise error, __STACKTRACE__
+    end
+
+    # A green run keeps its verdict on the working tree hash, which in a
+    # shadow with an unignored `_build` is not the staged tree.
+    case Verdicts.fetch(root, tree, "precommit") do
+      %{"status" => "ok"} -> :ok
+      _ -> Gates.record_pass(root, tree)
+    end
+  end
+
+  defp drain(results) do
+    receive do
+      {__MODULE__, result} -> drain([result | results])
+    after
+      0 -> Enum.reverse(results)
+    end
+  end
+
+  defp record_red(root, tree, results) do
+    failed =
+      for %Result{status: status} = result <- results, status in [:failed, :blocked] do
+        %{step: result.step.name, finding: finding(result)}
+      end
+
+    failed = if failed == [], do: [%{step: "precommit", finding: "the gate raised"}], else: failed
+    Verdicts.record(root, %{tree: tree, gate: "precommit", status: "failed", failed: failed})
+  end
+
+  defp finding(%Result{message: message}) do
+    case Mix.Tasks.Gatehouse.Run.findings(message) do
+      [%{file: nil, message: text} | _] -> first_line(text)
+      [%{file: file, line: nil, message: text} | _] -> "#{file}: #{first_line(text)}"
+      [%{file: file, line: line, message: text} | _] -> "#{file}:#{line}: #{first_line(text)}"
+      [] -> "no finding printed"
+    end
+  end
+
+  defp first_line(text), do: text |> String.split("\n") |> hd()
+
+  # The tree checked out as a commit on HEAD in this checkout's shadow
+  # worktree, with a copy-on-write clone of `_build` and the checkout's
+  # `deps/`; the gate runs there and records its own verdict in the shared
+  # record.
+  defp shadow(root, tree) do
+    dir = Path.join(System.tmp_dir!(), "gatehouse-commit-" <> digest(root))
+    commit = commit_tree(root, tree)
+    :ok = checkout(root, dir, commit)
+
+    Mix.shell().info(
+      "precommit: the working tree is not the staged tree; judging the staged tree in the shadow worktree #{dir}"
+    )
+
+    deps = Path.join(root, "deps")
+
+    env =
+      [
+        {@shadow_env, "1"},
+        {"MIX_BUILD_PATH", nil},
+        {"MIX_BUILD_ROOT", nil},
+        {"MIX_LOCKFILE", nil},
+        {"MIX_EXS", nil}
+      ] ++
+        Enum.map(@git_env, &{&1, nil}) ++
+        if(File.dir?(deps), do: [{"MIX_DEPS_PATH", deps}], else: []) ++ kit(root)
+
+    {_, status} =
+      System.cmd("mix", ["gatehouse.run", "precommit", "--tree", tree],
+        cd: dir,
+        env: env,
+        into: IO.stream(:stdio, :line),
+        stderr_to_stdout: true
+      )
+
+    cond do
+      status == 0 -> :ok
+      status == @tempfail -> exit({:shutdown, @tempfail})
+      true -> Mix.raise("precommit failed on the staged tree in #{dir}")
+    end
+  end
+
+  # A shadow whose HEAD is not the staged tree records nothing and exits
+  # 75, so the hook refuses the commit loudly.
+  defp shadow_differs(root, tree, here) do
+    Mix.shell().error(
+      "precommit: the shadow worktree #{root} holds tree #{inspect(here)}, not the staged tree #{tree}; no verdict is recorded"
+    )
+
+    exit({:shutdown, @tempfail})
+  end
+
+  defp digest(root),
+    do: :crypto.hash(:sha256, root) |> Base.encode16(case: :lower) |> binary_part(0, 12)
+
+  defp commit_tree(root, tree) do
+    parent =
+      case git(root, ["rev-parse", "-q", "--verify", "HEAD"]) do
+        {head, 0} -> ["-p", String.trim(head)]
+        _ -> []
+      end
+
+    ident = [
+      {"GIT_AUTHOR_NAME", System.get_env("GIT_AUTHOR_NAME") || "gatehouse"},
+      {"GIT_AUTHOR_EMAIL", System.get_env("GIT_AUTHOR_EMAIL") || "gatehouse@localhost"},
+      {"GIT_COMMITTER_NAME", System.get_env("GIT_COMMITTER_NAME") || "gatehouse"},
+      {"GIT_COMMITTER_EMAIL", System.get_env("GIT_COMMITTER_EMAIL") || "gatehouse@localhost"}
+    ]
+
+    {commit, 0} = git(root, ["commit-tree", tree | parent] ++ ["-m", "commit gate"], ident)
+    String.trim(commit)
+  end
+
+  defp checkout(root, dir, commit) do
+    if File.exists?(Path.join(dir, ".git")) do
+      {_, 0} = git(dir, ["checkout", "-q", "--detach", "-f", commit])
+      {_, 0} = git(dir, ["clean", "-fdq"])
+    else
+      File.rm_rf!(dir)
+      git(root, ["worktree", "prune"])
+      {_, 0} = git(root, ["worktree", "add", "-q", "--detach", dir, commit])
+      clone_build(root, dir)
+    end
+
+    relink(root, dir)
+  end
+
+  defp clone_build(root, dir) do
+    build = Path.join(root, "_build")
+
+    if File.dir?(build) do
+      Enum.find_value([["-c", "-R"], ["--reflink=auto", "-R"], ["-R"]], fn flags ->
+        match?(
+          {_, 0},
+          System.cmd("cp", flags ++ [build, Path.join(dir, "_build")], stderr_to_stdout: true)
+        )
+      end)
+    end
+  end
+
+  # Mix links a dependency's priv/, include/ or src/ from _build by a
+  # relative path (`testing/FR-1175`); each link that dangles in the shadow
+  # points at the directory its twin in the checkout resolves to.
+  defp relink(root, dir) do
+    for link <- Path.wildcard(Path.join(dir, "_build/*/lib/*/*")),
+        match?({:ok, %{type: :symlink}}, File.lstat(link)),
+        not File.exists?(link),
+        twin = Path.join(root, Path.relative_to(link, dir)),
+        File.dir?(twin) do
+      File.rm!(link)
+      File.ln_s!(resolve(twin), link)
+    end
+
+    :ok
+  end
+
+  defp resolve(path) do
+    {out, 0} = System.cmd("pwd", ["-P"], cd: path)
+    String.trim(out)
+  end
+
+  defp kit(root) do
+    with {dir, 0} <- git(root, ["rev-parse", "--path-format=absolute", "--git-dir"]),
+         {:ok, text} <- File.read(Path.join(String.trim(dir), "lagrange-path")),
+         [kit | _] <- String.split(text, "\n", trim: true),
+         true <- File.dir?(kit) do
+      [{"LAGRANGE_PATH", kit}]
+    else
+      _ -> []
+    end
+  end
+
+  defp git(dir, args, env \\ []),
+    do: System.cmd("git", args, cd: dir, env: env, stderr_to_stdout: true)
+end
