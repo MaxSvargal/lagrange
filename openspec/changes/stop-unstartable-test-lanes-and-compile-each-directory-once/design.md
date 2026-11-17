@@ -50,12 +50,14 @@ for lanes that will run, or lane boot time.
 - **D3. The pool is shared, so a withdraw names pids.** Another run's
   lanes in the same pool keep their places; only the pids of the stopped
   run are withdrawn.
-- **D4. The rerun skips compiles with the option it already has.**
-  `run/3` passes `compile_lanes: false` next to `compile: false` in the
-  held-back rerun. Lanes then run without `--no-deps-check`, as the
-  existing option decides. *Check:* the held-back rerun is on the same
-  tree, seconds later, in the same run, so the build is fresh. If a lane
-  of the first pass changed a lane directory's sources, the lane's own
+- **D4. The rerun skips compiles with `compile_lanes: :built`.**
+  `run/3` passes `compile_lanes: :built` next to `compile: false` in the
+  held-back rerun. The lane directories were compiled by the first pass
+  on this tree, so the rerun compiles nothing up front, and its lanes keep
+  `--no-deps-check` so they cannot race on the build directory
+  (`testing/FR-1229`, SCR-001). *Check:* the rerun is on the same tree,
+  seconds later, in the same run, so the build is fresh. If a lane of the
+  first pass changed a lane directory's sources, the lane's own
   `mix test` compiles as it would without the lane runner.
 - **D5. Parallel compile groups by build path.** Directories compile
   together only when their build paths differ. Directories that share a

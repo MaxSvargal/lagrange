@@ -1,6 +1,6 @@
 # SCR-001: the held-back rerun must keep `--no-deps-check`
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; design D4 says the rerun passes `compile_lanes: :built`, not `compile_lanes: false`, so its lanes still run with `--no-deps-check`.
 
@@ -72,3 +72,9 @@ Capabilities affected: testing
   `testing/FR-1229` build race in the rerun.
 - Leave D4 and let the code differ. Rejected: a reader of the design
   would change the option back.
+
+## Decision
+
+By: person (owner)
+Date: 2026-11-17
+Rationale: accepted as recommended; design D4 names `compile_lanes: :built`, so the held-back rerun skips the up-front compile and keeps `--no-deps-check` (`testing/FR-1229`).
