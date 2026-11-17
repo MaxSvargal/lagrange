@@ -9,6 +9,9 @@ defmodule Gatehouse.OpenSpec.Warm do
   a `priv/` with no file in it, here or in a build, with the command that mends it.
   """
 
+  alias Gatehouse.Handback
+  alias Gatehouse.OpenSpec.LaneNew
+
   @type finding :: %{dep: String.t(), kind: :dangling | :no_shared_object, fix: String.t()}
 
   @doc "The findings of `dir`'s build, `[]` when it is warm."
@@ -61,6 +64,82 @@ defmodule Gatehouse.OpenSpec.Warm do
     [Path.join(dep_dir, "priv/**/*"), Path.join(dir, "_build/*/lib/#{dep}/priv/**/*")]
     |> Enum.flat_map(&Path.wildcard/1)
     |> Enum.any?(&File.regular?/1)
+  end
+
+  @doc """
+  Warms the worktree `dir` (`testing/FR-1326`) from the sibling `from:` (default the repository's main
+  checkout) when its `mix.lock` equals `dir`'s: the sibling's `deps/` and `_build/` are copied in, the
+  links repaired as `testing/FR-1175` does, and the once-per-lock stamp written. Returns what it did.
+  `dir` must be a worktree, and the sibling must hold a `_build/`; nothing is changed otherwise.
+  `mix:` names the `mix` executable and `env:` adds to the env of its runs.
+  """
+  @spec warm(Path.t(), keyword()) :: {:ok, map()} | {:error, String.t()}
+  def warm(dir, opts \\ []) do
+    dir = Path.expand(dir)
+
+    with :ok <- worktree(dir),
+         {:ok, from} <- source(dir, opts[:from]) do
+      copy_from(from, dir)
+    end
+  end
+
+  defp worktree(dir) do
+    case System.cmd("git", ["rev-parse", "--show-toplevel"], cd: dir, stderr_to_stdout: true) do
+      {top, 0} ->
+        if physical(String.trim(top)) == physical(dir), do: :ok, else: not_a_worktree(dir)
+
+      _ ->
+        not_a_worktree(dir)
+    end
+  rescue
+    _ -> not_a_worktree(dir)
+  end
+
+  defp not_a_worktree(dir), do: {:error, "#{dir} is not a worktree of a repository"}
+
+  defp source(dir, nil) do
+    with {out, 0} <-
+           System.cmd("git", ["rev-parse", "--git-common-dir"], cd: dir, stderr_to_stdout: true),
+         main = Path.dirname(Path.expand(String.trim(out), dir)),
+         true <- physical(main) != physical(dir) do
+      source(dir, main)
+    else
+      _ -> {:error, "#{dir} has no sibling worktree to warm from; pass --from"}
+    end
+  end
+
+  defp source(dir, from) do
+    from = Path.expand(from)
+
+    cond do
+      physical(from) == physical(dir) ->
+        {:error, "the sibling #{from} is the worktree itself"}
+
+      not File.dir?(Path.join(from, "_build")) ->
+        {:error, "the sibling #{from} has no _build/ to copy"}
+
+      true ->
+        {:ok, from}
+    end
+  end
+
+  defp copy_from(from, dir) do
+    LaneNew.clone_in(from, dir)
+    Handback.relink(Path.join(from, "_build"), Path.join(dir, "_build"))
+    File.write!(Path.join(dir, "_build/gatehouse_prepared"), stamp(dir))
+    {:ok, %{copied: true, compiled: []}}
+  end
+
+  defp stamp(dir) do
+    lock = Path.join(dir, "mix.lock") |> File.read() |> elem(1)
+    Base.encode16(:crypto.hash(:sha256, lock), case: :lower) <> " test\n"
+  end
+
+  defp physical(dir) do
+    case System.cmd("pwd", ["-P"], cd: dir) do
+      {out, 0} -> String.trim(out)
+      _ -> dir
+    end
   end
 
   @doc "The findings as the lines a refusal prints."

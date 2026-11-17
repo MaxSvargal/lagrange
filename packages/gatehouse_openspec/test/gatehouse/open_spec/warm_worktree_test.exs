@@ -75,4 +75,99 @@ defmodule Gatehouse.OpenSpec.WarmWorktreeTest do
 
     refute File.exists?(started)
   end
+
+  # A repository whose main checkout holds the built tree, a linked worktree `wt` of it, and a `mix` stub
+  # that records its arguments in `mix.log` and, for `deps.compile DEP`, builds `deps/DEP/priv/DEP.so`.
+  defp repo(dir, opts \\ []) do
+    main = Path.join(dir, "deep/main")
+    File.mkdir_p!(main)
+    init_repo(main)
+    File.write!(Path.join(main, "mix.lock"), "%{}\n")
+    File.write!(Path.join(main, "mix.exs"), "")
+    tree(main, opts)
+
+    # Mix writes a link through a linked `deps/` by a path that leaves the checkout; from a sibling at
+    # another depth it dangles.
+    File.mkdir_p!(Path.join(dir, "shared/deps/ext/priv"))
+    File.write!(Path.join(dir, "shared/deps/ext/priv/ext.bin"), "x")
+    File.mkdir_p!(Path.join(main, "_build/test/lib/ext"))
+
+    File.ln_s!(
+      "../../../../../../shared/deps/ext/priv",
+      Path.join(main, "_build/test/lib/ext/priv")
+    )
+
+    git(main, ~w(add mix.lock mix.exs))
+    git(main, ["commit", "-q", "-m", "init"])
+    wt = Path.join(dir, "wt")
+    git(main, ["worktree", "add", "-q", "-b", "lane/x", wt])
+    mix = Path.join(dir, "bin/mix")
+    File.mkdir_p!(Path.dirname(mix))
+
+    File.write!(mix, """
+    #!/bin/sh
+    echo "$MIX_ENV $*" >>#{dir}/mix.log
+    case "$1" in
+      deps.compile) mkdir -p deps/$2/priv; echo elf >deps/$2/priv/$2.so ;;
+    esac
+    """)
+
+    File.chmod!(mix, 0o755)
+    %{main: main, wt: wt, mix: mix, log: Path.join(dir, "mix.log")}
+  end
+
+  defp init_repo(root) do
+    git(root, ~w(init -q -b main))
+    git(root, ~w(config user.email t@example.com))
+    git(root, ~w(config user.name t))
+    git(root, ~w(config commit.gpgsign false))
+  end
+
+  defp git(root, args),
+    do: {_, 0} = System.cmd("git", ["-C", root | args], stderr_to_stdout: true)
+
+  defp mix_calls(log), do: if(File.exists?(log), do: File.read!(log), else: "")
+
+  @tag scenario: "testing/FR-1326/S1"
+  test "a lock-equal sibling is copied whole, its links resolve and nothing compiles", %{
+    tmp_dir: dir
+  } do
+    r = repo(dir)
+    assert {:ok, %{copied: true, compiled: []}} = Warm.warm(r.wt, from: r.main, mix: r.mix)
+    assert File.regular?(Path.join(r.wt, "deps/nif/priv/nif_nif.so"))
+    assert File.exists?(Path.join(r.wt, "_build/test/lib/nif/priv"))
+    assert File.regular?(Path.join(r.wt, "_build/test/lib/ext/priv/ext.bin"))
+    assert Warm.check(r.wt) == []
+    assert mix_calls(r.log) == ""
+    assert File.read!(Path.join(r.wt, "_build/gatehouse_prepared")) =~ ~r/\A[0-9a-f]{64} test\n\z/
+  end
+
+  @tag scenario: "testing/FR-1326/S1"
+  test "the Mix task warms the worktree and refuses an unknown sibling", %{tmp_dir: dir} do
+    r = repo(dir)
+    Mix.Tasks.Gatehouse.Worktree.Warm.run([r.wt, "--from", r.main])
+    assert Warm.check(r.wt) == []
+
+    assert_raise Mix.Error, ~r/no _build/, fn ->
+      Mix.Tasks.Gatehouse.Worktree.Warm.run([r.wt, "--from", dir])
+    end
+  end
+
+  @tag scenario: "testing/FR-1326/S5"
+  test "a directory that is not a worktree, or a source with no _build, is refused and unchanged",
+       %{
+         tmp_dir: dir
+       } do
+    r = repo(dir)
+    other = Path.join(dir, "plain")
+    File.mkdir_p!(other)
+    assert {:error, message} = Warm.warm(other, from: r.main, mix: r.mix)
+    assert message =~ other
+    refute File.exists?(Path.join(other, "_build"))
+
+    File.rm_rf!(Path.join(r.main, "_build"))
+    assert {:error, message} = Warm.warm(r.wt, from: r.main, mix: r.mix)
+    assert message =~ r.main
+    refute File.exists?(Path.join(r.wt, "deps"))
+  end
 end

@@ -9,7 +9,9 @@
 
 ## 2. The warm command
 
-- [ ] 2.1 Write `testing/FR-1326/S1` and `S5` first in `warm_worktree_test.exs`; red while only `LaneNew.clone_in/2` copies. Then add `Warm.warm/2` and `mix gatehouse.worktree.warm` by designs D2 and D5, with `clone_in/2` as its copy step and `testing/FR-1175`'s link repair called. Verify the file's tests and `lane_new_base_test.exs` unedited. Fault-injection plan: skip the link repair; S1's link check fails.
+- [x] 2.1 Write `testing/FR-1326/S1` and `S5` first in `warm_worktree_test.exs`; red while only `LaneNew.clone_in/2` copies. Then add `Warm.warm/2` and `mix gatehouse.worktree.warm` by designs D2 and D5, with `clone_in/2` as its copy step and `testing/FR-1175`'s link repair called. Verify the file's tests and `lane_new_base_test.exs` unedited. Fault-injection plan: skip the link repair; S1's link check fails.
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/warm.ex -- the link repair after the copy skipped
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/warm_worktree_test.exs -- "a lock-equal sibling is copied whole, its links resolve and nothing compiles"
 - [ ] 2.2 Write `testing/FR-1326/S2` first; red while no dependency is built on a gap. Then run `deps.compile DEP --force` for the dependencies the check names, by design D2 step 4. Verify the file's tests. Fault-injection plan: compile every dependency; S2's recorded stub arguments name both.
 - [ ] 2.3 Write `testing/FR-1326/S3` and `S4` first; red while a different lock or a second run is not told apart. Then add the lock comparison, the fallback and the idempotence by designs D3 and D4. Verify the file's tests. Fault-injection plan: copy on every run; S4's copy count is not zero.
 
