@@ -1,0 +1,54 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: agents/FR-548/S1
+    test: test/lagrange/hosting/mix_command_test.exs
+    app: lagrange_hosting
+  - id: agents/FR-548/S2
+    test: test/lagrange/hosting/mix_command_test.exs
+    app: lagrange_hosting
+  - id: agents/FR-548/S3
+    test: test/lagrange/hosting/mix_command_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-319/S1
+    test: test/lagrange/hosting/completion_redirect_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-319/S2
+    test: test/lagrange/hosting/completion_redirect_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-312/S3
+    test: test/lagrange/hosting/script_queue_test.exs
+    app: lagrange_hosting
+  - id: model-access/FR-077/S1
+    test: test/lagrange/model_access/fast_output_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-077/S2
+    test: test/lagrange/model_access/fast_output_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-077/S3
+    test: test/lagrange/model_access/fast_output_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-077/S4
+    test: test/lagrange/engine/profiles/fast_output_test.exs
+    app: lagrange_engine
+  - id: agents/FR-549/S1
+    test: test/lagrange/engine/profiles/rung_model_test.exs
+    app: lagrange_engine
+  - id: agents/FR-549/S2
+    test: test/lagrange/engine/profiles/rung_model_test.exs
+    app: lagrange_engine
+  - id: agents/FR-549/S3
+    test: test/lagrange/engine/profiles/rung_model_test.exs
+    app: lagrange_engine
+  - id: platform/FR-273/S1
+    test: test/lagrange_gen/owner_list_test.exs
+    app: lagrange_gen
+  - id: platform/FR-273/S2
+    test: test/lagrange_gen/owner_list_test.exs
+    app: lagrange_gen

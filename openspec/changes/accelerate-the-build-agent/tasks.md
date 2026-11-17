@@ -1,0 +1,18 @@
+## 1. Proof steps the platform fails
+
+- [x] 1.1 Write `agents/FR-548/S1` to `S3` first in `packages/lagrange_hosting/test/lagrange/hosting/mix_command_test.exs`, with the fake launcher printing a race signature from its skipped form; red while the skipped form answers its own failure. Then add the rerun of design D1 to `Lagrange.Hosting.MixCommand.command/2`. Verify S1 to S3 and `agents/FR-354/S1` to `S4`. Fault-injection plan: rerun on any failure; S3 fails. Second: keep the marker on rerun; S2's next step skips. Oracle: a command that always runs the checked form passes S1 and fails `agents/FR-354/S1`.
+- [x] 1.2 Write `sandbox/FR-319/S1` and `S2` first in `packages/lagrange_hosting/test/lagrange/hosting/completion_redirect_test.exs` and `probe_links_served_test.exs`; red while the path goes out raw. Then build every probe URL through `url/2` by design D2. Verify S1, S2 and the existing redirect and links cases. Fault-injection plan: encode `%` too; the already-encoded route of S1 answers 404. Oracle: a probe that encodes the failure text fails S2.
+- [x] 1.3 Write `sandbox/FR-312/S3` first in `packages/lagrange_hosting/test/lagrange/hosting/script_queue_test.exs`, a `MIX_ENV=test` mix command holding its turn while a dev mix command for the same sandbox runs; red while the turn is keyed on the sandbox alone. Then key `Lagrange.Hosting.Script.in_turn/3` on the sandbox and the command's build directory by design D7. Verify S1 to S3. Fault-injection plan: key on the whole command; S1's two dev commands overlap. Oracle: a key without the env fails S3.
+
+## 2. Model choices for the coder
+
+- [x] 2.1 Write `model-access/FR-077/S1` to `S3` first in `packages/lagrange_model_access/test/lagrange/model_access/fast_output_test.exs` and `S4` in `packages/lagrange_engine/test/lagrange/engine/profiles/fast_output_test.exs`; red while no cap grants fast output. Then add `PlanCap.fast_output` (one migration), seed it for `enterprise`, carry it through `Profiles` to the launch's `fast:` and wire the CLI, API and price by design D3. Verify S1 to S4 and the catalog and prompt-cache cases. Fault-injection plan: send fast to every model; S2's Sonnet launch sets fast mode. Oracle: a launch that ignores the cap fails S4.
+- [x] 2.2 Write `agents/FR-549/S1` to `S3` first in `packages/lagrange_engine/test/lagrange/engine/profiles/rung_model_test.exs`; red while a rung names only a tier. Then cast and resolve a rung's `model` by design D4. Verify S1 to S3. Fault-injection plan: skip the cap check; S2's attempt runs above the cap. Oracle: a rung model the catalog does not hold casts, and S3 fails.
+
+## 3. The owner page
+
+- [x] 3.1 Write `platform/FR-273/S1` and `S2` first in `packages/lagrange_gen/test/lagrange_gen/owner_list_test.exs`; red while no generator exists. Then add `mix lagrange_gen.gen.owner_list` by design D5, with its seam entry and usage rule. Verify S1 and S2. Fault-injection plan: drop the insertion guard; S1's second run lists Orders twice. Oracle: a generator without `@shortdoc` fails S2.
+
+## 4. Warm mix node
+
+- [ ] 4.1 Build the warm mix node of design D6. Not built in this change: D6 records why (no long-lived sandbox process, no test kit for one) and the product-side batching to take first.
