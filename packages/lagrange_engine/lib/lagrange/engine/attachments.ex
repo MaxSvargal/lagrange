@@ -2,7 +2,8 @@ defmodule Lagrange.Engine.Attachments do
   @moduledoc """
   The files a model launch carries: its run's brief on a
   fresh session, and the person's sentences it delivers on any session, read
-  from their messages and put on the launch as `:reference_attachments`.
+  from their messages (`attachments`, and the project's `context_attachments`)
+  and put on the launch as `:reference_attachments`.
   """
   @moduledoc tier: :public
 
@@ -39,8 +40,11 @@ defmodule Lagrange.Engine.Attachments do
 
   defp message_attachments(message_id) do
     case Lagrange.Engine.get_message(message_id, authorize?: false, not_found_error?: false) do
-      {:ok, %{tenant_id: tenant_id, options: %{"attachments" => [_ | _] = attachments}}} ->
-        [{tenant_id, attachments}]
+      {:ok, %{tenant_id: tenant_id, options: %{} = options}} ->
+        case List.wrap(options["attachments"]) ++ List.wrap(options["context_attachments"]) do
+          [] -> []
+          attachments -> [{tenant_id, attachments}]
+        end
 
       _none ->
         []

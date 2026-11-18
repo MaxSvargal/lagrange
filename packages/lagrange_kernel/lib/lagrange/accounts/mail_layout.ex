@@ -12,11 +12,40 @@ defmodule Lagrange.Accounts.MailLayout do
   @moduledoc tier: :public
   use Gettext, backend: Lagrange.Accounts.Gettext
 
+  require Logger
+
   alias Lagrange.Accounts.Locale
   alias Swoosh.Email
 
   @font "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
   @accent "#2459f0"
+
+  @template """
+  <!DOCTYPE html>
+  <html lang="{{lang}}">
+  <head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{{title}}</title>
+  </head>
+  <body style="margin:0;padding:0;background:#0b0b0f;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#0b0b0f;">
+  <tr><td align="center" style="padding:32px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+  <tr><td style="padding:0 4px 20px;font-family:#{@font};font-size:22px;font-weight:700;letter-spacing:-0.02em;color:#ffffff;">{{brand}}</td></tr>
+  <tr><td style="background:#ffffff;border-radius:20px;padding:36px 32px;font-family:#{@font};font-size:16px;line-height:1.6;color:#3f3f46;">
+  <h1 style="margin:0 0 16px;font-size:26px;line-height:1.25;font-weight:700;letter-spacing:-0.02em;color:#0b0b0f;">{{title}}</h1>
+  {{body}}
+  {{button}}
+  </td></tr>
+  <tr><td style="padding:20px 4px 0;font-family:#{@font};font-size:12px;line-height:1.5;color:#8b8b95;">{{footer}}</td></tr>
+  </table>
+  </td></tr>
+  </table>
+  </body>
+  </html>
+  """
 
   @typedoc "A button: its label and the absolute address it opens."
   @type action :: {String.t(), String.t()} | nil
@@ -65,33 +94,82 @@ defmodule Lagrange.Accounts.MailLayout do
     |> String.replace("\"", "&quot;")
   end
 
-  defp html(locale, title, body, action) do
-    """
-    <!DOCTYPE html>
-    <html lang="#{locale}">
-    <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="color-scheme" content="light">
-    <title>#{escape(title)}</title>
-    </head>
-    <body style="margin:0;padding:0;background:#f4f4f5;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f4f4f5;">
-    <tr><td align="center" style="padding:32px 16px;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
-    <tr><td style="padding:0 4px 20px;font-family:#{@font};font-size:20px;font-weight:700;letter-spacing:-0.02em;color:#18181b;">#{escape(brand())}</td></tr>
-    <tr><td style="background:#ffffff;border:1px solid #e4e4e7;border-radius:16px;padding:32px 28px;font-family:#{@font};font-size:15px;line-height:1.6;color:#3f3f46;">
-    <h1 style="margin:0 0 16px;font-size:22px;line-height:1.3;font-weight:600;color:#18181b;">#{escape(title)}</h1>
-    #{body}
-    #{button(action)}
-    </td></tr>
-    <tr><td style="padding:20px 4px 0;font-family:#{@font};font-size:12px;line-height:1.5;color:#71717a;">#{escape(footer())}</td></tr>
-    </table>
-    </td></tr>
-    </table>
-    </body>
-    </html>
-    """
+  @doc """
+  The built-in frame as a template: the placeholders `{{lang}}`, `{{brand}}`,
+  `{{title}}`, `{{body}}`, `{{button}}`, `{{action_label}}`, `{{action_url}}`,
+  `{{fallback}}` and `{{footer}}`. A product's stored template is written in
+  the same placeholders.
+  """
+  @spec default_template() :: String.t()
+  def default_template, do: @template
+
+  @doc """
+  Fills `template`'s placeholders for a mail in `locale`. Text placeholders are
+  escaped; `{{body}}` is trusted HTML. An unknown placeholder renders empty.
+  """
+  @spec render(String.t(), Locale.t(), String.t(), String.t(), action()) :: String.t()
+  def render(template, locale, title, body, action \\ nil) do
+    Gettext.with_locale(Atom.to_string(locale || Locale.default()), fn ->
+      values = values(locale, title, body, action)
+
+      Regex.replace(~r/\{\{\s*(\w+)\s*\}\}/, template, fn _match, key ->
+        Map.get(values, key, "")
+      end)
+    end)
+  end
+
+  defp values(locale, title, body, action) do
+    {label, url} = action || {"", ""}
+
+    %{
+      "lang" => to_string(locale || Locale.default()),
+      "brand" => escape(brand()),
+      "title" => escape(title),
+      "body" => body,
+      "button" => button(action),
+      "action_label" => escape(label),
+      "action_url" => href(url),
+      "fallback" => escape(fallback()),
+      "footer" => escape(footer())
+    }
+  end
+
+  defp html(locale, title, body, action),
+    do: render(template(locale), locale, title, body, action)
+
+  defp template(locale) do
+    with provider when not is_nil(provider) <-
+           Application.get_env(:lagrange_kernel, :mail_templates),
+         {:ok, stored} when is_binary(stored) <- fetch(provider, locale),
+         true <- valid?(stored) do
+      stored
+    else
+      _none -> @template
+    end
+  end
+
+  defp fetch(provider, locale) do
+    provider.fetch(locale || Locale.default())
+  rescue
+    error ->
+      Logger.warning("mail template was not read, the built-in one is used: #{inspect(error)}")
+      :none
+  catch
+    kind, reason ->
+      Logger.warning(
+        "mail template was not read, the built-in one is used: #{inspect({kind, reason})}"
+      )
+
+      :none
+  end
+
+  defp valid?(stored) do
+    ok? = Regex.match?(~r/\{\{\s*body\s*\}\}/, stored)
+
+    unless ok?,
+      do: Logger.warning("a stored mail template has no {{body}}, the built-in one is used")
+
+    ok?
   end
 
   defp button(nil), do: ""
@@ -99,7 +177,7 @@ defmodule Lagrange.Accounts.MailLayout do
   defp button({label, url}) do
     """
     <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 8px;">
-    <tr><td style="border-radius:10px;background:#{@accent};"><a href="#{href(url)}" style="display:inline-block;padding:12px 22px;border-radius:10px;font-family:#{@font};font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;">#{escape(label)}</a></td></tr>
+    <tr><td style="border-radius:12px;background:#{@accent};"><a href="#{href(url)}" style="display:inline-block;padding:14px 28px;border-radius:12px;font-family:#{@font};font-size:16px;font-weight:600;color:#ffffff;text-decoration:none;">#{escape(label)}</a></td></tr>
     </table>
     <p style="margin:16px 0 0;font-size:13px;color:#71717a;">#{escape(fallback())}<br><span style="word-break:break-all;color:#3f3f46;">#{escape(url)}</span></p>
     """

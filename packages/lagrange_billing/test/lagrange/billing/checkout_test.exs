@@ -58,12 +58,16 @@ defmodule Lagrange.Billing.CheckoutTest.Stub do
        status: status,
        amount: order && order.total_cents,
        currency: order && order.currency,
-       order_id: order && to_string(order.id)
+       order_id: order && to_string(order.id),
+       reason: lookup({__MODULE__, :reason, ref})
      }}
   end
 
-  @doc "Sets the status the provider reports for `ref`."
-  def set(ref, status), do: Process.put({__MODULE__, :status, ref}, status)
+  @doc "Sets the status, and the decline reason, the provider reports for `ref`."
+  def set(ref, status, reason \\ nil) do
+    Process.put({__MODULE__, :reason, ref}, reason)
+    Process.put({__MODULE__, :status, ref}, status)
+  end
 
   defp lookup(key) do
     {:dictionary, dictionary} = Process.info(owner(), :dictionary)
@@ -298,6 +302,49 @@ defmodule Lagrange.Billing.CheckoutTest do
       assert Ash.get!(Lagrange.Tenancy.Tenant, tenant.id, authorize?: false).plan == :free
       assert :ok = Subscriptions.confirm_checkouts(tenant.id)
       refute Subscriptions.pending?(tenant.id)
+    end
+
+    test "a payment the provider declined keeps its reason and answers it", %{tenant: tenant} do
+      assert {:ok, "https://pay.test/" <> ref} =
+               Subscriptions.checkout(tenant, plan!(%{"USD" => 2000}), @return)
+
+      Stub.set(ref, :canceled, "Card declined")
+
+      assert {:declined, "Card declined"} = Subscriptions.confirm_checkouts(tenant.id)
+      assert [%{state: :abandoned, reason: "Card declined"}] = charges(tenant)
+      assert :ok = Subscriptions.confirm_checkouts(tenant.id)
+    end
+
+    test "a prepaid upgrade left unpaid opens a fresh page on the next try", %{tenant: tenant} do
+      assert {:ok, "https://pay.test/" <> ref} =
+               Subscriptions.checkout(tenant, plan!(%{"USD" => 2000}), @return)
+
+      Stub.set(ref, :succeeded)
+      assert :ok = Subscriptions.confirm_checkouts(tenant.id)
+
+      bigger =
+        Lagrange.Billing.seed_plan!(
+          %{key: "max", tier: :pro, prices: %{"USD" => 9000}, included_tokens: 5_000},
+          authorize?: false
+        )
+
+      assert {:error, {:requires_action, "https://pay.test/" <> first}} =
+               Subscriptions.change_plan(subscription(tenant), bigger, DateTime.utc_now(),
+                 return_url: @return
+               )
+
+      Stub.set(first, :canceled, "Card declined")
+      assert {:declined, "Card declined"} = Subscriptions.confirm_checkouts(tenant.id)
+
+      assert {:error, {:requires_action, "https://pay.test/" <> second}} =
+               Subscriptions.change_plan(subscription(tenant), bigger, DateTime.utc_now(),
+                 return_url: @return
+               )
+
+      refute second == first
+
+      assert [%{state: :pending}] =
+               Enum.filter(charges(tenant), &(&1.kind == :plan_change and &1.ref == second))
     end
 
     @tag scenario: "billing/FR-005/S3"

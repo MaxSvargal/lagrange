@@ -49,10 +49,16 @@ def link(name):
 
 
 def release():
-    serving, previous = link("current"), link("previous")
+    serving, previous, before = link("current"), link("previous"), link("previous-2")
     if serving is None:
         return [("fail", "release", "no serving release")]
-    return [("ok" if previous else "warn", "release", f"serving={serving} previous={previous or 'none'}")]
+    return [
+        (
+            "ok" if previous else "warn",
+            "release",
+            f"serving={serving} previous={previous or 'none'} previous-2={before or 'none'}",
+        )
+    ]
 
 
 def units():

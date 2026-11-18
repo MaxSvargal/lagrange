@@ -230,7 +230,8 @@ defmodule LagrangePayments.Providers.AmeriaBank do
          amount: amount,
          currency: currency,
          order_id: order_id(details["Opaque"]),
-         method: present(details["CardHolderID"])
+         method: present(details["CardHolderID"]),
+         reason: declined(details)
        }}
     end
   end
@@ -730,6 +731,11 @@ defmodule LagrangePayments.Providers.AmeriaBank do
         :pending
     end
   end
+
+  defp declined(%{"OrderStatus" => status} = details) when status in ["6", 6],
+    do: present(details["Description"])
+
+  defp declined(_details), do: nil
 
   defp currency(code) when code in ["051", 51, "AMD", "amd"], do: "AMD"
 
