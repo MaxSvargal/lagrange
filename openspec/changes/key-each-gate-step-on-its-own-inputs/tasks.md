@@ -17,7 +17,7 @@
 
 ## 3. The check
 
-- [ ] 3.1 Write `gates/FR-032/S1` to `S5` first, then add the `step_inputs:` rule to `Gatehouse.Table`, `ops/baselines/step_inputs.tsv` with owner and end date per row, and the `.gatehouse.exs` section; verify the scenarios and `mix gates.check`.
+- [x] 3.1 Write `gates/FR-032/S1` to `S5` first, then add the `step_inputs:` rule to `Gatehouse.Table`, `ops/baselines/step_inputs.tsv` with owner and end date per row, and the `.gatehouse.exs` section; verify the scenarios and `mix gates.check`.
 
 ## 4. The two flakes
 
