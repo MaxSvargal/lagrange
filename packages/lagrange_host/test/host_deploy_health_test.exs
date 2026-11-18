@@ -75,7 +75,7 @@ defmodule LagrangeHost.HostDeployHealthTest do
     assert error.mix == 3
     assert out =~ "fail sandboxes:failed 1 sandbox record failed by a host cause"
     assert out =~ ~r/next: ssh max@10\.0\.0\.1 .*host-health\.sh failed/
-    assert out =~ "warn redeploy do not run mix host.deploy again"
+    assert out =~ "warn redeploy deploy at most once more before mix host.rollback"
   end
 
   @tag scenario: "deployment/FR-223/S2"
