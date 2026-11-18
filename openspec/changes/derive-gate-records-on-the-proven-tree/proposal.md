@@ -1,3 +1,5 @@
+> Superseded 2026-11-18 by `record-one-verdict-per-tree`: task 3.4 moves to the one verdict record. Ticked work stands; the change now depends on `record-one-verdict-per-tree`.
+
 ## Why
 
 Most red host proofs are bookkeeping, not defects. MEASURED 2026-11-13 on

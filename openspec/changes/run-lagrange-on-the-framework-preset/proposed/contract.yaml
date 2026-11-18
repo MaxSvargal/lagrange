@@ -1,0 +1,50 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+resources: []
+
+scenarios:
+  - id: testing/FR-1366/S1
+    test: test/gatehouse/preset_framework_test.exs
+    app: gatehouse
+  - id: testing/FR-1366/S2
+    test: test/gatehouse/preset_framework_test.exs
+    app: gatehouse
+  - id: testing/FR-1366/S3
+    test: test/gatehouse/preset_framework_test.exs
+    app: gatehouse
+  - id: testing/FR-1366/S4
+    test: test/gatehouse/preset_framework_test.exs
+    app: gatehouse
+  - id: testing/FR-1367/S1
+    test: test/gatehouse/open_spec/checks_list_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1367/S2
+    test: test/gatehouse/open_spec/checks_list_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1367/S3
+    test: test/gatehouse/open_spec/checks_list_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1368/S1
+    test: test/mix/tasks/gatehouse_install_test.exs
+    app: gatehouse
+  - id: testing/FR-1368/S2
+    test: test/mix/tasks/lagrange_gen_install_preset_test.exs
+    app: lagrange_gen
+  - id: testing/FR-1368/S3
+    test: test/mix/tasks/lagrange_kernel_install_test.exs
+    app: lagrange_kernel
+  - id: testing/FR-1368/S4
+    test: test/mix/tasks/lagrange_gen_install_preset_test.exs
+    app: lagrange_gen
+  - id: testing/FR-1369/S1
+    test: test/gatehouse/gates_skip_level_test.exs
+    app: gatehouse
+  - id: testing/FR-1369/S2
+    test: test/gatehouse/gates_skip_level_test.exs
+    app: gatehouse
+  - id: testing/FR-1369/S3
+    test: test/gatehouse/gates_skip_level_test.exs
+    app: gatehouse

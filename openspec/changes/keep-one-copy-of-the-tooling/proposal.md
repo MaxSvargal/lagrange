@@ -1,3 +1,5 @@
+> Superseded 2026-11-18 by `install-git-hooks-from-gatehouse-only`: the part that keeps hooks in one place moves there; the rest stands. Ticked work stands; the change now depends on `install-git-hooks-from-gatehouse-only`.
+
 ## Why
 
 Axonn and Lagrange hold 43 of the same paths under `ops`, 14 of them under `lib`, and many have diverged in only a few lines. Six data files are byte-identical. Axonn also keeps more than 7,600 lines of generic tasks in `dev/mix_tasks` and `ops/lib` that another product would want. A fix lands in one copy and the other goes stale. Reelsberry's `ops` is 19 data paths, which shows the target.

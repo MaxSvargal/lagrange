@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-18
+status: draft
+level: platform
+depends_on: [give-every-repository-one-gate-ladder-and-lane-worker, admit-every-gate-run-through-one-seat]
+blast_radius: coupled
+stream: gates
+origin: agent

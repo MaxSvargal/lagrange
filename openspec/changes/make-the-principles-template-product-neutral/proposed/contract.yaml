@@ -1,0 +1,33 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: platform/FR-215/S1
+    test: test/gatehouse/open_spec/principles_template_test.exs
+    app: gatehouse_openspec
+  - id: platform/FR-215/S2
+    test: test/gatehouse/open_spec/principles_template_test.exs
+    app: gatehouse_openspec
+  - id: platform/FR-275/S1
+    test: test/gatehouse/open_spec/principles_template_test.exs
+    app: gatehouse_openspec
+  - id: platform/FR-275/S2
+    test: test/gatehouse/open_spec/principles_template_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1321/S1
+    test: test/gatehouse/open_spec/principle_numerals_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1321/S2
+    test: test/gatehouse/open_spec/principle_numerals_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1321/S3
+    test: test/gatehouse/open_spec/principle_numerals_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1321/S4
+    test: test/gatehouse/open_spec/principle_numerals_test.exs
+    app: gatehouse_openspec

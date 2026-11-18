@@ -1,3 +1,5 @@
+> Superseded in part 2026-11-18 by `run-lagrange-on-the-framework-preset`: the preset bullet moves there; tasks 4.1 and 4.2 keep using the existing `Gatehouse.Preset`.
+
 ## Why
 
 The gates cost more than the work they guard. `docs/agents/gates.md`

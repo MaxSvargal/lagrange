@@ -64,6 +64,46 @@ from the first.
   read-only corpus, and fails when `readonly:` is set and no hook runs
   the write guard.
 
+## Amendment 2026-11-18 (rules and gates review)
+
+Closes rules review C3 and F17.
+
+Added:
+
+- **One authorship predicate.** `Gatehouse.Readonly.authored_by_agent?/3`
+  is the one answer the `readonly` step, the write guard and the landing
+  command use. A commit touching a protected path authored nothing when
+  it is reachable from the base ref's upstream on its remote (not any
+  remote-tracking ref), is approval-shaped, or is a person commit. A
+  conflict resolution on a protected path stays an agent's edit
+  (`verification/FR-1310`; `verification/FR-1228` and
+  `verification/FR-1232` modified). Today a merge of published commits
+  that touch a protected path needs a person (F17), and the approved D10
+  let a landing command pass unseen; that sentence is removed.
+- **Marked variables are protected.** The guard refuses an assignment or
+  export of every variable the settings table marks as one an agent may
+  not set, beside `GATEHOUSE_ACTOR`, among them `GATEHOUSE_BASE`,
+  `GATEHOUSE_MIRROR_AHEAD_OK` and `LAGRANGE_PERSON`
+  (`verification/FR-1229`, `verification/FR-1231` modified).
+- **One guard, two hooks deleted.** The write guard replaces
+  `protected-paths.sh` (with `Gatehouse.OpenSpec.ProtectedPaths` and
+  `mix gatehouse.openspec.protected_paths`) and `contract-guard.sh`
+  instead of standing beside them (`verification/FR-1311`;
+  `verification/FR-1209` removed; `testing/FR-1035` modified). The Why
+  above said Lagrange ships no such hook; it ships
+  `protected-paths.sh`, which fails open.
+- `readonly_deny:` stays the place for a product's content fingerprints;
+  its key is declared in the settings schema.
+
+Dropped: the Non-Goal on folding `contract-guard.sh`, and the Non-Goal
+on Lagrange's own `readonly:`, which now belongs to
+`fold-the-gate-changes-and-enforce-the-stated-rules`.
+
+New dependencies: `fold-the-gate-changes-and-enforce-the-stated-rules`
+(sets the `readonly:` that protects contracts in this repository, so the
+contract guard can go) and `declare-gatehouse-settings-in-one-schema`
+(owns the variable table and the read-only keys).
+
 ## Non-Goals
 
 - Guarding reads. A product's clean-room read guard stays its own hook;
@@ -76,8 +116,10 @@ from the first.
 - Letting an answered question grant a refused write
   (`run-a-person-gated-command-after-a-chat-answer`); see the design's
   open questions.
-- Folding `contract-guard.sh` (`testing/FR-1035`) into the write guard.
-- Adding a `readonly:` setting to Lagrange's own `.gatehouse.exs`.
+- Lagrange's own `readonly:` setting
+  (`fold-the-gate-changes-and-enforce-the-stated-rules` owns it).
+- Binding the actor and signing person commits
+  (`know-who-drives-the-loop` owns them; the predicate calls them).
 
 ## Capabilities
 
@@ -87,8 +129,16 @@ None.
 
 ### Modified Capabilities
 
-- `verification`: adds `verification/FR-1226` to `verification/FR-1232`;
-  modifies `verification/FR-1003` and `verification/FR-1052`.
+- `verification`: adds `verification/FR-1226` to `verification/FR-1232`,
+  `verification/FR-1310` and `verification/FR-1311`; modifies
+  `verification/FR-1003` and `verification/FR-1052`; removes
+  `verification/FR-1209`.
+- `gates`: modifies `testing/FR-1035`.
+
+Depends on: `fold-the-gate-changes-and-enforce-the-stated-rules`, which
+sets this repository's `readonly:` so deleting `contract-guard.sh` keeps
+contracts guarded; `declare-gatehouse-settings-in-one-schema`, which owns
+the table of variables an agent may not set and the read-only keys.
 
 ## Impact
 
@@ -100,6 +150,14 @@ None.
   `priv/claude_plugin/scripts/session-start.sh`,
   `Gatehouse.OpenSpec.HooksCheck`.
 - `lagrange_loop`: `Lagrange.Loop.Prompt` settings layer.
+- Amendment: `Gatehouse.Readonly.authored_by_agent?/3` and `mix
+  gatehouse.readonly --authored` (new). Deleted:
+  `priv/claude_plugin/scripts/protected-paths.sh`,
+  `priv/claude_plugin/scripts/contract-guard.sh`,
+  `Gatehouse.OpenSpec.ProtectedPaths` with `Words` and `Writers`,
+  `mix gatehouse.openspec.protected_paths`,
+  `protected_paths_hook_test.exs`, `contract_guard_test.exs`, and the
+  `PreToolUse` entry of this repository's `.claude/settings.json`.
 - `docs/agents/conventions.md` (the hooks-check workarounds),
   `docs/agents/measurements.md` (the hook's time).
 

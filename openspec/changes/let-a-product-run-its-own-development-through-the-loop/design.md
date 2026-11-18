@@ -321,3 +321,94 @@ needs to its `loop:`; a product that adds none sees no difference.
 ## Open Questions
 
 None. Both questions raised by the first draft are decided in D6 and D10.
+
+## Amendment 2026-11-18 (rules and gates review)
+
+### Grounding
+
+- RESHER's `mix.exs` defines `"openspec.check": ["cmd openspec validate --all --strict"]`
+  (line 212), so a session in RESHER that runs the platform's
+  `mix openspec.check` gets another program; its `precommit` (213) and
+  `prepush` (234) are hand lists; `contract_test_paths` (41) switches on
+  an environment variable.
+- Its `tools/gates/` holds its own readonly, ceilings, approve,
+  contract verify, ash_sync, dash and loop gate modules, each a copy of a
+  platform check with product settings.
+- `rebuild-the-gates-on-one-check-kernel` already owns packs
+  (`verification/FR-1286`) and ledger declarations with derived kinds
+  (`verification/FR-1320`); this amendment configures them.
+
+### D11. `gate_commands` is a transitional route, removed by a last task
+
+The existing tasks 2.1 and 2.2 build `gate_commands` and their lines
+stay as written. Under the preset the key is refused by preflight
+(`coding-loop/FR-548/S1`), so a product cannot run both; task 10.6
+deletes the key, `mutation_command` and the argv route once a grep of
+the known consumers finds no setting. Enforcement: the preflight
+refusal, and task 10.6's grep in its verify line. Rejected: a MODIFIED
+`coding-loop/FR-213` now, which would change approved task lines.
+
+### D12. The preset's platform checks read product settings
+
+The `:product` preset of `run-lagrange-on-the-framework-preset` lists
+`readonly`, `ceilings`, `text`, `ash_sync`, `approve`, `contract_verify`
+and `aliases`; each takes its options from its own config key, and a
+product's checks enter through `gates: [packs:]`. A pack check whose id
+equals a platform id fails registry build. Enforcement: the registry
+build in `mix gatehouse.run` (`gates/FR-061/S2`) and the `--explain`
+plan test (`S1`).
+
+### D13. A ceiling is a ledger declaration
+
+A product ceiling is the ledger of the check that measures it, declared
+through `verification/FR-1320`, so its kind, owner, band and merge line
+come from the kernel and no product module keeps a ceiling file of its
+own. Enforcement: the kernel's derived-kinds listing and the generated
+`.gitattributes` block (`gates/FR-061/S3`).
+
+### D14. The aliases check reads `Mix.Project.config()[:aliases]`
+
+It collects the task names of every loaded Lagrange package from
+`Mix.Task.all_modules/0` filtered by application, plus each package's
+declared alias names (`openspec.check`), and fails a product alias with
+one of those names. Under the preset, `precommit` and `prepush` must be
+exactly `["gatehouse.run <gate>"]`. Enforcement: the check runs in the
+`:product` preset's precommit rung.
+
+### D15. A per-file text ratchet uses the kernel ledger
+
+`ratchet: true` on a forbid rule makes the text check count per file and
+compare with its ledger; the kernel lowerer lowers a shrunk row and a
+missing row is zero. Enforcement: the text check's verdict and the
+kernel lowerer (`verification/FR-1335`). Rejected: a product module per
+counted pattern (RESHER's cyrillic lint), the shape this removes.
+
+### D16. Contract paths from `Gatehouse.OpenSpec.ContractPaths`
+
+`tests/2` reads archived contracts and each change's `contract.yaml`
+through the package's contract and `.openspec.yaml` readers, filters by
+status and deduplicates; the mix task prints it. A product's `mix.exs`
+calls the helper instead of an environment switch. Enforcement: the
+helper's tests and the aliases check's neighbour, the contract verify
+check, which uses the same helper.
+
+### Reuse record (amendment)
+
+- `verification/FR-1286` packs and `verification/FR-1320` ledgers, not a
+  second mechanism.
+- The `:product` preset of `run-lagrange-on-the-framework-preset`.
+- The text check of `verification/FR-1223`, gaining one option.
+- `Gatehouse.OpenSpec` contract and metadata readers for `ContractPaths`.
+- `Lagrange.Loop.Preflight` for the `gate_commands` refusal.
+- Rejected: keeping product copies of platform checks; a new env-driven
+  contract path switch.
+
+### Forward review
+
+- When `rebuild-the-gates-on-one-check-kernel` changes the pack or
+  ledger shape, `gates/FR-061` and `verification/FR-1335` follow it; they
+  name its ids, not its fields.
+- When the last product leaves `gate_commands`, task 10.6 runs; until
+  then the preflight refusal keeps the two routes apart.
+- If a third product needs a check the preset lacks, it ships as a pack
+  first and moves into the preset only after two products use it.

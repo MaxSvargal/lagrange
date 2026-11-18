@@ -58,6 +58,66 @@ The behaviour every rule implements is `Gatehouse.Check` at `packages/gatehouse/
   and builds on the rest. `design.md` D10 lists each one and the wave that
   takes it.
 
+## Amendment 2026-11-18 (rules and gates review)
+
+The gates review (findings F2, F3, F14, F18 and F20) shows that a step's
+scheduling, inputs, skip and level still live outside the step: in name-keyed
+maps of `ops/lib/gates.ex` (`@classes`, `@slotted`, `@build_writers`,
+`fan_out/1`), in two name-keyed baselines (`ops/baselines/step_inputs.tsv`,
+`ops/baselines/memory.tsv`), in six overlapping input fields on
+`Gatehouse.Step` and in four skip encodings. This amendment makes the check's
+declaration the only place a step's properties live (design D13 to D18).
+
+Added:
+
+- **The declaration owns the step (`verification/FR-1315`).** Id, inputs,
+  class, slot, `memory_mb`, `budget_s`, level, skip, ledger, fix and `needs`
+  sit in the check's metadata. The registry derives the step. Ordering is
+  explicit `needs` only, with no implicit "the step before me". Deleted:
+  `@classes`, `@slotted`, `@build_writers`, `@off_the_chain`, `fan_out/1`,
+  the name-keyed patches `fail_late_deprecations/1` and `all_scope/1` (they
+  become per-rung `args`), and `ops/baselines/memory.tsv` as the per-step
+  memory store (its rows become `memory_mb` declarations; measured peaks stay
+  in the catch ledger). Closes F2.
+- **One inputs declaration (`verification/FR-1316`).** `inputs:` with
+  `content:`, `paths:`, `outside:` and `whole_tree:` replaces `paths:`,
+  `scope:`, `plan:`, `reads:`, `tree:` and `inputs` on `Gatehouse.Step`. A
+  `scope:` becomes a named input set. Deleted: `ops/baselines/step_inputs.tsv`
+  and the `step_inputs:` table rule. It absorbs task 3.1 of
+  `key-each-gate-step-on-its-own-inputs`: an undeclared step fails registry
+  build instead of earning a baseline row. Closes F3.
+- **Skips and levels with an owner and an end (`verification/FR-1317`).**
+  `level: :block | :report` and `skip:` carry `owner:` and `until:` in the
+  ledger row shape; an expired one fails. This replaces the level enum
+  `:error | :warning | :note` of D1 for the gate's decision; a finding's
+  SARIF level is derived from it (D15). Closes F18 for the kernel; making
+  `skip:` and `level:` work for every preset is
+  `run-lagrange-on-the-framework-preset`'s.
+- **A derived command, strict flags and `--explain`
+  (`verification/FR-1318`).** Closes F20 with the next bullet.
+- **`mix gatehouse.run RUNG --plan` (`verification/FR-1319`).**
+- **Ledgers and merge lines derived from declarations
+  (`verification/FR-1320`).** `bookkeeping: kinds:`, `ratchets:`, `hints:`
+  and the `.gitattributes` ledger lines come from the checks' ledger
+  declarations; `mix gatehouse.githooks` writes a generated block; the
+  `bookkeeping.attributes` check is deleted, as there is nothing left to keep
+  in step. It absorbs the derived-files part of
+  `tighten-ratchets-and-produce-derived-files` (the writers its
+  `testing/FR-1037` runs come from the checks that declare a safe fix and a
+  ledger, not a hand list). Closes F14.
+
+Check options stay validated by each check's own schema (`verification/FR-1286`);
+`declare-gatehouse-settings-in-one-schema` owns the settings loader and calls
+that schema for every `checks:` key, so the kernel defines no second settings
+validator.
+
+New dependencies: `fold-the-gate-changes-and-enforce-the-stated-rules` (its
+rule that a new `Gatehouse.Step` field, `GATEHOUSE_*` read or `ops/baselines`
+file must come from a listed change guards this amendment's deletions while
+the waves land) and `declare-gatehouse-settings-in-one-schema` (the one
+settings loader the `checks:` options and the skip and level entries are read
+through).
+
 ## Non-Goals
 
 - Changing what any existing check finds. Each wave keeps the findings of
@@ -83,7 +143,8 @@ None.
 
 ### Modified Capabilities
 
-- `verification`: adds `verification/FR-1280` to `verification/FR-1289`.
+- `verification`: adds `verification/FR-1280` to `verification/FR-1289`,
+  and `verification/FR-1315` to `verification/FR-1320` (amendment).
   The check kernel, the finding, the ledger, the run context, packs,
   adapters, the test kit and the reinvention guard.
 

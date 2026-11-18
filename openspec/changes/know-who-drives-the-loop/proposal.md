@@ -47,12 +47,57 @@ an SSH login can.
   person's key to the wrapper as a forced command; a shell is a
   separate, explicit grant in the person's rights row.
 
+## Amendment 2026-11-18 (rules and gates review)
+
+Closes rules review C4 (F4, F5, F14). Today the actor is the caller's
+word: `Gatehouse.Actor.parse/1` reads an unset or unknown
+`GATEHOUSE_ACTOR` as a person, so the main Claude session is a person to
+every step except the two `precommit.sh` forces; `GATEHOUSE_BASE=HEAD`
+empties every diff check; a person commit is three trailers any process
+can type; and the lane skill tells an agent to write `Approved-By:`.
+
+Added:
+
+- **The harness and the runner bind the actor** (`verification/FR-1312`).
+  Four actors: `agent`, `orchestrator`, `runner`, `person`; every check
+  treats `orchestrator` as an agent. The plugin's `SessionStart` writes
+  the actor for every Claude session, `orchestrator` for a main session
+  and `agent` otherwise. Unset inside a harness, or unknown, is an
+  agent. Only the person seat is a person: a terminal outside an agent
+  harness, or a signed person commit.
+- **Marked variables are refused for agents** (`verification/FR-1313`).
+  Every variable the settings table marks, among them `GATEHOUSE_BASE`,
+  `GATEHOUSE_MIRROR_AHEAD_OK` and `LAGRANGE_PERSON`, is read through
+  `Gatehouse.Config.env/1`, which stops an agent, orchestrator or runner
+  command that has one set; so is `--base` naming another ref.
+  `mix gatehouse.brief` prints the actor and the marked variables.
+  `LAGRANGE_PERSON` names a person only for a person actor
+  (`coding-loop/FR-180` amended).
+- **An approval is trusted by shape plus actor, never by trailer text**
+  (`verification/FR-1314`; `verification/FR-1302` modified). A person
+  commit is a commit signed by a key the `person_signers:` file lists.
+  `mix gatehouse.openspec.approve --by person` needs the person actor.
+  The lane skill's trailer advice is deleted.
+
+Deleted: the `:person` fallback of `Gatehouse.Actor.parse/1`, direct
+`System.get_env` reads of marked variables (`Gatehouse.Base` among
+them), the trailer-only `person/1` test in `Gatehouse.Base`, and the
+`Approved-By:` advice in `lagrange-lane-protocol/SKILL.md`.
+
+New dependencies: `declare-gatehouse-settings-in-one-schema` (owns the
+table that marks the variables and the `person_signers:` key),
+`declare-every-rule-in-one-registry` (the approval rule's entry names
+the actors this change binds, and generates the skill text), and
+`guard-an-agents-writes-from-the-readonly-setting` (refuses an agent's
+assignment of the actor and the marked variables at the shell, and owns
+the authorship predicate that calls the person commit).
+
 ## Non-Goals
 
 - Authentication other than SSH, or a web sign-in.
-- Telling a person's keystroke from their own chat's call. Within one
-  person, `--by orchestrator` stays the caller's word, guarded by the
-  harness asking before each call that is not pre-approved.
+- Telling a person's keystroke in their own chat from the chat's own
+  call. A chat is bound as `orchestrator`; a person who wants to act as a
+  person uses a terminal outside the harness (amendment).
 - Telling a person from code running as the service account. A coder
   turn runs as that account today; `schedule-coder-turns-across-credentials`
   runs it under another account (design, D2).
@@ -73,6 +118,8 @@ None.
 
 - `coding-loop`: adds `coding-loop/FR-180` to `coding-loop/FR-183`.
 - `deployment`: adds `deployment/FR-244`.
+- `verification`: adds `verification/FR-1312` to `verification/FR-1314`;
+  modifies `verification/FR-1302`.
 
 ## Impact
 
@@ -85,7 +132,14 @@ None.
 - `packages/lagrange_host`: a tenant row's `loop:` block, the wrapper and
   enter script templates, the sudoers drop-in, the persons file, the
   key options and the `shell` grant.
-- `packages/gatehouse_openspec`: the metadata key `owner:`.
+- `packages/gatehouse_openspec`: the metadata key `owner:`; amendment:
+  `session-start.sh` writes the actor, `Gatehouse.OpenSpec.Approve` refuses
+  `--by person` for a non-person actor, the lane skill loses its trailer
+  advice.
+- `packages/gatehouse` (amendment): `Gatehouse.Actor` (four actors, harness
+  default), `Gatehouse.Config.env/1` (marked variables), `Gatehouse.Base`
+  (person commit by signature, reads through `Config.env/1`),
+  `Gatehouse.Brief` (the actor and marked variables).
 - Two Spec Change Requests on `run-the-loop-the-same-on-every-host`: the
   key `persons` in `coding-loop/FR-140`'s closed list, and `person` as a
   host field in `coding-loop/FR-142`.
@@ -99,3 +153,8 @@ None.
 - axonn, Reelsberry: tenants of the same kind of host
   (`host-owns-the-machine`). Cost: none until their rows gain a `loop:`
   block.
+- Every product with the plugin (amendment): its main sessions become
+  `orchestrator` actors. Cost: a person approves or rewrites tests from a
+  terminal, with a signing key listed in `person_signers:`. Escape hatch:
+  `--by orchestrator` for what the approval rules let an orchestrator
+  approve.

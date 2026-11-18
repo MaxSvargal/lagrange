@@ -1,3 +1,5 @@
+> Superseded 2026-11-18 by `rebuild-the-gates-on-one-check-kernel`: the derived ratchet files become kernel ledgers. Ticked work stands; the change now depends on `rebuild-the-gates-on-one-check-kernel`.
+
 ## Why
 
 Most failed commit gates were files a program could have written. Of
