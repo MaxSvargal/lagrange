@@ -243,7 +243,7 @@ MEASURED 2026-11-18 on the loop host (16 CPUs, 5-minute load 16 to 30), tree `56
 | warm, own root | 21.4 (12.0 s), 21.4 (13.8 s), 21.4 (9.5 s) | 18.2 (9.7 s), 21.4 (10.2 s), 21.4 (12.0 s) |
 | clone of a warm `_build` | 31.3 (22.7 s), 27.3 (21.0 s), 27.3 (18.8 s) | 21.4 (13.5 s), 21.4 (14.6 s), 21.4 (15.8 s) |
 
-Reading: before the portable scan, a clone of a warm `_build` peaked and timed like the cold run, so a cloned cache served registries nothing, which confirms the cause `gates/FR-034` names; after it, the clone runs as warm. Cold peaks here are 27 to 36 MB, not the ~160 MB the gate reported against the 22 MB baseline, so the cold parse is one cause of that gate peak and this run does not account for the rest. Each run reported the same one finding, `LagrangeWebKit.MixProject` never compiled, because it ran outside the Mix project.
+Reading: before the portable scan, a clone of a warm `_build` peaked and timed like the cold run, so a cloned cache served registries nothing, which confirms the cause `gates/FR-034` names; after it, the clone runs as warm. Cold peaks here are 27 to 36 MB, not the ~160 MB the gate reported against the 22 MB baseline, so the cold parse is one cause of that gate peak and this run does not account for the rest. Each run reported the same one finding, `LagrangeWebKit.MixProject` was not compiled, because it ran outside the Mix project.
 MEASURED 2026-11-06: `record.sh` 33 s. Record: `2026.md`.
 ## From the breaker holds on dev1 (`probe-a-held-stream-and-skip-host-faults`)
 
