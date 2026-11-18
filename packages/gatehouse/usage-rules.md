@@ -26,6 +26,21 @@
   with `Code.require_file/2` and writes `prepush: Gatehouse.GateAlias.wrap(:prepush,
   [...])` (`testing/FR-1227`). With no pass recorded, `mix gatehouse.passed`
   names an alias that lacks it by its `mix.exs` line (`testing/FR-1226`).
+- `mix gatehouse.alias.check` (`Gatehouse.AliasCheck`, the product preset's
+  `alias_check` step in `precommit`) fails when such an alias does not end
+  with the record: a record before another step, a single task or a
+  function alias records no proven tree. The hook's refusal names the same
+  missing step (`testing/FR-1286`).
+- A ceiling (`<NAME>.ceiling` under the `ceilings: [dir:]` directory, by
+  default docs/agents/ceilings of the product) rises only by `mix gatehouse.ceiling.raise NAME
+  VALUE --reason TEXT`, run by a person `persons:` of `.gatehouse.exs`
+  lists (`verification/FR-1277`). It commits only the ceiling file with
+  `Approved-By: person`, `Person:` and `Ceiling-Raise: NAME OLD NEW`; an
+  agent or runner actor is refused. The product preset's `ceilings` step
+  (`Gatehouse.Ceilings`, a `Gatehouse.Check`) reads the base..HEAD range, not the branch
+  name: a raise is allowed only by such a commit the listed person
+  authored, at most `NEW`, and changing nothing else, with `persons:` read
+  from the base. `readonly` lets that commit's ceiling file through.
 - The shipped `pre-commit` hook formats the fully staged Elixir files the
   formatter inputs match and refuses a partly staged one that is not
   formatted; a staged file outside the inputs is committed as staged

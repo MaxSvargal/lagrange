@@ -12,5 +12,6 @@ if config_env() == :test do
     server: false
 
   config :ash, default_string_length_count: :codepoints
+  config :ash_oban, pro?: false
   config :logger, level: :warning
 end

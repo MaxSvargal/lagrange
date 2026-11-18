@@ -60,6 +60,16 @@
 - `mix gatehouse.githooks`, and so `mix gatehouse.install`, warns about a
   `precommit` or `prepush` alias in `mix.exs` that records no pass and still
   exits 0 (`testing/FR-1228`).
+- `mix gatehouse.ceiling.raise NAME VALUE --reason TEXT` raises a ceiling
+  by a person's commit (`Gatehouse.Ceilings`, `verification/FR-1277`);
+  `.gatehouse.exs` accepts `persons:` and `ceilings:`, the product preset's
+  `ceilings` `precommit` step reports any other raise in the base..HEAD
+  range, and `readonly` lets a person's raise through. `Gatehouse.Person`
+  names the git user a raise and an approval record.
+- `mix gatehouse.alias.check` and the product preset's `alias_check`
+  `precommit` step fail when a gate the pre-push hook reads is a mix alias
+  that does not end with `gatehouse.passed.record GATE`; the hook's refusal
+  names that step (`testing/FR-1286`).
 - `Gatehouse.SourceRules.listed/3` and `files/2` in a checkout no longer
   `stat` every listed path through the VM's one file server: a tracked entry
   git does not report as modified is a regular file by its index mode, and

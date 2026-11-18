@@ -1,3 +1,5 @@
+> Superseded 2026-11-16 by `keep-a-run-whose-base-moved`: cancelling a run on a passed base threw away 19 of the last 40 prepush runs on dev1; that change keeps the run and lands it by an incremental re-proof. `deployment/FR-402` is not built; `deployment/FR-403` is covered by `mix gatehouse.heavy cancel` of `run-one-prepush-per-branch-and-reattach-its-wait` (its design D6). Kept as a draft for its record; not to be approved.
+
 ## Why
 
 On 2026-11-15 three prepush runs (6d2db1c4, df131013, 48c0b82a) ran on a
