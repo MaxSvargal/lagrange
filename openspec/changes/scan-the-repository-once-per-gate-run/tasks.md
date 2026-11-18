@@ -16,7 +16,10 @@
 
 ## 3. Text prefilter
 
-- [ ] 3.1 Write `testing/FR-1056/S1` first in `packages/gatehouse/test/gatehouse/text_test.exs`, counting line matches through a test seam; red on `main`, where every text file is split. Then add the lead-byte prefilter by design D3. Verify S1 and the existing `text` tests. Oracle: the `text` JSON output of task 1.1 is unchanged; a prefilter on `0xD0` and `0xD1` alone passes S1 and misses U+0500 to U+052F, so S1's fixture holds U+0501.
+- [x] 3.1 Write `testing/FR-1056/S1` first in `packages/gatehouse/test/gatehouse/text_test.exs`, counting line matches through a test seam; red on `main`, where every text file is split. Then add the lead-byte prefilter by design D3. Verify S1 and the existing `text` tests. Oracle: the `text` JSON output of task 1.1 is unchanged; a prefilter on `0xD0` and `0xD1` alone passes S1 and misses U+0500 to U+052F, so S1's fixture holds U+0501.
+  - The seam is a call trace of `Gatehouse.Text.cyrillic?/1`, so the module gains no test hook. S1 was red on 6e7cb7d26 (the ASCII, accented and `.gatehouse.exs` lines were matched too) and is green with the 5 other `text` tests. The lead bytes are derived from the checked ranges at compile time and equal D3's list. Oracle: the `text` step's JSON and stderr on the lane tree, which adds no byte `0xD0` to `0xD4`, are byte-equal to task 1.1.
+  Fault-injection: packages/gatehouse/lib/gatehouse/text.ex -- the prefilter matched only `0xD0` and `0xD1`
+  Caught-by: packages/gatehouse/test/gatehouse/text_test.exs -- "testing/FR-1056/S1"
 - [ ] 3.2 Measure the `text` step as in task 1.1. Target: VM CPU at or under 0.3 s, from 1.08 s.
   {no-behavior: measurement only}
 
