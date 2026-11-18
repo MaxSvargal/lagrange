@@ -1,0 +1,78 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1322/S1
+    test: test/gatehouse/rules_test.exs
+    app: gatehouse
+  - id: verification/FR-1322/S2
+    test: test/gatehouse/rules_test.exs
+    app: gatehouse
+  - id: verification/FR-1322/S3
+    test: test/gatehouse/rules_test.exs
+    app: gatehouse
+  - id: verification/FR-1323/S1
+    test: test/gatehouse/open_spec/rule_points_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1323/S2
+    test: test/gatehouse/open_spec/rule_points_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1323/S3
+    test: test/gatehouse/open_spec/rule_points_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1323/S4
+    test: test/gatehouse/doc_rules_rule_ids_test.exs
+    app: gatehouse
+  - id: verification/FR-1323/S5
+    test: test/lagrange/loop/preflight_ids_test.exs
+    app: lagrange_loop
+  - id: verification/FR-1324/S1
+    test: test/gatehouse/rules_regions_test.exs
+    app: gatehouse
+  - id: verification/FR-1324/S2
+    test: test/gatehouse/rules_regions_test.exs
+    app: gatehouse
+  - id: verification/FR-1324/S3
+    test: test/gatehouse/rules_regions_test.exs
+    app: gatehouse
+  - id: verification/FR-1325/S1
+    test: test/mix/tasks/gatehouse_rules_test.exs
+    app: gatehouse
+  - id: verification/FR-1325/S2
+    test: test/mix/tasks/gatehouse_rules_test.exs
+    app: gatehouse
+  - id: verification/FR-1325/S3
+    test: test/mix/tasks/gatehouse_rules_test.exs
+    app: gatehouse
+  - id: verification/FR-1325/S4
+    test: test/claude_plugin_session_start_rules_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1326/S1
+    test: test/gatehouse/rules_scope_test.exs
+    app: gatehouse
+  - id: verification/FR-1326/S2
+    test: test/gatehouse/rules_scope_test.exs
+    app: gatehouse
+  - id: verification/FR-1326/S3
+    test: test/ops/rules_regions_test.exs
+    app: ops
+  - id: verification/FR-1327/S1
+    test: test/gatehouse/open_spec/approval_trailers_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1327/S2
+    test: test/gatehouse/open_spec/approval_trailers_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1328/S1
+    test: test/gatehouse/rules_override_test.exs
+    app: gatehouse
+  - id: verification/FR-1328/S2
+    test: test/gatehouse/rules_override_test.exs
+    app: gatehouse
+  - id: verification/FR-1328/S3
+    test: test/gatehouse/rules_override_test.exs
+    app: gatehouse

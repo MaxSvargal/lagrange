@@ -1,0 +1,60 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1329/S1
+    test: test/gatehouse/hook/hooks_file_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1329/S2
+    test: test/gatehouse/open_spec/hooks_check_dispatcher_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1329/S3
+    test: test/gatehouse/hook/hooks_file_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1330/S1
+    test: test/gatehouse/hook_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1330/S2
+    test: test/gatehouse/hook_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1330/S3
+    test: test/gatehouse/hook_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1330/S4
+    test: test/gatehouse/hook_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1331/S1
+    test: test/gatehouse/hook/refusal_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1331/S2
+    test: test/gatehouse/hook/refusal_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1331/S3
+    test: test/gatehouse/hook/refusal_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1332/S1
+    test: test/gatehouse/hook/actor_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1332/S2
+    test: test/gatehouse/hook/commit_gate_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1332/S3
+    test: test/gatehouse/hook/scripts_listing_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1333/S1
+    test: test/gatehouse/hook/git_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1333/S2
+    test: test/gatehouse/hook/git_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1333/S3
+    test: test/gatehouse/hook/git_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1333/S4
+    test: test/gatehouse/hook/git_test.exs
+    app: gatehouse_openspec

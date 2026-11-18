@@ -1,3 +1,5 @@
+> Superseded 2026-11-18 by `rebuild-the-gates-on-one-check-kernel`: task 3.1 (`step_inputs.tsv`) becomes check metadata in the kernel. Ticked work stands; the change now depends on `rebuild-the-gates-on-one-check-kernel`.
+
 ## Why
 
 After `make-the-commit-the-gate` a commit that ticks one line of

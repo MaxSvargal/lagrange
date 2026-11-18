@@ -1,3 +1,5 @@
+> Superseded 2026-11-18 by `run-lagrange-on-the-framework-preset`: task 6.1 (the platform runs on the preset) moves there, with presets as data. Ticked work stands; the change now depends on `run-lagrange-on-the-framework-preset`.
+
 ## Why
 
 Gatehouse ships steps, a planner behaviour and a lane-table behaviour. It does not ship the set a product actually runs. `Gatehouse.Steps.defaults(:precommit)` is four steps, `Planner.Whole` is the only planner, and no `Lanes.Table` ships. So Axonn's `ops/` (3,730 lines) is a copy-fork of Lagrange's internal `ops/`:

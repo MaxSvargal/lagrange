@@ -2,7 +2,7 @@ schema: lagrange
 created: 2026-11-05
 status: approved
 level: platform
-depends_on: [ship-the-orchestrator-skill, hand-back-a-lane-after-a-trial-merge]
+depends_on: [ship-the-orchestrator-skill, hand-back-a-lane-after-a-trial-merge, declare-every-rule-in-one-registry]
 blast_radius: coupled
 autonomy: attended
 stream: coding-loop

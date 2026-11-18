@@ -1,3 +1,5 @@
+> Superseded in part 2026-11-18 by `declare-gatehouse-settings-in-one-schema`: the environment reads of task 2.2 become rows of the settings schema; the open defect fixes still run.
+
 ## Why
 
 The ratchet lanes (`pay-down-the-ratchet-rows`, lane rp-ratchet-rows) and

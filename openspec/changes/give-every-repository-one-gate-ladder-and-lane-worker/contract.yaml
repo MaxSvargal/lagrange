@@ -70,3 +70,45 @@ scenarios:
   - id: gates/FR-009/S4
     test: test/gatehouse/ladder_check_test.exs
     app: gatehouse
+  - id: gates/FR-052/S1
+    test: test/gatehouse/gates_rung_test.exs
+    app: gatehouse
+  - id: gates/FR-052/S2
+    test: test/gatehouse/gates_rung_test.exs
+    app: gatehouse
+  - id: gates/FR-052/S3
+    test: test/gatehouse/gates_rung_test.exs
+    app: gatehouse
+  - id: gates/FR-052/S4
+    test: test/gatehouse/gates_rung_test.exs
+    app: gatehouse
+  - id: gates/FR-053/S1
+    test: test/gatehouse/githooks_pre_push_rung_test.exs
+    app: gatehouse
+  - id: gates/FR-053/S2
+    test: test/gatehouse/githooks_pre_push_rung_test.exs
+    app: gatehouse
+  - id: gates/FR-053/S3
+    test: test/gatehouse/githooks_pre_push_rung_test.exs
+    app: gatehouse
+  - id: gates/FR-053/S4
+    test: test/gatehouse/githooks_pre_push_rung_test.exs
+    app: gatehouse
+  - id: gates/FR-054/S1
+    test: test/gatehouse/ladder_docs_test.exs
+    app: gatehouse
+  - id: gates/FR-054/S2
+    test: test/gatehouse/ladder_docs_test.exs
+    app: gatehouse
+  - id: gates/FR-054/S3
+    test: test/gatehouse/ladder_docs_test.exs
+    app: gatehouse
+  - id: gates/FR-055/S1
+    test: test/gatehouse/preflight/archives_test.exs
+    app: gatehouse
+  - id: gates/FR-055/S2
+    test: test/gatehouse/preflight/archives_test.exs
+    app: gatehouse
+  - id: gates/FR-055/S3
+    test: test/gatehouse/preflight/archives_test.exs
+    app: gatehouse
