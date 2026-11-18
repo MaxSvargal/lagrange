@@ -244,12 +244,14 @@ defmodule Gatehouse.Tests.Lanes do
   per directory before the lanes and `--no-deps-check` lanes (`testing/FR-1229`), `compile_lanes: :built` to skip that compile because the directories were compiled on this tree already (`testing/FR-1329`), `rss_cap:` the
   bytes a lane's process tree may hold, else `Gatehouse.Tests.Watch.cap/0`,
   `alone_reruns:` how many times a failed test reruns alone, else `GATEHOUSE_ALONE_RERUNS` or 3.
+  `slots:` a slot pool of `slot_pool/1` to take every lane's slot from in place of the
+  node's registered one, so a caller with a pool of its own shares none (`testing/FR-1333`).
   `:ok`, or `{:warned, detail}` when a red lane's failed tests each passed
   every rerun alone (`testing/FR-1006`); a failure raises.
   """
   def run(lanes, selection, opts \\ []) do
     if Keyword.get(opts, :metered, true) do
-      meter = meter(Enum.any?(lanes, &containers?/1))
+      meter = meter(Enum.any?(lanes, &containers?/1), opts[:slots])
 
       try do
         lanes |> run_lanes(selection, opts) |> with_load(meter, opts)
@@ -274,8 +276,8 @@ defmodule Gatehouse.Tests.Lanes do
   # testing/FR-1246, design D6: a step with tier items adds the CPU the
   # container engine spent beside it, and the pool's most items at once
   # count from the step's start.
-  defp meter(containers?) do
-    slots = Process.whereis(:gatehouse_lane_slots)
+  defp meter(containers?, given) do
+    slots = given || Process.whereis(:gatehouse_lane_slots)
     status = if slots, do: pool_status(slots), else: %{}
     if slots, do: send(slots, :reset_peak)
 
@@ -304,7 +306,7 @@ defmodule Gatehouse.Tests.Lanes do
 
     cpu = cpu + (containers || 0)
 
-    slots = Process.whereis(:gatehouse_lane_slots)
+    slots = opts[:slots] || Process.whereis(:gatehouse_lane_slots)
     status = if slots, do: pool_status(slots), else: %{}
     wall = System.monotonic_time(:millisecond) - meter.wall
 
@@ -495,7 +497,7 @@ defmodule Gatehouse.Tests.Lanes do
     rss_cap = Keyword.get_lazy(opts, :rss_cap, &Watch.cap/0)
     Mix.shell().info("Running #{Enum.map_join(lanes, ", ", &elem(&1, 0))} side by side")
 
-    slots = lane_slots(table)
+    slots = lane_slots(table, opts[:slots])
     untracked = Watch.untracked(root)
 
     for {_name, app_dir, _args, _env} <- lanes,
@@ -1208,12 +1210,12 @@ defmodule Gatehouse.Tests.Lanes do
     end)
   end
 
-  # Runs `fun` under a slot of `kind` from the node's lane pool. Past `wait`
+  # Runs `fun` under a slot of `kind` from `pool`, else the node's lane pool. Past `wait`
   # milliseconds without a slot it withdraws from the pool and raises, so a
   # slot that is never freed fails the caller instead of holding it.
   @doc false
-  def with_slot(table, fun, kind \\ "lane", wait \\ :infinity) do
-    slots = lane_slots(table)
+  def with_slot(table, fun, kind \\ "lane", wait \\ :infinity, pool \\ nil) do
+    slots = lane_slots(table, pool)
     send(slots, {:take, self(), Gatehouse.Budget.cost(kind)})
 
     receive do
@@ -1259,7 +1261,9 @@ defmodule Gatehouse.Tests.Lanes do
     |> Enum.map(fn {:ok, result} -> result end)
   end
 
-  defp lane_slots(table) do
+  defp lane_slots(_table, pool) when is_pid(pool), do: pool
+
+  defp lane_slots(table, nil) do
     case Process.whereis(:gatehouse_lane_slots) do
       nil ->
         plan = budget(table)

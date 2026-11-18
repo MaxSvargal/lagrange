@@ -54,7 +54,11 @@
   Fault-injection: packages/gatehouse/test/gatehouse/shellcheck_step_test.exs -- the `scoped/3` helper runs its function without scoping the seam (and `boundary_opt_outs_test.exs` without scoping `:root`)
   Caught-by: packages/gatehouse/test/gatehouse/shellcheck_step_test.exs:42 -- "a warning in a changed script fails the step naming its file and line, and an unchanged script is not read" (and :76, :102, boundary_opt_outs_test.exs:225), 4 of 12 red
   Pending: the 20-run proof and the whole gatehouse suite wait for a load under 12 (46, `uptime`).
-- [ ] 3.7 After `lane/test-lanes-fast` and `lane/merge-small-test-items` land, add the slot pool as an option of `Gatehouse.Tests.Lanes.run/3` on the merged runner and convert `tests/repeat_pool_test` and `tests/repeat_test` (18 s), and any module 3.5 left. Verify as in 3.1 and the lane runner tests. Oracle: a run that still reads the registered pool when given one takes slots from its neighbour's pool. {depends on both lanes landing} {tokens: 45000}
+- [x] 3.7 After `lane/test-lanes-fast` and `lane/merge-small-test-items` land, add the slot pool as an option of `Gatehouse.Tests.Lanes.run/3` on the merged runner and convert `tests/repeat_pool_test` and `tests/repeat_test` (18 s), and any module 3.5 left. Verify as in 3.1 and the lane runner tests. Oracle: a run that still reads the registered pool when given one takes slots from its neighbour's pool. {depends on both lanes landing} {tokens: 45000}
+  Verify: `cd packages/gatehouse && mix test test/gatehouse/tests/lanes_slots_option_test.exs test/gatehouse/tests/repeat_pool_test.exs test/gatehouse/tests/repeat_test.exs` green (14 tests; the three of `lanes_slots_option_test` were red before the option), and the lane runner tests `lanes`, `lanes_alone`, `step_queue`, `red_stop`, `lanes_one_compile`, `lanes_rerun_compile` and `budget` green (46 tests). `Lanes.run/3` takes `slots:`, `Lanes.with_slot/5` takes the pool, and `Repeat.packages/4` and `Repeat.products` pass `:slots` to every compile and seed; `repeat_pool_test` and `repeat_test` are `async: true` with a pool of their own, and `repeat_pool_test` passes `base:` in place of the node-wide `Base.with_ref/2`. 3.5 left no module. The `sync` row stays 15 while the merged tree counts 34: 21 serial modules came from main after the lane left it and are not this task's.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/lanes.ex -- `lane_slots/2` given a pool reads the registered one
+  Caught-by: packages/gatehouse/test/gatehouse/tests/lanes_slots_option_test.exs:83 -- "no lane starts while its own pool is held, and all run once it is freed" (and :62 and :115, all three red; repeat_pool_test.exs:110 red too in a run of the three files)
+  Pending: the 20-run proof waits for a load under 12.
 
 ## 4. lagrange_gen (`testing/FR-1335`)
 
@@ -113,4 +117,5 @@
 
 ## 8. Gates
 
-- [ ] 8.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate run-the-sync-test-modules-async-and-split-the-long-poles --strict`. Verify each exits 0. {tokens: 15000}
+- [x] 8.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate run-the-sync-test-modules-async-and-split-the-long-poles --strict`. Verify each exits 0. {tokens: 15000}
+  Verify: on land/1118c at 4a271b0e3 with 3.7 in the tree, `mix precommit` exit 0 (green, tree e1df8da60157), `mix gatehouse.openspec.ids` 0 collisions, `mix gatehouse.openspec.check` clean, `openspec validate run-the-sync-test-modules-async-and-split-the-long-poles --strict` valid.

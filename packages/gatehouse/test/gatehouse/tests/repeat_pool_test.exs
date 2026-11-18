@@ -1,6 +1,5 @@
 defmodule Gatehouse.Tests.RepeatPoolTest do
-  # Sync: node_global -- it replaces the node's lane slot pool and sets the gate's base.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import Gatehouse.GitFixture
 
@@ -32,32 +31,26 @@ defmodule Gatehouse.Tests.RepeatPoolTest do
     File.chmod!(Path.join(bin, "mix"), 0o755)
     for n <- 1..6, do: File.mkdir_p!(Path.join(root, "packages/p#{n}"))
 
-    if old = Process.whereis(:gatehouse_lane_slots) do
-      ref = Process.monitor(old)
-      Process.exit(old, :kill)
-      assert_receive {:DOWN, ^ref, :process, _, _}
-    end
+    # The test's own pool, passed as `slots:`; the node's registered one is never read.
+    pool = Lanes.slot_pool(units: 2, free: fn -> nil end)
+    on_exit(fn -> Process.exit(pool, :kill) end)
 
-    Process.register(Lanes.slot_pool(units: 2, free: fn -> nil end), :gatehouse_lane_slots)
-
-    on_exit(fn ->
-      if pool = Process.whereis(:gatehouse_lane_slots), do: Process.exit(pool, :kill)
-    end)
-
-    %{root: root, mix: Path.join(bin, "mix")}
+    %{root: root, mix: Path.join(bin, "mix"), pool: pool}
   end
 
   @tag scenario: "testing/FR-903/S1"
   test "package repeats run their compiles and seeds under the lanes' slots", %{
     root: root,
-    mix: mix
+    mix: mix,
+    pool: pool
   } do
     dirs = for n <- 1..6, do: "packages/p#{n}"
 
     Repeat.packages(root, dirs, 3,
       base: "no-such-ref-#{System.unique_integer()}",
       table: Pinned,
-      mix: mix
+      mix: mix,
+      slots: pool
     )
 
     peaks =
@@ -83,7 +76,7 @@ defmodule Gatehouse.Tests.RepeatPoolTest do
 
   @tag subject: "Gatehouse.Tests.Repeat.packages/4"
   test "a lane far ahead of origin/main repeats only what it changed since it left the base",
-       %{root: root, mix: mix} do
+       %{root: root, mix: mix, pool: pool} do
     for n <- 1..6, do: put!(root, "packages/p#{n}/lib/p.ex", "v1")
     repo!(root, %{})
     git!(root, ["update-ref", "refs/remotes/origin/main", "HEAD"])
@@ -99,9 +92,7 @@ defmodule Gatehouse.Tests.RepeatPoolTest do
 
     dirs = for n <- 1..6, do: "packages/p#{n}"
 
-    Gatehouse.Base.with_ref("main", fn ->
-      Repeat.packages(root, dirs, 1, table: Pinned, mix: mix)
-    end)
+    Repeat.packages(root, dirs, 1, base: "main", table: Pinned, mix: mix, slots: pool)
 
     ran =
       root
@@ -117,8 +108,7 @@ defmodule Gatehouse.Tests.RepeatPoolTest do
 
   @tag subject: "Gatehouse.Tests.Lanes.with_slot/4"
   test "a slot that is never freed fails the step within its deadline, naming the package",
-       %{root: root, mix: mix} do
-    pool = Process.whereis(:gatehouse_lane_slots)
+       %{root: root, mix: mix, pool: pool} do
     holders = for _ <- 1..2, do: spawn(fn -> receive do: (:never -> :ok) end)
     for holder <- holders, do: send(pool, {:take, holder, 1})
     on_exit(fn -> Enum.each(holders, &Process.exit(&1, :kill)) end)
@@ -129,7 +119,8 @@ defmodule Gatehouse.Tests.RepeatPoolTest do
           base: "no-such-ref-#{System.unique_integer()}",
           table: Pinned,
           mix: mix,
-          deadline: 1_000
+          deadline: 1_000,
+          slots: pool
         )
       end
 
@@ -139,7 +130,7 @@ defmodule Gatehouse.Tests.RepeatPoolTest do
 
   @tag subject: "Gatehouse.Tests.SuiteChecks.seeded_runs/3"
   test "a seeded run past its deadline is stopped, named with its seed, and leaves no process",
-       %{root: root} do
+       %{root: root, pool: pool} do
     hung = Path.join(root, "hung")
     hang = Path.join(root, "bin/hang")
 
@@ -160,7 +151,8 @@ defmodule Gatehouse.Tests.RepeatPoolTest do
           base: "no-such-ref-#{System.unique_integer()}",
           table: Pinned,
           mix: hang,
-          deadline: 3_000
+          deadline: 3_000,
+          slots: pool
         )
       end
 
