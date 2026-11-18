@@ -1702,14 +1702,21 @@ defmodule Gatehouse.Gates do
         status =
           if opts[:result_line],
             do: rerun_result_line(task, args, env),
-            else:
-              Mix.shell().cmd(Enum.join(["mix", task | args], " "),
-                env: env,
-                stderr_to_stdout: false
-              )
+            else: rerun_in(["mix", task | args], env)
 
         if status != 0, do: exit({:shutdown, status})
     end
+  end
+
+  # `command` runs as its argv, never through a shell, so an argument with a
+  # space stays one: the overload rerun's `mix gatehouse.step NAME --all` of a
+  # step named `proposal checks` (`testing/FR-1349`).
+  @doc false
+  @spec rerun_in([String.t()], [{String.t(), String.t()}]) :: non_neg_integer()
+  def rerun_in([executable | args], env) do
+    path = System.find_executable(executable) || executable
+    {_out, status} = System.cmd(path, args, env: env, into: IO.stream(:stdio, :line))
+    status
   end
 
   defp rerun_result_line(task, args, env) do
