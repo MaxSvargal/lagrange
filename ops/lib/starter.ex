@@ -29,6 +29,10 @@ defmodule Ops.Starter do
 
   @packages ~w(lagrange_kernel lagrange_billing lagrange_storage lagrange_engine lagrange_model_access lagrange_resource lagrange_test_kit)
 
+  @doc "The packages, under `packages/`, the starter is built from."
+  @spec packages() :: [String.t()]
+  def packages, do: @packages
+
   @doc "Generates the starter into `dir` and raises naming whatever fails."
   @spec check(Path.t(), Path.t()) :: :ok
   def check(root, dir \\ "tmp/starter") do

@@ -1,5 +1,6 @@
 # protects: testing/FR-1125 - boundary.packages and sobelow skip a project
 # whose input hash already passed, and run every project it does not hold;
+# testing/FR-1289 - packages compile alone and the starter skip on their hash;
 # testing/FR-1290 - gettext extracts only a package whose hash has no pass.
 defmodule Ops.Gates.StaticSkipTest do
   # `mix prepush --all` is a VM-wide setting (`GATEHOUSE_ALL`).
@@ -166,6 +167,88 @@ defmodule Ops.Gates.StaticSkipTest do
 
     assert {:ok, ["packages/a"]} = sobelow(root)
     assert boundary(root) == ["packages/a", "packages/b"]
+  end
+
+  # Fixture kernel: `r` (as lagrange_resource), `k` compiling against it, `s`
+  # standing alone; the starter is built from `r` and `k`.
+  defp kernel(root) do
+    package(root, "r")
+    package(root, "k", ~s({:r, path: "../r"}))
+    package(root, "s")
+  end
+
+  defp alone(root, fail \\ []) do
+    test = self()
+
+    compile = fn project, _root, _env ->
+      send(test, {:compiled, project})
+      if project in fail, do: {project, 1, "error"}, else: {project, 0, ""}
+    end
+
+    starter = fn _root ->
+      send(test, {:compiled, "starter"})
+      :ok
+    end
+
+    outcome =
+      try do
+        Runs.packages_compile_alone(root,
+          packages: ~w(r k s),
+          starter_packages: ~w(r k),
+          compile: compile,
+          starter: starter
+        )
+      rescue
+        error in Mix.Error -> {:raised, error.message}
+      end
+
+    {outcome, drain(:compiled)}
+  end
+
+  @tag scenario: "testing/FR-1289/S1"
+  test "one changed package compiles with its dependents, and the starter runs",
+       %{tmp_dir: root} do
+    kernel(root)
+    assert {:ok, ["packages/k", "packages/r", "packages/s", "starter"]} = alone(root)
+
+    write(root, "packages/r/lib/r.ex", "defmodule R do\n  def changed, do: 1\nend\n")
+
+    assert {:ok, ["packages/k", "packages/r", "starter"]} = alone(root)
+    assert passed_line?("packages compile alone", "packages/s")
+  end
+
+  @tag scenario: "testing/FR-1289/S2"
+  test "a test-only change compiles nothing and skips the starter", %{tmp_dir: root} do
+    kernel(root)
+    assert {:ok, [_, _, _, "starter"]} = alone(root)
+
+    write(root, "packages/r/test/r_test.exs", "# a test\n")
+
+    assert {:ok, []} = alone(root)
+  end
+
+  @tag scenario: "testing/FR-1289/S3"
+  test "a failed compile records no pass", %{tmp_dir: root} do
+    kernel(root)
+
+    for _run <- 1..2 do
+      assert {{:raised, message}, compiled} = alone(root, ["packages/r"])
+      assert message =~ "r: compile failed"
+      assert "packages/r" in compiled
+    end
+  end
+
+  @tag scenario: "testing/FR-1289/S4"
+  test "--all compiles every package and runs the starter", %{tmp_dir: root} do
+    kernel(root)
+    assert {:ok, [_, _, _, "starter"]} = alone(root)
+    Gatehouse.ProjectKey.run_all()
+
+    try do
+      assert {:ok, ["packages/k", "packages/r", "packages/s", "starter"]} = alone(root)
+    after
+      System.delete_env("GATEHOUSE_ALL")
+    end
   end
 
   defp gettext(root) do

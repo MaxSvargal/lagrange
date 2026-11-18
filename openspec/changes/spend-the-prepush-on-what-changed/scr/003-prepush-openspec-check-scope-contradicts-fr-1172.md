@@ -1,6 +1,6 @@
 # SCR-003: the prepush `openspec.check` scope contradicts `testing/FR-1172`
 
-Status: proposed
+Status: accepted
 
 Recommended: accept option A; this change modifies `testing/FR-1172` so a prepush runs `openspec.check` without `--all`, and gives the process checks `paths:` and keys before S2 is tested.
 
@@ -82,9 +82,9 @@ Capabilities affected: testing, gates
 
 ## Downstream regeneration required
 
-- [ ] specs/gates/spec.md (`testing/FR-1172`, MODIFIED in this change)
-- [ ] specs/testing/spec.md (`testing/FR-1290/S2`)
-- [ ] tasks.md (a task for check `paths:` and keys; task 2.2's split)
+- [x] specs/gates/spec.md (`testing/FR-1172`, MODIFIED in this change)
+- [x] specs/testing/spec.md (`testing/FR-1290/S2`, already as option A reads)
+- [x] tasks.md (a task for check `paths:` and keys; task 2.2's split)
 - [ ] `ops/test/openspec_check_verdict_test.exs` (`testing/FR-1172/S3`)
 
 ## Alternatives considered
@@ -96,6 +96,6 @@ Capabilities affected: testing, gates
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator (standing permission 13, on the owner's behalf)
+Date: 2026-11-19
+Rationale: option A, as recommended; logged in the orchestrator's decisions.tsv.

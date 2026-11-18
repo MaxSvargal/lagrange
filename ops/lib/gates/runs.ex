@@ -267,28 +267,88 @@ defmodule Ops.Gates.Runs do
         do: "#{project}: #{Path.relative_to(committed, dir)} is unmerged"
   end
 
-  def packages_compile_alone do
-    env = [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", Path.join(@root, "deps")}]
+  @alone ~w(lagrange_engine lagrange_kernel lagrange_billing lagrange_storage lagrange_model_access lagrange_resource)
 
-    for package <- [
-          "lagrange_engine",
-          "lagrange_kernel",
-          "lagrange_billing",
-          "lagrange_storage",
-          "lagrange_model_access",
-          "lagrange_resource"
-        ] do
-      case System.cmd("mix", ["compile", "--warnings-as-errors"],
-             cd: Path.join(@root, "packages/" <> package),
-             env: env,
-             stderr_to_stdout: true
-           ) do
-        {_output, 0} -> Mix.shell().info("#{package}: compiles alone")
-        {output, _status} -> Mix.raise("#{package}: compile failed\n" <> output)
+  @doc """
+  Compiles each kernel package alone, then installs, boots and runs the
+  starter product (`Ops.Starter.check/1`).
+
+  A package whose project hash holds a pass is printed passed on its hash
+  and not compiled, and each package that compiles records its hash; the
+  starter runs unless the hashes of all its packages together hold a pass,
+  and records them when it passes (`testing/FR-1289`). `mix prepush --all`
+  compiles and runs everything. `opts`: `packages:` and `starter_packages:`
+  (names under `packages/`), `compile:` `(package, root, env -> {package,
+  status, output})` and `starter:` `(root -> :ok)`.
+  """
+  def packages_compile_alone(root \\ @root, opts \\ []) do
+    env = [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", Path.join(root, "deps")}]
+    compile = Keyword.get(opts, :compile, &compile_alone/3)
+    projects = for name <- Keyword.get(opts, :packages, @alone), do: "packages/" <> name
+    key_opts = alone_key_opts()
+    {due, keys} = Gatehouse.ProjectKey.split(root, "packages compile alone", projects, key_opts)
+
+    Enum.reduce(due, [], fn project, passed ->
+      case compile.(project, root, env) do
+        {_project, 0, _output} ->
+          Mix.shell().info("#{Path.basename(project)}: compiles alone")
+          [project | passed]
+
+        {_project, _status, output} ->
+          Gatehouse.ProjectKey.record(root, passed, keys)
+          Mix.raise("#{Path.basename(project)}: compile failed\n" <> output)
       end
+    end)
+    |> then(&Gatehouse.ProjectKey.record(root, &1, keys))
+
+    starter =
+      for name <- Keyword.get(opts, :starter_packages, Ops.Starter.packages()),
+          do: "packages/" <> name
+
+    starter_key = starter_key(root, starter, key_opts)
+
+    if starter_key &&
+         Gatehouse.StepKey.recorded(Gatehouse.StepKey.store(root), starter_key) != :none do
+      Mix.shell().info("starter: passed on its hash #{String.slice(starter_key, 0, 12)}")
+    else
+      Keyword.get(opts, :starter, &Ops.Starter.check/1).(root)
+      Gatehouse.ProjectKey.record(root, ["starter"], %{"starter" => starter_key})
     end
 
-    Ops.Starter.check(@root)
+    :ok
+  end
+
+  defp alone_key_opts do
+    [
+      deps: :runtime,
+      globs: ["mix.lock", "config/**"],
+      salt: [
+        inspect(__MODULE__.module_info(:md5)),
+        inspect(Gatehouse.ProjectKey.module_info(:md5))
+      ]
+    ]
+  end
+
+  # One key over every starter package's hash, nil unless each has one.
+  defp starter_key(root, packages, key_opts) do
+    keys = Gatehouse.ProjectKey.keys(root, "starter", packages, key_opts)
+
+    if packages != [] and map_size(keys) == length(packages) do
+      salt = inspect(Ops.Starter.module_info(:md5))
+      parts = [salt | keys |> Enum.sort() |> Enum.map(&elem(&1, 1))]
+      :crypto.hash(:sha256, Enum.join(parts, "\n")) |> Base.encode16(case: :lower)
+    end
+  end
+
+  defp compile_alone(project, root, env) do
+    {output, status} =
+      System.cmd("mix", ["compile", "--warnings-as-errors"],
+        cd: Path.join(root, project),
+        env: env,
+        stderr_to_stdout: true
+      )
+
+    {project, status, output}
   end
 
   def package_surface do

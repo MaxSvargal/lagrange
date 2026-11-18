@@ -1,6 +1,6 @@
 # SCR-002: `packages compile alone` does not compile `lagrange_loop`
 
-Status: proposed
+Status: accepted
 
 Recommended: accept option A; scenario S1 of `testing/FR-1289` names a package the step compiles.
 
@@ -67,9 +67,9 @@ Capabilities affected: testing
 
 ## Downstream regeneration required
 
-- [ ] specs/testing/spec.md (`testing/FR-1289/S1`)
-- [ ] tasks.md (task 2.1 names the package of S1)
-- [ ] tests for `testing/FR-1289/S1`
+- [x] specs/testing/spec.md (`testing/FR-1289/S1`)
+- [x] tasks.md (task 2.1 names the package of S1)
+- [x] tests for `testing/FR-1289/S1`
 
 ## Alternatives considered
 
@@ -79,6 +79,6 @@ Capabilities affected: testing
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator (standing permission 13, on the owner's behalf)
+Date: 2026-11-19
+Rationale: option A, as recommended; logged in the orchestrator's decisions.tsv.
