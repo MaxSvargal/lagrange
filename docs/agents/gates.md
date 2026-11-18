@@ -83,6 +83,16 @@ from them; `mix gates.check` fails on a step with no fix.
   framework subject, a forbidden domain edge) still block.
 - **Ceilings and baselines merge by row key** (`verification/FR-050`,
   `FR-051`): the `bookkeeping` driver in Gatehouse's usage rules.
+- **A product's ceiling rises only by a person's raise commit**
+  (`verification/FR-1277`): a person `persons:` of `.gatehouse.exs` lists
+  runs `mix gatehouse.ceiling.raise NAME VALUE --reason TEXT`, which commits
+  only the ceiling file with `Approved-By: person`, `Person:` and
+  `Ceiling-Raise:`. The product preset's `ceilings` step and `readonly` read
+  the base..HEAD range, not the branch, so the detached prepush of `main`
+  accepts that raise and nothing wider; an agent or runner actor is refused.
+  It replaces about 25 of the 82 lines of RESHER's `tools/gates/readonly.ex`
+  (`approved_only?/3`, counted 2026-11-14).
+  (check: packages/gatehouse/test/gatehouse/ceiling_raise_test.exs)
 
 ### Push
 
@@ -92,6 +102,22 @@ from them; `mix gates.check` fails on a step with no fix.
   A push to `main` then runs `mix precommit` (`testing/FR-1112`), which
   returns at once on a tree that already passed (`testing/FR-1113`).
   `pre-push` reads no `prepush` pass.
+- **A product's `prepush` alias ends with `gatehouse.passed.record
+  prepush`** (`testing/FR-1286`), or a green run leaves no pass and the
+  trunk `pre-push` hook refuses the push. The product preset's
+  `alias_check` step in `precommit` (`mix gatehouse.alias.check`) fails on
+  such an alias before any push, and the hook's refusal names the missing
+  step. RESHER's `prepush` alias lacked it on 2026-11-14: 1 blocked landing.
+  (check: packages/gatehouse/test/gatehouse/alias_check_test.exs)
+- **A served product answers health and runs one-off commands through the
+  release kit** (`deployment/FR-390` to `FR-392`):
+  `LagrangeApp.Release.start_offline/2`, `pending_migrations/1` and
+  `LagrangeApp.Health.Plug`, which the probe of `deployment/FR-387` reads
+  ([`lagrange_app`'s usage rules](../../packages/lagrange_app/usage-rules.md)).
+  It replaces about 161 product lines in RESHER (77 of `lib/resher/release.ex`,
+  60 of `lib/resher/platform/health.ex`, 24 of
+  `lib/resher_web/controllers/health_controller.ex`, counted 2026-11-14).
+  (check: packages/lagrange_app/test/lagrange_app/health_test.exs)
 - **`prepush` runs affected tests** (`testing/FR-003`, `FR-072`, `FR-073`) on
   one key snapshot ([`testing-runs.md`](testing-runs.md)), then seed repeats of
   the push's changed files (`testing/FR-079`).

@@ -52,6 +52,8 @@ defmodule Gatehouse.Config do
     :review,
     :preflight,
     :handback,
+    :persons,
+    :ceilings,
     :extensions
   ]
 

@@ -4,9 +4,11 @@ defmodule Mix.Tasks.Gatehouse.Passed do
   @moduledoc """
   Reads `_build/<gate>.passed` and exits 0 when it records a full pass of
   `gate` on a clean tree at `commit`, else exits 1 naming `mix <gate>`
-  (`testing/FR-940`). When the project's `mix.exs` holds an alias of `gate` that
-  records no pass, the message names its line and the step to append
-  (`testing/FR-1226`). It runs no step, so the pre-push hook calls it.
+  (`testing/FR-940`). When the loaded project defines `gate` as an alias that
+  records no pass, the message names the missing step (`testing/FR-1286`);
+  otherwise, when the project's `mix.exs` holds such an alias, the message
+  names its line and the step to append (`testing/FR-1226`). It runs no step,
+  so the pre-push hook calls it.
 
       mix gatehouse.passed prepush <commit>
   """
@@ -19,7 +21,7 @@ defmodule Mix.Tasks.Gatehouse.Passed do
     if Gatehouse.Gates.passed?(gate, commit, root) do
       Mix.shell().info("#{gate}: passed on #{commit}")
     else
-      Mix.shell().error(refusal(gate, commit, Gatehouse.AliasFinding.finding(gate, root)))
+      Mix.shell().error(message(gate, commit, root))
 
       exit({:shutdown, 1})
     end
@@ -27,11 +29,34 @@ defmodule Mix.Tasks.Gatehouse.Passed do
 
   def run(_argv), do: Mix.raise("Usage: mix gatehouse.passed <gate> <commit>")
 
+  defp message(gate, commit, root) do
+    case alias_gate(gate) do
+      "" -> refusal(gate, commit, Gatehouse.AliasFinding.finding(gate, root))
+      alias_note -> refusal(gate, commit, nil) <> alias_note
+    end
+  end
+
   defp refusal(gate, commit, nil) do
     "#{gate} has no recorded pass on #{commit}; run `mix #{gate}` on a clean tree at it, or import a pass proven on a loop host with `mix gatehouse.passed.import #{gate} #{commit} --from <ssh-target>:<checkout-path>`, then push again"
   end
 
   defp refusal(gate, commit, finding) do
     "#{gate} has no recorded pass on #{commit}: #{finding}, run `mix #{gate}` on a clean tree at it, then push again"
+  end
+
+  # A gate the product defines as a mix alias records its pass only through
+  # its last step (`testing/FR-1286`).
+  defp alias_gate(gate) do
+    case Gatehouse.AliasCheck.status(Mix.Project.config(), gate) do
+      {:missing, how} ->
+        ". The `#{gate}` alias of mix.exs #{how}, so no run of it records a pass: " <>
+          Gatehouse.AliasCheck.fix(gate)
+
+      :recorded ->
+        ". The `#{gate}` alias of mix.exs records it with its last step `gatehouse.passed.record #{gate}`"
+
+      _gatehouse_or_none ->
+        ""
+    end
   end
 end

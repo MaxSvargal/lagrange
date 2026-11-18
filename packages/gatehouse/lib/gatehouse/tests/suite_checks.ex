@@ -486,7 +486,8 @@ defmodule Gatehouse.Tests.SuiteChecks do
   @doc false
   def await(port, deadline) do
     # A command that exits before this line closes its port: `Port.info/2`
-    # answers nil, but its output and exit status are already in the mailbox.
+    # answers nil, so there is no pid to kill, but its output and exit status
+    # are already in the mailbox.
     pid =
       case Port.info(port, :os_pid) do
         {:os_pid, pid} -> pid
@@ -515,15 +516,17 @@ defmodule Gatehouse.Tests.SuiteChecks do
         {:ok, IO.iodata_to_binary(out)}
 
       {:deadline, ^port} ->
-        if pid do
-          pids =
-            pid |> Gatehouse.Tests.Watch.tree() |> Map.keys() |> Enum.map(&Integer.to_string/1)
-
-          System.cmd("kill", ["-9" | pids], stderr_to_stdout: true)
-        end
-
+        kill_tree(pid)
         {:stopped, IO.iodata_to_binary(drain(port, out))}
     end
+  end
+
+  defp kill_tree(nil), do: :ok
+
+  defp kill_tree(pid) do
+    pids = pid |> Gatehouse.Tests.Watch.tree() |> Map.keys() |> Enum.map(&Integer.to_string/1)
+    System.cmd("kill", ["-9" | pids], stderr_to_stdout: true)
+    :ok
   end
 
   defp drain(port, out) do

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- An approval's `Person:` trailer comes from `Gatehouse.Person.git/1`, the
+  same name a ceiling raise records (`verification/FR-1277`).
 - `mix gatehouse.openspec.skills` installs only the skills a product
   declares under `skills: [only: [...]]` of `.gatehouse.exs` (all when it
   declares none) and removes a recorded skill no longer declared; `--check`

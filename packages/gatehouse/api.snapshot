@@ -25,6 +25,10 @@ callback Gatehouse.Tests.Lanes.Table.ports/0
 callback Gatehouse.Tests.Lanes.Table.prepare/2
 callback Gatehouse.Tests.Lanes.Table.split/1
 callback Gatehouse.Tests.Lanes.Table.suite_env/1
+fun Gatehouse.AliasCheck.fix/1
+fun Gatehouse.AliasCheck.run/1
+fun Gatehouse.AliasCheck.run/2
+fun Gatehouse.AliasCheck.status/2
 fun Gatehouse.AshCodegen.domains/0
 fun Gatehouse.AshCodegen.domains/1
 fun Gatehouse.AshCodegen.projects/0
@@ -427,6 +431,7 @@ fun Gatehouse.Verdicts.fetch/2
 fun Gatehouse.Verdicts.fetch/3
 fun Gatehouse.Verdicts.path/1
 fun Gatehouse.Verdicts.record/2
+module Gatehouse.AliasCheck
 module Gatehouse.AshCodegen
 module Gatehouse.Bookkeeping.Attributes
 module Gatehouse.Bookkeeping.CLI
