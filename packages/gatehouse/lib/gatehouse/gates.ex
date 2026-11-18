@@ -62,6 +62,8 @@ defmodule Gatehouse.Gates do
   @spec run([Step.t()], keyword()) :: [Result.t()]
   def run(steps, opts \\ []) do
     {waits, tier} = tiered(steps)
+    # testing/FR-1124: a build writer this run leaves out keeps no lane waiting.
+    Gatehouse.Tests.BuildRegistry.only(Enum.map(steps, & &1.name))
 
     ctx = %{
       changed: Keyword.get(opts, :changed),
@@ -281,7 +283,9 @@ defmodule Gatehouse.Gates do
       end)
   end
 
+  # testing/FR-1124: a build writer that ends, run or not, marks what it still holds.
   defp finish(result, done, ctx) do
+    Gatehouse.Tests.BuildRegistry.ended(result.step.name, result.status)
     ctx.on_result.(result)
     Map.put(done, result.step.name, result)
   end

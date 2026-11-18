@@ -114,6 +114,35 @@ defmodule Gatehouse.ProjectKey do
     :ok
   end
 
+  @doc """
+  `{:ok, dirs}`: every in-repo path dependency of `project` (relative to
+  `root`), runtime or dev-only, with their own, sorted, read from the
+  working tree without evaluating a `mix.exs`; `:error` when one cannot be
+  read, as for a project with no hash (`Gatehouse.Tests.BuildRegistry`).
+  """
+  @spec path_deps(Path.t(), Path.t()) :: {:ok, [Path.t()]} | :error
+  def path_deps(root, project) do
+    has? = &File.regular?(Path.join(root, &1))
+
+    reader = fn path ->
+      with {:error, _reason} <- File.read(Path.join(root, path)), do: :error
+    end
+
+    project = normal(project)
+
+    with {:ok, seen} <- closure([project], MapSet.new([project]), has?, reader),
+         do: {:ok, seen |> MapSet.delete(project) |> Enum.sort()}
+  end
+
+  defp closure([], seen, _has?, _reader), do: {:ok, seen}
+
+  defp closure([project | rest], seen, has?, reader) do
+    with {:ok, deps} <- deps(project, has?, reader) do
+      new = for {dir, _kind} <- deps, not MapSet.member?(seen, dir), uniq: true, do: dir
+      closure(rest ++ new, MapSet.union(seen, MapSet.new(new)), has?, reader)
+    end
+  end
+
   defp tree(root, opts) do
     case Keyword.fetch(opts, :tree) do
       {:ok, tree} -> tree
@@ -163,7 +192,7 @@ defmodule Gatehouse.ProjectKey do
   # Every dependency file `project` reads, sorted: the whole of each runtime
   # path dependency and its own, and the named files of each dev-only one.
   defp dep_files(project, files, blobs, reader) do
-    case walk([project], MapSet.new([project]), [], files, blobs, reader) do
+    case walk([project], MapSet.new([project]), [], files, &Map.has_key?(blobs, &1), reader) do
       {:ok, full, narrow} ->
         named = Enum.flat_map(narrow, fn {from, dep} -> named(from, dep, files, reader) end)
 
@@ -179,15 +208,15 @@ defmodule Gatehouse.ProjectKey do
     end
   end
 
-  defp walk([], seen, narrow, _files, _blobs, _reader), do: {:ok, seen, narrow}
+  defp walk([], seen, narrow, _files, _has?, _reader), do: {:ok, seen, narrow}
 
-  defp walk([project | rest], seen, narrow, files, blobs, reader) do
-    case deps(project, blobs, reader) do
+  defp walk([project | rest], seen, narrow, files, has?, reader) do
+    case deps(project, has?, reader) do
       {:ok, deps} ->
         {full, dev} = Enum.split_with(deps, &(elem(&1, 1) == :runtime))
         new = for {dir, _} <- full, not MapSet.member?(seen, dir), uniq: true, do: dir
         narrow = narrow ++ for({dir, :dev} <- dev, do: {project, dir})
-        walk(rest ++ new, MapSet.union(seen, MapSet.new(new)), narrow, files, blobs, reader)
+        walk(rest ++ new, MapSet.union(seen, MapSet.new(new)), narrow, files, has?, reader)
 
       :error ->
         :error
@@ -196,10 +225,10 @@ defmodule Gatehouse.ProjectKey do
 
   # `{:ok, [{dir, :runtime | :dev}]}`: each in-repo path dependency of
   # `project`'s `mix.exs`, read without evaluating it.
-  defp deps(project, blobs, reader) do
+  defp deps(project, has?, reader) do
     mix = Path.join(project, "mix.exs") |> normal()
 
-    with true <- Map.has_key?(blobs, mix),
+    with true <- has?.(mix),
          {:ok, text} <- reader.(mix),
          {:ok, ast} <- Code.string_to_quoted(text),
          false <- umbrella?(ast),
@@ -207,7 +236,7 @@ defmodule Gatehouse.ProjectKey do
       Enum.reduce_while(declared, {:ok, []}, fn {path, kind}, {:ok, acc} ->
         dir = normal(Path.join(project, path))
 
-        if inside?(dir) and Map.has_key?(blobs, normal(Path.join(dir, "mix.exs"))),
+        if inside?(dir) and has?.(normal(Path.join(dir, "mix.exs"))),
           do: {:cont, {:ok, [{dir, kind} | acc]}},
           else: {:halt, :error}
       end)
