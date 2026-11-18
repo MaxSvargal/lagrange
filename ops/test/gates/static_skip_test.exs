@@ -1,5 +1,6 @@
 # protects: testing/FR-1125 - boundary.packages and sobelow skip a project
-# whose input hash already passed, and run every project it does not hold.
+# whose input hash already passed, and run every project it does not hold;
+# testing/FR-1290 - gettext extracts only a package whose hash has no pass.
 defmodule Ops.Gates.StaticSkipTest do
   # `mix prepush --all` is a VM-wide setting (`GATEHOUSE_ALL`).
   use ExUnit.Case, async: false
@@ -165,6 +166,52 @@ defmodule Ops.Gates.StaticSkipTest do
 
     assert {:ok, ["packages/a"]} = sobelow(root)
     assert boundary(root) == ["packages/a", "packages/b"]
+  end
+
+  defp gettext(root) do
+    test = self()
+
+    check = fn _root, project ->
+      send(test, {:extracted, project})
+      []
+    end
+
+    Runs.catalogues(root, check: check)
+    drain(:extracted)
+  end
+
+  defp catalogue(root, name) do
+    package(root, name)
+    write(root, "packages/#{name}/priv/gettext/default.pot", "msgid \"\"\nmsgstr \"\"\n")
+  end
+
+  @tag scenario: "testing/FR-1290/S1"
+  test "gettext extracts only the package whose hash has no pass", %{tmp_dir: root} do
+    catalogue(root, "a")
+    catalogue(root, "b")
+    package(root, "c")
+    assert gettext(root) == ["packages/a", "packages/b"]
+
+    write(root, "packages/a/lib/a.ex", "defmodule A do\n  def t, do: gettext(\"hi\")\nend\n")
+
+    assert gettext(root) == ["packages/a"]
+    assert passed_line?("gettext", "packages/b")
+  end
+
+  @tag scenario: "testing/FR-1290/S3"
+  test "--all extracts every package's catalogue", %{tmp_dir: root} do
+    catalogue(root, "a")
+    catalogue(root, "b")
+    assert gettext(root) == ["packages/a", "packages/b"]
+    assert gettext(root) == []
+
+    Gatehouse.ProjectKey.run_all()
+
+    try do
+      assert gettext(root) == ["packages/a", "packages/b"]
+    after
+      System.delete_env("GATEHOUSE_ALL")
+    end
   end
 
   test "a test-only edit skips the package; an unreadable dependency path and --all run it",

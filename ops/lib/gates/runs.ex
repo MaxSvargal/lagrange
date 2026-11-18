@@ -194,16 +194,40 @@ defmodule Ops.Gates.Runs do
   Fails unless each package's committed catalogue under `priv/gettext` is
   what `mix gettext.extract --merge` there writes: its `.pot` files are
   fresh, and merging them into a copy changes no `.po`.
+
+  A package whose project hash holds a pass is printed passed on its hash
+  and not extracted, and a fresh package records its hash
+  (`testing/FR-1290`, `Gatehouse.ProjectKey`); `mix prepush --all` extracts
+  every one. `opts`: `check:` judges one package, `(root, project ->
+  [problem])`, and replaces the build seeding and the extract.
   """
-  def catalogues(root \\ @root) do
+  def catalogues(root \\ @root, opts \\ []) do
     projects =
       for dir <- Path.wildcard(Path.join(root, "packages/*/priv/gettext")),
           do: Path.relative_to(Path.dirname(Path.dirname(dir)), root)
 
-    Ops.Lanes.seed_builds(root, projects)
+    {due, keys} =
+      Gatehouse.ProjectKey.split(root, "gettext", projects,
+        deps: :runtime,
+        globs: ["mix.lock"],
+        salt: [
+          Gatehouse.Sobelow.lock_row(root, "gettext"),
+          inspect(__MODULE__.module_info(:md5)),
+          inspect(Gatehouse.ProjectKey.module_info(:md5))
+        ]
+      )
 
-    case Enum.flat_map(projects, &stale_catalogue(root, &1)) do
-      [] -> Mix.shell().info("gettext: #{length(projects)} catalogues fresh")
+    check =
+      Keyword.get_lazy(opts, :check, fn ->
+        Ops.Lanes.seed_builds(root, due)
+        &stale_catalogue/2
+      end)
+
+    results = for project <- due, do: {project, check.(root, project)}
+    Gatehouse.ProjectKey.record(root, for({project, []} <- results, do: project), keys)
+
+    case Enum.flat_map(results, &elem(&1, 1)) do
+      [] -> Mix.shell().info("gettext: #{length(due)} catalogues fresh")
       problems -> Mix.raise("gettext report:\n" <> Enum.join(problems, "\n"))
     end
   end
