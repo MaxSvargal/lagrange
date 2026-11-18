@@ -296,6 +296,8 @@ defmodule Gatehouse.Steps do
       step({:ceilings, Gatehouse.Ceilings})
       | guards: :security,
         after: [],
+        tree:
+          "judges the commits of base..HEAD and who authored them, which no tracked path names",
         fix: {:edit, "the ceiling above: its base value, or a person runs the raise named"}
     }
   end
