@@ -8,7 +8,7 @@ defmodule Ops.ConsumerGuardsTest do
   use ExUnit.Case, async: true
   # protects: a product's guard over Lagrange never stays the only place a problem is found
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @root Path.expand("../..", __DIR__)
 
   defp steps, do: Enum.map(Ops.Gates.list(:prepush), & &1.name)

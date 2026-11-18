@@ -5,7 +5,7 @@ defmodule Ops.OpenspecCheckVerdictTest do
   alias Gatehouse.Verdicts
   alias Mix.Tasks.Openspec.Check
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: repo} do
     put(repo, ".gitignore", "_build/\n")
