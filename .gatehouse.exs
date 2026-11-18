@@ -73,7 +73,7 @@
       register: ["ops/baselines/pipeline_stages.tsv"],
       lock: ["openspec/specs/obligations.lock"],
       bytes: ["**/bytes.ceiling", "**/options.ceiling"],
-      keyed: ["**/test.ceiling", "**/complexity.ceiling"],
+      keyed: ["**/test.ceiling", "**/time.ceiling", "**/complexity.ceiling"],
       package_surface: ["packages/*/surface.baseline"],
       scalar: ["**/*.ceiling"],
       baseline: ["ops/baselines/*.tsv"]
