@@ -27,16 +27,31 @@ scenarios:
   - id: monitoring-console/FR-001/S3
     test: test/lagrange_console_web/machines_test.exs
     app: lagrange_console
+  - id: monitoring-console/FR-001/S4
+    test: test/lagrange_console_web/machines_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-001/S5
+    test: test/lagrange_console_web/machines_test.exs
+    app: lagrange_console
   - id: monitoring-console/FR-002/S1
     test: test/lagrange_console_web/waiting_test.exs
     app: lagrange_console
   - id: monitoring-console/FR-002/S2
     test: test/lagrange_console_web/waiting_test.exs
     app: lagrange_console
+  - id: monitoring-console/FR-002/S3
+    test: test/lagrange_console_web/waiting_test.exs
+    app: lagrange_console
   - id: monitoring-console/FR-003/S1
     test: test/lagrange_console_web/changes_test.exs
     app: lagrange_console
   - id: monitoring-console/FR-003/S2
+    test: test/lagrange_console_web/changes_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-003/S3
+    test: test/lagrange_console_web/changes_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-003/S4
     test: test/lagrange_console_web/changes_test.exs
     app: lagrange_console
   - id: monitoring-console/FR-004/S1
@@ -65,4 +80,10 @@ scenarios:
     app: lagrange_console
   - id: monitoring-console/FR-009/S1
     test: test/lagrange_console_web/metrics_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-010/S1
+    test: test/lagrange_console_web/scope_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-010/S2
+    test: test/lagrange_console_web/scope_test.exs
     app: lagrange_console

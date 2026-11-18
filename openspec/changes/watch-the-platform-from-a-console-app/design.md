@@ -88,7 +88,9 @@ orchestrator session of its usage events
 (`record-agent-work-in-one-event-shape`), from its first usage event to
 its final message, and a deploy the `lagrange_host` deployer. The page
 joins them to `Source` by host name, so one Mac shows its orchestrator
-and its local loop as two groups. An expected end is the start plus
+and its local loop as two groups. An actor's group lists its 5
+soonest-ending runs and folds the rest under their count. CPU busy is
+`1 - idle / total` of the source's CPU time over all cores. An expected end is the start plus
 the `seat.median` of the same kind on that host; without one there is
 no expected end.
 
@@ -97,11 +99,23 @@ the steward or an orchestrator may lift count as orchestrator, a change
 request, an escalated item, a credential and a production deploy as
 person. Lists page with `Ash.Query.page/2` keyset pages of 25.
 
-Roadmap (`FR-003`) is computed in the LiveView from the change
-subjects: a change's column is one more than its deepest dependency in
-the same view, and ready means every dependency is archived or
-verified. The tree is an ECharts `graph` with fixed positions; a flow
-view of status counts over the range is the same data as a `sankey`.
+Schedule (`FR-003`) is computed in the LiveView from the change
+subjects and their turn events. Each repository's ratio is the sum of
+actual over estimated tokens of its archived changes, and its pace the
+tokens per change per day of its turn events over the last 14 days. A
+change starts at its first turn, or, not started, at the latest
+forecast end of its dependencies, and its tokens left divided by the
+pace give its days left. The critical path walks back from the latest
+end through the dependency that ends last. Ready means every dependency
+is archived or verified. The schedule is an ECharts `custom` series,
+one bar and one elbow link per dependency, with a zoomed time axis; a
+flow view of status counts over the range is the same data as a
+`sankey`. Estimate against actual is a log-log `scatter`.
+
+Project scope (`FR-010`) is one assign set from the header and kept in
+the operator's session. Every page query filters by the repository of
+its rows; an actor serving several repositories keeps its row with the
+filtered runs, and an account limit is read unfiltered.
 
 Gate economics (`FR-004`) sums wall seconds per step from `gate_step`
 events, saved time from the median of a step's own runs times its
