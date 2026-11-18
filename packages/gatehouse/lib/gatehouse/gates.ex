@@ -1714,7 +1714,8 @@ defmodule Gatehouse.Gates do
 
   # `command` runs as its argv, never through a shell, so an argument with a
   # space stays one: the overload rerun's `mix gatehouse.step NAME --all` of a
-  # step named `proposal checks` (`testing/FR-1349`).
+  # step whose name holds a space, as `proposal_checks` once did
+  # (`testing/FR-1349`).
   @doc false
   @spec rerun_in([String.t()], [{String.t(), String.t()}]) :: non_neg_integer()
   def rerun_in([executable | args], env) do

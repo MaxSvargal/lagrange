@@ -39,7 +39,7 @@ defmodule Ops.Gates do
     "deps.unlock" => :reads,
     "source_rules" => :reads,
     "text" => :reads,
-    "proposal checks" => :reads,
+    "proposal_checks" => :reads,
     "readonly" => :reads,
     "shebang_mode" => :reads,
     "prompt_names" => :reads,
@@ -515,7 +515,7 @@ defmodule Ops.Gates do
     review = list(:openspec_check) |> Enum.find(&(&1.name == "forward review"))
 
     %Step{
-      name: "proposal checks",
+      name: "proposal_checks",
       checks:
         "the citations and forward review of a changed proposal or design (`verification/FR-1305`)",
       paths: ["openspec/changes/*/proposal.md", "openspec/changes/*/design.md"],
