@@ -143,12 +143,15 @@
       - -c
       - |
         grp=$1 home=$2 shared=$3 repo=$4 me=$(id -u)
-        # Each find below touches only the entries its own predicate names, and the
-        # guard is their union: a tree that is already shared is only read.
-        # g+rwX gives g+x to a directory and to an entry with u+x, so both count as unshared.
-        if [ -n "$(find "$shared" -user "$me" ! -type l \( ! -group "$grp" -o ! -perm -0060 -o \( -type d -o -perm -0100 \) ! -perm -0010 -o -type d ! -perm -2000 \) -print -quit)" ]; then
+        # An entry is unshared when it has another group, when it lacks a group bit its owner
+        # has (git writes objects 0444, so a read-only entry needs only group read), or when
+        # a directory is not set-group-ID. The repair adds exactly those bits; the guard is
+        # their union, so a tree that is already shared is only read.
+        if [ -n "$(find "$shared" -user "$me" ! -type l \( ! -group "$grp" -o \( -perm -0400 ! -perm -0040 \) -o \( -perm -0200 ! -perm -0020 \) -o \( -perm -0100 ! -perm -0010 \) -o \( -type d ! -perm -2000 \) \) -print -quit)" ]; then
           find "$shared" -user "$me" ! -type l ! -group "$grp" -exec chgrp "$grp" {} +
-          find "$shared" -user "$me" ! -type l \( ! -perm -0060 -o \( -type d -o -perm -0100 \) ! -perm -0010 \) -exec chmod g+rwX {} +
+          find "$shared" -user "$me" ! -type l -perm -0400 ! -perm -0040 -exec chmod g+r {} +
+          find "$shared" -user "$me" ! -type l -perm -0200 ! -perm -0020 -exec chmod g+w {} +
+          find "$shared" -user "$me" ! -type l -perm -0100 ! -perm -0010 -exec chmod g+x {} +
           find "$shared" -user "$me" -type d ! -perm -2000 -exec chmod g+s {} +
           echo "changed: $shared is shared with $grp"
         fi
@@ -171,6 +174,13 @@
   when:
     - lagrange_repo_git.stat.exists
     - lagrange_acct_claude | selectattr('user') | list | length > 0
+
+- name: Entries the loops created below the checkout are named as repaired
+  ansible.builtin.debug:
+    msg: "{{ lagrange_repo_shared.stdout_lines | select('match', 'repaired: ') | join('; ') }}"
+  when:
+    - lagrange_repo_shared is not skipped
+    - "lagrange_repo_shared.stdout_lines | default([]) | select('match', 'repaired: ') | list | length > 0"
 
 - name: What the setup last ran against, and what the checkout and profile hold now
   ansible.builtin.command:

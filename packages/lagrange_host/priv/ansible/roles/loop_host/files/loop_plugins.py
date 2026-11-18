@@ -35,7 +35,8 @@ enabled = load(os.path.join(checkout, ".claude", "settings.json")).get("enabledP
 wanted = sorted(key for key, on in enabled.items() if on is True and key.rpartition("@")[2] == name)
 
 config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(home, ".claude")
-known = load(os.path.join(config, "plugins", "known_marketplaces.json")).get(name)
+known_path = os.path.join(config, "plugins", "known_marketplaces.json")
+known = load(known_path).get(name)
 known = known if isinstance(known, dict) else None
 here = known is not None and same((known.get("source") or {}).get("path"), checkout)
 moved = known is not None and not here
@@ -45,7 +46,8 @@ if not here:
     if not ok:
         print("warning: the marketplace %s of %s was not added: %s" % (name, checkout, tail))
         sys.exit(0)
-    print("changed: marketplace %s now points at %s" % (name, checkout))
+    if load(known_path).get(name) != known:
+        print("changed: marketplace %s now points at %s" % (name, checkout))
 
 head = subprocess.run(
     ["git", "-C", checkout, "rev-parse", "HEAD"], capture_output=True, text=True, stdin=subprocess.DEVNULL
@@ -57,7 +59,8 @@ def recorded(entry):
     return entry.get("gitCommitSha") if isinstance(entry, dict) else None
 
 
-installed = load(os.path.join(config, "plugins", "installed_plugins.json")).get("plugins") or {}
+installed_path = os.path.join(config, "plugins", "installed_plugins.json")
+installed = load(installed_path).get("plugins") or {}
 for key in wanted:
     if not installed.get(key):
         verb = "install"
@@ -65,8 +68,11 @@ for key in wanted:
         verb = "update"
     else:
         continue
+    before = installed.get(key)
     ok, tail = claude(verb, key)
     if ok:
-        print("changed: %s %s" % (verb, key))
+        # An update that leaves the record as it was moved nothing: it is no change.
+        if verb == "install" or (load(installed_path).get("plugins") or {}).get(key) != before:
+            print("changed: %s %s" % (verb, key))
     else:
         print("warning: plugin %s was not %sed: %s" % (key, verb.rstrip("e"), tail))
