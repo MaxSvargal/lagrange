@@ -1,8 +1,8 @@
 ## Why
 
-MEASURED 2026-11-16: on the loop host dev1 every Lagrange prepush prints `canary: skipped axonn fetch` and `Host key verification failed`. `ops/canary.exs` declares Axonn at `git@github.com:GravitinoUp/axonn.io-elixir.git`, and dev1 has no GitHub host key and no read key. Owner decision 2026-11-16: Axonn is not held on dev1 beside RESHER, they live on different servers, so dev1 gets no Axonn mirror, source or secret.
+MEASURED 2026-11-16: on the loop host dev1 every Lagrange prepush prints `canary: skipped axonn fetch` and `Host key verification failed`. `ops/canary.exs:4` declares Axonn at `git@github.com:GravitinoUp/axonn.io-elixir.git`, and dev1 has no GitHub host key and no read key. Owner decision 2026-11-16: Axonn is not held on dev1 beside RESHER, they live on different servers, so dev1 gets no Axonn mirror, source or secret.
 
-The canary today cannot tell "this host does not build this product" from "this host failed to fetch it". It tries every product in `ops/canary.exs` on every host (`Ops.Canary.products/2`, `run/3`, `removed/2`, `stamp/1`), and a fetch that fails is a yellow `skipped ... fetch` line carrying git's error. A person reading dev1's prepush sees a red-looking error for a product that was never meant to be there, and cannot tell that from a real fetch fault on a product that is.
+The canary today cannot tell "this host does not build this product" from "this host failed to fetch it". It tries every product in `ops/canary.exs` on every host (`Ops.Canary.products/2` at `ops/lib/canary.ex:42`, `run/3`, `removed/2`, `stamp/1`), and a fetch that fails is a yellow `skipped ... fetch` line carrying git's error. A person reading dev1's prepush sees a red-looking error for a product that was never meant to be there, and cannot tell that from a real fetch fault on a product that is.
 
 What the code does today for Axonn against a new Lagrange (the read for this change):
 

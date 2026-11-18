@@ -10,7 +10,9 @@ away and pays for a whole run again.
 
 The agents are not the bottleneck. Coder turns are not cut by limits; the
 waste is the cancel policy. The draft `cancel-prepush-runs-on-a-passed-base`
-would codify that policy as `deployment/FR-402`; this change supersedes it.
+would codify that policy as `deployment/FR-402`
+(`openspec/changes/cancel-prepush-runs-on-a-passed-base/proposal.md:5`); this
+change supersedes it.
 
 ## Evidence
 
