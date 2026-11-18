@@ -1,0 +1,9 @@
+schema: lagrange-minimal
+created: 2026-11-18
+status: approved
+level: platform
+skip_specs: true
+depends_on: [name-public-replacements-for-the-internals-products-use]
+blast_radius: coupled
+autonomy: attended
+stream: gates

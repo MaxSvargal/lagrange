@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-18
+status: approved
+level: process
+depends_on: [stop-spending-gates-on-reds-a-turn-cannot-move]
+blast_radius: coupled
+autonomy: attended
+stream: loop
+origin: agent
