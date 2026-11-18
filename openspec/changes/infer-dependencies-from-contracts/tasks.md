@@ -23,4 +23,5 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit` and `openspec validate infer-dependencies-from-contracts --strict`.
+- [x] 3.1 Run `mix precommit` and `openspec validate infer-dependencies-from-contracts --strict`.
+  Verify: `mix precommit` exit 0 on the tree of 2.2; `openspec validate infer-dependencies-from-contracts --strict` prints "is valid".
