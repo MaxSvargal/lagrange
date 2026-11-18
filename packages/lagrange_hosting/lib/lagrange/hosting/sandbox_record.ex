@@ -24,6 +24,22 @@ defmodule Lagrange.Hosting.SandboxRecord do
     key(:owner_ref)
   end
 
+  actions do
+    update :retry_start do
+      description """
+      Records that a start is under way again after a failure the host caused,
+      and clears that failure, so the starting sandbox shows no stale cause
+      (`sandbox/FR-313`).
+      """
+
+      accept []
+      change set_attribute(:state, :starting)
+      change set_attribute(:failure_reason, nil)
+      change set_attribute(:failure_detail, nil)
+      change atomic_update(:state_changed_at, expr(now()))
+    end
+  end
+
   postgres do
     custom_indexes do
       index([:owner_ref, :id], name: "hosting_records_owner_ref_id_index", concurrently: true)

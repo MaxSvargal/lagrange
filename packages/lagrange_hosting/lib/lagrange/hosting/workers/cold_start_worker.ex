@@ -33,14 +33,11 @@ defmodule Lagrange.Hosting.Workers.ColdStartWorker do
   @moduledoc tier: :public
   use Oban.Worker,
     queue: :hosting_cold_start,
-    # One attempt. A start that failed failed for a reason the next request will
-    # rediscover, and a retry would wake a sandbox nobody is asking for any
-    # more -- the opposite of what this feature is for.
     max_attempts: 1,
     unique: [
       period: :infinity,
       fields: [:worker, :args],
-      keys: [:environment_id],
+      keys: [:environment_id, :owed, :visitor],
       # `:incomplete` rather than the four states written out. Oban warns that
       # a hand-written list omits `:suspended` -- and a suspended start is
       # exactly a start still owed, so a second insert must join it rather than
@@ -52,11 +49,13 @@ defmodule Lagrange.Hosting.Workers.ColdStartWorker do
   alias Lagrange.Hosting.GatewayBackend
   alias Lagrange.Hosting.Interface
   alias Lagrange.Hosting.SandboxRecord
+  alias Lagrange.Hosting.StartGate
 
   require Ash.Query
   require Logger
 
   @owed_attempts 20
+  @visitor_attempts 5
   @pin_window_s 60
   @max_backoff_s 300
   @host_causes [:mechanism_error, :host_unreachable, :timeout]
@@ -73,8 +72,11 @@ defmodule Lagrange.Hosting.Workers.ColdStartWorker do
   flight -- the caller answers the requester identically either way.
 
   `priority:` orders the start and its application start: 1, a visitor's
-  wake, by default; `Lagrange.Hosting.BootRecovery` asks for 3. `owed: true`
-  retries a host-cause failure up to #{@owed_attempts} times (`sandbox/FR-296`).
+  wake, by default; `Lagrange.Hosting.BootRecovery` asks for 3. Either waits
+  its turn at `Lagrange.Hosting.StartGate`. A host-cause failure is retried,
+  with `visitor: true` up to #{@visitor_attempts} attempts and with `owed: true`
+  up to #{@owed_attempts} (`sandbox/FR-296`, `sandbox/FR-313`); any other start
+  takes one.
   `pin: true` runs it only on this node for #{@pin_window_s} s, so a draining
   release cannot adopt a sandbox that stops with it.
   """
@@ -86,15 +88,20 @@ defmodule Lagrange.Hosting.Workers.ColdStartWorker do
       %{
         "environment_id" => environment_id,
         "owed" => opts[:owed],
+        "visitor" => opts[:visitor],
         "node" => opts[:pin] && to_string(node())
       }
       |> Map.reject(fn {_key, value} -> value in [nil, false] end)
 
-    if args["owed"] do
-      new(args, priority: priority, max_attempts: @owed_attempts)
-    else
-      new(args, priority: priority)
-    end
+    attempts =
+      cond do
+        args["owed"] -> @owed_attempts
+        args["visitor"] -> @visitor_attempts
+        true -> 1
+      end
+
+    args
+    |> new(priority: priority, max_attempts: attempts)
     |> Oban.insert()
   end
 
@@ -180,7 +187,9 @@ defmodule Lagrange.Hosting.Workers.ColdStartWorker do
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"environment_id" => environment_id} = args} = job) do
-    if pinned_elsewhere?(job), do: {:snooze, 5}, else: start(environment_id, args, job)
+    if pinned_elsewhere?(job),
+      do: {:snooze, 5},
+      else: StartGate.run(job, :sandbox, fn -> start(environment_id, args, job) end)
   end
 
   defp pinned_elsewhere?(%Oban.Job{args: %{"node" => pinned}, inserted_at: inserted_at}) do
@@ -206,7 +215,7 @@ defmodule Lagrange.Hosting.Workers.ColdStartWorker do
 
       {:error, reason} ->
         Logger.warning("cold start of #{environment_id} failed: #{inspect(reason)}")
-        settle_failure(environment_id, reason, Map.get(args, "owed", false), job)
+        settle_failure(environment_id, reason, args, job)
     end
   end
 
@@ -220,33 +229,34 @@ defmodule Lagrange.Hosting.Workers.ColdStartWorker do
     end
   end
 
-  # ⚠️ `:ok` for a request-driven start: `Lifecycle` already recorded the
+  # A start with attempts left goes back to `starting` and errors so Oban
+  # retries it; one without is `:ok`: `Lifecycle` already recorded the
   # failure, and an error would block waking the environment for the unique
   # window.
-  defp settle_failure(_environment_id, _reason, false, _job), do: :ok
-
-  defp settle_failure(environment_id, reason, true, job) do
+  defp settle_failure(environment_id, reason, args, job) do
     case Interface.sandbox_for_environment(environment_id) do
-      {:ok, record} ->
-        cond do
-          not host_cause?(record) ->
-            mark_failed(record, :resource_cap)
-
-          job.attempt < job.max_attempts ->
-            Ash.update(record, %{}, action: :mark_starting, authorize?: false)
-            {:error, reason}
-
-          true ->
-            mark_failed(record, record.failure_reason || :mechanism_error)
-        end
-
-      {:error, _not_found} ->
-        :ok
+      {:ok, record} -> settle(record, reason, Map.get(args, "owed", false), job)
+      {:error, _not_found} -> :ok
     end
   end
 
-  defp host_cause?(%{state: :failed, failure_reason: cause}), do: cause in @host_causes
-  defp host_cause?(record), do: Interface.sandbox_status(record) != {:ok, :unknown}
+  defp settle(record, reason, owed?, job) do
+    cond do
+      not host_cause?(record, owed?) ->
+        if owed?, do: mark_failed(record, :resource_cap), else: :ok
+
+      job.attempt < job.max_attempts ->
+        Ash.update(record, %{}, action: :retry_start, authorize?: false)
+        {:error, reason}
+
+      true ->
+        mark_failed(record, record.failure_reason || :mechanism_error)
+    end
+  end
+
+  defp host_cause?(%{state: :failed, failure_reason: cause}, _owed?), do: cause in @host_causes
+  defp host_cause?(record, true), do: Interface.sandbox_status(record) != {:ok, :unknown}
+  defp host_cause?(_record, false), do: false
 
   defp mark_failed(%{state: :failed}, _cause), do: :ok
 
