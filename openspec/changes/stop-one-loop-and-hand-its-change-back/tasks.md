@@ -20,8 +20,9 @@
 
 - [x] 4.1 Name `stop`, `--release` and `--hold` in the orchestrator skill's loop reference in place of any by-hand unit stop.
   {no-behavior: documentation of the command}
-- [ ] 4.2 Run `mix gatehouse.openspec.id_next coding-loop --peek` and confirm `coding-loop/FR-395` to `FR-397` are still this change's. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate stop-one-loop-and-hand-its-change-back --strict`. Verify each exits 0.
+- [x] 4.2 Run `mix gatehouse.openspec.id_next coding-loop --peek` and confirm `coding-loop/FR-395` to `FR-397` are still this change's. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate stop-one-loop-and-hand-its-change-back --strict`. Verify each exits 0.
   {no-behavior: gate runs; no logic}
+  Verify: `id_next coding-loop --peek` prints FR-549 and FR-395 to FR-397 head only this change's requirements; on land/1118c at 4a271b0e3 `mix precommit` exit 0 (green, tree e1df8da60157), `mix gatehouse.openspec.ids` 0 collisions, `mix gatehouse.openspec.check` clean, `openspec validate --strict` valid.
 
 ## 5. Each subcommand takes only its own switches
 
@@ -40,5 +41,6 @@
 - [x] 7.1 Write `coding-loop/FR-436/S1` to `S4` first in `packages/lagrange_loop/test/lagrange/loop/pause_change_test.exs` over two live loops in unit shims; red on `main`. Then add `pause --change NAME [--by] [--reason]`: place the `change:NAME` hold, then stop each live code loop running NAME through `Lagrange.Loop.Stop` with `release: true`, and leave every other loop alone; usage text and the orchestrator skill's tool reference name it. Verify S1 to S4. Oracle: D's unit state, loop outcome and claim are byte-equal before and after; C's branch sha is unchanged.
   Fault-injection: every live loop is stopped, and the hold is placed only after the stop succeeds.
   Caught-by: `packages/lagrange_loop/test/lagrange/loop/pause_change_test.exs`.
-- [ ] 7.2 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate stop-one-loop-and-hand-its-change-back --strict`. Verify each exits 0.
+- [x] 7.2 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate stop-one-loop-and-hand-its-change-back --strict`. Verify each exits 0.
   {no-behavior: gate runs; no logic}
+  Verify: on land/1118c at 4a271b0e3 `mix precommit` exit 0 (green, tree e1df8da60157), `mix gatehouse.openspec.ids` 0 collisions, `mix gatehouse.openspec.check` clean, `openspec validate stop-one-loop-and-hand-its-change-back --strict` valid.
