@@ -9,8 +9,10 @@ defmodule LagrangeGen.TestHygiene do
   A row's `match` is `{:call, mfas}`, `{:call, mfas, unless_arg: text}` or
   `{:call, mfas, with_arg: {key, value}}` (an AST call, so prose does not
   count; `with_arg` keeps calls given that keyword argument), `{:regex, sources}` or
-  `{:regex, sources, except: source}`, or `{:host, []}` (a URL whose host is
-  public, outside a module, `describe` or test tagged `:integration_reference`).
+  `{:regex, sources, except: source}`, `{:host, []}` (a URL whose host is
+  public, outside a module, `describe` or test tagged `:integration_reference`),
+  or `{:sync, []}` (a `use` of a case other than `ExUnit.Case` passing
+  `async: false` and no `reason:`, `testing/FR-1098`).
   `trees` is `:tests` or `{:clock, globs}`, each glob relative to a project.
   """
   @moduledoc tier: :public
@@ -26,7 +28,8 @@ defmodule LagrangeGen.TestHygiene do
       match: {:regex, [~S/(?:\bProcess\.sleep|:timer\.sleep)\b/]},
       trees: :tests,
       instead: "LagrangeTestKit.Events.assert_event/2",
-      hint: "on the event the wait is for, or assert_receive",
+      hint:
+        "on the event the wait is for, or assert_receive; for a state with no event, LagrangeTestKit.Within.until/2",
       anchor: "wait-on-events",
       since: "make-the-framework-tests-open-source-ready"
     },
@@ -144,6 +147,15 @@ defmodule LagrangeGen.TestHygiene do
         "listed in the link and tmp_dir seams; a link left in a `tmp_dir` loops every walk that follows it",
       anchor: "lifecycle-in-the-test",
       since: "bound-the-gate-and-test-load"
+    },
+    %{
+      name: :sync_no_reason,
+      match: {:sync, []},
+      trees: :tests,
+      instead: ~s(`async: false, reason: "..."`),
+      hint: "naming what the module shares, or no `async:` so the module runs async",
+      anchor: "owner-per-test",
+      since: "make-tests-fast-by-construction"
     }
   ]
 
@@ -183,7 +195,7 @@ defmodule LagrangeGen.TestHygiene do
   @spec findings(String.t(), [atom()]) :: [finding()]
   def findings(source, names \\ test_rows()) do
     rows = Enum.filter(@rules, &(&1.name in names))
-    ast = if Enum.any?(rows, &match?({:call, _, _}, normal(&1.match))), do: quoted(source)
+    ast = if Enum.any?(rows, &(elem(normal(&1.match), 0) in [:call, :sync])), do: quoted(source)
 
     rows
     |> Enum.flat_map(fn row ->
@@ -271,6 +283,24 @@ defmodule LagrangeGen.TestHygiene do
           if call?(mfas, module(module), fun) and not excepted?(opts, args),
             do: {node, [meta[:line] || 1 | acc]},
             else: {node, acc}
+
+        node, acc ->
+          {node, acc}
+      end)
+
+    Enum.reverse(found)
+  end
+
+  defp lines({:sync, _opts}, _source, nil), do: []
+
+  defp lines({:sync, _opts}, _source, ast) do
+    {_ast, found} =
+      Macro.prewalk(ast, [], fn
+        {:use, meta, [case, opts]} = node, acc when is_list(opts) ->
+          if module(case) != ExUnit.Case and Keyword.keyword?(opts) and
+               Keyword.get(opts, :async) == false and not Keyword.has_key?(opts, :reason),
+             do: {node, [meta[:line] || 1 | acc]},
+             else: {node, acc}
 
         node, acc ->
           {node, acc}

@@ -3,6 +3,8 @@ fun LagrangeTestKit.Config.on_exit/1
 fun LagrangeTestKit.Config.with_config/2
 fun LagrangeTestKit.Config.without_config/2
 fun LagrangeTestKit.ConnCase.as_owner/2
+fun LagrangeTestKit.Converged.check/3
+fun LagrangeTestKit.Converged.open/2
 fun LagrangeTestKit.DataCase.errors_on/1
 fun LagrangeTestKit.DataCase.refute_tenant_schemas!/1
 fun LagrangeTestKit.DataCase.setup_sandbox/2
@@ -36,6 +38,7 @@ fun LagrangeTestKit.Database.url_for/2
 fun LagrangeTestKit.Database.url_for/3
 fun LagrangeTestKit.Env.with_env/1
 fun LagrangeTestKit.Events.listen/1
+fun LagrangeTestKit.Fixtures.once/2
 fun LagrangeTestKit.Lanes.gate/1
 fun LagrangeTestKit.Lanes.gate/2
 fun LagrangeTestKit.Lanes.inputs/2
@@ -81,6 +84,8 @@ fun LagrangeTestKit.Tiers.all/0
 fun LagrangeTestKit.Tiers.all/1
 fun LagrangeTestKit.Tiers.file/1
 fun LagrangeTestKit.Tiers.project_file/1
+fun LagrangeTestKit.Within.until/1
+fun LagrangeTestKit.Within.until/2
 fun LagrangeTestKit.migration_paths/0
 fun LagrangeTestKit.on?/1
 fun LagrangeTestKit.start/0
@@ -90,10 +95,12 @@ fun LagrangeTestKit.surface/0
 module LagrangeTestKit
 module LagrangeTestKit.Config
 module LagrangeTestKit.ConnCase
+module LagrangeTestKit.Converged
 module LagrangeTestKit.DataCase
 module LagrangeTestKit.Database
 module LagrangeTestKit.Env
 module LagrangeTestKit.Events
+module LagrangeTestKit.Fixtures
 module LagrangeTestKit.Lanes
 module LagrangeTestKit.Owner
 module LagrangeTestKit.Queries
@@ -104,3 +111,4 @@ module LagrangeTestKit.SourceRules.PlatformReads
 module LagrangeTestKit.SourceRules.SmokeFiles
 module LagrangeTestKit.TenantIsolation
 module LagrangeTestKit.Tiers
+module LagrangeTestKit.Within

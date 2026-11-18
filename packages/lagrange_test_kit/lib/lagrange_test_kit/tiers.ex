@@ -39,34 +39,39 @@ defmodule LagrangeTestKit.Tiers do
   @doc "The product tier file of the project at `root`, absolute, whether or not it exists."
   @spec file(Path.t()) :: Path.t()
   def file(root),
-    do: Path.expand(configured(Path.join(root, ".gatehouse.exs")) || @default_file, root)
+    do: Path.expand(tests(Path.join(root, ".gatehouse.exs"))[:tiers] || @default_file, root)
 
-  defp configured(config) do
+  @doc false
+  @spec serial_tags(Path.t() | nil) :: [atom()]
+  def serial_tags(root \\ nil),
+    do: tests(Path.join(root || root(), ".gatehouse.exs"))[:serial_tags] || []
+
+  defp tests(config) do
     case File.stat(config, time: :posix) do
       {:ok, %{mtime: mtime}} ->
         key = {__MODULE__, config}
 
         case :persistent_term.get(key, nil) do
-          {^mtime, tiers} ->
-            tiers
+          {^mtime, tests} ->
+            tests
 
           _stale ->
-            tiers = tiers_setting(config)
-            :persistent_term.put(key, {mtime, tiers})
-            tiers
+            tests = tests_section(config)
+            :persistent_term.put(key, {mtime, tests})
+            tests
         end
 
       {:error, _} ->
-        nil
+        []
     end
   end
 
-  defp tiers_setting(config) do
+  defp tests_section(config) do
     with {settings, _binding} when is_list(settings) <- Code.eval_file(config),
          tests when is_list(tests) <- settings[:tests] do
-      tests[:tiers]
+      tests
     else
-      _ -> nil
+      _ -> []
     end
   end
 
