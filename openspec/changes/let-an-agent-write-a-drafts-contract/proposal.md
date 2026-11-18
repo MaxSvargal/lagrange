@@ -5,7 +5,10 @@ The owner decided on 2026-11-18 that an agent may write a change's
 approved. Today every guard refuses the file whatever the change's
 status: `contract-guard.sh` refuses any write to
 `changes/*/contract.yaml`, and the `readonly` step and the plugin's Bash
-guard refuse it whenever a product's `readonly:` names it. A product
+guard refuse it whenever a product's `readonly:` names it (the step's
+per-path check, `packages/gatehouse/lib/gatehouse/readonly.ex:52-56`, and
+the Bash guard's, `packages/gatehouse_openspec/lib/gatehouse/open_spec/protected_paths.ex:267-277`,
+before this change read no status). A product
 without `openspec: [proposed_contract:]`, as RESHER is, has no other
 place for a draft's contract, so the agent that drafts a change cannot
 write the oracle a person then approves, and a person copies it by hand.
@@ -54,7 +57,9 @@ None.
 - `gatehouse_openspec`: `priv/claude_plugin/scripts/contract-guard.sh`,
   `Gatehouse.OpenSpec.ProtectedPaths` (the Bash guard asks the same
   predicate), `priv/claude_plugin/skills/lagrange-lane-protocol/SKILL.md`,
-  `priv/claude_plugin/skills/lagrange-reviewer/references/checks.md`.
+  `priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md`,
+  `priv/claude_plugin/skills/lagrange-reviewer/SKILL.md` and its
+  `references/checks.md`.
 - `docs/agents/conventions.md`, `docs/agents/issue-tracker.md`,
   `docs/agents/skills.md`.
 
