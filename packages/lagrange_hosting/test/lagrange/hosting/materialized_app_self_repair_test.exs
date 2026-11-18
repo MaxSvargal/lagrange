@@ -254,7 +254,8 @@ defmodule Lagrange.Hosting.MaterializedAppSelfRepairTest do
 
   defp run(ctx, script) do
     System.cmd("sh", ["-c", "exec 2>>#{ctx.tmp_dir}/stderr\n" <> script],
-      env: [{"PATH", ctx.bin <> ":" <> System.get_env("PATH")}]
+      # A gate exports `MIX_ENV`; the scripts must be judged on what they set.
+      env: [{"PATH", ctx.bin <> ":" <> System.get_env("PATH")}, {"MIX_ENV", nil}]
     )
   end
 
