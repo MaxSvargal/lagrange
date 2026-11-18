@@ -1,6 +1,6 @@
 ## Why
 
-A release host keeps one rollback target, `deployed/previous`. On 2026-11-18 an Axonn deploy cut over and then failed a later check, and `mix host.deploy` told the operator not to deploy again, because a second deploy would move `previous` off the release a rollback needs. One mistake used up the only way back. The owner asked for the host to keep the release before that one too, so it tolerates two mistakes instead of one.
+A release host keeps one rollback target, `deployed/previous` (`packages/lagrange_host/priv/bin/release.sh:60`). On 2026-11-18 an Axonn deploy cut over and then failed a later check, and `mix host.deploy` told the operator not to deploy again, because a second deploy would move `previous` off the release a rollback needs. One mistake used up the only way back. The owner asked for the host to keep the release before that one too, so it tolerates two mistakes instead of one.
 
 ## What Changes
 
