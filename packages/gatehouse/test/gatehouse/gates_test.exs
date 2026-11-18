@@ -63,6 +63,53 @@ defmodule Gatehouse.GatesTest do
     assert error.message =~ "1 failed, 2 skipped"
   end
 
+  # The built-in `compile` and `format` steps, with their tiers as
+  # `Gatehouse.Steps` declares them; `format` checks a fixture tree holding an unformatted file; `gettext` stands in
+  # for an extraction the fixture breaks and reports that it started.
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  @tag subject: "Gatehouse.Gates/verification-fr-044-s3-cheap"
+  test "verification/FR-044/S3 a cheap red skips the other tiers", %{tmp_dir: dir} do
+    Gatehouse.Config.put_scoped(:env, %{"GATEHOUSE_TIERS" => nil})
+    File.write!(Path.join(dir, ".formatter.exs"), ~s([inputs: ["lib/**/*.ex"]]\n))
+    File.mkdir_p!(Path.join(dir, "lib"))
+    File.write!(Path.join(dir, "lib/a.ex"), "defmodule A do\ndef f(  x ),do: x\nend\n")
+    parent = self()
+
+    format = %{
+      Gatehouse.Steps.step(:format)
+      | run: fn _ ->
+          case System.cmd("mix", ["format", "--check-formatted"],
+                 cd: dir,
+                 stderr_to_stdout: true
+               ) do
+            {_, 0} -> :ok
+            {out, _} -> Mix.raise("lib/a.ex is not formatted\n" <> out)
+          end
+        end
+    }
+
+    gettext = %{
+      gettext()
+      | run: fn _ ->
+          send(parent, :gettext_started)
+          Mix.raise("default.pot is out of date")
+        end
+    }
+
+    compile = %{Gatehouse.Steps.step(:compile) | run: fn _ -> :ok end}
+    results = Gates.run([compile, format, gettext])
+
+    assert Enum.map(results, &{&1.step.name, &1.status, &1.blocked_by}) == [
+             {"compile", :ok, []},
+             {"format", :failed, []},
+             {"gettext", :blocked, ["format"]}
+           ]
+
+    refute_received :gettext_started
+    error = assert_raise Mix.Error, fn -> Gates.report("precommit", results) end
+    assert error.message =~ "1 failed, 1 skipped: format"
+  end
+
   @tag subject: "Gatehouse.Gates/step-whose-prerequisite-was-skipped"
   test "a step whose prerequisite was skipped is skipped too" do
     results =

@@ -113,6 +113,49 @@ Run 252 (2026-11-13, `key-the-account-rules-products-rely-on` 1.1, 5729 s):
 3650.2. Run 3876: eight steps only, 82 to 93 s each, wall 149 s. Run 3149:
 the same eight, 1.1 to 8.6 s, wall 17 s.
 
+Idle reference of D2 (task 1.1), MEASURED 2026-11-19 on a workstation
+(the owner's Mac, 14 cores; the loop host stayed above its core count):
+three runs of `mix gatehouse.run precommit --all --json` in a scratch
+checkout of `land/1118e` at `84b099004`, started at 1-minute loads of
+10.4, 12.3 and 9.1, read from the summary table. Run 1 was the first on
+the checkout; runs 2 and 3 found its builds warm. Seconds per run and
+the median:
+
+| Step | Run 1 | Run 2 | Run 3 | Median | Cheap |
+| --- | --- | --- | --- | --- | --- |
+| `compile` | 3.2 | 0.0 | 0.0 | 0.0 | yes |
+| `format` | 0.8 | 1.4 | 1.4 | 1.4 | yes |
+| `deps.unlock` | 5.7 | 4.8 | 3.6 | 4.8 | yes |
+| `readonly` | 7.5 | 7.3 | 6.3 | 7.3 | yes |
+| `shebang_mode` | 5.3 | 4.1 | 2.8 | 4.1 | yes |
+| `complexity` | 11.0 | 6.7 | 5.8 | 6.7 | yes |
+| `doc_links` | 7.3 | 7.4 | 7.1 | 7.3 | yes |
+| `text` | 50.0 | 47.0 | 47.0 | 47.0 | no |
+| `tree_guards` | 15.0 | 14.1 | 14.7 | 14.7 | yes |
+| `boundary.packages` | 439.8 | 127.8 | 150.9 | 150.9 | no |
+| `source_rules` | 121.8 | 101.0 | 103.2 | 103.2 | no |
+| `alias_check` | 0.0 | 0.0 | 0.0 | 0.0 | yes |
+| `check_comments` | 1.4 | 0.9 | 0.8 | 0.9 | yes |
+| `migrations.check` | 4.3 | 3.5 | 2.0 | 3.5 | yes |
+| `signal_listeners` | 0.2 | 6.6 | 4.3 | 4.3 | yes |
+| `replay_keys` | 8.2 | 7.9 | 7.9 | 7.9 | yes |
+| `image_packages` | 8.1 | 8.1 | 8.4 | 8.1 | yes |
+| `ash_codegen` | 11.5 | 6.7 | 19.8 | 11.5 | yes |
+| `loop.rehearsal` | 15.6 | 14.5 | 15.0 | 15.0 | yes |
+| `ceilings` | 17.8 | 16.2 | 16.6 | 16.6 | no |
+| `prompt_names` | 18.4 | 20.3 | 21.1 | 20.3 | no |
+| `dead_paths` | 1.6 | 22.3 | 23.0 | 22.3 | no |
+
+Every other step's median was over 24 s. The steps at or under 15 s are
+`compile`, `format`, `deps.unlock`, `readonly`, `shebang_mode`,
+`complexity`, `doc_links`, `tree_guards`, `alias_check`, `check_comments`,
+`migrations.check`, `signal_listeners`, `replay_keys`, `image_packages`,
+`ash_codegen` and `loop.rehearsal`. Of D2's candidates only `text` (47.0
+s) is out; of the three that join only if measured, `tree_guards` joins
+and `boundary.packages` and `source_rules` do not. `registries` failed
+run 1 on its memory hold, at 159 MB against a 22 MB baseline, and peaked
+at 21 MB in runs 2 and 3 on the same tree.
+
 ## Decisions
 
 ### D1. Tiers are a `needs` edge, not a second scheduler

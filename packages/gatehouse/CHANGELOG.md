@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The built-in steps `compile`, `deps.unlock`, `format`, `readonly`, `shebang_mode`, `complexity`, `doc_links` and `alias_check` are in the cheap tier (`tier: :cheap`, `testing/FR-1292`): each had a median of at most 15 s over three idle `--all` runs, so a product preset that names them runs them before its other steps; `GATEHOUSE_TIERS=off` runs every step as before.
+
 - One gate run's steps share one `Gatehouse.SourceCache` memo, joined in each step's process, so a file the steps read is read once per run; `Gatehouse.SourceCache.read/1` reads through it, and `Gatehouse.Text` and `Gatehouse.PromptNames` read with it (`testing/FR-1293`).
 
 - `Gatehouse.Step` takes `tier: :cheap`: within one gate run every other step needs every cheap step, so a cheap red skips the rest, naming the cheap steps that failed, while each cheap step still reports. `GATEHOUSE_TIERS=off` adds no `needs` (`testing/FR-1292`).
