@@ -67,6 +67,7 @@ fun Lagrange.Hosting.Beam.Placements.place/2
 fun Lagrange.Hosting.Beam.Placements.placed?/1
 fun Lagrange.Hosting.Beam.Placements.recheck_in/1
 fun Lagrange.Hosting.Beam.Placements.recount/0
+fun Lagrange.Hosting.Beam.Placements.refit/4
 fun Lagrange.Hosting.Beam.Placements.register_local/0
 fun Lagrange.Hosting.Beam.Placements.release/3
 fun Lagrange.Hosting.Beam.Placements.release_dead/0
