@@ -56,6 +56,16 @@ defmodule Lagrange.Observability.AlertResolutionTest do
     assert Exception.message(error) =~ "resolves"
   end
 
+  @tag scenario: "observability/FR-013/S1"
+  test "an empty prefix reads every firing alert" do
+    alert = fire("platform.any", :condition)
+
+    assert alert.id in Enum.map(
+             Lagrange.Observability.firing_alerts!("", authorize?: false),
+             & &1.id
+           )
+  end
+
   defp fire(rule, resolves) do
     Lagrange.Observability.fire_alert!(
       %{
