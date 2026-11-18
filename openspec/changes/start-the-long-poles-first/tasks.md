@@ -1,0 +1,16 @@
+## 1. The setting
+
+- [ ] 1.1 Write a `long_pole:` case first in `packages/gatehouse/test/gatehouse/tests/settings_test.exs` (unset reads 0.5, `0` reads 0.0, a negative or non-number is refused with the key named); red with no key. Then add `long_pole:` to `Gatehouse.Tests.Settings` beside `merge_floor:` (design D4). Verify `mix test test/gatehouse/tests/settings_test.exs` in packages/gatehouse. Oracle: a default of 0 passes the `0` case and fails the unset case. {tokens: 15000}
+
+## 2. The order (`testing/FR-1360`)
+
+- [ ] 2.1 After 1.1, write `testing/FR-1360/S1` to `S4` first in `packages/gatehouse/test/gatehouse/tests/long_pole_order_test.exs` (`async: true`) with the fake table and recorded-durations project of `step_queue_test.exs`; S1 and S4 are red on the base, where rank orders first. Then put the pole key in front of the sort in `Gatehouse.Tests.Lanes.affected_lanes/4` (design D1, D2). Verify S1 to S4, `step_queue_test.exs`, `risk_order_test.exs`, `small_item_merge_test.exs` and `item_floor_test.exs`. Oracle: a share read against the predicted total instead of the predicted wall moves nothing in S1; ignoring rank 0 fails S2. {tokens: 40000}
+- [ ] 2.2 After 2.1, write `testing/FR-1360/S5` first in the same file, capturing the start line through `Mix.Shell.Process`; red while the line names no pole. Then add the `long poles:` part to the start line and honour `long_pole: 0`. Verify S5 and the tests of 2.1. Oracle: a line printed from the items before the sort names an item that was not moved. {tokens: 20000}
+
+## 3. Measure
+
+- [ ] 3.1 {no-behavior: measurement} After 2.2 reaches the dev1 seat, read two full `affected` steps before (`prepush-7ae68a9f`, `prepush-939c62e1`) and two after: the start offset of the three longest items from the progress ticks, the step's wall time and the most items at once. Record them with `MEASURED <date>` in `docs/agents/measurements.md`. Verify the rows are there and compare with proposal.md, Metric. {tokens: 15000}
+
+## 4. Gates
+
+- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate start-the-long-poles-first --strict`. Verify each exits 0. {tokens: 10000}
