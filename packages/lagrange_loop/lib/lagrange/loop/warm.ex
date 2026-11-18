@@ -452,6 +452,10 @@ defmodule Lagrange.Loop.Warm do
     end
   end
 
+  # A taker creates the lock file, then writes its pid: a lock read with no
+  # pid yet is held, unless it is older than this and so abandoned.
+  @unwritten_s 30
+
   @doc false
   @spec take_lock(Path.t()) :: :ok | :busy
   def take_lock(path, retry? \\ true) do
@@ -463,7 +467,7 @@ defmodule Lagrange.Loop.Warm do
 
       {:error, :eexist} when retry? ->
         with {:ok, pid} <- File.read(path),
-             false <- alive?(pid),
+             false <- held?(path, pid),
              :ok <- File.rename(path, "#{path}.stale-#{System.unique_integer([:positive])}") do
           take_lock(path, false)
         else
@@ -472,6 +476,17 @@ defmodule Lagrange.Loop.Warm do
 
       _ ->
         :busy
+    end
+  end
+
+  defp held?(path, pid) do
+    if String.trim(pid) == "", do: not abandoned?(path), else: alive?(pid)
+  end
+
+  defp abandoned?(path) do
+    case File.stat(path, time: :posix) do
+      {:ok, %File.Stat{mtime: at}} -> System.os_time(:second) - at > @unwritten_s
+      {:error, _} -> false
     end
   end
 
