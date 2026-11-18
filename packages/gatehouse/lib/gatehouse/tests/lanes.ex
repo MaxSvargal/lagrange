@@ -12,6 +12,7 @@ defmodule Gatehouse.Tests.Lanes do
 
   alias Gatehouse.Tests.Affected
   alias Gatehouse.Tests.ItemMerge
+  alias Gatehouse.Tests.LaneTotals
   alias Gatehouse.Tests.Prediction
   alias Gatehouse.Tests.Risk
   alias Gatehouse.Tests.Settings
@@ -171,14 +172,16 @@ defmodule Gatehouse.Tests.Lanes do
   `mix gatehouse.affected`: the selected tests in the table's lanes; `--gate`
   adds the table's gate lanes to the same pool; with `--dry-run` it prints
   them and runs none. The lanes start likely failures first
-  (`Gatehouse.Tests.Risk.order/2`).
+  (`Gatehouse.Tests.Risk.order/2`). `--gate-name NAME` names the gate whose
+  test step this is, the `gate:` option of `run/3` (`testing/FR-1291`).
   """
   def affected(args, opts \\ []) do
+    {gate_name, args} = gate_name(args)
     root = Keyword.get(opts, :root, Gatehouse.Config.root())
     table = Keyword.get_lazy(opts, :table, fn -> table(root) end)
     gate = if "--gate" in args, do: call(table, :gate_lanes, [args -- ["--gate"]], []), else: []
     dry_run? = "--dry-run" in args
-    opts = Keyword.merge([root: root, table: table], opts)
+    opts = Keyword.merge([root: root, table: table, gate: gate_name], opts)
 
     case {Affected.select(root, args -- ["--gate"]), gate} do
       {:none, []} ->
@@ -195,6 +198,13 @@ defmodule Gatehouse.Tests.Lanes do
         Mix.Task.run("compile")
         plain = recorded(affected_lanes(table, root, selection), selection)
         run(Risk.order(plain, gate), selection, opts)
+    end
+  end
+
+  defp gate_name(args) do
+    case Enum.split_while(args, &(&1 != "--gate-name")) do
+      {before, ["--gate-name", name | rest]} -> {name, before ++ rest}
+      _ -> {nil, args}
     end
   end
 
@@ -246,6 +256,8 @@ defmodule Gatehouse.Tests.Lanes do
   `alone_reruns:` how many times a failed test reruns alone, else `GATEHOUSE_ALONE_RERUNS` or 3.
   `slots:` a slot pool of `slot_pool/1` to take every lane's slot from in place of the
   node's registered one, so a caller with a pool of its own shares none (`testing/FR-1333`).
+  `gate:` the gate whose test step this is: in `"prepush"` each lane prints its
+  totals as it ends and the step ten serial rows (`testing/FR-1291`).
   `:ok`, or `{:warned, detail}` when a red lane's failed tests each passed
   every rerun alone (`testing/FR-1006`); a failure raises.
   """
@@ -585,9 +597,10 @@ defmodule Gatehouse.Tests.Lanes do
               give_partition(partitions, app_dir, partition)
               send(slots, {:give, self()})
               send(peaks, {:peak, name, peak, watched})
+              ms = System.monotonic_time(:millisecond) - began
+              LaneTotals.print(opts[:gate], name, app_dir, lane_args, log, ms, root)
 
               if status == 0 do
-                ms = System.monotonic_time(:millisecond) - began
                 record_lane(root, lane_key, ms)
                 send(peaks, {:lane_ms, name, ms})
                 send(peaks, {:lane_start, %{name: name, dir: app_dir, wall_ms: ms, log: log}})
@@ -656,7 +669,8 @@ defmodule Gatehouse.Tests.Lanes do
           selection.tests,
           root,
           Store.default(root),
-          max_cases(table)
+          max_cases(table),
+          opts[:gate]
         )
 
     held_back = for {name, _log, _task} <- runs, statuses[name] == :not_started, do: name

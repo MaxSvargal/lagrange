@@ -8,6 +8,7 @@ defmodule Mix.Tasks.Gatehouse.Affected do
       mix gatehouse.affected --since REF   # every test whose closure changed since REF
       mix gatehouse.affected --since-base  # the same since the base's fork
       mix gatehouse.affected --gate        # adds the table's gate lanes to the pool
+      mix gatehouse.affected --gate-name prepush  # lane totals and ten serial rows
       mix gatehouse.affected --explain     # prints why each test was selected
       mix gatehouse.affected --dry-run     # prints the selection and runs nothing
       mix gatehouse.affected --prune       # drops recorded passes older than 30 days

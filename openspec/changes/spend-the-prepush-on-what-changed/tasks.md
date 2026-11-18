@@ -38,7 +38,12 @@ Tasks 2.0 and 2.4 moved here from `slim-the-docker-tier` (tasks 12.1 and 11.1) a
 
 ## 3. Test totals in the log
 
-- [ ] 3.1 Write `testing/FR-1291/S1` to `S3` first in `packages/gatehouse/test/gatehouse/tests/lane_totals_test.exs` over a recorded lane and a durations store; red while no totals line is printed. Then print the totals line in `Gatehouse.Tests.Lanes` and add `SerialReport.step_rows/1` by design D4. Verify S1 to S3 and the existing `serial_report_test.exs`. Fault-injection plan: count tests per module instead of per lane; S1 fails on 3. Second: print ten rows in every gate; S3 fails. Oracle: a line without the sync count passes S2 and fails S1. {tokens: 25000}
+- [x] 3.1 Write `testing/FR-1291/S1` to `S3` first in `packages/gatehouse/test/gatehouse/tests/lane_totals_test.exs` over a recorded lane and a durations store; red while no totals line is printed. Then print the totals line in `Gatehouse.Tests.Lanes` and add `SerialReport.step_rows/1` by design D4. Verify S1 to S3 and the existing `serial_report_test.exs`. Fault-injection plan: count tests per module instead of per lane; S1 fails on 3. Second: print ten rows in every gate; S3 fails. Oracle: a line without the sync count passes S2 and fails S1. {tokens: 25000}
+  Verify: `cd packages/gatehouse && mix test test/gatehouse/tests/lane_totals_test.exs test/gatehouse/tests/serial_report_test.exs` (8 passed); `lanes_test.exs`, `affected_test.exs`, `lanes_slots_option_test.exs`, `small_item_merge_test.exs` 40 passed. The gate reaches `Lanes` as `--gate-name prepush` (design D4, implementation note).
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/lane_totals.ex -- `T` counts the lane's modules instead of its result line's tests
+  Caught-by: packages/gatehouse/test/gatehouse/tests/lane_totals_test.exs -- testing/FR-1291/S1 (2 of 4 red, the first on 3)
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/serial_report.ex -- `step_rows/1` gives ten in every gate
+  Caught-by: packages/gatehouse/test/gatehouse/tests/lane_totals_test.exs -- testing/FR-1291/S3 (1 of 4 red)
 
 ## 4. Docs
 

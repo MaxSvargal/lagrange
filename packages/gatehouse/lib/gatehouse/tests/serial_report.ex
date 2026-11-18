@@ -12,6 +12,7 @@ defmodule Gatehouse.Tests.SerialReport do
   alias Gatehouse.Tests.{Affected, Store}
 
   @step_rows 5
+  @prepush_rows 10
 
   @type row :: %{
           file: String.t(),
@@ -92,11 +93,12 @@ defmodule Gatehouse.Tests.SerialReport do
   end
 
   @doc """
-  Prints, at the end of a test step, the rows that bounded it most for the
-  `files` it ran, and records `cases` for the report. `:ok` always.
+  Prints, at the end of a test step of `gate`, the `step_rows/1` rows that
+  bounded it most for the `files` it ran, and records `cases` for the report.
+  `:ok` always.
   """
-  @spec print_step([String.t()], Path.t(), Path.t(), pos_integer()) :: :ok
-  def print_step(files, root, store, cases) do
+  @spec print_step([String.t()], Path.t(), Path.t(), pos_integer(), String.t() | nil) :: :ok
+  def print_step(files, root, store, cases, gate \\ nil) do
     Store.record_duration(store, "max-cases", :max_cases, cases)
 
     case rows(store, root, cases, files) do
@@ -105,11 +107,19 @@ defmodule Gatehouse.Tests.SerialReport do
 
       rows ->
         Mix.shell().info("serial work that bounded the step:")
-        rows |> Enum.take(@step_rows) |> Enum.each(&Mix.shell().info("  " <> line(&1)))
+
+        rows
+        |> Enum.take(step_rows(gate))
+        |> Enum.each(&Mix.shell().info("  " <> line(&1)))
     end
 
     :ok
   end
+
+  @doc "How many rows a test step of `gate` prints: ten in a prepush, five otherwise (`testing/FR-1291`)."
+  @spec step_rows(String.t() | nil) :: pos_integer()
+  def step_rows("prepush"), do: @prepush_rows
+  def step_rows(_gate), do: @step_rows
 
   @doc "The `--max-cases` the last step recorded, else `default`."
   @spec recorded_cases(Path.t(), pos_integer()) :: pos_integer()

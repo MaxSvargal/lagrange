@@ -70,6 +70,17 @@ count from the formatter's events. It prints the totals line when a lane
 ends. `SerialReport.step_rows/1` takes the gate: ten for `prepush`, five
 otherwise.
 
+Implementation note (2026-11-19, task 3.1): `Lanes` had no gate identity, so
+the prepush's `affected` step passes `--gate-name prepush` to `mix
+test.affected`; `Lanes.affected/2` turns it into the `gate:` option of
+`Lanes.run/3`, which reaches `Gatehouse.Tests.LaneTotals.print/7` and
+`SerialReport.print_step/5`. Without the flag (precommit, a person's run) the
+step prints no totals and five rows. The formatter's events stay in the lane's
+VM, so the totals read the lane's ExUnit result line for the test count and
+the lane's test files for the modules: the files its arguments name, else
+every `test/**/*_test.exs` of its directory, async when the file says
+`async: true`.
+
 ### D5. Split by requirement, not by size
 
 Each split module takes whole `describe` blocks of one requirement group,

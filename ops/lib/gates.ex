@@ -195,7 +195,10 @@ defmodule Ops.Gates do
               "affected",
               "unpassed tests, graders and due tiers (`testing/FR-003`); waits only for the steps that write the builds it reads (`testing/FR-1115`)",
               command: "test.affected",
-              run: fn argv -> Mix.Task.rerun("test.affected", ["--gate" | argv]) end,
+              # testing/FR-1291: the lanes print their totals and ten serial rows.
+              run: fn argv ->
+                Mix.Task.rerun("test.affected", ["--gate", "--gate-name", "prepush" | argv])
+              end,
               guards: :isolation,
               suites: true,
               fix: lane_fix
