@@ -18,6 +18,9 @@
 ## 3. The check
 
 - [x] 3.1 Write `gates/FR-032/S1` to `S5` first, then add the `step_inputs:` rule to `Gatehouse.Table`, `ops/baselines/step_inputs.tsv` with owner and end date per row, and the `.gatehouse.exs` section; verify the scenarios and `mix gates.check`.
+  Verify: `cd packages/gatehouse && mix test test/gatehouse/table_step_inputs_test.exs` (6 passed); `mix gates.check` exit 0 (2026-11-18, lane/speed-step-keys)
+  Fault-injection: packages/gatehouse/lib/gatehouse/table.ex -- the stale-row rule left out of `undeclared/2`
+  Caught-by: packages/gatehouse/test/gatehouse/table_step_inputs_test.exs -- gates/FR-032/S3 (1 of 6 red)
 
 ## 4. The two flakes
 
