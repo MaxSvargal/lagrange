@@ -3,7 +3,7 @@
 # testing/FR-1289 - packages compile alone and the starter skip on their hash;
 # testing/FR-1290 - gettext extracts only a package whose hash has no pass.
 defmodule Ops.Gates.StaticSkipTest do
-  # `mix prepush --all` is a VM-wide setting (`GATEHOUSE_ALL`).
+  # `mix prepush --all` is a node-wide override of `GATEHOUSE_ALL`.
   use ExUnit.Case, async: false
 
   alias Ops.Gates.Runs
@@ -38,6 +38,9 @@ defmodule Ops.Gates.StaticSkipTest do
     File.mkdir_p!(Path.dirname(Path.join(root, path)))
     File.write!(Path.join(root, path), text)
   end
+
+  # `mix prepush --all` for the calling test, through the `:env` override.
+  defp prepush_all(fun), do: Gatehouse.Config.with_override(:env, %{"GATEHOUSE_ALL" => "1"}, fun)
 
   defp boundary(root) do
     test = self()
@@ -243,13 +246,10 @@ defmodule Ops.Gates.StaticSkipTest do
   test "--all compiles every package and runs the starter", %{tmp_dir: root} do
     kernel(root)
     assert {:ok, [_, _, _, "starter"]} = alone(root)
-    Gatehouse.ProjectKey.run_all()
 
-    try do
+    prepush_all(fn ->
       assert {:ok, ["packages/k", "packages/r", "packages/s", "starter"]} = alone(root)
-    after
-      System.delete_env("GATEHOUSE_ALL")
-    end
+    end)
   end
 
   defp gettext(root) do
@@ -289,14 +289,10 @@ defmodule Ops.Gates.StaticSkipTest do
     assert gettext(root) == ["packages/a", "packages/b"]
     assert gettext(root) == []
 
-    Gatehouse.ProjectKey.run_all()
-
-    try do
+    prepush_all(fn ->
       assert gettext(root) == ["packages/a", "packages/b"]
       assert openspec_check(root) == ["keyed", "whole"]
-    after
-      System.delete_env("GATEHOUSE_ALL")
-    end
+    end)
   end
 
   # Two process checks: `keyed` reads `openspec/**`, `whole` declares no paths.
@@ -344,13 +340,9 @@ defmodule Ops.Gates.StaticSkipTest do
     write(root, "packages/a/test/a_test.exs", "# a test\n")
     assert boundary(root) == ["packages/b"]
 
-    Gatehouse.ProjectKey.run_all()
-
-    try do
+    prepush_all(fn ->
       assert boundary(root) == ["packages/a", "packages/b"]
       assert {:ok, ["packages/a", "packages/b"]} = sobelow(root)
-    after
-      System.delete_env("GATEHOUSE_ALL")
-    end
+    end)
   end
 end

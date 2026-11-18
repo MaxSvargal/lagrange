@@ -35,9 +35,13 @@ defmodule Gatehouse.ProjectKey do
   @typedoc "`deps:` `:runtime` or `:none`, `globs:`, `salt:` (strings), `tree:` (default the working tree)."
   @type opts :: keyword()
 
-  @doc "Whether this run ignores every recorded project pass (`mix prepush --all`)."
+  @doc """
+  Whether this run ignores every recorded project pass (`mix prepush --all`):
+  `GATEHOUSE_ALL`, read through the `:env` override of `Gatehouse.Config.env/1`
+  first, so a test sets it without writing the OS environment.
+  """
   @spec all?() :: boolean()
-  def all?, do: System.get_env(@all_env) not in [nil, "", "0"]
+  def all?, do: Gatehouse.Config.env(@all_env) not in [nil, "", "0"]
 
   @doc "Marks this VM's runs as whole, so no project is skipped on its hash."
   @spec run_all() :: :ok

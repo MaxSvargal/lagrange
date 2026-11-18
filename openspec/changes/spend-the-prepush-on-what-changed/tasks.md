@@ -12,6 +12,9 @@ Tasks 2.0 and 2.4 moved here from `slim-the-docker-tier` (tasks 12.1 and 11.1) a
   Caught-by: ops/test/gates/static_skip_test.exs -- testing/FR-1125/S2, S4 and S5 (3 of 6 red)
   Fault-injection: packages/gatehouse/lib/gatehouse/sobelow.ex -- a pass recorded for a project with findings
   Caught-by: ops/test/gates/static_skip_test.exs -- testing/FR-1125/S3 (1 of 6 red)
+  Verify (2026-11-19, os_env hygiene, orchestrator item 13): `ProjectKey.all?/0` reads `GATEHOUSE_ALL` through `Gatehouse.Config.env/1`, so the `--all` tests set it with `Gatehouse.Config.with_override(:env, ...)` and no test writes the OS environment; `cd ops && mix test test/gates/static_passed_earlier_test.exs test/gates/static_skip_test.exs test/openspec_check_verdict_test.exs` 20 passed
+  Fault-injection: packages/gatehouse/lib/gatehouse/project_key.ex -- `all?/0` reads only `System.get_env/1`, past the `:env` override
+  Caught-by: ops/test/gates/static_skip_test.exs -- testing/FR-1125 `--all` oracle, testing/FR-1289/S4 and testing/FR-1290/S3 (3 of 18 red)
 - [x] 2.1 Write `testing/FR-1289/S1` to `S4` first in `ops/test/gates/static_skip_test.exs` beside task 2.0, with fixture packages and a fake compile that writes a marker per package; red while every package compiles. Then key `Runs.packages_compile_alone/0` and the starter run by design D2. Verify S1 to S4 and `testing/FR-1125`'s scenarios. Fault-injection plan: leave the path dependencies out of the hash; S1's dependent package is skipped and S1 fails. Second: record a pass on failure; S3 fails. Oracle: a step that skips every package passes S2 and fails S1. {tokens: 40000}
   Verify: `cd ops && mix test test/gates/static_skip_test.exs` (12 passed, S1 per SCR-002), `test/gates/runs_test.exs` green
   Fault-injection: ops/lib/gates/runs.ex -- `alone_key_opts/0` with `deps: :none`, the path dependencies out of the hash
