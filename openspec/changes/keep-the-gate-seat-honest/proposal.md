@@ -1,3 +1,5 @@
+> Superseded 2026-11-18 by `admit-every-gate-run-through-one-seat`: seat admission and its honesty checks move into the one admission path. Returned to draft; no task was ticked.
+
 ## Why
 
 MEASURED 2026-11-14 on the owner's Mac. The local gate seat is one loopback

@@ -7,8 +7,9 @@ command SHALL take its person from the account the host's wrapper
 passes, and SHALL ignore any person the caller's environment or
 arguments name. A command that decides (`coding-loop/FR-9`) SHALL be
 refused, naming the wrapper, when no person was passed. When the profile
-names no persons file, the person SHALL be the Unix account that runs
-the command, and no command SHALL be refused for who runs it.
+names no persons file, the person SHALL be `LAGRANGE_PERSON` when the
+actor is a person (`verification/FR-1312`), else the Unix account that
+runs the command, and no command SHALL be refused for who runs it.
 
 #### Scenario: the login names the person {#coding-loop/FR-180/S1}
 - **GIVEN** a persons file for tenant `shop` that lists `alice`, and a chat whose MCP entry is `ssh alice@host lagrange-loop shop`
@@ -29,6 +30,11 @@ the command, and no command SHALL be refused for who runs it.
 - **GIVEN** a host profile with no `persons` key, and the Unix account `max`
 - **WHEN** `max` runs `mix lagrange.loop pause L`
 - **THEN** L is paused and `log` names the person `max`
+
+#### Scenario: an agent names a person {#coding-loop/FR-180/S5}
+- **GIVEN** a host profile with no `persons` key, the Unix account `max`, and a main session bound as `orchestrator`
+- **WHEN** the session runs `LAGRANGE_PERSON=alice mix lagrange.loop pause L`
+- **THEN** it is refused naming `LAGRANGE_PERSON` and the actor, and L is not paused
 
 ### Requirement: `coding-loop/FR-181` - every act names its person and its actor
 

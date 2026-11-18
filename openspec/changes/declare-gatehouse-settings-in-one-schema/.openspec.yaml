@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-18
+status: approved
+level: platform
+depends_on: [fold-the-gate-changes-and-enforce-the-stated-rules]
+blast_radius: coupled
+stream: gates
+origin: agent

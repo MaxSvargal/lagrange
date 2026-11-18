@@ -98,7 +98,11 @@ defmodule LagrangeHost.LoopHostCase do
   keeps the result as the template `copy/1` restores.
   """
   def once(module, build) do
-    root = Path.expand(Path.join(["tmp", "loop_host_case", inspect(module)]))
+    root =
+      Path.expand(
+        Path.join(["tmp", "loop_host_case", inspect(module), Gatehouse.Tests.TmpDir.run()])
+      )
+
     work = Path.join(root, "work")
     template = Path.join(root, "template")
     File.rm_rf!(root)

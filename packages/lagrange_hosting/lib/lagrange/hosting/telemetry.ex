@@ -22,6 +22,8 @@ defmodule Lagrange.Hosting.Telemetry do
   | `[:lagrange, :hosting, :default_secret_refused]` | a declared secret's platform default is a live key and is withheld | `Lagrange.Hosting.ApplicationEnv` | the secret's name, never its value |
   | `[:lagrange, :hosting, :data_store, :creating]` | a sandbox's database is about to be created | `Lagrange.Hosting.DataStore` | `name` |
   | `[:lagrange, :hosting, :placement, :renewed]` | a run's holder extends its placement's lease (`sandbox/FR-307`) | `Lagrange.Hosting.Beam.Placements` | `sandbox_id` |
+  | `[:lagrange, :hosting, :start_gate, :queued]` | a sandbox or application start is held back (`sandbox/FR-313`) | `Lagrange.Hosting.StartGate` | `priority`, `kind`, `reason`, `limit` |
+  | `[:lagrange, :hosting, :start_gate, :floor_passed]` | a start queued 5 minutes starts under the memory floor (`sandbox/FR-313`) | `Lagrange.Hosting.StartGate` | `priority`, `kind`, `reason`, `limit` |
   """
   @moduledoc tier: :public
 
@@ -38,7 +40,9 @@ defmodule Lagrange.Hosting.Telemetry do
       [:lagrange, :hosting, :idle_sweep, :swept],
       [:lagrange, :hosting, :default_secret_refused],
       [:lagrange, :hosting, :data_store, :creating],
-      [:lagrange, :hosting, :placement, :renewed]
+      [:lagrange, :hosting, :placement, :renewed],
+      [:lagrange, :hosting, :start_gate, :queued],
+      [:lagrange, :hosting, :start_gate, :floor_passed]
     ] ++ preview_events()
   end
 

@@ -2608,3 +2608,19 @@ unchanged; `--dry-run` SHALL report the replacement and make none.
 - **GIVEN** a product worktree whose `deps` and `_build` are symbolic links to the main checkout's, and a pushed ref C whose packages pin another dependency version than the main checkout's lock
 - **WHEN** `mix lagrange.upgrade C` runs in the worktree
 - **THEN** the worktree's `deps` and `_build` are directories of its own, the main checkout's `deps`, `_build` and `mix.lock` are byte for byte what they were, and the worktree's lock names the new version
+
+### Requirement: `platform/FR-220` - the shipped plugin names no external loop
+
+The files `gatehouse_openspec` ships as its Claude Code plugin and its
+usage rules SHALL name only the loop the platform runs, `mix
+lagrange.loop`, and SHALL ship no adapter for another loop runner.
+
+#### Scenario: no pawl in the shipped plugin {#platform/FR-220/S1}
+- **GIVEN** the files under `gatehouse_openspec`'s `.claude-plugin/`, `priv/claude_plugin/`, `usage-rules.md` and `usage-rules/`, and the root `.claude-plugin/marketplace.json`
+- **WHEN** the plugin test reads them
+- **THEN** no file is under a `pawl/` directory and no line names pawl, case-insensitive
+
+#### Scenario: the usage rules name the platform's loop {#platform/FR-220/S2}
+- **GIVEN** `gatehouse_openspec`'s `usage-rules.md`
+- **WHEN** the plugin test reads it
+- **THEN** it names `mix lagrange.loop` and no file path under `priv/` that does not exist

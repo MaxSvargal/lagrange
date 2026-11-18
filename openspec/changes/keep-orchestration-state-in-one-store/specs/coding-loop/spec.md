@@ -145,3 +145,70 @@ run again on the same file.
 - **GIVEN** a row whose evidence is `abc1234 see-chat lib/a.ex:3`
 - **WHEN** the import runs
 - **THEN** the decision holds the sha and the path with its line, and the output counts one dropped
+
+### Requirement: `coding-loop/FR-546` - a standing permission is a declared rule with an owner and an expiry
+
+`loop: [standing:]` SHALL hold entries each with `id`, `grants` (a list
+of action names), `owner`, `expires` (a date) and `reason`, and config
+validation SHALL refuse an entry that lacks one of them or repeats an
+id. Each entry SHALL be contributed to the rules registry as the rule
+`standing/<id>` with actor `orchestrator`, its owner and its expiry, so
+the registry's listing for that actor shows it. A `decision` ledger
+entry whose evidence cites `standing:<id>` SHALL be refused when no
+entry has that id or the entry expired before the decision's date. The
+watch SHALL open one inbox item per entry on the day it expires, naming
+the entry and its owner.
+
+#### Scenario: an entry without an owner is refused {#coding-loop/FR-546/S1}
+- **GIVEN** `loop: [standing: [%{id: "small-docs", grants: ["approve"], expires: ~D[2026-12-01], reason: "docs only"}]]`
+- **WHEN** the config is validated
+- **THEN** it fails naming `small-docs` and the missing `owner`
+
+#### Scenario: the registry lists the entry {#coding-loop/FR-546/S2}
+- **GIVEN** a valid entry `small-docs` owned by `owner` expiring 2026-12-01
+- **WHEN** the rules registry is listed for actor `orchestrator`
+- **THEN** it holds `standing/small-docs` with owner `owner` and end 2026-12-01
+
+#### Scenario: a decision citing an expired entry is refused {#coding-loop/FR-546/S3}
+- **GIVEN** the entry `small-docs` expired on 2026-12-01
+- **WHEN** a `decision` dated 2026-12-02 with evidence `standing:small-docs` is put, and another citing `standing:nothing`
+- **THEN** both are refused, each naming the cited id and why
+
+#### Scenario: the expiry is raised once {#coding-loop/FR-546/S4}
+- **GIVEN** the entry `small-docs` expiring today
+- **WHEN** the watch ticks three times that day
+- **THEN** exactly one inbox item names `small-docs` and its owner
+
+### Requirement: `coding-loop/FR-547` - orchestrator holds and claims live in the loop store with a tested lift
+
+`mix lagrange.loop pause --change NAME --lifts COND` SHALL place a
+`Lagrange.Loop.Store.Hold` on `change:NAME` with the lift COND, and SHALL
+refuse a COND that is not `landed:<change>`, `handed_back:<change>`,
+`at:<ISO 8601 time>` or `person:<text>`. Each watch tick SHALL lift, with
+`lifted_by: watch`, an active hold whose `landed:` change is archived on
+the base, whose `handed_back:` change has a ledger `lane` entry in state
+`handed_back`, or whose `at:` time has passed. `status` SHALL list each
+active hold with its target, reason, lift condition, who placed it and
+its age. An orchestrator's claim on a change SHALL be the claim of
+`coding-loop/FR-241`, and the shipped orchestrator skill SHALL name these
+commands and no holds file outside the repository.
+
+#### Scenario: a hold needs a lift the loop understands {#coding-loop/FR-547/S1}
+- **GIVEN** no hold on `change:alpha`
+- **WHEN** `pause --change alpha --lifts "when it looks fine"` runs, then `pause --change alpha --lifts handed_back:alpha`
+- **THEN** the first is refused naming the four lift forms and the second places one hold with lift `handed_back:alpha`
+
+#### Scenario: the watch lifts a met condition {#coding-loop/FR-547/S2}
+- **GIVEN** holds with lifts `handed_back:alpha`, `at:` an hour ago and `person:operator sends files`, and alpha's ledger `lane` entry in state `handed_back`
+- **WHEN** the watch ticks
+- **THEN** the first two are lifted with `lifted_by: watch` and the `person:` hold stays active
+
+#### Scenario: status shows each hold {#coding-loop/FR-547/S3}
+- **GIVEN** the `person:` hold of S2, placed by `orchestrator` two days ago
+- **WHEN** `status` runs
+- **THEN** its line names `change:alpha`, the reason, `person:operator sends files`, `orchestrator` and `2d`
+
+#### Scenario: the skill keeps no holds file {#coding-loop/FR-547/S4}
+- **GIVEN** the shipped `lagrange-orchestrator` skill and its references
+- **WHEN** they are searched
+- **THEN** they name `pause --change` with `--lifts` and `claim`, and no text tells the reader to keep holds outside the repository

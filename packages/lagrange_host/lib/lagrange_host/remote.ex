@@ -11,7 +11,8 @@ defmodule LagrangeHost.Remote do
   @doc """
   Runs `argv` on the inventory host `name` (or the only one), streaming its output, and
   returns the remote exit status or the inventory's refusal. `:into` replaces the stream;
-  `:runner` replaces `System.cmd/3`.
+  `:stdin` is sent to the command's standard input, never its arguments; `:runner` replaces
+  `System.cmd/3` and receives `:stdin` among its options.
   """
   @spec run(LagrangeHost.config(), Path.t(), String.t() | nil, [String.t()], keyword()) ::
           {:ok, non_neg_integer()} | {:error, String.t()}
@@ -25,10 +26,37 @@ defmodule LagrangeHost.Remote do
   def read(config, root, name, argv, opts \\ []) do
     with {:ok, host} <- LagrangeHost.Inventory.resolve(config, root, name) do
       {exe, args} = ssh(host.ssh, argv)
-      runner = Keyword.get(opts, :runner, &System.cmd/3)
+      runner = Keyword.get(opts, :runner, &cmd/3)
       into = Keyword.get(opts, :into, IO.stream())
-      {output, status} = runner.(exe, args, into: into, stderr_to_stdout: true)
+
+      {output, status} =
+        runner.(exe, args, [into: into, stderr_to_stdout: true] ++ Keyword.take(opts, [:stdin]))
+
       {:ok, output, status}
+    end
+  end
+
+  @doc false
+  @spec cmd(String.t(), [String.t()], keyword()) :: {term(), non_neg_integer()}
+  def cmd(exe, args, opts) do
+    case Keyword.pop(opts, :stdin) do
+      {nil, opts} ->
+        System.cmd(exe, args, opts)
+
+      {input, opts} ->
+        path =
+          Path.join(System.tmp_dir!(), "lagrange-stdin-#{System.unique_integer([:positive])}")
+
+        File.write!(path, "", [:exclusive])
+        File.chmod!(path, 0o600)
+
+        try do
+          File.write!(path, input)
+          redirect = ~s(f="$1"; shift; exec "$@" < "$f")
+          System.cmd("sh", ["-c", redirect, "sh", path, exe | args], opts)
+        after
+          File.rm(path)
+        end
     end
   end
 

@@ -2,7 +2,7 @@ defmodule Ops.PrePushHookTest do
   @moduledoc "The repository's hooks are gatehouse's: a push to main reads the landing's prepush record, any other push runs the process check, and no other hook directory exists (`testing/FR-1190`)."
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @root Path.expand("../..", __DIR__)
   @hooks Path.join(@root, "packages/gatehouse/priv/githooks")
   @hook Path.join(@hooks, "pre-push")

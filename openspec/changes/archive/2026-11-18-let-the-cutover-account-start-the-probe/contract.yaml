@@ -1,0 +1,18 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-319/S1
+    test: test/cutover_sudoers_test.exs
+    app: lagrange_host
+  - id: deployment/FR-320/S1
+    test: test/drift_units_check_mode_test.exs
+    app: lagrange_host
+  - id: deployment/FR-333/S1
+    test: test/product_lists_tenants_test.exs
+    app: lagrange_host

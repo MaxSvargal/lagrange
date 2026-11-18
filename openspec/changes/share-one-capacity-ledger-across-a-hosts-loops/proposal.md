@@ -1,3 +1,5 @@
+> Superseded in part 2026-11-18 by `admit-every-gate-run-through-one-seat`: the gate seat part moves there; this change keeps the loop-turn ledger.
+
 ## Why
 
 The owner's requirement of 2026-11-06 runs several products' loops on one

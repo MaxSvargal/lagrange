@@ -8,7 +8,7 @@ defmodule Ops.TierPreflightTest do
   use ExUnit.Case, async: true
   # protects: a heavy tier's cheap checks fail it before any container starts
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @root Path.expand("../..", __DIR__)
 
   # One script tier lane that calls `docker`; the table's prepare runs the

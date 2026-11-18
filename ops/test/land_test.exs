@@ -12,7 +12,7 @@ defmodule Ops.LandTest do
   # protects: coding-loop/FR-249
   # protects: coding-loop/FR-256
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: dir} do
     stub = Path.join(dir, "bin/mix")

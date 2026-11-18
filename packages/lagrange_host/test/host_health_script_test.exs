@@ -25,7 +25,7 @@ defmodule LagrangeHost.HostHealthScriptTest do
     stub(
       bin,
       "lagrange-as",
-      ~s(printf '%s\\n' "$RELEASE_NODE $ERL_EPMD_PORT" "$*" > "#{dir}/asked")
+      ~s(printf '%s\\n' "$RELEASE_NODE $ERL_EPMD_PORT" "$*" > "#{dir}/asked"; cat > "#{dir}/code")
     )
 
     File.write!(Path.join(dir, "accounts.env"), "LAGRANGE_SERVE_USER=serve\n")
@@ -71,13 +71,22 @@ defmodule LagrangeHost.HostHealthScriptTest do
     assert command =~ "-n -e serve #{ctx.deployed}/slot-b/bin/product rpc "
   end
 
-  test "each question the script asks is Elixir the release can read", ctx do
-    for list <- [[], ["failed"], ["starting"], ["alerts"]] do
+  test "each question the script asks is Elixir the release can read, sent on stdin", ctx do
+    for list <- [[], ["failed"], ["starting"], ["alerts"], ["published"]] do
       assert {_, 0} = ask(ctx, list)
       [_node, command] = asked(ctx)
-      [_, expression] = String.split(command, " rpc ", parts: 2)
-      assert {:ok, _} = Code.string_to_quoted(expression), "#{inspect(list)}: #{expression}"
+      [_, rpc] = String.split(command, " rpc ", parts: 2)
+      assert rpc =~ "IO.read(:stdio, :eof)"
+      code = File.read!(Path.join(ctx.dir, "code"))
+      refute command =~ code
+      assert {:ok, _} = Code.string_to_quoted(code), "#{inspect(list)}: #{code}"
     end
+  end
+
+  test "the published list asks nothing of a release without the hosting extension", ctx do
+    assert {_, 0} = ask(ctx, ["published"])
+    code = File.read!(Path.join(ctx.dir, "code"))
+    assert code =~ ~r/\Aif List.keymember\?\(Lagrange.Platform.Application.extensions\(\)/
   end
 
   test "with no slot serving the current release the script exits 2", ctx do

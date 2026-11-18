@@ -62,6 +62,64 @@ Three repositories run gates and lanes, and each runs them its own way.
   holds only the task fields; a plugin test fails a reference that tells
   the orchestrator to repeat a rule the definition carries.
 
+## Amendment 2026-11-18 (rules and gates review)
+
+The gates review (F4, the push side of F12, F17) found that the rungs
+have names but no declared properties, so the engine carries their
+behaviour as name branches: `dead_paths` is appended only when
+`gate in [:precommit, :prepush]` (`packages/gatehouse/lib/gatehouse/gates.ex:658`),
+the heavy hold and base refresh run only `if gate == :prepush` (`:803`),
+the tree verdict is checked and recorded only `if gate == :precommit`
+(`:948`, `:995`), step logs are written only `if gate == "prepush"`
+(`:1483`), Lagrange's `wrap/2` sets `LAGRANGE_PREPUSH=1` for its steps
+(`ops/lib/gates.ex:120`), and the slot alias offloads only when its text
+is exactly `gatehouse.run precommit` (`priv/mix/gate_slot.exs:57-70`).
+A rung named anything else, or started as `mix gatehouse.run precommit
+--base X`, gets none of it. The push hook hard-codes `main | master`
+(`priv/githooks/pre-push:13`) and runs `mix openspec.check` on a branch
+push (`:35-36`), a name a product alias shadows. `docs/agents/gates.md:3-15`
+says the steps are the `mix.exs` aliases and lists tiers T1 to T3 that
+no command runs, and CI installs `phx_new` in the job script
+(`.gitlab-ci.yml:22`), outside the preflight.
+
+Added:
+
+- **Rungs declare their properties (`gates/FR-052`).** `rungs:` gives
+  each rung `scope:`, `seat:`, `record:`, `cheap_first:`,
+  `refresh_base:`, `offload:`, `push:` and its implicit `steps:`; the
+  preset declares the four. The engine reads the properties and never a
+  rung's name; a step reads its rung from the run context.
+- **The push hook runs declared rungs (`gates/FR-053`).** A trunk push
+  (the trunk from the resolved `base:`) needs the recorded pass of the
+  `push: :trunk` rung; a branch push runs the `push: :branch` rung. The
+  two push values of `gates/FR-047` are derived from these rungs.
+- **The rung table is generated (`gates/FR-054`).** `mix gatehouse.table`
+  renders the rungs from their declarations; no committed doc holds a
+  hand-written tier table, and `mix gatehouse.ladder --check` reports a
+  doc naming a tier no rung declares.
+- **Archive prerequisites sit in the preflight (`gates/FR-055`).**
+  `preflight: [archives:]` names each Mix archive a gate needs; a missing
+  one is a preflight gap naming its install command, and CI installs
+  nothing the preflight does not list.
+- **`gates/FR-009`'s hook clause follows `gates/FR-053`:** the
+  conformance check reports a `pre-push` hook that does not run the
+  declared push rungs, not one that skips `mix openspec.check`.
+
+Deleted: every `gate ==` and `gate in` branch in `Gatehouse.Gates`, the
+`LAGRANGE_PREPUSH` variable and its `wrap/2` setter, the hook's
+`main | master` pattern and its `mix openspec.check` call, the hand
+tier table in `docs/agents/gates.md`, and the `phx_new` line in
+`.gitlab-ci.yml`.
+
+New dependencies: `rebuild-the-gates-on-one-check-kernel` (a rung's
+implicit steps are kernel checks with derived commands) and
+`install-git-hooks-from-gatehouse-only` (it owns the hook files and the
+`githooks.push` keys this amendment derives). The settings schema of
+`declare-gatehouse-settings-in-one-schema` validates `rungs:` and
+`preflight: [archives:]`; it comes through the kernel's dependency.
+Admission and the queue behind `seat:` and `offload:` belong to
+`admit-every-gate-run-through-one-seat`; this change only declares them.
+
 ## Non-Goals
 
 - Moving RESHER's own steps into `gatehouse.run`. The conformance check
@@ -125,7 +183,7 @@ None.
 ### Modified Capabilities
 
 - `gates` (created by `split-the-testing-capability`): adds `gates/FR-007`
-  to `gates/FR-009` and `gates/FR-014`.
+  to `gates/FR-009` and `gates/FR-014`, and `gates/FR-052` to `gates/FR-055` (amendment).
 - `coding-loop` (created by `run-a-change-through-a-coding-loop`): adds
   `coding-loop/FR-161` to `coding-loop/FR-163`.
 

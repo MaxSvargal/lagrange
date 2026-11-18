@@ -24,6 +24,10 @@
     "packages/lagrange_host/lib/mix/tasks/services.outdated.ex" =>
       "an operator's mix task that reads public package indexes; it never " <>
         "runs in a product, and the kernel depends on this package, not the reverse",
+    "packages/lagrange_host/lib/lagrange_host/published.ex" =>
+      "the host package's operator probe, a workstation library that host.deploy and " <>
+        "host.sites call to request the operator's own published hosts; it never runs in " <>
+        "a product, and Lagrange.Http lives in the kernel, which depends on this package",
     "packages/lagrange_site/lib/mix/tasks/lagrange_site.refresh_font_catalog.ex" =>
       "an operator's mix task that refreshes a checked-in catalog; it never " <>
         "runs in a product",
@@ -182,6 +186,10 @@
     "packages/lagrange_loop/lib/lagrange/loop/mcp.ex" =>
       "a presence row counts only while its server's process lives, " <>
         "checked with `Process.alive?/1` or `kill -0`; no column holds that",
+    "packages/lagrange_hosting/lib/lagrange/hosting/published_hosts.ex" =>
+      "the query keeps each environment's latest deployment with `distinct`; a state " <>
+        "condition in the query would apply before `distinct` and keep the latest live " <>
+        "one instead, so `Enum.filter/2` drops environments whose latest is not live",
     "packages/lagrange_hosting/lib/lagrange/hosting/reconcile.ex" =>
       "`Enum.count/2` over rows the query already chose, counting which " <>
         "`:mark_failed` updates succeeded; nothing is filtered out",
@@ -201,6 +209,7 @@
   },
   "req_through_http" => [
     "packages/lagrange_host/lib/mix/tasks/services.outdated.ex",
+    "packages/lagrange_host/lib/lagrange_host/published.ex",
     "packages/lagrange_site/lib/mix/tasks/lagrange_site.refresh_font_catalog.ex",
     "packages/lagrange_hosting/lib/lagrange/hosting/probe.ex",
     "packages/lagrange_kernel/lib/lagrange/http.ex",
@@ -348,6 +357,7 @@
     Lagrange.Tenancy.Telemetry,
     Lagrange.Engine.Telemetry,
     Lagrange.Metering.Workers.MeteringWriter,
+    Lagrange.ModelAccess.Catalog,
     Lagrange.Observability.Health,
     Lagrange.Observability.Catalog,
     LagrangeWeb.Interaction.Telemetry,

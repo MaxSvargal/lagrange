@@ -35,6 +35,7 @@ defmodule Lagrange.Hosting.PrewarmRebuildTest do
     sh!(app, "mix deps.get && mix compile")
     File.mkdir_p!(prewarm)
     for name <- ~w(mix.lock deps _build), do: sh!(app, "cp -a #{name} #{prewarm}/")
+    sh!(prewarm, "cksum <mix.lock >.complete")
     File.rm_rf!(Path.join(app, "deps"))
     File.rm_rf!(Path.join(app, "_build"))
     File.rm!(Path.join(app, "mix.lock"))

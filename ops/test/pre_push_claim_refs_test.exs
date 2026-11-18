@@ -2,7 +2,7 @@ defmodule Ops.PrePushClaimRefsTest do
   @moduledoc "Gatehouse's pre-push hook checks no push of only claim refs (`testing/FR-1190/S4`)."
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @hook Path.expand("../../packages/gatehouse/priv/githooks/pre-push", __DIR__)
   @line "refs/heads/x #{String.duplicate("a", 40)} ~s #{String.duplicate("0", 40)}\n"
 

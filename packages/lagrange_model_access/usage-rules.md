@@ -48,6 +48,10 @@ config :lagrange_engine, Lagrange.Engine,
 - `config :lagrange_model_access, Lagrange.ModelAccess.Api`: `api_key` (the
   platform's), `provider`, `req_options`. Absent a key, an `:api` tier is
   unavailable.
+- `OPENAI_COMPATIBLE_USD_PER_MTOK="<input>,<output>"` prices a model the
+  catalog does not. Unset, its calls are estimated at the catalog's highest
+  prices: each emits an event `Lagrange.ModelAccess.Catalog.events/0` lists,
+  and the first per model on a node logs a warning.
 - `config :lagrange_model_access, Lagrange.ModelAccess.Images.Gemini, api_key:`.
   Absent, image generation is off and `Images.configured?/0` is `false`.
 - `config :lagrange_model_access, Lagrange.ModelAccess.Transcription.OpenAI, api_key:`.

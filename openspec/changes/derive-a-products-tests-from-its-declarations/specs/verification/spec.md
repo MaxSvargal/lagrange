@@ -1,0 +1,150 @@
+## ADDED Requirements
+
+### Requirement: `verification/FR-1233` - a product's derived examples use its own tenants and actors
+
+The derived examples of `verification/FR-013`, `FR-014`, `FR-016`, `FR-018` and `FR-059` SHALL run in a product that depends on `lagrange_resource` and not on `lagrange_engine`. A product module the product names once SHALL supply three things: a fresh tenant, an actor of a named kind in a tenant, and a tenant put into a named state. With no product module, the platform's accounts SHALL be used as today. A base example SHALL use the actor kind the product module names as its member. An actor kind or tenant state that a callback cannot build SHALL fail the suite, naming the kind and the callback.
+
+#### Scenario: a product's own member runs the base {#verification/FR-1233/S1}
+- **GIVEN** a fixture product whose tenants and users are its own resources, a product module naming `:clerk` as its member, and a resource with one create action
+- **WHEN** a domain suite runs over that resource
+- **THEN** the base example passes as a `:clerk` of a fresh product tenant, and the derived `another_tenant` example is refused
+
+#### Scenario: no product module keeps the platform's accounts {#verification/FR-1233/S2}
+- **GIVEN** a platform package with no product module
+- **WHEN** its domain suite runs
+- **THEN** every base example's actor is the platform's member, as before this change
+
+#### Scenario: an actor kind that cannot be built fails by name {#verification/FR-1233/S3}
+- **GIVEN** a product module whose actor callback raises for `:auditor`
+- **WHEN** a suite that names `:auditor` runs
+- **THEN** it fails naming `:auditor` and the actor callback
+
+### Requirement: `verification/FR-1234` - every action is checked against every actor kind and tenant state, and the decisions are pinned
+
+For each action in a domain suite, the kit SHALL derive one cell for each actor kind and tenant state the product module names. Each cell SHALL be decided by `Ash.can?`, and a real call with the base example's input SHALL agree with it: allowed means the call does not return a forbidden error, and refused means it returns a forbidden error with no row written. A cell whose `Ash.can?` and real call disagree SHALL fail, naming the cell and both answers. Each run SHALL compare every decision with a committed matrix file, one row per action, actor kind and tenant state, and SHALL fail on a cell that is missing from the file or differs from it. Writing the file SHALL be refused while a row turns from refuse to allow without a `# change:` tail. A written example for a cell SHALL replace that cell's derived example.
+
+#### Scenario: a loosened policy fails against the pinned row {#verification/FR-1234/S1}
+- **GIVEN** a matrix file whose row for `{Note, :update}`, `:viewer`, `:active` says `refuse`
+- **WHEN** the update policy is changed to authorize every actor and the suite runs
+- **THEN** that cell fails naming the row, the file and the new decision `allow`
+
+#### Scenario: a check and a call that disagree fail {#verification/FR-1234/S2}
+- **GIVEN** an action whose policy allows `:clerk` while its change raises a forbidden error for a clerk
+- **WHEN** the suite runs
+- **THEN** the cell for `:clerk` fails naming `Ash.can?` true and the call forbidden
+
+#### Scenario: a suspended tenant's write is refused {#verification/FR-1234/S3}
+- **GIVEN** a product module naming tenant states `:active` and `:suspended`, and a matrix row `refuse` for every create in `:suspended`
+- **WHEN** a policy check that refuses writes in a suspended tenant is removed
+- **THEN** each create's `:suspended` cell fails against its row
+
+#### Scenario: a loosening without a change tail is not written {#verification/FR-1234/S4}
+- **WHEN** the matrix is written over a row that turns from `refuse` to `allow` with no `# change:` tail
+- **THEN** the write is refused, naming the row
+
+#### Scenario: a written example replaces one cell {#verification/FR-1234/S5}
+- **GIVEN** a companion example for `{Note, :archive}` as `:owner` in `:closed` expecting `:ok`
+- **WHEN** the suite runs
+- **THEN** that cell runs the written example, and every other cell of the action stays derived
+
+### Requirement: `verification/FR-1235` - each accepted constraint and identity has a derived refusal, and accepted values read back
+
+For each attribute an action accepts and each argument it takes, the kit SHALL derive one example per declared constraint: a required value left out, a string past its length, a value outside `one_of`, a value that does not `match`, and a number outside its min or max. Each SHALL start from the base example, break only that constraint, and expect the action's invalid error on that field. The error message SHALL be shown in each locale the product ships, and no row SHALL be written. A constraint the generator cannot break SHALL be reported as skipped by resource, action and field.
+
+For each identity of a resource with a create action, the kit SHALL derive one example that creates a row and then a second row in the same tenant with the same identity values, and SHALL expect the invalid error on the identity's fields with one row left. For each create and update action, the kit SHALL derive one example that reads the written row back through the resource's primary read and SHALL expect each accepted attribute to equal its input after the attribute type's cast, except attributes the action changes after input, which the kit SHALL name in the run's summary.
+
+#### Scenario: a dropped validation fails the derived refusal {#verification/FR-1235/S1}
+- **GIVEN** an attribute `title` with `constraints max_length: 80` accepted by `:create`
+- **WHEN** a change before validation truncates or replaces `title`, so that an 81-character title is accepted
+- **THEN** the derived `title/max_length` example fails, naming the field and the row written
+
+#### Scenario: the refusal is shown in each locale {#verification/FR-1235/S2}
+- **GIVEN** a product shipping English and Russian, and a required `name` whose Russian message is missing
+- **WHEN** the derived `name/required` example runs
+- **THEN** it fails for the Russian locale, naming the msgid
+
+#### Scenario: a constraint that cannot be broken is reported {#verification/FR-1235/S3}
+- **GIVEN** an argument with a custom constraint module the generator cannot invert
+- **WHEN** the suite runs
+- **THEN** the run's summary lists the resource, the action and the field as skipped, and the suite does not fail on it
+
+#### Scenario: a dropped identity fails the derived duplicate {#verification/FR-1235/S4}
+- **GIVEN** an identity `unique_title` on `[:title]`
+- **WHEN** the identity is removed from the resource and the suite runs
+- **THEN** the derived `unique_title/duplicate` example fails, naming the identity and the two rows written
+
+#### Scenario: a value lost on write fails the round trip {#verification/FR-1235/S5}
+- **GIVEN** `:update` accepting `title` and `note`
+- **WHEN** a change in `:update` drops `note` from the changeset
+- **THEN** the derived `:update/read_back` example fails, naming `note`, its input and the value read
+
+### Requirement: `verification/FR-1236` - a derived test leaves only with its lock row
+
+Each run of a domain suite SHALL compare the derived subject keys it holds with a committed lock file of those keys. A key in the lock that the run no longer derives SHALL fail the run, naming the key and the declaration it came from. A key the run derives that the lock lacks SHALL be added when the lock is written. A key SHALL leave the lock only in a commit whose row removal carries a `# change:` tail.
+
+#### Scenario: a removed constraint fails through the lock {#verification/FR-1236/S1}
+- **GIVEN** a lock that holds the key of the derived `title/max_length` example
+- **WHEN** the `max_length` constraint is deleted and the suite runs
+- **THEN** it fails naming the key and the attribute `title`
+
+#### Scenario: a new declaration joins the lock {#verification/FR-1236/S2}
+- **WHEN** a new `forbid_if` policy is added and the lock is written
+- **THEN** the lock holds its derived key and the run passes
+
+### Requirement: `verification/FR-1237` - a product screen's controls answer through their actions
+
+A screen suite over a LiveView route SHALL find each rendered control that names an action, through a selector the product names once, and map it to a resource, an action and a record. For each such control and each actor kind of the product module, the suite SHALL check four things:
+
+- the control is shown exactly when `Ash.can?` allows the action for that actor and record;
+- pressing it as an allowed actor runs that action;
+- the same event sent by a refused actor is refused by the action, changes no row and shows a refusal text;
+- a control drawn disabled names its reason.
+
+A control that names no action the product declares SHALL fail the suite, naming the control.
+
+#### Scenario: a button shown to a refused actor fails {#verification/FR-1237/S1}
+- **GIVEN** a notes screen whose `archive` button is drawn for every actor, and a policy that refuses `:viewer`
+- **WHEN** the screen suite runs
+- **THEN** it fails for `:viewer`, naming the control and `Ash.can?` false
+
+#### Scenario: a forged event is refused and changes nothing {#verification/FR-1237/S2}
+- **GIVEN** a screen whose `archive` handler calls the action with `authorize?: false`
+- **WHEN** the suite sends the `archive` event as `:viewer`
+- **THEN** it fails, naming the event and the row it changed
+
+#### Scenario: a button that runs another action fails {#verification/FR-1237/S3}
+- **GIVEN** a control that names `archive` but whose handler calls `:destroy`
+- **WHEN** the suite presses it as `:owner`
+- **THEN** it fails, naming `archive` as declared and `:destroy` as run
+
+### Requirement: `verification/FR-1238` - every declared state is reachable and no undeclared transition succeeds
+
+The sequence property a resource derives (`verification/FR-018`) SHALL fail when its draws never reach a state the resource declares. The draws SHALL cover the run profile's count and an exhaustive walk of the transition table. It SHALL also fail when an action moves a row between two states that the transition table does not link. Each failure SHALL name the state or the pair.
+
+#### Scenario: an unreachable state fails {#verification/FR-1238/S1}
+- **GIVEN** a state machine declaring `:archived` with no transition into it
+- **WHEN** the sequence property runs
+- **THEN** it fails naming `:archived` as unreachable
+
+#### Scenario: an undeclared move fails {#verification/FR-1238/S2}
+- **GIVEN** an update action whose change sets `status` to `:posted` from `:draft`, where the table links `:draft` only to `:approved`
+- **WHEN** the sequence property runs
+- **THEN** it fails naming the pair `:draft` to `:posted`
+
+### Requirement: `verification/FR-1239` - a derived suite's cost is bounded per gate
+
+A domain suite SHALL build its base state once per test tier and share it read-only across modules. Each example SHALL write only inside its own tenant. In `mix precommit`, every matrix cell SHALL be checked by `Ash.can?`, and the real call of `verification/FR-1234` SHALL run for one cell per action and decision. In `mix prepush`, the real call SHALL run for every cell. Property counts SHALL come from a per-gate profile whose precommit count does not exceed its prepush count, and whose prepush count does not exceed its nightly count. In precommit, only the suites of the resources a diff touches SHALL run.
+
+#### Scenario: precommit runs one real call per action and decision {#verification/FR-1239/S1}
+- **GIVEN** an action with six actor kinds, four allowed and two refused
+- **WHEN** the suite runs under precommit
+- **THEN** six `Ash.can?` checks run and two real calls run, one allowed and one refused
+
+#### Scenario: prepush runs every cell {#verification/FR-1239/S2}
+- **WHEN** the same suite runs under prepush
+- **THEN** six real calls run
+
+#### Scenario: an untouched resource is skipped in precommit {#verification/FR-1239/S3}
+- **GIVEN** a diff that changes only `Note`
+- **WHEN** precommit runs the domain suites
+- **THEN** only `Note`'s derived examples run, and the summary names the skipped resources

@@ -1,7 +1,7 @@
 defmodule Ops.Gates.TreeGuardsTest do
   @moduledoc "`precommit` runs the whole-tree guards a diff can break (`testing/FR-1119`)."
   use ExUnit.Case, async: true
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @moduletag slow: "builds the reference graph of the repository"
 

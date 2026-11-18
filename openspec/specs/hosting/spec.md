@@ -374,3 +374,161 @@ The mix commands sent to one sandbox SHALL run one at a time, in the order they 
 - **GIVEN** a mix command holds a sandbox's turn, and runs a nested mix command itself
 - **WHEN** a command that is not mix is sent to that sandbox, and a mix command to another sandbox
 - **THEN** the nested command and both others run without waiting for the turn
+
+### Requirement: `sandbox/FR-316` — an application's start runs its pending migrations after a live deployment
+
+When the environment's last deployment went live and no deployment is under way, an application's start SHALL run the application's pending migrations before it serves, in the mix environment of what it serves: `prod` for a release start, the start's own for a source start. A compile that fails SHALL NOT stop the server from starting. A migration that fails SHALL NOT stop the start: the server SHALL start on the database as it is, the migration's output SHALL be left in the application's log, and once the application answers, the site's records SHALL carry one `migration_failed` record with the end of that output, credentials redacted, for the owner and the agent. Migrations that run longer than 300 s SHALL count as failed. A failed migration SHALL NOT settle the sandbox failed. The start SHALL return without waiting for the migrations. A start with no live deployment, or during a deployment, SHALL NOT migrate, and a start whose deployments cannot be read SHALL NOT migrate and SHALL say so in the application's log.
+
+#### Scenario: a start after a live deployment migrates before it serves {#sandbox/FR-316/S1}
+
+- **GIVEN** an environment whose last deployment went live
+- **WHEN** its application starts
+- **THEN** the application compiles, then migrates, then serves
+- **AND** a release start migrates under `MIX_ENV=prod`, the environment its release was built in
+
+#### Scenario: a migration that fails still serves the application and records the failure {#sandbox/FR-316/S2}
+
+- **WHEN** the pending migrations fail at a start
+- **THEN** the server starts and the sandbox stays `running`
+- **AND** the application's log holds the migration's output
+- **AND** once the application answers, one successful start record carries `migration_failed` and the output, with credentials redacted
+- **AND** migrations still running after 300 s count as failed
+
+#### Scenario: a compile that fails still starts the server {#sandbox/FR-316/S3}
+
+- **WHEN** the compile before the migrations fails
+- **THEN** no migration runs
+- **AND** the server starts and shows the compile error as before
+
+#### Scenario: a start with no live deployment does not migrate {#sandbox/FR-316/S4}
+
+- **WHEN** an application starts in an environment never deployed, or with a deployment under way, or whose last deployment failed, or whose deployments cannot be read
+- **THEN** no migration runs at the start
+
+### Requirement: `sandbox/FR-317` — a dependency whose build failed is rebuilt once at the start
+
+When an application's compile or launch at its start fails, before the server booted, naming a dependency whose build is broken, the start SHALL remove that dependency's builds, SHALL say so in the application's log, and SHALL run the step once more. A failure that names no dependency, or names one only after the server booted, SHALL NOT be retried.
+
+#### Scenario: a broken dependency build is removed and the start runs again {#sandbox/FR-317/S1}
+
+- **GIVEN** a workspace holding a build of dependency `foo` that fails
+- **WHEN** the application starts
+- **THEN** every build of `foo` is removed, other dependencies' builds are kept, and the step runs a second time
+- **AND** the log names `foo`
+
+#### Scenario: a failure that names no dependency runs once {#sandbox/FR-317/S2}
+
+- **WHEN** the application's launch fails without naming a dependency, or names one only after the server booted
+- **THEN** it is not run again and no build is removed
+
+### Requirement: `sandbox/FR-318` — a workspace takes only a complete prebuilt set
+
+The host's build of the prebuilt dependency set SHALL write a completion marker holding a checksum of the set's `mix.lock` after the set is complete. An application's start SHALL copy the prebuilt set into its workspace only when that marker exists and matches the set's `mix.lock`, and the workspace has no `mix.lock` or the same one, and SHALL say on its error output when it does not copy.
+
+#### Scenario: a complete set is copied {#sandbox/FR-318/S1}
+
+- **GIVEN** a prebuilt set whose marker matches its lock
+- **WHEN** an application starts with an empty workspace build
+- **THEN** the set's dependencies and builds are copied into the workspace
+
+#### Scenario: a set with no marker, or a lock that moved, is not copied {#sandbox/FR-318/S2}
+
+- **WHEN** the prebuilt set is missing, has no marker, its lock no longer matches its marker, or the workspace's lock differs from the set's
+- **THEN** nothing is copied into the workspace
+- **AND** the start says the set was not copied
+
+### Requirement: `sandbox/FR-313` — sandbox starts are admitted a few at a time, and a busy host never fails a visitor's start
+
+A node SHALL run at most a configured number (3 by default) of sandbox and application starts from its cold-start, capacity-wait, gateway-loss restart, application start and application restart jobs at once. A start over that number SHALL wait and stay queued, never fail. A waiting start with a lower priority number SHALL run first, a job's priority number falling by one for each minute since it was queued, and an application start SHALL run before a sandbox start of the same priority. A slot that frees SHALL go to a waiting start as soon as memory allows. When a memory floor is configured, a start SHALL wait while the host's available memory is under it, until its job was queued 5 minutes ago; then it SHALL start, and that SHALL be emitted and logged. Each start that waits SHALL be emitted as a telemetry event, and a log line SHALL mark when starts begin to wait. A visitor's start that fails by a host cause SHALL be recorded `starting` again with the failure cleared and retried with backoff, and only its last attempt SHALL leave it `failed`; a failure by the tenant's cause, and any start that is neither a visitor's nor owed, SHALL end at once.
+
+#### Scenario: a start over the bound waits for a slot {#sandbox/FR-313/S1}
+
+- **GIVEN** a bound of one and a start running
+- **WHEN** another start arrives
+- **THEN** it waits, and runs once the first ends
+
+#### Scenario: a visitor's start goes first {#sandbox/FR-313/S2}
+
+- **GIVEN** a bound of one, a start running, and a boot recovery's sandbox start, a visitor's sandbox start and a visitor's application start waiting, in that order
+- **WHEN** the running start ends
+- **THEN** the visitor's application start runs, then the visitor's sandbox start, then the boot recovery's
+- **AND** a boot recovery's start queued 3 minutes ago runs before a visitor's queued now
+
+#### Scenario: a start still waiting stays queued and is reported {#sandbox/FR-313/S3}
+
+- **WHEN** a start waits past the gate's wait
+- **THEN** its job snoozes rather than fails
+- **AND** a `queued` telemetry event and a log line name its kind, its priority and the gate's counts
+- **AND** a slot freed while memory was short goes to a waiting start once memory returns, before that start's wait ends
+
+#### Scenario: a start waits while memory is short {#sandbox/FR-313/S4}
+
+- **GIVEN** a memory floor of 2,048 MB and 512 MB available
+- **WHEN** a start arrives with a slot free
+- **THEN** its job snoozes, and the log names the available memory and the floor
+- **AND** a start whose job was queued 5 minutes ago starts, and a `floor_passed` telemetry event and a log line say so
+
+#### Scenario: a visitor's start that fails for the host is retried {#sandbox/FR-313/S5}
+
+- **WHEN** a visitor's start fails with `:mechanism_error` before its last attempt
+- **THEN** the sandbox reads `starting` with no failure reason and the job is retried
+- **AND** a retry that succeeds leaves it `running`, and a failure on the last attempt leaves it `failed`
+- **AND** a failure by the tenant's cause, or a warm start's failure, leaves it `failed` at once
+- **AND** an owed relaunch requested beside a visitor's start keeps its own 20 attempts
+
+### Requirement: `sandbox/FR-307` — a placement whose holder is gone gives its room back
+
+The platform SHALL release, within one reconciliation interval, every active placement whose sandbox record is missing or settled, whichever mechanism launched it. A placement with no sandbox record SHALL be released once its holder has not renewed it for the lease period. The release SHALL run on every reconciliation, including one where a mechanism cannot be listed, and on every platform boot. A placement whose record is live SHALL be kept.
+
+#### Scenario: a failed record's placement {#sandbox/FR-307/S1}
+- **GIVEN** an active placement of 768 MB whose sandbox record reads `failed`
+- **WHEN** the sweep runs
+- **THEN** the placement is inactive and its gateway reserves 768 MB less
+
+#### Scenario: a run whose holder died without releasing {#sandbox/FR-307/S2}
+- **GIVEN** an active placement with no sandbox record, last renewed longer ago than the lease period
+- **WHEN** the sweep runs
+- **THEN** the placement is released
+
+#### Scenario: a renewed run is kept {#sandbox/FR-307/S3}
+- **GIVEN** a browser run admitted and alive past several lease periods
+- **WHEN** the sweep runs
+- **THEN** its placement is still active
+
+#### Scenario: a mechanism that does not place {#sandbox/FR-307/S4}
+- **GIVEN** a placement made under the BEAM mechanism, and a platform configured with a mechanism that does not place, whose record now reads `stopped`
+- **WHEN** the platform boots, and when `release/3` is called for it
+- **THEN** the placement is released
+
+#### Scenario: a live sandbox survives a platform boot {#sandbox/FR-307/S5}
+- **GIVEN** a gateway-launched sandbox whose record reads `running` and whose placement is active
+- **WHEN** the platform boots with a mechanism that does not place
+- **THEN** its placement is still active
+
+#### Scenario: reconciliation that cannot list {#sandbox/FR-307/S6}
+- **GIVEN** a mechanism whose listing raises, and a placement whose record reads `failed`
+- **WHEN** reconciliation runs
+- **THEN** the placement is released
+
+### Requirement: `sandbox/FR-308` — a run refused for room first frees dead holders and names the living ones
+
+An admission that finds no room SHALL release dead placements before waiting. A refusal SHALL log the gateway, the memory asked for, and how many placements hold how much of it since when.
+
+#### Scenario: room held by a dead run {#sandbox/FR-308/S1}
+- **GIVEN** a local gateway whose free memory is below a run's need only because of an expired run-backed placement
+- **WHEN** the run is admitted
+- **THEN** it is placed without waiting for the next reconciliation
+
+#### Scenario: a refusal names the holders {#sandbox/FR-308/S2}
+- **GIVEN** a local gateway full of live placements
+- **WHEN** an admission's wait ends without room
+- **THEN** it answers `{:error, :no_capacity}` and a warning names the gateway, the MB asked, the count and MB of active placements, and the oldest placement's time
+
+### Requirement: `sandbox/FR-309` — a gateway's reserved memory equals its live placements
+
+Each reconciliation SHALL set a gateway's reserved memory to the sum of its active placements, under the gateway's row lock, and SHALL log the difference when it corrects one.
+
+#### Scenario: a counter that drifted {#sandbox/FR-309/S1}
+- **GIVEN** a gateway reserving 3828 MB with active placements summing to 1536 MB
+- **WHEN** reconciliation runs
+- **THEN** the gateway reserves 1536 MB and a warning names the 2292 MB corrected

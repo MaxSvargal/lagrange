@@ -112,3 +112,54 @@ used. It SHALL NOT direct a push.
 - **GIVEN** the setup of S2
 - **WHEN** the session ends
 - **THEN** its final message holds the head commit's sha, the ticked task with its verify line, and a budget line, under the skill's hand-back heading
+
+### Requirement: `coding-loop/FR-544` - the loop runs a Lagrange skill only as the resolved package ships it
+
+Loop preflight SHALL resolve each `lagrange-*` skill a role invokes
+through `Lagrange.Loop.Skills.resolve/3` and compare the hash
+`Lagrange.Loop.Skills.hash/1` gives for it with the hash of the same
+skill's directory in the `gatehouse_openspec` the project resolves. A
+skill that does not resolve, or whose hash differs, SHALL stop the
+start with a line that names the skill, its source, both hashes and the
+fix `mix gatehouse.openspec.skills --agents claude`. The hash, not a
+version string, SHALL decide, whether the skill comes from a worktree
+copy or a plugin.
+
+#### Scenario: an edited copy is refused {#coding-loop/FR-544/S1}
+- **GIVEN** a worktree whose tracked `.claude/skills/lagrange-lane-protocol/SKILL.md` differs from the shipped file by one line
+- **WHEN** the loop's preflight runs
+- **THEN** the start stops with a line naming `lagrange-lane-protocol`, the source `.claude/skills/lagrange-lane-protocol`, both hashes and `mix gatehouse.openspec.skills --agents claude`
+
+#### Scenario: an installed copy and the plugin pass {#coding-loop/FR-544/S2}
+- **GIVEN** one worktree with the skill installed by `mix gatehouse.openspec.skills` and another that enables the plugin of the resolved package
+- **WHEN** the loop's preflight runs in each
+- **THEN** neither start stops on the skill
+
+#### Scenario: a stale plugin cache is refused {#coding-loop/FR-544/S3}
+- **GIVEN** an enabled plugin whose cached `lagrange-reviewer` holds an older reference file than the resolved package
+- **WHEN** the loop's preflight runs
+- **THEN** the start stops naming `lagrange-reviewer` and the plugin source with its version
+
+### Requirement: `coding-loop/FR-545` - a product extends a Lagrange skill through its own skill
+
+`loop: [skills: [extends:]]` SHALL map a `lagrange-*` skill name to a
+product skill name. For each entry, the prompt that names the Lagrange
+skill SHALL name the product skill after it, to load second, and the
+shipped Lagrange skill SHALL say that a session loads the extension the
+prompt names after it. Loop preflight SHALL stop the start when an
+extension does not resolve, or when its name starts with `lagrange-`.
+
+#### Scenario: the extension is named after the Lagrange skill {#coding-loop/FR-545/S1}
+- **GIVEN** `loop: [skills: [extends: %{"lagrange-lane-protocol" => "acme-lane"}]]` and a resolvable `acme-lane` skill
+- **WHEN** the coder's first prompt is built
+- **THEN** it names `lagrange-lane-protocol` and then `acme-lane`, in that order
+
+#### Scenario: a bad extension stops the start {#coding-loop/FR-545/S2}
+- **GIVEN** one config whose extension is `lagrange-lane-extra` and another whose extension `acme-lane` does not resolve
+- **WHEN** the loop's preflight runs for each
+- **THEN** each start stops with a line naming the extension and why
+
+#### Scenario: no extension, no extra name {#coding-loop/FR-545/S3}
+- **GIVEN** no `extends:` entry
+- **WHEN** the coder's first prompt is built
+- **THEN** it names `lagrange-lane-protocol` and no other skill for the lane rules
