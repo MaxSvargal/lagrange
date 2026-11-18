@@ -256,8 +256,11 @@ defmodule Gatehouse.Tests.Affected do
   end
 
   defp choose(graph, store, opts) do
-    case opts[:since] do
-      nil ->
+    case {opts[:since], opts[:since_base]} do
+      {nil, true} ->
+        since_base(graph)
+
+      {nil, _} ->
         skipped =
           for {test, key} <- TestClosure.keys_in(graph, graph.tests),
               Store.skipped?(store, key),
@@ -268,8 +271,19 @@ defmodule Gatehouse.Tests.Affected do
         |> TestClosure.unpassed_in(store, Enum.reject(graph.tests, &MapSet.member?(skipped, &1)))
         |> Enum.map(&{&1, "no recorded pass"})
 
-      ref ->
+      {ref, _} ->
         since(graph, ref)
+    end
+  end
+
+  # `testing/FR-1374`: the diff from where HEAD left the resolved base, so
+  # commits the base gained after the fork select nothing.
+  defp since_base(graph) do
+    base = Gatehouse.Base.ref(graph.root)
+
+    with {:ok, fork} <- Gatehouse.Base.fork(graph.root, base) do
+      Mix.shell().info("base: #{base} (fork #{fork})")
+      since(graph, fork)
     end
   end
 
