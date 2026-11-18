@@ -24,7 +24,7 @@ Tests stand on `lagrange_test_kit`: its cases, helpers and tiers, one practice t
 - **explicit-environment**: `with_env/1` instead of `System.put_env`.
 - **owner-per-test**: `test/test_helper.exs` calls `start_platform/1`, never a tree by hand; `DataCase` checks out a sandbox owner per test, so every module is `async: true`; never shared mode. A resource async modules share is claimed with `use Shares` and a `shares:` moduletag. A test that commits uses `committing_tenant/2`, `committed/3` and `delete_tenant!/2` (`LagrangeTestKit.Database`) so it deletes only its own tenants.
 - **seed-state-directly**: `seed!/2` writes the rows a test starts from, not a chain of actions.
-- **lifecycle-in-the-test**: a test needing a scratch directory is tagged `@tag tmp_dir: Gatehouse.Tests.TmpDir.run()` (a directory of its own per run) and reads `tmp_dir` from its context, never `System.tmp_dir!` and `File.rm_rf`.
+- **lifecycle-in-the-test**: a test needing a scratch directory is tagged `@tag tmp_dir: Gatehouse.Tests.TmpDir.run()` (a directory of its own per run) and reads `tmp_dir` from its context, never `System.tmp_dir!` and `File.rm_rf`. An expensive fixture is built once per module with `Fixtures.once/2` in `setup_all`; tests read it and never write to it.
 - **quarantine-with-an-owner**: a flaky test gets `@tag :quarantine` with its owner, never a retry or a skip.
 - **declared-tiers**: `start_platform/1` takes the options of `start/1`; a slow or external test carries its tier's tag.
 

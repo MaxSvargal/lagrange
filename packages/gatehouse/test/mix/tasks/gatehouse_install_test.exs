@@ -19,7 +19,7 @@ defmodule Mix.Tasks.Gatehouse.InstallTest do
     assert_creates(
       igniter,
       ".gitattributes",
-      "test.ceiling merge=bookkeeping\ncomplexity.ceiling merge=bookkeeping\n*.ceiling merge=bookkeeping\n"
+      "test.ceiling merge=bookkeeping\ntime.ceiling merge=bookkeeping\ncomplexity.ceiling merge=bookkeeping\n*.ceiling merge=bookkeeping\n"
     )
 
     assert_has_task(igniter, "gatehouse.merge_driver", [])
