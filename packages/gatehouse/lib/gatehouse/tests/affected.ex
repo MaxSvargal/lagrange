@@ -16,6 +16,7 @@ defmodule Gatehouse.Tests.Affected do
 
   @switches [
     since: :string,
+    since_base: :boolean,
     explain: :boolean,
     dry_run: :boolean,
     prune: :boolean,
@@ -32,6 +33,10 @@ defmodule Gatehouse.Tests.Affected do
   """
   def select(root, args, opts \\ []) do
     {flags, _rest} = OptionParser.parse!(args, strict: @switches)
+
+    if flags[:since] && flags[:since_base],
+      do: Mix.raise("--since and --since-base each name the diff; pass one")
+
     store = opts[:store] || Store.default(root)
 
     if flags[:prune] do
