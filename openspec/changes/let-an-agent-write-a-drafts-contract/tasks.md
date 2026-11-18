@@ -9,7 +9,7 @@
 
 ## 3. The rule text
 
-- [ ] 3.1 Say "an approved change's `contract.yaml`" where the lane protocol skill (`packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-lane-protocol/SKILL.md`), the reviewer's `references/checks.md`, `docs/agents/conventions.md`, `docs/agents/issue-tracker.md` and `docs/agents/skills.md` say any contract is read-only. Verify `grep -rn "any \`contract.yaml\`\|agent CANNOT write" packages/gatehouse_openspec/priv docs/agents` finds nothing. {no-behavior: documentation} {tokens: 8000}
+- [ ] 3.1 Say "an approved change's `contract.yaml`" where the lane protocol skill (`packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-lane-protocol/SKILL.md`), the orchestrator skill, the reviewer skill and its `references/checks.md`, `docs/agents/conventions.md`, `docs/agents/issue-tracker.md` and `docs/agents/skills.md` say any contract is read-only. Verify `grep -rn "any \`contract.yaml\`\|agent CANNOT write" packages/gatehouse_openspec/priv docs/agents` finds nothing. {no-behavior: documentation} {tokens: 8000}
 
 ## 4. Gates
 
