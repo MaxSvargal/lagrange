@@ -33,6 +33,7 @@ None.
 
 ## Assumptions
 
+- `deploy-every-product-with-the-framework-scripts` has made the package's `deploy.sh` the one every product deploys through, so it is the script this scenario rehearses.
 - `encapsulate-the-sandbox-libraries` has shipped `gateway-switch.sh` in `lagrange_host` (its task 4.1 is checked on a lane).
 - A product's scenario of the same name still wins over the package's (`LagrangeHost.Molecule.scenario/3`), so Axonn can keep its copy until it has rehearsed the package's once.
 
