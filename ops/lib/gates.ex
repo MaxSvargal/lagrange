@@ -68,6 +68,22 @@ defmodule Ops.Gates do
     "sobelow" => :reads,
     "deps.audit" => :reads
   }
+  # The cheap tier (`testing/FR-1292`, design D2 of
+  # `run-a-gates-cheap-tier-first`): the steps defined here whose median over
+  # three idle `--all` runs was at most 15 s (MEASURED 2026-11-19); the
+  # built-ins of `Gatehouse.Steps` carry their own tier.
+  @cheap [
+    "compile",
+    "format",
+    "replay_keys",
+    "loop.rehearsal",
+    "tree_guards",
+    "signal_listeners",
+    "migrations.check",
+    "check_comments",
+    "image_packages",
+    "ash_codegen"
+  ]
   @slotted [
     "packages compile alone",
     "source_rules",
@@ -893,6 +909,7 @@ defmodule Ops.Gates do
     alone = for step <- steps, @classes[step.name] == :alone, do: step.name
 
     steps
+    |> Enum.map(&if(&1.name in @cheap, do: %{&1 | tier: :cheap}, else: &1))
     |> Enum.map_reduce({nil, []}, fn step, {writer, alone_so_far} ->
       case @classes[step.name] do
         :alone ->

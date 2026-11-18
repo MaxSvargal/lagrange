@@ -60,7 +60,8 @@ defmodule Gatehouse.PromptNames do
       for rel <-
             Gatehouse.SourceRules.listed(root, Keyword.get(opts, :paths, @paths), excluded: true),
           File.regular?(Path.join(root, rel)),
-          {line, number} <- Enum.with_index(File.stream!(Path.join(root, rel)), 1),
+          {:ok, text} <- [Gatehouse.SourceCache.read(Path.join(root, rel))],
+          {line, number} <- Enum.with_index(String.split(text, ~r/(?<=\n)/, trim: true), 1),
           not Regex.match?(product, line),
           {kind, name} <- names(line),
           not MapSet.member?(allowed, name),

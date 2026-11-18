@@ -43,7 +43,12 @@ defmodule Gatehouse.SourceCache do
         value
 
       _ ->
-        {source, hash} = once({:read, path}, &read_hashed/1)
+        {source, hash} =
+          case once({:read, path}, &read_hashed/1) do
+            {:error, reason} -> raise File.Error, reason: reason, action: "read file", path: path
+            read -> read
+          end
+
         tag = tag || {:sha256, hash}
 
         case cached(table, scan, path, tag, portable) do
@@ -190,9 +195,27 @@ defmodule Gatehouse.SourceCache do
     :ets.delete(memo, {:waiting, key, ref})
   end
 
+  @doc """
+  The bytes of the file at `path`, read at most once per run within
+  `memoized/1` and shared with `fetch/5` (`testing/FR-1293`): `{:ok, bytes}`
+  or `{:error, reason}`.
+  """
+  @spec read(Path.t()) :: {:ok, binary()} | {:error, File.posix()}
+  def read(path) do
+    case once({:read, path}, &read_hashed/1) do
+      {:error, _} = error -> error
+      {source, _hash} -> {:ok, source}
+    end
+  end
+
+  # The `:file_reader` seam counts reads in a test (`testing/FR-1293`).
   defp read_hashed({:read, path}) do
-    source = File.read!(path)
-    {source, :crypto.hash(:sha256, source)}
+    reader = Gatehouse.Config.override(:file_reader) || (&File.read/1)
+
+    case reader.(path) do
+      {:ok, source} -> {source, :crypto.hash(:sha256, source)}
+      {:error, _} = error -> error
+    end
   end
 
   @doc "Writes each scan a fetch added to, and removes the files unread for a week."
@@ -270,7 +293,7 @@ defmodule Gatehouse.SourceCache do
 
       :ets.insert_new(table, {{:loading, scan}, self(), nil}) ->
         try do
-          :ets.insert(table, read(file(scan, portable)))
+          :ets.insert(table, read_rows(file(scan, portable)))
         after
           :ets.insert(table, {{:loaded, scan}, nil, nil})
         end
@@ -289,7 +312,7 @@ defmodule Gatehouse.SourceCache do
     end
   end
 
-  defp read(path) do
+  defp read_rows(path) do
     with {:ok, binary} <- File.read(path),
          {:ok, rows} when is_list(rows) <- safe_decode(binary) do
       File.touch(path)

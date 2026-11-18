@@ -29,6 +29,7 @@ defmodule Gatehouse.Steps do
   def step(:compile) do
     %Step{
       name: @compile_step,
+      tier: :cheap,
       checks: "compiles with warnings as errors",
       command: "compile --warnings-as-errors",
       run: task("compile", ["--warnings-as-errors"]),
@@ -39,6 +40,7 @@ defmodule Gatehouse.Steps do
   def step(:"deps.unlock") do
     %Step{
       name: "deps.unlock",
+      tier: :cheap,
       checks: "no unused entry in mix.lock",
       command: "deps.unlock --check-unused",
       run: fn _argv -> subprocess("deps.unlock", ["--check-unused"]) end,
@@ -49,6 +51,7 @@ defmodule Gatehouse.Steps do
   def step(:format) do
     %Step{
       name: "format",
+      tier: :cheap,
       checks: "the formatter would change nothing",
       command: "format --check-formatted",
       scope: "format",
@@ -113,6 +116,7 @@ defmodule Gatehouse.Steps do
   def step(:complexity) do
     %Step{
       name: "complexity",
+      tier: :cheap,
       checks:
         "each package's size, config reads and lone behaviours under their ceilings; overflow is reported",
       command: "gatehouse.complexity",
@@ -245,6 +249,7 @@ defmodule Gatehouse.Steps do
   def step(:doc_links) do
     %Step{
       name: "doc_links",
+      tier: :cheap,
       checks:
         "every relative link and anchor in the agent docs resolves (`verification/FR-1081`)",
       command: "gatehouse.step doc_links",
@@ -268,6 +273,7 @@ defmodule Gatehouse.Steps do
   def step(:readonly) do
     %Step{
       name: "readonly",
+      tier: :cheap,
       checks: "an agent's diff leaves the `readonly:` paths alone (`verification/FR-1003`)",
       command: "Gatehouse.Readonly.run/1",
       run: fn _argv -> Gatehouse.Readonly.run(Gatehouse.Config.root()) end,
@@ -282,6 +288,7 @@ defmodule Gatehouse.Steps do
   def step(:alias_check) do
     %Step{
       name: "alias_check",
+      tier: :cheap,
       checks: "a pre-push gate's mix alias records its pass (`testing/FR-1286`)",
       command: "Gatehouse.AliasCheck.run/1",
       paths: ["mix.exs"],
@@ -353,6 +360,7 @@ defmodule Gatehouse.Steps do
   def step(:shebang_mode) do
     %Step{
       name: "shebang_mode",
+      tier: :cheap,
       checks:
         "a tracked file that starts with `#!` is committed at mode 100755 (`testing/FR-1237`)",
       command: "Gatehouse.ShebangMode.run/1",

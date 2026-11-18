@@ -8,12 +8,13 @@ defmodule Gatehouse.Gates do
   """
   @moduledoc tier: :public
 
-  alias Gatehouse.{Config, Result, Step}
+  alias Gatehouse.{Config, Result, SourceCache, Step}
   alias Gatehouse.Gates.{Cheap, Overload, Yield}
 
   @compile_step "compile"
   @note_width 120
   @tempfail 75
+  @tiers_env "GATEHOUSE_TIERS"
 
   @doc """
   Runs `steps` and returns a result per step, in list order. A step starts
@@ -43,6 +44,15 @@ defmodule Gatehouse.Gates do
   the most steps that run side by side, so steps that share a loaded disk do
   not all wait on it at once (`gates/FR-028`).
 
+  A step with `tier: :cheap` runs before every other step: each step outside
+  the tier needs every cheap step, unless that cheap step waits on it, so a
+  cheap red skips them, naming the cheap steps that failed, and every cheap
+  step still reports. `GATEHOUSE_TIERS=off` adds no `needs` (`testing/FR-1292`).
+
+  The steps of one run share one `Gatehouse.SourceCache` memo, joined in
+  each step's process, so a file the steps read is read once per run; the
+  memo ends with the run (`testing/FR-1293`).
+
   A step's run function gives its outcome: `{:error, message}` or a raise is
   `:failed`, `{:warned, detail}` found a problem and does not block,
   `{:skipped, reason}` did not look, `:earlier` found every item it judges
@@ -51,6 +61,8 @@ defmodule Gatehouse.Gates do
   """
   @spec run([Step.t()], keyword()) :: [Result.t()]
   def run(steps, opts \\ []) do
+    {waits, tier} = tiered(steps)
+
     ctx = %{
       changed: Keyword.get(opts, :changed),
       planner: Keyword.get(opts, :planner, &Gatehouse.Planner.Whole.plan/2),
@@ -58,7 +70,8 @@ defmodule Gatehouse.Gates do
       on_result: Keyword.get(opts, :on_result, fn _ -> :ok end),
       before_step: Keyword.get(opts, :before_step, fn _ -> :ok end),
       classify: Keyword.get(opts, :classify, fn _message -> nil end),
-      waits: waits(steps),
+      waits: waits,
+      tier: tier,
       yield: if(Enum.any?(steps, & &1.suites), do: Yield.start(Keyword.get(opts, :yield, []))),
       cheap: MapSet.new(Keyword.get(opts, :cheap, [])),
       fast_red: Keyword.get(opts, :fast_red),
@@ -70,13 +83,17 @@ defmodule Gatehouse.Gates do
 
     started = System.monotonic_time(:millisecond)
 
-    try do
-      done = schedule(steps, %{}, %{}, ctx)
-      over_budget(Keyword.get(opts, :gate, "gate"), opts[:budget_s], started)
-      Enum.map(steps, &Map.fetch!(done, &1.name))
-    after
-      Yield.stop(ctx.yield)
-    end
+    SourceCache.memoized(fn memo ->
+      ctx = Map.put(ctx, :memo, memo)
+
+      try do
+        done = schedule(steps, %{}, %{}, ctx)
+        over_budget(Keyword.get(opts, :gate, "gate"), opts[:budget_s], started)
+        Enum.map(steps, &Map.fetch!(done, &1.name))
+      after
+        Yield.stop(ctx.yield)
+      end
+    end)
   end
 
   defp over_budget(_name, nil, _started), do: :ok
@@ -97,6 +114,10 @@ defmodule Gatehouse.Gates do
   @doc false
   @spec waits([Step.t()]) :: %{String.t() => [String.t()]}
   def waits(steps) do
+    steps |> tiered() |> elem(0)
+  end
+
+  defp declared_waits(steps) do
     names = MapSet.new(steps, & &1.name)
 
     steps
@@ -107,6 +128,51 @@ defmodule Gatehouse.Gates do
     end)
     |> elem(0)
     |> Map.new()
+  end
+
+  # testing/FR-1292: the waits with the cheap tier first, and the cheap steps
+  # each other step needs because of the tier. A cheap step keeps only the
+  # edges it declares to a step outside the tier, and a step a cheap step
+  # waits on, directly or not, does not need that cheap step.
+  defp tiered(steps) do
+    declared = declared_waits(steps)
+    cheap = for %Step{tier: :cheap, name: name} <- steps, do: name
+
+    if cheap == [] or Config.env(@tiers_env) == "off" do
+      {declared, %{}}
+    else
+      tier = MapSet.new(cheap)
+
+      waits =
+        Map.new(steps, fn step ->
+          waits = declared[step.name]
+
+          if MapSet.member?(tier, step.name) and step.after == nil,
+            do: {step.name, Enum.filter(waits, &(MapSet.member?(tier, &1) or &1 in step.needs))},
+            else: {step.name, waits}
+        end)
+
+      for %Step{name: other} <- steps,
+          not MapSet.member?(tier, other),
+          name <- cheap,
+          reduce: {waits, %{}} do
+        {waits, needs} ->
+          if reaches?(waits, [name], other, MapSet.new()),
+            do: {waits, needs},
+            else:
+              {Map.update!(waits, other, &Enum.uniq(&1 ++ [name])),
+               Map.update(needs, other, [name], &(&1 ++ [name]))}
+      end
+    end
+  end
+
+  defp reaches?(_waits, [], _to, _seen), do: false
+  defp reaches?(_waits, [to | _], to, _seen), do: true
+
+  defp reaches?(waits, [name | rest], to, seen) do
+    if MapSet.member?(seen, name),
+      do: reaches?(waits, rest, to, seen),
+      else: reaches?(waits, Map.get(waits, name, []) ++ rest, to, MapSet.put(seen, name))
   end
 
   # After a cheap red every pending step is ready: it settles as not run.
@@ -161,7 +227,10 @@ defmodule Gatehouse.Gates do
 
   defp settle(step, done, ctx) do
     blockers =
-      Enum.filter(step.needs, &(done[&1] && done[&1].status in [:failed, :blocked, :environment]))
+      Enum.filter(
+        Enum.uniq(step.needs ++ Map.get(ctx.tier, step.name, [])),
+        &(done[&1] && done[&1].status in [:failed, :blocked, :environment])
+      )
 
     environmental? = Enum.any?(blockers, &(done[&1].status == :environment or done[&1].kind))
 
@@ -283,7 +352,7 @@ defmodule Gatehouse.Gates do
         Yield.step(ctx.yield, lines, step)
 
         try do
-          plan_step(step, ctx)
+          SourceCache.memoized(ctx.memo, fn -> plan_step(step, ctx) end)
         after
           Yield.done(ctx.yield, lines)
           send(lines, {:flush, self()})
@@ -371,7 +440,9 @@ defmodule Gatehouse.Gates do
     measure = Gatehouse.Capped.measure()
 
     {status, message, peak, stats} =
-      case Gatehouse.Capped.run(fn -> raced(step, argv) end, cap,
+      case Gatehouse.Capped.run(
+             fn -> SourceCache.memoized(ctx.memo, fn -> raced(step, argv) end) end,
+             cap,
              sample: true,
              measure: measure
            ) do
