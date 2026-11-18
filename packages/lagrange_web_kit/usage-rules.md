@@ -71,3 +71,6 @@ invitations, and the endpoint's security headers.
 - A platform note is that pattern: a raised card, the author line
   (`:annotation`, muted, a tone icon), the sentence (`:prose`), then its
   actions in a row under it, aligned to the text's start.
+- Before changing anything a person sees, load the `ui-method` skill this
+  package ships (`package_skills: [:lagrange_web_kit]`); print dates through
+  `LagrangeWeb.Format.date/1` and `moment/1`.

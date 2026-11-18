@@ -24,6 +24,7 @@ defmodule Gatehouse.Config do
     :memory,
     :step_inputs,
     :skill_budget,
+    :kit,
     :skills,
     :complexity,
     :registries,
