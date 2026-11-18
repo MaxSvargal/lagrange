@@ -15,6 +15,7 @@ defmodule Gatehouse.Tests.Lanes do
   alias Gatehouse.Tests.DirCompiles
   alias Gatehouse.Tests.ItemMerge
   alias Gatehouse.Tests.LaneTotals
+  alias Gatehouse.Tests.OnlyTags
   alias Gatehouse.Tests.Prediction
   alias Gatehouse.Tests.Risk
   alias Gatehouse.Tests.Settings
@@ -599,6 +600,9 @@ defmodule Gatehouse.Tests.Lanes do
                      rss_cap
                    )}
                 end)
+
+              # testing/FR-1380: an item its tag filter left with no test passes with none.
+              status = OnlyTags.status(status, lane_args, log)
 
               # Before the slot goes back, so the lane it admits sees it.
               if status != 0 do
@@ -1920,6 +1924,8 @@ defmodule Gatehouse.Tests.Lanes do
 
     held_tests = call(table, :held, [root, selection.tests], %{})
     files = Map.new(Affected.lane_files(lanes, selection, held_tests, serial))
+    # testing/FR-1380: a lane filtered by `--only TAG` takes the files that can hold a TAG test.
+    files = OnlyTags.lane_files(files, lanes, fn -> Affected.graph(root, store) end)
     held = Enum.flat_map(call(table, :held_tags, [], []), &["--exclude", "#{&1}"])
 
     max_cases = max_cases(table)
