@@ -29,9 +29,11 @@ defmodule Mix.Tasks.Host.Deploy do
   The `digest` item names the content digest the build printed, the one
   `release.sh activate` checks and a staging tag records.
 
-  A failed cutover exits 1. A good cutover whose later check fails exits 3 and warns not to
-  deploy again, since that moves `previous` off the release a rollback needs. `--no-start`
-  has no cutover and exits 1 (`deployment/FR-200`).
+  A failed cutover exits 1. A good cutover whose later check fails exits 3 and warns that
+  one more deploy is the last before a rollback: the host keeps two rollback targets,
+  `previous` and `previous-2`, so the release before this deploy stays reachable through
+  one more deploy and no further (`deployment/FR-200`, `deployment/FR-428`). `--no-start`
+  has no cutover and exits 1.
   """
   use Mix.Task
 
@@ -39,8 +41,9 @@ defmodule Mix.Tasks.Host.Deploy do
 
   @lessons Gatehouse.Lessons
   @after_cutover "the cutover succeeded and a later check failed"
-  @do_not_redeploy "do not run mix host.deploy again: a second deploy moves previous off the " <>
-                     "release a rollback needs"
+  @do_not_redeploy "deploy at most once more before mix host.rollback: the release before " <>
+                     "this deploy stays a rollback target, as previous-2, through one more " <>
+                     "deploy and no further"
 
   @impl Mix.Task
   def run(argv), do: run(argv, [])
@@ -232,7 +235,7 @@ defmodule Mix.Tasks.Host.Deploy do
         [cutover | Enum.map(items, &not_a_redeploy/1)] ++
           [Report.item("warn", "redeploy", @do_not_redeploy)],
         opts,
-        headline: "#{@after_cutover}, so do not run mix host.deploy again",
+        headline: "#{@after_cutover}, so deploy at most once more before mix host.rollback",
         exit_status: 3
       )
     else
