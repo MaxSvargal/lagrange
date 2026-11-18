@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- One gate run's steps share one `Gatehouse.SourceCache` memo, joined in each step's process, so a file the steps read is read once per run; `Gatehouse.SourceCache.read/1` reads through it, and `Gatehouse.Text` and `Gatehouse.PromptNames` read with it (`testing/FR-1293`).
+
 - `Gatehouse.Step` takes `tier: :cheap`: within one gate run every other step needs every cheap step, so a cheap red skips the rest, naming the cheap steps that failed, while each cheap step still reports. `GATEHOUSE_TIERS=off` adds no `needs` (`testing/FR-1292`).
 
 - `mix gatehouse.table` prints the cheap tier, each cheap step with its median over its last 20 ledger rows (`Gatehouse.Catches.medians/2`), and warns naming a cheap step whose median exceeds 45 s (`testing/FR-1292`).

@@ -68,7 +68,7 @@ defmodule Gatehouse.Config do
   # `:root`, `:base` (the ref `Gatehouse.Base.with_ref/2` scopes),
   # `:base_mirror` (the mirror a prepush run judges against, scoped by `Gatehouse.Gates`),
   # `:base_env` (the `GATEHOUSE_BASE` reading, a value or `:unset`),
-  # `:step_run_id` (a prepush step-log run id), `:cache_dir`, `:docker_free_bytes`, `:disk_free_bytes`, `:disk_floor_env`
+  # `:step_run_id` (a prepush step-log run id), `:cache_dir`, `:file_reader` (a function in place of `File.read/1` for `Gatehouse.SourceCache.read/1`), `:docker_free_bytes`, `:disk_free_bytes`, `:disk_floor_env`
   # (a value or `:unset`), `:cheap_env` (the `GATEHOUSE_CHEAP_*` readings, a map), `:heavy_port`, `:heavy_runs`, `:loadavg` (a load file or a number for `Gatehouse.HeavyRun.Seat.load/0`), `:env` (the OS variables `env/1` reads, a map), `:host_seats` (the host seat ports), `:docker`, `:git` and `:shellcheck`
   # (executables), `:ps_command` (`{executable, args}` that lists the machine's processes), and `:mix_test` (a function in place of
   # `Gatehouse.Mutation.Runner.mix_test/5` for `Gatehouse.Tests.ReachReplay`).

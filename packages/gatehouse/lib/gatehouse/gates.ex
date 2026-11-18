@@ -8,7 +8,7 @@ defmodule Gatehouse.Gates do
   """
   @moduledoc tier: :public
 
-  alias Gatehouse.{Config, Result, Step}
+  alias Gatehouse.{Config, Result, SourceCache, Step}
   alias Gatehouse.Gates.{Cheap, Overload, Yield}
 
   @compile_step "compile"
@@ -49,6 +49,10 @@ defmodule Gatehouse.Gates do
   cheap red skips them, naming the cheap steps that failed, and every cheap
   step still reports. `GATEHOUSE_TIERS=off` adds no `needs` (`testing/FR-1292`).
 
+  The steps of one run share one `Gatehouse.SourceCache` memo, joined in
+  each step's process, so a file the steps read is read once per run; the
+  memo ends with the run (`testing/FR-1293`).
+
   A step's run function gives its outcome: `{:error, message}` or a raise is
   `:failed`, `{:warned, detail}` found a problem and does not block,
   `{:skipped, reason}` did not look, and anything else is `:ok`
@@ -78,13 +82,17 @@ defmodule Gatehouse.Gates do
 
     started = System.monotonic_time(:millisecond)
 
-    try do
-      done = schedule(steps, %{}, %{}, ctx)
-      over_budget(Keyword.get(opts, :gate, "gate"), opts[:budget_s], started)
-      Enum.map(steps, &Map.fetch!(done, &1.name))
-    after
-      Yield.stop(ctx.yield)
-    end
+    SourceCache.memoized(fn memo ->
+      ctx = Map.put(ctx, :memo, memo)
+
+      try do
+        done = schedule(steps, %{}, %{}, ctx)
+        over_budget(Keyword.get(opts, :gate, "gate"), opts[:budget_s], started)
+        Enum.map(steps, &Map.fetch!(done, &1.name))
+      after
+        Yield.stop(ctx.yield)
+      end
+    end)
   end
 
   defp over_budget(_name, nil, _started), do: :ok
@@ -343,7 +351,7 @@ defmodule Gatehouse.Gates do
         Yield.step(ctx.yield, lines, step)
 
         try do
-          plan_step(step, ctx)
+          SourceCache.memoized(ctx.memo, fn -> plan_step(step, ctx) end)
         after
           Yield.done(ctx.yield, lines)
           send(lines, {:flush, self()})
@@ -431,7 +439,9 @@ defmodule Gatehouse.Gates do
     measure = Gatehouse.Capped.measure()
 
     {status, message, peak, stats} =
-      case Gatehouse.Capped.run(fn -> raced(step, argv) end, cap,
+      case Gatehouse.Capped.run(
+             fn -> SourceCache.memoized(ctx.memo, fn -> raced(step, argv) end) end,
+             cap,
              sample: true,
              measure: measure
            ) do
