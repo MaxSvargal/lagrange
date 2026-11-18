@@ -70,3 +70,69 @@ scenarios:
   - id: deployment/FR-244/S7
     test: test/host_loop_access_test.exs
     app: lagrange_host
+  - id: coding-loop/FR-180/S5
+    test: test/lagrange/loop/person_test.exs
+    app: lagrange_loop
+  - id: verification/FR-1312/S1
+    test: test/claude_plugin/session_actor_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1312/S2
+    test: test/claude_plugin/session_actor_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1312/S3
+    test: test/gatehouse/actor_binding_test.exs
+    app: gatehouse
+  - id: verification/FR-1312/S4
+    test: test/gatehouse/actor_binding_test.exs
+    app: gatehouse
+  - id: verification/FR-1312/S5
+    test: test/gatehouse/actor_binding_test.exs
+    app: gatehouse
+  - id: verification/FR-1313/S1
+    test: test/gatehouse/config_env_test.exs
+    app: gatehouse
+  - id: verification/FR-1313/S2
+    test: test/gatehouse/config_env_test.exs
+    app: gatehouse
+  - id: verification/FR-1313/S3
+    test: test/gatehouse/config_env_test.exs
+    app: gatehouse
+  - id: verification/FR-1313/S4
+    test: test/gatehouse/config_env_test.exs
+    app: gatehouse
+  - id: verification/FR-1313/S5
+    test: test/gatehouse/config_env_test.exs
+    app: gatehouse
+  - id: verification/FR-1314/S1
+    test: test/gatehouse/open_spec/approve_actor_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1314/S2
+    test: test/gatehouse/person_commit_signature_test.exs
+    app: gatehouse
+  - id: verification/FR-1314/S3
+    test: test/gatehouse/person_commit_signature_test.exs
+    app: gatehouse
+  - id: verification/FR-1314/S4
+    test: test/gatehouse/person_commit_signature_test.exs
+    app: gatehouse
+  - id: verification/FR-1314/S5
+    test: test/gatehouse/person_commit_signature_test.exs
+    app: gatehouse
+  - id: verification/FR-1314/S6
+    test: test/gatehouse/person_commit_signature_test.exs
+    app: gatehouse
+  - id: verification/FR-1302/S1
+    test: test/gatehouse/source_rules/test_integrity_person_test.exs
+    app: gatehouse
+  - id: verification/FR-1302/S2
+    test: test/gatehouse/source_rules/test_integrity_person_test.exs
+    app: gatehouse
+  - id: verification/FR-1302/S3
+    test: test/gatehouse/source_rules/test_integrity_person_test.exs
+    app: gatehouse
+  - id: verification/FR-1302/S4
+    test: test/gatehouse/source_rules/test_integrity_person_test.exs
+    app: gatehouse
+  - id: verification/FR-1302/S5
+    test: test/gatehouse/source_rules/test_integrity_person_test.exs
+    app: gatehouse
