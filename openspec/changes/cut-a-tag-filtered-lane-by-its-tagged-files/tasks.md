@@ -9,4 +9,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix precommit --base land/1118f` and `openspec validate cut-a-tag-filtered-lane-by-its-tagged-files --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [x] 2.1 Run `mix precommit --base land/1118f` and `openspec validate cut-a-tag-filtered-lane-by-its-tagged-files --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}

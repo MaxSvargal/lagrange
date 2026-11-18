@@ -3,8 +3,9 @@
 A RESHER precommit pinned at Lagrange 22c3a8dbc was red with every real
 test passing. RESHER's lane table has a `storage` lane with `--only
 storage`, a `:single` lane. The step's queue (`testing/FR-1243`) gave that
-lane every selected file of its directory and cut it by file count and
-recorded file time, which counts the files' untagged tests too. Items
+lane every selected file of its directory
+(`packages/gatehouse/lib/gatehouse/tests/lanes.ex:1826`) and cut it by file
+count and recorded file time, which counts the files' untagged tests too. Items
 `storage-r0-1of5` to `4of5` and `storage-r1` held only files with no test
 tagged `:storage`; `mix test` exited 1 with "The --only option was given to
 "mix test" but no test was executed", and the lane was red.
