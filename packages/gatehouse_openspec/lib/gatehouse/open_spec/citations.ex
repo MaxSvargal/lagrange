@@ -92,9 +92,17 @@ defmodule Gatehouse.OpenSpec.Citations do
       case Enum.filter(files, &(&1 == path or String.ends_with?(&1, "/" <> path))) do
         [file] -> {:ok, file}
         [] -> {:error, "no file `#{path}`"}
-        many -> {:error, "#{length(many)} files end in `#{path}`; give a longer path"}
+        many -> {:error, ambiguous(many, path)}
       end
     end
+  end
+
+  # A bare root name stays ambiguous (`verification/FR-1018/S2`): it is as
+  # often a copy in another repository. The hint names the form that
+  # resolves to this repository's root file.
+  defp ambiguous(files, path) do
+    hint = if path in files, do: " (`./#{path}` for the root one)", else: ""
+    "#{length(files)} files end in `#{path}`; give a longer path" <> hint
   end
 
   defp lines(path) do
