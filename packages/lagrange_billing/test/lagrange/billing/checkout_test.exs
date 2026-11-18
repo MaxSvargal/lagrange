@@ -304,6 +304,7 @@ defmodule Lagrange.Billing.CheckoutTest do
       refute Subscriptions.pending?(tenant.id)
     end
 
+    @tag subject: "Lagrange.Billing.Subscriptions/declined-payment-keeps-its-reason"
     test "a payment the provider declined keeps its reason and answers it", %{tenant: tenant} do
       assert {:ok, "https://pay.test/" <> ref} =
                Subscriptions.checkout(tenant, plan!(%{"USD" => 2000}), @return)
@@ -315,7 +316,8 @@ defmodule Lagrange.Billing.CheckoutTest do
       assert :ok = Subscriptions.confirm_checkouts(tenant.id)
     end
 
-    test "a prepaid upgrade left unpaid opens a fresh page on the next try", %{tenant: tenant} do
+    @tag subject: "Lagrange.Billing.Subscriptions/unpaid-upgrade-retries-fresh"
+    test "a prepaid upgrade left unpaid opens a fresh checkout on the next try", %{tenant: tenant} do
       assert {:ok, "https://pay.test/" <> ref} =
                Subscriptions.checkout(tenant, plan!(%{"USD" => 2000}), @return)
 
