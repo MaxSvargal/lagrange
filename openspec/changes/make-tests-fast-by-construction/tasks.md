@@ -40,7 +40,21 @@
   Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/fixtures.ex -- the build error dropped the fixture's name
   Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/fixtures_test.exs:110 -- "a builder that raises fails the module once, naming the fixture, and runs no test"
   - [x] 3.2.1 Stable part: `packages/lagrange_test_kit/lib/lagrange_test_kit/fixtures.ex`, `packages/lagrange_test_kit/test/lagrange_test_kit/fixtures_test.exs`, `packages/lagrange_test_kit/api.snapshot`, `packages/lagrange_test_kit/usage-rules.md`
-- [ ] 3.3 Write `testing/FR-1100/S4` and `S5` first, then add the `setup_rebuilds` rule and the `tests: [fixture_builders:]` key with the list of task 1.1. Done when `test_hygiene_setup_test.exs` grades S4 and S5 green, the rule's own test finds every listed builder as a real function, and the rule's count in each package's `test.ceiling` is written at today's value.
+- [x] 3.3 Write `testing/FR-1100/S4` and `S5` first, then add the `setup_rebuilds` rule and the `tests: [fixture_builders:]` key, a known key of `Gatehouse.Tests.Settings` that keys no test, with an empty list (SCR-002). Done when `test_hygiene_setup_test.exs` grades S4 and S5 green, the rule's own test finds every listed builder as a real function, and the rule's count in each package's `test.ceiling` is written at today's value.
+  Verify: `cd packages/lagrange_gen && mix test test/lagrange_gen/test_hygiene_setup_test.exs` (5 tests); `cd packages/gatehouse && mix test test/gatehouse/tests/settings_test.exs test/gatehouse/source_rules/project_rules_test.exs` (22 tests). With the empty list the rule has no hit, so today's value of every `hygiene_setup_rebuilds` row is 0, which a missing row means; `Ops.KitSurface.kit/1` finds `LagrangeTestKit.Fixtures.once/2` on the kit's surface.
+  Fault-injection: packages/lagrange_gen/lib/lagrange_gen/test_hygiene.ex -- a `setup` that takes a context was flagged whether its body reads the context or not
+  Caught-by: packages/lagrange_gen/test/lagrange_gen/test_hygiene_setup_test.exs:64 -- "a setup that builds from the test's context is not flagged"
+  Fault-injection: packages/lagrange_gen/lib/lagrange_gen/test_hygiene.ex -- the module's aliases were not expanded before the builder lookup
+  Caught-by: packages/lagrange_gen/test/lagrange_gen/test_hygiene_setup_test.exs:59 -- "a setup that ignores the context it takes is flagged, through the module's alias"
+  Fault-injection: packages/lagrange_gen/lib/lagrange_gen/test_hygiene.ex -- every remote call counted as a builder, listed or not
+  Caught-by: packages/lagrange_gen/test/lagrange_gen/test_hygiene_setup_test.exs:50 -- "a setup that takes no context and calls a listed builder is flagged, naming Fixtures.once/2"
+  Fault-injection: packages/lagrange_gen/test/lagrange_gen/test_hygiene_setup_test.exs -- `real?/1` held for any module name
+  Caught-by: packages/lagrange_gen/test/lagrange_gen/test_hygiene_setup_test.exs:68 -- "every builder .gatehouse.exs lists is a function some module of the repository defines"
+  Fault-injection: packages/gatehouse/lib/gatehouse/source_rules/test_hygiene.ex -- the scan cache ignored the rows' `cache_key/0`
+  Caught-by: packages/gatehouse/test/gatehouse/source_rules/project_rules_test.exs:364 -- "a changed cache_key/0 of the rows rescans a file whose content did not change"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/settings.ex -- `fixture_builders:` left out of the keys the digest drops
+  Caught-by: packages/gatehouse/test/gatehouse/tests/settings_test.exs:60 -- "fixture_builders: is accepted and changes no test's key"
+- [ ] 3.3.1 After task 1.1, seed `tests: [fixture_builders:]` with the builders design.md lists (SCR-002). Done when the rule's own test finds each of them as a real function and each package's `hygiene_setup_rebuilds` row in `test.ceiling` is written at the count the seeded list gives.
 - [ ] 3.4 Move three files that task 1.1 found rebuilding a fixture per test to `Fixtures.once/2`, one per commit, each with its median before and after in the commit body. Done when each file's median fell and the count of `setup_rebuilds` fell by three.
 
 ## 4. A converged container (`testing/FR-1101`)

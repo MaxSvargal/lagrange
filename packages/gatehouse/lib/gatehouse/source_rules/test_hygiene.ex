@@ -9,7 +9,9 @@ defmodule Gatehouse.SourceRules.TestHygiene do
   `source_rules:` in `.gatehouse.exs` names the `tests:` globs scanned, the
   `seams:` file whose row per rule name maps a permitted file to its reason,
   and `hygiene:`: `rows:`, the module holding the rows (`rules/0`,
-  `findings/1,2` and `added_lines/1`); `projects:`, the globs a clock row's
+  `findings/1,2`, `added_lines/1` and, optionally, `cache_key/0`: what its
+  findings read besides their code, such as a builder list, so a change to it
+  rescans every file); `projects:`, the globs a clock row's
   own globs are relative to; `clock:`, more files the clock rows read;
   `practices:`, the doc each refusal links; and `since:`, the change a seeded
   ceiling row names. Without `hygiene:` the rules check nothing.
@@ -212,7 +214,7 @@ defmodule Gatehouse.SourceRules.TestHygiene do
   defp scan(root, config) do
     hygiene = config[:hygiene]
     rows = hygiene[:rows]
-    md5 = rows.module_info(:md5)
+    md5 = {rows.module_info(:md5), rows_key(rows)}
     projects = Keyword.get(hygiene, :projects, [])
 
     tests =
@@ -238,6 +240,11 @@ defmodule Gatehouse.SourceRules.TestHygiene do
       added: added(root, rows),
       origins: origins(root)
     }
+  end
+
+  defp rows_key(rows) do
+    Code.ensure_loaded(rows)
+    if function_exported?(rows, :cache_key, 0), do: rows.cache_key()
   end
 
   defp test_hits(source, rows), do: for(f <- rows.findings(source), do: {f.rule, f.line})
