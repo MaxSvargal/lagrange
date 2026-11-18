@@ -10,7 +10,10 @@
   Caught-by: packages/gatehouse/test/gatehouse/tests/affected_since_base_test.exs:59 -- "the fork, not the tip, starts the diff" (2 of 3 selected, the C test with it); :67 and :78 failed too
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/affected.ex -- the fork taken by `git merge-base` from the `.gatehouse.exs` base in place of `Gatehouse.Base.fork/2`
   Caught-by: packages/gatehouse/test/gatehouse/tests/affected_since_base_test.exs:87 -- "the base comes from the base resolution" (the line named `main`'s fork, not `develop`'s)
-- [ ] 1.3 Write `testing/FR-1374/S4` first in the same file, the closure built with `mode: :node`: one fixture module with functions `f` and `g`, the branch commit changing `f`, a later `main` commit changing `g`, one test reaching each. Red until 1.2 lands; then green with no code change if 1.2 passes the fork as `since/2`'s `ref`. Verify S4 and the node-mode test of `affected_test.exs`. Oracle: a clause that diffs from the fork but hands the closure `base:` the base name reads `g`'s hash at `main`'s tip, finds it changed, and selects the test that reaches only `g`; S4 fails. {tokens: 10000}
+- [x] 1.3 Write `testing/FR-1374/S4` first in the same file, the closure built with `mode: :node`: one fixture module with functions `f` and `g`, the branch commit changing `f`, a later `main` commit changing `g`, one test reaching each. Red until 1.2 lands; then green with no code change if 1.2 passes the fork as `since/2`'s `ref`. Verify S4 and the node-mode test of `affected_test.exs`. Oracle: a clause that diffs from the fork but hands the closure `base:` the base name reads `g`'s hash at `main`'s tip, finds it changed, and selects the test that reaches only `g`; S4 fails. {tokens: 10000}
+  Verify: `mix gatehouse.flake` of `affected_since_base_test.exs` and `affected_test.exs` (FR-002/S4), `--repeat 1 --load 0`, both ok; S4 green with no code change, 1.2 already passing the fork as `since/2`'s `ref`.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/affected.ex -- `since_base/1` diffed from the fork but gave `TestClosure.affected_in/3` `base:` the base name
+  Caught-by: packages/gatehouse/test/gatehouse/tests/affected_since_base_test.exs:87 -- "function reach compares with the fork" (2 of 5 selected, the `g` test with them)
 
 ## 2. No fork
 

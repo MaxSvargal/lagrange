@@ -83,6 +83,33 @@ defmodule Gatehouse.Tests.AffectedSinceBaseTest do
     refute Enum.any?(lines, &String.contains?(&1, @c_file))
   end
 
+  @tag scenario: "testing/FR-1374/S4"
+  test "function reach compares with the fork", ctx do
+    pair = fn f, g -> "defmodule Shop.Pair do\n  def f, do: #{f}\n  def g, do: #{g}\nend\n" end
+    GitFixture.put!(ctx.root, "lib/shop/pair.ex", pair.(1, 1))
+
+    for name <- ~w(f g) do
+      GitFixture.put!(ctx.root, "test/shop/pair_#{name}_test.exs", """
+      defmodule Shop.Pair#{String.upcase(name)}Test do
+        use ExUnit.Case
+        test "#{name}", do: Shop.Pair.#{name}()
+      end
+      """)
+    end
+
+    fork = ctx.root |> GitFixture.commit!("pair") |> head()
+    GitFixture.git!(ctx.root, ["checkout", "-q", "-b", "lane"])
+    GitFixture.put!(ctx.root, "lib/shop/pair.ex", pair.(2, 1))
+    GitFixture.commit!(ctx.root, "branch changes f")
+    on_branch!(ctx.root, "main", "lib/shop/pair.ex", pair.(1, 3))
+
+    assert run(ctx, ["--since-base", "--explain", "--dry-run"], :unset, :node) == [
+             "base: main (fork #{fork})",
+             "1 of 5 test files selected",
+             "  test/shop/pair_f_test.exs  <- lib/shop/pair.ex: Shop.Pair.f"
+           ]
+  end
+
   @tag scenario: "testing/FR-1374/S5"
   test "the base comes from the base resolution", ctx do
     config = Path.join(ctx.root, ".gatehouse.exs")
