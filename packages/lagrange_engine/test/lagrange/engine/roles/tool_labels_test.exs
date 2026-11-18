@@ -11,7 +11,7 @@ defmodule Lagrange.Engine.Roles.ToolLabelsTest do
     assert russian =~ "never in English unless that is their language"
   end
 
-  @tag subject: "Lagrange.Engine.Roles.PromptSections.tool_labels/2"
+  @tag subject: "Lagrange.Engine.Roles.PromptSections.tool_labels/0"
   test "without a locale the labels follow the request's language alone" do
     text = PromptSections.tool_labels()
 

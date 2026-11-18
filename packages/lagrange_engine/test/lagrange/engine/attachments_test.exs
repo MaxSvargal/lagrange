@@ -40,7 +40,7 @@ defmodule Lagrange.Engine.AttachmentsTest do
   @tag subject: "Lagrange.Engine.Attachments/context-attachments-reach-launch"
   test "a message's context attachments reach the launch beside its own files", ctx do
     message =
-      message!(ctx, "the brief", %{
+      message!(ctx, "the request", %{
         "attachments" => [file("a1", "sketch.png")],
         "context_attachments" => [file("c1", "menu.pdf")]
       })
