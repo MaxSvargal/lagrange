@@ -135,6 +135,12 @@ Moved from `slim-the-docker-tier` Decision 12 with task 11.1 (now 2.4) on 2026-1
 - Could miss: a lane reading a dependency's build that is still being written (a race, seen as a spurious compile error or a stale beam).
 - Closed by: the edge covers path dependencies; a lane whose package graph cannot be read waits for the whole step, as today; the scenario test runs a dependent package against a slow fake writer.
 
+Amended by SCR-005 (accepted 2026-11-19) with three decisions:
+
+- D10a, a compile wait per directory. `Gatehouse.Tests.Lanes.compile_lane_dirs/4` compiles a lane directory once its packages are ready in the build registry, and always before that directory's first lane. A ready directory's lanes start without waiting for the other directories. A directory whose compile fails starts none of its lanes and fails the run with its output (`testing/FR-1229/S4`). Lanes that have already started run to their end.
+- D10b, a build registry for the whole VM (`Gatehouse.Tests.BuildRegistry`). The gate opens it before the suites step or any writer starts. It lists each writer that reports per package with the packages that writer will build, so a lane can never miss a writer that has not started yet. A writer marks a package done or failed as it finishes it; a package skipped on its hash (D9) is marked done at once. When a writer ends, it marks every package it still holds: done on a pass, failed otherwise. A directory is ready when every listed writer has marked its package and that package's in-repo path dependencies done. A failed mark starts no lane of the directory. With no registry open (precommit, a person's run) nothing waits.
+- D10c, needs. `stage_needs/2` gives the suites step `compile` plus each build writer that does not report per package. `boundary.packages` reports per package and leaves the list. `packages compile alone`, `gettext` and `ash_codegen` stay in it until each reports through the registry.
+
 ### D11. A static step whose every project passed ends at once (`testing/FR-1306`)
 
 Moved from `bound-the-prepush-plan-and-stop-it-at-the-first-red` D5 with task 6.1 (now 2.3) on 2026-11-16.
