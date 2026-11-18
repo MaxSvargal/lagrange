@@ -17,7 +17,12 @@
 
 ## 2. No fork
 
-- [ ] 2.1 Write `testing/FR-1375/S1` and `S2` first in `affected_since_base_test.exs`: S1 with base `nowhere`, S2 with an orphan branch made by `git checkout --orphan` and one commit as the base. Red on 1.2's code, whose `with` has no error branch and raises. Then add design D4's branch: the line `base: <base>, no fork: <reason>` and every test of the graph with the cause `no fork`. Verify S1, S2 and the tests of 1.1 to 1.3. Oracle: a fallback that returns the pass-store selection selects nothing on S1's store holding every key as passed, and one that returns `[]` selects nothing at all; both fail S1's "every test file" assertion, which S1 sets up by recording every key in the store first. {tokens: 10000}
+- [x] 2.1 Write `testing/FR-1375/S1` and `S2` first in `affected_since_base_test.exs`: S1 with base `nowhere`, S2 with an orphan branch made by `git checkout --orphan` and one commit as the base. Red on 1.2's code, whose `with` has no error branch and raises. Then add design D4's branch: the line `base: <base>, no fork: <reason>` and every test of the graph with the cause `no fork`. Verify S1, S2 and the tests of 1.1 to 1.3. Oracle: a fallback that returns the pass-store selection selects nothing on S1's store holding every key as passed, and one that returns `[]` selects nothing at all; both fail S1's "every test file" assertion, which S1 sets up by recording every key in the store first. {tokens: 10000}
+  Verify: `mix gatehouse.flake` of `affected_since_base_test.exs` (S1 to S5, FR-1375/S1 and S2) and `affected_test.exs`, `--repeat 1 --load 0`, both ok; red before the branch with `Protocol.UndefinedError` on 1.2's `{:error, reason}`.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/affected.ex -- the no-fork branch returned the pass-store selection
+  Caught-by: packages/gatehouse/test/gatehouse/tests/affected_since_base_test.exs:135 -- "a missing base runs the whole suite" (0 of 3 selected over a store holding every key)
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/affected.ex -- the no-fork branch returned `[]`
+  Caught-by: packages/gatehouse/test/gatehouse/tests/affected_since_base_test.exs:135 and :146 -- "a missing base runs the whole suite", "an unrelated history runs the whole suite" (0 of 3 selected)
 
 ## 3. Documentation and gates
 

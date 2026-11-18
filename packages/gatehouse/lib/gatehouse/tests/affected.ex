@@ -277,13 +277,19 @@ defmodule Gatehouse.Tests.Affected do
   end
 
   # `testing/FR-1374`: the diff from where HEAD left the resolved base, so
-  # commits the base gained after the fork select nothing.
+  # commits the base gained after the fork select nothing. No fork selects
+  # every test (`testing/FR-1375`).
   defp since_base(graph) do
     base = Gatehouse.Base.ref(graph.root)
 
-    with {:ok, fork} <- Gatehouse.Base.fork(graph.root, base) do
-      Mix.shell().info("base: #{base} (fork #{fork})")
-      since(graph, fork)
+    case Gatehouse.Base.fork(graph.root, base) do
+      {:ok, fork} ->
+        Mix.shell().info("base: #{base} (fork #{fork})")
+        since(graph, fork)
+
+      {:error, reason} ->
+        Mix.shell().info("base: #{base}, no fork: #{reason}")
+        Enum.map(graph.tests, &{&1, "no fork"})
     end
   end
 

@@ -1,4 +1,4 @@
-# protects: testing/FR-1374
+# protects: testing/FR-1374, testing/FR-1375
 defmodule Gatehouse.Tests.AffectedSinceBaseTest do
   use ExUnit.Case, async: true
 
@@ -7,6 +7,7 @@ defmodule Gatehouse.Tests.AffectedSinceBaseTest do
   alias Gatehouse.GitFixture
   alias Gatehouse.Tests.Affected
   alias Gatehouse.Tests.Closure
+  alias Gatehouse.Tests.Store
 
   @a "test/shop/hosting/a_test.exs"
   @b_file "lib/shop/hosting/b.ex"
@@ -128,5 +129,31 @@ defmodule Gatehouse.Tests.AffectedSinceBaseTest do
 
     assert hd(run(ctx, ["--since-base", "--dry-run"], "develop")) ==
              "base: develop (fork #{develop})"
+  end
+
+  @tag scenario: "testing/FR-1375/S1"
+  test "a missing base runs the whole suite", ctx do
+    graph = Closure.build(ctx.root, ports: Fixture.ports())
+    for {_test, key} <- Closure.keys_in(graph, graph.tests), do: Store.record(ctx.store, key)
+    {:error, reason} = Gatehouse.Base.fork(ctx.root, "nowhere")
+
+    assert run(ctx, ["--since-base", "--dry-run"], "nowhere") ==
+             ["base: nowhere, no fork: #{reason}", "3 of 3 test files selected"] ++
+               Enum.map(graph.tests, &"  #{&1}")
+  end
+
+  @tag scenario: "testing/FR-1375/S2"
+  test "an unrelated history runs the whole suite", ctx do
+    GitFixture.git!(ctx.root, ["checkout", "-q", "--orphan", "orphan"])
+    GitFixture.git!(ctx.root, ["rm", "-rfq", "."])
+    GitFixture.put!(ctx.root, "other.txt", "other\n")
+    GitFixture.commit!(ctx.root, "orphan")
+    GitFixture.git!(ctx.root, ["checkout", "-q", "main"])
+    graph = Closure.build(ctx.root, ports: Fixture.ports())
+    {:error, reason} = Gatehouse.Base.fork(ctx.root, "orphan")
+
+    assert run(ctx, ["--since-base", "--explain", "--dry-run"], "orphan") ==
+             ["base: orphan, no fork: #{reason}", "3 of 3 test files selected"] ++
+               Enum.map(graph.tests, &"  #{&1}  <- no fork")
   end
 end
