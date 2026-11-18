@@ -278,6 +278,17 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
     end
   end
 
+  test "a declined payment carries the bank's reason; another closed one carries none" do
+    {:ok, %{ref: ref}} = AmeriaBank.start(@order, "https://shop.example/r", "order-d-1")
+    ["l", id, _expires] = String.split(ref, ".")
+
+    AmeriaBankStub.settle(id, %{"OrderStatus" => "6", "Description" => "Card declined"})
+    assert {:ok, %{status: :canceled, reason: "Card declined"}} = AmeriaBank.payment(ref)
+
+    AmeriaBankStub.settle(id, %{"OrderStatus" => "3"})
+    assert {:ok, %{status: :canceled, reason: nil}} = AmeriaBank.payment(ref)
+  end
+
   describe "a started payment naming another order" do
     test "a started payment that names another order, or none, is renumbered once and never sent to" do
       with_config(:lagrange_payments,

@@ -183,7 +183,7 @@ defmodule Lagrange.Hosting.Beam.Placements do
   platform node ends every `:peer` sandbox, local or remote. A gateway client's
   sandbox outlives it, so its placement is kept, and each
   such `:running` sandbox with no placement is placed on the local gateway
-  without the capacity check, as `grow/2` raises a reservation. Without a
+  without the capacity check, as `refit/4` raises a reservation. Without a
   placed mechanism it only releases the placements whose holder is gone.
   """
   @spec register_local() :: :ok
@@ -334,10 +334,13 @@ defmodule Lagrange.Hosting.Beam.Placements do
   end
 
   @doc """
-  Whether an available gateway has room for a cap of `memory_mb` and is below
-  its launch limit.
+  Whether an available gateway has room for `memory_mb`, or for what a sandbox
+  record's placement would reserve, and is below its launch limit.
   """
-  @spec room_for?(non_neg_integer() | nil) :: boolean()
+  @spec room_for?(SandboxRecord.t() | non_neg_integer() | nil) :: boolean()
+  def room_for?(%SandboxRecord{id: id, memory_limit_mb: limit}),
+    do: room_for?(reservation_mb(id, limit))
+
   def room_for?(memory_mb) do
     query =
       Gateway
@@ -476,13 +479,43 @@ defmodule Lagrange.Hosting.Beam.Placements do
   end
 
   @doc """
-  Raises `placement`'s reservation, and its gateway's, to `memory_mb` when that
-  is more than it reserves, without the capacity check; the sandbox is not
-  stopped (`sandbox/FR-288`). `placement` carries its `:gateway`.
+  Fits `placement`'s reservation, and its gateway's, to what its environment's
+  readings call for, never below `peak_mb`, without the capacity check; the
+  sandbox is not stopped (`sandbox/FR-288`). A reservation made with no
+  readings, such as one adopted on boot, falls to the readings once they exist.
+  `placement` carries its `:gateway`.
   """
+  @spec refit(Placement.t(), Ecto.UUID.t(), non_neg_integer() | nil, non_neg_integer()) :: :ok
+  def refit(
+        %Placement{memory_mb: reserved, gateway: gateway} = placement,
+        environment_id,
+        cap_mb,
+        peak_mb
+      )
+      when is_integer(reserved) do
+    fitted =
+      environment_id
+      |> Reservation.p95_bytes()
+      |> Reservation.amount_mb(memory_mb(cap_mb), reservation_config())
+      |> max(peak_mb)
+
+    if fitted != reserved, do: resize(placement, gateway, reserved, fitted)
+    :ok
+  end
+
+  def refit(_placement, _environment_id, _cap_mb, _peak_mb), do: :ok
+
+  @deprecated "Use refit/4. Removed after 2026-12-31."
   @spec grow(Placement.t(), non_neg_integer()) :: :ok
   def grow(%Placement{memory_mb: reserved, gateway: gateway} = placement, memory_mb)
       when is_integer(reserved) and memory_mb > reserved do
+    resize(placement, gateway, reserved, memory_mb)
+    :ok
+  end
+
+  def grow(_placement, _memory_mb), do: :ok
+
+  defp resize(placement, gateway, reserved, memory_mb) do
     Ash.transact([Placement, Gateway], fn ->
       placement
       |> Ash.Changeset.for_update(:resize, %{memory_mb: memory_mb}, authorize?: false)
@@ -502,11 +535,7 @@ defmodule Lagrange.Hosting.Beam.Placements do
       _within_total ->
         :ok
     end
-
-    :ok
   end
-
-  def grow(_placement, _memory_mb), do: :ok
 
   @doc "Sets `gateway`'s total to `memory_mb` through its registration."
   @spec set_total(Gateway.t(), non_neg_integer()) :: :ok | {:error, term()}

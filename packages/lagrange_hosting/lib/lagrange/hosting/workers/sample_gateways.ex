@@ -33,8 +33,8 @@ defmodule Lagrange.Hosting.Workers.SampleGateways do
 
   @doc """
   Records one reading of `gateway`'s slice, follows its total to the slice's
-  throttle line or limit, and records each running
-  sandbox's peak (`sandbox/FR-287`).
+  throttle line or limit, records each running sandbox's peak and fits its
+  placement to its readings (`sandbox/FR-287`).
   """
   @spec sample(Gateway.t()) :: :ok
   def sample(gateway) do
@@ -79,11 +79,11 @@ defmodule Lagrange.Hosting.Workers.SampleGateways do
 
     environments = environments(Enum.map(placements, & &1.sandbox_id))
 
-    for placement <- placements, environment_id = environments[placement.sandbox_id] do
+    for placement <- placements, {environment_id, cap_mb} = environments[placement.sandbox_id] do
       case Slice.read_peak(gateway, placement.sandbox_id) do
         {:ok, peak_bytes} ->
           record(environment_id, peak_bytes)
-          Placements.grow(placement, ceil(peak_bytes / @mib))
+          Placements.refit(placement, environment_id, cap_mb, ceil(peak_bytes / @mib))
 
         {:error, reason} ->
           Logger.warning(
@@ -110,11 +110,11 @@ defmodule Lagrange.Hosting.Workers.SampleGateways do
   defp environments(sandbox_ids) do
     SandboxRecord
     |> Ash.Query.filter(id in ^sandbox_ids and state == :running)
-    |> Ash.Query.select([:id, :environment_ref])
+    |> Ash.Query.select([:id, :environment_ref, :memory_limit_mb])
     |> Ash.read!(authorize?: false)
     |> Enum.flat_map(fn record ->
       case Ecto.UUID.cast(record.environment_ref) do
-        {:ok, uuid} -> [{to_string(record.id), uuid}]
+        {:ok, uuid} -> [{to_string(record.id), {uuid, record.memory_limit_mb}}]
         :error -> []
       end
     end)

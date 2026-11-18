@@ -16,6 +16,7 @@ defmodule LagrangeHost.LagrangeStatusTest do
     File.mkdir_p!(state)
     File.ln_s!("aaa111", Path.join(root, "deployed/current"))
     File.ln_s!("bbb222", Path.join(root, "deployed/previous"))
+    File.ln_s!("ccc333", Path.join(root, "deployed/previous-2"))
     now = DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
 
     File.write!(
@@ -65,7 +66,7 @@ defmodule LagrangeHost.LagrangeStatusTest do
   describe "deployment/FR-080: lagrange-status reads the host in one call" do
     test "S1: a healthy host prints each item and exits 0", ctx do
       assert {out, 0} = status(ctx)
-      assert out =~ "ok release serving=aaa111 previous=bbb222"
+      assert out =~ "ok release serving=aaa111 previous=bbb222 previous-2=ccc333"
       assert out =~ "ok units none failed"
       assert out =~ "ok gateway gateway.service active (running), 0 restarts"
       assert out =~ "ok backup:backup-tenants"

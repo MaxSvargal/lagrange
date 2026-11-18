@@ -92,7 +92,7 @@ defmodule Lagrange.Hosting.Workers.AwaitCapacity do
   end
 
   defp attempt(record) do
-    if Placements.room_for?(record.memory_limit_mb) do
+    if Placements.room_for?(record) do
       started(record, Lifecycle.start_sandbox(record))
     else
       {:snooze, Placements.recheck_in(@recheck_seconds)}

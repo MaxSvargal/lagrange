@@ -337,7 +337,7 @@ defmodule Lagrange.Hosting.Beam.Gateway do
 
     update :grow do
       description(
-        "Adds a sandbox's growth to this gateway's reservation without the capacity check (`sandbox/FR-288`)."
+        "Adds a sandbox's refit, up or down, to this gateway's reservation without the capacity check (`sandbox/FR-288`)."
       )
 
       argument(:memory_mb, :integer, allow_nil?: false)

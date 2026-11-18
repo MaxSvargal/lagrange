@@ -77,6 +77,17 @@ defmodule Lagrange.ModelAccess.Cli.ReferencesTest do
     assert String.ends_with?(whole, "hello")
   end
 
+  # guards: BUG-157 -- an empty file is named empty, never sent as an empty block
+  @tag subject: "Lagrange.ModelAccess.Cli.References/empty-named"
+  test "an empty file of any kind is named empty and spends nothing" do
+    for type <- ["image/png", "application/pdf", "text/plain"] do
+      assert {[%{"type" => "text", "text" => text}], 10} =
+               References.within(type, "blank", "", 10)
+
+      assert text =~ "blank, but the file is empty"
+    end
+  end
+
   @tag subject: "Lagrange.ModelAccess.Cli.Stream/user-message-carries-references"
   test "the first user message is the prompt alone, or the prompt then the references" do
     plain = "Summarize the report" |> Stream.user_message() |> Jason.encode!() |> Jason.decode!()

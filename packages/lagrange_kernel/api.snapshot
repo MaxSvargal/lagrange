@@ -127,11 +127,14 @@ fun Lagrange.Accounts.Locale.label/1
 fun Lagrange.Accounts.Locale.match/1
 fun Lagrange.Accounts.Locale.put_current/1
 fun Lagrange.Accounts.Locale.values/0
+fun Lagrange.Accounts.MailLayout.default_template/0
 fun Lagrange.Accounts.MailLayout.escape/1
 fun Lagrange.Accounts.MailLayout.language/1
 fun Lagrange.Accounts.MailLayout.put/4
 fun Lagrange.Accounts.MailLayout.put/5
 fun Lagrange.Accounts.MailLayout.put_language/2
+fun Lagrange.Accounts.MailLayout.render/4
+fun Lagrange.Accounts.MailLayout.render/5
 fun Lagrange.Accounts.MessengerLink.hash_token/1
 fun Lagrange.Accounts.MessengerLink.topic/1
 fun Lagrange.Accounts.Notification.Channel.deliver/2
