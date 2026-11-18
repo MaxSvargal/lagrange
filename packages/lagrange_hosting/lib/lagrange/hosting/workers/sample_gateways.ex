@@ -34,7 +34,7 @@ defmodule Lagrange.Hosting.Workers.SampleGateways do
   @doc """
   Records one reading of `gateway`'s slice, follows its total to the slice's
   throttle line or limit, records each running sandbox's peak and fits its
-  placement to its readings (`sandbox/FR-287`, `sandbox/FR-288`).
+  placement to its readings (`sandbox/FR-287`).
   """
   @spec sample(Gateway.t()) :: :ok
   def sample(gateway) do

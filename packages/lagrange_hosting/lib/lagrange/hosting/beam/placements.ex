@@ -335,8 +335,7 @@ defmodule Lagrange.Hosting.Beam.Placements do
 
   @doc """
   Whether an available gateway has room for `memory_mb`, or for what a sandbox
-  record's placement would reserve (`sandbox/FR-288`), and is below its launch
-  limit.
+  record's placement would reserve, and is below its launch limit.
   """
   @spec room_for?(SandboxRecord.t() | non_neg_integer() | nil) :: boolean()
   def room_for?(%SandboxRecord{id: id, memory_limit_mb: limit}),

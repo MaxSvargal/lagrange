@@ -3,7 +3,9 @@ defmodule Lagrange.Accounts.MailLayoutTemplatesTest do
   `Lagrange.Accounts.MailLayout`: a product's stored template replaces the
   built-in frame, and a missing or bad one never stops a mail.
   """
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
+
+  import LagrangeTestKit.Config, only: [with_config: 2]
   # guards: BUG-159, system mails were not in the site's style
 
   alias Lagrange.Accounts.MailLayout
@@ -19,10 +21,6 @@ defmodule Lagrange.Accounts.MailLayoutTemplatesTest do
     def fetch(_locale), do: raise("boom")
   end
 
-  setup do
-    on_exit(fn -> Application.delete_env(:lagrange_kernel, :mail_templates) end)
-  end
-
   defp framed(locale) do
     Email.new(to: "person@example.test")
     |> MailLayout.put(locale, "T", "<p>B</p>", {"Open", "https://example.test/x"})
@@ -30,7 +28,7 @@ defmodule Lagrange.Accounts.MailLayoutTemplatesTest do
 
   @tag subject: "Lagrange.Accounts.MailLayout/stored-template-replaces-the-frame"
   test "a stored template is filled with the mail's parts" do
-    Application.put_env(:lagrange_kernel, :mail_templates, Stored)
+    with_config(:lagrange_kernel, mail_templates: Stored)
 
     assert framed(:ru).html_body == "<p>T|<p>B</p>|https://example.test/x|</p>"
   end
@@ -38,7 +36,7 @@ defmodule Lagrange.Accounts.MailLayoutTemplatesTest do
   @tag subject: "Lagrange.Accounts.MailLayout/bad-template-falls-back"
   test "a template without a body, a missing one and a raising provider use the built-in frame" do
     for provider <- [Stored, Broken], locale <- [:en, :de] do
-      Application.put_env(:lagrange_kernel, :mail_templates, provider)
+      with_config(:lagrange_kernel, mail_templates: provider)
       assert framed(locale).html_body =~ "<h1"
     end
   end

@@ -1,6 +1,6 @@
 defmodule Lagrange.Hosting.Beam.RefitTest do
   @moduledoc """
-  A placement follows its environment's readings both ways (`sandbox/FR-288`).
+  A placement follows its environment's readings both ways.
   """
   use Lagrange.Platform.DataCase, async: true
 

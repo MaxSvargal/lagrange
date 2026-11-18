@@ -139,7 +139,7 @@ defmodule Lagrange.Accounts.MailLayout do
 
   defp template(locale) do
     with provider when not is_nil(provider) <-
-           Application.get_env(:lagrange_kernel, :mail_templates),
+           Lagrange.Config.get_env(:lagrange_kernel, :mail_templates),
          {:ok, stored} when is_binary(stored) <- fetch(provider, locale),
          true <- valid?(stored) do
       stored
