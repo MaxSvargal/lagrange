@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-14
+status: draft
+level: platform
+depends_on: [make-the-test-kits-catch-a-products-faults, fit-the-test-kits-to-a-products-roles-and-members, declare-invariants-once, make-tests-fast-by-construction]
+blast_radius: coupled
+autonomy: attended
+stream: testing
+priority: 4
