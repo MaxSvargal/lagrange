@@ -230,6 +230,18 @@ MEASURED 2026-11-17 on the developer Mac, one-minute load 25 to 36: `mix openspe
 MEASURED 2026-11-17 on the developer Mac (owner's report), load average 40 to 65 on 14 CPUs: prepush steps `registries`, `pubsub_check` and `package_repeat` failed after an 1800 s seat wait, and `sobelow` took 383 s against 19 s on a calm run. Record: the change's proposal, Why.
 
 MEASURED 2026-11-17 on the developer Mac (load average 75 to 79 on 14 CPUs), lane `forward-design` (task 3.1): `mix gatehouse.openspec.related "warm slot pool"` warm over 302 open changes and the living specs took 39.5 s wall, 4.4 s user + 4.3 s sys; `mix gatehouse.step citations --all` on the same tree, same load, took 53.7 s wall, 3.3 s user + 3.1 s sys, so the command's own CPU net of the Mix boot is about 2 s (budget 3 s). Record: `answer-forward-questions-before-approval` design.md, Load and time budget.
+
+## From the step inputs (`key-each-gate-step-on-its-own-inputs`, `gates/FR-034`)
+
+MEASURED 2026-11-18 on the loop host (16 CPUs, 5-minute load 16 to 30), tree `56e74905a` (task 1.2). Method: two `git archive` checkouts of the tree in `/tmp`, A and B; `Gatehouse.Registries.check/1` under `Gatehouse.Capped.run(..., sample: true)` (peak by `heap`, the step's own measure) in a fresh `elixir -pa _build/test/lib/*/ebin` VM per run, with the `:cache_dir` override. "cold" is an empty cache dir; "warm" is A on the cache an earlier A run saved; "clone" is B on a copy of that warm cache, as a worktree cloning another's `_build`. "before" compiles `Gatehouse.Registries.Source` without `portable: true`, the scan keyed per root as it was before task 4.2; "after" is the tree as it is. Peak MB, with seconds:
+
+| Case | before | after |
+|---|---|---|
+| cold | 27.3 (27.4 s), 27.3 (22.9 s), 36.0 (32.4 s) | 26.7 (23.8 s), 33.7 (23.9 s), 26.7 (19.9 s) |
+| warm, own root | 21.4 (12.0 s), 21.4 (13.8 s), 21.4 (9.5 s) | 18.2 (9.7 s), 21.4 (10.2 s), 21.4 (12.0 s) |
+| clone of a warm `_build` | 31.3 (22.7 s), 27.3 (21.0 s), 27.3 (18.8 s) | 21.4 (13.5 s), 21.4 (14.6 s), 21.4 (15.8 s) |
+
+Reading: before the portable scan, a clone of a warm `_build` peaked and timed like the cold run, so a cloned cache served registries nothing, which confirms the cause `gates/FR-034` names; after it, the clone runs as warm. Cold peaks here are 27 to 36 MB, not the ~160 MB the gate reported against the 22 MB baseline, so the cold parse is one cause of that gate peak and this run does not account for the rest. Each run reported the same one finding, `LagrangeWebKit.MixProject` never compiled, because it ran outside the Mix project.
 MEASURED 2026-11-06: `record.sh` 33 s. Record: `2026.md`.
 ## From the breaker holds on dev1 (`probe-a-held-stream-and-skip-host-faults`)
 
