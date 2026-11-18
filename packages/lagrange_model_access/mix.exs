@@ -102,6 +102,7 @@ defmodule LagrangeModelAccess.MixProject do
       {:lagrange_storage, path: "../lagrange_storage", env: Mix.env()},
       {:lagrange_resource, path: "../lagrange_resource", env: Mix.env()},
       {:req, "~> 0.5"},
+      {:telemetry, "~> 1.0"},
       {:boundary, "~> 0.10", runtime: false},
       {:igniter, "~> 0.6", optional: true},
       {:ash, "~> 3.0"},
