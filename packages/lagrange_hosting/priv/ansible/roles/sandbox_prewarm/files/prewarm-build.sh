@@ -58,6 +58,7 @@ find "$stage" -mindepth 1 -maxdepth 1 ! -name mix.lock ! -name deps ! -name _bui
 	-exec rm -rf -- {} +
 rm -rf -- "$stage/_build/dev/lib/lagrange_sandbox_prewarm" "$stage/_build/test/lib/lagrange_sandbox_prewarm"
 printf '%s\n' "$INPUTS" >"$stage/.inputs"
+cksum <"$stage/mix.lock" >"$stage/.complete"
 
 chown -R root:root -- "$stage"
 chmod -R u=rwX,go=rX -- "$stage"

@@ -174,11 +174,13 @@ fun Lagrange.Hosting.MaterializedApp.reading_script/1
 fun Lagrange.Hosting.MaterializedApp.release/0
 fun Lagrange.Hosting.MaterializedApp.restart/1
 fun Lagrange.Hosting.MaterializedApp.slot_script/2
+fun Lagrange.Hosting.MaterializedApp.slot_script/3
 fun Lagrange.Hosting.MaterializedApp.start/1
 fun Lagrange.Hosting.MaterializedApp.start/2
 fun Lagrange.Hosting.MaterializedApp.start_from/2
 fun Lagrange.Hosting.MaterializedApp.start_script/0
 fun Lagrange.Hosting.MaterializedApp.start_script/1
+fun Lagrange.Hosting.MaterializedApp.start_script/2
 fun Lagrange.Hosting.MaterializedApp.stop/2
 fun Lagrange.Hosting.MaterializedApp.stop_script/1
 fun Lagrange.Hosting.MaterializedApp.tmpdir/0
