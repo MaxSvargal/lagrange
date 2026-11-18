@@ -135,8 +135,12 @@ defmodule Lagrange.Loop.Slot do
 
   defp switch_args({:checkout, branch}), do: ["switch", "-q", "--discard-changes", branch]
 
+  # A slot counts as placed only when it is a worktree of `repo` with its
+  # admin dir still there: one left by a repository since removed (a
+  # rehearsal's scratch product made again at the same path) or by another
+  # repository is added again.
   defp place(repo, path, from) do
-    if File.exists?(Path.join(path, ".git")) do
+    if placed?(repo, path) do
       :ok
     else
       _ = Git.run(repo, ["worktree", "prune"])
@@ -146,6 +150,17 @@ defmodule Lagrange.Loop.Slot do
            do: :ok
     end
   end
+
+  defp placed?(repo, path) do
+    with true <- File.exists?(Path.join(path, ".git")),
+         {:ok, dir} <- common_dir(path),
+         {:ok, ^dir} <- common_dir(repo),
+         do: true,
+         else: (_ -> false)
+  end
+
+  defp common_dir(dir),
+    do: Git.run(dir, ["rev-parse", "--path-format=absolute", "--git-common-dir"])
 
   @doc """
   Returns the slot at `path` to its pool: detached at `base`, its changes
