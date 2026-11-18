@@ -65,6 +65,42 @@ defmodule Gatehouse.Table do
       end) <> "\n"
   end
 
+  @tier_bound 45
+  @tier_window 20
+
+  @doc """
+  The cheap tier of each gate in `lists`: each step with `tier: :cheap`, its
+  tier and its median over its last #{@tier_window} ledger rows (`medians`,
+  `Gatehouse.Catches.medians/2`), then a warning per cheap step whose median
+  exceeds #{@tier_bound} s, so a step that grew is moved out of the tier
+  (`testing/FR-1292`). Empty with no cheap step.
+  """
+  @spec tiers(%{atom() => [Step.t()]}, %{String.t() => number()}) :: String.t()
+  def tiers(lists, medians) do
+    rows =
+      for {gate, steps} <- Enum.sort(lists), %Step{tier: :cheap} = step <- steps do
+        {gate, step.name, medians[step.name]}
+      end
+
+    if rows == [] do
+      ""
+    else
+      warnings =
+        for {name, median} <- rows |> Enum.map(&Tuple.delete_at(&1, 0)) |> Enum.uniq(),
+            is_number(median) and median > @tier_bound,
+            do:
+              "warning: cheap step `#{name}` has a median of #{seconds(median)} over its last " <>
+                "#{@tier_window} ledger rows, over the #{@tier_bound} s bound; move it out of the cheap tier\n"
+
+      "Cheap tier:\n\n| Gate | Step | Tier | Median |\n|---|---|---|---|\n" <>
+        Enum.map_join(rows, "\n", fn {gate, name, median} ->
+          "| #{gate} | `#{name}` | cheap | #{if median, do: seconds(median), else: "not measured"} |"
+        end) <> "\n" <> if(warnings == [], do: "", else: "\n" <> Enum.join(warnings))
+    end
+  end
+
+  defp seconds(value), do: :erlang.float_to_binary(value / 1, decimals: 1) <> " s"
+
   defp fix_cell(:precommit, {:run, _} = fix), do: Gates.fix_text(fix) <> "; `mix fix` runs it"
   defp fix_cell(_gate, fix), do: Gates.fix_text(fix)
 
@@ -218,7 +254,11 @@ defmodule Gatehouse.Table do
   @spec text(keyword()) :: String.t()
   def text(config \\ Config.read()) do
     sections = config |> Gates.module() |> sections() |> with_openspec(config)
-    table(lists(sections, config), sections) <> skipped(Gates.skips(config[:gates]))
+    lists = lists(sections, config)
+
+    table(lists, sections) <>
+      skipped(Gates.skips(config[:gates])) <>
+      tiers(lists, Gatehouse.Catches.medians(Config.root()))
   end
 
   defp with_openspec(sections, config) do
@@ -243,7 +283,8 @@ defmodule Gatehouse.Table do
 
   @doc """
   `mix gatehouse.table [--write]` over the configured gates: writes the
-  table to the build directory and fails on a step with no fix. `--write`
+  table to the build directory and fails on a step with no fix. It prints
+  the cheap tier and its warnings (`tiers/2`). `--write`
   is accepted and changes nothing more.
   """
   def main(_argv, config \\ Config.read()) do
@@ -253,7 +294,9 @@ defmodule Gatehouse.Table do
     lists = lists(sections, config)
     path = generated(config, Config.root())
     File.mkdir_p!(Path.dirname(path))
-    File.write!(path, table(lists, sections))
+    tiers = tiers(lists, Gatehouse.Catches.medians(Config.root()))
+    File.write!(path, table(lists, sections) <> tiers)
+    if tiers != "", do: Mix.shell().info(tiers)
 
     case check(lists, step_inputs: step_inputs(config)) do
       :ok ->
