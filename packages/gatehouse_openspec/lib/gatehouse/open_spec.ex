@@ -157,6 +157,7 @@ defmodule Gatehouse.OpenSpec do
       Gatehouse.OpenSpec.UnreservedIds,
       Gatehouse.OpenSpec.Freeze,
       Gatehouse.OpenSpec.Status,
+      Gatehouse.OpenSpec.InferredDependencies,
       Gatehouse.OpenSpec.ProposedContract,
       Gatehouse.OpenSpec.TickedWithoutContract,
       Gatehouse.OpenSpec.ContractTestLocation,
