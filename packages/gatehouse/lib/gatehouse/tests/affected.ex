@@ -4,8 +4,13 @@ defmodule Gatehouse.Tests.Affected do
   --full`.
 
   With `--since REF`: every test file whose closure holds a file changed
-  between `REF` and the working tree. Without: every test file whose key has
-  no recorded pass or whole-file skip.
+  between `REF` and the working tree. With `--since-base`: the same from the
+  fork, the commit where HEAD left the resolved base (`testing/FR-1374`),
+  after the line `base: BASE (fork SHA)`; when there is no fork, the line
+  `base: BASE, no fork: REASON` and every test file, each with the cause
+  `no fork` (`testing/FR-1375`). The two flags together are a usage error.
+  Without either: every test file whose key has no recorded pass or
+  whole-file skip.
   """
   @moduledoc tier: :public
 

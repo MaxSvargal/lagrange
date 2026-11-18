@@ -6,10 +6,17 @@ defmodule Mix.Tasks.Gatehouse.Affected do
 
       mix gatehouse.affected               # every test with no recorded pass
       mix gatehouse.affected --since REF   # every test whose closure changed since REF
+      mix gatehouse.affected --since-base  # the same since the base's fork
       mix gatehouse.affected --gate        # adds the table's gate lanes to the pool
       mix gatehouse.affected --explain     # prints why each test was selected
       mix gatehouse.affected --dry-run     # prints the selection and runs nothing
       mix gatehouse.affected --prune       # drops recorded passes older than 30 days
+
+  `--since-base` takes the base `mix gatehouse.run --base`, `GATEHOUSE_BASE`
+  or `base:` in `.gatehouse.exs` names, prints `base: BASE (fork SHA)` and
+  selects by the diff from that fork. With no fork it prints
+  `base: BASE, no fork: REASON` and selects every test. It and `--since`
+  together are a usage error.
   """
   use Mix.Task
 
