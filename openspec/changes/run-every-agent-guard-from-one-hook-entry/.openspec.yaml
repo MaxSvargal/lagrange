@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-18
-status: draft
+status: approved
 level: platform
 depends_on: [declare-every-rule-in-one-registry, guard-an-agents-writes-from-the-readonly-setting]
 blast_radius: coupled
