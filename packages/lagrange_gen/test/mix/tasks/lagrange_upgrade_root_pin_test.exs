@@ -6,8 +6,7 @@ defmodule Mix.Tasks.Lagrange.UpgradeRootPinTest do
   `LAGRANGE_PATH` unset.
   """
   # protects: platform/FR-271
-  # Sync: node_cwd -- the task reads the product from the working directory and LAGRANGE_PATH from the env
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @cleared ~w(MIX_ENV MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_TARGET LAGRANGE_PATH)
@@ -23,9 +22,6 @@ defmodule Mix.Tasks.Lagrange.UpgradeRootPinTest do
 
   setup %{tmp_dir: tmp} do
     LagrangeTestKit.Env.with_env(Map.new(@cleared, &{&1, nil}))
-    previous_shell = Mix.shell()
-    Mix.shell(Mix.Shell.Process)
-    on_exit(fn -> Mix.shell(previous_shell) end)
 
     remote = Path.join(tmp, "remote.git")
     git!(tmp, ["init", "--quiet", "--bare", "--initial-branch=main", remote])
@@ -104,7 +100,7 @@ defmodule Mix.Tasks.Lagrange.UpgradeRootPinTest do
 
   @tag scenario: "platform/FR-271/S5"
   test "platform/FR-271/S5 the pin command reads and bumps the new form", ctx do
-    File.cd!(ctx.product, fn -> Mix.Tasks.Lagrange.Upgrade.run([ctx.b]) end)
+    Mix.Tasks.Lagrange.Upgrade.run([ctx.b], root: ctx.product, shell: Mix.Shell.Process)
 
     mix_exs = File.read!(Path.join(ctx.product, "mix.exs"))
 
@@ -121,7 +117,7 @@ defmodule Mix.Tasks.Lagrange.UpgradeRootPinTest do
     lock = Path.join(ctx.product, "mix.lock")
     before = File.read!(lock)
 
-    File.cd!(ctx.product, fn -> Mix.Tasks.Lagrange.Upgrade.run([ctx.b]) end)
+    Mix.Tasks.Lagrange.Upgrade.run([ctx.b], root: ctx.product, shell: Mix.Shell.Process)
 
     assert File.read!(lock) == String.replace(before, ctx.a, ctx.b)
     assert File.read!(Path.join(ctx.product, "mix.exs")) =~ ~s|ref: "#{ctx.b}"|

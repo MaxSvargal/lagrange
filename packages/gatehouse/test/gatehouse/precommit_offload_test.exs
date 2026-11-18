@@ -1,6 +1,5 @@
 defmodule Gatehouse.PrecommitOffloadTest do
-  # Sync: each test holds loopback ports it found by closing probes.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   # protects: testing/FR-1247, a lane's `mix precommit` that waited past the offload wait, or finds the load above the
   # cores, runs on the loop host on its exact working tree, the host's pass counts locally, a busy or silent host
@@ -46,7 +45,6 @@ defmodule Gatehouse.PrecommitOffloadTest do
   """
 
   setup %{tmp_dir: dir} do
-    first = Gatehouse.Ports.free_block(1)
     bin = Path.join(dir, "bin")
     File.mkdir_p!(bin)
 
@@ -58,7 +56,7 @@ defmodule Gatehouse.PrecommitOffloadTest do
     %{lane: lane, mirror: mirror} = lane(dir)
 
     env = [
-      {"GATEHOUSE_HEAVY_PORT", Integer.to_string(first + 100)},
+      {"GATEHOUSE_HEAVY_PORT", Integer.to_string(Gatehouse.Ports.heavy_port())},
       {"XDG_STATE_HOME", dir},
       {"GATEHOUSE_GATE_SLOT", nil},
       {"GATEHOUSE_GATE_SLOTS", "1"},

@@ -1,6 +1,11 @@
 defmodule Mix.Tasks.Gatehouse.GraphSeedRanksTest do
-  use ExUnit.Case, async: false
-  # Sync: node_global -- the task finds `.gatehouse.exs` from the working directory.
+  use ExUnit.Case, async: true
+
+  # The root the tasks find, scoped to this test in place of its working directory.
+  defp in_root(dir, fun) do
+    Gatehouse.Config.put_scoped(:root, dir)
+    fun.()
+  end
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
@@ -25,7 +30,7 @@ defmodule Mix.Tasks.Gatehouse.GraphSeedRanksTest do
     before = File.read!(contexts_file)
 
     output =
-      File.cd!(dir, fn ->
+      in_root(dir, fn ->
         Mix.Tasks.Gatehouse.Graph.run(["--seed-ranks"])
         printed()
       end)

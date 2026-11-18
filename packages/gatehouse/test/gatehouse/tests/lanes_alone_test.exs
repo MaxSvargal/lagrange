@@ -1,8 +1,7 @@
 defmodule Gatehouse.Tests.LanesAloneTest do
   @moduledoc "`testing/FR-1006`: a failed test is rerun alone and called a bug or load."
   # protects: a lane never passes a test that fails alone, and never calls one flaky
-  # Sync: node_global -- it swaps the node's Mix.shell.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Gatehouse.Tests.Lanes
 

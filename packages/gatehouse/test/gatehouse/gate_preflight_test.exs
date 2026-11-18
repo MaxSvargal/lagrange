@@ -6,8 +6,7 @@ defmodule Gatehouse.GatePreflightTest do
   # protects: a gate that fails after a long run on an input a check of seconds
   # would have named (a lock newer than node_modules, a missing browser, a
   # database that is down).
-  # Sync: it sets the gate root and the heavy-run port.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Gatehouse.{Config, Gates, GitFixture, Preflight}
 
@@ -38,19 +37,12 @@ defmodule Gatehouse.GatePreflightTest do
   end
 
   setup %{tmp_dir: dir} do
-    {:ok, socket} = :gen_tcp.listen(0, ip: {127, 0, 0, 1})
-    {:ok, port} = :inet.port(socket)
-    :gen_tcp.close(socket)
+    port = Gatehouse.Ports.heavy_port()
 
-    Config.put_override(:heavy_port, port)
-    Config.put_override(:disk_floor_env, :unset)
-    Config.put_override(:root, dir)
-    Config.put_override(:docker_free_bytes, {:ok, 100 * @gib})
-
-    on_exit(fn ->
-      for key <- [:root, :docker_free_bytes, :heavy_port, :disk_floor_env],
-          do: Config.delete_override(key)
-    end)
+    Config.put_scoped(:heavy_port, port)
+    Config.put_scoped(:disk_floor_env, :unset)
+    Config.put_scoped(:root, dir)
+    Config.put_scoped(:docker_free_bytes, {:ok, 100 * @gib})
 
     {:ok, dir: dir, closed: port}
   end

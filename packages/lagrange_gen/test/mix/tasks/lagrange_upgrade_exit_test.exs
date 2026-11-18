@@ -1,7 +1,6 @@
 defmodule Mix.Tasks.Lagrange.UpgradeExitTest do
   @moduledoc "An upgrade that left work behind does not pass (`platform/FR-090`)."
-  # Sync: node_cwd -- the task reads the product from the working directory and the Mix env, which the test changes
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @cleared ~w(MIX_ENV MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_TARGET LAGRANGE_PATH)
@@ -24,9 +23,6 @@ defmodule Mix.Tasks.Lagrange.UpgradeExitTest do
 
   setup %{tmp_dir: tmp} do
     LagrangeTestKit.Env.with_env(Map.new(@cleared, &{&1, nil}))
-    previous_shell = Mix.shell()
-    Mix.shell(Mix.Shell.Process)
-    on_exit(fn -> Mix.shell(previous_shell) end)
 
     framework = Path.join(tmp, "framework")
     package = Path.join(framework, "packages/lagrange_fixture")
@@ -97,6 +93,9 @@ defmodule Mix.Tasks.Lagrange.UpgradeExitTest do
     String.trim(sha)
   end
 
+  defp upgrade(product, args),
+    do: Mix.Tasks.Lagrange.Upgrade.run(args, root: product, shell: Mix.Shell.Process)
+
   defp output do
     receive do
       {:mix_shell, _kind, [text]} -> text <> output()
@@ -111,8 +110,7 @@ defmodule Mix.Tasks.Lagrange.UpgradeExitTest do
     old: old,
     new: new
   } do
-    assert catch_exit(File.cd!(product, fn -> Mix.Tasks.Lagrange.Upgrade.run([new]) end)) ==
-             {:shutdown, 1}
+    assert catch_exit(upgrade(product, [new])) == {:shutdown, 1}
 
     printed = output()
     assert printed =~ @place
@@ -121,7 +119,7 @@ defmodule Mix.Tasks.Lagrange.UpgradeExitTest do
     assert File.read!(Path.join(product, "mix.exs")) =~ ~s|ref: "#{old}"|
 
     File.rm!(Path.join(product, "lib/locator.ex"))
-    File.cd!(product, fn -> Mix.Tasks.Lagrange.Upgrade.run([new]) end)
+    upgrade(product, [new])
 
     refute File.exists?(Path.join(product, "lagrange.exs"))
     assert File.read!(Path.join(product, "mix.exs")) =~ ~s|ref: "#{new}"|
@@ -129,10 +127,7 @@ defmodule Mix.Tasks.Lagrange.UpgradeExitTest do
 
   @tag scenario: "platform/FR-090/S1"
   test "--json keeps the place in the failed step", %{product: product, new: new} do
-    assert catch_exit(
-             File.cd!(product, fn -> Mix.Tasks.Lagrange.Upgrade.run([new, "--json"]) end)
-           ) ==
-             {:shutdown, 1}
+    assert catch_exit(upgrade(product, [new, "--json"])) == {:shutdown, 1}
 
     %{"steps" => steps} = JSON.decode!(output())
     failed = Enum.find(steps, &(&1["step"] == "lagrange_fixture.upgrade"))

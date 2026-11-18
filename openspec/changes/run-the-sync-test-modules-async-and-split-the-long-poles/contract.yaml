@@ -1,0 +1,57 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1333/S1
+    test: test/gatehouse/config_scoped_test.exs
+    app: gatehouse
+  - id: testing/FR-1333/S2
+    test: test/gatehouse/config_scoped_test.exs
+    app: gatehouse
+  - id: testing/FR-1333/S3
+    test: test/gatehouse/config_scoped_test.exs
+    app: gatehouse
+  - id: testing/FR-1333/S4
+    test: test/gatehouse/config_scoped_test.exs
+    app: gatehouse
+  - id: testing/FR-1334/S1
+    test: test/gatehouse/ports_test.exs
+    app: gatehouse
+  - id: testing/FR-1334/S2
+    test: test/gatehouse/ports_test.exs
+    app: gatehouse
+  - id: testing/FR-1335/S1
+    test: test/mix/tasks/lagrange_upgrade_scoped_test.exs
+    app: lagrange_gen
+  - id: testing/FR-1335/S2
+    test: test/mix/tasks/lagrange_upgrade_scoped_test.exs
+    app: lagrange_gen
+  - id: testing/FR-1335/S3
+    test: test/mix/tasks/lagrange_upgrade_scoped_test.exs
+    app: lagrange_gen
+  - id: testing/FR-1336/S1
+    test: test/serial_targets_test.exs
+    app: ops
+  - id: testing/FR-1336/S2
+    test: test/serial_targets_test.exs
+    app: ops
+  - id: testing/FR-1337/S1
+    test: test/test_kit_build_test.exs
+    app: ops
+  - id: testing/FR-1337/S2
+    test: test/test_kit_reaches_the_test_build_test.exs
+    app: ops
+  - id: testing/FR-1337/S3
+    test: test/long_pole_split_test.exs
+    app: ops
+  - id: testing/FR-1338/S1
+    test: test/long_pole_split_test.exs
+    app: ops
+  - id: testing/FR-1338/S2
+    test: test/gatehouse/tests/lanes_one_compile_side_by_side_test.exs
+    app: gatehouse

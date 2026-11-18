@@ -11,8 +11,8 @@ defmodule Gatehouse.HeavyQueueFixture do
   import ExUnit.Callbacks
 
   def queue(dir, runs \\ 1) do
-    # The queue lock is 31 below the first seat; the block holds both.
-    port = Gatehouse.Ports.free_block(40) + 33
+    # The queue lock is 31 below the first seat; one block holds every port.
+    port = Gatehouse.Ports.heavy_port()
     {_, 0} = System.cmd("git", ~w(init -q), cd: dir)
     File.write!(Path.join(dir, ".git/info/exclude"), "*\n")
     File.write!(Path.join(dir, ".gatehouse.exs"), "[heavy_run: [docker_free_floor: 0]]\n")

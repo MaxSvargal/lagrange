@@ -1,6 +1,6 @@
 defmodule Mix.Tasks.Gatehouse.FlakeTest do
   @moduledoc "`mix gatehouse.flake` reproduces a flake under load (`testing/FR-1047`)."
-  # Sync: the machine's CPUs -- the load these tests start would slow every async neighbour.
+  # Sync: node_global -- the load these tests start on the machine's CPUs would slow every async neighbour.
   use ExUnit.Case, async: false
 
   alias Gatehouse.Tests.Load

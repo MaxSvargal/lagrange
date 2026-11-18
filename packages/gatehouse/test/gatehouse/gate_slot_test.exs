@@ -1,6 +1,5 @@
 defmodule Gatehouse.GateSlotTest do
-  # Sync: each test holds loopback ports it found by closing probes.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   # protects: testing/FR-1181, gate runs on one machine take a slot from one pool; testing/FR-1208, a light command has slots of its own;
   # testing/FR-1317, a gate run waiting for a gate slot before compiling is served in arrival order;
@@ -10,14 +9,11 @@ defmodule Gatehouse.GateSlotTest do
   @moduletag timeout: 120_000
 
   @source Path.expand("../../priv/mix/gate_slot.exs", __DIR__)
-  @slots 4
   @gib 1024 * 1024 * 1024
 
   setup %{tmp_dir: dir} do
-    first = Gatehouse.Ports.free_block(@slots)
-
     env = [
-      {"GATEHOUSE_HEAVY_PORT", Integer.to_string(first + @slots - 1 + 100)},
+      {"GATEHOUSE_HEAVY_PORT", Integer.to_string(Gatehouse.Ports.heavy_port())},
       {"XDG_STATE_HOME", dir},
       {"GATEHOUSE_GATE_SLOT", nil},
       {"GATEHOUSE_GATE_SLOTS", "1"},
@@ -542,7 +538,7 @@ defmodule Gatehouse.GateSlotTest do
     File.chmod!(Path.join(bin, "ssh"), 0o755)
 
     File.write!(Path.join(lane, ".gatehouse.exs"), """
-    [handback: [host: "loop@host", path: "/home/loop/prepush/demo", remote: "server"], tests: [offload_wait: 1]]
+    [handback: [host: "loop@host", path: "/home/loop/prepush/demo", remote: "server"], tests: [offload_wait: 5]]
     """)
 
     git = [

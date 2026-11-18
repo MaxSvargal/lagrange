@@ -1,7 +1,6 @@
 defmodule Gatehouse.DiskFloorTest do
   @moduledoc "`testing/FR-1057` S1 to S4: a prepush below its disk floor starts no step."
-  # Sync: it sets the gate root, the heavy-run port and the floor variable.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Gatehouse.{Config, Gates, GitFixture}
 
@@ -28,22 +27,13 @@ defmodule Gatehouse.DiskFloorTest do
   end
 
   setup %{tmp_dir: dir} do
-    {:ok, socket} = :gen_tcp.listen(0, ip: {127, 0, 0, 1})
-    {:ok, port} = :inet.port(socket)
-    :gen_tcp.close(socket)
+    port = Gatehouse.Ports.heavy_port()
 
-    Config.put_override(:heavy_port, port)
-    Config.put_override(:disk_floor_env, :unset)
-    Config.put_override(:root, dir)
-    Config.put_override(:docker_free_bytes, {:ok, 100 * @gib})
+    Config.put_scoped(:heavy_port, port)
+    Config.put_scoped(:disk_floor_env, :unset)
+    Config.put_scoped(:root, dir)
+    Config.put_scoped(:docker_free_bytes, {:ok, 100 * @gib})
     GitFixture.repo!(dir, %{"a.txt" => "a\n", ".gitignore" => "/_build/\n"})
-
-    on_exit(fn ->
-      Config.delete_override(:root)
-      Config.delete_override(:docker_free_bytes)
-      Config.delete_override(:heavy_port)
-      Config.delete_override(:disk_floor_env)
-    end)
 
     {:ok, dir: dir}
   end
@@ -94,12 +84,12 @@ defmodule Gatehouse.DiskFloorTest do
   @tag scenario: "testing/FR-1057/S3"
   test "the environment's floor wins over the configuration's", %{dir: dir} do
     File.write!(Path.join(dir, ".gatehouse.exs"), "[budget: [disk_floor_mb: 12288]]")
-    Config.put_override(:disk_floor_env, "1024")
+    Config.put_scoped(:disk_floor_env, "1024")
 
     prepush(free: 3 * @gib)
     assert ran?(dir)
 
-    Config.put_override(:disk_floor_env, :unset)
+    Config.put_scoped(:disk_floor_env, :unset)
     File.rm!(Path.join(dir, "marker"))
 
     assert catch_exit(prepush(free: 3 * @gib)) == {:shutdown, 75}

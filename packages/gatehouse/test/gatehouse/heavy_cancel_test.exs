@@ -1,6 +1,5 @@
 defmodule Gatehouse.HeavyCancelTest do
-  # Sync: each test holds loopback ports it found by closing probes.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   # protects: deployment/FR-393/S6, testing/FR-1324, a heavy run is ended by `cancel` with exit 130 and a note, a running one with its whole process tree and its seat, and an ended or lost run is refused and left as it is
   # protects: testing/FR-1354, `cancel` stops a running heavy run and every process it started, names the cancelling process and the note, and refuses an ended, lost or unknown run with exit 2
