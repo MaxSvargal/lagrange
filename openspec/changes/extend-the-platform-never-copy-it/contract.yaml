@@ -1,0 +1,69 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: platform/FR-264/S1
+    test: test/gatehouse/copies_test.exs
+    app: gatehouse
+  - id: platform/FR-264/S2
+    test: test/gatehouse/copies_test.exs
+    app: gatehouse
+  - id: platform/FR-264/S3
+    test: test/gatehouse/copies_test.exs
+    app: gatehouse
+  - id: platform/FR-264/S4
+    test: test/gatehouse/copies_exemptions_test.exs
+    app: gatehouse
+  - id: platform/FR-264/S5
+    test: test/gatehouse/copies_exemptions_test.exs
+    app: gatehouse
+  - id: platform/FR-265/S1
+    test: test/gatehouse/extension_points_test.exs
+    app: gatehouse
+  - id: platform/FR-265/S2
+    test: test/gatehouse/extension_points_test.exs
+    app: gatehouse
+  - id: platform/FR-265/S3
+    test: test/gatehouse/extension_points_test.exs
+    app: gatehouse
+  - id: platform/FR-266/S1
+    test: test/lagrange/extension/points_test.exs
+    app: lagrange_resource
+  - id: platform/FR-266/S2
+    test: test/lagrange/extension/points_test.exs
+    app: lagrange_resource
+  - id: platform/FR-266/S3
+    test: test/lagrange/extension/points_test.exs
+    app: lagrange_resource
+  - id: platform/FR-267/S1
+    test: test/lagrange_test_kit/extension_point_case_test.exs
+    app: lagrange_test_kit
+  - id: platform/FR-267/S2
+    test: test/gatehouse/extension_points_test.exs
+    app: gatehouse
+  - id: platform/FR-268/S1
+    test: test/mix/tasks/gatehouse_tier_points_test.exs
+    app: gatehouse
+  - id: platform/FR-268/S2
+    test: test/mix/tasks/gatehouse_tier_points_test.exs
+    app: gatehouse
+  - id: platform/FR-268/S3
+    test: test/gatehouse/open_spec/skills_name_the_catalog_test.exs
+    app: gatehouse_openspec
+  - id: platform/FR-269/S1
+    test: test/gatehouse/extension_contract_version_test.exs
+    app: gatehouse
+  - id: platform/FR-269/S2
+    test: test/lagrange/extension/deprecated_point_test.exs
+    app: lagrange_resource
+  - id: platform/FR-269/S3
+    test: test/gatehouse/extension_contract_version_test.exs
+    app: gatehouse
+  - id: platform/FR-269/S4
+    test: test/gatehouse/extension_contract_version_test.exs
+    app: gatehouse

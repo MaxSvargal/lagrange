@@ -382,11 +382,28 @@ consumers.
    its Config module only. Everything else takes options from its
    caller or from the product's declaration. *Mechanism:*
    `platform/FR-042`.
-7. **Duplication is allowed, and reversal is normal.** Two products may
-   each keep their own copy until a third use shows the common shape.
-   Moving a primitive back into the products that use it is an ordinary
-   change, not a failure. *Mechanism:* none needed. The rule permits;
-   it does not constrain.
+7. **Duplication between products is allowed, and reversal is normal.**
+   Two products may each keep their own copy of code the platform does
+   not hold until a third use shows the common shape. Moving a primitive
+   back into the products that use it is an ordinary change, not a
+   failure. This rule never covers a copy of platform code; rule 8 does.
+   *Mechanism:* none needed. The rule permits; it does not constrain.
+8. **Extend, never copy.** When a product needs behaviour the platform
+   almost has, the fix is a platform extension point that the product
+   contributes to, never a product copy or patch of platform code. The
+   platform is the first consumer of that behaviour, so the product is
+   the second consumer rule 1 waits for. Every point is declared in one
+   spec requirement that states who contributes, how contributions
+   merge (lists append in the order kernel, registered extensions,
+   product, host, and are never replaced; maps merge and refuse a
+   conflict), how a contribution is validated and refused, its tier, and
+   the contract test a product runs. An agent reads the catalog before
+   it writes product code next to a platform seam. A copy that must ship
+   before its point exists is an exemption with an owner, an end date and
+   the follow-up that removes it. *Mechanism:* `platform/FR-264` (copies),
+   `platform/FR-265` (declarations) and `platform/FR-268` (the catalog),
+   drafted in `extend-the-platform-never-copy-it`. Until they land, this
+   rule is review-enforced.
 
 **Rationale.** The inner-platform effect (a configurable system that
 reimplements the platform beneath it) comes from generalising before
