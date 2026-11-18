@@ -40,4 +40,5 @@
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate run-a-gates-cheap-tier-first --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [x] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate run-a-gates-cheap-tier-first --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+  Verified: on 2026-11-19 `mix precommit --base land/1118e` exited 0 (green on tree 55e47f7e0217). The run before it went red on `loop.rehearsal` in 1.0 s and the cheap tier skipped 23 steps, until `mix lagrange.loop rehearse run-a-gates-cheap-tier-first` converged. `mix gatehouse.openspec.ids` (0 collisions), `mix gatehouse.openspec.check` (clean) and `openspec validate run-a-gates-cheap-tier-first --strict` (valid) each exited 0.
