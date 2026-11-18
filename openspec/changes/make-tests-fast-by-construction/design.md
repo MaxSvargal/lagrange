@@ -65,6 +65,16 @@ only falls. A module that moves to async lowers the row; a module that
 adds `async: false` with no reason raises it and is refused until it gives
 a `reason:` (which the rule does not count) or a `# change:` tail.
 
+The rewrite of task 2.2 ran as a one-off script, kept in history rather
+than in the change (`scr/001-a-script-kept-in-the-change-is-no-change-file.md`).
+To rerun it from the repository root:
+
+    git show 1eb411881:openspec/changes/make-tests-fast-by-construction/explicit_async.exs > <scratchpad>/explicit_async.exs
+    elixir -pa _build/test/lib/lagrange_gen/ebin <scratchpad>/explicit_async.exs
+
+On the tree of this change it prints `rewritten: 0` and leaves `git status`
+clean.
+
 Why a `reason:` and not a comment: the keyword is code a hygiene rule can
 read with the AST and the kit can print in a serial lane's report.
 
