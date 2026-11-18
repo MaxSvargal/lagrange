@@ -148,17 +148,21 @@ defmodule Lagrange.Hosting.Extension do
            type: :string,
            variable: "LAGRANGE_TENANT_DB_HOST",
            former: ["<APP>_DB_HOST"],
+           required_in: [:prod],
            parse: &if(Path.type(&1) == :absolute, do: nil, else: &1)
          ],
          socket_dir: [
            type: :string,
            variable: "LAGRANGE_TENANT_DB_HOST",
+           former: ["<APP>_DB_HOST"],
+           required_in: [:prod],
            parse: &if(Path.type(&1) == :absolute, do: &1)
          ],
          port: [
            type: :pos_integer,
            variable: "LAGRANGE_TENANT_DB_PORT",
            former: ["<APP>_DB_PORT"],
+           required_in: [:prod],
            parse: &String.to_integer/1
          ],
          username: [
@@ -342,12 +346,14 @@ defmodule Lagrange.Hosting.Extension do
          anthropic_key: [
            type: :string,
            variable: "LAGRANGE_AI_ANTHROPIC_KEY",
-           former: ["<APP>_AI_ANTHROPIC_KEY"]
+           former: ["<APP>_AI_ANTHROPIC_KEY"],
+           parse: &String.trim/1
          ],
          openai_key: [
            type: :string,
            variable: "LAGRANGE_AI_OPENAI_KEY",
-           former: ["<APP>_AI_OPENAI_KEY"]
+           former: ["<APP>_AI_OPENAI_KEY"],
+           parse: &String.trim/1
          ]
        ]},
       {:lagrange_hosting, Hosting.AiToken,
@@ -355,7 +361,8 @@ defmodule Lagrange.Hosting.Extension do
          gateway_url: [
            type: :string,
            variable: "LAGRANGE_AI_GATEWAY_URL",
-           former: ["<APP>_AI_GATEWAY_URL"]
+           former: ["<APP>_AI_GATEWAY_URL"],
+           parse: &String.trim/1
          ]
        ]},
       {:lagrange_hosting, Hosting.FullstackImage,
