@@ -1,6 +1,6 @@
 # SCR-001: task 2.2 keeps its rewrite script in the change, which the change-files check refuses as no change document
 
-Status: accepted (orchestrator, item 13)
+Status: accepted
 
 Recommended: run the script from the scratchpad, keep it in history only, and write its command in design.md; behaviour NO.
 
