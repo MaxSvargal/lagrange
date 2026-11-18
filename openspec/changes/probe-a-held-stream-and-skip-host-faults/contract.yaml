@@ -1,0 +1,84 @@
+# The resource delta of this change. It touches no Ash resource of its own:
+# the next probe time is the `expires_at` column of Lagrange.Loop.Store.Hold
+# that hold-work-only-for-its-own-cause-and-say-so adds. The behaviour is
+# graded by the scenario tests below.
+
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-031/S1
+    test: test/lagrange/loop/stream_cost_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-031/S2
+    test: test/lagrange/loop/stream_cost_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-031/S3
+    test: test/lagrange/loop/stream_cost_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-031/S4
+    test: test/lagrange/loop/stream_cost_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-031/S5
+    test: test/lagrange/loop/stream_cost_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-031/S6
+    test: test/lagrange/loop/stream_cost_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-442/S1
+    test: test/lagrange/loop/park_cause_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-442/S2
+    test: test/lagrange/loop/park_cause_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-442/S3
+    test: test/lagrange/loop/park_cause_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-442/S4
+    test: test/lagrange/loop/park_cause_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-442/S5
+    test: test/lagrange/loop/park_cause_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-498/S1
+    test: test/lagrange/loop/breaker_probe_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-498/S2
+    test: test/lagrange/loop/breaker_probe_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-498/S3
+    test: test/lagrange/loop/breaker_probe_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-498/S4
+    test: test/lagrange/loop/breaker_probe_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-498/S5
+    test: test/lagrange/loop/breaker_probe_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-499/S1
+    test: test/lagrange/loop/host_fault_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-499/S2
+    test: test/lagrange/loop/host_fault_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-499/S3
+    test: test/lagrange/loop/host_fault_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-499/S4
+    test: test/lagrange/loop/host_fault_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-500/S1
+    test: test/lagrange/loop/breaker_view_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-500/S2
+    test: test/lagrange/loop/breaker_view_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-500/S3
+    test: test/lagrange/loop/breaker_view_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-500/S4
+    test: test/lagrange/loop/breaker_view_test.exs
+    app: lagrange_loop
