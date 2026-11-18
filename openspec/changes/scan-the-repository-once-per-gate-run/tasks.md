@@ -20,8 +20,9 @@
   - The seam is a call trace of `Gatehouse.Text.cyrillic?/1`, so the module gains no test hook. S1 was red on 6e7cb7d26 (the ASCII, accented and `.gatehouse.exs` lines were matched too) and is green with the 5 other `text` tests. The lead bytes are derived from the checked ranges at compile time and equal D3's list. Oracle: the `text` step's JSON and stderr on the lane tree, which adds no byte `0xD0` to `0xD4`, are byte-equal to task 1.1.
   Fault-injection: packages/gatehouse/lib/gatehouse/text.ex -- the prefilter matched only `0xD0` and `0xD1`
   Caught-by: packages/gatehouse/test/gatehouse/text_test.exs -- "testing/FR-1056/S1"
-- [ ] 3.2 Measure the `text` step as in task 1.1. Target: VM CPU at or under 0.3 s, from 1.08 s.
+- [x] 3.2 Measure the `text` step as in task 1.1. Target: VM CPU at or under 0.3 s, from 1.08 s.
   {no-behavior: measurement only}
+  - Recorded 2026-11-19 in the design's Measurements and in `docs/agents/measurements.md`: VM CPU per `Text.findings/1` call fell from 1,701 to 1,819 ms to 373 to 493 ms at a 1-minute load of 16 to 18. Target missed by about 0.08 s at that load; the rest is reading the 10,832 listed files.
 
 ## 4. Gates
 

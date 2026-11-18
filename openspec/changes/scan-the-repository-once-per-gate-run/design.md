@@ -163,6 +163,24 @@ about 138 reads of the base's snapshots and CHANGELOG history (`show`,
 the rules, not `git`. Batching the 184 `git log` calls into one would
 change how `git` simplifies history per path, so it stays per file.
 
+The `text` scan, MEASURED 2026-11-19 on the same Mac in the lane, as
+`:erlang.statistics(:runtime)` around `Gatehouse.Text.findings/1` over
+the lane root (10,832 listed files), four calls in one VM under
+`mix run`, outside a memoized run:
+
+| `text.ex` | VM CPU per call | Wall per call | 1-minute load |
+|---|---|---|---|
+| `6e7cb7d26`, every text file split | 1,701 to 1,819 ms | 2.16 to 2.62 s | 16.2 to 16.9 |
+| with the prefilter | 373 to 493 ms | 0.92 to 1.79 s | 18.3 |
+
+A second run with the prefilter, 22 to 28 ms of it the listing, gave 382
+to 454 ms at load 14.0 to 14.5. The cut is 4.6 times; the target of
+0.3 s, set from 1.08 s on a smaller tree at load under 9, is missed by
+about 0.08 s at a load near 17. What is left is reading 10,832 files
+and one `:binary.match/2` each. The whole `text` step, process start
+included, ran 13.39 s wall at load 17.03, with output byte-equal to
+task 1.1.
+
 ## Open Questions
 
 - `source_rules` stays near 60 s on this tree after the listing is
