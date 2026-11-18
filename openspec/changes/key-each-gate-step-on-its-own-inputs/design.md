@@ -17,6 +17,20 @@ the controller's other work and time out; the ledger text of the failures
 names exactly this call. That the controller is slow, not blocked, is an
 inference: task 1.3 reads the controller's queue in a failing run.
 
+Task 1.3 could not read the queue in a real failing run. A coder turn may not
+run the gate, and the loop host stood at a 5-minute load of about 10 on 16
+CPUs, not the Mac's 60. It read it instead with a probe (2026-11-18): the
+root project pushed in a plain `elixir` VM on 2 schedulers, `loadconfig` run
+three times per case, and `Process.info(:application_controller,
+:message_queue_len)` sampled every millisecond at high priority. With 0, 8,
+64 and 512 busy processes beside it, `loadconfig` took 5 to 12, 10 to 15, 25
+to 33 and 193 to 241 ms, and the queue never held more than 1 message. The
+call's wait grows with the runnable processes it shares the schedulers with,
+not with a backlog at the controller. So the 5000 ms timeout reads as a
+starved VM, the case `gates/FR-033`'s rerun covers, and not as the
+controller blocked behind other callers. A timeout itself was not
+reproduced.
+
 `Gatehouse.SourceCache` stores per-file scan results in a cache file named by
 the module md5 and the checkout root, with entries keyed by absolute path. A
 worktree that clones `_build` therefore finds no entry for its own paths, and

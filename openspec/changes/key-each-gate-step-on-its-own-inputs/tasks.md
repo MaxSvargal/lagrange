@@ -2,7 +2,7 @@
 
 - [ ] 1.1 Measure the tick-only commit (one line of a `tasks.md`) and a one-file `lib/` edit, three runs each, with the load average; write them MEASURED under "Commit gate" in `docs/agents/measurements.md`; verify the heading holds the new rows with a date and a load. {no-behavior: a measurement}
 - [x] 1.2 Measure `registries` peak memory cold (no cache file), warm in its own root, and in a clone of a warm `_build`, three runs each; write them MEASURED; verify the clone row is near the cold row, which confirms the cause of `gates/FR-034`. {no-behavior: a measurement}
-- [ ] 1.3 Read the `application_controller` queue (`Process.info(pid, :message_queue_len)`) in a `pubsub_check` run under load, or record why it cannot be read; write the finding in design "Context". {no-behavior: a measurement}
+- [x] 1.3 Read the `application_controller` queue (`Process.info(pid, :message_queue_len)`) in a `pubsub_check` run under load, or record why it cannot be read; write the finding in design "Context". {no-behavior: a measurement}
 
 ## 2. Declared inputs
 
