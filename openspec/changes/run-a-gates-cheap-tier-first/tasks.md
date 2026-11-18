@@ -25,7 +25,10 @@
 
 ## 3. The loop formats before its gate
 
-- [ ] 3.1 Write `coding-loop/FR-452/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/preformat_test.exs` with a stand-in agent CLI, a stand-in gate and a recording `mix`; S1 is red on the base, where the gate fails on the unformatted file. Then add the pre-gate format of design D5 to `Lagrange.Loop.Runner.checked/7`. Verify S1 to S3 and `runner_test.exs`. Fault-injection plan: pass every changed file to `mix format`, `.md` included; S1's event counts two files. Oracle: a pre-format that runs after `run_check/2` passes S3 and fails S1.
+- [x] 3.1 Write `coding-loop/FR-452/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/preformat_test.exs` with a stand-in agent CLI, a stand-in gate and a recording `mix`; S1 is red on the base, where the gate fails on the unformatted file. Then add the pre-gate format of design D5 to `Lagrange.Loop.Runner.checked/7`. Verify S1 to S3 and `runner_test.exs`. Fault-injection plan: pass every changed file to `mix format`, `.md` included; S1's event counts two files. Oracle: a pre-format that runs after `run_check/2` passes S3 and fails S1.
+  Verified: preformat_test.exs S1 to S3 green (S1 red before the pre-format: the gate refused `lib/a.ex` and the run did not converge). The loop package has no `runner_test.exs`; the whole `lagrange_loop` suite ran, 762 of 791 passed at load 75 to 92 on 14 cores, every failure a 60 s timeout in a file server call or a Postgres statement cancel, and the 20 files holding them passed on a rerun at load 34, 83 of 84, the last one (`rehearse_preflight_test.exs`, a canceled `ALTER TABLE`) green alone. The pre-format lives in `Lagrange.Loop.Preformat`; it reads the formatter inputs from `.formatter.exs` and its `subdirectories` as literals without evaluating them, and a worktree with no `.formatter.exs` runs no formatter. The runner option `:preformat` (`mix:`) is the recording `mix` seam.
+  Fault-injection: `Lagrange.Loop.Preformat.files/1` keeps every changed file, `.md` included.
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/preformat_test.exs` (S1: the event names `docs/a.md` beside `lib/a.ex`; S3: `mix format docs/a.md` is recorded).
 
 ## 4. Thresholds
 
