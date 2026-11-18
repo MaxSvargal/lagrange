@@ -32,28 +32,35 @@ defmodule Ops.Gates.Runs do
   everything only when those are missing or another Boundary version wrote
   them (`testing/FR-1054`). With `dirs` given, it also loads each package's
   test files with warnings as errors and runs no test (`verification/FR-1173`).
+
+  With `dirs` empty, a package whose input hash holds a pass is printed as
+  passed on it and not compiled, and each package that compiled clean
+  records its hash (`testing/FR-1125`, `Gatehouse.ProjectKey`). `opts`:
+  `compile:` compiles one package, `(project, root, env -> {project, status,
+  output})`.
   """
-  def boundary_packages(dirs, root \\ @root) do
+  def boundary_packages(dirs, root \\ @root, opts \\ []) do
     env = [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", Path.join(root, "deps")}]
+    compile = Keyword.get(opts, :compile, &compile_package/3)
+
+    projects =
+      for project <- Gatehouse.BoundaryCoverage.covered(root),
+          String.starts_with?(project, "packages/"),
+          dirs == [] or project in dirs,
+          do: project
+
+    {due, keys} = boundary_split(dirs, root, projects)
 
     results =
-      for(
-        project <- Gatehouse.BoundaryCoverage.covered(root),
-        String.starts_with?(project, "packages/"),
-        dirs == [] or project in dirs,
-        do: project
-      )
+      due
       |> tap(&Ops.Lanes.seed_builds(root, &1))
-      |> Gatehouse.Tests.Lanes.side_by_side("compile", fn project ->
-        {output, status} =
-          System.cmd("mix", ["compile", "--no-protocol-consolidation" | force(root, project)],
-            cd: Path.join(root, project),
-            env: env,
-            stderr_to_stdout: true
-          )
+      |> Gatehouse.Tests.Lanes.side_by_side("compile", &compile.(&1, root, env))
 
-        {project, status, output}
-      end)
+    Gatehouse.ProjectKey.record(
+      root,
+      for(result <- results, boundary_failures(result) == [], do: elem(result, 0)),
+      keys
+    )
 
     failures =
       Enum.flat_map(results, &boundary_failures/1) ++ test_loads(dirs, results, root, env)
@@ -69,6 +76,35 @@ defmodule Ops.Gates.Runs do
       problems -> Mix.raise("boundary.packages report:\n" <> Enum.join(problems, "\n"))
     end
   end
+
+  defp compile_package(project, root, env) do
+    {output, status} =
+      System.cmd("mix", ["compile", "--no-protocol-consolidation" | force(root, project)],
+        cd: Path.join(root, project),
+        env: env,
+        stderr_to_stdout: true
+      )
+
+    {project, status, output}
+  end
+
+  # testing/FR-1125: a whole run skips a package whose files, runtime path
+  # dependencies, lock, config and boundary settings passed; a run on the
+  # diff also loads test files, which the hash does not hold, so it skips none.
+  defp boundary_split([], root, projects) do
+    Gatehouse.ProjectKey.split(root, "boundary.packages", projects,
+      deps: :runtime,
+      globs: ["mix.lock", "config/**", "ops/baselines/boundary_*"],
+      salt: [
+        inspect(Gatehouse.Config.section(:boundary, root)),
+        boundary_version(),
+        inspect(__MODULE__.module_info(:md5)),
+        inspect(Gatehouse.ProjectKey.module_info(:md5))
+      ]
+    )
+  end
+
+  defp boundary_split(_dirs, _root, projects), do: {projects, %{}}
 
   defp force(root, project) do
     manifest = Path.join([root, project, "_build/test/lib", Path.basename(project), ".mix"])

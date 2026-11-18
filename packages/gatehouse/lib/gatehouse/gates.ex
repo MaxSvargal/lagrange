@@ -795,10 +795,13 @@ defmodule Gatehouse.Gates do
   paths changed since it (`verification/FR-1180`); `on_result:` called with
   each result as it lands. A prepush that would wait for its seats first runs
   the cheap steps that need nothing outside the cheap stage, holding no
-  seat; a red among them ends the run (`testing/FR-1318`).
+  seat; a red among them ends the run (`testing/FR-1318`). `all: true` also
+  makes every step that skips a project on its input hash run every project
+  (`Gatehouse.ProjectKey`, `testing/FR-1125`).
   """
   def main(gate, config \\ Config.read(), opts \\ []) do
     with_base = fn fun -> Gatehouse.Base.with_ref(opts[:base], fun) end
+    if opts[:all], do: Gatehouse.ProjectKey.run_all()
 
     if gate == :prepush do
       opts = with_base.(fn -> before_seat(config, opts) end)

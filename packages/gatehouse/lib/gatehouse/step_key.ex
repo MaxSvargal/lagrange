@@ -102,8 +102,11 @@ defmodule Gatehouse.StepKey do
   defp keyed?(%Step{suites: false, name: name}), do: name != "compile"
   defp keyed?(_step), do: false
 
-  # Each path of `tree` with its mode and blob id, sorted.
-  defp entries(root, tree) do
+  @doc false
+  # Each path of `tree` with its mode and blob id (`"100644 <blob>"`), sorted;
+  # `Gatehouse.ProjectKey` reads the same listing.
+  @spec entries(Path.t(), String.t()) :: {:ok, [{Path.t(), String.t()}]} | :error
+  def entries(root, tree) do
     case System.cmd("git", ["ls-tree", "-r", "-z", "--full-tree", tree],
            cd: root,
            stderr_to_stdout: true
