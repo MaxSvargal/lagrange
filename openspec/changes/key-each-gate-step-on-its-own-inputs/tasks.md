@@ -33,4 +33,4 @@
 ## 5. Close
 
 - [ ] 5.1 Measure the tick-only commit again and `pubsub_check` failures over a day; write both MEASURED; verify the tick row is below the 1.1 row. {no-behavior: a measurement}
-- [ ] 5.2 Run `openspec validate key-each-gate-step-on-its-own-inputs --strict`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `mix precommit`; verify each is green. {no-behavior: a gate run}
+- [x] 5.2 Run `openspec validate key-each-gate-step-on-its-own-inputs --strict`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `mix precommit`; verify each is green. {no-behavior: a gate run}
