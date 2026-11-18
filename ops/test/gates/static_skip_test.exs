@@ -224,7 +224,8 @@ defmodule Ops.Gates.StaticSkipTest do
 
     write(root, "packages/r/test/r_test.exs", "# a test\n")
 
-    assert {:ok, []} = alone(root)
+    # testing/FR-1306: nothing left to run is a pass earlier.
+    assert {:earlier, []} = alone(root)
   end
 
   @tag scenario: "testing/FR-1289/S3"

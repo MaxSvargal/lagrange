@@ -45,8 +45,9 @@ defmodule Gatehouse.Gates do
 
   A step's run function gives its outcome: `{:error, message}` or a raise is
   `:failed`, `{:warned, detail}` found a problem and does not block,
-  `{:skipped, reason}` did not look, and anything else is `:ok`
-  (`testing/FR-923`).
+  `{:skipped, reason}` did not look, `:earlier` found every item it judges
+  passed on its key and started nothing, counted with the steps passed
+  earlier (`testing/FR-1306`), and anything else is `:ok` (`testing/FR-923`).
   """
   @spec run([Step.t()], keyword()) :: [Result.t()]
   def run(steps, opts \\ []) do
@@ -467,6 +468,9 @@ defmodule Gatehouse.Gates do
 
       {:skipped, reason} ->
         {:skipped, reason}
+
+      :earlier ->
+        {:earlier, nil}
 
       _ ->
         {:ok, nil}

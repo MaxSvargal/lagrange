@@ -72,8 +72,11 @@ defmodule Gatehouse.Sobelow do
   Runs the scans side by side and raises with the problems of each project
   that has any. Each `--project DIR` in `argv` keeps the scan to that project;
   none scans every one. `scan` judges one project, `scan/3` by default.
+  When every project passed on its hash it starts no scan and returns
+  `:earlier` (`testing/FR-1306`).
   """
-  @spec run([String.t()], Path.t(), (Path.t(), Path.t(), [String.t()] -> [String.t()])) :: :ok
+  @spec run([String.t()], Path.t(), (Path.t(), Path.t(), [String.t()] -> [String.t()])) ::
+          :ok | :earlier
   def run(argv, root \\ Config.root(), scan \\ &scan/3) do
     {only, argv} = only(argv, [], [])
 
@@ -85,6 +88,10 @@ defmodule Gatehouse.Sobelow do
 
     {due, keys} = Gatehouse.ProjectKey.split(root, "sobelow", projects, key_opts(root, argv))
 
+    if projects != [] and due == [], do: :earlier, else: scan_due(due, keys, root, argv, scan)
+  end
+
+  defp scan_due(due, keys, root, argv, scan) do
     results =
       Gatehouse.Tests.Lanes.side_by_side(due, "sobelow", fn project ->
         {project, scan.(Path.join(root, project), root, argv)}

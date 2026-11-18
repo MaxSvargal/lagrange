@@ -276,8 +276,10 @@ defmodule Ops.Gates.Runs do
   A package whose project hash holds a pass is printed passed on its hash
   and not compiled, and each package that compiles records its hash; the
   starter runs unless the hashes of all its packages together hold a pass,
-  and records them when it passes (`testing/FR-1289`). `mix prepush --all`
-  compiles and runs everything. `opts`: `packages:` and `starter_packages:`
+  and records them when it passes (`testing/FR-1289`). When nothing is left
+  to compile or run it returns `:earlier`, counted with the steps passed
+  earlier (`testing/FR-1306`). `mix prepush --all` compiles and runs
+  everything. `opts`: `packages:` and `starter_packages:`
   (names under `packages/`), `compile:` `(package, root, env -> {package,
   status, output})` and `starter:` `(root -> :ok)`.
   """
@@ -310,12 +312,11 @@ defmodule Ops.Gates.Runs do
     if starter_key &&
          Gatehouse.StepKey.recorded(Gatehouse.StepKey.store(root), starter_key) != :none do
       Mix.shell().info("starter: passed on its hash #{String.slice(starter_key, 0, 12)}")
+      if due == [], do: :earlier, else: :ok
     else
       Keyword.get(opts, :starter, &Ops.Starter.check/1).(root)
       Gatehouse.ProjectKey.record(root, ["starter"], %{"starter" => starter_key})
     end
-
-    :ok
   end
 
   defp alone_key_opts do
