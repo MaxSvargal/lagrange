@@ -51,7 +51,17 @@ through `Gatehouse.OpenSpec.Roadmap` (as `mix gatehouse.openspec.roadmap
 --json` does), and the open holds, asks and running task runs from the
 loop's store, and appends one envelope row with `kind: "state"` per
 subject to `gatehouse/events.jsonl`: `openspec.change/<repo>/<name>`,
-`loop.hold/<id>`, `loop.ask/<id>`, `loop.task_run/<id>`. A subject
+`loop.hold/<id>`, `loop.ask/<id>`, `loop.item/<id>`,
+`loop.task_run/<id>`, `land.entry/<repo>/<branch>` and
+`seat.median/<kind>`. A change carries its tasks ticked of total from
+`tasks.md` and who approved it from the `Approved-By` trailer of its
+approve commit (`person`, `orchestrator` or `runner`). An item carries
+its kind and its `addressee`, the field `decide.ex` already checks
+before an orchestrator answers. A land entry is read from
+`land/queue/*.json` and, for the entry being landed, from the lander
+lock's heartbeat, which names its step and the step's start. A seat
+median is the median of the last 5 green rows of that kind in
+`seat-history.tsv`, the figure the seat already prints as an ETA. A subject
 seen last minute and gone now is written once as `closed`. The observe
 agent already forwards that file (`observability/FR-016`), and the
 ingest maps a row with `lagrange.kind = "state"` to a state record
@@ -66,9 +76,44 @@ without a loop has no reporter.
 ### D3. Pages are LiveViews over reads and topics
 
 Each page mounts its reads and subscribes to its topics:
-Machines to every source topic and `observe:state:loop.*`, Waiting to
-`loop.hold` and `loop.ask`, Changes to `openspec.change`, Gates and
-Spend to the event topic. A message updates the assign it names; a
+Overview and Machines to every source topic and `observe:state:loop.*`
+and `observe:state:land.*`, Waiting to `loop.hold`, `loop.ask` and
+`loop.item`, Changes to `openspec.change`, Gates and Spend to the event
+topic.
+
+Grouping (`monitoring-console/FR-001`, `FR-008`). Every running thing
+names its host and its actor: a task run its loop's repository, a gate
+run the lane or loop of its `gate_step` events, a subagent the
+orchestrator session of its usage events
+(`record-agent-work-in-one-event-shape`), from its first usage event to
+its final message, and a deploy the `lagrange_host` deployer. The page
+joins them to `Source` by host name, so one Mac shows its orchestrator
+and its local loop as two groups. An expected end is the start plus
+the `seat.median` of the same kind on that host; without one there is
+no expected end.
+
+Who can answer (`FR-002`) is the item's `addressee`; holds and asks
+the steward or an orchestrator may lift count as orchestrator, a change
+request, an escalated item, a credential and a production deploy as
+person. Lists page with `Ash.Query.page/2` keyset pages of 25.
+
+Roadmap (`FR-003`) is computed in the LiveView from the change
+subjects: a change's column is one more than its deepest dependency in
+the same view, and ready means every dependency is archived or
+verified. The tree is an ECharts `graph` with fixed positions; a flow
+view of status counts over the range is the same data as a `sankey`.
+
+Gate economics (`FR-004`) sums wall seconds per step from `gate_step`
+events, saved time from the median of a step's own runs times its
+cached and unaffected runs, and sole catches from runs where it was the
+only failed step. CPU seconds come from `testing/FR-1377`
+(`record-each-gate-steps-cpu-time`) and peak memory from
+`testing/FR-1310`; until a run records them they read `not collected`.
+
+Metrics (`FR-009`) is a catalog module in the app naming each figure,
+its area and the event kind, metric name or state subject that holds
+it; the page counts its records in the range with one grouped query
+per table. A message updates the assign it names; a
 page refreshes all its reads every 60 s as the fallback when PubSub
 loses a message. Aggregates on Gates and Spend (median, p95, sums) are
 SQL over the event table for the chosen range, not computed in the
@@ -128,6 +173,12 @@ runs on the dev server beside the platform it reads.
   person's view of what they report.
 - `notice-a-loop-host-idle-behind-asks` (approved): its stall alert is
   the overdue mark on Waiting, seen from the host.
+- `record-agent-work-in-one-event-shape` (approved): its subagent usage
+  events are the subagents on Machines and the Overview.
+- `size-local-gate-slots-by-measured-peak` (approved): `testing/FR-1310`
+  records each run's peak memory, shown on Gates.
+- `record-each-gate-steps-cpu-time` (draft): `testing/FR-1377`, the CPU
+  seconds per step on Gates; the page works without it.
 
 ### Options
 

@@ -25,23 +25,32 @@ so the page is an app on top of the headless records of
 
 - **Loop hosts report their work as state** (`observability/FR-022`).
   A loop reporter in `lagrange_loop` writes each minute the open
-  changes with their status, the open holds and asks, and the running
-  task runs as state rows into the event log the observe agent already
-  forwards; a gate run is already an event.
+  changes with their status, tasks and approver, the open holds, asks
+  and items with who can answer them, the running task runs, the land
+  queue with the lander's step, and the median run time per kind, as
+  state rows into the event log the observe agent already forwards; a
+  gate run is already an event.
 - **A console app, `apps/lagrange_console`** (`monitoring-console/FR-001`
-  to `FR-007`), a Phoenix LiveView app in this repository, on the
+  to `FR-009`), a Phoenix LiveView app in this repository, on the
   `product` layer under the key `console`, deployed to the dev server
   by a `lagrange_host` role. Its pages:
-  - Machines: every source, its status, load and what runs on it
-    (`FR-001`).
-  - Waiting: what waits on a person, oldest first (`FR-002`).
-  - Changes: the OpenSpec flow by status, with time in status and what
-    blocks each (`FR-003`).
-  - Gates: runs, durations and failures per step (`FR-004`).
+  - Overview: what runs now per loop and orchestrator, a timeline
+    with expected ends, the land queue and deploys, and the waits
+    (`FR-008`).
+  - Machines: every source with its loops, orchestrators, seat and
+    deployer grouped under it, and the work of each (`FR-001`).
+  - Waiting: how many wait, of which kind, and which only a person
+    can answer; charts above a paged list (`FR-002`).
+  - Changes: every change on a roadmap tree of its dependencies, with
+    tasks, approver and what blocks it (`FR-003`).
+  - Gates: what each step costs (wall, share, CPU, memory) and what it
+    alone catches (`FR-004`).
   - Spend: tokens and dollars per account, change and day, with limits
     (`FR-005`).
-  - Every chart reads a range at the resolution the storage gives and
-    updates live (`FR-006`).
+  - Every chart reads a range at the resolution the storage gives,
+    updates live and switches between the forms that fit (`FR-006`).
+  - Metrics: every figure the platform records and when it last did
+    (`FR-009`).
   - Only operators sign in; the console adds no machine, it lists
     what the platform already knows (`FR-007`).
 
@@ -66,7 +75,7 @@ so the page is an app on top of the headless records of
 
 ### New Capabilities
 
-- `monitoring-console`: the operator console app, `FR-001` to `FR-007`.
+- `monitoring-console`: the operator console app, `FR-001` to `FR-009`.
 
 ### Modified Capabilities
 
