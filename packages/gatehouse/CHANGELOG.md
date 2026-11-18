@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `Gatehouse.Step` takes `tier: :cheap`: within one gate run every other step needs every cheap step, so a cheap red skips the rest, naming the cheap steps that failed, while each cheap step still reports. `GATEHOUSE_TIERS=off` adds no `needs` (`testing/FR-1292`).
+
 - `Gatehouse.Environment.fingerprint/1` hashes what a gate run depends on besides the tree: the OTP release, the Elixir version, the architecture, the PATH, each PATH directory's time and entry count, and the gate environment less its per-run names (`coding-loop/FR-526`).
 
 - A step result carries `owner`, `agent` or `person`, and each `mix gatehouse.run --json` line prints it; a step fix `{:person, command}` makes its red a person's, printed as "a person runs `command`". A step the memory hold turns red is owned by a person with the fix `mix gatehouse.memory --write`, and `--json` prints its line again after the hold (`gates/FR-035`).

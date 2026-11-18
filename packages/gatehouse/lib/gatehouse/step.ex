@@ -12,6 +12,10 @@ defmodule Gatehouse.Step do
   inspects outside this checkout, so a ledger row counts only while that stays
   the same (`nil` from the function means it cannot tell, and nothing is reused).
 
+  `tier: :cheap` puts the step in the cheap tier of its gate run: every other
+  step of the run needs every cheap step, so a cheap red skips the rest while
+  each cheap step still reports (`testing/FR-1292`).
+
   A fix is `{:run, command}`, a command with no judgment that `mix
   gatehouse.fix` runs; `{:command, command}`, one a person decides to run;
   `{:edit, text}`, where to edit and what to put there; or `{:person,
@@ -60,7 +64,8 @@ defmodule Gatehouse.Step do
     guards: nil,
     budget_s: nil,
     actor: false,
-    npm: []
+    npm: [],
+    tier: nil
   ]
 
   @type fix ::
@@ -90,6 +95,7 @@ defmodule Gatehouse.Step do
           guards: :isolation | :security | nil,
           budget_s: number() | nil,
           actor: boolean(),
-          npm: [String.t()]
+          npm: [String.t()],
+          tier: :cheap | nil
         }
 end
