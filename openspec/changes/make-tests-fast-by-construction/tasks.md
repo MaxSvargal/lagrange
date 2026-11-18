@@ -76,7 +76,22 @@
   Caught-by: packages/gatehouse/test/gatehouse/tests/time_ceiling_test.exs:147 -- "a tier's total is compared with its wall row and a fifth over it is allowed"
 - [ ] 5.2 With the orchestrator's go-ahead, run `mix gatehouse.time --seed` from the durations store of task 1.1 and commit the rows. Done when every package has a `time.ceiling`, each row ends with `# change: make-tests-fast-by-construction`, and the files over two seconds each have a `median:` row. Needs the store from a full run.
   {no-behavior: a data seed}
-- [ ] 5.3 Write `testing/FR-1103/S1` to `S7` first over fixture durations and a fake rerun, then add the `time_budget` gate step with `GATEHOUSE_TIME_BUDGET=report` as its first mode, the `time_budget.slower` row of `priv/refusal_fixes.tsv`, and the entry in the `env` list of `Gatehouse.Handback`'s private `check/4` that sets `GATEHOUSE_HANDBACK=1`. Done when `time_budget_test.exs` grades S1 to S7 green, `mix gates.check` finds the step and the fix row, and `handback_test.exs` still passes. Oracle: a step that refuses without the rerun passes S1 and fails S2; one that refuses outside a hand-back passes S1 and fails S7.
+- [x] 5.3 Write `testing/FR-1103/S1` to `S7` first over fixture durations and a fake rerun, then add the `time_budget` gate step with `GATEHOUSE_TIME_BUDGET=report` as its first mode, the `time_budget.slower` row of `priv/refusal_fixes.tsv`, and the entry in the `env` list of `Gatehouse.Handback`'s private `check/4` that sets `GATEHOUSE_HANDBACK=1`. Done when `time_budget_test.exs` grades S1 to S7 green, `mix gates.check` finds the step and the fix row, and `handback_test.exs` still passes. Oracle: a step that refuses without the rerun passes S1 and fails S2; one that refuses outside a hand-back passes S1 and fails S7.
+  Verify: `cd packages/gatehouse && mix test test/gatehouse/tests/time_budget_test.exs test/gatehouse/handback_test.exs` (19 tests); `mix gates.check` passes and its table lists `time_budget`; `rg time_budget.slower packages/gatehouse/priv/refusal_fixes.tsv` finds the row; `mix gatehouse.step time_budget` passes on this tree.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/time_budget.ex -- a file over its row refused without the rerun deciding it
+  Caught-by: packages/gatehouse/test/gatehouse/tests/time_budget_test.exs:57 -- "a file under its row when rerun alone is a load effect: a warning, no refusal"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/time_budget.ex -- the selected files were judged and refused outside a hand-back
+  Caught-by: packages/gatehouse/test/gatehouse/tests/time_budget_test.exs:135 -- "outside a hand-back the file is reported and nothing is refused"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/time_budget.ex -- the report mode refused as enforcing does
+  Caught-by: packages/gatehouse/test/gatehouse/tests/time_budget_test.exs:135 -- "outside a hand-back the file is reported and nothing is refused"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/time_budget.ex -- every file over budget counted as selected by the diff
+  Caught-by: packages/gatehouse/test/gatehouse/tests/time_budget_test.exs:68 -- "a file over its row that the diff does not select is listed and not refused"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/time_budget.ex -- the refusal was not given to the friction recorder
+  Caught-by: packages/gatehouse/test/gatehouse/tests/time_budget_test.exs:119 -- "the refusal is counted in the friction ledger under its key"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/time_budget.ex -- the margin of a fifth became double the budget
+  Caught-by: packages/gatehouse/test/gatehouse/tests/time_budget_test.exs:45 -- "a file the diff selects over its row, and over it again alone, refuses the hand-back"
+  Fault-injection: packages/gatehouse/lib/gatehouse/handback.ex -- the gate's env lost `{"GATEHOUSE_HANDBACK", "1"}`
+  Caught-by: packages/gatehouse/test/gatehouse/handback_test.exs:174 -- "the hand-back's gate runs with GATEHOUSE_HANDBACK=1, so time_budget may refuse"
 - [ ] 5.4 Write the `docs/agents/testing-tiers.md` section "Speed": the four helpers, the rows, the refusal and its fix. Done when `rg -n "time_budget.slower" docs/agents` finds it, the anchor `#speed` resolves (`mix docs.links`) and `mix docs.rules` passes.
 
 ## 6. The weekly follow-up (`verification/FR-1150`)

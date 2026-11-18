@@ -46,6 +46,7 @@ defmodule Ops.Gates do
     "shellcheck" => :reads,
     "alias_check" => :reads,
     "ceilings" => :reads,
+    "time_budget" => :reads,
     "ansible_lint" => :reads,
     "role_render" => :reads,
     "package_tests" => :reads,
@@ -598,6 +599,7 @@ defmodule Ops.Gates do
       Gatehouse.Steps.step(:shellcheck),
       Gatehouse.Steps.step(:alias_check),
       Gatehouse.Steps.step(:ceilings),
+      Gatehouse.Steps.step(:time_budget),
       step("ansible_lint", "the Ansible tree passes ansible-lint, production profile",
         command: "ops/scripts/ansible-lint.sh",
         paths: [

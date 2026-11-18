@@ -21,6 +21,18 @@ defmodule Gatehouse.Tests.TimeCeiling do
   @spec file_name() :: String.t()
   def file_name, do: @file_name
 
+  @doc "The suites under `root` with a `test.ceiling`: each `packages/*` entry, then `ops`."
+  @spec suites(Path.t()) :: [String.t()]
+  def suites(root) do
+    packages =
+      case File.ls(Path.join(root, "packages")) do
+        {:ok, names} -> Enum.map(Enum.sort(names), &Path.join("packages", &1))
+        {:error, _} -> []
+      end
+
+    Enum.filter(packages ++ ["ops"], &File.regular?(Path.join([root, &1, "test.ceiling"])))
+  end
+
   @doc "`%{key => integer}`, the rows of `dir/time.ceiling`; empty when there is none."
   @spec rows(Path.t()) :: %{String.t() => integer()}
   def rows(dir) do

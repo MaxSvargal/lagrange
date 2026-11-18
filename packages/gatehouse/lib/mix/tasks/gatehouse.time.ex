@@ -33,7 +33,7 @@ defmodule Mix.Tasks.Gatehouse.Time do
     store = opts[:store] || Store.default(root)
     durations = Store.durations(store, :plain)
 
-    for suite <- suites(root) do
+    for suite <- TimeCeiling.suites(root) do
       dir = Path.join(root, suite)
       medians = medians(durations, suite)
 
@@ -48,17 +48,6 @@ defmodule Mix.Tasks.Gatehouse.Time do
   end
 
   defp change(opts), do: opts[:change] || @seeding_change
-
-  @doc false
-  def suites(root) do
-    packages =
-      case File.ls(Path.join(root, "packages")) do
-        {:ok, names} -> Enum.map(Enum.sort(names), &Path.join("packages", &1))
-        {:error, _} -> []
-      end
-
-    Enum.filter(packages ++ ["ops"], &File.regular?(Path.join([root, &1, "test.ceiling"])))
-  end
 
   @doc false
   def medians(durations, suite) do

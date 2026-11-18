@@ -181,9 +181,11 @@ defmodule Gatehouse.Handback do
     trial_deps = Path.join(dir, "deps")
     if File.dir?(deps) and :ok == File.mkdir_p(trial_deps), do: clone(deps <> "/.", trial_deps)
 
+    # `GATEHOUSE_HANDBACK=1` lets the `time_budget` step refuse (`testing/FR-1103`).
     env =
-      for name <- ~w(MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS),
-          do: {name, nil}
+      [{"GATEHOUSE_HANDBACK", "1"}] ++
+        for name <- ~w(MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS),
+            do: {name, nil}
 
     host = opts[:loop_host]
     say_split(root, host)

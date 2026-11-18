@@ -4,7 +4,7 @@ defmodule Gatehouse.Steps do
   `:format`, `:quarantine`, `:graph`, `:"test.affected"`, `:doc_rules`,
   `:codemap`, `:complexity`, `:deprecations`, `:"deps.audit"`, `:registries`,
   `:tier`, `:connection`, `:ash_codegen`, `:sobelow`, `:source_rules`, `:text`,
-  `:doc_links`, `:prompt_names`, `:readonly`, `:test_integrity`, `:usage_rules`, `:shebang_mode`, `:shellcheck`, `:alias_check` and `:ceilings`, plus
+  `:doc_links`, `:prompt_names`, `:readonly`, `:test_integrity`, `:usage_rules`, `:shebang_mode`, `:shellcheck`, `:alias_check`, `:ceilings` and `:time_budget`, plus
   `{name, check_module}` for a `Gatehouse.Check`. `Gatehouse.Preset` names the
   steps of a preset (`testing/FR-1132`).
   """
@@ -299,6 +299,19 @@ defmodule Gatehouse.Steps do
         tree:
           "judges the commits of base..HEAD and who authored them, which no tracked path names",
         fix: {:edit, "the ceiling above: its base value, or a person runs the raise named"}
+    }
+  end
+
+  def step(:time_budget) do
+    %Step{
+      name: "time_budget",
+      checks:
+        "each test file the diff selects stays under its time.ceiling row by a fifth, rerun alone once; refused at hand-back in enforcing mode (`testing/FR-1103`)",
+      command: "Gatehouse.Tests.TimeBudget.step/2",
+      run: fn argv -> Gatehouse.Tests.TimeBudget.step(Gatehouse.Config.root(), argv) end,
+      tree:
+        "reads the durations store under the git directory and the diff against the base, which no tracked path names",
+      fix: {:edit, Gatehouse.Refusal.fix("time_budget.slower")}
     }
   end
 
