@@ -1,0 +1,15 @@
+## 1. Read the configured rule set
+
+- [ ] 1.1 Write `testing/FR-055/S6` first in `ops/test/kit_surface_rows_test.exs`: a fixture root under `tmp_dir` whose `.gatehouse.exs` names a rows module of three rules (one `instead` an `~s()` sigil) and that also holds a ruleless `packages/a/lib/a/test_hygiene.ex`. It is red on the base, which reads the ruleless file. Then make the default `hygiene:` of `Ops.KitSurface.kit/1` the `rows:` module of `source_rules: [hygiene:]` (design D1): accept a module or a path, read a module through `rules/0`, set `file:` to the module's name, and delete `hygiene_file/1`. Verify S6, and that `ops/test/promoted/publish_the_test_kit_as_one_surface/kit_surface_test.exs` "the real kit passes its own check" now fails naming `sandbox`, `tmp_dir`, `link` and `sync_no_reason`, the oracle that the real rows are read. Oracle for S6: going back to the glob reads no rule and S6 passes nothing. {tokens: 40000}
+
+## 2. Put a rule on the surface by its entry
+
+- [ ] 2.1 After 1.1, write `testing/FR-055/S7` and `S8` first beside S6. Then extend `on_surface?/2` (design D2 and D4): a rule passes when an entry's `replaces:` holds its name, `@tag name: value` reads by `name`, and a row with `kit: false` is skipped. Verify S7 and S8, and the existing S3 test in `kit_surface_test.exs`. Oracle: dropping the `replaces:` edge fails S7; parsing the whole `tmp_dir: value` as the tag fails S8; ignoring `kit: false` fails S8. {tokens: 40000}
+
+## 3. Decide each real rule
+
+- [ ] 3.1 After 2.1, apply design D3: add `:sandbox` and `:sync_no_reason` to the `replaces:` of the `use LagrangeTestKit.DataCase` row of `LagrangeTestKit`'s `@surface` and regenerate its README table with `mix run --no-start -e 'Ops.KitSurface.write_kit_readme()'`; add `kit: false` to the `:link` row of `LagrangeGen.TestHygiene` and the optional `kit` key to its `@type row` and moduledoc; mark `link` "(not kit-facing)" in the rule table of `docs/agents/testing-practices.md`; add one CHANGELOG line to `packages/lagrange_gen` and one to `packages/lagrange_test_kit`. Verify "the real kit passes its own check" passes with no change to that test, and `packages/lagrange_gen/test/lagrange_gen/test_hygiene_sandbox_test.exs` still passes. Oracle: removing `:sandbox` from the DataCase row brings back exactly the `sandbox` finding. {tokens: 30000}
+
+## 4. Gates
+
+- [ ] 4.1 Run `mix precommit`, `openspec validate read-the-kit-hygiene-rows-from-lagrange-gen --strict`, `mix gatehouse.openspec.ids` and `mix gatehouse.openspec.check`. Verify each exits 0, and `package_surface` prints `the test kit's surface holds`. {no-behavior: gate runs; no logic}
