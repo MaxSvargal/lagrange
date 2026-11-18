@@ -172,8 +172,10 @@ defmodule Ops.Gates do
        ] ++
          [
            step("openspec.check", "every OpenSpec and docs process check",
-             command: "openspec.check --all",
-             run: task("openspec.check", ["--all"]),
+             # testing/FR-1290, testing/FR-1172: `mix prepush --all` reaches
+             # the task through `GATEHOUSE_ALL`.
+             command: "openspec.check",
+             run: task("openspec.check"),
              actor: true,
              needs: [@compile_step],
              fix: {:edit, "what the Fix: line under each failing check above names"}
@@ -248,6 +250,7 @@ defmodule Ops.Gates do
            "each directory printed above: give it a .openspec.yaml or move it out of openspec/changes/"}
       ),
       spec_check("change files", Gatehouse.OpenSpec.ChangeFiles,
+        paths: ["openspec/changes/**"],
         fix:
           {:edit,
            "each file printed above: move a one-off script to the scratchpad, a grader under contract/, an output under evidence/"}
@@ -258,6 +261,7 @@ defmodule Ops.Gates do
            "each draft printed above: declare its level:, and give a platform draft a ## Consumers section with two consumers, the first naming a path, and Cost: and Escape hatch: lines"}
       ),
       spec_check("openspec validate", Gatehouse.OpenSpec.Validity,
+        paths: ["openspec/**", "packages/gatehouse_openspec/priv/openspec/**"],
         fix: {:edit, "the change file and line `openspec validate --all` printed above"}
       ),
       spec_check("openspec.ids.check", Gatehouse.OpenSpec.Ids,
@@ -506,6 +510,8 @@ defmodule Ops.Gates do
       after: [],
       fix: Keyword.fetch!(opts, :fix),
       actor: Keyword.get(opts, :actor, false),
+      # testing/FR-1290: a check with `paths:` passes earlier on its content key.
+      paths: Keyword.get(opts, :paths),
       run: fn _argv ->
         case Gatehouse.Gates.run_check(check, Gatehouse.Config.root()) do
           {:ok, ""} ->

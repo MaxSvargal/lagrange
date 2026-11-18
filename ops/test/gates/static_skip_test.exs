@@ -292,9 +292,46 @@ defmodule Ops.Gates.StaticSkipTest do
 
     try do
       assert gettext(root) == ["packages/a", "packages/b"]
+      assert openspec_check(root) == ["keyed", "whole"]
     after
       System.delete_env("GATEHOUSE_ALL")
     end
+  end
+
+  # Two process checks: `keyed` reads `openspec/**`, `whole` declares no paths.
+  defp openspec_check(root, source \\ "build") do
+    test = self()
+
+    steps =
+      for {name, paths} <- [{"keyed", ["openspec/**"]}, {"whole", nil}] do
+        run = fn _argv ->
+          send(test, {:checked, name})
+          :ok
+        end
+
+        %Gatehouse.Step{name: name, paths: paths, run: run, fix: {:edit, "x"}}
+      end
+
+    Mix.Tasks.Openspec.Check.check(steps, root, source: source)
+    drain(:checked)
+  end
+
+  @tag scenario: "testing/FR-1290/S2"
+  test "an untouched spec tree passes its keyed checks earlier", %{tmp_dir: root} do
+    write(root, "openspec/specs/a/spec.md", "# a\n")
+    package(root, "a")
+    assert openspec_check(root) == ["keyed", "whole"]
+
+    write(root, "packages/a/lib/a.ex", "defmodule A do\n  def changed, do: 1\nend\n")
+    assert openspec_check(root) == ["whole"]
+    # Same tree, another check build: the verdict misses, the keyed check holds.
+    assert openspec_check(root, "another build") == ["whole"]
+
+    write(root, "openspec/specs/a/spec.md", "# a, edited\n")
+    assert openspec_check(root) == ["keyed", "whole"]
+
+    prepush = Enum.find(Ops.Gates.list(:prepush), &(&1.name == "openspec.check"))
+    refute prepush.command =~ "--all"
   end
 
   test "a test-only edit skips the package; an unreadable dependency path and --all run it",

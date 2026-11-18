@@ -3,8 +3,11 @@ defmodule Mix.Tasks.Openspec.Check do
   @moduledoc """
   Runs `Ops.Gates.steps(:openspec_check)`, every check even after one fails,
   and exits non-zero when any failed. A tree, check build, fork commit and
-  actor it passed return at once; `--all` runs every check regardless
-  (`testing/FR-1172`).
+  actor it passed return at once; `--all`, or `GATEHOUSE_ALL` under
+  `mix prepush --all`, runs every check regardless (`testing/FR-1172`).
+  Otherwise a check that declares `paths:` is passed earlier when its
+  content key holds a pass, and records its key when it passes
+  (`testing/FR-1290`, `testing/FR-1186`).
 
       mix openspec.check [--all]
   """
@@ -26,6 +29,8 @@ defmodule Mix.Tasks.Openspec.Check do
 
   @doc false
   def check(steps, root, opts) do
+    # `mix prepush --all` reaches this task through `GATEHOUSE_ALL`.
+    opts = if Gatehouse.ProjectKey.all?(), do: Keyword.put(opts, :all, true), else: opts
     tree = Gates.tree_hash(root)
     ebins = ebins()
 
@@ -48,7 +53,7 @@ defmodule Mix.Tasks.Openspec.Check do
         "#{@gate}: passed on tree #{String.slice(key.tree, 0, 12)}, nothing to rerun"
       )
     else
-      results = shared(steps)
+      results = shared(steps, root, tree, opts)
       key = key || Task.await(pending, :infinity)
       Gatehouse.Catches.record(root, @gate, results)
       outcome = Gates.report(@gate, results)
@@ -61,8 +66,29 @@ defmodule Mix.Tasks.Openspec.Check do
   end
 
   # gates/FR-028: one memo for the run, joined by each step's process, so the
-  # inputs several checks read are computed once.
-  defp shared(steps) do
+  # inputs several checks read are computed once. testing/FR-1290: without
+  # `--all`, a check with `paths:` whose content key holds a pass is passed
+  # earlier, and each check with `paths:` that passes records its key.
+  defp shared(steps, root, tree, opts) do
+    keys = if opts[:all], do: %{}, else: content_keys(steps, root, tree)
+    store = if keys != %{}, do: Gatehouse.StepKey.store(root)
+
+    passed = fn step ->
+      with key when is_binary(key) <- keys[step.name],
+           {:ok, warning} <- Gatehouse.StepKey.recorded(store, key) do
+        {:key, key, warning}
+      else
+        _ -> false
+      end
+    end
+
+    on_result = fn result ->
+      key = keys[result.step.name]
+
+      if is_binary(key) and result.status in [:ok, :warned],
+        do: Gatehouse.StepKey.record(store, key, result.message)
+    end
+
     Gatehouse.SourceCache.memoized(fn memo ->
       steps
       |> Enum.map(fn step ->
@@ -74,9 +100,20 @@ defmodule Mix.Tasks.Openspec.Check do
       |> Gates.run(
         budget_s: Ops.Gates.run_budget_s(:openspec_check),
         gate: @gate,
-        max_parallel: @max_parallel
+        max_parallel: @max_parallel,
+        passed: passed,
+        on_result: on_result
       )
     end)
+  end
+
+  # The `testing/FR-1186` content key of each check that declares `paths:`;
+  # an actor check's key holds the actor.
+  defp content_keys(steps, root, tree) do
+    keyed = Enum.filter(steps, &(&1.paths not in [nil, []]))
+    actor = to_string(Gatehouse.Actor.current())
+    inputs = Map.new(keyed, &{&1.name, if(&1.actor, do: "actor " <> actor, else: "")})
+    Gatehouse.StepKey.keys(keyed, inputs, root, tree: tree)
   end
 
   @doc "A hash of every `.beam` under `dirs`, the build the checks run from."
