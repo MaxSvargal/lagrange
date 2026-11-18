@@ -92,7 +92,8 @@
   Caught-by: packages/gatehouse/test/gatehouse/tests/time_budget_test.exs:45 -- "a file the diff selects over its row, and over it again alone, refuses the hand-back"
   Fault-injection: packages/gatehouse/lib/gatehouse/handback.ex -- the gate's env lost `{"GATEHOUSE_HANDBACK", "1"}`
   Caught-by: packages/gatehouse/test/gatehouse/handback_test.exs:174 -- "the hand-back's gate runs with GATEHOUSE_HANDBACK=1, so time_budget may refuse"
-- [ ] 5.4 Write the `docs/agents/testing-tiers.md` section "Speed": the four helpers, the rows, the refusal and its fix. Done when `rg -n "time_budget.slower" docs/agents` finds it, the anchor `#speed` resolves (`mix docs.links`) and `mix docs.rules` passes.
+- [x] 5.4 Write the `docs/agents/testing-tiers.md` section "Speed": the four helpers, the rows, the refusal and its fix. Done when `rg -n "time_budget.slower" docs/agents` finds it, the anchor `#speed` resolves (`mix docs.links`) and `mix docs.rules` passes. {no-behavior: agent docs and one link; no logic}
+  Verify: `rg -n "time_budget.slower" docs/agents` finds docs/agents/testing-tiers.md; `mix gatehouse.step doc_links` passes with the new link `testing-tiers.md#speed` in docs/agents/testing.md and blocks it when the heading is renamed; `mix docs.rules` passes (34 unenforced, ceiling 34). The task names `mix docs.links`, which is no task here: the `doc_links` step is that check.
 
 ## 6. The weekly follow-up (`verification/FR-1150`)
 
