@@ -136,6 +136,35 @@ suite, with a counting `git` wrapper.
   Precommit steps are checks, never mutations (`docs/agents/gates.md`);
   `mix fix` runs outside a memo.
 
+## Measurements
+
+MEASURED 2026-11-19 on the owner's Mac (14 cores), in the lane of this
+change, one `mix gatehouse.step <step> --all --format json` run each
+with a counting `git` wrapper first on the PATH. Before: `land/1118f`
+at `6e7cb7d26` (task 1.1). After: the same tree with task 2.1 applied.
+`git` processes include the 24 that Mix starts for path dependencies.
+
+| Step | `git` before | `git` after | Wall before | Wall after | 1-minute load before / after |
+|---|---|---|---|---|---|
+| `source_rules` | 1,472 | 237 | 69.37 s | 61.61 s | 11.53 / 9.61 |
+| `registries` | 460 | 26 | 22.12 s | 9.74 s | 9.75 / 11.11 |
+| `dead_paths` | 104 | 26 | 6.77 s | 5.25 s | 9.70 / 10.24 |
+| `package_surface` | 455 | 164 | 37.85 s | 16.72 s | 9.32 / 9.98 |
+| `text` | 28 | 26 | 15.15 s | 8.53 s | 12.82 / 8.66 |
+
+Against the targets of task 2.2: the listing itself is now 2 processes
+per step (`ls-files` and one batched `check-ignore`), within 3. The
+other processes are not listing: in `source_rules`, 184 `git log` of
+`test_integrity`'s `Base.person_commit/3`, one per test file changed
+against `main`, and about 29 from other rules; in `package_surface`,
+about 138 reads of the base's snapshots and CHANGELOG history (`show`,
+`log -S`). The `source_rules` wall target of 10 s is missed: one
+`person_commit` `git log` takes 0.02 s, so the remaining time is CPU in
+the rules, not `git`. Batching the 184 `git log` calls into one would
+change how `git` simplifies history per path, so it stays per file.
+
 ## Open Questions
 
-None.
+- `source_rules` stays near 60 s on this tree after the listing is
+  shared. Which rules spend it needs a `:tprof` profile, in a change
+  of its own.
