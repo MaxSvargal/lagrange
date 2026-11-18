@@ -10,6 +10,7 @@ defmodule Lagrange.Hosting.Beam.RefitTest do
   alias Lagrange.Hosting.Beam.Placement
   alias Lagrange.Hosting.Beam.Placements
   alias Lagrange.Hosting.Beam.SandboxSample
+  alias Lagrange.Hosting.SandboxRecord
 
   @mib 1024 * 1024
 
@@ -94,5 +95,34 @@ defmodule Lagrange.Hosting.Beam.RefitTest do
     assert reserved(placement) == 450
     assert reserved(gateway) == 1050
     assert log =~ "takes no new sandbox"
+  end
+
+  test "a waiting start fits by what it would reserve, not by its cap" do
+    environment_id = Ash.UUID.generate()
+
+    gateway(2000, 1500)
+    |> Ash.Changeset.for_update(:mark_available, %{}, authorize?: false)
+    |> Ash.update!()
+
+    reading(environment_id, 100)
+
+    record =
+      SandboxRecord
+      |> Ash.Changeset.for_create(
+        :provision,
+        %{
+          id: Ash.UUID.generate(),
+          owner_ref: "owner",
+          environment_ref: environment_id,
+          template_ref: "refit",
+          mechanism: :elixir,
+          memory_limit_mb: 1536
+        },
+        authorize?: false
+      )
+      |> Ash.create!()
+
+    refute Placements.room_for?(1536)
+    assert Placements.room_for?(record)
   end
 end
