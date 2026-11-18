@@ -88,18 +88,31 @@ defmodule Mix.Tasks.Gatehouse.Run do
 
   defp finding(line) do
     cond do
-      at = Regex.named_captures(@at, line) ->
+      at = located(@at, line) ->
         [%{file: at["file"], line: String.to_integer(at["line"]), message: at["message"]}]
 
       listed = Regex.named_captures(@listed, line) ->
         file = Path.relative_to(listed["file"] <> listed["path"], Gatehouse.Config.root())
         [%{file: file, line: nil, message: "not formatted"}]
 
-      named = Regex.named_captures(@named, line) ->
+      named = located(@named, line) ->
         [%{file: named["file"], line: nil, message: named["message"]}]
 
       true ->
         []
     end
   end
+
+  # The captures of `regex` on `line` when the file they name can be a path.
+  defp located(regex, line) do
+    case Regex.named_captures(regex, line) do
+      %{"file" => file} = captures -> if path?(file), do: captures
+      nil -> nil
+    end
+  end
+
+  # A path holds a letter, and leading dots only as `./` or `../`: a log
+  # timestamp (`07:55:11.819`) holds no letter, and ExUnit's progress dots
+  # glued to test output (`...environment: broken`) are no path.
+  defp path?(file), do: file =~ ~r/[A-Za-z]/ and not (file =~ ~r/\A\.\.(?!\/)/)
 end
