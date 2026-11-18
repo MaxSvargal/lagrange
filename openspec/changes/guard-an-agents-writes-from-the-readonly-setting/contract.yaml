@@ -131,3 +131,42 @@ scenarios:
   - id: verification/FR-1052/S3
     test: test/gatehouse/open_spec/hooks_check_test.exs
     app: gatehouse_openspec
+  - id: verification/FR-1228/S6
+    test: test/claude_plugin/write_guard_git_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1228/S7
+    test: test/claude_plugin/write_guard_git_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1229/S5
+    test: test/claude_plugin/write_guard_shell_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1310/S1
+    test: test/gatehouse/readonly_authorship_test.exs
+    app: gatehouse
+  - id: verification/FR-1310/S2
+    test: test/gatehouse/readonly_authorship_test.exs
+    app: gatehouse
+  - id: verification/FR-1310/S3
+    test: test/gatehouse/readonly_authorship_test.exs
+    app: gatehouse
+  - id: verification/FR-1310/S4
+    test: test/gatehouse/readonly_authorship_test.exs
+    app: gatehouse
+  - id: verification/FR-1310/S5
+    test: test/gatehouse/readonly_authorship_test.exs
+    app: gatehouse
+  - id: verification/FR-1311/S1
+    test: test/claude_plugin_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1311/S2
+    test: test/claude_plugin_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1311/S3
+    test: test/claude_plugin_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1035/S1
+    test: test/claude_plugin/write_guard_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1035/S2
+    test: test/claude_plugin/session_mismatch_test.exs
+    app: gatehouse_openspec

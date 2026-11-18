@@ -6,3 +6,4 @@ depends_on: [fold-the-gate-changes-and-enforce-the-stated-rules, declare-gatehou
 blast_radius: coupled
 autonomy: attended
 stream: gates
+guards: [verification/FR-1003, verification/FR-1052]
