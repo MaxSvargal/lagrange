@@ -357,22 +357,8 @@ defmodule Gatehouse.SourceRules do
           <<tag::binary-size(1), " ", rest::binary>> <- [row],
           do: {tag, rest}
 
-    changed = MapSet.new(for {tag, path} <- rows, tag == "?", do: path)
-
-    changed =
-      Enum.reduce(rows, changed, fn
-        {"C", rest}, acc -> MapSet.put(acc, rest |> String.split("\t", parts: 2) |> List.last())
-        _row, acc -> acc
-      end)
-
-    # `<mode> <object> <stage>\t<path>`, an entry of `ls-files --stage`.
-    entries =
-      for {tag, rest} <- rows,
-          tag not in ["C", "?"],
-          [meta, path] <- [String.split(rest, "\t", parts: 2)],
-          [mode, object, stage] <- [String.split(meta, " ")],
-          do: {mode, object, stage, path}
-
+    changed = changed(rows)
+    entries = entries(rows)
     kept = for {_, _, _, path} = entry <- entries, path not in changed, do: entry
     regular = for {mode, _, _, path} <- kept, mode in ["100644", "100755"], do: path
 
@@ -396,6 +382,24 @@ defmodule Gatehouse.SourceRules do
       own: nested,
       tracked: for({_, _, _, path} <- entries, do: path)
     }
+  end
+
+  # The untracked paths and the modified ones, whose index entry is not on disk.
+  defp changed(rows) do
+    Enum.reduce(rows, MapSet.new(), fn
+      {"?", path}, acc -> MapSet.put(acc, path)
+      {"C", rest}, acc -> MapSet.put(acc, rest |> String.split("\t", parts: 2) |> List.last())
+      _row, acc -> acc
+    end)
+  end
+
+  # `<mode> <object> <stage>\t<path>`, an entry of `ls-files --stage`.
+  defp entries(rows) do
+    for {tag, rest} <- rows,
+        tag not in ["C", "?"],
+        [meta, path] <- [String.split(rest, "\t", parts: 2)],
+        [mode, object, stage] <- [String.split(meta, " ")],
+        do: {mode, object, stage, path}
   end
 
   defp find(dir) do

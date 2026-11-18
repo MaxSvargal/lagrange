@@ -94,8 +94,10 @@ defmodule Gatehouse.TextTest do
         end
       end)
 
+    # A pattern on a module not loaded yet matches nothing.
+    Code.ensure_loaded!(Text)
     :erlang.trace(test, true, [:call, :set_on_spawn, {:tracer, collector}])
-    :erlang.trace_pattern({Text, :cyrillic?, 1}, true, [:local])
+    assert :erlang.trace_pattern({Text, :cyrillic?, 1}, true, [:local]) == 1
 
     result =
       try do
