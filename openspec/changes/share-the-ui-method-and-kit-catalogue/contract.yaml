@@ -1,0 +1,27 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1339/S1
+    test: test/gatehouse/source_rules/bespoke_date_test.exs
+    app: gatehouse
+  - id: verification/FR-1339/S2
+    test: test/gatehouse/source_rules/bespoke_date_test.exs
+    app: gatehouse
+  - id: verification/FR-1340/S1
+    test: test/mix/tasks/gatehouse_kit_test.exs
+    app: gatehouse
+  - id: verification/FR-1341/S1
+    test: test/mix/tasks/gatehouse_kit_test.exs
+    app: gatehouse
+  - id: platform/FR-276/S1
+    test: test/lagrange_web_kit/ui_method_skill_test.exs
+    app: lagrange_web_kit
+  - id: platform/FR-276/S2
+    test: test/lagrange_web_kit/ui_method_skill_test.exs
+    app: lagrange_web_kit
