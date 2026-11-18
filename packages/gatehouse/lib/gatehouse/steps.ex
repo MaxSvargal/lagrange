@@ -4,7 +4,7 @@ defmodule Gatehouse.Steps do
   `:format`, `:quarantine`, `:graph`, `:"test.affected"`, `:doc_rules`,
   `:codemap`, `:complexity`, `:deprecations`, `:"deps.audit"`, `:registries`,
   `:tier`, `:connection`, `:ash_codegen`, `:sobelow`, `:source_rules`, `:text`,
-  `:doc_links`, `:prompt_names`, `:readonly`, `:test_integrity`, `:usage_rules`, `:shebang_mode` and `:shellcheck`, plus
+  `:doc_links`, `:prompt_names`, `:readonly`, `:test_integrity`, `:usage_rules`, `:shebang_mode`, `:shellcheck`, `:alias_check` and `:ceilings`, plus
   `{name, check_module}` for a `Gatehouse.Check`. `Gatehouse.Preset` names the
   steps of a preset (`testing/FR-1132`).
   """
@@ -276,6 +276,27 @@ defmodule Gatehouse.Steps do
       fix:
         {:edit,
          "nothing under the path above: undo the change, and ask a person to make it if it is needed"}
+    }
+  end
+
+  def step(:alias_check) do
+    %Step{
+      name: "alias_check",
+      checks: "a pre-push gate's mix alias records its pass (`testing/FR-1286`)",
+      command: "Gatehouse.AliasCheck.run/1",
+      paths: ["mix.exs"],
+      run: fn _argv -> Gatehouse.AliasCheck.run(Mix.Project.config()) end,
+      after: [],
+      fix: {:edit, "the alias above in mix.exs: end its list with `gatehouse.passed.record GATE`"}
+    }
+  end
+
+  def step(:ceilings) do
+    %{
+      step({:ceilings, Gatehouse.Ceilings})
+      | guards: :security,
+        after: [],
+        fix: {:edit, "the ceiling above: its base value, or a person runs the raise named"}
     }
   end
 
