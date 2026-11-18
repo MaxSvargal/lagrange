@@ -1,6 +1,5 @@
 defmodule Gatehouse.HeavySignalTest do
-  # Sync: each test holds loopback ports it found by closing probes.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   # protects: testing/FR-1355, a queue run that gets a signal ends red with 128 plus the signal and names its sender's pid, command line and directory, and a BEAM that shut down on TERM with exit 0 ends 143
 
@@ -19,10 +18,13 @@ defmodule Gatehouse.HeavySignalTest do
       a = enqueue(context, "A")
       assert_started("A")
 
-      # As `pkill -f` does, by a pattern only A's command line holds; the
+      # As `pkill -f` does, by a pattern only A's command line holds, its
+      # listener port included, so no run of a test beside it matches; the
       # sender is the shell itself (`kill` is its builtin), which stays.
+      pattern = "pid-A; echo A-out; exec 3<>/dev/tcp/127.0.0.1/#{context.signal};"
+
       {sender, pid, cwd} =
-        sender(dir, ~s{kill -TERM $(pgrep -f "$PATTERN")}, [{"PATTERN", "pid-A; echo A-out"}])
+        sender(dir, ~s{kill -TERM $(pgrep -f "$PATTERN")}, [{"PATTERN", pattern}])
 
       assert {out, 143} = heavy(context, ["wait", a])
       ending = out |> String.split("\n") |> Enum.find(&(&1 =~ "heavy run #{a}:"))

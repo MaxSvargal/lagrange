@@ -3,8 +3,7 @@ defmodule Gatehouse.PackageSurfaceBaseTest do
   `testing/FR-1249` -- a baseline step fails a lane only on findings the
   diff introduces; a finding that also holds at the base is a base note.
   """
-  # Sync: app_env -- the `:base` override names the fixture's base branch.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Gatehouse.{Config, PackageSurface}
 
@@ -56,7 +55,9 @@ defmodule Gatehouse.PackageSurfaceBaseTest do
 
   # The step's outcome and what it printed, in order.
   defp run(root) do
-    outcome = Config.with_override(:base, "main", fn -> PackageSurface.main([], root) end)
+    # The fixture's base branch, as this test's own `:base` seam.
+    Config.put_scoped(:base, "main")
+    outcome = PackageSurface.main([], root)
     {outcome, drain([]) |> Enum.reverse() |> Enum.join("\n")}
   end
 

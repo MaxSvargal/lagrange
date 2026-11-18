@@ -1,7 +1,7 @@
 defmodule Gatehouse.Tests.BootOverheadTest do
   # protects: testing/FR-1332: the start overhead of each item is recorded per directory,
   # printed in the step report, and read back as the floor under which items merge.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Gatehouse.Tests.{Settings, StartOverhead, Store}
 

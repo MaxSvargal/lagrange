@@ -1,6 +1,5 @@
 defmodule Gatehouse.HeavySupersedeTest do
-  # Sync: each test holds a loopback port block it found by closing a probe.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import Gatehouse.HeavyQueueFixture
 

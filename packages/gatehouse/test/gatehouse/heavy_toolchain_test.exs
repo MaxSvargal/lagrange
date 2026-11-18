@@ -1,6 +1,5 @@
 defmodule Gatehouse.HeavyToolchainTest do
-  # Sync: each test holds loopback ports it found by closing probes.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   # protects: testing/FR-1353, a heavy run is refused at enqueue on other pins than mise.toml
   # and runs under `mise exec --`, so no ticket waits its turn only to fail on the toolchain

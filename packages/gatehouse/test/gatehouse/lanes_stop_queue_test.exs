@@ -1,7 +1,7 @@
 defmodule Gatehouse.Tests.LanesStopQueueTest do
   @moduledoc "`testing/FR-1328`: a lane that will not start does not wait for a slot."
   # protects: a stopped run reports its queued lanes at once and takes no slot for them
-  # Sync: node_global -- it registers the node's lane slot pool and swaps Mix.shell.
+  # Sync: node_global -- it times a stopped run (1 s a withdrawal, 5 s the run), which the compile load of async neighbours outlasts.
   use ExUnit.Case, async: false
 
   alias Gatehouse.Tests.Lanes
@@ -9,23 +9,13 @@ defmodule Gatehouse.Tests.LanesStopQueueTest do
   @moduletag timeout: 120_000
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
-  # The test process is the slot pool: it admits only the lanes it names, so a
-  # lane that waits for admission waits for the test, as under a 30 s settle.
+  # The test process is the slot pool, passed as `slots:`, never the node's: it
+  # admits only the lanes it names, so a lane that waits for admission waits
+  # for the test, as under a 30 s settle. Each lane's machine slot comes from
+  # a heavy port block of the test's own, so no other run holds them all.
   setup %{tmp_dir: root} do
     {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
-
-    if old = Process.whereis(:gatehouse_lane_slots) do
-      ref = Process.monitor(old)
-      Process.exit(old, :kill)
-      assert_receive {:DOWN, ^ref, :process, _, _}
-    end
-
-    Process.register(self(), :gatehouse_lane_slots)
-
-    on_exit(fn ->
-      if Process.whereis(:gatehouse_lane_slots), do: Process.unregister(:gatehouse_lane_slots)
-    end)
-
+    Gatehouse.Config.put_scoped(:heavy_port, Gatehouse.Ports.heavy_port())
     %{root: root}
   end
 
@@ -42,6 +32,8 @@ defmodule Gatehouse.Tests.LanesStopQueueTest do
 
   # Runs in a task; returns the run's outcome and the held-back count it recorded.
   defp start(lanes, root, opts \\ []) do
+    opts = [slots: self()] ++ opts
+
     Task.async(fn ->
       result =
         try do

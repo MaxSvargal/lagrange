@@ -1,6 +1,5 @@
 defmodule Gatehouse.HeavySeatTest do
-  # Sync: each test holds loopback ports it found by closing probes.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   # protects: testing/FR-1346, a seat reports its load, its queue and its measured durations;
   # testing/FR-1348, a seat admits heavy work only under its load ceiling
@@ -155,13 +154,9 @@ defmodule Gatehouse.HeavySeatTest do
           env: [{"GATEHOUSE_LOADAVG", file}]
         )
 
-      Gatehouse.Config.delete_override(:loadavg)
-      Gatehouse.Config.put_override(:env, %{"GATEHOUSE_LOADAVG" => file})
-
-      on_exit(fn ->
-        Gatehouse.Config.delete_override(:env)
-        Gatehouse.Config.put_override(:loadavg, 0.5)
-      end)
+      # This test's own seams: no load number, so the reader takes the file.
+      Gatehouse.Config.put_scoped(:loadavg, nil)
+      Gatehouse.Config.put_scoped(:env, %{"GATEHOUSE_LOADAVG" => file})
 
       assert String.trim(out) == inspect(Gatehouse.HeavyRun.Seat.load())
       assert Gatehouse.HeavyRun.Seat.load() == 7.25

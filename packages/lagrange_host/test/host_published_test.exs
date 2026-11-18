@@ -327,7 +327,7 @@ defmodule LagrangeHost.HostPublishedTest do
          %{tmp_dir: root, origin: origin} do
       git(root, ["remote", "set-head", "origin", "-d"])
       {_, 0} = git(root, ["push", "-q", "origin", "HEAD:trunk"])
-      {_, 0} = git(origin, ["symbolic-ref", "HEAD", "refs/heads/trunk"])
+      {_, 0} = git(origin, ["--git-dir=.", "symbolic-ref", "HEAD", "refs/heads/trunk"])
       {_, 0} = commit(root, "ahead of trunk")
 
       {error, _out} = refused(fn -> deploy(root, [], https(%{})) end)
@@ -339,7 +339,7 @@ defmodule LagrangeHost.HostPublishedTest do
     test "an unknown default branch or a failed fetch refuses, naming why",
          %{tmp_dir: root, origin: origin} do
       git(root, ["remote", "set-head", "origin", "-d"])
-      {_, 0} = git(origin, ["symbolic-ref", "HEAD", "refs/heads/none"])
+      {_, 0} = git(origin, ["--git-dir=.", "symbolic-ref", "HEAD", "refs/heads/none"])
       {error, _out} = refused(fn -> deploy(root, [], https(%{})) end)
       assert error.message =~ "origin's default branch is unknown: origin names no HEAD branch"
 

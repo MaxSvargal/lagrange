@@ -3,7 +3,7 @@ defmodule Gatehouse.Tests.SmallItemMergeTest do
   Small items of one directory run in one BEAM, and what must not merge
   stays apart (`testing/FR-1331`).
   """
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   # protects: testing/FR-1331: items of one directory, kind and environment below the floor
   # merge across ranks, start at their lowest rank and never grow past the floor
 

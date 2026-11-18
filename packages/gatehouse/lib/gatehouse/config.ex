@@ -66,10 +66,11 @@ defmodule Gatehouse.Config do
 
   # The seams a test sets, all in the one `:gatehouse, :overrides` keyword:
   # `:root`, `:base` (the ref `Gatehouse.Base.with_ref/2` scopes),
+  # `:base_mirror` (the mirror a prepush run judges against, scoped by `Gatehouse.Gates`),
   # `:base_env` (the `GATEHOUSE_BASE` reading, a value or `:unset`),
   # `:step_run_id` (a prepush step-log run id), `:cache_dir`, `:docker_free_bytes`, `:disk_free_bytes`, `:disk_floor_env`
   # (a value or `:unset`), `:cheap_env` (the `GATEHOUSE_CHEAP_*` readings, a map), `:heavy_port`, `:heavy_runs`, `:loadavg` (a load file or a number for `Gatehouse.HeavyRun.Seat.load/0`), `:env` (the OS variables `env/1` reads, a map), `:host_seats` (the host seat ports), `:docker`, `:git` and `:shellcheck`
-  # (executables), and `:mix_test` (a function in place of
+  # (executables), `:ps_command` (`{executable, args}` that lists the machine's processes), and `:mix_test` (a function in place of
   # `Gatehouse.Mutation.Runner.mix_test/5` for `Gatehouse.Tests.ReachReplay`).
   #
   # A seam is node-wide (`put_override/2`) or scoped (`put_scoped/2`). A
@@ -95,6 +96,29 @@ defmodule Gatehouse.Config do
     Process.put(@scoped, Map.put(Process.get(@scoped, %{}), key, value))
     unless :persistent_term.get(@scoped, false), do: :persistent_term.put(@scoped, true)
     :ok
+  end
+
+  @doc """
+  Runs `fun` with `key` scoped to `value` in the calling process, the
+  process's own earlier scoped value back after it. Only the caller and the
+  processes that name it see the value, so two runs side by side on one node
+  each read their own.
+  """
+  @spec with_scoped(atom(), term(), (-> result)) :: result when result: term()
+  def with_scoped(key, value, fun) do
+    previous = Map.fetch(Process.get(@scoped, %{}), key)
+    put_scoped(key, value)
+
+    try do
+      fun.()
+    after
+      scoped = Process.get(@scoped, %{})
+
+      case previous do
+        {:ok, value} -> Process.put(@scoped, Map.put(scoped, key, value))
+        :error -> Process.put(@scoped, Map.delete(scoped, key))
+      end
+    end
   end
 
   @doc false

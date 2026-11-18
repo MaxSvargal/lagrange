@@ -6,16 +6,14 @@ defmodule Gatehouse.GatesFastRedTest do
   a fraction of a second so the slow case does not wait a minute.
   """
   # protects: testing/FR-1321, a fast judged red that lets later steps run on when the measured stage is empty
-  # Sync: it sets the cheap settings seam.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Gatehouse.{Config, Gates, Result, Step}
 
   @limit 0.3
 
   setup do
-    Config.put_override(:cheap_env, %{"GATEHOUSE_CHEAP_STEP_SECONDS" => "#{@limit}"})
-    on_exit(fn -> Config.delete_override(:cheap_env) end)
+    Config.put_scoped(:cheap_env, %{"GATEHOUSE_CHEAP_STEP_SECONDS" => "#{@limit}"})
   end
 
   defp step(name, opts) do
@@ -114,7 +112,7 @@ defmodule Gatehouse.GatesFastRedTest do
     assert Gatehouse.Gates.Cheap.fast_red(:prepush, []) == @limit
     assert Gatehouse.Gates.Cheap.fast_red(:prepush, all: true) == nil
 
-    Config.put_override(:cheap_env, %{"GATEHOUSE_CHEAP_STOP" => "0"})
+    Config.put_scoped(:cheap_env, %{"GATEHOUSE_CHEAP_STOP" => "0"})
     assert Gatehouse.Gates.Cheap.fast_red(:prepush, []) == nil
 
     assert Gatehouse.Gates.Cheap.fast_red(:precommit, []) == nil

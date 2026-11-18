@@ -1,6 +1,5 @@
 defmodule Gatehouse.HeavyHangTest do
-  # Sync: each test holds loopback ports it found by closing probes.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   # protects: testing/FR-1356, the queue ends a run that printed nothing and used no CPU for hang_minutes with exit 124 and a heavy_end event, leaves a busy or talking run alone, and hang_minutes 0 turns the check off
 

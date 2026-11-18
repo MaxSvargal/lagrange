@@ -1,6 +1,5 @@
 defmodule Gatehouse.HeavyRouteTest do
-  # Sync: each test holds loopback ports it found by closing probes.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   # protects: testing/FR-1347, a heavy run starts on the seat that finishes it first
 

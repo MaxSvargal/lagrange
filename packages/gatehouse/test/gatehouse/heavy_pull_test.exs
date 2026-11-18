@@ -1,6 +1,5 @@
 defmodule Gatehouse.HeavyPullTest do
-  # Sync: each test holds loopback ports it found by closing probes.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   # protects: testing/FR-1350, an idle seat takes a remote queued run it finishes first under a lease;
   # deployment/FR-422, a claim, renewal or settle of a run in another state is refused and changes nothing

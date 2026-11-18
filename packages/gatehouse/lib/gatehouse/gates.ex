@@ -907,7 +907,8 @@ defmodule Gatehouse.Gates do
 
   # A recorded verdict is judged against the mirror's base, after a fetch
   # no older than ten minutes (`testing/FR-1234`); a behind base is refreshed
-  # when the unit names how (`testing/FR-1316`).
+  # when the unit names how (`testing/FR-1316`). The mirror is scoped to
+  # this run, so a second run on the node keeps its own.
   defp run_gate(:prepush, config, opts) do
     case Gatehouse.Base.mirror(Config.root(), Gatehouse.BaseRefresh.mirror_opts()) do
       {:behind, _local, _up, message} ->
@@ -917,11 +918,11 @@ defmodule Gatehouse.Gates do
         Gatehouse.BaseRefresh.refuse!(message)
 
       {:ok, nil} ->
-        Config.with_override(:base_mirror, :none, fn -> run_steps(:prepush, config, opts) end)
+        Config.with_scoped(:base_mirror, :none, fn -> run_steps(:prepush, config, opts) end)
 
       {:ok, mirror} ->
         Gatehouse.Base.with_ref(mirror.ref, fn ->
-          Config.with_override(:base_mirror, mirror, fn -> run_steps(:prepush, config, opts) end)
+          Config.with_scoped(:base_mirror, mirror, fn -> run_steps(:prepush, config, opts) end)
         end)
     end
   end

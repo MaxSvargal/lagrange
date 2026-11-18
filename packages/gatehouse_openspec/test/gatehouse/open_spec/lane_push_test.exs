@@ -193,8 +193,11 @@ defmodule Gatehouse.OpenSpec.LanePushTest do
     %{bin: bin, log: log}
   end
 
+  # A bare repository is named by --git-dir, as git -C refuses one under
+  # safe.bareRepository=explicit.
   defp git_out(root, args) do
-    {out, 0} = System.cmd("git", ["-C", root | args], stderr_to_stdout: true)
+    dir = if String.ends_with?(root, ".git"), do: ["--git-dir=" <> root], else: ["-C", root]
+    {out, 0} = System.cmd("git", dir ++ args, stderr_to_stdout: true)
     String.trim(out)
   end
 end

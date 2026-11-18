@@ -1,7 +1,6 @@
 # protects: Gatehouse.Worktrees.Prune is the one place that removes lane worktrees, and :only narrows what the judgment of testing/FR-1060 allows, never widens it (testing/FR-1340, testing/FR-1341, testing/FR-1342)
 defmodule Gatehouse.WorktreesPruneTest do
-  # Sync: it sets the gate root.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Gatehouse.{Config, GitFixture}
   alias Gatehouse.Worktrees.Prune
@@ -12,8 +11,7 @@ defmodule Gatehouse.WorktreesPruneTest do
     repo = Path.join(dir, "repo")
     File.mkdir_p!(repo)
     GitFixture.repo!(repo, %{"a.txt" => "a\n", ".gitignore" => "/_build/\n"})
-    Config.put_override(:root, repo)
-    on_exit(fn -> Config.delete_override(:root) end)
+    Config.put_scoped(:root, repo)
     {:ok, repo: repo, lanes: Path.join(dir, "lanes")}
   end
 

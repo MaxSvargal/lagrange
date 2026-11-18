@@ -124,12 +124,15 @@ defmodule Gatehouse.Budget.Schedulers do
   @doc """
   The status line of the machine's VMs: `vms: <n> running, <m> without
   busy-wait off`, or `vms: unknown <reason>` when the process list cannot be
-  read. The command is `ps -axo args=` unless the `:ps_command` application
-  env holds `{executable, args}`.
+  read. The command is `ps -axo args=` unless the `:ps_command` seam of
+  `Gatehouse.Config.override/1` or the `:ps_command` application env holds
+  `{executable, args}`.
   """
   @spec census_line() :: String.t()
   def census_line do
-    {command, args} = Application.get_env(:gatehouse, :ps_command, {"ps", ["-axo", "args="]})
+    {command, args} =
+      Gatehouse.Config.override(:ps_command) ||
+        Application.get_env(:gatehouse, :ps_command, {"ps", ["-axo", "args="]})
 
     with path when is_binary(path) <- System.find_executable(command),
          {out, 0} <- System.cmd(path, args, stderr_to_stdout: true) do

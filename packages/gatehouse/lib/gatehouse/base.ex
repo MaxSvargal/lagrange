@@ -312,11 +312,15 @@ defmodule Gatehouse.Base do
     end
   end
 
-  @doc "Runs `fun` with `ref` as the base a caller named (`--base`); `nil` changes nothing."
+  @doc """
+  Runs `fun` with `ref` as the base a caller named (`--base`); `nil` changes
+  nothing. The ref is scoped to the caller and the processes that name it,
+  so another run on the node keeps its own base.
+  """
   @spec with_ref(String.t() | nil, (-> result)) :: result when result: term()
   def with_ref(nil, fun), do: fun.()
 
-  def with_ref(ref, fun), do: Config.with_override(:base, ref, fun)
+  def with_ref(ref, fun), do: Config.with_scoped(:base, ref, fun)
 
   @doc """
   Why a diff check at `root` does not look, or `nil` when it does: `root`
