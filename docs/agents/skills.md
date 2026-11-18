@@ -12,7 +12,7 @@ a skill and a gate say the same thing, the gate is the source.
 
 | Stage | A skill may fill it | The boundary is owned by |
 |:---|:---|:---|
-| Frame | `openspec-explore`, `architect`, `grilling` | `contract.yaml`, which the agent cannot write; `blast_radius` → `autonomy` |
+| Frame | `openspec-explore`, `architect`, `grilling` | `contract.yaml`, which the agent writes only while the change is a draft; `blast_radius` → `autonomy` |
 | Diverge | `arena`, `interrogate`, `why`, `how` | nothing — divergence has no gate, by design |
 | Converge | the "lead judgment" step inside those skills | the **named arbiter** in `openspec/questions/`, never a vote average |
 | Execute | `openspec-apply-change` | write-permission layers, frozen-path regex, one task per iteration |

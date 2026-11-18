@@ -128,7 +128,8 @@ where they say more, follow them too.
 - **English only** in every repository text: code, comments, specs,
   commit messages, file names. Speak to a person in their language
   only in chat.
-- Never edit approved specs, any `contract.yaml` or the principles. If
+- Never edit approved specs, an approved change's `contract.yaml` or the
+  principles. If
   approved text cannot be met as written, write a spec change request
   where the product keeps them and go on with independent tasks.
 - A change whose proposed contract lists an app names it in its

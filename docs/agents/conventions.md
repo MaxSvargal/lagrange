@@ -39,7 +39,7 @@ openspec/
   specs/<capability>/      # SOURCE OF TRUTH — current behavior
   changes/<change-id>/     # proposals in flight
     proposal.md            #   why, scope, non-goals, assumptions
-    contract.yaml          #   machine-checkable resource delta  ← agent CANNOT write
+    contract.yaml          #   machine-checkable resource delta  ← agent writes it only in a draft
     specs/<cap>/spec.md    #   prose delta — residue only
     design.md              #   approach + Principle XI reuse record
     tasks.md               #   generated from contract.yaml

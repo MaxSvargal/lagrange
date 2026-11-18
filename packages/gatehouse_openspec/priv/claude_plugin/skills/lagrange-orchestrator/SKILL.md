@@ -215,7 +215,7 @@ After each landing, digest, hand-back and staging deploy:
    a draft you wrote.
 
 You never edit `openspec/specs/**`, an approved change's proposal or
-specs, any `contract.yaml`, or the principles. When approved text is
+specs or contract, or the principles. When approved text is
 wrong, write a draft that changes it, or, inside a running change, let
 the loop's change-request path handle it.
 
