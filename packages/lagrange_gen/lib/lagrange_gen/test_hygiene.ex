@@ -2,20 +2,18 @@ defmodule LagrangeGen.TestHygiene do
   @moduledoc """
   The patterns a test uses in place of a test-kit helper, one row per rule,
   each naming the kit entry to use instead and a `hint` (`testing/FR-053`,
-  `testing/FR-054`, `testing/FR-055`). The
-  platform's `source_rules` gate, its answer to the Coder's test run and
-  `mix lagrange_gen.check_tests` read these rows. Plain Elixir, no dependency.
+  `testing/FR-054`, `testing/FR-055`). The platform's `source_rules` gate, its
+  answer to the Coder's test run and `mix lagrange_gen.check_tests` read them.
 
   A row's `match` is `{:call, mfas}`, `{:call, mfas, unless_arg: text}` or
   `{:call, mfas, with_arg: {key, value}}` (an AST call, so prose does not
-  count; `with_arg` keeps calls given that keyword argument), `{:regex, sources}` or
-  `{:regex, sources, except: source}`, `{:host, []}` (a URL whose host is
-  public, outside a module, `describe` or test tagged `:integration_reference`),
-  `{:sync, []}` (a `use` of a case other than `ExUnit.Case` passing
-  `async: false` and no `reason:`, `testing/FR-1098`), or `{:setup, []}` (a
-  `setup` block that takes no context, or ignores it, and calls a builder
-  of `tests: [fixture_builders:]` in `.gatehouse.exs`, `testing/FR-1100`).
-  `trees` is `:tests` or `{:clock, globs}`, each glob relative to a project.
+  count; `with_arg` keeps calls given that keyword argument), `{:regex, sources}`,
+  `{:regex, sources, except: source}`, `{:host, []}` (a public URL host outside a
+  module, `describe` or test tagged `:integration_reference`), `{:sync, []}` (a kit
+  case's `async: false` with no `reason:`, `testing/FR-1098`) or `{:setup, []}` (a
+  `setup` that ignores its context and calls a `tests: [fixture_builders:]`
+  builder, `testing/FR-1100`). `trees` is `:tests` or `{:clock, globs}`, each
+  glob relative to a project. Plain Elixir, no dependency.
   """
   @moduledoc tier: :public
 

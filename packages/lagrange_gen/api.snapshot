@@ -87,10 +87,14 @@ fun LagrangeGen.Seeds.path/0
 fun LagrangeGen.Seeds.put/3
 fun LagrangeGen.TestHygiene.Check.findings/2
 fun LagrangeGen.TestHygiene.added_lines/1
+fun LagrangeGen.TestHygiene.cache_key/0
 fun LagrangeGen.TestHygiene.findings/1
 fun LagrangeGen.TestHygiene.findings/2
+fun LagrangeGen.TestHygiene.findings/3
 fun LagrangeGen.TestHygiene.findings_in/2
 fun LagrangeGen.TestHygiene.findings_in/3
+fun LagrangeGen.TestHygiene.fixture_builders/0
+fun LagrangeGen.TestHygiene.fixture_builders/1
 fun LagrangeGen.TestHygiene.reserved_host?/1
 fun LagrangeGen.TestHygiene.rules/0
 fun LagrangeGen.TestHygiene.test_rows/0
