@@ -1,7 +1,8 @@
 ## 1. Baseline
 
-- [ ] 1.1 Record the oracle before any edit: on the tree this change starts from, run `mix gatehouse.step source_rules --format json`, and the same for `registries`, `dead_paths`, `package_surface` and `text`, each with `--all` scope, and keep the five JSON outputs. Count `git` processes with a counting `git` wrapper first on the PATH. Expected on that tree, from the design's table: 146, 309, 45 and 153 processes.
+- [x] 1.1 Record the oracle before any edit: on the tree this change starts from, run `mix gatehouse.step source_rules --format json`, and the same for `registries`, `dead_paths`, `package_surface` and `text`, each with `--all` scope, and keep the five JSON outputs. Count `git` processes with a counting `git` wrapper first on the PATH. Expected on that tree, from the design's table: 146, 309, 45 and 153 processes.
   {no-behavior: measurement only}
+  - Recorded 2026-11-19 on land/1118f at 6e7cb7d26 (base `main`), one run each, 1-minute load 9.3 to 12.8 on 14 cores. The JSON of each step is `{"status":"passed",...,"findings":[]}`: a step with no `check` reports on stderr, so the oracle is the JSON plus the step's stderr without compile and timing lines (source_rules 32 lines, registries 5, package_surface 766). `git` processes, the 24 Mix starts for path deps included: source_rules 1,472, registries 460, dead_paths 104, package_surface 455, text 28. The tree has outgrown the design's counts: source_rules spends 1,306 of its processes in `Gatehouse.Base.fork/2` (6 each) and `git log` (1 each), once per changed test file in `test_integrity`'s `Base.person_commit/3`, 184 files against `main`; the other 142 list and diff. The outputs are kept beside the lane run, outside the repository.
 
 ## 2. One listing per run
 
