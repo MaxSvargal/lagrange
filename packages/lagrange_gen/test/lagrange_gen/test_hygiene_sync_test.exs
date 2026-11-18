@@ -44,6 +44,7 @@ defmodule LagrangeGen.TestHygieneSyncTest do
 
   @tag scenario: "testing/FR-1098/S3"
   test "an opt-out with no reason is one more on the row, named on its use line" do
+    assert count(@tree) == 0
     assert count([@without_reason | @tree]) == count(@tree) + 1
 
     assert [%{line: 2, rule: :sync_no_reason, instead: instead, hint: hint}] =

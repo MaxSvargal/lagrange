@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A suite's `time.ceiling`, a keyed ceiling beside `test.ceiling`, holds `wall:<tier>` and `median:<path>` rows; `Gatehouse.Tests.Speed.budget/2` reads a tier's row, `file_budget/2` a file's (two seconds with none), and `speed/2` takes `medians:`. `mix gatehouse.time --seed` adds a row per file over two seconds and `--write` lowers rows, never raising one. A time row merges as a ceiling, not as a count (`testing/FR-1102`).
+
 - `Gatehouse.Environment.fingerprint/1` hashes what a gate run depends on besides the tree: the OTP release, the Elixir version, the architecture, the PATH, each PATH directory's time and entry count, and the gate environment less its per-run names (`coding-loop/FR-526`).
 
 - A step result carries `owner`, `agent` or `person`, and each `mix gatehouse.run --json` line prints it; a step fix `{:person, command}` makes its red a person's, printed as "a person runs `command`". A step the memory hold turns red is owned by a person with the fix `mix gatehouse.memory --write`, and `--json` prints its line again after the hold (`gates/FR-035`).

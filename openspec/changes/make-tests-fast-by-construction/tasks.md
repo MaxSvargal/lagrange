@@ -6,14 +6,39 @@
 ## 2. Async by default (`testing/FR-1098`)
 
 - [x] 2.1 Write `testing/FR-1098/S1` to `S4` first, then add the `hygiene_sync_no_reason` rule to `LagrangeGen.TestHygiene` and the `async:` default and serial-tag guard to `DataCase` and `ConnCase`, behind `LAGRANGE_TEST_ASYNC_DEFAULT=off`. Done when `packages/lagrange_test_kit/test/lagrange_test_kit/async_default_test.exs` grades S1, S2 and S4 green and `packages/lagrange_gen/test/lagrange_gen/test_hygiene_sync_test.exs` grades S3 green. Oracle: a default that is read but not passed to `ExUnit.Case` passes S2 and fails S1; a rule that counts a module with a reason passes S3 and fails S2.
+  Verify: `cd packages/lagrange_test_kit && mix test test/lagrange_test_kit/async_default_test.exs` (3 tests); `cd packages/lagrange_gen && mix test test/lagrange_gen/test_hygiene_sync_test.exs` (2 tests).
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/data_case.ex -- `proxy/2` passed `opts` without `Keyword.put_new(opts, :async, true)`
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/async_default_test.exs:44 -- "a module that says nothing about async runs async, under each kit case"
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/data_case.ex -- `__before_compile__/1` kept the module's `async:` for a serial tag
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/async_default_test.exs:56 -- "a serial tag wins over the default and over async: true"
+  Fault-injection: packages/lagrange_gen/lib/lagrange_gen/test_hygiene.ex -- the `:sync` match dropped `not Keyword.has_key?(opts, :reason)`
+  Caught-by: packages/lagrange_gen/test/lagrange_gen/test_hygiene_sync_test.exs:40 -- "an opt-out with a reason counts nothing"
+  Fault-injection: packages/lagrange_gen/lib/lagrange_gen/test_hygiene.ex -- the `:sync` match dropped `Keyword.get(opts, :async) == false`, so `async: true` counted
+  Caught-by: packages/lagrange_gen/test/lagrange_gen/test_hygiene_sync_test.exs:46 -- "an opt-out with no reason is one more on the row, named on its use line" (assertion `count(@tree) == 0` added in this lane)
 - [x] 2.2 Rewrite, with a script kept in the change, every module that uses a kit case and passes no `async:` to say `async: false` with no reason, and write the resulting count as the `hygiene_sync_no_reason` row of each package's `test.ceiling`. Done when no module in the package and ops test trees uses a kit case without an explicit `async:`, `git diff --stat` shows only `use` lines and `test.ceiling` rows, and `mix test.affected` selects and passes the touched files.
+  Verify: `elixir -pa _build/test/lib/lagrange_gen/ebin openspec/changes/make-tests-fast-by-construction/explicit_async.exs` on the tree of land/1118e plus this branch prints `rewritten: 0` and leaves `git status` clean.
+  {no-behavior: a mechanical rewrite of `use` lines to their current meaning and the ceiling rows it counts; the counting rule is graded in 2.1}
 - [x] 2.3 Remove the switch of 2.1 so the default is on. Done when the `hygiene_sync_no_reason` rows are unchanged, the async default test passes, and `mix precommit` passes.
   {no-behavior: removing a switch; the logic is tested in 2.1}
 
 ## 3. A wait and a fixture (`testing/FR-1099`, `testing/FR-1100`)
 
 - [x] 3.1 Write `testing/FR-1099/S1` to `S4` first, then add `LagrangeTestKit.Within` and change the hint of the `sleep` rule. Done when `within_test.exs` grades S1 to S3 green with no real pause and `test_hygiene_within_test.exs` grades S4 green. Oracle: a `until/2` that sleeps first passes S2 and fails S1; one that pauses past the deadline passes S2 and fails S3.
-- [ ] 3.2 Write `testing/FR-1100/S1` to `S3` first, then add `LagrangeTestKit.Fixtures.once/2`. Done when `fixtures_test.exs` grades S1 to S3 green. Oracle: a builder called from `setup` passes S2 and fails S1.
+  Verify: `cd packages/lagrange_test_kit && mix test test/lagrange_test_kit/within_test.exs` (3 tests); `cd packages/lagrange_gen && mix test test/lagrange_gen/test_hygiene_within_test.exs` (1 test).
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/within.ex -- `wait/3` paused before its first call
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/within_test.exs:33 -- "a state that is already true returns after one call and no pause"
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/within.ex -- the pause was `step`, not `min(step, left)`
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/within_test.exs:51 -- "a state that never comes fails at the deadline, naming the label and the last value"
+  Fault-injection: packages/lagrange_gen/lib/lagrange_gen/test_hygiene.ex -- the `sleep` hint lost its `Within.until/2` clause
+  Caught-by: packages/lagrange_gen/test/lagrange_gen/test_hygiene_within_test.exs:20 -- "a wait through Within.until is not flagged, a sleep is, and its hint names Within.until"
+- [x] 3.2 Write `testing/FR-1100/S1` to `S3` first, then add `LagrangeTestKit.Fixtures.once/2`. Done when `fixtures_test.exs` grades S1 to S3 green. Oracle: a builder called from `setup` passes S2 and fails S1.
+  Verify: `cd packages/lagrange_test_kit && mix test test/lagrange_test_kit/fixtures_test.exs` (3 tests).
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/fixtures.ex -- `once/2` called the builder twice
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/fixtures_test.exs:88 -- "four tests share one build"
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/fixtures.ex -- the teardown ran at once instead of through `on_exit`
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/fixtures_test.exs:98 -- "the teardown runs once, after the fourth test, though the second failed"
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/fixtures.ex -- the build error dropped the fixture's name
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/fixtures_test.exs:110 -- "a builder that raises fails the module once, naming the fixture, and runs no test"
   - [x] 3.2.1 Stable part: `packages/lagrange_test_kit/lib/lagrange_test_kit/fixtures.ex`, `packages/lagrange_test_kit/test/lagrange_test_kit/fixtures_test.exs`, `packages/lagrange_test_kit/api.snapshot`, `packages/lagrange_test_kit/usage-rules.md`
 - [ ] 3.3 Write `testing/FR-1100/S4` and `S5` first, then add the `setup_rebuilds` rule and the `tests: [fixture_builders:]` key with the list of task 1.1. Done when `test_hygiene_setup_test.exs` grades S4 and S5 green, the rule's own test finds every listed builder as a real function, and the rule's count in each package's `test.ceiling` is written at today's value.
 - [ ] 3.4 Move three files that task 1.1 found rebuilding a fixture per test to `Fixtures.once/2`, one per commit, each with its median before and after in the commit body. Done when each file's median fell and the count of `setup_rebuilds` fell by three.
@@ -21,7 +46,17 @@
 ## 4. A converged container (`testing/FR-1101`)
 
 - [x] 4.1 Write `testing/FR-1101/S1` to `S5` first over a fake runner and a fake `turn:`, then add `LagrangeTestKit.Converged` (`open/2`, `check/3`, the `on_exit` teardown, `waited_ms` in the context) as Decision 4 describes. Done when `packages/lagrange_test_kit/test/lagrange_test_kit/converged_test.exs` grades S1 to S5 green with no container started. Oracle: an `open/2` that converges once per `check/3` passes S2 and fails S1; a teardown registered after the first check passes S1 and fails S3.
-- [ ] 4.2 Add the module to the kit's surface baseline and its section to the kit's usage rules. Done when `mix gatehouse.package_surface` passes and `rg -n "Converged" packages/lagrange_test_kit/usage-rules.md` finds it.
+  Verify: `cd packages/lagrange_test_kit && mix test test/lagrange_test_kit/converged_test.exs` (5 tests, no container).
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/converged.ex -- `check/3` converged again before each exec
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/converged_test.exs:118 -- "four checks run against one container, brought up, converged and down once"
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/converged.ex -- the check failure message dropped the check's name
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/converged_test.exs:127 -- "a failed check is reported under its name and the others pass"
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/converged.ex -- the `on_exit` teardown registered after the converge
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/converged_test.exs:154 -- "a converge that fails fails the module once, runs no check and still comes down"
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/converged.ex -- the teardown never called `release`
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/converged_test.exs:165 -- "the turn is taken once, released after down, and its wait is in the context"
+- [x] 4.2 Add the module to the kit's surface baseline and its section to the kit's usage rules. Done when `mix gatehouse.package_surface` passes and `rg -n "Converged" packages/lagrange_test_kit/usage-rules.md` finds it. {no-behavior: the surface snapshot and usage rules; no logic}
+  Verify: `mix gatehouse.step package_surface` exits 0 and names no `LagrangeTestKit.Converged` row (its public functions are in `api.snapshot`, and the baseline, which only shrinks, needs none); `rg -n "Converged" packages/lagrange_test_kit/usage-rules.md` finds lines 19 and 22.
 
 ## 5. The ratchet (`testing/FR-1102`, `testing/FR-1103`)
 
