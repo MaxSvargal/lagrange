@@ -135,7 +135,7 @@ defmodule LagrangeHost.HostPublishedTest do
       assert out =~ "fail published:b.example answered 502"
       assert out =~ "next: mix host.sites"
       assert out =~ "ok published 1 of 2 requested answered 2xx; 2 published"
-      assert out =~ "do not run mix host.deploy again"
+      assert out =~ "deploy at most once more before mix host.rollback"
     end
 
     @tag scenario: "deployment/FR-311/S2"
@@ -189,7 +189,7 @@ defmodule LagrangeHost.HostPublishedTest do
 
       assert error.mix == 3
       assert out =~ "fail published:a.example no answer: resolver crashed"
-      assert out =~ "warn redeploy do not run mix host.deploy again"
+      assert out =~ "warn redeploy deploy at most once more before mix host.rollback"
     end
 
     @tag scenario: "deployment/FR-311/S3"

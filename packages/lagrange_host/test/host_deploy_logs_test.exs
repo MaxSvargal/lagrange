@@ -65,7 +65,7 @@ defmodule LagrangeHost.HostDeployLogsTest do
     assert out =~
              "fail log demo-sandbox-launch.service: warning: the VM is running with native name encoding of latin1"
 
-    assert out =~ "warn redeploy do not run mix host.deploy again"
+    assert out =~ "warn redeploy deploy at most once more before mix host.rollback"
   end
 
   @tag scenario: "deployment/FR-221/S2"
