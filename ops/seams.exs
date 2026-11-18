@@ -378,10 +378,6 @@
       "proves `hold_global_config/0` undoes writes to the global env, so it has to write there"
   },
   "process_internals" => %{
-    "packages/gatehouse/test/gatehouse/ignored_tree_walks_test.exs" =>
-      "traces the node's file server to count the listings a rule makes, which no event shows",
-    "packages/gatehouse/test/gatehouse/source_cache_object_id_test.exs" =>
-      "traces the node's file server to count the reads a scan makes, which no event shows",
     "packages/gatehouse_openspec/test/gatehouse/open_spec/spec_refs_ignored_tree_test.exs" =>
       "traces the node's file server to count the listings a check makes, which no event shows",
     "packages/gatehouse/test/gatehouse/graph/references_walk_test.exs" =>
