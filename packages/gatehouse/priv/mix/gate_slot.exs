@@ -143,6 +143,24 @@ defmodule Gatehouse.GateSlot do
   defp finish(status), do: exit({:shutdown, status})
 
   @doc """
+  The machine's CPUs this process may run on. Not the VM's schedulers: a VM
+  started with `+S N:N` (an agent's or a gate's child) reads only its share.
+  """
+  @spec machine_cpus() :: pos_integer()
+  def machine_cpus do
+    Enum.find_value(
+      [:logical_processors_available, :logical_processors_online, :logical_processors],
+      System.schedulers_online(),
+      fn key ->
+        case :erlang.system_info(key) do
+          count when is_integer(count) and count > 0 -> count
+          _ -> nil
+        end
+      end
+    )
+  end
+
+  @doc """
   The pool size: `setting` (`GATEHOUSE_GATE_SLOTS`) when a positive integer,
   else the larger of 1 and the smaller of `cores` over 4 and `free` bytes over
   `per_slot` GiB (`reservation/3`); `cores` alone when `free` is unknown.
@@ -150,7 +168,7 @@ defmodule Gatehouse.GateSlot do
   @spec count(pos_integer(), non_neg_integer() | nil, String.t() | nil, number()) ::
           pos_integer()
   def count(
-        cores \\ System.schedulers_online(),
+        cores \\ machine_cpus(),
         free \\ free(),
         setting \\ System.get_env(@count_env),
         per_slot \\ @per_slot
@@ -319,13 +337,15 @@ defmodule Gatehouse.GateSlot do
 
   defp ports({kind, gate}) do
     {gib, _source} = size = reservation(gate)
-    count = count(System.schedulers_online(), free(), System.get_env(@count_env), gib)
+    count = count(machine_cpus(), free(), System.get_env(@count_env), gib)
     usable = if kind == :heavy and count > 1, do: count - 1, else: count
     {for(index <- 0..(usable - 1), do: first() - index), size}
   end
 
   defp over_line(_label, nil), do: nil
-  defp over_line(label, over), do: "gate slot: #{label} waits: #{over}, and a slot of the pool is held"
+
+  defp over_line(label, over),
+    do: "gate slot: #{label} waits: #{over}, and a slot of the pool is held"
 
   defp waiting(label, ports, size) do
     holders = Enum.map_join(ports, "; ", &holder/1)
@@ -1167,7 +1187,7 @@ defmodule Gatehouse.GateSlot.Offload do
   defp cpus do
     case Integer.parse(System.get_env("GATEHOUSE_SEAT_CPUS", "")) do
       {cpus, ""} when cpus > 0 -> cpus
-      _ -> System.schedulers_online()
+      _ -> Gatehouse.GateSlot.machine_cpus()
     end
   end
 

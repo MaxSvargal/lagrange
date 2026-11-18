@@ -134,6 +134,34 @@ defmodule Gatehouse.HeavySeatTest do
       File.write!(Path.join(dir, ".gatehouse.exs"), "[]\n")
       assert seat(context)["ceiling"] == 16.0
     end
+
+    test "a VM with fewer schedulers still counts the machine's CPUs" do
+      machine = :erlang.system_info(:logical_processors_online)
+      ebin = Path.dirname(:code.which(Gatehouse.HeavyRun.Seat))
+
+      {out, 0} =
+        System.cmd(
+          "elixir",
+          ["-pa", ebin, "-e", "IO.puts(Gatehouse.HeavyRun.Seat.cpus())"],
+          env: [{"ERL_AFLAGS", "+S 1:1"}, {"GATEHOUSE_SEAT_CPUS", nil}]
+        )
+
+      assert String.to_integer(String.trim(out)) == min(machine, Gatehouse.HeavyRun.Seat.cpus())
+
+      source = Path.expand("../../priv/mix/gate_slot.exs", __DIR__)
+
+      {out, 0} =
+        System.cmd(
+          "elixir",
+          [
+            "-e",
+            "Code.require_file(#{inspect(source)}); IO.puts(Gatehouse.GateSlot.machine_cpus())"
+          ],
+          env: [{"ERL_AFLAGS", "+S 1:1"}]
+        )
+
+      assert String.to_integer(String.trim(out)) == machine
+    end
   end
 
   describe "the load reader" do
