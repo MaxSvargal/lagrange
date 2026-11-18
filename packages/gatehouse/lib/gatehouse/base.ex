@@ -493,7 +493,13 @@ defmodule Gatehouse.Base do
 
   @doc "The commit where HEAD left `ref`, which every diff against the base starts from."
   @spec fork(Path.t(), String.t()) :: {:ok, String.t()} | {:error, String.t()}
-  def fork(root, ref) do
+  def fork(root, ref),
+    do:
+      Gatehouse.SourceCache.once({__MODULE__, :fork, root, ref}, fn _ -> find_fork(root, ref) end)
+
+  # Once per run: `test_integrity` asks it for every changed test file
+  # (`testing/FR-1055`).
+  defp find_fork(root, ref) do
     heads = heads(root)
 
     with {:ok, _sha} <- git(root, ["rev-parse", "--verify", "-q", ref <> "^{commit}"]),

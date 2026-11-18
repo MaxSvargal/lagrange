@@ -202,6 +202,7 @@ defmodule Gatehouse.SourceRules do
       regex = Gatehouse.Glob.to_regex(rest)
 
       dots? = dotted?(rest)
+
       listed = Gatehouse.SourceCache.once({:walk, dir}, fn {:walk, dir} -> list_dir(dir) end)
 
       for {rel, dotted} <- listed,
@@ -222,65 +223,184 @@ defmodule Gatehouse.SourceRules do
     {if(base == [], do: ".", else: Path.join(base)), Path.join(rest)}
   end
 
-  defp list_dir(dir), do: for(rel <- list_files(dir) |> elem(0), do: {rel, dotted?(rel)})
+  defp list_dir(dir), do: for(rel <- dir_files(dir), do: {rel, dotted?(rel)})
 
-  # `{files, objects}`: the object id of each tracked file git does not report
-  # modified, by path, for `Gatehouse.SourceCache.fetch/4` (`verification/FR-1308`).
-  defp list_files(dir) do
+  # A directory takes its files by its prefix from the run's one listing of
+  # the repository git finds from it (`testing/FR-1055`). It lists itself, as
+  # every directory did before, inside a nested repository or under a
+  # directory git ignores, or when the prefix holds no file, which a link and
+  # an ignored directory give. Outside a run each walk would list the whole
+  # repository again, so it lists itself there too. A directory no repository
+  # holds is listed by `find`, as git would fail there.
+  defp dir_files(dir) do
+    top = System.get_env("GIT_DIR") == nil and top(dir)
+
     cond do
-      not File.dir?(dir) ->
-        {[], %{}}
-
-      git_dir?(dir) ->
-        with {staged, 0} <- git(dir, ~w(ls-files -z --stage --cached)),
-             {changed, 0} <- git(dir, ~w(ls-files -z --modified --others --exclude-standard)) do
-          git_files(dir, staged, changed)
-        else
-          _failed -> {find(dir), %{}}
-        end
-
-      true ->
-        {find(dir), %{}}
+      top == nil -> if File.dir?(dir), do: find(dir), else: []
+      is_binary(top) and Gatehouse.SourceCache.memoized?() -> shared_files(top, dir)
+      true -> list(dir, false).files
     end
   end
 
-  # A tracked entry git does not report as modified has its index mode on
-  # disk; only links, modified (or deleted) and untracked paths take a `stat`,
-  # a call to the VM's one file server that stalled the tree tests of a loaded
-  # suite when made per path (MEASURED 2026-11-15, docs/measurements/2026.md).
-  defp git_files(dir, staged, changed) do
-    changed = MapSet.new(String.split(changed, <<0>>, trim: true))
+  # The directory holding the `.git` git finds from `dir`, without a process:
+  # git stops below a `GIT_CEILING_DIRECTORIES` entry.
+  defp top(dir) do
+    ceilings =
+      for dir <- String.split(System.get_env("GIT_CEILING_DIRECTORIES", ""), ":", trim: true),
+          do: Path.expand(dir)
+
+    top(dir, ceilings)
+  end
+
+  defp top(dir, ceilings) do
+    parent = Path.dirname(dir)
+
+    cond do
+      File.exists?(Path.join(dir, ".git")) -> dir
+      parent == dir or parent in ceilings -> nil
+      true -> top(parent, ceilings)
+    end
+  end
+
+  defp shared_files(top, dir) do
+    prefix = if dir == top, do: "", else: Path.relative_to(dir, top) <> "/"
+
+    with %{git?: true} = listing <- listing(top),
+         false <- Enum.any?(listing.own, &own?(prefix, &1)),
+         [_ | _] = files <- under(listing.files, prefix) do
+      files
+    else
+      _own -> list(dir, false).files
+    end
+  end
+
+  defp own?(prefix, dir), do: String.starts_with?(prefix, dir)
+
+  defp under(files, ""), do: files
+
+  defp under(files, prefix) do
+    size = byte_size(prefix)
+    for <<^prefix::binary-size(^size), rel::binary>> <- files, do: rel
+  end
+
+  # `objects`: the object id of each tracked file git does not report modified,
+  # by path, for `Gatehouse.SourceCache.fetch/4` (`verification/FR-1308`).
+  defp listing(top) do
+    if Gatehouse.SourceCache.memoized?(),
+      do: Gatehouse.SourceCache.once({:listing, top}, fn {:listing, top} -> list(top, true) end),
+      else: list(top, false)
+  end
+
+  # One `git ls-files` for the tracked, modified and untracked entries, and one
+  # `git check-ignore` for whether `dir` is ignored, which lists it by `find`.
+  # A shared listing also asks it for every directory holding a tracked file,
+  # and names in `own` those it ignores and the nested repositories, whose
+  # directories list themselves.
+  defp list(dir, shared?) do
+    with true <- File.dir?(dir),
+         {out, 0} <-
+           git(dir, ~w(ls-files -z -t --stage --cached --modified --others --exclude-standard)),
+         listing = git_files(dir, out),
+         ignored = ignored(dir, shared?, listing.tracked),
+         false <- "." in ignored do
+      %{listing | own: Enum.map(ignored, &(&1 <> "/")) ++ listing.own}
+    else
+      false -> %{git?: false, files: [], objects: %{}, own: [], tracked: []}
+      _find -> %{git?: false, files: find(dir), objects: %{}, own: [], tracked: []}
+    end
+  end
+
+  defp dirs(paths) do
+    paths
+    |> Enum.flat_map(fn path -> path |> Path.split() |> Enum.drop(-1) |> prefixes() end)
+    |> Enum.uniq()
+  end
+
+  defp prefixes(parts),
+    do: parts |> Enum.scan(&Path.join(&2, &1)) |> Enum.reverse()
+
+  defp ignored(dir, false, _tracked) do
+    if match?({_, 0}, git(dir, ~w(check-ignore -q .))), do: ["."], else: []
+  end
+
+  # The paths go through a file: an argument cannot hold the NUL that ends each.
+  defp ignored(dir, true, tracked) do
+    input =
+      Path.join(System.tmp_dir!(), "gatehouse-ignored-#{System.unique_integer([:positive])}")
+
+    File.write!(input, Enum.map_join(["." | dirs(tracked)], &(&1 <> <<0>>)))
+
+    try do
+      case System.cmd("sh", ["-c", "exec git check-ignore --stdin -z < \"$1\"", "sh", input],
+             cd: dir,
+             stderr_to_stdout: true,
+             env: [{"LC_ALL", "C"}]
+           ) do
+        {out, 0} -> String.split(out, <<0>>, trim: true)
+        _none -> []
+      end
+    after
+      File.rm(input)
+    end
+  end
+
+  # `ls-files -t` tags an index entry `H` (or `S`, `M`, `R`, `K`), a modified
+  # one `C` and an untracked one `?`. A tracked entry git does not report as
+  # modified has its index mode on disk; only links, modified (or deleted) and
+  # untracked paths take a `stat`, a call to the VM's one file server that
+  # stalled the tree tests of a loaded suite when made per path (MEASURED
+  # 2026-11-15, docs/measurements/2026.md). An untracked path ending in `/` is
+  # a nested repository, as is a gitlink.
+  defp git_files(dir, out) do
+    rows =
+      for row <- String.split(out, <<0>>, trim: true),
+          <<tag::binary-size(1), " ", rest::binary>> <- [row],
+          do: {tag, rest}
+
+    changed = MapSet.new(for {tag, path} <- rows, tag == "?", do: path)
+
+    changed =
+      Enum.reduce(rows, changed, fn
+        {"C", rest}, acc -> MapSet.put(acc, rest |> String.split("\t", parts: 2) |> List.last())
+        _row, acc -> acc
+      end)
 
     # `<mode> <object> <stage>\t<path>`, an entry of `ls-files --stage`.
     entries =
-      for entry <- String.split(staged, <<0>>, trim: true),
-          [meta, path] <- [String.split(entry, "\t", parts: 2)],
+      for {tag, rest} <- rows,
+          tag not in ["C", "?"],
+          [meta, path] <- [String.split(rest, "\t", parts: 2)],
           [mode, object, stage] <- [String.split(meta, " ")],
-          path not in changed,
           do: {mode, object, stage, path}
 
-    regular = for {mode, _, _, path} <- entries, mode in ["100644", "100755"], do: path
+    kept = for {_, _, _, path} = entry <- entries, path not in changed, do: entry
+    regular = for {mode, _, _, path} <- kept, mode in ["100644", "100755"], do: path
 
     objects =
-      for {mode, object, "0", path} <- entries,
+      for {mode, object, "0", path} <- kept,
           mode in ["100644", "100755"],
           into: %{},
           do: {path, object}
 
-    linked = for {"120000", _, _, path} <- entries, do: path
+    linked = for {"120000", _, _, path} <- kept, do: path
     checked = Enum.filter(linked ++ MapSet.to_list(changed), &File.regular?(Path.join(dir, &1)))
 
-    {Enum.sort(Enum.uniq(regular ++ checked)), objects}
+    nested =
+      for(path <- changed, String.ends_with?(path, "/"), do: path) ++
+        for {"160000", _, _, path} <- entries, do: path <> "/"
+
+    %{
+      git?: true,
+      files: Enum.sort(Enum.uniq(regular ++ checked)),
+      objects: objects,
+      own: nested,
+      tracked: for({_, _, _, path} <- entries, do: path)
+    }
   end
 
   defp find(dir) do
     {out, _} = System.cmd("find", [".", "-type", "f"], cd: dir, stderr_to_stdout: true)
     for "./" <> rel <- String.split(out, "\n", trim: true), do: rel
-  end
-
-  defp git_dir?(dir) do
-    match?({"true\n", 0}, git(dir, ~w(rev-parse --is-inside-work-tree))) and
-      not match?({_, 0}, git(dir, ~w(check-ignore -q .)))
   end
 
   defp git(dir, args),
@@ -297,8 +417,7 @@ defmodule Gatehouse.SourceRules do
   def listed(root, globs, opts \\ []) do
     regex = Gatehouse.Glob.to_regex(globs)
 
-    {files, objects} =
-      Gatehouse.SourceCache.once({:listed, root}, fn {:listed, root} -> list_files(root) end)
+    %{files: files, objects: objects} = listing(Path.expand(root))
 
     Gatehouse.SourceCache.once({:objects, root}, fn _ -> objects end)
 
