@@ -43,7 +43,13 @@ defmodule Gatehouse.Tests.LaneTotals do
         do: for(arg <- args, String.ends_with?(arg, "_test.exs"), do: Path.expand(arg, dir)),
         else: []
 
-    if named != [], do: named, else: Path.wildcard(Path.join(dir, "test/**/*_test.exs"))
+    if named != [],
+      do: named,
+      else:
+        for(
+          file <- Gatehouse.SourceRules.listed(dir, ["test/**/*_test.exs"], excluded: true),
+          do: Path.join(dir, file)
+        )
   end
 
   # The last result line's total; a log without one counts 0.
