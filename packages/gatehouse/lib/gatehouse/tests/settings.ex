@@ -15,7 +15,10 @@ defmodule Gatehouse.Tests.Settings do
   directory's ratio counts (`testing/FR-1303`, `testing/FR-1304`);
   `merge_floor:` (seconds, none) replaces the measured floor of
   `testing/FR-1331`; `admission_window:` (5) is how many idle readings the
-  lane pool averages (`testing/FR-1305`). None changes a test's key. `inert_uses:` names the
+  lane pool averages (`testing/FR-1305`). `fixture_builders:`
+  (`[{module, function}]`, none) names the builders a `setup` that ignores
+  its context may not call, read by `LagrangeGen.TestHygiene`'s
+  `setup_rebuilds` rule (`testing/FR-1100`). None changes a test's key. `inert_uses:` names the
   modules whose `use` does not drive the module that has it in the node
   reach (`testing/FR-1296`, SCR-005 of `select-tests-by-the-functions-they-reach`).
   """
@@ -73,6 +76,7 @@ defmodule Gatehouse.Tests.Settings do
     merge_floor: nil,
     admission_window: 5,
     inert_uses: [],
+    fixture_builders: [],
     # Read by `priv/mix/gate_slot.exs` before compile (`testing/FR-1247`).
     offload_wait: 60
   ]
@@ -95,8 +99,8 @@ defmodule Gatehouse.Tests.Settings do
   end
 
   @doc "The settings `section` gives the project at `root`."
-  def build(root, section) do
-    section = Keyword.validate!(section, @keys)
+  def build(root, given) do
+    section = Keyword.validate!(given, @keys)
 
     %__MODULE__{
       root: root,
@@ -107,7 +111,7 @@ defmodule Gatehouse.Tests.Settings do
       serial: tag_regex(section[:serial_tags], :exact),
       shared: shared_regex(section[:shared_tags], section[:machine_shared]),
       tree: ~r/@moduletag\s*\(?\s*closure:\s*:tree\b/,
-      digest: digest(section),
+      digest: digest(given),
       app_depth: section[:app_depth],
       serial_tags: section[:serial_tags],
       ports: section[:ports],
@@ -157,9 +161,14 @@ defmodule Gatehouse.Tests.Settings do
   defp join([]), do: ""
   defp join(parts), do: Path.join(parts)
 
-  # The queue's sizing settings run the same tests, so they leave every key as it was.
-  defp digest(section) do
-    section = Keyword.drop(section, [:item_floor, :merge_floor, :admission_window])
+  # The queue's sizing settings and the hygiene builders run the same tests, so
+  # they leave every key as it was: they are dropped before the defaults fill in,
+  # since `Keyword.validate!/2` orders the section by which keys were given.
+  @unkeyed [:item_floor, :merge_floor, :admission_window, :fixture_builders]
+
+  defp digest(given) do
+    section =
+      given |> Keyword.drop(@unkeyed) |> Keyword.validate!(@keys) |> Keyword.drop(@unkeyed)
 
     :sha256
     |> :crypto.hash(inspect(section, limit: :infinity, printable_limit: :infinity))

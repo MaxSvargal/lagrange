@@ -3,35 +3,60 @@ defmodule Gatehouse.Tests.Speed do
   How long a suite's run took: each file over two seconds with no `slow:`
   reason and a whole run over the `wall N` row of `dir/test.ceiling`, read
   from the timing report a suite writes at its end. `dir/slow.baseline`
-  names the files that count as having a reason.
+  names the files that count as having a reason. A file with a `median:`
+  row and a tier with a `wall:` row of `dir/time.ceiling` have that row as
+  their budget (`testing/FR-1102`, `Gatehouse.Tests.TimeCeiling`).
   """
   @moduledoc tier: :public
+
+  alias Gatehouse.Tests.TimeCeiling
 
   @slow_ms 2_000
   @wall_margin 1.2
   @slowest 5
 
-  @doc "The suite's recorded single-invocation wall clock, in seconds."
-  @spec budget(Path.t()) :: {:ok, pos_integer()} | :error
-  def budget(dir), do: Map.fetch(Gatehouse.Tests.SuiteChecks.ceilings(dir), "wall")
+  @doc """
+  A tier's recorded wall clock, in seconds. The default run's is the `wall`
+  row of `dir/test.ceiling` (`testing/FR-014`), else `wall:default` of
+  `dir/time.ceiling`; another tier's is its `wall:<tier>` row of
+  `dir/time.ceiling`.
+  """
+  @spec budget(Path.t(), String.t()) :: {:ok, pos_integer()} | :error
+  def budget(dir, tier \\ "default")
+
+  def budget(dir, "default") do
+    with :error <- Map.fetch(Gatehouse.Tests.SuiteChecks.ceilings(dir), "wall"),
+         do: Map.fetch(TimeCeiling.rows(dir), "wall:default")
+  end
+
+  def budget(dir, tier), do: Map.fetch(TimeCeiling.rows(dir), "wall:" <> tier)
+
+  @doc "A test file's budget in ms: its `median:` row of `dir/time.ceiling`, else two seconds."
+  @spec file_budget(Path.t(), String.t()) :: pos_integer()
+  def file_budget(dir, file), do: Map.get(TimeCeiling.medians(dir), file, @slow_ms)
 
   @doc """
   A timing report's findings, all reported and none failing: each file over
-  two seconds with no `slow:` reason, and, unless `partial: true`, a run
-  over `budget_s` by more than a fifth, naming its five slowest files.
+  its budget (its entry of `medians:`, `%{file => ms}`, else two seconds)
+  with no `slow:` reason, and, unless `partial: true`, a run over `budget_s`
+  by more than a fifth, naming its five slowest files.
   """
   @spec speed([%{file: String.t(), ms: number(), slow: String.t() | nil}], keyword()) ::
           [Gatehouse.Tests.SuiteChecks.finding()]
   def speed(rows, opts) do
+    medians = Keyword.get(opts, :medians, %{})
+
     files =
       for %{file: file, ms: ms} = row <- rows,
-          ms > @slow_ms,
+          budget = Map.get(medians, file, @slow_ms),
+          ms > budget,
           row[:slow] in [nil, ""],
           do: %{
             file: file,
             line: nil,
             report: true,
-            detail: "#{file} took #{seconds(ms)} with no `slow:` reason"
+            detail:
+              "#{file} took #{seconds(ms)} against a #{seconds(budget)} budget with no `slow:` reason"
           }
 
     budget = Keyword.fetch!(opts, :budget_s)
@@ -81,13 +106,20 @@ defmodule Gatehouse.Tests.Speed do
   The post-suite check a suite's `test_helper.exs` runs: reads the timing
   report and prints the speed findings. Returns them.
   """
-  def after_suite(dir, path, partial?) do
+  def after_suite(dir, path, partial?, tier \\ "default") do
     with true <- File.exists?(path),
-         {:ok, budget} <- budget(dir) do
+         {:ok, budget} <- budget(dir, tier) do
       {rows, wall} = report(path)
       known = slow_baseline(dir)
       rows = Enum.map(rows, &if(&1.file in known, do: %{&1 | slow: "slow.baseline"}, else: &1))
-      findings = speed(rows, budget_s: budget, wall_s: Float.round(wall, 1), partial: partial?)
+
+      findings =
+        speed(rows,
+          budget_s: budget,
+          wall_s: Float.round(wall, 1),
+          partial: partial?,
+          medians: TimeCeiling.medians(dir)
+        )
 
       if findings != [] do
         IO.puts(

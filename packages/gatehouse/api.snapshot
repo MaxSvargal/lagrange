@@ -375,7 +375,10 @@ fun Gatehouse.Tests.Risk.pooled/0
 fun Gatehouse.Tests.Risk.ranks/4
 fun Gatehouse.Tests.RuleTests.census/1
 fun Gatehouse.Tests.Speed.after_suite/3
+fun Gatehouse.Tests.Speed.after_suite/4
 fun Gatehouse.Tests.Speed.budget/1
+fun Gatehouse.Tests.Speed.budget/2
+fun Gatehouse.Tests.Speed.file_budget/2
 fun Gatehouse.Tests.Speed.report/1
 fun Gatehouse.Tests.Speed.slow_baseline/1
 fun Gatehouse.Tests.Speed.speed/2

@@ -171,6 +171,19 @@ defmodule Gatehouse.HandbackTest do
     assert Enum.any?(infos(), &(&1 =~ "no loop host in .gatehouse.exs"))
   end
 
+  test "the hand-back's gate runs with GATEHOUSE_HANDBACK=1, so time_budget may refuse", ctx do
+    test = self()
+
+    cmd = fn _argv, _dir, env ->
+      send(test, {:env, env})
+      {"", 0}
+    end
+
+    assert {:ok, _verdict} = Handback.run(ctx.lane, cmd: cmd, host_cmd: refused(self()))
+    assert_received {:env, env}
+    assert {"GATEHOUSE_HANDBACK", "1"} in env
+  end
+
   @tag scenario: "testing/FR-1211/S1"
   test "testing/FR-1211/S1 a local pass and the host's imported pass record ok", ctx do
     head = configure!(ctx.lane)

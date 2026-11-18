@@ -7,6 +7,7 @@ defmodule LagrangeTestKit.ConnCase do
   fresh `Phoenix.ConnTest.build_conn/0`, merged into the `context:` map.
   With `imports: true`, the default, each test module imports
   `Phoenix.ConnTest`, `Plug.Conn` and the kit's surface and sets `@endpoint`.
+  It takes `async:` as the data case does (`testing/FR-1098`).
   """
   @moduledoc tier: :extension
 
@@ -17,6 +18,8 @@ defmodule LagrangeTestKit.ConnCase do
 
     quote bind_quoted: [opts: opts] do
       use ExUnit.CaseTemplate
+      require LagrangeTestKit.DataCase
+      LagrangeTestKit.DataCase.__template__()
       alias LagrangeTestKit.DataCase, as: Core
       @conn_case [core: Core] ++ opts
       def __data_case__, do: @conn_case
