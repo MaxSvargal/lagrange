@@ -1,5 +1,5 @@
 defmodule Gatehouse.OpenSpec.LocksTest do
-  # protects: a change's shape locks are derived from its contract (verification/FR-1025)
+  # protects: a change's shape and write locks are derived from its contract, and a shape lock beside an unordered write lock is a conflict (verification/FR-1025, verification/FR-1032)
   use ExUnit.Case, async: false
   # Sync: node_cwd -- the locks task finds its root from the working directory.
 
@@ -65,6 +65,62 @@ defmodule Gatehouse.OpenSpec.LocksTest do
     assert text =~ "shape  lots  App.Stock.Item"
     refute text =~ "App.Stock.Lot"
     refute text =~ "other"
+  end
+
+  @repost """
+  status: draft
+  resources: []
+  writes:
+    - module: App.Stock.Movement
+      reason: reposts each receipt with its lot
+  scenarios: []
+  """
+
+  @tag scenario: "verification/FR-1032/S1"
+  test "verification/FR-1032/S1 a repost beside a reshape is one conflict", %{root: root} do
+    open(root, "A", "status: approved\n", @reshape)
+    open(root, "B", "status: approved\n", @repost)
+
+    assert %{"locks" => locks, "conflicts" => conflicts} = json([])
+
+    assert Enum.sort_by(locks, & &1["change"]) == [
+             %{
+               "change" => "A",
+               "resource" => "App.Stock.Movement",
+               "kind" => "shape",
+               "why" => "modified"
+             },
+             %{
+               "change" => "B",
+               "resource" => "App.Stock.Movement",
+               "kind" => "write",
+               "why" => "reposts each receipt with its lot"
+             }
+           ]
+
+    assert conflicts == [%{"changes" => ["A", "B"], "resource" => "App.Stock.Movement"}]
+
+    text = locks([])
+    assert text =~ "write  B  App.Stock.Movement  (reposts each receipt with its lot)"
+    assert text =~ "conflict  A  B  App.Stock.Movement"
+  end
+
+  @tag scenario: "verification/FR-1032/S2"
+  test "verification/FR-1032/S2 ordered changes do not conflict", %{root: root} do
+    open(root, "A", "status: approved\n", @reshape)
+    open(root, "B", "status: approved\ndepends_on: [A]\n", @repost)
+
+    assert %{"locks" => [_, _], "conflicts" => []} = json([])
+  end
+
+  @tag scenario: "verification/FR-1032/S3"
+  test "verification/FR-1032/S3 two writers share", %{root: root} do
+    open(root, "A", "status: approved\n", @repost)
+    open(root, "B", "status: approved\n", @repost)
+
+    assert %{"locks" => locks, "conflicts" => []} = json([])
+    assert Enum.map(locks, & &1["kind"]) == ["write", "write"]
+    refute locks([]) =~ "conflict"
   end
 
   test "an unknown change is refused", %{root: root} do

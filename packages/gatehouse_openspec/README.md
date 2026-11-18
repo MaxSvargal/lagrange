@@ -45,7 +45,7 @@ The package claims `openspec:` in `.gatehouse.exs`:
 | `mix gatehouse.openspec.ids` | lists requirement id collisions |
 | `mix gatehouse.openspec.status` | lists, or fixes, change statuses |
 | `mix gatehouse.openspec.roadmap [--json\|--markdown]` | prints the waves, states and milestones derived from change metadata; writes no file |
-| `mix gatehouse.openspec.locks [CHANGE...] [--json]` | prints the shape locks each open contract implies |
+| `mix gatehouse.openspec.locks [CHANGE...] [--json]` | prints the shape and `writes:` locks each open contract implies, and each shape lock beside an unordered write lock |
 | `mix gatehouse.openspec.id_next CAPABILITY` | prints the next free requirement id |
 | `mix gatehouse.openspec.cited [--write]` | counts, or writes as `cited:` rows, the ids source cites and no spec holds |
 | `mix gatehouse.openspec.ash_sync [--check] [--capability NAME]` | regenerates each capability's `contract.md` from the project apps' Ash domains (`ash_sync: [capabilities:, ceiling:]`) |

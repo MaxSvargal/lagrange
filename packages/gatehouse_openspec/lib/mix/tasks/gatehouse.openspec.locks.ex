@@ -1,9 +1,12 @@
 defmodule Mix.Tasks.Gatehouse.Openspec.Locks do
   use Boundary, classify_to: Gatehouse.OpenSpec
-  @shortdoc "Prints the shape locks each open change's contract implies"
+  @shortdoc "Prints the shape and write locks each open change's contract implies"
   @moduledoc """
   Prints, for each open change, a shape lock on each resource its contract
-  lists as `modified` or `removed` (`verification/FR-1025`). Read by the
+  lists as `modified` or `removed` (`verification/FR-1025`), a shared write
+  lock on each resource it lists under `writes:`, and each shape lock beside
+  a write lock of a change neither reaches the other from
+  (`verification/FR-1032`). Read by the
   watch to keep such changes apart (`coding-loop/FR-016`).
 
       mix gatehouse.openspec.locks

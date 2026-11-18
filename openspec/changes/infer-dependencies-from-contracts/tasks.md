@@ -14,7 +14,12 @@
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/locks.ex -- an `added` resource took a shape lock too
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/locks_test.exs:55 -- "a modified resource takes a shape lock, an added one none"
 
-- [ ] 2.2 Write the tests for `verification/FR-1032/S1` to `S3` first, then read `writes:` from the contract and print write locks and conflicts; verify S1 to S3, and that RESHER's `test/gates/exclusive_test.exs` drops 33, 47, 48 and 93 from its written-by-hand list once their contracts list `writes:`; oracle: treating two write locks as exclusive fails S3, and ignoring `depends_on` fails S2.
+- [x] 2.2 Write the tests for `verification/FR-1032/S1` to `S3` first, then read `writes:` from the contract and print write locks and conflicts; verify S1 to S3, and that RESHER's `test/gates/exclusive_test.exs` drops 33, 47, 48 and 93 from its written-by-hand list once their contracts list `writes:`; oracle: treating two write locks as exclusive fails S3, and ignoring `depends_on` fails S2.
+  Verify: `cd packages/gatehouse_openspec && mix test test/gatehouse/open_spec/locks_test.exs` green (5 tests; S1 to S3 were red before the code). `Locks.build/3` reads `writes:` entries (`module:`, `reason:`) as `:write` locks and returns `conflicts:`, each a shape and a write lock on one resource whose changes neither reaches the other through `Roadmap.reachable/2`; text output adds `conflict  A  B  Resource` rows. The RESHER half waits on RESHER's person-owned contracts of 33, 47, 48 and 93 listing `writes:`; until then its hand-set list stays as it is.
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/locks.ex -- any lock kind paired with a write lock, so two write locks conflict
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/locks_test.exs:117 -- "two writers share"
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/locks.ex -- the `depends_on` order check dropped from the conflict
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/locks_test.exs:109 -- "ordered changes do not conflict"
 
 ## 3. Gates
 
