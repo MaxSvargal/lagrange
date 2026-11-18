@@ -26,6 +26,18 @@ the rule that every host step goes through a platform command.
   unit would otherwise look like the failure `coding-loop/FR-273`
   retries; the new outcome `stopped` keeps the watch from retrying it,
   and `log`, `status` and `metrics` show it.
+- **Amendment: `pause --change NAME` (`coding-loop/FR-436`)** holds one
+  change and stops the loops that run it, as `stop --release` does, and
+  leaves every other change running. Before it, `pause --change X --by
+  orchestrator` parsed, ignored `--change` and paused every start "by
+  person".
+- **Amendment: each subcommand takes only its own switches
+  (`coding-loop/FR-437`).** One global switch list let a misspelled or
+  foreign switch (`pause --chnage`, `inbox --json`) pass silently; now it
+  exits 1 naming the switch and what the subcommand takes.
+- **Amendment: `--by` is checked and recorded (`coding-loop/FR-438`)** on
+  `pause` and `resume` in every form, as the hold's `by`, the lift's
+  `lifted_by` and on the `intervention` event.
 
 ## Non-Goals
 

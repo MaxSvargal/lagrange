@@ -942,11 +942,15 @@ defmodule Lagrange.Loop.Watch do
     |> Enum.map(&%{loop: &1, changes: &1.changes, locks: &1.locks, kind: &1.kind})
   end
 
+  # The watch's own claim on a change whose newest loop was stopped stays held
+  # (`coding-loop/FR-395`, `coding-loop/FR-397`): the change waits on it, as on another's.
   defp claimed(root, live) do
     running = for l <- live, c <- l.changes, into: MapSet.new(), do: c
     loop = Claims.loop(root)
+    claims = Claims.read(root)
+    stopped = if claims == %{}, do: %{}, else: stopped(root)
 
-    for {change, holder} <- Claims.read(root), reduce: %{} do
+    for {change, holder} <- claims, reduce: %{} do
       acc ->
         cond do
           not Claims.mine?(holder, loop) ->
@@ -955,11 +959,32 @@ defmodule Lagrange.Loop.Watch do
           MapSet.member?(running, change) ->
             acc
 
+          run = stopped[change] ->
+            Map.put(
+              acc,
+              change,
+              "#{holder}, kept when loop #{run} was stopped; " <>
+                "mix lagrange.loop release --force #{change} hands it back"
+            )
+
           true ->
             Claims.release(root, change, loop)
             acc
         end
     end
+  end
+
+  # By change, the short id of its newest code loop when that loop was stopped.
+  defp stopped(root) do
+    Loop
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(kind == "code")
+    |> Ash.read!()
+    |> Enum.flat_map(fn l -> Enum.map(l.changes, &{&1, l}) end)
+    |> Enum.reverse()
+    |> Map.new()
+    |> Enum.filter(fn {_change, l} -> l.outcome == :stopped end)
+    |> Map.new(fn {change, l} -> {change, String.slice(l.id, 0, 8)} end)
   end
 
   @orphan_limit 3
@@ -974,9 +999,11 @@ defmodule Lagrange.Loop.Watch do
   # `exhausted`, the changes orphaned that often, with the newest loop; `ended`, the
   # changes in `ran` whose newest loop ended failed or stalled, as `{run, outcome, at}`.
   # `coding-loop/FR-015`, `coding-loop/FR-325`: a change is finished for the tick
-  # unless every finished code loop of it (refused ones aside) was orphaned or
-  # ended in a platform crash that may start again; `crash` holds the tick's time
-  # and a reader of the code identity.
+  # unless every finished code loop of it (refused ones aside) was orphaned, stopped
+  # or ended in a platform crash that may start again; `crash` holds the tick's time
+  # and a reader of the code identity. A loop stopped by `stop` (`coding-loop/FR-397`)
+  # counts as orphaned for the start again, from its branch, and not towards
+  # `@orphan_limit`.
   defp ran(root, unit_retries, crash) do
     loops =
       Loop
@@ -1000,7 +1027,8 @@ defmodule Lagrange.Loop.Watch do
           into: MapSet.new(),
           do: l.id
 
-    resumable = MapSet.union(orphaned, platform)
+    stopped = MapSet.new(for l <- loops, l.outcome == :stopped, do: l.id)
+    resumable = orphaned |> MapSet.union(platform) |> MapSet.union(stopped)
 
     by_change =
       for l <- loops,
@@ -1011,16 +1039,17 @@ defmodule Lagrange.Loop.Watch do
     {ran, resume, exhausted, waits} =
       Enum.reduce(by_change, {MapSet.new(), %{}, %{}, %{}}, fn {change, [newest | _] = ls},
                                                                {ran, resume, exhausted, waits} ->
+        n = Enum.count(ls, &MapSet.member?(orphaned, &1.id))
+        platform? = Enum.any?(ls, &MapSet.member?(platform, &1.id))
+
         cond do
           not Enum.all?(ls, &MapSet.member?(resumable, &1.id)) ->
             {MapSet.put(ran, change), resume, exhausted, waits}
 
-          not Enum.any?(ls, &MapSet.member?(platform, &1.id)) and
-              length(ls) >= orphan_limit(newest, unit_retries) ->
-            {MapSet.put(ran, change), resume, Map.put(exhausted, change, {length(ls), newest}),
-             waits}
+          not platform? and n >= orphan_limit(newest, unit_retries) ->
+            {MapSet.put(ran, change), resume, Map.put(exhausted, change, {n, newest}), waits}
 
-          not Enum.any?(ls, &MapSet.member?(platform, &1.id)) ->
+          not platform? ->
             {ran, resume_from(root, resume, change, ls), exhausted, waits}
 
           true ->
@@ -1475,14 +1504,19 @@ defmodule Lagrange.Loop.Watch do
     e in ErlangError -> {:error, "unavailable: #{name}: #{Exception.message(e)}"}
   end
 
-  defp alive?(@unit <> _ = unit, path) do
+  @doc """
+  Whether the loop owner `owner` still runs: a run unit the user manager
+  reports active (its `systemctl` found on `path`), else a live process id.
+  """
+  @spec alive?(String.t(), String.t()) :: boolean()
+  def alive?(@unit <> _ = unit, path) do
     case systemd(path, "systemctl", ["--user", "show", "-p", "ActiveState", "--value", unit]) do
       {:ok, state} -> String.trim(state) in ~w(active activating reloading deactivating)
       {:error, _} -> false
     end
   end
 
-  defp alive?(owner, _path) do
+  def alive?(owner, _path) do
     if owner == System.pid(),
       do: true,
       else: match?({_, 0}, System.cmd("kill", ["-0", owner], stderr_to_stdout: true))
