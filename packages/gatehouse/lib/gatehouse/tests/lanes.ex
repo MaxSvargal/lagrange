@@ -11,6 +11,8 @@ defmodule Gatehouse.Tests.Lanes do
   @moduledoc tier: :public
 
   alias Gatehouse.Tests.Affected
+  alias Gatehouse.Tests.BuildRegistry
+  alias Gatehouse.Tests.DirCompiles
   alias Gatehouse.Tests.ItemMerge
   alias Gatehouse.Tests.LaneTotals
   alias Gatehouse.Tests.Prediction
@@ -501,7 +503,11 @@ defmodule Gatehouse.Tests.Lanes do
     # first pass compiled on this tree; its lanes still run `--no-deps-check`.
     compile_lanes = Keyword.get(opts, :compile_lanes, true)
     compiled_once? = compile_lanes != false
-    if compile_lanes == true, do: compile_lane_dirs(lanes, root, table)
+    # testing/FR-1073: once a lane fails, a lane not yet started stays so.
+    stop = Keyword.get_lazy(opts, :stop, fn -> :atomics.new(1, []) end)
+    # testing/FR-1124 (design D10a): under an open build registry each
+    # directory compiles once its builds are ready and its lanes start then.
+    board = if compile_lanes == true, do: compile_dirs(lanes, root, table, stop)
     no_compile = if compiled_once?, do: ["--no-deps-check"], else: []
 
     started = System.monotonic_time(:second)
@@ -518,9 +524,7 @@ defmodule Gatehouse.Tests.Lanes do
       Mix.shell().info("  removed a link back into the checkout an earlier run left: #{link}")
     end
 
-    # testing/FR-1073: once a lane fails, a lane not yet started stays so.
     # testing/FR-1328: the lanes that may still wait for a slot, so the stop withdraws them.
-    stop = Keyword.get_lazy(opts, :stop, fn -> :atomics.new(1, []) end)
     {:ok, waiters} = Agent.start_link(fn -> [] end)
     keep_going? = Keyword.get(opts, :keep_going, System.get_env("GATEHOUSE_KEEP_GOING") == "1")
     reruns = Keyword.get_lazy(opts, :alone_reruns, &alone_reruns/0)
@@ -555,10 +559,22 @@ defmodule Gatehouse.Tests.Lanes do
         before = after_lane && Map.fetch!(tasks, after_lane)
         planned = sized_cases(table)
         lane_cost = lane_cost(rss_peaks, app_dir, fallback)
+        take = scenario_cost(env, lane_cost, Gatehouse.HeavyRun.Turns.scenario_bytes())
+        compiled = {board, is_list(lane_args) && dir_key(app_dir, root, env)}
+
+        stop_run = fn ->
+          if not keep_going? do
+            :atomics.compare_exchange(stop, 1, 0, index + 1)
+            withdraw_waiters(waiters, slots)
+          end
+        end
 
         task =
           Task.async(fn ->
-            slot = await_slot(before, slots, lane_cost, stop)
+            slot =
+              with :ok <- dir_compiled(compiled, before == nil && {slots, take}, stop, stop_run),
+                   do: await_slot(before, slots, lane_cost, stop)
+
             command = with {:slot, cases} <- slot, do: resize(command, cases, planned)
 
             if slot == :stopped or :atomics.get(stop, 1) != 0 do
@@ -586,11 +602,7 @@ defmodule Gatehouse.Tests.Lanes do
 
               # Before the slot goes back, so the lane it admits sees it.
               if status != 0 do
-                if not keep_going? do
-                  :atomics.compare_exchange(stop, 1, 0, index + 1)
-                  withdraw_waiters(waiters, slots)
-                end
-
+                stop_run.()
                 send(peaks, {:failed_at, name, System.monotonic_time()})
               end
 
@@ -611,10 +623,8 @@ defmodule Gatehouse.Tests.Lanes do
           end)
 
         # testing/FR-1073: lanes ask for a slot in list order, so they start in it.
-        if before == nil do
-          {cost, scenarios} =
-            scenario_cost(env, lane_cost, Gatehouse.HeavyRun.Turns.scenario_bytes())
-
+        if before == nil and board == nil do
+          {cost, scenarios} = take
           send(slots, {:take, task.pid, cost, :sized, scenarios})
         end
 
@@ -630,6 +640,8 @@ defmodule Gatehouse.Tests.Lanes do
       |> Enum.map(fn {name, _log, task} -> {name, task} end)
       |> await_side_by_side(slots, started, [])
       |> Map.new()
+
+    if board, do: raise_dir_failures(board)
 
     # testing/FR-1302: reruns alone in the order the lanes failed; under the
     # stop rule none after the first test that fails alone.
@@ -1672,11 +1684,7 @@ defmodule Gatehouse.Tests.Lanes do
   def compile_lane_dirs(lanes, root, table, jobs \\ compile_jobs()) do
     failures =
       lanes
-      |> Enum.filter(fn {_name, _dir, args, _env} -> is_list(args) end)
-      |> Enum.uniq_by(fn {_name, dir, _args, env} -> {Path.expand(dir, root), build_env(env)} end)
-      |> Enum.with_index()
-      |> Enum.group_by(fn {{_name, dir, _args, env}, _index} -> build_path(dir, root, env) end)
-      |> Map.values()
+      |> dir_groups(root)
       |> Task.async_stream(
         fn group ->
           Enum.flat_map(group, fn {{_name, dir, _args, env}, index} ->
@@ -1699,6 +1707,98 @@ defmodule Gatehouse.Tests.Lanes do
     end
 
     :ok
+  end
+
+  # Each lane directory once per build env, with its index, grouped by the
+  # build path its compile writes.
+  defp dir_groups(lanes, root) do
+    lanes
+    |> Enum.filter(fn {_name, _dir, args, _env} -> is_list(args) end)
+    |> Enum.uniq_by(fn {_name, dir, _args, env} -> dir_key(dir, root, env) end)
+    |> Enum.with_index()
+    |> Enum.group_by(fn {{_name, dir, _args, env}, _index} -> build_path(dir, root, env) end)
+    |> Map.values()
+  end
+
+  defp dir_key(dir, root, env), do: {Path.expand(dir, root), build_env(env)}
+
+  # testing/FR-1124 (design D10a): with a build registry open each directory
+  # compiles once the builds it reads are ready (`DirCompiles`), and the
+  # board of its results comes back; else every directory compiles first.
+  defp compile_dirs(lanes, root, table, stop) do
+    if BuildRegistry.open?() do
+      lanes
+      |> dir_groups(root)
+      |> Enum.map(fn group ->
+        for {{_name, dir, _args, env}, _index} <- group,
+            do:
+              {dir_key(dir, root, env), fn -> builds_ready(dir, root) end,
+               fn -> compile_lane_dir(dir, root, table, env) end}
+      end)
+      |> DirCompiles.start(compile_jobs(), stop)
+    else
+      compile_lane_dirs(lanes, root, table)
+      nil
+    end
+  end
+
+  defp builds_ready(dir, root) do
+    case BuildRegistry.await(Path.expand(dir, root)) do
+      :ok ->
+        :ok
+
+      {:failed, builds} ->
+        [
+          {dir,
+           "a build it reads failed: " <>
+             Enum.map_join(builds, ", ", &"#{elem(&1, 1)} (#{elem(&1, 0)})")}
+        ]
+    end
+  end
+
+  # A lane waits for its directory's compile and then, unless it follows
+  # another lane, asks for its slot itself; a directory that did not compile
+  # starts no lane and stops the run. With no board the lane only waits for its slot.
+  defp dir_compiled({nil, _key}, _take, _stop, _stop_run), do: :ok
+
+  defp dir_compiled({board, key}, take, stop, stop_run) do
+    case if(key, do: DirCompiles.result(board, key), else: []) do
+      [] ->
+        take_now(take, stop)
+
+      :stopped ->
+        :stopped
+
+      _failures ->
+        stop_run.()
+        :stopped
+    end
+  end
+
+  defp take_now(false, _stop), do: :ok
+
+  defp take_now({slots, {cost, scenarios}}, stop) do
+    if :atomics.get(stop, 1) != 0 do
+      :stopped
+    else
+      send(slots, {:take, self(), cost, :sized, scenarios})
+      # A stop between the check and the take: the pool handles them in order.
+      if :atomics.get(stop, 1) != 0, do: send(slots, {:withdraw, self(), :lane_stop})
+      :ok
+    end
+  end
+
+  defp raise_dir_failures(board) do
+    results = DirCompiles.results(board)
+    DirCompiles.close(board)
+    failures = results |> Map.values() |> Enum.filter(&is_list/1) |> Enum.concat() |> Enum.sort()
+
+    if failures != [] do
+      Mix.raise(
+        "compile before the lanes failed, so no lane of these directories started:\n" <>
+          Enum.map_join(failures, "\n", fn {app_dir, out} -> "#{shown_dir(app_dir)}:\n#{out}" end)
+      )
+    end
   end
 
   defp compile_lane_dir(app_dir, root, table, env) do

@@ -1,10 +1,13 @@
 defmodule Ops.Gates.Runs do
   @moduledoc "The step and fix bodies `Ops.Gates` names that are not a single Mix task (`verification/FR-044`)."
 
+  alias Gatehouse.Tests.BuildRegistry
+
   @root Path.expand("../../..", __DIR__)
   @boundary_warning ~r/^.*warning: .*(?:not included in any boundary|forbidden reference|is not exported by its owner boundary|unknown boundary).*$(?:\n  \S.*$)*/m
   @test_warning ~r/^\s*warning: .*$(?:\n(?!\s*warning:).*$)*?\n\s*(?:└─|\\x\{2514\}\\x\{2500\}) test\/\S+/mu
   @compile_tail 15
+  @boundary "boundary.packages"
 
   def lower_hygiene do
     Ops.Gates.SourceRules.load()
@@ -43,18 +46,14 @@ defmodule Ops.Gates.Runs do
     env = [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", Path.join(root, "deps")}]
     compile = Keyword.get(opts, :compile, &compile_package/3)
 
-    projects =
-      for project <- Gatehouse.BoundaryCoverage.covered(root),
-          String.starts_with?(project, "packages/"),
-          dirs == [] or project in dirs,
-          do: project
-
+    projects = boundary_projects(root, dirs)
     {due, keys} = boundary_split(dirs, root, projects)
+    if dirs == [], do: Enum.each(projects -- due, &BuildRegistry.mark(@boundary, &1, :done))
 
     results =
       due
       |> tap(&Ops.Lanes.seed_builds(root, &1))
-      |> Gatehouse.Tests.Lanes.side_by_side("compile", &compile.(&1, root, env))
+      |> Gatehouse.Tests.Lanes.side_by_side("compile", &built(compile.(&1, root, env), dirs))
 
     Gatehouse.ProjectKey.record(
       root,
@@ -72,10 +71,38 @@ defmodule Ops.Gates.Runs do
       end
 
     case failures ++ coverage do
-      [] -> Mix.shell().info("boundary.packages: clean")
-      problems -> Mix.raise("boundary.packages report:\n" <> Enum.join(problems, "\n"))
+      [] ->
+        BuildRegistry.finish(@boundary, :done)
+        Mix.shell().info("boundary.packages: clean")
+
+      problems ->
+        BuildRegistry.finish(@boundary, :failed)
+        Mix.raise("boundary.packages report:\n" <> Enum.join(problems, "\n"))
     end
   end
+
+  @doc """
+  The build writers of a push gate that report per package, each with the
+  projects it may build, for `Gatehouse.Tests.BuildRegistry` (`testing/FR-1124`).
+  """
+  def build_writers(root \\ @root), do: %{@boundary => boundary_projects(root, [])}
+
+  defp boundary_projects(root, dirs) do
+    for project <- Gatehouse.BoundaryCoverage.covered(root),
+        String.starts_with?(project, "packages/"),
+        dirs == [] or project in dirs,
+        do: project
+  end
+
+  # testing/FR-1124: on a whole run a package's lanes may start once it
+  # compiled; on the diff its test files load next, so its build is held
+  # until the step ends.
+  defp built({project, status, _output} = result, []) do
+    BuildRegistry.mark(@boundary, project, if(status == 0, do: :done, else: :failed))
+    result
+  end
+
+  defp built(result, _dirs), do: result
 
   defp compile_package(project, root, env) do
     {output, status} =
