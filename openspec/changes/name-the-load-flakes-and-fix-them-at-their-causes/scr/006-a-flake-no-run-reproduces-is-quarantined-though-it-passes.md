@@ -1,6 +1,6 @@
 # SCR-006: a flake no run reproduces is quarantined though it passes
 
-Status: accepted 2026-11-19
+Status: accepted
 
 ## Trigger
 
