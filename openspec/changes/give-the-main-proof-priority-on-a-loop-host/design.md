@@ -47,6 +47,16 @@ All MEASURED 2026-11-10.
 | The gate VM's own steps | at most 295 MB (`compile`) | the same `memory.last.tsv`; the server's prepush of `e29af1742` reports at most 238 MB (`package_surface`) |
 | Dev server | 31.3 GiB, 16 CPUs | `converge-a-loop-host-in-one-command` |
 
+MEASURED 2026-11-13, task 2.2, on the dev server after the converge of 2026-11-13 09:42Z, read as the loop owner:
+
+| What | Figure | How |
+|---|---|---|
+| `prepush.slice` as the user manager applied it | `CPUWeight=1000`, `IOWeight=1000`, `MemoryHigh=15032385536` (14 GiB), `MemoryMax=19327352832` (18 GiB) | `systemctl --user show prepush.slice -p CPUWeight -p IOWeight -p MemoryHigh -p MemoryMax` |
+| `app.slice` as applied | `CPUWeight=100`, `IOWeight=100`, `MemoryHigh=25238999040` (75%), `MemoryMax=28604198912` (85%) of 32 863 280 kB | the same command; the host inventory sets `lagrange_loop_work_memory_high: "75%"` and `_max: "85%"` in `group_vars/all/loop.yml`, over the role defaults of D4, so the drop-in carries the host's figures as designed |
+| The slice of a running proof | `prepush.slice/lagrange-prepush-107a1e33.service` | `systemctl --user status 'lagrange-prepush-*'`, during the server prepush of `107a1e33` |
+| A running proof's memory, mid-run | 794 MB (793 776 128 B) | `systemctl --user show lagrange-prepush-107a1e33 -p MemoryCurrent` at the gate steps |
+| Memory peak of the last five proofs in the journal | 2.3, 2.6, 3.2, 4.2, 3.9 GB (`58a0f4b7` to `11d45d79`, 2026-11-10 to 11) | `journalctl --user -u 'lagrange-prepush-*' \| grep 'memory peak' \| tail -n 5`; all below `MemoryHigh`, so no proof was throttled |
+
 The local run is a floor, not the server's peak: on an idle 16-core host the budget runs up to 6 lanes, so the sizing above takes lanes times the lane cost. The units' journal on the host holds the real figure (`systemd` logs a unit's memory peak when it stops); task 2.2 reads it and records it here.
 
 ## Reuse record
