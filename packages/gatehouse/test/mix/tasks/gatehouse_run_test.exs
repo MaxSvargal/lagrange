@@ -128,6 +128,17 @@ defmodule Mix.Tasks.Gatehouse.RunTest do
     assert line =~ "1 changed paths scope the steps"
   end
 
+  # A red step at a load over the seat's ceiling is rerun after a wait of up to 10 minutes
+  # (`testing/FR-1349`), so the gates above stay inside the test timeout only while the suite
+  # reads the load `test_helper.exs` pins, never the machine's.
+  test "a gate in this suite reads the pinned load, not a busy machine's", %{tmp_dir: dir} do
+    busy = Path.join(dir, "loadavg")
+    File.write!(busy, "500.0 500.0 500.0 9/400 4321\n")
+    Gatehouse.Config.put_scoped(:env, %{"GATEHOUSE_LOADAVG" => busy})
+
+    assert Gatehouse.HeavyRun.Seat.load() == 0.5
+  end
+
   test "an unknown switch names the usage" do
     assert_raise Mix.Error, ~r/usage: mix gatehouse.run GATE/, fn ->
       Mix.Tasks.Gatehouse.Run.run(["precommit", "--nope"])
