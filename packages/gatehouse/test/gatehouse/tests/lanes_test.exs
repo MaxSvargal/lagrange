@@ -433,6 +433,23 @@ defmodule Gatehouse.Tests.LanesTest do
     end
 
     @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+    test "a lane runs its suite without the run's keep-going, whatever env it is handed",
+         %{root: root, tmp_dir: tmp} do
+      out = Path.join(tmp, "keep_going")
+
+      [{name, dir, command, _}] =
+        script(root, "keep.sh", "printf %s \"${GATEHOUSE_KEEP_GOING-unset}\" > \"#{out}\"\n")
+
+      assert :ok =
+               Lanes.run([{name, dir, command, [{"GATEHOUSE_KEEP_GOING", "1"}]}], nil,
+                 root: root,
+                 compile: false
+               )
+
+      assert File.read!(out) == "unset"
+    end
+
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     test "a lane's Python writes no bytecode beside the checkout's sources",
          %{root: root, tmp_dir: tmp} do
       out = Path.join(tmp, "bytecode")
