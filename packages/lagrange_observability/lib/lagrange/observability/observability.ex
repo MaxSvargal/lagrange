@@ -36,6 +36,7 @@ defmodule Lagrange.Observability do
     resource Source do
       define(:enroll_source, action: :enroll, args: [:name, :kind, :owner])
       define(:revoke_source, action: :revoke)
+      define(:list_sources, action: :read)
     end
 
     resource Lagrange.Observability.Batch

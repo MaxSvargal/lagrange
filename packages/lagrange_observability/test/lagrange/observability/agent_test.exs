@@ -191,6 +191,31 @@ defmodule Lagrange.Observability.AgentTest do
     assert event["source"] == source.id
   end
 
+  test "a forwarded state row is a state record of its subject", %{
+    source: source,
+    local: local,
+    events: events,
+    dir: dir
+  } do
+    state =
+      row("s1", %{
+        "kind" => "state",
+        "subject" => "openspec.change/lagrange/c1",
+        "data" => %{"status" => "approved", "ticked" => 0}
+      })
+
+    append(events, [state])
+    config = Agent.config(dir: dir, send: local, events: events)
+
+    Agent.forward(config)
+    Agent.flush(config)
+
+    assert [record] = records(source, "state")
+    assert record["subject"] == "openspec.change/lagrange/c1"
+    assert record["value"] == %{"status" => "approved", "ticked" => 0}
+    assert record["repo"] == "lagrange"
+  end
+
   defp collect do
     receive do
       {:sent, kind, body, seq} -> [{kind, body, seq} | collect()]

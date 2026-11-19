@@ -168,6 +168,6 @@
       "packages/lagrange_hosting/"
     ],
     capability: [],
-    product: %{}
+    product: %{console: ["apps/lagrange_console/lib/"]}
   ]
 }
