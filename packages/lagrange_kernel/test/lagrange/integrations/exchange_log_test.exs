@@ -89,10 +89,10 @@ defmodule Lagrange.Integrations.ExchangeLogTest do
     for operation <- [:check, :deliver, :lookup], do: call(log: log(ctx, "m-7", operation))
     call(log: log(ctx, "m-8"))
 
-    assert {:ok, page} =
+    assert {:ok, listed} =
              Integrations.exchanges_for_message(ctx.tenant.id, "m-7", scope: ctx.scope)
 
-    assert Enum.map(page.results, & &1.operation) == [:lookup, :deliver, :check]
+    assert Enum.map(listed.results, & &1.operation) == [:lookup, :deliver, :check]
   end
 
   @tag scenario: "platform/FR-287/S2"
