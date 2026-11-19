@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-19
-status: draft
+status: approved
 level: process
 depends_on: [land-every-lane-through-one-queue, prove-landings-in-measured-batches, steward-the-loop-host-by-a-written-policy]
 blast_radius: coupled
