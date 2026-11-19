@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `Lagrange.Http.request/3` takes `log: %{tenant_id:, operation:, connection_id:, message_ref:, secrets:, keys:}` and then leaves one redacted exchange entry per call (`platform/FR-284`); members read them with `Lagrange.Integrations.exchanges_for_message/3` and `exchanges_for_connection/3`, and entries are pruned after `exchange_log_retention_days` (30). `Lagrange.Http.Redact.redact/2` masks named secrets in their plain, URL-encoded, Base64 and Basic forms and common sensitive keys and headers (`platform/FR-285`). A logged call's returned error and warning are masked the same way (`platform/FR-286`). A migration adds the `integration_exchanges` table.
+
 - The `secret_key` boot check: a production boot stops when `LAGRANGE_SECRET_KEY` is unset or not 32 bytes of Base64, or `LAGRANGE_SECRET_PREVIOUS_KEY` is set and invalid, naming the variable; dev and test warn (`platform/FR-280`). Both are kernel config keys. Webhook endpoint signing secrets are declared secrets: `register` and `rotate_secret` return the new secret once as the result's `:secret` metadata, no longer as the attribute, and a migration seals the secrets of endpoints stored before the upgrade (`webhooks/FR-007`).
 
 - Oban job meta carries the test owner as `lagrange_owner`, and the platform drain broadcasts and listens on `lagrange:drain`; both still read the old `axonn_owner` and `axonn:drain` until 2026-12-31 (`platform/FR-274`). The kernel's test repo defaults its database to `lagrange_kernel_test`.

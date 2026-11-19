@@ -25,7 +25,8 @@
 
 ## 3. Docs
 
-- [ ] 3.1 Extend `packages/lagrange_kernel/usage-rules/storage_and_http.md` with "Logging an outside call": the `log:` context, which secrets and keys to pass, reads, retention, what the product writes versus gets; add the `CHANGELOG.md` entry. Verify `mix precommit`'s `package_surface` step passes. {no-behavior: documentation} {tokens: 8000}
+- [x] 3.1 Extend `packages/lagrange_kernel/usage-rules/storage_and_http.md` with "Logging an outside call": the `log:` context, which secrets and keys to pass, reads, retention, what the product writes versus gets; add the `CHANGELOG.md` entry. Verify `mix precommit`'s `package_surface` step passes. {no-behavior: documentation} {tokens: 8000}
+  Verify: `mix gatehouse.surface` exits 0. It reports, without failing, the exports no other package names yet (`Lagrange.Http.Redact`, the `Lagrange.Integrations` readers) and one `Application` env read each in `integrations.ex`, `integrations/context.ex` and `integrations/exchange_log_entry.ex` through `Lagrange.Config`, as the kernel's other retention reads do.
 
 ## 4. Gates
 
