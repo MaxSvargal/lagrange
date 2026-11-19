@@ -50,4 +50,5 @@
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate encrypt-connection-credentials-at-rest --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
+- [x] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate encrypt-connection-credentials-at-rest --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
+  Verify: `mix precommit` green on tree bba182cfc067 (base main 016a3c9a7), `mix gatehouse.openspec.ids` (0 collisions), `mix openspec.check` and `openspec validate encrypt-connection-credentials-at-rest --strict` exit 0.
