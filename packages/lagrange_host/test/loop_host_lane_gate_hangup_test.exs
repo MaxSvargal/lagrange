@@ -488,6 +488,58 @@ exit "$code"
     end
   end
 
+  describe "deployment/FR-448/S1" do
+    @describetag scenario: "deployment/FR-448/S1"
+
+    @wall_line "lane-gate: seat 1 of demo ran over its wall time of 2 s; stopped"
+
+    test "a precommit over its wall time of 2 s is stopped within 4 s, exits 124 and its unit has the grace on top",
+         %{tmp_dir: dir} do
+      %{bundle: bundle, base: base} = lane_bundle(dir)
+      gate(dir, "echo 'gate started'; sleep 60\n")
+
+      {out, 0} =
+        drive(dir, bundle, "start a; seated a; gone a; ended a", [
+          {"LANE_GATE_MAX_S_PRECOMMIT", "2"},
+          {"LANE_GATE_POLL_S", "1"}
+        ])
+
+      assert tenths(out, "a") <= 40, out
+      assert out =~ "a exited 124", out
+      client = read(dir, "a.out")
+      assert client =~ @wall_line <> "\n", client
+
+      assert [unit] = units_started(dir)
+      assert unit =~ ~r/ RuntimeMaxSec=302$/, unit
+      assert stops(dir) != [], Enum.join(log_lines(dir), "\n")
+      refute File.exists?(lock(dir, 1))
+      assert git(~w(rev-parse HEAD), cd: seat(dir, 1)) == base
+
+      last = File.read!(Path.join(logs(dir), "lane-gate-demo-1.last.log"))
+      assert last |> String.trim_trailing() |> String.ends_with?(@wall_line), last
+    end
+
+    test "a prepush takes the heavy wall time, and a wall time of 0 sets no limit", %{
+      tmp_dir: dir
+    } do
+      %{bundle: bundle} = lane_bundle(dir)
+      gate(dir, "true\n")
+
+      times = [
+        {"LANE_GATE_MAX_S_PRECOMMIT", "1"},
+        {"LANE_GATE_MAX_S_HEAVY", "50"},
+        {"LANE_GATE_GRACE_S", "10"}
+      ]
+
+      {_, 0} = entry(dir, bundle, times, ["prepush"])
+      {_, 0} = entry(dir, bundle, [{"LANE_GATE_MAX_S_PRECOMMIT", "0"}])
+
+      assert [heavy, precommit] = units_started(dir)
+      assert heavy =~ ~r/ RuntimeMaxSec=60$/, heavy
+      assert precommit =~ ~r/ RuntimeMaxSec=$/, precommit
+    end
+  end
+
   defp units_started(dir), do: Enum.filter(log_lines(dir), &(&1 =~ ~r/^systemd-run unit=/))
 
   defp stops(dir),

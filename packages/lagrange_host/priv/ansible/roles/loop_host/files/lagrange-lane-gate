@@ -24,6 +24,12 @@
 #   "lane-gate: seat N of REPO stopped, its client is gone" to the run log and exits 129 (deployment/FR-446).
 #   The last run's log stays as lane-gate-REPO-N.last.log.
 #
+#   A run still going at its wall time, LANE_GATE_MAX_S_PRECOMMIT for a precommit and LANE_GATE_MAX_S_HEAVY for a
+#   prepush or a step (0 or unset: none), is stopped with "lane-gate: seat N of REPO ran over its wall time of S s;
+#   stopped" and exit 124; its unit carries RuntimeMaxSec of the wall time plus LANE_GATE_GRACE_S (300)
+#   (deployment/FR-448). A claim frees a seat whose live holder is stale, with no client past the orphan time, no
+#   recorded session and parent pid 1, or past its wall time plus the grace, by SIGTERM to the holder.
+#
 #   A bundle whose tree and gate equal a running seat's joins that run, with or without a free seat
 #   (deployment/FR-447): it prints the seat line with ", attached", copies the run's log from its start and exits as the
 #   run exits; it ends alone, leaving the run, when its own client goes. The run counts it as a client.
@@ -241,12 +247,20 @@ run_has_client() {
 # Polls the clients every LANE_GATE_POLL_S. The `orphaned` mark records since when the run has had none; a client
 # seen, or one that attaches, clears it. Once the mark is LANE_GATE_ORPHAN_S old, the watchdog sends the entry USR2,
 # which ends the run (deployment/FR-446).
+#
+# With a wall time it also sends the entry ALRM at the deadline, which ends the run with 124 (deployment/FR-448).
 watch_client() {
-  local since
+  local since nap
   trap - EXIT HUP INT TERM
   set +e
   while :; do
-    sleep "$poll"
+    nap="$poll"
+    if [ "$wall" -gt 0 ]; then
+      nap=$((deadline - $(date +%s)))
+      [ "$nap" -gt 0 ] || { kill -ALRM $$ 2>/dev/null; exit 0; }
+      [ "$nap" -le "$poll" ] || nap="$poll"
+    fi
+    sleep "$nap"
     if run_has_client; then
       rm -f "$lock/orphaned"
     elif [ ! -s "$lock/orphaned" ]; then
@@ -300,12 +314,12 @@ release_claim() {
   claiming=""
 }
 
-seat="" lock="" clone="" restore="" unit="" child="" copier="" watchdog="" owned="" endline="" joined="" probed=""
+seat="" lock="" clone="" restore="" unit="" child="" copier="" watchdog="" owned="" endline="" joined="" probed="" wall=0 deadline=0
 incoming="$LANE_GATE_LOGS/lane-gate-$repo-incoming-$$.bundle"
 cleanup() {
   local code=$?
   trap - EXIT HUP INT TERM
-  trap '' USR2
+  trap '' USR2 ALRM
   set +e
   [ -z "$watchdog" ] || { kill "$watchdog" 2>/dev/null; wait "$watchdog" 2>/dev/null; }
   if [ -n "$child" ] && [ "$child" -gt 0 ] && kill -0 "$child" 2>/dev/null; then
@@ -338,6 +352,7 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'endline="lane-gate: seat $seat of $repo stopped, its client is gone"; exit 129' USR2
+trap 'endline="lane-gate: seat $seat of $repo ran over its wall time of $wall s; stopped"; exit 124' ALRM
 
 # The bundle is read and its tree probed in the first clone before any seat is taken, so a run of the same tree and
 # gate can be joined. The probe's ref is the entry's own and goes at once.
@@ -480,8 +495,16 @@ esac
 
 # The unit writes the seat's run log, never the client's descriptor, and its exit to the lock; the copier sends the
 # log to the client and the watchdog watches it. In the background, so a hangup, a gone client or a stop reaches the
-# trap at once and stops the unit.
+# trap at once and stops the unit. systemd's own limit is the wall time plus the grace, so the entry stops the run
+# first and says why, and systemd still stops it when no entry is left (design D5).
+wall="$(max_of "$gate")"
+limit=()
+if [ "$wall" -gt 0 ]; then
+  deadline=$(($(date +%s) + wall))
+  limit=(--property=RuntimeMaxSec=$((wall + grace)))
+fi
 systemd-run --user --quiet --collect --expand-environment=no --pipe --wait --unit="$unit" --slice=lagrange-runs.slice \
+  ${limit[@]+"${limit[@]}"} \
   --working-directory="$clone" \
   --setenv=GATEHOUSE_LOCAL_ONLY=1 \
   --setenv=LANE_GATE_EXIT="$lock/exit" \
