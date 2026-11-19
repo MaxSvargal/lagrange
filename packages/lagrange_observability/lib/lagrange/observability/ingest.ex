@@ -14,8 +14,11 @@ defmodule Lagrange.Observability.Ingest do
   require Ash.Query
 
   alias Lagrange.Observability.Batch
+  alias Lagrange.Observability.Fold
   alias Lagrange.Observability.Otlp
+  alias Lagrange.Observability.Partitions
   alias Lagrange.Observability.Source
+  alias Lagrange.Observability.State
 
   @default_limit 1_048_576
   @max_seq 9_223_372_036_854_775_807
@@ -108,19 +111,7 @@ defmodule Lagrange.Observability.Ingest do
       received(source, now, 0, 0)
     else
       decoded = Otlp.decode(kind, body, source.id)
-
-      Batch
-      |> Ash.Changeset.for_create(
-        :receive,
-        %{
-          source_id: source.id,
-          seq: seq,
-          payload: %{"kind" => Atom.to_string(kind), "records" => decoded.records},
-          dropped_attributes: decoded.dropped
-        },
-        authorize?: false
-      )
-      |> Ash.create!()
+      keep(source, kind, seq, decoded, now)
 
       received(source, now, decoded.dropped, decoded.unnamed)
 
@@ -132,6 +123,56 @@ defmodule Lagrange.Observability.Ingest do
     end
 
     answer(conn, 200, %{})
+  end
+
+  defp keep(source, kind, seq, decoded, now) do
+    if Partitions.kept?(seq, now) do
+      Batch
+      |> Ash.Changeset.for_create(
+        :receive,
+        %{
+          source_id: source.id,
+          seq: seq,
+          payload: %{"kind" => Atom.to_string(kind), "records" => decoded.records},
+          dropped_attributes: decoded.dropped
+        },
+        authorize?: false
+      )
+      |> Ash.create()
+      |> case do
+        {:ok, _batch} -> put_states(source, decoded.records)
+        {:error, error} -> if replayed?(source, seq), do: :ok, else: raise(error)
+      end
+    else
+      Fold.fold_late(source, seq, decoded.records)
+    end
+  end
+
+  defp at(%{"time" => nanos}) when is_integer(nanos) and nanos > 0,
+    do: DateTime.from_unix!(nanos, :nanosecond)
+
+  defp at(_record), do: nil
+
+  defp put_states(source, records) do
+    for %{"kind" => "state", "subject" => subject, "value" => %{} = value} = record <- records,
+        [kind, key] <- [String.split(subject, "/", parts: 2)],
+        kind != "" and key != "" do
+      State
+      |> Ash.Changeset.for_create(
+        :put,
+        %{
+          subject_kind: kind,
+          subject_key: key,
+          value: value,
+          source_id: source.id,
+          at: at(record)
+        },
+        authorize?: false
+      )
+      |> Ash.create()
+    end
+
+    :ok
   end
 
   defp replayed?(source, seq) do

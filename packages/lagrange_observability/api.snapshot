@@ -18,6 +18,8 @@ fun Lagrange.Observability.metrics/0
 fun Lagrange.Observability.objectives/0
 fun Lagrange.Observability.objectives/1
 fun Lagrange.Observability.prune_rollups/1
+fun Lagrange.Observability.series/3
+fun Lagrange.Observability.series/4
 fun Lagrange.Observability.source_status/1
 fun Lagrange.Observability.source_status/2
 fun Lagrange.Observability.span/3

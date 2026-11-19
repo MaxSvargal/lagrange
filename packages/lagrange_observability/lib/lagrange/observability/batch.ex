@@ -2,7 +2,8 @@ defmodule Lagrange.Observability.Batch do
   @moduledoc """
   One batch a source sent (`observability/FR-015`, `FR-023`): its records,
   each a metric, an event or a state with the shared dimensions, kept once
-  per source and sequence number, with the count of attributes dropped.
+  per source and sequence number, with the count of attributes dropped,
+  in the day partition of its `seq` until folded and expired (`FR-017`).
   """
   @moduledoc tier: :internal
   use Ash.Resource,
@@ -54,6 +55,8 @@ defmodule Lagrange.Observability.Batch do
       public?(true)
       default(0)
     end
+
+    attribute(:folded_at, :utc_datetime_usec, public?: true)
   end
 
   relationships do
@@ -72,14 +75,12 @@ defmodule Lagrange.Observability.Batch do
 
     create :receive do
       description(
-        "Keeps a source's batch once per sequence number; a repeat returns the batch kept."
+        "Keeps a source's batch once per sequence number; a repeat is refused by the identity."
       )
 
       accept([:seq, :payload, :source_id, :dropped_attributes])
-      upsert?(true)
-      upsert_identity(:once_per_sequence)
-      upsert_fields([:seq])
       change(set_attribute(:received_at, &DateTime.utc_now/0))
+      change(Lagrange.Observability.Live.PublishBatch)
     end
   end
 

@@ -6,7 +6,12 @@ defmodule Lagrange.Observability.Kernel do
   def queues, do: [observability: 1]
 
   @impl Lagrange.Extension
-  def crontab, do: [{"* * * * *", Lagrange.Observability.Workers.SweepNotices}]
+  def crontab,
+    do: [
+      {"* * * * *", Lagrange.Observability.Workers.SweepNotices},
+      {"* * * * *", Lagrange.Observability.Workers.Fold},
+      {"17 * * * *", Lagrange.Observability.Workers.Partitions}
+    ]
 
   @impl Lagrange.Extension
   def routes do
