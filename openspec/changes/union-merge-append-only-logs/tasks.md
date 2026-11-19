@@ -14,4 +14,5 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit` and `openspec validate union-merge-append-only-logs --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [x] 3.1 Run `mix precommit` and `openspec validate union-merge-append-only-logs --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+  Verified: `mix precommit` green on base main at `beff6402e`, tree `4e3a9e1227fc` (the tree of 1.1 and 2.1); `openspec validate union-merge-append-only-logs --strict` reports the change valid.
