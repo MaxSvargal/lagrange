@@ -55,6 +55,7 @@ defmodule Lagrange.Hosting.BootRecovery do
   require Ash.Query
   require Logger
 
+  alias Lagrange.Hosting.Beam.Eviction
   alias Lagrange.Hosting.Environment
   alias Lagrange.Hosting.Routing.EdgePush
   alias Lagrange.Hosting.Interface
@@ -113,8 +114,9 @@ defmodule Lagrange.Hosting.BootRecovery do
 
   # ⚠️ An `:always_running` environment owes a running sandbox whatever its row
   # reads. Nothing else starts one recorded `stopped`: `Reconcile` leaves a
-  # stop alone, the relaunch takes only `failed` rows, and the request path
-  # wakes a stopped row only for an `:on_demand` environment.
+  # stop alone and the relaunch takes only `failed` rows. One stopped by
+  # pressure eviction stays stopped until its next request wakes it
+  # (`sandbox/FR-329`).
   defp kept_up_but_stopped do
     stopped =
       SandboxRecord
@@ -130,7 +132,10 @@ defmodule Lagrange.Hosting.BootRecovery do
       |> Ash.read!(authorize?: false)
       |> MapSet.new(& &1.id)
 
-    Enum.filter(stopped, &MapSet.member?(kept_up, &1.environment_ref))
+    owed = Enum.filter(stopped, &MapSet.member?(kept_up, &1.environment_ref))
+    evicted = owed |> Enum.map(& &1.id) |> Eviction.evicted()
+
+    Enum.reject(owed, &MapSet.member?(evicted, &1.id))
   end
 
   defp probe(records, opts) do

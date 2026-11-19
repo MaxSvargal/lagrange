@@ -17,6 +17,10 @@ defmodule Ops.Gates do
   # Reads the tree and waits for nothing: the prepush's first step, which `compile` waits for (`gates/FR-026`).
   @first_step "worktree_check"
   @build_writers ["packages compile alone", "boundary.packages", "gettext", "ash_codegen"]
+  # The writers that report each package to `Gatehouse.Tests.BuildRegistry`,
+  # the keys of `Runs.build_writers/1`, so the suites step does not wait for
+  # their whole step (`testing/FR-1124`).
+  @per_package_writers ["boundary.packages"]
   @off_the_chain ["gettext", "ash_codegen"]
   # The class of every static step (`testing/FR-1116`): `:alone` runs right
   # after `compile`, before any other static step; `:reads` then runs beside
@@ -35,7 +39,7 @@ defmodule Ops.Gates do
     "deps.unlock" => :reads,
     "source_rules" => :reads,
     "text" => :reads,
-    "proposal checks" => :reads,
+    "proposal_checks" => :reads,
     "readonly" => :reads,
     "shebang_mode" => :reads,
     "prompt_names" => :reads,
@@ -137,7 +141,11 @@ defmodule Ops.Gates do
   @impl true
   def wrap(:prepush, run) do
     System.put_env("LAGRANGE_PREPUSH", "1")
-    guarded(run)
+
+    # testing/FR-1124: open before any writer or the suites step starts.
+    Gatehouse.Tests.BuildRegistry.with_open(@root, Runs.build_writers(@root), fn ->
+      guarded(run)
+    end)
   end
 
   def wrap(_gate, run), do: guarded(run)
@@ -507,7 +515,7 @@ defmodule Ops.Gates do
     review = list(:openspec_check) |> Enum.find(&(&1.name == "forward review"))
 
     %Step{
-      name: "proposal checks",
+      name: "proposal_checks",
       checks:
         "the citations and forward review of a changed proposal or design (`verification/FR-1305`)",
       paths: ["openspec/changes/*/proposal.md", "openspec/changes/*/design.md"],
@@ -949,7 +957,11 @@ defmodule Ops.Gates do
     if step.name in @slotted, do: %{step | slot: "step"}, else: step
   end
 
-  defp stage_needs(%{suites: true}, _checked), do: [@compile_step | @build_writers]
+  # testing/FR-1124 (design D10c): a writer that reports per package leaves
+  # the suites step's needs; its lanes wait for the packages they read.
+  defp stage_needs(%{suites: true}, _checked),
+    do: [@compile_step | @build_writers -- @per_package_writers]
+
   defp stage_needs(_step, checked), do: checked
 
   defp fail_late_deprecations(%{name: "deprecations"} = step),

@@ -7,10 +7,10 @@ defmodule Gatehouse.Tests.LaneTotalsTest do
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
-  setup do
-    Mix.shell(Mix.Shell.Process)
-    on_exit(fn -> Mix.shell(Mix.Shell.IO) end)
-  end
+  # The printed lines reach this process through `Mix.Shell.Process`, which
+  # `test_helper.exs` sets for the whole suite. `Mix.shell/1` is one setting
+  # per VM: an async test that sets it on exit takes the shell from every test
+  # that runs after it.
 
   defp module(dir, file, async?, tests) do
     path = Path.join(dir, file)

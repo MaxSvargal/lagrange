@@ -1927,3 +1927,232 @@ reads `deps/` under the tree's root reads the lane's.
 - **GIVEN** a lane with a `deps/` directory its git ignores
 - **WHEN** the lane is handed back with a check that reads a file under `deps/` relative to the merged tree's root
 - **THEN** the file is read and the hand-back passes
+
+### Requirement: `testing/FR-1055` - a gate run lists the repository once
+
+Within one gate run, the steps that run in the gate's VM SHALL share one
+listing of the repository's files and one diff against the base, each
+read by a single `git` process. A step that scans a directory SHALL
+filter the shared listing by the directory's prefix and SHALL report the
+findings it reported when it listed the directory itself.
+
+#### Scenario: one listing for every scanner {#testing/FR-1055/S1}
+- **GIVEN** a fixture repository with three packages, a tracked file, an untracked file and an ignored file in each, and a `git` on the PATH that counts its calls
+- **WHEN** `source_rules`, `registries`, `dead_paths` and `package_surface` run in one gate run
+- **THEN** `git ls-files` runs once and `git diff` runs at most once per argument list, and each step reports the findings it reports on `main`
+
+#### Scenario: a nested repository is still its own {#testing/FR-1055/S2}
+- **GIVEN** the fixture of S1 with a nested git repository under one package
+- **WHEN** the steps of S1 run
+- **THEN** the nested repository's files are listed as they are on `main`
+
+### Requirement: `testing/FR-1056` - the text step skips a file with no Cyrillic byte
+
+The `text` step SHALL split into lines and match only the files that
+hold a UTF-8 lead byte of a Cyrillic block it checks, and SHALL report
+the findings it reports on `main` for every file.
+
+#### Scenario: same findings, fewer reads {#testing/FR-1056/S1}
+- **GIVEN** a fixture tree with an ASCII file, a file with Cyrillic on line 3, a file with a non-Cyrillic multibyte character, and a binary file
+- **WHEN** the `text` step runs
+- **THEN** it reports the Cyrillic file at line 3 and nothing else, as on `main`, and the line matcher runs on that file only
+
+### Requirement: `testing/FR-1354` - a session stops its own heavy run by its id
+
+`mix gatehouse.heavy cancel ID [--note TEXT]` SHALL stop a running run as well as end a queued one (`deployment/FR-393`): the run's command and every process it started SHALL get TERM and, 10 seconds on, KILL, and the cancel SHALL return once the run ended. The run SHALL end with exit 130, and its log and the ending line of `wait` SHALL name the cancelling process's pid, command line and working directory, and the note. Its seat SHALL go to the next queued run. A run that is `ended`, `lost` or `superseded`, and an unknown id, SHALL be refused with exit 2 and left as they are.
+
+#### Scenario: a running run is cancelled by its id {#testing/FR-1354/S1}
+- **GIVEN** one seat, run A running a command that started a child process, and run B queued
+- **WHEN** `mix gatehouse.heavy cancel A --note "wrong sha"` runs from directory D
+- **THEN** it exits 0 after A ended, `wait A` exits 130 and its ending names the cancel's pid, `cancel`, D and `wrong sha`, A's command and its child are gone, and B starts
+
+#### Scenario: an ended run is left as it is {#testing/FR-1354/S2}
+- **GIVEN** run A that ended with exit 3
+- **WHEN** `mix gatehouse.heavy cancel A` runs
+- **THEN** it exits 2 naming `ended`, and A's ticket is unchanged
+
+### Requirement: `testing/FR-1355` - a signalled heavy run ends red and names who sent the signal
+
+A queued run's command SHALL run under a guard process whose arguments hold the command's words, so that a signal sent to the processes whose command line matches the command reaches the guard too. When the guard gets TERM, INT, HUP or QUIT, it SHALL record the signal and the sender's pid, and the sender's command line and working directory when the system still shows that process, and SHALL pass the signal to the command and every process it started. Such a run SHALL end with exit 128 plus the signal's number even when its command exits 0, and its log and the ending line of `wait` SHALL name the signal and the sender. A command that prints the BEAM's `SIGTERM received - shutting down` and exits 0 SHALL end with exit 143 and name `SIGTERM` from an unknown sender. A stop the queue makes itself (a timeout, a cancel, a hang) SHALL be named as that stop, not as a signal.
+
+#### Scenario: a kill by pattern names its sender {#testing/FR-1355/S1}
+- **GIVEN** run A holding the seat
+- **WHEN** a process whose working directory is D sends TERM to every process whose command line holds A's command, as `pkill -f` does, and stays alive
+- **THEN** `wait A` exits 143, and its ending line and A's log name `SIGTERM`, the sender's pid, its command line and D
+
+#### Scenario: a command that exits 0 on the signal is red {#testing/FR-1355/S2}
+- **GIVEN** run A whose command exits 0 on TERM
+- **WHEN** a process sends TERM to A's guard alone
+- **THEN** A's command gets the signal, and `wait A` exits 143 naming the sender's pid
+
+#### Scenario: a BEAM that shut down on TERM is red {#testing/FR-1355/S3}
+- **GIVEN** run A whose command prints `SIGTERM received - shutting down` and exits 0, and no signal to A's guard
+- **WHEN** A ends
+- **THEN** `wait A` exits 143 and its ending names `SIGTERM` from an unknown sender
+
+### Requirement: `testing/FR-1356` - the queue ends a heavy run that hangs
+
+A running run whose command, with every process it started, has printed nothing and used under 1% of one core for the last `hang_minutes` minutes SHALL be stopped as a cancel stops one (`testing/FR-1354`). `hang_minutes` is read from `heavy_run: [hang_minutes: N]` in `.gatehouse.exs` of the run's root when it is enqueued, 30 when absent, and 0 turns the check off. The run SHALL end with exit 124 and `hung` in its ticket, its log and the ending line of `wait` SHALL say that it printed nothing and used no CPU for N minutes, and a `heavy_end` event with `end: hung` SHALL be appended to its root's event file. Its seat SHALL go to the next queued run. A run that prints, uses CPU or starts or ends a process within each span of N minutes SHALL NOT be stopped.
+
+#### Scenario: a silent idle run is ended {#testing/FR-1356/S1}
+- **GIVEN** `hang_minutes: 0.05`, run A whose command prints one line and then blocks on a read, and run B queued
+- **WHEN** A prints nothing and uses no CPU for 3 seconds
+- **THEN** A ends with exit 124, `wait A` says it hung, A's command is gone, a `heavy_end` event with `end: hung` is in the root's event file, and B starts
+
+#### Scenario: a busy or talking run is left alone {#testing/FR-1356/S2}
+- **GIVEN** `hang_minutes: 0.05` and three seats, run A whose command uses CPU and prints nothing, run B whose command prints a line every 0.2 seconds, then an idle run C
+- **WHEN** C ends as hung
+- **THEN** A and B are still running
+
+#### Scenario: the check turned off {#testing/FR-1356/S3}
+- **GIVEN** two seats, an idle run A enqueued under `hang_minutes: 0`, then an idle run C enqueued under `hang_minutes: 0.05`
+- **WHEN** C ends as hung
+- **THEN** A is still running
+
+### Requirement: `testing/FR-1357` - a reach replay leaves no fault behind
+
+`mix gatehouse.reach.replay` (`testing/FR-1298`) SHALL refuse to start, exit non-zero and name the paths when git reports a changed or untracked file in its tree. It SHALL write back each file it put a fault in however its process ends, a raise, a signal or `SIGKILL` included, unless that file no longer holds the fault.
+
+#### Scenario: a dirty tree is refused {#testing/FR-1357/S1}
+- **GIVEN** the fixture of `testing/FR-1298/S1` with an uncommitted change to `<fx>/lib/fx/a.ex`
+- **WHEN** `mix gatehouse.reach.replay --count 1 --seed 1` runs
+- **THEN** it exits non-zero naming `<fx>/lib/fx/a.ex`, runs no test, and the file holds the uncommitted change
+
+#### Scenario: a killed replay restores its fault {#testing/FR-1357/S2}
+- **GIVEN** a replay in its own process whose fault is on disk while its test run waits
+- **WHEN** that process is killed with `SIGKILL`
+- **THEN** the faulted file holds its committed content again and `git status` reports no change
+
+### Requirement: `testing/FR-1294` - a gatehouse test that races the gate waits on its state, not on a window
+
+A gatehouse test that asserts on work done by another process SHALL wait on
+the state it proves (a message, an event, a count) and SHALL bound the wait by
+a ceiling that only ends a hung run. A fixed window shorter than the work can
+take under the host's load SHALL NOT decide the test. A check that something
+did not happen SHALL be a quiescence check after the positive state.
+
+#### Scenario: the gate hands the next step on under load {#testing/FR-1294/S1}
+- **GIVEN** `packages/gatehouse/test/gatehouse/gates_beside_test.exs` S1 and busy-loop processes at three times the core count
+- **WHEN** the test runs 20 times with its seed
+- **THEN** it passes every run, and `package_repeat` still starts only after `affected` ends
+
+#### Scenario: the red is published before the later step ends {#testing/FR-1294/S2}
+- **GIVEN** `first_red_test.exs` `testing/FR-1238/S1` and an event write delayed by 3 seconds
+- **WHEN** the test runs
+- **THEN** it passes, and the event is read while the later step still runs
+
+#### Scenario: freed cores start the queued lanes {#testing/FR-1294/S3}
+- **GIVEN** `live_admission_test.exs` `testing/FR-1242/S1` and the pool's recheck delayed by 1 second
+- **WHEN** the test runs
+- **THEN** it passes, and exactly five lanes start and a sixth does not
+
+### Requirement: `testing/FR-1380` - a tag-filtered lane is cut by its tagged files and never red for running none
+
+A base lane whose args filter with `--only TAG` SHALL take into a step's
+items only the selected files that can hold a test tagged TAG, read from
+the source without running: a file that names TAG, or whose closure holds a
+file other than a test helper that sets a tag and names TAG. It SHALL NOT
+leave out a file whose tests carry TAG through a case template. A lane left
+with no file SHALL be dropped. An item that names test files, filters with
+`--only`, and whose `mix test` selected no test of them SHALL pass with zero
+tests; an item with a failed test SHALL fail.
+
+#### Scenario: the cut takes the tagged files {#testing/FR-1380/S1}
+- **GIVEN** a `--only storage` lane and seven selected files, one with a test tagged `:storage`, one whose case template tags its module `storage: true`, and five with no tagged test, each predicted at 60 s on a cap of 4
+- **WHEN** the queue is built
+- **THEN** the lane's items hold exactly the two tagged files, and a selection of only the five untagged files makes no item of that lane
+
+#### Scenario: an item whose filter selects no test {#testing/FR-1380/S2}
+- **GIVEN** two `--only storage` items, one of a file that names `storage:` in a map and holds no tagged test, the other of a file with a passing tagged test
+- **WHEN** the items run
+- **THEN** the run is green, and the same items with the tagged test failing are red
+
+### Requirement: `testing/FR-1286` - a gate defined as a mix alias records its pass or the check names the missing step
+
+For each gate that the trunk pre-push hook reads with `mix gatehouse.passed GATE`, `mix gatehouse.alias.check` SHALL resolve the gate's mix alias in the product's `mix.exs`. When the gate is an alias list whose last element is not `gatehouse.passed.record GATE`, or is a single string or function, the check SHALL fail naming the product, the alias, the gate and the line to add. A gate that Gatehouse runs itself is out of scope. `mix precommit` of a product SHALL run the check as a step, and the pre-push hook's refusal for a gate with no record SHALL name the same missing step.
+
+#### Scenario: a prepush alias without the record step fails {#testing/FR-1286/S1}
+- **GIVEN** a fixture product whose `prepush` alias is `["test", "format --check-formatted"]`
+- **WHEN** `mix gatehouse.alias.check` runs
+- **THEN** it exits 1 and its text names `prepush` and `gatehouse.passed.record prepush`
+
+#### Scenario: an alias that ends with the record passes {#testing/FR-1286/S2}
+- **GIVEN** the same alias ending with `"gatehouse.passed.record prepush"`
+- **WHEN** the check runs
+- **THEN** it exits 0
+
+#### Scenario: a record in the middle fails {#testing/FR-1286/S3}
+- **GIVEN** an alias with `gatehouse.passed.record prepush` followed by another step
+- **WHEN** the check runs
+- **THEN** it exits 1, because a step after the record can still fail a tree the record called green
+
+#### Scenario: the hook names the cause {#testing/FR-1286/S4}
+- **GIVEN** a push to `main` whose head has no recorded `prepush` pass in a product with an alias gate
+- **WHEN** the pre-push hook runs
+- **THEN** its refusal names the alias gate and the `gatehouse.passed.record` step, not only the missing file
+
+### Requirement: `testing/FR-1374` - `--since-base` selects by the diff from the base's fork
+
+`mix gatehouse.affected --since-base` SHALL take the base from
+`Gatehouse.Base.ref/1` and the fork from `Gatehouse.Base.fork/2`. When there
+is a fork, it SHALL select every test file whose closure holds a file
+changed between the fork and the working tree, untracked files not ignored
+included, with the fork as the base the closure compares a changed file
+with, and SHALL print one line `base: <base> (fork <sha>)`, the sha in full,
+before the line that counts the selected files. A commit the base gained
+after the fork SHALL NOT change the selection. `--dry-run`, `--explain`,
+`--part` and `--gate` SHALL act on this selection as they act on the
+selection of `--since`.
+
+#### Scenario: the fork, not the tip, starts the diff {#testing/FR-1374/S1}
+- **GIVEN** a git checkout on a branch cut from `main`, a branch commit that changes a file only test A reaches, and a later `main` commit that changes a file only test B reaches
+- **WHEN** `mix gatehouse.affected --since-base --dry-run` runs with base `main`
+- **THEN** it prints `base: main (fork <sha>)` with the sha of the branch's fork from `main`, selects A, and does not select B
+
+#### Scenario: a base that moves on keeps the selection {#testing/FR-1374/S2}
+- **GIVEN** the checkout of S1 and the selection `--since-base --dry-run` printed
+- **WHEN** `main` gains another commit that changes a file every test reaches and the task runs again
+- **THEN** the fork line names the same sha and the selection is the same
+
+#### Scenario: the explanation names the branch's change {#testing/FR-1374/S3}
+- **WHEN** `mix gatehouse.affected --since-base --explain --dry-run` runs on the checkout of S1
+- **THEN** the line of A names the file the branch commit changed, and no line names the file only `main` changed
+
+#### Scenario: function reach compares with the fork {#testing/FR-1374/S4}
+- **GIVEN** the closure in `node` mode, a file whose function `f` the branch changed and whose function `g` only a later `main` commit changed, a test reaching `f` and another reaching only `g`
+- **WHEN** `mix gatehouse.affected --since-base --explain --dry-run` runs with base `main`
+- **THEN** the first test is selected with the cause naming `f`, and the second is not selected
+
+#### Scenario: the base comes from the base resolution {#testing/FR-1374/S5}
+- **GIVEN** `GATEHOUSE_BASE` set to a branch `develop` that the checkout's branch was cut from, and `.gatehouse.exs` naming `main`
+- **WHEN** `mix gatehouse.affected --since-base --dry-run` runs
+- **THEN** the fork line names `develop` and the fork of HEAD from `develop`
+
+### Requirement: `testing/FR-1375` - without a fork the affected run selects every test
+
+When `Gatehouse.Base.fork/2` returns no fork for the base, because the base
+ref does not exist in the checkout or HEAD shares no commit with it,
+`mix gatehouse.affected --since-base` SHALL print one line
+`base: <base>, no fork: <reason>` with the reason `Gatehouse.Base.fork/2`
+gives, SHALL select every test file with the cause `no fork`, and SHALL
+end as a run of that selection, not with an exception.
+
+#### Scenario: a missing base runs the whole suite {#testing/FR-1375/S1}
+- **GIVEN** a git checkout with no ref named `nowhere`
+- **WHEN** `mix gatehouse.affected --since-base --dry-run` runs with base `nowhere`
+- **THEN** it prints `base: nowhere, no fork: ` and the reason, and selects every test file
+
+#### Scenario: an unrelated history runs the whole suite {#testing/FR-1375/S2}
+- **GIVEN** a git checkout whose base branch is an orphan branch that shares no commit with HEAD
+- **WHEN** `mix gatehouse.affected --since-base --explain --dry-run` runs
+- **THEN** it prints the no-fork line, selects every test file, and each selection line names the cause `no fork`
+
+### Requirement: `testing/FR-1376` - `--since` and `--since-base` together are a usage error
+
+`mix gatehouse.affected` given both `--since REF` and `--since-base` SHALL
+stop before it builds a graph or selects a file, with an error that names
+both flags and says to pass one, and SHALL run no test.
+
+#### Scenario: both diff flags stop the task {#testing/FR-1376/S1}
+- **WHEN** `mix gatehouse.affected --since main --since-base` runs
+- **THEN** it raises a Mix error naming `--since` and `--since-base`, and no test runs

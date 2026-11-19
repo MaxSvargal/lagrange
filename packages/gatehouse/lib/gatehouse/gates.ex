@@ -62,6 +62,8 @@ defmodule Gatehouse.Gates do
   @spec run([Step.t()], keyword()) :: [Result.t()]
   def run(steps, opts \\ []) do
     {waits, tier} = tiered(steps)
+    # testing/FR-1124: a build writer this run leaves out keeps no lane waiting.
+    Gatehouse.Tests.BuildRegistry.only(Enum.map(steps, & &1.name))
 
     ctx = %{
       changed: Keyword.get(opts, :changed),
@@ -289,7 +291,9 @@ defmodule Gatehouse.Gates do
       end)
   end
 
+  # testing/FR-1124: a build writer that ends, run or not, marks what it still holds.
   defp finish(result, done, ctx) do
+    Gatehouse.Tests.BuildRegistry.ended(result.step.name, result.status)
     ctx.on_result.(result)
     Map.put(done, result.step.name, result)
   end
@@ -1727,14 +1731,22 @@ defmodule Gatehouse.Gates do
         status =
           if opts[:result_line],
             do: rerun_result_line(task, args, env),
-            else:
-              Mix.shell().cmd(Enum.join(["mix", task | args], " "),
-                env: env,
-                stderr_to_stdout: false
-              )
+            else: rerun_in(["mix", task | args], env)
 
         if status != 0, do: exit({:shutdown, status})
     end
+  end
+
+  # `command` runs as its argv, never through a shell, so an argument with a
+  # space stays one: the overload rerun's `mix gatehouse.step NAME --all` of a
+  # step whose name holds a space, as `proposal_checks` once did
+  # (`testing/FR-1349`).
+  @doc false
+  @spec rerun_in([String.t()], [{String.t(), String.t()}]) :: non_neg_integer()
+  def rerun_in([executable | args], env) do
+    path = System.find_executable(executable) || executable
+    {_out, status} = System.cmd(path, args, env: env, into: IO.stream(:stdio, :line))
+    status
   end
 
   defp rerun_result_line(task, args, env) do

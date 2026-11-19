@@ -1,0 +1,42 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-556/S1
+    test: test/lagrange/loop/finish_queued_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-556/S2
+    test: test/lagrange/loop/finish_queued_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-556/S3
+    test: test/lagrange/loop/finish_queued_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-557/S1
+    test: test/lagrange/loop/landing_repair_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-557/S2
+    test: test/lagrange/loop/landing_repair_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-557/S3
+    test: test/lagrange/loop/landing_repair_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-558/S1
+    test: test/lagrange/loop/stacked_start_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-558/S2
+    test: test/lagrange/loop/stacked_start_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-558/S3
+    test: test/lagrange/loop/stacked_start_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-559/S1
+    test: test/lagrange/loop/stacked_start_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-560/S1
+    test: test/lagrange/loop/loop_metrics_test.exs
+    app: lagrange_loop

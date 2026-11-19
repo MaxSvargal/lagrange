@@ -644,14 +644,43 @@ scan name made under another module hash, and drop rows whose file is gone.
 
 ### Requirement: `verification/FR-903` — gate and rule code walks no tree from the root
 
-A source rule SHALL fail on a `Path.wildcard` in gate or rule code (the
-`gatehouse*` packages and `ops/lib`) whose pattern starts with `**`, called
-or piped, unless the `no_root_walk` seam lists the file with its reason;
-`Gatehouse.SourceRules.listed/2` and `files/2` are the sanctioned walks.
+A source rule SHALL fail on each disk walk in gate or rule code (the
+`gatehouse*` packages and `ops/lib`): a `Path.wildcard` or
+`Gatehouse.RawFile.wildcard`, called or piped, whose pattern holds `**`
+anywhere or holds no string literal; a `:filelib.wildcard` or
+`:filelib.fold_files`; and a function that lists a directory with `File.ls`,
+`File.ls!` or `:file.list_dir` and calls itself. A walk SHALL pass when the
+`no_root_walk` seam lists its file with a reason, or when the `root_walks`
+baseline under `ops/baselines/` holds its file with a count at least the
+file's walks. Each finding SHALL name the file, the line, and the fix: match
+the glob against `Gatehouse.SourceRules.listed/3`, or list the file in the
+seam with its reason. A baseline row above its file's count, a row whose
+file holds no walk, and a row the base's copy of the baseline lacks while
+the base holds that copy SHALL each fail, naming the row.
 
 #### Scenario: a root-wide wildcard is named {#verification/FR-903/S1}
 - **WHEN** rule code calls `Path.wildcard(Path.join(root, "**/*.ex"))`
 - **THEN** the rule names that file and line
+
+#### Scenario: a deep or data-driven wildcard is named with its fix {#verification/FR-903/S2}
+- **GIVEN** rule code that calls `Path.wildcard(Path.join(root, "_build/*/lib/*/priv/**/*"))` on one line and `root |> Path.join(ref) |> Path.wildcard()` on another
+- **WHEN** the rule runs
+- **THEN** it names both lines, and each message names `Gatehouse.SourceRules.listed/3` and the `no_root_walk` seam
+
+#### Scenario: a bounded literal and a flat listing pass {#verification/FR-903/S3}
+- **GIVEN** rule code that calls `Path.wildcard(Path.join(root, "packages/*/mix.exs"))` and, in a function that does not call itself, `File.ls!(dir)`
+- **WHEN** the rule runs
+- **THEN** it names neither
+
+#### Scenario: a recursive listing is named {#verification/FR-903/S4}
+- **GIVEN** rule code holding `defp walk(dir)` that calls `File.ls!(dir)` and `walk/1` on each entry, and a call to `:filelib.fold_files/5`
+- **WHEN** the rule runs
+- **THEN** it names the line of `defp walk` and the line of the `:filelib` call
+
+#### Scenario: the baseline holds today's walks and only shrinks {#verification/FR-903/S5}
+- **GIVEN** a file with two walks, a base whose baseline holds that file at `2`, and the lane's baseline in four variants: the row at `2`, at `1`, at `3`, and at `2` with a second row for a file the base's baseline lacks
+- **WHEN** the rule runs over each variant
+- **THEN** the first passes, the second names the file's walk lines, the third names the row as above its count, and the fourth names the new row
 
 ### Requirement: `verification/FR-904` — a runaway rule or step fails by name
 
@@ -775,15 +804,16 @@ folder or contract.
 
 `mix gatehouse.openspec.roadmap` SHALL print, from the metadata of every
 change on the tree read through the product's dialect: waves, where wave 0
-holds open changes whose dependencies are all archived and wave n holds
-open changes whose latest open dependency is in wave n-1; each change's
-state (draft to plan; planned draft waiting for approval; approved and
-startable; approved and waiting, naming each open dependency; archived);
-its radius, `stream:`, `exclusive:`, `milestone:` and `origin:`. For each
-milestone in `openspec: [milestones:]` (a name and what a person sees when
-it is reached), it SHALL print the open changes it waits on: those marked
-with it and every open change they depend on. `--json` SHALL print the
-same as JSON, and `--markdown` as a table. The task SHALL write no file.
+holds open changes whose dependencies are all met (`verification/FR-1293`)
+and wave n holds open changes whose latest unmet dependency is in wave
+n-1; each change's state (draft to plan; planned draft waiting for
+approval; approved and startable; approved and waiting, naming each unmet
+dependency; archived); its radius, `stream:`, `exclusive:`, `milestone:`
+and `origin:`. For each milestone in `openspec: [milestones:]` (a name and
+what a person sees when it is reached), it SHALL print the open changes it
+waits on: those marked with it and every open change they depend on.
+`--json` SHALL print the same as JSON, and `--markdown` as a table. The
+task SHALL write no file.
 
 #### Scenario: three changes in order {#verification/FR-1011/S1}
 - **GIVEN** archived A, approved B depending on A, and draft C depending on B
@@ -804,6 +834,11 @@ same as JSON, and `--markdown` as a table. The task SHALL write no file.
 - **GIVEN** a draft with `skip_specs: true`, `origin: agent`, a proposal and tasks
 - **WHEN** the task runs
 - **THEN** the draft is planned and waiting for approval, marked as maintenance
+
+#### Scenario: a met dependency that is not archived {#verification/FR-1011/S5}
+- **GIVEN** approved A with every task ticked and not archived, approved B with an open task depending on A, and draft C depending on B
+- **WHEN** the task runs
+- **THEN** A and B are in wave 0, B is startable, and C is in wave 1 and a draft
 
 ### Requirement: `verification/FR-1002` — a diff that weakens tests is refused
 
@@ -1259,16 +1294,16 @@ saved, as `verification/FR-902` removes one under another module hash.
 A readiness check SHALL read each open numbered task of a change against
 a tree without compiling it or using the network, and SHALL report: a
 `mix` task named in the task's Verify text that the tree does not define
-(`error`); a task text that waits for a change still under
-`openspec/changes/`, or a `depends_on` change not archived (`error`); and
-a task without a `{tokens: N}` estimate (`warning`). A Mix task SHALL
-count as defined when the tree defines it, when it is a built-in or alias,
-or when a task of the same change outside a Verify text names it.
-`mix gatehouse.openspec.approve` SHALL print the findings of each change
-it approves or would approve and SHALL NOT refuse an approval for one. The
-loop SHALL start no model turn for a task with an `error` finding of the
-first two kinds, SHALL record a `skipped` event with the reason, and
-SHALL go on to the next task.
+(`error`); a task text that waits for a change to land that is open with
+an open task, or a `depends_on` dependency that is not met
+(`verification/FR-1293`) (`error`); and a task without a `{tokens: N}`
+estimate (`warning`). A Mix task SHALL count as defined when the tree
+defines it, when it is a built-in or alias, or when a task of the same
+change outside a Verify text names it. `mix gatehouse.openspec.approve`
+SHALL print the findings of each change it approves or would approve and
+SHALL NOT refuse an approval for one. The loop SHALL start no model turn
+for a task with an `error` finding of the first two kinds, SHALL record a
+`skipped` event with the reason, and SHALL go on to the next task.
 
 #### Scenario: a Mix task the tree does not define {#verification/FR-1178/S1}
 - **GIVEN** a task whose Verify names `mix gatehouse.flake --load 2` and a tree with no such task
@@ -1281,9 +1316,9 @@ SHALL go on to the next task.
 - **THEN** it reports no finding for any of them
 
 #### Scenario: a task that waits for an open change {#verification/FR-1178/S3}
-- **GIVEN** task 1.1 "After `x` lands, ...", `openspec/changes/x` present, and a change that depends on the open change `y`
+- **GIVEN** task 1.1 "After `x` lands, ...", `openspec/changes/x` present with an open task, and a change that depends on the open change `y`, which has an open task and none of whose requirement ids or modules the change names
 - **WHEN** the check reads the change
-- **THEN** it reports an `error` finding for 1.1 naming `x` and one for the dependency `y`; once `x` is archived the 1.1 finding is gone
+- **THEN** it reports an `error` finding for 1.1 naming `x` and one for the dependency `y`; once every task of `x` is ticked the 1.1 finding is gone
 
 #### Scenario: a missing estimate is a warning {#verification/FR-1178/S4}
 - **GIVEN** a task with no `{tokens: N}`
@@ -1636,3 +1671,236 @@ Two write locks on one resource SHALL NOT conflict.
 - **GIVEN** two open changes both listing `App.Stock.Movement` under `writes:` and neither modifying it
 - **WHEN** `locks --json` runs
 - **THEN** it prints two write locks and no conflict
+
+### Requirement: `verification/FR-1303` - a product names the implementation files of the rewrite check
+
+`source_rules: [integrity: [code: globs]]` in `.gatehouse.exs` SHALL name the
+files whose change makes a changed existing test no rewrite under
+`verification/FR-1002`. Without the key the rule SHALL stay a file under a
+`lib/` directory, the repository's `.githooks/`, or a `priv/` directory outside
+its `test*` and `fixtures` entries. The finding SHALL name the globs it read.
+
+#### Scenario: a tools file counts as code {#verification/FR-1303/S1}
+- **GIVEN** `code: ["lib/**", "priv/**", "tools/**"]` and a diff that changes `test/gates/x_test.exs` and `tools/gates/x.ex`
+- **WHEN** the check runs as an agent
+- **THEN** it reports no rewrite
+
+#### Scenario: the default and the finding text {#verification/FR-1303/S2}
+- **GIVEN** no `code:` key and the same diff
+- **WHEN** the check runs as an agent
+- **THEN** it reports the rewrite and the message names `lib/`, `priv/` and `.githooks/`
+
+### Requirement: `verification/FR-1309` - a change the diff does not touch and the host cannot grade is a warning, not a red
+
+`mix gatehouse.openspec.ash_verify CHANGE --base REF` SHALL, when the only
+reason it cannot grade is a missing capability (`verification/FR-1079`)
+and the diff from REF touches no file under the change's directory, no
+scenario's test file and no source file of a module the contract's
+resources name, print one line `warning: CHANGE cannot be graded here,
+missing: NAMES; the diff does not touch it` and exit 0. With such a diff,
+any other reason it cannot grade, or no `--base`, the task SHALL exit as
+`verification/FR-1078` says.
+
+#### Scenario: an untouched change that needs a browser {#verification/FR-1309/S1}
+- **GIVEN** a change whose contract requires `chrome`, a probe for `chrome` that answers `false`, and a diff from the base that touches only `lib/other.ex`
+- **WHEN** the task runs with `--base` that base
+- **THEN** it exits 0 and prints one warning line naming the change and `chrome`
+
+#### Scenario: a touched change still cannot be graded {#verification/FR-1309/S2}
+- **GIVEN** the same change and probe, and a diff that touches a file under the change's directory
+- **WHEN** the task runs with `--base`
+- **THEN** it exits 3 and lists `chrome` as missing
+
+#### Scenario: a touched resource source {#verification/FR-1309/S3}
+- **GIVEN** the same change and probe, and a diff that touches the source file of a module the contract's resources name
+- **WHEN** the task runs with `--base`
+- **THEN** it exits 3
+
+#### Scenario: an unknown capability is never a warning {#verification/FR-1309/S4}
+- **GIVEN** a change whose contract requires `quantum-annealer`, which no probe answers for, and a diff that touches only `lib/other.ex`
+- **WHEN** the task runs with `--base`
+- **THEN** it exits 3 and lists `quantum-annealer` under `unknown_capabilities`
+
+#### Scenario: no base keeps today's exit {#verification/FR-1309/S5}
+- **GIVEN** the change of S1
+- **WHEN** the task runs with no `--base`
+- **THEN** it exits 3
+
+### Requirement: `verification/FR-1293` - a dependency is met once what the dependent cites from it has landed
+
+A dependency D in the `depends_on` of a change C SHALL be met when D is archived, when every task of D is ticked on the tree, or when C cites at least one anchor of D and every anchor of D that C cites has landed. An anchor of D SHALL be a requirement id that D's delta adds or modifies, or a module that D's contract lists under `resources:`, and C SHALL cite it when C's proposal, design, tasks or delta names it. A cited requirement id SHALL have landed when at least one task of D names it and every task of D that names it is ticked on the tree; a cited module, when the tree defines it. The roadmap, the readiness check and the watch's start rule SHALL treat a met dependency as they treat an archived one. An archive step SHALL archive C only after each dependency is archived whose requirement C's delta modifies.
+
+#### Scenario: a dependency with every task ticked {#verification/FR-1293/S1}
+- **GIVEN** approved A with every task ticked and not archived, and approved B depending on A
+- **WHEN** the roadmap is built
+- **THEN** B is in wave 0 and startable, and the readiness check reports no dependency finding for B
+
+#### Scenario: a cited requirement whose tasks are ticked {#verification/FR-1293/S2}
+- **GIVEN** open A whose delta adds requirements R1 and R2, A's ticked task 1.1 naming R1 and open task 2.1 naming R2, approved B whose tasks name R1 only, and approved C whose design names R2, both depending on A
+- **WHEN** the roadmap is built
+- **THEN** B is startable, and C waits on A with the reason naming R2 and task 2.1
+
+#### Scenario: a cited module the tree defines {#verification/FR-1293/S3}
+- **GIVEN** open A with an open task whose contract lists `App.Ledger`, a tree that defines `App.Ledger`, and approved B depending on A whose tasks name `App.Ledger`
+- **WHEN** the roadmap is built
+- **THEN** B is startable
+
+#### Scenario: nothing cited waits for the whole dependency {#verification/FR-1293/S4}
+- **GIVEN** open A with one ticked and one open task, and approved B depending on A that names none of A's requirement ids or modules
+- **WHEN** the roadmap is built and the readiness check reads B
+- **THEN** B waits on A, and the check reports "depends on A, which has not landed"
+
+#### Scenario: archive order is kept {#verification/FR-1293/S5}
+- **GIVEN** A with every task ticked whose archive is refused, and B with every task ticked whose delta modifies a requirement A adds, both on the tree and neither archived
+- **WHEN** `mix gatehouse.openspec.archive_ready` runs
+- **THEN** neither A nor B is archived, and B's reason names A
+
+### Requirement: `verification/FR-1294` - each dependency edge is backed by what the change cites
+
+The status check SHALL warn for each `depends_on` edge from a change C to an open change D when C cites no anchor of D (`verification/FR-1293`) and C's `proposal.md` does not name D, naming C, D and the anchors D has. `mix gatehouse.openspec.status --fix` SHALL drop each such edge from C's `depends_on` and leave every other line of C's metadata as it was. An edge to an archived change and a backed edge SHALL NOT be dropped. `mix gatehouse.openspec.approve` SHALL print the unbacked edges of each change it approves and SHALL NOT refuse the approval for one.
+
+#### Scenario: an unbacked edge {#verification/FR-1294/S1}
+- **GIVEN** approved B depending on open A, where B names no requirement id or module of A and B's proposal does not name A
+- **WHEN** the status check runs, then `mix gatehouse.openspec.status --fix`
+- **THEN** the check warns naming B and A and exits 0, and after `--fix` B's `depends_on` no longer holds A and B's other metadata lines are unchanged
+
+#### Scenario: an edge the proposal names {#verification/FR-1294/S2}
+- **GIVEN** the tree of S1, with B's proposal saying that B comes after A
+- **WHEN** the status check runs with `--fix`
+- **THEN** it reports nothing for the edge and B's `depends_on` still holds A
+
+#### Scenario: an inferred edge stays {#verification/FR-1294/S3}
+- **GIVEN** open A whose contract lists `App.Ledger`, the tree not defining `App.Ledger`, and B whose tasks name `App.Ledger` and whose `depends_on` is empty
+- **WHEN** the status check runs with `--fix` twice
+- **THEN** after the first run B depends on A, and the second run changes nothing and reports nothing for the edge
+
+#### Scenario: approval prints the edge and approves {#verification/FR-1294/S4}
+- **GIVEN** a draft B that validates, with an unbacked edge to A
+- **WHEN** `mix gatehouse.openspec.approve` runs on B
+- **THEN** B is approved, and the output holds a line naming B, A and that B cites nothing of A
+
+### Requirement: `verification/FR-1295` - the dependency chains are measured and their ceilings only fall
+
+`mix gatehouse.openspec.roadmap --chains` SHALL print, from the tree: the open changes by status; the changes waiting on an unmet dependency and their share of the open changes; the count of changes at each depth, a change with no unmet dependency being at depth 1; the longest chain with its first and last change; the changes with every task ticked that are not archived; and the five changes with the most changes waiting on them transitively, each with its direct dependents and its ticked and total tasks. `--rule archived` SHALL print the same figures reading a dependency as met only when it is archived, `--json` SHALL print them as JSON, and neither SHALL write a file. `ops/baselines/blocked_share.ceiling` and `ops/baselines/longest_chain.ceiling` SHALL be scalar ceilings that `--chains --write` only lowers. The process check SHALL report a diff that takes a figure above its ceiling, naming the edges the diff adds, as a warning for a person and as an error under `GATEHOUSE_ACTOR=agent`.
+
+#### Scenario: the figures of a tree {#verification/FR-1295/S1}
+- **GIVEN** archived A; approved B with an open task depending on A; approved C depending on B; approved D with every task ticked; approved E depending on D
+- **WHEN** `mix gatehouse.openspec.roadmap --chains --json` runs
+- **THEN** it prints 4 open changes, all approved; 1 waiting (25%); depth 1: 3 and depth 2: 1; the longest chain of 2 from C to B; 1 change with every task ticked not archived (D); B first among the changes others wait on, with 1 direct dependent and 0 of 1 tasks ticked; and no file changed
+
+#### Scenario: today's rule reproduced {#verification/FR-1295/S2}
+- **GIVEN** the tree of S1
+- **WHEN** the task runs with `--chains --rule archived`
+- **THEN** it prints 2 waiting (50%), C and E, and the longest chain of 2
+
+#### Scenario: a raise in a diff {#verification/FR-1295/S3}
+- **GIVEN** `longest_chain.ceiling` at 2 on the base, and a diff that adds C to the `depends_on` of approved F so the longest chain is 3
+- **WHEN** the process check runs, once with `GATEHOUSE_ACTOR=agent` and once without
+- **THEN** both runs name F, C, the figure 3 and the ceiling 2; the agent's run fails and the person's run warns and exits 0
+
+#### Scenario: a ceiling only falls {#verification/FR-1295/S4}
+- **GIVEN** `longest_chain.ceiling` at 3
+- **WHEN** `--chains --write` runs on a tree whose longest chain is 2, and later on one whose longest chain is 4
+- **THEN** the ceiling reads 2 after the first run and still 2 after the second
+
+### Requirement: `verification/FR-1342` - a draft's contract is the agent's to write
+
+The `readonly` step and every plugin hook that refuses an agent's write
+to a read-only path SHALL pass a write to a change's `contract.yaml`
+when that change's `.openspec.yaml` reads `status: draft` in the working
+tree and the compared commit holds the change as a draft or not at all;
+the step compares with its base, a hook with `HEAD`. Every other write
+to a change's `contract.yaml`, an archived change's included, SHALL be
+judged as before.
+
+#### Scenario: a new draft writes its contract {#verification/FR-1342/S1}
+- **GIVEN** `readonly:` holding `openspec/changes/*/contract.yaml`, and an agent's diff that adds the change `x` at `status: draft` with its `contract.yaml`
+- **WHEN** the `readonly` step runs
+- **THEN** it finds nothing for `openspec/changes/x/contract.yaml`
+
+#### Scenario: an approved change's contract {#verification/FR-1342/S2}
+- **GIVEN** the same setting, a base that holds the change `x` at `status: approved`, and an agent's diff that changes its `contract.yaml`
+- **WHEN** the `readonly` step runs
+- **THEN** it blocks naming `openspec/changes/x/contract.yaml` and the glob
+
+#### Scenario: a status moved back to draft {#verification/FR-1342/S3}
+- **GIVEN** the base of S2, and an agent's diff that sets `x` to `status: draft` and changes its `contract.yaml`
+- **WHEN** the `readonly` step runs
+- **THEN** it blocks naming `openspec/changes/x/contract.yaml`
+
+#### Scenario: a shell write to a draft's contract {#verification/FR-1342/S4}
+- **GIVEN** the same setting and a checkout whose `HEAD` holds the change `x` at `status: draft` and the change `y` at `status: approved`
+- **WHEN** an agent's Bash call writes `openspec/changes/<x>/contract.yaml` and another writes `openspec/changes/<y>/contract.yaml` by a redirection
+- **THEN** the plugin's Bash guard passes the first and refuses the second
+
+#### Scenario: an archived change's contract {#verification/FR-1342/S5}
+- **GIVEN** `readonly:` holding `openspec/changes/**/contract.yaml`, and an agent's diff that changes `openspec/changes/archive/<x>/contract.yaml` whose `.openspec.yaml` reads `status: draft`
+- **WHEN** the `readonly` step runs
+- **THEN** it blocks naming `openspec/changes/archive/<x>/contract.yaml`
+
+### Requirement: `verification/FR-1277` - a person raises a ceiling through a path the gates recognize
+
+`mix gatehouse.ceiling.raise NAME VALUE --reason TEXT`, run by a person actor, SHALL write the ceiling file of NAME and one commit that changes only that file, with the trailers `Approved-By: person`, `Person:` and `Ceiling-Raise: NAME OLD NEW`, resolved by the same person check as `Gatehouse.OpenSpec.Approve`. The ceiling checks SHALL treat a raise from OLD to a value at most NEW as allowed when a commit of that shape lies between the base and the head, on any branch including `main` and in a detached checkout, and SHALL still fail every other raise. A commit with the trailer that changes any other file, raises by more than NEW, or was not made by a person SHALL NOT make a raise allowed. An `:agent` or `:runner` actor SHALL be refused by the task and nothing written. The path SHALL NOT depend on a change directory.
+
+#### Scenario: a person's raise lands {#verification/FR-1277/S1}
+- **GIVEN** a ceiling at 10 and a person who runs the task to raise it to 12
+- **WHEN** the ceiling check runs on that commit in a detached checkout of `main`
+- **THEN** it does not report a raise
+
+#### Scenario: an agent is refused {#verification/FR-1277/S2}
+- **GIVEN** an `:agent` actor
+- **WHEN** it runs the task
+- **THEN** the task exits 1 naming the actor and no file or commit changes
+
+#### Scenario: a hand-edited raise stays a violation {#verification/FR-1277/S3}
+- **GIVEN** an agent's commit that edits the ceiling file from 10 to 12 and carries a copied `Ceiling-Raise` trailer
+- **WHEN** the check runs
+- **THEN** it reports the raise, because the commit is not a person's
+
+#### Scenario: a trailer does not widen {#verification/FR-1277/S4}
+- **GIVEN** a person's commit with the trailer for 12 that also sets the ceiling to 15 and edits a source file
+- **WHEN** the check runs
+- **THEN** it reports the raise of the ceiling and the extra file
+
+#### Scenario: a falling ceiling needs nothing {#verification/FR-1277/S5}
+- **GIVEN** a commit that lowers a ceiling from 10 to 8 by any author
+- **WHEN** the check runs
+- **THEN** it reports nothing
+
+### Requirement: `verification/FR-1307` - a hot gate step lists no directory inside an ignored tree
+
+The `source_rules`, `registries` and `spec refs` steps SHALL each list no
+directory inside a directory that git ignores in the tree they check, so
+their file-system work does not grow with what that directory holds, and
+SHALL report the same findings as on the same tree without the ignored
+directories.
+
+#### Scenario: source rules skip a large ignored tree {#verification/FR-1307/S1}
+- **GIVEN** a fixture checkout with tracked `.ex` sources under `packages/`, an ignored `_build/` holding 2,000 nested directories of `.ex` files, and an ignored nested worktree under `.claude/` holding a copy of the tracked tree
+- **WHEN** the `source_rules` step runs over it with a rule globbing `packages/**/*.ex` and `**/*.ex`, its directory listings traced
+- **THEN** no traced listing is inside `_build/` or the nested worktree, and its findings equal those over the same checkout without the two directories
+
+#### Scenario: registries skip a large ignored tree {#verification/FR-1307/S2}
+- **GIVEN** the fixture of S1 with a registry setting whose roots glob `packages/*`
+- **WHEN** the `registries` step runs over it, its directory listings traced
+- **THEN** no traced listing is inside `_build/` or the nested worktree, and its findings equal those without the two directories
+
+#### Scenario: spec refs skip a large ignored tree {#verification/FR-1307/S3}
+- **GIVEN** the fixture of S1 with a living spec naming the glob refs `**/*.ex` and `packages/*/lib/**/*.ex`
+- **WHEN** the `spec refs` step runs over it, its directory listings traced
+- **THEN** no traced listing is inside `_build/` or the nested worktree, and neither ref is a finding
+
+### Requirement: `verification/FR-1308` - the scan cache reads no tracked file git reports unchanged
+
+`Gatehouse.SourceCache.fetch/4` SHALL look a file's cached result up by the
+object id the run's git listing gives for it when git lists the file as
+tracked and not modified, and SHALL read the file only when no result is
+cached under that id. A modified, untracked or unlisted file, or a run
+outside a git checkout, SHALL be read and keyed by its content hash as
+before. A result SHALL equal the result a fresh scan of the file's current
+content gives.
+
+#### Scenario: a cached run on an unchanged tree reads no tracked file {#verification/FR-1308/S1}
+- **GIVEN** a fixture checkout of 50 tracked `.ex` files whose scan results a first run cached, then one tracked file edited and not staged, and one untracked file added
+- **WHEN** a second run scans every file, its file reads traced
+- **THEN** it reads the edited and the untracked file only, and its results equal those of a run with an empty cache

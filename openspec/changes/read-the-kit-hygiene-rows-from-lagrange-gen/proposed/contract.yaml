@@ -1,0 +1,18 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-055/S6
+    test: test/kit_surface_rows_test.exs
+    app: lagrange_ops
+  - id: testing/FR-055/S7
+    test: test/kit_surface_rows_test.exs
+    app: lagrange_ops
+  - id: testing/FR-055/S8
+    test: test/kit_surface_rows_test.exs
+    app: lagrange_ops

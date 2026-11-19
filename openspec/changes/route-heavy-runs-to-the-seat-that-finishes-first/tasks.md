@@ -30,6 +30,11 @@ Verified: `gates_overload_test.exs` (FR-1349 S1 to S3), `gates_test.exs` and `ga
 Fault-injection: packages/gatehouse/lib/gatehouse/gates/overload.ex -- the rerun goes to the seat the step failed on, whatever its load.
 Caught-by: `packages/gatehouse/test/gatehouse/gates_overload_test.exs` (FR-1349/S1 and S2 fail, 1 of 3 pass).
 
+- [x] 4.2 After 4.1, write a test first in `packages/gatehouse/test/gatehouse/gates_test.exs` that reruns a gate task in its declared env through a stub `mix` recording its argv, with the step name `proposal checks`; red on the base, where the rerun joins the argv into a shell line and `mix gatehouse.step` on dev1 answered `no step "proposal"`. Then run the rerun of `Gatehouse.Gates.in_gate_env/4` as its argv, never through a shell. Verify the test, `gates_test.exs`, `step_run_test.exs` and `gates_overload_test.exs`. {tokens: 20000}
+Verified: `gates_test.exs` (28 tests), `step_run_test.exs` and `gates_overload_test.exs` green.
+Fault-injection: packages/gatehouse/lib/gatehouse/gates.ex -- `rerun_in/2` joins the argv with spaces and runs it through `Mix.shell().cmd/2`, as the base did.
+Caught-by: `packages/gatehouse/test/gatehouse/gates_test.exs` (`Gatehouse.Gates/gate-tasks-rerun-with-each-argument-whole` fails: the stub reads `proposal` and `checks` as two arguments).
+
 ## 5. The pull (`testing/FR-1350`)
 
 - [x] 5.1 After 3.1, write `testing/FR-1350/S1` to `S3` first in `packages/gatehouse/test/gatehouse/heavy_pull_test.exs` with the two-seat stub of 2.2 and a bare repository as the `server` remote; S1 red on the base, where nothing pulls. Then add the pull pass at each admitter pass and `mix gatehouse.heavy pull`, the lease and its lapse in the remote admitter, the throwaway worktree run, `settle` with the imported pass row, and `mix gatehouse.heavy seat --install` writing the `launchd` agent on macOS (design D8, D9). Verify S1 to S3 and `heavy_reboot_test.exs`. Oracle: a lapse that appends the ticket at the end of the queue, not its first place, fails S2. {tokens: 70000}

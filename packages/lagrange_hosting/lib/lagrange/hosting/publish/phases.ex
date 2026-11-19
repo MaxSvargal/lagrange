@@ -14,13 +14,16 @@ defmodule Lagrange.Hosting.Publish.Phases do
   alias Lagrange.Hosting.Schema
   alias Lagrange.Hosting
   alias Lagrange.Hosting.AdvisoryLock
+  alias Lagrange.Hosting.Beam.Placements
   alias Lagrange.Hosting.Deployment.Transitions
   alias Lagrange.Hosting.MaterializedApp
   alias Lagrange.Hosting.ProvenVersion
   alias Lagrange.Hosting.Publish.Candidate
   alias Lagrange.Hosting.Publish.Plan
   alias Lagrange.Hosting.Recompute
+  alias Lagrange.Hosting.SandboxRecord
   alias Lagrange.Hosting.Slots
+  alias Lagrange.Hosting.Workers.AwaitCapacity
   alias Lagrange.Storage.Repository
   alias Lagrange.Storage.Workspace.Session
 
@@ -104,7 +107,7 @@ defmodule Lagrange.Hosting.Publish.Phases do
   def build(run) do
     root = run.world.target_workspace
 
-    with {:ok, record} <- started_sandbox(run.world.target),
+    with {:ok, record} <- started_sandbox(run.world.target, deployment: run.deployment),
          {:ok, record, slotted?} <- Candidate.forwarded(run.plan.mechanism, record),
          {:ok, credential} <- Credentials.fetch(record.id),
          :ok <- Credentials.reachable(credential),
@@ -371,13 +374,77 @@ defmodule Lagrange.Hosting.Publish.Phases do
   @doc """
   The target's sandbox, made usable before anything is run in it.
 
+  Short of room on the host, it waits for room up to the admission wait, as a
+  start does, rather than failing the build (`sandbox/FR-324`); placing stops
+  idle sandboxes first (`sandbox/FR-325`), and a sandbox left `starting` is
+  started by its capacity wait. While it waits, `opts[:deployment]` reads
+  `waiting_since` and `wait_detail`, cleared when the wait ends.
+
   Public so `Lagrange.Hosting.Workers.DeploymentWorkerDriftTest` can exercise
   this decision directly.
   """
-  @spec started_sandbox(struct()) :: {:ok, struct()} | {:error, term()}
-  def started_sandbox(target) do
+  @spec started_sandbox(struct(), keyword()) :: {:ok, struct()} | {:error, term()}
+  def started_sandbox(target, opts \\ []) do
+    deadline = System.monotonic_time(:millisecond) + Placements.admission_wait_ms()
+    wait_for_room(target, opts[:deployment], deadline, 500, nil)
+  end
+
+  # `waiting` is nil until the build waits, then the record left `starting`,
+  # or `:provision` for a sandbox not yet placed.
+  defp wait_for_room(target, deployment, deadline, backoff_ms, waiting) do
+    result = attempt_start(target, waiting)
+
+    case {no_room(result, waiting), System.monotonic_time(:millisecond) < deadline} do
+      {nil, _} ->
+        mark_wait(deployment, waiting, nil)
+        result
+
+      {_still, false} ->
+        mark_wait(deployment, waiting, nil)
+        {:error, :no_capacity}
+
+      {still, true} ->
+        deployment =
+          if is_nil(waiting),
+            do: mark_wait(deployment, nil, "waiting for room on the host"),
+            else: deployment
+
+        Process.sleep(backoff_ms)
+        wait_for_room(target, deployment, deadline, min(backoff_ms * 2, 10_000), still)
+    end
+  end
+
+  defp attempt_start(_target, %SandboxRecord{id: id}),
+    do: Ash.get(SandboxRecord, id, authorize?: false)
+
+  defp attempt_start(target, _waiting) do
     with {:ok, record, _provisioned?} <- Hosting.ensure_sandbox_for_environment(target) do
       Hosting.repair_sandbox(record)
+    end
+  end
+
+  defp no_room({:ok, %SandboxRecord{state: :starting} = record}, waiting) do
+    if is_struct(waiting, SandboxRecord) or AwaitCapacity.waiting?(record.id), do: record
+  end
+
+  defp no_room({:error, {:sandbox_unavailable, :no_capacity}}, _waiting), do: :provision
+  defp no_room({:error, :no_capacity}, _waiting), do: :provision
+  defp no_room(_result, _waiting), do: nil
+
+  defp mark_wait(nil, _waiting, _detail), do: nil
+  defp mark_wait(deployment, nil, nil), do: deployment
+
+  defp mark_wait(deployment, _waiting, detail) do
+    deployment
+    |> Ash.Changeset.for_update(
+      :wait_for_room,
+      %{waiting_since: detail && DateTime.utc_now(), wait_detail: detail},
+      authorize?: false
+    )
+    |> Ash.update()
+    |> case do
+      {:ok, updated} -> updated
+      {:error, _reason} -> deployment
     end
   end
 

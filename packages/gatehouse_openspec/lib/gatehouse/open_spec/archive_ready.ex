@@ -133,9 +133,11 @@ defmodule Gatehouse.OpenSpec.ArchiveReady do
     end
   end
 
+  @doc false
   # Parsed only from `### Requirement:` lines under a delta section, as the
-  # OpenSpec CLI reads them.
-  defp claims(body) do
+  # OpenSpec CLI reads them: `{verb, title}` in order.
+  @spec claims(String.t()) :: [{String.t(), String.t()}]
+  def claims(body) do
     body
     |> String.split("\n")
     |> Enum.reduce({[], nil}, fn line, {acc, verb} ->
@@ -162,7 +164,10 @@ defmodule Gatehouse.OpenSpec.ArchiveReady do
         do: normalize(title)
   end
 
-  defp normalize(title),
+  @doc false
+  # A title as `openspec archive` matches it: backticks dropped, case ignored.
+  @spec normalize(String.t()) :: String.t()
+  def normalize(title),
     do: title |> String.replace("`", "") |> String.trim() |> String.downcase()
 
   defp scrs(root, change) do

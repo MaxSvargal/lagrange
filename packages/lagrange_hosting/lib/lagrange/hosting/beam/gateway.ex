@@ -46,7 +46,7 @@ defmodule Lagrange.Hosting.Beam.Gateway do
   end
 
   policies do
-    bypass action(:readmit) do
+    bypass action([:readmit, :set_production_eviction]) do
       authorize_if(Lagrange.Operators.Checks.ActorIsOperator)
     end
 
@@ -156,6 +156,10 @@ defmodule Lagrange.Hosting.Beam.Gateway do
     # why a gateway was marked unavailable, not a reading this row takes.
     attribute(:joined_at, :utc_datetime_usec, public?: true)
     attribute(:drained_at, :utc_datetime_usec, public?: true)
+
+    # Whether a start short of memory may stop idle production sandboxes here
+    # (`sandbox/FR-329`); `nil` takes `:evict_production_under_pressure`.
+    attribute(:evict_production, :boolean, public?: true)
 
     create_timestamp(:inserted_at)
     update_timestamp(:updated_at)
@@ -289,6 +293,14 @@ defmodule Lagrange.Hosting.Beam.Gateway do
           {:ok, gateway}
         end)
       )
+    end
+
+    update :set_production_eviction do
+      description(
+        "An operator turns production eviction on or off; `nil` restores the default (`sandbox/FR-329`)."
+      )
+
+      accept([:evict_production])
     end
 
     read :with_capacity_for do

@@ -41,7 +41,8 @@ command rejects.
    checked again; a red one is refused. Never land a tree whose verdict
    is red or missing.
 4. **Protected paths.** The diff against the base edits none of:
-   approved specs (the living specs tree), any `contract.yaml`, the
+   approved specs (the living specs tree), an approved change's
+   `contract.yaml`, the
    principles, the git hooks directory, `.gatehouse.exs`, and no
    approved change's proposal or specs. A proposed contract under a
    draft's `proposed/` is fine.

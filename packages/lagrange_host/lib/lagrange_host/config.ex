@@ -9,5 +9,5 @@ defmodule LagrangeHost.Config do
 
   @spec converged_marker() :: Path.t()
   def converged_marker,
-    do: Application.get_env(:lagrange_host, :converged_marker, @converged_marker)
+    do: Keyword.get(Application.get_all_env(:lagrange_host), :converged_marker, @converged_marker)
 end
