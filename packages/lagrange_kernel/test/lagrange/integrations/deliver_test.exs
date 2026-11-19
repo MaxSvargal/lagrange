@@ -181,14 +181,14 @@ defmodule Lagrange.Integrations.DeliverTest do
 
     assert {:ok, %Receipt{external_id: "m-1"}} =
              Integrations.deliver(ctx.tenant.id, :pager, %{to: "p-7", text: "Disk full"},
-               reference: "page-1"
+               reference: "alert-1"
              )
 
     assert_received {:called, "page",
                      %{"team" => "ops", "token" => "t0ken-secret", "to" => "p-7"}}
 
     assert {:ok, %{results: [entry]}} =
-             Integrations.exchanges_for_message(ctx.tenant.id, "page-1", scope: ctx.scope)
+             Integrations.exchanges_for_message(ctx.tenant.id, "alert-1", scope: ctx.scope)
 
     assert entry.connection_id == connection.id
     refute inspect(entry) =~ "t0ken-secret"

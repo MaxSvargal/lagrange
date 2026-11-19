@@ -34,7 +34,8 @@ defmodule Lagrange.Workspace.Repo.Migrations.InboxEntries do
             type: :uuid,
             prefix: "public",
             on_delete: :delete_all
-          ), null: false
+          ),
+          null: false
     end
 
     create unique_index(:inbox_entries, [:tenant_id, :user_id, :subject, :case_key],

@@ -19,7 +19,7 @@ defmodule Lagrange.Accounts.NotificationDefaultsTest do
     @moduledoc false
     @behaviour Lagrange.Accounts.Notification.Channel
 
-    # Delivery runs in the process that notifies, so the page is told back to it.
+    # Delivery runs in the process that notifies, so each alert is told back to it.
     @impl true
     def deliver(%{address: user_id}, _description, _opts) do
       send(self(), {:paged, user_id})
