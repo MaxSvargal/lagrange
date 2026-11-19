@@ -117,19 +117,19 @@ defmodule Lagrange.Loop.ProgressTest do
   end
 
   @tag scenario: "coding-loop/FR-237/S2"
-  test "the loop's task commit subject names the change, the task and a short sentence",
+  test "with no subject in the note the loop's subject is the change title and the task id",
        %{dir: dir} do
-    root =
-      repo!(dir, %{
-        "c" => %{
-          tasks:
-            tasks(["1.1 Prove the kit under rootless, after 3.5. As each account starts it runs"])
-        }
-      })
+    text = "Prove the kit under rootless, after 3.5. As each account starts it runs"
+    root = repo!(dir, %{"add-stock-check" => %{tasks: tasks(["1.1 #{text}"])}})
 
-    {{:ok, :converged, loop}, _} = run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}}])
+    {{:ok, :converged, loop}, _} =
+      run_loop(root, ["add-stock-check"], [%{write: %{"lib/a.ex" => "a"}}])
 
-    assert subjects(root, "loop/c/#{String.slice(loop.id, 0, 8)}") ==
-             ["Prove the kit under rootless, after 3.5"]
+    lane = Gatehouse.OpenSpec.TaskCommit.message("add-stock-check", %{id: "1.1", text: text}, [])
+
+    assert subjects(root, "loop/add-stock-check/#{String.slice(loop.id, 0, 8)}") ==
+             ["Add stock check 1.1"]
+
+    assert String.starts_with?(lane, "Add stock check 1.1\n")
   end
 end
