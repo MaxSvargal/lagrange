@@ -12,6 +12,8 @@ defmodule Lagrange.Http do
 
   @type kind :: :unreachable | :unauthorized | :too_large | :refused
   @type error :: %{kind: kind(), status: non_neg_integer() | nil, reason: term()}
+  @typedoc "A 2xx answer."
+  @type response :: Req.Response.t()
 
   @cap 2_000_000
   @defaults [

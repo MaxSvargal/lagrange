@@ -6,7 +6,12 @@
   Caught-by: packages/lagrange_kernel/test/lagrange/integrations/declaration_test.exs:54 -- "a stub is listed and usable in development and test, and neither in production"
   Fault-injection: packages/lagrange_kernel/lib/lagrange/product/verifiers/integrations.ex -- the callback check never reported a missing callback
   Caught-by: packages/lagrange_kernel/test/lagrange/integrations/declaration_test.exs:68 -- "an adapter without deliver/2 fails the product's compile, naming the provider"
-- [ ] 1.2 Write `platform/FR-294/S1` first in `test/lagrange/integrations/sms_segments_test.exs`; then add `Directions.Sms.segments/1` (D7). Verify S1. Oracle: counting bytes instead of UTF-16 units miscounts the Cyrillic case and fails S1; counting `€` as one septet keeps 80+1 at 1 but the 160-character variant with one `€` (added to the test) at 1 instead of 2. {tokens: 15000}
+- [x] 1.2 Write `platform/FR-294/S1` first in `test/lagrange/integrations/sms_segments_test.exs`; then add `Directions.Sms.segments/1` (D7). Verify S1. Oracle: counting bytes instead of UTF-16 units miscounts the Cyrillic case and fails S1; counting `€` as one septet keeps 80+1 at 1 but the 160-character variant with one `€` (added to the test) at 1 instead of 2. {tokens: 15000}
+  Verify: `cd packages/lagrange_kernel && mix test test/lagrange/integrations/sms_segments_test.exs` (3 tests, FR-294/S1 green).
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/integrations/directions/sms.ex -- UCS-2 length counted in bytes instead of UTF-16 code units
+  Caught-by: packages/lagrange_kernel/test/lagrange/integrations/sms_segments_test.exs:9 -- "GSM and UCS-2 boundaries" (and :28)
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/integrations/directions/sms.ex -- an extension character (`€`) counted as one septet
+  Caught-by: packages/lagrange_kernel/test/lagrange/integrations/sms_segments_test.exs:20 -- "an extension character counts two, so 159 characters and one € take two parts"
 
 ## 2. Connections
 

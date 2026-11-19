@@ -37,7 +37,7 @@ defmodule Lagrange.Integrations.Context do
   under `req_options`.
   """
   @spec request(t(), atom(), keyword()) ::
-          {:ok, Req.Response.t()} | {:error, Lagrange.Http.error()}
+          {:ok, Lagrange.Http.response()} | {:error, Lagrange.Http.error()}
   def request(%__MODULE__{} = context, operation, req_options) when is_atom(operation) do
     configured =
       :lagrange_kernel

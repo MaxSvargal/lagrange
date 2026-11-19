@@ -4,7 +4,7 @@ defmodule Lagrange.Platform.TestSupport.Pager do
 
   @impl true
   def validate(%{to: to, text: text}) when is_binary(to) and is_binary(text), do: :ok
-  def validate(_message), do: {:error, "a page is %{to: pager, text: text}"}
+  def validate(_message), do: {:error, "a pager message is %{to: pager, text: text}"}
 end
 
 defmodule Lagrange.Platform.TestSupport.PagerGateway do

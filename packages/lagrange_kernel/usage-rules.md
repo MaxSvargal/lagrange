@@ -81,3 +81,5 @@ playbook that drifted from the extensions.
 - `lagrange_kernel:extensions`: an extension's declaration and its installer.
 - `lagrange_kernel:storage_and_http`: assets, object keys, run directories
   and outbound HTTP.
+- `lagrange_kernel:integrations`: declaring outside providers and
+  delivering through an organization's connection.

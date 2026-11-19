@@ -1,5 +1,12 @@
 # The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
 callback Lagrange.Accounts.Notification.Channel.deliver/3
+callback Lagrange.Integrations.Direction.validate/1
+callback Lagrange.Integrations.Provider.check/1
+callback Lagrange.Integrations.Provider.deliver/2
+callback Lagrange.Integrations.Provider.lookup/2
+callback Lagrange.Integrations.Provider.secret_fields/0
+callback Lagrange.Integrations.Provider.sensitive_keys/0
+callback Lagrange.Integrations.Provider.settings_schema/0
 callback Lagrange.Outbox.Listener.listen/3
 callback Lagrange.Tenancy.Lifecycle.delete_export/2
 callback Lagrange.Tenancy.Lifecycle.export_object/2
@@ -29,6 +36,8 @@ dsl Lagrange.Product.Dsl entity departures.departure
 dsl Lagrange.Product.Dsl entity extensions.extension
 dsl Lagrange.Product.Dsl entity guidance.kind
 dsl Lagrange.Product.Dsl entity inbound.source
+dsl Lagrange.Product.Dsl entity integrations.direction
+dsl Lagrange.Product.Dsl entity integrations.provider
 dsl Lagrange.Product.Dsl entity locales.locale
 dsl Lagrange.Product.Dsl entity meters.meter
 dsl Lagrange.Product.Dsl entity notifications.channel
@@ -50,6 +59,12 @@ dsl Lagrange.Product.Dsl option identity.name
 dsl Lagrange.Product.Dsl option identity.theme
 dsl Lagrange.Product.Dsl option inbound.source.name
 dsl Lagrange.Product.Dsl option inbound.source.verifier
+dsl Lagrange.Product.Dsl option integrations.direction.adapter
+dsl Lagrange.Product.Dsl option integrations.direction.name
+dsl Lagrange.Product.Dsl option integrations.provider.adapter
+dsl Lagrange.Product.Dsl option integrations.provider.direction
+dsl Lagrange.Product.Dsl option integrations.provider.name
+dsl Lagrange.Product.Dsl option integrations.provider.stub?
 dsl Lagrange.Product.Dsl option locales.locale.code
 dsl Lagrange.Product.Dsl option locales.locale.english
 dsl Lagrange.Product.Dsl option locales.locale.name
@@ -76,6 +91,7 @@ dsl Lagrange.Product.Dsl section extensions
 dsl Lagrange.Product.Dsl section guidance
 dsl Lagrange.Product.Dsl section identity
 dsl Lagrange.Product.Dsl section inbound
+dsl Lagrange.Product.Dsl section integrations
 dsl Lagrange.Product.Dsl section locales
 dsl Lagrange.Product.Dsl section meters
 dsl Lagrange.Product.Dsl section names
@@ -208,6 +224,14 @@ fun Lagrange.Http.Destination.resolve/2
 fun Lagrange.Http.describe/1
 fun Lagrange.Http.request/2
 fun Lagrange.Http.request/3
+fun Lagrange.Integrations.Context.request/3
+fun Lagrange.Integrations.Directions.Sms.segments/1
+fun Lagrange.Integrations.adapter/1
+fun Lagrange.Integrations.deliver/3
+fun Lagrange.Integrations.deliver/4
+fun Lagrange.Integrations.kernel_directions/0
+fun Lagrange.Integrations.providers/1
+fun Lagrange.Integrations.release_env/0
 fun Lagrange.Json.decode_object/1
 fun Lagrange.Mailer.UnisenderGo.Credential.configured?/0
 fun Lagrange.Mailer.UnisenderGo.Credential.endpoint/0
@@ -317,11 +341,15 @@ fun Lagrange.Platform.oban_config/1
 fun Lagrange.Platform.oban_config/2
 fun Lagrange.Product.Declaration.capabilities/0
 fun Lagrange.Product.Declaration.channel_names/0
+fun Lagrange.Product.Declaration.direction/1
 fun Lagrange.Product.Declaration.get/0
 fun Lagrange.Product.Declaration.identity/0
 fun Lagrange.Product.Declaration.kinds/0
 fun Lagrange.Product.Declaration.load!/0
 fun Lagrange.Product.Declaration.meters/0
+fun Lagrange.Product.Declaration.offered?/1
+fun Lagrange.Product.Declaration.provider/1
+fun Lagrange.Product.Declaration.providers/1
 fun Lagrange.Product.Declaration.sender/1
 fun Lagrange.Product.Declaration.sources/0
 fun Lagrange.Product.Declaration.subject_names/0
@@ -400,6 +428,16 @@ module Lagrange.Accounts.User
 module Lagrange.AdvisoryLock
 module Lagrange.Http
 module Lagrange.Http.Destination
+module Lagrange.Integrations
+module Lagrange.Integrations.Context
+module Lagrange.Integrations.Direction
+module Lagrange.Integrations.Directions.Mail
+module Lagrange.Integrations.Directions.Sms
+module Lagrange.Integrations.Failure
+module Lagrange.Integrations.Provider
+module Lagrange.Integrations.Providers.Stub
+module Lagrange.Integrations.Receipt
+module Lagrange.Integrations.Sent
 module Lagrange.Json
 module Lagrange.Mailer
 module Lagrange.Mailer.CaptureAdapter
