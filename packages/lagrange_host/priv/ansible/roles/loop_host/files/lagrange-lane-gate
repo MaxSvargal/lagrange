@@ -17,6 +17,12 @@
 #   runs here. It prints "lane-gate: seat N of REPO runs tree TREE ...", streams the gate's output and exits
 #   with its status; the clone is back at the base once the run ends, however it ends.
 #
+#   The unit writes the seat's run log, which the entry copies to its client, so a gone or blocked client never holds
+#   the unit. The client is the SSH session process that started the entry, polled every LANE_GATE_POLL_S (5): once it
+#   has exited, the entry no longer descends from it, or a write to it failed, the entry stops the unit, frees the seat,
+#   appends "lane-gate: seat N of REPO stopped, its client is gone" to the run log and exits 129 (deployment/FR-446).
+#   The last run's log stays as lane-gate-REPO-N.last.log.
+#
 #   Exit 75, starting nothing: every seat is held (the holders are named), or, for a precommit, the idle cores, the
 #   cores less the one-minute load, are fewer than the floor, or, for a prepush or a step, the one-minute load is at or
 #   over the ceiling, LANE_GATE_LOAD_PER_CPU (1.5) times the cores (testing/FR-1348). Exit 2, starting nothing: a
@@ -63,6 +69,39 @@ case "$poll" in '' | *[!0-9]* | 0) die "LANE_GATE_POLL_S=$poll is not a whole nu
 mkdir -p "$LANE_GATE_LOGS"
 # A write into a client's closed pipe fails instead of killing the entry, so its end still runs.
 trap '' PIPE
+gone_mark="$LANE_GATE_LOGS/lane-gate-$repo-client-$$.gone"
+
+parent_of() { ps -o ppid= -p "$1" 2>/dev/null | tr -d '[:space:]'; }
+
+# The process of the SSH session that started this entry: its nearest ancestor named sshd or sshd-session (OpenSSH
+# 9.8 and later), else its parent. The account's shell may not exec the command, and then the parent is a shell that
+# waits for the entry and outlives the session.
+session_of() {
+  local pid="$PPID" line
+  while [ -n "$pid" ] && [ "$pid" -gt 1 ]; do
+    line="$(ps -o ppid= -o comm= -p "$pid" 2>/dev/null)" || break
+    case "$(printf '%s' "$line" | sed 's/^ *[0-9]* *//; s/ *$//; s|.*/||')" in
+      sshd | sshd-session) printf '%s' "$pid"; return 0 ;;
+    esac
+    pid="$(printf '%s' "$line" | awk '{ print $1 }')"
+  done
+  printf '%s' "$PPID"
+}
+
+# True while PID is an ancestor of this entry; a reparented entry no longer descends from its dead session, and pid
+# reuse cannot bring it back under one.
+descends_from() {
+  local pid=$$
+  while [ -n "$pid" ] && [ "$pid" -gt 1 ]; do
+    pid="$(parent_of "$pid")"
+    [ "$pid" != "$1" ] || return 0
+  done
+  return 1
+}
+
+# The client is here while its session lives, the entry descends from it and no write to it has failed.
+client_here() { kill -0 "$session" 2>/dev/null && descends_from "$session" && [ ! -e "$gone_mark" ]; }
+session="$(session_of)"
 
 seat_clone() { if [ "$1" -eq 1 ]; then printf '%s' "$LANE_GATE_CLONE"; else printf '%s-%s' "$LANE_GATE_CLONE" "$1"; fi; }
 seat_lock() { printf '%s/lane-gate-%s-%s.lock' "$LANE_GATE_LOGS" "$repo" "$1"; }
@@ -105,7 +144,7 @@ copy_log() {
     size="$(wc -c < "$log" 2>/dev/null | tr -d '[:space:]')"
     [ -n "$size" ] || size="$off"
     if [ "$size" -gt "$off" ]; then
-      tail -c +"$((off + 1))" "$log" | head -c "$((size - off))" || exit 1
+      tail -c +"$((off + 1))" "$log" | head -c "$((size - off))" || { : > "$gone_mark"; exit 1; }
       off="$size"
     fi
     [ -z "$last" ] || exit 0
@@ -130,20 +169,35 @@ stop_copier() {
   copier=""
 }
 
-seat="" lock="" clone="" restore="" unit="" child="" copier="" owned=""
+# Polls the client every LANE_GATE_POLL_S; once it is gone, sends the entry USR2, which ends the run (deployment/FR-446).
+watch_client() {
+  trap - EXIT HUP INT TERM
+  set +e
+  while :; do
+    sleep "$poll"
+    client_here || { kill -USR2 $$ 2>/dev/null; exit 0; }
+  done
+}
+
+seat="" lock="" clone="" restore="" unit="" child="" copier="" watchdog="" owned="" endline=""
 cleanup() {
   local code=$?
   trap - EXIT HUP INT TERM
+  trap '' USR2
   set +e
+  [ -z "$watchdog" ] || kill "$watchdog" 2>/dev/null
   if [ -n "$child" ] && [ "$child" -gt 0 ] && kill -0 "$child" 2>/dev/null; then
     systemctl --user stop "$unit" 2>/dev/null || true
     kill "$child" 2>/dev/null || true
     wait "$child" 2>/dev/null
   fi
   if [ -n "$owned" ]; then
+    [ -z "$endline" ] || printf '%s\n' "$endline" >> "$lock/run.log"
     printf '%s\n' "$code" > "$lock/exit"
     stop_copier
+    mv -f "$lock/run.log" "$LANE_GATE_LOGS/lane-gate-$repo-$seat.last.log"
   fi
+  rm -f "$gone_mark"
   if [ -n "$restore" ]; then
     git -C "$clone" checkout -q --detach --force "$restore" 2>/dev/null || true
     git -C "$clone" clean -fdxq -e deps -e _build 2>/dev/null || true
@@ -156,12 +210,14 @@ trap cleanup EXIT
 trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
+trap 'endline="lane-gate: seat $seat of $repo stopped, its client is gone"; exit 129' USR2
 
 for n in $(seq 1 "$seats"); do
   reclaim "$n"
   if mkdir "$(seat_lock "$n")" 2>/dev/null; then
     seat="$n" lock="$(seat_lock "$n")"
     echo "$$" > "$lock/pid"
+    echo "$session" > "$lock/client"
     break
   fi
 done
@@ -228,7 +284,8 @@ case "$gate" in
 esac
 
 # The unit writes the seat's run log, never the client's descriptor, and its exit to the lock; the copier sends the
-# log to the client. In the background, so a hangup or a stop reaches the trap at once and stops the unit.
+# log to the client and the watchdog watches it. In the background, so a hangup, a gone client or a stop reaches the
+# trap at once and stops the unit.
 : > "$lock/run.log"
 owned=1
 systemd-run --user --quiet --collect --expand-environment=no --pipe --wait --unit="$unit" --slice=lagrange-runs.slice \
@@ -240,6 +297,8 @@ c=$?; printf "%s\n" "$c" > "$LANE_GATE_EXIT"; exit "$c"' < /dev/null > "$lock/ru
 child=$!
 copy_log "$lock/run.log" &
 copier=$!
+watch_client &
+watchdog=$!
 set +e
 wait "$child"
 code=$?

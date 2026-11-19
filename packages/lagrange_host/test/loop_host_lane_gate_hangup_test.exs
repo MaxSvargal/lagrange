@@ -253,5 +253,71 @@ exit "$code"
       assert out =~ ~r/one\ntwo\nthree\n/, out
       refute File.exists?(lock(dir, 1))
     end
+
+    @hangup [{"LANE_GATE_ORPHAN_S", "0"}, {"LANE_GATE_POLL_S", "1"}]
+    @last_line "lane-gate: seat 1 of demo stopped, its client is gone"
+
+    defp tenths(out, name) do
+      [_, n] = Regex.run(~r/#{name} gone after (\d+) tenths/, out)
+      String.to_integer(n)
+    end
+
+    defp stopped_and_freed(dir, base, out) do
+      assert Enum.any?(
+               log_lines(dir),
+               &(&1 == "systemctl --user stop lagrange-lane-gate-demo-1")
+             ),
+             out
+
+      refute File.exists?(lock(dir, 1)), out
+      assert git(~w(rev-parse HEAD), cd: seat(dir, 1)) == base
+      refute File.exists?(Path.join(seat(dir, 1), "edit.txt"))
+
+      last = File.read!(Path.join(logs(dir), "lane-gate-demo-1.last.log"))
+      assert last =~ "gate started", last
+      assert last |> String.trim_trailing() |> String.ends_with?(@last_line), last
+    end
+
+    test "the client killed after the first line stops the unit and frees the seat within 3 s",
+         %{tmp_dir: dir} do
+      %{bundle: bundle, base: base, tree: tree} = lane_bundle(dir)
+      gate(dir, "echo 'gate started'; sleep 60\n")
+
+      {out, 0} =
+        drive(dir, bundle, "start a; shows a 'gate started'; hangup a; gone a", @hangup)
+
+      assert tenths(out, "a") <= 30, out
+      stopped_and_freed(dir, base, out)
+
+      gate(dir, "true\n")
+      {next, 0} = entry(dir, bundle)
+      assert next =~ "lane-gate: seat 1 of demo runs tree #{tree}", next
+    end
+
+    test "a killed sshd-session whose shell lives on is a gone client, and the entry exits 129",
+         %{tmp_dir: dir} do
+      %{bundle: bundle, base: base} = lane_bundle(dir)
+      gate(dir, "echo 'gate started'; sleep 60\n")
+
+      # The session process starts a shell that does not exec the entry, as an account's shell may; the fake session
+      # is a link named sshd-session, since macOS kills a copy of a system binary.
+      script = ~S"""
+      mkdir -p "$D/fake"
+      ln -s "$(command -v sh)" "$D/fake/sshd-session"
+      printf '%s\n' '"$ENTRY" demo < "$BUNDLE" > "$D/b.out" 2>&1 & echo $! > "$D/b.pid"; wait $!; echo $? > "$D/b.code"' > "$D/inner.sh"
+      "$D/fake/sshd-session" -c 'sh "$0"; :' "$D/inner.sh" &
+      fake=$!
+      shows b 'gate started'
+      kill -9 "$fake"; wait "$fake" 2>/dev/null
+      gone b
+      ended b
+      """
+
+      {out, 0} = drive(dir, bundle, script, @hangup)
+
+      assert tenths(out, "b") <= 30, out
+      assert out =~ "b exited 129", out
+      stopped_and_freed(dir, base, out)
+    end
   end
 end
