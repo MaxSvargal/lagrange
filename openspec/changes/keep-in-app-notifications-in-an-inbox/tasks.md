@@ -30,7 +30,12 @@
 
 ## 3. Sender, readers and the effect
 
-- [ ] 3.1 Write `accounts/FR-090/S1` and `S2` first in `test/lagrange/accounts/notification_readers_test.exs`; then add the `Lagrange.Accounts.Notification.Sender` behaviour and `Notification.notify/5`, which calls `readers/3` once and drops every channel for a recipient it leaves out (D5). Verify both scenarios. Oracle: calling `readers/3` per recipient fails S1's single-call assertion; treating `{:error, _}` as "everyone" fails S2. {tokens: 40000}
+- [x] 3.1 Write `accounts/FR-090/S1` and `S2` first in `test/lagrange/accounts/notification_readers_test.exs`; then add the `Lagrange.Accounts.Notification.Sender` behaviour and `Notification.notify/5`, which calls `readers/3` once and drops every channel for a recipient it leaves out (D5). Verify both scenarios. Oracle: calling `readers/3` per recipient fails S1's single-call assertion; treating `{:error, _}` as "everyone" fails S2. {tokens: 40000}
+  Verify: `cd packages/lagrange_kernel && mix test test/lagrange/accounts/notification_readers_test.exs test/lagrange/accounts/inbox_channel_test.exs test/lagrange/accounts/notify_on_membership_test.exs test/lagrange/accounts/notification_preference_test.exs` (FR-090/S1 and S2 green, the existing notification tests unchanged). `render/2`'s action is the port's `Channel.action()`, a label and a path, not the design sketch's url, since the mail and Telegram adapters take a path. `api.snapshot` gains the inbox, in-app and sender surface of 1.1 to 3.1.
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/accounts/notification.ex -- `readers/3` is asked once per recipient
+  Caught-by: packages/lagrange_kernel/test/lagrange/accounts/notification_readers_test.exs:90 -- "a recipient the sender's answer leaves out gets neither the mail nor the entry"
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/accounts/notification.ex -- a failed readability answer tells every recipient
+  Caught-by: packages/lagrange_kernel/test/lagrange/accounts/notification_readers_test.exs:113 -- "a failing answer tells nobody and logs the subject and the failure"
 - [ ] 3.2 Write `accounts/FR-091/S1` to `S3` first in `test/lagrange/accounts/notify_effect_test.exs` with a fixture product module and resource; then add `Lagrange.Accounts.Notification.Notify` implementing `Lagrange.Resource.Effect` (D6). Verify the three scenarios and `test/lagrange/accounts/workers/notify_membership_worker_test.exs` unchanged. Oracle: a `Notify` that enqueues an Oban job directly instead of through the outbox delivers after a rollback and fails S2; a `notify/5` that skips `Locale.put/1` renders in the default language and fails S1. {tokens: 45000}
 
 ## 4. Retention and docs

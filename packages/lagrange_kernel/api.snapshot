@@ -1,5 +1,8 @@
 # The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
+callback Lagrange.Accounts.Notification.Channel.address/1
 callback Lagrange.Accounts.Notification.Channel.deliver/3
+callback Lagrange.Accounts.Notification.Sender.readers/3
+callback Lagrange.Accounts.Notification.Sender.render/2
 callback Lagrange.Integrations.Direction.validate/1
 callback Lagrange.Integrations.Provider.check/1
 callback Lagrange.Integrations.Provider.deliver/2
@@ -134,6 +137,8 @@ fun Lagrange.Accounts.BoundSessions.topic/1
 fun Lagrange.Accounts.ConfirmationLinkHandoff.hold/2
 fun Lagrange.Accounts.ConfirmationLinkHandoff.take/1
 fun Lagrange.Accounts.IdentityUrl.absolute/1
+fun Lagrange.Accounts.InboxEntry.subscribe/2
+fun Lagrange.Accounts.InboxEntry.topic/2
 fun Lagrange.Accounts.Invitation.default_expiry/0
 fun Lagrange.Accounts.Invitation.refusal/1
 fun Lagrange.Accounts.Locale.current/0
@@ -413,13 +418,16 @@ module Lagrange.Accounts.BoundSessions
 module Lagrange.Accounts.ConfirmationLinkHandoff
 module Lagrange.Accounts.Event
 module Lagrange.Accounts.IdentityUrl
+module Lagrange.Accounts.InboxEntry
 module Lagrange.Accounts.Invitation
 module Lagrange.Accounts.Locale
 module Lagrange.Accounts.MailLayout
 module Lagrange.Accounts.Membership
 module Lagrange.Accounts.MessengerLink
 module Lagrange.Accounts.Notification.Channel
+module Lagrange.Accounts.Notification.InApp
 module Lagrange.Accounts.Notification.Mail
+module Lagrange.Accounts.Notification.Sender
 module Lagrange.Accounts.Notification.Telegram
 module Lagrange.Accounts.Notification.Telegram.Updates
 module Lagrange.Accounts.NotificationPreference
