@@ -7,10 +7,14 @@ defmodule Lagrange.Workspace.Repo.Migrations.OneDefaultConnectionPerDirection do
 
   use Ecto.Migration
 
+  @disable_ddl_transaction true
+  @disable_migration_lock true
+
   def up do
     create unique_index(:integration_connections, [:tenant_id, :direction],
              name: "integration_connections_one_default_per_direction_index",
-             where: "(is_default = true AND state = 'active')"
+             where: "(is_default = true AND state = 'active')",
+             concurrently: true
            )
   end
 

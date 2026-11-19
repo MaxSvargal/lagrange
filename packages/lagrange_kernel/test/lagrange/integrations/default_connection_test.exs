@@ -88,7 +88,7 @@ defmodule Lagrange.Integrations.DefaultConnectionTest do
     refute_received {:delivered, _login}
   end
 
-  @tag scenario: "platform/FR-291/S1"
+  @tag subject: "platform/FR-291/S1/a-paused-default-replaced-while-paused"
   test "a paused default replaced while paused comes back as not the default", ctx do
     a = ctx |> active("a") |> Integrations.make_default!(scope: ctx.scope)
     a = Integrations.pause!(a, "down", scope: ctx.scope)
