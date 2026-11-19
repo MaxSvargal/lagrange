@@ -487,14 +487,17 @@ defmodule Gatehouse.Gates do
     }
   end
 
-  # testing/FR-1388: `cpu_s` joins the step's stats only when it was measured.
   defp with_cpu(run) do
     Gatehouse.StepCpu.start()
     {outcome, stats} = run.()
 
     case Gatehouse.StepCpu.stop() do
-      nil -> {outcome, stats}
-      cpu_s -> {outcome, Map.put(stats, "cpu_s", cpu_s)}
+      nil ->
+        {outcome, stats}
+
+      cpu_s ->
+        cpu_s = Float.round(cpu_s + Map.get(stats, "container_cpu_seconds", 0), 2)
+        {outcome, Map.put(stats, "cpu_s", cpu_s)}
     end
   end
 
