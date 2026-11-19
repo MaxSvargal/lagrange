@@ -1,8 +1,8 @@
 defmodule Lagrange.Observability.Agent.Sampler do
   @moduledoc """
   One sample of the host as an OTLP metrics body (`observability/FR-016`):
-  CPU utilization, load over the core count, memory used and free, each
-  configured filesystem's usage and the node's run queue, read through
+  CPU utilization, the core count, load over it, memory used and free, each
+  configured filesystem's usage and size and the node's run queue, read through
   `:os_mon` on Linux and macOS. A reading the system does not give is left out.
   """
   @moduledoc tier: :internal
@@ -28,6 +28,7 @@ defmodule Lagrange.Observability.Agent.Sampler do
 
     points =
       cpu() ++
+        [{"system.cpu.logical.count", "{cpu}", cores, %{}}] ++
         load(cores) ++
         memory() ++
         filesystems(Keyword.get(opts, :filesystems, ["/"])) ++
@@ -82,9 +83,12 @@ defmodule Lagrange.Observability.Agent.Sampler do
   defp filesystems(mounts) do
     for {mount, kbytes, percent} <- :disksup.get_disk_data(),
         mount = to_string(mount),
-        mount in mounts do
-      {"system.filesystem.usage", "By", div(kbytes * 1024 * percent, 100),
-       %{"system.filesystem.mountpoint" => mount}}
+        mount in mounts,
+        point <- [
+          {"system.filesystem.usage", "By", div(kbytes * 1024 * percent, 100)},
+          {"system.filesystem.limit", "By", kbytes * 1024}
+        ] do
+      Tuple.insert_at(point, 3, %{"system.filesystem.mountpoint" => mount})
     end
   end
 

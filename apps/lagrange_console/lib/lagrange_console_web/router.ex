@@ -29,9 +29,14 @@ defmodule LagrangeConsoleWeb.Router do
   scope "/", LagrangeConsoleWeb do
     pipe_through [:browser, :operator]
 
-    live_session :operator, on_mount: [{OperatorAuth, :require_operator}] do
-      live "/", MachinesLive, :index
+    post "/project", Scope, :pick
+
+    live_session :operator,
+      on_mount: [{OperatorAuth, :require_operator}, {LagrangeConsoleWeb.Scope, :default}] do
+      live "/", OverviewLive, :index
       live "/machines", MachinesLive, :index
+      live "/machines/:name", MachinesLive, :show
+      live "/waiting", WaitingLive, :index
     end
   end
 end

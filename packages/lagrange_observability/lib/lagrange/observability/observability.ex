@@ -43,11 +43,13 @@ defmodule Lagrange.Observability do
     resource Lagrange.Observability.HourRollup
 
     resource Lagrange.Observability.State do
+      define(:list_states, action: :read)
       define(:put_state, action: :put, args: [:subject_kind, :subject_key, :value])
     end
 
     resource Lagrange.Observability.StateEvent do
       define(:state_history, action: :history, args: [:subject_kind, :subject_key])
+      define(:state_changes, action: :since, args: [:kinds, :from])
     end
   end
 

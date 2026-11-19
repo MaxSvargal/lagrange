@@ -87,6 +87,11 @@ defmodule Lagrange.Observability.AgentTest do
     assert [%{"attributes" => %{"system.filesystem.mountpoint" => "/"}}] =
              Enum.filter(metrics, &(&1["name"] == "system.filesystem.usage"))
 
+    assert [%{"attributes" => %{"system.filesystem.mountpoint" => "/"}, "value" => size}] =
+             Enum.filter(metrics, &(&1["name"] == "system.filesystem.limit"))
+
+    assert size > 0
+
     cores = :erlang.system_info(:logical_processors_available)
     [load] = Enum.filter(metrics, &(&1["name"] == "system.cpu.load_average.1m"))
     assert_in_delta load["value"], :cpu_sup.avg1() / 256 / cores, 1.0

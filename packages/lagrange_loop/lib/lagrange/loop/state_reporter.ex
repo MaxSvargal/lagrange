@@ -5,7 +5,7 @@ defmodule Lagrange.Loop.StateReporter do
   the events file the observe agent forwards, and one `closed` event for a
   subject gone since. Subjects: the open changes, the open holds, the
   parked asks, the open inbox items, the running task runs, the land queue
-  entries and the seat's median per run kind.
+  entries, the loop's slots and the seat's median per run kind.
   """
   @moduledoc tier: :internal
   use GenServer
@@ -47,7 +47,8 @@ defmodule Lagrange.Loop.StateReporter do
 
   @doc """
   Appends the state events of `root` that changed since the last report.
-  `seat:` the seat history rows (default `Gatehouse.HeavyRun.Seat.history/0`).
+  `seat:` the seat history rows (default `Gatehouse.HeavyRun.Seat.history/0`),
+  `slots:` the machine's limit of loops (default `Lagrange.Loop.Limits.limit/0`).
   """
   @spec report(Path.t(), keyword()) :: :ok
   def report(root, opts \\ []) do
@@ -87,9 +88,10 @@ defmodule Lagrange.Loop.StateReporter do
 
     Map.new(
       changes(root, repo, last) ++
-        holds(root) ++
-        items(root) ++
-        task_runs(root) ++
+        holds(root, repo) ++
+        items(root, repo) ++
+        task_runs(root, repo) ++
+        slots(repo, opts) ++
         land(root, repo) ++
         medians(seat.())
     )
@@ -164,15 +166,17 @@ defmodule Lagrange.Loop.StateReporter do
     end
   end
 
-  defp holds(root) do
+  defp holds(root, repo) do
     for hold <- Ash.read!(Hold, action: :active),
         hold.repo_root in [nil, root],
         do:
           {"loop.hold/#{hold.id}",
            %{
              "status" => "open",
+             "repo" => repo,
              "target" => key(hold.target),
              "by" => key(hold.by),
+             "lifts" => key(hold.lifts),
              "addressee" => addressee(hold.by),
              "since" => at(hold.inserted_at)
            }}
@@ -181,12 +185,13 @@ defmodule Lagrange.Loop.StateReporter do
   defp addressee(by) when by in ["person", nil], do: "person"
   defp addressee(_by), do: "orchestrator"
 
-  defp items(root) do
+  defp items(root, repo) do
     for item <- Item |> Ash.Query.for_read(:in_repo, %{repo_root: root}) |> Ash.read!(),
         do:
           {"loop.item/#{item.id}",
            %{
              "status" => "open",
+             "repo" => repo,
              "kind" => key(item.kind),
              "addressee" => key(item.addressee),
              "change" => key(item.change),
@@ -195,12 +200,13 @@ defmodule Lagrange.Loop.StateReporter do
            }}
   end
 
-  defp task_runs(root) do
+  defp task_runs(root, repo) do
     TaskRun
     |> Ash.Query.filter(repo_root == ^root and state in [:running, :waiting])
     |> Ash.read!()
     |> Enum.map(fn run ->
       value = %{
+        "repo" => repo,
         "change" => key(run.change),
         "task" => key(run.task),
         "model" => key(run.model),
@@ -212,6 +218,11 @@ defmodule Lagrange.Loop.StateReporter do
         :waiting -> {"loop.ask/#{run.id}", Map.put(value, "status", "open")}
       end
     end)
+  end
+
+  defp slots(repo, opts) do
+    limit = Keyword.get(opts, :slots, &Lagrange.Loop.Limits.limit/0)
+    [{"loop.slots/#{repo}", %{"status" => "known", "slots" => limit.()}}]
   end
 
   defp land(root, repo) do

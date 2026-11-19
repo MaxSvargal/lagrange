@@ -66,10 +66,11 @@ defmodule LagrangeConsoleWeb.Chart do
     assigns = assign(assigns, ranges: Enum.map(@ranges, &elem(&1, 0)))
 
     ~H"""
-    <section class="chart" id={@id}>
-      <header>
-        <h3 :if={assigns[:title]}>{@title}</h3>
-        <nav class="ranges">
+    <section class={["panel chart-panel", assigns[:class]]} id={@id}>
+      <div class="ph">
+        <h2 :if={assigns[:title]}>{@title}</h2>
+        <div class="spacer"></div>
+        <span class="seg ranges" role="group" aria-label="Range">
           <button
             :for={range <- @ranges}
             type="button"
@@ -80,11 +81,11 @@ defmodule LagrangeConsoleWeb.Chart do
           >
             {range}
           </button>
-        </nav>
-        <span class="resolution" data-resolution={@resolution}>{@resolution}</span>
-      </header>
+        </span>
+        <span class="res resolution" data-resolution={@resolution}>{@resolution}</span>
+      </div>
       <p :if={@empty?} class="empty">No data in this range.</p>
-      <div id={"#{@id}-plot"} class="plot" phx-hook="Chart" phx-update="ignore" data-chart={@id}>
+      <div id={"#{@id}-plot"} class="chart" phx-hook="Chart" phx-update="ignore" data-chart={@id}>
       </div>
     </section>
     """

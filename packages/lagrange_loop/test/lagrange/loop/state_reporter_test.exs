@@ -6,7 +6,7 @@ defmodule Lagrange.Loop.StateReporterTest do
   alias Lagrange.Loop.StateReporter
   alias Lagrange.Loop.Store.Hold
 
-  defp report(root), do: StateReporter.report(root, seat: fn -> [] end)
+  defp report(root), do: StateReporter.report(root, seat: fn -> [] end, slots: fn -> 4 end)
 
   defp rows(root, subject) do
     for %{"kind" => "state", "subject" => ^subject} = row <-
@@ -77,6 +77,9 @@ defmodule Lagrange.Loop.StateReporterTest do
     rows = rows(root, "loop.hold/#{hold.id}")
     assert Enum.map(rows, & &1["status"]) == ["open", "closed"]
     assert history(rows) == 1
+    repo = root |> repo_name() |> Path.basename()
+    assert %{"repo" => ^repo, "lifts" => "resume", "addressee" => "person"} = hd(rows)
+    assert [%{"slots" => 4}] = rows(root, "loop.slots/#{repo}")
   end
 
   test "the lander's step is reported with its start {#observability/FR-022/S3}", %{dir: dir} do

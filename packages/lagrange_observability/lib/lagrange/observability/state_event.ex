@@ -71,5 +71,13 @@ defmodule Lagrange.Observability.StateEvent do
       filter(expr(subject_kind == ^arg(:subject_kind) and subject_key == ^arg(:subject_key)))
       prepare(build(sort: [changed_at: :asc]))
     end
+
+    read :since do
+      description("The changes of subjects of `kinds` at or after `from`, oldest first.")
+      argument(:kinds, {:array, :string}, allow_nil?: false)
+      argument(:from, :utc_datetime_usec, allow_nil?: false)
+      filter(expr(subject_kind in ^arg(:kinds) and changed_at >= ^arg(:from)))
+      prepare(build(sort: [changed_at: :asc]))
+    end
   end
 end
