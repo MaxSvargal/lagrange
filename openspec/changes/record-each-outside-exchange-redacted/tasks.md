@@ -1,6 +1,11 @@
 ## 1. The redactor
 
-- [ ] 1.1 Write `platform/FR-285/S1` to `S3` first in `packages/lagrange_kernel/test/lagrange/http/redact_test.exs`, S3 as a StreamData property; red while no module exists. Then add `Lagrange.Http.Redact.redact/2` (D3). Verify the three scenarios. Oracle: a redactor that masks only the plain value leaves the URL-encoded "p%40ss+w0rd%2F1" and fails S1; one that drops sensitive keys instead of masking their values loses the key and fails S2's "keeps every other key". {tokens: 35000}
+- [x] 1.1 Write `platform/FR-285/S1` to `S3` first in `packages/lagrange_kernel/test/lagrange/http/redact_test.exs`, S3 as a StreamData property; red while no module exists. Then add `Lagrange.Http.Redact.redact/2` (D3). Verify the three scenarios. Oracle: a redactor that masks only the plain value leaves the URL-encoded "p%40ss+w0rd%2F1" and fails S1; one that drops sensitive keys instead of masking their values loses the key and fails S2's "keeps every other key". {tokens: 35000}
+  Verify: `cd packages/lagrange_kernel && mix test test/lagrange/http/redact_test.exs` (2 tests and 1 property: FR-285/S1, S2 and S3 green).
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/http/redact.ex -- only the plain and Base64 forms of a named secret masked, no URL-encoded form
+  Caught-by: packages/lagrange_kernel/test/lagrange/http/redact_test.exs:27 -- "a secret in a query, a form body, a JSON body, a Basic header and a Base64 field is masked" (and the S3 property at :88)
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/http/redact.ex -- a sensitive key's value dropped to nil instead of masked
+  Caught-by: packages/lagrange_kernel/test/lagrange/http/redact_test.exs:49 -- "sensitive headers and keys are masked without being named, and the rest is kept"
 
 ## 2. The log
 
