@@ -20,7 +20,10 @@
 
 ## 3. The holder's bound (`testing/FR-1416`)
 
-- [ ] 3.1 After 1.1, create `packages/gatehouse/test/gatehouse/heavy_hold_bound_test.exs` with a `# protects:` header for `testing/FR-1416`, and write `S1` to `S3` first, `S1` and `S2` red on the base, where the run holds on. Then add the watchdog of design D3 to `hold/3`, reusing `Queue.Watch` and the tree stop of `testing/FR-1354`, plus `hold_max_minutes` in `packages/gatehouse/usage-rules.md` and `CHANGELOG.md`. Verify S1 to S3, `heavy_run_test.exs`, `heavy_hang_test.exs` and `heavy_signal_test.exs`. Oracle: a watchdog that halts without stopping the children leaves S1's command running and fails S1. {tokens: 50000}
+- [x] 3.1 After 1.1, create `packages/gatehouse/test/gatehouse/heavy_hold_bound_test.exs` with a `# protects:` header for `testing/FR-1416`, and write `S1` to `S3` first, `S1` and `S2` red on the base, where the run holds on. Then add the watchdog of design D3 to `hold/3`, reusing `Queue.Watch` and the tree stop of `testing/FR-1354`, plus `hold_max_minutes` in `packages/gatehouse/usage-rules.md` and `CHANGELOG.md`. Verify S1 to S3, `heavy_run_test.exs`, `heavy_hang_test.exs` and `heavy_signal_test.exs`. Oracle: a watchdog that halts without stopping the children leaves S1's command running and fails S1. {tokens: 50000}
+  Verify: `cd packages/gatehouse && mix test test/gatehouse/heavy_hold_bound_test.exs test/gatehouse/heavy_run_test.exs test/gatehouse/heavy_hang_test.exs test/gatehouse/heavy_signal_test.exs test/gatehouse/heavy_seat_holder_test.exs test/gatehouse/heavy_queue_test.exs`, 37 passed, and the bound tests 3 more times, 3 passed each; S1 and S2 were red on the base, the run held on. The watchdog is `Gatehouse.HeavyRun.Bound`, the run's group leader; it suspends the holder before it stops the children, so a run whose command ended cannot exit 0 before the halt. `Queue.Watch` gained `tree/2` (pids whose own CPU is not counted), `table/0`, and a `ps` run through a port that leaves itself out.
+  Fault-injection: packages/gatehouse/lib/gatehouse/heavy_run/bound.ex -- the watchdog halts without stopping the children (`stop_children()` left out)
+  Caught-by: packages/gatehouse/test/gatehouse/heavy_hold_bound_test.exs:129 -- "a holder past the wall time ends"
 
 ## 4. On dev1
 

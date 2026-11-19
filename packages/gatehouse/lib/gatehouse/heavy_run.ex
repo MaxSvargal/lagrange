@@ -17,7 +17,7 @@ defmodule Gatehouse.HeavyRun do
   down, their records in `/tmp` (`testing/FR-1231`).
   """
 
-  alias Gatehouse.HeavyRun.{Arrival, DockerDisk, Records, Turns}
+  alias Gatehouse.HeavyRun.{Arrival, Bound, DockerDisk, Records, Turns}
 
   @port 47_047
   @port_env "GATEHOUSE_HEAVY_PORT"
@@ -48,10 +48,12 @@ defmodule Gatehouse.HeavyRun do
         host_seat(label, opts, fn ->
           DockerDisk.check!()
           System.put_env(@inside_env, token)
+          bound = Bound.start(label, opts[:root] || Gatehouse.Config.root())
 
           try do
             fun.()
           after
+            Bound.stop(bound)
             System.delete_env(@inside_env)
           end
         end)
