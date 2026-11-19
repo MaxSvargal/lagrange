@@ -7,8 +7,8 @@ Before=systemd-user-sessions.service
 
 [Service]
 Type=oneshot
-Environment=LAGRANGE_VERDICTS={{ lagrange_loop_verdicts_stream }}
-ExecStart={{ lagrange_loop_verdict }} boot
+Environment=LAGRANGE_VERDICTS={{ lagrange_verdicts_stream }}
+ExecStart={{ lagrange_verdicts_writer }} boot
 
 [Install]
 WantedBy=multi-user.target

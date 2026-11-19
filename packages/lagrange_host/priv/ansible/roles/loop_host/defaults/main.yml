@@ -46,6 +46,15 @@ lagrange_loop_browser: /usr/local/bin/lagrange-browser
 lagrange_loop_green: /usr/local/bin/lagrange-green
 # Builds the landed commit's non-blocking products after a push to a row marked `canary: true` (`deployment/FR-418`, `deployment/FR-419`).
 lagrange_loop_canary: /usr/local/bin/lagrange-canary
+# The host's verdict stream (`deployment/FR-359`, design D1 to D3): the writer every host gate calls as its run starts
+# and ends, the reader, the stream in a directory of the loop group, and the unit that writes `lost` at boot.
+# Off, the writer, the reader and the boot unit are removed, so the gates record nothing, and the stream is kept.
+# The scripts default to this stream; another path reaches a writer only through its LAGRANGE_VERDICTS.
+lagrange_verdicts: true
+lagrange_verdicts_writer: /usr/local/bin/lagrange-verdict
+lagrange_verdicts_reader: /usr/local/bin/lagrange-verdicts
+lagrange_verdicts_stream: /var/lib/lagrange/verdicts/stream.jsonl
+lagrange_verdicts_units: /etc/systemd/system
 # When each account's lagrange-green-full.timer proves the tip of main whole with every tier (`deployment/FR-295`).
 lagrange_loop_green_full_schedule: "*-*-* 03:00:00"
 # When the owner's lagrange-seat-prune.timer removes the lane worktrees main already holds (`testing/FR-1342`),
