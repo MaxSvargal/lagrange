@@ -801,8 +801,8 @@ defmodule Lagrange.Hosting.Beam.Placements do
     end
   end
 
-  defp reading_key(%ExSandbox.Sandbox{id: id, template_ref: ref}),
-    do: if(environment_id(id), do: nil, else: template_key(ref))
+  defp reading_key(%ExSandbox.Sandbox{} = sandbox),
+    do: if(environment_id(sandbox.id), do: nil, else: template_key(sandbox.template_ref))
 
   defp sample(_sandbox_id, nil), do: :ok
 

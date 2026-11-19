@@ -380,12 +380,14 @@ fun Lagrange.Product.Declaration.sources/0
 fun Lagrange.Product.Declaration.subject_names/0
 fun Lagrange.Product.Declaration.subjects/0
 fun Lagrange.Product.Declaration.urgent_subjects/0
+fun Lagrange.Product.Info.directions/1
 fun Lagrange.Product.Info.extensions/1
 fun Lagrange.Product.Info.identity/1
 fun Lagrange.Product.Info.kinds/1
 fun Lagrange.Product.Info.left_out/1
 fun Lagrange.Product.Info.locales/1
 fun Lagrange.Product.Info.meters/1
+fun Lagrange.Product.Info.providers/1
 fun Lagrange.Product.Info.sources/1
 fun Lagrange.Product.Info.subject_names/1
 fun Lagrange.Product.Info.subjects/1

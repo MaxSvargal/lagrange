@@ -200,9 +200,6 @@
         "no Ash resource owns `oban_jobs`"
   },
   "read_then_filter" => %{
-    "packages/lagrange_hosting/lib/lagrange/hosting/beam/eviction.ex" =>
-      "the query keeps each sandbox's latest stop with `distinct`; a detail condition " <>
-        "in the query would apply before `distinct` and find an older eviction",
     "packages/lagrange_loop/lib/lagrange/loop/mcp.ex" =>
       "a presence row counts only while its server's process lives, " <>
         "checked with `Process.alive?/1` or `kill -0`; no column holds that",
@@ -210,16 +207,15 @@
       "the query keeps each environment's latest deployment with `distinct`; a state " <>
         "condition in the query would apply before `distinct` and keep the latest live " <>
         "one instead, so `Enum.filter/2` drops environments whose latest is not live",
-    "packages/lagrange_hosting/lib/lagrange/hosting/beam/eviction.ex" =>
-      "the query keeps each sandbox's latest stop with `distinct`; an eviction condition " <>
-        "in the query would apply before `distinct` and keep the latest eviction instead, " <>
-        "so `Enum.filter/2` drops sandboxes whose latest stop was not an eviction",
     "packages/lagrange_hosting/lib/lagrange/hosting/reconcile.ex" =>
       "`Enum.count/2` over rows the query already chose, counting which " <>
         "`:mark_failed` updates succeeded; nothing is filtered out",
     "packages/lagrange_hosting/lib/lagrange/hosting/reap_storage.ex" =>
       "`Enum.count/2` over rows the query already chose, counting which " <>
         "`:release` updates succeeded; nothing is filtered out",
+    "packages/lagrange_hosting/lib/lagrange/hosting/beam/placements.ex" =>
+      "`Enum.count/2` over rows the query already chose, counting which " <>
+        "stale starts `withdraw_start/2` withdrew; nothing is filtered out",
     "packages/lagrange_app/lib/lagrange_app/probe.ex" =>
       "the probe seeds a generated app's resource it knows only at run time; " <>
         "`Enum.filter/2` keeps the visitor's own row without assuming the " <>
