@@ -11,18 +11,10 @@ defmodule Mix.Tasks.Host.Rehearse do
 
       mix host.rehearse backups
 
-  An argument naming a Molecule scenario of the product's `ops/ansible/molecule` or the
-  package's runs that scenario against a systemd container, built from the package's
-  `Dockerfile.molecule` when the image is missing. In a directory without `ops/host.exs`,
-  as the Lagrange checkout, a package's scenario runs against the demo product root the
-  package ships (`LagrangeHost.demo_root/0`, `deployment/FR-226`).
-
   `--json` prints the result as one `{status, item, detail, next}` object, and the
   scripts' output on stderr.
 
-  A fixture rehearsal builds releases, so it takes the machine's heavy-run turn
-  (`Gatehouse.HeavyRun.turn/2`) when Gatehouse is loaded, as a scenario does
-  (`testing/FR-1008`).
+  A scenario argument and the heavy-run turn: the package README, `mix host.rehearse`.
   """
   use Mix.Task
 

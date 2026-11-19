@@ -181,6 +181,11 @@ defmodule Lagrange.Hosting do
     # library code: Ash resources with a repo cannot live in `ex_sandbox`.
     resource Lagrange.Hosting.Beam.Gateway do
       define(:readmit_gateway, action: :readmit)
+
+      define(:set_production_eviction,
+        action: :set_production_eviction,
+        args: [:evict_production]
+      )
     end
 
     resource(Lagrange.Hosting.Beam.Placement)
@@ -228,6 +233,9 @@ defmodule Lagrange.Hosting do
     to: Lagrange.Hosting.Interface
 
   defdelegate reconcile_sandboxes(opts \\ []), to: Lagrange.Hosting.Interface
+
+  @doc "Whether a start short of memory may stop idle production sandboxes on `gateway` (`sandbox/FR-329`)."
+  defdelegate production_eviction?(gateway), to: Lagrange.Hosting.Beam.Eviction, as: :production?
   # A mechanism's live state, surfaced as platform-facing
   # data for the first time -- see `Interface.sandbox_status/2`.
   defdelegate sandbox_status(sandbox_record, opts \\ []), to: Lagrange.Hosting.Interface

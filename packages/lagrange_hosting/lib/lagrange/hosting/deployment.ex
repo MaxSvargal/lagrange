@@ -206,6 +206,19 @@ defmodule Lagrange.Hosting.Deployment do
       public?(true)
     end
 
+    attribute :waiting_since, :utc_datetime_usec do
+      description(
+        "When the build began waiting for room on the host, while it waits (`sandbox/FR-324`)."
+      )
+
+      public?(true)
+    end
+
+    attribute :wait_detail, :string do
+      description("What the build is waiting for, while it waits (`sandbox/FR-324`).")
+      public?(true)
+    end
+
     attribute :phase_times, :map do
       description(
         "When the deployment entered each state it advanced to, state name to ISO 8601 (`sandbox/FR-257`)."
@@ -312,6 +325,13 @@ defmodule Lagrange.Hosting.Deployment do
 
       accept([])
       change(set_attribute(:in_place, true))
+    end
+
+    update :wait_for_room do
+      description("Sets or clears the build's wait for room on the host (`sandbox/FR-324`).")
+
+      require_atomic?(false)
+      accept([:waiting_since, :wait_detail])
     end
 
     update :attach_failure do

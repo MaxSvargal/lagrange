@@ -103,7 +103,7 @@ defmodule Lagrange.Hosting.Workers.AwaitCapacity do
   end
 
   defp attempt(record) do
-    if Placements.room_for?(record) do
+    if Placements.room_for?(record) or Placements.make_room(record) do
       started(record, Lifecycle.start_sandbox(record))
     else
       {:snooze, Placements.recheck_in(@recheck_seconds)}

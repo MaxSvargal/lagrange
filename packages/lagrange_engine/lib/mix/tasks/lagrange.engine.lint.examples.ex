@@ -67,7 +67,7 @@ defmodule Mix.Tasks.Lagrange.Engine.Lint.Examples do
     apps
     |> Enum.flat_map(fn {app, _path} ->
       _loaded = Application.load(app)
-      Application.get_env(app, :ash_domains, [])
+      Lagrange.Config.get_env(app, :ash_domains, [])
     end)
     |> Enum.flat_map(&Ash.Domain.Info.resources/1)
     |> Enum.uniq()

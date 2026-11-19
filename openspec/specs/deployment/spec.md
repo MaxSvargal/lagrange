@@ -1729,3 +1729,154 @@ After the health item `mix host.deploy` SHALL request over HTTPS the `published_
 - **GIVEN** four published hosts
 - **WHEN** `mix host.sites --wake --batch 3` runs
 - **THEN** it evaluates the wake on the host twice, for the first three hosts and then the fourth, each before any of its hosts is requested, and a wake that exits 1 fails the run
+
+### Requirement: `deployment/FR-423` - a nightly runs the tiers only where the product defines them
+
+A `--nightly` run of `lagrange-prepush` SHALL run `mix test.tiers` after `mix
+prepush` only when `mix help test.tiers` exits 0 in the seat clone. Otherwise
+it SHALL write `tiers: none defined` to the run's log and the note of its
+verdict row, and the run SHALL exit with the exit of `mix prepush`.
+
+#### Scenario: a product without tiers is green on a green tree {#deployment/FR-423/S1}
+- **GIVEN** a product whose `mix help test.tiers` exits 1 and whose `mix prepush` exits 0
+- **WHEN** `lagrange-prepush REPO main SHA --nightly` runs
+- **THEN** the run exits 0, runs no `mix test.tiers`, and its log holds `tiers: none defined`
+
+#### Scenario: a product with tiers runs them {#deployment/FR-423/S2}
+- **GIVEN** a product whose `mix help test.tiers` exits 0 and whose `mix test.tiers` exits 1
+- **WHEN** the same nightly runs
+- **THEN** `mix test.tiers` runs after `mix prepush` and the run exits 1
+
+### Requirement: `deployment/FR-424` - the pinned browser is a command on every turn account's PATH
+
+`lagrange-browser` SHALL link the full chromium of the pinned Playwright
+revision as `chromium` in `ACCOUNT_HOME/.local/bin`, for the loop owner and
+each pool user that runs turns, run as that account, and SHALL print
+`failed:` with exit 1 when the linked binary does not run `--version`. The
+loop and gate units SHALL carry `ACCOUNT_HOME/.local/bin` on their PATH.
+
+#### Scenario: the link is written {#deployment/FR-424/S1}
+- **GIVEN** a complete pinned chromium in the account's cache and no `~/.local/bin/chromium`
+- **WHEN** `lagrange-browser` runs for that account
+- **THEN** `~/.local/bin/chromium` links to the pinned binary and `chromium --version` exits 0
+
+#### Scenario: a broken binary is named {#deployment/FR-424/S2}
+- **GIVEN** a pinned chromium whose `--version` exits non-zero
+- **WHEN** `lagrange-browser` runs
+- **THEN** it prints `failed:` naming the binary and exits 1
+
+#### Scenario: a pool user gets its own {#deployment/FR-424/S3}
+- **GIVEN** a pool user that runs turns and has no browser cache
+- **WHEN** the role converges
+- **THEN** that user's cache holds the pinned browsers and its `~/.local/bin/chromium` runs
+
+### Requirement: `deployment/FR-294` - a prepush proof runs ahead of the loop's work, and both have a memory ceiling
+
+For every loop owner, the loop_host play SHALL write the `systemd --user` unit `prepush.slice` with `CPUWeight=1000` and `IOWeight=1000`, and the drop-in `app.slice.d/10-lagrange.conf` with `CPUWeight=100` and `IOWeight=100`, so a prepush proof gets ten shares of a contested CPU for every one the loop's units and attended `systemd-run --user` runs get. The proof slice's name SHALL hold no `-`, so it sits beside `app.slice` and not under it. Both files SHALL carry `MemoryHigh` and `MemoryMax` from the role's defaults: the proof slice's fits the most test lanes the gate's budget runs on the host, and `app.slice`'s leaves room for the system and a proof when a process in it runs away. When either file changes, the play SHALL reload the owner's user manager. `lagrange-prepush` SHALL start its unit in `prepush.slice`. A second converge SHALL change nothing.
+
+#### Scenario: the converge weighs the proof ten to one over the loop's work {#deployment/FR-294/S1}
+- **GIVEN** a repository row marked `prepush: true` that the owner works in
+- **WHEN** the loop play converges, and then converges again
+- **THEN** the owner's `prepush.slice` holds `CPUWeight=1000` and `IOWeight=1000`, `app.slice.d/10-lagrange.conf` holds `CPUWeight=100` and `IOWeight=100`, the proof slice's name holds no `-`, and the second converge reports no change
+
+#### Scenario: a prepush unit starts in the proof slice {#deployment/FR-294/S2}
+- **GIVEN** the converged account
+- **WHEN** `lagrange-prepush` starts a proof of a branch
+- **THEN** it calls `systemd-run --user` with the unit `lagrange-prepush-<short>` and `--slice=prepush.slice`
+
+#### Scenario: both slices carry a memory ceiling {#deployment/FR-294/S3}
+- **GIVEN** the role's memory defaults, and separately an owner with no repository marked `prepush: true`
+- **WHEN** the loop play converges
+- **THEN** `prepush.slice` holds the proof's `MemoryHigh` and `MemoryMax`, `app.slice.d/10-lagrange.conf` holds the loop's `MemoryHigh` and `MemoryMax`, and the owner without a prepush repository still gets the drop-in with the loop's ceiling
+
+### Requirement: `deployment/FR-390` - a one-off release command starts the app offline and AshOban accepts it
+
+`LagrangeApp.Release.start_offline/2` SHALL load the product's OTP application, and unless it is already started, set Oban to `testing: :manual` and the endpoint to `server: false`, merged over the product's own settings, before it starts the application and its dependencies. It SHALL NOT set Oban `plugins: false` or `queues: false`. The start SHALL succeed for a product whose AshOban triggers or scheduled actions need a cron, SHALL run no queue, plugin, cron or leader election, and SHALL leave inserted jobs in the database for a running node.
+
+#### Scenario: a product with an AshOban cron starts offline {#deployment/FR-390/S1}
+- **GIVEN** a fixture product with an AshOban scheduled action and the production Oban settings
+- **WHEN** `start_offline/2` runs
+- **THEN** it returns `{:ok, started}` and `Oban.config().testing` is `:manual`
+
+#### Scenario: no job runs during a command {#deployment/FR-390/S2}
+- **GIVEN** the started fixture of S1 and an inserted job on a queue the product configures
+- **WHEN** the command ends
+- **THEN** the job is still `available` in `oban_jobs`
+
+#### Scenario: the endpoint does not take the port {#deployment/FR-390/S3}
+- **GIVEN** `PHX_SERVER` set and the port taken by another process
+- **WHEN** `start_offline/2` runs
+- **THEN** it starts and the other process keeps the port
+
+#### Scenario: plugins false is the known failure {#deployment/FR-390/S4}
+- **GIVEN** the fixture of S1 with Oban `plugins: false`
+- **WHEN** the application starts
+- **THEN** AshOban raises that cron is not configured, so a kit that set `plugins: false` fails this scenario
+
+### Requirement: `deployment/FR-391` - the pending-migrations count reads and never writes
+
+`LagrangeApp.Release.pending_migrations/1` SHALL return the sorted versions of the migration files of the repo's migration paths that `schema_migrations` does not list, using one `select` on `schema_migrations`. It SHALL NOT call `Ecto.Migrator.migrations/1` or `/2`, SHALL NOT create or alter any table, and SHALL work for a database role without the right to create tables. When `schema_migrations` does not exist it SHALL return every version.
+
+#### Scenario: an unprivileged role counts {#deployment/FR-391/S1}
+- **GIVEN** a database role with `select` and no `create` right, and one unapplied migration file
+- **WHEN** `pending_migrations/1` runs
+- **THEN** it returns that version and the role has created nothing
+
+#### Scenario: all applied is empty {#deployment/FR-391/S2}
+- **GIVEN** every migration file applied
+- **WHEN** `pending_migrations/1` runs
+- **THEN** it returns `[]`
+
+#### Scenario: no version table is every version {#deployment/FR-391/S3}
+- **GIVEN** an empty database
+- **WHEN** `pending_migrations/1` runs
+- **THEN** it returns every migration version and creates no table
+
+### Requirement: `deployment/FR-392` - the health contract answers 200 only on a database that is ready
+
+`LagrangeApp.Health.check/1` SHALL return `{200, body}` only when the repo answers a query and `pending_migrations/1` is `[]`, with `body.status` `"ok"`. Otherwise it SHALL return `{503, body}` with `body.status` `"error"` and `body.reason` one of `"database_unreachable"`, `"migrations_pending"` or `"migrations_unknown"`, the last when the count itself fails; `migrations_pending` SHALL add `body.pending`, the number of versions. `LagrangeApp.Health.Plug` SHALL send that answer as JSON with a product version header the product names. The contract is the handler that `deployment/FR-387` requires of a served product, and the function SHALL be callable from the `serve.pending` expression without a web request.
+
+#### Scenario: a ready database is 200 {#deployment/FR-392/S1}
+- **GIVEN** a migrated database
+- **WHEN** `check/1` runs
+- **THEN** it returns `{200, %{status: "ok"}}`
+
+#### Scenario: an empty database is 503 with a reason {#deployment/FR-392/S2}
+- **GIVEN** the empty database of 2026-11-13, with no tables
+- **WHEN** `check/1` runs
+- **THEN** it returns `{503, %{status: "error", reason: "migrations_pending", pending: n}}` with `n` above 0
+
+#### Scenario: an unreachable database is 503 {#deployment/FR-392/S3}
+- **GIVEN** a repo whose connection is refused
+- **WHEN** the plug answers a request
+- **THEN** the status is 503 and the body reason is `database_unreachable`
+
+#### Scenario: a failing count is 503, not a crash {#deployment/FR-392/S4}
+- **GIVEN** a repo that answers a query but whose count raises
+- **WHEN** `check/1` runs
+- **THEN** it returns 503 with reason `migrations_unknown`
+
+### Requirement: `deployment/FR-414` - a converge of a converged host reports no change
+
+A `mix host.converge` of a loop host that the previous converge left in the
+declared state, with no edit of the declaration between them, SHALL report
+`changed=0`. In the `loop_host` role the retire task SHALL count a unit of a
+retired account only when it is enabled by a link or active, never when it
+is static; the plugin task SHALL report a change only when the recorded
+marketplace or plugin entry differs after its `claude plugin` call; and the
+sharing task SHALL treat an entry as unshared only when its group is not the loop group, its group lacks a bit its owner has, or it is a directory without set-group-ID, so a read-only entry that its group can read is shared, and SHALL report every repair as a change.
+
+#### Scenario: a retired account with a static unit is not retired again {#deployment/FR-414/S1}
+- **GIVEN** a retired account whose `lagrange-green.service` is static and whose other units are disabled and stopped
+- **WHEN** the loop play converges
+- **THEN** the retire task reports `ok`, and no `systemctl disable` or `stop` runs
+
+#### Scenario: an update that moves nothing is not a change {#deployment/FR-414/S2}
+- **GIVEN** an installed plugin recorded at a commit other than the checkout's, and a `claude plugin update` that leaves the record as it was
+- **WHEN** the loop play converges
+- **THEN** the plugin task reports `ok`
+
+#### Scenario: a read-only entry is shared and a missing owner bit is a change {#deployment/FR-414/S3}
+- **GIVEN** a converged host with shared checkouts, a file of mode `0444` owned by the account below the checkout, then a file of mode `0644` owned by the account
+- **WHEN** the loop play converges after each
+- **THEN** the `0444` file stays `0444` and the sharing task reports `ok`, the `0644` file becomes `0664` and the sharing task reports `changed`

@@ -81,30 +81,40 @@ defmodule Lagrange.Hosting.Workers.IdleSandboxSweepWorker do
     end
   end
 
-  # ⚠️ Returns `false` on every uncertainty, including a scrape that ran but
-  # could not vouch for its own answer. See the moduledoc.
   defp signal_fresh? do
+    case activity_signal() do
+      :fresh -> true
+      {:stale, why} -> refuse(why)
+    end
+  end
+
+  @doc """
+  Whether the request-activity signal can vouch for idleness. Stale on every
+  uncertainty, including a scrape that ran but could not vouch for its own
+  answer; pressure eviction (`Lagrange.Hosting.Beam.Eviction`) stops nothing then.
+  """
+  @spec activity_signal() :: :fresh | {:stale, String.t()}
+  def activity_signal do
     case RequestActivityScrapeWorker.last_pass() do
       nil ->
-        refuse("no request-activity scrape has ever completed")
+        {:stale, "no request-activity scrape has ever completed"}
 
       %{authoritative?: false} ->
-        refuse("the most recent request-activity scrape could not be trusted")
+        {:stale, "the most recent request-activity scrape could not be trusted"}
 
       %{completed_at: at} ->
         stale_after = 2 * RequestActivityScrapeWorker.interval_seconds()
 
         cond do
           RequestActivityScrapeWorker.failed_since_last_pass?() ->
-            refuse(
-              "the latest request-activity scrape attempt failed after the last completed one"
-            )
+            {:stale,
+             "the latest request-activity scrape attempt failed after the last completed one"}
 
           DateTime.diff(DateTime.utc_now(), at, :second) > stale_after ->
-            refuse("the most recent request-activity scrape completed over #{stale_after}s ago")
+            {:stale, "the most recent request-activity scrape completed over #{stale_after}s ago"}
 
           true ->
-            true
+            :fresh
         end
     end
   end

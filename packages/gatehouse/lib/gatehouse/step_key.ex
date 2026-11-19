@@ -14,7 +14,7 @@ defmodule Gatehouse.StepKey do
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.Step
+  alias Gatehouse.{CodePath, Step}
   alias Gatehouse.Tests.{Settings, Store}
 
   @doc "The key store of the repository holding `root`."
@@ -196,25 +196,46 @@ defmodule Gatehouse.StepKey do
     [System.version(), System.otp_release() | digests]
   end
 
-  defp codes(modules) do
+  # `%{module => code}` for `modules`. A module not loaded yet is read from
+  # the beam file the code server would load, not loaded: loading every
+  # module of an application asks the code server once or twice for each,
+  # and under load those requests pass a test's timeout.
+  @doc false
+  @spec codes([module()]) :: %{module() => binary() | String.t()}
+  def codes(modules) do
+    beams =
+      if Enum.all?(modules, &:erlang.module_loaded/1), do: %{}, else: CodePath.beams()
+
     modules
-    |> Task.async_stream(&{&1, code(&1)}, ordered: false, timeout: :infinity)
+    |> Task.async_stream(&{&1, code(&1, beams)}, ordered: false, timeout: :infinity)
     |> Map.new(fn {:ok, pair} -> pair end)
   end
 
   # A module's code is the content of its source file: each worktree
   # compiles its own copy, and a module that holds its own path (`__DIR__`)
   # compiles to other bytes in each. A module with no readable source counts
-  # by its compiled md5.
-  defp code(module) do
+  # by its compiled md5. A beam file that cannot be read is left to the code
+  # server, as before.
+  defp code(module, beams) do
+    with false <- :erlang.module_loaded(module),
+         {:ok, path} <- Map.fetch(beams, Atom.to_string(module)),
+         {:ok, info} <- CodePath.compile_info(path),
+         {:ok, md5} <- CodePath.md5(path) do
+      source(info[:source]) || md5
+    else
+      _ -> loaded_code(module)
+    end
+  end
+
+  defp loaded_code(module) do
     case Code.ensure_loaded(module) do
-      {:module, _} -> source(module) || module.module_info(:md5)
+      {:module, _} -> source(module.module_info(:compile)[:source]) || module.module_info(:md5)
       {:error, reason} -> "unloaded #{inspect(module)} #{reason}"
     end
   end
 
-  defp source(module) do
-    with source when is_list(source) <- module.module_info(:compile)[:source],
+  defp source(source) do
+    with source when is_list(source) <- source,
          {:ok, text} <- File.read(source) do
       :crypto.hash(:sha256, text)
     else

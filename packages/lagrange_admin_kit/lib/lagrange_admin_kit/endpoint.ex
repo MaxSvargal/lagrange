@@ -12,11 +12,6 @@ defmodule LagrangeAdminKit.Endpoint do
     * `:product_admin` -- the product's `LagrangeAdminWeb.ProductAdmin` declaration.
     * `:studio` and `:gallery` -- `{otp_app, endpoint}` of the customer
       endpoints that serve recorded pictures and template previews.
-
-  The endpoint's `:session_options` config is optional: `session_options/2`
-  fills the key and salts from the app's name and holds the cookie to
-  `admin-console/FR-001`. Its `:check_origin` config may narrow the live socket's
-  origin check; turning it off fails the compile.
   """
   @moduledoc tier: :extension
 

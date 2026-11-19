@@ -72,7 +72,7 @@ defmodule LagrangeTestKit.Queries do
     do:
       for(
         {app, _description, _vsn} <- Application.loaded_applications(),
-        repo <- Application.get_env(app, :ecto_repos, []),
+        repo <- LagrangeTestKit.Config.get_env(app, :ecto_repos, []),
         uniq: true,
         do: repo
       )

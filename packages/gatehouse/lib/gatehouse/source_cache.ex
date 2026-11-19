@@ -132,6 +132,10 @@ defmodule Gatehouse.SourceCache do
     end
   end
 
+  # Whether `once/2` keeps values: a listing shared by keys pays off only then.
+  @doc false
+  def memoized?, do: Process.get(@memo) != nil
+
   @doc """
   `fun.(key)`, once per run within `memoized/1`, else on every call. A
   process asking for a key another process of the run is computing waits

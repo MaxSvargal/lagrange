@@ -152,7 +152,12 @@ defmodule LagrangeGen.Mounts do
 
   # --- HEEx tags -------------------------------------------------------------
 
-  defp tags(source), do: tags(source, 0, [])
+  @doc """
+  The tags of a HEEx `source` in order, each `{kind, name, at, text}`: `kind`
+  is `:open`, `:close` or `:self`, `at` its byte offset. Comments are skipped.
+  """
+  @spec tags(String.t()) :: [{:open | :close | :self, String.t(), non_neg_integer(), String.t()}]
+  def tags(source), do: tags(source, 0, [])
 
   defp tags(<<"<!--", rest::binary>>, at, acc) do
     case :binary.match(rest, "-->") do
