@@ -135,8 +135,23 @@ exit "$code"
         {"STUB_GATE", Path.join(dir, "gate.sh")},
         {"STUB_HEAVY_EXIT", Path.join(dir, "heavy_exit")},
         {"LAGRANGE_LANE_GATE_LOADAVG", Path.join(dir, "loadavg")},
+        {"LAGRANGE_LANE_GATE_CONF", Path.join(dir, "lane-gate-demo.env")},
         {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")}
       ]
+  end
+
+  defp settings(dir), do: Path.join(home(dir), ".config/lagrange/lane-gate-demo.env")
+
+  # The role's settings without its wall times and orphan time, so each scenario sets its own through the environment.
+  defp timeless_settings(dir) do
+    kept =
+      dir
+      |> settings()
+      |> File.read!()
+      |> String.split("\n")
+      |> Enum.reject(&(&1 =~ ~r/^LANE_GATE_(MAX_S_[A-Z]+|ORPHAN_S)=/))
+
+    File.write!(Path.join(dir, "lane-gate-demo.env"), Enum.join(kept, "\n"))
   end
 
   # Runs the entry with `bundle` on its stdin, as `ssh HOST lagrange-lane-gate demo < bundle` does.
@@ -254,6 +269,7 @@ exit "$code"
     %{tmp_dir: dir} = copy(context)
     File.write!(Path.join(dir, "loadavg"), "0.50 0.40 0.30 1/100 1234\n")
     File.write!(Path.join(dir, "log"), "")
+    timeless_settings(dir)
     File.mkdir_p!(Path.join(dir, "units"))
     %{tmp_dir: dir}
   end
@@ -537,6 +553,21 @@ exit "$code"
       assert [heavy, precommit] = units_started(dir)
       assert heavy =~ ~r/ RuntimeMaxSec=60$/, heavy
       assert precommit =~ ~r/ RuntimeMaxSec=$/, precommit
+    end
+  end
+
+  describe "deployment/FR-448/S2" do
+    @describetag scenario: "deployment/FR-448/S2"
+
+    test "the role writes both wall times and the orphan time from its defaults, and a second converge changes nothing",
+         %{tmp_dir: dir, first_converge: first} do
+      body = File.read!(settings(dir))
+      assert body =~ "LANE_GATE_MAX_S_PRECOMMIT=3600\n", first <> body
+      assert body =~ "LANE_GATE_MAX_S_HEAVY=14400\n", body
+      assert body =~ "LANE_GATE_ORPHAN_S=300\n", body
+
+      {again, 0} = converge(dir)
+      assert again =~ "changed=0", again
     end
   end
 
