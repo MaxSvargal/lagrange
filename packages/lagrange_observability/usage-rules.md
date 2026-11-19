@@ -19,4 +19,9 @@ funnel events.
 - Declare an objective on the resource or flow; the alert rules come from
   `Lagrange.Observability.alert_rules/0`. Read them with `alerts/1`,
   `objectives/1` and `health/1`.
+- Read a source's metric for a chart with
+  `Lagrange.Observability.series/4`; it picks raw, minute or hour rows and
+  answers at most 2,000 points with the resolution it used.
+- Subscribe to `Lagrange.Observability.Live.source_topic/1` and
+  `state_topic/1` for kept batches and state changes.
 - The tables' migrations are the host's.

@@ -35,6 +35,18 @@ defmodule Lagrange.Observability.Test.Otlp do
     }
   end
 
+  defp base do
+    case :persistent_term.get({__MODULE__, :base}, nil) do
+      nil ->
+        base = System.system_time(:microsecond)
+        :persistent_term.put({__MODULE__, :base}, base)
+        base
+
+      base ->
+        base
+    end
+  end
+
   @doc "OTLP attributes from a map of strings and integers."
   def attributes(map) do
     for {key, value} <- map do
@@ -55,8 +67,14 @@ defmodule Lagrange.Observability.Test.Otlp do
   def any(value) when is_list(value),
     do: %{"arrayValue" => %{"values" => Enum.map(value, &any/1)}}
 
-  @doc "Posts `body` to the ingest at `path` with `token` and `seq`; returns the conn."
+  @doc """
+  Posts `body` to the ingest at `path` with `token` and `seq`; returns the conn.
+  A `seq` below 2^32 counts microseconds from the run's start, so it reads as
+  a batch created now, as an agent's sequence does.
+  """
   def post(path, token, body, seq \\ nil, method \\ :post) do
+    seq = if is_integer(seq) and seq < 4_294_967_296, do: base() + seq, else: seq
+
     method
     |> conn(path, if(is_binary(body), do: body, else: JSON.encode!(body)))
     |> put_req_header("content-type", "application/json")

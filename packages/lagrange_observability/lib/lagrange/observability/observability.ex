@@ -39,6 +39,15 @@ defmodule Lagrange.Observability do
     end
 
     resource Lagrange.Observability.Batch
+    resource Lagrange.Observability.HourRollup
+
+    resource Lagrange.Observability.State do
+      define(:put_state, action: :put, args: [:subject_kind, :subject_key, :value])
+    end
+
+    resource Lagrange.Observability.StateEvent do
+      define(:state_history, action: :history, args: [:subject_kind, :subject_key])
+    end
   end
 
   @doc """
@@ -116,6 +125,22 @@ defmodule Lagrange.Observability do
 
     :ok
   end
+
+  @doc """
+  `metric` of `source` over `range`, `{from, to}` or the seconds before
+  `now:`, at the finest resolution with at most 2,000 points.
+  """
+  @spec series(String.t(), Source.t(), {DateTime.t(), DateTime.t()} | pos_integer(), keyword()) ::
+          Lagrange.Observability.Series.t()
+  def series(metric, source, range, opts \\ [])
+
+  def series(metric, source, seconds, opts) when is_integer(seconds) and seconds > 0 do
+    now = Keyword.get_lazy(opts, :now, &DateTime.utc_now/0)
+    series(metric, source, {DateTime.add(now, -seconds), now}, opts)
+  end
+
+  def series(metric, source, {from, to}, _opts),
+    do: Lagrange.Observability.Series.read(metric, source, {from, to})
 
   @doc "Every objective's 30-day budget left and current burns, least left first."
   @spec objectives(keyword()) :: [map()]

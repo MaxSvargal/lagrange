@@ -2,7 +2,8 @@ defmodule Lagrange.Observability.Rollup do
   @moduledoc """
   One metric's aggregate for one minute on one node, per bounded tag set
   (`observability/FR-005`): a counter's count, a sum's total, a
-  distribution's bucket counts or a last value.
+  distribution's bucket counts or a last value; a gauge's sum, count,
+  min and max folded from batches (`FR-018`).
   """
   @moduledoc tier: :internal
   use Ash.Resource,
@@ -88,7 +89,7 @@ defmodule Lagrange.Observability.Rollup do
     attribute :kind, :atom do
       allow_nil?(false)
       public?(true)
-      constraints(one_of: [:counter, :sum, :distribution, :last_value])
+      constraints(one_of: [:counter, :sum, :distribution, :last_value, :gauge])
     end
 
     attribute :count, :integer do
@@ -98,6 +99,8 @@ defmodule Lagrange.Observability.Rollup do
     end
 
     attribute(:value, :float, public?: true)
+    attribute(:min, :float, public?: true)
+    attribute(:max, :float, public?: true)
 
     attribute :bounds, {:array, :integer} do
       allow_nil?(false)
@@ -132,13 +135,15 @@ defmodule Lagrange.Observability.Rollup do
         :kind,
         :count,
         :value,
+        :min,
+        :max,
         :bounds,
         :buckets
       ])
 
       upsert?(true)
       upsert_identity(:per_minute)
-      upsert_fields([:tags, :kind, :count, :value, :bounds, :buckets])
+      upsert_fields([:tags, :kind, :count, :value, :min, :max, :bounds, :buckets])
     end
 
     destroy :prune do

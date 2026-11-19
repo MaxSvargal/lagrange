@@ -172,6 +172,16 @@
     "packages/lagrange_engine/lib/lagrange/engine/flow/stranded.ex" =>
       "reads the run ids of live flow-step `Oban.Job` rows by `args->>'run_id'`; " <>
         "no Ash resource owns `oban_jobs`",
+    "packages/lagrange_observability/lib/lagrange/observability/partitions.ex" =>
+      "creates, attaches and drops the day partitions of `observability_batches` " <>
+        "and reads `pg_inherits`; DDL and the catalog have no Ash resource",
+    "packages/lagrange_observability/lib/lagrange/observability/fold.ex" =>
+      "marks a page of batches folded by id, inserts a late batch's marker with " <>
+        "`ON CONFLICT DO NOTHING` on the partitioned table, whose upsert AshPostgres " <>
+        "cannot express, and prunes hour rollups by one counted DELETE",
+    "packages/lagrange_observability/lib/lagrange/observability/series.ex" =>
+      "unnests a batch's payload records and steps rollups into time buckets " <>
+        "with `floor(extract(epoch ...))` grouping; no Ash aggregate expresses either",
     "packages/lagrange_observability/lib/lagrange/observability/queue_depth.ex" =>
       "one grouped count of waiting `Oban.Job` rows per queue and state for the " <>
         "queue-depth poller; no Ash resource owns `oban_jobs`",
