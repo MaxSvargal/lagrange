@@ -46,7 +46,7 @@ dependents again.
 
 ## What Changes
 
-- **Every child a gate starts is bounded and reaped** (`testing/FR-1389`).
+- **Every child a gate starts is bounded and reaped** (`testing/FR-1397`).
   One runner starts each child command of `packages/gatehouse/lib` and of the
   gate steps in `ops/lib`: in a process group of its own, ended when it has
   printed nothing and used no CPU for `heavy_run: [hang_minutes:]` (30 by
@@ -58,24 +58,24 @@ dependents again.
   used no CPU for N minutes: COMMAND in DIR`. A source rule refuses a new
   bare `System.cmd`, `Port.open` of a command or `Mix.shell().cmd` in those
   directories.
-- **The overload rerun and the remote streams end a hang** (`testing/FR-1390`).
+- **The overload rerun and the remote streams end a hang** (`testing/FR-1398`).
   The overload rerun's local and remote runs, the remote seat's stream and
   the precommit offload's stream end at the same quiet bound; the step is
   then failed with both runs' text and the hung line naming the seat and the
   command, and the gate goes on to its verdict instead of waiting.
-- **A waiting gate prints a heartbeat** (`testing/FR-1391`). A gate that has
+- **A waiting gate prints a heartbeat** (`testing/FR-1399`). A gate that has
   printed nothing for 60 s while steps run, or while the overload rerun
   waits for a seat or runs, prints one line naming the gate's time so far
   and each running step with its time and the age of its last output.
 
-- **Gate code never moves the VM's working directory** (`testing/FR-1392`).
+- **Gate code never moves the VM's working directory** (`testing/FR-1400`).
   `Remote.run/2` passes the root to its commands instead of `File.cd!`; a
   step whose Mix task Mix would recurse over umbrella children in the gate's
   VM runs as a child process; the gate checks the working directory as each
   step lands, sets it back and fails the step that moved it, naming the
-  directory; the source rule of `testing/FR-1389` also refuses `File.cd`,
+  directory; the source rule of `testing/FR-1397` also refuses `File.cd`,
   `File.cd!` and `:file.set_cwd`.
-- **A green overload rerun lets its dependents run** (`testing/FR-1393`).
+- **A green overload rerun lets its dependents run** (`testing/FR-1401`).
   After the reruns, each step a now-green rerun blocked, with no other red
   blocker, runs on the same tree, and its result replaces the block.
 
@@ -87,11 +87,11 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: `testing/FR-1389` to `testing/FR-1393` (added).
-  `testing/FR-1390` bounds the waits `testing/FR-1349` and
+- `testing`: `testing/FR-1397` to `testing/FR-1401` (added).
+  `testing/FR-1398` bounds the waits `testing/FR-1349` and
   `testing/FR-1347` (in `route-heavy-runs-to-the-seat-that-finishes-first`)
-  introduced, and `testing/FR-1393` completes the green rerun of
-  `testing/FR-1349`; `testing/FR-1389` reuses the quiet test and the setting of
+  introduced, and `testing/FR-1401` completes the green rerun of
+  `testing/FR-1349`; `testing/FR-1397` reuses the quiet test and the setting of
   `testing/FR-1356` (in `stop-only-your-own-heavy-run-and-end-a-hung-one`).
 
 ## Non-Goals
@@ -123,7 +123,7 @@ None.
 
 - Axonn's `mutants.check` reads and writes a path relative to the working
   directory (apps/axonn/dev/mix_tasks/mutants.check.ex, lines 53, 260
-  and 299). That is Axonn's code; with `testing/FR-1392` the directory stays
+  and 299). That is Axonn's code; with `testing/FR-1400` the directory stays
   the root, and making the path absolute is an Axonn follow-up.
 
 ## Metric
@@ -134,7 +134,7 @@ None.
   for longer than `hang_minutes` and no hung line after it.
 - Prepush runs that end red with no failed step after a green overload
   rerun: 1 on 2026-11-19; target 0, falsified by a summary line with
-  `0 failed` and a non-zero exit (`testing/FR-1393/S1`).
+  `0 failed` and a non-zero exit (`testing/FR-1401/S1`).
 - Bare child spawns in `packages/gatehouse/lib` and `ops/lib`: 231 today,
   0 when the change lands, held there by the source rule.
 

@@ -223,20 +223,20 @@ running other steps then.
 
 ## Enforcement
 
-`testing/FR-1389/S1` to `S4` run real `sh` children through
+`testing/FR-1397/S1` to `S4` run real `sh` children through
 `Gatehouse.Child` and assert the status, the time and that `ps` shows no
 member of the group. `S5` is the source rule `bare_child` in
 `Ops.Gates.SourceRules.Core` (`ops/lib/gates/source_rules/core.ex`), run by
 every precommit over `packages/gatehouse/lib/**/*.ex` and `ops/lib/**/*.ex`,
 `lib/gatehouse/child.ex` excepted; it flags `System.cmd`, `Port.open` with
 `:spawn` or `:spawn_executable`, `Mix.shell().cmd` and `:os.cmd`.
-`testing/FR-1390/S1` extends `gates_overload_test.exs` with a rerun command
+`testing/FR-1398/S1` extends `gates_overload_test.exs` with a rerun command
 that leaves a grandchild; `S2` uses `heavy_route_test.exs`'s fake
-`lagrange-lane-gate`. `testing/FR-1391/S1` uses the `:heartbeat_ms`
-override. `testing/FR-1392/S1` and `S2` run a gate in
+`lagrange-lane-gate`. `testing/FR-1399/S1` uses the `:heartbeat_ms`
+override. `testing/FR-1400/S1` and `S2` run a gate in
 `gates_working_directory_test.exs` with a step that reads a relative file
 in a loop beside a remote run and beside a step that calls `File.cd/1`;
-`S3` is the same source rule. `testing/FR-1393` extends
+`S3` is the same source rule. `testing/FR-1401` extends
 `gates_overload_test.exs` with a dependent step.
 
 ## Risks / Trade-offs
