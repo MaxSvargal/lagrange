@@ -48,6 +48,7 @@ defmodule Lagrange.Loop.Runner do
     HostProfile,
     Inbox,
     Land,
+    LimitHold,
     PlanRun,
     Preflight,
     Preformat,
@@ -95,26 +96,34 @@ defmodule Lagrange.Loop.Runner do
 
       if opts[:start_at] != base, do: IO.puts("the loop starts from #{opts[:start_at]}")
 
-      reasons =
+      {reasons, sign_ins} =
         case Keyword.get(opts, :preflight, []) do
           false ->
-            []
+            {[], nil}
 
           preflight ->
-            Preflight.run(
-              %{
-                root: root,
-                changes: changes,
-                base: opts[:start_at],
-                config: config,
-                env: opts[:env] || System.get_env()
-              },
-              preflight
-            )
+            sign_ins =
+              Preflight.sign_ins(
+                Keyword.get(opts, :agent, Lagrange.Loop.Agent.Cli),
+                Keyword.get(opts, :agent_opts, []),
+                Accounts.pool(profile, config)
+              )
+
+            {Preflight.run(
+               %{
+                 root: root,
+                 changes: changes,
+                 base: opts[:start_at],
+                 config: config,
+                 env: opts[:env] || System.get_env(),
+                 sign_ins: sign_ins
+               },
+               preflight
+             ), sign_ins}
         end
 
       if reasons == [] do
-        start(root, changes, base, config, coder, check, opts)
+        start(root, changes, base, config, coder, check, Keyword.put(opts, :sign_ins, sign_ins))
       else
         refuse(root, changes, base, reasons, opts)
       end
@@ -167,6 +176,28 @@ defmodule Lagrange.Loop.Runner do
          [
            "--model #{model} names a model loop: [models:] does not; name it in the settings first"
          ]}
+  end
+
+  # `coding-loop/FR-471`: an account the start found signed out is held from the start when
+  # it has slots, so no turn tries it, and the start event names each account not signed in.
+  defp sign_in(_st, nil), do: %{}
+
+  defp sign_in(st, sign_ins) do
+    pool = Accounts.pool(st.profile, st.config)
+    until = DateTime.add(DateTime.utc_now(), st.config[:limit_wait], :second)
+
+    for %{status: {:error, _}, account: name} <- sign_ins,
+        %{slots: slots} = account <- pool,
+        account.name == name and slots != nil,
+        do: LimitHold.place(account.dir, until, LimitHold.signed_out(account.dir), "loop")
+
+    %{
+      "sign_in" =>
+        for s <- sign_ins, s.status != :ok do
+          status = if s.status == :unknown, do: "unknown", else: "signed out"
+          %{"account" => s.account, "dir" => s.dir, "status" => status}
+        end
+    }
   end
 
   defp refuse(root, changes, base, reasons, opts) do
@@ -350,12 +381,21 @@ defmodule Lagrange.Loop.Runner do
       progress: opts[:progress]
     }
 
-    record(st, nil, nil, "loop_started", %{
-      "worktree" => worktree,
-      "base" => base,
-      "branches" => branches,
-      "mode" => Atom.to_string(mode)
-    })
+    record(
+      st,
+      nil,
+      nil,
+      "loop_started",
+      Map.merge(
+        %{
+          "worktree" => worktree,
+          "base" => base,
+          "branches" => branches,
+          "mode" => Atom.to_string(mode)
+        },
+        sign_in(st, opts[:sign_ins])
+      )
+    )
 
     {tasks, skipped} =
       if mode == :plan,

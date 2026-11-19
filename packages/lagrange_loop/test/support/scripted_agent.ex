@@ -22,7 +22,9 @@ defmodule Lagrange.Loop.Test.ScriptedAgent do
   context passed to `on_call`; or a function of the request that returns
   them when the turn runs, for events that hold a time relative to it).
 
-  `auth_status/1` answers the option `:auth` (default `:ok`).
+  `auth_status/1` answers the option `:auth` (default `:ok`), or, when it is
+  a function, its answer for the option `:env`, the checked account's
+  environment.
   """
 
   @behaviour Lagrange.Loop.Agent
@@ -46,7 +48,12 @@ defmodule Lagrange.Loop.Test.ScriptedAgent do
   def left(script), do: Elixir.Agent.get(script, & &1.steps)
 
   @impl true
-  def auth_status(opts), do: Keyword.get(opts, :auth, :ok)
+  def auth_status(opts) do
+    case Keyword.get(opts, :auth, :ok) do
+      answer when is_function(answer, 1) -> answer.(Keyword.get(opts, :env, []))
+      answer -> answer
+    end
+  end
 
   @impl true
   def turn(request, opts) do
