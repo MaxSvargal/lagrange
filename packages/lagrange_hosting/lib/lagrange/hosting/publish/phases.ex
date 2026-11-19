@@ -387,7 +387,7 @@ defmodule Lagrange.Hosting.Publish.Phases do
 
     start =
       Lagrange.Resource.Binding.lookup({__MODULE__, :started_sandbox}) ||
-        fn target -> started_sandbox(target, deployment: run.deployment) end
+        fn target -> started_sandbox(target, deployment: run.deployment, wait_ms: 0) end
 
     deadline = System.monotonic_time(:millisecond) + wait_ms
 
@@ -458,14 +458,17 @@ defmodule Lagrange.Hosting.Publish.Phases do
   start does, rather than failing the build (`sandbox/FR-324`); placing stops
   idle sandboxes first (`sandbox/FR-325`), and a sandbox left `starting` is
   started by its capacity wait. While it waits, `opts[:deployment]` reads
-  `waiting_since` and `wait_detail`, cleared when the wait ends.
+  `waiting_since` and `wait_detail`, cleared when the wait ends. `opts[:wait_ms]`
+  replaces the admission wait; the build phase passes 0 and waits in
+  `:awaiting_capacity` instead (`sandbox/FR-321`).
 
   Public so `Lagrange.Hosting.Workers.DeploymentWorkerDriftTest` can exercise
   this decision directly.
   """
   @spec started_sandbox(struct(), keyword()) :: {:ok, struct()} | {:error, term()}
   def started_sandbox(target, opts \\ []) do
-    deadline = System.monotonic_time(:millisecond) + Placements.admission_wait_ms()
+    wait_ms = Keyword.get_lazy(opts, :wait_ms, &Placements.admission_wait_ms/0)
+    deadline = System.monotonic_time(:millisecond) + wait_ms
     wait_for_room(target, opts[:deployment], deadline, 500, nil)
   end
 
