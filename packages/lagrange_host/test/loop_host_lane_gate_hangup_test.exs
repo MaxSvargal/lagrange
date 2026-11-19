@@ -183,11 +183,30 @@ exit "$code"
     i=0; until [ -s "$D/$1.code" ]; do sleep 0.1; i=$((i + 1)); [ "$i" -lt 900 ] || { echo "$1 never ended"; return 1; }; done
     echo "$1 exited $(cat "$D/$1.code")"
   }
+  hold() {
+    n="$1"; L="$LOGS/lane-gate-demo-$n.lock"; mkdir -p "$L/clients"
+    ( sh "$D/holder.sh" "$D/h$n.trap" "$L" "${KEEP:-}" & echo $! > "$D/h$n.pid" )
+    cat "$D/h$n.pid" > "$L/pid"
+    echo "$2" > "$L/key"
+    echo "tree ${2%% *} from elsewhere" > "$L/holder"
+    date +%s > "$L/started"
+    [ -n "${BARE:-}" ] || echo "$$" > "$L/client"
+  }
+  ago() { echo $(($(date +%s) - $3)) > "$LOGS/lane-gate-demo-$1.lock/$2"; }
+  release() { for n in "$@"; do kill -9 "$(cat "$D/h$n.pid")" 2>/dev/null; done; return 0; }
+  """
+
+  # A seat's holder for `hold N KEY`: a live sh, reparented to pid 1, that writes `term` to its trap file on SIGTERM
+  # and, unless KEEP is set, removes its lock and exits, as the entry's own end does.
+  @holder ~S"""
+  trap 'echo term >> "$1"; [ -n "$3" ] || { rm -rf "$2"; exit 0; }' TERM
+  while :; do sleep 0.2; done
   """
 
   # Runs `script` in bash with the helpers above, BUNDLE and ENTRY, from `dir`.
   defp drive(dir, bundle, script, extra) do
     File.write!(Path.join(dir, "drive.sh"), @drive)
+    File.write!(Path.join(dir, "holder.sh"), @holder)
 
     System.cmd("bash", ["-c", ". \"$D/drive.sh\"\n" <> script],
       stderr_to_stdout: true,
@@ -364,6 +383,108 @@ exit "$code"
 
       assert tenths(out, "a") in 95..140, out
       stopped_and_freed(dir, base, out)
+    end
+  end
+
+  # Seat 1 was taken by the bundle once its stale holder had SIGTERM; seat 2's holder got no signal.
+  defp freed_seat_one(dir, tree, out) do
+    assert out =~ "b exited 0", out
+    claimed = read(dir, "b.out")
+
+    assert claimed =~ "lane-gate: seat 1 of demo runs tree #{tree} in lagrange-runs.slice",
+           claimed
+
+    assert claimed =~ "gate ran", claimed
+    assert read(dir, "h1.trap") == "term\n"
+    refute File.exists?(Path.join(dir, "h2.trap"))
+  end
+
+  describe "deployment/FR-446/S3" do
+    @describetag scenario: "deployment/FR-446/S3"
+
+    @stale [{"LANE_GATE_ORPHAN_S", "10"}, {"LANE_GATE_POLL_S", "1"}]
+
+    test "a live holder without a client for longer than the orphan time gets SIGTERM and its seat is taken",
+         %{tmp_dir: dir} do
+      %{bundle: bundle, tree: tree} = lane_bundle(dir)
+      gate(dir, "echo 'gate ran'\n")
+
+      script = ~S"""
+      hold 1 "uuuu precommit"; ago 1 orphaned 100
+      hold 2 "vvvv precommit"
+      start b; ended b
+      release 1 2
+      """
+
+      {out, 0} = drive(dir, bundle, script, @stale)
+      freed_seat_one(dir, tree, out)
+    end
+
+    test "a live holder with no client file and parent pid 1 gets SIGTERM", %{tmp_dir: dir} do
+      %{bundle: bundle, tree: tree} = lane_bundle(dir)
+      gate(dir, "echo 'gate ran'\n")
+
+      script = ~S"""
+      BARE=1 hold 1 "uuuu precommit"
+      hold 2 "vvvv precommit"
+      start b; ended b
+      release 1 2
+      """
+
+      {out, 0} = drive(dir, bundle, script, @stale)
+      freed_seat_one(dir, tree, out)
+    end
+
+    test "a holder that keeps its lock past the grace is killed and its lock removed", %{
+      tmp_dir: dir
+    } do
+      %{bundle: bundle, tree: tree} = lane_bundle(dir)
+      gate(dir, "echo 'gate ran'\n")
+
+      script = ~S"""
+      KEEP=1 hold 1 "uuuu precommit"; ago 1 orphaned 100
+      hold 2 "vvvv precommit"
+      start b; ended b
+      if kill -0 "$(cat "$D/h1.pid")" 2>/dev/null; then echo "h1 alive"; else echo "h1 dead"; fi
+      release 1 2
+      """
+
+      {out, 0} = drive(dir, bundle, script, [{"LANE_GATE_GRACE_S", "1"} | @stale])
+      freed_seat_one(dir, tree, out)
+      assert out =~ "h1 dead", out
+
+      assert Enum.any?(
+               log_lines(dir),
+               &(&1 == "systemctl --user stop lagrange-lane-gate-demo-1")
+             ),
+             Enum.join(log_lines(dir), "\n")
+    end
+  end
+
+  describe "deployment/FR-448/S3" do
+    @describetag scenario: "deployment/FR-448/S3"
+
+    test "a live holder started longer ago than its wall time and the grace gets SIGTERM", %{
+      tmp_dir: dir
+    } do
+      %{bundle: bundle, tree: tree} = lane_bundle(dir)
+      gate(dir, "echo 'gate ran'\n")
+
+      script = ~S"""
+      hold 1 "uuuu prepush"; ago 1 started 1000
+      hold 2 "vvvv precommit"
+      start b; ended b
+      release 1 2
+      """
+
+      {out, 0} =
+        drive(dir, bundle, script, [
+          {"LANE_GATE_MAX_S_HEAVY", "100"},
+          {"LANE_GATE_GRACE_S", "300"},
+          {"LANE_GATE_POLL_S", "1"}
+        ])
+
+      freed_seat_one(dir, tree, out)
     end
   end
 
