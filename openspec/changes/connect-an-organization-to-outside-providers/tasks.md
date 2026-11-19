@@ -1,6 +1,11 @@
 ## 1. Declaration and behaviours
 
-- [ ] 1.1 Write `platform/FR-295/S2` and `platform/FR-289/S2` first in `packages/lagrange_kernel/test/lagrange/integrations/declaration_test.exs` with fixture products; then add the `integrations` section (`direction`, `provider`), the kernel `:sms` and `:mail` directions, the behaviour verifier, `Declaration.providers/1` with stubs dropped in `:prod`, and the `Provider`, `Direction`, `Context` (with `reference`), `Sent`, `Receipt` and `Failure` modules (D1, D4). Verify both scenarios. Oracle: a stub filter applied only when listing, not on delivery, lets the S2 delivery through and fails it. {tokens: 45000}
+- [x] 1.1 Write `platform/FR-295/S2` and `platform/FR-289/S2` first in `packages/lagrange_kernel/test/lagrange/integrations/declaration_test.exs` with fixture products; then add the `integrations` section (`direction`, `provider`), the kernel `:sms` and `:mail` directions, the behaviour verifier, `Declaration.providers/1` with stubs dropped in `:prod`, and the `Provider`, `Direction`, `Context` (with `reference`), `Sent`, `Receipt` and `Failure` modules (D1, D4). Verify both scenarios. Oracle: a stub filter applied only when listing, not on delivery, lets the S2 delivery through and fails it. {tokens: 45000}
+  Verify: `cd packages/lagrange_kernel && mix test test/lagrange/integrations/declaration_test.exs` (4 tests, FR-289/S2 and FR-295/S2 green).
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/integrations.ex -- `adapter/1` resolved a stub without asking `Declaration.offered?/1` (the filter kept only on listing)
+  Caught-by: packages/lagrange_kernel/test/lagrange/integrations/declaration_test.exs:54 -- "a stub is listed and usable in development and test, and neither in production"
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/product/verifiers/integrations.ex -- the callback check never reported a missing callback
+  Caught-by: packages/lagrange_kernel/test/lagrange/integrations/declaration_test.exs:68 -- "an adapter without deliver/2 fails the product's compile, naming the provider"
 - [ ] 1.2 Write `platform/FR-294/S1` first in `test/lagrange/integrations/sms_segments_test.exs`; then add `Directions.Sms.segments/1` (D7). Verify S1. Oracle: counting bytes instead of UTF-16 units miscounts the Cyrillic case and fails S1; counting `€` as one septet keeps 80+1 at 1 but the 160-character variant with one `€` (added to the test) at 1 instead of 2. {tokens: 15000}
 
 ## 2. Connections

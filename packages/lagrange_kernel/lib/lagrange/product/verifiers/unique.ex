@@ -1,13 +1,17 @@
 defmodule Lagrange.Product.Verifiers.Unique do
-  @moduledoc "Each subject, channel, kind, meter, source and language is declared once (`platform/FR-035`)."
+  @moduledoc """
+  Each subject, channel, kind, meter, source, language, direction and provider
+  is declared once (`platform/FR-035`, `platform/FR-295`).
+  """
   @moduledoc tier: :internal
   use Spark.Dsl.Verifier
 
-  alias Lagrange.Product.{Channel, Locale}
+  alias Lagrange.Product.{Channel, Direction, Locale}
   alias Lagrange.Product.Verifiers.Support
   alias Spark.Dsl.Verifier
 
   @sections [
+    integrations: "provider",
     notifications: "subject",
     guidance: "kind",
     meters: "meter",
@@ -37,5 +41,6 @@ defmodule Lagrange.Product.Verifiers.Unique do
   defp id(entity), do: entity.name
 
   defp word(%Channel{}, _word), do: "channel"
+  defp word(%Direction{}, _word), do: "direction"
   defp word(_entity, word), do: word
 end

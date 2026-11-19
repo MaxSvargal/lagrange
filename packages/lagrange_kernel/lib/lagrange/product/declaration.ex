@@ -21,6 +21,8 @@ defmodule Lagrange.Product.Declaration do
           meters: [Lagrange.Product.Meter.t()],
           sources: [Lagrange.Product.Source.t()],
           capabilities: [atom()],
+          directions: [Lagrange.Product.Direction.t()],
+          providers: [Lagrange.Product.Provider.t()],
           extensions: [Lagrange.Product.Extension.t()] | nil
         }
 
@@ -39,6 +41,8 @@ defmodule Lagrange.Product.Declaration do
       meters: Info.meters(product),
       sources: Info.sources(product),
       capabilities: Info.capabilities(product),
+      directions: Lagrange.Integrations.kernel_directions() ++ Info.directions(product),
+      providers: Info.providers(product),
       extensions: Info.extensions(product)
     }
 
@@ -112,4 +116,24 @@ defmodule Lagrange.Product.Declaration do
   @doc false
   @spec extensions() :: [Lagrange.Product.Extension.t()] | nil
   def extensions, do: get().extensions
+
+  @doc """
+  The providers offered for `direction` (`platform/FR-289`): every declared
+  one, less the stubs when the release runs in production.
+  """
+  @spec providers(atom()) :: [Lagrange.Product.Provider.t()]
+  def providers(direction),
+    do: Enum.filter(get().providers, &(&1.direction == direction and offered?(&1)))
+
+  @doc "The declared provider `name`, stub or not, or `nil`."
+  @spec provider(atom()) :: Lagrange.Product.Provider.t() | nil
+  def provider(name), do: Enum.find(get().providers, &(&1.name == name))
+
+  @doc "Whether `provider` may be offered and used in this release: a stub only outside production."
+  @spec offered?(Lagrange.Product.Provider.t()) :: boolean()
+  def offered?(%{stub?: stub?}), do: not stub? or Lagrange.Integrations.release_env() != :prod
+
+  @doc "The adapter of direction `name`, the platform's or the product's, or `nil`."
+  @spec direction(atom()) :: module() | nil
+  def direction(name), do: Enum.find_value(get().directions, &(&1.name == name && &1.adapter))
 end
