@@ -1,6 +1,6 @@
 # SCR-001: coding-loop/FR-504 leaves a parked run on an operator task in the inbox
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; a waiting or stalled run whose task now carries an `{operator: ...}` marker is withdrawn with the reason `operator task`, the same pass and the same withdrawal as a ticked task.
 
@@ -71,15 +71,15 @@ Capabilities affected: coding-loop
 
 ## Downstream regeneration required
 
-- [ ] contract.yaml (person): add the row `id: coding-loop/FR-504/S4`,
+- [x] contract.yaml (person): add the row `id: coding-loop/FR-504/S4`,
   `test: test/lagrange/loop/withdraw_closed_test.exs`,
   `app: lagrange_loop`; the existing rows stand
-- [ ] specs/coding-loop/spec.md (the replacement text in
+- [x] specs/coding-loop/spec.md (the replacement text in
   `coding-loop/FR-504` and the scenario S4)
-- [ ] design.md (D2 names the operator reason)
-- [ ] tasks.md (1.2 covers `S1` to `S4`; its Oracle adds: reading the
+- [x] design.md (D2 names the operator reason)
+- [x] tasks.md (1.2 covers `S1` to `S4`; its Oracle adds: reading the
   marker from the worktree instead of the base fails S4)
-- [ ] tests: S4 in `withdraw_closed_test.exs`
+- [ ] tests: S4 in `withdraw_closed_test.exs` (task 1.2, not yet done)
 
 ## Alternatives considered
 
@@ -93,6 +93,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (orchestrator, standing permissions 12 and 13)
+Date: 2026-11-19
+Rationale: accepted as proposed; an operator task is closed to the loop as a ticked one is, so its parked run leaves the inbox at the next tick instead of waiting for the expiry of `coding-loop/FR-505`. Blast radius contained; S1 to S3 unchanged.
