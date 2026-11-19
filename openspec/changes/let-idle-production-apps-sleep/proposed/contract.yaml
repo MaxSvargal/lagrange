@@ -5,21 +5,20 @@ version: 1
 requires: []
 
 resources:
-  - module: Lagrange.Hosting.Environment
+  - module: Lagrange.Hosting.Beam.Gateway
     domain: Lagrange.Hosting
     operation: modified
     attributes:
-      - name: sleep_when_idle
+      - name: evict_production
         operation: added
         type: :boolean
-        allow_nil?: false
+        allow_nil?: true
         public?: true
-        default: "false"
     actions:
-      - name: choose_sleep_when_idle
+      - name: set_production_eviction
         operation: added
         type: update
-        accept: [sleep_when_idle]
+        accept: [evict_production]
 
   - module: Lagrange.Hosting.Routing.PageSnapshot
     domain: Lagrange.Hosting.Routing
@@ -59,19 +58,25 @@ resources:
 
 scenarios:
   - id: sandbox/FR-329/S1
-    test: test/lagrange/hosting/sleep_when_idle_test.exs
+    test: test/lagrange/hosting/beam/pressure_eviction_test.exs
     app: lagrange_hosting
   - id: sandbox/FR-329/S2
-    test: test/lagrange/hosting/sleep_when_idle_test.exs
+    test: test/lagrange/hosting/beam/pressure_eviction_test.exs
     app: lagrange_hosting
   - id: sandbox/FR-329/S3
-    test: test/lagrange/hosting/sleep_when_idle_test.exs
-    app: lagrange_hosting
-  - id: sandbox/FR-329/S4
-    test: test/lagrange/hosting/sleep_when_idle_test.exs
+    test: test/lagrange/hosting/beam/pressure_eviction_test.exs
     app: lagrange_hosting
   - id: tenancy/FR-012/S3
-    test: test/lagrange/hosting/sleep_when_idle_test.exs
+    test: test/lagrange/hosting/beam/pressure_eviction_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-334/S1
+    test: test/lagrange/hosting/beam/pressure_eviction_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-334/S2
+    test: test/lagrange/hosting/beam/pressure_eviction_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-335/S1
+    test: test/lagrange/hosting/beam/pressure_eviction_test.exs
     app: lagrange_hosting
   - id: sandbox/FR-330/S1
     test: test/lagrange/hosting/workers/page_snapshot_capture_test.exs

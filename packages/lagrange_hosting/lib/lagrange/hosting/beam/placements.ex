@@ -39,6 +39,7 @@ defmodule Lagrange.Hosting.Beam.Placements do
   require Ash.Query
   require Logger
 
+  alias Lagrange.Hosting.Beam.Eviction
   alias Lagrange.Hosting.Beam.Gateway
   alias Lagrange.Hosting.Beam.Placement
   alias Lagrange.Hosting.Beam.Remote
@@ -105,10 +106,7 @@ defmodule Lagrange.Hosting.Beam.Placements do
       %Gateway{memory_total_mb: total} = gateway ->
         memory_mb = min(reservation_mb(sandbox), total)
 
-        wait_ms =
-          Keyword.get_lazy(opts, :wait_ms, fn ->
-            Keyword.get(config(), :admission_wait_ms, @admission_wait_ms)
-          end)
+        wait_ms = Keyword.get_lazy(opts, :wait_ms, &admission_wait_ms/0)
 
         deadline = System.monotonic_time(:millisecond) + wait_ms
 
@@ -357,6 +355,25 @@ defmodule Lagrange.Hosting.Beam.Placements do
     end
   end
 
+  @doc "How long a start or a build waits for room before it gives up."
+  @spec admission_wait_ms() :: non_neg_integer()
+  def admission_wait_ms, do: Keyword.get(config(), :admission_wait_ms, @admission_wait_ms)
+
+  @doc """
+  Stops idle sandboxes until `record`'s start has memory (`sandbox/FR-325`).
+  Answers whether it stopped any.
+  """
+  @spec make_room(SandboxRecord.t()) :: boolean()
+  def make_room(%SandboxRecord{id: id, memory_limit_mb: limit, mechanism: mechanism}) do
+    scope =
+      if is_atom(mechanism) and mechanism != nil and
+           Lagrange.Hosting.Registry.resolve(mechanism) in @outliving,
+         do: :local,
+         else: :any
+
+    Eviction.make_room(reservation_mb(id, limit), scope, id) != []
+  end
+
   @doc """
   Wakes the capacity waits once `sandbox_id`'s launch has answered: at once
   when its placement is older than the launch window, else at the window's
@@ -437,9 +454,19 @@ defmodule Lagrange.Hosting.Beam.Placements do
     # The gateway client launches through this host's gateway, never a remote one.
     scope = if mechanism in @outliving, do: :local, else: :any
 
-    case reserve(sandbox.id, reservation_mb(sandbox), scope, gate) do
+    case reserve_or_evict(sandbox.id, reservation_mb(sandbox), scope, gate) do
       {:ok, gateway} -> {:ok, launch_via(sandbox, gateway)}
       {:error, reason} -> {:error, reason}
+    end
+  end
+
+  # Refused for memory: stop idle sandboxes and try once more (`sandbox/FR-325`).
+  defp reserve_or_evict(sandbox_id, memory_mb, scope, gate) do
+    with {:error, :no_capacity} = refused <- reserve(sandbox_id, memory_mb, scope, gate) do
+      case Eviction.make_room(memory_mb, scope, sandbox_id) do
+        [] -> refused
+        _evicted -> reserve(sandbox_id, memory_mb, scope, gate)
+      end
     end
   end
 

@@ -181,6 +181,11 @@ defmodule Lagrange.Hosting do
     # library code: Ash resources with a repo cannot live in `ex_sandbox`.
     resource Lagrange.Hosting.Beam.Gateway do
       define(:readmit_gateway, action: :readmit)
+
+      define(:set_production_eviction,
+        action: :set_production_eviction,
+        args: [:evict_production]
+      )
     end
 
     resource(Lagrange.Hosting.Beam.Placement)

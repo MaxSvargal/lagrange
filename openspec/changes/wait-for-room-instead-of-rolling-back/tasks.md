@@ -1,16 +1,17 @@
 ## 1. Deployment row
 
-- [ ] 1.1 Add `:queued` to `@terminal_states` and the `advance` transition from `:building` to `:queued` in `packages/lagrange_hosting/lib/lagrange/hosting/deployment.ex`; add nullable `waiting_since` (`:utc_datetime_usec`) and `wait_detail` (`:string`), a `wait_for_room` update action setting both, and clear both in `advance`; oracle: a unit test transitions `:building` → `:queued` and `advance` clears the fields
-- [ ] 1.2 Add the two columns to `packages/lagrange_hosting/test/support/migrations`; oracle: the package suite migrates and passes
+- [x] 1.1a Add nullable `waiting_since` (`:utc_datetime_usec`) and `wait_detail` (`:string`) and a `wait_for_room` update action setting both to `packages/lagrange_hosting/lib/lagrange/hosting/deployment.ex`; the build clears both when its wait ends; oracle: `sandbox/FR-324/S2` in `test/lagrange/hosting/publish/wait_for_room_test.exs`
+- [ ] 1.1 Add `:queued` to `@terminal_states` and the `advance` transition from `:building` to `:queued`, and clear the wait fields in `advance`; oracle: a unit test transitions `:building` → `:queued` and `advance` clears the fields. With 2.2.
+- [x] 1.2 Add the two columns to `packages/lagrange_hosting/test/support/migrations`; oracle: the package suite migrates and passes
 
 ## 2. Wait for room in the build
 
-- [ ] 2.1 Expose `Placements.reservation_for/1` over `reservation_mb/2` and add `Lagrange.Hosting.Publish.Room` (recheck `room_for?/1` with the `reserve_local` backoff up to `:admission_wait_ms`, mark the row through `wait_for_room`, retry `started_sandbox/1`); call it from `Phases.build/1` on a no-capacity refusal or a waiting start; oracle: `test/lagrange/hosting/publish/wait_for_room_test.exs` `sandbox/FR-324/S1` and S2
+- [x] 2.1 In `Phases.started_sandbox/2`, on a no-capacity refusal or a start waiting in `AwaitCapacity`, recheck with a backoff from 500 ms to 10 s up to `Placements.admission_wait_ms/0`, mark the row through `wait_for_room` on the first wait, and clear it when the wait ends; `Phases.build/1` passes its deployment; no `Publish.Room` module was needed; oracle: `test/lagrange/hosting/publish/wait_for_room_test.exs` `sandbox/FR-324/S1` and S2
 - [ ] 2.2 Return `{:no_room, detail}` from the build when the wait runs out, and end it `:queued` in `Steps.failed/4` and `Steps.interrupted/2` (row building with `waiting_since` set) before the `@ending` clause; oracle: `test/lagrange/hosting/workers/resume_queued_deployment_test.exs` `sandbox/FR-326/S1` and S4
 
 ## 3. Make room
 
-- [ ] 3.1 Generalize `IdleSandboxSweepWorker.idle_sandbox_ids/0` to take an owner and a window (both `last_request_at` and `state_changed_at` older), make `signal_fresh?/0` public, add `:make_room_idle_ms` (default 10 minutes) to the `Placements` config, and stop the longest idle one per recheck from `Room` with `Lifecycle.stop_sandbox(id, reason: :idle)`, appending it to `wait_detail`; oracle: `test/lagrange/hosting/publish/make_room_test.exs` `sandbox/FR-325/S1` and S2, and the sweep's existing tests still pass
+- [x] 3.1 Add `Lagrange.Hosting.Beam.Eviction.make_room/3`: running on-demand sandboxes of any owner idle for `:evict_idle_ms` (10 minutes; both `last_request_at` and `state_changed_at` older), never visited first and then least recently visited, stopped one at a time with `Lifecycle.stop_sandbox(record, reason: :evicted, operation_detail: "evicted: freed ...")` until the reservation fits, nothing while `IdleSandboxSweepWorker.activity_signal/0` is stale, never the sandbox being placed; `Placements.reserve` calls it on `:no_capacity` and retries once, and `AwaitCapacity` calls `Placements.make_room/1` before it snoozes; oracle: `test/lagrange/hosting/beam/pressure_eviction_test.exs` `sandbox/FR-325/S1` and S2, and the sweep's existing tests still pass
 
 ## 4. Resume queued deploys
 

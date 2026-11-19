@@ -4,46 +4,48 @@
 
 When a deploy's build finds no gateway with room for the target's
 sandbox, the build SHALL wait for room, up to the admission wait, and
-SHALL go on as soon as the sandbox is placed. While it waits, the
+SHALL go on as soon as the sandbox starts. While it waits, the
 deployment SHALL read `building` with the time the wait began and a
-detail that says it is waiting for room on the host and names the
-memory it needs. A build that ends its wait and goes on SHALL clear
-both.
+detail that says it is waiting for room on the host. A build that ends
+its wait SHALL clear both.
 
 #### Scenario: a build placed once room frees goes on {#sandbox/FR-324/S1}
-- **GIVEN** one gateway with no room for the target's reservation and a deploy of that target
+- **GIVEN** one gateway with no room for the target's reservation, nothing on it the platform may stop, and a deploy of that target
 - **WHEN** the build starts, and a placement on the gateway is released within the admission wait
-- **THEN** the build places the sandbox and the deployment moves on to `migrating`
-- **AND** the deployment is never `rolling_back` or `rolled_back`
+- **THEN** the build's sandbox starts and the build goes on with it
+- **AND** the deployment is never `rolling_back` or `rolled_back` for want of room
 
 #### Scenario: the row says the build is waiting {#sandbox/FR-324/S2}
 - **GIVEN** the fixture of S1 before any placement is released
 - **WHEN** the deployment row is read during the wait
-- **THEN** it reads `building`, with the wait's start time set and a detail naming "waiting for room on the host" and the megabytes needed
+- **THEN** it reads `building`, with the wait's start time set and a detail naming "waiting for room on the host"
 - **AND** once the build goes on, both are clear
 
-### Requirement: `sandbox/FR-325` — a waiting build stops its owner's idle previews to make room
+### Requirement: `sandbox/FR-325` — a start short of memory stops idle previews of any owner first
 
-While a deploy's build waits for room, the platform SHALL stop the
-running sandboxes of the deploying owner's on-demand environments that
-have served no request and changed no state for the idle window
-(10 minutes by default), the longest idle first, one at a time until the
-build fits, and SHALL add each stopped environment to the deployment's
-wait detail. It SHALL NOT stop an always-running sandbox, another
-owner's sandbox, or the target's own, and SHALL stop none while the
-request-activity signal is not fresh.
+When a sandbox start, a deploy's build included, needs memory no gateway
+in its reach has, the platform SHALL at once stop running on-demand
+sandboxes of any owner that have served no request and changed no state
+for the idle window (10 minutes by default), one never visited first and
+then the least recently visited, one at a time until the start fits,
+before it stops any always-running sandbox (`sandbox/FR-329`). It SHALL
+NOT stop the sandbox being placed or one inside its idle window, and
+SHALL stop none while the request-activity signal is not fresh. Each
+stop SHALL be recorded in the sandbox's operation log as an eviction
+naming the memory it freed and the start it made room for, and SHALL
+raise no stop notification.
 
-#### Scenario: idle previews are stopped until the build fits {#sandbox/FR-325/S1}
-- **GIVEN** a gateway with no room for a 768 MB build, and three running on-demand sandboxes of the deploying owner, idle for 90, 40 and 20 minutes and reserving 768 MB each
-- **WHEN** the build begins to wait
-- **THEN** the sandbox idle for 90 minutes is stopped and the build is placed
-- **AND** the other two keep running, and the deployment's wait detail names the stopped environment
+#### Scenario: idle previews go first, least recently visited first {#sandbox/FR-325/S1}
+- **GIVEN** a full gateway holding an always-running sandbox idle for 10 hours and on-demand sandboxes of other owners idle for 30 minutes, 90 minutes, and never visited
+- **WHEN** a start needs the memory of one sandbox
+- **THEN** the never-visited preview is stopped, and on the next such start the one idle for 90 minutes
+- **AND** the always-running sandbox keeps running, and each stop's operation record reads "evicted" with the megabytes freed
 
 #### Scenario: what is never stopped {#sandbox/FR-325/S2}
-- **GIVEN** a gateway with no room, an always-running sandbox of the owner idle for an hour, another owner's on-demand sandbox idle for an hour, and the owner's on-demand sandbox that served a request 2 minutes ago
-- **WHEN** the build waits
+- **GIVEN** a full gateway holding an on-demand sandbox visited 2 minutes ago, an always-running one visited 5 minutes ago, and the sandbox being placed
+- **WHEN** the start makes room
 - **THEN** none of them is stopped
-- **AND** with an idle on-demand sandbox of the owner but no request-activity scrape within twice its interval, that one is not stopped either
+- **AND** with idle on-demand sandboxes but no request-activity scrape within twice its interval, none is stopped either
 
 ### Requirement: `sandbox/FR-326` — a build that never found room is queued and resumes
 

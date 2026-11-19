@@ -83,17 +83,17 @@ held request plus something to look at while it wakes.
 ## Goals / Non-Goals
 
 **Goals:**
-- A paid owner can trade warmth for a lower price, per environment.
+- An active user's start always finds room while an idle app holds it.
 - A visitor of a sleeping site sees content at once when there is any to show.
 - Wake time becomes a measured number.
 
 **Non-Goals:**
-- Changing what a paid account gets when its owner does nothing.
+- Stopping a paid app while the host has room.
 - Personalised content while sleeping, or any proxying of a request body.
 
 ## Decisions
 
-### D1. Default sleep for every production app: weighed, not recommended
+### D1. Default sleep for every production app: weighed, not chosen
 
 The owner's literal ask. It frees the most memory: on the Axonn host most of the
 3.3 GB. It is rejected as the default, for the user:
@@ -110,7 +110,7 @@ The owner's literal ask. It frees the most memory: on the Axonn host most of the
 It becomes reasonable once wake p95 is a few seconds and apps declare their
 background work. Recorded as the owner's decision (tasks.md 1.1).
 
-### D2. Sleep paid apps only under memory pressure: the alternative, not built
+### D2. Sleep paid apps only under memory pressure: chosen by the owner
 
 When a start cannot find room, stop the paid `:always_running` sandbox idle longest
 (by `last_request_at`, over an hour) instead of making the start wait. This keeps
@@ -122,7 +122,39 @@ cannot see or choose; and today's waits are bounded by the start gate
 host more than a few times a day after the opt-in has been offered for a month
 (the `[:lagrange, :hosting, :start_gate, :queued]` event with `reason` memory).
 
-### D3. Opt-in "sleep when idle" on the environment, one hour
+**Revision, 2026-11-19.** The owner chose D2 (tasks.md 1.1), with these
+terms: on by default, an operator switch at runtime, the lowest plan
+first, least recently visited first within a plan, and a start never
+refused while a candidate remains. What was built:
+
+- `Lagrange.Hosting.Beam.Eviction` ranks always-running candidates after
+  the on-demand ones of `sandbox/FR-325`, by `{plan rank, last visit}`,
+  with a 60-minute idle window (`:evict_production_idle_ms`). Free
+  production derives to on-demand (`DeriveAvailability`), so it already
+  sits in the first tier, before any paid app. The plan rank is the index
+  in `Lagrange.Tenancy.Plans.keys/0`, the sold order of `billing/FR-008`.
+- The switch is `Gateway.evict_production`, nullable: nil follows
+  `config :lagrange_hosting, evict_production_under_pressure:` (env
+  `LAGRANGE_EVICT_PRODUCTION_UNDER_PRESSURE`, true unless `false` or `0`),
+  true or false overrides it for that gateway. It is read on every
+  eviction, so a change applies to the next start with no restart. Only an
+  operator may set it (`set_production_eviction`, `ActorIsOperator`).
+  Alternative: an application-env flag alone. Rejected: changing it needs a
+  restart, which the owner ruled out.
+- The environment keeps `:always_running`. "Evicted" is read from the
+  sandbox's latest stop operation record (detail starting `evicted`), so no
+  new column marks it. `BootRecovery` skips such a record, and the
+  cold-start path already starts a stopped always-running sandbox as an
+  owed start (`sandbox/FR-334`).
+- Each eviction is an operation record and a log line, and raises no stop
+  notification to the owner.
+
+The objections to D2 above stand as its costs: the wake falls at the
+busiest moment, so the snapshot (D4, D5) and the held wake (D6) matter more,
+not less; and the order is a rule the customer cannot see, kept simple
+(plan, then last visit) so support can state it.
+
+### D3. Opt-in "sleep when idle" on the environment, one hour: superseded
 
 A boolean `sleep_when_idle` on `Lagrange.Hosting.Environment`, set through its own
 update action, so the template's rule that `availability_mode` is never caller
@@ -218,14 +250,19 @@ snapshot). Graded by the scenarios in `proposed/contract.yaml`.
 - [Held requests pile up during a slow wake] → bounded per environment; the
   answer after the hold is today's page.
 - [The capture keeps a sandbox up] → 10 s budget; failure never blocks the stop.
-- [An owner opts in and webhooks arrive while sleeping] → the hold answers fast
-  wakes; the settings text names what stops with the app (task 5.1).
+- [An evicted app's webhooks and scheduled jobs stop with it] → only after an
+  hour with no request and only when a start needs the room; the operator
+  switch keeps production up; the hold answers fast wakes.
+- [Eviction depends on the request-activity scrape] → with no scrape within
+  twice its interval nothing is evicted, and starts wait as before.
 
 ## Migration Plan
 
-One migration adds `hosting_environments.sleep_when_idle` (default false) and the
-`page_snapshots` table. Nothing changes until an owner chooses sleep; rollback
-leaves the column unread. `hold_ms: 0` and `snapshot_max_bytes: 0` switch the new
+One migration adds `hosting_beam_gateways.evict_production` (nullable; nil
+follows the config default). Production eviction is on as soon as it ships;
+`LAGRANGE_EVICT_PRODUCTION_UNDER_PRESSURE=false` turns it off without a
+migration, and rollback leaves the column unread. The follow-up adds the
+`page_snapshots` table. `hold_ms: 0` and `snapshot_max_bytes: 0` switch the new
 plug behaviour off without a release.
 
 ## Forward review
@@ -292,7 +329,7 @@ and only on snapshot pages.
 
 ### Public interface
 
-New: `Environment.sleep_when_idle` and its action; `PageSnapshot`; the wake
+New: `Gateway.evict_production` and its action, the production tier of `Beam.Eviction`; follow-up `PageSnapshot`; the wake
 telemetry event; `hold_ms` and `snapshot_max_bytes` under
 `Lagrange.Hosting.Web.ColdStart`. Unchanged: every existing answer of the plug
 for a request the snapshot does not cover.

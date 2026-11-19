@@ -45,17 +45,16 @@ placement reserves; that is the refit and `catch-landing-failures`.
 
 ## Decisions
 
-1. **The wait lives in the build phase, not in `place/2`.** A new
-   `Lagrange.Hosting.Publish.Room` is called by `Phases.build/1` when
-   `started_sandbox/1` returns a no-capacity refusal, or leaves the
-   record `:starting` while `Placements.waiting?/1` (`placements.ex:411`)
-   is true. It marks the row with the new `wait_for_room` action
-   (`waiting_since`, `wait_detail` "waiting for room on the host: needs X
-   MB, R of T MB reserved"). It then rechecks `Placements.room_for?/1`
-   (`placements.ex:341`) for the target's reservation, with the backoff
-   of `reserve_local`, until the `:admission_wait_ms` deadline. When
-   there is room it calls `started_sandbox/1` again. `advance` clears
-   both fields.
+1. **The wait lives in the build phase, not in `place/2`.**
+   `Phases.started_sandbox/2` takes the deployment from `Phases.build/1`.
+   On a no-capacity refusal, or a start left `:starting` while
+   `AwaitCapacity.waiting?/1` is true, it marks the row with the
+   `wait_for_room` action (`waiting_since`, `wait_detail` "waiting for
+   room on the host") on the first pass, rereads the record or ensures
+   the start again with a backoff from 500 ms doubling to 10 s, until
+   `Placements.admission_wait_ms/0`, and clears both fields when the
+   wait ends either way. No `Publish.Room` module: the loop is one
+   private function beside `started_sandbox`.
    Alternative: wait inside `place/2` as `admit/3` does. Rejected:
    `place/2` sits inside the provision saga and has no way to report
    progress to the deployment row, and a saga step that blocks for 15
@@ -63,31 +62,33 @@ placement reserves; that is the refit and `catch-landing-failures`.
    retry is a second refusal, and the loop takes it.
    Enforcement: `sandbox/FR-324` S1 and S2.
 
-2. **Room is measured by the target's reservation.** `room_for?/1`
-   already takes a record or megabytes. The room check passes
-   `reservation_mb/2` (`placements.ex:449`) of the target environment's
-   sandbox through a public `Placements.reservation_for/1`. That is the
-   amount `place/2` would reserve, the same rule as `sandbox/FR-320` of
-   `catch-landing-failures`.
-   Enforcement: `sandbox/FR-324/S1` uses a 768 MB reservation against a
-   gateway with less free.
+2. **Room is what the placement reserves.** Eviction runs where the
+   reservation is refused, inside `Placements.reserve`, so it frees
+   exactly what that placement asks for and the gateway query
+   `:with_capacity_for` decides when it fits. No
+   `Placements.reservation_for/1` was needed.
+   Enforcement: `sandbox/FR-325/S1`.
 
-3. **Making room stops only the owner's idle on-demand sandboxes.**
-   On the first wait and on each recheck, `Room` asks for idle ids
-   scoped to the deploying owner. "Idle" means `last_request_at` older
-   than the window, or nil, and `state_changed_at` older than the
-   window. The window is `:make_room_idle_ms` in the `Placements` config
-   and defaults to 10 minutes. `Room` stops the longest idle one with
-   `Lifecycle.stop_sandbox(id, reason: :idle)` (`hosting/lifecycle.ex:44`),
-   rechecks room, and repeats.
-   The selection reuses `IdleSandboxSweepWorker.idle_sandbox_ids/0`
-   (`workers/idle_sandbox_sweep_worker.ex:175`), generalized to take an
-   owner and a window. It is guarded by the sweep's `signal_fresh?/0`
-   (`idle_sandbox_sweep_worker.ex:86`), made public. The guard applies
-   although the sweep itself ships disabled, because stopping on a stale
-   activity signal would stop a preview someone is using.
-   Never selected: `:always_running` environments, another owner's
-   sandboxes, or the deploy's target.
+3. **Making room stops idle on-demand sandboxes of any owner, at once.**
+   Revised on 2026-11-19 by the owner's decision (recorded in
+   `let-idle-production-apps-sleep` tasks.md 1.1): an active user
+   displaces an inactive one whoever owns it, and a start never waits
+   while something can be stopped. `Lagrange.Hosting.Beam.Eviction`
+   runs when `Placements.reserve` is refused and before `AwaitCapacity`
+   snoozes, so it covers a visitor's start, a deploy's build and a
+   browser run alike. "Idle" means `last_request_at` older than
+   `:evict_idle_ms` (10 minutes) or nil, and `state_changed_at` older.
+   Order: never visited first, then least recently visited. Each stop is
+   `Lifecycle.stop_sandbox(record, reason: :evicted)` with an operation
+   record "evicted: freed N MB of preview for <id>", no stop
+   notification, and a log line; the room is checked again after each.
+   It is guarded by `IdleSandboxSweepWorker.activity_signal/0`, made
+   public, because stopping on a stale activity signal would stop a
+   preview someone is using. The sandbox being placed is never a
+   candidate. Always-running sandboxes follow under `sandbox/FR-329`.
+   Alternative kept from the first draft: only the deploying owner's
+   previews. Rejected by the owner's decision; it leaves a free user's
+   start waiting while another account's preview idles.
    Enforcement: `sandbox/FR-325` S1 and S2.
 
 4. **A wait that runs out ends `:queued`, not `:rolled_back`.**
@@ -150,17 +151,17 @@ placement reserves; that is the refit and `catch-landing-failures`.
 |------|--------|-------|
 | Bound of the wait | `@admission_wait_ms` / `:admission_wait_ms` config | `placements.ex:57` |
 | Backoff | the 500 ms to 10 s backoff of `reserve_local` | `placements.ex:591` |
-| Fit check | `room_for?/1` and `reservation_mb/2` | `placements.ex:341`, `:449` |
+| Fit check | Gateway `:with_capacity_for`, the reservation `reserve/4` asks for | `beam/gateway.ex`, `placements.ex` |
 | Waiting start | `waiting?/1`, `waiting_ids/0` (`AwaitCapacity`) | `placements.ex:411-412` |
 | Recheck cadence | `recheck_in/1` | `placements.ex:384` |
-| Idle selection and fresh signal | `idle_sandbox_ids/0`, `signal_fresh?/0` | `idle_sandbox_sweep_worker.ex:175`, `:86` |
-| Stopping | `Lifecycle.stop_sandbox/2` with `reason: :idle` | `hosting/lifecycle.ex:44` |
+| Fresh activity signal | `IdleSandboxSweepWorker.activity_signal/0` (was private `signal_fresh?/0`) | `idle_sandbox_sweep_worker.ex` |
+| Stopping | `Lifecycle.stop_sandbox/2` with `reason: :evicted` and `operation_detail` | `hosting/lifecycle.ex:44` |
 | Re-admission | `DeploymentWorker.job/5`, `Steps.snapshot/1` | `deployment_worker.ex:47`, `publish/steps.ex:205` |
 | Stale starts | `StrandedSandboxes`, `ApplicationLiveness.hold_ms/0` | `stranded_sandboxes.ex:25`, `application_liveness.ex:102` |
 | Failure reason | registry `mark_failed` with `:timeout` | `deps/ash_sandbox/lib/ash_sandbox/registry_template.ex` |
 | Measured memory | `GatewaySample.current_bytes` | `gateway_sample.ex:72` |
 
-New: `Publish.Room`, `Workers.ResumeQueuedDeployment`, one state, two
+New: `Beam.Eviction`, `Workers.ResumeQueuedDeployment`, one state, two
 columns and one action on `Deployment`.
 
 ## Risks / Trade-offs
@@ -171,9 +172,17 @@ columns and one action on `Deployment`.
   start for a reaped record's environment. That start goes through the
   start gate and the capacity wait like any other, and decision 3 or the
   idle sweep frees it once idle. Relaunch is not changed.
-- **Stopping a preview costs a cold start** on its next visit. Only the
-  deploying owner's previews are stopped, only after 10 minutes with no
-  request, and the row names each one.
+- **Stopping a preview costs a cold start** on its next visit, now for
+  any owner's preview. Only after 10 minutes with no request, and each
+  stop is an operation record reading "evicted".
+- **Two starts can race for the same room.** Eviction holds no lock:
+  two starts may each stop a candidate for one slot's worth of room.
+  The cost is one extra stopped idle sandbox, which its next request
+  wakes.
+- **Mixed local and remote gateways** count room per scope: a local-only
+  start evicts only from local gateways, a start of any scope from all,
+  so it may stop a sandbox on a gateway the next placement does not
+  pick.
 - **A queued deploy can wait indefinitely** while the host stays full.
   That is the intent: the person's commit is kept and nothing is lost.
   The capacity item of `catch-landing-failures` and the measured column

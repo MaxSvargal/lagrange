@@ -110,6 +110,12 @@ defmodule Lagrange.Hosting.Extension do
            variable: "LAGRANGE_SANDBOX_MECHANISMS",
            not_in: [:test],
            parse: &SandboxSettings.mechanisms/1
+         ],
+         evict_production_under_pressure: [
+           type: :boolean,
+           variable: "LAGRANGE_EVICT_PRODUCTION_UNDER_PRESSURE",
+           parse: &(&1 not in ~w(0 false)),
+           default: true
          ]
        ]},
       {:ex_sandbox, :gateway_client,

@@ -1,18 +1,20 @@
 ## 1. Owner decisions
 
-- [ ] 1.1 Owner decision, the paid promise: keep paid production always running by default with an opt-in "sleep when idle" (recommended, design.md D3), or sleep every production app after an hour by default (design.md D1), or sleep paid apps only under memory pressure (design.md D2), or not now. Verify: the answer is recorded under this task with its date, and the specs delta is amended through an SCR if it is not the recommendation.
-- [ ] 1.2 Owner decision, the price: what an environment that sleeps when idle costs or how it counts against a plan's limit (for example: sleeping apps count half, or do not count, against the plan's app limit). Verify: the answer is recorded under this task and becomes a `billing` change of its own when it changes a price.
+- [x] 1.1 Owner decision, the paid promise. Answered 2026-11-19 (original in chat and in `~/.claude/orchestrator/decisions.tsv`, given in Russian, recorded here in English): add an operator switch for sleeping or evicting paid production, as an escape hatch under load. Active users displace old, inactive ones. Previews are evicted automatically; production is evicted when no other memory can be found for active users, the oldest and least visited first. Updated the same day: production eviction is on by default; it is switched at runtime from the admin settings with no restart; production is evicted from the lowest plan up (free, then pro, and so on), the least recently visited first within a plan; an active free user's start outranks an old inactive production app; never refuse service, evict at once when a candidate exists, and when none exists wait, bounded, showing progress. Not the draft's recommendation (D3); the specs delta is amended accordingly (`sandbox/FR-329`, `sandbox/FR-334`, `sandbox/FR-335`, `tenancy/FR-012`), and the opt-in is a Non-Goal.
+- [ ] 1.2 Owner decision, the price: whether an always-running app that may be evicted costs less, or counts differently against a plan's limit. Verify: the answer is recorded under this task and becomes a `billing` change of its own when it changes a price.
+
+## 1a. Production eviction under pressure
+
+- [x] 1a.1 Rank always-running candidates in `Lagrange.Hosting.Beam.Eviction` after the previews of `sandbox/FR-325`: idle for `:evict_production_idle_ms` (60 minutes), the lowest plan first by `Lagrange.Tenancy.Plans.keys/0`, never visited and then least recently visited first within a plan; only on gateways where `Eviction.production?/1` is true; oracle: `sandbox/FR-329/S1` to S3 and `tenancy/FR-012/S3` in `packages/lagrange_hosting/test/lagrange/hosting/beam/pressure_eviction_test.exs`, S1 failing when the plan order is ignored.
+- [x] 1a.2 Add `evict_production` (nullable boolean) and the operator-only `set_production_eviction` update to `Lagrange.Hosting.Beam.Gateway`, the `Lagrange.Hosting.set_production_eviction/3` interface, and the `evict_production_under_pressure` config key (env `LAGRANGE_EVICT_PRODUCTION_UNDER_PRESSURE`, default true) to the hosting extension; oracle: `sandbox/FR-335/S1` in the same file.
+- [x] 1a.3 Make `BootRecovery` leave stopped an always-running sandbox whose latest stop is an eviction (`Eviction.evicted/1`), and skip the stop notification for `reason: :evicted` in `Lifecycle`; the cold-start path already wakes it as an owed start; oracle: `sandbox/FR-334/S1` and S2 in the same file.
+- [ ] 1a.4 Axonn: generate the migration for `hosting_beam_gateways.evict_production` and `hosting_deployments.waiting_since`/`wait_detail` with `mix ash.codegen`, and give `GatewayLive` the switch; oracle: an Axonn LiveView test that the switch reaches `set_production_eviction`. On Axonn branch `claude/evict-admin-toggle`.
 
 ## 2. Measure the wake
 
 - [ ] 2.1 Emit `[:lagrange, :hosting, :wake, :ready]` from the application liveness success after a cold start, with `duration_ms` from the cold-start job's `inserted_at`, `environment_id`, `cause` and `waited`, declare it in `Lagrange.Hosting.Telemetry`, and store the duration in the operation log; oracle: `sandbox/FR-333/S1` in `packages/lagrange_hosting/test/lagrange/hosting/wake_telemetry_test.exs` fails when the event is emitted at sandbox reachability instead of the application answering.
 - [ ] 2.2 Report wake p50 and p95 over 7 days in the host status (`packages/lagrange_host`), with the median code of `Publish.Estimate.medians/1` as the model; oracle: `sandbox/FR-333/S2` in `packages/lagrange_host/test/host_wake_percentiles_test.exs` over the four recorded wakes of the scenario.
 - [ ] 2.3 Measure p50/p95 wake time on the Axonn production host over at least 20 wakes of `:on_demand` environments, and record the numbers and the slowest step under this task and in design.md's Context; oracle: the recorded host status lines.
-
-## 3. Opt-in sleep
-
-- [ ] 3.1 Add `sleep_when_idle` and the `choose_sleep_when_idle` update action to `Lagrange.Hosting.Environment`, with the template's owner check, and generate the migration with `mix ash.codegen add_sleep_when_idle`; oracle: `sandbox/FR-329/S4` (a member of another account is refused).
-- [ ] 3.2 Make `DeriveAvailability` give a paid production environment with `sleep_when_idle` `:on_demand` and 3600 s, and make withdrawing it go back through `start_when_kept_up/1`; oracle: `sandbox/FR-329/S1` to S3 and `tenancy/FR-012/S3` in `packages/lagrange_hosting/test/lagrange/hosting/sleep_when_idle_test.exs`, failing when the flag is ignored or the timeout stays 900 s.
 
 ## 4. Snapshot
 
@@ -29,8 +31,7 @@
 
 ## 6. Products
 
-- [ ] 6.1 Axonn: let a member choose "sleep when idle" in the environment settings (`apps/axonn/lib/axonn/studio/environments.ex`), with text naming what stops with the app (scheduled jobs, webhooks) and the wake; oracle: an Axonn LiveView test that the choice reaches `choose_sleep_when_idle`. Depends on 1.1.
-- [ ] 6.2 Axonn: amend its `sandbox/FR-273` (a paid production environment is always running unless its owner chose sleep) and `sandbox/FR-277/S3` (a stored anonymous snapshot may be served while waking) through an Axonn change; oracle: Axonn's `mix openspec.check` passes with the amended text. Depends on 1.1.
+- [ ] 6.2 Axonn: amend its `sandbox/FR-273` (a paid production environment is always running, and may be stopped while idle to make room) and `sandbox/FR-277/S3` (a stored anonymous snapshot may be served while waking, with 5.1) through an Axonn change; oracle: Axonn's `mix openspec.check` passes with the amended text.
 
 ## 7. Gates
 

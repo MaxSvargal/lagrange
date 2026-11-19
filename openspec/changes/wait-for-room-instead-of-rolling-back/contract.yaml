@@ -35,10 +35,10 @@ scenarios:
     test: test/lagrange/hosting/publish/wait_for_room_test.exs
     app: lagrange_hosting
   - id: sandbox/FR-325/S1
-    test: test/lagrange/hosting/publish/make_room_test.exs
+    test: test/lagrange/hosting/beam/pressure_eviction_test.exs
     app: lagrange_hosting
   - id: sandbox/FR-325/S2
-    test: test/lagrange/hosting/publish/make_room_test.exs
+    test: test/lagrange/hosting/beam/pressure_eviction_test.exs
     app: lagrange_hosting
   - id: sandbox/FR-326/S1
     test: test/lagrange/hosting/workers/resume_queued_deployment_test.exs

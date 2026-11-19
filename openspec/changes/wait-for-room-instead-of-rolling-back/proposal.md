@@ -22,9 +22,11 @@ reservations, not use, filled the gateway.
 - A deploy's build that finds no room waits for it, bounded by the
   admission wait (15 minutes), and the deployment row says it is
   waiting for room on the host while it does.
-- While it waits, the platform stops the same owner's idle preview
-  sandboxes, oldest activity first, until the build fits, and the row
-  names the previews it stopped.
+- A start or a build short of memory makes room at once: the platform
+  stops idle on-demand sandboxes of any owner, never visited first and
+  then the least recently visited, until it fits, and records each stop
+  as an eviction in the sandbox's operation log. Idle paid production
+  goes next under `let-idle-production-apps-sleep` (`sandbox/FR-329`).
 - A build whose wait runs out ends the deployment `:queued`, not
   `:rolled_back`; the environment keeps serving what it served, and the
   platform admits the same commit again once room appears, unless a
@@ -44,7 +46,7 @@ None.
 ### Modified Capabilities
 
 - `hosting`: adds `sandbox/FR-324` (a build waits for room),
-  `sandbox/FR-325` (idle previews make room), `sandbox/FR-326` (a build
+  `sandbox/FR-325` (idle previews of any owner make room), `sandbox/FR-326` (a build
   that never found room is queued and resumes), `sandbox/FR-327` (a start
   stuck with no placement is failed) and `sandbox/FR-328` (reserved
   against measured memory per gateway).
@@ -56,7 +58,6 @@ None.
   `catch-landing-failures`.
 - Changing how much a placement reserves (`Reservation`, the refit of
   `ffdb906c7`), the gateway's total, or the slice size.
-- Stopping `:always_running` sandboxes, or another owner's, to make room.
 - Waiting for room in a visitor's cold start or a browser run; both
   already wait (`AwaitCapacity`, `admit/3`).
 - A second host or moving sandboxes between gateways.
@@ -82,9 +83,11 @@ None.
 - `packages/lagrange_hosting/lib/lagrange/hosting/deployment.ex`: a
   `:queued` terminal state, `waiting_since` and `wait_detail`, and a
   `wait_for_room` action.
+- `packages/lagrange_hosting/lib/lagrange/hosting/beam/eviction.ex`: the
+  room maker, called from `Placements` when a reservation is refused and
+  from `AwaitCapacity`; the idle sweep's freshness check shared with it.
 - `packages/lagrange_hosting/lib/lagrange/hosting/workers/`: a worker that
-  re-admits a queued deploy; the idle sweep's selection shared with the
-  room maker.
+  re-admits a queued deploy.
 - `packages/lagrange_hosting/lib/lagrange/hosting/stranded_sandboxes.ex`:
   the reap before the count.
 - `packages/lagrange_hosting/lib/lagrange/hosting/beam/capacity.ex`: the

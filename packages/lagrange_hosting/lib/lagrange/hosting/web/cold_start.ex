@@ -126,7 +126,8 @@ defmodule Lagrange.Hosting.Web.ColdStart do
 
   # A drifted `:always_running` environment is repaired, and so is one whose
   # row reads `stopped`: it owes a running sandbox, and the idle sweep may have
-  # stopped it while it was `:on_demand`. One reporting `:unknown` is a fault.
+  # stopped it while it was `:on_demand`, or pressure eviction under load
+  # (`sandbox/FR-329`). One reporting `:unknown` is a fault.
   defp answer(conn, host, environment_id, %{availability_mode: :always_running} = report)
        when report.state != :running do
     if drifted?(report) or owed_start?(report) do

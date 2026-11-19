@@ -1,33 +1,70 @@
 ## ADDED Requirements
 
-### Requirement: `sandbox/FR-329` — a paid production environment sleeps when idle only when its owner chose it
+### Requirement: `sandbox/FR-329` — a start short of memory stops idle production apps, the lowest plan first
 
-A production environment on a paid account SHALL stay always-running unless a
-member who may change the environment chose "sleep when idle" for it; with that
-choice it SHALL be on-demand with an idle timeout of 3600 seconds, and withdrawing
-the choice SHALL make it always-running again and start it if it is stopped. The
-choice SHALL be recorded on the environment, and it SHALL have no effect on an
-environment that is on-demand for its purpose or plan.
+When a sandbox start, a deploy's build included, still needs memory after
+every idle on-demand sandbox in its reach is stopped (`sandbox/FR-325`),
+and production eviction is on for the gateway (`sandbox/FR-335`), the
+platform SHALL at once stop running always-running sandboxes that have
+served no request and changed no state for the production idle window
+(60 minutes by default): the lowest plan first in the order of
+`billing/FR-008`, and within a plan one never visited first and then the
+least recently visited, one at a time until the start fits. A Free
+account's production environment is on-demand (`tenancy/FR-012`) and so
+goes with the previews, before any paid one. Production eviction SHALL
+be on unless an operator turned it off, and SHALL leave the
+environment's availability mode unchanged. A start SHALL never be
+refused for want of memory while a candidate remains; when none
+remains, it waits as `sandbox/FR-324` and `sandbox/FR-327` say.
 
-#### Scenario: a paid production environment stays up by default {#sandbox/FR-329/S1}
-- **WHEN** a production environment on a Pro account is created with no choice made
-- **THEN** its availability mode is always-running
+#### Scenario: on by default, the lowest plan and the oldest visit first {#sandbox/FR-329/S1}
+- **GIVEN** a full gateway with no operator choice, holding idle always-running sandboxes on Business visited 15 hours ago and on Pro visited 10 hours and 2 hours ago
+- **WHEN** a start needs the memory of one sandbox, and later another
+- **THEN** the Pro sandbox visited 10 hours ago is stopped first and the one visited 2 hours ago second
+- **AND** the Business sandbox keeps running
 
-#### Scenario: the owner's choice lets it sleep after an hour {#sandbox/FR-329/S2}
-- **GIVEN** a running production environment on a Pro account
-- **WHEN** its owner chooses sleep when idle
-- **THEN** its availability mode is on-demand with an idle timeout of 3600 seconds
-- **AND** the idle sweep stops it once no request has been observed for that long
+#### Scenario: an active free user's start stops an idle paid app {#sandbox/FR-329/S2}
+- **GIVEN** a full gateway holding a Pro production sandbox idle for 10 hours and two sandboxes visited a minute ago
+- **WHEN** a Free account's sandbox starts there
+- **THEN** the Pro sandbox is stopped and the Free sandbox is placed
 
-#### Scenario: withdrawing the choice wakes it and keeps it up {#sandbox/FR-329/S3}
-- **GIVEN** a production environment on a Pro account that sleeps by its owner's choice and is stopped
-- **WHEN** its owner withdraws the choice
-- **THEN** its availability mode is always-running
-- **AND** a start of its sandbox is requested
+#### Scenario: off, no production app is stopped {#sandbox/FR-329/S3}
+- **GIVEN** production eviction turned off in the application environment, and a full gateway of idle always-running sandboxes
+- **WHEN** a start needs memory
+- **THEN** none of them is stopped and the start waits for room
 
-#### Scenario: a stranger cannot make another account's app sleep {#sandbox/FR-329/S4}
-- **WHEN** a member of another account sets sleep when idle on the environment
-- **THEN** the change is refused and the environment is unchanged
+### Requirement: `sandbox/FR-334` — an evicted production app stays stopped through recovery and wakes on its next request
+
+Boot recovery SHALL NOT restart an always-running sandbox whose latest
+stop was an eviction (`sandbox/FR-325`, `sandbox/FR-329`). Its next
+request SHALL start it as a stopped always-running sandbox is started
+today, and the eviction SHALL raise no stop notification to its owner.
+
+#### Scenario: recovery leaves it stopped {#sandbox/FR-334/S1}
+- **GIVEN** an always-running sandbox stopped by an eviction
+- **WHEN** boot recovery runs
+- **THEN** it recovers nothing, queues no start, and the sandbox stays stopped
+- **AND** its stop's operation record reads "evicted" with the megabytes freed
+
+#### Scenario: a request wakes it {#sandbox/FR-334/S2}
+- **GIVEN** the sandbox of S1
+- **WHEN** a request for its environment owes a start
+- **THEN** the sandbox is running
+
+### Requirement: `sandbox/FR-335` — an operator turns production eviction off and on per gateway, without a restart
+
+An operator SHALL be able to turn production eviction off or on for a
+gateway, or return it to the application default
+(`LAGRANGE_EVICT_PRODUCTION_UNDER_PRESSURE`, on unless set to `false` or
+`0`), and the next start SHALL follow the choice with no restart. Only
+an operator SHALL make the choice. Turning it off SHALL NOT stop idle
+on-demand sandboxes from being evicted.
+
+#### Scenario: turned off on the gateway, the next start evicts no production app {#sandbox/FR-335/S1}
+- **GIVEN** a full gateway of idle always-running sandboxes
+- **WHEN** an operator turns production eviction off on that gateway, and a start needs memory
+- **THEN** none of them is stopped
+- **AND** once the operator returns the gateway to the default, the next such start stops the lowest-plan one
 
 ### Requirement: `sandbox/FR-330` — a site keeps a static snapshot of its public pages for when it sleeps
 
