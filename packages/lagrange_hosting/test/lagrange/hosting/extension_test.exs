@@ -188,6 +188,8 @@ defmodule Lagrange.Hosting.ExtensionTest do
   test "AshOban finds every queue and schedules only what the running packages declare" do
     always = [
       Lagrange.Accounts.ApiIdempotencyKey.AshOban.ActionWorker.Prune,
+      Lagrange.Accounts.InboxEntry.AshOban.ActionWorker.Prune,
+      Lagrange.Integrations.ExchangeLogEntry.AshOban.ActionWorker.Prune,
       Lagrange.Effects.Run.AshOban.ActionWorker.Prune,
       Lagrange.Outbox.SignalReceipt.AshOban.ActionWorker.Prune,
       Lagrange.Engine.ClientError.AshOban.Scheduler.PurgeStale,
