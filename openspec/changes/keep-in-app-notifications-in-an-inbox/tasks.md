@@ -1,6 +1,11 @@
 ## 1. The inbox resource
 
-- [ ] 1.1 Write `accounts/FR-087/S1` to `S3` first in `packages/lagrange_kernel/test/lagrange/accounts/inbox_entry_test.exs`; red while no resource exists. Then add `Lagrange.Accounts.InboxEntry` with tenant by attribute, the `keep` upsert on `one_entry_per_case` that clears `read_at`, and its migration (D1). Verify the three scenarios. Oracle: an upsert that keeps `read_at` fails S2's unread check; an identity without `subject` merges two subjects' entries and fails S2's count with a second subject. {tokens: 40000}
+- [x] 1.1 Write `accounts/FR-087/S1` to `S3` first in `packages/lagrange_kernel/test/lagrange/accounts/inbox_entry_test.exs`; red while no resource exists. Then add `Lagrange.Accounts.InboxEntry` with tenant by attribute, the `keep` upsert on `one_entry_per_case` that clears `read_at`, and its migration (D1). Verify the three scenarios. Oracle: an upsert that keeps `read_at` fails S2's unread check; an identity without `subject` merges two subjects' entries and fails S2's count with a second subject. {tokens: 40000}
+  Verify: `cd packages/lagrange_kernel && mix test test/lagrange/accounts/inbox_entry_test.exs` (FR-087/S1 to S3 green). S3 runs with the fixture product, which declares no `:in_app`: an enabled `:in_app` answer still mails and writes no entry.
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/accounts/inbox_entry.ex -- `:read_at` dropped from `keep`'s `upsert_fields`, so an update keeps the old read time
+  Caught-by: packages/lagrange_kernel/test/lagrange/accounts/inbox_entry_test.exs:70 -- "the same case updates its entry and marks it unread"
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/accounts/inbox_entry.ex -- `one_entry_per_case` without `:subject`
+  Caught-by: packages/lagrange_kernel/test/lagrange/accounts/inbox_entry_test.exs:57 -- "the same case updates its entry and marks it unread" (the upsert names no unique index the migration made and fails)
 - [ ] 1.2 Write `accounts/FR-088/S1` to `S3` first in `test/lagrange/accounts/inbox_reads_test.exs`; then add `inbox` (keyset, newest first), `mark_read`, `mark_all_read`, `unread_count` with the actor policy and code interfaces on `Lagrange.Accounts` (D2). Verify the three scenarios. Oracle: a policy that checks membership instead of `user_id == actor(:id)` lets B read A's entry and fails S2; a count that skips the tenant fails S3. {tokens: 40000}
 
 ## 2. The channel and the topic

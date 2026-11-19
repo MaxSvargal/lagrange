@@ -195,6 +195,8 @@ defmodule Lagrange.Accounts do
       define(:messenger_links_enabled_for, action: :enabled_for, args: [:user_id])
     end
 
+    resource(Lagrange.Accounts.InboxEntry)
+
     resource Lagrange.Accounts.NotificationPreference do
       define(:set_notification_preference, action: :set)
       define(:notification_preferences_in, action: :for_actor, args: [:tenant_id])
