@@ -19,7 +19,7 @@
 
 ## 2. Real host
 
-- [ ] 2.1 Converge 217.194.148.240 from `loop-host-217` with these tasks, then converge again and run `mix host.probe --loop`. Verify the second converge reports no change and no probe row is `fail` besides the CLI sign-in. {no-behavior: a recorded run on a real host; the logic is graded by 1.1 to 1.3}
+- [x] 2.1 Converge 217.194.148.240 from `loop-host-217` with these tasks, then converge again and run `mix host.probe --loop`. Verify the second converge reports no change and no probe row is `fail` besides the CLI sign-in. {no-behavior: a recorded run on a real host; the logic is graded by 1.1 to 1.3}
 
 ## 3. Gates
 

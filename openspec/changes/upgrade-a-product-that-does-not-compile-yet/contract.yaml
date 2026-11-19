@@ -1,0 +1,13 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: platform/FR-290/S1
+    test: test/mix/tasks/lagrange_upgrade_renames_test.exs
+    app: lagrange_gen
+  - id: platform/FR-291/S1
+    test: test/gatehouse/heavy_seat_step_name_test.exs
+    app: gatehouse
