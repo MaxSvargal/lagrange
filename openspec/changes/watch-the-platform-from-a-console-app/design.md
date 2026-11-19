@@ -120,7 +120,7 @@ filtered runs, and an account limit is read unfiltered.
 Gate economics (`FR-004`) sums wall seconds per step from `gate_step`
 events, saved time from the median of a step's own runs times its
 cached and unaffected runs, and sole catches from runs where it was the
-only failed step. CPU seconds come from `testing/FR-1377`
+only failed step. CPU seconds come from `testing/FR-1388`
 (`record-each-gate-steps-cpu-time`) and peak memory from
 `testing/FR-1310`; until a run records them they read `not collected`.
 
@@ -191,7 +191,7 @@ runs on the dev server beside the platform it reads.
   events are the subagents on Machines and the Overview.
 - `size-local-gate-slots-by-measured-peak` (approved): `testing/FR-1310`
   records each run's peak memory, shown on Gates.
-- `record-each-gate-steps-cpu-time` (draft): `testing/FR-1377`, the CPU
+- `record-each-gate-steps-cpu-time` (draft): `testing/FR-1388`, the CPU
   seconds per step on Gates; the page works without it.
 
 ### Options

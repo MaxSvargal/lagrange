@@ -9,9 +9,9 @@ requires: []
 resources: []
 
 scenarios:
-  - id: testing/FR-1377/S1
+  - id: testing/FR-1388/S1
     test: test/gatehouse/step_cpu_test.exs
     app: gatehouse
-  - id: testing/FR-1377/S2
+  - id: testing/FR-1388/S2
     test: test/gatehouse/step_cpu_test.exs
     app: gatehouse

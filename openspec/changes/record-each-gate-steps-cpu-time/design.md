@@ -52,7 +52,7 @@ without `ps` writes no `cpu_s`. Readers show `not collected`
 
 ### D4. Enforcement
 
-`testing/FR-1377/S1` and `S2` run a fixture gate with a busy-children
+`testing/FR-1388/S1` and `S2` run a fixture gate with a busy-children
 step and a sleeping step in `packages/gatehouse/test/gatehouse/step_cpu_test.exs`
 and read the `gate_step` events back.
 

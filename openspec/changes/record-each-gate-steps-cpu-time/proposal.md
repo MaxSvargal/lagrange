@@ -11,7 +11,7 @@ process tree's CPU milliseconds (`Gatehouse.Tests.Watch`,
 
 ## What Changes
 
-- **A gate step records its CPU seconds** (`testing/FR-1377`). Each
+- **A gate step records its CPU seconds** (`testing/FR-1388`). Each
   `gate_step` event gains `cpu_s`: the CPU time of the OS processes the
   step started plus the BEAM's CPU while the step ran, shared among the
   steps running at once by their reductions. A step that cannot be
@@ -38,7 +38,7 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: adds `testing/FR-1377`.
+- `testing`: adds `testing/FR-1388`.
 
 ## Impact
 
