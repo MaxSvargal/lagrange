@@ -1,6 +1,9 @@
 ## 1. The declaration
 
-- [ ] 1.1 Write `accounts/FR-094/S1` first in `packages/lagrange_kernel/test/lagrange/product/default_channels_test.exs` with a fixture product; red while `default:` is boolean. Then widen the `@subject` schema type, add `default_channels` to `Lagrange.Product.Subject`, the normalizing transformer, the verifier, and `Declaration.default_channels/1` (D1). Verify S1 and `test/lagrange/product/*_test.exs`. Oracle: a verifier that checks only `Declaration.channel_names/0` at runtime lets the fixture compile and fails S1. {tokens: 30000}
+- [x] 1.1 Write `accounts/FR-094/S1` first in `packages/lagrange_kernel/test/lagrange/product/default_channels_test.exs` with a fixture product; red while `default:` is boolean. Then widen the `@subject` schema type, add `default_channels` to `Lagrange.Product.Subject`, the normalizing transformer, the verifier, and `Declaration.default_channels/1` (D1). Verify S1 and `test/lagrange/product/*_test.exs`. Oracle: a verifier that checks only `Declaration.channel_names/0` at runtime lets the fixture compile and fails S1. {tokens: 30000}
+  Verify: `cd packages/lagrange_kernel && mix test test/lagrange/product/*_test.exs test/lagrange/accounts/notification*_test.exs` (145 green; S1 red with "expected boolean, got: [:pager]" before the change). The verifier runs inside `Transformers.Check`, so the error carries the declaring file like the other declaration checks.
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/product/transformers/check.ex -- `Verifiers.DefaultChannels` left out of the compile-time checks, so only the runtime channel list could catch `:fax`
+  Caught-by: packages/lagrange_kernel/test/lagrange/product/default_channels_test.exs:54 -- "a default channel the release does not declare fails the compile"
 
 ## 2. Read-time defaults
 

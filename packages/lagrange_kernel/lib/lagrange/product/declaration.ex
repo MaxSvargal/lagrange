@@ -75,8 +75,18 @@ defmodule Lagrange.Product.Declaration do
 
   @doc false
   @spec default?(atom()) :: boolean()
-  def default?(:payment_due), do: true
-  def default?(subject), do: Enum.any?(subjects(), &(&1.name == subject && &1.default))
+  def default?(subject), do: default_channels(subject) != []
+
+  @doc """
+  The channels `subject` goes on for a person who has not answered on them
+  (`accounts/FR-092`): the product's declared default, `[:email]` for the
+  platform's `:payment_due`, else none.
+  """
+  @spec default_channels(atom()) :: [atom()]
+  def default_channels(:payment_due), do: [:email]
+
+  def default_channels(subject),
+    do: Enum.find_value(subjects(), [], &(&1.name == subject && &1.default_channels))
 
   @doc "The subjects linking a messenger chat switches on there (`accounts/FR-045`)."
   @spec urgent_subjects() :: [atom()]

@@ -1,7 +1,8 @@
 defmodule Lagrange.Product.Transformers.Check do
   @moduledoc """
   Runs the declaration's own checks while a product compiles, so a
-  duplicate, a platform-owned name or an unknown unit fails its compilation
+  duplicate, a platform-owned name, an unknown unit or an undeclared default
+  channel fails its compilation
   (`platform/FR-035/S2`). Named modules are checked after compilation.
   """
   @moduledoc tier: :internal
@@ -9,7 +10,7 @@ defmodule Lagrange.Product.Transformers.Check do
 
   alias Lagrange.Product.Verifiers
 
-  @checks [Verifiers.Unique, Verifiers.PlatformOwned, Verifiers.Units]
+  @checks [Verifiers.Unique, Verifiers.PlatformOwned, Verifiers.Units, Verifiers.DefaultChannels]
 
   @impl Spark.Dsl.Transformer
   def transform(dsl) do

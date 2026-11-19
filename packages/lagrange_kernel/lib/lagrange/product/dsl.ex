@@ -107,7 +107,12 @@ defmodule Lagrange.Product.Dsl do
     schema: [
       name: [type: :atom, required: true],
       sender: [type: :module, required: true, doc: "The module that sends its notification."],
-      default: [type: :boolean, default: false, doc: "Whether it is on before a person answers."],
+      default: [
+        type: {:or, [:boolean, {:list, :atom}]},
+        default: false,
+        doc:
+          "The channels it goes on before a person answers: `true` is `[:email]`, `false` is none (`accounts/FR-092`)."
+      ],
       urgent?: [
         type: :boolean,
         default: false,
@@ -331,6 +336,6 @@ defmodule Lagrange.Product.Dsl do
       @departures,
       @locales
     ],
-    transformers: [Transformers.Check],
+    transformers: [Transformers.DefaultChannels, Transformers.Check],
     verifiers: [Verifiers.Modules, Verifiers.Extensions, Verifiers.Integrations]
 end

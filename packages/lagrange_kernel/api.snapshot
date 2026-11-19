@@ -350,6 +350,7 @@ fun Lagrange.Platform.oban_config/1
 fun Lagrange.Platform.oban_config/2
 fun Lagrange.Product.Declaration.capabilities/0
 fun Lagrange.Product.Declaration.channel_names/0
+fun Lagrange.Product.Declaration.default_channels/1
 fun Lagrange.Product.Declaration.direction/1
 fun Lagrange.Product.Declaration.get/0
 fun Lagrange.Product.Declaration.identity/0
