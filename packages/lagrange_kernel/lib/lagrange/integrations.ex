@@ -37,6 +37,15 @@ defmodule Lagrange.Integrations do
       define(:replace_credentials, action: :replace_credentials, args: [:credentials])
       define(:make_default, action: :make_default)
     end
+
+    resource Lagrange.Integrations.ExchangeLogEntry do
+      define(:exchanges_for_connection,
+        action: :for_connection,
+        args: [:tenant_id, :connection_id]
+      )
+
+      define(:exchanges_for_message, action: :for_message, args: [:tenant_id, :message_ref])
+    end
   end
 
   @env Mix.env()

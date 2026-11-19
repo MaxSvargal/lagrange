@@ -23,21 +23,68 @@ defmodule Lagrange.Http do
     compressed: false
   ]
 
+  @typedoc """
+  What a logged call names (`platform/FR-284`): the organization, the
+  operation, optionally the connection and the message, the secret values
+  the call carries and extra sensitive keys (`Lagrange.Http.Redact`).
+  """
+  @type log_context :: %{
+          required(:tenant_id) => Ash.UUID.t(),
+          required(:operation) => atom(),
+          optional(:connection_id) => Ash.UUID.t() | nil,
+          optional(:message_ref) => String.t() | nil,
+          optional(:secrets) => [String.t()],
+          optional(:keys) => [String.t()]
+        }
+
   @doc """
   Performs `req_options` for `port`, reading at most `:cap` bytes of the body
   (default #{@cap}). A 2xx answer is `{:ok, response}`; anything else is an
   `t:error/0`.
+
+  With `log: t:log_context/0` the call leaves one redacted exchange entry
+  (`platform/FR-284`, `platform/FR-285`).
   """
-  @spec request(atom(), keyword(), keyword()) :: {:ok, Req.Response.t()} | {:error, error()}
+  @spec request(atom(), keyword(), keyword()) :: {:ok, response()} | {:error, error()}
   def request(port, req_options, opts \\ []) do
     cap = Keyword.get(opts, :cap, @cap)
 
-    @defaults
-    |> Keyword.merge(req_options)
-    |> Keyword.put(:into, &bounded(&1, &2, cap))
-    |> Req.request()
-    |> answer(port, cap)
+    options =
+      @defaults
+      |> Keyword.merge(req_options)
+      |> Keyword.put(:into, &bounded(&1, &2, cap))
+
+    case Keyword.fetch(opts, :log) do
+      :error -> options |> Req.request() |> answer(port, cap)
+      {:ok, log} -> logged(options, port, cap, log)
+    end
   end
+
+  defp logged(options, port, cap, log) do
+    started = System.monotonic_time()
+    {request, answer} = Req.run(options)
+
+    duration_ms =
+      System.convert_time_unit(System.monotonic_time() - started, :native, :millisecond)
+
+    result =
+      case answer do
+        %Req.Response{} = response -> answer({:ok, response}, port, cap)
+        exception -> answer({:error, exception}, port, cap)
+      end
+
+    Lagrange.Integrations.ExchangeLog.write(log, %{
+      request: request,
+      answer: answer,
+      outcome: outcome(result),
+      duration_ms: duration_ms
+    })
+
+    result
+  end
+
+  defp outcome({:ok, _response}), do: :ok
+  defp outcome({:error, %{kind: kind}}), do: kind
 
   @doc "A sentence naming the failure's kind, for what an agent or a person is told."
   @spec describe(error()) :: String.t()

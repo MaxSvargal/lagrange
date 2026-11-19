@@ -221,6 +221,9 @@ fun Lagrange.Http.Destination.refused_class/1
 fun Lagrange.Http.Destination.refused_classes/0
 fun Lagrange.Http.Destination.resolve/1
 fun Lagrange.Http.Destination.resolve/2
+fun Lagrange.Http.Redact.marker/0
+fun Lagrange.Http.Redact.redact/1
+fun Lagrange.Http.Redact.redact/2
 fun Lagrange.Http.describe/1
 fun Lagrange.Http.request/2
 fun Lagrange.Http.request/3
@@ -428,6 +431,7 @@ module Lagrange.Accounts.User
 module Lagrange.AdvisoryLock
 module Lagrange.Http
 module Lagrange.Http.Destination
+module Lagrange.Http.Redact
 module Lagrange.Integrations
 module Lagrange.Integrations.Context
 module Lagrange.Integrations.Direction
