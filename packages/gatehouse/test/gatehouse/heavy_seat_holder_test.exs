@@ -5,7 +5,17 @@ defmodule Gatehouse.HeavySeatHolderTest do
   # testing/FR-1414, a queued run waiting on a held seat names the holder;
   # testing/FR-1415, status lists every held seat
 
-  import Gatehouse.HeavyQueueFixture, only: [queue: 1, kill: 1]
+  import Gatehouse.HeavyQueueFixture,
+    only: [
+      queue: 1,
+      kill: 1,
+      enqueue: 2,
+      heavy: 2,
+      load: 2,
+      refute_started: 1,
+      assert_started: 1,
+      release: 1
+    ]
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag timeout: 180_000
@@ -102,6 +112,65 @@ defmodule Gatehouse.HeavySeatHolderTest do
       let_go(first)
       heard(waiter, "in")
       let_go(waiter)
+    end
+  end
+
+  # The `waiting:` line `status` prints under the queued run.
+  defp waiting(context) do
+    {status, 0} = heavy(context, ["status"])
+    [_, text] = Regex.run(~r/waiting: (.*)/, status) || [nil, nil]
+    text
+  end
+
+  describe "testing/FR-1414/S1" do
+    @describetag scenario: "testing/FR-1414/S1"
+
+    test "a queued run under the load ceiling names the holder outside the queue",
+         %{tmp_dir: dir} do
+      context = queue(dir)
+      first = holder(context, "mix prepush")
+      heard(first, "in")
+
+      enqueue(context, "A")
+      # A pass of the runner, which tries the seat each second.
+      refute_started(3_000)
+
+      text = waiting(context)
+
+      assert text =~
+               ~r/^seat #{seat_port(context)} held by mix prepush, pid #{first.pid}, #{account()} #{Regex.escape(dir)}, for \d+ min$/,
+             inspect(text)
+
+      refute text =~ "over ceiling"
+
+      let_go(first)
+      release(assert_started("A"))
+    end
+  end
+
+  describe "testing/FR-1414/S2" do
+    @describetag scenario: "testing/FR-1414/S2"
+
+    test "a stale load text is replaced by the seat's holder once the load falls",
+         %{tmp_dir: dir} do
+      context = queue(dir)
+      context = %{context | env: context.env ++ [{"GATEHOUSE_SEAT_CPUS", "14"}]}
+      first = holder(context, "mix prepush")
+      heard(first, "in")
+
+      load(context, 40)
+      enqueue(context, "A")
+      refute_started(3_000)
+      assert waiting(context) == "load 40 over ceiling 21"
+
+      load(context, 12)
+      refute_started(3_000)
+
+      assert waiting(context) =~
+               "seat #{seat_port(context)} held by mix prepush, pid #{first.pid}"
+
+      let_go(first)
+      release(assert_started("A"))
     end
   end
 end

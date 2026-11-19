@@ -85,11 +85,13 @@ defmodule Gatehouse.HeavyRun do
   @doc """
   Takes a free seat and a free host seat for `label` without waiting, for
   the queue's admission (`Gatehouse.HeavyRun.Queue`): the token marks the
-  run's children, and `release` frees both.
+  run's children, and `release` frees both. When none is free it names the
+  first busy seat (`testing/FR-1414`): the account's first seat, or the
+  first host seat when only the host seats are all held.
   """
-  @spec admit(String.t()) :: {:ok, String.t(), (-> :ok)} | :busy
+  @spec admit(String.t()) :: {:ok, String.t(), (-> :ok)} | {:busy, pos_integer()}
   def admit(label) do
-    with {socket, port} <- Enum.find_value(seats(), &seize/1) || :busy,
+    with {:ok, {socket, port}} <- admit_seat(),
          {:ok, host} <- admit_host(socket) do
       token = Records.write(port, label)
       host_port = host && elem(host, 1)
@@ -107,6 +109,13 @@ defmodule Gatehouse.HeavyRun do
     end
   end
 
+  defp admit_seat do
+    case Enum.find_value(seats(), &seize/1) do
+      nil -> {:busy, hd(seats())}
+      seat -> {:ok, seat}
+    end
+  end
+
   defp admit_host(socket) do
     case Records.host_seats() do
       [] ->
@@ -116,7 +125,7 @@ defmodule Gatehouse.HeavyRun do
         case Enum.find_value(ports, &seize/1) do
           nil ->
             :gen_tcp.close(socket)
-            :busy
+            {:busy, hd(ports)}
 
           host ->
             {:ok, host}
@@ -364,7 +373,7 @@ defmodule Gatehouse.HeavyRun do
     end
   end
 
-  defp alive?(pid), do: match?({_, 0}, System.cmd("ps", ["-p", pid], stderr_to_stdout: true))
+  defp alive?(pid), do: Records.alive?(pid)
 
   defp inside, do: Enum.find(seats(), &inside?/1)
 

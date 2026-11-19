@@ -582,7 +582,8 @@ defmodule Gatehouse.HeavyRun.Queue do
 
       true ->
         case HeavyRun.admit(Tickets.label(mine)) do
-          :busy ->
+          {:busy, port} ->
+            mark(queue, mine, "waiting", Records.held_by(port))
             :wait
 
           {:ok, token, release} ->

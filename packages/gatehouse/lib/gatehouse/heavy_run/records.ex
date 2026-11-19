@@ -96,6 +96,29 @@ defmodule Gatehouse.HeavyRun.Records do
     end
   end
 
+  @doc """
+  What holds seat `port`, for a queued run's `waiting` (`testing/FR-1414`):
+  `seat P held by LABEL, pid N, ACCOUNT REPO, for M min`, or `seat P held,
+  no record` when its record is missing or names a gone process.
+  """
+  @spec held_by(pos_integer()) :: String.t()
+  def held_by(port) do
+    with %{"label" => label, "pid" => pid, "since" => since} = record <- read(port),
+         true <- alive?(pid),
+         {:ok, at, _offset} <- DateTime.from_iso8601(since) do
+      owner = if owner = owner(record), do: ", #{owner}", else: ""
+      minutes = div(DateTime.diff(DateTime.utc_now(), at), 60)
+      "seat #{port} held by #{label}, pid #{pid}#{owner}, for #{minutes} min"
+    else
+      _ -> "seat #{port} held, no record"
+    end
+  end
+
+  @doc "Whether OS process `pid` lives."
+  @spec alive?(String.t() | integer()) :: boolean()
+  def alive?(pid),
+    do: match?({_, 0}, System.cmd("ps", ["-p", to_string(pid)], stderr_to_stdout: true))
+
   # A host seat's record left by another account's dead holder cannot be
   # replaced in `/tmp`; the seat is still this run's, and a waiter names the
   # port instead.
