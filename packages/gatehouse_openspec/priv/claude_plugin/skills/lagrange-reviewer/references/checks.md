@@ -61,7 +61,8 @@ it into a draft change; do not send it to the lane.
 git -C LANE diff --name-only BASE_BRANCH...HEAD
 ```
 
-Refuse any path under the living specs tree, any `contract.yaml`, the
+Refuse any path under the living specs tree, an approved change's
+`contract.yaml`, the
 principles file, the git hooks directory, `.gatehouse.exs`, and any
 approved change's `proposal.md` or `specs/`. Read the change's
 `.openspec.yaml` `status:` to tell approved from draft. An SCR file

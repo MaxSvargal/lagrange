@@ -10,14 +10,6 @@ defmodule LagrangeTestKit.Converged do
   registers its teardown with `on_exit` and converges it once; each test then
   calls `check/3`. The teardown runs `down` after the module's last test and
   releases the turn, whether the tests pass or raise.
-
-      setup_all do
-        LagrangeTestKit.Converged.open(spec, turn: &my_turn/0)
-      end
-
-      test "the service answers", %{converged: host} do
-        LagrangeTestKit.Converged.check(host, "the service answers", ["curl", "-f", url])
-      end
   """
   @moduledoc tier: :public
 
@@ -41,6 +33,14 @@ defmodule LagrangeTestKit.Converged do
   `down`. `runner:` runs a command and returns `{output, exit_status}`;
   the default is `System.cmd/3`. An `up` or `converge` that exits non-zero
   fails the module, naming the step and its output.
+
+      setup_all do
+        LagrangeTestKit.Converged.open(spec, turn: &my_turn/0)
+      end
+
+      test "the service answers", %{converged: host} do
+        LagrangeTestKit.Converged.check(host, "the service answers", ["curl", "-f", url])
+      end
   """
   @spec open(spec(), keyword()) :: {:ok, keyword()}
   def open(spec, opts) do

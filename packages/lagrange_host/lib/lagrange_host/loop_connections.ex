@@ -10,12 +10,6 @@ defmodule LagrangeHost.LoopConnections do
   (`coding-loop/FR-387`). An account row without `turns` counts
   `lagrange_loop_db_account_turns`; no row counts as one such account. A staging without
   `POOL_SIZE` in its `env` counts Ecto's default pool of ten.
-
-  A converge that finds more open sessions than that holds the limit at their count plus the reserve
-  (`deployment/FR-379`), and the budget it checks counts that figure.
-
-  Each figure is the inventory's variable, else the databases role's default; the heavy runs
-  default to the loop_host role's.
   """
 
   @figures [
@@ -47,6 +41,12 @@ defmodule LagrangeHost.LoopConnections do
   @doc """
   The budget. `live` is the loop database's open sessions at a converge, 0 at load: the
   database's share is then the transition limit, which the budget counts.
+
+  A converge that finds more open sessions than the computed limit holds the limit at their
+  count plus the reserve (`deployment/FR-379`), and the budget it checks counts that figure.
+
+  Each figure is the inventory's variable, else the databases role's default; the heavy runs
+  default to the loop_host role's.
   """
   @spec budget((String.t() -> term()), non_neg_integer()) :: budget()
   def budget(var, live \\ 0) do

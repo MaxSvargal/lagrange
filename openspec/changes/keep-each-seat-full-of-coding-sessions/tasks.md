@@ -1,0 +1,21 @@
+## 1. The target
+
+- [ ] 1.1 Write `coding-loop/FR-561/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/watch_target_test.exs` with a fake load reader; S2 is red on the base, where no target exists and the watch starts up to `lanes` over the bound. Then add `lanes_min` to `Lagrange.Loop.HostProfile` and the target of design D1 and D2 to `Lagrange.Loop.Watch`. Oracle: a watch that drops straight to `lanes_min` passes S2's floor but not its one-per-tick record; a watch that stops a loop to meet the target fails S2's running count.
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/watch_target_test.exs test/host_profile_test.exs test/lagrange/loop/load_admission_test.exs` green, S2 red on the base.
+
+## 2. The share
+
+- [ ] 2.1 After 1.1, write `coding-loop/FR-562/S1` in `packages/lagrange_loop/test/lagrange/loop/loop_metrics_test.exs`, then record the tick's idle lanes by cause (design D3) and add the share and causes to `metrics` and `status`; time the share query on 30000 tick rows and record it `MEASURED <date>` in `docs/agents/measurements.md`. Oracle: counting one idle minute under two causes makes S1's causes sum to more than the 60 idle slot-minutes.
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/loop_metrics_test.exs test/lagrange/loop/status_metrics_test.exs` green.
+
+## 3. Refill and the item
+
+- [ ] 3.1 After 2.1, write `coding-loop/FR-563/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/steward_refill_test.exs` with `Lagrange.Loop.Test.StewardCase` and `Lagrange.Loop.Test.StewardFake`. Then add the `seat_below_target` row and its steward trigger (design D4). Oracle: a trigger written at once instead of after `refill_after` answers the ask in S2.
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/steward_refill_test.exs test/lagrange/loop/steward_policy_test.exs test/lagrange/loop/steward_shadow_test.exs` green.
+- [ ] 3.2 After 3.1, write `coding-loop/FR-564/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/seat_item_test.exs`, then add the seat item of design D5. Oracle: an item per tick leaves two items in S1; an item keyed by cause leaves a second one when the cause moves.
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/seat_item_test.exs test/lagrange/loop/idle_test.exs` green.
+
+## 4. Figures and gates
+
+- [ ] 4.1 Before 1.1 lands, count the coding share and idle minutes by cause of the 7 days before from the loop's events on the loop host and the Mac, and record them under this task and in `docs/agents/measurements.md` as `MEASURED <date>`. Verify: the figures and the command are written here. {no-behavior: a measurement}
+- [ ] 4.2 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate keep-each-seat-full-of-coding-sessions --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic}

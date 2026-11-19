@@ -82,6 +82,66 @@ defmodule Gatehouse.TextTest do
     assert finding =~ "covers `priv/gettext/ru/**`, which holds no Cyrillic now"
   end
 
+  # The lines `Text.cyrillic?/1` matches while `fun` runs in this process; a
+  # process cannot be its own tracer, so a collector keeps them.
+  defp matched_lines(fun) do
+    test = self()
+
+    collector =
+      spawn_link(fn ->
+        receive do
+          :lines -> send(test, {:lines, drain([])})
+        end
+      end)
+
+    # A pattern on a module not loaded yet matches nothing.
+    Code.ensure_loaded!(Text)
+    :erlang.trace(test, true, [:call, :set_on_spawn, {:tracer, collector}])
+    assert :erlang.trace_pattern({Text, :cyrillic?, 1}, true, [:local]) == 1
+
+    result =
+      try do
+        fun.()
+      after
+        :erlang.trace(test, false, [:call, :set_on_spawn])
+        :erlang.trace_pattern({Text, :cyrillic?, 1}, false, [:local])
+      end
+
+    ref = :erlang.trace_delivered(:all)
+    assert_receive {:trace_delivered, :all, ^ref}
+    send(collector, :lines)
+    assert_receive {:lines, lines}
+    {result, lines}
+  end
+
+  defp drain(lines) do
+    receive do
+      {:trace, _pid, :call, {Text, :cyrillic?, [line]}} -> drain([line | lines])
+    after
+      0 -> Enum.reverse(lines)
+    end
+  end
+
+  describe "testing/FR-1056/S1" do
+    @tag scenario: "testing/FR-1056/S1"
+    test "testing/FR-1056/S1 same findings, and only a file with a Cyrillic lead byte is split",
+         %{tmp_dir: root} do
+      # U+0501 leads with 0xD4: a prefilter on 0xD0 and 0xD1 alone skips it.
+      project(root, [cyrillic: :forbid], %{
+        "docs/ascii.md" => "plain\nascii only\n",
+        "docs/supplement.md" => "one\ntwo\n\u{0501} three\n",
+        "docs/accents.md" => "cafe\u{0301} na\u{00EF}ve \u{4E2D}\u{6587} \u{1F600}\n",
+        "assets/logo.bin" => <<0, 1, 2>> <> @word
+      })
+
+      {found, lines} = matched_lines(fn -> described(root) end)
+
+      assert [finding] = found
+      assert finding =~ "docs/supplement.md:3: cyrillic: Cyrillic text"
+      assert lines == ["one", "two", "\u{0501} three", ""]
+    end
+  end
+
   @tag subject: "verification/FR-1043/S1"
   test "the rule is off by default and when set to allow", %{tmp_dir: root} do
     project(root, [], %{"docs/guide.md" => "#{@word}\n"})

@@ -2,7 +2,7 @@ defmodule Ops.ProposalChecksStepTest do
   # protects: verification/FR-1305
   use ExUnit.Case, async: true
 
-  defp step, do: Enum.find(Ops.Gates.list(:precommit), &(&1.name == "proposal checks"))
+  defp step, do: Enum.find(Ops.Gates.list(:precommit), &(&1.name == "proposal_checks"))
 
   defp plan(paths),
     do: Gatehouse.Planner.plan(step(), paths, &Ops.DiffScope.plan(&1, &2, fn _ -> {:ok, ""} end))

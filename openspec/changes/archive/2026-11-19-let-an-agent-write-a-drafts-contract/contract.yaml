@@ -1,0 +1,30 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1342/S1
+    test: test/gatehouse/readonly_draft_contract_test.exs
+    app: gatehouse
+  - id: verification/FR-1342/S2
+    test: test/gatehouse/readonly_draft_contract_test.exs
+    app: gatehouse
+  - id: verification/FR-1342/S3
+    test: test/gatehouse/readonly_draft_contract_test.exs
+    app: gatehouse
+  - id: verification/FR-1342/S4
+    test: test/gatehouse/open_spec/protected_paths_draft_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1342/S5
+    test: test/gatehouse/readonly_draft_contract_test.exs
+    app: gatehouse
+  - id: testing/FR-1035/S1
+    test: test/claude_plugin/contract_guard_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1035/S3
+    test: test/claude_plugin/contract_guard_test.exs
+    app: gatehouse_openspec

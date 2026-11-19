@@ -306,6 +306,22 @@ defmodule Gatehouse.GatesTest do
     assert Gates.gate_env(nil, :dev) == nil
   end
 
+  # The overload rerun (`testing/FR-1349`) runs `mix gatehouse.step NAME --all`
+  # by argv; a step named `proposal checks` reran as the step `proposal`.
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  @tag subject: "Gatehouse.Gates/gate-tasks-rerun-with-each-argument-whole"
+  test "testing/FR-1349 a gate task reruns in the declared env with each argument whole",
+       %{tmp_dir: dir} do
+    argv = Path.join(dir, "argv")
+    stub = Path.join(dir, "mix")
+    File.write!(stub, "#!/bin/sh\nprintf '%s\\n' \"$MIX_ENV\" \"$@\" > '#{argv}'\n")
+    File.chmod!(stub, 0o755)
+
+    command = [stub, "gatehouse.step", "proposal checks", "--all"]
+    assert Gates.rerun_in(command, [{"MIX_ENV", "test"}]) == 0
+    assert File.read!(argv) == "test\ngatehouse.step\nproposal checks\n--all\n"
+  end
+
   @tag subject: "Gatehouse.Gates/fix-plan-runs-each-mechanical"
   test "fix_plan runs each mechanical fix once, in order" do
     twice = %{gettext() | name: "gettext again"}

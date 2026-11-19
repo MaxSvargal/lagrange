@@ -19,6 +19,7 @@ defmodule Gatehouse.Config do
     :docs,
     :tests,
     :bookkeeping,
+    :append_only,
     :boundary,
     :compile_connected,
     :memory,

@@ -50,6 +50,10 @@ next landing meets it as its own.
   **No ceiling row goes up.** That is the owner's condition for approving
   this change, and it covers the seven overruns an earlier draft meant to
   absorb (D3): each is removed by refactoring, not by moving the row.
+  Rebased on 2026-11-19: lanes landed after approval pushed seven rows of
+  `gatehouse` and `gatehouse_openspec` over. Those are held at their rows,
+  not raised, and drafted for their own changes (D9); every other package
+  fits by the end of this change, `lagrange_canvas` included.
 - **A package with no row gets it from the tool, not by hand** (D2,
   `verification/FR-1145`): `mix gatehouse.complexity --write` adds the
   six rows at the measure, never above it. `--write --package DIR` writes one package
@@ -64,14 +68,14 @@ next landing meets it as its own.
   `lagrange_gen` and `lagrange_site` read their one key from the app
   environment taken whole; `lagrange_host` reads `LAGRANGE_PATH` and
   `LAGRANGE_SERVICES_FILE` from the `vars` map its tasks already pass;
-  `lagrange_test_kit` reads the repositories through the kit's own
-  reader and `LOOP_REPORT` from an `env` map. No name is dropped and no
+  `lagrange_test_kit` reads the repositories and `LOOP_REPORT` through
+  the kit's own readers. No name is dropped and no
   knob changes, so no requirement here changes a knob's behaviour.
 - **One reader for the Claude directory** (D4, `verification/FR-1147`):
   `Gatehouse.ClaudeDir.path/1` replaces four copies of the same
   `CLAUDE_CONFIG_DIR` read in `gatehouse`, `gatehouse_openspec` and
   `lagrange_loop`. This keeps `gatehouse_openspec` at its row of 0
-  and gives `lagrange_loop` a first row of 1 instead of 2. An empty value is unset, as two of the four copies
+  and gives `lagrange_loop` a first row of 4 instead of 5. An empty value is unset, as two of the four copies
   already treat it.
 - **Debt cannot reach a landing again** (D5 to D7,
   `verification/FR-1149`, `coding-loop/FR-208`, `FR-209`): `mix
@@ -97,7 +101,7 @@ next landing meets it as its own.
 - Source: `packages/gatehouse` (`Gatehouse.ClaudeDir`, `Gatehouse.Env`, `Gatehouse.EnvSurface`,
   `Gatehouse.Limits`, `Gatehouse.Handback`, the `gatehouse.complexity` and
   `gatehouse.limits` tasks, its README), and a refactor in each of the
-  eighteen packages named in `tasks.md`. No product behaviour changes;
+  nineteen packages named in `tasks.md`. No product behaviour changes;
   the one visible difference is that an empty `CLAUDE_CONFIG_DIR` falls
   back to `~/.claude` in `lagrange_loop`'s skill lookup, as it already
   does in the hook check (D4).

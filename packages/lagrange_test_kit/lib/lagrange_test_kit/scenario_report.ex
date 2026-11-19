@@ -7,30 +7,22 @@ defmodule LagrangeTestKit.ScenarioReport do
       summary  <total> <failed> <excluded> <skipped> <invalid> COMPLETE
 
   The last two test columns let one `mix test` over many scenario files be
-  split into one verdict per scenario, per file.
-
-  - `<scenario>` is `test.tags[:scenario]` when it is a binary, `inspect/1` of
-    it when it is anything else, and `-` when the test has none.
-  - `<quarantine>` is `quarantine` when the test carries a truthy
-    `:quarantine` tag, `-` otherwise.
-  - `<file>` is the test's absolute path (`test.tags[:file]`), `-` when
-    there is none.
-
-  A report without the trailing `COMPLETE` is a run that did not finish, never
-  an empty one.
-
-  Set `LOOP_REPORT` to the destination path (or `loop_report:` in the ExUnit
-  configuration); unset, it records nothing. Rows are appended, because an
-  umbrella `mix test` starts one formatter per app.
+  split into one verdict per scenario, per file. A report without the trailing
+  `COMPLETE` is a run that did not finish, never an empty one.
 
       LOOP_REPORT=.loop/runs/report.tsv mix test --formatter LagrangeTestKit.ScenarioReport
   """
   @moduledoc tier: :internal
   use GenServer
 
+  @doc """
+  Opens the report at the destination path: `LOOP_REPORT` (or `loop_report:`
+  in the ExUnit configuration); unset, it records nothing. Rows are appended,
+  because an umbrella `mix test` starts one formatter per app.
+  """
   @impl true
   def init(opts) do
-    case Keyword.get(opts, :loop_report) || System.get_env("LOOP_REPORT") do
+    case Keyword.get(opts, :loop_report) || LagrangeTestKit.Env.get("LOOP_REPORT") do
       path when path in [nil, ""] ->
         {:ok, :disabled}
 
@@ -41,6 +33,16 @@ defmodule LagrangeTestKit.ScenarioReport do
     end
   end
 
+  @doc """
+  Writes a `test` row per finished test and the `summary` row at the suite's end.
+
+  - `<scenario>` is `test.tags[:scenario]` when it is a binary, `inspect/1` of
+    it when it is anything else, and `-` when the test has none.
+  - `<quarantine>` is `quarantine` when the test carries a truthy
+    `:quarantine` tag, `-` otherwise.
+  - `<file>` is the test's absolute path (`test.tags[:file]`), `-` when
+    there is none.
+  """
   @impl true
   def handle_cast(_event, :disabled), do: {:noreply, :disabled}
 

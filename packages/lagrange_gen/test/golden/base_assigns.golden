@@ -14,6 +14,7 @@
       {:test_hygiene, LagrangeGen.TestHygiene.Check},
       {:"restated deps", LagrangeGen.RestatedDeps.Check},
       {:"encapsulated libraries", LagrangeGen.Encapsulated.Check},
+      {:append_only, Gatehouse.AppendOnly.Attributes},
       :sobelow,
       :quarantine
     ],
@@ -24,11 +25,13 @@
       {:test_hygiene, LagrangeGen.TestHygiene.Check},
       {:"restated deps", LagrangeGen.RestatedDeps.Check},
       {:"encapsulated libraries", LagrangeGen.Encapsulated.Check},
+      {:append_only, Gatehouse.AppendOnly.Attributes},
       :sobelow,
       :quarantine,
       :"test.affected"
     ]
   ],
+  append_only: ["docs/agents/measurements.md", "openspec/lessons.tsv"],
   sobelow: [projects: "."],
   tests: [
     sources: ["lib/**/*.ex"],
@@ -37,6 +40,11 @@
     lanes: LagrangeGen.Lanes
   ]
 ]
+
+=== .gitattributes
+# Logs whose rows are only appended merge with both sides kept (verification/FR-1292).
+docs/agents/measurements.md merge=union
+openspec/lessons.tsv merge=union
 
 === assets/css/app.css
 @import "tailwindcss" source(none);

@@ -77,6 +77,9 @@ defmodule Gatehouse.HeavyPullTest do
     test "a lapsed lease returns the run to its first place and refuses the late settle",
          %{tmp_dir: dir} do
       %{remote: remote} = seats = two_seats(dir)
+      # `status` relaunches the lapsed run; over the ceiling its runner waits, so
+      # the run stays queued for the late settle instead of racing it to running.
+      load(remote, 1000)
       put_ticket(remote, "running", "prepush", 0)
       lease = System.os_time(:second) - 360
 

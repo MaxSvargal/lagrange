@@ -82,7 +82,9 @@ defmodule LagrangeCanvas.Fold do
   """
   @spec attribute(String.t()) :: String.t()
   def attribute(name),
-    do: Application.get_env(:lagrange_canvas, :attribute_prefix, "data-lagrange") <> "-" <> name
+    do:
+      Keyword.get(Application.get_all_env(:lagrange_canvas), :attribute_prefix, "data-lagrange") <>
+        "-" <> name
 
   @doc """
   `document` with `edits` applied in `seq` order, whatever order they are

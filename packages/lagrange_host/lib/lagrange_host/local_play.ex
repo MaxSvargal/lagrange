@@ -8,14 +8,6 @@ defmodule LagrangeHost.LocalPlay do
   privilege escalation is refused (`sudo` is `false`), where a developer with
   passwordless `sudo` would otherwise get root; `LAGRANGE_LOCAL_PLAY=1` is set
   for stubs to key on.
-
-  On a host the loop_host role converged, the marker file
-  `LagrangeHost.Config.converged_marker/0` names exists, and every local
-  Ansible run returns an error naming it (`deployment/FR-304`).
-
-  `cmd/2` is `run("uvx", args, opts)`, passing anything but an Ansible
-  run through. `ops/test/gates/local_play_test.exs` fails the suite for a test
-  that reaches `uvx` any other way.
   """
 
   @refuse "false"
@@ -34,6 +26,10 @@ defmodule LagrangeHost.LocalPlay do
   `{:error, reason}` on a converged host, is refused unless `:cd` is a scratch
   directory (the system temp directory or a `tmp` directory), and gets
   escalation turned off.
+
+  On a host the loop_host role converged, the marker file
+  `LagrangeHost.Config.converged_marker/0` names exists, and every local
+  Ansible run returns an error naming it (`deployment/FR-304`).
   """
   @spec run(String.t(), [String.t()], keyword()) ::
           {Collectable.t(), non_neg_integer()} | {:error, String.t()}
@@ -54,7 +50,11 @@ defmodule LagrangeHost.LocalPlay do
     end
   end
 
-  @doc "Runs `uvx args` through `run/3`."
+  @doc """
+  Runs `uvx args` through `run/3`, passing anything but an Ansible run through.
+  `ops/test/gates/local_play_test.exs` fails the suite for a test that reaches
+  `uvx` any other way.
+  """
   @spec cmd([String.t()], keyword()) ::
           {Collectable.t(), non_neg_integer()} | {:error, String.t()}
   def cmd(args, opts \\ []), do: run("uvx", args, opts)
