@@ -6,44 +6,11 @@ defmodule Mix.Tasks.Host.Deploy do
   there, or Lagrange's when the product ships none (`deployment/FR-098/S3`), keeps the full output in `~/.local/state/lagrange/deploys/`, then runs `host.status`.
   Lagrange's converges the roles tagged `runtime`, or the `push_tags` of `ops/host.exs`, on
   that host before the push (`deployment/FR-267`), and a failed converge stops the deploy.
-  After the cutover it reads the journal of the product's units and those the registered
-  roles manifests declare for
-  the `settle` seconds of `ops/host.exs` (`deployment/FR-221`), and each warning or error
-  line no row of `ops/host_accepted_logs.tsv` accepts fails the deploy. A row of that table
-  with no reason refuses the deploy before the push.
-  At the end of that window it asks the serving release for the sandbox records failed by
-  a host cause, those starting past the start's hold and the firing operator alerts
-  (`deployment/FR-223`, `LagrangeHost.Health`); any of them fails the deploy. Then it
-  requests the `published_sample` of `ops/host.exs` (all by default) of the hostnames whose
-  environment's latest deployment went live, three at a time, waiting through the starting
-  page (`deployment/FR-311`, `LagrangeHost.Published`): an answer other than 2xx, the
-  starting page or the not-published page fails the deploy, the not-published page warns,
-  and `mix host.sites` requests them again.
-  A deploy that fails, degrades or meets a health finding appends one `host` row to the
-  lessons journal when Gatehouse is loaded and the product commits `openspec/lessons.tsv`
-  (`verification/FR-1014`).
 
       mix host.deploy [--host NAME] [--no-start] [--allow-unmerged] [--dry-run] [--json]
 
-  HEAD must be on `origin`'s default branch, fetched first, so the host never serves a
-  commit that branch lacks (`deployment/FR-312`); `--allow-unmerged` deploys it anyway. The
-  default branch is `origin/HEAD`, else what `git ls-remote --symref origin HEAD` names. A
-  checkout with no `origin` remote, and `--dry-run`, are not checked.
-
-  The host half holds the deploy lock, so a second deploy is refused while one runs.
-  The new slot's setup runs the product's boot checks first (`platform/FR-073`), so a
-  failing check stops the deploy before the switch and its lines print here.
-
-  `--dry-run` prints the push, the remote deploy and the status command, and runs none.
-  `--json` prints the status items as JSON lines; a failing one names its next command.
-  The `digest` item names the content digest the build printed, the one
-  `release.sh activate` checks and a staging tag records.
-
-  A failed cutover exits 1. A good cutover whose later check fails exits 3 and warns that
-  one more deploy is the last before a rollback: the host keeps two rollback targets,
-  `previous` and `previous-2`, so the release before this deploy stays reachable through
-  one more deploy and no further (`deployment/FR-200`, `deployment/FR-428`). `--no-start`
-  has no cutover and exits 1.
+  The checks after the cutover, the branch check, the lock, the flags and the exit codes: the
+  package README, `mix host.deploy`.
   """
   use Mix.Task
 

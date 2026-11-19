@@ -14,10 +14,8 @@ defmodule Mix.Tasks.Host.Scenarios do
   (`testing/FR-1005`).
 
   `render`: renders every task and template each scenario, or scenario `NAME`, converges,
-  with no container (`testing/FR-1004`). A name undefined where a task uses it fails the
-  run, naming the scenario, the file, the line and the name. A name the scenario's
-  `molecule.yml` lists under `provisioner.lagrange_render_unbound`, with a reason, is
-  printed and does not fail it.
+  with no container (`testing/FR-1004`). What fails a render: the
+  package README, `mix host.scenarios`.
   """
   use Mix.Task
 

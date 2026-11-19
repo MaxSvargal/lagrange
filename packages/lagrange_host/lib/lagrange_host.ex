@@ -4,27 +4,8 @@ defmodule LagrangeHost do
   @moduledoc """
   A product's host, run from the product's own data (`deployment/FR-083`).
 
-  The product keeps `ops/host.exs`, an Elixir map:
-
-  * `kind` -- `:product`, the default, or `:host` for a host repo, which declares the
-    machine and its tenants and has no release (`deployment/FR-227`).
-  * `kind: :loop_host` -- a machine that runs coding loops and serves nothing: no `release`,
-    its inventory lists it under the `loop` group, and `lagrange_loop_owner`,
-    `lagrange_loop_repos` and `lagrange_loop_claude_accounts` hold its rows (`deployment/FR-247`).
-  * `release` -- the Mix release name, required of a product and refused of a host.
-  * `inventory`, `playbook` -- the Ansible inventory and playbook, relative to the product root.
-  * `roles` -- the product's own roles directory; a role there shadows the package's role of the same name.
-  * `pin` -- the file naming `ANSIBLE_CORE`, the Ansible release `host.converge` runs under.
-  * `push_tags` -- the playbook tags a push deploy converges on its host before it sends the
-    checkout, in place of `runtime` (`deployment/FR-267`).
-  * `status` -- the host's status reader, `/usr/local/bin/<release>-status` for a host guest.
-  * `settle` -- the seconds `host.deploy` reads the journal for after a cutover, 120.
-  * `published_sample` -- how many published hostnames `host.deploy` requests after a
-    cutover, `:all` or a count (`deployment/FR-311`).
-
-  The package's roles and scripts are in `priv/`, and `host.converge` hands Ansible the
-  product's roles first, then the package's, then those of every other package that keeps a
-  `priv/ansible/roles/roles.exs` (`LagrangeHost.Playbook`).
+  The product keeps `ops/host.exs`, an Elixir map; `load/1` lists its keys. The package's
+  roles and scripts are in `priv/`, and `roles_path/2` names the order Ansible searches.
   """
 
   @config_file "ops/host.exs"
@@ -62,6 +43,24 @@ defmodule LagrangeHost do
 
   A host declaration has no release and its inventory lists `lagrange_tenants` without
   `lagrange_host`. A product's inventory sets at most one of the two (`deployment/FR-227`).
+
+  The keys of `ops/host.exs`:
+
+  * `kind` -- `:product`, the default, or `:host` for a host repo, which declares the
+    machine and its tenants and has no release (`deployment/FR-227`).
+  * `kind: :loop_host` -- a machine that runs coding loops and serves nothing: no `release`,
+    its inventory lists it under the `loop` group, and `lagrange_loop_owner`,
+    `lagrange_loop_repos` and `lagrange_loop_claude_accounts` hold its rows (`deployment/FR-247`).
+  * `release` -- the Mix release name, required of a product and refused of a host.
+  * `inventory`, `playbook` -- the Ansible inventory and playbook, relative to the product root.
+  * `roles` -- the product's own roles directory; a role there shadows the package's role of the same name.
+  * `pin` -- the file naming `ANSIBLE_CORE`, the Ansible release `host.converge` runs under.
+  * `push_tags` -- the playbook tags a push deploy converges on its host before it sends the
+    checkout, in place of `runtime` (`deployment/FR-267`).
+  * `status` -- the host's status reader, `/usr/local/bin/<release>-status` for a host guest.
+  * `settle` -- the seconds `host.deploy` reads the journal for after a cutover, 120.
+  * `published_sample` -- how many published hostnames `host.deploy` requests after a
+    cutover, `:all` or a count (`deployment/FR-311`).
   """
   @spec load(Path.t()) :: config()
   def load(root) do
@@ -207,7 +206,13 @@ defmodule LagrangeHost do
   @spec demo_root() :: Path.t()
   def demo_root, do: Path.join(priv(), "demo")
 
-  @doc "The roles path Ansible searches: the product's roles, this package's, then every other package's."
+  @doc """
+  The roles path Ansible searches: the product's roles, this package's, then every other package's.
+
+  The package's roles and scripts are in `priv/`, and `host.converge` hands Ansible the
+  product's roles first, then the package's, then those of every other package that keeps a
+  `priv/ansible/roles/roles.exs` (`LagrangeHost.Playbook`).
+  """
   @spec roles_path(config(), Path.t()) :: String.t()
   def roles_path(config, root),
     do: Enum.join([Path.expand(config.roles, root) | LagrangeHost.Playbook.package_dirs()], ":")
