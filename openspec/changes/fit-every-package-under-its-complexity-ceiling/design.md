@@ -71,6 +71,30 @@ to 2 and env vars 0 to 1; `lagrange_engine` one function over 40;
 moduledocs 1 to 4, modules 1 to 3, env vars 1 to 2; `lagrange_kernel`
 two moduledocs. The rest is debt `main` already held.
 
+### Inventory at the rebase
+
+`mix gatehouse.limits` on `lane/complexity-split` at `6fb5ac82b`
+(2026-11-19), after tasks 4.1, 5.1, 7.1, 9.2, 11.1, 15.1, 15.2, 16.1 and
+19.1. Lanes landed after approval grew several rows; the tasks below are
+rebased on these counts, and D9 names what this change holds instead of
+paying.
+
+| Package | Rows over at the rebase | Plan |
+|---|---|---|
+| `gatehouse` | `modules_over_400` 20 over 9, `functions_over_40` 22 over 10, `moduledocs_over_15` 10 over 2, `config_keys` 6 over 2, `env_vars` 29 over 2 | `env_vars` by group 2 (D3); the other four held (D9) |
+| `gatehouse_openspec` | `modules_over_400` 4 over 1 (`AshSync` 624, `ScenarioLinks` 534, `PersonQueue` 453, `Status` 425), `functions_over_40` 6 over 3, `moduledocs_over_15` 6 over 2, `env_vars` 1 over 0 | split `ash_sync.ex` (3.1), shared reader (3.2); the rest held (D9) |
+| `lagrange_admin_kit`, `lagrange_ai`, `lagrange_site` | none | done (4.1, 5.1, 15.1, 15.2) |
+| `lagrange_app`, `lagrange_web_kit` | none | met by later changes; 6.1, 18.1 and 18.2 confirm it |
+| `lagrange_billing`, `lagrange_hosting`, `lagrange_storage`, `live_optimistic` | none | first rows written (7.1, 11.1, 16.1, 19.1) |
+| `lagrange_canvas` | `config_keys` 1 over 0 (`:lagrange_canvas.attribute_prefix`) | read the app env whole (D3), group 20 |
+| `lagrange_engine` | `config_keys` 1 over 0; `single_impl_behaviours` 9 over 8 | as before (8.1, 8.2) |
+| `lagrange_gen` | `functions_over_40` 9 over 7 | split two (9.1) |
+| `lagrange_host` | `modules_over_400` 2 over 0 (`Playbook` 754, `Molecule` 432), `functions_over_40` 7 over 0, `moduledocs_over_15` 9 over 0, `config_keys` 1 over 0 (`:lagrange_host.converged_marker`), `env_vars` 2 over 0 | split, trim, read from the passed map and the app env whole (10.1 to 10.5) |
+| `lagrange_kernel` | `modules_over_400` 13 over 12 (`ConsumptionRecord` 410 the smallest), `functions_over_40` 6 over 1 | move one block (12.2); split five functions (12.1) |
+| `lagrange_loop` | no row; modules 12, functions 36, moduledocs 12, config keys 4, env vars 5 | shared reader (13.1), then first row (13.2) |
+| `lagrange_model_access` | `functions_over_40` 4 over 2; `moduledocs_over_15` 11 over 9 | as before (14.1, 14.2) |
+| `lagrange_test_kit` | functions 4 over 2, moduledocs 4 over 1, config keys 3 over 2, env vars 5 over 4 | split two, trim three, two reads behind the kit's own readers (17.1 to 17.4) |
+
 ### Measurements
 
 - Not measured: the wall time of `mix gatehouse.limits --diff` (D5) on
@@ -99,12 +123,18 @@ changing structure only. Rules for every group:
   the `@doc` of the function it explains, into the package README, or
   into `docs/`, so a reader loses nothing and the moduledoc keeps its
   first paragraph.
+- **No test writes the process environment** (`test_put_env`). A
+  reader that moves behind a map or a table is tested through that map:
+  `with_env` or the `env:` tag where the package has `lagrange_test_kit`,
+  else the `env` argument or `:vars` option the reader takes. A case that
+  needs the map is red on the base and says so; the unset case is the
+  characterization that is green there.
 - **A row falls only through the writer.** After a group, `mix
   gatehouse.complexity --write --package DIR` lowers the row by the band
   rule of `verification/FR-1090`. A row is never edited by hand to a lower
   value than the writer gives.
 - **Done means** `mix gatehouse.limits` lists no complexity row of the
-  package, the package's tests and `mix precommit` pass, and the group's
+  package other than the rows D9 holds, the package's tests and `mix precommit` pass, and the group's
   commits touch only that package and the files its task names.
 
 Rejected: moving a row up to the current measure anywhere. It would make
@@ -130,7 +160,7 @@ They hold the largest modules in the repository (`Lagrange.Loop.Runner`
 963, `Lagrange.Hosting.DataStore` 605) and twenty functions over 40 lines
 in the loop alone. Those floors are the debt, now visible and held from
 growing (D6). Paying them is a separate change per package, drafted by
-task 20.2; folding them in here would put a rewrite of the loop runner
+task 21.2; folding them in here would put a rewrite of the loop runner
 inside a ratchet clean-up.
 
 ### D3. The owner's condition: no ceiling row rises, and the seven overruns are refactored away
@@ -139,7 +169,9 @@ The owner approves this change on one condition: none of the seven rows
 the first draft proposed to move up stays that way. Every one of the 18
 packages fits under the row it has today. No row is edited upward, no
 row carries a comment, and the hand-back reads each row at the base (D6),
-so a later lane cannot move one either.
+so a later lane cannot move one either. The rows lanes pushed over after
+approval in `gatehouse` and `gatehouse_openspec` are held at their rows,
+not raised and not commented (D9).
 
 Seven rows in six packages were the overruns that looked unavoidable.
 Each is a name the package reads, and each is removed by reading it in a
@@ -246,18 +278,27 @@ dependency on `lagrange_resource` and gains none.
   to `Application.get_env/3`), which also lets a test declare repositories
   for itself. `:lagrange_app.test_kit` (`switch.ex`) and `:logger.level`
   (`lagrange_test_kit.ex`) stay as they are; the row is 2.
-- Environment variables: `LOOP_REPORT` in `scenario_report.ex` is looked
-  up in an `env` map the module takes (default `System.get_env()`), with
-  the `loop_report:` option as the first source as today. This is the
-  convention `Bucket` and `Database` already follow. The other four
+- Environment variables: `LOOP_REPORT` in `scenario_report.ex` is read
+  through `LagrangeTestKit.Env.get/2`, the kit's own reader, with the
+  `loop_report:` option as the first source as today. The reader falls
+  back to the process environment, so the operator's variable works as
+  before, and a test declares it with `with_env` or the `env:` tag
+  (`testing/FR-049`) instead of writing the process environment. The other four
   (`LAGRANGE_TEST_FULL_RUN`, `LAGRANGE_TEST_SHARES_ROOT`,
   `LAGRANGE_TEST_SILENCE_MS`, `MIX_TEST_PARTITION`) stay; the row is 4.
 
 Not changed, though a first look suggests it: `gatehouse_openspec`
 `env_vars` (D4 removes the read), `lagrange_engine`
 `single_impl_behaviours` (task 8.1 inlines the behaviour that has no
-seam), and `lagrange_loop` `env_vars` (D4, then `LAGRANGE_LOOP_DATABASE_URL`
-is the one name and the first row says 1).
+seam), and `lagrange_loop` `env_vars` (D4 removes `CLAUDE_CONFIG_DIR`;
+at the rebase four names stay, `GATEHOUSE_ACTOR`,
+`LAGRANGE_LOOP_DATABASE_URL`, `LAGRANGE_LOOP_RUN` and `PATH`, and the
+first row says 4).
+
+Two config keys appeared after approval and are fit the same way as
+`lagrange_site`'s: `:lagrange_host.converged_marker` and
+`:lagrange_canvas.attribute_prefix` are taken from the app env read whole
+(`Application.get_all_env/1` and `Keyword.get/3`), same key, same default.
 
 ### D4. The Claude directory has one reader
 
@@ -328,17 +369,48 @@ the names before the readers move behind it. Groups 4 to 19 are
 independent and may land in any order or in parallel lanes; each ends at
 `mix gatehouse.limits` listing no complexity row of its package. The only
 dependency among them is `lagrange_loop` (group 13) after group 2. Group 20
+(`lagrange_canvas`, added at the rebase) is independent too. Group 21
 runs the checks over the whole tree and drafts the follow-up changes.
 
 ### D8. What this change does not do
 
-- It does not pay down the five first rows (D2); task 20.2 drafts the
-  changes that do.
+- It does not pay down the five first rows (D2), nor the rows D9 holds;
+  task 21.2 drafts the changes that do.
 - It does not make a complexity step block.
 - It does not touch `scenario_links.ex` (528 lines): the row of 1 for
   `gatehouse_openspec` was set with it in.
 - It changes no ceiling file by hand: a row falls only through the
   writer, and a first row is written by the tool. No row goes up (D3).
+
+### D9. Drift after approval in the two gate packages is held, not paid here
+
+Between approval and the rebase, lanes grew `gatehouse` and
+`gatehouse_openspec` well past their rows (the rebase inventory above).
+These rows stay over in this change:
+
+| Package | Row | Measure at the rebase | Row |
+|---|---|---|---|
+| `gatehouse` | `modules_over_400` | 20 (`Gatehouse.Tests.Lanes` 2294, `Gatehouse.Gates` 1774, ...) | 9 |
+| `gatehouse` | `functions_over_40` | 22 (`Lanes.run_lanes/3` 295, ...) | 10 |
+| `gatehouse` | `moduledocs_over_15` | 10 | 2 |
+| `gatehouse` | `config_keys` | 6 | 2 |
+| `gatehouse_openspec` | `modules_over_400` | 3 after task 3.1 | 1 |
+| `gatehouse_openspec` | `functions_over_40` | 6 | 3 |
+| `gatehouse_openspec` | `moduledocs_over_15` | 6 | 2 |
+
+Why not here: these two packages are what every concurrent lane edits.
+Splitting `Gatehouse.Tests.Lanes` and `Gatehouse.Gates` inside a ratchet
+clean-up would collide with each of those lanes, the same reason D2 keeps
+the loop runner out. Why not raise the rows instead: the owner's
+condition (D3) rules out a row moving up or carrying a comment, and an
+orchestrator cannot loosen a gate the owner fixed. So the rows stay where
+they are, D5 and D6 stop any lane from growing these measures further,
+and task 21.2 drafts one change per package that pays them. Every other
+package fits under its row by the end of this change.
+
+Rejected: an oracle of "no row of the package" for these two packages. It
+cannot be met by the tasks here, and a task whose oracle cannot be met is
+never ticked honestly.
 
 ## Risks
 
@@ -350,7 +422,9 @@ runs the checks over the whole tree and drafts the follow-up changes.
   places. Named in D4 and covered by `verification/FR-1147/S3`.
 - **`--diff` costs a base extraction per touched package.** Unmeasured
   (see Measurements); the extraction is of `lib` trees only.
-- **The first rows bless large debt.** Said in D2 and queued by task 20.2.
+- **The first rows bless large debt.** Said in D2 and queued by task 21.2.
+- **The gate packages stay over their rows after this change.** Said in
+  D9; held from growing by D6 and queued by task 21.2.
 - **A fit that moves a read is not a fit that removes a knob.** For
   `gatehouse` the table, the README and a scan hold the names
   (`verification/FR-1148`); for the five other packages the row itself

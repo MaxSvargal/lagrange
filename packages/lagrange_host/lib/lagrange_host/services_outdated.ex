@@ -33,11 +33,12 @@ defmodule LagrangeHost.ServicesOutdated do
   @doc """
   The pins the host at `root` runs, as the generated `lagrange_pin` reads them: the framework's
   file, `LAGRANGE_SERVICES_FILE` or `deps/lagrange/services.env`, with the product's merged over it.
+  `:vars` is the environment read, the system's by default.
   """
-  @spec read(Path.t()) :: %{String.t() => String.t()}
-  def read(root) do
+  @spec read(Path.t(), keyword()) :: %{String.t() => String.t()}
+  def read(root, opts \\ []) do
     framework =
-      case System.get_env("LAGRANGE_SERVICES_FILE") do
+      case Map.get(Keyword.get(opts, :vars, System.get_env()), "LAGRANGE_SERVICES_FILE") do
         value when value in [nil, ""] -> Path.join(root, "deps/lagrange/services.env")
         path -> path
       end
