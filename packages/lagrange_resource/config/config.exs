@@ -18,6 +18,10 @@ if config_env() == :test do
   config :lagrange_resource, Lagrange.Verification.Runtime,
     recorder: Lagrange.Resource.Test.Fakes.Recorder
 
+  # The suite's fixed key (`platform/FR-280`): never a host's.
+  config :lagrange_resource, Lagrange.Resource.Secrets,
+    key: "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc="
+
   config :lagrange_resource, Lagrange.Resource.TestRepo,
     url:
       System.get_env("DATABASE_URL") ||

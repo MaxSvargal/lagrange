@@ -1,6 +1,11 @@
 ## 1. The type and the section
 
-- [ ] 1.1 Write `platform/FR-279/S1` and `S2` first in `packages/lagrange_resource/test/lagrange/resource/secrets_test.exs` over a fixture resource; red while no type exists. Then add `Lagrange.Resource.Secrets.Encrypted` with the D2 format and AAD, `warm/0` and redacted `Inspect`. Verify both scenarios. Oracle: a fixed IV makes the two S1 columns equal and fails S1; a decrypt that returns `nil` on a tag mismatch fails S2's error check. {tokens: 35000}
+- [x] 1.1 Write `platform/FR-279/S1` and `S2` first in `packages/lagrange_resource/test/lagrange/resource/secrets_test.exs` over a fixture resource; red while no type exists. Then add `Lagrange.Resource.Secrets.Encrypted` with the D2 format and AAD, `warm/0` and redacted `Inspect`. Verify both scenarios. Oracle: a fixed IV makes the two S1 columns equal and fails S1; a decrypt that returns `nil` on a tag mismatch fails S2's error check. {tokens: 35000}
+  Verify: `cd packages/lagrange_resource && mix test test/lagrange/resource/secrets_test.exs` (3 tests, S1 and S2 green).
+  Fault-injection: packages/lagrange_resource/lib/lagrange/resource/secrets/encrypted.ex -- a fixed all-zero IV in `seal/2`
+  Caught-by: packages/lagrange_resource/test/lagrange/resource/secrets_test.exs:70 -- "the row holds no plaintext, and equal values hold different columns"
+  Fault-injection: packages/lagrange_resource/lib/lagrange/resource/secrets/encrypted.ex -- a tag mismatch opened as `{:ok, nil}`
+  Caught-by: packages/lagrange_resource/test/lagrange/resource/secrets_test.exs:91 -- "a flipped byte is refused with an error naming the resource and api_key" (and :104)
 - [ ] 1.2 Write `platform/FR-283/S1` and `S2` and `platform/FR-281/S1` first in the same file; then add the `secrets` section, its transformer (type, flags, field policy) and verifier (D1). Verify the three scenarios. Oracle: a transformer that sets `sensitive?` but no field policy lets the owner's select return the value and fails `FR-281/S1`. {tokens: 40000}
 - [ ] 1.3 Write `platform/FR-281/S2` first; then add `reveal/2`, `reveal!/2`, `declared/1`, the error struct and the telemetry event (D3). Verify S2 with a telemetry and log capture. Oracle: putting the value in the telemetry metadata or in the error message fails S2's "no event, log line or metadata holds" check. {tokens: 25000}
 
