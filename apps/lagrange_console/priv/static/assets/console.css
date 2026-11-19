@@ -254,3 +254,4 @@ input{font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:6
 .sched .now{stroke:var(--fg);opacity:.45}
 #estimate-actual circle.done{fill:var(--ok)} #estimate-actual circle.running{fill:none;stroke:var(--accent);stroke-width:1.5}
 #estimate-actual .equal{stroke:var(--muted)} #estimate-actual .axis{font:10px var(--mono);fill:var(--muted)}
+.stack{width:100%;height:auto;display:block}

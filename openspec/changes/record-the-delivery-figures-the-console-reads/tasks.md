@@ -32,7 +32,12 @@
 
 ## 3. Console (`monitoring-console/FR-011`)
 
-- [ ] 3.1 After 2.1 to 2.3 and `watch-the-platform-from-a-console-app` task 3.1, write `monitoring-console/FR-011/S1` and `S2` first in `test/lagrange_console_web/delivery_test.exs`; red with no page. Then add the Delivery page. Verify S1 and S2. Oracle: a missing `lane_setup` read as 0 s fails S2. {tokens: 45000}
+- [x] 3.1 After 2.1 to 2.3 and `watch-the-platform-from-a-console-app` task 3.1, write `monitoring-console/FR-011/S1` and `S2` first in `test/lagrange_console_web/delivery_test.exs`; red with no page. Then add the Delivery page. Verify S1 and S2. Oracle: a missing `lane_setup` read as 0 s fails S2. {tokens: 45000}
+  Verify: `cd apps/lagrange_console && mix test test/lagrange_console_web/delivery_test.exs` (2 tests, 0 failures).
+  Fault-injection: apps/lagrange_console/lib/lagrange_console/delivery.ex -- a range with no `lane_setup` read as 0 s
+  Caught-by: apps/lagrange_console/test/lagrange_console_web/delivery_test.exs:72 -- "a figure with no events is not zero"
+  Fault-injection: apps/lagrange_console/lib/lagrange_console/delivery.ex -- false reds counted from flaky alone, overload left out
+  Caught-by: apps/lagrange_console/test/lagrange_console_web/delivery_test.exs:53 -- "false reds are shown apart" (read 30 %)
 
 ## 4. Prove
 

@@ -1,0 +1,198 @@
+defmodule LagrangeConsoleWeb.DeliveryLive do
+  @moduledoc """
+  Delivery (`monitoring-console/FR-011`): how work flows from approval to
+  main in the chosen range, from `LagrangeConsole.Delivery`; a figure the
+  events do not hold reads `not collected`.
+  """
+  use LagrangeConsoleWeb, :live_view
+
+  alias LagrangeConsole.{Delivery, Figures, Reads, Work}
+  alias LagrangeConsoleWeb.{LivePage, Parts}
+
+  @colors %{
+    "defect" => "--crit",
+    "flaky" => "--c4",
+    "overload" => "--warn",
+    "environment" => "--c5",
+    "drift" => "--c3",
+    "lost" => "--faint"
+  }
+  @palette ~w(--c1 --c2 --c3 --c4 --c5 --c6)
+
+  @impl Phoenix.LiveView
+  def mount(_params, _session, socket), do: {:ok, LivePage.watch(socket, [])}
+
+  @impl Phoenix.LiveView
+  def handle_params(params, _uri, socket),
+    do: {:noreply, socket |> assign(:range, LivePage.range(params, "7d")) |> load()}
+
+  @impl Phoenix.LiveView
+  def handle_info(message, socket) do
+    case LivePage.message(message, socket) do
+      {:reload, socket} -> {:noreply, load(socket)}
+      {:wait, socket} -> {:noreply, socket}
+    end
+  end
+
+  defp load(socket) do
+    actor = socket.assigns.current_user
+    {_name, seconds} = socket.assigns.range
+    now = DateTime.utc_now()
+    events = Reads.events(Delivery.kinds(), seconds, socket.assigns.project)
+    delivery = Delivery.build(events, {DateTime.add(now, -seconds), now})
+    models = delivery.models |> Map.keys() |> Enum.sort()
+
+    assign(socket,
+      delivery: delivery,
+      causes: Enum.filter(Delivery.causes(), &Map.has_key?(delivery.reds.causes, &1)),
+      models: models,
+      model_colors: models |> Enum.with_index() |> Map.new(fn {m, i} -> {m, color(i)} end),
+      projects: Work.projects(Reads.states(Work.kinds() ++ ["openspec.change"], actor))
+    )
+  end
+
+  defp color(i), do: Enum.at(@palette, rem(i, length(@palette)))
+
+  defp secs(s), do: "#{round(s)} s"
+
+  defp per_task(models) do
+    case for({_m, %{per_task: n}} <- models, is_number(n), do: n) do
+      [] -> :not_collected
+      values -> Enum.sum(values)
+    end
+  end
+
+  attr(:id, :string, required: true)
+  attr(:label, :string, required: true)
+  attr(:value, :any, required: true)
+  attr(:sub, :string, default: nil)
+  attr(:class, :string, default: nil)
+
+  defp kpi(assigns) do
+    ~H"""
+    <div class={["kpi", @class]} data-figure={@id}>
+      <div class="l">{@label}</div>
+      <div class="v"><%= if @value in [:not_collected, nil, false] do %><Parts.miss /><% else %>{@value}<% end %></div>
+      <div :if={@sub} class="s">{@sub}</div>
+    </div>
+    """
+  end
+
+  attr(:days, :list, required: true)
+  attr(:series, :list, required: true)
+  attr(:colors, :map, required: true)
+  attr(:label, :string, required: true)
+
+  defp stack(assigns) do
+    n = max(length(assigns.days), 1)
+    top = assigns.days |> Enum.map(&Enum.sum(Map.values(elem(&1, 1)))) |> Enum.max(fn -> 0 end)
+    step = 1000 / n
+
+    bars =
+      for {{day, values}, i} <- Enum.with_index(assigns.days) do
+        {rects, _y} =
+          Enum.flat_map_reduce(assigns.series, 180, fn s, y ->
+            h = if top > 0, do: Map.get(values, s, 0) * 170 / top, else: 0
+            {[%{series: s, y: y - h, h: h, value: Map.get(values, s, 0)}], y - h}
+          end)
+
+        %{x: i * step + step * 0.2, w: step * 0.6, day: day, rects: rects}
+      end
+
+    assigns = assign(assigns, bars: bars, top: top)
+
+    ~H"""
+    <svg class="stack" viewBox="0 0 1000 200" role="img" aria-label={@label}>
+      <g :for={b <- @bars} data-day={Date.to_iso8601(b.day)}>
+        <rect :for={r <- b.rects} :if={r.h > 0} x={b.x} y={r.y} width={b.w} height={r.h} fill={"var(#{@colors[r.series]})"}>
+          <title>{Calendar.strftime(b.day, "%b %-d")} · {r.series}: {r.value}</title>
+        </rect>
+        <text x={b.x} y="196" class="axis">{Calendar.strftime(b.day, "%b %-d")}</text>
+      </g>
+      <text x="4" y="12" class="axis">max {@top}</text>
+    </svg>
+    """
+  end
+
+  @impl Phoenix.LiveView
+  def render(assigns) do
+    ~H"""
+    <Layouts.app page="Delivery" path="/delivery" project={@project} projects={@projects}>
+      <div class="filters">
+        <label>Range</label>
+        <Parts.ranges path="/delivery" range={elem(@range, 0)} ranges={LivePage.ranges()} />
+      </div>
+      <div class="kpis wide">
+        <.kpi id="lead-time" label="Lead time, approval to landed" value={:not_collected} sub="needs the base's history" />
+        <.kpi id="landed-per-day" label="Tasks landed per day" value={:not_collected} sub="needs the base's history" />
+        <.kpi
+          id="first-pass"
+          label="First pass"
+          value={@delivery.first_pass.total > 0 && Figures.percent(@delivery.first_pass.first / @delivery.first_pass.total)}
+          sub={"#{@delivery.first_pass.total} attempts"}
+        />
+        <.kpi id="real-reds" label="Reds that were real" value={Delivery.share(@delivery.reds, "defect") && Figures.percent(Delivery.share(@delivery.reds, "defect"))} sub={"#{@delivery.reds.total} reds"} />
+        <.kpi id="false-reds" label="False reds" value={Delivery.share(@delivery.reds, "false") && Figures.percent(Delivery.share(@delivery.reds, "false"))} sub="flaky or overload" />
+        <.kpi id="returns" label="Train returns per change" value={:not_collected} />
+        <.kpi id="tokens-per-task" label="Tokens per landed task" value={with n when is_number(n) <- per_task(@delivery.models), do: Parts.tokens(n)} />
+        <.kpi id="questions" label="Questions per change" value={:not_collected} />
+        <.kpi id="scrs" label="SCRs per change" value={:not_collected} sub="and tasks rewritten after start" />
+        <.kpi id="lane-setup" label="Lane setup" value={with %{p50: s} <- @delivery.lane_setup, do: secs(s)} sub="lane.new, median" />
+        <.kpi id="compile" label="Compile" value={with %{p50: s} <- @delivery.compile, do: secs(s)} sub="compile step, median" />
+      </div>
+
+      <div class="two">
+        <div class="panel" id="reds">
+          <div class="ph"><h2>Reds by cause</h2><span class="sub">per day; flaky = passed on rerun of the same tree</span></div>
+          <div class="legend">
+            <span :for={c <- @causes} data-series={c}><i style={"background:var(#{colors()[c]})"}></i>{c} {@delivery.reds.causes[c]}</span>
+          </div>
+          <.stack :if={@causes != []} days={Enum.map(@delivery.days, &{&1.day, &1.reds.causes})} series={@causes} colors={colors()} label="reds per day by cause" />
+          <p :if={@causes == []} class="muted"><Parts.miss /> no red gate run in this range</p>
+        </div>
+        <div class="panel" id="tokens">
+          <div class="ph"><h2>Tokens by model</h2><span class="sub">per day, from agent usage</span></div>
+          <div class="legend">
+            <span :for={m <- @models} data-series={m}><i style={"background:var(#{@model_colors[m]})"}></i>{m}</span>
+          </div>
+          <.stack :if={@models != []} days={Enum.map(@delivery.days, &{&1.day, Map.new(&1.models, fn {m, v} -> {m, v.tokens} end)})} series={@models} colors={@model_colors} label="tokens per day by model" />
+          <p :if={@models == []} class="muted"><Parts.miss /> no agent usage in this range</p>
+        </div>
+      </div>
+
+      <div class="panel" id="setup">
+        <div class="ph"><h2>Lane setup and compile</h2><span class="sub">setup = worktree, deps and _build copy, session hook; compile from the compile step</span></div>
+        <div class="tbl">
+          <table class="t">
+            <thead><tr><th>Day</th><th class="num">Lane setup p50</th><th class="num">p90</th><th class="num">Compile p50</th><th class="num">p90</th></tr></thead>
+            <tbody>
+              <tr :for={d <- @delivery.days} data-day={Date.to_iso8601(d.day)}>
+                <td>{Calendar.strftime(d.day, "%b %-d")}</td>
+                <%= if d.lane_setup == :not_collected do %>
+                  <td class="num lane" colspan="2"><Parts.miss /></td>
+                <% else %>
+                  <td class="num lane">{secs(d.lane_setup.p50)}</td>
+                  <td class="num lane">{secs(d.lane_setup.p90)}</td>
+                <% end %>
+                <%= if d.compile == :not_collected do %>
+                  <td class="num compile" colspan="2"><Parts.miss /></td>
+                <% else %>
+                  <td class="num compile">{secs(d.compile.p50)}</td>
+                  <td class="num compile">{secs(d.compile.p90)}</td>
+                <% end %>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel" id="per-change">
+        <div class="ph"><h2>Per change</h2><span class="sub">changes with a landed task</span></div>
+        <p class="muted"><Parts.miss /> landed tasks, lead time, returns, questions and SCRs per change need the base's history</p>
+      </div>
+    </Layouts.app>
+    """
+  end
+
+  defp colors, do: @colors
+end

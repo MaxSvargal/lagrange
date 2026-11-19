@@ -9,6 +9,7 @@ defmodule LagrangeConsoleWeb.Layouts do
     {"Gates", "/gates"},
     {"Waiting", "/waiting"},
     {"Spend", "/spend"},
+    {"Delivery", "/delivery"},
     {"Metrics", "/metrics"}
   ]
 

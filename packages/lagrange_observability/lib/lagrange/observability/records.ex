@@ -16,7 +16,8 @@ defmodule Lagrange.Observability.Records do
           change: String.t() | nil,
           task: String.t() | nil,
           lane: String.t() | nil,
-          account: String.t() | nil
+          account: String.t() | nil,
+          envelope: map()
         }
 
   @doc "The event records whose envelope kind is in `kinds`, sent between `from` and `to`, oldest first."
@@ -46,7 +47,8 @@ defmodule Lagrange.Observability.Records do
         change: dimension(record, envelope, "change"),
         task: dimension(record, envelope, "task"),
         lane: dimension(record, envelope, "lane"),
-        account: dimension(record, envelope, "account")
+        account: dimension(record, envelope, "account"),
+        envelope: envelope
       }
     end
   end
