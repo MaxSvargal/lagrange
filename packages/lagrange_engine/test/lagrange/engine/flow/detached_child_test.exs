@@ -100,6 +100,80 @@ defmodule Lagrange.Engine.Flow.DetachedChildTest do
     assert state(child) == :cancelled
   end
 
+  defp house_run do
+    tenant = Lagrange.Engine.Test.Generators.Tenancy.active_tenant()
+    scope = Lagrange.TestKit.Context.scope_for(tenant.id)
+    project = Lagrange.Engine.Test.Generators.project(owner_ref: tenant.id, name: "house")
+    thread = Lagrange.Engine.open_thread!(tenant.id, project.id, %{title: "house"}, scope: scope)
+
+    run =
+      Lagrange.Engine.admit_run!(
+        %{
+          tenant_id: tenant.id,
+          thread_id: thread.id,
+          project_id: project.id,
+          route: :echo,
+          instruction: "house",
+          scope_snapshot: %{"tenant_id" => tenant.id}
+        },
+        scope: scope
+      )
+
+    {Lagrange.Engine.start_run!(run, %{current_stage: :shout}, scope: scope), scope}
+  end
+
+  @tag subject: "Lagrange.Engine.Flow/start-child-from-house-run"
+  test "a house run starts a detached child that takes a signal and is joined finished" do
+    {parent, scope} = house_run()
+
+    assert {:ok, child} =
+             Lagrange.Engine.Flow.start_child(parent, Flows.DetachedWork, %{}, authorize?: false)
+
+    assert child.parent_run_id == parent.id
+    Test.settle(child.id, scope)
+    assert state(child.id) == :waiting
+
+    assert :ok =
+             Lagrange.Engine.Flow.signal(child.id, :plan_revised, %{"version" => 2},
+               authorize?: false
+             )
+
+    Test.settle(child.id, scope)
+
+    assert %{"state" => "completed", "result" => %{"revised" => %{"version" => 2}}} =
+             Lagrange.Engine.Flow.join_child(child.id)
+  end
+
+  @tag subject: "Lagrange.Engine.Flow/join-child-cancels-running"
+  test "joining a waiting child cancels it and reads its last result" do
+    {parent, scope} = house_run()
+
+    {:ok, child} =
+      Lagrange.Engine.Flow.start_child(parent, Flows.DetachedWork, %{}, authorize?: false)
+
+    Test.settle(child.id, scope)
+
+    assert %{"state" => "cancelled", "result" => %{"step" => "detached_draft"}} =
+             Lagrange.Engine.Flow.join_child(child.id)
+
+    assert state(child.id) == :cancelled
+  end
+
+  @tag subject: "Lagrange.Engine.Run.Changes.CancelChildren/house-parent"
+  test "a house parent that stops cancels its detached child" do
+    {parent, scope} = house_run()
+
+    {:ok, child} =
+      Lagrange.Engine.Flow.start_child(parent, Flows.DetachedWork, %{}, authorize?: false)
+
+    Test.settle(child.id, scope)
+
+    assert {:ok, _cancelled} = Lagrange.Engine.Cancellation.cancel(parent, :cancelled_by_user)
+    Test.settle(child.id, scope)
+
+    assert state(child.id) == :cancelled
+  end
+
   defp compile(body) do
     name = "Lagrange.Engine.Flow.DetachedChildTest.Probe#{System.unique_integer([:positive])}"
 
