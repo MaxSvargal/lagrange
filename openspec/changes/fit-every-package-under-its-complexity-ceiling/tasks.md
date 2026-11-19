@@ -167,7 +167,7 @@ Goal of the group: `mix gatehouse.limits` lists no `env_vars` row for `gatehouse
 
 - [x] 18.1 Confirm `functions_over_40` of `lagrange_web_kit` fits: both candidates of the first plan (`LagrangeWeb.Screen.Dsl.Check.transform/1`, `LagrangeWeb.Router.lagrange_screens/1`) were deleted by `remove-the-record-screen` (2026-11-11), and at the rebase `mix gatehouse.limits` lists no complexity row of the package. Verify with `mix gatehouse.limits`; only if the row is listed, split two functions with a characterization test first in `packages/lagrange_web_kit/test/lagrange_web/split_functions_test.exs`, by design D1.
   {no-behavior: a check of the report; no code unless a row is listed}
-- [ ] 18.2 Confirm `moduledocs_over_15` of `lagrange_web_kit` fits: at the rebase `mix gatehouse.limits` lists no moduledoc row of the package. Verify with `mix gatehouse.limits`; only if the row is listed, trim moduledocs by design D1 until it fits.
+- [x] 18.2 Confirm `moduledocs_over_15` of `lagrange_web_kit` fits: at the rebase `mix gatehouse.limits` lists no moduledoc row of the package. Verify with `mix gatehouse.limits`; only if the row is listed, trim moduledocs by design D1 until it fits.
   {no-behavior: a check of the report; moduledoc text only if a row is listed}
 
 ## 19. `live_optimistic`
