@@ -10,19 +10,6 @@ defmodule LagrangeTestKit.TenantIsolation do
   action itself is found as it would leak with the switch off. A leak fails
   naming the resource and the action. A resource or action the helper cannot
   seed or exercise for its own tenant is printed as skipped, by name.
-
-  The tenant tables are those carrying the `lagrange_tenant` policy in each
-  repo the domains' Postgres resources write through, and the table of each
-  checked resource that carries any policy, as an opted-out product's own
-  barrier (`platform/FR-248`). With any, call it from
-  a test that is not `async`: the `ALTER TABLE`s roll back with the test and
-  lock the tables until then.
-
-      test "every isolated resource keeps to its tenant" do
-        LagrangeTestKit.TenantIsolation.assert_isolated([MyApp.Catalog],
-          skip: [{MyApp.Catalog.Feed, "its create fetches the feed"}]
-        )
-      end
   """
   @moduledoc tier: :public
 
@@ -42,6 +29,19 @@ defmodule LagrangeTestKit.TenantIsolation do
   (default two new UUIDs), `scope:` the action options for a tenant (default
   `&[tenant: &1, context: %{tenant_id: &1}]`), `skip:` `{resource, reason}`
   pairs.
+
+  The tenant tables are those carrying the `lagrange_tenant` policy in each
+  repo the domains' Postgres resources write through, and the table of each
+  checked resource that carries any policy, as an opted-out product's own
+  barrier (`platform/FR-248`). With any, call it from
+  a test that is not `async`: the `ALTER TABLE`s roll back with the test and
+  lock the tables until then.
+
+      test "every isolated resource keeps to its tenant" do
+        LagrangeTestKit.TenantIsolation.assert_isolated([MyApp.Catalog],
+          skip: [{MyApp.Catalog.Feed, "its create fetches the feed"}]
+        )
+      end
   """
   def assert_isolated(domains, opts \\ []) do
     {a, b} =
