@@ -1250,7 +1250,7 @@ defmodule Lagrange.Engine.Flow.Runner do
   defp join_child(detached, ctx) do
     case ctx.state[to_string(detached.name)] do
       %{"child_run_id" => child_id} = started when not is_map_key(started, "state") ->
-        outcome = outcome(child_id)
+        outcome = join(ctx.run, child_id)
         stage = stage(ctx.run.id, detached, nil, nil)
         Engine.settle_step!(stage, %{output: outcome}, scope: ctx.scope)
         put_state(ctx, detached, outcome)
@@ -1260,8 +1260,55 @@ defmodule Lagrange.Engine.Flow.Runner do
     end
   end
 
-  defp outcome(child_id) do
-    child = Ash.get!(Run, child_id, authorize?: false)
+  @doc """
+  Admits a run of `flow` on `input` as a detached child of `parent`, of any
+  origin, and enqueues its first step without waiting for it
+  (`engine/FR-607`). `parent:` is `:cancel` (the default: the child stops
+  when the parent ends) or `:detach`.
+  """
+  @spec start_detached(Run.t(), module(), map(), keyword()) :: {:ok, Run.t()} | {:error, term()}
+  def start_detached(%Run{} = parent, flow, input, opts \\ []) do
+    [first | _] = Info.steps(flow)
+
+    Events.transact(@resources, fn ->
+      with {:ok, child} <-
+             Engine.admit_flow_run(
+               %{
+                 tenant_id: parent.tenant_id,
+                 pipeline: Pipelines.name(flow),
+                 starting_stage: first.name,
+                 input: input,
+                 scope_snapshot: parent.scope_snapshot,
+                 parent_run_id: parent.id,
+                 parent_policy: Keyword.get(opts, :parent, :cancel)
+               },
+               Keyword.take(opts, [:scope, :authorize?])
+             ),
+           {:ok, _job} <- enqueue(child.id, first.name) do
+        {:ok, child}
+      end
+    end)
+    |> case do
+      {:ok, {:ok, child}} -> {:ok, child}
+      {:ok, %Run{} = child} -> {:ok, child}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  @doc """
+  A detached child's outcome at its join (`engine/FR-607`): its state and the
+  result of the last step it finished, a child still running cancelled first.
+  """
+  @spec join(Run.t(), String.t()) :: %{String.t() => term()}
+  def join(%Run{id: parent_id}, child_id) do
+    case Ash.get!(Run, child_id, authorize?: false) do
+      %Run{parent_run_id: ^parent_id} = child -> joined(child)
+      _other -> raise ArgumentError, "run #{child_id} is not a child of run #{parent_id}"
+    end
+  end
+
+  defp joined(child) do
+    child_id = child.id
 
     child =
       if child.state in [:completed, :failed, :cancelled, :expired],

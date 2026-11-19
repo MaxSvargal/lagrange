@@ -129,6 +129,33 @@ defmodule LagrangeGen.BindAccountsTest do
     assert issue =~ "no form with an email and a password"
   end
 
+  test "a sign-in form with a remember-me box stays sign-in and registers nothing" do
+    drawn = ~s"""
+    <form>
+      <label>Email <input type="email" /></label>
+      <label>Password <input type="password" /></label>
+      <label><input type="checkbox" name="remember" /> Remember me</label>
+    </form>
+    """
+
+    assert {:ok, _bound, %{sign_in: 1, sign_up: nil, fields: []}, []} = Accounts.bind(drawn)
+  end
+
+  test "sign-up fields get safe names and the account's own attributes are refused" do
+    drawn = ~s"""
+    <form>
+      <label>Straße & Nr. <input type="text" name="user[full name]" /></label>
+      <label>Role <input type="text" name="role" /></label>
+      <label>Email <input type="email" /></label>
+      <label>Password <input type="password" /></label>
+    </form>
+    """
+
+    assert {:ok, _bound, %{sign_up: 1, fields: [field]}, notices} = Accounts.bind(drawn)
+    assert field =~ ~r/\A[a-z][a-z0-9_]*\z/
+    assert Enum.any?(notices, &(&1 =~ "role is the account's own"))
+  end
+
   test "binding twice changes nothing more" do
     {:ok, once, _found, _notices} = Accounts.bind(@drawn)
     {:ok, twice, _found, _notices} = Accounts.bind(once)

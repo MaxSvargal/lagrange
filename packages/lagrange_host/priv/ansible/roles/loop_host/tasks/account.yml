@@ -50,6 +50,22 @@
   loop_control:
     label: "{{ item.name }}"
 
+# The agent CLI every loop turn runs, in the owner's ~/.local/bin, which lagrange-as and the loop
+# units put first on PATH; an installed one is left to update itself (`deployment/FR-250`).
+- name: The agent CLI, installed as the owner at its pin when the owner has none
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - npm
+      - install
+      - -g
+      - --prefix
+      - "{{ lagrange_acct_home }}/.local"
+      - "@anthropic-ai/claude-code@{{ lagrange_loop_agent_cli_version }}"
+    creates: "{{ lagrange_acct_home }}/.local/bin/claude"
+
 - name: Whether each Claude account holds a sign-in, by the file's name alone
   ansible.builtin.stat:
     path: "{{ item.dir or item.signin }}/.credentials.json"

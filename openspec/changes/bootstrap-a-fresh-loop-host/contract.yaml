@@ -1,0 +1,21 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-436/S1
+    test: test/loop_host_mirrors_test.exs
+    app: lagrange_host
+  - id: deployment/FR-437/S1
+    test: test/bootstrap_test.exs
+    app: lagrange_host
+  - id: deployment/FR-438/S1
+    test: test/loop_agent_cli_test.exs
+    app: lagrange_host
+  - id: deployment/FR-440/S1
+    test: test/mix/lagrange_gen_install_test.exs
+    app: lagrange_gen

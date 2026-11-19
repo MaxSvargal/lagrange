@@ -143,4 +143,56 @@ defmodule LagrangeHost.BootstrapTest do
     assert status == 0, out
     assert out =~ ~s("msg": "#{version} 1")
   end
+
+  describe "deployment/FR-437/S1" do
+    @describetag scenario: "deployment/FR-437/S1"
+
+    test "a loop host gets its inventory account and a converge from the workstation",
+         %{tmp_dir: dir} do
+      product = Path.join(dir, "host")
+      stubs = Path.join(dir, "stubs")
+      File.mkdir_p!(Path.join(product, "ops/ansible/inventory"))
+      File.mkdir_p!(stubs)
+      File.write!(Path.join(product, "ops/host.exs"), "%{kind: :loop_host}\n")
+
+      File.write!(
+        Path.join(product, "ops/ansible/inventory/hosts.yml"),
+        "all:\n  hosts:\n    box:\n      ansible_host: 203.0.113.7\n      ansible_user: looper\n"
+      )
+
+      File.write!(Path.join(dir, "admin.pub"), "ssh-ed25519 AAAA demo\n")
+
+      File.write!(Path.join(stubs, "ssh"), """
+      #!/bin/sh
+      printf '%s\\n' "$*" >>#{dir}/ssh.calls
+      exit 0
+      """)
+
+      File.write!(
+        Path.join(stubs, "mix"),
+        "#!/bin/sh\necho \"mix $* in $PWD\" >>#{dir}/mix.calls\n"
+      )
+
+      File.write!(Path.join(stubs, "rsync"), "#!/bin/sh\necho \"$@\" >>#{dir}/rsync.calls\n")
+      for stub <- ~w(ssh mix rsync), do: File.chmod!(Path.join(stubs, stub), 0o755)
+
+      {out, status} =
+        System.cmd("bash", [@bootstrap, "--root", product, "203.0.113.7"],
+          stderr_to_stdout: true,
+          env: [
+            {"PATH", stubs <> ":" <> System.get_env("PATH")},
+            {"ADMIN_USER", nil},
+            {"ADMIN_KEY", Path.join(dir, "admin.pub")},
+            {"LAGRANGE_PRODUCT_ENV", Path.join(dir, "none.env")}
+          ]
+        )
+
+      assert status == 0, out
+      ssh = File.read!(Path.join(dir, "ssh.calls"))
+      assert ssh =~ "ADMIN_USER=looper"
+      assert ssh =~ "looper@203.0.113.7 sudo -n true"
+      assert File.read!(Path.join(dir, "mix.calls")) =~ "mix host.converge in #{product}"
+      refute File.exists?(Path.join(dir, "rsync.calls"))
+    end
+  end
 end

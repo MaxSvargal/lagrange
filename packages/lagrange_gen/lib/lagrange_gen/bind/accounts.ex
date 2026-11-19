@@ -10,6 +10,10 @@ defmodule LagrangeGen.Bind.Accounts do
 
   alias LagrangeGen.Bind
 
+  @controls_not_fields ~w(submit button reset image checkbox radio)
+  @reserved ~w(id email password password_confirmation hashed_password role roles admin is_admin
+               tenant tenant_id confirmed_at inserted_at updated_at)
+
   @type bound :: %{
           sign_in: pos_integer() | nil,
           sign_up: pos_integer() | nil,
@@ -51,7 +55,7 @@ defmodule LagrangeGen.Bind.Accounts do
     passwords = Enum.filter(visible, &(&1.type == "password"))
 
     if email && passwords != [] do
-      extra = visible -- [email | passwords]
+      extra = Enum.reject(visible -- [email | passwords], &(&1.type in @controls_not_fields))
       [%{form: form, email: email, password: hd(passwords), extra: extra, more: tl(passwords)}]
     else
       []
@@ -72,12 +76,14 @@ defmodule LagrangeGen.Bind.Accounts do
 
   defp up?(account),
     do:
-      account.extra != [] or account.more != [] or
-        account.form.text =~ ~r/sign.?up|register|create/i
+      account.more != [] or account.form.text =~ ~r/sign.?up|register|create/i or
+        (account.extra != [] and not (account.form.text =~ ~r/sign.?in|log.?in/i))
 
   defp edits(template, account) do
     %{form: form, role: role} = account
-    fields = Enum.map(account.extra, &field/1)
+    {kept, reserved} = registered(account)
+    account = %{account | extra: kept}
+    fields = Enum.map(kept, &field/1)
 
     email =
       account.email
@@ -93,8 +99,17 @@ defmodule LagrangeGen.Bind.Accounts do
       email | Bind.renamed(pairs)
     ]
 
-    {edits, fields, notices(account, fields)}
+    {edits, fields, notices(account, fields) ++ Enum.map(reserved, &reserved_notice/1)}
   end
+
+  defp registered(%{role: :sign_up, extra: extra}),
+    do: Enum.split_with(extra, &(field(&1) not in @reserved))
+
+  defp registered(_sign_in), do: {[], []}
+
+  defp reserved_notice(control),
+    do:
+      "line #{control.line}: #{control.label || control.name} was left as drawn; #{field(control)} is the account's own"
 
   defp opening(template, form, role) do
     open =
@@ -144,10 +159,10 @@ defmodule LagrangeGen.Bind.Accounts do
   end
 
   defp field(control) do
-    case words(control.label) do
-      "" -> Bind.key(control.name) || "field_#{control.line}"
-      words -> String.replace(words, " ", "_")
-    end
+    [words(control.label), words(Bind.key(control.name))]
+    |> Enum.map(&(&1 |> String.replace(~r/[^a-z0-9]+/, "_") |> String.trim("_")))
+    |> Enum.find(&(&1 =~ ~r/\A[a-z]/))
+    |> Kernel.||("field_#{control.line}")
   end
 
   defp path(:sign_in), do: "/sign-in"

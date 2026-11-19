@@ -175,8 +175,8 @@ for key, on in enabled.items():
       fi
       ;;
     archive)
-      # a=archive name
-      if mix archive 2>&1 | grep -F -- "$a-" >/dev/null 2>&1; then
+      # a=archive name, read from the account's own ~/.mix as the loop unit and the converge read it
+      if env -u MIX_HOME -u MIX_ARCHIVES mix archive 2>&1 | grep -F -- "$a-" >/dev/null 2>&1; then
         row ok "$a" "the Hex archive is installed"
       else
         row fail "$a" "$acct holds no $a archive in mix archive"
