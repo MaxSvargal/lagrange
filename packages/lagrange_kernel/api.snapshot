@@ -427,6 +427,7 @@ module Lagrange.Accounts.MessengerLink
 module Lagrange.Accounts.Notification.Channel
 module Lagrange.Accounts.Notification.InApp
 module Lagrange.Accounts.Notification.Mail
+module Lagrange.Accounts.Notification.Notify
 module Lagrange.Accounts.Notification.Sender
 module Lagrange.Accounts.Notification.Telegram
 module Lagrange.Accounts.Notification.Telegram.Updates
