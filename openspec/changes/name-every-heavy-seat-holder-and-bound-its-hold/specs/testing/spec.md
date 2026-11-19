@@ -46,7 +46,7 @@ A run that holds a heavy seat through `Gatehouse.HeavyRun.hold/3` SHALL end
 itself when either of these is true:
 
 - it has held the seat for `heavy_run: [hold_max_minutes: N]` in
-  `.gatehouse.exs` of its root (120 when absent; 0 turns the bound off);
+  `.gatehouse.exs` of its root (180 when absent; 0 turns the bound off);
 - it and every process it started printed nothing and used under 1% of one
   core for `hang_minutes` (`testing/FR-1356`).
 

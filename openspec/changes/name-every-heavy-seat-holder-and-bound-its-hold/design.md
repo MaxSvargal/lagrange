@@ -28,8 +28,27 @@ the queue's runs have a hang check (`Gatehouse.HeavyRun.Queue.Watch`,
     average.
   - Its record: `{"label":"mix prepush","pid":"598780","dir":"/home/dev1/loops/resher.loop/staging","since":"2026-11-19T12:54:22Z"}`.
 - MEASURED 2026-11-17 on the developer Mac (`route-heavy-runs-to-the-seat-that-finishes-first`):
-  a green `mix prepush` took 786 s and 777 s. The dev1 prepush durations of
-  a week are not yet read. Task 1.1 reads them for D3's default.
+  a green `mix prepush` took 786 s and 777 s.
+- MEASURED 2026-11-20 on dev1, read only (task 1.1): the 116 `prepush` runs
+  of `/home/dev1/loops/logs` that ended from 2026-11-12 21:42 to 2026-11-19
+  21:42 MSK, Lagrange and RESHER. A run's wall is the `mtime` of its `.exit`
+  less that of its `.run`; its hold is the end less the `at` of its
+  `wait` event `on: heavy_run` of the same sha in the `events.jsonl` of
+  `loops/lagrange`, `loops/resher`, `prepush/lagrange` and `prepush/resher`.
+  - Green (exit 0), 40 runs: walls 2 to 83 min, median 39. The longest holds
+    were 79 min (`953df6ac`, RESHER `main`, and `baf578f0`, RESHER
+    `land/1119r2`), then 74, 69 and 65 min. 8 green runs had no wait event;
+    their walls, at most 83 min, bound their holds.
+  - Red: 52 with exit 1, 18 with 130, 4 with 128, 2 with 75. The longest
+    red holds were 254 min (`2374e6c4`, Lagrange `land/1118g`, ExUnit
+    timeouts in `affected`) and 80 min.
+  - Seat records at 2026-11-19 18:44Z: of the account's 27 `heavy-PORT`
+    records only 47047 (and host seat 47000) was held, by pid 598780 since
+    12:54:22Z, 5 h 50 min, the one holder older than 2 hours. The other 26
+    named gone processes: 25 left by `/home/dev1/prepush/lagrange-2` test
+    runs on 2026-11-16, and 47045, whose holder 2241255 ended.
+  - So `hold_max_minutes` is 79 x 2 = 158, rounded up to 180 (166 from the
+    83 min wall bound rounds to the same). See Thresholds.
 
 ## Decisions
 
@@ -63,8 +82,8 @@ Enforcement: `testing/FR-1415/S1`, `S2` in `heavy_seat_holder_test.exs`.
 
 `hold/3` starts a linked watchdog process once it holds the seat:
 
-- the wall time is `heavy_run: [hold_max_minutes:]` of the run's root, 120
-  when unset, and 0 or nil turns it off;
+- the wall time is `heavy_run: [hold_max_minutes:]` of the run's root, 180
+  when unset (task 1.1), and 0 or nil turns it off;
 - the idle rule is a `Queue.Watch` over the BEAM's own OS pid with the
   root's `hang_minutes` (`testing/FR-1356`). Output counts when the run
   writes to its group leader.
@@ -106,9 +125,9 @@ Enforcement: `testing/FR-1417/S1` in `heavy_seat_holder_test.exs`.
 
 ## Thresholds
 
-- `hold_max_minutes`: 120 until task 1.1. The rule: the longest green
-  `prepush` on dev1 in the last 7 days times 2, rounded up to 30 minutes,
-  and at least 60.
+- `hold_max_minutes`: 180, MEASURED 2026-11-20 (task 1.1, Measurements). The
+  rule: the longest green `prepush` hold on dev1 in the last 7 days, 79 min,
+  times 2, rounded up to 30 minutes, and at least 60.
 - `hang_minutes`: the existing 30 of `testing/FR-1356`, read from the same
   key.
 
@@ -125,8 +144,7 @@ Enforcement: `testing/FR-1417/S1` in `heavy_seat_holder_test.exs`.
 
 ## Risks
 
-- A prepush that legitimately runs past the bound is ended. The default is
-  over 9 times the measured green run, and task 1.1 sets it from dev1's own
-  runs.
+- A prepush that legitimately runs past the bound is ended. The default, 180
+  min, is over twice the longest green hold on dev1 in a week (79 min).
 - A wedged BEAM can stall the watchdog too. The process stays a holder, and
   status now shows it with its run time, so a person can see it and end it.

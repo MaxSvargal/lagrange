@@ -79,7 +79,7 @@ without a word:
   readable record says `held, no record`.
 - **A `hold/3` holder has a bound** (`testing/FR-1416`). A holder ends its
   own run when either of these is true:
-  - it has held its seat for `heavy_run: [hold_max_minutes:]` (default 120);
+  - it has held its seat for `heavy_run: [hold_max_minutes:]` (default 180, MEASURED 2026-11-20 by task 1.1);
   - it and every process it started printed nothing and used under 1% of
     one core for `hang_minutes`. This is the `testing/FR-1356` rule and
     setting.

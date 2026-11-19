@@ -1,6 +1,7 @@
 ## 1. The bound, on dev1
 
-- [ ] 1.1 {no-behavior: a reading; its result edits design.md and docs/agents/measurements.md} On dev1, read only, read the wall time of every `prepush` of the last 7 days from the verdict rows and the prepush logs under `/home/dev1/loops/logs`, green and red apart, and whether any heavy seat record is older than 2 hours now. Record each as `MEASURED <date>` in design.md, Measurements, and in `docs/agents/measurements.md`. Then set `hold_max_minutes` by design.md, Thresholds, in D3, the proposal and `testing/FR-1416`. Verify the record states the longest green run and the bound it gives. {tokens: 15000}
+- [x] 1.1 {no-behavior: a reading; its result edits design.md and docs/agents/measurements.md} On dev1, read only, read the wall time of every `prepush` of the last 7 days from the verdict rows and the prepush logs under `/home/dev1/loops/logs`, green and red apart, and whether any heavy seat record is older than 2 hours now. Record each as `MEASURED <date>` in design.md, Measurements, and in `docs/agents/measurements.md`. Then set `hold_max_minutes` by design.md, Thresholds, in D3, the proposal and `testing/FR-1416`. Verify the record states the longest green run and the bound it gives. {tokens: 15000}
+  Verify: design.md, Measurements, states the longest green hold on dev1 (79 min, `953df6ac` and `baf578f0`) and the bound it gives (180); D3, Thresholds, the proposal and `testing/FR-1416` say 180; `docs/agents/measurements.md` holds the record.
 
 ## 2. Naming the holder (`testing/FR-1417`, `testing/FR-1414`, `testing/FR-1415`)
 
