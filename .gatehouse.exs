@@ -178,7 +178,22 @@
       Gatehouse.OpenSpec.ReviewScope
     ]
   ],
-  loop: [session_tokens: 400_000, finish: [critical: ["mix gatehouse.mutate"]]],
+  loop: [
+    session_tokens: 400_000,
+    finish: [critical: ["mix gatehouse.mutate"]],
+    staging: [
+      release: [
+        row: "lagrange",
+        dir: "apps/lagrange_console/_build/prod/rel/lagrange_console",
+        build: [
+          "sh",
+          "-c",
+          "cd apps/lagrange_console && mix release --overwrite && git rev-parse HEAD > _build/prod/rel/lagrange_console/REVISION"
+        ],
+        env: [{"MIX_ENV", "prod"}, {"MIX_DEPS_PATH", "../../deps"}]
+      ]
+    ]
+  ],
   shell: [
     operator: ["ops/scripts/**/*.sh", "packages/lagrange_host/priv/**/*.sh"],
     scripts: [],

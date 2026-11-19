@@ -43,6 +43,11 @@
   Fault-injection: packages/lagrange_host/priv/ansible/roles/console/templates/lagrange-console.service.j2 -- `ExecStart={{ lagrange_console_bin }} start` became `ExecStart={{ lagrange_console_bin }} start --secret-key-base {{ lagrange_console_secrets.SECRET_KEY_BASE }}`
   Caught-by: packages/lagrange_host/priv/ansible/roles/console/tasks/main.yml -- "Read-back, the console is active, refuses without a session and holds no secret in argv"
 
+- [x] 4.3 After 4.1, serve the console on a loop host through the `lagrange` row's `serve:` staging (design D6): `releases:` and `LagrangeConsole.Release.migrate/0` in `apps/lagrange_console`, the public host and port from `PHX_HOST` and `PHX_PORT` (default 443) in both the release and the `console` role, and `loop: [staging: [release:]]` in `.gatehouse.exs`; the seat's default name is the whole host name, as the agent sends it
+  Verify: `MIX_ENV=prod mix release` builds in `apps/lagrange_console` with `priv/static/assets/vendor/echarts.min.js` inside; against a local database `bin/lagrange_console eval 'LagrangeConsole.Release.migrate()'` applies 203 migrations, `bin/lagrange_console start` boots, `/machines` and `/` without a session answer 302 to `/sign-in` and the vendored ECharts answers 200; the console's 34 tests and `heavy_seat_test.exs` pass
+  Fault-injection: apps/lagrange_console/config/runtime.exs -- `port: String.to_integer(System.get_env("PHX_PORT", "443")),` became `port: 443,`; packages/gatehouse/lib/gatehouse/heavy_run/seat.ex -- `{:ok, host} = :net.gethostname()` became `{:ok, host} = :inet.gethostname()`
+  Caught-by: apps/lagrange_console/test/lagrange_console/runtime_config_test.exs -- "the release reads its public host and port and its listen port from the environment"; packages/gatehouse/test/gatehouse/heavy_seat_test.exs -- "with no seat set, the name is the whole host name the agent sends"
+
 ## 5. Prove
 
 - [ ] 5.1 {no-behavior: measurement} After 4.1, with the dev server and the developer Mac reporting, record the Machines first paint, a 30-day chart read and the gate verdict to row lag as `MEASURED <date>` in `docs/agents/measurements.md`. {tokens: 10000}

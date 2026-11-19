@@ -11,7 +11,8 @@ defmodule LagrangeConsole.MixProject do
       compilers: [:phoenix_live_view] ++ Mix.compilers(),
       aliases: [test: "test --no-start"],
       lockfile: lockfile(),
-      deps: deps()
+      deps: deps(),
+      releases: [lagrange_console: [include_executables_for: [:unix]]]
     ]
   end
 
@@ -36,6 +37,7 @@ defmodule LagrangeConsole.MixProject do
       {:lagrange_billing, path: "../../packages/lagrange_billing", env: Mix.env()},
       {:lagrange_storage, path: "../../packages/lagrange_storage", env: Mix.env()},
       {:lagrange_observability, path: "../../packages/lagrange_observability", env: Mix.env()},
+      {:lagrange_model_access, path: "../../packages/lagrange_model_access", env: Mix.env()},
       {:phoenix, "~> 1.8.7"},
       {:phoenix_html, "~> 4.1"},
       {:phoenix_live_view, "~> 1.2"},
