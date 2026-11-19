@@ -18,6 +18,7 @@ defmodule Lagrange.Hosting.Publish.WaitForRoomTest do
   alias Lagrange.Hosting.Publish.Phases
   alias Lagrange.Hosting.SandboxRecord
   alias Lagrange.Hosting.Test.Mechanism
+  alias LagrangeTestKit.Within
 
   @mb 512
 
@@ -48,7 +49,13 @@ defmodule Lagrange.Hosting.Publish.WaitForRoomTest do
 
     build = Task.async(fn -> Phases.started_sandbox(environment, deployment: deployment) end)
 
-    waiting = eventually(fn -> reload(deployment).wait_detail end)
+    # The row's mark emits no event, so the wait is the kit's bounded one.
+    waiting =
+      Within.until(fn -> reload(deployment).wait_detail end,
+        timeout: 5_000,
+        label: "the deployment's wait detail"
+      )
+
     assert waiting =~ "waiting for room on the host"
     assert %DateTime{} = reload(deployment).waiting_since
     assert reload(deployment).state == :building
@@ -60,17 +67,6 @@ defmodule Lagrange.Hosting.Publish.WaitForRoomTest do
 
     assert {:ok, %SandboxRecord{state: :running}} = Task.await(build, 15_000)
     assert %{waiting_since: nil, wait_detail: nil} = reload(deployment)
-  end
-
-  defp eventually(read, tries \\ 100) do
-    case read.() do
-      nil when tries > 0 ->
-        Process.sleep(50)
-        eventually(read, tries - 1)
-
-      value ->
-        value
-    end
   end
 
   defp record(ctx, environment, state) do

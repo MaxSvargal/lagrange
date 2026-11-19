@@ -57,12 +57,14 @@ fun Lagrange.Hosting.ApplicationSecret.platform_prefix/1
 fun Lagrange.Hosting.ApplicationSetting.effective/1
 fun Lagrange.Hosting.ApplicationSetting.history/1
 fun Lagrange.Hosting.Beam.GatewaySample.prune_cutoff/0
+fun Lagrange.Hosting.Beam.Placements.admission_wait_ms/0
 fun Lagrange.Hosting.Beam.Placements.admit/2
 fun Lagrange.Hosting.Beam.Placements.admit/3
 fun Lagrange.Hosting.Beam.Placements.await/1
 fun Lagrange.Hosting.Beam.Placements.discharge/1
 fun Lagrange.Hosting.Beam.Placements.grow/2
 fun Lagrange.Hosting.Beam.Placements.launched/1
+fun Lagrange.Hosting.Beam.Placements.make_room/1
 fun Lagrange.Hosting.Beam.Placements.place/2
 fun Lagrange.Hosting.Beam.Placements.placed?/1
 fun Lagrange.Hosting.Beam.Placements.recheck_in/1
@@ -455,6 +457,7 @@ fun Lagrange.Hosting.Workers.DeploymentWorker.run_phase/3
 fun Lagrange.Hosting.Workers.DeploymentWorker.starts_from_prebuilt?/1
 fun Lagrange.Hosting.Workers.DeploymentWorker.switch_over/2
 fun Lagrange.Hosting.Workers.GatewayHeartbeat.beat/1
+fun Lagrange.Hosting.Workers.IdleSandboxSweepWorker.activity_signal/0
 fun Lagrange.Hosting.Workers.IdleSandboxSweepWorker.enabled?/0
 fun Lagrange.Hosting.Workers.IdleSandboxSweepWorker.idle_sandbox_ids/0
 fun Lagrange.Hosting.Workers.InstallApplicationSecretsWorker.enqueue/1
