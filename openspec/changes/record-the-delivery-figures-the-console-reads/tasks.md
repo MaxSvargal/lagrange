@@ -38,6 +38,7 @@
   Caught-by: apps/lagrange_console/test/lagrange_console_web/delivery_test.exs:72 -- "a figure with no events is not zero"
   Fault-injection: apps/lagrange_console/lib/lagrange_console/delivery.ex -- false reds counted from flaky alone, overload left out
   Caught-by: apps/lagrange_console/test/lagrange_console_web/delivery_test.exs:53 -- "false reds are shown apart" (read 30 %)
+- [ ] 3.2 After 3.1 (SCR-001), write `verification/FR-1354/S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/metrics_test.exs`; red with landed tasks from git only. Then append `task_landed` in `mix lagrange.land` and the loop runner's land step, take landed tasks from those events in `Gatehouse.OpenSpec.Metrics`, and show the landed figures on the Delivery page. Verify S2 and `monitoring-console/FR-011/S1`. Oracle: counting `loop_outcome` `converged` as landed reads 724 on the loop host's log. {tokens: 40000}
 
 ## 4. Prove
 

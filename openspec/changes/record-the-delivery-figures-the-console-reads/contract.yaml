@@ -33,6 +33,9 @@ scenarios:
   - id: verification/FR-1354/S1
     test: test/gatehouse/open_spec/metrics_test.exs
     app: gatehouse_openspec
+  - id: verification/FR-1354/S2
+    test: test/gatehouse/open_spec/metrics_test.exs
+    app: gatehouse_openspec
   - id: monitoring-console/FR-011/S1
     test: test/lagrange_console_web/delivery_test.exs
     app: lagrange_console
