@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-19
+status: draft
+level: platform
+depends_on: [report-every-machine-in-one-shape, keep-machine-records-in-day-partitions-and-rollups, watch-the-platform-from-a-console-app, record-the-delivery-figures-the-console-reads]
+blast_radius: coupled
+autonomy: attended
+stream: runtime
+origin: agent
