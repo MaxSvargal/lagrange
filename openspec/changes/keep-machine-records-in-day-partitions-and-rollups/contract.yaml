@@ -1,0 +1,190 @@
+# contract.yaml - the machine-checkable resource delta for this change.
+# Read-only to the implementing agent; a change goes through an SCR.
+# Day partitions of `Batch` are a migration, not DSL: graded by
+# observability/FR-017 scenarios, not here.
+
+version: 1
+
+requires: []
+
+resources:
+  - module: Lagrange.Observability.Rollup
+    domain: Lagrange.Observability
+    operation: modified
+    attributes:
+      - name: kind
+        operation: modified
+        type: :atom
+        allow_nil?: false
+        public?: true
+        constraints:
+          one_of: [":counter", ":sum", ":distribution", ":last_value", ":gauge"]
+      - name: min
+        operation: added
+        type: :float
+        allow_nil?: true
+        public?: true
+      - name: max
+        operation: added
+        type: :float
+        allow_nil?: true
+        public?: true
+
+  - module: Lagrange.Observability.Batch
+    domain: Lagrange.Observability
+    operation: modified
+    attributes:
+      - name: folded_at
+        operation: added
+        type: :utc_datetime_usec
+        allow_nil?: true
+        public?: true
+
+  - module: Lagrange.Observability.HourRollup
+    domain: Lagrange.Observability
+    operation: added
+    multitenancy:
+      strategy: none
+      reason: >
+        Platform aggregates of operators' machines, read by operators;
+        tags never hold a tenant id, as for Rollup.
+    attributes:
+      - name: metric
+        operation: added
+        type: :string
+        allow_nil?: false
+        public?: true
+      - name: hour
+        operation: added
+        type: :utc_datetime
+        allow_nil?: false
+        public?: true
+      - name: node
+        operation: added
+        type: :string
+        allow_nil?: false
+        public?: true
+      - name: tags
+        operation: added
+        type: :map
+        allow_nil?: false
+        public?: true
+      - name: tags_key
+        operation: added
+        type: :string
+        allow_nil?: false
+        public?: true
+      - name: kind
+        operation: added
+        type: :atom
+        allow_nil?: false
+        public?: true
+        constraints:
+          one_of: [":counter", ":sum", ":distribution", ":last_value", ":gauge"]
+      - name: count
+        operation: added
+        type: :integer
+        allow_nil?: false
+        public?: true
+      - name: value
+        operation: added
+        type: :float
+        allow_nil?: true
+        public?: true
+      - name: min
+        operation: added
+        type: :float
+        allow_nil?: true
+        public?: true
+      - name: max
+        operation: added
+        type: :float
+        allow_nil?: true
+        public?: true
+    identities:
+      - name: per_hour
+        keys: [metric, hour, node, tags_key]
+    actions:
+      - name: record
+        operation: added
+        type: create
+        accept: [metric, hour, node, tags, tags_key, kind, count, value, min, max]
+    policies:
+      minimum: 1
+
+  - module: Lagrange.Observability.State
+    domain: Lagrange.Observability
+    operation: added
+    multitenancy:
+      strategy: none
+      reason: >
+        The current state of the platform's own subjects (machines, loops,
+        changes), read by operators, never by a tenant.
+    attributes:
+      - name: subject_kind
+        operation: added
+        type: :string
+        allow_nil?: false
+        public?: true
+      - name: subject_key
+        operation: added
+        type: :string
+        allow_nil?: false
+        public?: true
+      - name: value
+        operation: added
+        type: :map
+        allow_nil?: false
+        public?: true
+      - name: source_id
+        operation: added
+        type: :uuid
+        allow_nil?: true
+        public?: true
+      - name: changed_at
+        operation: added
+        type: :utc_datetime_usec
+        allow_nil?: false
+        public?: true
+    identities:
+      - name: per_subject
+        keys: [subject_kind, subject_key]
+    actions:
+      - name: put
+        operation: added
+        type: create
+        accept: [subject_kind, subject_key, value, source_id]
+    policies:
+      minimum: 1
+
+scenarios:
+  - id: observability/FR-017/S1
+    test: test/lagrange/observability/retention_test.exs
+    app: lagrange_observability
+  - id: observability/FR-017/S2
+    test: test/lagrange/observability/retention_test.exs
+    app: lagrange_observability
+  - id: observability/FR-018/S1
+    test: test/lagrange/observability/fold_test.exs
+    app: lagrange_observability
+  - id: observability/FR-018/S2
+    test: test/lagrange/observability/fold_test.exs
+    app: lagrange_observability
+  - id: observability/FR-018/S3
+    test: test/lagrange/observability/fold_test.exs
+    app: lagrange_observability
+  - id: observability/FR-019/S1
+    test: test/lagrange/observability/series_test.exs
+    app: lagrange_observability
+  - id: observability/FR-019/S2
+    test: test/lagrange/observability/series_test.exs
+    app: lagrange_observability
+  - id: observability/FR-019/S3
+    test: test/lagrange/observability/series_test.exs
+    app: lagrange_observability
+  - id: observability/FR-020/S1
+    test: test/lagrange/observability/state_test.exs
+    app: lagrange_observability
+  - id: observability/FR-021/S1
+    test: test/lagrange/observability/live_test.exs
+    app: lagrange_observability
