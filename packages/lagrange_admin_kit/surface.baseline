@@ -4,6 +4,7 @@ dead LagrangeAdminWeb.Plugs.IdleTimeout.init/1
 dead LagrangeAdminWeb.SessionController.new/2
 dead LagrangeAdminWeb.SessionController.step_up/2
 dead LagrangeAdminWeb.SessionController.touch/2
+option live_resource
 option nav?
 test-only LagrangeAdminWeb.ContentSecurityPolicy.policy/0
 test-only LagrangeAdminWeb.Pages.live_resources/0

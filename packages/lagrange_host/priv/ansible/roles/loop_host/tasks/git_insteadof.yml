@@ -38,3 +38,23 @@
   loop: "{{ lagrange_insteadof_accounts if lagrange_insteadof_urls | length > 0 else [] }}"
   register: lagrange_insteadof_included
   changed_when: "'added' in lagrange_insteadof_included.stdout"
+
+# A lane commits and keeps its work as the account, so each needs an identity git accepts; one it already has stays.
+- name: Each loop account has a git identity, as the account
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ item }}"
+      - sh
+      - -c
+      - >-
+        git config --global user.name >/dev/null || { git config --global user.name "$1" && echo added; };
+        git config --global user.email >/dev/null || { git config --global user.email "$1@$2" && echo added; }
+      - sh
+      - "{{ item }}"
+      - "{{ inventory_hostname }}"
+  loop: "{{ [lagrange_loop_owner.name] + lagrange_loop_pool_users }}"
+  register: lagrange_git_identity
+  changed_when: "'added' in lagrange_git_identity.stdout"
+  when: not ansible_check_mode

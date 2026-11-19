@@ -4,6 +4,7 @@ defmodule Lagrange.Platform.Application do
   (`platform/FR-052`): the kernel, then each registered extension
   (`platform/FR-072`).
   """
+  @moduledoc tier: :public
 
   use Boundary, top_level?: true, check: [in: false, out: false]
 
