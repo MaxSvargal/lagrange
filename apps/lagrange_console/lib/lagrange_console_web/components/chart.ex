@@ -3,10 +3,23 @@ defmodule LagrangeConsoleWeb.Chart do
   One chart (`monitoring-console/FR-006`): a range of 1 h, 6 h, 1 d, 7 d or
   30 d, the resolution the storage answered for it, and the points pushed
   to the `Chart` hook. `reader` is `fn from, to -> %{resolution:, points:}`;
+  `unit` (`"%"` or `"GB"`) scales the points it pushes and labels the axis;
   a `batch` update reads only the points after the last one shown and
-  appends them.
+  appends them. `plot/1` hands the same hook a whole chart as `data-plot`
+  (design D4).
   """
   use Phoenix.LiveComponent
+
+  attr(:id, :string, required: true)
+  attr(:plot, :map, required: true, doc: "`%{kind: \"spark\" | \"scatter\" | \"gantt\", ...}`")
+  attr(:class, :any, default: "chart")
+  attr(:rest, :global)
+
+  def plot(assigns) do
+    ~H"""
+    <div id={@id} class={@class} phx-hook="Chart" phx-update="ignore" data-plot={JSON.encode!(@plot)} {@rest}></div>
+    """
+  end
 
   @ranges [{"1h", 3_600}, {"6h", 21_600}, {"1d", 86_400}, {"7d", 604_800}, {"30d", 2_592_000}]
 
@@ -23,7 +36,10 @@ defmodule LagrangeConsoleWeb.Chart do
     {:ok,
      socket
      |> assign(last_at: last_at(fresh) || socket.assigns.last_at)
-     |> push_event("chart-append", %{id: socket.assigns.id, points: encode(fresh)})}
+     |> push_event("chart-append", %{
+       id: socket.assigns.id,
+       points: encode(fresh, socket.assigns[:unit])
+     })}
   end
 
   def update(assigns, socket) do
@@ -50,7 +66,8 @@ defmodule LagrangeConsoleWeb.Chart do
       id: socket.assigns.id,
       title: socket.assigns[:title],
       resolution: resolution,
-      points: encode(points)
+      unit: socket.assigns[:unit],
+      points: encode(points, socket.assigns[:unit])
     })
   end
 
@@ -59,7 +76,12 @@ defmodule LagrangeConsoleWeb.Chart do
   defp last_at([]), do: nil
   defp last_at(points), do: points |> Enum.map(& &1.at) |> Enum.max(DateTime)
 
-  defp encode(points), do: Enum.map(points, &[DateTime.to_unix(&1.at, :millisecond), &1.value])
+  defp encode(points, unit),
+    do: Enum.map(points, &[DateTime.to_unix(&1.at, :millisecond), scale(&1.value, unit)])
+
+  defp scale(value, "%"), do: value * 100
+  defp scale(value, "GB"), do: value / 1.0e9
+  defp scale(value, _unit), do: value
 
   @impl Phoenix.LiveComponent
   def render(assigns) do

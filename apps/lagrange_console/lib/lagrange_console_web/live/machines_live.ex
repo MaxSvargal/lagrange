@@ -36,7 +36,8 @@ defmodule LagrangeConsoleWeb.MachinesLive do
     now = DateTime.utc_now()
     scope = socket.assigns.project
     states = Reads.states(Work.kinds() ++ Waits.kinds() ++ ["openspec.change"], actor)
-    machines = Work.machines(socket.assigns.sources, states, scope, now)
+    sources = Reads.sources(actor)
+    machines = Work.machines(sources, states, scope, now)
 
     machine =
       Enum.find(machines, &(&1.source.name == socket.assigns.name)) || List.first(machines)
@@ -44,6 +45,7 @@ defmodule LagrangeConsoleWeb.MachinesLive do
     socket
     |> assign(
       now: now,
+      sources: sources,
       machines: machines,
       machine: machine,
       projects: Work.projects(states),
@@ -147,6 +149,7 @@ defmodule LagrangeConsoleWeb.MachinesLive do
                 module={Chart}
                 id="chart-cpu"
                 title="CPU busy %, all cores = 100 %"
+                unit="%"
                 reader={Reads.reader(Figures.metrics().cpu, @machine.source)}
               />
               <div class="panel" id="cpu-by-mode">
@@ -163,6 +166,7 @@ defmodule LagrangeConsoleWeb.MachinesLive do
                 module={Chart}
                 id="chart-memory"
                 title="Memory used"
+                unit="GB"
                 reader={Reads.reader(Figures.metrics().memory, @machine.source, %{"system.memory.state" => "used"})}
               />
               <div class="panel" id="page-cache">

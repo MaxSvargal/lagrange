@@ -51,4 +51,36 @@ defmodule Lagrange.Observability.RecordsTest do
     assert counts[{:metric, "m"}].count == 1
     assert DateTime.diff(counts[{:metric, "m"}].last, now) == 0
   end
+
+  test "a backlog sent now counts at the time its records happened" do
+    source = Observability.enroll_source!("records-b", :server, "ops", authorize?: false)
+    now = DateTime.utc_now()
+    then = DateTime.add(now, -2 * 86_400)
+
+    batch(source, now, [
+      %{
+        "kind" => "event",
+        "envelope" => %{"kind" => "gate_step", "at" => DateTime.to_iso8601(then)}
+      },
+      %{
+        "kind" => "metric",
+        "name" => "m",
+        "time" => DateTime.to_unix(then, :nanosecond),
+        "value" => 1
+      }
+    ])
+
+    hour = {DateTime.add(now, -3600), DateTime.add(now, 1)}
+    week = {DateTime.add(now, -7 * 86_400), DateTime.add(now, 1)}
+
+    assert Observability.events(["gate_step"], hour) == []
+    assert [%{at: at}] = Observability.events(["gate_step"], week)
+    assert DateTime.compare(at, then) == :eq
+
+    assert Observability.record_counts(hour) == %{}
+    counts = Observability.record_counts(week)
+    assert counts[{:event, "gate_step"}].count == 1
+    assert counts[{:metric, "m"}].count == 1
+    assert DateTime.diff(counts[{:metric, "m"}].last, then) == 0
+  end
 end

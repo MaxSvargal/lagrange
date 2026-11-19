@@ -98,6 +98,15 @@ defmodule Lagrange.Observability.AgentTest do
     assert Agent.buffered(config) == []
   end
 
+  test "the host name is sent whole, dots included" do
+    {:ok, full} = :net.gethostname()
+
+    %{"resourceMetrics" => [%{"resource" => %{"attributes" => attributes}}]} =
+      Agent.Sampler.sample(DateTime.utc_now())
+
+    assert %{"key" => "host.name", "value" => %{"stringValue" => to_string(full)}} in attributes
+  end
+
   @tag scenario: "observability/FR-016/S2"
   test "an outage is sent after it ends, in order", %{local: local, dir: dir} do
     down = fn _kind, _body, _seq -> {:error, :econnrefused} end

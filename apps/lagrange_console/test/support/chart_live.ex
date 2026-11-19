@@ -3,7 +3,7 @@ defmodule LagrangeConsoleWeb.Test.ChartLive do
   use Phoenix.LiveView
 
   @impl Phoenix.LiveView
-  def mount(_params, %{"test" => test}, socket) do
+  def mount(_params, %{"test" => test} = session, socket) do
     reader = fn from, to ->
       send(test, {:read, from, to})
       seconds = DateTime.diff(to, from)
@@ -11,7 +11,7 @@ defmodule LagrangeConsoleWeb.Test.ChartLive do
       %{resolution: resolution, points: :persistent_term.get({__MODULE__, test}, [])}
     end
 
-    {:ok, assign(socket, reader: reader)}
+    {:ok, assign(socket, reader: reader, unit: session["unit"])}
   end
 
   @impl Phoenix.LiveView
@@ -23,7 +23,7 @@ defmodule LagrangeConsoleWeb.Test.ChartLive do
   @impl Phoenix.LiveView
   def render(assigns) do
     ~H"""
-    <.live_component module={LagrangeConsoleWeb.Chart} id="cpu" title="dev1 CPU" reader={@reader} />
+    <.live_component module={LagrangeConsoleWeb.Chart} id="cpu" title="dev1 CPU" reader={@reader} unit={@unit} />
     """
   end
 end

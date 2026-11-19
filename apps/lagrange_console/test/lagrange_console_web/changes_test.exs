@@ -143,4 +143,19 @@ defmodule LagrangeConsoleWeb.ChangesTest do
 
     assert text(html, ~s([data-change="old"] .spent)) == "70 000"
   end
+
+  test "the estimate chart with nothing spent is an empty state", %{conn: conn} do
+    dev1 = source("dev1") |> received()
+    change(dev1, "a", %{})
+
+    html = page(conn)
+
+    assert text(html, "#estimate-actual .empty") == "No change has spent tokens yet."
+    assert count(html, "#estimate-actual [phx-hook]") == 0
+
+    paced(dev1)
+    html = page(conn)
+    assert count(html, "#estimate-actual .empty") == 0
+    assert count(html, ~s(#estimate-scatter[phx-hook="Chart"][data-plot*="scatter"])) == 1
+  end
 end

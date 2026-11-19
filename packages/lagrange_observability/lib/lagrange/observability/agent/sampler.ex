@@ -96,7 +96,7 @@ defmodule Lagrange.Observability.Agent.Sampler do
     {_family, os} = :os.type()
 
     %{
-      "host.name" => :inet.gethostname() |> elem(1) |> to_string(),
+      "host.name" => :net.gethostname() |> elem(1) |> to_string(),
       "host.arch" => :erlang.system_info(:system_architecture) |> to_string(),
       "os.type" => Atom.to_string(os)
     }

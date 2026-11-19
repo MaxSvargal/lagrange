@@ -19,7 +19,12 @@ defmodule Lagrange.Observability.Records do
           account: String.t() | nil
         }
 
-  @doc "The event records whose envelope kind is in `kinds`, sent between `from` and `to`, oldest first."
+  @doc """
+  The event records whose envelope kind is in `kinds` and whose own time
+  (the envelope `at`, else the batch's) is in `[from, to)`, oldest first.
+  A record is never sent before it happens, so only batches sent from
+  `from` on are read.
+  """
   @spec events([String.t()], {DateTime.t(), DateTime.t()}) :: [event()]
   def events(kinds, {from, to}) do
     %{rows: rows} =
@@ -27,18 +32,18 @@ defmodule Lagrange.Observability.Records do
         """
         SELECT b.seq, b.source_id, r
         FROM observability_batches b, jsonb_array_elements(b.payload -> 'records') r
-        WHERE b.seq >= $1 AND b.seq < $2
-          AND r ->> 'kind' = 'event' AND r -> 'envelope' ->> 'kind' = ANY($3)
-        ORDER BY b.seq
+        WHERE b.seq >= $1
+          AND r ->> 'kind' = 'event' AND r -> 'envelope' ->> 'kind' = ANY($2)
         """,
-        [micros(from), micros(to), kinds]
+        [micros(from), kinds]
       )
 
-    for [seq, source_id, record] <- rows do
-      envelope = record["envelope"] || %{}
-
+    for [seq, source_id, record] <- rows,
+        envelope = record["envelope"] || %{},
+        at = at(envelope["at"], seq),
+        within?(at, from, to) do
       %{
-        at: at(envelope["at"], seq),
+        at: at,
         kind: envelope["kind"],
         source_id: Ecto.UUID.cast!(source_id),
         data: envelope["data"] || %{},
@@ -49,32 +54,60 @@ defmodule Lagrange.Observability.Records do
         account: dimension(record, envelope, "account")
       }
     end
+    |> Enum.sort_by(&DateTime.to_unix(&1.at, :microsecond))
   end
 
   @doc """
-  The count and last time of the records sent between `from` and `to`,
-  keyed `{:metric, name}` or `{:event, kind}`.
+  The count and last time of the records whose own time is in `[from, to)`,
+  keyed `{:metric, name}` or `{:event, kind}`: a metric's `time`, an
+  event's envelope `at`, else the batch's.
   """
   @spec counts({DateTime.t(), DateTime.t()}) :: %{
           {:metric | :event, String.t()} => %{count: pos_integer(), last: DateTime.t()}
         }
   def counts({from, to}) do
-    %{rows: rows} =
+    %{rows: metrics} =
       query!(
         """
-        SELECT r ->> 'kind', coalesce(r ->> 'name', r -> 'envelope' ->> 'kind'), count(*), max(b.seq)
-        FROM observability_batches b, jsonb_array_elements(b.payload -> 'records') r
-        WHERE b.seq >= $1 AND b.seq < $2 AND r ->> 'kind' IN ('metric', 'event')
-        GROUP BY 1, 2
+        SELECT r ->> 'name', count(*), max(t.at)
+        FROM observability_batches b, jsonb_array_elements(b.payload -> 'records') r,
+          LATERAL (SELECT CASE WHEN jsonb_typeof(r -> 'time') = 'number'
+            THEN floor((r ->> 'time')::numeric / 1000)::bigint ELSE b.seq END AS at) t
+        WHERE b.seq >= $1 AND r ->> 'kind' = 'metric' AND t.at >= $1 AND t.at < $2
+        GROUP BY 1
         """,
         [micros(from), micros(to)]
       )
 
-    for [kind, name, count, seq] <- rows, is_binary(name), into: %{} do
-      {{String.to_existing_atom(kind), name},
-       %{count: count, last: DateTime.from_unix!(seq, :microsecond)}}
-    end
+    %{rows: events} =
+      query!(
+        """
+        SELECT r -> 'envelope' ->> 'kind', r -> 'envelope' ->> 'at', b.seq
+        FROM observability_batches b, jsonb_array_elements(b.payload -> 'records') r
+        WHERE b.seq >= $1 AND r ->> 'kind' = 'event'
+        """,
+        [micros(from)]
+      )
+
+    metric_counts =
+      for [name, count, last] <- metrics, is_binary(name), into: %{} do
+        {{:metric, name}, %{count: count, last: DateTime.from_unix!(last, :microsecond)}}
+      end
+
+    events
+    |> Enum.flat_map(fn [kind, text, seq] ->
+      at = at(text, seq)
+      if is_binary(kind) and within?(at, from, to), do: [{kind, at}], else: []
+    end)
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+    |> Map.new(fn {kind, ats} ->
+      {{:event, kind}, %{count: length(ats), last: Enum.max(ats, DateTime)}}
+    end)
+    |> Map.merge(metric_counts)
   end
+
+  defp within?(at, from, to),
+    do: DateTime.compare(at, from) != :lt and DateTime.compare(at, to) == :lt
 
   defp dimension(record, envelope, key), do: record[key] || envelope[key]
 

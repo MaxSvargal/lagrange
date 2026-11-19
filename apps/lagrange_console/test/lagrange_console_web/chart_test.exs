@@ -57,6 +57,25 @@ defmodule LagrangeConsoleWeb.ChartTest do
     assert_push_event(view, "chart-load", %{id: "cpu", resolution: :hour})
   end
 
+  test "a share is charted in percent and bytes in GB" do
+    for {unit, value, shown} <- [{"%", 0.25, 25.0}, {"GB", 2.8e10, 28.0}, {nil, 3, 3}] do
+      shown_first = point(-60, value)
+      points([shown_first])
+
+      {:ok, view, _html} =
+        live_isolated(build_conn(), LagrangeConsoleWeb.Test.ChartLive,
+          session: %{"test" => self(), "unit" => unit}
+        )
+
+      assert_push_event(view, "chart-load", %{unit: ^unit, points: [[_at, ^shown]]})
+
+      points([shown_first, point(0, value)])
+      send(view.pid, {:batch, "dev1", 2})
+      assert_push_event(view, "chart-append", %{points: appended}, 5_000)
+      assert [_at, ^shown] = List.last(appended)
+    end
+  end
+
   test "a chart with no data says so" do
     points([])
 
