@@ -11,8 +11,8 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     `CLAUDE.md` that imports it; and
     a `setup` alias that links the OpenSpec schemas and the git hooks of the
     resolved packages; the `precommit`, `prepush` and `openspec.check` aliases
-    those hooks run, in the `test` environment; the `gatehouse` and
-    `gatehouse_openspec` dependencies beside the resolved `lagrange_gen`; a
+    those hooks run, in the `test` environment; the `gatehouse`,
+    `gatehouse_openspec` and `lagrange_loop` dependencies beside the resolved `lagrange_gen`; a
     default `.gatehouse.exs`, whose gates hold the skills to their usage rules
     (`verification/FR-990`); and `/openspec/schemas` in `.gitignore`. What a
     product already configured stays as it is.
@@ -114,6 +114,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       |> Igniter.Project.Deps.add_dep({:usage_rules, "~> 1.0", only: [:dev]}, on_exists: :skip)
       |> Igniter.Project.Deps.add_dep(gate_dep(:gatehouse), on_exists: :skip)
       |> Igniter.Project.Deps.add_dep(gate_dep(:gatehouse_openspec), on_exists: :skip)
+      |> Igniter.Project.Deps.add_dep(gate_dep(:lagrange_loop), on_exists: :skip)
       |> Igniter.Project.MixProject.update(:project, [:usage_rules], fn
         nil -> {:ok, {:code, Sourceror.parse_string!(config)}}
         zipper -> {:ok, zipper}

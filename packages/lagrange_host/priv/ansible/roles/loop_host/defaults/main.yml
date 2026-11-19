@@ -35,6 +35,8 @@ lagrange_subgid_file: /etc/subgid
 # Checkouts, the host profile and the setup stamp (`deployment/FR-250`). Every
 # command that touches an account's files runs as that account.
 lagrange_loop_as: /usr/local/bin/lagrange-as
+# The agent CLI version the owner gets when it has none (`deployment/FR-250`).
+lagrange_loop_agent_cli_version: "2.1.317"
 lagrange_loop_database_socket_dir: /var/run/postgresql
 # The prepush helper and where an account keeps its prepush clone and run logs (`deployment/FR-256`).
 # A repository row with `prepush: true` is the one the helper proves.
