@@ -103,7 +103,7 @@ Goal of the group: `mix gatehouse.limits` lists no `env_vars` row for `gatehouse
 
 ## 11. `lagrange_hosting`
 
-- [ ] 11.1 Run `mix gatehouse.complexity --write --package packages/lagrange_hosting`, commit the new `packages/lagrange_hosting/complexity.ceiling` alone, with no comment on any row and each row at the measured count, as design D2 says, and run `mix gatehouse.limits`. Verify no complexity row of the package is listed and that no row was typed by hand.
+- [x] 11.1 Run `mix gatehouse.complexity --write --package packages/lagrange_hosting`, commit the new `packages/lagrange_hosting/complexity.ceiling` alone, with no comment on any row and each row at the measured count, as design D2 says, and run `mix gatehouse.limits`. Verify no complexity row of the package is listed and that no row was typed by hand.
   {no-behavior: a first row written by the tool; `verification/FR-1145/S1` is the evidence}
 
 ## 12. `lagrange_kernel`
