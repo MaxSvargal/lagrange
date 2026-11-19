@@ -37,17 +37,39 @@ runner for the head when it has none.
   `waiting: load 24.27 over ceiling 24`; entry 2 `tree_guards` with its
   client killed and no live process; one-minute load between 19 and 26; 32
   `beam.smp` processes of dev1.
-- Not explained by the source: a one-minute load that fell to 19 should
-  have admitted entry 1 within a second, since its runner polls every
-  second. Either the load did not go under 24 at any of its polls, or entry
-  1's runner was not polling (a dead runner leaves its last `waiting` text
-  in the ticket). Task 1.1 reads which, before any code. If the runner was
-  dead, a runner that dies with its enqueuer (the `nohup` fallback inside a
-  stopped unit's cgroup) is the first cause, and task 1.1 records it as a
-  finding for this change's D3.
-- `starve_after_s` and `abandon_after_s` are not measured. Task 1.1 reads
-  the waits of the last week's tickets on dev1 (`enqueued` to `admitted`,
-  kept 7 days) and a two-hour trace of both load figures.
+- MEASURED 2026-11-20 on dev1 (read only, 19:00 to 21:20 MSK), task 1.1
+  (a): the waiting ticket was `1795104445346483-3ed9`,
+  `mix gatehouse.step package_surface --all` from `/home/dev1/lane-gate/lagrange`.
+  Its runner, pid 1743202, was alive and polling: user unit
+  `gatehouse-heavy-1795104445346483-3ed9.service` in `heavy.slice`, started
+  by `systemd-run --user`, not the `nohup` fallback, active from 19:07 MSK,
+  2 min 6 s of CPU in 2 h 13 min. Its `waiting` text stayed
+  `load 24 over ceiling 24` while the load was 12 to 15, because the wait was
+  not the load. The heavy seat `heavy-47047` was held from 15:54 MSK by pid
+  598780, a RESHER staging `mix gatehouse.run prepush --base main --json`
+  (`/home/dev1/loops/resher.loop/staging`, scope
+  `lagrange-gate-baf578f040ae-1795089938`), alive 6 h 15 min with 5 min 48 s
+  of CPU and reparented to `systemd --user`. Every pass got `:busy`, which
+  keeps the ticket's last `waiting` text (`queue.ex:585` at `de523b3bd`), and
+  `status` lists only ticket holders (`queue.ex:457-467`), so a seat taken
+  through `HeavyRun.hold/3` outside the queue shows as "no holders". The
+  51-minute wait was a busy seat, outside `testing/FR-1408` (D1 counts no
+  busy-seat wait); no dead runner, so D3 gains no finding. Follow-ups go to
+  a separate change.
+- MEASURED 2026-11-20 on dev1, task 1.1 (b): `/proc/loadavg` every 5 s,
+  680 samples over 3,447 s of loop activity: five-minute load at most 17.98,
+  mean 14.26; one-minute mean 14.00; no stretch at or over the ceiling of 24.
+  The trace ran 57 minutes of the planned two hours; it was stopped when the
+  cause above was proven.
+- MEASURED 2026-11-20 on dev1, task 1.1 (c): the tickets of the last 7 days
+  in `~/.local/state/gatehouse/queue-*` that were admitted waited 1, 1, 1,
+  268, 452, 730, 1,669, 4,855, 6,989 and 8,348 s from `enqueued` to
+  `admitted`; six ended unadmitted (cancelled) and three were still queued
+  behind the held seat. Which waits the load kept back cannot be read: the
+  ticket's `waiting` field is deleted at admission and no field records a
+  load hold. So the percentile rule of Thresholds has no sample, and
+  `starve_after_s` stays 900 s; `load_wait_since` now records it for the
+  next reading.
 
 ## Decisions
 
@@ -59,7 +81,8 @@ seat by seat and taking none, as `HeavyRun.waits?/0` checks them), and
 loses it on admission, cancel,
 or when another ticket becomes the head. Time waiting on a busy seat or an
 `--after` run is not starvation by light work and does not count
-(`testing/FR-1408/S4`). Aged is `now - load_wait_since >= starve_after_s`.
+(`testing/FR-1408/S4`). Aged is `now - load_wait_since >= starve_after_s`,
+900 s unless set (Thresholds, MEASURED 2026-11-20).
 
 Two stages, because each alone fails: holding light work alone does not
 bound the wait (running turns and their tests are never held), and
@@ -154,9 +177,12 @@ Enforcement: `test/loop_host_lane_gate_aged_test.exs`
 
 ## Thresholds
 
-- `starve_after_s`: 900 s until task 1.1. Set to the 90th percentile of the
-  last week's load-kept waits on dev1 that ended by a dip, rounded up to
-  5 minutes, at least 600 s; the hard bound is twice that.
+- `starve_after_s`: 900 s. The rule is the 90th percentile of the last
+  week's load-kept waits on dev1 that ended by a dip, rounded up to
+  5 minutes, at least 600 s; task 1.1 found no load-kept wait to read
+  (MEASURED 2026-11-20, Measurements), so the default stays until
+  `load_wait_since` gives a week of samples. The hard bound is twice that,
+  1,800 s.
 - `abandon_after_s`: 300 s, the lane-gate orphan time of
   `deployment/FR-446`, so a lane's rerun after an agent's timeout finds its
   ticket.

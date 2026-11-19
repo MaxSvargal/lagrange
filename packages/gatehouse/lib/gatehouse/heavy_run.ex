@@ -140,6 +140,13 @@ defmodule Gatehouse.HeavyRun do
       (Arrival.waiting?() or not Enum.any?(seats(), &free?/1) or host_full?())
   end
 
+  @doc """
+  Whether `admit/1` would find a seat and a host seat now
+  (`testing/FR-1408`). It looks at each seat and takes none.
+  """
+  @spec seat_free?() :: boolean()
+  def seat_free?, do: Enum.any?(seats(), &free?/1) and not host_full?()
+
   defp host_full? do
     case Records.host_seats() do
       [] -> false

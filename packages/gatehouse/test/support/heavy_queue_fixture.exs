@@ -182,8 +182,9 @@ defmodule Gatehouse.HeavyQueueFixture do
   def command_pid(context, name),
     do: context.dir |> Path.join("pid-#{name}") |> File.read!() |> String.trim()
 
-  @doc "Sets the one-minute load the queue reads."
-  def load(context, load), do: File.write!(Path.join(context.dir, "loadavg"), "#{load} 0 0\n")
+  @doc "Sets the load the queue reads, one-minute and five-minute alike."
+  def load(context, load),
+    do: File.write!(Path.join(context.dir, "loadavg"), "#{load} #{load} 0\n")
 
   @doc "Writes the seat history rows `{kind, seconds, exit}`, oldest first."
   def history(context, rows) do

@@ -13,7 +13,10 @@ defmodule Gatehouse.HeavyRun.Queue do
   seat runs it for this one under a lease (`testing/FR-1350`). A run is
   admitted only under the seat's load ceiling (`testing/FR-1348`), and each
   run that ends leaves a row in the seat's duration history
-  (`Gatehouse.HeavyRun.Seat`).
+  (`Gatehouse.HeavyRun.Seat`). A head the ceiling keeps back with a seat
+  free is aged after `heavy: [starve_after_s:]`, published as `aged.json`
+  so light work holds, and admitted over the ceiling at twice that
+  (`testing/FR-1408`).
   """
   @moduledoc tier: :internal
 
@@ -38,6 +41,10 @@ defmodule Gatehouse.HeavyRun.Queue do
   @lease_s 300
   @refused_s 60
   @state_exit 2
+  @starve_after_s 900
+  @aged_refresh_ms 15_000
+  @aged_fresh_s 60
+  @abandon_after_s 300
 
   @doc "This machine's queue directory, one per first seat port."
   @spec dir() :: Path.t()
@@ -66,8 +73,11 @@ defmodule Gatehouse.HeavyRun.Queue do
 
     with {:path, path} when is_binary(path) <- {:path, System.find_executable(executable)},
          {:ok, hang_ms} <- hang_ms(opts[:root]),
+         {:ok, starve} <- heavy_seconds(opts[:root], :starve_after_s, @starve_after_s),
+         {:ok, abandon} <- heavy_seconds(opts[:root], :abandon_after_s, @abandon_after_s),
          :ok <- toolchain(opts[:root] || opts[:cwd] || File.cwd!()) do
-      opts = Keyword.put(opts, :hang_ms, hang_ms)
+      opts =
+        Keyword.merge(opts, hang_ms: hang_ms, starve_after_s: starve, abandon_after_s: abandon)
 
       {result, stops} =
         Tickets.locked(queue, fn ->
@@ -125,6 +135,31 @@ defmodule Gatehouse.HeavyRun.Queue do
 
       other ->
         {:error, "heavy_run: [hang_minutes:] must be a number of minutes, got #{inspect(other)}"}
+    end
+  end
+
+  # `heavy: [starve_after_s:]` (`testing/FR-1408`) or `heavy: [abandon_after_s:]`
+  # (`testing/FR-1410`) of the root's `.gatehouse.exs`, `default` when unset,
+  # read here as `hang_ms/1` is; `nil` turns the rule off. Unvalidated, as
+  # `DockerDisk.settings/1` reads its keys.
+  defp heavy_seconds(root, key, default) do
+    file = root && Gatehouse.Config.path(root)
+    {config, _} = if file && File.regular?(file), do: Code.eval_file(file), else: {[], []}
+    heavy = if is_list(config[:heavy]), do: config[:heavy], else: []
+
+    case Keyword.fetch(heavy, key) do
+      :error ->
+        {:ok, default}
+
+      {:ok, nil} ->
+        {:ok, nil}
+
+      {:ok, seconds} when is_integer(seconds) and seconds > 0 ->
+        {:ok, seconds}
+
+      {:ok, other} ->
+        {:error,
+         "heavy: [#{key}:] must be a whole number of seconds or nil, got #{inspect(other)}"}
     end
   end
 
@@ -203,6 +238,8 @@ defmodule Gatehouse.HeavyRun.Queue do
       "timeout_ms" => opts[:timeout_ms],
       "kind" => Seat.kind(command),
       "hang_ms" => opts[:hang_ms],
+      "starve_after_s" => opts[:starve_after_s],
+      "abandon_after_s" => opts[:abandon_after_s],
       "enqueued" => now,
       "state" => "queued"
     }
@@ -272,8 +309,10 @@ defmodule Gatehouse.HeavyRun.Queue do
   defp cancel_locked(_queue, %{"id" => id, "state" => state}, _request),
     do: {:error, "run #{id} is #{state}; only a queued or running run can be cancelled"}
 
-  # A queued run ends at once, the note in its log.
+  # A queued run ends at once, the note in its log, and is no longer published as aged.
   defp end_queued(queue, ticket, request) do
+    withdraw(queue, ticket["id"])
+
     if note = request["note"],
       do: File.write!(Tickets.log_path(queue, ticket["id"]), note <> "\n", [:append])
 
@@ -336,13 +375,27 @@ defmodule Gatehouse.HeavyRun.Queue do
     queue = dir()
     deadline = opts[:deadline_ms] && now_ms() + opts[:deadline_ms]
 
-    if Tickets.read(queue, id),
-      do: {:ok, watch(queue, id, deadline, if(opts[:follow], do: 0))},
-      else: {:error, "no run with id #{id}"}
+    if Tickets.read(queue, id) do
+      # The waiter of `testing/FR-1410`: in the ticket while this waits.
+      pid = System.pid()
+      waiter = %{"pid" => pid, "started" => started(pid)}
+
+      try do
+        {:ok, watch(queue, id, deadline, if(opts[:follow], do: 0), waiter)}
+      after
+        Tickets.locked(queue, fn -> leave(queue, id, waiter) end)
+      end
+    else
+      {:error, "no run with id #{id}"}
+    end
   end
 
-  defp watch(queue, id, deadline, offset) do
-    ticket = Tickets.locked(queue, fn -> queue |> tend(false) |> Enum.find(&(&1["id"] == id)) end)
+  defp watch(queue, id, deadline, offset, waiter) do
+    ticket =
+      Tickets.locked(queue, fn ->
+        queue |> tend(false) |> Enum.find(&(&1["id"] == id)) |> join(queue, waiter)
+      end)
+
     offset = follow(queue, id, offset)
 
     cond do
@@ -357,9 +410,96 @@ defmodule Gatehouse.HeavyRun.Queue do
 
       true ->
         Process.sleep(@poll_ms)
-        watch(queue, id, deadline, offset)
+        watch(queue, id, deadline, offset, waiter)
     end
   end
+
+  # Under the queue lock: `waiter` in the waiters of a queued or running
+  # `ticket`, added again should a pass have taken it for gone.
+  defp join(%{"state" => state} = ticket, queue, waiter) when state in ["queued", "running"] do
+    waiters = ticket["waiters"] || []
+
+    if waiter in waiters do
+      ticket
+    else
+      ticket =
+        Map.merge(ticket, %{
+          "waiters" => waiters ++ [waiter],
+          "waited" => true,
+          "last_waiter_at" => System.os_time(:second)
+        })
+
+      :ok = Tickets.write(queue, ticket)
+      ticket
+    end
+  end
+
+  defp join(ticket, _queue, _waiter), do: ticket
+
+  defp leave(queue, id, waiter) do
+    case Tickets.read(queue, id) do
+      %{"waiters" => [_ | _] = waiters} = ticket ->
+        if waiter in waiters do
+          left = %{"waiters" => waiters -- [waiter], "last_waiter_at" => System.os_time(:second)}
+          :ok = Tickets.write(queue, Map.merge(ticket, left))
+        end
+
+      _ ->
+        :ok
+    end
+
+    :ok
+  end
+
+  # A process's start time, so a reused pid is not taken for the waiter it
+  # replaced (`testing/FR-1410/S5`): field 22 of `/proc/PID/stat`, else `ps`.
+  defp started(pid) do
+    case File.read("/proc/#{pid}/stat") do
+      {:ok, stat} ->
+        stat |> String.split(")") |> List.last() |> String.split() |> Enum.at(19)
+
+      {:error, _} ->
+        case System.cmd("ps", ["-o", "lstart=", "-p", to_string(pid)], stderr_to_stdout: true) do
+          {out, 0} -> String.trim(out)
+          _ -> nil
+        end
+    end
+  end
+
+  defp waiting?(%{"pid" => pid, "started" => started}) when is_binary(started),
+    do: started(pid) == started
+
+  defp waiting?(_waiter), do: false
+
+  # Under the queue lock (`testing/FR-1410`): a queued ticket waited on whose
+  # waiters are all gone for `abandon_after_s` is cancelled; gone waiters
+  # leave the ticket, and the time it has had none counts from then.
+  defp abandon(queue, %{"state" => "queued", "waited" => true} = ticket, now) do
+    waiters = ticket["waiters"] || []
+    live = Enum.filter(waiters, &waiting?/1)
+
+    ticket =
+      if live == waiters do
+        ticket
+      else
+        pruned = Map.merge(ticket, %{"waiters" => live, "last_waiter_at" => now})
+        :ok = Tickets.write(queue, pruned)
+        pruned
+      end
+
+    grace = Map.get(ticket, "abandon_after_s", @abandon_after_s)
+    since = ticket["last_waiter_at"] || div(ticket["enqueued"], 1_000_000)
+
+    if live == [] and is_integer(grace) and now - since >= grace do
+      request = Map.put(caller(), "note", "abandoned: no live waiter within #{grace} s")
+      :ok = end_queued(queue, ticket, request)
+      Tickets.read(queue, ticket["id"])
+    else
+      ticket
+    end
+  end
+
+  defp abandon(_queue, ticket, _now), do: ticket
 
   defp code(%{"state" => "lost"}), do: @lost_exit
   defp code(%{"state" => "superseded"}), do: @superseded_exit
@@ -471,13 +611,39 @@ defmodule Gatehouse.HeavyRun.Queue do
         after_id = if ticket["after"], do: "  after #{ticket["after"]}", else: ""
 
         line =
-          "  #{index}. #{ticket["id"]}  waiting #{since(now, ticket["enqueued"])}#{after_id}  #{Tickets.label(ticket)}"
+          "  #{index}. #{ticket["id"]}  waiting #{since(now, ticket["enqueued"])}#{after_id}  #{Tickets.label(ticket)}  #{waiters(ticket, now)}"
 
-        if ticket["waiting"], do: line <> "\n     waiting: #{ticket["waiting"]}", else: line
+        if ticket["waiting"],
+          do: line <> "\n     waiting: #{ticket["waiting"]}#{aging(ticket, now)}",
+          else: line
       end
 
     Enum.join(["holders:" | none(holders)] ++ ["queue:" | none(waiting)], "\n")
   end
+
+  # A queued ticket's waiters as `status` names them (`testing/FR-1410`).
+  defp waiters(%{"waiters" => [_ | _] = waiters}, _now),
+    do: "waiters: " <> Enum.map_join(waiters, ", ", & &1["pid"])
+
+  defp waiters(%{"waited" => true, "last_waiter_at" => at}, now) when is_integer(at),
+    do: "no waiter for #{since(now, at * 1_000_000)}"
+
+  defp waiters(_ticket, _now), do: "never waited on"
+
+  # The aged part of a waiting line (`testing/FR-1408/S5`), `now` in microseconds.
+  defp aging(%{"load_wait_since" => since} = ticket, now) when is_integer(since) do
+    kept = div(now - since, 1_000_000)
+
+    case starve_after(ticket) do
+      starve when is_integer(starve) and kept >= starve ->
+        "; aged #{kept} s, light work held, admitted at the latest in #{max(2 * starve - kept, 0)} s"
+
+      _ ->
+        ""
+    end
+  end
+
+  defp aging(_ticket, _now), do: ""
 
   defp where(%{"state" => "routed"} = ticket), do: "routed to #{ticket["seat"]}"
   defp where(%{"state" => "claimed"} = ticket), do: "claimed by #{ticket["claimed_by"]}"
@@ -570,29 +736,163 @@ defmodule Gatehouse.HeavyRun.Queue do
   end
 
   defp admit_local(queue, tickets, mine) do
-    over = Seat.over(Seat.load(), Process.get(:heavy_ceiling) || Seat.ceiling())
+    ceiling = Process.get(:heavy_ceiling) || Seat.ceiling()
+    loads = Seat.loads()
+    over = Seat.over(loads, ceiling)
 
     cond do
       next(tickets)["id"] != mine["id"] ->
+        unhead(queue, mine)
         :wait
 
       over != nil ->
-        mark(queue, mine, "waiting", over)
-        :wait
+        mine = mark(queue, mine, "waiting", over)
+
+        case kept_back(queue, mine) do
+          {:bound, kept} ->
+            take(
+              queue,
+              mine,
+              "admitted over the ceiling after #{kept} s: " <>
+                "load #{Seat.number(loads.five)}, ceiling #{Seat.number(ceiling)}"
+            )
+
+          :wait ->
+            :wait
+        end
 
       true ->
-        case HeavyRun.admit(Tickets.label(mine)) do
-          :busy ->
-            :wait
-
-          {:ok, token, release} ->
-            ticket =
-              mine |> Map.put("admitted", System.os_time(:microsecond)) |> Map.delete("waiting")
-
-            :ok = Tickets.write(queue, Map.put(ticket, "state", "running"))
-            {:ok, ticket, token, release}
-        end
+        take(queue, mine, nil)
     end
+  end
+
+  defp take(queue, mine, note) do
+    case HeavyRun.admit(Tickets.label(mine)) do
+      :busy ->
+        :wait
+
+      {:ok, token, release} ->
+        withdraw(queue, mine["id"])
+        if note, do: IO.puts("heavy run #{mine["id"]}: #{note}")
+
+        ticket =
+          mine
+          |> Map.put("admitted", System.os_time(:microsecond))
+          |> Map.drop(["waiting", "load_wait_since"])
+
+        :ok = Tickets.write(queue, Map.put(ticket, "state", "running"))
+        {:ok, ticket, token, release}
+    end
+  end
+
+  # The head the ceiling keeps back (`testing/FR-1408`): a wait on a busy seat
+  # does not count, so the time starts once `HeavyRun.admit/1` would find a
+  # seat. Aged at `starve_after_s`, which publishes the run; admitted at twice it.
+  defp kept_back(queue, mine) do
+    if HeavyRun.seat_free?() do
+      now = System.os_time(:microsecond)
+      mine = mark(queue, mine, "load_wait_since", mine["load_wait_since"] || now)
+      kept = div(now - mine["load_wait_since"], 1_000_000)
+
+      case starve_after(mine) do
+        nil ->
+          :wait
+
+        starve when kept >= 2 * starve ->
+          {:bound, kept}
+
+        starve when kept >= starve ->
+          publish(queue, mine)
+          :wait
+
+        _ ->
+          withdraw(queue, mine["id"])
+          :wait
+      end
+    else
+      withdraw(queue, mine["id"])
+      :wait
+    end
+  end
+
+  # A ticket that is no longer the head loses its time kept back.
+  defp unhead(queue, %{"load_wait_since" => since} = mine) when since != nil do
+    withdraw(queue, mine["id"])
+    :ok = Tickets.write(queue, Map.delete(mine, "load_wait_since"))
+  end
+
+  defp unhead(_queue, _mine), do: :ok
+
+  # A ticket written before `starve_after_s` existed ages at the default.
+  defp starve_after(ticket), do: Map.get(ticket, "starve_after_s", @starve_after_s)
+
+  # The aged run's publication (`testing/FR-1408`), refreshed at most every
+  # 15 s, for readers that load no project: `Queue.aged/1`, the gate slot pool
+  # and `lagrange-lane-gate`. Times are Unix seconds.
+  defp publish(queue, ticket) do
+    now = System.monotonic_time(:millisecond)
+
+    case Process.get(:heavy_aged_at) do
+      at when is_integer(at) and now - at < @aged_refresh_ms ->
+        :ok
+
+      _ ->
+        path = aged_path(queue)
+        temporary = "#{path}.#{System.pid()}"
+
+        aged = %{
+          "id" => ticket["id"],
+          "load_wait_since" => div(ticket["load_wait_since"], 1_000_000),
+          "refreshed" => System.os_time(:second)
+        }
+
+        File.write!(temporary, JSON.encode!(aged))
+        File.rename!(temporary, path)
+        Process.put(:heavy_aged_at, now)
+        :ok
+    end
+  end
+
+  # Removes the publication when it names run `id`.
+  defp withdraw(queue, id) do
+    Process.delete(:heavy_aged_at)
+
+    case read_aged(aged_path(queue)) do
+      %{"id" => ^id} -> File.rm(aged_path(queue))
+      _ -> :ok
+    end
+
+    :ok
+  end
+
+  defp aged_path(queue), do: Path.join(queue, "aged.json")
+
+  defp read_aged(path) do
+    with {:ok, text} <- File.read(path),
+         {:ok, %{"id" => id, "load_wait_since" => since, "refreshed" => at} = aged}
+         when is_binary(id) and is_integer(since) and is_integer(at) <- JSON.decode(text) do
+      aged
+    else
+      _ -> nil
+    end
+  end
+
+  @doc """
+  The aged heavy run of a queue of this account (`testing/FR-1408`), from
+  each `queue-*/aged.json` under `state_dir`: the longest waiting one
+  refreshed within #{@aged_fresh_s} s, with `waited` its seconds kept back,
+  else nil.
+  """
+  @spec aged(Path.t()) :: map() | nil
+  def aged(state_dir \\ Records.state_dir()) do
+    now = System.os_time(:second)
+
+    Path.join(state_dir, "gatehouse/queue-*/aged.json")
+    |> Path.wildcard()
+    |> Enum.map(&read_aged/1)
+    |> Enum.filter(&(&1 && now - &1["refreshed"] <= @aged_fresh_s))
+    |> Enum.min_by(& &1["load_wait_since"], fn -> nil end)
+    |> then(&(&1 && Map.put(&1, "waited", now - &1["load_wait_since"])))
   end
 
   # Under the queue lock: `ticket` with `key` set to `value`, written when it changes.
@@ -789,11 +1089,12 @@ defmodule Gatehouse.HeavyRun.Queue do
             lapsed(queue, ticket)
 
           true ->
-            ticket
+            abandon(queue, ticket, now)
         end
       end
 
     stalled = if boot?, do: queued(tickets), else: List.wrap(next(tickets))
+    drop_aged(queue, tickets)
 
     for ticket <- stalled,
         boot? or not starting?(ticket, now),
@@ -801,6 +1102,18 @@ defmodule Gatehouse.HeavyRun.Queue do
         do: Runner.launch(queue, ticket)
 
     Tickets.all(queue)
+  end
+
+  # A publication whose run is no longer queued with a live runner goes
+  # (`testing/FR-1408`): a run admitted, cancelled or left by its runner.
+  defp drop_aged(queue, tickets) do
+    with %{"id" => id} <- read_aged(aged_path(queue)),
+         ticket = Enum.find(tickets, &(&1["id"] == id)),
+         false <- match?(%{"state" => "queued"}, ticket) and Tickets.alive?(ticket) do
+      File.rm(aged_path(queue))
+    end
+
+    :ok
   end
 
   defp kept?(queue, %{"state" => state, "ended" => ended} = ticket, now)

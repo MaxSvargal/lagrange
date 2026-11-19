@@ -83,6 +83,12 @@
 - Holding the machine's turn, a run reads the Docker VM's free disk
   (`Gatehouse.HeavyRun.DockerDisk.free_bytes/0`) and refuses below
   `heavy_run: [docker_free_floor:]`, 3 GB by default; `0` turns it off.
+- The seat's ceiling is compared with the five-minute load. A queued run the
+  load keeps back with a seat free is aged after `heavy: [starve_after_s:]`,
+  900 by default, and admitted over the ceiling at twice that
+  (`testing/FR-1408`); a queued ticket whose waiters all ended is cancelled
+  after `heavy: [abandon_after_s:]`, 300 by default (`testing/FR-1410`).
+  Both are read when the run is enqueued; `nil` turns either off.
 - The queue stops a run that printed nothing and used no CPU for
   `heavy_run: [hang_minutes:]`, 30 by default, read when it is enqueued; it
   ends 124 and leaves a `heavy_end` event (`testing/FR-1356`). `0` turns the

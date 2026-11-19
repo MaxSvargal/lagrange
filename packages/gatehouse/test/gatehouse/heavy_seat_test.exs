@@ -170,7 +170,7 @@ defmodule Gatehouse.HeavySeatTest do
     test "gate_slot.exs reads the same load as the seat", %{tmp_dir: dir} do
       source = Path.expand("../../priv/mix/gate_slot.exs", __DIR__)
       file = Path.join(dir, "loadavg")
-      File.write!(file, "7.25 1 1\n")
+      File.write!(file, "1 7.25 1\n")
 
       {out, 0} =
         System.cmd(

@@ -58,8 +58,8 @@ rules meet here, and none of them bounds the heavy run's wait:
 
 - **A heavy run starved by the load is admitted within a bound**
   (`testing/FR-1408`). The head of a queue that waits only on the ceiling
-  for `heavy: [starve_after_s:]` (900 s when unset, set from task 1.1's
-  reading) is aged. While a run is aged, the machine's light admissions
+  for `heavy: [starve_after_s:]` (900 s when unset; task 1.1's reading
+  found no load-kept wait to set it from) is aged. While a run is aged, the machine's light admissions
   hold: the gate slot pool hands out no new slot while one is held, a coding
   loop treats it as a running proof (`coding-loop/FR-605`), and the
   lane-gate entry refuses a new precommit claim while a seat is held

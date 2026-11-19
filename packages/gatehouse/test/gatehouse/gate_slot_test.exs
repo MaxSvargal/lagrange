@@ -3,7 +3,8 @@ defmodule Gatehouse.GateSlotTest do
 
   # protects: testing/FR-1181, gate runs on one machine take a slot from one pool; testing/FR-1208, a light command has slots of its own;
   # testing/FR-1317, a gate run waiting for a gate slot before compiling is served in arrival order;
-  # testing/FR-1348, a gate slot is not taken over the load ceiling while another slot is held
+  # testing/FR-1348, a gate slot is not taken over the load ceiling while another slot is held;
+  # testing/FR-1408, light slots hold while a heavy run is aged; testing/FR-1409, the pool reads the five-minute load
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag timeout: 120_000
@@ -583,6 +584,81 @@ defmodule Gatehouse.GateSlotTest do
       assert exited(first) == 0
       assert_in(waiter)
       release(waiter)
+    end
+  end
+
+  describe "testing/FR-1409/S4" do
+    @tag subject: "testing/FR-1409/S4"
+    test "testing/FR-1409/S4 the pool reads the five-minute figure", context do
+      # 16 CPUs at 1.5 per CPU: a ceiling of 24, under the one-minute 26.1.
+      env = [{"GATEHOUSE_GATE_SLOTS", "3"}, {"GATEHOUSE_SEAT_CPUS", "16"}]
+      context = %{context | env: context.env ++ env}
+      first = holder(context, "first")
+      assert_in(first)
+
+      File.write!(Path.join(context.dir, "loadavg"), "26.10 22.40 21.00 3/900 1234\n")
+      second = holder(context, "mix precommit")
+      assert_in(second)
+
+      release(second)
+      release(first)
+      assert exited(second) == 0
+      assert exited(first) == 0
+    end
+  end
+
+  # An aged heavy run of a queue of this account, published `ago` seconds back.
+  defp aged(context, id, waited, ago \\ 0) do
+    now = System.os_time(:second)
+    dir = Path.join(context.dir, "gatehouse/queue-#{Gatehouse.Ports.heavy_port()}")
+    File.mkdir_p!(dir)
+
+    File.write!(
+      Path.join(dir, "aged.json"),
+      JSON.encode!(%{"id" => id, "load_wait_since" => now - waited, "refreshed" => now - ago})
+    )
+  end
+
+  describe "testing/FR-1408/S3" do
+    @tag subject: "testing/FR-1408/S3"
+    test "testing/FR-1408/S3 an aged run holds new slots while one is held", context do
+      env = [{"GATEHOUSE_GATE_SLOTS", "3"}, {"GATEHOUSE_SEAT_CPUS", "16"}]
+      context = %{context | env: context.env ++ env}
+      File.write!(Path.join(context.dir, "loadavg"), "22 22 22\n")
+      aged(context, "r7", 1000)
+
+      first = holder(context, "first")
+      assert_in(first)
+
+      waiter = holder(context, "mix precommit")
+      line = heard(waiter, "waits")
+
+      # The wait counts on while the waiter boots.
+      assert line =~
+               ~r/^gate slot: mix precommit waits: heavy run r7 has waited 10\d\d s on the load, and a slot of the pool is held$/
+
+      refute_in(waiter, 2_000)
+
+      release(first)
+      assert exited(first) == 0
+      assert_in(waiter)
+      release(waiter)
+      assert exited(waiter) == 0
+    end
+
+    test "a publication refreshed over 60 s ago holds nothing", context do
+      context = %{context | env: context.env ++ [{"GATEHOUSE_GATE_SLOTS", "3"}]}
+      aged(context, "r7", 1000, 90)
+
+      first = holder(context, "first")
+      assert_in(first)
+      second = holder(context, "mix precommit")
+      assert_in(second)
+
+      release(second)
+      release(first)
+      assert exited(second) == 0
+      assert exited(first) == 0
     end
   end
 end
