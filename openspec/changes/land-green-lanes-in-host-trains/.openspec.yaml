@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-19
-status: draft
+status: approved
 level: process
 depends_on: [land-every-lane-through-one-queue, prove-landings-in-measured-batches, keep-coding-while-the-train-proves, stabilize-the-loop-and-main-gate]
 blast_radius: coupled
