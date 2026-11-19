@@ -202,13 +202,15 @@ defmodule Lagrange.Loop.StagingTest do
       assert {:waiting, _} = staging_tick(root, @deployed, now: later(10)).staging
       assert ran() == []
 
+      now = later(10)
+
       assert {:deployed, %{commit: ^h}} =
-               Staging.call(root, "orchestrator", now: later(10), cmd: host(@deployed))
+               Staging.call(root, "orchestrator", now: now, cmd: host(@deployed))
 
       assert [{["--host", "staging", "--json"], _dir}] = deploys(ran())
       assert_received {:worktree, ^h, []}
       assert ref(root) == h
-      message = tag(root, "staging-#{today()}-1")
+      message = tag(root, "staging-#{Calendar.strftime(now, "%Y-%m-%d")}-1")
       assert message =~ "called by: orchestrator"
       assert message =~ "digest: #{@digest}"
       assert loop!(root, ["log", "--staging"]) =~ ~r/staging_deployed .*by=orchestrator/
