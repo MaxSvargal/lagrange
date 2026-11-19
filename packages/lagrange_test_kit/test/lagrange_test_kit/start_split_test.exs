@@ -10,7 +10,7 @@ defmodule LagrangeTestKit.StartSplitTest do
   use ExUnit.Case, async: true
   # guards: the order of the steps `LagrangeTestKit.start/1` runs
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @code ~S"""
   {:ok, _} = Application.ensure_all_started(:mix)

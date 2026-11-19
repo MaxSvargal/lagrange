@@ -186,7 +186,8 @@ defmodule Gatehouse.OpenSpec.Metrics.Report do
   defp table_lines(repos) do
     Enum.flat_map(repos, fn %{name: name, figures: f} ->
       ["#{name}:"] ++
-        lanes(f) ++ waits(f) ++ reliability(f) ++ review(f) ++ cost(f) ++ defects(f)
+        lanes(f) ++
+        waits(f) ++ reliability(f) ++ review(f) ++ cost(f) ++ defects(f) ++ delivery(f)
     end)
   end
 
@@ -244,6 +245,21 @@ defmodule Gatehouse.OpenSpec.Metrics.Report do
       for x <- d.ambiguous,
           do:
             "  escaped #{x.kind} ambiguous among #{Enum.map_join(x.candidates, " ", &short_sha(&1.sha))}"
+  end
+
+  defp delivery(%{reds: r, lane_setup: s, rewrites: rewrites, models: models}) do
+    causes = Enum.map_join(Enum.sort(r.causes), ", ", fn {cause, n} -> "#{cause} #{n}" end)
+
+    [
+      "  reds #{r.total}: #{if causes == "", do: "-", else: causes}; " <>
+        "false reds #{r.false_reds} of #{r.total}",
+      "  lane setup #{s.count}, median #{secs(s.median_s)} s, p90 #{secs(s.p90_s)} s"
+    ] ++
+      for({change, n} <- Enum.sort(rewrites), do: "  rewritten tasks #{change}: #{n}") ++
+      for {model, m} <- Enum.sort(models) do
+        per_task = if m.per_task, do: round(m.per_task), else: "-"
+        "  tokens #{model}: #{m.tokens}, #{Cost.text(m)} USD, #{per_task} per landed task"
+      end
   end
 
   defp data_line(%{data: d, unparsed: unparsed}) do

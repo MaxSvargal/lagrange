@@ -164,6 +164,8 @@ fun Gatehouse.Handback.main/2
 fun Gatehouse.Handback.main/3
 fun Gatehouse.Handback.run/1
 fun Gatehouse.Handback.run/2
+fun Gatehouse.Kit.catalogue/1
+fun Gatehouse.Kit.parts/1
 fun Gatehouse.LaneReport.describe/1
 fun Gatehouse.LaneReport.kinds/0
 fun Gatehouse.LaneReport.note/3
@@ -462,6 +464,7 @@ module Gatehouse.Graph.Migrations
 module Gatehouse.Graph.References
 module Gatehouse.Graph.Source
 module Gatehouse.Handback
+module Gatehouse.Kit
 module Gatehouse.LaneReport
 module Gatehouse.Lessons
 module Gatehouse.MergeDrivers
@@ -479,6 +482,7 @@ module Gatehouse.SkillBudget
 module Gatehouse.SourceCache
 module Gatehouse.SourceRules
 module Gatehouse.SourceRules.AshWay
+module Gatehouse.SourceRules.BespokeDate
 module Gatehouse.SourceRules.OutsideCalls
 module Gatehouse.SourceRules.OwnerLookup
 module Gatehouse.SourceRules.Shell

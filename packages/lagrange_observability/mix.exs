@@ -62,6 +62,7 @@ defmodule LagrangeObservability.MixProject do
       {:ash_postgres, "~> 2.0"},
       {:ash_oban, "~> 0.10"},
       {:oban, "~> 2.19"},
+      {:plug, "~> 1.16"},
       {:swoosh, "~> 1.16"},
       {:telemetry, "~> 1.0"},
       {:telemetry_metrics, "~> 1.0"},

@@ -36,13 +36,16 @@ defmodule Lagrange.Hosting.Beam.Placements do
   """
   @moduledoc tier: :public
 
+  require Ash.Expr
   require Ash.Query
   require Logger
 
+  alias Lagrange.Hosting.Beam.Eviction
   alias Lagrange.Hosting.Beam.Gateway
   alias Lagrange.Hosting.Beam.Placement
   alias Lagrange.Hosting.Beam.Remote
   alias Lagrange.Hosting.Beam.Reservation
+  alias Lagrange.Hosting.Beam.SandboxSample
   alias Lagrange.Hosting.Beam.Slice
   alias Lagrange.Hosting.OperationRecord
   alias Lagrange.Hosting.SandboxRecord
@@ -64,6 +67,7 @@ defmodule Lagrange.Hosting.Beam.Placements do
   @launch_limit 2
   @launch_window_ms 10_000
   @lease_ttl_ms 90_000
+  @start_withdraw_after_ms :timer.minutes(15)
   @mib 1024 * 1024
 
   @doc "The operation-record detail of a start that waited for capacity."
@@ -91,9 +95,10 @@ defmodule Lagrange.Hosting.Beam.Placements do
   end
 
   @doc """
-  Places `sandbox` on the local gateway, reserving its reservation (its cap
-  when it has no environment) or the gateway's whole total when that is
-  larger, and waits while the gateway has no room,
+  Places `sandbox` on the local gateway, reserving its reservation (with no
+  environment, its template's readings, or its cap with none; `sandbox/FR-322`)
+  or the gateway's whole total when that is larger, and waits while the gateway
+  has no room,
   up to `opts[:wait_ms]` or else `:admission_wait_ms`. Answers the holder of
   the reservation, which `discharge/1` or the caller's exit releases, or `nil`
   when nothing is placed.
@@ -105,16 +110,13 @@ defmodule Lagrange.Hosting.Beam.Placements do
       %Gateway{memory_total_mb: total} = gateway ->
         memory_mb = min(reservation_mb(sandbox), total)
 
-        wait_ms =
-          Keyword.get_lazy(opts, :wait_ms, fn ->
-            Keyword.get(config(), :admission_wait_ms, @admission_wait_ms)
-          end)
+        wait_ms = Keyword.get_lazy(opts, :wait_ms, &admission_wait_ms/0)
 
         deadline = System.monotonic_time(:millisecond) + wait_ms
 
         case reserve_after_sweep(sandbox.id, memory_mb, deadline) do
           {:ok, _gateway} ->
-            hold(self(), sandbox.id)
+            hold(self(), sandbox.id, reading_key(sandbox))
 
           {:error, :no_capacity} = refused ->
             log_refusal(gateway, sandbox.id, memory_mb)
@@ -231,6 +233,54 @@ defmodule Lagrange.Hosting.Beam.Placements do
           release_dead(placement, records, why, still_expired(placement, records, expired_before))
       end
     end)
+  end
+
+  @doc """
+  Withdraws each start that has waited in `:starting` longer than
+  `:start_withdraw_after_ms` (15 minutes unless set) when no request reached
+  its record in that time or no wait is queued for it, cancelling its wait, and
+  answers how many (`sandbox/FR-323`). A waiting start holds no placement.
+  """
+  @spec withdraw_stale_starts() :: non_neg_integer()
+  def withdraw_stale_starts do
+    bound_ms = Keyword.get(config(), :start_withdraw_after_ms, @start_withdraw_after_ms)
+    cutoff = DateTime.add(DateTime.utc_now(), -bound_ms, :millisecond)
+    waiting = MapSet.new(AwaitCapacity.waiting_ids())
+
+    SandboxRecord
+    |> Ash.Query.filter(state == :starting and state_changed_at < ^cutoff)
+    |> Ash.read!(authorize?: false)
+    |> Enum.reject(&(asked_since?(&1, cutoff) and MapSet.member?(waiting, to_string(&1.id))))
+    |> Enum.count(&withdraw_start/1)
+  end
+
+  defp asked_since?(%{last_request_at: nil}, _cutoff), do: false
+  defp asked_since?(%{last_request_at: at}, cutoff), do: DateTime.after?(at, cutoff)
+
+  defp withdraw_start(record) do
+    result =
+      Ash.transact([SandboxRecord], fn ->
+        with {:ok, withdrawn} <-
+               record
+               |> Ash.Changeset.for_update(:withdraw_start, %{}, authorize?: false)
+               |> Ash.Changeset.filter(Ash.Expr.expr(state == :starting))
+               |> Ash.update() do
+          :ok = AwaitCapacity.cancel(record.id)
+          {:ok, withdrawn}
+        end
+      end)
+
+    case result do
+      {:ok, _withdrawn} ->
+        Logger.info(
+          "hosting: withdrew #{record.id}'s start, waiting since #{record.state_changed_at}"
+        )
+
+        true
+
+      {:error, _moved_on} ->
+        false
+    end
   end
 
   defp release_dead(placement, records, why, unless_renewed) do
@@ -357,6 +407,25 @@ defmodule Lagrange.Hosting.Beam.Placements do
     end
   end
 
+  @doc "How long a start or a build waits for room before it gives up."
+  @spec admission_wait_ms() :: non_neg_integer()
+  def admission_wait_ms, do: Keyword.get(config(), :admission_wait_ms, @admission_wait_ms)
+
+  @doc """
+  Stops idle sandboxes until `record`'s start has memory (`sandbox/FR-325`).
+  Answers whether it stopped any.
+  """
+  @spec make_room(SandboxRecord.t()) :: boolean()
+  def make_room(%SandboxRecord{id: id, memory_limit_mb: limit, mechanism: mechanism}) do
+    scope =
+      if is_atom(mechanism) and mechanism != nil and
+           Lagrange.Hosting.Registry.resolve(mechanism) in @outliving,
+         do: :local,
+         else: :any
+
+    Eviction.make_room(reservation_mb(id, limit), scope, id) != []
+  end
+
   @doc """
   Wakes the capacity waits once `sandbox_id`'s launch has answered: at once
   when its placement is older than the launch window, else at the window's
@@ -437,25 +506,63 @@ defmodule Lagrange.Hosting.Beam.Placements do
     # The gateway client launches through this host's gateway, never a remote one.
     scope = if mechanism in @outliving, do: :local, else: :any
 
-    case reserve(sandbox.id, reservation_mb(sandbox), scope, gate) do
+    case reserve_or_evict(sandbox.id, reservation_mb(sandbox), scope, gate) do
       {:ok, gateway} -> {:ok, launch_via(sandbox, gateway)}
       {:error, reason} -> {:error, reason}
     end
   end
 
-  defp reservation_mb(%ExSandbox.Sandbox{id: id, memory_limit_mb: limit}),
-    do: reservation_mb(id, limit)
+  # Refused for memory: stop idle sandboxes and try once more (`sandbox/FR-325`).
+  defp reserve_or_evict(sandbox_id, memory_mb, scope, gate) do
+    with {:error, :no_capacity} = refused <- reserve(sandbox_id, memory_mb, scope, gate) do
+      case Eviction.make_room(memory_mb, scope, sandbox_id) do
+        [] -> refused
+        _evicted -> reserve(sandbox_id, memory_mb, scope, gate)
+      end
+    end
+  end
+
+  defp reservation_mb(%ExSandbox.Sandbox{id: id, memory_limit_mb: limit, template_ref: ref}) do
+    case environment_id(id) do
+      nil -> measured_mb(template_key(ref), memory_mb(limit))
+      environment_id -> reservation_mb(environment_id, limit, :environment)
+    end
+  end
 
   defp reservation_mb(id, limit) do
-    cap = memory_mb(limit)
-
     case environment_id(id) do
-      nil ->
-        cap
-
-      environment_id ->
-        Reservation.amount_mb(Reservation.p95_bytes(environment_id), cap, reservation_config())
+      nil -> memory_mb(limit)
+      environment_id -> reservation_mb(environment_id, limit, :environment)
     end
+  end
+
+  defp reservation_mb(environment_id, limit, :environment),
+    do:
+      Reservation.amount_mb(
+        Reservation.p95_bytes(environment_id),
+        memory_mb(limit),
+        reservation_config()
+      )
+
+  defp measured_mb(nil, cap), do: cap
+
+  defp measured_mb(key, cap) do
+    case Reservation.p95_bytes(key) do
+      nil -> cap
+      p95 -> Reservation.amount_mb(p95, cap, reservation_config())
+    end
+  end
+
+  @doc """
+  The key a sandbox with no environment keeps its readings against: one per
+  template, so every browser run on an image shares them (`sandbox/FR-322`).
+  """
+  @spec template_key(String.t() | nil) :: Ecto.UUID.t() | nil
+  def template_key(nil), do: nil
+
+  def template_key(ref) do
+    <<raw::binary-size(16), _rest::binary>> = :crypto.hash(:sha256, "template:" <> ref)
+    Ecto.UUID.load!(raw)
   end
 
   defp environment_id(sandbox_id) do
@@ -659,23 +766,42 @@ defmodule Lagrange.Hosting.Beam.Placements do
 
   # Released here, in its own process, so a caller killed mid-run (an Oban
   # timeout) does not keep its reservation until the next boot.
-  defp hold(owner, sandbox_id) do
+  defp hold(owner, sandbox_id, key) do
     Task.Supervisor.start_child(Lagrange.TaskSupervisor, fn ->
       ref = Process.monitor(owner)
-      await_release(ref, sandbox_id, renew_every_ms())
+      await_release(ref, sandbox_id, key, renew_every_ms())
       release_active(sandbox_id, 0)
     end)
   end
 
-  defp await_release(ref, sandbox_id, renew_ms) do
+  defp await_release(ref, sandbox_id, key, renew_ms) do
     receive do
       :discharge -> :ok
       {:DOWN, ^ref, :process, _pid, _reason} -> :ok
     after
       renew_ms ->
         renew(sandbox_id)
-        await_release(ref, sandbox_id, renew_ms)
+        sample(sandbox_id, key)
+        await_release(ref, sandbox_id, key, renew_ms)
     end
+  end
+
+  defp reading_key(%ExSandbox.Sandbox{id: id, template_ref: ref}),
+    do: if(environment_id(id), do: nil, else: template_key(ref))
+
+  defp sample(_sandbox_id, nil), do: :ok
+
+  defp sample(sandbox_id, key) do
+    with %Gateway{} = gateway <- local_gateway(),
+         {:ok, peak_bytes} <- Slice.read_peak(gateway, sandbox_id) do
+      SandboxSample
+      |> Ash.Changeset.for_create(:record, %{environment_id: key, peak_bytes: peak_bytes},
+        authorize?: false
+      )
+      |> Ash.create()
+    end
+
+    :ok
   end
 
   defp renew(sandbox_id) do

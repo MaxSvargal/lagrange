@@ -49,6 +49,17 @@ defmodule Lagrange.Hosting.Workers.AwaitCapacity do
   def waiting_ids,
     do: Lagrange.Resource.repo().all(from(job in waits(), select: job.args["sandbox_id"]))
 
+  @doc "Cancels the wait queued for `sandbox_id`, if any (`sandbox/FR-323`)."
+  @spec cancel(String.t()) :: :ok
+  def cancel(sandbox_id) do
+    sandbox_id = to_string(sandbox_id)
+
+    {:ok, _count} =
+      Oban.cancel_all_jobs(from(job in waits(), where: job.args["sandbox_id"] == ^sandbox_id))
+
+    :ok
+  end
+
   @doc "Moves every snoozed wait forward to now, after room appeared."
   @spec wake() :: :ok
   def wake do
@@ -92,7 +103,7 @@ defmodule Lagrange.Hosting.Workers.AwaitCapacity do
   end
 
   defp attempt(record) do
-    if Placements.room_for?(record) do
+    if Placements.room_for?(record) or Placements.make_room(record) do
       started(record, Lifecycle.start_sandbox(record))
     else
       {:snooze, Placements.recheck_in(@recheck_seconds)}

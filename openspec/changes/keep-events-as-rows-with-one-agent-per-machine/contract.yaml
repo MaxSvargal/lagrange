@@ -1,0 +1,118 @@
+# contract.yaml - the machine-checkable resource delta for this change.
+# Read-only to the implementing agent; a change goes through an SCR.
+
+version: 1
+
+requires: []
+
+resources:
+  - module: Lagrange.Observability.Event
+    domain: Lagrange.Observability
+    operation: added
+    multitenancy:
+      strategy: none
+      reason: >
+        A source's event, written under its token and read by operators
+        only, like Lagrange.Observability.Batch.
+    attributes:
+      - name: event_id
+        operation: added
+        type: :string
+        allow_nil?: false
+      - name: kind
+        operation: added
+        type: :string
+        allow_nil?: false
+      - name: at
+        operation: added
+        type: :utc_datetime_usec
+        allow_nil?: false
+      - name: estimated
+        operation: added
+        type: :boolean
+        allow_nil?: false
+        default: "false"
+      - name: data
+        operation: added
+        type: :map
+        allow_nil?: false
+    identities:
+      - name: once_per_event
+        keys: [source_id, event_id]
+    actions:
+      - name: prune
+        operation: added
+        type: destroy
+    policies:
+      minimum: 1
+
+scenarios:
+  - id: observability/FR-025/S1
+    test: test/lagrange/observability/event_rows_test.exs
+    app: lagrange_observability
+  - id: observability/FR-025/S2
+    test: test/lagrange/observability/event_rows_test.exs
+    app: lagrange_observability
+  - id: observability/FR-025/S3
+    test: test/lagrange/observability/event_rows_test.exs
+    app: lagrange_observability
+  - id: observability/FR-025/S4
+    test: test/lagrange/observability/event_rows_test.exs
+    app: lagrange_observability
+  - id: observability/FR-026/S1
+    test: test/lagrange/observability/records_test.exs
+    app: lagrange_observability
+  - id: observability/FR-026/S2
+    test: test/lagrange/observability/records_test.exs
+    app: lagrange_observability
+  - id: observability/FR-027/S1
+    test: test/lagrange/observability/agent_summary_test.exs
+    app: lagrange_observability
+  - id: observability/FR-027/S2
+    test: test/lagrange/observability/agent_summary_test.exs
+    app: lagrange_observability
+  - id: observability/FR-027/S3
+    test: test/lagrange/observability/agent_summary_test.exs
+    app: lagrange_observability
+  - id: observability/FR-028/S1
+    test: test/lagrange/observability/agent_backfill_test.exs
+    app: lagrange_observability
+  - id: observability/FR-028/S2
+    test: test/lagrange/observability/agent_backfill_test.exs
+    app: lagrange_observability
+  - id: observability/FR-028/S3
+    test: test/lagrange/observability/agent_backfill_test.exs
+    app: lagrange_observability
+  - id: observability/FR-029/S1
+    test: test/lagrange/observability/agent_files_test.exs
+    app: lagrange_observability
+  - id: observability/FR-029/S2
+    test: test/lagrange/observability/merge_source_test.exs
+    app: lagrange_observability
+  - id: observability/FR-030/S1
+    test: test/lagrange/observability/ingest_gzip_test.exs
+    app: lagrange_observability
+  - id: observability/FR-030/S2
+    test: test/lagrange/observability/ingest_gzip_test.exs
+    app: lagrange_observability
+  - id: observability/FR-030/S3
+    test: test/lagrange/observability/agent_test.exs
+    app: lagrange_observability
+  - id: observability/FR-031/S1
+    test: test/lagrange/observability/ingest_log_test.exs
+    app: lagrange_observability
+  - id: observability/FR-032/S1
+    test: test/lagrange/observability/agent_memory_alarm_test.exs
+    app: lagrange_observability
+  - id: monitoring-console/FR-012/S1
+    test: test/lagrange_console_web/gates_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-012/S2
+    test: test/lagrange_console_web/delivery_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-012/S3
+    test: test/lagrange_console_web/gates_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-013/S1
+    test: test/lagrange_console_web/machines_test.exs
+    app: lagrange_console

@@ -118,6 +118,12 @@
   others) among your rule modules and configure them under `source_rules:`;
   a file a rule permits goes in a row of the `seams:` file, with its reason,
   not in a local copy of the rule.
+- A web product lists `Gatehouse.SourceRules.BespokeDate` to keep
+  `Calendar.strftime(` out of its `*_web` apps' `lib/`
+  (`source_rules: [bespoke_date: [sources:]]` overrides the globs).
+- `kit: [paths:]` names the kit modules' globs: `mix gatehouse.kit` prints
+  each module's components and purpose, and `{:kit, Gatehouse.Kit}` in
+  `gates:` fails a kit module whose `@moduledoc` states none.
 - `:source_rules` runs the rule modules `source_rules: [modules:]` names and
   skips the paths matching its `exclude:` regexes; with no `modules:` it runs
   no rule, and a rule module is adopted by listing it.

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The package ships the `ui-method` skill (`platform/FR-276`): the order of work, rank to treatment, space, colour, shape, actions, states, access and the kit-first ladder, in roles. A product syncs it with `package_skills: [:lagrange_web_kit]` under `usage_rules: [skills:]` and `mix usage_rules.sync --yes`.
 - The kit keeps only shared utilities (`web-shell/FR-444`). Its studio components, panes, viewers, `Shell.UI` set beyond the field primitives, the pane registry, `Shell.Wording`, `Shell.Vocabulary`, `Shell.Plan`, `Shell.CapabilityTier`, `Shell.Layout` and the `studio` and `vocabulary` Gettext domains are gone; the product draws and words its own screens. `LagrangeWeb.html_helpers/0` no longer imports `Shell.UI` or the shell's `CoreComponents`. The `web_kit_draws_nothing` source rule keeps new markup and Gettext lookups out of the kit.
 - `LagrangeWeb.Shell.Router`, `LagrangeWeb.Shell.Hooks` and `LagrangeWeb.Shell.Live.RunFeed` are `LagrangeWeb.Router`, `LagrangeWeb.Hooks` and `LagrangeWeb.RunFeed` (`web-shell/FR-445`). `mix lagrange_kernel.upgrade` rewrites a product's references.
 ### Breaking

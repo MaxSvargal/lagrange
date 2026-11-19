@@ -24,7 +24,7 @@ defmodule LagrangeApp.Probe do
               Plug.Conn
             ]}
 
-  alias LagrangeApp.Probe.Form
+  alias LagrangeApp.Probe.{Form, Rule}
 
   @leaves ["/sign-out"]
 
@@ -156,7 +156,13 @@ defmodule LagrangeApp.Probe do
     {Enum.flat_map(driven, &elem(&1, 0)), findings}
   end
 
-  defp ruled(finding), do: Map.put(finding, "expected", LagrangeApp.Probe.Rule.expected(finding))
+  defp ruled(finding) do
+    Map.merge(finding, %{
+      "rule" => Rule.rule(finding),
+      "expected" => Rule.expected(finding),
+      "fix" => Rule.fix(finding)
+    })
+  end
 
   defp tried(fields) do
     for {key, value} <- fields, value not in [nil, "", %{}], into: %{}, do: {key, value}
@@ -739,12 +745,18 @@ defmodule LagrangeApp.Probe do
   defp unsent(%{"kind" => "create"} = op, form, resource) do
     sent = MapSet.new(form.controls, & &1.field)
 
+    strays =
+      for %{field: field, name: name} <- form.controls,
+          field not in op["inputs"] and field not in ~w(_csrf_token _page),
+          do: name
+
     for input <- required(resource, op["inputs"]), not MapSet.member?(sent, input) do
       %{
         "check" => "form",
         "operation" => op["slug"],
         "page" => form.page,
         "field" => input,
+        "strays" => strays,
         "tried" => %{"element" => form.element, "event" => "visit"},
         "said" =>
           "the #{op["slug"]} form on #{form.page} has no input for #{input}, which a #{op["slug"]} requires"

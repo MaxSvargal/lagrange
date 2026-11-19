@@ -1,0 +1,44 @@
+# contract.yaml - the machine-checkable resource delta for this change.
+# Read-only to the implementing agent; a change goes through an SCR.
+# No resource changes; event fields and metric tables.
+
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1386/S1
+    test: test/gatehouse/step_rows_test.exs
+    app: gatehouse
+  - id: testing/FR-1386/S2
+    test: test/gatehouse/step_rows_test.exs
+    app: gatehouse
+  - id: testing/FR-1387/S1
+    test: test/gatehouse/run_env_test.exs
+    app: gatehouse
+  - id: verification/FR-1351/S1
+    test: test/gatehouse/open_spec/metrics_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1351/S2
+    test: test/gatehouse/open_spec/metrics_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1352/S1
+    test: test/mix/tasks/gatehouse_lane_new_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1353/S1
+    test: test/gatehouse/open_spec/metrics_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1354/S1
+    test: test/gatehouse/open_spec/metrics_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1354/S2
+    test: test/gatehouse/open_spec/metrics_test.exs
+    app: gatehouse_openspec
+  - id: monitoring-console/FR-011/S1
+    test: test/lagrange_console_web/delivery_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-011/S2
+    test: test/lagrange_console_web/delivery_test.exs
+    app: lagrange_console

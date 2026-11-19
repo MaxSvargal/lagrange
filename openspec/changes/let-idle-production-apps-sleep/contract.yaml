@@ -1,0 +1,119 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources:
+  - module: Lagrange.Hosting.Beam.Gateway
+    domain: Lagrange.Hosting
+    operation: modified
+    attributes:
+      - name: evict_production
+        operation: added
+        type: :boolean
+        allow_nil?: true
+        public?: true
+    actions:
+      - name: set_production_eviction
+        operation: added
+        type: update
+        accept: [evict_production]
+
+  - module: Lagrange.Hosting.Routing.PageSnapshot
+    domain: Lagrange.Hosting.Routing
+    operation: added
+    multitenancy:
+      strategy: none
+      reason: >
+        Shaped after Lagrange.Hosting.Routing.CrawlerFile: a denormalised
+        tenant_id and no multitenancy block, because the cold-start plug reads
+        it by hostname before any tenant context exists.
+    attributes:
+      - name: tenant_id
+        operation: added
+        type: :uuid
+        allow_nil?: false
+      - name: path
+        operation: added
+        type: :string
+        allow_nil?: false
+      - name: content_type
+        operation: added
+        type: :string
+        allow_nil?: false
+      - name: body
+        operation: added
+        type: :binary
+        allow_nil?: false
+      - name: captured_at
+        operation: added
+        type: :utc_datetime_usec
+        allow_nil?: false
+    identities:
+      - name: one_page_per_path
+        keys: [environment_id, path]
+    policies:
+      minimum: 2
+
+scenarios:
+  - id: sandbox/FR-329/S1
+    test: test/lagrange/hosting/beam/pressure_eviction_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-329/S2
+    test: test/lagrange/hosting/beam/pressure_eviction_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-329/S3
+    test: test/lagrange/hosting/beam/pressure_eviction_test.exs
+    app: lagrange_hosting
+  - id: tenancy/FR-012/S3
+    test: test/lagrange/hosting/beam/pressure_eviction_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-334/S1
+    test: test/lagrange/hosting/beam/pressure_eviction_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-334/S2
+    test: test/lagrange/hosting/beam/pressure_eviction_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-335/S1
+    test: test/lagrange/hosting/beam/pressure_eviction_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-330/S1
+    test: test/lagrange/hosting/workers/page_snapshot_capture_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-330/S2
+    test: test/lagrange/hosting/workers/page_snapshot_capture_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-330/S3
+    test: test/lagrange/hosting/workers/page_snapshot_capture_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-330/S4
+    test: test/lagrange/hosting/workers/page_snapshot_capture_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-331/S1
+    test: test/lagrange/hosting/web/cold_start_snapshot_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-331/S2
+    test: test/lagrange/hosting/web/cold_start_snapshot_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-331/S3
+    test: test/lagrange/hosting/web/cold_start_snapshot_browser_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-331/S4
+    test: test/lagrange/hosting/web/cold_start_snapshot_browser_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-332/S1
+    test: test/lagrange/hosting/web/cold_start_hold_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-332/S2
+    test: test/lagrange/hosting/web/cold_start_hold_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-332/S3
+    test: test/lagrange/hosting/web/cold_start_hold_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-333/S1
+    test: test/lagrange/hosting/wake_telemetry_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-333/S2
+    test: test/host_wake_percentiles_test.exs
+    app: lagrange_host

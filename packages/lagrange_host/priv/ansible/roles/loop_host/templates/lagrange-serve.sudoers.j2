@@ -1,4 +1,4 @@
 # Written by the loop_host role (deployment/FR-346); a hand edit is restored.
-{% for row in lagrange_serve_rows %}
-{{ lagrange_loop_owner.name }} ALL=(root) NOPASSWD: {{ lagrange_serve_script }} {{ row.name }} *
+{% for name in lagrange_serve_names %}
+{{ lagrange_loop_owner.name }} ALL=(root) NOPASSWD: {{ lagrange_serve_script }} {{ name }} *
 {% endfor %}

@@ -656,7 +656,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
 
   defp tips!(url, ref) do
     case System.cmd(executable("git"), ["ls-remote", "--heads", "--tags", url],
-           env: @git_env,
+           env: [{"GIT_CONFIG_COUNT", nil} | @git_env],
            stderr_to_stdout: true
          ) do
       {out, 0} ->

@@ -1,0 +1,17 @@
+# contract.yaml - the machine-checkable resource delta for this change.
+# Read-only to the implementing agent; a change goes through an SCR.
+# No resource changes; one event field.
+
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1388/S1
+    test: test/gatehouse/step_cpu_test.exs
+    app: gatehouse
+  - id: testing/FR-1388/S2
+    test: test/gatehouse/step_cpu_test.exs
+    app: gatehouse
