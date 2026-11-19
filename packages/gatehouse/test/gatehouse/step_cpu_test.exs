@@ -4,6 +4,7 @@ defmodule Gatehouse.StepCpuTest do
   the OS processes the step started plus its share of the BEAM's own.
   """
   # protects: testing/FR-1388, a gate step's recorded CPU seconds
+  # Sync: node_global -- a step's share is of the BEAM's whole runtime, which every async neighbour's work raises.
   use ExUnit.Case, async: false
 
   import Gatehouse.GitFixture

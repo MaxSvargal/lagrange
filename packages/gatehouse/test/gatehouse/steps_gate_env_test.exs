@@ -1,5 +1,5 @@
 defmodule Gatehouse.StepsGateEnvTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
@@ -17,7 +17,7 @@ defmodule Gatehouse.StepsGateEnvTest do
     step = Gatehouse.Steps.step(:"deps.unlock")
 
     ExUnit.CaptureIO.capture_io(fn ->
-      Gatehouse.Config.with_override(:root, dir, fn -> step.run.([]) end)
+      Gatehouse.Config.with_scoped(:root, dir, fn -> step.run.([]) end)
     end)
   end
 end
