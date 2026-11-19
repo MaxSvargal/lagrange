@@ -27,10 +27,10 @@ judged as before.
 
 #### Scenario: a shell write to a draft's contract {#verification/FR-1342/S4}
 - **GIVEN** the same setting and a checkout whose `HEAD` holds the change `x` at `status: draft` and the change `y` at `status: approved`
-- **WHEN** an agent's Bash call writes `openspec/changes/x/contract.yaml` and another writes `openspec/changes/y/contract.yaml` by a redirection
+- **WHEN** an agent's Bash call writes `openspec/changes/<x>/contract.yaml` and another writes `openspec/changes/<y>/contract.yaml` by a redirection
 - **THEN** the plugin's Bash guard passes the first and refuses the second
 
 #### Scenario: an archived change's contract {#verification/FR-1342/S5}
-- **GIVEN** `readonly:` holding `openspec/changes/**/contract.yaml`, and an agent's diff that changes `openspec/changes/archive/x/contract.yaml` whose `.openspec.yaml` reads `status: draft`
+- **GIVEN** `readonly:` holding `openspec/changes/**/contract.yaml`, and an agent's diff that changes `openspec/changes/archive/<x>/contract.yaml` whose `.openspec.yaml` reads `status: draft`
 - **WHEN** the `readonly` step runs
-- **THEN** it blocks naming `openspec/changes/archive/x/contract.yaml`
+- **THEN** it blocks naming `openspec/changes/archive/<x>/contract.yaml`

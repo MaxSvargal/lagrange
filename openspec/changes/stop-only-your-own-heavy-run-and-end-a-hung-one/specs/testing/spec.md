@@ -57,9 +57,9 @@ A running run whose command, with every process it started, has printed nothing 
 `mix gatehouse.reach.replay` (`testing/FR-1298`) SHALL refuse to start, exit non-zero and name the paths when git reports a changed or untracked file in its tree. It SHALL write back each file it put a fault in however its process ends, a raise, a signal or `SIGKILL` included, unless that file no longer holds the fault.
 
 #### Scenario: a dirty tree is refused {#testing/FR-1357/S1}
-- **GIVEN** the fixture of `testing/FR-1298/S1` with an uncommitted change to `lib/fx/a.ex`
+- **GIVEN** the fixture of `testing/FR-1298/S1` with an uncommitted change to `<fx>/lib/fx/a.ex`
 - **WHEN** `mix gatehouse.reach.replay --count 1 --seed 1` runs
-- **THEN** it exits non-zero naming `lib/fx/a.ex`, runs no test, and the file holds the uncommitted change
+- **THEN** it exits non-zero naming `<fx>/lib/fx/a.ex`, runs no test, and the file holds the uncommitted change
 
 #### Scenario: a killed replay restores its fault {#testing/FR-1357/S2}
 - **GIVEN** a replay in its own process whose fault is on disk while its test run waits

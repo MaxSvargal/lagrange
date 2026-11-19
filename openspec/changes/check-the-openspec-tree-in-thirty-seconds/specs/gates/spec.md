@@ -59,16 +59,16 @@ gives the glob, and SHALL read no directory of the work tree to do so. It
 SHALL resolve each distinct ref, a baseline row included, once per run.
 
 #### Scenario: a glob matching a tracked file resolves {#gates/FR-029/S1}
-- **GIVEN** a tree tracking `packages/demo/lib/demo/thing.ex` and specs naming `packages/*/lib/**/*.ex` and `packages/demo/{lib,test}/`
+- **GIVEN** a fixture tree `<fx>` tracking `<fx>/packages/demo/lib/demo/thing.ex` and specs naming `<fx>/packages/*/lib/**/*.ex` and `<fx>/packages/demo/{lib,test}/`
 - **WHEN** `spec refs` runs
 - **THEN** neither ref is a finding
 
 #### Scenario: a glob matching only an untracked file names nothing {#gates/FR-029/S2}
-- **GIVEN** a tree whose tracked top directory `packages/` holds an untracked file `packages/demo/tmp/run.log` and a spec naming `packages/*/tmp/*.log`
+- **GIVEN** a fixture tree `<fx>` whose tracked top directory `<fx>/packages/` holds an untracked file `<fx>/packages/demo/tmp/run.log` and a spec naming `<fx>/packages/*/tmp/*.log`
 - **WHEN** `spec refs` runs
-- **THEN** it reports `packages/*/tmp/*.log` as naming nothing in the tree
+- **THEN** it reports `<fx>/packages/*/tmp/*.log` as naming nothing in the tree
 
 #### Scenario: a wildcard does not match a dot file {#gates/FR-029/S3}
-- **GIVEN** a tree tracking only `packages/demo/.formatter.exs` under `packages/demo/` and a spec naming `packages/demo/*.exs`
+- **GIVEN** a fixture tree `<fx>` tracking only `<fx>/packages/demo/.formatter.exs` under `<fx>/packages/demo/` and a spec naming `<fx>/packages/demo/*.exs`
 - **WHEN** `spec refs` runs
 - **THEN** it reports the ref, as `Path.wildcard/1` matches no dot file with `*`

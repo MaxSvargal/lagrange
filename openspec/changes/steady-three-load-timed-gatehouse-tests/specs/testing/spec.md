@@ -9,7 +9,7 @@ take under the host's load SHALL NOT decide the test. A check that something
 did not happen SHALL be a quiescence check after the positive state.
 
 #### Scenario: the gate hands the next step on under load {#testing/FR-1294/S1}
-- **GIVEN** `Gatehouse.GatesBesideTest` S1 and busy-loop processes at three times the core count
+- **GIVEN** `packages/gatehouse/test/gatehouse/gates_beside_test.exs` S1 and busy-loop processes at three times the core count
 - **WHEN** the test runs 20 times with its seed
 - **THEN** it passes every run, and `package_repeat` still starts only after `affected` ends
 
