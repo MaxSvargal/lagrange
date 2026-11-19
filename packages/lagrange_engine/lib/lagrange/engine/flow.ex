@@ -5,7 +5,7 @@ defmodule Lagrange.Engine.Flow do
   `model` section. `Lagrange.Engine.Flow.Info` reads the steps.
   Its functions are a product's one entry to a process run: `start/3`,
   `signal/4`, `status/2` and `runs_for/2` (`engine/FR-574`), and
-  `start_child/4` and `join_child/1` for a child beside its parent (`engine/FR-607`).
+  `start_child/4` and `join_child/2` for a child beside its parent (`engine/FR-607`).
   """
   @moduledoc tier: :extension
   use Spark.Dsl,
@@ -48,12 +48,13 @@ defmodule Lagrange.Engine.Flow do
   defdelegate start_child(parent, flow, input, opts \\ []), to: Runner, as: :start_detached
 
   @doc """
-  Reads a child `start_child/4` started, at the parent's join: `"state"` and
-  the `"result"` of its last finished step. A child still running is
-  cancelled first, so the join never waits (`engine/FR-607`).
+  Reads a child `start_child/4` started for `parent`, at the parent's join:
+  `"state"` and the `"result"` of its last finished step. A child still
+  running is cancelled first, so the join never waits (`engine/FR-607`). A run
+  that is not `parent`'s child raises `ArgumentError`.
   """
-  @spec join_child(Ash.UUID.t()) :: %{String.t() => term()}
-  defdelegate join_child(child_id), to: Runner, as: :join
+  @spec join_child(Lagrange.Engine.Run.t(), Ash.UUID.t()) :: %{String.t() => term()}
+  defdelegate join_child(parent, child_id), to: Runner, as: :join
 
   @doc "The Oban worker that runs a process run's steps, for a test that performs or lists its jobs."
   @spec worker() :: module()

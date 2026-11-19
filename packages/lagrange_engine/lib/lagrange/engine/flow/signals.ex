@@ -9,6 +9,7 @@ defmodule Lagrange.Engine.Flow.Signals do
   @moduledoc tier: :internal
 
   require Ash.Query
+  require Logger
 
   alias Lagrange.Engine
   alias Lagrange.Engine.Events
@@ -88,7 +89,18 @@ defmodule Lagrange.Engine.Flow.Signals do
       |> Ash.Query.filter(run_id == ^run_id and role in ^roles and step_kind == :flow)
       |> Ash.read!(authorize?: false)
       |> Enum.each(fn %Stage{input: input} ->
-        _sent = deliver(input["child_run_id"], name, payload)
+        case deliver(input["child_run_id"], name, payload) do
+          {:error, {:run_finished, _state}} ->
+            :ok
+
+          {:error, error} ->
+            Logger.warning(
+              "engine: run #{run_id} did not forward #{name} to #{input["child_run_id"]}: #{inspect(error)}"
+            )
+
+          _sent ->
+            :ok
+        end
       end)
     end
 

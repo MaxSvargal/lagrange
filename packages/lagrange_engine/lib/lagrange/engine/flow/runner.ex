@@ -1250,7 +1250,7 @@ defmodule Lagrange.Engine.Flow.Runner do
   defp join_child(detached, ctx) do
     case ctx.state[to_string(detached.name)] do
       %{"child_run_id" => child_id} = started when not is_map_key(started, "state") ->
-        outcome = join(child_id)
+        outcome = join(ctx.run, child_id)
         stage = stage(ctx.run.id, detached, nil, nil)
         Engine.settle_step!(stage, %{output: outcome}, scope: ctx.scope)
         put_state(ctx, detached, outcome)
@@ -1299,9 +1299,16 @@ defmodule Lagrange.Engine.Flow.Runner do
   A detached child's outcome at its join (`engine/FR-607`): its state and the
   result of the last step it finished, a child still running cancelled first.
   """
-  @spec join(String.t()) :: %{String.t() => term()}
-  def join(child_id) do
-    child = Ash.get!(Run, child_id, authorize?: false)
+  @spec join(Run.t(), String.t()) :: %{String.t() => term()}
+  def join(%Run{id: parent_id}, child_id) do
+    case Ash.get!(Run, child_id, authorize?: false) do
+      %Run{parent_run_id: ^parent_id} = child -> joined(child)
+      _other -> raise ArgumentError, "run #{child_id} is not a child of run #{parent_id}"
+    end
+  end
+
+  defp joined(child) do
+    child_id = child.id
 
     child =
       if child.state in [:completed, :failed, :cancelled, :expired],

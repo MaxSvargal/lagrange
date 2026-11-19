@@ -141,7 +141,7 @@ defmodule Lagrange.Engine.Flow.DetachedChildTest do
     Test.settle(child.id, scope)
 
     assert %{"state" => "completed", "result" => %{"revised" => %{"version" => 2}}} =
-             Lagrange.Engine.Flow.join_child(child.id)
+             Lagrange.Engine.Flow.join_child(parent, child.id)
   end
 
   @tag subject: "Lagrange.Engine.Flow/join-child-cancels-running"
@@ -154,9 +154,26 @@ defmodule Lagrange.Engine.Flow.DetachedChildTest do
     Test.settle(child.id, scope)
 
     assert %{"state" => "cancelled", "result" => %{"step" => "detached_draft"}} =
-             Lagrange.Engine.Flow.join_child(child.id)
+             Lagrange.Engine.Flow.join_child(parent, child.id)
 
     assert state(child.id) == :cancelled
+  end
+
+  @tag subject: "Lagrange.Engine.Flow/join-child-parent-only"
+  test "a run joins only its own children" do
+    {parent, scope} = house_run()
+    {other, _scope} = house_run()
+
+    {:ok, child} =
+      Lagrange.Engine.Flow.start_child(parent, Flows.DetachedWork, %{}, authorize?: false)
+
+    Test.settle(child.id, scope)
+
+    assert_raise ArgumentError, ~r/not a child/, fn ->
+      Lagrange.Engine.Flow.join_child(other, child.id)
+    end
+
+    assert state(child.id) == :waiting
   end
 
   @tag subject: "Lagrange.Engine.Run.Changes.CancelChildren/house-parent"

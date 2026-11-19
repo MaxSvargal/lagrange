@@ -295,14 +295,18 @@ defmodule Lagrange.Hosting.Deployment do
         allow_nil?(false)
       end
 
+      change(get_and_lock_for_update())
+
       change(fn changeset, _context ->
         target = Ash.Changeset.get_argument(changeset, :to)
 
-        changeset
-        |> AshStateMachine.transition_state(target)
-        |> stamp_started(target)
-        |> stamp_finished(target)
-        |> stamp_phase(target)
+        Ash.Changeset.before_action(changeset, fn locked ->
+          locked
+          |> AshStateMachine.transition_state(target)
+          |> stamp_started(target)
+          |> stamp_finished(target)
+          |> stamp_phase(target)
+        end)
       end)
     end
 

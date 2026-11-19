@@ -234,7 +234,10 @@ dsl Lagrange.Engine.Flow.Dsl.Extension option flow.branch.was
 dsl Lagrange.Engine.Flow.Dsl.Extension option flow.branch.when
 dsl Lagrange.Engine.Flow.Dsl.Extension option flow.flow.attempts
 dsl Lagrange.Engine.Flow.Dsl.Extension option flow.flow.description
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.flow.detached
 dsl Lagrange.Engine.Flow.Dsl.Extension option flow.flow.flow
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.flow.forwards
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.flow.joins_at
 dsl Lagrange.Engine.Flow.Dsl.Extension option flow.flow.label
 dsl Lagrange.Engine.Flow.Dsl.Extension option flow.flow.name
 dsl Lagrange.Engine.Flow.Dsl.Extension option flow.flow.next
@@ -634,9 +637,12 @@ fun Lagrange.Engine.Flow.Step.model_options/0
 fun Lagrange.Engine.Flow.Stranded.finish/1
 fun Lagrange.Engine.Flow.Stranded.list/0
 fun Lagrange.Engine.Flow.Stranded.report/1
+fun Lagrange.Engine.Flow.join_child/2
 fun Lagrange.Engine.Flow.runs_for/2
 fun Lagrange.Engine.Flow.signal/4
 fun Lagrange.Engine.Flow.start/3
+fun Lagrange.Engine.Flow.start_child/3
+fun Lagrange.Engine.Flow.start_child/4
 fun Lagrange.Engine.Flow.status/2
 fun Lagrange.Engine.Flow.worker/0
 fun Lagrange.Engine.Gate.Ask.of/3

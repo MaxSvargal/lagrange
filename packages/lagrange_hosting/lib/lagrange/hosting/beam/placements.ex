@@ -245,25 +245,40 @@ defmodule Lagrange.Hosting.Beam.Placements do
   def withdraw_stale_starts do
     bound_ms = Keyword.get(config(), :start_withdraw_after_ms, @start_withdraw_after_ms)
     cutoff = DateTime.add(DateTime.utc_now(), -bound_ms, :millisecond)
-    waiting = MapSet.new(AwaitCapacity.waiting_ids())
+    waiting = AwaitCapacity.waiting_ids()
 
     SandboxRecord
-    |> Ash.Query.filter(state == :starting and state_changed_at < ^cutoff)
+    |> Ash.Query.filter(
+      state == :starting and state_changed_at < ^cutoff and
+        not (not is_nil(last_request_at) and last_request_at > ^cutoff and id in ^waiting)
+    )
     |> Ash.read!(authorize?: false)
-    |> Enum.reject(&(asked_since?(&1, cutoff) and MapSet.member?(waiting, to_string(&1.id))))
-    |> Enum.count(&withdraw_start/1)
+    |> Enum.count(&withdraw_start(&1, unasked_since(&1, cutoff)))
   end
+
+  defp unasked_since(record, cutoff),
+    do: if(asked_since?(record, cutoff), do: nil, else: cutoff)
+
+  defp still_unasked(changeset, nil), do: changeset
+
+  defp still_unasked(changeset, cutoff),
+    do:
+      Ash.Changeset.filter(
+        changeset,
+        Ash.Expr.expr(is_nil(last_request_at) or last_request_at <= ^cutoff)
+      )
 
   defp asked_since?(%{last_request_at: nil}, _cutoff), do: false
   defp asked_since?(%{last_request_at: at}, cutoff), do: DateTime.after?(at, cutoff)
 
-  defp withdraw_start(record) do
+  defp withdraw_start(record, unasked_since) do
     result =
       Ash.transact([SandboxRecord], fn ->
         with {:ok, withdrawn} <-
                record
                |> Ash.Changeset.for_update(:withdraw_start, %{}, authorize?: false)
                |> Ash.Changeset.filter(Ash.Expr.expr(state == :starting))
+               |> still_unasked(unasked_since)
                |> Ash.update() do
           :ok = AwaitCapacity.cancel(record.id)
           {:ok, withdrawn}
@@ -522,10 +537,10 @@ defmodule Lagrange.Hosting.Beam.Placements do
     end
   end
 
-  defp reservation_mb(%ExSandbox.Sandbox{id: id, memory_limit_mb: limit, template_ref: ref}) do
-    case environment_id(id) do
-      nil -> measured_mb(template_key(ref), memory_mb(limit))
-      environment_id -> reservation_mb(environment_id, limit, :environment)
+  defp reservation_mb(%ExSandbox.Sandbox{} = sandbox) do
+    case environment_id(sandbox.id) do
+      nil -> measured_mb(template_key(sandbox.template_ref), memory_mb(sandbox.memory_limit_mb))
+      environment_id -> reservation_mb(environment_id, sandbox.memory_limit_mb, :environment)
     end
   end
 

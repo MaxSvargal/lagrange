@@ -183,6 +183,9 @@
         "no Ash resource owns `oban_jobs`"
   },
   "read_then_filter" => %{
+    "packages/lagrange_hosting/lib/lagrange/hosting/beam/eviction.ex" =>
+      "the query keeps each sandbox's latest stop with `distinct`; a detail condition " <>
+        "in the query would apply before `distinct` and find an older eviction",
     "packages/lagrange_loop/lib/lagrange/loop/mcp.ex" =>
       "a presence row counts only while its server's process lives, " <>
         "checked with `Process.alive?/1` or `kill -0`; no column holds that",

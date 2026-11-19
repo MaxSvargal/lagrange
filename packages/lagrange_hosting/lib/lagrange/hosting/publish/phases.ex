@@ -389,17 +389,20 @@ defmodule Lagrange.Hosting.Publish.Phases do
       Lagrange.Resource.Binding.lookup({__MODULE__, :started_sandbox}) ||
         fn target -> started_sandbox(target, deployment: run.deployment, wait_ms: 0) end
 
-    deadline = System.monotonic_time(:millisecond) + wait_ms
+    deadline = System.monotonic_time(:millisecond) + wait_ms - waited_ms(run.deployment)
 
     case as_unavailable(start.(run.world.target)) do
       {:error, {:sandbox_unavailable, :no_capacity}} ->
-        case Transitions.transition(run.deployment, run.world, :awaiting_capacity) do
+        case waiting(run) do
           %{state: :awaiting_capacity} = waiting ->
             awaited(%{run | deployment: waiting}, start, deadline, recheck_ms)
 
           _ended ->
             {:error, {:sandbox_unavailable, :no_capacity}, run}
         end
+
+      {:ok, record} when run.deployment.state == :awaiting_capacity ->
+        retried(run, {:ok, record}, start, deadline, recheck_ms)
 
       {:ok, record} ->
         {:ok, record, run}
@@ -409,6 +412,18 @@ defmodule Lagrange.Hosting.Publish.Phases do
     end
   end
 
+  defp waiting(%{deployment: %{state: :awaiting_capacity} = deployment}), do: deployment
+  defp waiting(run), do: Transitions.transition(run.deployment, run.world, :awaiting_capacity)
+
+  defp waited_ms(%{state: :awaiting_capacity, phase_times: %{"awaiting_capacity" => since}}) do
+    case DateTime.from_iso8601(since) do
+      {:ok, since, _offset} -> max(DateTime.diff(DateTime.utc_now(), since, :millisecond), 0)
+      _unreadable -> 0
+    end
+  end
+
+  defp waited_ms(_deployment), do: 0
+
   defp awaited(run, start, deadline, recheck_ms) do
     remaining = deadline - System.monotonic_time(:millisecond)
 
@@ -416,7 +431,7 @@ defmodule Lagrange.Hosting.Publish.Phases do
       {:error, {:sandbox_unavailable, :no_capacity}, run}
     else
       Process.sleep(min(recheck_ms, remaining))
-      run = %{run | deployment: Ash.get!(Deployment, run.deployment.id, actor: run.world.actor)}
+      run = reread(run)
 
       if run.deployment.state == :awaiting_capacity do
         retried(run, as_unavailable(start.(run.world.target)), start, deadline, recheck_ms)
@@ -425,6 +440,9 @@ defmodule Lagrange.Hosting.Publish.Phases do
       end
     end
   end
+
+  defp reread(run),
+    do: %{run | deployment: Ash.get!(Deployment, run.deployment.id, actor: run.world.actor)}
 
   defp as_unavailable({:error, :no_capacity}), do: {:error, {:sandbox_unavailable, :no_capacity}}
   defp as_unavailable(result), do: result
@@ -435,7 +453,7 @@ defmodule Lagrange.Hosting.Publish.Phases do
   defp retried(run, {:ok, record}, _start, _deadline, _recheck_ms) do
     case Transitions.transition(run.deployment, run.world, :building) do
       {:ok, building} -> {:ok, record, %{run | deployment: building}}
-      {:error, {_name, output}} -> {:error, output, run}
+      {:error, {_name, output}} -> {:error, output, reread(run)}
     end
   end
 
