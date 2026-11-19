@@ -4,7 +4,8 @@ defmodule Lagrange.Engine.Flow do
   pipeline's sections, a `flow` section of steps, and the model executor's
   `model` section. `Lagrange.Engine.Flow.Info` reads the steps.
   Its functions are a product's one entry to a process run: `start/3`,
-  `signal/4`, `status/2` and `runs_for/2` (`engine/FR-574`).
+  `signal/4`, `status/2` and `runs_for/2` (`engine/FR-574`), and
+  `start_child/4` and `join_child/1` for a child beside its parent (`engine/FR-607`).
   """
   @moduledoc tier: :extension
   use Spark.Dsl,
@@ -35,6 +36,24 @@ defmodule Lagrange.Engine.Flow do
   def start(flow, input, opts) do
     with {:error, error} <- Runner.start(flow, input, opts), do: {:error, Refused.from(error)}
   end
+
+  @doc """
+  Starts a run of `flow` on `input` beside `parent`, which goes on without
+  waiting for it (`engine/FR-607`): the start a `detached:` step makes, for a
+  parent of any kind. Options: `:parent` (`:cancel`, the default, or
+  `:detach`), and `:scope` or `authorize?: false`.
+  """
+  @spec start_child(Lagrange.Engine.Run.t(), module(), map(), keyword()) ::
+          {:ok, Lagrange.Engine.Run.t()} | {:error, term()}
+  defdelegate start_child(parent, flow, input, opts \\ []), to: Runner, as: :start_detached
+
+  @doc """
+  Reads a child `start_child/4` started, at the parent's join: `"state"` and
+  the `"result"` of its last finished step. A child still running is
+  cancelled first, so the join never waits (`engine/FR-607`).
+  """
+  @spec join_child(Ash.UUID.t()) :: %{String.t() => term()}
+  defdelegate join_child(child_id), to: Runner, as: :join
 
   @doc "The Oban worker that runs a process run's steps, for a test that performs or lists its jobs."
   @spec worker() :: module()
