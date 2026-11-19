@@ -39,6 +39,7 @@ end
 
 if config_env() == :prod do
   config :logger, level: :info
+  config :opentelemetry, traces_exporter: :none
   config :swoosh, :api_client, Swoosh.ApiClient.Req
   config :lagrange_kernel, Lagrange.Mailer, adapter: Swoosh.Adapters.Logger
   config :lagrange_engine, Lagrange.Engine.Roles.Model, verify_at_boot?: false

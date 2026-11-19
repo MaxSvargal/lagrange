@@ -182,8 +182,9 @@
     session_tokens: 400_000,
     finish: [critical: ["mix gatehouse.mutate"]],
     staging: [
+      host: "dev-server",
       release: [
-        row: "lagrange",
+        row: "lagrange-console",
         dir: "apps/lagrange_console/_build/prod/rel/lagrange_console",
         build: [
           "sh",

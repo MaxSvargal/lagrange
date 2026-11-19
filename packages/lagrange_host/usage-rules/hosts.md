@@ -44,12 +44,16 @@ an older tree reads as pending.
 ## Serving a row's staging from the loop host
 
 A row of `lagrange_loop_repos` with `serve:` (`domain`, `port`, `release`,
-`migrate`, optionally `env`, `generate`, `user`) gets a staging on the loop
-host (`deployment/FR-345`): account `<row>-stage` (or `serve.user`), nologin
-and outside the loop group; `/opt/<row>/releases` and `current`; unit
-`<row>-serve`; database `<row>_staging`; env `/etc/<row>/serve.env`; a Caddy
-site behind basic auth, user `<row>`, password in
-`/etc/lagrange/serve/<row>/basic_auth` (root only). Secrets are made once.
+`migrate`, optionally `env`, `generate`, `user`, `name`) gets a staging on the
+loop host (`deployment/FR-345`), named `<name>`: `serve.name`, else the row's
+name. Account `<name>-stage` (or `serve.user`), nologin and outside the loop
+group; `/opt/<name>/releases` and `current`; home `/var/lib/<name>`; unit
+`<name>-serve`; database `<name>_staging`; env `/etc/<name>/serve.env`; a Caddy
+site behind basic auth, user `<name>`, password in
+`/etc/lagrange/serve/<name>/basic_auth` (root only); `lagrange-serve <name>`.
+`LoopRows.check` refuses a name the host roles' own `/etc` or `/var/lib`
+directories hold (`lagrange`, `caddy`, `postgresql`, `systemd` ...), so the
+`lagrange` row serves as `serve.name: lagrange-console`. Secrets are made once.
 `LoopRows.check` refuses a reserved or slot port, and a host with
 `lagrange_tenants` serves no row.
 

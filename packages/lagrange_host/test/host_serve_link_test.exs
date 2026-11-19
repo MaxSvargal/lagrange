@@ -77,6 +77,30 @@ defmodule LagrangeHost.HostServeLinkTest do
     assert script == "/usr/local/sbin/lagrange-serve"
   end
 
+  test "a row with serve.name links by that name, given the row's name or the serve name",
+       %{root: root} do
+    File.write!(Path.join(root, "ops/ansible/inventory/group_vars/all/loop.yml"), """
+    lagrange_loop_group: loopers
+    lagrange_loop_owner: {name: dev1, weekly_tokens: 1000000}
+    lagrange_loop_repos:
+      - name: lagrange
+        branch: main
+        serve: {name: lagrange-console, domain: console.example.test, port: 4960, release: lagrange_console, migrate: "LagrangeConsole.Release.migrate()"}
+    lagrange_loop_claude_accounts:
+      - {name: dev1}
+    """)
+
+    for arg <- ["lagrange", "lagrange-console"] do
+      run(root, [arg])
+
+      assert_received {:ran, "ssh",
+                       [
+                         "admin@loop.example.test",
+                         "sudo -n /usr/local/sbin/lagrange-serve --link lagrange-console"
+                       ]}
+    end
+  end
+
   test "a row that serves nothing, a bad name, a missing row or an unknown option connects nowhere",
        %{root: root} do
     for {argv, said} <- [

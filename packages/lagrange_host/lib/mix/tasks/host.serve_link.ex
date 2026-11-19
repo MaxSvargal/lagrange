@@ -3,8 +3,8 @@ defmodule Mix.Tasks.Host.ServeLink do
   @shortdoc "Prints a served row's entry link from the loop host"
   @moduledoc """
   Prints the entry link of a row the loop host serves (`deployment/FR-404`): it runs
-  `sudo -n /usr/local/sbin/lagrange-serve --link ROW` on the loop host over ssh and prints its
-  output. The link sets the row's entry cookie, so a browser that shows no basic-auth prompt
+  `sudo -n /usr/local/sbin/lagrange-serve --link NAME` on the loop host over ssh, NAME the row's
+  serve name (`serve.name`, else ROW; either names the row), and prints its output. The link sets the row's entry cookie, so a browser that shows no basic-auth prompt
   opens the staging; treat it like the password it is derived from.
 
       mix host.serve_link ROW [--host NAME]
@@ -26,7 +26,7 @@ defmodule Mix.Tasks.Host.ServeLink do
     {opts, _, _} = OptionParser.parse(argv, strict: [host: :string])
     root = File.cwd!()
     config = LagrangeHost.load(root)
-    serving!(config, root, row)
+    row = serving!(config, root, row)
 
     case LagrangeHost.Remote.run(
            config,
@@ -62,13 +62,19 @@ defmodule Mix.Tasks.Host.ServeLink do
   defp serving!(%{kind: :loop_host} = config, root, row) do
     case LagrangeHost.Inventory.loop_rows(config, root) do
       {:ok, %{repos: repos}} ->
-        names = for %{"serve" => _, "name" => name} <- repos, do: name
+        served =
+          for %{"serve" => serve, "name" => name} <- repos,
+              do: {name, LagrangeHost.LoopRows.serve_name(name, serve)}
 
-        if row not in names do
-          Mix.raise(
-            "host.serve_link: row #{row} serves no staging; serving rows: " <>
-              if(names == [], do: "none", else: Enum.join(names, ", "))
-          )
+        case Enum.find(served, fn {name, serve_name} -> row in [name, serve_name] end) do
+          {_name, serve_name} ->
+            serve_name
+
+          nil ->
+            Mix.raise(
+              "host.serve_link: row #{row} serves no staging; serving rows: " <>
+                if(served == [], do: "none", else: Enum.map_join(served, ", ", &elem(&1, 1)))
+            )
         end
 
       {:error, message} ->
