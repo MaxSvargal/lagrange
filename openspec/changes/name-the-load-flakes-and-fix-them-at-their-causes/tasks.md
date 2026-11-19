@@ -76,5 +76,5 @@ Same method and oracle as section 2.
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids` and `openspec validate name-the-load-flakes-and-fix-them-at-their-causes --strict`. Verify each exits 0.
+- [x] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids` and `openspec validate name-the-load-flakes-and-fix-them-at-their-causes --strict`. Verify each exits 0.
   {no-behavior: gate runs; no logic}

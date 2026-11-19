@@ -84,3 +84,11 @@ Capabilities affected: testing
 - Quarantine as D4 says: rejected, it hides seven passing tests from the
   gate and keeps tasks open that no session can close.
 - Raise each test's timeout: refused by D3.
+
+## Decision
+
+By: person (~/.claude/standing-permissions.md item 13)
+Date: 2026-11-19
+Rationale: accepted as proposed. A flake no run reproduces is ticked with
+its MEASURED row and the refutation, and only a reproduced flake is
+quarantined. Applied to the change's design.md D4 and tasks 2.1 to 3.3.

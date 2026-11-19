@@ -29,4 +29,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit`, `openspec validate let-an-agent-write-a-drafts-contract --strict`, `mix gatehouse.openspec.ids` and `mix gatehouse.openspec.check`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 8000}
+- [x] 4.1 Run `mix precommit`, `openspec validate let-an-agent-write-a-drafts-contract --strict`, `mix gatehouse.openspec.ids` and `mix gatehouse.openspec.check`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 8000}

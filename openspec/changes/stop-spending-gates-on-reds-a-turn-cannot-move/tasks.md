@@ -75,4 +75,4 @@
 
 ## 6. Gates
 
-- [ ] 6.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate stop-spending-gates-on-reds-a-turn-cannot-move --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
+- [x] 6.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate stop-spending-gates-on-reds-a-turn-cannot-move --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}

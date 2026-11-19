@@ -37,7 +37,7 @@ named; fix by design; verify 20 of 20 under the same command and record it as
 
 MEASURED 2026-11-15, 14 schedulers, load average 105 to 131: `mix gatehouse.flake PATH --repeat 10 --load 1` passed 10 of 10 for `gates_beside_test.exs`, 10 of 10 for `first_red_test.exs` and 10 of 10 for `live_admission_test.exs` (10 runs each, not the 20 the proposal targets; the host was too loaded for 20). The tasks above verify these.
 
-- [ ] 2.1 Run `mix precommit`, `openspec validate
+- [x] 2.1 Run `mix precommit`, `openspec validate
   steady-three-load-timed-gatehouse-tests --strict`, `mix
   gatehouse.openspec.ids` and `mix gatehouse.openspec.check`. Done when all
   are green.

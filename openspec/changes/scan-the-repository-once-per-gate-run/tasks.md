@@ -26,5 +26,5 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids` and `openspec validate scan-the-repository-once-per-gate-run --strict`. Verify each exits 0.
+- [x] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids` and `openspec validate scan-the-repository-once-per-gate-run --strict`. Verify each exits 0.
   {no-behavior: gate runs; no logic}
