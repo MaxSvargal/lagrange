@@ -354,9 +354,11 @@ defmodule Gatehouse.HeavyRun do
   defp holders(ports), do: Enum.map_join(ports, "; ", &holder/1)
 
   defp holder(port) do
-    with %{"label" => label, "pid" => pid, "dir" => dir, "since" => since} <- Records.read(port),
+    with %{"label" => label, "pid" => pid, "dir" => dir, "since" => since} = record <-
+           Records.read(port),
          true <- alive?(pid) do
-      "#{label} (pid #{pid}, in #{dir}, since #{since})"
+      owner = if owner = Records.owner(record), do: "#{owner}, ", else: ""
+      "#{label} (pid #{pid}, #{owner}in #{dir}, since #{since})"
     else
       _ -> "a process with no record; find it with: lsof -nP -iTCP:#{port} -sTCP:LISTEN"
     end

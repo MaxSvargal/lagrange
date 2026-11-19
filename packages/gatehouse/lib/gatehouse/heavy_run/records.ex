@@ -34,18 +34,25 @@ defmodule Gatehouse.HeavyRun.Records do
     end
   end
 
-  @doc "Writes the record of `port` for this process and returns its token."
+  @doc """
+  Writes the record of `port` for this process and returns its token. The
+  record names the holder's account and repo (`testing/FR-1417`); a reader
+  accepts a record without them, as an older holder writes.
+  """
   @spec write(pos_integer(), String.t()) :: String.t()
   def write(port, label) do
     token = "#{System.pid()}-#{System.os_time()}"
     path = path(port)
     File.mkdir_p!(Path.dirname(path))
+    dir = File.cwd!()
 
     record = %{
       token: token,
       label: label,
       pid: System.pid(),
-      dir: File.cwd!(),
+      dir: dir,
+      account: account(),
+      repo: repo(dir),
       since: DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
     }
 
@@ -53,6 +60,40 @@ defmodule Gatehouse.HeavyRun.Records do
     File.write!(temporary, JSON.encode!(record))
     rename(temporary, path, port in host_seats())
     token
+  end
+
+  # The user name: `USER`, else `whoami`.
+  defp account do
+    with nil <- System.get_env("USER"),
+         {name, 0} <- System.cmd("whoami", [], stderr_to_stdout: true) do
+      String.trim(name)
+    else
+      name when is_binary(name) -> name
+      _ -> nil
+    end
+  end
+
+  # The top level of the git work tree of `dir`, else `dir`.
+  defp repo(dir) do
+    with git when is_binary(git) <- System.find_executable("git"),
+         {top, 0} <-
+           System.cmd(git, ["rev-parse", "--show-toplevel"], cd: dir, stderr_to_stdout: true) do
+      String.trim(top)
+    else
+      _ -> dir
+    end
+  end
+
+  @doc """
+  The holder `record` names, for a line: `ACCOUNT REPO`, the part an older
+  record lacks left out, or nil when it lacks both.
+  """
+  @spec owner(map()) :: String.t() | nil
+  def owner(record) do
+    case Enum.reject([record["account"], record["repo"]], &(&1 in [nil, ""])) do
+      [] -> nil
+      parts -> Enum.join(parts, " ")
+    end
   end
 
   # A host seat's record left by another account's dead holder cannot be
