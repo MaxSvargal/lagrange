@@ -1126,9 +1126,11 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
+  # A forced release drops whoever holds the claim, so it names no claimant
+  # and needs no branch: it works from a detached checkout too.
   defp release(change, force?) do
     root = File.cwd!()
-    branch = branch!(root)
+    branch = if force?, do: "release --force", else: branch!(root)
 
     case Lagrange.Loop.Claims.release(root, change, branch, force?) do
       :ok -> Mix.shell().info("#{change} is not claimed")
