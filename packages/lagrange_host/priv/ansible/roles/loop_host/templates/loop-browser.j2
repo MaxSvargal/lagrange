@@ -9,12 +9,15 @@
 # sandbox confines its renderers; a second mechanism arguing about the same
 # boundary is what the bwrap profile's comment rejects. Ubuntu's own `chrome`
 # profile has the same shape.
+#
+# An attachment starts with `/`: apparmor_parser refuses one that opens with
+# the alternation's `{`, so several homes are `/{home/a,home/b}/...`.
 {% set homes = lagrange_browser_homes | unique | sort %}
 abi <abi/4.0>,
 
 include <tunables/global>
 
-profile {{ lagrange_product }}-browser {{ homes[0] if homes | length == 1 else '{' ~ homes | join(',') ~ '}' }}/{{ lagrange_browser_rel }} flags=(unconfined) {
+profile {{ lagrange_product }}-browser {{ homes[0] if homes | length == 1 else '/{' ~ homes | map('regex_replace', '^/', '') | join(',') ~ '}' }}/{{ lagrange_browser_rel }} flags=(unconfined) {
   userns,
 
   include if exists <local/{{ lagrange_product }}-browser>
