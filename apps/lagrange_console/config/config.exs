@@ -6,6 +6,7 @@ config :phoenix, :json_library, Jason
 
 config :lagrange_console, LagrangeConsoleWeb.Endpoint,
   render_errors: [formats: [html: LagrangeConsoleWeb.ErrorHTML], layout: false],
+  adapter: Bandit.PhoenixAdapter,
   live_view: [signing_salt: "lagrange console live"]
 
 config :lagrange_kernel, :operator_password_auth?, true

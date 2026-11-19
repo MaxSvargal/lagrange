@@ -40,6 +40,7 @@ defmodule LagrangeConsole.MixProject do
       {:phoenix_html, "~> 4.1"},
       {:phoenix_live_view, "~> 1.2"},
       {:jason, "~> 1.2"},
+      {:bandit, "~> 1.5"},
       {:gatehouse, path: "../../packages/gatehouse", only: :test},
       {:lagrange_test_kit, path: "../../packages/lagrange_test_kit", only: :test},
       {:lazy_html, ">= 0.1.0", only: :test}

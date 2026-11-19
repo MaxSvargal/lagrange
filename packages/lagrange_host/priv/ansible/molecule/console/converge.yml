@@ -6,6 +6,12 @@
       SECRET_KEY_BASE: molecule-console-secret-key-base-not-for-any-real-host
       DATABASE_URL: ecto://console:molecule-only@127.0.0.1/platform
   pre_tasks:
+    - name: The stand-in release's directory
+      ansible.builtin.file:
+        path: /opt/lagrange-console/bin
+        state: directory
+        mode: "0755"
+
     - name: The stand-in release
       ansible.builtin.copy:
         src: lagrange_console

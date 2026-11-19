@@ -29,7 +29,10 @@
 
 ## 4. Deploy
 
-- [ ] 4.1 After 3.3, add the `console` role to `packages/lagrange_host` with `lagrange-console.service`, its proxy site and env-file secrets, and its Molecule assertion that the unit is active and answers 403 without a session (design D6). Verify `mix host.rehearse console`. Oracle: a unit with the secret key in `ExecStart` fails the assertion that argv holds no secret. {tokens: 30000}
+- [x] 4.1 After 3.3, add the `console` role to `packages/lagrange_host` with `lagrange-console.service`, its proxy site and env-file secrets, and its Molecule assertion that the unit is active and answers 403 without a session (design D6). Verify `mix host.rehearse console`. Oracle: a unit with the secret key in `ExecStart` fails the assertion that argv holds no secret. {tokens: 30000}
+  Verify: `mix host.rehearse console` passes (scenario:console, converge and verify: the unit is active, `/machines` without a session is refused, no secret in the unit or argv); the release serves HTTP through `{:bandit, "~> 1.5"}` with `adapter: Bandit.PhoenixAdapter`, and the console's 27 tests pass
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/console/templates/lagrange-console.service.j2 -- `ExecStart={{ lagrange_console_bin }} start` became `ExecStart={{ lagrange_console_bin }} start --secret-key-base {{ lagrange_console_secrets.SECRET_KEY_BASE }}`
+  Caught-by: packages/lagrange_host/priv/ansible/roles/console/tasks/main.yml -- "Read-back, the console is active, refuses without a session and holds no secret in argv"
 
 ## 5. Prove
 
