@@ -112,10 +112,6 @@ defmodule Lagrange.Resource.Secrets.Encrypted do
     }
   end
 
-  @doc "Decodes and caches the configured keys now, so no later read has to."
-  @spec warm() :: :ok
-  defdelegate warm(), to: Key
-
   defp split(stored) do
     case Base.decode64(stored) do
       {:ok, <<iv::binary-size(@iv_bytes), tag::binary-size(@tag_bytes), ciphertext::binary>>} ->

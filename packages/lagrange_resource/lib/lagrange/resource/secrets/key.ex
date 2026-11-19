@@ -16,14 +16,15 @@ defmodule Lagrange.Resource.Secrets.Key do
   """
 
   @variable "LAGRANGE_SECRET_KEY"
+  @previous_variable "LAGRANGE_SECRET_PREVIOUS_KEY"
   @bytes 32
 
   @doc "The current key. Raises, naming the variable, when none is configured."
   @spec current!() :: binary()
   def current! do
     case configured(:key) do
-      nil -> raise ArgumentError, missing_message()
-      encoded -> decode!(encoded)
+      nil -> raise ArgumentError, elem(check(nil), 1)
+      encoded -> decode!(encoded, @variable)
     end
   end
 
@@ -33,7 +34,7 @@ defmodule Lagrange.Resource.Secrets.Key do
   def previous do
     case configured(:previous_key) do
       nil -> nil
-      encoded -> decode!(encoded)
+      encoded -> decode!(encoded, @previous_variable)
     end
   end
 
@@ -51,31 +52,32 @@ defmodule Lagrange.Resource.Secrets.Key do
 
   @doc false
   # `:ok` when `encoded` is a Base64 key of 32 bytes, else `{:error, message}`
-  # naming the variable and how to make a key; the kernel boot check calls it.
+  # naming `variable` and how to make a key; the kernel boot check calls it.
   # The message never holds the key.
-  @spec check(String.t() | nil) :: :ok | {:error, String.t()}
-  def check(nil), do: {:error, missing_message()}
+  @spec check(String.t() | nil, String.t()) :: :ok | {:error, String.t()}
+  def check(encoded, variable \\ @variable)
+  def check(nil, variable), do: {:error, "#{variable} is not set. " <> how_to_make()}
 
-  def check(encoded) when is_binary(encoded) do
+  def check(encoded, variable) when is_binary(encoded) do
     case Base.decode64(encoded) do
       {:ok, raw} when byte_size(raw) == @bytes ->
         :ok
 
       {:ok, raw} ->
         {:error,
-         "#{@variable} must decode to #{@bytes} bytes, got #{byte_size(raw)}. " <> how_to_make()}
+         "#{variable} must decode to #{@bytes} bytes, got #{byte_size(raw)}. " <> how_to_make()}
 
       :error ->
-        {:error, "#{@variable} must be Base64. " <> how_to_make()}
+        {:error, "#{variable} must be Base64. " <> how_to_make()}
     end
   end
 
   @doc false
-  @spec decode!(String.t()) :: binary()
-  def decode!(encoded) do
+  @spec decode!(String.t(), String.t()) :: binary()
+  def decode!(encoded, variable \\ @variable) do
     case :persistent_term.get({__MODULE__, encoded}, :miss) do
       :miss ->
-        case check(encoded) do
+        case check(encoded, variable) do
           :ok ->
             raw = Base.decode64!(encoded)
             :persistent_term.put({__MODULE__, encoded}, raw)
@@ -91,12 +93,8 @@ defmodule Lagrange.Resource.Secrets.Key do
   end
 
   defp configured(option) do
-    :lagrange_resource
-    |> Lagrange.Config.get_env(Lagrange.Resource.Secrets, [])
-    |> Keyword.get(option)
+    Keyword.get(Lagrange.Resource.Config.secrets(), option)
   end
-
-  defp missing_message, do: "#{@variable} is not set. " <> how_to_make()
 
   defp how_to_make,
     do: "Make a key with `openssl rand -base64 32` and keep it with the host's backups."

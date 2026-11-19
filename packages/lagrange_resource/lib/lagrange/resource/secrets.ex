@@ -39,4 +39,48 @@ defmodule Lagrange.Resource.Secrets do
   use Spark.Dsl.Extension,
     sections: [@secrets],
     transformers: [Lagrange.Resource.Secrets.Transformers.Seal]
+
+  @doc """
+  The value of `record`'s declared secret `field`, for platform code
+  (`platform/FR-281`). Loads the field without authorization when the record
+  was read without it, opens it, and emits `[:lagrange, :secret, :reveal]`
+  with the resource, field, record id, caller module and `:ok` or `:error`,
+  never the value.
+
+      require Lagrange.Resource.Secrets
+      {:ok, api_key} = Lagrange.Resource.Secrets.reveal(connection, :api_key)
+
+  Answers `{:ok, nil}` for an empty secret and
+  `{:error, %Lagrange.Resource.Secrets.Error{}}` for one that does not open.
+  """
+  defmacro reveal(record, field) do
+    caller = __CALLER__.module
+
+    quote do
+      Lagrange.Resource.Secrets.Reveal.reveal(unquote(record), unquote(field), unquote(caller))
+    end
+  end
+
+  @doc "`reveal/2`, raising `Lagrange.Resource.Secrets.Error` when the value does not open."
+  defmacro reveal!(record, field) do
+    caller = __CALLER__.module
+
+    quote do
+      Lagrange.Resource.Secrets.Reveal.reveal!(unquote(record), unquote(field), unquote(caller))
+    end
+  end
+
+  @doc "The attributes `resource` declares secret, in declaration order; `[]` without the extension."
+  @spec declared(module()) :: [atom()]
+  def declared(resource) do
+    if Code.ensure_loaded?(resource) and function_exported?(resource, :spark_dsl_config, 0) and
+         __MODULE__ in Spark.extensions(resource) do
+      resource
+      |> Spark.Dsl.Extension.get_entities([:secrets])
+      |> Enum.filter(&is_struct(&1, Declared))
+      |> Enum.map(& &1.name)
+    else
+      []
+    end
+  end
 end

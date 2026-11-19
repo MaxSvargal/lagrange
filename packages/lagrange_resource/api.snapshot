@@ -151,6 +151,7 @@ fun Lagrange.Resource.RowLevelSecurity.set/2
 fun Lagrange.Resource.RowLevelSecurity.setting/0
 fun Lagrange.Resource.RowLevelSecurity.statement/0
 fun Lagrange.Resource.RowLevelSecurity.statements/3
+fun Lagrange.Resource.Secrets.declared/1
 fun Lagrange.Resource.operator?/1
 fun Lagrange.Resource.operator_access/1
 fun Lagrange.Resource.repo/0

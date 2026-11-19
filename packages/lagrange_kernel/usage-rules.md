@@ -38,6 +38,9 @@ Lagrange.Assets.list_assets_for_project(project_id, scope: scope)
   product on its definition, not in config (`platform/FR-079`, `platform/FR-102`).
 - A suite starts the same tree with `LagrangeTestKit.start_platform/1`.
 - A package reads its environment in its `Config` module only.
+- Set `LAGRANGE_SECRET_KEY` (`openssl rand -base64 32`) on every host and keep
+  it with the backups: it opens every declared secret (`lagrange_resource:secrets`).
+  A production boot without a valid one stops.
 
 ## The platform names no product
 

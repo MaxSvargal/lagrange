@@ -91,7 +91,7 @@ Lagrange.Resource.Secrets, [key: [type: :string, variable:
 "LAGRANGE_SECRET_KEY", required_in: [:prod]], previous_key: [type: :string,
 variable: "LAGRANGE_SECRET_PREVIOUS_KEY"]]}`, the same shape as the
 model-access row; `boot_checks/0` gains `secret_key:`, which decodes the
-key, checks 32 bytes and calls `Encrypted.warm/0`. The suite key is a fixed
+key, checks 32 bytes and calls `Key.warm/0`. The suite key is a fixed
 constant in the kernel's test config. Alternative: reuse
 `SANDBOX_CREDENTIAL_KEY`. Rejected (a separate key confirmed by the
 orchestrator on 2026-11-19): it belongs to a package a product may

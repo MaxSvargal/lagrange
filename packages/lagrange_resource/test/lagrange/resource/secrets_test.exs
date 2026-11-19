@@ -9,7 +9,9 @@ defmodule Lagrange.Resource.SecretsTest do
   use Lagrange.Resource.Test.DataCase
 
   require Ash.Query
+  require Lagrange.Resource.Secrets
 
+  alias Lagrange.Resource.Secrets
   alias Lagrange.Resource.Secrets.{Encrypted, Error, Sealed}
   alias Lagrange.Resource.Test.Compile
   alias Lagrange.Resource.TestRepo
@@ -224,5 +226,63 @@ defmodule Lagrange.Resource.SecretsTest do
       assert Exception.message(error) =~ inspect(module)
       assert Exception.message(error) =~ unquote(message)
     end
+  end
+
+  defp watch_reveals(id) do
+    test = self()
+    handler = "secret-reveal-#{System.unique_integer([:positive])}"
+
+    :ok =
+      :telemetry.attach(
+        handler,
+        [:lagrange, :secret, :reveal],
+        fn _event, measurements, metadata, _config ->
+          if metadata.id == id, do: send(test, {:revealed, measurements, metadata})
+        end,
+        nil
+      )
+
+    on_exit(fn -> :telemetry.detach(handler) end)
+  end
+
+  @tag scenario: "platform/FR-281/S2"
+  @tag subject: "platform/FR-281/S2/reveal-is-observable-without-the-value"
+  test "reveal returns the value, and one event names who asked without it" do
+    record = create("k-123")
+    watch_reveals(record.id)
+
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        send(self(), {:result, Secrets.reveal(record, :api_key)})
+      end)
+
+    assert_received {:result, {:ok, "k-123"}}
+    assert_received {:revealed, measurements, metadata}
+
+    assert %{resource: Fixture, field: :api_key, caller: __MODULE__, result: :ok} = metadata
+    assert metadata.id == record.id
+    refute_received {:revealed, _, _}
+    refute inspect({measurements, metadata}, limit: :infinity, structs: false) =~ "k-123"
+    refute log =~ "k-123"
+  end
+
+  @tag scenario: "platform/FR-281/S2"
+  @tag subject: "platform/FR-281/S2/a-refused-reveal-is-observable-without-the-value"
+  test "a reveal that does not open answers an error, records it, and holds no value" do
+    record = create("k-123")
+    watch_reveals(record.id)
+
+    TestRepo.query!("UPDATE secret_fixtures SET api_key = $1 WHERE id = $2", [
+      Base.encode64(:crypto.strong_rand_bytes(40)),
+      Ecto.UUID.dump!(record.id)
+    ])
+
+    assert {:error, %Error{field: "api_key"} = error} = Secrets.reveal(record, :api_key)
+    assert_received {:revealed, _, %{result: :error}}
+    refute Exception.message(error) =~ "k-123"
+    assert_raise Error, fn -> Secrets.reveal!(record, :api_key) end
+    assert_raise ArgumentError, ~r/declares no secret :id/, fn -> Secrets.reveal(record, :id) end
+    assert Secrets.declared(Token) == [:token, :settings]
+    assert Secrets.declared(Domain) == []
   end
 end

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The `secret_key` boot check: a production boot stops when `LAGRANGE_SECRET_KEY` is unset or not 32 bytes of Base64, or `LAGRANGE_SECRET_PREVIOUS_KEY` is set and invalid, naming the variable; dev and test warn (`platform/FR-280`). Both are kernel config keys. Webhook endpoint signing secrets are declared secrets: `register` and `rotate_secret` return the new secret once as the result's `:secret` metadata, no longer as the attribute, and a migration seals the secrets of endpoints stored before the upgrade (`webhooks/FR-007`).
+
 - Oban job meta carries the test owner as `lagrange_owner`, and the platform drain broadcasts and listens on `lagrange:drain`; both still read the old `axonn_owner` and `axonn:drain` until 2026-12-31 (`platform/FR-274`). The kernel's test repo defaults its database to `lagrange_kernel_test`.
 
 - A product declares the languages it speaks besides English: `locales do locale :zh, name: "中文", english: "Chinese" end` (`platform/FR-035`). `Lagrange.Accounts.Locale` is `[:en | declared]` at run time, its `label/1` is the declared `name`, and a stored language the product no longer declares reads as English and is logged once (`accounts/FR-010`). The kernel's `language` Gettext domain is gone. The upgrade writes the section into a product whose `priv/gettext` has a `ru` or `zh` directory, each language's own name read from the kernel's `locales` catalogue, and names any other language it finds for the product to declare itself.

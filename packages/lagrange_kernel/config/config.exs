@@ -25,6 +25,10 @@ if config_env() == :test do
     ]
 
   config :lagrange_resource, Lagrange.Verification.Runtime, mode: :assert
+
+  config :lagrange_resource, Lagrange.Resource.Secrets,
+    key: "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc="
+
   config :lagrange_resource, test_isolation: Lagrange.Platform.TestSupport.Isolation
 
   config :lagrange_kernel, Lagrange.Webhooks,
