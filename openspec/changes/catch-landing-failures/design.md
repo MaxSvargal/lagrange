@@ -48,11 +48,23 @@ alerts with no change there.
    Alternative: one ledger under `git rev-parse --git-common-dir`;
    rejected, concurrent gates in lanes would write one file.
 
+5. **The preflight repairs local inputs instead of only naming them.**
+   Built assets and `node_modules` are derived from tracked files and
+   cost seconds to make, so a gap there is repaired, not reported
+   (the product rule: tolerate and fix). A gap the preflight cannot
+   repair by itself (database, disk, toolchain pins) stays a report.
+   Staleness is by mtime of `priv/static/assets` against `assets/`;
+   a content hash was rejected as slower with no observed miss.
+   Enforcement: `testing/FR-1361` scenarios in
+   `test/gatehouse/gate_preflight_test.exs`.
+
 ### Reuse record
 
 - `Gatehouse.PassImport` (`packages/gatehouse/lib/gatehouse/pass_import.ex`):
   its tree-equality check is reused for sibling rows; its ssh read is not
   needed.
+- `Gatehouse.Preflight` npm check (`packages/gatehouse/lib/gatehouse/preflight.ex:84`): reused for the
+  `node_modules` detection; the repair runs its printed fix command.
 - `Gatehouse.Gates.ledger/2`: reused as the per-worktree path.
 - `LagrangeHost.Report` and the `gateway()` item of `lagrange-status`:
   the capacity item follows the same `(state, name, detail)` shape.
@@ -101,7 +113,8 @@ per worktree, under 50 ms for today's ~20 worktrees.
 
 ### Complexity
 
-Status O(gateways + waiting starts); pass lookup O(worktrees × rows).
+Status O(gateways + waiting starts); pass lookup O(worktrees × rows);
+asset staleness O(files under `assets/`, excluding `node_modules`).
 
 ### Resource bounds
 

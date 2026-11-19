@@ -34,3 +34,12 @@ scenarios:
   - id: testing/FR-1360/S2
     test: test/gatehouse/passed_worktrees_test.exs
     app: gatehouse
+  - id: testing/FR-1361/S1
+    test: test/gatehouse/gate_preflight_test.exs
+    app: gatehouse
+  - id: testing/FR-1361/S2
+    test: test/gatehouse/gate_preflight_test.exs
+    app: gatehouse
+  - id: testing/FR-1361/S3
+    test: test/gatehouse/gate_preflight_test.exs
+    app: gatehouse

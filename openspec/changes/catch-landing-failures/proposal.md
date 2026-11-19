@@ -1,7 +1,7 @@
 ## Why
 
 Landing the sandbox refit fix (Lagrange `5b8ad9c48`, Axonn pin bump on
-2026-11-19) hit four failures that no check caught where they started:
+2026-11-19) hit five failures that no check caught where they started:
 
 - **Sandboxes stopped starting after a release and nothing said so.** On
   the Axonn host the one gateway held 9216 MB reserved against a 4600 MB
@@ -23,6 +23,11 @@ Landing the sandbox refit fix (Lagrange `5b8ad9c48`, Axonn pin bump on
   `lagrange-wt/refit-placements`, and the push from the main checkout was
   refused with "prepush has no recorded pass": the ledger is per checkout
   (`packages/gatehouse/lib/gatehouse/gates.ex:1242`).
+- **A worktree without built assets turned the gate red.** Axonn's
+  `prepush` in a fresh worktree failed the admin passkey journey because
+  `apps/axonn_admin/priv/static/assets` was never built; the preflight
+  (`packages/gatehouse/lib/gatehouse/preflight.ex:84`) checks
+  `node_modules` but not built assets, so 46 minutes of lanes ran first.
 
 ## What Changes
 
@@ -36,6 +41,9 @@ Landing the sandbox refit fix (Lagrange `5b8ad9c48`, Axonn pin bump on
   pinned Lagrange ref is not reachable from the framework's `main`.
 - `mix gatehouse.passed` accepts a pass recorded for the same commit and
   tree in another worktree of the same repository.
+- The gate preflight builds an app's missing or stale static assets (and
+  installs a missing `node_modules`) before the first step, and stops the
+  gate only when that repair fails.
 
 ## Capabilities
 
@@ -51,7 +59,7 @@ None.
 - `platform`: `platform/FR-277`, a product's framework pin is on the
   framework's `main`.
 - `gates`: `testing/FR-1360`, a pass is shared between worktrees of one
-  repository.
+  repository; `testing/FR-1361`, the preflight builds missing assets.
 
 ## Non-Goals
 
@@ -70,7 +78,8 @@ None.
 - `packages/lagrange_hosting`: a capacity reading of the gateways and the
   waiting starts, which the release's `rpc` answers.
 - `packages/lagrange_gen`: `mix lagrange.upgrade` and a pin check.
-- `packages/gatehouse`: `Gatehouse.Gates.ledger/2` readers.
+- `packages/gatehouse`: `Gatehouse.Gates.ledger/2` readers and
+  `Gatehouse.Preflight`.
 
 ## Consumers
 

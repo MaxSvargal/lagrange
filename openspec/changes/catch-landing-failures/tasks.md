@@ -18,6 +18,10 @@
 
 - [ ] 4.1 Read sibling worktrees' `_build/<gate>.passed` in `mix gatehouse.passed` (`packages/gatehouse`), reusing the tree check of `Gatehouse.PassImport`; oracle: `test/gatehouse/passed_worktrees_test.exs` `testing/FR-1360/S1` and S2 over two worktrees of a temporary repository
 
-## 5. Gates
+## 5. Preflight repairs
 
-- [ ] 5.1 Run `mix precommit` and `mix openspec.check`; oracle: both exit 0
+- [ ] 5.1 Detect apps with an `assets.build` alias and missing or stale `priv/static/assets` in `Gatehouse.Preflight`, run `npm ci` then `mix assets.build` for them, and report a gap only on failure; oracle: `test/gatehouse/gate_preflight_test.exs` `testing/FR-1361/S1` to S3 over a temporary project
+
+## 6. Gates
+
+- [ ] 6.1 Run `mix precommit` and `mix openspec.check`; oracle: both exit 0
