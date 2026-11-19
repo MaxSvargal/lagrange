@@ -16,10 +16,13 @@ defmodule Lagrange.Loop.LimitHold do
 
   @prefix "limit:"
 
-  @doc "The account of this process: the agent CLI's configuration directory."
-  @spec account() :: String.t()
-  def account,
-    do: Lagrange.Env.get("CLAUDE_CONFIG_DIR") || Path.join(System.user_home!(), ".claude")
+  @doc """
+  The default account of `config`, the loop's settings: the agent CLI's
+  configuration directory `Lagrange.Loop.Config.config_dir/1` names, never
+  the process's `CLAUDE_CONFIG_DIR` (`coding-loop/FR-471`).
+  """
+  @spec account(keyword()) :: String.t()
+  def account(config \\ []), do: Lagrange.Loop.Config.config_dir(config)
 
   @doc "Holds `account`'s turns until `until` for `reason`, set by `by`."
   @spec place(String.t(), DateTime.t(), String.t(), String.t()) :: :ok

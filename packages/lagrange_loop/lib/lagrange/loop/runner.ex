@@ -587,7 +587,7 @@ defmodule Lagrange.Loop.Runner do
           agent: st.agent,
           agent_opts: st.agent_opts,
           limit_notify: limit_notify(st, change),
-          pool: Accounts.pool(st.profile),
+          pool: Accounts.pool(st.profile, st.config),
           machine: {HostProfile.turns_dir(st.profile), st.config[:lanes]}
         },
         Map.new(st.review)
@@ -1547,7 +1547,9 @@ defmodule Lagrange.Loop.Runner do
 
   # The skills a new session is given, with source and hash (`coding-loop/FR-144`).
   defp session_skills(st, task) do
-    Skills.records(st.worktree, [skill_name(st, task), "lagrange-lane-protocol"])
+    Skills.records(st.worktree, [skill_name(st, task), "lagrange-lane-protocol"],
+      config_dir: Config.config_dir(st.config)
+    )
   end
 
   defp skill_name(st, task) do
@@ -1562,7 +1564,7 @@ defmodule Lagrange.Loop.Runner do
   defp skill(st, run, task) do
     name = skill_name(st, task)
 
-    case Skills.find(st.worktree, name) do
+    case Skills.find(st.worktree, name, config_dir: Config.config_dir(st.config)) do
       {:ok, invoked} ->
         invoked
 
@@ -1772,7 +1774,7 @@ defmodule Lagrange.Loop.Runner do
       request,
       &st.agent.turn(&1, st.agent_opts),
       [
-        pool: Accounts.pool(st.profile),
+        pool: Accounts.pool(st.profile, st.config),
         machine: {HostProfile.turns_dir(st.profile), lanes},
         waiting: fn ->
           source = if Map.has_key?(st.profile.given, :lanes), do: "profile", else: "loop"

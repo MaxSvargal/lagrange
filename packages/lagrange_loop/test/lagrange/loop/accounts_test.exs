@@ -247,7 +247,11 @@ defmodule Lagrange.Loop.AccountsTest do
       run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}, run: &send(test, {:env, &1.env})}])
 
     assert_received {:env, env}
-    refute List.keymember?(env, "CLAUDE_CONFIG_DIR", 0)
+    # coding-loop/FR-471 sets the default account's dir, never the caller's (SCR-004 of
+    # fix-three-product-lane-tooling-defects-found-on-1115 for this scenario's text).
+    assert List.keyfind(env, "CLAUDE_CONFIG_DIR", 0) ==
+             {"CLAUDE_CONFIG_DIR", Path.join(System.user_home!(), ".claude")}
+
     refute List.keymember?(env, "CLAUDE_CODE_OAUTH_TOKEN", 0)
   end
 

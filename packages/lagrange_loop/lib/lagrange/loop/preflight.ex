@@ -20,7 +20,7 @@ defmodule Lagrange.Loop.Preflight do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Git, Rehearsal, Skills, Tasks}
+  alias Lagrange.Loop.{Config, Git, Rehearsal, Skills, Tasks}
 
   @rehearsal_ms 1_000
   @reading {__MODULE__, :reading}
@@ -50,7 +50,7 @@ defmodule Lagrange.Loop.Preflight do
       ),
       forbidden(start.env, start.config[:forbidden_env]),
       error(database.()),
-      protocol(start.root),
+      protocol(start.root, Config.config_dir(start.config)),
       mutants(start)
     ])
   end
@@ -69,8 +69,8 @@ defmodule Lagrange.Loop.Preflight do
   defp error(:ok), do: []
   defp error({:error, text}), do: [text]
 
-  defp protocol(root) do
-    case Skills.find(root, "lagrange-lane-protocol") do
+  defp protocol(root, config_dir) do
+    case Skills.find(root, "lagrange-lane-protocol", config_dir: config_dir) do
       {:ok, _} ->
         []
 
