@@ -50,6 +50,28 @@ defmodule Lagrange.Loop.Slot do
         do: {path, owner}
   end
 
+  @doc """
+  The ids of the live `loops` (rows with `id` and `worktree`) that hold no
+  worktree while they wait for a slot of `pool` (`coding-loop/FR-588`): no
+  slot names them as its owner and their recorded worktree is no plain one.
+  With no pool, none: a loop without a pool never waits for a slot.
+  """
+  @spec waiting([map()], map() | nil) :: MapSet.t(String.t())
+  def waiting(_loops, nil), do: MapSet.new()
+
+  def waiting(loops, pool) do
+    owners = MapSet.new(held(pool.dir), &elem(&1, 1))
+
+    for l <- loops,
+        not MapSet.member?(owners, l.id),
+        not plain?(l.worktree),
+        into: MapSet.new(),
+        do: l.id
+  end
+
+  defp plain?(nil), do: false
+  defp plain?(path), do: not slot?(path) and File.dir?(path)
+
   @doc "The lock key each slot of the pool directory `dir` was last prepared at."
   @spec keys(Path.t() | nil) :: [String.t()]
   def keys(nil), do: []

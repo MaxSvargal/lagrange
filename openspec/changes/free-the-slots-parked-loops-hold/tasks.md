@@ -18,7 +18,10 @@
 
 ## 3. Watch room
 
-- [ ] 3.1 Write `coding-loop/FR-588/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/watch_slot_room_test.exs`; S1 is red on the base, where `Watch.room/1` subtracts every live loop. Then mark each live loop by whether it holds a worktree, subtract only those, and add the free-slot bound and its reason (design D4). Verify S1, S2 and the existing watch limit scenarios. Oracle: counting every live row fails S1; checking only the machine limit fails S2.
+- [x] 3.1 Write `coding-loop/FR-588/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/watch_slot_room_test.exs`; S1 is red on the base, where `Watch.room/1` subtracts every live loop. Then mark each live loop by whether it holds a worktree, subtract only those, and add the free-slot bound and its reason (design D4). Verify S1, S2 and the existing watch limit scenarios. Oracle: counting every live row fails S1; checking only the machine limit fails S2.
+  Verify: `mix test test/lagrange/loop/watch_slot_room_test.exs` - 2 passed; both failed before the code (0/2: S1 started nothing, S2 had no `Watch.live/2`). The watch, limits, load admission, orchestrator, subscription limit, same ask, accounts, status, plan status, slot, slot wait, parked slot and reap slots tests - 134 passed. S1 runs a full `Watch.tick/2` with a turns limit of 2; S2 calls `Watch.decide/2` with `Watch.slots/1`, since a tick returns an ended loop's slot before it decides (`coding-loop/FR-587`). A loop holds a worktree when a slot of the pool names it or its recorded worktree is a plain one; with no pool every live loop counts, as before.
+  Fault-injection: `holding/1` counted every live row (`length(live)`); `decide/2` checked only the machine limit (`false && slot_full(...)`); status showed a slot waiter as `running`.
+  Caught-by: every live row - `coding-loop/FR-588/S1` (`assert_received {:started, "code", ["c"], _}`); machine limit only - `coding-loop/FR-588/S2` (`assert decision.start == []`); status - `coding-loop/FR-588/S1` (`Status.report(root, profile) =~ "... y: waiting for a slot"`).
 
 ## 4. Gates
 
