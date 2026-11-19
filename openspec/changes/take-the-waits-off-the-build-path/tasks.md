@@ -10,7 +10,7 @@
 
 - [ ] 2.1 The `awaiting_capacity` phase in `Deployment.Phases`, the build phase's mapping of `no_capacity` and the `AwaitCapacity` retries with the deadline and the cancel, by D4 (`sandbox/FR-321`). Verify S1–S3 in `packages/lagrange_hosting/test/lagrange/hosting/deployments/await_capacity_test.exs`, with a placements double. Property: for all generated sequences of admit answers, the deployment completes if and only if room appears before the deadline, and it never leaves the serving version.
 - [ ] 2.2 Remove the cap rule for sandboxes with no environment in `Reservation` (`sandbox/FR-322`). Verify S1–S2 in `packages/lagrange_hosting/test/lagrange/hosting/beam/browser_reservation_test.exs` and `gateway_admission_test.exs`. Property: for all generated readings, a browser's reservation equals a same-sized application's.
-- [ ] 2.3 The `start_lost` sweep beside `release_dead/0`, by D6 (`sandbox/FR-323`). Verify S1–S2 in `packages/lagrange_hosting/test/lagrange/hosting/stuck_starting_test.exs`. Oracle: dropping the job check makes S2 fail.
+- [ ] 2.3 The `start_withdrawn` sweep beside `release_dead/0`, by D6 (`sandbox/FR-323`). Verify S1–S3 in `packages/lagrange_hosting/test/lagrange/hosting/stuck_starting_test.exs`. Oracle: dropping the request check makes S2 fail.
 
 ## 3. Gates
 

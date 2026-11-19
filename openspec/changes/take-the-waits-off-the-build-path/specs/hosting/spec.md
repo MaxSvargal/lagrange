@@ -37,18 +37,23 @@ Evidence: Axonn production, 2026-11-19. A capture asked for its cap of 3072 MB o
 - **WHEN** a browser has no readings
 - **THEN** its admission reserves its cap
 
-### Requirement: `sandbox/FR-323` — a record whose start was lost is released
+### Requirement: `sandbox/FR-323` — a queued start nobody asked for again is withdrawn
 
-A record that has been `starting` for longer than a configured bound (15 minutes by default), with no start job queued, scheduled, running or retrying for it, SHALL be marked `failed` with the reason `start_lost`, and its placement SHALL be released in the same transaction. `start_lost` is a host cause: a visitor's next request starts the record again (`sandbox/FR-313`).
+A record that has been `starting` for longer than a configured bound (15 minutes by default) SHALL be set `stopped` with the reason `start_withdrawn`, and its `AwaitCapacity` job, if any, SHALL be cancelled, when no request reached the record within that bound or no start job is queued, scheduled, running or retrying for it. `start_withdrawn` is not a failure and never the tenant's: a visitor's next request starts the record again (`sandbox/FR-313`). A record that a request reached within the bound keeps its place in the queue.
 
-Evidence: Axonn production, 2026-11-19. 36 records were `starting` with no job, 7 of them since 2026-11-18.
+Evidence: Axonn production, 2026-11-19 10:37 UTC. 33 records were `starting`, each with a scheduled `AwaitCapacity` job and no placement: 27 development previews and 6 on-demand production applications, created between 2026-09-21 and 2026-11-17. Each wake rechecks all of them while 16 running applications hold the gateway.
 
-#### Scenario: a lost start is released {#sandbox/FR-323/S1}
+#### Scenario: a start nobody waits for is withdrawn {#sandbox/FR-323/S1}
+
+- **WHEN** a record has waited in `starting` for 20 minutes and no request reached it in the last 15
+- **THEN** it reads `stopped` with `start_withdrawn`, its `AwaitCapacity` job is cancelled, and the next request to it queues a fresh start
+
+#### Scenario: a start a visitor waits for stays queued {#sandbox/FR-323/S2}
+
+- **WHEN** a record has waited in `starting` for 20 minutes and a request reached it 2 minutes ago
+- **THEN** it stays `starting` and its job stays scheduled
+
+#### Scenario: a start with no job is withdrawn {#sandbox/FR-323/S3}
 
 - **WHEN** a record has been `starting` for 20 minutes and no job exists for it
-- **THEN** it reads `failed` with `start_lost`, and its gateway's reserved memory drops by its placement
-
-#### Scenario: a queued start is left alone {#sandbox/FR-323/S2}
-
-- **WHEN** a record has been `starting` for 20 minutes and its start job is `scheduled`
-- **THEN** it stays `starting`
+- **THEN** it reads `stopped` with `start_withdrawn`

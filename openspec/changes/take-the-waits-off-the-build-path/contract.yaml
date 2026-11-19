@@ -40,3 +40,6 @@ scenarios:
   - id: sandbox/FR-323/S2
     test: test/lagrange/hosting/stuck_starting_test.exs
     app: lagrange_hosting
+  - id: sandbox/FR-323/S3
+    test: test/lagrange/hosting/stuck_starting_test.exs
+    app: lagrange_hosting
