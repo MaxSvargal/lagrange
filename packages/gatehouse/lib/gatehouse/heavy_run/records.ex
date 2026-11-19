@@ -103,16 +103,73 @@ defmodule Gatehouse.HeavyRun.Records do
   """
   @spec held_by(pos_integer()) :: String.t()
   def held_by(port) do
-    with %{"label" => label, "pid" => pid, "since" => since} = record <- read(port),
-         true <- alive?(pid),
-         {:ok, at, _offset} <- DateTime.from_iso8601(since) do
+    with %{"label" => label, "pid" => pid} = record <- live(port),
+         minutes when is_integer(minutes) <- minutes(record) do
       owner = if owner = owner(record), do: ", #{owner}", else: ""
-      minutes = div(DateTime.diff(DateTime.utc_now(), at), 60)
       "seat #{port} held by #{label}, pid #{pid}#{owner}, for #{minutes} min"
     else
       _ -> "seat #{port} held, no record"
     end
   end
+
+  @doc """
+  Every held seat of the account and every held host seat, each with the
+  record of its live holder or nil (`testing/FR-1415`). A seat is held when
+  its port does not bind; a free port is bound for a moment and released at
+  once, as `Gatehouse.HeavyRun.waits?/0` probes.
+  """
+  @spec held() :: [{pos_integer(), map() | nil}]
+  def held do
+    for port <- Gatehouse.HeavyRun.seats() ++ host_seats(), held?(port), do: {port, live(port)}
+  end
+
+  @doc """
+  The `status` line of a held seat: `seat P  LABEL  pid N  ACCOUNT REPO  M
+  min`, or `seat P  held, no record`.
+  """
+  @spec line({pos_integer(), map() | nil}) :: String.t()
+  def line({port, record}) do
+    with %{"label" => label, "pid" => pid} <- record,
+         minutes when is_integer(minutes) <- minutes(record) do
+      owner = if owner = owner(record), do: "  #{owner}", else: ""
+      "seat #{port}  #{label}  pid #{pid}#{owner}  #{minutes} min"
+    else
+      _ -> "seat #{port}  held, no record"
+    end
+  end
+
+  defp held?(port) do
+    case :gen_tcp.listen(port, ip: {127, 0, 0, 1}, active: false) do
+      {:ok, socket} ->
+        :gen_tcp.close(socket)
+        false
+
+      {:error, :eaddrinuse} ->
+        true
+
+      {:error, _reason} ->
+        false
+    end
+  end
+
+  # The record of `port` while the process it names lives.
+  defp live(port) do
+    with %{"pid" => pid} = record <- read(port),
+         true <- alive?(pid) do
+      record
+    else
+      _ -> nil
+    end
+  end
+
+  defp minutes(%{"since" => since}) do
+    case DateTime.from_iso8601(since) do
+      {:ok, at, _offset} -> div(DateTime.diff(DateTime.utc_now(), at), 60)
+      _ -> nil
+    end
+  end
+
+  defp minutes(_record), do: nil
 
   @doc "Whether OS process `pid` lives."
   @spec alive?(String.t() | integer()) :: boolean()

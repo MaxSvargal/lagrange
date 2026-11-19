@@ -462,9 +462,11 @@ defmodule Gatehouse.HeavyRun.Queue do
     queued = Enum.filter(tickets, &(&1["state"] == "queued"))
 
     holders =
-      for ticket <- running,
-          do:
-            "  #{ticket["id"]}  #{where(ticket)} #{since(now, ticket["admitted"] || ticket["enqueued"])}  #{Tickets.label(ticket)}"
+      for(
+        ticket <- running,
+        do:
+          "  #{ticket["id"]}  #{where(ticket)} #{since(now, ticket["admitted"] || ticket["enqueued"])}  #{Tickets.label(ticket)}"
+      ) ++ seat_lines(running)
 
     waiting =
       for {ticket, index} <- Enum.with_index(queued, 1) do
@@ -477,6 +479,16 @@ defmodule Gatehouse.HeavyRun.Queue do
       end
 
     Enum.join(["holders:" | none(holders)] ++ ["queue:" | none(waiting)], "\n")
+  end
+
+  # Every held seat but those a running ticket's runner holds, which keep the
+  # ticket's line (`testing/FR-1415`).
+  defp seat_lines(running) do
+    runners = for ticket <- running, ticket["state"] == "running", do: to_string(ticket["pid"])
+
+    for {_port, record} = seat <- Records.held(),
+        to_string((record || %{})["pid"]) not in runners,
+        do: "  " <> Records.line(seat)
   end
 
   defp where(%{"state" => "routed"} = ticket), do: "routed to #{ticket["seat"]}"

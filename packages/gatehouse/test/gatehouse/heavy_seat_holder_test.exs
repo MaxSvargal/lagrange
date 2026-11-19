@@ -173,4 +173,44 @@ defmodule Gatehouse.HeavySeatHolderTest do
       release(assert_started("A"))
     end
   end
+
+  # The `holders:` lines of `status`, up to `queue:`.
+  defp holders(context) do
+    {status, 0} = heavy(context, ["status"])
+    [_, lines] = Regex.run(~r/holders:\n(.*)queue:/s, status)
+    lines
+  end
+
+  describe "testing/FR-1415/S1" do
+    @describetag scenario: "testing/FR-1415/S1"
+
+    test "a holder outside the queue is listed", %{tmp_dir: dir} do
+      context = queue(dir)
+      first = holder(context, "mix prepush")
+      heard(first, "in")
+
+      lines = holders(context)
+
+      assert lines =~
+               ~r/^  seat #{seat_port(context)}  mix prepush  pid #{first.pid}  #{account()} #{Regex.escape(dir)}  \d+ min$/m,
+             lines
+
+      refute lines =~ "none"
+
+      let_go(first)
+    end
+  end
+
+  describe "testing/FR-1415/S2" do
+    @describetag scenario: "testing/FR-1415/S2"
+
+    test "a seat with no record is still listed", %{tmp_dir: dir} do
+      context = queue(dir)
+      port = seat_port(context)
+      {:ok, socket} = :gen_tcp.listen(port, ip: {127, 0, 0, 1}, active: false)
+      on_exit(fn -> :gen_tcp.close(socket) end)
+
+      assert holders(context) =~ ~r/^  seat #{port}  held, no record$/m
+    end
+  end
 end

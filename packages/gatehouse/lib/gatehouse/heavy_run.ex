@@ -392,7 +392,9 @@ defmodule Gatehouse.HeavyRun do
     end
   end
 
-  defp seats, do: for(index <- 0..(runs() - 1), do: port() - 2 * index)
+  @doc false
+  @spec seats() :: [pos_integer()]
+  def seats, do: for(index <- 0..(runs() - 1), do: port() - 2 * index)
 
   @doc "The number of heavy seats of this product on this machine."
   @spec count() :: pos_integer()
