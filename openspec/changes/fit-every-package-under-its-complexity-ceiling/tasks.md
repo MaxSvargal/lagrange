@@ -60,7 +60,7 @@ Goal of the group: `mix gatehouse.limits` lists no `env_vars` row for `gatehouse
 
 ## 6. `lagrange_app`
 
-- [ ] 6.1 Confirm `lagrange_app` fits: at the rebase `mix gatehouse.limits` lists no complexity row of the package, a later change having split `LagrangeApp.Probe`. Verify with `mix gatehouse.limits`; only if a row is listed, split the smallest overrun with a characterization test first in `packages/lagrange_app/test/lagrange_app/probe_navigation_test.exs`, by design D1.
+- [x] 6.1 Confirm `lagrange_app` fits: at the rebase `mix gatehouse.limits` lists no complexity row of the package, a later change having split `LagrangeApp.Probe`. Verify with `mix gatehouse.limits`; only if a row is listed, split the smallest overrun with a characterization test first in `packages/lagrange_app/test/lagrange_app/probe_navigation_test.exs`, by design D1.
   {no-behavior: a check of the report; no code unless a row is listed}
 
 ## 7. `lagrange_billing`
