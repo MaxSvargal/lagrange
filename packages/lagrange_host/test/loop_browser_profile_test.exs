@@ -110,8 +110,12 @@ defmodule LagrangeHost.LoopBrowserProfileTest do
   defp attachment(profile) do
     [_, attach] = Regex.run(~r/^profile \S+ (\S+) flags=\(unconfined\) \{$/m, profile)
 
-    case Regex.run(~r/^\{(.+)\}(\/.*)$/, attach) do
-      [_, homes, rest] -> for h <- String.split(homes, ","), do: h <> rest
+    # apparmor_parser 4.0.1 refuses an attachment that does not start with `/`
+    # ("unexpected TOK_CONDID"), so `{/home/a,/home/b}/...` never loads.
+    assert String.starts_with?(attach, "/"), "attachment #{attach} does not start with /"
+
+    case Regex.run(~r/^\/\{(.+)\}(\/.*)$/, attach) do
+      [_, homes, rest] -> for h <- String.split(homes, ","), do: "/" <> h <> rest
       nil -> [attach]
     end
   end
