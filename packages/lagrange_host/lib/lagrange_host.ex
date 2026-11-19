@@ -235,6 +235,7 @@ defmodule LagrangeHost do
   @spec converge(config(), Path.t(), keyword()) :: {String.t(), [String.t()], keyword()}
   def converge(config, root, opts \\ []) do
     playbook = Path.expand(config.playbook, root)
+    vars = Keyword.get(opts, :vars, System.get_env())
 
     args =
       ["--from", "ansible-core==" <> ansible_core(config, root), "ansible-playbook", playbook] ++
@@ -250,11 +251,10 @@ defmodule LagrangeHost do
       {"LAGRANGE_PRODUCT", config.release},
       {"LAGRANGE_SERVICES_FILE",
        Path.join(
-         System.get_env("LAGRANGE_PATH") || Path.join(root, "deps/lagrange"),
+         Map.get(vars, "LAGRANGE_PATH") || Path.join(root, "deps/lagrange"),
          "services.env"
        )}
-      | check_report(opts[:check_report]) ++
-          LagrangeHost.Proxy.env(Keyword.get(opts, :vars, System.get_env()))
+      | check_report(opts[:check_report]) ++ LagrangeHost.Proxy.env(vars)
     ]
 
     {"uvx", args, [cd: Path.dirname(playbook), env: env, stderr_to_stdout: true]}
