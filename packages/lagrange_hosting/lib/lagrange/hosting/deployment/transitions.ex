@@ -77,6 +77,7 @@ defmodule Lagrange.Hosting.Deployment.Transitions do
 
   defp failed_phase(:admitted), do: :admit
   defp failed_phase(:rolling_back), do: :rollback
+  defp failed_phase(:awaiting_capacity), do: :build
 
   defp failed_phase(state) do
     {^state, name, _work} = List.keyfind(Steps.phases(), state, 0)
