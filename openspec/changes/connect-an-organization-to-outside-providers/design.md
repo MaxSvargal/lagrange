@@ -101,8 +101,8 @@ refuses if not active, if the provider is a stub in prod, or if none
 exists; reveals credentials once; calls `provider.deliver/2`; then runs
 `record_success` or `record_failure` on the connection. `record_failure`
 increments `failure_count` atomically and transitions to `:paused` when
-`needs_person?` or the count reaches `integration_failure_limit` (default
-5); the pause carries an `effects` entry running
+`needs_person?` or the count reaches `config :lagrange_kernel,
+Lagrange.Integrations, failure_limit:` (default 5); the pause carries an `effects` entry running
 `Lagrange.Accounts.Notification.Notify` with subject
 `:integration_failing`, so the notification commits with the pause and is
 sent once.
@@ -341,7 +341,7 @@ email fallback, and segment counting.
 
 Extension points: product directions (`direction :x, adapter:`), optional
 `lookup/2` and `sensitive_keys/0`, the product's authority for who manages
-connections, `integration_failure_limit` config, and any notification
+connections, the `Lagrange.Integrations` `failure_limit` config, and any notification
 channel adapter built on `deliver/4`.
 
 ### Observability
