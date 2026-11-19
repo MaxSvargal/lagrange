@@ -752,8 +752,9 @@ defmodule Lagrange.Engine.Run.Lifecycle do
     )
 
     change(
-      {Lagrange.Engine.Run.Changes.CancelChildren, tail_of: [:fail, :cancel, :reroute, :strand]},
-      where: [action_is([:fail, :cancel, :reroute, :strand])]
+      {Lagrange.Engine.Run.Changes.CancelChildren,
+       tail_of: [:complete, :fail, :cancel, :reroute, :strand]},
+      where: [action_is([:complete, :fail, :cancel, :reroute, :strand])]
     )
   end
 

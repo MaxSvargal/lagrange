@@ -15,6 +15,7 @@ defmodule Lagrange.Hosting.Publish.Phases do
   alias Lagrange.Hosting
   alias Lagrange.Hosting.AdvisoryLock
   alias Lagrange.Hosting.Beam.Placements
+  alias Lagrange.Hosting.Deployment
   alias Lagrange.Hosting.Deployment.Transitions
   alias Lagrange.Hosting.MaterializedApp
   alias Lagrange.Hosting.ProvenVersion
@@ -105,10 +106,16 @@ defmodule Lagrange.Hosting.Publish.Phases do
 
   @doc false
   def build(run) do
+    case started_with_room(run) do
+      {:ok, record, run} -> built(run, record)
+      {:error, reason, run} -> {:error, {:build, Transitions.describe(reason)}, run}
+    end
+  end
+
+  defp built(run, record) do
     root = run.world.target_workspace
 
-    with {:ok, record} <- started_sandbox(run.world.target, deployment: run.deployment),
-         {:ok, record, slotted?} <- Candidate.forwarded(run.plan.mechanism, record),
+    with {:ok, record, slotted?} <- Candidate.forwarded(run.plan.mechanism, record),
          {:ok, credential} <- Credentials.fetch(record.id),
          :ok <- Credentials.reachable(credential),
          {:ok, _path} <- Credentials.install(root, credential, host: host(run.world.target)),
@@ -366,6 +373,79 @@ defmodule Lagrange.Hosting.Publish.Phases do
   defp lock_answer("missing"), do: "is missing from the commit"
   defp lock_answer("differs"), do: "differs from the prebuilt lock"
   defp lock_answer(other), do: "could not be compared: #{other}"
+
+  @doc """
+  The target's started sandbox, waiting in `:awaiting_capacity` while the host
+  has no room, until `:deploy_capacity_wait_ms` passes or the deployment is
+  cancelled (`sandbox/FR-321`). Answers the run with its deployment as read last.
+  """
+  @spec started_with_room(map()) :: {:ok, struct(), map()} | {:error, term(), map()}
+  def started_with_room(run) do
+    config = Lagrange.Config.get_env(:lagrange_hosting, Lagrange.Hosting.Publish, [])
+    wait_ms = Keyword.get(config, :deploy_capacity_wait_ms, :timer.minutes(30))
+    recheck_ms = Keyword.get(config, :deploy_capacity_recheck_ms, :timer.seconds(30))
+
+    start =
+      Lagrange.Resource.Binding.lookup({__MODULE__, :started_sandbox}) ||
+        fn target -> started_sandbox(target, deployment: run.deployment) end
+
+    deadline = System.monotonic_time(:millisecond) + wait_ms
+
+    case as_unavailable(start.(run.world.target)) do
+      {:error, {:sandbox_unavailable, :no_capacity}} ->
+        case Transitions.transition(run.deployment, run.world, :awaiting_capacity) do
+          %{state: :awaiting_capacity} = waiting ->
+            awaited(%{run | deployment: waiting}, start, deadline, recheck_ms)
+
+          _ended ->
+            {:error, {:sandbox_unavailable, :no_capacity}, run}
+        end
+
+      {:ok, record} ->
+        {:ok, record, run}
+
+      {:error, reason} ->
+        {:error, reason, run}
+    end
+  end
+
+  defp awaited(run, start, deadline, recheck_ms) do
+    remaining = deadline - System.monotonic_time(:millisecond)
+
+    if remaining <= 0 do
+      {:error, {:sandbox_unavailable, :no_capacity}, run}
+    else
+      Process.sleep(min(recheck_ms, remaining))
+      run = %{run | deployment: Ash.get!(Deployment, run.deployment.id, actor: run.world.actor)}
+
+      if run.deployment.state == :awaiting_capacity do
+        retried(run, as_unavailable(start.(run.world.target)), start, deadline, recheck_ms)
+      else
+        {:error, run.deployment.state, run}
+      end
+    end
+  end
+
+  defp as_unavailable({:error, :no_capacity}), do: {:error, {:sandbox_unavailable, :no_capacity}}
+  defp as_unavailable(result), do: result
+
+  defp retried(run, {:error, {:sandbox_unavailable, :no_capacity}}, start, deadline, recheck_ms),
+    do: awaited(run, start, deadline, recheck_ms)
+
+  defp retried(run, {:ok, record}, _start, _deadline, _recheck_ms) do
+    case Transitions.transition(run.deployment, run.world, :building) do
+      {:ok, building} -> {:ok, record, %{run | deployment: building}}
+      {:error, {_name, output}} -> {:error, output, run}
+    end
+  end
+
+  defp retried(run, {:error, reason}, _start, _deadline, _recheck_ms), do: {:error, reason, run}
+
+  @doc false
+  def bind_start(start) when is_function(start, 1) do
+    Process.put({__MODULE__, :started_sandbox}, start)
+    :ok
+  end
 
   # ⚠️ A sandbox that is not running is started rather than refused.
   #

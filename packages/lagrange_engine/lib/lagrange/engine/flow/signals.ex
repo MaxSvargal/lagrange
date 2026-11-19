@@ -3,7 +3,8 @@ defmodule Lagrange.Engine.Flow.Signals do
   Signals to a flow run (`agents/FR-465`, `agents/FR-468`): each is a
   `:signal_received` event written under the run's lock, and a run waiting
   for one gets a check job. A `wait on: {:signal, name}` takes the oldest
-  signal of that name no earlier wait took.
+  signal of that name no earlier wait took. A signal a detached step
+  `forwards:` reaches its child too (`engine/FR-607`).
   """
   @moduledoc tier: :internal
 
@@ -11,7 +12,10 @@ defmodule Lagrange.Engine.Flow.Signals do
 
   alias Lagrange.Engine
   alias Lagrange.Engine.Events
+  alias Lagrange.Engine.Flow.Info
   alias Lagrange.Engine.Flow.Runner
+  alias Lagrange.Engine.Flow.Step
+  alias Lagrange.Engine.Pipelines
   alias Lagrange.Engine.Run
   alias Lagrange.Engine.RunEvent
   alias Lagrange.Engine.Stage
@@ -58,16 +62,45 @@ defmodule Lagrange.Engine.Flow.Signals do
           )
 
           if run.state == :waiting, do: {:ok, _job} = Runner.enqueue(run.id, run.current_stage)
-          {:ok, :sent}
+          {:ok, run}
 
         {:error, reason} ->
           {:error, reason}
       end
     end)
     |> case do
-      {:ok, _sent} -> :ok
+      {:ok, {:ok, %Run{} = run}} -> forward(run, name, payload)
+      {:ok, %Run{} = run} -> forward(run, name, payload)
       {:error, reason} -> {:error, reason}
     end
+  end
+
+  # Hands `name` on to each detached child whose step `forwards:` it
+  # (`engine/FR-607`); a child already over takes none.
+  defp forward(%Run{origin: :flow} = run, name, payload) do
+    name = to_string(name)
+
+    with {:ok, module} <- Pipelines.fetch(run.pipeline),
+         [_ | _] = roles <- forwarding(module, name) do
+      run_id = run.id
+
+      Stage
+      |> Ash.Query.filter(run_id == ^run_id and role in ^roles and step_kind == :flow)
+      |> Ash.read!(authorize?: false)
+      |> Enum.each(fn %Stage{input: input} ->
+        _sent = deliver(input["child_run_id"], name, payload)
+      end)
+    end
+
+    :ok
+  end
+
+  defp forward(_run, _name, _payload), do: :ok
+
+  defp forwarding(module, name) do
+    for %Step{detached: true, forwards: forwards} = step <- Info.steps(module),
+        name in Enum.map(forwards, &to_string/1),
+        do: step.name
   end
 
   @doc """
@@ -106,7 +139,9 @@ defmodule Lagrange.Engine.Flow.Signals do
     end
   end
 
-  defp last_result(run_id) do
+  @doc "The result of the last top-level step `run_id` finished, or `nil`."
+  @spec last_result(String.t()) :: map() | nil
+  def last_result(run_id) do
     Stage
     |> Ash.Query.filter(
       run_id == ^run_id and not is_nil(finished_at) and is_nil(item) and is_nil(variant)

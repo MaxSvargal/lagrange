@@ -38,6 +38,22 @@ defmodule Lagrange.Hosting.SandboxRecord do
       change set_attribute(:failure_detail, nil)
       change atomic_update(:state_changed_at, expr(now()))
     end
+
+    update :withdraw_start do
+      description """
+      Withdraws a start that waited for room past its bound with nobody asking
+      for it: the record reads `stopped`, with the detail `start_withdrawn` and
+      no failure reason, so a visitor's next request starts it again
+      (`sandbox/FR-323`).
+      """
+
+      accept []
+      change set_attribute(:state, :stopped)
+      change set_attribute(:address, nil)
+      change set_attribute(:failure_reason, nil)
+      change set_attribute(:failure_detail, "start_withdrawn")
+      change atomic_update(:state_changed_at, expr(now()))
+    end
   end
 
   postgres do
