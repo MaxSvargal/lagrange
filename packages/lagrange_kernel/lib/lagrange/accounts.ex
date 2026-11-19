@@ -226,6 +226,11 @@ defmodule Lagrange.Accounts do
         action: :declined_email_for,
         args: [:tenant_id, :subject, :subject_ref]
       )
+
+      define(:notification_declined_on,
+        action: :declined_on,
+        args: [:tenant_id, :subject, :subject_ref, :channels]
+      )
     end
   end
 

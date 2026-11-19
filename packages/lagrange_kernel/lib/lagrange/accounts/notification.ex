@@ -107,17 +107,30 @@ defmodule Lagrange.Accounts.Notification do
     Lagrange.Accounts.memberships_in(tenant_id, authorize?: false, load: load)
   end
 
+  # A member is told by default unless they turned the subject off on every
+  # one of its default channels (`accounts/FR-092`).
   defp by_default(memberships, tenant_id, subject, subject_ref) do
-    if Declaration.default?(subject) do
-      with {:ok, declined} <-
-             Lagrange.Accounts.notification_email_declined_for(tenant_id, subject, subject_ref,
-               authorize?: false
-             ) do
-        declined = MapSet.new(declined, & &1.user_id)
-        {:ok, for(m <- memberships, not MapSet.member?(declined, m.user_id), do: m.user)}
-      end
-    else
-      {:ok, []}
+    case Declaration.default_channels(subject) do
+      [] ->
+        {:ok, []}
+
+      defaults ->
+        with {:ok, declined} <-
+               Lagrange.Accounts.notification_declined_on(
+                 tenant_id,
+                 subject,
+                 subject_ref,
+                 defaults,
+                 authorize?: false
+               ) do
+          declined_all =
+            declined
+            |> Enum.group_by(& &1.user_id, & &1.channel)
+            |> Enum.filter(fn {_user_id, channels} -> Enum.all?(defaults, &(&1 in channels)) end)
+            |> MapSet.new(fn {user_id, _channels} -> user_id end)
+
+          {:ok, for(m <- memberships, not MapSet.member?(declined_all, m.user_id), do: m.user)}
+        end
     end
   end
 
@@ -271,15 +284,15 @@ defmodule Lagrange.Accounts.Notification do
       answers = Map.new(answers, &{&1.channel, &1.enabled})
       addresses = Map.new(links, &{&1.channel, &1.address})
       available = Declaration.channel_names()
-      email? = Map.get(answers, :email, Declaration.default?(subject))
+      defaults = Declaration.default_channels(subject)
 
-      messengers =
-        for {channel, true} <- answers, channel != :email do
-          address = channel in available && address(channel, user_id, addresses)
-          if address, do: {channel, address}, else: {:email, nil}
-        end
-
-      Enum.uniq(if(email?, do: [{:email, nil}], else: []) ++ messengers)
+      # Per channel, the person's answer, else the subject's default
+      # (`accounts/FR-092`). A channel without an address goes by email.
+      for channel <- Enum.uniq(available ++ Map.keys(answers) ++ defaults),
+          Map.get(answers, channel, channel in defaults) do
+        route(channel, channel in available, user_id, addresses)
+      end
+      |> Enum.uniq()
     else
       {:error, reason} ->
         Logger.warning(
@@ -288,6 +301,13 @@ defmodule Lagrange.Accounts.Notification do
 
         [{:email, nil}]
     end
+  end
+
+  defp route(:email, _available?, _user_id, _addresses), do: {:email, nil}
+
+  defp route(channel, available?, user_id, addresses) do
+    address = available? && address(channel, user_id, addresses)
+    if address, do: {channel, address}, else: {:email, nil}
   end
 
   # An adapter that answers `address/1` needs no linked chat (`:in_app`);

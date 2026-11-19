@@ -7,7 +7,12 @@
 
 ## 2. Read-time defaults
 
-- [ ] 2.1 Write `accounts/FR-092/S1` to `S4` and `accounts/FR-094/S2` first in `packages/lagrange_kernel/test/lagrange/accounts/notification_defaults_test.exs` with a fixture channel adapter `:pager`; then add `NotificationPreference.declined_on` and make `by_default/4` and `channels/4` read the default per channel (D2). Verify the five scenarios and `test/lagrange/accounts/notification*_test.exs`. Oracle: a `channels/4` that applies the default only when the person has no answer on any channel loses `:pager` in S2 and fails it; a `by_default/4` that still reads `declined_email_for` drops the S2 member from recipients. {tokens: 45000}
+- [x] 2.1 Write `accounts/FR-092/S1` to `S4` and `accounts/FR-094/S2` first in `packages/lagrange_kernel/test/lagrange/accounts/notification_defaults_test.exs` with a fixture channel adapter `:pager`; then add `NotificationPreference.declined_on` and make `by_default/4` and `channels/4` read the default per channel (D2). Verify the five scenarios and `test/lagrange/accounts/notification*_test.exs`. Oracle: a `channels/4` that applies the default only when the person has no answer on any channel loses `:pager` in S2 and fails it; a `by_default/4` that still reads `declined_email_for` drops the S2 member from recipients. {tokens: 45000}
+  Verify: `cd packages/lagrange_kernel && mix test test/lagrange/accounts/notification*_test.exs` and every test naming `Notification.channels`, `recipients`, `notify` or `Channel.deliver` (44 green; four of the five scenarios red before the change). S4 reads `recipients/3` and `channels/4` for `:payment_due`, since the fixture product declares no sender for it. A default channel the release cannot deliver on goes by email, as an answered one did.
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/accounts/notification.ex -- `channels/4` applies the default only when the person has no answer on any channel
+  Caught-by: packages/lagrange_kernel/test/lagrange/accounts/notification_defaults_test.exs:128 -- "an answer off on email decides email only"
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/accounts/notification.ex -- `by_default/4` drops a member who turned off any default channel, as reading `declined_email_for` did
+  Caught-by: packages/lagrange_kernel/test/lagrange/accounts/notification_defaults_test.exs:128 -- "an answer off on email decides email only"
 
 ## 3. Unavailable for one organization
 
