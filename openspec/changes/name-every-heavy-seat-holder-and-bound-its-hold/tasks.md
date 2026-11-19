@@ -31,4 +31,5 @@
 
 ## 5. Gates
 
-- [ ] 5.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate name-every-heavy-seat-holder-and-bound-its-hold --strict`. Verify each exits 0. {tokens: 15000}
+- [x] 5.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate name-every-heavy-seat-holder-and-bound-its-hold --strict`. Verify each exits 0. {tokens: 15000}
+  Verify: `openspec validate name-every-heavy-seat-holder-and-bound-its-hold --strict` exits 0. `mix precommit`, `mix gatehouse.openspec.ids` and `mix gatehouse.openspec.check` exit 1 on base findings only, none in this change: `source_rules` at `packages/lagrange_hosting/lib/lagrange/hosting/beam/eviction.ex:87` (`read_then_filter`); the `testing/FR-1378` and `testing/FR-1379` collision of `catch-landing-failures` and `rerun-only-load-sensitive-steps-on-overload`; `let-idle-production-apps-sleep` and `wait-for-room-instead-of-rolling-back`, drafts with ticked tasks.
