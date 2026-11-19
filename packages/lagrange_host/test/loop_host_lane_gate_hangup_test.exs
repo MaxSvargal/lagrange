@@ -321,6 +321,52 @@ exit "$code"
     end
   end
 
+  describe "deployment/FR-446/S2" do
+    @describetag scenario: "deployment/FR-446/S2"
+
+    @orphan [{"LANE_GATE_ORPHAN_S", "10"}, {"LANE_GATE_POLL_S", "1"}]
+
+    test "a rerun of the tree 2 s after the hangup attaches, and the run is not stopped", %{
+      tmp_dir: dir
+    } do
+      %{bundle: bundle, tree: tree} = lane_bundle(dir)
+      gate(dir, "echo 'gate first'; sleep 14; echo 'gate last'; exit 5\n")
+
+      script = ~S"""
+      start a; shows a 'gate first'
+      hangup a
+      sleep 2
+      start b; shows b ', attached$'
+      ended b; gone a
+      """
+
+      {out, 0} = drive(dir, bundle, script, @orphan)
+
+      assert out =~ "b exited 5", out
+      attached = read(dir, "b.out")
+
+      assert attached =~
+               "lane-gate: seat 1 of demo runs tree #{tree} in lagrange-runs.slice as lagrange-lane-gate-demo-1, attached\n",
+             attached
+
+      assert attached =~ ~r/gate first\n(.*\n)*gate last\n/, attached
+      assert stops(dir) == [], Enum.join(log_lines(dir), "\n")
+      assert [_] = units_started(dir)
+      refute File.exists?(lock(dir, 1))
+    end
+
+    test "with no new client the run is stopped after the orphan time", %{tmp_dir: dir} do
+      %{bundle: bundle, base: base} = lane_bundle(dir)
+      gate(dir, "echo 'gate started'; sleep 60\n")
+
+      {out, 0} =
+        drive(dir, bundle, "start a; shows a 'gate started'; hangup a; gone a", @orphan)
+
+      assert tenths(out, "a") in 95..140, out
+      stopped_and_freed(dir, base, out)
+    end
+  end
+
   defp units_started(dir), do: Enum.filter(log_lines(dir), &(&1 =~ ~r/^systemd-run unit=/))
 
   defp stops(dir),

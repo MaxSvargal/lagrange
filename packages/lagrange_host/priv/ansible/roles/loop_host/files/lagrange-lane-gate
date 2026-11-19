@@ -19,8 +19,9 @@
 #
 #   The unit writes the seat's run log, which the entry copies to its client, so a gone or blocked client never holds
 #   the unit. The client is the SSH session process that started the entry, polled every LANE_GATE_POLL_S (5): once it
-#   has exited, the entry no longer descends from it, or a write to it failed, the entry stops the unit, frees the seat,
-#   appends "lane-gate: seat N of REPO stopped, its client is gone" to the run log and exits 129 (deployment/FR-446).
+#   has exited, the entry no longer descends from it, or a write to it failed, it is gone. Once the run has had no
+#   client for LANE_GATE_ORPHAN_S (300; 0 at once), the entry stops the unit, frees the seat, appends
+#   "lane-gate: seat N of REPO stopped, its client is gone" to the run log and exits 129 (deployment/FR-446).
 #   The last run's log stays as lane-gate-REPO-N.last.log.
 #
 #   A bundle whose tree and gate equal a running seat's joins that run, with or without a free seat
@@ -75,6 +76,8 @@ seats="${LANE_GATE_SEATS:-2}"
 floor="${LANE_GATE_FLOOR:-4}"
 poll="${LANE_GATE_POLL_S:-5}"
 case "$poll" in '' | *[!0-9]* | 0) die "LANE_GATE_POLL_S=$poll is not a whole number of seconds over 0" ;; esac
+orphan="${LANE_GATE_ORPHAN_S:-300}"
+case "$orphan" in '' | *[!0-9]*) die "LANE_GATE_ORPHAN_S=$orphan is not a whole number of seconds" ;; esac
 mkdir -p "$LANE_GATE_LOGS"
 # A write into a client's closed pipe fails instead of killing the entry, so its end still runs.
 trap '' PIPE
@@ -159,8 +162,8 @@ copy_log() {
     [ -z "$last" ] || exit 0
     sleep "$poll" &
     nap=$!
-    wait "$nap"
-    kill "$nap" 2>/dev/null
+    wait "$nap" 2>/dev/null
+    kill "$nap" 2>/dev/null && wait "$nap" 2>/dev/null
   done
 }
 
@@ -190,14 +193,22 @@ run_has_client() {
   return 1
 }
 
-# Polls the clients every LANE_GATE_POLL_S; once none is left, sends the entry USR2, which ends the run
-# (deployment/FR-446).
+# Polls the clients every LANE_GATE_POLL_S. The `orphaned` mark records since when the run has had none; a client
+# seen, or one that attaches, clears it. Once the mark is LANE_GATE_ORPHAN_S old, the watchdog sends the entry USR2,
+# which ends the run (deployment/FR-446).
 watch_client() {
+  local since
   trap - EXIT HUP INT TERM
   set +e
   while :; do
     sleep "$poll"
-    run_has_client || { kill -USR2 $$ 2>/dev/null; exit 0; }
+    if run_has_client; then
+      rm -f "$lock/orphaned"
+    elif [ ! -s "$lock/orphaned" ]; then
+      date +%s > "$lock/orphaned"
+    fi
+    since="$(tr -d '[:space:]' 2>/dev/null < "$lock/orphaned")"
+    [ -n "$since" ] && [ "$(($(date +%s) - since))" -ge "$orphan" ] && { kill -USR2 $$ 2>/dev/null; exit 0; }
   done
 }
 
@@ -251,7 +262,7 @@ cleanup() {
   trap - EXIT HUP INT TERM
   trap '' USR2
   set +e
-  [ -z "$watchdog" ] || kill "$watchdog" 2>/dev/null
+  [ -z "$watchdog" ] || { kill "$watchdog" 2>/dev/null; wait "$watchdog" 2>/dev/null; }
   if [ -n "$child" ] && [ "$child" -gt 0 ] && kill -0 "$child" 2>/dev/null; then
     systemctl --user stop "$unit" 2>/dev/null || true
     kill "$child" 2>/dev/null || true
@@ -317,6 +328,7 @@ attach() {
   [ -n "$owner" ] && kill -0 "$owner" 2>/dev/null || return 1
   printf '%s\n' "$session" 2>/dev/null > "$at/clients/$$" || return 1
   joined="$at" seat="$n"
+  rm -f "$at/orphaned"
   release_claim
   printf 'lane-gate: seat %s of %s runs tree %s in lagrange-runs.slice as %s, attached\n' \
     "$n" "$repo" "$tree" "$(seat_unit "$n")"
