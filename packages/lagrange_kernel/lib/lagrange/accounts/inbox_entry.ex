@@ -36,6 +36,7 @@ defmodule Lagrange.Accounts.InboxEntry do
     end
 
     custom_indexes do
+      index([:tenant_id, :id], name: "inbox_entries_tenant_id_id_index", concurrently: true)
       index([:tenant_id, :user_id, :updated_at, :id], concurrently: true)
 
       index([:tenant_id, :user_id],

@@ -28,6 +28,11 @@ defmodule Lagrange.Integrations.ExchangeLogEntry do
     table("integration_exchanges")
 
     custom_indexes do
+      index([:tenant_id, :id],
+        name: "integration_exchanges_tenant_id_id_index",
+        concurrently: true
+      )
+
       index([:tenant_id, :connection_id, :id], concurrently: true)
       index([:tenant_id, :message_ref, :id], concurrently: true)
       index([:inserted_at], all_tenants?: true, concurrently: true)
