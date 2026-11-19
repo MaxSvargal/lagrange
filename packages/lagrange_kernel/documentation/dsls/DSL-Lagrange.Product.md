@@ -166,7 +166,7 @@ A notification subject a person can turn on or off.
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`sender`](#notifications-subject-sender){: #notifications-subject-sender .spark-required} | `module` |  | The module that sends its notification. |
-| [`default`](#notifications-subject-default){: #notifications-subject-default } | `boolean` | `false` | Whether it is on before a person answers. |
+| [`default`](#notifications-subject-default){: #notifications-subject-default } | `boolean \| list(atom)` | `false` | The channels it goes on before a person answers: `true` is `[:email]`, `false` is none (`accounts/FR-092`). |
 | [`urgent?`](#notifications-subject-urgent?){: #notifications-subject-urgent? } | `boolean` | `false` | Whether linking a messenger chat switches it on there (`accounts/FR-045`). |
 
 

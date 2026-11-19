@@ -426,6 +426,7 @@ Then:
   - The actor's entries in the bound organization, newest first.
   - prepare build(options: `[sort: [updated_at: :desc, id: :desc]]`)
 - **`read`** (`read`, primary)
+  - Inbox entries, filtered by the read policy to the actor's own in the bound organization.
 - **`mark_read`** (`update`)
   - Marks one of the actor's entries read.
   - change set_attribute(attribute: `:read_at`, value: _opaque (function)_)

@@ -153,7 +153,13 @@ defmodule Lagrange.Accounts.InboxEntry do
   end
 
   actions do
-    defaults([:read])
+    read :read do
+      description(
+        "Inbox entries, filtered by the read policy to the actor's own in the bound organization."
+      )
+
+      primary?(true)
+    end
 
     create :keep do
       description("Keeps one notification in the recipient's inbox, unread.")

@@ -40,6 +40,13 @@ defmodule Lagrange.Http do
         }
 
   @doc """
+  Every event a logged call emits: one exchange per call, and a failed
+  write of its entry (`platform/FR-284`).
+  """
+  @spec events() :: [[atom()]]
+  def events, do: [[:lagrange, :http, :exchange], [:lagrange, :http, :exchange_log_failed]]
+
+  @doc """
   Performs `req_options` for `port`, reading at most `:cap` bytes of the body
   (default #{@cap}). A 2xx answer is `{:ok, response}`; anything else is an
   `t:error/0`.

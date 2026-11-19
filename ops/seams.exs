@@ -358,6 +358,7 @@
     Lagrange.Hosting.Routing.Telemetry,
     Lagrange.Hosting.Routing.Verification,
     Lagrange.Accounts.Telemetry,
+    Lagrange.Http,
     Lagrange.Tenancy.Telemetry,
     Lagrange.Engine.Telemetry,
     Lagrange.Metering.Workers.MeteringWriter,

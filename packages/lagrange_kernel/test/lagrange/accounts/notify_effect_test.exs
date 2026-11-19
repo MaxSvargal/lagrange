@@ -15,6 +15,7 @@ defmodule Lagrange.Accounts.NotifyEffectTest do
   alias Lagrange.Accounts.Notification.Mail
   alias Lagrange.Accounts.Workers.NotifyMembershipWorker
   alias Lagrange.Platform.TestRepo
+  alias Lagrange.Platform.TestSupport.EffectReport, as: Report
   alias Lagrange.Platform.TestSupport.Generators
   alias Lagrange.Resource.Effects.Testing
 
@@ -26,65 +27,6 @@ defmodule Lagrange.Accounts.NotifyEffectTest do
     @impl true
     def render(_user, %{name: name}),
       do: %{title: "#{Locale.current()}: report #{name} failed", case: "report:#{name}"}
-  end
-
-  defmodule Report do
-    @moduledoc false
-    use Ash.Resource,
-      domain: Lagrange.Accounts.NotifyEffectTest.Reports,
-      fragments: [Lagrange.Resource.PlatformRepo],
-      data_layer: AshPostgres.DataLayer,
-      extensions: [Lagrange.Resource, Lagrange.Resource.Effects]
-
-    postgres do
-      table("tenant_notes")
-    end
-
-    tenant_isolation do
-      isolated?(:by_check)
-      reason("attribute multitenancy filters every read to the scope's tenant")
-    end
-
-    tenant_content do
-      key(:tenant_id)
-      kept("a test view of `tenant_notes`; `TenantNote` declares the table's removal")
-    end
-
-    effects do
-      effect(:notify_report_failed,
-        on: [:fail],
-        run: Lagrange.Accounts.Notification.Notify,
-        payload: &%{subject: :report_failed, subject_ref: &1.id, name: &1.body}
-      )
-    end
-
-    attributes do
-      uuid_v7_primary_key(:id)
-      attribute(:tenant_id, :uuid, allow_nil?: false, public?: true)
-      attribute(:body, :string, allow_nil?: false, public?: true)
-    end
-
-    actions do
-      defaults([:read, create: [:body]])
-
-      update :fail do
-        accept([:body])
-      end
-    end
-
-    multitenancy do
-      strategy(:attribute)
-      attribute(:tenant_id)
-    end
-  end
-
-  defmodule Reports do
-    @moduledoc false
-    use Ash.Domain, validate_config_inclusion?: false
-
-    resources do
-      resource(Lagrange.Accounts.NotifyEffectTest.Report)
-    end
   end
 
   defmodule ReportsProduct do

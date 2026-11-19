@@ -115,8 +115,12 @@ event [:lagrange, :accounts, :organization, :refused]
 event [:lagrange, :accounts, :session, :ended]
 event [:lagrange, :accounts, :session, :refused]
 event [:lagrange, :accounts, :session, :started]
+event [:lagrange, :http, :exchange]
+event [:lagrange, :http, :exchange_log_failed]
 event [:lagrange, :metering, :late_rereported]
 event [:lagrange, :metering, :priced]
+event [:lagrange, :notification, :fallback]
+event [:lagrange, :notification, :readers]
 event [:lagrange, :passkeys, :counter_regressed]
 fun Lagrange.Accounts.Binding.bind/2
 fun Lagrange.Accounts.Binding.from_session/2
@@ -232,6 +236,7 @@ fun Lagrange.Http.Redact.marker/0
 fun Lagrange.Http.Redact.redact/1
 fun Lagrange.Http.Redact.redact/2
 fun Lagrange.Http.describe/1
+fun Lagrange.Http.events/0
 fun Lagrange.Http.request/2
 fun Lagrange.Http.request/3
 fun Lagrange.Integrations.Context.request/3
