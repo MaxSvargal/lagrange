@@ -18,11 +18,13 @@ See proposal.md - Why. Today:
   (`product/declaration.ex:92-95`) drops a channel whose adapter answers
   `available?/0` false at load (`product/declaration.ex:29-47`; Telegram's is
   `telegram.ex:22-23`).
-- `accounts/FR-011` says a missing record means silence, and
-  `accounts/FR-041` and `platform/FR-035` already allow a declared default
-  on email. This change keeps that reading for each channel: a declared
-  default is a product's decision, made in its declaration, which the
-  person can always override.
+- `accounts/FR-011` says a missing record means silence, while
+  `platform/FR-035` and the kernel already apply a declared default on
+  email. `scr/001-accounts-fr-011-forbids-the-declared-default.md` narrows
+  `accounts/FR-011`: absence means the product's declared default, and
+  silence without one; no record is ever written for the person. This
+  change builds on that reading for each channel, and the person can
+  always override it (`accounts/FR-041`).
 
 ## Goals / Non-Goals
 
@@ -105,14 +107,17 @@ list must revert to a boolean first.
 
 ## Open Questions
 
-None.
+- SCR-001 (`scr/001-accounts-fr-011-forbids-the-declared-default.md`) is
+  proposed: the orchestrator decided on 2026-11-19 to narrow
+  `accounts/FR-011` as it recommends. Until it is accepted and its
+  MODIFIED delta lands in this change, the change is not approvable.
 
 ## Forward review
 
 ### Related changes
 
 `mix gatehouse.openspec.related "default channel subject notification preference"`:
-`accounts/FR-011` and `accounts/FR-041` (read as above, not amended),
+`accounts/FR-011` (narrowed by SCR-001), `accounts/FR-041` (unchanged),
 `accounts/FR-043` (the fallback reused), `accounts/FR-045` (urgent
 subjects, unchanged), `platform/FR-035` (the declaration, extended).
 Siblings: `keep-in-app-notifications-in-an-inbox` (the `:in_app` channel a

@@ -63,7 +63,7 @@ Enforcement: `platform/FR-283/S1` and `S2`, `platform/FR-281/S1`.
 random 12-byte IV per write, AAD the string `"<resource>.<attribute>"` so a
 ciphertext cannot be moved between columns. A map value is JSON-encoded
 first. Alternative: `ash_cloak` with a `Cloak.Vault` (the audit's
-suggestion). Rejected for now: it adds `cloak`, `ash_cloak` and a vault
+suggestion). Rejected (confirmed by the orchestrator on 2026-11-19): it adds `cloak`, `ash_cloak` and a vault
 process to every product; key rotation, its main gain, is already covered
 by the lifted reencrypt command; and the existing format keeps one tool for
 both stores. See Options.
@@ -86,7 +86,8 @@ variable: "LAGRANGE_SECRET_PREVIOUS_KEY"]]}`, the same shape as the
 model-access row; `boot_checks/0` gains `secret_key:`, which decodes the
 key, checks 32 bytes and calls `Encrypted.warm/0`. The suite key is a fixed
 constant in the kernel's test config. Alternative: reuse
-`SANDBOX_CREDENTIAL_KEY`. Rejected: it belongs to a package a product may
+`SANDBOX_CREDENTIAL_KEY`. Rejected (a separate key confirmed by the
+orchestrator on 2026-11-19): it belongs to a package a product may
 not include, and one key across stores widens a leak; D5 records the merge
 path.
 Enforcement: `platform/FR-280/S1` and `S2`.
@@ -143,7 +144,8 @@ Enforcement: `webhooks/FR-007/S1` and `S2`.
 
 ## Open Questions
 
-None that change the specs. The later merge of the model-access and
+None. The format (D2) and the separate key (D4) were decided on
+2026-11-19. The later merge of the model-access and
 hosting stores onto this section is named in D5.
 
 ## Forward review

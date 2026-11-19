@@ -1,0 +1,98 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources:
+  - module: Lagrange.Integrations.ExchangeLogEntry
+    domain: Lagrange.Integrations
+    operation: added
+    multitenancy:
+      strategy: attribute
+      attribute: tenant_id
+    attributes:
+      - name: connection_id
+        operation: added
+        type: :uuid
+        allow_nil?: true
+      - name: message_ref
+        operation: added
+        type: :string
+        allow_nil?: true
+      - name: operation
+        operation: added
+        type: :atom
+        allow_nil?: false
+      - name: request
+        operation: added
+        type: :map
+        allow_nil?: false
+      - name: response
+        operation: added
+        type: :map
+        allow_nil?: true
+      - name: duration_ms
+        operation: added
+        type: :integer
+        allow_nil?: false
+      - name: outcome
+        operation: added
+        type: :atom
+        allow_nil?: false
+        constraints:
+          one_of: [":ok", ":unreachable", ":unauthorized", ":too_large", ":refused"]
+    actions:
+      - name: record
+        operation: added
+        type: create
+        accept: [connection_id, message_ref, operation, request, response, duration_ms, outcome]
+      - name: for_connection
+        operation: added
+        type: read
+        arguments:
+          - name: connection_id
+            type: :uuid
+            allow_nil?: false
+      - name: for_message
+        operation: added
+        type: read
+        arguments:
+          - name: message_ref
+            type: :string
+            allow_nil?: false
+      - name: prune
+        operation: added
+        type: destroy
+
+scenarios:
+  - id: platform/FR-284/S1
+    test: test/lagrange/integrations/exchange_log_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-284/S2
+    test: test/lagrange/integrations/exchange_log_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-284/S3
+    test: test/lagrange/integrations/exchange_log_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-285/S1
+    test: test/lagrange/http/redact_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-285/S2
+    test: test/lagrange/http/redact_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-285/S3
+    test: test/lagrange/http/redact_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-286/S1
+    test: test/lagrange/integrations/exchange_redaction_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-287/S1
+    test: test/lagrange/integrations/exchange_log_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-287/S2
+    test: test/lagrange/integrations/exchange_log_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-288/S1
+    test: test/lagrange/integrations/exchange_redaction_test.exs
+    app: lagrange_kernel

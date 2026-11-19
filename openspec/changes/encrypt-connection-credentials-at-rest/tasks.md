@@ -1,7 +1,3 @@
-## 0. Contract
-
-- [ ] 0.1 A person writes `contract.yaml` for this change from the draft the proposing lane left beside its hand-back (`Lagrange.Webhooks.Endpoint` attributes `secret` and `previous_secret` with the new type, and the twelve scenario rows), since an agent may not write a contract. Verify `openspec validate encrypt-connection-credentials-at-rest --strict` exits 0 with it. {no-behavior: a person step; contract text} {tokens: 3000}
-
 ## 1. The type and the section
 
 - [ ] 1.1 Write `platform/FR-279/S1` and `S2` first in `packages/lagrange_resource/test/lagrange/resource/secrets_test.exs` over a fixture resource; red while no type exists. Then add `Lagrange.Resource.Secrets.Encrypted` with the D2 format and AAD, `warm/0` and redacted `Inspect`. Verify both scenarios. Oracle: a fixed IV makes the two S1 columns equal and fails S1; a decrypt that returns `nil` on a tag mismatch fails S2's error check. {tokens: 35000}

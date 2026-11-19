@@ -1,7 +1,3 @@
-## 0. Contract
-
-- [ ] 0.1 A person writes `contract.yaml` for this change from the draft the proposing lane left beside its hand-back (`Lagrange.Integrations.ExchangeLogEntry`, its attributes and actions, and the ten scenario rows), since an agent may not write a contract. Verify `openspec validate record-each-outside-exchange-redacted --strict` exits 0 with it. {no-behavior: a person step; contract text} {tokens: 3000}
-
 ## 1. The redactor
 
 - [ ] 1.1 Write `platform/FR-285/S1` to `S3` first in `packages/lagrange_kernel/test/lagrange/http/redact_test.exs`, S3 as a StreamData property; red while no module exists. Then add `Lagrange.Http.Redact.redact/2` (D3). Verify the three scenarios. Oracle: a redactor that masks only the plain value leaves the URL-encoded "p%40ss+w0rd%2F1" and fails S1; one that drops sensitive keys instead of masking their values loses the key and fails S2's "keeps every other key". {tokens: 35000}

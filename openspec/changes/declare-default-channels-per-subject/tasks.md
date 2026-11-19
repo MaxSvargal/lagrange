@@ -1,7 +1,3 @@
-## 0. Contract
-
-- [ ] 0.1 A person writes `contract.yaml` for this change from the draft the proposing lane left beside its hand-back (`Lagrange.Accounts.NotificationPreference`, read action `declined_on` and its arguments, and the eight scenario rows), since an agent may not write a contract. Verify `openspec validate declare-default-channels-per-subject --strict` exits 0 with it. {no-behavior: a person step; contract text} {tokens: 3000}
-
 ## 1. The declaration
 
 - [ ] 1.1 Write `accounts/FR-094/S1` first in `packages/lagrange_kernel/test/lagrange/product/default_channels_test.exs` with a fixture product; red while `default:` is boolean. Then widen the `@subject` schema type, add `default_channels` to `Lagrange.Product.Subject`, the normalizing transformer, the verifier, and `Declaration.default_channels/1` (D1). Verify S1 and `test/lagrange/product/*_test.exs`. Oracle: a verifier that checks only `Declaration.channel_names/0` at runtime lets the fixture compile and fails S1. {tokens: 30000}

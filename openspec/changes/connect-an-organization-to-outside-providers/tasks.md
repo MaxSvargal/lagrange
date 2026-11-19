@@ -1,7 +1,3 @@
-## 0. Contract
-
-- [ ] 0.1 A person writes `contract.yaml` for this change from the draft the proposing lane left beside its hand-back (`Lagrange.Integrations.Connection`, its attributes, state machine actions, identity `one_default_per_direction`, and the fifteen scenario rows), since an agent may not write a contract. Verify `openspec validate connect-an-organization-to-outside-providers --strict` exits 0 with it. {no-behavior: a person step; contract text} {tokens: 3000}
-
 ## 1. Declaration and behaviours
 
 - [ ] 1.1 Write `platform/FR-295/S2` and `platform/FR-289/S2` first in `packages/lagrange_kernel/test/lagrange/integrations/declaration_test.exs` with fixture products; then add the `integrations` section (`direction`, `provider`), the kernel `:sms` and `:mail` directions, the behaviour verifier, `Declaration.providers/1` with stubs dropped in `:prod`, and the `Provider`, `Direction`, `Context`, `Receipt` and `Failure` modules (D1, D4). Verify both scenarios. Oracle: a stub filter applied only when listing, not on delivery, lets the S2 delivery through and fails it. {tokens: 45000}

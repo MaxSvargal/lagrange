@@ -1,7 +1,3 @@
-## 0. Contract
-
-- [ ] 0.1 A person writes `contract.yaml` for this change from the draft the proposing lane left beside its hand-back (`Lagrange.Accounts.InboxEntry`, its attributes, identity `one_entry_per_case`, actions `keep`, `inbox`, `mark_read`, `mark_all_read`, `unread_count`, and the thirteen scenario rows), since an agent may not write a contract. Verify `openspec validate keep-in-app-notifications-in-an-inbox --strict` exits 0 with it. {no-behavior: a person step; contract text} {tokens: 3000}
-
 ## 1. The inbox resource
 
 - [ ] 1.1 Write `accounts/FR-087/S1` to `S3` first in `packages/lagrange_kernel/test/lagrange/accounts/inbox_entry_test.exs`; red while no resource exists. Then add `Lagrange.Accounts.InboxEntry` with tenant by attribute, the `keep` upsert on `one_entry_per_case` that clears `read_at`, and its migration (D1). Verify the three scenarios. Oracle: an upsert that keeps `read_at` fails S2's unread check; an identity without `subject` merges two subjects' entries and fails S2's count with a second subject. {tokens: 40000}
