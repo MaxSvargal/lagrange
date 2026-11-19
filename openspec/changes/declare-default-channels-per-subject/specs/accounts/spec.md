@@ -64,3 +64,70 @@ declare SHALL fail at compile time, naming the subject and the channel.
 - **GIVEN** a fixture product that declares channel `:pager` and `default: [:pager]` for subject `report_ready`, and no other code for it
 - **WHEN** a `report_ready` notification is sent to a member with no answer
 - **THEN** the member gets it on `:pager` and no mail
+
+## MODIFIED Requirements
+
+### Requirement: `accounts/FR-011` - a person decides for themselves what they are told about, and until they do the product's declared default answers
+
+A member of an organization SHALL be able to record, for each subject the
+platform can notify about, whether they want to be told. The record belongs to
+the person who holds it: nobody SHALL read another person's records and nobody
+SHALL write them, including another member of the same organization and
+including the member who granted them their membership.
+
+**Absence means the product's declared default, and silence without one.** A
+person who holds no record for a subject SHALL be told on exactly the channels
+the product's declaration names as that subject's default (`platform/FR-035`,
+`accounts/FR-092`), and on no other; when the declaration names none, absence
+MUST mean silence. The notifying paths MUST NOT fall back to a platform-wide
+default, an organization default, or the preference of whoever created the
+project, and MUST NOT write a record on the person's behalf: a declared default
+is read, never stored as the person's answer. A platform that writes such a row
+has taken a decision nobody took, and the person it told has no control to
+point at when they ask why.
+
+The subjects a person may express a preference about MUST be exactly those the
+platform holds an event for. A subject with no event behind it is a switch that
+cannot fire, and offering one is worse than the marked control it would replace:
+a marked control says it is not connected.
+
+A preference MUST be one record per person, per organization, per subject, per
+project - and MUST remain one when the subject is not about a project and no
+project is named. This is called out because the obvious declaration does not
+hold it: a uniqueness rule over a nullable column admits unlimited rows whose
+null makes each pair distinct, so a person could accumulate one duplicate record
+per act of setting exactly the subject that has no project.
+
+A preference MUST NOT carry a foreign key to the project it names.
+`Axonn.Hosting.Project` records why an owner is referenced by value rather than
+by key, and the same reasoning governs here in the other direction: the
+reference is a value this domain stores, not an edge this domain takes on.
+
+#### Scenario: nothing asked for, nothing sent {#accounts/FR-011/S1}
+- **WHEN** an event occurs for a subject the product declares no default for, and a person holds no record for it
+- **THEN** that person is told nothing on any channel
+- **AND** this holds for every such subject, asserted over the whole set rather than one member of it
+
+#### Scenario: a preference is the holder's own {#accounts/FR-011/S2}
+- **WHEN** a member of an organization reads or writes notification preferences
+- **THEN** only their own records are returned and only their own are changed
+- **AND** a second member of the same organization can neither read nor change
+  them
+
+#### Scenario: a subject the platform cannot notify about {#accounts/FR-011/S3}
+- **WHEN** a preference is set for a subject outside the set the platform holds
+  an event for
+- **THEN** it is refused, naming the subject
+- **AND** it is not accepted and silently ignored, which would leave a person
+  believing they had asked to be told
+
+#### Scenario: setting the same preference twice {#accounts/FR-011/S4}
+- **WHEN** a person sets the same preference a second time
+- **THEN** they hold one record for it, not two
+- **AND** this holds for a subject that names no project as well as for one that
+  does
+
+## RENAMED Requirements
+
+- FROM: `### Requirement: `accounts/FR-011` — a person decides for themselves what they are told about, and silence is the answer until they do`
+- TO: `### Requirement: `accounts/FR-011` - a person decides for themselves what they are told about, and until they do the product's declared default answers`

@@ -107,10 +107,9 @@ list must revert to a boolean first.
 
 ## Open Questions
 
-- SCR-001 (`scr/001-accounts-fr-011-forbids-the-declared-default.md`) is
-  proposed: the orchestrator decided on 2026-11-19 to narrow
-  `accounts/FR-011` as it recommends. Until it is accepted and its
-  MODIFIED delta lands in this change, the change is not approvable.
+None. SCR-001 (`scr/001-accounts-fr-011-forbids-the-declared-default.md`)
+was accepted on 2026-11-19; this change carries its MODIFIED and RENAMED
+delta of `accounts/FR-011`.
 
 ## Forward review
 

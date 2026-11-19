@@ -38,7 +38,9 @@ None.
 
 ### Modified Capabilities
 
-- `accounts`: adds `accounts/FR-092` to `accounts/FR-094`.
+- `accounts`: adds `accounts/FR-092` to `accounts/FR-094`; narrows
+  `accounts/FR-011` per its accepted SCR-001 (absence means the declared
+  default, and silence without one).
 
 ## Impact
 

@@ -96,12 +96,6 @@ Capabilities affected: accounts
 
 ## Decision
 
-By:
-Date:
-Rationale:
-
-## Decision
-
 By: person (owner, standing permission 13)
 Date: 2026-11-19
 Rationale: accepted as proposed; the kernel already applies a product's declared default (`platform/FR-035`), so `accounts/FR-011` keeps forbidding platform and organization defaults and stored answers on a person's behalf, and allows only the declared default.
