@@ -7,6 +7,8 @@ defmodule Lagrange.Product.Declaration do
   """
   @moduledoc tier: :public
 
+  require Logger
+
   alias Lagrange.Product.Info
 
   @key {__MODULE__, :declaration}
@@ -102,6 +104,32 @@ defmodule Lagrange.Product.Declaration do
   """
   @spec channel_names() :: [atom()]
   def channel_names, do: Enum.uniq([:email | Enum.map(get().channels, & &1.name)])
+
+  @doc """
+  Whether `channel` can deliver for organization `tenant_id`
+  (`accounts/FR-093`): its adapter's `available_for?/1` when it has one,
+  else `true`. An answer that raises counts as `false` and logs the channel.
+  """
+  @spec available_for?(atom(), Ash.UUID.t()) :: boolean()
+  def available_for?(channel, tenant_id) do
+    adapter = adapter(channel)
+
+    if adapter && Code.ensure_loaded?(adapter) && function_exported?(adapter, :available_for?, 1) do
+      try do
+        adapter.available_for?(tenant_id) == true
+      rescue
+        exception ->
+          Logger.warning(
+            "channel #{inspect(channel)} could not say whether it delivers for #{tenant_id}, " <>
+              "email instead: #{Exception.message(exception)}"
+          )
+
+          false
+      end
+    else
+      true
+    end
+  end
 
   defp available?(%{adapter: adapter}) do
     Code.ensure_loaded(adapter)

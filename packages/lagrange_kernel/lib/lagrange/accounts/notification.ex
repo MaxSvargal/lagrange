@@ -290,7 +290,7 @@ defmodule Lagrange.Accounts.Notification do
       # (`accounts/FR-092`). A channel without an address goes by email.
       for channel <- Enum.uniq(available ++ Map.keys(answers) ++ defaults),
           Map.get(answers, channel, channel in defaults) do
-        route(channel, channel in available, user_id, addresses)
+        route(channel, channel in available, user_id, tenant_id, addresses, subject)
       end
       |> Enum.uniq()
     else
@@ -303,11 +303,34 @@ defmodule Lagrange.Accounts.Notification do
     end
   end
 
-  defp route(:email, _available?, _user_id, _addresses), do: {:email, nil}
+  defp route(:email, _available?, _user_id, _tenant_id, _addresses, _subject), do: {:email, nil}
 
-  defp route(channel, available?, user_id, addresses) do
-    address = available? && address(channel, user_id, addresses)
-    if address, do: {channel, address}, else: {:email, nil}
+  # A channel the organization cannot use goes by email, as an unlinked one
+  # does (`accounts/FR-093`, `accounts/FR-043`).
+  defp route(channel, available?, user_id, tenant_id, addresses, subject) do
+    cond do
+      not available? ->
+        fallback(channel, subject, :unavailable)
+
+      not Declaration.available_for?(channel, tenant_id) ->
+        fallback(channel, subject, :unavailable)
+
+      address = address(channel, user_id, addresses) ->
+        {channel, address}
+
+      true ->
+        fallback(channel, subject, :unlinked)
+    end
+  end
+
+  defp fallback(channel, subject, reason) do
+    :telemetry.execute([:lagrange, :notification, :fallback], %{count: 1}, %{
+      subject: subject,
+      channel: channel,
+      reason: reason
+    })
+
+    {:email, nil}
   end
 
   # An adapter that answers `address/1` needs no linked chat (`:in_app`);

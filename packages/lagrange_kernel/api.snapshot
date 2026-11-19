@@ -1,5 +1,6 @@
 # The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
 callback Lagrange.Accounts.Notification.Channel.address/1
+callback Lagrange.Accounts.Notification.Channel.available_for?/1
 callback Lagrange.Accounts.Notification.Channel.deliver/3
 callback Lagrange.Accounts.Notification.Sender.readers/3
 callback Lagrange.Accounts.Notification.Sender.render/2
@@ -348,6 +349,7 @@ fun Lagrange.Platform.Repo.PoolSize.default/1
 fun Lagrange.Platform.Repo.PoolSize.shortfall/2
 fun Lagrange.Platform.oban_config/1
 fun Lagrange.Platform.oban_config/2
+fun Lagrange.Product.Declaration.available_for?/2
 fun Lagrange.Product.Declaration.capabilities/0
 fun Lagrange.Product.Declaration.channel_names/0
 fun Lagrange.Product.Declaration.default_channels/1

@@ -54,7 +54,16 @@ defmodule Lagrange.Accounts.Notification.Channel do
   """
   @callback address(user_id :: Ash.UUID.t()) :: {:ok, term()} | :none
 
-  @optional_callbacks address: 1
+  @doc """
+  Whether the adapter can deliver for organization `tenant_id`, as a channel
+  backed by the organization's own provider connection answers
+  (`accounts/FR-093`). A notification on a channel that answers `false` goes
+  by email instead. An adapter without it delivers for every organization.
+  Called once per recipient, so it reads a cached or indexed value.
+  """
+  @callback available_for?(tenant_id :: Ash.UUID.t()) :: boolean()
+
+  @optional_callbacks address: 1, available_for?: 1
 
   @forwarded [:action, :recipient, :case, :title, :text]
 

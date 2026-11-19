@@ -16,7 +16,10 @@
 
 ## 3. Unavailable for one organization
 
-- [ ] 3.1 Write `accounts/FR-093/S1` and `S2` first in `test/lagrange/accounts/notification_available_for_test.exs`; then add the optional `available_for?/1` callback, `Declaration.available_for?/2` and the fallback in `channels/4`, treating a raise as `false` (D3). Verify both scenarios. Oracle: dropping the channel instead of mapping it to `{:email, nil}` loses the notification and fails S1. {tokens: 25000}
+- [x] 3.1 Write `accounts/FR-093/S1` and `S2` first in `test/lagrange/accounts/notification_available_for_test.exs`; then add the optional `available_for?/1` callback, `Declaration.available_for?/2` and the fallback in `channels/4`, treating a raise as `false` (D3). Verify both scenarios. Oracle: dropping the channel instead of mapping it to `{:email, nil}` loses the notification and fails S1. {tokens: 25000}
+  Verify: `cd packages/lagrange_kernel && mix test test/lagrange/accounts/notification_available_for_test.exs test/lagrange/accounts/notification_defaults_test.exs` (S1, S2 and the raise case green; S1 red before the change), and `test/lagrange/accounts/` green but for `placement_test.exs`, which the inbox's tenant-owned `InboxEntry` fails, fixed with that change's gates. Each fallback emits `[:lagrange, :notification, :fallback]` with subject, channel and reason `:unavailable` or `:unlinked`.
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/accounts/notification.ex -- a channel the organization cannot use is dropped instead of going by email
+  Caught-by: packages/lagrange_kernel/test/lagrange/accounts/notification_available_for_test.exs:110 -- "an organization without the provider gets the notification by email once"
 
 ## 4. Docs
 
