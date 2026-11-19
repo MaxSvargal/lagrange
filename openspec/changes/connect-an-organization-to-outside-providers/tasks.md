@@ -38,7 +38,10 @@
   Caught-by: packages/lagrange_kernel/test/lagrange/integrations/deliver_test.exs:134 -- "the limit pauses the connection, the next delivery is refused, and members are told once"
   Fault-injection: packages/lagrange_kernel/lib/lagrange/integrations.ex -- a success leaves the count of failures in a row as it was
   Caught-by: packages/lagrange_kernel/test/lagrange/integrations/deliver_test.exs:171 -- "a success resets the count"
-- [ ] 3.2 Add `Lagrange.Integrations.Channels.Sms` with `deliver/3` through D5 and `available_for?/1` (D6); test it in `test/lagrange/integrations/sms_channel_test.exs` against `accounts/FR-093`'s fallback. Verify the test. Oracle: an `available_for?/1` that ignores the state answers yes for a paused connection, sends nothing and loses the notification. {tokens: 25000}
+- [x] 3.2 Add `Lagrange.Integrations.Channels.Sms` with `deliver/3` through D5 and `available_for?/1` (D6); test it in `test/lagrange/integrations/sms_channel_test.exs` against `accounts/FR-093`'s fallback. Verify the test. Oracle: an `available_for?/1` that ignores the state answers yes for a paused connection, sends nothing and loses the notification. {tokens: 25000}
+  Verify: `cd packages/lagrange_kernel && mix test test/lagrange/integrations/sms_channel_test.exs` (4 green: texted through an active default, by email once when paused or absent, a long title cut to one part). `available_for?/1` reads `Lagrange.Integrations.deliverable?/2`, the default lookup `deliver/4` uses, on the partial unique index of active defaults. The person's phone is their enabled `:sms` messenger link. The text is the rendered title cut to `config :lagrange_kernel, Lagrange.Integrations, sms_parts:` (1 by default). A failure that may pass later is held by `{:retry_after, seconds}`; any other is logged and counted on the connection.
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/integrations/channels/sms.ex -- `available_for?/1` answers yes for any SMS connection that is not archived, paused included
+  Caught-by: packages/lagrange_kernel/test/lagrange/integrations/sms_channel_test.exs:127 -- "a paused SMS connection sends the notification by email once, and texts nothing"
 
 ## 4. Docs
 

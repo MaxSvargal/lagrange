@@ -179,6 +179,15 @@ defmodule Lagrange.Integrations do
   def failure_limit,
     do: Lagrange.Config.get_env(:lagrange_kernel, __MODULE__, [])[:failure_limit] || 5
 
+  @doc """
+  Whether organization `tenant_id` has an active default connection for
+  `direction`, so `deliver/4` without `connection:` can send
+  (`accounts/FR-093`). One indexed read.
+  """
+  @spec deliverable?(Ash.UUID.t(), atom()) :: boolean()
+  def deliverable?(tenant_id, direction) when is_binary(tenant_id) and is_atom(direction),
+    do: match?({:ok, _connection}, connection(tenant_id, direction, nil))
+
   defp connection(tenant_id, direction, nil) do
     Connection
     |> Ash.Query.filter(direction == ^direction and default? == true and state == :active)
