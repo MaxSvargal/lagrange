@@ -73,14 +73,17 @@ defmodule Gatehouse.HeavyRun.Records do
     end
   end
 
-  # The top level of the git work tree of `dir`, else `dir`.
-  defp repo(dir) do
-    with git when is_binary(git) <- System.find_executable("git"),
-         {top, 0} <-
-           System.cmd(git, ["rev-parse", "--show-toplevel"], cd: dir, stderr_to_stdout: true) do
-      String.trim(top)
-    else
-      _ -> dir
+  # The top level of the git work tree of `dir`, else `dir`: the nearest
+  # directory with a `.git` entry, a worktree's file included. It runs no
+  # command: the seat is held while the record is unwritten, and a waiter
+  # would name a holder with no record for as long as a `git` took.
+  defp repo(dir), do: top(Path.expand(dir)) || dir
+
+  defp top(dir) do
+    cond do
+      File.exists?(Path.join(dir, ".git")) -> dir
+      Path.dirname(dir) == dir -> nil
+      true -> top(Path.dirname(dir))
     end
   end
 
