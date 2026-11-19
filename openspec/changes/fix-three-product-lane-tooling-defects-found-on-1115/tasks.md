@@ -34,7 +34,9 @@
 
 ## 4. Docs and skill
 
-- [ ] 4.1 Document `--subject` and `{subject:}` in the `mix gatehouse.openspec.task_commit` moduledoc and the lane protocol's commit paragraph, `config_dir:` in the `lagrange_loop` README's configuration table, and the `node_modules` clone in the `mix gatehouse.handback` moduledoc. Verify `mix precommit`'s `package_surface` step passes. {no-behavior: docs and skill text} {tokens: 10000}
+- [x] 4.1 Document `--subject` and `{subject:}` in the `mix gatehouse.openspec.task_commit` moduledoc and the lane protocol's commit paragraph, `config_dir:` in the `lagrange_loop` README's configuration table, and the `node_modules` clone in the `mix gatehouse.handback` moduledoc. Verify `mix precommit`'s `package_surface` step passes. {no-behavior: docs and skill text} {tokens: 10000}
+  The task commit moduledoc took `--subject` and `{subject:}` with task 1.1. The lane protocol's commit paragraph and `references/handback.md` now give the subject order of `coding-loop/FR-237`. The README had no configuration table: it gains a `Settings` table with `config_dir:` and `limit_wait:`. The `mix gatehouse.handback` moduledoc names the `node_modules` clone and the `assets` refusal.
+  Verified: `mix gatehouse.surface` exits 0 and names none of this change's functions as missing from a baseline.
 
 ## 5. Gates
 
