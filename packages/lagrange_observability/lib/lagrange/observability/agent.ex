@@ -46,6 +46,87 @@ defmodule Lagrange.Observability.Agent do
   @doc "Starts the agent's loop with `config/1`'s options."
   def start_link(opts), do: GenServer.start_link(__MODULE__, config(opts))
 
+  @switches [to: :string, filesystem: :keep, interval: :integer, events: :string, state: :string]
+
+  @doc """
+  Runs the agent from command-line `argv` and blocks until it stops: `--to URL`
+  (or `LAGRANGE_OBSERVE_URL`), `--filesystem PATH` (repeatable), `--interval SECONDS`,
+  `--events FILE` and `--state DIR` (or `LAGRANGE_OBSERVE_STATE`). The token is read
+  from `LAGRANGE_OBSERVE_TOKEN` only. Returns `{:error, message}` instead of raising.
+  """
+  @spec main([String.t()]) :: {:error, String.t()}
+  def main(argv) do
+    case parse(argv) do
+      {:ok, opts} -> run(opts)
+      {:error, message} = error -> fail(error, message)
+    end
+  end
+
+  @doc "The agent's options from `argv` and the environment, or `{:error, message}`."
+  @spec parse([String.t()]) :: {:ok, keyword()} | {:error, String.t()}
+  def parse(argv) do
+    case OptionParser.parse(argv, strict: @switches) do
+      {opts, _rest, []} -> options(opts)
+      {_opts, _rest, [{switch, _} | _]} -> {:error, "unknown or invalid option #{switch}"}
+    end
+  end
+
+  defp options(opts) do
+    url = opts[:to] || Lagrange.Env.get("LAGRANGE_OBSERVE_URL")
+    token = Lagrange.Env.get("LAGRANGE_OBSERVE_TOKEN")
+
+    cond do
+      url in [nil, ""] -> {:error, "--to URL is required"}
+      token in [nil, ""] -> {:error, "LAGRANGE_OBSERVE_TOKEN is not set"}
+      true -> {:ok, build(opts, url, token)}
+    end
+  end
+
+  defp build(opts, url, token) do
+    [
+      url: url,
+      token: token,
+      dir: opts[:state] || Lagrange.Env.get("LAGRANGE_OBSERVE_STATE") || state_dir(),
+      events: opts[:events] || events_file(),
+      filesystems: opts |> Keyword.get_values(:filesystem) |> default(["/"]),
+      interval_ms: Keyword.get(opts, :interval, 10) * 1000
+    ]
+  end
+
+  defp run(opts) do
+    {:ok, _} = Application.ensure_all_started(:os_mon)
+
+    case start_link(opts) do
+      {:ok, _pid} -> Process.sleep(:infinity)
+      {:error, reason} -> fail({:error, inspect(reason)}, inspect(reason))
+    end
+  end
+
+  defp fail(error, message) do
+    IO.puts(:stderr, message)
+    error
+  end
+
+  defp default([], fallback), do: fallback
+  defp default(list, _fallback), do: list
+
+  defp state_dir do
+    base = Lagrange.Env.get("XDG_STATE_HOME") || Path.expand("~/.local/state")
+    Path.join([base, "lagrange", "observe"])
+  end
+
+  defp events_file do
+    with git when is_binary(git) <- System.find_executable("git"),
+         {dir, 0} <-
+           System.cmd(git, ["rev-parse", "--path-format=absolute", "--git-common-dir"],
+             stderr_to_stdout: true
+           ) do
+      Path.join([String.trim(dir), "gatehouse", "events.jsonl"])
+    else
+      _ -> nil
+    end
+  end
+
   @impl GenServer
   def init(config) do
     Sampler.start()

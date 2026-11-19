@@ -46,5 +46,5 @@ lagrange_observe_enroll_dir: /var/lib/{{ lagrange_product }}/observe-enroll
 lagrange_observe_enroll_host: "{{ inventory_hostname }}"
 lagrange_observe_release_bin: "{{ lagrange_release_bin | default('/opt/' ~ lagrange_product ~ '/current/bin/' ~ lagrange_product) }}"
 lagrange_observe_workdir: "{{ lagrange_repo_root | default('/opt/' ~ lagrange_product ~ '/current') }}"
-lagrange_observe_command: mix lagrange.observe.agent
+lagrange_observe_command: "{{ lagrange_observe_release_bin }} eval 'with {:error, _} <- Lagrange.Observability.Agent.main([]), do: System.halt(1)'"
 lagrange_observe_hosts: "{{ ansible_play_hosts_all | map('regex_replace', '$', ':' ~ lagrange_observe_kind ~ ':' ~ lagrange_observe_owner) | join(',') }}"

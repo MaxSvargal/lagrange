@@ -27,45 +27,20 @@ defmodule Mix.Tasks.Lagrange.Observe.Agent do
   def run(argv) do
     Mix.ensure_application!(:os_mon)
     Mix.Task.run("app.config")
-    {opts, _rest} = OptionParser.parse!(argv, strict: @switches)
-    url = opts[:to] || Mix.raise("--to URL is required")
 
-    if opts[:launchd] do
+    if "--launchd" in argv do
+      {opts, _rest} = OptionParser.parse!(argv, strict: @switches)
+      opts[:to] || Mix.raise("--to URL is required")
       Mix.shell().info(launchd(opts[:state] || state_dir(), argv))
     else
-      token =
-        System.get_env("LAGRANGE_OBSERVE_TOKEN") ||
-          Mix.raise("LAGRANGE_OBSERVE_TOKEN is not set")
-
-      {:ok, _pid} =
-        Lagrange.Observability.Agent.start_link(
-          url: url,
-          token: token,
-          dir: opts[:state] || state_dir(),
-          events: opts[:events] || events_file(),
-          filesystems: Keyword.get_values(opts, :filesystem) |> default(["/"]),
-          interval_ms: Keyword.get(opts, :interval, 10) * 1000
-        )
-
-      Process.sleep(:infinity)
+      {:error, message} = Lagrange.Observability.Agent.main(argv)
+      Mix.raise(message)
     end
   end
-
-  defp default([], fallback), do: fallback
-  defp default(list, _fallback), do: list
 
   defp state_dir do
     base = System.get_env("XDG_STATE_HOME") || Path.expand("~/.local/state")
     Path.join([base, "lagrange", "observe"])
-  end
-
-  defp events_file do
-    case System.cmd("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"],
-           stderr_to_stdout: true
-         ) do
-      {dir, 0} -> Path.join([String.trim(dir), "gatehouse", "events.jsonl"])
-      _ -> nil
-    end
   end
 
   defp launchd(state, argv) do
