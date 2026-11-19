@@ -39,6 +39,8 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   it is not a directory, else its absolute path is written to `lagrange-path`
   in the worktree's own git directory before the preparation, which runs with
   it as `LAGRANGE_PATH`, `verification/FR-1300`).
+  A created worktree appends `lane_setup`, the seconds of each stage and
+  whether its build was warm (`verification/FR-1352`).
   """
   @spec create(Path.t(), String.t(), keyword()) :: {:ok, Path.t()} | {:error, String.t()}
   def create(root, name, opts \\ []) do
@@ -47,17 +49,48 @@ defmodule Gatehouse.OpenSpec.LaneNew do
     base = opts[:base] || default_base(root)
 
     kit = opts[:kit] && Path.expand(opts[:kit])
+    env = opts[:env] || []
 
     with :ok <- check_kit(kit),
          :ok <- check_name(name),
          :ok <- make_room(root),
          :ok <- check_free(root, branch, dir),
          :ok <- claim(root, branch, opts[:change]),
-         :ok <- root |> start(branch, dir, base) |> unclaim(root, opts[:change]),
-         :ok <- warm(root, dir, opts[:env] || []),
-         :ok <- write_kit(dir, kit),
-         :ok <- node_modules(root, dir, opts[:env] || []) do
-      prepare(dir, opts[:env] || [])
+         {:ok, worktree_s} <-
+           timed(fn -> root |> start(branch, dir, base) |> unclaim(root, opts[:change]) end),
+         warm? = warm?(root, dir),
+         {:ok, copy_s} <-
+           timed(fn ->
+             with :ok <- warm(root, dir, env),
+                  :ok <- write_kit(dir, kit),
+                  do: node_modules(root, dir, env)
+           end) do
+      {hook_s, prepared} = :timer.tc(fn -> prepare(dir, env) end, :millisecond)
+      stages = %{"worktree_s" => worktree_s, "copy_s" => copy_s, "hook_s" => hook_s / 1000}
+      setup(root, name, stages, warm?)
+      prepared
+    end
+  end
+
+  defp timed(stage) do
+    case :timer.tc(stage, :millisecond) do
+      {ms, :ok} -> {:ok, ms / 1000}
+      {_ms, error} -> error
+    end
+  end
+
+  # verification/FR-1352: a failed write is a note; the lane stands.
+  defp setup(root, name, stages, warm?) do
+    data =
+      Map.merge(stages, %{
+        "lane" => Gatehouse.Events.key(name),
+        "total_s" => Float.round(Enum.sum(Map.values(stages)), 3),
+        "warm" => warm?
+      })
+
+    case Gatehouse.Events.append(root, "lane_setup", data, source: "lane.new") do
+      :ok -> :ok
+      {:error, line} -> IO.puts(:stderr, "gatehouse.lane.new: " <> line)
     end
   end
 
@@ -199,19 +232,19 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   # equals the checkout's, cloned as before (`testing/FR-1109`) when it differs, for `deps.get` to bring to the
   # lock. A refusal of the warm step is a note on stderr and the lane is still made, as `node_modules/3` does,
   # since a lane without a warm build still works.
+  defp warm?(root, dir),
+    do:
+      File.dir?(Path.join(root, "_build")) and
+        File.read(Path.join(root, "mix.lock")) == File.read(Path.join(dir, "mix.lock"))
+
   defp warm(root, dir, env) do
-    cond do
-      not File.dir?(Path.join(root, "_build")) ->
-        clone_in(root, dir)
-
-      File.read(Path.join(root, "mix.lock")) != File.read(Path.join(dir, "mix.lock")) ->
-        clone_in(root, dir)
-
-      true ->
-        case Gatehouse.OpenSpec.Warm.warm(dir, from: root, env: env, mix: mix_in(env)) do
-          {:ok, _} -> :ok
-          {:error, message} -> IO.puts(:stderr, "gatehouse.lane.new: " <> message)
-        end
+    if warm?(root, dir) do
+      case Gatehouse.OpenSpec.Warm.warm(dir, from: root, env: env, mix: mix_in(env)) do
+        {:ok, _} -> :ok
+        {:error, message} -> IO.puts(:stderr, "gatehouse.lane.new: " <> message)
+      end
+    else
+      clone_in(root, dir)
     end
 
     :ok

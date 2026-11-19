@@ -27,6 +27,17 @@ def claude(*args):
     return done.returncode == 0, " ".join(tail)
 
 
+config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(home, ".claude")
+state_path = os.path.join(config, ".claude.json") if os.environ.get("CLAUDE_CONFIG_DIR") else os.path.join(home, ".claude.json")
+state = load(state_path)
+project = (state.get("projects") or {}).get(checkout) or {}
+if project.get("hasTrustDialogAccepted") is not True:
+    state.setdefault("projects", {}).setdefault(checkout, {})["hasTrustDialogAccepted"] = True
+    with open(state_path + ".tmp", "w") as handle:
+        json.dump(state, handle, indent=2)
+    os.replace(state_path + ".tmp", state_path)
+    print("changed: %s is trusted" % checkout)
+
 name = load(os.path.join(checkout, ".claude-plugin", "marketplace.json")).get("name")
 if not name:
     sys.exit(0)
@@ -34,7 +45,6 @@ if not name:
 enabled = load(os.path.join(checkout, ".claude", "settings.json")).get("enabledPlugins") or {}
 wanted = sorted(key for key, on in enabled.items() if on is True and key.rpartition("@")[2] == name)
 
-config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(home, ".claude")
 known_path = os.path.join(config, "plugins", "known_marketplaces.json")
 known = load(known_path).get(name)
 known = known if isinstance(known, dict) else None

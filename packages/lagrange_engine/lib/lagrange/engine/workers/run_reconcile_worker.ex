@@ -30,6 +30,7 @@ defmodule Lagrange.Engine.Workers.RunReconcileWorker do
   Cancelling frees the slot `converge_slots/0` counts; counting first would
   recount next pass.
   """
+  @moduledoc tier: :public
   use Oban.Worker, queue: :run_reconcile, max_attempts: 3
 
   require Ash.Query

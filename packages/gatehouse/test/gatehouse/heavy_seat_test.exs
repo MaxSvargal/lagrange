@@ -83,6 +83,13 @@ defmodule Gatehouse.HeavySeatTest do
       {out, 0} = heavy(context, ["seat"])
       assert out =~ "14 CPUs, load 30, ceiling 21", out
     end
+
+    test "with no seat set, the name is the whole host name the agent sends", %{tmp_dir: dir} do
+      File.write!(Path.join(dir, ".gatehouse.exs"), "[]\n")
+      {:ok, host} = :net.gethostname()
+
+      assert Gatehouse.HeavyRun.Seat.name(dir) == to_string(host)
+    end
   end
 
   describe "testing/FR-1346 the history row" do

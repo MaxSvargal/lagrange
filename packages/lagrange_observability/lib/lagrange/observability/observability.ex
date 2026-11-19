@@ -14,6 +14,7 @@ defmodule Lagrange.Observability do
   alias Lagrange.Observability.Alert
   alias Lagrange.Observability.FunnelEvent
   alias Lagrange.Observability.Rollup
+  alias Lagrange.Observability.Source
 
   resources do
     resource FunnelEvent do
@@ -30,6 +31,25 @@ defmodule Lagrange.Observability do
       define(:firing_notices, action: :notices)
       define(:observe_alert, action: :observe)
       define(:resolve_alert, action: :resolve)
+    end
+
+    resource Source do
+      define(:enroll_source, action: :enroll, args: [:name, :kind, :owner])
+      define(:revoke_source, action: :revoke)
+      define(:list_sources, action: :read)
+    end
+
+    resource Lagrange.Observability.Batch
+    resource Lagrange.Observability.HourRollup
+
+    resource Lagrange.Observability.State do
+      define(:list_states, action: :read)
+      define(:put_state, action: :put, args: [:subject_kind, :subject_key, :value])
+    end
+
+    resource Lagrange.Observability.StateEvent do
+      define(:state_history, action: :history, args: [:subject_kind, :subject_key])
+      define(:state_changes, action: :since, args: [:kinds, :from])
     end
   end
 
@@ -109,6 +129,31 @@ defmodule Lagrange.Observability do
     :ok
   end
 
+  @doc """
+  `metric` of `source` over `range`, `{from, to}` or the seconds before
+  `now:`, at the finest resolution with at most 2,000 points.
+  """
+  @spec series(String.t(), Source.t(), {DateTime.t(), DateTime.t()} | pos_integer(), keyword()) ::
+          Lagrange.Observability.Series.t()
+  def series(metric, source, range, opts \\ [])
+
+  def series(metric, source, seconds, opts) when is_integer(seconds) and seconds > 0 do
+    now = Keyword.get_lazy(opts, :now, &DateTime.utc_now/0)
+    series(metric, source, {DateTime.add(now, -seconds), now}, opts)
+  end
+
+  def series(metric, source, {from, to}, _opts),
+    do: Lagrange.Observability.Series.read(metric, source, {from, to})
+
+  @doc "The event records of envelope kinds `kinds` sent between `from` and `to`, oldest first."
+  @spec events([String.t()], {DateTime.t(), DateTime.t()}) ::
+          [Lagrange.Observability.Records.event()]
+  defdelegate events(kinds, range), to: Lagrange.Observability.Records
+
+  @doc "Each metric name's and event kind's record count and last time between `from` and `to`."
+  @spec record_counts({DateTime.t(), DateTime.t()}) :: map()
+  defdelegate record_counts(range), to: Lagrange.Observability.Records, as: :counts
+
   @doc "Every objective's 30-day budget left and current burns, least left first."
   @spec objectives(keyword()) :: [map()]
   def objectives(opts \\ []) do
@@ -149,4 +194,47 @@ defmodule Lagrange.Observability do
   @doc "The health figures at `now:`."
   @spec health(keyword()) :: Lagrange.Observability.Health.figures()
   def health(opts \\ []), do: Lagrange.Observability.Health.sweep(opts)
+
+  @converged_kinds [:server, :loop_host]
+
+  @doc """
+  Makes the enrolled hosts match a converged inventory (`observability/FR-024`):
+  each host not yet enrolled, or revoked, is enrolled and its new token
+  returned; an enrolled host keeps its source and token; a server or loop
+  host gone from `hosts` is revoked.
+  """
+  @spec converge_sources([%{name: String.t(), kind: atom(), owner: String.t()}]) :: %{
+          enrolled: [{String.t(), String.t()}],
+          kept: [String.t()],
+          revoked: [String.t()]
+        }
+  def converge_sources(hosts) do
+    active =
+      Source
+      |> Ash.Query.filter(is_nil(revoked_at))
+      |> Ash.read!(authorize?: false)
+      |> Map.new(&{&1.name, &1})
+
+    names = MapSet.new(hosts, & &1.name)
+    {kept, new} = Enum.split_with(hosts, &Map.has_key?(active, &1.name))
+
+    enrolled =
+      for host <- new do
+        source = enroll_source!(host.name, host.kind, host.owner, authorize?: false)
+        {host.name, source.__metadata__.token}
+      end
+
+    revoked =
+      for {name, source} <- active,
+          source.kind in @converged_kinds and not MapSet.member?(names, name) do
+        revoke_source!(source, authorize?: false)
+        name
+      end
+
+    %{enrolled: enrolled, kept: Enum.map(kept, & &1.name), revoked: Enum.sort(revoked)}
+  end
+
+  @doc "`:online` or `:offline` for `source` at `now`."
+  @spec source_status(Source.t(), DateTime.t()) :: :online | :offline
+  defdelegate source_status(source, now \\ DateTime.utc_now()), to: Source, as: :status
 end

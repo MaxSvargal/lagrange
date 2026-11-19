@@ -21,7 +21,7 @@ defmodule Gatehouse.HeavyRun.Seat do
 
   @type duration :: %{String.t() => term()}
 
-  @doc "The seat's name: `heavy: [seat:]`, else the short host name."
+  @doc "The seat's name: `heavy: [seat:]`, else the whole host name, as the agent sends it."
   @spec name(Path.t()) :: String.t()
   def name(root \\ Gatehouse.Config.root()) do
     case heavy(root)[:seat] do
@@ -29,8 +29,8 @@ defmodule Gatehouse.HeavyRun.Seat do
         name
 
       _ ->
-        {:ok, host} = :inet.gethostname()
-        host |> to_string() |> String.split(".") |> hd()
+        {:ok, host} = :net.gethostname()
+        to_string(host)
     end
   end
 

@@ -158,6 +158,33 @@ A `console` role in `lagrange_host` installs the release as
 `console.<host>`, reading its secrets from the host's env file. It
 runs on the dev server beside the platform it reads.
 
+On a loop host the console is the `lagrange` repository row's `serve:`
+staging instead (task 4.3): the loop builds `apps/lagrange_console` with
+`mix release` (`loop: [staging: [release:]]`, `coding-loop/FR-398`) and
+`lagrange-serve` installs it behind the host's Caddy, migrating with
+`LagrangeConsole.Release.migrate()`. The `console` role stays for a
+dedicated host. Both write the same names: `PHX_HOST`, `PORT`,
+`PHX_PORT` (the public port, default 443), `DATABASE_URL`,
+`SECRET_KEY_BASE` and the platform's prod variables. The release carries
+the harness setting the engine's boot check needs but turns off the model
+guard and sends mail to the log: the console starts no agent turn and
+sends no mail. Operators take invite and reset links from the operator
+command, which prints them, so the Swoosh Logger adapter stays in prod.
+The release carries no `opentelemetry_exporter`, so it sets
+`traces_exporter: :none` and its log holds no exporter warning every
+five seconds.
+
+The row is `lagrange`, and `/etc/lagrange` and `/var/lib/lagrange` are the
+platform's, so the row sets `serve.name: lagrange-console` (task 4.4):
+the staging's account, `/opt`, `/etc` and `/var/lib` paths, unit, Caddy
+site, database and the `lagrange-serve` argument all take the serve name,
+which defaults to the row name. `LoopRows` refuses a serve name, given or
+defaulted, that names a directory the host roles own under `/etc` or
+`/var/lib`. The lagrange watch deploys it (`staging: [host:, release:]`,
+`coding-loop/FR-398`) as the loop owner, whose sudoers entry covers every
+serve name; the steward's `deploy` (`Staging.from_verdict`) runs only a
+`deploy:` argv, so the policy needs no deploy row for it.
+
 ## Risks / Trade-offs
 
 - [The console shows a loop host's state up to a minute late] → the

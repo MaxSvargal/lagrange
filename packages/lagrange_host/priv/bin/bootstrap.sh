@@ -13,6 +13,11 @@
 # working directory. The playbook runs on the host from its own directory, so its
 # ansible.cfg supplies the inventory, limited to NAME, the host's inventory name
 # (default `platform`), which must match exactly one host.
+#
+# A loop host (`kind: :loop_host`) has no release and is converged from the
+# workstation: the account made from root is the inventory's `ansible_user` (the
+# loop owner) unless ADMIN_USER names one, and once it is proven the script runs
+# `mix host.converge` in DIR (deployment/FR-247).
 set -euo pipefail
 
 REPO_ROOT="${LAGRANGE_PRODUCT_ROOT:-${LAGRANGE_REPO_ROOT:-}}"
@@ -34,17 +39,24 @@ HOST_EXS="$REPO_ROOT/ops/host.exs"
 	exit 2
 }
 RELEASE="$(sed -n 's/.*release: *"\([^"]*\)".*/\1/p' "$HOST_EXS" | head -n 1)"
+LOOP_HOST=0
+grep -q 'kind: *:loop_host' "$HOST_EXS" && LOOP_HOST=1
 PLAYBOOK="$(sed -n 's/.*playbook: *"\([^"]*\)".*/\1/p' "$HOST_EXS" | head -n 1)"
 PLAYBOOK="${PLAYBOOK:-ops/ansible/site.yml}"
 ROLES="$(sed -n 's/.*roles: *"\([^"]*\)".*/\1/p' "$HOST_EXS" | head -n 1)"
 ROLES="${ROLES:-ops/ansible/roles}"
 REMOTE_DIR="$RELEASE-host"
 PRODUCT_ENV="${LAGRANGE_PRODUCT_ENV:-$REPO_ROOT/ops/host/product.env}"
-ADMIN_USER="${ADMIN_USER:-$(sed -n 's/^LAGRANGE_ADMIN_USER=//p' "$PRODUCT_ENV" | tail -n 1)}"
+INVENTORY="$REPO_ROOT/$(sed -n 's/.*inventory: *"\([^"]*\)".*/\1/p' "$HOST_EXS" | head -n 1)"
+[ "$INVENTORY" != "$REPO_ROOT/" ] || INVENTORY="$REPO_ROOT/ops/ansible/inventory/hosts.yml"
+if [ "$LOOP_HOST" -eq 1 ]; then
+	ADMIN_USER="${ADMIN_USER:-$(sed -n 's/^ *ansible_user: *\([A-Za-z0-9_.-]*\).*/\1/p' "$INVENTORY" 2>/dev/null | head -n 1)}"
+fi
+ADMIN_USER="${ADMIN_USER:-$(sed -n 's/^LAGRANGE_ADMIN_USER=//p' "$PRODUCT_ENV" 2>/dev/null | tail -n 1)}"
 ADMIN_KEY="${ADMIN_KEY:-$HOME/.ssh/id_ed25519.pub}"
 ROOT_LOGIN="${ROOT_LOGIN:-root}"
 
-if [ -z "$HOST" ] || [ -z "$RELEASE" ]; then
+if [ -z "$HOST" ] || { [ -z "$RELEASE" ] && [ "$LOOP_HOST" -eq 0 ]; }; then
 	printf 'usage: %s [--root DIR] [--limit NAME] <host-or-ip>, DIR/ops/host.exs naming a release\n' "$0" >&2
 	exit 2
 fi
@@ -55,6 +67,7 @@ die() {
 	exit 1
 }
 
+[ -n "$ADMIN_USER" ] || die "no admin account named: set ADMIN_USER=, LAGRANGE_ADMIN_USER in $PRODUCT_ENV, or a loop host's ansible_user"
 [ -f "$ADMIN_KEY" ] || die "no public key at $ADMIN_KEY (set ADMIN_KEY=)"
 case "$(cat -- "$ADMIN_KEY")" in
 ssh-* | ecdsa-* | sk-*) : ;;
@@ -134,6 +147,13 @@ else
 	die "$ADMIN_USER@$HOST could not authenticate and escalate.
      Refusing to continue: the playbook would disable root SSH next, and the
      host would then have no working administrative login at all."
+fi
+
+# A loop host converges from the workstation, with the account just proven.
+if [ "$LOOP_HOST" -eq 1 ]; then
+	step "converging the loop host from $REPO_ROOT"
+	cd -- "$REPO_ROOT"
+	exec mix host.converge
 fi
 
 # ---------------------------------------------------------------------------

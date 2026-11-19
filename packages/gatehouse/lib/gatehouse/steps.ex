@@ -422,7 +422,11 @@ defmodule Gatehouse.Steps do
 
   defp subprocess(name, args) do
     {output, status} =
-      System.cmd("mix", [name | args], cd: Gatehouse.Config.root(), stderr_to_stdout: true)
+      System.cmd("mix", [name | args],
+        cd: Gatehouse.Config.root(),
+        env: [{"MIX_ENV", to_string(Mix.env())}],
+        stderr_to_stdout: true
+      )
 
     Mix.shell().info(String.trim_trailing(output))
     if status != 0, do: Mix.raise("mix #{name} exited #{status}")

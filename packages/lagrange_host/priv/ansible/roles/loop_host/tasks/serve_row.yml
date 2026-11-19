@@ -1,13 +1,16 @@
 # One serving row: its account, database, secrets, env, site and unit (deployment/FR-345, design D2-D5).
-- name: The row's names and paths
+- name: The row's serve name, `serve.name` or else the row's name
   ansible.builtin.set_fact:
     lagrange_serve: "{{ lagrange_serve_row.serve }}"
-    lagrange_serve_name: "{{ lagrange_serve_row.name }}"
-    lagrange_serve_user: "{{ lagrange_serve_row.serve.user | default(lagrange_serve_row.name ~ '-stage') }}"
-    lagrange_serve_db: "{{ lagrange_serve_row.name | replace('-', '_') }}_staging"
-    lagrange_serve_secrets: "{{ lagrange_serve_etc }}/{{ lagrange_serve_row.name }}"
-    lagrange_serve_root: "{{ lagrange_serve_opt }}/{{ lagrange_serve_row.name }}"
-    lagrange_serve_unit: "{{ lagrange_serve_row.name }}-serve.service"
+    lagrange_serve_name: "{{ lagrange_serve_row.serve.name | default(lagrange_serve_row.name) }}"
+
+- name: The row's names and paths, each from its serve name
+  ansible.builtin.set_fact:
+    lagrange_serve_user: "{{ lagrange_serve.user | default(lagrange_serve_name ~ '-stage') }}"
+    lagrange_serve_db: "{{ lagrange_serve_name | replace('-', '_') }}_staging"
+    lagrange_serve_secrets: "{{ lagrange_serve_etc }}/{{ lagrange_serve_name }}"
+    lagrange_serve_root: "{{ lagrange_serve_opt }}/{{ lagrange_serve_name }}"
+    lagrange_serve_unit: "{{ lagrange_serve_name }}-serve.service"
 
 - name: The row's account group
   ansible.builtin.group:

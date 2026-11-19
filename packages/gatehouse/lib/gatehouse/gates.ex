@@ -80,6 +80,7 @@ defmodule Gatehouse.Gates do
       overload: Keyword.get(opts, :overload, fn _result -> false end),
       max_parallel: Keyword.get(opts, :max_parallel),
       steps: steps,
+      ready_at: %{},
       red: nil
     }
 
@@ -187,6 +188,8 @@ defmodule Gatehouse.Gates do
             Enum.all?(ctx.waits[step.name], &is_map_key(done, &1))
           end)
 
+    ctx = ready_at(ctx, ready)
+
     settled = for step <- ready, result = settle(step, done, ctx), do: result
 
     cond do
@@ -217,6 +220,11 @@ defmodule Gatehouse.Gates do
         raise ArgumentError,
               "steps that wait on each other: #{Enum.map_join(pending, ", ", & &1.name)}"
     end
+  end
+
+  defp ready_at(ctx, ready) do
+    now = System.monotonic_time(:millisecond)
+    %{ctx | ready_at: Enum.reduce(ready, ctx.ready_at, &Map.put_new(&2, &1.name, now))}
   end
 
   defp slots(ready, _running, %{max_parallel: nil}), do: length(ready)
@@ -445,7 +453,9 @@ defmodule Gatehouse.Gates do
 
     {status, message, peak, stats} =
       case Gatehouse.Capped.run(
-             fn -> SourceCache.memoized(ctx.memo, fn -> raced(step, argv) end) end,
+             fn ->
+               with_cpu(fn -> SourceCache.memoized(ctx.memo, fn -> raced(step, argv) end) end)
+             end,
              cap,
              sample: true,
              measure: measure
@@ -461,6 +471,7 @@ defmodule Gatehouse.Gates do
       end
 
     stats = if measure == :sampled, do: Map.put(stats, "peak_by", "sampled"), else: stats
+    stats = Map.put(stats, "queued_ms", started - Map.get(ctx.ready_at, step.name, started))
 
     if path = stats["build_race"],
       do: Mix.shell().error("environment: build race in #{step.name}: #{path}; ran it once more")
@@ -487,6 +498,20 @@ defmodule Gatehouse.Gates do
       stats: stats,
       owner: owner(step.fix)
     }
+  end
+
+  defp with_cpu(run) do
+    Gatehouse.StepCpu.start()
+    {outcome, stats} = run.()
+
+    case Gatehouse.StepCpu.stop() do
+      nil ->
+        {outcome, stats}
+
+      cpu_s ->
+        cpu_s = Float.round(cpu_s + Map.get(stats, "container_cpu_seconds", 0), 2)
+        {outcome, Map.put(stats, "cpu_s", cpu_s)}
+    end
   end
 
   defp owner({:person, _command}), do: :person

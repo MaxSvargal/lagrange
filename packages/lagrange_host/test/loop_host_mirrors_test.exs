@@ -1,4 +1,4 @@
-# protects: a loop host keeps one group-shared bare mirror per repository, trusts each by its exact path, converges an existing mirror without touching its refs, warns about an empty one, and forwards every push of a row with `forward:` in the background (deployment/FR-250/S1, S3, deployment/FR-303/S1 to S3)
+# protects: a loop host keeps one group-shared bare mirror per repository, trusts each by its exact path, converges an existing mirror without touching its refs, warns about an empty one, fills an empty seeded one from the workstation's checkout, and forwards every push of a row with `forward:` in the background (deployment/FR-250/S1, S3, deployment/FR-303/S1 to S3, deployment/FR-436/S1)
 defmodule LagrangeHost.LoopHostMirrorsTest do
   use ExUnit.Case, async: true
 
@@ -48,7 +48,8 @@ defmodule LagrangeHost.LoopHostMirrorsTest do
         {"PYTHONDONTWRITEBYTECODE", "1"},
         {"ANSIBLE_ROLES_PATH", LagrangeHost.package_roles()},
         {"GIT_CONFIG_SYSTEM", Path.join(dir, "gitconfig")},
-        {"GIT_CONFIG_GLOBAL", Path.join(dir, "gitconfig.global")}
+        {"GIT_CONFIG_GLOBAL", Path.join(dir, "gitconfig.global")},
+        {"LAGRANGE_REPO_ROOT", dir}
       ]
     )
   end
@@ -124,6 +125,30 @@ defmodule LagrangeHost.LoopHostMirrorsTest do
       assert out =~ "holds no branch yet", out
       assert out =~ "git push", out
       assert out =~ "develop", out
+    end
+  end
+
+  describe "deployment/FR-436/S1" do
+    @describetag scenario: "deployment/FR-436/S1"
+
+    test "an empty seeded mirror gets the seed ref as its branch, a filled one is left alone",
+         %{tmp_dir: dir} do
+      work = seed_work(dir)
+      git(~w(update-ref refs/remotes/server/main HEAD), cd: work)
+      seeded = git(~w(rev-parse HEAD), cd: work) |> String.trim()
+      row = hd(@repos) |> Map.merge(%{"seed" => "work", "seed_ref" => "refs/remotes/server/main"})
+
+      {out, 0} = converge(dir, [row])
+      mirror = Path.join(dir, "srv/git/demo.git")
+
+      assert heads(mirror) == %{"refs/heads/develop" => seeded}, out
+      refute out =~ "holds no branch yet", out
+
+      git(~w(commit --allow-empty -m second), cd: work)
+      git(~w(update-ref refs/remotes/server/main HEAD), cd: work)
+      {out, 0} = converge(dir, [row])
+      assert heads(mirror) == %{"refs/heads/develop" => seeded}, out
+      assert out =~ "changed=0", out
     end
   end
 

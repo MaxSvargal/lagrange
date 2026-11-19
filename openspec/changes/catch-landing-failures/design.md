@@ -55,7 +55,7 @@ alerts with no change there.
    repair by itself (database, disk, toolchain pins) stays a report.
    Staleness is by mtime of `priv/static/assets` against `assets/`;
    a content hash was rejected as slower with no observed miss.
-   Enforcement: `testing/FR-1379` scenarios in
+   Enforcement: `testing/FR-1412` scenarios in
    `test/gatehouse/gate_preflight_test.exs`.
 
 ### Reuse record

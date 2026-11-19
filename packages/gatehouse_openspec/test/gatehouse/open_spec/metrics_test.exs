@@ -101,6 +101,7 @@ defmodule Gatehouse.OpenSpec.MetricsTest do
       reverts: opts[:reverts],
       ticks: Keyword.get(opts, :ticks, []),
       scr: [],
+      rewrites: [],
       approved: [],
       accepted: Keyword.get(opts, :accepted, false)
     }
@@ -306,5 +307,161 @@ defmodule Gatehouse.OpenSpec.MetricsTest do
 
     assert review.share == 0.75
     assert review.misses == 1
+  end
+
+  defp run(lane, minute, data, steps \\ []) do
+    at = "2026-11-02T10:#{String.pad_leading("#{minute}", 2, "0")}:00Z"
+    data = Map.merge(%{"gate" => "prepush", "status" => "failed", "failed" => ["test"]}, data)
+
+    for(
+      {step, status, tree} <- steps,
+      do:
+        ev(
+          "gate_step",
+          %{"gate" => "prepush", "step" => step, "status" => status, "tree" => tree},
+          %{
+            "lane" => lane,
+            "at" => at
+          }
+        )
+    ) ++ [ev("gate_run", data, %{"lane" => lane, "at" => at})]
+  end
+
+  defp flake(lane, minute) do
+    ev("step_flake", %{"gate" => "prepush", "step" => "test"}, %{
+      "lane" => lane,
+      "at" => "2026-11-02T10:#{minute}:00Z"
+    })
+  end
+
+  @tag subject: "verification/FR-1351/S1"
+  test "a red on a known-green tree with a new toolchain is drift" do
+    green =
+      run("l", 0, %{"status" => "passed", "failed" => [], "env" => "e1"}, [{"test", "ok", "t"}])
+
+    red = run("l", 5, %{"env" => "e2"}, [{"test", "failed", "t"}])
+    same = run("m", 6, %{"env" => "e1"}, [{"test", "failed", "t"}])
+    flaky = run("f", 7, %{"env" => "e3"}, [{"test", "failed", "t"}]) ++ [flake("f", 8)]
+
+    reds = week(green ++ red ++ same ++ flaky).reds
+
+    assert reds.causes == %{"drift" => 1, "defect" => 1, "flaky" => 1}
+  end
+
+  @tag subject: "verification/FR-1351/S2"
+  test "a red that passes on rerun is a false red" do
+    events =
+      Enum.flat_map(1..6, &run("d#{&1}", &1, %{})) ++
+        Enum.flat_map(1..3, &(run("f#{&1}", 10 + &1, %{}) ++ [flake("f#{&1}", 20 + &1)])) ++
+        run("o", 30, %{"class" => "load"})
+
+    reds = week(events).reds
+
+    assert reds.causes == %{"defect" => 6, "flaky" => 3, "overload" => 1}
+    assert {reds.false_reds, reds.total} == {4, 10}
+    assert reds.false_share == 0.4
+  end
+
+  @tag subject: "verification/FR-1352/S1"
+  test "lane setup totals by median and 90th percentile" do
+    events = for s <- [10, 20, 30, 40, 100], do: ev("lane_setup", %{"total_s" => s}, %{})
+
+    assert week(events).lane_setup == %{count: 5, median_s: 30.0, p90_s: 76.0}
+  end
+
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  @tag subject: "verification/FR-1353/S1"
+  test "a ticked task is not a rewrite", %{tmp_dir: root} do
+    repo!(root, "2026-11-02T08:00:00Z")
+    put(root, "openspec/changes/c/tasks.md", "## 1. Work\n\n- [ ] 1.1 One\n- [ ] 1.2 Two\n")
+    commit!(root, "Draft c", "2026-11-02T08:30:00Z")
+    put(root, "openspec/changes/c/tasks.md", "## 1. Work\n\n- [x] 1.1 One\n- [ ] 1.2 Two\n")
+    commit!(root, "Tick 1.1", "2026-11-02T09:30:00Z")
+
+    put(
+      root,
+      "openspec/changes/c/tasks.md",
+      "## 1. Work\n\n- [x] 1.1 One\n- [ ] 1.2 Two, then three\n"
+    )
+
+    commit!(root, "Rewrite 1.2", "2026-11-02T10:30:00Z")
+
+    {:ok, history} = History.read(root, "main")
+    started = ev("lane_started", %{}, %{"change" => "c", "at" => "2026-11-02T09:00:00Z"})
+
+    assert Metrics.week(%{history: history, events: [started]}, @day).rewrites == %{"c" => 1}
+  end
+
+  @tag subject: "verification/FR-1354/S1"
+  test "two models share one landed task" do
+    history =
+      for {task, hour} <- [{"1.1", 10}, {"1.2", 11}, {"1.3", 12}, {"1.4", 13}],
+          do: merge("t#{task}", hour, "lane/#{task}", ticks: [{"c", task}])
+
+    events =
+      for {model, tokens} <- [{"opus-5", 400_000}, {"sonnet-5", 100_000}],
+          do: usage(1, %{"model" => model, "task" => "1.1"}) |> put_in(["data", "output"], tokens)
+
+    models = Metrics.week(%{history: history, events: events}, @day).models
+
+    assert %{tokens: 400_000, per_task: 100_000.0} = models["opus-5"]
+    assert %{tokens: 100_000, per_task: 25_000.0} = models["sonnet-5"]
+  end
+
+  @tag subject: "verification/FR-1354/S2"
+  test "landed tasks come from task_landed events without git history" do
+    landed =
+      for {task, hour} <- [{"1.1", 10}, {"1.2", 11}, {"1.3", 12}] do
+        data = %{
+          "repo" => "r",
+          "change" => "c",
+          "task" => task,
+          "commit" => "m#{task}",
+          "approved_at" => "2026-11-02T08:00:00Z"
+        }
+
+        ev("task_landed", data, %{
+          "change" => "c",
+          "task" => task,
+          "at" => "2026-11-02T#{hour}:00:00Z"
+        })
+      end
+
+    usage =
+      usage(1, %{"model" => "opus-5", "task" => "1.1"}) |> put_in(["data", "output"], 300_000)
+
+    week = Metrics.week(%{events: [usage | landed]}, @day)
+
+    assert week.cost.landed == 3
+    assert week.landings == 3
+    assert %{lead_min: 240} = week.changes["c"]
+    assert %{tokens: 300_000, per_task: 100_000.0} = week.models["opus-5"]
+  end
+
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  @tag subject: "verification/FR-1354/S2"
+  test "a landing records one task_landed per task it lands", %{tmp_dir: root} do
+    repo!(root, "2026-11-02T08:00:00Z")
+    put(root, "openspec/changes/c/.openspec.yaml", "status: approved\n")
+    put(root, "openspec/changes/c/tasks.md", "## 1. Work\n\n- [ ] 1.1 One\n- [ ] 1.2 Two\n")
+    commit!(root, "Approve c", "2026-11-02T09:00:00Z")
+    {old, 0} = System.cmd("git", ["rev-parse", "HEAD"], cd: root)
+
+    merge =
+      land!(root, "lane/c", "2026-11-02T09:30:00Z", "2026-11-02T11:00:00Z", %{
+        "openspec/changes/c/tasks.md" => "## 1. Work\n\n- [x] 1.1 One\n- [x] 1.2 Two\n"
+      })
+
+    assert :ok = Metrics.Landed.record(root, String.trim(old), merge)
+
+    events =
+      for e <- Gatehouse.Events.read(root, with_test: true, kind: "task_landed"),
+          do: e |> Map.delete("test") |> Map.put("at", "2026-11-02T11:00:00Z")
+
+    assert Enum.sort(Enum.map(events, &{&1["change"], &1["task"], &1["data"]["commit"]})) ==
+             [{"c", "1.1", merge}, {"c", "1.2", merge}]
+
+    week = Metrics.week(%{events: events}, @day)
+    assert {week.cost.landed, week.changes["c"].lead_min} == {2, 120}
   end
 end

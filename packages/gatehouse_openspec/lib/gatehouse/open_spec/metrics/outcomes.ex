@@ -131,10 +131,19 @@ defmodule Gatehouse.OpenSpec.Metrics.Outcomes do
   defp change_lead(ctx, change, landings) do
     landing = Enum.max_by(landings, & &1.at, DateTime)
 
-    case Enum.find(ctx.history, &(change in &1.approved)) do
-      %{at: approved} -> Metrics.minutes(approved, landing.at)
-      nil -> nil
-    end
+    approved =
+      case Enum.find(ctx.history, &(change in &1.approved)) do
+        %{at: at} ->
+          at
+
+        nil ->
+          landings
+          |> Enum.map(&Map.get(&1, :approved_at))
+          |> Enum.reject(&is_nil/1)
+          |> Enum.min(DateTime, fn -> nil end)
+      end
+
+    if approved, do: Metrics.minutes(approved, landing.at)
   end
 
   defp rework(ctx, key, name, landings, attempts) do

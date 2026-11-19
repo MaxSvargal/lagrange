@@ -89,7 +89,13 @@ defmodule Lagrange.Observability.Catalog do
   @spec hand_written() :: [[atom()]]
   def hand_written do
     for(module <- modules(), event <- module.events(), do: event) ++
-      [[:lagrange, :observability, :reporter]]
+      [
+        [:lagrange, :observability, :reporter],
+        [:lagrange, :ingest, :batch],
+        [:lagrange, :observe, :fold],
+        [:lagrange, :observe, :partitions],
+        [:lagrange, :observe, :state]
+      ]
   end
 
   @doc "The loaded `config :lagrange_observability, :telemetry_modules` modules."
