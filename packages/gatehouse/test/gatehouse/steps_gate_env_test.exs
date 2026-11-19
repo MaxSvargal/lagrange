@@ -1,7 +1,7 @@
 defmodule Gatehouse.StepsGateEnvTest do
   use ExUnit.Case, async: false
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @tag subject: "Gatehouse.Steps.step/1"
   test "deps.unlock checks the lock in the gate's environment, not dev", %{tmp_dir: dir} do
