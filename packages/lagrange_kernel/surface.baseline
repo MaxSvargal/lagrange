@@ -56,7 +56,7 @@ env lib/lagrange/platform.ex 3
 env lib/lagrange/platform_application.ex 5
 env lib/lagrange/platform_config.ex 5
 env lib/lagrange/platform_drain.ex 1
-env lib/lagrange/platform_kernel.ex 3
+env lib/lagrange/platform_kernel.ex 3  # change: upgrade-a-product-that-does-not-compile-yet
 env lib/lagrange/platform_migrations.ex 1
 env lib/lagrange/platform_release.ex 3
 env lib/lagrange/platform_repo_pool_size.ex 1

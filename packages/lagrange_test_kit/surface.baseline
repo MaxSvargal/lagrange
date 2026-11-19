@@ -8,7 +8,7 @@ dead LagrangeTestKit.Seed.seed!/2
 dead LagrangeTestKit.ServicePin.read!/1
 dead LagrangeTestKit.Watchdog.after_suite/1
 test-only LagrangeTestKit.NetworkGuard.install/1
-env lib/lagrange_test_kit.ex 7
+env lib/lagrange_test_kit.ex 7  # change: upgrade-a-product-that-does-not-compile-yet
 env lib/lagrange_test_kit/config.ex 1
 env lib/lagrange_test_kit/conn_case.ex 1
 env lib/lagrange_test_kit/database.ex 1
