@@ -21,6 +21,7 @@ defmodule Mix.Tasks.Lagrange.Engine.LintExamplesDomainsTest do
     end)
   end
 
+  @tag subject: "verification/FR-009/lint-examples-reads-each-app-s-ash-domains"
   test "an app's ash_domains are linted and an app that names none adds nothing", %{
     tmp_dir: dir
   } do
@@ -35,6 +36,7 @@ defmodule Mix.Tasks.Lagrange.Engine.LintExamplesDomainsTest do
     assert output =~ "lint.examples: 1 actions covered; untested 1"
   end
 
+  @tag subject: "verification/FR-009/lint-examples-lints-nothing-for-an-app-with-no-domain"
   test "an umbrella whose apps name no domain lints nothing", %{tmp_dir: dir} do
     load(:lint_domains_bare, [])
     umbrella(dir, [:lint_domains_bare])
