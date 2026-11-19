@@ -23,8 +23,8 @@ defmodule Lagrange.Engine.Flow.DetachedChildTest do
 
   defp state(run_id), do: Ash.get!(Run, run_id, authorize?: false).state
 
-  # The parent parked at its design gate, with its child settled where it waits.
-  defp designing(flow, scope) do
+  # The parent parked at its gate, with its child settled where it waits.
+  defp parked(flow, scope) do
     parent = Test.run(flow, %{}, scope: scope)
     child = child_id(parent.run.id)
     Test.settle(child, scope)
@@ -33,7 +33,7 @@ defmodule Lagrange.Engine.Flow.DetachedChildTest do
 
   @tag scenario: "engine/FR-607/S1"
   test "the parent opens its gate while the detached child still runs", %{scope: scope} do
-    {parent, child} = designing(Flows.Joining, scope)
+    {parent, child} = parked(Flows.Joining, scope)
 
     assert parent.gate
     assert parent.run.state == :awaiting_input
@@ -43,7 +43,7 @@ defmodule Lagrange.Engine.Flow.DetachedChildTest do
   @tag scenario: "engine/FR-607/S2"
   test "the join cancels a running child and reads the last result it recorded",
        %{scope: scope} do
-    {parent, child} = designing(Flows.Joining, scope)
+    {parent, child} = parked(Flows.Joining, scope)
 
     done = Test.answer(parent, :approve)
 
@@ -56,7 +56,7 @@ defmodule Lagrange.Engine.Flow.DetachedChildTest do
 
   @tag scenario: "engine/FR-607/S3"
   test "a signal the step forwards reaches the child with its payload", %{scope: scope} do
-    {parent, child} = designing(Flows.Joining, scope)
+    {parent, child} = parked(Flows.Joining, scope)
 
     Test.signal(parent, :plan_revised, %{"version" => 2})
     Test.settle(child, scope)
@@ -73,7 +73,7 @@ defmodule Lagrange.Engine.Flow.DetachedChildTest do
   @tag scenario: "engine/FR-607/S4"
   test "a failed child is recorded on the parent, which runs on and joins the failure",
        %{scope: scope} do
-    {parent, child} = designing(Flows.JoiningFailed, scope)
+    {parent, child} = parked(Flows.JoiningFailed, scope)
 
     assert state(child) == :failed
     assert parent.run.state == :awaiting_input
@@ -92,7 +92,7 @@ defmodule Lagrange.Engine.Flow.DetachedChildTest do
 
   @tag subject: "Lagrange.Engine.Flow.Runner/detached-child-ends-with-parent"
   test "a parent that stops cancels its detached child still running", %{scope: scope} do
-    {parent, child} = designing(Flows.Joining, scope)
+    {parent, child} = parked(Flows.Joining, scope)
 
     assert {:ok, _cancelled} = Lagrange.Engine.Cancellation.cancel(parent.run, :cancelled_by_user)
     Test.settle(child, scope)

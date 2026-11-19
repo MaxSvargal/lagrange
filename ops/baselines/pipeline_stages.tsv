@@ -143,3 +143,13 @@ flow_actor_order	charge
 flow_approval	approval_draft
 flow_approval	await_approval
 flow_approval	approval_release
+flow_detached_work	detached_draft
+flow_detached_work	detached_revised
+flow_detached_work	detached_done
+flow_detached_failing	detached_boom
+flow_joining	build
+flow_joining	design
+flow_joining	join
+flow_joining_failed	build
+flow_joining_failed	design
+flow_joining_failed	join
