@@ -93,6 +93,8 @@ defmodule Lagrange.Product.RuntimeConfigTest do
     {"LAGRANGE_IDENTITY_FROM", "Example <noreply@example.test>"},
     {"LAGRANGE_TOKEN_SIGNING_SECRET", "not-a-secret"},
     {"LAGRANGE_DEIDENTIFICATION_KEY", "not-a-key"},
+    # 32 bytes of 7, base64: not a host's key (`platform/FR-280`).
+    {"LAGRANGE_SECRET_KEY", "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc="},
     {"DATABASE_URL", "ecto://u:p@localhost/x"}
   ]
 
