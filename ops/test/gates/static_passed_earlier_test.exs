@@ -9,8 +9,9 @@ defmodule Ops.Gates.StaticPassedEarlierTest do
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: root} do
+    previous = Mix.shell()
     Mix.shell(Mix.Shell.Process)
-    on_exit(fn -> Mix.shell(Mix.Shell.IO) end)
+    on_exit(fn -> Mix.shell(previous) end)
     File.write!(Path.join(root, ".gatehouse.exs"), ~s([sobelow: [projects: "packages/*"]]\n))
     File.write!(Path.join(root, "mix.lock"), "%{}\n")
     File.write!(Path.join(root, "README.md"), "# fixture\n")

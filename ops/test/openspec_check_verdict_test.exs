@@ -8,6 +8,11 @@ defmodule Ops.OpenspecCheckVerdictTest do
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: repo} do
+    # The messages this module asserts come from the process shell; a neighbour
+    # module that ends on another shell must not leave it here.
+    previous = Mix.shell()
+    Mix.shell(Mix.Shell.Process)
+    on_exit(fn -> Mix.shell(previous) end)
     put(repo, ".gitignore", "_build/\n")
     put(repo, "openspec/changes/mine/.openspec.yaml", "status: draft\n")
     put(repo, "openspec/changes/mine/tasks.md", "- [ ] 1.1 a task\n")

@@ -15,8 +15,9 @@ defmodule Ops.Gates.SuitesWaitTest do
   @hold_ms 60_000
 
   setup %{tmp_dir: tmp_dir} do
+    previous = Mix.shell()
     Mix.shell(Mix.Shell.Process)
-    on_exit(fn -> Mix.shell(Mix.Shell.IO) end)
+    on_exit(fn -> Mix.shell(previous) end)
     root = Path.join(tmp_dir, "repo")
     File.mkdir_p!(root)
     {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
