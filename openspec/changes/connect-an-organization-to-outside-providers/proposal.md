@@ -22,8 +22,9 @@ SMS gateway would write them again.
   provider carries; the kernel ships `:sms` and `:mail`, a product may add
   its own.
 - **A provider behaviour.** `check/1` and `deliver/2`, with an optional
-  `lookup/2`, over a context that carries the connection's settings, its
-  revealed credentials, and a `request/3` that logs and redacts each call.
+  `lookup/2` over the sent message, over a context that carries the
+  connection's settings, its revealed credentials, a stable reference for
+  the message, and a `request/3` that logs and redacts each call.
 - **Connections per organization.** A kernel resource with a state machine
   (draft, active, paused, archived): activation and resumption run `check`
   first; one default per direction; credentials stored as declared secrets.
@@ -41,7 +42,8 @@ SMS gateway would write them again.
 - Retries, backoff, delivery receipts and polling; that is the later
   `deliver-outbound-messages-with-receipts`.
 - Rate limits per connection; that is the later `pace-calls-per-connection`.
-- An SMTP provider; that is the later `send-organization-mail-through-its-own-smtp`.
+- An SMTP provider; that is the later
+  `send-organization-mail-through-its-own-smtp-connection`.
 - Moving webhook endpoints onto connections.
 - Screens.
 

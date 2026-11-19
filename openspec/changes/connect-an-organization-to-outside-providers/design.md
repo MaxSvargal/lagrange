@@ -82,7 +82,10 @@ Enforcement: `platform/FR-291/S1`.
 
 **D4. Providers get a context, never the record.** `Lagrange.Integrations.Context`:
 `tenant_id`, `connection_id`, `provider`, `settings`, `secrets` (the
-revealed credentials map), and `Context.request(ctx, operation, req_opts)`,
+revealed credentials map), `reference` (a stable client id for the
+message, the same on every attempt, or nil for `check/1`; a provider that
+can SHOULD send it to its service as the client message id), and
+`Context.request(ctx, operation, req_opts)`,
 which calls `Lagrange.Http.request/3` with `log: %{tenant_id,
 connection_id, operation, secrets: Map.values(secrets), keys:
 provider.sensitive_keys()}`. `deliver/2` returns `{:ok,
@@ -174,7 +177,7 @@ store). Depends on: `encrypt-connection-credentials-at-rest`,
 `keep-in-app-notifications-in-an-inbox`,
 `declare-default-channels-per-subject`. Later, from the same audit:
 `deliver-outbound-messages-with-receipts`, `pace-calls-per-connection`,
-`send-organization-mail-through-its-own-smtp`.
+`send-organization-mail-through-its-own-smtp-connection`.
 
 ### Options
 
@@ -262,10 +265,16 @@ defmodule Lagrange.Integrations.Provider do
   @callback check(Lagrange.Integrations.Context.t()) :: :ok | {:error, Lagrange.Integrations.Failure.t()}
   @callback deliver(Lagrange.Integrations.Context.t(), message :: map()) ::
               {:ok, Lagrange.Integrations.Receipt.t()} | {:error, Lagrange.Integrations.Failure.t()}
-  @callback lookup(Lagrange.Integrations.Context.t(), external_id :: String.t()) ::
-              {:ok, Lagrange.Integrations.Receipt.t()} | {:error, Lagrange.Integrations.Failure.t()}
+  @callback lookup(Lagrange.Integrations.Context.t(), Lagrange.Integrations.Sent.t()) ::
+              {:ok, Lagrange.Integrations.Receipt.t()}
+              | :unknown
+              | {:error, Lagrange.Integrations.Failure.t()}
   @optional_callbacks sensitive_keys: 0, lookup: 2
 end
+
+# %Lagrange.Integrations.Sent{reference: String.t(), external_id: String.t() | nil,
+#                             accepted_at: DateTime.t() | nil}
+# lookup/2 answers :unknown when the provider has no record of the reference.
 
 defmodule Lagrange.Integrations.Direction do
   @callback validate(message :: map()) :: :ok | {:error, String.t()}
@@ -347,7 +356,7 @@ the organization, the event tells the operator.
 Next: `deliver-outbound-messages-with-receipts` adds an outbound message
 record, backoff from `Failure.retry_after`, `lookup/2` polling and a drain
 on resume; `pace-calls-per-connection` adds a per-connection rate;
-`send-organization-mail-through-its-own-smtp` adds a `:mail` provider and
+`send-organization-mail-through-its-own-smtp-connection` adds a `:mail` provider and
 routes the kernel's email channel through the default mail connection.
 Then webhook endpoints may share the failure-run change. At 10x
 connections, nothing per delivery changes; the default lookup stays one

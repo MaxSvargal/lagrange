@@ -75,15 +75,15 @@ Capabilities affected: platform
 
 ## Downstream regeneration required
 
-- [ ] design.md: D4 gains `reference` in `Context`; the `Public interface`
+- [x] design.md: D4 gains `reference` in `Context`; the `Public interface`
   block takes the replacement `lookup/2` and `Sent`
-- [ ] proposal.md: line 25 names `lookup/2` over the sent message
-- [ ] proposal.md and design.md: name the later SMTP change in full,
+- [x] proposal.md: line 25 names `lookup/2` over the sent message
+- [x] proposal.md and design.md: name the later SMTP change in full,
   `send-organization-mail-through-its-own-smtp-connection` (proposal line
   44, design lines 177 and 350)
-- [ ] tasks.md: task 1.1 adds `Sent` and `Context.reference` beside
+- [x] tasks.md: task 1.1 adds `Sent` and `Context.reference` beside
   `Context`, `Receipt` and `Failure`
-- [ ] tests for none: no scenario changes
+- [x] tests for none: no scenario changes
 
 ## Alternatives considered
 
