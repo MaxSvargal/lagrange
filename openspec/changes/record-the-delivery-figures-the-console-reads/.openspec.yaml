@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-19
-status: draft
+status: approved
 level: platform
 depends_on: [record-agent-work-in-one-event-shape, report-cost-speed-and-quality-each-week, watch-the-platform-from-a-console-app]
 blast_radius: contained

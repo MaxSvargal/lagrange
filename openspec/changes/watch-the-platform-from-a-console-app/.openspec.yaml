@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-18
-status: draft
+status: approved
 level: product
 depends_on: [keep-machine-records-in-day-partitions-and-rollups]
 blast_radius: contained
