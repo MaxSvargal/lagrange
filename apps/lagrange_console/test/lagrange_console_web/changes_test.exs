@@ -134,4 +134,13 @@ defmodule LagrangeConsoleWeb.ChangesTest do
     assert count(html, "[data-link][data-critical]") == 2
     assert count(html, "[data-link]") == 2
   end
+
+  test "a change's tokens spent come from its state once its turns expired", %{conn: conn} do
+    dev1 = source("dev1") |> received()
+    change(dev1, "old", %{"status" => "archived", "spent_tokens" => 70_000})
+
+    html = conn |> operator_conn() |> get(~p"/changes") |> html_response(200)
+
+    assert text(html, ~s([data-change="old"] .spent)) == "70 000"
+  end
 end

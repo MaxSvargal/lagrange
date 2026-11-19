@@ -19,4 +19,18 @@ defmodule LagrangeConsoleWeb.SpendTest do
     assert text(html, ~s([data-account="team-2"] .used)) == "92 %"
     assert count(html, ~s([data-account="team-1"].near)) == 0
   end
+
+  test "an archived change's dollars come from its state once its turns expired", %{conn: conn} do
+    dev1 = source("dev1") |> received()
+
+    state(dev1, "openspec.change/lagrange/old", %{
+      "status" => "archived",
+      "spent_tokens" => 90_000,
+      "spent_usd" => 2.5
+    })
+
+    html = conn |> operator_conn() |> get(~p"/spend") |> html_response(200)
+
+    assert text(html, ~s([data-archived="old"])) =~ "2.5"
+  end
 end

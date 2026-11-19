@@ -29,7 +29,7 @@ defmodule LagrangeConsole.Catalog do
     {"waiting", "items", "Items", {:state, "loop.item"}, "loop state reporter"},
     {"spend", "turns", "Agent turns", {:event, "loop_turn"}, "loop events"},
     {"spend", "outcomes", "Task outcomes", {:event, "loop_outcome"}, "loop events"},
-    {"spend", "limits", "Account limits", {:state, "account.limit"}, "not reported yet"},
+    {"spend", "limits", "Account limits", {:state, "account.limit"}, "loop state reporter"},
     {"OpenSpec", "changes", "Changes", {:state, "openspec.change"}, "loop state reporter"},
     {"platform", "run-queue", "BEAM run queue", {:metric, "lagrange.beam.run_queue"},
      "node telemetry"}

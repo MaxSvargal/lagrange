@@ -50,6 +50,7 @@ defmodule LagrangeConsole.Schedule do
     since = time(value["status_since"]) || state.changed_at
     days = DateTime.diff(now, since) / @day
     used = spent[{repo, name}] || %{tokens: 0, first: nil}
+    used = if is_number(value["spent_tokens"]), do: %{used | tokens: max(value["spent_tokens"], used.tokens)}, else: used
 
     %{
       name: name,
