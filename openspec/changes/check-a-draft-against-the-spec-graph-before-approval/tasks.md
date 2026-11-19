@@ -4,8 +4,10 @@
   Verify: `cd packages/gatehouse_openspec && mix test test/gatehouse/open_spec/graph_check_test.exs test/gatehouse/open_spec/citations_test.exs test/gatehouse/open_spec/backed_edges_test.exs` green, S1 red on the base.
   Fault-injection: `graph_check.ex` dropped `overlap` from the check list / compared the delta's text with the living text instead of commits
   Caught-by: `graph_check_test.exs` `verification/FR-1343/S1` / "an intended edit written after the landing is not stale"
-- [ ] 1.2 After 1.1, write `verification/FR-1345/S1` and `S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/graph_placement_test.exs`, then add the placement of design D4. Oracle: a match on the bare word `gatehouse` flags the product's own requirement in S1.
+- [x] 1.2 After 1.1, write `verification/FR-1345/S1` and `S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/graph_placement_test.exs`, then add the placement of design D4. Oracle: a match on the bare word `gatehouse` flags the product's own requirement in S1.
   Verify: `cd packages/gatehouse_openspec && mix test test/gatehouse/open_spec/graph_placement_test.exs` green.
+  Fault-injection: `graph_placement.ex` matched the bare word `gatehouse` (case-insensitive) in place of the namespace pattern
+  Caught-by: `graph_placement_test.exs` `verification/FR-1345/S1`
 
 ## 2. Contradictions and the split
 

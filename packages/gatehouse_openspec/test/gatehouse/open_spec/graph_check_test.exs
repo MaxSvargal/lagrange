@@ -11,11 +11,11 @@ defmodule Gatehouse.OpenSpec.GraphCheckTest do
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
-  @title "`coding-loop/FR-155` - a task ends in a named outcome"
+  @title "`fixture-loop/FR-155` - a task ends in a named outcome"
 
   defp living(body),
     do: """
-    # coding-loop
+    # fixture-loop
 
     ## Requirements
 
@@ -23,7 +23,7 @@ defmodule Gatehouse.OpenSpec.GraphCheckTest do
 
     #{body}
 
-    #### Scenario: it ends {#coding-loop/FR-155/S1}
+    #### Scenario: it ends {#fixture-loop/FR-155/S1}
     - **WHEN** a task ends
     - **THEN** it is named
     """
@@ -36,7 +36,7 @@ defmodule Gatehouse.OpenSpec.GraphCheckTest do
 
     #{body}
 
-    #### Scenario: it ends {#coding-loop/FR-155/S1}
+    #### Scenario: it ends {#fixture-loop/FR-155/S1}
     - **WHEN** a task ends
     - **THEN** it is named
     """
@@ -44,11 +44,11 @@ defmodule Gatehouse.OpenSpec.GraphCheckTest do
   @added """
   ## ADDED Requirements
 
-  ### Requirement: `coding-loop/FR-900` - a named outcome is shown
+  ### Requirement: `fixture-loop/FR-900` - a named outcome is shown
 
-  The runner SHALL show the outcome of `coding-loop/FR-155`.
+  The runner SHALL show the outcome of `fixture-loop/FR-155`.
 
-  #### Scenario: it shows {#coding-loop/FR-900/S1}
+  #### Scenario: it shows {#fixture-loop/FR-900/S1}
   - **WHEN** a task ends
   - **THEN** its outcome is shown
   """
@@ -60,14 +60,14 @@ defmodule Gatehouse.OpenSpec.GraphCheckTest do
 
     git_init(root)
     config(root, [])
-    put(root, "openspec/specs/coding-loop/spec.md", living("The task SHALL end in an outcome."))
+    put(root, "openspec/specs/fixture-loop/spec.md", living("The task SHALL end in an outcome."))
     commit!(root, "Start", "2026-11-01T10:00:00Z")
 
     put(root, "openspec/changes/d/.openspec.yaml", "status: draft\n")
 
     put(
       root,
-      "openspec/changes/d/specs/coding-loop/spec.md",
+      "openspec/changes/d/specs/fixture-loop/spec.md",
       modified(@title, "D's edit SHALL hold.")
     )
 
@@ -75,7 +75,7 @@ defmodule Gatehouse.OpenSpec.GraphCheckTest do
 
     put(
       root,
-      "openspec/changes/e/specs/coding-loop/spec.md",
+      "openspec/changes/e/specs/fixture-loop/spec.md",
       modified(@title, "E's edit SHALL hold.")
     )
 
@@ -83,7 +83,7 @@ defmodule Gatehouse.OpenSpec.GraphCheckTest do
 
     put(
       root,
-      "openspec/specs/coding-loop/spec.md",
+      "openspec/specs/fixture-loop/spec.md",
       living("The task SHALL end in a named outcome.")
     )
 
@@ -120,12 +120,12 @@ defmodule Gatehouse.OpenSpec.GraphCheckTest do
 
     assert [overlap] = Enum.filter(report.findings, &(&1.kind == "overlap"))
     assert overlap.blocking
-    assert overlap.ids == ["coding-loop/FR-155"]
+    assert overlap.ids == ["fixture-loop/FR-155"]
     assert overlap.changes == ["d", "e"]
 
     assert [stale] = Enum.filter(report.findings, &(&1.kind == "stale_delta"))
     assert stale.blocking
-    assert stale.ids == ["coding-loop/FR-155"]
+    assert stale.ids == ["fixture-loop/FR-155"]
     assert stale.commit == landing
 
     {out, status} = task(["d"])
@@ -138,10 +138,10 @@ defmodule Gatehouse.OpenSpec.GraphCheckTest do
   test "an intended edit written after the landing is not stale, and an order clears the overlap",
        %{root: root} do
     put(root, "openspec/changes/e/.openspec.yaml", "status: approved\ndepends_on: [d]\n")
-    put(root, "openspec/changes/d/proposal.md", "## Why\n\nD edits `coding-loop/FR-155`.\n")
+    put(root, "openspec/changes/d/proposal.md", "## Why\n\nD edits `fixture-loop/FR-155`.\n")
     put(root, "openspec/changes/e/proposal.md", "## Why\n\nAfter d.\n")
     commit!(root, "Order e after d", "2026-11-04T10:00:00Z")
-    put(root, "openspec/changes/d/specs/coding-loop/spec.md", modified(@title, "D's new edit."))
+    put(root, "openspec/changes/d/specs/fixture-loop/spec.md", modified(@title, "D's new edit."))
     commit!(root, "Rebase d's delta", "2026-11-05T10:00:00Z")
 
     assert {:ok, %{findings: []}} = GraphCheck.run(root, "d")
@@ -149,7 +149,7 @@ defmodule Gatehouse.OpenSpec.GraphCheckTest do
 
   test "a MODIFIED title the living spec holds otherwise is a stale delta", %{root: root} do
     retitled = String.replace(@title, " - ", " — ")
-    put(root, "openspec/changes/d/specs/coding-loop/spec.md", modified(retitled, "D's edit."))
+    put(root, "openspec/changes/d/specs/fixture-loop/spec.md", modified(retitled, "D's edit."))
     put(root, "openspec/changes/e/.openspec.yaml", "status: approved\ndepends_on: [d]\n")
     commit!(root, "Retitle d", "2026-11-04T10:00:00Z")
 
@@ -160,23 +160,23 @@ defmodule Gatehouse.OpenSpec.GraphCheckTest do
   end
 
   test "a dangling id, an unordered provider and a guard are findings", %{root: root} do
-    put(root, "openspec/guards.txt", "coding-loop/FR-155\n")
+    put(root, "openspec/guards.txt", "fixture-loop/FR-155\n")
 
     put(root, "openspec/changes/a/.openspec.yaml", "status: draft\n")
 
     put(
       root,
-      "openspec/changes/a/specs/coding-loop/spec.md",
+      "openspec/changes/a/specs/fixture-loop/spec.md",
       String.replace(@added, "900", "901")
     )
 
     put(root, "openspec/changes/g/.openspec.yaml", "status: draft\ndepends_on: [nowhere]\n")
-    put(root, "openspec/changes/g/proposal.md", "## Why\n\nIt cites `coding-loop/FR-777`.\n")
+    put(root, "openspec/changes/g/proposal.md", "## Why\n\nIt cites `ghost-loop/FR-#{777}`.\n")
 
     put(
       root,
-      "openspec/changes/g/specs/coding-loop/spec.md",
-      modified("`coding-loop/FR-901` - a named outcome is shown", "G's edit.") <>
+      "openspec/changes/g/specs/fixture-loop/spec.md",
+      modified("`fixture-loop/FR-901` - a named outcome is shown", "G's edit.") <>
         "\n## REMOVED Requirements\n\n### Requirement: #{@title}\n\n**Reason**: gone\n"
     )
 
@@ -185,17 +185,17 @@ defmodule Gatehouse.OpenSpec.GraphCheckTest do
     {:ok, report} = GraphCheck.run(root, "g")
     kinds = report.findings |> Enum.map(&{&1.kind, &1.ids}) |> Enum.sort()
 
-    assert {"dangling", ["coding-loop/FR-777"]} in kinds
-    assert {"dependency", ["coding-loop/FR-901"]} in kinds
-    assert {"guard", ["coding-loop/FR-155"]} in kinds
+    assert {"dangling", ["ghost-loop/FR-#{777}"]} in kinds
+    assert {"dependency", ["fixture-loop/FR-901"]} in kinds
+    assert {"guard", ["fixture-loop/FR-155"]} in kinds
     assert Enum.any?(report.findings, &(&1.kind == "dependency" and &1.message =~ "nowhere"))
   end
 
   @tag scenario: "verification/FR-1343/S2"
   test "verification/FR-1343/S2 a clean draft", %{root: root} do
     put(root, "openspec/changes/f/.openspec.yaml", "status: draft\ndepends_on: [e]\n")
-    put(root, "openspec/changes/f/proposal.md", "## Why\n\nIt shows `coding-loop/FR-155`.\n")
-    put(root, "openspec/changes/f/specs/coding-loop/spec.md", @added)
+    put(root, "openspec/changes/f/proposal.md", "## Why\n\nIt shows `fixture-loop/FR-155`.\n")
+    put(root, "openspec/changes/f/specs/fixture-loop/spec.md", @added)
     commit!(root, "Draft f", "2026-11-04T10:00:00Z")
     git!(root, ~w(status --short))
 
