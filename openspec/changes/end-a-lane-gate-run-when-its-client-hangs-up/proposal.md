@@ -6,15 +6,17 @@ MSK) ran `mix deps.get && mix precommit` on the same tree `ecfe79d7` for 4
 hours. Each `bash /usr/local/bin/lagrange-lane-gate lagrange` process had
 parent pid 1: the SSH session from the Mac was gone and no Mac process was
 attached. The holder pids were alive, so `reclaim` in the entry
-(`deployment/FR-370`) counted both seats as held, and every lane's remote
+(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:68-80`,
+`deployment/FR-370`) counted both seats as held, and every lane's remote
 run was refused with exit 75 "all 2 lane-gate seats of lagrange are busy"
 until the orchestrator stopped the units by hand.
 
 Nothing in the chain notices that the client left (design.md, Context):
 
 - `ssh HOST lagrange-lane-gate REPO < BUNDLE` opens no terminal, so no
-  SIGHUP is ever sent; the entry's `trap 'exit 129' HUP` never fires.
-- `systemd-run --pipe` hands the SSH session's pipe to the unit itself. A
+  SIGHUP is ever sent; the entry's `trap 'exit 129' HUP` (`lagrange-lane-gate:109`)
+  never fires.
+- `systemd-run --pipe` (`lagrange-lane-gate:184-190`) hands the SSH session's pipe to the unit itself. A
   systemd service ignores SIGPIPE by default, so the gate's writes into the
   dead pipe fail quietly and the gate goes on.
 - `systemd-run --wait` waits for the unit over the bus and reads nothing;
