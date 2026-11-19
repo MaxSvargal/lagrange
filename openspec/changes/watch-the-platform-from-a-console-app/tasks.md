@@ -27,6 +27,8 @@
   Fault-injection: apps/lagrange_console/lib/lagrange_console/schedule.ex -- `projected = max(row.estimate * ratio, row.spent)` became `projected = max(row.estimate, row.spent)`
   Caught-by: apps/lagrange_console/test/lagrange_console_web/changes_test.exs -- "a running change forecasts its end from measured cost"
 
+- [ ] 3.4 After 3.3, write `observability/FR-022/S4` and `S5` first in `packages/lagrange_loop/test/lagrange/loop/state_reporter_test.exs`; red with no running-work or account rows. Then the reporter adds the running-work subjects, `seat.median`, `loop.slots`, `account.limit` and the change's estimate and spend (SCR-002, SCR-003). Verify S4, S5 and that the console's Spend and Changes pages read the change's spend from state. {tokens: 40000}
+
 ## 4. Deploy
 
 - [x] 4.1 After 3.3, add the `console` role to `packages/lagrange_host` with `lagrange-console.service`, its proxy site and env-file secrets, and its Molecule assertion that the unit is active and answers 403 without a session (design D6). Verify `mix host.rehearse console`. Oracle: a unit with the secret key in `ExecStart` fails the assertion that argv holds no secret. {tokens: 30000}

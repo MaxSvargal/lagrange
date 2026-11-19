@@ -1,6 +1,6 @@
 # SCR-002: running gate runs, subagents, seat runs and deploys are not reported as state
 
-Status: proposed
+Status: accepted
 
 Recommended: accept option (a); report each running run as a state
 subject, and key `seat.median` and `loop.slots` by host.
