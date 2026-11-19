@@ -122,9 +122,24 @@ defmodule Lagrange.Loop.StateReporter do
          "depends_on" => Enum.map(change.depends_on, &key/1),
          "ticked" => change.tasks.ticked,
          "total" => change.tasks.total,
+         "estimate" => estimate(root, dir),
          "approved_by" => approved_by,
          "status_since" => since
        }}
+    end
+  end
+
+  defp estimate(root, dir) do
+    case File.read(Path.join([root, dir, "tasks.md"])) do
+      {:ok, text} ->
+        Enum.sum(
+          for %{markers: %{"tokens" => tokens}} <- Gatehouse.OpenSpec.Tasks.parse(text),
+              {n, _rest} <- [Integer.parse(tokens)],
+              do: n
+        )
+
+      {:error, _reason} ->
+        0
     end
   end
 

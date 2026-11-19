@@ -37,6 +37,10 @@ defmodule LagrangeConsoleWeb.Router do
       live "/machines", MachinesLive, :index
       live "/machines/:name", MachinesLive, :show
       live "/waiting", WaitingLive, :index
+      live "/changes", ChangesLive, :index
+      live "/gates", GatesLive, :index
+      live "/spend", SpendLive, :index
+      live "/metrics", MetricsLive, :index
     end
   end
 end

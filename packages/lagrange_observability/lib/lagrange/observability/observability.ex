@@ -145,6 +145,15 @@ defmodule Lagrange.Observability do
   def series(metric, source, {from, to}, _opts),
     do: Lagrange.Observability.Series.read(metric, source, {from, to})
 
+  @doc "The event records of envelope kinds `kinds` sent between `from` and `to`, oldest first."
+  @spec events([String.t()], {DateTime.t(), DateTime.t()}) ::
+          [Lagrange.Observability.Records.event()]
+  defdelegate events(kinds, range), to: Lagrange.Observability.Records
+
+  @doc "Each metric name's and event kind's record count and last time between `from` and `to`."
+  @spec record_counts({DateTime.t(), DateTime.t()}) :: map()
+  defdelegate record_counts(range), to: Lagrange.Observability.Records, as: :counts
+
   @doc "Every objective's 30-day budget left and current burns, least left first."
   @spec objectives(keyword()) :: [map()]
   def objectives(opts \\ []) do

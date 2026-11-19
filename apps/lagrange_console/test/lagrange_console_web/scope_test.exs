@@ -68,5 +68,10 @@ defmodule LagrangeConsoleWeb.ScopeTest do
     assert text(html, "#{seat} .ac") == "1 running"
     assert count(html, "#{seat} [data-run]") == 1
     assert count(html, ~s(#{seat} [data-run="s3"])) == 1
+
+    state(dev1, "account.limit/team-1", %{"status" => "known", "used" => 0.5, "window" => "week"})
+    spend = conn |> get(~p"/spend") |> html_response(200)
+    assert count(spend, ~s(#limits [data-account="team-1"])) == 1
+    assert text(spend, "#limits .ph .sub") == "shared by all projects"
   end
 end

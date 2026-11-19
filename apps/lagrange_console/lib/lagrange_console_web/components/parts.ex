@@ -230,4 +230,32 @@ defmodule LagrangeConsoleWeb.Parts do
   @doc "How long ago `at` was from `now`."
   @spec ago(DateTime.t(), DateTime.t()) :: String.t()
   def ago(at, now), do: "#{Waits.age(max(DateTime.diff(now, at), 0))} ago"
+
+  @doc "`n` tokens grouped by thousands: `60 000`."
+  @spec tokens(number()) :: String.t()
+  def tokens(n) do
+    n
+    |> round()
+    |> Integer.to_string()
+    |> String.reverse()
+    |> String.replace(~r/(\d{3})(?=\d)/, "\\1 ")
+    |> String.reverse()
+  end
+
+  @doc "`at` as a day and time: `Nov 19 14:05`."
+  @spec day(DateTime.t() | nil) :: String.t()
+  def day(nil), do: "-"
+  def day(at), do: Calendar.strftime(at, "%b %-d %H:%M")
+
+  attr(:path, :string, required: true)
+  attr(:range, :string, required: true)
+  attr(:ranges, :list, required: true)
+
+  def ranges(assigns) do
+    ~H"""
+    <span class="seg" aria-label="Range">
+      <a :for={{name, _seconds} <- @ranges} href={"#{@path}?range=#{name}"} aria-pressed={to_string(name == @range)}>{name}</a>
+    </span>
+    """
+  end
 end

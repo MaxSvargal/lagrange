@@ -182,6 +182,9 @@
     "packages/lagrange_observability/lib/lagrange/observability/series.ex" =>
       "unnests a batch's payload records and steps rollups into time buckets " <>
         "with `floor(extract(epoch ...))` grouping; no Ash aggregate expresses either",
+    "packages/lagrange_observability/lib/lagrange/observability/records.ex" =>
+      "unnests the kept batches' payload records to filter event records by " <>
+        "envelope kind and count records per name; no Ash query reads inside `jsonb_array_elements`",
     "packages/lagrange_observability/lib/lagrange/observability/queue_depth.ex" =>
       "one grouped count of waiting `Oban.Job` rows per queue and state for the " <>
         "queue-depth poller; no Ash resource owns `oban_jobs`",

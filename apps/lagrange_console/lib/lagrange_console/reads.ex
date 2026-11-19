@@ -33,6 +33,23 @@ defmodule LagrangeConsole.Reads do
     Observability.state_changes!(kinds, from, actor: actor)
   end
 
+  @doc "The event records of envelope kinds `kinds` in the last `seconds`, oldest first, kept to `scope`'s repository when set."
+  @spec events([String.t()], pos_integer(), String.t() | nil) :: [map()]
+  def events(kinds, seconds, scope \\ nil) do
+    now = DateTime.utc_now()
+
+    kinds
+    |> Observability.events({DateTime.add(now, -seconds), DateTime.add(now, 1)})
+    |> Enum.filter(&(scope == nil or &1.repo == scope))
+  end
+
+  @doc "Each metric name's and event kind's record count and last time in the last `seconds`."
+  @spec counts(pos_integer()) :: map()
+  def counts(seconds) do
+    now = DateTime.utc_now()
+    Observability.record_counts({DateTime.add(now, -seconds), DateTime.add(now, 1)})
+  end
+
   @doc """
   `metric` of `source` over `range` (seconds before now, or `{from, to}`) with
   its resolution; a rolled point's value is its mean.

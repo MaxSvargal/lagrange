@@ -29,7 +29,7 @@ defmodule Lagrange.Loop.StateReporterTest do
       for(
         name <- changes,
         into: %{},
-        do: {name, %{tasks: "- [ ] 1.1 Do it\n", meta: "status: approved\n"}}
+        do: {name, %{tasks: "- [ ] 1.1 Do it {tokens: 2000}\n", meta: "status: approved\n"}}
       )
     )
   end
@@ -56,6 +56,7 @@ defmodule Lagrange.Loop.StateReporterTest do
     assert history(rows) == 1
     assert length(rows) == 2
     assert List.last(rows)["ticked"] == 0 and List.last(rows)["total"] == 1
+    assert List.last(rows)["estimate"] == 2000
   end
 
   test "a lifted hold is reported closed once {#observability/FR-022/S2}", %{dir: dir} do

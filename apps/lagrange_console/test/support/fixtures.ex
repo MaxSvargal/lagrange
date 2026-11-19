@@ -44,6 +44,41 @@ defmodule LagrangeConsoleWeb.Fixtures do
     received(source, at)
   end
 
+  def event(source, at, kind, data, dims \\ %{}) do
+    Batch
+    |> Ash.Changeset.for_create(
+      :receive,
+      %{
+        source_id: source.id,
+        seq: DateTime.to_unix(at, :microsecond) + rem(System.unique_integer([:positive]), 1000),
+        payload: %{
+          "kind" => "events",
+          "records" => [
+            Map.merge(dims, %{
+              "kind" => "event",
+              "envelope" =>
+                Map.merge(dims, %{"kind" => kind, "at" => DateTime.to_iso8601(at), "data" => data})
+            })
+          ]
+        }
+      },
+      authorize?: false
+    )
+    |> Ash.create!()
+  end
+
+  def turn(source, at, repo, change, tokens, extra \\ %{}) do
+    event(
+      source,
+      at,
+      "loop_turn",
+      Map.merge(%{"input" => tokens, "cache_write" => 0, "cache_read" => 0, "output" => 0}, extra),
+      %{"repo" => repo, "change" => change}
+    )
+  end
+
+  def days_ago(days), do: DateTime.add(DateTime.utc_now(), -round(days * 86_400))
+
   def load(source, at \\ DateTime.add(DateTime.utc_now(), -5)) do
     metrics(source, at, [
       {"system.cpu.utilization", 0.42, %{}},

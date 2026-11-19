@@ -229,3 +229,28 @@ input{font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:6
 .tl .lane b{position:absolute;top:0;bottom:0;border-radius:3px;background:var(--k)}
 .tl .lane b.eta{background:none;border:1px dashed var(--k)}
 .tl .ln{font-size:11.5px;color:var(--muted);font-family:var(--mono)}
+.seg a{padding:4px 9px;font-size:12px;color:var(--muted);font-family:var(--mono);text-decoration:none}
+.seg a+a{border-left:1px solid var(--line)}
+.seg a[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
+.mark{font-size:11px;font-family:var(--mono);padding:0 6px;margin-left:6px;border-radius:9px;border:1px solid var(--line);color:var(--muted)}
+.mark.waiting,.mark.stale{color:var(--warn);border-color:var(--warn)}
+.mark.ready{color:var(--ok);border-color:var(--ok)}
+.rows li.near .used{color:var(--crit)}
+.legend i.done{background:var(--ok);opacity:.55} .legend i.running{background:var(--accent)} .legend i.approved{background:var(--accent-soft);border:1px solid var(--accent)} .legend i.draft{border:1px dashed var(--faint)}
+.sched h3{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:10px 0 4px}
+.sched svg,#estimate-actual svg{width:100%;height:auto;display:block}
+.sched text{font:11px var(--mono);fill:var(--fg)}
+.sched .bar rect{stroke-width:1.2}
+.sched .bar.done rect{fill:var(--ok);opacity:.55}
+.sched .bar.running rect.spent{fill:var(--accent)}
+.sched .bar.running rect.eta{fill:none;stroke:var(--accent);stroke-dasharray:3 2}
+.sched .bar.approved rect{fill:var(--accent-soft);stroke:var(--accent)}
+.sched .bar.draft rect{fill:none;stroke:var(--faint);stroke-dasharray:4 3}
+.sched .bar.waits{opacity:.5}
+.sched .bar.crit rect{stroke:var(--crit);stroke-width:2}
+.sched .bar.crit text{fill:var(--crit)}
+.sched .link{fill:none;stroke:var(--faint)}
+.sched .link.crit{stroke:var(--crit);stroke-width:1.6}
+.sched .now{stroke:var(--fg);opacity:.45}
+#estimate-actual circle.done{fill:var(--ok)} #estimate-actual circle.running{fill:none;stroke:var(--accent);stroke-width:1.5}
+#estimate-actual .equal{stroke:var(--muted)} #estimate-actual .axis{font:10px var(--mono);fill:var(--muted)}

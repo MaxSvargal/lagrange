@@ -7,6 +7,7 @@ defmodule LagrangeConsoleWeb.LivePage do
   alias Lagrange.Observability.Live
 
   @refresh_ms 60_000
+  @ranges [{"1h", 3600}, {"1d", 86_400}, {"7d", 7 * 86_400}, {"14d", 14 * 86_400}]
   @settle_ms 1_000
 
   @doc "Subscribes the page to the state kinds `kinds` and, with `sources`, each source's batches."
@@ -48,4 +49,13 @@ defmodule LagrangeConsoleWeb.LivePage do
     Process.send_after(self(), :reload, @settle_ms)
     {:wait, Phoenix.Component.assign(socket, :reload_due, true)}
   end
+
+  @doc "The ranges a page offers, as name and seconds."
+  @spec ranges() :: [{String.t(), pos_integer()}]
+  def ranges, do: @ranges
+
+  @doc "The range `params[\"range\"]` names, else `default`."
+  @spec range(map(), String.t()) :: {String.t(), pos_integer()}
+  def range(params, default \\ "1d"),
+    do: List.keyfind(@ranges, params["range"], 0) || List.keyfind(@ranges, default, 0)
 end

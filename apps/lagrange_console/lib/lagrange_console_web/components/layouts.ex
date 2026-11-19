@@ -2,7 +2,15 @@ defmodule LagrangeConsoleWeb.Layouts do
   @moduledoc "The console's root layout and the page frame with its header: pages, project switch, live mark."
   use LagrangeConsoleWeb, :html
 
-  @pages [{"Overview", "/"}, {"Machines", "/machines"}, {"Waiting", "/waiting"}]
+  @pages [
+    {"Overview", "/"},
+    {"Machines", "/machines"},
+    {"Changes", "/changes"},
+    {"Gates", "/gates"},
+    {"Waiting", "/waiting"},
+    {"Spend", "/spend"},
+    {"Metrics", "/metrics"}
+  ]
 
   attr :page, :string, required: true
   attr :path, :string, required: true
