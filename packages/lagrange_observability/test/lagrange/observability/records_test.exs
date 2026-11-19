@@ -1,0 +1,54 @@
+defmodule Lagrange.Observability.RecordsTest do
+  @moduledoc "Kept event records read back by envelope kind, and each record name's count and last time."
+  use Lagrange.Observability.DataCase, async: true
+
+  alias Lagrange.Observability
+  alias Lagrange.Observability.Batch
+
+  defp batch(source, at, records) do
+    Ash.create!(
+      Batch,
+      %{
+        source_id: source.id,
+        seq: DateTime.to_unix(at, :microsecond),
+        payload: %{"kind" => "events", "records" => records}
+      },
+      action: :receive,
+      authorize?: false
+    )
+  end
+
+  test "events of a kind come back oldest first with their dimensions and data" do
+    source = Observability.enroll_source!("records-a", :server, "ops", authorize?: false)
+    now = DateTime.utc_now()
+    earlier = DateTime.add(now, -120)
+
+    step = fn at, status ->
+      %{
+        "kind" => "event",
+        "repo" => "lagrange",
+        "envelope" => %{
+          "kind" => "gate_step",
+          "at" => DateTime.to_iso8601(at),
+          "change" => "c1",
+          "data" => %{"step" => "credo", "status" => status}
+        }
+      }
+    end
+
+    batch(source, now, [step.(now, "ok"), %{"kind" => "metric", "name" => "m", "value" => 1}])
+    batch(source, earlier, [step.(earlier, "failed")])
+
+    events = Observability.events(["gate_step"], {DateTime.add(now, -600), DateTime.add(now, 1)})
+
+    assert Enum.map(events, & &1.data["status"]) == ["failed", "ok"]
+    assert hd(events).repo == "lagrange" and hd(events).change == "c1"
+    assert hd(events).source_id == source.id
+    assert Observability.events(["loop_turn"], {DateTime.add(now, -600), now}) == []
+
+    counts = Observability.record_counts({DateTime.add(now, -600), DateTime.add(now, 1)})
+    assert counts[{:event, "gate_step"}].count == 2
+    assert counts[{:metric, "m"}].count == 1
+    assert DateTime.diff(counts[{:metric, "m"}].last, now) == 0
+  end
+end

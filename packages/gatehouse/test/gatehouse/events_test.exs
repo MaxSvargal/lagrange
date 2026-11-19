@@ -113,7 +113,9 @@ defmodule Gatehouse.EventsTest do
 
     assert [run] = events(lane, "gate_run")
 
-    assert run["data"] == %{
+    assert %{"env" => <<_::binary-size(16)>>} = run["data"]
+
+    assert Map.delete(run["data"], "env") == %{
              "gate" => "precommit",
              "status" => "failed",
              "seconds" => 2.3,

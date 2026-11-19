@@ -22,6 +22,7 @@ defmodule Ops.Land.Batch do
 
   alias Gatehouse.MergeDrivers
   alias Gatehouse.OpenSpec.LaneNew
+  alias Gatehouse.OpenSpec.Metrics.Landed
   alias Gatehouse.PassImport
   alias Ops.{Land, LoopRehearsal}
   alias Ops.Land.{Plan, Queue}
@@ -241,6 +242,9 @@ defmodule Ops.Land.Batch do
   defp push(ctx, head, state) do
     case cmd(ctx.root, push_args(head, state.main, state.green), [Land.keepalive() | ctx.env]) do
       {_, 0} ->
+        with {:error, line} <- Landed.record(ctx.root, state.main, head),
+             do: Mix.shell().error(line)
+
         :ok
 
       {out, _} ->

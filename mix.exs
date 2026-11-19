@@ -54,6 +54,7 @@ defmodule Lagrange.Workspace.MixProject do
       {:stream_data, "~> 1.0"},
       {:plug, "~> 1.15"},
       {:lazy_html, ">= 0.1.0"},
+      {:bandit, "~> 1.5", runtime: false},
       {:phoenix_test, "~> 0.12", only: :test, runtime: false},
       {:phoenix_test_playwright, "~> 0.17", only: :test, runtime: false}
     ] ++ packages

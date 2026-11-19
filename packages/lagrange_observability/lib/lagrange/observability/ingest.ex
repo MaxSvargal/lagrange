@@ -1,0 +1,209 @@
+defmodule Lagrange.Observability.Ingest do
+  @moduledoc """
+  The ingest route (`observability/FR-015`, `FR-024`): `POST metrics` and
+  `POST logs` with OTLP/HTTP JSON under a source's bearer token. The token
+  is the source; the batch's sequence is `x-lagrange-sequence`, or the
+  receive time when absent. A batch is refused only for its token or its
+  size; anything else the token asks for is refused as a read.
+  """
+  @moduledoc tier: :public
+  @behaviour Plug
+
+  import Plug.Conn
+
+  require Ash.Query
+
+  alias Lagrange.Observability.Batch
+  alias Lagrange.Observability.Fold
+  alias Lagrange.Observability.Otlp
+  alias Lagrange.Observability.Partitions
+  alias Lagrange.Observability.Source
+  alias Lagrange.Observability.State
+
+  @default_limit 1_048_576
+  @max_seq 9_223_372_036_854_775_807
+
+  @impl Plug
+  def init(opts), do: opts
+
+  @impl Plug
+  def call(conn, _opts) do
+    with {:ok, source} <- authenticate(conn),
+         {:ok, kind} <- route(conn) do
+      case body(conn, limit()) do
+        {:ok, body} ->
+          receive_batch(conn, source, kind, body)
+
+        {:error, status, message} ->
+          received(source, DateTime.utc_now(), 0, 0)
+          answer(conn, status, %{error: message})
+      end
+    else
+      {:error, status, message} -> answer(conn, status, %{error: message})
+    end
+  end
+
+  defp limit, do: Lagrange.Config.get_env(:lagrange_observability, :ingest_limit, @default_limit)
+
+  defp authenticate(conn) do
+    with ["Bearer " <> token] <- get_req_header(conn, "authorization"),
+         %Source{revoked_at: nil} = source <- lookup(token) do
+      {:ok, source}
+    else
+      _ -> {:error, 401, "missing, unknown or revoked source token"}
+    end
+  end
+
+  defp lookup(token) do
+    hash = Source.hash(token)
+
+    Source
+    |> Ash.Query.filter(token_hash == ^hash)
+    |> Ash.read_one!(authorize?: false)
+  end
+
+  defp route(%{method: "POST", path_info: ["metrics"]}), do: {:ok, :metrics}
+  defp route(%{method: "POST", path_info: ["logs"]}), do: {:ok, :logs}
+  defp route(_conn), do: {:error, 403, "a source token only writes metrics and logs"}
+
+  defp body(conn, limit) do
+    case conn.body_params do
+      %Plug.Conn.Unfetched{} -> read(conn, limit)
+      %{} = parsed when map_size(parsed) > 0 -> sized(conn, parsed, limit)
+      _empty -> read(conn, limit)
+    end
+  end
+
+  defp sized(conn, parsed, limit) do
+    size =
+      with [length] <- get_req_header(conn, "content-length"),
+           {size, ""} <- Integer.parse(length) do
+        size
+      else
+        _ -> byte_size(JSON.encode!(parsed))
+      end
+
+    if size > limit, do: too_large(limit), else: {:ok, parsed}
+  end
+
+  defp read(conn, limit) do
+    case read_body(conn, length: limit) do
+      {:ok, raw, _conn} -> parse(raw)
+      {:more, _partial, _conn} -> too_large(limit)
+      {:error, _reason} -> {:error, 400, "the body could not be read"}
+    end
+  end
+
+  defp parse(raw) do
+    case JSON.decode(raw) do
+      {:ok, %{} = map} -> {:ok, map}
+      _ -> {:error, 400, "the body is not an OTLP JSON object"}
+    end
+  end
+
+  defp too_large(limit), do: {:error, 413, "the batch is larger than the limit of #{limit} bytes"}
+
+  defp receive_batch(conn, source, kind, body) do
+    now = DateTime.utc_now()
+    seq = sequence(conn, now)
+
+    if replayed?(source, seq) do
+      received(source, now, 0, 0)
+    else
+      decoded = Otlp.decode(kind, body, source.id)
+      keep(source, kind, seq, decoded, now)
+
+      received(source, now, decoded.dropped, decoded.unnamed)
+
+      :telemetry.execute(
+        [:lagrange, :ingest, :batch],
+        %{batches: 1, dropped_attributes: decoded.dropped, unnamed: decoded.unnamed},
+        %{source: source.name}
+      )
+    end
+
+    answer(conn, 200, %{})
+  end
+
+  defp keep(source, kind, seq, decoded, now) do
+    if Partitions.kept?(seq, now) do
+      Batch
+      |> Ash.Changeset.for_create(
+        :receive,
+        %{
+          source_id: source.id,
+          seq: seq,
+          payload: %{"kind" => Atom.to_string(kind), "records" => decoded.records},
+          dropped_attributes: decoded.dropped
+        },
+        authorize?: false
+      )
+      |> Ash.create()
+      |> case do
+        {:ok, _batch} -> put_states(source, decoded.records)
+        {:error, error} -> if replayed?(source, seq), do: :ok, else: raise(error)
+      end
+    else
+      Fold.fold_late(source, seq, decoded.records)
+    end
+  end
+
+  defp at(%{"time" => nanos}) when is_integer(nanos) and nanos > 0,
+    do: DateTime.from_unix!(nanos, :nanosecond)
+
+  defp at(_record), do: nil
+
+  defp put_states(source, records) do
+    for %{"kind" => "state", "subject" => subject, "value" => %{} = value} = record <- records,
+        [kind, key] <- [String.split(subject, "/", parts: 2)],
+        kind != "" and key != "" do
+      State
+      |> Ash.Changeset.for_create(
+        :put,
+        %{
+          subject_kind: kind,
+          subject_key: key,
+          value: value,
+          source_id: source.id,
+          at: at(record)
+        },
+        authorize?: false
+      )
+      |> Ash.create()
+    end
+
+    :ok
+  end
+
+  defp replayed?(source, seq) do
+    Batch
+    |> Ash.Query.filter(source_id == ^source.id and seq == ^seq)
+    |> Ash.exists?(authorize?: false)
+  end
+
+  defp received(source, now, dropped, unnamed) do
+    source
+    |> Ash.Changeset.for_update(
+      :received,
+      %{last_received_at: now, dropped: dropped, unnamed: unnamed},
+      authorize?: false
+    )
+    |> Ash.update!()
+  end
+
+  defp sequence(conn, now) do
+    with [text] <- get_req_header(conn, "x-lagrange-sequence"),
+         {seq, ""} when seq in 0..@max_seq <- Integer.parse(text) do
+      seq
+    else
+      _ -> DateTime.to_unix(now, :microsecond)
+    end
+  end
+
+  defp answer(conn, status, body) do
+    conn
+    |> put_resp_content_type("application/json")
+    |> send_resp(status, JSON.encode!(body))
+    |> halt()
+  end
+end
