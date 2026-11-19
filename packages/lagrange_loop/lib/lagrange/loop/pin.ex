@@ -1,11 +1,13 @@
 defmodule Lagrange.Loop.Pin do
   @moduledoc """
-  Settings and code from one commit (`coding-loop/FR-319`). Before the
-  watch moves its checkout onto a commit whose `mix.lock` pins other
-  Lagrange code than its BEAM runs, it keeps one `pin:<branch>` item, moves
-  the checkout, runs `mix deps.get` and exits 75 so its service starts it
-  on the new pin; a failed `deps.get` moves the checkout back and holds the
-  tick. Settings the running code rejects are one reason and the same item.
+  Settings and code from one commit (`coding-loop/FR-319`, `FR-569`).
+  Before the watch moves its checkout onto a commit whose `mix.lock` pins
+  other Lagrange code than its BEAM runs, it keeps one `pin:<branch>` item,
+  moves the checkout, runs `mix deps.get` and exits 75 so its service
+  starts it on the new pin; a commit whose `mix.lock` differs otherwise does
+  the same without the item. A failed `deps.get` moves the checkout back,
+  holds the tick and keeps the item. Settings the running code rejects are
+  one reason and the same item.
   """
   @moduledoc tier: :internal
 
@@ -45,32 +47,47 @@ defmodule Lagrange.Loop.Pin do
 
   @doc """
   Moves `root`'s base `base` by `pending` (`Git.pending/2`): `{:ok,
-  result}` with `Git.advance/3`'s result when the commit it moves to pins
-  the running code. A commit with another pin keeps the item, moves the
-  checkout, runs `:deps_get` (`fn root -> :ok | {:error, output} end`,
-  default `mix deps.get`) and exits `{:shutdown, 75}`; a failed one moves
-  the checkout back and returns `{:held, {"mix.lock", reason}}`.
+  result}` with `Git.advance/3`'s result when the commit it moves to has
+  the base's `mix.lock`. A commit with another pin keeps the item; it, or
+  one with another `mix.lock`, moves the checkout, runs `:deps_get` (`fn
+  root -> :ok | {:error, output} end`, default `mix deps.get`) and exits
+  `{:shutdown, 75}`; a failed one moves the checkout back, keeps the item
+  and returns `{:held, {"mix.lock", reason}}`.
   """
   @spec advance(Path.t(), String.t(), term(), keyword()) :: {:ok, term()} | {:held, tuple()}
   def advance(root, base, pending, opts) do
     with {:behind, _upstream, up} <- pending,
-         running = running(root, opts),
-         new = of(lock(Git.run(root, ["show", up <> ":mix.lock"]))),
-         true <- new != running do
-      move(root, base, pending, {up, running, new}, opts)
+         text = lock(Git.run(root, ["show", up <> ":mix.lock"])),
+         {kind, reason} <- why(root, base, up, text, running(root, opts)) do
+      move(root, base, pending, {up, kind, reason}, opts)
     else
       _ -> {:ok, Git.advance(root, base, pending)}
     end
   end
 
-  defp move(root, base, pending, {up, running, new}, opts) do
+  defp why(root, base, up, text, running) do
+    new = of(text)
+    at = "#{String.slice(up, 0, 12)} on #{base}"
+
+    cond do
+      new != running ->
+        {:pin,
+         "#{at} pins Lagrange #{new || "none"} and the watch runs #{running || "none"}: it " <>
+           "moves the checkout, runs mix deps.get and restarts on the new pin"}
+
+      text != lock(Git.run(root, ["show", "refs/heads/#{base}:mix.lock"])) ->
+        {:lock,
+         "#{at} changes mix.lock: it moves the checkout, runs mix deps.get and restarts on " <>
+           "the new dependencies"}
+
+      true ->
+        :same
+    end
+  end
+
+  defp move(root, base, pending, {up, kind, reason}, opts) do
     old = Git.commit(root, "refs/heads/" <> base)
-
-    reason =
-      "#{String.slice(up, 0, 12)} on #{base} pins Lagrange #{new || "none"} and the watch runs " <>
-        "#{running || "none"}: it moves the checkout, runs mix deps.get and restarts on the new pin"
-
-    item(root, base, reason, config(root))
+    if kind == :pin, do: item(root, base, reason, config(root))
     Git.advance(root, base, pending)
 
     result =
@@ -90,7 +107,7 @@ defmodule Lagrange.Loop.Pin do
             "; mix deps.get failed, the checkout stays at #{String.slice(old, 0, 12)} and the " <>
             "next tick tries again:\n" <> tail(out)
 
-        Inbox.revise(root, key(base), failed)
+        item(root, base, failed, config(root))
         {:held, {"mix.lock", failed}}
     end
   end
