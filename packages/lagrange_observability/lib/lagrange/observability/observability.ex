@@ -14,6 +14,7 @@ defmodule Lagrange.Observability do
   alias Lagrange.Observability.Alert
   alias Lagrange.Observability.FunnelEvent
   alias Lagrange.Observability.Rollup
+  alias Lagrange.Observability.Source
 
   resources do
     resource FunnelEvent do
@@ -31,6 +32,13 @@ defmodule Lagrange.Observability do
       define(:observe_alert, action: :observe)
       define(:resolve_alert, action: :resolve)
     end
+
+    resource Source do
+      define(:enroll_source, action: :enroll, args: [:name, :kind, :owner])
+      define(:revoke_source, action: :revoke)
+    end
+
+    resource Lagrange.Observability.Batch
   end
 
   @doc """
@@ -149,4 +157,47 @@ defmodule Lagrange.Observability do
   @doc "The health figures at `now:`."
   @spec health(keyword()) :: Lagrange.Observability.Health.figures()
   def health(opts \\ []), do: Lagrange.Observability.Health.sweep(opts)
+
+  @converged_kinds [:server, :loop_host]
+
+  @doc """
+  Makes the enrolled hosts match a converged inventory (`observability/FR-024`):
+  each host not yet enrolled, or revoked, is enrolled and its new token
+  returned; an enrolled host keeps its source and token; a server or loop
+  host gone from `hosts` is revoked.
+  """
+  @spec converge_sources([%{name: String.t(), kind: atom(), owner: String.t()}]) :: %{
+          enrolled: [{String.t(), String.t()}],
+          kept: [String.t()],
+          revoked: [String.t()]
+        }
+  def converge_sources(hosts) do
+    active =
+      Source
+      |> Ash.Query.filter(is_nil(revoked_at))
+      |> Ash.read!(authorize?: false)
+      |> Map.new(&{&1.name, &1})
+
+    names = MapSet.new(hosts, & &1.name)
+    {kept, new} = Enum.split_with(hosts, &Map.has_key?(active, &1.name))
+
+    enrolled =
+      for host <- new do
+        source = enroll_source!(host.name, host.kind, host.owner, authorize?: false)
+        {host.name, source.__metadata__.token}
+      end
+
+    revoked =
+      for {name, source} <- active,
+          source.kind in @converged_kinds and not MapSet.member?(names, name) do
+        revoke_source!(source, authorize?: false)
+        name
+      end
+
+    %{enrolled: enrolled, kept: Enum.map(kept, & &1.name), revoked: Enum.sort(revoked)}
+  end
+
+  @doc "`:online` or `:offline` for `source` at `now`."
+  @spec source_status(Source.t(), DateTime.t()) :: :online | :offline
+  defdelegate source_status(source, now \\ DateTime.utc_now()), to: Source, as: :status
 end

@@ -9,6 +9,21 @@ defmodule Lagrange.Observability.Kernel do
   def crontab, do: [{"* * * * *", Lagrange.Observability.Workers.SweepNotices}]
 
   @impl Lagrange.Extension
+  def routes do
+    quote do
+      forward("/observe/v1", Lagrange.Observability.Ingest)
+    end
+  end
+
+  @impl Lagrange.Extension
+  def operator_commands do
+    [
+      {"observe.converge", {Lagrange.Observability.Commands, :converge},
+       "enrolls the converged hosts as sources, writing new tokens to a directory, and revokes the hosts gone"}
+    ]
+  end
+
+  @impl Lagrange.Extension
   def children(_options),
     do: [Supervisor.child_spec(Lagrange.Observability.Supervisor, id: :lagrange_observability)]
 
