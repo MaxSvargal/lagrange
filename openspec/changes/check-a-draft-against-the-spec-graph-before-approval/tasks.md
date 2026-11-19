@@ -24,4 +24,5 @@
 ## 4. Figures and gates
 
 - [ ] 4.1 After 2.1, run the graph check on every open change of Lagrange, record the findings by kind, the two contradictions of the proposal and the time per draft under this task and in `docs/agents/measurements.md` as `MEASURED <date>`, and count the drafts approved by a person in the 14 days before. Verify: the figures and commands are written here. {no-behavior: a measurement}
-- [ ] 4.2 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate check-a-draft-against-the-spec-graph-before-approval --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic}
+- [x] 4.2 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate check-a-draft-against-the-spec-graph-before-approval --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic}
+  Verify: `mix precommit`, `mix gatehouse.openspec.ids` (0 collisions), `mix openspec.check`, `mix gatehouse.openspec.check` and `openspec validate check-a-draft-against-the-spec-graph-before-approval --strict` each exit 0 on 8d29a371 with this tick.
