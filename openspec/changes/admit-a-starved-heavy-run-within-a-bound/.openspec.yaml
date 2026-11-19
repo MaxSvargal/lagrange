@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-20
+status: draft
+level: process
+depends_on: [queue-heavy-runs-and-wait-on-them-by-id, route-heavy-runs-to-the-seat-that-finishes-first]
+blast_radius: coupled
+autonomy: attended
+stream: gates
+origin: agent
