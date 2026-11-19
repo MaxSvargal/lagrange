@@ -1003,7 +1003,7 @@ defmodule Lagrange.Loop.Watch do
   # or ended in a platform crash that may start again; `crash` holds the tick's time
   # and a reader of the code identity. A loop stopped by `stop` (`coding-loop/FR-397`)
   # counts as orphaned for the start again, from its branch, and not towards
-  # `@orphan_limit`.
+  # `@orphan_limit`; so does one that waited out its slot wait (`coding-loop/FR-586`).
   defp ran(root, unit_retries, crash) do
     loops =
       Loop
@@ -1011,12 +1011,14 @@ defmodule Lagrange.Loop.Watch do
       |> Ash.Query.filter(kind == "code" and (is_nil(outcome) or outcome != :refused))
       |> Ash.read!()
 
-    orphaned =
+    marked =
       Event
       |> Ash.Query.for_read(:in_repo, %{repo_root: root})
-      |> Ash.Query.filter(kind == "orphaned")
+      |> Ash.Query.filter(kind in ["orphaned", "slot_timeout"])
       |> Ash.read!()
-      |> MapSet.new(& &1.loop_id)
+
+    orphaned = MapSet.new(for e <- marked, e.kind == "orphaned", do: e.loop_id)
+    slot_timeouts = MapSet.new(for e <- marked, e.kind == "slot_timeout", do: e.loop_id)
 
     crashed = Crashes.events(root)
 
@@ -1028,7 +1030,9 @@ defmodule Lagrange.Loop.Watch do
           do: l.id
 
     stopped = MapSet.new(for l <- loops, l.outcome == :stopped, do: l.id)
-    resumable = orphaned |> MapSet.union(platform) |> MapSet.union(stopped)
+
+    resumable =
+      orphaned |> MapSet.union(platform) |> MapSet.union(stopped) |> MapSet.union(slot_timeouts)
 
     by_change =
       for l <- loops,

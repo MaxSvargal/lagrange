@@ -22,7 +22,9 @@ defmodule Lagrange.Loop.Runner do
   environment the coder inherits, for the preflight) and `:profile`
   (the host profile, default `Lagrange.Loop.HostProfile.load/1` of the
   checkout, `coding-loop/FR-140`); `:waits` (`:clock` and `:sleep`
-  for the turn slot wait, `Lagrange.Loop.Accounts.turn/3`); `:land_steps` (the
+  for the turn slot wait, `Lagrange.Loop.Accounts.turn/3`); `:slot_waits`
+  (`:clock` and `:sleep` for the warm slot wait, `Lagrange.Loop.Slot.wait/3`,
+  whose deadline is `loop: [slot_wait_minutes:]`, `coding-loop/FR-586`); `:land_steps` (the
   step runner the land queue grades entries queued before the change with,
   `Gatehouse.OpenSpec.Land.run/2`). `:preformat` (options of
   `Lagrange.Loop.Preformat.run/2`, the pre-gate format of `coding-loop/FR-452`). A `:loop` whose worktree exists
@@ -40,6 +42,7 @@ defmodule Lagrange.Loop.Runner do
     Config,
     Finish,
     Gate,
+    Gc,
     Git,
     Handoff,
     HostProfile,
@@ -206,35 +209,104 @@ defmodule Lagrange.Loop.Runner do
 
     run = String.slice(loop.id, 0, 8)
     branches = Map.new(changes, &{&1, branch(mode, &1, run)})
+
+    case place(root, loop, changes, branches, config, opts) do
+      {:slot_timeout, pool} ->
+        slot_timeout(root, loop, pool, config[:slot_wait_minutes])
+
+      {loop, worktree} ->
+        go(root, {changes, base, branches}, {config, coder, check}, opts, {loop, worktree})
+    end
+  end
+
+  defp place(root, loop, changes, branches, config, opts) do
     [first | rest] = changes
 
-    {loop, worktree} =
-      if loop.worktree && File.dir?(loop.worktree) do
-        {loop, loop.worktree}
-      else
-        worktree =
-          Path.join(opts[:worktrees] || HostProfile.worktrees_dir(opts[:profile]), run)
-
-        from = from(root, opts[:from], changes)
-
-        # `coding-loop/FR-447`: a warm slot of the host's pool when it has one.
-        worktree =
-          case Worktree.create(root, worktree, branches[first], from[first] || opts[:start_at],
-                 prepare: Keyword.get(opts, :prepare, true),
-                 slots: opts[:slots] || HostProfile.pool(opts[:profile]),
-                 owner: loop.id
-               ) do
-            :ok -> worktree
-            {:ok, slot} -> slot
-          end
-
-        Enum.each(
-          rest,
-          &(:ok = Worktree.add_branch(root, branches[&1], from[&1] || opts[:start_at]))
+    if loop.worktree && File.dir?(loop.worktree) && own_slot?(loop) do
+      {loop, loop.worktree}
+    else
+      worktree =
+        Path.join(
+          opts[:worktrees] || HostProfile.worktrees_dir(opts[:profile]),
+          String.slice(loop.id, 0, 8)
         )
 
-        {Ash.update!(loop, %{worktree: worktree}, action: :place), worktree}
+      from = from(root, opts[:from], changes)
+      pool = opts[:slots] || HostProfile.pool(opts[:profile])
+
+      # `coding-loop/FR-447`: a warm slot of the host's pool when it has one.
+      case Worktree.create(root, worktree, branches[first], from[first] || opts[:start_at],
+             prepare: Keyword.get(opts, :prepare, true),
+             slots: pool,
+             owner: loop.id,
+             slot_waits: slot_waits(root, loop, pool, config, opts)
+           ) do
+        {:error, :slot_timeout} ->
+          {:slot_timeout, pool}
+
+        created ->
+          worktree = if created == :ok, do: worktree, else: elem(created, 1)
+
+          Enum.each(
+            rest,
+            &(:ok = Worktree.add_branch(root, branches[&1], from[&1] || opts[:start_at]))
+          )
+
+          {Ash.update!(loop, %{worktree: worktree}, action: :place), worktree}
       end
+    end
+  end
+
+  # A recorded slot counts as the loop's only while its owner file names the loop.
+  defp own_slot?(loop),
+    do: not Slot.slot?(loop.worktree) or Slot.owner(loop.worktree) == loop.id
+
+  # `coding-loop/FR-586`: the wait for a slot names its holders each time they
+  # change, and ends at `slot_wait_minutes`.
+  defp slot_waits(root, loop, pool, config, opts) do
+    deadline = if m = config[:slot_wait_minutes], do: [deadline_ms: m * 60_000], else: []
+
+    waiting = fn held ->
+      holders = Gc.holders(held)
+      data = %{"pool" => pool.dir, "size" => pool.size, "holders" => holders}
+      record(%{loop: loop, root: root}, nil, nil, "slot_wait", data)
+      IO.puts(slot_line(pool, holders))
+    end
+
+    [waiting: waiting] ++ deadline ++ (opts[:slot_waits] || [])
+  end
+
+  defp slot_line(pool, holders) do
+    "waiting for a slot of #{pool.dir} (#{pool.size} slots), held by " <>
+      Enum.map_join(holders, "; ", fn h ->
+        parked = if h["run"], do: ", run #{h["run"]}: #{h["ask"]}", else: ""
+
+        "loop #{String.slice(h["loop"], 0, 8)} #{Enum.join(h["changes"], ", ")} #{h["outcome"]}" <>
+          parked
+      end)
+  end
+
+  # The stall's cause is the pool, not the task (`"own" => false`), so the watch
+  # starts the change again once a slot is free.
+  defp slot_timeout(root, loop, pool, minutes) do
+    st = %{loop: loop, root: root}
+
+    record(st, nil, nil, "slot_timeout", %{
+      "pool" => pool.dir,
+      "minutes" => minutes,
+      "holders" => Gc.holders(Slot.held(pool.dir)),
+      "own" => false
+    })
+
+    loop = Ash.update!(loop, %{outcome: :stalled}, action: :finish)
+    record(st, nil, nil, "loop_ended", %{"outcome" => :stalled, "exit" => exit_code(:stalled)})
+    {:ok, :stalled, loop}
+  end
+
+  defp go(root, {changes, base, branches}, {config, coder, check}, opts, {loop, worktree}) do
+    mode = Keyword.get(opts, :mode, :code)
+    run = String.slice(loop.id, 0, 8)
+    [first | _] = changes
 
     depends =
       Map.new(changes, fn c ->
@@ -299,7 +371,7 @@ defmodule Lagrange.Loop.Runner do
     outcome = Enum.find(@rank, :converged, &(&1 in outcomes))
     outcome = if outcomes == [] and tasks == [], do: :converged, else: outcome
     loop = Ash.update!(loop, %{outcome: outcome}, action: :finish)
-    release_slot(st, outcome)
+    release_slot(st)
     record(st, nil, nil, "loop_ended", %{"outcome" => outcome, "exit" => exit_code(outcome)})
     {:ok, outcome, loop}
   end
@@ -318,12 +390,12 @@ defmodule Lagrange.Loop.Runner do
 
   defp clean(_st), do: :ok
 
-  # `coding-loop/FR-449`: the loop's slot goes back to the pool when it ends, unless
-  # a run of it waits on an answer there (`coding-loop/FR-374`).
-  defp release_slot(st, outcome) do
-    if Slot.owner(st.worktree) == st.loop.id and outcome not in [:waiting, :stalled] and
-         not Lagrange.Loop.Gc.parked?(st.root, st.loop.id),
-       do: Slot.return(st.worktree, st.base)
+  # `coding-loop/FR-449`: the loop's slot goes back to the pool when it ends; a
+  # parked run's changes stay under its kept ref and an answer takes a slot
+  # of its own (`coding-loop/FR-587`).
+  defp release_slot(st) do
+    if Slot.owner(st.worktree) == st.loop.id,
+      do: Gc.return_slot(st.root, st.worktree, st.base)
   end
 
   defp branch(:plan, change, run), do: "plan/#{change}/#{run}"
