@@ -16,7 +16,10 @@ defmodule Gatehouse.HeavyRun.Remote do
   @report_ms 20_000
   @cache_ms 30_000
   @started "lane-gate: seat "
-  @ssh ~w(-o BatchMode=yes -o ConnectTimeout=10)
+  # A host that stops answering ends the call within a minute, and the host sees
+  # its session close (`testing/FR-1405`).
+  @ssh ~w(-o BatchMode=yes -o ConnectTimeout=10) ++
+         ~w(-o ServerAliveInterval=15 -o ServerAliveCountMax=4)
 
   @type seat :: %{name: String.t(), host: String.t(), repo: String.t(), remote: String.t()}
 

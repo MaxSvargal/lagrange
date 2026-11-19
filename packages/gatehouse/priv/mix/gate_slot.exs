@@ -777,6 +777,10 @@ defmodule Gatehouse.GateSlot.Offload do
   @busy 75
   @silent 255
   @started "lane-gate: seat "
+  # A host that stops answering ends the call within a minute, and the host
+  # sees its session close (`testing/FR-1405`).
+  @ssh "-o BatchMode=yes -o ConnectTimeout=10 " <>
+         "-o ServerAliveInterval=15 -o ServerAliveCountMax=4"
   @identity [
     {"GIT_AUTHOR_NAME", "gatehouse"},
     {"GIT_AUTHOR_EMAIL", "gatehouse@localhost"},
@@ -992,7 +996,7 @@ defmodule Gatehouse.GateSlot.Offload do
         {:line, 65_536},
         args: [
           "-c",
-          ~S(exec ssh -o BatchMode=yes -o ConnectTimeout=10 "$0" lagrange-lane-gate "$1" < "$2"),
+          "exec ssh " <> @ssh <> ~S( "$0" lagrange-lane-gate "$1" < "$2"),
           plan.host,
           plan.repo,
           bundle
