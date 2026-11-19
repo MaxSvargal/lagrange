@@ -159,6 +159,9 @@ defmodule Lagrange.Accounts.InboxEntry do
       )
 
       primary?(true)
+      # `mark_all_read` streams its bulk update over this read, as the
+      # default read it replaced allowed.
+      pagination(keyset?: true, required?: false)
     end
 
     create :keep do
