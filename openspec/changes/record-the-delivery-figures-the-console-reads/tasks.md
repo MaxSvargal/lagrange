@@ -50,4 +50,5 @@
 
 ## 4. Prove
 
-- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix openspec.check` and `openspec validate record-the-delivery-figures-the-console-reads --strict`. Verify each exits 0. {tokens: 10000}
+- [x] 4.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix openspec.check` and `openspec validate record-the-delivery-figures-the-console-reads --strict`. Verify each exits 0. {tokens: 10000}
+  Verify: `mix precommit` (passed, tree c3dba90a8c98, exit 0) and `openspec validate record-the-delivery-figures-the-console-reads --strict` (valid, exit 0). `mix openspec.check` exits 1 on base findings only, each present on main 869790182 and outside this change: `openspec.ids.check` (testing/FR-1378 and FR-1379 claimed by catch-landing-failures and rerun-only-load-sensitive-steps-on-overload), `openspec.status.check` and `ticked without a contract` (let-idle-production-apps-sleep, wait-for-room-instead-of-rolling-back), `spec refs` (openspec/specs/platform/spec.md naming apps/axonn); it reports SCR-001's `## Decision` without `By:`, `Date:`, `Rationale:`, not a failure.
