@@ -54,7 +54,7 @@ Goal of the group: `mix gatehouse.limits` lists no `env_vars` row for `gatehouse
 
 ## 5. `lagrange_ai`
 
-- [ ] 5.1 Write a characterization test first for `LagrangeAi.Fake.chat/2` (47 lines) in `packages/lagrange_ai/test/lagrange_ai/fake_chat_test.exs` if the existing tests do not fail when one reply field changes, green on `main`. Then split that function into private steps until `functions_over_40` is at most 1. Verify the package's tests and that `mix gatehouse.limits` lists no complexity row of the package. Oracle: `LagrangeAi.Fake.chat/2` returns equal values for the test's inputs before and after the split.
+- [x] 5.1 Write a characterization test first for `LagrangeAi.Fake.chat/2` (47 lines) in `packages/lagrange_ai/test/lagrange_ai/fake_chat_test.exs` if the existing tests do not fail when one reply field changes, green on `main`. Then split that function into private steps until `functions_over_40` is at most 1. Verify the package's tests and that `mix gatehouse.limits` lists no complexity row of the package. Oracle: `LagrangeAi.Fake.chat/2` returns equal values for the test's inputs before and after the split.
   Fault-injection: the split drops the last message of a multi-message input.
   Caught-by: `packages/lagrange_ai/test/lagrange_ai/fake_chat_test.exs`.
 
