@@ -253,7 +253,8 @@ defmodule Lagrange.Hosting.Beam.Placements do
         not (not is_nil(last_request_at) and last_request_at > ^cutoff and id in ^waiting)
     )
     |> Ash.read!(authorize?: false)
-    |> Enum.count(&withdraw_start(&1, unasked_since(&1, cutoff)))
+    |> Enum.map(&withdraw_start(&1, unasked_since(&1, cutoff)))
+    |> Enum.count(& &1)
   end
 
   defp unasked_since(record, cutoff),
@@ -801,8 +802,8 @@ defmodule Lagrange.Hosting.Beam.Placements do
     end
   end
 
-  defp reading_key(%ExSandbox.Sandbox{id: id, template_ref: ref}),
-    do: if(environment_id(id), do: nil, else: template_key(ref))
+  defp reading_key(%ExSandbox.Sandbox{} = sandbox),
+    do: if(environment_id(sandbox.id), do: nil, else: template_key(sandbox.template_ref))
 
   defp sample(_sandbox_id, nil), do: :ok
 
