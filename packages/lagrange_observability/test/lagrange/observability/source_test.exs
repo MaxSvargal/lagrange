@@ -48,7 +48,7 @@ defmodule Lagrange.Observability.SourceTest do
     assert Otlp.post("/metrics", token, Otlp.metrics([]), 1).status == 200
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag scenario: "observability/FR-024/S2"
   test "converge enrolls a host once and a removed host is refused", %{tmp_dir: dir} do
     hosts = "dev1:server:ops"

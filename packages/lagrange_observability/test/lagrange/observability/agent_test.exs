@@ -7,7 +7,7 @@ defmodule Lagrange.Observability.AgentTest do
   alias Lagrange.Observability.Batch
   alias Lagrange.Observability.Test.Otlp
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @compile {:no_warn_undefined, [:cpu_sup]}
 
   setup_all do
