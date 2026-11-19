@@ -18,7 +18,7 @@ defmodule LagrangeHost.VarsMapTest do
     put(
       root,
       "ops/ansible/inventory/hosts.yml",
-      "all:\n  hosts:\n    localhost:\n      ansible_connection: local\n"
+      "all:\n  hosts:\n    demo:\n      ansible_host: 192.0.2.10\n"
     )
 
     put(root, "ops/ansible/site.yml", "- hosts: all\n  gather_facts: false\n  roles: [base]\n")
