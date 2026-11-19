@@ -96,7 +96,7 @@ Alternatives:
 - Everything in `lagrange_test_kit`. The ratchet, rows and notes are pure
   and would then need a database-backed test kit to test.
 
-Recommendation: the split above. **Open choice 1.**
+Recommendation: the split above. Decided 2026-11-19 on approval: the split.
 
 ### D2. The facts map is the contract between collector and core
 
@@ -192,8 +192,8 @@ kit is compiled. With `planned` rows (D7) a lane can also pass it at
 precommit, so a product may add it there; Lagrange does not by default.
 
 Alternative: precommit by default. Catches an island one commit
-earlier, costs every commit the full compile walk. **Open choice 2**,
-recommendation prepush.
+earlier, costs every commit the full compile walk. Decided 2026-11-19 on
+approval: prepush and the landing run.
 
 ### D7. An open change's planned screens: a `planned` row bound to an open task
 
@@ -227,8 +227,8 @@ that task without paying. Rules (`verification/FR-1361`):
 
 Residual risk: an approved change can stay open for weeks with planned
 rows. Mitigation: the per-change count is printed on every run, and the
-change's own tasks cannot be ticked while their rows remain. **Open
-choice 3**, recommendation B.
+change's own tasks cannot be ticked while their rows remain. Decided
+2026-11-19 on approval: B.
 
 ### D8. Change facts come from gatehouse_openspec
 
