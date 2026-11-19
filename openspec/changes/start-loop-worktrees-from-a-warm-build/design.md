@@ -24,8 +24,9 @@ manifest of file sizes. A directory without `COMPLETE` is never read.
 
 A copy of a built tree to a new path recompiled a dependency (270 s), so
 a slot never moves. The pool is `_loop/slots/<n>`, `n` from 1 to the
-pool size, the size capped by the host's measured seat budget
-(`budget-each-loops-machine-share`). Taking a slot: lock it with an
+pool size, the size derived from the host by `coding-loop/FR-581`
+(`size-the-warm-slot-pool-from-the-host`), with the profile's `slots`
+as a cap. Taking a slot: lock it with an
 OS lock, `git switch -C <loop branch> <base>` (as `Handback.Slot` does),
 `git clean` of tracked-ignored leftovers except `deps/` and `_build/`,
 then `mix deps.get` and `mix compile` which are near no-ops when the lock

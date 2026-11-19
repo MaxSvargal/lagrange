@@ -1,0 +1,16 @@
+## 1. The no-output item
+
+- [ ] 1.1 Write `coding-loop/FR-578/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/no_output_test.exs` over loop and event rows built in the store, with `on_wait` and the clock injected; S1 and S3 are red on the base, where no rule reads task commits. Then add the window count of design D1 and D2 and the keyed item of D3 to `Lagrange.Loop.Watch`, and `output_minutes` to the `health:` section of `Lagrange.Loop.Config`. Oracle: a count of `closed` events without a commit makes S1 open no item; a window that ignores the loop's start time opens an item for S2's 90-minute loop; an item keyed by loop rather than repository opens two items in S1's second tick. {tokens: 70000}
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/no_output_test.exs test/lagrange/loop/loop_health_test.exs` green, S1 and S3 red on the base.
+
+## 2. Status and the host channel
+
+- [ ] 2.1 After 1.1, write `coding-loop/FR-579/S1` first in `packages/lagrange_loop/test/lagrange/loop/status_output_test.exs`, then add the `output:` line and its JSON keys to `Lagrange.Loop.Status` from the count of 1.1. Oracle: a per-hour figure over the last hour instead of the window prints 1.0 and fails S1. {tokens: 40000}
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/status_output_test.exs test/lagrange/loop/status_test.exs` green.
+- [ ] 2.2 Write `coding-loop/FR-580/S1` first in `packages/lagrange_loop/test/lagrange/loop/idle_red_alarm_test.exs` with the sender, the busy reader and the clock injected; red on the base, where a run in flight suppresses every item. Then let `Lagrange.Loop.IdleRedAlarm` treat an open `no_output` item as standing while busy, by design D4. Oracle: dropping the idle rule for every item makes the `stall` item send and fails S1. {tokens: 30000}
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/idle_red_alarm_test.exs` green with the existing tests of the file unedited.
+
+## 3. Figures and gates
+
+- [ ] 3.1 Before 1.1 lands, count from the loop stores of the RESHER and Lagrange watches on the loop host the hours from 2026-11-12 to 2026-11-19 in which a loop ran and no task commit landed, and the task starts and edited turns in them. Record them under this task and in `docs/agents/measurements.md` as `MEASURED <date>`. Verify: the figures and the query are written here. {tokens: 15000} {no-behavior: a measurement}
+- [ ] 3.2 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate raise-an-item-when-running-loops-commit-nothing --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic}
