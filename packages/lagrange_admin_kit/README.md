@@ -27,6 +27,11 @@ and names it in `config :lagrange_admin_kit, endpoint: MyAdminWeb.Endpoint`.
 Its router `use`s `LagrangeAdminWeb.Routes` and puts its own routes in
 `operator_routes`.
 
+The endpoint's `:session_options` config is optional: the kit fills the key
+and salts from the app's name and holds the cookie to `admin-console/FR-001`.
+Its `:check_origin` config may narrow the live socket's origin check; turning
+it off fails the compile.
+
 ## License
 
 MIT. See `LICENSE`.

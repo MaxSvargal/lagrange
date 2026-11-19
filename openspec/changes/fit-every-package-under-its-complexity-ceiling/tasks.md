@@ -49,7 +49,7 @@ Goal of the group: `mix gatehouse.limits` lists no `env_vars` row for `gatehouse
 
 ## 4. `lagrange_admin_kit`
 
-- [ ] 4.1 Trim the moduledocs over 15 lines until `moduledocs_over_15` is at most 3 (the four now: `LagrangeAdminKit.Endpoint` 17, `LagrangeAdminWeb.ItemAction` 18, `LagrangeAdminWeb.PromptLive` 17 and one more), moving prose by design D1. Verify `mix gatehouse.limits` lists no complexity row of the package and `mix test` in the package passes with the same count of tests. Oracle: `git diff --stat` shows only comment and doc lines changed, and `mix docs` still holds the moved text.
+- [x] 4.1 Trim the moduledocs over 15 lines until `moduledocs_over_15` is at most 3 (the four now: `LagrangeAdminKit.Endpoint` 17, `LagrangeAdminWeb.ItemAction` 18, `LagrangeAdminWeb.PromptLive` 17 and one more), moving prose by design D1. Verify `mix gatehouse.limits` lists no complexity row of the package and `mix test` in the package passes with the same count of tests. Oracle: `git diff --stat` shows only comment and doc lines changed, and `mix docs` still holds the moved text.
   {no-behavior: moduledoc text only}
 
 ## 5. `lagrange_ai`
