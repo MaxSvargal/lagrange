@@ -22,7 +22,7 @@ defmodule LagrangeTestKit.ScenarioReport do
   """
   @impl true
   def init(opts) do
-    case Keyword.get(opts, :loop_report) || System.get_env("LOOP_REPORT") do
+    case Keyword.get(opts, :loop_report) || LagrangeTestKit.Env.get("LOOP_REPORT") do
       path when path in [nil, ""] ->
         {:ok, :disabled}
 
