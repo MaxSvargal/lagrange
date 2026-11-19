@@ -73,4 +73,8 @@ Capabilities affected: observability, monitoring-console
 
 ## Decision
 
-Pending.
+Accepted, option (a).
+
+By: person (orchestrator, standing permissions 12 and 13)
+Date: 2026-11-19
+Rationale: account limit use and each change's spend are reported as state (observability/FR-022 S5); task 3.4 implements them.

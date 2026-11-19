@@ -74,4 +74,8 @@ Capabilities affected: observability, monitoring-console
 
 ## Decision
 
-Pending.
+Accepted, option (a).
+
+By: person (orchestrator, standing permissions 12 and 13)
+Date: 2026-11-19
+Rationale: the loop host reports running work as state (observability/FR-022 S4), so the console reads it without replaying events.

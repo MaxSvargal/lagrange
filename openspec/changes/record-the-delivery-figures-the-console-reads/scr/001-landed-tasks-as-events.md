@@ -73,5 +73,8 @@ Capabilities affected: verification, monitoring-console
 
 ## Decision
 
-Accepted 2026-11-19 by the orchestrator as the person under standing
-permission 12 (contained blast radius), option (a).
+Accepted, option (a).
+
+By: person (orchestrator, standing permission 12)
+Date: 2026-11-19
+Rationale: contained blast radius; landed tasks as events keep the delivery figures derivable from one record.

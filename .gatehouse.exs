@@ -189,9 +189,9 @@
         build: [
           "sh",
           "-c",
-          "cd apps/lagrange_console && mix release --overwrite && git rev-parse HEAD > _build/prod/rel/lagrange_console/REVISION"
+          "cd apps/lagrange_console && MIX_DEPS_PATH=\"$PWD/../../deps\" mix release --overwrite && git rev-parse HEAD > _build/prod/rel/lagrange_console/REVISION"
         ],
-        env: [{"MIX_ENV", "prod"}, {"MIX_DEPS_PATH", "../../deps"}]
+        env: [{"MIX_ENV", "prod"}]
       ]
     ]
   ],

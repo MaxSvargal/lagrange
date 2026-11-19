@@ -56,4 +56,8 @@ Capabilities affected: monitoring-console
 
 ## Decision
 
-Pending.
+Accepted; S3 reads `1 item overdue`.
+
+By: person (orchestrator, standing permissions 12 and 13)
+Date: 2026-11-19
+Rationale: a behaviour-preserving correction: the scenario's count now matches its own threshold.
