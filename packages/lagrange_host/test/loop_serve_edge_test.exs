@@ -184,8 +184,7 @@ defmodule LagrangeHost.LoopServeEdgeTest do
       assert prune["ansible.builtin.script"]["cmd"] =~
                "lagrange-serve-sites {{ lagrange_serve_sites }}"
 
-      assert prune["ansible.builtin.script"]["cmd"] =~
-               "lagrange_serve_rows | map(attribute='name')"
+      assert prune["ansible.builtin.script"]["cmd"] =~ "lagrange_serve_names"
 
       assert prune["check_mode"] == false
       assert prune["environment"]["LAGRANGE_SERVE_SITES_DRY"] =~ "ansible_check_mode"
