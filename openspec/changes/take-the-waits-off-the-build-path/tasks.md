@@ -4,7 +4,7 @@
 
 ## 1. Engine
 
-- [ ] 1.1 Write `engine/FR-607/S1`–`S4` red in `packages/lagrange_engine/test/lagrange/engine/flow/detached_child_test.exs`. Then add `detached`, `joins_at` and `forwards` to the flow DSL, with its verifier refusing a bad `joins_at` or `forwards`, and the runner's detached start, join, forwarding and cancel on the parent's end, by D1–D3. Verify S1–S4 and the existing flow tests. Oracle: putting `wait_run!` back in the detached path makes S1 time out.
+- [x] 1.1 Write `engine/FR-607/S1`–`S4` red in `packages/lagrange_engine/test/lagrange/engine/flow/detached_child_test.exs`. Then add `detached`, `joins_at` and `forwards` to the flow DSL, with its verifier refusing a bad `joins_at` or `forwards`, and the runner's detached start, join, forwarding and cancel on the parent's end, by D1–D3. Verify S1–S4 and the existing flow tests. Oracle: putting `wait_run!` back in the detached path makes S1 time out.
 
 ## 2. Hosting
 
