@@ -3,7 +3,7 @@ defmodule Lagrange.Observability.State do
   The current value of one observed subject (`observability/FR-020`): a
   state record replaces it, and a change of value leaves one `StateEvent`.
   """
-  @moduledoc tier: :internal
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Observability,
     data_layer: AshPostgres.DataLayer,

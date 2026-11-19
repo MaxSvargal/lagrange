@@ -3,7 +3,7 @@ defmodule Lagrange.Observability.StateEvent do
   One change of an observed subject's value, from and to
   (`observability/FR-020`); a subject's history is its events, oldest first.
   """
-  @moduledoc tier: :internal
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Observability,
     data_layer: AshPostgres.DataLayer,

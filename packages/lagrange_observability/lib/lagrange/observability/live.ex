@@ -5,7 +5,7 @@ defmodule Lagrange.Observability.Live do
   subject kind's changes on `"observe:state:<kind>"` as
   `{:state, key, from, to}`.
   """
-  @moduledoc tier: :internal
+  @moduledoc tier: :public
 
   @doc "The topic of `source_id`'s batches."
   @spec source_topic(String.t()) :: String.t()

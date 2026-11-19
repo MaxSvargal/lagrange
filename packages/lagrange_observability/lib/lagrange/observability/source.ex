@@ -4,7 +4,7 @@ defmodule Lagrange.Observability.Source do
   by the step that learns of it, writing with a token only its hash of is
   kept, `offline` once three of its intervals pass with no batch.
   """
-  @moduledoc tier: :internal
+  @moduledoc tier: :public
   use Ash.Resource,
     domain: Lagrange.Observability,
     data_layer: AshPostgres.DataLayer,
