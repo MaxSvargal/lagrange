@@ -262,6 +262,38 @@ defmodule Lagrange.Accounts.NotificationPreference do
         )
       )
     end
+
+    read :declined_on do
+      description(
+        "Everyone who turned one subject off on any of `channels` in one organization. " <>
+          "Read by the notification path for a subject with default channels (`accounts/FR-092`)."
+      )
+
+      argument :tenant_id, :uuid do
+        allow_nil?(false)
+      end
+
+      argument :subject, :atom do
+        allow_nil?(false)
+      end
+
+      argument :subject_ref, :uuid do
+        allow_nil?(true)
+      end
+
+      argument :channels, {:array, :atom} do
+        allow_nil?(false)
+      end
+
+      filter(
+        expr(
+          tenant_id == ^arg(:tenant_id) and subject == ^arg(:subject) and
+            channel in ^arg(:channels) and enabled == false and
+            ((is_nil(^arg(:subject_ref)) and is_nil(subject_ref)) or
+               subject_ref == ^arg(:subject_ref))
+        )
+      )
+    end
   end
 
   identities do

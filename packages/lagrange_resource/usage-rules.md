@@ -75,3 +75,5 @@ to opt out, so the opt-out is counted by `mix gatehouse.boundary_opt_outs`.
   test helpers.
 - `lagrange_resource:observability`: `slo`, `funnel`, `edit_of_run`, spans
   and live feeds.
+- `lagrange_resource:secrets`: declaring `secrets`, `reveal/2`, the key and
+  its rotation.

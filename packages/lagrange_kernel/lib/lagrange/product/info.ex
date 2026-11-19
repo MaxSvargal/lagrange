@@ -1,7 +1,7 @@
 defmodule Lagrange.Product.Info do
   @moduledoc "Reads a product declaration (`platform/FR-035`)."
 
-  alias Lagrange.Product.{Channel, Kind, Locale, Meter, Source, Subject}
+  alias Lagrange.Product.{Channel, Direction, Kind, Locale, Meter, Provider, Source, Subject}
   alias Spark.Dsl.Extension
 
   @doc "The product's identity: `name`, `theme`, `home` and `currency`."
@@ -55,6 +55,24 @@ defmodule Lagrange.Product.Info do
 
   @spec sources(module()) :: [Source.t()]
   def sources(product), do: Extension.get_entities(product, [:inbound])
+
+  @doc "The product's own directions, besides the platform's `:sms` and `:mail` (`platform/FR-295`)."
+  @spec directions(module()) :: [Direction.t()]
+  def directions(product),
+    do:
+      for(
+        %Direction{} = direction <- Extension.get_entities(product, [:integrations]),
+        do: direction
+      )
+
+  @doc "The declared providers, stubs included, in declaration order (`platform/FR-295`)."
+  @spec providers(module()) :: [Provider.t()]
+  def providers(product),
+    do:
+      for(
+        %Provider{} = provider <- Extension.get_entities(product, [:integrations]),
+        do: provider
+      )
 
   @doc false
   @spec capabilities(module()) :: [atom()]

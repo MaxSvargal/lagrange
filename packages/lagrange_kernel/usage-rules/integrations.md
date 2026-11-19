@@ -1,0 +1,125 @@
+# Outside providers
+
+An organization connects to outside providers (an SMS gateway, a mail
+service) that the product declares; the platform keeps the connection,
+checks it before use, delivers through it, counts its failures and pauses
+it when it keeps failing.
+
+## Declaring providers
+
+```elixir
+integrations do
+  direction :pager, adapter: MyApp.Integrations.Pager
+  provider :acme_sms, direction: :sms, adapter: MyApp.Integrations.AcmeSms
+end
+```
+
+- A provider names a direction (`:sms` and `:mail` are the kernel's) and an
+  adapter implementing `Lagrange.Integrations.Provider`.
+- `direction` adds a product's own direction, with a
+  `Lagrange.Integrations.Direction` that validates its messages
+  (`platform/FR-295`).
+- `stub?: true` marks a provider for development and test; a release in
+  `:prod` neither lists nor uses it. `Lagrange.Integrations.Providers.Stub`
+  is the kernel's stub: it posts to the connection's `url` setting, so a
+  test answers it with `Req.Test`.
+
+## Writing a provider adapter
+
+```elixir
+defmodule MyApp.Integrations.AcmeSms do
+  @behaviour Lagrange.Integrations.Provider
+  alias Lagrange.Integrations.{Context, Failure, Receipt}
+
+  def settings_schema, do: [sender: [type: :string, required: true]]
+  def secret_fields, do: [:api_key]
+
+  def check(ctx), do: with({:ok, _} <- call(ctx, :check, %{}), do: :ok)
+
+  def deliver(ctx, %{to: to, text: text}) do
+    with {:ok, %{body: %{"id" => id}}} <- call(ctx, :deliver, %{to: to, text: text}),
+         do: {:ok, %Receipt{external_id: id, status: :accepted}}
+  end
+
+  defp call(ctx, operation, form) do
+    form = Map.put(form, :key, ctx.secrets[:api_key])
+
+    case Context.request(ctx, operation, method: :post, url: "https://acme.test/#{operation}", form: form) do
+      {:ok, response} -> {:ok, response}
+      {:error, %{kind: :unauthorized}} -> {:error, %Failure{reason: "key refused", needs_person?: true}}
+      {:error, error} -> {:error, %Failure{reason: to_string(error.kind)}}
+    end
+  end
+end
+```
+
+- The adapter gets a `Lagrange.Integrations.Context`, never the connection:
+  its `settings`, the revealed `secrets` and the message's `reference`.
+- Every outside call goes through `Context.request/3`. It leaves one
+  exchange entry naming the connection and the reference, with the
+  credentials masked (`platform/FR-292`, `platform/FR-284`);
+  `sensitive_keys/0` names more body keys to mask.
+- A `Lagrange.Integrations.Failure` says what the platform does next:
+  - `permanent?: true`: trying the same message again cannot help.
+  - `needs_person?: true`: a person must act, such as refused credentials;
+    the connection pauses at once with the failure's `reason`.
+  - `retry_after:`: the provider's hint in seconds.
+  - neither flag: the failure may pass later.
+
+## Delivering
+
+```elixir
+{:ok, receipt} = Lagrange.Integrations.deliver(tenant_id, :sms, %{to: phone, text: text})
+{:ok, receipt} = Lagrange.Integrations.deliver(tenant_id, :sms, message, connection: id)
+```
+
+- `Lagrange.Integrations.deliver/4` goes through the named connection, or
+  the organization's default active one for the direction. It answers
+  `{:error, :no_connection}` when there is none in the caller's
+  organization, `{:error, :paused}` for a paused one, and
+  `{:error, %Lagrange.Integrations.Failure{}}` when the connection is a
+  draft, the message is not valid for the direction, or the provider
+  failed. `reference:` is the message's stable id, generated when absent.
+- `Lagrange.Integrations.deliverable?/2` answers whether the organization
+  has an active default connection for a direction.
+- Each failure adds one to the connection's `failure_count`, atomically; a
+  success resets it. At `config :lagrange_kernel, Lagrange.Integrations,
+  failure_limit:` failures in a row (5 by default), or at once on
+  `needs_person?`, the connection pauses with the reason. The members who
+  asked for the platform subject `:integration_failing` are told once,
+  after the pause commits (`platform/FR-293`). A member resumes it.
+- `Lagrange.Integrations.Directions.Sms.segments/1` counts the parts an SMS
+  text takes (GSM-7 or UCS-2), for showing the cost before sending.
+
+## The SMS channel
+
+```elixir
+notifications do
+  channel :sms, adapter: Lagrange.Integrations.Channels.Sms
+end
+```
+
+- A notification on `:sms` goes to the person's enabled `:sms` messenger
+  link, through the organization's default SMS connection.
+- An organization without an active default SMS connection, or with a
+  paused one, gets the notification by email instead (`accounts/FR-093`).
+- The text is the sender's rendered title, cut to `config :lagrange_kernel,
+  Lagrange.Integrations, sms_parts:` parts (1 by default).
+- A failure that may pass later is held and tried again; any other is
+  logged and counted on the connection.
+
+## What the product writes, what it gets
+
+- Writes: the `integrations` declaration, one adapter per provider, and the
+  `:sms` channel line if it notifies by SMS.
+- Gets: connections and their lifecycle, encrypted credentials, the check
+  before activation, one default per direction, the masked exchange log,
+  the failure count and the pause with its notification, and the SMS
+  channel.
+
+## Extension points
+
+- `Lagrange.Integrations.Provider`: a new provider.
+- `Lagrange.Integrations.Direction`: a product's own direction.
+- `Lagrange.Accounts.Notification.Channel`: a notification channel over a
+  direction, with `available_for?/1` answering per organization.

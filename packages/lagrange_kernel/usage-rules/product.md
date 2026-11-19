@@ -53,6 +53,28 @@ end
   the product's compilation.
 - A source's `verifier` implements `Lagrange.Webhooks.Inbound`.
 
+## Default channels
+
+A subject's `default:` names the channels it is on for a person who has not
+answered for it on that channel (`accounts/FR-092`):
+
+```elixir
+notifications do
+  subject(:shift_due, sender: MyApp.Notices.ShiftDue, default: [:in_app, :email])
+  subject(:weekly_digest, sender: MyApp.Notices.Digest, default: true)
+  subject(:report_kept, sender: MyApp.Notices.ReportKept)
+  channel(:in_app, adapter: Lagrange.Accounts.Notification.InApp)
+end
+```
+
+- `true` is `[:email]`, `false` or nothing is none. Read it with
+  `Lagrange.Product.Declaration.default_channels/1`.
+- Each channel named is `:email` or a `channel` the product declares; any
+  other fails the product's compilation, naming the subject and the channel
+  (`accounts/FR-094`).
+- The product writes only the `default:` value: no preference rows, no
+  migration, no sign-up code. Every member, present and future, gets it.
+
 ## Read it through `Declaration`
 
 ```elixir

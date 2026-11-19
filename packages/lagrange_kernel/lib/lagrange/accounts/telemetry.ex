@@ -241,7 +241,9 @@ defmodule Lagrange.Accounts.Telemetry do
       @prefix ++ [:organization, :existing],
       @prefix ++ [:organization, :refused],
       @prefix ++ [:organization, :failed],
-      [:lagrange, :passkeys, :counter_regressed]
+      [:lagrange, :passkeys, :counter_regressed],
+      [:lagrange, :notification, :readers],
+      [:lagrange, :notification, :fallback]
     ]
   end
 

@@ -62,7 +62,7 @@ defmodule Lagrange.Promoted.DeliverSignedWebhooks.EndpointsTest do
 
     assert {:ok, endpoint_a} = register(scope_a, "https://a.example.test/hook")
     assert {:ok, endpoint_b} = register(scope_b, "https://b.example.test/hook")
-    assert endpoint_a.secret =~ ~r/^whsec_/
+    assert endpoint_a.__metadata__.secret =~ ~r/^whsec_/
 
     assert [%{id: id}] = Ash.read!(Lagrange.Webhooks.Endpoint, scope: scope_a)
     assert id == endpoint_a.id

@@ -11,6 +11,11 @@ msgstr ""
 "Language: ru\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100 != 11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10||n%100>=20) ? 1 : 2);\n"
 
+#: lib/lagrange/integrations/senders/integration_failing.ex
+#, elixir-autogen, elixir-format
+msgid "%{connection} is paused"
+msgstr "%{connection}: подключение приостановлено"
+
 #: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
 #, elixir-autogen, elixir-format
 msgid "%{day} %{month} %{year} at %{time} UTC"
@@ -118,6 +123,11 @@ msgstr "Подтвердите адрес почты"
 msgctxt "date"
 msgid "December"
 msgstr "декабря"
+
+#: lib/lagrange/integrations/senders/integration_failing.ex
+#, elixir-autogen, elixir-format
+msgid "Deliveries through %{connection} stopped: %{reason}. Check its settings and credentials, then resume it."
+msgstr "Отправка через %{connection} остановлена: %{reason}. Проверьте настройки и учётные данные, затем возобновите подключение."
 
 #: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
 #, elixir-autogen, elixir-format

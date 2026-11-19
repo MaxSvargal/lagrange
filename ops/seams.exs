@@ -93,6 +93,10 @@
       "rewrites the raw ciphertext of every `AshSandbox.EncryptedSecret` column " <>
         "in one transaction per table; an Ash read decrypts under the current key " <>
         "only, and an update would run each resource's actions over a key rotation",
+    "packages/lagrange_resource/lib/lagrange/resource/secrets/reencrypt.ex" =>
+      "rewrites the raw ciphertext of every declared secret column in one " <>
+        "transaction per table (`platform/FR-282`); an Ash read opens under the " <>
+        "current key only, and an update would run each resource's actions over a key rotation",
     "packages/lagrange_hosting/lib/lagrange/hosting/reap_storage.ex" =>
       "a counted DELETE of settled `OrphanedStore` rows; the resource " <>
         "deliberately declares no read that could own the filter (see its moduledoc)",
@@ -354,10 +358,12 @@
     Lagrange.Hosting.Routing.Telemetry,
     Lagrange.Hosting.Routing.Verification,
     Lagrange.Accounts.Telemetry,
+    Lagrange.Http,
     Lagrange.Tenancy.Telemetry,
     Lagrange.Engine.Telemetry,
     Lagrange.Metering.Workers.MeteringWriter,
     Lagrange.ModelAccess.Catalog,
+    Lagrange.Resource.Secrets.Reveal,
     Lagrange.Observability.Health,
     Lagrange.Observability.Catalog,
     LagrangeWeb.Interaction.Telemetry,

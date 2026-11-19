@@ -7,6 +7,8 @@ defmodule Lagrange.Product.Declaration do
   """
   @moduledoc tier: :public
 
+  require Logger
+
   alias Lagrange.Product.Info
 
   @key {__MODULE__, :declaration}
@@ -21,6 +23,8 @@ defmodule Lagrange.Product.Declaration do
           meters: [Lagrange.Product.Meter.t()],
           sources: [Lagrange.Product.Source.t()],
           capabilities: [atom()],
+          directions: [Lagrange.Product.Direction.t()],
+          providers: [Lagrange.Product.Provider.t()],
           extensions: [Lagrange.Product.Extension.t()] | nil
         }
 
@@ -39,6 +43,8 @@ defmodule Lagrange.Product.Declaration do
       meters: Info.meters(product),
       sources: Info.sources(product),
       capabilities: Info.capabilities(product),
+      directions: Lagrange.Integrations.kernel_directions() ++ Info.directions(product),
+      providers: Info.providers(product),
       extensions: Info.extensions(product)
     }
 
@@ -65,14 +71,30 @@ defmodule Lagrange.Product.Declaration do
   @spec subjects() :: [Lagrange.Product.Subject.t()]
   def subjects, do: get().subjects
 
-  @doc "The module that sends `subject`, or `nil` when the product declares none."
+  @doc """
+  The module that sends `subject`: the product's declared sender, else the
+  platform's own for a platform subject that has one, else `nil`.
+  """
   @spec sender(atom()) :: module() | nil
-  def sender(subject), do: Enum.find_value(subjects(), &(&1.name == subject && &1.sender))
+  def sender(subject),
+    do:
+      Enum.find_value(subjects(), &(&1.name == subject && &1.sender)) ||
+        Lagrange.Product.platform_sender(subject)
 
   @doc false
   @spec default?(atom()) :: boolean()
-  def default?(:payment_due), do: true
-  def default?(subject), do: Enum.any?(subjects(), &(&1.name == subject && &1.default))
+  def default?(subject), do: default_channels(subject) != []
+
+  @doc """
+  The channels `subject` goes on for a person who has not answered on them
+  (`accounts/FR-092`): the product's declared default, `[:email]` for the
+  platform's `:payment_due`, else none.
+  """
+  @spec default_channels(atom()) :: [atom()]
+  def default_channels(:payment_due), do: [:email]
+
+  def default_channels(subject),
+    do: Enum.find_value(subjects(), [], &(&1.name == subject && &1.default_channels))
 
   @doc "The subjects linking a messenger chat switches on there (`accounts/FR-045`)."
   @spec urgent_subjects() :: [atom()]
@@ -88,6 +110,32 @@ defmodule Lagrange.Product.Declaration do
   """
   @spec channel_names() :: [atom()]
   def channel_names, do: Enum.uniq([:email | Enum.map(get().channels, & &1.name)])
+
+  @doc """
+  Whether `channel` can deliver for organization `tenant_id`
+  (`accounts/FR-093`): its adapter's `available_for?/1` when it has one,
+  else `true`. An answer that raises counts as `false` and logs the channel.
+  """
+  @spec available_for?(atom(), Ash.UUID.t()) :: boolean()
+  def available_for?(channel, tenant_id) do
+    adapter = adapter(channel)
+
+    if adapter && Code.ensure_loaded?(adapter) && function_exported?(adapter, :available_for?, 1) do
+      try do
+        adapter.available_for?(tenant_id) == true
+      rescue
+        exception ->
+          Logger.warning(
+            "channel #{inspect(channel)} could not say whether it delivers for #{tenant_id}, " <>
+              "email instead: #{Exception.message(exception)}"
+          )
+
+          false
+      end
+    else
+      true
+    end
+  end
 
   defp available?(%{adapter: adapter}) do
     Code.ensure_loaded(adapter)
@@ -112,4 +160,24 @@ defmodule Lagrange.Product.Declaration do
   @doc false
   @spec extensions() :: [Lagrange.Product.Extension.t()] | nil
   def extensions, do: get().extensions
+
+  @doc """
+  The providers offered for `direction` (`platform/FR-289`): every declared
+  one, less the stubs when the release runs in production.
+  """
+  @spec providers(atom()) :: [Lagrange.Product.Provider.t()]
+  def providers(direction),
+    do: Enum.filter(get().providers, &(&1.direction == direction and offered?(&1)))
+
+  @doc "The declared provider `name`, stub or not, or `nil`."
+  @spec provider(atom()) :: Lagrange.Product.Provider.t() | nil
+  def provider(name), do: Enum.find(get().providers, &(&1.name == name))
+
+  @doc "Whether `provider` may be offered and used in this release: a stub only outside production."
+  @spec offered?(Lagrange.Product.Provider.t()) :: boolean()
+  def offered?(%{stub?: stub?}), do: not stub? or Lagrange.Integrations.release_env() != :prod
+
+  @doc "The adapter of direction `name`, the platform's or the product's, or `nil`."
+  @spec direction(atom()) :: module() | nil
+  def direction(name), do: Enum.find_value(get().directions, &(&1.name == name && &1.adapter))
 end
