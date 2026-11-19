@@ -1,6 +1,6 @@
 # SCR-001: `accounts/FR-011` forbids the declared default that `platform/FR-035` and the kernel already apply
 
-Status: proposed
+Status: accepted
 
 Recommended: accept: absence means the product's declared default for that subject, and silence when it declares none; the platform never writes a record for the person.
 
@@ -99,3 +99,9 @@ Capabilities affected: accounts
 By:
 Date:
 Rationale:
+
+## Decision
+
+By: person (owner, standing permission 13)
+Date: 2026-11-19
+Rationale: accepted as proposed; the kernel already applies a product's declared default (`platform/FR-035`), so `accounts/FR-011` keeps forbidding platform and organization defaults and stored answers on a person's behalf, and allows only the declared default.
