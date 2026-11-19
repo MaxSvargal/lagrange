@@ -8,6 +8,9 @@ defmodule Lagrange.Integrations.ExchangeLogTest do
   # protects: one exchange entry per logged call, read only within its organization
   use Lagrange.Platform.DataCase, async: true
 
+  # Every refused logged call logs one masked warning.
+  @moduletag :capture_log
+
   import Lagrange.TestKit.Context, only: [scope_for: 2]
 
   alias Lagrange.Integrations

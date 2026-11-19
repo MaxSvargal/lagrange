@@ -16,7 +16,12 @@
   Fault-injection: packages/lagrange_kernel/lib/lagrange/http.ex -- `request/3` with `log:` writes no entry
   Caught-by: packages/lagrange_kernel/test/lagrange/integrations/exchange_log_test.exs:61 -- "a refused call leaves one entry naming the organization, connection and message"
 - [ ] 2.2 Write `platform/FR-284/S2` first; then write entries from a supervised task when the repo is in a transaction (D2). Verify S2 and the file's other scenarios. Oracle: an inline insert inside the caller's transaction is rolled back with it and fails S2. {tokens: 25000}
-- [ ] 2.3 Write `platform/FR-286/S1` and `platform/FR-288/S1` first in `test/lagrange/integrations/exchange_redaction_test.exs`; then pass the returned error's reason and the size warning through `Redact` when `log:` is given (D4). Verify both scenarios with log capture. Oracle: masking the entry but not the returned error leaves the credential in the inspected error and fails `FR-286/S1`. {tokens: 25000}
+- [x] 2.3 Write `platform/FR-286/S1` and `platform/FR-288/S1` first in `test/lagrange/integrations/exchange_redaction_test.exs`; then pass the returned error's reason and the size warning through `Redact` when `log:` is given (D4). Verify both scenarios with log capture. Oracle: masking the entry but not the returned error leaves the credential in the inspected error and fails `FR-286/S1`. {tokens: 25000}
+  Verify: `cd packages/lagrange_kernel && mix test test/lagrange/integrations/exchange_redaction_test.exs test/lagrange/integrations/exchange_log_test.exs test/lagrange/http_test.exs` (FR-286/S1 and FR-288/S1 green under `with_log`, the log and http files green). The size warning names only the port and the cap, so it carries no value to mask; the failure line a logged call writes is built from the masked reason.
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/http.ex -- the logged call's returned error and warning keep the unmasked reason
+  Caught-by: packages/lagrange_kernel/test/lagrange/integrations/exchange_redaction_test.exs:44 -- "an error carrying the credential is masked in what is returned and logged"
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/integrations/exchange_log.ex -- the log context's `keys:` not passed to `Redact`
+  Caught-by: packages/lagrange_kernel/test/lagrange/integrations/exchange_redaction_test.exs:74 -- "a fixture adapter logs by option, and the entry masks its key and its secret"
 
 ## 3. Docs
 

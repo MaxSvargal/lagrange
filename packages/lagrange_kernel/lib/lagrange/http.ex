@@ -10,6 +10,8 @@ defmodule Lagrange.Http do
 
   require Logger
 
+  alias Lagrange.Http.Redact
+
   @type kind :: :unreachable | :unauthorized | :too_large | :refused
   @type error :: %{kind: kind(), status: non_neg_integer() | nil, reason: term()}
   @typedoc "A 2xx answer."
@@ -73,18 +75,48 @@ defmodule Lagrange.Http do
         exception -> answer({:error, exception}, port, cap)
       end
 
+    outcome = outcome(result)
+
     Lagrange.Integrations.ExchangeLog.write(log, %{
       request: request,
       answer: answer,
-      outcome: outcome(result),
+      outcome: outcome,
       duration_ms: duration_ms
     })
 
-    result
+    :telemetry.execute([:lagrange, :http, :exchange], %{duration_ms: duration_ms}, %{
+      port: port,
+      operation: log.operation,
+      outcome: outcome
+    })
+
+    masked(result, port, log)
   end
 
   defp outcome({:ok, _response}), do: :ok
   defp outcome({:error, %{kind: kind}}), do: kind
+
+  # `platform/FR-286`: the failure a logged call returns, and the line it
+  # logs, carry no secret its log context names.
+  defp masked({:ok, _response} = result, _port, _log), do: result
+
+  defp masked({:error, error}, port, log) do
+    error = %{
+      error
+      | reason:
+          Redact.redact(error.reason,
+            secrets: Map.get(log, :secrets, []),
+            keys: Map.get(log, :keys, [])
+          )
+    }
+
+    Logger.warning(
+      "#{inspect(port)} #{log.operation} failed: #{describe(error)}: " <>
+        inspect(error.reason, limit: 20, printable_limit: 512)
+    )
+
+    {:error, error}
+  end
 
   @doc "A sentence naming the failure's kind, for what an agent or a person is told."
   @spec describe(error()) :: String.t()
