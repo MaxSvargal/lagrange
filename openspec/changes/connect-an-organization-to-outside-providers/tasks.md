@@ -1,0 +1,26 @@
+## 0. Contract
+
+- [ ] 0.1 A person writes `contract.yaml` for this change from the draft the proposing lane left beside its hand-back (`Lagrange.Integrations.Connection`, its attributes, state machine actions, identity `one_default_per_direction`, and the fifteen scenario rows), since an agent may not write a contract. Verify `openspec validate connect-an-organization-to-outside-providers --strict` exits 0 with it. {no-behavior: a person step; contract text} {tokens: 3000}
+
+## 1. Declaration and behaviours
+
+- [ ] 1.1 Write `platform/FR-295/S2` and `platform/FR-289/S2` first in `packages/lagrange_kernel/test/lagrange/integrations/declaration_test.exs` with fixture products; then add the `integrations` section (`direction`, `provider`), the kernel `:sms` and `:mail` directions, the behaviour verifier, `Declaration.providers/1` with stubs dropped in `:prod`, and the `Provider`, `Direction`, `Context`, `Receipt` and `Failure` modules (D1, D4). Verify both scenarios. Oracle: a stub filter applied only when listing, not on delivery, lets the S2 delivery through and fails it. {tokens: 45000}
+- [ ] 1.2 Write `platform/FR-294/S1` first in `test/lagrange/integrations/sms_segments_test.exs`; then add `Directions.Sms.segments/1` (D7). Verify S1. Oracle: counting bytes instead of UTF-16 units miscounts the Cyrillic case and fails S1; counting `€` as one septet keeps 80+1 at 1 but the 160-character variant with one `€` (added to the test) at 1 instead of 2. {tokens: 15000}
+
+## 2. Connections
+
+- [ ] 2.1 Write `platform/FR-289/S1`, `platform/FR-290/S1` and `S2`, and `platform/FR-292/S1` and `S2` first in `test/lagrange/integrations/connection_test.exs`; then add `Lagrange.Integrations.Connection` with tenant by attribute, the state machine, the check-running change, the draft-on-change rule, `credentials` as a declared secret, `ProductAllows` policies and the migration (D2). Verify the five scenarios. Oracle: an `activate` that sets the state before running the check leaves the S1 connection active and fails it; credentials not declared secret appear in the S2 read of `FR-292`. {tokens: 60000}
+- [ ] 2.2 Write `platform/FR-291/S1` and `S2` first in `test/lagrange/integrations/default_connection_test.exs`; then add the partial identity and `make_default` (D3). Verify both scenarios. Oracle: an identity without the `state = 'active'` clause refuses a second default after the first is archived; a `make_default` that clears the old default after the insert violates the identity and fails S1. {tokens: 25000}
+
+## 3. Delivering and pausing
+
+- [ ] 3.1 Write `platform/FR-292/S3`, `platform/FR-293/S1` to `S3` and `platform/FR-295/S1` first in `test/lagrange/integrations/deliver_test.exs` with a stub provider and a fixture product; then add `Lagrange.Integrations.deliver/4`, `Context.request/3`, `record_success`, `record_failure` with the limit and the pause effect through `Notify`, and the platform subject `integration_failing` with its sender (D4, D5). Verify the five scenarios. Oracle: a non-atomic failure count lets two concurrent failures count once; a pause notification sent outside the effect is sent twice when the fourth delivery is also counted, failing `FR-293/S1`'s "once". {tokens: 60000}
+- [ ] 3.2 Add `Lagrange.Integrations.Channels.Sms` with `deliver/3` through D5 and `available_for?/1` (D6); test it in `test/lagrange/integrations/sms_channel_test.exs` against `accounts/FR-093`'s fallback. Verify the test. Oracle: an `available_for?/1` that ignores the state answers yes for a paused connection, sends nothing and loses the notification. {tokens: 25000}
+
+## 4. Docs
+
+- [ ] 4.1 Write `packages/lagrange_kernel/usage-rules/integrations.md`: declaring `integrations do`, writing a provider adapter over `Context`, `Failure` flags and what they do, the SMS channel, what the product writes versus gets, extension points; add the `CHANGELOG.md` entry. Verify `mix precommit`'s `package_surface` step passes. {no-behavior: documentation} {tokens: 12000}
+
+## 5. Gates
+
+- [ ] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate connect-an-organization-to-outside-providers --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}

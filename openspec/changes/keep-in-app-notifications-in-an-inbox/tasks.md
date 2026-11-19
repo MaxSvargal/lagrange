@@ -1,0 +1,27 @@
+## 0. Contract
+
+- [ ] 0.1 A person writes `contract.yaml` for this change from the draft the proposing lane left beside its hand-back (`Lagrange.Accounts.InboxEntry`, its attributes, identity `one_entry_per_case`, actions `keep`, `inbox`, `mark_read`, `mark_all_read`, `unread_count`, and the thirteen scenario rows), since an agent may not write a contract. Verify `openspec validate keep-in-app-notifications-in-an-inbox --strict` exits 0 with it. {no-behavior: a person step; contract text} {tokens: 3000}
+
+## 1. The inbox resource
+
+- [ ] 1.1 Write `accounts/FR-087/S1` to `S3` first in `packages/lagrange_kernel/test/lagrange/accounts/inbox_entry_test.exs`; red while no resource exists. Then add `Lagrange.Accounts.InboxEntry` with tenant by attribute, the `keep` upsert on `one_entry_per_case` that clears `read_at`, and its migration (D1). Verify the three scenarios. Oracle: an upsert that keeps `read_at` fails S2's unread check; an identity without `subject` merges two subjects' entries and fails S2's count with a second subject. {tokens: 40000}
+- [ ] 1.2 Write `accounts/FR-088/S1` to `S3` first in `test/lagrange/accounts/inbox_reads_test.exs`; then add `inbox` (keyset, newest first), `mark_read`, `mark_all_read`, `unread_count` with the actor policy and code interfaces on `Lagrange.Accounts` (D2). Verify the three scenarios. Oracle: a policy that checks membership instead of `user_id == actor(:id)` lets B read A's entry and fails S2; a count that skips the tenant fails S3. {tokens: 40000}
+
+## 2. The channel and the topic
+
+- [ ] 2.1 Add the optional `address/1` callback to `Lagrange.Accounts.Notification.Channel`, answer it in a new `Lagrange.Accounts.Notification.InApp` adapter, make `Notification.channels/4` use it before the `MessengerLink` lookup, and forward `[:action, :recipient, :case, :title]` from `Channel.deliver/3` (D3). Verify `accounts/FR-087/S3` and the existing tests under `test/lagrange/accounts/notification*`. Oracle: a `channels/4` that still requires a `MessengerLink` drops `:in_app` and fails `FR-087/S1`. {tokens: 35000}
+- [ ] 2.2 Write `accounts/FR-089/S1` and `S2` first in `test/lagrange/accounts/inbox_topic_test.exs`; then broadcast `{:inbox, ...}` in `after_transaction` on `InboxEntry.topic/2`, and register the subscribe helper under `:pubsub_check` (D4). Verify both scenarios and `platform/FR-120`'s check. Oracle: a broadcast in `after_action` fires inside a rolled-back transaction and fails S2. {tokens: 25000}
+
+## 3. Sender, readers and the effect
+
+- [ ] 3.1 Write `accounts/FR-090/S1` and `S2` first in `test/lagrange/accounts/notification_readers_test.exs`; then add the `Lagrange.Accounts.Notification.Sender` behaviour and `Notification.notify/5`, which calls `readers/3` once and drops every channel for a recipient it leaves out (D5). Verify both scenarios. Oracle: calling `readers/3` per recipient fails S1's single-call assertion; treating `{:error, _}` as "everyone" fails S2. {tokens: 40000}
+- [ ] 3.2 Write `accounts/FR-091/S1` to `S3` first in `test/lagrange/accounts/notify_effect_test.exs` with a fixture product module and resource; then add `Lagrange.Accounts.Notification.Notify` implementing `Lagrange.Resource.Effect` (D6). Verify the three scenarios and `test/lagrange/accounts/workers/notify_membership_worker_test.exs` unchanged. Oracle: a `Notify` that enqueues an Oban job directly instead of through the outbox delivers after a rollback and fails S2; a `notify/5` that skips `Locale.put/1` renders in the default language and fails S1. {tokens: 45000}
+
+## 4. Retention and docs
+
+- [ ] 4.1 Add the `:prune` destroy for read entries older than `notification_inbox_retention_days` (default 180) and its AshOban trigger, following `platform/FR-026`; test it in `inbox_entry_test.exs`. Verify the prune test. Oracle: a prune that ignores `read_at` deletes unread entries and fails the test's unread row. {tokens: 20000}
+- [ ] 4.2 Write the usage guide `packages/lagrange_kernel/usage-rules/accounts.md` section "In-app inbox": declaring `channel :in_app`, a `Sender` with `render/2` and `readers/3`, the `effects` line with `Notify`, subscribing to the topic from a live view, what the product writes versus gets, and the extension points; add the `CHANGELOG.md` entry. Verify `mix precommit`'s `package_surface` step passes. {no-behavior: documentation} {tokens: 12000}
+
+## 5. Gates
+
+- [ ] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate keep-in-app-notifications-in-an-inbox --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}

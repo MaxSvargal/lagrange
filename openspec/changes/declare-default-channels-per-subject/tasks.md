@@ -1,0 +1,23 @@
+## 0. Contract
+
+- [ ] 0.1 A person writes `contract.yaml` for this change from the draft the proposing lane left beside its hand-back (`Lagrange.Accounts.NotificationPreference`, read action `declined_on` and its arguments, and the eight scenario rows), since an agent may not write a contract. Verify `openspec validate declare-default-channels-per-subject --strict` exits 0 with it. {no-behavior: a person step; contract text} {tokens: 3000}
+
+## 1. The declaration
+
+- [ ] 1.1 Write `accounts/FR-094/S1` first in `packages/lagrange_kernel/test/lagrange/product/default_channels_test.exs` with a fixture product; red while `default:` is boolean. Then widen the `@subject` schema type, add `default_channels` to `Lagrange.Product.Subject`, the normalizing transformer, the verifier, and `Declaration.default_channels/1` (D1). Verify S1 and `test/lagrange/product/*_test.exs`. Oracle: a verifier that checks only `Declaration.channel_names/0` at runtime lets the fixture compile and fails S1. {tokens: 30000}
+
+## 2. Read-time defaults
+
+- [ ] 2.1 Write `accounts/FR-092/S1` to `S4` and `accounts/FR-094/S2` first in `packages/lagrange_kernel/test/lagrange/accounts/notification_defaults_test.exs` with a fixture channel adapter `:pager`; then add `NotificationPreference.declined_on` and make `by_default/4` and `channels/4` read the default per channel (D2). Verify the five scenarios and `test/lagrange/accounts/notification*_test.exs`. Oracle: a `channels/4` that applies the default only when the person has no answer on any channel loses `:pager` in S2 and fails it; a `by_default/4` that still reads `declined_email_for` drops the S2 member from recipients. {tokens: 45000}
+
+## 3. Unavailable for one organization
+
+- [ ] 3.1 Write `accounts/FR-093/S1` and `S2` first in `test/lagrange/accounts/notification_available_for_test.exs`; then add the optional `available_for?/1` callback, `Declaration.available_for?/2` and the fallback in `channels/4`, treating a raise as `false` (D3). Verify both scenarios. Oracle: dropping the channel instead of mapping it to `{:email, nil}` loses the notification and fails S1. {tokens: 25000}
+
+## 4. Docs
+
+- [ ] 4.1 Extend `packages/lagrange_kernel/usage-rules/product.md` and `usage-rules/accounts.md` with "Default channels": the `default:` forms, the read-time rule, `available_for?/1` for adapters, what the product writes versus gets; add the `CHANGELOG.md` entry. Verify `mix precommit`'s `package_surface` step passes. {no-behavior: documentation} {tokens: 8000}
+
+## 5. Gates
+
+- [ ] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate declare-default-channels-per-subject --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
