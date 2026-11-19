@@ -77,14 +77,24 @@ defmodule Lagrange.Hosting.Beam.Eviction do
   @spec evicted([String.t()]) :: MapSet.t(String.t())
   def evicted([]), do: MapSet.new()
 
+  # The latest stop is the one no later stop of the same sandbox follows; an
+  # eviction condition beside `distinct` would apply first and keep the latest
+  # eviction instead.
   def evicted(sandbox_ids) do
+    evicted_prefix = @evicted_detail <> "%"
+
     OperationRecord
-    |> Ash.Query.filter(sandbox_ref in ^sandbox_ids and action == :stop)
-    |> Ash.Query.distinct(:sandbox_ref)
-    |> Ash.Query.distinct_sort(occurred_at: :desc)
-    |> Ash.Query.select([:sandbox_ref, :failure_detail])
+    |> Ash.Query.filter(
+      sandbox_ref in ^sandbox_ids and action == :stop and
+        like(failure_detail, ^evicted_prefix) and
+        not exists(
+          OperationRecord,
+          sandbox_ref == parent(sandbox_ref) and action == :stop and
+            occurred_at > parent(occurred_at)
+        )
+    )
+    |> Ash.Query.select([:sandbox_ref])
     |> Ash.read!(authorize?: false)
-    |> Enum.filter(&String.starts_with?(&1.failure_detail || "", @evicted_detail))
     |> MapSet.new(& &1.sandbox_ref)
   end
 
@@ -146,9 +156,9 @@ defmodule Lagrange.Hosting.Beam.Eviction do
     placements =
       Placement
       |> Ash.Query.filter(active == true and sandbox_id != ^keep)
+      |> placed_in(scope)
       |> Ash.Query.load(:gateway)
       |> Ash.read!(authorize?: false)
-      |> Enum.filter(&in_scope?(&1.gateway, scope))
 
     records = idle_records(placements)
     modes = modes(Enum.map(records, & &1.environment_ref))
@@ -182,9 +192,9 @@ defmodule Lagrange.Hosting.Beam.Eviction do
     |> Enum.sort_by(&order/1)
   end
 
-  defp in_scope?(%Gateway{launch_target: nil}, _scope), do: true
-  defp in_scope?(%Gateway{}, scope), do: scope == :any
-  defp in_scope?(nil, _scope), do: false
+  # Every placement has its gateway (`allow_nil?: false`, restricted delete).
+  defp placed_in(query, :local), do: Ash.Query.filter(query, is_nil(gateway.launch_target))
+  defp placed_in(query, _any), do: query
 
   defp idle_records([]), do: []
 
