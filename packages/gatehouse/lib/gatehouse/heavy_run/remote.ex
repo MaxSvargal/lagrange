@@ -16,7 +16,11 @@ defmodule Gatehouse.HeavyRun.Remote do
   @report_ms 20_000
   @cache_ms 30_000
   @started "lane-gate: seat "
-  @ssh ~w(-o BatchMode=yes -o ConnectTimeout=10)
+  @lost 255
+  # A host that stops answering ends the call within a minute, and the host sees
+  # its session close (`testing/FR-1405`).
+  @ssh ~w(-o BatchMode=yes -o ConnectTimeout=10) ++
+         ~w(-o ServerAliveInterval=15 -o ServerAliveCountMax=4)
 
   @type seat :: %{name: String.t(), host: String.t(), repo: String.t(), remote: String.t()}
 
@@ -171,7 +175,8 @@ defmodule Gatehouse.HeavyRun.Remote do
   Its output goes to this process's, the transport seconds (start to the
   host's seat line) to the history; a green prepush of a clean HEAD the host
   checked records its pass. `{:ran, status}` once the host started it, else
-  `{:refused, reason}`.
+  `{:refused, reason}`; a started run whose `ssh` exits 255 lost its host and
+  prints a line naming it (`testing/FR-1405`).
   """
   @spec run(map(), seat()) :: {:ran, integer()} | {:refused, String.t()}
   def run(ticket, seat) do
@@ -186,6 +191,16 @@ defmodule Gatehouse.HeavyRun.Remote do
          {:ok, bundle} <- File.cd!(root, fn -> apply(offload, :bundle, [base, commit]) end) do
       try do
         case stream(seat, gate, bundle, started) do
+          # `ssh` exits 255 for its own failure: the host may still be running
+          # the gate, but this end cannot know how it ends (`testing/FR-1405`).
+          {:started, _host_tree, @lost} ->
+            IO.puts(
+              "heavy run #{ticket["id"]}: #{seat.name} (#{seat.host}) lost the connection " <>
+                "after the run started (ssh exit #{@lost}); no pass is recorded"
+            )
+
+            {:ran, @lost}
+
           {:started, host_tree, status} ->
             if status == 0 and gate == "prepush" and head != nil and host_tree == tree,
               do: Gatehouse.Gates.record_commit("prepush", head, root)

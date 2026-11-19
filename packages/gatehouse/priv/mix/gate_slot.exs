@@ -768,7 +768,9 @@ defmodule Gatehouse.GateSlot.Offload do
   `ssh HOST lagrange-lane-gate REPO` (`deployment/FR-370`) with the
   `handback:` host. A run the host starts ends with the host's status, and a
   pass is recorded as the tree's precommit verdict; a host that refuses or
-  does not answer gets one line, and the run stays local.
+  does not answer gets one line, and the run stays local. A started run whose
+  `ssh` exits 255 lost its host: one line names it, and no pass is recorded
+  (`testing/FR-1405`).
   `GATEHOUSE_LOCAL_ONLY=1` keeps every run local.
   """
 
@@ -777,6 +779,10 @@ defmodule Gatehouse.GateSlot.Offload do
   @busy 75
   @silent 255
   @started "lane-gate: seat "
+  # A host that stops answering ends the call within a minute, and the host
+  # sees its session close (`testing/FR-1405`).
+  @ssh "-o BatchMode=yes -o ConnectTimeout=10 " <>
+         "-o ServerAliveInterval=15 -o ServerAliveCountMax=4"
   @identity [
     {"GIT_AUTHOR_NAME", "gatehouse"},
     {"GIT_AUTHOR_EMAIL", "gatehouse@localhost"},
@@ -868,6 +874,17 @@ defmodule Gatehouse.GateSlot.Offload do
          {:ok, bundle} <- bundle(base, commit) do
       try do
         case ssh(plan, bundle) do
+          # `ssh` exits 255 for its own failure: the host may still be running
+          # the gate, but this end cannot know how it ends (`testing/FR-1405`).
+          {:started, _host_tree, @silent} ->
+            IO.puts(
+              :stderr,
+              "gate slot: #{plan.host} lost the connection after the run started " <>
+                "(ssh exit #{@silent}); no pass is recorded for tree #{tree}"
+            )
+
+            {:ran, @silent}
+
           {:started, host_tree, status} ->
             if status == 0, do: record(plan.host, tree, host_tree)
             {:ran, status}
@@ -992,7 +1009,7 @@ defmodule Gatehouse.GateSlot.Offload do
         {:line, 65_536},
         args: [
           "-c",
-          ~S(exec ssh -o BatchMode=yes -o ConnectTimeout=10 "$0" lagrange-lane-gate "$1" < "$2"),
+          "exec ssh " <> @ssh <> ~S( "$0" lagrange-lane-gate "$1" < "$2"),
           plan.host,
           plan.repo,
           bundle
