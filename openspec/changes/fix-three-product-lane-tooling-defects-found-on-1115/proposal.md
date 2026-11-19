@@ -28,8 +28,8 @@ product lanes in RESHER (design.md, Evidence):
 - **A task commit takes an English subject (`coding-loop/FR-237`,
   MODIFIED).** The subject is, in order: `--subject TEXT` on `mix
   gatehouse.openspec.task_commit`, a `{subject: TEXT}` marker on the task,
-  the `subject` field of the loop's closing note, or the task text as
-  today. A refusal by the commit-msg hook names `--subject` and
+  the `subject` field of the loop's closing note, or else the
+  change's title and the task id, never the task text (SCR-002). A refusal by the commit-msg hook names `--subject` and
   `{subject:}`.
 - **The trial merge has the lane's `node_modules` (`testing/FR-1295`).**
   `mix gatehouse.handback` clones each `node_modules` that sits beside a
@@ -60,10 +60,9 @@ product lanes in RESHER (design.md, Evidence):
 
 ## Risks and decided questions
 
-- A coder that writes no `subject` in a Russian task gets the refusal it
-  gets today, now with the ways out named. The loop's prompt asks for the
-  field when the task text holds a character outside ASCII (design.md,
-  D2).
+- A task with no given subject commits as the change's title and the
+  task id, which says less than a written subject; the note's optional
+  `subject` and the marker give a better one (design.md, D1, D2).
 - One question stays open for the person: the default config dir
   (design.md, Open questions).
 

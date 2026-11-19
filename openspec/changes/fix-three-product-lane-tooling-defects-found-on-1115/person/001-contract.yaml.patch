@@ -1,0 +1,15 @@
+--- a/openspec/changes/fix-three-product-lane-tooling-defects-found-on-1115/contract.yaml
++++ b/openspec/changes/fix-three-product-lane-tooling-defects-found-on-1115/contract.yaml
+@@ -58,3 +58,12 @@
+   - id: coding-loop/FR-237/S9
+     test: test/task_commit_test.exs
+     app: gatehouse_openspec
++  - id: coding-loop/FR-237/S10
++    test: test/task_commit_test.exs
++    app: gatehouse_openspec
++  - id: coding-loop/FR-237/S11
++    test: test/task_commit_test.exs
++    app: gatehouse_openspec
++  - id: coding-loop/FR-237/S12
++    test: test/task_commit_test.exs
++    app: gatehouse_openspec

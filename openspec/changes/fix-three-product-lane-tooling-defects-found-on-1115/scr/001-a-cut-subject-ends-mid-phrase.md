@@ -1,6 +1,6 @@
 # SCR-001: coding-loop/FR-237 lets the word cut leave a one-word or comma-ended subject
 
-Status: accepted
+Status: superseded
 
 Recommended: accept; derive the subject from whole clauses, drop trailing punctuation by character, and refuse a lane commit whose cut keeps fewer than two words, naming `--subject` and `{subject:}`.
 
@@ -121,3 +121,4 @@ Capabilities affected: coding-loop
 By: person (owner)
 Date: 2026-11-17
 Rationale: accept as recommended. The subject is cut at a whole clause with trailing punctuation removed, and a cut under two words refuses the commit naming --subject.
+Superseded-by: scr/002-a-derived-subject-fails-a-product-hook.md (2026-11-19)

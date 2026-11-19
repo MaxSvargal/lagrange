@@ -38,21 +38,27 @@ Three independent defects, each in one module:
 
 `--subject TEXT` (a lane's explicit choice), then `{subject: TEXT}` on
 the task line (the author's choice, read by both the lane and the
-loop), then the closing note's optional `subject` (the loop's coder),
-then the task text. Each goes through the same cut at 50 characters.
-`TaskCommit.message/3` takes the subject source in its options; the
-trailers stay as they are.
+loop), then the closing note's optional `subject` (the loop's coder).
+Each goes through the same first-sentence cut at 50 characters. With
+none of them, the subject is the change's title and the task id
+(SCR-002): the change name without a leading number, hyphens read as
+spaces, first letter capitalised, cut at a whole word so the subject
+with the id fits 50 characters. The task's text is never the subject:
+it is a test plan, and in a product whose tasks are not English the
+product's commit-msg hook refuses it. `TaskCommit.message/4` takes the
+given subjects in its options; the trailers stay as they are.
 
 Considered: translate the subject automatically. Not adopted: it needs a
-model call in a commit path, and a wrong subject is worse than a refusal
-that names the fix.
+model call in a commit path. Considered: a clause cut of the task text
+(SCR-001). Superseded by SCR-002: a cut of text in another language still
+fails the hook.
 
-### D2. The loop asks for the subject when it will be needed
+### D2. The note's subject is an optional summary
 
 `Lagrange.Loop.Prompt` adds the `subject` field to the closing note's
-schema as optional, and the coder prompt asks for it when the task text
-holds a character outside ASCII and the task carries no `{subject:}`.
-The runner passes it to `TaskCommit.message/3`.
+schema as optional, described as a short English summary of the task's
+change. It is never required: without it the title and the task id are
+the subject. The runner passes it to `TaskCommit` below the marker.
 
 ### D3. node_modules beside each tracked package.json
 
