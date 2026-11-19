@@ -32,7 +32,9 @@ defmodule Lagrange.Integrations.Context do
 
   @doc """
   Makes one outside call for `context`'s connection through
-  `Lagrange.Http.request/3`, as `operation`. The release's
+  `Lagrange.Http.request/3`, as `operation`, logged with the connection,
+  the message's reference and the credentials masked (`platform/FR-292`,
+  `platform/FR-284`). The release's
   `config :lagrange_kernel, Lagrange.Integrations, req_options:` are merged
   under `req_options`.
   """
@@ -44,6 +46,27 @@ defmodule Lagrange.Integrations.Context do
       |> Lagrange.Config.get_env(Lagrange.Integrations, [])
       |> Keyword.get(:req_options, [])
 
-    Lagrange.Http.request(context.provider, Keyword.merge(configured, req_options))
+    log = %{
+      tenant_id: context.tenant_id,
+      connection_id: context.connection_id,
+      message_ref: context.reference,
+      operation: operation,
+      secrets: for({_field, value} <- context.secrets, is_binary(value), do: value),
+      keys: sensitive_keys(context.adapter)
+    }
+
+    Lagrange.Http.request(
+      context.provider,
+      Keyword.merge(configured, req_options),
+      log: log
+    )
+  end
+
+  defp sensitive_keys(nil), do: []
+
+  defp sensitive_keys(adapter) do
+    if Code.ensure_loaded?(adapter) and function_exported?(adapter, :sensitive_keys, 0),
+      do: adapter.sensitive_keys(),
+      else: []
   end
 end

@@ -21,6 +21,7 @@ defmodule Lagrange.Integrations do
     boundary: [check: [in: false, out: false]]
 
   require Ash.Query
+  require Logger
 
   alias Lagrange.Integrations.{Connection, Directions, Failure, Inputs, Receipt}
   alias Lagrange.Product.{Declaration, Direction}
@@ -117,9 +118,66 @@ defmodule Lagrange.Integrations do
          {:ok, adapter} <- adapter(connection.provider),
          :ok <- validate(direction, message),
          {:ok, context} <- Inputs.context(connection, adapter, reference) do
-      adapter.deliver(context, message)
+      context |> adapter.deliver(message) |> record(connection)
     end
   end
+
+  # `platform/FR-293`: a success resets the count of failures in a row; a
+  # failure adds one atomically and pauses the connection at the limit, or
+  # at once when a person must act. Recording never changes the answer.
+  defp record({:ok, _receipt} = answer, %Connection{failure_count: 0}), do: answer
+
+  defp record({:ok, _receipt} = answer, connection) do
+    connection |> write(:record_success, %{}) |> report(connection)
+    answer
+  end
+
+  defp record({:error, %Failure{} = failure} = answer, connection) do
+    with {:ok, counted} <- write(connection, :record_failure, %{}),
+         true <- failure.needs_person? or counted.failure_count >= failure_limit() do
+      counted
+      |> write(:pause_failing, %{reason: pause_reason(failure, counted)})
+      |> report(connection)
+    else
+      false -> :ok
+      error -> report(error, connection)
+    end
+
+    answer
+  end
+
+  defp record(answer, _connection), do: answer
+
+  defp write(connection, action, arguments) do
+    connection
+    |> Ash.Changeset.for_update(action, arguments,
+      tenant: connection.tenant_id,
+      authorize?: false
+    )
+    |> Ash.update()
+  end
+
+  defp pause_reason(%Failure{needs_person?: true, reason: reason}, _counted), do: reason
+
+  defp pause_reason(%Failure{reason: reason}, counted),
+    do: "#{counted.failure_count} deliveries failed in a row, the last: #{reason}"
+
+  defp report({:ok, _connection}, _connection_before), do: :ok
+
+  defp report(error, connection) do
+    Logger.warning(
+      "connection #{connection.id} could not record a delivery's outcome: #{inspect(error)}"
+    )
+  end
+
+  @doc """
+  The failures in a row that pause a connection (`platform/FR-293`):
+  `config :lagrange_kernel, Lagrange.Integrations, failure_limit:`, 5 by
+  default.
+  """
+  @spec failure_limit() :: pos_integer()
+  def failure_limit,
+    do: Lagrange.Config.get_env(:lagrange_kernel, __MODULE__, [])[:failure_limit] || 5
 
   defp connection(tenant_id, direction, nil) do
     Connection

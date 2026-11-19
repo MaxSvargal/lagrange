@@ -20,6 +20,7 @@ defmodule Lagrange.Integrations.Connection do
       AshStateMachine,
       Lagrange.Resource.OperatorAccess,
       Lagrange.Resource,
+      Lagrange.Resource.Effects,
       Lagrange.Resource.Secrets
     ]
 
@@ -80,6 +81,22 @@ defmodule Lagrange.Integrations.Connection do
     secret(:credentials)
   end
 
+  # `platform/FR-293`: the organization is told once per pause, after the
+  # pause commits.
+  effects do
+    effect(:notify_integration_failing,
+      on: [:pause_failing],
+      run: Lagrange.Accounts.Notification.Notify,
+      payload:
+        &%{
+          subject: :integration_failing,
+          subject_ref: nil,
+          name: &1.name,
+          reason: &1.paused_reason
+        }
+    )
+  end
+
   state_machine do
     initial_states([:draft])
     default_initial_state(:draft)
@@ -88,6 +105,7 @@ defmodule Lagrange.Integrations.Connection do
       transition(:activate, from: :draft, to: :active)
       transition(:resume, from: :paused, to: :active)
       transition(:pause, from: :active, to: :paused)
+      transition(:pause_failing, from: :active, to: :paused)
       transition(:archive, from: [:draft, :active, :paused], to: :archived)
       transition(:update_settings, from: [:draft, :active, :paused], to: [:draft, :paused])
       transition(:replace_credentials, from: [:draft, :active, :paused], to: [:draft, :paused])
@@ -222,6 +240,34 @@ defmodule Lagrange.Integrations.Connection do
 
     update :pause do
       description("Stops deliveries through the connection, with the reason.")
+      accept([])
+
+      argument :reason, :string do
+        allow_nil?(false)
+      end
+
+      change(transition_state(:paused))
+      change(set_attribute(:paused_reason, arg(:reason)))
+    end
+
+    update :record_success do
+      description("Resets the count of failed deliveries in a row. The platform's write.")
+      accept([])
+      change(set_attribute(:failure_count, 0))
+    end
+
+    update :record_failure do
+      description("Counts one more failed delivery in a row, atomically. The platform's write.")
+      accept([])
+      change(atomic_update(:failure_count, expr(failure_count + 1)))
+    end
+
+    update :pause_failing do
+      description("""
+      Pauses an active connection that keeps failing, with the reason, and
+      tells the organization once (`platform/FR-293`). The platform's write.
+      """)
+
       accept([])
 
       argument :reason, :string do

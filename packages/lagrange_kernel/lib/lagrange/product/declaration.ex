@@ -71,9 +71,15 @@ defmodule Lagrange.Product.Declaration do
   @spec subjects() :: [Lagrange.Product.Subject.t()]
   def subjects, do: get().subjects
 
-  @doc "The module that sends `subject`, or `nil` when the product declares none."
+  @doc """
+  The module that sends `subject`: the product's declared sender, else the
+  platform's own for a platform subject that has one, else `nil`.
+  """
   @spec sender(atom()) :: module() | nil
-  def sender(subject), do: Enum.find_value(subjects(), &(&1.name == subject && &1.sender))
+  def sender(subject),
+    do:
+      Enum.find_value(subjects(), &(&1.name == subject && &1.sender)) ||
+        Lagrange.Product.platform_sender(subject)
 
   @doc false
   @spec default?(atom()) :: boolean()

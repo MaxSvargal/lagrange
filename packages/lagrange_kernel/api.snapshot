@@ -239,6 +239,7 @@ fun Lagrange.Integrations.Directions.Sms.segments/1
 fun Lagrange.Integrations.adapter/1
 fun Lagrange.Integrations.deliver/3
 fun Lagrange.Integrations.deliver/4
+fun Lagrange.Integrations.failure_limit/0
 fun Lagrange.Integrations.kernel_directions/0
 fun Lagrange.Integrations.providers/1
 fun Lagrange.Integrations.release_env/0
@@ -373,6 +374,7 @@ fun Lagrange.Product.Names.variables/1
 fun Lagrange.Product.Runtime.config/2
 fun Lagrange.Product.framework_root/0
 fun Lagrange.Product.platform_kinds/0
+fun Lagrange.Product.platform_sender/1
 fun Lagrange.Product.platform_subjects/0
 fun Lagrange.Product.units/0
 fun Lagrange.Slug.hyphenate/1

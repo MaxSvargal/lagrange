@@ -11,6 +11,11 @@ msgstr ""
 "Language: de\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#: lib/lagrange/integrations/senders/integration_failing.ex
+#, elixir-autogen, elixir-format
+msgid "%{connection} is paused"
+msgstr ""
+
 #: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
 #, elixir-autogen, elixir-format
 msgid "%{day} %{month} %{year} at %{time} UTC"
@@ -118,6 +123,11 @@ msgstr "Bestätige deine E-Mail-Adresse"
 msgctxt "date"
 msgid "December"
 msgstr "Dezember"
+
+#: lib/lagrange/integrations/senders/integration_failing.ex
+#, elixir-autogen, elixir-format
+msgid "Deliveries through %{connection} stopped: %{reason}. Check its settings and credentials, then resume it."
+msgstr ""
 
 #: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
 #, elixir-autogen, elixir-format
