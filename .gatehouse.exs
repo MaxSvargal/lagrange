@@ -215,6 +215,12 @@
     ]
   ],
   sobelow: [projects: "packages/*"],
+  prompt_names: [
+    allow: [
+      {"host.person",
+       "the approved change add-a-person-to-the-host adds it; the loop_host accounts check names it (accepted by the person, standing permission 13)"}
+    ]
+  ],
   heavy_run: [docker_free_floor: 3_000_000_000],
   # The Mac's DHCP host name reads as "192"; name its seat (testing/FR-1348). dev1 keeps its host name.
   heavy: [seat: if(match?({:unix, :darwin}, :os.type()), do: "mac")],

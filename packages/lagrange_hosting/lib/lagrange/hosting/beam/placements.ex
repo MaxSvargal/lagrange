@@ -245,17 +245,18 @@ defmodule Lagrange.Hosting.Beam.Placements do
   def withdraw_stale_starts do
     bound_ms = Keyword.get(config(), :start_withdraw_after_ms, @start_withdraw_after_ms)
     cutoff = DateTime.add(DateTime.utc_now(), -bound_ms, :millisecond)
-    waiting = MapSet.new(AwaitCapacity.waiting_ids())
+    waiting = AwaitCapacity.waiting_ids()
 
     SandboxRecord
-    |> Ash.Query.filter(state == :starting and state_changed_at < ^cutoff)
+    |> Ash.Query.filter(
+      state == :starting and state_changed_at < ^cutoff and
+        (is_nil(last_request_at) or last_request_at <= ^cutoff or id not in ^waiting)
+    )
     |> Ash.read!(authorize?: false)
-    |> Enum.reject(&(asked_since?(&1, cutoff) and MapSet.member?(waiting, to_string(&1.id))))
-    |> Enum.count(&withdraw_start/1)
+    |> Enum.reduce(0, fn record, withdrawn ->
+      if withdraw_start(record), do: withdrawn + 1, else: withdrawn
+    end)
   end
-
-  defp asked_since?(%{last_request_at: nil}, _cutoff), do: false
-  defp asked_since?(%{last_request_at: at}, cutoff), do: DateTime.after?(at, cutoff)
 
   defp withdraw_start(record) do
     result =
@@ -522,9 +523,9 @@ defmodule Lagrange.Hosting.Beam.Placements do
     end
   end
 
-  defp reservation_mb(%ExSandbox.Sandbox{id: id, memory_limit_mb: limit, template_ref: ref}) do
+  defp reservation_mb(%ExSandbox.Sandbox{id: id, memory_limit_mb: limit} = sandbox) do
     case environment_id(id) do
-      nil -> measured_mb(template_key(ref), memory_mb(limit))
+      nil -> measured_mb(template_key(sandbox.template_ref), memory_mb(limit))
       environment_id -> reservation_mb(environment_id, limit, :environment)
     end
   end
@@ -786,8 +787,8 @@ defmodule Lagrange.Hosting.Beam.Placements do
     end
   end
 
-  defp reading_key(%ExSandbox.Sandbox{id: id, template_ref: ref}),
-    do: if(environment_id(id), do: nil, else: template_key(ref))
+  defp reading_key(%ExSandbox.Sandbox{id: id} = sandbox),
+    do: if(environment_id(id), do: nil, else: template_key(sandbox.template_ref))
 
   defp sample(_sandbox_id, nil), do: :ok
 

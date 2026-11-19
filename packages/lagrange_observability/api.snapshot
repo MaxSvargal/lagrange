@@ -1,4 +1,9 @@
 # The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
+fun Lagrange.Observability.Live.source_topic/1
+fun Lagrange.Observability.Live.state_topic/1
+fun Lagrange.Observability.Live.subscribe/1
+fun Lagrange.Observability.Source.hash/1
+fun Lagrange.Observability.Source.status/2
 fun Lagrange.Observability.Supervisor.start_link/1
 fun Lagrange.Observability.Telemetry.metrics/0
 fun Lagrange.Observability.alert_rules/0
@@ -29,6 +34,10 @@ module Lagrange.Observability
 module Lagrange.Observability.AshTracer
 module Lagrange.Observability.FunnelEvent
 module Lagrange.Observability.Ingest
+module Lagrange.Observability.Live
+module Lagrange.Observability.Source
+module Lagrange.Observability.State
+module Lagrange.Observability.StateEvent
 module Lagrange.Observability.Supervisor
 module Lagrange.Observability.Telemetry
 module Lagrange.Observability.WallRecorder
