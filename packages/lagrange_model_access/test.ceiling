@@ -7,3 +7,4 @@ polls 21 # change: hold-every-test-tree-to-one-hygiene-rule-set
 hygiene_put_env 0 # change: hold-every-test-tree-to-one-hygiene-rule-set
 hygiene_tmp_dir 8 # change: consolidate-test-boilerplate
 hygiene_support_require 0 # change: generate-media-through-model-access
+hygiene_sync_no_reason 5 # change: make-tests-fast-by-construction

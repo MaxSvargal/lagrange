@@ -35,6 +35,7 @@ defmodule Lagrange.Loop.Status do
         gate_spend_line(root) <>
         diverged_lines(root) <>
         holds(root) <>
+        claims(root) <>
         in_progress(root) <>
         approved(root) <> text
 
@@ -490,6 +491,21 @@ defmodule Lagrange.Loop.Status do
     end
   end
 
+  # `coding-loop/FR-395/S2`: the live claims on the remote, with their holders.
+  defp claims(root) do
+    case Lagrange.Loop.Claims.read(root) |> Enum.sort() do
+      [] ->
+        ""
+
+      claims ->
+        Enum.join(
+          ["Claims:" | Enum.map(claims, fn {c, h} -> "  #{c}: claimed by #{h}" end)],
+          "\n"
+        ) <>
+          "\n\n"
+    end
+  end
+
   @doc "The report of `report/2` as data for `status --json`."
   @spec json(Path.t(), HostProfile.t()) :: map()
   def json(root, profile) do
@@ -570,10 +586,21 @@ defmodule Lagrange.Loop.Status do
       arms: arms(closed, sessions),
       skipped: skipped(events),
       crashes: for(e <- events, e.kind == "crashed", into: %{}, do: {e.loop_id, e.data["class"]}),
-      outcomes: outcome_counts(overflows, closed)
+      outcomes: outcome_counts(overflows, closed),
+      stops: stops(events)
     }
     |> rules()
   end
+
+  # By loop id, who stopped it and why (`coding-loop/FR-397`).
+  defp stops(events) do
+    for %{kind: "loop_ended", data: %{"outcome" => "stopped"} = d} = e <- events,
+        into: %{},
+        do: {e.loop_id, {d["by"] || "person", d["reason"] || "stopped"}}
+  end
+
+  defp stopped_by(nil), do: ""
+  defp stopped_by({by, reason}), do: " by #{by}: #{reason}"
 
   # Per arm the closed tasks and, from `kind_figures/2` over the sessions
   # that closed them, the sessions, ramp-up and tokens per closed task
@@ -846,7 +873,8 @@ defmodule Lagrange.Loop.Status do
       ["Runs:"] ++
         Enum.flat_map(loops, fn loop ->
           [
-            "  loop #{short(loop.id)} #{Enum.join(loop.changes, ", ")}: #{outcome(loop, m)}"
+            "  loop #{short(loop.id)} #{Enum.join(loop.changes, ", ")}: #{outcome(loop, m)}" <>
+              stopped_by(Map.get(m, :stops, %{})[loop.id])
           ] ++
             for run <- runs, run.loop_id == loop.id do
               ask = if run.ask, do: " - #{run.ask}", else: ""

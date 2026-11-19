@@ -155,6 +155,28 @@ defmodule Gatehouse.Catches do
       else: (Enum.at(sorted, middle - 1) + Enum.at(sorted, middle)) / 2
   end
 
+  @doc """
+  Each step's median seconds over its last `window` ledger rows that ran (a
+  `cached` row ran nothing), whatever the gate (`testing/FR-1292`): `%{step
+  => seconds}`, empty with no ledger.
+  """
+  @spec medians(Path.t(), pos_integer()) :: %{String.t() => number()}
+  def medians(root, window \\ 20) do
+    with path when is_binary(path) <- path(root),
+         {:ok, text} <- File.read(path) do
+      for line <- String.split(text, "\n", trim: true),
+          [_time, _gate, step, status, seconds | _] <- [String.split(line, "\t")],
+          status != "cached",
+          {seconds, ""} <- [Float.parse(seconds)],
+          reduce: %{} do
+        acc -> Map.update(acc, step, [seconds], &[seconds | &1])
+      end
+      |> Map.new(fn {step, newest_first} -> {step, median(Enum.take(newest_first, window))} end)
+    else
+      _ -> %{}
+    end
+  end
+
   defp run_status([_ | _], _results), do: "failed"
 
   defp run_status([], results),

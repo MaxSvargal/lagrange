@@ -1,7 +1,13 @@
 defmodule Gatehouse.PushRecordTest do
   @moduledoc "The push hook reads a recorded pass (`testing/FR-940`)."
-  # Sync: node_cwd -- `mix gatehouse.passed` finds the root from the working directory
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
+
+  # The root the tasks find, scoped to this test in place of its working directory.
+  defp in_root(dir, fun) do
+    Gatehouse.Config.put_scoped(:root, dir)
+    fun.()
+  end
+
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   alias Gatehouse.Gates
@@ -60,7 +66,7 @@ defmodule Gatehouse.PushRecordTest do
        %{tmp_dir: repo, head: head, parent: parent} do
     assert Gates.record_commit(:prepush, head, repo) == :recorded
     File.write!(Path.join(repo, ".gatehouse.exs"), "[]\n")
-    passed = &File.cd!(repo, fn -> Mix.Tasks.Gatehouse.Passed.run(["prepush", &1]) end)
+    passed = &in_root(repo, fn -> Mix.Tasks.Gatehouse.Passed.run(["prepush", &1]) end)
 
     passed.(head)
     assert_received {:mix_shell, :info, ["prepush: passed on " <> ^head]}
@@ -79,7 +85,7 @@ defmodule Gatehouse.PushRecordTest do
     File.write!(Path.join(repo, ".gatehouse.exs"), "[]\n")
 
     record = fn ->
-      File.cd!(repo, fn -> Mix.Tasks.Gatehouse.Passed.Record.run(["prepush"]) end)
+      in_root(repo, fn -> Mix.Tasks.Gatehouse.Passed.Record.run(["prepush"]) end)
     end
 
     File.write!(Path.join(repo, "a.txt"), "dirty\n")

@@ -181,3 +181,9 @@ loop_host_journal_max: 500M
 loop_host_tmp_age: 3d
 lagrange_loop_scratch_tmp_age: "{{ loop_host_tmp_age }}"
 lagrange_loop_scratch_tmp_keep: [/tmp/systemd-private-*, /tmp/tmux-*, /tmp/ssh-*, /tmp/snap-private-tmp, /tmp/.X11-unix, /tmp/.ICE-unix, /tmp/.font-unix, /tmp/.XIM-unix, /tmp/.Test-unix]
+
+# The browser's AppArmor profile (`deployment/FR-415`): where profile files live, where the kernel lists loaded ones,
+# and the browser's path under an account's home, with a wildcard for the Playwright revision.
+lagrange_browser_aa_dir: /etc/apparmor.d
+lagrange_browser_aa_profiles: /sys/kernel/security/apparmor/profiles
+lagrange_browser_rel: .cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell

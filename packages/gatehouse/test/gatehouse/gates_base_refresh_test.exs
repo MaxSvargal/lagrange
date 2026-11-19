@@ -1,8 +1,7 @@
 defmodule Gatehouse.GatesBaseRefreshTest do
   @moduledoc "`testing/FR-1316`: a prepush whose base moved while it waited refreshes inside its seats."
   # protects: testing/FR-1316, a moved base is refreshed by the unit's command and proved by a child gate in the parent's seats
-  # Sync: each test holds loopback ports it found by closing probes.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag timeout: 120_000
@@ -90,7 +89,7 @@ defmodule Gatehouse.GatesBaseRefreshTest do
     exec elixir #{Enum.join(code_path(), " ")} #{child}
     """)
 
-    port = Gatehouse.Ports.free_block(4) + 2
+    port = Gatehouse.Ports.heavy_port()
     host = Gatehouse.Ports.free_block(2)
 
     env = [

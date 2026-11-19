@@ -1,7 +1,6 @@
 defmodule Gatehouse.StepOwnerTest do
   @moduledoc "`gates/FR-035`: a step's red names who clears it, and the memory hold's red is a JSON line owned by a person."
-  # Sync: it sets the gate root and the steps the gate module returns.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Gatehouse.{Config, GitFixture, Step}
   alias Mix.Tasks.Gatehouse.Run
@@ -21,8 +20,9 @@ defmodule Gatehouse.StepOwnerTest do
   end
 
   setup %{tmp_dir: dir} do
-    Config.put_override(:root, dir)
-    Config.put_override(:disk_floor_env, :unset)
+    Config.put_scoped(:heavy_port, Gatehouse.Ports.heavy_port())
+    Config.put_scoped(:root, dir)
+    Config.put_scoped(:disk_floor_env, :unset)
     GitFixture.repo!(dir, %{"a.txt" => "a\n", ".gitignore" => "/_build/\n"})
 
     File.write!(
@@ -31,19 +31,11 @@ defmodule Gatehouse.StepOwnerTest do
     )
 
     File.write!(Path.join(dir, "memory.tsv"), "registries\t17\n")
-
-    on_exit(fn ->
-      Config.delete_override(:step_owner_test_steps)
-      Config.delete_override(:step_owner_test_peaks)
-      Config.delete_override(:root)
-      Config.delete_override(:disk_floor_env)
-    end)
-
     :ok
   end
 
   defp steps(list) do
-    Config.put_override(
+    Config.put_scoped(
       :step_owner_test_steps,
       for {name, fix, outcome} <- list do
         %Step{name: name, fix: fix, run: fn _ -> outcome end}
@@ -76,7 +68,7 @@ defmodule Gatehouse.StepOwnerTest do
   @tag scenario: "gates/FR-035/S1"
   test "the memory hold prints its red as a JSON line owned by a person" do
     steps([{"registries", {:edit, "the registry above"}, :ok}])
-    Config.put_override(:step_owner_test_peaks, %{"registries" => 197 * @mib})
+    Config.put_scoped(:step_owner_test_peaks, %{"registries" => 197 * @mib})
 
     {rows, _output} = run_json()
 

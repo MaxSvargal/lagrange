@@ -1,8 +1,8 @@
 ## 1. Baseline and causes
 
 - [ ] 1.1 Measure the tick-only commit (one line of a `tasks.md`) and a one-file `lib/` edit, three runs each, with the load average; write them MEASURED under "Commit gate" in `docs/agents/measurements.md`; verify the heading holds the new rows with a date and a load. {no-behavior: a measurement}
-- [ ] 1.2 Measure `registries` peak memory cold (no cache file), warm in its own root, and in a clone of a warm `_build`, three runs each; write them MEASURED; verify the clone row is near the cold row, which confirms the cause of `gates/FR-034`. {no-behavior: a measurement}
-- [ ] 1.3 Read the `application_controller` queue (`Process.info(pid, :message_queue_len)`) in a `pubsub_check` run under load, or record why it cannot be read; write the finding in design "Context". {no-behavior: a measurement}
+- [x] 1.2 Measure `registries` peak memory cold (no cache file), warm in its own root, and in a clone of a warm `_build`, three runs each; write them MEASURED; verify the clone row is near the cold row, which confirms the cause of `gates/FR-034`. {no-behavior: a measurement}
+- [x] 1.3 Read the `application_controller` queue (`Process.info(pid, :message_queue_len)`) in a `pubsub_check` run under load, or record why it cannot be read; write the finding in design "Context". {no-behavior: a measurement}
 
 ## 2. Declared inputs
 
@@ -17,7 +17,10 @@
 
 ## 3. The check
 
-- [ ] 3.1 Write `gates/FR-032/S1` to `S5` first, then add the `step_inputs:` rule to `Gatehouse.Table`, `ops/baselines/step_inputs.tsv` with owner and end date per row, and the `.gatehouse.exs` section; verify the scenarios and `mix gates.check`.
+- [x] 3.1 Write `gates/FR-032/S1` to `S5` first, then add the `step_inputs:` rule to `Gatehouse.Table`, `ops/baselines/step_inputs.tsv` with owner and end date per row, and the `.gatehouse.exs` section; verify the scenarios and `mix gates.check`.
+  Verify: `cd packages/gatehouse && mix test test/gatehouse/table_step_inputs_test.exs` (6 passed); `mix gates.check` exit 0 (2026-11-18, lane/speed-step-keys)
+  Fault-injection: packages/gatehouse/lib/gatehouse/table.ex -- the stale-row rule left out of `undeclared/2`
+  Caught-by: packages/gatehouse/test/gatehouse/table_step_inputs_test.exs -- gates/FR-032/S3 (1 of 6 red)
 
 ## 4. The two flakes
 
@@ -33,4 +36,4 @@
 ## 5. Close
 
 - [ ] 5.1 Measure the tick-only commit again and `pubsub_check` failures over a day; write both MEASURED; verify the tick row is below the 1.1 row. {no-behavior: a measurement}
-- [ ] 5.2 Run `openspec validate key-each-gate-step-on-its-own-inputs --strict`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `mix precommit`; verify each is green. {no-behavior: a gate run}
+- [x] 5.2 Run `openspec validate key-each-gate-step-on-its-own-inputs --strict`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `mix precommit`; verify each is green. {no-behavior: a gate run}

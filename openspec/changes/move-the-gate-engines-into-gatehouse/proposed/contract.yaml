@@ -1,0 +1,42 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1193/S1
+    test: test/gatehouse/gates_classes_test.exs
+    app: gatehouse
+  - id: testing/FR-1193/S2
+    test: test/gatehouse/gates_classes_test.exs
+    app: gatehouse
+  - id: testing/FR-1206/S1
+    test: test/gatehouse/layers_test.exs
+    app: gatehouse
+  - id: testing/FR-1206/S2
+    test: test/gatehouse/layers_test.exs
+    app: gatehouse
+  - id: testing/FR-1195/S1
+    test: test/gatehouse/reference_layers_test.exs
+    app: gatehouse
+  - id: testing/FR-1195/S2
+    test: test/gatehouse/reference_layers_test.exs
+    app: gatehouse
+  - id: testing/FR-1196/S1
+    test: test/lagrange_test_kit/lanes_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1196/S2
+    test: test/lagrange_test_kit/lanes_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1197/S1
+    test: test/lagrange/engine/gate_answers_upstream_test.exs
+    app: lagrange_engine
+  - id: testing/FR-1198/S1
+    test: test/lagrange_test_kit/serial_lanes_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1198/S2
+    test: test/lagrange_test_kit/serial_lanes_test.exs
+    app: lagrange_test_kit

@@ -32,6 +32,24 @@ defmodule Gatehouse.SourceRules.ProjectRulesTest do
     def added_lines(_diff), do: %{}
   end
 
+  # Rows whose hits follow a word kept outside their code, as a builder list
+  # in the project's settings is, and which name that word as `cache_key/0`.
+  defmodule KeyedRows do
+    def rules,
+      do: [%{name: :word, trees: :tests, instead: "Kit.w/1", hint: "for it", anchor: "w"}]
+
+    def cache_key, do: :persistent_term.get({__MODULE__, :word})
+
+    def findings(source, names \\ [:word]) do
+      for {text, n} <- source |> String.split("\n") |> Enum.with_index(1),
+          :word in names,
+          text =~ cache_key(),
+          do: %{rule: :word, line: n}
+    end
+
+    def added_lines(_diff), do: %{}
+  end
+
   defp put(dir, rel, body) do
     path = Path.join(dir, rel)
     File.mkdir_p!(Path.dirname(path))
@@ -340,6 +358,21 @@ defmodule Gatehouse.SourceRules.ProjectRulesTest do
 
       assert File.read!(Path.join(dir, "pkgs/b/test.ceiling")) =~
                "hygiene_nap 1 # change: a-change"
+    end
+
+    @tag subject: "Gatehouse.SourceRules.TestHygiene.rules/cache-key-rescans"
+    test "a changed cache_key/0 of the rows rescans a file whose content did not change", %{
+      tmp_dir: dir
+    } do
+      config = config(dir, %{}, hygiene: [rows: KeyedRows, practices: "doc.md", since: "c"])
+      put(dir, "pkgs/a/test/a_test.exs", "x = Alpha.build()\ny = Beta.build()\n")
+      on_exit(fn -> :persistent_term.erase({KeyedRows, :word}) end)
+
+      :persistent_term.put({KeyedRows, :word}, "Alpha")
+      assert [%{line: 1}] = findings(TestHygiene, config, dir, "word")
+
+      :persistent_term.put({KeyedRows, :word}, "Beta")
+      assert [%{line: 2}] = findings(TestHygiene, config, dir, "word")
     end
   end
 end

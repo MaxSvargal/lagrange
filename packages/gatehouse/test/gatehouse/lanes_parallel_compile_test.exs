@@ -1,8 +1,7 @@
 defmodule Gatehouse.Tests.LanesParallelCompileTest do
   @moduledoc "`testing/FR-1330`: lane directories with their own build compile side by side."
   # protects: independent lane directories compile together, shared builds in turn, every failure named
-  # Sync: node_global -- it swaps the node's Mix.shell.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Gatehouse.Tests.Lanes
 

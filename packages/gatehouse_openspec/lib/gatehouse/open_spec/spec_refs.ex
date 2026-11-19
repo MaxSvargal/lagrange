@@ -78,11 +78,27 @@ defmodule Gatehouse.OpenSpec.SpecRefs do
   @spec refs(Path.t(), String.t()) :: [{String.t(), String.t(), pos_integer()}]
   def refs(root, dir) do
     for path <- Enum.sort(Path.wildcard(Path.join([root, dir, "specs/**/*.md"]))),
-        {line, n} <- path |> File.read!() |> prose(),
+        {ref, n} <- path |> File.read!() |> text_refs(),
+        do: {ref, Path.relative_to(path, root), n}
+  end
+
+  @doc """
+  Each checked ref in `text`, a backticked module name or repository path
+  outside fenced code and `ash-derived` regions, as `{ref, line}`.
+  """
+  @spec text_refs(String.t()) :: [{String.t(), pos_integer()}]
+  def text_refs(text) do
+    for {line, n} <- prose(text),
         [_, ref] <- Regex.scan(@inline, line),
         ref = String.trim(ref),
         kind(ref) != nil,
-        do: {ref, Path.relative_to(path, root), n}
+        do: {ref, n}
+  end
+
+  @doc "The module each module ref of `text` names (`App.Ledger` for `App.Ledger.post/2`), each once."
+  @spec modules(String.t()) :: [String.t()]
+  def modules(text) do
+    for {ref, _line} <- text_refs(text), {:module, module} <- [kind(ref)], uniq: true, do: module
   end
 
   defp prose(text) do

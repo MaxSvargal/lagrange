@@ -1,11 +1,11 @@
 defmodule Ops.OpenspecCheckVerdictTest do
-  @moduledoc "`mix openspec.check` returns at once on a tree it passed; `--all` and prepush run every check (`testing/FR-1172`)."
+  @moduledoc "`mix openspec.check` returns at once on a tree it passed; `--all` and `mix prepush --all` run every check (`testing/FR-1172`)."
   use ExUnit.Case, async: false
 
   alias Gatehouse.Verdicts
   alias Mix.Tasks.Openspec.Check
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: repo} do
     put(repo, ".gitignore", "_build/\n")
@@ -146,7 +146,7 @@ defmodule Ops.OpenspecCheckVerdictTest do
   end
 
   @tag scenario: "testing/FR-1172/S3"
-  test "testing/FR-1172/S3 a broken change outside the diff fails under --all and prepush",
+  test "testing/FR-1172/S3 a broken change outside the diff fails under --all and prepush --all",
        %{tmp_dir: repo} do
     git(repo, ~w(checkout -q main))
     put(repo, "openspec/changes/other/notes.ex", "x\n")
@@ -168,8 +168,12 @@ defmodule Ops.OpenspecCheckVerdictTest do
       assert text =~ "openspec/changes/other/notes.ex"
 
       prepush = Enum.find(Ops.Gates.list(:prepush), &(&1.name == "openspec.check"))
-      assert prepush.command == "openspec.check --all"
-      assert_raise Mix.Error, fn -> prepush.run.([]) end
+      # `mix prepush --all` reaches the step through `GATEHOUSE_ALL`.
+      assert prepush.command == "openspec.check"
+
+      Gatehouse.Config.with_override(:env, %{"GATEHOUSE_ALL" => "1"}, fn ->
+        assert_raise Mix.Error, fn -> prepush.run.([]) end
+      end)
     end)
   end
 end

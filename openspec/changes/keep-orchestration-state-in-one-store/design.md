@@ -132,3 +132,73 @@ go to the ledger and the files are regenerated.
 2. Where the person's memory directory is for a given account is
    configuration of the client, not of the project; the command takes it
    as an argument and assumes no default.
+
+## Amendment 2026-11-18 (rules and gates review)
+
+Grounding, checked on this tree:
+
+- `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/references/holds.md:6-9`
+  tells the orchestrator to record every hold in a register "outside the
+  repository", with its lift condition, and to read it each cycle.
+- `Lagrange.Loop.Store.Hold` already holds `target`, `reason`, `by` and
+  `lifts` (default `"resume"`), and the watch reads `:active`
+  (`watch.ex:1494`); `LimitHold`, `LoadAdmission`, `Spend` and
+  `StreamCost` write machine lift texts there.
+- `mix lagrange.loop claim CHANGE` and `release CHANGE` exist
+  (`Lagrange.Loop.Claims`, `coding-loop/FR-241`).
+- `Lagrange.Loop.Store.LedgerRule` gives a `lane` entry the states
+  `running`, `handed_back`, `landed`, `parked`.
+- Standing permissions are a person's Markdown file in the home
+  directory; nothing in a repository declares them, so no check sees an
+  owner or an end (rules review F15).
+
+### D7. A standing permission is config, listed as a rule
+
+A standing permission is a person's decision that outlives a session, so
+it is project truth: it lives in `.gatehouse.exs` under `loop: [standing:]`,
+which agents may not write. Each entry carries an owner and an expiry so
+it ends unless renewed. The loop package contributes each entry to the
+rules registry of `declare-every-rule-in-one-registry` as
+`standing/<id>`, so the agent and the person read it where they read
+every other rule. A use is recorded as a `decision` whose evidence cites
+`standing:<id>` (the reference shape of `coding-loop/FR-229`); the
+ledger refuses a citation of an unknown or expired id. Alternative: a
+ledger kind `standing`. Rejected: an agent can write the ledger, and a
+permission an agent can grant itself is not a permission.
+
+Enforcement: `Lagrange.Loop.Config` validation (shape), the registry
+contribution (listing), `Lagrange.Loop.Store.LedgerRule` (citation) and
+the watch (expiry item).
+
+### D8. Holds reuse `Store.Hold`; the lift is a small grammar
+
+The orchestrator's holds go into the table the loop's own holds use, with
+`pause --change NAME --lifts COND`. COND is one of four forms. Three are
+tested by the watch on each tick (`landed:`, `handed_back:`, `at:`) and
+lifted with `lifted_by: watch`; `person:` stays until someone lifts it.
+Free text is refused because a condition no reader can test is what
+made the register a manual chore. Claims stay the refs of
+`coding-loop/FR-241`; the register's "claim" rows become `claim` and
+`release`. The class table gains rows for both.
+
+Enforcement: the `pause` command's parser, the watch tick in
+`Lagrange.Loop.Watch`, `status`, and a source test over the shipped
+orchestrator skill (`coding-loop/FR-547/S4`).
+
+### Reuse record (amendment)
+
+Checked: `Lagrange.Loop.Store.Hold` (reused), `Lagrange.Loop.Claims`
+(reused), `Lagrange.Loop.Store.LedgerRule` (gains the citation test),
+`Lagrange.Loop.PriorityHold` and `LimitHold` (examples of machine lift
+texts; unchanged), `Lagrange.Loop.Config` (gains `standing:`).
+`approve-small-work-by-a-standing-rule` designs `openspec: [approval_rules:]`;
+it is unbuilt, and when built its rules are `standing:` entries of kind
+`approve`, not a second section.
+
+### Forward review (amendment)
+
+- Deletes: the holds register as an input, and the skill text that puts
+  it outside the repository.
+- A person moves each standing permission into a `standing:` entry once;
+  until then no `decision` can cite it, so the orchestrator stops using
+  an undeclared permission at once.

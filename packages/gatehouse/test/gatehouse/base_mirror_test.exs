@@ -88,7 +88,7 @@ defmodule Gatehouse.BaseMirrorTest do
     assert %{ref: "origin/main", commit: ^old, branch: "main"} = mirror
     assert mirror.fetched =~ ~r/^\d\d:\d\d:\d\dZ$/
 
-    line = Gatehouse.Config.with_override(:base_mirror, mirror, fn -> Base.describe(work) end)
+    line = Gatehouse.Config.with_scoped(:base_mirror, mirror, fn -> Base.describe(work) end)
     assert line =~ "origin/main"
     assert line =~ String.slice(old, 0, 9)
     assert line =~ "fetched #{mirror.fetched}"
@@ -128,7 +128,7 @@ defmodule Gatehouse.BaseMirrorTest do
 
     assert Base.mirror(work, fetch_age: 0) == {:ok, nil}
 
-    line = Gatehouse.Config.with_override(:base_mirror, :none, fn -> Base.describe(work) end)
+    line = Gatehouse.Config.with_scoped(:base_mirror, :none, fn -> Base.describe(work) end)
     assert line == "base: main (from default), no mirror"
   end
 end

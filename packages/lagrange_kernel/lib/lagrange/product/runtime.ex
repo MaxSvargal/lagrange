@@ -23,7 +23,7 @@ defmodule Lagrange.Product.Runtime do
   def config(product, env) do
     product |> Names.app() |> load()
     rows = Enum.filter(Names.rows(product), &(&1.variable && env not in &1.not_in))
-    values = for row <- rows, value = read(row), value != nil, do: {row.setting, value}
+    values = for row <- rows, value <- [read(row)], value != nil, do: {row.setting, value}
 
     missing!(rows, values, env)
 
@@ -46,13 +46,20 @@ defmodule Lagrange.Product.Runtime do
   defp missing!(rows, values, env) do
     set = Enum.map(values, &elem(&1, 0))
 
-    case for(row <- rows, env in row.required_in, row.setting not in set, do: row.variable) do
+    missing =
+      rows
+      |> Enum.filter(&(env in &1.required_in))
+      |> Enum.group_by(& &1.variable)
+      |> Enum.reject(fn {_variable, required} -> Enum.any?(required, &(&1.setting in set)) end)
+      |> Enum.map(&elem(&1, 0))
+
+    case missing do
       [] ->
         :ok
 
       missing ->
         raise ArgumentError,
-              "environment variable #{Enum.join(Enum.uniq(missing), ", ")} is missing; " <>
+              "environment variable #{Enum.join(Enum.sort(missing), ", ")} is missing; " <>
                 "#{inspect(env)} requires it."
     end
   end

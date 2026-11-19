@@ -9,8 +9,7 @@ defmodule Lagrange.Promoted.ManageTenantsFromTheAdmin.ManageTenants.InvitationRe
   The invitation's id is its link, so "the original link" is the
   original row, accepted by the invited account as the admin would.
   """
-  # Sync: app_env -- flips the node-global operator password flag.
-  use Lagrange.Platform.DataCase, async: false
+  use Lagrange.Platform.DataCase, async: true
 
   alias Lagrange.Accounts
   alias Lagrange.Accounts.Invitation

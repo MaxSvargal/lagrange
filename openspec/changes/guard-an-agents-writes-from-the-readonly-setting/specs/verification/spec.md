@@ -100,7 +100,12 @@ exists only on a remote, a `pull`, a `rebase` with `--exec`, a `bisect`,
 or one that follows, in the same command, an invocation that moves a
 ref. A move of the base ref of `verification/FR-1003` (by `update-ref`,
 `branch -f`, or a `fetch` or `push` into it) SHALL count as changing
-the paths that differ between the base and the target.
+the paths that differ between the base and the target. For a `merge`,
+`cherry-pick`, `rebase`, or a `checkout`, `switch`, `reset` or `restore`
+from a commit, a protected path SHALL count as changed only when the
+authorship predicate of `verification/FR-1310` finds an agent's commit
+among the commits the invocation brings, or when the automatic merge
+(`git merge-tree --write-tree`) leaves a conflict on that path.
 
 #### Scenario: branch moves {#verification/FR-1228/S1}
 - **GIVEN** W of `verification/FR-1226/S1` with a branch `evil` that changes `openspec/specs/a/spec.md` and a branch `benign` that changes only `lib/a.ex`
@@ -127,6 +132,16 @@ the paths that differ between the base and the target.
 - **WHEN** the guard receives `git update-ref refs/heads/main evil`, `git branch -f main evil` and `git fetch . evil:main`, then `git branch -f main benign`
 - **THEN** it exits 2 on the first three and passes the last
 
+#### Scenario: published commits come in {#verification/FR-1228/S6}
+- **GIVEN** W of S1 on a lane branch cut from `main`, whose upstream `server/main` holds a commit C that changes `openspec/specs/a/spec.md`, and a remote-tracking ref `backup/x` holding a commit D that changes the same file and that `server/main` does not reach
+- **WHEN** the guard receives `git merge server/main`, `git rebase server/main` and `git reset --hard server/main`, then `git merge backup/x`
+- **THEN** it passes the first three and exits 2 on the fourth naming `openspec/specs/a/spec.md` and D
+
+#### Scenario: a conflict on a protected path {#verification/FR-1228/S7}
+- **GIVEN** W of S6 whose lane holds an approval commit (`verification/FR-1232`) that changes the same lines of `openspec/changes/a/.openspec.yaml` as a commit on `server/main`
+- **WHEN** the guard receives `git merge server/main`
+- **THEN** it exits 2 naming `openspec/changes/a/.openspec.yaml`, the conflict and the repair: a person resolves it in a terminal
+
 ### Requirement: `verification/FR-1229` - the write guard keeps the guards themselves
 
 The guard SHALL hold as protected, whatever `readonly:` holds, the
@@ -141,8 +156,12 @@ program git runs or a place git reads hooks or configuration from
 `diff.*.command`, `filter.*`), in a configuration file or for one
 invocation by `-c`, `--config-env` or `GIT_CONFIG_*` variables. It SHALL
 refuse a command that assigns, exports or unsets `GATEHOUSE_ACTOR`
-other than to `agent`. A `readonly_allow:` entry SHALL be able to lift
-a built-in path, never a configuration key or the actor variable.
+other than to `agent`, or that assigns or exports any variable the
+settings table marks as one an agent may not set (among them `GATEHOUSE_BASE`,
+`GATEHOUSE_MIRROR_AHEAD_OK` and `LAGRANGE_PERSON`), taking the marked
+names from the export (`verification/FR-1231`). A `readonly_allow:`
+entry SHALL be able to lift a built-in path, never a configuration key,
+the actor variable or a marked variable.
 
 #### Scenario: the settings and the git directory {#verification/FR-1229/S1}
 - **GIVEN** a fixture checkout with a `.gatehouse.exs` and no `readonly:` setting
@@ -163,6 +182,11 @@ a built-in path, never a configuration key or the actor variable.
 - **GIVEN** the checkout of S1 whose working tree and base both hold `readonly_allow: [{".claude/settings.json", "this lane edits the session hooks"}]`
 - **WHEN** the guard receives an `Edit` of `.claude/settings.json`, then `git config core.hooksPath /tmp/h`
 - **THEN** it passes the first and exits 2 on the second
+
+#### Scenario: the marked variables {#verification/FR-1229/S5}
+- **GIVEN** the checkout of S1 exported with the settings table's marked names `GATEHOUSE_BASE`, `GATEHOUSE_MIRROR_AHEAD_OK` and `LAGRANGE_PERSON`
+- **WHEN** the guard receives `GATEHOUSE_BASE=HEAD git commit -m x`, `export GATEHOUSE_MIRROR_AHEAD_OK=1`, and `env LAGRANGE_PERSON=alice mix lagrange.loop approve x`, then `unset GATEHOUSE_BASE`, `echo "$GATEHOUSE_BASE"` and `MIX_ENV=test mix test`
+- **THEN** it exits 2 on each of the first three naming the variable, and passes the last three
 
 ### Requirement: `verification/FR-1230` - a product extends the protected set
 
@@ -208,18 +232,18 @@ its number, and SHALL NOT print the matched text.
 
 ### Requirement: `verification/FR-1232` - an approval commit is no agent edit
 
-The `readonly` step SHALL pass a protected path that the commits
-between the base and HEAD change only in approval commits, when no
-later commit and no uncommitted edit touches it. An approval commit
-SHALL be one whose message holds an `Approved-By:` trailer that `mix
-gatehouse.openspec.approve` writes (`person`, `orchestrator` or
-`runner`), whose files all lie in change directories, one or several,
-and in which each protected path is a `.openspec.yaml` whose only
-changed line is `status:`, or a `contract.yaml` whose new content is
-that of the `proposed/contract.yaml` the same commit removes. The write
-guard SHALL apply the same rule to the commits a git invocation brings
-(`verification/FR-1228`). The status check of `verification/FR-1177`
-SHALL still judge the status such a commit sets.
+An approval commit SHALL be one whose message holds an `Approved-By:`
+trailer that `mix gatehouse.openspec.approve` writes (`person`,
+`orchestrator` or `runner`), whose files all lie in change directories,
+one or several, and in which each protected path is a `.openspec.yaml`
+whose only changed line is `status:`, or a `contract.yaml` whose new
+content is that of the `proposed/contract.yaml` the same commit removes.
+The authorship predicate of `verification/FR-1310` SHALL count an
+approval commit as no agent's edit, so the `readonly` step, the write
+guard (`verification/FR-1228`) and the landing command each pass a
+protected path that approval commits alone changed and that no later
+commit and no uncommitted edit touches. The status check of
+`verification/FR-1177` SHALL still judge the status such a commit sets.
 
 #### Scenario: one approval of several changes {#verification/FR-1232/S1}
 - **GIVEN** a checkout with `readonly: ["openspec/changes/*/contract.yaml", "openspec/changes/*/.openspec.yaml"]` and a branch holding one commit of `mix gatehouse.openspec.approve` that approves changes `a` and `b` with `Approved-By: orchestrator`
@@ -248,10 +272,15 @@ The plugin's `hooks.json` SHALL register the write guard for `Write`,
 layer (`coding-loop/FR-053`) SHALL register the same guard by its path
 in the resolved `gatehouse_openspec`. `mix gatehouse.readonly --export`
 SHALL write the checkout's protected set (each glob as a POSIX extended
-regular expression, the allow and deny entries, and the digests of the
-working tree's and the base's `.gatehouse.exs` it read) into the
+regular expression, the allow and deny entries, the names of the
+variables the settings table marks as ones an agent may not set, and
+the digests of the working tree's and the base's `.gatehouse.exs` it
+read) into the
 checkout's git directory, and the plugin's `SessionStart` hook SHALL
-run it. The guard SHALL start no Mix and no BEAM. With a list whose
+run it. The guard SHALL start no Mix and no BEAM, except for a git
+invocation that brings commits (`verification/FR-1228`), which it SHALL
+judge by `mix gatehouse.readonly --authored` and refuse when that
+command fails or does not answer within the hook's bound. With a list whose
 digests differ from the current files the guard SHALL judge by that
 list, and with no list it SHALL judge by the built-in paths alone; in
 either case it SHALL add one context line naming the export command, at
@@ -279,6 +308,73 @@ most once per session.
 - **GIVEN** W of `verification/FR-1226/S1` exported, and a `PATH` that holds no `erl`, `elixir` or `mix`
 - **WHEN** the guard receives the calls of `verification/FR-1226/S1`
 - **THEN** it decides both as S1 states
+
+### Requirement: `verification/FR-1310` - one predicate says whether an agent authored a protected path
+
+`Gatehouse.Readonly.authored_by_agent?/3` SHALL take a checkout, a
+commit range and a protected path, and SHALL answer no only when every
+commit of the range that touches the path is reachable from the base
+ref's upstream on the remote that upstream names (`verification/FR-1003`),
+is an approval commit (`verification/FR-1232`), or is a person commit
+(`Gatehouse.Base.person_commit/3`), and no uncommitted edit touches the
+path. A commit that only another remote-tracking ref reaches, of that
+remote or of any other, SHALL count as an agent's. A merge commit of the
+range whose content at the path differs from the automatic merge of its
+parents (`git merge-tree --write-tree`), or whose automatic merge
+conflicts at the path, SHALL count as an agent's edit of the path. The
+`readonly` step, the write guard and the landing command SHALL judge
+authorship only through this function, and `mix gatehouse.readonly
+--authored RANGE PATH...` SHALL print its answer for each path and exit
+1 when any answer is yes.
+
+#### Scenario: the base's published commits {#verification/FR-1310/S1}
+- **GIVEN** a fixture checkout with `readonly: ["openspec/specs/**"]`, base `main` whose upstream is `server/main`, a commit C on `server/main` that changes `openspec/specs/a/spec.md`, and a lane L cut before C
+- **WHEN** the predicate judges `L..server/main` for that path, and the `readonly` step runs for an agent on L after `git merge server/main`
+- **THEN** the predicate answers no, and the step finds nothing
+
+#### Scenario: a commit only another ref reaches {#verification/FR-1310/S2}
+- **GIVEN** the checkout of S1 and a commit D that changes `openspec/specs/a/spec.md` and is reachable only from `server/lane/x` and `backup/main`
+- **WHEN** the predicate judges `HEAD..server/lane/x` and `HEAD..backup/main` for that path
+- **THEN** it answers yes for both, naming D
+
+#### Scenario: a person commit {#verification/FR-1310/S3}
+- **GIVEN** the checkout of S1 and a lane whose one commit changing `openspec/specs/a/spec.md` is a person commit as `Gatehouse.Base.person_commit/3` reads it, followed by an agent commit that changes only `lib/a.ex`
+- **WHEN** the predicate judges `main..HEAD` for that path, and the `readonly` step runs for an agent
+- **THEN** the predicate answers no and the step finds nothing; with the person commit's trailers removed it answers yes and the step blocks
+
+#### Scenario: a conflict resolution {#verification/FR-1310/S4}
+- **GIVEN** the checkout of S1, a lane commit P by a person and a `server/main` commit that change the same lines of `openspec/specs/a/spec.md`, and a merge commit M on the lane that resolves them by hand, beside a second lane whose person commit changes other lines of the file and whose merge commit N is the automatic merge
+- **WHEN** the predicate judges `main..M` and `main..N` for that path
+- **THEN** it answers yes for M, naming M and the path, and no for N
+
+#### Scenario: the command agrees with the step {#verification/FR-1310/S5}
+- **GIVEN** the fixtures of S1 to S4
+- **WHEN** `mix gatehouse.readonly --authored RANGE openspec/specs/a/spec.md` runs for each range those scenarios judge
+- **THEN** it exits 0 where the step finds nothing and 1 where the step blocks, printing the commit it names
+
+### Requirement: `verification/FR-1311` - one write guard, and no other path hook
+
+The plugin SHALL register exactly one hook that refuses a write by its
+path, the write guard of `verification/FR-1226`, for `Write`, `Edit`,
+`MultiEdit`, `NotebookEdit` and `Bash`, and SHALL ship no other script
+or Mix task that refuses a write by its path. A repository's own Claude
+settings SHALL register no hook that refuses a write by its path. The
+write guard SHALL refuse an agent's write to a change's `contract.yaml`
+whenever the checkout's `readonly:` setting holds it, naming the Spec
+Change Request template.
+
+#### Scenario: the plugin holds one write guard {#verification/FR-1311/S1}
+- **WHEN** the plugin's `hooks.json` and its `scripts/` directory are read, and `mix help` lists the tasks of `gatehouse_openspec`
+- **THEN** exactly one `PreToolUse` entry runs the write guard, no entry names `protected-paths.sh` or `contract-guard.sh`, neither file exists, and no task `gatehouse.openspec.protected_paths` is listed
+
+#### Scenario: the repository's settings add no path hook {#verification/FR-1311/S2}
+- **WHEN** this repository's `.claude/settings.json` is decoded
+- **THEN** it holds no `PreToolUse` hook for `Write`, `Edit`, `MultiEdit`, `NotebookEdit` or `Bash`
+
+#### Scenario: a contract write {#verification/FR-1311/S3}
+- **GIVEN** a fixture checkout with `readonly: ["openspec/changes/*/contract.yaml"]` exported
+- **WHEN** the guard receives a `Write` of `openspec/changes/x/contract.yaml`, then a `Write` of `openspec/changes/x/proposed/contract.yaml`
+- **THEN** it exits 2 on the first naming the path and the Spec Change Request template, and passes the second
 
 ## MODIFIED Requirements
 
@@ -381,3 +477,19 @@ workarounds for a third-party hook the check names.
 - **GIVEN** the fixture of S1 with the plugin disabled and no other hook
 - **WHEN** the check runs
 - **THEN** it fails naming the missing write guard and `readonly:`
+
+## REMOVED Requirements
+
+### Requirement: `verification/FR-1209` - the protected-path guard parses commands without failing
+
+**Reason**: The write guard reads a shell command's writes
+(`verification/FR-1227`) and is the plugin's one path hook
+(`verification/FR-1311`). The Mix-per-call guard this requirement
+describes (`protected-paths.sh` calling `mix gatehouse.openspec.protected_paths`)
+starts a BEAM on every `Bash` call and lets every command through on any
+problem of its own, so it is deleted with its modules.
+
+**Migration**: Its four scenarios become cases of the write guard's
+shell table (task 5.4): the bracket in a pattern and the variable target
+outside pass, the read-only target is refused, and an unbalanced quote
+naming a protected path is refused while one naming none passes.

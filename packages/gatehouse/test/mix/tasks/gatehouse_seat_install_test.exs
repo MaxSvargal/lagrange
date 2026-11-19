@@ -1,7 +1,6 @@
 # protects: the seat registers each repository once, installs one idempotent daily LaunchAgent on macOS and none elsewhere, and the daily run prunes each registered repository without removing an unclean or unmerged worktree (testing/FR-1342)
 defmodule Mix.Tasks.GatehouseSeatInstallTest do
-  # Sync: it sets the gate root and the seat overrides.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Gatehouse.{Config, GitFixture, Seat, Worktrees.Prune}
   alias Mix.Tasks.Gatehouse.Seat.Install
@@ -26,12 +25,7 @@ defmodule Mix.Tasks.GatehouseSeatInstallTest do
     end
 
     seat = [home: home, os: :macos, mix: "/opt/mix", uid: 501, launchctl: launchctl]
-    Config.put_override(:seat, seat)
-
-    on_exit(fn ->
-      Config.delete_override(:seat)
-      Config.delete_override(:root)
-    end)
+    Config.put_scoped(:seat, seat)
 
     {:ok, dir: dir, home: home, seat: seat, calls: calls}
   end
@@ -56,7 +50,7 @@ defmodule Mix.Tasks.GatehouseSeatInstallTest do
   @tag scenario: "testing/FR-1342/S1"
   test "install registers the repository, writes the daily agent and loads it", ctx do
     repo = repo!(ctx.dir, "repo")
-    Config.put_override(:root, repo)
+    Config.put_scoped(:root, repo)
 
     Install.run([])
 
@@ -78,14 +72,14 @@ defmodule Mix.Tasks.GatehouseSeatInstallTest do
     repo = repo!(ctx.dir, "repo")
     lane = Path.join(ctx.dir, "lane")
     GitFixture.git!(repo, ["worktree", "add", "-q", "-b", "lane", lane])
-    Config.put_override(:root, repo)
+    Config.put_scoped(:root, repo)
     Install.run([])
     registry = File.read!(Seat.registry())
     plist = File.read!(Seat.plist_path())
     first = calls(ctx.calls)
     _ = output()
 
-    Config.put_override(:root, lane)
+    Config.put_scoped(:root, lane)
     Install.run([])
 
     assert File.read!(Seat.registry()) == registry
@@ -96,7 +90,7 @@ defmodule Mix.Tasks.GatehouseSeatInstallTest do
 
   @tag scenario: "testing/FR-1342/S1"
   test "--no-load writes the plist and does not call launchctl", ctx do
-    Config.put_override(:root, repo!(ctx.dir, "repo"))
+    Config.put_scoped(:root, repo!(ctx.dir, "repo"))
     Install.run(["--no-load"])
     assert File.exists?(Seat.plist_path())
     assert calls(ctx.calls) == []
@@ -151,7 +145,7 @@ defmodule Mix.Tasks.GatehouseSeatInstallTest do
       {lines |> Agent.get(& &1) |> Enum.reverse() |> Enum.join("\n"), 0}
     end
 
-    Config.put_override(:seat, Keyword.put(ctx.seat, :runner, runner))
+    Config.put_scoped(:seat, Keyword.put(ctx.seat, :runner, runner))
 
     assert SeatPrune.run([]) == :ok
 
@@ -167,8 +161,8 @@ defmodule Mix.Tasks.GatehouseSeatInstallTest do
   @tag scenario: "testing/FR-1342/S4"
   test "a seat that is not macOS gets no plist", ctx do
     repo = repo!(ctx.dir, "repo")
-    Config.put_override(:root, repo)
-    Config.put_override(:seat, Keyword.put(ctx.seat, :os, :other))
+    Config.put_scoped(:root, repo)
+    Config.put_scoped(:seat, Keyword.put(ctx.seat, :os, :other))
 
     Install.run([])
 

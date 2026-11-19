@@ -361,6 +361,131 @@ Each count is a ceiling row of kind `:ceiling` with `ratchet: :down`.
 Its first rows are written in wave 0 from the measured counts. Wave 0
 does not reach zero, and the rows only fall.
 
+### D13. Amendment 2026-11-18: the declaration owns the step
+
+Grounding, checked on `server/main` `56e74905a`:
+
+- `ops/lib/gates.ex:19-20` hold `@build_writers` and `@off_the_chain`,
+  `:24-67` the 40-entry `@classes` map, `:68-78` `@slotted`, `:877` the
+  `fan_out/1` pass that rewrites `needs` and `after` after the list is built,
+  and `:923-937` the name-keyed patches `fail_late_deprecations/1` and
+  `all_scope/1` applied to `prepush` only.
+- `packages/gatehouse/lib/gatehouse/gates.ex:99-108` (`waits/1`) adds the
+  step listed before as an edge when `after` is `nil`.
+- `ops/baselines/memory.tsv` (10 rows, "Peak MB per gate step") and
+  `ops/baselines/step_inputs.tsv` (15 rows, every one ending `2027-03-01`)
+  are keyed by step name.
+- `packages/gatehouse/lib/gatehouse/step.ex:2-37` documents six ways to say
+  what a step reads: `paths:`, `scope:`, `plan:`, `reads:`, `tree:` and
+  `inputs`.
+
+`%Gatehouse.Check.Meta{}` (D1) gains `class` (the D1 `effect`, renamed to
+the word the gate table already prints), `slot`, `memory_mb`, `budget_s`,
+`needs`, `args` per rung, `skip` and `ledger` (D18), and `inputs` takes the
+shape of D14. The legacy adapter (D9) fills them for a wrapped step from the
+step's own fields, never from a table keyed by its name: wave 0 moves each
+`@classes`, `@slotted` and `memory.tsv` value onto the step it names, and the
+tables are then deleted. `fan_out/1` goes: its edges become `needs` on the
+steps that wait. `fail_late_deprecations/1` and `all_scope/1` become `args`
+for the `prepush` rung on their checks.
+
+`waits/1` reads `needs` only. A step that relied on its list position gets
+an explicit `needs` in the same wave; the wave's parity test compares the
+start order of every step with `main`'s.
+
+This changes the input of the scheduler, not the scheduler: the Non-Goal "a
+new runner or scheduler" stands.
+
+Rejected: keep `@classes` as a fallback for undeclared steps. It is the
+second place that F2 exists to remove; an undeclared field fails registry
+build instead (`verification/FR-1315`).
+
+### D14. Amendment: one inputs declaration
+
+`inputs:` is `[content: globs, paths: globs, outside: fun | :graph, whole_tree: reason]`,
+or the name of an input set a pack declares with `input_set :package_code,
+content: [...]`. D1's `{:paths, globs}` becomes `paths:` (it already sets
+the diff scope), `:graph` becomes `outside: :graph` keyed on the compile
+manifest digest (D7), `:diff` is any declaration with globs, and `:repo`
+becomes `whole_tree:` with its reason. `Gatehouse.Step`'s `scope:`, `plan:`,
+`reads:`, `tree:` and `inputs` fields are deleted once wave 1 moves every
+step onto `inputs:`; `Gatehouse.StepKey` and the diff planner read the one
+field. A product's planner behind `scope:` stays as the function behind a
+named input set.
+
+This absorbs task 3.1 of `key-each-gate-step-on-its-own-inputs`
+(`gates/FR-032`): instead of a `step_inputs:` baseline of undeclared steps,
+an undeclared check fails registry build. `ops/baselines/step_inputs.tsv`,
+the `:step_inputs` config key and `Gatehouse.Table.undeclared/2` are deleted
+when the last of its 15 steps declares inputs. The scenarios of
+`gates/FR-032` stay that change's; the supersede note in that change records
+that they are met by `verification/FR-1316`.
+
+### D15. Amendment: two levels, and skips with an end
+
+The gate decision has two values, `:block` and `:report`. A finding's SARIF
+level is derived: a blocking finding is `error`, a report-level one
+`warning`, a nursery one `note` (D11). D1's three-value `level` and
+`blocking?/0` map onto this. A `skip:` entry or a lowered level is a row
+with `reason:`, `owner:` and `until:`, read and dated by the same
+`Gatehouse.Bookkeeping` code that dates exemptions (D5), so "an expired
+entry fails" has one implementation. The skip shape of
+`Gatehouse.Gates.skips/1` (`packages/gatehouse/lib/gatehouse/gates.ex:696-706`, a name and a reason) gains
+the two fields; an entry without them fails. Where a skip is set (keyword
+`gates:`, a preset, a module gate) is `run-lagrange-on-the-framework-preset`'s;
+this decision only fixes the entry and its expiry.
+
+Rejected: a level per finding set by the check at run time. That is the
+`prompt_names` pattern (`ops/lib/gates.ex:432-464`) the review found, where
+"reports until a task lands" hides in a run function.
+
+### D16. Amendment: the derived command, strict flags, `--explain`
+
+A step's `command` is computed as `mix gatehouse.step <id>` plus its
+declared `args` for the rung, so the closures with free-text commands such
+as `"Ops.Gates.WorktreeCheck.run/1"` (`ops/lib/gates.ex:523-531`,
+`:575-595`) become checks reachable by id. `mix gatehouse.step` parses with
+`OptionParser.parse/2` `strict:` and today drops the invalid list
+(`packages/gatehouse/lib/mix/tasks/gatehouse.step.ex:24`); the invalid list
+now fails with exit 64. `--explain` prints `%Meta{}` plus the current key
+from `Gatehouse.StepKey` and the ledger row count from
+`Gatehouse.Bookkeeping`. `unify-the-platform-command-line` keeps the
+command-line naming; this decision covers only the two gate tasks.
+
+### D17. Amendment: `mix gatehouse.run RUNG --plan`
+
+The plan is the scheduler's first pass with execution off: the same
+`Gatehouse.Gates` code that decides `unaffected`, `cached` and `skip`
+returns its decisions instead of starting steps, so the plan cannot drift
+from the run. Rungs are today's gate names until
+`give-every-repository-one-gate-ladder-and-lane-worker` declares them.
+
+### D18. Amendment: ledgers and merge lines from declarations
+
+A check's `ledger:` is `[kind: :ceiling | :baseline | :exemption, path:
+path, owner: text, band: n]`, with `path` defaulting to
+`ops/ledger/<id>.tsv` (D5). Grounding: the fixed names in
+`packages/gatehouse/lib/gatehouse/complexity.ex:20`, `package_surface.ex:21-22`,
+`packages/gatehouse/lib/gatehouse/steps.ex:16-17`, `sobelow.ex:20` and `packages/gatehouse/lib/gatehouse/lessons.ex:15`; the same files listed
+again in `./.gatehouse.exs:71-112` (`kinds:`, `ratchets:`, `hints:`) and in
+`.gitattributes:3-7`; and `Gatehouse.Bookkeeping.Attributes`
+(`bookkeeping/attributes.ex`), a check that exists only to keep the last two
+in step.
+
+`Gatehouse.Bookkeeping` reads its kinds, ratchets and hints from the
+registry. `Gatehouse.Githooks.install/2` writes the ledger merge lines
+between `# BEGIN gatehouse generated` and `# END gatehouse generated` in
+`.gitattributes`; lines outside the block (changelog unions, `tasks`,
+`regenerate`) stay hand-written. The generated-files check of
+`tighten-ratchets-and-produce-derived-files` (`testing/FR-1039`) compares the
+block with a fresh render, so `Gatehouse.Bookkeeping.Attributes` and its
+`bookkeeping.attributes` step are deleted. The writers that `testing/FR-1037`
+runs at commit are the registry's checks with a `{:run, _}` fix and a
+ledger, in place of a hand list.
+
+Rejected: generating all of `.gitattributes`. Its non-ledger lines have no
+check behind them, so a generator would need a second table.
+
 ### Reuse record
 
 | Candidate | Adopted? | Why |
@@ -379,6 +504,12 @@ does not reach zero, and the rows only fall.
 | Boundary | Yes, via the adapter | It is already a compiler in every package |
 | Credo | Optional dependency | `run-fewer-quieter-gates-within-a-budget` brings it in; the kernel does not |
 | `Gatehouse.Review.Finding` | No; it maps to `Finding` through `from/2` | It is review output, not a gate finding, so it converts at the edge |
+| `Gatehouse.StepKey`, the diff planner | Yes, reading the one `inputs:` field | They already compute the key and the plan; only their input changes (D14) |
+| `Gatehouse.Gates.skips/1` | Yes, extended with `owner:` and `until:` | It is the only skip reader with a reason today (D15) |
+| `Gatehouse.Githooks.install/2`, `Gatehouse.MergeDrivers` | Yes, as the writer of the generated block | They already write the hooks and the driver config (D18) |
+| `Gatehouse.Bookkeeping.Attributes` | No, deleted | Nothing is left to keep in step once the lines are generated |
+| `Gatehouse.Table` `step_inputs:` rule | No, deleted | Registry build refuses an undeclared check (D14) |
+| `Gatehouse.Memory` | Yes, reading `memory_mb` | It already compares a step's peak with a budget; the budget moves into the declaration |
 | Semgrep, CodeQL | No | Semgrep's Elixir support is Pro-only, and CodeQL has no Elixir |
 | A SARIF library | No | Writing SARIF is a small map, and a schema fixture tests it |
 
@@ -393,6 +524,18 @@ does not reach zero, and the rows only fall.
 - FR-1286 is enforced by schema validation of each `config_key`.
 - FR-1287 is enforced by the wave parity tests.
 - FR-1289 is enforced by its own ceiling rows.
+- FR-1315 and FR-1316 are enforced by registry build, which runs before
+  any step of every gate and fails on a missing field, a name-keyed table
+  or an undeclared input, and by a `kernel_bypass` count of
+  `Gatehouse.Step` fields outside `inputs:`.
+- FR-1317 is enforced by the ledger loader's expiry and owner findings,
+  shared with FR-1282.
+- FR-1318 is enforced by `OptionParser` `strict:` with the invalid list
+  turned into exit 64, and by a registry test that every step's command
+  equals its derived form.
+- FR-1319 is enforced by computing the plan with the run's own scheduler.
+- FR-1320 is enforced by the generated-files check of `testing/FR-1039`
+  over the `.gitattributes` block and by an unowned-ledger finding.
 
 ### Taken without the owner
 

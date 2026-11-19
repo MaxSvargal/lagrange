@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-12
+status: draft
+level: platform
+depends_on: [let-a-product-run-its-own-development-through-the-loop, retire-the-pawl-adapter-from-the-plugin]
+blast_radius: coupled
+autonomy: attended
+stream: loop
+origin: agent

@@ -2,9 +2,10 @@ defmodule LagrangeHost.Health do
   @moduledoc """
   What `host.deploy` asks the serving release at the end of its window
   (`deployment/FR-223`): the sandbox records failed by a host cause, those starting past
-  the start's hold, and the firing operator alerts. `priv/bin/host-health.sh` asks the
-  serving slot's node and prints one JSON object; `sandboxes` is `null` when the release
-  runs no hosting extension.
+  the start's hold, the firing operator alerts, and the published hostnames
+  (`deployment/FR-311`). `priv/bin/host-health.sh` asks the serving slot's node and prints
+  one JSON object; `sandboxes` and `published` are `null` when the release runs no hosting
+  extension.
   """
   @moduledoc tier: :internal
 
@@ -34,6 +35,18 @@ defmodule LagrangeHost.Health do
             "mix host.status"
           )
         ]
+    end
+  end
+
+  @doc """
+  The published hostnames in the release's `output` (`deployment/FR-311`), `nil` when it
+  runs no hosting extension or gave no answer.
+  """
+  @spec published(String.t()) :: [String.t()] | nil
+  def published(output) do
+    case answer(output) do
+      {:ok, %{"published" => hostnames}} when is_list(hostnames) -> hostnames
+      _none -> nil
     end
   end
 

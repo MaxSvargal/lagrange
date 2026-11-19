@@ -1,8 +1,9 @@
 # Test tiers
 
 Read this when a test needs something this machine may lack (Docker, a
-browser, the agent CLI, the network, a Linux host, time), or when adding or
-moving a tier. The tier table is in [`testing.md`](testing.md).
+browser, the agent CLI, the network, a Linux host, time), when a test is slow,
+or when adding or moving a tier. The tier table is in
+[`testing.md`](testing.md).
 
 A tier is one registry entry with one switch or probe: the kit's
 `tiers.exs`, or `ops/tiers.exs` for this product's tiers and where each
@@ -65,3 +66,48 @@ A tier changes no key: a pass is keyed over the test's closure under
 * **Probe what runs, not what launches it.** When a dependency is pinned in
   two files, probe both.
 
+
+## Speed
+
+A test stays fast by how it is written (`testing/FR-1098` to
+`testing/FR-1103`). Four kit helpers cover the usual causes of a slow file:
+
+* **Wait with `LagrangeTestKit.Within.until/2`, not a sleep.** It calls the
+  function until it returns a truthy value other than `{:waiting, detail}`,
+  pausing 10, 20, 40 ... ms up to `timeout:` (default 1000 ms), then fails
+  naming `label:` and the last value. A state that emits an event is waited
+  for with `Events.assert_event/2`. (check: ceilings)
+* **Build an expensive fixture once with `LagrangeTestKit.Fixtures.once/2`.**
+  Called from `setup_all`, it puts the value in every test's context and
+  runs `teardown:` after the module's last test. The fixture is shared, so a
+  test that writes to it copies it first. Builders named in
+  `tests: [fixture_builders:]` and called from `setup` are counted by the
+  `setup_rebuilds` rule. (unenforced)
+* **Run async.** A module that uses a kit case and passes no `async:` runs
+  async; one that opts out says `async: false, reason: "..."`, and the
+  `hygiene_sync_no_reason` row of `test.ceiling` counts those with no
+  reason. (check: ceilings)
+* **Open one converged container per module with
+  `LagrangeTestKit.Converged`.** `open/2` in `setup_all` takes the heavy-run
+  turn, brings the container up and converges it once; each test calls
+  `check/3`, and the teardown runs `down` and releases the turn. (unenforced)
+
+Each suite's `time.ceiling`, beside its `test.ceiling`, holds the budgets:
+`wall:<tier> <seconds>` for a tier's total and `median:<path> <ms>` for each
+test file over two seconds. A row only falls: one that rises ends with
+`# change: <id>`, the change that raises it. `mix gatehouse.time` prints each
+row against its measured median, `--seed` adds the missing rows and
+`--write` lowers the rows whose median fell by a tenth. A file with no row
+has a two second budget. (check: ceilings)
+
+The `time_budget` gate step compares each file's median in the durations
+store with its budget plus a fifth. A file the diff selects and that is over
+it is rerun alone: still over, it is refused at a hand-back
+(`GATEHOUSE_HANDBACK=1`, which `mix gatehouse.handback` sets); under, it is
+reported as load. Files the diff does not select, and every file outside a
+hand-back, are only reported. `GATEHOUSE_TIME_BUDGET=report`, the first
+mode, says "would refuse" instead of refusing; `GATEHOUSE_TIME_BUDGET=enforce`
+refuses. A refusal is counted in the friction ledger under
+`time_budget.slower`, and its fix is to make the test faster with the four
+helpers above, or to raise its `time.ceiling` row with `# change: <id>`.
+(check: time_budget)

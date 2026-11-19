@@ -10,11 +10,16 @@ defmodule Gatehouse.HeavyRun.Seat.Sampler do
 
   @interval_ms 15_000
 
-  @doc "Starts a sampler linked to the caller, with a first reading now."
+  @doc """
+  Starts a sampler linked to the caller, with a first reading now. It is a
+  task, so it names the caller in `$callers` and reads the seams the caller
+  scoped (`Gatehouse.Config.override/1`).
+  """
   @spec start() :: pid()
   def start do
     interval = interval()
-    spawn_link(fn -> loop([sample()], interval) end)
+    {:ok, pid} = Task.start_link(fn -> loop([sample()], interval) end)
+    pid
   end
 
   @doc """

@@ -173,6 +173,12 @@ defmodule LagrangeTestKit do
       example: "test/examples/tmp_dir_test.exs"
     },
     %{
+      entry: {LagrangeTestKit.Fixtures, :once, 2},
+      practice: "lifecycle-in-the-test",
+      replaces: [:setup_rebuilds],
+      example: "test/examples/fixtures_once_test.exs"
+    },
+    %{
       entry: {LagrangeTestKit, :start, 1},
       practice: "declared-tiers",
       replaces: [:ad_hoc_excludes],

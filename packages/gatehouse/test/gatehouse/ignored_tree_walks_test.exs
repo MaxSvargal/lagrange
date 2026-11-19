@@ -6,7 +6,7 @@ defmodule Gatehouse.IgnoredTreeWalksTest do
   directory listings (the node's file server and `:prim_file.list_dir/1`)
   shows none inside either, with the findings of a checkout without them.
   """
-  # Sync: it traces the node's file server, which one tracer at a time can do.
+  # Sync: node_global -- its 2,000-directory fixtures and the walks it traces go through the node's one file server, which every async neighbour's file call waits on.
   use ExUnit.Case, async: false
 
   # protects: verification/FR-1307, a hot gate step's file-system work does not grow with an ignored tree
@@ -58,19 +58,21 @@ defmodule Gatehouse.IgnoredTreeWalksTest do
   end
 
   # The paths listed while `fun` runs, from the file server's requests and `:prim_file.list_dir/1`.
+  # A trace session of its own (OTP 27) holds its own flags and call pattern,
+  # so another tracer of the file server runs beside it; `assert_skips/2`
+  # looks only under this test's root.
   defp traced(fun) do
     server = Process.whereis(:file_server_2)
-    :erlang.trace(server, true, [:receive])
-    :erlang.trace(self(), true, [:call, :set_on_spawn])
-    :erlang.trace_pattern({:prim_file, :list_dir, 1}, true, [:local])
+    session = :trace.session_create(__MODULE__, self(), [])
+    :trace.process(session, server, true, [:receive])
+    :trace.process(session, self(), true, [:call, :set_on_spawn])
+    :trace.function(session, {:prim_file, :list_dir, 1}, true, [:local])
 
     result =
       try do
         fun.()
       after
-        :erlang.trace(self(), false, [:call, :set_on_spawn])
-        :erlang.trace(server, false, [:receive])
-        :erlang.trace_pattern({:prim_file, :list_dir, 1}, false, [:local])
+        :trace.session_destroy(session)
       end
 
     {result, collect([])}

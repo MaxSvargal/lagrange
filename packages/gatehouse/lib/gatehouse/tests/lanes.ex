@@ -12,6 +12,7 @@ defmodule Gatehouse.Tests.Lanes do
 
   alias Gatehouse.Tests.Affected
   alias Gatehouse.Tests.ItemMerge
+  alias Gatehouse.Tests.LaneTotals
   alias Gatehouse.Tests.Prediction
   alias Gatehouse.Tests.Risk
   alias Gatehouse.Tests.Settings
@@ -171,14 +172,16 @@ defmodule Gatehouse.Tests.Lanes do
   `mix gatehouse.affected`: the selected tests in the table's lanes; `--gate`
   adds the table's gate lanes to the same pool; with `--dry-run` it prints
   them and runs none. The lanes start likely failures first
-  (`Gatehouse.Tests.Risk.order/2`).
+  (`Gatehouse.Tests.Risk.order/2`). `--gate-name NAME` names the gate whose
+  test step this is, the `gate:` option of `run/3` (`testing/FR-1291`).
   """
   def affected(args, opts \\ []) do
+    {gate_name, args} = gate_name(args)
     root = Keyword.get(opts, :root, Gatehouse.Config.root())
     table = Keyword.get_lazy(opts, :table, fn -> table(root) end)
     gate = if "--gate" in args, do: call(table, :gate_lanes, [args -- ["--gate"]], []), else: []
     dry_run? = "--dry-run" in args
-    opts = Keyword.merge([root: root, table: table], opts)
+    opts = Keyword.merge([root: root, table: table, gate: gate_name], opts)
 
     case {Affected.select(root, args -- ["--gate"]), gate} do
       {:none, []} ->
@@ -195,6 +198,13 @@ defmodule Gatehouse.Tests.Lanes do
         Mix.Task.run("compile")
         plain = recorded(affected_lanes(table, root, selection), selection)
         run(Risk.order(plain, gate), selection, opts)
+    end
+  end
+
+  defp gate_name(args) do
+    case Enum.split_while(args, &(&1 != "--gate-name")) do
+      {before, ["--gate-name", name | rest]} -> {name, before ++ rest}
+      _ -> {nil, args}
     end
   end
 
@@ -244,12 +254,16 @@ defmodule Gatehouse.Tests.Lanes do
   per directory before the lanes and `--no-deps-check` lanes (`testing/FR-1229`), `compile_lanes: :built` to skip that compile because the directories were compiled on this tree already (`testing/FR-1329`), `rss_cap:` the
   bytes a lane's process tree may hold, else `Gatehouse.Tests.Watch.cap/0`,
   `alone_reruns:` how many times a failed test reruns alone, else `GATEHOUSE_ALONE_RERUNS` or 3.
+  `slots:` a slot pool of `slot_pool/1` to take every lane's slot from in place of the
+  node's registered one, so a caller with a pool of its own shares none (`testing/FR-1333`).
+  `gate:` the gate whose test step this is: in `"prepush"` each lane prints its
+  totals as it ends and the step ten serial rows (`testing/FR-1291`).
   `:ok`, or `{:warned, detail}` when a red lane's failed tests each passed
   every rerun alone (`testing/FR-1006`); a failure raises.
   """
   def run(lanes, selection, opts \\ []) do
     if Keyword.get(opts, :metered, true) do
-      meter = meter(Enum.any?(lanes, &containers?/1))
+      meter = meter(Enum.any?(lanes, &containers?/1), opts[:slots])
 
       try do
         lanes |> run_lanes(selection, opts) |> with_load(meter, opts)
@@ -274,8 +288,8 @@ defmodule Gatehouse.Tests.Lanes do
   # testing/FR-1246, design D6: a step with tier items adds the CPU the
   # container engine spent beside it, and the pool's most items at once
   # count from the step's start.
-  defp meter(containers?) do
-    slots = Process.whereis(:gatehouse_lane_slots)
+  defp meter(containers?, given) do
+    slots = given || Process.whereis(:gatehouse_lane_slots)
     status = if slots, do: pool_status(slots), else: %{}
     if slots, do: send(slots, :reset_peak)
 
@@ -304,7 +318,7 @@ defmodule Gatehouse.Tests.Lanes do
 
     cpu = cpu + (containers || 0)
 
-    slots = Process.whereis(:gatehouse_lane_slots)
+    slots = opts[:slots] || Process.whereis(:gatehouse_lane_slots)
     status = if slots, do: pool_status(slots), else: %{}
     wall = System.monotonic_time(:millisecond) - meter.wall
 
@@ -495,7 +509,7 @@ defmodule Gatehouse.Tests.Lanes do
     rss_cap = Keyword.get_lazy(opts, :rss_cap, &Watch.cap/0)
     Mix.shell().info("Running #{Enum.map_join(lanes, ", ", &elem(&1, 0))} side by side")
 
-    slots = lane_slots(table)
+    slots = lane_slots(table, opts[:slots])
     untracked = Watch.untracked(root)
 
     for {_name, app_dir, _args, _env} <- lanes,
@@ -583,9 +597,10 @@ defmodule Gatehouse.Tests.Lanes do
               give_partition(partitions, app_dir, partition)
               send(slots, {:give, self()})
               send(peaks, {:peak, name, peak, watched})
+              ms = System.monotonic_time(:millisecond) - began
+              LaneTotals.print(opts[:gate], name, app_dir, lane_args, log, ms, root)
 
               if status == 0 do
-                ms = System.monotonic_time(:millisecond) - began
                 record_lane(root, lane_key, ms)
                 send(peaks, {:lane_ms, name, ms})
                 send(peaks, {:lane_start, %{name: name, dir: app_dir, wall_ms: ms, log: log}})
@@ -654,7 +669,8 @@ defmodule Gatehouse.Tests.Lanes do
           selection.tests,
           root,
           Store.default(root),
-          max_cases(table)
+          max_cases(table),
+          opts[:gate]
         )
 
     held_back = for {name, _log, _task} <- runs, statuses[name] == :not_started, do: name
@@ -1208,12 +1224,12 @@ defmodule Gatehouse.Tests.Lanes do
     end)
   end
 
-  # Runs `fun` under a slot of `kind` from the node's lane pool. Past `wait`
+  # Runs `fun` under a slot of `kind` from `pool`, else the node's lane pool. Past `wait`
   # milliseconds without a slot it withdraws from the pool and raises, so a
   # slot that is never freed fails the caller instead of holding it.
   @doc false
-  def with_slot(table, fun, kind \\ "lane", wait \\ :infinity) do
-    slots = lane_slots(table)
+  def with_slot(table, fun, kind \\ "lane", wait \\ :infinity, pool \\ nil) do
+    slots = lane_slots(table, pool)
     send(slots, {:take, self(), Gatehouse.Budget.cost(kind)})
 
     receive do
@@ -1259,7 +1275,9 @@ defmodule Gatehouse.Tests.Lanes do
     |> Enum.map(fn {:ok, result} -> result end)
   end
 
-  defp lane_slots(table) do
+  defp lane_slots(_table, pool) when is_pid(pool), do: pool
+
+  defp lane_slots(table, nil) do
     case Process.whereis(:gatehouse_lane_slots) do
       nil ->
         plan = budget(table)

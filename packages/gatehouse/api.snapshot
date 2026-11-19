@@ -41,6 +41,8 @@ fun Gatehouse.Bookkeeping.Attributes.uncovered/2
 fun Gatehouse.Bookkeeping.CLI.main/1
 fun Gatehouse.Bookkeeping.CLI.run/1
 fun Gatehouse.Catches.cheap/3
+fun Gatehouse.Catches.medians/1
+fun Gatehouse.Catches.medians/2
 fun Gatehouse.Catches.path/1
 fun Gatehouse.Catches.record/3
 fun Gatehouse.Catches.record/4
@@ -65,6 +67,7 @@ fun Gatehouse.Config.root/0
 fun Gatehouse.Config.section/1
 fun Gatehouse.Config.section/2
 fun Gatehouse.Config.validate/1
+fun Gatehouse.Config.with_scoped/3
 fun Gatehouse.DocLinks.findings/2
 fun Gatehouse.DocLinks.globs/1
 fun Gatehouse.DocLinks.globs/2
@@ -232,6 +235,7 @@ fun Gatehouse.SourceCache.fetch/5
 fun Gatehouse.SourceCache.memoized/1
 fun Gatehouse.SourceCache.memoized/2
 fun Gatehouse.SourceCache.once/2
+fun Gatehouse.SourceCache.read/1
 fun Gatehouse.SourceCache.save/0
 fun Gatehouse.SourceCache.store/0
 fun Gatehouse.SourceRules.AshWay.raw?/1
@@ -376,7 +380,10 @@ fun Gatehouse.Tests.Risk.pooled/0
 fun Gatehouse.Tests.Risk.ranks/4
 fun Gatehouse.Tests.RuleTests.census/1
 fun Gatehouse.Tests.Speed.after_suite/3
+fun Gatehouse.Tests.Speed.after_suite/4
 fun Gatehouse.Tests.Speed.budget/1
+fun Gatehouse.Tests.Speed.budget/2
+fun Gatehouse.Tests.Speed.file_budget/2
 fun Gatehouse.Tests.Speed.report/1
 fun Gatehouse.Tests.Speed.slow_baseline/1
 fun Gatehouse.Tests.Speed.speed/2

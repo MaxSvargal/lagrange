@@ -1,7 +1,6 @@
 defmodule Gatehouse.GatesSinceTest do
   @moduledoc "`verification/FR-1180`: a whole gate run since a ref is scoped by the paths changed since it."
-  # Sync: it sets the gate root and the heavy-run port.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Gatehouse.{Config, Gates, GitFixture}
 
@@ -28,17 +27,13 @@ defmodule Gatehouse.GatesSinceTest do
   end
 
   setup %{tmp_dir: dir} do
-    {:ok, socket} = :gen_tcp.listen(0, ip: {127, 0, 0, 1})
-    {:ok, port} = :inet.port(socket)
-    :gen_tcp.close(socket)
-
-    Config.put_override(:heavy_port, port)
-    Config.put_override(:disk_floor_env, :unset)
-    Config.put_override(:root, dir)
-    Config.put_override(:docker_free_bytes, {:ok, 100 * @gib})
+    Config.put_scoped(:heavy_port, Gatehouse.Ports.heavy_port())
+    Config.put_scoped(:disk_floor_env, :unset)
+    Config.put_scoped(:root, dir)
+    Config.put_scoped(:docker_free_bytes, {:ok, 100 * @gib})
     # guards: the prepush read the host's own free space and refused below its floor
     # (exit 75) on a loop host short of space; the fixture names its own free space
-    Config.put_override(:disk_free_bytes, 100 * @gib)
+    Config.put_scoped(:disk_free_bytes, 100 * @gib)
 
     GitFixture.repo!(dir, %{
       "lib/a.ex" => "a\n",
@@ -47,11 +42,6 @@ defmodule Gatehouse.GatesSinceTest do
     })
 
     base = dir |> GitFixture.git!(~w(rev-parse HEAD)) |> String.trim()
-
-    on_exit(fn ->
-      for key <- [:root, :docker_free_bytes, :disk_free_bytes, :heavy_port, :disk_floor_env],
-          do: Config.delete_override(key)
-    end)
 
     {:ok, dir: dir, base: base}
   end

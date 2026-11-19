@@ -1,6 +1,5 @@
 defmodule Gatehouse.HeavyCancelTest do
-  # Sync: each test holds loopback ports it found by closing probes.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   # protects: deployment/FR-393/S6, testing/FR-1324, a heavy run is ended by `cancel` with exit 130 and a note, a running one with its whole process tree and its seat, and an ended or lost run is refused and left as it is
   # protects: testing/FR-1354, `cancel` stops a running heavy run and every process it started, names the cancelling process and the note, and refuses an ended, lost or unknown run with exit 2
@@ -222,17 +221,20 @@ defmodule Gatehouse.HeavyCancelTest do
       context = queue(dir)
 
       command =
-        "echo $$ > pid-R; exec 3<>/dev/tcp/127.0.0.1/#{context.signal}; echo R >&3; sleep 1; exit 7"
+        "echo $$ > pid-R; exec 3<>/dev/tcp/127.0.0.1/#{context.signal}; echo R >&3; " <>
+          "until [ -f go-R ]; do sleep 0.05; done; exit 7"
 
       {out, 0} = heavy(context, ["enqueue", "--", "/bin/bash", "-c", command])
       id = out |> String.split("\n", trim: true) |> List.last() |> String.trim()
       _socket = assert_started("R")
 
-      # The cancel finds the run running and signals it only after it has ended.
+      # The cancel finds the run running and signals it only after it has
+      # ended: the run waits for go-R, which the pause writes.
       script = """
       Application.ensure_all_started(:mix)
       Gatehouse.Config.put_override(:root, #{inspect(context.dir)})
       pause = fn ->
+        File.write!(#{inspect(Path.join(context.dir, "go-R"))}, "")
         receive do
         after
           2_500 -> :ok

@@ -48,9 +48,9 @@ In a push gate, a lane of the suites step SHALL start once `compile` and every b
 `packages compile alone` SHALL record each package it compiled alone as passed in the pass store under the project hash of `testing/FR-1125`, and SHALL skip, printing it as passed on that hash, a package whose hash has a recorded pass. The starter product's install, boot and run SHALL be keyed on the hashes of every kernel package and the starter's template together, and SHALL run when any of them has no pass. A failure or an interrupted run SHALL record no pass, and `mix prepush --all` SHALL compile every package and run the starter.
 
 #### Scenario: one changed package compiles alone {#testing/FR-1289/S1}
-- **GIVEN** a pass store holding a pass for every package and the starter, and a lane that edits one file in `packages/lagrange_loop/lib`
+- **GIVEN** a pass store holding a pass for every package and the starter, and a lane that edits one file in `packages/lagrange_resource/lib`
 - **WHEN** `packages compile alone` runs
-- **THEN** `lagrange_loop` and each package that compiles against it run, every other package is printed passed on its hash, and the starter runs
+- **THEN** `lagrange_resource` and each package of the step that compiles against it run, every other package is printed passed on its hash, and the starter runs
 
 #### Scenario: a test-only change skips every package {#testing/FR-1289/S2}
 - **GIVEN** the pass store of S1 and a lane that edits only files under `packages/lagrange_loop/test`

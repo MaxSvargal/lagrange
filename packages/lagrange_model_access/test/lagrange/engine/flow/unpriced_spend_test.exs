@@ -4,14 +4,11 @@ defmodule Lagrange.Engine.Flow.UnpricedSpendTest do
   adapter model reaches the run's budget, so a step that calls it twice
   stops on the budget after the first call.
 
-  Each call goes the way the model role takes it: `Budget.open_call/2`
-  reserves, the `:api` loop runs with that reservation as
-  `max_budget_usd`, and `Budget.settle/4` settles the result's
-  `total_cost_usd`, as `RecordInvocation` does.
+  Each call goes through `Lagrange.Engine.Roles.Model.complete/4`, so the
+  reservation and its settlement are the model role's own.
   """
   # Sync: node_global -- the run's budget gate and the metering queue are shared.
   use Lagrange.Engine.Test.DataCase, async: false
-  use Lagrange.ModelAccess.TestSupport.DelegatedCliCase
 
   # protects: model-access/FR-070 -- a run's budget sees what an unpriced model's call cost
 
@@ -20,13 +17,11 @@ defmodule Lagrange.Engine.Flow.UnpricedSpendTest do
   import Lagrange.TestKit.Context, only: [scope_for: 1]
 
   alias Lagrange.Engine
-  alias Lagrange.Engine.Budget
-  alias Lagrange.Engine.Profiles.Resolved
+  alias Lagrange.Engine.Profiles
   alias Lagrange.Engine.Roles.Context
-  alias Lagrange.Engine.Roles.Model.Harness.Wire
+  alias Lagrange.Engine.Roles.Model
   alias Lagrange.Engine.Test.Generators
   alias Lagrange.ModelAccess.Api
-  alias Lagrange.ModelAccess.Cli.Invoke
 
   @adapter %{
     "OPENAI_COMPATIBLE_BASE_URL" => "http://ru.example.test/v1",
@@ -39,7 +34,8 @@ defmodule Lagrange.Engine.Flow.UnpricedSpendTest do
   # one turn's reservation, so the first call fits and the second does not.
   @budget Decimal.new(5)
 
-  setup %{storage_path: root} do
+  setup do
+    :ok = Lagrange.Engine.Test.bind(Lagrange.Engine.Harness, Lagrange.ModelAccess.EngineHarness)
     LagrangeTestKit.Env.with_env(@adapter)
 
     with_config(:lagrange_model_access, [
@@ -60,9 +56,6 @@ defmodule Lagrange.Engine.Flow.UnpricedSpendTest do
         "usage" => %{"prompt_tokens" => 1_000_000, "completion_tokens" => 1_000_000}
       })
     end)
-
-    workspace = Path.join(root, "workspace")
-    File.mkdir_p!(workspace)
 
     tenant = Generators.Tenancy.active_tenant()
     scope = scope_for(tenant.id)
@@ -88,49 +81,37 @@ defmodule Lagrange.Engine.Flow.UnpricedSpendTest do
         scope: scope
       )
 
-    {:ok,
-     scope: scope,
-     run: run,
-     stage: stage,
-     paths: %{storage_path: root, cwd: workspace},
-     attribution: %{tenant_ref: tenant.id, run_ref: run.id, stage_ref: stage.id}}
+    {:ok, scope: scope, run: run, stage: stage}
   end
 
-  # One model call, as the model role makes it: reserve, launch under the
-  # reservation, settle what the result says it cost.
   defp call(ctx) do
     run = Engine.get_run!(ctx.run.id, scope: ctx.scope)
-    context = %Context{run: run, stage: ctx.stage, scope: ctx.scope, role_module: nil}
-    resolved = %Resolved{subject: "shout", tier: :balanced, max_turns: 4}
+    stage = Engine.get_stage!(ctx.stage.id, scope: ctx.scope)
 
-    with {:ok, reserved} <- Budget.open_call(context, resolved) do
-      {:ok, %{events: events}} =
-        Invoke.invoke_metered(
-          Api,
-          "Summarise the counterparty.",
-          ctx.paths,
-          [
-            backend: :api,
-            provider: :openai_compatible,
-            model: "openai-compatible",
-            system: ["You summarise."],
-            max_budget_usd: Decimal.to_float(reserved)
-          ],
-          ctx.attribution
-        )
+    binding = %{
+      model: "openai-compatible",
+      provider: :openai_compatible,
+      backend: :api,
+      version: nil
+    }
 
-      actual = Decimal.from_float(Wire.raw_result(events)["total_cost_usd"] * 1.0)
-      {:ok, _run} = Budget.settle(run, ctx.stage, reserved, actual)
-      :called
-    end
+    context = %Context{
+      run: run,
+      stage: stage,
+      scope: ctx.scope,
+      role_module: nil,
+      profiles: %Profiles.Context{tiers: %{fast: binding, balanced: binding, reasoning: binding}}
+    }
+
+    Model.complete(context, :execute, "Summarise the counterparty.")
   end
 
   @tag scenario: "model-access/FR-070/S3"
   test "a run whose budget is below one estimated call stops after the first call", ctx do
-    assert :called = call(ctx)
+    assert {:ok, "done"} = call(ctx)
     assert_received :adapter_called
 
-    assert :parked = call(ctx)
+    assert {:stopped, :awaiting_input} = call(ctx)
     refute_received :adapter_called
 
     run = Engine.get_run!(ctx.run.id, scope: ctx.scope)

@@ -4,8 +4,13 @@ defmodule Gatehouse.Tests.Affected do
   --full`.
 
   With `--since REF`: every test file whose closure holds a file changed
-  between `REF` and the working tree. Without: every test file whose key has
-  no recorded pass or whole-file skip.
+  between `REF` and the working tree. With `--since-base`: the same from the
+  fork, the commit where HEAD left the resolved base (`testing/FR-1374`),
+  after the line `base: BASE (fork SHA)`; when there is no fork, the line
+  `base: BASE, no fork: REASON` and every test file, each with the cause
+  `no fork` (`testing/FR-1375`). The two flags together are a usage error.
+  Without either: every test file whose key has no recorded pass or
+  whole-file skip.
   """
   @moduledoc tier: :public
 
@@ -16,6 +21,7 @@ defmodule Gatehouse.Tests.Affected do
 
   @switches [
     since: :string,
+    since_base: :boolean,
     explain: :boolean,
     dry_run: :boolean,
     prune: :boolean,
@@ -32,6 +38,10 @@ defmodule Gatehouse.Tests.Affected do
   """
   def select(root, args, opts \\ []) do
     {flags, _rest} = OptionParser.parse!(args, strict: @switches)
+
+    if flags[:since] && flags[:since_base],
+      do: Mix.raise("--since and --since-base each name the diff; pass one")
+
     store = opts[:store] || Store.default(root)
 
     if flags[:prune] do
@@ -251,8 +261,11 @@ defmodule Gatehouse.Tests.Affected do
   end
 
   defp choose(graph, store, opts) do
-    case opts[:since] do
-      nil ->
+    case {opts[:since], opts[:since_base]} do
+      {nil, true} ->
+        since_base(graph)
+
+      {nil, _} ->
         skipped =
           for {test, key} <- TestClosure.keys_in(graph, graph.tests),
               Store.skipped?(store, key),
@@ -263,8 +276,25 @@ defmodule Gatehouse.Tests.Affected do
         |> TestClosure.unpassed_in(store, Enum.reject(graph.tests, &MapSet.member?(skipped, &1)))
         |> Enum.map(&{&1, "no recorded pass"})
 
-      ref ->
+      {ref, _} ->
         since(graph, ref)
+    end
+  end
+
+  # `testing/FR-1374`: the diff from where HEAD left the resolved base, so
+  # commits the base gained after the fork select nothing. No fork selects
+  # every test (`testing/FR-1375`).
+  defp since_base(graph) do
+    base = Gatehouse.Base.ref(graph.root)
+
+    case Gatehouse.Base.fork(graph.root, base) do
+      {:ok, fork} ->
+        Mix.shell().info("base: #{base} (fork #{fork})")
+        since(graph, fork)
+
+      {:error, reason} ->
+        Mix.shell().info("base: #{base}, no fork: #{reason}")
+        Enum.map(graph.tests, &{&1, "no fork"})
     end
   end
 

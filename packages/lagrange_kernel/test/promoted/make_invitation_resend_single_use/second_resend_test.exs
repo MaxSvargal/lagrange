@@ -15,8 +15,7 @@ defmodule Lagrange.Promoted.MakeInvitationResendSingleUse.SecondResendTest do
   tasks of S2, so S2 pins the outcome; the row lock that decides a true
   overlap is the one `ArbitrateSingleUse` already relies on.
   """
-  # Sync: app_env -- flips the node-global operator password flag.
-  use Lagrange.Platform.DataCase, async: false
+  use Lagrange.Platform.DataCase, async: true
   use Oban.Testing, repo: Lagrange.Platform.TestRepo
 
   alias Lagrange.Accounts

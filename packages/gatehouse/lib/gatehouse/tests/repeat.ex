@@ -6,8 +6,9 @@ defmodule Gatehouse.Tests.Repeat do
   fails the step.
 
   Options shared by both: `:ports` (endpoint port variables each run gets
-  free values for) and `:env` (added to each run and to the reruns that
-  settle a differing test).
+  free values for), `:env` (added to each run and to the reruns that
+  settle a differing test) and `:slots` (a pool of `Lanes.slot_pool/1` every
+  compile and seed takes its slot from, in place of the node's registered one).
   """
   @moduledoc tier: :public
 
@@ -28,6 +29,7 @@ defmodule Gatehouse.Tests.Repeat do
   def packages(root, dirs, runs, opts \\ []) do
     table = Keyword.get_lazy(opts, :table, fn -> Lanes.table(root) end)
     deadline = Keyword.get(opts, :deadline, @deadline)
+    pool = opts[:slots]
 
     changed =
       case changed_paths(root, opts) do
@@ -49,7 +51,7 @@ defmodule Gatehouse.Tests.Repeat do
                 ports: Keyword.get(opts, :ports, []),
                 env: Keyword.get(opts, :env, []),
                 max_cases: Lanes.max_cases(table),
-                slot: &Lanes.with_slot(table, &2, &1, deadline),
+                slot: &Lanes.with_slot(table, &2, &1, deadline, pool),
                 deadline: deadline,
                 mix: Keyword.get(opts, :mix, "mix")
               )
@@ -189,12 +191,13 @@ defmodule Gatehouse.Tests.Repeat do
     env = Keyword.get(opts, :env, []) ++ prepare.(app, dir, files)
     table = Keyword.get_lazy(opts, :table, fn -> Lanes.table(root) end)
     deadline = Keyword.get(opts, :deadline, @deadline)
+    pool = opts[:slots]
 
     try do
       SuiteChecks.compile!(
         dir,
         [{"MIX_ENV", "test"} | env],
-        &Lanes.with_slot(table, &2, &1, deadline)
+        &Lanes.with_slot(table, &2, &1, deadline, pool)
       )
     rescue
       error in Mix.Error -> Mix.raise("product_repeat: #{app}: #{error.message}")
@@ -213,7 +216,7 @@ defmodule Gatehouse.Tests.Repeat do
                 settle_env: Keyword.get(opts, :env, []),
                 ports: Keyword.get(opts, :ports, []),
                 max_cases: Lanes.max_cases(table),
-                slot: &Lanes.with_slot(table, &2, &1, deadline),
+                slot: &Lanes.with_slot(table, &2, &1, deadline, pool),
                 deadline: deadline,
                 first_partition: lane * runs + 1
               ),

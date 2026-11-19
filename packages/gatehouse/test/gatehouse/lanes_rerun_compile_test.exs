@@ -1,8 +1,7 @@
 defmodule Gatehouse.Tests.LanesRerunCompileTest do
   @moduledoc "`testing/FR-1329`: lanes held back by a red run compile no directory a second time."
   # protects: the held-back rerun of a run compiles nothing its first pass compiled
-  # Sync: node_global -- it replaces the node's lane slot pool and swaps Mix.shell.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Gatehouse.Tests.Lanes
 
@@ -26,20 +25,14 @@ defmodule Gatehouse.Tests.LanesRerunCompileTest do
 
     path = bin <> ":" <> System.get_env("PATH")
 
-    # One lane at a time, so the lanes after the first are still queued when it fails.
-    if old = Process.whereis(:gatehouse_lane_slots) do
-      ref = Process.monitor(old)
-      Process.exit(old, :kill)
-      assert_receive {:DOWN, ^ref, :process, _, _}
-    end
+    # One lane at a time, so the lanes after the first are still queued when it
+    # fails: a pool of the test's own, passed as `slots:`, never the node's.
+    pool = Lanes.slot_pool(units: 1, free: fn -> nil end)
+    on_exit(fn -> Process.exit(pool, :kill) end)
+    # Each lane's machine slot comes from a heavy port block of the test's own.
+    Gatehouse.Config.put_scoped(:heavy_port, Gatehouse.Ports.heavy_port())
 
-    Process.register(Lanes.slot_pool(units: 1, free: fn -> nil end), :gatehouse_lane_slots)
-
-    on_exit(fn ->
-      if pool = Process.whereis(:gatehouse_lane_slots), do: Process.exit(pool, :kill)
-    end)
-
-    %{root: root, path: path}
+    %{root: root, path: path, pool: pool}
   end
 
   # An app whose one test file runs `body`; `a` fails its first run and passes alone.
@@ -102,12 +95,13 @@ defmodule Gatehouse.Tests.LanesRerunCompileTest do
   end
 
   @tag scenario: "testing/FR-1329/S1"
-  test "the rerun compiles no directory again", %{root: root, path: path} do
+  test "the rerun compiles no directory again", %{root: root, path: path, pool: pool} do
     failing_once(root, "a")
     passing(root, "b")
     passing(root, "c")
 
-    assert {:warned, _} = Lanes.run(lanes(path), nil, root: root, compile: false, alone_reruns: 3)
+    assert {:warned, _} =
+             Lanes.run(lanes(path), nil, root: root, compile: false, alone_reruns: 3, slots: pool)
 
     # b and c were held back by the red a and ran in the rerun.
     assert Enum.any?(shell_lines(), &(&1 =~ "starting b, c"))
@@ -115,7 +109,7 @@ defmodule Gatehouse.Tests.LanesRerunCompileTest do
   end
 
   @tag scenario: "testing/FR-1329/S2"
-  test "a first-pass compile failure is final", %{root: root, path: path} do
+  test "a first-pass compile failure is final", %{root: root, path: path, pool: pool} do
     passing(root, "a")
     passing(root, "b")
     passing(root, "c")
@@ -128,7 +122,7 @@ defmodule Gatehouse.Tests.LanesRerunCompileTest do
 
     error =
       assert_raise Mix.Error, fn ->
-        Lanes.run(lanes(path), nil, root: root, compile: false, alone_reruns: 3)
+        Lanes.run(lanes(path), nil, root: root, compile: false, alone_reruns: 3, slots: pool)
       end
 
     assert error.message =~ "no lane started"

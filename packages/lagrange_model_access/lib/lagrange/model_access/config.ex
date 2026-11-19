@@ -33,12 +33,28 @@ defmodule Lagrange.ModelAccess.Config do
   @doc false
   @spec unpriced_usd_per_mtok() :: %{input: Decimal.t(), output: Decimal.t()} | nil
   def unpriced_usd_per_mtok do
-    with value when is_binary(value) <- Lagrange.Env.get("OPENAI_COMPATIBLE_USD_PER_MTOK"),
-         [input, output] <- value |> String.split(",") |> Enum.map(&price/1),
-         true <- Enum.all?([input, output], &match?(%Decimal{}, &1)) do
-      %{input: input, output: output}
-    else
+    case unpriced_price() do
+      {:ok, rates} -> rates
       _unset_or_malformed -> nil
+    end
+  end
+
+  @doc false
+  @spec unpriced_price() ::
+          :unset | {:ok, %{input: Decimal.t(), output: Decimal.t()}} | {:malformed, String.t()}
+  def unpriced_price do
+    case Lagrange.Env.get("OPENAI_COMPATIBLE_USD_PER_MTOK") do
+      value when value in [nil, ""] -> :unset
+      value -> parse_price(value)
+    end
+  end
+
+  defp parse_price(value) do
+    with [input, output] <- value |> String.split(",") |> Enum.map(&price/1),
+         true <- Enum.all?([input, output], &match?(%Decimal{}, &1)) do
+      {:ok, %{input: input, output: output}}
+    else
+      _malformed -> {:malformed, value}
     end
   end
 

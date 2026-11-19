@@ -156,6 +156,8 @@ MEASURED 2026-11-16 on loop host dev1 over the 40 newest coder transcripts, dedu
 
 MEASURED 2026-11-15 by the orchestrator, prepush of `aaee19ef` on loop host dev1: 2601 s of wall against a bound of 1157 s, 3.5 cores busy on average, 1744 s of idle cores beside waiting lanes. This is the base task 7.1 compares three prepushes of the change against. Records: the change's design, Measurements.
 
+MEASURED 2026-11-17 on loop host dev1, `LAGRANGE_TOPOLOGY_CONTAINER=1 mix test.tiers` in the `--nightly` `lagrange-prepush` units (task 5.2): on the base (`bb645fdc`) about 3,970 s of wall, 0.8 cores CPU over wall without the containers, 4 items at once (one per directory); on the head with the scenario items (`7ae68a9f`) about 5,950 s of wall including alone reruns of two red items, 1.2 cores with containers counted (5,590 s of container CPU), most items at once 3 of 10, held by the Docker turns, 4,047 s of idle cores beside waiting lanes. Records: the change's design, Measurements.
+
 ## From shards that consolidate one build (`build-one-checkout-safely-from-parallel-commands`, SCR-001)
 
 MEASURED 2026-11-15 (orchestrator's report, dev1 prepush `a0e60572`, first attempt): at 19:38 to 19:39 shards `ops-r4-10of15` and `ops-r5-1of5` of the `affected` step failed together; one with "Error loading module 'Elixir.Enumerable'" and `Req.Finch` failing to start, the other with `File.Error` "could not write to file .../ops/_build/test/lib/lagrange_ops/consolidated/Elixir.Reactor.Argument.Build.beam: no such file or directory". Its log `~/loops/logs/prepush-a0e60572.log` now holds the green rerun of 19:44. MEASURED 2026-11-15 by reading `~/loops/logs/prepush-51fae451.log` on dev1 (2026-11-14): 6 `File.Error` lines under the same `ops/_build/test/lib/lagrange_ops/consolidated/`, raised from `Mix.Compilers.Protocol.consolidate_each/4`, failing shard `ops-rlast-24of68`. Records: the change's proposal, Why, and SCR-001, Evidence.
@@ -230,6 +232,18 @@ MEASURED 2026-11-17 on the developer Mac, one-minute load 25 to 36: `mix openspe
 MEASURED 2026-11-17 on the developer Mac (owner's report), load average 40 to 65 on 14 CPUs: prepush steps `registries`, `pubsub_check` and `package_repeat` failed after an 1800 s seat wait, and `sobelow` took 383 s against 19 s on a calm run. Record: the change's proposal, Why.
 
 MEASURED 2026-11-17 on the developer Mac (load average 75 to 79 on 14 CPUs), lane `forward-design` (task 3.1): `mix gatehouse.openspec.related "warm slot pool"` warm over 302 open changes and the living specs took 39.5 s wall, 4.4 s user + 4.3 s sys; `mix gatehouse.step citations --all` on the same tree, same load, took 53.7 s wall, 3.3 s user + 3.1 s sys, so the command's own CPU net of the Mix boot is about 2 s (budget 3 s). Record: `answer-forward-questions-before-approval` design.md, Load and time budget.
+
+## From the step inputs (`key-each-gate-step-on-its-own-inputs`, `gates/FR-034`)
+
+MEASURED 2026-11-18 on the loop host (16 CPUs, 5-minute load 16 to 30), tree `56e74905a` (task 1.2). Method: two `git archive` checkouts of the tree in `/tmp`, A and B; `Gatehouse.Registries.check/1` under `Gatehouse.Capped.run(..., sample: true)` (peak by `heap`, the step's own measure) in a fresh `elixir -pa _build/test/lib/*/ebin` VM per run, with the `:cache_dir` override. "cold" is an empty cache dir; "warm" is A on the cache an earlier A run saved; "clone" is B on a copy of that warm cache, as a worktree cloning another's `_build`. "before" compiles `Gatehouse.Registries.Source` without `portable: true`, the scan keyed per root as it was before task 4.2; "after" is the tree as it is. Peak MB, with seconds:
+
+| Case | before | after |
+|---|---|---|
+| cold | 27.3 (27.4 s), 27.3 (22.9 s), 36.0 (32.4 s) | 26.7 (23.8 s), 33.7 (23.9 s), 26.7 (19.9 s) |
+| warm, own root | 21.4 (12.0 s), 21.4 (13.8 s), 21.4 (9.5 s) | 18.2 (9.7 s), 21.4 (10.2 s), 21.4 (12.0 s) |
+| clone of a warm `_build` | 31.3 (22.7 s), 27.3 (21.0 s), 27.3 (18.8 s) | 21.4 (13.5 s), 21.4 (14.6 s), 21.4 (15.8 s) |
+
+Reading: before the portable scan, a clone of a warm `_build` peaked and timed like the cold run, so a cloned cache served registries nothing, which confirms the cause `gates/FR-034` names; after it, the clone runs as warm. Cold peaks here are 27 to 36 MB, not the ~160 MB the gate reported against the 22 MB baseline, so the cold parse is one cause of that gate peak and this run does not account for the rest. Each run reported the same one finding, `LagrangeWebKit.MixProject` was not compiled, because it ran outside the Mix project.
 MEASURED 2026-11-06: `record.sh` 33 s. Record: `2026.md`.
 ## From the breaker holds on dev1 (`probe-a-held-stream-and-skip-host-faults`)
 
@@ -237,3 +251,7 @@ MEASURED 2026-11-16 on loop host dev1 (orchestrator's report): the stream breake
 ## From prepush runs cancelled when main moved (`keep-a-run-whose-base-moved`)
 
 MEASURED 2026-11-16 on dev1 (orchestrator's report, prepush verdict rows): of the last 40 prepush runs, 19 ended with exit 130 because they were cancelled as stale after another lane landed, often after 20 to 30 minutes of a run of about 50 CPU-minutes; 17 ended green and 4 red. MEASURED 2026-11-16 on dev1 (orchestrator's report, loop transcripts of 24 hours): 256 coder turns, none halted on a token wall, mean 21 minutes, p90 62 minutes. MEASURED 2026-11-16 in this repository at `origin/main` `5169f4fe` by reading `lagrange-prepush` and `Gatehouse.Tests.Store`: each seat proves in its own clone and the pass store lives under the clone's git common directory. Records: the change's proposal, Evidence.
+
+## From the idle reference of the cheap tier (`run-a-gates-cheap-tier-first`)
+
+MEASURED 2026-11-19 on the owner's Mac (14 cores), three `mix gatehouse.run precommit --all --json` runs of `land/1118e` at `84b099004` started at 1-minute loads 10.4, 12.3 and 9.1: 16 steps had a median at or under 15 s (`compile`, `format`, `deps.unlock`, `readonly`, `shebang_mode`, `complexity`, `doc_links`, `tree_guards` 14.7, `alias_check`, `check_comments`, `migrations.check`, `signal_listeners`, `replay_keys`, `image_packages`, `ash_codegen` 11.5, `loop.rehearsal` 15.0); `text` 47.0, `source_rules` 103.2 and `boundary.packages` 150.9 did not; `registries` peaked at 159 MB in run 1 and 21 MB in runs 2 and 3 on the same tree. Record: the change's design, Measurements.

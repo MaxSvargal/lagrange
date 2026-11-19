@@ -1,6 +1,5 @@
 defmodule Gatehouse.HeavySeatTest do
-  # Sync: each test holds loopback ports it found by closing probes.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   # protects: testing/FR-1346, a seat reports its load, its queue and its measured durations;
   # testing/FR-1348, a seat admits heavy work only under its load ceiling
@@ -135,6 +134,34 @@ defmodule Gatehouse.HeavySeatTest do
       File.write!(Path.join(dir, ".gatehouse.exs"), "[]\n")
       assert seat(context)["ceiling"] == 16.0
     end
+
+    test "a VM with fewer schedulers still counts the machine's CPUs" do
+      machine = :erlang.system_info(:logical_processors_online)
+      ebin = Path.dirname(:code.which(Gatehouse.HeavyRun.Seat))
+
+      {out, 0} =
+        System.cmd(
+          "elixir",
+          ["-pa", ebin, "-e", "IO.puts(Gatehouse.HeavyRun.Seat.cpus())"],
+          env: [{"ERL_AFLAGS", "+S 1:1"}, {"GATEHOUSE_SEAT_CPUS", nil}]
+        )
+
+      assert String.to_integer(String.trim(out)) == min(machine, Gatehouse.HeavyRun.Seat.cpus())
+
+      source = Path.expand("../../priv/mix/gate_slot.exs", __DIR__)
+
+      {out, 0} =
+        System.cmd(
+          "elixir",
+          [
+            "-e",
+            "Code.require_file(#{inspect(source)}); IO.puts(Gatehouse.GateSlot.machine_cpus())"
+          ],
+          env: [{"ERL_AFLAGS", "+S 1:1"}]
+        )
+
+      assert String.to_integer(String.trim(out)) == machine
+    end
   end
 
   describe "the load reader" do
@@ -155,13 +182,9 @@ defmodule Gatehouse.HeavySeatTest do
           env: [{"GATEHOUSE_LOADAVG", file}]
         )
 
-      Gatehouse.Config.delete_override(:loadavg)
-      Gatehouse.Config.put_override(:env, %{"GATEHOUSE_LOADAVG" => file})
-
-      on_exit(fn ->
-        Gatehouse.Config.delete_override(:env)
-        Gatehouse.Config.put_override(:loadavg, 0.5)
-      end)
+      # This test's own seams: no load number, so the reader takes the file.
+      Gatehouse.Config.put_scoped(:loadavg, nil)
+      Gatehouse.Config.put_scoped(:env, %{"GATEHOUSE_LOADAVG" => file})
 
       assert String.trim(out) == inspect(Gatehouse.HeavyRun.Seat.load())
       assert Gatehouse.HeavyRun.Seat.load() == 7.25

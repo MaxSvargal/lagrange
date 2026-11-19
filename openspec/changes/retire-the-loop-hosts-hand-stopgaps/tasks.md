@@ -6,4 +6,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `openspec validate retire-the-loop-hosts-hand-stopgaps --strict`. Verify it exits 0. {no-behavior: gate run; no logic}
+- [x] 2.1 Run `openspec validate retire-the-loop-hosts-hand-stopgaps --strict`. Verify it exits 0. {no-behavior: gate run; no logic}

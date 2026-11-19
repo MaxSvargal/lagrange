@@ -76,3 +76,12 @@ scenarios:
   - id: testing/FR-1125/S5
     test: test/gates/static_skip_test.exs
     app: ops
+  - id: testing/FR-1172/S1
+    test: test/openspec_check_verdict_test.exs
+    app: ops
+  - id: testing/FR-1172/S2
+    test: test/openspec_check_verdict_test.exs
+    app: ops
+  - id: testing/FR-1172/S3
+    test: test/openspec_check_verdict_test.exs
+    app: ops

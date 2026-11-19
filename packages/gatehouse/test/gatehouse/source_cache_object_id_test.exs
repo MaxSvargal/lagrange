@@ -2,11 +2,10 @@ defmodule Gatehouse.SourceCacheObjectIdTest do
   @moduledoc """
   `Gatehouse.SourceCache.fetch/4` keys a file git lists as tracked and not
   modified by its object id and reads it only on a miss (`verification/FR-1308`).
-  A trace of the node's file server shows which files a run reads.
+  A trace of the node's file server, in a trace session of the test's own,
+  shows which files under the test's root a run reads.
   """
-  # Sync: it traces the node's file server, which one tracer at a time can do,
-  # and sets the cache directory and project root of the node.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   # protects: verification/FR-1308, a warm scan of an unchanged tracked tree reads none of its files
   # guards: a fetch that reads before the lookup, and an object-id key used for a file git names modified
@@ -21,10 +20,14 @@ defmodule Gatehouse.SourceCacheObjectIdTest do
   end
 
   # One run: lists the files, scans each and returns `{results, paths read}`.
+  # A trace session of its own (OTP 27) leaves any other tracer of the file
+  # server alone, and only the reads under `root` count, so a test beside it
+  # reading its own files adds none.
   defp run(root) do
     Gatehouse.SourceCache.memoized(fn _memo ->
       server = Process.whereis(:file_server_2)
-      :erlang.trace(server, true, [:receive])
+      session = :trace.session_create(__MODULE__, self(), [])
+      :trace.process(session, server, true, [:receive])
 
       results =
         try do
@@ -32,21 +35,25 @@ defmodule Gatehouse.SourceCacheObjectIdTest do
             {rel, Gatehouse.SourceCache.fetch(Scan, :size, Path.join(root, rel), &Scan.scan/1)}
           end
         after
-          :erlang.trace(server, false, [:receive])
+          :trace.session_destroy(session)
         end
 
       Gatehouse.SourceCache.save()
-      {results, reads([])}
+      {results, reads(root, [])}
     end)
   end
 
-  defp reads(read) do
+  defp reads(root, read) do
     receive do
       {:trace, _, :receive, {:"$gen_call", _, {:read_file, path}}} ->
-        reads([Path.basename(IO.chardata_to_string(path)) | read])
+        path = IO.chardata_to_string(path)
+
+        if String.starts_with?(path, root <> "/"),
+          do: reads(root, [Path.basename(path) | read]),
+          else: reads(root, read)
 
       {:trace, _, _, _} ->
-        reads(read)
+        reads(root, read)
     after
       200 -> read |> Enum.filter(&String.ends_with?(&1, ".ex")) |> Enum.sort()
     end
@@ -55,15 +62,15 @@ defmodule Gatehouse.SourceCacheObjectIdTest do
   @tag scenario: "verification/FR-1308/S1"
   test "verification/FR-1308/S1 a cached run on an unchanged tree reads no tracked file",
        %{tmp_dir: dir} do
-    root = Path.join(dir, "repo")
+    # The node's cache table outlives a run of this test (`--repeat-until-failure`),
+    # so the checkout's paths are new to it each run.
+    root = Path.join(dir, "repo-#{System.unique_integer([:positive])}")
     File.mkdir_p!(root)
     files = for i <- 1..50, into: %{}, do: {"lib/f#{i}.ex", "defmodule F#{i} do\nend\n"}
     GitFixture.repo!(root, files)
 
-    Gatehouse.Config.put_override(:cache_dir, Path.join(dir, "cache"))
-    Gatehouse.Config.put_override(:root, root)
-    on_exit(fn -> Gatehouse.Config.delete_override(:cache_dir) end)
-    on_exit(fn -> Gatehouse.Config.delete_override(:root) end)
+    Gatehouse.Config.put_scoped(:cache_dir, Path.join(dir, "cache"))
+    Gatehouse.Config.put_scoped(:root, root)
 
     {first, reads} = run(root)
     assert length(reads) == 50
@@ -75,7 +82,7 @@ defmodule Gatehouse.SourceCacheObjectIdTest do
     assert reads == ["f7.ex", "new.ex"]
 
     fresh = Path.join(dir, "fresh")
-    Gatehouse.Config.put_override(:cache_dir, fresh)
+    Gatehouse.Config.put_scoped(:cache_dir, fresh)
     {expected, _} = run(root)
     assert second == expected
     assert second != first

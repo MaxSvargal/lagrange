@@ -1,3 +1,5 @@
+> Superseded in part 2026-11-18 by `record-one-verdict-per-tree`: the pass record becomes the one verdict per tree; the last task (a gate run) still runs.
+
 ## Why
 
 A commit under the Claude plugin starts the rest of `mix precommit` in the

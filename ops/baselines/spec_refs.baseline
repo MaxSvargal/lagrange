@@ -26,6 +26,12 @@ packages/x/usage-rules.md
 Shop.SalesOrders
 openspec/specs/sales-orders/contract.md
 openspec/specs/sales/contract.md
+App.Ledger
+App.Accounts
+X.App.Ledger.Y
+App.Stock.Item
+App.Stock.Lot
+App.Stock.Movement
 
 # Planned: arrives with register-billing-as-an-extension.
 

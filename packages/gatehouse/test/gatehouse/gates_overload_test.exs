@@ -9,8 +9,7 @@ defmodule Gatehouse.GatesOverloadTest do
   seat over its ceiling.
   """
   # protects: testing/FR-1349, an overload red that fails the gate, reruns on the loaded seat, or reruns a calm red
-  # Sync: it sets the gate root, the environment overrides and a persistent step list.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import Gatehouse.HeavySeatsFixture
 
@@ -31,19 +30,16 @@ defmodule Gatehouse.GatesOverloadTest do
     File.write!(Path.join(seats.remote.dir, "loadavg"), "6 6 6\n")
     root = seats.local.dir
 
-    {:ok, socket} = :gen_tcp.listen(0, ip: {127, 0, 0, 1})
-    {:ok, port} = :inet.port(socket)
-    :gen_tcp.close(socket)
+    # This test's own seams; the persistent step list is keyed by this module's `Gate`.
+    Config.put_scoped(:heavy_port, Gatehouse.Ports.heavy_port())
+    Config.put_scoped(:disk_floor_env, :unset)
+    Config.put_scoped(:root, root)
+    Config.put_scoped(:docker_free_bytes, {:ok, 100 * @gib})
+    Config.put_scoped(:cheap_env, %{})
 
-    Config.put_override(:heavy_port, port)
-    Config.put_override(:disk_floor_env, :unset)
-    Config.put_override(:root, root)
-    Config.put_override(:docker_free_bytes, {:ok, 100 * @gib})
-    Config.put_override(:cheap_env, %{})
+    Config.put_scoped(:loadavg, Path.join(root, "loadavg"))
 
-    Config.put_override(:loadavg, Path.join(root, "loadavg"))
-
-    Config.put_override(:env, %{
+    Config.put_scoped(:env, %{
       "PATH" => seats.bin <> ":" <> System.get_env("PATH", ""),
       "XDG_STATE_HOME" => root,
       "GATEHOUSE_SEAT_CPUS" => "14",
@@ -52,13 +48,7 @@ defmodule Gatehouse.GatesOverloadTest do
       "GATEHOUSE_LOCAL_ONLY" => nil
     })
 
-    on_exit(fn ->
-      :persistent_term.erase(Gate)
-      Config.put_override(:loadavg, 0.5)
-
-      for key <- [:root, :docker_free_bytes, :heavy_port, :disk_floor_env, :cheap_env, :env],
-          do: Config.delete_override(key)
-    end)
+    on_exit(fn -> :persistent_term.erase(Gate) end)
 
     {:ok, seats: seats, root: root}
   end

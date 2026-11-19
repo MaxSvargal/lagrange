@@ -1,3 +1,5 @@
+> Superseded in part 2026-11-18 by `admit-every-gate-run-through-one-seat`: slot sizing becomes part of seat admission; the last task (a measurement) still runs.
+
 ## Why
 
 A gate slot reserves 6 GiB, a guess, so a developer Mac with 14 cores and

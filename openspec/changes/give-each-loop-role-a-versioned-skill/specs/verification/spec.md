@@ -51,3 +51,29 @@ skill's pass rates to `_build/skill_evals/SKILL.json`.
 - **GIVEN** a copy of `lagrange-reviewer` without its route table
 - **WHEN** the live eval suite runs its escalation prompt
 - **THEN** the expectation that the person gets one question with a recommendation holds in fewer than two runs of three, and the suite fails naming it
+
+### Requirement: `verification/FR-1334` - the rule sections of a Lagrange skill are generated from the rules registry
+
+Each shipped `lagrange-*` skill that states rules SHALL hold them in one
+block between the lines `<!-- rules: generated -->` and
+`<!-- rules: end -->`, written by the generator of the rules registry
+for that skill's actor and role. The plugin test SHALL fail, naming the
+skill and the first differing line, when the block differs from the
+generator's output for the shipped registry. A rule line outside the
+block that the generator also writes SHALL fail the same test as a
+duplicate.
+
+#### Scenario: a hand edit inside the block fails {#verification/FR-1334/S1}
+- **GIVEN** a copy of `lagrange-lane-protocol` whose generated block has one rule line reworded by hand
+- **WHEN** the plugin test runs over the copy
+- **THEN** it fails naming `lagrange-lane-protocol` and the reworded line
+
+#### Scenario: the shipped skills match the registry {#verification/FR-1334/S2}
+- **GIVEN** the shipped `lagrange-lane-protocol`, `lagrange-reviewer` and `lagrange-orchestrator`
+- **WHEN** the plugin test runs
+- **THEN** each block equals the generator's output and no generated rule line appears outside it
+
+#### Scenario: a duplicated rule outside the block fails {#verification/FR-1334/S3}
+- **GIVEN** a copy of `lagrange-lane-protocol` that repeats the generated `--no-verify` rule line under `## Git`
+- **WHEN** the plugin test runs over the copy
+- **THEN** it fails naming the skill and the duplicated line

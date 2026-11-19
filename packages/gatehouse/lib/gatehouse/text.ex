@@ -136,7 +136,7 @@ defmodule Gatehouse.Text do
   # `[]` for a binary file.
   @spec cyrillic_lines(Path.t(), Path.t()) :: [pos_integer()]
   defp cyrillic_lines(root, rel) do
-    with {:ok, text} <- File.read(Path.join(root, rel)),
+    with {:ok, text} <- Gatehouse.SourceCache.read(Path.join(root, rel)),
          true <- text?(text) do
       text
       |> String.split("\n")

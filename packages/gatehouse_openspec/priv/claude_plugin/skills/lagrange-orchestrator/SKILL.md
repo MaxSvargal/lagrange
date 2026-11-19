@@ -246,6 +246,8 @@ Read, do not estimate: `status` (budget, pace, holds), `metrics --weeks 2`
   `tune --dry-run` first.
 - `pause`/`resume` of a loop or of `--staging`; never `--budget`, `--scr`
   or `--rule`.
+- `stop --loop RUN [--release] [--hold CHANGE]` to end one loop's unit
+  without pausing the others; never stop a unit by hand.
 
 In lane mode you apply the same numbers yourself
 (`references/playbooks.md`, "Pacing lanes").

@@ -19,8 +19,8 @@ command line, `mix lagrange.loop` followed by the command and its
 arguments. The loop then runs the same way it does on its machine.
 
 `--by orchestrator` goes on every deciding command you call on your own:
-`answer`, `approve`, `priority`, `pause`, `resume`, `deploy`, `escalate`,
-`accept`, `reject`. Drop it only when you relay the operator's own words
+`answer`, `approve`, `priority`, `pause`, `resume`, `stop`, `deploy`,
+`escalate`, `accept`, `reject`. Drop it only when you relay the operator's own words
 or the operator named the act. `accept` and `reject` are the person's
 even then: relay them only with the operator's explicit words.
 
@@ -50,13 +50,17 @@ even then: relay them only with the operator's explicit words.
 | `priority CHANGE N` (N as none clears it) | order of startable changes |
 | `pause LOOP` / `pause --all` / `pause --staging` | stop starts on a loop, the machine, or staging deploys |
 | `resume LOOP` / `resume --all` / `resume --staging` | lift a hold you set, or the staging hold once its cause is fixed |
+| `pause --change CHANGE [--reason TEXT]` | hold one change and stop the loops that run it, their work kept and claims released; every other change keeps running |
+| `resume --change CHANGE` | lift that change's hold; the plain `resume` leaves it |
 | `deploy --staging` | deploy the stable base head to staging out of turn |
 | `escalate ITEM --reason TEXT` | send an item to the person; use it when the item turns out to be product or escalation |
 | `comment CHANGE TEXT` | a finding on a landed change; it becomes a follow-up draft |
 | `plan CHANGE --note TEXT` | send a running change back to its planner at the next task boundary |
 | `tune KNOB VALUE --reason TEXT` | move a knob within its bounds |
 | `gc` (after `gc --dry-run`) | remove worktrees and branches of ended runs |
-| `stop LOOP` | end a loop's process after the step in progress; prefer `pause` |
+| `stop --loop RUN [--reason TEXT]` | stop one live loop's unit now, never by hand with systemctl or kill; its worktree and commits stay, it ends stopped, not orphaned, and the loop host keeps its claim on the change |
+| `stop --loop RUN --release` | the same, and the claim is dropped so the watch may start the change again from the run's branch |
+| `stop --loop RUN --hold CHANGE --release` | hand the change back to be worked outside the loop: the `change:` hold keeps the watch off it until `resume --change CHANGE` |
 | `run CHANGE --detach --from RUN` | continue a run `gc` reports as interrupted |
 
 ## The person's (never call on your own)

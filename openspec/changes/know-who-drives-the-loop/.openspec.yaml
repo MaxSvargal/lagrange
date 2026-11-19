@@ -2,6 +2,6 @@ schema: lagrange
 created: 2026-11-06
 status: approved
 level: platform
-depends_on: [run-the-loop-the-same-on-every-host, host-owns-the-machine, keep-people-on-the-specs-and-agents-on-the-code]
+depends_on: [run-the-loop-the-same-on-every-host, host-owns-the-machine, keep-people-on-the-specs-and-agents-on-the-code, declare-gatehouse-settings-in-one-schema, declare-every-rule-in-one-registry, guard-an-agents-writes-from-the-readonly-setting]
 blast_radius: critical
 stream: coding-loop

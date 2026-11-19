@@ -47,6 +47,47 @@ defmodule Lagrange.Product.RuntimeConfigTest do
     end
   end
 
+  defmodule Switches do
+    @moduledoc false
+    @behaviour Lagrange.Extension
+
+    @impl Lagrange.Extension
+    def config_keys do
+      [
+        {:lagrange_kernel, __MODULE__,
+         [
+           on: [type: :boolean, variable: "FR087_ON", parse: &(&1 == "true")],
+           host: [
+             type: :string,
+             variable: "FR087_HOST",
+             required_in: [:prod],
+             parse: &if(Path.type(&1) == :absolute, do: nil, else: &1)
+           ],
+           socket: [
+             type: :string,
+             variable: "FR087_HOST",
+             required_in: [:prod],
+             parse: &if(Path.type(&1) == :absolute, do: &1)
+           ]
+         ]}
+      ]
+    end
+  end
+
+  defmodule SwitchesProduct do
+    @moduledoc false
+    use Lagrange.Product, otp_app: :lagrange_kernel
+
+    identity do
+      name("FR-087 switches")
+      currency(:usd)
+    end
+
+    extensions do
+      extension(Lagrange.Product.RuntimeConfigTest.Switches)
+    end
+  end
+
   @base [
     {"LAGRANGE_BASE_URL", "https://example.test"},
     {"LAGRANGE_IDENTITY_FROM", "Example <noreply@example.test>"},
@@ -58,7 +99,14 @@ defmodule Lagrange.Product.RuntimeConfigTest do
   setup do
     with_env(
       @base ++
-        [{"FR087_TOP", nil}, {"FR087_OLD_TOP", nil}, {"FR087_COUNT", nil}, {"FR087_BLANK", nil}]
+        [
+          {"FR087_TOP", nil},
+          {"FR087_OLD_TOP", nil},
+          {"FR087_COUNT", nil},
+          {"FR087_BLANK", nil},
+          {"FR087_ON", nil},
+          {"FR087_HOST", nil}
+        ]
     )
   end
 
@@ -101,6 +149,15 @@ defmodule Lagrange.Product.RuntimeConfigTest do
       with_env([{"PORT", "4100"}])
       assert Runtime.config(Product, :dev)[:lagrange_kernel][endpoint][:http][:port] == 4100
     end
+
+    @tag subject: "platform/FR-087/S1/a-parsed-false-is-kept"
+    test "a variable parsed to false sets false, so it overrides a true in config/*.exs" do
+      with_env([{"FR087_ON", "false"}])
+      assert Runtime.config(SwitchesProduct, :dev)[:lagrange_kernel][Switches] == [on: false]
+
+      with_env([{"FR087_ON", "true"}])
+      assert Runtime.config(SwitchesProduct, :dev)[:lagrange_kernel][Switches] == [on: true]
+    end
   end
 
   describe "platform/FR-087/S2" do
@@ -118,6 +175,27 @@ defmodule Lagrange.Product.RuntimeConfigTest do
 
       assert_raise ArgumentError, ~r/FR087_TOP/, fn -> Runtime.config(Product, :prod) end
       refute Keyword.has_key?(Runtime.config(Product, :dev)[:lagrange_kernel], :top)
+    end
+
+    @tag subject: "platform/FR-087/S2/one-row-of-a-shared-variable-suffices"
+    test "required rows that read one variable are satisfied when any of them takes its value" do
+      with_env([{"FR087_HOST", "db.example"}])
+
+      assert Runtime.config(SwitchesProduct, :prod)[:lagrange_kernel][Switches] == [
+               host: "db.example"
+             ]
+
+      with_env([{"FR087_HOST", "/run/db"}])
+
+      assert Runtime.config(SwitchesProduct, :prod)[:lagrange_kernel][Switches] == [
+               socket: "/run/db"
+             ]
+
+      with_env([{"FR087_HOST", nil}])
+
+      assert_raise ArgumentError, ~r/ FR087_HOST is missing; :prod/, fn ->
+        Runtime.config(SwitchesProduct, :prod)
+      end
     end
 
     @tag subject: "platform/FR-087/S2/dev-needs-none"

@@ -3,6 +3,15 @@
 ## Unreleased
 
 - `Gatehouse.SourceRules.BespokeDate` names each `Calendar.strftime(` in a product's web `lib/` and points at `LagrangeWeb.Format` (`verification/FR-1339`). `mix gatehouse.kit` prints the UI kit `kit: [paths:]` names, read from source, and `Gatehouse.Kit` as a check fails a kit module that states no purpose (`verification/FR-1340`, `FR-1341`).
+- A suite's `time.ceiling`, a keyed ceiling beside `test.ceiling`, holds `wall:<tier>` and `median:<path>` rows; `Gatehouse.Tests.Speed.budget/2` reads a tier's row, `file_budget/2` a file's (two seconds with none), and `speed/2` takes `medians:`. `mix gatehouse.time --seed` adds a row per file over two seconds and `--write` lowers rows, never raising one. A time row merges as a ceiling, not as a count (`testing/FR-1102`).
+- The gate step `time_budget` (`Gatehouse.Steps.step(:time_budget)`) compares each test file's recorded median with its budget times 1.2. A file the diff selects that is over it at hand-back is rerun alone once; over again, it refuses with the `fix:` line of `time_budget.slower` and counts the refusal in the friction ledger when `GATEHOUSE_TIME_BUDGET=enforce`, and only reports in the default report mode. `Gatehouse.Handback` runs its gate with `GATEHOUSE_HANDBACK=1` (`testing/FR-1103`).
+- The built-in steps `compile`, `deps.unlock`, `format`, `readonly`, `shebang_mode`, `complexity`, `doc_links` and `alias_check` are in the cheap tier (`tier: :cheap`, `testing/FR-1292`): each had a median of at most 15 s over three idle `--all` runs, so a product preset that names them runs them before its other steps; `GATEHOUSE_TIERS=off` runs every step as before.
+
+- One gate run's steps share one `Gatehouse.SourceCache` memo, joined in each step's process, so a file the steps read is read once per run; `Gatehouse.SourceCache.read/1` reads through it, and `Gatehouse.Text` and `Gatehouse.PromptNames` read with it (`testing/FR-1293`).
+
+- `Gatehouse.Step` takes `tier: :cheap`: within one gate run every other step needs every cheap step, so a cheap red skips the rest, naming the cheap steps that failed, while each cheap step still reports. `GATEHOUSE_TIERS=off` adds no `needs` (`testing/FR-1292`).
+
+- `mix gatehouse.table` prints the cheap tier, each cheap step with its median over its last 20 ledger rows (`Gatehouse.Catches.medians/2`), and warns naming a cheap step whose median exceeds 45 s (`testing/FR-1292`).
 
 - `Gatehouse.Environment.fingerprint/1` hashes what a gate run depends on besides the tree: the OTP release, the Elixir version, the architecture, the PATH, each PATH directory's time and entry count, and the gate environment less its per-run names (`coding-loop/FR-526`).
 

@@ -50,6 +50,10 @@ defmodule Ops.Gates.ReadOnlyBesideTest do
 
     @tag scenario: "testing/FR-1116/S2"
     test "S2 #{gate}: the read-only steps all run at once, and the rest keep their order" do
+      # The class decides overlap, the cheap tier a barrier before it
+      # (`testing/FR-1292`, graded in Gatehouse.GatesTierTest); with the tier
+      # on, a held cheap reader would hold every other reader back.
+      Gatehouse.Config.put_scoped(:env, %{"GATEHOUSE_TIERS" => "off"})
       log = start_supervised!({Agent, fn -> [] end})
       steps = held(Gatehouse.Gates.steps(@gate), log)
 

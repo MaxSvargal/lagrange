@@ -46,6 +46,7 @@ defmodule Ops.Gates do
     "shellcheck" => :reads,
     "alias_check" => :reads,
     "ceilings" => :reads,
+    "time_budget" => :reads,
     "ansible_lint" => :reads,
     "role_render" => :reads,
     "package_tests" => :reads,
@@ -67,6 +68,22 @@ defmodule Ops.Gates do
     "sobelow" => :reads,
     "deps.audit" => :reads
   }
+  # The cheap tier (`testing/FR-1292`, design D2 of
+  # `run-a-gates-cheap-tier-first`): the steps defined here whose median over
+  # three idle `--all` runs was at most 15 s (MEASURED 2026-11-19); the
+  # built-ins of `Gatehouse.Steps` carry their own tier.
+  @cheap [
+    "compile",
+    "format",
+    "replay_keys",
+    "loop.rehearsal",
+    "tree_guards",
+    "signal_listeners",
+    "migrations.check",
+    "check_comments",
+    "image_packages",
+    "ash_codegen"
+  ]
   @slotted [
     "packages compile alone",
     "source_rules",
@@ -172,8 +189,10 @@ defmodule Ops.Gates do
        ] ++
          [
            step("openspec.check", "every OpenSpec and docs process check",
-             command: "openspec.check --all",
-             run: task("openspec.check", ["--all"]),
+             # testing/FR-1290, testing/FR-1172: `mix prepush --all` reaches
+             # the task through `GATEHOUSE_ALL`.
+             command: "openspec.check",
+             run: task("openspec.check"),
              actor: true,
              needs: [@compile_step],
              fix: {:edit, "what the Fix: line under each failing check above names"}
@@ -193,7 +212,10 @@ defmodule Ops.Gates do
               "affected",
               "unpassed tests, graders and due tiers (`testing/FR-003`); waits only for the steps that write the builds it reads (`testing/FR-1115`)",
               command: "test.affected",
-              run: fn argv -> Mix.Task.rerun("test.affected", ["--gate" | argv]) end,
+              # testing/FR-1291: the lanes print their totals and ten serial rows.
+              run: fn argv ->
+                Mix.Task.rerun("test.affected", ["--gate", "--gate-name", "prepush" | argv])
+              end,
               guards: :isolation,
               suites: true,
               fix: lane_fix
@@ -248,6 +270,7 @@ defmodule Ops.Gates do
            "each directory printed above: give it a .openspec.yaml or move it out of openspec/changes/"}
       ),
       spec_check("change files", Gatehouse.OpenSpec.ChangeFiles,
+        paths: ["openspec/changes/**"],
         fix:
           {:edit,
            "each file printed above: move a one-off script to the scratchpad, a grader under contract/, an output under evidence/"}
@@ -258,6 +281,7 @@ defmodule Ops.Gates do
            "each draft printed above: declare its level:, and give a platform draft a ## Consumers section with two consumers, the first naming a path, and Cost: and Escape hatch: lines"}
       ),
       spec_check("openspec validate", Gatehouse.OpenSpec.Validity,
+        paths: ["openspec/**", "packages/gatehouse_openspec/priv/openspec/**"],
         fix: {:edit, "the change file and line `openspec validate --all` printed above"}
       ),
       spec_check("openspec.ids.check", Gatehouse.OpenSpec.Ids,
@@ -506,6 +530,8 @@ defmodule Ops.Gates do
       after: [],
       fix: Keyword.fetch!(opts, :fix),
       actor: Keyword.get(opts, :actor, false),
+      # testing/FR-1290: a check with `paths:` passes earlier on its content key.
+      paths: Keyword.get(opts, :paths),
       run: fn _argv ->
         case Gatehouse.Gates.run_check(check, Gatehouse.Config.root()) do
           {:ok, ""} ->
@@ -598,6 +624,7 @@ defmodule Ops.Gates do
       Gatehouse.Steps.step(:shellcheck),
       Gatehouse.Steps.step(:alias_check),
       Gatehouse.Steps.step(:ceilings),
+      Gatehouse.Steps.step(:time_budget),
       step("ansible_lint", "the Ansible tree passes ansible-lint, production profile",
         command: "ops/scripts/ansible-lint.sh",
         paths: [
@@ -882,6 +909,7 @@ defmodule Ops.Gates do
     alone = for step <- steps, @classes[step.name] == :alone, do: step.name
 
     steps
+    |> Enum.map(&if(&1.name in @cheap, do: %{&1 | tier: :cheap}, else: &1))
     |> Enum.map_reduce({nil, []}, fn step, {writer, alone_so_far} ->
       case @classes[step.name] do
         :alone ->

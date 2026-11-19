@@ -81,10 +81,13 @@ defmodule Lagrange.Hosting.Workers.AwaitCapacity do
   end
 
   @impl Oban.Worker
-  def perform(%Oban.Job{args: %{"sandbox_id" => sandbox_id}}) do
+  def perform(%Oban.Job{args: %{"sandbox_id" => sandbox_id}} = job) do
     case Ash.get(Lagrange.Hosting.SandboxRecord, sandbox_id, authorize?: false) do
-      {:ok, %{state: :starting} = record} -> attempt(record)
-      _gone_or_moved_on -> :ok
+      {:ok, %{state: :starting} = record} ->
+        Lagrange.Hosting.StartGate.run(job, :sandbox, fn -> attempt(record) end)
+
+      _gone_or_moved_on ->
+        :ok
     end
   end
 

@@ -34,13 +34,31 @@ defmodule Gatehouse.HeavyRun.Seat do
     end
   end
 
-  @doc "The CPUs heavy work may use: on Linux the lower of the online CPUs and the cgroup's `cpu.max`."
+  @doc """
+  The CPUs heavy work may use: the machine's CPUs this process may run on,
+  on Linux at most the cgroup's `cpu.max`. Not the VM's schedulers: a VM
+  started with `+S N:N` (an agent's or a gate's child) would read its own
+  share and hold every run under a ceiling of a few cores.
+  """
   @spec cpus() :: pos_integer()
   def cpus do
     case Integer.parse(Gatehouse.Config.env("GATEHOUSE_SEAT_CPUS") || "") do
       {cpus, ""} when cpus > 0 -> cpus
-      _ -> min(System.schedulers_online(), cgroup_cpus() || System.schedulers_online())
+      _ -> min(machine_cpus(), cgroup_cpus() || machine_cpus())
     end
+  end
+
+  defp machine_cpus do
+    Enum.find_value(
+      [:logical_processors_available, :logical_processors_online, :logical_processors],
+      System.schedulers_online(),
+      fn key ->
+        case :erlang.system_info(key) do
+          count when is_integer(count) and count > 0 -> count
+          _ -> nil
+        end
+      end
+    )
   end
 
   defp cgroup_cpus do

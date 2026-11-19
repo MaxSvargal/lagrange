@@ -3,7 +3,7 @@ defmodule Gatehouse.RawFileTest do
   `Gatehouse.RawFile` answers as `File` and `Path.wildcard/2` do, without a
   call to the node's file server.
   """
-  # Sync: it traces the node's file server, which one tracer at a time can do.
+  # Sync: node_global -- it traces the node's file server, which one tracer at a time can do.
   use ExUnit.Case, async: false
   # guards: a whole-tree walk through the node's single file server made every other
   # test's file call wait behind it; the walks read in the caller instead

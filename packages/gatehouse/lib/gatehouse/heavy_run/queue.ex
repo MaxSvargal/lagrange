@@ -402,7 +402,9 @@ defmodule Gatehouse.HeavyRun.Queue do
   end
 
   # A process as a signal's or a cancel's record names it. A BEAM's command
-  # line keeps what follows its `-extra`, and its last 200 bytes.
+  # line keeps what follows its `-extra`, and its last 200 bytes. Its
+  # whitespace runs become one space, so the record stays on one log line:
+  # Linux reads the arguments of `elixir -e` with their newlines.
   defp sender(%{"pid" => pid} = record) when is_binary(pid) or is_integer(pid) do
     "pid #{pid} (#{shown(record["args"])}) in #{record["cwd"] || "gone"}"
   end
@@ -412,7 +414,7 @@ defmodule Gatehouse.HeavyRun.Queue do
   defp shown(nil), do: "gone"
 
   defp shown(args) do
-    args = args |> String.split(" -extra ") |> List.last()
+    args = args |> String.split(" -extra ") |> List.last() |> String.replace(~r/\s+/, " ")
     size = byte_size(args)
     if size > 200, do: "..." <> binary_part(args, size - 200, 200), else: args
   end

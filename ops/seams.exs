@@ -24,6 +24,10 @@
     "packages/lagrange_host/lib/mix/tasks/services.outdated.ex" =>
       "an operator's mix task that reads public package indexes; it never " <>
         "runs in a product, and the kernel depends on this package, not the reverse",
+    "packages/lagrange_host/lib/lagrange_host/published.ex" =>
+      "the host package's operator probe, a workstation library that host.deploy and " <>
+        "host.sites call to request the operator's own published hosts; it never runs in " <>
+        "a product, and Lagrange.Http lives in the kernel, which depends on this package",
     "packages/lagrange_site/lib/mix/tasks/lagrange_site.refresh_font_catalog.ex" =>
       "an operator's mix task that refreshes a checked-in catalog; it never " <>
         "runs in a product",
@@ -182,6 +186,10 @@
     "packages/lagrange_loop/lib/lagrange/loop/mcp.ex" =>
       "a presence row counts only while its server's process lives, " <>
         "checked with `Process.alive?/1` or `kill -0`; no column holds that",
+    "packages/lagrange_hosting/lib/lagrange/hosting/published_hosts.ex" =>
+      "the query keeps each environment's latest deployment with `distinct`; a state " <>
+        "condition in the query would apply before `distinct` and keep the latest live " <>
+        "one instead, so `Enum.filter/2` drops environments whose latest is not live",
     "packages/lagrange_hosting/lib/lagrange/hosting/reconcile.ex" =>
       "`Enum.count/2` over rows the query already chose, counting which " <>
         "`:mark_failed` updates succeeded; nothing is filtered out",
@@ -201,6 +209,7 @@
   },
   "req_through_http" => [
     "packages/lagrange_host/lib/mix/tasks/services.outdated.ex",
+    "packages/lagrange_host/lib/lagrange_host/published.ex",
     "packages/lagrange_site/lib/mix/tasks/lagrange_site.refresh_font_catalog.ex",
     "packages/lagrange_hosting/lib/lagrange/hosting/probe.ex",
     "packages/lagrange_kernel/lib/lagrange/http.ex",
@@ -335,6 +344,8 @@
     "packages/lagrange_resource/lib/lagrange/owner.ex" => "the one owner lookup",
     "packages/gatehouse/lib/gatehouse/capped.ex" =>
       "a capped rule or step keeps its caller's `$callers` chain, as Task does, and reads no owner",
+    "packages/gatehouse/lib/gatehouse/config.ex" =>
+      "a scoped seam (`testing/FR-1333`) reads the value its setter's chain holds, not an owner; gatehouse does not depend on Lagrange.Owner",
     "packages/gatehouse/lib/gatehouse/source_rules/owner_lookup.ex" =>
       "the rule itself, which names the walk it looks for"
   },
@@ -346,6 +357,7 @@
     Lagrange.Tenancy.Telemetry,
     Lagrange.Engine.Telemetry,
     Lagrange.Metering.Workers.MeteringWriter,
+    Lagrange.ModelAccess.Catalog,
     Lagrange.Observability.Health,
     Lagrange.Observability.Catalog,
     LagrangeWeb.Interaction.Telemetry,
@@ -366,10 +378,6 @@
       "proves `hold_global_config/0` undoes writes to the global env, so it has to write there"
   },
   "process_internals" => %{
-    "packages/gatehouse/test/gatehouse/ignored_tree_walks_test.exs" =>
-      "traces the node's file server to count the listings a rule makes, which no event shows",
-    "packages/gatehouse/test/gatehouse/source_cache_object_id_test.exs" =>
-      "traces the node's file server to count the reads a scan makes, which no event shows",
     "packages/gatehouse_openspec/test/gatehouse/open_spec/spec_refs_ignored_tree_test.exs" =>
       "traces the node's file server to count the listings a check makes, which no event shows",
     "packages/gatehouse/test/gatehouse/graph/references_walk_test.exs" =>

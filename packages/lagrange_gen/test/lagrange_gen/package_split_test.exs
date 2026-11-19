@@ -1,6 +1,6 @@
 defmodule LagrangeGen.PackageSplitTest do
   @moduledoc "`platform/FR-014` S2 and S3: what `lagrange_app` and `lagrange_gen` depend on and name."
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @packages Path.expand("../../..", __DIR__)
 

@@ -24,7 +24,8 @@ defmodule Lagrange.Loop.Runner do
   checkout, `coding-loop/FR-140`); `:waits` (`:clock` and `:sleep`
   for the turn slot wait, `Lagrange.Loop.Accounts.turn/3`); `:land_steps` (the
   step runner the land queue grades entries queued before the change with,
-  `Gatehouse.OpenSpec.Land.run/2`). A `:loop` whose worktree exists
+  `Gatehouse.OpenSpec.Land.run/2`). `:preformat` (options of
+  `Lagrange.Loop.Preformat.run/2`, the pre-gate format of `coding-loop/FR-452`). A `:loop` whose worktree exists
   continues in it, as its unit's start again does (`coding-loop/FR-262`).
   """
   @moduledoc tier: :internal
@@ -46,6 +47,7 @@ defmodule Lagrange.Loop.Runner do
     Land,
     PlanRun,
     Preflight,
+    Preformat,
     Progress,
     Prompt,
     Reap,
@@ -270,6 +272,7 @@ defmodule Lagrange.Loop.Runner do
       soft: Path.join(System.tmp_dir!(), "loop-soft-#{run}"),
       land: Keyword.get(opts, :land, true),
       land_steps: opts[:land_steps],
+      preformat: Keyword.get(opts, :preformat, []),
       refetch: opts[:refetch] || if(Keyword.get(opts, :prepare, true), do: &Worktree.prepare/1),
       review: Keyword.get(opts, :review, []),
       progress: opts[:progress]
@@ -1304,6 +1307,20 @@ defmodule Lagrange.Loop.Runner do
 
   defp since(st, wt), do: Git.fork_point(wt, st.brings || st.base)
 
+  # `coding-loop/FR-452`: formats what the turn changed before its gate;
+  # whatever the formatter's exit, the gate runs and reports.
+  defp preformat(st, run, task) do
+    opts = Keyword.put_new(Map.get(st, :preformat, []), :env, env(st, task.change, task.id))
+
+    with %{} = done <- Preformat.run(st.worktree, opts) do
+      record(st, run, task.change, "preformat", %{
+        "files" => done.files,
+        "rewritten" => done.rewritten,
+        "exit" => done.exit
+      })
+    end
+  end
+
   defp run_check(st, task) do
     gate = st.config[:gate]
 
@@ -1581,6 +1598,7 @@ defmodule Lagrange.Loop.Runner do
 
   defp checked(st, run, task, a, turn, figures, before) do
     a = a |> Map.delete(:answer) |> Map.put(:fresh, nil)
+    preformat(st, run, task)
     a = %{a | turns: a.turns ++ [Map.put(figures, :wall_ms, turn.wall_ms)]}
 
     check =

@@ -31,6 +31,7 @@ The package claims `openspec:` in `.gatehouse.exs`:
 | `Gatehouse.OpenSpec.Validity` | a change or spec `openspec validate --all` rejects |
 | `Gatehouse.OpenSpec.Ids` | a requirement id claimed twice |
 | `Gatehouse.OpenSpec.Status` | a change whose `status:` is missing, unknown or contradicts its tasks |
+| `Gatehouse.OpenSpec.InferredDependencies` | a module an open change uses and another open contract adds, unreached through `depends_on`, and two contracts adding one module (blocking under `GATEHOUSE_ACTOR=agent`) |
 | `Gatehouse.OpenSpec.ContractTestLocation` | a contract test filed where its change could edit it |
 | `Gatehouse.OpenSpec.PendingGraders` | a `pending:` tag naming no open task |
 | `Gatehouse.OpenSpec.ArchivedScenarios` | an archived contract test with no `promoted.tsv` row, a row naming a missing file, or a file left under an archived `contract/` |
@@ -44,6 +45,7 @@ The package claims `openspec:` in `.gatehouse.exs`:
 | `mix gatehouse.openspec.ids` | lists requirement id collisions |
 | `mix gatehouse.openspec.status` | lists, or fixes, change statuses |
 | `mix gatehouse.openspec.roadmap [--json\|--markdown]` | prints the waves, states and milestones derived from change metadata; writes no file |
+| `mix gatehouse.openspec.locks [CHANGE...] [--json]` | prints the shape and `writes:` locks each open contract implies, and each shape lock beside an unordered write lock |
 | `mix gatehouse.openspec.id_next CAPABILITY` | prints the next free requirement id |
 | `mix gatehouse.openspec.cited [--write]` | counts, or writes as `cited:` rows, the ids source cites and no spec holds |
 | `mix gatehouse.openspec.ash_sync [--check] [--capability NAME]` | regenerates each capability's `contract.md` from the project apps' Ash domains (`ash_sync: [capabilities:, ceiling:]`) |

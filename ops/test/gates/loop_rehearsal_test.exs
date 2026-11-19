@@ -2,7 +2,7 @@ defmodule Ops.Gates.LoopRehearsalTest do
   @moduledoc "A diff to the loop's accounting lands after a rehearsal of its tree (`coding-loop/FR-246`)."
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @lib "packages/lagrange_loop/lib"
   @runner @lib <> "/lagrange/loop/runner.ex"

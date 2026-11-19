@@ -34,6 +34,7 @@ if Code.ensure_loaded?(Gatehouse.Lessons) do
     @doc false
     def run(argv, opts) do
       root = Keyword.get_lazy(opts, :root, &File.cwd!/0)
+      Process.put({__MODULE__, :shell}, Keyword.get(opts, :shell, Mix.shell()))
 
       unless Lessons.enabled?(root),
         do: Mix.raise("lagrange.lessons: commit an empty openspec/lessons.tsv to keep lessons")
@@ -53,7 +54,7 @@ if Code.ensure_loaded?(Gatehouse.Lessons) do
            cost when is_integer(cost) and cost >= 0 <- flags[:cost] do
         signature = Lessons.scrub(signature, [root: root] ++ Keyword.take(opts, [:env]))
         Lessons.write(Lessons.ledger(root), [Lessons.line(now(opts), signature, source, cost)])
-        Mix.shell().info("lagrange.lessons: #{source} row added: #{signature}")
+        shell().info("lagrange.lessons: #{source} row added: #{signature}")
       else
         _ ->
           Mix.raise(
@@ -69,7 +70,7 @@ if Code.ensure_loaded?(Gatehouse.Lessons) do
       Lessons.write(Lessons.ledger(root), Enum.map(promoted, &line/1))
 
       lessons = summarize(ledger ++ promoted)
-      Enum.each(lessons, &Mix.shell().info(summary(&1)))
+      Enum.each(lessons, &shell().info(summary(&1)))
       drafts(lessons, journal, opts)
     end
 
@@ -146,10 +147,10 @@ if Code.ensure_loaded?(Gatehouse.Lessons) do
             do: l
 
       {now, later} = Enum.split(wanted, max(cap - MapSet.size(drafted), 0))
-      Enum.each(now, &Mix.shell().info(draft(&1)))
+      Enum.each(now, &shell().info(draft(&1)))
 
       for l <- later,
-          do: Mix.shell().info("no draft this week (cap #{cap}): #{l.signature}")
+          do: shell().info("no draft this week (cap #{cap}): #{l.signature}")
 
       if path, do: Lessons.write(path, for(l <- now, do: "#{week}\t#{l.signature}\n"))
     end
@@ -212,5 +213,8 @@ if Code.ensure_loaded?(Gatehouse.Lessons) do
     end
 
     defp now(opts), do: Keyword.get_lazy(opts, :now, &DateTime.utc_now/0)
+
+    # The shell `run/2` was given, so a test reads its own lines.
+    defp shell, do: Process.get({__MODULE__, :shell}, Mix.shell())
   end
 end

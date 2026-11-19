@@ -2,7 +2,7 @@ schema: lagrange
 created: 2026-11-06
 status: approved
 level: process
-depends_on: [review-and-land-a-finished-change, give-each-loop-role-a-versioned-skill, start-and-hand-back-a-lane-by-command]
+depends_on: [review-and-land-a-finished-change, give-each-loop-role-a-versioned-skill, start-and-hand-back-a-lane-by-command, land-a-batch-in-one-command, guard-an-agents-writes-from-the-readonly-setting, queue-heavy-runs-and-wait-on-them-by-id]
 blast_radius: coupled
 autonomy: attended
 stream: gates

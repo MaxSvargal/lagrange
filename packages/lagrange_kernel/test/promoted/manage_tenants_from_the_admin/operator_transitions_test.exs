@@ -11,8 +11,7 @@ defmodule Lagrange.Promoted.ManageTenantsFromTheAdmin.ManageTenants.OperatorTran
   Both are graded on the resource's actions, not on a form: the action is
   where a crafted event with a wrong name would change state.
   """
-  # Sync: app_env -- flips the node-global operator password flag.
-  use Lagrange.Platform.DataCase, async: false
+  use Lagrange.Platform.DataCase, async: true
 
   alias Lagrange.Tenancy
   alias Lagrange.Platform.TestSupport.Generators

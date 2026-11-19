@@ -12,8 +12,7 @@ defmodule Gatehouse.GatesCheapBeforeSeatTest do
   starts with the moment the seats were freed.
   """
   # protects: testing/FR-1318, a prepush red on a cheap step that waits for a host seat first, or a cheap step that needs the build run outside the seat; testing/FR-1319, the seat run rerunning an early pass on the same tree or inputs
-  # Sync: it sets the gate root, the heavy-run port, the host seats and the cheap settings.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Gatehouse.{Config, Gates, GitFixture}
 
@@ -29,34 +28,20 @@ defmodule Gatehouse.GatesCheapBeforeSeatTest do
   end
 
   setup %{tmp_dir: dir} do
-    {:ok, socket} = :gen_tcp.listen(0, ip: {127, 0, 0, 1})
-    {:ok, port} = :inet.port(socket)
-    :gen_tcp.close(socket)
+    port = Gatehouse.Ports.heavy_port()
+
     host = Gatehouse.Ports.free_block(4) + 2
 
-    Config.put_override(:host_seats, [host, host - 2])
-    Config.put_override(:heavy_port, port)
-    Config.put_override(:heavy_wait_ms, 20_000)
-    Config.put_override(:disk_floor_env, :unset)
-    Config.put_override(:root, dir)
-    Config.put_override(:docker_free_bytes, {:ok, 100 * @gib})
-    Config.put_override(:cheap_env, %{})
+    Config.put_scoped(:host_seats, [host, host - 2])
+    Config.put_scoped(:heavy_port, port)
+    Config.put_scoped(:heavy_wait_ms, 20_000)
+    Config.put_scoped(:disk_floor_env, :unset)
+    Config.put_scoped(:root, dir)
+    Config.put_scoped(:docker_free_bytes, {:ok, 100 * @gib})
+    Config.put_scoped(:cheap_env, %{})
     GitFixture.repo!(dir, %{"a.txt" => "a\n", "b.txt" => "b\n", ".gitignore" => "/_build/\n"})
 
-    on_exit(fn ->
-      :persistent_term.erase(Gate)
-
-      for key <- [
-            :root,
-            :docker_free_bytes,
-            :heavy_port,
-            :host_seats,
-            :heavy_wait_ms,
-            :disk_floor_env,
-            :cheap_env
-          ],
-          do: Config.delete_override(key)
-    end)
+    on_exit(fn -> :persistent_term.erase(Gate) end)
 
     write_events(dir)
     {:ok, dir: dir, holder: hold([host, host - 2])}
@@ -223,7 +208,7 @@ defmodule Gatehouse.GatesCheapBeforeSeatTest do
 
   @tag scenario: "testing/FR-1318/S1"
   test "a cheap red takes no seat" do
-    Config.put_override(:heavy_wait_ms, 3_000)
+    Config.put_scoped(:heavy_wait_ms, 3_000)
     run = prepush(s1(), [])
 
     assert run.outcome == :raised, "the run ended #{inspect(run.outcome)}"
@@ -237,7 +222,7 @@ defmodule Gatehouse.GatesCheapBeforeSeatTest do
 
   @tag scenario: "testing/FR-1318/S2"
   test "the findings of the whole early stage print" do
-    Config.put_override(:heavy_wait_ms, 3_000)
+    Config.put_scoped(:heavy_wait_ms, 3_000)
     run = prepush(s1(rehearsal: {:error, "rehearsal finding"}), [])
 
     assert run.outcome == :raised, "the run ended #{inspect(run.outcome)}"
@@ -268,7 +253,7 @@ defmodule Gatehouse.GatesCheapBeforeSeatTest do
   @tag scenario: "testing/FR-1318/S4"
   test "--all and GATEHOUSE_CHEAP_STOP=0 wait for their seat first", %{holder: first} do
     for {opts, env} <- [{[all: true], %{}}, {[], %{"GATEHOUSE_CHEAP_STOP" => "0"}}] do
-      Config.put_override(:cheap_env, env)
+      Config.put_scoped(:cheap_env, env)
 
       holder =
         if Process.alive?(first), do: first, else: hold(Gatehouse.HeavyRun.Records.host_seats())

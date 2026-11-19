@@ -107,11 +107,11 @@ has to be correlated by hand eventually will not be.
     chore/commit-conventions
 
 Two prefixes are reserved and neither is yours to use. `loop/` is created by
-pawl, one per run, as `loop/<change-id>/<run-id>`. The change comes
-first so that a listing of a week's runs sorts by what the runs were for; the
-run id is last because two runs of one change must not collide.
+`mix lagrange.loop`, one per lane, as `loop/<change-id>/lane-<n>`. The change
+comes first so that a listing of a week's lanes sorts by what the lanes were
+for; the lane number is last because two lanes of one change must not collide.
 
-    loop/authorization-record-expired/20260825T101530
+    loop/authorization-record-expired/lane-1
 
 `claude/` is what Claude
 Code names a fresh worktree, and those names are generated rather than chosen:

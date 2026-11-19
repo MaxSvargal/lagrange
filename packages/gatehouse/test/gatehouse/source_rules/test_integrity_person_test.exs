@@ -1,9 +1,8 @@
 defmodule Gatehouse.SourceRules.TestIntegrityPersonTest do
   @moduledoc "A person's test rewrite is the baseline for its file (`verification/FR-1302`)."
   # guards: Gatehouse.SourceRules.TestIntegrity
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  import ExUnit.CaptureIO
   import Gatehouse.GitFixture
 
   alias Gatehouse.SourceRules.TestIntegrity
@@ -94,17 +93,17 @@ defmodule Gatehouse.SourceRules.TestIntegrityPersonTest do
     do:
       put!(dir, "lib/shop.ex", "defmodule Shop do\n  def total(xs), do: Enum.sum(xs) + 0\nend\n")
 
+  # The node's `Mix.Shell.Process` sends each line the run prints to this test.
   defp run(dir) do
-    Mix.shell(Mix.Shell.IO)
-    on_exit(fn -> Mix.shell(Mix.Shell.Process) end)
-
-    {capture_io(fn -> send(self(), {:result, TestIntegrity.run(dir, actor: :agent)}) end),
-     result()}
+    result = TestIntegrity.run(dir, actor: :agent)
+    {shell_output(), result}
   end
 
-  defp result do
+  defp shell_output(acc \\ []) do
     receive do
-      {:result, result} -> result
+      {:mix_shell, _kind, [text]} -> shell_output([text | acc])
+    after
+      0 -> acc |> Enum.reverse() |> Enum.join("\n")
     end
   end
 

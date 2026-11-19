@@ -10,6 +10,7 @@ defmodule Lagrange.Hosting.ApplicationLiveness do
   alias Lagrange.Hosting.OperationRecord
   alias Lagrange.Hosting.RoutingTargets
   alias Lagrange.Hosting.SandboxRecord
+  alias Lagrange.Hosting.StartRepair
 
   @connect_timeout_ms 2_000
   @held_ms 500
@@ -127,6 +128,10 @@ defmodule Lagrange.Hosting.ApplicationLiveness do
     end
 
     failed
+  end
+
+  defp settle(:ok, record, _hold_ms) do
+    StartRepair.record_migration_failure(record)
   end
 
   defp settle(result, _record, _hold_ms), do: result

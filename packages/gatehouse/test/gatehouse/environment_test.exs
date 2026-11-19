@@ -1,7 +1,6 @@
 defmodule Gatehouse.EnvironmentTest do
   @moduledoc "`testing/FR-1059` S1 to S5: a step the machine failed ends `environment`, not `failed`."
-  # Sync: it sets the gate root, the free-space reading, the docker executable and the heavy-run port.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Gatehouse.{Catches, Config, Gates, GitFixture, Memory, Result, Step, Verdicts}
   alias Mix.Tasks.Gatehouse.Run
@@ -18,36 +17,25 @@ defmodule Gatehouse.EnvironmentTest do
   end
 
   setup %{tmp_dir: dir} do
-    {:ok, socket} = :gen_tcp.listen(0, ip: {127, 0, 0, 1})
-    {:ok, port} = :inet.port(socket)
-    :gen_tcp.close(socket)
+    port = Gatehouse.Ports.heavy_port()
 
-    Config.put_override(:heavy_port, port)
-    Config.put_override(:heavy_runs, 1)
-    Config.put_override(:disk_floor_env, :unset)
-    Config.put_override(:root, dir)
-    Config.put_override(:docker_free_bytes, {:ok, 100 * @gib})
+    Config.put_scoped(:heavy_port, port)
+    Config.put_scoped(:heavy_runs, 1)
+    Config.put_scoped(:disk_floor_env, :unset)
+    Config.put_scoped(:root, dir)
+    Config.put_scoped(:docker_free_bytes, {:ok, 100 * @gib})
     GitFixture.repo!(dir, %{"a.txt" => "a\n", ".gitignore" => "/_build/\n"})
     File.write!(Path.join(dir, ".gatehouse.exs"), "[gates: Gatehouse.EnvironmentTest.Gate]")
 
     on_exit(fn ->
       File.chmod(Path.join(dir, "_build"), 0o755)
-      Config.delete_override(:environment_test_steps)
-      Config.delete_override(:environment_test_ran)
-      Config.delete_override(:root)
-      Config.delete_override(:docker_free_bytes)
-      Config.delete_override(:disk_free_bytes)
-      Config.delete_override(:heavy_port)
-      Config.delete_override(:heavy_runs)
-      Config.delete_override(:disk_floor_env)
-      Config.delete_override(:docker)
     end)
 
     {:ok, dir: dir}
   end
 
   defp steps(list) do
-    Config.put_override(
+    Config.put_scoped(
       :environment_test_steps,
       for {name, message} <- list do
         %Step{
@@ -67,7 +55,7 @@ defmodule Gatehouse.EnvironmentTest do
   # (the floor and the prepush preflight, `testing/FR-1236`).
   defp fills(after_bytes) do
     ran = :counters.new(1, [])
-    Config.put_override(:environment_test_ran, ran)
+    Config.put_scoped(:environment_test_ran, ran)
 
     fn -> if :counters.get(ran, 1) == 0, do: 40 * @gib, else: after_bytes end
   end
@@ -77,7 +65,7 @@ defmodule Gatehouse.EnvironmentTest do
     File.mkdir_p!(bin)
     File.write!(Path.join(bin, "docker"), "#!/bin/sh\nexit #{status}\n")
     File.chmod!(Path.join(bin, "docker"), 0o755)
-    Config.put_override(:docker, Path.join(bin, "docker"))
+    Config.put_scoped(:docker, Path.join(bin, "docker"))
   end
 
   defp shell_output(acc \\ []) do
@@ -160,7 +148,7 @@ defmodule Gatehouse.EnvironmentTest do
   test "code and environment together: both are named, the exit is 75 and no verdict is kept", %{
     dir: dir
   } do
-    Config.put_override(:disk_free_bytes, fills(90 * @mib))
+    Config.put_scoped(:disk_free_bytes, fills(90 * @mib))
     steps([{"format", "lib/a.ex:1: not formatted"}, {"build", @enospc}])
 
     assert catch_exit(Run.run(["precommit", "--json"])) == {:shutdown, 75}
@@ -209,13 +197,12 @@ defmodule Gatehouse.EnvironmentTest do
 
   test "a prepush whose wait for its seat runs out prints one heavy_run environment row and exits 75" do
     {:ok, holder} = :gen_tcp.listen(Config.override(:heavy_port), ip: {127, 0, 0, 1})
-    Config.put_override(:heavy_wait_ms, 0)
+    Config.put_scoped(:heavy_wait_ms, 0)
     steps([{"fine", nil}])
 
     try do
       assert catch_exit(Run.run(["prepush", "--json"])) == {:shutdown, 75}
     after
-      Config.delete_override(:heavy_wait_ms)
       :gen_tcp.close(holder)
     end
 

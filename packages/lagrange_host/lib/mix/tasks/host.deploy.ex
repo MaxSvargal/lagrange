@@ -13,12 +13,22 @@ defmodule Mix.Tasks.Host.Deploy do
   with no reason refuses the deploy before the push.
   At the end of that window it asks the serving release for the sandbox records failed by
   a host cause, those starting past the start's hold and the firing operator alerts
-  (`deployment/FR-223`, `LagrangeHost.Health`); any of them fails the deploy.
+  (`deployment/FR-223`, `LagrangeHost.Health`); any of them fails the deploy. Then it
+  requests the `published_sample` of `ops/host.exs` (all by default) of the hostnames whose
+  environment's latest deployment went live, three at a time, waiting through the starting
+  page (`deployment/FR-311`, `LagrangeHost.Published`): an answer other than 2xx, the
+  starting page or the not-published page fails the deploy, the not-published page warns,
+  and `mix host.sites` requests them again.
   A deploy that fails, degrades or meets a health finding appends one `host` row to the
   lessons journal when Gatehouse is loaded and the product commits `openspec/lessons.tsv`
   (`verification/FR-1014`).
 
-      mix host.deploy [--host NAME] [--no-start] [--dry-run] [--json]
+      mix host.deploy [--host NAME] [--no-start] [--allow-unmerged] [--dry-run] [--json]
+
+  HEAD must be on `origin`'s default branch, fetched first, so the host never serves a
+  commit that branch lacks (`deployment/FR-312`); `--allow-unmerged` deploys it anyway. The
+  default branch is `origin/HEAD`, else what `git ls-remote --symref origin HEAD` names. A
+  checkout with no `origin` remote, and `--dry-run`, are not checked.
 
   The host half holds the deploy lock, so a second deploy is refused while one runs.
   The new slot's setup runs the product's boot checks first (`platform/FR-073`), so a
@@ -51,7 +61,9 @@ defmodule Mix.Tasks.Host.Deploy do
   @doc false
   def run(argv, deps) do
     {opts, _, _} =
-      OptionParser.parse(argv, strict: [host: :string, no_start: :boolean] ++ Report.switches())
+      OptionParser.parse(argv,
+        strict: [host: :string, no_start: :boolean, allow_unmerged: :boolean] ++ Report.switches()
+      )
 
     root = File.cwd!()
     config = LagrangeHost.load(root)
@@ -70,6 +82,7 @@ defmodule Mix.Tasks.Host.Deploy do
 
     {sha, 0} = System.cmd("git", ["rev-parse", "HEAD"], cd: root)
     sha = String.trim(sha)
+    unless opts[:allow_unmerged] || opts[:dry_run], do: merged!(root, sha)
     no_start = if opts[:no_start], do: ["--no-start"], else: []
     {script, env} = LagrangeHost.workstation_script(config, root, "deploy.sh")
 
@@ -123,7 +136,8 @@ defmodule Mix.Tasks.Host.Deploy do
         from = DateTime.utc_now()
         status = Report.status(config, root, opts[:host], deps)
         logs = settled(config, root, opts, deps, from)
-        health = health(config, root, opts, deps)
+        {health, published} = health(config, root, opts, deps)
+        health = health ++ published(config, published, deps)
         items = digest(log) ++ logs ++ health ++ status
 
         case {failing(health), failing(items)} do
@@ -177,15 +191,90 @@ defmodule Mix.Tasks.Host.Deploy do
       {:ok, output, _status} ->
         {:ok, host} = LagrangeHost.Inventory.resolve(config, root, opts[:host])
 
-        LagrangeHost.Health.items(output, fn list ->
-          {exe, args} =
-            LagrangeHost.Remote.ssh(host.ssh, LagrangeHost.Health.command(config, list))
+        items =
+          LagrangeHost.Health.items(output, fn list ->
+            {exe, args} =
+              LagrangeHost.Remote.ssh(host.ssh, LagrangeHost.Health.command(config, list))
 
-          Enum.join([exe | args], " ")
-        end)
+            Enum.join([exe | args], " ")
+          end)
+
+        {items, LagrangeHost.Health.published(output)}
 
       {:error, message} ->
         Mix.raise("host.deploy: #{message}")
+    end
+  end
+
+  defp published(config, hostnames, deps) do
+    opts =
+      [sample: config.published_sample] ++ Keyword.take(deps, [:request, :sleep, :now, :wait])
+
+    LagrangeHost.Published.report(hostnames, "mix host.sites", opts)
+  rescue
+    error -> [published_failed(Exception.message(error))]
+  catch
+    :exit, reason -> [published_failed(Exception.format_exit(reason))]
+  end
+
+  defp published_failed(reason),
+    do:
+      Report.item(
+        "fail",
+        "published",
+        "requesting the published hosts failed: #{reason}",
+        "mix host.sites"
+      )
+
+  defp merged!(root, sha) do
+    git =
+      &System.cmd("git", &1,
+        cd: root,
+        stderr_to_stdout: true,
+        env: [{"GIT_TERMINAL_PROMPT", "0"}]
+      )
+
+    with {_url, 0} <- git.(["remote", "get-url", "origin"]) do
+      branch = default_branch(git)
+
+      with {output, status} when status != 0 <- git.(["fetch", "--quiet", "origin", branch]),
+           do: Mix.raise("host.deploy: fetching origin/#{branch} failed: #{String.trim(output)}")
+
+      case git.(["merge-base", "--is-ancestor", sha, "origin/#{branch}"]) do
+        {_, 0} ->
+          :ok
+
+        _not_merged ->
+          Mix.raise(
+            "host.deploy: HEAD #{String.slice(sha, 0, 12)} is not on origin/#{branch}, so the " <>
+              "host would serve a commit #{branch} lacks; merge it into #{branch}, push and " <>
+              "deploy from there, or pass --allow-unmerged to deploy it anyway"
+          )
+      end
+    end
+  end
+
+  defp default_branch(git) do
+    with {_, status} when status != 0 <-
+           git.(["symbolic-ref", "--short", "refs/remotes/origin/HEAD"]),
+         {output, 0} <- git.(["ls-remote", "--symref", "origin", "HEAD"]),
+         [_, branch] <- Regex.run(~r{^ref: refs/heads/(\S+)\s+HEAD$}m, output) do
+      branch
+    else
+      {"origin/" <> branch, 0} ->
+        String.trim(branch)
+
+      failed ->
+        reason =
+          case failed do
+            {output, _status} -> String.trim(output)
+            nil -> "origin names no HEAD branch"
+          end
+
+        Mix.raise(
+          "host.deploy: origin's default branch is unknown: #{reason}; run " <>
+            "`git remote set-head origin --auto`, or pass --allow-unmerged"
+        )
     end
   end
 

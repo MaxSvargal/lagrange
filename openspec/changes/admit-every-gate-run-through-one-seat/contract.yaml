@@ -1,0 +1,66 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: gates/FR-056/S1
+    test: test/gatehouse/seat_test.exs
+    app: gatehouse_seat
+  - id: gates/FR-056/S2
+    test: test/gatehouse/seat_test.exs
+    app: gatehouse_seat
+  - id: gates/FR-056/S3
+    test: test/gatehouse/seat_test.exs
+    app: gatehouse_seat
+  - id: gates/FR-056/S4
+    test: test/gatehouse/seat_test.exs
+    app: gatehouse_seat
+  - id: gates/FR-056/S5
+    test: test/gatehouse/seat_test.exs
+    app: gatehouse_seat
+  - id: gates/FR-057/S1
+    test: test/gatehouse/seat_queue_test.exs
+    app: gatehouse_seat
+  - id: gates/FR-057/S2
+    test: test/gatehouse/seat_queue_test.exs
+    app: gatehouse_seat
+  - id: gates/FR-057/S3
+    test: test/gatehouse/seat_queue_test.exs
+    app: gatehouse_seat
+  - id: gates/FR-057/S4
+    test: test/gatehouse/seat_queue_test.exs
+    app: gatehouse_seat
+  - id: gates/FR-058/S1
+    test: test/mix/tasks/gatehouse_door_test.exs
+    app: gatehouse_seat
+  - id: gates/FR-058/S2
+    test: test/gatehouse/ladder_check_test.exs
+    app: gatehouse
+  - id: gates/FR-058/S3
+    test: test/mix/tasks/gatehouse_door_test.exs
+    app: gatehouse_seat
+  - id: gates/FR-059/S1
+    test: test/gatehouse/gates_heavy_rung_test.exs
+    app: gatehouse
+  - id: gates/FR-059/S2
+    test: test/gatehouse/gates_heavy_rung_test.exs
+    app: gatehouse
+  - id: gates/FR-059/S3
+    test: test/gatehouse/gates_heavy_rung_test.exs
+    app: gatehouse
+  - id: gates/FR-060/S1
+    test: test/gatehouse/heavy_run/route_targets_test.exs
+    app: gatehouse
+  - id: gates/FR-060/S2
+    test: test/gatehouse/heavy_run/route_targets_test.exs
+    app: gatehouse
+  - id: gates/FR-060/S3
+    test: test/gatehouse/heavy_run/route_targets_test.exs
+    app: gatehouse
+  - id: gates/FR-060/S4
+    test: test/lagrange_host/loop_host_scripts_test.exs
+    app: lagrange_host

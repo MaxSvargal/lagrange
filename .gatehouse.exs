@@ -59,6 +59,11 @@
     ],
     app_depth: 2,
     serial_tags: [:machine_global],
+    # Functions a `setup` that ignores its context may not call: build them
+    # once with `LagrangeTestKit.Fixtures.once/2` in `setup_all`
+    # (`setup_rebuilds`, testing/FR-1100). Task 3.3.1 of
+    # make-tests-fast-by-construction seeds it from 1.1, as `{Module, :function}`.
+    fixture_builders: [],
     shared_tags: [:integration_docker, :a11y, :playwright],
     store: "lagrange-test-passes",
     lanes: Ops.Lanes,
@@ -73,7 +78,7 @@
       register: ["ops/baselines/pipeline_stages.tsv"],
       lock: ["openspec/specs/obligations.lock"],
       bytes: ["**/bytes.ceiling", "**/options.ceiling"],
-      keyed: ["**/test.ceiling", "**/complexity.ceiling"],
+      keyed: ["**/test.ceiling", "**/time.ceiling", "**/complexity.ceiling"],
       package_surface: ["packages/*/surface.baseline"],
       scalar: ["**/*.ceiling"],
       baseline: ["ops/baselines/*.tsv"]

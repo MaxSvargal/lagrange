@@ -61,6 +61,7 @@ its example under `test/examples/`. Anything not listed is internal.
 | `@tag :quarantine` | quarantine-with-an-owner | `retry`, `skip` | `test/examples/quarantine_test.exs` |
 | `LagrangeTestKit.ConnCase.as_owner/2` | lowest-layer | `basic_auth_header` | `test/examples/as_owner_test.exs` |
 | `@tag :tmp_dir` | lifecycle-in-the-test | `tmp_dir` | `test/examples/tmp_dir_test.exs` |
+| `LagrangeTestKit.Fixtures.once/2` | lifecycle-in-the-test | `setup_rebuilds` | `test/examples/fixtures_once_test.exs` |
 | `LagrangeTestKit.start/1` | declared-tiers | `ad_hoc_excludes` | `test/test_helper.exs` |
 | `Lagrange.Engine.Test.settle/2` | drain-once | `platform_mechanics` | `test/lagrange/engine/settle_test.exs` |
 | `Lagrange.Engine.Test.Generators.run/1` | seed-state-directly | `action_chains` | `test/lagrange/test_kit/given_names_test.exs` |
