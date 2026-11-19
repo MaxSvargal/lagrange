@@ -5,8 +5,7 @@ defmodule Lagrange.Accounts.NotificationAvailableForTest do
   on in an organization where it can.
   """
   # protects: a notification on a channel the organization cannot use goes by email instead of nowhere
-  # Sync: node_global -- `Declaration.load!/0` writes a persistent term
-  use Lagrange.Platform.DataCase, async: false
+  use Lagrange.Platform.DataCase, async: true
 
   import LagrangeTestKit.Config, only: [with_config: 2]
 
@@ -58,9 +57,7 @@ defmodule Lagrange.Accounts.NotificationAvailableForTest do
   end
 
   setup do
-    on_exit(fn -> Declaration.load!() end)
     with_config(:lagrange_kernel, product: SmsProduct)
-    Declaration.load!()
 
     without = Generators.Tenancy.active_tenant()
     with_provider = Generators.Tenancy.active_tenant()

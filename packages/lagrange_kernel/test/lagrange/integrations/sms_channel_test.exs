@@ -5,8 +5,7 @@ defmodule Lagrange.Integrations.SmsChannelTest do
   email instead when the organization has none or it is paused.
   """
   # protects: an SMS notification reaches the person through the organization's connection or by email, never nowhere
-  # Sync: node_global -- `Declaration.load!/0` writes a persistent term
-  use Lagrange.Platform.DataCase, async: false
+  use Lagrange.Platform.DataCase, async: true
 
   import Lagrange.TestKit.Context, only: [scope_for: 2]
   import LagrangeTestKit.Config, only: [with_config: 2]
@@ -14,7 +13,6 @@ defmodule Lagrange.Integrations.SmsChannelTest do
   alias Lagrange.Accounts.Notification
   alias Lagrange.Integrations
   alias Lagrange.Platform.TestSupport.Generators
-  alias Lagrange.Product.Declaration
 
   @phone "+15550100"
 
@@ -50,9 +48,7 @@ defmodule Lagrange.Integrations.SmsChannelTest do
   end
 
   setup do
-    on_exit(fn -> Declaration.load!() end)
     with_config(:lagrange_kernel, product: SmsProduct)
-    Declaration.load!()
 
     tenant = Generators.Tenancy.active_tenant()
     {owner, _password} = Generators.Accounts.user()

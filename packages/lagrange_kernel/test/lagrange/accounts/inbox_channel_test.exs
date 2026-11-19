@@ -4,8 +4,7 @@ defmodule Lagrange.Accounts.InboxChannelTest do
   keeps a member's notification as an inbox entry, with no linked address.
   """
   # protects: the in-app channel needs no messenger link
-  # Sync: node_global -- `Declaration.load!/0` writes a persistent term
-  use Lagrange.Platform.DataCase, async: false
+  use Lagrange.Platform.DataCase, async: true
 
   import LagrangeTestKit.Config, only: [with_config: 2]
   import Swoosh.Email, except: [from: 2]
@@ -16,7 +15,6 @@ defmodule Lagrange.Accounts.InboxChannelTest do
   alias Lagrange.Accounts.Notification.Channel
   alias Lagrange.Accounts.Notification.Mail
   alias Lagrange.Platform.TestSupport.Generators
-  alias Lagrange.Product.Declaration
 
   defmodule InAppProduct do
     @moduledoc false
@@ -34,9 +32,7 @@ defmodule Lagrange.Accounts.InboxChannelTest do
   end
 
   setup do
-    on_exit(fn -> Declaration.load!() end)
     with_config(:lagrange_kernel, product: InAppProduct)
-    Declaration.load!()
 
     tenant = Generators.Tenancy.active_tenant()
     {member, _password} = Generators.Accounts.user()

@@ -48,17 +48,28 @@ defmodule Lagrange.Product.Declaration do
       extensions: Info.extensions(product)
     }
 
-    :persistent_term.put(@key, declaration)
+    unless scoped?(), do: :persistent_term.put(@key, declaration)
     declaration
   end
 
   @doc "The cached declaration, loading it on first use."
   @spec get() :: t()
   def get do
-    case :persistent_term.get(@key, nil) do
-      nil -> load!()
-      declaration -> declaration
+    case not scoped?() and :persistent_term.get(@key, nil) do
+      declaration when is_map(declaration) -> declaration
+      _none -> load!()
     end
+  end
+
+  # Compiled for `:test`, a product a test scoped with the test kit's
+  # `with_config/2` is that test's alone (`testing/FR-025`): its declaration
+  # is built on each read and never cached, so the node's cache stays the
+  # release's and tests with their own products run side by side.
+  if Mix.env() == :test and Code.ensure_loaded?(LagrangeTestKit.Config) do
+    defp scoped?,
+      do: match?({:ok, _product}, LagrangeTestKit.Config.override(:lagrange_kernel, :product))
+  else
+    defp scoped?, do: false
   end
 
   @spec identity() :: map()

@@ -5,15 +5,13 @@ defmodule Lagrange.Accounts.NotificationDefaultsTest do
   decides its own channel only, and no record is written for the person.
   """
   # protects: a declared default channel tells a person who has not answered on it
-  # Sync: node_global -- `Declaration.load!/0` writes a persistent term
-  use Lagrange.Platform.DataCase, async: false
+  use Lagrange.Platform.DataCase, async: true
 
   import LagrangeTestKit.Config, only: [with_config: 2]
 
   alias Lagrange.Accounts.Notification
   alias Lagrange.Accounts.NotificationPreference
   alias Lagrange.Platform.TestSupport.Generators
-  alias Lagrange.Product.Declaration
 
   defmodule Pager do
     @moduledoc false
@@ -63,9 +61,7 @@ defmodule Lagrange.Accounts.NotificationDefaultsTest do
   end
 
   setup do
-    on_exit(fn -> Declaration.load!() end)
     with_config(:lagrange_kernel, product: DefaultsProduct)
-    Declaration.load!()
 
     tenant = Generators.Tenancy.active_tenant()
     %{tenant: tenant, member: member(tenant)}

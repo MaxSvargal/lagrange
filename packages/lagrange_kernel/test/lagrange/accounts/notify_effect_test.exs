@@ -5,8 +5,7 @@ defmodule Lagrange.Accounts.NotifyEffectTest do
   action notifies nobody; a sender written before is unchanged.
   """
   # protects: a declared notification reaches each recipient once its action commits
-  # Sync: node_global -- `Declaration.load!/0` writes a persistent term
-  use Lagrange.Platform.DataCase, async: false
+  use Lagrange.Platform.DataCase, async: true
 
   import LagrangeTestKit.Config, only: [with_config: 2]
 
@@ -49,9 +48,7 @@ defmodule Lagrange.Accounts.NotifyEffectTest do
   end
 
   setup do
-    on_exit(fn -> Lagrange.Product.Declaration.load!() end)
     with_config(:lagrange_kernel, product: ReportsProduct)
-    Lagrange.Product.Declaration.load!()
 
     tenant = Generators.Tenancy.active_tenant()
     {member, _password} = Generators.Accounts.user()

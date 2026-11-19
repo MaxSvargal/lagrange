@@ -5,8 +5,7 @@ defmodule Lagrange.Accounts.NotificationReadersTest do
   tells nobody.
   """
   # protects: a recipient who cannot read the subject is told on no channel
-  # Sync: node_global -- `Declaration.load!/0` writes a persistent term
-  use Lagrange.Platform.DataCase, async: false
+  use Lagrange.Platform.DataCase, async: true
 
   import ExUnit.CaptureLog
   import LagrangeTestKit.Config, only: [with_config: 2]
@@ -14,7 +13,6 @@ defmodule Lagrange.Accounts.NotificationReadersTest do
   alias Lagrange.Accounts.InboxEntry
   alias Lagrange.Accounts.Notification
   alias Lagrange.Platform.TestSupport.Generators
-  alias Lagrange.Product.Declaration
 
   defmodule DealWon do
     @moduledoc false
@@ -52,9 +50,7 @@ defmodule Lagrange.Accounts.NotificationReadersTest do
   end
 
   setup do
-    on_exit(fn -> Declaration.load!() end)
     with_config(:lagrange_kernel, product: ReadersProduct)
-    Declaration.load!()
 
     tenant = Generators.Tenancy.active_tenant()
     deal = Ash.UUID.generate()
