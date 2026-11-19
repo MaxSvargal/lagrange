@@ -69,6 +69,15 @@ defmodule Lagrange.Hosting.StuckStartingTest do
     assert {:ok, %Oban.Job{state: "scheduled"}} = AwaitCapacity.await(record.id)
   end
 
+  @tag scenario: "sandbox/FR-323/S1"
+  test "a start no request ever reached is withdrawn though its wait is queued" do
+    record = starting(20)
+    {:ok, _job} = AwaitCapacity.await(record.id)
+
+    assert Placements.withdraw_stale_starts() == 1
+    assert reload(record).state == :stopped
+  end
+
   @tag scenario: "sandbox/FR-323/S2"
   test "a start a visitor waits for stays queued" do
     record = starting(20) |> set("last_request_at", 2)

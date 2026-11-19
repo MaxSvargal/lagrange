@@ -164,6 +164,63 @@ defmodule Lagrange.Hosting.Deployments.AwaitCapacityTest do
     assert reload(serving).state == :live
   end
 
+  @tag scenario: "sandbox/FR-321/S3"
+  test "a cancel that lands while room is being taken stays cancelled" do
+    {run, serving} = building_run()
+
+    Phases.bind_start(fn _target ->
+      if Process.get(:tried) do
+        Ash.update!(reload(run.deployment), %{to: :cancelled},
+          action: :advance,
+          authorize?: false
+        )
+
+        {:ok, :record}
+      else
+        Process.put(:tried, true)
+        @full
+      end
+    end)
+
+    assert {:error, _refused, run} =
+             ExUnit.CaptureLog.with_log(fn -> Phases.started_with_room(run) end) |> elem(0)
+
+    assert run.deployment.state == :cancelled
+    assert reload(run.deployment).state == :cancelled
+    assert reload(serving).state == :live
+  end
+
+  @tag scenario: "sandbox/FR-321/S1"
+  test "a build resumed while awaiting room keeps waiting and goes on" do
+    world = world()
+
+    run = %{
+      deployment: deployment(world, [:proving, :building, :awaiting_capacity]),
+      world: world
+    }
+
+    answering([@full, {:ok, :record}])
+
+    assert {:ok, :record, run} = Phases.started_with_room(run)
+    assert run.deployment.state == :building
+  end
+
+  test "a build resumed past its deadline fails without another wait" do
+    world = world()
+
+    run = %{
+      deployment: deployment(world, [:proving, :building, :awaiting_capacity]),
+      world: world
+    }
+
+    long_ago = DateTime.utc_now() |> DateTime.add(-1, :hour) |> DateTime.to_iso8601()
+    run = put_in(run.deployment.phase_times["awaiting_capacity"], long_ago)
+    answering([])
+
+    assert {:error, {:sandbox_unavailable, :no_capacity}, run} = Phases.started_with_room(run)
+    assert run.deployment.state == :awaiting_capacity
+  end
+
   test "any other unavailable reason fails without waiting" do
     {run, _serving} = building_run()
     answering([{:error, {:sandbox_unavailable, :template_missing}}, {:ok, :record}])
