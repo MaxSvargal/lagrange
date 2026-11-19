@@ -163,12 +163,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
-
-## Decision
-
 By: person (owner, standing permission 13)
 Date: 2026-11-19
 Rationale: accepted as recommended (option A); a derived subject is the change title and task id, which every product hook accepts; supersedes SCR-001's clause cut and one-word refusal. No FR-237 task is ticked, so nothing built is undone.
