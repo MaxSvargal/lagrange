@@ -195,7 +195,14 @@ defmodule Lagrange.Accounts do
       define(:messenger_links_enabled_for, action: :enabled_for, args: [:user_id])
     end
 
-    resource(Lagrange.Accounts.InboxEntry)
+    # The person's own inbox in the bound organization; `keep` is written by
+    # the in-app channel adapter only.
+    resource Lagrange.Accounts.InboxEntry do
+      define(:inbox, action: :inbox)
+      define(:mark_read, action: :mark_read)
+      define(:mark_all_read, action: :mark_all_read)
+      define(:unread_count, action: :unread_count)
+    end
 
     resource Lagrange.Accounts.NotificationPreference do
       define(:set_notification_preference, action: :set)

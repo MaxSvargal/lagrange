@@ -6,7 +6,12 @@
   Caught-by: packages/lagrange_kernel/test/lagrange/accounts/inbox_entry_test.exs:70 -- "the same case updates its entry and marks it unread"
   Fault-injection: packages/lagrange_kernel/lib/lagrange/accounts/inbox_entry.ex -- `one_entry_per_case` without `:subject`
   Caught-by: packages/lagrange_kernel/test/lagrange/accounts/inbox_entry_test.exs:57 -- "the same case updates its entry and marks it unread" (the upsert names no unique index the migration made and fails)
-- [ ] 1.2 Write `accounts/FR-088/S1` to `S3` first in `test/lagrange/accounts/inbox_reads_test.exs`; then add `inbox` (keyset, newest first), `mark_read`, `mark_all_read`, `unread_count` with the actor policy and code interfaces on `Lagrange.Accounts` (D2). Verify the three scenarios. Oracle: a policy that checks membership instead of `user_id == actor(:id)` lets B read A's entry and fails S2; a count that skips the tenant fails S3. {tokens: 40000}
+- [x] 1.2 Write `accounts/FR-088/S1` to `S3` first in `test/lagrange/accounts/inbox_reads_test.exs`; then add `inbox` (keyset, newest first), `mark_read`, `mark_all_read`, `unread_count` with the actor policy and code interfaces on `Lagrange.Accounts` (D2). Verify the three scenarios. Oracle: a policy that checks membership instead of `user_id == actor(:id)` lets B read A's entry and fails S2; a count that skips the tenant fails S3. {tokens: 40000}
+  Verify: `cd packages/lagrange_kernel && mix test test/lagrange/accounts/inbox_reads_test.exs test/lagrange/accounts/inbox_entry_test.exs` (FR-088/S1 to S3 and FR-087 green). Every call runs under the scope `Binding.bind/2` gives, and the read and update policy also forbids a row outside the scope's `tenant_id`, which is the form `tenant_isolation` recognises; `inbox_entries` gets its list and unread indexes.
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/accounts/inbox_entry.ex -- the read and update policy authorizes `ActorIsScopeMember` instead of `user_id == actor(:id)`
+  Caught-by: packages/lagrange_kernel/test/lagrange/accounts/inbox_reads_test.exs:63 -- "another person's entry is out of reach"
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/accounts/inbox_entry/unread_count.ex -- the count drops the tenant
+  Caught-by: packages/lagrange_kernel/test/lagrange/accounts/inbox_reads_test.exs:87 -- "another organization's entries stay there"
 
 ## 2. The channel and the topic
 

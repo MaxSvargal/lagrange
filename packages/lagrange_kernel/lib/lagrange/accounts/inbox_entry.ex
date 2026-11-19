@@ -7,7 +7,8 @@ defmodule Lagrange.Accounts.InboxEntry do
   it unread; without one it adds an entry.
 
   `keep` is the platform's write, made by the in-app channel adapter with
-  `authorize?: false`; no actor may call it.
+  `authorize?: false`; no actor may call it. A person lists, counts and
+  marks only their own entries in the bound organization (`accounts/FR-088`).
   """
   @moduledoc tier: :public
   use Ash.Resource,
@@ -26,6 +27,16 @@ defmodule Lagrange.Accounts.InboxEntry do
     references do
       reference(:user, on_delete: :delete)
     end
+
+    custom_indexes do
+      index([:tenant_id, :user_id, :updated_at, :id], concurrently: true)
+
+      index([:tenant_id, :user_id],
+        name: "inbox_entries_unread_index",
+        where: "read_at IS NULL",
+        concurrently: true
+      )
+    end
   end
 
   policies do
@@ -33,8 +44,15 @@ defmodule Lagrange.Accounts.InboxEntry do
       forbid_if(always())
     end
 
-    policy action_type(:read) do
+    # The actor's own entries in the organization the scope is bound to.
+    policy action_type([:read, :update]) do
+      forbid_unless(expr(tenant_id == ^context(:tenant_id)))
       authorize_if(expr(user_id == ^actor(:id)))
+    end
+
+    # Each runs its read or write as the actor, under the policy above.
+    policy action([:mark_all_read, :unread_count]) do
+      authorize_if(actor_present())
     end
   end
 
@@ -119,6 +137,28 @@ defmodule Lagrange.Accounts.InboxEntry do
       upsert_identity(:one_entry_per_case)
       upsert_fields([:subject_ref, :title, :body, :action, :read_at, :updated_at])
       change(set_attribute(:read_at, nil))
+    end
+
+    read :inbox do
+      description("The actor's entries in the bound organization, newest first.")
+      prepare(build(sort: [updated_at: :desc, id: :desc]))
+      pagination(keyset?: true, default_limit: 20)
+    end
+
+    update :mark_read do
+      description("Marks one of the actor's entries read.")
+      accept([])
+      change(set_attribute(:read_at, &DateTime.utc_now/0))
+    end
+
+    action :mark_all_read do
+      description("Marks every unread entry of the actor in the bound organization read.")
+      run(Lagrange.Accounts.InboxEntry.MarkAllRead)
+    end
+
+    action :unread_count, :integer do
+      description("The actor's unread entries in the bound organization.")
+      run(Lagrange.Accounts.InboxEntry.UnreadCount)
     end
   end
 
