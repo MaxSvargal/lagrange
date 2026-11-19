@@ -93,6 +93,14 @@
   `heavy_run: [hang_minutes:]`, 30 by default, read when it is enqueued; it
   ends 124 and leaves a `heavy_end` event (`testing/FR-1356`). `0` turns the
   check off.
+- A run that holds a heavy seat itself (`mix gatehouse.run prepush`,
+  `mix test.lanes`) ends itself after `heavy_run: [hold_max_minutes:]`, 180
+  by default, or after `hang_minutes` of silence with no CPU: it stops what
+  it started, frees the seat, exits 124 and leaves a `heavy_end` event with
+  `end: wall_time` or `hung` (`testing/FR-1416`). `0` turns either off.
+  `mix gatehouse.heavy status` lists every held seat with its account and
+  repo, and a queued run's `waiting:` names the holder (`testing/FR-1414`,
+  `FR-1415`); never end another run's holder by hand.
 - Every child VM of a gate or lane runs on its seat's share of the cores
   (`testing/FR-1284`): `+S N:N` in `ERL_AFLAGS`, N the online schedulers
   over `GATEHOUSE_SEATS`, over the lane's units, at least 2.

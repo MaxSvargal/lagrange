@@ -17,7 +17,7 @@ defmodule Gatehouse.HeavyRun do
   down, their records in `/tmp` (`testing/FR-1231`).
   """
 
-  alias Gatehouse.HeavyRun.{Arrival, DockerDisk, Records, Turns}
+  alias Gatehouse.HeavyRun.{Arrival, Bound, DockerDisk, Records, Turns}
 
   @port 47_047
   @port_env "GATEHOUSE_HEAVY_PORT"
@@ -48,10 +48,12 @@ defmodule Gatehouse.HeavyRun do
         host_seat(label, opts, fn ->
           DockerDisk.check!()
           System.put_env(@inside_env, token)
+          bound = Bound.start(label, opts[:root] || Gatehouse.Config.root())
 
           try do
             fun.()
           after
+            Bound.stop(bound)
             System.delete_env(@inside_env)
           end
         end)
@@ -85,11 +87,13 @@ defmodule Gatehouse.HeavyRun do
   @doc """
   Takes a free seat and a free host seat for `label` without waiting, for
   the queue's admission (`Gatehouse.HeavyRun.Queue`): the token marks the
-  run's children, and `release` frees both.
+  run's children, and `release` frees both. When none is free it names the
+  first busy seat (`testing/FR-1414`): the account's first seat, or the
+  first host seat when only the host seats are all held.
   """
-  @spec admit(String.t()) :: {:ok, String.t(), (-> :ok)} | :busy
+  @spec admit(String.t()) :: {:ok, String.t(), (-> :ok)} | {:busy, pos_integer()}
   def admit(label) do
-    with {socket, port} <- Enum.find_value(seats(), &seize/1) || :busy,
+    with {:ok, {socket, port}} <- admit_seat(),
          {:ok, host} <- admit_host(socket) do
       token = Records.write(port, label)
       host_port = host && elem(host, 1)
@@ -107,6 +111,13 @@ defmodule Gatehouse.HeavyRun do
     end
   end
 
+  defp admit_seat do
+    case Enum.find_value(seats(), &seize/1) do
+      nil -> {:busy, hd(seats())}
+      seat -> {:ok, seat}
+    end
+  end
+
   defp admit_host(socket) do
     case Records.host_seats() do
       [] ->
@@ -116,7 +127,7 @@ defmodule Gatehouse.HeavyRun do
         case Enum.find_value(ports, &seize/1) do
           nil ->
             :gen_tcp.close(socket)
-            :busy
+            {:busy, hd(ports)}
 
           host ->
             {:ok, host}
@@ -361,15 +372,17 @@ defmodule Gatehouse.HeavyRun do
   defp holders(ports), do: Enum.map_join(ports, "; ", &holder/1)
 
   defp holder(port) do
-    with %{"label" => label, "pid" => pid, "dir" => dir, "since" => since} <- Records.read(port),
+    with %{"label" => label, "pid" => pid, "dir" => dir, "since" => since} = record <-
+           Records.read(port),
          true <- alive?(pid) do
-      "#{label} (pid #{pid}, in #{dir}, since #{since})"
+      owner = if owner = Records.owner(record), do: "#{owner}, ", else: ""
+      "#{label} (pid #{pid}, #{owner}in #{dir}, since #{since})"
     else
       _ -> "a process with no record; find it with: lsof -nP -iTCP:#{port} -sTCP:LISTEN"
     end
   end
 
-  defp alive?(pid), do: match?({_, 0}, System.cmd("ps", ["-p", pid], stderr_to_stdout: true))
+  defp alive?(pid), do: Records.alive?(pid)
 
   defp inside, do: Enum.find(seats(), &inside?/1)
 
@@ -388,7 +401,9 @@ defmodule Gatehouse.HeavyRun do
     end
   end
 
-  defp seats, do: for(index <- 0..(runs() - 1), do: port() - 2 * index)
+  @doc false
+  @spec seats() :: [pos_integer()]
+  def seats, do: for(index <- 0..(runs() - 1), do: port() - 2 * index)
 
   @doc "The number of heavy seats of this product on this machine."
   @spec count() :: pos_integer()
