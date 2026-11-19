@@ -58,7 +58,11 @@ fi
 
 seats="${LANE_GATE_SEATS:-2}"
 floor="${LANE_GATE_FLOOR:-4}"
+poll="${LANE_GATE_POLL_S:-5}"
+case "$poll" in '' | *[!0-9]* | 0) die "LANE_GATE_POLL_S=$poll is not a whole number of seconds over 0" ;; esac
 mkdir -p "$LANE_GATE_LOGS"
+# A write into a client's closed pipe fails instead of killing the entry, so its end still runs.
+trap '' PIPE
 
 seat_clone() { if [ "$1" -eq 1 ]; then printf '%s' "$LANE_GATE_CLONE"; else printf '%s-%s' "$LANE_GATE_CLONE" "$1"; fi; }
 seat_lock() { printf '%s/lane-gate-%s-%s.lock' "$LANE_GATE_LOGS" "$repo" "$1"; }
@@ -89,13 +93,56 @@ holders() {
   printf '%s' "${out#; }"
 }
 
-seat="" lock="" clone="" restore="" unit="" child=""
+# Sends LOG's new bytes to standard output every poll; on USR1 it drains the rest and stops. It ends 1 once a write
+# fails, so the entry learns that its client is gone, and it is a process of its own, so a write blocked on a full
+# window blocks only itself. Only `wc -c`, `tail -c +N` and `head -c N`: the role's tests run this on macOS.
+copy_log() {
+  local log="$1" off=0 size last="" nap
+  trap - EXIT HUP INT TERM
+  trap 'last=1' USR1
+  set +e
+  while :; do
+    size="$(wc -c < "$log" 2>/dev/null | tr -d '[:space:]')"
+    [ -n "$size" ] || size="$off"
+    if [ "$size" -gt "$off" ]; then
+      tail -c +"$((off + 1))" "$log" | head -c "$((size - off))" || exit 1
+      off="$size"
+    fi
+    [ -z "$last" ] || exit 0
+    sleep "$poll" &
+    nap=$!
+    wait "$nap"
+    kill "$nap" 2>/dev/null
+  done
+}
+
+# Drains the copier and waits for it, a blocked one at most two seconds.
+stop_copier() {
+  local i=0
+  [ -n "$copier" ] || return 0
+  kill -USR1 "$copier" 2>/dev/null || true
+  while kill -0 "$copier" 2>/dev/null && [ "$i" -lt 20 ]; do
+    sleep 0.1
+    i=$((i + 1))
+  done
+  kill "$copier" 2>/dev/null || true
+  wait "$copier" 2>/dev/null || true
+  copier=""
+}
+
+seat="" lock="" clone="" restore="" unit="" child="" copier="" owned=""
 cleanup() {
   local code=$?
   trap - EXIT HUP INT TERM
+  set +e
   if [ -n "$child" ] && [ "$child" -gt 0 ] && kill -0 "$child" 2>/dev/null; then
     systemctl --user stop "$unit" 2>/dev/null || true
     kill "$child" 2>/dev/null || true
+    wait "$child" 2>/dev/null
+  fi
+  if [ -n "$owned" ]; then
+    printf '%s\n' "$code" > "$lock/exit"
+    stop_copier
   fi
   if [ -n "$restore" ]; then
     git -C "$clone" checkout -q --detach --force "$restore" 2>/dev/null || true
@@ -180,12 +227,19 @@ case "$gate" in
   step:*) run="mix deps.get && mix gatehouse.heavy -- mix gatehouse.step ${gate#step:} --all" ;;
 esac
 
-# In the background, so a hangup or a stop reaches the trap at once and stops the unit.
+# The unit writes the seat's run log, never the client's descriptor, and its exit to the lock; the copier sends the
+# log to the client. In the background, so a hangup or a stop reaches the trap at once and stops the unit.
+: > "$lock/run.log"
+owned=1
 systemd-run --user --quiet --collect --expand-environment=no --pipe --wait --unit="$unit" --slice=lagrange-runs.slice \
   --working-directory="$clone" \
   --setenv=GATEHOUSE_LOCAL_ONLY=1 \
-  "$LANE_GATE_AS" -e -s sh -c "$run" < /dev/null &
+  --setenv=LANE_GATE_EXIT="$lock/exit" \
+  "$LANE_GATE_AS" -e -s sh -c "$run"'
+c=$?; printf "%s\n" "$c" > "$LANE_GATE_EXIT"; exit "$c"' < /dev/null > "$lock/run.log" 2>&1 &
 child=$!
+copy_log "$lock/run.log" &
+copier=$!
 set +e
 wait "$child"
 code=$?

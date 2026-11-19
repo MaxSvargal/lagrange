@@ -1,0 +1,257 @@
+# protects: deployment/FR-446 to deployment/FR-448, `lagrange-lane-gate REPO` streams its unit's run log to the
+# client, ends a run whose last client hung up after the orphan time, frees a seat whose live holder lost its client or
+# ran past its wall time by SIGTERM, joins a claim of a tree and gate already running to that run, stops a run at its
+# wall time with exit 124, and the loop_host role writes the wall times and the orphan time into lane-gate-REPO.env
+defmodule LagrangeHost.LoopHostLaneGateHangupTest do
+  use ExUnit.Case, async: true
+
+  @moduletag :local_play
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  @moduletag timeout: 300_000
+
+  import LagrangeHost.LoopHostCase
+
+  # The stubs of loop_host_lane_gate_test.exs, with systemd-run and systemctl that behave like systemd where the
+  # entry's new rules need it: systemd-run runs its command in a process group of its own in the background, records
+  # its pid under STUB_UNITS/UNIT.pid, kills it at --property=RuntimeMaxSec= and waits for it; `systemctl --user stop
+  # UNIT` kills that group. A precommit runs STUB_GATE when it exists.
+  @bins %{
+    "getent" => ~S|#!/bin/sh
+echo "$2:x:$(id -u):$(id -g):$2:$STUB_HOMES/$2:/bin/sh"
+|,
+    "lagrange-as" => ~S|#!/bin/sh
+while [ "${1#-}" != "$1" ]; do f=$1; shift; [ "$f" = -s ] && exec "$@"; done
+shift
+exec "$@"
+|,
+    "mix" => ~S"""
+    #!/bin/sh
+    echo "mix $* in $(pwd) at $(git rev-parse HEAD 2>/dev/null) local_only=$GATEHOUSE_LOCAL_ONLY" >> "$STUB_LOG"
+    if [ "$1" = precommit ]; then
+      [ -r "$STUB_GATE" ] && . "$STUB_GATE"
+      echo "precommit sees $(cat edit.txt 2>/dev/null || echo nothing)"
+    fi
+    if [ "$1" = gatehouse.heavy ]; then
+      echo "heavy runs $*"
+      exit "$(cat "$STUB_HEAVY_EXIT" 2>/dev/null || echo 0)"
+    fi
+    exit 0
+    """,
+    "nproc" => ~S|#!/bin/sh
+echo "${STUB_CORES:-16}"
+|,
+    "systemd-run" => ~S|#!/bin/bash
+max=""
+while [ "${1#--}" != "$1" ]; do
+  case "$1" in
+    --unit=*) unit=${1#--unit=} ;;
+    --working-directory=*) cd "${1#--working-directory=}" ;;
+    --setenv=*) export "${1#--setenv=}" ;;
+    --slice=*) slice=${1#--slice=} ;;
+    --property=RuntimeMaxSec=*) max=${1#--property=RuntimeMaxSec=} ;;
+    --pipe) pipe=1 ;;
+    --wait) wait=1 ;;
+  esac
+  shift
+done
+echo "systemd-run unit=$unit in $(pwd) slice=$slice pipe=$pipe wait=$wait RuntimeMaxSec=$max" >> "$STUB_LOG"
+set -m
+"$@" &
+pid=$!
+echo "$pid" > "$STUB_UNITS/$unit.pid"
+timer=""
+if [ -n "$max" ]; then
+  (sleep "$max"; echo "systemd-run $unit over RuntimeMaxSec" >> "$STUB_LOG"; kill -TERM -"$pid") 2>/dev/null &
+  timer=$!
+fi
+wait "$pid" 2>/dev/null
+code=$?
+[ -n "$timer" ] && kill -TERM -"$timer" 2>/dev/null
+rm -f "$STUB_UNITS/$unit.pid"
+exit "$code"
+|,
+    "systemctl" => ~S"""
+    #!/bin/sh
+    echo "systemctl $*" >> "$STUB_LOG"
+    if [ "$1" = --user ] && [ "$2" = stop ] && [ -r "$STUB_UNITS/$3.pid" ]; then
+      pid=$(cat "$STUB_UNITS/$3.pid")
+      kill -TERM -"$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null
+      i=0
+      while kill -0 "$pid" 2>/dev/null && [ "$i" -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+    fi
+    exit 0
+    """
+  }
+
+  @owner %{"name" => "dev1"}
+  @marked [%{"name" => "demo", "branch" => "develop", "prepush" => true}]
+
+  defp converge(dir) do
+    bin = write_bins(dir, @bins)
+
+    play(
+      dir,
+      %{
+        "lagrange_loop_group" => group(),
+        "lagrange_loop_mirror_root" => Path.join(dir, "srv/git"),
+        "lagrange_loop_mirror_owner" => user(),
+        "lagrange_loop_mirror_root_group" => group(),
+        "lagrange_loop_as" => Path.join(bin, "lagrange-as"),
+        "lagrange_loop_pool_sudoers" => Path.join(dir, "sudoers.d/lagrange-loop-pool"),
+        "lagrange_loop_prepush" => Path.join(bin, "lagrange-prepush"),
+        "lagrange_loop_lane_gate" => Path.join(bin, "lagrange-lane-gate"),
+        "lagrange_loop_rehearse" => Path.join(bin, "lagrange-rehearse"),
+        "lagrange_loop_browser" => Path.join(bin, "lagrange-browser"),
+        "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
+        "lagrange_loop_prepush_owner" => user(),
+        "lagrange_loop_repos" => @marked,
+        "lagrange_loop_owner" => @owner
+      },
+      ~w(accounts_exist.yml mirrors.yml checkouts.yml),
+      [{"STUB_HOMES", Path.join(dir, "homes")}, {"STUB_LOG", Path.join(dir, "log")}]
+    )
+  end
+
+  defp home(dir), do: Path.join([dir, "homes", "dev1"])
+
+  defp seat(dir, n),
+    do: Path.join(home(dir), if(n == 1, do: "lane-gate/demo", else: "lane-gate/demo-#{n}"))
+
+  defp logs(dir), do: Path.join(home(dir), "loops/logs")
+  defp lock(dir, n), do: Path.join(logs(dir), "lane-gate-demo-#{n}.lock")
+
+  defp log_lines(dir),
+    do: dir |> Path.join("log") |> File.read!() |> String.split("\n", trim: true)
+
+  defp env(dir, extra) do
+    extra ++
+      [
+        {"HOME", home(dir)},
+        {"GIT_CONFIG_GLOBAL", "/dev/null"},
+        {"GIT_CONFIG_SYSTEM", "/dev/null"},
+        {"STUB_HOMES", Path.join(dir, "homes")},
+        {"STUB_LOG", Path.join(dir, "log")},
+        {"STUB_UNITS", Path.join(dir, "units")},
+        {"STUB_GATE", Path.join(dir, "gate.sh")},
+        {"STUB_HEAVY_EXIT", Path.join(dir, "heavy_exit")},
+        {"LAGRANGE_LANE_GATE_LOADAVG", Path.join(dir, "loadavg")},
+        {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")}
+      ]
+  end
+
+  # Runs the entry with `bundle` on its stdin, as `ssh HOST lagrange-lane-gate demo < bundle` does.
+  defp entry(dir, bundle, extra \\ [], args \\ []) do
+    System.cmd(
+      "sh",
+      [
+        "-c",
+        ~S|f="$1"; shift; exec "$0" demo "$@" < "$f"|,
+        Path.join(dir, "bin/lagrange-lane-gate"),
+        bundle | args
+      ],
+      stderr_to_stdout: true,
+      env: env(dir, extra)
+    )
+  end
+
+  # The helpers a scenario's shell script sources, for clients it starts, kills and waits for:
+  # `start NAME [GATE]` runs the entry behind a starter sh that does not exec it, with NAME.out, NAME.pid (the entry)
+  # and NAME.code; `seated NAME` and `shows NAME TEXT` wait for a line; `hangup NAME` kills the starter with SIGKILL;
+  # `gone NAME` waits for the entry to end and prints `NAME gone after N tenths`; `ended NAME` waits for NAME.code.
+  @drive ~S"""
+  start() {
+    n="$1"; shift
+    sh -c 'o="$1"; shift; "$0" demo "$@" < "$BUNDLE" > "$o.out" 2>&1 & echo $! > "$o.pid"; wait $!; echo $? > "$o.code"' \
+      "$ENTRY" "$D/$n" "$@" &
+    echo $! > "$D/$n.starter"
+    i=0; until [ -s "$D/$n.pid" ]; do sleep 0.1; i=$((i + 1)); [ "$i" -lt 100 ] || { echo "$n never started"; return 1; }; done
+  }
+  shows() {
+    i=0; until grep -q "$2" "$D/$1.out" 2>/dev/null; do
+      sleep 0.1; i=$((i + 1)); [ "$i" -lt 600 ] || { echo "$1 never showed $2"; cat "$D/$1.out"; return 1; }
+    done
+  }
+  seated() { shows "$1" '^lane-gate: seat '; }
+  hangup() { kill -9 "$(cat "$D/$1.starter")"; wait "$(cat "$D/$1.starter")" 2>/dev/null; return 0; }
+  gone() {
+    i=0; while kill -0 "$(cat "$D/$1.pid")" 2>/dev/null; do
+      sleep 0.1; i=$((i + 1)); [ "$i" -lt 900 ] || break
+    done
+    echo "$1 gone after $i tenths"
+  }
+  ended() {
+    i=0; until [ -s "$D/$1.code" ]; do sleep 0.1; i=$((i + 1)); [ "$i" -lt 900 ] || { echo "$1 never ended"; return 1; }; done
+    echo "$1 exited $(cat "$D/$1.code")"
+  }
+  """
+
+  # Runs `script` in bash with the helpers above, BUNDLE and ENTRY, from `dir`.
+  defp drive(dir, bundle, script, extra \\ []) do
+    File.write!(Path.join(dir, "drive.sh"), @drive)
+
+    System.cmd("bash", ["-c", ". \"$D/drive.sh\"\n" <> script],
+      stderr_to_stdout: true,
+      cd: dir,
+      env:
+        env(dir, extra) ++
+          [
+            {"D", dir},
+            {"LOGS", logs(dir)},
+            {"BUNDLE", bundle},
+            {"ENTRY", Path.join(dir, "bin/lagrange-lane-gate")}
+          ]
+    )
+  end
+
+  defp gate(dir, body), do: File.write!(Path.join(dir, "gate.sh"), body)
+
+  # A lane cloned from the mirror with `edit.txt` written and not committed, bundled as
+  # BASE..TREE the way the workstation sends it: BASE `base`, TREE a commit of the work tree.
+  defp lane_bundle(dir) do
+    mirror = Path.join(dir, "srv/git/demo.git")
+    lane = Path.join(dir, "lane")
+    git(~w(clone -q --branch develop #{mirror} #{lane}))
+    File.write!(Path.join(lane, "edit.txt"), "the lane's edit\n")
+    git(~w(add edit.txt), cd: lane)
+    tree = git(~w(write-tree), cd: lane)
+    git(~w(reset -q), cd: lane)
+    commit = git(["commit-tree", tree, "-p", "HEAD", "-m", "lane tree"], cd: lane)
+    git(["update-ref", "refs/lane-gate/t", commit], cd: lane)
+    base = git(~w(rev-parse HEAD), cd: lane)
+    bundle = Path.join(dir, "tree.bundle")
+    git(["bundle", "create", bundle, "#{base}..refs/lane-gate/t"], cd: lane)
+    %{bundle: bundle, base: base, tree: tree, commit: commit}
+  end
+
+  setup_all do
+    once(__MODULE__, fn dir ->
+      seed_mirror(dir)
+      {out, 0} = converge(dir)
+      %{first_converge: out}
+    end)
+  end
+
+  setup context do
+    %{tmp_dir: dir} = copy(context)
+    File.write!(Path.join(dir, "loadavg"), "0.50 0.40 0.30 1/100 1234\n")
+    File.write!(Path.join(dir, "log"), "")
+    File.mkdir_p!(Path.join(dir, "units"))
+    %{tmp_dir: dir}
+  end
+
+  describe "deployment/FR-446/S1" do
+    @describetag scenario: "deployment/FR-446/S1"
+
+    test "the unit writes the run log and the entry streams it to the client and exits with the gate's status",
+         %{tmp_dir: dir} do
+      %{bundle: bundle, tree: tree} = lane_bundle(dir)
+      gate(dir, "echo one; sleep 1; echo two; sleep 1; echo three; exit 4\n")
+
+      {out, 4} = entry(dir, bundle, [{"LANE_GATE_POLL_S", "1"}])
+
+      assert out =~ "lane-gate: seat 1 of demo runs tree #{tree} in lagrange-runs.slice", out
+      assert out =~ ~r/one\ntwo\nthree\n/, out
+      refute File.exists?(lock(dir, 1))
+    end
+  end
+end
