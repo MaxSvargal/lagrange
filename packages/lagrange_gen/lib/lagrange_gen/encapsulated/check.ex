@@ -39,7 +39,7 @@ if Code.ensure_loaded?(Gatehouse.Check) do
 
     defp encapsulates(app) do
       Application.load(app)
-      Application.get_env(app, :lagrange_encapsulates, [])
+      Keyword.get(Application.get_all_env(app), :lagrange_encapsulates, [])
     end
   end
 end
