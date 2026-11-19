@@ -41,7 +41,7 @@ defmodule Gatehouse.OpenSpec.TaskCommitTest do
 
     System.cmd("mix", ["run", "--no-start", "--no-compile", "--no-deps-check", "-e", run],
       cd: Path.expand("..", __DIR__),
-      env: [{"FIXTURE_ROOT", root}, {"MIX_ENV", "test"}],
+      env: [{"FIXTURE_ROOT", root}, {"MIX_ENV", "test"}, {"GATEHOUSE_BASE", nil}],
       stderr_to_stdout: true
     )
   end

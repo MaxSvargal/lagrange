@@ -13,6 +13,12 @@ Mix.shell(Mix.Shell.Process)
 System.delete_env("GATEHOUSE_HOST_HEAVY_RUNS")
 System.delete_env("GATEHOUSE_HOST_HEAVY_PORT")
 
+# A test's fixture repository names its own base, never the run's: a
+# `GATEHOUSE_BASE=server/main` prepush would point every diff check in a
+# fixture at a ref it lacks (`verification/FR-1003`). A test that reads the
+# variable scopes its own value.
+Gatehouse.Config.put_override(:base_env, :unset)
+
 # A test reads the load it sets, never the machine's: a busy machine would
 # put a gate's failed stub step over the ceiling and rerun it (`testing/FR-1349`).
 Gatehouse.Config.put_override(:loadavg, 0.5)
