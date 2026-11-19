@@ -6,7 +6,8 @@ defmodule Lagrange.Hosting.Deployment do
   The state machine's states are the only publish vocabulary: there is no
   separate `phase` enum, and the monitor renders what the row holds. A clean
   rollback ends `:rolled_back` (serving what it served before); a failed
-  rollback ends `:failed`, serving neither. A publish refused at admission
+  rollback ends `:failed`, serving neither. A build that waits for room and is
+  cancelled ends `:cancelled`, serving what it served before. A publish refused at admission
   also ends `:failed`, with `failure_phase: :admit`; only `(state,
   failure_phase)` together tell the two apart.
 
@@ -34,7 +35,7 @@ defmodule Lagrange.Hosting.Deployment do
   # The one lifecycle, named once. Three readers already want "is this over" —
   # the monitor, the rollback path and the history read — and each would
   # otherwise write its own list.
-  @terminal_states [:live, :rolled_back, :failed]
+  @terminal_states [:live, :rolled_back, :failed, :cancelled]
 
   # Every state a deployment can be doing work in. Named rather than derived as
   # "not terminal" for the reason `Lagrange.Engine.Run` records: a derived
@@ -43,6 +44,7 @@ defmodule Lagrange.Hosting.Deployment do
     :admitted,
     :proving,
     :building,
+    :awaiting_capacity,
     :migrating,
     :applying,
     :smoking,
@@ -92,11 +94,23 @@ defmodule Lagrange.Hosting.Deployment do
       # target as an argument, but only along these moves: each working phase
       # to the next, any working phase after `:admitted` to `:rolling_back`,
       # `:smoking` to `:live`, `:rolling_back` to `:rolled_back`, and every
-      # in-flight state to `:failed`. The walk is `Lagrange.Hosting.Publish.Steps`';
+      # in-flight state to `:failed`. A build that finds no room waits in
+      # `:awaiting_capacity` and goes back to `:building`, or ends `:cancelled`
+      # (`sandbox/FR-321`). The walk is `Lagrange.Hosting.Publish.Steps`';
       # this is the check on it.
       transition(:advance, from: :admitted, to: [:proving, :building, :failed])
       transition(:advance, from: :proving, to: [:building, :rolling_back, :failed])
-      transition(:advance, from: :building, to: [:migrating, :rolling_back, :failed])
+
+      transition(:advance,
+        from: :building,
+        to: [:migrating, :awaiting_capacity, :rolling_back, :failed]
+      )
+
+      transition(:advance,
+        from: :awaiting_capacity,
+        to: [:building, :rolling_back, :failed, :cancelled]
+      )
+
       transition(:advance, from: :migrating, to: [:applying, :rolling_back, :failed])
       transition(:advance, from: :applying, to: [:smoking, :rolling_back, :failed])
       transition(:advance, from: :smoking, to: [:live, :rolling_back, :failed])
@@ -281,14 +295,18 @@ defmodule Lagrange.Hosting.Deployment do
         allow_nil?(false)
       end
 
+      change(get_and_lock_for_update())
+
       change(fn changeset, _context ->
         target = Ash.Changeset.get_argument(changeset, :to)
 
-        changeset
-        |> AshStateMachine.transition_state(target)
-        |> stamp_started(target)
-        |> stamp_finished(target)
-        |> stamp_phase(target)
+        Ash.Changeset.before_action(changeset, fn locked ->
+          locked
+          |> AshStateMachine.transition_state(target)
+          |> stamp_started(target)
+          |> stamp_finished(target)
+          |> stamp_phase(target)
+        end)
       end)
     end
 

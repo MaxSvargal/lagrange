@@ -716,7 +716,7 @@ defmodule Ops.Gates do
         command: "ops.layers check",
         run: fn _argv ->
           Mix.Task.rerun("ops.layers", ["check"])
-          Mix.Task.rerun("gatehouse.compile_connected", [])
+          compile_connected()
         end,
         needs: [@compile_step],
         fix: {:edit, "the reference above: name a lower layer's public module"}
@@ -983,4 +983,14 @@ defmodule Ops.Gates do
   defp step(name, checks, opts), do: struct!(Step, [name: name, checks: checks] ++ opts)
 
   defp task(name, args \\ []), do: fn argv -> Mix.Task.run(name, args ++ argv) end
+
+  defp compile_connected do
+    {_, status} =
+      System.cmd("mix", ["gatehouse.compile_connected"],
+        into: IO.stream(:stdio, :line),
+        stderr_to_stdout: true
+      )
+
+    if status != 0, do: exit({:shutdown, status})
+  end
 end

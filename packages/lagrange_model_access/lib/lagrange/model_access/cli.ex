@@ -192,6 +192,14 @@ defmodule Lagrange.ModelAccess.Cli do
         Launch.port_options(command, args, opts)
       )
 
+  @doc """
+  The MuonTrap launch for `program` with `args`, confined to `dir` with no
+  network, for a product running its own host program (`platform/FR-133/S4`).
+  """
+  @spec confine(String.t(), [String.t()], String.t()) ::
+          {:ok, Launch.confined()} | {:error, {:cannot_enforce, atom(), String.t()}}
+  defdelegate confine(program, args, dir), to: Launch
+
   @doc "Ends a port `open_confined/3` opened, and the child's descendants with it."
   @spec close_confined(port()) :: :ok
   def close_confined(port) do

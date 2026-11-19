@@ -69,6 +69,24 @@ defmodule Lagrange.Hosting.Publish.WaitForRoomTest do
     assert %{waiting_since: nil, wait_detail: nil} = reload(deployment)
   end
 
+  @tag scenario: "sandbox/FR-321/S1"
+  test "the build phase's start answers no room at once, leaving the wait to awaiting_capacity",
+       ctx do
+    occupant = record(ctx, environment(), :starting)
+    {:ok, _} = Placements.place(Mechanism, sandbox(occupant))
+    environment = environment()
+    target = record(ctx, environment, :stopped)
+    Mechanism.set_status(target, :stopped)
+    deployment = deployment(environment)
+
+    {elapsed_us, result} =
+      :timer.tc(fn -> Phases.started_sandbox(environment, deployment: deployment, wait_ms: 0) end)
+
+    assert result == {:error, :no_capacity}
+    assert elapsed_us < 2_000_000
+    assert %{waiting_since: nil, wait_detail: nil} = reload(deployment)
+  end
+
   defp record(ctx, environment, state) do
     provisioned =
       SandboxRecord

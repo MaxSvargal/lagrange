@@ -48,7 +48,7 @@ The console SHALL show the number of open asks, holds and items across the repor
 #### Scenario: the wait reads per addressee {#monitoring-console/FR-002/S3}
 - **GIVEN** three open items addressed to the person, aged 2, 20 and 50 hours, and two addressed to the orchestrator, aged 10 and 30 minutes
 - **WHEN** an operator opens Waiting
-- **THEN** it reads a median wait of 20 h for the person and 10 min for the orchestrator, the oldest 2.1 d, and 2 items overdue
+- **THEN** it reads a median wait of 20 h for the person and 10 min for the orchestrator, the oldest 2.1 d, and 1 item overdue
 
 ### Requirement: `monitoring-console/FR-003` - the Changes page puts every change on a schedule with its estimate and its actual cost
 

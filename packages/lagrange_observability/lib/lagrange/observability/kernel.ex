@@ -6,7 +6,27 @@ defmodule Lagrange.Observability.Kernel do
   def queues, do: [observability: 1]
 
   @impl Lagrange.Extension
-  def crontab, do: [{"* * * * *", Lagrange.Observability.Workers.SweepNotices}]
+  def crontab,
+    do: [
+      {"* * * * *", Lagrange.Observability.Workers.SweepNotices},
+      {"* * * * *", Lagrange.Observability.Workers.Fold},
+      {"17 * * * *", Lagrange.Observability.Workers.Partitions}
+    ]
+
+  @impl Lagrange.Extension
+  def routes do
+    quote do
+      forward("/observe/v1", Lagrange.Observability.Ingest)
+    end
+  end
+
+  @impl Lagrange.Extension
+  def operator_commands do
+    [
+      {"observe.converge", {Lagrange.Observability.Commands, :converge},
+       "enrolls the converged hosts as sources, writing new tokens to a directory, and revokes the hosts gone"}
+    ]
+  end
 
   @impl Lagrange.Extension
   def children(_options),

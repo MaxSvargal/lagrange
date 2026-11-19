@@ -294,6 +294,9 @@ A child run of another flow on this run's input.
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`parent`](#flow-flow-parent){: #flow-flow-parent } | `:cancel \| :detach` | `:cancel` |  |
+| [`detached`](#flow-flow-detached){: #flow-flow-detached } | `boolean` | `false` | The parent goes on without waiting, and reads the child at `joins_at`. |
+| [`joins_at`](#flow-flow-joins_at){: #flow-flow-joins_at } | `atom` |  | The later step that reads a detached child's outcome. |
+| [`forwards`](#flow-flow-forwards){: #flow-flow-forwards } | `list(atom)` | `[]` | The signals the parent hands on to a detached child. |
 | [`attempts`](#flow-flow-attempts){: #flow-flow-attempts } | `pos_integer` | `3` |  |
 | [`next`](#flow-flow-next){: #flow-flow-next } | `atom` |  |  |
 | [`label`](#flow-flow-label){: #flow-flow-label } | `String.t` |  | What a person sees for the step; its name in words when absent. |

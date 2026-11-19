@@ -116,6 +116,9 @@ defmodule Lagrange.Hosting.Publish.Steps do
     end
   end
 
+  defp failed(%{deployment: %{state: :cancelled}} = run, _name, phase, output),
+    do: {:error, run, {phase, output}}
+
   defp failed(run, :prove, phase, output) do
     if run.deployment.state == :proving,
       do: Cutover.unproven(run, output),
@@ -177,6 +180,8 @@ defmodule Lagrange.Hosting.Publish.Steps do
          )}
     end
   end
+
+  defp stopped_phase(:awaiting_capacity), do: :build
 
   defp stopped_phase(state) do
     case List.keyfind(phases(), state, 0) do

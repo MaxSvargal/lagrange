@@ -1,5 +1,6 @@
 defmodule Lagrange.Product.Info do
   @moduledoc "Reads a product declaration (`platform/FR-035`)."
+  @moduledoc tier: :public
 
   alias Lagrange.Product.{Channel, Direction, Kind, Locale, Meter, Provider, Source, Subject}
   alias Spark.Dsl.Extension

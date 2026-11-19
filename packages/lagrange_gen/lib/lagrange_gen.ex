@@ -184,6 +184,11 @@ defmodule LagrangeGen do
     @spec web(Igniter.t()) :: module()
     def web(igniter), do: Module.concat([inspect(prefix(igniter)) <> "Web"])
 
+    @doc "The test module of the operation `slug`, `MyAppWeb.Operations.CreateTaskTest`."
+    @spec operation_test(Igniter.t(), String.t() | atom()) :: module()
+    def operation_test(igniter, slug),
+      do: Module.concat([web(igniter), Operations, camelize(slug) <> "Test"])
+
     @doc "The domain generated resources join, `MyApp.Content`."
     @spec domain(Igniter.t()) :: module()
     def domain(igniter), do: Module.concat(prefix(igniter), Content)

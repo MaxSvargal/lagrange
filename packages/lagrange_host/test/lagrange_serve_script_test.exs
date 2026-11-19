@@ -175,13 +175,28 @@ defmodule LagrangeHost.LagrangeServeScriptTest do
 
       assert task["ansible.builtin.template"]["validate"] == "visudo -cf %s"
       assert task["ansible.builtin.template"]["mode"] == "0440"
+    end
 
-      template = File.read!(Path.join(@loop_host, "templates/lagrange-serve.sudoers.j2"))
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+    test "each line names the row's serve name, serve.name or else the row's name",
+         %{tmp_dir: tmp} do
+      rows = [
+        %{"name" => "shop", "serve" => %{}},
+        %{"name" => "lagrange", "serve" => %{"name" => "lagrange-console"}}
+      ]
 
-      assert template =~
-               "{{ lagrange_loop_owner.name }} ALL=(root) NOPASSWD: {{ lagrange_serve_script }} {{ row.name }} *"
+      text =
+        render("lagrange-serve.sudoers.j2", Path.join(tmp, "sudoers"), %{
+          "lagrange_loop_owner" => %{"name" => "dev1"},
+          "lagrange_serve_rows" => rows
+        })
 
-      assert template =~ "{% for row in lagrange_serve_rows %}"
+      assert text =~ ~r{^dev1 ALL=\(root\) NOPASSWD: /usr/local/sbin/lagrange-serve shop \*$}m
+
+      assert text =~
+               ~r{^dev1 ALL=\(root\) NOPASSWD: /usr/local/sbin/lagrange-serve lagrange-console \*$}m
+
+      refute text =~ "lagrange-serve lagrange *"
     end
   end
 

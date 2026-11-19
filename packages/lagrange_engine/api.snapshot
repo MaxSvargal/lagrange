@@ -234,7 +234,10 @@ dsl Lagrange.Engine.Flow.Dsl.Extension option flow.branch.was
 dsl Lagrange.Engine.Flow.Dsl.Extension option flow.branch.when
 dsl Lagrange.Engine.Flow.Dsl.Extension option flow.flow.attempts
 dsl Lagrange.Engine.Flow.Dsl.Extension option flow.flow.description
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.flow.detached
 dsl Lagrange.Engine.Flow.Dsl.Extension option flow.flow.flow
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.flow.forwards
+dsl Lagrange.Engine.Flow.Dsl.Extension option flow.flow.joins_at
 dsl Lagrange.Engine.Flow.Dsl.Extension option flow.flow.label
 dsl Lagrange.Engine.Flow.Dsl.Extension option flow.flow.name
 dsl Lagrange.Engine.Flow.Dsl.Extension option flow.flow.next
@@ -564,6 +567,20 @@ fun Lagrange.Engine.Clock.in_ms/1
 fun Lagrange.Engine.Clock.monotonic_time/0
 fun Lagrange.Engine.Clock.monotonic_time/1
 fun Lagrange.Engine.Clock.now/0
+fun Lagrange.Engine.Config.all/0
+fun Lagrange.Engine.Config.efforts/0
+fun Lagrange.Engine.Config.fetch!/1
+fun Lagrange.Engine.Config.get/1
+fun Lagrange.Engine.Config.get/2
+fun Lagrange.Engine.Config.jobs/0
+fun Lagrange.Engine.Config.oban/0
+fun Lagrange.Engine.Config.of/1
+fun Lagrange.Engine.Config.pipelines/0
+fun Lagrange.Engine.Config.port/1
+fun Lagrange.Engine.Config.pubsub/0
+fun Lagrange.Engine.Config.put/2
+fun Lagrange.Engine.Config.queues/0
+fun Lagrange.Engine.Config.task_supervisor/0
 fun Lagrange.Engine.Continuation.continuable?/2
 fun Lagrange.Engine.Continuation.continue/2
 fun Lagrange.Engine.Conversation.confirmed_brief/1
@@ -634,9 +651,12 @@ fun Lagrange.Engine.Flow.Step.model_options/0
 fun Lagrange.Engine.Flow.Stranded.finish/1
 fun Lagrange.Engine.Flow.Stranded.list/0
 fun Lagrange.Engine.Flow.Stranded.report/1
+fun Lagrange.Engine.Flow.join_child/2
 fun Lagrange.Engine.Flow.runs_for/2
 fun Lagrange.Engine.Flow.signal/4
 fun Lagrange.Engine.Flow.start/3
+fun Lagrange.Engine.Flow.start_child/3
+fun Lagrange.Engine.Flow.start_child/4
 fun Lagrange.Engine.Flow.status/2
 fun Lagrange.Engine.Flow.worker/0
 fun Lagrange.Engine.Gate.Ask.of/3
@@ -1343,6 +1363,7 @@ module Lagrange.Engine.Check
 module Lagrange.Engine.Check.Context
 module Lagrange.Engine.ClientError
 module Lagrange.Engine.Clock
+module Lagrange.Engine.Config
 module Lagrange.Engine.Continuation
 module Lagrange.Engine.Conversation
 module Lagrange.Engine.Declaration
@@ -1459,6 +1480,7 @@ module Lagrange.Engine.Walls
 module Lagrange.Engine.Walls.Detect
 module Lagrange.Engine.Workers.CompactRunHistoryWorker
 module Lagrange.Engine.Workers.RawCaptureSweepWorker
+module Lagrange.Engine.Workers.RunReconcileWorker
 module Lagrange.Engine.Workspace
 module Lagrange.Tracing
 module Lagrange.Tracing.Egress

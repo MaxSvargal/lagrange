@@ -904,3 +904,145 @@ defmodule Lagrange.Engine.Test.Flows.Versions.Dropped do
     )
   end
 end
+
+defmodule Lagrange.Engine.Test.Flows.Bodies.Revised do
+  @moduledoc "Hands back the revision its wait took (`engine/FR-607`)."
+  @behaviour Lagrange.Engine.Flow.Step
+
+  @impl true
+  def run(state, _context), do: {:ok, %{"revised" => state["detached_revised"]}}
+end
+
+defmodule Lagrange.Engine.Test.Flows.Bodies.Joined do
+  @moduledoc "Hands back what the join read of the detached child (`engine/FR-607`)."
+  @behaviour Lagrange.Engine.Flow.Step
+
+  @impl true
+  def run(state, _context), do: {:ok, %{"read" => state["build"]}}
+end
+
+defmodule Lagrange.Engine.Test.Flows.DetachedWork do
+  @moduledoc "A child that drafts, waits for a revision, then finishes (`engine/FR-607`)."
+  use Lagrange.Engine.Flow
+
+  alias Lagrange.Engine.Test.Flows.Bodies, as: B
+
+  pipeline_name(:flow_detached_work)
+  conversation(false)
+  capacity(holds_tenant_slot?: false)
+
+  flow do
+    step(:detached_draft,
+      run: B.Mark,
+      label: "Drafting the backend",
+      description: "The child's first result, recorded before it waits."
+    )
+
+    wait(:detached_revised,
+      on: {:signal, :plan_revised},
+      label: "Waiting for a revised plan",
+      description: "Holds the child until the plan is revised."
+    )
+
+    step(:detached_done,
+      run: B.Revised,
+      label: "Finishing the backend",
+      description: "Hands back the revision the child took."
+    )
+  end
+end
+
+defmodule Lagrange.Engine.Test.Flows.DetachedFailing do
+  @moduledoc "A child that fails at once (`engine/FR-607`)."
+  use Lagrange.Engine.Flow
+
+  alias Lagrange.Engine.Test.Flows.Bodies, as: B
+
+  pipeline_name(:flow_detached_failing)
+  conversation(false)
+  capacity(holds_tenant_slot?: false)
+
+  flow do
+    step(:detached_boom,
+      run: B.Fail,
+      label: "Failing the backend",
+      description: "A child step that fails for good."
+    )
+  end
+end
+
+defmodule Lagrange.Engine.Test.Flows.Joining do
+  @moduledoc "A parent that starts a detached child, asks, then joins it (`engine/FR-607`)."
+  use Lagrange.Engine.Flow
+  use Lagrange.Engine.Test.AskFlows.Gates
+
+  alias Lagrange.Engine.Test.Flows.Bodies, as: B
+
+  pipeline_name(:flow_joining)
+  conversation(false)
+  capacity(holds_tenant_slot?: false)
+
+  flow do
+    flow(:build, Lagrange.Engine.Test.Flows.DetachedWork,
+      detached: true,
+      joins_at: :join,
+      forwards: [:plan_revised],
+      label: "Building the backend",
+      description: "Starts the child and goes on without waiting.",
+      shared?: true
+    )
+
+    step(:design,
+      run: B.Mark,
+      ask: :step_review,
+      label: "Designing",
+      description: "Runs while the child builds, and asks for a review.",
+      shared?: true
+    )
+
+    step(:join,
+      run: B.Joined,
+      label: "Joining the backend",
+      description: "Reads what the child came to.",
+      shared?: true
+    )
+  end
+end
+
+defmodule Lagrange.Engine.Test.Flows.JoiningFailed do
+  @moduledoc "A parent whose detached child fails (`engine/FR-607`)."
+  use Lagrange.Engine.Flow
+  use Lagrange.Engine.Test.AskFlows.Gates
+
+  alias Lagrange.Engine.Test.Flows.Bodies, as: B
+
+  pipeline_name(:flow_joining_failed)
+  conversation(false)
+  capacity(holds_tenant_slot?: false)
+
+  flow do
+    flow(:build, Lagrange.Engine.Test.Flows.DetachedFailing,
+      detached: true,
+      joins_at: :join,
+      forwards: [:plan_revised],
+      label: "Building the backend",
+      description: "Starts the child and goes on without waiting.",
+      shared?: true
+    )
+
+    step(:design,
+      run: B.Mark,
+      ask: :step_review,
+      label: "Designing",
+      description: "Runs while the child builds, and asks for a review.",
+      shared?: true
+    )
+
+    step(:join,
+      run: B.Joined,
+      label: "Joining the backend",
+      description: "Reads what the child came to.",
+      shared?: true
+    )
+  end
+end

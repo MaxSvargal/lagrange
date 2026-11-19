@@ -11,7 +11,8 @@ defmodule Lagrange.Engine.Flow.Dsl.Verifiers.StepsResolve do
   a choice from `:variants` (`agents/FR-476`, `agents/FR-479`). A start
   form declares each field name once (`agents/FR-482`). A name in a `was:`
   or a `retire` belongs to one declaration and no current step, and a
-  `retire` resumes at a step (`agents/FR-543`).
+  `retire` resumes at a step (`agents/FR-543`). A detached child joins at
+  a later step, and only a detached step joins or forwards (`engine/FR-607`).
   """
   @moduledoc tier: :internal
   use Spark.Dsl.Verifier
@@ -36,8 +37,10 @@ defmodule Lagrange.Engine.Flow.Dsl.Verifiers.StepsResolve do
       |> Enum.with_index()
       |> Enum.flat_map(fn {step, index} ->
         earlier = steps |> Enum.take(index) |> MapSet.new(& &1.name)
+        later = steps |> Enum.drop(index + 1) |> MapSet.new(& &1.name)
 
         own(dsl, step, names, earlier, {tools, mode}) ++
+          detached(dsl, step, later) ++
           asks(dsl, step, gates, earlier) ++
           Enum.flat_map(step.steps, &(body(dsl, &1, {tools, mode}) ++ child_asks(dsl, &1, gates)))
       end)
@@ -61,6 +64,18 @@ defmodule Lagrange.Engine.Flow.Dsl.Verifiers.StepsResolve do
         not MapSet.member?(names, target) do
       error(dsl, step, "#{option} names #{inspect(target)}, which is no step of this flow")
     end
+  end
+
+  defp detached(dsl, %Step{detached: true, joins_at: join} = step, later) do
+    if MapSet.member?(later, join),
+      do: [],
+      else: [error(dsl, step, "joins_at names #{inspect(join)}, which is no later step")]
+  end
+
+  defp detached(dsl, %Step{joins_at: join, forwards: forwards} = step, _later) do
+    for {option, value} <- [joins_at: join, forwards: forwards],
+        value not in [nil, []],
+        do: error(dsl, step, "#{option}: belongs to a detached step")
   end
 
   defp asks(dsl, step, gates, earlier) do

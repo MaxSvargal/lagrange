@@ -666,6 +666,7 @@ defmodule Lagrange.Loop.Runner do
         tree = Git.run!(st.worktree, ["rev-parse", m <> "^{tree}"])
         pushed = green? or push(st, base)
         record(st, nil, change, "landed", %{"merge" => m, "tree" => tree, "pushed" => pushed})
+        if base == "main", do: task_landed(st, change, m)
         {Map.update(st, :landed, [change], &[change | &1]), :converged}
 
       {:error, :conflict, detail} ->
@@ -2483,6 +2484,15 @@ defmodule Lagrange.Loop.Runner do
     "closed" => "loop_outcome",
     "loop_ended" => "loop_outcome"
   }
+
+  defp task_landed(st, change, m) do
+    env = Map.new([{"GATEHOUSE_ACTOR", "loop"} | env(st, change, nil, nil, nil)])
+
+    case Gatehouse.OpenSpec.Metrics.Landed.record(st.root, m <> "^1", m, source: "loop", env: env) do
+      :ok -> :ok
+      {:error, line} -> IO.puts(:stderr, "loop: #{line}")
+    end
+  end
 
   defp envelope(st, change, kind, data) do
     with name when is_binary(name) <- @envelope[kind] do

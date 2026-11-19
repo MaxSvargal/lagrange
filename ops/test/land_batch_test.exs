@@ -259,6 +259,26 @@ defmodule Ops.LandBatchTest do
     end
   end
 
+  @tag scenario: "verification/FR-1354/S2"
+  test "a pushed batch records one task_landed per task it lands", ctx do
+    put(ctx.root, "openspec/changes/t/.openspec.yaml", "status: approved\n")
+    put(ctx.root, "openspec/changes/t/tasks.md", "## 1. Work\n\n- [ ] 1.1 One\n")
+    git(ctx.root, ["add", "openspec"])
+    git(ctx.root, ["commit", "-q", "-m", "approve t"])
+    git(ctx.root, ["push", "-q", "origin", "main", "main:green"])
+    lane(ctx.root, "lane/t", %{"openspec/changes/t/tasks.md" => "## 1. Work\n\n- [x] 1.1 One\n"})
+
+    assert {{:ok, outcome}, _} =
+             land(ctx, ["lane/t"], [batch: "b6", push: true] ++ queue(ctx))
+
+    assert outcome.pushed
+
+    assert [%{"change" => "t", "task" => "1.1", "data" => %{"commit" => sha}}] =
+             Gatehouse.Events.read(ctx.root, with_test: true, kind: "task_landed")
+
+    assert sha == outcome.head
+  end
+
   defp lane(root, branch, files) do
     git(root, ["switch", "-q", "-c", branch, "main"])
     for {rel, text} <- files, do: put(root, rel, text)

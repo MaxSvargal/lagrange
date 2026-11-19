@@ -4,6 +4,7 @@ defmodule Lagrange.Engine.Config do
   (`engine/FR-451`): its ports, pipeline registry, PubSub, task supervisor and
   Oban instance. A module's own settings are `config :lagrange_engine, <module>`.
   """
+  @moduledoc tier: :public
 
   @app :lagrange_engine
 

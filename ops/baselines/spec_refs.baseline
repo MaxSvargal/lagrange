@@ -116,3 +116,24 @@ docs/index.txt
 openspec/changes/c/contract/a_test.exs
 openspec/changes/a/
 openspec/changes/d/
+
+# Product app paths (Axonn, examples) named as illustrations; checked only since apps/lagrange_console made apps/ a tracked top directory.
+apps/NAME/
+apps/app/mix.exs
+apps/axonn
+apps/axonn/dev/mix_tasks
+apps/axonn/dev/mix_tasks/openspec.ids.check.ex
+apps/axonn/lib
+apps/axonn/lib/axonn
+apps/axonn/lib/axonn/
+apps/axonn/lib/axonn/gone.ex
+apps/axonn/lib/axonn/hosting
+apps/axonn/lib/axonn/webhooks/
+apps/axonn/mix.exs
+apps/axonn/test
+apps/axonn_admin/lib
+apps/axonn_web
+apps/axonn_web/lib
+apps/axonn_web/smoke.ceiling
+apps/shop/lib/shop.ex
+apps/shop/test/

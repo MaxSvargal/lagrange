@@ -12,3 +12,4 @@ env lib/lagrange_app/config.ex 2
 env lib/lagrange_app/env.ex 1
 env lib/lagrange_app/port.ex 1
 env lib/lagrange_app/probe.ex 2
+env lib/lagrange_app/release.ex 2

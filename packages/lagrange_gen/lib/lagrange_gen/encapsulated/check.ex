@@ -6,6 +6,7 @@ if Code.ensure_loaded?(Gatehouse.Check) do
     the product's packages declares encapsulated fails the step, naming the
     file, the line, the module and the package.
     """
+    @moduledoc tier: :public
     @behaviour Gatehouse.Check
 
     alias LagrangeGen.Encapsulated
