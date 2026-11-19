@@ -58,8 +58,8 @@ None.
   gateways and long waits.
 - `platform`: `platform/FR-277`, a product's framework pin is on the
   framework's `main`.
-- `gates`: `testing/FR-1360`, a pass is shared between worktrees of one
-  repository; `testing/FR-1361`, the preflight builds missing assets.
+- `gates`: `testing/FR-1378`, a pass is shared between worktrees of one
+  repository; `testing/FR-1379`, the preflight builds missing assets.
 
 ## Non-Goals
 
