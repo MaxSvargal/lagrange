@@ -1,0 +1,42 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: engine/FR-607/S1
+    test: test/lagrange/engine/flow/detached_child_test.exs
+    app: lagrange_engine
+  - id: engine/FR-607/S2
+    test: test/lagrange/engine/flow/detached_child_test.exs
+    app: lagrange_engine
+  - id: engine/FR-607/S3
+    test: test/lagrange/engine/flow/detached_child_test.exs
+    app: lagrange_engine
+  - id: engine/FR-607/S4
+    test: test/lagrange/engine/flow/detached_child_test.exs
+    app: lagrange_engine
+  - id: sandbox/FR-321/S1
+    test: test/lagrange/hosting/deployments/await_capacity_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-321/S2
+    test: test/lagrange/hosting/deployments/await_capacity_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-321/S3
+    test: test/lagrange/hosting/deployments/await_capacity_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-322/S1
+    test: test/lagrange/hosting/beam/browser_reservation_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-322/S2
+    test: test/lagrange/hosting/beam/browser_reservation_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-323/S1
+    test: test/lagrange/hosting/stuck_starting_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-323/S2
+    test: test/lagrange/hosting/stuck_starting_test.exs
+    app: lagrange_hosting
