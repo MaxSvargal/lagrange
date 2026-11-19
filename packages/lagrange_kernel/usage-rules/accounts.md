@@ -50,6 +50,23 @@ end
 - A mail names what happened and links to it. It never carries tenant
   content, transcripts or agent output.
 
+## Default channels
+
+- A person's answer for a subject on a channel decides that channel, on or
+  off. With no answer there, the subject's declared default decides
+  (`accounts/FR-092`). The default is read when notifying; nothing is
+  written for the person, so a member who joins later gets it too.
+- A member is a recipient by default unless they turned the subject off on
+  every one of its default channels.
+- A channel adapter may answer `available_for?(tenant_id)`
+  (`accounts/FR-093`). When it answers `false`, or raises, a notification on
+  that channel goes by email once instead, as an unlinked messenger does,
+  and `[:lagrange, :notification, :fallback]` reports the subject, the
+  channel and the reason (`:unavailable` or `:unlinked`). It is called once
+  per recipient and channel, so it reads a cached or indexed value. An
+  adapter without it delivers for every organization; `available?/0` still
+  decides for the whole release.
+
 ## In-app inbox
 
 A product that wants notifications in the app declares the channel, writes

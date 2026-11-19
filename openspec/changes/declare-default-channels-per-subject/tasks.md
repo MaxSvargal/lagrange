@@ -23,7 +23,8 @@
 
 ## 4. Docs
 
-- [ ] 4.1 Extend `packages/lagrange_kernel/usage-rules/product.md` and `usage-rules/accounts.md` with "Default channels": the `default:` forms, the read-time rule, `available_for?/1` for adapters, what the product writes versus gets; add the `CHANGELOG.md` entry. Verify `mix precommit`'s `package_surface` step passes. {no-behavior: documentation} {tokens: 8000}
+- [x] 4.1 Extend `packages/lagrange_kernel/usage-rules/product.md` and `usage-rules/accounts.md` with "Default channels": the `default:` forms, the read-time rule, `available_for?/1` for adapters, what the product writes versus gets; add the `CHANGELOG.md` entry. Verify `mix precommit`'s `package_surface` step passes. {no-behavior: documentation} {tokens: 8000}
+  Verify: `mix gatehouse.surface` exits 0 ("packages/lagrange_kernel within its baseline"); its reported items are the kernel's existing unused exports and env reads, none new from this change.
 
 ## 5. Gates
 
