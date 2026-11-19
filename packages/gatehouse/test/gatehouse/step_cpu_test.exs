@@ -43,6 +43,18 @@ defmodule Gatehouse.StepCpuTest do
     assert cpu < 0.5
   end
 
+  @tag subject: "testing/FR-1388/S2"
+  test "a waiting step does not count the BEAM's work before it started", %{root: root} do
+    Gates.run([step("quick", fn _ -> System.cmd("true", []) end)])
+    Enum.reduce(1..300_000_000, 0, &+/2)
+
+    run = fn _ -> System.cmd("sleep", ["1"]) end
+    Catches.record(root, "precommit", Gates.run([step("idle", run)]), env: %{})
+
+    assert [%{"data" => %{"cpu_s" => cpu}}] = steps(root)
+    assert cpu < 0.5
+  end
+
   test "a step busy in the VM counts the BEAM's share", %{root: root} do
     run = fn _ -> Enum.reduce(1..100_000_000, 0, &+/2) end
     Catches.record(root, "precommit", Gates.run([step("vm", run)]), env: %{})
