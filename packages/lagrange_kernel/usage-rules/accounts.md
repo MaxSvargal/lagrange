@@ -50,6 +50,76 @@ end
 - A mail names what happened and links to it. It never carries tenant
   content, transcripts or agent output.
 
+## In-app inbox
+
+A product that wants notifications in the app declares the channel, writes
+one sender with `render/2`, and names the effect on the action that should
+notify:
+
+```elixir
+notifications do
+  subject :report_failed, sender: MyApp.Senders.ReportFailed
+  channel :in_app, adapter: Lagrange.Accounts.Notification.InApp
+end
+
+defmodule MyApp.Senders.ReportFailed do
+  @behaviour Lagrange.Accounts.Notification.Sender
+  use Gettext, backend: MyApp.Gettext
+
+  @impl true
+  def render(_user, %{name: name}) do
+    %{
+      title: gettext("Report %{name} failed", name: name),
+      action: %{label: gettext("Open"), path: "/reports"},
+      case: "report:#{name}"
+    }
+  end
+
+  # Optional: who of the recipients may read the report.
+  @impl true
+  def readers(users, tenant_id, report_id), do: MyApp.Reports.readers(users, tenant_id, report_id)
+end
+
+# On the resource, with the `Lagrange.Resource.Effects` extension:
+effects do
+  effect :notify_report_failed,
+    on: [:fail],
+    run: Lagrange.Accounts.Notification.Notify,
+    payload: &%{subject: :report_failed, subject_ref: &1.id, name: &1.name}
+end
+```
+
+- The product writes the subject, the sender and the effect line. The
+  platform picks the recipients (`recipients/4`), asks `readers/3` once,
+  renders in each person's language, and delivers on every channel they
+  turned on: mail, a messenger, and the inbox (`accounts/FR-090`,
+  `accounts/FR-091`).
+- `Notify` runs from the outbox after the action commits: a rolled-back
+  action notifies nobody. Payload keys other than `subject` and
+  `subject_ref` reach `render/2` as facts, keyed by atom.
+- `render/2` returns `:title` and optionally `:body`, `:action` (a label
+  and a path), `:case` and `:mail`. A `:case` keeps one entry per person,
+  subject and case, marked unread again on each notification; without it
+  each notification adds an entry. Without `:mail` the platform draws one
+  from the title and body.
+- `readers/3` returns `{:ok, users}`; the rest are told on no channel. An
+  error or a raise tells nobody and logs the subject.
+- A person reads their inbox through `Lagrange.Accounts.inbox`,
+  `unread_count`, `mark_read` and `mark_all_read`, as the actor in the
+  bound organization; only their own entries there are reachable
+  (`accounts/FR-088`).
+- A live view follows the inbox with
+  `Lagrange.Accounts.InboxEntry.subscribe(tenant_id, user_id)` in its
+  connected mount. After each committed write it receives
+  `{:inbox, %{unread: count}}`, with `:entry` when one was kept. Subscribe
+  only from a live view; `mix pubsub.check` flags other callers.
+- Read entries are pruned after `config :lagrange_kernel, Lagrange.Accounts,
+  notification_inbox_retention_days:`, 180 by default. Unread entries stay.
+- Extension points: `Lagrange.Accounts.Notification.Sender` (`render/2`,
+  `readers/3`), `Lagrange.Accounts.Notification.Channel` (`address/1` for a
+  channel that needs no linked chat), and `Notify` as an effect target.
+  A sender with only `deliver/2` keeps working as before.
+
 ## Operators are not users
 
 - `Lagrange.Operators.Operator` is platform staff, with its own sign-in and
