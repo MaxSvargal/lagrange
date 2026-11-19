@@ -45,7 +45,8 @@
 
 ## 4. Docs
 
-- [ ] 4.1 Write `packages/lagrange_kernel/usage-rules/integrations.md`: declaring `integrations do`, writing a provider adapter over `Context`, `Failure` flags and what they do, the SMS channel, what the product writes versus gets, extension points; add the `CHANGELOG.md` entry. Verify `mix precommit`'s `package_surface` step passes. {no-behavior: documentation} {tokens: 12000}
+- [x] 4.1 Write `packages/lagrange_kernel/usage-rules/integrations.md`: declaring `integrations do`, writing a provider adapter over `Context`, `Failure` flags and what they do, the SMS channel, what the product writes versus gets, extension points; add the `CHANGELOG.md` entry. Verify `mix precommit`'s `package_surface` step passes. {no-behavior: documentation} {tokens: 12000}
+  Verify: `mix gatehouse.surface` exits 0 ("packages/lagrange_kernel within its baseline"), no reported item from this change.
 
 ## 5. Gates
 
