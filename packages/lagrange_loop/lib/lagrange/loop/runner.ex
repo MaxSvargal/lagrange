@@ -2096,7 +2096,7 @@ defmodule Lagrange.Loop.Runner do
       cond do
         plan? -> Worktree.commit(st.worktree, "#{task.change}: plan")
         task[:repair] -> Worktree.commit(st.worktree, "#{task.change}: repair #{task[:repair]}")
-        true -> Worktree.commit_task(st.worktree, task.change, task.id)
+        true -> Worktree.commit_task(st.worktree, task.change, task.id, note["subject"])
       end
 
     if plan?,
