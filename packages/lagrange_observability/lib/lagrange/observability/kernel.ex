@@ -28,6 +28,21 @@ defmodule Lagrange.Observability.Kernel do
     ]
   end
 
+  # The machine agent's settings (`observability/FR-022`, `observability/FR-024`):
+  # `Lagrange.Observability.Agent.main/1` reads them where the agent runs, a
+  # release's `eval` or `mix lagrange.observe.agent`, its flags first.
+  @impl Lagrange.Extension
+  def config_keys do
+    [
+      {:lagrange_observability, Lagrange.Observability.Agent,
+       [
+         url: [type: {:or, [:string, nil]}, variable: "LAGRANGE_OBSERVE_URL"],
+         token: [type: {:or, [:string, nil]}, variable: "LAGRANGE_OBSERVE_TOKEN"],
+         state: [type: {:or, [:string, nil]}, variable: "LAGRANGE_OBSERVE_STATE"]
+       ]}
+    ]
+  end
+
   @impl Lagrange.Extension
   def children(_options),
     do: [Supervisor.child_spec(Lagrange.Observability.Supervisor, id: :lagrange_observability)]
