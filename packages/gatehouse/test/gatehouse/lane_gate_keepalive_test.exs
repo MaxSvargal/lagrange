@@ -173,6 +173,38 @@ defmodule Gatehouse.LaneGateKeepaliveTest do
     end
   end
 
+  describe "testing/FR-1405/S2" do
+    @describetag scenario: "testing/FR-1405/S2"
+
+    test "an offload whose ssh exits 255 after the seat line names the lost host and records no pass",
+         %{tmp_dir: dir} do
+      context = offload_lane(dir)
+      tree = Gatehouse.Gates.tree_hash(context.lane)
+
+      {lines, status} = offload(context, [{"STUB_STATUS", "255"}])
+      out = Enum.join(lines, "\n")
+
+      assert status != 0, out
+      assert Enum.any?(lines, &(&1 =~ "lane-gate: seat 1 of demo runs tree #{tree}")), out
+      assert List.last(lines) =~ "loop@host", out
+      assert List.last(lines) =~ "lost the connection", out
+      refute out =~ "precommit: passed", out
+      assert Gatehouse.Verdicts.fetch(context.lane, tree, "precommit") == nil
+    end
+
+    test "a remote prepush whose ssh exits 255 after the seat line names the lost host", %{
+      tmp_dir: dir
+    } do
+      File.write!(Path.join(dir, "remote-exit"), "255\n")
+
+      {out, status} = remote_prepush(dir)
+
+      assert status == 255, out
+      assert out =~ "remote-out prepush", out
+      assert out =~ ~r/dev1 \(dev1\) lost the connection/, out
+    end
+  end
+
   # A `mix prepush` the local seat routes to dev1, which takes 100 s to its 5000 s, with every `ssh` call's
   # arguments recorded; the output and exit of `heavy wait`.
   defp remote_prepush(dir) do

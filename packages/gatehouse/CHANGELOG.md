@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Every `ssh` to `lagrange-lane-gate`, the precommit offload's and the remote seat's (report, heavy verbs and runs), passes `-o ServerAliveInterval=15 -o ServerAliveCountMax=4`, so a host that stops answering ends the call within about a minute and the host sees the session close. A run the host started whose `ssh` then exits 255 ends non-zero with a line naming the host and the lost connection, and records no pass (`testing/FR-1405`).
 - `Gatehouse.SourceRules.BespokeDate` names each `Calendar.strftime(` in a product's web `lib/` and points at `LagrangeWeb.Format` (`verification/FR-1339`). `mix gatehouse.kit` prints the UI kit `kit: [paths:]` names, read from source, and `Gatehouse.Kit` as a check fails a kit module that states no purpose (`verification/FR-1340`, `FR-1341`).
 - A base lane filtered by `--only TAG` takes into a step's items only the selected files that can hold a TAG test, read from the source and its closure (`Gatehouse.Tests.OnlyTags`), and an item whose filter selected no test passes with zero tests instead of failing on ExUnit's "no test was executed" (`testing/FR-1380`).
 - A suite's `time.ceiling`, a keyed ceiling beside `test.ceiling`, holds `wall:<tier>` and `median:<path>` rows; `Gatehouse.Tests.Speed.budget/2` reads a tier's row, `file_budget/2` a file's (two seconds with none), and `speed/2` takes `medians:`. `mix gatehouse.time --seed` adds a row per file over two seconds and `--write` lowers rows, never raising one. A time row merges as a ceiling, not as a count (`testing/FR-1102`).

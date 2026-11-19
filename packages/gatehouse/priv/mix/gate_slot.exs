@@ -768,7 +768,9 @@ defmodule Gatehouse.GateSlot.Offload do
   `ssh HOST lagrange-lane-gate REPO` (`deployment/FR-370`) with the
   `handback:` host. A run the host starts ends with the host's status, and a
   pass is recorded as the tree's precommit verdict; a host that refuses or
-  does not answer gets one line, and the run stays local.
+  does not answer gets one line, and the run stays local. A started run whose
+  `ssh` exits 255 lost its host: one line names it, and no pass is recorded
+  (`testing/FR-1405`).
   `GATEHOUSE_LOCAL_ONLY=1` keeps every run local.
   """
 
@@ -872,6 +874,17 @@ defmodule Gatehouse.GateSlot.Offload do
          {:ok, bundle} <- bundle(base, commit) do
       try do
         case ssh(plan, bundle) do
+          # `ssh` exits 255 for its own failure: the host may still be running
+          # the gate, but this end cannot know how it ends (`testing/FR-1405`).
+          {:started, _host_tree, @silent} ->
+            IO.puts(
+              :stderr,
+              "gate slot: #{plan.host} lost the connection after the run started " <>
+                "(ssh exit #{@silent}); no pass is recorded for tree #{tree}"
+            )
+
+            {:ran, @silent}
+
           {:started, host_tree, status} ->
             if status == 0, do: record(plan.host, tree, host_tree)
             {:ran, status}

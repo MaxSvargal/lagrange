@@ -95,6 +95,9 @@ max_of() { if [ "$1" = precommit ]; then printf '%s' "$max_precommit"; else prin
 mkdir -p "$LANE_GATE_LOGS"
 # A write into a client's closed pipe fails instead of killing the entry, so its end still runs.
 trap '' PIPE
+# The entry's pid, which its watchdog signals from a subshell; every signalled pid is proved positive first.
+entry=$$
+[ "$entry" -gt 0 ] || die "the entry's pid $entry is not positive"
 gone_mark="$LANE_GATE_LOGS/lane-gate-$repo-client-$$.gone"
 
 parent_of() { ps -o ppid= -p "$1" 2>/dev/null | tr -d '[:space:]'; }
@@ -174,13 +177,14 @@ free_holder() {
   lk="$(seat_lock "$1")"
   pid="$(tr -d '[:space:]' 2>/dev/null < "$lk/pid" || true)"
   printf 'lagrange-lane-gate: seat %s of %s is held by stale pid %s; ending it\n' "$1" "$repo" "$pid" >&2
-  kill -TERM "$pid" 2>/dev/null || true
+  case "$pid" in '' | *[!0-9]*) pid=0 ;; esac
+  if [ "$pid" -gt 0 ]; then kill -TERM "$pid" 2>/dev/null || true; fi
   while [ -d "$lk" ] && [ "$i" -lt "$((grace * 10))" ]; do
     sleep 0.1
     i=$((i + 1))
   done
   [ -d "$lk" ] || return 0
-  kill -KILL "$pid" 2>/dev/null || true
+  if [ "$pid" -gt 0 ]; then kill -KILL "$pid" 2>/dev/null || true; fi
   systemctl --user stop "$(seat_unit "$1")" 2>/dev/null || true
   rm -rf "$lk"
 }
@@ -214,14 +218,14 @@ copy_log() {
     sleep "$poll" &
     nap=$!
     wait "$nap" 2>/dev/null
-    kill "$nap" 2>/dev/null && wait "$nap" 2>/dev/null
+    [ "$nap" -gt 0 ] && kill "$nap" 2>/dev/null && wait "$nap" 2>/dev/null
   done
 }
 
 # Drains the copier and waits for it, a blocked one at most two seconds.
 stop_copier() {
   local i=0
-  [ -n "$copier" ] || return 0
+  [ -n "$copier" ] && [ "$copier" -gt 0 ] || return 0
   kill -USR1 "$copier" 2>/dev/null || true
   while kill -0 "$copier" 2>/dev/null && [ "$i" -lt 20 ]; do
     sleep 0.1
@@ -257,7 +261,7 @@ watch_client() {
     nap="$poll"
     if [ "$wall" -gt 0 ]; then
       nap=$((deadline - $(date +%s)))
-      [ "$nap" -gt 0 ] || { kill -ALRM $$ 2>/dev/null; exit 0; }
+      [ "$nap" -gt 0 ] || { kill -ALRM "$entry" 2>/dev/null; exit 0; }
       [ "$nap" -le "$poll" ] || nap="$poll"
     fi
     sleep "$nap"
@@ -267,7 +271,7 @@ watch_client() {
       date +%s > "$lock/orphaned"
     fi
     since="$(tr -d '[:space:]' 2>/dev/null < "$lock/orphaned")"
-    [ -n "$since" ] && [ "$(($(date +%s) - since))" -ge "$orphan" ] && { kill -USR2 $$ 2>/dev/null; exit 0; }
+    [ -n "$since" ] && [ "$(($(date +%s) - since))" -ge "$orphan" ] && { kill -USR2 "$entry" 2>/dev/null; exit 0; }
   done
 }
 
@@ -321,7 +325,10 @@ cleanup() {
   trap - EXIT HUP INT TERM
   trap '' USR2 ALRM
   set +e
-  [ -z "$watchdog" ] || { kill "$watchdog" 2>/dev/null; wait "$watchdog" 2>/dev/null; }
+  if [ -n "$watchdog" ] && [ "$watchdog" -gt 0 ]; then
+    kill "$watchdog" 2>/dev/null
+    wait "$watchdog" 2>/dev/null
+  fi
   if [ -n "$child" ] && [ "$child" -gt 0 ] && kill -0 "$child" 2>/dev/null; then
     systemctl --user stop "$unit" 2>/dev/null || true
     kill "$child" 2>/dev/null || true
