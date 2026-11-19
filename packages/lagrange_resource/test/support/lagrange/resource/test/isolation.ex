@@ -100,6 +100,9 @@ defmodule Lagrange.Resource.Test.Isolation do
   Seeds a row for each tenant and, under the first tenant's scope, reaches for
   the second's: `:isolated` when it was not returned, changed or removed.
 
+  A row whose parent is of the actor's kind belongs to that tenant's actor, so
+  a read limited to the actor's own rows still finds the first tenant's.
+
   Raises when the check would prove nothing: a row the generator cannot seed,
   or a first tenant that cannot read its own row.
   """
@@ -108,8 +111,8 @@ defmodule Lagrange.Resource.Test.Isolation do
     authorize? = Keyword.get(opts, :authorize?, true)
     first = as_owner(resource, first)
     second = as_owner(resource, second)
-    own = seed(resource, first.tenant, @max_parent_depth)
-    other = seed(resource, second.tenant, @max_parent_depth)
+    own = seed(resource, first, @max_parent_depth)
+    other = seed(resource, second, @max_parent_depth)
 
     if not visible?(resource, own, first, authorize?) do
       raise ArgumentError,
@@ -194,11 +197,11 @@ defmodule Lagrange.Resource.Test.Isolation do
     resource |> Ash.Resource.Info.primary_key() |> Enum.map(&{&1, Map.fetch!(row, &1)})
   end
 
-  defp seed(resource, _tenant, 0) do
+  defp seed(resource, _scope, 0) do
     raise ArgumentError, "#{inspect(resource)}: its required parents nest too deep to seed"
   end
 
-  defp seed(resource, tenant, depth) do
+  defp seed(resource, %{tenant: tenant} = scope, depth) do
     overrides =
       resource
       |> blank_optionals()
@@ -206,7 +209,7 @@ defmodule Lagrange.Resource.Test.Isolation do
       |> Map.merge(random_binaries(resource))
       |> Map.merge(least_integers(resource))
       |> Map.merge(tenant_columns(resource, tenant))
-      |> Map.merge(parents(resource, tenant, depth))
+      |> Map.merge(parents(resource, scope, depth))
 
     generator_opts =
       if Ash.Resource.Info.multitenancy_strategy(resource),
@@ -288,26 +291,29 @@ defmodule Lagrange.Resource.Test.Isolation do
         do: column
   end
 
-  defp parents(resource, tenant, depth) do
+  defp parents(resource, scope, depth) do
     for %{type: :belongs_to} = relationship <- Ash.Resource.Info.relationships(resource),
-        value = parent(resource, relationship, tenant, depth),
+        value = parent(resource, relationship, scope, depth),
         into: %{},
         do: {relationship.source_attribute, value}
   end
 
-  defp parent(resource, relationship, tenant, depth) do
+  defp parent(resource, relationship, %{tenant: tenant, actor: actor} = scope, depth) do
     attribute = Ash.Resource.Info.attribute(resource, relationship.source_attribute)
 
     cond do
       relationship.destination == tenant.__struct__ ->
         Map.fetch!(tenant, relationship.destination_attribute)
 
+      is_struct(actor, relationship.destination) ->
+        Map.fetch!(actor, relationship.destination_attribute)
+
       attribute.allow_nil? and depth <= @optional_parent_depth ->
         nil
 
       true ->
         relationship.destination
-        |> seed(tenant, depth - 1)
+        |> seed(scope, depth - 1)
         |> Map.fetch!(relationship.destination_attribute)
     end
   end
