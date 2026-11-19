@@ -1,6 +1,6 @@
 # SCR-004: FR-240/S6 says the default account sets no CLAUDE_CONFIG_DIR, FR-471 says it sets one
 
-Status: proposed
+Status: rejected
 
 Recommended: reject; SCR-005 unsets `CLAUDE_CONFIG_DIR` for the default account with no `config_dir:`, so FR-240/S6 holds as written.
 
@@ -64,6 +64,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (orchestrator, standing permissions 12 and 13)
+Date: 2026-11-19
+Rationale: rejected as recommended; SCR-005 unsets `CLAUDE_CONFIG_DIR` for the default account with no `config_dir:`, so `coding-loop/FR-240/S6` holds as written and its text stays.

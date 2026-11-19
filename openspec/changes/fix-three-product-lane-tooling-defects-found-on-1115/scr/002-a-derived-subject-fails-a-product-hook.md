@@ -132,10 +132,10 @@ Capabilities affected: coding-loop
 
 - [x] specs/coding-loop/spec.md: the replacement above, superseding
   SCR-001's text, S8 and S9
-- [ ] contract.yaml (a person step: `person/001-contract.yaml.patch` adds S10 to S12): `coding-loop/FR-237/S1`, `S3`, `S7` to `S12` in
+- [x] contract.yaml (a person step: `person/001-contract.yaml.patch` adds S10 to S12): `coding-loop/FR-237/S1`, `S3`, `S7` to `S12` in
   `test/task_commit_test.exs` (`gatehouse_openspec`); `S2` and `S6` in
   `test/lagrange/loop/progress_test.exs` (`lagrange_loop`)
-- [ ] tasks.md: task 1.1 writes S1, S3 and S7 to S12 first and replaces the
+- [x] tasks.md: task 1.1 writes S1, S3 and S7 to S12 first and replaces the
   task-text derivation and the several-task `N tasks:` message with the
   title (oracle: a cut that counts the title alone to 50 makes S9 52
   characters; a title that keeps the leading number gives `08 add ...` in
@@ -145,7 +145,7 @@ Capabilities affected: coding-loop
   the subject commits S2 with the task text)
 - [x] design.md: D1 and D2 take the title fallback; the clause cut goes
 - [x] SCR-001: `Status: superseded`, `Superseded-by:` this file
-- [ ] tests for `coding-loop/FR-237/S1` to `S3`, `S7` to `S12`
+- [x] tests for `coding-loop/FR-237/S1` to `S3`, `S7` to `S12` (S11 waits on make-the-commit-the-gate SCR-001)
 
 ## Alternatives considered
 

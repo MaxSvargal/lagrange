@@ -4,8 +4,8 @@
 
 The default account of `coding-loop/FR-240`, used when the host profile
 names no `accounts:`, SHALL run each turn with `CLAUDE_CONFIG_DIR` set to
-`loop: [config_dir:]` (default `~/.claude` of the user the loop runs as),
-never with the value of the process that started the loop, and the
+`loop: [config_dir:]`, or unset when it names none, so the CLI reads its
+default `~/.claude` of the user the loop runs as, never with the value of the process that started the loop, and the
 account's limit holds and the loop's skill install SHALL read the same
 dir. Before a change's first coder turn, with the checks of
 `coding-loop/FR-021`, the loop SHALL run the agent's sign-in check
@@ -25,7 +25,7 @@ cannot report its sign-in SHALL count as signed in, as
 #### Scenario: the default is the loop user's home {#coding-loop/FR-471/S2}
 - **GIVEN** no `config_dir:` and the loop started with `CLAUDE_CONFIG_DIR=/tmp/other` set
 - **WHEN** a coder turn starts
-- **THEN** the agent's environment holds `CLAUDE_CONFIG_DIR` naming `.claude` under the loop user's home
+- **THEN** the agent's environment unsets `CLAUDE_CONFIG_DIR`, so the CLI reads its own default `.claude` under the loop user's home, and the account's limit hold reads that dir
 
 #### Scenario: a signed-out account refuses the start loudly {#coding-loop/FR-471/S3}
 - **GIVEN** the profile of S1 and a scripted agent whose sign-in check reports `loggedIn: false` for `/srv/loop/.claude`

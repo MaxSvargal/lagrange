@@ -1,6 +1,6 @@
 # SCR-005: FR-471/S2 names `~/.claude` in the turn, and the CLI on macOS then reads as signed out
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; with no `config_dir:` the default account's turn unsets `CLAUDE_CONFIG_DIR`, and SCR-004 is rejected as no longer needed.
 
@@ -62,10 +62,10 @@ Capabilities affected: coding-loop
 
 ## Downstream regeneration required
 
-- [ ] specs/coding-loop/spec.md of this change: the replacement above for FR-471 and its S2
-- [ ] contract.yaml: none; the scenario id stays
-- [ ] tasks.md: task 3.1 notes name the unset default
-- [ ] SCR-004: rejected, FR-240/S6 unchanged
+- [x] specs/coding-loop/spec.md of this change: the replacement above for FR-471 and its S2
+- [x] contract.yaml: none; the scenario id stays
+- [x] tasks.md: task 3.1 notes name the unset default
+- [x] SCR-004: rejected, FR-240/S6 unchanged
 
 ## Alternatives considered
 
@@ -77,6 +77,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (orchestrator, standing permissions 12 and 13)
+Date: 2026-11-19
+Rationale: accepted as recommended; naming the CLI's own default dir signs every Mac loop out, and the rehearsals of this lane converged once the default account unset the variable (commit 25e9bf908). The caller's dir still never reaches the turn. Blast radius contained.

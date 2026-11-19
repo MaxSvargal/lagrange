@@ -1,6 +1,6 @@
 # SCR-003: every tracked package.json without node_modules refuses every Lagrange hand-back
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; the refusal covers only the directories a lane's setup installs (`assets`, as `Gatehouse.OpenSpec.LaneNew.node_modules/3` does), and every other `node_modules` beside a tracked `package.json` is cloned when the lane holds it and skipped when it does not.
 
@@ -69,9 +69,9 @@ Capabilities affected: testing
 
 ## Downstream regeneration required
 
-- [ ] specs/gates/spec.md: the replacement above for `testing/FR-1295`
-- [ ] design.md: D3 names `assets` as the one directory refused
-- [ ] tasks.md: none; task 2.1's tests and fault injections stand
+- [x] specs/gates/spec.md: the replacement above for `testing/FR-1295`
+- [x] design.md: D3 names `assets` as the one directory refused
+- [x] tasks.md: none; task 2.1's tests and fault injections stand
 
 ## Alternatives considered
 
@@ -87,6 +87,6 @@ Capabilities affected: testing
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (orchestrator, standing permissions 12 and 13)
+Date: 2026-11-19
+Rationale: accepted as recommended; only `assets`, the directory a lane's setup installs, refuses a hand-back, so the two Lagrange package.json files with nothing to install no longer refuse every Lagrange lane. S1 to S3 unchanged; task 2.1 built this text. Blast radius contained.
