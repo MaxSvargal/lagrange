@@ -58,7 +58,10 @@
 - name: The loop owner's profile, checkouts and setup
   ansible.builtin.import_tasks: checkouts.yml
 
-- name: The scratch ceiling, the daily sweep per loop account and the journal cap (`deployment/FR-357`)
+- name: The verdict stream's writer, reader, directory and boot unit (`deployment/FR-359`)
+  ansible.builtin.import_tasks: verdicts.yml
+
+- name: The scratch ceiling,the daily sweep per loop account and the journal cap (`deployment/FR-357`)
   ansible.builtin.import_tasks: scratch.yml
 
 - name: Each row with serve, its staging behind basic auth, and each static site
