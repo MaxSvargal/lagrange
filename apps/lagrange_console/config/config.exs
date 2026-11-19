@@ -36,3 +36,15 @@ if config_env() != :test do
   config :lagrange_kernel, repo: LagrangeConsole.Repo
   config :lagrange_console, ecto_repos: [LagrangeConsole.Repo]
 end
+
+if config_env() == :prod do
+  config :logger, level: :info
+  config :opentelemetry, traces_exporter: :none
+  config :swoosh, :api_client, Swoosh.ApiClient.Req
+  config :lagrange_kernel, Lagrange.Mailer, adapter: Swoosh.Adapters.Logger
+  config :lagrange_engine, Lagrange.Engine.Roles.Model, verify_at_boot?: false
+
+  config :lagrange_engine, Lagrange.Engine,
+    harness: Lagrange.ModelAccess.EngineHarness,
+    models: Lagrange.ModelAccess.EngineModels
+end

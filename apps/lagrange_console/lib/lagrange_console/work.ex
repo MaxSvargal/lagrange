@@ -35,7 +35,7 @@ defmodule LagrangeConsole.Work do
     slots =
       for %{subject_kind: "loop.slots"} = s <- states,
           into: %{},
-          do: {{s.source_id, s.subject_key}, s.value["slots"]}
+          do: {{s.source_id, last(s.subject_key)}, s.value["slots"]}
 
     runs = states |> Enum.filter(&running?/1) |> Enum.map(&run(&1, medians))
     by_source = Enum.group_by(runs, & &1.source_id)
@@ -139,8 +139,10 @@ defmodule LagrangeConsole.Work do
     for %{subject_kind: "seat.median", value: %{"seconds" => s}} = state <- states,
         is_number(s),
         into: %{},
-        do: {{state.source_id, state.subject_key}, s}
+        do: {{state.source_id, last(state.subject_key)}, s}
   end
+
+  defp last(key), do: key |> String.split("/") |> List.last()
 
   @doc """
   Each repository's land queue: the entry being landed with its step and that
@@ -229,8 +231,11 @@ defmodule LagrangeConsole.Work do
     states
     |> Enum.flat_map(fn s ->
       case s.subject_kind do
-        kind when kind in ["openspec.change", "land.entry", "loop.slots"] ->
+        kind when kind in ["openspec.change", "land.entry"] ->
           [s.subject_key |> String.split("/") |> hd()]
+
+        "loop.slots" ->
+          [last(s.subject_key)]
 
         _ ->
           [s.value["repo"]]

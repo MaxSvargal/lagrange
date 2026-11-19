@@ -3,10 +3,17 @@ defmodule Lagrange.Loop.StateReporterTest do
   use Lagrange.Loop.Case, async: true
 
   alias Gatehouse.OpenSpec.Land, as: Queue
-  alias Lagrange.Loop.StateReporter
-  alias Lagrange.Loop.Store.Hold
+  alias Lagrange.Loop.{LimitHold, StateReporter}
+  alias Lagrange.Loop.Store.{Event, Hold}
 
-  defp report(root), do: StateReporter.report(root, seat: fn -> [] end, slots: fn -> 4 end)
+  defp report(root),
+    do:
+      StateReporter.report(root,
+        seat: fn -> [] end,
+        slots: fn -> 4 end,
+        tickets: fn -> [] end,
+        host: "h1"
+      )
 
   defp rows(root, subject) do
     for %{"kind" => "state", "subject" => ^subject} = row <-
@@ -80,7 +87,7 @@ defmodule Lagrange.Loop.StateReporterTest do
     assert history(rows) == 1
     repo = root |> repo_name() |> Path.basename()
     assert %{"repo" => ^repo, "lifts" => "resume", "addressee" => "person"} = hd(rows)
-    assert [%{"slots" => 4}] = rows(root, "loop.slots/#{repo}")
+    assert [%{"slots" => 4}] = rows(root, "loop.slots/h1/#{repo}")
   end
 
   test "the lander's step is reported with its start {#observability/FR-022/S3}", %{dir: dir} do
@@ -111,5 +118,74 @@ defmodule Lagrange.Loop.StateReporterTest do
     assert a["step_at"] == "2026-11-19T10:00:00Z"
     assert [b] = rows(root, "land.entry/#{repo}/land/b")
     assert b["position"] == 2 and b["step"] == nil
+  end
+
+  test "a running subagent is state until it ends {#observability/FR-022/S4}", %{dir: dir} do
+    root = fixture(dir, ["c4"])
+    runs = Path.join(Path.dirname(Gatehouse.Events.path(root)), "agent-runs")
+    File.mkdir_p!(runs)
+    started = DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+
+    File.write!(
+      Path.join(runs, "a1.json"),
+      JSON.encode!(%{"session" => "o1", "kind" => "Explore", "since" => started})
+    )
+
+    report(root)
+    File.rm!(Path.join(runs, "a1.json"))
+    report(root)
+    report(root)
+
+    repo = root |> repo_name() |> Path.basename()
+    assert [running, closed] = rows(root, "agent.run/a1")
+
+    assert %{"status" => "running", "repo" => ^repo, "kind" => "Explore", "session" => "o1"} =
+             running
+
+    assert running["since"] == started
+    assert closed == %{"status" => "closed"}
+  end
+
+  test "an account's limit use and a change's spend are state {#observability/FR-022/S5}", %{
+    dir: dir
+  } do
+    root = fixture(dir, ["c3"])
+
+    LimitHold.observe("acc1", [
+      %{
+        "type" => "rate_limit_event",
+        "rate_limit_info" => %{
+          "status" => "allowed",
+          "rateLimitType" => "seven_day",
+          "utilization" => 0.4
+        }
+      }
+    ])
+
+    for {input, usd} <- [{400, 0.01}, {600, 0.02}] do
+      Ash.create!(
+        Event,
+        %{
+          repo_root: root,
+          change: "c3",
+          kind: "turn",
+          data: %{
+            "input" => input,
+            "cache_creation" => 50,
+            "cache_read" => 0,
+            "output" => 50,
+            "cost_usd" => usd
+          }
+        },
+        action: :record
+      )
+    end
+
+    report(root)
+
+    assert [%{"used" => 0.4, "window" => "weekly"}] = rows(root, "account.limit/acc1")
+    assert [change] = rows(root, "openspec.change/#{repo_name(root)}/c3")
+    assert change["spent_tokens"] == 1200
+    assert change["spent_usd"] == 0.03
   end
 end

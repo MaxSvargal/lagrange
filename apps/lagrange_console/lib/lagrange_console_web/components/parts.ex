@@ -3,28 +3,20 @@ defmodule LagrangeConsoleWeb.Parts do
   use LagrangeConsoleWeb, :html
 
   alias LagrangeConsole.{Figures, Waits, Work}
+  alias LagrangeConsoleWeb.Chart
 
+  attr(:id, :string, required: true)
   attr(:points, :list, required: true)
 
   def spark(assigns) do
-    values = Enum.map(assigns.points, & &1.value)
-    {low, high} = if values == [], do: {0, 1}, else: Enum.min_max(values)
-    span = if high == low, do: 1, else: high - low
-    n = max(length(values) - 1, 1)
-
-    line =
-      values
-      |> Enum.with_index()
-      |> Enum.map_join(" ", fn {v, i} ->
-        "#{Float.round(i * 100 / n, 2)},#{Float.round(28 - (v - low) * 26 / span, 2)}"
-      end)
-
-    assigns = assign(assigns, :line, line)
+    assigns =
+      assign(assigns, :plot, %{
+        kind: "spark",
+        points: Enum.map(assigns.points, &[DateTime.to_unix(&1.at, :millisecond), &1.value])
+      })
 
     ~H"""
-    <svg class="sp" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">
-      <polyline points={@line} fill="none" stroke="var(--c1)" stroke-width="1.5" vector-effect="non-scaling-stroke" />
-    </svg>
+    <Chart.plot id={@id} class="sp" plot={@plot} aria-hidden="true" />
     """
   end
 
@@ -38,6 +30,7 @@ defmodule LagrangeConsoleWeb.Parts do
   attr(:figure, :any, required: true)
   attr(:format, :any, required: true)
   attr(:metric, :string, required: true)
+  attr(:id, :string, required: true)
 
   def tile(assigns) do
     ~H"""
@@ -47,7 +40,7 @@ defmodule LagrangeConsoleWeb.Parts do
         <div class="v"><.miss /></div>
       <% else %>
         <div class="v">{@format.(@figure)}</div>
-        <.spark points={@figure.points} />
+        <.spark id={@id} points={@figure.points} />
       <% end %>
     </div>
     """
@@ -69,10 +62,10 @@ defmodule LagrangeConsoleWeb.Parts do
         <a href={"/machines/#{@machine.source.name}"}>details →</a>
       </div>
       <div :if={@figures} class="res4">
-        <.tile label="CPU busy" metric="cpu" figure={@figures.cpu} format={&Figures.percent(&1.now)} />
-        <.tile label="Memory used" metric="memory" figure={@figures.memory} format={&Figures.percent(&1.now)} />
-        <.tile label="Disk used" metric="disk" figure={@figures.disk} format={&Figures.gb(&1.now)} />
-        <.tile label="Network" metric="network" figure={@figures.network} format={&"#{round(&1.now)} B/s"} />
+        <.tile label="CPU busy" metric="cpu" id={"spark-#{@machine.source.name}-cpu"} figure={@figures.cpu} format={&Figures.percent(&1.now)} />
+        <.tile label="Memory used" metric="memory" id={"spark-#{@machine.source.name}-memory"} figure={@figures.memory} format={&Figures.percent(&1.now)} />
+        <.tile label="Disk used" metric="disk" id={"spark-#{@machine.source.name}-disk"} figure={@figures.disk} format={&Figures.gb(&1.now)} />
+        <.tile label="Network" metric="network" id={"spark-#{@machine.source.name}-network"} figure={@figures.network} format={&"#{round(&1.now)} B/s"} />
       </div>
       <.actor :for={actor <- @machine.actors} actor={actor} now={@now} />
       <p :if={@machine.actors == []} class="idle">nothing running</p>

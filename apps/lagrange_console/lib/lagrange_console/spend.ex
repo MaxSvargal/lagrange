@@ -3,7 +3,7 @@ defmodule LagrangeConsole.Spend do
   Tokens and dollars (`monitoring-console/FR-005`): per account, change and
   day from turn events, each account's use against the limit it reports
   as `account.limit`, near it from 90 %, and the dollars and agent hours
-  per archived change.
+  per archived change: its dollars from its state, else from its turns.
   """
   alias LagrangeConsole.Schedule
 
@@ -42,19 +42,20 @@ defmodule LagrangeConsole.Spend do
     |> Enum.sort_by(& &1.used, :desc)
   end
 
-  @doc "The dollars and agent hours of each archived change of `changes` from `turns`."
+  @doc "The dollars and agent hours of each archived change of `changes`, from its state and `turns`."
   @spec per_change([struct()], [map()]) :: [map()]
   def per_change(changes, turns) do
     by_change = Enum.group_by(turns, &{&1.repo, &1.change})
 
-    for %{subject_key: key, value: %{"status" => "archived"}} <- changes,
+    for %{subject_key: key, value: %{"status" => "archived"} = value} <- changes,
         [repo, name] <- [String.split(key, "/", parts: 2)],
         events <- [Map.get(by_change, {repo, name}, [])],
-        events != [] do
+        stated <- [number(value["spent_usd"])],
+        events != [] or stated > 0 do
       %{
         repo: repo,
         change: name,
-        usd: Enum.sum(Enum.map(events, &usd/1)),
+        usd: max(stated, Enum.sum(Enum.map(events, &usd/1))),
         hours: Enum.sum(Enum.map(events, &number(&1.data["wall_ms"]))) / 3_600_000
       }
     end

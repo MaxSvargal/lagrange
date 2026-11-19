@@ -1,6 +1,6 @@
 # SCR-003: no source reports account limits, and raw turn events expire before a change's cost is read
 
-Status: proposed
+Status: accepted
 
 Recommended: accept option (a); report each account's limit use as
 state, and report each change's spent tokens with its state.

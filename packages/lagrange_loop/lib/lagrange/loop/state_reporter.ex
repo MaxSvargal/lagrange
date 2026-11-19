@@ -4,8 +4,9 @@ defmodule Lagrange.Loop.StateReporter do
   `state` event per subject whose value changed since the last report, in
   the events file the observe agent forwards, and one `closed` event for a
   subject gone since. Subjects: the open changes, the open holds, the
-  parked asks, the open inbox items, the running task runs, the land queue
-  entries, the loop's slots and the seat's median per run kind.
+  parked asks, the open inbox items, the running task runs, subagents and
+  seat runs, the land queue entries, the loop's slots and the seat's median
+  per run kind under its host, and each account's use of its limit window.
   """
   @moduledoc tier: :internal
   use GenServer
@@ -14,14 +15,17 @@ defmodule Lagrange.Loop.StateReporter do
   require Logger
 
   alias Gatehouse.Events
-  alias Gatehouse.HeavyRun.Seat
+  alias Gatehouse.HeavyRun.{Queue, Seat}
+  alias Gatehouse.HeavyRun.Queue.Tickets
   alias Gatehouse.OpenSpec.{Land, Roadmap}
-  alias Lagrange.Loop.Git
-  alias Lagrange.Loop.Store.{Hold, Item, TaskRun}
+  alias Lagrange.Loop.{Git, LimitHold}
+  alias Lagrange.Loop.Store.{Event, Hold, Item, TaskRun}
 
   @interval_ms 60_000
   @median_of 5
   @file_name "state-reported.json"
+  @agent_runs "agent-runs"
+  @stale_s 86_400
 
   @doc "Starts the reporter for the checkout at `root:`, reporting every minute."
   @spec start_link(keyword()) :: GenServer.on_start()
@@ -48,14 +52,16 @@ defmodule Lagrange.Loop.StateReporter do
   @doc """
   Appends the state events of `root` that changed since the last report.
   `seat:` the seat history rows (default `Gatehouse.HeavyRun.Seat.history/0`),
-  `slots:` the machine's limit of loops (default `Lagrange.Loop.Limits.limit/0`).
+  `slots:` the machine's limit of loops (default `Lagrange.Loop.Limits.limit/0`),
+  `tickets:` the heavy-run tickets (default the seat's queue), `host:` the
+  host name (default `Gatehouse.HeavyRun.Seat.name/1`).
   """
   @spec report(Path.t(), keyword()) :: :ok
   def report(root, opts \\ []) do
     with path when is_binary(path) <- Events.path(root) do
       kept = Path.join(Path.dirname(path), @file_name)
       last = read(kept)
-      now = subjects(root, last, opts)
+      now = subjects(root, Path.dirname(path), last, opts)
 
       gone = for {subject, value} <- last, not Map.has_key?(now, subject), do: {subject, value}
 
@@ -82,18 +88,23 @@ defmodule Lagrange.Loop.StateReporter do
 
   defp closed(root, subject), do: append(root, subject, %{"status" => "closed"})
 
-  defp subjects(root, last, opts) do
+  defp subjects(root, dir, last, opts) do
     repo = repo(root)
     seat = Keyword.get(opts, :seat, &Seat.history/0)
+    tickets = Keyword.get(opts, :tickets, fn -> Tickets.all(Queue.dir()) end)
+    host = Keyword.get_lazy(opts, :host, fn -> Seat.name(root) end)
 
     Map.new(
       changes(root, repo, last) ++
         holds(root, repo) ++
         items(root, repo) ++
         task_runs(root, repo) ++
-        slots(repo, opts) ++
+        agent_runs(dir, repo) ++
+        seat_runs(tickets.(), repo) ++
+        slots(host, repo, opts) ++
         land(root, repo) ++
-        medians(seat.())
+        medians(host, seat.()) ++
+        limits()
     )
   end
 
@@ -101,6 +112,8 @@ defmodule Lagrange.Loop.StateReporter do
     do: root |> Events.context() |> Map.get("repo") |> to_string() |> Path.basename()
 
   defp changes(root, repo, last) do
+    spent = spent(root)
+
     for change <- Roadmap.build(root).changes do
       subject = "openspec.change/#{repo}/#{change.id}"
       status = change.status || "draft"
@@ -123,6 +136,8 @@ defmodule Lagrange.Loop.StateReporter do
          "ticked" => change.tasks.ticked,
          "total" => change.tasks.total,
          "estimate" => estimate(root, dir),
+         "spent_tokens" => spent[change.id][:tokens] || 0,
+         "spent_usd" => spent[change.id][:usd] || 0,
          "approved_by" => approved_by,
          "status_since" => since
        }}
@@ -235,9 +250,9 @@ defmodule Lagrange.Loop.StateReporter do
     end)
   end
 
-  defp slots(repo, opts) do
+  defp slots(host, repo, opts) do
     limit = Keyword.get(opts, :slots, &Lagrange.Loop.Limits.limit/0)
-    [{"loop.slots/#{repo}", %{"status" => "known", "slots" => limit.()}}]
+    [{"loop.slots/#{key(host)}/#{repo}", %{"status" => "known", "slots" => limit.()}}]
   end
 
   defp land(root, repo) do
@@ -259,16 +274,80 @@ defmodule Lagrange.Loop.StateReporter do
     end)
   end
 
-  defp medians(rows) do
+  defp medians(host, rows) do
     rows
     |> Enum.filter(&(&1["exit"] == 0))
     |> Enum.group_by(& &1["kind"], & &1["seconds"])
     |> Enum.map(fn {kind, seconds} ->
       last = seconds |> Enum.take(-@median_of) |> Enum.sort()
 
-      {"seat.median/#{kind}",
+      {"seat.median/#{key(host)}/#{kind}",
        %{"status" => "known", "seconds" => Enum.at(last, div(length(last), 2))}}
     end)
+  end
+
+  defp spent(root) do
+    Event
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(kind == "turn" and not is_nil(change))
+    |> Ash.Query.select([:change, :data])
+    |> Ash.read!()
+    |> Enum.group_by(& &1.change, & &1.data)
+    |> Map.new(fn {change, turns} ->
+      {change,
+       %{
+         tokens:
+           Enum.sum(
+             for d <- turns, k <- ~w(input cache_creation cache_read output), do: number(d[k])
+           ),
+         usd: Float.round(Enum.sum(for d <- turns, do: number(d["cost_usd"])) * 1.0, 4)
+       }}
+    end)
+  end
+
+  defp number(n) when is_number(n), do: n
+  defp number(_other), do: 0
+
+  defp agent_runs(dir, repo) do
+    now = DateTime.utc_now()
+
+    for file <- Path.wildcard(Path.join([dir, @agent_runs, "*.json"])),
+        {:ok, text} <- [File.read(file)],
+        {:ok, %{"since" => since} = run} <- [JSON.decode(text)],
+        {:ok, at, _offset} <- [DateTime.from_iso8601(to_string(since))],
+        DateTime.diff(now, at) < @stale_s do
+      {"agent.run/#{key(Path.basename(file, ".json"))}",
+       %{
+         "status" => "running",
+         "repo" => repo,
+         "kind" => key(run["kind"]),
+         "session" => key(run["session"]),
+         "since" => since
+       }}
+    end
+  end
+
+  defp seat_runs(tickets, repo) do
+    for %{"state" => state, "id" => id} = ticket <- tickets,
+        state in ["running", "claimed"],
+        is_binary(ticket["root"]) and Path.basename(ticket["root"]) == repo do
+      micros = ticket["admitted"] || ticket["enqueued"]
+
+      {"seat.run/#{key(to_string(id))}",
+       %{
+         "status" => "running",
+         "repo" => repo,
+         "kind" => key(Seat.ticket_kind(ticket)),
+         "since" => if(is_integer(micros), do: at(DateTime.from_unix!(micros, :microsecond)))
+       }}
+    end
+  end
+
+  defp limits do
+    for {account, use} <- LimitHold.uses(), is_number(use["used"]) do
+      {"account.limit/#{key(account)}",
+       %{"status" => "known", "used" => use["used"], "window" => key(use["window"])}}
+    end
   end
 
   defp key(nil), do: nil

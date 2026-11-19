@@ -17,7 +17,11 @@ defmodule LagrangeHost.LoopServeEntryTest do
 
   defp render(template, dir, vars) do
     dest = Path.join(dir, Path.basename(template, ".j2"))
-    facts = task("serve_row.yml", "names and paths")["ansible.builtin.set_fact"]
+
+    facts =
+      for name <- ["serve name", "names and paths"],
+          reduce: %{},
+          do: (acc -> Map.merge(acc, task("serve_row.yml", name)["ansible.builtin.set_fact"]))
 
     {out, status} =
       System.cmd(

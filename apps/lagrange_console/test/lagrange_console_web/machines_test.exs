@@ -47,7 +47,7 @@ defmodule LagrangeConsoleWeb.MachinesTest do
     assert text(html, "#{card} .status") == "online"
 
     for metric <- ~w(cpu memory disk network),
-        do: assert(count(html, ~s(#{card} [data-metric="#{metric}"] svg.sp)) == 1)
+        do: assert(count(html, ~s(#{card} [data-metric="#{metric}"] .sp[phx-hook="Chart"])) == 1)
 
     lagrange = ~s(#{card} [data-actor="loop:lagrange"])
     assert text(html, "#{lagrange} .ac") == "3 of 4 slots"
@@ -72,6 +72,25 @@ defmodule LagrangeConsoleWeb.MachinesTest do
     assert text(machines, "#machine .status") == "never reported"
     assert text(machines, "#machine .role") =~ "anna"
     assert count(machines, ~s(nav.tabs a[href="/machines/mac-anna"])) == 1
+  end
+
+  test "a machine's first batch reaches an open page", %{conn: conn} do
+    anna = source("mac-anna", :workstation, "anna")
+    conn = operator_conn(conn)
+    {:ok, machines, _html} = live(conn, ~p"/machines/mac-anna")
+    {:ok, overview, _html} = live(conn, ~p"/")
+    assert machines |> element("#machine .status") |> render() =~ "never reported"
+
+    load(anna)
+
+    Lagrange.Observability.Live.broadcast(
+      Lagrange.Observability.Live.source_topic(anna.id),
+      {:batch, anna.id, 1}
+    )
+
+    for view <- [machines, overview], do: send(view.pid, :reload)
+    assert machines |> element("#machine .status") |> render() =~ "online"
+    assert overview |> element("#machine-mac-anna .status") |> render() =~ "online"
   end
 
   @tag scenario: "monitoring-console/FR-001/S3"

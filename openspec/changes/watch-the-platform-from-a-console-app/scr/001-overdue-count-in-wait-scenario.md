@@ -1,6 +1,6 @@
 # SCR-001: the wait scenario counts 2 overdue where its own threshold gives 1
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; S3 reads `1 item overdue`.
 

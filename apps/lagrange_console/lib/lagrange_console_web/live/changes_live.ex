@@ -7,11 +7,9 @@ defmodule LagrangeConsoleWeb.ChangesLive do
   use LagrangeConsoleWeb, :live_view
 
   alias LagrangeConsole.{Reads, Schedule, Work}
-  alias LagrangeConsoleWeb.{LivePage, Parts}
+  alias LagrangeConsoleWeb.{Chart, LivePage, Parts}
 
   @turn_days 90
-  @label_w 280
-  @plot_w 700
   @row_h 24
 
   @impl Phoenix.LiveView
@@ -48,54 +46,29 @@ defmodule LagrangeConsoleWeb.ChangesLive do
   defp iso(nil), do: nil
   defp iso(at), do: DateTime.to_iso8601(at)
 
-  defp bounds(repo, now) do
-    times = Enum.flat_map(repo.rows, &[&1.start, &1.end]) |> Enum.reject(&is_nil/1)
+  defp ms(at), do: DateTime.to_unix(at, :millisecond)
+
+  defp gantt(repo, now) do
+    times = repo.rows |> Enum.flat_map(&[&1.start, &1.end]) |> Enum.reject(&is_nil/1)
     lo = Enum.min([now | times], DateTime)
-    hi = Enum.max([now | times], DateTime)
-    {lo, max(DateTime.diff(hi, lo), 1)}
-  end
-
-  defp x(nil, _bounds), do: nil
-
-  defp x(at, {lo, span}),
-    do: Float.round(@label_w + DateTime.diff(at, lo) * @plot_w / span, 1)
-
-  defp schedule(repo, now) do
-    bounds = bounds(repo, now)
-    index = repo.rows |> Enum.with_index() |> Map.new(fn {row, i} -> {row.name, i} end)
-
-    bars =
-      for {row, i} <- Enum.with_index(repo.rows) do
-        start = x(row.start, bounds) || @label_w
-        stop = x(row.end, bounds) || start + 2
-        now_x = x(now, bounds)
-
-        %{
-          row: row,
-          y: i * @row_h + 6,
-          start: start,
-          stop: max(stop, start + 2),
-          now: now_x,
-          kind: kind(row)
-        }
-      end
-
-    links =
-      for link <- repo.links,
-          from <- [Enum.find(bars, &(&1.row.name == link.from))],
-          to <- [Enum.find(bars, &(&1.row.name == link.to))],
-          from && to do
-        y1 = index[link.from] * @row_h + 12
-        y2 = index[link.to] * @row_h + 12
-        x1 = from.stop - 3
-        %{link: link, points: "#{x1},#{y1 + 6} #{x1},#{y2} #{to.start},#{y2}"}
-      end
 
     %{
-      bars: bars,
-      links: links,
-      height: max(length(repo.rows), 1) * @row_h + 8,
-      now: x(now, bounds)
+      kind: "gantt",
+      now: ms(now),
+      rows:
+        for row <- repo.rows do
+          start = row.start || lo
+
+          %{
+            name: row.name,
+            start: ms(start),
+            end: ms(row.end || start),
+            kind: kind(row),
+            critical: row.critical?,
+            waiting: row.waiting?
+          }
+        end,
+      links: for(l <- repo.links, do: %{from: l.from, to: l.to, critical: l.critical?})
     }
   end
 
@@ -118,7 +91,7 @@ defmodule LagrangeConsoleWeb.ChangesLive do
           name: row.name,
           estimate: row.estimate,
           value: value,
-          done?: Schedule.done?(row.status)
+          done: Schedule.done?(row.status)
         }
   end
 
@@ -128,16 +101,6 @@ defmodule LagrangeConsoleWeb.ChangesLive do
       row.status == "in-progress" -> row.projected
       true -> nil
     end
-  end
-
-  defp log_x(v, {lo, hi}), do: Float.round(40 + (:math.log10(v) - lo) / (hi - lo) * 340, 1)
-  defp log_y(v, {lo, hi}), do: Float.round(230 - (:math.log10(v) - lo) / (hi - lo) * 210, 1)
-
-  defp scale(points) do
-    values = Enum.flat_map(points, &[&1.estimate, &1.value])
-    lo = :math.log10(Enum.min(values, fn -> 1000 end)) - 0.1
-    hi = :math.log10(Enum.max(values, fn -> 100_000 end)) + 0.1
-    {lo, if(hi - lo < 0.5, do: lo + 0.5, else: hi)}
   end
 
   defp days(row), do: Float.round(row.days, 1)
@@ -155,8 +118,8 @@ defmodule LagrangeConsoleWeb.ChangesLive do
     assigns =
       assign(assigns,
         points: points,
-        scale: scale(points),
-        schedules: Map.new(assigns.repos, &{&1.repo, schedule(&1, assigns.now)})
+        row_h: @row_h,
+        gantts: Map.new(assigns.repos, &{&1.repo, gantt(&1, assigns.now)})
       )
 
     ~H"""
@@ -181,34 +144,28 @@ defmodule LagrangeConsoleWeb.ChangesLive do
         <p class="explain">Tokens left are the estimate times the repository's measured actual to estimate, less the tokens spent; days left are tokens left divided by its tokens per change per day over the last 14 days. A change not started starts when the last change it depends on ends.</p>
         <div :for={repo <- @repos} class="sched" data-schedule={repo.repo}>
           <h3>{repo.repo}</h3>
-          <svg viewBox={"0 0 1000 #{@schedules[repo.repo].height}"} role="img" aria-label={"schedule of #{repo.repo}"}>
-            <line :if={@schedules[repo.repo].now} x1={@schedules[repo.repo].now} x2={@schedules[repo.repo].now} y1="0" y2={@schedules[repo.repo].height} class="now" />
-            <polyline :for={l <- @schedules[repo.repo].links} points={l.points} class={["link", l.link.critical? && "crit"]} data-link={"#{l.link.from}>#{l.link.to}"} data-critical={l.link.critical? && "true"} />
-            <g :for={b <- @schedules[repo.repo].bars} data-bar={b.row.name} class={["bar", b.kind, b.row.critical? && "crit", b.row.waiting? && "waits"]}>
-              <text x="4" y={b.y + 12}>{b.row.name}</text>
-              <%= if b.kind == "running" and b.now do %>
-                <rect x={b.start} y={b.y} width={max(b.now - b.start, 2)} height="14" rx="2" class="spent" />
-                <rect x={b.now} y={b.y} width={max(b.stop - b.now, 2)} height="14" rx="2" class="eta" />
-              <% else %>
-                <rect x={b.start} y={b.y} width={b.stop - b.start} height="14" rx="2" />
-              <% end %>
-            </g>
-          </svg>
+          <Chart.plot
+            id={"schedule-#{repo.repo}"}
+            class="chart gantt"
+            plot={@gantts[repo.repo]}
+            style={"height:#{max(length(repo.rows), 1) * @row_h + 40}px"}
+            role="img"
+            aria-label={"schedule of #{repo.repo}"}
+          />
+          <ul class="links" aria-label={"dependencies of #{repo.repo}"}>
+            <li :for={l <- repo.links} class={l.critical? && "crit"} data-link={"#{l.from}>#{l.to}"} data-critical={l.critical? && "true"}>{l.from} → {l.to}</li>
+          </ul>
         </div>
         <p :if={@repos == []} class="muted">No change reported.</p>
       </div>
 
       <div class="panel" id="estimate-actual">
         <div class="ph"><h2>Estimate against actual</h2><span class="sub">finished changes filled, running ones projected and hollow; the line is equal</span></div>
-        <svg viewBox="0 0 400 260" role="img" aria-label="estimate against actual tokens">
-          <line x1={log_x(:math.pow(10, elem(@scale, 0)), @scale)} y1={log_y(:math.pow(10, elem(@scale, 0)), @scale)} x2={log_x(:math.pow(10, elem(@scale, 1)), @scale)} y2={log_y(:math.pow(10, elem(@scale, 1)), @scale)} class="equal" />
-          <circle :for={p <- @points} cx={log_x(p.estimate, @scale)} cy={log_y(p.value, @scale)} r="5" class={[if(p.done?, do: "done", else: "running")]} data-point={p.name}>
-            <title>{p.name}: estimate {Parts.tokens(p.estimate)}, {if p.done?, do: "actual", else: "projected"} {Parts.tokens(p.value)}</title>
-          </circle>
-          <text x="210" y="255" class="axis">estimate, tokens (log)</text>
-          <text x="4" y="12" class="axis">actual, tokens (log)</text>
-        </svg>
-        <p :if={@points == []} class="muted">No change has spent tokens yet.</p>
+        <%= if @points == [] do %>
+          <p class="empty">No change has spent tokens yet.</p>
+        <% else %>
+          <Chart.plot id="estimate-scatter" class="chart" plot={%{kind: "scatter", points: @points}} role="img" aria-label="estimate against actual tokens" />
+        <% end %>
       </div>
 
       <div class="panel" id="changes">

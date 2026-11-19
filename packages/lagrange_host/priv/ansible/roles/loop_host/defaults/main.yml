@@ -107,6 +107,8 @@ lagrange_kernel_apply: true
 
 # The rows whose `serve:` the host serves as a staging behind basic auth (`deployment/FR-345`, `deployment/FR-346`).
 lagrange_serve_rows: "{{ lagrange_loop_repos | selectattr('serve', 'defined') | list }}"
+# Each serving row's serve name: `serve.name`, else the row's name; its account, paths, unit, site and lagrange-serve ROW derive from it.
+lagrange_serve_names: "{{ lagrange_serve_rows | map(attribute='serve') | map(attribute='name', default='') | zip(lagrange_serve_rows | map(attribute='name')) | map('select') | map('first') | list }}"
 lagrange_serve_etc: /etc/lagrange/serve
 lagrange_serve_opt: /opt
 lagrange_serve_home: /var/lib
@@ -155,7 +157,7 @@ lagrange_steward_stamp: "{{ lagrange_steward_home }}/.local/state/lagrange/stewa
 lagrange_steward_database: "ecto://{{ lagrange_steward_account }}@localhost{% if (lagrange_loop_db_port | default(5432)) != 5432 %}:{{ lagrange_loop_db_port }}{% endif %}/lagrange_loop_{{ lagrange_loop_owner.name }}?socket_dir={{ lagrange_loop_database_socket_dir }}"
 lagrange_steward_every: 5min
 lagrange_steward_env: {}
-lagrange_steward_staging_rows: "{{ lagrange_serve_rows | selectattr('staging', 'defined') | selectattr('staging') | map(attribute='name') | list }}"
+lagrange_steward_staging_rows: "{{ lagrange_serve_rows | selectattr('staging', 'defined') | selectattr('staging') | map(attribute='serve') | map(attribute='name', default='') | zip(lagrange_serve_rows | selectattr('staging', 'defined') | selectattr('staging') | map(attribute='name')) | map('select') | map('first') | list }}"
 # Hosts and key paths the steward's files must never name (deployment/FR-366/S2 guard).
 lagrange_production_hosts: []
 

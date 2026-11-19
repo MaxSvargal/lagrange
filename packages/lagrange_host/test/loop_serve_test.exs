@@ -20,7 +20,11 @@ defmodule LagrangeHost.LoopServeTest do
 
   defp render(template, dir, vars) do
     dest = Path.join(dir, Path.basename(template, ".j2"))
-    facts = task("serve_row.yml", "names and paths")["ansible.builtin.set_fact"]
+
+    facts =
+      for name <- ["serve name", "names and paths"],
+          reduce: %{},
+          do: (acc -> Map.merge(acc, task("serve_row.yml", name)["ansible.builtin.set_fact"]))
 
     {out, status} =
       System.cmd(
@@ -126,6 +130,39 @@ defmodule LagrangeHost.LoopServeTest do
       assert message =~ "shop" and message =~ "serve"
     end
 
+    test "serve.name names the staging, else the row's name, and its account follows it" do
+      assert {:ok, _rows} = check(Map.put(@serve, "name", "lagrange-console"), name: "lagrange")
+
+      assert LagrangeHost.LoopRows.serve_name("lagrange", %{"name" => "lagrange-console"}) ==
+               "lagrange-console"
+
+      assert LagrangeHost.LoopRows.serve_name("shop", @serve) == "shop"
+
+      assert LagrangeHost.LoopRows.serve_user("lagrange", %{"name" => "lagrange-console"}) ==
+               "lagrange-console-stage"
+    end
+
+    test "a serve name the platform's directories hold, given or by default, is refused" do
+      for {row, serve} <- [
+            {"lagrange", @serve},
+            {"shop", Map.put(@serve, "name", "lagrange")},
+            {"caddy", @serve},
+            {"shop", Map.put(@serve, "name", "postgresql")},
+            {"shop", Map.put(@serve, "name", "systemd")}
+          ] do
+        assert {:error, message} = check(serve, name: row)
+        name = serve["name"] || row
+        assert message =~ "serve name #{name}" and message =~ "/var/lib/#{name}", message
+      end
+    end
+
+    test "a serve name that is no account name is refused before any path takes it" do
+      for name <- ["--link", "Shop", 7, "a/b"] do
+        assert {:error, message} = check(Map.put(@serve, "name", name))
+        assert message =~ "serve name" and message =~ "no account name", message
+      end
+    end
+
     @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     test "the declaration is refused when the serve account is the loop group or the host has tenants",
          %{tmp_dir: root} do
@@ -215,6 +252,37 @@ defmodule LagrangeHost.LoopServeTest do
         render(template("serve.service.j2"), dir, row_vars(Map.put(@serve, "user", "web"), %{}))
 
       assert other =~ ~r/^User=web$/m
+    end
+
+    test "with serve.name every account, path and unit takes that name, not the row's",
+         %{tmp_dir: dir} do
+      serve = Map.merge(@serve, %{"name" => "lagrange-console", "release" => "lagrange_console"})
+
+      vars =
+        Map.merge(row_vars(serve, %{}), %{
+          "lagrange_loop_repos" => [%{"name" => "lagrange", "branch" => "main", "serve" => serve}],
+          "lagrange_serve_row" => %{"name" => "lagrange", "serve" => serve}
+        })
+
+      unit = render(template("serve.service.j2"), dir, vars)
+
+      for line <- [
+            "User=lagrange-console-stage",
+            "EnvironmentFile=/etc/lagrange-console/serve.env",
+            "ExecStart=/opt/lagrange-console/current/bin/lagrange_console start"
+          ],
+          do: assert(unit =~ ~r/^#{Regex.escape(line)}$/m, line)
+
+      refute unit =~ ~r{/(etc|opt|var/lib)/lagrange/}
+
+      env =
+        render(
+          template("serve.env.j2"),
+          dir,
+          Map.put(vars, "lagrange_serve_values", %{"db_app" => "0a1b"})
+        )
+
+      assert env =~ ~r{/lagrange_console_staging"$}m
     end
 
     test "the release env names the host, port, app role URL, plain env and generated secrets",
