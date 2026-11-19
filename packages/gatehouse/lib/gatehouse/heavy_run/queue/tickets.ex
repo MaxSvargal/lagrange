@@ -10,12 +10,16 @@ defmodule Gatehouse.HeavyRun.Queue.Tickets do
   @lock_retry_ms 20
   @lock_offset 31
 
-  @doc "The queue's tickets in admission order: enqueued first, then by id."
+  @doc """
+  The queue's tickets in admission order: enqueued first, then by id. The
+  aged run's publication `aged.json` (`testing/FR-1408`) is not a ticket.
+  """
   @spec all(Path.t()) :: [map()]
   def all(queue) do
     queue
     |> Path.join("*.json")
     |> Path.wildcard()
+    |> Enum.reject(&(Path.basename(&1) == "aged.json"))
     |> Enum.flat_map(&List.wrap(decode(&1)))
     |> Enum.sort_by(&{&1["enqueued"], &1["id"]})
   end

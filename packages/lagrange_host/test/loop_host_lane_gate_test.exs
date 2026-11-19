@@ -334,7 +334,7 @@ exit 0
     test "a prepush at the load ceiling is refused with 75, under the idle floor's place",
          %{tmp_dir: dir} do
       %{bundle: bundle} = lane_bundle(dir)
-      File.write!(Path.join(dir, "loadavg"), "24.00 20.00 18.00 9/400 4321\n")
+      File.write!(Path.join(dir, "loadavg"), "20.00 24.00 18.00 9/400 4321\n")
 
       {out, 75} = entry(dir, bundle, [], ["prepush"])
 
