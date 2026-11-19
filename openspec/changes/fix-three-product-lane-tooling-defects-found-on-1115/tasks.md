@@ -13,7 +13,11 @@
 
 ## 2. node_modules in the trial merge
 
-- [ ] 2.1 Write `testing/FR-1295/S1` to `S3` first in `packages/gatehouse/test/mix/tasks/gatehouse_handback_test.exs`, with a fixture lane tracking `assets/package.json` and a check that reads `assets/node_modules`; red while the trial worktree lacks it. Then list the tracked `package.json` files in `Gatehouse.Handback.check/4` and clone each `node_modules` beside them with the `clone/2` used for `deps`, and refuse up front when one is missing by design D3. Verify S1 to S3 and `testing/FR-1034/S1` to `S3`. {after: none} Fault-injection plan: clone only the root `node_modules`; S1 fails on `assets`. Second: refuse a lane that tracks no `package.json`; S3 fails. Oracle: a hand-back that symlinks the lane's `node_modules` passes S1's check and fails its "lane unchanged" assertion when the check writes into it. {tokens: 20000}
+- [x] 2.1 Write `testing/FR-1295/S1` to `S3` first in `packages/gatehouse/test/mix/tasks/gatehouse_handback_test.exs`, with a fixture lane tracking `assets/package.json` and a check that reads `assets/node_modules`; red while the trial worktree lacks it. Then list the tracked `package.json` files in `Gatehouse.Handback.check/4` and clone each `node_modules` beside them with the `clone/2` used for `deps`, and refuse up front when one is missing by design D3. Verify S1 to S3 and `testing/FR-1034/S1` to `S3`. {after: none} Fault-injection plan: clone only the root `node_modules`; S1 fails on `assets`. Second: refuse a lane that tracks no `package.json`; S3 fails. Oracle: a hand-back that symlinks the lane's `node_modules` passes S1's check and fails its "lane unchanged" assertion when the check writes into it. {tokens: 20000}
+  The up-front refusal covers `assets` only, as SCR-003 proposes: Lagrange tracks two `package.json` files with nothing to install, and the text as written refuses every Lagrange hand-back. S1 to S3 hold under both texts.
+  Verified: `gatehouse_handback_test.exs` 18 tests green (FR-1295 S1 to S3, FR-1034 S1 to S3 and the rest).
+  Fault-injection: `packages/gatehouse/lib/gatehouse/handback.ex` -- cloned only the root's `node_modules` in `check/4`; then refused every lane whose `assets/node_modules` is missing, tracked `package.json` or not, in `installed/1`.
+  Caught-by: `packages/gatehouse/test/mix/tasks/gatehouse_handback_test.exs` -- `testing/FR-1295/S1` (the trial worktree gets the lane's node_modules), `testing/FR-1295/S3` (a checkout with no package.json is unaffected).
 
 ## 3. The loop's config dir and sign-in
 
