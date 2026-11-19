@@ -15,7 +15,14 @@
 
 ## 2. Connections
 
-- [ ] 2.1 Write `platform/FR-289/S1`, `platform/FR-290/S1` and `S2`, and `platform/FR-292/S1` and `S2` first in `test/lagrange/integrations/connection_test.exs`; then add `Lagrange.Integrations.Connection` with tenant by attribute, the state machine, the check-running change, the draft-on-change rule, `credentials` as a declared secret, `ProductAllows` policies and the migration (D2). Verify the five scenarios. Oracle: an `activate` that sets the state before running the check leaves the S1 connection active and fails it; credentials not declared secret appear in the S2 read of `FR-292`. {tokens: 60000}
+- [x] 2.1 Write `platform/FR-289/S1`, `platform/FR-290/S1` and `S2`, and `platform/FR-292/S1` and `S2` first in `test/lagrange/integrations/connection_test.exs`; then add `Lagrange.Integrations.Connection` with tenant by attribute, the state machine, the check-running change, the draft-on-change rule, `credentials` as a declared secret, `ProductAllows` policies and the migration (D2). Verify the five scenarios. Oracle: an `activate` that sets the state before running the check leaves the S1 connection active and fails it; credentials not declared secret appear in the S2 read of `FR-292`. {tokens: 60000}
+  Verify: `cd packages/lagrange_kernel && mix test test/lagrange/integrations/connection_test.exs` (5 tests: FR-289/S1, FR-290/S1 and S2, FR-292/S1 and S2 green). `Lagrange.Integrations.deliver/4` resolves and refuses connections here, since FR-290/S1 and FR-292/S1 need it; 3.1 adds the failure run, the pause and the exchange log.
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/integrations/connection.ex -- `activate` without the check-running change, so the state is set and no check runs
+  Caught-by: packages/lagrange_kernel/test/lagrange/integrations/connection_test.exs:79 -- "a failing check keeps the connection a draft, names the answer, and nothing is sent through it"
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/integrations/connection.ex -- `credentials` not declared secret
+  Caught-by: packages/lagrange_kernel/test/lagrange/integrations/connection_test.exs:135 -- "the creator reads the settings and never the credentials"
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/integrations.ex -- `deliver/4` reads the named connection without the caller's tenant
+  Caught-by: packages/lagrange_kernel/test/lagrange/integrations/connection_test.exs:118 -- "another organization's delivery naming the connection is refused as if it did not exist"
 - [ ] 2.2 Write `platform/FR-291/S1` and `S2` first in `test/lagrange/integrations/default_connection_test.exs`; then add the partial identity and `make_default` (D3). Verify both scenarios. Oracle: an identity without the `state = 'active'` clause refuses a second default after the first is archived; a `make_default` that clears the old default after the insert violates the identity and fails S1. {tokens: 25000}
 
 ## 3. Delivering and pausing

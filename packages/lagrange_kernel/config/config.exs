@@ -36,6 +36,9 @@ if config_env() == :test do
     disable_after: 15,
     req_options: [plug: {Req.Test, Lagrange.Webhooks.Delivery}, retry: false]
 
+  config :lagrange_kernel, Lagrange.Integrations,
+    req_options: [plug: {Req.Test, Lagrange.Integrations}, retry: false]
+
   config :lagrange_kernel, Lagrange.Metering.Bounds,
     deduplication_window_ms: 7 * 24 * 60 * 60 * 1_000,
     retention_ms: :indefinite

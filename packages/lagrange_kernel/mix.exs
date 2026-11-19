@@ -39,7 +39,8 @@ defmodule LagrangeKernel.MixProject do
           Lagrange.Operators,
           Lagrange.Verification,
           Lagrange.Outbox,
-          Lagrange.Webhooks
+          Lagrange.Webhooks,
+          Lagrange.Integrations
         ],
         tenant_lifecycle: [Lagrange.Accounts.TenantLifecycle, Lagrange.Metering.TenantLifecycle],
         tenant_source: Lagrange.Tenancy,

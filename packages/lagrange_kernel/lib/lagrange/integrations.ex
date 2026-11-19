@@ -1,6 +1,4 @@
 defmodule Lagrange.Integrations do
-  use Boundary, check: [in: false, out: false]
-
   @moduledoc """
   An organization's connections to outside providers (`platform/FR-289` to
   `platform/FR-295`). A product declares the providers it offers in its
@@ -13,12 +11,32 @@ defmodule Lagrange.Integrations do
 
   and writes one `Lagrange.Integrations.Provider` adapter per provider. The
   platform's directions are `:sms` and `:mail`; a product adds its own with
-  `direction :name, adapter: MyApp.Direction`.
+  `direction :name, adapter: MyApp.Direction`. An organization's members
+  connect, check and pause connections through this domain's code
+  interfaces; platform and product code sends through `deliver/4`.
   """
   @moduledoc tier: :public
+  use Lagrange.Domain,
+    ash: [otp_app: :lagrange_kernel],
+    boundary: [check: [in: false, out: false]]
 
-  alias Lagrange.Integrations.{Directions, Failure}
+  require Ash.Query
+
+  alias Lagrange.Integrations.{Connection, Directions, Failure, Inputs, Receipt}
   alias Lagrange.Product.{Declaration, Direction}
+
+  resources do
+    resource Connection do
+      define(:create_connection, action: :create)
+      define(:connections, action: :connections, args: [:tenant_id])
+      define(:activate, action: :activate)
+      define(:resume, action: :resume)
+      define(:pause, action: :pause, args: [:reason])
+      define(:archive, action: :archive)
+      define(:update_settings, action: :update_settings, args: [:settings])
+      define(:replace_credentials, action: :replace_credentials, args: [:credentials])
+    end
+  end
 
   @env Mix.env()
   @kernel_directions [
@@ -65,6 +83,77 @@ defmodule Lagrange.Integrations do
                reason: "provider #{inspect(name)} is a stub, not used in production",
                permanent?: true
              }}
+    end
+  end
+
+  @doc """
+  Sends `message` in `direction` for organization `tenant_id` (`platform/FR-291`
+  to `platform/FR-293`): through `connection:` when given, else the
+  organization's default active connection for the direction. A connection
+  of another organization, of another direction, or none at all is
+  `:no_connection`; a paused one is `:paused`; a draft is refused as
+  permanent. The message is validated by the direction's adapter and the
+  credentials are revealed only for this call. `reference:` is the
+  message's stable client id, generated when not given.
+  """
+  @spec deliver(Ash.UUID.t(), atom(), map(), keyword()) ::
+          {:ok, Receipt.t()} | {:error, Failure.t() | :no_connection | :paused}
+  def deliver(tenant_id, direction, message, opts \\ [])
+      when is_binary(tenant_id) and is_atom(direction) and is_map(message) do
+    reference = Keyword.get_lazy(opts, :reference, &Ash.UUIDv7.generate/0)
+
+    with {:ok, connection} <- connection(tenant_id, direction, opts[:connection]),
+         :ok <- usable(connection),
+         {:ok, adapter} <- adapter(connection.provider),
+         :ok <- validate(direction, message),
+         {:ok, context} <- Inputs.context(connection, adapter, reference) do
+      adapter.deliver(context, message)
+    end
+  end
+
+  defp connection(tenant_id, direction, nil) do
+    Connection
+    |> Ash.Query.filter(direction == ^direction and default? == true and state == :active)
+    |> one(tenant_id)
+  end
+
+  defp connection(tenant_id, direction, id) when is_binary(id) do
+    case Ecto.UUID.cast(id) do
+      {:ok, id} ->
+        Connection
+        |> Ash.Query.filter(id == ^id and direction == ^direction and state != :archived)
+        |> one(tenant_id)
+
+      :error ->
+        {:error, :no_connection}
+    end
+  end
+
+  defp one(query, tenant_id) do
+    case Ash.read_one(query, tenant: tenant_id, authorize?: false) do
+      {:ok, %Connection{} = connection} -> {:ok, connection}
+      {:ok, nil} -> {:error, :no_connection}
+      {:error, _error} -> {:error, :no_connection}
+    end
+  end
+
+  defp usable(%Connection{state: :active}), do: :ok
+  defp usable(%Connection{state: :paused}), do: {:error, :paused}
+
+  defp usable(%Connection{state: state}),
+    do: {:error, %Failure{reason: "the connection is #{state}, not active", permanent?: true}}
+
+  defp validate(direction, message) do
+    case Declaration.direction(direction) do
+      nil ->
+        {:error,
+         %Failure{reason: "direction #{inspect(direction)} is not declared", permanent?: true}}
+
+      adapter ->
+        case adapter.validate(message) do
+          :ok -> :ok
+          {:error, reason} -> {:error, %Failure{reason: reason, permanent?: true}}
+        end
     end
   end
 end
