@@ -186,7 +186,7 @@ exit "$code"
   """
 
   # Runs `script` in bash with the helpers above, BUNDLE and ENTRY, from `dir`.
-  defp drive(dir, bundle, script, extra \\ []) do
+  defp drive(dir, bundle, script, extra) do
     File.write!(Path.join(dir, "drive.sh"), @drive)
 
     System.cmd("bash", ["-c", ". \"$D/drive.sh\"\n" <> script],
@@ -318,6 +318,104 @@ exit "$code"
       assert tenths(out, "b") <= 30, out
       assert out =~ "b exited 129", out
       stopped_and_freed(dir, base, out)
+    end
+  end
+
+  defp units_started(dir), do: Enum.filter(log_lines(dir), &(&1 =~ ~r/^systemd-run unit=/))
+
+  defp stops(dir),
+    do:
+      Enum.filter(log_lines(dir), &(&1 =~ ~r/^systemctl --user stop lagrange-lane-gate-demo-1$/))
+
+  defp read(dir, name), do: File.read!(Path.join(dir, name))
+
+  describe "deployment/FR-447/S1" do
+    @describetag scenario: "deployment/FR-447/S1"
+
+    test "the same tree with every seat held attaches to its run, prints it from the start and exits as it exits",
+         %{tmp_dir: dir} do
+      %{bundle: bundle, tree: tree} = lane_bundle(dir)
+      gate(dir, "echo 'gate first'; sleep 6; echo 'gate last'; exit 6\n")
+
+      # Seat 2 is held by tree U, with a live holder.
+      script = ~S"""
+      start a; shows a 'gate first'
+      sleep 120 & holder=$!
+      mkdir -p "$LOGS/lane-gate-demo-2.lock/clients"
+      echo "$holder" > "$LOGS/lane-gate-demo-2.lock/pid"
+      echo "$$" > "$LOGS/lane-gate-demo-2.lock/client"
+      echo "uuuu precommit" > "$LOGS/lane-gate-demo-2.lock/key"
+      echo "tree uuuu from lane-two" > "$LOGS/lane-gate-demo-2.lock/holder"
+      start b; ended b; ended a
+      kill "$holder"
+      """
+
+      {out, 0} = drive(dir, bundle, script, [{"LANE_GATE_POLL_S", "1"}])
+
+      assert out =~ "a exited 6", out
+      assert out =~ "b exited 6", out
+      attached = read(dir, "b.out")
+
+      assert attached =~
+               "lane-gate: seat 1 of demo runs tree #{tree} in lagrange-runs.slice as lagrange-lane-gate-demo-1, attached\n",
+             attached
+
+      assert attached =~ ~r/gate first\n(.*\n)*gate last\n/, attached
+      assert [_] = units_started(dir), Enum.join(log_lines(dir), "\n")
+      refute File.exists?(lock(dir, 3))
+    end
+  end
+
+  describe "deployment/FR-447/S2" do
+    @describetag scenario: "deployment/FR-447/S2"
+
+    test "the first client goes, the attached one keeps the run and exits with its status",
+         %{tmp_dir: dir} do
+      %{bundle: bundle} = lane_bundle(dir)
+      gate(dir, "echo 'gate first'; sleep 10; exit 3\n")
+
+      script = ~S"""
+      start a; shows a 'gate first'
+      start b; shows b ', attached$'
+      hangup a
+      ended b; gone a
+      """
+
+      {out, 0} = drive(dir, bundle, script, @hangup)
+
+      assert out =~ "b exited 3", out
+      assert stops(dir) == [], Enum.join(log_lines(dir), "\n")
+      assert [_] = units_started(dir)
+      refute File.exists?(lock(dir, 1))
+    end
+  end
+
+  describe "deployment/FR-447/S3" do
+    @describetag scenario: "deployment/FR-447/S3"
+
+    test "the same tree for another gate takes the free seat and starts its own unit",
+         %{tmp_dir: dir} do
+      %{bundle: bundle, tree: tree} = lane_bundle(dir)
+      gate(dir, "echo 'gate first'; sleep 6\n")
+
+      {out, 0} =
+        drive(dir, bundle, "start a; shows a 'gate first'; start b prepush; ended b; ended a", [
+          {"LANE_GATE_POLL_S", "1"}
+        ])
+
+      assert out =~ "b exited 0", out
+      prepush = read(dir, "b.out")
+
+      assert prepush =~
+               "lane-gate: seat 2 of demo runs tree #{tree} in lagrange-runs.slice as lagrange-lane-gate-demo-2\n",
+             prepush
+
+      refute prepush =~ "attached", prepush
+      assert prepush =~ "heavy runs gatehouse.heavy -- mix prepush", prepush
+
+      assert [one, two] = units_started(dir)
+      assert one =~ "unit=lagrange-lane-gate-demo-1 "
+      assert two =~ "unit=lagrange-lane-gate-demo-2 "
     end
   end
 end

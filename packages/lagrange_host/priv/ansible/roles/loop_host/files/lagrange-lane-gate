@@ -23,6 +23,10 @@
 #   appends "lane-gate: seat N of REPO stopped, its client is gone" to the run log and exits 129 (deployment/FR-446).
 #   The last run's log stays as lane-gate-REPO-N.last.log.
 #
+#   A bundle whose tree and gate equal a running seat's joins that run, with or without a free seat
+#   (deployment/FR-447): it prints the seat line with ", attached", copies the run's log from its start and exits as the
+#   run exits; it ends alone, leaving the run, when its own client goes. The run counts it as a client.
+#
 #   Exit 75, starting nothing: every seat is held (the holders are named), or, for a precommit, the idle cores, the
 #   cores less the one-minute load, are fewer than the floor, or, for a prepush or a step, the one-minute load is at or
 #   over the ceiling, LANE_GATE_LOAD_PER_CPU (1.5) times the cores (testing/FR-1348). Exit 2, starting nothing: a
@@ -32,7 +36,12 @@
 set -euo pipefail
 
 busy=75
-die() { printf 'lagrange-lane-gate: %s\n' "$*" >&2; exit 2; }
+# A run's attached clients read its log, so a refusal after the claim is written there too.
+die() {
+  printf 'lagrange-lane-gate: %s\n' "$*" >&2
+  [ -z "${owned:-}" ] || printf 'lagrange-lane-gate: %s\n' "$*" >> "$lock/run.log"
+  exit 2
+}
 
 usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME] < BUNDLE, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS]"
 [ $# -ge 1 ] || die "$usage"
@@ -112,7 +121,7 @@ reclaim() {
   local lock pid
   lock="$(seat_lock "$1")"
   [ -d "$lock" ] || return 0
-  pid="$(tr -d '[:space:]' < "$lock/pid" 2>/dev/null || true)"
+  pid="$(tr -d '[:space:]' 2>/dev/null < "$lock/pid" || true)"
   if [ -n "$pid" ]; then
     kill -0 "$pid" 2>/dev/null && return 0
   elif [ -z "$(find "$lock" -maxdepth 0 -mmin +1 2>/dev/null)" ]; then
@@ -141,7 +150,7 @@ copy_log() {
   trap 'last=1' USR1
   set +e
   while :; do
-    size="$(wc -c < "$log" 2>/dev/null | tr -d '[:space:]')"
+    size="$(wc -c 2>/dev/null < "$log" | tr -d '[:space:]')"
     [ -n "$size" ] || size="$off"
     if [ "$size" -gt "$off" ]; then
       tail -c +"$((off + 1))" "$log" | head -c "$((size - off))" || { : > "$gone_mark"; exit 1; }
@@ -169,17 +178,74 @@ stop_copier() {
   copier=""
 }
 
-# Polls the client every LANE_GATE_POLL_S; once it is gone, sends the entry USR2, which ends the run (deployment/FR-446).
+# True while the run has a client: the entry's own, or an attached entry whose recorded session lives (design D4).
+run_has_client() {
+  local f s
+  client_here && return 0
+  for f in "$lock"/clients/*; do
+    [ -e "$f" ] || continue
+    s="$(tr -d '[:space:]' 2>/dev/null < "$f")"
+    kill -0 "${f##*/}" 2>/dev/null && [ -n "$s" ] && kill -0 "$s" 2>/dev/null && return 0
+  done
+  return 1
+}
+
+# Polls the clients every LANE_GATE_POLL_S; once none is left, sends the entry USR2, which ends the run
+# (deployment/FR-446).
 watch_client() {
   trap - EXIT HUP INT TERM
   set +e
   while :; do
     sleep "$poll"
-    client_here || { kill -USR2 $$ 2>/dev/null; exit 0; }
+    run_has_client || { kill -USR2 $$ 2>/dev/null; exit 0; }
   done
 }
 
-seat="" lock="" clone="" restore="" unit="" child="" copier="" watchdog="" owned="" endline=""
+# Waits until every attached client of the owned run has read its exit and left, at most two polls and 5 s.
+wait_attachers() {
+  local i=0 f live limit=$((poll * 20))
+  [ "$limit" -ge 50 ] || limit=50
+  while [ "$i" -lt "$limit" ]; do
+    live=""
+    for f in "$lock"/clients/*; do
+      [ -e "$f" ] || continue
+      if kill -0 "${f##*/}" 2>/dev/null; then live=1; else rm -f "$f"; fi
+    done
+    [ -n "$live" ] || return 0
+    sleep 0.1
+    i=$((i + 1))
+  done
+}
+
+# Two claims of one new tree would both find no run to join and take two seats; the claim lock makes the match and
+# the claim one step. A dead claimer's lock is taken over.
+claim_lock="$LANE_GATE_LOGS/lane-gate-$repo-claim.lock" claiming=""
+take_claim() {
+  local i=0 pid
+  until mkdir "$claim_lock" 2>/dev/null; do
+    pid="$(tr -d '[:space:]' 2>/dev/null < "$claim_lock/pid" || true)"
+    if { [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; } ||
+      { [ -z "$pid" ] && [ -n "$(find "$claim_lock" -maxdepth 0 -mmin +1 2>/dev/null)" ]; }; then
+      rm -rf "$claim_lock"
+      continue
+    fi
+    if [ "$i" -ge 3600 ]; then
+      printf 'lagrange-lane-gate: the claim lock of %s is held by pid %s; the host is busy\n' "$repo" "$pid" >&2
+      exit "$busy"
+    fi
+    sleep 0.1
+    i=$((i + 1))
+  done
+  echo "$$" > "$claim_lock/pid"
+  claiming=1
+}
+release_claim() {
+  [ -z "$claiming" ] || rm -rf "$claim_lock"
+  claiming=""
+}
+
+seat="" lock="" clone="" restore="" unit="" child="" copier="" watchdog="" owned="" endline="" joined="" probed=""
+incoming="$LANE_GATE_LOGS/lane-gate-$repo-incoming-$$.bundle"
 cleanup() {
   local code=$?
   trap - EXIT HUP INT TERM
@@ -195,9 +261,14 @@ cleanup() {
     [ -z "$endline" ] || printf '%s\n' "$endline" >> "$lock/run.log"
     printf '%s\n' "$code" > "$lock/exit"
     stop_copier
+    wait_attachers
     mv -f "$lock/run.log" "$LANE_GATE_LOGS/lane-gate-$repo-$seat.last.log"
   fi
-  rm -f "$gone_mark"
+  stop_copier
+  [ -z "$joined" ] || rm -f "$joined/clients/$$"
+  rm -f "$gone_mark" "$incoming"
+  [ -z "$probed" ] || git -C "$LANE_GATE_CLONE" update-ref -d "refs/lane-gate/probe-$$" 2>/dev/null
+  release_claim
   if [ -n "$restore" ]; then
     git -C "$clone" checkout -q --detach --force "$restore" 2>/dev/null || true
     git -C "$clone" clean -fdxq -e deps -e _build 2>/dev/null || true
@@ -212,12 +283,74 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'endline="lane-gate: seat $seat of $repo stopped, its client is gone"; exit 129' USR2
 
+# The bundle is read and its tree probed in the first clone before any seat is taken, so a run of the same tree and
+# gate can be joined. The probe's ref is the entry's own and goes at once.
+[ -d "$LANE_GATE_CLONE/.git" ] || die "no clone at $LANE_GATE_CLONE; converge the loop host"
+cat > "$incoming"
+[ -s "$incoming" ] || die "no bundle on stdin; send one with 'git bundle create - BASE..REF | ssh HOST lagrange-lane-gate $repo'"
+bases="$(awk 'NR == 1 { next } /^$/ { exit } /^-/ { print substr($1, 2) }' "$incoming")"
+[ -n "$bases" ] || die "the bundle has no base commit; bundle BASE..REF with BASE a commit the mirror holds"
+fetched=""
+for base in $bases; do
+  git -C "$LANE_GATE_CLONE" cat-file -e "$base^{commit}" 2>/dev/null && continue
+  [ -n "$fetched" ] || git -C "$LANE_GATE_CLONE" fetch -q origin
+  fetched=1
+  git -C "$LANE_GATE_CLONE" cat-file -e "$base^{commit}" 2>/dev/null ||
+    die "the mirror does not hold $base, the bundle's base; bundle over a commit the mirror holds, or push it first"
+done
+head_ref="$(git -C "$LANE_GATE_CLONE" bundle list-heads "$incoming" | awk 'NR == 1 { print $2 }')"
+[ -n "$head_ref" ] || die "the bundle names no ref"
+probed=1
+git -C "$LANE_GATE_CLONE" fetch -q "$incoming" "+$head_ref:refs/lane-gate/probe-$$"
+tree="$(git -C "$LANE_GATE_CLONE" rev-parse "refs/lane-gate/probe-$$^{tree}")"
+git -C "$LANE_GATE_CLONE" update-ref -d "refs/lane-gate/probe-$$"
+probed=""
+key="$tree $gate"
+
+# Joins seat N's run when its key is this bundle's and it has not ended; returns 1 when it cannot, and the entry
+# claims as usual. Exits as the run exits, 129 when its own client goes, 75 when the run ended unread.
+attach() {
+  local n="$1" at owner code
+  at="$(seat_lock "$n")"
+  [ "$(cat "$at/key" 2>/dev/null)" = "$key" ] && [ ! -e "$at/exit" ] || return 1
+  owner="$(tr -d '[:space:]' 2>/dev/null < "$at/pid" || true)"
+  [ -n "$owner" ] && kill -0 "$owner" 2>/dev/null || return 1
+  printf '%s\n' "$session" 2>/dev/null > "$at/clients/$$" || return 1
+  joined="$at" seat="$n"
+  release_claim
+  printf 'lane-gate: seat %s of %s runs tree %s in lagrange-runs.slice as %s, attached\n' \
+    "$n" "$repo" "$tree" "$(seat_unit "$n")"
+  copy_log "$at/run.log" &
+  copier=$!
+  set +e
+  while :; do
+    code="$(tr -d '[:space:]' 2>/dev/null < "$at/exit")"
+    [ -z "$code" ] || break
+    if [ ! -d "$at" ] || ! kill -0 "$owner" 2>/dev/null; then
+      sleep 1
+      code="$(tr -d '[:space:]' 2>/dev/null < "$at/exit")"
+      [ -z "$code" ] || break
+      printf 'lagrange-lane-gate: the run on seat %s of %s ended before its exit was read\n' "$n" "$repo" >&2
+      exit "$busy"
+    fi
+    client_here || exit 129
+    sleep "$poll"
+  done
+  stop_copier
+  exit "$code"
+}
+
+take_claim
+for n in $(seq 1 "$seats"); do
+  attach "$n" || true
+done
 for n in $(seq 1 "$seats"); do
   reclaim "$n"
   if mkdir "$(seat_lock "$n")" 2>/dev/null; then
     seat="$n" lock="$(seat_lock "$n")"
     echo "$$" > "$lock/pid"
     echo "$session" > "$lock/client"
+    mkdir "$lock/clients"
     break
   fi
 done
@@ -241,22 +374,17 @@ elif [ "$idle" -lt "$floor" ]; then
   exit "$busy"
 fi
 
+# The key names the run others may join; it and the run log are written before the claim lock goes, so a second claim
+# of the same tree and gate finds this seat.
+: > "$lock/run.log"
+printf '%s\n' "$key" > "$lock/key"
+owned=1
+release_claim
+
 clone="$(seat_clone "$seat")"
 [ -d "$clone/.git" ] || die "no clone at $clone; converge the loop host"
-bundle="$lock/tree.bundle"
-cat > "$bundle"
-[ -s "$bundle" ] || die "no bundle on stdin; send one with 'git bundle create - BASE..REF | ssh HOST lagrange-lane-gate $repo'"
-
 git -C "$clone" fetch -q origin
-bases="$(awk 'NR == 1 { next } /^$/ { exit } /^-/ { print substr($1, 2) }' "$bundle")"
-[ -n "$bases" ] || die "the bundle has no base commit; bundle BASE..REF with BASE a commit the mirror holds"
-for base in $bases; do
-  git -C "$clone" cat-file -e "$base^{commit}" 2>/dev/null ||
-    die "the mirror does not hold $base, the bundle's base; bundle over a commit the mirror holds, or push it first"
-done
-head_ref="$(git -C "$clone" bundle list-heads "$bundle" | awk 'NR == 1 { print $2 }')"
-[ -n "$head_ref" ] || die "the bundle names no ref"
-git -C "$clone" fetch -q "$bundle" "+$head_ref:refs/lane-gate/head"
+git -C "$clone" fetch -q "$incoming" "+$head_ref:refs/lane-gate/head"
 
 if [ -d "${LANE_GATE_PASSES:-}" ]; then
   for n in passes skipped failed durations steady steps; do
@@ -286,8 +414,6 @@ esac
 # The unit writes the seat's run log, never the client's descriptor, and its exit to the lock; the copier sends the
 # log to the client and the watchdog watches it. In the background, so a hangup, a gone client or a stop reaches the
 # trap at once and stops the unit.
-: > "$lock/run.log"
-owned=1
 systemd-run --user --quiet --collect --expand-environment=no --pipe --wait --unit="$unit" --slice=lagrange-runs.slice \
   --working-directory="$clone" \
   --setenv=GATEHOUSE_LOCAL_ONLY=1 \
