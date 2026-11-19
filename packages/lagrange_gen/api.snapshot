@@ -14,6 +14,13 @@ fun LagrangeGen.Backend.wire/2
 fun LagrangeGen.Base.files/2
 fun LagrangeGen.Base.files/3
 fun LagrangeGen.Base.visitor_plug/0
+fun LagrangeGen.Bind.Accounts.bind/1
+fun LagrangeGen.Bind.apply_edits/2
+fun LagrangeGen.Bind.attribute/2
+fun LagrangeGen.Bind.forms/1
+fun LagrangeGen.Bind.key/1
+fun LagrangeGen.Bind.operation/4
+fun LagrangeGen.Bind.renamed/1
 fun LagrangeGen.Build.files/2
 fun LagrangeGen.Build.operation/3
 fun LagrangeGen.Build.test_path/2
@@ -39,6 +46,7 @@ fun LagrangeGen.Mounts.lists?/2
 fun LagrangeGen.Mounts.mounted?/3
 fun LagrangeGen.Mounts.place/4
 fun LagrangeGen.Mounts.placed/3
+fun LagrangeGen.Mounts.tags/1
 fun LagrangeGen.Mounts.template/2
 fun LagrangeGen.Plan.accounts?/1
 fun LagrangeGen.Plan.decode!/1
@@ -119,6 +127,8 @@ fun LagrangeGen.Traits.views/1
 module LagrangeGen.Accounts
 module LagrangeGen.Backend
 module LagrangeGen.Base
+module LagrangeGen.Bind
+module LagrangeGen.Bind.Accounts
 module LagrangeGen.Build
 module LagrangeGen.Extensions
 module LagrangeGen.Forms

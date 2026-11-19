@@ -1,6 +1,6 @@
 ## 0. Owner answers (2026-11-19)
 
-- Axonn's owner approved speeding up the build path, building the backend while the design runs ("сразу когда бриф с планом готовы и дизайнеры начали работу"), and fixing the release that did not happen ("нет высобождения приложения ... Что с этим можно сделать?"). Then: "Да, создавай все и approve".
+- Axonn's owner approved speeding up the build path, building the backend while the design runs ("as soon as the brief with the plan is ready and the designers have started work"), and fixing the release that did not happen ("the application is not released ... What can be done about it?"). Then: "Yes, create everything and approve".
 
 ## 1. Engine
 
