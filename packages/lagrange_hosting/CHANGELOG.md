@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A start or a deploy's build short of memory makes room at once: `Lagrange.Hosting.Beam.Eviction` stops idle on-demand sandboxes of any owner (idle 10 minutes, `:evict_idle_ms`), never visited first and then least recently visited, then idle always-running sandboxes (idle 60 minutes, `:evict_production_idle_ms`), the lowest plan first and least recently visited first within a plan, until the placement fits. Nothing is stopped while the request-activity scrape is stale. Each stop's operation record reads `evicted: freed N MB ...` and raises no stop notification. Boot recovery leaves an evicted sandbox stopped; its next request wakes it (`sandbox/FR-325`, `sandbox/FR-329`, `sandbox/FR-334`).
+- Production eviction is on by default. `config :lagrange_hosting, evict_production_under_pressure:` (env `LAGRANGE_EVICT_PRODUCTION_UNDER_PRESSURE`; `false` or `0` turns it off) sets the default, and an operator overrides it per gateway at runtime with `Lagrange.Hosting.set_production_eviction/3` (`Gateway.evict_production`; nil follows the default) (`sandbox/FR-335`). Products generate a migration for `hosting_beam_gateways.evict_production`.
+- A deploy's build that finds no room waits for it up to `Placements.admission_wait_ms/0` instead of rolling back, the deployment reading `building` with `waiting_since` and `wait_detail` "waiting for room on the host" while it waits (`sandbox/FR-324`). Products generate a migration for the two `hosting_deployments` columns.
+
 - The edge marks a failed upstream with `X-Lagrange-Upstream-Failed`; the cold-start page reads it and the old `X-Axonn-Upstream-Failed` until 2026-12-31 (`CaddyClient.failed_headers/0`, `platform/FR-274`). The slot route's active health check asks `/_lagrange/serving` (`deployment/FR-234`).
 
 - `Script` keys a sandbox's mix turn on the build directory the command's `MIX_ENV` names: a `MIX_ENV=test` suite and a dev mix command no longer wait on each other, and two commands into one build directory still take turns (`sandbox/FR-312`).
