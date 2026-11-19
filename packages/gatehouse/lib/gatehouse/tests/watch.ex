@@ -113,9 +113,12 @@ defmodule Gatehouse.Tests.Watch do
   @doc "The processes under `root` (itself included) with their RSS in bytes."
   def tree(root), do: Map.new(usage(root), fn {pid, {rss, _cpu}} -> {pid, rss} end)
 
-  # The processes under `root` (itself included) with their RSS in bytes and
-  # CPU time in milliseconds.
-  defp usage(root) do
+  defp usage(root), do: usages([root])[root]
+
+  @doc false
+  # The processes under each of `roots` (itself included) with their RSS in
+  # bytes and CPU time in milliseconds, from one `ps`.
+  def usages(roots) do
     {out, _} = System.cmd("ps", ["-A", "-o", "pid=,ppid=,rss=,time="])
 
     rows =
@@ -127,7 +130,7 @@ defmodule Gatehouse.Tests.Watch do
 
     children = Enum.group_by(rows, &elem(&1, 1))
     by_pid = Map.new(rows, fn {pid, _, rss} -> {pid, rss} end)
-    descend([root], children, %{}, by_pid)
+    Map.new(roots, &{&1, descend([&1], children, %{}, by_pid)})
   end
 
   defp descend([], _children, acc, _by_pid), do: acc

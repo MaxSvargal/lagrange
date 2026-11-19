@@ -441,7 +441,9 @@ defmodule Gatehouse.Gates do
 
     {status, message, peak, stats} =
       case Gatehouse.Capped.run(
-             fn -> SourceCache.memoized(ctx.memo, fn -> raced(step, argv) end) end,
+             fn ->
+               with_cpu(fn -> SourceCache.memoized(ctx.memo, fn -> raced(step, argv) end) end)
+             end,
              cap,
              sample: true,
              measure: measure
@@ -483,6 +485,17 @@ defmodule Gatehouse.Gates do
       stats: stats,
       owner: owner(step.fix)
     }
+  end
+
+  # testing/FR-1388: `cpu_s` joins the step's stats only when it was measured.
+  defp with_cpu(run) do
+    Gatehouse.StepCpu.start()
+    {outcome, stats} = run.()
+
+    case Gatehouse.StepCpu.stop() do
+      nil -> {outcome, stats}
+      cpu_s -> {outcome, Map.put(stats, "cpu_s", cpu_s)}
+    end
   end
 
   defp owner({:person, _command}), do: :person
