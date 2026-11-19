@@ -1194,9 +1194,13 @@ defmodule Gatehouse.Tests.Lanes do
         do: ["test" | filters ++ selection ++ paths]
   end
 
+  # The run's actor and base are the caller's, never a suite's: a test's
+  # fixture repository names its own, and a `GATEHOUSE_BASE=server/main`
+  # prepush would point its diff checks at a ref the fixture lacks.
   defp ports(table, env) do
     ports = [
       {"GATEHOUSE_ACTOR", nil},
+      {"GATEHOUSE_BASE", nil},
       {"PYTHONDONTWRITEBYTECODE", "1"} | SuiteChecks.free_ports(call(table, :ports, [], []))
     ]
 
