@@ -5,31 +5,17 @@ defmodule LagrangeGen.EncapsulatedDeclaredTest do
   directory name; a dependency that sets nothing declares nothing.
   """
   # guards: LagrangeGen.Encapsulated.Check
-  # Sync: app_env -- the test writes the :ash and :igniter application env.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias LagrangeGen.Encapsulated.Check
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
-  # Two dependencies of this package: `:ash` is made to declare `SealedLib`,
-  # `:igniter` sets nothing. Each env is restored on exit.
-  setup do
-    for app <- [:ash, :igniter] do
-      found = Application.fetch_env(app, :lagrange_encapsulates)
-
-      on_exit(fn ->
-        case found do
-          {:ok, value} -> Application.put_env(app, :lagrange_encapsulates, value)
-          :error -> Application.delete_env(app, :lagrange_encapsulates)
-        end
-      end)
-    end
-
-    Application.put_env(:ash, :lagrange_encapsulates, [SealedLib])
-    Application.delete_env(:igniter, :lagrange_encapsulates)
-    :ok
-  end
+  # Two dependencies of this package, read through the check's env seam instead of the
+  # application env: `:ash` declares `SealedLib`, `:igniter` sets only another key.
+  defp env(:ash), do: [other: [Ignored], lagrange_encapsulates: [SealedLib]]
+  defp env(:igniter), do: [lagrange_encapsulate: [Misspelt]]
+  defp env(_app), do: []
 
   test "a dependency's declared library is reported under its directory, one that sets nothing adds none",
        %{tmp_dir: root} do
@@ -42,8 +28,10 @@ defmodule LagrangeGen.EncapsulatedDeclaredTest do
     """)
 
     package = Path.basename(Mix.Project.deps_paths()[:ash])
+    declared = Check.declared(&env/1)
 
-    assert [finding] = Check.findings(root)
+    assert declared == %{package => [SealedLib]}
+    assert [finding] = Check.findings(root, declared)
     assert finding.file == "lib/product/caller.ex"
     assert finding.line == 2
     assert finding.blocking
