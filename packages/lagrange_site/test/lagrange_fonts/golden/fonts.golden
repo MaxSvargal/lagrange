@@ -1,0 +1,304 @@
+=== fonts/-apple-system/
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "-apple-system", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "-apple-system", origin: :reference, requested: "-apple-system", requested_obtainable: false, stack: ["-apple-system", "Inter", "sans-serif"]}]}, hosting_candidates: ["-apple-system"], open?: false, requested: ["-apple-system"]}
+=== fonts/-apple-system/cursive
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "-apple-system", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "-apple-system", origin: :reference, requested: "-apple-system", requested_obtainable: false, stack: ["-apple-system", "Playfair Display", "cursive"]}]}, hosting_candidates: ["-apple-system"], open?: false, requested: ["-apple-system"]}
+=== fonts/-apple-system/monospace
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "-apple-system", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "-apple-system", origin: :reference, requested: "-apple-system", requested_obtainable: false, stack: ["-apple-system", "JetBrains Mono", "monospace"]}]}, hosting_candidates: ["-apple-system"], open?: false, requested: ["-apple-system"]}
+=== fonts/-apple-system/serif
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "-apple-system", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "-apple-system", origin: :reference, requested: "-apple-system", requested_obtainable: false, stack: ["-apple-system", "Source Serif 4", "serif"]}]}, hosting_candidates: ["-apple-system"], open?: false, requested: ["-apple-system"]}
+=== fonts/Arial/
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "Arial", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Arial", origin: :reference, requested: "Arial", requested_obtainable: false, stack: ["Arial", "Inter", "sans-serif"]}]}, hosting_candidates: ["Arial"], open?: false, requested: ["Arial"]}
+=== fonts/Arial/cursive
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "Arial", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Arial", origin: :reference, requested: "Arial", requested_obtainable: false, stack: ["Arial", "Playfair Display", "cursive"]}]}, hosting_candidates: ["Arial"], open?: false, requested: ["Arial"]}
+=== fonts/Arial/monospace
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "Arial", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Arial", origin: :reference, requested: "Arial", requested_obtainable: false, stack: ["Arial", "JetBrains Mono", "monospace"]}]}, hosting_candidates: ["Arial"], open?: false, requested: ["Arial"]}
+=== fonts/Arial/serif
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "Arial", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Arial", origin: :reference, requested: "Arial", requested_obtainable: false, stack: ["Arial", "Source Serif 4", "serif"]}]}, hosting_candidates: ["Arial"], open?: false, requested: ["Arial"]}
+=== fonts/Avenir-Next/
+%{choose: {:ok, [%{family: "Nunito Sans", origin: :substitute, requested: "Avenir-Next", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Avenir-Next", origin: :reference, requested: "Avenir-Next", requested_obtainable: false, stack: ["Avenir-Next", "Inter", "sans-serif"]}]}, hosting_candidates: ["Avenir-Next"], open?: false, requested: ["Avenir-Next"]}
+=== fonts/Avenir-Next/cursive
+%{choose: {:ok, [%{family: "Nunito Sans", origin: :substitute, requested: "Avenir-Next", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Avenir-Next", origin: :reference, requested: "Avenir-Next", requested_obtainable: false, stack: ["Avenir-Next", "Playfair Display", "cursive"]}]}, hosting_candidates: ["Avenir-Next"], open?: false, requested: ["Avenir-Next"]}
+=== fonts/Avenir-Next/monospace
+%{choose: {:ok, [%{family: "Nunito Sans", origin: :substitute, requested: "Avenir-Next", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Avenir-Next", origin: :reference, requested: "Avenir-Next", requested_obtainable: false, stack: ["Avenir-Next", "JetBrains Mono", "monospace"]}]}, hosting_candidates: ["Avenir-Next"], open?: false, requested: ["Avenir-Next"]}
+=== fonts/Avenir-Next/serif
+%{choose: {:ok, [%{family: "Nunito Sans", origin: :substitute, requested: "Avenir-Next", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Avenir-Next", origin: :reference, requested: "Avenir-Next", requested_obtainable: false, stack: ["Avenir-Next", "Source Serif 4", "serif"]}]}, hosting_candidates: ["Avenir-Next"], open?: false, requested: ["Avenir-Next"]}
+=== fonts/Avenir/
+%{choose: {:ok, [%{family: "Nunito Sans", origin: :substitute, requested: "Avenir", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Avenir", origin: :reference, requested: "Avenir", requested_obtainable: false, stack: ["Avenir", "Inter", "sans-serif"]}]}, hosting_candidates: ["Avenir"], open?: false, requested: ["Avenir"]}
+=== fonts/Avenir/cursive
+%{choose: {:ok, [%{family: "Nunito Sans", origin: :substitute, requested: "Avenir", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Avenir", origin: :reference, requested: "Avenir", requested_obtainable: false, stack: ["Avenir", "Playfair Display", "cursive"]}]}, hosting_candidates: ["Avenir"], open?: false, requested: ["Avenir"]}
+=== fonts/Avenir/monospace
+%{choose: {:ok, [%{family: "Nunito Sans", origin: :substitute, requested: "Avenir", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Avenir", origin: :reference, requested: "Avenir", requested_obtainable: false, stack: ["Avenir", "JetBrains Mono", "monospace"]}]}, hosting_candidates: ["Avenir"], open?: false, requested: ["Avenir"]}
+=== fonts/Avenir/serif
+%{choose: {:ok, [%{family: "Nunito Sans", origin: :substitute, requested: "Avenir", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Avenir", origin: :reference, requested: "Avenir", requested_obtainable: false, stack: ["Avenir", "Source Serif 4", "serif"]}]}, hosting_candidates: ["Avenir"], open?: false, requested: ["Avenir"]}
+=== fonts/Baskerville/
+%{choose: {:ok, [%{family: "Libre Baskerville", origin: :substitute, requested: "Baskerville", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Baskerville", origin: :reference, requested: "Baskerville", requested_obtainable: false, stack: ["Baskerville", "Inter", "sans-serif"]}]}, hosting_candidates: ["Baskerville"], open?: false, requested: ["Baskerville"]}
+=== fonts/Baskerville/cursive
+%{choose: {:ok, [%{family: "Libre Baskerville", origin: :substitute, requested: "Baskerville", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Baskerville", origin: :reference, requested: "Baskerville", requested_obtainable: false, stack: ["Baskerville", "Playfair Display", "cursive"]}]}, hosting_candidates: ["Baskerville"], open?: false, requested: ["Baskerville"]}
+=== fonts/Baskerville/monospace
+%{choose: {:ok, [%{family: "Libre Baskerville", origin: :substitute, requested: "Baskerville", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Baskerville", origin: :reference, requested: "Baskerville", requested_obtainable: false, stack: ["Baskerville", "JetBrains Mono", "monospace"]}]}, hosting_candidates: ["Baskerville"], open?: false, requested: ["Baskerville"]}
+=== fonts/Baskerville/serif
+%{choose: {:ok, [%{family: "Libre Baskerville", origin: :substitute, requested: "Baskerville", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Baskerville", origin: :reference, requested: "Baskerville", requested_obtainable: false, stack: ["Baskerville", "Source Serif 4", "serif"]}]}, hosting_candidates: ["Baskerville"], open?: false, requested: ["Baskerville"]}
+=== fonts/Bodoni/
+%{choose: {:ok, [%{family: "Playfair Display", origin: :substitute, requested: "Bodoni", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Bodoni", origin: :reference, requested: "Bodoni", requested_obtainable: false, stack: ["Bodoni", "Inter", "sans-serif"]}]}, hosting_candidates: ["Bodoni"], open?: false, requested: ["Bodoni"]}
+=== fonts/Bodoni/cursive
+%{choose: {:ok, [%{family: "Playfair Display", origin: :substitute, requested: "Bodoni", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Bodoni", origin: :reference, requested: "Bodoni", requested_obtainable: false, stack: ["Bodoni", "Playfair Display", "cursive"]}]}, hosting_candidates: ["Bodoni"], open?: false, requested: ["Bodoni"]}
+=== fonts/Bodoni/monospace
+%{choose: {:ok, [%{family: "Playfair Display", origin: :substitute, requested: "Bodoni", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Bodoni", origin: :reference, requested: "Bodoni", requested_obtainable: false, stack: ["Bodoni", "JetBrains Mono", "monospace"]}]}, hosting_candidates: ["Bodoni"], open?: false, requested: ["Bodoni"]}
+=== fonts/Bodoni/serif
+%{choose: {:ok, [%{family: "Playfair Display", origin: :substitute, requested: "Bodoni", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Bodoni", origin: :reference, requested: "Bodoni", requested_obtainable: false, stack: ["Bodoni", "Source Serif 4", "serif"]}]}, hosting_candidates: ["Bodoni"], open?: false, requested: ["Bodoni"]}
+=== fonts/Circular/
+%{choose: {:ok, [%{family: "Manrope", origin: :substitute, requested: "Circular", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Circular", origin: :reference, requested: "Circular", requested_obtainable: false, stack: ["Circular", "Inter", "sans-serif"]}]}, hosting_candidates: ["Circular"], open?: false, requested: ["Circular"]}
+=== fonts/Circular/cursive
+%{choose: {:ok, [%{family: "Manrope", origin: :substitute, requested: "Circular", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Circular", origin: :reference, requested: "Circular", requested_obtainable: false, stack: ["Circular", "Playfair Display", "cursive"]}]}, hosting_candidates: ["Circular"], open?: false, requested: ["Circular"]}
+=== fonts/Circular/monospace
+%{choose: {:ok, [%{family: "Manrope", origin: :substitute, requested: "Circular", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Circular", origin: :reference, requested: "Circular", requested_obtainable: false, stack: ["Circular", "JetBrains Mono", "monospace"]}]}, hosting_candidates: ["Circular"], open?: false, requested: ["Circular"]}
+=== fonts/Circular/serif
+%{choose: {:ok, [%{family: "Manrope", origin: :substitute, requested: "Circular", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Circular", origin: :reference, requested: "Circular", requested_obtainable: false, stack: ["Circular", "Source Serif 4", "serif"]}]}, hosting_candidates: ["Circular"], open?: false, requested: ["Circular"]}
+=== fonts/Consolas/
+%{choose: {:ok, [%{family: "JetBrains Mono", origin: :substitute, requested: "Consolas", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Consolas", origin: :reference, requested: "Consolas", requested_obtainable: false, stack: ["Consolas", "Inter", "sans-serif"]}]}, hosting_candidates: ["Consolas"], open?: false, requested: ["Consolas"]}
+=== fonts/Consolas/cursive
+%{choose: {:ok, [%{family: "JetBrains Mono", origin: :substitute, requested: "Consolas", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Consolas", origin: :reference, requested: "Consolas", requested_obtainable: false, stack: ["Consolas", "Playfair Display", "cursive"]}]}, hosting_candidates: ["Consolas"], open?: false, requested: ["Consolas"]}
+=== fonts/Consolas/monospace
+%{choose: {:ok, [%{family: "JetBrains Mono", origin: :substitute, requested: "Consolas", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Consolas", origin: :reference, requested: "Consolas", requested_obtainable: false, stack: ["Consolas", "JetBrains Mono", "monospace"]}]}, hosting_candidates: ["Consolas"], open?: false, requested: ["Consolas"]}
+=== fonts/Consolas/serif
+%{choose: {:ok, [%{family: "JetBrains Mono", origin: :substitute, requested: "Consolas", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Consolas", origin: :reference, requested: "Consolas", requested_obtainable: false, stack: ["Consolas", "Source Serif 4", "serif"]}]}, hosting_candidates: ["Consolas"], open?: false, requested: ["Consolas"]}
+=== fonts/Courier-New/
+%{choose: {:ok, [%{family: "Space Mono", origin: :substitute, requested: "Courier-New", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Courier-New", origin: :reference, requested: "Courier-New", requested_obtainable: false, stack: ["Courier-New", "Inter", "sans-serif"]}]}, hosting_candidates: ["Courier-New"], open?: false, requested: ["Courier-New"]}
+=== fonts/Courier-New/cursive
+%{choose: {:ok, [%{family: "Space Mono", origin: :substitute, requested: "Courier-New", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Courier-New", origin: :reference, requested: "Courier-New", requested_obtainable: false, stack: ["Courier-New", "Playfair Display", "cursive"]}]}, hosting_candidates: ["Courier-New"], open?: false, requested: ["Courier-New"]}
+=== fonts/Courier-New/monospace
+%{choose: {:ok, [%{family: "Space Mono", origin: :substitute, requested: "Courier-New", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Courier-New", origin: :reference, requested: "Courier-New", requested_obtainable: false, stack: ["Courier-New", "JetBrains Mono", "monospace"]}]}, hosting_candidates: ["Courier-New"], open?: false, requested: ["Courier-New"]}
+=== fonts/Courier-New/serif
+%{choose: {:ok, [%{family: "Space Mono", origin: :substitute, requested: "Courier-New", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Courier-New", origin: :reference, requested: "Courier-New", requested_obtainable: false, stack: ["Courier-New", "Source Serif 4", "serif"]}]}, hosting_candidates: ["Courier-New"], open?: false, requested: ["Courier-New"]}
+=== fonts/Courier/
+%{choose: {:ok, [%{family: "Space Mono", origin: :substitute, requested: "Courier", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Courier", origin: :reference, requested: "Courier", requested_obtainable: false, stack: ["Courier", "Inter", "sans-serif"]}]}, hosting_candidates: ["Courier"], open?: false, requested: ["Courier"]}
+=== fonts/Courier/cursive
+%{choose: {:ok, [%{family: "Space Mono", origin: :substitute, requested: "Courier", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Courier", origin: :reference, requested: "Courier", requested_obtainable: false, stack: ["Courier", "Playfair Display", "cursive"]}]}, hosting_candidates: ["Courier"], open?: false, requested: ["Courier"]}
+=== fonts/Courier/monospace
+%{choose: {:ok, [%{family: "Space Mono", origin: :substitute, requested: "Courier", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Courier", origin: :reference, requested: "Courier", requested_obtainable: false, stack: ["Courier", "JetBrains Mono", "monospace"]}]}, hosting_candidates: ["Courier"], open?: false, requested: ["Courier"]}
+=== fonts/Courier/serif
+%{choose: {:ok, [%{family: "Space Mono", origin: :substitute, requested: "Courier", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Courier", origin: :reference, requested: "Courier", requested_obtainable: false, stack: ["Courier", "Source Serif 4", "serif"]}]}, hosting_candidates: ["Courier"], open?: false, requested: ["Courier"]}
+=== fonts/Didot/
+%{choose: {:ok, [%{family: "Playfair Display", origin: :substitute, requested: "Didot", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Didot", origin: :reference, requested: "Didot", requested_obtainable: false, stack: ["Didot", "Inter", "sans-serif"]}]}, hosting_candidates: ["Didot"], open?: false, requested: ["Didot"]}
+=== fonts/Didot/cursive
+%{choose: {:ok, [%{family: "Playfair Display", origin: :substitute, requested: "Didot", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Didot", origin: :reference, requested: "Didot", requested_obtainable: false, stack: ["Didot", "Playfair Display", "cursive"]}]}, hosting_candidates: ["Didot"], open?: false, requested: ["Didot"]}
+=== fonts/Didot/monospace
+%{choose: {:ok, [%{family: "Playfair Display", origin: :substitute, requested: "Didot", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Didot", origin: :reference, requested: "Didot", requested_obtainable: false, stack: ["Didot", "JetBrains Mono", "monospace"]}]}, hosting_candidates: ["Didot"], open?: false, requested: ["Didot"]}
+=== fonts/Didot/serif
+%{choose: {:ok, [%{family: "Playfair Display", origin: :substitute, requested: "Didot", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Didot", origin: :reference, requested: "Didot", requested_obtainable: false, stack: ["Didot", "Source Serif 4", "serif"]}]}, hosting_candidates: ["Didot"], open?: false, requested: ["Didot"]}
+=== fonts/Franklin-Gothic/
+%{choose: {:ok, [%{family: "Work Sans", origin: :substitute, requested: "Franklin-Gothic", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Franklin-Gothic", origin: :reference, requested: "Franklin-Gothic", requested_obtainable: false, stack: ["Franklin-Gothic", "Inter", "sans-serif"]}]}, hosting_candidates: ["Franklin-Gothic"], open?: false, requested: ["Franklin-Gothic"]}
+=== fonts/Franklin-Gothic/cursive
+%{choose: {:ok, [%{family: "Work Sans", origin: :substitute, requested: "Franklin-Gothic", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Franklin-Gothic", origin: :reference, requested: "Franklin-Gothic", requested_obtainable: false, stack: ["Franklin-Gothic", "Playfair Display", "cursive"]}]}, hosting_candidates: ["Franklin-Gothic"], open?: false, requested: ["Franklin-Gothic"]}
+=== fonts/Franklin-Gothic/monospace
+%{choose: {:ok, [%{family: "Work Sans", origin: :substitute, requested: "Franklin-Gothic", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Franklin-Gothic", origin: :reference, requested: "Franklin-Gothic", requested_obtainable: false, stack: ["Franklin-Gothic", "JetBrains Mono", "monospace"]}]}, hosting_candidates: ["Franklin-Gothic"], open?: false, requested: ["Franklin-Gothic"]}
+=== fonts/Franklin-Gothic/serif
+%{choose: {:ok, [%{family: "Work Sans", origin: :substitute, requested: "Franklin-Gothic", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Franklin-Gothic", origin: :reference, requested: "Franklin-Gothic", requested_obtainable: false, stack: ["Franklin-Gothic", "Source Serif 4", "serif"]}]}, hosting_candidates: ["Franklin-Gothic"], open?: false, requested: ["Franklin-Gothic"]}
+=== fonts/Futura/
+%{choose: {:ok, [%{family: "Jost", origin: :substitute, requested: "Futura", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Futura", origin: :reference, requested: "Futura", requested_obtainable: false, stack: ["Futura", "Inter", "sans-serif"]}]}, hosting_candidates: ["Futura"], open?: false, requested: ["Futura"]}
+=== fonts/Futura/cursive
+%{choose: {:ok, [%{family: "Jost", origin: :substitute, requested: "Futura", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Futura", origin: :reference, requested: "Futura", requested_obtainable: false, stack: ["Futura", "Playfair Display", "cursive"]}]}, hosting_candidates: ["Futura"], open?: false, requested: ["Futura"]}
+=== fonts/Futura/monospace
+%{choose: {:ok, [%{family: "Jost", origin: :substitute, requested: "Futura", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Futura", origin: :reference, requested: "Futura", requested_obtainable: false, stack: ["Futura", "JetBrains Mono", "monospace"]}]}, hosting_candidates: ["Futura"], open?: false, requested: ["Futura"]}
+=== fonts/Futura/serif
+%{choose: {:ok, [%{family: "Jost", origin: :substitute, requested: "Futura", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Futura", origin: :reference, requested: "Futura", requested_obtainable: false, stack: ["Futura", "Source Serif 4", "serif"]}]}, hosting_candidates: ["Futura"], open?: false, requested: ["Futura"]}
+=== fonts/Garamond/
+%{choose: {:ok, [%{family: "EB Garamond", origin: :substitute, requested: "Garamond", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Garamond", origin: :reference, requested: "Garamond", requested_obtainable: false, stack: ["Garamond", "Inter", "sans-serif"]}]}, hosting_candidates: ["Garamond"], open?: false, requested: ["Garamond"]}
+=== fonts/Garamond/cursive
+%{choose: {:ok, [%{family: "EB Garamond", origin: :substitute, requested: "Garamond", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Garamond", origin: :reference, requested: "Garamond", requested_obtainable: false, stack: ["Garamond", "Playfair Display", "cursive"]}]}, hosting_candidates: ["Garamond"], open?: false, requested: ["Garamond"]}
+=== fonts/Garamond/monospace
+%{choose: {:ok, [%{family: "EB Garamond", origin: :substitute, requested: "Garamond", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Garamond", origin: :reference, requested: "Garamond", requested_obtainable: false, stack: ["Garamond", "JetBrains Mono", "monospace"]}]}, hosting_candidates: ["Garamond"], open?: false, requested: ["Garamond"]}
+=== fonts/Garamond/serif
+%{choose: {:ok, [%{family: "EB Garamond", origin: :substitute, requested: "Garamond", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Garamond", origin: :reference, requested: "Garamond", requested_obtainable: false, stack: ["Garamond", "Source Serif 4", "serif"]}]}, hosting_candidates: ["Garamond"], open?: false, requested: ["Garamond"]}
+=== fonts/Georgia/
+%{choose: {:ok, [%{family: "Lora", origin: :substitute, requested: "Georgia", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Georgia", origin: :reference, requested: "Georgia", requested_obtainable: false, stack: ["Georgia", "Inter", "sans-serif"]}]}, hosting_candidates: ["Georgia"], open?: false, requested: ["Georgia"]}
+=== fonts/Georgia/cursive
+%{choose: {:ok, [%{family: "Lora", origin: :substitute, requested: "Georgia", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Georgia", origin: :reference, requested: "Georgia", requested_obtainable: false, stack: ["Georgia", "Playfair Display", "cursive"]}]}, hosting_candidates: ["Georgia"], open?: false, requested: ["Georgia"]}
+=== fonts/Georgia/monospace
+%{choose: {:ok, [%{family: "Lora", origin: :substitute, requested: "Georgia", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Georgia", origin: :reference, requested: "Georgia", requested_obtainable: false, stack: ["Georgia", "JetBrains Mono", "monospace"]}]}, hosting_candidates: ["Georgia"], open?: false, requested: ["Georgia"]}
+=== fonts/Georgia/serif
+%{choose: {:ok, [%{family: "Lora", origin: :substitute, requested: "Georgia", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Georgia", origin: :reference, requested: "Georgia", requested_obtainable: false, stack: ["Georgia", "Source Serif 4", "serif"]}]}, hosting_candidates: ["Georgia"], open?: false, requested: ["Georgia"]}
+=== fonts/Gill-Sans/
+%{choose: {:ok, [%{family: "Lato", origin: :substitute, requested: "Gill-Sans", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Gill-Sans", origin: :reference, requested: "Gill-Sans", requested_obtainable: false, stack: ["Gill-Sans", "Inter", "sans-serif"]}]}, hosting_candidates: ["Gill-Sans"], open?: false, requested: ["Gill-Sans"]}
+=== fonts/Gill-Sans/cursive
+%{choose: {:ok, [%{family: "Lato", origin: :substitute, requested: "Gill-Sans", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Gill-Sans", origin: :reference, requested: "Gill-Sans", requested_obtainable: false, stack: ["Gill-Sans", "Playfair Display", "cursive"]}]}, hosting_candidates: ["Gill-Sans"], open?: false, requested: ["Gill-Sans"]}
+=== fonts/Gill-Sans/monospace
+%{choose: {:ok, [%{family: "Lato", origin: :substitute, requested: "Gill-Sans", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Gill-Sans", origin: :reference, requested: "Gill-Sans", requested_obtainable: false, stack: ["Gill-Sans", "JetBrains Mono", "monospace"]}]}, hosting_candidates: ["Gill-Sans"], open?: false, requested: ["Gill-Sans"]}
+=== fonts/Gill-Sans/serif
+%{choose: {:ok, [%{family: "Lato", origin: :substitute, requested: "Gill-Sans", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Gill-Sans", origin: :reference, requested: "Gill-Sans", requested_obtainable: false, stack: ["Gill-Sans", "Source Serif 4", "serif"]}]}, hosting_candidates: ["Gill-Sans"], open?: false, requested: ["Gill-Sans"]}
+=== fonts/Gotham/
+%{choose: {:ok, [%{family: "Montserrat", origin: :substitute, requested: "Gotham", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Gotham", origin: :reference, requested: "Gotham", requested_obtainable: false, stack: ["Gotham", "Inter", "sans-serif"]}]}, hosting_candidates: ["Gotham"], open?: false, requested: ["Gotham"]}
+=== fonts/Gotham/cursive
+%{choose: {:ok, [%{family: "Montserrat", origin: :substitute, requested: "Gotham", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Gotham", origin: :reference, requested: "Gotham", requested_obtainable: false, stack: ["Gotham", "Playfair Display", "cursive"]}]}, hosting_candidates: ["Gotham"], open?: false, requested: ["Gotham"]}
+=== fonts/Gotham/monospace
+%{choose: {:ok, [%{family: "Montserrat", origin: :substitute, requested: "Gotham", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Gotham", origin: :reference, requested: "Gotham", requested_obtainable: false, stack: ["Gotham", "JetBrains Mono", "monospace"]}]}, hosting_candidates: ["Gotham"], open?: false, requested: ["Gotham"]}
+=== fonts/Gotham/serif
+%{choose: {:ok, [%{family: "Montserrat", origin: :substitute, requested: "Gotham", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Gotham", origin: :reference, requested: "Gotham", requested_obtainable: false, stack: ["Gotham", "Source Serif 4", "serif"]}]}, hosting_candidates: ["Gotham"], open?: false, requested: ["Gotham"]}
+=== fonts/Graphik/
+%{choose: {:ok, [%{family: "Public Sans", origin: :substitute, requested: "Graphik", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Graphik", origin: :reference, requested: "Graphik", requested_obtainable: false, stack: ["Graphik", "Inter", "sans-serif"]}]}, hosting_candidates: ["Graphik"], open?: false, requested: ["Graphik"]}
+=== fonts/Graphik/cursive
+%{choose: {:ok, [%{family: "Public Sans", origin: :substitute, requested: "Graphik", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Graphik", origin: :reference, requested: "Graphik", requested_obtainable: false, stack: ["Graphik", "Playfair Display", "cursive"]}]}, hosting_candidates: ["Graphik"], open?: false, requested: ["Graphik"]}
+=== fonts/Graphik/monospace
+%{choose: {:ok, [%{family: "Public Sans", origin: :substitute, requested: "Graphik", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Graphik", origin: :reference, requested: "Graphik", requested_obtainable: false, stack: ["Graphik", "JetBrains Mono", "monospace"]}]}, hosting_candidates: ["Graphik"], open?: false, requested: ["Graphik"]}
+=== fonts/Graphik/serif
+%{choose: {:ok, [%{family: "Public Sans", origin: :substitute, requested: "Graphik", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Graphik", origin: :reference, requested: "Graphik", requested_obtainable: false, stack: ["Graphik", "Source Serif 4", "serif"]}]}, hosting_candidates: ["Graphik"], open?: false, requested: ["Graphik"]}
+=== fonts/Helvetica-Neue/
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "Helvetica-Neue", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Helvetica-Neue", origin: :reference, requested: "Helvetica-Neue", requested_obtainable: false, stack: ["Helvetica-Neue", "Inter", "sans-serif"]}]}, hosting_candidates: ["Helvetica-Neue"], open?: false, requested: ["Helvetica-Neue"]}
+=== fonts/Helvetica-Neue/cursive
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "Helvetica-Neue", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Helvetica-Neue", origin: :reference, requested: "Helvetica-Neue", requested_obtainable: false, stack: ["Helvetica-Neue", "Playfair Display", "cursive"]}]}, hosting_candidates: ["Helvetica-Neue"], open?: false, requested: ["Helvetica-Neue"]}
+=== fonts/Helvetica-Neue/monospace
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "Helvetica-Neue", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Helvetica-Neue", origin: :reference, requested: "Helvetica-Neue", requested_obtainable: false, stack: ["Helvetica-Neue", "JetBrains Mono", "monospace"]}]}, hosting_candidates: ["Helvetica-Neue"], open?: false, requested: ["Helvetica-Neue"]}
+=== fonts/Helvetica-Neue/serif
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "Helvetica-Neue", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Helvetica-Neue", origin: :reference, requested: "Helvetica-Neue", requested_obtainable: false, stack: ["Helvetica-Neue", "Source Serif 4", "serif"]}]}, hosting_candidates: ["Helvetica-Neue"], open?: false, requested: ["Helvetica-Neue"]}
+=== fonts/Helvetica/
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "Helvetica", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Helvetica", origin: :reference, requested: "Helvetica", requested_obtainable: false, stack: ["Helvetica", "Inter", "sans-serif"]}]}, hosting_candidates: ["Helvetica"], open?: false, requested: ["Helvetica"]}
+=== fonts/Helvetica/cursive
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "Helvetica", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Helvetica", origin: :reference, requested: "Helvetica", requested_obtainable: false, stack: ["Helvetica", "Playfair Display", "cursive"]}]}, hosting_candidates: ["Helvetica"], open?: false, requested: ["Helvetica"]}
+=== fonts/Helvetica/monospace
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "Helvetica", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Helvetica", origin: :reference, requested: "Helvetica", requested_obtainable: false, stack: ["Helvetica", "JetBrains Mono", "monospace"]}]}, hosting_candidates: ["Helvetica"], open?: false, requested: ["Helvetica"]}
+=== fonts/Helvetica/serif
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "Helvetica", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Helvetica", origin: :reference, requested: "Helvetica", requested_obtainable: false, stack: ["Helvetica", "Source Serif 4", "serif"]}]}, hosting_candidates: ["Helvetica"], open?: false, requested: ["Helvetica"]}
+=== fonts/Inter/
+%{choose: {:ok, [%{family: "Inter", origin: :reference, requested: "Inter", requested_obtainable: true}]}, choose_empty_catalog: {:ok, [%{family: "Inter", origin: :reference, requested: "Inter", requested_obtainable: false, stack: ["Inter", "Inter", "sans-serif"]}]}, hosting_candidates: ["Inter"], open?: true, requested: ["Inter"]}
+=== fonts/Inter/cursive
+%{choose: {:ok, [%{family: "Inter", origin: :reference, requested: "Inter", requested_obtainable: true}]}, choose_empty_catalog: {:ok, [%{family: "Inter", origin: :reference, requested: "Inter", requested_obtainable: false, stack: ["Inter", "Playfair Display", "cursive"]}]}, hosting_candidates: ["Inter"], open?: true, requested: ["Inter"]}
+=== fonts/Inter/monospace
+%{choose: {:ok, [%{family: "Inter", origin: :reference, requested: "Inter", requested_obtainable: true}]}, choose_empty_catalog: {:ok, [%{family: "Inter", origin: :reference, requested: "Inter", requested_obtainable: false, stack: ["Inter", "JetBrains Mono", "monospace"]}]}, hosting_candidates: ["Inter"], open?: true, requested: ["Inter"]}
+=== fonts/Inter/serif
+%{choose: {:ok, [%{family: "Inter", origin: :reference, requested: "Inter", requested_obtainable: true}]}, choose_empty_catalog: {:ok, [%{family: "Inter", origin: :reference, requested: "Inter", requested_obtainable: false, stack: ["Inter", "Source Serif 4", "serif"]}]}, hosting_candidates: ["Inter"], open?: true, requested: ["Inter"]}
+=== fonts/JetBrains-Mono/
+%{choose: {:ok, [%{family: "JetBrains-Mono", origin: :reference, requested: "JetBrains-Mono", requested_obtainable: true}]}, choose_empty_catalog: {:ok, [%{family: "JetBrains-Mono", origin: :reference, requested: "JetBrains-Mono", requested_obtainable: false, stack: ["JetBrains-Mono", "Inter", "sans-serif"]}]}, hosting_candidates: ["JetBrains-Mono"], open?: true, requested: ["JetBrains-Mono"]}
+=== fonts/JetBrains-Mono/cursive
+%{choose: {:ok, [%{family: "JetBrains-Mono", origin: :reference, requested: "JetBrains-Mono", requested_obtainable: true}]}, choose_empty_catalog: {:ok, [%{family: "JetBrains-Mono", origin: :reference, requested: "JetBrains-Mono", requested_obtainable: false, stack: ["JetBrains-Mono", "Playfair Display", "cursive"]}]}, hosting_candidates: ["JetBrains-Mono"], open?: true, requested: ["JetBrains-Mono"]}
+=== fonts/JetBrains-Mono/monospace
+%{choose: {:ok, [%{family: "JetBrains-Mono", origin: :reference, requested: "JetBrains-Mono", requested_obtainable: true}]}, choose_empty_catalog: {:ok, [%{family: "JetBrains-Mono", origin: :reference, requested: "JetBrains-Mono", requested_obtainable: false, stack: ["JetBrains-Mono", "JetBrains Mono", "monospace"]}]}, hosting_candidates: ["JetBrains-Mono"], open?: true, requested: ["JetBrains-Mono"]}
+=== fonts/JetBrains-Mono/serif
+%{choose: {:ok, [%{family: "JetBrains-Mono", origin: :reference, requested: "JetBrains-Mono", requested_obtainable: true}]}, choose_empty_catalog: {:ok, [%{family: "JetBrains-Mono", origin: :reference, requested: "JetBrains-Mono", requested_obtainable: false, stack: ["JetBrains-Mono", "Source Serif 4", "serif"]}]}, hosting_candidates: ["JetBrains-Mono"], open?: true, requested: ["JetBrains-Mono"]}
+=== fonts/Lora/
+%{choose: {:ok, [%{family: "Lora", origin: :reference, requested: "Lora", requested_obtainable: true}]}, choose_empty_catalog: {:ok, [%{family: "Lora", origin: :reference, requested: "Lora", requested_obtainable: false, stack: ["Lora", "Inter", "sans-serif"]}]}, hosting_candidates: ["Lora"], open?: true, requested: ["Lora"]}
+=== fonts/Lora/cursive
+%{choose: {:ok, [%{family: "Lora", origin: :reference, requested: "Lora", requested_obtainable: true}]}, choose_empty_catalog: {:ok, [%{family: "Lora", origin: :reference, requested: "Lora", requested_obtainable: false, stack: ["Lora", "Playfair Display", "cursive"]}]}, hosting_candidates: ["Lora"], open?: true, requested: ["Lora"]}
+=== fonts/Lora/monospace
+%{choose: {:ok, [%{family: "Lora", origin: :reference, requested: "Lora", requested_obtainable: true}]}, choose_empty_catalog: {:ok, [%{family: "Lora", origin: :reference, requested: "Lora", requested_obtainable: false, stack: ["Lora", "JetBrains Mono", "monospace"]}]}, hosting_candidates: ["Lora"], open?: true, requested: ["Lora"]}
+=== fonts/Lora/serif
+%{choose: {:ok, [%{family: "Lora", origin: :reference, requested: "Lora", requested_obtainable: true}]}, choose_empty_catalog: {:ok, [%{family: "Lora", origin: :reference, requested: "Lora", requested_obtainable: false, stack: ["Lora", "Source Serif 4", "serif"]}]}, hosting_candidates: ["Lora"], open?: true, requested: ["Lora"]}
+=== fonts/Menlo/
+%{choose: {:ok, [%{family: "JetBrains Mono", origin: :substitute, requested: "Menlo", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Menlo", origin: :reference, requested: "Menlo", requested_obtainable: false, stack: ["Menlo", "Inter", "sans-serif"]}]}, hosting_candidates: ["Menlo"], open?: false, requested: ["Menlo"]}
+=== fonts/Menlo/cursive
+%{choose: {:ok, [%{family: "JetBrains Mono", origin: :substitute, requested: "Menlo", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Menlo", origin: :reference, requested: "Menlo", requested_obtainable: false, stack: ["Menlo", "Playfair Display", "cursive"]}]}, hosting_candidates: ["Menlo"], open?: false, requested: ["Menlo"]}
+=== fonts/Menlo/monospace
+%{choose: {:ok, [%{family: "JetBrains Mono", origin: :substitute, requested: "Menlo", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Menlo", origin: :reference, requested: "Menlo", requested_obtainable: false, stack: ["Menlo", "JetBrains Mono", "monospace"]}]}, hosting_candidates: ["Menlo"], open?: false, requested: ["Menlo"]}
+=== fonts/Menlo/serif
+%{choose: {:ok, [%{family: "JetBrains Mono", origin: :substitute, requested: "Menlo", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Menlo", origin: :reference, requested: "Menlo", requested_obtainable: false, stack: ["Menlo", "Source Serif 4", "serif"]}]}, hosting_candidates: ["Menlo"], open?: false, requested: ["Menlo"]}
+=== fonts/Monaco/
+%{choose: {:ok, [%{family: "JetBrains Mono", origin: :substitute, requested: "Monaco", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Monaco", origin: :reference, requested: "Monaco", requested_obtainable: false, stack: ["Monaco", "Inter", "sans-serif"]}]}, hosting_candidates: ["Monaco"], open?: false, requested: ["Monaco"]}
+=== fonts/Monaco/cursive
+%{choose: {:ok, [%{family: "JetBrains Mono", origin: :substitute, requested: "Monaco", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Monaco", origin: :reference, requested: "Monaco", requested_obtainable: false, stack: ["Monaco", "Playfair Display", "cursive"]}]}, hosting_candidates: ["Monaco"], open?: false, requested: ["Monaco"]}
+=== fonts/Monaco/monospace
+%{choose: {:ok, [%{family: "JetBrains Mono", origin: :substitute, requested: "Monaco", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Monaco", origin: :reference, requested: "Monaco", requested_obtainable: false, stack: ["Monaco", "JetBrains Mono", "monospace"]}]}, hosting_candidates: ["Monaco"], open?: false, requested: ["Monaco"]}
+=== fonts/Monaco/serif
+%{choose: {:ok, [%{family: "JetBrains Mono", origin: :substitute, requested: "Monaco", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Monaco", origin: :reference, requested: "Monaco", requested_obtainable: false, stack: ["Monaco", "Source Serif 4", "serif"]}]}, hosting_candidates: ["Monaco"], open?: false, requested: ["Monaco"]}
+=== fonts/Proxima-Nova/
+%{choose: {:ok, [%{family: "Montserrat", origin: :substitute, requested: "Proxima-Nova", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Proxima-Nova", origin: :reference, requested: "Proxima-Nova", requested_obtainable: false, stack: ["Proxima-Nova", "Inter", "sans-serif"]}]}, hosting_candidates: ["Proxima-Nova"], open?: false, requested: ["Proxima-Nova"]}
+=== fonts/Proxima-Nova/cursive
+%{choose: {:ok, [%{family: "Montserrat", origin: :substitute, requested: "Proxima-Nova", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Proxima-Nova", origin: :reference, requested: "Proxima-Nova", requested_obtainable: false, stack: ["Proxima-Nova", "Playfair Display", "cursive"]}]}, hosting_candidates: ["Proxima-Nova"], open?: false, requested: ["Proxima-Nova"]}
+=== fonts/Proxima-Nova/monospace
+%{choose: {:ok, [%{family: "Montserrat", origin: :substitute, requested: "Proxima-Nova", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Proxima-Nova", origin: :reference, requested: "Proxima-Nova", requested_obtainable: false, stack: ["Proxima-Nova", "JetBrains Mono", "monospace"]}]}, hosting_candidates: ["Proxima-Nova"], open?: false, requested: ["Proxima-Nova"]}
+=== fonts/Proxima-Nova/serif
+%{choose: {:ok, [%{family: "Montserrat", origin: :substitute, requested: "Proxima-Nova", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Proxima-Nova", origin: :reference, requested: "Proxima-Nova", requested_obtainable: false, stack: ["Proxima-Nova", "Source Serif 4", "serif"]}]}, hosting_candidates: ["Proxima-Nova"], open?: false, requested: ["Proxima-Nova"]}
+=== fonts/Roboto/
+%{choose: {:ok, [%{family: "Roboto", origin: :reference, requested: "Roboto", requested_obtainable: true}]}, choose_empty_catalog: {:ok, [%{family: "Roboto", origin: :reference, requested: "Roboto", requested_obtainable: false, stack: ["Roboto", "Inter", "sans-serif"]}]}, hosting_candidates: ["Roboto"], open?: true, requested: ["Roboto"]}
+=== fonts/Roboto/cursive
+%{choose: {:ok, [%{family: "Roboto", origin: :reference, requested: "Roboto", requested_obtainable: true}]}, choose_empty_catalog: {:ok, [%{family: "Roboto", origin: :reference, requested: "Roboto", requested_obtainable: false, stack: ["Roboto", "Playfair Display", "cursive"]}]}, hosting_candidates: ["Roboto"], open?: true, requested: ["Roboto"]}
+=== fonts/Roboto/monospace
+%{choose: {:ok, [%{family: "Roboto", origin: :reference, requested: "Roboto", requested_obtainable: true}]}, choose_empty_catalog: {:ok, [%{family: "Roboto", origin: :reference, requested: "Roboto", requested_obtainable: false, stack: ["Roboto", "JetBrains Mono", "monospace"]}]}, hosting_candidates: ["Roboto"], open?: true, requested: ["Roboto"]}
+=== fonts/Roboto/serif
+%{choose: {:ok, [%{family: "Roboto", origin: :reference, requested: "Roboto", requested_obtainable: true}]}, choose_empty_catalog: {:ok, [%{family: "Roboto", origin: :reference, requested: "Roboto", requested_obtainable: false, stack: ["Roboto", "Source Serif 4", "serif"]}]}, hosting_candidates: ["Roboto"], open?: true, requested: ["Roboto"]}
+=== fonts/SF-Pro-Display/
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "SF-Pro-Display", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "SF-Pro-Display", origin: :reference, requested: "SF-Pro-Display", requested_obtainable: false, stack: ["SF-Pro-Display", "Inter", "sans-serif"]}]}, hosting_candidates: ["SF-Pro-Display"], open?: false, requested: ["SF-Pro-Display"]}
+=== fonts/SF-Pro-Display/cursive
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "SF-Pro-Display", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "SF-Pro-Display", origin: :reference, requested: "SF-Pro-Display", requested_obtainable: false, stack: ["SF-Pro-Display", "Playfair Display", "cursive"]}]}, hosting_candidates: ["SF-Pro-Display"], open?: false, requested: ["SF-Pro-Display"]}
+=== fonts/SF-Pro-Display/monospace
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "SF-Pro-Display", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "SF-Pro-Display", origin: :reference, requested: "SF-Pro-Display", requested_obtainable: false, stack: ["SF-Pro-Display", "JetBrains Mono", "monospace"]}]}, hosting_candidates: ["SF-Pro-Display"], open?: false, requested: ["SF-Pro-Display"]}
+=== fonts/SF-Pro-Display/serif
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "SF-Pro-Display", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "SF-Pro-Display", origin: :reference, requested: "SF-Pro-Display", requested_obtainable: false, stack: ["SF-Pro-Display", "Source Serif 4", "serif"]}]}, hosting_candidates: ["SF-Pro-Display"], open?: false, requested: ["SF-Pro-Display"]}
+=== fonts/SF-Pro-Text/
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "SF-Pro-Text", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "SF-Pro-Text", origin: :reference, requested: "SF-Pro-Text", requested_obtainable: false, stack: ["SF-Pro-Text", "Inter", "sans-serif"]}]}, hosting_candidates: ["SF-Pro-Text"], open?: false, requested: ["SF-Pro-Text"]}
+=== fonts/SF-Pro-Text/cursive
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "SF-Pro-Text", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "SF-Pro-Text", origin: :reference, requested: "SF-Pro-Text", requested_obtainable: false, stack: ["SF-Pro-Text", "Playfair Display", "cursive"]}]}, hosting_candidates: ["SF-Pro-Text"], open?: false, requested: ["SF-Pro-Text"]}
+=== fonts/SF-Pro-Text/monospace
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "SF-Pro-Text", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "SF-Pro-Text", origin: :reference, requested: "SF-Pro-Text", requested_obtainable: false, stack: ["SF-Pro-Text", "JetBrains Mono", "monospace"]}]}, hosting_candidates: ["SF-Pro-Text"], open?: false, requested: ["SF-Pro-Text"]}
+=== fonts/SF-Pro-Text/serif
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "SF-Pro-Text", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "SF-Pro-Text", origin: :reference, requested: "SF-Pro-Text", requested_obtainable: false, stack: ["SF-Pro-Text", "Source Serif 4", "serif"]}]}, hosting_candidates: ["SF-Pro-Text"], open?: false, requested: ["SF-Pro-Text"]}
+=== fonts/SF-Pro/
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "SF-Pro", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "SF-Pro", origin: :reference, requested: "SF-Pro", requested_obtainable: false, stack: ["SF-Pro", "Inter", "sans-serif"]}]}, hosting_candidates: ["SF-Pro"], open?: false, requested: ["SF-Pro"]}
+=== fonts/SF-Pro/cursive
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "SF-Pro", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "SF-Pro", origin: :reference, requested: "SF-Pro", requested_obtainable: false, stack: ["SF-Pro", "Playfair Display", "cursive"]}]}, hosting_candidates: ["SF-Pro"], open?: false, requested: ["SF-Pro"]}
+=== fonts/SF-Pro/monospace
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "SF-Pro", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "SF-Pro", origin: :reference, requested: "SF-Pro", requested_obtainable: false, stack: ["SF-Pro", "JetBrains Mono", "monospace"]}]}, hosting_candidates: ["SF-Pro"], open?: false, requested: ["SF-Pro"]}
+=== fonts/SF-Pro/serif
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "SF-Pro", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "SF-Pro", origin: :reference, requested: "SF-Pro", requested_obtainable: false, stack: ["SF-Pro", "Source Serif 4", "serif"]}]}, hosting_candidates: ["SF-Pro"], open?: false, requested: ["SF-Pro"]}
+=== fonts/Segoe-UI/
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "Segoe-UI", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Segoe-UI", origin: :reference, requested: "Segoe-UI", requested_obtainable: false, stack: ["Segoe-UI", "Inter", "sans-serif"]}]}, hosting_candidates: ["Segoe-UI"], open?: false, requested: ["Segoe-UI"]}
+=== fonts/Segoe-UI/cursive
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "Segoe-UI", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Segoe-UI", origin: :reference, requested: "Segoe-UI", requested_obtainable: false, stack: ["Segoe-UI", "Playfair Display", "cursive"]}]}, hosting_candidates: ["Segoe-UI"], open?: false, requested: ["Segoe-UI"]}
+=== fonts/Segoe-UI/monospace
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "Segoe-UI", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Segoe-UI", origin: :reference, requested: "Segoe-UI", requested_obtainable: false, stack: ["Segoe-UI", "JetBrains Mono", "monospace"]}]}, hosting_candidates: ["Segoe-UI"], open?: false, requested: ["Segoe-UI"]}
+=== fonts/Segoe-UI/serif
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "Segoe-UI", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Segoe-UI", origin: :reference, requested: "Segoe-UI", requested_obtainable: false, stack: ["Segoe-UI", "Source Serif 4", "serif"]}]}, hosting_candidates: ["Segoe-UI"], open?: false, requested: ["Segoe-UI"]}
+=== fonts/Sohne/
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "Sohne", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Sohne", origin: :reference, requested: "Sohne", requested_obtainable: false, stack: ["Sohne", "Inter", "sans-serif"]}]}, hosting_candidates: ["Sohne"], open?: false, requested: ["Sohne"]}
+=== fonts/Sohne/cursive
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "Sohne", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Sohne", origin: :reference, requested: "Sohne", requested_obtainable: false, stack: ["Sohne", "Playfair Display", "cursive"]}]}, hosting_candidates: ["Sohne"], open?: false, requested: ["Sohne"]}
+=== fonts/Sohne/monospace
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "Sohne", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Sohne", origin: :reference, requested: "Sohne", requested_obtainable: false, stack: ["Sohne", "JetBrains Mono", "monospace"]}]}, hosting_candidates: ["Sohne"], open?: false, requested: ["Sohne"]}
+=== fonts/Sohne/serif
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "Sohne", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Sohne", origin: :reference, requested: "Sohne", requested_obtainable: false, stack: ["Sohne", "Source Serif 4", "serif"]}]}, hosting_candidates: ["Sohne"], open?: false, requested: ["Sohne"]}
+=== fonts/Times-New-Roman/
+%{choose: {:ok, [%{family: "Source Serif 4", origin: :substitute, requested: "Times-New-Roman", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Times-New-Roman", origin: :reference, requested: "Times-New-Roman", requested_obtainable: false, stack: ["Times-New-Roman", "Inter", "sans-serif"]}]}, hosting_candidates: ["Times-New-Roman"], open?: false, requested: ["Times-New-Roman"]}
+=== fonts/Times-New-Roman/cursive
+%{choose: {:ok, [%{family: "Source Serif 4", origin: :substitute, requested: "Times-New-Roman", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Times-New-Roman", origin: :reference, requested: "Times-New-Roman", requested_obtainable: false, stack: ["Times-New-Roman", "Playfair Display", "cursive"]}]}, hosting_candidates: ["Times-New-Roman"], open?: false, requested: ["Times-New-Roman"]}
+=== fonts/Times-New-Roman/monospace
+%{choose: {:ok, [%{family: "Source Serif 4", origin: :substitute, requested: "Times-New-Roman", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Times-New-Roman", origin: :reference, requested: "Times-New-Roman", requested_obtainable: false, stack: ["Times-New-Roman", "JetBrains Mono", "monospace"]}]}, hosting_candidates: ["Times-New-Roman"], open?: false, requested: ["Times-New-Roman"]}
+=== fonts/Times-New-Roman/serif
+%{choose: {:ok, [%{family: "Source Serif 4", origin: :substitute, requested: "Times-New-Roman", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Times-New-Roman", origin: :reference, requested: "Times-New-Roman", requested_obtainable: false, stack: ["Times-New-Roman", "Source Serif 4", "serif"]}]}, hosting_candidates: ["Times-New-Roman"], open?: false, requested: ["Times-New-Roman"]}
+=== fonts/Times/
+%{choose: {:ok, [%{family: "Source Serif 4", origin: :substitute, requested: "Times", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Times", origin: :reference, requested: "Times", requested_obtainable: false, stack: ["Times", "Inter", "sans-serif"]}]}, hosting_candidates: ["Times"], open?: false, requested: ["Times"]}
+=== fonts/Times/cursive
+%{choose: {:ok, [%{family: "Source Serif 4", origin: :substitute, requested: "Times", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Times", origin: :reference, requested: "Times", requested_obtainable: false, stack: ["Times", "Playfair Display", "cursive"]}]}, hosting_candidates: ["Times"], open?: false, requested: ["Times"]}
+=== fonts/Times/monospace
+%{choose: {:ok, [%{family: "Source Serif 4", origin: :substitute, requested: "Times", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Times", origin: :reference, requested: "Times", requested_obtainable: false, stack: ["Times", "JetBrains Mono", "monospace"]}]}, hosting_candidates: ["Times"], open?: false, requested: ["Times"]}
+=== fonts/Times/serif
+%{choose: {:ok, [%{family: "Source Serif 4", origin: :substitute, requested: "Times", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Times", origin: :reference, requested: "Times", requested_obtainable: false, stack: ["Times", "Source Serif 4", "serif"]}]}, hosting_candidates: ["Times"], open?: false, requested: ["Times"]}
+=== fonts/Unheard-Of/
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "Unheard-Of", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Unheard-Of", origin: :reference, requested: "Unheard-Of", requested_obtainable: false, stack: ["Unheard-Of", "Inter", "sans-serif"]}]}, hosting_candidates: ["Unheard-Of"], open?: false, requested: ["Unheard-Of"]}
+=== fonts/Unheard-Of/cursive
+%{choose: {:ok, [%{family: "Playfair Display", origin: :substitute, requested: "Unheard-Of", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Unheard-Of", origin: :reference, requested: "Unheard-Of", requested_obtainable: false, stack: ["Unheard-Of", "Playfair Display", "cursive"]}]}, hosting_candidates: ["Unheard-Of"], open?: false, requested: ["Unheard-Of"]}
+=== fonts/Unheard-Of/monospace
+%{choose: {:ok, [%{family: "JetBrains Mono", origin: :substitute, requested: "Unheard-Of", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Unheard-Of", origin: :reference, requested: "Unheard-Of", requested_obtainable: false, stack: ["Unheard-Of", "JetBrains Mono", "monospace"]}]}, hosting_candidates: ["Unheard-Of"], open?: false, requested: ["Unheard-Of"]}
+=== fonts/Unheard-Of/serif
+%{choose: {:ok, [%{family: "Source Serif 4", origin: :substitute, requested: "Unheard-Of", requested_obtainable: false}]}, choose_empty_catalog: {:ok, [%{family: "Unheard-Of", origin: :reference, requested: "Unheard-Of", requested_obtainable: false, stack: ["Unheard-Of", "Source Serif 4", "serif"]}]}, hosting_candidates: ["Unheard-Of"], open?: false, requested: ["Unheard-Of"]}
+=== fonts/fallback_family
+Inter
+=== fonts/none
+{:ok, [%{family: "Inter", origin: :substitute, requested: "Inter", requested_obtainable: true}]}
+=== fonts/system-ui/
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "Inter", requested_obtainable: true}]}, choose_empty_catalog: {:ok, [%{family: "Inter", origin: :substitute, requested: "Inter", requested_obtainable: true}]}, hosting_candidates: [], open?: false, requested: []}
+=== fonts/system-ui/cursive
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "Inter", requested_obtainable: true}]}, choose_empty_catalog: {:ok, [%{family: "Inter", origin: :substitute, requested: "Inter", requested_obtainable: true}]}, hosting_candidates: [], open?: false, requested: []}
+=== fonts/system-ui/monospace
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "Inter", requested_obtainable: true}]}, choose_empty_catalog: {:ok, [%{family: "Inter", origin: :substitute, requested: "Inter", requested_obtainable: true}]}, hosting_candidates: [], open?: false, requested: []}
+=== fonts/system-ui/serif
+%{choose: {:ok, [%{family: "Inter", origin: :substitute, requested: "Inter", requested_obtainable: true}]}, choose_empty_catalog: {:ok, [%{family: "Inter", origin: :substitute, requested: "Inter", requested_obtainable: true}]}, hosting_candidates: [], open?: false, requested: []}
+=== licence/RockSalt-Regular.ttf/half
+{:error, :malformed}
+=== licence/RockSalt-Regular.ttf/whole
+{:ok, %{copyright: "Copyright (c) 2010 by Font Diner, Inc DBA Sideshow. All rights reserved.", format: :sfnt, licence: "Apache-2.0", licence_text: "Licensed under the Apache License, Version 2.0", licence_url: "http://www.apache.org/licenses/LICENSE-2.0", restricted?: false}}
+=== licence/lobster-latin-400-normal.woff/half
+{:error, :malformed}
+=== licence/lobster-latin-400-normal.woff/whole
+{:ok, %{copyright: "Copyright 2010 The Lobster Project Authors (https://github.com/impallari/The-Lobster-Font), with Reserved Font Name \"Lobster\".", format: :woff, licence: "OFL-1.1", licence_text: nil, licence_url: "http://scripts.sil.org/OFL", restricted?: false}}
+=== licence/lobster-latin-400-normal.woff2/half
+{:error, :malformed}
+=== licence/lobster-latin-400-normal.woff2/whole
+{:ok, %{copyright: "Copyright 2010 The Lobster Project Authors (https://github.com/impallari/The-Lobster-Font), with Reserved Font Name \"Lobster\".", format: :woff2, licence: "OFL-1.1", licence_text: nil, licence_url: "http://scripts.sil.org/OFL", restricted?: false}}
