@@ -137,6 +137,7 @@ fun Lagrange.Accounts.BoundSessions.topic/1
 fun Lagrange.Accounts.ConfirmationLinkHandoff.hold/2
 fun Lagrange.Accounts.ConfirmationLinkHandoff.take/1
 fun Lagrange.Accounts.IdentityUrl.absolute/1
+fun Lagrange.Accounts.InboxEntry.prune_cutoff/0
 fun Lagrange.Accounts.InboxEntry.subscribe/2
 fun Lagrange.Accounts.InboxEntry.topic/2
 fun Lagrange.Accounts.Invitation.default_expiry/0

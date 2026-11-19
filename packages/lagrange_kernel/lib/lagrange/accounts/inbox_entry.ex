@@ -11,7 +11,9 @@ defmodule Lagrange.Accounts.InboxEntry do
   marks only their own entries in the bound organization (`accounts/FR-088`).
   After each committed write the new unread count, with a kept entry, goes
   out on `topic/2` (`accounts/FR-089`); a live view follows it with
-  `subscribe/2`.
+  `subscribe/2`. Read entries are pruned after `config :lagrange_kernel,
+  Lagrange.Accounts, notification_inbox_retention_days:`, 180 days by default
+  (`platform/FR-026`); unread ones stay.
   """
   @moduledoc tier: :public
   use Ash.Resource,
@@ -20,7 +22,9 @@ defmodule Lagrange.Accounts.InboxEntry do
     data_layer: AshPostgres.DataLayer,
     fragments: [Lagrange.Resource.PlatformRepo],
     authorizers: [Ash.Policy.Authorizer],
-    extensions: [Lagrange.Resource.OperatorAccess, Lagrange.Resource]
+    extensions: [Lagrange.Resource.OperatorAccess, Lagrange.Resource, AshOban]
+
+  @retention_days 180
 
   @type t :: %__MODULE__{}
 
@@ -39,10 +43,16 @@ defmodule Lagrange.Accounts.InboxEntry do
         where: "read_at IS NULL",
         concurrently: true
       )
+
+      index([:read_at], all_tenants?: true, where: "read_at IS NOT NULL", concurrently: true)
     end
   end
 
   policies do
+    bypass AshOban.Checks.AshObanInteraction do
+      authorize_if(action(:prune_expired))
+    end
+
     policy action(:keep) do
       forbid_if(always())
     end
@@ -65,6 +75,18 @@ defmodule Lagrange.Accounts.InboxEntry do
 
   tenant_content do
     key(:tenant_id)
+  end
+
+  oban do
+    scheduled_actions do
+      schedule :prune, "37 4 * * *" do
+        action(:prune_expired)
+        queue(:maintenance)
+        max_attempts(3)
+        actor_persister(:none)
+        worker_module_name(Lagrange.Accounts.InboxEntry.AshOban.ActionWorker.Prune)
+      end
+    end
   end
 
   attributes do
@@ -168,11 +190,40 @@ defmodule Lagrange.Accounts.InboxEntry do
       description("The actor's unread entries in the bound organization.")
       run(Lagrange.Accounts.InboxEntry.UnreadCount)
     end
+
+    destroy :prune do
+      description("Removes the entries read before `cutoff`; unread entries stay.")
+
+      argument :cutoff, :utc_datetime_usec do
+        allow_nil?(false)
+        default(&__MODULE__.prune_cutoff/0)
+      end
+
+      change(filter(expr(not is_nil(read_at) and read_at < ^arg(:cutoff))))
+    end
+
+    action :prune_expired do
+      description("Runs `:prune` at the retention age; the `:prune` schedule calls it.")
+      run(Lagrange.Resource.Actions.Prune)
+    end
   end
 
   multitenancy do
     strategy(:attribute)
     attribute(:tenant_id)
+    # The prune runs over every organization.
+    global?(true)
+  end
+
+  @doc "The time before which read entries are pruned."
+  @spec prune_cutoff() :: DateTime.t()
+  def prune_cutoff do
+    days =
+      Lagrange.Config.get_env(:lagrange_kernel, Lagrange.Accounts, [])[
+        :notification_inbox_retention_days
+      ] || @retention_days
+
+    DateTime.add(DateTime.utc_now(), -days * 24 * 60 * 60, :second)
   end
 
   @doc "The topic a person's inbox writes in one organization go out on (`accounts/FR-089`)."

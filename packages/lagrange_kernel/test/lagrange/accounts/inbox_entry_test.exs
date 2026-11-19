@@ -101,4 +101,47 @@ defmodule Lagrange.Accounts.InboxEntryTest do
     assert_email_sent(subject: "Report failed")
     assert entries(ctx) == []
   end
+
+  @day 24 * 60 * 60
+
+  defp ago(days), do: DateTime.add(DateTime.utc_now(), -days * @day, :second)
+
+  defp aged(ctx, read_at, inserted_at) do
+    ctx
+    |> keep(%{title: "Report failed"})
+    |> Ash.Seed.update!(%{read_at: read_at, inserted_at: inserted_at, updated_at: inserted_at})
+  end
+
+  defp prune do
+    scheduled = AshOban.Info.oban_scheduled_action(InboxEntry, :prune)
+    assert scheduled, "InboxEntry declares no AshOban scheduled action named :prune"
+    assert :ok = Oban.Testing.perform_job(scheduled.worker, %{}, repo: Lagrange.Platform.TestRepo)
+  end
+
+  defp ids(ctx), do: ctx |> entries() |> MapSet.new(& &1.id)
+
+  @tag subject: "Lagrange.Accounts.InboxEntry/prune-read-past-retention-keeps-unread"
+  test "the prune removes entries read before the retention age and keeps the rest", ctx do
+    _old_read = aged(ctx, ago(181), ago(200))
+    young_read = aged(ctx, ago(179), ago(200))
+    old_unread = aged(ctx, nil, ago(400))
+
+    prune()
+
+    assert ids(ctx) == MapSet.new([young_read.id, old_unread.id])
+  end
+
+  @tag subject: "Lagrange.Accounts.InboxEntry/prune-retention-age-from-config"
+  test "the retention age is read from config", ctx do
+    LagrangeTestKit.Config.with_config(:lagrange_kernel, [
+      {Lagrange.Accounts, notification_inbox_retention_days: 5}
+    ])
+
+    _old_read = aged(ctx, ago(6), ago(6))
+    young_read = aged(ctx, ago(4), ago(6))
+
+    prune()
+
+    assert ids(ctx) == MapSet.new([young_read.id])
+  end
 end

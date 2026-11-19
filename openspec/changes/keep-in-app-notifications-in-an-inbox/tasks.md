@@ -45,7 +45,10 @@
 
 ## 4. Retention and docs
 
-- [ ] 4.1 Add the `:prune` destroy for read entries older than `notification_inbox_retention_days` (default 180) and its AshOban trigger, following `platform/FR-026`; test it in `inbox_entry_test.exs`. Verify the prune test. Oracle: a prune that ignores `read_at` deletes unread entries and fails the test's unread row. {tokens: 20000}
+- [x] 4.1 Add the `:prune` destroy for read entries older than `notification_inbox_retention_days` (default 180) and its AshOban trigger, following `platform/FR-026`; test it in `inbox_entry_test.exs`. Verify the prune test. Oracle: a prune that ignores `read_at` deletes unread entries and fails the test's unread row. {tokens: 20000}
+  Verify: `cd packages/lagrange_kernel && mix test test/lagrange/accounts/inbox_entry_test.exs test/promoted/derive_admin_pages_from_resources/retention_test.exs` (the prune keeps unread and young read entries, the age is read from `config :lagrange_kernel, Lagrange.Accounts, notification_inbox_retention_days:`). The schedule runs daily on the `:maintenance` queue through `Lagrange.Resource.Actions.Prune`, so the resource's tenancy is `global?` as the other pruned resources are; a migration adds a partial index on `read_at`.
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/accounts/inbox_entry.ex -- the prune filters on the entry's age, ignoring `read_at`
+  Caught-by: packages/lagrange_kernel/test/lagrange/accounts/inbox_entry_test.exs:131 -- "the prune removes entries read before the retention age and keeps the rest"
 - [ ] 4.2 Write the usage guide `packages/lagrange_kernel/usage-rules/accounts.md` section "In-app inbox": declaring `channel :in_app`, a `Sender` with `render/2` and `readers/3`, the `effects` line with `Notify`, subscribing to the topic from a live view, what the product writes versus gets, and the extension points; add the `CHANGELOG.md` entry. Verify `mix precommit`'s `package_surface` step passes. {no-behavior: documentation} {tokens: 12000}
 
 ## 5. Gates
