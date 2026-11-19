@@ -2,7 +2,7 @@
 
 Recommended: accept the replacement below; behaviour NO.
 
-Status: proposed
+Status: accepted
 Covers: openspec/changes/start-loop-worktrees-from-a-warm-build/design.md
 
 ## Trigger
@@ -66,7 +66,7 @@ Capabilities affected: coding-loop
 - [ ] contract.yaml
 - [ ] specs/coding-loop/spec.md
 - [ ] tasks.md
-- [x] design.md (D2's sentence above)
+- [x] design.md (D2's sentence above, applied)
 
 ## Alternatives considered
 
@@ -78,6 +78,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By: pending
-Date: pending
-Rationale: pending
+By: person (orchestrator, standing permissions 1 and 13)
+Date: 2026-11-19
+Rationale: accepted as proposed; text only, D2 now names the rule that sizes the pool, FR-447 unchanged.
