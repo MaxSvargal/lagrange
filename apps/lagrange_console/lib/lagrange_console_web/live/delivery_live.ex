@@ -6,7 +6,7 @@ defmodule LagrangeConsoleWeb.DeliveryLive do
   """
   use LagrangeConsoleWeb, :live_view
 
-  alias LagrangeConsole.{Delivery, Figures, Reads, Work}
+  alias LagrangeConsole.{Delivery, Figures, Reads, Waits, Work}
   alias LagrangeConsoleWeb.{LivePage, Parts}
 
   @colors %{
@@ -54,6 +54,14 @@ defmodule LagrangeConsoleWeb.DeliveryLive do
   defp color(i), do: Enum.at(@palette, rem(i, length(@palette)))
 
   defp secs(s), do: "#{round(s)} s"
+
+  defp lead_p90(%{p90: m}), do: "p90 #{Waits.age(m * 60)}"
+  defp lead_p90(_lead), do: "from task_landed events"
+
+  defp returns(changes) when is_list(changes) and changes != [],
+    do: :erlang.float_to_binary(Enum.sum_by(changes, & &1.returned) / length(changes), decimals: 1)
+
+  defp returns(_changes), do: :not_collected
 
   defp per_task(models) do
     case for({_m, %{per_task: n}} <- models, is_number(n), do: n) do
@@ -123,8 +131,8 @@ defmodule LagrangeConsoleWeb.DeliveryLive do
         <Parts.ranges path="/delivery" range={elem(@range, 0)} ranges={LivePage.ranges()} />
       </div>
       <div class="kpis wide">
-        <.kpi id="lead-time" label="Lead time, approval to landed" value={:not_collected} sub="needs the base's history" />
-        <.kpi id="landed-per-day" label="Tasks landed per day" value={:not_collected} sub="needs the base's history" />
+        <.kpi id="lead-time" label="Lead time, approval to landed" value={with %{p50: m} <- @delivery.lead, do: Waits.age(m * 60)} sub={lead_p90(@delivery.lead)} />
+        <.kpi id="landed-per-day" label="Tasks landed per day" value={is_number(@delivery.per_day) && :erlang.float_to_binary(@delivery.per_day / 1, decimals: 1)} sub="from task_landed events" />
         <.kpi
           id="first-pass"
           label="First pass"
@@ -133,7 +141,7 @@ defmodule LagrangeConsoleWeb.DeliveryLive do
         />
         <.kpi id="real-reds" label="Reds that were real" value={Delivery.share(@delivery.reds, "defect") && Figures.percent(Delivery.share(@delivery.reds, "defect"))} sub={"#{@delivery.reds.total} reds"} />
         <.kpi id="false-reds" label="False reds" value={Delivery.share(@delivery.reds, "false") && Figures.percent(Delivery.share(@delivery.reds, "false"))} sub="flaky or overload" />
-        <.kpi id="returns" label="Train returns per change" value={:not_collected} />
+        <.kpi id="returns" label="Train returns per change" value={returns(@delivery.changes)} />
         <.kpi id="tokens-per-task" label="Tokens per landed task" value={with n when is_number(n) <- per_task(@delivery.models), do: Parts.tokens(n)} />
         <.kpi id="questions" label="Questions per change" value={:not_collected} />
         <.kpi id="scrs" label="SCRs per change" value={:not_collected} sub="and tasks rewritten after start" />
@@ -188,7 +196,21 @@ defmodule LagrangeConsoleWeb.DeliveryLive do
 
       <div class="panel" id="per-change">
         <div class="ph"><h2>Per change</h2><span class="sub">changes with a landed task</span></div>
-        <p class="muted"><Parts.miss /> landed tasks, lead time, returns, questions and SCRs per change need the base's history</p>
+        <p :if={@delivery.changes in [:not_collected, []]} class="muted"><Parts.miss /> no task landed in this range</p>
+        <div :if={is_list(@delivery.changes) and @delivery.changes != []} class="tbl">
+          <table class="t">
+            <thead><tr><th>Change</th><th class="num">Landed</th><th class="num">Lead time</th><th class="num">First pass</th><th class="num">Returns</th></tr></thead>
+            <tbody>
+              <tr :for={c <- @delivery.changes} data-change={c.change}>
+                <td>{c.change}</td>
+                <td class="num landed">{c.landed}</td>
+                <td class="num lead"><%= if c.lead_min do %>{Waits.age(c.lead_min * 60)}<% else %><Parts.miss /><% end %></td>
+                <td class="num first"><%= if c.first_pass.total > 0 do %>{c.first_pass.first}/{c.first_pass.total}<% else %><Parts.miss /><% end %></td>
+                <td class="num returns">{c.returned}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </Layouts.app>
     """

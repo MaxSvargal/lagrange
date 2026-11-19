@@ -38,7 +38,15 @@
   Caught-by: apps/lagrange_console/test/lagrange_console_web/delivery_test.exs:72 -- "a figure with no events is not zero"
   Fault-injection: apps/lagrange_console/lib/lagrange_console/delivery.ex -- false reds counted from flaky alone, overload left out
   Caught-by: apps/lagrange_console/test/lagrange_console_web/delivery_test.exs:53 -- "false reds are shown apart" (read 30 %)
-- [ ] 3.2 After 3.1 (SCR-001), write `verification/FR-1354/S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/metrics_test.exs`; red with landed tasks from git only. Then append `task_landed` in `mix lagrange.land` and the loop runner's land step, take landed tasks from those events in `Gatehouse.OpenSpec.Metrics`, and show the landed figures on the Delivery page. Verify S2 and `monitoring-console/FR-011/S1`. Oracle: counting `loop_outcome` `converged` as landed reads 724 on the loop host's log. {tokens: 40000}
+- [x] 3.2 After 3.1 (SCR-001), write `verification/FR-1354/S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/metrics_test.exs`; red with landed tasks from git only. Then append `task_landed` in `mix lagrange.land` and the loop runner's land step, take landed tasks from those events in `Gatehouse.OpenSpec.Metrics`, and show the landed figures on the Delivery page. Verify S2 and `monitoring-console/FR-011/S1`. Oracle: counting `loop_outcome` `converged` as landed reads 724 on the loop host's log. {tokens: 40000}
+  Verify: `cd packages/gatehouse_openspec && mix test test/gatehouse/open_spec/metrics_test.exs` (20 tests, 0 failures); `cd apps/lagrange_console && mix test test/lagrange_console_web/delivery_test.exs` (3 tests, 0 failures, FR-011/S1 among them); `cd ops && mix test test/land_batch_test.exs` (8 tests, 0 failures); `cd packages/lagrange_loop && mix test test/lagrange/loop/finish_test.exs` (11 tests, 0 failures).
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/metrics.ex -- landings read from the git history only, `task_landed` events ignored
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/metrics_test.exs:435 -- "landed tasks come from task_landed events without git history" (landed 0)
+  Caught-by: apps/lagrange_console/test/lagrange_console_web/delivery_test.exs:103 -- "landed figures come from task_landed events" (lead time not collected)
+  Fault-injection: ops/lib/land_batch.ex -- the pushed batch appends no `task_landed`
+  Caught-by: ops/test/land_batch_test.exs:276 -- "a pushed batch records one task_landed per task it lands"
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- the land step appends no `task_landed`
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/finish_test.exs:68 -- "coding-loop/FR-020/S1 a passed change is archived and lands as one merge commit, unpushed"
 
 ## 4. Prove
 

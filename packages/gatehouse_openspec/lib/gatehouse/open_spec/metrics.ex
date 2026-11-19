@@ -8,7 +8,7 @@ defmodule Gatehouse.OpenSpec.Metrics do
   """
   @moduledoc tier: :public
 
-  alias Gatehouse.OpenSpec.Metrics.{Cost, Defects, Delivery, Operations, Outcomes}
+  alias Gatehouse.OpenSpec.Metrics.{Cost, Defects, Delivery, Landed, Operations, Outcomes}
 
   @type window :: %{from: DateTime.t(), to: DateTime.t()}
   @type commit :: %{
@@ -41,9 +41,13 @@ defmodule Gatehouse.OpenSpec.Metrics do
   """
   @spec week(inputs(), window()) :: map()
   def week(inputs, window) do
+    events = usable(Map.get(inputs, :events, []))
+    history = Map.get(inputs, :history, [])
+
     ctx = %{
-      events: usable(Map.get(inputs, :events, [])),
-      history: Map.get(inputs, :history, []),
+      events: events,
+      history: history,
+      landed: Landed.landings(events, history),
       changes: Map.get(inputs, :changes, %{}),
       window: window,
       now: Map.get(inputs, :now, window.to)
@@ -73,10 +77,14 @@ defmodule Gatehouse.OpenSpec.Metrics do
   end
 
   @doc false
-  # The landings on the base in the window: merges, and direct commits that
-  # tick a task; reverts are not landings.
+  # The landings on the base in the window: those the `task_landed` events
+  # name when there are any, else merges and direct commits that tick a
+  # task; reverts are not landings.
   @spec landings(map()) :: [commit()]
-  def landings(ctx), do: Enum.filter(ctx.history, &(landing?(&1) and within?(&1.at, ctx.window)))
+  def landings(ctx) do
+    commits = Map.get(ctx, :landed) || ctx.history
+    Enum.filter(commits, &(landing?(&1) and within?(&1.at, ctx.window)))
+  end
 
   @doc false
   @spec landing?(commit()) :: boolean()

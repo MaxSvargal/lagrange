@@ -1,15 +1,16 @@
 defmodule LagrangeConsole.Delivery do
   @moduledoc """
   The Delivery page's figures (`monitoring-console/FR-011`): the reds by
-  cause, first pass, lane setup and tokens by model of
-  `Gatehouse.OpenSpec.Metrics` over the range's gate and agent events, in
-  all and per day, and the compile step's time from its `gate_step`
-  events. A figure with no events is `:not_collected`.
+  cause, first pass, lane setup, tokens by model and the landed tasks
+  (`verification/FR-1354`) of `Gatehouse.OpenSpec.Metrics` over the
+  range's gate, agent and `task_landed` events, in all and per day, and
+  the compile step's time from its `gate_step` events. A figure with no
+  events is `:not_collected`.
   """
   alias Gatehouse.OpenSpec.Metrics
   alias LagrangeConsole.Waits
 
-  @kinds ~w(gate_run gate_step step_flake lane_setup lane_started agent_usage land loop_repair)
+  @kinds ~w(gate_run gate_step step_flake lane_setup lane_started agent_usage land loop_repair task_landed)
   @causes ~w(defect flaky overload environment drift lost)
   @ran ~w(ok warned failed)
 
@@ -30,15 +31,48 @@ defmodule LagrangeConsole.Delivery do
       for day <- Date.range(DateTime.to_date(from), DateTime.to_date(to)) do
         start = DateTime.new!(day, ~T[00:00:00])
         window = %{from: max_at(start, from), to: min_at(DateTime.add(start, 86_400), to)}
-        rows |> figures(window) |> Map.put(:day, day)
+        rows |> figures(Metrics.week(%{events: rows}, window), window) |> Map.put(:day, day)
       end
 
-    rows |> figures(%{from: from, to: to}) |> Map.put(:days, days)
+    week = Metrics.week(%{events: rows}, %{from: from, to: to})
+    landed? = Enum.any?(rows, &(&1["kind"] == "task_landed"))
+
+    rows
+    |> figures(week, %{from: from, to: to})
+    |> Map.merge(landed(landed?, week, DateTime.diff(to, from) / 86_400))
+    |> Map.put(:days, days)
   end
 
-  defp figures(rows, window) do
-    week = Metrics.week(%{events: rows}, window)
+  defp landed(false, _week, _days),
+    do: %{lead: :not_collected, per_day: :not_collected, changes: :not_collected}
 
+  defp landed(true, week, days) do
+    tasks = week.cost.tasks |> Map.keys() |> Enum.frequencies_by(&hd(String.split(&1, "/")))
+
+    changes =
+      for {change, figures} <- week.changes, n = Map.get(tasks, change, 0), n > 0 do
+        %{
+          change: change,
+          landed: n,
+          lead_min: figures.lead_min,
+          first_pass: figures.first_pass,
+          returned: figures.rework.returned
+        }
+      end
+
+    leads = for %{lead_min: m} <- changes, is_number(m), do: m
+
+    %{
+      lead: lead(leads),
+      per_day: week.cost.landed / max(days, 1),
+      changes: Enum.sort_by(changes, &{-&1.landed, &1.change})
+    }
+  end
+
+  defp lead([]), do: :not_collected
+  defp lead(minutes), do: %{p50: Waits.quantile(minutes, 0.5), p90: Waits.quantile(minutes, 0.9)}
+
+  defp figures(rows, week, window) do
     %{
       reds: week.reds,
       first_pass: week.first_pass,

@@ -74,4 +74,35 @@ defmodule LagrangeConsoleWeb.DeliveryTest do
     assert count(html, ~s(#setup tr[data-day] .lane .miss)) > 0
     refute text(html, "#setup .lane") =~ " s"
   end
+
+  @tag scenario: "verification/FR-1354/S2"
+  test "landed figures come from task_landed events", %{conn: conn} do
+    dev1 = source("dev1") |> received()
+    approved = DateTime.to_iso8601(minutes_ago(250))
+
+    for {task, n} <- [{"1.1", 3}, {"1.2", 2}, {"1.3", 1}] do
+      event(
+        dev1,
+        minutes_ago(n * 10),
+        "task_landed",
+        %{"repo" => "lagrange", "commit" => "m#{task}", "approved_at" => approved},
+        Map.merge(@dims, %{"change" => "c", "task" => task})
+      )
+    end
+
+    event(
+      dev1,
+      minutes_ago(40),
+      "agent_usage",
+      %{"model" => "opus-5", "output" => 300_000},
+      Map.merge(@dims, %{"change" => "c", "task" => "1.1", "model" => "opus-5"})
+    )
+
+    html = page(conn)
+
+    assert text(html, ~s([data-figure="lead-time"] .v)) == "4 h"
+    assert text(html, ~s([data-figure="landed-per-day"] .v)) == "0.4"
+    assert text(html, ~s([data-figure="tokens-per-task"] .v)) == "100 000"
+    assert text(html, ~s(#per-change tr[data-change="c"] .landed)) == "3"
+  end
 end

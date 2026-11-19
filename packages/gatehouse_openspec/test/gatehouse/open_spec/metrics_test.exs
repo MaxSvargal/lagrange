@@ -407,4 +407,61 @@ defmodule Gatehouse.OpenSpec.MetricsTest do
     assert %{tokens: 400_000, per_task: 100_000.0} = models["opus-5"]
     assert %{tokens: 100_000, per_task: 25_000.0} = models["sonnet-5"]
   end
+
+  @tag subject: "verification/FR-1354/S2"
+  test "landed tasks come from task_landed events without git history" do
+    landed =
+      for {task, hour} <- [{"1.1", 10}, {"1.2", 11}, {"1.3", 12}] do
+        data = %{
+          "repo" => "r",
+          "change" => "c",
+          "task" => task,
+          "commit" => "m#{task}",
+          "approved_at" => "2026-11-02T08:00:00Z"
+        }
+
+        ev("task_landed", data, %{
+          "change" => "c",
+          "task" => task,
+          "at" => "2026-11-02T#{hour}:00:00Z"
+        })
+      end
+
+    usage =
+      usage(1, %{"model" => "opus-5", "task" => "1.1"}) |> put_in(["data", "output"], 300_000)
+
+    week = Metrics.week(%{events: [usage | landed]}, @day)
+
+    assert week.cost.landed == 3
+    assert week.landings == 3
+    assert %{lead_min: 240} = week.changes["c"]
+    assert %{tokens: 300_000, per_task: 100_000.0} = week.models["opus-5"]
+  end
+
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  @tag subject: "verification/FR-1354/S2"
+  test "a landing records one task_landed per task it lands", %{tmp_dir: root} do
+    repo!(root, "2026-11-02T08:00:00Z")
+    put(root, "openspec/changes/c/.openspec.yaml", "status: approved\n")
+    put(root, "openspec/changes/c/tasks.md", "## 1. Work\n\n- [ ] 1.1 One\n- [ ] 1.2 Two\n")
+    commit!(root, "Approve c", "2026-11-02T09:00:00Z")
+    {old, 0} = System.cmd("git", ["rev-parse", "HEAD"], cd: root)
+
+    merge =
+      land!(root, "lane/c", "2026-11-02T09:30:00Z", "2026-11-02T11:00:00Z", %{
+        "openspec/changes/c/tasks.md" => "## 1. Work\n\n- [x] 1.1 One\n- [x] 1.2 Two\n"
+      })
+
+    assert :ok = Metrics.Landed.record(root, String.trim(old), merge)
+
+    events =
+      for e <- Gatehouse.Events.read(root, with_test: true, kind: "task_landed"),
+          do: e |> Map.delete("test") |> Map.put("at", "2026-11-02T11:00:00Z")
+
+    assert Enum.sort(Enum.map(events, &{&1["change"], &1["task"], &1["data"]["commit"]})) ==
+             [{"c", "1.1", merge}, {"c", "1.2", merge}]
+
+    week = Metrics.week(%{events: events}, @day)
+    assert {week.cost.landed, week.changes["c"].lead_min} == {2, 120}
+  end
 end

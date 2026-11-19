@@ -1,5 +1,6 @@
 # protects: coding-loop/FR-019 a reviewer on another model judges the finished change and its findings go back to a coder
 # protects: coding-loop/FR-020 the runner archives a passed change and lands it, repairing a conflict or a failed finish command
+# protects: verification/FR-1354 the landing records one task_landed event per task it lands on main
 # protects: coding-loop/FR-032 a branch lands as one merge commit through a compare-and-swap of the base
 # protects: coding-loop/FR-005 a blocked finish repair waits on a person and the answer resumes it
 # protects: coding-loop/FR-026the runner removes the worktree and branch it made once the change lands
@@ -62,6 +63,13 @@ defmodule Lagrange.Loop.FinishTest do
     assert [%{data: %{"merge" => m, "tree" => tree, "pushed" => false}}] = events(loop, "landed")
     assert m == git!(root, ["rev-parse", "main"])
     assert tree == git!(root, ["rev-parse", "main^2^{tree}"])
+
+    assert for(
+             e <- Gatehouse.Events.read(root, with_test: true, kind: "task_landed"),
+             do: {e["change"], e["task"], e["data"]["commit"]}
+           )
+           |> Enum.sort() == for(i <- 1..4, do: {"c", "1.#{i}", m})
+
     assert git!(root, ["status", "--porcelain"]) == ""
     refute git!(root, ["worktree", "list"]) =~ loop.worktree
     assert git!(root, ["branch", "--list", "loop/*"]) == ""
