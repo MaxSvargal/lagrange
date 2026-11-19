@@ -1,6 +1,7 @@
 defmodule Lagrange.Loop.ConfigDirTest do
   # protects: coding-loop/FR-471/S1 and S2 - the default account's turns, its limit hold and
-  # the loop's skill lookup use `loop: [config_dir:]`, never the caller's `CLAUDE_CONFIG_DIR`.
+  # the loop's skill lookup use `loop: [config_dir:]`, never the caller's `CLAUDE_CONFIG_DIR`;
+  # with none named the turn unsets it (SCR-005).
   use Lagrange.Loop.Case, async: true
 
   import LagrangeTestKit.Env, only: [with_env: 1]
@@ -70,7 +71,13 @@ defmodule Lagrange.Loop.ConfigDirTest do
 
     {{:ok, :converged, _}, script} = run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}}])
 
-    assert Enum.map(ScriptedAgent.requests(script), &config_dir/1) |> Enum.uniq() == [home]
+    # SCR-005: with no `config_dir:` the turn unsets the variable, so the CLI reads its own
+    # default `~/.claude` and the caller's `other` never reaches it.
+    assert [_ | _] = requests = ScriptedAgent.requests(script)
+
+    assert Enum.map(requests, &List.keyfind(&1.env, "CLAUDE_CONFIG_DIR", 0)) |> Enum.uniq() ==
+             [{"CLAUDE_CONFIG_DIR", false}]
+
     assert LimitHold.account(Config.load(root)) == home
   end
 

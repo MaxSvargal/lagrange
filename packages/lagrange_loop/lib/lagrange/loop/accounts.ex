@@ -9,8 +9,9 @@ defmodule Lagrange.Loop.Accounts do
   sign-in: its turns run as the user (`Lagrange.Loop.Agent.Cli`), and the
   sessions it holds are the ones its slots directory records. With no
   `accounts` in the profile the pool is the default account, whose turns run
-  with `CLAUDE_CONFIG_DIR` set to the loop's `config_dir:`
-  (`coding-loop/FR-471`).
+  with `CLAUDE_CONFIG_DIR` set to the loop's `config_dir:`, or unset when it
+  names none, so the CLI reads its own default `~/.claude` and never the
+  caller's dir (`coding-loop/FR-471`, SCR-005).
   """
   @moduledoc tier: :internal
 
@@ -58,17 +59,20 @@ defmodule Lagrange.Loop.Accounts do
   end
 
   def pool(_profile, config) do
-    dir = LimitHold.account(config)
+    # With no `config_dir:` the turn unsets `CLAUDE_CONFIG_DIR` rather than naming
+    # `~/.claude`: the agent CLI on macOS keys its keychain sign-in by whether the
+    # variable is set, so naming its own default reads as signed out (SCR-005).
+    named = config[:config_dir]
 
     [
       %{
         name: "default",
-        dir: dir,
+        dir: LimitHold.account(config),
         user: nil,
         turns: nil,
         slots: nil,
-        env: [{"CLAUDE_CONFIG_DIR", dir}],
-        login: login(%{dir: dir})
+        env: [{"CLAUDE_CONFIG_DIR", named || false}],
+        login: login(%{dir: named})
       }
     ]
   end

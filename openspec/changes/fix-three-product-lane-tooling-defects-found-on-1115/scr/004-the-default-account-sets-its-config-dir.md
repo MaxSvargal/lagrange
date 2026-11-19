@@ -2,7 +2,7 @@
 
 Status: proposed
 
-Recommended: accept; FR-240/S6's THEN reads that the turn sets `CLAUDE_CONFIG_DIR` to the dir of `coding-loop/FR-471`, and keeps `CLAUDE_CODE_OAUTH_TOKEN`.
+Recommended: reject; SCR-005 unsets `CLAUDE_CONFIG_DIR` for the default account with no `config_dir:`, so FR-240/S6 holds as written.
 
 <!-- Written by the agent implementing task 3.1 of this change, 2026-11-19. -->
 

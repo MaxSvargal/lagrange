@@ -83,8 +83,9 @@ defmodule Lagrange.Loop.Config do
   `config_dir:` (default `nil`, read as `~/.claude` of the user the loop
   runs as) is the agent CLI's configuration directory of the default
   account, the one a host profile with no `accounts:` runs on: its turns
-  run with `CLAUDE_CONFIG_DIR` set to it, never the starting process's
-  value, and its limit holds and the loop's skill lookup read it
+  run with `CLAUDE_CONFIG_DIR` set to it, or unset when it is `nil` so the
+  CLI reads its own default, never the starting process's value, and its
+  limit holds and the loop's skill lookup read it
   (`coding-loop/FR-471`).
   """
   @moduledoc tier: :extension
