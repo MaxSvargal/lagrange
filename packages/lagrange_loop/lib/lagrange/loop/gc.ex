@@ -58,8 +58,10 @@ defmodule Lagrange.Loop.Gc do
       )
 
     # A loop that ended holds no slot, parked or not: `return_slot/3` keeps a
-    # parked run's changes first (`coding-loop/FR-587`).
-    holders = MapSet.new(for l <- kept ++ interrupted, is_nil(l.outcome), do: l.id)
+    # parked run's changes first (`coding-loop/FR-587`). A parked loop whose run
+    # an answer resumed holds the slot the answer took until its turn ends.
+    holders =
+      MapSet.new(for l <- kept ++ interrupted, is_nil(l.outcome) or answering?(l), do: l.id)
 
     slots =
       for {path, owner} <- Slot.held(opts[:slots]),
@@ -368,6 +370,10 @@ defmodule Lagrange.Loop.Gc do
 
   defp runs_of(loop_id),
     do: TaskRun |> Ash.Query.for_read(:of_loop, %{loop_id: loop_id}) |> Ash.read!()
+
+  # A parked loop with a run back at `running`: `Runner.answer/4` resumed it.
+  defp answering?(loop),
+    do: loop.outcome in @parked and Enum.any?(runs_of(loop.id), &(&1.state == :running))
 
   defp sort(loops, parked) do
     Enum.reduce(loops, {[], [], []}, fn l, {kept, ended, interrupted} ->
