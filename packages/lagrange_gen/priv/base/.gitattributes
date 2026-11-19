@@ -1,0 +1,3 @@
+# Logs whose rows are only appended merge with both sides kept (verification/FR-1292).
+docs/agents/measurements.md merge=union
+openspec/lessons.tsv merge=union
