@@ -36,9 +36,21 @@ defmodule Lagrange.Observability do
     resource Source do
       define(:enroll_source, action: :enroll, args: [:name, :kind, :owner])
       define(:revoke_source, action: :revoke)
+      define(:list_sources, action: :read)
     end
 
     resource Lagrange.Observability.Batch
+    resource Lagrange.Observability.HourRollup
+
+    resource Lagrange.Observability.State do
+      define(:list_states, action: :read)
+      define(:put_state, action: :put, args: [:subject_kind, :subject_key, :value])
+    end
+
+    resource Lagrange.Observability.StateEvent do
+      define(:state_history, action: :history, args: [:subject_kind, :subject_key])
+      define(:state_changes, action: :since, args: [:kinds, :from])
+    end
   end
 
   @doc """
@@ -116,6 +128,31 @@ defmodule Lagrange.Observability do
 
     :ok
   end
+
+  @doc """
+  `metric` of `source` over `range`, `{from, to}` or the seconds before
+  `now:`, at the finest resolution with at most 2,000 points.
+  """
+  @spec series(String.t(), Source.t(), {DateTime.t(), DateTime.t()} | pos_integer(), keyword()) ::
+          Lagrange.Observability.Series.t()
+  def series(metric, source, range, opts \\ [])
+
+  def series(metric, source, seconds, opts) when is_integer(seconds) and seconds > 0 do
+    now = Keyword.get_lazy(opts, :now, &DateTime.utc_now/0)
+    series(metric, source, {DateTime.add(now, -seconds), now}, opts)
+  end
+
+  def series(metric, source, {from, to}, _opts),
+    do: Lagrange.Observability.Series.read(metric, source, {from, to})
+
+  @doc "The event records of envelope kinds `kinds` sent between `from` and `to`, oldest first."
+  @spec events([String.t()], {DateTime.t(), DateTime.t()}) ::
+          [Lagrange.Observability.Records.event()]
+  defdelegate events(kinds, range), to: Lagrange.Observability.Records
+
+  @doc "Each metric name's and event kind's record count and last time between `from` and `to`."
+  @spec record_counts({DateTime.t(), DateTime.t()}) :: map()
+  defdelegate record_counts(range), to: Lagrange.Observability.Records, as: :counts
 
   @doc "Every objective's 30-day budget left and current burns, least left first."
   @spec objectives(keyword()) :: [map()]

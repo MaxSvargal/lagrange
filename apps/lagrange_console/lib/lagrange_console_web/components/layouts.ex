@@ -1,0 +1,88 @@
+defmodule LagrangeConsoleWeb.Layouts do
+  @moduledoc "The console's root layout and the page frame with its header: pages, project switch, live mark."
+  use LagrangeConsoleWeb, :html
+
+  @pages [
+    {"Overview", "/"},
+    {"Machines", "/machines"},
+    {"Changes", "/changes"},
+    {"Gates", "/gates"},
+    {"Waiting", "/waiting"},
+    {"Spend", "/spend"},
+    {"Metrics", "/metrics"}
+  ]
+
+  attr :page, :string, required: true
+  attr :path, :string, required: true
+  attr :project, :string, default: nil
+  attr :projects, :list, default: []
+  attr :waiting, :integer, default: nil
+  slot :inner_block, required: true
+
+  def app(assigns) do
+    assigns = assign(assigns, :pages, @pages)
+
+    ~H"""
+    <header>
+      <div class="wrap bar">
+        <div class="brand"><span class="dot" aria-hidden="true"></span>Lagrange Console</div>
+        <nav aria-label="Pages">
+          <a
+            :for={{name, href} <- @pages}
+            href={href}
+            aria-current={if(name == @page, do: "page")}
+          >
+            {name}<span :if={name == "Waiting" and (@waiting || 0) > 0} class="n">{@waiting}</span>
+          </a>
+        </nav>
+        <div class="spacer"></div>
+        <form action={~p"/project"} method="post" class="seg switch" id="project" aria-label="Project">
+          <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+          <input type="hidden" name="to" value={@path} />
+          <button
+            :for={choice <- [nil | @projects]}
+            type="submit"
+            name="project"
+            value={choice || "all"}
+            aria-pressed={to_string(choice == @project)}
+          >
+            {choice || "all projects"}
+          </button>
+        </form>
+        <span class="live"><i aria-hidden="true"></i>live</span>
+      </div>
+    </header>
+    <main class="wrap">
+      <section data-page={String.downcase(@page)}>
+        {render_slot(@inner_block)}
+      </section>
+    </main>
+    """
+  end
+
+  def root(assigns) do
+    ~H"""
+    <!DOCTYPE html>
+    <html lang="en">
+      <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="csrf-token" content={get_csrf_token()} />
+        <title>Lagrange Console</title>
+        <link rel="stylesheet" href={~p"/assets/console.css"} />
+        <script defer src={~p"/assets/phoenix/phoenix.min.js"}>
+        </script>
+        <script defer src={~p"/assets/live_view/phoenix_live_view.min.js"}>
+        </script>
+        <script defer src={~p"/assets/vendor/echarts.min.js"}>
+        </script>
+        <script defer src={~p"/assets/console.js"}>
+        </script>
+      </head>
+      <body>
+        {@inner_content}
+      </body>
+    </html>
+    """
+  end
+end

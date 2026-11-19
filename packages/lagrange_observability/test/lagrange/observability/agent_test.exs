@@ -87,6 +87,11 @@ defmodule Lagrange.Observability.AgentTest do
     assert [%{"attributes" => %{"system.filesystem.mountpoint" => "/"}}] =
              Enum.filter(metrics, &(&1["name"] == "system.filesystem.usage"))
 
+    assert [%{"attributes" => %{"system.filesystem.mountpoint" => "/"}, "value" => size}] =
+             Enum.filter(metrics, &(&1["name"] == "system.filesystem.limit"))
+
+    assert size > 0
+
     cores = :erlang.system_info(:logical_processors_available)
     [load] = Enum.filter(metrics, &(&1["name"] == "system.cpu.load_average.1m"))
     assert_in_delta load["value"], :cpu_sup.avg1() / 256 / cores, 1.0
@@ -189,6 +194,31 @@ defmodule Lagrange.Observability.AgentTest do
     assert event["lane"] == verdict["lane"]
     assert event["change"] == verdict["change"]
     assert event["source"] == source.id
+  end
+
+  test "a forwarded state row is a state record of its subject", %{
+    source: source,
+    local: local,
+    events: events,
+    dir: dir
+  } do
+    state =
+      row("s1", %{
+        "kind" => "state",
+        "subject" => "openspec.change/lagrange/c1",
+        "data" => %{"status" => "approved", "ticked" => 0}
+      })
+
+    append(events, [state])
+    config = Agent.config(dir: dir, send: local, events: events)
+
+    Agent.forward(config)
+    Agent.flush(config)
+
+    assert [record] = records(source, "state")
+    assert record["subject"] == "openspec.change/lagrange/c1"
+    assert record["value"] == %{"status" => "approved", "ticked" => 0}
+    assert record["repo"] == "lagrange"
   end
 
   defp collect do

@@ -228,13 +228,26 @@ defmodule Lagrange.Observability.Agent do
           "scopeLogs" => [
             %{
               "scope" => %{"name" => "lagrange.observe.agent"},
-              "logRecords" => Enum.map(rows, &%{"timeUnixNano" => time(&1), "body" => any(&1)})
+              "logRecords" => Enum.map(rows, &record/1)
             }
           ]
         }
       ]
     }
   end
+
+  defp record(%{"kind" => "state", "subject" => subject} = row) when is_binary(subject),
+    do: %{
+      "timeUnixNano" => time(row),
+      "attributes" => [
+        %{"key" => "lagrange.kind", "value" => any("state")},
+        %{"key" => "lagrange.subject", "value" => any(subject)},
+        %{"key" => "repo", "value" => any(row["repo"])}
+      ],
+      "body" => any(row["data"])
+    }
+
+  defp record(row), do: %{"timeUnixNano" => time(row), "body" => any(row)}
 
   defp time(%{"at" => at}) when is_binary(at) do
     case DateTime.from_iso8601(at) do

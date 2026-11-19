@@ -79,9 +79,15 @@ defmodule Lagrange.Observability.Otlp do
         "value" => value(type, point),
         "attributes" => attributes
       })
+      |> monotonic(type, metric)
 
     {record, dropped, if(named?(name), do: 0, else: 1)}
   end
+
+  defp monotonic(record, "sum", %{"sum" => %{"isMonotonic" => flag}}) when is_boolean(flag),
+    do: Map.put(record, "monotonic", flag)
+
+  defp monotonic(record, _type, _metric), do: record
 
   defp log_record(log, resource, source_id) do
     {attributes, dropped} = attributes(resource, log)
