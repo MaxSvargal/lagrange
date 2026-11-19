@@ -50,9 +50,16 @@ See proposal.md - Why. What exists:
 `secrets` section.** `secret :name` entities name existing attributes. A
 transformer sets the attribute's type to `Lagrange.Resource.Secrets.Encrypted`
 (the value type, `:string` or `:map`, is kept as the type's constraint),
-`sensitive?: true`, `public?: false`, `select_by_default?: false`, and adds
-a field policy that forbids the field to every actor. A verifier fails the
-compile for an unknown attribute or an unsupported type.
+`sensitive?: true`, `public?: false`, `select_by_default?: false`,
+`filterable?: false` and `sortable?: false`. The type seals a value when it
+is cast, so from the changeset on the record holds a
+`Lagrange.Resource.Secrets.Sealed` (ciphertext and column, `Inspect`
+redacted), never the plaintext: a read that selects the field returns the
+sealed value to any actor, so no field policy is needed (changed during
+task 1.2: a field policy would still leave the plaintext in the creating
+action's own result). The same transformer fails the compile for an
+unknown attribute or an unsupported type, since after it runs the original
+type is gone.
 Alternative: products write `attribute :x, Encrypted, sensitive?: true` by
 hand. Rejected: four flags to remember per attribute is the kind of rule a
 declaration should carry.

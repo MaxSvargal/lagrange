@@ -1,26 +1,17 @@
 defmodule Lagrange.Resource.Secrets.Encrypted do
   @moduledoc """
-  The type of a declared secret (`platform/FR-279`): AES-256-GCM under the
-  platform key (`Lagrange.Resource.Secrets.Key`), a fresh 12-byte IV per
-  write, stored as Base64 of `iv <> tag <> ciphertext` in a `text` column,
-  the format of `AshSandbox.EncryptedSecret`.
+  The type of a declared secret (`platform/FR-279`): AES-256-GCM under
+  `Lagrange.Resource.Secrets.Key`, a fresh 12-byte IV per write, stored as
+  Base64 of `iv <> tag <> ciphertext` (the `AshSandbox.EncryptedSecret`
+  format). The AAD is the column, `"<resource>.<attribute>"`, so a ciphertext
+  moved to another column does not open.
 
-  The additional authenticated data is the column's name,
-  `"<resource>.<attribute>"`, so a ciphertext copied into another column
-  does not open there.
+  A value is sealed when cast: from the changeset on it is a
+  `Lagrange.Resource.Secrets.Sealed`, never the plaintext. Products declare
+  `secrets do secret :name end` instead of naming this type.
 
-  A value is sealed when it is cast, so it is a
-  `Lagrange.Resource.Secrets.Sealed` from the changeset on: no action result
-  holds the plaintext, and only `open/1` (behind
-  `Lagrange.Resource.Secrets.reveal/2`) produces it.
-
-  Products do not name this type; they declare `secrets do secret :name end`
-  and the extension sets it with its constraints.
-
-  ## Constraints
-
-    * `value` - `:string` (default) or `:map`; a map is JSON-encoded first.
-    * `aad` - the column's name, set by the `secrets` declaration.
+  Constraints: `value` (`:string`, default, or `:map`, stored as JSON) and
+  `aad` (the column, set by the declaration).
   """
 
   use Ash.Type

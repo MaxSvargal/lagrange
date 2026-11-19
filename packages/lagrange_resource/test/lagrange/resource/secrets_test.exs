@@ -2,11 +2,16 @@ defmodule Lagrange.Resource.SecretsTest do
   @moduledoc """
   `platform/FR-279`: a declared secret is stored encrypted with a fresh nonce
   per write, and a tampered value is refused with an error naming the
-  resource and attribute.
+  resource and attribute. `platform/FR-281`: no read returns it.
+  `platform/FR-283`: the declaration alone does it, and a wrong one fails
+  the compile.
   """
   use Lagrange.Resource.Test.DataCase
 
+  require Ash.Query
+
   alias Lagrange.Resource.Secrets.{Encrypted, Error, Sealed}
+  alias Lagrange.Resource.Test.Compile
   alias Lagrange.Resource.TestRepo
 
   defmodule Domain do
@@ -22,7 +27,8 @@ defmodule Lagrange.Resource.SecretsTest do
     @moduledoc false
     use Ash.Resource,
       domain: Domain,
-      data_layer: AshPostgres.DataLayer
+      data_layer: AshPostgres.DataLayer,
+      extensions: [Lagrange.Resource.Secrets]
 
     postgres do
       table("secret_fixtures")
@@ -31,21 +37,56 @@ defmodule Lagrange.Resource.SecretsTest do
 
     attributes do
       uuid_primary_key(:id)
-
-      attribute(:api_key, Encrypted,
-        constraints: [aad: "Lagrange.Resource.SecretsTest.Fixture.api_key"],
-        sensitive?: true,
-        public?: true
-      )
+      attribute(:api_key, :string)
     end
 
     actions do
       defaults([:read, create: [:api_key]])
     end
+
+    secrets do
+      secret(:api_key)
+    end
+  end
+
+  defmodule Token do
+    @moduledoc false
+    use Ash.Resource,
+      domain: Domain,
+      data_layer: AshPostgres.DataLayer,
+      extensions: [Lagrange.Resource.Secrets]
+
+    postgres do
+      table("secret_tokens")
+      repo(Lagrange.Resource.TestRepo)
+    end
+
+    attributes do
+      uuid_primary_key(:id)
+      attribute(:token, :string, allow_nil?: false)
+      attribute(:settings, :map)
+    end
+
+    actions do
+      defaults([:read, create: [:token, :settings]])
+    end
+
+    secrets do
+      secret(:token)
+      secret(:settings)
+    end
   end
 
   defp create(api_key),
     do: Fixture |> Ash.Changeset.for_create(:create, %{api_key: api_key}) |> Ash.create!()
+
+  defp selected(resource, id, field) do
+    resource
+    |> Ash.Query.filter(id == ^id)
+    |> Ash.Query.select([field])
+    |> Ash.read_one!()
+    |> Map.fetch!(field)
+  end
 
   defp stored(id) do
     %{rows: [[value]]} =
@@ -68,10 +109,11 @@ defmodule Lagrange.Resource.SecretsTest do
     end
 
     refute one == two
-    assert {:ok, "k-123"} = Encrypted.open(Ash.get!(Fixture, first.id).api_key)
-    assert %Sealed{} = first.api_key
-    refute inspect(first) =~ "k-123"
-    refute inspect(first.api_key) =~ one
+    assert {:ok, "k-123"} = Encrypted.open(selected(Fixture, first.id, :api_key))
+    sealed = selected(Fixture, first.id, :api_key)
+    assert %Sealed{} = sealed
+    refute inspect(first, structs: false) =~ "k-123"
+    refute inspect(sealed) =~ one
   end
 
   @tag scenario: "platform/FR-279/S2"
@@ -88,7 +130,7 @@ defmodule Lagrange.Resource.SecretsTest do
       Ecto.UUID.dump!(record.id)
     ])
 
-    assert {:error, %Error{} = error} = Encrypted.open(Ash.get!(Fixture, record.id).api_key)
+    assert {:error, %Error{} = error} = Encrypted.open(selected(Fixture, record.id, :api_key))
     message = Exception.message(error)
     assert message =~ "Lagrange.Resource.SecretsTest.Fixture"
     assert message =~ "api_key"
@@ -98,9 +140,89 @@ defmodule Lagrange.Resource.SecretsTest do
   @tag scenario: "platform/FR-279/S2"
   @tag subject: "platform/FR-279/S2/a-ciphertext-moved-to-another-column-is-refused"
   test "a ciphertext copied to another column does not open there" do
-    sealed = create("k-123").api_key
+    sealed = selected(Fixture, create("k-123").id, :api_key)
     moved = %{sealed | aad: "Lagrange.Resource.SecretsTest.Fixture.other"}
 
     assert {:error, %Error{field: "other", reason: :unreadable}} = Encrypted.open(moved)
+  end
+
+  @tag scenario: "platform/FR-281/S1"
+  @tag subject: "platform/FR-281/S1/a-read-by-the-owner-returns-no-value"
+  test "a read that selects the secret, by an owner, returns no value" do
+    record = create("k-123")
+    owner = %{id: Ash.UUID.generate(), role: :owner}
+
+    read =
+      Fixture
+      |> Ash.Query.filter(id == ^record.id)
+      |> Ash.Query.select([:api_key])
+      |> Ash.read!(actor: owner)
+
+    assert [%Fixture{api_key: %Sealed{}}] = read
+    refute inspect(read, limit: :infinity, structs: false) =~ "k-123"
+    assert [%Fixture{api_key: %Ash.NotLoaded{}}] = Ash.read!(Fixture, actor: owner)
+    refute Ash.Resource.Info.public_attribute(Fixture, :api_key)
+  end
+
+  @tag scenario: "platform/FR-283/S1"
+  @tag subject: "platform/FR-283/S1/a-declaration-alone-encrypts"
+  test "a declaration alone encrypts, hides and keeps the value" do
+    token =
+      Token
+      |> Ash.Changeset.for_create(:create, %{token: "t-456", settings: %{"region" => "eu"}})
+      |> Ash.create!()
+
+    %{rows: [[column, settings]]} =
+      TestRepo.query!("SELECT token, settings FROM secret_tokens WHERE id = $1", [
+        Ecto.UUID.dump!(token.id)
+      ])
+
+    refute column =~ "t-456"
+    refute settings =~ "eu"
+    refute inspect(token, structs: false) =~ "t-456"
+
+    attribute = Ash.Resource.Info.attribute(Token, :token)
+    assert attribute.type == Encrypted
+    assert attribute.sensitive?
+    refute attribute.public?
+    refute attribute.select_by_default?
+
+    assert {:ok, "t-456"} = Encrypted.open(selected(Token, token.id, :token))
+    assert {:ok, %{"region" => "eu"}} = Encrypted.open(selected(Token, token.id, :settings))
+  end
+
+  for {label, attribute, declared, message} <- [
+        {"an unknown attribute", "attribute(:password, :string)", ":pasword",
+         "declares secret :pasword, but has no attribute pasword"},
+        {"a type that cannot be encrypted", "attribute(:pasword, :integer)", ":pasword",
+         "declares secret :pasword, whose type Ash.Type.Integer cannot be encrypted"}
+      ] do
+    @tag scenario: "platform/FR-283/S2"
+    @tag subject: "platform/FR-283/S2/#{label}"
+    test "#{label} fails the compile, naming the resource and the attribute" do
+      module = Compile.unique(__MODULE__)
+
+      source = """
+      defmodule #{inspect(module)} do
+        use Ash.Resource,
+          domain: #{inspect(Domain)},
+          data_layer: Ash.DataLayer.Ets,
+          extensions: [Lagrange.Resource.Secrets]
+
+        attributes do
+          uuid_primary_key(:id)
+          #{unquote(attribute)}
+        end
+
+        secrets do
+          secret(#{unquote(declared)})
+        end
+      end
+      """
+
+      assert {:error, error} = Compile.compile(source, module)
+      assert Exception.message(error) =~ inspect(module)
+      assert Exception.message(error) =~ unquote(message)
+    end
   end
 end
