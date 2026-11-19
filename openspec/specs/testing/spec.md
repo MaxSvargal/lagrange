@@ -2045,3 +2045,114 @@ did not happen SHALL be a quiescence check after the positive state.
 - **GIVEN** `live_admission_test.exs` `testing/FR-1242/S1` and the pool's recheck delayed by 1 second
 - **WHEN** the test runs
 - **THEN** it passes, and exactly five lanes start and a sixth does not
+
+### Requirement: `testing/FR-1380` - a tag-filtered lane is cut by its tagged files and never red for running none
+
+A base lane whose args filter with `--only TAG` SHALL take into a step's
+items only the selected files that can hold a test tagged TAG, read from
+the source without running: a file that names TAG, or whose closure holds a
+file other than a test helper that sets a tag and names TAG. It SHALL NOT
+leave out a file whose tests carry TAG through a case template. A lane left
+with no file SHALL be dropped. An item that names test files, filters with
+`--only`, and whose `mix test` selected no test of them SHALL pass with zero
+tests; an item with a failed test SHALL fail.
+
+#### Scenario: the cut takes the tagged files {#testing/FR-1380/S1}
+- **GIVEN** a `--only storage` lane and seven selected files, one with a test tagged `:storage`, one whose case template tags its module `storage: true`, and five with no tagged test, each predicted at 60 s on a cap of 4
+- **WHEN** the queue is built
+- **THEN** the lane's items hold exactly the two tagged files, and a selection of only the five untagged files makes no item of that lane
+
+#### Scenario: an item whose filter selects no test {#testing/FR-1380/S2}
+- **GIVEN** two `--only storage` items, one of a file that names `storage:` in a map and holds no tagged test, the other of a file with a passing tagged test
+- **WHEN** the items run
+- **THEN** the run is green, and the same items with the tagged test failing are red
+
+### Requirement: `testing/FR-1286` - a gate defined as a mix alias records its pass or the check names the missing step
+
+For each gate that the trunk pre-push hook reads with `mix gatehouse.passed GATE`, `mix gatehouse.alias.check` SHALL resolve the gate's mix alias in the product's `mix.exs`. When the gate is an alias list whose last element is not `gatehouse.passed.record GATE`, or is a single string or function, the check SHALL fail naming the product, the alias, the gate and the line to add. A gate that Gatehouse runs itself is out of scope. `mix precommit` of a product SHALL run the check as a step, and the pre-push hook's refusal for a gate with no record SHALL name the same missing step.
+
+#### Scenario: a prepush alias without the record step fails {#testing/FR-1286/S1}
+- **GIVEN** a fixture product whose `prepush` alias is `["test", "format --check-formatted"]`
+- **WHEN** `mix gatehouse.alias.check` runs
+- **THEN** it exits 1 and its text names `prepush` and `gatehouse.passed.record prepush`
+
+#### Scenario: an alias that ends with the record passes {#testing/FR-1286/S2}
+- **GIVEN** the same alias ending with `"gatehouse.passed.record prepush"`
+- **WHEN** the check runs
+- **THEN** it exits 0
+
+#### Scenario: a record in the middle fails {#testing/FR-1286/S3}
+- **GIVEN** an alias with `gatehouse.passed.record prepush` followed by another step
+- **WHEN** the check runs
+- **THEN** it exits 1, because a step after the record can still fail a tree the record called green
+
+#### Scenario: the hook names the cause {#testing/FR-1286/S4}
+- **GIVEN** a push to `main` whose head has no recorded `prepush` pass in a product with an alias gate
+- **WHEN** the pre-push hook runs
+- **THEN** its refusal names the alias gate and the `gatehouse.passed.record` step, not only the missing file
+
+### Requirement: `testing/FR-1374` - `--since-base` selects by the diff from the base's fork
+
+`mix gatehouse.affected --since-base` SHALL take the base from
+`Gatehouse.Base.ref/1` and the fork from `Gatehouse.Base.fork/2`. When there
+is a fork, it SHALL select every test file whose closure holds a file
+changed between the fork and the working tree, untracked files not ignored
+included, with the fork as the base the closure compares a changed file
+with, and SHALL print one line `base: <base> (fork <sha>)`, the sha in full,
+before the line that counts the selected files. A commit the base gained
+after the fork SHALL NOT change the selection. `--dry-run`, `--explain`,
+`--part` and `--gate` SHALL act on this selection as they act on the
+selection of `--since`.
+
+#### Scenario: the fork, not the tip, starts the diff {#testing/FR-1374/S1}
+- **GIVEN** a git checkout on a branch cut from `main`, a branch commit that changes a file only test A reaches, and a later `main` commit that changes a file only test B reaches
+- **WHEN** `mix gatehouse.affected --since-base --dry-run` runs with base `main`
+- **THEN** it prints `base: main (fork <sha>)` with the sha of the branch's fork from `main`, selects A, and does not select B
+
+#### Scenario: a base that moves on keeps the selection {#testing/FR-1374/S2}
+- **GIVEN** the checkout of S1 and the selection `--since-base --dry-run` printed
+- **WHEN** `main` gains another commit that changes a file every test reaches and the task runs again
+- **THEN** the fork line names the same sha and the selection is the same
+
+#### Scenario: the explanation names the branch's change {#testing/FR-1374/S3}
+- **WHEN** `mix gatehouse.affected --since-base --explain --dry-run` runs on the checkout of S1
+- **THEN** the line of A names the file the branch commit changed, and no line names the file only `main` changed
+
+#### Scenario: function reach compares with the fork {#testing/FR-1374/S4}
+- **GIVEN** the closure in `node` mode, a file whose function `f` the branch changed and whose function `g` only a later `main` commit changed, a test reaching `f` and another reaching only `g`
+- **WHEN** `mix gatehouse.affected --since-base --explain --dry-run` runs with base `main`
+- **THEN** the first test is selected with the cause naming `f`, and the second is not selected
+
+#### Scenario: the base comes from the base resolution {#testing/FR-1374/S5}
+- **GIVEN** `GATEHOUSE_BASE` set to a branch `develop` that the checkout's branch was cut from, and `.gatehouse.exs` naming `main`
+- **WHEN** `mix gatehouse.affected --since-base --dry-run` runs
+- **THEN** the fork line names `develop` and the fork of HEAD from `develop`
+
+### Requirement: `testing/FR-1375` - without a fork the affected run selects every test
+
+When `Gatehouse.Base.fork/2` returns no fork for the base, because the base
+ref does not exist in the checkout or HEAD shares no commit with it,
+`mix gatehouse.affected --since-base` SHALL print one line
+`base: <base>, no fork: <reason>` with the reason `Gatehouse.Base.fork/2`
+gives, SHALL select every test file with the cause `no fork`, and SHALL
+end as a run of that selection, not with an exception.
+
+#### Scenario: a missing base runs the whole suite {#testing/FR-1375/S1}
+- **GIVEN** a git checkout with no ref named `nowhere`
+- **WHEN** `mix gatehouse.affected --since-base --dry-run` runs with base `nowhere`
+- **THEN** it prints `base: nowhere, no fork: ` and the reason, and selects every test file
+
+#### Scenario: an unrelated history runs the whole suite {#testing/FR-1375/S2}
+- **GIVEN** a git checkout whose base branch is an orphan branch that shares no commit with HEAD
+- **WHEN** `mix gatehouse.affected --since-base --explain --dry-run` runs
+- **THEN** it prints the no-fork line, selects every test file, and each selection line names the cause `no fork`
+
+### Requirement: `testing/FR-1376` - `--since` and `--since-base` together are a usage error
+
+`mix gatehouse.affected` given both `--since REF` and `--since-base` SHALL
+stop before it builds a graph or selects a file, with an error that names
+both flags and says to pass one, and SHALL run no test.
+
+#### Scenario: both diff flags stop the task {#testing/FR-1376/S1}
+- **WHEN** `mix gatehouse.affected --since main --since-base` runs
+- **THEN** it raises a Mix error naming `--since` and `--since-base`, and no test runs

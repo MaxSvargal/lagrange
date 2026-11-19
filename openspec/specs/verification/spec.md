@@ -644,14 +644,43 @@ scan name made under another module hash, and drop rows whose file is gone.
 
 ### Requirement: `verification/FR-903` — gate and rule code walks no tree from the root
 
-A source rule SHALL fail on a `Path.wildcard` in gate or rule code (the
-`gatehouse*` packages and `ops/lib`) whose pattern starts with `**`, called
-or piped, unless the `no_root_walk` seam lists the file with its reason;
-`Gatehouse.SourceRules.listed/2` and `files/2` are the sanctioned walks.
+A source rule SHALL fail on each disk walk in gate or rule code (the
+`gatehouse*` packages and `ops/lib`): a `Path.wildcard` or
+`Gatehouse.RawFile.wildcard`, called or piped, whose pattern holds `**`
+anywhere or holds no string literal; a `:filelib.wildcard` or
+`:filelib.fold_files`; and a function that lists a directory with `File.ls`,
+`File.ls!` or `:file.list_dir` and calls itself. A walk SHALL pass when the
+`no_root_walk` seam lists its file with a reason, or when the `root_walks`
+baseline under `ops/baselines/` holds its file with a count at least the
+file's walks. Each finding SHALL name the file, the line, and the fix: match
+the glob against `Gatehouse.SourceRules.listed/3`, or list the file in the
+seam with its reason. A baseline row above its file's count, a row whose
+file holds no walk, and a row the base's copy of the baseline lacks while
+the base holds that copy SHALL each fail, naming the row.
 
 #### Scenario: a root-wide wildcard is named {#verification/FR-903/S1}
 - **WHEN** rule code calls `Path.wildcard(Path.join(root, "**/*.ex"))`
 - **THEN** the rule names that file and line
+
+#### Scenario: a deep or data-driven wildcard is named with its fix {#verification/FR-903/S2}
+- **GIVEN** rule code that calls `Path.wildcard(Path.join(root, "_build/*/lib/*/priv/**/*"))` on one line and `root |> Path.join(ref) |> Path.wildcard()` on another
+- **WHEN** the rule runs
+- **THEN** it names both lines, and each message names `Gatehouse.SourceRules.listed/3` and the `no_root_walk` seam
+
+#### Scenario: a bounded literal and a flat listing pass {#verification/FR-903/S3}
+- **GIVEN** rule code that calls `Path.wildcard(Path.join(root, "packages/*/mix.exs"))` and, in a function that does not call itself, `File.ls!(dir)`
+- **WHEN** the rule runs
+- **THEN** it names neither
+
+#### Scenario: a recursive listing is named {#verification/FR-903/S4}
+- **GIVEN** rule code holding `defp walk(dir)` that calls `File.ls!(dir)` and `walk/1` on each entry, and a call to `:filelib.fold_files/5`
+- **WHEN** the rule runs
+- **THEN** it names the line of `defp walk` and the line of the `:filelib` call
+
+#### Scenario: the baseline holds today's walks and only shrinks {#verification/FR-903/S5}
+- **GIVEN** a file with two walks, a base whose baseline holds that file at `2`, and the lane's baseline in four variants: the row at `2`, at `1`, at `3`, and at `2` with a second row for a file the base's baseline lacks
+- **WHEN** the rule runs over each variant
+- **THEN** the first passes, the second names the file's walk lines, the third names the row as above its count, and the fourth names the new row
 
 ### Requirement: `verification/FR-904` — a runaway rule or step fails by name
 
@@ -1808,3 +1837,70 @@ judged as before.
 - **GIVEN** `readonly:` holding `openspec/changes/**/contract.yaml`, and an agent's diff that changes `openspec/changes/archive/<x>/contract.yaml` whose `.openspec.yaml` reads `status: draft`
 - **WHEN** the `readonly` step runs
 - **THEN** it blocks naming `openspec/changes/archive/<x>/contract.yaml`
+
+### Requirement: `verification/FR-1277` - a person raises a ceiling through a path the gates recognize
+
+`mix gatehouse.ceiling.raise NAME VALUE --reason TEXT`, run by a person actor, SHALL write the ceiling file of NAME and one commit that changes only that file, with the trailers `Approved-By: person`, `Person:` and `Ceiling-Raise: NAME OLD NEW`, resolved by the same person check as `Gatehouse.OpenSpec.Approve`. The ceiling checks SHALL treat a raise from OLD to a value at most NEW as allowed when a commit of that shape lies between the base and the head, on any branch including `main` and in a detached checkout, and SHALL still fail every other raise. A commit with the trailer that changes any other file, raises by more than NEW, or was not made by a person SHALL NOT make a raise allowed. An `:agent` or `:runner` actor SHALL be refused by the task and nothing written. The path SHALL NOT depend on a change directory.
+
+#### Scenario: a person's raise lands {#verification/FR-1277/S1}
+- **GIVEN** a ceiling at 10 and a person who runs the task to raise it to 12
+- **WHEN** the ceiling check runs on that commit in a detached checkout of `main`
+- **THEN** it does not report a raise
+
+#### Scenario: an agent is refused {#verification/FR-1277/S2}
+- **GIVEN** an `:agent` actor
+- **WHEN** it runs the task
+- **THEN** the task exits 1 naming the actor and no file or commit changes
+
+#### Scenario: a hand-edited raise stays a violation {#verification/FR-1277/S3}
+- **GIVEN** an agent's commit that edits the ceiling file from 10 to 12 and carries a copied `Ceiling-Raise` trailer
+- **WHEN** the check runs
+- **THEN** it reports the raise, because the commit is not a person's
+
+#### Scenario: a trailer does not widen {#verification/FR-1277/S4}
+- **GIVEN** a person's commit with the trailer for 12 that also sets the ceiling to 15 and edits a source file
+- **WHEN** the check runs
+- **THEN** it reports the raise of the ceiling and the extra file
+
+#### Scenario: a falling ceiling needs nothing {#verification/FR-1277/S5}
+- **GIVEN** a commit that lowers a ceiling from 10 to 8 by any author
+- **WHEN** the check runs
+- **THEN** it reports nothing
+
+### Requirement: `verification/FR-1307` - a hot gate step lists no directory inside an ignored tree
+
+The `source_rules`, `registries` and `spec refs` steps SHALL each list no
+directory inside a directory that git ignores in the tree they check, so
+their file-system work does not grow with what that directory holds, and
+SHALL report the same findings as on the same tree without the ignored
+directories.
+
+#### Scenario: source rules skip a large ignored tree {#verification/FR-1307/S1}
+- **GIVEN** a fixture checkout with tracked `.ex` sources under `packages/`, an ignored `_build/` holding 2,000 nested directories of `.ex` files, and an ignored nested worktree under `.claude/` holding a copy of the tracked tree
+- **WHEN** the `source_rules` step runs over it with a rule globbing `packages/**/*.ex` and `**/*.ex`, its directory listings traced
+- **THEN** no traced listing is inside `_build/` or the nested worktree, and its findings equal those over the same checkout without the two directories
+
+#### Scenario: registries skip a large ignored tree {#verification/FR-1307/S2}
+- **GIVEN** the fixture of S1 with a registry setting whose roots glob `packages/*`
+- **WHEN** the `registries` step runs over it, its directory listings traced
+- **THEN** no traced listing is inside `_build/` or the nested worktree, and its findings equal those without the two directories
+
+#### Scenario: spec refs skip a large ignored tree {#verification/FR-1307/S3}
+- **GIVEN** the fixture of S1 with a living spec naming the glob refs `**/*.ex` and `packages/*/lib/**/*.ex`
+- **WHEN** the `spec refs` step runs over it, its directory listings traced
+- **THEN** no traced listing is inside `_build/` or the nested worktree, and neither ref is a finding
+
+### Requirement: `verification/FR-1308` - the scan cache reads no tracked file git reports unchanged
+
+`Gatehouse.SourceCache.fetch/4` SHALL look a file's cached result up by the
+object id the run's git listing gives for it when git lists the file as
+tracked and not modified, and SHALL read the file only when no result is
+cached under that id. A modified, untracked or unlisted file, or a run
+outside a git checkout, SHALL be read and keyed by its content hash as
+before. A result SHALL equal the result a fresh scan of the file's current
+content gives.
+
+#### Scenario: a cached run on an unchanged tree reads no tracked file {#verification/FR-1308/S1}
+- **GIVEN** a fixture checkout of 50 tracked `.ex` files whose scan results a first run cached, then one tracked file edited and not staged, and one untracked file added
+- **WHEN** a second run scans every file, its file reads traced
+- **THEN** it reads the edited and the untracked file only, and its results equal those of a run with an empty cache
