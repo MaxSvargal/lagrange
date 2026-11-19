@@ -66,7 +66,7 @@ Goal of the group: `mix gatehouse.limits` lists no `env_vars` row for `gatehouse
 
 ## 7. `lagrange_billing`
 
-- [ ] 7.1 Run `mix gatehouse.complexity --write --package packages/lagrange_billing`, commit the new `packages/lagrange_billing/complexity.ceiling` alone, with no comment on any row and each row at the measured count, as design D2 says, and run `mix gatehouse.limits`. Verify no complexity row of the package is listed and that no row was typed by hand (`git diff` shows the writer's six rows).
+- [x] 7.1 Run `mix gatehouse.complexity --write --package packages/lagrange_billing`, commit the new `packages/lagrange_billing/complexity.ceiling` alone, with no comment on any row and each row at the measured count, as design D2 says, and run `mix gatehouse.limits`. Verify no complexity row of the package is listed and that no row was typed by hand (`git diff` shows the writer's six rows).
   {no-behavior: a first row written by the tool; `verification/FR-1145/S1` is the evidence}
 
 ## 8. `lagrange_engine`
