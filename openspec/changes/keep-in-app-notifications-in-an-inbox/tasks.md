@@ -15,7 +15,12 @@
 
 ## 2. The channel and the topic
 
-- [ ] 2.1 Add the optional `address/1` callback to `Lagrange.Accounts.Notification.Channel`, answer it in a new `Lagrange.Accounts.Notification.InApp` adapter, make `Notification.channels/4` use it before the `MessengerLink` lookup, and forward `[:action, :recipient, :case, :title]` from `Channel.deliver/3` (D3). Verify `accounts/FR-087/S3` and the existing tests under `test/lagrange/accounts/notification*`. Oracle: a `channels/4` that still requires a `MessengerLink` drops `:in_app` and fails `FR-087/S1`. {tokens: 35000}
+- [x] 2.1 Add the optional `address/1` callback to `Lagrange.Accounts.Notification.Channel`, answer it in a new `Lagrange.Accounts.Notification.InApp` adapter, make `Notification.channels/4` use it before the `MessengerLink` lookup, and forward `[:action, :recipient, :case, :title]` from `Channel.deliver/3` (D3). Verify `accounts/FR-087/S3` and the existing tests under `test/lagrange/accounts/notification*`. Oracle: a `channels/4` that still requires a `MessengerLink` drops `:in_app` and fails `FR-087/S1`. {tokens: 35000}
+  Verify: `cd packages/lagrange_kernel && mix test test/lagrange/accounts/inbox_channel_test.exs test/lagrange/accounts/inbox_entry_test.exs test/lagrange/accounts/notification_preference_test.exs test/lagrange/accounts/notify_on_membership_test.exs test/lagrange/accounts/preference_channel_migration_test.exs test/promoted/refine_the_platform_and_framework/notification_action_test.exs` (FR-087/S1 through the port with a product that declares `:in_app`, FR-087/S3, and the existing notification tests green). `text:` is forwarded too, as the entry's body.
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/accounts/notification.ex -- `channels/4` takes every address from the `MessengerLink`s, as before
+  Caught-by: packages/lagrange_kernel/test/lagrange/accounts/inbox_channel_test.exs:61 -- "a declared in-app channel keeps the notification with no linked address"
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/accounts/notification/channel.ex -- the port forwards only `:action` to the adapter
+  Caught-by: packages/lagrange_kernel/test/lagrange/accounts/inbox_channel_test.exs:85 -- "a declared in-app channel keeps the notification with no linked address"
 - [ ] 2.2 Write `accounts/FR-089/S1` and `S2` first in `test/lagrange/accounts/inbox_topic_test.exs`; then broadcast `{:inbox, ...}` in `after_transaction` on `InboxEntry.topic/2`, and register the subscribe helper under `:pubsub_check` (D4). Verify both scenarios and `platform/FR-120`'s check. Oracle: a broadcast in `after_action` fires inside a rolled-back transaction and fails S2. {tokens: 25000}
 
 ## 3. Sender, readers and the effect

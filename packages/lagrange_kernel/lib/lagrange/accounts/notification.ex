@@ -133,7 +133,7 @@ defmodule Lagrange.Accounts.Notification do
 
       messengers =
         for {channel, true} <- answers, channel != :email do
-          address = channel in available && Map.get(addresses, channel)
+          address = channel in available && address(channel, user_id, addresses)
           if address, do: {channel, address}, else: {:email, nil}
         end
 
@@ -145,6 +145,21 @@ defmodule Lagrange.Accounts.Notification do
         )
 
         [{:email, nil}]
+    end
+  end
+
+  # An adapter that answers `address/1` needs no linked chat (`:in_app`);
+  # a messenger's address is the person's enabled link.
+  defp address(channel, user_id, links) do
+    adapter = Declaration.adapter(channel)
+
+    if adapter && Code.ensure_loaded?(adapter) && function_exported?(adapter, :address, 1) do
+      case adapter.address(user_id) do
+        {:ok, address} -> address
+        :none -> nil
+      end
+    else
+      Map.get(links, channel)
     end
   end
 end
