@@ -31,6 +31,8 @@ defmodule Lagrange.Integrations.Connection do
   postgres do
     table("integration_connections")
 
+    identity_wheres_to_sql(one_default_per_direction: "is_default = true AND state = 'active'")
+
     custom_indexes do
       index([:tenant_id, :id],
         name: "integration_connections_tenant_id_id_index",
@@ -52,7 +54,15 @@ defmodule Lagrange.Integrations.Connection do
       authorize_if({ProductAllows, member: ActorIsOrganizationMember})
     end
 
-    policy action([:activate, :resume, :pause, :archive, :update_settings, :replace_credentials]) do
+    policy action([
+             :activate,
+             :resume,
+             :pause,
+             :archive,
+             :update_settings,
+             :replace_credentials,
+             :make_default
+           ]) do
       forbid_unless({ProductAllows, member: ActorIsOrganizationMember})
       authorize_if(expr(tenant_id == ^context(:tenant_id)))
     end
@@ -145,6 +155,14 @@ defmodule Lagrange.Integrations.Connection do
 
     create_timestamp(:inserted_at)
     update_timestamp(:updated_at)
+  end
+
+  identities do
+    # One default active connection per organization and direction
+    # (`platform/FR-291`); a paused or archived former default does not count.
+    identity(:one_default_per_direction, [:direction],
+      where: expr(default? == true and state == :active)
+    )
   end
 
   actions do
@@ -241,6 +259,28 @@ defmodule Lagrange.Integrations.Connection do
       require_atomic?(false)
       change(Changes.Inputs)
       change(Changes.BackToDraft)
+    end
+
+    update :make_default do
+      description("""
+      Makes the active connection its direction's default; the previous
+      default stops being the default in the same transaction.
+      """)
+
+      accept([])
+      require_atomic?(false)
+
+      validate(attribute_equals(:state, :active),
+        message: "only an active connection can be the default"
+      )
+
+      change(Changes.MakeDefault)
+    end
+
+    update :clear_default do
+      description("Stops the connection being its direction's default.")
+      accept([])
+      change(set_attribute(:default?, false))
     end
   end
 

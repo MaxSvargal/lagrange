@@ -35,6 +35,7 @@ defmodule Lagrange.Integrations do
       define(:archive, action: :archive)
       define(:update_settings, action: :update_settings, args: [:settings])
       define(:replace_credentials, action: :replace_credentials, args: [:credentials])
+      define(:make_default, action: :make_default)
     end
   end
 

@@ -23,7 +23,12 @@
   Caught-by: packages/lagrange_kernel/test/lagrange/integrations/connection_test.exs:135 -- "the creator reads the settings and never the credentials"
   Fault-injection: packages/lagrange_kernel/lib/lagrange/integrations.ex -- `deliver/4` reads the named connection without the caller's tenant
   Caught-by: packages/lagrange_kernel/test/lagrange/integrations/connection_test.exs:118 -- "another organization's delivery naming the connection is refused as if it did not exist"
-- [ ] 2.2 Write `platform/FR-291/S1` and `S2` first in `test/lagrange/integrations/default_connection_test.exs`; then add the partial identity and `make_default` (D3). Verify both scenarios. Oracle: an identity without the `state = 'active'` clause refuses a second default after the first is archived; a `make_default` that clears the old default after the insert violates the identity and fails S1. {tokens: 25000}
+- [x] 2.2 Write `platform/FR-291/S1` and `S2` first in `test/lagrange/integrations/default_connection_test.exs`; then add the partial identity and `make_default` (D3). Verify both scenarios. Oracle: an identity without the `state = 'active'` clause refuses a second default after the first is archived; a `make_default` that clears the old default after the insert violates the identity and fails S1. {tokens: 25000}
+  Verify: `cd packages/lagrange_kernel && mix test test/lagrange/integrations/default_connection_test.exs` (3 tests: FR-291/S1 twice, FR-291/S2 green). `make_default` clears the previous default in any state, so a paused default replaced while paused resumes as not the default; `archive` already clears the flag, so the identity's state clause matters for a paused former default rather than an archived one.
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/integrations/changes/make_default.ex -- the previous default cleared after the update instead of before it
+  Caught-by: packages/lagrange_kernel/test/lagrange/integrations/default_connection_test.exs:65 -- "a new default replaces the old, and the next delivery goes through it"
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/integrations.ex -- the default lookup of `deliver/4` ignores the connection's state
+  Caught-by: packages/lagrange_kernel/test/lagrange/integrations/default_connection_test.exs:78 -- "with no active connection for the direction, a delivery is refused and nothing is sent"
 
 ## 3. Delivering and pausing
 
