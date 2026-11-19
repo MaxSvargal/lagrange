@@ -21,7 +21,12 @@
   Caught-by: packages/lagrange_kernel/test/lagrange/accounts/inbox_channel_test.exs:61 -- "a declared in-app channel keeps the notification with no linked address"
   Fault-injection: packages/lagrange_kernel/lib/lagrange/accounts/notification/channel.ex -- the port forwards only `:action` to the adapter
   Caught-by: packages/lagrange_kernel/test/lagrange/accounts/inbox_channel_test.exs:85 -- "a declared in-app channel keeps the notification with no linked address"
-- [ ] 2.2 Write `accounts/FR-089/S1` and `S2` first in `test/lagrange/accounts/inbox_topic_test.exs`; then broadcast `{:inbox, ...}` in `after_transaction` on `InboxEntry.topic/2`, and register the subscribe helper under `:pubsub_check` (D4). Verify both scenarios and `platform/FR-120`'s check. Oracle: a broadcast in `after_action` fires inside a rolled-back transaction and fails S2. {tokens: 25000}
+- [x] 2.2 Write `accounts/FR-089/S1` and `S2` first in `test/lagrange/accounts/inbox_topic_test.exs`; then broadcast `{:inbox, ...}` in `after_transaction` on `InboxEntry.topic/2`, and register the subscribe helper under `:pubsub_check` (D4). Verify both scenarios and `platform/FR-120`'s check. Oracle: a broadcast in `after_action` fires inside a rolled-back transaction and fails S2. {tokens: 25000}
+  Verify: `cd packages/lagrange_kernel && mix test test/lagrange/accounts/inbox_topic_test.exs test/lagrange/accounts/inbox_reads_test.exs test/lagrange/accounts/inbox_entry_test.exs test/lagrange/accounts/inbox_channel_test.exs` (FR-089/S1 and S2 green), and at the root `mix pubsub.check packages/*/lib` (none new); a probe source whose plain module calls `InboxEntry.subscribe/2` is reported by `Lagrange.Resource.PubSub.Check.scan/2` under the root config. `mark_read` is not atomic, so its broadcast runs after the transaction; `mark_all_read` marks quietly and tells the count once.
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/accounts/inbox_entry/broadcast.ex -- the broadcast runs in `after_action` instead of `after_transaction`
+  Caught-by: packages/lagrange_kernel/test/lagrange/accounts/inbox_topic_test.exs:74 -- "a rolled-back write is silent"
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/accounts/inbox_entry/mark_all_read.ex -- the bulk marks are not quiet, so each tells its own count
+  Caught-by: packages/lagrange_kernel/test/lagrange/accounts/inbox_topic_test.exs:58 -- "a new entry reaches a live view"
 
 ## 3. Sender, readers and the effect
 

@@ -9,6 +9,9 @@ defmodule Lagrange.Accounts.InboxEntry do
   `keep` is the platform's write, made by the in-app channel adapter with
   `authorize?: false`; no actor may call it. A person lists, counts and
   marks only their own entries in the bound organization (`accounts/FR-088`).
+  After each committed write the new unread count, with a kept entry, goes
+  out on `topic/2` (`accounts/FR-089`); a live view follows it with
+  `subscribe/2`.
   """
   @moduledoc tier: :public
   use Ash.Resource,
@@ -137,6 +140,7 @@ defmodule Lagrange.Accounts.InboxEntry do
       upsert_identity(:one_entry_per_case)
       upsert_fields([:subject_ref, :title, :body, :action, :read_at, :updated_at])
       change(set_attribute(:read_at, nil))
+      change({Lagrange.Accounts.InboxEntry.Broadcast, entry?: true})
     end
 
     read :inbox do
@@ -148,7 +152,11 @@ defmodule Lagrange.Accounts.InboxEntry do
     update :mark_read do
       description("Marks one of the actor's entries read.")
       accept([])
+      # The broadcast runs after the transaction, which an atomic write has
+      # no hook for.
+      require_atomic?(false)
       change(set_attribute(:read_at, &DateTime.utc_now/0))
+      change({Lagrange.Accounts.InboxEntry.Broadcast, entry?: false})
     end
 
     action :mark_all_read do
@@ -166,4 +174,17 @@ defmodule Lagrange.Accounts.InboxEntry do
     strategy(:attribute)
     attribute(:tenant_id)
   end
+
+  @doc "The topic a person's inbox writes in one organization go out on (`accounts/FR-089`)."
+  @spec topic(Ash.UUID.t(), Ash.UUID.t()) :: String.t()
+  def topic(tenant_id, user_id),
+    do: Lagrange.Tenancy.topic(tenant_id) <> ":user:#{user_id}:notifications"
+
+  @doc """
+  Subscribes the calling live view to `topic/2`. Only a live view calls it
+  (`platform/FR-120`): PubSub drops messages on a restart.
+  """
+  @spec subscribe(Ash.UUID.t(), Ash.UUID.t()) :: :ok | {:error, term()}
+  def subscribe(tenant_id, user_id),
+    do: Phoenix.PubSub.subscribe(Lagrange.Platform.Config.pubsub(), topic(tenant_id, user_id))
 end
