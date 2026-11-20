@@ -7,7 +7,10 @@
 
 ## 2. The renumber task
 
-- [ ] 2.1 Write `verification/FR-1382/S1` to `S3` first in `packages/gatehouse_openspec/test/mix/tasks/gatehouse_openspec_renumber_test.exs` over the `main` and lane fixture of `renumber_test.exs`; red on the base (no task). Then add `Gatehouse.OpenSpec.Renumber.change/3`, sharing the hand-back's collision, file and replace code, with ids from `IdNext.reserve/4`, and `mix gatehouse.openspec.renumber CHANGE [--base REF]`; add its row to the orchestrator's `references/tools.md`. Verify S1 to S3 and `renumber_test.exs`. Oracle: allocating with `IdNext.next/4` leaves the id unreserved and fails S1's reservation assertion; writing before the status check fails S2's "no file changes". {tokens: 50000}
+- [x] 2.1 Write `verification/FR-1382/S1` to `S3` first in `packages/gatehouse_openspec/test/mix/tasks/gatehouse_openspec_renumber_test.exs` over the `main` and lane fixture of `renumber_test.exs`; red on the base (no task). Then add `Gatehouse.OpenSpec.Renumber.change/3`, sharing the hand-back's collision, file and replace code, with ids from `IdNext.reserve/4`, and `mix gatehouse.openspec.renumber CHANGE [--base REF]`; add its row to the orchestrator's `references/tools.md`. Verify S1 to S3 and `renumber_test.exs`. Oracle: allocating with `IdNext.next/4` leaves the id unreserved and fails S1's reservation assertion; writing before the status check fails S2's "no file changes". {tokens: 50000}
+  Verify: `mix test test/mix/tasks/gatehouse_openspec_renumber_test.exs test/gatehouse/open_spec/renumber_test.exs` in packages/gatehouse_openspec, 7 passed; S1 to S3 red on the base (no task).
+  Fault-injection: allocated with `IdNext.next/4` in `Renumber.change/3`.
+  Caught-by: verification/FR-1382/S1 (the reservation assertion).
 
 ## 3. Gates
 
