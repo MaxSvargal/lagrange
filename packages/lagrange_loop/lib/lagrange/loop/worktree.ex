@@ -212,13 +212,14 @@ defmodule Lagrange.Loop.Worktree do
   @doc """
   Commits every change in the worktree as `task` of `change` through
   `Gatehouse.OpenSpec.TaskCommit` (`coding-loop/FR-145`), the one task
-  commit shape a lane writes too, under the runner's environment. `subject`
-  is the closing note's subject, if any (`coding-loop/FR-237`).
+  commit shape a lane writes too, under the runner's environment. `subjects`
+  are the given subjects: `note:` the closing note's (`coding-loop/FR-237`),
+  `subject:` a person's answer to a refused commit (`coding-loop/FR-606`).
   """
-  @spec commit_task(Path.t(), String.t(), String.t(), String.t() | nil) ::
+  @spec commit_task(Path.t(), String.t(), String.t(), keyword()) ::
           {:ok, String.t()} | {:error, term()}
-  def commit_task(path, change, task, subject) do
-    opts = [env: Git.runner_env(), note: subject]
+  def commit_task(path, change, task, subjects) do
+    opts = [env: Git.runner_env()] ++ Keyword.take(subjects, [:note, :subject])
 
     with {:ok, _} <- Git.run(path, ["add", "-A"]),
          {:ok, sha} <- TaskCommit.commit(path, change, task, [], opts),
