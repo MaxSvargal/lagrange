@@ -162,7 +162,9 @@ defmodule Gatehouse.Tests.Lanes do
       args in [[], ["--full"]] ->
         Gatehouse.HeavyRun.hold(
           Enum.join(["mix test.lanes" | args], " "),
-          fn -> run(lanes, selection, Keyword.merge([root: root, table: table], opts)) end,
+          fn ->
+            run(lanes, selection, Keyword.merge([root: root, table: table, full: true], opts))
+          end,
           root: root
         )
 
@@ -261,6 +263,9 @@ defmodule Gatehouse.Tests.Lanes do
   node's registered one, so a caller with a pool of its own shares none (`testing/FR-1333`).
   `gate:` the gate whose test step this is: in `"prepush"` each lane prints its
   totals as it ends and the step ten serial rows (`testing/FR-1291`).
+  `full: true`, a full run's: each lane prints its totals as it ends whatever
+  the gate, a partition its own, and a partitioned lane one line once its
+  last partition ends or is stopped (`testing/FR-1421`).
   `:ok`, or `{:warned, detail}` when a red lane's failed tests each passed
   every rerun alone (`testing/FR-1006`); a failure raises.
   """
@@ -534,6 +539,8 @@ defmodule Gatehouse.Tests.Lanes do
     keep_going? = Keyword.get(opts, :keep_going, System.get_env("GATEHOUSE_KEEP_GOING") == "1")
     reruns = Keyword.get_lazy(opts, :alone_reruns, &alone_reruns/0)
     partitions = partition_pool(lanes)
+    # testing/FR-1421: a full run's partition totals, merged per lane.
+    totals = if opts[:full], do: LaneTotals.merging()
     rss_peaks = lane_peaks(Store.default(root))
     fallback = Gatehouse.Budget.cost("lane")
 
@@ -584,6 +591,7 @@ defmodule Gatehouse.Tests.Lanes do
 
             if slot == :stopped or :atomics.get(stop, 1) != 0 do
               if slot != :stopped, do: send(slots, {:give, self()})
+              if totals, do: LaneTotals.merge(totals, name, :stopped)
               :not_started
             else
               {env, partition} = take_partition(partitions, index, app_dir, env)
@@ -620,7 +628,13 @@ defmodule Gatehouse.Tests.Lanes do
               send(slots, {:give, self()})
               send(peaks, {:peak, name, peak, watched})
               ms = System.monotonic_time(:millisecond) - began
-              LaneTotals.print(opts[:gate], name, app_dir, lane_args, log, ms, root)
+
+              if totals do
+                part = LaneTotals.full(name, app_dir, lane_args, env, log, ms, root)
+                LaneTotals.merge(totals, name, part)
+              else
+                LaneTotals.print(opts[:gate], name, app_dir, lane_args, log, ms, root)
+              end
 
               if status == 0 do
                 record_lane(root, lane_key, ms)
@@ -681,6 +695,7 @@ defmodule Gatehouse.Tests.Lanes do
 
     Agent.stop(partitions)
     Agent.stop(waiters)
+    if totals, do: Agent.stop(totals)
     Enum.each(runs, fn {name, log, _task} -> report_side_by_side(name, log, statuses[name]) end)
     check_predictions(root)
     StartOverhead.finish(Store.default(root), lane_starts([]))
@@ -743,6 +758,7 @@ defmodule Gatehouse.Tests.Lanes do
 
         Mix.raise(
           "the suite failed in: #{Enum.join(failed, ", ")}" <>
+            partition_reruns(failed, lanes) <>
             fails_alone(bugs) <>
             not_started(held_back, stopper) <> not_rerun(not_rerun, rerun_stop) <> unclean(left)
         )
@@ -783,6 +799,15 @@ defmodule Gatehouse.Tests.Lanes do
       true ->
         under_load(:ok, under_load, reruns)
     end
+  end
+
+  # testing/FR-1421: the command that reruns each failed partition alone.
+  defp partition_reruns(failed, lanes) do
+    for name <- failed,
+        {^name, app_dir, args, env} <- lanes,
+        command = LaneTotals.rerun(args, env),
+        into: "",
+        do: "\nrerun: #{command} (#{name}, in #{if app_dir == "", do: ".", else: app_dir})"
   end
 
   defp fails_alone([]), do: ""
