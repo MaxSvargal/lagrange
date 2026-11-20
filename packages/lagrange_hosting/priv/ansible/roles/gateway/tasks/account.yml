@@ -79,7 +79,7 @@
   ansible.builtin.assert:
     that: >-
       (lagrange_gateway_authorized.content | default('') | b64decode).splitlines() | reject('match', '^\s*(#|$)')
-      | reject('match', '^restrict,command="' ~ lagrange_gateway_launcher ~ ' ') | list | length == 0
+      | reject('match', '^restrict,command="' ~ (lagrange_gateway_userns + [lagrange_gateway_launcher]) | join(' ') ~ ' ') | list | length == 0
     fail_msg: "{{ lagrange_gateway_home }}/.ssh/authorized_keys holds a key not restricted to {{ lagrange_gateway_launcher }}"
     quiet: true
   when: not ansible_check_mode
