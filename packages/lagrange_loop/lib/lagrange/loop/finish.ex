@@ -209,6 +209,40 @@ defmodule Lagrange.Loop.Finish do
       Enum.any?(path |> Path.split() |> Enum.drop(-1), &(&1 in @build_dirs))
   end
 
+  @doc """
+  The one agent-owned finding naming each scenario of `change`'s spec deltas
+  in `worktree` that no test is keyed by, or `nil`; a tree with no test
+  directory reads nothing (`coding-loop/FR-615`).
+  """
+  @spec unkeyed(Path.t(), String.t()) :: map() | nil
+  def unkeyed(worktree, change) do
+    settings = Gatehouse.OpenSpec.settings(worktree)
+    dir = Path.join([worktree, Gatehouse.OpenSpec.Tree.changes_dir(settings[:root]), change])
+
+    ids =
+      for file <- Path.wildcard(Path.join(dir, "specs/**/spec.md")),
+          id <- Gatehouse.OpenSpec.Ids.scenario_ids(File.read!(file)),
+          uniq: true,
+          do: id
+
+    unkeyed =
+      if ids == [] or Gatehouse.OpenSpec.ScenarioLinks.app_dirs(worktree, settings) == [],
+        do: [],
+        else:
+          for({id, []} <- Gatehouse.OpenSpec.ScenarioLinks.linking_tests(worktree, ids), do: id)
+
+    if unkeyed != [] do
+      %{
+        step: "unkeyed_scenarios",
+        file: nil,
+        line: nil,
+        message: "no test is keyed by " <> Enum.join(Enum.sort(unkeyed), ", "),
+        fix: "tag a test with each id, @tag scenario: \"ID\"",
+        owner: :agent
+      }
+    end
+  end
+
   @doc "The paths `tree` adds over `HEAD` in `worktree`."
   @spec added(Path.t(), String.t()) :: [String.t()]
   def added(worktree, tree) do

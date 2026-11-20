@@ -1521,9 +1521,22 @@ defmodule Lagrange.Loop.Runner do
       st.check.(st.worktree, gate, st.base, gate_opts(st, task.change, task.id))
       |> Map.put_new_lazy(:tree, fn -> Worktree.snapshot_tree(st.worktree) end)
 
-    check = add_finding(check, Finish.build_output(Finish.added(st.worktree, check.tree)))
+    check =
+      check
+      |> add_finding(Finish.build_output(Finish.added(st.worktree, check.tree)))
+      |> add_finding(
+        if last_open?(st.worktree, task), do: Finish.unkeyed(st.worktree, task.change)
+      )
+
     event = trace(st, task.change, task.id, gate, check)
     check |> Map.put(:event, event.seq) |> ran_out(st, task.change, gate)
+  end
+
+  defp last_open?(worktree, task) do
+    tasks = Tasks.all(worktree, task.change)
+
+    Enum.any?(tasks, &(&1.id == task.id)) and
+      Enum.all?(tasks, &(&1.box == :ticked or &1.id == task.id))
   end
 
   defp add_finding(check, nil), do: check
