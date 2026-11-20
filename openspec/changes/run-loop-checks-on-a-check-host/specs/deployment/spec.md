@@ -66,3 +66,19 @@ has not run a gate yet.
 - **GIVEN** a loop host converged once, with a lane-gate row and no gate run since
 - **WHEN** `lagrange-lane-gate REPO heavy seat --json` runs
 - **THEN** it exits 0 with the seat's report
+
+#### Scenario: a seat answers after a run that moved the lock {#deployment/FR-457/S2}
+- **GIVEN** a lane-gate run whose commit locks a dependency at another revision than its base, ended with the clone back at the base
+- **WHEN** `lagrange-lane-gate REPO heavy seat --json` runs
+- **THEN** it exits 0 with the seat's report rather than a lock mismatch
+
+### Requirement: `deployment/FR-458` - a lane-gate run has its repository's environment
+A run of `lagrange-lane-gate REPO` SHALL have the `env` of the repository's
+row, as the loop checkout's runs have it, so a gate that picks its database
+or toolchain from that environment runs the same on a check host as on the
+loop host.
+
+#### Scenario: the row's env reaches the gate unit {#deployment/FR-458/S1}
+- **GIVEN** a loop host row whose repository has `env: %{"RESHER_TEST_PG" => "container"}` and a lane-gate seat
+- **WHEN** the converge writes the lane-gate settings and a gate run starts
+- **THEN** the settings carry `RESHER_TEST_PG=container` and the unit's environment has it

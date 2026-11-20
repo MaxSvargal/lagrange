@@ -18,8 +18,10 @@
   Verify: `cd packages/lagrange_host && mix test test/toolchain_probe_cwd_test.exs` green.
 - [x] 2.5 Write `deployment/FR-455/S2` first in `packages/lagrange_host/test/loop_forward_key_row_test.exs`; it is red on the base, where `forward_key` reads as a credential. Then let `LoopRows` pass it. Oracle: passing every key ending `_key` lets `api_key` through. {tokens: 10000}
   Verify: `cd packages/lagrange_host && mix test test/loop_forward_key_row_test.exs test/loop_repo_env_test.exs` green.
-- [ ] 2.6 Write `deployment/FR-457/S1` first in `packages/lagrange_host/test/loop_host_lane_gate_warm_test.exs`; it is red on the base, where the clones are made with `--no-checkout` and `mix gatehouse.heavy` finds no `mix.exs`. Then check the first clone out and run its setup as the loop checkouts' setup runs, keyed by the lock file. Oracle: checking out every seat's clone costs a full tree per seat and fails the disk assertion. {tokens: 50000}
+- [ ] 2.6 Write `deployment/FR-457/S1` and `S2` first in `packages/lagrange_host/test/loop_host_lane_gate_warm_test.exs`; it is red on the base, where the clones are made with `--no-checkout` and `mix gatehouse.heavy` finds no `mix.exs`. Then check the first clone out and run its setup as the loop checkouts' setup runs, keyed by the lock file. Oracle: checking out every seat's clone costs a full tree per seat and fails the disk assertion. {tokens: 50000}
   Verify: `cd packages/lagrange_host && mix test test/loop_host_lane_gate_warm_test.exs test/loop_host_lane_gate_test.exs` green.
+- [ ] 2.7 Write `deployment/FR-458/S1` first in `packages/lagrange_host/test/loop_host_lane_gate_env_test.exs`; it is red on the base, where `lane-gate.env.j2` carries no row env and `systemd-run` sets only `GATEHOUSE_LOCAL_ONLY`. Then write the row's `env` into the lane-gate settings and pass each to the unit with `--setenv`. Oracle: writing the env only into the settings file leaves the unit without it. {tokens: 30000}
+  Verify: `cd packages/lagrange_host && mix test test/loop_host_lane_gate_env_test.exs test/loop_host_lane_gate_test.exs` green.
 
 ## 3. Gates
 
