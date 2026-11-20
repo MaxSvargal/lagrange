@@ -1,6 +1,7 @@
 ## 1. Baseline
 
 - [ ] 1.1 {no-behavior: measurement; its result edits proposal.md Metric} On the Mac at a load under 12 and from the dev1 ledger, time the two parts of today's `packages compile alone`: the six `mix compile --warnings-as-errors` runs and `Ops.Starter.check/1` (run `mix gatehouse.step "packages compile alone"` with the step's output timestamps, three runs). Record both with `MEASURED <date>` in `docs/agents/measurements.md` and restate the expected saving in proposal.md, Metric. Verify the rows and the restated line are there. {tokens: 15000}
+- [ ] 1.2 {no-behavior: measurement; its result edits proposal.md Metric} From the dev1 prepush logs of the last 7 days (`~/loops/logs/prepush-*.log`, read only), record per Lagrange run whether `gettext` checked any package, its seconds, and the seconds from its end to the first lane's start. Record them with `MEASURED <date>` in `docs/agents/measurements.md`. Verify the row names every run the logs hold. {tokens: 10000}
 
 ## 2. One compile (`testing/FR-1363` S2)
 
@@ -11,10 +12,16 @@
 - [ ] 3.1 After 2.1, write `testing/FR-1363/S1`, `S3` and `S4` first in `ops/test/gates/starter_beside_suites_test.exs` with the held-step harness of `beside_suites_test.exs`; red on the base, where `affected` needs `packages compile alone`. Then replace that step in `Ops.Gates` with a `starter` step (`run: Ops.Starter.check/1`, `needs: ["boundary.packages"]`, class `:reads`, in `@slotted`), drop it from `@build_writers`, and reduce `Runs.packages_compile_alone/0` accordingly (design D2, D4). Update `beside_suites_test.exs`'s writers list (Test-Rewrite: the suites no longer need the starter, which is what this change claims). Verify S1, S3, S4, `beside_suites_test.exs`, `read_only_beside_test.exs`, `static_independence_test.exs` and `mix gates.check`. Oracle: a starter step with no `needs:` starts before `boundary.packages` ends and races its `_build`; S1 checks the starter's start is after `boundary.packages` ends. {tokens: 40000}
 - [ ] 3.2 {no-behavior: docs} After 3.1, replace `packages compile alone` with `starter` in `docs/agents/gates.md` and any `docs/agents/` step table. Verify `rg -n "packages compile alone" docs/agents` finds only history notes and `mix precommit` passes `doc_links`. {tokens: 5000}
 
-## 4. Measure
+## 4. `gettext` per package (`testing/FR-1426`)
 
-- [ ] 4.1 {no-behavior: measurement} After 3.1 reaches the dev1 seat, read three prepush runs: `compile` end to `affected` start, and the `starter` step's time. Record them `MEASURED <date>` beside 1.1 and compare with proposal.md, Metric. {tokens: 10000}
+- [ ] 4.1 After 3.1, write `testing/FR-1426/S1` to `S3` first in `ops/test/gates/gettext_per_package_test.exs` with the held-step harness of `ops/test/gates/suites_wait_test.exs` and `catalogues/2`'s `check:` option; S1 is red on the base, where the suites need `gettext`. Then add `gettext` to `@per_package_writers` and to `Runs.build_writers/1`, and mark packages in `Runs.catalogues/2` (design D5). Verify S1 to S3, `suites_wait_test.exs`, `beside_suites_test.exs`, `static_skip_test.exs`, `runs_test.exs` and `mix gates.check`. Oracle: `gettext` in `@per_package_writers` with no marks makes every lane wait for the step's end, so S1 fails; marks without the hash skip leave `a` held in S3. {tokens: 35000}
+- [ ] 4.2 {no-behavior: docs} After 4.1, add `gettext` beside `boundary.packages` as a per-package writer in `docs/agents/gates.md`. Verify `mix precommit` passes `doc_links`. {tokens: 3000}
 
-## 5. Gates
+## 5. Measure
 
-- [ ] 5.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate shorten-the-writer-chain-before-the-suites --strict`. Verify each exits 0. {tokens: 10000}
+- [ ] 5.1 {no-behavior: measurement} After 3.1 reaches the dev1 seat, read three prepush runs: `compile` end to `affected` start, and the `starter` step's time. Record them `MEASURED <date>` beside 1.1 and compare with proposal.md, Metric. {tokens: 10000}
+- [ ] 5.2 {no-behavior: measurement} After 4.1 reaches the dev1 seat, read 5 prepush runs where `gettext` checks packages: its seconds and the seconds from its end to the first lane's start. Record them `MEASURED <date>` beside 1.2 and compare with proposal.md, Metric. Verify the row is there. {tokens: 8000}
+
+## 6. Gates
+
+- [ ] 6.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate shorten-the-writer-chain-before-the-suites --strict`. Verify each exits 0. {tokens: 10000}
