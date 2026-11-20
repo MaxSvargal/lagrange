@@ -35,7 +35,9 @@
   - Verify: `sandbox/FR-331/S1` and S2 green in `cold_start_snapshot_test.exs` (3 tests), the rest of `test/lagrange/hosting/web` unchanged and green.
   - Fault-injection: the `cookie` header left out of the anonymous check / Caught-by: S2 red
 - [ ] 5.2 Make the swap script replace the page once a `HEAD` probe gets a non-503 answer, and hold a submitted form until then; oracle: `sandbox/FR-331/S3` and S4 in `packages/lagrange_hosting/test/lagrange/hosting/web/cold_start_snapshot_browser_test.exs` with `lagrange_browser`, S4 failing when the form posts to the sleeping host.
-- [ ] 5.3 Hold a waking request up to `hold_ms` (8000 default, 0 off) with at most 32 held per environment, then answer `307` to the same URL or fall back to the snapshot or the page; oracle: `sandbox/FR-332/S1` to S3 in `packages/lagrange_hosting/test/lagrange/hosting/web/cold_start_hold_test.exs` with a fake start of 3 s and one longer than the hold.
+- [x] 5.3 Hold a waking request up to `hold_ms` (8000 default, 0 off) with at most 32 held per environment, then answer `307` to the same URL or fall back to the snapshot or the page; oracle: `sandbox/FR-332/S1` to S3 in `packages/lagrange_hosting/test/lagrange/hosting/web/cold_start_hold_test.exs` with a fake start of 3 s and one longer than the hold.
+  - Verify: `sandbox/FR-332/S1` to S3 green in `cold_start_hold_test.exs` (3 tests, about 7 s); the package suite sets `hold_ms: 0` so the other cold-start tests answer at once. A request the snapshot can answer gets it at once, not after the hold: the visitor sees the page sooner, and the swap script brings the live page.
+  - Fault-injection: the per-environment bound check removed / Caught-by: S3 red
 - [ ] 5.4 Add `hold_ms` and `snapshot_max_bytes` to the hosting extension's config keys and the hosting usage rules, and a `CHANGELOG.md` entry and `api.snapshot` rows; oracle: `mix gatehouse.api` and `mix gatehouse.surface` pass.
 
 ## 6. Products

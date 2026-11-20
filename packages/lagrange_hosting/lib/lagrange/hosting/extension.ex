@@ -20,6 +20,7 @@ defmodule Lagrange.Hosting.Extension do
       Routing.Pacing,
       Routing.AuthorizationLedger,
       {Registry, keys: :unique, name: Hosting.StatusWatcher.Registry},
+      {Registry, keys: :duplicate, name: Hosting.Web.ColdStart.Holds},
       Hosting.RefusalCollector,
       Hosting.StartGate,
       {DynamicSupervisor, strategy: :one_for_one, name: Hosting.StatusWatcher.Supervisor},
@@ -290,6 +291,21 @@ defmodule Lagrange.Hosting.Extension do
            former: ["<APP>_IDLE_STOP_ENABLED"],
            not_in: [:test],
            parse: &(&1 == "true")
+         ]
+       ]},
+      {:lagrange_hosting, Hosting.Web.ColdStart,
+       [
+         hold_ms: [
+           type: :non_neg_integer,
+           variable: "LAGRANGE_COLD_START_HOLD_MS",
+           parse: &String.to_integer/1,
+           default: 8_000
+         ],
+         snapshot_max_bytes: [
+           type: :non_neg_integer,
+           variable: "LAGRANGE_SNAPSHOT_MAX_BYTES",
+           parse: &String.to_integer/1,
+           default: 5_000_000
          ]
        ]},
       {:lagrange_hosting, Hosting.StartGate,

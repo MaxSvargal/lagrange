@@ -52,6 +52,9 @@ defmodule Lagrange.Hosting.Web.ColdStart do
   # Seconds. Short: the page's refresh interval is what the requester feels.
   @default_retry_after 5
 
+  @default_hold_ms 8_000
+  @hold_bound 32
+  @hold_poll_ms 250
   @probe_header "x-lagrange-snapshot-probe"
 
   @swap_script ~S"""
@@ -306,8 +309,64 @@ defmodule Lagrange.Hosting.Web.ColdStart do
   defp waking(conn, environment_id) do
     case snapshot(conn, environment_id) do
       %PageSnapshot{} = page -> serve_snapshot(conn, page)
-      nil -> starting(conn)
+      nil -> held(conn, environment_id)
     end
+  end
+
+  @doc "How many requests one environment may hold at once."
+  @spec hold_bound() :: pos_integer()
+  def hold_bound, do: @hold_bound
+
+  defp held(conn, environment_id) do
+    hold_ms = Keyword.get(config(), :hold_ms, @default_hold_ms)
+
+    if hold_ms > 0 and get_req_header(conn, @probe_header) == [] and
+         Process.whereis(__MODULE__.Holds) do
+      {:ok, _owner} = Registry.register(__MODULE__.Holds, environment_id, nil)
+
+      try do
+        if Registry.count_match(__MODULE__.Holds, environment_id, :_) <= @hold_bound and
+             awake?(environment_id, System.monotonic_time(:millisecond) + hold_ms) do
+          again(conn)
+        else
+          starting(conn)
+        end
+      after
+        Registry.unregister(__MODULE__.Holds, environment_id)
+      end
+    else
+      starting(conn)
+    end
+  end
+
+  defp awake?(environment_id, deadline) do
+    case GatewayBackend.sandbox_report(environment_id) do
+      {:ok, %{state: :running}} ->
+        true
+
+      _not_yet ->
+        remaining = deadline - System.monotonic_time(:millisecond)
+
+        if remaining > 0 do
+          Process.sleep(min(@hold_poll_ms, remaining))
+          awake?(environment_id, deadline)
+        else
+          false
+        end
+    end
+  end
+
+  defp again(conn) do
+    location =
+      if conn.query_string == "",
+        do: conn.request_path,
+        else: conn.request_path <> "?" <> conn.query_string
+
+    conn
+    |> put_resp_header("location", location)
+    |> put_resp_header("cache-control", "no-store")
+    |> send_resp(307, "")
+    |> halt()
   end
 
   defp snapshot(%Plug.Conn{method: method} = conn, environment_id)
