@@ -21,6 +21,34 @@ defmodule Gatehouse.Tests.Settings do
   `setup_rebuilds` rule (`testing/FR-1100`). None changes a test's key. `inert_uses:` names the
   modules whose `use` does not drive the module that has it in the node
   reach (`testing/FR-1296`, SCR-005 of `select-tests-by-the-functions-they-reach`).
+
+  `partitions:` (`:auto`) is how many partitions a full run (`mix
+  gatehouse.lanes` with no arguments) splits each `:partitioned` lane into,
+  a positive integer or `:auto` (`testing/FR-1418`). The lane table's
+  `partitions/0` and then `GATEHOUSE_TEST_PARTITIONS` come before it; `:auto`
+  is the seat's CPUs (`Gatehouse.HeavyRun.Seat.cpus/0`) over the host's heavy
+  seats (`GATEHOUSE_HOST_HEAVY_RUNS`, else the product's), held between 2
+  and 8. The count is fixed when the lanes are built; how many run at once
+  stays the lane pool's. `1` runs the lane unsplit. It keys no test.
+
+  Every lane starts with `GATEHOUSE_LANE_CASES`, the `--max-cases` it runs
+  after the lane pool admitted and resized it (`testing/FR-1419`); a pinned
+  `cases/0` total is spread over a full run's partitions. The pool holds a
+  further lane while the seat's five-minute load is at or over its ceiling
+  and always starts the first (`testing/FR-1420`). A full run prints each
+  lane's totals, a partition's own, one line per partitioned lane and a red
+  partition's rerun command (`testing/FR-1421`).
+
+  A product that splits its suite this way:
+
+  1. Sizes its test database pool from `GATEHOUSE_LANE_CASES` (falling back
+     to its own figure outside Gatehouse), then drops `cases/0` from its lane
+     table, so the live pool sizes each partition.
+  2. Declares `partitions: N` here when `:auto` does not fit its host.
+  3. Keeps one test database per partition (`MIX_TEST_PARTITION` in its
+     name), created and migrated by its `mix test` alias.
+  4. Keeps moving `async: false` files to async: the slowest partition is
+     bounded by its share of the sync files.
   """
 
   defstruct [
@@ -47,7 +75,8 @@ defmodule Gatehouse.Tests.Settings do
     item_floor: [files: 4, seconds: 20],
     merge_floor: nil,
     admission_window: 5,
-    inert_uses: []
+    inert_uses: [],
+    partitions: :auto
   ]
 
   @flake [min_events: 2, rate: 0.01, min_runs: 20, days: 28]
@@ -77,6 +106,7 @@ defmodule Gatehouse.Tests.Settings do
     admission_window: 5,
     inert_uses: [],
     fixture_builders: [],
+    partitions: :auto,
     # Read by `priv/mix/gate_slot.exs` before compile (`testing/FR-1247`).
     offload_wait: 60
   ]
@@ -126,7 +156,8 @@ defmodule Gatehouse.Tests.Settings do
       item_floor: Keyword.validate!(section[:item_floor], files: 4, seconds: 20),
       merge_floor: section[:merge_floor],
       admission_window: section[:admission_window],
-      inert_uses: section[:inert_uses]
+      inert_uses: section[:inert_uses],
+      partitions: partitions!(section[:partitions])
     }
   end
 
@@ -161,10 +192,19 @@ defmodule Gatehouse.Tests.Settings do
   defp join([]), do: ""
   defp join(parts), do: Path.join(parts)
 
-  # The queue's sizing settings and the hygiene builders run the same tests, so
-  # they leave every key as it was: they are dropped before the defaults fill in,
-  # since `Keyword.validate!/2` orders the section by which keys were given.
-  @unkeyed [:item_floor, :merge_floor, :admission_window, :fixture_builders]
+  # testing/FR-1418: a full run's partition count, a positive integer or `:auto`.
+  defp partitions!(count) when (is_integer(count) and count > 0) or count == :auto, do: count
+
+  defp partitions!(other) do
+    raise ArgumentError,
+          "tests: [partitions:] must be a positive integer or :auto, got: #{inspect(other)}"
+  end
+
+  # The queue's sizing settings, a full run's partition count and the hygiene
+  # builders run the same tests, so they leave every key as it was: they are
+  # dropped before the defaults fill in, since `Keyword.validate!/2` orders
+  # the section by which keys were given.
+  @unkeyed [:item_floor, :merge_floor, :admission_window, :fixture_builders, :partitions]
 
   defp digest(given) do
     section =

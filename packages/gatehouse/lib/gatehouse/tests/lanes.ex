@@ -146,9 +146,9 @@ defmodule Gatehouse.Tests.Lanes do
         _ ->
           if "--full" in args do
             selection = Affected.full(root)
-            {recorded(side_by_side_lanes(table, args -- ["--full"]), selection), selection}
+            {recorded(side_by_side_lanes(table, args -- ["--full"], root), selection), selection}
           else
-            {side_by_side_lanes(table, args), nil}
+            {side_by_side_lanes(table, args, root), nil}
           end
       end
 
@@ -162,7 +162,9 @@ defmodule Gatehouse.Tests.Lanes do
       args in [[], ["--full"]] ->
         Gatehouse.HeavyRun.hold(
           Enum.join(["mix test.lanes" | args], " "),
-          fn -> run(lanes, selection, Keyword.merge([root: root, table: table], opts)) end,
+          fn ->
+            run(lanes, selection, Keyword.merge([root: root, table: table, full: true], opts))
+          end,
           root: root
         )
 
@@ -261,6 +263,9 @@ defmodule Gatehouse.Tests.Lanes do
   node's registered one, so a caller with a pool of its own shares none (`testing/FR-1333`).
   `gate:` the gate whose test step this is: in `"prepush"` each lane prints its
   totals as it ends and the step ten serial rows (`testing/FR-1291`).
+  `full: true`, a full run's: each lane prints its totals as it ends whatever
+  the gate, a partition its own, and a partitioned lane one line once its
+  last partition ends or is stopped (`testing/FR-1421`).
   `:ok`, or `{:warned, detail}` when a red lane's failed tests each passed
   every rerun alone (`testing/FR-1006`); a failure raises.
   """
@@ -468,7 +473,7 @@ defmodule Gatehouse.Tests.Lanes do
         {running, waiting} = Enum.split_with(pending, fn {_name, pid} -> pid in held end)
 
         "  [#{elapsed}s] running: #{names(running)}; waiting: #{names(waiting)}" <>
-          idle_text(status[:reading] || idle)
+          idle_text(status[:reading] || idle) <> wait_text(status[:wait])
 
       _none ->
         "  [#{elapsed}s] still running: #{names(pending)}"
@@ -482,6 +487,10 @@ defmodule Gatehouse.Tests.Lanes do
   defp idle_text({idle, owed}), do: idle_text(idle) <> " (#{owed} owed)"
   defp idle_text(1), do: "; 1 idle core"
   defp idle_text(cores), do: "; #{cores} idle cores"
+
+  # testing/FR-1420: the seat's load ceiling holding the queue's head.
+  defp wait_text({:load_ceiling, reason}), do: "; held by #{reason}"
+  defp wait_text(_other), do: ""
 
   defp run_lanes(lanes, selection, opts) do
     root = Keyword.get(opts, :root, Gatehouse.Config.root())
@@ -530,6 +539,8 @@ defmodule Gatehouse.Tests.Lanes do
     keep_going? = Keyword.get(opts, :keep_going, System.get_env("GATEHOUSE_KEEP_GOING") == "1")
     reruns = Keyword.get_lazy(opts, :alone_reruns, &alone_reruns/0)
     partitions = partition_pool(lanes)
+    # testing/FR-1421: a full run's partition totals, merged per lane.
+    totals = if opts[:full], do: LaneTotals.merging()
     rss_peaks = lane_peaks(Store.default(root))
     fallback = Gatehouse.Budget.cost("lane")
 
@@ -580,9 +591,12 @@ defmodule Gatehouse.Tests.Lanes do
 
             if slot == :stopped or :atomics.get(stop, 1) != 0 do
               if slot != :stopped, do: send(slots, {:give, self()})
+              if totals, do: LaneTotals.merge(totals, name, :stopped)
               :not_started
             else
               {env, partition} = take_partition(partitions, index, app_dir, env)
+              # testing/FR-1419: the cases the lane starts with, after its resize.
+              env = with_lane_cases(env, command)
 
               # testing/FR-901: the run's budget sizes its lanes, the machine's slots cap every run's.
               {began, {status, peak, watched}} =
@@ -614,7 +628,13 @@ defmodule Gatehouse.Tests.Lanes do
               send(slots, {:give, self()})
               send(peaks, {:peak, name, peak, watched})
               ms = System.monotonic_time(:millisecond) - began
-              LaneTotals.print(opts[:gate], name, app_dir, lane_args, log, ms, root)
+
+              if totals do
+                part = LaneTotals.full(name, app_dir, lane_args, env, log, ms, root)
+                LaneTotals.merge(totals, name, part)
+              else
+                LaneTotals.print(opts[:gate], name, app_dir, lane_args, log, ms, root)
+              end
 
               if status == 0 do
                 record_lane(root, lane_key, ms)
@@ -675,6 +695,7 @@ defmodule Gatehouse.Tests.Lanes do
 
     Agent.stop(partitions)
     Agent.stop(waiters)
+    if totals, do: Agent.stop(totals)
     Enum.each(runs, fn {name, log, _task} -> report_side_by_side(name, log, statuses[name]) end)
     check_predictions(root)
     StartOverhead.finish(Store.default(root), lane_starts([]))
@@ -737,6 +758,7 @@ defmodule Gatehouse.Tests.Lanes do
 
         Mix.raise(
           "the suite failed in: #{Enum.join(failed, ", ")}" <>
+            partition_reruns(failed, lanes) <>
             fails_alone(bugs) <>
             not_started(held_back, stopper) <> not_rerun(not_rerun, rerun_stop) <> unclean(left)
         )
@@ -777,6 +799,15 @@ defmodule Gatehouse.Tests.Lanes do
       true ->
         under_load(:ok, under_load, reruns)
     end
+  end
+
+  # testing/FR-1421: the command that reruns each failed partition alone.
+  defp partition_reruns(failed, lanes) do
+    for name <- failed,
+        {^name, app_dir, args, env} <- lanes,
+        command = LaneTotals.rerun(args, env),
+        into: "",
+        do: "\nrerun: #{command} (#{name}, in #{if app_dir == "", do: ".", else: app_dir})"
   end
 
   defp fails_alone([]), do: ""
@@ -1325,8 +1356,10 @@ defmodule Gatehouse.Tests.Lanes do
   # machine cap bounds the pool and live idle cores admit, the plan's
   # reading seeding them.
   defp pool_opts(table, plan) do
+    load = [load: load_reader(Gatehouse.Config.root())]
+
     if pinned(table, :at_once, "GATEHOUSE_TEST_LANES") do
-      [units: plan.units]
+      [units: plan.units] ++ load
     else
       [
         cap: Gatehouse.HeavyRun.machine_slots(),
@@ -1335,8 +1368,17 @@ defmodule Gatehouse.Tests.Lanes do
         headroom: Settings.get().headroom,
         db_cases: plan.db_cases,
         window: Settings.get().admission_window
-      ]
+      ] ++ load
     end
+  end
+
+  # testing/FR-1420: a reader of why the seat's five-minute load holds a
+  # further lane, nil under the ceiling or without a reading. The ceiling is
+  # read once, from `root`; the reader only reads the load.
+  @doc false
+  def load_reader(root \\ Gatehouse.Config.root()) do
+    ceiling = Gatehouse.HeavyRun.Seat.ceiling(root)
+    fn -> Gatehouse.HeavyRun.Seat.over(Gatehouse.HeavyRun.Seat.loads(), ceiling) end
   end
 
   # The lane pool (`testing/FR-901`, `testing/FR-1242`, design D1). `units:`
@@ -1352,7 +1394,10 @@ defmodule Gatehouse.Tests.Lanes do
   # runs. A `{:take, lane, cost, :sized}` is answered `{:slot, cases}`, the
   # `--max-cases` of `testing/FR-901` over the idle cores at that lane's
   # start (nil without a reading), the cases of the held lanes together
-  # within `db_cases:`; a plain take is answered `:slot`.
+  # within `db_cases:`; a plain take is answered `:slot`. `load:` (a reader
+  # of `load_reader/1`'s shape) holds a further lane, pinned or not, while
+  # it names a reason; the first lane starts whatever it says
+  # (`testing/FR-1420`, design D3).
   @doc false
   def slot_pool(opts) do
     units = Keyword.get(opts, :units)
@@ -1381,7 +1426,10 @@ defmodule Gatehouse.Tests.Lanes do
       # the most items held at once with the bound that held the queue there.
       turns: Keyword.get(opts, :turns, &Gatehouse.HeavyRun.Turns.count/0),
       peak: 0,
-      held_by: nil
+      held_by: nil,
+      # testing/FR-1420: the seat's load reader, and why the queue's head waits now.
+      load: Keyword.get(opts, :load),
+      wait: nil
     }
 
     spawn(fn ->
@@ -1470,7 +1518,8 @@ defmodule Gatehouse.Tests.Lanes do
       idle_queued: state.idle_queued,
       lane_ms: state.lane_ms,
       peak: state.peak,
-      held_by: state.held_by
+      held_by: state.held_by,
+      wait: state.wait
     }
   end
 
@@ -1490,7 +1539,7 @@ defmodule Gatehouse.Tests.Lanes do
 
     case :queue.out(state.waiting) do
       {:empty, _} ->
-        state
+        %{state | wait: nil}
 
       {{:value, {lane, cost, sized?, scenarios}}, waiting} ->
         case room(state, cost, scenarios) do
@@ -1507,12 +1556,13 @@ defmodule Gatehouse.Tests.Lanes do
                 held: Map.put(state.held, lane, {Process.monitor(lane), cases, scenarios}),
                 recent: [{now, cost - outside(scenarios), lane} | state.recent],
                 peak: peak,
-                held_by: held_by
+                held_by: held_by,
+                wait: nil
             })
 
           {:wait, reason} ->
             held_by = if map_size(state.held) >= state.peak, do: reason, else: state.held_by
-            recheck(%{state | held_by: held_by})
+            recheck(%{state | held_by: held_by, wait: reason})
         end
     end
   end
@@ -1532,6 +1582,7 @@ defmodule Gatehouse.Tests.Lanes do
 
     cond do
       map_size(state.held) == 0 -> {:ok, cases && max(cases, 1)}
+      reason = state.load && state.load.() -> {:wait, {:load_ceiling, reason}}
       state.cap && map_size(state.held) >= state.cap -> {:wait, :cap}
       not turns?(state, scenarios) -> {:wait, :turns}
       not memory?(state, cost) -> {:wait, :memory}
@@ -1620,6 +1671,7 @@ defmodule Gatehouse.Tests.Lanes do
   defp held_by(:memory), do: "held there by memory"
   defp held_by(:cores), do: "held there by idle cores"
   defp held_by(:cap), do: "held there by the lane cap"
+  defp held_by({:load_ceiling, reason}), do: "held there by the load ceiling (#{reason})"
 
   @doc false
   def budget(table) do
@@ -1654,15 +1706,52 @@ defmodule Gatehouse.Tests.Lanes do
   @doc "How many lanes run at once: the budget's units."
   def at_once(table), do: budget(table).units
 
-  @doc "How many partitions a lane splits into: the table's count, else `GATEHOUSE_TEST_PARTITIONS`, else the lanes at once."
+  @doc """
+  How many partitions the affected queue's serial lane may split into: the
+  table's count, else `GATEHOUSE_TEST_PARTITIONS`, else the lanes at once. A
+  full run takes `full_run_partitions/2` instead.
+  """
   def partitions(table),
     do: pinned(table, :partitions, "GATEHOUSE_TEST_PARTITIONS") || at_once(table)
+
+  @doc """
+  How many partitions a full run splits a `:partitioned` lane into
+  (`testing/FR-1418`): the table's count, else `GATEHOUSE_TEST_PARTITIONS`,
+  else `tests: [partitions:]` of the project at `root`; `:auto` is the
+  seat's CPUs over the host's heavy seats, held between 2 and 8. Never the
+  lanes at once of the start reading: ExUnit splits files by the count, so
+  it is fixed when the lanes are built, and the pool admits them as cores
+  free.
+  """
+  @spec full_run_partitions(module(), Path.t()) :: pos_integer()
+  def full_run_partitions(table, root \\ Gatehouse.Config.root()) do
+    case pinned(table, :partitions, "GATEHOUSE_TEST_PARTITIONS") ||
+           Settings.get(root).partitions do
+      :auto -> auto_partitions()
+      count -> count
+    end
+  end
+
+  @auto_partitions 2..8
+
+  defp auto_partitions do
+    seats =
+      case length(Gatehouse.HeavyRun.Records.host_seats()) do
+        0 -> Gatehouse.HeavyRun.count()
+        seats -> seats
+      end
+
+    (Gatehouse.HeavyRun.Seat.cpus() / max(seats, 1))
+    |> trunc()
+    |> max(@auto_partitions.first)
+    |> min(@auto_partitions.last)
+  end
 
   @doc "The `--max-cases` of one lane: the budget's cases a lane."
   def max_cases(table), do: budget(table).cases
 
   defp env_count(name) do
-    case Integer.parse(System.get_env(name, "")) do
+    case Integer.parse(Gatehouse.Config.env(name) || "") do
       {count, ""} when count > 0 -> count
       _unset -> nil
     end
@@ -2146,20 +2235,21 @@ defmodule Gatehouse.Tests.Lanes do
   end
 
   @doc """
-  Every base lane, a partitioned one split into the run's partitions and the
-  serial one half again as far, the serial lanes first. `args` other than
-  none replace every lane's args, one lane per directory.
+  Every base lane, a partitioned one split into the full run's partitions
+  (`full_run_partitions/2` of the project at `root`) and the serial one half
+  again as far, the serial lanes first. `args` other than none replace every
+  lane's args, one lane per directory.
   """
-  def side_by_side_lanes(table, args) do
-    partitions = partitions(table)
+  def side_by_side_lanes(table, args, root \\ Gatehouse.Config.root()) do
     lanes = table.base_lanes()
+    partitions = if args == [], do: full_run_partitions(table, root)
 
     if args == [] do
       lanes
       |> Enum.flat_map(fn {name, _app_dir, _args, _env} = lane ->
         case table.split(name) do
           :serial -> partitioned(lane, serial_partitions(partitions), max_cases(table))
-          :partitioned -> partitioned(lane, partitions, max_cases(table))
+          :partitioned -> partitioned(lane, partitions, partition_cases(table, partitions))
           :single -> [single(lane, max_cases(table))]
         end
       end)
@@ -2212,6 +2302,29 @@ defmodule Gatehouse.Tests.Lanes do
   # cases are pinned.
   defp sized_cases(table) do
     if pinned(table, :cases, "GATEHOUSE_TEST_CASES"), do: nil, else: max_cases(table)
+  end
+
+  # testing/FR-1419: a pinned case total spread over a split lane's partitions,
+  # at least one each; else the budget's cases a lane.
+  defp partition_cases(table, count) when count > 1 do
+    case pinned(table, :cases, "GATEHOUSE_TEST_CASES") do
+      nil -> max_cases(table)
+      total -> max(div(total, count), 1)
+    end
+  end
+
+  defp partition_cases(table, _count), do: max_cases(table)
+
+  # `env` with `GATEHOUSE_LANE_CASES`, the `--max-cases` of `command`
+  # (`testing/FR-1419`); a command without one leaves it.
+  defp with_lane_cases(env, command) do
+    case Enum.drop_while(command, &(&1 != "--max-cases")) do
+      ["--max-cases", cases | _] ->
+        List.keystore(env, "GATEHOUSE_LANE_CASES", 0, {"GATEHOUSE_LANE_CASES", cases})
+
+      _none ->
+        env
+    end
   end
 
   defp with_max_cases({:script, _} = script, _cases), do: script
