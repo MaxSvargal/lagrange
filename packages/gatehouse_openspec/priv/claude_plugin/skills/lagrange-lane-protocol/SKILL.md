@@ -46,8 +46,11 @@ where they say more, follow them too.
   `mix gatehouse.openspec.task_commit CHANGE --ticked`, alone in its
   Bash call with `timeout` 600000: the commit is the gate and waits for
   it. It commits every task the staged `tasks.md` ticks and HEAD leaves
-  open, refuses a tick without its two lines, and writes the subject
-  `N tasks: <first task's subject>` with one `Task:` trailer per task.
+  open, refuses a tick without its two lines, and writes one `Task:`
+  trailer per task. The subject is English: `--subject "TEXT"`, else the
+  task's `{subject: TEXT}` marker, else the change's title and the task
+  ids (`<first id> to <last id>` for several), never the task's text. When
+  the commit-msg hook refuses the subject, give one with `--subject`.
   Add trailers only with `--trailer`, and only `Test-Rewrite:` or
   `Co-Authored-By:`.
 - **A mid-lane commit only as a checkpoint** before a risky step or a

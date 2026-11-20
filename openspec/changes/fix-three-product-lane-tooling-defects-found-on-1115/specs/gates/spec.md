@@ -6,10 +6,12 @@
 `testing/FR-1034`, at the same relative path and the same way it clones
 `deps`, each `node_modules` directory of the lane's checkout that sits
 beside a `package.json` the lane tracks, before it runs the whole-tree
-checks. When such a `package.json` has no `node_modules` beside it in
-the lane, the hand-back SHALL exit non-zero before the merge with one
-finding naming the lane's directory and saying the lane's setup installs
-it, and SHALL run no check.
+checks. When the lane tracks `assets/package.json`, the directory a
+lane's setup installs, and has no `assets/node_modules`, the hand-back
+SHALL exit non-zero before the merge with one finding naming `assets`
+and saying the lane's setup installs it, and SHALL run no check. A
+tracked `package.json` elsewhere without `node_modules` beside it SHALL
+be skipped.
 
 #### Scenario: the trial worktree gets node_modules {#testing/FR-1295/S1}
 - **GIVEN** a fixture lane that tracks `assets/package.json` and holds `assets/node_modules/x/index.js`, and a whole-tree check that fails when `assets/node_modules` is missing

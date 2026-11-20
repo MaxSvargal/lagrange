@@ -92,7 +92,8 @@ defmodule Lagrange.Loop.Agent.Cli do
   @doc """
   The sign-in of the CLI option `:executable` names, read from `auth status
   --json` with no stdin (`coding-loop/FR-474`): `:unknown` when its answer
-  holds no `loggedIn`.
+  holds no `loggedIn`. `:env` is the checked account's environment, as a
+  turn gets it (`coding-loop/FR-471`).
   """
   @impl true
   def auth_status(opts \\ []) do
@@ -102,7 +103,15 @@ defmodule Lagrange.Loop.Agent.Cli do
          {out, _status} <-
            System.cmd(
              "sh",
-             ["-c", ~s(exec "$0" "$@" < /dev/null 2> /dev/null), path, "auth", "status", "--json"]
+             [
+               "-c",
+               ~s(exec "$0" "$@" < /dev/null 2> /dev/null),
+               path,
+               "auth",
+               "status",
+               "--json"
+             ],
+             env: Enum.map(Keyword.get(opts, :env, []), fn {k, v} -> {k, v || nil} end)
            ),
          {:ok, %{"loggedIn" => logged_in}} <- JSON.decode(out) do
       if logged_in == true, do: :ok, else: {:error, @not_signed_in}

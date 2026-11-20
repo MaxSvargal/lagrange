@@ -16,3 +16,13 @@ with a question for a person.
 The loop keeps its runs, task runs and events in its own Postgres
 database, `LAGRANGE_LOOP_DATABASE_URL`, default
 `ecto://localhost/lagrange_loop`.
+
+## Settings
+
+The loop reads its settings from `loop: [...]` in `.gatehouse.exs`
+(`Lagrange.Loop.Config`). Among them:
+
+| Setting | Default | What it does |
+|---|---|---|
+| `config_dir:` | `~/.claude` of the loop's user | The `CLAUDE_CONFIG_DIR` of the default account: its turns, its limit holds, its skills and its sign-in check read it, never the caller's variable (`coding-loop/FR-471`). A host profile's `accounts:` name their own dirs. |
+| `limit_wait:` | `1800` | Seconds an account is held after a usage limit or a failed sign-in. |

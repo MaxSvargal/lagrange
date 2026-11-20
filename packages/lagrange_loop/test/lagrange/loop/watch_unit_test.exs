@@ -166,7 +166,7 @@ defmodule Lagrange.Loop.WatchUnitTest do
 
     assert again.id == loop.id
     assert git!(root, ["merge-base", "--is-ancestor", tip, branch]) == ""
-    assert subjects(root, branch, tip) == ["Second"]
+    assert subjects(root, branch, tip) == ["C 1.2"]
   end
 
   @tag scenario: "coding-loop/FR-262/S3"

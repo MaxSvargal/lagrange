@@ -6,7 +6,10 @@ defmodule Lagrange.Loop.Skills do
   `plugin:name`. A plugin is enabled in `.claude/settings.json` or
   `.claude/settings.local.json` and found through the project's
   `extraKnownMarketplaces` directory source, the installed plugin list or a
-  known marketplace under `CLAUDE_CONFIG_DIR` (default `~/.claude`).
+  known marketplace under the agent CLI's configuration directory: the
+  `config_dir:` option, which the loop passes from `loop: [config_dir:]`,
+  default `~/.claude` of the loop's user, never the process's
+  `CLAUDE_CONFIG_DIR` (`coding-loop/FR-471`).
 
   A skill's record (`coding-loop/FR-144`) names it, how it is invoked,
   its source (the worktree path `.claude/skills/<name>`, or
@@ -85,9 +88,7 @@ defmodule Lagrange.Loop.Skills do
     |> Base.encode16(case: :lower)
   end
 
-  defp config_dir do
-    System.get_env("CLAUDE_CONFIG_DIR") || Path.join(System.user_home!(), ".claude")
-  end
+  defp config_dir, do: Lagrange.Loop.Config.config_dir([])
 
   defp settings(worktree) do
     ["settings.json", "settings.local.json"]

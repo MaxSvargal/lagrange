@@ -43,7 +43,9 @@ defmodule Lagrange.Loop.Plan do
 
             [task | _] ->
               skill =
-                case Skills.find(root, config[:skills][:code]) do
+                case Skills.find(root, config[:skills][:code],
+                       config_dir: Config.config_dir(config)
+                     ) do
                   {:ok, invoked} -> invoked
                   :error -> nil
                 end

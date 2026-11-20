@@ -38,9 +38,9 @@ defmodule Lagrange.Loop.BatchTest do
     branch = "loop/c/#{String.slice(loop.id, 0, 8)}"
 
     assert subjects(root, branch) == [
-             "Do `fixture-x/FR-001/S1`",
-             "Do `fixture-x/FR-002/S1`",
-             "Do `fixture-x/FR-003/S1`"
+             "C 1.1",
+             "C 1.2",
+             "C 1.3"
            ]
 
     assert Enum.all?(events(loop, "closed"), &is_map(&1.data["note"]))
@@ -111,8 +111,8 @@ defmodule Lagrange.Loop.BatchTest do
     run = String.slice(loop.id, 0, 8)
     assert second.prompt =~ "switched to change d, branch `loop/d/#{run}`"
     assert second.prompt =~ "lib/c.ex"
-    assert subjects(root, "loop/c/#{run}") == ["Do `fixture-x/FR-001/S1`"]
-    assert subjects(root, "loop/d/#{run}") == ["Do `fixture-x/FR-002/S1`"]
+    assert subjects(root, "loop/c/#{run}") == ["C 1.2"]
+    assert subjects(root, "loop/d/#{run}") == ["D 1.1"]
     assert Enum.map(events(loop, "finish_gate"), & &1.change) == ["c", "d"]
   end
 

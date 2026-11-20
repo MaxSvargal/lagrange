@@ -79,6 +79,14 @@ defmodule Lagrange.Loop.Config do
   `skills:` names each role's skill (`coding-loop/FR-144`): `code:`
   (default `openspec-apply-change`) and `review:` (default
   `lagrange-reviewer`, from the gatehouse-openspec plugin).
+
+  `config_dir:` (default `nil`, read as `~/.claude` of the user the loop
+  runs as) is the agent CLI's configuration directory of the default
+  account, the one a host profile with no `accounts:` runs on: its turns
+  run with `CLAUDE_CONFIG_DIR` set to it, or unset when it is `nil` so the
+  CLI reads its own default, never the starting process's value, and its
+  limit holds and the loop's skill lookup read it
+  (`coding-loop/FR-471`).
   """
   @moduledoc tier: :extension
 
@@ -131,7 +139,8 @@ defmodule Lagrange.Loop.Config do
     staging: [],
     health: [],
     orchestrator: [],
-    archive: []
+    archive: [],
+    config_dir: nil
   ]
 
   @staging [host: nil, quiet_minutes: 30, smoke: [], deploy: nil, release: nil]
@@ -174,6 +183,7 @@ defmodule Lagrange.Loop.Config do
     |> Keyword.update!(:health, &health!/1)
     |> Keyword.update!(:orchestrator, &orchestrator!/1)
     |> Keyword.update!(:archive, &archive!/1)
+    |> Keyword.update!(:config_dir, &config_dir!/1)
     |> plan_approval!()
     |> turn_waits!()
     |> worktree_ttl!()
@@ -361,6 +371,25 @@ defmodule Lagrange.Loop.Config do
       section -> section
     end
   end
+
+  # The default account's agent CLI configuration directory of `config`:
+  # `config_dir:`, or `~/.claude` of the user the loop runs as
+  # (`coding-loop/FR-471`). The package's own read, kept off the extension
+  # surface.
+  @doc false
+  @spec config_dir(keyword()) :: Path.t()
+  def config_dir(config),
+    do: config[:config_dir] || Path.join(System.user_home!(), ".claude")
+
+  defp config_dir!(nil), do: nil
+  defp config_dir!(dir) when is_binary(dir) and dir != "", do: Path.expand(dir)
+
+  defp config_dir!(other),
+    do:
+      raise(
+        ArgumentError,
+        "loop: [config_dir:] is the agent CLI's configuration directory of the default account, a path or nil: #{inspect(other)}"
+      )
 
   @doc "The model entry of `role` for a change of blast radius `radius`."
   @spec model(keyword(), atom(), atom()) :: keyword()

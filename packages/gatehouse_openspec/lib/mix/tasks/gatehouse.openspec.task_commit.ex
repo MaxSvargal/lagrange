@@ -9,10 +9,15 @@ defmodule Mix.Tasks.Gatehouse.Openspec.TaskCommit do
   what is staged as every task the staged `tasks.md` ticks and HEAD's
   leaves open, each with its `Fault-injection:` and `Caught-by:` lines, as
   a lane's one commit at its end (`coding-loop/FR-521`). `--trailer` adds a
-  `Test-Rewrite:` or `Co-Authored-By:` trailer and may repeat. The commit runs the repository's hooks, and the `test_integrity` guard runs first as an agent (`coding-loop/FR-267`).
+  `Test-Rewrite:` or `Co-Authored-By:` trailer and may repeat. The subject
+  (`coding-loop/FR-237`) is the first sentence of `--subject TEXT`, else of
+  the task's `{subject: TEXT}` marker, else the change's title and the task
+  id; a product whose commit-msg hook refuses the task's language takes the
+  title, or `--subject` in English. A refused commit names both ways out. The commit runs the repository's hooks, and the `test_integrity` guard runs first as an agent (`coding-loop/FR-267`).
 
       mix gatehouse.openspec.task_commit CHANGE TASK
       mix gatehouse.openspec.task_commit CHANGE --ticked
+      mix gatehouse.openspec.task_commit CHANGE TASK --subject "Add the stock check"
       mix gatehouse.openspec.task_commit CHANGE TASK --trailer "Co-Authored-By: Model <model@example.com>"
   """
   use Mix.Task
@@ -21,7 +26,9 @@ defmodule Mix.Tasks.Gatehouse.Openspec.TaskCommit do
 
   @impl Mix.Task
   def run(argv) do
-    {opts, args} = OptionParser.parse!(argv, strict: [trailer: :keep, ticked: :boolean])
+    {opts, args} =
+      OptionParser.parse!(argv, strict: [trailer: :keep, ticked: :boolean, subject: :string])
+
     trailers = Keyword.get_values(opts, :trailer)
 
     commit =
@@ -49,7 +56,7 @@ defmodule Mix.Tasks.Gatehouse.Openspec.TaskCommit do
       Mix.raise("task_commit: test_integrity: " <> reason <> "; nothing was committed")
     end
 
-    case run.(root, openspec: openspec) do
+    case run.(root, openspec: openspec, subject: opts[:subject]) do
       {:ok, sha} -> Mix.shell().info("#{change}: committed #{sha}")
       {:error, reason} -> Mix.raise("task_commit: " <> reason <> "; nothing was committed")
     end

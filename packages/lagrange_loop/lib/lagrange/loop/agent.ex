@@ -14,7 +14,8 @@ defmodule Lagrange.Loop.Agent do
 
   The optional `auth_status/1` answers whether the agent is signed in:
   `:ok`, `{:error, reason}` or `:unknown` when it cannot tell
-  (`coding-loop/FR-474`).
+  (`coding-loop/FR-474`). Its options are the agent's, with `:env`, the
+  environment of the account it checks (`coding-loop/FR-471`).
   """
   @moduledoc tier: :extension
 

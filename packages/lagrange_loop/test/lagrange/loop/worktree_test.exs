@@ -16,7 +16,7 @@ defmodule Lagrange.Loop.WorktreeTest do
       run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}}, %{write: %{"lib/b.ex" => "b"}}])
 
     branch = Worktree.branch("c", String.slice(loop.id, 0, 8))
-    assert subjects(root, branch) == ["First", "Second"]
+    assert subjects(root, branch) == ["C 1.1", "C 1.2"]
     assert git!(root, ["rev-parse", "HEAD"]) == head
     assert git!(root, ["status", "--porcelain"]) == ""
     assert git!(root, ["branch", "--show-current"]) == "main"
@@ -44,7 +44,7 @@ defmodule Lagrange.Loop.WorktreeTest do
 
     branch = Worktree.branch("c", String.slice(second.id, 0, 8))
     assert git!(root, ["merge-base", "--is-ancestor", tip, branch]) == ""
-    assert subjects(root, branch, tip) == ["Second"]
+    assert subjects(root, branch, tip) == ["C 1.2"]
   end
 
   @tag scenario: "coding-loop/FR-001/S3"
