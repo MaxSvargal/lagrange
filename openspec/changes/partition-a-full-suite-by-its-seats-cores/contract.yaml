@@ -1,0 +1,42 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1418/S1
+    test: test/gatehouse/tests/full_run_partitions_test.exs
+    app: gatehouse
+  - id: testing/FR-1418/S2
+    test: test/gatehouse/tests/full_run_partitions_test.exs
+    app: gatehouse
+  - id: testing/FR-1418/S3
+    test: test/gatehouse/tests/full_run_partitions_test.exs
+    app: gatehouse
+  - id: testing/FR-1418/S4
+    test: test/gatehouse/tests/full_run_partitions_test.exs
+    app: gatehouse
+  - id: testing/FR-1418/S5
+    test: test/gatehouse/tests/full_run_partitions_test.exs
+    app: gatehouse
+  - id: testing/FR-1419/S1
+    test: test/gatehouse/tests/lane_cases_env_test.exs
+    app: gatehouse
+  - id: testing/FR-1419/S2
+    test: test/gatehouse/tests/lane_cases_env_test.exs
+    app: gatehouse
+  - id: testing/FR-1420/S1
+    test: test/gatehouse/tests/load_ceiling_admission_test.exs
+    app: gatehouse
+  - id: testing/FR-1420/S2
+    test: test/gatehouse/tests/load_ceiling_admission_test.exs
+    app: gatehouse
+  - id: testing/FR-1421/S1
+    test: test/gatehouse/tests/partition_report_test.exs
+    app: gatehouse
+  - id: testing/FR-1421/S2
+    test: test/gatehouse/tests/partition_report_test.exs
+    app: gatehouse
