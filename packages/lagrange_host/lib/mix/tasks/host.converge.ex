@@ -50,7 +50,7 @@ defmodule Mix.Tasks.Host.Converge do
 
     LagrangeHost.Tools.ensure(config, root)
     LagrangeHost.Tools.ensure_dir(config, root, LagrangeHost.ansible_dir())
-    args = forwarded ++ Enum.drop(extra, 1)
+    args = admin_verified(config, root, opts[:host]) ++ forwarded ++ Enum.drop(extra, 1)
     check = opts[:check] || opts[:dry_run]
 
     if opts[:dry_run] do
@@ -149,6 +149,22 @@ defmodule Mix.Tasks.Host.Converge do
     do: own_options(rest, [{:host, name} | opts], fwd)
 
   defp own_options([arg | rest], opts, fwd), do: own_options(rest, opts, [arg | fwd])
+
+  # A loop host's converge logs in by key as its `ansible_user` and becomes root by sudo, which
+  # proves the replacement login the `access` role waits for (`deployment/FR-472`).
+  defp admin_verified(%{kind: :loop_host} = config, root, name) do
+    user =
+      with {:ok, %{ssh: ssh}} <- LagrangeHost.Inventory.resolve(config, root, name),
+           [user, _address] <- String.split(ssh, "@", parts: 2) do
+        user
+      else
+        _ -> LagrangeHost.Inventory.loop_var(config, root, "ansible_user")
+      end
+
+    if user in [nil, "root"], do: [], else: ["-e", "lagrange_admin_verified=true"]
+  end
+
+  defp admin_verified(_config, _root, _name), do: []
 
   defp limit(_config, _root, nil), do: nil
 
