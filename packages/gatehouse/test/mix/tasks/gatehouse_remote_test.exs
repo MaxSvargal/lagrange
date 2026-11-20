@@ -2,7 +2,7 @@ defmodule Mix.Tasks.GatehouseRemoteTest do
   # protects: testing/FR-1446, `mix gatehouse.remote` sends a tree to a remote seat attached or detached, attaches to
   # and asks a detached run by its id, and records an ended run's verdict on its tree once
   # guards: Mix.Tasks.Gatehouse.Remote
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import ExUnit.CaptureIO
 
