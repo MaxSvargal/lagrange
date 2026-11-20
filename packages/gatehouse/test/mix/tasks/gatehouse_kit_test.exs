@@ -1,7 +1,5 @@
 defmodule Mix.Tasks.Gatehouse.KitTest do
-  use ExUnit.Case, async: false
-
-  import ExUnit.CaptureIO
+  use ExUnit.Case, async: true
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
@@ -18,15 +16,9 @@ defmodule Mix.Tasks.Gatehouse.KitTest do
   end
 
   defp kit(root) do
-    Mix.shell(Mix.Shell.IO)
-
-    try do
-      capture_io(fn ->
-        Gatehouse.Config.with_override(:root, root, fn -> Mix.Tasks.Gatehouse.Kit.run([]) end)
-      end)
-    after
-      Mix.shell(Mix.Shell.Process)
-    end
+    Gatehouse.Config.with_override(:root, root, fn -> Mix.Tasks.Gatehouse.Kit.run([]) end)
+    assert_received {:mix_shell, :info, [text]}
+    text <> "\n"
   end
 
   @button """
