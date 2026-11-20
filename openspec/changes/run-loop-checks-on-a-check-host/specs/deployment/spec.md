@@ -55,3 +55,14 @@ user's home still boots the BEAM.
 - **GIVEN** the `toolchain` role's task that runs each pinned executable as each account
 - **WHEN** its arguments are read
 - **THEN** it runs with `chdir: /`
+
+### Requirement: `deployment/FR-457` - a new lane-gate seat answers before its first run
+The converge SHALL leave the first lane-gate clone of each repository
+checked out at the mirror's branch with its dependencies fetched and
+compiled, so `lagrange-lane-gate REPO heavy seat` answers on a host that
+has not run a gate yet.
+
+#### Scenario: a fresh check host reports its seat {#deployment/FR-457/S1}
+- **GIVEN** a loop host converged once, with a lane-gate row and no gate run since
+- **WHEN** `lagrange-lane-gate REPO heavy seat --json` runs
+- **THEN** it exits 0 with the seat's report
