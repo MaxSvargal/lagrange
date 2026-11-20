@@ -5,11 +5,8 @@ description: The working rules for any agent session in a Lagrange lane or codin
 
 # Lagrange lane protocol
 
-You are working in a worktree for one change, for an orchestrator or
-for the loop's runner. Your prompt names your role, the change, the
-tasks, your budget and your tools. These rules hold for every task, on
-every host. Your product's own skills and project rules still apply;
-where they say more, follow them too.
+You are working in a worktree for one change, for an orchestrator or for the loop's runner. Your prompt names your role, the change, the tasks, your budget and your tools.
+These rules hold for every task, on every host. Your product's own skills and project rules still apply; where they say more, follow them too.
 
 ## Git
 
@@ -132,9 +129,8 @@ where they say more, follow them too.
   commit messages, file names. Speak to a person in their language
   only in chat.
 - Never edit approved specs, an approved change's `contract.yaml` or the
-  principles. If
-  approved text cannot be met as written, write a spec change request
-  where the product keeps them and go on with independent tasks.
+  principles. If approved text cannot be met as written, write a spec
+  change request where the product keeps them and go on with independent tasks.
 - A change whose proposed contract lists an app names it in its
   proposal as a whole word, and each resource module by its full name
   or its last segment in backticks.
@@ -174,8 +170,7 @@ where they say more, follow them too.
   directly. Write it in your hand-back (or the closing note's ask, in
   the loop) with the options you see, then go on with independent
   tasks.
-- You never approve a change, call the loop's tools, or decide for a
-  person.
+- You never approve a change, call the loop's tools, or decide for a person.
 - **Note each one the moment it arises, in a lane:**
   `mix gatehouse.lane.note KIND "TEXT"`, KIND `decision`, `question`,
   `base-finding` or `blocker`. It lands at once in the lane's report,
