@@ -26,6 +26,8 @@
   Verify: `cd packages/lagrange_host && mix test test/toolchain_phx_new_home_test.exs test/loop_host_tools_test.exs` green.
 - [ ] 2.9 Write `deployment/FR-471/S1` first in `packages/lagrange_host/test/loop_host_lane_gate_base_test.exs` with a mirror whose `main` moves after the seat clone is made; it is red on a base where the run fetches only `refs/remotes/origin/*`. Then fetch the mirror's heads into the clone's own branches before the checkout. Oracle: updating only `origin/main` leaves the clone's `main` at A. {tokens: 30000}
   Verify: `cd packages/lagrange_host && mix test test/loop_host_lane_gate_base_test.exs test/loop_host_lane_gate_test.exs` green.
+- [ ] 2.10 Write `deployment/FR-473/S1` first in `packages/lagrange_host/test/toolchain_git_default_branch_test.exs`, a local play of the task against a scratch `/etc/gitconfig` path; it is red on a base without the task. Then keep the task in `roles/toolchain/tasks/main.yml`. Oracle: setting it in one account's `~/.gitconfig` leaves another account's `git init` on master. {tokens: 20000}
+  Verify: `cd packages/lagrange_host && mix test test/toolchain_git_default_branch_test.exs` green.
 
 ## 3. Gates
 

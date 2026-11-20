@@ -125,6 +125,17 @@
     creates: "{{ lagrange_toolchain_home.elixir }}/.mix/archives"
   when: "'elixir' in lagrange_toolchain_tools"
 
+# A repository a gate or a test makes starts on main, as on a workstation (deployment/FR-473).
+- name: Git starts a new repository on main for every account
+  community.general.ini_file:
+    path: /etc/gitconfig
+    section: init
+    option: defaultBranch
+    value: main
+    owner: root
+    group: root
+    mode: "0644"
+
 # A run under the pinned toolchain reads archives from that MIX_HOME, not the
 # account's ~/.mix (deployment/FR-470).
 - name: The phx_new archive in the pinned Elixir's MIX_HOME, which a run under the toolchain reads

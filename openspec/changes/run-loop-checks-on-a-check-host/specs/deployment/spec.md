@@ -104,3 +104,13 @@ stale base.
 - **GIVEN** a seat clone made when the mirror's `main` was at A, and the mirror's `main` now at B
 - **WHEN** a prepush run starts on that seat
 - **THEN** the clone's `main` is at B before the gate runs, and the run is not refused for a stale base
+
+### Requirement: `deployment/FR-473` - a new repository on a host starts on main
+The toolchain converge SHALL set git's `init.defaultBranch` to `main` for
+every account of the host, so a repository a gate or a test creates without
+naming a branch starts on `main` as it does on a workstation.
+
+#### Scenario: a test's repository on a fresh host {#deployment/FR-473/S1}
+- **GIVEN** a fresh host whose git names no default branch
+- **WHEN** the toolchain converge runs and an account runs `git init` in a new directory
+- **THEN** the new repository's HEAD is `refs/heads/main`
