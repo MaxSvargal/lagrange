@@ -10,6 +10,8 @@ if config_env() == :test do
   config :lagrange_hosting, Lagrange.Hosting.Test.Endpoint,
     render_errors: [formats: [json: Lagrange.Hosting.Test.ErrorJSON], layout: false]
 
+  config :lagrange_hosting, Lagrange.Hosting.Web.ColdStart, hold_ms: 0
+
   config :lagrange_engine, Lagrange.Engine,
     pipelines: Lagrange.Engine.Test.FixtureProduct.Pipelines,
     pubsub: Lagrange.Platform.PubSub,

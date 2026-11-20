@@ -7,7 +7,7 @@ every idle on-demand sandbox in its reach is stopped (`sandbox/FR-325`),
 and production eviction is on for the gateway (`sandbox/FR-335`), the
 platform SHALL at once stop running always-running sandboxes that have
 served no request and changed no state for the production idle window
-(60 minutes by default): the lowest plan first in the order of
+(24 hours by default, `:evict_production_idle_ms`): the lowest plan first in the order of
 `billing/FR-008`, and within a plan one never visited first and then the
 least recently visited, one at a time until the start fits. A Free
 account's production environment is on-demand (`tenancy/FR-012`) and so
@@ -18,13 +18,13 @@ refused for want of memory while a candidate remains; when none
 remains, it waits as `sandbox/FR-324` and `sandbox/FR-327` say.
 
 #### Scenario: on by default, the lowest plan and the oldest visit first {#sandbox/FR-329/S1}
-- **GIVEN** a full gateway with no operator choice, holding idle always-running sandboxes on Business visited 15 hours ago and on Pro visited 10 hours and 2 hours ago
+- **GIVEN** a full gateway with no operator choice, holding idle always-running sandboxes on Business visited 75 hours ago and on Pro visited 50 hours and 25 hours ago, and a Pro one visited 10 hours ago
 - **WHEN** a start needs the memory of one sandbox, and later another
-- **THEN** the Pro sandbox visited 10 hours ago is stopped first and the one visited 2 hours ago second
-- **AND** the Business sandbox keeps running
+- **THEN** the Pro sandbox visited 50 hours ago is stopped first and the one visited 25 hours ago second
+- **AND** the Business sandbox and the Pro one visited within the day keep running
 
 #### Scenario: an active free user's start stops an idle paid app {#sandbox/FR-329/S2}
-- **GIVEN** a full gateway holding a Pro production sandbox idle for 10 hours and two sandboxes visited a minute ago
+- **GIVEN** a full gateway holding a Pro production sandbox idle for 50 hours and two sandboxes visited a minute ago
 - **WHEN** a Free account's sandbox starts there
 - **THEN** the Pro sandbox is stopped and the Free sandbox is placed
 
@@ -65,6 +65,25 @@ on-demand sandboxes from being evicted.
 - **WHEN** an operator turns production eviction off on that gateway, and a start needs memory
 - **THEN** none of them is stopped
 - **AND** once the operator returns the gateway to the default, the next such start stops the lowest-plan one
+
+### Requirement: `sandbox/FR-336` — an evicted production app starts again once memory frees
+
+Each gateway sampling round (every five minutes, `deployment/FR-035`), the
+platform SHALL queue an owed start for every always-running sandbox whose
+latest stop was an eviction and for which a gateway has room, the highest
+plan first and within a plan the most recently visited first, counting the
+room the earlier starts of the round take. One with no room SHALL stay
+stopped until a later round or its next request (`sandbox/FR-334`).
+
+#### Scenario: room frees, it starts again {#sandbox/FR-336/S1}
+- **GIVEN** an evicted Pro production sandbox and a gateway with room for it
+- **WHEN** the sampling round runs
+- **THEN** an owed start is queued for its environment
+
+#### Scenario: no room, it stays stopped {#sandbox/FR-336/S2}
+- **GIVEN** an evicted production sandbox and a full gateway
+- **WHEN** the sampling round runs
+- **THEN** no start is queued
 
 ### Requirement: `sandbox/FR-330` — a site keeps a static snapshot of its public pages for when it sleeps
 
