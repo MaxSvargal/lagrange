@@ -55,8 +55,16 @@ defmodule Mix.Tasks.Host.Converge do
     LagrangeHost.Tools.ensure_dir(config, root, LagrangeHost.ansible_dir())
     tags = Keyword.get_values(opts, :tags)
 
+    source =
+      LagrangeHost.Source.read(
+        root,
+        Keyword.get_lazy(deps, :lagrange_checkout, &LagrangeHost.Source.checkout/0),
+        System.get_env()
+      )
+
     args =
       admin_verified(config, root, opts[:host]) ++
+        LagrangeHost.Source.extra_vars(source) ++
         Enum.flat_map(tags, &["--tags", &1]) ++ forwarded ++ Enum.drop(extra, 1)
 
     check = opts[:check] || opts[:dry_run]
@@ -102,7 +110,12 @@ defmodule Mix.Tasks.Host.Converge do
           )
       end
 
-    Report.finish("host.converge", CheckReport.items(report) ++ [item], opts)
+    Report.finish(
+      "host.converge",
+      [LagrangeHost.Source.item(source) | CheckReport.items(report)] ++ [item],
+      opts
+    )
+
     if config.kind == :loop_host and !check, do: probe_loop(config, root, opts, deps)
   end
 
