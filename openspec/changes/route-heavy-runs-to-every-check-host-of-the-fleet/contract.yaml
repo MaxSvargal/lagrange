@@ -1,0 +1,19 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-484/S1
+    test: test/host_fleet_seats_test.exs
+    app: lagrange_host
+  - id: deployment/FR-484/S2
+    test: test/host_fleet_derive_test.exs
+    app: lagrange_host
+  - id: testing/FR-1444/S1
+    test: test/gatehouse/heavy_host_seats_test.exs
+    app: gatehouse
+  - id: testing/FR-1445/S1
+    test: test/gatehouse/heavy_route_test.exs
+    app: gatehouse
