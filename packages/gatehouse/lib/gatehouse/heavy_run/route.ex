@@ -7,7 +7,9 @@ defmodule Gatehouse.HeavyRun.Route do
   transport for a remote seat. A seat that did not answer, is over its
   ceiling while another is under its own is passed over; one with no
   duration for the kind takes the local seat's (`testing/FR-1438`); with no
-  known duration anywhere, and on a tie, the local seat wins. Pure: the reports come in, the decision and its line go out.
+  known duration anywhere, and on a tie, the local seat wins, and a tie
+  between remote seats goes to the most free cores (`testing/FR-1445`).
+  Pure: the reports come in, the decision and its line go out.
   """
   @moduledoc tier: :internal
 
@@ -38,12 +40,20 @@ defmodule Gatehouse.HeavyRun.Route do
     eligible = if under == [], do: seats, else: under
 
     choice =
-      case for({where, _, finish} <- eligible, is_integer(finish), do: {finish, where}) do
+      case for(
+             {where, report, finish} <- eligible,
+             is_integer(finish),
+             do: {finish, where, report}
+           ) do
         [] ->
           :local
 
         known ->
-          known |> Enum.min_by(fn {finish, where} -> {finish, where != :local} end) |> elem(1)
+          known
+          |> Enum.min_by(fn {finish, where, report} ->
+            {finish, where != :local, -free(report)}
+          end)
+          |> elem(1)
       end
 
     {choice, line(kind, seats, remotes, transport, choice)}
@@ -94,6 +104,11 @@ defmodule Gatehouse.HeavyRun.Route do
       _ -> nil
     end
   end
+
+  defp free(%{"cpus" => cpus, "load" => load}) when is_number(cpus) and is_number(load),
+    do: cpus - load
+
+  defp free(_report), do: 0
 
   defp under?(%{"load" => load, "ceiling" => ceiling})
        when is_number(load) and is_number(ceiling),

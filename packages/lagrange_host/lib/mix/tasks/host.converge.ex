@@ -98,6 +98,7 @@ defmodule Mix.Tasks.Host.Converge do
       {:error, message} -> Mix.raise("host.converge: #{message}")
     end
 
+    fleet = fleet_args(config, root, limit)
     LagrangeHost.Tools.ensure(config, root)
     LagrangeHost.Tools.ensure_dir(config, root, LagrangeHost.ansible_dir())
     tags = Keyword.get_values(opts, :tags)
@@ -112,7 +113,7 @@ defmodule Mix.Tasks.Host.Converge do
     args =
       admin_verified(config, root, opts[:host]) ++
         LagrangeHost.Source.extra_vars(source) ++
-        Enum.flat_map(tags, &["--tags", &1]) ++ forwarded ++ Enum.drop(extra, 1)
+        Enum.flat_map(tags, &["--tags", &1]) ++ forwarded ++ Enum.drop(extra, 1) ++ fleet
 
     check = opts[:check] || opts[:dry_run]
 
@@ -274,6 +275,28 @@ defmodule Mix.Tasks.Host.Converge do
   end
 
   defp admin_verified(_config, _root, _name), do: []
+
+  # The fleet's values for this host as one variables file (`deployment/FR-479`).
+  defp fleet_args(%{fleet: nil}, _root, _limit), do: []
+
+  defp fleet_args(config, root, limit) do
+    with {:ok, name} <- fleet_host(config, root, limit),
+         {:ok, vars} <- LagrangeHost.Fleet.vars(config, root, name) do
+      file =
+        Path.join(System.tmp_dir!(), "lagrange-fleet-#{System.unique_integer([:positive])}.json")
+
+      File.write!(file, JSON.encode!(vars))
+      ["-e", "@" <> file]
+    else
+      {:error, message} -> Mix.raise("host.converge: #{message}")
+    end
+  end
+
+  defp fleet_host(_config, _root, name) when is_binary(name), do: {:ok, name}
+
+  defp fleet_host(config, root, nil) do
+    with {:ok, host} <- LagrangeHost.Inventory.resolve(config, root, nil), do: {:ok, host.name}
+  end
 
   defp limit(_config, _root, nil), do: nil
 
