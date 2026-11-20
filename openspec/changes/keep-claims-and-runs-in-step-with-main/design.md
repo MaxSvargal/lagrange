@@ -138,6 +138,32 @@ dangling citation that reached `main` without a landing.
    to `main`; rejected, it moves `green` on an unproved tree.
    Enforcement: `deployment/FR-453`.
 
+10. **Dependencies are checked before every task run, by the existing
+    met rule.** On dev1 the loop ran `rebuild-the-gates-on-one-check-kernel`
+    task 4.1 three times (runs `f558cbf8`, `ade2a041`, `063df23c`), each
+    parked "the work it builds on hasn't landed", while its
+    `depends_on` (`fold-the-gate-changes-and-enforce-the-stated-rules`, 5
+    open tasks; `declare-gatehouse-settings-in-one-schema`, 9 open) were
+    unfinished; the same-ask hold stopped it after the third. The watch's
+    start rule (`coding-loop/FR-015`) already reads `depends_on`; a check
+    in the runner covers every other way a loop starts. The orchestrator
+    asked to refuse a change whose dependencies are not archived or fully
+    ticked; that is stricter than the approved `verification/FR-1293`
+    (met by landed anchors) and `coding-loop/FR-558` (startable on a
+    queued dependency), so this change keeps their rule and enforces it
+    at the runner. Alternative: the stricter rule; rejected, it would undo
+    two approved requirements and stall dependants that cite only landed
+    parts.
+11. **The groups of `tasks.md` are ordered unless a marker says
+    otherwise.** `rebuild-the-gates-on-one-check-kernel` writes its waves
+    as `## N.` groups ("Wave 0 - the seam (1.1 first ...)") with no
+    `{after:}` markers, and `coding-loop/FR-348` made 4.1 ready because it
+    shares no path with groups 1 to 3. A group edge for unmarked tasks
+    follows what the author wrote; a task that can run earlier says so
+    with `{after: ...}`, which most recent changes already carry (147
+    `{after:}` markers in open changes). Alternative: parse "first" and
+    "in parallel" from headings; rejected, prose is not a contract.
+
 ## Risks / Trade-offs
 
 - A branch named on the mirror for a long-lived experiment that touches a
@@ -163,4 +189,5 @@ its own gate (Decision 5), stop at once and keep the work (Decision 6),
 a verdict rather than a refused merge (Decision 7), finished work read
 from `main` with a 3-hour lag alarm (Decision 8), and a refusal of an
 unmarked `main` push rather than a `green` that moves without a proof
-(Decision 9).
+(Decision 9), the existing met rule enforced at the runner (Decision 10),
+and ordered groups for unmarked tasks (Decision 11).

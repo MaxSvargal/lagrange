@@ -30,6 +30,12 @@ person to notice it.
   `bind-drawn-pages-to-the-generated-backend` from `green`, where its
   tasks were open, so it ran a change `main` had already finished. The
   orchestrator fast-forwarded `green` by hand.
+- **A loop ran a task whose groundwork was missing, three times.** On
+  dev1 the loop ran `rebuild-the-gates-on-one-check-kernel` task 4.1 in
+  runs `f558cbf8`, `ade2a041` and `063df23c`, each parked "the work it
+  builds on hasn't landed", while both changes it depends on had open
+  tasks (5 and 9) and its own groups 1 to 3 (waves 0 to 2, "1.1 first")
+  were untouched.
 - **A dangling requirement id reached a product's `main` with no gate.**
   Axonn's `apps/axonn_admin/lib/axonn_admin_web/product/gateway_live.ex`
   cited `sandbox/FR-335`, held only by the open Lagrange change
@@ -69,6 +75,11 @@ person to notice it.
   that moves `main` and leaves `green` behind, unless the landing command
   marks it as waiting for a proof (`lagrange-green=pending`, the case
   `coding-loop/FR-600` allows).
+- The runner checks a change's dependencies before every task run, not
+  only in the watch's start rule, and parks it with the cause
+  `dependency` without starting a session.
+- A task with no `{after:}` marker waits for the earlier `## N.` groups
+  of its `tasks.md`, so waves run in their written order.
 - Gatehouse's commit gate checks the requirement ids that the changed
   files cite, and a `post-merge` hook checks the whole tree when a merge
   or fast-forward moves `main` outside the landing command; a red result
@@ -110,6 +121,13 @@ person to notice it.
 - `deployment/FR-258`, `deployment/FR-262`, `deployment/FR-295`: the proof
   that moves `green`, its request and timer, and `Red main:`. This change
   reads their result; it does not change how a proof runs.
+- `coding-loop/FR-015`, `verification/FR-1293`, `coding-loop/FR-558`
+  (`keep-coding-while-the-train-proves`): when a dependency is met or
+  startable. This change enforces the same rule in the runner and adds
+  no new meaning of "met".
+- `coding-loop/FR-348` (`run-a-task-after-the-tasks-it-builds-on`): the
+  task order by markers, shared paths and affinity. This change adds one
+  edge source, the group order for unmarked tasks.
 - `limit-open-changes-and-reserve-a-hardening-share`: not related; it caps
   open changes, not claims or runs.
 - `testing/FR-298` (Gatehouse `CitedIds`): the whole-tree count against a
@@ -139,7 +157,9 @@ None.
 - `coding-loop`: `coding-loop/FR-611` the merged and idle lapse,
   `coding-loop/FR-612` the commit claim, `coding-loop/FR-613` the pushed
   branch claim, `coding-loop/FR-614` the superseded stop,
-  `coding-loop/FR-615` finished work read from the mirror's `main`;
+  `coding-loop/FR-615` finished work read from the mirror's `main`,
+  `coding-loop/FR-616` the dependency check before each task run,
+  `coding-loop/FR-617` ordered task groups;
   `coding-loop/FR-269` modified, the archive run.
 - `deployment`: `deployment/FR-453`, the mirror refuses `main` without
   `green` unless the landing marks it.
@@ -185,6 +205,9 @@ None; design.md resolves each at its recommendation.
 - dev1, 2026-11-20, read by the orchestrator: `/srv/git/lagrange.git`
   `green` at `4c1f39507`, `main` at `a3afd98a1`, 50 commits and about
   18 hours apart, before `green` was fast-forwarded by hand.
+- dev1 `/home/dev1/loops/logs`, read only, 2026-11-20: run `f558cbf8`
+  of loop `48edad1a` on task 4.1 `waiting`, ask "the work it builds on
+  hasn't landed", kept as `salvage/rebuild-the-gates-on-one-check-kernel/f558cbf8`.
 - Claim gaps: `MEASURED 2026-11-20`, design.md, Decision 1, and
   `docs/agents/measurements.md`.
 - Axonn: `git log -S sandbox/FR-335` finds only `3748d8cdd`; Lagrange `git

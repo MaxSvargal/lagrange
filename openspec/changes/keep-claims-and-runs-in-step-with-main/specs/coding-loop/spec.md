@@ -175,6 +175,53 @@ base catches up.
 - **WHEN** the watch ticks twice
 - **THEN** one orchestrator inbox item names the number of commits and the tip of `green`
 
+### Requirement: `coding-loop/FR-616` - no task run starts while the change's dependencies are unmet, whoever started the loop
+
+Before each task run, and not only in the watch's start rule
+(`coding-loop/FR-015`), the runner SHALL check every `depends_on` of the
+run's change on the run's base. When a dependency is neither met
+(`verification/FR-1293`) nor queued for landing (`coding-loop/FR-558`),
+the runner SHALL start no agent session, SHALL park the change with the
+cause `dependency` naming each such dependency and its count of open
+tasks, and SHALL record one `dependency_wait` event. This SHALL hold for a
+loop started by the watch, by `mix lagrange.loop run CHANGE`, by the
+resume of `coding-loop/FR-346` and by a restart after a park. The watch
+SHALL start the change again only at a base commit where every dependency
+is met or queued.
+
+#### Scenario: a resumed loop with an unmet dependency runs no session {#coding-loop/FR-616/S1}
+- **GIVEN** an approved change C with `depends_on: [D]`, D approved with five open tasks, none of them in the landing queue, and a parked run of C
+- **WHEN** the loop of C is resumed, and when `mix lagrange.loop run C` runs
+- **THEN** no agent session starts, C is parked with the cause `dependency` naming D and `5 open tasks`, and one `dependency_wait` event is recorded per start
+
+#### Scenario: a met dependency lets the task run {#coding-loop/FR-616/S2}
+- **GIVEN** the change of S1 after D is archived on the base
+- **WHEN** the watch ticks
+- **THEN** C starts and its first task run begins
+
+### Requirement: `coding-loop/FR-617` - a task waits for the earlier groups of its tasks.md unless its marker says otherwise
+
+In the dependency order of `coding-loop/FR-348`, a task with no `{after:
+...}` marker SHALL also depend on every task of each earlier `## N.` group
+of its `tasks.md`, so the groups run in their written order and the tasks
+of one group may run in any order the other rules allow. A task with an
+`{after: ...}` marker SHALL depend on the tasks it names and on those the
+other rules of `coding-loop/FR-348` give, and not on earlier groups as a
+whole; `{after: none}` SHALL mean no group dependency. Among ready tasks
+the runner SHALL take the first in `tasks.md` order when affinity ties or
+no session is open. `mix lagrange.loop run --dry-run` SHALL print the
+group a task waits on.
+
+#### Scenario: a later wave waits for the first {#coding-loop/FR-617/S1}
+- **GIVEN** a change whose `tasks.md` has groups 1 to 4 with no `{after:}` markers, every task open, and task 4.1 sharing no path with groups 1 to 3
+- **WHEN** the runner picks the first task of a session
+- **THEN** it picks 1.1, and 4.1 is not ready until every task of groups 1 to 3 is closed or skipped
+
+#### Scenario: a marker opts a task out of the group order {#coding-loop/FR-617/S2}
+- **GIVEN** the change of S1 with `{after: 1.1}` on task 3.1
+- **WHEN** 1.1 closes
+- **THEN** 3.1 is ready while 2.1 is still open, and `--dry-run` prints 4.1 waiting on group 3
+
 ## MODIFIED Requirements
 
 ### Requirement: `coding-loop/FR-269` — the loop archives a change that arrives finished

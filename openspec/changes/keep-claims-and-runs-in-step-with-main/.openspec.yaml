@@ -2,7 +2,7 @@ schema: lagrange
 created: 2026-11-20
 status: draft
 level: process
-depends_on: [lapse-claims-without-a-heartbeat, claim-a-change-for-a-named-branch, check-the-archived-tree-before-an-archive, key-each-gate-step-on-its-own-inputs, land-green-lanes-in-host-trains]
+depends_on: [lapse-claims-without-a-heartbeat, claim-a-change-for-a-named-branch, check-the-archived-tree-before-an-archive, key-each-gate-step-on-its-own-inputs, land-green-lanes-in-host-trains, keep-coding-while-the-train-proves]
 blast_radius: contained
 autonomy: attended
 stream: coding-loop
