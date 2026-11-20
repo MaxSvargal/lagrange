@@ -24,9 +24,10 @@ form to use. A line that names the branch SHALL pass.
 
 Every package test VM SHALL start each `git` it runs with the system git
 configuration ignored and the user and XDG files replaced by one file the
-platform ships, which sets only an author and committer identity, so the
-host's git configuration cannot change a test's result. A repository's own
-config and a `-c` option SHALL still override that identity.
+platform ships, which sets only an author and committer identity and `main`
+as the branch a new repository starts on, so the host's git configuration
+cannot change a test's result. A repository's own config and a `-c` option
+SHALL still override that identity.
 
 #### Scenario: a test's repository sees only its own config {#testing/FR-1443/S1}
 - **GIVEN** a package test VM started by its test helper on a host whose
@@ -34,4 +35,4 @@ config and a `-c` option SHALL still override that identity.
 - **WHEN** a test creates a repository and lists `git config --list
   --show-origin`, then commits with no identity of its own
 - **THEN** every listed key comes from the shipped file or the repository's
-  own config, and the commit succeeds
+  own config, the repository starts on `main`, and the commit succeeds

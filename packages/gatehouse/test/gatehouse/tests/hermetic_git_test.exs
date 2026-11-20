@@ -9,7 +9,7 @@ defmodule Gatehouse.Tests.HermeticGitTest do
        %{tmp_dir: dir} do
     git = fn args -> System.cmd("git", args, cd: dir, stderr_to_stdout: true) end
 
-    {_, 0} = git.(["init", "-q", "-b", "main"])
+    {_, 0} = git.(["init", "-q"])
     {listing, 0} = git.(["config", "--list", "--show-origin"])
 
     origins =
@@ -22,6 +22,8 @@ defmodule Gatehouse.Tests.HermeticGitTest do
              "file:" <> Application.app_dir(:gatehouse, "priv/test_gitconfig"),
              "file:.git/config"
            ]
+
+    assert {"refs/heads/main\n", 0} = git.(["symbolic-ref", "HEAD"])
 
     File.write!(Path.join(dir, "a"), "a")
     {_, 0} = git.(["add", "a"])
