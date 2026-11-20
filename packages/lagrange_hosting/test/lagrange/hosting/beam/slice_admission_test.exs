@@ -180,6 +180,16 @@ defmodule Lagrange.Hosting.Beam.SliceAdmissionTest do
       )
     end
 
+    defp scope(dir, name, current_mb, high_mb, some, full) do
+      scope = Path.join(dir, "sandbox-#{name}.scope")
+      File.mkdir_p!(scope)
+      File.write!(Path.join(scope, "memory.current"), "#{current_mb * @mib}\n")
+      File.write!(Path.join(scope, "memory.high"), "#{high_mb * @mib}\n")
+      path = Path.join(scope, "memory.pressure")
+      stall(path, some, full)
+      path
+    end
+
     defp admitted?(gateway) do
       capture_log(fn -> send(self(), Placements.admit(PlacedMechanism, browser(512))) end)
 
@@ -220,6 +230,21 @@ defmodule Lagrange.Hosting.Beam.SliceAdmissionTest do
       stall(ctx.slice, "2.00", "0.00")
       stall(ctx.host, "40.00", "3.00")
       assert admitted?(ctx.gateway)
+    end
+
+    test "a sandbox stalling on its own memory.high holds no other start", ctx do
+      throttled = scope(ctx.dir, "a", 435, 428, "46.00", "40.00")
+      calm = scope(ctx.dir, "b", 100, 428, "1.00", "0.00")
+      stall(ctx.slice, "46.00", "0.00")
+      stall(ctx.host, "52.00", "42.00")
+      assert admitted?(ctx.gateway)
+
+      stall(calm, "25.00", "0.00")
+      refute admitted?(ctx.gateway)
+
+      stall(calm, "1.00", "0.00")
+      stall(throttled, "46.00", "10.00")
+      refute admitted?(ctx.gateway)
     end
   end
 end
