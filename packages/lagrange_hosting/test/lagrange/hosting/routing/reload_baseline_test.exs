@@ -138,6 +138,40 @@ defmodule Lagrange.Hosting.Routing.ReloadBaselineTest do
     end
   end
 
+  describe "an open connection" do
+    @tag subject:
+           "Lagrange.Hosting.Workers.RequestActivityScrapeWorker/an-open-request-is-activity"
+    test "a host with a request open and no new one is recorded", ctx do
+      baseline(ctx, %{ctx.hostname => 5})
+
+      serve(ctx.proxy, exposition(%{ctx.hostname => 5}) <> in_flight(ctx.hostname, 3))
+      assert :ok = run_pass()
+
+      assert last_request_at(ctx.sandbox) != nil
+    end
+
+    @tag subject:
+           "Lagrange.Hosting.Workers.RequestActivityScrapeWorker/an-open-request-is-activity"
+    test "a quiet pass still records a host with a request open", ctx do
+      serve(ctx.proxy, @quiet_body <> in_flight(ctx.hostname, 1))
+      assert :ok = run_pass()
+
+      assert %{authoritative?: false} = Worker.last_pass()
+      assert last_request_at(ctx.sandbox) != nil
+    end
+
+    @tag subject:
+           "Lagrange.Hosting.Workers.RequestActivityScrapeWorker/an-open-request-is-activity"
+    test "a closed connection is not activity", ctx do
+      baseline(ctx, %{ctx.hostname => 5})
+
+      serve(ctx.proxy, exposition(%{ctx.hostname => 5}) <> in_flight(ctx.hostname, 0))
+      assert :ok = run_pass()
+
+      assert last_request_at(ctx.sandbox) == nil
+    end
+  end
+
   describe "the write and the pass around it" do
     @tag subject:
            "Lagrange.Hosting.Routing.CaddyClient/before-write-runs-for-a-changed-configuration"
@@ -326,6 +360,10 @@ defmodule Lagrange.Hosting.Routing.ReloadBaselineTest do
     Enum.reduce(counts, "# TYPE caddy_http_requests_total counter\n", fn {host, value}, text ->
       text <> ~s|caddy_http_requests_total{code="200",host="#{host}",server="srv0"} #{value}\n|
     end)
+  end
+
+  defp in_flight(host, open) do
+    ~s|caddy_http_requests_in_flight{handler="reverse_proxy",host="#{host}",server="srv0"} #{open}\n|
   end
 
   defp run_pass do
