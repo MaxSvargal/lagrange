@@ -1,6 +1,6 @@
 ## 1. Products first
 
-- [ ] 1.1 Give Reelsberry its own organization, invitation and export pages in its own locale (English); verify its router tests and `apps/reelsberry_web` suite.
+- [x] 1.1 Give Reelsberry its own organization, invitation and export pages in its own locale (English); verify its router tests and `apps/reelsberry_web` suite.
 
 ## 2. The kit
 
