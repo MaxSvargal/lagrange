@@ -64,7 +64,7 @@
   ansible.posix.authorized_key:
     user: "{{ lagrange_gateway_account }}"
     key: "{{ lagrange_gateway_launch_key }}"
-    key_options: 'restrict,command="{{ lagrange_gateway_launcher }} {{ lagrange_gateway_slice_dir }} {{ lagrange_gateway_systemd_run }}"'
+    key_options: 'restrict,command="{{ lagrange_gateway_userns | join(' ') }} {{ lagrange_gateway_launcher }} {{ lagrange_gateway_slice_dir }} {{ lagrange_gateway_systemd_run }}"'
     exclusive: true
     manage_dir: true
 

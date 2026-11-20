@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A gateway runs its launcher inside the gateway account's own user namespace (`lagrange_gateway_userns`, `unshare --user --map-auto --map-root-user`), so `setpriv` can drop each sandbox to its own uid on a rootless gateway, as the platform host does.
 - Re-warming an evicted always-running sandbox leaves `:rewarm_spare_mb` (1024) of a gateway free, so a build or a preview someone waits on is not refused for room the re-warm took (`Lagrange.Hosting.Beam.Eviction` config).
 - A gateway host may hold a database cluster other than the platform's: the gateway role refuses the `platform` and `tenants` clusters, not every cluster under `/etc/postgresql` (`lagrange_gateway_pg_version`).
 - One sandbox stalling on its own `memory.high` no longer refuses every other start. `Slice.pressure/0` leaves a scope at its own throttle line out of the slice's share, which becomes the largest `some avg10` of the other scopes, and takes that scope's `full avg10` off the host's.
