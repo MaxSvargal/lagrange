@@ -296,7 +296,8 @@ defmodule LagrangeHost.LoopRows do
         reason
 
       not generate?(serve["generate"]) ->
-        "has a serve generate that is not a list of env names; list names like SECRET_KEY_BASE"
+        "has a serve generate that is not a list of env names; list names like SECRET_KEY_BASE, " <>
+          "or {name: LAGRANGE_SECRET_KEY, bytes: 32} for a key of a set size"
 
       true ->
         nil
@@ -312,10 +313,14 @@ defmodule LagrangeHost.LoopRows do
 
   defp generate?(nil), do: true
 
-  defp generate?(names) when is_list(names),
-    do: Enum.all?(names, &(is_binary(&1) and Regex.match?(@env_name, &1)))
+  defp generate?(names) when is_list(names), do: Enum.all?(names, &generated?/1)
 
   defp generate?(_names), do: false
+
+  defp generated?(%{"name" => name, "bytes" => bytes} = item) when map_size(item) == 2,
+    do: generated?(name) and is_integer(bytes) and bytes in 16..128
+
+  defp generated?(name), do: is_binary(name) and Regex.match?(@env_name, name)
 
   defp reserved_ports do
     {:ok, rows} =
