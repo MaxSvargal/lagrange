@@ -13,7 +13,11 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
   never ending on an article, preposition or conjunction. With none given,
   TEXT is the change's title and the task id: the change name without a
   leading number, hyphens read as spaces, first letter capitalised, cut at
-  a whole word to fit. The task's own text is never the subject.
+  a whole word to fit. The task's own text is never the subject. With
+  `ascii: true`, as the loop's runner passes it (`coding-loop/FR-607`), a
+  marker or note subject outside printable ASCII is skipped for the next
+  one, and `commit/5` names each one dropped; `--subject` never passes
+  it, so a lane's subject is used as given.
 
   `commit/5` commits what is staged with that message through git, so the
   repository's hooks run. It reads the task from the staged `tasks.md`,
@@ -43,21 +47,46 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
   The message of `task`'s commit in `change`, with `trailers` (each
   `"Key: value"`) after `Change:` and `Task:`. `task` is a task as
   `Gatehouse.OpenSpec.Tasks.line/1` reads it: its id and its first line.
-  `subject:` and `note:` are the given subjects of the moduledoc.
+  `subject:` and `note:` are the given subjects of the moduledoc. With
+  `ascii: true` (the loop's runner, `coding-loop/FR-607`) a marker or note
+  subject whose summary holds a character outside printable ASCII (U+0020
+  to U+007E) is skipped for the next; the `subject:` option is used as
+  given.
   """
   @spec message(String.t(), task(), [String.t()], keyword()) :: String.t()
-  def message(change, %{id: id} = task, trailers, opts \\ []) do
-    subject = subject(change, task, id, opts, @text_limit)
+  def message(change, task, trailers, opts \\ []),
+    do: change |> compose(task, trailers, opts) |> elem(0)
 
-    Enum.join([subject, "", "Change: #{change}", "Task: #{id}" | trailers], "\n") <> "\n"
+  # The message of `message/4` and the given subjects it dropped, in the
+  # order tried.
+  defp compose(change, %{id: id} = task, trailers, opts) do
+    {subject, dropped} = subject_of(change, task, id, opts, @text_limit)
+
+    {Enum.join([subject, "", "Change: #{change}", "Task: #{id}" | trailers], "\n") <> "\n",
+     dropped}
   end
 
-  defp subject(change, %{text: text}, suffix, opts, limit) do
-    case Enum.find([opts[:subject], marker(text), opts[:note]], &given?/1) do
-      nil -> title(change, suffix, limit)
-      given -> summary(given, limit)
+  defp subject(change, task, suffix, opts, limit),
+    do: change |> subject_of(task, suffix, opts, limit) |> elem(0)
+
+  defp subject_of(change, %{text: text}, suffix, opts, limit) do
+    ascii = opts[:ascii] == true
+    given = [{opts[:subject], false}, {marker(text), ascii}, {opts[:note], ascii}]
+
+    Enum.reduce_while(given, {nil, []}, fn {given, filtered}, {nil, dropped} ->
+      cond do
+        not given?(given) -> {:cont, {nil, dropped}}
+        filtered and not ascii?(summary(given, limit)) -> {:cont, {nil, dropped ++ [given]}}
+        true -> {:halt, {summary(given, limit), dropped}}
+      end
+    end)
+    |> case do
+      {nil, dropped} -> {title(change, suffix, limit), dropped}
+      found -> found
     end
   end
+
+  defp ascii?(text), do: text |> String.to_charlist() |> Enum.all?(&(&1 in 0x20..0x7E))
 
   defp marker(text) do
     case Regex.run(@marker, text, capture: :all_but_first) do
@@ -122,10 +151,11 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
   is the environment the commit runs under, so its hooks see the actor,
   as the loop's runner passes `GATEHOUSE_ACTOR=runner`; `subject:` and
   `note:` are the given subjects of `message/4`. Returns the new commit's
-  sha, or the reason nothing was committed.
+  sha, or the reason nothing was committed. With `ascii:` (`message/4`)
+  the result is `{:ok, sha, dropped}`, the given subjects skipped.
   """
   @spec commit(Path.t(), String.t(), String.t(), [String.t()], keyword()) ::
-          {:ok, String.t()} | {:error, String.t()}
+          {:ok, String.t()} | {:ok, String.t(), [String.t()]} | {:error, String.t()}
   def commit(root, change, task, trailers, opts \\ []) do
     tasks_md =
       Path.join([Keyword.get(opts, :openspec, "openspec"), "changes", change, "tasks.md"])
@@ -134,8 +164,12 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
          :ok <- staged(root),
          {:ok, body} <- staged_tasks(root, change, tasks_md),
          {:ok, found} <- ticked(body, change, task) do
-      message = message(change, found, trailers, Keyword.take(opts, [:subject, :note]))
-      run(root, message, Keyword.get(opts, :env, []))
+      {message, dropped} =
+        compose(change, found, trailers, Keyword.take(opts, [:subject, :note, :ascii]))
+
+      with {:ok, sha} <- run(root, message, Keyword.get(opts, :env, [])) do
+        if opts[:ascii], do: {:ok, sha, dropped}, else: {:ok, sha}
+      end
     end
   end
 

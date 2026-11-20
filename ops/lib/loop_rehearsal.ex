@@ -11,7 +11,9 @@ defmodule Ops.LoopRehearsal do
   `Change:` trailer of the range names. A missing or stale record of any
   other open change is one base note naming them and
   `mix lagrange.loop rehearse --stale`, and fails nothing
-  (`coding-loop/FR-390`).
+  (`coding-loop/FR-390`). That command selects through `pending/2`, which
+  takes every open non-draft change with no record whatever base it
+  resolves (`coding-loop/FR-608`).
   """
 
   alias Gatehouse.Base
@@ -136,6 +138,9 @@ defmodule Ops.LoopRehearsal do
   archived, is missing or stale (`coding-loop/FR-266`): the set that step
   rejects, so a rehearsal of it passes the step. A change archived on the
   branch is rehearsed into its archived directory; a deleted one is not.
+  Every open change that is not a draft and has no `rehearsal.txt` joins
+  the set whatever base resolves and whatever the diff touches
+  (`coding-loop/FR-608`), so the person's run and the gate's agree.
   `mix lagrange.loop rehearse --stale` selects through this function in the
   workspace (`config/config.exs`).
   """
@@ -143,7 +148,7 @@ defmodule Ops.LoopRehearsal do
   def pending(root, opts \\ []) do
     base = Keyword.get_lazy(opts, :base, fn -> Base.ref(root) end)
 
-    missing =
+    named =
       with nil <- Base.skip(root, base),
            {:ok, changes} <- Base.changes(root, base),
            {:ok, fork} <- Base.fork(root, base),
@@ -159,7 +164,20 @@ defmodule Ops.LoopRehearsal do
         _ -> []
       end
 
-    Enum.uniq(stale(root) ++ missing)
+    Enum.uniq(stale(root) ++ named ++ missing_records(root))
+  end
+
+  # The open changes, drafts aside, with no `rehearsal.txt`, independent of
+  # the base (`coding-loop/FR-608`).
+  defp missing_records(root) do
+    root
+    |> Path.join("openspec/changes/*")
+    |> Path.wildcard()
+    |> Enum.filter(&File.dir?/1)
+    |> Enum.map(&Path.basename/1)
+    |> Enum.reject(&(&1 == "archive" or draft?(root, &1)))
+    |> Enum.reject(&File.exists?(Path.join(root, "openspec/changes/#{&1}/rehearsal.txt")))
+    |> Enum.sort()
   end
 
   @doc """

@@ -14,6 +14,15 @@ for it. On dev1 the step took 217 s median, 296 s p90 and 428 s max over
 design.md, Evidence); all of it is
 on the critical path.
 
+`gettext` is next on that path. It checks the catalogues of 23 packages
+one after another, compiling each in its own `_build`, and the suites wait
+for the whole step (`ops/lib/gates.ex:963`), although
+`boundary.packages` already reports each package to the build registry
+(`testing/FR-1124`) so lanes wait only for their own packages. MEASURED
+2026-11-20, dev1 `~/loops/logs/prepush-*.log` (the 60 newest, read only):
+`gettext` median 156 s, 124 s in `cc96d169`; Mac `events.jsonl` since
+2026-11-18: 4.31 h in all, median 43.5 s in precommit.
+
 ## What Changes
 
 - **One compile serves both checks (`testing/FR-1363`).**
@@ -26,6 +35,11 @@ on the critical path.
 - **`packages compile alone` leaves the prepush list**; its name stays
   readable in old ledgers and the step summary prints `starter` in its
   place.
+- **`gettext` reports per package (`testing/FR-1426`).** It joins the
+  writers of the build registry: a package skipped on its hash is done at
+  once, each checked package is marked done or failed as it ends, and the
+  suites step no longer needs the whole step. A lane waits only for the
+  catalogues of the packages its directory reads.
 
 ## Non-Goals
 
@@ -38,7 +52,8 @@ on the critical path.
 - The step kernel, the step classes model and the gate settings drafted on
   `draft/rules-gates`: this change sets one step's class and needs with
   today's `Ops.Gates` fields.
-- `package_surface`, `gettext` and `ash_codegen` placement.
+- `package_surface` and `ash_codegen` placement, and checking the
+  `gettext` catalogues side by side.
 
 ## Capabilities
 
@@ -48,14 +63,16 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: `testing/FR-1363` (added). It applies `testing/FR-1115` (of
-  `run-the-gate-steps-beside-the-suites`) to one step and modifies nothing.
+- `testing`: `testing/FR-1363` and `testing/FR-1426` (added). They apply
+  `testing/FR-1115` (of `run-the-gate-steps-beside-the-suites`) and
+  `testing/FR-1124` to two steps and modify nothing.
 
 ## Impact
 
 - ops: `Ops.Gates` (step list, `@classes`, `@build_writers`, `@slotted`),
   `Ops.Gates.Runs` (`boundary_packages/2` flags and failure text;
-  `packages_compile_alone/0` reduced to the starter), `Ops.Starter`
+  `packages_compile_alone/0` reduced to the starter; `catalogues/2` and
+  `build_writers/1` for `gettext`), `Ops.Starter`
   unchanged; `ops/test/gates/beside_suites_test.exs` (its writers list).
 - docs: `docs/agents/gates.md` step table.
 - No package or product edit.
@@ -71,3 +88,10 @@ its compile part and its starter part before any code changes; the saving
 is re-stated from that split. Falsified if, after the change, the time
 from `compile` end to `affected` start does not fall by at least the
 starter part of 1.1 less 30 s.
+
+ESTIMATED for `testing/FR-1426`: up to the `gettext` wall per prepush that
+does not skip it (156 s dev1 median), less the wait of lanes whose own
+packages are checked late. Task 1.2 measures how often `gettext` checks
+any package and its wall then. Falsified if, in 5 dev1 prepush runs where
+`gettext` checks packages, the first lane starts no earlier, relative to
+`gettext`'s end, than in the 1.2 baseline.

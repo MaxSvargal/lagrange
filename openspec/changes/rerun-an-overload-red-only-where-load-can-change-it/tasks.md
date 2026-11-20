@@ -1,0 +1,17 @@
+## 1. Baseline
+
+- [ ] 1.1 {no-behavior: measurement; its result edits design.md Evidence} Read the dev1 prepush logs (`~/loops/logs/prepush-*.log`, read only) of the last 7 days. For each Lagrange suite run with an `affected` overload rerun, record the first-run seconds, the rerun seconds, the rerun result, and whether the first run held a "fails alone" test. Record the counts and seconds with `MEASURED <date>` in `docs/agents/measurements.md` under this change, and fill the table in design.md, Evidence. Verify the row and the table name every rerun the logs hold. {tokens: 15000}
+
+## 2. The rerun reruns only what load can change (`testing/FR-1422`)
+
+- [ ] 2.1 Write `testing/FR-1422/S1` to `S3` first in `packages/gatehouse/test/gatehouse/gates_overload_scope_test.exs` over the two-seat fixture of `gates_overload_test.exs` (`testing/FR-1349`), with a stub suites step whose result carries `stats` `"fails_alone"` and `"not_passed"`, and a stub rerun that records its argv. S1 is red on the base, where the step reruns with `--all`. Then put the two keys into the suites step's result in `Gatehouse.Tests.Lanes` (design D1), skip the rerun of a result with `"fails_alone"` in `Gatehouse.Gates.Overload.apply/4` with the report line (D3), and pass `--files` from `"not_passed"` to the local and remote rerun (D2, D4). Verify S1 to S3, `gates_overload_test.exs` and `gates_test.exs`. Oracle: an `apply/4` that reruns before reading `"fails_alone"` starts a wait in S1; a rerun that keeps `--all` runs more than 3 files in S2. {tokens: 50000}
+- [ ] 2.2 After 2.1, add `--files` to `mix gatehouse.step` for a suites step and refuse it, naming the step, for any other step. Add the files to the `step:` request of `Gatehouse.HeavyRun.Remote`. Write the refusal's case first in a new `packages/gatehouse/test/mix/tasks/gatehouse_step_files_test.exs`, red on the base. Verify that file and `packages/gatehouse/test/gatehouse/step_run_test.exs`. Oracle: `--files` given to `format` runs `format`. {tokens: 25000}
+- [ ] 2.3 {no-behavior: docs} After 2.1, add one line on the overload rerun of `affected` to `docs/agents/gates.md` and the `--files` line to the `mix gatehouse.step` moduledoc. Verify `mix precommit` passes `doc_links`. {tokens: 5000}
+
+## 3. Measure
+
+- [ ] 3.1 {no-behavior: measurement} After 2.1 and 2.2 reach dev1, count over the first 30 Lagrange suite runs, as task 1.1 does: overload reruns of `affected`, their seconds, and the reds not rerun because a test failed alone. Record them with `MEASURED <date>` beside 1.1 and compare them with proposal.md, Metric. Verify the row is there. {tokens: 10000}
+
+## 4. Gates
+
+- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate rerun-an-overload-red-only-where-load-can-change-it --strict`. Verify each exits 0. {tokens: 10000}
