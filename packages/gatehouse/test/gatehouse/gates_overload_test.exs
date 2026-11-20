@@ -11,6 +11,7 @@ defmodule Gatehouse.GatesOverloadTest do
   # protects: testing/FR-1349, an overload red that fails the gate, reruns on the loaded seat, or reruns a calm red
   # protects: testing/FR-1476, a precommit step's rerun that waits in the check host's heavy queue
   # protects: testing/FR-1378, a load-steady red that reruns or waits, or a load-sensitive red that does not
+  # protects: testing/FR-1379, overload reds that each wait their own bound, or a seat that does not answer read as under its ceiling
   use ExUnit.Case, async: true
 
   import Gatehouse.HeavySeatsFixture
@@ -27,7 +28,7 @@ defmodule Gatehouse.GatesOverloadTest do
     def steps(_gate), do: :persistent_term.get(__MODULE__)
   end
 
-  setup %{tmp_dir: dir} do
+  setup %{tmp_dir: dir} = context do
     seats = two_seats(dir, remote_env: [{"GATEHOUSE_SEAT_CPUS", "16"}])
     File.write!(Path.join(seats.remote.dir, "loadavg"), "6 6 6\n")
     root = seats.local.dir
@@ -45,7 +46,7 @@ defmodule Gatehouse.GatesOverloadTest do
       "PATH" => seats.bin <> ":" <> System.get_env("PATH", ""),
       "XDG_STATE_HOME" => root,
       "GATEHOUSE_SEAT_CPUS" => "14",
-      "GATEHOUSE_OVERLOAD_WAIT_MS" => "0",
+      "GATEHOUSE_OVERLOAD_WAIT_MS" => Integer.to_string(Map.get(context, :wait_ms, 0)),
       "GATEHOUSE_LOAD_PER_CPU" => nil,
       "GATEHOUSE_LOCAL_ONLY" => nil
     })
@@ -282,6 +283,101 @@ defmodule Gatehouse.GatesOverloadTest do
 
     assert_raise ArgumentError, ~r/step format: load: :calm/, fn ->
       Gates.steps(:prepush, gates: Gate)
+    end
+  end
+
+  describe "testing/FR-1379/S1" do
+    @describetag scenario: "testing/FR-1379/S1"
+    @describetag wait_ms: 2000
+
+    test "two overload reds wait once", %{seats: seats, root: root} do
+      File.write!(Path.join(seats.remote.dir, "loadavg"), "30 30 30\n")
+
+      {micros, %{raised: raised, out: out}} =
+        :timer.tc(fn -> prepush([failing(root, "affected", 52), sobelow(root, 52)]) end)
+
+      assert raised, out
+      assert out =~ ~r/affected\s+FAILED/, out
+      assert out =~ ~r/sobelow\s+FAILED/, out
+
+      for step <- ["affected", "sobelow"] do
+        assert out =~
+                 ~r/#{step} finding\n\s*no seat came under its ceiling[^\n]*mac load 52 over ceiling 21, dev1 load 30 over ceiling 24/,
+               out
+      end
+
+      assert length(Regex.scan(~r/waited [\d.]+ minutes for a seat under its ceiling/, out)) == 1,
+             out
+
+      refute ssh_calls(seats.dir) =~ "step:"
+      # The whole gate, so the rerun phase within it, ends before two waits of 2 s.
+      assert micros < 4_000_000, "the gate took #{div(micros, 1000)} ms:\n" <> out
+    end
+  end
+
+  describe "testing/FR-1379/S2" do
+    @describetag scenario: "testing/FR-1379/S2"
+    @describetag wait_ms: 2000
+
+    test "a seat that does not answer counts as over", %{seats: seats, root: root} do
+      File.write!(Path.join(seats.bin, "ssh"), """
+      #!/bin/bash
+      echo "$*" >> #{seats.dir}/ssh-calls
+      echo "Host key verification failed." >&2
+      exit 255
+      """)
+
+      {micros, %{raised: raised, out: out}} = :timer.tc(fn -> prepush([sobelow(root, 52)]) end)
+
+      assert raised, out
+      assert out =~ ~r/sobelow\s+FAILED/, out
+
+      assert out =~
+               ~r/no seat came under its ceiling[^\n]*mac load 52 over ceiling 21, dev1 not answering \([^\n]*255/,
+             out
+
+      assert micros >= 2_000_000, out
+      assert ssh_calls(seats.dir) =~ "seat", ssh_calls(seats.dir)
+      refute ssh_calls(seats.dir) =~ "step:sobelow"
+    end
+  end
+
+  describe "testing/FR-1379/S3" do
+    @describetag scenario: "testing/FR-1379/S3"
+    @describetag wait_ms: 60_000
+
+    # The seat report is cached 30 s (`Gatehouse.HeavyRun.Remote`), so the poll that sees the drop comes at about 30 s.
+    test "a seat that comes under its ceiling serves every waiting red", %{
+      seats: seats,
+      root: root
+    } do
+      loadavg = Path.join(seats.remote.dir, "loadavg")
+      File.write!(loadavg, "30 30 30\n")
+      ssh = Path.join(seats.bin, "ssh")
+      File.rename!(ssh, ssh <> ".seat")
+
+      # The first seat report reads 30; the seat comes down to 6 right after it.
+      File.write!(ssh, """
+      #!/bin/bash
+      #{ssh}.seat "$@"
+      status=$?
+      case "$*" in *seat*) echo "6 6 6" > #{loadavg} ;; esac
+      exit $status
+      """)
+
+      File.chmod!(ssh, 0o755)
+
+      {micros, %{raised: raised, out: out}} =
+        :timer.tc(fn -> prepush([failing(root, "affected", 52), sobelow(root, 52)]) end)
+
+      refute raised, out
+      assert out =~ ~r/affected\s+ENVIRONMENT \(overload\)/, out
+      assert out =~ ~r/sobelow\s+ENVIRONMENT \(overload\)/, out
+      assert ssh_calls(seats.dir) =~ "step:affected", ssh_calls(seats.dir)
+      assert ssh_calls(seats.dir) =~ "step:sobelow", ssh_calls(seats.dir)
+      refute out =~ "no seat came under its ceiling", out
+      assert micros < 60_000_000, out
+      assert [_, _] = overload_events(root)
     end
   end
 end

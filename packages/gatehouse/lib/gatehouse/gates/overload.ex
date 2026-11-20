@@ -9,8 +9,9 @@ defmodule Gatehouse.Gates.Overload do
   among the seats under their ceiling, this seat included. A green rerun is
   `%Result{status: :environment, kind: :overload}`, which the verdict counts
   as passed and the report still names; a red rerun is failed with both
-  outputs; no seat under its ceiling within 10 minutes
-  (`GATEHOUSE_OVERLOAD_WAIT_MS`) fails the step naming each seat's load.
+  outputs. The reruns of one `apply/4` share one wait of 10 minutes
+  (`GATEHOUSE_OVERLOAD_WAIT_MS`) for a seat under its ceiling; past it each
+  overload red fails naming each seat's load (`testing/FR-1379`).
   A red of a step whose `Gatehouse.Step.load/1` is `:steady` is no overload
   red: it fails at once, its load named (`testing/FR-1378`).
 
@@ -74,33 +75,66 @@ defmodule Gatehouse.Gates.Overload do
 
   @doc """
   The results with their loads in `stats` and each overload red rerun once;
-  `rerun` runs one (the default `rerun/3`).
+  `rerun` runs one (the default `rerun/3`). The first rerun fixes the
+  deadline every later one picks against; once a rerun found no seat by it,
+  each later overload red fails at once with that rerun's readings.
   """
   @spec apply([Result.t()], t(), Path.t(), keyword()) :: [Result.t()]
   def apply(results, state, root, opts \\ []) do
     loads = Agent.get(state.loads, & &1)
     rerun = Keyword.get(opts, :rerun, &rerun/3)
 
-    for result <- results do
-      load = loads[result.step.name]
-      result = with_load(result, load, state.ceiling)
+    {results, _wait} =
+      Enum.map_reduce(results, %{deadline: nil, none: nil}, fn result, wait ->
+        load = loads[result.step.name]
+        result = with_load(result, load, state.ceiling)
 
-      cond do
-        overload?(result, load, state.ceiling) ->
-          rerun.(
-            result,
-            %{seat: state.seat, load: load, ceiling: state.ceiling, gate: state.gate},
-            root
-          )
+        cond do
+          overload?(result, load, state.ceiling) ->
+            first = %{seat: state.seat, load: load, ceiling: state.ceiling, gate: state.gate}
+            redo(result, first, root, rerun, wait)
 
-        over_ceiling?(result, load, state.ceiling) ->
-          steady(result, load, state)
+          over_ceiling?(result, load, state.ceiling) ->
+            {steady(result, load, state), wait}
 
-        true ->
-          result
-      end
+          true ->
+            {result, wait}
+        end
+      end)
+
+    results
+  end
+
+  defp redo(result, _first, _root, _rerun, %{none: readings} = wait) when is_binary(readings),
+    do: {no_seat(result, readings), wait}
+
+  defp redo(result, first, root, rerun, wait) do
+    deadline = wait.deadline || deadline()
+
+    case rerun.(result, Map.put(first, :deadline, deadline), root) do
+      {:none, result, readings} ->
+        waited = (System.monotonic_time(:millisecond) - deadline + wait_ms()) / 60_000
+
+        Mix.shell().info(
+          "==> waited #{Float.round(waited, 1)} minutes for a seat under its ceiling; every later overload red fails at once"
+        )
+
+        {result, %{wait | deadline: deadline, none: readings}}
+
+      result ->
+        {result, %{wait | deadline: deadline}}
     end
   end
+
+  defp no_seat(result, readings),
+    do: %{
+      result
+      | message:
+          join(
+            result.message,
+            "no seat came under its ceiling within #{div(wait_ms(), 60_000)} minutes for the rerun: #{readings}"
+          )
+    }
 
   defp steady(result, load, state),
     do: %{
@@ -147,10 +181,12 @@ defmodule Gatehouse.Gates.Overload do
 
   @doc """
   Reruns the failed `result` once on the least loaded seat under its
-  ceiling; `first` the seat, load and ceiling it failed at and the gate it
-  ran in (`:gate`, nil for a heavy one). The final result.
+  ceiling; `first` the seat, load and ceiling it failed at, the gate it
+  ran in (`:gate`, nil for a heavy one) and the `:deadline` of the wait for
+  a seat. The final result, or `{:none, result,
+  readings}` when no seat came under its ceiling by the deadline.
   """
-  @spec rerun(Result.t(), map(), Path.t()) :: Result.t()
+  @spec rerun(Result.t(), map(), Path.t()) :: Result.t() | {:none, Result.t(), String.t()}
   def rerun(result, first, root) do
     name = result.step.name
 
@@ -158,7 +194,7 @@ defmodule Gatehouse.Gates.Overload do
       "==> #{name}: failed at load #{Seat.number(first.load)} over ceiling #{Seat.number(first.ceiling)} on #{first.seat}; rerunning it once"
     )
 
-    case pick(root, deadline()) do
+    case pick(root, Map.get_lazy(first, :deadline, &deadline/0)) do
       {:ok, seat, reading} ->
         started = System.monotonic_time(:millisecond)
         {seat, reading, {status, output}} = run(seat, reading, name, first[:gate], root)
@@ -167,14 +203,7 @@ defmodule Gatehouse.Gates.Overload do
         finish(result, status, output, both, root)
 
       {:none, readings} ->
-        %{
-          result
-          | message:
-              join(
-                result.message,
-                "no seat came under its ceiling within #{div(wait_ms(), 60_000)} minutes for the rerun: #{readings}"
-              )
-        }
+        {:none, no_seat(result, readings), readings}
     end
   end
 
@@ -249,7 +278,7 @@ defmodule Gatehouse.Gates.Overload do
         {:none, Enum.map_join(readings, ", ", &reading_text/1)}
 
       true ->
-        Process.sleep(min(@poll_ms, wait_ms()))
+        Process.sleep(min(@poll_ms, deadline - System.monotonic_time(:millisecond)))
         pick(root, deadline)
     end
   end
