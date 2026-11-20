@@ -9,7 +9,8 @@
 
 ## 3. A forced release from a detached HEAD
 
-- [ ] 3.1 Confirm `coding-loop/FR-241/S5` as modified here against `packages/lagrange_loop/test/lagrange/loop/claims_test.exs` ("a forced release drops another's claim from a detached HEAD, a plain one is refused", added by `2293a06c9` with its fault-injection record), and that `release/2` in `mix lagrange.loop` calls `branch!/1` only without `--force`. Verify `mix test test/lagrange/loop/claims_test.exs` in `packages/lagrange_loop` exits 0. {no-behavior: the behaviour landed in 2293a06c9; this checks the test still matches the modified scenario} {tokens: 5000}
+- [x] 3.1 Confirm `coding-loop/FR-241/S5` as modified here against `packages/lagrange_loop/test/lagrange/loop/claims_test.exs` ("a forced release drops another's claim from a detached HEAD, a plain one is refused", added by `2293a06c9` with its fault-injection record), and that `release/2` in `mix lagrange.loop` calls `branch!/1` only without `--force`. Verify `mix test test/lagrange/loop/claims_test.exs` in `packages/lagrange_loop` exits 0. {no-behavior: the behaviour landed in 2293a06c9; this checks the test still matches the modified scenario} {tokens: 5000}
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/claims_test.exs` (10 tests green). The two `coding-loop/FR-241/S5` tests cover the modified scenario: C taken from a gone lane, D refused naming the other host and dropped by `release --force` naming it, and from a detached `HEAD` a plain `release` refused naming the detached `HEAD` with the claim kept, then `release --force` dropping it naming the holder (the second test uses `d` for the scenario's E). `release/2` in `lib/mix/tasks/lagrange.loop.ex` calls `branch!/1` only when `force?` is false.
 
 ## 4. Every missing rehearsal record is selected
 
