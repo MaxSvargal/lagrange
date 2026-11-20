@@ -1,11 +1,15 @@
 defmodule Lagrange.Loop.WatchOrphanResumeTest do
   # protects: coding-loop/FR-381 a running run whose loop was orphaned keeps
   # its working tree under its ref and waits on an ask naming the owner that
-  # ended, when its worktree exists, and fails when it does not.
-  use Lagrange.Loop.Case, async: true
+  # ended, when its worktree exists, and fails when it does not; the watch
+  # answers that ask once, in a unit of its own, by `rule:orphaned`, starts
+  # no other loop of the change, and a second orphan waits for a person.
+  use Lagrange.Loop.Case,
+    async: false,
+    reason: "the answer runs mix lagrange.loop in the repository, which changes the process cwd"
 
+  alias Lagrange.Loop.{Decide, Reap, Worktree}
   alias Lagrange.Loop.Store.{Event, Loop, TaskRun}
-  alias Lagrange.Loop.Worktree
 
   @one %{"c" => planned("status: approved\n", %{tasks: tasks(["1.1 Edit `lib/a.ex`"])})}
 
@@ -78,6 +82,156 @@ defmodule Lagrange.Loop.WatchOrphanResumeTest do
     assert {parked.state, parked.ref} == {:waiting, ref}
     assert git!(root, ["rev-parse", ref]) == kept
     assert git!(root, ["show", ref <> ":lib/a.ex"]) == "half done"
+  end
+
+  # A `systemd-run` that records its arguments and runs nothing, and a
+  # `systemctl` that answers the version probe.
+  defp fakes(dir) do
+    bin = Path.join(dir, "bin")
+    File.mkdir_p!(bin)
+
+    script!(
+      bin,
+      "systemd-run",
+      ~s(printf '%s\\n' "$*" >> "$\(dirname "$0"\)/systemd-run.calls"\n)
+    )
+
+    script!(
+      bin,
+      "systemctl",
+      ~s(case "$*" in *Version*\) echo 255 ;; *\) echo inactive ;; esac\n)
+    )
+
+    bin
+  end
+
+  defp script!(bin, name, body) do
+    path = Path.join(bin, name)
+    File.write!(path, "#!/bin/sh\n" <> body)
+    File.chmod!(path, 0o755)
+  end
+
+  defp calls(bin) do
+    case File.read(Path.join(bin, "systemd-run.calls")) do
+      {:ok, text} -> String.split(text, "\n", trim: true)
+      {:error, _} -> []
+    end
+  end
+
+  defp unit_tick(root, bin),
+    do: tick(root, start: :unit, path: bin <> ":" <> System.get_env("PATH", ""))
+
+  # `mix lagrange.loop ARGS` in `root` with a coder that reports the
+  # `lib/a.ex` its turn starts on.
+  defp loop!(root, args) do
+    test = self()
+
+    script =
+      ScriptedAgent.start([
+        %{
+          run: fn req -> send(test, {:turn_on, File.read!(Path.join(req.cwd, "lib/a.ex"))}) end,
+          write: %{"lib/a.ex" => "done"}
+        }
+      ])
+
+    runner = [
+      agent: ScriptedAgent,
+      agent_opts: [script: script],
+      check: fn d, _, _, _ -> check(d) end,
+      prepare: false
+    ]
+
+    File.cd!(root, fn -> Mix.Tasks.Lagrange.Loop.command(args, runner: runner) end)
+  end
+
+  defp code_loops(root),
+    do: Loop |> Ash.Query.for_read(:in_repo, %{repo_root: root}) |> Ash.read!()
+
+  @tag scenario: "coding-loop/FR-381/S5"
+  test "the second tick answers the orphan ask once in its own unit and starts no loop",
+       %{dir: dir} do
+    {root, loop, run, _worktree} = orphan!(dir)
+    short = String.slice(run.id, 0, 8)
+    bin = fakes(dir)
+
+    tick(root)
+    assert calls(bin) == []
+    unit_tick(root, bin)
+
+    assert [call] = calls(bin)
+    assert call =~ "--unit lagrange-answer-#{short} "
+    assert call =~ "ExecStopPost=-"
+    assert [_, command] = String.split(call, " -- ")
+    assert [_mix, "lagrange.loop" | args] = String.split(command, " ")
+    assert args == ["answer", short, "resume", "--by", "rule:orphaned"]
+    refute_received {:started, _, _, _}
+    assert Enum.map(code_loops(root), & &1.id) == [loop.id]
+
+    loop!(root, args)
+
+    assert_received {:turn_on, "half done"}
+    assert [%{data: %{"answered_by" => "rule:orphaned"}}] = events(loop, "answered")
+    assert Enum.map(code_loops(root), & &1.id) == [loop.id]
+  end
+
+  @tag scenario: "coding-loop/FR-381/S6"
+  test "a run reaped again after the watch's answer waits for a person", %{dir: dir} do
+    {root, loop, run, _worktree} = orphan!(dir)
+    short = String.slice(run.id, 0, 8)
+    bin = fakes(dir)
+    tick(root)
+    parked = Ash.get!(TaskRun, run.id)
+
+    # The watch's answer, decided by `rule:orphaned`, whose process ended
+    # with the run `running`.
+    gone = fn {:run, held, _item}, answer ->
+      Ash.create!(
+        Event,
+        %{
+          loop_id: held.loop_id,
+          task_run_id: held.id,
+          repo_root: root,
+          change: held.change,
+          task: held.task,
+          kind: "answered",
+          data:
+            Map.merge(Reap.mark(), %{
+              "task" => held.task,
+              "answer" => answer,
+              "answered_by" => "rule:orphaned",
+              "pid" => "99999",
+              "started" => "never"
+            })
+        },
+        action: :record
+      )
+
+      Ash.update!(held, %{}, action: :resume)
+      throw(:gone)
+    end
+
+    assert :gone ==
+             catch_throw(
+               Decide.decide(root, {:run, run.id}, "resume",
+                 by: :orchestrator,
+                 person: "rule:orphaned",
+                 effect: gone
+               )
+             )
+
+    unit_tick(root, bin)
+    unit_tick(root, bin)
+
+    again = Ash.get!(TaskRun, run.id)
+    assert {again.state, again.ask, again.ref} == {:waiting, parked.ask, parked.ref}
+    assert [_, %{task_run_id: id, data: %{"to" => "waiting"}}] = events(loop, "reaped")
+    assert id == run.id
+    assert [_] = events(loop, "answered")
+    assert calls(bin) == []
+    assert Enum.map(code_loops(root), & &1.id) == [loop.id]
+
+    loop!(root, ["answer", short, "go on"])
+    assert_received {:turn_on, "half done"}
   end
 
   @tag scenario: "coding-loop/FR-381/S7"

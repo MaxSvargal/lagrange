@@ -11,7 +11,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop status [--json]           # this repository's runs, figures and host profile
       mix lagrange.loop log [LOOP]                # a loop's runs, steps and verdicts
       mix lagrange.loop log --person NAME         # what NAME did, with its surface and session
-      mix lagrange.loop answer RUN TEXT           # answers a parked task's ask
+      mix lagrange.loop answer RUN TEXT [--by orchestrator | --by rule:NAME]  # answers a parked task's ask
       mix lagrange.loop decide ITEM ANSWER [--by orchestrator]  # decides an inbox item or a run's ask, once
       mix lagrange.loop escalate ITEM             # addresses an undecided item to the person
       mix lagrange.loop watch [--once]            # starts loops and plan runs as the base allows
@@ -77,7 +77,11 @@ defmodule Mix.Tasks.Lagrange.Loop do
   `answer`, `release --force`, `pause`, `resume`, `stop` and `run` without
   `--loop` or `--dry-run` each record an `intervention` event that
   `metrics` counts (`coding-loop/FR-275`); `stop` records it only once the
-  loop's unit is confirmed stopped. `metrics` opens with the base's
+  loop's unit is confirmed stopped. `answer --by rule:NAME` is a rule's
+  answer, not an intervention: the watch's one `resume` of a run parked on
+  an orphan ask runs it as `rule:orphaned` in the unit
+  `lagrange-answer-<run8>` (`coding-loop/FR-381`), and its `answered`
+  event and decision name `rule:NAME`. `metrics` opens with the base's
   dependency chains beside their ceilings, and `--json` puts them under
   `chains` in the total row (`coding-loop/FR-493`).
 
@@ -430,13 +434,20 @@ defmodule Mix.Tasks.Lagrange.Loop do
         )
       end
 
-      if (by = opts[:by]) && by not in ["person", "orchestrator"] do
+      if (by = opts[:by]) && not actor?(command, by) do
         Mix.raise(
-          "mix lagrange.loop #{command}: --by #{by} names no actor; --by takes person or orchestrator"
+          "mix lagrange.loop #{command}: --by #{by} names no actor; --by takes person or orchestrator" <>
+            if(command == "answer", do: " or rule:NAME", else: "")
         )
       end
     end
   end
+
+  # `answer` also takes `--by rule:NAME` (`coding-loop/FR-381`): the watch's
+  # answer to an orphan ask.
+  defp actor?(_command, by) when by in ["person", "orchestrator"], do: true
+  defp actor?("answer", "rule:" <> name), do: name =~ ~r/^[a-z][a-z0-9_-]*$/
+  defp actor?(_command, _by), do: false
 
   defp takes(command, []), do: "#{command} takes no switch"
 
@@ -483,7 +494,10 @@ defmodule Mix.Tasks.Lagrange.Loop do
     :ok
   end
 
-  defp intervention(["answer", _, _], _opts), do: "answer"
+  # A rule's answer is no one's intervention.
+  defp intervention(["answer", _, _], opts),
+    do: if(!String.starts_with?(to_string(opts[:by]), "rule:"), do: "answer")
+
   defp intervention(["release", _], opts), do: if(opts[:force], do: "release --force")
   defp intervention(["pause"], _opts), do: "pause"
   defp intervention(["resume"], _opts), do: "resume"
@@ -1017,7 +1031,13 @@ defmodule Mix.Tasks.Lagrange.Loop do
     "its worktree and commits are kept, #{claim}#{hold}; see mix lagrange.loop log #{String.slice(loop.id, 0, 8)}"
   end
 
-  defp by(opts), do: if(opts[:by] == "orchestrator", do: "orchestrator", else: "person")
+  defp by(opts) do
+    case opts[:by] do
+      "orchestrator" -> "orchestrator"
+      "rule:" <> _ = rule -> rule
+      _ -> "person"
+    end
+  end
 
   defp ledger_put(kind, key, text, opts) do
     data =
@@ -1414,9 +1434,11 @@ defmodule Mix.Tasks.Lagrange.Loop do
   defp answer(run, text, opts, profile) do
     agent_opts = if cli = opts[:agent_cli], do: [executable: cli], else: []
 
+    rule = if String.starts_with?(by(opts), "rule:"), do: [answered_by: by(opts)], else: []
+
     runner =
       Keyword.merge(
-        [agent_opts: agent_opts, profile: profile],
+        [agent_opts: agent_opts, profile: profile] ++ rule,
         Keyword.get(Process.get(@context, []), :runner) || []
       )
 
@@ -1462,11 +1484,15 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
-  defp actor(opts),
-    do: [
-      by: if(opts[:by] == "orchestrator", do: :orchestrator, else: :person),
-      surface: surface()
-    ]
+  # `--by rule:NAME` (`coding-loop/FR-381`): a rule acts with the
+  # orchestrator's reach and is recorded under its own name.
+  defp actor(opts) do
+    case opts[:by] do
+      "rule:" <> _ = rule -> [by: :orchestrator, person: rule, surface: surface()]
+      "orchestrator" -> [by: :orchestrator, surface: surface()]
+      _ -> [by: :person, surface: surface()]
+    end
+  end
 
   # The drafts among `names` that wait for approval are decided one at a
   # time first (`coding-loop/FR-206/S5`): an approval another client already

@@ -20,7 +20,9 @@ defmodule Lagrange.Loop.Reap do
   require Ash.Query
 
   alias Lagrange.Loop.{Git, Worktree}
-  alias Lagrange.Loop.Store.{Event, Loop, TaskRun}
+  alias Lagrange.Loop.Store.{Event, Item, Loop, TaskRun}
+
+  @rule "rule:orphaned"
 
   @doc "The fields that name this OS process in an `answered` event: its pid, start time and host."
   @spec mark() :: %{String.t() => String.t() | nil}
@@ -77,6 +79,8 @@ defmodule Lagrange.Loop.Reap do
     {to, run, extra} =
       cond do
         run.ask not in [nil, ""] ->
+          spent(root, run)
+
           {"waiting",
            Ash.update!(run, %{ask: run.ask, ref: run.ref, session_id: run.session_id},
              action: :park
@@ -105,6 +109,51 @@ defmodule Lagrange.Loop.Reap do
 
     run
   end
+
+  # The decision whose answer process is gone was spent: its item closes, so
+  # the ask waits on a new answer rather than report the old one decided.
+  defp spent(root, run) do
+    target = "ask:" <> run.id
+
+    Item
+    |> Ash.Query.filter(
+      repo_root == ^root and target == ^target and is_nil(closed_at) and not is_nil(decision)
+    )
+    |> Ash.read!()
+    |> Enum.each(&Ash.update!(&1, %{}, action: :close))
+  end
+
+  @doc """
+  The waiting task runs of `root` parked on an orphan ask (`coding-loop/FR-381`)
+  that no `answered` event by `rule:orphaned` names: the ones the watch answers.
+  """
+  @spec orphan_asks(Path.t()) :: [struct()]
+  def orphan_asks(root) do
+    events =
+      Event
+      |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+      |> Ash.Query.filter(kind in ["reaped", "answered"] and not is_nil(task_run_id))
+      |> Ash.read!()
+
+    parked = for e <- events, e.kind == "reaped", e.data["orphaned"] == true, do: e.task_run_id
+
+    answered =
+      for e <- events, e.kind == "answered", e.data["answered_by"] == @rule, do: e.task_run_id
+
+    case Enum.uniq(parked) -- answered do
+      [] ->
+        []
+
+      ids ->
+        TaskRun
+        |> Ash.Query.filter(id in ^ids and state == :waiting)
+        |> Ash.read!()
+    end
+  end
+
+  @doc "Who answers an orphan ask: `rule:orphaned`."
+  @spec rule() :: String.t()
+  def rule, do: @rule
 
   # `coding-loop/FR-381`: a run with no ask whose loop was orphaned and whose
   # worktree still exists; `{worktree, owner}` or `nil`.
