@@ -996,7 +996,7 @@ defmodule Gatehouse.Tests.Lanes do
     fixed =
       for {_name, dir, args, env} <- lanes,
           is_list(args),
-          {_, value} <- [List.keyfind(env, "MIX_TEST_PARTITION", 0)],
+          {_, value} when is_binary(value) <- [List.keyfind(env, "MIX_TEST_PARTITION", 0)],
           {number, ""} <- [Integer.parse(value)],
           reduce: %{} do
         held -> Map.update(held, dir, MapSet.new([number]), &MapSet.put(&1, number))
@@ -1238,7 +1238,15 @@ defmodule Gatehouse.Tests.Lanes do
       {"PYTHONDONTWRITEBYTECODE", "1"} | SuiteChecks.free_ports(call(table, :ports, [], []))
     ]
 
-    ports ++ Enum.reject(env, fn {key, _} -> List.keymember?(ports, key, 0) end)
+    ports ++ Enum.reject(own_partition(env), fn {key, _} -> List.keymember?(ports, key, 0) end)
+  end
+
+  # A lane's `MIX_TEST_PARTITION` is the first one its `env` names, and unset
+  # when it names none: never the one this process inherited, as a gate run
+  # inside another run's partitioned lane would otherwise hand it down.
+  defp own_partition(env) do
+    value = with {_, value} <- List.keyfind(env, "MIX_TEST_PARTITION", 0), do: value
+    [{"MIX_TEST_PARTITION", value} | Enum.reject(env, &(elem(&1, 0) == "MIX_TEST_PARTITION"))]
   end
 
   defp lane_tmp(dir, index), do: Path.join(dir, "t#{index}")
@@ -1907,7 +1915,7 @@ defmodule Gatehouse.Tests.Lanes do
     env =
       env
       |> Enum.reject(fn {key, _} -> key in ["MIX_TEST_PARTITION", "GATEHOUSE_ACTOR"] end)
-      |> Enum.concat([{"MIX_ENV", "test"}, {"GATEHOUSE_ACTOR", nil}])
+      |> Enum.concat([{"MIX_ENV", "test"}, {"GATEHOUSE_ACTOR", nil}, {"MIX_TEST_PARTITION", nil}])
       |> Enum.uniq_by(&elem(&1, 0))
 
     # Through the shell, so `mix` is the one the lane's own PATH finds.

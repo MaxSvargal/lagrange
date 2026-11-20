@@ -133,7 +133,7 @@ defmodule Gatehouse.Tests.LaneTotals do
   defp partition(args, env) when is_list(args) do
     with [_, count | _] <- Enum.drop_while(args, &(&1 != "--partitions")),
          {count, ""} when count > 1 <- Integer.parse(count),
-         {_, index} <- List.keyfind(env, "MIX_TEST_PARTITION", 0),
+         {_, index} when is_binary(index) <- List.keyfind(env, "MIX_TEST_PARTITION", 0),
          {index, ""} when index in 1..count//1 <- Integer.parse(index) do
       {index, count}
     else
