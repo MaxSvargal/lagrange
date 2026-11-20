@@ -14,7 +14,12 @@
 
 ## 4. Every missing rehearsal record is selected
 
-- [ ] 4.1 Write `coding-loop/FR-608/S1` and `S2` first in `ops/test/loop_rehearsal_pending_test.exs`; red while `pending/2` adds missing records only under an accounting diff. Then add the open non-draft changes with no `rehearsal.txt` to `Ops.LoopRehearsal.pending/2` by design D4, independent of the base, and update its moduledoc. Verify S1, S2 and `coding-loop/FR-389/S4`. {after: none} Fault-injection plan: drop the draft filter; S1 selects the draft and fails. Second: compute the missing set inside the base `with`; S2 fails. Oracle: a selector returning every open change passes S2 and fails S1's "neither of the others". {tokens: 10000}
+- [x] 4.1 Write `coding-loop/FR-608/S1` and `S2` first in `ops/test/loop_rehearsal_pending_test.exs`; red while `pending/2` adds missing records only under an accounting diff. Then add the open non-draft changes with no `rehearsal.txt` to `Ops.LoopRehearsal.pending/2` by design D4, independent of the base, and update its moduledoc. Verify S1, S2 and `coding-loop/FR-389/S4`. {after: none} Fault-injection plan: drop the draft filter; S1 selects the draft and fails. Second: compute the missing set inside the base `with`; S2 fails. Oracle: a selector returning every open change passes S2 and fails S1's "neither of the others". {tokens: 10000}
+  Verify: `cd ops && mix test test/loop_rehearsal_pending_test.exs` (5 tests, FR-608/S1, S2 and FR-389/S4 green); S1 and S2 red on the base (`left: []`).
+  Fault-injection: ops/lib/loop_rehearsal.ex -- `missing_records/1` without the draft filter
+  Caught-by: ops/test/loop_rehearsal_pending_test.exs:109 -- "a missing record is selected with no accounting diff, a draft and a fresh record are not" (`left: ["bare", "sketch"]`)
+  Fault-injection: ops/lib/loop_rehearsal.ex -- the missing set added inside the base `with`, under the accounting diff
+  Caught-by: ops/test/loop_rehearsal_pending_test.exs:116 -- "a missing record is selected when the base names no commit" (`left: []`)
 
 ## 5. An orphaned run resumes once
 
