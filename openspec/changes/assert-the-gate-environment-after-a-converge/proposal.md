@@ -6,7 +6,9 @@ reading a red gate and fixed by hand:
 
 1. `phx_new` was missing where a run under the pinned toolchain looks for
    it. mise sets `MIX_HOME` to `/opt/mise/installs/elixir/<ver>/.mix` for
-   `lagrange-as`, so an archive in the account's `~/.mix` is not seen.
+   `lagrange-as`
+   (`packages/lagrange_host/priv/ansible/roles/toolchain/templates/lagrange-as.j2:79`),
+   so an archive in the account's `~/.mix` is not seen.
 2. git 2.43 started a test's new repository on `master`, and tests that
    name `main` failed.
 3. The locale was latin1, so a BEAM printing Cyrillic crashed in
