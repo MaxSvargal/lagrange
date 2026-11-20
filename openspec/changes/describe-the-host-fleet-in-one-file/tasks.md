@@ -1,7 +1,9 @@
 ## 1. Fleet
 
-- [ ] 1.1 Write `deployment/FR-478/S1` to `S3` first in `packages/lagrange_host/test/host_fleet_derive_test.exs`; red with no `LagrangeHost.Fleet`. Then add `LagrangeHost.Fleet.read/1` and `derive/2`. Oracle: a star from the first host instead of a chain makes `dev` forward lagrange to `loop2` and fails S1. {tokens: 40000}
+- [x] 1.1 Write `deployment/FR-478/S1` to `S3` first in `packages/lagrange_host/test/host_fleet_derive_test.exs`; red with no `LagrangeHost.Fleet`. Then add `LagrangeHost.Fleet.read/1` and `derive/2`. Oracle: a star from the first host instead of a chain makes `dev` forward lagrange to `loop2` and fails S1. {tokens: 40000}
   Verify: `cd packages/lagrange_host && mix test test/host_fleet_derive_test.exs` green.
+  Fault-injection: packages/lagrange_host/lib/lagrange_host/fleet.ex -- the next host taken as the last holder, a star from the end
+  Caught-by: packages/lagrange_host/test/host_fleet_derive_test.exs -- "each product's hosts form a chain in row order"
 - [ ] 1.2 After 1.1, write `deployment/FR-479/S1` and `S2` first in `packages/lagrange_host/test/host_fleet_converge_test.exs`; red with no `fleet` key. Then let `LagrangeHost.load/1` take `fleet` and `mix host.converge` pass the derived values. Oracle: overwriting a row's own `forward` fails S1. {tokens: 40000}
   Verify: `cd packages/lagrange_host && mix test test/host_fleet_converge_test.exs test/host_declaration_test.exs` green.
 - [ ] 1.3 Write `deployment/FR-480/S1` first in `packages/lagrange_host/test/loop_host_fleet_test.exs`, a local play of `tasks/fleet.yml` against scratch paths; red with no task file. Then add `tasks/fleet.yml` and include it from `tasks/main.yml` when `lagrange_fleet` is set. Oracle: writing `authorized_keys` whole loses the person's key. {tokens: 50000}
