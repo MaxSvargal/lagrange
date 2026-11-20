@@ -1,0 +1,84 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-606/S1
+    test: test/lagrange/loop/commit_refused_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-606/S2
+    test: test/lagrange/loop/commit_refused_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-606/S3
+    test: test/lagrange/loop/commit_refused_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-606/S4
+    test: test/lagrange/loop/commit_refused_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-607/S1
+    test: test/lagrange/loop/subject_guard_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-607/S2
+    test: test/lagrange/loop/subject_guard_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-607/S3
+    test: test/task_commit_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-608/S1
+    test: test/loop_rehearsal_pending_test.exs
+    app: ops
+  - id: coding-loop/FR-608/S2
+    test: test/loop_rehearsal_pending_test.exs
+    app: ops
+  - id: coding-loop/FR-241/S1
+    test: test/lagrange/loop/claims_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-241/S2
+    test: test/lagrange/loop/claims_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-241/S3
+    test: test/lagrange/loop/claims_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-241/S4
+    test: test/lagrange/loop/claims_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-241/S5
+    test: test/lagrange/loop/claims_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-241/S6
+    test: test/lagrange/loop/claims_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-241/S7
+    test: test/lane_new_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-241/S8
+    test: test/lagrange/loop/claims_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-241/S9
+    test: test/lagrange/loop/claims_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-381/S1
+    test: test/lagrange/loop/watch_reap_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-381/S2
+    test: test/lagrange/loop/watch_reap_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-381/S3
+    test: test/lagrange/loop/watch_reap_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-381/S4
+    test: test/lagrange/loop/answer_resume_fault_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-381/S5
+    test: test/lagrange/loop/watch_orphan_resume_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-381/S6
+    test: test/lagrange/loop/watch_orphan_resume_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-381/S7
+    test: test/lagrange/loop/watch_orphan_resume_test.exs
+    app: lagrange_loop
