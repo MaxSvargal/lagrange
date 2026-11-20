@@ -1,5 +1,5 @@
 defmodule Ops.LoopRehearsalPendingTest do
-  # protects: the changes a rehearsal is run for before a prepush (the landing's rehearsal step and `mix lagrange.loop rehearse --stale` in the workspace) are exactly the ones loop.rehearsal rejects: a missing record, a stale one and an archived change's missing one, never a deleted change; and the workspace routes --stale through that set
+  # protects: the changes a rehearsal is run for before a prepush (the landing's rehearsal step and `mix lagrange.loop rehearse --stale` in the workspace) are exactly the ones loop.rehearsal rejects: a missing record, a stale one and an archived change's missing one, never a deleted change; and the workspace routes --stale through that set; coding-loop/FR-608 every open non-draft change with no record is selected whatever the base and the diff
   use ExUnit.Case, async: true
 
   @moduletag :tmp_dir
@@ -78,6 +78,42 @@ defmodule Ops.LoopRehearsalPendingTest do
              "openspec/changes/archive/2026-11-16-filed/rehearsal.txt"
 
     assert Ops.LoopRehearsal.record(dir, "none") == "openspec/changes/none/rehearsal.txt"
+  end
+
+  # A checkout on `main` with an approved change `bare` and no record, a
+  # draft `sketch` with none, and an approved change `kept` whose record
+  # names this lib tree; the base is the checkout's own commit, so the diff
+  # changes no accounting file.
+  defp still!(dir) do
+    git!(dir, ["init", "-q", "-b", "main"])
+    put!(dir, @runner, "defmodule Runner, do: nil\n")
+
+    for {name, status} <- [{"bare", "approved"}, {"sketch", "draft"}, {"kept", "approved"}] do
+      put!(dir, "openspec/changes/#{name}/.openspec.yaml", "status: #{status}\n")
+      put!(dir, "openspec/changes/#{name}/tasks.md", "- [ ] 1.1 Do\n")
+    end
+
+    put!(dir, "openspec/changes/kept/rehearsal.txt", "cli: 1\nmodel: m\ntree: pending\n")
+    commit!(dir, "base")
+    tree = Ops.LoopRehearsal.tree(dir)
+    put!(dir, "openspec/changes/kept/rehearsal.txt", "cli: 1\nmodel: m\ntree: #{tree}\n")
+    commit!(dir, "kept rehearsal")
+    dir
+  end
+
+  @tag scenario: "coding-loop/FR-608/S1"
+  test "a missing record is selected with no accounting diff, a draft and a fresh record are not",
+       %{tmp_dir: dir} do
+    still!(dir)
+
+    assert Ops.LoopRehearsal.pending(dir, base: "main") == ["bare"]
+  end
+
+  @tag scenario: "coding-loop/FR-608/S2"
+  test "a missing record is selected when the base names no commit", %{tmp_dir: dir} do
+    still!(dir)
+
+    assert Ops.LoopRehearsal.pending(dir, base: "nothing") == ["bare"]
   end
 
   test "the workspace's mix lagrange.loop rehearse --stale selects through pending/2" do

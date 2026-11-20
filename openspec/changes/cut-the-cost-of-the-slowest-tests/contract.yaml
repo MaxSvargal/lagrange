@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1425/S1
+    test: test/gatehouse/tests/time_budget_selection_test.exs
+    app: gatehouse
+  - id: testing/FR-1425/S2
+    test: test/gatehouse/tests/time_budget_selection_test.exs
+    app: gatehouse
+  - id: testing/FR-1229/S3
+    test: test/gatehouse/tests/lanes_one_compile_runs_1_test.exs
+    app: gatehouse
+  - id: testing/FR-1229/S4
+    test: test/gatehouse/tests/lanes_one_compile_test.exs
+    app: gatehouse

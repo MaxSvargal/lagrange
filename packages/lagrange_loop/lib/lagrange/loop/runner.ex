@@ -8,7 +8,9 @@ defmodule Lagrange.Loop.Runner do
   a park (`coding-loop/FR-004`), change requests (`coding-loop/FR-005`),
   overflows (`coding-loop/FR-053`), a named outcome
   (`coding-loop/FR-006`) and the archive of a change that arrives finished
-  (`coding-loop/FR-269`).
+  (`coding-loop/FR-269`). A commit the repository's hook refuses parks the
+  run with the hook's reason and the checked tree kept, which an answer
+  `subject: TEXT` commits (`coding-loop/FR-606`, `answer/4`).
 
   Options: `:base`, `:from` (a loop id or its prefix, or the branch to resume
   by change), `:model`, `:agent`
@@ -2134,13 +2136,99 @@ defmodule Lagrange.Loop.Runner do
     plan? = Map.get(st, :mode) == :plan
     unless plan? or task[:repair], do: :ok = Tasks.tick(st.worktree, task.change, task.id)
 
-    {:ok, sha} =
+    kind =
       cond do
-        plan? -> Worktree.commit(st.worktree, "#{task.change}: plan")
-        task[:repair] -> Worktree.commit(st.worktree, "#{task.change}: repair #{task[:repair]}")
-        true -> Worktree.commit_task(st.worktree, task.change, task.id, note["subject"])
+        plan? -> "plan"
+        task[:repair] -> "repair"
+        true -> "task"
       end
 
+    # `subject:` is a person's answer to a refused commit whose tree changed since.
+    commit = fn ->
+      close_commit(st.worktree, kind, task, note: note["subject"], subject: Map.get(st, :subject))
+    end
+
+    case commit_or_park(st, run, task, {kind, commit, %{"note" => note}}) do
+      {:ok, sha, dropped} -> closed(st, run, task, a, note, {overflow, sha, dropped}, plan?)
+      {:parked, parked} -> parked
+    end
+  end
+
+  # The commit that closes `task` as `kind`; `opts` the given subjects of
+  # `Lagrange.Loop.Worktree.commit_task/4`, a `subject:` the message of a
+  # plan or repair commit.
+  defp close_commit(wt, "plan", task, opts),
+    do: Worktree.commit(wt, opts[:subject] || "#{task.change}: plan")
+
+  defp close_commit(wt, "repair", task, opts),
+    do: Worktree.commit(wt, opts[:subject] || "#{task.change}: repair #{task[:repair]}")
+
+  defp close_commit(wt, "task", task, opts),
+    do: Worktree.commit_task(wt, task.change, task.id, opts)
+
+  # `coding-loop/FR-606`: a commit of the runner's that the repository's hook
+  # refuses keeps the worktree's tree under the run's ref (unless `ref:` in
+  # `data` names the ref that already holds it) and parks the run with the
+  # hook's reason; `{:ok, sha, dropped}` or `{:parked, {st, :waiting}}`.
+  defp commit_or_park(st, run, task, {kind, commit, data}) do
+    case commit.() do
+      {:ok, sha} ->
+        {:ok, sha, []}
+
+      {:ok, sha, dropped} ->
+        {:ok, sha, dropped}
+
+      {:error, reason} ->
+        {ref, data} = Map.pop(data, "ref")
+        {:parked, refused(st, run, task, {kind, reason, ref}, data)}
+    end
+  end
+
+  defp refused(st, run, task, {kind, reason, ref}, data) do
+    output = refusal(reason)
+    fork = Git.fork_point(st.worktree, st.base)
+
+    ref =
+      if ref do
+        Git.run!(st.worktree, ["reset", "-q", "--hard", "HEAD"])
+        Git.run!(st.worktree, ["clean", "-q", "-fd"])
+        ref
+      else
+        {:ok, ref} = keep(st, run, task)
+        ref
+      end
+
+    tree = Git.run!(st.worktree, ["rev-parse", ref <> "^{tree}"])
+
+    lines = output |> String.split("\n", trim: true) |> Enum.take(5)
+
+    ask =
+      "the repository's hook refused the #{kind} commit of #{task.id}:\n" <>
+        Enum.map_join(lines, "\n", &("  " <> &1)) <>
+        "\nThe checked tree is kept at #{ref}. Answer `subject: TEXT` to commit it with " <>
+        "that subject, or say what to change and the coder resumes."
+
+    park_kept(
+      st,
+      run,
+      task,
+      ask,
+      ref,
+      Map.merge(data, %{
+        "commit_refused" => true,
+        "commit" => kind,
+        "reason" => output,
+        "tree" => tree,
+        "base" => Git.commit(st.worktree, fork) || fork
+      })
+    )
+  end
+
+  defp refusal({_status, output}) when is_binary(output), do: String.trim(output)
+  defp refusal(output) when is_binary(output), do: String.trim(output)
+  defp refusal(other), do: inspect(other)
+
+  defp closed(st, run, task, a, note, {overflow, sha, dropped}, plan?) do
     if plan?,
       do:
         record(st, run, task.change, "plan_closed", %{
@@ -2179,7 +2267,8 @@ defmodule Lagrange.Loop.Runner do
       "repairs" => a.repairs,
       "restarted" => a.restarted,
       "overflow" => overflow,
-      "apps" => task.apps
+      "apps" => task.apps,
+      "dropped" => dropped
     })
 
     Ash.update!(run, %{session_id: st.session.id}, action: :converge)
@@ -2201,7 +2290,32 @@ defmodule Lagrange.Loop.Runner do
 
     blocked = blocked(note) || over_budget(kind, figures, st.config[:session_tokens])
 
-    stable = if blocked, do: nil, else: stable(st, task, note, ref)
+    # `coding-loop/FR-606`: a refused stable-part commit parks the parent task
+    # on the ref that already holds its whole tree.
+    case if(blocked, do: nil, else: stable(st, run, task, note, ref)) do
+      {:parked, parked} ->
+        parked
+
+      stable ->
+        overflow_outcome(
+          st,
+          run,
+          task,
+          a,
+          {kind, note, check},
+          {kept_tree, ref, blocked, stable}
+        )
+    end
+  end
+
+  defp overflow_outcome(
+         st,
+         run,
+         task,
+         a,
+         {kind, note, check},
+         {kept_tree, ref, blocked, stable}
+       ) do
     rest = note && note["rest_tokens"]
     handoff = div(byte_size(a.ctx.handoff), 4)
     room = round(st.config[:soft_share] * st.config[:session_tokens]) - handoff
@@ -2419,9 +2533,9 @@ defmodule Lagrange.Loop.Runner do
       "times session_tokens = #{total}; split the task or answer with a narrower step"
   end
 
-  defp stable(_st, _task, nil, _ref), do: nil
+  defp stable(_st, _run, _task, nil, _ref), do: nil
 
-  defp stable(st, task, note, ref) do
+  defp stable(st, run, task, note, ref) do
     progress = "openspec/changes/#{task.change}/tasks.md"
 
     case Enum.reject(List.wrap(note["stable_files"]), &(&1 == progress)) do
@@ -2431,14 +2545,14 @@ defmodule Lagrange.Loop.Runner do
           k = subtasks(st.worktree, task) + 1
           id = "#{task.id}.#{k}"
           :ok = add_subtask(st.worktree, task, id, files)
+          message = "#{task.change}: task #{id}, a stable part of #{task.id}"
+          commit = fn -> Worktree.commit(st.worktree, message) end
+          data = %{"ref" => ref, "note" => note}
 
-          {:ok, sha} =
-            Worktree.commit(
-              st.worktree,
-              "#{task.change}: task #{id}, a stable part of #{task.id}"
-            )
-
-          %{"id" => id, "commit" => sha, "files" => files}
+          case commit_or_park(%{st | last_note: note}, run, task, {"stable-part", commit, data}) do
+            {:ok, sha, _dropped} -> %{"id" => id, "commit" => sha, "files" => files}
+            {:parked, parked} -> {:parked, parked}
+          end
         else
           _ ->
             Git.run!(st.worktree, ["reset", "-q", "--hard", "HEAD"])
@@ -2674,10 +2788,15 @@ defmodule Lagrange.Loop.Runner do
   file, and runs its check and ladder as before. An answer `rewrite:
   REASON` to an overflow's ask (`coding-loop/FR-053`) instead reverts the
   task's stable parts and starts it again in a new session from the
-  partial notes, the kept diff staying under its ref. `{:ok, outcome}`.
+  partial notes, the kept diff staying under its ref. An answer `subject:
+  TEXT` to a refused commit's ask (`coding-loop/FR-606`) commits the kept
+  tree with TEXT as its subject, with no turn and no check, while the answer
+  brought no base commit in; any other answer to it resumes the coder with
+  the hook's reason. `{:ok, outcome}`.
   A harness fault on the answer's first turn leaves the run waiting as
   it was and returns `{:error, text}` (`coding-loop/FR-250`). A missing
-  worktree is added back first (`coding-loop/FR-375`).
+  worktree is added back first (`coding-loop/FR-375`). `:answered_by`
+  (`rule:NAME`) is recorded in the `answered` event as who answered.
   """
   @spec answer(Path.t(), String.t(), String.t(), keyword()) ::
           {:ok, atom()} | {:error, String.t()}
@@ -2730,6 +2849,10 @@ defmodule Lagrange.Loop.Runner do
         soft: Path.join(System.tmp_dir!(), "loop-soft-#{String.slice(run.id, 0, 8)}")
       }
 
+      # `coding-loop/FR-606`: the commit the hook refused, and a `subject:` answer to it.
+      refused = refused_commit(run)
+      st = Map.merge(st, %{refused: refused, subject: refused && subject_answer(text)})
+
       file = scr_of(run.ask)
       if restored, do: record(st, run, run.change, "worktree_restored", restored)
 
@@ -2738,7 +2861,9 @@ defmodule Lagrange.Loop.Runner do
         run,
         run.change,
         "answered",
-        Map.merge(%{"task" => run.task, "answer" => text, "scr" => file}, Reap.mark())
+        %{"task" => run.task, "answer" => text, "scr" => file}
+        |> Map.merge(Reap.mark())
+        |> Map.merge(if by = opts[:answered_by], do: %{"answered_by" => by}, else: %{})
       )
 
       asked = run.ask
@@ -2756,11 +2881,15 @@ defmodule Lagrange.Loop.Runner do
 
   defp answered(st, {run, task, asked}, {rewrite, text, file}, kept) do
     root = st.root
+    head = Git.run!(st.worktree, ["rev-parse", "HEAD"])
 
     case bring_base(st, run.change, kept, if(rewrite, do: :task, else: :answer)) do
       :ok ->
         Inbox.withdraw_group(root, run, asked)
-        deliver(st, run, task, rewrite, text, file)
+
+        if direct?(st, kept, head),
+          do: commit_answer(st, run, task),
+          else: deliver(st, run, task, rewrite, text, file)
 
       {:conflict_in_turn, conflict} ->
         Inbox.withdraw_group(root, run, asked)
@@ -2792,6 +2921,93 @@ defmodule Lagrange.Loop.Runner do
         Ash.update!(run, %{ask: ask, ref: run.ref, session_id: run.session_id}, action: :park)
         {:ok, :waiting}
     end
+  end
+
+  # `coding-loop/FR-606`: the verdict that parked `run` on a refused commit,
+  # while its ask is still that refusal's.
+  defp refused_commit(%{ask: "the repository's hook refused " <> _} = run) do
+    Event
+    |> Ash.Query.for_read(:refusals_of_run, %{task_run_id: run.id})
+    |> Ash.read!()
+    |> List.last()
+    |> case do
+      %{data: data} -> data
+      nil -> nil
+    end
+  end
+
+  defp refused_commit(_run), do: nil
+
+  defp subject_answer(text) do
+    case Regex.run(~r/\A\s*subject:[ \t]*(\S.*?)\s*\z/, text) do
+      [_, subject] -> subject
+      nil -> nil
+    end
+  end
+
+  # A `subject:` answer commits the kept tree as it is only while it is the
+  # tree the check passed: the kept diff is back on the head it was kept on
+  # and the answer brought no base commit in.
+  defp direct?(%{subject: subject, refused: %{"commit" => kind}} = st, kept, head)
+       when is_binary(subject) and is_binary(kept) and kind in ["task", "repair"] do
+    Git.run!(st.worktree, ["rev-parse", "HEAD"]) == head and
+      Git.commit(st.worktree, kept <> "^") == head
+  end
+
+  defp direct?(_st, _kept, _head), do: false
+
+  # `coding-loop/FR-606/S2`: commits the kept tree with the answer's subject
+  # and closes the task with no turn and no check; refused again, the run
+  # parks again with the new reason.
+  defp commit_answer(st, run, task) do
+    kind = st.refused["commit"]
+    commit = fn -> close_commit(st.worktree, kind, task, subject: st.subject) end
+
+    case commit_or_park(st, run, task, {kind, commit, %{"note" => st.refused["note"]}}) do
+      {:ok, sha, dropped} ->
+        record(st, run, task.change, "closed", answer_closed(st, run, task, {sha, dropped}))
+        Ash.update!(run, %{session_id: run.session_id}, action: :converge)
+        {:ok, :converged}
+
+      {:parked, {_st, outcome}} ->
+        {:ok, outcome}
+    end
+  end
+
+  # The `closed` event of a task an answer committed: no turn, so no tokens.
+  defp answer_closed(st, run, task, {sha, dropped}) do
+    zero =
+      Map.new(
+        ~w(size peak tokens input cache_creation cache_read output weighted cost_usd wall_ms repairs),
+        &{&1, 0}
+      )
+
+    Map.merge(zero, %{
+      "task" => task.id,
+      "note" => st.refused["note"],
+      "commit" => sha,
+      "session" => run.session_id,
+      "role" => "coder",
+      "radius" => Atom.to_string(st.radius[task.change]),
+      "model" => st.session.model[:model],
+      "estimate" => task[:estimate],
+      "budget" => st.config[:session_tokens],
+      "complete" => true,
+      "first_pass" => nil,
+      "restarted" => false,
+      "overflow" => nil,
+      "apps" => task[:apps],
+      "dropped" => dropped,
+      "answered" => true,
+      "subject" => st.subject
+    })
+  end
+
+  defp refused_turn(%{"commit" => kind, "reason" => reason}) do
+    "The repository's hook refused the runner's #{kind} commit of the checked tree:\n" <>
+      reason <>
+      "\nThe tree is back in the worktree, uncommitted. Change what the answer asks; " <>
+      "the runner checks and commits it again."
   end
 
   # `coding-loop/FR-375`: at the recorded path, from the branch, else the head the run
@@ -2903,12 +3119,28 @@ defmodule Lagrange.Loop.Runner do
     conflict = Map.get(st, :conflict)
     head = if conflict, do: conflict.head, else: Git.run!(worktree, ["rev-parse", "HEAD"])
     fixed = Prompt.fields(worktree, task, st.config, st.session.model, 0)
-    {st, prompt, resume} = answer_prompt(st, run, task, rewrite, fixed, text, file)
+
+    case answer_prompt(st, run, task, rewrite, fixed, text, file) do
+      {:parked, {_st, outcome}} ->
+        {:ok, outcome}
+
+      {st, prompt, resume} ->
+        deliver_turn(st, {run, task, fixed}, {prompt, resume}, {head, text, conflict})
+    end
+  end
+
+  defp deliver_turn(st, {run, task, fixed}, {prompt, resume}, {head, text, conflict}) do
+    worktree = st.worktree
 
     prompt =
       if match?(%{"source" => "base"}, st.restored), do: prompt <> "\n" <> gone(st), else: prompt
 
     prompt = if conflict, do: prompt <> "\n" <> conflict_turn(st, run, conflict), else: prompt
+
+    prompt =
+      if refused = Map.get(st, :refused),
+        do: prompt <> "\n" <> refused_turn(refused),
+        else: prompt
 
     ctx = %{
       task: task,
@@ -3091,8 +3323,16 @@ defmodule Lagrange.Loop.Runner do
   defp answer_prompt(st, run, _task, nil, fixed, text, file),
     do: {st, Prompt.answer(fixed, text, file), run.session_id}
 
+  # `coding-loop/FR-606`: a refused revert commit parks the run on the ref
+  # that still holds the overflow's kept tree.
   defp answer_prompt(st, run, task, reason, fixed, _text, _file) do
-    reverted = revert_stable(st.worktree, since(st, st.worktree), task)
+    case revert_stable(st.worktree, since(st, st.worktree), task) do
+      {:refused, output} -> {:parked, refused(st, run, task, {"revert", output, run.ref}, %{})}
+      reverted -> rewrite_prompt(st, run, task, {reason, reverted}, fixed)
+    end
+  end
+
+  defp rewrite_prompt(st, run, task, {reason, reverted}, fixed) do
     notes = overflow_notes(run)
 
     record(st, run, task.change, "outcome", %{
@@ -3138,15 +3378,15 @@ defmodule Lagrange.Loop.Runner do
       tasks = Path.relative_to(Tasks.file(worktree, task.change), worktree)
       for sha <- shas, do: unapply(worktree, sha, tasks)
       remove_subtasks(worktree, task)
+      message = "#{task.change}: revert the stable parts of task #{task.id} for a rewrite"
 
-      {:ok, _} =
-        Worktree.commit(
-          worktree,
-          "#{task.change}: revert the stable parts of task #{task.id} for a rewrite"
-        )
+      case Worktree.commit(worktree, message) do
+        {:ok, _} -> shas
+        {:error, reason} -> {:refused, reason}
+      end
+    else
+      shas
     end
-
-    shas
   end
 
   defp unapply(worktree, sha, tasks) do

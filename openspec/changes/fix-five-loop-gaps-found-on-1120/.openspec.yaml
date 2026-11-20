@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-20
+status: approved
+level: process
+depends_on: [fix-three-product-lane-tooling-defects-found-on-1115, spread-turns-over-one-loops-accounts, derive-gate-records-on-the-proven-tree, restart-a-loop-that-crashed-on-the-platform]
+blast_radius: coupled
+autonomy: attended
+stream: loop
+origin: agent

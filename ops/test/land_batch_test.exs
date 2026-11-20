@@ -263,6 +263,9 @@ defmodule Ops.LandBatchTest do
   test "a pushed batch records one task_landed per task it lands", ctx do
     put(ctx.root, "openspec/changes/t/.openspec.yaml", "status: approved\n")
     put(ctx.root, "openspec/changes/t/tasks.md", "## 1. Work\n\n- [ ] 1.1 One\n")
+    # An approved change carries its rehearsal record, so the batch rehearses
+    # nothing and its head is the lane's ticking commit (`coding-loop/FR-608`).
+    put(ctx.root, "openspec/changes/t/rehearsal.txt", "tree: fresh\n")
     git(ctx.root, ["add", "openspec"])
     git(ctx.root, ["commit", "-q", "-m", "approve t"])
     git(ctx.root, ["push", "-q", "origin", "main", "main:green"])
