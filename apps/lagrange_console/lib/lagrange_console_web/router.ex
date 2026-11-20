@@ -18,12 +18,18 @@ defmodule LagrangeConsoleWeb.Router do
     plug OperatorAuth, :require_operator
   end
 
+  forward "/observe/v1", Lagrange.Observability.Ingest
+
   scope "/", LagrangeConsoleWeb do
     pipe_through :browser
 
     get "/sign-in", SessionController, :new
     post "/sign-in", SessionController, :create
     delete "/sign-out", SessionController, :delete
+
+    live_session :enroll do
+      live "/enroll", EnrollLive, :new
+    end
   end
 
   scope "/", LagrangeConsoleWeb do

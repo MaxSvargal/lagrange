@@ -17,7 +17,15 @@ defmodule LagrangeConsoleWeb.Chart do
 
   def plot(assigns) do
     ~H"""
-    <div id={@id} class={@class} phx-hook="Chart" phx-update="ignore" data-plot={JSON.encode!(@plot)} {@rest}></div>
+    <div
+      id={@id}
+      class={@class}
+      phx-hook="Chart"
+      phx-update="ignore"
+      data-plot={JSON.encode!(@plot)}
+      {@rest}
+    >
+    </div>
     """
   end
 

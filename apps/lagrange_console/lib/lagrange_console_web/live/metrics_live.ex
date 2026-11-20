@@ -32,7 +32,7 @@ defmodule LagrangeConsoleWeb.MetricsLive do
 
     assign(socket,
       areas: Catalog.figures(Reads.counts(seconds), states, {DateTime.add(now, -seconds), now}),
-      projects: Work.projects(states)
+      projects: Work.projects(states, socket.assigns.seen)
     )
   end
 
@@ -45,13 +45,23 @@ defmodule LagrangeConsoleWeb.MetricsLive do
         <Parts.ranges path="/metrics" range={elem(@range, 0)} ranges={LivePage.ranges()} />
       </div>
       <div class="panel" id="catalog">
-        <div class="ph"><h2>What the platform records</h2><span class="sub">each figure's source, last record and records in the range</span></div>
+        <div class="ph">
+          <h2>What the platform records</h2><span class="sub">each figure's source, last record and records in the range</span>
+        </div>
         <div class="tbl">
           <table class="t">
-            <thead><tr><th>Figure</th><th>Recorded as</th><th>Source</th><th class="num">Last record</th><th class="num">Records</th></tr></thead>
+            <thead>
+              <tr>
+                <th>Figure</th><th>Recorded as</th><th>Source</th><th class="num">Last record</th><th class="num">
+                  Records
+                </th>
+              </tr>
+            </thead>
             <tbody>
               <%= for {area, figures} <- @areas do %>
-                <tr class="grp"><td colspan="5">{area}</td></tr>
+                <tr class="grp">
+                  <td colspan="5">{area}</td>
+                </tr>
                 <tr :for={f <- figures} data-figure={f.id}>
                   <td>{f.name}</td>
                   <td><code>{f.kind} {f.key}</code></td>

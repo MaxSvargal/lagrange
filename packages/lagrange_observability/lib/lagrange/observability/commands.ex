@@ -26,15 +26,15 @@ defmodule Lagrange.Observability.Commands do
     end
   end
 
-  @kinds ~w(server workstation loop_host orchestrator)
+  @kinds Map.new(~w(server workstation loop_host orchestrator)a, &{Atom.to_string(&1), &1})
 
   defp parse(hosts) do
     hosts
     |> String.split(",", trim: true)
     |> Enum.reduce_while({:ok, []}, fn entry, {:ok, acc} ->
       case String.split(String.trim(entry), ":") do
-        [name, kind, owner] when kind in @kinds and name != "" and owner != "" ->
-          {:cont, {:ok, [%{name: name, kind: String.to_existing_atom(kind), owner: owner} | acc]}}
+        [name, kind, owner] when is_map_key(@kinds, kind) and name != "" and owner != "" ->
+          {:cont, {:ok, [%{name: name, kind: @kinds[kind], owner: owner} | acc]}}
 
         _ ->
           {:halt, {:error, "observe -- #{inspect(entry)} is not name:kind:owner"}}

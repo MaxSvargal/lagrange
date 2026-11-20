@@ -13,6 +13,7 @@ defmodule LagrangeConsole.RuntimeConfigTest do
     "LAGRANGE_BASE_URL" => "https://console.example.test",
     "LAGRANGE_IDENTITY_FROM" => "console@example.test",
     "LAGRANGE_TOKEN_SIGNING_SECRET" => "test-token-signing-secret",
+    "LAGRANGE_SECRET_KEY" => "test-secret-key",
     "LAGRANGE_DEIDENTIFICATION_KEY" => "test-deidentification-key",
     "LAGRANGE_STORAGE_ROOT" => "/tmp/console-storage",
     "SANDBOX_CREDENTIAL_KEY" => "test-sandbox-key"

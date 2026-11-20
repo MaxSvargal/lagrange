@@ -72,7 +72,10 @@ defmodule LagrangeConsoleWeb.Fixtures do
       source,
       at,
       "loop_turn",
-      Map.merge(%{"input" => tokens, "cache_write" => 0, "cache_read" => 0, "output" => 0}, extra),
+      Map.merge(
+        %{"input" => tokens, "cache_write" => 0, "cache_read" => 0, "output" => 0},
+        extra
+      ),
       %{"repo" => repo, "change" => change}
     )
   end

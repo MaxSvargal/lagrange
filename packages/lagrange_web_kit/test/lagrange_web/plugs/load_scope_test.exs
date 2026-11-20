@@ -1,11 +1,11 @@
 defmodule LagrangeWeb.Plugs.LoadScopeTest do
   @moduledoc """
   `LagrangeWeb.Plugs.LoadScope` -- a member is told their organization's state
-  in the same sentence by the plug and by the sign-in and binding pages.
+  in one sentence per state.
   """
   use ExUnit.Case, async: true
 
-  # guards: platform/FR-049, the scope plug and the organization pages word a tenant state alike
+  # guards: platform/FR-049, the scope plug words each tenant state
 
   alias LagrangeWeb.Plugs.LoadScope
 
@@ -16,10 +16,9 @@ defmodule LagrangeWeb.Plugs.LoadScopeTest do
   }
 
   @tag subject: "LagrangeWeb.Plugs.LoadScope/tenant-state-same-sentence-pages"
-  test "each tenant state reads the same sentence on the plug and the pages" do
+  test "each tenant state reads its sentence" do
     for {state, sentence} <- @sentences do
       assert LoadScope.refusal_message(state) == sentence
-      assert LagrangeWeb.OrganizationHTML.refusal_message(state) == sentence
     end
   end
 end

@@ -7,7 +7,7 @@
 ## 2. BUG-107 and BUG-105: words
 
 - [x] 2.1 Mark override button text with `gettext_noop` and translate at render in `IdentityForm` and `ResetForm` (D4); verify `web-shell/FR-435/S1`.
-- [x] 2.2 Wrap `AuthController` flashes and the organization picker templates and messages in gettext; verify `web-shell/FR-435/S2`.
+- [x] 2.2 Wrap `AuthController` flashes and the organization picker templates and messages in gettext. The picker left the kit in `take-the-organization-pages-into-the-product`, which dropped `web-shell/FR-435/S2`.
 - [x] 2.3 Add the Russian of every new msgid to `priv/gettext/ru/LC_MESSAGES/default.po`.
 
 ## 3. BUG-076: password toggle

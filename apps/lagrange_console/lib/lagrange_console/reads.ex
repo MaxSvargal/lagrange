@@ -9,6 +9,8 @@ defmodule LagrangeConsole.Reads do
   alias Lagrange.Observability
   alias Lagrange.Observability.{State, StateEvent}
 
+  @seen_seconds 6 * 3600
+
   @type point :: %{at: DateTime.t(), value: number(), tags: map()}
 
   @spec sources(struct()) :: [Observability.Source.t()]
@@ -18,6 +20,10 @@ defmodule LagrangeConsole.Reads do
     |> Enum.filter(&is_nil(&1.revoked_at))
     |> Enum.sort_by(& &1.name)
   end
+
+  @doc "Each source's host name and repositories, from its records of the last #{div(@seen_seconds, 3600)} hours."
+  @spec seen() :: map()
+  def seen, do: Observability.record_sources(DateTime.add(DateTime.utc_now(), -@seen_seconds))
 
   @doc "The current subjects of `kinds`."
   @spec states([String.t()], struct()) :: [State.t()]
@@ -33,14 +39,21 @@ defmodule LagrangeConsole.Reads do
     Observability.state_changes!(kinds, from, actor: actor)
   end
 
-  @doc "The event records of envelope kinds `kinds` in the last `seconds`, oldest first, kept to `scope`'s repository when set."
-  @spec events([String.t()], pos_integer(), String.t() | nil) :: [map()]
-  def events(kinds, seconds, scope \\ nil) do
+  @doc "The event records of envelope kinds `kinds` in the last `seconds`, oldest first, kept to `scope`'s repository when set; `opts` go to `Observability.events/3`."
+  @spec events([String.t()], pos_integer(), String.t() | nil, keyword()) :: [map()]
+  def events(kinds, seconds, scope \\ nil, opts \\ []) do
     now = DateTime.utc_now()
 
     kinds
-    |> Observability.events({DateTime.add(now, -seconds), DateTime.add(now, 1)})
+    |> Observability.events({DateTime.add(now, -seconds), DateTime.add(now, 1)}, opts)
     |> Enum.filter(&(scope == nil or &1.repo == scope))
+  end
+
+  @doc "The `gate_step` records of the last `seconds` per source and step, and the failed ones, kept to `scope`'s repository when set."
+  @spec gate_steps(pos_integer(), String.t() | nil) :: %{steps: [map()], failed: [map()]}
+  def gate_steps(seconds, scope) do
+    now = DateTime.utc_now()
+    Observability.gate_steps({DateTime.add(now, -seconds), DateTime.add(now, 1)}, scope)
   end
 
   @doc "Each metric name's and event kind's record count and last time in the last `seconds`."

@@ -2,14 +2,20 @@ defmodule LagrangeConsoleWeb.Scope do
   @moduledoc """
   The project switch (`monitoring-console/FR-010`): the repository an
   operator picked, kept in their session so it holds across pages and
-  visits; `nil` is all projects.
+  visits; `nil` is all projects. Each page also gets what the sources'
+  records name (`seen`), the switch's repositories among them.
   """
   use LagrangeConsoleWeb, :controller
 
   @key "project"
 
   def on_mount(:default, _params, session, socket),
-    do: {:cont, Phoenix.Component.assign(socket, :project, blank(session[@key]))}
+    do:
+      {:cont,
+       Phoenix.Component.assign(socket,
+         project: blank(session[@key]),
+         seen: LagrangeConsole.Reads.seen()
+       )}
 
   @doc "Keeps the picked `project` and goes back to the page `to`."
   @spec pick(Plug.Conn.t(), map()) :: Plug.Conn.t()

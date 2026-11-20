@@ -147,6 +147,7 @@ fun Lagrange.Accounts.InboxEntry.subscribe/2
 fun Lagrange.Accounts.InboxEntry.topic/2
 fun Lagrange.Accounts.Invitation.default_expiry/0
 fun Lagrange.Accounts.Invitation.refusal/1
+fun Lagrange.Accounts.Invitation.state/1
 fun Lagrange.Accounts.Locale.current/0
 fun Lagrange.Accounts.Locale.current/1
 fun Lagrange.Accounts.Locale.default/0

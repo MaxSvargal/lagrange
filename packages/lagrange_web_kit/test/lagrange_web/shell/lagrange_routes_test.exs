@@ -11,15 +11,20 @@ defmodule LagrangeWeb.Shell.LagrangeRoutesTest do
   end
 
   @tag scenario: "web-shell/FR-410/S1"
-  test "one call mounts sign-in, organization, invitation, export, webhook and extension routes" do
+  test "one call mounts sign-in, webhook and extension routes, and no product page" do
     assert {LagrangeWeb.AuthController, :front_door} = plug("GET", "/sign-in")
     assert {LagrangeWeb.AuthController, :request_reset} = plug("POST", "/reset")
     assert {LagrangeWeb.ConfirmationController, :show} = plug("GET", "/confirm_new_user/t")
-    assert {LagrangeWeb.OrganizationController, :index} = plug("GET", "/organizations")
-    assert {LagrangeWeb.InvitationController, :accept} = plug("POST", "/invitations/i/accept")
-    assert {LagrangeWeb.ExportController, :show} = plug("GET", "/exports/t")
     assert {LagrangeWeb.WebhookController, :receive} = plug("POST", "/webhooks/telegram")
-    assert {LagrangeWeb.OrganizationController, :index} = plug("GET", "/fixture")
+    assert {LagrangeWeb.Test.PickerController, :index} = plug("GET", "/fixture")
+
+    for {method, path} <- [
+          {"GET", "/organizations"},
+          {"GET", "/invitations/i"},
+          {"GET", "/exports/t"}
+        ],
+        do: assert(:error = plug(method, path))
+
     assert Enum.any?(Router.__routes__(), &String.starts_with?(&1.path, "/auth/user/password"))
   end
 

@@ -11,6 +11,8 @@
     lagrange_serve_secrets: "{{ lagrange_serve_etc }}/{{ lagrange_serve_name }}"
     lagrange_serve_root: "{{ lagrange_serve_opt }}/{{ lagrange_serve_name }}"
     lagrange_serve_unit: "{{ lagrange_serve_name }}-serve.service"
+    lagrange_serve_generated: >-
+      {% set names = [] %}{% for item in lagrange_serve.generate | default([]) %}{% set _ = names.append(item.name if item is mapping else item) %}{% endfor %}{{ names }}
 
 - name: The row's account group
   ansible.builtin.group:
@@ -48,10 +50,18 @@
       set -eo pipefail
       umask 077
       d={{ lagrange_serve_secrets | quote }}
+      # A key of a set size that has another size never let the release boot, so nothing
+      # was sealed with it: it is made again.
       make() {
-        [ -s "$d/$1" ] && return 0
+        if [ -s "$d/$1" ]; then
+          case "$2" in
+            [0-9]*) [ "$(base64 -d < "$d/$1" 2>/dev/null | wc -c)" -eq "$2" ] && return 0 ;;
+            *) return 0 ;;
+          esac
+        fi
         case "$2" in
           hex) head -c 32 /dev/urandom | od -An -tx1 -v | tr -d ' \n' ;;
+          [0-9]*) head -c "$2" /dev/urandom | base64 | tr -d '\n' ;;
           *) head -c 64 /dev/urandom | base64 | tr -d '\n' ;;
         esac > "$d/$1.new"
         mv "$d/$1.new" "$d/$1"
@@ -61,8 +71,8 @@
       make db_app hex
       # bcrypt (caddy hash-password) takes at most 72 bytes: 64 hex characters fit.
       make basic_auth hex
-      {% for name in lagrange_serve.generate | default([]) %}
-      make env.{{ name }}
+      {% for item in lagrange_serve.generate | default([]) %}
+      make env.{{ item.name if item is mapping else item }} {{ item.bytes if item is mapping else '' }}
       {% endfor %}
       if [ ! -s "$d/basic_auth.hash" ] || [ "$d/basic_auth" -nt "$d/basic_auth.hash" ]; then
         printf '%s\n' "$(cat "$d/basic_auth")" | caddy hash-password > "$d/basic_auth.hash.new"
@@ -89,7 +99,7 @@
 - name: The row's secrets, read
   ansible.builtin.slurp:
     src: "{{ lagrange_serve_secrets }}/{{ item }}"
-  loop: "{{ ['db_owner', 'db_app', 'basic_auth.hash', 'enter_link', 'enter_cookie'] + (lagrange_serve.generate | default([]) | map('regex_replace', '^', 'env.') | list) }}"
+  loop: "{{ ['db_owner', 'db_app', 'basic_auth.hash', 'enter_link', 'enter_cookie'] + (lagrange_serve_generated | map('regex_replace', '^', 'env.') | list) }}"
   register: lagrange_serve_read
   no_log: true
 

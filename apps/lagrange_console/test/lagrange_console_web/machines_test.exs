@@ -170,4 +170,77 @@ defmodule LagrangeConsoleWeb.MachinesTest do
 
     assert text(html, "#cpu-by-mode") =~ "not collected"
   end
+
+  test "the agents of one host are one card with its slot pool and every repository's loop", %{
+    conn: conn
+  } do
+    dev1 = source("dev1", :loop_host)
+    resher = source("dev1-resher", :loop_host)
+    now = DateTime.add(DateTime.utc_now(), -5)
+    metrics(dev1, now, [{"system.cpu.utilization", 0.4, %{"host.name" => "379867.fornex.cloud"}}])
+
+    metrics(resher, now, [
+      {"system.cpu.utilization", 0.4, %{"host.name" => "379867.fornex.cloud"}}
+    ])
+
+    state(dev1, "loop.slots/379867.fornex.cloud/lagrange", %{"status" => "known", "slots" => 12})
+    task(dev1, "t1", "lagrange", ago(60))
+    event(resher, now, "gate_step", %{"status" => "ok"}, %{"repo" => "resher"})
+
+    html = conn |> operator_conn() |> get(~p"/") |> html_response(200)
+
+    assert count(html, "[id^=machine-]") == 1
+    card = "#machine-dev1"
+    assert text(html, "#{card} [data-pool]") =~ "warm-slot pool"
+    assert text(html, ~s(#{card} [data-actor="loop:lagrange"] .ac)) == "1 of 12 slots"
+    assert count(html, ~s(#{card} [data-actor="loop:resher"])) == 1
+    assert count(html, ~s([data-actor="loop:379867.fornex.cloud/lagrange"])) == 0
+    assert count(html, ~s(#{card} [data-actor="loop:resher"] [data-quiet])) == 0
+    assert text(html, "header") =~ "resher"
+  end
+
+  test "a loop host's repository with no events reads no events yet", %{conn: conn} do
+    dev1 = source("dev1", :loop_host)
+    load(dev1)
+    state(dev1, "openspec.change/resher/c1", %{"status" => "approved", "repo" => "resher"})
+
+    html = conn |> operator_conn() |> get(~p"/") |> html_response(200)
+
+    assert text(html, ~s(#machine-dev1 [data-actor="loop:resher"] [data-quiet])) ==
+             "no events yet"
+  end
+
+  test "an orchestrator's lanes show under its group with the gate running in each {#monitoring-console/FR-001/S6}",
+       %{
+         conn: conn
+       } do
+    mac = source("mac-lanes", :workstation, "max", 10)
+    load(mac)
+    state(mac, "gate.median/mac-lanes/precommit", %{"seconds" => 600, "recent" => [600]})
+
+    lane = fn name, value ->
+      state(
+        mac,
+        "lane.run/mac-lanes/lagrange/lane/#{name}",
+        Map.merge(%{"status" => "running", "repo" => "lagrange", "lane" => "lane/#{name}"}, value)
+      )
+    end
+
+    lane.("gating", %{"gate" => "precommit", "since" => ago(60)})
+    lane.("coding", %{"gate" => nil, "last" => "precommit passed", "since" => ago(300)})
+    lane.("stale", %{"gate" => nil, "last" => "precommit passed", "since" => ago(3 * 3600)})
+
+    html = conn |> operator_conn() |> get(~p"/") |> html_response(200)
+    group = ~s(#machine-mac-lanes [data-actor="orchestrator"])
+
+    assert text(html, "#{group} .ac") == "2 running"
+    gating = ~s(#{group} [data-run="mac-lanes/lagrange/lane/gating"])
+    assert text(html, gating) =~ "lane/gating · precommit"
+    assert count(html, "#{gating} [data-ends]") == 1
+
+    assert text(html, ~s(#{group} [data-run="mac-lanes/lagrange/lane/coding"])) =~
+             "lane/coding · precommit passed"
+
+    assert count(html, ~s([data-run="mac-lanes/lagrange/lane/stale"])) == 0
+  end
 end

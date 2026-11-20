@@ -15,6 +15,7 @@ defmodule Lagrange.Observability.Ingest do
 
   alias Lagrange.Observability.Batch
   alias Lagrange.Observability.Fold
+  alias Lagrange.Observability.Lanes
   alias Lagrange.Observability.Otlp
   alias Lagrange.Observability.Partitions
   alias Lagrange.Observability.Source
@@ -140,8 +141,12 @@ defmodule Lagrange.Observability.Ingest do
       )
       |> Ash.create()
       |> case do
-        {:ok, _batch} -> put_states(source, decoded.records)
-        {:error, error} -> if replayed?(source, seq), do: :ok, else: raise(error)
+        {:ok, _batch} ->
+          put_states(source, decoded.records)
+          Lanes.put(source, decoded.records)
+
+        {:error, error} ->
+          if replayed?(source, seq), do: :ok, else: raise(error)
       end
     else
       Fold.fold_late(source, seq, decoded.records)

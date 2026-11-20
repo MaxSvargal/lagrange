@@ -7,7 +7,9 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     `LagrangeWeb.Shell.Canvas.AgentCursors.agent_cursors/1` by file and line
     (`platform/FR-101`), and rewrites the kit's `axonn:*` events, `x-axonn-*`
     headers and the `/_axonn/serving` health path to the platform's names
-    (`web-shell/FR-417`). `mix lagrange.upgrade` runs it.
+    (`web-shell/FR-417`), and names each reference to the removed organization,
+    invitation and export pages (`web-shell/FR-410`). `mix lagrange.upgrade`
+    runs it.
 
     ```bash
     #{@example}
@@ -21,6 +23,15 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
 
     @agent_cursors {Module.concat(["LagrangeWeb.Shell.Canvas.AgentCursors"]), :agent_cursors, 1}
     @agent_cursors_answer "the web kit no longer ships it; copy the component into the product"
+    @product_pages [
+      LagrangeWeb.OrganizationController,
+      LagrangeWeb.OrganizationHTML,
+      LagrangeWeb.InvitationController,
+      LagrangeWeb.ExportController
+    ]
+    @product_pages_answer "the web kit no longer serves /organizations, /invitations/:id or " <>
+                            "/exports/:token; serve them in the product on " <>
+                            "LagrangeWeb.SessionBinding and drop them from lagrange_routes(except:)"
     @kit_names_ref "62bbfd9a"
     @events ~w(client-state show-modal close-dialog show-popover layer new-version)
     @headers ~w(scope-error binding-error join-error organization-error document)
@@ -49,7 +60,22 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
              "module LagrangeWeb.Shell.Canvas.AgentCursors",
              "fun LagrangeWeb.Shell.Canvas.AgentCursors.agent_cursors/1"
            ]},
-          {@kit_names_ref, &rename_kit_names/1}
+          {@kit_names_ref, &rename_kit_names/1},
+          {"71a13507", &Upgrade.notice_modules(&1, @product_pages, @product_pages_answer),
+           covers: [
+             "module LagrangeWeb.ExportController",
+             "module LagrangeWeb.InvitationController",
+             "fun LagrangeWeb.InvitationController.accept/2",
+             "fun LagrangeWeb.InvitationController.show/2",
+             "module LagrangeWeb.OrganizationController",
+             "fun LagrangeWeb.OrganizationController.bind/2",
+             "fun LagrangeWeb.OrganizationController.create/2",
+             "fun LagrangeWeb.OrganizationController.index/2",
+             "module LagrangeWeb.OrganizationHTML",
+             "fun LagrangeWeb.OrganizationHTML.create_organization_form/1",
+             "fun LagrangeWeb.OrganizationHTML.creation_error_message/1",
+             "fun LagrangeWeb.OrganizationHTML.refusal_message/1"
+           ]}
         ],
         Lagrange.Env.get("LAGRANGE_PATH")
       )

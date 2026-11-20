@@ -145,14 +145,25 @@ defmodule Lagrange.Observability do
   def series(metric, source, {from, to}, _opts),
     do: Lagrange.Observability.Series.read(metric, source, {from, to})
 
-  @doc "The event records of envelope kinds `kinds` sent between `from` and `to`, oldest first."
-  @spec events([String.t()], {DateTime.t(), DateTime.t()}) ::
+  @doc "The event records of envelope kinds `kinds` sent between `from` and `to`, oldest first; `envelope: false` slims the envelope, `steps: :per_run` reads one `gate_step` per gate run."
+  @spec events([String.t()], {DateTime.t(), DateTime.t()}, keyword()) ::
           [Lagrange.Observability.Records.event()]
-  defdelegate events(kinds, range), to: Lagrange.Observability.Records
+  defdelegate events(kinds, range, opts \\ []), to: Lagrange.Observability.Records
+
+  @doc "Per source and step, the `gate_step` records' outcomes, times and figures between `from` and `to` (kept to `repo` when set), and the failed ones newest first."
+  @spec gate_steps({DateTime.t(), DateTime.t()}, String.t() | nil) :: %{
+          steps: [map()],
+          failed: [map()]
+        }
+  defdelegate gate_steps(range, repo), to: Lagrange.Observability.Records
 
   @doc "Each metric name's and event kind's record count and last time between `from` and `to`."
   @spec record_counts({DateTime.t(), DateTime.t()}) :: map()
   defdelegate record_counts(range), to: Lagrange.Observability.Records, as: :counts
+
+  @doc "Each source's host name and repositories, from its records since `from`."
+  @spec record_sources(DateTime.t()) :: map()
+  defdelegate record_sources(from), to: Lagrange.Observability.Records, as: :sources
 
   @doc "Every objective's 30-day budget left and current burns, least left first."
   @spec objectives(keyword()) :: [map()]

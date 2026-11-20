@@ -45,6 +45,7 @@ defmodule Lagrange.Hosting.Beam.Eviction do
   @evicted_detail "evicted"
   @idle_ms :timer.minutes(10)
   @production_idle_ms :timer.hours(24)
+  @rewarm_spare_mb 1024
 
   @type evicted :: %{sandbox_id: String.t(), environment_ref: String.t(), freed_mb: integer()}
 
@@ -104,7 +105,8 @@ defmodule Lagrange.Hosting.Beam.Eviction do
   @doc """
   Queues an owed start for each evicted always-running sandbox a gateway has
   room for, the highest plan first and the most recently visited first within
-  a plan, counting the room the earlier ones take (`sandbox/FR-336`). Answers
+  a plan, counting the room the earlier ones take (`sandbox/FR-336`), and
+  leaving `:rewarm_spare_mb` free for a start someone is waiting on. Answers
   the environment ids it queued.
   """
   @spec rewarm() :: [String.t()]
@@ -125,7 +127,7 @@ defmodule Lagrange.Hosting.Beam.Eviction do
     |> Enum.reduce({0, []}, fn record, {reserved, queued} ->
       needed = reserved + (record.memory_limit_mb || 0)
 
-      with true <- Placements.room_for?(needed),
+      with true <- Placements.room_for?(needed + rewarm_spare_mb()),
            {:ok, _job} <-
              ColdStartWorker.request(record.environment_ref, owed: true, priority: 3) do
         Logger.info("hosting: re-warming evicted sandbox #{record.id}")
@@ -284,6 +286,8 @@ defmodule Lagrange.Hosting.Beam.Eviction do
 
   defp visited(%{last_request_at: nil}), do: 0
   defp visited(%{last_request_at: at}), do: DateTime.to_unix(at, :microsecond)
+
+  defp rewarm_spare_mb, do: Keyword.get(config(), :rewarm_spare_mb, @rewarm_spare_mb)
 
   defp idle_ms, do: Keyword.get(config(), :evict_idle_ms, @idle_ms)
 

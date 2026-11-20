@@ -291,12 +291,6 @@ packages/lagrange_web_kit	lib/lagrange_web/controllers/confirmation_html.ex	lib/
 packages/lagrange_web_kit	lib/lagrange_web/controllers/error_html.ex	lib/lagrange_web.ex  # owner: @maxsvargal until: 2027-01-27
 # Kept (pay-down-the-ratchet-rows D4): `use LagrangeWeb, :controller` and `:html` are
 # compile-time, as for the other controllers and views above.
-packages/lagrange_web_kit	lib/lagrange_web/controllers/export_controller.ex	lib/lagrange_web.ex  # owner: @maxsvargal until: 2027-01-27
-packages/lagrange_web_kit	lib/lagrange_web/controllers/export_html.ex	lib/lagrange_web.ex  # owner: @maxsvargal until: 2027-01-27
-packages/lagrange_web_kit	lib/lagrange_web/controllers/invitation_controller.ex	lib/lagrange_web.ex  # owner: @maxsvargal until: 2027-01-27
-packages/lagrange_web_kit	lib/lagrange_web/controllers/invitation_html.ex	lib/lagrange_web.ex  # owner: @maxsvargal until: 2027-01-27
-packages/lagrange_web_kit	lib/lagrange_web/controllers/organization_controller.ex	lib/lagrange_web.ex  # owner: @maxsvargal until: 2027-01-27
-packages/lagrange_web_kit	lib/lagrange_web/controllers/organization_html.ex	lib/lagrange_web.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_web_kit	lib/lagrange_web/controllers/webhook_controller.ex	lib/lagrange_web.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_web_kit	lib/lagrange_web/front_door_auth_overrides.ex	lib/lagrange_web/shell/ui/helpers.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_web_kit	lib/lagrange_web/live/passkey_offer.ex	lib/lagrange_web.ex  # owner: @maxsvargal until: 2027-01-27

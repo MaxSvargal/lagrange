@@ -106,6 +106,11 @@ section[data-page][hidden]{display:none}
 .ah .an{font-weight:600}
 .ah .ac{font-family:var(--mono);font-size:12px;color:var(--muted);margin-left:auto;white-space:nowrap}
 .ah .ac b{color:var(--fg);font-weight:500}
+.pool{display:flex;gap:8px;align-items:center;margin:0;border-top:1px solid var(--line);padding-top:10px;font-size:13px}
+.ab.pool{background:var(--sunk);color:var(--muted)}
+.pool .ac{font-family:var(--mono);font-size:12px;color:var(--muted);margin-left:auto}
+.pool .ac b{color:var(--fg);font-weight:500}
+.card .agents{margin:0;font-size:12px}
 .slots{display:flex;flex-wrap:wrap;gap:2px}
 .slots i{width:9px;height:13px;border-radius:2px;background:var(--sunk);box-shadow:inset 0 0 0 1px var(--line)}
 .slots i[class]{background:var(--k);box-shadow:none}
@@ -135,6 +140,7 @@ details.more[open]>summary{margin-bottom:5px}
 .stg .pg{height:5px;border-radius:3px;background:var(--line);margin-top:6px;overflow:hidden}
 .stg .pg i{display:block;height:100%;background:var(--accent)}
 .lcols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.lcols .rows li{flex-direction:column;gap:2px;overflow-wrap:anywhere}
 .lcols h3{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:500;margin:0 0 6px}
 .rows{list-style:none;margin:0;padding:0}
 .rows li{display:flex;gap:8px;align-items:baseline;padding:5px 0;font-size:12.5px;border-top:1px solid var(--line);min-width:0}
@@ -161,6 +167,15 @@ details.more[open]>summary{margin-bottom:5px}
 .strip .ovz{position:absolute;top:0;bottom:0;right:0;border-radius:0 4px 4px 0;background:color-mix(in srgb,var(--crit) 16%,transparent)}
 .strip b{position:absolute;top:4px;width:8px;height:8px;margin-left:-4px;border-radius:50%;opacity:.8}
 .strip.p b{background:var(--crit)} .strip.o b{background:var(--c4)}
+.strip b.p90{opacity:.35}
+.agebars{display:grid;grid-template-columns:56px minmax(0,1fr) 32px;gap:6px 10px;align-items:center;font-size:12.5px}
+.agebars .num{font-family:var(--mono);text-align:right}
+.dcols{display:flex;gap:4px;align-items:flex-end;height:140px}
+.dcol{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%}
+.dcol .dbar{flex:1;width:100%;max-width:28px;display:flex;flex-direction:column-reverse}
+.dcol .dbar i{display:block;width:100%}
+.dcol span{font-family:var(--mono);font-size:10px;color:var(--faint);white-space:nowrap}
+.wk-hold{background:var(--c1)} .wk-ask{background:var(--c3)} .wk-item{background:var(--c4)}
 .sticks{position:relative;height:14px;font-family:var(--mono);font-size:10px;color:var(--faint)}
 .sticks span{position:absolute;transform:translateX(-50%)}
 .who{font-size:11px;font-weight:500;padding:0 6px;border-radius:9px;white-space:nowrap}
@@ -185,6 +200,9 @@ code,.cmd{font-family:var(--mono);font-size:11.5px;background:var(--sunk);paddin
 table.t{border-collapse:collapse;width:100%;font-size:12.5px}
 .t th,.t td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
 .t td.wrap{white-space:normal;min-width:220px}
+table thead th{cursor:pointer;user-select:none}
+table thead th[aria-sort="ascending"]::after{content:" \25B2";font-size:8px}
+table thead th[aria-sort="descending"]::after{content:" \25BC";font-size:8px}
 .t th{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:500}
 .t td.num,.t th.num{font-family:var(--mono);text-align:right;font-variant-numeric:tabular-nums}
 .t td.hi{color:var(--crit)} .t td.lo{color:var(--ok)}
@@ -238,7 +256,7 @@ input{font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:6
 .rows li.near .used{color:var(--crit)}
 .legend i.done{background:var(--ok);opacity:.55} .legend i.running{background:var(--accent)} .legend i.approved{background:var(--accent-soft);border:1px solid var(--accent)} .legend i.draft{border:1px dashed var(--faint)}
 .sched h3{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:10px 0 4px}
-.sched .links{list-style:none;margin:2px 0 8px;padding:0;display:flex;flex-wrap:wrap;gap:4px 12px;font:11px var(--mono);color:var(--muted)}
-.sched .links li.crit{color:var(--crit)}
+.sched .links{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 #estimate-actual .empty{color:var(--muted);font-size:12px;margin:0;padding:8px 14px}
 .stack{width:100%;height:auto;display:block}
+.pager{display:flex;gap:12px;align-items:center;justify-content:flex-end;padding-top:8px}

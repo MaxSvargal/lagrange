@@ -11,34 +11,14 @@
 msgid ""
 msgstr ""
 
-#: lib/lagrange_web/controllers/invitation_html/show.html.heex
-#, elixir-autogen, elixir-format
-msgid "%{inviter} invited you to this organization."
-msgstr ""
-
-#: lib/lagrange_web/controllers/export_html/unavailable.html.heex
-#, elixir-autogen, elixir-format
-msgid "A link works for 24 hours. Write to support for a new export."
-msgstr ""
-
 #: lib/lagrange_web/live/new_version_hook.ex
 #, elixir-autogen, elixir-format
 msgid "A new version is ready."
 msgstr ""
 
-#: lib/lagrange_web/controllers/invitation_html.ex
-#, elixir-autogen, elixir-format
-msgid "A newer invitation replaced this one. Open the link in the latest email."
-msgstr ""
-
 #: lib/lagrange_web/live/passkeys_live.ex
 #, elixir-autogen, elixir-format
 msgid "A passkey signs you in from the email field, without a password."
-msgstr ""
-
-#: lib/lagrange_web/controllers/invitation_html/show.html.heex
-#, elixir-autogen, elixir-format
-msgid "Accept and open %{organization}"
 msgstr ""
 
 #: lib/lagrange_web/live/passkey_offer.ex
@@ -72,11 +52,6 @@ msgstr ""
 msgid "An account with this email already exists. We have sent a link to that address: confirm it to finish linking this provider to your account."
 msgstr ""
 
-#: lib/lagrange_web/controllers/organization_html.ex
-#, elixir-autogen
-msgid "An organization needs a name."
-msgstr ""
-
 #: lib/lagrange_web/format.ex
 #, elixir-autogen, elixir-format
 msgid "April"
@@ -97,11 +72,6 @@ msgstr ""
 msgid "Back to the studio"
 msgstr ""
 
-#: lib/lagrange_web/controllers/organization_html/refused.html.heex
-#, elixir-autogen
-msgid "Back to your organizations"
-msgstr ""
-
 #: lib/lagrange_web/auth_overrides.ex
 #, elixir-autogen
 msgid "Change password"
@@ -117,11 +87,6 @@ msgstr ""
 msgid "Check %{address} for the link that confirms it."
 msgstr ""
 
-#: lib/lagrange_web/controllers/organization_html/index.html.heex
-#, elixir-autogen
-msgid "Choose an organization"
-msgstr ""
-
 #: lib/lagrange_web/shell/core_components.ex
 #, elixir-autogen, elixir-format
 msgid "Close"
@@ -135,16 +100,6 @@ msgstr ""
 #: lib/lagrange_web/front_door_auth_overrides.ex
 #, elixir-autogen
 msgid "Create account"
-msgstr ""
-
-#: lib/lagrange_web/controllers/organization_html.ex
-#, elixir-autogen
-msgid "Create an organization"
-msgstr ""
-
-#: lib/lagrange_web/controllers/organization_html.ex
-#, elixir-autogen
-msgid "Create organization"
 msgstr ""
 
 #: lib/lagrange_web/front_door_auth_overrides.ex
@@ -188,12 +143,6 @@ msgstr ""
 msgid "February"
 msgstr ""
 
-#: lib/lagrange_web/controllers/invitation_html/show.html.heex
-#: lib/lagrange_web/controllers/invitation_html/unavailable.html.heex
-#, elixir-autogen, elixir-format
-msgid "Go to your organizations"
-msgstr ""
-
 #: lib/lagrange_web/auth/reset_form.ex
 #, elixir-autogen, elixir-format
 msgid "If an account exists for that address, password reset instructions are on their way. Check your inbox."
@@ -207,11 +156,6 @@ msgstr ""
 #: lib/lagrange_web/format.ex
 #, elixir-autogen, elixir-format
 msgid "January"
-msgstr ""
-
-#: lib/lagrange_web/controllers/invitation_html/show.html.heex
-#, elixir-autogen, elixir-format
-msgid "Join %{organization}"
 msgstr ""
 
 #: lib/lagrange_web/format.ex
@@ -239,13 +183,12 @@ msgstr ""
 msgid "May"
 msgstr ""
 
-#: lib/lagrange_web/controllers/organization_html.ex
 #: lib/lagrange_web/live/passkeys_live.ex
 #, elixir-autogen, elixir-format
 msgid "Name"
 msgstr ""
 
-#: lib/lagrange_web/controllers/organization_html.ex
+#: lib/lagrange_web/plugs/bind_organization.ex
 #, elixir-autogen
 msgid "No organization was named."
 msgstr ""
@@ -390,11 +333,6 @@ msgstr ""
 msgid "September"
 msgstr ""
 
-#: lib/lagrange_web/controllers/organization_html/refused.html.heex
-#, elixir-autogen
-msgid "Set a new password"
-msgstr ""
-
 #: lib/lagrange_web/auth_overrides.ex
 #, elixir-autogen
 msgid "Sign in"
@@ -403,11 +341,6 @@ msgstr ""
 #: lib/lagrange_web/live/passkey_offer.ex
 #, elixir-autogen, elixir-format
 msgid "Sign in from the email field, without a password."
-msgstr ""
-
-#: lib/lagrange_web/controllers/export_html/unavailable.html.heex
-#, elixir-autogen, elixir-format
-msgid "Sign in with the address the export was mailed to."
 msgstr ""
 
 #: lib/lagrange_web/auth_overrides.ex
@@ -420,44 +353,14 @@ msgstr ""
 msgid "Something went wrong!"
 msgstr ""
 
-#: lib/lagrange_web/controllers/organization_html.ex
-#, elixir-autogen
-msgid "That name belongs to an organization whose setup never finished. It frees itself automatically — try again in %{count} minutes."
-msgstr ""
-
-#: lib/lagrange_web/controllers/organization_html.ex
-#, elixir-autogen
-msgid "That name contains characters it may not. Try typing it again."
-msgstr ""
-
 #: lib/lagrange_web/live/passkeys_live.ex
 #, elixir-autogen, elixir-format
 msgid "That name could not be saved."
 msgstr ""
 
-#: lib/lagrange_web/controllers/organization_html.ex
-#, elixir-autogen
-msgid "That name is already in use. Try another one."
-msgstr ""
-
-#: lib/lagrange_web/controllers/organization_html.ex
-#, elixir-autogen
-msgid "That name is too long. Use at most %{count} characters."
-msgstr ""
-
-#: lib/lagrange_web/controllers/organization_html.ex
-#, elixir-autogen
-msgid "That organization could not be created."
-msgstr ""
-
-#: lib/lagrange_web/controllers/organization_html.ex
+#: lib/lagrange_web/plugs/bind_organization.ex
 #, elixir-autogen
 msgid "That organization is not available to you."
-msgstr ""
-
-#: lib/lagrange_web/controllers/organization_html.ex
-#, elixir-autogen
-msgid "That organization is still being prepared. Try again in a few minutes — it can take up to %{count} minutes."
 msgstr ""
 
 #: lib/lagrange_web/live/passkeys_live.ex
@@ -480,21 +383,6 @@ msgstr ""
 msgid "That passkey could not sign you in."
 msgstr ""
 
-#: lib/lagrange_web/controllers/export_html/unavailable.html.heex
-#, elixir-autogen, elixir-format
-msgid "The archive cannot be fetched right now"
-msgstr ""
-
-#: lib/lagrange_web/controllers/invitation_html/show.html.heex
-#, elixir-autogen, elixir-format
-msgid "The invitation expires on %{date}."
-msgstr ""
-
-#: lib/lagrange_web/controllers/invitation_html.ex
-#, elixir-autogen, elixir-format
-msgid "The invitation was not accepted, and nothing was changed. Try again in a moment."
-msgstr ""
-
 #: lib/lagrange_web/auth/refusal.ex
 #, elixir-autogen, elixir-format
 msgid "The password must be at least %{min} characters long."
@@ -503,16 +391,6 @@ msgstr ""
 #: lib/lagrange_web/auth/refusal.ex
 #, elixir-autogen, elixir-format
 msgid "The passwords do not match."
-msgstr ""
-
-#: lib/lagrange_web/controllers/organization_html/none.html.heex
-#, elixir-autogen, elixir-format
-msgid "There are two ways out of here: create one below, or be invited to one by someone already in it."
-msgstr ""
-
-#: lib/lagrange_web/controllers/organization_html.ex
-#, elixir-autogen
-msgid "This account has created as many organizations as it may (%{count})."
 msgstr ""
 
 #: lib/lagrange_web/controllers/auth_controller.ex
@@ -525,31 +403,6 @@ msgstr ""
 msgid "This browser cannot create passkeys. You can still rename and remove them here."
 msgstr ""
 
-#: lib/lagrange_web/controllers/export_html/unavailable.html.heex
-#, elixir-autogen, elixir-format
-msgid "This export is not available to you"
-msgstr ""
-
-#: lib/lagrange_web/controllers/export_html/unavailable.html.heex
-#, elixir-autogen, elixir-format
-msgid "This export link has expired"
-msgstr ""
-
-#: lib/lagrange_web/controllers/invitation_html.ex
-#, elixir-autogen, elixir-format
-msgid "This invitation has already been accepted."
-msgstr ""
-
-#: lib/lagrange_web/controllers/invitation_html.ex
-#, elixir-autogen, elixir-format
-msgid "This invitation has expired. Ask whoever invited you to send a new one."
-msgstr ""
-
-#: lib/lagrange_web/controllers/invitation_html/unavailable.html.heex
-#, elixir-autogen, elixir-format
-msgid "This invitation is not available"
-msgstr ""
-
 #: lib/lagrange_web/auth/refusal.ex
 #, elixir-autogen, elixir-format
 msgid "This is not an email address. Check it for a typo, like a missing @."
@@ -560,17 +413,12 @@ msgstr ""
 msgid "This link has already been used or has expired. Sign in to continue."
 msgstr ""
 
-#: lib/lagrange_web/controllers/organization_html.ex
+#: lib/lagrange_web/plugs/bind_organization.ex
 #, elixir-autogen
 msgid "This organization asks you to set a new password before you continue."
 msgstr ""
 
-#: lib/lagrange_web/controllers/invitation_html.ex
-#, elixir-autogen, elixir-format
-msgid "This organization is not accepting members right now."
-msgstr ""
-
-#: lib/lagrange_web/controllers/organization_html.ex
+#: lib/lagrange_web/plugs/bind_organization.ex
 #, elixir-autogen
 msgid "This organization is not admitting you at the moment."
 msgstr ""
@@ -578,16 +426,6 @@ msgstr ""
 #: lib/lagrange_web/auth/refusal.ex
 #, elixir-autogen, elixir-format
 msgid "This reset link has expired or was already used. Ask for a new one."
-msgstr ""
-
-#: lib/lagrange_web/controllers/organization_html/refused.html.heex
-#, elixir-autogen
-msgid "This session was not bound"
-msgstr ""
-
-#: lib/lagrange_web/controllers/organization_html/index.html.heex
-#, elixir-autogen
-msgid "This session will act in one organization. Another session may be in a different one."
 msgstr ""
 
 #: lib/lagrange_web/auth/throttle.ex
@@ -604,11 +442,6 @@ msgid_plural "Too many attempts. Try again in %{count} seconds."
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/lagrange_web/controllers/export_html/unavailable.html.heex
-#, elixir-autogen, elixir-format
-msgid "Try the link again in a few minutes."
-msgstr ""
-
 #: lib/lagrange_web/components/layouts.ex
 #, elixir-autogen, elixir-format
 msgid "We can't find the internet"
@@ -617,11 +450,6 @@ msgstr ""
 #: lib/lagrange_web/auth/reset_form.ex
 #, elixir-autogen, elixir-format
 msgid "We could not send the email just now. Please try again in a few minutes."
-msgstr ""
-
-#: lib/lagrange_web/controllers/organization_html/none.html.heex
-#, elixir-autogen
-msgid "You are not in an organization yet"
 msgstr ""
 
 #: lib/lagrange_web/controllers/auth_controller.ex
@@ -634,11 +462,6 @@ msgstr ""
 msgid "You are now signed out"
 msgstr ""
 
-#: lib/lagrange_web/controllers/invitation_html/unavailable.html.heex
-#, elixir-autogen, elixir-format
-msgid "You are signed in as %{email}. If the invitation was sent to another address, sign in with that one."
-msgstr ""
-
 #: lib/lagrange_web/controllers/auth_controller.ex
 #, elixir-autogen, elixir-format
 msgid "You have already signed in another way, but have not confirmed your account. Confirm it with the link we sent you, or by resetting your password."
@@ -647,16 +470,6 @@ msgstr ""
 #: lib/lagrange_web/live/passkeys_live.ex
 #, elixir-autogen, elixir-format
 msgid "You have no passkeys yet."
-msgstr ""
-
-#: lib/lagrange_web/controllers/organization_html.ex
-#, elixir-autogen
-msgid "You will be its first member, and this session will start working in it."
-msgstr ""
-
-#: lib/lagrange_web/controllers/organization_html/none.html.heex
-#, elixir-autogen
-msgid "Your account exists and you are signed in. Nothing is missing and nothing failed — there is simply no organization for this session to act in."
 msgstr ""
 
 #: lib/lagrange_web/controllers/auth_controller.ex

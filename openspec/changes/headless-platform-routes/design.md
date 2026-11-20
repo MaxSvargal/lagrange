@@ -20,7 +20,7 @@ The option is at compile time in the router, where a reader looks for it. Reject
 
 ### D3. `except:` by group
 
-Groups are `:auth`, `:organizations` and `:invitations`. Rejected: path-level exclusion, because a group is what a product decides on. A left-out group's code stays, and no route reaches it.
+Groups are `:auth`, `:organizations` and `:invitations`; `take-the-organization-pages-into-the-product` later leaves `:auth` alone. Rejected: path-level exclusion, because a group is what a product decides on. A left-out group's code stays, and no route reaches it.
 
 ### D4. Enforcement
 

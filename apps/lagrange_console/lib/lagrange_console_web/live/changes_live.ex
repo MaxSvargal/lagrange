@@ -10,7 +10,8 @@ defmodule LagrangeConsoleWeb.ChangesLive do
   alias LagrangeConsoleWeb.{Chart, LivePage, Parts}
 
   @turn_days 90
-  @row_h 24
+  @row_h 26
+  @shown 18
 
   @impl Phoenix.LiveView
   def mount(_params, _session, socket),
@@ -36,7 +37,7 @@ defmodule LagrangeConsoleWeb.ChangesLive do
     assign(socket,
       now: now,
       repos: Schedule.build(changes, turns, now, stale_days: stale),
-      projects: Work.projects(states)
+      projects: Work.projects(states, socket.assigns.seen)
     )
   end
 
@@ -55,6 +56,7 @@ defmodule LagrangeConsoleWeb.ChangesLive do
     %{
       kind: "gantt",
       now: ms(now),
+      shown: @shown,
       rows:
         for row <- repo.rows do
           start = row.start || lo
@@ -119,19 +121,32 @@ defmodule LagrangeConsoleWeb.ChangesLive do
       assign(assigns,
         points: points,
         row_h: @row_h,
+        shown: @shown,
         gantts: Map.new(assigns.repos, &{&1.repo, gantt(&1, assigns.now)})
       )
 
     ~H"""
     <Layouts.app page="Changes" path="/changes" project={@project} projects={@projects}>
       <div :for={repo <- @repos} class="kpis" data-repo={repo.repo}>
-        <div class="kpi"><div class="l">{repo.repo}</div><div class="v">{length(repo.rows)}</div><div class="s">changes</div></div>
+        <div class="kpi">
+          <div class="l">{repo.repo}</div><div class="v">{length(repo.rows)}</div><div class="s">
+            changes
+          </div>
+        </div>
         <div :for={{status, n} <- Enum.sort(repo.counts)} class="kpi" data-status={status}>
           <div class="l">{status}</div><div class="v">{n}</div>
         </div>
-        <div class="kpi"><div class="l">Tasks</div><div class="v">{repo.ticked} / {repo.total}</div></div>
-        <div class={["kpi", repo.ratio > 1.25 && "warn"]}><div class="l">Actual / estimate</div><div class="v">{ratio(repo.ratio)}</div><div class="s">{pace(repo.pace)}</div></div>
-        <div class="kpi"><div class="l">Last forecast end</div><div class="v">{Parts.day(repo.last_end)}</div></div>
+        <div class="kpi">
+          <div class="l">Tasks</div><div class="v">{repo.ticked} / {repo.total}</div>
+        </div>
+        <div class={["kpi", repo.ratio > 1.25 && "warn"]}>
+          <div class="l">Actual / estimate</div><div class="v">{ratio(repo.ratio)}</div><div class="s">
+            {pace(repo.pace)}
+          </div>
+        </div>
+        <div class="kpi">
+          <div class="l">Last forecast end</div><div class="v">{Parts.day(repo.last_end)}</div>
+        </div>
       </div>
 
       <div class="panel">
@@ -139,51 +154,85 @@ defmodule LagrangeConsoleWeb.ChangesLive do
           <h2>Schedule</h2>
           <span class="sub">bars by forecast date; red is each repository's critical path, the chain that sets its last end</span>
           <div class="spacer"></div>
-          <div class="legend"><span><i class="done"></i>done</span><span><i class="running"></i>in progress</span><span><i class="eta"></i>forecast</span><span><i class="approved"></i>approved</span><span><i class="draft"></i>draft</span></div>
+          <div class="legend">
+            <span><i class="done"></i>done</span><span><i class="running"></i>in progress</span><span><i class="eta"></i>forecast</span><span><i class="approved"></i>approved</span><span><i class="draft"></i>draft</span>
+          </div>
         </div>
-        <p class="explain">Tokens left are the estimate times the repository's measured actual to estimate, less the tokens spent; days left are tokens left divided by its tokens per change per day over the last 14 days. A change not started starts when the last change it depends on ends.</p>
+        <p class="explain">
+          Tokens left are the estimate times the repository's measured actual to estimate, less the tokens spent; days left are tokens left divided by its tokens per change per day over the last 14 days. A change not started starts when the last change it depends on ends.
+        </p>
         <div :for={repo <- @repos} class="sched" data-schedule={repo.repo}>
           <h3>{repo.repo}</h3>
           <Chart.plot
             id={"schedule-#{repo.repo}"}
             class="chart gantt"
             plot={@gantts[repo.repo]}
-            style={"height:#{max(length(repo.rows), 1) * @row_h + 40}px"}
+            style={"height:#{min(max(length(repo.rows), 1), @shown) * @row_h + 40}px"}
             role="img"
             aria-label={"schedule of #{repo.repo}"}
           />
           <ul class="links" aria-label={"dependencies of #{repo.repo}"}>
-            <li :for={l <- repo.links} class={l.critical? && "crit"} data-link={"#{l.from}>#{l.to}"} data-critical={l.critical? && "true"}>{l.from} → {l.to}</li>
+            <li
+              :for={l <- repo.links}
+              class={l.critical? && "crit"}
+              data-link={"#{l.from}>#{l.to}"}
+              data-critical={l.critical? && "true"}
+            >
+              {l.from} → {l.to}
+            </li>
           </ul>
         </div>
         <p :if={@repos == []} class="muted">No change reported.</p>
       </div>
 
       <div class="panel" id="estimate-actual">
-        <div class="ph"><h2>Estimate against actual</h2><span class="sub">finished changes filled, running ones projected and hollow; the line is equal</span></div>
+        <div class="ph">
+          <h2>Estimate against actual</h2><span class="sub">finished changes filled, running ones projected and hollow; the line is equal</span>
+        </div>
         <%= if @points == [] do %>
           <p class="empty">No change has spent tokens yet.</p>
         <% else %>
-          <Chart.plot id="estimate-scatter" class="chart" plot={%{kind: "scatter", points: @points}} role="img" aria-label="estimate against actual tokens" />
+          <Chart.plot
+            id="estimate-scatter"
+            class="chart"
+            plot={%{kind: "scatter", points: @points}}
+            role="img"
+            aria-label="estimate against actual tokens"
+          />
         <% end %>
       </div>
 
       <div class="panel" id="changes">
-        <div class="ph"><h2>All changes</h2><span class="sub">actual to estimate of a running change compares tokens spent with the share of tasks done</span></div>
+        <div class="ph">
+          <h2>All changes</h2><span class="sub">actual to estimate of a running change compares tokens spent with the share of tasks done</span>
+        </div>
         <div class="tbl">
           <table class="t">
             <thead>
-              <tr><th>Change</th><th>Repo</th><th>Level</th><th>Status</th><th>Approved by</th><th>Tasks</th><th class="num">Estimate</th><th class="num">Actual</th><th class="num">Act/Est</th><th class="num">Forecast end</th><th>Depends on</th><th class="num">Days</th></tr>
+              <tr>
+                <th>Change</th><th>Repo</th><th>Level</th><th>Status</th><th>Approved by</th><th>
+                  Tasks
+                </th><th class="num">Estimate</th><th class="num">Actual</th><th class="num">
+                  Act/Est
+                </th><th class="num">Forecast end</th><th>Depends on</th><th class="num">Days</th>
+              </tr>
             </thead>
             <tbody>
               <%= for repo <- @repos, row <- repo.rows do %>
-                <tr data-change={row.name} data-repo={row.repo} data-start={iso(row.start)} data-end={iso(row.end)} data-critical={row.critical? && "true"}>
+                <tr
+                  data-change={row.name}
+                  data-repo={row.repo}
+                  data-start={iso(row.start)}
+                  data-end={iso(row.end)}
+                  data-critical={row.critical? && "true"}
+                >
                   <td><code>{row.name}</code></td>
                   <td>{row.repo}</td>
                   <td>{row.level}</td>
                   <td>
                     <span class={["status", "s-#{row.status}"]}>{row.status}</span>
-                    <span :if={row.waiting?} class="mark waiting">waiting on <span :for={b <- row.blockers} data-blocker>{b}</span></span>
+                    <span :if={row.waiting?} class="mark waiting">waiting on
+                    <span :for={b <- row.blockers} data-blocker>{b}</span></span>
                     <span :if={row.ready?} class="mark ready">ready</span>
                     <span :if={row.stale?} class="mark stale">stale</span>
                   </td>

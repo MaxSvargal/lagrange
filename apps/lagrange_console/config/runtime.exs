@@ -14,4 +14,6 @@ if config_env() == :prod do
     secret_key_base: System.fetch_env!("SECRET_KEY_BASE"),
     pubsub_server: Lagrange.Platform.Config.pubsub(),
     server: true
+
+  config :lagrange_kernel, :admin_base_url, System.fetch_env!("LAGRANGE_BASE_URL")
 end
