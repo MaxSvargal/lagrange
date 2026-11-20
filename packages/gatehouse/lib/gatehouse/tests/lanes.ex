@@ -146,9 +146,9 @@ defmodule Gatehouse.Tests.Lanes do
         _ ->
           if "--full" in args do
             selection = Affected.full(root)
-            {recorded(side_by_side_lanes(table, args -- ["--full"]), selection), selection}
+            {recorded(side_by_side_lanes(table, args -- ["--full"], root), selection), selection}
           else
-            {side_by_side_lanes(table, args), nil}
+            {side_by_side_lanes(table, args, root), nil}
           end
       end
 
@@ -1654,15 +1654,52 @@ defmodule Gatehouse.Tests.Lanes do
   @doc "How many lanes run at once: the budget's units."
   def at_once(table), do: budget(table).units
 
-  @doc "How many partitions a lane splits into: the table's count, else `GATEHOUSE_TEST_PARTITIONS`, else the lanes at once."
+  @doc """
+  How many partitions the affected queue's serial lane may split into: the
+  table's count, else `GATEHOUSE_TEST_PARTITIONS`, else the lanes at once. A
+  full run takes `full_run_partitions/2` instead.
+  """
   def partitions(table),
     do: pinned(table, :partitions, "GATEHOUSE_TEST_PARTITIONS") || at_once(table)
+
+  @doc """
+  How many partitions a full run splits a `:partitioned` lane into
+  (`testing/FR-1418`): the table's count, else `GATEHOUSE_TEST_PARTITIONS`,
+  else `tests: [partitions:]` of the project at `root`; `:auto` is the
+  seat's CPUs over the host's heavy seats, held between 2 and 8. Never the
+  lanes at once of the start reading: ExUnit splits files by the count, so
+  it is fixed when the lanes are built, and the pool admits them as cores
+  free.
+  """
+  @spec full_run_partitions(module(), Path.t()) :: pos_integer()
+  def full_run_partitions(table, root \\ Gatehouse.Config.root()) do
+    case pinned(table, :partitions, "GATEHOUSE_TEST_PARTITIONS") ||
+           Settings.get(root).partitions do
+      :auto -> auto_partitions()
+      count -> count
+    end
+  end
+
+  @auto_partitions 2..8
+
+  defp auto_partitions do
+    seats =
+      case length(Gatehouse.HeavyRun.Records.host_seats()) do
+        0 -> Gatehouse.HeavyRun.count()
+        seats -> seats
+      end
+
+    (Gatehouse.HeavyRun.Seat.cpus() / max(seats, 1))
+    |> trunc()
+    |> max(@auto_partitions.first)
+    |> min(@auto_partitions.last)
+  end
 
   @doc "The `--max-cases` of one lane: the budget's cases a lane."
   def max_cases(table), do: budget(table).cases
 
   defp env_count(name) do
-    case Integer.parse(System.get_env(name, "")) do
+    case Integer.parse(Gatehouse.Config.env(name) || "") do
       {count, ""} when count > 0 -> count
       _unset -> nil
     end
@@ -2146,13 +2183,14 @@ defmodule Gatehouse.Tests.Lanes do
   end
 
   @doc """
-  Every base lane, a partitioned one split into the run's partitions and the
-  serial one half again as far, the serial lanes first. `args` other than
-  none replace every lane's args, one lane per directory.
+  Every base lane, a partitioned one split into the full run's partitions
+  (`full_run_partitions/2` of the project at `root`) and the serial one half
+  again as far, the serial lanes first. `args` other than none replace every
+  lane's args, one lane per directory.
   """
-  def side_by_side_lanes(table, args) do
-    partitions = partitions(table)
+  def side_by_side_lanes(table, args, root \\ Gatehouse.Config.root()) do
     lanes = table.base_lanes()
+    partitions = if args == [], do: full_run_partitions(table, root)
 
     if args == [] do
       lanes
