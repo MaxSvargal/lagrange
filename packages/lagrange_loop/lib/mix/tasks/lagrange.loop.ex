@@ -148,7 +148,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
   unit of the profile's `service` (`coding-loop/FR-141`): a `launchd`
   user agent, a `systemd` user unit, or nothing for `none`. The unit
   runs `mix lagrange.loop watch` in this checkout. `setup` prints the
-  unit's path and the command that enables it, and never enables it.
+  unit's path and the command that enables it, and never enables it. When
+  `.gatehouse.exs` sets no `loop: [prepare:]`, it prints the one the
+  product's assets call for (`coding-loop/FR-654`) and writes no file.
 
   `mcp` serves every other command but `setup` as one MCP tool on standard
   input and output (`coding-loop/FR-009`, `Lagrange.Loop.Mcp`); its acts
@@ -1330,6 +1332,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
       {:ok, _unit, lines} -> Enum.each(lines, fn line -> Mix.shell().info(line) end)
       {:error, reason} -> Mix.raise(reason)
     end
+
+    if line = Lagrange.Loop.PrepareSigns.line(File.cwd!()), do: Mix.shell().info(line)
   end
 
   # The runner's commands act as `GATEHOUSE_ACTOR=runner` for as long as they run, and the
