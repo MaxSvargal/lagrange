@@ -26,7 +26,12 @@
 
 ## 7. A full disk is a platform crash
 
-- [ ] 7.1 Write `coding-loop/FR-324/S4` first in `packages/lagrange_loop/test/lagrange/loop/platform_crash_test.exs`; red while both crashes are class `change`. Then add the full-disk clause of design D7 to `Lagrange.Loop.Crashes.class/3`. Verify S1 to S4 and `coding-loop/FR-325`'s scenarios. {after: none} Fault-injection plan: match the message case-sensitively on `no space left`; S4's `No space left on device` stays `change` and fails. Second: match only the `:enospc` reason; S4's `RuntimeError` fails. Oracle: a class that returns `platform` for every `RuntimeError` passes S4 and fails S2. {tokens: 8000}
+- [x] 7.1 Write `coding-loop/FR-324/S4` first in `packages/lagrange_loop/test/lagrange/loop/platform_crash_test.exs`; red while both crashes are class `change`. Then add the full-disk clause of design D7 to `Lagrange.Loop.Crashes.class/3`. Verify S1 to S4 and `coding-loop/FR-325`'s scenarios. {after: none} Fault-injection plan: match the message case-sensitively on `no space left`; S4's `No space left on device` stays `change` and fails. Second: match only the `:enospc` reason; S4's `RuntimeError` fails. Oracle: a class that returns `platform` for every `RuntimeError` passes S4 and fails S2. {tokens: 8000}
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/platform_crash_test.exs` (10 tests, FR-324/S1 to S4, FR-325/S1, S2 and FR-326/S1 green); S4 red on the base (`left: "change"`).
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/crashes.ex -- the message regex without `i`, so `No space left on device` stays `change`
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/platform_crash_test.exs:112 -- "a full disk is a platform crash"
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/crashes.ex -- only the `:enospc` reason matched, no message
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/platform_crash_test.exs:112 -- "a full disk is a platform crash"
 
 ## 8. Docs
 
