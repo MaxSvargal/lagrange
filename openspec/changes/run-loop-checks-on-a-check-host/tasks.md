@@ -1,0 +1,24 @@
+## 1. Gatehouse
+
+- [x] 1.1 Write `testing/FR-1419/S1` first in `packages/gatehouse/test/gatehouse/heavy_route_test.exs`; it is red on the base, where the remote seat is passed over. Then take the local duration in `Route.decide/4` for a remote seat with none. Oracle: estimating also when the local seat has none sends a run with no duration anywhere away. {tokens: 30000}
+  Verify: `cd packages/gatehouse && mix test test/gatehouse/heavy_route_test.exs` green.
+- [x] 1.2 Write `testing/FR-1418/S1` first in `packages/gatehouse/test/gatehouse/heavy_host_seats_test.exs`; it is red on the base. Then read the seats file in `Remote.seats/1`. Oracle: keying by the checkout's path instead of its basename adds no seat. {tokens: 40000}
+  Verify: `cd packages/gatehouse && mix test test/gatehouse/heavy_host_seats_test.exs` green.
+
+## 2. Hosts
+
+- [ ] 2.1 Write `deployment/FR-453/S1` and `S2` first in `packages/lagrange_host/test/host_converge_admin_verified_test.exs`; both are red on the base. Then pass the flag in `mix host.converge` for a loop host. Oracle: passing it for `root` fails S2. {tokens: 30000}
+  Verify: `cd packages/lagrange_host && mix test test/host_converge_admin_verified_test.exs` green.
+- [ ] 2.2 Write `deployment/FR-454/S1` first in `packages/lagrange_host/test/loop_host_gate_clients_test.exs`; it is red on the base. Then add `lagrange_loop_gate_clients` to the `loop_host` role. Oracle: replacing the whole file loses the person's key. {tokens: 40000}
+  Verify: `cd packages/lagrange_host && mix test test/loop_host_gate_clients_test.exs` green.
+- [ ] 2.3 After 2.2, write `deployment/FR-455/S1` first in `packages/lagrange_host/test/loop_host_check_hosts_test.exs`; it is red on the base. Then add `lagrange_loop_check_hosts` to the `loop_host` role: the key, the forwards beside a row's own and the seats file. Oracle: regenerating the key each converge fails the second converge's no-change. {tokens: 60000}
+  Verify: `cd packages/lagrange_host && mix test test/loop_host_check_hosts_test.exs test/loop_host_mirrors_test.exs` green.
+
+- [x] 2.4 Write `deployment/FR-456/S1` first in `packages/lagrange_host/test/toolchain_probe_cwd_test.exs`; it is red on the base, where the probe inherits the ansible user's home and the BEAM of `gate` dies reading it. Then run the probe with `chdir: /`. Oracle: `chdir` on the hand-install assert instead of the probe fails S1. {tokens: 10000}
+  Verify: `cd packages/lagrange_host && mix test test/toolchain_probe_cwd_test.exs` green.
+- [x] 2.5 Write `deployment/FR-455/S2` first in `packages/lagrange_host/test/loop_forward_key_row_test.exs`; it is red on the base, where `forward_key` reads as a credential. Then let `LoopRows` pass it. Oracle: passing every key ending `_key` lets `api_key` through. {tokens: 10000}
+  Verify: `cd packages/lagrange_host && mix test test/loop_forward_key_row_test.exs test/loop_repo_env_test.exs` green.
+
+## 3. Gates
+
+- [ ] 3.1 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate run-loop-checks-on-a-check-host --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic}

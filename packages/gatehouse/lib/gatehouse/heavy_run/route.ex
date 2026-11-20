@@ -5,9 +5,9 @@ defmodule Gatehouse.HeavyRun.Route do
   60 s) and the runs queued before it placed in order onto its heavy seats,
   earliest free first, plus the run's own duration there, plus the measured
   transport for a remote seat. A seat that did not answer, is over its
-  ceiling while another is under its own, or has no duration for the kind
-  is passed over; with no known duration anywhere, and on a tie, the local
-  seat wins. Pure: the reports come in, the decision and its line go out.
+  ceiling while another is under its own is passed over; one with no
+  duration for the kind takes the local seat's (`testing/FR-1419`); with no
+  known duration anywhere, and on a tie, the local seat wins. Pure: the reports come in, the decision and its line go out.
   """
   @moduledoc tier: :internal
 
@@ -30,6 +30,7 @@ defmodule Gatehouse.HeavyRun.Route do
     seats =
       [{:local, local, finish(local, kind, ahead, 0)}] ++
         for {seat, {:ok, report}} <- remotes,
+            report = estimated(report, local, kind),
             do:
               {{:remote, seat}, report, finish(report, kind, all_queued(report), transport || 0)}
 
@@ -72,6 +73,16 @@ defmodule Gatehouse.HeavyRun.Route do
         end)
 
       hd(frees) + own + round(transport)
+    end
+  end
+
+  defp estimated(report, local, kind) do
+    case {seconds(report, kind), get_in(local, ["durations", kind])} do
+      {nil, %{} = own} ->
+        Map.put(report, "durations", Map.put(report["durations"] || %{}, kind, own))
+
+      _ ->
+        report
     end
   end
 

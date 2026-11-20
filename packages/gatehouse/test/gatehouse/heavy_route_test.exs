@@ -184,4 +184,40 @@ defmodule Gatehouse.HeavyRouteTest do
       assert Route.finish(report, "prepush", ["prepush", "prepush"], 0) == 790 + 790
     end
   end
+
+  describe "testing/FR-1419/S1" do
+    @describetag scenario: "testing/FR-1419/S1"
+
+    test "a busy local seat sends the run to a seat with no durations" do
+      local = %{
+        "seat" => "dev1",
+        "load" => 1.0,
+        "ceiling" => 16,
+        "heavy_seats" => 1,
+        "held" => [],
+        "queued" => [],
+        "durations" => %{"mix precommit" => %{"seconds" => 600}}
+      }
+
+      fresh = %{
+        "seat" => "check",
+        "load" => 0.0,
+        "ceiling" => 32,
+        "heavy_seats" => 4,
+        "held" => [],
+        "queued" => [],
+        "durations" => %{}
+      }
+
+      seat = %{name: "check", host: "gate@check", repo: "lagrange", remote: "server"}
+      ahead = ["mix precommit", "mix precommit"]
+
+      assert {{:remote, ^seat}, line} =
+               Gatehouse.HeavyRun.Route.decide("mix precommit", local, ahead, [
+                 {seat, {:ok, fresh}}
+               ])
+
+      assert line =~ "check 600 s", line
+    end
+  end
 end

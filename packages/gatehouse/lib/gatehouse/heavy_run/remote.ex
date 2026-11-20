@@ -2,7 +2,9 @@ defmodule Gatehouse.HeavyRun.Remote do
   @moduledoc """
   The other seats a repository names (`testing/FR-1347`, `testing/FR-1350`,
   design D4, D10): `heavy: [seats: [NAME: [host:, repo:, remote:]]]` in
-  `.gatehouse.exs`, else the `handback: [host:, repo:]` seat, none with
+  `.gatehouse.exs`, else the `handback: [host:, repo:]` seat, and the seats
+  the host file `GATEHOUSE_HEAVY_SEATS` (`/etc/lagrange/heavy-seats.exs`)
+  names for the main checkout's name (`testing/FR-1418`), none with
   `GATEHOUSE_LOCAL_ONLY=1`. Each is asked through `ssh HOST lagrange-lane-gate
   REPO heavy ...` (`deployment/FR-422`): its report, cached 30 s and given up
   after 20 s (`GATEHOUSE_SEAT_REPORT_MS`), a claim, renewal or settle of one
@@ -36,15 +38,48 @@ defmodule Gatehouse.HeavyRun.Remote do
     config = Gatehouse.Config.read(root)
     handback = Keyword.get(config, :handback, [])
 
-    case Keyword.get(Keyword.get(config, :heavy, []), :seats) do
-      seats when is_list(seats) ->
-        for {name, opts} <- seats, seat = seat(to_string(name), opts, handback), do: seat
+    own =
+      case Keyword.get(Keyword.get(config, :heavy, []), :seats) do
+        seats when is_list(seats) ->
+          for {name, opts} <- seats, seat = seat(to_string(name), opts, handback), do: seat
 
-      _ ->
-        List.wrap(seat(handback[:host], handback, handback))
+        _ ->
+          List.wrap(seat(handback[:host], handback, handback))
+      end
+
+    Enum.uniq_by(own ++ host_seats(root), & &1.name)
+  rescue
+    _ -> []
+  end
+
+  defp host_seats(root) do
+    file = Gatehouse.Config.env("GATEHOUSE_HEAVY_SEATS") || "/etc/lagrange/heavy-seats.exs"
+    repo = checkout(root)
+
+    with true <- File.regular?(file),
+         {rows, _} when is_list(rows) <- Code.eval_file(file),
+         seats when is_list(seats) <- rows[String.to_atom(repo)] do
+      for {name, opts} <- seats,
+          seat = seat(to_string(name), Keyword.put_new(opts, :repo, repo), []),
+          do: seat
+    else
+      _ -> []
     end
   rescue
     _ -> []
+  end
+
+  defp checkout(root) do
+    case File.read(Path.join(root, ".git")) do
+      {:ok, "gitdir: " <> gitdir} ->
+        case String.split(String.trim(gitdir), "/.git/worktrees/") do
+          [main, _] -> Path.basename(main)
+          _ -> Path.basename(root)
+        end
+
+      _ ->
+        Path.basename(root)
+    end
   end
 
   defp seat(name, opts, handback) when is_binary(name) and name != "" do
