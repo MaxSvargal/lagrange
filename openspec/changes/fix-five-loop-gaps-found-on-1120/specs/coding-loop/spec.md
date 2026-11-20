@@ -79,7 +79,75 @@ accounting.
 - **WHEN** the workspace's selector for `rehearse --stale` runs
 - **THEN** it selects that change
 
+### Requirement: `coding-loop/FR-609` - `resume --change` hands a failed or stalled change back to the watch
+
+`mix lagrange.loop resume --change NAME [--by orchestrator]` SHALL, besides
+lifting the hold of `coding-loop/FR-436`, hand NAME back to the watch when
+it has no live loop or plan run and its newest finished code loop ended
+`failed` or `stalled`: it SHALL record a `handed_back` event on that loop
+with the `--by`, and the watch SHALL then count that loop as stopped for
+`coding-loop/FR-015`, starting NAME again from that loop's branch within
+its usual limits, locks, holds and claims, in its own unit. The command
+SHALL print which loop it handed back, or that there was none and why
+(a live loop, a newest loop that ended otherwise, or no loop). A hand-back
+SHALL count for one start only: a loop that ends `failed` or `stalled`
+after it needs another `resume --change`.
+
+#### Scenario: a failed change starts again from its branch {#coding-loop/FR-609/S1}
+- **GIVEN** an approved change C whose only code loop ended `failed` with class `change` and whose branch holds a commit for task `1.1`
+- **WHEN** `mix lagrange.loop resume --change C --by orchestrator` runs and the watch ticks
+- **THEN** the command names the loop it handed back, a `handed_back` event records `by` `orchestrator`, and the watch starts a new loop of C from that branch in a unit
+
+#### Scenario: a stalled change behind earlier loops {#coding-loop/FR-609/S2}
+- **GIVEN** a change D with one converged loop and a newer loop that ended `stalled`, on a base that has not moved
+- **WHEN** `resume --change D` runs and the watch ticks twice
+- **THEN** the first tick starts D from the stalled loop's branch and the second starts nothing more for D
+
+#### Scenario: nothing to hand back {#coding-loop/FR-609/S3}
+- **GIVEN** a change E with a live loop, and a change F whose newest loop converged
+- **WHEN** `resume --change E` and `resume --change F` run
+- **THEN** each exits 0 saying why nothing was handed back, no `handed_back` event exists, and the watch starts neither
+
+#### Scenario: one hand-back, one start {#coding-loop/FR-609/S4}
+- **GIVEN** the change C of S1 after its new loop also ended `failed`
+- **WHEN** the watch ticks
+- **THEN** it does not start C, and its wait line names `resume --change C`
+
 ## MODIFIED Requirements
+
+### Requirement: `coding-loop/FR-324` - a crash has a class, platform or change
+
+`Watch.guarded/5` SHALL record, with the `crashed` event and on the loop,
+a `class`. The class SHALL be `platform` when the exception is an
+`UndefinedFunctionError`, a `FunctionClauseError`, a `KeyError` or a
+`:badfun` error whose first stacktrace frame is a module of the Lagrange packages, when the run's
+process ended with reason `:killed`, when the loop's unit ended with
+result `oom-kill` or `signal` (`coding-loop/FR-273`), or when the
+exception or exit reason is `:enospc` or its message holds `no space
+left on device` in any case. Every other exception SHALL be class
+`change`. A crash of class `change` SHALL end the loop `failed` and the
+change SHALL stay finished for the watch until `resume --change` hands
+it back (`coding-loop/FR-609`).
+
+#### Scenario: an undefined loop function is a platform crash {#coding-loop/FR-324/S1}
+- **GIVEN** a run that raises `UndefinedFunctionError` for `Lagrange.Loop.Git.start_point/3`
+- **WHEN** `Watch.guarded/5` rescues it
+- **THEN** the `crashed` event and the loop carry class `platform`
+
+#### Scenario: any other exception is a crash on merits {#coding-loop/FR-324/S2}
+- **GIVEN** a run that raises `RuntimeError` "boom"
+- **WHEN** `Watch.guarded/5` rescues it
+- **THEN** the class is `change`, the loop is `failed`, and the next tick says the watch does not start the change again
+
+#### Scenario: a missing key in a loop module is a platform crash {#coding-loop/FR-324/S3}
+- **GIVEN** a run that raises `KeyError` for key `:proofs` with first frame `Lagrange.Loop.Preflight.shared/2`
+- **WHEN** `Watch.guarded/5` rescues it
+- **THEN** the `crashed` event and the loop carry class `platform`
+
+#### Scenario: a full disk is a platform crash {#coding-loop/FR-324/S4}
+- **GIVEN** one run that raises `File.Error` with reason `:enospc`, and another that raises a `RuntimeError` whose message holds `fatal: write error: No space left on device`
+- **WHEN** `Watch.guarded/5` rescues each
+- **THEN** both `crashed` events and both loops carry class `platform`
 
 ### Requirement: `coding-loop/FR-241` - several orchestrators drive one product loop and dispatch nothing twice
 

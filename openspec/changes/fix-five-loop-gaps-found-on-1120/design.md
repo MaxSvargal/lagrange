@@ -34,14 +34,23 @@ See proposal.md, Why. The code as of `origin/main` at `8369bcc8e`:
   result) and fails the loop; `Reap.reap/1` then fails a running run with
   no ask. `Watch.ran/3` restarts a change from its branch only while every
   finished code loop of it was orphaned, stopped, slot-timed-out or a
-  platform crash (`coding-loop/FR-015`).
+  platform crash (`coding-loop/FR-015`). A loop that ended `failed` (a
+  crash of class `change`, or a failed run) or `stalled` keeps its change
+  in `ran`; only `coding-loop/FR-476` frees a stalled one, after the base
+  moves. `mix lagrange.loop resume --change NAME` (`coding-loop/FR-436`)
+  lifts a change hold and nothing else.
+- `Lagrange.Loop.Crashes.class/3` gives `platform` only to the four
+  exception types from a Lagrange module and to `:killed`; `unit_class/1`
+  to `oom-kill` and `signal`. A `File.Error` with `:enospc`, or a git
+  step's "No space left on device", is class `change`.
 
 ## Goals / Non-Goals
 
 **Goals:** no run is lost to a refused commit or to its owner's death
 while its worktree exists; `rehearse --stale` leaves nothing for the
-`loop.rehearsal` step to reject as missing; the claim requirement says
-what the code does.
+`loop.rehearsal` step to reject as missing; a failed or stalled change
+goes back to the watch on one command; a full disk does not finish a
+change; the claim requirement says what the code does.
 
 **Non-Goals:** a new run state or event kind; a different subject rule
 than ASCII per product; the product pin (proposal.md, Non-Goals).
@@ -143,6 +152,38 @@ even after an earlier finished loop (restarts from the branch, so the
 checked, uncommitted tree is lost, and it changes FR-015 for every
 orphan); answer inline in the tick (blocks the tick for a coder turn).
 
+### D6. `resume --change` hands back the newest failed or stalled loop (FR-609)
+
+`resume_change/1` keeps lifting the hold, then calls a new
+`Lagrange.Loop.Handback.hand_back(root, change, by)`. It reads the
+change's code loops; when none is live (no outcome, or a live owner by
+`Reap`'s test) and the newest ended `:failed` or `:stalled`, it records a
+`handed_back` event on that loop with `by`. `Watch.ran/3` adds the loops
+with a `handed_back` event to `resumable`, beside `stopped`, so the change
+leaves `ran` and `resume_from/4` starts it from that loop's branch in the
+watch's own unit (`Watch.unit/4`), with claims, holds and limits as for
+any start. The newest loop decides: once a new loop of the change ends
+`failed` or `stalled`, that loop has no `handed_back` event, so the
+change is back in `ran` and its wait line names `resume --change`. A
+handed-back loop does not count towards `@orphan_limit`.
+
+Alternatives: `decide` on an inbox item per failed change (adds an item
+kind and an item per failure, where the person already reaches for
+`resume --change`); a new `requeue CHANGE` subcommand (a second verb for
+"let the watch run it", next to the one `pause --change` already pairs
+with); `run CHANGE --from LOOP` (the existing hand path; it runs in the
+caller's session and was orphaned with it).
+
+### D7. A full disk is a platform crash (FR-324)
+
+`Crashes.class/3` gets a clause before the default: `:enospc` as the
+reason, a struct with `reason: :enospc` (`File.Error`), or an
+`Exception.message/1` or exit reason that matches
+`~r/no space left on device/i`, is `platform`. `coding-loop/FR-325` then
+restarts it after its backoff, at most three times, and
+`coding-loop/FR-326` asks a person past that; a disk that stays full ends
+in that one ask, not in a change no loop runs again.
+
 ## Reuse record
 
 | Candidate | What it does | Adopted |
@@ -155,6 +196,10 @@ orphan); answer inline in the tick (blocks the tick for a coder turn).
 | `Ops.LoopRehearsal.stale/1`, `open/1`, `draft?/2` | lists open changes and drafts | yes, D4 |
 | `Lagrange.Loop.Rehearsal.stale/1` (package default) | the product hosts' selector | no: products' change dirs must not get records |
 | `Watch.ran/3` orphan restart (`coding-loop/FR-015`) | restarts a change from its branch | no: loses the uncommitted checked tree (D5) |
+| `stopped` in `Watch.ran/3`'s `resumable` (`coding-loop/FR-397`) | starts a stopped change again from its branch | yes, D6 adds handed-back loops beside it |
+| `resume --change` and `Lagrange.Loop.Spend.resume/3` (`coding-loop/FR-436`) | the person's "let it run" act and its `--by` | yes, D6 extends it |
+| `Crashes.class/3`, `Crashes.decide/4` (`coding-loop/FR-324`, `FR-325`) | classes a crash and backs off a platform one | yes, D7 adds a clause |
+| `mix lagrange.loop run CHANGE --from LOOP` | starts a loop by hand from a branch | no: it lives in the caller's session (D6) |
 | `coding-loop/FR-526` gate-run reuse | reuses a recorded red check | no: red only; see Open questions |
 
 ## Risks / Trade-offs
@@ -198,6 +243,10 @@ revert; runs parked by D1 or D5 stay answerable by hand.
   another kind; D1 parks on it as on any refusal.
 - `free-the-slots-parked-loops-hold` (approved): what a waiting run
   holds; D1 and D5 park through the same path, so its rules apply.
+- `restart-a-loop-that-crashed-on-the-platform` (approved, one open
+  task): holds `coding-loop/FR-324`, modified here for D7; a dependency.
+- `stop-one-loop-and-hand-its-change-back` (archived): `stop` and the
+  `stopped` outcome D6 reuses.
 
 ### Options
 
@@ -226,7 +275,9 @@ already takes.
 ### Recursion and re-entry
 
 An answer's own refused commit parks again (D1), and an answer unit's own
-orphan waits for a person (D5); neither re-enters on its own.
+orphan waits for a person (D5); neither re-enters on its own. A
+handed-back change that fails again needs another `resume --change` (D6);
+a disk that stays full stops at `coding-loop/FR-326`'s one ask (D7).
 
 ### Failure and degraded mode
 
@@ -242,7 +293,8 @@ secret, tenant or trust boundary moves.
 
 ### Public interface
 
-`mix lagrange.loop answer` accepts `--by rule:NAME`; the answer
+`mix lagrange.loop answer` accepts `--by rule:NAME`; `resume --change`
+also hands back a failed or stalled change and says which loop; the answer
 `subject: TEXT` on a refused-commit park; `TaskCommit.message/3`'s
 `ascii:` option. Existing calls behave as before.
 
@@ -273,11 +325,15 @@ holds Cyrillic on line 1"; its unit exited 1 and the watch reaped it
 `failed` with "no answer resumed it", after about 9 h of CPU. Run
 `237ff35e` logged a green check, then `orphaned owner=PID` and `reaped
 ... to=failed`. `mix lagrange.loop release --force` refused in the
-detached `~/loops/resher`.
+detached `~/loops/resher`. RESHER changes 12, 15, 194 and 195 sit in
+`ran` after a loop that ended `failed` or `stalled`; hand-started `run
+CHANGE --from LOOP` loops were orphaned; loop `dfd12a73` of 194 crashed on
+"no space left on device" and was classed `change`.
 
 MEASURED 2026-11-20 in this repository at `origin/main` `8369bcc8e`, by
 reading `runner.ex` (`close/6` and the stable-part and revert commits),
-`reap.ex`, `watch.ex` (`orphans/3`, `ran/3`), `ops/lib/loop_rehearsal.ex`
+`reap.ex`, `watch.ex` (`orphans/3`, `ran/3`, `stalled/3`), `crashes.ex`
+(`class/3`), `resume_change/1` in `mix lagrange.loop`, `ops/lib/loop_rehearsal.ex`
 and the commits `2293a06c9` (forced release from a detached `HEAD`) and,
 on `lane/train-1120`, `e8dd12dc1` (seven changes rehearsed by hand after
 `rehearse --stale` skipped them). RESHER's `mix.lock` pins `lagrange` at
