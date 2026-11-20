@@ -1,0 +1,139 @@
+# protects: deployment/FR-457/S1 and S2, the converge leaves the first lane-gate clone checked out with its
+# dependencies fetched and compiled, once per lock file, so `lagrange-lane-gate REPO heavy seat` answers on a host
+# that has run no gate, and after a run that moved the lock
+defmodule LagrangeHost.LoopHostLaneGateWarmTest do
+  use ExUnit.Case, async: true
+
+  @moduletag :local_play
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  @moduletag timeout: 300_000
+
+  import LagrangeHost.LoopHostCase
+
+  @bins %{
+    "getent" => ~S|#!/bin/sh
+echo "$2:x:$(id -u):$(id -g):$2:$STUB_HOMES/$2:/bin/sh"
+|,
+    "lagrange-as" => ~S|#!/bin/sh
+while [ "${1#-}" != "$1" ]; do f=$1; shift; [ "$f" = -s ] && exec "$@"; done
+shift
+exec "$@"
+|,
+    "mix" => ~S"""
+    #!/bin/sh
+    echo "mix $* in $(pwd)" >> "$STUB_LOG"
+    case "$1" in
+      deps.get) mkdir -p deps ;;
+      compile) [ -d deps ] && mkdir -p _build ;;
+      gatehouse.heavy | do)
+        [ -e mix.exs ] || { echo "** (Mix) Could not find a Mix.Project" >&2; exit 1; }
+        [ -d _build ] || { echo "** (Mix) the dependencies are not compiled" >&2; exit 1; }
+        if [ "$1" = gatehouse.heavy ] && [ -e "$STUB_LOCK_MOVED" ]; then
+          echo "Unchecked dependencies for environment dev:" >&2
+          echo "** (Mix) Can't continue due to errors on dependencies" >&2
+          exit 1
+        fi
+        echo '{"seat":"local","heavy_seats":1}' ;;
+    esac
+    exit 0
+    """,
+    "systemctl" => ~S|#!/bin/sh
+exit 0
+|
+  }
+
+  defp converge(dir) do
+    bin = write_bins(dir, @bins)
+
+    play(
+      dir,
+      %{
+        "lagrange_loop_group" => group(),
+        "lagrange_loop_mirror_root" => Path.join(dir, "srv/git"),
+        "lagrange_loop_mirror_owner" => user(),
+        "lagrange_loop_mirror_root_group" => group(),
+        "lagrange_loop_as" => Path.join(bin, "lagrange-as"),
+        "lagrange_loop_pool_sudoers" => Path.join(dir, "sudoers.d/lagrange-loop-pool"),
+        "lagrange_loop_prepush" => Path.join(bin, "lagrange-prepush"),
+        "lagrange_loop_lane_gate" => Path.join(bin, "lagrange-lane-gate"),
+        "lagrange_loop_rehearse" => Path.join(bin, "lagrange-rehearse"),
+        "lagrange_loop_browser" => Path.join(bin, "lagrange-browser"),
+        "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
+        "lagrange_loop_prepush_owner" => user(),
+        "lagrange_loop_repos" => [%{"name" => "demo", "branch" => "develop", "prepush" => true}],
+        "lagrange_loop_owner" => %{"name" => "dev1"}
+      },
+      ~w(accounts_exist.yml mirrors.yml checkouts.yml),
+      [{"STUB_HOMES", Path.join(dir, "homes")}, {"STUB_LOG", Path.join(dir, "log")}]
+    )
+  end
+
+  defp seat(dir, args) do
+    home = Path.join([dir, "homes", "dev1"])
+
+    System.cmd(Path.join(dir, "bin/lagrange-lane-gate"), ["demo", "heavy" | args],
+      stderr_to_stdout: true,
+      env: [
+        {"HOME", home},
+        {"GIT_CONFIG_GLOBAL", "/dev/null"},
+        {"GIT_CONFIG_SYSTEM", "/dev/null"},
+        {"STUB_LOG", Path.join(dir, "log")},
+        {"STUB_LOCK_MOVED", Path.join(dir, "lock_moved")},
+        {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")}
+      ]
+    )
+  end
+
+  defp setups(dir) do
+    dir
+    |> Path.join("log")
+    |> File.read!()
+    |> String.split("\n")
+    |> Enum.count(&(&1 =~ ~r|^mix deps.get in .*/lane-gate/demo$|))
+  end
+
+  setup_all do
+    once(__MODULE__, fn dir ->
+      seed_mirror(dir)
+      work = Path.join(dir, "work")
+      File.write!(Path.join(work, "mix.exs"), "defmodule Demo.MixProject do\nend\n")
+      git(~w(add mix.exs), cd: work)
+      git(~w(commit -q -m mix), cd: work)
+      git(~w(push -q #{Path.join(dir, "srv/git/demo.git")} develop), cd: work)
+      {out, 0} = converge(dir)
+      %{first_converge: out}
+    end)
+  end
+
+  setup context, do: copy(context)
+
+  @tag scenario: "deployment/FR-457/S1"
+  test "a fresh check host reports its seat, and only the first clone is checked out", %{
+    tmp_dir: dir,
+    first_converge: out
+  } do
+    first = Path.join(dir, "homes/dev1/lane-gate/demo")
+    assert File.exists?(Path.join(first, "mix.exs")), out
+    assert File.dir?(Path.join(first, "_build")), out
+    refute File.exists?(Path.join(dir, "homes/dev1/lane-gate/demo-2/mix.exs")), out
+
+    assert {report, 0} = seat(dir, ~w(seat --json))
+    assert report =~ ~s("seat":"local"), report
+    assert setups(dir) == 1
+
+    assert {out, 0} = converge(dir)
+    assert out =~ ~r/changed=0/, out
+    assert setups(dir) == 1
+  end
+
+  @tag scenario: "deployment/FR-457/S2"
+  test "a seat answers after a run that moved the lock", %{tmp_dir: dir} do
+    File.touch!(Path.join(dir, "lock_moved"))
+
+    assert {report, 0} = seat(dir, ~w(seat --json))
+    assert report =~ ~s("seat":"local"), report
+
+    assert File.read!(Path.join(dir, "log")) =~
+             "mix do deps.loadpaths --no-deps-check + gatehouse.heavy seat"
+  end
+end
