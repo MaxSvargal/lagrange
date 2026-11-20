@@ -1,0 +1,161 @@
+# contract.yaml - the machine-checkable resource delta for this change.
+# Read-only to the implementing agent; a change goes through an SCR.
+
+version: 1
+
+requires: []
+
+resources:
+  - module: Lagrange.Observability.Issue
+    domain: Lagrange.Observability
+    operation: added
+    multitenancy:
+      strategy: none
+      reason: >
+        A product's error group, written by the ingest under a source's
+        token and read by operators only, like Lagrange.Observability.Batch.
+    attributes:
+      - name: service
+        operation: added
+        type: :string
+        allow_nil?: false
+      - name: fingerprint
+        operation: added
+        type: :string
+        allow_nil?: false
+      - name: first_seen
+        operation: added
+        type: :utc_datetime_usec
+        allow_nil?: false
+      - name: last_seen
+        operation: added
+        type: :utc_datetime_usec
+        allow_nil?: false
+      - name: count
+        operation: added
+        type: :integer
+        allow_nil?: false
+      - name: hourly
+        operation: added
+        type: :map
+        allow_nil?: false
+      - name: nodes
+        operation: added
+        type: {:array, :string}
+        allow_nil?: false
+      - name: releases
+        operation: added
+        type: {:array, :string}
+        allow_nil?: false
+      - name: first_release
+        operation: added
+        type: :string
+        allow_nil?: true
+      - name: latest
+        operation: added
+        type: :map
+        allow_nil?: false
+    identities:
+      - name: once_per_fingerprint
+        keys: [service, fingerprint]
+    actions:
+      - name: fold
+        operation: added
+        type: create
+      - name: prune
+        operation: added
+        type: destroy
+    policies:
+      minimum: 1
+
+scenarios:
+  - id: observability/FR-033/S1
+    test: test/lagrange/observability/node_reporter_test.exs
+    app: lagrange_observability
+  - id: observability/FR-033/S2
+    test: test/lagrange/observability/node_reporter_test.exs
+    app: lagrange_observability
+  - id: observability/FR-033/S3
+    test: test/lagrange/observability/node_reporter_test.exs
+    app: lagrange_observability
+  - id: observability/FR-034/S1
+    test: test/lagrange/observability/node_reporter/processes_test.exs
+    app: lagrange_observability
+  - id: observability/FR-034/S2
+    test: test/lagrange/observability/node_reporter/processes_test.exs
+    app: lagrange_observability
+  - id: observability/FR-034/S3
+    test: test/lagrange/observability/node_reporter/processes_test.exs
+    app: lagrange_observability
+  - id: observability/FR-035/S1
+    test: test/lagrange/observability/log_handler_test.exs
+    app: lagrange_observability
+  - id: observability/FR-035/S2
+    test: test/lagrange/observability/log_handler_test.exs
+    app: lagrange_observability
+  - id: observability/FR-035/S3
+    test: test/lagrange/observability/log_handler_test.exs
+    app: lagrange_observability
+  - id: observability/FR-035/S4
+    test: test/lagrange/observability/log_handler_test.exs
+    app: lagrange_observability
+  - id: observability/FR-036/S1
+    test: test/lagrange/observability/span_aggregator_test.exs
+    app: lagrange_engine
+  - id: observability/FR-036/S2
+    test: test/lagrange/observability/span_aggregator_test.exs
+    app: lagrange_engine
+  - id: observability/FR-037/S1
+    test: test/lagrange/observability/db_sampler_test.exs
+    app: lagrange_observability
+  - id: observability/FR-037/S2
+    test: test/lagrange/observability/db_sampler_test.exs
+    app: lagrange_observability
+  - id: observability/FR-038/S1
+    test: test/lagrange/observability/issue_test.exs
+    app: lagrange_observability
+  - id: observability/FR-038/S2
+    test: test/lagrange/observability/issue_test.exs
+    app: lagrange_observability
+  - id: monitoring-console/FR-014/S1
+    test: test/lagrange_console_web/apps_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-014/S2
+    test: test/lagrange_console_web/apps_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-015/S1
+    test: test/lagrange_console_web/node_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-015/S2
+    test: test/lagrange_console_web/node_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-016/S1
+    test: test/lagrange_console_web/hot_paths_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-016/S2
+    test: test/lagrange_console_web/hot_paths_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-017/S1
+    test: test/lagrange_console_web/database_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-017/S2
+    test: test/lagrange_console_web/database_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-018/S1
+    test: test/lagrange_console_web/errors_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-018/S2
+    test: test/lagrange_console_web/logs_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-019/S1
+    test: test/lagrange_console_web/log_volume_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-020/S1
+    test: test/lagrange_console/problems_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-020/S2
+    test: test/lagrange_console/problems_test.exs
+    app: lagrange_console
+  - id: monitoring-console/FR-020/S3
+    test: test/lagrange_console/problems_test.exs
+    app: lagrange_console
