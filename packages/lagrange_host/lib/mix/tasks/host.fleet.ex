@@ -133,7 +133,7 @@ defmodule Mix.Tasks.Host.Fleet do
   end
 
   defp name_fleet(host_exs, fleet) do
-    {config, _} = Code.eval_file(host_exs)
+    config = LagrangeHost.data!(host_exs)
 
     unless Map.has_key?(config, :fleet) do
       text =

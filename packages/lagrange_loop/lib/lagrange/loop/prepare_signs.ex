@@ -44,13 +44,20 @@ defmodule Lagrange.Loop.PrepareSigns do
   defp alias_key(node, found), do: {node, found}
 
   defp written?(root) do
-    file = Gatehouse.Config.path(root)
+    with {:ok, text} <- File.read(Gatehouse.Config.path(root)),
+         {:ok, quoted} <- Code.string_to_quoted(text) do
+      {_, written} =
+        Macro.prewalk(quoted, false, fn
+          {:loop, section} = node, acc when is_list(section) ->
+            {node, acc or Keyword.has_key?(section, :prepare)}
 
-    if File.regular?(file) do
-      {config, _} = Code.eval_file(file)
-      Keyword.has_key?(Keyword.get(config, :loop, []), :prepare)
+          node, acc ->
+            {node, acc}
+        end)
+
+      written
     else
-      false
+      _ -> false
     end
   end
 end

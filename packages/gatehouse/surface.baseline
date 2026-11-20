@@ -11,7 +11,6 @@ data lib/gatehouse/source_rules.ex Code.eval_file
 data lib/gatehouse/tests/closure.ex Code.eval_file
 data lib/gatehouse/tests/suite_checks.ex Code.eval_file
 data lib/mix/tasks/gatehouse.install.ex Code.eval_string
-dead Gatehouse.Capped.Heaps.floor_bytes/0
 dead Gatehouse.Disk.free/1
 dead Gatehouse.RawFile.Dotted.list_dir/1
 dead Gatehouse.RawFile.Dotted.read_file_info/1

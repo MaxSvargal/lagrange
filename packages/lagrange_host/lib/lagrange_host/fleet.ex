@@ -78,8 +78,8 @@ defmodule LagrangeHost.Fleet do
 
   defp eval(path) do
     if File.regular?(path) do
-      case Code.eval_file(path) do
-        {%{} = data, _} -> {:ok, data}
+      case LagrangeHost.data!(path) do
+        %{} = data -> {:ok, data}
         _ -> {:error, "#{path}: a fleet file is a map with `hosts:`"}
       end
     else

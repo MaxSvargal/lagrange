@@ -122,13 +122,7 @@ defmodule LagrangeHost.Source do
   end
 
   defp pin(root) do
-    path = Path.join(root, "mix.lock")
-    opts = [file: path, emit_warnings: false]
-
-    with {:ok, text} <- File.read(path),
-         {:ok, quoted} <- Code.string_to_quoted(text, opts),
-         {%{} = lock, _binding} <- Code.eval_quoted(quoted, [], opts),
-         {:git, _url, commit, _opts} <- lock[:lagrange] || lock["lagrange"] do
+    with {:git, _url, commit, _opts} <- Mix.Dep.Lock.read(Path.join(root, "mix.lock"))[:lagrange] do
       commit
     else
       _ -> nil

@@ -40,6 +40,13 @@ defmodule LagrangeHost do
           fleet: Path.t() | nil
         }
 
+  @doc "The term the Elixir data file at `path` evaluates to: a host file or a fleet file."
+  @spec data!(Path.t()) :: term()
+  def data!(path) do
+    {data, _binding} = Code.eval_file(path)
+    data
+  end
+
   @doc """
   The product's or the host repo's `ops/host.exs` under `root`, with the defaults filled in.
 
@@ -73,8 +80,7 @@ defmodule LagrangeHost do
     File.regular?(path) ||
       raise ArgumentError, "#{path} is missing; a product keeps its host data in #{@config_file}"
 
-    {data, _binding} = Code.eval_file(path)
-    config = Map.merge(@defaults, Map.new(data))
+    config = Map.merge(@defaults, Map.new(data!(path)))
     declared!(config, path, LagrangeHost.Inventory.plays(config, root))
 
     with %{published_sample: sample}

@@ -69,7 +69,7 @@ defmodule LagrangeHost.LoopProbe do
     port = Inventory.loop_var(config, root, "lagrange_loop_db_port") || 5432
     mirrors = Inventory.loop_var(config, root, "lagrange_loop_mirror_root") || "/srv/git"
     record = Inventory.loop_var(config, root, "lagrange_loop_source_file") || @source_file
-    source = LagrangeHost.Source.read(root, LagrangeHost.Source.checkout(), System.get_env())
+    source = LagrangeHost.Source.read(root, LagrangeHost.Source.checkout(), %{})
 
     %{
       floor: to_string(floor),

@@ -53,10 +53,12 @@ defmodule LagrangeHost.HostFleetConvergeTest do
 
     runner = fn _exe, args, _opts ->
       vars =
-        case Enum.drop_while(args, &(&1 != "-e")) do
-          ["-e", "@" <> file | _] -> file |> File.read!() |> JSON.decode!()
+        args
+        |> Enum.chunk_every(2, 1, :discard)
+        |> Enum.find_value(fn
+          ["-e", "@" <> file] -> file |> File.read!() |> JSON.decode!()
           _ -> nil
-        end
+        end)
 
       send(test, {:vars, vars})
       {"", 0}
