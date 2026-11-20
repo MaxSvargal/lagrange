@@ -8,7 +8,9 @@ defmodule Lagrange.Loop.Runner do
   a park (`coding-loop/FR-004`), change requests (`coding-loop/FR-005`),
   overflows (`coding-loop/FR-053`), a named outcome
   (`coding-loop/FR-006`) and the archive of a change that arrives finished
-  (`coding-loop/FR-269`).
+  (`coding-loop/FR-269`). A commit the repository's hook refuses parks the
+  run with the hook's reason and the checked tree kept, which an answer
+  `subject: TEXT` commits (`coding-loop/FR-606`, `answer/4`).
 
   Options: `:base`, `:from` (a loop id or its prefix, or the branch to resume
   by change), `:model`, `:agent`

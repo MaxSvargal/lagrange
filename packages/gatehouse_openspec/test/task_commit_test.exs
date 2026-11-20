@@ -129,6 +129,24 @@ defmodule Gatehouse.OpenSpec.TaskCommitTest do
     assert {:error, "nothing is staged" <> _} = TaskCommit.commit(root, @change, "2.1", [])
   end
 
+  @tag scenario: "coding-loop/FR-607/S3"
+  test "a lane's --subject is used as given, outside ASCII too", %{tmp_dir: root} do
+    fixture(root, "x")
+
+    assert {_, 0} = task_commit(root, [@change, "2.1", "--subject", "Caf\u00e9 menu"])
+    assert root |> body() |> String.split("\n") |> hd() == "Caf\u00e9 menu"
+  end
+
+  test "ascii: skips a marker or note subject outside ASCII, never a given subject" do
+    task = %{id: "2.1", text: "Check {subject: V\u00e9rifier}"}
+    ascii = &TaskCommit.message("c", task, [], [{:ascii, true} | &1])
+
+    assert "Check the stock\n" <> _ = ascii.(note: "Check the stock")
+    assert "C 2.1\n" <> _ = ascii.(note: "Le caf\u00e9")
+    assert "Caf\u00e9\n" <> _ = ascii.(subject: "Caf\u00e9")
+    assert "V\u00e9rifier\n" <> _ = TaskCommit.message("c", task, [], note: "Check the stock")
+  end
+
   defp given(subject, id \\ "1.1"),
     do: TaskCommit.message("c", %{id: id, text: "x"}, [], subject: subject)
 
