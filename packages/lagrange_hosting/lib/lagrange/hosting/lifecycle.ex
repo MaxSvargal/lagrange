@@ -303,6 +303,7 @@ defmodule Lagrange.Hosting.Lifecycle do
            |> Lagrange.Hosting.Slots.sandbox()
            |> memory_floor(record)
            |> memory_high(record)
+           |> egress(record)
          ) do
       {:ok, sandbox} ->
         with {:error, _reason} = error <- launch(mechanism, sandbox) do
@@ -328,6 +329,21 @@ defmodule Lagrange.Hosting.Lifecycle do
       %{sandbox | context: put_context(sandbox.context, :memory_low_mb, mb)}
     else
       _ -> sandbox
+    end
+  end
+
+  # A stopped sandbox relaunches from what it is handed, so the allowlist a
+  # provision composes is composed again here.
+  defp egress(sandbox, record) do
+    with {:ok, environment} <-
+           Ash.get(Lagrange.Hosting.Environment, record.environment_ref, authorize?: false),
+         {:ok, allowed} <-
+           Lagrange.Hosting.Egress.parse(Lagrange.Hosting.Egress.allowed_for(environment)) do
+      %{sandbox | context: put_context(sandbox.context, :network_allowlist, allowed)}
+    else
+      error ->
+        Logger.warning("sandbox #{record.id}: starts without its allowlist: #{inspect(error)}")
+        sandbox
     end
   end
 

@@ -17,6 +17,25 @@ The loop keeps its runs, task runs and events in its own Postgres
 database, `LAGRANGE_LOOP_DATABASE_URL`, default
 `ecto://localhost/lagrange_loop`.
 
+## Answering a parked run
+
+`mix lagrange.loop answer RUN TEXT` puts the run's kept diff back and
+resumes its coder with TEXT; the check and the commit follow as for any
+turn. Two asks take a special answer:
+
+- An overflow takes `rewrite: REASON`: the task's stable parts are
+  reverted and it starts again in a new session from its partial notes.
+- A commit the repository's hook refused (a task, plan, repair,
+  stable-part or revert commit) parks the run with the hook's first
+  lines and the checked tree kept under the run's ref. `subject: TEXT`
+  commits that tree with TEXT as its subject, with no turn and no check,
+  when the answer brought no base commit in; any other answer, or a base
+  that moved, resumes the coder with the answer and the hook's reason.
+
+The loop never uses a marker or note subject outside printable ASCII:
+it takes the next one, else the change's title and the task id, and the
+task's `closed` event names each subject it dropped.
+
 ## Settings
 
 The loop reads its settings from `loop: [...]` in `.gatehouse.exs`

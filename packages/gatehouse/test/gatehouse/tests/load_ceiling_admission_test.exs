@@ -1,0 +1,126 @@
+defmodule Gatehouse.Tests.LoadCeilingAdmissionTest do
+  @moduledoc """
+  The lane pool holds a further lane while the seat's five-minute load is
+  at or above its ceiling, whatever its idle cores, memory or pinned lanes
+  at once say, and always starts one lane when none runs. It only reads the
+  ceiling (`testing/FR-1420`, design D3). The load comes from a file the
+  `:loadavg` override names, lent to the pool, so no reading of this
+  machine paces it.
+  """
+  use ExUnit.Case, async: true
+  # protects: testing/FR-1420 - a full run's partitions never push the seat over its load ceiling
+
+  alias Gatehouse.Config
+  alias Gatehouse.HeavyRun.Seat
+  alias Gatehouse.Tests.Lanes
+
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
+
+  # A seat of 16 CPUs at 1.5 load per CPU: a ceiling of 24.
+  setup %{tmp_dir: tmp} do
+    loadavg = Path.join(tmp, "loadavg")
+    Config.put_scoped(:root, tmp)
+    Config.put_scoped(:loadavg, loadavg)
+
+    Config.put_scoped(:env, %{
+      "GATEHOUSE_SEAT_CPUS" => "16",
+      "GATEHOUSE_LOAD_PER_CPU" => "1.5"
+    })
+
+    %{root: tmp, loadavg: loadavg}
+  end
+
+  defp pool(root, opts) do
+    pid =
+      Lanes.slot_pool(
+        Keyword.merge(
+          [
+            free: fn -> nil end,
+            reserve: 0,
+            settle: 0,
+            recheck: 20,
+            clock: fn -> 0 end,
+            load: Lanes.load_reader(root)
+          ],
+          opts
+        )
+      )
+
+    Config.lend(pid)
+    on_exit(fn -> Process.exit(pid, :kill) end)
+    pid
+  end
+
+  defp lane(pool) do
+    me = self()
+
+    spawn_link(fn ->
+      send(pool, {:take, self(), 1, :sized})
+      receive do: ({:slot, _cases} -> send(me, {:admitted, self()}))
+      receive do: (:never -> :ok)
+    end)
+  end
+
+  defp pools do
+    [
+      pinned: [units: 4],
+      live: [cap: 4, idle: fn -> 32 end, headroom: 2]
+    ]
+  end
+
+  @tag scenario: "testing/FR-1420/S1"
+  test "a second lane waits for the load to fall", %{root: root, loadavg: loadavg} do
+    for {kind, opts} <- pools() do
+      # The one-minute figure is under the ceiling; the five-minute one is over it.
+      File.write!(loadavg, "20.0 25.0 22.0\n")
+      pool = pool(root, opts)
+
+      first = lane(pool)
+      assert_receive {:admitted, ^first}, 5_000
+
+      second = lane(pool)
+      refute_receive {:admitted, ^second}, 300, "#{kind}: admitted over the ceiling"
+
+      line = Lanes.progress_line(pool, [{"first", first}, {"second", second}], 5)
+      assert line =~ "waiting: second"
+      assert line =~ "load 25 over ceiling 24", "#{kind}: #{line}"
+
+      File.write!(loadavg, "10.0 10.0 10.0\n")
+      assert_receive {:admitted, ^second}, 5_000
+      assert Seat.ceiling(root) == 24.0
+
+      Process.unlink(first)
+      Process.unlink(second)
+      Process.exit(first, :kill)
+      Process.exit(second, :kill)
+    end
+  end
+
+  @tag scenario: "testing/FR-1420/S2"
+  test "the first lane starts over the ceiling", %{root: root, loadavg: loadavg} do
+    File.write!(loadavg, "40.0 40.0 40.0\n")
+
+    for {kind, opts} <- pools() do
+      pool = pool(root, opts)
+      first = lane(pool)
+      assert_receive {:admitted, ^first}, 5_000, "#{kind}: the first lane waited"
+    end
+  end
+
+  test "an unreadable load holds nothing", %{root: root, loadavg: loadavg} do
+    File.write!(loadavg, "")
+    pool = pool(root, units: 4)
+    lanes = for _ <- 1..3, do: lane(pool)
+    for lane <- lanes, do: assert_receive({:admitted, ^lane}, 5_000)
+  end
+
+  test "the pool sets no ceiling, load per CPU or seat count" do
+    source = File.read!("lib/gatehouse/tests/lanes.ex")
+    [_, pool] = String.split(source, "def slot_pool(opts) do", parts: 2)
+    [pool | _] = String.split(pool, "  @doc false\n  def budget(table)", parts: 2)
+
+    refute pool =~ "put_env"
+    refute pool =~ "Config.put"
+    refute pool =~ "put_override"
+  end
+end

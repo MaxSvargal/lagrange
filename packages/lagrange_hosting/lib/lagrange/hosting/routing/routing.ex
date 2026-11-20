@@ -64,6 +64,16 @@ defmodule Lagrange.Hosting.Routing do
       define(:clear_crawler_file, action: :clear)
     end
 
+    resource Lagrange.Hosting.Routing.PageSnapshot do
+      define(:page_snapshot,
+        action: :page,
+        args: [:environment_id, :path],
+        not_found_error?: false
+      )
+
+      define(:page_snapshots, action: :for_environment, args: [:environment_id])
+    end
+
     resource Lagrange.Hosting.Routing.AuthorizationRecord do
       define(:list_authorization_records, action: :read)
       define(:record_authorization, action: :record)

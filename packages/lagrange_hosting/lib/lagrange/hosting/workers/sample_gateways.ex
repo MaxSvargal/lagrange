@@ -2,8 +2,9 @@ defmodule Lagrange.Hosting.Workers.SampleGateways do
   @moduledoc """
   Every five minutes, records each reachable gateway's sandbox-slice memory
   and each running sandbox's peak, and prunes readings older than 15 days
-  (`deployment/FR-035`, `sandbox/FR-287`). A gateway or sandbox that cannot be
-  read this round is skipped and logged.
+  (`deployment/FR-035`, `sandbox/FR-287`), then starts again the evicted
+  production sandboxes that fit (`sandbox/FR-336`). A gateway or sandbox that
+  cannot be read this round is skipped and logged.
   """
   @moduledoc tier: :public
   use Oban.Worker, queue: :hosting_reconcile, max_attempts: 1, unique: [period: 120]
@@ -11,6 +12,7 @@ defmodule Lagrange.Hosting.Workers.SampleGateways do
   require Ash.Query
   require Logger
 
+  alias Lagrange.Hosting.Beam.Eviction
   alias Lagrange.Hosting.Beam.Gateway
   alias Lagrange.Hosting.Beam.GatewaySample
   alias Lagrange.Hosting.Beam.Placement
@@ -28,6 +30,7 @@ defmodule Lagrange.Hosting.Workers.SampleGateways do
     |> Ash.read!(authorize?: false)
     |> Enum.each(&sample/1)
 
+    _queued = Eviction.rewarm()
     :ok
   end
 

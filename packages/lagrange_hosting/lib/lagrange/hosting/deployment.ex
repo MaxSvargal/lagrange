@@ -308,6 +308,8 @@ defmodule Lagrange.Hosting.Deployment do
           |> stamp_phase(target)
         end)
       end)
+
+      change(Lagrange.Hosting.Changes.DiscardPageSnapshot)
     end
 
     update :retarget do

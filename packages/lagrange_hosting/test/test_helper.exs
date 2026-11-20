@@ -29,6 +29,7 @@ LagrangeTestKit.start_platform(
       Supervisor.start_link(
         [
           {Finch, name: Lagrange.Hosting.Routing.CaddyFinch},
+          {Registry, keys: :duplicate, name: Lagrange.Hosting.Web.ColdStart.Holds},
           Lagrange.Hosting.CredentialProbe.Secrets,
           {Lagrange.Hosting.Test.Endpoint, secret_key_base: String.duplicate("h", 64)},
           {LagrangeTestKit.Shares,

@@ -78,6 +78,12 @@ scenarios:
   - id: sandbox/FR-335/S1
     test: test/lagrange/hosting/beam/pressure_eviction_test.exs
     app: lagrange_hosting
+  - id: sandbox/FR-336/S1
+    test: test/lagrange/hosting/beam/pressure_eviction_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-336/S2
+    test: test/lagrange/hosting/beam/pressure_eviction_test.exs
+    app: lagrange_hosting
   - id: sandbox/FR-330/S1
     test: test/lagrange/hosting/workers/page_snapshot_capture_test.exs
     app: lagrange_hosting
