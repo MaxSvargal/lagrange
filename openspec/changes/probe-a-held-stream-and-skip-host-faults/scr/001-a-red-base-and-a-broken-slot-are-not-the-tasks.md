@@ -2,7 +2,7 @@
 
 Recommended: accept the replacement below; behaviour YES.
 
-Status: proposed
+Status: accepted
 Covers: openspec/changes/probe-a-held-stream-and-skip-host-faults/specs/coding-loop/spec.md
 
 ## Trigger
@@ -102,10 +102,10 @@ Capabilities affected: coding-loop
 
 ## Downstream regeneration required
 
-- [ ] contract.yaml (add `coding-loop/FR-442/S6` in `park_cause_test.exs`)
-- [ ] specs/coding-loop/spec.md (the three sentences and S6 above)
-- [ ] tasks.md (task 1.1 also writes FR-442/S6; `HostFault.classify/3` reads the slot-fault park)
-- [ ] design.md (D4's evidence table gains the slot-fault row)
+- [x] contract.yaml (add `coding-loop/FR-442/S6` in `park_cause_test.exs`)
+- [x] specs/coding-loop/spec.md (the three sentences and S6 above)
+- [x] tasks.md (task 1.1 also writes FR-442/S6; `HostFault.classify/3` reads the slot-fault park)
+- [x] design.md (D4's evidence table gains the slot-fault row)
 
 ## Alternatives considered
 
@@ -121,6 +121,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (orchestrator, standing permission item 12)
+Date: 2026-11-20
+Rationale: Contained Lagrange behaviour change. A park on a red base or a broken slot is not the stream's own and must not trip its breaker; cause `base` keeps it apart from `host`. Downstream edits applied: spec, contract, tasks 1.1, design D4.
