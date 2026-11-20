@@ -1,6 +1,6 @@
 defmodule Mix.Tasks.Gatehouse.InstallTest do
-  use ExUnit.Case, async: false
   # Sync: node_global -- Igniter's test projects run tasks in this node.
+  use ExUnit.Case, async: false
   # guards: Mix.Tasks.Gatehouse.Install
 
   import Igniter.Test
@@ -19,7 +19,7 @@ defmodule Mix.Tasks.Gatehouse.InstallTest do
     assert_creates(
       igniter,
       ".gitattributes",
-      "test.ceiling merge=bookkeeping\ncomplexity.ceiling merge=bookkeeping\n*.ceiling merge=bookkeeping\n"
+      "test.ceiling merge=bookkeeping\ntime.ceiling merge=bookkeeping\ncomplexity.ceiling merge=bookkeeping\n*.ceiling merge=bookkeeping\n"
     )
 
     assert_has_task(igniter, "gatehouse.merge_driver", [])
@@ -133,12 +133,26 @@ defmodule Mix.Tasks.Gatehouse.InstallTest do
       if {:ok, []} == phx_new_archives(),
         do: flunk("phx.new is missing: run `mix archive.install hex phx_new --force`")
 
-      {:ok, app: phoenix(dir)}
+      # A load the test sets (`testing/FR-1348`): 0.5 under any ceiling, so the
+      # red precommit below is never an overload red that waits up to 10
+      # minutes for a calmer seat (`testing/FR-1349`) on a loaded machine.
+      loadavg = Path.join(dir, "loadavg")
+      File.write!(loadavg, "0.5 0.5 0.5\n")
+
+      env =
+        @env ++
+          [
+            {"GATEHOUSE_LOADAVG", loadavg},
+            {"GATEHOUSE_SEAT_CPUS", "14"},
+            {"GATEHOUSE_LOAD_PER_CPU", nil}
+          ]
+
+      {:ok, app: phoenix(dir, env), env: env}
     end
 
     @tag subject: ["verification/FR-081/S1", "verification/FR-081/S2"]
-    test "the installer leaves a new Phoenix project gated", %{app: app} do
-      assert {output, 0} = mix(app, ["precommit"])
+    test "the installer leaves a new Phoenix project gated", %{app: app, env: env} do
+      assert {output, 0} = mix(app, ["precommit"], env)
       assert output =~ "precommit:"
 
       {config, _} = Code.eval_file(Path.join(app, ".gatehouse.exs"))
@@ -153,7 +167,7 @@ defmodule Mix.Tasks.Gatehouse.InstallTest do
       assert driver =~ "priv/bookkeeping_merge.exs"
 
       File.write!(Path.join(app, "lib/unformatted.ex"), "defmodule   Unformatted do\nend\n")
-      assert {output, status} = mix(app, ["precommit"])
+      assert {output, status} = mix(app, ["precommit"], env)
       assert status != 0
       assert output =~ "lib/unformatted.ex"
       assert output =~ "mix format"
@@ -164,10 +178,14 @@ defmodule Mix.Tasks.Gatehouse.InstallTest do
     {:ok, Path.wildcard(Path.join(Mix.path_for(:archives), "phx_new-*"))}
   end
 
-  defp phoenix(dir) do
+  defp phoenix(dir, env) do
     assert {_, 0} =
-             mix(dir, ~w(phx.new scratch --no-install --no-ecto --no-assets --no-mailer
-                 --no-dashboard --no-gettext))
+             mix(
+               dir,
+               ~w(phx.new scratch --no-install --no-ecto --no-assets --no-mailer
+                 --no-dashboard --no-gettext),
+               env
+             )
 
     app = Path.join(dir, "scratch")
     file = Path.join(app, "mix.exs")
@@ -180,11 +198,11 @@ defmodule Mix.Tasks.Gatehouse.InstallTest do
     """
 
     File.write!(file, String.replace(File.read!(file), ~r/defp deps do\n\s*\[\n/, deps <> "\n"))
-    assert {_, 0} = mix(app, ["deps.get"])
-    git(app, ["init", "-q"])
+    assert {_, 0} = mix(app, ["deps.get"], env)
+    git(app, ["init", "-b", "main", "-q"])
     git(app, ["add", "-A"])
     git(app, ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "new"])
-    assert {output, 0} = mix(app, ["gatehouse.install", "--yes"])
+    assert {output, 0} = mix(app, ["gatehouse.install", "--yes"], env)
     assert output =~ "gatehouse"
     app
   end
@@ -249,7 +267,8 @@ defmodule Mix.Tasks.Gatehouse.InstallTest do
     refute_creates(install(), ".claude/settings.json")
   end
 
-  defp mix(dir, args), do: System.cmd("mix", args, cd: dir, env: @env, stderr_to_stdout: true)
+  defp mix(dir, args, env),
+    do: System.cmd("mix", args, cd: dir, env: env, stderr_to_stdout: true)
 
   defp git(dir, args) do
     {output, status} = System.cmd("git", args, cd: dir, stderr_to_stdout: true)
@@ -257,7 +276,7 @@ defmodule Mix.Tasks.Gatehouse.InstallTest do
   end
 
   defp checkout(dir) do
-    git(dir, ["init", "-q"])
+    git(dir, ["init", "-b", "main", "-q"])
     File.write!(Path.join(dir, ".gatehouse.exs"), "[]\n")
     dir
   end

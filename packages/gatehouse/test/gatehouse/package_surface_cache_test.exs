@@ -1,6 +1,6 @@
 defmodule Gatehouse.PackageSurfaceCacheTest do
   @moduledoc "`testing/FR-1052`: `package_surface` parses only the files whose content changed."
-  # Sync: the call trace pattern on Code.string_to_quoted/2 is node-global.
+  # Sync: node_global -- the call trace pattern on Code.string_to_quoted/2 is node-global.
   use ExUnit.Case, async: false
 
   alias Gatehouse.PackageSurface

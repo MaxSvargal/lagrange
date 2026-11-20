@@ -146,13 +146,13 @@ defmodule LagrangeHost.LagrangeAsTest do
 
       if String.trim(me) != "0" do
         {out, status} =
-          System.cmd(ctx.helper, ["axonn-ci", "true"],
+          System.cmd(ctx.helper, ["acme-ci", "true"],
             env: [{"PATH", ctx.bin <> ":" <> System.get_env("PATH")}, {"ACCOUNT_HOME", ctx.home}],
             stderr_to_stdout: true
           )
 
         assert status == 2
-        assert out =~ "run as root to become axonn-ci"
+        assert out =~ "run as root to become acme-ci"
       end
     end
   end
@@ -201,6 +201,68 @@ defmodule LagrangeHost.LagrangeAsTest do
     test "keeps the caller's directory when the account can enter it", ctx do
       {out, cwd} = pwd(ctx, "")
       assert File.stat!(out).inode == File.stat!(cwd).inode
+    end
+  end
+
+  describe "deployment/FR-076/S1: an account whose primary group has another name" do
+    @describetag scenario: "deployment/FR-076/S1"
+
+    # The dev server's lagrange-steward: uid 1001, primary group resher
+    # (gid 1000), and no group named lagrange-steward.
+    setup ctx do
+      script(ctx.bin, "id", """
+      #!/bin/sh
+      [ "$1" = "-u" ] && { echo 0; exit 0; }
+      exec /usr/bin/id "$@"
+      """)
+
+      script(ctx.bin, "getent", """
+      #!/bin/sh
+      case "$1 $2" in
+        "passwd lagrange-steward") printf 'lagrange-steward:x:1001:1000::%s:/bin/bash\\n' "$ACCOUNT_HOME" ;;
+        "group 1000"|"group resher") echo 'resher:x:1000:' ;;
+        *) exit 2 ;;
+      esac
+      """)
+
+      script(ctx.bin, "setpriv", """
+      #!/bin/sh
+      printf '%s\\n' "$*" >> "$SETPRIV_LOG"
+      while [ "${1#--}" != "$1" ]; do
+        case "$1" in
+          --regid)
+            getent group "$2" >/dev/null || { echo "setpriv: group $2 not found" >&2; exit 1; }
+            shift ;;
+          --reuid) shift ;;
+        esac
+        shift
+      done
+      exec "$@"
+      """)
+
+      log = Path.join(ctx.tmp_dir, "setpriv.log")
+      {:ok, log: log}
+    end
+
+    test "becomes the account with the gid of its passwd entry", ctx do
+      {out, status} =
+        System.cmd(ctx.helper, ["-n", "lagrange-steward", "echo", "switched"],
+          env: [
+            {"PATH", ctx.bin <> ":" <> System.get_env("PATH")},
+            {"ACCOUNT_HOME", ctx.home},
+            {"SETPRIV_LOG", ctx.log}
+          ],
+          stderr_to_stdout: true
+        )
+
+      assert {status, out} == {0, "switched\n"}
+
+      calls = ctx.log |> File.read!() |> String.split("\n", trim: true)
+      assert calls != []
+
+      for call <- calls do
+        assert call =~ ~r/^--reuid lagrange-steward --regid 1000 --init-groups /, call
+      end
     end
   end
 

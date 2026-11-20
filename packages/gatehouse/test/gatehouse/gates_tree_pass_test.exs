@@ -10,7 +10,7 @@ defmodule Gatehouse.GatesTreePassTest do
     git = &System.cmd("git", ["-c", "user.email=t@t", "-c", "user.name=T" | &1], cd: repo)
     File.write!(Path.join(repo, ".gitignore"), "_build/\n")
     File.write!(Path.join(repo, "a.txt"), "a\n")
-    for args <- [~w(init -q), ~w(add -A), ~w(commit -q -m a)], do: {_, 0} = git.(args)
+    for args <- [~w(init -b main -q), ~w(add -A), ~w(commit -q -m a)], do: {_, 0} = git.(args)
     File.write!(Path.join(repo, "a.txt"), "b\n")
     {_, 0} = git.(~w(add -A))
     {tree, 0} = git.(~w(write-tree))
@@ -30,7 +30,19 @@ defmodule Gatehouse.GatesTreePassTest do
     """
 
     paths = Enum.flat_map(:code.get_path(), &["-pa", to_string(&1)])
-    System.cmd("elixir", paths ++ ["-e", script], cd: repo, stderr_to_stdout: true)
+    # A load the test sets (`testing/FR-1348`): 0.5 under any ceiling, so a
+    # red is never an overload red that waits for a calmer seat.
+    loadavg = Path.join(repo, "_build/loadavg")
+    File.mkdir_p!(Path.dirname(loadavg))
+    File.write!(loadavg, "0.5 0.5 0.5\n")
+
+    env = [
+      {"GATEHOUSE_LOADAVG", loadavg},
+      {"GATEHOUSE_SEAT_CPUS", "14"},
+      {"GATEHOUSE_LOAD_PER_CPU", nil}
+    ]
+
+    System.cmd("elixir", paths ++ ["-e", script], cd: repo, env: env, stderr_to_stdout: true)
   end
 
   @tag subject: "Gatehouse.Gates/records-a-green-precommit"

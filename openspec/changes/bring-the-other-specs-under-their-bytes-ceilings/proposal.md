@@ -53,7 +53,7 @@ or not at all.
 
   The `web-shell` ids differ from the 2026-11-06 draft, which listed
   `FR-413` to `FR-417`. Those ids now belong to
-  `let-the-product-word-the-shell`; the declared-screens requirements
+  `keep-only-shared-utilities-in-the-web-kit`; the declared-screens requirements
   hold `FR-425` to `FR-429`, and the 4514 bytes are unchanged.
 
 - **A new requirement goes where its subject lives.** One sentence in
@@ -67,7 +67,7 @@ or not at all.
 
 ## Ordering
 
-This change is ordered after `let-the-product-word-the-shell`. Both touch
+This change is ordered after `keep-only-shared-utilities-in-the-web-kit`. Both touch
 `web-shell`: that change adds `web-shell/FR-413` to `FR-415` and `FR-418`
 (and a second draft change adds `FR-416` and `FR-417`), and this change
 moves `FR-410` and `FR-425` to `FR-429` out. The ids do not collide, but

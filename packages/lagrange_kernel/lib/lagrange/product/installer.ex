@@ -134,7 +134,7 @@ if Code.ensure_loaded?(Igniter) do
           true ->
             {:warning,
              "#{inspect(router)} has no `shell_pipelines`; mount the extension's routes with " <>
-               "`import LagrangeWeb.Shell.Router`, `shell_pipelines()` and `lagrange_routes()`."}
+               "`import LagrangeWeb.Router`, `shell_pipelines()` and `lagrange_routes()`."}
         end
       end)
     end

@@ -57,7 +57,7 @@ defmodule Lagrange.Metering.NoGatingSurfaceTest do
             Lagrange.Metering.GatingCounter,
             Lagrange.Metering.Admission,
             Lagrange.Metering.Changes.ConsumeAllowance,
-            Axonn.Workers.MeteringReconciler
+            Acme.Workers.MeteringReconciler
           ] do
         refute Code.ensure_loaded?(module), """
         #{inspect(module)} is back. `metering/FR-005` states capping is not provided;
@@ -99,7 +99,7 @@ defmodule Lagrange.Metering.NoGatingSurfaceTest do
     test "no Oban queue is configured for a metering reconciler" do
       # A queue with no worker still starts pollers, and reads as evidence a
       # reconciler exists.
-      queues = Application.get_env(:axonn, Oban, []) |> Keyword.get(:queues, [])
+      queues = Application.get_env(:acme, Oban, []) |> Keyword.get(:queues, [])
 
       refute Keyword.has_key?(queues, :metering_reconcile),
              "the metering_reconcile queue is back without a worker to run on it"

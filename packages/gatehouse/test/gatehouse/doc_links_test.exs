@@ -8,7 +8,7 @@ defmodule Gatehouse.DocLinksTest do
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp project(root, files, config \\ [docs: [links: ["docs/**/*.md"]]]) do
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: root)
     File.write!(Path.join(root, ".gatehouse.exs"), inspect(config, limit: :infinity))
     write(root, files)
     # What lives under `untracked/` stays untracked.

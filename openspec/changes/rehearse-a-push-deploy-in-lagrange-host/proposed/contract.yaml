@@ -1,0 +1,15 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-315/S1
+    test: test/push_deploy_scenario_test.exs
+    app: lagrange_host
+  - id: deployment/FR-315/S2
+    test: test/push_deploy_scenario_test.exs
+    app: lagrange_host

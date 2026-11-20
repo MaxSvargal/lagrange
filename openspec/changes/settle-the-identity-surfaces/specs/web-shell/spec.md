@@ -3,19 +3,14 @@
 ### Requirement: `web-shell/FR-435` — the identity surfaces read in the session's language
 
 The submit buttons of the sign-in, registration and reset forms, the flash
-that follows a sign-in, a confirmation or a reset, and the organization
-picker with its refusals SHALL read in the session's language through the
+that follows a sign-in, a confirmation or a reset, and the refusal flash of
+an organization binding SHALL read in the session's language through the
 kit's gettext domain. English stays the source text.
 
 #### Scenario: the forms' buttons in Russian {#web-shell/FR-435/S1}
 - **GIVEN** a session whose language is Russian
 - **WHEN** the sign-in, registration and reset forms render
 - **THEN** their buttons read the Russian translations of "Sign in", "Create account" and "Send instructions"
-
-#### Scenario: the picker in Russian {#web-shell/FR-435/S2}
-- **GIVEN** a signed-in person in Russian with two organizations
-- **WHEN** the organization picker renders
-- **THEN** its heading, the create form's label and its button read in Russian
 
 ### Requirement: `web-shell/FR-436` — a password field takes the product's control
 

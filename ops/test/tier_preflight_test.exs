@@ -8,7 +8,7 @@ defmodule Ops.TierPreflightTest do
   use ExUnit.Case, async: true
   # protects: a heavy tier's cheap checks fail it before any container starts
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @root Path.expand("../..", __DIR__)
 
   # One script tier lane that calls `docker`; the table's prepare runs the
@@ -36,6 +36,10 @@ defmodule Ops.TierPreflightTest do
   """
 
   defp run_tier(dir, step) do
+    # The lane runner reads the recorded passes under the git directory of
+    # its root, and `Gatehouse.Tests.TmpDir` fences `tmp/` off the checkout
+    # for every other suite of this VM: the folder is a repository of its own.
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: dir)
     File.write!(Path.join(dir, "docker"), "#!/bin/sh\necho docker-$1 >> calls\n")
     File.write!(Path.join(dir, "lane.sh"), "#!/bin/sh\necho lane >> calls\ndocker run fixture\n")
     for script <- ~w(docker lane.sh), do: File.chmod!(Path.join(dir, script), 0o755)

@@ -5,11 +5,8 @@ description: The working rules for any agent session in a Lagrange lane or codin
 
 # Lagrange lane protocol
 
-You are working in a worktree for one change, for an orchestrator or
-for the loop's runner. Your prompt names your role, the change, the
-tasks, your budget and your tools. These rules hold for every task, on
-every host. Your product's own skills and project rules still apply;
-where they say more, follow them too.
+You are working in a worktree for one change, for an orchestrator or for the loop's runner. Your prompt names your role, the change, the tasks, your budget and your tools.
+These rules hold for every task, on every host. Your product's own skills and project rules still apply; where they say more, follow them too.
 
 ## Git
 
@@ -27,58 +24,60 @@ where they say more, follow them too.
   temporary commit on your branch. If you must stash: `git -C <wt> stash
   push -u -m "<unique-tag>"`, read its sha from `git -C <wt> stash list
   --format='%H %gs'`, restore with `stash apply <sha>`, never `pop`.
-- **Never `git push` by hand**, never a force, never a branch delete on a
-  remote. The one push a lane makes is `mix gatehouse.lane.push`, run as
-  the last step of the hand-back: it is the requested push of your lane
-  branch to `server`, so run it and do not weigh it against this rule. It
-  checks the branch is `lane/*`, the tree is clean and `mix precommit` is
-  green for HEAD, then pushes only `lane/NAME` on `server`. Every other
-  push stays forbidden.
+- **Never `git push` by hand**, never a force, never a branch delete on a remote. The one push a lane makes is `mix gatehouse.lane.push`, run as the last step of the hand-back: it is the requested push of your lane branch to `server`, so run it and do not weigh it against this rule. It checks the branch is `lane/*`, the tree is clean and the precommit verdict on HEAD is green, then pushes only `lane/NAME` on `server`. Every other push stays forbidden.
 - Run other tools from the worktree in a subshell:
   `(cd /abs/worktree && mix test)`. Never put a git command in it.
 
-## Committing a task
+## Committing a lane
 
 - **When your prompt says the runner commits each task, make no commit
   at all.** Leave your work in the worktree; the runner checks,
   commits and ticks.
-- Otherwise (a lane), commit each task once, after its gate is green,
-  through `mix gatehouse.openspec.task_commit CHANGE TASK`. It writes
-  the one commit shape the runner writes (subject, `Change:` and
-  `Task:` trailers). Stage your files and the tick in `tasks.md` first.
-  Add trailers only with `--trailer`, and only `Test-Rewrite:`
-  or `Co-Authored-By:`.
-- Until that command exists in the product, commit with
-  `git -C <wt> commit` and the same shape by hand:
-  `references/handback.md`, "Task commit shape".
-- Tick a task only with its verify step stated, and, for a task that
-  changed behaviour, its `Fault-injection:` and `Caught-by:` lines
-  under it.
+- **Otherwise (a lane), make one commit, at the lane's end.** Tick each
+  task in `tasks.md` as you finish it, with its verify step stated and,
+  for a task that changed behaviour, its `Fault-injection:` and
+  `Caught-by:` lines under it. The ticks and those lines ride in the one
+  commit; a gate that needs per-task history reads it from `tasks.md`,
+  never from the commit count.
+- At the end, stage everything and commit once through
+  `mix gatehouse.openspec.task_commit CHANGE --ticked`, alone in its
+  Bash call with `timeout` 600000: the commit is the gate and waits for
+  it. It commits every task the staged `tasks.md` ticks and HEAD leaves
+  open, refuses a tick without its two lines, and writes one `Task:`
+  trailer per task. The subject is English: `--subject "TEXT"`, else the
+  task's `{subject: TEXT}` marker, else the change's title and the task
+  ids (`<first id> to <last id>` for several), never the task's text. When
+  the commit-msg hook refuses the subject, give one with `--subject`.
+  Add trailers only with `--trailer`, and only `Test-Rewrite:` or
+  `Co-Authored-By:`.
+- **A mid-lane commit only as a checkpoint** before a risky step or a
+  handover: `task_commit CHANGE TASK` for one ticked task, or `--ticked`.
+  The step cache makes it cost the changed steps only.
+- Without that command, commit by hand: `references/handback.md`, "Task commit shape".
 
 ## Gates
 
 - **Runner commits (your prompt says so): run no `mix precommit`, `mix prepush` or `mix gatehouse.run` in the turn.** The runner runs the full gate after the turn and sends its findings as your next prompt; a turn that waits on a job holds its turn slot without working.
   - Calls that do not depend on each other go in one message: each message re-reads the cached prefix. Good: one message holding Read lib/a.ex, Read lib/b.ex and Grep "def run" lib/. Bad: a message with Read lib/a.ex, then a message with Read lib/b.ex, then a message with the Grep.
   - Finish with `mix format` and `mix gatehouse.affected --since HEAD` in the foreground, fix what fails, end the turn with the closing note. Good: mix gatehouse.affected --since HEAD; 2 failures; fix; rerun; closing note. Bad: mix precommit; sleep 60; read its log; closing note.
-  - Run each command in the foreground with an explicit `timeout`; for a heavy-run queue run, block with `mix gatehouse.heavy wait ID`. Good: Bash `mix test test/a_test.exs` with timeout 600000. Bad: Bash `mix test` with run_in_background, then `until grep -q "^exit " log; do sleep 5; done`.
-- In a lane, after each task: the product's commit gate (`mix precommit` where the product defines it). Fix everything it reports before the next task. The rest of this section is for lanes.
-- **Before the first gate of a task, run `mix format`** (and `mix
-  gatehouse.fix` where it has fixes), so the gate does not fail on what
-  a tool fixes alone.
-- **After a red `mix precommit`, fix, then rerun only the failed steps:
-  `mix gatehouse.step NAME`** (it runs the steps it needs first). For a
-  product whose precommit is one alias step, rerun only the failing
-  command (a `mix test FILE`, or its lint on that file). Then run one full
-  `mix precommit` before the task commit. Never rerun the whole gate
-  after each fix: it takes 10-40 minutes under load.
-- Run a gate as one command with an explicit Bash `timeout` and wait for
-  it (see Harness). Prefer `mix gatehouse.step NAME` reruns: they are short.
-- Under the plugin's hooks a commit runs only the guards in front; the
-  rest of the gate runs after it and records a verdict. A commit on top
-  of a red verdict is refused with its findings: fix them and
-  `git commit --amend`.
-- End the lane with one `mix precommit`; never `mix gatehouse.handback` or `mix prepush` in a lane: the orchestrator lands it with `mix lagrange.land BRANCH... --batch NAME --push`.
-- **After the last commit and that `mix precommit`, run `mix gatehouse.lane.push`** (Bash timeout 600000), then write the hand-back from the block it prints. If it refuses, fix what it names and run it again; never push by other means.
+  - Run each command in the foreground with an explicit `timeout`; for a heavy-run queue run, block with `mix gatehouse.heavy wait ID`. Stop your own queue run with `mix gatehouse.heavy cancel ID`, the id `enqueue` printed; never `pkill` or `killall` by name, which ends other sessions' runs. Good: Bash `mix test test/a_test.exs` with timeout 600000. Bad: Bash `mix test` with run_in_background, then `until grep -q "^exit " log; do sleep 5; done`.
+- In a lane, **the commit is the gate.** With `GATEHOUSE_ACTOR` set
+  (agent, runner or orchestrator), the git `pre-commit` hook runs the
+  precommit steps on the staged tree, records the verdict and refuses a
+  red one with its findings. Each step is keyed on the blobs it reads,
+  so a step whose inputs did not change is reported `cached` and does
+  not run. The rest of this section is for lanes.
+- **While iterating, run only the steps a task touches:
+  `mix gatehouse.step NAME`** (it runs the steps it needs first), or the
+  one `mix test FILE`. `mix precommit` is an optional dry run, at most
+  once before the commit when you want the findings first; its pass is
+  the verdict the commit reuses.
+- **Before the commit, run `mix format`** (and `mix gatehouse.fix`), so the gate does not fail on what a tool fixes alone.
+- A red commit is refused and nothing is committed: fix what it names,
+  stage, and run the same `task_commit` again. Never `--amend` past a
+  red verdict, never `--no-verify`.
+- End the lane with that one commit; never `mix gatehouse.handback` or `mix prepush` in a lane: the orchestrator lands it with `mix lagrange.land BRANCH... --batch NAME --push`.
+- **After the commit, run `mix gatehouse.lane.push`** (Bash timeout 600000), then write the hand-back from the block it prints. If it refuses, fix what it names and run it again; never push by other means.
 - Before handing back a change that edits specs:
   `openspec validate <change> --strict`, `mix gatehouse.openspec.ids`
   (no collision) and `mix gatehouse.openspec.check`.
@@ -97,8 +96,6 @@ where they say more, follow them too.
 - **When the one local gate slot has been busy for about 10 minutes, hand
   back "gate not run, queued behind X"** instead of waiting. Never kill
   another lane's gate.
-- A reworded commit with the same tree still needs a new gate run, because
-  the pass is keyed by commit; this holds until the tree-keyed pass lands.
 
 ## Harness
 
@@ -131,9 +128,9 @@ where they say more, follow them too.
 - **English only** in every repository text: code, comments, specs,
   commit messages, file names. Speak to a person in their language
   only in chat.
-- Never edit approved specs, any `contract.yaml` or the principles. If
-  approved text cannot be met as written, write a spec change request
-  where the product keeps them and go on with independent tasks.
+- Never edit approved specs, an approved change's `contract.yaml` or the
+  principles. If approved text cannot be met as written, write a spec
+  change request where the product keeps them and go on with independent tasks.
 - A change whose proposed contract lists an app names it in its
   proposal as a whole word, and each resource module by its full name
   or its last segment in backticks.
@@ -160,6 +157,11 @@ where they say more, follow them too.
 - Do not explore beyond your tasks. Read what the change and your
   brief name first; `mix gatehouse.brief --change <id>` prints the
   brief when your prompt carries none.
+- Before drafting a change, run `mix gatehouse.openspec.related "<topic
+  words>"`; extend or supersede an open change that covers the topic
+  instead of writing a parallel one. Read `mix gatehouse.brief --codemap`
+  and `--change <id>` for the contexts a hit touches, and `mix
+  gatehouse.graph` for the layer edges.
 
 ## Stop and escalate
 
@@ -168,8 +170,7 @@ where they say more, follow them too.
   directly. Write it in your hand-back (or the closing note's ask, in
   the loop) with the options you see, then go on with independent
   tasks.
-- You never approve a change, call the loop's tools, or decide for a
-  person.
+- You never approve a change, call the loop's tools, or decide for a person.
 - **Note each one the moment it arises, in a lane:**
   `mix gatehouse.lane.note KIND "TEXT"`, KIND `decision`, `question`,
   `base-finding` or `blocker`. It lands at once in the lane's report,

@@ -1,16 +1,12 @@
 defmodule Mix.Tasks.Lagrange.UpgradeDeadlineTest do
   @moduledoc "A fetching step of the upgrade ends at a deadline and says what hung (`platform/FR-270`)."
-  # Sync: node_cwd -- the task reads the product from the working directory, and the test puts a stub `mix` first on PATH
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @cleared ~w(MIX_ENV MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_TARGET LAGRANGE_PATH)
 
   setup %{tmp_dir: tmp} do
     LagrangeTestKit.Env.with_env(Map.new(@cleared, &{&1, nil}))
-    previous_shell = Mix.shell()
-    Mix.shell(Mix.Shell.Process)
-    on_exit(fn -> Mix.shell(previous_shell) end)
 
     framework = Path.join(tmp, "framework")
     package = Path.join(framework, "packages/lagrange_fixture")
@@ -74,9 +70,7 @@ defmodule Mix.Tasks.Lagrange.UpgradeDeadlineTest do
     """)
 
     File.chmod!(path, 0o755)
-    previous = System.get_env("PATH")
-    System.put_env("PATH", bin <> ":" <> previous)
-    on_exit(fn -> System.put_env("PATH", previous) end)
+    LagrangeTestKit.Env.with_env(%{"PATH" => bin <> ":" <> System.get_env("PATH")})
     :ok
   end
 
@@ -94,7 +88,9 @@ defmodule Mix.Tasks.Lagrange.UpgradeDeadlineTest do
         stderr_to_stdout: true
       )
 
-    if !File.dir?(Path.join(repo, ".git")), do: {_out, 0} = git.(["init", "--quiet"])
+    if !File.dir?(Path.join(repo, ".git")),
+      do: {_out, 0} = git.(["init", "-b", "main", "--quiet"])
+
     {_out, 0} = git.(["add", "-A"])
     {_out, 0} = git.(["commit", "--quiet", "-m", subject])
     {sha, 0} = git.(["rev-parse", "HEAD"])
@@ -136,9 +132,10 @@ defmodule Mix.Tasks.Lagrange.UpgradeDeadlineTest do
     )
 
     assert catch_exit(
-             File.cd!(product, fn ->
-               Mix.Tasks.Lagrange.Upgrade.run([new, "--step-timeout", "1"])
-             end)
+             Mix.Tasks.Lagrange.Upgrade.run([new, "--step-timeout", "1"],
+               root: product,
+               shell: Mix.Shell.Process
+             )
            ) == {:shutdown, 1}
 
     printed = output()
@@ -169,15 +166,19 @@ defmodule Mix.Tasks.Lagrange.UpgradeDeadlineTest do
     """)
 
     assert catch_exit(
-             File.cd!(product, fn ->
-               Mix.Tasks.Lagrange.Upgrade.run([new, "--step-timeout", "1"])
-             end)
+             Mix.Tasks.Lagrange.Upgrade.run([new, "--step-timeout", "1"],
+               root: product,
+               shell: Mix.Shell.Process
+             )
            ) == {:shutdown, 1}
 
     assert File.read!(Path.join(product, "mix.exs")) =~ ~s|ref: "#{old}"|
     _ = output()
 
-    File.cd!(product, fn -> Mix.Tasks.Lagrange.Upgrade.run([new, "--step-timeout", "0"]) end)
+    Mix.Tasks.Lagrange.Upgrade.run([new, "--step-timeout", "0"],
+      root: product,
+      shell: Mix.Shell.Process
+    )
 
     assert File.read!(Path.join(product, "mix.exs")) =~ ~s|ref: "#{new}"|
   end
@@ -195,7 +196,7 @@ defmodule Mix.Tasks.Lagrange.UpgradeDeadlineTest do
         exec #{real_mix} "$@"
     """)
 
-    File.cd!(product, fn -> Mix.Tasks.Lagrange.Upgrade.run([new]) end)
+    Mix.Tasks.Lagrange.Upgrade.run([new], root: product, shell: Mix.Shell.Process)
 
     assert File.read!(Path.join(tmp, "git.env")) == "0 1000 60\n"
   end

@@ -2,8 +2,8 @@ defmodule Lagrange.ModelAccess.Cli.References do
   @moduledoc """
   The files a launch's message carried, as content blocks on its user message: images as image blocks, PDFs as document blocks, text as
   text blocks. A file that cannot be read, or does not fit the message's
-  budget, is named in a text block rather than dropped, so the model knows it
-  was attached.
+  budget, or is empty, is named in a text block rather than dropped, so the
+  model knows it was attached.
   """
   @moduledoc tier: :internal
   require Logger
@@ -85,6 +85,9 @@ defmodule Lagrange.ModelAccess.Cli.References do
   """
   @spec within(String.t(), String.t(), binary(), non_neg_integer()) ::
           {[map()], non_neg_integer()}
+  def within(_media_type, name, "", left),
+    do: {[text("The person attached #{name}, but the file is empty.")], left}
+
   def within("text/" <> _ = media_type, name, bytes, left) do
     case prefix(bytes, min(@text_bytes, left)) do
       "" when bytes != "" ->

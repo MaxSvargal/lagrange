@@ -31,7 +31,7 @@ defmodule LagrangeHost.HostReportTest do
 
     File.chmod!(Path.join(root, "ops/host/deploy.sh"), 0o755)
     git = &System.cmd("git", &1, cd: root, stderr_to_stdout: true)
-    {_, 0} = git.(["init", "-q"])
+    {_, 0} = git.(["init", "-b", "main", "-q"])
 
     {_, 0} =
       git.([
@@ -289,14 +289,14 @@ defmodule LagrangeHost.HostReportTest do
       {out, error} = failing_deploy(root, [], deps)
 
       assert out =~ "ok cutover #{sha}"
-      assert out =~ "warn redeploy do not run mix host.deploy again"
-      assert out =~ "previous"
+      assert out =~ "warn redeploy deploy at most once more before mix host.rollback"
+      assert out =~ "previous-2"
       refute out =~ "next: mix host.deploy"
       assert out =~ "next: mix host.status"
       assert out |> String.split("\n", trim: true) |> List.last() =~ "next: "
 
       assert error.message =~ "the cutover succeeded and a later check failed"
-      assert error.message =~ "do not run mix host.deploy again"
+      assert error.message =~ "deploy at most once more before mix host.rollback"
       assert error.message =~ "backup:wal 3h old"
       assert error.mix == 3
     end

@@ -54,9 +54,12 @@ defmodule Lagrange.Loop.Finish do
   obligation lock when `openspec: [lock:]` is set and runs the product's
   `steps` (`coding-loop/FR-270`), in one runner commit. A failure undoes
   the archive. Each `lessons:` entry of its contract appends a `guarded`
-  ledger row (`verification/FR-1016`). `{:ok, sha}` or `{:error, findings}`.
+  ledger row (`verification/FR-1016`). `{:ok, sha}`, `{:error, findings}`, or
+  `{:refused, tail}` when the commit is refused, undone, with the last 40
+  lines of its output (`coding-loop/FR-642`).
   """
-  @spec archive(Path.t(), String.t(), [String.t()]) :: {:ok, String.t()} | {:error, [map()]}
+  @spec archive(Path.t(), String.t(), [String.t()]) ::
+          {:ok, String.t()} | {:error, [map()]} | {:refused, String.t()}
   def archive(worktree, change, steps \\ []) do
     settings = Gatehouse.OpenSpec.settings(worktree)
     dir = Path.join(Gatehouse.OpenSpec.Tree.changes_dir(settings[:root]), change)
@@ -73,13 +76,7 @@ defmodule Lagrange.Loop.Finish do
 
         case Enum.find_value(steps, &failed_step(worktree, &1)) do
           nil ->
-            Git.run!(worktree, ["add", "-A"])
-
-            Git.run!(worktree, ["commit", "-q", "-m", "#{change}: archive"],
-              env: Git.runner_env()
-            )
-
-            {:ok, Git.run!(worktree, ["rev-parse", "HEAD"])}
+            commit(worktree, change)
 
           finding ->
             undo(worktree)
@@ -89,6 +86,31 @@ defmodule Lagrange.Loop.Finish do
       {out, status} ->
         undo(worktree)
         {:error, [finding("openspec archive #{change} exited #{status}: " <> String.trim(out))]}
+    end
+  end
+
+  defp commit(worktree, change) do
+    with {:ok, _} <- Git.run(worktree, ["add", "-A"]),
+         {:ok, staged} <-
+           Git.run(worktree, [
+             "diff",
+             "--cached",
+             "--name-only",
+             "--no-renames",
+             "--diff-filter=A"
+           ]),
+         nil <- build_output(String.split(staged, "\n", trim: true)),
+         {:ok, _} <-
+           Git.run(worktree, ["commit", "-q", "-m", "#{change}: archive"], env: Git.runner_env()) do
+      {:ok, Git.run!(worktree, ["rev-parse", "HEAD"])}
+    else
+      {:error, {_status, out}} ->
+        undo(worktree)
+        {:refused, out |> String.split("\n") |> Enum.take(-40) |> Enum.join("\n")}
+
+      %{step: "build_output"} = finding ->
+        undo(worktree)
+        {:error, [Map.put(finding, :blocking, true)]}
     end
   end
 
@@ -103,6 +125,7 @@ defmodule Lagrange.Loop.Finish do
   end
 
   defp undo(worktree) do
+    _ = Git.run(worktree, ["reset", "-q"])
     _ = Git.run(worktree, ["checkout", "-q", "--", "."])
     _ = Git.run(worktree, ["clean", "-fdq"])
   end
@@ -154,6 +177,86 @@ defmodule Lagrange.Loop.Finish do
       apps: [],
       repair: kind
     }
+  end
+
+  @build_dirs ["_build", "deps", "node_modules"]
+
+  @doc """
+  The one agent-owned finding naming each of `paths` under a `_build`, `deps`
+  or `node_modules` directory at any depth or ending in `.beam`, or `nil`
+  (`coding-loop/FR-643`).
+  """
+  @spec build_output([String.t()]) :: map() | nil
+  def build_output(paths) do
+    case Enum.filter(paths, &build_path?/1) do
+      [] ->
+        nil
+
+      built ->
+        %{
+          step: "build_output",
+          file: nil,
+          line: nil,
+          message: "build output in the commit: " <> Enum.join(built, ", "),
+          fix: "delete these paths and ignore them; commit sources only",
+          owner: :agent
+        }
+    end
+  end
+
+  defp build_path?(path) do
+    String.ends_with?(path, ".beam") or
+      Enum.any?(path |> Path.split() |> Enum.drop(-1), &(&1 in @build_dirs))
+  end
+
+  @doc """
+  The one agent-owned finding naming each scenario of `change`'s spec deltas
+  in `worktree` that no test is keyed by, or `nil`; a tree with no test
+  directory reads nothing (`coding-loop/FR-644`).
+  """
+  @spec unkeyed(Path.t(), String.t()) :: map() | nil
+  def unkeyed(worktree, change) do
+    settings = Gatehouse.OpenSpec.settings(worktree)
+    dir = Path.join([worktree, Gatehouse.OpenSpec.Tree.changes_dir(settings[:root]), change])
+
+    ids =
+      for file <- Path.wildcard(Path.join(dir, "specs/**/spec.md")),
+          id <- Gatehouse.OpenSpec.Ids.scenario_ids(File.read!(file)),
+          uniq: true,
+          do: id
+
+    unkeyed =
+      if ids == [] or Gatehouse.OpenSpec.ScenarioLinks.app_dirs(worktree, settings) == [],
+        do: [],
+        else:
+          for({id, []} <- Gatehouse.OpenSpec.ScenarioLinks.linking_tests(worktree, ids), do: id)
+
+    if unkeyed != [] do
+      %{
+        step: "unkeyed_scenarios",
+        file: nil,
+        line: nil,
+        message: "no test is keyed by " <> Enum.join(Enum.sort(unkeyed), ", "),
+        fix: "tag a test with each id, @tag scenario: \"ID\"",
+        owner: :agent
+      }
+    end
+  end
+
+  @doc "The paths `tree` adds over `HEAD` in `worktree`."
+  @spec added(Path.t(), String.t()) :: [String.t()]
+  def added(worktree, tree) do
+    case Git.run(worktree, [
+           "diff",
+           "--name-only",
+           "--no-renames",
+           "--diff-filter=A",
+           "HEAD",
+           tree
+         ]) do
+      {:ok, out} -> String.split(out, "\n", trim: true)
+      {:error, _} -> []
+    end
   end
 
   @doc "A finding's file, line and message on one line."

@@ -46,7 +46,7 @@ defmodule LagrangeResource.MixProject do
   defp aliases do
     [
       cheat_sheets: [
-        "spark.cheat_sheets --extensions Lagrange.Resource,Lagrange.Resource.Effects,Lagrange.Resource.OperatorAccess,Lagrange.Resource.TenantOwned,Lagrange.Resource.Verification"
+        "spark.cheat_sheets --extensions Lagrange.Resource,Lagrange.Resource.Effects,Lagrange.Resource.OperatorAccess,Lagrange.Resource.Secrets,Lagrange.Resource.TenantOwned,Lagrange.Resource.Verification"
       ]
     ]
   end

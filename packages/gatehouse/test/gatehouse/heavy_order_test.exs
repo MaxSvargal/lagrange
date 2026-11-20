@@ -1,6 +1,5 @@
 defmodule Gatehouse.HeavyOrderTest do
-  # Sync: each test holds a loopback port it found by closing a probe.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   # protects: testing/FR-1277, a gate run waiting for a seat is served in arrival
   # order, however fast it retries, and a dead waiter leaves the queue
@@ -17,8 +16,8 @@ defmodule Gatehouse.HeavyOrderTest do
   @booted ~s|Code.ensure_loaded!(Gatehouse.HeavyRun)\nIO.puts("booted")\n|
 
   setup %{tmp_dir: dir} do
-    port = Gatehouse.Ports.free_block(4) + 2
-    {_, 0} = System.cmd("git", ~w(init -q), cd: dir)
+    port = Gatehouse.Ports.heavy_port()
+    {_, 0} = System.cmd("git", ~w(init -b main -q), cd: dir)
     File.write!(Path.join(dir, ".git/info/exclude"), "*\n")
 
     env = [

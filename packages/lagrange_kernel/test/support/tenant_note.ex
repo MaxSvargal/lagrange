@@ -24,7 +24,7 @@ defmodule Lagrange.Platform.TestSupport.TenantNote do
   Lives in `test/support` and so is compiled only for tests.
   """
   use Ash.Resource,
-    otp_app: :axonn,
+    otp_app: :acme,
     domain: Lagrange.Platform.TestSupport.Notes,
     fragments: [Lagrange.Resource.PlatformRepo],
     data_layer: AshPostgres.DataLayer,

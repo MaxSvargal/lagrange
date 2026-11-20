@@ -2,13 +2,13 @@ defmodule Ops.PrePushClaimRefsTest do
   @moduledoc "Gatehouse's pre-push hook checks no push of only claim refs (`testing/FR-1190/S4`)."
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @hook Path.expand("../../packages/gatehouse/priv/githooks/pre-push", __DIR__)
   @line "refs/heads/x #{String.duplicate("a", 40)} ~s #{String.duplicate("0", 40)}\n"
 
   # Runs the hook on `refs` with a stub `mix` that logs its call and fails.
   defp hook(repo, refs) do
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: repo)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: repo)
     bin = Path.join(repo, "bin")
     calls = Path.join(repo, "mix.calls")
     File.rm(calls)

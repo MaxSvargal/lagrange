@@ -7,7 +7,7 @@ registry for the tiers, `mix.exs`'s aliases for the gates. Where these pages dis
 | Read | When |
 | --- | --- |
 | [`testing-runs.md`](testing-runs.md) | choosing what reruns, two runs colliding, a hung test, recording a speed |
-| [`testing-tiers.md`](testing-tiers.md) | a test needs Docker, a browser, the agent CLI, the network or time; adding a tier |
+| [`testing-tiers.md`](testing-tiers.md) | a test needs Docker, a browser, the agent CLI, the network or time; adding a tier; a slow test ([Speed](testing-tiers.md#speed)) |
 | [`testing-evidence.md`](testing-evidence.md) | pinning a test to a requirement, linking a scenario to its test, the fault-injection record in `tasks.md`, browser tests, signing your browser in, a gate that blocks you |
 | [`testing-fixtures.md`](testing-fixtures.md) | `async:`, `Generators`, tenant isolation, cleanup, one spawn per subject, an unrelated failure |
 | [`testing-pipelines.md`](testing-pipelines.md) | a pipeline, role or flow (the engine kit and its three tiers), an action's examples, recorded runs |
@@ -19,7 +19,7 @@ registry for the tiers, `mix.exs`'s aliases for the gates. Where these pages dis
 | --- | --- | --- |
 | iterating on one module | `mix test path/to/thing_test.exs` | 4.37s in the Axonn product's `apps/axonn`, reused server, MEASURED 2026-09-26 |
 | iterating inside one package | `MIX_DEPS_PATH="$PWD/../../deps" mix test --exclude machine_global:true` from `packages/<p>` (absolute: a relative path resolves from each dependency's directory) | 109.0s / 2192 tests in the Axonn product's `apps/axonn`, MEASURED 2026-09-03 |
-| about to commit | `mix precommit` | 2.07s on a clean tree, MEASURED 2026-09-26 |
+| about to commit | nothing: the commit runs `precommit` on the staged tree; `mix precommit` is an optional dry run | 2.07s on a clean tree, MEASURED 2026-09-26 |
 | checking what a diff can break | `mix test.affected --since main` | the tests whose closure holds a changed file; `--dry-run --explain` says why |
 | about to push to `main` | `mix prepush` | steps in [`gates.md`](gates.md). The whole tree took 1678s, MEASURED 2026-09-26 |
 | after changing `ops/engine_ports.exs` or `Gatehouse.Tests.Closure` | `mix test.lanes --full` | every suite; records passes and fails on a closure miss |

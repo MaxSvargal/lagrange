@@ -196,7 +196,7 @@ defmodule Lagrange.Loop.BaseConflictRuleTest do
     assert Enum.any?(AskStream.open(stream), &(&1["run"] == run.id))
     refute Enum.any?(rows(stream), &(&1["row"] == "rule_answer"))
 
-    assert subjects(root, branch(loop)) == ["Edit `lib/a.ex`"]
+    assert subjects(root, branch(loop)) == ["C 2.1"]
     assert git!(root, ["rev-list", "--merges", "main.." <> branch(loop)]) == ""
     wt = worktree(loop)
     assert Git.run!(wt, ["rev-parse", "HEAD"]) == git!(root, ["rev-parse", branch(loop)])

@@ -12,8 +12,9 @@ defmodule LagrangeWeb.TenantSession do
   second way does not fail -- it writes a session nothing reads, and the person
   is bounced back out of the workspace with no error anywhere to say why.
 
-  Two writers bind: `LagrangeWeb.OrganizationController` and the front door,
-  which creates an organization for a visitor's brief.
+  Two writers bind: `LagrangeWeb.SessionBinding.enter/3`, which a product's
+  organization picker and invitation page call, and the front door, which
+  creates an organization for a visitor's brief.
 
   ⚠️ Writes only: each reader matches the value its own way, so only the key's
   spelling and the single write are shared.

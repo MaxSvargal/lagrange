@@ -27,6 +27,17 @@ defmodule Lagrange.Hosting.Routing.CaddyReconcilerConfirmTest do
       do: {:reply, {:error, :admin_api_down}, :failing}
 
     def handle_call(:reconcile, _from, :confirming), do: {:reply, {:ok, 3}, :confirming}
+
+    def handle_call(:reconcile, from, :slow) do
+      Process.send_after(self(), {:answer, from}, 1_000)
+      {:noreply, :slow}
+    end
+
+    @impl true
+    def handle_info({:answer, from}, mode) do
+      GenServer.reply(from, {:ok, 3})
+      {:noreply, mode}
+    end
   end
 
   defp router(mode) do
@@ -48,12 +59,16 @@ defmodule Lagrange.Hosting.Routing.CaddyReconcilerConfirmTest do
   @tag subject:
          "Lagrange.Hosting.Routing.CaddyReconciler/router-never-answers-unconfirmed-within-bound-exit"
   test "a router that never answers is unconfirmed within the bound, not an exit" do
-    name = router(:silent)
+    assert CaddyReconciler.confirm(router(:silent), 200) == {:unconfirmed, :timeout}
+  end
 
-    {elapsed_us, answer} = :timer.tc(fn -> CaddyReconciler.confirm(name, 200) end)
+  @tag subject:
+         "Lagrange.Hosting.Routing.CaddyReconciler/router-never-answers-unconfirmed-within-bound-exit"
+  test "the bound is the caller's: a router answering a second after the call misses 200 ms and meets 5 s" do
+    name = router(:slow)
 
-    assert answer == {:unconfirmed, :timeout}
-    assert div(elapsed_us, 1000) < 2_000
+    assert CaddyReconciler.confirm(name, 200) == {:unconfirmed, :timeout}
+    assert CaddyReconciler.confirm(name, 5_000) == :ok
   end
 
   @tag subject: "Lagrange.Hosting.Routing.CaddyReconciler/router-host-router"

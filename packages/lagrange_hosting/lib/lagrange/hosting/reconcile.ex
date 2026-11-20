@@ -69,6 +69,7 @@ defmodule Lagrange.Hosting.Reconcile do
     {:ok, totals}
   after
     settle(&Lagrange.Hosting.Beam.Placements.release_dead/0)
+    settle(&Lagrange.Hosting.Beam.Placements.withdraw_stale_starts/0)
     settle(&Lagrange.Hosting.Beam.Placements.recount/0)
   end
 

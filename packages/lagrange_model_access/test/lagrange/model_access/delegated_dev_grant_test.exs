@@ -270,15 +270,15 @@ defmodule Lagrange.ModelAccess.DelegatedDevGrantTest do
   describe "reading the env, which is the half a build can be tested on" do
     @tag subject: "Lagrange.ModelAccess.Cli.Launch/named-variable-travels-name-value"
     test "a named variable travels as a {name, value} pair" do
-      with_env(%{"AXONN_TEST_CRED_A" => "value-a"})
+      with_env(%{"ACME_TEST_CRED_A" => "value-a"})
 
-      assert Env.dev_credential_env(["AXONN_TEST_CRED_A"]) ==
-               [{"AXONN_TEST_CRED_A", "value-a"}]
+      assert Env.dev_credential_env(["ACME_TEST_CRED_A"]) ==
+               [{"ACME_TEST_CRED_A", "value-a"}]
     end
 
     @tag subject: "Lagrange.ModelAccess.Cli.Launch/unset-variable-dropped-rather-passed"
     test "an unset variable is dropped rather than passed as nil" do
-      assert Env.dev_credential_env(["AXONN_TEST_CRED_A"]) == []
+      assert Env.dev_credential_env(["ACME_TEST_CRED_A"]) == []
     end
 
     # ⚠️ Not tidiness. `invocation_env/2` already clears every variable it is not
@@ -287,22 +287,22 @@ defmodule Lagrange.ModelAccess.DelegatedDevGrantTest do
     # those two different remedies.
     @tag subject: "Lagrange.ModelAccess.Cli.Launch/empty-variable-dropped-passed-empty"
     test "an empty variable is dropped, not passed as an empty credential" do
-      with_env(%{"AXONN_TEST_CRED_A" => ""})
+      with_env(%{"ACME_TEST_CRED_A" => ""})
 
-      assert Env.dev_credential_env(["AXONN_TEST_CRED_A"]) == []
+      assert Env.dev_credential_env(["ACME_TEST_CRED_A"]) == []
     end
 
     @tag subject: "Lagrange.ModelAccess.Cli.Launch/names-read-order-set-ones"
     test "names are read in order and the set ones survive" do
-      with_env(%{"AXONN_TEST_CRED_B" => "value-b"})
+      with_env(%{"ACME_TEST_CRED_B" => "value-b"})
 
-      assert Env.dev_credential_env(~w(AXONN_TEST_CRED_A AXONN_TEST_CRED_B)) ==
-               [{"AXONN_TEST_CRED_B", "value-b"}]
+      assert Env.dev_credential_env(~w(ACME_TEST_CRED_A ACME_TEST_CRED_B)) ==
+               [{"ACME_TEST_CRED_B", "value-b"}]
     end
 
     @tag subject: "Lagrange.ModelAccess.Cli.Launch/empty-name-list-never-reads"
     test "an empty name list never reads the env at all" do
-      with_env(%{"AXONN_TEST_CRED_A" => "value-a"})
+      with_env(%{"ACME_TEST_CRED_A" => "value-a"})
 
       assert Env.dev_credential_env([]) == []
     end

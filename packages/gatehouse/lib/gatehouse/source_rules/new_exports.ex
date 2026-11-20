@@ -229,8 +229,12 @@ defmodule Gatehouse.SourceRules.NewExports do
 
   defp label({module, name, arity}), do: "#{inspect(module)}.#{name}/#{arity}"
 
+  # Once per run for the same arguments, shared by every rule process
+  # (`testing/FR-1055`).
   defp git(root, args) do
-    case System.cmd("git", args, cd: root, stderr_to_stdout: true) do
+    case Gatehouse.SourceCache.once({:git, root, args}, fn _ ->
+           System.cmd("git", args, cd: root, stderr_to_stdout: true)
+         end) do
       {out, 0} -> {:ok, out}
       {out, _} -> {:error, out}
     end

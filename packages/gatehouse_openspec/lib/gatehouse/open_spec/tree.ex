@@ -49,6 +49,11 @@ defmodule Gatehouse.OpenSpec.Tree do
   @spec load(Path.t(), keyword()) :: t()
   def load(root \\ Gatehouse.Config.root(), settings \\ nil) do
     settings = settings || Gatehouse.OpenSpec.settings(root)
+
+    Gatehouse.SourceCache.once({__MODULE__, root, settings}, fn _ -> read_tree(root, settings) end)
+  end
+
+  defp read_tree(root, settings) do
     dir = settings[:root]
     changes = changes_dir(dir)
 

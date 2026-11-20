@@ -13,6 +13,13 @@ artifacts:
     instruction: |
       Create the proposal document that establishes WHY this change is needed.
 
+      Before drafting: run `mix gatehouse.openspec.related "<topic words>"`
+      and read its top 10. If an open change covers the topic, extend or
+      supersede it instead of writing a parallel one. Read
+      `mix gatehouse.brief --codemap` and `mix gatehouse.brief --change <id>`
+      for the contexts a related change touches, and `mix gatehouse.graph`
+      for the layer edges.
+
       Sections:
       - **Why**: 1-2 sentences on the problem or opportunity. What problem does this solve? Why now?
       - **What Changes**: Bullet list of changes. Be specific about new capabilities, modifications, or removals. Mark breaking changes with **BREAKING**.
@@ -205,6 +212,10 @@ artifacts:
       - Each scenario: `#### Scenario: <name>` with WHEN/THEN format
       - **CRITICAL**: Scenarios MUST use exactly 4 hashtags (`####`). Using 3 hashtags or bullets will fail silently.
       - Every requirement MUST have at least one scenario.
+      - Take each new requirement id from `mix gatehouse.openspec.id_next CAPABILITY [--count N]`
+        before writing its heading; it reserves the id for this branch. Never count on
+        from the highest id in view. An id already written by hand: claim it with
+        `mix gatehouse.openspec.id_next --claim ID`.
 
       New capabilities only: start the delta spec with a `## Purpose` section -
       one or two sentences (50+ characters, or `openspec validate --strict`

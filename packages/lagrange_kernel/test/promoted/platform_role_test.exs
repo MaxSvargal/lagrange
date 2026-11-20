@@ -11,11 +11,11 @@ defmodule Lagrange.Promoted.PlatformRoleTest do
 
   `accounts/FR-021` was graded here on promoting a template, which the
   later change that stopped gallery sharing removed; the role's only grant left is
-  the Admin badge, so FR-021 is graded on the badge in `apps/axonn_web`.
+  the Admin badge, so FR-021 is graded on the badge in `apps/acme_web`.
   """
   use Lagrange.Platform.DataCase, async: true
 
-  @moduletag app: :axonn
+  @moduletag app: :acme
 
   require Ash.Query
 

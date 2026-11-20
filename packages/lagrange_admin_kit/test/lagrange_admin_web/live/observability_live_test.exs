@@ -19,7 +19,7 @@ defmodule LagrangeAdminWeb.ObservabilityLiveTest do
     firing =
       Lagrange.Observability.fire_alert!(
         %{
-          rule: "axonn.slo.test.firing#{tag}.success",
+          rule: "acme.slo.test.firing#{tag}.success",
           resolves: :condition,
           burn: 20.0,
           fired_at: now
@@ -30,7 +30,7 @@ defmodule LagrangeAdminWeb.ObservabilityLiveTest do
     old =
       Lagrange.Observability.fire_alert!(
         %{
-          rule: "axonn.slo.test.old#{tag}.success",
+          rule: "acme.slo.test.old#{tag}.success",
           resolves: :condition,
           burn: 15.0,
           fired_at: DateTime.add(now, -9, :day)

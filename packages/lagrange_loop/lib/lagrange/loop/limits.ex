@@ -9,10 +9,14 @@ defmodule Lagrange.Loop.Limits do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.Store.Setting
+  require Ash.Query
+
+  alias Lagrange.Loop.Store.{Item, Loop, Setting}
 
   @slice "lagrange-runs.slice"
   @run_memory 2 * 1024 * 1024 * 1024
+  @limit_wait "the machine's limit of "
+  @share_wait "waiting: share "
 
   @doc "The user slice run and gate units live in (`deployment/FR-349`)."
   @spec slice() :: String.t()
@@ -94,6 +98,72 @@ defmodule Lagrange.Loop.Limits do
       {n, ""} -> n
       _ -> nil
     end
+  end
+
+  @doc """
+  The other repositories of the loop database that hold or want a slot
+  (`coding-loop/FR-522`), by repository root: `running`, their loops with no
+  outcome, and `waiting`, whether their watch's last tick left a change
+  waiting on the limit or on its share.
+  """
+  @spec holders(Path.t()) :: %{Path.t() => %{running: non_neg_integer(), waiting: boolean()}}
+  def holders(root) do
+    running =
+      Loop
+      |> Ash.Query.filter(repo_root != ^root and is_nil(outcome))
+      |> Ash.read!()
+      |> Enum.frequencies_by(& &1.repo_root)
+
+    waiting =
+      Item
+      |> Ash.Query.filter(
+        repo_root != ^root and kind == "wait" and is_nil(closed_at) and
+          (contains(reason, @limit_wait) or contains(reason, @share_wait))
+      )
+      |> Ash.read!()
+      |> MapSet.new(& &1.repo_root)
+
+    for repo <- Enum.uniq(Map.keys(running) ++ MapSet.to_list(waiting)), into: %{} do
+      {repo, %{running: Map.get(running, repo, 0), waiting: MapSet.member?(waiting, repo)}}
+    end
+  end
+
+  @doc "The start of the wait line at the machine's limit."
+  @spec limit_wait(pos_integer()) :: String.t()
+  def limit_wait(limit), do: "#{@limit_wait}#{limit} loops at once"
+
+  @doc """
+  The share of `limit` of one repository when the `holders` of `holders/1`
+  hold or want slots beside it: the limit over the repositories, at least 1.
+  """
+  @spec share(pos_integer(), map()) :: pos_integer()
+  def share(limit, holders) do
+    repos = 1 + Enum.count(holders, fn {_, h} -> h.running > 0 or h.waiting end)
+    max(1, div(limit, repos))
+  end
+
+  @doc "The wait line of a repository under its share at the limit."
+  @spec share_wait(pos_integer(), pos_integer(), map()) :: String.t()
+  def share_wait(share, limit, holders) do
+    held =
+      holders
+      |> Enum.filter(fn {_, h} -> h.running > 0 end)
+      |> Enum.sort_by(fn {repo, h} -> {-h.running, repo} end)
+      |> Enum.map_join(", ", fn {repo, h} -> "#{Path.basename(repo)}: #{h.running}" end)
+
+    "#{@share_wait}#{share} of #{limit}, held by #{held}"
+  end
+
+  @doc """
+  The wait line of a repository at or over its share while `starved`, other
+  repositories under it, wait.
+  """
+  @spec over_share_wait(pos_integer(), pos_integer(), [{Path.t(), map()}]) :: String.t()
+  def over_share_wait(share, limit, starved) do
+    names =
+      Enum.map_join(starved, ", ", fn {repo, h} -> "#{Path.basename(repo)}: #{h.running}" end)
+
+    "#{@share_wait}#{share} of #{limit} reached, left to #{names} under its share"
   end
 
   @doc "Sets the limit of turns at once; `nil` clears it."

@@ -1,5 +1,5 @@
 defmodule Gatehouse.GateSlotPeakTest do
-  # Sync: each test holds loopback ports it found by closing probes.
+  # Sync: node_global -- FR-1310/S1 reads its tree's resident peak, which async neighbours lower (1337 of 1500 MiB beside gate_slot_test); verification/FR-905/S4 suspends the node's one heap monitor.
   use ExUnit.Case, async: false
 
   # protects: testing/FR-1310, a gate run records the peak memory of its process tree; testing/FR-1311, a gate slot
@@ -13,18 +13,23 @@ defmodule Gatehouse.GateSlotPeakTest do
   @gib 1024 * @mib
 
   setup %{tmp_dir: dir} do
-    first = Gatehouse.Ports.free_block(1)
+    port = Gatehouse.Ports.heavy_port()
 
     env = [
-      {"GATEHOUSE_HEAVY_PORT", Integer.to_string(first + 100)},
+      {"GATEHOUSE_HEAVY_PORT", Integer.to_string(port)},
       {"XDG_STATE_HOME", dir},
       {"GATEHOUSE_GATE_SLOT", nil},
       {"GATEHOUSE_GATE_SLOTS", "1"},
       {"GATEHOUSE_GATE_SLOT_GIB", nil},
       {"GATEHOUSE_HEAVY_RUN", nil},
-      {"GATEHOUSE_LOCAL_ONLY", "1"}
+      {"GATEHOUSE_LOCAL_ONLY", "1"},
+      # A load the test sets (`testing/FR-1348`): 0.5 under any ceiling.
+      {"GATEHOUSE_LOADAVG", Path.join(dir, "loadavg")},
+      {"GATEHOUSE_SEAT_CPUS", "14"},
+      {"GATEHOUSE_LOAD_PER_CPU", nil}
     ]
 
+    File.write!(Path.join(dir, "loadavg"), "0.5 0.5 0.5\n")
     {:ok, env: env, dir: dir}
   end
 
@@ -115,15 +120,44 @@ defmodule Gatehouse.GateSlotPeakTest do
   describe "testing/FR-1310/S1" do
     @tag subject: "testing/FR-1310/S1"
     test "testing/FR-1310/S1 a run records its tree, not its largest process", context do
-      child =
-        "held = :binary.copy(<<1>>, 600_000_000); receive do after 10_000 -> IO.puts(byte_size(held)) end"
+      # By order, not by each child's own clock: a child holds its bytes and
+      # says so, then waits for its stdin to close, and the gate keeps both
+      # for 10 s from the moment both hold, so a slow boot of one child does
+      # not leave the two windows apart. The bytes are random and each holder
+      # reads one byte of every page twice a second, so a loaded host's
+      # memory compressor or pager does not shrink what `ps` reads.
+      child = ~S"""
+      held = :crypto.strong_rand_bytes(600_000_000)
+      IO.puts("held")
+      me = self()
+      spawn(fn -> IO.read(:eof); send(me, :eof) end)
+      touch = fn touch ->
+        for i <- 0..(byte_size(held) - 1)//4096, reduce: 0, do: (sum -> sum + :binary.at(held, i))
+        receive do :eof -> :ok after 500 -> touch.(touch) end
+      end
+      touch.(touch)
+      """
 
       gate =
         script(context, """
         Gatehouse.GateSlot.hold("mix gatehouse.run precommit", fn ->
-          own = :binary.copy(<<1>>, 400_000_000)
-          children = for _ <- 1..2, do: Task.async(fn -> System.cmd("elixir", ["-e", #{inspect(child)}]) end)
-          Task.await_many(children, 60_000)
+          own = :crypto.strong_rand_bytes(400_000_000)
+          elixir = System.find_executable("elixir")
+
+          children =
+            for _ <- 1..2,
+              do: Port.open({:spawn_executable, elixir}, [:binary, {:line, 64}, args: ["-e", #{inspect(child)}]])
+
+          for port <- children, do: (receive do {^port, {:data, {:eol, "held"}}} -> :ok end)
+          until = System.monotonic_time(:millisecond) + 10_000
+
+          touch = fn touch ->
+            for i <- 0..(byte_size(own) - 1)//4096, reduce: 0, do: (sum -> sum + :binary.at(own, i))
+            if System.monotonic_time(:millisecond) < until, do: (Process.sleep(500); touch.(touch))
+          end
+
+          touch.(touch)
+          Enum.each(children, &Port.close/1)
           IO.puts("own \#{byte_size(own)}")
         end, gate: "precommit")
         """)
@@ -224,6 +258,25 @@ defmodule Gatehouse.GateSlotPeakTest do
       release(first)
       heard(waiter, "in")
       release(waiter)
+    end
+  end
+
+  @tag scenario: "verification/FR-905/S4"
+  test "a run whose heap monitor does not answer keeps its value and reports the floor" do
+    assert Gatehouse.Capped.measure() == :heap
+    heaps = Process.whereis(Gatehouse.Capped.Heaps)
+    :sys.suspend(heaps)
+
+    try do
+      assert {:ok, :done, peak} =
+               Gatehouse.Capped.run(fn -> :done end, Gatehouse.Capped.cap(:step),
+                 sample: true,
+                 heaps_timeout: 50
+               )
+
+      assert peak == Gatehouse.Capped.Heaps.floor_bytes()
+    after
+      :sys.resume(heaps)
     end
   end
 end

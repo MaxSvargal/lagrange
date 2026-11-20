@@ -45,6 +45,43 @@ migrates what exists.
   Every row of `decisions.tsv` becomes a `decision` entry, once, with the
   source file left alone.
 
+## Amendment 2026-11-18 (rules and gates review)
+
+Added, closing rules review F15 (change C12):
+
+- Two kinds of operating state still live in personal files the loop
+  cannot read: standing permissions (a person's Markdown file under the
+  home directory) and the orchestrator's holds register with its lift
+  conditions (`lagrange-orchestrator/references/holds.md:6-9` says to keep
+  it "outside the repository"). The loop already keeps its own holds with
+  a lift text in `Lagrange.Loop.Store.Hold`, so the watch reads one kind
+  of hold and not the other.
+- **A standing permission is a declared rule** (`coding-loop/FR-546`).
+  It is an entry of `loop: [standing:]` in the repository config with an
+  id, what it grants, an owner and an expiry date. Each entry is a rule
+  of the registry of `declare-every-rule-in-one-registry`, so
+  `mix gatehouse.rules` lists it with its owner and end. An entry without
+  owner or expiry is refused when the config loads; an expired one
+  grants nothing and the watch raises it once.
+- **Orchestrator holds and claims live in the loop store**
+  (`coding-loop/FR-547`). `mix lagrange.loop pause --change NAME --lifts COND` writes a
+  `Lagrange.Loop.Store.Hold` row with a required lift condition; the
+  watch lifts a row whose machine condition is met (a change landed, a
+  lane handed back, a time passed) and lists the rest in `status`. The
+  holds register file and its reading by hand each cycle go.
+- The class table of `coding-loop/FR-228` gains rows for standing
+  entries (`truth`, the repository config) and for holds and claims
+  (`run`, the loop store); the import of `coding-loop/FR-232` stays the
+  path for `decisions.tsv`.
+- Related: `approve-small-work-by-a-standing-rule` keeps its own
+  `openspec: [approval_rules:]` design; when it is built, its rules
+  become `loop: [standing:]` entries of kind `approve`, not a second
+  section. This change does not edit it.
+- It deletes the holds register file as a source the orchestrator reads,
+  and the skill text that keeps it outside the repository.
+- New dependency: `declare-every-rule-in-one-registry`, which owns the
+  rule shape and `mix gatehouse.rules`.
+
 ## Already Covered, Not Repeated
 
 - `hand-the-orchestrator-to-a-fresh-session` (`coding-loop/FR-196` to
@@ -89,6 +126,9 @@ migrates what exists.
 - Replacing the person's decision on what a memory file is. A move is
   proposed and happens on a yes.
 - Chat transcripts. They are not state in any class.
+- Building the standing approval of `approve-small-work-by-a-standing-rule`:
+  this change gives it the entry shape, not its approval logic.
+- The rules registry itself: `declare-every-rule-in-one-registry` owns it.
 
 ## Metric
 
@@ -114,8 +154,8 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: adds `coding-loop/FR-228`, `FR-229`, `FR-230`, `FR-231`
-  and `FR-232`.
+- `coding-loop`: adds `coding-loop/FR-228`, `FR-229`, `FR-230`, `FR-231`,
+  `FR-232`, `FR-546` and `FR-547`.
 
 ## Impact
 
@@ -131,9 +171,21 @@ None.
   `merge-queue.md` become rendered views after the import; nothing in this
   change deletes or edits them.
 
+## Depends on
+
+- `declare-every-rule-in-one-registry` (amendment): a standing entry is
+  one of its rules, listed by its `mix gatehouse.rules`.
+- The dependencies already in `.openspec.yaml` stay as they are.
+
 ## Consumers
 
 - Every orchestrator session and every person who reads the queue.
   Escape hatch: before the import, nothing changes; after it, the view
   files are regenerated on demand and the source rows stay in the
   imported file.
+- Standing permissions and holds (amendment): every orchestrator session
+  and the watch. Cost: the person moves each standing permission into a
+  `loop: [standing:]` entry with an owner and an expiry, and the
+  orchestrator places holds with `mix lagrange.loop pause --change`. Escape hatch:
+  a hold whose condition no machine can test carries a `person:` lift
+  and stays until a person lifts it.

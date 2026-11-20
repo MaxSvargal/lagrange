@@ -7,7 +7,7 @@ defmodule Ops.Gates.OldNamesTest do
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: dir} do
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: dir)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: dir)
     :ok
   end
 
@@ -217,9 +217,41 @@ defmodule Ops.Gates.OldNamesTest do
   end
 
   @tag subject: "Ops.Gates.SourceRules.OldNames.rules/0/walks-no-ignored-symlink-loop"
+  @tag scenario: "testing/FR-1359/S1"
+  test "a fixture row in a package is refused", %{tmp_dir: dir} do
+    SourceRules.load()
+
+    put(
+      dir,
+      "ops/baselines/old_names.tsv",
+      "packages/pkg/test/**\taxonn\ttest fixture: a sample name\n" <>
+        "packages/pkg/test/**\taxonn\ttest fixture: persisted: not a prefix\n"
+    )
+
+    assert [%{file: "ops/baselines/old_names.tsv", line: 1, message: message}, %{line: 2}] =
+             dir |> SourceRules.findings("old_names_package_rows") |> Enum.sort_by(& &1.line)
+
+    assert message =~ "testing/FR-1359"
+  end
+
+  @tag scenario: "testing/FR-1359/S2"
+  test "a kept reason in a package and any reason outside one pass", %{tmp_dir: dir} do
+    SourceRules.load()
+
+    put(
+      dir,
+      "ops/baselines/old_names.tsv",
+      "packages/pkg/priv/repo/migrations/**\taxonn\tpersisted: migrations already run\n" <>
+        "{packages,ops}/**\torganization\tupgrade: notes\n" <>
+        "docs/**\taxonn\treference: a worked example\n"
+    )
+
+    assert [] = SourceRules.findings(dir, "old_names_package_rows")
+  end
+
   test "an ignored directory linking back to the checkout is not walked" do
     dir = outside_tmp("old-names")
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: dir)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: dir)
     SourceRules.load()
     put(dir, ".gitignore", "tmp/\n")
     put(dir, "packages/pkg/lib/pkg.ex", "AXONN_NEW_KNOB\n")

@@ -125,13 +125,9 @@ defmodule Lagrange.Engine.Roles.OutputContract do
     end
   end
 
-  @doc "The English name of a locale a run records (`\"en\"`, `\"ru\"`), or `nil`."
+  @doc "The English name of a locale a run records (`\"en\"`, `\"zh\"`), or `nil` for an undeclared one."
   @spec language_name(String.t() | atom() | nil) :: String.t() | nil
-  # ⚠️ Named here, not read from the accounts' locale list: a reference into
-  # Accounts is an edge `DomainGraphBaselineTest` would have to admit.
-  def language_name(locale) when locale in [:en, "en"], do: "English"
-  def language_name(locale) when locale in [:ru, "ru"], do: "Russian"
-  def language_name(_unknown), do: nil
+  def language_name(locale), do: Lagrange.Config.locale_name(locale, :english)
 
   @doc """
   The JSON Schema a schema reply is held to (`agents/FR-281`): an object

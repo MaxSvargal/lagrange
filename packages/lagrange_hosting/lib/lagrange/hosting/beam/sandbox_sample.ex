@@ -1,7 +1,8 @@
 defmodule Lagrange.Hosting.Beam.SandboxSample do
   @moduledoc """
   One reading of the memory a sandbox's scope used since the last reading,
-  kept against its environment (`sandbox/FR-287`). Pruned after 15 days;
+  kept against its environment (`sandbox/FR-287`), or against its template's
+  key for a sandbox with none (`sandbox/FR-322`). Pruned after 15 days;
   `Lagrange.Hosting.Beam.Placements` reserves from the last seven. Platform-only,
   like `Gateway`.
   """

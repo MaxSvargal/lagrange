@@ -179,6 +179,17 @@ defmodule Lagrange.Engine.Flow.Dsl.Extension do
         name: [type: :atom, required: true],
         flow: [type: :atom, required: true],
         parent: [type: {:in, [:cancel, :detach]}, default: :cancel],
+        detached: [
+          type: :boolean,
+          default: false,
+          doc: "The parent goes on without waiting, and reads the child at `joins_at`."
+        ],
+        joins_at: [type: :atom, doc: "The later step that reads a detached child's outcome."],
+        forwards: [
+          type: {:list, :atom},
+          default: [],
+          doc: "The signals the parent hands on to a detached child."
+        ],
         attempts: [type: :pos_integer, default: 3],
         next: [type: :atom]
       ] ++ @words_schema ++ @was_schema

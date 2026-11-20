@@ -61,7 +61,7 @@ An Ash change, `Lagrange.Engine.Changes.ReplaceNul`, walks the listed map attrib
 
 ### D7. The run feed follows the chat studio (amended 2026-11-05)
 
-`split-the-core-from-the-agent-studio` moves the chat studio, run feed included (its placement table, row one), from `lagrange_web_kit` into Axonn's repository at its task 3.1. `LagrangeWeb.Shell.Live.RunFeed`, `TranscriptPane` and their tests leave together by `ops/moved.tsv`. This change follows the move instead of racing it:
+`split-the-core-from-the-agent-studio` moves the chat studio, run feed included (its placement table, row one), from `lagrange_web_kit` into Axonn's repository at its task 3.1. `LagrangeWeb.RunFeed`, `TranscriptPane` and their tests leave together by `ops/moved.tsv`. This change follows the move instead of racing it:
 
 - Task 1.3 lands in Lagrange before split-the-core's task 3.1. The test `test/lagrange_web/shell/live/run_feed_catch_up_test.exs` then moves with `RunFeed` as a row of `ops/moved.tsv`, and `web-shell/FR-412` is one of the REMOVED deltas split-the-core's task 1.3 lists, since its only holding test leaves. Axonn's copy keeps the scenario ids in its test tags, so the behaviour stays graded in Axonn's tree.
 - If split-the-core's task 3.1 lands first, task 1.3 cannot be done in Lagrange: the file it edits is gone. It becomes a change in Axonn's tree on the moved module, and `web-shell/FR-412` leaves this change. This change's `contract.yaml` is read-only, so that exit is a Spec Change Request a person answers; the agent writes the SCR and does not edit the contract.

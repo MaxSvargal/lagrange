@@ -3,8 +3,8 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
   The commit gate runs beside the agent (`testing/FR-1033`): the plugin's
   `PreToolUse` hook keeps the guards and the red-verdict refusal in front of
   a commit, and its `PostToolUse` hook starts the rest of the gate detached,
-  recording the verdict by tree hash. `mix` is a stub whose gate sleeps
-  `STUB_SLEEP` seconds and fails `format` on `lib/a.ex` while `lib/bad.ex`
+  recording the verdict by tree hash. `mix` is a stub whose gate waits until
+  the file `STUB_HOLD` names exists, when it is set, and fails `format` on `lib/a.ex` while `lib/bad.ex`
   exists; its `readonly` step blocks a staged path under `locked/`.
   """
   use ExUnit.Case, async: true
@@ -32,7 +32,7 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
           exit 1
         fi ;;
       "gatehouse.run precommit --json"|precommit)
-        sleep "${STUB_SLEEP:-0}"
+        while [ -n "${STUB_HOLD:-}" ] && [ ! -e "$STUB_HOLD" ]; do sleep 0.1; done
         for link in _build/*/lib/*/*; do
           if [ -L "$link" ] && [ ! -e "$link" ]; then
             printf '{"name":"compile","status":"failed","findings":[{"file":"%s","line":null,"message":"dangles"}],"fix":""}\\n' "$link"
@@ -84,7 +84,7 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
       {"TMPDIR", ctx.tmp_dir},
       {"GATEHOUSE_LOOP", nil},
       {"GATEHOUSE_ACTOR", nil},
-      {"STUB_SLEEP", "0"}
+      {"STUB_HOLD", nil}
     ] ++ extra
   end
 
@@ -156,11 +156,18 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
   @tag timeout: 120_000
   @tag scenario: "testing/FR-1033/S1"
   test "testing/FR-1033/S1 a commit returns at once and its verdict lands later", ctx do
-    assert {:ok, elapsed} = agent_commit(ctx, "lib/b.ex", "b", [{"STUB_SLEEP", "30"}])
-    assert elapsed < 5_000, "the commit took #{elapsed} ms"
+    # By order, not the clock: the gate holds until the test writes `hold`,
+    # so a commit that waited for its gate never returns and meets the
+    # test's timeout.
+    hold = Path.join(ctx.tmp_dir, "hold")
+    assert {:ok, _elapsed} = agent_commit(ctx, "lib/b.ex", "b", [{"STUB_HOLD", hold}])
 
     tree = tree(ctx)
-    assert %{"status" => "ok", "commit" => commit} = await_verdict(ctx, tree, 60_000)
+    assert git!(ctx.project, ["log", "-1", "--format=%s"]) == "b"
+    assert Verdicts.fetch(ctx.project, tree, "precommit") == nil
+
+    File.write!(hold, "")
+    assert %{"status" => "ok", "commit" => commit} = await_verdict(ctx, tree, 110_000)
     assert commit == git!(ctx.project, ["rev-parse", "HEAD"])
 
     # The gate ran once, as the agent, outside the agent's worktree.
@@ -299,6 +306,7 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
     assert %{"status" => "ok"} = await_verdict(ctx, tree(ctx), 30_000)
   end
 
+  @tag scenario: "testing/FR-1175/S2"
   test "testing/FR-1175/S2 the shadow's build links resolve as in the checkout", ctx do
     shared = Path.join(ctx.tmp_dir, "shared/deps")
     File.mkdir_p!(Path.join(shared, "x/include"))
@@ -346,5 +354,43 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
     assert finding =~ "could not compile dependency :lagrange_engine"
     assert finding =~ log
     assert Path.wildcard(Path.join(ctx.tmp_dir, "gatehouse-shadow-*/_build")) == []
+  end
+
+  # A subagent's hook input: the same command and cwd, with `agent_id`.
+  defp agent_hook(ctx, script, command) do
+    input = Path.join(ctx.tmp_dir, "agent-#{System.unique_integer([:positive])}.json")
+
+    File.write!(
+      input,
+      JSON.encode!(%{tool_input: %{command: command}, cwd: ctx.project, agent_id: "a1"})
+    )
+
+    System.cmd("bash", ["-c", ~s("$0" < "$1" 2>&1), Path.join(@scripts, script), input],
+      env: env(ctx, [])
+    )
+  end
+
+  @tag scenario: "testing/FR-1033/S3"
+  test "testing/FR-1033/S3 a subagent's commit starts no guard boot and queues no gate", ctx do
+    File.write!(Path.join(ctx.project, "lib/b.ex"), "b\n")
+    git!(ctx.project, ["add", "-A"])
+
+    assert {_, 0} = agent_hook(ctx, "precommit.sh", "git commit -qm b")
+    git!(ctx.project, ["commit", "-qm", "b"])
+    assert {_, 0} = agent_hook(ctx, "background-gate.sh", "git commit -qm b")
+
+    refute File.exists?(ctx.log)
+    queue = Path.join(Path.dirname(Verdicts.path(ctx.project)), "background")
+    refute File.exists?(queue)
+  end
+
+  test "a subagent's commit over a red verdict is still refused", ctx do
+    assert {:ok, _} = agent_commit(ctx, "lib/bad.ex", "bad")
+    assert %{"status" => "failed"} = await_verdict(ctx, tree(ctx), 30_000)
+    File.write!(Path.join(ctx.project, "lib/c.ex"), "c\n")
+    git!(ctx.project, ["add", "-A"])
+
+    assert {output, 2} = agent_hook(ctx, "precommit.sh", "git commit -qm c")
+    assert output =~ "red precommit verdict"
   end
 end

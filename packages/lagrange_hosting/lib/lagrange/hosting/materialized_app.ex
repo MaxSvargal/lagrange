@@ -68,6 +68,7 @@ defmodule Lagrange.Hosting.MaterializedApp do
   alias Lagrange.Hosting.ApplicationEnv
   alias Lagrange.Hosting.Credentials
   alias Lagrange.Hosting.MixCommand
+  alias Lagrange.Hosting.StartRepair
   alias Lagrange.Hosting.Schema
   alias Lagrange.Hosting.Slots
 
@@ -164,9 +165,9 @@ defmodule Lagrange.Hosting.MaterializedApp do
     # reachable, and answering nothing.
     :ok = Credentials.ensure(record)
 
-    case Lagrange.Hosting.execute_in_sandbox(record, {"sh", ["-c", start_script()]},
-           timeout: 600_000
-         ) do
+    script = start_script(@workspace, migrate: StartRepair.migrate(record))
+
+    case Lagrange.Hosting.execute_in_sandbox(record, {"sh", ["-c", script]}, timeout: 600_000) do
       {:ok, %{exit_status: 0}} -> :ok
       {:ok, %{exit_status: status}} -> {:error, {:app_would_not_start, status}}
       {:error, reason} -> {:error, reason}
@@ -199,7 +200,11 @@ defmodule Lagrange.Hosting.MaterializedApp do
 
   def start(record, slot) do
     :ok = Credentials.ensure(record)
-    script = slot_script(slot, Slots.port(slot, record.service_port))
+
+    script =
+      slot_script(slot, Slots.port(slot, record.service_port),
+        migrate: StartRepair.migrate(record)
+      )
 
     case Lagrange.Hosting.execute_in_sandbox(record, {"sh", ["-c", script]}, timeout: 600_000) do
       {:ok, %{exit_status: 0}} -> :ok
@@ -275,9 +280,10 @@ defmodule Lagrange.Hosting.MaterializedApp do
   that exits with an error moves aside to `#{@failed_release}` and the slot
   starts from source (`sandbox/FR-289`); one stopped by a signal does not.
   """
-  @spec slot_script(Slots.slot(), pos_integer()) :: String.t()
-  def slot_script(slot, port) do
+  @spec slot_script(Slots.slot(), pos_integer(), keyword()) :: String.t()
+  def slot_script(slot, port, opts \\ []) do
     dir = Slots.dir(slot)
+    migrate = Keyword.get(opts, :migrate, false)
 
     """
     cd #{dir} || exit 64
@@ -291,22 +297,28 @@ defmodule Lagrange.Hosting.MaterializedApp do
     #{Schema.prewarm_command()}
     #{MixCommand.command("mix deps.get")} >>"$log" 2>&1 || exit 65
     rm -rf #{@published_build}; mkdir -p #{@published_build} || exit 67
-    [ -d _build/dev ] && cp -a _build/dev/. #{@published_build}/
-    MIX_BUILD_PATH=#{dir}/#{@published_build} nohup mix run --no-compile --no-start --no-halt -e '#{launcher(slot)}' >>"$log" 2>&1 &
+    [ ! -d _build/dev ] || cp -a _build/dev/. #{@published_build}/
     }
+    launch() { MIX_BUILD_PATH=#{dir}/#{@published_build} mix run --no-compile --no-start --no-halt -e '#{launcher(slot)}'; }
     if [ -x #{@release_bin} ]; then
       (
         trap '' HUP
+        #{StartRepair.migrated(migrate, @workspace, "prod")}
         RELEASE_DISTRIBUTION=none ERL_AFLAGS="-lagrange-slot=#{slot}" #{@release_bin} start
         status=$?
         if [ "$status" -ne 0 ] && [ "$status" -lt 128 ]; then
           echo "#{@release_failed} $status; starting from source"
           rm -rf #{@failed_release}; mv _release #{@failed_release}
-          from_source
+          from_source && #{StartRepair.healed("launch")}
         fi
       ) >>"$log" 2>&1 &
     else
       from_source
+      (
+        trap '' HUP
+        #{StartRepair.migrated(migrate, @workspace)}
+        #{StartRepair.healed("launch")}
+      ) >>"$log" 2>&1 &
     fi
     echo started
     """
@@ -372,8 +384,8 @@ defmodule Lagrange.Hosting.MaterializedApp do
 
   ⚠️ No value appears in the script. Both files are sourced, never inlined.
   """
-  @spec start_script(String.t()) :: String.t()
-  def start_script(workspace \\ @workspace) do
+  @spec start_script(String.t(), keyword()) :: String.t()
+  def start_script(workspace \\ @workspace, opts \\ []) do
     """
     cd #{workspace} || exit 64
     log=#{@log_path}
@@ -384,7 +396,11 @@ defmodule Lagrange.Hosting.MaterializedApp do
     #{Schema.prewarm_command()}
     #{MixCommand.command("mix deps.get")} >>"$log" 2>&1 || exit 65
     #{boot_mark()}
-    nohup mix phx.server >>"$log" 2>&1 &
+    (
+    trap '' HUP
+    #{StartRepair.migrated(Keyword.get(opts, :migrate, false), workspace)}
+    #{StartRepair.healed("mix phx.server")}
+    ) >>"$log" 2>&1 &
     echo started
     """
   end

@@ -97,6 +97,66 @@ profile keys, because push is what differs between hosts.
   role's prompt, makes the shipped skills defer to it, and keeps the
   long and medium dash out of the commit subjects the runner writes.
 
+## Amendment 2026-11-18 (rules and gates review)
+
+Added, closing gates review F15 and the Lagrange side of its change 8:
+
+- A product still grades through hand-written alias lists and a gate
+  bridge. RESHER's `mix.exs` carries its own `precommit` and `prepush`
+  lists, an `openspec.check` alias (`mix.exs:212`) that shadows the
+  platform task of that name, and contract test paths chosen by an
+  environment variable (`mix.exs:41`); its readonly, ceilings, text,
+  ash_sync, approve and contract verify checks are its own modules under
+  `tools/gates/`. `gate_commands` of `coding-loop/FR-213` keeps that
+  shape alive instead of retiring it.
+- **The loop grades a preset product through the platform runner**
+  (`coding-loop/FR-548`): under `gates: [preset: :product]` every grading
+  is `mix gatehouse.run`, preflight refuses `gate_commands` next to the
+  preset, and the adoption text gives the preset with a product pack as
+  the way in. `gate_commands` stays only as the route of a product not
+  yet on the preset, and a last task removes it once no consumer sets it
+  (design D11).
+- **The product preset runs the platform's checks with product settings**
+  (`gates/FR-061`): readonly, ceilings, text, ash_sync, approve and
+  contract verify are configured platform checks; a product's own checks
+  are a pack (`verification/FR-1286` of
+  `rebuild-the-gates-on-one-check-kernel`); a product ceiling is a
+  ledger declaration, so a bookkeeping kind (`verification/FR-1320`); a
+  pack check may not take a platform check's id.
+- **No alias shadows a platform task** (`gates/FR-062`): an `aliases`
+  check in the preset fails an alias named like a task a Lagrange
+  package defines (`openspec.check` among them) and a `precommit` or
+  `prepush` alias that is not `gatehouse.run <gate>`.
+- **A text rule may ratchet per file** (`verification/FR-1335`), so a
+  product can hold a count it has not yet cleared (Cyrillic lines, for
+  example) without a module of its own.
+- **Contract test paths come from one helper** (`verification/FR-1336`):
+  `Gatehouse.OpenSpec.ContractPaths` and
+  `mix gatehouse.openspec.contract_paths` choose by change status, with
+  no environment variable.
+- It deletes, once the last consumer has moved, the `gate_commands` and
+  `mutation_command` keys and their argv route (design D11).
+- New dependencies: `guard-an-agents-writes-from-the-readonly-setting`
+  (#5, the readonly check), `install-git-hooks-from-gatehouse-only`
+  (#7), `run-every-agent-guard-from-one-hook-entry` (#8),
+  `run-lagrange-on-the-framework-preset` (#10, the preset shape this
+  change extends), `record-one-verdict-per-tree` (#13, the verdict the
+  loop reads) and `land-every-lane-through-one-queue` (#14).
+
+Note for RESHER (RESHER's own change, not a task or requirement here):
+after #5 `guard-an-agents-writes-from-the-readonly-setting`, #7
+`install-git-hooks-from-gatehouse-only`, #8
+`run-every-agent-guard-from-one-hook-entry`, #10
+`run-lagrange-on-the-framework-preset`, #13 `record-one-verdict-per-tree`
+and #14 `land-every-lane-through-one-queue` land, RESHER retires
+`.claude/hooks/protected_paths.sh`, `shell_writes.awk`,
+`config/readonly_paths.txt`, `ResherGates.Readonly`,
+`ResherGates.Approve`, `ResherGates.LoopGates`, the cyrillic and dash
+lints, its own `session_start.sh`, `.githooks/` and vendored `lagrange-*`
+skills, the shadowing `openspec.check` alias and the hand-written gate
+lists; enables the plugin; moves `RESHER_ROLE` to a declared clean-room
+seat; and runs on `preset: :product`.
+
 ## Non-Goals
 
 - Changing what the loop does by default. Every default equals today's
@@ -114,6 +174,10 @@ profile keys, because push is what differs between hosts.
   stop short of it and say where.
 - Replacing the product's gates with gatehouse. A product may move
   there later (`gate_commands` then empties); nothing here forces it.
+  The amendment gives that move its platform half (the preset, its
+  checks and the alias check); the product's own move is its change.
+- The packs mechanism and bookkeeping ledgers: `verification/FR-1286`
+  and `verification/FR-1320` own them; this change configures them.
 - The person marker's default. Whether `{person: ...}` joins the
   default skip list is a question for the owner (design, Open
   Questions); a product adds it with `wait_on: [markers: [...]]`.
@@ -141,7 +205,10 @@ None.
 
 - `coding-loop`: adds `coding-loop/FR-212` to `coding-loop/FR-218`.
   `coding-loop/FR-215` also widens the host profile's key list that
-  `coding-loop/FR-140` closes (design D5).
+  `coding-loop/FR-140` closes (design D5). The amendment adds
+  `coding-loop/FR-548`.
+- `gates`: adds `gates/FR-061` and `gates/FR-062`.
+- `verification`: adds `verification/FR-1335` and `verification/FR-1336`.
 
 ## Impact
 
@@ -155,6 +222,23 @@ None.
   optional text transform; the shipped `lagrange-lane-protocol` and
   `lagrange-reviewer` skills defer to the prompt's language field.
 - No resource, migration or database change.
+- Amendment: `packages/gatehouse` (the `:product` preset's check list,
+  `Gatehouse.Checks.Aliases`, the `ratchet:` option of the text check,
+  the registry's id clash refusal) and `packages/gatehouse_openspec`
+  (`Gatehouse.OpenSpec.ContractPaths` and
+  `mix gatehouse.openspec.contract_paths`).
+
+## Depends on
+
+- `guard-an-agents-writes-from-the-readonly-setting`,
+  `install-git-hooks-from-gatehouse-only`,
+  `run-every-agent-guard-from-one-hook-entry`,
+  `run-lagrange-on-the-framework-preset`, `record-one-verdict-per-tree`
+  and `land-every-lane-through-one-queue` (amendment): the readonly
+  check, the hook installer and the one guard entry a preset product
+  takes, the preset shape, the verdict the loop reads and the queue a
+  ready branch enters.
+- The dependencies already in `.openspec.yaml` stay as they are.
 
 ## Consumers
 
@@ -175,7 +259,16 @@ that a task waiting on a person file is no longer started (set
 today's behaviour, and scenarios `coding-loop/FR-213/S2`,
 `coding-loop/FR-214/S3` and `coding-loop/FR-218/S1` check it.
 
+Amendment consumers: every product on `gates: [preset: :product]`. Cost:
+its `precommit` and `prepush` aliases become `gatehouse.run <gate>`, an
+alias that shadows a platform task is renamed or deleted, its own checks
+move into a pack, and its ceilings into ledger declarations. Escape
+hatch: a product not yet on the preset keeps `gate_commands` until the
+removal task, and the `aliases` check runs only under the preset.
+
 ## Evidence
 
 - RESHER's design D8, table G1 to G8, read 2026-11-07.
+- Gates review 2026-11-18, F15 and change 8; RESHER `mix.exs` lines 41,
+  169, 212, 213 and 234, and `tools/gates/`, read 2026-11-18.
 - The code lines named under Why, read at `6b2c973a3`.

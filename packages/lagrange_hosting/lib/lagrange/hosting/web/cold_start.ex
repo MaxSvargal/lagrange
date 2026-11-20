@@ -27,28 +27,89 @@ defmodule Lagrange.Hosting.Web.ColdStart do
   | `:running`, the edge's dial failed | `503` + `Retry-After`, one application check queued |
   | `:running` | `503` + `Retry-After` -- the route is missing; a `Lagrange.Hosting.Routing.CaddyReconciler` pass is requested |
 
-  Nothing here waits for the sandbox: the start runs as
-  `Lagrange.Hosting.Workers.ColdStartWorker`, and the page reloads to look again.
+  The start runs as `Lagrange.Hosting.Workers.ColdStartWorker`. Where a row
+  above says the `503` for a waking sandbox (`:stopped`, `:starting`,
+  `:provisioning`, or a repair just enqueued):
+
+  * a cookie-less `GET` or `HEAD` with no `Authorization`, for a path the
+    environment's `Lagrange.Hosting.Routing.PageSnapshot` holds, gets the
+    snapshot at once: `200`, `Cache-Control: no-store`, `X-Lagrange-Snapshot`
+    with the capture time, and, on HTML, a saved-copy banner and a script that
+    probes the page with `HEAD` and `X-Lagrange-Snapshot-Probe` until it stops
+    getting `503`, then reloads it or sends the form it held (`sandbox/FR-331`);
+  * any other request is held up to `hold_ms` while the start runs, then gets a
+    `307` to the same URL if the sandbox runs, else the `503`. At most 32 are
+    held per environment, in the `Holds` registry; one over the bound, and the
+    probe, are answered at once (`sandbox/FR-332`).
 
   Configured under `config :lagrange_hosting, Lagrange.Hosting.Web.ColdStart`:
-  `platform_hosts:`, more hostnames that skip the lookup, and
-  `retry_after_seconds:`.
+  `platform_hosts:`, more hostnames that skip the lookup,
+  `retry_after_seconds:`, `hold_ms:` (8000; `0` turns the hold off) and
+  `snapshot_max_bytes:` (5 MB; `0` turns the capture off).
   """
   @moduledoc tier: :public
   @behaviour Plug
 
   import Plug.Conn
 
+  alias Lagrange.Hosting.GatewayBackend
+  alias Lagrange.Hosting.Routing
   alias Lagrange.Hosting.Routing.CaddyClient
   alias Lagrange.Hosting.Routing.CaddyReconciler
   alias Lagrange.Hosting.Routing.HostResolution
-  alias Lagrange.Hosting.GatewayBackend
+  alias Lagrange.Hosting.Routing.PageSnapshot
   alias Lagrange.Hosting.Workers.ColdStartWorker
 
   require Logger
 
   # Seconds. Short: the page's refresh interval is what the requester feels.
   @default_retry_after 5
+
+  @default_hold_ms 8_000
+  @hold_bound 32
+  @default_snapshot_max_bytes 5_000_000
+  @hold_poll_ms 250
+  @probe_header "x-lagrange-snapshot-probe"
+
+  @swap_script ~S"""
+  (function () {
+    var live = false, held = null, tries = 0;
+    var banner = document.getElementById("lagrange-snapshot");
+    document.addEventListener("submit", function (event) {
+      if (live) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      held = { form: event.target, submitter: event.submitter || null };
+      if (banner) banner.textContent = "Waking up, your form is sent as soon as the site answers";
+    }, true);
+    function token(html) {
+      var doc = new DOMParser().parseFromString(html, "text/html");
+      var meta = doc.querySelector('meta[name="csrf-token"]');
+      var input = doc.querySelector('input[name="_csrf_token"]');
+      return (meta && meta.content) || (input && input.value) || null;
+    }
+    function send() {
+      live = true;
+      var form = held.form, submitter = held.submitter;
+      fetch(location.href, { cache: "no-store", credentials: "same-origin" })
+        .then(function (response) { return response.text(); })
+        .then(function (html) {
+          var fresh = token(html);
+          if (!fresh) return;
+          form.querySelectorAll('input[name="_csrf_token"]').forEach(function (input) { input.value = fresh; });
+        })
+        .catch(function () {})
+        .then(function () { form.requestSubmit(submitter); });
+    }
+    function probe() {
+      tries += 1;
+      fetch(location.href, { method: "HEAD", cache: "no-store", credentials: "omit", headers: { "x-lagrange-snapshot-probe": "1" } })
+        .then(function (response) { response.status === 503 ? later() : (held ? send() : location.reload()); }, later);
+    }
+    function later() { if (tries < 300) setTimeout(probe, 1000); }
+    later();
+  })();
+  """
 
   @impl Plug
   def init(opts), do: opts
@@ -126,7 +187,8 @@ defmodule Lagrange.Hosting.Web.ColdStart do
 
   # A drifted `:always_running` environment is repaired, and so is one whose
   # row reads `stopped`: it owes a running sandbox, and the idle sweep may have
-  # stopped it while it was `:on_demand`. One reporting `:unknown` is a fault.
+  # stopped it while it was `:on_demand`, or pressure eviction under load
+  # (`sandbox/FR-329`). One reporting `:unknown` is a fault.
   defp answer(conn, host, environment_id, %{availability_mode: :always_running} = report)
        when report.state != :running do
     if drifted?(report) or owed_start?(report) do
@@ -159,13 +221,13 @@ defmodule Lagrange.Hosting.Web.ColdStart do
     wake(conn, environment_id)
   end
 
-  defp answer(conn, _host, _environment_id, %{state: state})
+  defp answer(conn, _host, environment_id, %{state: state})
        when state in [:starting, :provisioning] do
-    starting(conn)
+    waking(conn, environment_id)
   end
 
   defp answer(conn, host, environment_id, %{state: :running}) do
-    case get_req_header(conn, CaddyClient.failed_header()) do
+    case Enum.flat_map(CaddyClient.failed_headers(), &get_req_header(conn, &1)) do
       [] -> route_missing(conn, host)
       [_status | _rest] -> upstream_failed(conn, environment_id)
     end
@@ -245,9 +307,9 @@ defmodule Lagrange.Hosting.Web.ColdStart do
   # Every request in a herd calls this; `ColdStartWorker`'s unique index makes
   # it one job.
   defp wake(conn, environment_id) do
-    case ColdStartWorker.request(environment_id) do
+    case ColdStartWorker.request(environment_id, visitor: true) do
       {:ok, _job} ->
-        starting(conn)
+        waking(conn, environment_id)
 
       {:error, reason} ->
         Logger.error(
@@ -256,6 +318,120 @@ defmodule Lagrange.Hosting.Web.ColdStart do
 
         unavailable(conn)
     end
+  end
+
+  defp waking(conn, environment_id) do
+    case snapshot(conn, environment_id) do
+      %PageSnapshot{} = page -> serve_snapshot(conn, page)
+      nil -> held(conn, environment_id)
+    end
+  end
+
+  @doc false
+  @spec hold_bound() :: pos_integer()
+  def hold_bound, do: @hold_bound
+
+  @doc false
+  @spec snapshot_max_bytes() :: non_neg_integer()
+  def snapshot_max_bytes,
+    do: Keyword.get(config(), :snapshot_max_bytes, @default_snapshot_max_bytes)
+
+  defp held(conn, environment_id) do
+    hold_ms = Keyword.get(config(), :hold_ms, @default_hold_ms)
+
+    if hold_ms > 0 and get_req_header(conn, @probe_header) == [] and
+         Process.whereis(__MODULE__.Holds) do
+      {:ok, _owner} = Registry.register(__MODULE__.Holds, environment_id, nil)
+
+      try do
+        if Registry.count_match(__MODULE__.Holds, environment_id, :_) <= @hold_bound and
+             awake?(environment_id, System.monotonic_time(:millisecond) + hold_ms) do
+          again(conn)
+        else
+          starting(conn)
+        end
+      after
+        Registry.unregister(__MODULE__.Holds, environment_id)
+      end
+    else
+      starting(conn)
+    end
+  end
+
+  defp awake?(environment_id, deadline) do
+    case GatewayBackend.sandbox_report(environment_id) do
+      {:ok, %{state: :running}} ->
+        true
+
+      _not_yet ->
+        remaining = deadline - System.monotonic_time(:millisecond)
+
+        if remaining > 0 do
+          Process.sleep(min(@hold_poll_ms, remaining))
+          awake?(environment_id, deadline)
+        else
+          false
+        end
+    end
+  end
+
+  defp again(conn) do
+    location =
+      if conn.query_string == "",
+        do: conn.request_path,
+        else: conn.request_path <> "?" <> conn.query_string
+
+    conn
+    |> put_resp_header("location", location)
+    |> put_resp_header("cache-control", "no-store")
+    |> send_resp(307, "")
+    |> halt()
+  end
+
+  defp snapshot(%Plug.Conn{method: method} = conn, environment_id)
+       when method in ["GET", "HEAD"] do
+    anonymous? =
+      Enum.all?(["cookie", "authorization", @probe_header], &(get_req_header(conn, &1) == []))
+
+    with true <- anonymous?,
+         {:ok, %PageSnapshot{} = page} <-
+           Routing.page_snapshot(environment_id, conn.request_path, authorize?: false) do
+      page
+    else
+      _none -> nil
+    end
+  end
+
+  defp snapshot(_conn, _environment_id), do: nil
+
+  defp serve_snapshot(conn, %PageSnapshot{} = page) do
+    body =
+      if page.content_type =~ ~r/html/i, do: marked(page.body), else: page.body
+
+    conn
+    |> put_resp_header("content-type", page.content_type)
+    |> put_resp_header("cache-control", "no-store")
+    |> put_resp_header("x-lagrange-snapshot", DateTime.to_iso8601(page.captured_at))
+    |> send_resp(200, body)
+    |> halt()
+  end
+
+  defp marked(html) do
+    case :binary.matches(html, ["</body>", "</BODY>", "</Body>"]) do
+      [] ->
+        html <> snapshot_mark()
+
+      matches ->
+        {at, _length} = List.last(matches)
+        binary_part(html, 0, at) <> snapshot_mark() <> binary_part(html, at, byte_size(html) - at)
+    end
+  end
+
+  defp snapshot_mark do
+    """
+    <div id="lagrange-snapshot" role="status" style="position:fixed;inset:auto 0 0 0;z-index:2147483647;padding:.5rem 1rem;font:14px/1.4 ui-sans-serif,system-ui,sans-serif;text-align:center;background:#18181b;color:#fafafa">Saved copy, the live site opens in a moment</div>
+    <script>#{@swap_script}</script>
+    """
   end
 
   defp starting(conn) do

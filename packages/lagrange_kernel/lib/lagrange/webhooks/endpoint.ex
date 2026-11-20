@@ -1,7 +1,7 @@
 defmodule Lagrange.Webhooks.Endpoint do
   @moduledoc """
   A tenant's webhook endpoint (`webhooks/FR-002`): a public URL, its signing
-  secret, the declared event types it takes, and its run of failed attempts
+  secret (a declared secret, `webhooks/FR-007`), the declared event types it takes, and its run of failed attempts
   (`webhooks/FR-003`). Repeated failures disable it and mail the tenant.
   """
   @moduledoc tier: :internal
@@ -11,7 +11,14 @@ defmodule Lagrange.Webhooks.Endpoint do
     data_layer: AshPostgres.DataLayer,
     fragments: [Lagrange.Resource.PlatformRepo],
     authorizers: [Ash.Policy.Authorizer],
-    extensions: [Lagrange.Resource.OperatorAccess, Lagrange.Resource, Lagrange.Resource.Effects]
+    extensions: [
+      Lagrange.Resource.OperatorAccess,
+      Lagrange.Resource,
+      Lagrange.Resource.Effects,
+      Lagrange.Resource.Secrets
+    ]
+
+  require Lagrange.Resource.Secrets
 
   @overlap_seconds 24 * 60 * 60
 
@@ -54,6 +61,11 @@ defmodule Lagrange.Webhooks.Endpoint do
     )
   end
 
+  secrets do
+    secret(:secret)
+    secret(:previous_secret)
+  end
+
   attributes do
     uuid_v7_primary_key(:id)
 
@@ -69,13 +81,10 @@ defmodule Lagrange.Webhooks.Endpoint do
 
     attribute :secret, :string do
       allow_nil?(false)
-      public?(true)
-      sensitive?(true)
     end
 
     attribute :previous_secret, :string do
       allow_nil?(true)
-      sensitive?(true)
     end
 
     attribute :previous_secret_expires_at, :utc_datetime_usec do
@@ -123,11 +132,12 @@ defmodule Lagrange.Webhooks.Endpoint do
     create :register do
       description("""
       Registers an endpoint at a public URL for declared event types. The
-      secret is generated here and shown once.
+      secret is generated here and shown once, as the result's `:secret`
+      metadata.
       """)
 
       accept([:url, :event_types])
-      change(set_attribute(:secret, &Lagrange.Webhooks.Signature.generate/0))
+      change(Lagrange.Webhooks.Changes.GenerateSecret)
       validate(Lagrange.Webhooks.Validations.Destination)
       validate(Lagrange.Webhooks.Validations.EventTypes)
     end
@@ -150,12 +160,14 @@ defmodule Lagrange.Webhooks.Endpoint do
     update :rotate_secret do
       description("""
       Replaces the signing secret. Deliveries carry both signatures for a day,
-      so a receiver can switch without losing one.
+      so a receiver can switch without losing one. The new secret is shown
+      once, as the result's `:secret` metadata.
       """)
 
       accept([])
       require_atomic?(false)
       change(Lagrange.Webhooks.Changes.RotateSecret)
+      change(Lagrange.Webhooks.Changes.GenerateSecret)
     end
 
     update :succeeded do
@@ -191,10 +203,14 @@ defmodule Lagrange.Webhooks.Endpoint do
   @doc "The secrets a delivery is signed with now: the current one, and the previous during its overlap."
   @spec signing_secrets(t()) :: [String.t()]
   def signing_secrets(%__MODULE__{} = endpoint) do
-    if endpoint.previous_secret && endpoint.previous_secret_expires_at &&
-         DateTime.after?(endpoint.previous_secret_expires_at, DateTime.utc_now()),
-       do: [endpoint.secret, endpoint.previous_secret],
-       else: [endpoint.secret]
+    current = Lagrange.Resource.Secrets.reveal!(endpoint, :secret)
+
+    if endpoint.previous_secret_expires_at &&
+         DateTime.after?(endpoint.previous_secret_expires_at, DateTime.utc_now()) do
+      [current | List.wrap(Lagrange.Resource.Secrets.reveal!(endpoint, :previous_secret))]
+    else
+      [current]
+    end
   end
 
   @doc false

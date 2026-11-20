@@ -1,0 +1,57 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: gates/FR-043/S1
+    test: test/gatehouse/githooks_install_test.exs
+    app: gatehouse
+  - id: gates/FR-043/S2
+    test: test/gatehouse/githooks_install_test.exs
+    app: gatehouse
+  - id: gates/FR-043/S3
+    test: test/gatehouse/githooks_install_test.exs
+    app: gatehouse
+  - id: gates/FR-044/S1
+    test: test/gatehouse/githooks_dispatcher_test.exs
+    app: gatehouse
+  - id: gates/FR-044/S2
+    test: test/gatehouse/githooks_dispatcher_test.exs
+    app: gatehouse
+  - id: gates/FR-044/S3
+    test: test/gatehouse/githooks_dispatcher_test.exs
+    app: gatehouse
+  - id: gates/FR-045/S1
+    test: test/gatehouse/githooks_base_trunk_test.exs
+    app: gatehouse
+  - id: gates/FR-045/S2
+    test: test/gatehouse/githooks_base_trunk_test.exs
+    app: gatehouse
+  - id: gates/FR-045/S3
+    test: test/gatehouse/githooks_base_trunk_test.exs
+    app: gatehouse
+  - id: gates/FR-046/S1
+    test: test/gatehouse/commit_msg_check_test.exs
+    app: gatehouse
+  - id: gates/FR-046/S2
+    test: test/gatehouse/commit_msg_check_test.exs
+    app: gatehouse
+  - id: gates/FR-046/S3
+    test: test/gatehouse/commit_msg_check_test.exs
+    app: gatehouse
+  - id: gates/FR-046/S4
+    test: test/gatehouse/commit_msg_check_test.exs
+    app: gatehouse
+  - id: gates/FR-047/S1
+    test: test/gatehouse/githooks_push_names_test.exs
+    app: gatehouse
+  - id: gates/FR-047/S2
+    test: test/gatehouse/githooks_push_names_test.exs
+    app: gatehouse
+  - id: gates/FR-047/S3
+    test: test/gatehouse/githooks_push_names_test.exs
+    app: gatehouse

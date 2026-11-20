@@ -88,7 +88,7 @@ defmodule Lagrange.ModelAccess.EngineModels do
 
   def rollback(%PlanCap{} = old, note, opts) do
     old
-    |> Map.take([:plan, :max_tier, :max_effort, :stage_budget_usd, :run_budget_usd])
+    |> Map.take([:plan, :max_tier, :max_effort, :stage_budget_usd, :run_budget_usd, :fast_output])
     |> Map.merge(%{note: note, rolled_back_from: old.version})
     |> Lagrange.ModelAccess.publish_plan_cap(opts)
   end

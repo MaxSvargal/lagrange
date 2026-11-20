@@ -64,6 +64,10 @@ defmodule Lagrange.Loop.AccountsTest do
       on_call: fn _, _ -> :cont end
     }
 
+  # A `:sleep` that records each wait and does not take it: a turn that
+  # should start at once has no `{:slept, _}`.
+  defp slept(ms), do: send(self(), {:slept, ms})
+
   defp opts(profile, extra \\ []) do
     test = self()
 
@@ -123,17 +127,16 @@ defmodule Lagrange.Loop.AccountsTest do
   test "a held account is passed over and the turn starts at once on the other", %{dir: dir} do
     profile = pool!(dir)
     LimitHold.place(Path.join(dir, "one"), DateTime.from_unix!(now_s() + 3600), "quota", "loop")
-    started = System.monotonic_time(:millisecond)
 
     run = fn req ->
       send(self(), {:ran, config_dir(req)})
       {:ok, %{events: []}}
     end
 
-    assert {:ok, _} = Accounts.turn(request(dir), run, opts(profile))
+    assert {:ok, _} = Accounts.turn(request(dir), run, opts(profile, sleep: &slept/1))
     assert_received {:ran, ran}
     assert ran == Path.join(dir, "two")
-    assert System.monotonic_time(:millisecond) - started < 2_000
+    refute_received {:slept, _}
     refute_received {:notify, {:waiting, _}}
   end
 
@@ -244,7 +247,10 @@ defmodule Lagrange.Loop.AccountsTest do
       run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}, run: &send(test, {:env, &1.env})}])
 
     assert_received {:env, env}
-    refute List.keymember?(env, "CLAUDE_CONFIG_DIR", 0)
+    # coding-loop/FR-471 unsets the caller's dir when `config_dir:` names none (SCR-005 of
+    # fix-three-product-lane-tooling-defects-found-on-1115): the turn sets no value.
+    assert List.keyfind(env, "CLAUDE_CONFIG_DIR", 0) == {"CLAUDE_CONFIG_DIR", false}
+
     refute List.keymember?(env, "CLAUDE_CODE_OAUTH_TOKEN", 0)
   end
 
@@ -271,11 +277,12 @@ defmodule Lagrange.Loop.AccountsTest do
       %{"type" => "result", "is_error" => true, "result" => "limit", "session_id" => "s1"}
     ]
 
-    started = System.monotonic_time(:millisecond)
+    test = self()
 
     {{:ok, :converged, _loop}, _} =
       run_loop(root, ["c"], [],
         profile: profile,
+        waits: [sleep: &send(test, {:slept, &1})],
         agent: PoolAgent,
         agent_opts: [
           script: ScriptedAgent.start([%{replay: refused}, %{write: %{"lib/a.ex" => "a"}}]),
@@ -288,7 +295,7 @@ defmodule Lagrange.Loop.AccountsTest do
     assert_received {:turn_on, ^two, nil}
     assert DateTime.to_unix(LimitHold.until(one)) == reset
     assert LimitHold.until(two) == nil
-    assert System.monotonic_time(:millisecond) - started < 30_000
+    refute_received {:slept, _}
   end
 
   @tag scenario: "coding-loop/FR-240/S7"
@@ -378,17 +385,15 @@ defmodule Lagrange.Loop.AccountsTest do
     assert notice.reason =~ "CLAUDE_CONFIG_DIR=#{one} claude /login"
     refute notice.reason =~ "move"
 
-    started = System.monotonic_time(:millisecond)
-
     run = fn _ ->
       send(self(), :ran)
       {:ok, %{events: []}}
     end
 
-    assert {:error, text} = Accounts.turn(request(dir), run, opts(profile))
+    assert {:error, text} = Accounts.turn(request(dir), run, opts(profile, sleep: &slept/1))
     assert text =~ "not signed in"
     refute_received :ran
-    assert System.monotonic_time(:millisecond) - started < 2_000
+    refute_received {:slept, _}
   end
 
   @tag scenario: "coding-loop/FR-240/S9"

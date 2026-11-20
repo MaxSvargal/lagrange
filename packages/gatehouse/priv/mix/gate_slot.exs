@@ -143,6 +143,24 @@ defmodule Gatehouse.GateSlot do
   defp finish(status), do: exit({:shutdown, status})
 
   @doc """
+  The machine's CPUs this process may run on. Not the VM's schedulers: a VM
+  started with `+S N:N` (an agent's or a gate's child) reads only its share.
+  """
+  @spec machine_cpus() :: pos_integer()
+  def machine_cpus do
+    Enum.find_value(
+      [:logical_processors_available, :logical_processors_online, :logical_processors],
+      System.schedulers_online(),
+      fn key ->
+        case :erlang.system_info(key) do
+          count when is_integer(count) and count > 0 -> count
+          _ -> nil
+        end
+      end
+    )
+  end
+
+  @doc """
   The pool size: `setting` (`GATEHOUSE_GATE_SLOTS`) when a positive integer,
   else the larger of 1 and the smaller of `cores` over 4 and `free` bytes over
   `per_slot` GiB (`reservation/3`); `cores` alone when `free` is unknown.
@@ -150,7 +168,7 @@ defmodule Gatehouse.GateSlot do
   @spec count(pos_integer(), non_neg_integer() | nil, String.t() | nil, number()) ::
           pos_integer()
   def count(
-        cores \\ System.schedulers_online(),
+        cores \\ machine_cpus(),
         free \\ free(),
         setting \\ System.get_env(@count_env),
         per_slot \\ @per_slot
@@ -241,10 +259,13 @@ defmodule Gatehouse.GateSlot do
     dir = Arrival.dir(kind, hd(ports))
     ticket = Arrival.claim(ticket, ports)
 
-    case Enum.reduce_while(ports -- Arrival.claimed(dir, ticket), :held, &bind/2) do
+    open = ports -- Arrival.claimed(dir, ticket)
+    over = if kind == :light, do: nil, else: Offload.over(ports)
+
+    case if(over, do: :held, else: Enum.reduce_while(open, :held, &bind/2)) do
       :held ->
         ticket = ticket || Arrival.join(dir, label, ports)
-        unless noted?, do: IO.puts(:stderr, waiting(label, ports, size))
+        unless noted?, do: IO.puts(:stderr, over_line(label, over) || waiting(label, ports, size))
 
         case offered(offer, label, ticket) do
           {:ran, _status} = ran ->
@@ -316,10 +337,15 @@ defmodule Gatehouse.GateSlot do
 
   defp ports({kind, gate}) do
     {gib, _source} = size = reservation(gate)
-    count = count(System.schedulers_online(), free(), System.get_env(@count_env), gib)
+    count = count(machine_cpus(), free(), System.get_env(@count_env), gib)
     usable = if kind == :heavy and count > 1, do: count - 1, else: count
     {for(index <- 0..(usable - 1), do: first() - index), size}
   end
+
+  defp over_line(_label, nil), do: nil
+
+  defp over_line(label, over),
+    do: "gate slot: #{label} waits: #{over}, and a slot of the pool is held"
 
   defp waiting(label, ports, size) do
     holders = Enum.map_join(ports, "; ", &holder/1)
@@ -736,13 +762,15 @@ defmodule Gatehouse.GateSlot.Offload do
   @moduledoc """
   Moves a lane's `mix precommit` to the loop host (`testing/FR-1247`): once it
   has waited `tests: [offload_wait:]` seconds (60) for a local gate slot, or
-  finds the one-minute load above the cores, it commits its working tree
+  finds the five-minute load above the cores, it commits its working tree
   outside every branch and the stash stack, bundles that commit over the
   newest base the host's mirror holds, and pipes the bundle to
   `ssh HOST lagrange-lane-gate REPO` (`deployment/FR-370`) with the
   `handback:` host. A run the host starts ends with the host's status, and a
   pass is recorded as the tree's precommit verdict; a host that refuses or
-  does not answer gets one line, and the run stays local.
+  does not answer gets one line, and the run stays local. A started run whose
+  `ssh` exits 255 lost its host: one line names it, and no pass is recorded
+  (`testing/FR-1405`).
   `GATEHOUSE_LOCAL_ONLY=1` keeps every run local.
   """
 
@@ -751,6 +779,10 @@ defmodule Gatehouse.GateSlot.Offload do
   @busy 75
   @silent 255
   @started "lane-gate: seat "
+  # A host that stops answering ends the call within a minute, and the host
+  # sees its session close (`testing/FR-1405`).
+  @ssh "-o BatchMode=yes -o ConnectTimeout=10 " <>
+         "-o ServerAliveInterval=15 -o ServerAliveCountMax=4"
   @identity [
     {"GIT_AUTHOR_NAME", "gatehouse"},
     {"GIT_AUTHOR_EMAIL", "gatehouse@localhost"},
@@ -764,7 +796,8 @@ defmodule Gatehouse.GateSlot.Offload do
           remote: String.t(),
           wait_ms: non_neg_integer(),
           load: (-> float() | nil),
-          cores: pos_integer()
+          cores: pos_integer(),
+          ceiling: float()
         }
 
   @doc """
@@ -780,28 +813,31 @@ defmodule Gatehouse.GateSlot.Offload do
          handback when is_list(handback) <- config[:handback],
          host when is_binary(host) and host != "" <- handback[:host],
          repo when is_binary(repo) and repo != "" <- handback[:repo] || basename(handback[:path]) do
+      cores = Keyword.get(opts, :cores, cpus())
+
       %{
         host: host,
         repo: repo,
         remote: handback[:remote] || "server",
         wait_ms: wait(config[:tests]) * 1000,
         load: Keyword.get(opts, :load, &load/0),
-        cores: Keyword.get(opts, :cores, System.schedulers_online())
+        cores: cores,
+        ceiling: per_cpu(config) * cores
       }
     else
       _ -> nil
     end
   end
 
-  @doc "The reason to move now, before any slot is taken: the load above the cores, else nil."
+  @doc "The reason to move now, before any slot is taken: the load over the ceiling, else nil."
   @spec loaded(plan() | nil, String.t()) :: String.t() | nil
   def loaded(nil, _label), do: nil
 
   def loaded(plan, label) do
     case plan.load.() do
-      load when is_number(load) and load > plan.cores ->
-        "gate slot: #{label} moves to #{plan.host}: the one-minute load " <>
-          "#{Float.round(load * 1.0, 2)} is above #{plan.cores} cores"
+      load when is_number(load) and load >= plan.ceiling ->
+        "gate slot: #{label} moves to #{plan.host}: the five-minute load " <>
+          "#{number(load)} is over the ceiling #{number(plan.ceiling)} of #{plan.cores} CPUs"
 
       _ ->
         nil
@@ -838,6 +874,17 @@ defmodule Gatehouse.GateSlot.Offload do
          {:ok, bundle} <- bundle(base, commit) do
       try do
         case ssh(plan, bundle) do
+          # `ssh` exits 255 for its own failure: the host may still be running
+          # the gate, but this end cannot know how it ends (`testing/FR-1405`).
+          {:started, _host_tree, @silent} ->
+            IO.puts(
+              :stderr,
+              "gate slot: #{plan.host} lost the connection after the run started " <>
+                "(ssh exit #{@silent}); no pass is recorded for tree #{tree}"
+            )
+
+            {:ran, @silent}
+
           {:started, host_tree, status} ->
             if status == 0, do: record(plan.host, tree, host_tree)
             {:ran, status}
@@ -861,7 +908,8 @@ defmodule Gatehouse.GateSlot.Offload do
   # The working tree as `Gatehouse.Gates.tree_hash/1` keys it (tracked and
   # untracked files, no ignored ones), committed on HEAD through a copy of
   # the index, so the branch, the index and the stash stack stay as they are.
-  defp snapshot do
+  @doc false
+  def snapshot do
     with {:ok, index} <- git(~w(rev-parse --path-format=absolute --git-path index)),
          {:ok, head} <- git(~w(rev-parse --verify -q HEAD^{commit})) do
       copy =
@@ -892,7 +940,8 @@ defmodule Gatehouse.GateSlot.Offload do
   end
 
   # The newest commit of HEAD's history that a branch of the host's mirror holds.
-  defp base(remote) do
+  @doc false
+  def base(remote) do
     with {:ok, out} <- git(["ls-remote", "--heads", remote]),
          [_ | _] = shas <- present(out),
          {:ok, base} <- git(["merge-base", "HEAD" | shas]) do
@@ -930,7 +979,8 @@ defmodule Gatehouse.GateSlot.Offload do
 
   # A bundle of `commit` over `base`, through a ref no one else names and that
   # is gone again once the bundle is written.
-  defp bundle(base, commit) do
+  @doc false
+  def bundle(base, commit) do
     ref = "refs/gatehouse/lane-gate/#{System.pid()}-#{System.unique_integer([:positive])}"
     file = temp("gate-slot-bundle")
 
@@ -959,7 +1009,7 @@ defmodule Gatehouse.GateSlot.Offload do
         {:line, 65_536},
         args: [
           "-c",
-          ~S(exec ssh -o BatchMode=yes -o ConnectTimeout=10 "$0" lagrange-lane-gate "$1" < "$2"),
+          "exec ssh " <> @ssh <> ~S( "$0" lagrange-lane-gate "$1" < "$2"),
           plan.host,
           plan.repo,
           bundle
@@ -1072,22 +1122,30 @@ defmodule Gatehouse.GateSlot.Offload do
   defp basename(path) when is_binary(path) and path != "", do: Path.basename(path)
   defp basename(_path), do: nil
 
-  @doc "The one-minute load average, or nil where it cannot be read."
+  @doc """
+  The five-minute load average (`testing/FR-1409`): the second figure of the
+  load text, the only one when it holds one; nil where it cannot be read.
+  """
   @spec load() :: float() | nil
   def load do
     text =
-      case :os.type() do
-        {:unix, :linux} -> File.read("/proc/loadavg")
-        {:unix, :darwin} -> sysctl()
+      case {System.get_env("GATEHOUSE_LOADAVG"), :os.type()} do
+        {path, _} when is_binary(path) and path != "" -> File.read(path)
+        {_, {:unix, :linux}} -> File.read("/proc/loadavg")
+        {_, {:unix, :darwin}} -> sysctl()
         _ -> :error
       end
 
-    with {:ok, text} <- text,
-         [_, first] <- Regex.run(~r/(\d+(?:\.\d+)?)/, text),
-         {load, _} <- Float.parse(first) do
-      load
-    else
-      _ -> nil
+    figures =
+      case text do
+        {:ok, text} -> for word <- String.split(text), {load, ""} <- [Float.parse(word)], do: load
+        _ -> []
+      end
+
+    case figures do
+      [_one, five | _] -> five
+      [one] -> one
+      [] -> nil
     end
   end
 
@@ -1099,6 +1157,94 @@ defmodule Gatehouse.GateSlot.Offload do
   rescue
     _ -> :error
   end
+
+  @doc """
+  Why the pool `ports` hands out no new slot now, while a slot of it is
+  held: the five-minute load at or over the ceiling (`testing/FR-1348`,
+  `testing/FR-1409`), else an aged heavy run of a queue of this account
+  (`testing/FR-1408`), else nil. The ceiling is `heavy: [load_per_cpu:]`,
+  else `GATEHOUSE_LOAD_PER_CPU`, else 1.5, times the CPUs, as
+  `Gatehouse.HeavyRun.Seat` reads it; this file runs before compile and so
+  keeps its own readers.
+  """
+  @spec over([pos_integer()]) :: String.t() | nil
+  def over(ports) do
+    ceiling = ceiling()
+    load = load()
+
+    reason =
+      if is_number(load) and load >= ceiling,
+        do: "load #{number(load)} over ceiling #{number(ceiling)}",
+        else: aged()
+
+    if reason && Enum.any?(ports, &held?/1), do: reason
+  end
+
+  @aged_fresh_s 60
+
+  # The aged run a queue publishes as `queue-*/aged.json` (`testing/FR-1408`),
+  # refreshed within a minute, as `Gatehouse.HeavyRun.Queue.aged/0` reads it.
+  defp aged do
+    state = System.get_env("XDG_STATE_HOME") || Path.join(System.user_home!(), ".local/state")
+    now = System.os_time(:second)
+
+    Path.join(state, "gatehouse/queue-*/aged.json")
+    |> Path.wildcard()
+    |> Enum.find_value(fn path ->
+      with {:ok, text} <- File.read(path),
+           {:ok, %{"id" => id, "load_wait_since" => since, "refreshed" => at}}
+           when is_binary(id) and is_integer(since) and is_integer(at) <- JSON.decode(text),
+           true <- now - at <= @aged_fresh_s do
+        "heavy run #{id} has waited #{now - since} s on the load"
+      else
+        _ -> nil
+      end
+    end)
+  end
+
+  @doc "This machine's load ceiling, read once per process."
+  @spec ceiling() :: float()
+  def ceiling do
+    with nil <- Process.get({__MODULE__, :ceiling}) do
+      ceiling = per_cpu(config() || []) * cpus()
+      Process.put({__MODULE__, :ceiling}, ceiling)
+      ceiling
+    end
+  end
+
+  defp held?(port) do
+    case :gen_tcp.listen(port, ip: {127, 0, 0, 1}, active: false) do
+      {:ok, socket} ->
+        :gen_tcp.close(socket)
+        false
+
+      {:error, :eaddrinuse} ->
+        true
+
+      _ ->
+        false
+    end
+  end
+
+  defp per_cpu(config) do
+    heavy = if is_list(config[:heavy]), do: config[:heavy], else: []
+
+    case {heavy[:load_per_cpu], Float.parse(System.get_env("GATEHOUSE_LOAD_PER_CPU", ""))} do
+      {set, _} when is_number(set) and set > 0 -> set * 1.0
+      {_, {env, ""}} when env > 0 -> env
+      _ -> 1.5
+    end
+  end
+
+  defp cpus do
+    case Integer.parse(System.get_env("GATEHOUSE_SEAT_CPUS", "")) do
+      {cpus, ""} when cpus > 0 -> cpus
+      _ -> Gatehouse.GateSlot.machine_cpus()
+    end
+  end
+
+  defp number(value) when value == trunc(value), do: Integer.to_string(trunc(value))
+  defp number(value), do: Float.to_string(Float.round(value * 1.0, 2))
 
   defp temp(name),
     do:

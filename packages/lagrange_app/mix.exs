@@ -9,6 +9,7 @@ defmodule LagrangeApp.MixProject do
       version: @version,
       elixir: "~> 1.18",
       elixirc_paths: if(Mix.env() == :test, do: ["lib", "test/support"], else: ["lib"]),
+      test_ignore_filters: ["test/shares.exs"],
       start_permanent: false,
       compilers: [:boundary | Mix.compilers()],
       deps: deps(),
@@ -44,6 +45,12 @@ defmodule LagrangeApp.MixProject do
       {:picosat_elixir, "~> 0.2", only: :test},
       {:lazy_html, "~> 0.1", optional: true},
       {:phoenix, "~> 1.8", optional: true},
+      {:ecto_sql, "~> 3.12", optional: true},
+      {:plug, "~> 1.15", optional: true},
+      {:jason, "~> 1.4", optional: true},
+      {:postgrex, ">= 0.0.0", optional: true},
+      {:oban, "~> 2.19", only: :test},
+      {:ash_oban, "~> 0.10", only: :test},
       {:lagrange_test_kit, path: "../lagrange_test_kit", optional: true},
       {:ex_doc, "~> 0.34", only: :dev, runtime: false}
     ]

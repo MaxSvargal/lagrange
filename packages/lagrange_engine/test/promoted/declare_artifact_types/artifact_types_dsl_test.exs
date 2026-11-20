@@ -21,7 +21,7 @@ defmodule Lagrange.Promoted.DeclareArtifactTypes.ArtifactTypesDslTest do
   @hooks "Lagrange.Promoted.DeclareArtifactTypes.Hooks"
 
   defp compile(body) do
-    name = "Axonn.Promoted.DeclareArtifactTypes.Probe#{System.unique_integer([:positive])}"
+    name = "Acme.Promoted.DeclareArtifactTypes.Probe#{System.unique_integer([:positive])}"
 
     [{module, _}] =
       Code.compile_string("""

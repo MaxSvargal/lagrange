@@ -1,0 +1,54 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: gates/FR-048/S1
+    test: test/gatehouse/verdicts_rung_test.exs
+    app: gatehouse
+  - id: gates/FR-048/S2
+    test: test/gatehouse/verdicts_rung_test.exs
+    app: gatehouse
+  - id: gates/FR-048/S3
+    test: test/gatehouse/verdicts_rung_test.exs
+    app: gatehouse
+  - id: gates/FR-048/S4
+    test: test/gatehouse/verdicts_rung_test.exs
+    app: gatehouse
+  - id: gates/FR-049/S1
+    test: test/mix/tasks/gatehouse.passed_test.exs
+    app: gatehouse
+  - id: gates/FR-049/S2
+    test: test/mix/tasks/gatehouse.passed_test.exs
+    app: gatehouse
+  - id: gates/FR-049/S3
+    test: test/mix/tasks/gatehouse.passed_test.exs
+    app: gatehouse
+  - id: gates/FR-050/S1
+    test: test/mix/tasks/gatehouse.verdicts.sync_test.exs
+    app: gatehouse
+  - id: gates/FR-050/S2
+    test: test/mix/tasks/gatehouse.verdicts.sync_test.exs
+    app: gatehouse
+  - id: gates/FR-050/S3
+    test: test/mix/tasks/gatehouse.verdicts.sync_test.exs
+    app: gatehouse
+  - id: gates/FR-050/S4
+    test: test/mix/tasks/gatehouse.verdicts.sync_test.exs
+    app: gatehouse
+  - id: gates/FR-051/S1
+    test: test/gatehouse/one_verdict_store_test.exs
+    app: gatehouse
+  - id: gates/FR-051/S2
+    test: test/gatehouse/one_verdict_store_test.exs
+    app: gatehouse
+  - id: gates/FR-051/S3
+    test: test/gatehouse/one_verdict_store_test.exs
+    app: gatehouse
+  - id: gates/FR-051/S4
+    test: test/gatehouse/one_verdict_store_test.exs
+    app: gatehouse

@@ -1,6 +1,5 @@
 defmodule Gatehouse.HeavyQueueTest do
-  # Sync: each test holds loopback ports it found by closing probes.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   # protects: testing/FR-1239, heavy runs queue first come, first served
   # guards: a queued run waiting forever on host seats its enqueuer unset: a user unit
@@ -40,10 +39,14 @@ defmodule Gatehouse.HeavyQueueTest do
       p = enqueue(context, "P")
       predecessor = assert_started("P")
 
-      enqueue(context, "R", [], ["--after", p])
+      r = enqueue(context, "R", [], ["--after", p])
       enqueue(context, "S")
       assert_started("S")
-      refute_started()
+
+      # The admitter passes over the queue in order, so with S started it has
+      # already passed R over: R waits on P, and no start of R is in the mailbox.
+      assert %{"state" => "queued", "after" => ^p} = ticket(context, r)
+      refute_received {:tcp, _, _}
 
       release(predecessor)
       assert_started("R")

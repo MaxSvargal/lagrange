@@ -1,8 +1,7 @@
 defmodule Gatehouse.Tests.LanesAloneTest do
   @moduledoc "`testing/FR-1006`: a failed test is rerun alone and called a bug or load."
   # protects: a lane never passes a test that fails alone, and never calls one flaky
-  # Sync: node_global -- it swaps the node's Mix.shell.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Gatehouse.Tests.Lanes
 
@@ -10,7 +9,7 @@ defmodule Gatehouse.Tests.LanesAloneTest do
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: root} do
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: root)
     # The default count, read here and not from this node's environment.
     %{root: root, reruns: Lanes.alone_reruns(nil)}
   end

@@ -182,6 +182,7 @@ defmodule Mix.Tasks.Gatehouse.HandbackTest do
              Handback.run(ctx.lane, command: ["test", "-f", "_build/dev/lib/x/include/x.hrl"])
   end
 
+  @tag scenario: "testing/FR-1175/S1"
   test "testing/FR-1175/S1 a link that leaves the lane through a linked deps/ resolves", ctx do
     shared = Path.join(ctx.dir, "shared/deps")
     File.mkdir_p!(Path.join(shared, "x/include"))
@@ -211,6 +212,7 @@ defmodule Mix.Tasks.Gatehouse.HandbackTest do
     assert {:ok, _verdict} = Handback.run(ctx.lane, command: ["sh", "-c", checks])
   end
 
+  @tag scenario: "testing/FR-1175/S3"
   test "testing/FR-1175/S3 a check that reads the tree's own deps/ finds the lane's", ctx do
     File.mkdir_p!(Path.join(ctx.lane, "deps/x"))
     File.write!(Path.join(ctx.lane, "deps/x/mix.exs"), "")
@@ -460,5 +462,66 @@ defmodule Mix.Tasks.Gatehouse.HandbackTest do
     record!(ctx.lane, "add new")
     assert {:ok, _} = Handback.run(ctx.lane, command: @checks)
     assert %{"status" => "ok", "finding" => nil} = LaneReport.read(ctx.lane)["handback"]
+  end
+
+  # protects: testing/FR-1295 - the trial merge has the lane's node_modules
+
+  # The lane tracks `assets/package.json`; git ignores `node_modules`.
+  defp assets!(lane) do
+    File.mkdir_p!(Path.join(lane, "assets"))
+    File.write!(Path.join(lane, "assets/package.json"), "{}\n")
+    File.write!(Path.join(lane, ".gitignore"), "_build/\ndeps\nnode_modules\n")
+    record!(lane, "track assets")
+  end
+
+  @tag scenario: "testing/FR-1295/S1"
+  test "testing/FR-1295/S1 the trial worktree gets the lane's node_modules", ctx do
+    assets!(ctx.lane)
+    module = Path.join(ctx.lane, "assets/node_modules/x/index.js")
+    File.mkdir_p!(Path.dirname(module))
+    File.write!(module, "lane\n")
+
+    # The check reads the module, then writes into it, as a build would.
+    check = [
+      "sh",
+      "-c",
+      "test -f assets/node_modules/x/index.js && echo trial > assets/node_modules/x/index.js"
+    ]
+
+    assert {:ok, verdict} = Handback.run(ctx.lane, command: check)
+    assert verdict["status"] == "ok"
+    assert File.read!(module) == "lane\n"
+  end
+
+  @tag scenario: "testing/FR-1295/S2"
+  test "testing/FR-1295/S2 a lane without node_modules is told so up front", ctx do
+    assets!(ctx.lane)
+    head = git!(ctx.lane, ["rev-parse", "HEAD"])
+    test = self()
+
+    cmd = fn argv, _dir, _env ->
+      send(test, {:ran, argv})
+      {"", 0}
+    end
+
+    assert {:error, message} = Handback.run(ctx.lane, command: @checks, cmd: cmd)
+    assert message =~ "assets"
+    assert message =~ "mix gatehouse.lane.new"
+    refute_received {:ran, _}
+    assert git!(ctx.lane, ["rev-parse", "HEAD"]) == head
+    assert length(worktrees(ctx.main)) == 2
+    assert Verdicts.all(ctx.lane) == []
+  end
+
+  @tag scenario: "testing/FR-1295/S3"
+  test "testing/FR-1295/S3 a checkout with no package.json is unaffected", ctx do
+    File.write!(Path.join(ctx.lane, "lib/b.ex"), "defmodule B do\n  def b, do: A.kept()\nend\n")
+    record!(ctx.lane, "call kept")
+
+    check = ["sh", "-c", "test -z \"$(find . -name node_modules -not -path './_build/*')\""]
+
+    assert {:ok, verdict} = Handback.run(ctx.lane, command: check)
+    assert Verdicts.fetch(ctx.lane, verdict["tree"], "handback")["status"] == "ok"
+    assert length(worktrees(ctx.main)) == 2
   end
 end

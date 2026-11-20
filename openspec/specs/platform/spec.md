@@ -711,8 +711,8 @@ The platform keeps what any product needs to sell to and serve its
 customers: accounts, tenancy, billing, metering, storage and assets,
 notifications, inbound and outbound webhooks, operators, passkeys,
 verification and observability. A platform service that needs a mechanism
-the hosting capability also uses, such as resolving a DNS TXT record to
-verify an email domain, gets it from a platform service, never from hosting.
+the hosting capability also uses, such as resolving a DNS record, gets it
+from a platform service, never from hosting.
 
 The rule is measured on the domain reference graph, like
 `platform/FR-001`. It is what lets a product that hosts nothing ship
@@ -724,9 +724,8 @@ without hosting.
 - **AND** adding one fails the build with the edge named, even after the baseline is regenerated
 
 #### Scenario: an email domain verifies without hosting {#platform/FR-034/S2}
-- **WHEN** a person verifies their organization's email domain by a DNS TXT record
-- **THEN** the record is resolved by a platform service
-- **AND** the verification succeeds and fails exactly as it did before, with the same message
+- **WHEN** the domain reference graph is measured after email-domain claims are removed
+- **THEN** a platform service that resolves DNS records reaches no `Hosting` or `Routing` module
 
 #### Scenario: a product without the extension hosts nothing {#platform/FR-034/S3}
 - **WHEN** a product that does not register the hosting extension boots
@@ -745,6 +744,7 @@ holds one product, named in configuration, and that product SHALL declare:
 - its notification subjects, each with its sender and its default;
 - its notification channels, each with its adapter;
 - its guidance kinds, in the order the person is asked;
+- its languages beyond English, each with its name in itself and in English;
 - its meters;
 - its inbound webhook sources and their verifiers.
 
@@ -790,6 +790,15 @@ provides.
 - **WHEN** the compile-time dependency graph of the umbrella is computed
 - **THEN** no platform module has a compile-time dependency on a product module
 - **AND** adding a subject to the product's declaration recompiles no platform module
+
+#### Scenario: a declared language needs no platform change {#platform/FR-035/S5}
+- **WHEN** a product adds `locale :zh, name: "中文", english: "Chinese"` to its declaration
+- **THEN** `zh` is a value a person's language can hold, labelled "中文", and a run in `zh` names Chinese to the model
+- **AND** no platform module is recompiled and no platform file changes
+
+#### Scenario: a language declared twice does not compile {#platform/FR-035/S6}
+- **WHEN** a product declares `en`, or declares one language twice
+- **THEN** the product's compilation fails, naming the language and the declaring file
 
 ### Requirement: `platform/FR-036` — framework source carries no product vocabulary
 
@@ -1737,9 +1746,10 @@ leaves nothing.
 
 The DNS labels a domain owner publishes, the cookies a browser holds, and the
 language fragment a model reads SHALL take the product's name or slug. A value the framework
-published under the old name SHALL still be accepted where it is read: a TXT
-record at `_axonn-join` still proves a domain, and a cookie named `_axonn_known`
-or `_axonn_passkey` is still read and is written back under the new name.
+published under the old name SHALL still be accepted where it is read: a cookie
+named `_axonn_known` or `_axonn_passkey` is still read and is written back under
+the new name. No DNS label is read under the old name: email-domain claims, the
+one proof that read `_axonn-join`, are removed.
 
 #### Scenario: the slug derives from the declared name {#platform/FR-083/S1}
 - **WHEN** the configured product's name is `My Product 2`
@@ -1750,8 +1760,8 @@ or `_axonn_passkey` is still read and is written back under the new name.
 - **THEN** `product_slug/0` is `lagrange`
 
 #### Scenario: a record at the old label still proves a domain {#platform/FR-083/S3}
-- **WHEN** a domain publishes its token at `_axonn-join` and nothing at the product's label
-- **THEN** the claim is verified
+- **WHEN** a domain publishes a token at `_axonn-join`
+- **THEN** nothing reads it, and no organization admits anybody by it
 
 #### Scenario: a browser's old cookie is read and rewritten {#platform/FR-083/S4}
 - **WHEN** a request carries only the signed `_axonn_known` cookie
@@ -2598,3 +2608,19 @@ unchanged; `--dry-run` SHALL report the replacement and make none.
 - **GIVEN** a product worktree whose `deps` and `_build` are symbolic links to the main checkout's, and a pushed ref C whose packages pin another dependency version than the main checkout's lock
 - **WHEN** `mix lagrange.upgrade C` runs in the worktree
 - **THEN** the worktree's `deps` and `_build` are directories of its own, the main checkout's `deps`, `_build` and `mix.lock` are byte for byte what they were, and the worktree's lock names the new version
+
+### Requirement: `platform/FR-220` - the shipped plugin names no external loop
+
+The files `gatehouse_openspec` ships as its Claude Code plugin and its
+usage rules SHALL name only the loop the platform runs, `mix
+lagrange.loop`, and SHALL ship no adapter for another loop runner.
+
+#### Scenario: no pawl in the shipped plugin {#platform/FR-220/S1}
+- **GIVEN** the files under `gatehouse_openspec`'s `.claude-plugin/`, `priv/claude_plugin/`, `usage-rules.md` and `usage-rules/`, and the root `.claude-plugin/marketplace.json`
+- **WHEN** the plugin test reads them
+- **THEN** no file is under a `pawl/` directory and no line names pawl, case-insensitive
+
+#### Scenario: the usage rules name the platform's loop {#platform/FR-220/S2}
+- **GIVEN** `gatehouse_openspec`'s `usage-rules.md`
+- **WHEN** the plugin test reads it
+- **THEN** it names `mix lagrange.loop` and no file path under `priv/` that does not exist

@@ -194,7 +194,7 @@ defmodule Lagrange.ModelAccess.DelegatedTenantHomeTest do
       The CLI slugs its OWN working directory, and `port_options/3` puts the
       child's `:cd` at the workspace when there is one. Seeding any other slug
       answers a read the CLI never makes -- which is what the production host
-      did until 2026-09-15, seeding `projects/-opt-axonn` from `File.cwd!()`
+      did until 2026-09-15, seeding `projects/-opt-acme` from `File.cwd!()`
       while the child ran in its workspace.
       """
     end

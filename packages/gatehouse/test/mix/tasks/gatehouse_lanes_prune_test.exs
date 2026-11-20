@@ -1,7 +1,6 @@
 defmodule Mix.Tasks.GatehouseLanesPruneTest do
   @moduledoc "`testing/FR-1060` S1 to S7: the prune removes only finished, clean lane worktrees."
-  # Sync: it sets the gate root, the free-space reading and the git executable.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Gatehouse.{Config, GitFixture}
   alias Mix.Tasks.Gatehouse.Lanes.Prune
@@ -14,14 +13,8 @@ defmodule Mix.Tasks.GatehouseLanesPruneTest do
     repo = Path.join(dir, "repo")
     File.mkdir_p!(repo)
     GitFixture.repo!(repo, %{"a.txt" => "a\n", ".gitignore" => "/_build/\n"})
-    Config.put_override(:root, repo)
-    Config.put_override(:disk_free_bytes, 40 * @gib)
-
-    on_exit(fn ->
-      Config.delete_override(:root)
-      Config.delete_override(:disk_free_bytes)
-      Config.delete_override(:git)
-    end)
+    Config.put_scoped(:root, repo)
+    Config.put_scoped(:disk_free_bytes, 40 * @gib)
 
     {:ok, repo: repo, lanes: Path.join(dir, "lanes")}
   end
@@ -194,7 +187,7 @@ defmodule Mix.Tasks.GatehouseLanesPruneTest do
     land!(repo, "here")
     land!(repo, "locked")
     GitFixture.git!(repo, ["worktree", "lock", locked])
-    Config.put_override(:root, here)
+    Config.put_scoped(:root, here)
 
     Prune.run([])
 
@@ -225,7 +218,7 @@ defmodule Mix.Tasks.GatehouseLanesPruneTest do
     """)
 
     File.chmod!(Path.join(bin, "git"), 0o755)
-    Config.put_override(:git, Path.join(bin, "git"))
+    Config.put_scoped(:git, Path.join(bin, "git"))
 
     Prune.run([])
 

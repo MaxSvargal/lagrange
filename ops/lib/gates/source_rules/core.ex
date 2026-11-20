@@ -32,20 +32,128 @@ defmodule Ops.Gates.SourceRules.Core do
     call_sites() ++ seams() ++ engine() ++ tenancy() ++ billing() ++ walks()
   end
 
+  @walk_globs ["packages/gatehouse*/lib/**/*.ex", "ops/lib/**/*.ex"]
+  @walk_baseline "ops/baselines/root_walks.tsv"
+  @walk_fix "match the glob against Gatehouse.SourceRules.listed/3, or list the file in the " <>
+              "no_root_walk seam with its reason (`verification/FR-903`)"
+  @wildcards [[:Path], [:Gatehouse, :RawFile], [:RawFile]]
+  @lists [{[:File], :ls}, {[:File], :ls!}]
+
   defp walks do
+    [rule("no_root_walk", &walk_findings/1)]
+  end
+
+  # A walk is in the seam with a reason, or counted in the baseline; the
+  # baseline only shrinks (`verification/FR-903`).
+  defp walk_findings(root) do
+    seam = seam("no_root_walk")
+    rows = walk_rows(root)
+
+    walks =
+      for rel <- files(root, @walk_globs),
+          lines = lines(root, rel, {"no_root_walk", @walk_fix}, ast(&walk_node?/1)),
+          lines != [],
+          into: %{},
+          do: {rel, Enum.uniq(lines)}
+
+    stale = for rel <- Map.keys(seam) ++ Map.keys(rows), not is_map_key(walks, rel), do: rel
+
+    counted =
+      for {rel, lines} <- walks,
+          not is_map_key(seam, rel),
+          finding <- count_check(rel, lines, rows[rel]),
+          do: finding
+
+    for(
+      rel <- Enum.uniq(stale),
+      do: %{file: rel, line: nil, message: "permitted or counted, but holds no walk; drop it"}
+    ) ++ counted ++ new_rows(root, rows)
+  end
+
+  defp count_check(rel, lines, nil), do: walk_lines(rel, lines, "walks a tree from a root")
+  defp count_check(_rel, lines, row) when row == length(lines), do: []
+
+  defp count_check(rel, lines, row) when row < length(lines),
+    do: walk_lines(rel, lines, "walks over its baseline row of #{row}")
+
+  defp count_check(rel, lines, row) do
+    n = length(lines)
+
     [
-      only_in(
-        "no_root_walk",
-        ["packages/gatehouse*/lib/**/*.ex", "ops/lib/**/*.ex"],
-        re(
-          ~r/(?:Path|RawFile)\.wildcard\([^\n]*"\*\*|"\*\*[^"\n]*"\)\s*\|>\s*(?:Gatehouse\.)?(?:Path|RawFile)\.wildcard\(/
-        ),
-        seam("no_root_walk"),
-        "walks every directory under a root with a wildcard, following its symlinks; " <>
-          "list through Gatehouse.SourceRules.files/2 or listed/2 (`verification/FR-903`)",
-        exact: true
-      )
+      %{
+        file: rel,
+        line: nil,
+        message: "baseline row #{row} is above its #{n} walks; lower it to #{n}"
+      }
     ]
+  end
+
+  defp walk_lines(rel, lines, what),
+    do: for(line <- lines, do: %{file: rel, line: line, message: "#{what}; #{@walk_fix}"})
+
+  # `<path>\t<count>` rows, a `#` line or tail ignored; none when the file is missing.
+  defp walk_rows(root) do
+    case File.read(Path.join(root, @walk_baseline)) do
+      {:ok, text} ->
+        for line <- String.split(text, "\n"),
+            [rel, count | _] <- [line |> String.replace(~r/\s*#.*/, "") |> String.split("\t")],
+            {n, ""} <- [Integer.parse(count)],
+            into: %{},
+            do: {rel, n}
+
+      {:error, _} ->
+        %{}
+    end
+  end
+
+  # A row the base's copy of the baseline lacks; no base, or a base with no
+  # copy (the commit that adds the file), makes none new.
+  defp new_rows(root, rows) do
+    with {:ok, base} <- Gatehouse.Bookkeeping.AtBase.tree(root),
+         true <- File.regular?(Path.join(base, @walk_baseline)) do
+      old = walk_rows(base)
+
+      for {rel, _} <- rows,
+          not is_map_key(old, rel),
+          do: %{file: rel, line: nil, message: "new baseline row; fix the walk instead"}
+    else
+      _no_base -> []
+    end
+  end
+
+  defp walk_node?({:|>, _, [pattern, call]}), do: wildcard?(call) and walk_pattern?(pattern)
+
+  defp walk_node?({{:., _, [:filelib, fun]}, _, _}), do: fun in [:wildcard, :fold_files]
+
+  defp walk_node?({{:., _, _}, _, [pattern | _]} = call),
+    do: wildcard?(call) and not Keyword.keyword?(pattern) and walk_pattern?(pattern)
+
+  defp walk_node?({kind, _, [head, [do: body]]}) when kind in [:def, :defp] do
+    {name, _, _} = head_call(head)
+    calls = body |> Macro.prewalk([], &{&1, [&1 | &2]}) |> elem(1)
+
+    Enum.any?(calls, &lists?/1) and
+      Enum.any?(calls, &match?({^name, _, args} when is_list(args), &1))
+  end
+
+  defp walk_node?(_), do: false
+
+  defp head_call({:when, _, [call | _]}), do: call
+  defp head_call(call), do: call
+
+  defp wildcard?({{:., _, [{:__aliases__, _, mod}, :wildcard]}, _, _}), do: mod in @wildcards
+  defp wildcard?(_), do: false
+
+  defp lists?({{:., _, [{:__aliases__, _, mod}, fun]}, _, _}), do: {mod, fun} in @lists
+  defp lists?({{:., _, [:file, :list_dir]}, _, _}), do: true
+  defp lists?(_), do: false
+
+  # `**` in any string of the pattern, or no string at all: the glob is data.
+  defp walk_pattern?(pattern) do
+    {_, strings} =
+      Macro.prewalk(pattern, [], fn s, acc -> {s, if(is_binary(s), do: [s | acc], else: acc)} end)
+
+    strings == [] or Enum.any?(strings, &String.contains?(&1, "**"))
   end
 
   defp call_sites do

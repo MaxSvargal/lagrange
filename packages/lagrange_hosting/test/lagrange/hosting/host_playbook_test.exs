@@ -9,7 +9,7 @@ defmodule Lagrange.Hosting.HostPlaybookTest do
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
-  @axonn [
+  @acme [
     Lagrange.ModelAccess.Extension,
     Lagrange.Storage.Extension,
     Lagrange.Billing.Extension,
@@ -57,7 +57,7 @@ defmodule Lagrange.Hosting.HostPlaybookTest do
     test "no product's playbook carries the retired registry role", %{tmp_dir: root} do
       config = product(root, nil)
 
-      for registered <- [@axonn, @without_hosting] do
+      for registered <- [@acme, @without_hosting] do
         files = Playbook.derive(config, root, registered)
         refute files["site.yml"] =~ "registry"
       end
@@ -68,9 +68,9 @@ defmodule Lagrange.Hosting.HostPlaybookTest do
     @describetag scenario: "deployment/FR-095/S1"
 
     @tag subject: "deployment/FR-095/S1"
-    test "axonn's derived roles are today's site.yml roles, the kernel's in today's order",
+    test "acme's derived roles are today's site.yml roles, the kernel's in today's order",
          %{tmp_dir: root} do
-      files = Playbook.derive(product(root, [{"runtime", ~w(runtime)}]), root, @axonn)
+      files = Playbook.derive(product(root, [{"runtime", ~w(runtime)}]), root, @acme)
       [host, tenant] = derived = names(files)
       extensions = ~w(agent_cli media_programs builder_storage sandbox_prewarm builder_platform
                       browser runtime)
@@ -122,7 +122,7 @@ defmodule Lagrange.Hosting.HostPlaybookTest do
     @tag subject: "deployment/FR-098/S2"
     test "only a product with hosting turns on hosting's checks", %{tmp_dir: root} do
       with_hosting =
-        Playbook.derive(product(root, nil), root, @axonn)["group_vars/all/extensions.yml"]
+        Playbook.derive(product(root, nil), root, @acme)["group_vars/all/extensions.yml"]
 
       without =
         Playbook.derive(product(root, nil), root, @without_hosting)[
@@ -156,7 +156,7 @@ defmodule Lagrange.Hosting.HostPlaybookTest do
       config = product(root, nil)
 
       assert_raise ArgumentError, ~r/not a literal/, fn ->
-        Playbook.derive(config, root, @axonn)
+        Playbook.derive(config, root, @acme)
       end
     end
   end
@@ -171,7 +171,7 @@ defmodule Lagrange.Hosting.HostPlaybookTest do
         |> YamlElixir.read_from_string!()
       end
 
-      assert vars.(@axonn)["lagrange_descriptor_units"] == ["ex-sandbox-gateway.service"]
+      assert vars.(@acme)["lagrange_descriptor_units"] == ["ex-sandbox-gateway.service"]
       refute Map.has_key?(vars.(@without_hosting), "lagrange_descriptor_units")
 
       unit =
@@ -194,7 +194,7 @@ defmodule Lagrange.Hosting.HostPlaybookTest do
         |> YamlElixir.read_from_string!()
       end
 
-      assert vars.(@axonn)["lagrange_gateway_unit"] == "ex-sandbox-gateway.service"
+      assert vars.(@acme)["lagrange_gateway_unit"] == "ex-sandbox-gateway.service"
       refute Map.has_key?(vars.(@without_hosting), "lagrange_gateway_unit")
     end
   end

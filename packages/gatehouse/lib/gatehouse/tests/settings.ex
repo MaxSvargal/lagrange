@@ -13,10 +13,42 @@ defmodule Gatehouse.Tests.Settings do
   `testing/FR-1247`). `item_floor:` (`[files: 4, seconds: 20]`) is the smallest
   item a step's cut makes, its seconds the smallest lane prediction a
   directory's ratio counts (`testing/FR-1303`, `testing/FR-1304`);
-  `admission_window:` (5) is how many idle readings the lane pool averages
-  (`testing/FR-1305`). Neither changes a test's key. `inert_uses:` names the
+  `merge_floor:` (seconds, none) replaces the measured floor of
+  `testing/FR-1331`; `admission_window:` (5) is how many idle readings the
+  lane pool averages (`testing/FR-1305`). `fixture_builders:`
+  (`[{module, function}]`, none) names the builders a `setup` that ignores
+  its context may not call, read by `LagrangeGen.TestHygiene`'s
+  `setup_rebuilds` rule (`testing/FR-1100`). None changes a test's key. `inert_uses:` names the
   modules whose `use` does not drive the module that has it in the node
   reach (`testing/FR-1296`, SCR-005 of `select-tests-by-the-functions-they-reach`).
+
+  `partitions:` (`:auto`) is how many partitions a full run (`mix
+  gatehouse.lanes` with no arguments) splits each `:partitioned` lane into,
+  a positive integer or `:auto` (`testing/FR-1418`). The lane table's
+  `partitions/0` and then `GATEHOUSE_TEST_PARTITIONS` come before it; `:auto`
+  is the seat's CPUs (`Gatehouse.HeavyRun.Seat.cpus/0`) over the host's heavy
+  seats (`GATEHOUSE_HOST_HEAVY_RUNS`, else the product's), held between 2
+  and 8. The count is fixed when the lanes are built; how many run at once
+  stays the lane pool's. `1` runs the lane unsplit. It keys no test.
+
+  Every lane starts with `GATEHOUSE_LANE_CASES`, the `--max-cases` it runs
+  after the lane pool admitted and resized it (`testing/FR-1419`); a pinned
+  `cases/0` total is spread over a full run's partitions. The pool holds a
+  further lane while the seat's five-minute load is at or over its ceiling
+  and always starts the first (`testing/FR-1420`). A full run prints each
+  lane's totals, a partition's own, one line per partitioned lane and a red
+  partition's rerun command (`testing/FR-1421`).
+
+  A product that splits its suite this way:
+
+  1. Sizes its test database pool from `GATEHOUSE_LANE_CASES` (falling back
+     to its own figure outside Gatehouse), then drops `cases/0` from its lane
+     table, so the live pool sizes each partition.
+  2. Declares `partitions: N` here when `:auto` does not fit its host.
+  3. Keeps one test database per partition (`MIX_TEST_PARTITION` in its
+     name), created and migrated by its `mix test` alias.
+  4. Keeps moving `async: false` files to async: the slowest partition is
+     bounded by its share of the sync files.
   """
 
   defstruct [
@@ -41,8 +73,10 @@ defmodule Gatehouse.Tests.Settings do
     headroom: 2,
     targets: [],
     item_floor: [files: 4, seconds: 20],
+    merge_floor: nil,
     admission_window: 5,
-    inert_uses: []
+    inert_uses: [],
+    partitions: :auto
   ]
 
   @flake [min_events: 2, rate: 0.01, min_runs: 20, days: 28]
@@ -68,8 +102,11 @@ defmodule Gatehouse.Tests.Settings do
     headroom: 2,
     targets: [],
     item_floor: [files: 4, seconds: 20],
+    merge_floor: nil,
     admission_window: 5,
     inert_uses: [],
+    fixture_builders: [],
+    partitions: :auto,
     # Read by `priv/mix/gate_slot.exs` before compile (`testing/FR-1247`).
     offload_wait: 60
   ]
@@ -92,8 +129,8 @@ defmodule Gatehouse.Tests.Settings do
   end
 
   @doc "The settings `section` gives the project at `root`."
-  def build(root, section) do
-    section = Keyword.validate!(section, @keys)
+  def build(root, given) do
+    section = Keyword.validate!(given, @keys)
 
     %__MODULE__{
       root: root,
@@ -104,7 +141,7 @@ defmodule Gatehouse.Tests.Settings do
       serial: tag_regex(section[:serial_tags], :exact),
       shared: shared_regex(section[:shared_tags], section[:machine_shared]),
       tree: ~r/@moduletag\s*\(?\s*closure:\s*:tree\b/,
-      digest: digest(section),
+      digest: digest(given),
       app_depth: section[:app_depth],
       serial_tags: section[:serial_tags],
       ports: section[:ports],
@@ -117,8 +154,10 @@ defmodule Gatehouse.Tests.Settings do
       headroom: section[:headroom],
       targets: section[:targets],
       item_floor: Keyword.validate!(section[:item_floor], files: 4, seconds: 20),
+      merge_floor: section[:merge_floor],
       admission_window: section[:admission_window],
-      inert_uses: section[:inert_uses]
+      inert_uses: section[:inert_uses],
+      partitions: partitions!(section[:partitions])
     }
   end
 
@@ -153,9 +192,23 @@ defmodule Gatehouse.Tests.Settings do
   defp join([]), do: ""
   defp join(parts), do: Path.join(parts)
 
-  # The queue's sizing settings run the same tests, so they leave every key as it was.
-  defp digest(section) do
-    section = Keyword.drop(section, [:item_floor, :admission_window])
+  # testing/FR-1418: a full run's partition count, a positive integer or `:auto`.
+  defp partitions!(count) when (is_integer(count) and count > 0) or count == :auto, do: count
+
+  defp partitions!(other) do
+    raise ArgumentError,
+          "tests: [partitions:] must be a positive integer or :auto, got: #{inspect(other)}"
+  end
+
+  # The queue's sizing settings, a full run's partition count and the hygiene
+  # builders run the same tests, so they leave every key as it was: they are
+  # dropped before the defaults fill in, since `Keyword.validate!/2` orders
+  # the section by which keys were given.
+  @unkeyed [:item_floor, :merge_floor, :admission_window, :fixture_builders, :partitions]
+
+  defp digest(given) do
+    section =
+      given |> Keyword.drop(@unkeyed) |> Keyword.validate!(@keys) |> Keyword.drop(@unkeyed)
 
     :sha256
     |> :crypto.hash(inspect(section, limit: :infinity, printable_limit: :infinity))

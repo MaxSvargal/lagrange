@@ -2,6 +2,58 @@
 
 ## Unreleased
 
+- Without `GATEHOUSE_HEAVY_SEATS` and with no `/etc/lagrange/heavy-seats.exs`, the heavy-run seats come from the user's `$XDG_CONFIG_HOME/lagrange/heavy-seats.exs` (else `~/.config/...`), which `mix host.fleet seats` writes (`testing/FR-1444`). The test helper sets `GATEHOUSE_HEAVY_SEATS=/dev/null`, so no suite run takes a real seats file.
+- A heavy run whose remote seats tie on the expected finish goes to the one with the most free cores (`cpus` less `load` in its report); the local seat still wins a tie (`testing/FR-1445`).
+- A full run (mix gatehouse.lanes with no arguments) splits each `:partitioned` lane into `tests: [partitions:]` partitions (`:auto` by default: the seat's CPUs over the host's heavy seats, held between 2 and 8; the lane table's `partitions/0` and `GATEHOUSE_TEST_PARTITIONS` come first), not into the lanes the start reading admits at once; the affected queue keeps its own count, and the key changes no pass digest (`testing/FR-1418`). Every lane starts with `GATEHOUSE_LANE_CASES`, the `--max-cases` it runs after its admission, so a product sizes its database pool from it, and a pinned `cases/0` total is spread over the partitions (`testing/FR-1419`). The lane pool, pinned or live, holds a further lane while the seat's five-minute load is at or over its ceiling, naming it in the progress line (`held by load 25 over ceiling 24`), and always starts the first lane (`testing/FR-1420`). A full run prints each lane's totals line whatever the gate, a partition counting only its own files with `(async A s, sync S s)`, one line per partitioned lane once its last partition ends or is stopped (`lane test: 8 partitions, T tests, F failures, K stopped, sum W s, slowest ..., fastest ...`), and a red partition's `rerun: MIX_TEST_PARTITION=I mix test --partitions N` (`testing/FR-1421`). The product steps are in the moduledoc of the `tests:` settings.
+- The heavy-run seat and the gate-slot pool compare the five-minute load average with the ceiling, the second figure of `/proc/loadavg` or `vm.loadavg`, so a one-minute dip no longer admits a run and a short spike no longer holds one; the overload sampler keeps the one-minute figure, and the waiting line and `seat --json` show both (`testing/FR-1409`). A queued run at the head with a seat free that the load keeps back is aged after `heavy: [starve_after_s:]` (900 s by default, `nil` turns it off) and admitted over the ceiling at twice that, logging `admitted over the ceiling after N s`; while it is aged the queue publishes `queue-PORT/aged.json`, `Gatehouse.HeavyRun.Queue.aged/1` reads it, a new gate slot waits while another is held, and status shows the aging (`testing/FR-1408`). A queued ticket whose waiters all ended is cancelled after `heavy: [abandon_after_s:]` (300 s, `nil` turns it off) with `abandoned: no live waiter within N s`; a ticket nobody ever waited on stays, and status names each queued ticket's waiters (`testing/FR-1410`). Both settings are read when the run is enqueued.
+- Every `ssh` to `lagrange-lane-gate`, the precommit offload's and the remote seat's (report, heavy verbs and runs), passes `-o ServerAliveInterval=15 -o ServerAliveCountMax=4`, so a host that stops answering ends the call within about a minute and the host sees the session close. A run the host started whose `ssh` then exits 255 ends non-zero with a line naming the host and the lost connection, and records no pass (`testing/FR-1405`).
+- A run that holds a heavy seat through `Gatehouse.HeavyRun.hold/3` ends itself past `heavy_run: [hold_max_minutes:]` (180 by default, `0` turns it off) or after `hang_minutes` in which it and its processes printed nothing and used no CPU: it stops its OS processes with TERM then KILL, removes its seat records, exits 124 and appends `heavy_end` with `end: wall_time` or `hung` (`testing/FR-1416`, `Gatehouse.HeavyRun.Bound`). A seat record names its `account` and `repo` (`testing/FR-1417`); a queued run's `waiting` names the seat's holder in place of a stale load text (`testing/FR-1414`), and `mix gatehouse.heavy status` lists every held seat, a holder outside the queue and a seat with no record included (`testing/FR-1415`, `Gatehouse.HeavyRun.Records.held/0`). `Gatehouse.HeavyRun.admit/1` answers `{:busy, port}`.
+
+- `Gatehouse.SourceRules.BespokeDate` names each `Calendar.strftime(` in a product's web `lib/` and points at `LagrangeWeb.Format` (`verification/FR-1339`). `mix gatehouse.kit` prints the UI kit `kit: [paths:]` names, read from source, and `Gatehouse.Kit` as a check fails a kit module that states no purpose (`verification/FR-1340`, `FR-1341`).
+- A base lane filtered by `--only TAG` takes into a step's items only the selected files that can hold a TAG test, read from the source and its closure (`Gatehouse.Tests.OnlyTags`), and an item whose filter selected no test passes with zero tests instead of failing on ExUnit's "no test was executed" (`testing/FR-1380`).
+- A suite's `time.ceiling`, a keyed ceiling beside `test.ceiling`, holds `wall:<tier>` and `median:<path>` rows; `Gatehouse.Tests.Speed.budget/2` reads a tier's row, `file_budget/2` a file's (two seconds with none), and `speed/2` takes `medians:`. `mix gatehouse.time --seed` adds a row per file over two seconds and `--write` lowers rows, never raising one. A time row merges as a ceiling, not as a count (`testing/FR-1102`).
+- The gate step `time_budget` (`Gatehouse.Steps.step(:time_budget)`) compares each test file's recorded median with its budget times 1.2. A file the diff selects that is over it at hand-back is rerun alone once; over again, it refuses with the `fix:` line of `time_budget.slower` and counts the refusal in the friction ledger when `GATEHOUSE_TIME_BUDGET=enforce`, and only reports in the default report mode. `Gatehouse.Handback` runs its gate with `GATEHOUSE_HANDBACK=1` (`testing/FR-1103`).
+- The built-in steps `compile`, `deps.unlock`, `format`, `readonly`, `shebang_mode`, `complexity`, `doc_links` and `alias_check` are in the cheap tier (`tier: :cheap`, `testing/FR-1292`): each had a median of at most 15 s over three idle `--all` runs, so a product preset that names them runs them before its other steps; `GATEHOUSE_TIERS=off` runs every step as before.
+
+- One gate run's steps share one `Gatehouse.SourceCache` memo, joined in each step's process, so a file the steps read is read once per run; `Gatehouse.SourceCache.read/1` reads through it, and `Gatehouse.Text` and `Gatehouse.PromptNames` read with it (`testing/FR-1293`).
+
+- `Gatehouse.Step` takes `tier: :cheap`: within one gate run every other step needs every cheap step, so a cheap red skips the rest, naming the cheap steps that failed, while each cheap step still reports. `GATEHOUSE_TIERS=off` adds no `needs` (`testing/FR-1292`).
+
+- `mix gatehouse.table` prints the cheap tier, each cheap step with its median over its last 20 ledger rows (`Gatehouse.Catches.medians/2`), and warns naming a cheap step whose median exceeds 45 s (`testing/FR-1292`).
+
+- `Gatehouse.Environment.fingerprint/1` hashes what a gate run depends on besides the tree: the OTP release, the Elixir version, the architecture, the PATH, each PATH directory's time and entry count, and the gate environment less its per-run names (`coding-loop/FR-526`).
+
+- A step result carries `owner`, `agent` or `person`, and each `mix gatehouse.run --json` line prints it; a step fix `{:person, command}` makes its red a person's, printed as "a person runs `command`". A step the memory hold turns red is owned by a person with the fix `mix gatehouse.memory --write`, and `--json` prints its line again after the hold (`gates/FR-035`).
+
+- `account_name_literal` reads the account names it refuses from `shell: [account_names: [...]]` in `.gatehouse.exs`; with none set it refuses nothing.
+
+- `source_rules: [integrity: [code: globs]]` names the implementation files
+  of the rewrite check (`verification/FR-1303`); the finding names the globs it
+  read. Without the key the rule is unchanged.
+- `mix gatehouse.reach.replay` refuses a tree with a changed or untracked
+  file and names each path, and each fault it writes has a `/bin/sh` guard
+  that writes the original back when the replay's process ends in any way,
+  `SIGKILL` included, if the file still holds the fault (`testing/FR-1357`,
+  `Gatehouse.Tests.ReachReplay.run/4`).
+- The heavy-run queue stops a running run that printed nothing and used no
+  CPU, with every process it started, for `heavy_run: [hang_minutes:]`
+  minutes, 30 by default and read at enqueue; it ends 124 as `hung` and
+  appends a `heavy_end` event, as each stop and signal does (`testing/FR-1356`,
+  `Gatehouse.HeavyRun.Queue.Watch`). `0` turns the check off.
+- `mix gatehouse.heavy cancel ID` stops a running queue run too: the run's
+  runner reads the request in its ticket within a second and stops the run
+  as a timeout does, TERM to its command and every process it started and
+  KILL 10 seconds on; the run ends 130, and its log and `wait` name the
+  cancelling process's pid, command line and directory, and the note. The
+  cancel returns once the run ended (`testing/FR-1354`,
+  `Gatehouse.HeavyRun.Queue.cancel/2`).
+- A queued heavy run's command runs under a guard, `priv/heavy_guard.pl`, whose
+  command line holds the command's words. A run that gets TERM, INT, HUP or
+  QUIT ends with 128 plus the signal even when its command exits 0, and its
+  log and `wait` name the sender's pid, command line and directory; a command
+  that printed the BEAM's `SIGTERM received` notice and exited 0 ends 143
+  (`testing/FR-1355`, `Gatehouse.HeavyRun.Queue.Runner.execute/3`). Without
+  `perl` the command runs as before.
 - A gate run that held a gate slot and ends with exit 0 or 1 appends its
   gate, wall seconds and the peak resident memory of its process tree to
   `gate-peaks` beside the slot records (`testing/FR-1310`,
@@ -27,6 +79,16 @@
 - `mix gatehouse.githooks`, and so `mix gatehouse.install`, warns about a
   `precommit` or `prepush` alias in `mix.exs` that records no pass and still
   exits 0 (`testing/FR-1228`).
+- `mix gatehouse.ceiling.raise NAME VALUE --reason TEXT` raises a ceiling
+  by a person's commit (`Gatehouse.Ceilings`, `verification/FR-1277`);
+  `.gatehouse.exs` accepts `persons:` and `ceilings:`, the product preset's
+  `ceilings` `precommit` step reports any other raise in the base..HEAD
+  range, and `readonly` lets a person's raise through. `Gatehouse.Person`
+  names the git user a raise and an approval record.
+- `mix gatehouse.alias.check` and the product preset's `alias_check`
+  `precommit` step fail when a gate the pre-push hook reads is a mix alias
+  that does not end with `gatehouse.passed.record GATE`; the hook's refusal
+  names that step (`testing/FR-1286`).
 - `Gatehouse.SourceRules.listed/3` and `files/2` in a checkout no longer
   `stat` every listed path through the VM's one file server: a tracked entry
   git does not report as modified is a regular file by its index mode, and

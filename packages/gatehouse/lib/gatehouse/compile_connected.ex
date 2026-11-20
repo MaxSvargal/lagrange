@@ -35,6 +35,7 @@ defmodule Gatehouse.CompileConnected do
     }
 
     previous = Map.new(env, fn {key, _} -> {key, System.get_env(key)} end)
+    paths = :code.get_path()
     System.put_env(env)
 
     try do
@@ -44,6 +45,8 @@ defmodule Gatehouse.CompileConnected do
         {Path.relative_to(dir, root), dir |> xref() |> parse()}
       end
     after
+      :code.set_path(paths)
+
       Enum.each(previous, fn
         {key, nil} -> System.delete_env(key)
         {key, value} -> System.put_env(key, value)

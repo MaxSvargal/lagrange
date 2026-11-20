@@ -23,7 +23,7 @@ defmodule LagrangeHost.HostWithoutScriptsTest do
   setup %{tmp_dir: root} do
     write(root, "ops/host.exs", inspect(%{release: "demo", settle: 0}))
     write(root, "ops/ansible/inventory/hosts.yml", @inventory)
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: root)
 
     {_, 0} =
       System.cmd(

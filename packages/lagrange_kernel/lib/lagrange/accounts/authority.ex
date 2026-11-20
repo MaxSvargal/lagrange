@@ -7,8 +7,7 @@ defmodule Lagrange.Accounts.Authority do
   `allow?/4` is asked only for a member of the organization, after the
   platform's own member check passed; the operator bypass never asks it.
   `action` is the Ash action's name. `target` is the row a row action
-  changes (a `Lagrange.Accounts.Membership` for `:withdraw`, a
-  `Lagrange.Accounts.EmailDomainClaim` for `:set_joining` and `:release`),
+  changes (a `Lagrange.Accounts.Membership` for `:withdraw`),
   and the resource module for a create or a read. Only `true` admits: a
   raise, an exit or any other answer refuses, and the refusal is logged
   with the action and the organization.
@@ -44,7 +43,7 @@ defmodule Lagrange.Accounts.Authority do
   alias Lagrange.Accounts.Membership
   alias Lagrange.Accounts.User
 
-  @type via :: :creation | :invitation | :domain | :platform
+  @type via :: :creation | :invitation | :platform
 
   @callback allow?(
               actor :: User.t(),

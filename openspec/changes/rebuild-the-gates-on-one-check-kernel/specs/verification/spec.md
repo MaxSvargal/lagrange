@@ -205,3 +205,122 @@ finding. A count above its row SHALL fail and name each new site.
 - **GIVEN** a diff that moves two private `git ls-files` calls onto the run context
 - **WHEN** the gate passes and lowering runs
 - **THEN** the row falls by two and no row rises
+
+### Requirement: `verification/FR-1315` - a check's declaration owns every property the engine schedules it by
+
+A registered check SHALL declare, in its own metadata, its id, its inputs (`verification/FR-1316`), its class (`:reads`, `:writes` or `:alone`), its slot, its memory budget in MB, its time budget in seconds, its level (`verification/FR-1317`), its ledger (`verification/FR-1320`), its fix and the ids it `needs`. The engine SHALL read these properties only from the declaration, and building the registry SHALL fail, naming the check and the field, when a check leaves a required field out or a project sets one of them in a table keyed by step name. A step SHALL start after exactly the steps its `needs` names, and its place in a list SHALL order nothing.
+
+#### Scenario: one module is the whole step {#verification/FR-1315/S1}
+- **GIVEN** a fixture pack with one new check whose metadata sets class `:writes`, slot `:compile`, memory 900 MB, budget 30 s and `needs: ["compile"]`, and no other file naming it
+- **WHEN** `mix gatehouse.step <id> --explain` and `mix precommit` run
+- **THEN** the explain output names each of those values, and the precommit table schedules the step after `compile` with class `:writes` and slot `:compile`
+
+#### Scenario: a missing class fails at registry build {#verification/FR-1315/S2}
+- **GIVEN** a fixture check whose metadata has no class
+- **WHEN** any gate runs
+- **THEN** it exits 1 before any step starts, naming the check id, the field `class` and the module file, and no step crashes mid-run
+
+#### Scenario: list order is no edge {#verification/FR-1315/S3}
+- **GIVEN** checks `a` and `b` listed in that order, `b` declaring no `needs`
+- **WHEN** the gate plans the run
+- **THEN** `b` may start before `a` ends, and a check declaring `needs: ["a"]` starts only after `a` ends
+
+#### Scenario: a name-keyed table is refused {#verification/FR-1315/S4}
+- **GIVEN** a gate module that still returns a class map or a memory baseline row keyed by a step name
+- **WHEN** the registry is built
+- **THEN** it fails naming the table, the step and the metadata field that replaces it
+
+### Requirement: `verification/FR-1316` - one inputs declaration drives both the diff plan and the input key
+
+A check SHALL declare its inputs as one keyword of `content:` globs, whose file contents enter its key, `paths:` globs, whose file paths alone enter it, `outside:`, a function or the built-in `:graph` naming state outside the checkout, and `whole_tree:`, a non-blank reason that the whole tree is its input. The same declaration SHALL decide whether a diff runs the check and what its pass is keyed on, and a named input set declared once in a pack SHALL be usable by several checks. A check that declares none of the four, or `whole_tree:` beside globs, or a blank reason, SHALL fail registry build naming the check.
+
+#### Scenario: a diff outside the inputs skips the check {#verification/FR-1316/S1}
+- **GIVEN** a check with `content: ["lib/**/*.ex"]` and a diff touching only `docs/a.md`
+- **WHEN** `mix precommit` runs
+- **THEN** the check's row reads `unaffected`, and with a diff touching `lib/a.ex` it runs
+
+#### Scenario: a path-only input keys on the listing {#verification/FR-1316/S2}
+- **GIVEN** a check that passed with `paths: ["openspec/changes/*/tasks.md"]`
+- **WHEN** one such file's content changes and then a new such file is added
+- **THEN** the first run reuses the pass and the second runs the check again
+
+#### Scenario: a shared input set {#verification/FR-1316/S3}
+- **GIVEN** a pack declaring the input set `package_code` once and two checks naming it
+- **WHEN** both checks are explained
+- **THEN** each lists the same globs, and an edit to the set changes both checks' keys
+
+#### Scenario: no declaration fails {#verification/FR-1316/S4}
+- **GIVEN** a check whose metadata declares no inputs
+- **WHEN** the registry is built
+- **THEN** it fails naming the check and the four input fields, and no baseline row can stand in for the declaration
+
+### Requirement: `verification/FR-1317` - a skip and a report-only level carry an owner and an end
+
+A check's level SHALL be `:block` or `:report`, and a report-level check SHALL print its findings and SHALL NOT fail the gate. A `skip:` entry or a `level: :report` setting that lowers a check below its declared level SHALL name a reason, an owner and an `until:` date, in the row shape of the ledger (`verification/FR-1282`). An entry with no owner or no end, or one whose end has passed, SHALL fail the gate naming the check, the entry's file and its owner. The gate table and `--explain` SHALL print each skip and lowered level with its reason, owner and end.
+
+#### Scenario: a report-level check does not block {#verification/FR-1317/S1}
+- **GIVEN** a check set to `level: :report` with owner and a future `until:`, and a finding
+- **WHEN** `mix precommit` runs
+- **THEN** the finding is printed, the gate exits 0, and the table row names the level, owner and end
+
+#### Scenario: an expired skip fails {#verification/FR-1317/S2}
+- **GIVEN** a `skip:` entry for a check whose `until:` was yesterday
+- **WHEN** any gate runs
+- **THEN** the gate fails naming the check, the entry and its owner, and the check runs
+
+#### Scenario: a skip with no owner fails {#verification/FR-1317/S3}
+- **GIVEN** a `skip:` entry with a reason and no owner
+- **WHEN** any gate runs
+- **THEN** it fails naming the entry and the missing `owner:`
+
+### Requirement: `verification/FR-1318` - a check runs alone by its derived command and explains itself
+
+Every step's command SHALL be derived as `mix gatehouse.step <id>` plus its declared arguments, and a step SHALL NOT carry a hand-written command text. `mix gatehouse.step` and `mix gatehouse.run` SHALL reject an unknown flag, naming it and the accepted flags, and exit 64. `mix gatehouse.step <id> --explain` SHALL print the check's guard and requirement ids, its inputs and current input key, class, slot, memory and time budgets, level, skip with owner and end, ledger file and row count, fix and source file, and SHALL run nothing.
+
+#### Scenario: the fix line is runnable {#verification/FR-1318/S1}
+- **GIVEN** a red check in a gate run
+- **WHEN** the failure line's command is run as printed
+- **THEN** it runs that check and its `needs` and exits 1 with the same findings
+
+#### Scenario: a flag typo is refused {#verification/FR-1318/S2}
+- **GIVEN** `mix gatehouse.step text --formt json`
+- **WHEN** it runs
+- **THEN** it exits 64 naming `--formt` and the accepted flags, and runs no check
+
+#### Scenario: explain prints the declaration {#verification/FR-1318/S3}
+- **GIVEN** a check with a ledger of 12 rows and a report level until a future date
+- **WHEN** `mix gatehouse.step <id> --explain` runs
+- **THEN** it prints every listed field, `12 rows`, the owner and end, and exits 0 with no step run
+
+### Requirement: `verification/FR-1319` - a rung's plan shows why each step runs, skips or waits
+
+`mix gatehouse.run <rung> --plan` SHALL print, for the current diff and without running a step, every step of the rung with its `needs` and one reason: `run`, `unaffected`, `cached <key>`, `skip: <reason>` or `waits on <ids>`. Its `--json` form SHALL hold the same rows. A plan SHALL name the same steps and reasons the run that follows it acts on, unless the tree changed between them.
+
+#### Scenario: the plan names each reason {#verification/FR-1319/S1}
+- **GIVEN** a fixture with one affected check, one unaffected, one cached pass, one skipped with an owner and one that needs the affected check
+- **WHEN** `mix gatehouse.run precommit --plan` runs
+- **THEN** it prints five rows with `run`, `unaffected`, `cached <key>`, `skip: <reason>` and `waits on <id>`, and no step's output
+
+#### Scenario: the plan and the run agree {#verification/FR-1319/S2}
+- **GIVEN** the fixture of S1
+- **WHEN** `--plan --json` runs and then the gate runs
+- **THEN** the steps the run started are exactly the plan's `run` and `waits on` rows
+
+### Requirement: `verification/FR-1320` - a ratchet ledger and its merge rule are derived from the check that owns it
+
+A check that ratchets SHALL declare its ledger in its metadata: kind, owner, band and a path that defaults to one derived from its id. The bookkeeping kinds, the ratchet and hint lists and the `.gitattributes` merge lines for ledgers SHALL be derived from these declarations, and `mix gatehouse.githooks` SHALL write the merge lines as one generated block marked as generated. A ledger file no check declares, or a generated block that differs from the declarations, SHALL fail the generated-files check naming the file and the command that rewrites it.
+
+#### Scenario: a new ratchet takes one declaration {#verification/FR-1320/S1}
+- **GIVEN** a fixture check declaring a `:ceiling` ledger with no path, and no other file naming it
+- **WHEN** `mix gatehouse.githooks` runs and the check's row grows on a branch merged with one that lowers it
+- **THEN** `.gitattributes` holds a generated line for the derived path with `merge=bookkeeping`, and the merge keeps the lower row
+
+#### Scenario: an undeclared ledger fails {#verification/FR-1320/S2}
+- **GIVEN** a `*.ceiling` file under the tree that no check declares
+- **WHEN** the gate runs
+- **THEN** it fails naming the file and that no check owns it
+
+#### Scenario: a hand edit to the block fails {#verification/FR-1320/S3}
+- **GIVEN** the generated block with one line removed by hand
+- **WHEN** the gate runs
+- **THEN** it fails naming `.gitattributes`, the missing line and `mix gatehouse.githooks` as the fix

@@ -11,9 +11,9 @@ defmodule Gatehouse.HeavyQueueFixture do
   import ExUnit.Callbacks
 
   def queue(dir, runs \\ 1) do
-    # The queue lock is 31 below the first seat; the block holds both.
-    port = Gatehouse.Ports.free_block(40) + 33
-    {_, 0} = System.cmd("git", ~w(init -q), cd: dir)
+    # The queue lock is 31 below the first seat; one block holds every port.
+    port = Gatehouse.Ports.heavy_port()
+    {_, 0} = System.cmd("git", ~w(init -b main -q), cd: dir)
     File.write!(Path.join(dir, ".git/info/exclude"), "*\n")
     File.write!(Path.join(dir, ".gatehouse.exs"), "[heavy_run: [docker_free_floor: 0]]\n")
 
@@ -24,8 +24,15 @@ defmodule Gatehouse.HeavyQueueFixture do
       {"XDG_STATE_HOME", dir},
       {"GATEHOUSE_HEAVY_RUN", nil},
       {"GATEHOUSE_HEAVY_RUNS", Integer.to_string(runs)},
-      {"GATEHOUSE_HOST_HEAVY_RUNS", nil}
+      {"GATEHOUSE_HOST_HEAVY_RUNS", nil},
+      # A load the test sets, so a busy machine admits as an idle one (`testing/FR-1348`).
+      {"GATEHOUSE_LOADAVG", Path.join(dir, "loadavg")},
+      {"GATEHOUSE_LOAD_PER_CPU", nil},
+      {"GATEHOUSE_SEAT_CPUS", nil},
+      {"GATEHOUSE_LOCAL_ONLY", nil}
     ]
+
+    File.write!(Path.join(dir, "loadavg"), "0.5 0.5 0.5\n")
 
     context = %{
       dir: dir,
@@ -117,7 +124,7 @@ defmodule Gatehouse.HeavyQueueFixture do
 
   defp code_path, do: Enum.flat_map(:code.get_path(), &["-pa", to_string(&1)])
 
-  def heavy(context, args) do
+  def heavy(context, args, opts \\ []) do
     script = """
     Application.ensure_all_started(:mix)
     Gatehouse.Config.put_override(:root, #{inspect(context.dir)})
@@ -125,10 +132,24 @@ defmodule Gatehouse.HeavyQueueFixture do
     """
 
     System.cmd("elixir", code_path() ++ ["-e", script],
-      cd: context.dir,
+      cd: Keyword.get(opts, :cd, context.dir),
       env: context.env,
       stderr_to_stdout: true
     )
+  end
+
+  @doc "Enqueues `/bin/bash -c script` and returns its id."
+  def enqueue_script(context, script, flags \\ []) do
+    {output, 0} = heavy(context, ["enqueue"] ++ flags ++ ["--", "/bin/bash", "-c", script])
+    output |> String.split("\n", trim: true) |> List.last() |> String.trim()
+  end
+
+  @doc "Whether OS process `pid` still runs."
+  def alive?(pid) do
+    case System.cmd("ps", ["-o", "stat=", "-p", to_string(pid)], stderr_to_stdout: true) do
+      {stat, 0} -> not String.starts_with?(String.trim(stat), "Z")
+      _ -> false
+    end
   end
 
   def enqueue(context, name, opts \\ [], flags \\ []) do
@@ -137,8 +158,13 @@ defmodule Gatehouse.HeavyQueueFixture do
     output |> String.split("\n", trim: true) |> List.last() |> String.trim()
   end
 
+  # A start waits on the runner's `elixir` boot, which a loaded host slows
+  # without bound, so the window is the ceiling: 10 s under the 180 s timeout
+  # of each module that imports this fixture.
+  @start_window 170_000
+
   @doc "Asserts the next run to start is `name` and returns its socket."
-  def assert_started(name, timeout \\ 30_000) do
+  def assert_started(name, timeout \\ @start_window) do
     assert_receive {:tcp, socket, line}, timeout
     assert line == name <> "\n", "expected #{name} to start next, got #{String.trim(line)}"
     socket
@@ -155,4 +181,62 @@ defmodule Gatehouse.HeavyQueueFixture do
 
   def command_pid(context, name),
     do: context.dir |> Path.join("pid-#{name}") |> File.read!() |> String.trim()
+
+  @doc "Sets the load the queue reads, one-minute and five-minute alike."
+  def load(context, load),
+    do: File.write!(Path.join(context.dir, "loadavg"), "#{load} #{load} 0\n")
+
+  @doc "Writes the seat history rows `{kind, seconds, exit}`, oldest first."
+  def history(context, rows) do
+    File.mkdir_p!(Path.join(context.dir, "gatehouse"))
+
+    text =
+      Enum.map_join(rows, fn {kind, seconds, exit} -> "#{kind}\t#{seconds}\t#{exit}\t\t0\n" end)
+
+    File.write!(Path.join(context.dir, "gatehouse/seat-history.tsv"), text)
+  end
+
+  @doc """
+  Writes a ticket of `state` and `kind` with a live runner whose arguments
+  name it, admitted or enqueued `ago` seconds back; returns its id.
+  """
+  def put_ticket(context, state, kind, ago, extra \\ %{}) do
+    at = System.os_time(:microsecond) - ago * 1_000_000
+    id = "#{at}-#{Base.encode16(:crypto.strong_rand_bytes(2), case: :lower)}"
+    port = Port.open({:spawn_executable, "/bin/sh"}, args: ["-c", "sleep 600; :", id])
+    {:os_pid, pid} = Port.info(port, :os_pid)
+    on_exit(fn -> kill(pid) end)
+    File.mkdir_p!(context.queue)
+
+    command =
+      if kind == "prepush",
+        do: ["mix", "prepush"],
+        else: ["mix", "gatehouse.step", String.trim_leading(kind, "step:")]
+
+    ticket =
+      Map.merge(
+        %{
+          "id" => id,
+          "command" => command,
+          "path" => "/bin/true",
+          "cwd" => context.dir,
+          "env" => [],
+          "enqueued" => at,
+          "admitted" => if(state == "running", do: at),
+          "state" => state,
+          "kind" => kind,
+          "pid" => Integer.to_string(pid)
+        },
+        extra
+      )
+
+    File.write!(Path.join(context.queue, "#{id}.json"), JSON.encode!(ticket))
+    id
+  end
+
+  @doc "The JSON report the last line of `seat --json` prints."
+  def seat(context) do
+    {out, 0} = heavy(context, ["seat", "--json"])
+    out |> String.split("\n", trim: true) |> List.last() |> JSON.decode!()
+  end
 end

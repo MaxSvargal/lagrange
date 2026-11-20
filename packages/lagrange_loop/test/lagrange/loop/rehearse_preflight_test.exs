@@ -46,15 +46,15 @@ defmodule Lagrange.Loop.RehearsePreflightTest do
     {result, wall, ScriptedAgent.requests(script), root}
   end
 
+  @signed_out {:error, "agent CLI not signed in: export CLAUDE_CODE_OAUTH_TOKEN"}
+
   @tag scenario: "coding-loop/FR-474/S1"
-  test "a signed-out CLI stops a local rehearsal within one second, naming --on HOST", %{
+  test "a signed-out CLI stops a local rehearsal before any coder request, naming --on HOST", %{
     dir: dir
   } do
-    {result, wall, requests, root} =
-      rehearse(dir, {:error, "agent CLI not signed in: export CLAUDE_CODE_OAUTH_TOKEN"})
+    {result, _wall, requests, root} = rehearse(dir, @signed_out)
 
     assert {:error, text} = result
-    assert wall < 1_000
     assert text =~ "not signed in"
     assert text =~ "mix lagrange.loop rehearse c --on HOST"
     assert requests == []
@@ -67,16 +67,42 @@ defmodule Lagrange.Loop.RehearsePreflightTest do
   } do
     Repo.query!("ALTER TABLE items DROP COLUMN target")
 
-    {result, wall, requests, _root} = rehearse(dir, :ok)
+    {result, _wall, requests, _root} = rehearse(dir, :ok)
 
     assert {:error, text} = result
-    assert wall < 1_000
     assert text =~ "cannot read items"
     assert text =~ "target does not exist"
     refute text =~ "SELECT"
     assert text =~ "mix lagrange.loop rehearse c --on HOST"
     refute text =~ "not signed in"
     assert requests == []
+  end
+
+  # The one second of `coding-loop/FR-474` is a time on this host, so it is a
+  # benchmark (`testing/FR-1358`); the gate tier proves the order by
+  # `requests == []`.
+  describe "the preflight's second" do
+    @describetag :benchmark
+
+    @tag scenario: "coding-loop/FR-474/S1"
+    test "a signed-out CLI stops a local rehearsal within one second", %{dir: dir} do
+      {result, wall, _requests, _root} = rehearse(dir, @signed_out)
+
+      assert {:error, _text} = result
+      assert wall < 1_000
+    end
+
+    @tag scenario: "coding-loop/FR-474/S2"
+    test "a database missing a column of items stops a local rehearsal within one second", %{
+      dir: dir
+    } do
+      Repo.query!("ALTER TABLE items DROP COLUMN target")
+
+      {result, wall, _requests, _root} = rehearse(dir, :ok)
+
+      assert {:error, _text} = result
+      assert wall < 1_000
+    end
   end
 
   test "a signed-in CLI and a migrated database let the rehearsal run", %{dir: dir} do

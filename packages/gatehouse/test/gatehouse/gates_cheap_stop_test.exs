@@ -9,8 +9,7 @@ defmodule Gatehouse.GatesCheapStopTest do
   clock.
   """
   # protects: testing/FR-1308, a cheap red that lets affected start or boundary.packages run on, or that drops the other cheap steps' findings
-  # Sync: it sets the gate root, the heavy-run port and the cheap settings.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Gatehouse.{Config, Gates, GitFixture}
 
@@ -27,23 +26,16 @@ defmodule Gatehouse.GatesCheapStopTest do
   end
 
   setup %{tmp_dir: dir} do
-    {:ok, socket} = :gen_tcp.listen(0, ip: {127, 0, 0, 1})
-    {:ok, port} = :inet.port(socket)
-    :gen_tcp.close(socket)
+    port = Gatehouse.Ports.heavy_port()
 
-    Config.put_override(:heavy_port, port)
-    Config.put_override(:disk_floor_env, :unset)
-    Config.put_override(:root, dir)
-    Config.put_override(:docker_free_bytes, {:ok, 100 * @gib})
-    Config.put_override(:cheap_env, %{})
+    Config.put_scoped(:heavy_port, port)
+    Config.put_scoped(:disk_floor_env, :unset)
+    Config.put_scoped(:root, dir)
+    Config.put_scoped(:docker_free_bytes, {:ok, 100 * @gib})
+    Config.put_scoped(:cheap_env, %{})
     GitFixture.repo!(dir, %{"a.txt" => "a\n", ".gitignore" => "/_build/\n"})
 
-    on_exit(fn ->
-      :persistent_term.erase(Gate)
-
-      for key <- [:root, :docker_free_bytes, :heavy_port, :disk_floor_env, :cheap_env],
-          do: Config.delete_override(key)
-    end)
+    on_exit(fn -> :persistent_term.erase(Gate) end)
 
     write_events(dir)
     {:ok, dir: dir}
@@ -118,6 +110,10 @@ defmodule Gatehouse.GatesCheapStopTest do
   defp quiet(_state), do: :infinity
 
   # A step that tells the conductor when it started and gives `outcome` once released.
+  # A red needing a step beyond `compile` is no fast red (`testing/FR-1321`);
+  # `deps.sync` is no step here, so it orders and blocks nothing.
+  @beyond_compile ["deps.sync"]
+
   defp stub(conductor, name, outcome, opts \\ []) do
     run = fn _argv ->
       send(conductor, {:started, name, self(), System.monotonic_time(:millisecond)})
@@ -155,6 +151,9 @@ defmodule Gatehouse.GatesCheapStopTest do
   defp prepush(conductor, steps, opts \\ []) do
     :persistent_term.put(Gate, steps)
     File.rm(Path.join(Config.root(), "_build/prepush.passed"))
+    # A pass under a step key (testing/FR-1343) would report the next run's
+    # steps cached, unstarted: each run here starts from no recorded pass.
+    File.rm_rf(Gatehouse.StepKey.store(Config.root()))
 
     landed = fn result ->
       send(
@@ -181,9 +180,11 @@ defmodule Gatehouse.GatesCheapStopTest do
         _ -> nil
       end)
 
+    # A row is indented by two spaces; the error lines under a failed row
+    # (`testing/FR-1322`) by four, and are not rows.
     rows =
       for line <- String.split(summary, "\n", trim: true),
-          [name, rest] <- [line |> String.trim_leading() |> String.split(" ", parts: 2)],
+          [_, name, rest] <- [Regex.run(~r/^  (\S+)\s+(.*)$/, line) || []],
           into: %{},
           do: {name, String.trim(rest)}
 
@@ -204,13 +205,6 @@ defmodule Gatehouse.GatesCheapStopTest do
       0 -> Enum.reverse(messages)
     end
   end
-
-  defp landed_at(log, name),
-    do:
-      Enum.find_value(log, fn
-        {:landed, ^name, _, at} -> at
-        _ -> nil
-      end)
 
   defp alive?(os_pid) do
     case System.cmd("ps", ["-o", "stat=", "-p", Integer.to_string(os_pid)],
@@ -240,6 +234,7 @@ defmodule Gatehouse.GatesCheapStopTest do
     dir: dir
   } do
     c = conductor(["boundary.packages", "text"], ["text"])
+    test = self()
 
     boundary = %Gatehouse.Step{
       name: "boundary.packages",
@@ -253,7 +248,7 @@ defmodule Gatehouse.GatesCheapStopTest do
         send(c, {:started, "boundary.packages", self(), os_pid})
 
         receive do
-          {^port, {:exit_status, _status}} -> :ok
+          {^port, {:exit_status, status}} -> send(test, {:boundary_exit, status})
         end
       end
     }
@@ -263,7 +258,10 @@ defmodule Gatehouse.GatesCheapStopTest do
 
     assert run.raised
     assert run.rows["boundary.packages"] =~ "not run: cheap red in text"
-    assert landed_at(run.log, "boundary.packages") - landed_at(run.log, "text") < 5_000
+    # A stopped step sends nothing, or the status of a killed sleep; 0 is a
+    # sleep that ran its 20 s to the end.
+    exit = receive(do: ({:boundary_exit, status} -> status), after: (0 -> :stopped))
+    assert exit != 0, "boundary.packages ran its sleep to the end"
     refute alive?(os_pid)
 
     ledger =
@@ -277,7 +275,7 @@ defmodule Gatehouse.GatesCheapStopTest do
 
   @tag scenario: "testing/FR-1308/S3"
   test "GATEHOUSE_KEEP_GOING=1 does not keep it going" do
-    Config.put_override(:cheap_env, %{"GATEHOUSE_KEEP_GOING" => "1"})
+    Config.put_scoped(:cheap_env, %{"GATEHOUSE_KEEP_GOING" => "1"})
     {c, steps} = s1()
     run = prepush(c, steps)
 
@@ -290,7 +288,7 @@ defmodule Gatehouse.GatesCheapStopTest do
   @tag scenario: "testing/FR-1308/S4"
   test "--all and GATEHOUSE_CHEAP_STOP=0 run every step as without the rule" do
     for {opts, env} <- [{[all: true], %{}}, {[], %{"GATEHOUSE_CHEAP_STOP" => "0"}}] do
-      Config.put_override(:cheap_env, env)
+      Config.put_scoped(:cheap_env, env)
       {c, steps} = s1(order: @cheap ++ ["compile", "affected"])
       run = prepush(c, steps, opts)
 
@@ -324,7 +322,7 @@ defmodule Gatehouse.GatesCheapStopTest do
   test "a green run starts every step outside the cheap stage as it does without the rule" do
     [on, off] =
       for env <- [%{}, %{"GATEHOUSE_CHEAP_STOP" => "0"}] do
-        Config.put_override(:cheap_env, env)
+        Config.put_scoped(:cheap_env, env)
         {c, steps} = s1(order: @cheap ++ ["compile", "affected"], rehearsal: :ok)
         run = prepush(c, steps)
         refute run.raised
@@ -353,9 +351,11 @@ defmodule Gatehouse.GatesCheapStopTest do
         "affected"
       ])
 
+    # The scenario's red ends at 1,200 s; a stub ends at once, so it needs a
+    # step beyond `compile` to stay outside `testing/FR-1321` (its S3).
     steps = [
       stub(c, "text", :ok),
-      stub(c, "boundary.packages", {:error, "boundary finding"}),
+      stub(c, "boundary.packages", {:error, "boundary finding"}, needs: @beyond_compile),
       stub(c, "affected", :ok)
     ]
 
@@ -370,7 +370,13 @@ defmodule Gatehouse.GatesCheapStopTest do
   @tag scenario: "testing/FR-1309/S2"
   test "a step with fewer than 5 recorded passes stops no other step by its red" do
     c = conductor(["new_step", "compile"], ["new_step", "compile"])
-    run = prepush(c, [stub(c, "new_step", {:error, "new finding"}), stub(c, "compile", :ok)])
+    # Outside `testing/FR-1321` as in FR-1308/S6: the stage alone is judged.
+    steps = [
+      stub(c, "new_step", {:error, "new finding"}, needs: @beyond_compile),
+      stub(c, "compile", :ok)
+    ]
+
+    run = prepush(c, steps)
 
     assert run.raised
     assert run.rows["new_step"] =~ "FAILED"

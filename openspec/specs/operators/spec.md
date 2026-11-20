@@ -9,7 +9,7 @@ Who the platform's owners are to the platform: a staff identity kept apart from 
 
 An operator SHALL be an identity of its own, unrelated to any customer user. The same email MAY belong to an operator and to a customer user, and the two SHALL share no credential, session, token or membership.
 
-No customer-facing flow SHALL create, sign in, recover or change an operator: not registration, password reset, magic link, invitation, email-domain claim nor remember-me. An operator's session SHALL be accepted only by the admin app, and a customer session SHALL NOT be accepted there.
+No customer-facing flow SHALL create, sign in, recover or change an operator: not registration, password reset, magic link, invitation nor remember-me. An operator's session SHALL be accepted only by the admin app, and a customer session SHALL NOT be accepted there.
 
 An operator's studio account (`operators/FR-010`) SHALL NOT be the operator. It is a separate studio identity that the platform creates and links to the operator, and it SHALL carry no credential of the operator's. An admin session SHALL NOT be accepted by the studio, and the studio account's session SHALL NOT be accepted by the admin app.
 

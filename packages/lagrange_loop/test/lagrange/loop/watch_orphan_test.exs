@@ -60,7 +60,7 @@ defmodule Lagrange.Loop.WatchOrphanTest do
 
     resumed = Worktree.branch("c", String.slice(loop.id, 0, 8))
     assert git!(root, ["merge-base", "--is-ancestor", tip, resumed]) == ""
-    assert subjects(root, resumed, tip) == ["Second"]
+    assert subjects(root, resumed, tip) == ["C 1.2"]
 
     assert tick(root).start == []
   end

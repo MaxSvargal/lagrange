@@ -46,7 +46,9 @@ SHALL NOT withdraw a run whose ask is addressed to the person.
 At each watch tick and on `mix lagrange.loop status` and `mix lagrange.loop
 inbox`, where `coding-loop/FR-248` withdraws runs, the loop SHALL also
 withdraw each `waiting` or `stalled` run whose task the base's `tasks.md`
-marks done, with the reason `task done on BASE`, and each one whose change
+marks done, with the reason `task done on BASE`, each one whose task the
+base's `tasks.md` marks `{operator: ...}`, with the reason `operator task`,
+and each one whose change
 directory the base no longer holds, with the reason `change archived` when
 the archive holds it and `change gone` otherwise. The withdrawal SHALL be
 the one of `coding-loop/FR-503`, recorded `by: loop`. A run whose task is
@@ -66,6 +68,11 @@ still open SHALL stay parked.
 - **GIVEN** a waiting run of an open task of a change the base holds
 - **WHEN** the watch ticks
 - **THEN** the run is still `waiting`
+
+#### Scenario: an operator task {#coding-loop/FR-504/S4}
+- **GIVEN** a waiting run of change C task 2.1, and the base's `tasks.md` of C with 2.1 open and marked `{operator: run the converge}`
+- **WHEN** the watch ticks
+- **THEN** the run is `withdrawn` with the reason `operator task` and leaves the inbox, and a second tick withdraws nothing
 
 ### Requirement: `coding-loop/FR-505` - a parked run expires and its change starts again once
 

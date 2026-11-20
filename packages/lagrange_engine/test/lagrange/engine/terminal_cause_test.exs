@@ -4,7 +4,7 @@ defmodule Lagrange.Engine.TerminalCauseTest do
 
   ## What this file asserts that the rest of the suite does not
 
-  A dozen tests already assert one cause each: `Axonn.Build.Roles.PlannerTest`
+  A dozen tests already assert one cause each: `Acme.Build.Roles.PlannerTest`
   that a job naming a role the pipeline cannot run ends `:unexpected_fault`,
   `GatesTest` that a rejection ends `:rejected_at_gate`, `CancellationTest`
   that a deleted thread ends `:cancelled_thread_deleted`. Each is a claim about

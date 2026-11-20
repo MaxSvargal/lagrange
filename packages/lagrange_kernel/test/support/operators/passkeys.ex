@@ -162,7 +162,7 @@ defmodule Lagrange.Platform.TestSupport.Passkeys do
     )
   end
 
-  @doc "Puts `key` in the `:axonn` env for the rest of the test."
+  @doc "Puts `key` in the `:acme` env for the rest of the test."
   def put_platform_env(key, value),
     do: LagrangeTestKit.State.global_config(:lagrange_kernel, [{key, value}])
 

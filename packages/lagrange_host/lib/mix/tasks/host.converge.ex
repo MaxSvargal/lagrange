@@ -6,13 +6,15 @@ defmodule Mix.Tasks.Host.Converge do
   ahead of the package's on the roles path. The pinned collections, the product's and those
   the package's roles need, are installed once per `requirements.yml`.
 
-      mix host.converge [--check | --dry-run] [--host NAME] [--json] [-- ansible-playbook args]
+      mix host.converge [--check | --dry-run] [--host NAME] [--tags TAGS] [--json] [-- ansible-playbook args]
 
-  `--check` adds `--check --diff` and exits non-zero when a refusal stopped the run or a
-  read-back really failed. It names what a task's failure could not prove, because an earlier
-  task of its role did not really run, and each name of the release environment a converge
-  would change, without a value (`deployment/FR-197`, `deployment/FR-198`). A rename conflict
-  fails it.
+  `--tags access` converges the `access` role alone, sshd included, and the tasks tagged
+  `always` (`deployment/FR-477`); its dry run names the roles the tags select.
+
+  Each converge prints the Lagrange commit it runs from and warns when it is not the
+  `lagrange` pin of `mix.lock` (`deployment/FR-474`). `--host NAME --lagrange REF` converges
+  that one host from a clone of the Lagrange checkout at `REF`, under `_build/lagrange/`
+  (`deployment/FR-475`).
 
   `mix host.converge --check -- --tags release_env` asks about the environment, and its
   read-backs of the secrets and the release still run. The tag is not environment-only.
@@ -20,24 +22,7 @@ defmodule Mix.Tasks.Host.Converge do
   sets the platform database roles and stops an epmd that listens off loopback.
   `pg-upgrade.sh` relies on that.
 
-  `--dry-run` prints the command and the hosts, then
-  runs it under `--check --diff`, which skips `command` and `shell` tasks. `--host`
-  limits the run to one inventory host, and the plan names each play of the playbook. An
-  inventory whose tenants claim one port twice is refused before anything runs, and so is a
-  generated playbook whose `allocation.yml` is missing or differs from `lagrange_tenants`
-  (`deployment/FR-228/S5`), and a row the edge parts refuse (`deployment/FR-236`). Every other argument, and every argument after
-  `--`, goes to `ansible-playbook`.
-
-  To reach the hosts through a SOCKS5 proxy, put its URL in the environment, never on the
-  command line:
-
-      export LAGRANGE_HOST_PROXY=socks5://USER:PASSWORD@HOST:PORT
-      # or
-      export LAGRANGE_HOST_PROXY_FILE=~/.config/host-proxy.url
-      mix host.converge --check
-
-  The run gets a control path directory of its own, so a direct ControlMaster left over
-  from an earlier run is not reused (`LagrangeHost.Proxy`).
+  `--check`, `--dry-run`, `--host` and the proxy: the package README, `mix host.converge`.
   """
   use Mix.Task
 
@@ -50,6 +35,48 @@ defmodule Mix.Tasks.Host.Converge do
   @doc false
   def run(argv, deps) do
     {own, extra} = Enum.split_while(argv, &(&1 != "--"))
+
+    case lagrange_ref(own, []) do
+      {ref, rest} -> from_ref(ref, rest ++ extra, deps)
+      nil -> converge(own, extra, deps)
+    end
+  end
+
+  defp lagrange_ref([], _seen), do: nil
+  defp lagrange_ref(["--lagrange", ref | rest], seen), do: {ref, Enum.reverse(seen, rest)}
+  defp lagrange_ref(["--lagrange=" <> ref | rest], seen), do: {ref, Enum.reverse(seen, rest)}
+  defp lagrange_ref([arg | rest], seen), do: lagrange_ref(rest, [arg | seen])
+
+  # One host converged from the Lagrange commit `ref` names (`deployment/FR-475`): the same
+  # converge again, with `LAGRANGE_PATH` naming a clone at that commit.
+  defp from_ref(ref, argv, deps) do
+    {opts, _forwarded} = argv |> Enum.take_while(&(&1 != "--")) |> own_options([], [])
+
+    opts[:host] ||
+      Mix.raise("host.converge: --lagrange #{ref} converges one host; name it with --host NAME")
+
+    root = File.cwd!()
+    checkout = Keyword.get_lazy(deps, :lagrange_checkout, &LagrangeHost.Source.checkout/0)
+
+    dir =
+      case LagrangeHost.Source.clone(checkout, ref, Path.join(root, "_build/lagrange")) do
+        {:ok, dir} -> dir
+        {:error, message} -> Mix.raise("host.converge: #{message}")
+      end
+
+    runner = Keyword.get(deps, :runner, &System.cmd/3)
+
+    case runner.("mix", ["host.converge" | argv],
+           cd: root,
+           env: [{"LAGRANGE_PATH", dir}, {"LAGRANGE_SOURCE_REF", ref}],
+           into: IO.stream()
+         ) do
+      {_, 0} -> :ok
+      {_, status} -> exit({:shutdown, status})
+    end
+  end
+
+  defp converge(own, extra, deps) do
     {opts, forwarded} = own_options(own, [], [])
 
     root = File.cwd!()
@@ -71,9 +98,23 @@ defmodule Mix.Tasks.Host.Converge do
       {:error, message} -> Mix.raise("host.converge: #{message}")
     end
 
+    fleet = fleet_args(config, root, limit)
     LagrangeHost.Tools.ensure(config, root)
     LagrangeHost.Tools.ensure_dir(config, root, LagrangeHost.ansible_dir())
-    args = forwarded ++ Enum.drop(extra, 1)
+    tags = Keyword.get_values(opts, :tags)
+
+    source =
+      LagrangeHost.Source.read(
+        root,
+        Keyword.get_lazy(deps, :lagrange_checkout, &LagrangeHost.Source.checkout/0),
+        System.get_env()
+      )
+
+    args =
+      admin_verified(config, root, opts[:host]) ++
+        LagrangeHost.Source.extra_vars(source) ++
+        Enum.flat_map(tags, &["--tags", &1]) ++ forwarded ++ Enum.drop(extra, 1) ++ fleet
+
     check = opts[:check] || opts[:dry_run]
 
     if opts[:dry_run] do
@@ -85,6 +126,7 @@ defmodule Mix.Tasks.Host.Converge do
         [{exe, planned}],
         opts,
         plays(config, root) ++
+          tags_note(config, root, tags) ++
           ["runs under --check --diff, which skips command and shell tasks"] ++
           proxy_note(LagrangeHost.Proxy.target())
       )
@@ -116,7 +158,12 @@ defmodule Mix.Tasks.Host.Converge do
           )
       end
 
-    Report.finish("host.converge", CheckReport.items(report) ++ [item], opts)
+    Report.finish(
+      "host.converge",
+      [LagrangeHost.Source.item(source) | CheckReport.items(report)] ++ [item],
+      opts
+    )
+
     if config.kind == :loop_host and !check, do: probe_loop(config, root, opts, deps)
   end
 
@@ -151,6 +198,40 @@ defmodule Mix.Tasks.Host.Converge do
     end
   end
 
+  defp tags_note(_config, _root, []), do: []
+
+  defp tags_note(config, root, tags) do
+    wanted = tags |> Enum.flat_map(&String.split(&1, ",", trim: true)) |> MapSet.new()
+
+    selected =
+      case YamlElixir.read_from_file(Path.expand(config.playbook, root)) do
+        {:ok, plays} -> plays |> roles_tagged() |> Enum.filter(&tagged?(&1, wanted))
+        _unreadable -> []
+      end
+
+    roles = selected |> Enum.map(&elem(&1, 0)) |> Enum.uniq()
+    given = Enum.join(tags, ",")
+
+    case roles do
+      [] -> ["--tags #{given} selects no role; only the tasks tagged #{given} or always run"]
+      roles -> ["--tags #{given} selects the roles #{Enum.join(roles, ", ")}"]
+    end
+  end
+
+  defp tagged?({_role, tags}, wanted), do: Enum.any?(tags, &MapSet.member?(wanted, &1))
+
+  defp roles_tagged(%{} = task) do
+    own =
+      for key <- ~w(ansible.builtin.import_role ansible.builtin.include_role),
+          %{"name" => name} = spec <- [task[key]],
+          do: {name, List.wrap(task["tags"]) ++ List.wrap(spec["apply"]["tags"])}
+
+    own ++ (task |> Map.values() |> roles_tagged())
+  end
+
+  defp roles_tagged(list) when is_list(list), do: Enum.flat_map(list, &roles_tagged/1)
+  defp roles_tagged(_value), do: []
+
   defp proxy_note(nil), do: []
   defp proxy_note(target), do: ["reaches the hosts through the SOCKS5 proxy #{target}"]
 
@@ -165,6 +246,12 @@ defmodule Mix.Tasks.Host.Converge do
   defp own_options(["--json" | rest], opts, fwd),
     do: own_options(rest, [{:json, true} | opts], fwd)
 
+  defp own_options(["--tags", tags | rest], opts, fwd),
+    do: own_options(rest, opts ++ [tags: tags], fwd)
+
+  defp own_options(["--tags=" <> tags | rest], opts, fwd),
+    do: own_options(rest, opts ++ [tags: tags], fwd)
+
   defp own_options(["--host", name | rest], opts, fwd),
     do: own_options(rest, [{:host, name} | opts], fwd)
 
@@ -172,6 +259,44 @@ defmodule Mix.Tasks.Host.Converge do
     do: own_options(rest, [{:host, name} | opts], fwd)
 
   defp own_options([arg | rest], opts, fwd), do: own_options(rest, opts, [arg | fwd])
+
+  # A loop host's converge logs in by key as its `ansible_user` and becomes root by sudo, which
+  # proves the replacement login the `access` role waits for (`deployment/FR-472`).
+  defp admin_verified(%{kind: :loop_host} = config, root, name) do
+    user =
+      with {:ok, %{ssh: ssh}} <- LagrangeHost.Inventory.resolve(config, root, name),
+           [user, _address] <- String.split(ssh, "@", parts: 2) do
+        user
+      else
+        _ -> LagrangeHost.Inventory.loop_var(config, root, "ansible_user")
+      end
+
+    if user in [nil, "root"], do: [], else: ["-e", "lagrange_admin_verified=true"]
+  end
+
+  defp admin_verified(_config, _root, _name), do: []
+
+  # The fleet's values for this host as one variables file (`deployment/FR-479`).
+  defp fleet_args(%{fleet: nil}, _root, _limit), do: []
+
+  defp fleet_args(config, root, limit) do
+    with {:ok, name} <- fleet_host(config, root, limit),
+         {:ok, vars} <- LagrangeHost.Fleet.vars(config, root, name) do
+      file =
+        Path.join(System.tmp_dir!(), "lagrange-fleet-#{System.unique_integer([:positive])}.json")
+
+      File.write!(file, JSON.encode!(vars))
+      ["-e", "@" <> file]
+    else
+      {:error, message} -> Mix.raise("host.converge: #{message}")
+    end
+  end
+
+  defp fleet_host(_config, _root, name) when is_binary(name), do: {:ok, name}
+
+  defp fleet_host(config, root, nil) do
+    with {:ok, host} <- LagrangeHost.Inventory.resolve(config, root, nil), do: {:ok, host.name}
+  end
 
   defp limit(_config, _root, nil), do: nil
 

@@ -29,7 +29,7 @@ defmodule LagrangeHost.HostDeployHealthTest do
     write(root, "ops/host/deploy.sh", "#!/bin/sh\nexit 0\n")
     File.chmod!(Path.join(root, "ops/host/deploy.sh"), 0o755)
     git = &System.cmd("git", &1, cd: root, stderr_to_stdout: true)
-    {_, 0} = git.(["init", "-q"])
+    {_, 0} = git.(["init", "-b", "main", "-q"])
     {_, 0} = git.(~w(-c user.email=t@t -c user.name=t commit -q --allow-empty -m x))
     :ok
   end
@@ -75,7 +75,7 @@ defmodule LagrangeHost.HostDeployHealthTest do
     assert error.mix == 3
     assert out =~ "fail sandboxes:failed 1 sandbox record failed by a host cause"
     assert out =~ ~r/next: ssh max@10\.0\.0\.1 .*host-health\.sh failed/
-    assert out =~ "warn redeploy do not run mix host.deploy again"
+    assert out =~ "warn redeploy deploy at most once more before mix host.rollback"
   end
 
   @tag scenario: "deployment/FR-223/S2"

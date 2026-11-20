@@ -7,20 +7,23 @@ run hangs, or before recording a speed. The run table is in
 ## Which run, and when
 
 **Lines code in parallel; heavy runs take turns** (`testing/FR-935`). While
-iterating run the failing tests, then `mix test.affected`, then the cheap
-gates. [`mix prepush`](gates.md#push) runs the full suite.
+iterating run the failing tests, then `mix test.affected`, then the
+steps you touched with `mix gatehouse.step NAME`; the commit runs the
+cheap gates on the staged tree. [`mix prepush`](gates.md#push) runs the full suite.
 
 **A machine runs `GATEHOUSE_HEAVY_RUNS` heavy runs at a time, one unless set**
 (`testing/FR-935`; a loop host sets 2). `mix test.lanes`, `mix test.lanes
 --full`, `mix prepush`, a Molecule scenario and an image-building test hold a
 seat, a loopback port from 47047 down in steps of two; one beyond the count
-waits and prints who holds the first. A light run, `mix test` or `mix
-precommit`, takes no seat and waits on no seat. A dead holder frees its seat, so
+waits and prints who holds the first. A light run, `mix test`, `mix
+precommit` or the commit's own gate, takes no seat and waits on no seat. A dead holder frees its seat, so
 nobody kills anything. Run other heavy work under `mix gatehouse.heavy --
 COMMAND`, never a process that only sleeps on the port.
 `GATEHOUSE_HOST_HEAVY_RUNS` adds host seats from 47000 down, shared by a host's
 products (`testing/FR-1231`). `enqueue [--after ID] -- CMD` queues in turn,
 prints an id; `wait ID` and `status` read it (`testing/FR-1239`, `FR-1240`).
+`cancel ID` stops your own run, queued or running (`testing/FR-1354`); never
+`pkill` or `killall` a run by name.
 Inside a run, its
 container scenarios take `GATEHOUSE_DOCKER_TURNS` turns at once, else the
 Docker VM's memory over `GATEHOUSE_DOCKER_SCENARIO_GIB` and half its CPUs,
@@ -104,7 +107,12 @@ compiles every dependency again. MEASURED 2026-11-09 on the owner's Mac (load
 average 19 to 29): first `MIX_ENV=test mix compile` 370 s from an empty
 `_build`; the whole command 73 s, its compile only the workspace's packages.
 `--change` first claims the change for the lane, so the loop does not start it
-too (`coding-loop/FR-241`). Land branches with `mix lagrange.land`
+too (`coding-loop/FR-241`). Below the prepush disk floor it first prunes the
+finished worktrees (`testing/FR-1341`). Finished lane worktrees also go when a
+landing lands their branch (`testing/FR-1340`) and each day from the seat's
+agent: run `mix gatehouse.seat.install` once on each Mac seat (`testing/FR-1342`);
+dev1 gets the same daily run from the `loop_host` role's `lagrange-seat-prune`
+timer. Land branches with `mix lagrange.land`
 ([`gates.md`](gates.md), "Push").
 (check: packages/gatehouse_openspec/test/lane_new_test.exs)
 

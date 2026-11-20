@@ -8,7 +8,7 @@ defmodule Gatehouse.CatchesTest do
   setup %{tmp_dir: dir} do
     main = Path.join(dir, "main")
     File.mkdir_p!(main)
-    git!(main, ~w(init -q))
+    git!(main, ~w(init -b main -q))
     File.write!(Path.join(main, "a.txt"), "a")
     git!(main, ~w(add .))
     git!(main, ~w(-c user.email=t@t -c user.name=t commit -q -m a))

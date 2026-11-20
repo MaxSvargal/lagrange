@@ -66,4 +66,33 @@ defmodule Lagrange.Hosting.ScriptQueueTest do
     send(holder.pid, :release)
     assert Task.await(holder) == :ok
   end
+
+  @tag scenario: "sandbox/FR-312/S3"
+  test "sandbox/FR-312/S3: a test-env and a dev mix command for one sandbox run side by side" do
+    record = %{id: "sandbox-#{System.unique_integer([:positive])}"}
+    test = self()
+
+    suite =
+      Task.async(fn ->
+        Script.in_turn(
+          record,
+          "cd /workspace && MIX_ENV=test timeout -s KILL 300 elixir -S mix test",
+          fn ->
+            send(test, :suite_holding)
+
+            receive do
+              :release -> :suite_done
+            end
+          end
+        )
+      end)
+
+    assert_receive :suite_holding, 1_000
+
+    assert Script.in_turn(record, "mix run --no-start -e 'Probe.main()'", fn -> :probe_ran end) ==
+             :probe_ran
+
+    send(suite.pid, :release)
+    assert Task.await(suite) == :suite_done
+  end
 end

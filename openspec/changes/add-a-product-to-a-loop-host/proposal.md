@@ -1,0 +1,33 @@
+## Why
+
+Putting a product on a loop host takes a hand-edited inventory, a converge, a probe whose failures name no fix, and a first run that spends most of its time preparing a worktree. `mix host.converge` (`packages/lagrange_host/lib/mix/tasks/host.converge.ex:28`) installs what `lagrange_loop_repos` (`packages/lagrange_host/priv/ansible/roles/loop_host/defaults/main.yml:8`) lists, and nothing adds a product to that list (MEASURED on 217.194.148.240, 2026-11-20, Lagrange, Axonn and Reelsberry).
+
+## Evidence
+
+- 2026-11-20, host 217: each product was added by editing `host_vars` in the host repository, then a converge, then `mix lagrange.loop setup` in the clone, by hand, three times.
+- `mix host.probe --loop` reported `loop:phx_new` as `fail` while `phx_new-1.8.16` was installed and the probe's own check passed when run over ssh; the row named no fix, and the other `fail` rows of the same run named none either (`packages/lagrange_host/lib/lagrange_host/loop_probe.ex:121`).
+- The first run in each product spent about 8 minutes in `Worktree.prepare` (`packages/lagrange_loop/lib/lagrange/loop/worktree.ex:150`), fetching deps and compiling, before the agent saw its first task; `mix lagrange.loop setup` (`packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:1280`) creates the database and the service unit only.
+
+## What Changes
+
+- `mix host.add_product <repo>` adds the product to the host's inventory from its mirror URL, converges, runs the clone's `mix lagrange.loop setup` as the loop account, and ends on the probe rows for that product (`deployment/FR-450`).
+- Every probe `fail` row names the command or converge variable that fixes it; `mix host.probe --fix` runs the fixes that are a converge (`deployment/FR-451`).
+- `mix lagrange.loop setup` prepares one worktree slot per product, deps fetched and compiled, so the first run starts on its first task (`deployment/FR-452`).
+
+## Non-Goals
+
+- Signing in the agent CLI for the loop account; that stays `claude /login` per account (`hold-a-loop-through-a-sign-in-loss`).
+- Starting runs and the status table from the workstation; `connect-the-orchestrator-to-its-loop-hosts` (`coding-loop/FR-407`, `coding-loop/FR-409`) covers them.
+
+## Impact
+
+`packages/lagrange_host` (new task, probe rows, inventory writer), `packages/lagrange_loop` (`setup` warms a slot).
+
+## Consumers
+
+- Axonn, joining a fresh loop host: one `mix host.add_product axonn` run instead of the inventory edit, converge and setup (`packages/lagrange_host/lib/mix/tasks/host.converge.ex`).
+  Cost: setup takes the slot's compile time once, about 8 minutes on host 217.
+  Escape hatch: edit the inventory and converge, as now.
+- Reelsberry, on the same host: the same run; its first run starts on task 1.1 (`packages/lagrange_loop/lib/lagrange/loop/worktree.ex`).
+  Cost: one more slot's disk, the size of `_build` and `deps`.
+  Escape hatch: `mix lagrange.loop gc` removes the slot.

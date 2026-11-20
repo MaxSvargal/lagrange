@@ -94,8 +94,8 @@ change as `verification/FR-1093` requires.
 `mix gatehouse.ladder --check` SHALL report, each finding naming the
 file and the fix: a rung with no alias; an alias whose commands are not
 exactly `gatehouse.run <rung>`; a `pre-commit` hook that does not run
-`mix precommit`; a `pre-push` hook that does not run `mix prepush` for
-the base branch and `mix openspec.check` for any other; a `precommit` or
+`mix precommit`; a `pre-push` hook that does not run the rungs declared
+with `push:` (`gates/FR-053`); a `precommit` or
 `prepush` step that runs a whole test suite; a rung with no budget row
 or a row with no `MEASURED` comment; a `nightly` rung with no
 `ladder: [nightly: [schedule:]]`; and a lane-worker file that differs
@@ -122,3 +122,121 @@ without failing Lagrange's run.
 - **GIVEN** a canary over the product fixture of S2
 - **WHEN** Lagrange's `nightly` runs the canary
 - **THEN** the canary's step ends `warned` with the product's findings, and the run does not fail for them
+
+### Requirement: `gates/FR-052` - a rung declares its properties and the engine reads them, never its name
+
+Each rung SHALL be declared under `rungs:` in the gate configuration with
+`scope:` (`:diff`, `:affected` or `:tree`), `seat:` (`:light` or
+`:heavy`), `record:` (`:tree` or `:none`), `cheap_first:`,
+`refresh_base:`, `offload:`, `push:` and `steps:` (the steps it runs
+beside the ones assigned to it), and the preset SHALL declare the four
+rungs of `gates/FR-014`. `Gatehouse.Gates` SHALL take every per-rung
+behaviour from these properties and SHALL hold no branch on a rung's
+name, so `mix <rung>` and `mix gatehouse.run <rung>` with any flags apply
+the same properties. A step SHALL read the rung it runs in from the run
+context, and no gate SHALL set an environment variable to tell its
+steps the rung. An unknown property or value SHALL stop the run before
+its first step, naming the rung, the key and the allowed values.
+
+#### Scenario: a renamed rung keeps its behaviour {#gates/FR-052/S1}
+- **GIVEN** a fixture declaring a rung `commit` with `scope: :diff, record: :tree, steps: [:dead_paths]` and no rung named `precommit`
+- **WHEN** `mix gatehouse.run commit` runs on a staged edit
+- **THEN** `dead_paths` runs, and the tree's pass is recorded under `commit`
+
+#### Scenario: properties, not the name {#gates/FR-052/S2}
+- **GIVEN** `prepush` declared with `cheap_first: false, refresh_base: false`
+- **WHEN** `mix gatehouse.run prepush` runs
+- **THEN** no cheap stage runs before the seat and the base ref is not fetched
+
+#### Scenario: the rung from the run context {#gates/FR-052/S3}
+- **GIVEN** a step that prints the rung it reads from the run context
+- **WHEN** `mix prepush` runs
+- **THEN** the step prints `prepush`, and the step's environment holds no `LAGRANGE_PREPUSH`
+
+#### Scenario: an unknown value {#gates/FR-052/S4}
+- **GIVEN** `rungs: [precommit: [scope: :all]]`
+- **WHEN** `mix gatehouse.run precommit` runs
+- **THEN** it exits 1 before any step, naming `rungs.precommit.scope` and `:diff`, `:affected`, `:tree`
+
+### Requirement: `gates/FR-053` - the push hook runs the rungs declared for a push
+
+A rung's `push:` SHALL be `:trunk`, `:branch` or absent, and at most one
+rung SHALL hold each value. For a push to the trunk named by the
+resolved `base:`, the push hook SHALL ask for the recorded pass of the
+`push: :trunk` rung on each pushed head's tree and SHALL refuse the push
+naming `mix <rung>` when none is recorded. For a push to any other
+branch it SHALL run `mix gatehouse.run <rung>` of the `push: :branch`
+rung on the pushed head, which takes a recorded pass of that tree
+without running a step. The preset SHALL declare `prepush` as
+`push: :trunk` and `precommit` as `push: :branch`, and the push values
+of `gates/FR-047` SHALL be derived from these rungs, with `mix
+gatehouse.ladder --check` failing a value set by hand that names no
+declared rung.
+
+#### Scenario: the trunk from the settings {#gates/FR-053/S1}
+- **GIVEN** `base: "trunk"` and a recorded `prepush` pass on the head's tree
+- **WHEN** the head is pushed to `refs/heads/trunk` and then to `refs/heads/main`
+- **THEN** the first push passes running no step, and the second runs `mix gatehouse.run precommit` as a branch push
+
+#### Scenario: an unrecorded trunk push {#gates/FR-053/S2}
+- **GIVEN** no recorded `prepush` pass on the head's tree
+- **WHEN** the head is pushed to the trunk
+- **THEN** the push is refused, and the message names `mix prepush`
+
+#### Scenario: a shadowing alias is never run {#gates/FR-053/S3}
+- **GIVEN** a project alias `"openspec.check": ["cmd openspec validate --all --strict"]`
+- **WHEN** a branch is pushed
+- **THEN** the hook runs `mix gatehouse.run precommit`, and `openspec validate` does not run
+
+#### Scenario: two trunk rungs {#gates/FR-053/S4}
+- **GIVEN** `precommit` and `prepush` both declared `push: :trunk`
+- **WHEN** `mix gatehouse.ladder --check` runs
+- **THEN** it exits 1 naming `push: :trunk` and both rungs
+
+### Requirement: `gates/FR-054` - the rung table is generated from the declarations
+
+`mix gatehouse.table` SHALL render one row per declared rung, in ladder
+order, with its trigger, scope, seat, step count and budget, from the
+rung declarations alone. A committed doc SHALL hold no hand-written
+table of rungs or tiers. `mix gatehouse.ladder --check` SHALL report a
+doc under the configured docs directory that names a rung or tier no
+rung declares, naming the file, the line and `mix gatehouse.table`.
+
+#### Scenario: rendered from the declarations {#gates/FR-054/S1}
+- **GIVEN** a fixture whose preset rungs are overridden with `land: [seat: :light]`
+- **WHEN** `mix gatehouse.table` runs
+- **THEN** the rung table lists four rows in ladder order, and the `land` row shows seat `light`
+
+#### Scenario: a tier no rung declares {#gates/FR-054/S2}
+- **GIVEN** a doc `docs/agents/gates.md` whose table names `T2` and `T3`
+- **WHEN** `mix gatehouse.ladder --check` runs
+- **THEN** it exits 1 naming the file, the line of each tier and `mix gatehouse.table`
+
+#### Scenario: a doc naming declared rungs {#gates/FR-054/S3}
+- **GIVEN** a doc that names `precommit` and `land` in prose
+- **WHEN** `mix gatehouse.ladder --check` runs
+- **THEN** it reports nothing for that doc
+
+### Requirement: `gates/FR-055` - the preflight checks the Mix archives a gate needs
+
+`preflight: [archives:]` SHALL name each Mix archive a gate needs with
+its version requirement. The preflight SHALL report a missing archive,
+or one outside its requirement, as a gap whose fix is the
+`mix archive.install hex <name> <requirement> --force` command, before
+the gate's first step. `mix gatehouse.ladder --check` SHALL report a CI
+job script that installs an archive the preflight does not list.
+
+#### Scenario: a missing archive {#gates/FR-055/S1}
+- **GIVEN** `preflight: [archives: [phx_new: "~> 1.8"]]` and a Mix home with no `phx_new`
+- **WHEN** `mix prepush` runs
+- **THEN** it stops before its first step with a gap naming `phx_new` and `mix archive.install hex phx_new ~> 1.8 --force`
+
+#### Scenario: an installed archive {#gates/FR-055/S2}
+- **GIVEN** the same setting and `phx_new` 1.8.1 installed
+- **WHEN** the preflight runs
+- **THEN** it reports no archive gap
+
+#### Scenario: CI installs outside the preflight {#gates/FR-055/S3}
+- **GIVEN** a `.gitlab-ci.yml` whose job script runs `mix archive.install hex phx_new --force` and no `preflight: [archives:]`
+- **WHEN** `mix gatehouse.ladder --check` runs
+- **THEN** it exits 1 naming `.gitlab-ci.yml`, the line and `preflight: [archives:]`

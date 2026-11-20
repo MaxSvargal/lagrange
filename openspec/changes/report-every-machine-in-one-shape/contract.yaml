@@ -1,0 +1,153 @@
+# contract.yaml - the machine-checkable resource delta for this change.
+# Read-only to the implementing agent; a change goes through an SCR.
+
+version: 1
+
+requires: []
+
+resources:
+  - module: Lagrange.Observability.Source
+    domain: Lagrange.Observability
+    operation: added
+    multitenancy:
+      strategy: none
+      reason: >
+        A source is a machine of the platform's operators, read and written
+        by operators and by the machine's own token, never by a tenant.
+    attributes:
+      - name: name
+        operation: added
+        type: :string
+        allow_nil?: false
+        public?: true
+      - name: kind
+        operation: added
+        type: :atom
+        allow_nil?: false
+        public?: true
+        constraints:
+          one_of: [":server", ":workstation", ":loop_host", ":orchestrator"]
+      - name: owner
+        operation: added
+        type: :string
+        allow_nil?: false
+        public?: true
+      - name: token_hash
+        operation: added
+        type: :string
+        allow_nil?: false
+        public?: false
+      - name: interval_seconds
+        operation: added
+        type: :integer
+        allow_nil?: false
+        public?: true
+        default: "10"
+      - name: last_received_at
+        operation: added
+        type: :utc_datetime_usec
+        allow_nil?: true
+        public?: true
+      - name: revoked_at
+        operation: added
+        type: :utc_datetime_usec
+        allow_nil?: true
+        public?: true
+    identities:
+      - name: unique_name
+        keys: [name]
+    actions:
+      - name: enroll
+        operation: added
+        type: create
+        accept: [name, kind, owner, interval_seconds]
+      - name: revoke
+        operation: added
+        type: update
+        accept: []
+    policies:
+      minimum: 1
+
+  - module: Lagrange.Observability.Batch
+    domain: Lagrange.Observability
+    operation: added
+    multitenancy:
+      strategy: none
+      reason: >
+        A batch belongs to its source, which no tenant owns; the ingest
+        writes it under the source's token and only operators read it.
+    attributes:
+      - name: source_id
+        operation: added
+        type: :uuid
+        allow_nil?: false
+        public?: true
+      - name: seq
+        operation: added
+        type: :integer
+        allow_nil?: false
+        public?: true
+      - name: received_at
+        operation: added
+        type: :utc_datetime_usec
+        allow_nil?: false
+        public?: true
+      - name: payload
+        operation: added
+        type: :map
+        allow_nil?: false
+        public?: true
+      - name: dropped_attributes
+        operation: added
+        type: :integer
+        allow_nil?: false
+        public?: true
+        default: "0"
+    identities:
+      - name: once_per_sequence
+        keys: [source_id, seq]
+    actions:
+      - name: receive
+        operation: added
+        type: create
+        accept: [seq, payload]
+    policies:
+      minimum: 1
+
+scenarios:
+  - id: observability/FR-023/S1
+    test: test/lagrange/observability/ingest_test.exs
+    app: lagrange_observability
+  - id: observability/FR-023/S2
+    test: test/lagrange/observability/ingest_test.exs
+    app: lagrange_observability
+  - id: observability/FR-023/S3
+    test: test/lagrange/observability/agent_test.exs
+    app: lagrange_observability
+  - id: observability/FR-024/S1
+    test: test/lagrange/observability/source_test.exs
+    app: lagrange_observability
+  - id: observability/FR-024/S2
+    test: test/lagrange/observability/source_test.exs
+    app: lagrange_observability
+  - id: observability/FR-024/S3
+    test: test/lagrange/observability/source_test.exs
+    app: lagrange_observability
+  - id: observability/FR-015/S1
+    test: test/lagrange/observability/ingest_test.exs
+    app: lagrange_observability
+  - id: observability/FR-015/S2
+    test: test/lagrange/observability/ingest_test.exs
+    app: lagrange_observability
+  - id: observability/FR-015/S3
+    test: test/lagrange/observability/ingest_test.exs
+    app: lagrange_observability
+  - id: observability/FR-016/S1
+    test: test/lagrange/observability/agent_test.exs
+    app: lagrange_observability
+  - id: observability/FR-016/S2
+    test: test/lagrange/observability/agent_test.exs
+    app: lagrange_observability
+  - id: observability/FR-016/S3
+    test: test/lagrange/observability/agent_test.exs
+    app: lagrange_observability

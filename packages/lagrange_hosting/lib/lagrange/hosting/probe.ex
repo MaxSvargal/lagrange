@@ -1,8 +1,9 @@
 defmodule Lagrange.Hosting.Probe do
   @moduledoc """
   The questions the platform asks of a hosted application in its sandbox:
-  does it compile, does every route answer (`sandbox/FR-001`), and does it
-  serve the stylesheets and scripts its page links (`platform/FR-106`).
+  does it compile, does every route answer (`sandbox/FR-001`), its path
+  percent-encoded (`sandbox/FR-319`), and does it serve the stylesheets and
+  scripts its page links (`platform/FR-106`).
 
   A generation gate and a publish smoke gate both ask them, and must get the
   same answer; the gate that decides "generation is finished" is
@@ -159,7 +160,12 @@ defmodule Lagrange.Hosting.Probe do
   end
 
   defp request(address, route, deadline),
-    do: hop("http://#{address}#{route}", URI.parse("http://#{address}"), deadline, 0)
+    do: hop(url(address, route), URI.parse("http://#{address}"), deadline, 0)
+
+  # A route's path as the router declares it may hold characters a request
+  # target may not (`sandbox/FR-319`); an escape already in it is kept.
+  defp url(address, path),
+    do: "http://#{address}" <> URI.encode(path, &(&1 == ?% or URI.char_unescaped?(&1)))
 
   defp hop(_url, _origin, _deadline, hops) when hops > @max_hops, do: {:ok, :looped}
 
@@ -253,7 +259,7 @@ defmodule Lagrange.Hosting.Probe do
   defp fetch(address, path, hops) do
     origin = URI.parse("http://#{address}")
 
-    case Req.get("http://#{address}#{path}",
+    case Req.get(url(address, path),
            receive_timeout: @request_timeout,
            retry: false,
            redirect: false,
@@ -261,7 +267,7 @@ defmodule Lagrange.Hosting.Probe do
          ) do
       {:ok, %Req.Response{status: status} = response} when status in 300..399 ->
         with [location | _] <- Req.Response.get_header(response, "location"),
-             target = URI.merge(URI.parse("http://#{address}#{path}"), location),
+             target = URI.merge(URI.parse(url(address, path)), location),
              true <- same_address?(target, origin) do
           fetch(address, URI.to_string(%URI{path: target.path, query: target.query}), hops + 1)
         else

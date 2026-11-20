@@ -22,10 +22,10 @@ defmodule Lagrange.Mailer.IdentityTest do
     @tag subject: "Lagrange.Mailer.Identity/answers-configured-identity"
     test "🔒 answers the configured identity" do
       LagrangeTestKit.Config.with_config(:lagrange_kernel,
-        identity_from: {"Axonn", "noreply@example.test"}
+        identity_from: {"Acme", "noreply@example.test"}
       )
 
-      assert Identity.from() == {"Axonn", "noreply@example.test"}
+      assert Identity.from() == {"Acme", "noreply@example.test"}
     end
 
     @tag subject: "Lagrange.Mailer.Identity/raises-nothing-configured"
@@ -36,7 +36,7 @@ defmodule Lagrange.Mailer.IdentityTest do
 
     @tag subject: "Lagrange.Mailer.Identity/raises-rather-accepting-half-configured"
     test "🔒 raises rather than accepting a half-configured value" do
-      for junk <- [nil, "", {"Axonn", ""}, {"Axonn", nil}, "Axonn <a@b.test>"] do
+      for junk <- [nil, "", {"Acme", ""}, {"Acme", nil}, "Acme <a@b.test>"] do
         LagrangeTestKit.Config.with_config(:lagrange_kernel, identity_from: junk)
         assert_raise RuntimeError, fn -> Identity.from() end
       end
@@ -46,10 +46,10 @@ defmodule Lagrange.Mailer.IdentityTest do
   describe "parse/1" do
     @tag subject: "Lagrange.Mailer.Identity/reads-name-address-bare-address"
     test "🔒 reads `Name <address>`, and a bare address" do
-      assert Identity.parse("Axonn <noreply@example.test>") == {"Axonn", "noreply@example.test"}
+      assert Identity.parse("Acme <noreply@example.test>") == {"Acme", "noreply@example.test"}
 
-      assert Identity.parse("  Axonn  < noreply@example.test > ") ==
-               {"Axonn", "noreply@example.test"}
+      assert Identity.parse("  Acme  < noreply@example.test > ") ==
+               {"Acme", "noreply@example.test"}
 
       assert Identity.parse("noreply@example.test") ==
                {"noreply@example.test", "noreply@example.test"}
@@ -61,8 +61,8 @@ defmodule Lagrange.Mailer.IdentityTest do
     @tag subject: "Lagrange.Mailer.Identity/drops-one-pair-quotes-loader"
     test "🔒 drops one pair of quotes a loader left around the value" do
       for quote <- [~s("), "'"] do
-        assert Identity.parse("#{quote}Axonn <noreply@example.test>#{quote}") ==
-                 {"Axonn", "noreply@example.test"}
+        assert Identity.parse("#{quote}Acme <noreply@example.test>#{quote}") ==
+                 {"Acme", "noreply@example.test"}
 
         assert Identity.parse("#{quote}noreply@example.test#{quote}") ==
                  {"noreply@example.test", "noreply@example.test"}

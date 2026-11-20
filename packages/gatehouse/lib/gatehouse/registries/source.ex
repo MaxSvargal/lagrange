@@ -26,7 +26,9 @@ defmodule Gatehouse.Registries.Source do
         path <- Gatehouse.SourceRules.walk(root, glob),
         File.regular?(path),
         uniq: true,
-        do: {Path.relative_to(path, root), SourceCache.fetch(__MODULE__, :facts, path, &facts/1)}
+        do:
+          {Path.relative_to(path, root),
+           SourceCache.fetch(__MODULE__, :facts, path, &facts/1, portable: true)}
   end
 
   @doc "The facts of `source`; empty when it does not parse."

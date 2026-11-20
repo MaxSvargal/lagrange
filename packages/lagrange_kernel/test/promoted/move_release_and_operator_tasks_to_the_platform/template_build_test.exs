@@ -4,13 +4,13 @@ defmodule Lagrange.Platform.Promoted.MoveReleaseAndOperatorTasksToThePlatform.Te
 
   `testing/FR-078/S1` -- a second product's suite builds its template without
   the builder: the platform's template files and build read nothing of
-  `apps/axonn`.
+  `apps/acme`.
   """
   use ExUnit.Case, async: true
 
   alias Lagrange.Platform.Release.Template
 
-  @builder Path.expand("../../../../../apps/axonn", __DIR__)
+  @builder Path.expand("../../../../../apps/acme", __DIR__)
 
   @tag scenario: "testing/FR-078/S1"
   test "the template's files and build hold nothing of the builder's" do

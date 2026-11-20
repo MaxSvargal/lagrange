@@ -20,10 +20,10 @@ defmodule Lagrange.ModelAccess.ProductNameTest do
   @tag scenario: "platform/FR-103/S2"
   test "the product's declared name holds on every surface", %{tmp_dir: tmp_dir} do
     LagrangeTestKit.Config.with_config(:lagrange_kernel, %{
-      :product => Lagrange.Platform.Test.NamedProduct.named("Axonn")
+      :product => Lagrange.Platform.Test.NamedProduct.named("Acme")
     })
 
-    assert surfaces(tmp_dir) == List.duplicate("Axonn", 4)
+    assert surfaces(tmp_dir) == List.duplicate("Acme", 4)
   end
 
   defp surfaces(workspace) do

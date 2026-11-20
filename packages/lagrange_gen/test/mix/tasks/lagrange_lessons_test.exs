@@ -1,5 +1,5 @@
 defmodule Mix.Tasks.Lagrange.LessonsTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Gatehouse.Lessons
   alias Mix.Tasks.Lagrange.Lessons, as: Task
@@ -8,16 +8,21 @@ defmodule Mix.Tasks.Lagrange.LessonsTest do
   @now ~U[2026-11-11 12:00:00Z]
 
   setup %{tmp_dir: dir} do
-    shell = Mix.shell()
-    Mix.shell(Mix.Shell.Process)
-    on_exit(fn -> Mix.shell(shell) end)
     root = Path.join(dir, "product")
     File.mkdir_p!(Path.join(root, "openspec"))
     File.write!(Lessons.ledger(root), "")
-    git!(root, ~w(init -q))
+    git!(root, ~w(init -b main -q))
     git!(root, ~w(add .))
     git!(root, ~w(-c user.email=t@t -c user.name=t commit -q -m a))
-    opts = [root: root, dir: Path.join(dir, "cache"), env: %{}, now: @now]
+
+    opts = [
+      root: root,
+      dir: Path.join(dir, "cache"),
+      env: %{},
+      now: @now,
+      shell: Mix.Shell.Process
+    ]
+
     %{root: root, opts: opts, journal: Lessons.journal(root, dir: opts[:dir])}
   end
 

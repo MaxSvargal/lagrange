@@ -31,6 +31,6 @@ naming the file, the module and the product the list sent it to.
 - **THEN** it fails, naming that file, that module and Axonn
 
 #### Scenario: a module the list kept {#platform/FR-143/S2}
-- **GIVEN** a web kit file that defines `LagrangeWeb.Shell.Router`, which the list kept
+- **GIVEN** a web kit file that defines `LagrangeWeb.Router`, which the list kept
 - **WHEN** the check runs
 - **THEN** it reports nothing for that file

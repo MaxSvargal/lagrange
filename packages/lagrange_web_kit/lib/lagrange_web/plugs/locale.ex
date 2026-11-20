@@ -18,7 +18,7 @@ defmodule LagrangeWeb.Plugs.Locale do
   through `String.to_atom/1`. Anything else, malformed or `q=0` resolves to
   `Lagrange.Accounts.Locale.default/0` rather than raising.
   """
-  @moduledoc tier: :internal, facade: "LagrangeWeb.Shell.Router"
+  @moduledoc tier: :internal, facade: "LagrangeWeb.Router"
   @behaviour Plug
 
   import Plug.Conn
@@ -27,9 +27,6 @@ defmodule LagrangeWeb.Plugs.Locale do
 
   @session_key "locale"
   @choice_key "locale_choice"
-
-  # Primary subtag -> value, e.g. "ru" -> :ru, built from the enum.
-  @by_tag Map.new(Locale.values(), &{Atom.to_string(&1), &1})
 
   @impl Plug
   def init(opts), do: opts
@@ -63,7 +60,10 @@ defmodule LagrangeWeb.Plugs.Locale do
   @doc "A visitor's language: the one they chose this session, else the header's."
   @spec visitor_locale(Plug.Conn.t()) :: Locale.t()
   def visitor_locale(conn) do
-    Map.get(@by_tag, get_session(conn, @choice_key) || "") || header_locale(conn)
+    case Locale.match(get_session(conn, @choice_key) || "") do
+      {:ok, locale} -> locale
+      :error -> header_locale(conn)
+    end
   end
 
   @doc """
@@ -100,8 +100,10 @@ defmodule LagrangeWeb.Plugs.Locale do
   defp choose(conn) do
     conn = fetch_query_params(conn)
 
-    case conn.query_params do
-      %{"locale" => code} when is_map_key(@by_tag, code) -> put_session(conn, @choice_key, code)
+    with %{"locale" => code} when is_binary(code) <- conn.query_params,
+         {:ok, _locale} <- Locale.match(code) do
+      put_session(conn, @choice_key, code)
+    else
       _ -> conn
     end
   end
@@ -120,7 +122,7 @@ defmodule LagrangeWeb.Plugs.Locale do
     [tag | params] = raw |> String.split(";") |> Enum.map(&String.trim/1)
     primary = tag |> String.split("-", parts: 2) |> hd() |> String.downcase(:ascii)
 
-    with {:ok, locale} <- Map.fetch(@by_tag, primary),
+    with {:ok, locale} <- Locale.match(primary),
          q when q > 0 <- quality(params) do
       [{q, index, locale}]
     else

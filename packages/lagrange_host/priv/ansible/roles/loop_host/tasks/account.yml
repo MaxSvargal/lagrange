@@ -50,6 +50,22 @@
   loop_control:
     label: "{{ item.name }}"
 
+# The agent CLI every loop turn runs, in the owner's ~/.local/bin, which lagrange-as and the loop
+# units put first on PATH; an installed one is left to update itself (`deployment/FR-250`).
+- name: The agent CLI, installed as the owner at its pin when the owner has none
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - npm
+      - install
+      - -g
+      - --prefix
+      - "{{ lagrange_acct_home }}/.local"
+      - "@anthropic-ai/claude-code@{{ lagrange_loop_agent_cli_version }}"
+    creates: "{{ lagrange_acct_home }}/.local/bin/claude"
+
 - name: Whether each Claude account holds a sign-in, by the file's name alone
   ansible.builtin.stat:
     path: "{{ item.dir or item.signin }}/.credentials.json"
@@ -121,6 +137,14 @@
   ansible.builtin.include_tasks: green_full.yml
   when: lagrange_acct_prepush_rows | length > 0
 
+- name: The landing canary of every repository marked canary
+  ansible.builtin.include_tasks: canary.yml
+  when: lagrange_acct_prepush_rows | length > 0
+
+- name: The owner's daily prune of finished lane worktrees (`testing/FR-1342`)
+  ansible.builtin.include_tasks: seat_prune.yml
+  when: lagrange_loop_checkout_repos | length > 0
+
 - name: Each lane-gate repository's seat clones and the entry's settings (`deployment/FR-370`)
   ansible.builtin.include_tasks: lane_gate.yml
   loop: "{{ lagrange_loop_lane_gate_rows }}"
@@ -133,6 +157,12 @@
   loop: "{{ lagrange_loop_checkout_repos | map(attribute='name') | list }}"
   loop_control:
     loop_var: lagrange_repo_name
+
+- name: Each pool user that runs turns gets the pinned browsers and a chromium of its own (`deployment/FR-424`)
+  ansible.builtin.include_tasks: pool_browser.yml
+  loop: "{{ lagrange_loop_pool_users }}"
+  loop_control:
+    loop_var: lagrange_pool_user
 
 - name: The loop's turn limit, the sum of the accounts' turns, set after the setup (`deployment/FR-375`)
   ansible.builtin.import_tasks: turns.yml

@@ -11,8 +11,7 @@ defmodule Lagrange.Promoted.AuditEveryOperatorReadAndRefusal.CodelessSignInIsAFa
   The strategy's own action is driven, as the sign-in form's route drives it,
   with the code `nil` and with the key left out.
   """
-  # Sync: app_env -- flips the node-global operator password flag.
-  use Lagrange.Platform.DataCase, async: false
+  use Lagrange.Platform.DataCase, async: true
 
   alias Lagrange.Platform.TestSupport.AdminOperators, as: Operators
 

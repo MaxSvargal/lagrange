@@ -2,7 +2,7 @@ defmodule Ops.ReplayKeysTest do
   @moduledoc "A change to code a role macro injects names the replay keys it moves (`engine/FR-605`)."
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @macro "packages/lagrange_engine/lib/lagrange/engine/roles/method.ex"
   @changelog "packages/lagrange_engine/CHANGELOG.md"

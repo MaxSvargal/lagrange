@@ -6,6 +6,9 @@
 # detached, and the hook returns at once. A commit whose tree holds a verdict
 # already is not queued again; a green `mix precommit` of the same tree, with
 # no tracked file edited since, is that verdict and is named (testing/FR-1113).
+# A subagent's commit (the input holds agent_id) ran with an actor, so the
+# git pre-commit hook judged it and recorded its verdict (testing/FR-1344);
+# nothing is queued for it.
 # When the coding loop drives the session
 # (GATEHOUSE_LOOP set) nothing starts: the loop runs the gate as each task's
 # check.
@@ -18,6 +21,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 . "$here/gate-lib.sh"
 
 input=$(cat)
+[ -z "$(jq -r '(.agent_id // "") | tostring' <<<"$input")" ] || exit 0
 command=$(jq -r '.tool_input.command // ""' <<<"$input")
 roots=$(commit_dirs "$command" "$(jq -r '.cwd // ""' <<<"$input")" | gated_roots)
 

@@ -10,7 +10,12 @@ defmodule Ops.Gates.StaticIndependenceTest do
   test "two static failures in one prepush run are both reported and no stage that waits on them starts" do
     test = self()
     steps = Ops.Gates.list(:prepush)
-    stages = for s <- steps, not s.suites, Enum.any?(s.needs, &(&1 != "compile")), do: s.name
+
+    stages =
+      for s <- steps,
+          not s.suites,
+          Enum.any?(s.needs, &(&1 not in ["compile", "worktree_check"])),
+          do: s.name
 
     steps =
       for step <- steps do

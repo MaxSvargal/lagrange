@@ -4,7 +4,7 @@ defmodule Lagrange.Promoted.GenerateMediaThroughModelAccess.MediaProviderBehavio
 
   `model-access/FR-045/S1` -- the fake and every real provider pass the same
   behaviour cases, the real ones against recorded responses.
-  `model-access/FR-045/S2` -- the media package compiles with no Axonn
+  `model-access/FR-045/S2` -- the media package compiles with no Acme
   application on the path.
   """
   use ExUnit.Case, async: true
@@ -24,10 +24,10 @@ defmodule Lagrange.Promoted.GenerateMediaThroughModelAccess.MediaProviderBehavio
   describe "model-access/FR-045/S2" do
     @describetag scenario: "model-access/FR-045/S2"
 
-    test "the package depends on no Axonn package" do
+    test "the package depends on no Acme package" do
       deps = Enum.map(Mix.Project.config()[:deps], &elem(&1, 0))
 
-      assert Enum.filter(deps, &String.starts_with?(Atom.to_string(&1), "axonn")) == []
+      assert Enum.filter(deps, &String.starts_with?(Atom.to_string(&1), "acme")) == []
     end
   end
 end

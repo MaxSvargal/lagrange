@@ -13,11 +13,11 @@ defmodule Lagrange.Hosting.MixCommandTest do
     bin = Path.join(tmp, "bin")
     app = Path.join(tmp, "app")
     File.mkdir_p!(bin)
-    File.mkdir_p!(Path.join(app, "vendor/axonn_kit"))
+    File.mkdir_p!(Path.join(app, "vendor/acme_kit"))
     File.mkdir_p!(Path.join(app, "deps/ash"))
     File.write!(Path.join(app, "mix.exs"), "defmodule App.MixProject do end\n")
     File.write!(Path.join(app, "mix.lock"), "%{ash: 1}\n")
-    File.write!(Path.join(app, "vendor/axonn_kit/mix.exs"), "kit\n")
+    File.write!(Path.join(app, "vendor/acme_kit/mix.exs"), "kit\n")
 
     File.write!(Path.join(bin, "mix"), """
     #!/bin/sh
@@ -25,7 +25,11 @@ defmodule Lagrange.Hosting.MixCommandTest do
     echo "mix said $*"
     if [ "$1" = "deps.get" ]; then
       rm -f _build/*/lib/*/.mix/compile.elixir_scm
-      [ -n "$FAKE_VENDOR" ] && echo "$FAKE_VENDOR" > vendor/axonn_kit/mix.exs
+      [ -n "$FAKE_VENDOR" ] && echo "$FAKE_VENDOR" > vendor/acme_kit/mix.exs
+    fi
+    if [ "$1" = "do" ] && [ -n "$FAKE_SKIPPED_SAYS" ]; then
+      echo "$FAKE_SKIPPED_SAYS" >&2
+      exit 1
     fi
     exit ${FAKE_STATUS:-0}
     """)
@@ -34,13 +38,14 @@ defmodule Lagrange.Hosting.MixCommandTest do
     %{app: app, bin: bin}
   end
 
-  defp run(ctx, command, opts \\ [], status \\ 0, vendor \\ nil) do
+  defp run(ctx, command, opts \\ [], status \\ 0, vendor \\ nil, skipped_says \\ nil) do
     System.cmd("sh", ["-c", MixCommand.command(command, opts)],
       cd: ctx.app,
       env: [
         {"PATH", ctx.bin <> ":" <> System.get_env("PATH")},
         {"FAKE_STATUS", "#{status}"},
         {"FAKE_VENDOR", vendor},
+        {"FAKE_SKIPPED_SAYS", skipped_says},
         {"MIX_ENV", nil}
       ],
       stderr_to_stdout: true
@@ -63,7 +68,7 @@ defmodule Lagrange.Hosting.MixCommandTest do
        ctx do
     changes = [
       fn -> File.write!(Path.join(ctx.app, "mix.lock"), "%{ash: 2}\n") end,
-      fn -> File.write!(Path.join(ctx.app, "vendor/axonn_kit/mix.exs"), "kit 2\n") end,
+      fn -> File.write!(Path.join(ctx.app, "vendor/acme_kit/mix.exs"), "kit 2\n") end,
       fn -> File.mkdir_p!(Path.join(ctx.app, "deps/req")) end,
       fn -> File.write!(Path.join(ctx.app, "mix.exs"), "changed\n") end
     ]
@@ -102,6 +107,55 @@ defmodule Lagrange.Hosting.MixCommandTest do
     run(ctx, "mix compile")
 
     assert {"mix said " <> @skipped <> "compile\n", 1} = run(ctx, "mix compile", [], 1)
+  end
+
+  @raced [
+    "Waiting for lock on the build directory (held by process 23425)\n" <>
+      "error: module Iter is not loaded and could not be found",
+    "== Compilation error in file lib/app/accounts/user.ex ==\n" <>
+      "** (UndefinedFunctionError) function Spark.Dsl.Extension.get_persisted/2 is undefined"
+  ]
+
+  @tag scenario: "agents/FR-548/S1"
+  test "a skipped step that raced another build runs again with the check", ctx do
+    for said <- @raced do
+      File.rm_rf!(Path.join(ctx.app, "calls"))
+      run(ctx, "mix compile")
+
+      assert {output, 0} = run(ctx, "mix ash.codegen add_users", [], 0, nil, said)
+      assert output =~ "mix said ash.codegen add_users\n"
+      refute output =~ "Iter"
+
+      assert calls(ctx) |> Enum.drop(1) == [
+               @skipped <> "ash.codegen add_users",
+               "ash.codegen add_users"
+             ]
+
+      assert {_output, 0} = run(ctx, "mix compile")
+      assert List.last(calls(ctx)) == @skipped <> "compile"
+    end
+  end
+
+  @tag scenario: "agents/FR-548/S2"
+  test "a raced step that fails again answers the rerun's status and output", ctx do
+    run(ctx, "mix compile")
+
+    assert {output, 2} = run(ctx, "mix test", [], 2, nil, hd(@raced))
+    assert output =~ "mix said test\n"
+    assert calls(ctx) == ["compile", @skipped <> "test", "test"]
+    run(ctx, "mix compile")
+    assert List.last(calls(ctx)) == "compile"
+  end
+
+  @tag scenario: "agents/FR-548/S3"
+  test "a skipped step that failed on its own is not run again", ctx do
+    run(ctx, "mix compile")
+
+    assert {output, 1} =
+             run(ctx, "mix test", [], 0, nil, "1 test, 1 failure\n** (UndefinedFunctionError)")
+
+    assert output =~ "1 test, 1 failure"
+    assert calls(ctx) == ["compile", @skipped <> "test"]
   end
 
   @tag subject: "Lagrange.Hosting.MixCommand/updating-dependencies-hex-tasks-left-they"

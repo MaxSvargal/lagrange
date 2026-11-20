@@ -18,6 +18,14 @@ defmodule Lagrange.ModelAccess.Cli.LaunchConfineTest do
     assert is_list(env)
   end
 
+  @tag subject: "Lagrange.ModelAccess.Cli.confine/3"
+  test "a product reaches the same launch through the public Cli", %{tmp_dir: dir} do
+    program = System.find_executable("true")
+
+    assert Lagrange.ModelAccess.Cli.confine(program, ["x"], dir) ==
+             Launch.confine(program, ["x"], dir)
+  end
+
   @tag subject: "platform/FR-133/a-part-the-host-cannot-enforce-is-named"
   test "a part the host cannot enforce is named with its detail", %{tmp_dir: dir} do
     missing = Path.join(dir, "missing")

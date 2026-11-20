@@ -1,0 +1,6 @@
+==> lagrange_loop
+Compiling 3 files (.ex)
+
+== Compilation error in file lib/a.ex ==
+** (CompileError) lib/a.ex:3: undefined function x/0 (there is no such import)
+    (elixir 1.20.4) lib/kernel/parallel_compiler.ex:550: anonymous fn/5 in Kernel.ParallelCompiler.spawn_workers/8

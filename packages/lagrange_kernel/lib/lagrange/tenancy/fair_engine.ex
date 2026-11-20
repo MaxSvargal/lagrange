@@ -155,7 +155,7 @@ defmodule Lagrange.Tenancy.FairEngine do
         owner ->
           meta = Ecto.Changeset.get_field(changeset, :meta) || %{}
           text = owner |> :erlang.pid_to_list() |> List.to_string()
-          Ecto.Changeset.put_change(changeset, :meta, Map.put(meta, "axonn_owner", text))
+          Ecto.Changeset.put_change(changeset, :meta, Map.put(meta, "lagrange_owner", text))
       end
     end
 

@@ -9,7 +9,7 @@ defmodule Gatehouse.DocRulesTest do
 
   setup do
     root = Fixture.write!("docs_project", "docs")
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: root)
     {_, 0} = System.cmd("git", ["add", "-A"], cd: root)
     on_exit(fn -> File.rm_rf!(root) end)
     %{root: root}

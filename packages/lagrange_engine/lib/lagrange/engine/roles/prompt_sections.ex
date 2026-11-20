@@ -32,6 +32,7 @@ defmodule Lagrange.Engine.Roles.PromptSections do
   alias Lagrange.Engine.Prompt.Markers
   alias Lagrange.Engine.Roles.Context
   alias Lagrange.Engine.Roles.Model
+  alias Lagrange.Engine.Roles.OutputContract
 
   @doc "Each section the module renders, and the engine section it is sent before."
   @callback sections() :: [{name :: atom(), before :: atom()}]
@@ -39,14 +40,20 @@ defmodule Lagrange.Engine.Roles.PromptSections do
   @doc "Section `name`'s text for `context`, or `\"\"` when the stage carries nothing for it."
   @callback section(name :: atom(), context :: Context.t()) :: String.t()
 
-  @doc "How every role and item is asked to label each tool call (`agents/FR-307`)."
-  @spec tool_labels(Lagrange.Engine.Profiles.Context.t() | nil) :: String.t()
-  def tool_labels(profiles \\ nil),
-    do: Fragment.render("fragment.section.tool_labels", "text", %{}, profiles)
+  @doc """
+  How every role and item is asked to label each tool call (`agents/FR-307`),
+  in the person's language, `locale` being the run's recorded one.
+  """
+  @spec tool_labels(Lagrange.Engine.Profiles.Context.t() | nil, String.t() | atom() | nil) ::
+          String.t()
+  def tool_labels(profiles \\ nil, locale \\ nil) do
+    language = OutputContract.language_name(locale) || ""
+    Fragment.render("fragment.section.tool_labels", "text", %{language: language}, profiles)
+  end
 
   @doc false
-  def with_tool_labels(prompt, %Context{profiles: profiles}),
-    do: prompt <> "\n\n" <> tool_labels(profiles)
+  def with_tool_labels(prompt, %Context{profiles: profiles} = context),
+    do: prompt <> "\n\n" <> tool_labels(profiles, Context.locale(context))
 
   @doc "How every role speaks to the person."
   @spec voice(Lagrange.Engine.Profiles.Context.t() | nil) :: String.t()

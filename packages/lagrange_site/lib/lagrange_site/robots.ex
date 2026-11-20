@@ -29,7 +29,8 @@ defmodule LagrangeSite.Robots do
   exclude it by name: `config :lagrange_site, :robots_agent`.
   """
   @spec agent() :: String.t()
-  def agent, do: Application.get_env(:lagrange_site, :robots_agent, "lagrange-reference")
+  def agent,
+    do: Keyword.get(Application.get_all_env(:lagrange_site), :robots_agent, "lagrange-reference")
 
   @doc """
   `:ok` when the site permits fetching `url`, or a refusal naming which rule

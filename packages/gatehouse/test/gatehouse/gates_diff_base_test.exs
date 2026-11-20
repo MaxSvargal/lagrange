@@ -1,8 +1,7 @@
 defmodule Gatehouse.GatesDiffBaseTest do
   @moduledoc "`verification/FR-1172`: precommit scopes its steps by what the work changed since it left the base."
   # guards: Gatehouse.Gates
-  # Sync: app_env -- the `:root` override is global.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import Gatehouse.GitFixture
 
@@ -15,8 +14,7 @@ defmodule Gatehouse.GatesDiffBaseTest do
     git!(dir, ["checkout", "-q", "-b", "work"])
     put!(dir, "lib/a.ex", "b\n")
     commit!(dir, "work")
-    Config.put_override(:root, dir)
-    on_exit(fn -> Config.delete_override(:root) end)
+    Config.put_scoped(:root, dir)
     :ok
   end
 

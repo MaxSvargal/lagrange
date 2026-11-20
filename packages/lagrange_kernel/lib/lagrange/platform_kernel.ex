@@ -8,6 +8,8 @@ defmodule Lagrange.Platform.Kernel do
   """
   @behaviour Lagrange.Extension
 
+  alias Lagrange.Resource.Secrets.Key, as: SecretKey
+
   @impl Lagrange.Extension
   def children(_options), do: [Lagrange.Platform.Supervisor]
 
@@ -56,7 +58,27 @@ defmodule Lagrange.Platform.Kernel do
   @env Mix.env()
 
   @impl Lagrange.Extension
-  def boot_checks, do: [mailer: fn -> mailer(@env) end]
+  def boot_checks,
+    do: [mailer: fn -> mailer(@env) end, secret_key: fn -> secret_key(@env) end]
+
+  @doc false
+  # `platform/FR-280`: the platform secret key, and the previous one when set,
+  # decode to 32 bytes and are cached; production refuses to start otherwise.
+  @spec secret_key(atom()) :: :ok | {:warn | :error, String.t()}
+  def secret_key(env) do
+    configured = Lagrange.Config.get_env(:lagrange_resource, Lagrange.Resource.Secrets, [])
+
+    with :ok <- SecretKey.check(configured[:key], "LAGRANGE_SECRET_KEY"),
+         :ok <- previous_key(configured[:previous_key]) do
+      SecretKey.warm()
+    else
+      {:error, problem} when env == :prod -> {:error, problem}
+      {:error, problem} -> {:warn, problem}
+    end
+  end
+
+  defp previous_key(nil), do: :ok
+  defp previous_key(encoded), do: SecretKey.check(encoded, "LAGRANGE_SECRET_PREVIOUS_KEY")
 
   @doc false
   @spec mailer(atom()) :: :ok | {:warn | :error, String.t()}
@@ -162,9 +184,18 @@ defmodule Lagrange.Platform.Kernel do
            former: ["METERING_DEIDENTIFICATION_KEY", "<APP>_DEIDENTIFICATION_KEY"]
          ]
        ]},
+      {:lagrange_resource, Lagrange.Resource.Secrets,
+       [
+         key: [type: :string, variable: "LAGRANGE_SECRET_KEY", required_in: [:prod]],
+         previous_key: [type: :string, variable: "LAGRANGE_SECRET_PREVIOUS_KEY"]
+       ]},
       Lagrange.Mailer.UnisenderGo.Credential.config_keys()
     ] ++ repo_rows() ++ endpoint_rows()
   end
+
+  # The suite's platform secret key: fixed so fixtures open on every machine,
+  # never a host's (`platform/FR-280`).
+  @suite_secret_key "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc="
 
   @impl Lagrange.Extension
   def suite do
@@ -179,7 +210,8 @@ defmodule Lagrange.Platform.Kernel do
         {:lagrange_kernel, :identity_base_url, "http://localhost:4200"},
         {:lagrange_kernel, :identity_from, {"Lagrange (test)", "noreply@lagrange.test"}},
         {:lagrange_kernel, Lagrange.Metering.Changes.DeidentifyTenantRecords,
-         [key: "test-only-metering-deidentification-key"]}
+         [key: "test-only-metering-deidentification-key"]},
+        {:lagrange_resource, Lagrange.Resource.Secrets, [key: @suite_secret_key]}
       ]
     ]
   end

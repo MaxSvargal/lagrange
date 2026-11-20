@@ -14,7 +14,7 @@ defmodule Lagrange.ModelAccess.DelegatedStdinTest do
   but a `Port.open`ed child inherits the BEAM's stdin **pipe**: not a tty, and
   not at EOF, so the CLI waits its full timeout before proceeding. Every model
   call paid it. At bullet 4's width that is 6 variants × 6 agents × 3 s, and
-  `mix axonn.run.trace` corroborated it independently — `started_at` →
+  `mix acme.run.trace` corroborated it independently — `started_at` →
   `terminated_at` of 3.77 s for a run that produced nothing.
 
   ## ⚠️ Measured with a stand-in, because this suite may not run the real binary
@@ -51,7 +51,9 @@ defmodule Lagrange.ModelAccess.DelegatedStdinTest do
       opts = Launch.port_options("/bin/cat", [], with_storage([], ctx))
       port = Port.open({:spawn_executable, Launch.wrapper_path()}, opts)
 
-      {elapsed_ms, status} = await_exit(port, @exit_deadline_ms)
+      # The deadline is a ceiling, not a speed: `cat` left waiting on stdin
+      # never exits, as the control test below proves.
+      {_elapsed_ms, status} = await_exit(port, @exit_deadline_ms)
 
       assert status == 0, """
       The child did not exit cleanly on stdin EOF: #{inspect(status)}.
@@ -59,12 +61,6 @@ defmodule Lagrange.ModelAccess.DelegatedStdinTest do
       `:timeout` here means it is still waiting for input that will never
       arrive. That is the Phase 7 defect: the CLI's own version of this wait is
       bounded at 3 s, so it looks like a slow model rather than a stall.
-      """
-
-      assert elapsed_ms < 1_000, """
-      The child took #{elapsed_ms} ms to see EOF. `/dev/null` is at EOF on the
-      first read, so anything approaching a second means the redirect is not
-      reaching the process that reads.
       """
     end
 

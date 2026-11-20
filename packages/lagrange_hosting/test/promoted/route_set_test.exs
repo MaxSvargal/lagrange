@@ -35,7 +35,7 @@ defmodule Lagrange.Hosting.Promoted.RouteSetTest do
   # The Caddyfile's own routes, as the adapter emits them: no `@id`. The first
   # serves the platform's host; the last is the catch-all.
   @platform_route %{
-    "match" => [%{"host" => ["axonn.test"]}],
+    "match" => [%{"host" => ["acme.test"]}],
     "handle" => [%{"handler" => "reverse_proxy", "upstreams" => [%{"dial" => "127.0.0.1:4000"}]}],
     "terminal" => true
   }
@@ -290,7 +290,7 @@ defmodule Lagrange.Hosting.Promoted.RouteSetTest do
       routes
       |> Enum.take_while(&(&1 != @catch_all))
       |> Enum.flat_map(&hosts/1)
-      |> Enum.reject(fn {host, _} -> host == "axonn.test" end)
+      |> Enum.reject(fn {host, _} -> host == "acme.test" end)
       |> Enum.reverse()
       |> Map.new()
     end

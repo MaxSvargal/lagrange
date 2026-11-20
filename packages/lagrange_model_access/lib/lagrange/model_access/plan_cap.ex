@@ -2,7 +2,9 @@ defmodule Lagrange.ModelAccess.PlanCap do
   @moduledoc """
   One version of one plan's caps (`model-access/FR-029`): the highest tier
   and effort its tenants' launches may run at, an optional budget per
-  stage and an optional budget per run. A versioned row.
+  stage and an optional budget per run, and whether its launches ask for
+  fast output on a model that offers it (`model-access/FR-077`). A versioned
+  row.
 
   The resolver clamps last, after every layer and the ladder. A plan with
   no row has no cap; the shipped seed (`Lagrange.ModelAccess.Seed`) writes one
@@ -74,6 +76,12 @@ defmodule Lagrange.ModelAccess.PlanCap do
       constraints(min: 0)
     end
 
+    attribute :fast_output, :boolean do
+      allow_nil?(false)
+      public?(true)
+      default(false)
+    end
+
     attribute :version, :integer do
       allow_nil?(false)
       public?(true)
@@ -121,6 +129,7 @@ defmodule Lagrange.ModelAccess.PlanCap do
         :max_effort,
         :stage_budget_usd,
         :run_budget_usd,
+        :fast_output,
         :note,
         :author_id,
         :rolled_back_from
@@ -130,7 +139,8 @@ defmodule Lagrange.ModelAccess.PlanCap do
 
       change(
         {Changes.Version,
-         key: [:plan], content: [:max_tier, :max_effort, :stage_budget_usd, :run_budget_usd]}
+         key: [:plan],
+         content: [:max_tier, :max_effort, :stage_budget_usd, :run_budget_usd, :fast_output]}
       )
 
       change(Lagrange.Operators.Changes.Audit)

@@ -1,23 +1,48 @@
 #!/bin/sh
-# Forwards every head and tag to the row's forward URL in the background with the row's key alone, deletions of this push included (`deployment/FR-303`).
+# Forwards every head and tag to the row's forward URL and to each check host naming the row, in the background, each
+# with its own key alone, deletions of this push included (`deployment/FR-303`, `deployment/FR-455`),
+# and, for a row marked canary, writes the sha a push moved main to as lagrange-canary-request, by a rename, and returns (`deployment/FR-418`).
 umask 002
-url={{ item.forward | quote }}
-key={{ item.forward_key | default(lagrange_mirror_owner_home.stat.path ~ '/.ssh/lagrange_forward') | quote }}
+{% set forwards = [] %}
+{% if item.forward is defined %}
+{%   set _ = forwards.append([item.forward, item.forward_key | default(lagrange_mirror_owner_home.stat.path ~ '/.ssh/lagrange_forward')]) %}
+{% endif %}
+{% for check in lagrange_loop_check_hosts if item.name in check.repos %}
+{%   set _ = forwards.append([check.host ~ ':/srv/git/' ~ item.name ~ '.git', lagrange_loop_check_host_key]) %}
+{% endfor %}
 dels=""
+landed=""
 while read -r _old new ref; do
+  case "$ref" in
+    refs/heads/main) case "$new" in *[!0]*) landed="$new" ;; esac ;;
+  esac
   case "$ref" in
     refs/heads/* | refs/tags/*) case "$new" in *[!0]*) ;; *) dels="$dels :$ref" ;; esac ;;
   esac
 done
-if [ ! -f "$key" ]; then
-  echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) forward to $url skipped: no key at $key" >>forward.log
-  exit 0
+{% if item.canary | default(false) %}
+if [ -n "$landed" ]; then
+  printf '%s\n' "$landed" > lagrange-canary-request.$$ && mv lagrange-canary-request.$$ lagrange-canary-request
 fi
-# shellcheck disable=SC2086 # one word per deleted ref
-(
-  echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) forward to $url"
-  GIT_SSH_COMMAND="ssh -i '$key' -o IdentitiesOnly=yes -o BatchMode=yes" \
-    git push --porcelain "$url" '+refs/heads/*:refs/heads/*' '+refs/tags/*:refs/tags/*' $dels
-  echo "exit $?"
-) </dev/null >>forward.log 2>&1 &
+{% endif %}
+{% if forwards %}
+forward() {
+  url=$1
+  key=$2
+  if [ ! -f "$key" ]; then
+    echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) forward to $url skipped: no key at $key" >>forward.log
+    return 0
+  fi
+  # shellcheck disable=SC2086 # one word per deleted ref
+  (
+    echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) forward to $url"
+    GIT_SSH_COMMAND="ssh -i '$key' -o IdentitiesOnly=yes -o BatchMode=yes" \
+      git push --porcelain "$url" '+refs/heads/*:refs/heads/*' '+refs/tags/*:refs/tags/*' $dels
+    echo "exit $?"
+  ) </dev/null >>forward.log 2>&1 &
+}
+{% for url, key in forwards %}
+forward {{ url | quote }} {{ key | quote }}
+{% endfor %}
+{% endif %}
 exit 0

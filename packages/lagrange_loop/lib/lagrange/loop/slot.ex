@@ -4,8 +4,9 @@ defmodule Lagrange.Loop.Slot do
   at the fixed paths `<pool>/1` to `<pool>/<size>`, kept with their `deps/`
   and `_build/` from one loop to the next, since Mix's manifests hold a
   build's path and a build copied to a new path compiles again. A slot is
-  held while `<n>.owner` names its holder, a loop's id; a parked run's loop
-  keeps it past the runner's end (`coding-loop/FR-374`). Takes are one at a
+  held while `<n>.owner` names its holder, a loop's id, until the loop ends;
+  a parked run's changes then stay under its kept ref, not in the slot
+  (`coding-loop/FR-587`). Takes are one at a
   time under `<pool>/take.lock`, a file holding the taker's OS pid. The file
   `<pool>/POOL` marks the directory as a pool, so `Gc` never removes a slot
   as a worktree.
@@ -49,6 +50,28 @@ defmodule Lagrange.Loop.Slot do
         do: {path, owner}
   end
 
+  @doc """
+  The ids of the live `loops` (rows with `id` and `worktree`) that hold no
+  worktree while they wait for a slot of `pool` (`coding-loop/FR-588`): no
+  slot names them as its owner and their recorded worktree is no plain one.
+  With no pool, none: a loop without a pool never waits for a slot.
+  """
+  @spec waiting([map()], map() | nil) :: MapSet.t(String.t())
+  def waiting(_loops, nil), do: MapSet.new()
+
+  def waiting(loops, pool) do
+    owners = MapSet.new(held(pool.dir), &elem(&1, 1))
+
+    for l <- loops,
+        not MapSet.member?(owners, l.id),
+        not plain?(l.worktree),
+        into: MapSet.new(),
+        do: l.id
+  end
+
+  defp plain?(nil), do: false
+  defp plain?(path), do: not slot?(path) and File.dir?(path)
+
   @doc "The lock key each slot of the pool directory `dir` was last prepared at."
   @spec keys(Path.t() | nil) :: [String.t()]
   def keys(nil), do: []
@@ -88,22 +111,40 @@ defmodule Lagrange.Loop.Slot do
 
   @doc """
   Takes a slot of `pool` for `owner`, waiting while the pool is full: the
-  loop waits in line and adds no worktree of its own. `:waiting` (`fn ->
-  any end`) runs once when it first waits; `:sleep` and `:every_ms` pace the
-  wait.
+  loop waits in line and adds no worktree of its own (`coding-loop/FR-586`).
+  `:waiting` runs when it first waits and again each time the holders
+  change: `fn holders -> any end` gets `held/1` of the pool, `fn -> any end`
+  nothing. Past `:deadline_ms` the wait ends `{:error, :timeout}`.
+  `:sleep`, `:every_ms` and `:clock` (milliseconds) pace the wait.
   """
-  @spec wait(pool(), String.t(), keyword()) :: {:ok, Path.t()}
+  @spec wait(pool(), String.t(), keyword()) :: {:ok, Path.t()} | {:error, :timeout}
   def wait(pool, owner, opts \\ []) do
+    clock = opts[:clock] || fn -> System.monotonic_time(:millisecond) end
+    deadline = if ms = opts[:deadline_ms], do: clock.() + ms
+    wait(pool, owner, Keyword.put(opts, :clock, clock), deadline, nil)
+  end
+
+  defp wait(pool, owner, opts, deadline, seen) do
     case take(pool, owner) do
       {:ok, path} ->
         {:ok, path}
 
       :full ->
-        if waiting = opts[:waiting], do: waiting.()
-        (opts[:sleep] || (&Process.sleep/1)).(opts[:every_ms] || @every_ms)
-        wait(pool, owner, Keyword.delete(opts, :waiting))
+        holders = held(pool.dir)
+        if holders != seen, do: tell(opts[:waiting], holders)
+
+        if deadline && opts[:clock].() >= deadline do
+          {:error, :timeout}
+        else
+          (opts[:sleep] || (&Process.sleep/1)).(opts[:every_ms] || @every_ms)
+          wait(pool, owner, opts, deadline, holders)
+        end
     end
   end
+
+  defp tell(nil, _holders), do: :ok
+  defp tell(waiting, _holders) when is_function(waiting, 0), do: waiting.()
+  defp tell(waiting, holders), do: waiting.(holders)
 
   @doc """
   Makes the slot at `path` a worktree of `repo` on `how`, `{:create,
@@ -135,8 +176,12 @@ defmodule Lagrange.Loop.Slot do
 
   defp switch_args({:checkout, branch}), do: ["switch", "-q", "--discard-changes", branch]
 
+  # A slot counts as placed only when it is a worktree of `repo` with its
+  # admin dir still there: one left by a repository since removed (a
+  # rehearsal's scratch product made again at the same path) or by another
+  # repository is added again.
   defp place(repo, path, from) do
-    if File.exists?(Path.join(path, ".git")) do
+    if placed?(repo, path) do
       :ok
     else
       _ = Git.run(repo, ["worktree", "prune"])
@@ -146,6 +191,17 @@ defmodule Lagrange.Loop.Slot do
            do: :ok
     end
   end
+
+  defp placed?(repo, path) do
+    with true <- File.exists?(Path.join(path, ".git")),
+         {:ok, dir} <- common_dir(path),
+         {:ok, ^dir} <- common_dir(repo),
+         do: true,
+         else: (_ -> false)
+  end
+
+  defp common_dir(dir),
+    do: Git.run(dir, ["rev-parse", "--path-format=absolute", "--git-common-dir"])
 
   @doc """
   Returns the slot at `path` to its pool: detached at `base`, its changes

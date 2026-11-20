@@ -1,5 +1,11 @@
 defmodule Gatehouse.ShellcheckStepTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
+
+  # Each seam scoped to this test; it holds until the test ends.
+  defp scoped(key, value, fun) do
+    Gatehouse.Config.put_scoped(key, value)
+    fun.()
+  end
 
   alias Gatehouse.{Config, GitFixture, Result}
 
@@ -49,8 +55,8 @@ defmodule Gatehouse.ShellcheckStepTest do
     config = Config.read(repo)
 
     [result] =
-      Config.with_override(:root, repo, fn ->
-        Config.with_override(:shellcheck, fake, fn ->
+      scoped(:root, repo, fn ->
+        scoped(:shellcheck, fake, fn ->
           Gatehouse.Gates.run([shellcheck(config)],
             changed: ["scripts/run.sh", "lib/notes.ex"],
             planner: Gatehouse.Planner.function(config)
@@ -81,7 +87,7 @@ defmodule Gatehouse.ShellcheckStepTest do
     fake = fake_shellcheck(dir)
 
     assert :ok =
-             Config.with_override(:shellcheck, fake, fn ->
+             scoped(:shellcheck, fake, fn ->
                Gatehouse.Shellcheck.run(repo, [])
                :ok
              end)
@@ -99,8 +105,8 @@ defmodule Gatehouse.ShellcheckStepTest do
     File.write!(Path.join(dir, "a.sh"), "#!/bin/sh\n")
 
     result =
-      Config.with_override(:shellcheck, Path.join(dir, "no-shellcheck"), fn ->
-        Config.with_override(:docker, Path.join(dir, "no-docker"), fn ->
+      scoped(:shellcheck, Path.join(dir, "no-shellcheck"), fn ->
+        scoped(:docker, Path.join(dir, "no-docker"), fn ->
           Gatehouse.Shellcheck.run(dir, ["a.sh"])
         end)
       end)

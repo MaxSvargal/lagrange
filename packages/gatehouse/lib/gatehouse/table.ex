@@ -65,6 +65,42 @@ defmodule Gatehouse.Table do
       end) <> "\n"
   end
 
+  @tier_bound 45
+  @tier_window 20
+
+  @doc """
+  The cheap tier of each gate in `lists`: each step with `tier: :cheap`, its
+  tier and its median over its last #{@tier_window} ledger rows (`medians`,
+  `Gatehouse.Catches.medians/2`), then a warning per cheap step whose median
+  exceeds #{@tier_bound} s, so a step that grew is moved out of the tier
+  (`testing/FR-1292`). Empty with no cheap step.
+  """
+  @spec tiers(%{atom() => [Step.t()]}, %{String.t() => number()}) :: String.t()
+  def tiers(lists, medians) do
+    rows =
+      for {gate, steps} <- Enum.sort(lists), %Step{tier: :cheap} = step <- steps do
+        {gate, step.name, medians[step.name]}
+      end
+
+    if rows == [] do
+      ""
+    else
+      warnings =
+        for {name, median} <- rows |> Enum.map(&Tuple.delete_at(&1, 0)) |> Enum.uniq(),
+            is_number(median) and median > @tier_bound,
+            do:
+              "warning: cheap step `#{name}` has a median of #{seconds(median)} over its last " <>
+                "#{@tier_window} ledger rows, over the #{@tier_bound} s bound; move it out of the cheap tier\n"
+
+      "Cheap tier:\n\n| Gate | Step | Tier | Median |\n|---|---|---|---|\n" <>
+        Enum.map_join(rows, "\n", fn {gate, name, median} ->
+          "| #{gate} | `#{name}` | cheap | #{if median, do: seconds(median), else: "not measured"} |"
+        end) <> "\n" <> if(warnings == [], do: "", else: "\n" <> Enum.join(warnings))
+    end
+  end
+
+  defp seconds(value), do: :erlang.float_to_binary(value / 1, decimals: 1) <> " s"
+
   defp fix_cell(:precommit, {:run, _} = fix), do: Gates.fix_text(fix) <> "; `mix fix` runs it"
   defp fix_cell(_gate, fix), do: Gates.fix_text(fix)
 
@@ -73,21 +109,78 @@ defmodule Gatehouse.Table do
 
   defp cell(text), do: String.replace(text, "|", "\\|")
 
-  # `:ok`, or `{:error, problems}` naming each step with no fix and each
-  # static step of a push gate that needs another (`testing/FR-939`).
+  # `:ok`, or `{:error, problems}` naming each step with no fix, each
+  # static step of a push gate that needs another (`testing/FR-939`) and
+  # each step judged per actor with no `actor: true` (`testing/FR-1343`).
   @doc false
-  @spec check(%{atom() => [Step.t()]}) :: :ok | {:error, [String.t()]}
-  def check(lists) do
+  @spec check(%{atom() => [Step.t()]}, keyword()) :: :ok | {:error, [String.t()]}
+  def check(lists, opts \\ []) do
     fixless =
       for {gate, steps} <- lists,
           step <- steps,
           blank_fix?(step.fix),
           do: "#{gate} step `#{step.name}` declares no fix"
 
-    case fixless ++ edges(lists) do
+    case fixless ++ edges(lists) ++ actorless(lists) ++ undeclared(lists, opts[:step_inputs]) do
       [] -> :ok
       problems -> {:error, problems}
     end
+  end
+
+  # gates/FR-032: in the commit and push gates, with a baseline (`%{step => row}`), a step other than
+  # `compile` and a suite declares one of `paths:`, `reads:` and `tree:` or
+  # has a row; a row names a step that exists and does not declare one; a
+  # `tree:` reason is not blank and stands alone. No baseline, no rule.
+  defp undeclared(_lists, nil), do: []
+
+  defp undeclared(lists, baseline) do
+    steps =
+      lists
+      |> Map.take([:precommit, :prepush])
+      |> Map.values()
+      |> List.flatten()
+      |> Enum.uniq_by(& &1.name)
+
+    declared? = &(is_list(&1.paths) or is_list(&1.reads) or is_binary(&1.tree))
+
+    missing =
+      for step <- steps,
+          step.name != @compile_step and not step.suites and not declared?.(step),
+          not Map.has_key?(baseline, step.name),
+          do:
+            "step `#{step.name}` declares none of `paths:`, `reads:` and `tree:`; declare its inputs, or add the row `#{step.name}<TAB>owner<TAB>end date<TAB>reason` to the step_inputs baseline"
+
+    stale =
+      for {name, _row} <- Enum.sort(baseline),
+          step <- [Enum.find(steps, &(&1.name == name))],
+          is_nil(step) or declared?.(step),
+          do:
+            "step_inputs baseline row `#{name}` is stale: " <>
+              if(is_nil(step), do: "no such step", else: "the step declares its inputs") <>
+              "; remove the row"
+
+    blank =
+      for step <- steps,
+          is_binary(step.tree) and String.trim(step.tree) == "",
+          do: "step `#{step.name}` declares `tree:` with no reason"
+
+    both =
+      for step <- steps,
+          is_binary(step.tree) and (is_list(step.paths) or is_list(step.reads)),
+          do: "step `#{step.name}` declares `tree:` beside `paths:` or `reads:`; keep one"
+
+    missing ++ stale ++ blank ++ both
+  end
+
+  # testing/FR-1343: a step whose check or run calls `Gatehouse.Actor` is
+  # judged per actor, so its input key must hold the actor.
+  defp actorless(lists) do
+    for {gate, steps} <- lists,
+        step <- steps,
+        !step.actor,
+        module = Gatehouse.Actor.read_by(step),
+        do:
+          "#{gate} step `#{step.name}` calls `Gatehouse.Actor` in #{inspect(module)} and declares no `actor: true`"
   end
 
   # In a push gate a static step needs only compile, so one run reports every
@@ -123,11 +216,49 @@ defmodule Gatehouse.Table do
   defp blank_fix?({_, text}), do: String.trim(text) == ""
   defp blank_fix?(_), do: true
 
+  # `step_inputs: [baseline: path]` in the config: `%{step => [owner, end, reason]}`,
+  # or nil with no section. A missing file, and a row with no owner, end date
+  # or reason, stop the check.
+  @doc false
+  @spec step_inputs(keyword()) :: %{String.t() => [String.t()]} | nil
+  def step_inputs(config) do
+    case get_in(config, [:step_inputs, :baseline]) do
+      nil ->
+        nil
+
+      path ->
+        case File.read(Path.join(Config.root(), path)) do
+          {:ok, text} -> rows(text)
+          {:error, _} -> Mix.raise("gates.check: step_inputs baseline `#{path}` is missing")
+        end
+    end
+  end
+
+  @doc false
+  @spec rows(String.t()) :: %{String.t() => [String.t()]}
+  def rows(text) do
+    for line <- String.split(text, "\n", trim: true),
+        not String.starts_with?(line, "#"),
+        [name | rest] = String.split(line, "\t"),
+        into: %{} do
+      if length(rest) < 3 or Enum.any?(Enum.take(rest, 3), &(String.trim(&1) == "")),
+        do:
+          Mix.raise(
+            "gates.check: baseline row `#{name}` needs an owner, an end date and a reason"
+          ),
+        else: {name, rest}
+    end
+  end
+
   @doc "The gate table of the configured gates, then each step a `skip:` drops with its reason."
   @spec text(keyword()) :: String.t()
   def text(config \\ Config.read()) do
     sections = config |> Gates.module() |> sections() |> with_openspec(config)
-    table(lists(sections, config), sections) <> skipped(Gates.skips(config[:gates]))
+    lists = lists(sections, config)
+
+    table(lists, sections) <>
+      skipped(Gates.skips(config[:gates])) <>
+      tiers(lists, Gatehouse.Catches.medians(Config.root()))
   end
 
   defp with_openspec(sections, config) do
@@ -152,7 +283,8 @@ defmodule Gatehouse.Table do
 
   @doc """
   `mix gatehouse.table [--write]` over the configured gates: writes the
-  table to the build directory and fails on a step with no fix. `--write`
+  table to the build directory and fails on a step with no fix. It prints
+  the cheap tier and its warnings (`tiers/2`). `--write`
   is accepted and changes nothing more.
   """
   def main(_argv, config \\ Config.read()) do
@@ -162,9 +294,11 @@ defmodule Gatehouse.Table do
     lists = lists(sections, config)
     path = generated(config, Config.root())
     File.mkdir_p!(Path.dirname(path))
-    File.write!(path, table(lists, sections))
+    tiers = tiers(lists, Gatehouse.Catches.medians(Config.root()))
+    File.write!(path, table(lists, sections) <> tiers)
+    if tiers != "", do: Mix.shell().info(tiers)
 
-    case check(lists) do
+    case check(lists, step_inputs: step_inputs(config)) do
       :ok ->
         Mix.shell().info(
           "gates.check: every step has a fix; `mix gatehouse.brief --gates` prints the table"
@@ -174,7 +308,7 @@ defmodule Gatehouse.Table do
         Mix.raise("""
         gates.check:
         #{Enum.map_join(problems, "\n", &"  #{&1}")}
-        Fix: give a step with no fix a `fix:`, and drop an edge between static steps, in #{inspect(module || :"gates: in .gatehouse.exs")}
+        Fix: give a step with no fix a `fix:`, drop an edge between static steps, and declare `actor: true` on a step that reads the actor, in #{inspect(module || :"gates: in .gatehouse.exs")}
         """)
     end
   end

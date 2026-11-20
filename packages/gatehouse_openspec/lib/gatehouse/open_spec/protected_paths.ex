@@ -271,10 +271,18 @@ defmodule Gatehouse.OpenSpec.ProtectedPaths do
 
       rel ->
         Enum.find_value(globs, fn glob ->
-          if hit?(glob, rel, kind), do: {:deny, text, glob}
+          if hit?(glob, rel, kind) and not draft_contract?(root, rel, kind),
+            do: {:deny, text, glob}
         end)
     end
   end
+
+  # A write to a draft's `contract.yaml` passes (`verification/FR-1342`);
+  # the status is judged by the working tree and `HEAD`.
+  defp draft_contract?(root, rel, :write),
+    do: Gatehouse.Readonly.draft_contract?(root, "HEAD", rel)
+
+  defp draft_contract?(_root, _rel, _kind), do: false
 
   defp relative(abs, root) do
     root = Path.expand(root)

@@ -258,7 +258,7 @@ directory. Its content includes runs and everything recorded about them,
 conversations and their messages, plans, decision gates, designs, assets and
 tags, templates and captures, the registry records of its sandboxes, domain
 registrations, project labels, reply suggestions, notification preferences,
-invitations, email-domain claims, join exclusions, admissions and client errors.
+invitations, admissions and client errors.
 
 The removal SHALL keep the organization's billing records, its de-identified
 metering records (`metering/FR-029`), authorization records and operator audit

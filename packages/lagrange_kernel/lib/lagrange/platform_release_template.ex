@@ -12,6 +12,7 @@ defmodule Lagrange.Platform.Release.Template do
   another compile, such as a `--force` one, removes beams the build is still loading.
   Template builds hold the kit's role lock, so one writes it at a time.
   """
+  @moduledoc tier: :public
 
   @package Path.expand("../..", __DIR__)
   @package_role "lagrange_kernel_app"

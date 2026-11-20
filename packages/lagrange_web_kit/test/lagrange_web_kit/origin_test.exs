@@ -12,7 +12,7 @@ defmodule LagrangeWebKit.OriginTest do
   alias LagrangeWebKit.Origin
 
   defmodule Endpoint do
-    def url, do: "https://admin.axonn.test"
+    def url, do: "https://admin.acme.test"
   end
 
   defp reference("https://" <> rest), do: "https://" <> String.replace_suffix(rest, ":443", "")
@@ -66,35 +66,35 @@ defmodule LagrangeWebKit.OriginTest do
 
   describe "of_config/1" do
     test "prefers the URL port over the transport port" do
-      assert Origin.of_config(url: [host: "axonn.test", port: 443], http: [port: 4000]) ==
-               "http://axonn.test:443"
+      assert Origin.of_config(url: [host: "acme.test", port: 443], http: [port: 4000]) ==
+               "http://acme.test:443"
     end
 
     test "infers https from an https transport" do
-      assert Origin.of_config(url: [host: "axonn.test"], https: [port: 443]) ==
-               "https://axonn.test:443"
+      assert Origin.of_config(url: [host: "acme.test"], https: [port: 443]) ==
+               "https://acme.test:443"
     end
 
     test "is nil without a host or without any port" do
       assert Origin.of_config(http: [port: 4002]) == nil
       assert Origin.of_config(url: [host: ""], http: [port: 4002]) == nil
-      assert Origin.of_config(url: [host: "axonn.test"]) == nil
+      assert Origin.of_config(url: [host: "acme.test"]) == nil
       assert Origin.of_config(nil) == nil
     end
   end
 
   describe "same_origin?/2" do
     test "accepts the endpoint's own origin, its default port and its case aside" do
-      assert Origin.same_origin?(URI.parse("https://admin.axonn.test"), Endpoint)
-      assert Origin.same_origin?(URI.parse("https://admin.axonn.test:443"), Endpoint)
-      assert Origin.same_origin?(URI.parse("HTTPS://Admin.Axonn.Test"), Endpoint)
+      assert Origin.same_origin?(URI.parse("https://admin.acme.test"), Endpoint)
+      assert Origin.same_origin?(URI.parse("https://admin.acme.test:443"), Endpoint)
+      assert Origin.same_origin?(URI.parse("HTTPS://Admin.Acme.Test"), Endpoint)
     end
 
     test "refuses another scheme, host or port, and an origin with no scheme" do
-      refute Origin.same_origin?(URI.parse("http://admin.axonn.test"), Endpoint)
-      refute Origin.same_origin?(URI.parse("https://axonn.test"), Endpoint)
-      refute Origin.same_origin?(URI.parse("https://admin.axonn.test:8443"), Endpoint)
-      refute Origin.same_origin?(URI.parse("admin.axonn.test"), Endpoint)
+      refute Origin.same_origin?(URI.parse("http://admin.acme.test"), Endpoint)
+      refute Origin.same_origin?(URI.parse("https://acme.test"), Endpoint)
+      refute Origin.same_origin?(URI.parse("https://admin.acme.test:8443"), Endpoint)
+      refute Origin.same_origin?(URI.parse("admin.acme.test"), Endpoint)
     end
   end
 end

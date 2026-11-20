@@ -196,6 +196,23 @@ defmodule Gatehouse.CommitMsgRepairTest do
       [{"PATH", bin <> ":" <> System.get_env("PATH")}]
     end
 
+    # A `mix` whose gate run ends with `GATE_EXIT`, as a red (1) or an
+    # `environment` end (75) of `mix gatehouse.run precommit --tree`.
+    defp gate_mix(root) do
+      bin = Path.join(root, "gate-bin")
+      put!(bin, "mix", "#!/bin/sh\necho \"gate: $*\"\nexit \"$GATE_EXIT\"\n")
+      File.chmod!(Path.join(bin, "mix"), 0o755)
+      [{"PATH", bin <> ":" <> System.get_env("PATH")}]
+    end
+
+    defp commit_actor(root, env) do
+      System.cmd("git", @author ++ ["commit", "-q", "-m", "Change the fixture"],
+        cd: root,
+        env: [{"GATEHOUSE_ACTOR", "agent"}, {"GATEHOUSE_IN_HOOK", nil} | env],
+        stderr_to_stdout: true
+      )
+    end
+
     defp commit_elixir(root, env) do
       System.cmd("git", @author ++ ["commit", "-q", "-m", "Change the fixture"],
         cd: root,
@@ -225,11 +242,27 @@ defmodule Gatehouse.CommitMsgRepairTest do
         assert last_line(out) == Gatehouse.Refusal.fix(key), "#{key}:\n#{out}"
       end
 
+      # testing/FR-1344: an actor's commit is judged by the gate; a red and an
+      # `environment` end each refuse it with their own fix line.
+      gate = fixture(Path.join(root, "gate"))
+      put!(gate, "mix.exs", "")
+      git!(gate, ["switch", "-q", "-c", "lane/gate"])
+
+      for {code, key} <- [{"1", "pre_commit.gate_red"}, {"75", "pre_commit.gate_environment"}] do
+        put!(gate, "notes.txt", key)
+        git!(gate, ["add", "-A"])
+        env = [{"GATE_EXIT", code} | gate_mix(root)]
+        assert {out, status} = commit_actor(gate, env), "#{key} was not refused"
+        assert status != 0, "#{key}:\n#{out}"
+        assert last_line(out) == Gatehouse.Refusal.fix(key), "#{key}:\n#{out}"
+      end
+
       table =
         for key <- Gatehouse.Refusal.keys(), String.starts_with?(key, "pre_commit."), do: key
 
       assert Enum.sort(table) ==
-               ~w(pre_commit.base_branch pre_commit.format_failed pre_commit.partly_staged)
+               ~w(pre_commit.base_branch pre_commit.format_failed pre_commit.gate_environment
+                  pre_commit.gate_red pre_commit.partly_staged)
     end
   end
 end

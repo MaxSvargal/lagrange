@@ -4,35 +4,35 @@ defmodule Lagrange.Promoted.GiveTestsTheirContextByDeclaration.PerProcessConfigT
 
   import LagrangeTestKit.Config, only: [with_config: 2]
 
-  @key Axonn.Promoted.GiveTestsTheirContextByDeclaration.Key
+  @key Acme.Promoted.GiveTestsTheirContextByDeclaration.Key
 
   @tag scenario: "testing/FR-025/S1"
   @tag subject: "testing/FR-025/S1/async-test-0-reads-its-own-value"
   test "async test 0 reads its own value from a task it started" do
-    with_config(:axonn, [{@key, 0}])
+    with_config(:acme, [{@key, 0}])
     Enum.each(1..:rand.uniform(5), fn _ -> :erlang.yield() end)
 
-    assert Task.async(fn -> Lagrange.Config.get_env(:axonn, @key) end) |> Task.await() == 0
+    assert Task.async(fn -> Lagrange.Config.get_env(:acme, @key) end) |> Task.await() == 0
   end
 
   for value <- 1..8 do
     @tag subject: "LagrangeTestKit.Config.with_config/2/async-test-#{value}-reads-its-own-value"
     test "async test #{value} reads its own value from a task it started" do
-      with_config(:axonn, [{@key, unquote(value)}])
+      with_config(:acme, [{@key, unquote(value)}])
       Enum.each(1..:rand.uniform(5), fn _ -> :erlang.yield() end)
 
-      assert Task.async(fn -> Lagrange.Config.get_env(:axonn, @key) end) |> Task.await() ==
+      assert Task.async(fn -> Lagrange.Config.get_env(:acme, @key) end) |> Task.await() ==
                unquote(value)
 
-      assert Lagrange.Config.fetch_env!(:axonn, @key) == unquote(value)
+      assert Lagrange.Config.fetch_env!(:acme, @key) == unquote(value)
     end
   end
 
   @tag subject: "Lagrange.Config.get_env/3/process-test-did-not-start-reads-config"
   test "a process the test did not start reads the application config" do
-    with_config(:axonn, [{@key, :mine}])
+    with_config(:acme, [{@key, :mine}])
     parent = self()
-    spawn(fn -> send(parent, {:read, Lagrange.Config.get_env(:axonn, @key, :unset)}) end)
+    spawn(fn -> send(parent, {:read, Lagrange.Config.get_env(:acme, @key, :unset)}) end)
 
     assert_receive {:read, :unset}
   end
@@ -53,8 +53,8 @@ defmodule Lagrange.Promoted.GiveTestsTheirContextByDeclaration.PerProcessConfigT
     refute {:erlang, :process_info, 2} in imports
     refute {Process, :info, 2} in imports
 
-    with_config(:axonn, [{@key, :overridden}])
-    assert module.get_env(:axonn, @key, :default) == :default
+    with_config(:acme, [{@key, :overridden}])
+    assert module.get_env(:acme, @key, :default) == :default
   end
 end
 
@@ -65,14 +65,14 @@ defmodule Lagrange.Promoted.GiveTestsTheirContextByDeclaration.SyncConfigTest do
 
   import LagrangeTestKit.Config, only: [with_config: 2]
 
-  @key Axonn.Promoted.GiveTestsTheirContextByDeclaration.SyncKey
+  @key Acme.Promoted.GiveTestsTheirContextByDeclaration.SyncKey
 
   @tag scenario: "testing/FR-025/S3"
   @tag subject: "testing/FR-025/S3/a-process-the-test-did-not-start"
   test "a process the test did not start reads the sync test's value" do
-    with_config(:axonn, [{@key, :mine}])
+    with_config(:acme, [{@key, :mine}])
     parent = self()
-    spawn(fn -> send(parent, {:read, Lagrange.Config.get_env(:axonn, @key, :unset)}) end)
+    spawn(fn -> send(parent, {:read, Lagrange.Config.get_env(:acme, @key, :unset)}) end)
 
     assert_receive {:read, :mine}
   end

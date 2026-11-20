@@ -73,7 +73,7 @@ defmodule Lagrange.Hosting.ImageUserTest do
     # in it; restating it here as a uid problem would name the wrong cause.
     @tag subject: "Lagrange.Hosting.ImageUser/image-host-cannot-inspect-disagreement-either"
     test "an image this host cannot inspect is not a disagreement either" do
-      assert ImageUser.check("axonn-nonexistent:#{System.unique_integer([:positive])}") == :ok
+      assert ImageUser.check("acme-nonexistent:#{System.unique_integer([:positive])}") == :ok
     end
   end
 end

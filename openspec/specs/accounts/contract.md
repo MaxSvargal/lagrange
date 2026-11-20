@@ -264,108 +264,6 @@ Then:
   authorize_if: actor is a member of the scope's tenant, and the product's authority allows it
 ```
 
-### `Lagrange.Accounts.EmailDomainClaim`
-
-**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
-
-#### Attributes
-
-| Name | Type | Nullable | Public | Default |
-|---|---|---|---|---|
-| `claimed_by_id` | `UUID` | no | yes | -- |
-| `domain` | `CiString` | no | yes | -- |
-| `id` | `UUIDv7` | no | yes | _opaque (function)_ |
-| `inserted_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
-| `joining_enabled` | `Boolean` | no | yes | `false` |
-| `tenant_id` | `UUID` | no | yes | -- |
-| `verification_token` | `String` | no | yes | -- |
-| `verified_at` | `UtcDatetimeUsec` | yes | yes | -- |
-
-#### Identities
-
-- `unique_claim`: `tenant_id`, `domain`
-
-#### Relationships
-
-- `claimed_by` (`belongs_to`) -> `Lagrange.Accounts.User`
-
-#### Actions
-
-- **`claim`** (`create`)
-  - Claims an email domain for an organization. The domain must be the tail of the acting member's own confirmed address. The claim starts unverified, with joining off and a fresh token to publish. 
-  - change `Lagrange.Accounts.EmailDomainClaim.Changes.NormalizeJoinDomain`
-  - change `Lagrange.Accounts.EmailDomainClaim.Changes.SetClaimant`
-  - change `Lagrange.Accounts.EmailDomainClaim.Changes.MintJoinToken`
-  - validate `Lagrange.Accounts.EmailDomainClaim.Validations.OwnConfirmedDomain`
-  - validate `Lagrange.Accounts.Validations.HouseAdmitsOperatorAccounts`
-  - change `Lagrange.Resource.Changes.ReportTenant`
-- **`release`** (`destroy`)
-  - Removes a claim. Nobody is admitted through it afterwards; the members it admitted stay members. 
-  - change `Lagrange.Resource.Changes.ReportTenant`
-- **`for_tenant`** (`read`)
-  - One organization's claims, by domain, with each one's token and state.
-  - arg `tenant_id`: `UUID`, nullable no
-  - filter `tenant_id == {:_arg, :tenant_id}`
-  - prepare build(options: `[sort: [domain: :asc]]`)
-- **`joinable_for_domain`** (`read`)
-  - The claims on one domain that are both verified and joining-enabled: the organizations a person holding a confirmed address there may be offered. 
-  - arg `domain`: `CiString`, nullable no
-  - filter `(domain == {:_arg, :domain}) and not is_nil(verified_at) and (joining_enabled == true)`
-- **`read`** (`read`, primary)
-  - Every claim. Platform-side only; a member reads `for_tenant`.
-- **`unverified_before`** (`read`)
-  - Claims still unproven that were made before `cutoff`. Read by both sweeps: with a cutoff of now it is every pending claim, with a cutoff of now minus the window it is every expired one. 
-  - arg `cutoff`: `UtcDatetimeUsec`, nullable no
-  - filter `is_nil(verified_at) and (inserted_at < {:_arg, :cutoff})`
-  - prepare build(options: `[sort: [inserted_at: :asc]]`)
-- **`mark_verified`** (`update`)
-  - Records that the claim's own token was found at its label. Sets `verified_at` and nothing else: it does not turn joining on. 
-  - change set_attribute(attribute: `:verified_at`, value: _opaque (function)_)
-  - change `Lagrange.Resource.Changes.ReportTenant`
-- **`set_joining`** (`update`)
-  - Turns automatic joining on or off. On an unverified claim this is stored and admits nobody until the claim is proved. 
-  - arg `enabled`: `Boolean`, nullable no
-  - change set_attribute(attribute: `:joining_enabled`, value: arg(enabled))
-  - change `Lagrange.Resource.Changes.ReportTenant`
-
-#### Resource-level changes
-
-Applied to every action of the matching type, not to one action.
-
-- change `Lagrange.Resource.Changes.SetTenantSetting`
-- change `Lagrange.Resource.Changes.Audit`
-- validate `Lagrange.Resource.Validations.ReadOnlyScope`
-- prepare `Lagrange.Resource.Preparations.SetTenantSetting`
-
-#### Policies
-
-```
-When:
-  actor.platform_admin? == true
-Then:
-  authorize_if: always true
-  
-When:
-  actor is an enabled operator
-Then:
-  authorize_if: always true
-  
-When:
-  action in [:claim, :for_tenant]
-Then:
-  authorize_if: actor is a member of the organization the request names, and the product's authority allows it
-  
-When:
-  action in [:set_joining, :release]
-Then:
-  authorize_if: actor is a member of the organization this claim belongs to, and the product's authority allows it
-  
-When:
-  action in [:read, :mark_verified, :unverified_before, :joinable_for_domain]
-Then:
-  forbid_if: always true
-```
-
 ### `Lagrange.Accounts.Event`
 
 **Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
@@ -477,6 +375,108 @@ Then:
   authorize_if: relating this.user to the actor
 ```
 
+### `Lagrange.Accounts.InboxEntry`
+
+**Multitenancy:** `:attribute`, attribute `:tenant_id`.
+
+#### Attributes
+
+| Name | Type | Nullable | Public | Default |
+|---|---|---|---|---|
+| `action` | `Map` | yes | yes | -- |
+| `body` | `String` | yes | yes | -- |
+| `case_key` | `String` | yes | yes | -- |
+| `id` | `UUIDv7` | no | yes | _opaque (function)_ |
+| `inserted_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
+| `read_at` | `UtcDatetimeUsec` | yes | yes | -- |
+| `subject` | `Atom` | no | yes | -- |
+| `subject_ref` | `String` | yes | yes | -- |
+| `tenant_id` | `UUID` | no | yes | -- |
+| `title` | `String` | no | yes | -- |
+| `updated_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
+| `user_id` | `UUID` | no | yes | -- |
+
+#### Identities
+
+- `one_entry_per_case`: `user_id`, `subject`, `case_key`
+
+#### Relationships
+
+- `user` (`belongs_to`) -> `Lagrange.Accounts.User`
+
+#### Actions
+
+- **`mark_all_read`** (`action`) -- **escape hatch:** generic (`Lagrange.Accounts.InboxEntry.MarkAllRead`)
+  - Marks every unread entry of the actor in the bound organization read.
+- **`prune_expired`** (`action`) -- **escape hatch:** generic (`Lagrange.Resource.Actions.Prune`)
+  - Runs `:prune` at the retention age; the `:prune` schedule calls it.
+- **`unread_count`** (`action`) -- **escape hatch:** generic (`Lagrange.Accounts.InboxEntry.UnreadCount`)
+  - The actor's unread entries in the bound organization.
+- **`keep`** (`create`)
+  - Keeps one notification in the recipient's inbox, unread.
+  - change set_attribute(attribute: `:read_at`, value: `nil`)
+  - change `Lagrange.Accounts.InboxEntry.Broadcast`(entry?: `true`)
+  - change `Lagrange.Resource.Changes.ReportTenant`
+- **`prune`** (`destroy`)
+  - Removes the entries read before `cutoff`; unread entries stay.
+  - arg `cutoff`: `UtcDatetimeUsec`, nullable no
+  - change filter(filter: `not is_nil(read_at) and (read_at < {:_arg, :cutoff})`)
+  - change `Lagrange.Resource.Changes.ReportTenant`
+- **`inbox`** (`read`)
+  - The actor's entries in the bound organization, newest first.
+  - prepare build(options: `[sort: [updated_at: :desc, id: :desc]]`)
+- **`read`** (`read`, primary)
+  - Inbox entries, filtered by the read policy to the actor's own in the bound organization.
+- **`mark_read`** (`update`)
+  - Marks one of the actor's entries read.
+  - change set_attribute(attribute: `:read_at`, value: _opaque (function)_)
+  - change `Lagrange.Accounts.InboxEntry.Broadcast`(entry?: `false`)
+  - change `Lagrange.Resource.Changes.ReportTenant`
+
+#### Resource-level changes
+
+Applied to every action of the matching type, not to one action.
+
+- change `Lagrange.Resource.Changes.SetTenantSetting`
+- change `Lagrange.Resource.Changes.Audit`
+- validate `Lagrange.Resource.Validations.ReadOnlyScope`
+- prepare `Lagrange.Resource.Preparations.SetTenantSetting`
+
+#### Policies
+
+```
+When:
+  actor.platform_admin? == true
+Then:
+  authorize_if: always true
+  
+When:
+  actor is an enabled operator
+Then:
+  authorize_if: always true
+  
+When:
+  AshOban is performing this interaction
+Then:
+  authorize_if: action == :prune_expired
+  
+When:
+  action == :keep
+Then:
+  forbid_if: always true
+  
+When:
+  action.type in [:read, :update]
+Then:
+  forbid_unless: tenant_id == {:_context, :tenant_id}
+  authorize_if: user_id == {:_actor, :id}
+  
+When:
+  action in [:mark_all_read, :unread_count]
+Then:
+  authorize_if: actor is present
+```
+
 ### `Lagrange.Accounts.Invitation`
 
 **Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
@@ -540,7 +540,6 @@ Then:
   - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Ash.Resource.Change.SetAttribute, [value: &DateTime.utc_now/0, attribute: :accepted_at]}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
   - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Lagrange.Accounts.Invitation.Changes.RecordAuditSubject, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
   - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Lagrange.Accounts.Invitation.Changes.GrantMembership, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
-  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Lagrange.Accounts.Invitation.Changes.ClearJoinExclusion, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
   - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Lagrange.Resource.Changes.ReportTenant, []}, on: nil, only_when_valid?: true, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
   - change `AshEvents.Events.Changes.ApplyChangedAttributes`(replay_config: `[]`)
 - **`resend`** (`update`) -- **escape hatch:** manual
@@ -597,68 +596,6 @@ Then:
   authorize_if: email == {:_actor, :email}
 ```
 
-### `Lagrange.Accounts.JoinExclusion`
-
-**Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
-
-#### Attributes
-
-| Name | Type | Nullable | Public | Default |
-|---|---|---|---|---|
-| `excluded_at` | `UtcDatetimeUsec` | no | yes | -- |
-| `id` | `UUIDv7` | no | yes | _opaque (function)_ |
-| `tenant_id` | `UUID` | no | yes | -- |
-| `user_id` | `UUID` | no | yes | -- |
-
-#### Identities
-
-- `unique_exclusion`: `user_id`, `tenant_id`
-
-#### Actions
-
-- **`record`** (`create`)
-  - Remembers that a person was withdrawn from an organization. A second withdrawal refreshes the time rather than adding a row. 
-  - change set_attribute(attribute: `:excluded_at`, value: _opaque (function)_)
-  - change `Lagrange.Resource.Changes.ReportTenant`
-- **`clear`** (`destroy`)
-  - Lifts an exclusion. What accepting an invitation to the organization does.
-  - change `Lagrange.Resource.Changes.ReportTenant`
-- **`for_user_in_tenant`** (`read`)
-  - The exclusion keeping one person from being offered one organization, if any.
-  - arg `tenant_id`: `UUID`, nullable no
-  - arg `user_id`: `UUID`, nullable no
-  - filter `(user_id == {:_arg, :user_id}) and (tenant_id == {:_arg, :tenant_id})`
-- **`read`** (`read`, primary)
-  - Every exclusion. Platform-side only.
-
-#### Resource-level changes
-
-Applied to every action of the matching type, not to one action.
-
-- change `Lagrange.Resource.Changes.SetTenantSetting`
-- change `Lagrange.Resource.Changes.Audit`
-- validate `Lagrange.Resource.Validations.ReadOnlyScope`
-- prepare `Lagrange.Resource.Preparations.SetTenantSetting`
-
-#### Policies
-
-```
-When:
-  actor.platform_admin? == true
-Then:
-  authorize_if: always true
-  
-When:
-  actor is an enabled operator
-Then:
-  authorize_if: always true
-  
-When:
-  always true
-Then:
-  forbid_if: always true
-```
-
 ### `Lagrange.Accounts.Membership`
 
 **Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
@@ -701,7 +638,6 @@ Then:
   - change `AshEvents.Events.Changes.StoreChangesetParams`
   - change `AshEvents.Events.Changes.ApplyReplayPrimaryKey`
   - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Lagrange.Accounts.Membership.Changes.RecordAuditSubject, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
-  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Lagrange.Accounts.Membership.Changes.RecordJoinExclusion, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
   - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Lagrange.Accounts.Membership.Changes.BroadcastMembershipChange, [message: :membership_withdrawn]}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
   - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Lagrange.Resource.Changes.ReportTenant, []}, on: nil, only_when_valid?: true, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
   - change `AshEvents.Events.Changes.ApplyChangedAttributes`(replay_config: `[]`)
@@ -894,6 +830,13 @@ Then:
   - arg `subject_ref`: `UUID`, nullable yes
   - arg `tenant_id`: `UUID`, nullable no
   - filter `(tenant_id == {:_arg, :tenant_id}) and (subject == {:_arg, :subject}) and (channel == :email) and (enabled == false) and ((is_nil({:_arg, :subject_ref}) and is_nil(subject_ref)) or (subject_ref == {:_arg, :subject_ref}))`
+- **`declined_on`** (`read`)
+  - Everyone who turned one subject off on any of `channels` in one organization. Read by the notification path for a subject with default channels (`accounts/FR-092`).
+  - arg `channels`: `{:array, Ash.Type.Atom}`, nullable no
+  - arg `subject`: `Atom`, nullable no
+  - arg `subject_ref`: `UUID`, nullable yes
+  - arg `tenant_id`: `UUID`, nullable no
+  - filter `(tenant_id == {:_arg, :tenant_id}) and (subject == {:_arg, :subject}) and (channel in {:_arg, :channels}) and (enabled == false) and ((is_nil({:_arg, :subject_ref}) and is_nil(subject_ref)) or (subject_ref == {:_arg, :subject_ref}))`
 - **`enabled_for`** (`read`)
   - Everyone who asked to be told about one subject in one organization. Read by the notification path, which has no actor.
   - arg `subject`: `Atom`, nullable no

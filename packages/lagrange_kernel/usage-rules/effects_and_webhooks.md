@@ -83,6 +83,9 @@ config :lagrange_resource, effects_outbox: Lagrange.Outbox
 - A tenant registers its endpoints with `Lagrange.Webhooks.register_endpoint/4`;
   an endpoint URL is checked with `Lagrange.Http.Destination` before any
   delivery.
+- The signing secret is shown once: read it from the result's
+  `__metadata__.secret` of `register_endpoint` and `rotate_endpoint_secret`
+  and show it to the person then. A later read never returns it.
 
 ## Inbound webhooks
 

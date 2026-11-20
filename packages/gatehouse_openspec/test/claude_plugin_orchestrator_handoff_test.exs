@@ -15,7 +15,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginOrchestratorHandoffTest do
 
   setup %{tmp_dir: dir} do
     project = Path.join(dir, "project")
-    {_, 0} = System.cmd("git", ["init", "-q", project])
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q", project])
     common = Path.join([project, ".git", "gatehouse"])
     File.mkdir_p!(common)
 
@@ -159,6 +159,11 @@ defmodule Gatehouse.OpenSpec.ClaudePluginOrchestratorHandoffTest do
                env: [{"CLAUDE_ENV_FILE", env_file}, {"CLAUDE_PROJECT_DIR", nil}]
              )
 
-    assert File.read!(env_file) == "export LAGRANGE_SESSION_ID=client\n"
+    # The file also carries the scheduler flags of `testing/FR-1351`.
+    lines = env_file |> File.read!() |> String.split("\n", trim: true)
+
+    assert Enum.filter(lines, &String.contains?(&1, "LAGRANGE_SESSION_ID")) == [
+             "export LAGRANGE_SESSION_ID=client"
+           ]
   end
 end

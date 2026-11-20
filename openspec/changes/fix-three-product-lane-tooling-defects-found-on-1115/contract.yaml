@@ -58,3 +58,12 @@ scenarios:
   - id: coding-loop/FR-237/S9
     test: test/task_commit_test.exs
     app: gatehouse_openspec
+  - id: coding-loop/FR-237/S10
+    test: test/task_commit_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-237/S11
+    test: test/task_commit_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-237/S12
+    test: test/task_commit_test.exs
+    app: gatehouse_openspec

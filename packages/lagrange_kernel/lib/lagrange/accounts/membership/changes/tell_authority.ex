@@ -3,7 +3,7 @@ defmodule Lagrange.Accounts.Membership.Changes.TellAuthority do
   Tells the product's authority of a grant inside the grant's transaction
   (`accounts/FR-058`): an answer other than `:ok`, or a raise, rolls the
   grant back. The way in is the changeset's `granted_via` context
-  (`:creation`, `:invitation` or `:domain`), `:platform` when the caller
+  (`:creation` or `:invitation`), `:platform` when the caller
   names none.
   """
   @moduledoc tier: :internal

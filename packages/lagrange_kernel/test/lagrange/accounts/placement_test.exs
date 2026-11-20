@@ -45,11 +45,14 @@ defmodule Lagrange.Accounts.PlacementTest do
   # declares `multitenancy(:bypass)`. An idempotency key belongs to such a
   # token (`api/FR-003`). A bound session is a sign-in's stay in one
   # organization (`accounts/FR-066`), written once the organization is known.
+  # An inbox entry is a notification kept for a member in one organization
+  # (`accounts/FR-087`), written by the in-app channel once both are known.
   # Each keeps `tenant_id` as its tenant attribute.
   @tenant_owned %{
     Lagrange.Accounts.ApiToken => :attribute,
     Lagrange.Accounts.ApiIdempotencyKey => :attribute,
-    Lagrange.Accounts.BoundSession => :attribute
+    Lagrange.Accounts.BoundSession => :attribute,
+    Lagrange.Accounts.InboxEntry => :attribute
   }
 
   # Discovered, never listed. A hand-maintained list would omit exactly the
@@ -68,7 +71,7 @@ defmodule Lagrange.Accounts.PlacementTest do
   end
 
   describe "no identity resource is tenant-scoped" do
-    @tag subject: "Lagrange.Accounts/resource-under-axonn-accounts-declares"
+    @tag subject: "Lagrange.Accounts/resource-under-acme-accounts-declares"
     test "every resource under Lagrange.Accounts declares no multitenancy strategy" do
       offenders =
         for resource <- accounts_resources(),
@@ -102,7 +105,7 @@ defmodule Lagrange.Accounts.PlacementTest do
              """
     end
 
-    @tag subject: "Lagrange.Accounts/resource-under-axonn-accounts-stores"
+    @tag subject: "Lagrange.Accounts/resource-under-acme-accounts-stores"
     test "every resource under Lagrange.Accounts stores its table in the public schema" do
       offenders =
         for resource <- accounts_resources(),

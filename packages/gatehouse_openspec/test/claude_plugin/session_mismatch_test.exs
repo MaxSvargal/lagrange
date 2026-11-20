@@ -47,7 +47,7 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.SessionMismatchTest do
   end
 
   defp record!(dir) do
-    git!(dir, ["init", "-q"])
+    git!(dir, ["init", "-b", "main", "-q"])
     git!(dir, ["add", "-A"])
     git!(dir, ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init"])
   end

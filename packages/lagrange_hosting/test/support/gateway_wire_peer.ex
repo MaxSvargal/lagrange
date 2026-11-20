@@ -100,7 +100,7 @@ defmodule Lagrange.Hosting.GatewayWirePeer do
     unless File.exists?(Path.join(dir, "built")) do
       File.rm_rf!(dir)
       File.mkdir_p!(src)
-      run!(src, "git", ["init", "-q"])
+      run!(src, "git", ["init", "-b", "main", "-q"])
       run!(src, "git", ["fetch", "-q", "--depth", "1", @repo, ref])
       run!(src, "git", ["checkout", "-q", "FETCH_HEAD"])
       run!(src, "mix", ["deps.get", "--only", "prod"])

@@ -26,6 +26,12 @@ packages/x/usage-rules.md
 Shop.SalesOrders
 openspec/specs/sales-orders/contract.md
 openspec/specs/sales/contract.md
+App.Ledger
+App.Accounts
+X.App.Ledger.Y
+App.Stock.Item
+App.Stock.Lot
+App.Stock.Movement
 
 # Planned: arrives with register-billing-as-an-extension.
 
@@ -38,8 +44,6 @@ Axonn.Agents
 Axonn.Agents.Workers.RunStageWorker
 Axonn.ImageGeneration
 Axonn.Workers
-AxonnWeb.Components.Studio.PageCollection
-AxonnWeb.Live.Studio.PageCollectionPane
 Ops.TestClosure.Recorder
 ops/baselines/engine_product_words.tsv
 ops/ci/successors.yml
@@ -76,7 +80,6 @@ Axonn.DataCase
 Axonn.Design
 Axonn.Design.PageCollection.offered/1
 Axonn.Design.Reference
-Axonn.Design.Variant
 Axonn.Hosting
 Axonn.Hosting.Project
 Axonn.Release
@@ -84,7 +87,6 @@ Axonn.Repo
 Axonn.Sandbox
 Axonn.Studio
 Axonn.TestSupport
-AxonnWeb.Components.Studio
 AxonnWeb.Surface.Targets
 docs/explanation/kernel-boundaries.md
 docs/reference/pipelines/
@@ -105,6 +107,8 @@ lib/other.ex
 lib/app.ex
 lib/npm-cli
 openspec/specs/x.md
+LagrangeWeb.Shell.Router
+LagrangeWeb.Shell.Live.RunFeed
 
 # Outside lib: defined in packages/gatehouse/priv/mix/gate_alias.exs, which a consumer's mix.exs requires before its project compiles (testing/FR-1227).
 Gatehouse.GateAlias.wrap/2
@@ -112,3 +116,24 @@ docs/index.txt
 openspec/changes/c/contract/a_test.exs
 openspec/changes/a/
 openspec/changes/d/
+
+# Product app paths (Axonn, examples) named as illustrations; checked only since apps/lagrange_console made apps/ a tracked top directory.
+apps/NAME/
+apps/app/mix.exs
+apps/axonn
+apps/axonn/dev/mix_tasks
+apps/axonn/dev/mix_tasks/openspec.ids.check.ex
+apps/axonn/lib
+apps/axonn/lib/axonn
+apps/axonn/lib/axonn/
+apps/axonn/lib/axonn/gone.ex
+apps/axonn/lib/axonn/hosting
+apps/axonn/lib/axonn/webhooks/
+apps/axonn/mix.exs
+apps/axonn/test
+apps/axonn_admin/lib
+apps/axonn_web
+apps/axonn_web/lib
+apps/axonn_web/smoke.ceiling
+apps/shop/lib/shop.ex
+apps/shop/test/

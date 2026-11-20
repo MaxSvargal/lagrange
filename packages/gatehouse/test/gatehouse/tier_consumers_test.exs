@@ -47,7 +47,7 @@ defmodule Gatehouse.TierConsumersTest do
         "test/b_test.exs" => "defmodule P.B do\n  Fw.Bare.x()\n  Fw.Undocumented.x()\nend\n"
       })
 
-    git(root, ~w(init -q))
+    git(root, ~w(init -b main -q))
     git(root, ~w(add -A))
     before = System.cmd("git", ~w(status --porcelain), cd: root)
 

@@ -45,7 +45,7 @@ defmodule Lagrange.ModelAccess.Cli do
     * `:reference_attachments` -- `{tenant_id, summaries}` of the files the
       brief carried, sent on the first message (`Lagrange.ModelAccess.Cli.References`).
     * `:tools`, `:session_id`, `:resume_session_id`, `:max_turns`,
-      `:max_budget_usd` — passed to `Cli.Args.invocation_args/2`.
+      `:max_budget_usd`, `:fast` — passed to `Cli.Args.invocation_args/2`.
 
   `:storage_path` and `:cd` are refused: the platform derives both, and a
   caller-set `:cd` would start a confined child outside its boundary.
@@ -191,6 +191,14 @@ defmodule Lagrange.ModelAccess.Cli do
         {:spawn_executable, Launch.wrapper_path()},
         Launch.port_options(command, args, opts)
       )
+
+  @doc """
+  The MuonTrap launch for `program` with `args`, confined to `dir` with no
+  network, for a product running its own host program (`platform/FR-133/S4`).
+  """
+  @spec confine(String.t(), [String.t()], String.t()) ::
+          {:ok, Launch.confined()} | {:error, {:cannot_enforce, atom(), String.t()}}
+  defdelegate confine(program, args, dir), to: Launch
 
   @doc "Ends a port `open_confined/3` opened, and the child's descendants with it."
   @spec close_confined(port()) :: :ok

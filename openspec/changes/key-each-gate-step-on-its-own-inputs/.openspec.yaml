@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-17
+status: approved
+level: process
+depends_on: [make-the-commit-the-gate, rebuild-the-gates-on-one-check-kernel]
+blast_radius: contained
+autonomy: unattended
+stream: gates
+origin: agent

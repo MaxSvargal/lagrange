@@ -1,14 +1,20 @@
 defmodule Gatehouse.BaseRefTest do
   @moduledoc "The one base ref the diff checks compare against (`verification/FR-1003`)."
   # guards: Gatehouse.Base
-  # Sync: app_env -- `with_ref/2` sets the `:base` override for its call.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import Gatehouse.GitFixture
 
   alias Gatehouse.Base
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
+
+  # The `GATEHOUSE_BASE` reading is scoped to each test's process: an async
+  # neighbour neither sees it nor sets it, and the variable of the shell that
+  # runs the suite reaches no test.
+  setup do
+    Gatehouse.Config.put_scoped(:base_env, :unset)
+  end
 
   defp config(dir, text), do: put!(dir, ".gatehouse.exs", text)
 
@@ -31,11 +37,6 @@ defmodule Gatehouse.BaseRefTest do
   end
 
   describe "resolve/1" do
-    setup do
-      Gatehouse.Config.put_override(:base_env, :unset)
-      on_exit(fn -> Gatehouse.Config.delete_override(:base_env) end)
-    end
-
     @tag scenario: "testing/FR-1214/S1"
     test "the repository setting beats a stale product variable", %{tmp_dir: dir} do
       config(dir, ~s([base: "main"]))
@@ -53,7 +54,7 @@ defmodule Gatehouse.BaseRefTest do
     @tag scenario: "testing/FR-1214/S2"
     test "GATEHOUSE_BASE wins over the setting, the flag wins over both", %{tmp_dir: dir} do
       config(dir, ~s([base: "main"]))
-      Gatehouse.Config.put_override(:base_env, "release")
+      Gatehouse.Config.put_scoped(:base_env, "release")
       assert Base.resolve(dir) == {"release", :env}
       assert Base.ref(dir) == "release"
       assert Base.with_ref("topic", fn -> Base.resolve(dir) end) == {"topic", :flag}
@@ -64,7 +65,7 @@ defmodule Gatehouse.BaseRefTest do
     end
 
     test "an empty GATEHOUSE_BASE is no override", %{tmp_dir: dir} do
-      Gatehouse.Config.put_override(:base_env, "")
+      Gatehouse.Config.put_scoped(:base_env, "")
       assert Base.resolve(dir) == {"main", :default}
     end
 

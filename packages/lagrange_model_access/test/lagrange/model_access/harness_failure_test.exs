@@ -23,7 +23,7 @@ defmodule Lagrange.ModelAccess.HarnessFailureTest do
   binary would not run in the suite that gates merges -- and the classification
   needs nothing from it. It is a function over an exit status and the child's
   own output, both of which the driver already collects, so every case below is
-  the recorded material fed straight in. `Axonn.Engine.Roles.Model.Delegated.CliTest`
+  the recorded material fed straight in. `Acme.Engine.Roles.Model.Delegated.CliTest`
   is where the same names are asserted coming out of a real port.
   """
   use ExUnit.Case, async: true

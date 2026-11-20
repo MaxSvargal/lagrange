@@ -59,7 +59,7 @@ defmodule LagrangeWeb.Auth.BindingJournalTest do
     |> Plug.Conn.put_private(:plug_skip_csrf_protection, true)
     |> Plug.Conn.put_private(:phoenix_endpoint, @endpoint)
     |> Map.put(:secret_key_base, @endpoint.config(:secret_key_base))
-    |> LagrangeWeb.Test.Router.call(LagrangeWeb.Test.Router.init([]))
+    |> LagrangeWeb.Test.PickerRouter.call(LagrangeWeb.Test.PickerRouter.init([]))
   end
 
   defp next_request(user, tenant_id) do

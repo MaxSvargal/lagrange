@@ -39,7 +39,7 @@ openspec/
   specs/<capability>/      # SOURCE OF TRUTH — current behavior
   changes/<change-id>/     # proposals in flight
     proposal.md            #   why, scope, non-goals, assumptions
-    contract.yaml          #   machine-checkable resource delta  ← agent CANNOT write
+    contract.yaml          #   machine-checkable resource delta  ← agent writes it only in a draft
     specs/<cap>/spec.md    #   prose delta — residue only
     design.md              #   approach + Principle XI reuse record
     tasks.md               #   generated from contract.yaml
@@ -255,7 +255,7 @@ A product's web app is no shared home: web code two apps share goes to a package
 
 ## Web layer
 
-- A live view follows a run or a resource through `LagrangeWeb.Shell.Live.RunFeed`
+- A live view follows a run or a resource through `LagrangeWeb.RunFeed`
   (`follow/2`, `follow_topic/3`) and reads `@feed` with no read per event;
   nothing under `live/` subscribes itself. (unenforced)
 

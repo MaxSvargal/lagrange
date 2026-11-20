@@ -2,16 +2,18 @@ defmodule LagrangeGen.TestHygiene do
   @moduledoc """
   The patterns a test uses in place of a test-kit helper, one row per rule,
   each naming the kit entry to use instead and a `hint` (`testing/FR-053`,
-  `testing/FR-054`, `testing/FR-055`). The
-  platform's `source_rules` gate, its answer to the Coder's test run and
-  `mix lagrange_gen.check_tests` read these rows. Plain Elixir, no dependency.
+  `testing/FR-054`, `testing/FR-055`). The platform's `source_rules` gate, its
+  answer to the Coder's test run and `mix lagrange_gen.check_tests` read them.
 
   A row's `match` is `{:call, mfas}`, `{:call, mfas, unless_arg: text}` or
   `{:call, mfas, with_arg: {key, value}}` (an AST call, so prose does not
-  count; `with_arg` keeps calls given that keyword argument), `{:regex, sources}` or
-  `{:regex, sources, except: source}`, or `{:host, []}` (a URL whose host is
-  public, outside a module, `describe` or test tagged `:integration_reference`).
-  `trees` is `:tests` or `{:clock, globs}`, each glob relative to a project.
+  count; `with_arg` keeps calls given that keyword argument), `{:regex, sources}`,
+  `{:regex, sources, except: source}`, `{:host, []}` (a public URL host outside a
+  module, `describe` or test tagged `:integration_reference`), `{:sync, []}` (a kit
+  case's `async: false` with no `reason:`, `testing/FR-1098`) or `{:setup, []}` (a
+  `setup` that ignores its context and calls a `tests: [fixture_builders:]`
+  builder, `testing/FR-1100`). `trees` is `:tests` or `{:clock, globs}`, each
+  glob relative to a project. Plain Elixir, no dependency.
   """
   @moduledoc tier: :public
 
@@ -19,6 +21,12 @@ defmodule LagrangeGen.TestHygiene do
   @poll_definition ~S/\bdefp?\s+(?:holds\?|value!|eventually|wait_until)\(/
   @deadline ~S/System\.monotonic_time\([^)]*\)\s*[-+<>]|[-<>]\s*System\.monotonic_time\(/
   @clock_trees ["lib/lagrange/engine/**/*.ex", "lib/lagrange/build/**/*.ex"]
+  @git_init [
+    ~S/\[\s*"init"\s*(?:\]|,\s*(?:"-|[a-z_]\w*\s*[\],)]))/,
+    ~S/~w[(\[]init(?:\s+-[^\s)\]]*)*\s*[)\]]/,
+    ~S/\bgit init\b/
+  ]
+  @git_init_branch ~S/(?m)^.*(?:"-b"|[\s(]-b[\s)\]]|--initial-branch).*$/
 
   @rules [
     %{
@@ -26,7 +34,8 @@ defmodule LagrangeGen.TestHygiene do
       match: {:regex, [~S/(?:\bProcess\.sleep|:timer\.sleep)\b/]},
       trees: :tests,
       instead: "LagrangeTestKit.Events.assert_event/2",
-      hint: "on the event the wait is for, or assert_receive",
+      hint:
+        "on the event the wait is for, or assert_receive; for a state with no event, LagrangeTestKit.Within.until/2",
       anchor: "wait-on-events",
       since: "make-the-framework-tests-open-source-ready"
     },
@@ -130,7 +139,7 @@ defmodule LagrangeGen.TestHygiene do
       name: :tmp_dir,
       match: {:call, [{System, :tmp_dir!}, {System, :tmp_dir}]},
       trees: :tests,
-      instead: "@tag :tmp_dir",
+      instead: "@tag tmp_dir: Gatehouse.Tests.TmpDir.run()",
       hint: "and read the tmp_dir key of the test context; ExUnit makes one per test",
       anchor: "lifecycle-in-the-test",
       since: "consolidate-test-boilerplate"
@@ -144,6 +153,33 @@ defmodule LagrangeGen.TestHygiene do
         "listed in the link and tmp_dir seams; a link left in a `tmp_dir` loops every walk that follows it",
       anchor: "lifecycle-in-the-test",
       since: "bound-the-gate-and-test-load"
+    },
+    %{
+      name: :git_init_branch,
+      match: {:regex, @git_init, except: @git_init_branch},
+      trees: :tests,
+      instead: "git init -b main",
+      hint: "or `--initial-branch=main`; a host's `init.defaultBranch` must not pick the branch",
+      anchor: "hermetic",
+      since: "keep-the-hosts-git-config-out-of-tests"
+    },
+    %{
+      name: :sync_no_reason,
+      match: {:sync, []},
+      trees: :tests,
+      instead: ~s(`async: false, reason: "..."`),
+      hint: "naming what the module shares, or no `async:` so the module runs async",
+      anchor: "owner-per-test",
+      since: "make-tests-fast-by-construction"
+    },
+    %{
+      name: :setup_rebuilds,
+      match: {:setup, []},
+      trees: :tests,
+      instead: "LagrangeTestKit.Fixtures.once/2",
+      hint: "in `setup_all`, so the module builds the fixture once and its tests read it",
+      anchor: "lifecycle-in-the-test",
+      since: "make-tests-fast-by-construction"
     }
   ]
 
@@ -179,15 +215,22 @@ defmodule LagrangeGen.TestHygiene do
   @spec test_rows() :: [atom()]
   def test_rows, do: for(%{trees: :tests, name: name} <- @rules, do: name)
 
-  @doc "The hits of the rows named in `names` in `source`, one per rule and line, by line."
-  @spec findings(String.t(), [atom()]) :: [finding()]
-  def findings(source, names \\ test_rows()) do
+  @doc """
+  The hits of the rows named in `names` in `source`, one per rule and line,
+  by line. `builders:` replaces `fixture_builders/1` of the current project.
+  """
+  @spec findings(String.t(), [atom()], keyword()) :: [finding()]
+  def findings(source, names \\ test_rows(), opts \\ []) do
     rows = Enum.filter(@rules, &(&1.name in names))
-    ast = if Enum.any?(rows, &match?({:call, _, _}, normal(&1.match))), do: quoted(source)
+    kinds = Enum.map(rows, &elem(normal(&1.match), 0))
+    ast = if Enum.any?(kinds, &(&1 in [:call, :sync, :setup])), do: quoted(source)
+
+    builders =
+      if :setup in kinds, do: Keyword.get_lazy(opts, :builders, fn -> fixture_builders() end)
 
     rows
     |> Enum.flat_map(fn row ->
-      for line <- row.match |> normal() |> lines(source, ast) |> Enum.uniq(),
+      for line <- row.match |> normal(builders) |> lines(source, ast) |> Enum.uniq(),
           do: %{
             line: line,
             rule: row.name,
@@ -251,6 +294,72 @@ defmodule LagrangeGen.TestHygiene do
       not String.contains?(host, ".")
   end
 
+  @doc """
+  The builders `tests: [fixture_builders:]` names in the `.gatehouse.exs`
+  of `root`, `[{module, function}]`; with no `root`, of the project the
+  current directory is in. Empty when there is no such file or key.
+  """
+  @spec fixture_builders(Path.t() | nil) :: [{module(), atom()}]
+  def fixture_builders(root \\ nil) do
+    case if(root, do: Path.join(root, ".gatehouse.exs"), else: project_config(File.cwd!())) do
+      nil -> []
+      config -> cached_builders(config)
+    end
+  end
+
+  @doc """
+  What a cached scan of these rows also depends on besides their code: the
+  builders of `fixture_builders/1`, so a changed list rescans every file.
+  """
+  @spec cache_key() :: term()
+  def cache_key, do: fixture_builders()
+
+  defp project_config(dir) do
+    config = Path.join(dir, ".gatehouse.exs")
+    parent = Path.dirname(dir)
+
+    cond do
+      File.regular?(config) -> config
+      parent == dir -> nil
+      true -> project_config(parent)
+    end
+  end
+
+  defp cached_builders(config) do
+    case File.stat(config, time: :posix) do
+      {:ok, %{mtime: mtime}} ->
+        key = {__MODULE__, :builders, config}
+
+        case :persistent_term.get(key, nil) do
+          {^mtime, builders} ->
+            builders
+
+          _stale ->
+            builders = read_builders(config)
+            :persistent_term.put(key, {mtime, builders})
+            builders
+        end
+
+      {:error, _} ->
+        []
+    end
+  end
+
+  defp read_builders(config) do
+    with {settings, _binding} when is_list(settings) <- Code.eval_file(config),
+         tests when is_list(tests) <- settings[:tests],
+         builders when is_list(builders) <- tests[:fixture_builders] do
+      for {module, fun} <- builders, is_atom(module) and is_atom(fun), do: {module, fun}
+    else
+      _ -> []
+    end
+  end
+
+  defp normal({:setup, opts}, builders),
+    do: {:setup, Keyword.put(opts, :builders, builders || [])}
+
+  defp normal(match, _builders), do: normal(match)
+
   defp normal({:call, mfas}), do: {:call, mfas, []}
   defp normal({:regex, sources}), do: {:regex, sources, []}
   defp normal(match), do: match
@@ -279,6 +388,32 @@ defmodule LagrangeGen.TestHygiene do
     Enum.reverse(found)
   end
 
+  defp lines({:sync, _opts}, _source, nil), do: []
+
+  defp lines({:sync, _opts}, _source, ast) do
+    {_ast, found} =
+      Macro.prewalk(ast, [], fn
+        {:use, meta, [case, opts]} = node, acc when is_list(opts) ->
+          if module(case) != ExUnit.Case and Keyword.keyword?(opts) and
+               Keyword.get(opts, :async) == false and not Keyword.has_key?(opts, :reason),
+             do: {node, [meta[:line] || 1 | acc]},
+             else: {node, acc}
+
+        node, acc ->
+          {node, acc}
+      end)
+
+    Enum.reverse(found)
+  end
+
+  defp lines({:setup, _opts}, _source, nil), do: []
+
+  defp lines({:setup, opts}, _source, ast) do
+    builders = opts[:builders]
+
+    if builders == [], do: [], else: setup_lines(ast, builders)
+  end
+
   defp lines({:regex, sources, opts}, source, _ast) do
     except =
       case opts[:except] do
@@ -295,6 +430,94 @@ defmodule LagrangeGen.TestHygiene do
   defp lines({:host, _opts}, source, _ast) do
     if String.contains?(source, "://"), do: host_lines(source), else: []
   end
+
+  defp setup_lines(ast, builders) do
+    aliases = aliases(ast)
+
+    {_ast, found} =
+      Macro.prewalk(ast, [], fn
+        {:setup, _meta, args} = node, acc when is_list(args) ->
+          {node, Enum.reverse(rebuilds(args, builders, aliases)) ++ acc}
+
+        node, acc ->
+          {node, acc}
+      end)
+
+    found |> Enum.reverse() |> Enum.sort()
+  end
+
+  # The lines of a `setup` block's calls to a builder, when the block takes
+  # no context or never reads the variables of the one it takes.
+  defp rebuilds([[do: body]], builders, aliases), do: builder_calls(body, builders, aliases)
+
+  defp rebuilds([context, [do: body]], builders, aliases) do
+    if MapSet.disjoint?(vars(context), vars(body)),
+      do: builder_calls(body, builders, aliases),
+      else: []
+  end
+
+  defp rebuilds(_args, _builders, _aliases), do: []
+
+  defp builder_calls(body, builders, aliases) do
+    {_ast, found} =
+      Macro.prewalk(body, [], fn
+        {{:., _, [module, fun]}, meta, args} = node, acc when is_atom(fun) and is_list(args) ->
+          if {expand(module, aliases), fun} in builders,
+            do: {node, [meta[:line] || 1 | acc]},
+            else: {node, acc}
+
+        node, acc ->
+          {node, acc}
+      end)
+
+    found
+  end
+
+  defp vars(ast) do
+    {_ast, found} =
+      Macro.prewalk(ast, MapSet.new(), fn
+        {name, _meta, context} = node, acc when is_atom(name) and is_atom(context) ->
+          if String.starts_with?(Atom.to_string(name), "_"),
+            do: {node, acc},
+            else: {node, MapSet.put(acc, name)}
+
+        node, acc ->
+          {node, acc}
+      end)
+
+    found
+  end
+
+  # `alias A.B`, `alias A.B, as: C` and `alias A.{B, C}`, as `%{last => parts}`.
+  defp aliases(ast) do
+    {_ast, found} =
+      Macro.prewalk(ast, %{}, fn
+        {:alias, _, [{:__aliases__, _, parts}]} = node, acc ->
+          {node, Map.put(acc, List.last(parts), parts)}
+
+        {:alias, _, [{:__aliases__, _, parts}, [as: {:__aliases__, _, [as]}]]} = node, acc ->
+          {node, Map.put(acc, as, parts)}
+
+        {:alias, _, [{{:., _, [{:__aliases__, _, base}, :{}]}, _, subs}]} = node, acc ->
+          {node,
+           Enum.reduce(subs, acc, fn
+             {:__aliases__, _, parts}, acc -> Map.put(acc, List.last(parts), base ++ parts)
+             _other, acc -> acc
+           end)}
+
+        node, acc ->
+          {node, acc}
+      end)
+
+    found
+  end
+
+  defp expand({:__aliases__, _, [first | rest] = parts}, aliases) when is_atom(first) do
+    if Enum.all?(parts, &is_atom/1),
+      do: Module.concat(Map.get(aliases, first, [first]) ++ rest)
+  end
+
+  defp expand(module, _aliases), do: module(module)
 
   defp regex_lines(source, regex) do
     for [{at, _}] <- Regex.scan(Regex.compile!(regex), source, return: :index, capture: :first),

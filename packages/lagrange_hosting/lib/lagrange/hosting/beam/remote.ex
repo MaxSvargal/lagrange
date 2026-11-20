@@ -24,6 +24,10 @@ defmodule Lagrange.Hosting.Beam.Remote do
       "ControlPersist=60",
       "-o",
       "ConnectTimeout=5",
+      "-o",
+      "UserKnownHostsFile=#{ssh_dir()}/known_hosts",
+      "-o",
+      "IdentityFile=#{ssh_dir()}/id_ed25519",
       target,
       "--",
       verb
@@ -52,6 +56,8 @@ defmodule Lagrange.Hosting.Beam.Remote do
   rescue
     error in ErlangError -> {:error, error.original}
   end
+
+  defp ssh_dir, do: Path.join(System.user_home!(), ".ssh")
 
   defp control_dir do
     dir = Path.join(System.tmp_dir!(), "lagrange-gateway-ssh")

@@ -1,7 +1,6 @@
 defmodule Gatehouse.Tests.RepeatTest do
   # protects: the seed-repeat's selection and reports, and its `seed_repeat` flake event written before the step fails (testing/FR-009, testing/FR-1083)
-  # Sync: node_global -- the seed-repeat scenario replaces the node's lane slot pool.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Gatehouse.Tests.{Lanes, Repeat, SuiteChecks}
 
@@ -163,20 +162,17 @@ defmodule Gatehouse.Tests.RepeatTest do
     Gatehouse.GitFixture.repo!(root, %{"pkg/mix.exs" => "", "pkg/test/seed_test.exs" => ""})
     mix = odd_seed_mix!(root)
 
-    if old = Process.whereis(:gatehouse_lane_slots) do
-      ref = Process.monitor(old)
-      Process.exit(old, :kill)
-      assert_receive {:DOWN, ^ref, :process, _, _}
-    end
-
-    Process.register(Lanes.slot_pool(units: 4, free: fn -> nil end), :gatehouse_lane_slots)
-
-    on_exit(fn ->
-      if pool = Process.whereis(:gatehouse_lane_slots), do: Process.exit(pool, :kill)
-    end)
+    # Its own pool, passed as `slots:`; the node's registered one is never read.
+    pool = Lanes.slot_pool(units: 4, free: fn -> nil end)
+    on_exit(fn -> Process.exit(pool, :kill) end)
 
     assert_raise Mix.Error, ~r/fails under odd seeds/, fn ->
-      Repeat.packages(root, ["pkg"], 4, base: "no-such-ref", table: Pinned, mix: mix)
+      Repeat.packages(root, ["pkg"], 4,
+        base: "no-such-ref",
+        table: Pinned,
+        mix: mix,
+        slots: pool
+      )
     end
 
     name_hash =

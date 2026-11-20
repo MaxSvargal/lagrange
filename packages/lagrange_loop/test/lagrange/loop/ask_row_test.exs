@@ -48,7 +48,9 @@ defmodule Lagrange.Loop.AskRowTest do
   test "an overflow ask is a row addressed to the orchestrator when the run parks",
        %{dir: dir, stream: stream} do
     root = root!(dir)
+    started = System.system_time(:second)
     {run, loop, _script} = overflowed!(root)
+    ran = System.system_time(:second)
     assert run.state == :waiting
     assert run.ask =~ "overflow: choose continue"
 
@@ -60,10 +62,13 @@ defmodule Lagrange.Loop.AskRowTest do
     assert row["ask"] == String.slice(run.ask, 0, 200)
     assert row["shape"] =~ "overflow: choose continue"
 
-    # The row is written at the park, not when someone reads the inbox.
+    # The row is written at the park, not when someone reads the inbox: its
+    # stamp falls within the run that parked, before the inbox is read, and
+    # the park's verdict is recorded in that same run.
     [parked] = Enum.filter(events(loop, "verdict"), &(&1.task_run_id == run.id))
     {:ok, at, _} = DateTime.from_iso8601(row["at"])
-    assert abs(DateTime.diff(at, parked.inserted_at, :second)) <= 1
+    assert DateTime.to_unix(at) in started..ran
+    assert DateTime.to_unix(parked.inserted_at) in started..ran
     assert Enum.any?(AskStream.open(stream), &(&1["run"] == run.id))
   end
 

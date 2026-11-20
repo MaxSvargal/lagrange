@@ -3,7 +3,8 @@ lagrange_loop_group: loopers
 # A repository row may carry `env`, variables its loop unit reads from an owner-only file (`deployment/FR-301`),
 # `git_insteadof`, urls that the loop owner and the pool fetch from the mirror of the row each names (`deployment/FR-302`),
 # `forward`, a URL every push to the mirror is forwarded to in the background (`deployment/FR-303`),
-# and `forward_key`, the SSH key a person installs for it (default `~<mirror owner>/.ssh/lagrange_forward`).
+# and `forward_key`, the SSH key a person installs for it (default `~<mirror owner>/.ssh/lagrange_forward`),
+# and `canary: true`, a landing on the mirror's main that starts the product canary on the host (`deployment/FR-418`).
 lagrange_loop_repos: []
 # A row with `checkout: false` keeps its mirror and `git_insteadof` rewrites and gets no clone, setup or loop (`deployment/FR-305`).
 lagrange_loop_checkout_repos: "{{ lagrange_loop_repos | rejectattr('name', 'in', lagrange_loop_repos | selectattr('checkout', 'defined') | rejectattr('checkout') | map(attribute='name') | list) | list }}"
@@ -16,10 +17,19 @@ lagrange_loop_pool_sudoers: /etc/sudoers.d/lagrange-loop-pool
 lagrange_loop_retired: []
 lagrange_loop_retire_wait: 3600
 lagrange_loop_mirror_root: /srv/git
+# The client hosts that run gates here: rows of `name` and a public `key`, the loop owner's authorized keys (`deployment/FR-454`).
+lagrange_loop_gate_clients: []
+# The hosts this host runs its gates on: rows of `host` (`user@address`) and `repos`. The converge makes one client key,
+# forwards each named mirror's pushes to `<host>:/srv/git/<repo>.git` with it, and writes the host seats file (`deployment/FR-455`).
+lagrange_loop_check_hosts: []
+lagrange_loop_check_host_key: /etc/lagrange/check-host.key
+lagrange_loop_heavy_seats: /etc/lagrange/heavy-seats.exs
 # The git config file of the rows' `git_insteadof` rewrites, included by each loop account's global config (`deployment/FR-302`).
 lagrange_loop_insteadof_file: /etc/lagrange-loop.gitconfig
 # The file that marks a host this role converged; `LagrangeHost.LocalPlay` refuses to run there (`deployment/FR-304`).
 lagrange_loop_converged_marker: /etc/lagrange/host-converged
+# The Lagrange commit, ref and tags of the last converge (`deployment/FR-474`).
+lagrange_loop_source_file: /etc/lagrange/lagrange-source
 lagrange_loop_mirror_owner: root
 lagrange_loop_mirror_root_group: root
 
@@ -34,6 +44,8 @@ lagrange_subgid_file: /etc/subgid
 # Checkouts, the host profile and the setup stamp (`deployment/FR-250`). Every
 # command that touches an account's files runs as that account.
 lagrange_loop_as: /usr/local/bin/lagrange-as
+# The agent CLI version the owner gets when it has none (`deployment/FR-250`).
+lagrange_loop_agent_cli_version: "2.1.317"
 lagrange_loop_database_socket_dir: /var/run/postgresql
 # The prepush helper and where an account keeps its prepush clone and run logs (`deployment/FR-256`).
 # A repository row with `prepush: true` is the one the helper proves.
@@ -43,8 +55,25 @@ lagrange_loop_prepush_owner: root
 lagrange_loop_browser: /usr/local/bin/lagrange-browser
 # Proves the mirror's main whole each night and moves its green forward on a pass (`deployment/FR-258`).
 lagrange_loop_green: /usr/local/bin/lagrange-green
+# Tags a commit `stable-YYYY-MM-DD` in the mirror once its green move and its canary row agree (`deployment/FR-487`).
+lagrange_loop_stable_tag: /usr/local/bin/lagrange-stable-tag
+# Builds the landed commit's non-blocking products after a push to a row marked `canary: true` (`deployment/FR-418`, `deployment/FR-419`).
+lagrange_loop_canary: /usr/local/bin/lagrange-canary
+# The host's verdict stream (`deployment/FR-359`, design D1 to D3): the writer every host gate calls as its run starts
+# and ends, the reader, the stream in a directory of the loop group, and the unit that writes `lost` at boot.
+# Off, the writer, the reader and the boot unit are removed, so the gates record nothing, and the stream is kept.
+# The scripts default to this stream; another path reaches a writer only through its LAGRANGE_VERDICTS.
+lagrange_verdicts: true
+lagrange_verdicts_writer: /usr/local/bin/lagrange-verdict
+lagrange_verdicts_reader: /usr/local/bin/lagrange-verdicts
+lagrange_verdicts_stream: /var/lib/lagrange/verdicts/stream.jsonl
+lagrange_verdicts_units: /etc/systemd/system
 # When each account's lagrange-green-full.timer proves the tip of main whole with every tier (`deployment/FR-295`).
 lagrange_loop_green_full_schedule: "*-*-* 03:00:00"
+# When the owner's lagrange-seat-prune.timer removes the lane worktrees main already holds (`testing/FR-1342`),
+# and the checkout (a row name, default the first row) whose `mix gatehouse.seat.prune` it runs.
+lagrange_loop_seat_prune_schedule: "*-*-* 04:30:00"
+lagrange_loop_seat_prune_repo: ""
 lagrange_loop_prepush_dir: "~/prepush"
 # How many prepush runs an account holds at once, each in its own clone: `<repo>`, `<repo>-2` and so on (`deployment/FR-259`).
 lagrange_loop_prepush_seats: 2
@@ -66,6 +95,13 @@ lagrange_loop_rehearse_dir: "~/rehearse"
 lagrange_loop_lane_gate_seats: 2
 # The fewest idle cores, the cores less the one-minute load, at which a lane gate starts; below it the entry exits 75.
 lagrange_loop_lane_gate_floor: 4
+# The wall time of a lane-gate run in seconds, `precommit:` for a precommit and `heavy:` for a prepush or a step, its
+# queue wait included; past it the entry stops the run with 124. 0 turns a limit off (deployment/FR-448).
+lagrange_loop_lane_gate_max_seconds:
+  precommit: 3600
+  heavy: 14400
+# How long a run with no client left goes on, so a rerun of the same tree can join it (deployment/FR-446).
+lagrange_loop_lane_gate_orphan_seconds: 300
 lagrange_loop_lane_gate_rows: "{{ lagrange_loop_repos | selectattr('lane_gate', 'defined') | selectattr('lane_gate') | list + (lagrange_loop_repos | rejectattr('lane_gate', 'defined') | selectattr('prepush', 'defined') | selectattr('prepush') | list) }}"
 # How many heavy runs the machine holds at once (`GATEHOUSE_HEAVY_RUNS`, `testing/FR-935`, `deployment/FR-257`).
 lagrange_loop_heavy_runs: 2
@@ -100,6 +136,8 @@ lagrange_kernel_apply: true
 
 # The rows whose `serve:` the host serves as a staging behind basic auth (`deployment/FR-345`, `deployment/FR-346`).
 lagrange_serve_rows: "{{ lagrange_loop_repos | selectattr('serve', 'defined') | list }}"
+# Each serving row's serve name: `serve.name`, else the row's name; its account, paths, unit, site and lagrange-serve ROW derive from it.
+lagrange_serve_names: "{{ lagrange_serve_rows | map(attribute='serve') | map(attribute='name', default='') | zip(lagrange_serve_rows | map(attribute='name')) | map('select') | map('first') | list }}"
 lagrange_serve_etc: /etc/lagrange/serve
 lagrange_serve_opt: /opt
 lagrange_serve_home: /var/lib
@@ -148,7 +186,7 @@ lagrange_steward_stamp: "{{ lagrange_steward_home }}/.local/state/lagrange/stewa
 lagrange_steward_database: "ecto://{{ lagrange_steward_account }}@localhost{% if (lagrange_loop_db_port | default(5432)) != 5432 %}:{{ lagrange_loop_db_port }}{% endif %}/lagrange_loop_{{ lagrange_loop_owner.name }}?socket_dir={{ lagrange_loop_database_socket_dir }}"
 lagrange_steward_every: 5min
 lagrange_steward_env: {}
-lagrange_steward_staging_rows: "{{ lagrange_serve_rows | selectattr('staging', 'defined') | selectattr('staging') | map(attribute='name') | list }}"
+lagrange_steward_staging_rows: "{{ lagrange_serve_rows | selectattr('staging', 'defined') | selectattr('staging') | map(attribute='serve') | map(attribute='name', default='') | zip(lagrange_serve_rows | selectattr('staging', 'defined') | selectattr('staging') | map(attribute='name')) | map('select') | map('first') | list }}"
 # Hosts and key paths the steward's files must never name (deployment/FR-366/S2 guard).
 lagrange_production_hosts: []
 
@@ -174,3 +212,15 @@ loop_host_journal_max: 500M
 loop_host_tmp_age: 3d
 lagrange_loop_scratch_tmp_age: "{{ loop_host_tmp_age }}"
 lagrange_loop_scratch_tmp_keep: [/tmp/systemd-private-*, /tmp/tmux-*, /tmp/ssh-*, /tmp/snap-private-tmp, /tmp/.X11-unix, /tmp/.ICE-unix, /tmp/.font-unix, /tmp/.XIM-unix, /tmp/.Test-unix]
+
+# The browser's AppArmor profile (`deployment/FR-415`): where profile files live, where the kernel lists loaded ones,
+# and the browser's path under an account's home, with a wildcard for the Playwright revision.
+lagrange_browser_aa_dir: /etc/apparmor.d
+lagrange_browser_aa_profiles: /sys/kernel/security/apparmor/profiles
+lagrange_browser_rel: .cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell
+# The fleet's links (`deployment/FR-480`): set only by `mix host.converge` from the host's fleet file.
+lagrange_fleet_key: /etc/lagrange/fleet.key
+lagrange_fleet_authorized_keys: "{{ '~' + lagrange_loop_owner.name }}/.ssh/authorized_keys"
+lagrange_fleet_known_hosts: /etc/ssh/ssh_known_hosts
+lagrange_fleet_ssh_config: /etc/ssh/ssh_config.d/lagrange-fleet.conf
+lagrange_fleet_seats: /etc/lagrange/heavy-seats.exs

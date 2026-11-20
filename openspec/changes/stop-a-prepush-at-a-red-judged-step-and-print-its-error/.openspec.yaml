@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-17
+status: approved
+level: process
+depends_on: [stop-a-prepush-at-its-first-cheap-red]
+blast_radius: contained
+autonomy: attended
+stream: gates

@@ -18,7 +18,7 @@ defmodule Lagrange.Hosting.Promoted.TheCrawlerRoutePrecedesTheProxyRouteTest do
       attributes a request's activity to its route's first handler;
     * every id is distinct, or the proxy refuses the whole write.
 
-  `Axonn.Routing.CaddyMetricsShapeTest` grades the outcome on a real proxy;
+  `Acme.Routing.CaddyMetricsShapeTest` grades the outcome on a real proxy;
   this grades the placement on every input shape.
   """
   use ExUnit.Case, async: true
@@ -77,7 +77,10 @@ defmodule Lagrange.Hosting.Promoted.TheCrawlerRoutePrecedesTheProxyRouteTest do
 
   defp proxy_route?(route, host, up) do
     route["match"] == [%{"host" => [host]}] and
-      route["handle"] == [%{"handler" => "reverse_proxy", "upstreams" => [%{"dial" => up}]}]
+      match?(
+        [%{"handler" => "reverse_proxy", "upstreams" => [%{"dial" => ^up}]}],
+        route["handle"]
+      )
   end
 
   defp dials_for?(route, host) do

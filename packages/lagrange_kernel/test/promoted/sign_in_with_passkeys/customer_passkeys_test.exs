@@ -8,7 +8,7 @@ defmodule Lagrange.Promoted.SignInWithPasskeys.CustomerPasskeysTest do
   use Lagrange.Platform.DataCase, async: true
   use ExUnitProperties
 
-  @moduletag app: :axonn
+  @moduletag app: :acme
 
   alias Lagrange.Platform.TestSupport.Generators
   alias Lagrange.Platform.TestSupport.Passkeys

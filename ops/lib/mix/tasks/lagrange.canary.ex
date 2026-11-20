@@ -7,15 +7,14 @@ defmodule Mix.Tasks.Lagrange.Canary do
   to this checkout, printing one `ok|fail|skipped PRODUCT STEP` line per
   product with every failed step and the Lagrange commit (`testing/FR-295`).
 
-  `--after-push SHA` is the run `packages/gatehouse/priv/githooks/pre-push` starts after a push to
-  `main`: it waits for `origin`'s `main` to be `SHA`, then builds the
-  non-blocking products at `SHA` and writes a `canary` ledger row
-  (`Ops.Canary.after_push/3`). `--since` is the remote's `main` before the
-  push.
-
       mix lagrange.canary
       mix lagrange.canary --json
-      mix lagrange.canary --after-push SHA [--since SHA]
+      mix lagrange.canary --landed SHA --host
+
+  `--landed SHA --host` skips the products no host builds by name before any fetch.
+  `--landed SHA` builds the non-blocking products at that landed commit, in a detached worktree
+  of it, prints each line and ends with `canary-failed: PRODUCT:STEP,...`; a failing product
+  does not raise. The blocking products are built by the push gate and not here.
   """
 
   use Mix.Task
@@ -23,18 +22,23 @@ defmodule Mix.Tasks.Lagrange.Canary do
   @impl Mix.Task
   def run(argv) do
     {opts, _} =
-      OptionParser.parse!(argv, strict: [json: :boolean, after_push: :string, since: :string])
+      OptionParser.parse!(argv, strict: [json: :boolean, landed: :string, host: :boolean])
 
     root = Ops.Gates.root()
 
-    if opts[:after_push] do
-      Ops.Canary.after_push(root, opts[:after_push], since: opts[:since])
-    else
-      results = Ops.Canary.run(Ops.Canary.products(root), root, Path.join(root, "tmp/canary"))
+    if sha = opts[:landed], do: landed(root, sha, opts), else: build(root, opts)
+  end
 
-      if opts[:json],
-        do: Mix.shell().info(JSON.encode!(results)),
-        else: for(result <- results, do: Mix.shell().info(Ops.Canary.line(result)))
-    end
+  defp landed(root, sha, opts) do
+    {_outcome, failed} = Ops.Canary.landed(root, sha, host: opts[:host] || false)
+    Mix.shell().info("canary-failed: " <> Enum.join(failed, ","))
+  end
+
+  defp build(root, opts) do
+    results = Ops.Canary.run(Ops.Canary.products(root), root, Path.join(root, "tmp/canary"))
+
+    if opts[:json],
+      do: Mix.shell().info(JSON.encode!(results)),
+      else: for(result <- results, do: Mix.shell().info(Ops.Canary.line(result)))
   end
 end

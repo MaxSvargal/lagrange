@@ -82,7 +82,7 @@ defmodule Lagrange.Loop.Reviewer do
 
     result =
       Accounts.turn(request, &ctx.agent.turn(&1, ctx.agent_opts),
-        pool: Map.get_lazy(ctx, :pool, fn -> Accounts.pool(nil) end),
+        pool: Map.get_lazy(ctx, :pool, fn -> Accounts.pool(nil, ctx.config) end),
         machine: Map.get(ctx, :machine),
         load_per_core: ctx.config[:load_per_core],
         load_reader: Map.get(ctx, :load_reader),

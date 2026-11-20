@@ -2,7 +2,7 @@ schema: lagrange
 created: 2026-11-07
 status: approved
 level: platform
-depends_on: [run-a-change-through-a-coding-loop, run-the-loop-the-same-on-every-host, give-each-loop-role-a-versioned-skill, review-and-land-a-finished-change]
+depends_on: [run-a-change-through-a-coding-loop, run-the-loop-the-same-on-every-host, give-each-loop-role-a-versioned-skill, review-and-land-a-finished-change, guard-an-agents-writes-from-the-readonly-setting, install-git-hooks-from-gatehouse-only, run-every-agent-guard-from-one-hook-entry, run-lagrange-on-the-framework-preset, record-one-verdict-per-tree, land-every-lane-through-one-queue]
 blast_radius: coupled
 autonomy: attended
 stream: coding-loop

@@ -269,9 +269,6 @@ defmodule Lagrange.Accounts.Invitation do
       change(set_attribute(:accepted_at, &DateTime.utc_now/0))
       change(Lagrange.Accounts.Invitation.Changes.RecordAuditSubject)
       change(Lagrange.Accounts.Invitation.Changes.GrantMembership)
-
-      # After the grant, in the same transaction.
-      change(Lagrange.Accounts.Invitation.Changes.ClearJoinExclusion)
     end
   end
 
@@ -281,6 +278,17 @@ defmodule Lagrange.Accounts.Invitation do
   @spec default_expiry() :: DateTime.t()
   def default_expiry do
     DateTime.add(DateTime.utc_now(), @default_validity_days * 24 * 60 * 60, :second)
+  end
+
+  @doc """
+  Where an invitation stands for the page its link opens (`accounts/FR-023/S1`).
+  """
+  @spec state(t()) :: :pending | :expired | :superseded | :already_accepted
+  def state(%__MODULE__{accepted_at: at}) when not is_nil(at), do: :already_accepted
+  def state(%__MODULE__{superseded_by_id: id}) when not is_nil(id), do: :superseded
+
+  def state(%__MODULE__{expires_at: expires_at}) do
+    if DateTime.compare(expires_at, DateTime.utc_now()) == :gt, do: :pending, else: :expired
   end
 
   @doc """

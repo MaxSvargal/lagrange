@@ -10,6 +10,8 @@ commit_msg.body_wide	wrap each named body line at 72 columns (docs/commit-conven
 commit_msg.cyrillic	write each named line in English; only a person adds a `text: [allow:]` entry (docs/agents/gates.md#which-gate-runs-what, the `text` row)
 pre_commit.partly_staged	run the `mix format FILE && git add FILE` line printed for each named file, or format its staged copy by hand to keep the unstaged edits out (docs/agents/gates.md#which-gate-runs-what)
 pre_commit.format_failed	fix the error `mix format` printed above, then commit again (docs/agents/gates.md#which-gate-runs-what)
+pre_commit.gate_red	fix each failed step above (its fix is in the summary, the whole run in the log named), stage the fix, then commit again; `mix precommit` runs the same steps on the working tree (docs/agents/gates.md#which-gate-runs-what)
+pre_commit.gate_environment	the machine, not the change, stopped the gate (see the cause above); free what it names, then commit again (docs/agents/gates.md#which-gate-runs-what)
 approve.actor	ask the person, or the orchestrator in its main session, to run `mix gatehouse.openspec.approve CHANGE`; any actor may run it with `--check`
 approve.usage	run `mix gatehouse.openspec.approve CHANGE... [--by person|orchestrator] [--commit | --check]`
 approve.no_change	run `openspec list` for the open changes and name one of them by its id
@@ -27,8 +29,10 @@ status.unknown	set `status:` by hand to a state of the vocabulary named above (d
 status.draft_with_work	run `mix gatehouse.openspec.status --fix`, which sets the change to `in-progress`
 status.operator_marker	give each named `{operator: }` its text: what the operator does
 status.chain_ceiling	cite in the dependent what each added edge needs from its dependency (a requirement id or a contract module), or drop the edge; a person raises a ceiling only with a ceiling row naming the change
+status.inferred_dependency	run `mix gatehouse.openspec.status --fix`, which adds the adding change to `depends_on`; where it would close a cycle or two contracts add one module, a person settles the order or the adder
 status.agent_approval	put back the status the base holds, `draft` for a new change; the person or the orchestrator approves with `mix gatehouse.openspec.approve CHANGE`
 ids.claimed_twice	run `mix gatehouse.openspec.id_next CAPABILITY` and renumber the draft's claim to the id it prints
 ids.misfiled	move the MODIFIED requirement under the spec that holds its id, or ADD it under the id `mix gatehouse.openspec.id_next CAPABILITY` prints
 ids.duplicate_heading	give all but one heading the ids `mix gatehouse.openspec.id_next CAPABILITY --count N` prints
 pre_commit.base_branch	switch to a lane: `mix gatehouse.lane.new NAME` (or an intake branch), `git switch` to it, then commit again; the person commits on the base branch
+time_budget.slower	make the test faster: wait with Within.until/2, build shared fixtures with Fixtures.once/2, run async, or open one converged container (docs/agents/testing-tiers.md#speed); or raise its row in time.ceiling with `# change: <id>`

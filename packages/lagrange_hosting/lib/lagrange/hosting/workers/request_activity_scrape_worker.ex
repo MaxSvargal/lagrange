@@ -34,7 +34,11 @@ defmodule Lagrange.Hosting.Workers.RequestActivityScrapeWorker do
   the write succeeds. The next pass counts from zero and is authoritative, and a
   quiet one carries the mark forward on its own row.
 
-  The signal counts only HTTP requests; a sandbox busy on unrequested work reads
+  A host with a request open now (`caddy_http_requests_in_flight` above zero,
+  a websocket of a page someone is viewing) is recorded on every pass,
+  authoritative or not: an open connection is activity observed, not inferred.
+
+  The signal counts only HTTP traffic; a sandbox busy on unrequested work reads
   as idle. `Lagrange.Hosting.Lifecycle.stop_sandbox/2` keeps its data store and
   the product's cold-start plug brings it back on the next request.
 
@@ -58,6 +62,8 @@ defmodule Lagrange.Hosting.Workers.RequestActivityScrapeWorker do
   alias Lagrange.Hosting.SandboxRecord
 
   require Ash.Query
+
+  @in_flight_metric "caddy_http_requests_in_flight"
   require Logger
 
   # Seconds. Configuration, because the right value depends on the admin
@@ -220,9 +226,11 @@ defmodule Lagrange.Hosting.Workers.RequestActivityScrapeWorker do
     observed_at = DateTime.utc_now()
 
     with {:ok, body} <- read() do
+      open = open_hosts(body)
+
       case CaddyMetrics.parse(body) do
-        {:ok, counts} -> write(job_id, counts, observed_at)
-        {:error, :metric_absent} -> quiet(job_id, observed_at)
+        {:ok, counts} -> write(job_id, counts, open, observed_at)
+        {:error, :metric_absent} -> quiet(job_id, open, observed_at)
         {:error, reason} -> refuse(reason, nil)
       end
     end
@@ -251,8 +259,9 @@ defmodule Lagrange.Hosting.Workers.RequestActivityScrapeWorker do
   # idle sweep, and an empty baseline makes the next pass non-authoritative too.
   # After a reload the platform marked, its empty counts are zeros since a known
   # reset, so it is authoritative and the mark stays on its own row.
-  defp quiet(job_id, observed_at) do
+  defp quiet(job_id, open, observed_at) do
     follows? = match?(%{reload_follows?: true}, last_pass())
+    written = record(open, observed_at)
 
     Logger.debug(
       "routing: request-activity scrape found no caddy_http_* metric; the proxy " <>
@@ -264,7 +273,7 @@ defmodule Lagrange.Hosting.Workers.RequestActivityScrapeWorker do
 
     :telemetry.execute(
       [:lagrange, :routing, :request_activity, :scraped],
-      %{hosts: 0, active_hosts: 0, recorded: 0},
+      %{hosts: 0, active_hosts: length(open), recorded: written},
       %{authoritative?: follows?, observed_at: observed_at}
     )
 
@@ -286,11 +295,12 @@ defmodule Lagrange.Hosting.Workers.RequestActivityScrapeWorker do
     {:error, reason}
   end
 
-  defp write(job_id, counts, observed_at) do
+  defp write(job_id, counts, open, observed_at) do
     previous = last_pass()
-    {hosts, authoritative?} = increases(counts, previous)
+    {increased, authoritative?} = increases(counts, previous)
 
-    written = if authoritative?, do: record(hosts, observed_at), else: 0
+    hosts = Enum.uniq(if(authoritative?, do: increased, else: []) ++ open)
+    written = record(hosts, observed_at)
 
     remember(job_id, counts, authoritative?, observed_at)
 
@@ -400,6 +410,13 @@ defmodule Lagrange.Hosting.Workers.RequestActivityScrapeWorker do
   # Written before the job completes, so the row the next pass reads carries
   # both the baseline and the verdict. Oban's own completion sets `state` and
   # `completed_at` and does not touch `meta`.
+  defp open_hosts(body) do
+    case CaddyMetrics.parse(body, metric: @in_flight_metric) do
+      {:ok, gauges} -> for {host, open} <- gauges, open > 0, do: host
+      {:error, _reason} -> []
+    end
+  end
+
   defp remember(job_id, counts, authoritative?, observed_at, mark \\ %{}) do
     meta =
       Map.merge(mark, %{

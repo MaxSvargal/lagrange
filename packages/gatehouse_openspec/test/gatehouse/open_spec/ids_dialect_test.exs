@@ -63,7 +63,7 @@ defmodule Gatehouse.OpenSpec.IdsDialectTest do
     # The grader references list the tree's modules through git, as a gate in
     # a checkout does; the tmp folder is fenced from the enclosing one.
     setup %{tmp_dir: root} do
-      {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
+      {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: root)
       TreeFixture.config(root, trees: ["."])
       File.mkdir_p!(Path.join(root, "openspec/specs"))
       File.mkdir_p!(Path.join(root, "openspec/changes"))

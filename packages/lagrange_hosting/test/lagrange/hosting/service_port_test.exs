@@ -6,12 +6,12 @@ defmodule Lagrange.Hosting.ServicePortTest do
 
   The address is the host's half of the mapping and the mechanism assigns it:
   `Lagrange.Hosting.Lifecycle` writes back whatever `start/1` returned, and
-  `Axonn.Routing.RouteSourceTest` covers what is done with it afterwards. The
+  `Acme.Routing.RouteSourceTest` covers what is done with it afterwards. The
   *container's* half is the platform's, and it is the half a request could
   plausibly try to name -- "preview my app on 3000" is a sentence a client
   could send. So this asserts there is no path by which it arrives.
 
-  `Axonn.Studio.PreviewMechanismTest` is the same claim for the mechanism, made
+  `Acme.Studio.PreviewMechanismTest` is the same claim for the mechanism, made
   against the arity of the read; this one is made against the write.
   """
   use Lagrange.Platform.DataCase, async: true
@@ -20,7 +20,7 @@ defmodule Lagrange.Hosting.ServicePortTest do
 
   # `Lagrange.Hosting.DataStore` issues `CREATE DATABASE` outside the sandbox
   # transaction, so everything the saga writes commits -- the same reason
-  # `Axonn.Hosting.ProvisionTest` carries both tags.
+  # `Acme.Hosting.ProvisionTest` carries both tags.
   @moduletag :machine_global
   @moduletag shares: [:pg_cluster]
 

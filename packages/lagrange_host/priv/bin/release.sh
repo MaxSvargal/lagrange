@@ -15,7 +15,9 @@
 #     --no-start         first install: seal, link slot a and current, start nothing
 #     --in-place         restart <product>.service on the new release instead of
 #                        switching slots; on failure restore the previous release
-#   rollback             as <product>-deploy: the same switch toward previous
+#   rollback             as <product>-deploy: the same switch toward previous;
+#                        previous-2 becomes previous, so a second rollback
+#                        reaches the release before it
 #   internal-port        print the serving slot's internal endpoint port
 #   prune                remove releases nothing points at, oldest first
 #   digest DIR           print the content digest of a release directory
@@ -30,6 +32,7 @@
 #   deployed/slot-a, -b  -> <sha>, what <product>@a and <product>@b run
 #   deployed/current     -> <sha>, the serving slot's release
 #   deployed/previous    -> <sha>, the rollback target
+#   deployed/previous-2  -> <sha>, the release before it, the second rollback target
 #
 set -euo pipefail
 
@@ -55,6 +58,7 @@ RELEASES="$ROOT/releases"
 DEPLOYED="$ROOT/deployed"
 CURRENT="$DEPLOYED/current"
 PREVIOUS="$DEPLOYED/previous"
+PREVIOUS2="$DEPLOYED/previous-2"
 MARKER="${LAGRANGE_DEPLOY_MARKER:-/run/$PRODUCT-deploy/$PRODUCT/active}"
 KEEP="${LAGRANGE_KEEP_RELEASES:-5}"
 KEEP_STAGED="${LAGRANGE_KEEP_STAGED:-5}"
@@ -123,6 +127,22 @@ repoint() {
 	local link="$1" target="$2"
 	ln -sfn "$target" "$link.new"
 	perl -e 'rename($ARGV[0], $ARGV[1]) or die "rename: $!\n"' "$link.new" "$link"
+}
+
+restore_link() {
+	if [ -n "$2" ]; then repoint "$1" "$2"; else rm -f -- "$1"; fi
+}
+
+remember() {
+	local prev
+	prev="$(link_target "$PREVIOUS")"
+	if [ -n "$prev" ] && [ "$prev" != "$1" ]; then repoint "$PREVIOUS2" "$prev"; fi
+	repoint "$PREVIOUS" "$1"
+}
+
+step_back() {
+	restore_link "$PREVIOUS" "$(link_target "$PREVIOUS2")"
+	rm -f -- "$PREVIOUS2"
 }
 
 restart_units() {
@@ -425,16 +445,22 @@ switch_to() {
 	systemctl_as_deploy enable "$PRODUCT@$idle.service"
 
 	if [ "$old" != "$sha" ]; then
-		[ -z "$old" ] || repoint "$PREVIOUS" "$old"
+		if [ "$mode" = rollback ]; then
+			step_back
+		elif [ -n "$old" ]; then
+			remember "$old"
+		fi
 		repoint "$CURRENT" "$sha"
 	fi
-	say "current -> $sha in slot $idle (previous: ${old:-none})"
+	say "current -> $sha in slot $idle (previous: $(link_target "$PREVIOUS"), previous-2: $(link_target "$PREVIOUS2"))"
 }
 
 activate_in_place() {
-	local sha="$1" old slot
+	local sha="$1" old slot prev_was prev2_was
 	mark_deploy
 	old="$(link_target "$CURRENT")"
+	prev_was="$(link_target "$PREVIOUS")"
+	prev2_was="$(link_target "$PREVIOUS2")"
 	backup_before_setup "$sha" "$old"
 	for slot in "${SLOTS[@]}"; do
 		systemctl_as_deploy stop "$PRODUCT@$slot.service"
@@ -444,7 +470,7 @@ activate_in_place() {
 	if [ "$old" = "$sha" ]; then
 		say "$sha is already current; restarting"
 	else
-		[ -z "$old" ] || repoint "$PREVIOUS" "$old"
+		[ -z "$old" ] || remember "$old"
 		repoint "$CURRENT" "$sha"
 		say "current -> $sha (previous: ${old:-none})"
 	fi
@@ -456,6 +482,8 @@ activate_in_place() {
 		die "no previous release to restore"
 	fi
 	repoint "$CURRENT" "$old"
+	restore_link "$PREVIOUS" "$prev_was"
+	restore_link "$PREVIOUS2" "$prev2_was"
 	say "current -> $old (restored)"
 	restart_units || die "the restored release $old did not become ready either"
 	die "deploy of $sha failed; $old is serving again"
@@ -507,7 +535,7 @@ cmd_internal_port() {
 prune_dir() {
 	local dir="$1" keep="$2" pinned=" " link entry
 	[ -d "$dir" ] || return 0
-	for link in "$CURRENT" "$PREVIOUS" "$DEPLOYED"/slot-*; do
+	for link in "$CURRENT" "$PREVIOUS" "$PREVIOUS2" "$DEPLOYED"/slot-*; do
 		[ -L "$link" ] && pinned+="$(basename -- "$(readlink -f "$link")") "
 	done
 	# shellcheck disable=SC2012

@@ -37,6 +37,7 @@ defmodule Gatehouse.OpenSpec do
     freeze: [],
     tick_requires: [],
     consumer_roots: [],
+    placement: [],
     change_files: [],
     ash_sync: [],
     archive_ready: [],
@@ -100,6 +101,11 @@ defmodule Gatehouse.OpenSpec do
     under it, as `["Caught-by:"]` (`verification/FR-1004`); `[]`, none.
   * `consumer_roots` -- directories, relative to the root, a platform
     draft's first consumer path may sit under (`verification/FR-058`).
+  * `placement` -- `namespaces:`, the platform's module and task prefixes
+    a product draft may not name (the four of `verification/FR-1345` by
+    default), `products:`, the products a platform draft may not name (the
+    basenames of `consumer_roots` by default), and `name:`, this product's
+    name in an intake branch (its repository's directory by default).
   * `change_files` -- `extensions:`, `dirs:` and `names:` an open change may
     hold beyond the defaults (`verification/FR-1070`).
   * `ash_sync` -- `capabilities:`, a map of Ash domain to capability, and
@@ -157,6 +163,7 @@ defmodule Gatehouse.OpenSpec do
       Gatehouse.OpenSpec.UnreservedIds,
       Gatehouse.OpenSpec.Freeze,
       Gatehouse.OpenSpec.Status,
+      Gatehouse.OpenSpec.InferredDependencies,
       Gatehouse.OpenSpec.ProposedContract,
       Gatehouse.OpenSpec.TickedWithoutContract,
       Gatehouse.OpenSpec.ContractTestLocation,

@@ -34,6 +34,7 @@ defmodule LagrangeGen.GeneratedAppGatesTest do
                "test_hygiene",
                "restated deps",
                "encapsulated libraries",
+               "append_only",
                "sobelow",
                "quarantine"
              ]

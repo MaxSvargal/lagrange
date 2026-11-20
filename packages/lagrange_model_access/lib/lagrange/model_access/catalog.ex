@@ -10,7 +10,9 @@ defmodule Lagrange.ModelAccess.Catalog do
     * `tools?` -- whether it supports tool use. A model that does not can
       never run a stage, every one of which calls tools;
     * `usd_per_mtok` -- its list price per million input and output tokens,
-      which prices each call the `:api` kind makes (`model-access/FR-050`).
+      which prices each call the `:api` kind makes (`model-access/FR-050`);
+    * `fast_usd_per_mtok` -- present only on a model that offers fast output
+      on the Anthropic API, its price there (`model-access/FR-077`).
 
   The OpenAI-compatible adapter's model (`model-access/FR-065`) is held
   apart from these: no tier binds to it, it does not support tool use and
@@ -19,6 +21,8 @@ defmodule Lagrange.ModelAccess.Catalog do
   Tiers are ordered `fast < balanced < reasoning` and efforts by `efforts/0`;
   the resolver's plan caps clamp by these two orders (`model-access/FR-029`).
   """
+
+  require Logger
 
   alias Lagrange.ModelAccess.Providers
 
@@ -36,7 +40,8 @@ defmodule Lagrange.ModelAccess.Catalog do
       },
       efforts: ~w(low medium high xhigh max),
       tools?: true,
-      usd_per_mtok: %{input: 4, output: 20}
+      usd_per_mtok: %{input: 4, output: 20},
+      fast_usd_per_mtok: %{input: 8, output: 40}
     },
     "claude-sonnet-5-5" => %{
       providers: %{
@@ -81,7 +86,7 @@ defmodule Lagrange.ModelAccess.Catalog do
   # The CLI's built-in tools a profile may name. `--tools default` is not one
   # of them: it survives only as a role's shipped default
   # (`model-access/FR-027`).
-  @builtin_tools ~w(Bash Edit Glob Grep LS MultiEdit NotebookEdit NotebookRead Read
+  @builtin_tools ~w(Agent Bash Edit Glob Grep LS MultiEdit NotebookEdit NotebookRead Read
                     Task TodoWrite WebFetch WebSearch Write)
 
   @type model :: String.t()
@@ -118,11 +123,17 @@ defmodule Lagrange.ModelAccess.Catalog do
   `OPENAI_COMPATIBLE_USD_PER_MTOK` for a model the catalog does not price,
   and `{:estimated, price}` at the catalog's highest input and output prices
   when the deployment sets none (`model-access/FR-070`). Cache reads cost a
-  tenth of an input token and cache writes a quarter more.
+  tenth of an input token and cache writes a quarter more. `fast: true`
+  prices a call that ran with fast output at the model's fast rates.
   """
-  @spec price(model(), map()) :: {:ok | :estimated, Decimal.t()}
-  def price(model, usage) do
+  @spec price(model(), map(), keyword()) :: {:ok | :estimated, Decimal.t()}
+  def price(model, usage, opts \\ []) do
+    fast = Keyword.get(opts, :fast) == true
+
     case Enum.find(@models, fn {id, entry} -> model in [id | Map.values(entry.providers)] end) do
+      {_id, %{fast_usd_per_mtok: rates}} when fast ->
+        {:ok, priced(usage, rates)}
+
       {_id, %{usd_per_mtok: rates}} ->
         {:ok, priced(usage, rates)}
 
@@ -132,6 +143,36 @@ defmodule Lagrange.ModelAccess.Catalog do
           rates -> {:ok, priced(usage, rates)}
         end
     end
+  end
+
+  @estimated [:lagrange, :model_access, :price, :estimated]
+
+  @doc "Every telemetry event this module emits."
+  @spec events() :: [[atom()]]
+  def events, do: [@estimated]
+
+  @doc """
+  Tells that a call to `model` was priced by estimate at `price`
+  (`model-access/FR-072`): emits `[:lagrange, :model_access, :price, :estimated]`
+  every time and logs a warning the first time this node sees `model`.
+  """
+  @spec told_estimate(%{model: model(), price: Decimal.t()}) :: :ok
+  def told_estimate(%{model: model, price: price}) do
+    :telemetry.execute(@estimated, %{usd: Decimal.to_float(price)}, %{model: model})
+
+    key = {__MODULE__, :told_estimate, model}
+
+    unless :persistent_term.get(key, false) do
+      :persistent_term.put(key, true)
+
+      Logger.warning(
+        "#{model} is not in the model catalog and OPENAI_COMPATIBLE_USD_PER_MTOK is not set: " <>
+          "its calls are priced at the catalog's highest rates; set the variable to " <>
+          "\"<input>,<output>\" USD per million tokens to price them"
+      )
+    end
+
+    :ok
   end
 
   defp priced(usage, %{input: input, output: output}) do
@@ -258,6 +299,17 @@ defmodule Lagrange.ModelAccess.Catalog do
       :error -> nil
     end
   end
+
+  @doc """
+  Whether a launch of `model` on `provider` may ask for fast output: only
+  on the Anthropic API, and only for a model with fast rates.
+  """
+  @spec fast?(model() | nil, provider() | nil) :: boolean()
+  def fast?(model, provider) when provider in [nil, :anthropic] do
+    match?({:ok, %{fast_usd_per_mtok: _}}, fetch(to_string(model)))
+  end
+
+  def fast?(_model, _provider), do: false
 
   @doc "Whether `model` accepts `effort`. An unknown model accepts nothing."
   @spec accepts_effort?(model(), String.t()) :: boolean()

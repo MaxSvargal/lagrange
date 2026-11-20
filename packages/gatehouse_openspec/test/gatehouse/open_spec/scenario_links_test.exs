@@ -277,4 +277,19 @@ defmodule Gatehouse.OpenSpec.ScenarioLinksTest do
     assert of(root, :subject) == []
     assert of(root, :unlinked) == []
   end
+
+  # guards: the listing of active deltas leaves out the archive and nothing else (gates/FR-028)
+  test "a change whose name starts with archive holds its requirements", %{root: root} do
+    for {dir, id} <- [{"archive-the-logs", "FR-007"}, {"archive/2026-01-01-done", "FR-008"}] do
+      put(root, "openspec/changes/#{dir}/specs/fixture-routing/spec.md", """
+      ## ADDED Requirements
+
+      ### Requirement: `fixture-routing/#{id}` - a log is kept
+      """)
+    end
+
+    held = ScenarioLinks.requirements(root)
+    assert MapSet.member?(held, "fixture-routing/FR-007")
+    refute MapSet.member?(held, "fixture-routing/FR-008")
+  end
 end

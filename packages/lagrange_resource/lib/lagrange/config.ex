@@ -115,6 +115,33 @@ defmodule Lagrange.Config do
   def product_name,
     do: Spark.Dsl.Extension.get_opt(fetch_env!(:lagrange_kernel, :product), [:identity], :name)
 
+  @doc "English, then the languages the configured product declares (`accounts/FR-010`)."
+  @spec locales() :: [atom()]
+  def locales, do: [:en | Enum.map(declared_locales(), & &1.code)]
+
+  @doc """
+  A language's name, `:name` in itself or `:english`, as the configured
+  product declares it; `"English"` for English, `nil` for an undeclared one.
+  """
+  @spec locale_name(atom() | String.t() | nil, :name | :english) :: String.t() | nil
+  def locale_name(locale, _which) when locale in [:en, "en"], do: "English"
+
+  def locale_name(locale, which) when which in [:name, :english] do
+    text = to_string(locale)
+
+    Enum.find_value(
+      declared_locales(),
+      &(Atom.to_string(&1.code) == text && Map.fetch!(&1, which))
+    )
+  end
+
+  defp declared_locales do
+    case get_env(:lagrange_kernel, :product) do
+      nil -> []
+      product -> Spark.Dsl.Extension.get_entities(product, [:locales])
+    end
+  end
+
   @doc """
   One option of the configured product's definition (`platform/FR-102`), `nil` when no
   product is configured or the definition does not state it.

@@ -1,0 +1,42 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1300/S1
+    test: test/canary_test.exs
+    app: lagrange_ops
+  - id: testing/FR-1300/S2
+    test: test/canary_test.exs
+    app: lagrange_ops
+  - id: testing/FR-1300/S3
+    test: test/canary_test.exs
+    app: lagrange_ops
+  - id: testing/FR-1300/S4
+    test: test/canary_test.exs
+    app: lagrange_ops
+  - id: testing/FR-1300/S5
+    test: test/canary_test.exs
+    app: lagrange_ops
+  - id: testing/FR-1301/S1
+    test: test/canary_test.exs
+    app: lagrange_ops
+  - id: testing/FR-1301/S2
+    test: test/canary_test.exs
+    app: lagrange_ops
+  - id: testing/FR-1301/S3
+    test: test/canary_test.exs
+    app: lagrange_ops
+  - id: deployment/FR-413/S1
+    test: test/loop_host_prepush_test.exs
+    app: lagrange_host
+  - id: deployment/FR-413/S2
+    test: test/loop_host_prepush_test.exs
+    app: lagrange_host
+  - id: deployment/FR-413/S3
+    test: test/loop_host_prepush_test.exs
+    app: lagrange_host

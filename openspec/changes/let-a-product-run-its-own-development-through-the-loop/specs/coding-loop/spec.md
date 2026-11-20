@@ -306,3 +306,28 @@ no `text:`. Any other value SHALL raise `ArgumentError` naming `text`.
 - **GIVEN** `text: [dashes: :ascii]`, `text: [language: ""]` or `text: [tone: "formal"]`
 - **WHEN** `Lagrange.Loop.Config.validate/1` runs
 - **THEN** it raises `ArgumentError` naming `text`
+
+### Requirement: `coding-loop/FR-548` - a product on the product preset is graded by `mix gatehouse.run`
+
+When `gates: [preset: :product]` is set, every grading of the loop SHALL
+run `mix gatehouse.run GATE --base BASE --json`, and loop preflight SHALL
+stop the start when `loop: [gate_commands:]` is not empty, naming the
+key and the preset. The adoption section of `coding-loop/FR-212` SHALL
+give the preset with a product pack as the way a product grades its
+changes, and SHALL name `gate_commands` only as the route of a product
+not yet on the preset.
+
+#### Scenario: the preset and a gate command do not mix {#coding-loop/FR-548/S1}
+- **GIVEN** `gates: [preset: :product, packs: [AcmeGates]]` and `loop: [gate_commands: %{"precommit" => ["mix", "precommit"]}]`
+- **WHEN** the loop's preflight runs
+- **THEN** the start stops with a line naming `gate_commands` and `preset: :product`
+
+#### Scenario: a product on the preset is graded by the platform runner {#coding-loop/FR-548/S2}
+- **GIVEN** `gates: [preset: :product, packs: [AcmeGates]]`, no `gate_commands`, and a `mix` shim that logs its arguments
+- **WHEN** a run's first task is checked and the run lands
+- **THEN** each logged grading is `gatehouse.run GATE --base BASE --json`, and a failing `AcmeGates` check is a finding of the task's check
+
+#### Scenario: the README names the preset first {#coding-loop/FR-548/S3}
+- **GIVEN** the package README's adoption section
+- **WHEN** its gate part is read
+- **THEN** its skeleton sets `gates: [preset: :product, packs: [...]]` and `gate_commands` appears only under a migration note

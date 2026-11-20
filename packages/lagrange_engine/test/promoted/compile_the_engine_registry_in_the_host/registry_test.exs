@@ -37,7 +37,7 @@ defmodule Lagrange.Promoted.CompileTheEngineRegistryInTheHost.RegistryTest do
   @tag subject: "Lagrange.Engine.Registry/two-pipelines-with-one-name"
   test "two pipelines with one name refuse the registry module" do
     source = """
-    defmodule Axonn.Promoted.DuplicateRegistry do
+    defmodule Acme.Promoted.DuplicateRegistry do
       use Lagrange.Engine.Registry,
         default: Lagrange.Engine.Test.EchoPipeline,
         pipelines: [Lagrange.Engine.Test.EchoPipeline, Lagrange.Engine.Test.EchoPipeline],

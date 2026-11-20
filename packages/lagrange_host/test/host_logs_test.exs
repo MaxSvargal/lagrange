@@ -5,8 +5,8 @@ defmodule LagrangeHost.HostLogsTest do
 
   describe "deployment/FR-079: host.logs reads the journal over ssh" do
     test "the unit and the time narrow the journal" do
-      assert {:ok, {"ssh", ["max@h", "journalctl --no-pager -u axonn.service --since '1h ago'"]}} =
-               LagrangeHost.Logs.command("max@h", "axonn.service", "1h ago")
+      assert {:ok, {"ssh", ["max@h", "journalctl --no-pager -u acme.service --since '1h ago'"]}} =
+               LagrangeHost.Logs.command("max@h", "acme.service", "1h ago")
 
       assert {:ok, {"ssh", ["max@h", "journalctl --no-pager"]}} =
                LagrangeHost.Logs.command("max@h", nil, nil)

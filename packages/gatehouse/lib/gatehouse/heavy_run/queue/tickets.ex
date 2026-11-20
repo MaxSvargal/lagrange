@@ -10,12 +10,16 @@ defmodule Gatehouse.HeavyRun.Queue.Tickets do
   @lock_retry_ms 20
   @lock_offset 31
 
-  @doc "The queue's tickets in admission order: enqueued first, then by id."
+  @doc """
+  The queue's tickets in admission order: enqueued first, then by id. The
+  aged run's publication `aged.json` (`testing/FR-1408`) is not a ticket.
+  """
   @spec all(Path.t()) :: [map()]
   def all(queue) do
     queue
     |> Path.join("*.json")
     |> Path.wildcard()
+    |> Enum.reject(&(Path.basename(&1) == "aged.json"))
     |> Enum.flat_map(&List.wrap(decode(&1)))
     |> Enum.sort_by(&{&1["enqueued"], &1["id"]})
   end
@@ -42,11 +46,12 @@ defmodule Gatehouse.HeavyRun.Queue.Tickets do
     File.rename!(temporary, path)
   end
 
-  @doc "Removes ticket `id` and its log."
+  @doc "Removes ticket `id`, its log and its guard's signal record."
   @spec remove(Path.t(), String.t()) :: :ok
   def remove(queue, id) do
     File.rm(path(queue, id))
     File.rm(log_path(queue, id))
+    File.rm(signal_path(queue, id))
     :ok
   end
 
@@ -57,6 +62,10 @@ defmodule Gatehouse.HeavyRun.Queue.Tickets do
   @doc "The path of run `id`'s log."
   @spec log_path(Path.t(), String.t()) :: Path.t()
   def log_path(queue, id), do: Path.join(queue, "#{id}.log")
+
+  @doc "The path where run `id`'s guard records each signal it got and its sender."
+  @spec signal_path(Path.t(), String.t()) :: Path.t()
+  def signal_path(queue, id), do: Path.join(queue, "#{id}.signal")
 
   @doc "The first seat port a queue directory belongs to."
   @spec port_of(Path.t()) :: pos_integer()

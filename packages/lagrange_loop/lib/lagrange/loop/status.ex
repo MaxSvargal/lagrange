@@ -16,25 +16,31 @@ defmodule Lagrange.Loop.Status do
   require Ash.Query
 
   alias Gatehouse.OpenSpec.{Chains, Roadmap}
-  alias Lagrange.Loop.{Config, HostProfile}
+  alias Lagrange.Loop.{Config, HostProfile, Slot}
   alias Lagrange.Loop.Store.{Event, Item, Loop, TaskRun}
 
   @window 20
 
   @doc """
   The status report of the repository at `root`, opening with the host
-  profile's block when `profile` is given (`coding-loop/FR-140`).
+  profile's block when `profile` is given (`coding-loop/FR-140`). A live
+  loop that waits for a slot of the profile's pool shows as `waiting for a
+  slot` (`coding-loop/FR-588`).
   """
   @spec report(Path.t(), HostProfile.t() | nil) :: String.t()
   def report(root, profile \\ nil) do
     {loops, runs, events} = rows(root)
-    text = format(loops, runs, metrics(events))
+    live = Enum.filter(loops, &is_nil(&1.outcome))
+    m = Map.put(metrics(events), :slot_waiting, Slot.waiting(live, HostProfile.pool(profile)))
+    text = format(loops, runs, m)
 
     text =
       red_main_line(root) <>
         standing_line(root) <>
+        gate_spend_line(root) <>
         diverged_lines(root) <>
         holds(root) <>
+        claims(root) <>
         in_progress(root) <>
         approved(root) <> text
 
@@ -57,6 +63,68 @@ defmodule Lagrange.Loop.Status do
     "Standing: " <>
       Enum.map_join(standing, ", ", fn {k, v} -> "#{k}: #{inspect(v)}" end) <> "\n\n"
   end
+
+  @outcomes ~w(green red_agent red_person harness capped)
+
+  @doc """
+  The `coding-loop/FR-527` figures of one day's `gate_run` and `turn`
+  events: per outcome the count of gate runs and their summed wall time,
+  and the coder turns, their wall time and those that made no edit. A
+  `gate_run` with no outcome counts by its exit: 0 `green`, 75 `capped`,
+  any other `red_agent`.
+  """
+  @spec gate_spend([map()]) :: map()
+  def gate_spend(events) do
+    runs = for %{kind: "gate_run", data: d} <- events, do: {spent_outcome(d), d["duration_ms"]}
+
+    outcomes =
+      Map.new(@outcomes, fn outcome ->
+        mine = for {^outcome, ms} <- runs, do: ms || 0
+        {outcome, %{"runs" => length(mine), "wall_ms" => Enum.sum(mine)}}
+      end)
+
+    turns = for %{kind: "turn", data: d} <- events, d["role"] != "reviewer", do: d
+    still = Enum.filter(turns, &(&1["edited"] == false))
+    wall = fn ts -> ts |> Enum.map(&(&1["wall_ms"] || 0)) |> Enum.sum() end
+
+    %{
+      "outcomes" => outcomes,
+      "turns" => length(turns),
+      "turns_wall_ms" => wall.(turns),
+      "no_edit" => length(still),
+      "no_edit_wall_ms" => wall.(still)
+    }
+  end
+
+  defp spent_outcome(%{"outcome" => outcome}) when outcome in @outcomes, do: outcome
+  defp spent_outcome(%{"exit" => 0}), do: "green"
+  defp spent_outcome(%{"exit" => 75}), do: "capped"
+  defp spent_outcome(_data), do: "red_agent"
+
+  # The newest `gate_spend` as one line (`coding-loop/FR-527`).
+  defp gate_spend_line(root) do
+    Event
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(kind == "gate_spend")
+    |> Ash.read!()
+    |> List.last()
+    |> case do
+      %{data: %{"outcomes" => outcomes} = d} ->
+        ms = fn o -> get_in(outcomes, [o, "wall_ms"]) || 0 end
+        total = @outcomes |> Enum.map(ms) |> Enum.sum()
+        hours = Enum.map_join(@outcomes, ", ", &"#{&1} #{Float.round(ms.(&1) / 3_600_000, 1)} h")
+
+        "Gate time #{d["day"]}: #{hours}; #{percent(total - ms.("green"), total)} of gate time " <>
+          "not green; #{percent(d["no_edit"], d["turns"])} of #{d["turns"]} coder turns made " <>
+          "no edit\n\n"
+
+      _ ->
+        ""
+    end
+  end
+
+  defp percent(_part, total) when total in [0, nil], do: "0%"
+  defp percent(part, total), do: "#{round(part * 100 / total)}%"
 
   defp diverged_lines(root) do
     Item
@@ -435,6 +503,21 @@ defmodule Lagrange.Loop.Status do
     end
   end
 
+  # `coding-loop/FR-395/S2`: the live claims on the remote, with their holders.
+  defp claims(root) do
+    case Lagrange.Loop.Claims.read(root) |> Enum.sort() do
+      [] ->
+        ""
+
+      claims ->
+        Enum.join(
+          ["Claims:" | Enum.map(claims, fn {c, h} -> "  #{c}: claimed by #{h}" end)],
+          "\n"
+        ) <>
+          "\n\n"
+    end
+  end
+
   @doc "The report of `report/2` as data for `status --json`."
   @spec json(Path.t(), HostProfile.t()) :: map()
   def json(root, profile) do
@@ -515,10 +598,21 @@ defmodule Lagrange.Loop.Status do
       arms: arms(closed, sessions),
       skipped: skipped(events),
       crashes: for(e <- events, e.kind == "crashed", into: %{}, do: {e.loop_id, e.data["class"]}),
-      outcomes: outcome_counts(overflows, closed)
+      outcomes: outcome_counts(overflows, closed),
+      stops: stops(events)
     }
     |> rules()
   end
+
+  # By loop id, who stopped it and why (`coding-loop/FR-397`).
+  defp stops(events) do
+    for %{kind: "loop_ended", data: %{"outcome" => "stopped"} = d} = e <- events,
+        into: %{},
+        do: {e.loop_id, {d["by"] || "person", d["reason"] || "stopped"}}
+  end
+
+  defp stopped_by(nil), do: ""
+  defp stopped_by({by, reason}), do: " by #{by}: #{reason}"
 
   # Per arm the closed tasks and, from `kind_figures/2` over the sessions
   # that closed them, the sessions, ramp-up and tokens per closed task
@@ -780,7 +874,13 @@ defmodule Lagrange.Loop.Status do
     end
   end
 
-  defp outcome(loop, _m), do: loop.outcome || "running"
+  defp outcome(%{outcome: nil, id: id}, m) do
+    if MapSet.member?(Map.get(m, :slot_waiting, MapSet.new()), id),
+      do: "waiting for a slot",
+      else: "running"
+  end
+
+  defp outcome(loop, _m), do: loop.outcome
 
   @doc "The report's text."
   @spec format([struct()], [struct()], map()) :: String.t()
@@ -791,7 +891,8 @@ defmodule Lagrange.Loop.Status do
       ["Runs:"] ++
         Enum.flat_map(loops, fn loop ->
           [
-            "  loop #{short(loop.id)} #{Enum.join(loop.changes, ", ")}: #{outcome(loop, m)}"
+            "  loop #{short(loop.id)} #{Enum.join(loop.changes, ", ")}: #{outcome(loop, m)}" <>
+              stopped_by(Map.get(m, :stops, %{})[loop.id])
           ] ++
             for run <- runs, run.loop_id == loop.id do
               ask = if run.ask, do: " - #{run.ask}", else: ""

@@ -169,6 +169,7 @@ defmodule Lagrange.Engine.Profiles.Loader do
           max_effort: cap.max_effort,
           stage_budget_usd: cap.stage_budget_usd,
           run_budget_usd: cap.run_budget_usd,
+          fast_output: Map.get(cap, :fast_output, false),
           version: cap.version
         }
 

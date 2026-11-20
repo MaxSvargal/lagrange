@@ -117,19 +117,76 @@ defmodule Lagrange.Loop.ProgressTest do
   end
 
   @tag scenario: "coding-loop/FR-237/S2"
-  test "the loop's task commit subject names the change, the task and a short sentence",
+  test "with no subject in the note the loop's subject is the change title and the task id",
        %{dir: dir} do
-    root =
-      repo!(dir, %{
-        "c" => %{
-          tasks:
-            tasks(["1.1 Prove the kit under rootless, after 3.5. As each account starts it runs"])
-        }
-      })
+    text = "Prove the kit under rootless, after 3.5. As each account starts it runs"
+    root = repo!(dir, %{"add-stock-check" => %{tasks: tasks(["1.1 #{text}"])}})
 
-    {{:ok, :converged, loop}, _} = run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}}])
+    {{:ok, :converged, loop}, _} =
+      run_loop(root, ["add-stock-check"], [%{write: %{"lib/a.ex" => "a"}}])
 
-    assert subjects(root, "loop/c/#{String.slice(loop.id, 0, 8)}") ==
-             ["Prove the kit under rootless, after 3.5"]
+    lane = Gatehouse.OpenSpec.TaskCommit.message("add-stock-check", %{id: "1.1", text: text}, [])
+
+    assert subjects(root, "loop/add-stock-check/#{String.slice(loop.id, 0, 8)}") ==
+             ["Add stock check 1.1"]
+
+    assert String.starts_with?(lane, "Add stock check 1.1\n")
+  end
+
+  # protects: coding-loop/FR-237/S5 and S6 - the loop commits a task in another language with a given English subject
+
+  # Russian for "add the stock check", written as escapes so this file stays ASCII.
+  @russian "\u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0443 \u043E\u0441\u0442\u0430\u0442\u043A\u0430"
+
+  # A product whose commit-msg hook refuses a subject outside ASCII.
+  defp product(dir, line) do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["2.1 #{line}"])}})
+    hooks = Path.join(dir, "hooks")
+    File.mkdir_p!(hooks)
+    hook = Path.join(hooks, "commit-msg")
+
+    File.write!(hook, """
+    #!/bin/sh
+    if head -n 1 "$1" | LC_ALL=C grep -q '[^ -~]'; then
+      echo "commit-msg: the subject holds a character outside ASCII" >&2
+      exit 1
+    fi
+    """)
+
+    File.chmod!(hook, 0o755)
+    git!(root, ["config", "core.hooksPath", hooks])
+    root
+  end
+
+  defp note(subject),
+    do: %{"done" => "did it", "fragile" => "nothing", "next" => "next", "subject" => subject}
+
+  @tag scenario: "coding-loop/FR-237/S6"
+  test "the closing note's subject is the loop's commit subject", %{dir: dir} do
+    root = product(dir, @russian)
+
+    {{:ok, :converged, loop}, _} =
+      run_loop(root, ["c"], [
+        %{write: %{"lib/a.ex" => "a"}, note: note("Add the stock check. Then more")}
+      ])
+
+    assert subjects(root, "loop/c/#{String.slice(loop.id, 0, 8)}") == ["Add the stock check"]
+  end
+
+  @tag scenario: "coding-loop/FR-237/S5"
+  test "the task's marker goes before the closing note's subject in the loop", %{dir: dir} do
+    root = product(dir, @russian <> " {subject: Add the stock check}")
+
+    {{:ok, :converged, loop}, _} =
+      run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}, note: note("From the note")}])
+
+    assert subjects(root, "loop/c/#{String.slice(loop.id, 0, 8)}") == ["Add the stock check"]
+  end
+
+  test "the closing note's schema offers an optional subject" do
+    schema = Lagrange.Loop.Prompt.note_schema()
+
+    assert schema["properties"]["subject"]["type"] == "string"
+    refute "subject" in schema["required"]
   end
 end

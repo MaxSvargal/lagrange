@@ -1,9 +1,8 @@
 defmodule Lagrange.Hosting.Routing.Verification do
   @moduledoc """
-  One pending custom domain or email domain claim: whether it has proved
-  control, its promotion and its expiry
-  (`routing/custom-domain-authorized-only-when-verified`, `accounts/FR-013`).
-  the product's domain verification calls these on its schedule.
+  One pending custom domain: whether it has proved control, its promotion and
+  its expiry (`routing/custom-domain-authorized-only-when-verified`). The
+  product's domain verification calls these on its schedule.
 
   A resolver error is "no proof yet", never an expiry: the row stays pending
   and is checked again. Every read and write is the platform's, with
@@ -14,27 +13,22 @@ defmodule Lagrange.Hosting.Routing.Verification do
   require Ash.Query
   require Logger
 
-  alias Lagrange.Accounts
-  alias Lagrange.Accounts.EmailDomainClaim
-  alias Lagrange.Accounts.VerifyEmailDomain
   alias Lagrange.Hosting.Routing.DomainRegistration
   alias Lagrange.Hosting.Routing.Verify
 
-  @type subject :: {:custom_domain | :email_domain, String.t()}
+  @type subject :: {:custom_domain, String.t()}
 
   @doc "Every event a check, a promotion or an expiry emits."
   @spec events() :: [[atom()]]
   def events do
-    for kind <- [:domain_verification, :email_domain_verification],
-        outcome <- [:verified, :refused, :expired] do
-      [:lagrange, prefix(kind), kind, outcome]
+    for outcome <- [:verified, :refused, :expired] do
+      [:lagrange, :routing, :domain_verification, outcome]
     end
   end
 
   @doc "Whether the row still awaits proof of control."
   @spec pending?(subject()) :: boolean()
   def pending?({:custom_domain, id}), do: pending_registration(id) != nil
-  def pending?({:email_domain, id}), do: pending_claim(id) != nil
 
   @doc """
   True once the row has proved control, or has left pending (verified,
@@ -45,13 +39,6 @@ defmodule Lagrange.Hosting.Routing.Verification do
     case pending_registration(id) do
       nil -> true
       registration -> registration |> Verify.verify() |> proof(registration)
-    end
-  end
-
-  def proven?({:email_domain, id}) do
-    case pending_claim(id) do
-      nil -> true
-      claim -> claim |> VerifyEmailDomain.verify() |> proof(claim)
     end
   end
 
@@ -73,15 +60,8 @@ defmodule Lagrange.Hosting.Routing.Verification do
     end
   end
 
-  def promote({:email_domain, id}) do
-    case pending_claim(id) do
-      nil -> :ok
-      claim -> claim |> promote_claim() |> settled()
-    end
-  end
-
   @doc """
-  Removes the row if it is still pending, freeing the hostname or the domain.
+  Removes the row if it is still pending, freeing the hostname.
   A row promoted meanwhile is left alone.
   """
   @spec expire(subject()) :: :ok
@@ -89,50 +69,6 @@ defmodule Lagrange.Hosting.Routing.Verification do
     case pending_registration(id) do
       nil -> :ok
       registration -> expire_registration(registration)
-    end
-  end
-
-  def expire({:email_domain, id}) do
-    result =
-      EmailDomainClaim
-      |> Ash.Query.for_read(:unverified_before, %{cutoff: DateTime.utc_now()}, authorize?: false)
-      |> Ash.Query.filter(id == ^id)
-      |> Ash.bulk_destroy(:release, %{},
-        authorize?: false,
-        strategy: [:atomic],
-        return_records?: true,
-        return_errors?: true
-      )
-
-    case result do
-      %Ash.BulkResult{status: :success, records: records} ->
-        Enum.each(records || [], &emit(:expired, &1, %{}))
-
-      %Ash.BulkResult{errors: errors} ->
-        Logger.warning(
-          "accounts: expired email domain claim #{id} not removed: #{inspect(errors)}"
-        )
-    end
-
-    :ok
-  end
-
-  @doc """
-  One claim, now: the settings section's "check now". An already-verified
-  claim is returned unchanged.
-  """
-  @spec attempt(EmailDomainClaim.t()) ::
-          {:ok, EmailDomainClaim.t()} | {:error, VerifyEmailDomain.refusal() | term()}
-  def attempt(%EmailDomainClaim{verified_at: %DateTime{}} = claim), do: {:ok, claim}
-
-  def attempt(%EmailDomainClaim{} = claim) do
-    case VerifyEmailDomain.verify(claim) do
-      :ok ->
-        promote_claim(claim)
-
-      {:error, reason} ->
-        emit(:refused, claim, %{reason: reason})
-        {:error, reason}
     end
   end
 
@@ -148,25 +84,6 @@ defmodule Lagrange.Hosting.Routing.Verification do
     emit(:refused, row, %{reason: reason})
     false
   end
-
-  defp promote_claim(claim) do
-    case Accounts.mark_email_domain_verified(claim, authorize?: false) do
-      {:ok, verified} ->
-        emit(:verified, claim, %{})
-        {:ok, verified}
-
-      {:error, error} ->
-        Logger.warning(
-          "accounts: #{claim.domain} proved control but could not be promoted: " <>
-            inspect(error)
-        )
-
-        {:error, error}
-    end
-  end
-
-  defp settled({:ok, _claim}), do: :ok
-  defp settled({:error, _error} = error), do: error
 
   defp refused_promotion(_hostname, _error, nil), do: :ok
 
@@ -201,22 +118,6 @@ defmodule Lagrange.Hosting.Routing.Verification do
     |> Ash.read_one!(authorize?: false)
   end
 
-  defp pending_claim(id) do
-    id
-    |> pending_claims()
-    |> List.first()
-  end
-
-  defp pending_claims(id) do
-    Accounts.unverified_email_domain_claims!(DateTime.utc_now(),
-      query: [filter: [id: id]],
-      authorize?: false
-    )
-  end
-
-  defp prefix(:domain_verification), do: :routing
-  defp prefix(:email_domain_verification), do: :accounts
-
   defp emit(outcome, %DomainRegistration{} = registration, metadata) do
     :telemetry.execute(
       [:lagrange, :routing, :domain_verification, outcome],
@@ -226,14 +127,6 @@ defmodule Lagrange.Hosting.Routing.Verification do
         tenant_id: registration.tenant_id,
         environment_id: registration.environment_id
       })
-    )
-  end
-
-  defp emit(outcome, %EmailDomainClaim{} = claim, metadata) do
-    :telemetry.execute(
-      [:lagrange, :accounts, :email_domain_verification, outcome],
-      %{count: 1},
-      Map.merge(metadata, %{domain: to_string(claim.domain), tenant_id: claim.tenant_id})
     )
   end
 end

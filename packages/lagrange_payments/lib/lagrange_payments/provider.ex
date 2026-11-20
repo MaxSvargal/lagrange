@@ -30,7 +30,8 @@ defmodule LagrangePayments.Provider do
           required(:amount) => integer() | nil,
           required(:currency) => String.t() | nil,
           optional(:order_id) => String.t() | nil,
-          optional(:method) => String.t() | nil
+          optional(:method) => String.t() | nil,
+          optional(:reason) => String.t() | nil
         }
   @type money :: %{amount: pos_integer(), currency: String.t()}
   @type charge :: %{

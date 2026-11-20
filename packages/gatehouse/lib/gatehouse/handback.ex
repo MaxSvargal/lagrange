@@ -54,6 +54,7 @@ defmodule Gatehouse.Handback do
 
   defp hand_back(root, base, opts) do
     with :ok <- clean(root),
+         :ok <- installed(root),
          {:ok, host} <- loop_host(root),
          {:ok, head} <- git(root, ["rev-parse", "HEAD"]),
          {:ok, _} <- git(root, ["rev-parse", "--verify", "-q", base <> "^{commit}"]) do
@@ -78,6 +79,42 @@ defmodule Gatehouse.Handback do
 
       :error ->
         {:error, "hand-back: #{root} is not a git checkout"}
+    end
+  end
+
+  # The directories beside each `package.json` the lane tracks, `.` for its
+  # root (`testing/FR-1295`).
+  defp package_dirs(root) do
+    case git(root, ["ls-files", "--", ":(glob)**/package.json"]) do
+      {:ok, files} ->
+        for file <- String.split(files, "\n", trim: true),
+            dir = Path.dirname(file),
+            "node_modules" not in Path.split(dir),
+            do: dir
+
+      :error ->
+        []
+    end
+  end
+
+  # A lane's setup installs `assets/node_modules` (`mix gatehouse.lane.new`);
+  # without it the trial's checks fail later on a missing directory. Any
+  # other `package.json` may have nothing to install.
+  @installed ["assets"]
+
+  defp installed(root) do
+    case for(
+           dir <- package_dirs(root),
+           dir in @installed,
+           not File.dir?(Path.join([root, dir, "node_modules"])),
+           do: dir
+         ) do
+      [] ->
+        :ok
+
+      missing ->
+        {:error,
+         "hand-back refused: #{Enum.join(missing, ", ")} in #{root} tracks package.json but has no node_modules; the lane's setup (`mix gatehouse.lane.new`) installs it; nothing was merged"}
     end
   end
 
@@ -181,9 +218,18 @@ defmodule Gatehouse.Handback do
     trial_deps = Path.join(dir, "deps")
     if File.dir?(deps) and :ok == File.mkdir_p(trial_deps), do: clone(deps <> "/.", trial_deps)
 
+    for package <- package_dirs(root),
+        from = Path.join([root, package, "node_modules"]),
+        File.dir?(from),
+        to = Path.join([dir, package, "node_modules"]),
+        :ok == File.mkdir_p(to),
+        do: clone(from <> "/.", to)
+
+    # `GATEHOUSE_HANDBACK=1` lets the `time_budget` step refuse (`testing/FR-1103`).
     env =
-      for name <- ~w(MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS),
-          do: {name, nil}
+      [{"GATEHOUSE_HANDBACK", "1"}] ++
+        for name <- ~w(MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS),
+            do: {name, nil}
 
     host = opts[:loop_host]
     say_split(root, host)
@@ -366,8 +412,10 @@ defmodule Gatehouse.Handback do
   # `_build/<env>/lib/<app>` by a relative path (`testing/FR-1175`). Each
   # link that dangles in the clone is pointed at the absolute path its twin
   # in the lane's build resolves to; a link that resolves in the merged
-  # tree is kept.
-  defp relink(build, clone) do
+  # tree is kept. `Gatehouse.OpenSpec.Warm` repairs a copied build the same way.
+  @doc false
+  @spec relink(Path.t(), Path.t()) :: :ok
+  def relink(build, clone) do
     for link <- Path.wildcard(Path.join(clone, "*/lib/*/*")),
         match?({:ok, _}, :file.read_link(link)),
         not File.exists?(link),
@@ -378,6 +426,8 @@ defmodule Gatehouse.Handback do
       File.rm!(link)
       File.ln_s!(resolved, link)
     end
+
+    :ok
   end
 
   defp git(dir, args) do

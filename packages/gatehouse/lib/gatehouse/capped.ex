@@ -1,8 +1,9 @@
 defmodule Gatehouse.Capped do
   @moduledoc """
   Runs a rule or a step in a process of its own under a heap cap
-  (`verification/FR-904`) and measures the step's peak: the memory of every
-  process that shares its group leader (`verification/FR-905`).
+  (`verification/FR-904`) and measures the step's peak: the largest heap a
+  process sharing its group leader held after a garbage collection
+  (`verification/FR-905`).
   """
   @moduledoc tier: :internal
 
@@ -12,18 +13,33 @@ defmodule Gatehouse.Capped do
 
   @doc """
   `fun.()` in a process capped at `cap` bytes of heap: `{:ok, value, peak}`,
-  `{:killed, peak}` when the cap stopped it, or `{:exit, reason}`. `peak` is
-  the most memory the process and those sharing its group leader held at
-  once, sampled every #{@sample_ms} ms; 0 without `sample: true` or for a
-  process that ended before its first sample.
+  `{:killed, peak}` when the cap stopped it, or `{:exit, reason}`. With
+  `sample: true`, `peak` is the largest heap one process sharing its group
+  leader held right after a garbage collection (`Gatehouse.Capped.Heaps`), at
+  least #{div(4 * 1024 * 1024, @mb)} MB; 0 without `sample: true`.
 
-  A sample walks every process of the node, so it runs in a sampler of its
-  own: the end of `fun` is answered at once, never after a walk that a busy
-  node slows down. `held:` replaces the walk, for a test.
+  `measure: :sampled`, the answer of `measure/1` when another process holds
+  the node's system monitor, falls back to the most memory the process and
+  those sharing its group leader held at once, sampled every #{@sample_ms} ms,
+  0 for a process that ended before its first sample. A sample walks every
+  process of the node, so it runs in a sampler of its own: the end of `fun`
+  is answered at once, never after a walk that a busy node slows down.
+  `held:` replaces the walk, for a test, and implies `:sampled`.
+
+  When `Gatehouse.Capped.Heaps` does not answer within `heaps_timeout:` ms
+  (5000), the run keeps its result and reports the floor (`verification/FR-905/S4`).
   """
   def run(fun, cap, opts \\ []) do
     sample? = Keyword.get(opts, :sample, false)
     leader = if sample?, do: forwarder(Process.group_leader()), else: Process.group_leader()
+    timeout = Keyword.get(opts, :heaps_timeout, 5000)
+    measure = if sample?, do: Keyword.get_lazy(opts, :measure, fn -> measure(opts) end)
+
+    measure =
+      if measure == :heap and Gatehouse.Capped.Heaps.watch(leader, timeout) == :late,
+        do: :late,
+        else: measure
+
     parent = self()
     callers = [parent | Process.get(:"$callers", [])]
     words = div(cap, :erlang.system_info(:wordsize))
@@ -38,16 +54,40 @@ defmodule Gatehouse.Capped do
         [:monitor, max_heap_size: %{size: words, kill: true, error_logger: false}]
       )
 
-    sampler = if sample?, do: sampler(parent, ref, leader, Keyword.get(opts, :held, &held/1))
+    sampler =
+      if measure == :sampled,
+        do: sampler(parent, ref, leader, Keyword.get(opts, :held, &held/1))
+
     result = await(pid, ref, 0, nil)
+    if sampler, do: Process.exit(sampler, :kill)
 
-    if sample? do
-      Process.exit(sampler, :kill)
-      Process.exit(leader, :kill)
-    end
+    result =
+      case measure do
+        :heap -> peak(result, Gatehouse.Capped.Heaps.take(leader, timeout))
+        :late -> peak(result, Gatehouse.Capped.Heaps.floor_bytes())
+        _ -> result
+      end
 
+    if sample?, do: Process.exit(leader, :kill)
     result
   end
+
+  @doc """
+  How a sampled run measures its peak: `:heap` while `Gatehouse.Capped.Heaps`
+  holds the node's system monitor, `:sampled` when another process holds it
+  or `held:` is given.
+  """
+  def measure(opts \\ []) do
+    cond do
+      Keyword.has_key?(opts, :held) -> :sampled
+      Gatehouse.Capped.Heaps.ensure() == :ok -> :heap
+      true -> :sampled
+    end
+  end
+
+  defp peak({:ok, value, _}, bytes), do: {:ok, value, bytes}
+  defp peak({:killed, _}, bytes), do: {:killed, bytes}
+  defp peak(other, _bytes), do: other
 
   defp await(pid, ref, peak, value) do
     receive do

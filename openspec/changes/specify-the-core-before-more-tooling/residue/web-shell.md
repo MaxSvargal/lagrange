@@ -154,7 +154,7 @@ Read 182 modules; 86 public or extension; 76 cite none, 16063 lines.
 | `LagrangeWeb.Shell.Declarations` | public | 86 | 5 | - | - |
 | `LagrangeWeb.Shell.Type` | public | 74 | 1 | - | - |
 | `LagrangeWeb.Shell.Canvas` | public | 72 | 1 | - | - |
-| `LagrangeWeb.Shell.Hooks` | public | 70 | 3 | platform/FR-062 | - |
+| `LagrangeWeb.Hooks` | public | 70 | 3 | platform/FR-062 | - |
 | `LagrangeWeb.Shell.Guide` | public | 65 | 3 | - | - |
 | `LagrangeWeb.Shell.ResizeHandle` | public | 65 | 1 | - | - |
 | `LagrangeWeb.Shell.Vocabulary` | public | 43 | 4 | - | - |
@@ -174,7 +174,7 @@ Read 182 modules; 86 public or extension; 76 cite none, 16063 lines.
 | Module | Tier | Lines | defs | Other capabilities cited | Ids no spec holds |
 |---|---|---|---|---|---|
 | `LagrangeWeb.Shell.Live.TranscriptPane` | public | 1207 | 20 | - | agents/FR-431, studio/FR-218 |
-| `LagrangeWeb.Shell.Live.RunFeed` | extension | 171 | 6 | platform/FR-020 | - |
+| `LagrangeWeb.RunFeed` | extension | 171 | 6 | platform/FR-020 | - |
 | `LagrangeWeb.Shell.Live.CapabilityTier` | public | 155 | 2 | - | - |
 | `LagrangeWeb.Shell.Live.ErrorPane` | public | 153 | 8 | - | - |
 | `LagrangeWeb.Shell.Live.Activity` | public | 87 | 4 | - | studio/FR-043 |

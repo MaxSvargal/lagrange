@@ -1,8 +1,7 @@
 defmodule Mix.Tasks.Lagrange.UpgradeDryRunTest do
   @moduledoc "`platform/FR-100/S1` -- a dry run lists the rows the target drops that the product names."
   # protects: platform/FR-100
-  # Sync: node_cwd -- the task reads the product from the working directory and LAGRANGE_PATH from the env
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @cleared ~w(MIX_ENV MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_TARGET LAGRANGE_PATH)
@@ -65,10 +64,6 @@ defmodule Mix.Tasks.Lagrange.UpgradeDryRunTest do
       Map.put(Map.new(@cleared, &{&1, nil}), "LAGRANGE_PATH", framework)
     )
 
-    previous_shell = Mix.shell()
-    Mix.shell(Mix.Shell.Process)
-    on_exit(fn -> Mix.shell(previous_shell) end)
-
     %{framework: framework, package: package, product: product, new: new}
   end
 
@@ -93,7 +88,9 @@ defmodule Mix.Tasks.Lagrange.UpgradeDryRunTest do
         stderr_to_stdout: true
       )
 
-    if !File.dir?(Path.join(repo, ".git")), do: {_out, 0} = git.(["init", "--quiet"])
+    if !File.dir?(Path.join(repo, ".git")),
+      do: {_out, 0} = git.(["init", "-b", "main", "--quiet"])
+
     {_out, 0} = git.(["add", "-A"])
     {_out, 0} = git.(["commit", "--quiet", "-m", subject])
     {sha, 0} = git.(["rev-parse", "HEAD"])
@@ -121,7 +118,7 @@ defmodule Mix.Tasks.Lagrange.UpgradeDryRunTest do
     new: new
   } do
     before = tree(product)
-    File.cd!(product, fn -> Mix.Tasks.Lagrange.Upgrade.run([new, "--dry-run"]) end)
+    Mix.Tasks.Lagrange.Upgrade.run([new, "--dry-run"], root: product, shell: Mix.Shell.Process)
 
     assert tree(product) == before
     printed = output()
@@ -143,9 +140,10 @@ defmodule Mix.Tasks.Lagrange.UpgradeDryRunTest do
     write(package, %{"lib/mix/tasks/lagrange_fixture.upgrade.ex" => @upgrader})
     covered = record(framework, "Cover the drop")
 
-    File.cd!(product, fn ->
-      Mix.Tasks.Lagrange.Upgrade.run([covered, "--dry-run", "--json"])
-    end)
+    Mix.Tasks.Lagrange.Upgrade.run([covered, "--dry-run", "--json"],
+      root: product,
+      shell: Mix.Shell.Process
+    )
 
     impact = Enum.find(JSON.decode!(output())["steps"], &(&1["step"] == "impact"))
 

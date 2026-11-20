@@ -8,7 +8,7 @@
 #   -n  without mise, for git and the like
 #   -e  keep the caller's environment instead of resetting it
 #
-# The account's groups and HOME come from the passwd database. mise's data
+# The account's primary gid, groups and HOME come from the passwd database. mise's data
 # and config are shared and read-only; its state and cache live under the
 # account's own HOME, so nothing under another account's home is written.
 # The account's own $HOME/.local/bin leads PATH on both branches: the agent CLI installs there.
@@ -39,6 +39,7 @@ else
   home=""
 fi
 
+entry=""
 if [ -z "$home" ]; then
   entry="$(getent passwd "$account")" || die "no account $account"
   home="$(printf '%s\n' "$entry" | cut -d: -f6)"
@@ -57,7 +58,12 @@ env_vars=(
 if [ "$same" -eq 1 ] || [ "$(id -un)" = "$account" ]; then
   switch=(env)
 elif [ "$(id -u)" -eq 0 ]; then
-  switch=(setpriv --reuid "$account" --regid "$account" --init-groups)
+  # --regid takes a group, and an account's primary group need not share its
+  # name, so the gid comes from the passwd entry.
+  [ -n "$entry" ] || entry="$(getent passwd "$account")" || die "no account $account"
+  gid="$(printf '%s\n' "$entry" | cut -d: -f4)"
+  [ -n "$gid" ] || die "account $account has no primary group"
+  switch=(setpriv --reuid "$account" --regid "$gid" --init-groups)
   [ "$keep" -eq 1 ] || switch+=(--reset-env)
 else
   die "run as root to become $account"

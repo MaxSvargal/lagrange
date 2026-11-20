@@ -59,6 +59,11 @@
     ],
     app_depth: 2,
     serial_tags: [:machine_global],
+    # Functions a `setup` that ignores its context may not call: build them
+    # once with `LagrangeTestKit.Fixtures.once/2` in `setup_all`
+    # (`setup_rebuilds`, testing/FR-1100). Task 3.3.1 of
+    # make-tests-fast-by-construction seeds it from 1.1, as `{Module, :function}`.
+    fixture_builders: [],
     shared_tags: [:integration_docker, :a11y, :playwright],
     store: "lagrange-test-passes",
     lanes: Ops.Lanes,
@@ -73,7 +78,7 @@
       register: ["ops/baselines/pipeline_stages.tsv"],
       lock: ["openspec/specs/obligations.lock"],
       bytes: ["**/bytes.ceiling", "**/options.ceiling"],
-      keyed: ["**/test.ceiling", "**/complexity.ceiling"],
+      keyed: ["**/test.ceiling", "**/time.ceiling", "**/complexity.ceiling"],
       package_surface: ["packages/*/surface.baseline"],
       scalar: ["**/*.ceiling"],
       baseline: ["ops/baselines/*.tsv"]
@@ -108,6 +113,8 @@
   ],
   compile_connected: [baseline: "ops/baselines/compile_connected.tsv"],
   memory: [baseline: "ops/baselines/memory.tsv"],
+  # A step declares what it reads, or is in this shrinking baseline (gates/FR-032).
+  step_inputs: [baseline: "ops/baselines/step_inputs.tsv"],
   boundary: [
     baseline: "ops/baselines/boundary_opt_outs.tsv",
     apps: "packages/*",
@@ -171,14 +178,31 @@
       Gatehouse.OpenSpec.ReviewScope
     ]
   ],
-  loop: [session_tokens: 400_000, finish: [critical: ["mix gatehouse.mutate"]]],
+  loop: [
+    session_tokens: 400_000,
+    finish: [critical: ["mix gatehouse.mutate"]],
+    staging: [
+      host: "dev-server",
+      release: [
+        row: "lagrange-console",
+        dir: "apps/lagrange_console/_build/prod/rel/lagrange_console",
+        build: [
+          "sh",
+          "-c",
+          "cd apps/lagrange_console && MIX_DEPS_PATH=\"$PWD/../../deps\" mix release --overwrite && git rev-parse HEAD > _build/prod/rel/lagrange_console/REVISION"
+        ],
+        env: [{"MIX_ENV", "prod"}]
+      ]
+    ]
+  ],
   shell: [
     operator: ["ops/scripts/**/*.sh", "packages/lagrange_host/priv/**/*.sh"],
     scripts: [],
     accounts: [
       "packages/lagrange_host/priv/bin/**/*.sh",
       "packages/lagrange_host/priv/ansible/roles/*/tasks/**/*.yml"
-    ]
+    ],
+    account_names: ["axonn", "axonn-ci", "axonn-deploy", "axonn-gw"]
   ],
   ash_codegen: [
     projects: [
@@ -191,7 +215,15 @@
     ]
   ],
   sobelow: [projects: "packages/*"],
+  prompt_names: [
+    allow: [
+      {"host.person",
+       "the approved change add-a-person-to-the-host adds it; the loop_host accounts check names it (accepted by the person, standing permission 13)"}
+    ]
+  ],
   heavy_run: [docker_free_floor: 3_000_000_000],
+  # The Mac's DHCP host name reads as "192"; name its seat (testing/FR-1348). dev1 keeps its host name.
+  heavy: [seat: if(match?({:unix, :darwin}, :os.type()), do: "mac")],
   # The hand-back's heavy tiers run on the loop host (testing/FR-1211);
   # delete this to run the whole prepush gate on this machine again.
   handback: [host: "dev1@130.17.17.61", path: "/home/dev1/prepush/lagrange", remote: "server"],
@@ -223,6 +255,7 @@
       Gatehouse.SourceRules.Templates,
       Gatehouse.SourceRules.TestCodeInLib,
       Ops.Gates.SourceRules.HostPackage,
+      Ops.Gates.SourceRules.WebKitDrawsNothing,
       Ops.Gates.SourceRules.IdentityOptions,
       Ops.Gates.SourceRules.OldNames,
       Ops.Gates.SourceRules.UsageRules,
@@ -243,7 +276,7 @@
     owner: [
       module: Lagrange.Owner,
       file: "packages/lagrange_resource/lib/lagrange/owner.ex",
-      key: :axonn_owner
+      key: :lagrange_owner
     ],
     stages: [
       runner: Lagrange.Engine.StageRunner,

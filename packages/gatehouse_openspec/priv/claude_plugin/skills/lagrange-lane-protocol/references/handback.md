@@ -2,16 +2,23 @@
 
 ## Task commit shape
 
-`mix gatehouse.openspec.task_commit CHANGE TASK` writes it. By hand,
-only while that command is missing:
+A lane makes one commit at its end,
+`mix gatehouse.openspec.task_commit CHANGE --ticked`, for every task the
+staged `tasks.md` ticks and HEAD leaves open; a checkpoint of one task is
+`task_commit CHANGE TASK`. By hand, only while that command is missing,
+one task:
 
 ```
-First sentence of the task text, cut at a word to 50 characters
+--subject TEXT, else the task's {subject:} marker, else the change's title and the task id, at most 50 characters
 
 Change: CHANGE
 Task: TASK
 Co-Authored-By: <model> <address>
 ```
+
+Several tasks: the subject is the change's title and `<first id> to
+<last id>`, at most 50 characters in all, then `Change:` and one `Task:`
+line per task, in task order.
 
 Subject first, one blank line, then the trailers, nothing else. Write
 the message to a file and pass it with `git -C <wt> commit -F <file>`,
@@ -33,7 +40,8 @@ nothing. `mix gatehouse.handback` writes the report on every exit.
 
 The last command of a lane is `mix gatehouse.lane.push`. It is the push
 the orchestrator requests: it pushes `HEAD` to your `lane/NAME` branch on
-`server` once the tree is clean and `mix precommit` is green for it, and
+`server` once the tree is clean and the precommit verdict on it is green
+(the lane's commit recorded it), and
 prints the hand-back block with the pushed head. Use that head in the
 final message. It is the only push a lane makes.
 
@@ -65,7 +73,7 @@ final message. It is the only push a lane makes.
 Head: 3f2a9c1e0b7d4a6f8e2c1b0a9d8e7f6a5b4c3d2e on loop/add-a-host-profile/lane-1
 Tasks: 1.1 - host_profile_test.exs S1, S2 pass - Fault-injection: lib/host_profile.ex -- accept unknown keys / Caught-by: S1
 Ids taken: none
-Gates: mix precommit ok; openspec validate --strict ok; mix gatehouse.openspec.ids 0 collisions
+Gates: task_commit --ticked ok (precommit on the staged tree); openspec validate --strict ok; mix gatehouse.openspec.ids 0 collisions
 Decisions: default root is the checkout's sibling _loop (design D1)
 Open questions: none
 Base findings: none

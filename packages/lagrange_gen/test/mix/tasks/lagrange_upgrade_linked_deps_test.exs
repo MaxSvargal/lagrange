@@ -7,17 +7,13 @@ defmodule Mix.Tasks.Lagrange.UpgradeLinkedDepsTest do
   checkout's.
   """
   # protects: platform/FR-272
-  # Sync: node_cwd -- the task reads the product from the working directory and the Mix env, which the test changes
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @cleared ~w(MIX_ENV MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_TARGET LAGRANGE_PATH)
 
   setup %{tmp_dir: tmp} do
     LagrangeTestKit.Env.with_env(Map.new(@cleared, &{&1, nil}))
-    previous_shell = Mix.shell()
-    Mix.shell(Mix.Shell.Process)
-    on_exit(fn -> Mix.shell(previous_shell) end)
 
     framework = Path.join(tmp, "framework")
     package = Path.join(framework, "packages/lagrange_fixture")
@@ -88,7 +84,9 @@ defmodule Mix.Tasks.Lagrange.UpgradeLinkedDepsTest do
         stderr_to_stdout: true
       )
 
-    if !File.dir?(Path.join(repo, ".git")), do: {_out, 0} = git.(["init", "--quiet"])
+    if !File.dir?(Path.join(repo, ".git")),
+      do: {_out, 0} = git.(["init", "-b", "main", "--quiet"])
+
     {_out, 0} = git.(["add", "-A"])
     {_out, 0} = git.(["commit", "--quiet", "-m", subject])
     {sha, 0} = git.(["rev-parse", "HEAD"])
@@ -122,7 +120,7 @@ defmodule Mix.Tasks.Lagrange.UpgradeLinkedDepsTest do
   test "platform/FR-272/S4 a linked deps is copied before the fetch", ctx do
     before = main_bytes(ctx.main)
 
-    File.cd!(ctx.worktree, fn -> Mix.Tasks.Lagrange.Upgrade.run([ctx.new]) end)
+    Mix.Tasks.Lagrange.Upgrade.run([ctx.new], root: ctx.worktree, shell: Mix.Shell.Process)
 
     printed = output()
 
@@ -139,7 +137,10 @@ defmodule Mix.Tasks.Lagrange.UpgradeLinkedDepsTest do
   end
 
   test "a dry run reports the copy and makes none", ctx do
-    File.cd!(ctx.worktree, fn -> Mix.Tasks.Lagrange.Upgrade.run([ctx.new, "--dry-run"]) end)
+    Mix.Tasks.Lagrange.Upgrade.run([ctx.new, "--dry-run"],
+      root: ctx.worktree,
+      shell: Mix.Shell.Process
+    )
 
     printed = output()
 

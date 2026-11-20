@@ -20,7 +20,9 @@ defmodule Lagrange.Hosting.Extension do
       Routing.Pacing,
       Routing.AuthorizationLedger,
       {Registry, keys: :unique, name: Hosting.StatusWatcher.Registry},
+      {Registry, keys: :duplicate, name: Hosting.Web.ColdStart.Holds},
       Hosting.RefusalCollector,
+      Hosting.StartGate,
       {DynamicSupervisor, strategy: :one_for_one, name: Hosting.StatusWatcher.Supervisor},
       {Finch, name: Routing.CaddyFinch}
     ] ++ caddy_reconciler() ++ image_builder() ++ boot_recovery()
@@ -109,6 +111,12 @@ defmodule Lagrange.Hosting.Extension do
            variable: "LAGRANGE_SANDBOX_MECHANISMS",
            not_in: [:test],
            parse: &SandboxSettings.mechanisms/1
+         ],
+         evict_production_under_pressure: [
+           type: :boolean,
+           variable: "LAGRANGE_EVICT_PRODUCTION_UNDER_PRESSURE",
+           parse: &(&1 not in ~w(0 false)),
+           default: true
          ]
        ]},
       {:ex_sandbox, :gateway_client,
@@ -147,17 +155,21 @@ defmodule Lagrange.Hosting.Extension do
            type: :string,
            variable: "LAGRANGE_TENANT_DB_HOST",
            former: ["<APP>_DB_HOST"],
+           required_in: [:prod],
            parse: &if(Path.type(&1) == :absolute, do: nil, else: &1)
          ],
          socket_dir: [
            type: :string,
            variable: "LAGRANGE_TENANT_DB_HOST",
+           former: ["<APP>_DB_HOST"],
+           required_in: [:prod],
            parse: &if(Path.type(&1) == :absolute, do: &1)
          ],
          port: [
            type: :pos_integer,
            variable: "LAGRANGE_TENANT_DB_PORT",
            former: ["<APP>_DB_PORT"],
+           required_in: [:prod],
            parse: &String.to_integer/1
          ],
          username: [
@@ -281,6 +293,34 @@ defmodule Lagrange.Hosting.Extension do
            parse: &(&1 == "true")
          ]
        ]},
+      {:lagrange_hosting, Hosting.Web.ColdStart,
+       [
+         hold_ms: [
+           type: :non_neg_integer,
+           variable: "LAGRANGE_COLD_START_HOLD_MS",
+           parse: &String.to_integer/1,
+           default: 8_000
+         ],
+         snapshot_max_bytes: [
+           type: :non_neg_integer,
+           variable: "LAGRANGE_SNAPSHOT_MAX_BYTES",
+           parse: &String.to_integer/1,
+           default: 5_000_000
+         ]
+       ]},
+      {:lagrange_hosting, Hosting.StartGate,
+       [
+         limit: [
+           type: :pos_integer,
+           variable: "LAGRANGE_SANDBOX_START_LIMIT",
+           parse: &String.to_integer/1
+         ],
+         memory_floor_mb: [
+           type: :pos_integer,
+           variable: "LAGRANGE_SANDBOX_START_MEMORY_FLOOR_MB",
+           parse: &String.to_integer/1
+         ]
+       ]},
       {:lagrange_hosting, Workers.RequestActivityScrapeWorker,
        [
          interval_seconds: [
@@ -328,12 +368,14 @@ defmodule Lagrange.Hosting.Extension do
          anthropic_key: [
            type: :string,
            variable: "LAGRANGE_AI_ANTHROPIC_KEY",
-           former: ["<APP>_AI_ANTHROPIC_KEY"]
+           former: ["<APP>_AI_ANTHROPIC_KEY"],
+           parse: &String.trim/1
          ],
          openai_key: [
            type: :string,
            variable: "LAGRANGE_AI_OPENAI_KEY",
-           former: ["<APP>_AI_OPENAI_KEY"]
+           former: ["<APP>_AI_OPENAI_KEY"],
+           parse: &String.trim/1
          ]
        ]},
       {:lagrange_hosting, Hosting.AiToken,
@@ -341,7 +383,8 @@ defmodule Lagrange.Hosting.Extension do
          gateway_url: [
            type: :string,
            variable: "LAGRANGE_AI_GATEWAY_URL",
-           former: ["<APP>_AI_GATEWAY_URL"]
+           former: ["<APP>_AI_GATEWAY_URL"],
+           parse: &String.trim/1
          ]
        ]},
       {:lagrange_hosting, Hosting.FullstackImage,

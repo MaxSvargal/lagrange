@@ -6,11 +6,13 @@ lagrange_gateway_subid_count: 65536
 lagrange_gateway_launcher: /usr/local/libexec/ex-sandbox-launcher
 lagrange_gateway_launcher_src: "{{ lagrange_repo_root }}/deps/ex_sandbox/priv/gateway/launcher"
 lagrange_gateway_systemd_run: /usr/bin/systemd-run
+lagrange_gateway_userns: [/usr/bin/unshare, --user, --map-auto, --map-root-user]
 lagrange_gateway_launch_key: "{{ hostvars[groups['platform'][0]].lagrange_gateway_platform_key | default('') if groups['platform'] | default([]) | length > 0 else '' }}"
 
 lagrange_gateway_platform_account: "{{ lagrange_product }}"
 lagrange_gateway_platform_ssh_dir: "/opt/{{ lagrange_product }}/.ssh"
 
+lagrange_gateway_pg_version: "{{ lagrange_pg_version | default(lagrange_pg_version_default | default(18)) }}"
 lagrange_gateway_forbidden:
   - {path: "/opt/{{ lagrange_product }}/releases", what: a platform release}
   - {path: "/opt/{{ lagrange_product }}/deployed", what: a platform release}
@@ -18,8 +20,10 @@ lagrange_gateway_forbidden:
   - {path: "/etc/systemd/system/{{ lagrange_product }}@.service", what: a platform release unit}
   - {path: "/etc/{{ lagrange_product }}/{{ lagrange_product }}.env", what: the platform environment file}
   - {path: "/etc/{{ lagrange_product }}/secrets", what: platform secrets}
-  - {path: /etc/postgresql, what: a database cluster}
-  - {path: /var/lib/postgresql, what: a database cluster}
+  - {path: "/etc/postgresql/{{ lagrange_gateway_pg_version }}/platform", what: the platform's database cluster}
+  - {path: "/var/lib/postgresql/{{ lagrange_gateway_pg_version }}/platform", what: the platform's database cluster}
+  - {path: "/etc/postgresql/{{ lagrange_gateway_pg_version }}/tenants", what: the tenants' database cluster}
+  - {path: "/var/lib/postgresql/{{ lagrange_gateway_pg_version }}/tenants", what: the tenants' database cluster}
 
 lagrange_gateway_prewarm: {}
 

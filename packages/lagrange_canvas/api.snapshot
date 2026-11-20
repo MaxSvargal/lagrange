@@ -1,4 +1,5 @@
 # The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
+fun LagrangeCanvas.Fold.attribute/1
 fun LagrangeCanvas.Fold.fold/3
 fun LagrangeCanvas.Fold.missed/3
 fun LagrangeCanvas.Vocabulary.admissible?/1

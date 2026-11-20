@@ -129,6 +129,8 @@ defmodule Lagrange.Hosting.Schema do
   # `@timeout` stays high: lowered, it fails every slow generation.
   @prewarm "/opt/prewarm"
 
+  @complete ".complete"
+
   @doc """
   Where the sandbox sees the prebuilt `mix.lock`, `deps` and `_build`.
   """
@@ -163,7 +165,9 @@ defmodule Lagrange.Hosting.Schema do
     dir = prewarm_dir()
     vsn = ~S{grep -o 'vsn, *"[^"]*"'}
 
-    "if [ -d #{dir}/deps ]; then " <>
+    "if [ -d #{dir}/deps ] && [ -f #{dir}/#{@complete} ] && " <>
+      "[ \"$(cksum 2>/dev/null <#{dir}/mix.lock)\" = \"$(cat #{dir}/#{@complete})\" ] && " <>
+      "{ [ ! -f mix.lock ] || cmp -s mix.lock #{dir}/mix.lock; }; then " <>
       "cp -n #{dir}/mix.lock . 2>/dev/null; " <>
       "mkdir -p deps _build; " <>
       "for f in #{dir}/deps/* #{dir}/_build/*/lib/*; do t=${f#\"#{dir}/\"}; " <>
@@ -173,7 +177,8 @@ defmodule Lagrange.Hosting.Schema do
       "a=$l/ebin/${l##*/}.app; cmp -s \"$m\" \"#{dir}/$m\" && " <>
       "[ \"$(#{vsn} \"$a\" 2>/dev/null)\" != \"$(#{vsn} \"#{dir}/$a\" 2>/dev/null)\" ] && " <>
       "rm -f \"$m\" || :; done; " <>
-      "fi"
+      "else echo \"lagrange: the prebuilt set at #{dir} is missing, has no #{@complete} matching its mix.lock, " <>
+      "or was built for another mix.lock than the workspace's, so it is not copied\" >&2; fi"
   end
 
   @doc """

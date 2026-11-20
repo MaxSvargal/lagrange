@@ -33,6 +33,10 @@ fun Gatehouse.OpenSpec.GraderRefs.fix/1
 fun Gatehouse.OpenSpec.GraderRefs.refs/1
 fun Gatehouse.OpenSpec.GraderRefs.report/1
 fun Gatehouse.OpenSpec.GraderRefs.stale/1
+fun Gatehouse.OpenSpec.GraphCheck.blocking?/1
+fun Gatehouse.OpenSpec.GraphCheck.render/1
+fun Gatehouse.OpenSpec.GraphCheck.run/2
+fun Gatehouse.OpenSpec.GraphCheck.run/3
 fun Gatehouse.OpenSpec.Hygiene.write/1
 fun Gatehouse.OpenSpec.IdClaims.claim/4
 fun Gatehouse.OpenSpec.IdClaims.claim/5
@@ -107,8 +111,10 @@ fun Gatehouse.OpenSpec.SkillsInstall.declared/1
 fun Gatehouse.OpenSpec.SkillsInstall.run/2
 fun Gatehouse.OpenSpec.SpecBytes.sizes/1
 fun Gatehouse.OpenSpec.SpecBytes.write/1
+fun Gatehouse.OpenSpec.SpecRefs.modules/1
 fun Gatehouse.OpenSpec.SpecRefs.refs/2
 fun Gatehouse.OpenSpec.SpecRefs.resolver/2
+fun Gatehouse.OpenSpec.SpecRefs.text_refs/1
 fun Gatehouse.OpenSpec.Status.chain_findings/3
 fun Gatehouse.OpenSpec.Status.drop_unbacked/3
 fun Gatehouse.OpenSpec.Status.fix/2
@@ -156,6 +162,7 @@ module Gatehouse.OpenSpec.ContractTestLocation
 module Gatehouse.OpenSpec.Evidence
 module Gatehouse.OpenSpec.Freeze
 module Gatehouse.OpenSpec.GraderRefs
+module Gatehouse.OpenSpec.GraphCheck
 module Gatehouse.OpenSpec.Hygiene
 module Gatehouse.OpenSpec.IdClaims
 module Gatehouse.OpenSpec.IdNext

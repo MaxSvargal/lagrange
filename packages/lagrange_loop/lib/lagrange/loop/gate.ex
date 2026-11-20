@@ -7,7 +7,9 @@ defmodule Lagrange.Loop.Gate do
   gaming. A run that ended `environment` (the machine: a full disk, a read-only
   file system, Docker down; exit 75, `testing/FR-1059`; a build race that
   crashed the check before any step failed, `testing/FR-1230`) carries the kind and
-  no finding of its own, for the runner to wait on and not send to a coder.
+  no finding of its own, for the runner to wait on and not send to a coder;
+  so does a red that names no step, no summary line and no compile failure
+  (`harness`, `coding-loop/FR-525`).
   The run waits at most 60 minutes for a heavy-run seat
   (`GATEHOUSE_HEAVY_WAIT_MS`, `coding-loop/FR-012`) and ends `heavy_run` when
   the wait runs out.
@@ -19,6 +21,9 @@ defmodule Lagrange.Loop.Gate do
   @blocking ~w(failed blocked)
   @gaming ~w(test_integrity readonly)
   @tail 20
+  @ansi ~r/\e\[[0-9;]*m/
+  @summary ~r/^(?:\*\* \(Mix\) )?[\w.-]+: \d+ failed, \d+ skipped: (.+)$/
+  @compile_failed ~r/== Compilation error|\(CompileError\)|could not compile dependency/
   @heavy_wait :timer.minutes(60)
 
   @type finding :: %{
@@ -26,10 +31,12 @@ defmodule Lagrange.Loop.Gate do
           file: String.t() | nil,
           line: integer() | nil,
           message: String.t(),
-          fix: String.t() | nil
+          fix: String.t() | nil,
+          owner: :agent | :person
         }
   @type check :: %{
           optional(:fix) => String.t(),
+          optional(:tail) => String.t(),
           log: Path.t() | nil,
           exit: non_neg_integer(),
           duration_ms: non_neg_integer(),
@@ -44,6 +51,7 @@ defmodule Lagrange.Loop.Gate do
             | :heavy_run
             | :build_race
             | :unreachable
+            | :harness
             | :unknown
             | nil,
           tree: String.t()
@@ -186,20 +194,18 @@ defmodule Lagrange.Loop.Gate do
     end)
   end
 
-  @doc "The check `--json` output and exit status describe."
+  @doc """
+  The check `--json` output and exit status describe. The last JSON line of
+  a step is its verdict, and each finding carries the step's `owner`
+  (`gates/FR-035`). A red whose JSON lines name no failing step takes its
+  findings from the gate's summary line, else from a compile failure, else
+  ends `environment: :harness` with the output's tail (`coding-loop/FR-525`).
+  """
   @spec parse(String.t(), non_neg_integer()) :: map()
   def parse(out, status) do
-    steps =
-      out
-      |> String.split("\n")
-      |> Enum.flat_map(fn line ->
-        case JSON.decode(String.trim(line)) do
-          {:ok, %{"name" => _, "status" => _} = step} -> [step]
-          _ -> []
-        end
-      end)
-
+    steps = out |> String.split("\n") |> Enum.flat_map(&step_line/1) |> last_per_step()
     failing = for %{"status" => s} = step <- steps, s in @blocking, do: step
+    environment = environment(steps, status, failing, out)
 
     findings =
       for step <- failing, finding <- step_findings(step) do
@@ -208,35 +214,77 @@ defmodule Lagrange.Loop.Gate do
           file: finding["file"],
           line: finding["line"],
           message: finding["message"] || "",
-          fix: step["fix"]
+          fix: step["fix"],
+          owner: if(step["owner"] == "person", do: :person, else: :agent)
         }
       end
 
-    environment = environment(steps, status, failing, out)
-
-    findings =
+    {findings, environment} =
       if findings == [] and status != 0 and environment == nil,
-        do: [
-          %{
-            step: "gate",
-            file: nil,
-            line: nil,
-            message:
-              "the gate failed (exit #{status}) and named no finding; its last #{@tail} lines:\n" <>
-                tail(out),
-            fix: nil
-          }
-        ],
-        else: findings
+        do: unnamed(out),
+        else: {findings, environment}
 
-    %{
-      passed: status == 0 and failing == [],
-      gaming: Enum.any?(failing, &(&1["name"] in @gaming)),
+    names = findings |> Enum.map(& &1.step) |> Enum.uniq()
+
+    check = %{
+      passed: status == 0 and names == [],
+      gaming: Enum.any?(names, &(&1 in @gaming)),
       findings: findings,
-      failing: Enum.map(failing, & &1["name"]),
+      failing: names,
       environment: environment
     }
+
+    if environment == :harness, do: Map.put(check, :tail, tail(out)), else: check
   end
+
+  defp step_line(line) do
+    case JSON.decode(String.trim(line)) do
+      {:ok, %{"name" => _, "status" => _} = step} -> [step]
+      _ -> []
+    end
+  end
+
+  defp last_per_step(steps) do
+    last = Map.new(steps, &{&1["name"], &1})
+    steps |> Enum.uniq_by(& &1["name"]) |> Enum.map(&last[&1["name"]])
+  end
+
+  defp unnamed(out) do
+    lines = out |> String.replace(@ansi, "") |> String.split("\n")
+
+    case lines |> Enum.flat_map(&summarized/1) |> List.last() do
+      names when is_list(names) ->
+        {Enum.map(names, &agent_finding(&1, printed(lines, &1))), nil}
+
+      nil ->
+        if Regex.match?(@compile_failed, out),
+          do: {[agent_finding("compile", tail(out))], nil},
+          else: {[], :harness}
+    end
+  end
+
+  defp summarized(line) do
+    case Regex.run(@summary, String.trim(line), capture: :all_but_first) do
+      [names] -> [names |> String.split(",") |> Enum.map(&String.trim/1)]
+      nil -> []
+    end
+  end
+
+  # The block the gate printed under `NAME failed:`, up to the next blank line.
+  defp printed(lines, name) do
+    lines
+    |> Enum.drop_while(&(String.trim(&1) != name <> " failed:"))
+    |> Enum.drop(1)
+    |> Enum.take_while(&(String.trim(&1) != ""))
+    |> Enum.join("\n")
+    |> case do
+      "" -> name <> " failed"
+      message -> message
+    end
+  end
+
+  defp agent_finding(step, message),
+    do: %{step: step, file: nil, line: nil, message: message, fix: nil, owner: :agent}
 
   defp tail(out),
     do:

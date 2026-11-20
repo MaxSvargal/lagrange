@@ -10,7 +10,7 @@ defmodule Gatehouse.SkillBudgetTest do
   end
 
   defp router(dir),
-    do: put(dir, ".gatehouse.exs", ~s([skill_budget: [router: ".claude/skills/axonn/SKILL.md"]]))
+    do: put(dir, ".gatehouse.exs", ~s([skill_budget: [router: ".claude/skills/acme/SKILL.md"]]))
 
   describe "the skill budget" do
     defp skill(dir, name, words, typed?) do
@@ -30,12 +30,12 @@ defmodule Gatehouse.SkillBudgetTest do
       tmp_dir: dir
     } do
       router(dir)
-      skill(dir, "axonn", 900, true)
+      skill(dir, "acme", 900, true)
       skill(dir, "big", 560, false)
       skill(dir, "typed", 900, true)
 
       File.write!(
-        Path.join(dir, ".claude/skills/axonn/SKILL.md"),
+        Path.join(dir, ".claude/skills/acme/SKILL.md"),
         "---\ndescription: r\ndisable-model-invocation: true\n---\ntyped\n",
         [:append]
       )
@@ -54,12 +54,12 @@ defmodule Gatehouse.SkillBudgetTest do
       tmp_dir: dir
     } do
       router(dir)
-      skill(dir, "axonn", 3, false)
+      skill(dir, "acme", 3, false)
       skill(dir, "hidden", 3, true)
 
       assert [unlisted, router] = SkillBudget.findings(dir)
       assert unlisted.file == ".claude/skills/hidden/SKILL.md"
-      assert router.file == ".claude/skills/axonn/SKILL.md"
+      assert router.file == ".claude/skills/acme/SKILL.md"
     end
   end
 end

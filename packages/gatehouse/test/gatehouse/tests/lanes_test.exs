@@ -1,6 +1,5 @@
 defmodule Gatehouse.Tests.LanesTest do
-  # Sync: node_global -- it swaps the node's Mix.shell.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Gatehouse.Fixture
   alias Gatehouse.Tests.Lanes
@@ -48,7 +47,7 @@ defmodule Gatehouse.Tests.LanesTest do
 
   setup do
     root = Fixture.write!("lanes_project", "lanes")
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: root)
     on_exit(fn -> File.rm_rf!(root) end)
     %{root: root}
   end
@@ -409,6 +408,40 @@ defmodule Gatehouse.Tests.LanesTest do
 
       assert :ok =
                Lanes.run([{name, dir, command, [{"GATEHOUSE_ACTOR", "agent"}]}], nil,
+                 root: root,
+                 compile: false
+               )
+
+      assert File.read!(out) == "unset"
+    end
+
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+    test "a lane runs its suite with no base, whatever env it is handed",
+         %{root: root, tmp_dir: tmp} do
+      out = Path.join(tmp, "base")
+
+      [{name, dir, command, _}] =
+        script(root, "base.sh", "printf %s \"${GATEHOUSE_BASE-unset}\" > \"#{out}\"\n")
+
+      assert :ok =
+               Lanes.run([{name, dir, command, [{"GATEHOUSE_BASE", "server/main"}]}], nil,
+                 root: root,
+                 compile: false
+               )
+
+      assert File.read!(out) == "unset"
+    end
+
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+    test "a lane runs its suite without the run's keep-going, whatever env it is handed",
+         %{root: root, tmp_dir: tmp} do
+      out = Path.join(tmp, "keep_going")
+
+      [{name, dir, command, _}] =
+        script(root, "keep.sh", "printf %s \"${GATEHOUSE_KEEP_GOING-unset}\" > \"#{out}\"\n")
+
+      assert :ok =
+               Lanes.run([{name, dir, command, [{"GATEHOUSE_KEEP_GOING", "1"}]}], nil,
                  root: root,
                  compile: false
                )

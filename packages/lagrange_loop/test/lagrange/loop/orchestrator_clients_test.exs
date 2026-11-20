@@ -8,6 +8,12 @@ defmodule Lagrange.Loop.OrchestratorClientsTest do
   alias Lagrange.Loop.Orchestrator
   alias Lagrange.Loop.Store.{Event, LedgerEntry, TaskRun}
 
+  # The repositories of a test share the machine's limit (`coding-loop/FR-522`):
+  # the test sets one that holds them all, never the host's cores.
+  setup do
+    Lagrange.Loop.Limits.set_turns(8)
+  end
+
   defp spec(n) do
     req = "x/FR-#{200 + n}"
 

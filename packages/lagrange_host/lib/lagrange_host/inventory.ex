@@ -79,8 +79,9 @@ defmodule LagrangeHost.Inventory do
     end
   end
 
-  # The plays the inventory selects (`deployment/FR-227`): the host play for `lagrange_tenants`,
-  # the tenant play for `lagrange_host`, both, host first, for neither, and a refusal for both.
+  # The plays the inventory selects (`deployment/FR-227`): the host play for a host repo's
+  # `lagrange_tenants`, the tenant play for `lagrange_host`, both, host first, for a product that
+  # sets neither or lists its own tenants (`deployment/FR-333`), and a refusal for both.
   @doc false
   @spec plays(LagrangeHost.config(), Path.t()) ::
           {:ok, [:host | :tenant | :loop, ...]} | {:error, String.t()}
@@ -88,7 +89,9 @@ defmodule LagrangeHost.Inventory do
     path = Path.expand(config.inventory, root)
     vars = inventory_vars(path)
 
-    if config.kind == :loop_host, do: loop_plays(vars, path), else: product_plays(vars, path)
+    if config.kind == :loop_host,
+      do: loop_plays(vars, path),
+      else: product_plays(config.kind, vars, path)
   end
 
   # A loop host runs the `loop` play, after the host play when it lists tenants, and is never
@@ -108,15 +111,18 @@ defmodule LagrangeHost.Inventory do
     end
   end
 
-  defp product_plays(vars, path) do
+  defp product_plays(kind, vars, path) do
     # A guest of the owner form names its owner; it is a tenant until 7.2 deletes the form.
     case {var(vars, "lagrange_tenants"),
           var(vars, "lagrange_host") || var(vars, "lagrange_host_owner")} do
       {nil, nil} ->
         {:ok, [:host, :tenant]}
 
-      {_tenants, nil} ->
+      {_tenants, nil} when kind == :host ->
         {:ok, [:host]}
+
+      {_tenants, nil} ->
+        {:ok, [:host, :tenant]}
 
       {nil, _host} ->
         {:ok, [:tenant]}
@@ -284,6 +290,11 @@ defmodule LagrangeHost.Inventory do
   def loop_var(config, root, name) do
     config.inventory |> Path.expand(root) |> inventory_vars() |> var(name)
   end
+
+  @doc "The value the inventory of `config` under `root` sets for `name`, or nil."
+  @spec value(LagrangeHost.config(), Path.t(), String.t()) :: term()
+  def value(config, root, name),
+    do: var(inventory_vars(Path.expand(config.inventory, root)), name)
 
   defp var(vars, name), do: Enum.find_value(vars, &Map.get(&1, name))
 

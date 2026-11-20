@@ -27,6 +27,13 @@ defmodule Lagrange.Platform.Test.NamedProduct do
           theme(:fixture)
           currency(:usd)
         end
+
+        locales do
+          locale(:ru,
+            name: "\u{0420}\u{0443}\u{0441}\u{0441}\u{043A}\u{0438}\u{0439}",
+            english: "Russian"
+          )
+        end
       end,
       Macro.Env.location(__ENV__)
     )

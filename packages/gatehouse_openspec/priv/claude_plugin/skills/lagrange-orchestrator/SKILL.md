@@ -215,7 +215,7 @@ After each landing, digest, hand-back and staging deploy:
    a draft you wrote.
 
 You never edit `openspec/specs/**`, an approved change's proposal or
-specs, any `contract.yaml`, or the principles. When approved text is
+specs or contract, or the principles. When approved text is
 wrong, write a draft that changes it, or, inside a running change, let
 the loop's change-request path handle it.
 
@@ -246,6 +246,8 @@ Read, do not estimate: `status` (budget, pace, holds), `metrics --weeks 2`
   `tune --dry-run` first.
 - `pause`/`resume` of a loop or of `--staging`; never `--budget`, `--scr`
   or `--rule`.
+- `stop --loop RUN [--release] [--hold CHANGE]` to end one loop's unit
+  without pausing the others; never stop a unit by hand.
 
 In lane mode you apply the same numbers yourself
 (`references/playbooks.md`, "Pacing lanes").

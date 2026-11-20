@@ -11,7 +11,6 @@ defmodule Lagrange.Accounts.ProductAuthorityGrantTest do
   require Ash.Query
 
   alias Lagrange.Accounts
-  alias Lagrange.Accounts.DomainJoining
   alias Lagrange.Accounts.Membership
   alias Lagrange.Accounts.OrganizationCreation
   alias Lagrange.Platform.Test.Authority
@@ -62,8 +61,8 @@ defmodule Lagrange.Accounts.ProductAuthorityGrantTest do
   end
 
   @tag criterion: "accounts/FR-058/S1"
-  @tag subject: "accounts/FR-058/S1/invitation-and-domain-join-tell-how-granted"
-  test "an accepted invitation and a domain join tell the authority how they granted" do
+  @tag subject: "accounts/FR-058/S1/invitation-tells-how-granted"
+  test "an accepted invitation tells the authority how it granted" do
     tenant = Generators.Tenancy.active_tenant()
     {inviter, _} = Generators.Accounts.user()
     Generators.Accounts.membership(inviter, tenant)
@@ -73,16 +72,5 @@ defmodule Lagrange.Accounts.ProductAuthorityGrantTest do
     invitation = Accounts.invite!(invitee.email, tenant.id, actor: inviter)
     assert {:ok, _} = Accounts.accept_invitation(invitation, actor: invitee)
     assert [{_, "invitation:" <> _}] = roles(invitee)
-
-    {joinable, joiner} = Generators.Accounts.domain_offer()
-    Authority.on_grant(joiner, :fail)
-
-    assert {:error, _} = DomainJoining.join(joiner, joinable.id)
-    assert [] = memberships(joiner)
-    assert [] = roles(joiner)
-
-    Authority.on_grant(joiner, :owner)
-    assert {:ok, _} = DomainJoining.join(joiner, joinable.id)
-    assert [{_, "domain:" <> _}] = roles(joiner)
   end
 end

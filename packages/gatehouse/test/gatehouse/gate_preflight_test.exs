@@ -6,8 +6,7 @@ defmodule Gatehouse.GatePreflightTest do
   # protects: a gate that fails after a long run on an input a check of seconds
   # would have named (a lock newer than node_modules, a missing browser, a
   # database that is down).
-  # Sync: it sets the gate root and the heavy-run port.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Gatehouse.{Config, Gates, GitFixture, Preflight}
 
@@ -38,19 +37,12 @@ defmodule Gatehouse.GatePreflightTest do
   end
 
   setup %{tmp_dir: dir} do
-    {:ok, socket} = :gen_tcp.listen(0, ip: {127, 0, 0, 1})
-    {:ok, port} = :inet.port(socket)
-    :gen_tcp.close(socket)
+    port = Gatehouse.Ports.heavy_port()
 
-    Config.put_override(:heavy_port, port)
-    Config.put_override(:disk_floor_env, :unset)
-    Config.put_override(:root, dir)
-    Config.put_override(:docker_free_bytes, {:ok, 100 * @gib})
-
-    on_exit(fn ->
-      for key <- [:root, :docker_free_bytes, :heavy_port, :disk_floor_env],
-          do: Config.delete_override(key)
-    end)
+    Config.put_scoped(:heavy_port, port)
+    Config.put_scoped(:disk_floor_env, :unset)
+    Config.put_scoped(:root, dir)
+    Config.put_scoped(:docker_free_bytes, {:ok, 100 * @gib})
 
     {:ok, dir: dir, closed: port}
   end
@@ -295,19 +287,17 @@ defmodule Gatehouse.GatePreflightTest do
   end
 
   @tag scenario: "testing/FR-1236/S3"
-  test "a database that refuses connections ends the prepush at 75 within 10 seconds", %{
+  test "a database that refuses connections ends the prepush at 75 before any step", %{
     dir: dir,
     closed: port
   } do
     GitFixture.repo!(dir, %{"a.txt" => "a\n"})
 
-    {micros, exit} =
-      :timer.tc(fn ->
-        catch_exit(prepush(free: 40 * @gib, preflight: [database: {"127.0.0.1", port}]))
-      end)
+    # The work, not the clock: the exit code, the input it names, and no step
+    # run. The seconds it takes are the benchmark's below.
+    exit = catch_exit(prepush(free: 40 * @gib, preflight: [database: {"127.0.0.1", port}]))
 
     assert exit == {:shutdown, 75}
-    assert micros < 10_000_000
     assert_received {:mix_shell, :error, [text]}
     assert text =~ "127.0.0.1:#{port}"
     refute ran?(dir)
@@ -321,14 +311,11 @@ defmodule Gatehouse.GatePreflightTest do
     {:ok, silent} = :gen_tcp.listen(0, ip: {127, 0, 0, 1}, active: false)
     {:ok, port} = :inet.port(silent)
     # The listener accepts the connection into its backlog and never replies.
-    {micros, result} =
-      :timer.tc(fn ->
-        Preflight.run(root: dir, free: 40 * @gib, database: {"127.0.0.1", port}, timeout: 300)
-      end)
+    result =
+      Preflight.run(root: dir, free: 40 * @gib, database: {"127.0.0.1", port}, timeout: 300)
 
     assert {:gaps, [_head, line]} = result
     assert line =~ "127.0.0.1:#{port}"
-    assert micros < 2_000_000
     :gen_tcp.close(silent)
   end
 
@@ -340,15 +327,67 @@ defmodule Gatehouse.GatePreflightTest do
     {:ok, port} = :inet.port(server)
     answer = Task.async(fn -> reply(server) end)
 
-    {micros, _} =
-      :timer.tc(fn -> prepush(free: 40 * @gib, preflight: [database: {"127.0.0.1", port}]) end)
+    prepush(free: 40 * @gib, preflight: [database: {"127.0.0.1", port}])
 
-    assert micros < 10_000_000
     assert_received {:mix_shell, :info, ["preflight: ok" <> _ = line]}
 
     for check <- ~w(deps npm browser database disk mise), do: assert(line =~ check)
     assert ran?(dir)
     Task.shutdown(answer, :brutal_kill)
+  end
+
+  # A wall-clock bound in a gate-tier test grades the host's load, not the
+  # preflight (`testing/FR-1358`); the benchmark tier holds the seconds of
+  # `testing/FR-1236/S3` and `S4`, and `mix test.live` runs them.
+  describe "the preflight's seconds" do
+    @describetag :benchmark
+
+    @tag scenario: "testing/FR-1236/S3"
+    test "a refused database ends the prepush within 10 seconds", %{dir: dir, closed: port} do
+      GitFixture.repo!(dir, %{"a.txt" => "a\n"})
+
+      {micros, exit} =
+        :timer.tc(fn ->
+          catch_exit(prepush(free: 40 * @gib, preflight: [database: {"127.0.0.1", port}]))
+        end)
+
+      assert exit == {:shutdown, 75}
+      assert micros < 10_000_000
+    end
+
+    @tag scenario: "testing/FR-1236/S3"
+    test "a silent database is a gap within 2 seconds", %{dir: dir} do
+      GitFixture.repo!(dir, %{"a.txt" => "a\n"})
+      {:ok, silent} = :gen_tcp.listen(0, ip: {127, 0, 0, 1}, active: false)
+      {:ok, port} = :inet.port(silent)
+
+      {micros, result} =
+        :timer.tc(fn ->
+          Preflight.run(root: dir, free: 40 * @gib, database: {"127.0.0.1", port}, timeout: 300)
+        end)
+
+      assert {:gaps, _} = result
+      assert micros < 2_000_000
+      :gen_tcp.close(silent)
+    end
+
+    @tag scenario: "testing/FR-1236/S4"
+    test "a prepared checkout passes its preflight and its step within 10 seconds", %{dir: dir} do
+      assets!(dir, %{"node_modules/a" => package("1.0.0")}, %{
+        "node_modules/a" => package("1.0.0")
+      })
+
+      {:ok, server} = :gen_tcp.listen(0, ip: {127, 0, 0, 1}, active: false, reuseaddr: true)
+      {:ok, port} = :inet.port(server)
+      answer = Task.async(fn -> reply(server) end)
+
+      {micros, _} =
+        :timer.tc(fn -> prepush(free: 40 * @gib, preflight: [database: {"127.0.0.1", port}]) end)
+
+      assert ran?(dir)
+      assert micros < 10_000_000
+      Task.shutdown(answer, :brutal_kill)
+    end
   end
 
   defp reply(server) do

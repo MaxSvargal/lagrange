@@ -11,15 +11,18 @@ defmodule Lagrange.Loop.LimitHold do
   require Ash.Query
 
   alias Lagrange.Loop.Agent.Stream
-  alias Lagrange.Loop.Store.Hold
+  alias Lagrange.Loop.Store.{Hold, Setting}
   @strikes 3
 
   @prefix "limit:"
 
-  @doc "The account of this process: the agent CLI's configuration directory."
-  @spec account() :: String.t()
-  def account,
-    do: Lagrange.Env.get("CLAUDE_CONFIG_DIR") || Path.join(System.user_home!(), ".claude")
+  @doc """
+  The default account of `config`, the loop's settings: the agent CLI's
+  configuration directory `Lagrange.Loop.Config.config_dir/1` names, never
+  the process's `CLAUDE_CONFIG_DIR` (`coding-loop/FR-471`).
+  """
+  @spec account(keyword()) :: String.t()
+  def account(config \\ []), do: Lagrange.Loop.Config.config_dir(config)
 
   @doc "Holds `account`'s turns until `until` for `reason`, set by `by`."
   @spec place(String.t(), DateTime.t(), String.t(), String.t()) :: :ok
@@ -75,6 +78,47 @@ defmodule Lagrange.Loop.LimitHold do
     |> Enum.max(DateTime, fn -> nil end)
   end
 
+  @use_prefix "account.limit:"
+  @windows %{"seven_day" => "weekly"}
+
+  @doc """
+  Keeps `account`'s last reported use of its limit window from the turn
+  `events`: the `utilization` and `rateLimitType` of its last
+  `rate_limit_event` that carries one (`observability/FR-022`).
+  """
+  @spec observe(String.t(), [map()]) :: :ok
+  def observe(account, events) do
+    used =
+      for %{"type" => "rate_limit_event", "rate_limit_info" => %{"utilization" => u} = info} <-
+            events,
+          is_number(u),
+          do: %{
+            "used" => u,
+            "window" => Map.get(@windows, info["rateLimitType"], info["rateLimitType"])
+          }
+
+    case List.last(used) do
+      nil ->
+        :ok
+
+      use ->
+        Ash.create!(Setting, %{key: @use_prefix <> account, value: JSON.encode!(use)},
+          action: :put
+        )
+
+        :ok
+    end
+  end
+
+  @doc "Each account's last reported use of its limit window, by account."
+  @spec uses() :: %{String.t() => map()}
+  def uses do
+    for %{key: @use_prefix <> account, value: value} <- Ash.read!(Setting),
+        {:ok, %{} = use} <- [JSON.decode(value || "")],
+        into: %{},
+        do: {account, use}
+  end
+
   @doc """
   Runs `call` (an agent turn that answers `{account, result}`), and again
   after each limit refusal: holds the refused account until the refusal's
@@ -90,6 +134,7 @@ defmodule Lagrange.Loop.LimitHold do
     {account, result} = call.()
 
     with {:ok, turn} <- result,
+         :ok <- observe(account, turn.events),
          %{} = refusal <- Stream.limit(turn.events) do
       now = DateTime.utc_now()
       reset = refusal.resets_at && DateTime.from_unix!(refusal.resets_at)

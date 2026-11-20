@@ -28,6 +28,7 @@ defmodule Ops.Ship do
          :ok <- git(dir, Ops.Land.push(dir, env), [Ops.Land.keepalive() | env], "push"),
          :ok <- confirm(dir, head, env),
          :ok <- log(opts[:log], root, branches, head, main) do
+      Ops.Land.prune(root, branches)
       {:ok, head}
     end
   end

@@ -1,6 +1,5 @@
 defmodule Gatehouse.PrecommitOffloadTest do
-  # Sync: each test holds loopback ports it found by closing probes.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   # protects: testing/FR-1247, a lane's `mix precommit` that waited past the offload wait, or finds the load above the
   # cores, runs on the loop host on its exact working tree, the host's pass counts locally, a busy or silent host
@@ -46,7 +45,6 @@ defmodule Gatehouse.PrecommitOffloadTest do
   """
 
   setup %{tmp_dir: dir} do
-    first = Gatehouse.Ports.free_block(1)
     bin = Path.join(dir, "bin")
     File.mkdir_p!(bin)
 
@@ -58,7 +56,7 @@ defmodule Gatehouse.PrecommitOffloadTest do
     %{lane: lane, mirror: mirror} = lane(dir)
 
     env = [
-      {"GATEHOUSE_HEAVY_PORT", Integer.to_string(first + 100)},
+      {"GATEHOUSE_HEAVY_PORT", Integer.to_string(Gatehouse.Ports.heavy_port())},
       {"XDG_STATE_HOME", dir},
       {"GATEHOUSE_GATE_SLOT", nil},
       {"GATEHOUSE_GATE_SLOTS", "1"},
@@ -144,7 +142,7 @@ defmodule Gatehouse.PrecommitOffloadTest do
     )
   end
 
-  # A precommit as the alias runs it, its local run printing "local run"; `load` is the one-minute load it reads.
+  # A precommit as the alias runs it, its local run printing "local run"; `load` is the five-minute load it reads.
   defp precommit(context, env \\ [], load \\ 0.0) do
     start(
       context,
@@ -241,14 +239,14 @@ defmodule Gatehouse.PrecommitOffloadTest do
       release(first)
     end
 
-    test "a one-minute load above the cores moves the run at once, with a slot free", context do
+    test "a five-minute load over the ceiling moves the run at once, with a slot free", context do
       {lines, status} = context |> precommit([], 9.5) |> until_exit()
       out = Enum.join(lines, "\n")
 
       assert status == 0, out
 
       assert out =~
-               "gate slot: #{@label} moves to loop@host: the one-minute load 9.5 is above 4 cores",
+               "gate slot: #{@label} moves to loop@host: the five-minute load 9.5 is over the ceiling 6 of 4 CPUs",
              out
 
       refute out =~ "local run", out

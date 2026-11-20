@@ -213,12 +213,18 @@ defmodule Lagrange.Hosting.Beam.LaunchLimitTest do
 
       assert {:error, :no_capacity} = place(waiting)
       refute Placements.room_for?(512)
-      assert Placements.recheck_in(30) in 8..9
+
+      window_end = DateTime.add(at, 10, :second)
+      asked = DateTime.utc_now()
+      recheck = Placements.recheck_in(30)
+      answered = DateTime.utc_now()
+      # the seconds left in the window, rounded up, between the two readings
+      assert recheck * 1_000 > DateTime.diff(window_end, answered, :millisecond)
+      assert (recheck - 1) * 1_000 <= DateTime.diff(window_end, asked, :millisecond)
 
       woken = job(waiting)
       refute job_due?(woken)
       assert DateTime.before?(woken.scheduled_at, job.scheduled_at)
-      window_end = DateTime.add(at, 10, :second)
       assert abs(DateTime.diff(woken.scheduled_at, window_end, :millisecond)) <= 1_000
 
       placed_ago(first, 10)

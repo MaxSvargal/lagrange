@@ -10,7 +10,7 @@ defmodule Lagrange.Loop.ClaimsTest do
 
   defp shared!(dir, root) do
     remote = Path.join(dir, "shared.git")
-    git!(dir, ["init", "-q", "--bare", remote])
+    git!(dir, ["init", "-b", "main", "-q", "--bare", remote])
     git!(root, ["remote", "add", "server", remote])
     git!(root, ["push", "-q", "server", "main"])
     lane = Path.join(dir, "lane")
@@ -136,6 +136,25 @@ defmodule Lagrange.Loop.ClaimsTest do
 
     error = assert_raise Mix.Error, fn -> mix_loop(lane, ["claim", "d"]) end
     assert error.message =~ "lane/x on elsewhere-host"
+
+    mix_loop(lane, ["release", "--force", "d"])
+    assert_received {:mix_shell, :info, ["dropped " <> _ = said]}
+    assert said =~ "lane/x on elsewhere-host"
+    assert claim_ref(remote, "d") == ""
+  end
+
+  @tag scenario: "coding-loop/FR-241/S5"
+  test "a forced release drops another's claim from a detached HEAD, a plain one is refused", %{
+    dir: dir
+  } do
+    root = repo!(dir, %{"d" => planned()})
+    {remote, lane} = shared!(dir, root)
+    plant!(dir, remote, "d", "lane/x", "elsewhere-host", "/elsewhere", 30)
+    git!(lane, ["checkout", "-q", "--detach"])
+
+    error = assert_raise Mix.Error, fn -> mix_loop(lane, ["release", "d"]) end
+    assert error.message =~ "detached HEAD"
+    assert claim_ref(remote, "d") != ""
 
     mix_loop(lane, ["release", "--force", "d"])
     assert_received {:mix_shell, :info, ["dropped " <> _ = said]}

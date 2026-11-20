@@ -85,6 +85,40 @@ defmodule Lagrange.Hosting.VariableNamesTest do
              Product |> Runtime.config(:dev) |> tenant() |> Enum.sort()
   end
 
+  @tag subject: "deployment/FR-122/S3/a-former-socket-directory-name-still-set"
+  test "a host that still holds the former name of a socket directory sets it" do
+    with_env(LAGRANGE_TENANT_DB_HOST: nil, LAGRANGE_HOSTING_DB_HOST: "/run/tenant-pgbouncer")
+
+    assert Product |> Runtime.config(:dev) |> tenant() |> Keyword.get(:socket_dir) ==
+             "/run/tenant-pgbouncer"
+  end
+
+  @tag subject: "deployment/FR-122/S3/production-requires-the-tenant-host-and"
+  test "production requires the tenant cluster's host and port" do
+    required = for %{variable: v, required: true} <- Names.variables(Product), do: v
+
+    assert "LAGRANGE_TENANT_DB_HOST" in required
+    assert "LAGRANGE_TENANT_DB_PORT" in required
+  end
+
+  @tag subject: "deployment/FR-122/S3/model-keys-and-the-gateway-url-are-trimm"
+  test "model keys and the gateway URL are read without surrounding whitespace" do
+    with_env(
+      LAGRANGE_AI_ANTHROPIC_KEY: " anthropic-key\n",
+      LAGRANGE_AI_OPENAI_KEY: "openai-key \n",
+      LAGRANGE_AI_GATEWAY_URL: " http://gateway.example\n"
+    )
+
+    config = Product |> Runtime.config(:dev) |> at(:lagrange_hosting)
+
+    assert config[Lagrange.Hosting.AiGateway] == [
+             anthropic_key: "anthropic-key",
+             openai_key: "openai-key"
+           ]
+
+    assert config[Lagrange.Hosting.AiToken] == [gateway_url: "http://gateway.example"]
+  end
+
   @tag subject: "deployment/FR-122/S3/no-platform-variable-is-the-tenant-s-or"
   test "no platform variable is the tenant's or a generated app's", %{tmp_dir: workspace} do
     variables = Product |> Names.variables() |> Enum.map(& &1.variable)

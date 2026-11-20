@@ -12,15 +12,15 @@ defmodule Gatehouse.Tests.DurationsTest do
 
   @tag subject: "Gatehouse.Tests.Store/duration-per-file-and-tier"
   test "a duration is the median of the last five per file and tier", %{tmp_dir: dir} do
-    store = Path.join(dir, "axonn-test-passes")
+    store = Path.join(dir, "acme-test-passes")
 
     for ms <- [900, 60_000, 1200, 1000, 61_000, 1100],
-        do: Store.record_duration(store, "apps/axonn/test/a_test.exs", :machine_global, ms)
+        do: Store.record_duration(store, "apps/acme/test/a_test.exs", :machine_global, ms)
 
-    Store.record_duration(store, "apps/axonn/test/a_test.exs", :plain, 5)
+    Store.record_duration(store, "apps/acme/test/a_test.exs", :plain, 5)
 
-    assert Store.durations(store, :machine_global) == %{"apps/axonn/test/a_test.exs" => 1200}
-    assert Store.durations(store, :plain) == %{"apps/axonn/test/a_test.exs" => 5}
+    assert Store.durations(store, :machine_global) == %{"apps/acme/test/a_test.exs" => 1200}
+    assert Store.durations(store, :plain) == %{"apps/acme/test/a_test.exs" => 5}
     assert Store.durations(Path.join(dir, "elsewhere/passes"), :plain) == %{}
   end
 
@@ -28,11 +28,11 @@ defmodule Gatehouse.Tests.DurationsTest do
   test "the recorder times every file whose tests passed, machine_global ones too", %{
     tmp_dir: dir
   } do
-    store = Path.join(dir, "axonn-test-passes")
+    store = Path.join(dir, "acme-test-passes")
     run = Path.join(dir, "run.etf")
-    global = Path.join(dir, "apps/axonn/test/global_test.exs")
-    plain = Path.join(dir, "apps/axonn/test/plain_test.exs")
-    excluded = Path.join(dir, "apps/axonn/test/excluded_test.exs")
+    global = Path.join(dir, "apps/acme/test/global_test.exs")
+    plain = Path.join(dir, "apps/acme/test/plain_test.exs")
+    excluded = Path.join(dir, "apps/acme/test/excluded_test.exs")
 
     File.write!(
       run,
@@ -49,7 +49,7 @@ defmodule Gatehouse.Tests.DurationsTest do
     for {module, file, tags, state} <- [
           {Global, global, %{machine_global: true}, nil},
           {Plain, plain, %{}, nil},
-          {Failing, Path.join(dir, "apps/axonn/test/failing_test.exs"), %{}, {:failed, []}},
+          {Failing, Path.join(dir, "apps/acme/test/failing_test.exs"), %{}, {:failed, []}},
           {Excluded, excluded, %{}, {:excluded, "machine_global"}}
         ] do
       GenServer.cast(recorder, {:module_started, %ExUnit.TestModule{name: module, file: file}})
@@ -66,21 +66,21 @@ defmodule Gatehouse.Tests.DurationsTest do
     GenServer.cast(recorder, {:suite_finished, %{}})
     GenServer.stop(recorder)
 
-    assert %{"apps/axonn/test/global_test.exs" => global_ms} =
+    assert %{"apps/acme/test/global_test.exs" => global_ms} =
              Store.durations(store, :machine_global)
 
     assert is_integer(global_ms) and global_ms >= 0
-    assert Map.keys(Store.durations(store, :plain)) == ["apps/axonn/test/plain_test.exs"]
+    assert Map.keys(Store.durations(store, :plain)) == ["apps/acme/test/plain_test.exs"]
   end
 
   @tag subject: "Gatehouse.Tests.Recorder/whole-file-skip-is-no-pass"
   test "a file whose every test was excluded is recorded as a skip, never as a pass", %{
     tmp_dir: dir
   } do
-    store = Path.join(dir, "axonn-test-passes")
+    store = Path.join(dir, "acme-test-passes")
     run = Path.join(dir, "run.etf")
-    excluded = Path.join(dir, "apps/axonn/test/excluded_test.exs")
-    mixed = Path.join(dir, "apps/axonn/test/mixed_test.exs")
+    excluded = Path.join(dir, "apps/acme/test/excluded_test.exs")
+    mixed = Path.join(dir, "apps/acme/test/mixed_test.exs")
 
     File.write!(
       run,
@@ -119,10 +119,10 @@ defmodule Gatehouse.Tests.DurationsTest do
   test "a machine_global pass is recorded, a mixed file's once both lanes passed", %{
     tmp_dir: dir
   } do
-    store = Path.join(dir, "axonn-test-passes")
+    store = Path.join(dir, "acme-test-passes")
     run = Path.join(dir, "run.etf")
-    global = Path.join(dir, "apps/axonn/test/global_test.exs")
-    mixed = Path.join(dir, "apps/axonn/test/mixed_test.exs")
+    global = Path.join(dir, "apps/acme/test/global_test.exs")
+    mixed = Path.join(dir, "apps/acme/test/mixed_test.exs")
 
     File.write!(
       run,
@@ -200,19 +200,19 @@ defmodule Gatehouse.Tests.DurationsTest do
 
   @tag subject: "Gatehouse.Tests.Affected/recorded-lane-time-orders-lanes"
   test "a lane's recorded wall time orders it when its file set ran before", %{tmp_dir: dir} do
-    store = Path.join(dir, "axonn-test-passes")
-    a = {"axonn-1of2", "apps/axonn", ["--max-cases", "4", "test/a_test.exs"], []}
-    b = {"axonn-2of2", "apps/axonn", ~w(--max-cases 4 test/c_test.exs test/b_test.exs), []}
+    store = Path.join(dir, "acme-test-passes")
+    a = {"acme-1of2", "apps/acme", ["--max-cases", "4", "test/a_test.exs"], []}
+    b = {"acme-2of2", "apps/acme", ~w(--max-cases 4 test/c_test.exs test/b_test.exs), []}
     predicted = [{9000, a}, {7000, b}]
 
     assert Affected.longest_first(predicted, Store.durations(store, :lane)) == [a, b]
 
-    key = Affected.lane_key("apps/axonn", ~w(test/b_test.exs --max-cases 8 test/c_test.exs))
+    key = Affected.lane_key("apps/acme", ~w(test/b_test.exs --max-cases 8 test/c_test.exs))
     Store.record_duration(store, key, :lane, 12_000)
 
     assert Affected.longest_first(predicted, Store.durations(store, :lane)) == [b, a]
 
     refute Affected.lane_key("apps/other", ["test/a_test.exs"]) ==
-             Affected.lane_key("apps/axonn", ["test/a_test.exs"])
+             Affected.lane_key("apps/acme", ["test/a_test.exs"])
   end
 end

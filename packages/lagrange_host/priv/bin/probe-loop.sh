@@ -100,7 +100,7 @@ EOS
         profile=$HOME/.config/lagrange/loop_host.exs
         stamp=$(cat "$HOME/.local/state/lagrange/loop_setup.$a" 2>/dev/null)
         if [ -r "$lock" ] && [ -r "$profile" ] && command -v sha256sum >/dev/null 2>&1 &&
-          [ "$stamp" != "$(printf '%s %s\n' "$(sha256sum < "$lock")" "$(sha256sum < "$profile")")" ]; then
+          [ "$stamp" != "$(printf '%s %s %s\n' "$(sha256sum < "$lock")" "$(sha256sum < "$profile")" "$(git -C "$path" rev-parse HEAD 2>/dev/null || echo none)")" ]; then
           row warn "clone:$a" "$path has changed since its last successful setup; the next converge runs it again"
         else
           row ok "clone:$a" "$path, set up"
@@ -175,8 +175,8 @@ for key, on in enabled.items():
       fi
       ;;
     archive)
-      # a=archive name
-      if mix archive 2>&1 | grep -F -- "$a-" >/dev/null 2>&1; then
+      # a=archive name, read from the account's own ~/.mix as the loop unit and the converge read it
+      if env -u MIX_HOME -u MIX_ARCHIVES mix archive 2>&1 | grep -F -- "$a-" >/dev/null 2>&1; then
         row ok "$a" "the Hex archive is installed"
       else
         row fail "$a" "$acct holds no $a archive in mix archive"
@@ -199,6 +199,21 @@ for key, on in enabled.items():
         row fail "unit:$a" "$name.service is ${state:-inactive} but the row asks for watch; the next converge enables it"
       else
         row warn "unit:$a" "$name.service is ${state:-inactive}; set watch on the account's row to run the loop"
+      fi
+      ;;
+    source)
+      # a=record b=commit c=ref (deployment/FR-476)
+      if [ ! -r "$a" ]; then
+        row warn lagrange "$a holds no record of the Lagrange revision this host was converged from; mix host.converge --check lists what a converge from $b ($c) would change"
+        continue
+      fi
+      hc=$(sed -n 's/^commit //p' "$a" | head1)
+      hr=$(sed -n 's/^ref //p' "$a" | head1)
+      ht=$(sed -n 's/^tags //p' "$a" | head1)
+      if [ -n "$hc" ] && [ "$hc" = "$b" ]; then
+        row ok lagrange "$hc ($hr), tags ${ht:-all}"
+      else
+        row warn lagrange "converged from ${hc:-no commit} ($hr) with tags ${ht:-all}; this repository converges from $b ($c): mix host.converge --check lists the files that differ"
       fi
       ;;
     agent)

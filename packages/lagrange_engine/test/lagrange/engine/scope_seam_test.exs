@@ -5,7 +5,7 @@ defmodule Lagrange.Engine.ScopeSeamTest do
   ## Why this file exists separately, and why it pays for a real schema
 
   Every policy in `Lagrange.Engine` scopes on `^context(:tenant_id)`.
-  `Axonn.Engine.SkeletonTest` supplies that context by hand, which makes it fast
+  `Acme.Engine.SkeletonTest` supplies that context by hand, which makes it fast
   and proves the policies *work* -- and proves nothing about whether anything in
   the platform ever supplies it. That is the corpus's eighth failure mode
   exactly: two halves, each correct, with no test crossing between them.
@@ -44,7 +44,7 @@ defmodule Lagrange.Engine.ScopeSeamTest do
      project_a: project_a}
   end
 
-  @tag subject: "Lagrange.Engine/scope-built-axonn-scope-carries"
+  @tag subject: "Lagrange.Engine/scope-built-acme-scope-carries"
   test "a scope built by Lagrange.Scope carries the tenant these policies read", ctx do
     # If `Ash.Scope.ToOpts.get_context/1` ever stopped supplying `:tenant_id`,
     # this create is the first thing that would fail -- and every hand-built

@@ -1,0 +1,39 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1354/S1
+    test: test/gatehouse/heavy_cancel_test.exs
+    app: gatehouse
+  - id: testing/FR-1354/S2
+    test: test/gatehouse/heavy_cancel_test.exs
+    app: gatehouse
+  - id: testing/FR-1355/S1
+    test: test/gatehouse/heavy_signal_test.exs
+    app: gatehouse
+  - id: testing/FR-1355/S2
+    test: test/gatehouse/heavy_signal_test.exs
+    app: gatehouse
+  - id: testing/FR-1355/S3
+    test: test/gatehouse/heavy_signal_test.exs
+    app: gatehouse
+  - id: testing/FR-1356/S1
+    test: test/gatehouse/heavy_hang_test.exs
+    app: gatehouse
+  - id: testing/FR-1356/S2
+    test: test/gatehouse/heavy_hang_test.exs
+    app: gatehouse
+  - id: testing/FR-1356/S3
+    test: test/gatehouse/heavy_hang_test.exs
+    app: gatehouse
+  - id: testing/FR-1357/S1
+    test: test/gatehouse/tests/reach_replay_test.exs
+    app: gatehouse
+  - id: testing/FR-1357/S2
+    test: test/gatehouse/tests/reach_replay_test.exs
+    app: gatehouse

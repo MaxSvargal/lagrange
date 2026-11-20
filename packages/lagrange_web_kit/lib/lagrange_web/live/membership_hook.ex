@@ -22,7 +22,7 @@ defmodule LagrangeWeb.Live.MembershipHook do
   `LagrangeWeb.Plugs.BindOrganization` put on the conn; the connected mount reads
   it afresh.
   """
-  @moduledoc tier: :internal, facade: LagrangeWeb.Shell.Hooks
+  @moduledoc tier: :internal, facade: LagrangeWeb.Hooks
   import Phoenix.Component, only: [assign: 3, assign_new: 3]
   import Phoenix.LiveView, only: [attach_hook: 4, redirect: 2]
 

@@ -156,7 +156,9 @@ defmodule Gatehouse.OpenSpec.DependencyMet do
   defp names_module?(text, module),
     do: Regex.match?(~r/(?<![\w.])#{Regex.escape(module)}(?!\w|\.[A-Z])/, text)
 
-  defp defined(root, settings) do
+  @doc "The exact names of the modules the source directories under `root` define."
+  @spec defined(Path.t(), keyword()) :: MapSet.t(String.t())
+  def defined(root, settings) do
     cache? = Path.expand(root) == Path.expand(Gatehouse.Config.root())
     root |> ScenarioLinks.definitions(cache?, settings) |> Map.keys() |> MapSet.new()
   end

@@ -4,25 +4,8 @@ defmodule LagrangeHost do
   @moduledoc """
   A product's host, run from the product's own data (`deployment/FR-083`).
 
-  The product keeps `ops/host.exs`, an Elixir map:
-
-  * `kind` -- `:product`, the default, or `:host` for a host repo, which declares the
-    machine and its tenants and has no release (`deployment/FR-227`).
-  * `kind: :loop_host` -- a machine that runs coding loops and serves nothing: no `release`,
-    its inventory lists it under the `loop` group, and `lagrange_loop_owner`,
-    `lagrange_loop_repos` and `lagrange_loop_claude_accounts` hold its rows (`deployment/FR-247`).
-  * `release` -- the Mix release name, required of a product and refused of a host.
-  * `inventory`, `playbook` -- the Ansible inventory and playbook, relative to the product root.
-  * `roles` -- the product's own roles directory; a role there shadows the package's role of the same name.
-  * `pin` -- the file naming `ANSIBLE_CORE`, the Ansible release `host.converge` runs under.
-  * `push_tags` -- the playbook tags a push deploy converges on its host before it sends the
-    checkout, in place of `runtime` (`deployment/FR-267`).
-  * `status` -- the host's status reader, `/usr/local/bin/<release>-status` for a host guest.
-  * `settle` -- the seconds `host.deploy` reads the journal for after a cutover, 120.
-
-  The package's roles and scripts are in `priv/`, and `host.converge` hands Ansible the
-  product's roles first, then the package's, then those of every other package that keeps a
-  `priv/ansible/roles/roles.exs` (`LagrangeHost.Playbook`).
+  The product keeps `ops/host.exs`, an Elixir map; `load/1` lists its keys. The package's
+  roles and scripts are in `priv/`, and `roles_path/2` names the order Ansible searches.
   """
 
   @config_file "ops/host.exs"
@@ -38,7 +21,9 @@ defmodule LagrangeHost do
     pin: "ops/ansible/tools.pin",
     push_tags: [],
     status: "/usr/local/bin/lagrange-status",
-    settle: 120
+    settle: 120,
+    published_sample: :all,
+    fleet: nil
   }
 
   @type config :: %{
@@ -50,14 +35,43 @@ defmodule LagrangeHost do
           pin: String.t(),
           push_tags: [String.t()],
           status: String.t(),
-          settle: non_neg_integer()
+          settle: non_neg_integer(),
+          published_sample: :all | pos_integer(),
+          fleet: Path.t() | nil
         }
+
+  @doc "The term the Elixir data file at `path` evaluates to: a host file or a fleet file."
+  @spec data!(Path.t()) :: term()
+  def data!(path) do
+    {data, _binding} = Code.eval_file(path)
+    data
+  end
 
   @doc """
   The product's or the host repo's `ops/host.exs` under `root`, with the defaults filled in.
 
   A host declaration has no release and its inventory lists `lagrange_tenants` without
   `lagrange_host`. A product's inventory sets at most one of the two (`deployment/FR-227`).
+
+  The keys of `ops/host.exs`:
+
+  * `kind` -- `:product`, the default, or `:host` for a host repo, which declares the
+    machine and its tenants and has no release (`deployment/FR-227`).
+  * `kind: :loop_host` -- a machine that runs coding loops and serves nothing: no `release`,
+    its inventory lists it under the `loop` group, and `lagrange_loop_owner`,
+    `lagrange_loop_repos` and `lagrange_loop_claude_accounts` hold its rows (`deployment/FR-247`).
+  * `release` -- the Mix release name, required of a product and refused of a host.
+  * `inventory`, `playbook` -- the Ansible inventory and playbook, relative to the product root.
+  * `roles` -- the product's own roles directory; a role there shadows the package's role of the same name.
+  * `pin` -- the file naming `ANSIBLE_CORE`, the Ansible release `host.converge` runs under.
+  * `push_tags` -- the playbook tags a push deploy converges on its host before it sends the
+    checkout, in place of `runtime` (`deployment/FR-267`).
+  * `status` -- the host's status reader, `/usr/local/bin/<release>-status` for a host guest.
+  * `settle` -- the seconds `host.deploy` reads the journal for after a cutover, 120.
+  * `published_sample` -- how many published hostnames `host.deploy` requests after a
+    cutover, `:all` or a count (`deployment/FR-311`).
+  * `fleet` -- a fleet file, relative to the repository, whose links this host takes at
+    converge (`deployment/FR-479`).
   """
   @spec load(Path.t()) :: config()
   def load(root) do
@@ -66,9 +80,17 @@ defmodule LagrangeHost do
     File.regular?(path) ||
       raise ArgumentError, "#{path} is missing; a product keeps its host data in #{@config_file}"
 
-    {data, _binding} = Code.eval_file(path)
-    config = Map.merge(@defaults, Map.new(data))
+    config = Map.merge(@defaults, Map.new(data!(path)))
     declared!(config, path, LagrangeHost.Inventory.plays(config, root))
+
+    with %{published_sample: sample}
+         when sample != :all and not (is_integer(sample) and sample > 0) <-
+           config,
+         do:
+           raise(
+             ArgumentError,
+             "#{path}: published_sample is #{inspect(sample)}; set :all or a positive count"
+           )
 
     with %{kind: :loop_host} <- config,
          {:error, message} <- LagrangeHost.Inventory.loop_rows(config, root),
@@ -132,12 +154,15 @@ defmodule LagrangeHost do
   end
 
   @doc false
-  @spec host_command(config(), :status | :capabilities | :health) :: [String.t()]
+  @spec host_command(config(), :status | :capabilities | :health | :eval) :: [String.t()]
   def host_command(config, :status), do: ["sudo", config.status]
 
-  def host_command(config, action) when action in [:capabilities, :health] do
+  def host_command(config, action) when action in [:capabilities, :health, :eval] do
     script =
-      Map.fetch!(%{capabilities: "probe-capabilities.sh", health: "host-health.sh"}, action)
+      Map.fetch!(
+        %{capabilities: "probe-capabilities.sh", health: "host-health.sh", eval: "host-eval.sh"},
+        action
+      )
 
     [
       "sudo",
@@ -191,7 +216,13 @@ defmodule LagrangeHost do
   @spec demo_root() :: Path.t()
   def demo_root, do: Path.join(priv(), "demo")
 
-  @doc "The roles path Ansible searches: the product's roles, this package's, then every other package's."
+  @doc """
+  The roles path Ansible searches: the product's roles, this package's, then every other package's.
+
+  The package's roles and scripts are in `priv/`, and `host.converge` hands Ansible the
+  product's roles first, then the package's, then those of every other package that keeps a
+  `priv/ansible/roles/roles.exs` (`LagrangeHost.Playbook`).
+  """
   @spec roles_path(config(), Path.t()) :: String.t()
   def roles_path(config, root),
     do: Enum.join([Path.expand(config.roles, root) | LagrangeHost.Playbook.package_dirs()], ":")
@@ -219,6 +250,7 @@ defmodule LagrangeHost do
   @spec converge(config(), Path.t(), keyword()) :: {String.t(), [String.t()], keyword()}
   def converge(config, root, opts \\ []) do
     playbook = Path.expand(config.playbook, root)
+    vars = Keyword.get(opts, :vars, System.get_env())
 
     args =
       ["--from", "ansible-core==" <> ansible_core(config, root), "ansible-playbook", playbook] ++
@@ -234,11 +266,10 @@ defmodule LagrangeHost do
       {"LAGRANGE_PRODUCT", config.release},
       {"LAGRANGE_SERVICES_FILE",
        Path.join(
-         System.get_env("LAGRANGE_PATH") || Path.join(root, "deps/lagrange"),
+         Map.get(vars, "LAGRANGE_PATH") || Path.join(root, "deps/lagrange"),
          "services.env"
        )}
-      | check_report(opts[:check_report]) ++
-          LagrangeHost.Proxy.env(Keyword.get(opts, :vars, System.get_env()))
+      | check_report(opts[:check_report]) ++ LagrangeHost.Proxy.env(vars)
     ]
 
     {"uvx", args, [cd: Path.dirname(playbook), env: env, stderr_to_stdout: true]}

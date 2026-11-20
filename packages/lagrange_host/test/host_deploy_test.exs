@@ -226,7 +226,7 @@ defmodule LagrangeHost.HostDeployTest do
 
   defp commit!(repo) do
     File.mkdir_p!(repo)
-    git!(repo, ["init", "-q"])
+    git!(repo, ["init", "-b", "main", "-q"])
     git!(repo, ["add", "."])
     git!(repo, ~w(-c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -qm init))
   end

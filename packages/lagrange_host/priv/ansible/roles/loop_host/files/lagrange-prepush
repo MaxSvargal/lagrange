@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Managed by ops/ansible (role loop_host, deployment/FR-256, deployment/FR-259, deployment/FR-263, deployment/FR-294, deployment/FR-295, deployment/FR-317, deployment/FR-318, deployment/FR-358, deployment/FR-359, deployment/FR-386, deployment/FR-416, deployment/FR-417, coding-loop/FR-389, testing/FR-1231).
+# Managed by ops/ansible (role loop_host, deployment/FR-256, deployment/FR-259, deployment/FR-263, deployment/FR-294, deployment/FR-295, deployment/FR-317, deployment/FR-318, deployment/FR-358, deployment/FR-359, deployment/FR-386, deployment/FR-416, deployment/FR-417, deployment/FR-423, coding-loop/FR-389, testing/FR-1231).
 #
 # Run `mix prepush` for a branch in a free seat's prepush clone, detached:
 #   lagrange-prepush [--keep-going] [REPO] BRANCH [SHA [SINCE|--nightly]]  start; print the unit, log and exit file,
@@ -7,7 +7,8 @@
 #                                         REPO names a repository marked prepush (settings in
 #                                         prepush-REPO.env); without it the first one is used (deployment/FR-360);
 #                                         SINCE runs `mix prepush --since SINCE`, --nightly runs
-#                                         `mix prepush` and then `mix test.tiers`
+#                                         `mix prepush` and then `mix test.tiers` where `mix help test.tiers` exits 0,
+#                                         else logs `tiers: none defined` and exits with the exit of `mix prepush`
 #                                         The test step stops at its first red lane: the unit's GATEHOUSE_KEEP_GOING is
 #                                         PREPUSH_KEEP_GOING, 0 when the settings hold none. --keep-going, and every
 #                                         --nightly run, sets 1 and starts every lane; a queued run keeps --keep-going
@@ -498,8 +499,11 @@ systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --sl
     # base moved after its wait (testing/FR-1316).
     ( LAGRANGE_PREPUSH_CONF="$conf" "$self" --refresh "$s" \
       && run_gate \
-      && { [ -z "$nightly" ] || LAGRANGE_TOPOLOGY_CONTAINER=1 mix test.tiers; } ) > "$log" 2>&1
+      && { [ -z "$nightly" ] || if mix help test.tiers >/dev/null 2>&1; then LAGRANGE_TOPOLOGY_CONTAINER=1 mix test.tiers; else echo "tiers: none defined"; fi; } ) > "$log" 2>&1
     code=$?
+    # A nightly of a product that defines no tiers task ends with the exit of its prepush and says so (deployment/FR-423).
+    note=""
+    if [ -n "$nightly" ] && grep -qx "tiers: none defined" "$log"; then note="tiers: none defined"; fi
     # The commit the steps proved: the merge R of a refreshed run, else SHA.
     proved_commit="$sha"
     [ ! -s "$stem.refreshed" ] || proved_commit="$(cut -d " " -f 2 "$stem.refreshed")"
@@ -535,6 +539,7 @@ systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --sl
     fi
     # A refreshed run names the merge it proved, and the commit it started on as refreshed_from (deployment/FR-417).
     [ "$proved_commit" = "$sha" ] || set -- "$@" refreshed_from="$sha"
+    [ -z "$note" ] || set -- "$@" note="$note"
     [ -z "$verdict" ] || "$verdict" end "$gate" "$proved_commit" "$run" "$code" base="$base" "$@" || true
   ' sh "$branch" "$sha" "$log" "$done_file" "$since" "$nightly" "${queue:+1}" "${PREPUSH_REPO:-}" "$vfile" "$verdict" "$gate" \
   "${LAGRANGE_VERDICTS:-}" "$self" "$conf" "$s"

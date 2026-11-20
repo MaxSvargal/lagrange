@@ -1,6 +1,5 @@
 defmodule Gatehouse.HeavyRunTurnsTest do
-  # Sync: each test holds loopback ports it found by closing probes.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   # protects: testing/FR-1094, a run takes as many concurrent scenario turns as the Docker VM can carry
 
@@ -15,7 +14,7 @@ defmodule Gatehouse.HeavyRunTurnsTest do
   @lane_slots 4
 
   setup %{tmp_dir: dir} do
-    port = Gatehouse.Ports.free_block(16) + 2
+    port = Gatehouse.Ports.heavy_port()
     bin = Path.join(dir, "bin")
     File.mkdir_p!(bin)
 

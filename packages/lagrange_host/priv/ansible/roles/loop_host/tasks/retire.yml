@@ -36,7 +36,11 @@
         done
         on=""
         for u in lagrange-green.path lagrange-green.service lagrange-green.timer lagrange-green-full.timer $engine $loops; do
-          systemctl --user is-enabled "$u" >/dev/null 2>&1 || systemctl --user is-active "$u" >/dev/null 2>&1 || continue
+          # A static or indirect unit exits 0 from is-enabled but cannot be disabled: only a link or a running unit counts.
+          case "$(systemctl --user is-enabled "$u" 2>/dev/null)" in
+            enabled*|linked*|alias) ;;
+            *) systemctl --user is-active "$u" >/dev/null 2>&1 || continue ;;
+          esac
           on="$on $u"
           echo "retired: $u"
         done

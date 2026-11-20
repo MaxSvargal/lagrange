@@ -19,8 +19,8 @@ command line, `mix lagrange.loop` followed by the command and its
 arguments. The loop then runs the same way it does on its machine.
 
 `--by orchestrator` goes on every deciding command you call on your own:
-`answer`, `approve`, `priority`, `pause`, `resume`, `deploy`, `escalate`,
-`accept`, `reject`. Drop it only when you relay the operator's own words
+`answer`, `approve`, `priority`, `pause`, `resume`, `stop`, `deploy`,
+`escalate`, `accept`, `reject`. Drop it only when you relay the operator's own words
 or the operator named the act. `accept` and `reject` are the person's
 even then: relay them only with the operator's explicit words.
 
@@ -60,13 +60,17 @@ decided itself; read them in your review beside the open asks.
 | `priority CHANGE N` (N as none clears it) | order of startable changes |
 | `pause LOOP` / `pause --all` / `pause --staging` | stop starts on a loop, the machine, or staging deploys |
 | `resume LOOP` / `resume --all` / `resume --staging` | lift a hold you set, or the staging hold once its cause is fixed |
+| `pause --change CHANGE [--reason TEXT]` | hold one change and stop the loops that run it, their work kept and claims released; every other change keeps running |
+| `resume --change CHANGE` | lift that change's hold; the plain `resume` leaves it |
 | `deploy --staging` | deploy the stable base head to staging out of turn |
 | `escalate ITEM --reason TEXT` | send an item to the person; use it when the item turns out to be product or escalation |
 | `comment CHANGE TEXT` | a finding on a landed change; it becomes a follow-up draft |
 | `plan CHANGE --note TEXT` | send a running change back to its planner at the next task boundary |
 | `tune KNOB VALUE --reason TEXT` | move a knob within its bounds |
 | `gc` (after `gc --dry-run`) | remove worktrees and branches of ended runs |
-| `stop LOOP` | end a loop's process after the step in progress; prefer `pause` |
+| `stop --loop RUN [--reason TEXT]` | stop one live loop's unit now, never by hand with systemctl or kill; its worktree and commits stay, it ends stopped, not orphaned, and the loop host keeps its claim on the change |
+| `stop --loop RUN --release` | the same, and the claim is dropped so the watch may start the change again from the run's branch |
+| `stop --loop RUN --hold CHANGE --release` | hand the change back to be worked outside the loop: the `change:` hold keeps the watch off it until `resume --change CHANGE` |
 | `run CHANGE --detach --from RUN` | continue a run `gc` reports as interrupted |
 
 ## The person's (never call on your own)
@@ -84,16 +88,17 @@ setting `limits`. The loop runs `watch` as a service; you do not call it.
 | `mix gatehouse.openspec.status` | change status and its findings |
 | `mix gatehouse.openspec.check` | every OpenSpec process check |
 | `mix gatehouse.openspec.ids` | requirement id collisions |
+| `mix gatehouse.openspec.renumber CHANGE` | moves a draft change's ids another change or a spec holds to reserved ones, in the change and the branch's files; writes, never commits |
 | `mix gatehouse.openspec.id_next` | the next free requirement id of a capability, for a draft you write |
 | `mix gatehouse.brief --change CHANGE` | a lane's brief |
 | `mix gatehouse.handback` | trial merge of one lane with the base and whole-tree checks, when it lands alone |
 | `mix lagrange.land BRANCH... --name NAME` | land a batch of finished lanes: merge in a `land/` tree, one prepush, print the push |
-| `mix gatehouse.openspec.task_commit CHANGE TASK` | the one task commit shape the runner writes; a lane commits each task with it |
-| `mix precommit` | the commit gate, after each task |
+| `mix gatehouse.openspec.task_commit CHANGE --ticked` | a lane's one commit at its end, of every task the staged `tasks.md` ticks (`CHANGE TASK`: one task, the runner's shape and a lane's checkpoint) |
+| `mix precommit` | an optional dry run of the commit gate; an actor's commit runs it in the `pre-commit` hook on the staged tree, reusing step passes by key |
 | `mix prepush` | the whole-tree gate, before a merge into the base |
 | `lagrange-prepush [--supersede] [REPO] BRANCH [SHA]` on the loop host | one prepush runs per repository and branch: a start of a sibling sha is refused with exit 2 naming the live run, `--supersede` cancels it, and a start of a sha already queued or running attaches to it (`deployment/FR-393`) |
 | `lagrange-prepush --attach [REPO] BRANCH`, `--wait SHA` | reattach to the newest run of a branch, or wait on a run again after a lost wait; a killed waiter leaves the run alone, and `--wait` can repeat (`deployment/FR-394`) |
-| `mix gatehouse.heavy cancel ID [--note TEXT]` | end a queued heavy run before it starts, exit 130; a running or ended run is refused |
+| `mix gatehouse.heavy cancel ID [--note TEXT]` | stop your own heavy run by the id `enqueue` printed: a queued one before it starts, a running one with every process it started, exit 130; an ended run is refused. Never `pkill` or `killall` a run by name |
 | `mix gatehouse.metrics [--repo PATH]...` | the weekly report: cost, speed and quality against their targets; each `MISSED` becomes a lane or a person item |
 | `mix host.status` | staging host state |
 | `openspec validate CHANGE --strict` | a draft you wrote |

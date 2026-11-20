@@ -23,7 +23,7 @@ defmodule Lagrange.Hosting.PrewarmRebuildTest do
     prewarm = Path.join(tmp, "prewarm")
 
     File.mkdir_p!(dep)
-    git!(dep, ["init", "-q"])
+    git!(dep, ["init", "-b", "main", "-q"])
     for version <- [@old, @new], do: release!(dep, version)
 
     File.mkdir_p!(Path.join(app, "lib"))
@@ -35,6 +35,7 @@ defmodule Lagrange.Hosting.PrewarmRebuildTest do
     sh!(app, "mix deps.get && mix compile")
     File.mkdir_p!(prewarm)
     for name <- ~w(mix.lock deps _build), do: sh!(app, "cp -a #{name} #{prewarm}/")
+    sh!(prewarm, "cksum <mix.lock >.complete")
     File.rm_rf!(Path.join(app, "deps"))
     File.rm_rf!(Path.join(app, "_build"))
     File.rm!(Path.join(app, "mix.lock"))
@@ -88,7 +89,7 @@ defmodule Lagrange.Hosting.PrewarmRebuildTest do
   test "a parent of a dependency fetched under an unchanged lock compiles against it", ctx do
     mid = Path.join(ctx.tmp_dir, "mid")
     File.mkdir_p!(Path.join(mid, "lib"))
-    git!(mid, ["init", "-q"])
+    git!(mid, ["init", "-b", "main", "-q"])
 
     File.write!(Path.join(mid, "mix.exs"), """
     defmodule Mid.MixProject do

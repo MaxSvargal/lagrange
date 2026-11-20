@@ -45,8 +45,8 @@ defmodule LagrangeWebKit.SecurityHeadersTest do
   end
 
   test "an endpoint's socket source keeps a port only when it is not the default" do
-    assert CSP.socket_source("https://admin.axonn.test") == "wss://admin.axonn.test"
-    assert CSP.socket_source("https://admin.axonn.test:443") == "wss://admin.axonn.test"
+    assert CSP.socket_source("https://admin.acme.test") == "wss://admin.acme.test"
+    assert CSP.socket_source("https://admin.acme.test:443") == "wss://admin.acme.test"
     assert CSP.socket_source("http://localhost:4001") == "ws://localhost:4001"
   end
 

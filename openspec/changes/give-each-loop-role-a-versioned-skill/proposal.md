@@ -55,6 +55,37 @@ prompt assembled in Lagrange code). Lagrange ships the rest.
 - **Every Lagrange skill ships an eval set** (`verification/FR-1061`):
   a few graded prompts under `evals/`, run on the live tier.
 
+## Amendment 2026-11-18 (rules and gates review)
+
+Added, closing rules review F8 (change C9):
+
+- A product's tracked copy of `lagrange-lane-protocol` drifted from the
+  shipped one (it says never push and commit per task; the shipped skill
+  says `mix gatehouse.lane.push` and one commit at the lane's end), the
+  product's read-only list stops any agent refreshing it, and the loop's
+  preflight still accepts it: `Lagrange.Loop.Preflight.protocol/1`
+  (`packages/lagrange_loop/lib/lagrange/loop/preflight.ex:72-82`) asks
+  `Lagrange.Loop.Skills.find/3` for the name only.
+- **The loop runs only the shipped skill text** (`coding-loop/FR-544`):
+  preflight compares the hash of each `lagrange-*` skill a role invokes
+  with the same skill in the resolved `gatehouse_openspec`, and refuses
+  a copy that differs, naming both hashes and the install command.
+- **A product adds to a Lagrange skill through its own skill**
+  (`coding-loop/FR-545`): `loop: [skills: [extends:]]` names a product
+  skill per Lagrange skill, the prompt and the shipped skill tell the
+  session to load it after the Lagrange one, and preflight refuses an
+  extension named `lagrange-*` or one that does not resolve.
+- **Skill rule sections are generated** (`verification/FR-1334`): the
+  rule sections of the shipped `lagrange-*` skills sit between generated
+  markers, written from the rules registry of
+  `declare-every-rule-in-one-registry`; a hand edit inside the markers
+  fails the plugin test.
+- It deletes the name-only `protocol/1` preflight check (replaced by the
+  hash check) and the hand-written rule lines of the skills (replaced by
+  the generated block).
+- New dependency: `declare-every-rule-in-one-registry`, which owns the
+  rule entries and the generator this change calls.
+
 ## Non-Goals
 
 - Editing the product's own skills (`openspec-propose`,
@@ -63,6 +94,9 @@ prompt assembled in Lagrange code). Lagrange ships the rest.
   files with `references/`, loaded the way each agent tool loads them.
 - Building the loop's runner; `run-the-loop-the-same-on-every-host`
   makes the runner call the same task commit and skills.
+- The rules registry and its generator: `declare-every-rule-in-one-registry`
+  owns both; this change only places the generated block in the skills.
+- Removing a product's vendored copy: the product's own change does it.
 
 ## Capabilities
 
@@ -72,8 +106,10 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: adds `coding-loop/FR-145` to `coding-loop/FR-147`.
-- `verification`: adds `verification/FR-1060` and `verification/FR-1061`.
+- `coding-loop`: adds `coding-loop/FR-145` to `coding-loop/FR-147`,
+  `coding-loop/FR-544` and `coding-loop/FR-545`.
+- `verification`: adds `verification/FR-1060`, `verification/FR-1061`
+  and `verification/FR-1334`.
 
 ## Impact
 
@@ -98,6 +134,19 @@ None.
   state a rule in full; the skills only remove the need.
 - A product's loop through `run-the-loop-the-same-on-every-host`.
   Cost: none past installing the plugin it already installs.
+- `packages/lagrange_loop/lib/lagrange/loop/preflight.ex` refuses, in
+  every product, a `lagrange-*` skill copy that differs from the
+  resolved package. Cost: a product with an edited tracked copy deletes
+  it or reinstalls it with `mix gatehouse.openspec.skills`, and moves its
+  own lines into a product skill named under `loop: [skills: [extends:]]`.
+  Escape hatch: none for the copy; the extension skill holds any
+  product rule.
+
+## Depends on
+
+- `declare-every-rule-in-one-registry` (amendment): it owns the rule
+  entries and the generator whose output fills the skills' rule block
+  (`verification/FR-1334`).
 
 ## Evidence
 

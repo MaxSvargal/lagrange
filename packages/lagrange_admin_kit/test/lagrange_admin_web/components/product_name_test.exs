@@ -11,10 +11,10 @@ defmodule LagrangeAdminWeb.ProductNameTest do
   @tag scenario: "platform/FR-103/S2"
   test "the product's declared name holds in the page titles and the admin root" do
     LagrangeTestKit.Config.with_config(:lagrange_kernel, %{
-      :product => Lagrange.Platform.Test.NamedProduct.named("Axonn")
+      :product => Lagrange.Platform.Test.NamedProduct.named("Acme")
     })
 
-    assert names() == %{studio: "Axonn", admin: "Axonn admin", app: "Axonn"}
+    assert names() == %{studio: "Acme", admin: "Acme admin", app: "Acme"}
   end
 
   defp names do
