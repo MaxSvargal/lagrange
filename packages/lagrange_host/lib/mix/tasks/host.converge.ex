@@ -11,6 +11,11 @@ defmodule Mix.Tasks.Host.Converge do
   `--tags access` converges the `access` role alone, sshd included, and the tasks tagged
   `always` (`deployment/FR-477`); its dry run names the roles the tags select.
 
+  Each converge prints the Lagrange commit it runs from and warns when it is not the
+  `lagrange` pin of `mix.lock` (`deployment/FR-474`). `--host NAME --lagrange REF` converges
+  that one host from a clone of the Lagrange checkout at `REF`, under `_build/lagrange/`
+  (`deployment/FR-475`).
+
   `mix host.converge --check -- --tags release_env` asks about the environment, and its
   read-backs of the secrets and the release still run. The tag is not environment-only.
   Without `--check` it also generates a missing secret, writes the file, boots the release,
@@ -30,6 +35,48 @@ defmodule Mix.Tasks.Host.Converge do
   @doc false
   def run(argv, deps) do
     {own, extra} = Enum.split_while(argv, &(&1 != "--"))
+
+    case lagrange_ref(own, []) do
+      {ref, rest} -> from_ref(ref, rest ++ extra, deps)
+      nil -> converge(own, extra, deps)
+    end
+  end
+
+  defp lagrange_ref([], _seen), do: nil
+  defp lagrange_ref(["--lagrange", ref | rest], seen), do: {ref, Enum.reverse(seen, rest)}
+  defp lagrange_ref(["--lagrange=" <> ref | rest], seen), do: {ref, Enum.reverse(seen, rest)}
+  defp lagrange_ref([arg | rest], seen), do: lagrange_ref(rest, [arg | seen])
+
+  # One host converged from the Lagrange commit `ref` names (`deployment/FR-475`): the same
+  # converge again, with `LAGRANGE_PATH` naming a clone at that commit.
+  defp from_ref(ref, argv, deps) do
+    {opts, _forwarded} = argv |> Enum.take_while(&(&1 != "--")) |> own_options([], [])
+
+    opts[:host] ||
+      Mix.raise("host.converge: --lagrange #{ref} converges one host; name it with --host NAME")
+
+    root = File.cwd!()
+    checkout = Keyword.get_lazy(deps, :lagrange_checkout, &LagrangeHost.Source.checkout/0)
+
+    dir =
+      case LagrangeHost.Source.clone(checkout, ref, Path.join(root, "_build/lagrange")) do
+        {:ok, dir} -> dir
+        {:error, message} -> Mix.raise("host.converge: #{message}")
+      end
+
+    runner = Keyword.get(deps, :runner, &System.cmd/3)
+
+    case runner.("mix", ["host.converge" | argv],
+           cd: root,
+           env: [{"LAGRANGE_PATH", dir}, {"LAGRANGE_SOURCE_REF", ref}],
+           into: IO.stream()
+         ) do
+      {_, 0} -> :ok
+      {_, status} -> exit({:shutdown, status})
+    end
+  end
+
+  defp converge(own, extra, deps) do
     {opts, forwarded} = own_options(own, [], [])
 
     root = File.cwd!()

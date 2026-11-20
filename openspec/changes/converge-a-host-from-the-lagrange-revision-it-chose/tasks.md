@@ -11,8 +11,11 @@
 
 ## 2. A converge from a chosen ref
 
-- [ ] 2.1 Write `deployment/FR-475/S1` and `S2` first in `packages/lagrange_host/test/host_converge_lagrange_ref_test.exs`; both are red on the base, where `--lagrange` is handed to `ansible-playbook`. Then take `--lagrange REF` in `mix host.converge`. Oracle: a clone checked out at the branch name instead of its commit is reused after the branch moves and fails a second run of S1 at a new commit. {tokens: 40000}
+- [x] 2.1 Write `deployment/FR-475/S1` and `S2` first in `packages/lagrange_host/test/host_converge_lagrange_ref_test.exs`; both are red on the base, where `--lagrange` is handed to `ansible-playbook`. Then take `--lagrange REF` in `mix host.converge`. Oracle: a clone checked out at the branch name instead of its commit is reused after the branch moves and fails a second run of S1 at a new commit. {tokens: 40000}
   Verify: `cd packages/lagrange_host && mix test test/host_converge_lagrange_ref_test.exs` green.
+  As built: `--lagrange REF` resolves REF to a commit in the Lagrange checkout (fetching from origin when absent), clones it once per commit under `_build/lagrange/<commit>` and reruns `mix host.converge` there with `LAGRANGE_PATH` and `LAGRANGE_SOURCE_REF`.
+  Fault-injection: `Source.clone/3` checked the clone out without `--detach COMMIT`, leaving it at the checkout's default branch instead of the ref's commit.
+  Caught-by: deployment/FR-475/S1
 
 ## 3. The probe
 

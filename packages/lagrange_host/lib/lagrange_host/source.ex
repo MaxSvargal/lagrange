@@ -77,12 +77,57 @@ defmodule LagrangeHost.Source do
   def extra_vars(%{commit: commit, ref: ref}),
     do: ["-e", JSON.encode!(%{lagrange_source: %{commit: commit, ref: ref}})]
 
+  @doc """
+  A clone of `checkout` at the commit `ref` names, under `parent`, made once per commit
+  (`deployment/FR-475`). A ref the checkout lacks is fetched from its `origin`.
+  """
+  @spec clone(Path.t(), String.t(), Path.t()) :: {:ok, Path.t()} | {:error, String.t()}
+  def clone(checkout, ref, parent) do
+    with {:ok, commit} <- resolve(checkout, ref) do
+      dir = Path.join(parent, commit)
+
+      if git(dir, ~w(rev-parse HEAD)) == commit,
+        do: {:ok, dir},
+        else: fresh_clone(checkout, commit, dir)
+    end
+  end
+
+  defp resolve(checkout, ref) do
+    found =
+      git(checkout, ["rev-parse", "--verify", "--quiet", ref <> "^{commit}"]) ||
+        (git(checkout, ["fetch", "--quiet", "origin", ref]) &&
+           git(checkout, ~w(rev-parse --verify --quiet FETCH_HEAD^{commit})))
+
+    if found,
+      do: {:ok, found},
+      else: {:error, "#{ref} names no commit in #{checkout} or its origin"}
+  end
+
+  defp fresh_clone(checkout, commit, dir) do
+    File.rm_rf!(dir)
+    File.mkdir_p!(Path.dirname(dir))
+
+    with {_, 0} <-
+           System.cmd("git", ~w(clone --quiet --shared --no-checkout) ++ [checkout, dir],
+             stderr_to_stdout: true
+           ),
+         {_, 0} <-
+           System.cmd("git", ["-C", dir, "checkout", "--quiet", "--detach", commit],
+             stderr_to_stdout: true
+           ) do
+      {:ok, dir}
+    else
+      {out, _status} -> {:error, "cloning #{checkout} at #{commit}: #{String.trim(out)}"}
+    end
+  end
+
   defp pin(root) do
     path = Path.join(root, "mix.lock")
+    opts = [file: path, emit_warnings: false]
 
     with {:ok, text} <- File.read(path),
-         {:ok, quoted} <- Code.string_to_quoted(text, warn_on_unnecessary_quotes: false),
-         {%{} = lock, _binding} <- Code.eval_quoted(quoted),
+         {:ok, quoted} <- Code.string_to_quoted(text, opts),
+         {%{} = lock, _binding} <- Code.eval_quoted(quoted, [], opts),
          {:git, _url, commit, _opts} <- lock[:lagrange] || lock["lagrange"] do
       commit
     else
