@@ -125,6 +125,43 @@ defmodule Lagrange.Hosting.Beam.SliceAdmissionTest do
     end
   end
 
+  describe "a placement whose sandbox is still starting" do
+    test "is skipped, and the round records the gateway" do
+      gateway = local_gateway(5200)
+
+      record =
+        Lagrange.Hosting.SandboxRecord
+        |> Ash.Changeset.for_create(
+          :provision,
+          %{
+            id: Ash.UUID.generate(),
+            owner_ref: "owner",
+            environment_ref: Ash.UUID.generate(),
+            template_ref: "starting",
+            mechanism: :elixir,
+            memory_limit_mb: 512
+          },
+          authorize?: false
+        )
+        |> Ash.create!()
+
+      Lagrange.Hosting.Beam.Placement
+      |> Ash.Changeset.for_create(
+        :place,
+        %{
+          sandbox_id: record.id,
+          gateway_id: gateway.id,
+          cookie_ref: "peer:stdio",
+          memory_mb: 512
+        },
+        authorize?: false
+      )
+      |> Ash.create!()
+
+      assert :ok = SampleGateways.sample(gateway)
+    end
+  end
+
   describe "a start waits while the slice or the host stalls on memory" do
     # protects: the slice's some line and the host's full line hold a start
     setup %{dir: dir, host: host} do
