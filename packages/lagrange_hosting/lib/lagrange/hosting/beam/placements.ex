@@ -253,8 +253,7 @@ defmodule Lagrange.Hosting.Beam.Placements do
         not (not is_nil(last_request_at) and last_request_at > ^cutoff and id in ^waiting)
     )
     |> Ash.read!(authorize?: false)
-    |> Enum.map(&withdraw_start(&1, unasked_since(&1, cutoff)))
-    |> Enum.count(& &1)
+    |> Enum.count(&withdraw_start(&1, unasked_since(&1, cutoff)))
   end
 
   defp unasked_since(record, cutoff),
