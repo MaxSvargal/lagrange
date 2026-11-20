@@ -4,8 +4,10 @@
   Verify: `cd packages/lagrange_host && mix test test/host_converge_source_test.exs test/host_converge_admin_verified_test.exs` green.
   Fault-injection: packages/lagrange_host/lib/lagrange_host/source.ex -- `pin/1` returning nil
   Caught-by: deployment/FR-474/S2
-- [ ] 1.2 Write `deployment/FR-474/S3` first in `packages/lagrange_host/test/loop_host_source_record_test.exs` as a `:local_play` case against a scratch record path; it is red on the base without the task. Then add `roles/loop_host/tasks/source.yml`, tagged `always`, and the default `lagrange_loop_source_file`. Oracle: a task without `tags: [always]` writes nothing under `--tags access`. {tokens: 30000}
+- [x] 1.2 Write `deployment/FR-474/S3` first in `packages/lagrange_host/test/loop_host_source_record_test.exs` as a `:local_play` case against a scratch record path; it is red on the base without the task. Then add `roles/loop_host/tasks/source.yml`, tagged `always`, and the default `lagrange_loop_source_file`. Oracle: a task without `tags: [always]` writes nothing under `--tags access`. {tokens: 30000}
   Verify: `cd packages/lagrange_host && mix test --include local_play test/loop_host_source_record_test.exs` green.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/tasks/source.yml -- `tags: [always]` removed
+  Caught-by: deployment/FR-474/S3
 
 ## 2. A converge from a chosen ref
 
