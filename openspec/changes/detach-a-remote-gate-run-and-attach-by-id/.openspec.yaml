@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-21
-status: approved
+status: draft
 level: process
 depends_on: [end-a-lane-gate-run-when-its-client-hangs-up]
 blast_radius: contained
