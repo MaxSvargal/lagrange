@@ -87,3 +87,6 @@
     owner: root
     group: root
     mode: "0644"
+
+- name: The Lagrange revision of this converge (`deployment/FR-474`)
+  ansible.builtin.import_tasks: source.yml

@@ -201,6 +201,21 @@ for key, on in enabled.items():
         row warn "unit:$a" "$name.service is ${state:-inactive}; set watch on the account's row to run the loop"
       fi
       ;;
+    source)
+      # a=record b=commit c=ref (deployment/FR-476)
+      if [ ! -r "$a" ]; then
+        row warn lagrange "$a holds no record of the Lagrange revision this host was converged from; mix host.converge --check lists what a converge from $b ($c) would change"
+        continue
+      fi
+      hc=$(sed -n 's/^commit //p' "$a" | head1)
+      hr=$(sed -n 's/^ref //p' "$a" | head1)
+      ht=$(sed -n 's/^tags //p' "$a" | head1)
+      if [ -n "$hc" ] && [ "$hc" = "$b" ]; then
+        row ok lagrange "$hc ($hr), tags ${ht:-all}"
+      else
+        row warn lagrange "converged from ${hc:-no commit} ($hr) with tags ${ht:-all}; this repository converges from $b ($c): mix host.converge --check lists the files that differ"
+      fi
+      ;;
     agent)
       cfg=$(home_path "$b")
       if ! command -v claude >/dev/null 2>&1; then
