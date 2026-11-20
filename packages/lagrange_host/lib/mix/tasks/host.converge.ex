@@ -6,7 +6,10 @@ defmodule Mix.Tasks.Host.Converge do
   ahead of the package's on the roles path. The pinned collections, the product's and those
   the package's roles need, are installed once per `requirements.yml`.
 
-      mix host.converge [--check | --dry-run] [--host NAME] [--json] [-- ansible-playbook args]
+      mix host.converge [--check | --dry-run] [--host NAME] [--tags TAGS] [--json] [-- ansible-playbook args]
+
+  `--tags access` converges the `access` role alone, sshd included, and the tasks tagged
+  `always` (`deployment/FR-477`); its dry run names the roles the tags select.
 
   `mix host.converge --check -- --tags release_env` asks about the environment, and its
   read-backs of the secrets and the release still run. The tag is not environment-only.
@@ -50,7 +53,12 @@ defmodule Mix.Tasks.Host.Converge do
 
     LagrangeHost.Tools.ensure(config, root)
     LagrangeHost.Tools.ensure_dir(config, root, LagrangeHost.ansible_dir())
-    args = admin_verified(config, root, opts[:host]) ++ forwarded ++ Enum.drop(extra, 1)
+    tags = Keyword.get_values(opts, :tags)
+
+    args =
+      admin_verified(config, root, opts[:host]) ++
+        Enum.flat_map(tags, &["--tags", &1]) ++ forwarded ++ Enum.drop(extra, 1)
+
     check = opts[:check] || opts[:dry_run]
 
     if opts[:dry_run] do
@@ -62,6 +70,7 @@ defmodule Mix.Tasks.Host.Converge do
         [{exe, planned}],
         opts,
         plays(config, root) ++
+          tags_note(config, root, tags) ++
           ["runs under --check --diff, which skips command and shell tasks"] ++
           proxy_note(LagrangeHost.Proxy.target())
       )
@@ -128,6 +137,40 @@ defmodule Mix.Tasks.Host.Converge do
     end
   end
 
+  defp tags_note(_config, _root, []), do: []
+
+  defp tags_note(config, root, tags) do
+    wanted = tags |> Enum.flat_map(&String.split(&1, ",", trim: true)) |> MapSet.new()
+
+    selected =
+      case YamlElixir.read_from_file(Path.expand(config.playbook, root)) do
+        {:ok, plays} -> plays |> roles_tagged() |> Enum.filter(&tagged?(&1, wanted))
+        _unreadable -> []
+      end
+
+    roles = selected |> Enum.map(&elem(&1, 0)) |> Enum.uniq()
+    given = Enum.join(tags, ",")
+
+    case roles do
+      [] -> ["--tags #{given} selects no role; only the tasks tagged #{given} or always run"]
+      roles -> ["--tags #{given} selects the roles #{Enum.join(roles, ", ")}"]
+    end
+  end
+
+  defp tagged?({_role, tags}, wanted), do: Enum.any?(tags, &MapSet.member?(wanted, &1))
+
+  defp roles_tagged(%{} = task) do
+    own =
+      for key <- ~w(ansible.builtin.import_role ansible.builtin.include_role),
+          %{"name" => name} = spec <- [task[key]],
+          do: {name, List.wrap(task["tags"]) ++ List.wrap(spec["apply"]["tags"])}
+
+    own ++ (task |> Map.values() |> roles_tagged())
+  end
+
+  defp roles_tagged(list) when is_list(list), do: Enum.flat_map(list, &roles_tagged/1)
+  defp roles_tagged(_value), do: []
+
   defp proxy_note(nil), do: []
   defp proxy_note(target), do: ["reaches the hosts through the SOCKS5 proxy #{target}"]
 
@@ -141,6 +184,12 @@ defmodule Mix.Tasks.Host.Converge do
 
   defp own_options(["--json" | rest], opts, fwd),
     do: own_options(rest, [{:json, true} | opts], fwd)
+
+  defp own_options(["--tags", tags | rest], opts, fwd),
+    do: own_options(rest, opts ++ [tags: tags], fwd)
+
+  defp own_options(["--tags=" <> tags | rest], opts, fwd),
+    do: own_options(rest, opts ++ [tags: tags], fwd)
 
   defp own_options(["--host", name | rest], opts, fwd),
     do: own_options(rest, [{:host, name} | opts], fwd)
