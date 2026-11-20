@@ -2,7 +2,7 @@ schema: lagrange
 created: 2026-11-21
 status: draft
 level: platform
-depends_on: [describe-the-host-fleet-in-one-file, run-loop-checks-on-a-check-host]
+depends_on: [describe-the-host-fleet-in-one-file]
 blast_radius: contained
 autonomy: attended
 stream: loop

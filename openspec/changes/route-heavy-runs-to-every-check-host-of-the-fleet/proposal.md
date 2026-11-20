@@ -7,7 +7,7 @@ orchestrator). Two causes:
 
 - The workstation never saw 178. Its seats are the ones Lagrange's
   committed `.gatehouse.exs` names (`handback: [host: "dev1@130.17.17.61"]`,
-  `.gatehouse.exs:229`). `run-loop-checks-on-a-check-host` adds a host seats
+  `./.gatehouse.exs:229`). `run-loop-checks-on-a-check-host` adds a host seats
   file, `/etc/lagrange/heavy-seats.exs` (`testing/FR-1437`), which a
   converge writes on a loop host, but nothing writes one on a workstation,
   and a workstation account cannot write under `/etc`.
@@ -69,8 +69,13 @@ orchestrator). Two causes:
 
 ## Consumers
 
-- The orchestrator on the workstation: a lane precommit goes to an idle
+- The orchestrator on the workstation (`packages/gatehouse/lib/gatehouse/heavy_run/route.ex`): a lane precommit goes to an idle
   check host instead of queueing behind 130's loops.
   Cost: one `mix host.fleet seats` after the fleet changes.
   Escape hatch: `GATEHOUSE_LOCAL_ONLY=1`, or `GATEHOUSE_HEAVY_SEATS` naming
   another file.
+- The coding loop on a loop host with two check hosts: a tie goes to the
+  idle one instead of the first listed.
+  Cost: none beyond the seat reports already sent.
+  Escape hatch: the seats file's order still decides between seats with no
+  `cpus` reported.

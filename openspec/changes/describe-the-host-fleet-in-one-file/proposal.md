@@ -84,7 +84,11 @@ Adding a fourth host means editing every host it talks to.
 
 ## Consumers
 
-- The orchestrator adding a check host: one `mix host.fleet add` instead of
+- The orchestrator adding a check host (`packages/lagrange_host/lib/mix/tasks/host.converge.ex`): one `mix host.fleet add` instead of
   edits in three repositories and two hand key copies.
   Cost: every host sharing a product is converged once more.
   Escape hatch: a row's own `forward` still wins over the derived one.
+- The coding loop on each loop host: its mirrors forward and its heavy runs
+  find their check hosts from the fleet, with no hand-installed key.
+  Cost: a host renamed in its inventory must be renamed in the fleet too.
+  Escape hatch: `lagrange_loop_check_hosts` without `fleet:` keeps working.
