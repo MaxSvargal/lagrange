@@ -19,7 +19,7 @@ owner through `lagrange-as`, that:
 - the pinned BEAM, started under the locale `/etc/default/locale` sets,
   reports `utf8` as its native filename encoding;
 - `git config init.defaultBranch` is `main`;
-- each lane-gate or prepush row with a `probe` runs it with the row's
+- each repository row with a `probe` runs it with the row's
   `env` and exits 0.
 
 A failed check SHALL fail the converge, naming the account, the check,
@@ -41,7 +41,7 @@ what it found and the fix. Every failed check is named, not only the first.
 - **THEN** the converge fails naming `latin1` and `LANG=C.UTF-8` in `/etc/default/locale` as the fix
 
 #### Scenario: git starts repositories on master {#deployment/FR-486/S4}
-- **GIVEN** git's `init.defaultBranch` unset for the owner
+- **GIVEN** git's `init.defaultBranch` set to `master` for the owner
 - **WHEN** the check runs
 - **THEN** the converge fails naming `init.defaultBranch` and `/etc/gitconfig`
 

@@ -35,7 +35,7 @@ so a host fault is named by the converge with its fix, before any run.
   the host runs as, through `lagrange-as` as a gate runs: `mix archive`
   lists hex, and `phx_new` when the toolchain installs it; the pinned BEAM
   under the system locale reports a `utf8` filename encoding; git's
-  `init.defaultBranch` is `main`; and each lane-gate or prepush row's
+  `init.defaultBranch` is `main`; and each repository row's
   `probe`, run with the row's `env`, exits 0. Every failed check is named
   with the account and its fix, and the converge fails.
 
