@@ -1,8 +1,8 @@
 # lagrange_web_kit usage rules
 
 The web framework a Lagrange product mounts: `use LagrangeWeb, :live_view`
-and its siblings, the studio shell, sign-in, passkeys, organizations and
-invitations, and the endpoint's security headers.
+and its siblings, the studio shell, sign-in, passkeys, and the endpoint's
+security headers.
 
 - Define live views, components and controllers with `use LagrangeWeb, ...`.
   Translate the product's words with the backend
@@ -33,8 +33,15 @@ invitations, and the endpoint's security headers.
   reports no violation, enforce it with
   `shell_pipelines(enforce_csp: true)` (the plug's `enforce: true`).
 - Mount `plug LagrangeWeb.Plugs.Health` in the endpoint, ahead of the router
-  and the request logger, rather than writing a health check. Export links are
-  routed by `lagrange_routes/1`.
+  and the request logger, rather than writing a health check.
+- Serve the organization picker (`/organizations`), the invitation page
+  (`/invitations/:id`) and the export link (`/exports/:token`) in the
+  product, behind `:require_member` for the picker. Bind a session with
+  `LagrangeWeb.SessionBinding.enter/3`, answer a refusal with
+  `LagrangeWeb.SessionBinding.refusal_status/1` and a refused creation with
+  `LagrangeWeb.SessionBinding.creation_status/1`, and build the creation form
+  with `LagrangeWeb.SessionBinding.creation_form/1`. An invitation's page
+  reads `Lagrange.Accounts.Invitation.state/1`.
 - Mount `LagrangeWebKit.LiveAuth` so a revoked session ends its live view.
 - Stream a download through `LagrangeWebKit.Download`; pass the object read
   as a function, never load a whole body into memory.
