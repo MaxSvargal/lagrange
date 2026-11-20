@@ -19,9 +19,15 @@
 
 ## 4. Snapshot
 
-- [ ] 4.1 Add `Lagrange.Hosting.Routing.PageSnapshot` after `CrawlerFile`'s shape (denormalised `tenant_id`, environment reference with `on_delete: :delete`, the same policies) and its migration; oracle: `mix gatehouse.openspec.ash_verify let-idle-production-apps-sleep` grades the contract's resource claims.
-- [ ] 4.2 Capture the snapshot in `IdleSandboxSweepWorker` before the stop: `/` and same-site links one level deep, no cookies sent, 200 only, no `Set-Cookie`, not `no-store` or `private`, `snapshot_max_bytes` and a 10 s budget, replacing the set in one transaction; oracle: `sandbox/FR-330/S1` to S3 in `packages/lagrange_hosting/test/lagrange/hosting/workers/page_snapshot_capture_test.exs` against a local Plug app, S3 failing when a capture error skips the stop.
-- [ ] 4.3 Delete an environment's snapshot when a deployment goes live; oracle: `sandbox/FR-330/S4` in the same file.
+- [x] 4.1 Add `Lagrange.Hosting.Routing.PageSnapshot` after `CrawlerFile`'s shape (denormalised `tenant_id`, environment reference with `on_delete: :delete`, the same policies) and its migration; oracle: `mix gatehouse.openspec.ash_verify let-idle-production-apps-sleep` grades the contract's resource claims.
+  - Verify: `page_snapshot_capture_test.exs` 4/4 green over the resource and its test migration; `ash_verify` cannot grade this change from the root (it resolves the test paths at the root, and `Lagrange.Hosting.Beam.Gateway` is missing from its DSL view), named in the hand-back.
+  - Fault-injection: none (a resource with no behaviour of its own) / Caught-by: n/a
+- [x] 4.2 Capture the snapshot in `IdleSandboxSweepWorker` before the stop: `/` and same-site links one level deep, no cookies sent, 200 only, no `Set-Cookie`, not `no-store` or `private`, `snapshot_max_bytes` and a 10 s budget, replacing the set in one transaction; oracle: `sandbox/FR-330/S1` to S3 in `packages/lagrange_hosting/test/lagrange/hosting/workers/page_snapshot_capture_test.exs` against a local Plug app, S3 failing when a capture error skips the stop.
+  - Verify: `sandbox/FR-330/S1` to S3 green against a raw TCP stub that answers 400 to a cookie.
+  - Fault-injection: the `Set-Cookie` check dropped; a sweep match on the capture result / Caught-by: S2 red; S3 red
+- [x] 4.3 Delete an environment's snapshot when a deployment goes live; oracle: `sandbox/FR-330/S4` in the same file.
+  - Verify: `sandbox/FR-330/S4` green.
+  - Fault-injection: the `DiscardPageSnapshot` change absent (the test was red before it) / Caught-by: S4 red
 
 ## 5. Serving while waking
 
