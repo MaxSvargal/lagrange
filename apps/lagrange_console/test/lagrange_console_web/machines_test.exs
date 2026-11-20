@@ -210,9 +210,10 @@ defmodule LagrangeConsoleWeb.MachinesTest do
              "no events yet"
   end
 
-  test "an orchestrator's lanes show under its group with the gate running in each", %{
-    conn: conn
-  } do
+  test "an orchestrator's lanes show under its group with the gate running in each {#monitoring-console/FR-001/S6}",
+       %{
+         conn: conn
+       } do
     mac = source("mac-lanes", :workstation, "max", 10)
     load(mac)
     state(mac, "gate.median/mac-lanes/precommit", %{"seconds" => 600, "recent" => [600]})

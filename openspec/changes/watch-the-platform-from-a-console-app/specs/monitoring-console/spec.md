@@ -31,6 +31,11 @@ The Machines page SHALL show one source at a time, picked by a tab per source an
 - **WHEN** an operator opens the `dev1` tab of Machines
 - **THEN** the page reads `/srv` 268 GB free and full in about 41 days, beside its CPU by mode, load against 16 cores, memory, network and BEAM charts
 
+#### Scenario: an orchestrator's lanes show under its group {#monitoring-console/FR-001/S6}
+- **GIVEN** a Mac whose orchestrator has lane `lane/a` running `precommit` with a 600 s median, lane `lane/b` idle 5 minutes after a passed gate, and lane `lane/c` idle for 3 hours
+- **WHEN** an operator opens the Overview
+- **THEN** the Mac's orchestrator group reads 2 running and shows `lane/a` with its gate and expected end, `lane/b` with its last result and no expected end, and no `lane/c`
+
 ### Requirement: `monitoring-console/FR-002` - the Waiting page splits what waits by who can answer it and how long it waits
 
 The console SHALL show the number of open asks, holds and items across the reporting loop hosts, the number per kind, and how many only a person can answer and how many an orchestrator may answer, read from each item's addressee. It SHALL show how long they wait: the median age of the open items per addressee, the oldest, and per kind each open item's age as a mark on a logarithmic scale from a minute to a week, with the overdue zone, the median and the oldest. Above the list it SHALL chart the open count per kind over time, the age by who can answer, and the time decided items took to be answered per day, median and 90th percentile, by who answered. The list SHALL be oldest first, filtered by who and by kind, in pages of at most 25, each row with its repository, change, reason, who placed it, its age and the command that answers or lifts it. An item that waits longer than the configured threshold, 24 hours by default, SHALL be marked overdue.

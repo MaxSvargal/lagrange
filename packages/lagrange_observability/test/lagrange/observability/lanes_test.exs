@@ -41,10 +41,11 @@ defmodule Lagrange.Observability.LanesTest do
     |> then(&(&1 && &1.value))
   end
 
-  test "a lane holds the gate running in it from its first step until the gate ends", %{
-    source: source,
-    token: token
-  } do
+  test "a lane holds the gate running in it from its first step until the gate ends {#observability/FR-022/S6}",
+       %{
+         source: source,
+         token: token
+       } do
     key = "#{source.name}/lagrange/lane/a"
     step = %{"gate" => "precommit", "step" => "credo", "seconds" => 4.0, "status" => "ok"}
 
