@@ -30,6 +30,25 @@ defmodule Gatehouse.Tests.Settings do
   seats (`GATEHOUSE_HOST_HEAVY_RUNS`, else the product's), held between 2
   and 8. The count is fixed when the lanes are built; how many run at once
   stays the lane pool's. `1` runs the lane unsplit. It keys no test.
+
+  Every lane starts with `GATEHOUSE_LANE_CASES`, the `--max-cases` it runs
+  after the lane pool admitted and resized it (`testing/FR-1419`); a pinned
+  `cases/0` total is spread over a full run's partitions. The pool holds a
+  further lane while the seat's five-minute load is at or over its ceiling
+  and always starts the first (`testing/FR-1420`). A full run prints each
+  lane's totals, a partition's own, one line per partitioned lane and a red
+  partition's rerun command (`testing/FR-1421`).
+
+  A product that splits its suite this way:
+
+  1. Sizes its test database pool from `GATEHOUSE_LANE_CASES` (falling back
+     to its own figure outside Gatehouse), then drops `cases/0` from its lane
+     table, so the live pool sizes each partition.
+  2. Declares `partitions: N` here when `:auto` does not fit its host.
+  3. Keeps one test database per partition (`MIX_TEST_PARTITION` in its
+     name), created and migrated by its `mix test` alias.
+  4. Keeps moving `async: false` files to async: the slowest partition is
+     bounded by its share of the sync files.
   """
 
   defstruct [
