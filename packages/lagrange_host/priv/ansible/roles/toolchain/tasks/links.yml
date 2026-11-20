@@ -123,6 +123,7 @@
     argv: >-
       {{ ['runuser', '-u', item.0, '--', 'sh', '-c', 'exec env -i HOME="$HOME" PATH="$0" "$@"',
           lagrange_toolchain_link_dir ~ ':/usr/bin:/bin', item.1[0]] + lagrange_toolchain_probes[item.1[0]] }}
+    chdir: /
   vars:
     lagrange_toolchain_probes:
       node: [--version]
