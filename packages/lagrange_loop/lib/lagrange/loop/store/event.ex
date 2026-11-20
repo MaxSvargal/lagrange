@@ -39,6 +39,23 @@ defmodule Lagrange.Loop.Store.Event do
       prepare(build(sort: [seq: :asc]))
     end
 
+    read :refusals_of_run do
+      description(
+        "The verdict events that parked one task run on a commit the repository's hook refused (`coding-loop/FR-606`), in order."
+      )
+
+      argument(:task_run_id, :uuid, allow_nil?: false)
+
+      filter(
+        expr(
+          task_run_id == ^arg(:task_run_id) and kind == "verdict" and
+            fragment("(?->>'commit_refused') = 'true'", data)
+        )
+      )
+
+      prepare(build(sort: [seq: :asc]))
+    end
+
     read :repairs_of_task do
       description("The `finish_repair` events of one task of one change of one loop, in order.")
       argument(:loop_id, :uuid, allow_nil?: false)

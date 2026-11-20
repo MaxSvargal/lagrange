@@ -128,6 +128,69 @@ defmodule Lagrange.Loop.CommitRefusedTest do
     assert refused_verdict(loop)["commit"] == "stable-part"
   end
 
+  # The answer's options: the scripted agent of the run and a check that
+  # reports each run to the test.
+  defp answering(script) do
+    test = self()
+
+    [
+      agent: ScriptedAgent,
+      agent_opts: [script: script],
+      check: fn d, _, _, _ ->
+        send(test, :checked)
+        check(d)
+      end
+    ]
+  end
+
+  @tag scenario: "coding-loop/FR-606/S2"
+  test "a subject answer commits the kept tree without a turn", %{dir: dir} do
+    {root, loop, script, parked} = refused!(dir)
+    kept = git!(root, ["rev-parse", "#{parked.ref}^{tree}"])
+
+    assert {:ok, :converged} =
+             Runner.answer(
+               root,
+               String.slice(parked.id, 0, 8),
+               "subject: Add the stock check",
+               answering(script)
+             )
+
+    assert subjects(root, parked.branch) == ["Add the stock check"]
+    assert git!(root, ["rev-parse", "#{parked.branch}^{tree}"]) == kept
+    assert [_first] = ScriptedAgent.requests(script)
+    refute_received :checked
+
+    assert [%{state: :converged}] = runs(loop)
+    assert git!(worktree(loop), ["status", "--porcelain"]) == ""
+
+    assert [%{data: %{"task" => "1.1", "answered" => true, "subject" => "Add the stock check"}}] =
+             events(loop, "closed")
+  end
+
+  @tag scenario: "coding-loop/FR-606/S3"
+  test "another answer resumes the coder with the hook's reason", %{dir: dir} do
+    {root, loop, script, parked} =
+      refused!(dir, [%{write: %{"lib/a.ex" => "a2"}, note: note("Edit the module")}])
+
+    assert {:ok, :converged} =
+             Runner.answer(
+               root,
+               String.slice(parked.id, 0, 8),
+               "use an English subject",
+               answering(script)
+             )
+
+    [_first, turn] = ScriptedAgent.requests(script)
+    assert turn.prompt =~ "use an English subject"
+    assert turn.prompt =~ "commit-msg: the message holds XFAIL on line 1"
+    assert_received :checked
+
+    assert subjects(root, parked.branch) == ["Edit the module"]
+    assert git!(root, ["show", "#{parked.branch}:lib/a.ex"]) == "a2"
+    assert [%{state: :converged}] = runs(loop)
+  end
+
   @tag scenario: "coding-loop/FR-606/S4"
   test "a refused plan commit parks the plan run", %{dir: dir} do
     root = repo!(dir, %{"c" => unplanned()}, config: @human, openspec: @proposed)
