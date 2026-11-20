@@ -11,7 +11,11 @@ hand ("check-host routing needs new lagrange in resher").
 The owner's dependency rule (standing permission 15, 2026-11-19) keeps hex
 dependencies updated automatically through the normal gates
 (`refresh-each-lock-within-its-requirements-weekly`), but a git pin of
-Lagrange is not a hex dependency and nothing moves it.
+Lagrange is not a hex dependency and nothing moves it. The watch only
+follows a pin that a landed commit already moved (`Lagrange.Loop.Pin.advance/4`,
+`packages/lagrange_loop/lib/lagrange/loop/pin.ex:58`), and `mix lagrange.upgrade`
+(`packages/lagrange_gen/lib/mix/tasks/lagrange.upgrade.ex:88`) runs only when a
+person starts it.
 
 Where a product's pin may point is already decided:
 `pin-products-to-a-stable-release-tag` (owner, 2026-11-08) has products pin
@@ -73,12 +77,16 @@ None.
 
 ## Consumers
 
-- RESHER, Axonn and Reelsberry watches on the loop host and the dev server
-  (`packages/lagrange_loop/lib/lagrange/loop/watch.ex`): one landed pin
-  commit per stable tag with no person's step.
+- RESHER's watch on the dev server, `packages/lagrange_loop/lib/lagrange/loop/watch.ex`:
+  one landed pin commit per stable tag with no person's step.
   Cost: the tick that takes a tag runs the upgrade, the product's precommit
   and its finish gate in line, as the staging pass does, about one prepush
   per tag.
   Escape hatch: an `all` hold pauses it with the rest of the loop; a person
   may still run `mix lagrange.upgrade` by hand, after which the watch finds
   nothing to move.
+- Axonn's and Reelsberry's watches on the loop host, `packages/lagrange_loop/lib/lagrange/loop/pin_bump.ex`:
+  the same, so a
+  product loop no longer runs on a pin older than the newest stable tag.
+  Cost: as for RESHER.
+  Escape hatch: as for RESHER.
