@@ -566,8 +566,7 @@ defmodule Lagrange.Loop.Runner do
 
         false ->
           if mine == [] and st.land and st.mode == :code and finished?(st.worktree, change) do
-            {st, outcome} = arrived(st, change)
-            if outcome == :converged, do: {st, done}, else: {st, done ++ [{change, outcome}]}
+            arrived(st, change, done)
           else
             {st, done}
           end
@@ -575,7 +574,7 @@ defmodule Lagrange.Loop.Runner do
     end)
   end
 
-  defp finish_change(st, change, done) do
+  defp finish_change(st, change, done, next \\ &settle/3) do
     check = graded(st, st.worktree, change)
     record(st, nil, change, "finish_gate", check_data(check))
     shape = shape(st, change)
@@ -585,7 +584,7 @@ defmodule Lagrange.Loop.Runner do
         {st, done ++ [{change, :waiting}]}
 
       st.land and st.mode == :code ->
-        {st, outcome} = settle(st, change, %{repairs: 0, rounds: 0})
+        {st, outcome} = next.(st, change, %{repairs: 0, rounds: 0})
         if outcome == :converged, do: {st, done}, else: {st, done ++ [{change, outcome}]}
 
       true ->
@@ -598,26 +597,30 @@ defmodule Lagrange.Loop.Runner do
     tasks != [] and Enum.all?(tasks, &(&1.box == :ticked))
   end
 
-  defp arrived(st, change) do
+  # `coding-loop/FR-611`: graded by the finish gate before its archive.
+  defp arrived(st, change, done) do
     case switch(st, change) do
       {%{} = st, _} ->
         case Gatehouse.OpenSpec.ArchiveReady.reasons(st.worktree, change) do
           [] ->
-            archive(st, change, %{repairs: 0, rounds: 0})
+            finish_change(st, change, done, &archive/3)
 
           reasons ->
-            park(
-              st,
-              change,
-              "every task is ticked, but the change cannot be archived: " <>
-                Enum.join(reasons, "; "),
-              "archive_ready"
-            )
+            {st, outcome} =
+              park(
+                st,
+                change,
+                "every task is ticked, but the change cannot be archived: " <>
+                  Enum.join(reasons, "; "),
+                "archive_ready"
+              )
+
+            {st, done ++ [{change, outcome}]}
         end
 
       {:error, reason} ->
         record(st, nil, change, "harness_fault", %{"reason" => reason})
-        {st, :waiting}
+        {st, done ++ [{change, :waiting}]}
     end
   end
 
