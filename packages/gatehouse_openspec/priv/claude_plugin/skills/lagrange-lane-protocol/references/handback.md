@@ -9,16 +9,16 @@ staged `tasks.md` ticks and HEAD leaves open; a checkpoint of one task is
 one task:
 
 ```
-First sentence of the task text, cut at a word to 50 characters
+--subject TEXT, else the task's {subject:} marker, else the change's title and the task id, at most 50 characters
 
 Change: CHANGE
 Task: TASK
 Co-Authored-By: <model> <address>
 ```
 
-Several tasks: the subject `N tasks: <first task's subject>`, cut to 50
-characters in all, then `Change:` and one `Task:` line per task, in task
-order.
+Several tasks: the subject is the change's title and `<first id> to
+<last id>`, at most 50 characters in all, then `Change:` and one `Task:`
+line per task, in task order.
 
 Subject first, one blank line, then the trailers, nothing else. Write
 the message to a file and pass it with `git -C <wt> commit -F <file>`,

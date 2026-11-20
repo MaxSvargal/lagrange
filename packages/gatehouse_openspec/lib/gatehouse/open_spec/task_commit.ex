@@ -3,18 +3,25 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
   The one task commit shape a lane and the loop's runner both write
   (`coding-loop/FR-145`, `coding-loop/FR-237`): the subject TEXT
   alone, the `Change:` and `Task:` trailers carrying the change and the task,
-  TEXT being the task's first sentence without its `{key: value}` markers,
-  cut at a word boundary to 50 characters, a backticked span counting as
-  one word, and never ending on an article, preposition or conjunction;
-  then the trailers `Change:` and
-  `Task:`, then those the caller passes from `Test-Rewrite:` and
-  `Co-Authored-By:`.
+  then those the caller passes from `Test-Rewrite:` and `Co-Authored-By:`.
+
+  TEXT is the first given subject of, in this order, the `subject:` option
+  (`--subject` of `mix gatehouse.openspec.task_commit`), the task's
+  `{subject: TEXT}` marker and the `note:` option (the loop's closing
+  note): its first sentence without `{key: value}` markers, cut at a word
+  boundary to 50 characters, a backticked span counting as one word, and
+  never ending on an article, preposition or conjunction. With none given,
+  TEXT is the change's title and the task id: the change name without a
+  leading number, hyphens read as spaces, first letter capitalised, cut at
+  a whole word to fit. The task's own text is never the subject.
 
   `commit/5` commits what is staged with that message through git, so the
   repository's hooks run. It reads the task from the staged `tasks.md`,
   never the working tree, and refuses, naming the cause, when nothing is
   staged, when the task is not in the change's `tasks.md`, when the staged
-  `tasks.md` leaves it open, or when a trailer is outside the list.
+  `tasks.md` leaves it open, or when a trailer is outside the list. A
+  refused commit names `--subject` and `{subject:}` as the ways to give
+  another subject.
   """
 
   alias Gatehouse.OpenSpec.{TaskLedger, Tasks}
@@ -23,6 +30,7 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
   @text_limit 50
   @lines ["Fault-injection:", "Caught-by:"]
   @no_behavior ~r/\{no-behavior:[^}]*\}/
+  @marker ~r/\{subject:\s*([^}]*?)\s*\}/
   @dangling ~w(a an the in on at of to for from by with into and or but while than as)
 
   @type task :: %{
@@ -35,12 +43,53 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
   The message of `task`'s commit in `change`, with `trailers` (each
   `"Key: value"`) after `Change:` and `Task:`. `task` is a task as
   `Gatehouse.OpenSpec.Tasks.line/1` reads it: its id and its first line.
+  `subject:` and `note:` are the given subjects of the moduledoc.
   """
-  @spec message(String.t(), task(), [String.t()]) :: String.t()
-  def message(change, %{id: id, text: text}, trailers) do
-    subject = summary(text, @text_limit)
+  @spec message(String.t(), task(), [String.t()], keyword()) :: String.t()
+  def message(change, %{id: id} = task, trailers, opts \\ []) do
+    subject = subject(change, task, id, opts, @text_limit)
 
     Enum.join([subject, "", "Change: #{change}", "Task: #{id}" | trailers], "\n") <> "\n"
+  end
+
+  defp subject(change, %{text: text}, suffix, opts, limit) do
+    case Enum.find([opts[:subject], marker(text), opts[:note]], &given?/1) do
+      nil -> title(change, suffix, limit)
+      given -> summary(given, limit)
+    end
+  end
+
+  defp marker(text) do
+    case Regex.run(@marker, text, capture: :all_but_first) do
+      [given] -> given
+      nil -> nil
+    end
+  end
+
+  defp given?(text), do: is_binary(text) and String.trim(text) != ""
+
+  defp title(change, suffix, limit) do
+    words = change |> String.replace(~r/^\d+-/, "") |> String.split("-", trim: true)
+
+    kept =
+      words
+      |> fit(limit - String.length(suffix) - 1)
+      |> Enum.drop_while(&(&1 in @dangling))
+      |> Enum.reverse()
+
+    case Enum.join(kept, " ") do
+      "" -> suffix
+      <<first::utf8, rest::binary>> -> String.upcase(<<first::utf8>>) <> rest <> " " <> suffix
+    end
+  end
+
+  # The longest leading run of `words` whose join fits `limit`, last word first.
+  defp fit(words, limit) do
+    Enum.reduce_while(words, [], fn word, kept ->
+      if String.length(Enum.join(Enum.reverse([word | kept]), " ")) <= limit,
+        do: {:cont, [word | kept]},
+        else: {:halt, kept}
+    end)
   end
 
   defp summary(text, limit) do
@@ -58,11 +107,7 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
       sentence
     else
       words
-      |> Enum.reduce_while([], fn word, kept ->
-        if String.length(Enum.join(Enum.reverse([word | kept]), " ")) <= limit,
-          do: {:cont, [word | kept]},
-          else: {:halt, kept}
-      end)
+      |> fit(limit)
       |> Enum.drop_while(&(String.trim_trailing(&1, ",;:") in @dangling))
       |> case do
         [] -> String.slice(sentence, 0, limit)
@@ -75,8 +120,9 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
   Commits what is staged in `root` as `task` of `change`. `openspec:` is
   the OpenSpec root relative to `root`, `"openspec"` by default; `env:`
   is the environment the commit runs under, so its hooks see the actor,
-  as the loop's runner passes `GATEHOUSE_ACTOR=runner`. Returns the new
-  commit's sha, or the reason nothing was committed.
+  as the loop's runner passes `GATEHOUSE_ACTOR=runner`; `subject:` and
+  `note:` are the given subjects of `message/4`. Returns the new commit's
+  sha, or the reason nothing was committed.
   """
   @spec commit(Path.t(), String.t(), String.t(), [String.t()], keyword()) ::
           {:ok, String.t()} | {:error, String.t()}
@@ -88,17 +134,21 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
          :ok <- staged(root),
          {:ok, body} <- staged_tasks(root, change, tasks_md),
          {:ok, found} <- ticked(body, change, task) do
-      run(root, message(change, found, trailers), Keyword.get(opts, :env, []))
+      message = message(change, found, trailers, Keyword.take(opts, [:subject, :note]))
+      run(root, message, Keyword.get(opts, :env, []))
     end
   end
 
-  # The message of one commit of `tasks` (each as for `message/3`, in task
+  # The message of one commit of `tasks` (each as for `message/4`, in task
   # order) in `change`, with `trailers` after the `Change:` and `Task:` ones.
-  defp ticked_message(change, [task], trailers), do: message(change, task, trailers)
+  defp ticked_message(change, [task], trailers, opts), do: message(change, task, trailers, opts)
 
-  defp ticked_message(change, [first | _] = tasks, trailers) do
+  defp ticked_message(change, [first | _] = tasks, trailers, opts) do
     prefix = "#{length(tasks)} tasks: "
-    subject = prefix <> summary(first.text, @text_limit - String.length(prefix))
+
+    subject =
+      prefix <> subject(change, first, first.id, opts, @text_limit - String.length(prefix))
+
     ids = Enum.map(tasks, &"Task: #{&1.id}")
 
     Enum.join([subject, "", "Change: #{change}" | ids] ++ trailers, "\n") <> "\n"
@@ -123,7 +173,8 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
          :ok <- evidence(tasks) do
       found = Map.new(Tasks.parse(body), &{&1.id, &1})
       ordered = Enum.map(tasks, &(found[&1.key] || %{id: &1.key, text: &1.text}))
-      run(root, ticked_message(change, ordered, trailers), Keyword.get(opts, :env, []))
+      message = ticked_message(change, ordered, trailers, Keyword.take(opts, [:subject, :note]))
+      run(root, message, Keyword.get(opts, :env, []))
     end
   end
 
@@ -231,7 +282,7 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
       File.write!(file, message)
 
       try do
-        with {:ok, _} <- git(root, ["commit", "-q", "-F", file], env),
+        with {:ok, _} <- refused(git(root, ["commit", "-q", "-F", file], env)),
              {:ok, sha} <- git(root, ~w(rev-parse HEAD)),
              do: {:ok, sha}
       after
@@ -239,6 +290,14 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
       end
     end
   end
+
+  defp refused({:error, reason}),
+    do:
+      {:error,
+       reason <>
+         "; if the commit-msg hook refused the subject, give another with `--subject TEXT` or a `{subject: TEXT}` marker on the task"}
+
+  defp refused(ok), do: ok
 
   defp git(root, args, env \\ []) do
     case System.cmd("git", args, cd: root, env: env, stderr_to_stdout: true) do

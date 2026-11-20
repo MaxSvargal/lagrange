@@ -5,6 +5,7 @@ defmodule Lagrange.Loop.PreflightTest do
   # protects: coding-loop/FR-315 the preflight validates the change at the start commit.
   # protects: coding-loop/FR-386 the extract resolves in-repository links, never outside ones, and a refusal names its first finding on line one.
   # protects: a schema `openspec/schemas` links to elsewhere in the base resolves in the extract.
+  # protects: coding-loop/FR-471/S3 to S5 the start checks the agent's sign-in for each account.
   use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Log
@@ -251,5 +252,108 @@ defmodule Lagrange.Loop.PreflightTest do
     assert git!(root, ["ls-tree", "HEAD", "openspec/schemas"]) =~ "120000"
 
     assert preflight(root) == []
+  end
+
+  # A scripted coder whose sign-in check answers `auth` for an account's config dir.
+  defp signing(steps, auth) do
+    script = ScriptedAgent.start(steps)
+
+    status = fn env ->
+      Map.get(auth, Enum.find_value(env, fn {k, v} -> k == "CLAUDE_CONFIG_DIR" && v end), :ok)
+    end
+
+    {script, [script: script, auth: status]}
+  end
+
+  defp turn_dirs(script) do
+    script
+    |> ScriptedAgent.requests()
+    |> Enum.map(fn r ->
+      Enum.find_value(r.env, fn {k, v} -> k == "CLAUDE_CONFIG_DIR" && v end)
+    end)
+    |> Enum.uniq()
+  end
+
+  defp accounts!(dir, names) do
+    path = Path.join(dir, "loop_host.exs")
+    accounts = for name <- names, do: [name: name, dir: Path.join(dir, name)]
+    File.write!(path, inspect(root: Path.join(dir, "host_root"), accounts: accounts))
+    {:ok, profile} = Lagrange.Loop.HostProfile.load(dir, %{"LAGRANGE_LOOP_HOST" => path})
+    profile
+  end
+
+  @tag scenario: "coding-loop/FR-471/S3"
+  test "a signed-out account refuses the start loudly", %{dir: dir} do
+    loop_dir = Path.join(dir, "srv-loop-claude")
+
+    root =
+      repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}},
+        config: "[config_dir: #{inspect(loop_dir)}]"
+      )
+
+    {script, agent_opts} =
+      signing([%{write: %{"lib/a.ex" => "a"}}], %{
+        loop_dir => {:error, Lagrange.Loop.Agent.Cli.not_signed_in()}
+      })
+
+    {{:refused, [reason]}, _} =
+      run_loop(root, ["c"], [], preflight: @pre, env: %{}, agent_opts: agent_opts)
+
+    assert reason =~ loop_dir
+    assert reason =~ "loggedIn: false"
+    assert reason =~ "CLAUDE_CONFIG_DIR=#{loop_dir} claude /login"
+    assert ScriptedAgent.requests(script) == []
+    assert Lagrange.Loop.Inbox.waiting(root) == []
+  end
+
+  @tag scenario: "coding-loop/FR-471/S4"
+  test "one signed-in account is enough", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One", "1.2 Two"])}})
+    profile = accounts!(dir, ["a", "b"])
+
+    {script, agent_opts} =
+      signing([%{write: %{"lib/a.ex" => "a"}}, %{write: %{"lib/b.ex" => "b"}}], %{
+        Path.join(dir, "a") => {:error, Lagrange.Loop.Agent.Cli.not_signed_in()}
+      })
+
+    {{:ok, :converged, loop}, _} =
+      run_loop(root, ["c"], [],
+        preflight: @pre,
+        env: %{},
+        agent_opts: agent_opts,
+        profile: profile
+      )
+
+    [started] = events(loop, "loop_started")
+
+    assert %{"account" => "a", "dir" => Path.join(dir, "a"), "status" => "signed out"} in started.data[
+             "sign_in"
+           ]
+
+    refute Enum.any?(started.data["sign_in"], &(&1["account"] == "b"))
+    assert turn_dirs(script) == [Path.join(dir, "b")]
+  end
+
+  @tag scenario: "coding-loop/FR-471/S5"
+  test "an agent that cannot report sign-in does not block", %{dir: dir} do
+    loop_dir = Path.join(dir, "srv-loop-claude")
+
+    root =
+      repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}},
+        config: "[config_dir: #{inspect(loop_dir)}]"
+      )
+
+    {script, agent_opts} = signing([%{write: %{"lib/a.ex" => "a"}}], %{loop_dir => :unknown})
+
+    {{:ok, :converged, loop}, _} =
+      run_loop(root, ["c"], [], preflight: @pre, env: %{}, agent_opts: agent_opts)
+
+    [started] = events(loop, "loop_started")
+
+    assert started.data["sign_in"] == [
+             %{"account" => "default", "dir" => loop_dir, "status" => "unknown"}
+           ]
+
+    assert [_ | _] = ScriptedAgent.requests(script)
   end
 end

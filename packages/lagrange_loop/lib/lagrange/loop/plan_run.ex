@@ -301,7 +301,7 @@ defmodule Lagrange.Loop.PlanRun do
           radius: radius,
           agent: Keyword.get(opts, :agent, Lagrange.Loop.Agent.Cli),
           agent_opts: Keyword.get(opts, :agent_opts, []),
-          pool: Accounts.pool(profile),
+          pool: Accounts.pool(profile, config),
           machine: profile && {HostProfile.turns_dir(profile), config[:lanes]}
         },
         Map.new(Keyword.get(opts, :review, []))
