@@ -496,7 +496,8 @@ defmodule LagrangeHost.HostProbeLoopTest do
 
     test "a missing stamp and a stamp older than the lock file or profile warn, a current one is ok",
          %{tmp_dir: dir} do
-      root = setup_host(dir, [])
+      git = ~S|case "$*" in *rev-parse*) echo c0ffee ;; *) echo 'abc refs/heads/develop' ;; esac|
+      root = setup_host(dir, answers: %{{"dev1", "git"} => git})
       File.rm!(stamp(dir, "dev1"))
 
       {out, :ok} = probe(dir, root, [])
@@ -508,6 +509,13 @@ defmodule LagrangeHost.HostProbeLoopTest do
 
       write_state(dir, "dev1", fn lock, profile ->
         digest(lock) <> " " <> digest(profile) <> "\n"
+      end)
+
+      {out, :ok} = probe(dir, root, [])
+      assert out =~ ~r/^warn dev1:clone:lagrange .*changed since its last successful setup/m, out
+
+      write_state(dir, "dev1", fn lock, profile ->
+        digest(lock) <> " " <> digest(profile) <> " c0ffee\n"
       end)
 
       {out, :ok} = probe(dir, root, [])
