@@ -40,11 +40,15 @@ its bound. Refused: a wider timeout, a retry, `Process.sleep/1`,
 
 ### D4. A flake not fixed in one session is quarantined with its evidence
 
-When a task cannot find the cause in one session, it tags the test
-`@tag quarantine: "<owner> until <date>"` as `gatehouse.quarantine
---check` requires, writes the harness output and the refuted hypotheses
-under the task, and leaves the task open. The quarantine lane keeps
-running it, so it stays visible.
+When a task reproduces the flake but cannot find the cause in one
+session, it tags the test `@tag quarantine: "<owner> until <date>"` as
+`gatehouse.quarantine --check` requires, writes the harness output and
+the refuted hypotheses under the task, and leaves the task open. The
+quarantine lane keeps running it, so it stays visible. When 20 runs at
+`--load 2` on `main` pass and the task's injection or reading refutes
+the hypothesis, the task is ticked with the `MEASURED` row and the
+refutation, and the test stays in the gate; a later failure in the
+flake-rate record reopens it as a new task (SCR-006).
 
 ### D5. The telemetry rule reads declarations, not product config
 

@@ -1,0 +1,33 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-598/S1
+    test: test/lagrange/loop/watch_lander_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-598/S2
+    test: test/lagrange/loop/watch_lander_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-599/S1
+    test: test/lagrange/loop/watch_train_intake_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-599/S2
+    test: test/lagrange/loop/watch_train_intake_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-600/S1
+    test: test/lagrange/loop/runner_land_push_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-600/S2
+    test: test/lagrange/loop/runner_land_push_test.exs
+    app: lagrange_loop
+  - id: deployment/FR-443/S1
+    test: test/loop_host_mirrors_test.exs
+    app: lagrange_host
+  - id: deployment/FR-443/S2
+    test: test/loop_host_green_proof_test.exs
+    app: lagrange_host

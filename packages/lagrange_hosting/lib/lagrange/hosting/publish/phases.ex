@@ -14,13 +14,17 @@ defmodule Lagrange.Hosting.Publish.Phases do
   alias Lagrange.Hosting.Schema
   alias Lagrange.Hosting
   alias Lagrange.Hosting.AdvisoryLock
+  alias Lagrange.Hosting.Beam.Placements
+  alias Lagrange.Hosting.Deployment
   alias Lagrange.Hosting.Deployment.Transitions
   alias Lagrange.Hosting.MaterializedApp
   alias Lagrange.Hosting.ProvenVersion
   alias Lagrange.Hosting.Publish.Candidate
   alias Lagrange.Hosting.Publish.Plan
   alias Lagrange.Hosting.Recompute
+  alias Lagrange.Hosting.SandboxRecord
   alias Lagrange.Hosting.Slots
+  alias Lagrange.Hosting.Workers.AwaitCapacity
   alias Lagrange.Storage.Repository
   alias Lagrange.Storage.Workspace.Session
 
@@ -102,10 +106,16 @@ defmodule Lagrange.Hosting.Publish.Phases do
 
   @doc false
   def build(run) do
+    case started_with_room(run) do
+      {:ok, record, run} -> built(run, record)
+      {:error, reason, run} -> {:error, {:build, Transitions.describe(reason)}, run}
+    end
+  end
+
+  defp built(run, record) do
     root = run.world.target_workspace
 
-    with {:ok, record} <- started_sandbox(run.world.target),
-         {:ok, record, slotted?} <- Candidate.forwarded(run.plan.mechanism, record),
+    with {:ok, record, slotted?} <- Candidate.forwarded(run.plan.mechanism, record),
          {:ok, credential} <- Credentials.fetch(record.id),
          :ok <- Credentials.reachable(credential),
          {:ok, _path} <- Credentials.install(root, credential, host: host(run.world.target)),
@@ -364,6 +374,97 @@ defmodule Lagrange.Hosting.Publish.Phases do
   defp lock_answer("differs"), do: "differs from the prebuilt lock"
   defp lock_answer(other), do: "could not be compared: #{other}"
 
+  @doc """
+  The target's started sandbox, waiting in `:awaiting_capacity` while the host
+  has no room, until `:deploy_capacity_wait_ms` passes or the deployment is
+  cancelled (`sandbox/FR-321`). Answers the run with its deployment as read last.
+  """
+  @spec started_with_room(map()) :: {:ok, struct(), map()} | {:error, term(), map()}
+  def started_with_room(run) do
+    config = Lagrange.Config.get_env(:lagrange_hosting, Lagrange.Hosting.Publish, [])
+    wait_ms = Keyword.get(config, :deploy_capacity_wait_ms, :timer.minutes(30))
+    recheck_ms = Keyword.get(config, :deploy_capacity_recheck_ms, :timer.seconds(30))
+
+    start =
+      Lagrange.Resource.Binding.lookup({__MODULE__, :started_sandbox}) ||
+        fn target -> started_sandbox(target, deployment: run.deployment, wait_ms: 0) end
+
+    deadline = System.monotonic_time(:millisecond) + wait_ms - waited_ms(run.deployment)
+
+    case as_unavailable(start.(run.world.target)) do
+      {:error, {:sandbox_unavailable, :no_capacity}} ->
+        case waiting(run) do
+          %{state: :awaiting_capacity} = waiting ->
+            awaited(%{run | deployment: waiting}, start, deadline, recheck_ms)
+
+          _ended ->
+            {:error, {:sandbox_unavailable, :no_capacity}, run}
+        end
+
+      {:ok, record} when run.deployment.state == :awaiting_capacity ->
+        retried(run, {:ok, record}, start, deadline, recheck_ms)
+
+      {:ok, record} ->
+        {:ok, record, run}
+
+      {:error, reason} ->
+        {:error, reason, run}
+    end
+  end
+
+  defp waiting(%{deployment: %{state: :awaiting_capacity} = deployment}), do: deployment
+  defp waiting(run), do: Transitions.transition(run.deployment, run.world, :awaiting_capacity)
+
+  defp waited_ms(%{state: :awaiting_capacity, phase_times: %{"awaiting_capacity" => since}}) do
+    case DateTime.from_iso8601(since) do
+      {:ok, since, _offset} -> max(DateTime.diff(DateTime.utc_now(), since, :millisecond), 0)
+      _unreadable -> 0
+    end
+  end
+
+  defp waited_ms(_deployment), do: 0
+
+  defp awaited(run, start, deadline, recheck_ms) do
+    remaining = deadline - System.monotonic_time(:millisecond)
+
+    if remaining <= 0 do
+      {:error, {:sandbox_unavailable, :no_capacity}, run}
+    else
+      Process.sleep(min(recheck_ms, remaining))
+      run = reread(run)
+
+      if run.deployment.state == :awaiting_capacity do
+        retried(run, as_unavailable(start.(run.world.target)), start, deadline, recheck_ms)
+      else
+        {:error, run.deployment.state, run}
+      end
+    end
+  end
+
+  defp reread(run),
+    do: %{run | deployment: Ash.get!(Deployment, run.deployment.id, actor: run.world.actor)}
+
+  defp as_unavailable({:error, :no_capacity}), do: {:error, {:sandbox_unavailable, :no_capacity}}
+  defp as_unavailable(result), do: result
+
+  defp retried(run, {:error, {:sandbox_unavailable, :no_capacity}}, start, deadline, recheck_ms),
+    do: awaited(run, start, deadline, recheck_ms)
+
+  defp retried(run, {:ok, record}, _start, _deadline, _recheck_ms) do
+    case Transitions.transition(run.deployment, run.world, :building) do
+      {:ok, building} -> {:ok, record, %{run | deployment: building}}
+      {:error, {_name, output}} -> {:error, output, reread(run)}
+    end
+  end
+
+  defp retried(run, {:error, reason}, _start, _deadline, _recheck_ms), do: {:error, reason, run}
+
+  @doc false
+  def bind_start(start) when is_function(start, 1) do
+    Process.put({__MODULE__, :started_sandbox}, start)
+    :ok
+  end
+
   # ⚠️ A sandbox that is not running is started rather than refused.
   #
   # ⚠️ "Not running" is the mechanism's answer, never the column's:
@@ -371,13 +472,80 @@ defmodule Lagrange.Hosting.Publish.Phases do
   @doc """
   The target's sandbox, made usable before anything is run in it.
 
+  Short of room on the host, it waits for room up to the admission wait, as a
+  start does, rather than failing the build (`sandbox/FR-324`); placing stops
+  idle sandboxes first (`sandbox/FR-325`), and a sandbox left `starting` is
+  started by its capacity wait. While it waits, `opts[:deployment]` reads
+  `waiting_since` and `wait_detail`, cleared when the wait ends. `opts[:wait_ms]`
+  replaces the admission wait; the build phase passes 0 and waits in
+  `:awaiting_capacity` instead (`sandbox/FR-321`).
+
   Public so `Lagrange.Hosting.Workers.DeploymentWorkerDriftTest` can exercise
   this decision directly.
   """
-  @spec started_sandbox(struct()) :: {:ok, struct()} | {:error, term()}
-  def started_sandbox(target) do
+  @spec started_sandbox(struct(), keyword()) :: {:ok, struct()} | {:error, term()}
+  def started_sandbox(target, opts \\ []) do
+    wait_ms = Keyword.get_lazy(opts, :wait_ms, &Placements.admission_wait_ms/0)
+    deadline = System.monotonic_time(:millisecond) + wait_ms
+    wait_for_room(target, opts[:deployment], deadline, 500, nil)
+  end
+
+  # `waiting` is nil until the build waits, then the record left `starting`,
+  # or `:provision` for a sandbox not yet placed.
+  defp wait_for_room(target, deployment, deadline, backoff_ms, waiting) do
+    result = attempt_start(target, waiting)
+
+    case {no_room(result, waiting), System.monotonic_time(:millisecond) < deadline} do
+      {nil, _} ->
+        mark_wait(deployment, waiting, nil)
+        result
+
+      {_still, false} ->
+        mark_wait(deployment, waiting, nil)
+        {:error, :no_capacity}
+
+      {still, true} ->
+        deployment =
+          if is_nil(waiting),
+            do: mark_wait(deployment, nil, "waiting for room on the host"),
+            else: deployment
+
+        Process.sleep(backoff_ms)
+        wait_for_room(target, deployment, deadline, min(backoff_ms * 2, 10_000), still)
+    end
+  end
+
+  defp attempt_start(_target, %SandboxRecord{id: id}),
+    do: Ash.get(SandboxRecord, id, authorize?: false)
+
+  defp attempt_start(target, _waiting) do
     with {:ok, record, _provisioned?} <- Hosting.ensure_sandbox_for_environment(target) do
       Hosting.repair_sandbox(record)
+    end
+  end
+
+  defp no_room({:ok, %SandboxRecord{state: :starting} = record}, waiting) do
+    if is_struct(waiting, SandboxRecord) or AwaitCapacity.waiting?(record.id), do: record
+  end
+
+  defp no_room({:error, {:sandbox_unavailable, :no_capacity}}, _waiting), do: :provision
+  defp no_room({:error, :no_capacity}, _waiting), do: :provision
+  defp no_room(_result, _waiting), do: nil
+
+  defp mark_wait(nil, _waiting, _detail), do: nil
+  defp mark_wait(deployment, nil, nil), do: deployment
+
+  defp mark_wait(deployment, _waiting, detail) do
+    deployment
+    |> Ash.Changeset.for_update(
+      :wait_for_room,
+      %{waiting_since: detail && DateTime.utc_now(), wait_detail: detail},
+      authorize?: false
+    )
+    |> Ash.update()
+    |> case do
+      {:ok, updated} -> updated
+      {:error, _reason} -> deployment
     end
   end
 

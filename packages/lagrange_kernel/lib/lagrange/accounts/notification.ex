@@ -25,6 +25,10 @@ defmodule Lagrange.Accounts.Notification do
   """
   require Logger
 
+  alias Lagrange.Accounts.Locale
+  alias Lagrange.Accounts.MailLayout
+  alias Lagrange.Accounts.Notification.Channel
+  alias Lagrange.Accounts.Notification.Mail
   alias Lagrange.Accounts.User
   alias Lagrange.Product.Declaration
 
@@ -103,18 +107,169 @@ defmodule Lagrange.Accounts.Notification do
     Lagrange.Accounts.memberships_in(tenant_id, authorize?: false, load: load)
   end
 
+  # A member is told by default unless they turned the subject off on every
+  # one of its default channels (`accounts/FR-092`).
   defp by_default(memberships, tenant_id, subject, subject_ref) do
-    if Declaration.default?(subject) do
-      with {:ok, declined} <-
-             Lagrange.Accounts.notification_email_declined_for(tenant_id, subject, subject_ref,
-               authorize?: false
-             ) do
-        declined = MapSet.new(declined, & &1.user_id)
-        {:ok, for(m <- memberships, not MapSet.member?(declined, m.user_id), do: m.user)}
-      end
-    else
-      {:ok, []}
+    case Declaration.default_channels(subject) do
+      [] ->
+        {:ok, []}
+
+      defaults ->
+        with {:ok, declined} <-
+               Lagrange.Accounts.notification_declined_on(
+                 tenant_id,
+                 subject,
+                 subject_ref,
+                 defaults,
+                 authorize?: false
+               ) do
+          declined_all =
+            declined
+            |> Enum.group_by(& &1.user_id, & &1.channel)
+            |> Enum.filter(fn {_user_id, channels} -> Enum.all?(defaults, &(&1 in channels)) end)
+            |> MapSet.new(fn {user_id, _channels} -> user_id end)
+
+          {:ok, for(m <- memberships, not MapSet.member?(declined_all, m.user_id), do: m.user)}
+        end
     end
+  end
+
+  @doc """
+  Tells every recipient of `subject` in `tenant_id` about `facts`, on each of
+  their channels (`accounts/FR-090`).
+
+  The recipients are `recipients/4`'s, with `opts` (`:except`). A sender with
+  `readers/3` is asked once which of them may read `subject_ref`; the rest are
+  told on no channel, and an answer that fails or raises tells nobody and
+  logs the subject and the failure. Each one left is told in their language:
+  `render/2` draws the notification once, and its mail, or one drawn from its
+  title and body, goes through `Channel.deliver/3` with its title, body,
+  action and case. A sender with only `deliver/2` is called per recipient, as
+  before. Always returns `:ok`.
+  """
+  @spec notify(Ash.UUID.t(), subject(), String.t() | nil, map(), keyword()) :: :ok
+  def notify(tenant_id, subject, subject_ref, facts, opts \\ []) do
+    sender = Declaration.sender(subject)
+    recipients = recipients(tenant_id, subject, subject_ref, opts)
+
+    cond do
+      exports?(sender, :render, 2) ->
+        sender
+        |> readable(recipients, tenant_id, subject, subject_ref)
+        |> Enum.each(&tell(&1, sender, tenant_id, subject, subject_ref, facts))
+
+      exports?(sender, :deliver, 2) ->
+        Enum.each(recipients, &sender.deliver(&1, facts))
+
+      true ->
+        :ok
+    end
+
+    :ok
+  end
+
+  defp exports?(nil, _function, _arity), do: false
+
+  defp exports?(module, function, arity),
+    do: Code.ensure_loaded?(module) and function_exported?(module, function, arity)
+
+  defp readable(sender, recipients, tenant_id, subject, subject_ref) do
+    if exports?(sender, :readers, 3) do
+      started = System.monotonic_time()
+      kept = readers(sender, recipients, tenant_id, subject, subject_ref)
+
+      :telemetry.execute(
+        [:lagrange, :notification, :readers],
+        %{
+          duration: System.monotonic_time() - started,
+          in: length(recipients),
+          out: length(kept)
+        },
+        %{subject: subject}
+      )
+
+      kept
+    else
+      recipients
+    end
+  end
+
+  # Nobody rather than everybody: a failed answer cannot say who may read it.
+  defp readers(sender, recipients, tenant_id, subject, subject_ref) do
+    answer =
+      try do
+        sender.readers(recipients, tenant_id, subject_ref)
+      rescue
+        exception -> {:error, exception}
+      end
+
+    case answer do
+      {:ok, readers} ->
+        ids = MapSet.new(readers, & &1.id)
+        Enum.filter(recipients, &MapSet.member?(ids, &1.id))
+
+      failure ->
+        Logger.warning(
+          "notification readers for #{inspect(subject)} in #{tenant_id} failed, " <>
+            "nobody is told: #{inspect(failure)}"
+        )
+
+        []
+    end
+  end
+
+  defp tell(%User{} = user, sender, tenant_id, subject, subject_ref, facts) do
+    locale = user.locale || Locale.default()
+    rendered = in_locale(locale, fn -> sender.render(user, facts) end)
+
+    told =
+      for {key, value} <- [
+            action: rendered[:action],
+            case: rendered[:case],
+            text: rendered[:body]
+          ],
+          value != nil,
+          do: {key, value}
+
+    rendered
+    |> Map.get_lazy(:mail, fn -> mail(user, rendered, locale) end)
+    |> Channel.deliver(
+      "#{subject} notification for #{user.id}",
+      [
+        recipient: %{
+          user_id: user.id,
+          tenant_id: tenant_id,
+          subject: subject,
+          subject_ref: subject_ref
+        },
+        title: rendered.title
+      ] ++ told
+    )
+  end
+
+  defp in_locale(locale, render) do
+    previous = Locale.put_current(locale)
+
+    try do
+      Gettext.with_locale(Atom.to_string(locale), render)
+    after
+      if previous, do: Locale.put_current(previous), else: Process.delete(Locale)
+    end
+  end
+
+  defp mail(user, rendered, locale) do
+    body =
+      case rendered[:body] do
+        nil -> ""
+        text -> "<p>" <> MailLayout.escape(text) <> "</p>"
+      end
+
+    Swoosh.Email.new()
+    |> Swoosh.Email.from(Mail.from_address())
+    |> Swoosh.Email.to(to_string(user.email))
+    |> Swoosh.Email.subject(rendered.title)
+    |> Swoosh.Email.html_body(body)
+    |> Mail.put_language(locale)
   end
 
   @doc false
@@ -129,15 +284,15 @@ defmodule Lagrange.Accounts.Notification do
       answers = Map.new(answers, &{&1.channel, &1.enabled})
       addresses = Map.new(links, &{&1.channel, &1.address})
       available = Declaration.channel_names()
-      email? = Map.get(answers, :email, Declaration.default?(subject))
+      defaults = Declaration.default_channels(subject)
 
-      messengers =
-        for {channel, true} <- answers, channel != :email do
-          address = channel in available && Map.get(addresses, channel)
-          if address, do: {channel, address}, else: {:email, nil}
-        end
-
-      Enum.uniq(if(email?, do: [{:email, nil}], else: []) ++ messengers)
+      # Per channel, the person's answer, else the subject's default
+      # (`accounts/FR-092`). A channel without an address goes by email.
+      for channel <- Enum.uniq(available ++ Map.keys(answers) ++ defaults),
+          Map.get(answers, channel, channel in defaults) do
+        route(channel, channel in available, user_id, tenant_id, addresses, subject)
+      end
+      |> Enum.uniq()
     else
       {:error, reason} ->
         Logger.warning(
@@ -145,6 +300,51 @@ defmodule Lagrange.Accounts.Notification do
         )
 
         [{:email, nil}]
+    end
+  end
+
+  defp route(:email, _available?, _user_id, _tenant_id, _addresses, _subject), do: {:email, nil}
+
+  # A channel the organization cannot use goes by email, as an unlinked one
+  # does (`accounts/FR-093`, `accounts/FR-043`).
+  defp route(channel, available?, user_id, tenant_id, addresses, subject) do
+    cond do
+      not available? ->
+        fallback(channel, subject, :unavailable)
+
+      not Declaration.available_for?(channel, tenant_id) ->
+        fallback(channel, subject, :unavailable)
+
+      address = address(channel, user_id, addresses) ->
+        {channel, address}
+
+      true ->
+        fallback(channel, subject, :unlinked)
+    end
+  end
+
+  defp fallback(channel, subject, reason) do
+    :telemetry.execute([:lagrange, :notification, :fallback], %{count: 1}, %{
+      subject: subject,
+      channel: channel,
+      reason: reason
+    })
+
+    {:email, nil}
+  end
+
+  # An adapter that answers `address/1` needs no linked chat (`:in_app`);
+  # a messenger's address is the person's enabled link.
+  defp address(channel, user_id, links) do
+    adapter = Declaration.adapter(channel)
+
+    if adapter && Code.ensure_loaded?(adapter) && function_exported?(adapter, :address, 1) do
+      case adapter.address(user_id) do
+        {:ok, address} -> address
+        :none -> nil
+      end
+    else
+      Map.get(links, channel)
     end
   end
 end

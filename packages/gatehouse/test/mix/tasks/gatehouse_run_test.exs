@@ -1,7 +1,7 @@
 defmodule Mix.Tasks.Gatehouse.RunTest do
   @moduledoc "`mix gatehouse.run` names its base and prints its results (`verification/FR-1005`)."
   # guards: Mix.Tasks.Gatehouse.Run
-  # Sync: cwd -- the task reads `.gatehouse.exs` from the working directory.
+  # Sync: node_cwd -- the task reads `.gatehouse.exs` from the working directory.
   use ExUnit.Case, async: false
 
   import Gatehouse.GitFixture
@@ -70,6 +70,44 @@ defmodule Mix.Tasks.Gatehouse.RunTest do
     assert fix == "run `mix format`"
   end
 
+  # A product step that wraps its own test run hands back the run's tail: ExUnit progress dots
+  # glued to log lines and to test output, and log timestamps. None of them names a file.
+  @tag scenario: "verification/FR-1005/S2"
+  test "a finding names a file, never test progress or a log timestamp" do
+    message = """
+    mix precommit finished with code 1:
+    ......................07:55:11.819 [warning] the screen shows a general reason
+    09:35:40.977 [warning] a failed sign-in
+    .x: x is fine
+    ...environment: broken
+         stacktrace:
+           test/resher/accounts/identity_test.exs:102: (test)
+    .gatehouse.exs:4: unknown key
+    ../shared/lib/b.ex:7: undefined function
+    config/cyrillic_baseline.tsv: lib/a.ex raised to 23 from 21
+    Finished in 3975.1 seconds (1899.6s async, 2075.5s sync)
+    """
+
+    assert Mix.Tasks.Gatehouse.Run.findings(message) == [
+             %{file: "test/resher/accounts/identity_test.exs", line: 102, message: "(test)"},
+             %{file: ".gatehouse.exs", line: 4, message: "unknown key"},
+             %{file: "../shared/lib/b.ex", line: 7, message: "undefined function"},
+             %{
+               file: "config/cyrillic_baseline.tsv",
+               line: nil,
+               message: "lib/a.ex raised to 23 from 21"
+             }
+           ]
+  end
+
+  @tag scenario: "verification/FR-1005/S2"
+  test "a message whose lines name no file is one finding with the whole message" do
+    message = "......07:55:11.819 [warning] slow\n...environment: broken\n"
+
+    assert [%{file: nil, line: nil, message: text}] = Mix.Tasks.Gatehouse.Run.findings(message)
+    assert text == String.trim(message)
+  end
+
   @tag scenario: "verification/FR-1180/S1"
   test "--since scopes a gate other than precommit by the paths changed since the ref",
        %{tmp_dir: dir} do
@@ -88,6 +126,17 @@ defmodule Mix.Tasks.Gatehouse.RunTest do
 
     assert_received {:mix_shell, :info, ["since " <> _ = line]}
     assert line =~ "1 changed paths scope the steps"
+  end
+
+  # A red step at a load over the seat's ceiling is rerun after a wait of up to 10 minutes
+  # (`testing/FR-1349`), so the gates above stay inside the test timeout only while the suite
+  # reads the load `test_helper.exs` pins, never the machine's.
+  test "a gate in this suite reads the pinned load, not a busy machine's", %{tmp_dir: dir} do
+    busy = Path.join(dir, "loadavg")
+    File.write!(busy, "500.0 500.0 500.0 9/400 4321\n")
+    Gatehouse.Config.put_scoped(:env, %{"GATEHOUSE_LOADAVG" => busy})
+
+    assert Gatehouse.HeavyRun.Seat.load() == 0.5
   end
 
   test "an unknown switch names the usage" do

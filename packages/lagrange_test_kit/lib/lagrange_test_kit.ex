@@ -173,6 +173,12 @@ defmodule LagrangeTestKit do
       example: "test/examples/tmp_dir_test.exs"
     },
     %{
+      entry: {LagrangeTestKit.Fixtures, :once, 2},
+      practice: "lifecycle-in-the-test",
+      replaces: [:setup_rebuilds],
+      example: "test/examples/fixtures_once_test.exs"
+    },
+    %{
       entry: {LagrangeTestKit, :start, 1},
       practice: "declared-tiers",
       replaces: [:ad_hoc_excludes],
@@ -216,21 +222,24 @@ defmodule LagrangeTestKit do
     repos = Keyword.get(opts, :repos, [])
     if repos != [], do: LagrangeTestKit.Queries.listen(repos)
     closer = if migrations = opts[:migrations], do: start_database(repos, migrations, opts, env)
-    {reaper, guard, watchdog} = {opts[:reaper], opts[:guard], opts[:watchdog]}
-
-    if reaper, do: reap(reaper)
-
+    if reaper = opts[:reaper], do: reap(reaper)
     excluded = exclusions(opts, env)
     banner(excluded)
+    if guard = opts[:guard], do: install_guard(guard, repos, excluded)
+    start_exunit(opts, excluded)
+    Mix.shell(LagrangeTestKit.Shell)
+    after_start(opts, repos, closer, env)
+  end
 
-    if guard,
-      do:
-        guard.install(
-          hosts: Enum.flat_map(repos, &List.wrap(&1.config()[:hostname])),
-          excluded: excluded
-        )
+  defp install_guard(guard, repos, excluded) do
+    guard.install(
+      hosts: Enum.flat_map(repos, &List.wrap(&1.config()[:hostname])),
+      excluded: excluded
+    )
+  end
 
-    formatters = [ExUnit.CLIFormatter | List.wrap(watchdog || [])]
+  defp start_exunit(opts, excluded) do
+    formatters = [ExUnit.CLIFormatter | List.wrap(opts[:watchdog] || [])]
     preload()
 
     ExUnit.start(
@@ -239,8 +248,12 @@ defmodule LagrangeTestKit do
         Keyword.get(opts, :exunit, [])
       )
     )
+  end
 
-    Mix.shell(LagrangeTestKit.Shell)
+  # The steps after ExUnit starts: the suite's end hooks, the pool listeners, then the
+  # suite's own `after:` and the sandbox mode, the mutant loader last.
+  defp after_start(opts, repos, closer, env) do
+    watchdog = opts[:watchdog]
     if closer, do: ExUnit.after_suite(after_last_run(closer))
     if storage = opts[:storage], do: use_storage(storage)
     if objects = opts[:objects], do: use_bucket(objects, env)
@@ -477,19 +490,7 @@ defmodule LagrangeTestKit do
          ) do
       {:named, url} ->
         if env["DATABASE_URL"], do: Enum.each(repos, &point(&1, url))
-
-        for repo <- repos do
-          running? = is_pid(Process.whereis(repo))
-
-          if not running? do
-            _ = repo.__adapter__().storage_up(repo.config())
-            {:ok, _} = repo.start_link()
-          end
-
-          Ecto.Migrator.run(repo, migrations, :up, all: true, log: false)
-          if not running? and opts[:start_repos?] == false, do: repo.stop()
-        end
-
+        Enum.each(repos, &migrate_named(&1, migrations, opts))
         nil
 
       {:run, run} ->
@@ -503,6 +504,20 @@ defmodule LagrangeTestKit do
           Database.close(run)
         end
     end
+  end
+
+  # A repo on the server's named database: created and started if it is down, migrated, and
+  # stopped again when the caller starts the repos itself.
+  defp migrate_named(repo, migrations, opts) do
+    running? = is_pid(Process.whereis(repo))
+
+    if not running? do
+      _ = repo.__adapter__().storage_up(repo.config())
+      {:ok, _} = repo.start_link()
+    end
+
+    Ecto.Migrator.run(repo, migrations, :up, all: true, log: false)
+    if not running? and opts[:start_repos?] == false, do: repo.stop()
   end
 
   defp role([repo | _]), do: repo.config()[:username]

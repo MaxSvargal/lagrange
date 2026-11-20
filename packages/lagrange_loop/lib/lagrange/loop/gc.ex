@@ -5,15 +5,15 @@ defmodule Lagrange.Loop.Gc do
   holds. A parked run, a live run and a branch the loop did not make are
   kept; a run whose runner died is named as interrupted and kept. A warm
   slot (`Lagrange.Loop.Slot`) is never removed as a worktree: the slot of
-  a loop that ended goes back to its pool, and a parked run's loop keeps
-  its slot (`coding-loop/FR-449`).
+  a loop that ended goes back to its pool (`coding-loop/FR-449`), a parked
+  run's changes kept under its ref first (`coding-loop/FR-587`).
   """
   @moduledoc tier: :internal
 
   alias Lagrange.Loop.{Git, Slot, Worktree}
   require Ash.Query
 
-  alias Lagrange.Loop.Store.{Loop, TaskRun}
+  alias Lagrange.Loop.Store.{Event, Loop, TaskRun}
 
   @parked [:waiting, :stalled]
 
@@ -22,8 +22,8 @@ defmodule Lagrange.Loop.Gc do
   `{:worktree, path}`, `{:branch, name}`, `{:interrupted, loop_id}`,
   `{:parked, run, loop_id, ask}`, the ask's first line, `{:unclean, path}`
   for a worktree with uncommitted changes, and, with `slots:` (the pool
-  directory), `{:slot, path, base}` for each slot whose holder is neither
-  live, parked nor interrupted. Worktrees come from git, not from the store
+  directory), `{:slot, path, base}` for each slot whose holder has ended,
+  parked or not, or is unknown. Worktrees come from git, not from the store
   (`coding-loop/FR-352`): the store says which are in use. `worktrees:
   false` leaves them out.
   """
@@ -57,7 +57,11 @@ defmodule Lagrange.Loop.Gc do
         MapSet.new(for {kind, _, b} <- tree, kind in [:unclean, :aged], b, do: b)
       )
 
-    holders = MapSet.new(kept ++ interrupted, & &1.id)
+    # A loop that ended holds no slot, parked or not: `return_slot/3` keeps a
+    # parked run's changes first (`coding-loop/FR-587`). A parked loop whose run
+    # an answer resumed holds the slot the answer took until its turn ends.
+    holders =
+      MapSet.new(for l <- kept ++ interrupted, is_nil(l.outcome) or answering?(l), do: l.id)
 
     slots =
       for {path, owner} <- Slot.held(opts[:slots]),
@@ -223,7 +227,7 @@ defmodule Lagrange.Loop.Gc do
     done_trees =
       for {a, :ok} <- results, elem(a, 1) not in failed_paths, do: a
 
-    for {:slot, path, base} <- actions, do: Slot.return(path, base)
+    for {:slot, path, base} <- actions, do: return_slot(root, path, base)
 
     done_branches =
       for {:branch, b} = a <- actions, match?({:ok, _}, Git.run(root, ["branch", "-D", b])), do: a
@@ -286,9 +290,90 @@ defmodule Lagrange.Loop.Gc do
   @spec remove_worktree(Path.t(), Path.t(), keyword()) :: :ok | {:error, [{Path.t(), String.t()}]}
   def remove_worktree(root, path, cfg), do: Gatehouse.WorktreeRemoval.remove(root, path, cfg)
 
+  @doc """
+  Returns the slot at `path` to its pool, detached at `base`
+  (`coding-loop/FR-587`). When its owner loop has a parked run, the slot's
+  uncommitted changes are kept first: under the run's kept ref while git has
+  none there, else under `refs/loop-attic/<run>/<task>`, so a ref a park
+  wrote is never moved. A `slot_returned` event then names the slot, the run
+  and the ref. Its branches and kept refs remain.
+  """
+  @spec return_slot(Path.t(), Path.t(), String.t()) :: :ok
+  def return_slot(root, path, base) do
+    owner = Slot.owner(path)
+    run = owner && root |> parked_runs() |> Map.get(owner, []) |> List.first()
+
+    if run do
+      ref = run.ref || "refs/loop/#{String.slice(run.id, 0, 8)}/#{run.task}"
+      ref = if dirty?(path), do: keep_parked(path, run, ref), else: ref
+
+      Ash.create!(
+        Event,
+        %{
+          loop_id: owner,
+          task_run_id: run.id,
+          repo_root: root,
+          change: run.change,
+          task: run.task,
+          kind: "slot_returned",
+          data: %{
+            "slot" => path,
+            "run" => String.slice(run.id, 0, 8),
+            "ref" => ref,
+            "base" => base
+          }
+        },
+        action: :record
+      )
+    end
+
+    Slot.return(path, base)
+  end
+
+  defp keep_parked(path, run, ref) do
+    if match?({:ok, _}, Git.run(path, ["rev-parse", "--verify", "-q", ref])) do
+      name = "#{String.slice(run.id, 0, 8)}/#{run.task}"
+      :ok = write_attic(path, name)
+      "refs/loop-attic/" <> name
+    else
+      {:ok, _} = Worktree.keep(path, ref)
+      ref
+    end
+  end
+
   @doc "Whether a task run of the loop `loop_id` waits on an ask or stalled (`coding-loop/FR-374`)."
   @spec parked?(Path.t(), String.t()) :: boolean()
   def parked?(root, loop_id), do: Map.has_key?(parked_runs(root), loop_id)
+
+  @doc """
+  The holders of the slots `held` (`Slot.held/1`), for the slot wait of
+  `coding-loop/FR-586`: by slot, its holder's loop id, changes and outcome
+  (`running` while it has none) and, when a parked run keeps it, that run's
+  short id and the first line of its ask.
+  """
+  @spec holders([{Path.t(), String.t()}]) :: [map()]
+  def holders(held) do
+    for {path, owner} <- held do
+      loop = with {:ok, l} <- Ash.get(Loop, owner), do: l, else: (_ -> nil)
+      run = loop && Enum.find(runs_of(loop.id), &(&1.state in @parked))
+
+      %{
+        "slot" => path,
+        "loop" => owner,
+        "changes" => if(loop, do: loop.changes, else: []),
+        "outcome" => to_string((loop && loop.outcome) || "running"),
+        "run" => run && String.slice(run.id, 0, 8),
+        "ask" => run && run.ask |> to_string() |> String.split("\n") |> hd()
+      }
+    end
+  end
+
+  defp runs_of(loop_id),
+    do: TaskRun |> Ash.Query.for_read(:of_loop, %{loop_id: loop_id}) |> Ash.read!()
+
+  # A parked loop with a run back at `running`: `Runner.answer/4` resumed it.
+  defp answering?(loop),
+    do: loop.outcome in @parked and Enum.any?(runs_of(loop.id), &(&1.state == :running))
 
   defp sort(loops, parked) do
     Enum.reduce(loops, {[], [], []}, fn l, {kept, ended, interrupted} ->

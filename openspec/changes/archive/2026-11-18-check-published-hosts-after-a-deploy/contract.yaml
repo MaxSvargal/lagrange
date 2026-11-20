@@ -1,0 +1,42 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: observability/FR-013/S1
+    test: test/lagrange/observability/alert_resolution_test.exs
+    app: lagrange_observability
+  - id: deployment/FR-311/S1
+    test: test/lagrange/hosting/published_hosts_test.exs
+    app: lagrange_hosting
+  - id: deployment/FR-311/S2
+    test: test/host_published_test.exs
+    app: lagrange_host
+  - id: deployment/FR-311/S3
+    test: test/host_published_test.exs
+    app: lagrange_host
+  - id: deployment/FR-311/S4
+    test: test/host_published_test.exs
+    app: lagrange_host
+  - id: deployment/FR-312/S1
+    test: test/host_published_test.exs
+    app: lagrange_host
+  - id: deployment/FR-312/S2
+    test: test/host_published_test.exs
+    app: lagrange_host
+  - id: deployment/FR-313/S1
+    test: test/host_published_test.exs
+    app: lagrange_host
+  - id: deployment/FR-313/S2
+    test: test/host_published_test.exs
+    app: lagrange_host
+  - id: deployment/FR-314/S1
+    test: test/host_published_test.exs
+    app: lagrange_host
+  - id: deployment/FR-314/S2
+    test: test/host_published_test.exs
+    app: lagrange_host

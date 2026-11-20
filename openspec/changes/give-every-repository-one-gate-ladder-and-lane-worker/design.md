@@ -74,6 +74,107 @@ rule). A test that searches the lane reference's brief field list for
 them fails a reference that tells an orchestrator to repeat one, without
 judging prose.
 
+### D7 - A rung is a declaration the engine reads (amendment 2026-11-18)
+
+Grounding, on `server/main` 56e74905a:
+
+- `packages/gatehouse/lib/gatehouse/gates.ex:650-661` appends `dead_paths`
+  only `if gate in [:precommit, :prepush]`.
+- `:800-812` holds the heavy run only `if gate == :prepush`; `:911-926`
+  (`run_gate(:prepush)`) refreshes the mirror and the base.
+- `:948` and `:995-997` check and record the tree pass only for
+  `:precommit`; `:1001` prints the pass only for `:prepush`; `:1483`
+  writes step logs only for `"prepush"`.
+- `ops/lib/gates.ex:119-122` sets `LAGRANGE_PREPUSH=1` in `wrap(:prepush)`;
+  `ops/lib/canary.ex:30` has to unset it for the products.
+- `packages/gatehouse/priv/mix/gate_slot.exs:57-70` offloads only when the
+  alias text is exactly `gatehouse.run precommit` with no more commands.
+
+Decision: `rungs:` is a keyword list in `.gatehouse.exs`, validated by the
+section schema of `declare-gatehouse-settings-in-one-schema`. Each rung
+has `scope`, `seat`, `record`, `cheap_first`, `refresh_base`, `offload`,
+`push` and `steps`; a rung the product does not name takes the preset's
+declaration, and a product overrides one key at a time. The preset holds:
+
+```elixir
+rungs: [
+  precommit: [scope: :diff, seat: :light, record: :tree, offload: true,
+               push: :branch, steps: [:dead_paths]],
+  prepush:   [scope: :affected, seat: :heavy, record: :tree, cheap_first: true,
+               refresh_base: true, push: :trunk, steps: [:dead_paths]],
+  land:      [scope: :tree, seat: :heavy, record: :tree],
+  nightly:   [scope: :tree, seat: :heavy, record: :none]
+]
+```
+
+`Gatehouse.Gates.main/2` resolves the rung once into a `%Gatehouse.Rung{}`
+and passes it in the run context; each former branch reads one field
+(`dead_paths` comes from `steps`, the hold from `seat`, the base refresh
+from `refresh_base`, the tree pass from `record`, step logs from `seat:
+:heavy`). A step that needs its rung reads `context.rung.name`; the env
+variable and its unset in the canary go. Alternative rejected: keep the
+names and add `land` and `nightly` branches, which is the drift F4 found.
+
+Enforcement: `test/gatehouse/gates_rung_test.exs` (S1 to S4) plus a
+source test that fails on any `gate ==` or `gate in` match in
+`lib/gatehouse/gates.ex`; the settings schema rejects an unknown key.
+
+### D8 - The push hook asks the rungs, and `gates/FR-047` reads them
+
+Grounding: `priv/githooks/pre-push:13` hard-codes
+`refs/heads/main | refs/heads/master`; `:35-36` runs `mix openspec.check`,
+which a RESHER alias defines as `openspec validate --all --strict`.
+
+Decision: the hook file belongs to `install-git-hooks-from-gatehouse-only`;
+this change owns which rung each push needs. The resolved settings that
+hook reads carry `githooks.push.trunk_gate` and `githooks.push.branch_task`
+derived from the `push:` rungs (`prepush` and `gatehouse.run precommit` by
+default), so a product changes them by moving `push:` and never by naming
+a task. On a branch push the `:diff` scope is the pushed head against the
+merge base with the trunk; a tree whose `precommit` pass is recorded runs
+no step. Alternative rejected: a fifth `push` rung, which breaks the four
+names of `gates/FR-014` for a check list `precommit` already runs.
+
+Enforcement: `test/gatehouse/githooks_pre_push_rung_test.exs` (S1 to S3)
+drives the installed hook in a fixture repository; `mix gatehouse.ladder
+--check` holds S4 and the hand-set value check.
+
+### D9 - The rung table is rendered, not written
+
+Grounding: `docs/agents/gates.md:3` says the steps are the `mix.exs`
+aliases; its tier table (`:5-15`) lists T1 to T3 and nightly and weekly
+rows with no command. `mix gatehouse.table` already renders the step table
+to `_build/docs/` and no doc commits it.
+
+Decision: `Gatehouse.Table` gains a rung section rendered from the
+declarations; the committed doc keeps the why and points at
+`mix gatehouse.brief --gates`. `Gatehouse.Ladder.Check` reads each
+Markdown file under `docs:` for a table cell or heading that names a tier
+token (`T` plus a digit) or a rung word outside the declared names.
+Alternative rejected: a generated block committed into the doc, which
+needs a drift check and a merge rule for one table.
+
+Enforcement: `test/gatehouse/ladder_docs_test.exs` (S1 to S3); the check
+runs in `prepush` and the canary, as `gates/FR-009` does.
+
+### D10 - Archives are preflight inputs
+
+Grounding: `.gitlab-ci.yml:22` runs `mix archive.install hex phx_new
+--force` inside the `prepush` job; `Gatehouse.Preflight.checks/2` covers
+deps, npm, the browser, the database, disk and `mise.toml` pins and no
+archive.
+
+Decision: a `Gatehouse.Preflight.Archives` check reads `Mix.Local.path_for(:archive)`
+and each archive's version, under the same 2-second budget as the other
+checks; its gap fix is the install command with the declared requirement.
+The CI script line goes; CI runs `mix prepush`, whose preflight names the
+gap. Alternative rejected: pin the archive in `mise.toml`, which mise does
+not install.
+
+Enforcement: `test/gatehouse/preflight/archives_test.exs` (S1, S2);
+`mix gatehouse.ladder --check` holds S3 over `.gitlab-ci.yml` and
+`.github/workflows/*.yml`.
+
 ## Reuse
 
 - `gatehouse.run` and `Ops.Gates`: run the new rungs; steps gain `rungs:`.
@@ -87,12 +188,27 @@ judging prose.
   renders and records the agent file, and reports drift and hand edits.
 - `lagrange-lane-protocol` (`coding-loop/FR-147`): the rules the agent
   file points to rather than copies.
+- Amendment: `Gatehouse.Config` and the settings schema of
+  `declare-gatehouse-settings-in-one-schema` validate `rungs:` and
+  `preflight: [archives:]`; `Gatehouse.Preset` carries the four
+  declarations; `Gatehouse.Table` renders the rung rows;
+  `Gatehouse.Preflight` takes the archive check beside `Preflight.Mise`;
+  `Gatehouse.Githooks` (owned by `install-git-hooks-from-gatehouse-only`)
+  reads the derived push values. Checked and not reused: `Gatehouse.Steps`
+  (a step list, not rung properties) and `gate_slot.exs` (its offload test
+  of the alias text goes with `admit-every-gate-run-through-one-seat`).
 
 ## Enforcement
 
 `mix gatehouse.ladder --check` runs in Lagrange's `prepush` and in each
 product's canary. The `total` row is written by every run. The plugin
 test checks the template's limits and the lane reference's brief list.
+
+Amendment: `gates/FR-052` by `gates_rung_test.exs` and a source test
+with no `gate ==` in `Gatehouse.Gates`; `gates/FR-053` by the installed
+hook in `githooks_pre_push_rung_test.exs` and `--check`; `gates/FR-054`
+and `gates/FR-055` S3 by `mix gatehouse.ladder --check` in `prepush` and
+the canary; `gates/FR-055` S1 and S2 by the preflight before every gate.
 
 ## Risks / Trade-offs
 

@@ -125,6 +125,43 @@ defmodule Lagrange.Hosting.Beam.SliceAdmissionTest do
     end
   end
 
+  describe "a placement whose sandbox is still starting" do
+    test "is skipped, and the round records the gateway" do
+      gateway = local_gateway(5200)
+
+      record =
+        Lagrange.Hosting.SandboxRecord
+        |> Ash.Changeset.for_create(
+          :provision,
+          %{
+            id: Ash.UUID.generate(),
+            owner_ref: "owner",
+            environment_ref: Ash.UUID.generate(),
+            template_ref: "starting",
+            mechanism: :elixir,
+            memory_limit_mb: 512
+          },
+          authorize?: false
+        )
+        |> Ash.create!()
+
+      Lagrange.Hosting.Beam.Placement
+      |> Ash.Changeset.for_create(
+        :place,
+        %{
+          sandbox_id: record.id,
+          gateway_id: gateway.id,
+          cookie_ref: "peer:stdio",
+          memory_mb: 512
+        },
+        authorize?: false
+      )
+      |> Ash.create!()
+
+      assert :ok = SampleGateways.sample(gateway)
+    end
+  end
+
   describe "a start waits while the slice or the host stalls on memory" do
     # protects: the slice's some line and the host's full line hold a start
     setup %{dir: dir, host: host} do
@@ -141,6 +178,16 @@ defmodule Lagrange.Hosting.Beam.SliceAdmissionTest do
         "some avg10=#{some} avg60=0.00 avg300=0.00 total=0\n" <>
           "full avg10=#{full} avg60=0.00 avg300=0.00 total=0\n"
       )
+    end
+
+    defp scope(dir, name, current_mb, high_mb, some, full) do
+      scope = Path.join(dir, "sandbox-#{name}.scope")
+      File.mkdir_p!(scope)
+      File.write!(Path.join(scope, "memory.current"), "#{current_mb * @mib}\n")
+      File.write!(Path.join(scope, "memory.high"), "#{high_mb * @mib}\n")
+      path = Path.join(scope, "memory.pressure")
+      stall(path, some, full)
+      path
     end
 
     defp admitted?(gateway) do
@@ -183,6 +230,21 @@ defmodule Lagrange.Hosting.Beam.SliceAdmissionTest do
       stall(ctx.slice, "2.00", "0.00")
       stall(ctx.host, "40.00", "3.00")
       assert admitted?(ctx.gateway)
+    end
+
+    test "a sandbox stalling on its own memory.high holds no other start", ctx do
+      throttled = scope(ctx.dir, "a", 435, 428, "46.00", "40.00")
+      calm = scope(ctx.dir, "b", 100, 428, "1.00", "0.00")
+      stall(ctx.slice, "46.00", "0.00")
+      stall(ctx.host, "52.00", "42.00")
+      assert admitted?(ctx.gateway)
+
+      stall(calm, "25.00", "0.00")
+      refute admitted?(ctx.gateway)
+
+      stall(calm, "1.00", "0.00")
+      stall(throttled, "46.00", "10.00")
+      refute admitted?(ctx.gateway)
     end
   end
 end

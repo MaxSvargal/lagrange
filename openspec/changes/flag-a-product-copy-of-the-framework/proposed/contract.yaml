@@ -1,0 +1,21 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1204/S1
+    test: test/gatehouse/framework_copies_test.exs
+    app: gatehouse
+  - id: testing/FR-1204/S2
+    test: test/gatehouse/framework_copies_test.exs
+    app: gatehouse
+  - id: deployment/FR-316/S1
+    test: test/inventory_defaults_test.exs
+    app: lagrange_host
+  - id: deployment/FR-316/S2
+    test: test/inventory_defaults_test.exs
+    app: lagrange_host

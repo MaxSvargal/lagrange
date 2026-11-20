@@ -6,5 +6,5 @@
     "ops/*.exs",
     "ops/{lib,test}/**/*.{ex,exs}"
   ],
-  subdirectories: ["packages/*", "packages/*/priv/templates", "packages/lagrange_gen/priv/base"]
+  subdirectories: ["packages/*", "apps/*", "packages/*/priv/templates", "packages/lagrange_gen/priv/base"]
 ]

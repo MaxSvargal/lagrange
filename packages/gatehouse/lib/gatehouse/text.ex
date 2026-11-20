@@ -26,6 +26,17 @@ defmodule Gatehouse.Text do
             )
   @sniff 8000
 
+  # The UTF-8 lead bytes of the checked blocks: the first byte of a 2-byte
+  # character, the first two of a 3-byte one (`0xD0` to `0xD4`, `0xE1 0xB2`,
+  # `0xE2 0xB7`, `0xEA 0x99`, `0xEA 0x9A`). A file holding none of them
+  # holds no Cyrillic and is not split (`testing/FR-1056`).
+  @leads (for {lo, hi} <- @ranges, cp <- lo..hi, uniq: true do
+            case <<cp::utf8>> do
+              <<lead, _>> -> <<lead>>
+              <<lead::binary-size(2), _>> -> lead
+            end
+          end)
+
   @doc false
   @spec cyrillic_ranges() :: [{non_neg_integer(), non_neg_integer()}]
   def cyrillic_ranges, do: @ranges
@@ -133,10 +144,11 @@ defmodule Gatehouse.Text do
     do: %Finding{rule: @rule, file: file, line: line, message: message}
 
   # The 1-based numbers of the lines of the file at `rel` holding Cyrillic;
-  # `[]` for a binary file.
+  # `[]` for a binary file and for one without a lead byte of `@leads`.
   @spec cyrillic_lines(Path.t(), Path.t()) :: [pos_integer()]
   defp cyrillic_lines(root, rel) do
-    with {:ok, text} <- File.read(Path.join(root, rel)),
+    with {:ok, text} <- Gatehouse.SourceCache.read(Path.join(root, rel)),
+         {_at, _size} <- :binary.match(text, @leads),
          true <- text?(text) do
       text
       |> String.split("\n")

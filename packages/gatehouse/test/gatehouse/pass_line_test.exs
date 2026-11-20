@@ -59,7 +59,7 @@ defmodule Gatehouse.PassLineTest do
     {:ok, mirror} = Base.mirror(work, fetch_age: 0)
 
     line =
-      Gatehouse.Config.with_override(:base_mirror, mirror, fn ->
+      Gatehouse.Config.with_scoped(:base_mirror, mirror, fn ->
         Gates.pass_line(:prepush, work)
       end)
 

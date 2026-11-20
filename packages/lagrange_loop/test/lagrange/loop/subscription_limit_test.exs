@@ -11,6 +11,8 @@ defmodule Lagrange.Loop.SubscriptionLimitTest do
   alias Lagrange.Loop.Store.Hold
 
   @account "/home/one/.claude"
+  # The loop's default account is `config_dir:` (`coding-loop/FR-471`).
+  @config "[config_dir: #{inspect(@account)}]"
 
   setup do
     LagrangeTestKit.Env.with_env(%{"CLAUDE_CONFIG_DIR" => @account})
@@ -94,7 +96,10 @@ defmodule Lagrange.Loop.SubscriptionLimitTest do
   @tag scenario: "coding-loop/FR-013/S1"
   test "a refused repair waits for the reset, keeps its repair count and resumes its session",
        %{dir: dir} do
-    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}}, config: "[limit_wait: 1]")
+    root =
+      repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}},
+        config: "[limit_wait: 1, config_dir: #{inspect(@account)}]"
+      )
 
     steps = [
       %{write: %{"lib/a.ex" => "RED"}},
@@ -124,7 +129,7 @@ defmodule Lagrange.Loop.SubscriptionLimitTest do
   @tag scenario: "coding-loop/FR-013/S2"
   test "a second loop on the account starts no turn before the reset and its running turn completes",
        %{dir: dir} do
-    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}}, config: @config)
     reset = now_s() + 2
     LimitHold.place(@account, DateTime.from_unix!(reset), "quota", "loop")
 
@@ -137,7 +142,7 @@ defmodule Lagrange.Loop.SubscriptionLimitTest do
 
   @tag scenario: "coding-loop/FR-013/S2"
   test "a hold placed during a turn does not cut it short", %{dir: dir} do
-    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}}, config: @config)
 
     place = fn _ ->
       LimitHold.place(@account, DateTime.from_unix!(now_s() + 1), "quota", "loop")
@@ -151,7 +156,10 @@ defmodule Lagrange.Loop.SubscriptionLimitTest do
 
   @tag scenario: "coding-loop/FR-013/S3"
   test "a refusal with no reset time waits limit_wait and resumes the session", %{dir: dir} do
-    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}}, config: "[limit_wait: 2]")
+    root =
+      repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}},
+        config: "[limit_wait: 2, config_dir: #{inspect(@account)}]"
+      )
 
     refused = [
       %{
@@ -177,7 +185,7 @@ defmodule Lagrange.Loop.SubscriptionLimitTest do
 
   @tag scenario: "coding-loop/FR-013/S4"
   test "a loop on another account keeps running", %{dir: dir} do
-    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}}, config: @config)
     other_reset = now_s() + 60
     LimitHold.place("/home/two/.claude", DateTime.from_unix!(other_reset), "quota", "loop")
 
@@ -191,7 +199,7 @@ defmodule Lagrange.Loop.SubscriptionLimitTest do
 
   @tag scenario: "coding-loop/FR-013/S4"
   test "status lists the hold with its account", %{dir: dir} do
-    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}}, config: @config)
 
     LimitHold.place(
       "/home/two/.claude",
@@ -214,7 +222,10 @@ defmodule Lagrange.Loop.SubscriptionLimitTest do
     ]
 
   test "a reset already past retries at once without limit_wait", %{dir: dir} do
-    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}}, config: "[limit_wait: 60]")
+    root =
+      repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}},
+        config: "[limit_wait: 60, config_dir: #{inspect(@account)}]"
+      )
 
     steps = [
       %{replay: rejected("five_hour", now_s() - 100), run: &stamp/1},
@@ -230,7 +241,11 @@ defmodule Lagrange.Loop.SubscriptionLimitTest do
 
   @tag scenario: "coding-loop/FR-013/S5"
   test "a refusal that repeats past its reset ends as a fault naming the text", %{dir: dir} do
-    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}}, config: "[limit_wait: 1]")
+    root =
+      repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}},
+        config: "[limit_wait: 1, config_dir: #{inspect(@account)}]"
+      )
+
     steps = List.duplicate(%{replay: text_refusal()}, 3)
 
     {{:ok, :failed, loop}, script} = run_loop(root, ["c"], steps)
@@ -246,7 +261,7 @@ defmodule Lagrange.Loop.SubscriptionLimitTest do
 
   @tag scenario: "coding-loop/FR-013/S5"
   test "a past reset repeated three times is a fault too", %{dir: dir} do
-    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}}, config: @config)
     steps = List.duplicate(%{replay: rejected("five_hour", now_s() - 100)}, 3)
 
     {{:ok, :failed, loop}, _} = run_loop(root, ["c"], steps)
@@ -255,7 +270,7 @@ defmodule Lagrange.Loop.SubscriptionLimitTest do
 
   @tag scenario: "coding-loop/FR-013/S5"
   test "a rejected event with a future reset keeps waiting past three refusals", %{dir: dir} do
-    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}}, config: @config)
 
     steps =
       [
@@ -302,7 +317,7 @@ defmodule Lagrange.Loop.SubscriptionLimitTest do
       ScriptedAgent.start([%{note: %{"verdict" => "pass", "findings" => []}, run: &stamp/1}])
 
     ctx = %{
-      config: Lagrange.Loop.Config.validate([]),
+      config: Lagrange.Loop.Config.validate(config_dir: @account),
       radius: :contained,
       agent: ScriptedAgent,
       agent_opts: [script: script]

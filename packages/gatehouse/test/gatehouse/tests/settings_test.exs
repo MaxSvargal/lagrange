@@ -55,4 +55,13 @@ defmodule Gatehouse.Tests.SettingsTest do
       Settings.build("/r", sorces: [])
     end
   end
+
+  # protects: testing/FR-1100 - `fixture_builders:` is a known key that keys no test
+  test "fixture_builders: is accepted and changes no test's key" do
+    plain = Settings.build("/r", [])
+    listed = Settings.build("/r", fixture_builders: [{MyApp.Tree, :render}])
+    assert listed.digest == plain.digest
+    assert Settings.build("/r", item_floor: [files: 2, seconds: 5]).digest == plain.digest
+    refute Settings.build("/r", serial_tags: [:db]).digest == plain.digest
+  end
 end

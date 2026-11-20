@@ -37,8 +37,26 @@ defmodule Lagrange.Platform.Test.FixtureProduct do
     source(:telegram, verifier: Lagrange.Accounts.Notification.Telegram.Updates)
   end
 
+  integrations do
+    direction(:pager, adapter: Lagrange.Platform.TestSupport.Pager)
+    provider(:pager_gw, direction: :pager, adapter: Lagrange.Platform.TestSupport.PagerGateway)
+
+    provider(:fake_sms,
+      direction: :sms,
+      adapter: Lagrange.Integrations.Providers.Stub,
+      stub?: true
+    )
+  end
+
   capabilities do
     capability(:report_hosting)
+  end
+
+  locales do
+    locale(:ru,
+      name: "\u{0420}\u{0443}\u{0441}\u{0441}\u{043A}\u{0438}\u{0439}",
+      english: "Russian"
+    )
   end
 end
 

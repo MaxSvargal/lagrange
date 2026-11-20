@@ -38,12 +38,18 @@ Lagrange.Assets.list_assets_for_project(project_id, scope: scope)
   product on its definition, not in config (`platform/FR-079`, `platform/FR-102`).
 - A suite starts the same tree with `LagrangeTestKit.start_platform/1`.
 - A package reads its environment in its `Config` module only.
+- Set `LAGRANGE_SECRET_KEY` (`openssl rand -base64 32`) on every host and keep
+  it with the backups: it opens every declared secret (`lagrange_resource:secrets`).
+  A production boot without a valid one stops.
 
 ## The platform names no product
 
 Platform code never names a product module. Products join through
 configuration and behaviours: `config :lagrange_kernel, product:`, lifecycle
 participants, a payment provider, inbound sources, webhook catalogues.
+
+Declare the languages a product's people may read it in with a `locales`
+block in `Lagrange.Product`; read them with `Lagrange.Product.Info.locales/1`.
 
 ## No external call inside a transaction
 
@@ -75,3 +81,5 @@ playbook that drifted from the extensions.
 - `lagrange_kernel:extensions`: an extension's declaration and its installer.
 - `lagrange_kernel:storage_and_http`: assets, object keys, run directories
   and outbound HTTP.
+- `lagrange_kernel:integrations`: declaring outside providers and
+  delivering through an organization's connection.

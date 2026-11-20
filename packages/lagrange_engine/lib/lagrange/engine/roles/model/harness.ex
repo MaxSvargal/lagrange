@@ -115,7 +115,7 @@ defmodule Lagrange.Engine.Roles.Model.Harness do
   how often the transcript repeats a fact that is already true. Fifteen seconds
   is short enough that a reader watching a stall sees it move, and long enough
   that a ten-minute deliberation is forty rows rather than four thousand.
-  `LagrangeWeb.Shell.Transcript` folds a contiguous run of lifecycle
+  The product's transcript folds a contiguous run of lifecycle
   rows into one showing the latest, so what a person actually sees is a single
   row counting up.
   """

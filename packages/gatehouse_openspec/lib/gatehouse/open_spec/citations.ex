@@ -14,9 +14,8 @@ defmodule Gatehouse.OpenSpec.Citations do
   alias Gatehouse.Finding
   alias Gatehouse.OpenSpec.{Metadata, Tree}
 
-  @citation ~r/`([\w.\/-]+\.[A-Za-z]\w*):(\d+)(?:-(\d+))?`(?: to `:(\d+)`)?/
+  @citation ~r/`((?:[\w.\/-]+\.[A-Za-z]\w*|(?:[\w.-]+\/)+[\w-]+)):(\d+)(?:-(\d+))?`(?: to `:(\d+)`)?/
   @remote ~r/`[\w.-]+@[0-9a-f]{7,40}:[^`\s]+:\d+/
-  @archived ~r"/archive/(\d{4}-\d{2}-\d{2})-learn-from-each-incident/"
 
   @impl true
   def findings(root), do: findings(root, [])
@@ -40,16 +39,20 @@ defmodule Gatehouse.OpenSpec.Citations do
     end
   end
 
-  defp since(tree) do
+  @doc false
+  def since(tree, origin \\ "learn-from-each-incident") do
+    archived = ~r"/archive/(\d{4}-\d{2}-\d{2})-#{Regex.escape(origin)}/"
+
     Enum.find_value(tree.archived_deltas, fn {_cap, path, _text} ->
-      case Regex.run(@archived, path) do
+      case Regex.run(archived, path) do
         [_, day] -> Date.from_iso8601!(day)
         nil -> nil
       end
     end)
   end
 
-  defp covered?(change, since) do
+  @doc false
+  def covered?(change, since) do
     case Date.from_iso8601(to_string(Metadata.text(change.metadata, "created"))) do
       {:ok, day} -> Date.compare(day, since) != :lt
       _ -> false
@@ -89,9 +92,17 @@ defmodule Gatehouse.OpenSpec.Citations do
       case Enum.filter(files, &(&1 == path or String.ends_with?(&1, "/" <> path))) do
         [file] -> {:ok, file}
         [] -> {:error, "no file `#{path}`"}
-        many -> {:error, "#{length(many)} files end in `#{path}`; give a longer path"}
+        many -> {:error, ambiguous(many, path)}
       end
     end
+  end
+
+  # A bare root name stays ambiguous (`verification/FR-1018/S2`): it is as
+  # often a copy in another repository. The hint names the form that
+  # resolves to this repository's root file.
+  defp ambiguous(files, path) do
+    hint = if path in files, do: " (`./#{path}` for the root one)", else: ""
+    "#{length(files)} files end in `#{path}`; give a longer path" <> hint
   end
 
   defp lines(path) do

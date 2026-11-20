@@ -1,0 +1,114 @@
+# The host's verdict stream (`deployment/FR-359`, design D1 to D3). Every host gate calls the writer as its run starts
+# and ends: the loop accounts and the steward through the loop group, `lagrange-serve` and the boot unit as root.
+# The directory is the loop group's with mode 2775 (design D1), so a file in it keeps the group; the stream is 0660,
+# so the group appends and reads and no other account reads, and append-only where the file system allows it, so no
+# account rewrites another's rows. The steward reads it through its environment's LAGRANGE_VERDICTS.
+- name: The writer and the reader of the verdict stream
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    owner: "{{ lagrange_loop_prepush_owner }}"
+    mode: "0755"
+  loop:
+    - {src: lagrange-verdict, dest: "{{ lagrange_verdicts_writer }}"}
+    - {src: lagrange-verdicts, dest: "{{ lagrange_verdicts_reader }}"}
+  loop_control:
+    label: "{{ item.dest }}"
+  when: lagrange_verdicts | bool
+
+- name: The stream's directory, the loop group's, whose files keep the group
+  ansible.builtin.file:
+    path: "{{ lagrange_verdicts_stream | dirname }}"
+    state: directory
+    owner: "{{ lagrange_loop_prepush_owner }}"
+    group: "{{ lagrange_loop_group }}"
+    mode: "2775"
+  when: lagrange_verdicts | bool
+
+- name: The stream, which the loop group appends to and reads, kept as it is
+  ansible.builtin.copy:
+    content: ""
+    dest: "{{ lagrange_verdicts_stream }}"
+    force: false
+    owner: "{{ lagrange_loop_prepush_owner }}"
+    group: "{{ lagrange_loop_group }}"
+    mode: "0660"
+  when: lagrange_verdicts | bool
+
+- name: The stream's file attributes
+  ansible.builtin.command:
+    argv: [lsattr, -d, "{{ lagrange_verdicts_stream }}"]
+  register: lagrange_verdicts_attrs
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: lagrange_verdicts | bool
+
+- name: The stream is append-only
+  ansible.builtin.command:
+    argv: [chattr, +a, "{{ lagrange_verdicts_stream }}"]
+  when:
+    - lagrange_verdicts | bool
+    - lagrange_verdicts_attrs.rc == 0
+    - "'a' not in lagrange_verdicts_attrs.stdout.split()[0]"
+  changed_when: true
+
+- name: A file system without attributes keeps the stream at 0660 only
+  ansible.builtin.debug:
+    msg: >-
+      {{ lagrange_verdicts_stream }} cannot be made append-only here ({{ lagrange_verdicts_attrs.stderr | default('') | trim }});
+      the loop group can rewrite its rows (design D1)
+  when:
+    - lagrange_verdicts | bool
+    - lagrange_verdicts_attrs.rc != 0
+    - not ansible_check_mode
+
+- name: The unit that writes `lost` at boot for the runs an earlier boot left unfinished
+  ansible.builtin.template:
+    src: lagrange-verdicts-boot.service.j2
+    dest: "{{ lagrange_verdicts_units }}/lagrange-verdicts-boot.service"
+    owner: "{{ lagrange_loop_prepush_owner }}"
+    mode: "0644"
+  register: lagrange_verdicts_boot_unit
+  when: lagrange_verdicts | bool
+
+- name: Whether the boot unit is enabled
+  ansible.builtin.command:
+    argv: [systemctl, is-enabled, lagrange-verdicts-boot.service]
+  register: lagrange_verdicts_boot_enabled
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: The units are read again
+  ansible.builtin.command:
+    argv: [systemctl, daemon-reload]
+  when: lagrange_verdicts_boot_unit is changed
+  changed_when: true
+
+- name: Each boot runs the boot unit
+  ansible.builtin.command:
+    argv: [systemctl, enable, lagrange-verdicts-boot.service]
+  when:
+    - lagrange_verdicts | bool
+    - lagrange_verdicts_boot_enabled.rc != 0
+  changed_when: true
+
+# Off, the gates record nothing (design, Migration Plan): the stream and its rows stay for a reader.
+- name: With the stream off, the boot unit no longer runs
+  ansible.builtin.command:
+    argv: [systemctl, disable, lagrange-verdicts-boot.service]
+  when:
+    - not (lagrange_verdicts | bool)
+    - lagrange_verdicts_boot_enabled.rc == 0
+  changed_when: true
+
+- name: With the stream off, no writer, reader or boot unit
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ lagrange_verdicts_writer }}"
+    - "{{ lagrange_verdicts_reader }}"
+    - "{{ lagrange_verdicts_units }}/lagrange-verdicts-boot.service"
+  when: not (lagrange_verdicts | bool)

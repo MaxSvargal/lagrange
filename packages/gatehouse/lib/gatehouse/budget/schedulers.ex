@@ -105,6 +105,45 @@ defmodule Gatehouse.Budget.Schedulers do
     |> Enum.join(" ")
   end
 
+  @doc """
+  The VMs in `text`, the lines of `ps -axo args=` (`testing/FR-1352`):
+  `{n, m}`, the lines whose first word is a `beam.smp` and, of those, the
+  ones with no `sbwt none` flag (spelled `+` or `-`).
+  """
+  @spec census(String.t()) :: {non_neg_integer(), non_neg_integer()}
+  def census(text) do
+    vms =
+      for line <- String.split(text, "\n"),
+          [first | _] <- [String.split(line)],
+          Path.basename(first) == "beam.smp",
+          do: line
+
+    {length(vms), Enum.count(vms, &(not Regex.match?(~r/[+-]sbwt none(\s|$)/, &1)))}
+  end
+
+  @doc """
+  The status line of the machine's VMs: `vms: <n> running, <m> without
+  busy-wait off`, or `vms: unknown <reason>` when the process list cannot be
+  read. The command is `ps -axo args=` unless the `:ps_command` seam of
+  `Gatehouse.Config.override/1` or the `:ps_command` application env holds
+  `{executable, args}`.
+  """
+  @spec census_line() :: String.t()
+  def census_line do
+    {command, args} =
+      Gatehouse.Config.override(:ps_command) ||
+        Application.get_env(:gatehouse, :ps_command, {"ps", ["-axo", "args="]})
+
+    with path when is_binary(path) <- System.find_executable(command),
+         {out, 0} <- System.cmd(path, args, stderr_to_stdout: true) do
+      {n, m} = census(out)
+      "vms: #{n} running, #{m} without busy-wait off"
+    else
+      nil -> "vms: unknown, no #{command} on the path"
+      {_out, status} -> "vms: unknown, the process list command exited #{status}"
+    end
+  end
+
   defp seats(current) do
     case Integer.parse(Map.get(current, "GATEHOUSE_SEATS", "")) do
       {n, ""} when n > 0 -> n

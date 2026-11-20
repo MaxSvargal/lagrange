@@ -18,7 +18,6 @@
       Lagrange.Accounts.Binding,
       Lagrange.Accounts.ConfirmationLinkHandoff,
       Lagrange.Accounts.ConfirmationResend,
-      Lagrange.Accounts.DomainJoining,
       Lagrange.Accounts.IdentityMail,
       Lagrange.Accounts.IdentityUrl,
       Lagrange.Accounts.Locale,
@@ -31,8 +30,7 @@
       Lagrange.Accounts.OrganizationCreation,
       Lagrange.Accounts.PasswordReset,
       Lagrange.Accounts.PlatformRoles,
-      Lagrange.Accounts.Telemetry,
-      Lagrange.Accounts.VerifyEmailDomain
+      Lagrange.Accounts.Telemetry
     ]
   ],
   "Assets" => [

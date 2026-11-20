@@ -1,0 +1,259 @@
+## Context
+
+Grounding, on `server/main` 56e74905a:
+
+- `./mix.exs:1-3` requires `packages/gatehouse/priv/mix/step_alias.exs`
+  and `gate_slot.exs`; `:66-78` wrap `precommit`, `prepush`, the lane
+  sets and `openspec.check` in `GateSlot.alias/2`.
+- `gate_slot.exs` (1190 lines) defines `Gatehouse.GateSlot`,
+  `GateSlot.Arrival` (`:456`, a copy of `HeavyRun.Arrival`),
+  `GateSlot.Peak` (`:613`) and `GateSlot.Offload` (`:741`); `:57-70`
+  offload only when the alias text is exactly `gatehouse.run precommit`;
+  `:1071` runs `Code.eval_file(".gatehouse.exs")`.
+- `lib/gatehouse/heavy_run.ex` (412 lines) holds port seats under
+  `GATEHOUSE_HEAVY_RUNS` and host seats under `GATEHOUSE_HOST_HEAVY_RUNS`
+  from port 47000; `heavy_run/` holds `queue.ex` (954), `route.ex`,
+  `seat.ex` (375), `pull.ex`, `remote.ex`, `arrival.ex`, `records.ex`,
+  `turns.ex` and `docker_disk.ex`.
+- `lib/gatehouse/seat.ex` (259 lines) is the daily worktree prune of
+  `testing/FR-1342`, unrelated to admission.
+- `lagrange-prepush` (553 lines) and `lagrange-lane-gate` (194 lines)
+  under `packages/lagrange_host/priv/ansible/roles/loop_host/files/` keep
+  their own queue files and supersede rules (`lagrange-prepush:300-330`
+  polls `$PREPUSH_LOGS/prepush-$s.queue`).
+- `lib/mix/tasks/gatehouse.install.ex:35` writes plain
+  `gatehouse.run <rung>` aliases, so a product gets no admission at all.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- One admission path per machine: one seat, one queue, one order, one
+  status command.
+- Compiled, tested code for the part that runs before the compile.
+- Remote targets as routing choices of that queue, not transports.
+
+**Non-Goals:**
+
+- Changing the router's scoring (`testing/FR-1347`) or the queue's
+  records (`testing/FR-1241`).
+- In-run budgets (`Gatehouse.Budget`, `Gates.Yield`).
+
+## Decisions
+
+### D1 - `Gatehouse.Seat` lives in a dependency-free package built as an archive
+
+`packages/gatehouse_seat` holds `Gatehouse.Seat` (capacity, shares,
+holders, waiters), the queue client and `Mix.Tasks.Gatehouse.Door`. It
+has no dependencies, so `mix archive.build` makes one `.ez` that Mix
+loads before any project compile. `gatehouse` lists it as a path or git
+dependency for compile-time references; the preflight archive check of
+`gates/FR-055` pins the archive to the dependency's exact version, so the
+two copies on the code path are one build. `mise.toml` installs it with
+a `postinstall` hook that runs `mix archive.install` on the pinned
+build, and the `loop_host` role does the same on the host.
+
+Alternative rejected: an escript wrapper (`gatehouse-seat run -- mix
+...`), which starts a second VM per run and cannot hold the share in
+the gate's own process. Alternative rejected: admit after the deps
+compile, which lets cold compiles run unadmitted on a full machine,
+the overload F5 started from.
+
+Enforcement: `packages/gatehouse_seat/test` runs in the normal compile
+path; `mix gatehouse.ladder --check` reports `Code.require_file` in
+`mix.exs` (`gates/FR-058/S2`); the preflight refuses a version mismatch.
+
+### D2 - One share has two dimensions, sized from measurements
+
+A share is `{cpu, mem_mb}`. The capacity is `seat: [cpus:, memory_gb:]`,
+else the machine's schedulers and total memory less a reserve. A run's
+CPU weight is its rung's declared weight (heavy 1.0 of the seat's
+heavy CPUs, light a fixed small part); its memory is the median of the
+last three measured peaks of that rung on this machine times 1.5,
+rounded up to 0.5 GiB, else `seat: [default_memory_gb:]` (6). The peak
+comes from the process-tree sampler that moves from `GateSlot.Peak`
+into `Gatehouse.Seat.Peak`, writing one row per run to the same ledger
+the kernel's `memory_mb` metadata reads. A share is a listening
+loopback port in a range the settings declare; the record beside it
+names holder, run id, worktree and share, and the port alone decides.
+
+Enforcement: `test/gatehouse/seat_test.exs` (`gates/FR-056/S1` to `S5`).
+
+### D3 - The ticket queue is the only wait list
+
+Every waiter, light or heavy, local or arriving from another machine,
+is a ticket in `Gatehouse.HeavyRun.Queue`. `GateSlot.Arrival` and
+`HeavyRun.Arrival` fold into the queue's order: arrival time, then a
+starvation age (`seat: [starve_after_s:]`, default 600) after which the
+oldest waiter blocks later ones. A light rung with a free light share
+takes it without a ticket (`gates/FR-059/S3`) and only queues when the
+light shares are full. `mix gatehouse.heavy status` reads the seat and
+the queue and prints each waiter's place, share, the holders it waits on
+and the dimension short.
+
+Enforcement: `test/gatehouse/seat_queue_test.exs` (`gates/FR-057/S1` to
+`S4`); a source test fails on a second `Arrival` module in any package.
+
+### D4 - The door is one command in front of `gatehouse.run`
+
+`mix gatehouse.door <rung>` reads the resolved settings file of
+`declare-gatehouse-settings-in-one-schema` (never `.gatehouse.exs`),
+takes the rung's share or enqueues and waits, and returns with the port
+held by the Mix process, so the alias's next command, `gatehouse.run
+<rung>`, compiles and runs inside the share. A run started inside a
+held share (the env marker the door sets for its children) takes no
+second share. `mix gatehouse.install` and `mix gatehouse.ladder --write`
+write the two-command alias for a seated rung; `ladder --check` accepts
+it as the `gates/FR-009` alias form.
+
+Enforcement: `test/mix/tasks/gatehouse_door_test.exs` (`gates/FR-058/S1`,
+`S3`) in `gatehouse_seat`.
+
+### D5 - Offload and hand-back are targets
+
+`seat: [targets: [:local, host: "loop"]]` lists where a run may go.
+`Gatehouse.HeavyRun.Route` already scores seats by expected finish; it
+now also takes light runs whose rung sets `offload: true`, and the
+hand-back's heavy tiers enqueue one ticket instead of calling
+`lagrange-lane-gate` over SSH. `GateSlot.Offload` goes. The host
+scripts keep only argument parsing and a `mix gatehouse.heavy` call;
+their queue files, supersede rules and polling loops go.
+
+Enforcement: `test/gatehouse/heavy_run/route_targets_test.exs`
+(`gates/FR-060/S1` to `S3`) and a source test in `packages/lagrange_host`
+(`S4`) that fails on `sleep`, a `.queue` file or `flock` in either
+script.
+
+### D6 - Rename the prune
+
+`Gatehouse.Seat` (the worktree prune, `testing/FR-1342`) becomes
+`Gatehouse.Seat.Prune`, with `mix gatehouse.seat.install` unchanged as a
+command, so `Gatehouse.Seat` names admission only.
+
+Enforcement: the compile; the prune's existing tests move with it.
+
+## Reuse record
+
+Checked and reused: `Gatehouse.HeavyRun.Queue` (tickets, enqueue, wait,
+cancel), `HeavyRun.Records` (the reboot-safe records of
+`testing/FR-1241`), `HeavyRun.Route` and `HeavyRun.Seat` (load, ceiling
+and finish-time routing of `testing/FR-1346` to `FR-1350`),
+`HeavyRun.Remote` and `Pull` (the host transport the targets use),
+`GateSlot.Peak` (moved, not rewritten), `Gatehouse.Preflight` (the
+archive pin of `gates/FR-055`). Checked and not reused:
+`Gatehouse.Budget` (test units inside a run, not admission),
+`Gates.Yield` and `Gates.Overload` (inside an admitted run),
+`HeavyRun.Turns` (container scenarios inside one run; it stays),
+`Gatehouse.Seat` the prune (renamed, D6).
+
+## Risks / Trade-offs
+
+- [Two copies of `Gatehouse.Seat` on the code path] -> the preflight
+  pins the archive to the dependency's version; a mismatch stops the run
+  with exit 75.
+- [A person without the archive cannot run a gate] -> the alias exits
+  75 naming `mise install`; plain `mix gatehouse.run <rung>` still runs
+  unadmitted for debugging.
+- [Folding the host queue loses a supersede rule a lane relies on] ->
+  task 4.1 lists each rule of `lagrange-prepush` and maps it to a queue
+  behaviour or drops it with a reason.
+- `testing/FR-935`'s archived heading carries an em dash, so its REMOVED
+  block is written at archive time by the person; its content is
+  `gates/FR-056` and `gates/FR-059`.
+
+## Migration Plan
+
+1. Ship `gatehouse_seat` and the door beside `GateSlot`; Lagrange's
+   aliases switch; `GateSlot` stays unused for one landing.
+2. Fold the arrival modules into the queue; delete `gate_slot.exs` and
+   `step_alias.exs` and the `mix.exs` lines.
+3. Move offload and hand-back onto targets; shrink the host scripts.
+4. Delete `GATEHOUSE_HEAVY_RUNS`, `GATEHOUSE_HOST_HEAVY_RUNS` and
+   `GATEHOUSE_GATE_SLOTS` and their seats.
+
+## Forward review
+
+### Related changes
+
+- Builds on `queue-heavy-runs-and-wait-on-them-by-id` and
+  `route-heavy-runs-to-the-seat-that-finishes-first`.
+- Supersedes `keep-the-gate-seat-honest`,
+  `admit-pre-compile-gate-waiters-in-arrival-order`, the mechanisms of
+  `size-local-gate-slots-by-measured-peak` and
+  `take-heavy-run-turns-across-a-hosts-products`, and the gate part of
+  `share-one-capacity-ledger-across-a-hosts-loops`.
+- Related, unchanged: `stop-only-your-own-heavy-run-and-end-a-hung-one`
+  (its cancel and hang rules act on the same tickets).
+
+### Options
+
+One-way door: the archive name, the door task and the `seat:` section
+are what every product's `mix.exs` and `mise.toml` name.
+
+Criteria, in order: one wait list per machine; admission before the
+compile; compiled, tested code; no daemon.
+
+| Option | Cost now | Cost at 10x | Risk | Lines |
+|---|---|---|---|---|
+| A. Archive door plus `Gatehouse.Seat` over the existing queue (reuse `HeavyRun.Queue`) | a package, a task, the fold | one queue per machine | archive and dep version skew | ~900 removed net |
+| B. Admit after the deps compile, all in `gatehouse` | delete `priv/mix` | cold compiles run unadmitted | the overload returns | ~1200 removed |
+| C. A seat daemon per machine | a service and its install | one process to keep alive | a dead daemon stops every gate | ~600 added |
+| Choice | A | | | |
+
+Switch if: the archive and the dependency skew more than once a month,
+measured by the preflight's mismatch count.
+
+### Load and time budget
+
+The door reads one settings file and binds one port: target under
+200 ms on a warm machine, to be `MEASURED` in task 2.1 against the
+current `GateSlot.alias` start. Status reads the records directory, under
+100 ms for 50 tickets.
+
+### Complexity
+
+Admission is O(waiters) per freed share; today's sizes are under 10
+waiters and 4 shares.
+
+### Resource bounds
+
+One port per holder in a declared range; one record file per ticket,
+removed at done and swept at boot by `testing/FR-1241`; no daemon. A
+crash leaves a record whose port is free, which the next reader treats
+as gone.
+
+### Recursion and re-entry
+
+A gate run inside a held share (a step that runs `mix test.lanes`, a
+canary product run) sees the door's marker and takes no second share; a
+queued run never waits on its own ticket.
+
+### Failure and degraded mode
+
+A missing archive exits 75 naming `mise install`. A target that does not
+answer is passed over and named. A corrupt record is ignored with a
+warning and the port decides.
+
+### Security and tenancy
+
+The records hold paths and run ids, no secrets; host targets use the
+SSH transport of `HeavyRun.Remote` with the host's existing keys.
+
+### Public interface
+
+New: `mix gatehouse.door`, the `gatehouse_seat` archive, `seat:` with
+`targets:`. Changed: rung aliases gain the door. Removed:
+`Gatehouse.GateSlot.alias/2`, `GATEHOUSE_HEAVY_RUNS`,
+`GATEHOUSE_HOST_HEAVY_RUNS`, `GATEHOUSE_GATE_SLOTS`. `mix gatehouse.heavy`
+subcommands stay.
+
+### Observability
+
+`mix gatehouse.heavy status` shows every holder and waiter with the
+dimension short; each run's route line and its log path by run id; the
+peak ledger row per run.
+
+### Second and third step
+
+A third machine is one more target. At 10x waiters the per-share scan
+stays linear in waiters and well under a millisecond.

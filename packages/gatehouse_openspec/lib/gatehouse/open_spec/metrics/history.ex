@@ -3,8 +3,8 @@ defmodule Gatehouse.OpenSpec.Metrics.History do
   Reads, for `Gatehouse.OpenSpec.Metrics`, the first-parent history of the
   base, oldest first: per commit its time, parents, subject, the lane a
   merge names, the author time of that lane's first commit, the commit a
-  revert names, the tasks it ticks, the SCR files it adds, the changes it
-  approves and whether its `loop-review` note holds a person's accept; and
+  revert names, the tasks it ticks and the task lines it rewrites, the SCR
+  files it adds, the changes it approves and whether its `loop-review` note holds a person's accept; and
   per change its blast radius and task classes.
   """
   @moduledoc tier: :internal
@@ -63,7 +63,7 @@ defmodule Gatehouse.OpenSpec.Metrics.History do
 
   defp commit(known, sha, parents, at, subject, body) do
     {:ok, at, _} = DateTime.from_iso8601(at)
-    {ticks, approved} = Map.get(known.diffs, sha, {[], []})
+    {ticks, rewrites, approved} = Map.get(known.diffs, sha, {[], [], []})
 
     %{
       sha: sha,
@@ -74,6 +74,7 @@ defmodule Gatehouse.OpenSpec.Metrics.History do
       first_at: first_at(known.root, parents, at, known.since),
       reverts: reverts(subject, body),
       ticks: ticks,
+      rewrites: rewrites,
       scr: Map.get(known.scr, sha, []),
       approved: approved,
       accepted: MapSet.member?(known.accepted, sha)
@@ -125,6 +126,7 @@ defmodule Gatehouse.OpenSpec.Metrics.History do
   end
 
   # Ticks: a task line `[ ]` or `[~]` removed and the same id added `[x]`.
+  # Rewrites: a task line removed and the same id added with other text.
   # Approvals: a `status: approved` line added to `.openspec.yaml`.
   defp diff(lines) do
     files =
@@ -139,6 +141,13 @@ defmodule Gatehouse.OpenSpec.Metrics.History do
           id <- ticked(body),
           do: {c, id}
 
+    rewrites =
+      for {path, body} <- files,
+          String.ends_with?(path, "/tasks.md"),
+          [_, c] <- [change(path)],
+          id <- rewritten(body),
+          do: {c, id}
+
     approved =
       for {path, body} <- files,
           String.ends_with?(path, "/.openspec.yaml"),
@@ -146,7 +155,7 @@ defmodule Gatehouse.OpenSpec.Metrics.History do
           Enum.any?(body, &String.match?(&1, ~r/^\+status:\s*approved\s*$/)),
           do: c
 
-    {ticks, approved}
+    {ticks, rewrites, approved}
   end
 
   defp file_chunk("+++ b/" <> path, acc), do: emit(acc, {path, []})
@@ -179,6 +188,18 @@ defmodule Gatehouse.OpenSpec.Metrics.History do
       end)
 
     done |> Enum.reverse() |> Enum.filter(&MapSet.member?(open, &1))
+  end
+
+  defp rewritten(body) do
+    texts = fn sign ->
+      for ^sign <> line <- body,
+          %{id: id, text: text} when id != nil <- [Tasks.line(line)],
+          into: %{},
+          do: {id, text}
+    end
+
+    {removed, added} = {texts.("-"), texts.("+")}
+    for {id, text} <- added, removed[id] not in [nil, text], do: id
   end
 
   defp scr(lines) do

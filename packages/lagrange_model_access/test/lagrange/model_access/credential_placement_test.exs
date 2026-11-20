@@ -49,7 +49,7 @@ defmodule Lagrange.ModelAccess.CredentialPlacementTest do
   end
 
   describe "no model-access resource is tenant-scoped (model-access/FR-004)" do
-    @tag subject: "Lagrange.ModelAccess/resource-under-axonn-modelaccess-declares"
+    @tag subject: "Lagrange.ModelAccess/resource-under-acme-modelaccess-declares"
     test "no resource under Lagrange.ModelAccess places its table in the tenant schema" do
       offenders =
         for resource <- model_access_resources(),

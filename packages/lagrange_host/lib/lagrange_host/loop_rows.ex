@@ -8,21 +8,26 @@ defmodule LagrangeHost.LoopRows do
 
   A key that names a credential refuses the declaration before any command runs. The refusal
   names the row and the key and never the value, so a pasted secret does not reach a log.
-  The budget keys `lanes`, `plan`, `weekly_tokens` and `reserve` are not credentials,
-  whatever words their names hold.
+  The budget keys `lanes`, `plan`, `weekly_tokens` and `reserve`, and `forward_key`, the path
+  of the key a mirror forwards with, are not credentials, whatever words their names hold.
 
   A repository row's `serve` names the staging the host serves for it (`deployment/FR-345`):
-  `domain`, `port`, `release`, `migrate`, optionally `env`, `generate` and `user`. The names
-  under `generate` are secrets the host makes, so they are not credentials either.
+  `domain`, `port`, `release`, `migrate`, optionally `env`, `generate`, `user` and `name`. The
+  names under `generate` are secrets the host makes, so they are not credentials either. The
+  serve name, `serve.name` or else the row's name, names the staging's account, paths, unit,
+  site and `lagrange-serve` argument, so it may not be a directory under `/etc` or `/var/lib`
+  that the host roles own.
   """
 
-  @budgets ~w(lanes plan weekly_tokens reserve)
+  @budgets ~w(lanes plan weekly_tokens reserve forward_key)
   @credential ~r/pass|token|secret|key|credential|auth|cookie|session/i
   @account ~r/\A[a-z_][a-z0-9_-]{0,31}\z/
   @env_name ~r/\A[A-Za-z_][A-Za-z0-9_]*\z/
   @url_password ~r{://[^/@\s]*:[^/@\s]*@}
   @domain ~r/\A(?=.{1,253}\z)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}\z/i
   @reserved_ports [22, 80, 443, 2019, 3900, 3901, 3902, 3903, 4000, 5432, 5433, 6432, 9000]
+  # The names of directories under /etc and /var/lib the host roles own (a staging takes /etc/NAME and /var/lib/NAME).
+  @platform_dirs ~w(apt caddy cloud fstab garage gitconfig lagrange needrestart pgbackrest pgbouncer postgresql ssh stunnel subgid subuid systemd wireguard)
 
   @type rows :: %{owner: map(), repos: [map()], claude: [map()]}
 
@@ -208,10 +213,15 @@ defmodule LagrangeHost.LoopRows do
 
   defp relative_dir?(_value), do: false
 
-  @doc "The account that runs a serving row's staging: `serve.user`, else the row's name and `-stage`."
-  @spec serve_user(String.t(), map()) :: String.t()
+  @doc "The name a serving row's staging goes by: `serve.name`, else the row's name."
+  @spec serve_name(String.t(), map()) :: term()
+  def serve_name(_name, %{"name" => name}), do: name
+  def serve_name(name, _serve), do: name
+
+  @doc "The account that runs a serving row's staging: `serve.user`, else its serve name and `-stage`."
+  @spec serve_user(String.t(), map()) :: term()
   def serve_user(_name, %{"user" => user}), do: user
-  def serve_user(name, _serve), do: name <> "-stage"
+  def serve_user(name, serve), do: serve_name(name, serve) <> "-stage"
 
   # A row's `serve` (`deployment/FR-345`, design D7).
   defp serves(repos, owner, claude, path) do
@@ -223,7 +233,7 @@ defmodule LagrangeHost.LoopRows do
       {%{"serve" => serve} = row, index} ->
         name = label(row, index)
 
-        if reason = serve_name_refusal(name) || serve_refusal(name, serve, taken),
+        if reason = serve_refusal(name, serve, taken),
           do: {:error, "#{path}: row #{name} of lagrange_loop_repos #{reason}"}
 
       _row ->
@@ -231,20 +241,33 @@ defmodule LagrangeHost.LoopRows do
     end)
   end
 
-  # The loop owner's sudoers entry names the row first; a name like `--link` would reach
-  # another form of lagrange-serve (`deployment/FR-404`).
-  defp serve_name_refusal(name) do
-    if Regex.match?(@account, name),
-      do: nil,
-      else: "has a row name that is no account name; a serving row is named like shop or shop_two"
-  end
-
   defp serve_refusal(_name, serve, _taken) when not is_map(serve),
     do: "has a serve that is not a map; give it domain, port, release and migrate"
 
+  # The sudoers entries name the serve name first; a name like `--link` would reach another
+  # form of lagrange-serve (`deployment/FR-404`).
   defp serve_refusal(name, serve, taken) do
-    user = serve_user(name, serve)
+    serve_name = serve_name(name, serve)
+    account? = is_binary(serve_name) and Regex.match?(@account, serve_name)
 
+    cond do
+      not account? and Map.has_key?(serve, "name") ->
+        "has the serve name #{inspect(serve_name)}, which is no account name; a staging is " <>
+          "named like shop or shop_two"
+
+      not account? ->
+        "has a row name that is no account name; a serving row is named like shop or shop_two"
+
+      serve_name in @platform_dirs ->
+        "has the serve name #{serve_name}, whose /etc/#{serve_name} or /var/lib/#{serve_name} " <>
+          "the host roles own; set serve.name to a name of its own"
+
+      true ->
+        serve_keys_refusal(serve, serve_user(name, serve), taken)
+    end
+  end
+
+  defp serve_keys_refusal(serve, user, taken) do
     cond do
       key = Enum.find(~w(domain port release migrate), &(serve[&1] in [nil, ""])) ->
         "has a serve without #{key}; a staging needs domain, port, release and migrate"
@@ -273,7 +296,8 @@ defmodule LagrangeHost.LoopRows do
         reason
 
       not generate?(serve["generate"]) ->
-        "has a serve generate that is not a list of env names; list names like SECRET_KEY_BASE"
+        "has a serve generate that is not a list of env names; list names like SECRET_KEY_BASE, " <>
+          "or {name: LAGRANGE_SECRET_KEY, bytes: 32} for a key of a set size"
 
       true ->
         nil
@@ -289,10 +313,14 @@ defmodule LagrangeHost.LoopRows do
 
   defp generate?(nil), do: true
 
-  defp generate?(names) when is_list(names),
-    do: Enum.all?(names, &(is_binary(&1) and Regex.match?(@env_name, &1)))
+  defp generate?(names) when is_list(names), do: Enum.all?(names, &generated?/1)
 
   defp generate?(_names), do: false
+
+  defp generated?(%{"name" => name, "bytes" => bytes} = item) when map_size(item) == 2,
+    do: generated?(name) and is_integer(bytes) and bytes in 16..128
+
+  defp generated?(name), do: is_binary(name) and Regex.match?(@env_name, name)
 
   defp reserved_ports do
     {:ok, rows} =

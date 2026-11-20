@@ -26,6 +26,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginCommitDirTest do
     File.write!(Path.join(bin, "mix"), """
     #!/usr/bin/env bash
     printf '%s\\n' "$PWD" >> "#{dir}/mix.log"
+    [ -f "$PWD/.pass" ] && exit 0
     printf 'gate of %s: lib/broken.ex is not formatted\\n' "$PWD"
     exit 1
     """)
@@ -40,6 +41,12 @@ defmodule Gatehouse.OpenSpec.ClaudePluginCommitDirTest do
     path
   end
 
+  defp passing!(path) do
+    gated!(path)
+    File.write!(Path.join(path, ".pass"), "")
+    path
+  end
+
   defp plain!(path) do
     File.mkdir_p!(path)
     path
@@ -50,7 +57,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginCommitDirTest do
     File.write!(input, JSON.encode!(%{tool_input: %{command: command}, cwd: cwd}))
 
     System.cmd("bash", ["-c", ~s("$0" < "$1"), @script, input],
-      env: [{"PATH", ctx.bin <> ":" <> System.get_env("PATH")}],
+      env: [{"PATH", ctx.bin <> ":" <> System.get_env("PATH")}, {"W", nil}, {"UNSET_DIR", nil}],
       stderr_to_stdout: true
     )
   end
@@ -130,6 +137,84 @@ defmodule Gatehouse.OpenSpec.ClaudePluginCommitDirTest do
     w = gated!(Path.join(ctx.dir, "w"))
 
     assert {_, 2} = hook(ctx, "git -C ../w commit -m x", session)
+    assert graded(ctx) == [w]
+  end
+
+  @tag scenario: "verification/FR-1050/S4"
+  test "verification/FR-1050/S4 a cd earlier in the command moves the commit", ctx do
+    a = gated!(Path.join(ctx.dir, "a"))
+    k = passing!(Path.join(ctx.dir, "k"))
+
+    assert {_, 0} = hook(ctx, "cd #{k} && git commit -m x", a)
+    assert graded(ctx) == [k]
+  end
+
+  test "a cd inside a subshell does not move a later commit", ctx do
+    a = gated!(Path.join(ctx.dir, "a"))
+    k = passing!(Path.join(ctx.dir, "k"))
+
+    assert {_, 2} = hook(ctx, "(cd #{k} && mix test) && git commit -m x", a)
+    assert graded(ctx) == [a]
+  end
+
+  test "a relative cd resolves from the session's cwd", ctx do
+    session = plain!(Path.join(ctx.dir, "session"))
+    k = passing!(Path.join(ctx.dir, "k"))
+
+    assert {_, 0} = hook(ctx, "cd ../k; git -C . commit -m x", session)
+    assert graded(ctx) == [k]
+  end
+
+  @tag scenario: "verification/FR-1050/S5"
+  test "verification/FR-1050/S5 a variable assigned in the command is expanded", ctx do
+    a = gated!(Path.join(ctx.dir, "a"))
+    k = passing!(Path.join(ctx.dir, "k"))
+
+    assert {_, 0} = hook(ctx, ~s(W=#{k}; git -C "$W" commit -m x), a)
+    assert {_, 0} = hook(ctx, ~s(export W=#{k} && git -C "${W}" commit -m x), a)
+    assert {_, 0} = hook(ctx, ~s(W=#{k}; cd $W && git commit -m x), a)
+    assert graded(ctx) == [k]
+  end
+
+  test "HOME expands from the hook's environment", ctx do
+    a = gated!(Path.join(ctx.dir, "a"))
+    k = passing!(Path.join(ctx.dir, "k"))
+    input = Path.join(ctx.dir, "input.json")
+
+    File.write!(
+      input,
+      JSON.encode!(%{tool_input: %{command: ~s(git -C "$HOME/k" commit -m x)}, cwd: a})
+    )
+
+    assert {_, 0} =
+             System.cmd("bash", ["-c", ~s("$0" < "$1"), @script, input],
+               env: [{"PATH", ctx.bin <> ":" <> System.get_env("PATH")}, {"HOME", ctx.dir}],
+               stderr_to_stdout: true
+             )
+
+    assert graded(ctx) == [k]
+  end
+
+  @tag scenario: "verification/FR-1050/S6"
+  test "verification/FR-1050/S6 a path the hook cannot expand is refused", ctx do
+    a = passing!(Path.join(ctx.dir, "a"))
+
+    for path <- ["$UNSET_DIR", "$(pwd)", "`pwd`"] do
+      assert {out, 2} = hook(ctx, ~s(git -C "#{path}" commit -m x), a)
+      assert out =~ path
+      assert out =~ "git -C <absolute path> commit"
+    end
+
+    assert {out, 2} = hook(ctx, "git -C $(pwd) commit -m x", a)
+    assert out =~ "$(pwd)"
+    assert graded(ctx) == []
+  end
+
+  test "a single-quoted dollar is a literal path, not a variable", ctx do
+    session = plain!(Path.join(ctx.dir, "session"))
+    w = gated!(Path.join(ctx.dir, "$W"))
+
+    assert {_, 2} = hook(ctx, "W=/nowhere; cd #{ctx.dir} && git -C '$W' commit -m x", session)
     assert graded(ctx) == [w]
   end
 end

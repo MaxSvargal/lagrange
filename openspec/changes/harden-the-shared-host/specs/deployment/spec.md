@@ -148,6 +148,31 @@ The role manifest SHALL publish one integer host contract, and the ledger SHALL 
 
 The owner's converge SHALL write every product's site file from the `caddy_site` of that product's row, for its own products and its guests, and SHALL validate the result before it reloads Caddy. A guest SHALL NOT write under `/etc/caddy` or reload Caddy, and its accounts SHALL NOT join the `caddy` group. With guests listed, the owner's readiness SHALL NOT delay, stop or prevent Caddy's start or reload. After a reload, the owner SHALL run the configured after-reload commands, which the hosting extension uses to ask its reconciler for a pass, and the server holding routes registered at runtime SHALL keep its name.
 
+#### Scenario: a guest's site loads without a restart {#deployment/FR-203/S1}
+
+- **WHEN** `demo` converges with `shop`'s row and `shop` then serves
+- **THEN** `shop`'s host name answers through Caddy, `demo`'s still does, and Caddy's main process is the same one
+
+#### Scenario: an invalid site does not reach the edge {#deployment/FR-203/S2}
+
+- **WHEN** the `caddy_site` of `shop`'s row fails `caddy validate`
+- **THEN** `demo`'s converge fails naming the file before any reload, and Caddy keeps serving what it had
+
+#### Scenario: a guest holds no edge administration {#deployment/FR-203/S3}
+
+- **WHEN** `shop`'s accounts open Caddy's admin socket or ask sudo to reload `caddy.service`
+- **THEN** both are refused, and no account of `shop` is in the `caddy` group
+
+#### Scenario: a hung owner does not take the guest's site down {#deployment/FR-203/S4}
+
+- **WHEN** `demo`'s slots accept connections and never answer, and Caddy restarts
+- **THEN** Caddy starts without waiting for `demo`, `shop`'s host name answers, and `demo`'s answers 502
+
+#### Scenario: a Caddy package change does not wait for the owner {#deployment/FR-203/S5}
+
+- **WHEN** `demo`'s pin moves the Caddy package while `demo` is not ready
+- **THEN** Caddy runs again by the end of `demo`'s converge and `shop`'s host name answers
+
 #### Scenario: a route registered at runtime survives the owner's reload {#deployment/FR-203/S6}
 
 - **WHEN** a route is registered through the admin socket and the owner's converge reloads Caddy
@@ -162,6 +187,26 @@ The owner's converge SHALL write every product's site file from the `caddy_site`
 
 A guest SHALL connect to the owner's platform cluster over loopback TCP with its own password, as `<product>_app`, `<product>_app_migrator` and `<product>_app_system` on `<product>_prod`. Its converge SHALL create those through the local `postgres` account and SHALL NOT write the cluster's configuration or restart it. One product's roles SHALL NOT connect to the other's database. A guest SHALL NOT use the pooler, and a guest that registers the tenants cluster or the pooler SHALL be refused before any change. A restart of the cluster by the owner SHALL leave the guest's pool reconnecting without a restart of the guest.
 
+#### Scenario: neither product connects to the other's database {#deployment/FR-204/S1}
+
+- **WHEN** each of `demo`'s and `shop`'s three roles connects to each product's database, with its own password over TCP and through the socket
+- **THEN** only a product's own roles connect to its own database
+
+#### Scenario: a guest's converge leaves the cluster running {#deployment/FR-204/S2}
+
+- **WHEN** `shop` converges as a guest
+- **THEN** its database and roles exist, the cluster's configuration directory has no file for `shop`, and the postmaster's process id is the same
+
+#### Scenario: a guest's release has no pooler settings {#deployment/FR-204/S3}
+
+- **WHEN** `shop`'s release environment is written
+- **THEN** `DATABASE_URL` names loopback at the platform port, no pooler variable is set, and `/run/shop-db` does not exist
+
+#### Scenario: a guest asking for the sandbox databases refuses {#deployment/FR-204/S4}
+
+- **WHEN** a guest's inventory sets `lagrange_tenant_pool_port` or lists a tenants cluster
+- **THEN** its converge stops before any change and names the setting
+
 #### Scenario: a guest reconnects after the owner restarts the cluster {#deployment/FR-204/S5}
 
 - **WHEN** the owner's converge or `pg-upgrade.sh` restarts the platform cluster while `shop` serves
@@ -171,16 +216,40 @@ A guest SHALL connect to the owner's platform cluster over loopback TCP with its
 
 Adding a guest SHALL NOT interrupt the owner's serving, at any step from the owner's converge with the guest's row to the guest's first deploy and its later cutovers. No step of that sequence SHALL restart the owner's slots, the database cluster, Caddy or Garage. A guest's converge before its first release SHALL stop at the read-back that names the missing release, having changed only its own names. A later converge of either product SHALL NOT interrupt the other's serving. A guest's deploy SHALL build under the guest's own helper and Erlang, in a capped build slice, one build at a time across the host, while deploys of different products stay concurrent. Removing a guest SHALL stop all its units and timers and remove its site, firewall rows and ledger row, the row last, while leaving its data.
 
+#### Scenario: the owner answers through every step {#deployment/FR-209/S1}
+
+- **WHEN** the steps run in order, including a deploy cutover of `shop`, with a probe of the owner's host name every 200 ms
+- **THEN** the probe records no answer other than a 2xx
+
+#### Scenario: nothing the owner runs on restarts {#deployment/FR-209/S2}
+
+- **WHEN** the steps have run
+- **THEN** the main process ids of the owner's slots, Postgres, Caddy and Garage are those from before the first step
+
+#### Scenario: a guest's first converge stops at the missing release {#deployment/FR-209/S3}
+
+- **WHEN** `shop` converges before any release is installed
+- **THEN** it fails naming the missing release and the next step, and after `mix host.deploy --no-start` the next converge completes
+
 #### Scenario: a converge of the owner keeps the guest serving {#deployment/FR-209/S4}
 
 - **WHEN** `demo` converges again with a probe of `shop`'s host name every 200 ms
 - **THEN** the probe records no answer other than a 2xx
+
+#### Scenario: both converges settle {#deployment/FR-209/S5}
+
+- **WHEN** each product converges a second time
+- **THEN** neither reports a change
 
 #### Scenario: removing a guest leaves its data {#deployment/FR-209/S6}
 
 - **WHEN** `demo`'s inventory drops `shop`'s row and names it in `lagrange_products_removed`
 - **THEN** every unit and timer of `shop` is stopped, its site, firewall rows and ledger row are gone, `shop_prod` and its state directory remain, no alert of `shop` fires afterwards, and `demo` kept answering
 
+#### Scenario: a guest deploys under its own tools {#deployment/FR-209/S7}
+
+- **WHEN** `shop` runs `mix host.deploy` and then `mix host.status`
+- **THEN** the build ran under `shop`'s helper and Erlang, with no client setting naming the helper, and the status reports `shop`
 #### Scenario: builds take turns and stay in their slice {#deployment/FR-209/S8}
 
 - **WHEN** deploys of `demo` and `shop` start at once

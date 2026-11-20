@@ -16,7 +16,7 @@ In a push gate, a lane of the suites step SHALL start once `compile` and every b
 
 ### Requirement: `testing/FR-1125` - a static step skips a project whose inputs already passed
 
-`boundary.packages` and `sobelow` SHALL record a project as passed in the pass store under a hash of the project's files outside `test/`, `deps/` and `_build/`, the lock, the files of the path dependencies the project compiles against, the step's configuration and the tool's version, and SHALL skip, printing it as passed on that hash, a project whose hash has a recorded pass. A project with an input that cannot be hashed SHALL be run. A failure, a finding or an interrupted run SHALL record no pass, and `mix prepush --all` SHALL run every project.
+`boundary.packages` and `sobelow` SHALL record a project as passed in the pass store under a hash of its inputs, and SHALL skip, printing it as passed on that hash, a project whose hash has a recorded pass. For `sobelow` the inputs SHALL be the project's files outside `test/`, `deps/` and `_build/`, the step's configuration and the tool's version. For `boundary.packages` they SHALL be those, the lock, and the files of each path dependency the project compiles against at runtime; a path dependency declared `only: [:dev, :test]` with `runtime: false` SHALL enter only through the files the project's `mix.exs` evaluates from it and the files of its modules the project's `lib` names. A project with an input that cannot be hashed, or whose dependency declarations cannot be read, SHALL be run. A failure, a finding or an interrupted run SHALL record no pass, and `mix prepush --all` SHALL run every project.
 
 #### Scenario: an unchanged package {#testing/FR-1125/S1}
 - **GIVEN** two fixture packages, both recorded passing `boundary.packages` and `sobelow`
@@ -33,14 +33,24 @@ In a push gate, a lane of the suites step SHALL start once `compile` and every b
 - **WHEN** the step runs twice on the same tree
 - **THEN** both runs scan the package and fail
 
+#### Scenario: a dev-only dependency changed {#testing/FR-1125/S4}
+- **GIVEN** two fixture packages recorded passing both steps, where the second declares the first `only: [:dev, :test], runtime: false` and its `mix.exs` evaluates one file of it
+- **WHEN** a `lib` module of the first changes
+- **THEN** both steps run the first package and print the second as passed; when instead the evaluated file changes, `boundary.packages` runs both and `sobelow` runs only the first
+
+#### Scenario: sobelow ignores dependencies {#testing/FR-1125/S5}
+- **GIVEN** the runtime path dependency of S2
+- **WHEN** a module of the first package changes
+- **THEN** `sobelow` runs the first package only, and `boundary.packages` runs both, as in S2
+
 ### Requirement: `testing/FR-1289` - packages compile alone skips a package whose inputs passed
 
 `packages compile alone` SHALL record each package it compiled alone as passed in the pass store under the project hash of `testing/FR-1125`, and SHALL skip, printing it as passed on that hash, a package whose hash has a recorded pass. The starter product's install, boot and run SHALL be keyed on the hashes of every kernel package and the starter's template together, and SHALL run when any of them has no pass. A failure or an interrupted run SHALL record no pass, and `mix prepush --all` SHALL compile every package and run the starter.
 
 #### Scenario: one changed package compiles alone {#testing/FR-1289/S1}
-- **GIVEN** a pass store holding a pass for every package and the starter, and a lane that edits one file in `packages/lagrange_loop/lib`
+- **GIVEN** a pass store holding a pass for every package and the starter, and a lane that edits one file in `packages/lagrange_resource/lib`
 - **WHEN** `packages compile alone` runs
-- **THEN** `lagrange_loop` and each package that compiles against it run, every other package is printed passed on its hash, and the starter runs
+- **THEN** `lagrange_resource` and each package of the step that compiles against it run, every other package is printed passed on its hash, and the starter runs
 
 #### Scenario: a test-only change skips every package {#testing/FR-1289/S2}
 - **GIVEN** the pass store of S1 and a lane that edits only files under `packages/lagrange_loop/test`

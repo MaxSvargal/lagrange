@@ -43,7 +43,7 @@ defmodule Lagrange.MailerBootCheckTest do
 
   @tag subject: "Lagrange.Platform.Kernel/declares-the-mailer-check"
   test "the kernel declares the check" do
-    assert [mailer: check] = Kernel.boot_checks()
+    assert check = Kernel.boot_checks()[:mailer]
     assert check.() == :ok
   end
 end

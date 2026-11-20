@@ -180,13 +180,6 @@ to call an organization is a question nobody can answer before the first
 project exists. The name is changed later in the
 organization's settings (`studio/FR-026`).
 
-**One exception: an account with a pending domain-join offer.** If an
-organization admits the account's email domain (`accounts/FR-013`), the
-organizations surface MUST still be presented. It shows the offer beside the
-choice to create one, and nothing is created automatically. Creating a
-Default organization there would hide the person's colleagues' organization
-behind an empty one of their own.
-
 An account that **has** memberships MUST resolve exactly as it does today.
 One membership binds without being asked; several present the choice. Nothing
 here creates a second organization for somebody who already has one, and
@@ -217,16 +210,17 @@ founded.
 
 #### Scenario: an arrival with no brief and no membership {#accounts/FR-016/S3}
 - **WHEN** a session holding no brief arrives signed-in for an account with no
-  membership and no pending domain-join offer
+  membership
 - **THEN** an organization named Default is created, the session is bound to
   it, and the session reaches the workspace without being shown the
   organization-creation form
 
 #### Scenario: an account with a domain-join offer is asked {#accounts/FR-016/S4}
 - **WHEN** a session arrives signed-in for an account with no membership whose
-  email domain an organization admits
-- **THEN** no organization is created
-- **AND** the organizations surface shows the offer to join
+  email domain is the domain of another organization's members
+- **THEN** an organization named Default is created and the session is bound
+  to it
+- **AND** no offer to join the other organization is shown
 
 #### Scenario: two arrivals found one organization {#accounts/FR-016/S5}
 - **WHEN** two requests from the same account with no membership arrive
@@ -601,87 +595,6 @@ change: the link exists only in the mail.
 - **THEN** the account exists, the link on screen confirms it, and the failed
   send costs an email rather than an account
 
-### Requirement: `accounts/FR-013` — an organization's claim on an email domain admits nobody until the platform has proved control of it, and a member may claim only the domain of their own address
-
-An organization MAY claim an email domain. The claim MUST NOT admit anybody
-until the platform has observed evidence that somebody controlling that
-domain's DNS arranged it *for this claim*, and MUST NOT admit anybody then
-either unless the organization has separately decided to admit people.
-
-**Proving control and admitting people are two decisions and MUST be recorded
-apart.** The platform MUST NOT treat the proof as the decision. A single stored
-fact for both would mean that publishing a DNS record opened an organization's
-door, and nobody would have decided to open it — the record was published to
-answer a challenge, which is not the same act as admitting colleagues. The
-reverse ordering MUST also hold: a claim the organization has decided to admit
-people through, but which is unproven, admits nobody.
-
-**The evidence MUST be specific to the claim.** A record carrying some other
-claim's token, or a record placed for some other purpose by the same
-organization, MUST NOT verify a claim. This is the rule the platform already
-holds for hostnames — evidence offered for one registration does not verify
-another — and it is what makes the proof mean "the person who arranged this
-knew this claim's secret" rather than "somebody once put a record in this
-zone".
-
-**The label the platform reads MUST be distinct from the one it reads for
-hostname verification.** The two proofs have different subjects and different
-consequences: one authorizes a publicly-trusted certificate, the other admits
-people into an organization. A zone whose records cannot be told apart is a
-zone whose owner cannot revoke one without guessing about the other.
-
-Evidence: [2026-09-21-join-by-a-verified-email-domain](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-09-21-join-by-a-verified-email-domain/specs/accounts/spec.md).
-
-The refusal MUST name the domain rather than accept the claim and ignore it. A
-claim that is stored but can never verify is a row that will be waited on.
-
-**A claim that is never proved MUST NOT hold its domain indefinitely.** After a
-bounded window the platform MUST remove it, and the domain MUST be immediately
-claimable again — by the same organization or by another. A verified claim MUST
-NOT be disturbed by that removal.
-
-**An observation that fails and an observation that could not be made MUST have
-the same effect: nothing.** A resolver error MUST leave every claim exactly as
-it was. No branch may exist that turns a broken resolver into a proof, because
-the cheap direction is a claim that verifies a minute later and the expensive
-one is an organization admitting people on evidence nobody produced.
-
-Whether the platform re-checks a verified claim is settled here as **no**: the
-organization revokes a claim by removing it. A sweep that re-read DNS would let
-a flapping resolver open and close an organization's door with nobody deciding
-anything, which is a worse failure than a stale claim the organization can see
-and remove.
-
-#### Scenario: a fresh claim admits nobody {#accounts/FR-013/S1}
-- **WHEN** a member claims their own email domain
-- **THEN** the claim is unproven and admits nobody
-- **AND** the secret it carries is not the secret any other claim carries
-
-#### Scenario: the claim's own evidence proves it {#accounts/FR-013/S2}
-- **WHEN** the claim's own secret is published where the platform reads for it
-- **THEN** the claim records that control was proved, and when
-- **AND** no decision to admit anybody has been taken by that proof
-
-#### Scenario: somebody else's evidence proves nothing {#accounts/FR-013/S3}
-- **WHEN** the published record carries a different claim's secret, or sits at
-  the label the platform reads for hostname verification instead
-- **THEN** the claim stays unproven
-
-#### Scenario: a domain that is not the member's own {#accounts/FR-013/S4}
-- **WHEN** a member claims a domain their own confirmed address is not at
-- **THEN** the claim is refused
-- **AND** the refusal names the domain
-
-#### Scenario: an unproven claim does not hold its domain {#accounts/FR-013/S5}
-- **WHEN** the window for proving a claim passes without a proof
-- **THEN** the claim is removed and its domain can be claimed again at once
-- **AND** a claim that was proved is left alone
-
-#### Scenario: a resolver that cannot answer {#accounts/FR-013/S6}
-- **WHEN** the platform's attempts to observe evidence fail, repeatedly
-- **THEN** every claim is exactly as it was
-- **AND** none of them has been proved
-
 ### Requirement: `accounts/FR-014` — joining by a verified domain is the joiner's own act, needs a confirmed address, and does not re-admit somebody who was withdrawn
 
 A person holding a confirmed address at a domain an active organization has
@@ -798,9 +711,10 @@ browser's request from then on, including on a later visit from a browser
 asking for something else — a person who chose a language chose it, and a
 header is a preference someone else's software expressed on their behalf.
 
-The set of languages MUST be closed. A request for a language the product does
-not have MUST resolve to one it does, rather than producing a screen where some
-sentences are translated and the rest are not.
+The set of languages MUST be closed, and it MUST be English plus the
+languages the product declares. A request for a language the product does
+not have MUST resolve to one it does, rather than producing a screen where
+some sentences are translated and the rest are not.
 
 The language belongs to the person, not to an organization, a workspace or a
 conversation. A person who is a member of several organizations reads one
@@ -829,6 +743,20 @@ change it
 - **WHEN** a browser asks for a language the product does not have
 - **THEN** the person is given a supported language
 - **AND** no screen mixes a translated sentence with an untranslated one
+
+#### Scenario: a declared language is offered and chosen by its own name {#accounts/FR-010/S5}
+
+- **GIVEN** a product that declares `zh` named "中文"
+- **WHEN** a browser asks for `zh-CN`, and the person opens the language list
+- **THEN** their language is `zh`
+- **AND** the list offers English and "中文", each named in itself
+
+#### Scenario: a language the product stopped declaring reads as English {#accounts/FR-010/S6}
+
+- **GIVEN** a person whose stored language is `ru`, in a product that no longer declares `ru`
+- **WHEN** they sign in
+- **THEN** they read English and nothing raises
+- **AND** their row still holds `ru`, and the unknown value is logged once
 
 ### Requirement: `accounts/FR-022` — an operator can lock a user's sign-in without touching their data
 
@@ -860,9 +788,7 @@ An operator SHALL be able to resend an invitation that is still pending. Resendi
 A membership in the house tenant SHALL be granted only to an operator's studio account (`operators/FR-010`). The platform SHALL refuse every other way into the house tenant:
 
 - an invitation into it;
-- a grant naming it for any other user;
-- an email-domain claim by it;
-- a domain join into it.
+- a grant naming it for any other user.
 
 Each refusal SHALL change nothing.
 
@@ -1536,8 +1462,7 @@ forward.
 ### Requirement: `accounts/FR-056` — a platform member action asks the product's authority
 
 When the product declaration names an authority, every platform action
-that admits an organization's members (inviting, withdrawing a membership,
-claiming, releasing or switching joining for an email domain, and reading
+that admits an organization's members (inviting, withdrawing a membership and reading
 the organization's members, invitations and events) SHALL be authorized
 only when the actor is a member and the authority answers `true` for the
 actor, the organization, the action and, for a withdrawal, the membership
@@ -1576,7 +1501,7 @@ the organization.
 ### Requirement: `accounts/FR-058` — the product is told of each grant inside the grant's transaction
 
 When a membership is granted, whether by creating an organization,
-accepting an invitation or joining through a claimed email domain, the
+or accepting an invitation, the
 platform SHALL call the authority's grant callback with the membership and
 the way it was granted, inside the grant's transaction. A callback that
 fails SHALL roll the grant back, so no membership exists without what the

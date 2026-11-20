@@ -1,7 +1,8 @@
 # protects: deployment/FR-370/S1 to S4, the loop_host role installs the lane-gate entry and a clone per seat once,
 # and `lagrange-lane-gate REPO` runs a bundled tree's commit gate in lagrange-runs.slice, streams it, returns its
 # status and restores the clone, refuses with 75 when the seats are held or the host has fewer idle cores than its
-# floor, and refuses a bundle over a commit the mirror does not hold, starting nothing
+# floor, and refuses a bundle over a commit the mirror does not hold, starting nothing; deployment/FR-422/S1, a prepush
+# or a step from a bundle runs inside the host heavy queue under the load ceiling, and the heavy verbs reach its queue
 defmodule LagrangeHost.LoopHostLaneGateTest do
   use ExUnit.Case, async: true
 
@@ -27,6 +28,10 @@ exec "$@"
     if [ "$1" = precommit ]; then
       echo "precommit sees $(cat edit.txt 2>/dev/null || echo nothing)"
       [ -e "$STUB_MIX_FAIL" ] && { echo "** (Mix) precommit failed"; exit 3; }
+    fi
+    if [ "$1" = gatehouse.heavy ]; then
+      echo "heavy runs $*"
+      exit "$(cat "$STUB_HEAVY_EXIT" 2>/dev/null || echo 0)"
     fi
     exit 0
     """,
@@ -95,10 +100,15 @@ exit 0
     do: dir |> Path.join("log") |> File.read!() |> String.split("\n", trim: true)
 
   # Runs the entry with `bundle` on its stdin, as `ssh HOST lagrange-lane-gate demo < bundle` does.
-  defp entry(dir, bundle, extra \\ []) do
+  defp entry(dir, bundle, extra \\ [], args \\ []) do
     System.cmd(
       "sh",
-      ["-c", ~S|exec "$0" demo < "$1"|, Path.join(dir, "bin/lagrange-lane-gate"), bundle],
+      [
+        "-c",
+        ~S|f="$1"; shift; exec "$0" demo "$@" < "$f"|,
+        Path.join(dir, "bin/lagrange-lane-gate"),
+        bundle | args
+      ],
       stderr_to_stdout: true,
       env:
         extra ++
@@ -109,6 +119,7 @@ exit 0
             {"STUB_HOMES", Path.join(dir, "homes")},
             {"STUB_LOG", Path.join(dir, "log")},
             {"STUB_MIX_FAIL", Path.join(dir, "mix_fails")},
+            {"STUB_HEAVY_EXIT", Path.join(dir, "heavy_exit")},
             {"LAGRANGE_LANE_GATE_LOADAVG", Path.join(dir, "loadavg")},
             {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")}
           ]
@@ -288,6 +299,63 @@ exit 0
       assert out =~ "the mirror does not hold #{base}", out
       refute Enum.any?(log_lines(dir), &(&1 =~ ~r/^(systemd-run|mix) /)), out
       refute File.exists?(Path.join(logs(dir), "lane-gate-demo-1.lock"))
+    end
+  end
+
+  describe "deployment/FR-422/S1" do
+    @describetag scenario: "deployment/FR-422/S1"
+
+    test "a prepush from a bundle runs inside the host's heavy queue and exits with its status",
+         %{tmp_dir: dir} do
+      %{bundle: bundle, tree: tree, commit: commit} = lane_bundle(dir)
+      File.write!(Path.join(dir, "heavy_exit"), "5\n")
+
+      {out, 5} = entry(dir, bundle, [], ["prepush"])
+
+      assert out =~ "lane-gate: seat 1 of demo runs tree #{tree} in lagrange-runs.slice", out
+      assert out =~ "heavy runs gatehouse.heavy -- mix prepush", out
+
+      assert Enum.any?(
+               log_lines(dir),
+               &(&1 =~
+                   ~r/^mix gatehouse.heavy -- mix prepush in #{seat(dir, 1)} at #{commit} local_only=1$/)
+             ),
+             Enum.join(log_lines(dir), "\n")
+    end
+
+    test "a step runs as mix gatehouse.step NAME --all inside the queue", %{tmp_dir: dir} do
+      %{bundle: bundle} = lane_bundle(dir)
+
+      {out, 0} = entry(dir, bundle, [], ["step:sobelow"])
+
+      assert out =~ "heavy runs gatehouse.heavy -- mix gatehouse.step sobelow --all", out
+    end
+
+    test "a prepush at the load ceiling is refused with 75, under the idle floor's place",
+         %{tmp_dir: dir} do
+      %{bundle: bundle} = lane_bundle(dir)
+      File.write!(Path.join(dir, "loadavg"), "20.00 24.00 18.00 9/400 4321\n")
+
+      {out, 75} = entry(dir, bundle, [], ["prepush"])
+
+      assert out =~ "load 24.00 at or over the ceiling 24 of 16 cores", out
+      refute Enum.any?(log_lines(dir), &(&1 =~ ~r/^(systemd-run|mix) /)), out
+    end
+
+    test "an unknown gate is refused with 2 and the heavy verbs reach the first clone's queue",
+         %{tmp_dir: dir} do
+      %{bundle: bundle} = lane_bundle(dir)
+
+      {out, 2} = entry(dir, bundle, [], ["deploy"])
+      assert out =~ "deploy is not a gate", out
+
+      {out, 0} = entry(dir, "/dev/null", [], ["heavy", "seat", "--json"])
+      assert out =~ "heavy runs gatehouse.heavy seat --json", out
+
+      assert Enum.any?(
+               log_lines(dir),
+               &(&1 =~ "mix gatehouse.heavy seat --json in #{seat(dir, 1)}")
+             )
     end
   end
 end

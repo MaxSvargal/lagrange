@@ -45,8 +45,8 @@ defmodule Lagrange.Promoted.ReplayRunsFromRecordings.RequestKeyTest do
             b <- StreamData.string(:alphanumeric, min_length: 6),
             a != b
           ) do
-      one = request(a, "/srv/axonn/runs/#{a}/ws", "sess-#{a}")
-      two = request(b, "/srv/axonn/runs/#{b}/ws", "sess-#{b}")
+      one = request(a, "/srv/acme/runs/#{a}/ws", "sess-#{a}")
+      two = request(b, "/srv/acme/runs/#{b}/ws", "sess-#{b}")
 
       assert key_of(one) == key_of(two)
     end
@@ -54,7 +54,7 @@ defmodule Lagrange.Promoted.ReplayRunsFromRecordings.RequestKeyTest do
 
   @tag subject: "Lagrange.Engine.Executor.Request/each-component-changes-key-and"
   test "each component changes the key, and the diff names it" do
-    base_request = request("r1", "/srv/axonn/runs/r1/ws", "s1")
+    base_request = request("r1", "/srv/acme/runs/r1/ws", "s1")
     base = key_of(base_request)
 
     changed = %{
@@ -77,7 +77,7 @@ defmodule Lagrange.Promoted.ReplayRunsFromRecordings.RequestKeyTest do
   @tag subject: "Lagrange.Engine.Executor.Request/canonical-request-holds-no-run"
   test "the canonical request holds no run id, workspace path or session id" do
     run_id = "0198f2c4-run"
-    workspace = "/srv/axonn/runs/#{run_id}/ws"
+    workspace = "/srv/acme/runs/#{run_id}/ws"
     session = "sess-91"
 
     canonical =
@@ -87,7 +87,7 @@ defmodule Lagrange.Promoted.ReplayRunsFromRecordings.RequestKeyTest do
       refute :binary.match(canonical, value) != :nomatch, "canonical request holds #{value}"
     end
 
-    other = request("another-run", "/srv/axonn/runs/another-run/ws", "sess-2")
+    other = request("another-run", "/srv/acme/runs/another-run/ws", "sess-2")
     assert Request.digest(request(run_id, workspace, session)) == Request.digest(other)
   end
 end

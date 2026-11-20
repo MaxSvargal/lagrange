@@ -56,7 +56,7 @@ exec "$@"
     "systemctl" => ~S|#!/bin/sh
 case "$2" in
   list-units) [ -s "$STUB_ACTIVE" ] && while read -r u; do echo "$u loaded active running prepush"; done < "$STUB_ACTIVE"; exit 0 ;;
-  is-active) [ -s "$STUB_ACTIVE" ] && grep -qx "$4" "$STUB_ACTIVE" ;;
+  is-active) [ -s "$STUB_ACTIVE" ] && grep -qx "$4" "$STUB_ACTIVE"; exit ;;
 esac
 exit 0
 |

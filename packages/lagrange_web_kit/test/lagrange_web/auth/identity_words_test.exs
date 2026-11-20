@@ -1,22 +1,18 @@
 defmodule LagrangeWeb.Auth.IdentityWordsTest do
   @moduledoc """
-  The identity surfaces read in the session's language (`web-shell/FR-435`),
+  The identity forms read in the session's language (`web-shell/FR-435`),
   and a password field takes the product's control (`web-shell/FR-436`).
   """
-  use Lagrange.Platform.DataCase, async: true
+  use ExUnit.Case, async: true
 
   @moduletag :capture_log
 
   import Phoenix.Component, only: [sigil_H: 2]
-  import Phoenix.ConnTest
   import Phoenix.LiveViewTest
 
   alias Lagrange.Accounts.User
-  alias Lagrange.Platform.TestSupport.Generators
   alias LagrangeWeb.Auth.IdentityForm
   alias LagrangeWeb.Auth.ResetForm
-
-  @endpoint LagrangeWebKit.TestEndpoint
 
   setup do
     previous = Gettext.get_locale()
@@ -72,37 +68,6 @@ defmodule LagrangeWeb.Auth.IdentityWordsTest do
     Gettext.put_locale("en")
     assert identity(:sign_in) |> submit_text() == "Sign in"
     assert identity(:register) |> submit_text() == "Create account"
-  end
-
-  @tag scenario: "web-shell/FR-435/S2"
-  test "the organization picker reads in Russian" do
-    {user, _password} = Generators.Accounts.confirmed_user()
-    user = Ash.Seed.update!(user, %{locale: :ru})
-    Generators.Accounts.membership(user, Generators.Tenancy.active_tenant())
-    Generators.Accounts.membership(user, Generators.Tenancy.active_tenant())
-
-    conn =
-      build_conn(:get, "/organizations")
-      |> Plug.Test.init_test_session(%{})
-      |> AshAuthentication.Plug.Helpers.store_in_session(user)
-      |> Plug.Conn.put_private(:phoenix_endpoint, @endpoint)
-      |> Map.put(:secret_key_base, @endpoint.config(:secret_key_base))
-      |> LagrangeWeb.Test.Router.call(LagrangeWeb.Test.Router.init([]))
-
-    assert conn.status == 200
-    body = conn.resp_body
-    assert body =~ ru("Choose an organization")
-
-    form =
-      body
-      |> LazyHTML.from_fragment()
-      |> LazyHTML.query("#create-organization")
-      |> LazyHTML.text()
-
-    assert form =~ ru("Name")
-    assert form =~ ru("Create organization")
-    refute body =~ "Choose an organization"
-    refute form =~ "Create organization"
   end
 
   defp adornment(assigns) do

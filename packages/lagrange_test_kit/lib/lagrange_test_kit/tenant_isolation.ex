@@ -10,28 +10,6 @@ defmodule LagrangeTestKit.TenantIsolation do
   action itself is found as it would leak with the switch off. A leak fails
   naming the resource and the action. A resource or action the helper cannot
   seed or exercise for its own tenant is printed as skipped, by name.
-
-  The tenant tables are those carrying the product's tenant policy in each
-  repo the domains' Postgres resources write through, and the table of each
-  checked resource that carries any policy, as an opted-out product's own
-  barrier (`platform/FR-248`). With any, call it from
-  a test that is not `async`: the `ALTER TABLE`s roll back with the test and
-  lock the tables until then. A tenant table the run's role does not own is
-  altered as `owner_role:` when the run's role may take it; otherwise it must
-  already have row-level security enabled and forced, and is left as it is.
-  A product whose policy or setting is not
-  `lagrange_tenant` and `lagrange.tenant` declares them once:
-
-      config :lagrange_test_kit, LagrangeTestKit.TenantIsolation,
-        policy: "tenant_isolation",
-        setting: "app.tenant",
-        owner_role: "app_owner"
-
-      test "every isolated resource keeps to its tenant" do
-        LagrangeTestKit.TenantIsolation.assert_isolated([MyApp.Catalog],
-          skip: [{MyApp.Catalog.Feed, "its create fetches the feed"}]
-        )
-      end
   """
   @moduledoc tier: :public
 
@@ -66,6 +44,28 @@ defmodule LagrangeTestKit.TenantIsolation do
   (default two new UUIDs), `scope:` the action options for a tenant (default
   `&[tenant: &1, context: %{tenant_id: &1}]`), `skip:` `{resource, reason}`
   pairs, and `policy:`, `setting:` and `owner_role:` over the configured ones.
+
+  The tenant tables are those carrying the product's tenant policy in each
+  repo the domains' Postgres resources write through, and the table of each
+  checked resource that carries any policy, as an opted-out product's own
+  barrier (`platform/FR-248`). With any, call it from
+  a test that is not `async`: the `ALTER TABLE`s roll back with the test and
+  lock the tables until then. A tenant table the run's role does not own is
+  altered as `owner_role:` when the run's role may take it; otherwise it must
+  already have row-level security enabled and forced, and is left as it is.
+  A product whose policy or setting is not
+  `lagrange_tenant` and `lagrange.tenant` declares them once:
+
+      config :lagrange_test_kit, LagrangeTestKit.TenantIsolation,
+        policy: "tenant_isolation",
+        setting: "app.tenant",
+        owner_role: "app_owner"
+
+      test "every isolated resource keeps to its tenant" do
+        LagrangeTestKit.TenantIsolation.assert_isolated([MyApp.Catalog],
+          skip: [{MyApp.Catalog.Feed, "its create fetches the feed"}]
+        )
+      end
   """
   def assert_isolated(domains, opts \\ []) do
     %{policy: policy, owner_role: owner_role} = settings(opts)

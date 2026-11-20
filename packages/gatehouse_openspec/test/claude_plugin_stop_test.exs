@@ -25,7 +25,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginStopTest do
   defp stop(dir, input) do
     file = Path.join(dir, "input.json")
     File.write!(file, JSON.encode!(input))
-    [command] = registered_commands()
+    [command] = Enum.filter(registered_commands(), &String.contains?(&1, "stop-on-running-job"))
 
     System.cmd("bash", ["-c", ~s(#{command} < "$0"), file],
       env: [{"CLAUDE_PLUGIN_ROOT", @package}],
@@ -111,7 +111,10 @@ defmodule Gatehouse.OpenSpec.ClaudePluginStopTest do
 
   test "the plugin registers the hook on SubagentStop only" do
     assert registered_commands() ==
-             ["${CLAUDE_PLUGIN_ROOT}/priv/claude_plugin/scripts/stop-on-running-job.sh"]
+             [
+               "${CLAUDE_PLUGIN_ROOT}/priv/claude_plugin/scripts/stop-on-running-job.sh",
+               "${CLAUDE_PLUGIN_ROOT}/priv/claude_plugin/scripts/agent-run.sh"
+             ]
 
     refute Map.has_key?(JSON.decode!(File.read!(@hooks))["hooks"], "Stop")
   end

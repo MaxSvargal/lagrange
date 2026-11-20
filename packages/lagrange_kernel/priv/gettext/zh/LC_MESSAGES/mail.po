@@ -1,0 +1,245 @@
+## "msgid"s in this file come from POT (.pot) files.
+###
+### Do not add, change, or remove "msgid"s manually here as
+### they're tied to the ones in the corresponding POT file
+### (with the same domain).
+###
+### Use "mix gettext.extract --merge" or "mix gettext.merge"
+### to merge POT files into PO files.
+msgid ""
+msgstr ""
+"Language: zh\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: lib/lagrange/integrations/senders/integration_failing.ex
+#, elixir-autogen, elixir-format
+msgid "%{connection} is paused"
+msgstr ""
+
+#: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
+#, elixir-autogen, elixir-format
+msgid "%{day} %{month} %{year} at %{time} UTC"
+msgstr "%{year}年%{month}%{day}日 %{time} UTC"
+
+#: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
+#, elixir-autogen, elixir-format
+msgid "%{inviter} invited you to %{organization}"
+msgstr "%{inviter} 邀请你加入 %{organization}"
+
+#: lib/lagrange/accounts/notification/senders/send_member_joined_email.ex
+#, elixir-autogen, elixir-format
+msgid "%{member} joined %{organization}"
+msgstr "%{member} 已加入 %{organization}"
+
+#: lib/lagrange/accounts/notification/senders/send_member_joined_email.ex
+#, elixir-autogen, elixir-format
+msgid "<p><strong>%{member}</strong> accepted an invitation and is now a\nmember of <strong>%{organization}</strong>.</p>\n"
+msgstr "<p><strong>%{member}</strong> 已接受邀请，现在是\n<strong>%{organization}</strong> 的成员。</p>\n"
+
+#: lib/lagrange/accounts/passkey/changes/notify_added.ex
+#, elixir-autogen, elixir-format
+msgid "<p>A new passkey can now sign in to your account.</p>\n<p>If you did not add it, remove it and change your password.</p>\n"
+msgstr "<p>一个新的通行密钥现在可以登录你的账户。</p>\n<p>如果不是你添加的，请删除它并修改密码。</p>\n"
+
+#: lib/lagrange/webhooks/effects/notify_endpoint_disabled.ex
+#, elixir-autogen, elixir-format
+msgid "<p>Deliveries to <strong>%{url}</strong> failed\n%{count} times in a row, so the endpoint was disabled.</p>\n<p>The deliveries it missed are kept. Enable the endpoint once it answers,\nand replay the ones you need.</p>\n"
+msgstr "<p>向 <strong>%{url}</strong> 的投递连续失败\n%{count} 次，因此该端点已被停用。</p>\n<p>未送达的投递均已保留。端点恢复响应后请重新启用，\n并重放你需要的投递。</p>\n"
+
+#: lib/lagrange/accounts/user/senders/send_new_user_confirmation_email.ex
+#, elixir-autogen, elixir-format
+msgid "<p>Someone signed in with %{provider} using your\nemail address and wants to link it to your account.</p>\n<p>If this was you, confirm here. If it wasn't you, ignore this email -\nnothing has changed.</p>\n"
+msgstr "<p>有人使用你的邮箱地址通过 %{provider} 登录，\n并希望将其关联到你的账户。</p>\n<p>如果是你本人，请在此确认。如果不是你，请忽略这封邮件，\n一切都没有改变。</p>\n"
+
+#: lib/lagrange/accounts/user/senders/send_new_user_confirmation_email.ex
+#, elixir-autogen, elixir-format
+msgid "<p>Thanks for signing up. Confirm that this address is yours and your\naccount is ready to use.</p>\n<p>If you did not create an account, ignore this email.</p>\n"
+msgstr "<p>感谢注册。确认这个地址属于你，\n你的账户就可以使用了。</p>\n<p>如果你没有创建账户，请忽略这封邮件。</p>\n"
+
+#: lib/lagrange/accounts/user/senders/send_password_reset_email.ex
+#, elixir-autogen, elixir-format
+msgid "<p>We received a request to reset the password for your account. Press the\nbutton below to choose a new one.</p>\n<p>If you did not ask for this, ignore this email: your password stays as\nit is.</p>\n"
+msgstr "<p>我们收到了重置你账户密码的请求。点击\n下方按钮设置新密码。</p>\n<p>如果你没有提出这个请求，请忽略这封邮件，你的密码\n不会改变。</p>\n"
+
+#: lib/lagrange/accounts/notification/mail.ex
+#, elixir-autogen, elixir-format
+msgid "<p>You are receiving this because your <strong>%{label}</strong> notification\npreference is on. You can change it here:</p>\n<p><a href=\"%{url}\">%{url}</a></p>\n"
+msgstr "<p>你收到这封邮件，是因为你开启了 <strong>%{label}</strong> 通知\n偏好。你可以在这里修改：</p>\n<p><a href=\"%{url}\">%{url}</a></p>\n"
+
+#: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
+#, elixir-autogen, elixir-format
+msgid "<strong>%{inviter}</strong> invited you to join <strong>%{organization}</strong>."
+msgstr "<strong>%{inviter}</strong> 邀请你加入 <strong>%{organization}</strong>。"
+
+#: lib/lagrange/accounts/passkey/changes/notify_added.ex
+#, elixir-autogen, elixir-format
+msgid "A new passkey was added"
+msgstr "已添加新的通行密钥"
+
+#: lib/lagrange/accounts/passkey/changes/notify_added.ex
+#, elixir-autogen, elixir-format
+msgid "A passkey was added to your account"
+msgstr "你的账户已添加一个通行密钥"
+
+#: lib/lagrange/webhooks/effects/notify_endpoint_disabled.ex
+#, elixir-autogen, elixir-format
+msgid "A webhook endpoint was disabled"
+msgstr "一个 Webhook 端点已被停用"
+
+#: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
+#, elixir-autogen, elixir-format
+msgctxt "date"
+msgid "April"
+msgstr "4月"
+
+#: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
+#, elixir-autogen, elixir-format
+msgctxt "date"
+msgid "August"
+msgstr "8月"
+
+#: lib/lagrange/accounts/user/senders/send_new_user_confirmation_email.ex
+#, elixir-autogen, elixir-format
+msgid "Confirm address"
+msgstr "确认地址"
+
+#: lib/lagrange/accounts/user/senders/send_new_user_confirmation_email.ex
+#, elixir-autogen, elixir-format
+msgid "Confirm linking"
+msgstr "确认关联"
+
+#: lib/lagrange/accounts/user/senders/send_new_user_confirmation_email.ex
+#, elixir-autogen, elixir-format
+msgid "Confirm linking your %{provider} login"
+msgstr "确认关联你的 %{provider} 登录"
+
+#: lib/lagrange/accounts/user/senders/send_new_user_confirmation_email.ex
+#, elixir-autogen, elixir-format
+msgid "Confirm your email address"
+msgstr "确认你的邮箱地址"
+
+#: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
+#, elixir-autogen, elixir-format
+msgctxt "date"
+msgid "December"
+msgstr "12月"
+
+#: lib/lagrange/integrations/senders/integration_failing.ex
+#, elixir-autogen, elixir-format
+msgid "Deliveries through %{connection} stopped: %{reason}. Check its settings and credentials, then resume it."
+msgstr ""
+
+#: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
+#, elixir-autogen, elixir-format
+msgctxt "date"
+msgid "February"
+msgstr "2月"
+
+#: lib/lagrange/accounts/mail_layout.ex
+#, elixir-autogen, elixir-format
+msgid "If the button does not work, copy this address into your browser:"
+msgstr "如果按钮无法使用，请将此地址复制到浏览器中："
+
+#: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
+#, elixir-autogen, elixir-format
+msgctxt "date"
+msgid "January"
+msgstr "1月"
+
+#: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
+#, elixir-autogen, elixir-format
+msgctxt "date"
+msgid "July"
+msgstr "7月"
+
+#: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
+#, elixir-autogen, elixir-format
+msgctxt "date"
+msgid "June"
+msgstr "6月"
+
+#: lib/lagrange/accounts/user/senders/send_new_user_confirmation_email.ex
+#, elixir-autogen, elixir-format
+msgid "Link your %{provider} login"
+msgstr "关联你的 %{provider} 登录"
+
+#: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
+#, elixir-autogen, elixir-format
+msgctxt "date"
+msgid "March"
+msgstr "3月"
+
+#: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
+#, elixir-autogen, elixir-format
+msgctxt "date"
+msgid "May"
+msgstr "5月"
+
+#: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
+#, elixir-autogen, elixir-format
+msgctxt "date"
+msgid "November"
+msgstr "11月"
+
+#: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
+#, elixir-autogen, elixir-format
+msgctxt "date"
+msgid "October"
+msgstr "10月"
+
+#: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
+#, elixir-autogen, elixir-format
+msgid "Open the invitation"
+msgstr "打开邀请"
+
+#: lib/lagrange/accounts/user/senders/send_password_reset_email.ex
+#, elixir-autogen, elixir-format
+msgid "Reset password"
+msgstr "重置密码"
+
+#: lib/lagrange/accounts/user/senders/send_password_reset_email.ex
+#, elixir-autogen, elixir-format
+msgid "Reset your password"
+msgstr "重置你的密码"
+
+#: lib/lagrange/accounts/user/senders/send_password_reset_email.ex
+#, elixir-autogen, elixir-format
+msgctxt "subject"
+msgid "Reset your password"
+msgstr "重置你的密码"
+
+#: lib/lagrange/accounts/passkey/changes/notify_added.ex
+#, elixir-autogen, elixir-format
+msgid "Review passkeys"
+msgstr "查看通行密钥"
+
+#: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
+#, elixir-autogen, elixir-format
+msgctxt "date"
+msgid "September"
+msgstr "9月"
+
+#: lib/lagrange/accounts/notification/senders/send_member_joined_email.ex
+#, elixir-autogen, elixir-format
+msgid "Someone joins"
+msgstr "有人加入"
+
+#: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
+#, elixir-autogen, elixir-format
+msgid "This invitation can be used once, and expires on %{expires_at}."
+msgstr "此邀请仅可使用一次，将于 %{expires_at} 过期。"
+
+#: lib/lagrange/accounts/mail_layout.ex
+#, elixir-autogen, elixir-format
+msgid "This is an automated message from %{brand}. There is no need to reply."
+msgstr "这是来自 %{brand} 的自动消息，无需回复。"
+
+#: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
+#, elixir-autogen, elixir-format
+msgid "You have been invited to %{organization}"
+msgstr "你已受邀加入 %{organization}"
+
+#: lib/lagrange/accounts/invitation/senders/send_invitation_email.ex
+#, elixir-autogen, elixir-format
+msgid "You have been invited to join <strong>%{organization}</strong>."
+msgstr "你已受邀加入 <strong>%{organization}</strong>。"

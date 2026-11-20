@@ -8,8 +8,10 @@ defmodule Lagrange.Loop.Accounts do
   default sign-in. An account naming a Unix `user` is that user's default
   sign-in: its turns run as the user (`Lagrange.Loop.Agent.Cli`), and the
   sessions it holds are the ones its slots directory records. With no
-  `accounts` in the profile the pool is the process's own account and the
-  turn's environment is left alone.
+  `accounts` in the profile the pool is the default account, whose turns run
+  with `CLAUDE_CONFIG_DIR` set to the loop's `config_dir:`, or unset when it
+  names none, so the CLI reads its own default `~/.claude` and never the
+  caller's dir (`coding-loop/FR-471`, SCR-005).
   """
   @moduledoc tier: :internal
 
@@ -34,9 +36,15 @@ defmodule Lagrange.Loop.Accounts do
           login: String.t() | nil
         }
 
-  @doc "The accounts of `profile`, or the process's own account when it names none."
-  @spec pool(HostProfile.t() | nil) :: [account()]
-  def pool(%HostProfile{accounts: [_ | _] = accounts, root: root}) do
+  @doc """
+  The accounts of `profile`, or, when it names none, the default account of
+  `config` (the loop's settings), whose dir is `config_dir:`
+  (`coding-loop/FR-471`).
+  """
+  @spec pool(HostProfile.t() | nil, keyword()) :: [account()]
+  def pool(profile, config \\ [])
+
+  def pool(%HostProfile{accounts: [_ | _] = accounts, root: root}, _config) do
     Enum.map(accounts, fn a ->
       %{
         name: a.name,
@@ -50,18 +58,24 @@ defmodule Lagrange.Loop.Accounts do
     end)
   end
 
-  def pool(_profile),
-    do: [
+  def pool(_profile, config) do
+    # With no `config_dir:` the turn unsets `CLAUDE_CONFIG_DIR` rather than naming
+    # `~/.claude`: the agent CLI on macOS keys its keychain sign-in by whether the
+    # variable is set, so naming its own default reads as signed out (SCR-005).
+    named = config[:config_dir]
+
+    [
       %{
         name: "default",
-        dir: LimitHold.account(),
+        dir: LimitHold.account(config),
         user: nil,
         turns: nil,
         slots: nil,
-        env: [],
-        login: nil
+        env: [{"CLAUDE_CONFIG_DIR", named || false}],
+        login: login(%{dir: named})
       }
     ]
+  end
 
   @doc """
   Runs `run` with `request` on an account of `opts[:pool]` under the limit
@@ -206,7 +220,11 @@ defmodule Lagrange.Loop.Accounts do
   defp wait(candidates, holds, opts, held?, since) do
     at = holds |> Enum.map(&elem(&1, 1)) |> Enum.min(DateTime)
     unless held?, do: opts[:notify].({:waiting, at})
-    Process.sleep(max(1, min(DateTime.diff(at, DateTime.utc_now(), :millisecond), 1_000)))
+
+    Keyword.get(opts, :sleep, &Process.sleep/1).(
+      max(1, min(DateTime.diff(at, DateTime.utc_now(), :millisecond), 1_000))
+    )
+
     take(candidates, opts, true, since)
   end
 

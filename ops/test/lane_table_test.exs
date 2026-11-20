@@ -7,7 +7,7 @@ defmodule Ops.LaneTableTest do
 
   # protects: coding-loop/FR-258
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: dir} do
     origin = Path.join(dir, "origin.git")

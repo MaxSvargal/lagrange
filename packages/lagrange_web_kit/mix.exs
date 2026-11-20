@@ -22,7 +22,7 @@ defmodule LagrangeWebKit.MixProject do
       package: [
         licenses: ["MIT"],
         links: %{},
-        files: ~w(lib priv assets/js mix.exs README.md usage-rules.md LICENSE)
+        files: ~w(lib priv assets/js usage-rules mix.exs README.md usage-rules.md LICENSE)
       ],
       docs: [
         main: "readme",
@@ -88,6 +88,7 @@ defmodule LagrangeWebKit.MixProject do
       {:telemetry_metrics, "~> 1.0"},
       {:tw_merge, "~> 0.1"},
       {:boundary, "~> 0.10", runtime: false},
+      {:igniter, "~> 0.6", optional: true},
       {:lucide,
        github: "lucide-icons/lucide",
        tag: "1.48.0",

@@ -22,6 +22,8 @@ specs this change drafted a split for are under the cap:
 | `testing` | 199913 | over by 39913 (not this change's) |
 | `coding-loop` | 103729 | 56271 |
 
+Since 2026-11-17 (SCR-001) `verification` is split by `split-the-coding-loop-and-verification-specs`.
+
 Only `verification` is close: 2020 bytes of headroom, and 58 open changes
 add to it (127 open change-spec pairs touch the six specs on this tree,
 against 67 on 2026-11-06). The owner decided on 2026-11-05 that a spec
@@ -47,12 +49,11 @@ or not at all.
 | `engine` | `artifacts` | artifact types, their keys and reuse | FR-399, FR-401, FR-402, FR-404, FR-405 | 8726 | 63913 (49824 with `flows`) |
 | `model-access` | `media-access` | media providers, jobs and their cost | FR-036, FR-045 to FR-049, FR-055, FR-056 | 10887 | 90466 |
 | `platform` | `upgrades` | the release set, pin bumps, the starter and the notice an upgrade gives | FR-015, FR-037, FR-065, FR-074 to FR-076, FR-079, FR-080, FR-090, FR-100, FR-101 | 16628 | 123206 |
-| `verification` | `spec-process` | what is checked about the specs, locks, archive and roadmap | FR-058, FR-070 to FR-080, FR-1011, FR-1012 | 19250 | 138730 |
 | `web-shell` | `screens` | declared screens | FR-410, FR-425 to FR-429 | 4514 | 12761 |
 
   The `web-shell` ids differ from the 2026-11-06 draft, which listed
   `FR-413` to `FR-417`. Those ids now belong to
-  `let-the-product-word-the-shell`; the declared-screens requirements
+  `keep-only-shared-utilities-in-the-web-kit`; the declared-screens requirements
   hold `FR-425` to `FR-429`, and the 4514 bytes are unchanged.
 
 - **A new requirement goes where its subject lives.** One sentence in
@@ -66,7 +67,7 @@ or not at all.
 
 ## Ordering
 
-This change is ordered after `let-the-product-word-the-shell`. Both touch
+This change is ordered after `keep-only-shared-utilities-in-the-web-kit`. Both touch
 `web-shell`: that change adds `web-shell/FR-413` to `FR-415` and `FR-418`
 (and a second draft change adds `FR-416` and `FR-417`), and this change
 moves `FR-410` and `FR-425` to `FR-429` out. The ids do not collide, but
@@ -82,22 +83,24 @@ before that change has archived.
 - Choosing the subjects for good. The table is the proposal; the owner
   confirms the names in task 1.1 before any delta is written, since a
   capability name is read by every product that cites an id.
+- `verification`: moved by `split-the-coding-loop-and-verification-specs`,
+  which owns the `spec-process` capability.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `messaging`, `flows`, `artifacts`, `media-access`, `upgrades`,
-  `spec-process` and `screens`: the subjects of the table.
+- `messaging`, `flows`, `artifacts`, `media-access`, `upgrades` and
+  `screens`: the subjects of the table.
 
 ### Modified Capabilities
 
-- `accounts`, `engine`, `model-access`, `platform`, `verification`,
-  `web-shell`: requirements leave with their ids.
+- `accounts`, `engine`, `model-access`, `platform`, `web-shell`:
+  requirements leave with their ids.
 
 ## Impact
 
-- The six living specs and seven new ones (at archive); `lanes.md`; and
+- The five living specs and six new ones (at archive); `lanes.md`; and
   the `specs/<capability>/` deltas of the open changes that add to a
   moved subject (design D3).
 - No code and no test: ids, text and tags do not change.

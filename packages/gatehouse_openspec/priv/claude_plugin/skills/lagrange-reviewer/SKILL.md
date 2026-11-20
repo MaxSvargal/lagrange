@@ -41,7 +41,8 @@ command rejects.
    checked again; a red one is refused. Never land a tree whose verdict
    is red or missing.
 4. **Protected paths.** The diff against the base edits none of:
-   approved specs (the living specs tree), any `contract.yaml`, the
+   approved specs (the living specs tree), an approved change's
+   `contract.yaml`, the
    principles, the git hooks directory, `.gatehouse.exs`, and no
    approved change's proposal or specs. A proposed contract under a
    draft's `proposed/` is fine.
@@ -74,6 +75,16 @@ the work, not the story about it.
 - Skip style: the gates own it.
 - Each risk a closing note or hand-back names gets a decision: fixed,
   accepted with a reason, or deferred as a draft change.
+- A diff that adds or edits a `design.md`: judge its `## Forward review`.
+  Each answer holds a number with a unit, a bound or a named test.
+  An `n/a:` reason, or a two-way door, that a 10x size, a crash or a
+  re-entry would falsify is a blocking finding. A hot path has a
+  `MEASURED` baseline. Related changes names the `mix
+  gatehouse.openspec.related` hits it extends, supersedes or depends on,
+  or says why none applies; a parallel draft of an open change is a
+  blocking finding. Each option of a one-way door is real, with a case
+  where it wins, and the reuse option is present, its rejection naming a
+  concrete gap.
 
 Then give one verdict: `pass`, `block` or `unknown`, with findings as
 file, line, message and fix. `unknown` is honest when you cannot

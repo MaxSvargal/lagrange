@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- An approval's `Person:` trailer comes from `Gatehouse.Person.git/1`, the
+  same name a ceiling raise records (`verification/FR-1277`).
 - `mix gatehouse.openspec.skills` installs only the skills a product
   declares under `skills: [only: [...]]` of `.gatehouse.exs` (all when it
   declares none) and removes a recorded skill no longer declared; `--check`
@@ -35,6 +37,13 @@
   key (`verification/FR-1093`).
 
 ### Breaking
+
+- The plugin no longer ships the pawl adapter template
+  (`priv/claude_plugin/pawl/conf.sh`), and its description and usage rules
+  no longer mention it (`platform/FR-220`, change
+  `retire-the-pawl-adapter-from-the-plugin`). Migration: delete
+  `.loop/conf.sh` if it came from the template, and run `mix lagrange.loop
+  setup`.
 
 - `gatehouse_openspec/*`: a module whose text moduledoc carries no `tier:` tag is
   internal now (`platform/FR-088`, change `state-the-public-surface`), so its

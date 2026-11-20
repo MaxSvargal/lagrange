@@ -1,3 +1,5 @@
+> Superseded 2026-11-18 by `run-lagrange-on-the-framework-preset`: the scaffold writes the preset that change owns. Returned to draft; no task was ticked.
+
 ## Why
 
 `ship-a-product-gate-preset` gave gatehouse a `:product` preset of 14

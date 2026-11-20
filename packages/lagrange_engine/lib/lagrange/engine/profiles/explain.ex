@@ -97,8 +97,8 @@ defmodule Lagrange.Engine.Profiles.Explain do
 
   defp rung(rung) do
     effort = rung[:effort] || rung["effort"]
-    tier = rung[:tier] || rung["tier"]
-    if tier, do: "#{effort} on #{tier}", else: to_string(effort)
+    on = rung[:model] || rung["model"] || rung[:tier] || rung["tier"]
+    if on, do: "#{effort} on #{on}", else: to_string(effort)
   end
 
   # A tenant id is long; its first block names it.

@@ -4,7 +4,7 @@
 
 ## 2. End stale runs
 
-- [ ] 2.1 After 1.1, write `deployment/FR-402/S1` to `S3` first beside it. Then add the main-moved check of design D1 and D2 to `lagrange-prepush` and the queue. Verify S1 to S3. Oracle: a check that compares branch names instead of ancestry cancels the contained run in S2.
+- [ ] 2.1 After 1.1, write `deployment/FR-402/S1` to `S3` first beside it. Then add the main-moved check of design D1, D2 and D4 to `lagrange-prepush` and the queue. Verify S1 to S3. Oracle: a check that compares branch names instead of ancestry cancels the contained run in S2, and a check without the merge try of D4 cancels the clean `lane2` in S2.
 - [ ] 2.2 After 2.1, make the batch builder of `land-a-batch-in-one-command` take only the current main as base. Verify its plan test names a stale lane and does not batch it. {depends on that change landing}
 
 ## 3. Gates

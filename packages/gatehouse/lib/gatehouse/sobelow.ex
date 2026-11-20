@@ -72,25 +72,69 @@ defmodule Gatehouse.Sobelow do
   Runs the scans side by side and raises with the problems of each project
   that has any. Each `--project DIR` in `argv` keeps the scan to that project;
   none scans every one. `scan` judges one project, `scan/3` by default.
+  When every project passed on its hash it starts no scan and returns
+  `:earlier` (`testing/FR-1306`).
   """
-  @spec run([String.t()], Path.t(), (Path.t(), Path.t(), [String.t()] -> [String.t()])) :: :ok
+  @spec run([String.t()], Path.t(), (Path.t(), Path.t(), [String.t()] -> [String.t()])) ::
+          :ok | :earlier
   def run(argv, root \\ Config.root(), scan \\ &scan/3) do
     {only, argv} = only(argv, [], [])
-    projects = Enum.filter(projects(root), &(only == [] or Path.relative_to(&1, root) in only))
+
+    projects =
+      for dir <- projects(root),
+          project = Path.relative_to(dir, root),
+          only == [] or project in only,
+          do: project
+
+    {due, keys} = Gatehouse.ProjectKey.split(root, "sobelow", projects, key_opts(root, argv))
+
+    if projects != [] and due == [], do: :earlier, else: scan_due(due, keys, root, argv, scan)
+  end
+
+  defp scan_due(due, keys, root, argv, scan) do
+    results =
+      Gatehouse.Tests.Lanes.side_by_side(due, "sobelow", fn project ->
+        {project, scan.(Path.join(root, project), root, argv)}
+      end)
+
+    Gatehouse.ProjectKey.record(root, for({project, []} <- results, do: project), keys)
 
     failures =
-      projects
-      |> Gatehouse.Tests.Lanes.side_by_side("sobelow", fn dir ->
-        {Path.relative_to(dir, root), scan.(dir, root, argv)}
-      end)
-      |> Enum.flat_map(fn
-        {_project, []} -> []
-        {project, problems} -> ["#{project}:\n" <> Enum.join(problems, "\n")]
-      end)
+      for {project, [_ | _] = problems} <- results,
+          do: "#{project}:\n" <> Enum.join(problems, "\n")
 
     case failures do
-      [] -> Mix.shell().info("sobelow: #{length(projects)} projects clean")
+      [] -> Mix.shell().info("sobelow: #{length(due)} projects clean")
       reports -> Mix.raise("sobelow report:\n" <> Enum.join(reports, "\n"))
+    end
+  end
+
+  # testing/FR-1125: a project's own files outside `test/`, `deps/` and
+  # `_build/` (its skips table among them), the step's settings, the tool's
+  # lock row and the code that judges; Sobelow reads no dependency.
+  defp key_opts(root, argv) do
+    [
+      deps: :none,
+      salt: [
+        inspect(Config.section(:sobelow, root)),
+        Enum.join(argv, " "),
+        lock_row(root, "sobelow"),
+        inspect(__MODULE__.module_info(:md5)),
+        inspect(Gatehouse.ProjectKey.module_info(:md5))
+      ]
+    ]
+  end
+
+  @doc false
+  # The line of the root `mix.lock` that pins `dep`, empty when none does.
+  @spec lock_row(Path.t(), String.t()) :: String.t()
+  def lock_row(root, dep) do
+    case File.read(Path.join(root, "mix.lock")) do
+      {:ok, lock} ->
+        lock |> String.split("\n") |> Enum.find("", &String.contains?(&1, ~s("#{dep}":)))
+
+      {:error, _} ->
+        ""
     end
   end
 

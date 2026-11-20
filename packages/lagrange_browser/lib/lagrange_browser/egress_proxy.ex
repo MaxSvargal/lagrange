@@ -9,7 +9,7 @@ defmodule LagrangeBrowser.EgressProxy do
   decided by `LagrangeSite.Address.resolve/2` under the caller's `:destination`
   and dialled at the **resolved address**, never the name, so DNS rebinding
   dials the checked answer. A refused class is answered `403` with
-  `x-axonn-refused: <class>`, undialled.
+  `x-lagrange-refused: <class>`, undialled.
 
   ## Both proxy forms
 
@@ -366,7 +366,7 @@ defmodule LagrangeBrowser.EgressProxy.Handler do
     ThousandIsland.Socket.send(
       socket,
       "HTTP/1.1 #{status} #{phrase(status)}\r\ncontent-length: 0\r\n" <>
-        "x-axonn-refused: #{reason}\r\nconnection: close\r\n\r\n"
+        "x-lagrange-refused: #{reason}\r\nconnection: close\r\n\r\n"
     )
 
     {:close, %{upstream: nil}}

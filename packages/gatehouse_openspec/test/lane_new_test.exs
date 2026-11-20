@@ -45,7 +45,9 @@ defmodule Gatehouse.OpenSpec.LaneNewTest do
     assert File.read!(Path.join(path, "deps/dep_x/marker")) == "x"
     assert File.read!(Path.join(path, "_build/test/marker")) == "built"
     assert File.exists?(Path.join(path, "_build/gatehouse_prepared"))
-    assert File.read!(ctx.log) =~ "one deps.get"
+
+    # The warm step wrote the stamp for this lock, so the preparation fetches nothing (`testing/FR-1339`).
+    refute File.read!(ctx.log) =~ "deps.get"
     assert File.read!(ctx.log) =~ "one gatehouse.githooks"
 
     {branch, 0} = System.cmd("git", ["-C", path, "branch", "--show-current"])
@@ -74,7 +76,8 @@ defmodule Gatehouse.OpenSpec.LaneNewTest do
       assert File.read!(Path.join(wt, "deps/dep_x/marker")) == "x"
     end
 
-    assert File.read!(Path.join(ctx.wt, "deps/fetched.lock")) == "%{}\n"
+    # Lane one's lock equals the checkout's: warmed, nothing fetched (`testing/FR-1339`).
+    refute File.exists?(Path.join(ctx.wt, "deps/fetched.lock"))
     assert File.read!(Path.join(two, "deps/fetched.lock")) == "%{bumped: true}\n"
     refute File.exists?(Path.join(shared, "fetched.lock"))
   end
@@ -173,8 +176,12 @@ defmodule Gatehouse.OpenSpec.LaneNewTest do
 
   @tag scenario: "testing/FR-1109/S3"
   test "a failed preparation names the worktree and keeps it", ctx do
+    git!(ctx.main, ["checkout", "-q", "-b", "bump"])
+    put(ctx.main, "mix.lock", "%{bumped: true}\n")
+    commit(ctx.main, "bump")
+    git!(ctx.main, ["checkout", "-q", "main"])
     env = [{"STUB_FAIL", "1"} | ctx.env]
-    assert {:error, msg} = LaneNew.create(ctx.main, "one", base: "main", dir: ctx.wt, env: env)
+    assert {:error, msg} = LaneNew.create(ctx.main, "one", base: "bump", dir: ctx.wt, env: env)
     assert msg =~ ctx.wt
     assert msg =~ "mix deps.get"
     assert File.dir?(ctx.wt)
@@ -274,5 +281,61 @@ defmodule Gatehouse.OpenSpec.LaneNewTest do
     two = Path.join(ctx.tmp_dir, "wt/two")
     assert {:ok, path} = LaneNew.create(ctx.main, "two", base: "local", dir: two, env: ctx.env)
     assert head(path) == head(ctx.main)
+  end
+
+  defp git_dir(dir) do
+    {out, 0} = System.cmd("git", ["-C", dir, "rev-parse", "--path-format=absolute", "--git-dir"])
+    String.trim(out)
+  end
+
+  @tag scenario: "verification/FR-1300/S4"
+  test "verification/FR-1300/S4 a lane is created on a kit checkout", ctx do
+    kit = Path.join(ctx.tmp_dir, "kit")
+    File.mkdir_p!(kit)
+    relative = Path.join(ctx.main, "../kit")
+
+    assert {:ok, path} =
+             LaneNew.create(ctx.main, "one",
+               base: "main",
+               dir: ctx.wt,
+               env: ctx.env,
+               kit: relative
+             )
+
+    assert File.read!(Path.join(git_dir(path), "lagrange-path")) == kit <> "\n"
+    refute File.exists?(Path.join(git_dir(ctx.main), "lagrange-path"))
+    assert {"", 0} = System.cmd("git", ["-C", path, "status", "--porcelain"])
+  end
+
+  @tag scenario: "verification/FR-1300/S5"
+  test "verification/FR-1300/S5 a missing kit refuses the lane", ctx do
+    missing = Path.join(ctx.tmp_dir, "no/such/dir")
+
+    assert {:error, msg} =
+             LaneNew.create(ctx.main, "one",
+               base: "main",
+               dir: ctx.wt,
+               env: ctx.env,
+               kit: missing
+             )
+
+    assert msg =~ missing
+    refute File.exists?(ctx.wt)
+    assert {"", 0} = System.cmd("git", ["-C", ctx.main, "branch", "--list", "lane/one"])
+    refute File.exists?(ctx.log)
+  end
+
+  # The task runs on this repository's root, so each call carries a name
+  # the lane check refuses: a broken option can never create a lane here.
+  test "the task passes --kit through and refuses an unknown option", ctx do
+    missing = Path.join(ctx.tmp_dir, "no/such/dir")
+
+    assert_raise Mix.Error, ~r/unknown option --kitt/, fn ->
+      Mix.Tasks.Gatehouse.Lane.New.run(["not a name", "--kitt", missing])
+    end
+
+    assert_raise Mix.Error, ~r/#{Regex.escape(missing)}/, fn ->
+      Mix.Tasks.Gatehouse.Lane.New.run(["not a name", "--kit", missing])
+    end
   end
 end

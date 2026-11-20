@@ -20,7 +20,11 @@ defmodule LagrangeHost.LoopServeTest do
 
   defp render(template, dir, vars) do
     dest = Path.join(dir, Path.basename(template, ".j2"))
-    facts = task("serve_row.yml", "names and paths")["ansible.builtin.set_fact"]
+
+    facts =
+      for name <- ["serve name", "names and paths"],
+          reduce: %{},
+          do: (acc -> Map.merge(acc, task("serve_row.yml", name)["ansible.builtin.set_fact"]))
 
     {out, status} =
       System.cmd(
@@ -112,6 +116,11 @@ defmodule LagrangeHost.LoopServeTest do
                check(
                  Map.put(@serve, "generate", ~w(SECRET_KEY_BASE TOKEN_SIGNING_SECRET token_salt))
                )
+
+      sized = %{"name" => "LAGRANGE_SECRET_KEY", "bytes" => 32}
+      assert {:ok, _rows} = check(Map.put(@serve, "generate", ["SECRET_KEY_BASE", sized]))
+      assert {:error, _} = check(Map.put(@serve, "generate", [%{sized | "bytes" => 8}]))
+      assert {:error, _} = check(Map.put(@serve, "generate", [Map.put(sized, "x", 1)]))
     end
 
     test "plain env follows the row env rules" do
@@ -124,6 +133,39 @@ defmodule LagrangeHost.LoopServeTest do
     test "a serve that is not a map is refused" do
       assert {:error, message} = check(["shop.example.test"])
       assert message =~ "shop" and message =~ "serve"
+    end
+
+    test "serve.name names the staging, else the row's name, and its account follows it" do
+      assert {:ok, _rows} = check(Map.put(@serve, "name", "lagrange-console"), name: "lagrange")
+
+      assert LagrangeHost.LoopRows.serve_name("lagrange", %{"name" => "lagrange-console"}) ==
+               "lagrange-console"
+
+      assert LagrangeHost.LoopRows.serve_name("shop", @serve) == "shop"
+
+      assert LagrangeHost.LoopRows.serve_user("lagrange", %{"name" => "lagrange-console"}) ==
+               "lagrange-console-stage"
+    end
+
+    test "a serve name the platform's directories hold, given or by default, is refused" do
+      for {row, serve} <- [
+            {"lagrange", @serve},
+            {"shop", Map.put(@serve, "name", "lagrange")},
+            {"caddy", @serve},
+            {"shop", Map.put(@serve, "name", "postgresql")},
+            {"shop", Map.put(@serve, "name", "systemd")}
+          ] do
+        assert {:error, message} = check(serve, name: row)
+        name = serve["name"] || row
+        assert message =~ "serve name #{name}" and message =~ "/var/lib/#{name}", message
+      end
+    end
+
+    test "a serve name that is no account name is refused before any path takes it" do
+      for name <- ["--link", "Shop", 7, "a/b"] do
+        assert {:error, message} = check(Map.put(@serve, "name", name))
+        assert message =~ "serve name" and message =~ "no account name", message
+      end
     end
 
     @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
@@ -215,6 +257,37 @@ defmodule LagrangeHost.LoopServeTest do
         render(template("serve.service.j2"), dir, row_vars(Map.put(@serve, "user", "web"), %{}))
 
       assert other =~ ~r/^User=web$/m
+    end
+
+    test "with serve.name every account, path and unit takes that name, not the row's",
+         %{tmp_dir: dir} do
+      serve = Map.merge(@serve, %{"name" => "lagrange-console", "release" => "lagrange_console"})
+
+      vars =
+        Map.merge(row_vars(serve, %{}), %{
+          "lagrange_loop_repos" => [%{"name" => "lagrange", "branch" => "main", "serve" => serve}],
+          "lagrange_serve_row" => %{"name" => "lagrange", "serve" => serve}
+        })
+
+      unit = render(template("serve.service.j2"), dir, vars)
+
+      for line <- [
+            "User=lagrange-console-stage",
+            "EnvironmentFile=/etc/lagrange-console/serve.env",
+            "ExecStart=/opt/lagrange-console/current/bin/lagrange_console start"
+          ],
+          do: assert(unit =~ ~r/^#{Regex.escape(line)}$/m, line)
+
+      refute unit =~ ~r{/(etc|opt|var/lib)/lagrange/}
+
+      env =
+        render(
+          template("serve.env.j2"),
+          dir,
+          Map.put(vars, "lagrange_serve_values", %{"db_app" => "0a1b"})
+        )
+
+      assert env =~ ~r{/lagrange_console_staging"$}m
     end
 
     test "the release env names the host, port, app role URL, plain env and generated secrets",
@@ -315,6 +388,55 @@ defmodule LagrangeHost.LoopServeTest do
 
       assert run.() == ""
       assert env.() == first
+    end
+
+    test "a sized key is made at its size, and one of another size is made again", %{
+      tmp_dir: dir
+    } do
+      made = task("serve_row.yml", "generated once")
+      script_src = Path.join(dir, "make.sh.j2")
+      File.write!(script_src, made["ansible.builtin.shell"]["cmd"])
+      secrets = Path.join(dir, "secrets")
+      File.mkdir_p!(secrets)
+
+      File.write!(
+        Path.join(secrets, "env.SANDBOX_CREDENTIAL_KEY"),
+        Base.encode64(:crypto.strong_rand_bytes(64))
+      )
+
+      script =
+        render(script_src, dir, %{
+          "lagrange_serve" => %{
+            "generate" => [
+              "SECRET_KEY_BASE",
+              %{"name" => "LAGRANGE_SECRET_KEY", "bytes" => 32},
+              %{"name" => "SANDBOX_CREDENTIAL_KEY", "bytes" => 32}
+            ]
+          },
+          "lagrange_serve_secrets" => secrets
+        })
+
+      bin = Path.join(dir, "bin")
+      File.mkdir_p!(bin)
+      File.write!(Path.join(bin, "caddy"), "#!/bin/sh\nread -r p; echo \"#{@hash}\"\n")
+      File.chmod!(Path.join(bin, "caddy"), 0o755)
+      path = bin <> ":" <> System.get_env("PATH")
+
+      run = fn ->
+        {out, 0} =
+          System.cmd("bash", ["-c", script], env: [{"PATH", path}], stderr_to_stdout: true)
+
+        String.split(out, "\n", trim: true)
+      end
+
+      made_now = run.()
+      assert "env.SANDBOX_CREDENTIAL_KEY" in made_now and "env.LAGRANGE_SECRET_KEY" in made_now
+
+      size = &byte_size(Base.decode64!(File.read!(Path.join(secrets, "env." <> &1))))
+      assert size.("LAGRANGE_SECRET_KEY") == 32
+      assert size.("SANDBOX_CREDENTIAL_KEY") == 32
+      assert size.("SECRET_KEY_BASE") == 64
+      assert run.() == []
     end
 
     test "a database password changes only when its secret was made this run" do

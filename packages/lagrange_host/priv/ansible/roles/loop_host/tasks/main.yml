@@ -45,6 +45,10 @@
   vars:
     lagrange_bwrap_accounts: "{{ [lagrange_loop_owner.name] }}"
 
+# The browser the loop accounts install may create its sandbox, and no other path may (deployment/FR-415).
+- name: The loop accounts' browser may create a user namespace
+  ansible.builtin.import_tasks: apparmor_browser.yml
+
 - name: The loop owner's rootless Docker engine
   ansible.builtin.import_tasks: docker.yml
 
@@ -54,7 +58,10 @@
 - name: The loop owner's profile, checkouts and setup
   ansible.builtin.import_tasks: checkouts.yml
 
-- name: The scratch ceiling, the daily sweep per loop account and the journal cap (`deployment/FR-357`)
+- name: The verdict stream's writer, reader, directory and boot unit (`deployment/FR-359`)
+  ansible.builtin.import_tasks: verdicts.yml
+
+- name: The scratch ceiling,the daily sweep per loop account and the journal cap (`deployment/FR-357`)
   ansible.builtin.import_tasks: scratch.yml
 
 - name: Each row with serve, its staging behind basic auth, and each static site

@@ -1,5 +1,6 @@
 # protects: testing/FR-1232 the gates remove the hand-back trial worktrees of dead processes and the stale or orphaned shadows before their first step, and never a trial whose process lives
 defmodule Gatehouse.ReapTempWorktreesTest do
+  # Sync: node_cwd, app_env -- it sets TMPDIR and the reap flag, and runs the task from the fixture's directory.
   use ExUnit.Case, async: false
 
   import ExUnit.CaptureIO

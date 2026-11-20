@@ -24,7 +24,9 @@ defmodule Lagrange.Loop.Worktree do
   With `slots:` (a pool, `Lagrange.Loop.Slot`) the checkout is instead a
   warm slot of that pool taken for `owner:` (`coding-loop/FR-447`), waiting
   while the pool is full, and the result is `{:ok, slot}`; `path` is not
-  used. A cold worktree's preparation records its cost in `repo` too.
+  used. `:slot_waits` holds options of `Lagrange.Loop.Slot.wait/3`; a wait
+  past its deadline is `{:error, :slot_timeout}`. A cold worktree's
+  preparation records its cost in `repo` too.
   """
   @spec create(Path.t(), Path.t(), String.t(), String.t(), keyword()) ::
           :ok | {:ok, Path.t()} | {:error, term()}
@@ -65,15 +67,21 @@ defmodule Lagrange.Loop.Worktree do
   end
 
   defp slotted(repo, pool, how, from, opts) do
-    {:ok, slot} = Slot.wait(pool, opts[:owner], Keyword.take(opts, [:waiting, :sleep, :every_ms]))
+    waits = Keyword.take(opts, [:waiting, :sleep, :every_ms]) ++ (opts[:slot_waits] || [])
 
-    with :ok <- Slot.switch(repo, slot, how),
-         :ok <- warm(repo, slot, Keyword.put(opts, :warm, pool[:warm])) do
-      {:ok, slot}
-    else
-      error ->
-        Slot.return(slot, from)
-        error
+    case Slot.wait(pool, opts[:owner], waits) do
+      {:ok, slot} ->
+        with :ok <- Slot.switch(repo, slot, how),
+             :ok <- warm(repo, slot, Keyword.put(opts, :warm, pool[:warm])) do
+          {:ok, slot}
+        else
+          error ->
+            Slot.return(slot, from)
+            error
+        end
+
+      {:error, :timeout} ->
+        {:error, :slot_timeout}
     end
   end
 
@@ -204,13 +212,20 @@ defmodule Lagrange.Loop.Worktree do
   @doc """
   Commits every change in the worktree as `task` of `change` through
   `Gatehouse.OpenSpec.TaskCommit` (`coding-loop/FR-145`), the one task
-  commit shape a lane writes too, under the runner's environment.
+  commit shape a lane writes too, under the runner's environment. `subjects`
+  are the given subjects: `note:` the closing note's (`coding-loop/FR-237`),
+  `subject:` a person's answer to a refused commit (`coding-loop/FR-606`).
+  A marker or note subject outside printable ASCII is dropped for the next
+  (`coding-loop/FR-607`); `{:ok, sha, dropped}` names those dropped.
   """
-  @spec commit_task(Path.t(), String.t(), String.t()) :: {:ok, String.t()} | {:error, term()}
-  def commit_task(path, change, task) do
+  @spec commit_task(Path.t(), String.t(), String.t(), keyword()) ::
+          {:ok, String.t(), [String.t()]} | {:error, term()}
+  def commit_task(path, change, task, subjects) do
+    opts = [env: Git.runner_env(), ascii: true] ++ Keyword.take(subjects, [:note, :subject])
+
     with {:ok, _} <- Git.run(path, ["add", "-A"]),
-         {:ok, sha} <- TaskCommit.commit(path, change, task, [], env: Git.runner_env()),
-         do: {:ok, sha}
+         {:ok, sha, dropped} <- TaskCommit.commit(path, change, task, [], opts),
+         do: {:ok, sha, dropped}
   end
 
   @doc """

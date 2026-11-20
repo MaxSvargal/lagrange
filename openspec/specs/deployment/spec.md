@@ -33,44 +33,6 @@ Evidence: [2026-09-21-migrate-from-a-release-not-a-mix-task](https://github.com/
 
 ---
 
-### Requirement: `deployment/FR-006` — the host's capabilities are read from the running kernel, never assumed by the installer
-
-Provisioning MUST verify each kernel facility it arranged by probing for it
-afterwards, and MUST refuse to report a provisioned host when a probe fails.
-Re-running MUST change nothing. The units and fstab lines provisioning
-writes MUST load without a systemd warning.
-
-The facilities are cgroup v2 delegation, unprivileged user namespaces, and a
-lingering session for `systemd-run --user`. `ExSandbox.Mechanism.Beam` asks the
-kernel for all three and refuses to run rather than confining partially — which
-means a half-provisioned host produces a platform that starts, serves Studio,
-accepts a build, and refuses every sandbox. The installer is the only component
-positioned to catch that, because it is the only one that knows what it just
-tried to do.
-
-Evidence: [2026-10-23-run-ci-through-the-gates](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-10-23-run-ci-through-the-gates/specs/deployment/spec.md).
-
-#### Scenario: a host that cannot confine is not a provisioned host {#deployment/FR-006/S1}
-
-- **WHEN** provisioning completes on a host where any of cgroup v2 delegation,
-  unprivileged user namespaces, or the lingering user session is unavailable
-- **THEN** it reports failure naming the facility
-- **AND** it MUST NOT leave the platform's serving unit enabled
-
-#### Scenario: provisioning twice leaves the same host {#deployment/FR-006/S2}
-
-- **WHEN** the provisioning run is executed a second time against a host it
-  already provisioned
-- **THEN** it makes no change and reports success
-
-#### Scenario: systemd reloads a provisioned host without a warning {#deployment/FR-006/S3}
-
-- **WHEN** systemd reloads its units on a host provisioning converged,
-  including one an earlier provisioning run left
-- **THEN** no slice the run wrote asks for delegation, and no storage image's
-  fstab line asks for a filesystem check
-- **AND** a second run changes nothing
-
 ### Requirement: `deployment/FR-007` — what differs between the build and the run is resolved at run time
 
 No credential and no host-dependent setting may be compiled into a release.
@@ -107,363 +69,6 @@ is the same password on every host that runs it.
 - **THEN** the registry holds that mechanism
 
 ---
-
-### Requirement: `deployment/FR-009` — a sandbox reaches the internet, and only through the allowlist
-
-Tenant code MUST be able to reach external services, and every egress decision
-MUST be made by `ExSandbox.Egress.Policy` against a per-sandbox identity. A
-lookup that finds no entry MUST deny.
-
-The identity is the source /30 of the sandbox's network namespace, read with
-`:inet.peername/1`. `Policy`'s own documentation states what that buys: "there
-is no token to steal, no header to spoof, and no name to collide with." The
-requirement here is only that the deployment does not undo it — by granting a
-default route, by running the relay outside the namespace, or by configuring a
-fallback that makes a miss into a permit.
-
-#### Scenario: an allowed destination is reachable {#deployment/FR-009/S1}
-
-- **WHEN** tenant code in a sandbox requests a destination on that sandbox's
-  allowlist
-- **THEN** the request completes
-
-#### Scenario: a lookup miss denies {#deployment/FR-009/S2}
-
-- **WHEN** tenant code requests a destination with no entry for its /30
-- **THEN** the request is refused
-- **AND** no default route carried it out of the namespace
-
----
-
-### Requirement: `deployment/FR-010` — the edge does not start before the gate can answer
-
-Caddy MUST NOT accept connections until the endpoint its `ask` directive queries
-is answering. The ordering MUST be enforced by the service manager, not by the
-order an operator types commands. Stopping, starting or restarting a platform
-release during a deploy MUST NOT stop or restart the edge.
-
-Evidence: [2026-10-08-stand-up-the-production-host](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-10-08-stand-up-the-production-host/specs/deployment/spec.md).
-
-The gate is `LagrangeWeb.InternalEndpoint`, bound to a loopback address by
-`config/config.exs`, with `LagrangeWeb.InternalEndpoint.Guard` refusing to boot on
-a routable address. The bind is the whole of its protection: Caddy has no
-credential to present mid-handshake.
-
-#### Scenario: a restart cannot reorder them {#deployment/FR-010/S1}
-
-- **WHEN** the host is rebooted
-- **THEN** the platform's serving unit is answering the ask endpoint before the
-  edge accepts its first connection
-
-#### Scenario: a platform that will not start does not produce a silent edge {#deployment/FR-010/S2}
-
-- **WHEN** the platform's serving unit fails to start
-- **THEN** the edge does not serve on `:443` with an unanswerable gate
-
-#### Scenario: a deploy leaves the edge running {#deployment/FR-010/S3}
-
-- **WHEN** a deploy starts the new release and stops the old one
-- **THEN** the edge's process and its runtime routes are the same before and after
-
----
-
-### Requirement: `deployment/FR-011` — the edge's configuration API is reachable only from the host's filesystem
-
-Caddy's admin API MUST be bound to a unix socket with restricted ownership, and
-MUST NOT be bound to any TCP address.
-
-The admin API is a full configuration-rewrite capability: whatever can reach it
-can add a route, change an upstream, or issue a certificate for a name it does
-not control. `ops/caddy/Caddyfile:29` already declares
-`admin unix//run/caddy-admin/admin.sock` and
-`docs/explanation/kernel-boundaries.md` argues why. What this requirement adds
-is that the deployment does not undo it — a TCP bind on this host is reachable
-from tenant code, and that is a cross-tenant compromise path rather than a
-hardening preference.
-
-#### Scenario: no TCP listener carries the admin API {#deployment/FR-011/S1}
-
-- **WHEN** the host's listening sockets are enumerated
-- **THEN** no TCP socket serves the Caddy admin API
-
-#### Scenario: tenant code cannot reach it {#deployment/FR-011/S2}
-
-- **WHEN** tenant code in a sandbox attempts to reach the admin API by any route
-- **THEN** the attempt fails
-
----
-
-### Requirement: `deployment/FR-012` — after the cutover, every listener on the host is accounted for
-
-When the cutover completes, the host MUST serve `:80` and `:443` from Caddy and
-from nothing else, nginx MUST be stopped and removed rather than merely
-disabled, and every remaining listening socket MUST be one this deployment
-placed.
-
-A disabled-but-installed nginx is
-a package that returns on the next `apt` operation that pulls it in, competing
-for a port that Caddy holds only while it is running.
-
-#### Scenario: every listening socket is accounted for {#deployment/FR-012/S1}
-
-- **WHEN** the host's listening sockets are enumerated after provisioning
-- **THEN** `:80` and `:443` are held by Caddy
-- **AND** every other listening socket is one this deployment placed, named
-  with the unit that holds it
-- **AND** no web server package other than Caddy is installed
-
-#### Scenario: `axonn.io` serves the platform over TLS it issued {#deployment/FR-012/S2}
-
-- **WHEN** `https://axonn.io/` is requested from outside the host
-- **THEN** the platform responds
-- **AND** the certificate was issued through the on-demand path, not installed
-  by hand
-
----
-
-### Requirement: `deployment/FR-013` — administrative access is by key, and the account that administers is not the account that serves
-
-The host MUST refuse password authentication and MUST refuse direct `root`
-login over SSH. Administration happens as a named account with `sudo`; the
-platform, the databases and the edge each run as their own unprivileged system
-account with no login shell.
-
-⚠️ **Order is the whole risk in this requirement.** Disabling `PermitRootLogin`
-before a second key-bearing account with working `sudo` exists locks the
-operator out of a host with no console. Provisioning MUST verify the
-replacement path works — as a real authentication, not as a line in a config
-file — before it removes the old one, and MUST leave root login enabled if that
-verification fails.
-
-Password authentication is refused rather than merely discouraged because this
-host publishes a service on the public internet and will be scanned within
-minutes of the reinstall. A key-only host makes the guessing attack a
-non-event, which is also why no log-scanning ban daemon appears in this change:
-it would be parsing logs of failures that cannot succeed.
-
-#### Scenario: a password is not a way in {#deployment/FR-013/S1}
-
-- **WHEN** an SSH connection offers password authentication for any account
-- **THEN** the server refuses it
-- **AND** `root` is refused even with a correct key, unless the change window
-  explicitly re-enabled it
-
-#### Scenario: the serving accounts cannot be logged into {#deployment/FR-013/S2}
-
-- **WHEN** the accounts running the platform, the databases and the edge are
-  inspected
-- **THEN** none has a login shell, a password hash, or an authorized key
-- **AND** none is a member of a group granting `sudo`
-
----
-
-### Requirement: `deployment/FR-014` — the inbound surface is default-deny, and the egress path is proven after the firewall exists
-
-Every inbound packet to the host MUST be dropped unless it matches a named
-rule, and the named rules MUST be exactly SSH, `:80` and `:443`. The firewall
-MUST be in place *before* the egress graders run, and those graders' passing
-after it is the evidence that it did not break confinement.
-
-Evidence: [2026-10-08-stand-up-the-production-host](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-10-08-stand-up-the-production-host/specs/deployment/spec.md).
-
-#### Scenario: nothing unnamed is reachable {#deployment/FR-014/S1}
-
-- **WHEN** the host is port-scanned from outside
-- **THEN** only SSH, `:80` and `:443` answer
-- **AND** the ruleset's input policy is `drop`
-
-#### Scenario: the firewall did not close the sandbox's way out {#deployment/FR-014/S2}
-
-- **WHEN** `FR-009`'s scenarios are run against the host with the firewall
-  loaded
-- **THEN** an allowed destination is still reachable from a sandbox
-- **AND** a lookup miss is still denied
-
----
-
-### Requirement: `deployment/FR-015` — hardening MUST NOT disable the facilities confinement is built from
-
-The host MUST keep an active LSM, a loaded seccomp filter, `nft` on `PATH`,
-and MUST permit the unprivileged user namespace `bwrap --unshare-user`
-requires. The sandbox gateway's carrier (`let-sandboxes-outlive-a-deploy` D6)
-replaces `pasta` and `/dev/net/tun`, which the host no longer needs. The
-evidence is the sentence `ExSandbox.Hardening.tier/0` produces, which is
-recorded into each sandbox's own state.
-
-Evidence: [2026-10-23-run-ci-through-the-gates](https://github.com/GravitinoUp/axonn.io-elixir/blob/897448d923e92fef190fbe1989349b64610eb495/openspec/changes/archive/2026-10-23-run-ci-through-the-gates/specs/deployment/spec.md).
-
-#### Scenario: the tier a sandbox records names real enforcement {#deployment/FR-015/S1}
-
-- **WHEN** a sandbox is launched on the provisioned host and its recorded state
-  is read
-- **THEN** the tier string names an active LSM, a seccomp mode other than `0`,
-  and the network layer as enforceable
-
-#### Scenario: the namespace permission is not host-wide {#deployment/FR-015/S2}
-
-- **WHEN** an unprivileged process that is not `bwrap` attempts to create a
-  user namespace
-- **THEN** the attempt is refused
-- **AND** `bwrap --unshare-user` still succeeds
-
-### Requirement: `deployment/FR-016` — a secret reaches a process without passing through a file anything else can read
-
-Credentials MUST be delivered to the platform, the edge and the databases as
-systemd credentials or as files owned by the consuming account with mode `0600`,
-and MUST NOT appear in a unit file, in a world-readable `EnvironmentFile`, in
-a command line, or in the repository. The one exception is the secret escrow:
-the repository MAY hold it, and every value in it MUST be encrypted to keys
-held neither on the host nor in the repository.
-
-The sandbox side of this is already solved and is not restated here:
-`ExSandbox.Hardening.Linux` launches tenant processes under `env -i` with an
-allowlist, and refuses a `granted_env` carrying any of `SECRET`, `PASSWORD`,
-`DATABASE_URL`, `API_KEY`, `TOKEN`, `CREDENTIAL`, `PRIVATE_KEY`,
-`RELEASE_COOKIE` or `ERLANG_COOKIE` as a substring. What this requirement
-covers is the other half — how the value reaches the platform in the first
-place — where nothing in the codebase is positioned to enforce anything.
-
-#### Scenario: no secret is readable by an account that does not need it {#deployment/FR-016/S1}
-
-- **WHEN** every file the provisioning run placed is enumerated with its mode
-  and owner
-- **THEN** no file containing a credential is readable by any account other than
-  the one whose process consumes it
-
-#### Scenario: the release's cookie is not a constant {#deployment/FR-016/S2}
-
-- **WHEN** the running node's distribution cookie is compared with the one in
-  the built artifact's `releases/COOKIE`
-- **THEN** the running value came from the host, not from the build
-
-#### Scenario: the escrow in the repository holds no plaintext value {#deployment/FR-016/S3}
-
-- **WHEN** every tracked file in the repository is read
-- **THEN** the only file holding a platform secret is the escrow, and every
-  secret value in it is ciphertext
-- **AND** the check fails naming the file and the key of any value that is not
-
----
-
-### Requirement: `deployment/FR-017` — memory pressure kills the build or the sandbox, never the platform
-
-The host MUST have swap, and the kernel's out-of-memory killer MUST be biased
-so that the platform's serving unit is the last thing on the host to be killed.
-A sandbox exceeding its cgroup limit MUST be killed by that limit rather than
-by global pressure.
-
-The platform's serving unit and the platform database MUST each hold a
-memory floor that the kernel does not reclaim while other units have memory
-to give, and all sandboxes together MUST be held under one cap below what is
-left. The floors and caps MUST be derived from the host's measured memory in
-one place, and provisioning MUST refuse a budget whose floors exceed the
-host. No sandbox process MUST start with the platform's out-of-memory
-protection: a sandbox's score MUST be above every platform unit's, read back
-from a running sandbox. Sustained memory pressure MUST be acted on by
-killing within the sandbox or build slices before the host is exhausted.
-A sandbox nearing its own cap MUST be throttled and reclaimed before it is
-killed, and its pages unused for a while MUST be allowed into a bounded,
-compressed swap. Under pressure inside the sandbox slice, an always-running
-environment's sandbox MUST be reclaimed after on-demand ones. The sandbox
-slice's share MUST be derived in the same budget, and provisioning MUST NOT
-lower a running slice's limits below what its sandboxes use.
-
-#### Scenario: the platform outlives the thing that exhausted memory {#deployment/FR-017/S1}
-
-- **WHEN** a process outside the platform's unit allocates until the host is out
-  of memory
-- **THEN** that process is killed
-- **AND** the platform's serving unit is still answering afterwards
-
-#### Scenario: a sandbox hits its own limit first {#deployment/FR-017/S2}
-
-- **WHEN** tenant code in a sandbox allocates beyond the sandbox's memory limit
-- **THEN** it is killed by the cgroup limit
-- **AND** no other process on the host is killed
-
-#### Scenario: many sandboxes within their limits cannot starve the platform {#deployment/FR-017/S3}
-
-- **GIVEN** enough sandboxes that each stays under its own limit while together they exceed the sandbox cap
-- **WHEN** they allocate at the same time
-- **THEN** sandboxes are killed or throttled within the sandbox slice
-- **AND** the platform's serving unit keeps answering and its database loses no backend
-
-#### Scenario: a sandbox does not inherit the platform's protection {#deployment/FR-017/S4}
-
-- **WHEN** provisioning reads the out-of-memory score of a process inside a running sandbox
-- **THEN** it is higher than the score of the platform's serving unit and of the platform database
-- **AND** provisioning reports failure naming the sandbox when it is not
-
-#### Scenario: a budget that does not fit is refused {#deployment/FR-017/S5}
-
-- **WHEN** provisioning runs on a host whose measured memory is smaller than the sum of the floors
-- **THEN** it reports failure naming the floors and the host's memory, and changes no unit
-
-#### Scenario: a sandbox nearing its cap slows before it is killed {#deployment/FR-017/S6}
-
-- **WHEN** tenant code in a sandbox allocates past the sandbox's soft limit and stays under its cap
-- **THEN** the sandbox is throttled and keeps running
-- **AND** its scope reports `memory.events` `high` above zero and `oom_kill` at zero
-
-#### Scenario: an on-demand sandbox gives memory back first {#deployment/FR-017/S7}
-
-- **GIVEN** an always-running and an on-demand sandbox in a slice at its soft limit
-- **WHEN** the kernel reclaims within the slice
-- **THEN** the on-demand sandbox loses resident memory before the always-running one drops below its floor
-
-#### Scenario: provisioning does not shrink a slice in use {#deployment/FR-017/S8}
-
-- **GIVEN** a sandbox slice using more memory than the budget's computed soft limit
-- **WHEN** provisioning runs in `--check`
-- **THEN** it reports failure naming the slice's use and the computed limit, and changes no unit
-
-### Requirement: `deployment/FR-018` — security updates install themselves; restarts stay deliberate
-
-The host MUST apply security updates unattended, and MUST NOT reboot or restart
-the platform's serving unit as part of doing so. A pending restart MUST be
-visible to an operator rather than silent.
-
-An unpatched
-internet-facing host running tenant code is the larger risk, so the updates are
-not optional; an automatic restart of the platform mid-session is an outage
-nobody scheduled, and an automatic reboot re-runs `FR-010`'s ordering at a time
-nobody chose.
-
-#### Scenario: a security update lands without being asked {#deployment/FR-018/S1}
-
-- **WHEN** a security update is published for a package on the host
-- **THEN** it installs within a day
-- **AND** neither the host nor the platform's serving unit restarted
-
-#### Scenario: the operator can see what is waiting {#deployment/FR-018/S2}
-
-- **WHEN** an update has installed a package requiring a restart to take effect
-- **THEN** the host reports which services are running against deleted
-  binaries, and the reboot flag is readable
-
----
-
-### Requirement: `deployment/FR-019` — the host's logs survive a reboot and cannot fill its disk
-
-The journal MUST be persistent and MUST be capped, and tenant-writable storage
-MUST NOT be able to consume the space the databases and the journal need.
-
-A host whose logs vanish on reboot cannot answer the one question asked after
-an unexplained restart. A host whose logs fill the disk causes the restart. The
-same is true of tenant scratch space, which is written by code this deployment
-does not control — and which by construction will eventually write until it is
-stopped.
-
-#### Scenario: yesterday's logs are still there {#deployment/FR-019/S1}
-
-- **WHEN** the host is rebooted and the journal is queried for the boot before
-- **THEN** the entries are returned
-
-#### Scenario: a runaway writer cannot take the host down {#deployment/FR-019/S2}
-
-- **WHEN** tenant code writes until its storage is exhausted
-- **THEN** its writes fail
-- **AND** the platform's and the databases' filesystems still have space
 
 ### Requirement: `deployment/FR-030` — the database pool covers every holder of a connection
 
@@ -914,7 +519,10 @@ read another product's database, env file or state directory. A deploy or
 backup failure of one product SHALL NOT stop or roll back another's. A
 converge SHALL NOT stop a product on the host's marker alone: retiring one
 is named in the inventory, and a marker the inventory does not name stops
-the converge before any change.
+the converge before any change. A host owner's inventory names the products
+in `lagrange_products` and `lagrange_host_guests`, and the ledger on disk
+SHALL NOT count for it. A guest's inventory also counts the products in the
+ledger. Retiring a product SHALL be named only in the owner's inventory.
 
 #### Scenario: two products converge side by side {#deployment/FR-094/S1}
 
@@ -1368,66 +976,6 @@ name of its variable.
 - **WHEN** every product's units are inactive or failed and the cluster is stopped
 - **THEN** the restore runs
 
-### Requirement: `deployment/FR-145` — a deploy takes the product's backup before setup
-
-`release.sh activate` SHALL dump the product's database, through the unit the backups role installs, before it runs setup. A failed dump SHALL stop the deploy before setup, with the old release still serving. The unit SHALL exist exactly while backups are enabled, and with no unit the deploy SHALL proceed and say so. The dump SHALL cover only the deploying product, so that one product's failed dump stops no other product's deploy. `rollback` and `--no-start` run no setup and take no backup.
-
-#### Scenario: the backup fails {#deployment/FR-145/S1}
-- **WHEN** `release.sh activate` starts `<product>-backup-before-setup.service` and it fails
-- **THEN** setup does not start, no slot starts, `current` still names the old release, and the error names the unit and the old release
-
-#### Scenario: no backup unit on the host {#deployment/FR-145/S2}
-- **WHEN** `release.sh activate` runs where `<product>-backup-before-setup.service` is not installed
-- **THEN** the deploy proceeds through setup and its output says no backup was taken
-
-#### Scenario: the unit follows the setting {#deployment/FR-145/S3}
-- **WHEN** the backups role converges with `lagrange_backups_enabled` true for two products
-- **THEN** each product has a unit whose `ExecStart` dumps that product alone, and the cutover account may start its own; with the setting false the role removes them
-
-#### Scenario: a dump for one product leaves the other {#deployment/FR-145/S4}
-- **WHEN** `<host>-product-dumps demo` runs on a host that also carries `shop`, whose dump would fail
-- **THEN** it exits 0 having dumped only `demo`, while with no argument it dumps both and exits non-zero naming `shop`
-
-### Requirement: `deployment/FR-146` — a rewrite of the release environment keeps the previous file through the overlap
-
-A converge that changes `/etc/<product>/<product>.env` SHALL keep the file it replaced at `<product>.env.previous`, with the same mode and owner. The copy SHALL be removed by the first converge that changes nothing, once the file no longer holds a rename overlap. No task SHALL print the copy or its values.
-
-#### Scenario: the file changes {#deployment/FR-146/S1}
-- **WHEN** a converge rewrites the release environment
-- **THEN** `<product>.env.previous` holds the replaced bytes at mode 0600 under the file's owner, and the output carries no value
-
-#### Scenario: the overlap ends {#deployment/FR-146/S2}
-- **WHEN** a converge changes nothing and the file holds no overlap marker
-- **THEN** `<product>.env.previous` is gone, while a converge over a file that still holds the marker keeps it
-
-### Requirement: `deployment/FR-149` — `mix host.escrow_init` sets up a product's escrow keys once
-
-`mix host.escrow_init` SHALL create an operator and a recovery age key at mode 0600 in a directory outside the repository, and write `.sops.yaml` with their public keys in the form the `escrow` role reads. It SHALL refuse, changing nothing, when `.sops.yaml` or either key exists, or when the directory is inside the repository. It SHALL print the public keys, where the private files are, and the instruction to move them offline, and never a private key.
-
-#### Scenario: a first run {#deployment/FR-149/S1}
-- **WHEN** the task runs in a repository with no `.sops.yaml`
-- **THEN** both key files exist at mode 0600, and a document sops encrypts under the written `.sops.yaml` opens with either key alone, leaving `digests` in clear
-
-#### Scenario: a run over what exists {#deployment/FR-149/S2}
-- **WHEN** `.sops.yaml` or a key file exists, or the key directory resolves inside the repository
-- **THEN** the task fails naming it, and no file changes
-
-#### Scenario: what it prints {#deployment/FR-149/S3}
-- **WHEN** the task succeeds
-- **THEN** the output holds both public keys, both private file paths and the instruction to move them offline, and no `AGE-SECRET-KEY`
-
-### Requirement: `deployment/FR-148` — the escrow captures the operator's settings
-
-The `escrow` tag SHALL capture each name in `lagrange_operator_settings` that the release environment sets, whether or not the name looks like a secret, under `secrets` as `ENV.<NAME>`, so a value a converge cannot regenerate returns on a new host. Its value SHALL be encrypted like every other value and no task SHALL print it. A name a converge derives stays out, whichever list holds it.
-
-#### Scenario: a declared setting {#deployment/FR-148/S1}
-- **WHEN** `lagrange_operator_settings` names a variable the release environment sets, and its name matches no secret pattern
-- **THEN** the escrow holds `ENV.<NAME>` as ciphertext and the restore's seed of the environment returns the value
-
-#### Scenario: an undeclared or derived name {#deployment/FR-148/S2}
-- **WHEN** the release environment sets a variable no list declares, or a variable named in both `lagrange_operator_settings` and `lagrange_escrow_env_derived`
-- **THEN** the escrow holds no key for it
-
 ### Requirement: `deployment/FR-196` — the registry role is retired
 
 The host playbook of a product SHALL NOT carry the `registry` role.
@@ -1514,70 +1062,6 @@ The host playbook SHALL render the provisioner role a product's name table holds
 #### Scenario: nothing fails, or nothing was started {#deployment/FR-200/S3}
 - **WHEN** every status item passes, or `--no-start` was given and an item fails
 - **THEN** the first exits 0 with `ok cutover`, and the second exits 1 with no cutover item and no warning
-
-### Requirement: `deployment/FR-201` — a restore refuses to generate a backup passphrase
-
-With backups on, a restore SHALL NOT generate a secret that encrypts stored copies. When such a secret's file is missing, the restore SHALL stop before generating anything and name each one missing. A secret already on the host SHALL NOT stop it, and a converge that is not a restore SHALL still generate them on a fresh host.
-
-#### Scenario: the escrow lacks passphrases {#deployment/FR-201/S1}
-- **WHEN** a restore reaches the backup secrets with the `PGBACKREST_CIPHER_PASS` and `RESTIC_PASSWORD` files missing
-- **THEN** it fails naming both, and no secret file is written
-
-#### Scenario: the passphrases are on the host {#deployment/FR-201/S2}
-- **WHEN** a restore reaches the backup secrets with every passphrase file present and an access key missing
-- **THEN** it does not refuse, and the access key is generated
-
-#### Scenario: a converge on a fresh host {#deployment/FR-201/S3}
-- **WHEN** a converge that is not a restore reaches the backup secrets with no file present
-- **THEN** it does not refuse, and every secret is generated
-
-### Requirement: `deployment/FR-211` — a host that holds backups refuses to generate a new passphrase
-
-With backups on, a converge SHALL NOT generate a secret that encrypts stored copies when the file that carries that secret to its tool is already on the host. `PGBACKREST_CIPHER_PASS` is carried by `pgbackrest.conf`, `RESTIC_PASSWORD` by the restic environment, and `RCLONE_CRYPT_PASSWORD` and `RCLONE_CRYPT_SALT` by the rclone environment. The converge SHALL stop before any secret is generated and before any of those files is rewritten, name each secret and file, and point at the escrow or the restore page. A secret on the host, or one whose file is not on the host, SHALL NOT stop it, and `--check` SHALL NOT refuse.
-
-#### Scenario: a carrying file without its secret {#deployment/FR-211/S1}
-- **WHEN** a converge reaches the backup secrets with `pgbackrest.conf`, the restic environment or the rclone environment present and the matching secret file missing
-- **THEN** it fails naming that secret and file, the escrow and the restore page, no secret file is written, and the file is unchanged
-
-#### Scenario: the secrets are on the host {#deployment/FR-211/S2}
-- **WHEN** a converge reaches the backup secrets with all three files and every passphrase file present and an access key missing
-- **THEN** it does not refuse, the access key is generated, and each passphrase keeps its value
-
-#### Scenario: a fresh host {#deployment/FR-211/S3}
-- **WHEN** a converge reaches the backup secrets with a passphrase's file and its secret file both missing
-- **THEN** it does not refuse and that passphrase is generated, whichever other files exist
-
-#### Scenario: a check {#deployment/FR-211/S4}
-- **WHEN** `--check` reaches the backup secrets with a carrying file present and its secret file missing
-- **THEN** it does not refuse and writes nothing
-
-### Requirement: `deployment/FR-212` — a host that has converged refuses to replace a secret its data or logins depend on
-
-A row of `lagrange_generated_secrets` marked `irreplaceable` holds stored data or a login the host cannot reset by writing its file. When `lagrange_restore_env_file` exists and a marked row has no secret file, a converge that is not a restore SHALL stop before any secret is generated, after renamed files have been adopted, and name each secret and the environment file, the escrow and the restore page. An unmarked row, or one with `irreplaceable: false`, SHALL NOT stop it, a host without that file SHALL still generate, a restore SHALL NOT refuse here, and `--check` SHALL NOT refuse.
-
-#### Scenario: a marked secret is missing {#deployment/FR-212/S1}
-- **WHEN** a converge reaches the generated secrets with the release environment present and a marked row's file missing
-- **THEN** it fails naming that secret, the file, the escrow and the restore page, no secret file is written, and the environment is unchanged
-
-#### Scenario: a renamed file still counts as held {#deployment/FR-212/S2}
-- **WHEN** a marked row's file is missing and its former file under `lagrange_env_renames` exists
-- **THEN** the file is adopted, the converge does not refuse, and the row keeps the former value
-
-#### Scenario: only unmarked rows are missing {#deployment/FR-212/S3}
-- **WHEN** the release environment is present, every marked file is present and an unmarked file is missing
-- **THEN** it does not refuse, the unmarked secret is generated, and each marked secret keeps its value
-
-#### Scenario: a fresh host {#deployment/FR-212/S4}
-- **WHEN** a converge reaches the generated secrets with no release environment and no secret file
-- **THEN** it does not refuse and every secret is generated
-
-#### Scenario: a check {#deployment/FR-212/S5}
-- **WHEN** `--check` reaches the generated secrets with the release environment present and a marked file missing
-- **THEN** it does not refuse and writes nothing
-
-#### Scenario: a restore {#deployment/FR-212/S6}
-- **WHEN** a restore reaches the generated secrets with the environment it seeded present and a marked file the escrow lacks
-- **THEN** this refusal does not fire, and `lagrange_restore_required_secrets` stays the restore's guard
 
 ### Requirement: `deployment/FR-219` — the host status and the probe name the gateway's state and a missing status reader
 
@@ -1737,64 +1221,6 @@ SHALL report a clone whose setup stamp is missing, or differs from the digests o
 - **WHEN** the loop play converges, and then converges again
 - **THEN** the checkout's `HEAD` is the mirror's `develop`, the play prints no `warning:`, the setup runs once, and the second converge changes nothing; a local commit the mirror lacks by patch keeps the checkout and the play names it as diverged
 
-### Requirement: `deployment/FR-255` - a loop checkout's own plugins are installed for its account and the probe names a missing skill
-
-For each repository an account's row names, when the account's checkout holds
-`.claude-plugin/marketplace.json`, the play SHALL, as the account, add the checkout as a
-marketplace unless the account already knows it at that path, and SHALL install each plugin
-the checkout's `.claude/settings.json` enables from that marketplace that is not installed.
-When the marketplace was known at another path, the play SHALL point it at the checkout and
-update the installed plugins, and SHALL update an installed plugin whose recorded commit differs from the checkout's `HEAD`. The task SHALL report changed only when it ran a command, and
-under check mode SHALL run none. A command that fails SHALL NOT fail the play: the play SHALL
-print a `warning:` naming the account, the repository and the error. `mix host.probe --loop`
-SHALL print a `skill:<repository>` row per repository, `fail` when `lagrange-lane-protocol`
-is neither under the checkout's `.claude/skills/` nor in an installed plugin the checkout's
-settings enable, and `ok` otherwise.
-
-#### Scenario: the checkout becomes the marketplace and its plugin is installed {#deployment/FR-255/S1}
-- **GIVEN** `dev1`'s checkout holds a marketplace and settings enabling one of its plugins, and the account knows no marketplace
-- **WHEN** the loop play converges, and then converges again
-- **THEN** the first adds the marketplace at the checkout and installs the plugin and reports changed, and the second runs no plugin command and reports no change; a checkout with no marketplace runs none, and `--check` runs none
-
-#### Scenario: a moved checkout re-points the marketplace {#deployment/FR-255/S2}
-- **GIVEN** `dev1` knows the marketplace at another path with the plugin installed
-- **WHEN** the loop play converges
-- **THEN** the marketplace points at the checkout and the plugin is updated, not installed again
-
-#### Scenario: a failed plugin command is named {#deployment/FR-255/S3}
-- **GIVEN** `claude plugin marketplace add` exits 1 for `dev1`
-- **WHEN** the loop play converges
-- **THEN** it exits 0 with a `warning:` naming `dev1`, the repository and the error, and the setup still runs
-
-#### Scenario: the probe fails an account whose skill does not resolve {#deployment/FR-255/S4}
-- **GIVEN** one account whose enabled plugin is installed and holds the skill, and another whose enabled plugin is not installed
-- **WHEN** `mix host.probe --loop` runs
-- **THEN** it prints an `ok` `skill:` row for the first and a `fail` row naming the next converge for the second
-
-### Requirement: `deployment/FR-256` - a loop account starts and awaits a prepush run with one command
-
-For each account whose row works in a repository marked `prepush: true`, the loop_host play SHALL install `/usr/local/bin/lagrange-prepush`, write the account's `~/.config/lagrange/prepush.env` from the row, the role's variables and the account's uid, and clone the repository's mirror to the account's prepush directory when it is missing. `lagrange-prepush BRANCH [SHA]`, run by the account, SHALL start the transient user unit `lagrange-prepush-<shortsha>` and return at once, printing the unit, the log path and the exit path. The unit SHALL fetch the branch, check out the sha detached, clean the clone except `deps` and `_build`, run `mix deps.get` and `mix prepush`, write the output to `prepush-<shortsha>.log` and the chain's status to `prepush-<shortsha>.exit`. A start while a `lagrange-prepush-*` unit of the account is active SHALL be refused naming that unit. `lagrange-prepush --wait SHORTSHA` SHALL block until the exit file exists, print the log's failing lines when the code is not 0, and exit with that code.
-
-#### Scenario: the converge prepares the account {#deployment/FR-256/S1}
-- **GIVEN** a repository row marked `prepush: true` that `dev1` works in, and a mirror holding a branch
-- **WHEN** the loop play converges, and then converges again
-- **THEN** the helper is installed, `dev1`'s settings file names its clone, logs, engine socket and `lagrange-as`, the clone exists, and the second converge reports no change; an account without such a repository gets no settings file
-
-#### Scenario: a start returns at once with the paths and the unit runs the chain {#deployment/FR-256/S2}
-- **GIVEN** the converged account and a branch on the mirror
-- **WHEN** `lagrange-prepush BRANCH` runs
-- **THEN** it prints the unit `lagrange-prepush-<shortsha>`, the log and the exit path, the unit was started with the clone as its working directory and the engine socket in its environment, and the log shows the fetch, the detached checkout of the branch's sha, `mix deps.get` and `mix prepush` in that order, and the exit file holds 0
-
-#### Scenario: a second concurrent run is refused {#deployment/FR-256/S3}
-- **GIVEN** a `lagrange-prepush-*` unit of the account is active
-- **WHEN** `lagrange-prepush BRANCH` runs
-- **THEN** it exits non-zero naming the active unit and starts nothing
-
-#### Scenario: wait returns the recorded code and names the failing lines {#deployment/FR-256/S4}
-- **GIVEN** a run whose `mix prepush` fails
-- **WHEN** `lagrange-prepush --wait SHORTSHA` runs
-- **THEN** it exits with the recorded code and prints the log's failing lines, and for a passing run exits 0
-
 ### Requirement: `deployment/FR-257` - the loop host proves a push with two heavy runs allowed
 
 The `loop_host` play SHALL write `PREPUSH_HEAVY_RUNS` to an account's `~/.config/lagrange/prepush.env` from `lagrange_loop_heavy_runs` (default 2), and `lagrange-prepush` SHALL start its unit with `GATEHOUSE_HEAVY_RUNS` set to that value, or to 1 when the file holds none (`testing/FR-935`). The play SHALL write `PREPUSH_KEEP_GOING` from `lagrange_loop_keep_going` (default 1), and `lagrange-prepush` SHALL start its unit with `GATEHOUSE_KEEP_GOING` set to that value, or to 1 when the file holds none, so a failed lane does not hide the lanes after it (`testing/FR-1073`).
@@ -1830,45 +1256,6 @@ For the repository marked `prepush: true`, the loop_host play SHALL install `/us
 - **GIVEN** `green` is an ancestor of the pushed sha, or is not
 - **WHEN** the proof passes
 - **THEN** `green` moves to the sha in the first case, and in the second stays and the marker says it is not an ancestor
-
-### Requirement: `deployment/FR-259` - a loop account runs one prepush per seat
-
-The `loop_host` play SHALL make `lagrange_loop_prepush_seats` (default 2) prepush clones per account, `~/prepush/<repo>` and `~/prepush/<repo>-N` from 2, each with the `server` remote, and write the count to `PREPUSH_SEATS`. `lagrange-prepush BRANCH [SHA]` SHALL run in the first seat without an active unit and record the seat, and with every seat busy SHALL refuse, name the running units and start nothing.
-
-#### Scenario: the converge makes a clone per seat {#deployment/FR-259/S1}
-- **WHEN** the play converges a repository marked `prepush` with two seats, twice
-- **THEN** both clones exist with the `server` remote at the mirror, no third exists, and the second converge changes nothing
-
-#### Scenario: a second run takes the second seat {#deployment/FR-259/S2}
-- **WHEN** a unit is active in seat 1 and `lagrange-prepush` starts another branch
-- **THEN** its unit runs in the second clone, the seat file says 2, and the first clone is untouched
-
-### Requirement: `deployment/FR-261` - a prepush run can be cancelled
-
-`lagrange-prepush --cancel SHORTSHA` SHALL stop an active unit and write exit code 130 to its exit file unless the unit wrote one, so `--wait` returns 130. A unit that is not active SHALL be refused.
-
-#### Scenario: cancel stops the unit and wait returns {#deployment/FR-261/S1}
-- **WHEN** a unit is active and `--cancel` names it, then `--wait` names it
-- **THEN** the unit is stopped, the exit file holds 130 and `--wait` exits 130
-
-### Requirement: `deployment/FR-263` - every seat clone of a repository shares one recorded-pass store
-
-For the repository marked `prepush: true`, the `loop_host` play SHALL create `<lagrange_loop_mirror_root>/<repo>.passes` as a directory owned by `lagrange_loop_mirror_owner`, group `lagrange_loop_group`, mode 2775, write its path to `PREPUSH_PASSES` in each prepush account's settings, and change nothing on a second converge. Before it starts a run, `lagrange-prepush` SHALL make `.git/lagrange-test-passes`, `-skipped`, `-failed`, `-durations` and `-steady` of the chosen seat clone symlinks to the same-named entries under `PREPUSH_PASSES`, creating them; a real directory found there SHALL be merged into the shared one, keeping files the shared one holds, and replaced by the link. The helper and the unit it starts SHALL run with umask 002.
-
-#### Scenario: the converge makes the shared directory {#deployment/FR-263/S1}
-- **GIVEN** a prepush repository and an account with two seats
-- **WHEN** the loop host converges, twice
-- **THEN** `<repo>.passes` exists with mode 2775 and `PREPUSH_PASSES` names it; the second converge changes nothing
-
-#### Scenario: two seats keep one store {#deployment/FR-263/S2}
-- **GIVEN** a converged host and runs started in seats 1 and 2
-- **WHEN** a pass is recorded through seat 1's `.git/lagrange-test-passes`
-- **THEN** both seats' stores are symlinks to the shared directory and seat 2 sees the pass
-
-#### Scenario: an existing store is merged {#deployment/FR-263/S3}
-- **GIVEN** a seat clone with a real pass directory and a shared directory holding other passes
-- **WHEN** a run starts in that seat
-- **THEN** the shared directory holds both sets, the seat's store is a symlink, and a second run changes nothing
 
 ### Requirement: `deployment/FR-262` - the mirror hook records a request and the prepush account proves it
 
@@ -1929,139 +1316,6 @@ For the repository marked `prepush: true`, the `post-receive` hook of `deploymen
 - **WHEN** `lagrange-green.service` is started again, as `lagrange-green.timer` does
 - **THEN** it proves the mirror's `main` tip once and moves `green`; a further start proves nothing, and a start proves nothing when the marker names the tip or there is no request
 
-### Requirement: `deployment/FR-305` - a mirror-only repository row makes no checkout
-
-A `lagrange_loop_repos` row MAY carry `checkout`, a boolean defaulting to
-true. With `checkout: false` the `loop_host` role SHALL still create the
-row's mirror and honour `git_insteadof` urls naming it, and SHALL make no
-clone, no `mix lagrange.loop setup` and no loop for it. The loop rows check
-SHALL refuse, naming the row, a `checkout` that is not a boolean.
-
-#### Scenario: a mirror-only row is mirrored and not cloned {#deployment/FR-305/S1}
-- **GIVEN** rows `lagrange` and `ash_sdui` with `checkout: false`
-- **WHEN** the role lists the rows it checks out
-- **THEN** only `lagrange` is in the list the account tasks clone and set up, while the mirror and `git_insteadof` tasks still read every row
-
-#### Scenario: a checkout that is not a boolean is refused {#deployment/FR-305/S2}
-- **GIVEN** a row whose `checkout` is the string `no`
-- **WHEN** the loop rows check runs
-- **THEN** it refuses naming the row
-
-### Requirement: `deployment/FR-306` - an apt source that does not answer warns and does not stop the converge
-
-Every apt refresh in the host roles SHALL be a task of its own that does not fail the run when a source is unreachable, and that is followed by a task that prints a warning naming the failed refresh and the module's message. The task that installs packages SHALL NOT refresh the index, and SHALL still fail when a package it names is not installable.
-
-#### Scenario: no install task refreshes the index {#deployment/FR-306/S1}
-- **GIVEN** the apt tasks of every host role
-- **WHEN** a task installs or holds packages
-- **THEN** it does not set `update_cache`, so a package missing after a failed refresh fails there
-
-#### Scenario: a refresh that fails warns and the run goes on {#deployment/FR-306/S2}
-- **GIVEN** a task with `update_cache: true`
-- **WHEN** a source does not answer and the refresh fails
-- **THEN** the task ignores the error, registers its result, and a following task prints the warning when that result failed, so the converge passes with the warning when the packages are present
-
-### Requirement: `deployment/FR-349` - run and gate units live in a slice sized by the role
-
-The `loop_host` role SHALL write `lagrange-runs.slice` with `MemoryHigh` and
-`MemoryMax` below those of `app.slice`, and the watch SHALL start run and
-gate units in it, the staging `prepush` included. A watch unit SHALL NOT be a
-member of it. A second converge SHALL report no change.
-
-#### Scenario: the slice is written {#deployment/FR-349/S1}
-- **GIVEN** a loop host row
-- **WHEN** the role converges twice
-- **THEN** the slice file holds both limits, below those of `app.slice`, and the second converge reports no change
-
-#### Scenario: pressure hits a run {#deployment/FR-349/S2}
-- **GIVEN** a run unit started by the watch
-- **WHEN** `systemctl --user show` reads its `Slice`
-- **THEN** it is `lagrange-runs.slice` and the watch unit's is not
-
-#### Scenario: the staging prepush runs in its own unit {#deployment/FR-349/S3}
-- **GIVEN** a watch on a host with a user manager and a staging head with no `prepush` verdict
-- **WHEN** the watch grades the head
-- **THEN** the `prepush` runs in its own scope unit in `lagrange-runs.slice`, not in the watch's unit
-
-### Requirement: `deployment/FR-317` - the prepush seat count binds every start
-
-`lagrange-prepush` SHALL hold a lock from reading the active units to starting its own, and SHALL count every active `lagrange-prepush-*` unit, whatever seat it records and whoever started it, `lagrange-green` included. A start while that count is `PREPUSH_SEATS` or more SHALL be refused, naming the running units, and SHALL start nothing, so starts that arrive together never run more units than seats.
-
-#### Scenario: units with no recorded seat fill the seats {#deployment/FR-317/S1}
-- **GIVEN** `PREPUSH_SEATS=2` and two active prepush units that record no seat
-- **WHEN** a start arrives
-- **THEN** it is refused naming `all 2 seats` and `systemd-run` is not called
-
-#### Scenario: starts that arrive together stay within the seats {#deployment/FR-317/S2}
-- **GIVEN** `PREPUSH_SEATS=2` and three starts of different branches at once
-- **WHEN** they all run
-- **THEN** exactly two start a unit and one is refused
-
-#### Scenario: a stale start lock is taken over {#deployment/FR-317/S3}
-- **GIVEN** a start lock left by a holder that is gone: a dead pid, or no pid and older than a minute
-- **WHEN** a start arrives
-- **THEN** it takes the lock and starts its unit
-
-### Requirement: `deployment/FR-318` - a newer commit supersedes the older proof of its branch
-
-A start of a branch other than `main` SHALL cancel, as `--cancel` does, each active run of the same branch whose sha is an ancestor of the new sha, and SHALL append `superseded by <short>` to that run's log; the cancelled run's exit file SHALL hold 130. A run of `main` SHALL never be cancelled by a start.
-
-#### Scenario: a descendant cancels its ancestor's proof {#deployment/FR-318/S1}
-- **GIVEN** an active run of a commit on branch `lane`
-- **WHEN** a start arrives for a descendant commit of branch `lane`
-- **THEN** the older run's exit file holds 130, its log holds `superseded by <short>`, and the new unit starts
-
-#### Scenario: a run of main is left alone {#deployment/FR-318/S2}
-- **GIVEN** an active run of a commit on `main`
-- **WHEN** a start arrives for a descendant commit of `main`
-- **THEN** the older run is not cancelled and the new unit starts
-
-#### Scenario: a run that is not an ancestor is left alone {#deployment/FR-318/S3}
-- **GIVEN** an active run of a commit on branch `lane`
-- **WHEN** a start arrives for a sibling commit of branch `lane`
-- **THEN** the older run is not cancelled
-
-### Requirement: `deployment/FR-376` - a loop host whose connections do not fit its cluster is refused
-
-Before any command runs, a loop host's declaration SHALL be refused
-when its loop cluster's connection budget exceeds the cluster's
-`max_connections` less its reserve. The budget SHALL be the loop
-database's limit (`deployment/FR-377`), plus the heavy runs times
-what one gate needs free, plus each staging's `POOL_SIZE`, ten where
-the staging sets none. The refusal SHALL name every figure and the
-variable that raises the cluster's share. Each figure SHALL be the
-inventory's variable, else the role's default.
-
-#### Scenario: the dev server's rows {#deployment/FR-376/S1}
-- **GIVEN** two accounts of 16 turns, two watching repositories, three heavy runs, a staging of pool 5 and `lagrange_loop_db_max_connections: 400`
-- **WHEN** the declaration loads with a run pool of 2, and again with a run pool of 10
-- **THEN** the first loads, and the second is refused with budget 397 over 380, naming the loop database's 344 as 32 turns x 10, 2 watches x 4 and 16 for commands, 3 heavy runs x 16, staging 5, max_connections 400 and reserve 20
-
-#### Scenario: the role's defaults {#deployment/FR-376/S2}
-- **GIVEN** rows that name no connection figure, and the dev server's rows on the default cluster of 200
-- **WHEN** each declaration loads, and the dev server's again with 32 turns per account
-- **THEN** both load, and the third is refused naming `lagrange_loop_db_max_connections`
-
-#### Scenario: a staging without a pool size {#deployment/FR-376/S3}
-- **GIVEN** one account of 4 turns, a staging with no `POOL_SIZE` and one with `POOL_SIZE` 3
-- **WHEN** the budget is counted
-- **THEN** the stagings count 13 and the loop database 24
-
-### Requirement: `deployment/FR-377` - the loop database is held to the loop's connections
-
-The databases role SHALL give the loop owner's database a
-`CONNECTION LIMIT` of each account's turns times a run's pool, plus
-each watching repository with a checkout times a watch's pool, plus
-the one-off commands' share, the same figure the budget counts
-(`deployment/FR-376`). It SHALL give the loop owner's role an
-`idle_session_timeout`. The cluster's other databases, which the
-gates use, keep the rest.
-
-#### Scenario: the limit the budget counts {#deployment/FR-377/S1}
-- **GIVEN** the dev server's rows: two accounts of 16 turns, two watching repositories, a watching row without a checkout and a row without watch
-- **WHEN** the databases role converges the loop owner
-- **THEN** `lagrange_loop_dev1` gets connection limit 88, the budget's figure for the same rows, the owner role gets `idle_session_timeout` `15min`, and rows that declare nothing give 48
-
 ### Requirement: `deployment/FR-383` - row level security on a table the migration creates is additive
 
 The migration classifier of `deployment/FR-072` SHALL read `ALTER TABLE t ENABLE ROW LEVEL SECURITY`, `ALTER TABLE t FORCE ROW LEVEL SECURITY` and `CREATE POLICY p ON t ...`, each a single literal `execute` statement, as additive when `t` is created by a plain `create table` earlier in the same migration body. The same statements on any other table, and every other row level security statement (`DISABLE`, `NO FORCE`, `DROP POLICY`, `ALTER POLICY`) or a string holding a second statement, SHALL stay unclassifiable.
@@ -2080,32 +1334,6 @@ The migration classifier of `deployment/FR-072` SHALL read `ALTER TABLE t ENABLE
 - **GIVEN** a migration that creates `widgets` and then disables its security, drops or alters a policy, or runs a second statement in the same string
 - **WHEN** it is classified
 - **THEN** that statement is unclassifiable
-
-### Requirement: `deployment/FR-379` - the loop database's limit never locks out an open session
-
-The databases role SHALL count the sessions open on the loop owner's
-database and SHALL set its `CONNECTION LIMIT` to the larger of
-`deployment/FR-377`'s figure and that count plus the reserve, so a
-converge never leaves a new session refused while old ones are open.
-When it holds the limit above `deployment/FR-377`'s figure, it SHALL
-print one line saying so and that the limit drops to that figure on a
-later converge once the old sessions end. The budget SHALL count the
-limit the role sets.
-
-#### Scenario: old sessions above the computed limit {#deployment/FR-379/S1}
-- **GIVEN** the dev server's rows, which compute a limit of 88, and 240 sessions open on `lagrange_loop_dev1`
-- **WHEN** the databases role converges the loop owner
-- **THEN** the database's connection limit is 260, the budget's figure for the same rows and sessions, and the converge prints that the limit will drop on a later converge once old sessions end
-
-#### Scenario: few sessions leave the computed limit {#deployment/FR-379/S2}
-- **GIVEN** the same rows and 10 sessions open
-- **WHEN** the databases role converges the loop owner
-- **THEN** the limit is 88 and no such line is printed
-
-#### Scenario: the budget counts the held limit {#deployment/FR-379/S3}
-- **GIVEN** one account of 4 turns, which computes a loop database of 24, and 240 open sessions
-- **WHEN** the budget is counted with the open sessions
-- **THEN** the loop database counts 260, and the whole budget adds the heavy runs' share to it; with 4 open sessions it counts 24
 
 ### Requirement: `deployment/FR-295` - a landed main is proved since green, and whole each night
 
@@ -2173,63 +1401,6 @@ Where the `toolchain` role links the pinned executables into its link directory 
 - **WHEN** the role converges
 - **THEN** the converge fails naming the account and `npm`
 
-### Requirement: `deployment/FR-345` - a loop host serves a row's staging behind basic auth
-
-When a loop repository row carries `serve:` with `domain`, `port`, `release`
-and `migrate`, the `loop_host` role SHALL create a nologin account named after
-the row outside the loop group, a database `<row>_staging` with an owner role
-and an app role on the loop's Postgres cluster, the env names under `generate`
-and the database passwords generated once on the host into a file only root
-and the account read, a basic-auth password generated once into a file only
-root reads, a Caddy site for `domain` that asks for basic auth and sets
-`X-Robots-Tag: noindex` before it proxies to `127.0.0.1:port`, inbound 80 and
-443 on the firewall, and a unit `<row>-serve` in a slice capped at 2G of
-memory. A second converge SHALL change nothing and SHALL NOT regenerate a
-secret. `LagrangeHost.LoopRows.check/1` SHALL refuse a `serve:` that misses
-one of the four keys, names a reserved or slot port, reuses the loop group or
-an account as the row name, or lists a `generate` entry that is not an env
-name.
-
-#### Scenario: the staging asks for a password {#deployment/FR-345/S1}
-
-- GIVEN a loop row `shop` with `serve: [domain: "shop.example.test", port: 4950, release: "shop", migrate: "Shop.Release.migrate()"]`
-- WHEN the loop host converges
-- THEN a request to `shop.example.test` without credentials gets 401, the Caddy site proxies to `127.0.0.1:4950`, and the unit `shop-serve` runs as `shop`
-
-#### Scenario: a second converge keeps the secrets {#deployment/FR-345/S2}
-
-- GIVEN the converged host of S1
-- WHEN it converges again
-- THEN every task reports no change and the generated env file is byte-for-byte the same
-
-#### Scenario: a bad serve row is refused before the play {#deployment/FR-345/S3}
-
-- GIVEN a row whose `serve:` names port 5432
-- WHEN `LoopRows.check/1` reads the rows
-- THEN it fails naming the row and the reserved port
-
-### Requirement: `deployment/FR-346` - installing a row's release swaps back on a failed probe
-
-`lagrange-serve ROW DIR`, run by the loop owner through sudo, SHALL install the
-release in DIR as a new release of ROW, run ROW's `migrate` as ROW's account
-with the owner role, point `current` at it, restart `<row>-serve` and probe
-`127.0.0.1:port`. When the probe gets no answer below 500 within 60 seconds it
-SHALL point `current` back at the previous release, restart the unit and exit
-1. It SHALL keep the three newest releases. The sudoers entry SHALL allow the
-loop owner this command and no other.
-
-#### Scenario: a good release serves {#deployment/FR-346/S1}
-
-- GIVEN a serving row with release R1 current
-- WHEN the owner runs `lagrange-serve shop DIR` with a release that answers 200
-- THEN `current` names the new release and the command exits 0
-
-#### Scenario: a broken release is swapped back {#deployment/FR-346/S2}
-
-- GIVEN a serving row with release R1 current
-- WHEN the owner runs `lagrange-serve shop DIR` with a release that never answers
-- THEN `current` names R1 again, the unit runs R1 and the command exits 1
-
 ### Requirement: `deployment/FR-226` — a package scenario rehearses from the platform checkout
 
 `lagrange_host` SHALL ship a demo product root. `mix host.rehearse NAME` run in a directory without `ops/host.exs` SHALL load that root and run `NAME` as a scenario when a package keeps one by that name. A name that is no scenario SHALL be rehearsed as a fixture, as before. A directory with `ops/host.exs` SHALL keep its own root.
@@ -2249,36 +1420,463 @@ loop owner this command and no other.
 - **WHEN** `mix host.rehearse cohost` runs there
 - **THEN** it runs the product's scenario against the product's root
 
-### Requirement: `deployment/FR-405` - the loop host's apt packages are the platform's, the extensions' and the host's, merged
+### Requirement: `deployment/FR-202` — a host owner writes the machine and a guest writes only its own names
 
-The base role SHALL install `lagrange_base_packages + lagrange_base_extra_packages + lagrange_base_host_packages`. A roles manifest MAY name `packages:`, a list of apt packages. The loop play SHALL set `lagrange_base_extra_packages` to the manifests' lists concatenated in manifest order, each package once, and a manifest whose extension the product does not register SHALL add none. `lagrange_base_host_packages` SHALL default to `[]` in the base role, SHALL be set by no generated play, and is for an inventory's `group_vars`.
+An inventory with `lagrange_host_guests` SHALL make its product the host owner. As the last step of its converge, the owner SHALL atomically write the ledger `/etc/lagrange/host.json` with the owner's name, the host contract and each product's slots, port mapper port and connections, so that a row means the machine is ready for that product. An inventory with `lagrange_host_owner` SHALL make its product a guest, which reads the ledger before any change and refuses when the ledger is missing, names another owner, has no row for it, or holds other slots. A guest's converge SHALL write only paths named for its product. The owner SHALL be the only writer of AppArmor profiles that attach to a shared binary, and it SHALL refuse when more than one profile attaches to `/usr/bin/unshare`. Only one converge SHALL run on a host with either variable, and a second SHALL refuse at once naming the holder. An inventory with neither variable SHALL write no ledger, take no lock and write the same files as before.
 
-#### Scenario: the loop play merges every registered manifest's packages {#deployment/FR-405/S1}
-- **GIVEN** the kernel's manifest, a registered extension naming `ghostscript` and `zip`, and a product manifest naming `qpdf` and `poppler-utils`
-- **WHEN** the loop play is derived
-- **THEN** its `lagrange_base_extra_packages` holds the kernel's packages, `ghostscript`, `qpdf` and `poppler-utils`, each once, in that order
-- **AND** an extension the product does not register adds nothing
+#### Scenario: the owner prepares the machine before the guest runs {#deployment/FR-202/S1}
 
-#### Scenario: no generated play sets the host part {#deployment/FR-405/S2}
-- **WHEN** the loop play is derived
-- **THEN** it does not set `lagrange_base_host_packages`
-- **AND** the base role's default for it is the empty list
+- **WHEN** `demo`'s inventory lists the guest `shop` and `demo` converges
+- **THEN** the ledger names `demo` as owner and holds only the contract and `shop`'s and `demo`'s slots, port mapper ports and connections
+- **AND** `shop`'s account, subordinate ids, slice limits, firewall rows and site exist before `shop` has run
 
-#### Scenario: the apt task installs the sum {#deployment/FR-405/S3}
-- **GIVEN** an inventory setting `lagrange_base_host_packages` to `qpdf` and `poppler-utils`
-- **WHEN** the base role's apt task is read
-- **THEN** it installs the base list, the play's list and the host's list together
+#### Scenario: a guest's converge leaves the machine as it found it {#deployment/FR-202/S2}
 
-### Requirement: `deployment/FR-407` - the loop account's logs directory has one state a converge reaches and keeps
+- **WHEN** `shop` converges as a guest of `demo`
+- **THEN** `/etc`, `/usr/local/bin`, `/usr/local/sbin`, `/opt/pipx`, the stamps under `/var/lib/garage`, the installed package list, the firewall ruleset and the loaded profile list differ from before only in paths named for `shop`
 
-The `loop_host` play SHALL create the account's logs directory (`lagrange_loop_logs_dir`) from its prepush and lane-gate tasks with group `lagrange_loop_group` and mode 2775 when the account has pool users (a `lagrange_loop_claude_accounts` row with a `user`), the state the task that shares the checkout's directory with the loop group sets, and with the account's own group and mode 0755 otherwise. A second converge SHALL report no change for the logs directory. The directory above the prepush clones and the one above the lane-gate clones SHALL keep the account's group and mode 0755.
+#### Scenario: a guest with no ledger refuses {#deployment/FR-202/S3}
 
-#### Scenario: an account with pool users gets the shared logs directory once {#deployment/FR-407/S1}
-- **GIVEN** an account whose loop has a pool user, a prepush repository and a lane-gate repository, and a checkout under the same parent as the logs directory
+- **WHEN** `shop` converges as a guest on a host with no ledger
+- **THEN** the converge stops before any change and names the owner's converge as the next step
+
+#### Scenario: a guest the ledger does not match refuses {#deployment/FR-202/S4}
+
+- **WHEN** the ledger has no row for `shop`, or its row holds other slots than `shop`'s inventory, or it names another owner
+- **THEN** `shop`'s converge stops before any change and names the difference
+
+#### Scenario: a second owner refuses {#deployment/FR-202/S5}
+
+- **WHEN** `shop`'s inventory lists a guest on a host whose ledger names `demo` as owner
+- **THEN** `shop`'s converge stops before any change and names `demo`
+
+#### Scenario: an owner with a guest does not retire {#deployment/FR-202/S6}
+
+- **WHEN** `lagrange_products_removed` names the owner while the ledger holds a guest
+- **THEN** the converge stops before any change and names the guest
+
+#### Scenario: a product the ledger does not name stops a guest {#deployment/FR-202/S7}
+
+- **WHEN** a host carries the marker of `ghost`, and neither the guest's inventory nor the ledger names it
+- **THEN** the guest's converge stops before any change and names `ghost`
+
+#### Scenario: a host with neither variable stays as it was {#deployment/FR-202/S8}
+
+- **WHEN** an inventory sets neither `lagrange_host_guests` nor `lagrange_host_owner`
+- **THEN** the converge writes no ledger, takes no lock, and writes no slice ceiling and no database connection limit
+
+#### Scenario: an owner that lost a guest's row stops {#deployment/FR-202/S9}
+
+- **WHEN** the host carries `shop`'s marker and `demo`'s inventory has no row for `shop` and does not name it in `lagrange_products_removed`
+- **THEN** `demo`'s converge stops before any change and names `shop`, even though the ledger on disk holds `shop`
+
+#### Scenario: a guest removes nothing {#deployment/FR-202/S10}
+
+- **WHEN** a guest's inventory names any product in `lagrange_products_removed`
+- **THEN** its converge stops before any change and names the owner's inventory as the place for it
+
+#### Scenario: an owner that fails midway publishes nothing new {#deployment/FR-202/S11}
+
+- **WHEN** `demo`'s converge adding `shop`'s row fails before its last step
+- **THEN** the ledger holds what it held before, and `shop`'s converge refuses naming the missing row
+
+#### Scenario: a second converge refuses at once {#deployment/FR-202/S12}
+
+- **WHEN** a converge of either product is running and another starts
+- **THEN** the second stops before any change and names the holder
+- **AND** after a run that died without releasing, the lock expires within two hours
+
+#### Scenario: a guest loads no profile on a shared binary {#deployment/FR-202/S13}
+
+- **WHEN** `shop` converges as a guest
+- **THEN** it writes no profile under `/etc/apparmor.d`, and `unshare --user --map-auto --map-root-user setpriv --reuid=1000 --regid=1000 --clear-groups id -u` as `shop`'s account prints `1000`
+
+#### Scenario: two profiles on one binary refuse {#deployment/FR-202/S14}
+
+- **WHEN** the owner's read-back finds more than one profile under `/etc/apparmor.d` attaching to `/usr/bin/unshare`
+- **THEN** its converge fails naming each file
+
+#### Scenario: a guest's machine tools are the owner's {#deployment/FR-202/S15}
+
+- **WHEN** `shop`'s pin names other mise and `ansible-core` versions than are installed
+- **THEN** `shop`'s converge installs neither, prints the differences as a notice, and refuses only when the binary is absent
+
+### Requirement: `deployment/FR-203` — the owner alone writes and reloads the edge
+
+The owner's converge SHALL write every product's site file from the `caddy_site` of that product's row, for its own products and its guests, and SHALL validate the result before it reloads Caddy. A guest SHALL NOT write under `/etc/caddy` or reload Caddy, and its accounts SHALL NOT join the `caddy` group. With guests listed, the owner's readiness SHALL NOT delay, stop or prevent Caddy's start or reload.
+
+#### Scenario: a guest's site loads without a restart {#deployment/FR-203/S1}
+
+- **WHEN** `demo` converges with `shop`'s row and `shop` then serves
+- **THEN** `shop`'s host name answers through Caddy, `demo`'s still does, and Caddy's main process is the same one
+
+#### Scenario: an invalid site does not reach the edge {#deployment/FR-203/S2}
+
+- **WHEN** the `caddy_site` of `shop`'s row fails `caddy validate`
+- **THEN** `demo`'s converge fails naming the file before any reload, and Caddy keeps serving what it had
+
+#### Scenario: a guest holds no edge administration {#deployment/FR-203/S3}
+
+- **WHEN** `shop`'s accounts open Caddy's admin socket or ask sudo to reload `caddy.service`
+- **THEN** both are refused, and no account of `shop` is in the `caddy` group
+
+#### Scenario: a hung owner does not take the guest's site down {#deployment/FR-203/S4}
+
+- **WHEN** `demo`'s slots accept connections and never answer, and Caddy restarts
+- **THEN** Caddy starts without waiting for `demo`, `shop`'s host name answers, and `demo`'s answers 502
+
+#### Scenario: a Caddy package change does not wait for the owner {#deployment/FR-203/S5}
+
+- **WHEN** `demo`'s pin moves the Caddy package while `demo` is not ready
+- **THEN** Caddy runs again by the end of `demo`'s converge and `shop`'s host name answers
+
+### Requirement: `deployment/FR-204` — a guest uses the owner's cluster through its own roles
+
+A guest SHALL connect to the owner's platform cluster over loopback TCP with its own password, as `<product>_app`, `<product>_app_migrator` and `<product>_app_system` on `<product>_prod`. Its converge SHALL create those through the local `postgres` account and SHALL NOT write the cluster's configuration or restart it. One product's roles SHALL NOT connect to the other's database. A guest SHALL NOT use the pooler, and a guest that registers the tenants cluster or the pooler SHALL be refused before any change.
+
+#### Scenario: neither product connects to the other's database {#deployment/FR-204/S1}
+
+- **WHEN** each of `demo`'s and `shop`'s three roles connects to each product's database, with its own password over TCP and through the socket
+- **THEN** only a product's own roles connect to its own database
+
+#### Scenario: a guest's converge leaves the cluster running {#deployment/FR-204/S2}
+
+- **WHEN** `shop` converges as a guest
+- **THEN** its database and roles exist, the cluster's configuration directory has no file for `shop`, and the postmaster's process id is the same
+
+#### Scenario: a guest's release has no pooler settings {#deployment/FR-204/S3}
+
+- **WHEN** `shop`'s release environment is written
+- **THEN** `DATABASE_URL` names loopback at the platform port, no pooler variable is set, and `/run/shop-db` does not exist
+
+#### Scenario: a guest asking for the sandbox databases refuses {#deployment/FR-204/S4}
+
+- **WHEN** a guest's inventory sets `lagrange_tenant_pool_port` or lists a tenants cluster
+- **THEN** its converge stops before any change and names the setting
+
+### Requirement: `deployment/FR-206` — each product keeps its own port mapper and no port is claimed twice
+
+On a host with an owner and a guest, each product SHALL run its own port mapper on the `epmd_port` of its row, default 4369, and its slots SHALL register there. Products sharing one port mapper port SHALL share one firewall rule, and each other port mapper SHALL have its own, so that the firewall drops a connection to a product's port mapper or dist ports from any account that does not own them. A product's cookie SHALL be its own. `mix host.converge` SHALL refuse, before any change, any port an owner and a guest both claim, or a product claims from the machine, across each slot's range, dist port and port mapper, naming both claimants and the port. A guest's converge SHALL repeat the check against the ledger's ports. A converge SHALL only replace a non-loopback port mapper of its own product.
+
+#### Scenario: a release registers on its own port mapper {#deployment/FR-206/S1}
+
+- **WHEN** `demo`'s and `shop`'s nodes run
+- **THEN** each port mapper, read as its product's account, lists only its own product's node names
+
+#### Scenario: restarting one port mapper leaves the other {#deployment/FR-206/S2}
+
+- **WHEN** `demo`'s port mapper restarts
+- **THEN** `shop`'s node stays registered and `shop`'s port mapper keeps its process id
+
+#### Scenario: another account cannot reach a product's distribution {#deployment/FR-206/S3}
+
+- **WHEN** `shop`'s account connects to `demo`'s port mapper or dist port, and `demo`'s account connects to `demo`'s
+- **THEN** only `demo`'s connection is accepted
+
+#### Scenario: another product's cookie does not join {#deployment/FR-206/S4}
+
+- **WHEN** a node run as `demo`'s account with `shop`'s cookie pings `demo`'s node
+- **THEN** the ping fails
+
+#### Scenario: any shared port refuses {#deployment/FR-206/S5}
+
+- **WHEN** any two claims in the inventory and its guest rows land on one port, including a value inside a slot's range, a default slot table and a machine reserved port
+- **THEN** `mix host.converge` stops before any change and names both claimants and the port
+
+#### Scenario: claims that do not overlap pass {#deployment/FR-206/S6}
+
+- **WHEN** no two claims land on one port
+- **THEN** the check passes
+
+#### Scenario: replacing a wide port mapper leaves the other product's alone {#deployment/FR-206/S7}
+
+- **WHEN** `shop`'s port mapper listens beyond loopback and `shop` converges
+- **THEN** `shop`'s is replaced and `demo`'s keeps its process id
+
+#### Scenario: a release's remote call finds its own node {#deployment/FR-206/S8}
+
+- **WHEN** a stand-in release on a non-default port mapper port runs `rpc` from its own account
+- **THEN** the call reaches that product's node
+
+#### Scenario: one inventory's firewall keeps its form {#deployment/FR-206/S9}
+
+- **WHEN** one inventory lists two products with no `epmd_port`
+- **THEN** the rendered firewall holds the same bytes as before, with one rule naming both accounts
+
+#### Scenario: a guest's check sees the other side {#deployment/FR-206/S10}
+
+- **WHEN** a guest's row in its own inventory claims a port another product holds in the ledger
+- **THEN** its converge stops before any change and names both claimants and the port
+
+### Requirement: `deployment/FR-209` — adding a guest leaves the owner serving
+
+Adding a guest SHALL NOT interrupt the owner's serving, at any step from the owner's converge with the guest's row to the guest's first deploy and its later cutovers. No step of that sequence SHALL restart the owner's slots, the database cluster, Caddy or Garage. A guest's converge before its first release SHALL stop at the read-back that names the missing release, having changed only its own names.
+
+#### Scenario: the owner answers through every step {#deployment/FR-209/S1}
+
+- **WHEN** the steps run in order, including a deploy cutover of `shop`, with a probe of the owner's host name every 200 ms
+- **THEN** the probe records no answer other than a 2xx
+
+#### Scenario: nothing the owner runs on restarts {#deployment/FR-209/S2}
+
+- **WHEN** the steps have run
+- **THEN** the main process ids of the owner's slots, Postgres, Caddy and Garage are those from before the first step
+
+#### Scenario: a guest's first converge stops at the missing release {#deployment/FR-209/S3}
+
+- **WHEN** `shop` converges before any release is installed
+- **THEN** it fails naming the missing release and the next step, and after `mix host.deploy --no-start` the next converge completes
+
+#### Scenario: both converges settle {#deployment/FR-209/S5}
+
+- **WHEN** each product converges a second time
+- **THEN** neither reports a change
+
+#### Scenario: a guest deploys under its own tools {#deployment/FR-209/S7}
+
+- **WHEN** `shop` runs `mix host.deploy` and then `mix host.status`
+- **THEN** the build ran under `shop`'s helper and Erlang, with no client setting naming the helper, and the status reports `shop`
+
+### Requirement: `deployment/FR-319` - the cutover account may start each slot's sandbox probe
+
+The cutover account's sudoers file SHALL grant `systemctl start <product>-probe@<slot>.service` for each release slot, because `release.sh` starts that unit through `sudo -n` before it switches slots.
+
+#### Scenario: the probe of each slot is granted {#deployment/FR-319/S1}
+- **GIVEN** the cutover sudoers file rendered for a product
+- **WHEN** it is read
+- **THEN** it grants `/usr/bin/systemctl start <product>-probe@a.service` and `/usr/bin/systemctl start <product>-probe@b.service`
+
+### Requirement: `deployment/FR-320` - a check converge enables no drift unit it has not installed
+
+Under `--check`, the `drift` role SHALL report a drift service, timer or path unit missing from `/etc/systemd/system` as changed, and SHALL skip enabling and starting a timer or path unit whose file is absent, because systemd cannot enable a unit it does not have and the check run installs nothing.
+
+#### Scenario: a host without the drift units passes the check {#deployment/FR-320/S1}
+- **GIVEN** a host whose systemd has no drift unit
+- **WHEN** the drift role's units run under `--check`
+- **THEN** the play exits 0, reports the path unit as changed, and never asks systemd to enable a unit it cannot find
+
+### Requirement: `deployment/FR-333` - a product that lists its own tenants runs the host play and its tenant play
+
+A product's inventory that lists `lagrange_tenants` and sets no `lagrange_host` SHALL select the host play and then the tenant play, as a product alone on a machine does. Only a host repo (`kind: :host`) listing `lagrange_tenants` SHALL select the host play alone, because it has no release to converge.
+
+#### Scenario: a product listing itself as a tenant converges itself {#deployment/FR-333/S1}
+- **GIVEN** a product declaration whose inventory lists itself in `lagrange_tenants`
+- **WHEN** its plays are selected
+- **THEN** they are the host play and then the tenant play, and a host repo listing tenants still selects the host play alone
+
+### Requirement: `deployment/FR-311` - a deploy requests the published hosts after its cutover
+
+After the health item `mix host.deploy` SHALL request over HTTPS the `published_sample` of `ops/host.exs` (`:all` by default, else a positive count; anything else is refused when the file loads) of the attached hostnames whose environment's latest deployment went live, at most three at once. The platform's starting page, a `503` carrying `Retry-After` or the `Starting…` title, another 5xx and a missing answer SHALL be retried until the wait (120 s) ends. A host that by then answers anything but 2xx, the starting page or the not-published page SHALL fail the deploy after its cutover, naming the host and `mix host.sites`, and so SHALL a probe that raises; the fault page, a 3xx and a 4xx fail at once. The not-published page from a host in that set SHALL warn, naming it. A release without the hosting extension is not probed.
+
+#### Scenario: only attached hosts of environments whose latest deployment went live are listed {#deployment/FR-311/S1}
+- **GIVEN** an environment whose latest deployment is live with one attached and one released hostname, one whose latest failed after an earlier live one, and one never deployed
+- **WHEN** `Lagrange.Hosting.PublishedHosts.hostnames/0` reads
+- **THEN** only the first environment's attached hostname is listed
+
+#### Scenario: a published host not answering 2xx fails the deploy {#deployment/FR-311/S2}
+- **GIVEN** a cutover after which one published host answers 502 until the wait ends, no answer, the fault page, a 3xx or a 4xx, or the probe raises
+- **WHEN** the deploy requests it
+- **THEN** the deploy exits 3 with `fail published:HOST` and the next step `mix host.sites`, after one request for the fault page, the 3xx and the 4xx
+
+#### Scenario: the starting page is waited through and the not-published page warns {#deployment/FR-311/S3}
+- **GIVEN** a host that answers the starting page twice, with or without `Retry-After`, and then 200, and one that answers the not-published page
+- **WHEN** the deploy requests them
+- **THEN** the deploy passes with `warn published:HOST` for the second and a summary counting one 2xx answer
+
+#### Scenario: the sample bounds the requests {#deployment/FR-311/S4}
+- **GIVEN** `published_sample: 1` and four published hosts, or a `published_sample` of `0` or `"3"`
+- **WHEN** the deploy requests them, or loads `ops/host.exs`
+- **THEN** it makes one request, or refuses the file naming the value
+
+### Requirement: `deployment/FR-312` - a deploy refuses a HEAD the default branch lacks
+
+`mix host.deploy` SHALL fetch `origin`'s default branch, `origin/HEAD` or else the branch `git ls-remote --symref origin HEAD` names, and refuse, before any push, a HEAD that branch does not contain, naming the commit, the branch and the fix; `--allow-unmerged` SHALL deploy it anyway. An unknown default branch or a failed fetch SHALL refuse, naming why. A checkout without `origin`, and `--dry-run`, are not checked.
+
+#### Scenario: an unmerged HEAD is refused {#deployment/FR-312/S1}
+- **GIVEN** a checkout whose HEAD is one commit ahead of the default branch of `origin`, which `origin/HEAD` or `ls-remote` names, or whose default branch is unknown, or whose fetch fails
+- **WHEN** `mix host.deploy` runs
+- **THEN** it raises naming the commit, the branch, merging and pushing, and `--allow-unmerged`, or naming why
+
+#### Scenario: the flag, a merged HEAD, no origin or a dry run deploys {#deployment/FR-312/S2}
+- **GIVEN** the same checkout
+- **WHEN** `mix host.deploy --allow-unmerged` runs, HEAD is pushed to `main` first, detached or not, `origin` is removed, or `--dry-run` is passed
+- **THEN** the deploy runs
+
+### Requirement: `deployment/FR-313` - `mix host.eval` evaluates code in the serving release
+
+`mix host.eval FILE.exs` and `mix host.eval -e EXPRESSION` SHALL run `priv/bin/host-eval.sh` on the host as root with `LAGRANGE_PRODUCT` set, sending the code on its standard input and never in an argument list; the script SHALL have the serving slot's node, as the serving account with the slot's environment, read and evaluate it, as `host-health.sh` asks. A failing evaluation SHALL exit 1.
+
+#### Scenario: the file's code reaches host-eval.sh on stdin {#deployment/FR-313/S1}
+- **GIVEN** a product and an `.exs` file
+- **WHEN** `mix host.eval FILE` runs, or `--dry-run`
+- **THEN** it runs the `sudo -n env LAGRANGE_PRODUCT=… host-eval.sh` command with the code on stdin, and the dry run prints that command without the code
+
+#### Scenario: the exit status is the evaluation's {#deployment/FR-313/S2}
+- **GIVEN** a host whose evaluation exits 0, then 1
+- **WHEN** `mix host.eval` runs
+- **THEN** it reports `ok eval FILE`, then raises naming the exit status
+
+### Requirement: `deployment/FR-314` - `mix host.sites` requests and wakes the published sites
+
+`mix host.sites` SHALL list the published hostnames from the serving release, warning for each listed line that is no hostname, request them as `FR-311` does, `--batch` (1 to 4, default 3) at a time, and print one `published:HOST` item each; an answer `FR-311` fails SHALL exit 1. With `--wake` it SHALL ask the release to start each failed sandbox of a batch before requesting any host of it, and a wake that fails SHALL be a failing `wake` item.
+
+#### Scenario: each host's answer is reported {#deployment/FR-314/S1}
+- **GIVEN** two published hosts answering 200 and 502, a listing with a line that is no hostname, an empty listing, or `--batch 0`
+- **WHEN** `mix host.sites` runs
+- **THEN** it prints `ok published:A answered 200` and `fail published:B answered 502` and exits 1, warns naming the line, requests nothing, or refuses the batch
+
+#### Scenario: --wake starts each batch's failed sandboxes first {#deployment/FR-314/S2}
+- **GIVEN** four published hosts
+- **WHEN** `mix host.sites --wake --batch 3` runs
+- **THEN** it evaluates the wake on the host twice, for the first three hosts and then the fourth, each before any of its hosts is requested, and a wake that exits 1 fails the run
+
+### Requirement: `deployment/FR-423` - a nightly runs the tiers only where the product defines them
+
+A `--nightly` run of `lagrange-prepush` SHALL run `mix test.tiers` after `mix
+prepush` only when `mix help test.tiers` exits 0 in the seat clone. Otherwise
+it SHALL write `tiers: none defined` to the run's log and the note of its
+verdict row, and the run SHALL exit with the exit of `mix prepush`.
+
+#### Scenario: a product without tiers is green on a green tree {#deployment/FR-423/S1}
+- **GIVEN** a product whose `mix help test.tiers` exits 1 and whose `mix prepush` exits 0
+- **WHEN** `lagrange-prepush REPO main SHA --nightly` runs
+- **THEN** the run exits 0, runs no `mix test.tiers`, and its log holds `tiers: none defined`
+
+#### Scenario: a product with tiers runs them {#deployment/FR-423/S2}
+- **GIVEN** a product whose `mix help test.tiers` exits 0 and whose `mix test.tiers` exits 1
+- **WHEN** the same nightly runs
+- **THEN** `mix test.tiers` runs after `mix prepush` and the run exits 1
+
+### Requirement: `deployment/FR-424` - the pinned browser is a command on every turn account's PATH
+
+`lagrange-browser` SHALL link the full chromium of the pinned Playwright
+revision as `chromium` in `ACCOUNT_HOME/.local/bin`, for the loop owner and
+each pool user that runs turns, run as that account, and SHALL print
+`failed:` with exit 1 when the linked binary does not run `--version`. The
+loop and gate units SHALL carry `ACCOUNT_HOME/.local/bin` on their PATH.
+
+#### Scenario: the link is written {#deployment/FR-424/S1}
+- **GIVEN** a complete pinned chromium in the account's cache and no `~/.local/bin/chromium`
+- **WHEN** `lagrange-browser` runs for that account
+- **THEN** `~/.local/bin/chromium` links to the pinned binary and `chromium --version` exits 0
+
+#### Scenario: a broken binary is named {#deployment/FR-424/S2}
+- **GIVEN** a pinned chromium whose `--version` exits non-zero
+- **WHEN** `lagrange-browser` runs
+- **THEN** it prints `failed:` naming the binary and exits 1
+
+#### Scenario: a pool user gets its own {#deployment/FR-424/S3}
+- **GIVEN** a pool user that runs turns and has no browser cache
+- **WHEN** the role converges
+- **THEN** that user's cache holds the pinned browsers and its `~/.local/bin/chromium` runs
+
+### Requirement: `deployment/FR-294` - a prepush proof runs ahead of the loop's work, and both have a memory ceiling
+
+For every loop owner, the loop_host play SHALL write the `systemd --user` unit `prepush.slice` with `CPUWeight=1000` and `IOWeight=1000`, and the drop-in `app.slice.d/10-lagrange.conf` with `CPUWeight=100` and `IOWeight=100`, so a prepush proof gets ten shares of a contested CPU for every one the loop's units and attended `systemd-run --user` runs get. The proof slice's name SHALL hold no `-`, so it sits beside `app.slice` and not under it. Both files SHALL carry `MemoryHigh` and `MemoryMax` from the role's defaults: the proof slice's fits the most test lanes the gate's budget runs on the host, and `app.slice`'s leaves room for the system and a proof when a process in it runs away. When either file changes, the play SHALL reload the owner's user manager. `lagrange-prepush` SHALL start its unit in `prepush.slice`. A second converge SHALL change nothing.
+
+#### Scenario: the converge weighs the proof ten to one over the loop's work {#deployment/FR-294/S1}
+- **GIVEN** a repository row marked `prepush: true` that the owner works in
 - **WHEN** the loop play converges, and then converges again
-- **THEN** the logs directory has group `lagrange_loop_group` and mode 2775 after the first converge, the second converge reports no change for it from the prepush, lane-gate and share tasks, and `~/prepush` and `~/lane-gate` stay 0755
+- **THEN** the owner's `prepush.slice` holds `CPUWeight=1000` and `IOWeight=1000`, `app.slice.d/10-lagrange.conf` holds `CPUWeight=100` and `IOWeight=100`, the proof slice's name holds no `-`, and the second converge reports no change
 
-#### Scenario: an account without pool users keeps a private logs directory {#deployment/FR-407/S2}
-- **GIVEN** an account whose loop has no pool user and a prepush repository
-- **WHEN** the loop play converges, and then converges again
-- **THEN** the logs directory has the account's group and mode 0755, and the second converge reports no change for it
+#### Scenario: a prepush unit starts in the proof slice {#deployment/FR-294/S2}
+- **GIVEN** the converged account
+- **WHEN** `lagrange-prepush` starts a proof of a branch
+- **THEN** it calls `systemd-run --user` with the unit `lagrange-prepush-<short>` and `--slice=prepush.slice`
+
+#### Scenario: both slices carry a memory ceiling {#deployment/FR-294/S3}
+- **GIVEN** the role's memory defaults, and separately an owner with no repository marked `prepush: true`
+- **WHEN** the loop play converges
+- **THEN** `prepush.slice` holds the proof's `MemoryHigh` and `MemoryMax`, `app.slice.d/10-lagrange.conf` holds the loop's `MemoryHigh` and `MemoryMax`, and the owner without a prepush repository still gets the drop-in with the loop's ceiling
+
+### Requirement: `deployment/FR-390` - a one-off release command starts the app offline and AshOban accepts it
+
+`LagrangeApp.Release.start_offline/2` SHALL load the product's OTP application, and unless it is already started, set Oban to `testing: :manual` and the endpoint to `server: false`, merged over the product's own settings, before it starts the application and its dependencies. It SHALL NOT set Oban `plugins: false` or `queues: false`. The start SHALL succeed for a product whose AshOban triggers or scheduled actions need a cron, SHALL run no queue, plugin, cron or leader election, and SHALL leave inserted jobs in the database for a running node.
+
+#### Scenario: a product with an AshOban cron starts offline {#deployment/FR-390/S1}
+- **GIVEN** a fixture product with an AshOban scheduled action and the production Oban settings
+- **WHEN** `start_offline/2` runs
+- **THEN** it returns `{:ok, started}` and `Oban.config().testing` is `:manual`
+
+#### Scenario: no job runs during a command {#deployment/FR-390/S2}
+- **GIVEN** the started fixture of S1 and an inserted job on a queue the product configures
+- **WHEN** the command ends
+- **THEN** the job is still `available` in `oban_jobs`
+
+#### Scenario: the endpoint does not take the port {#deployment/FR-390/S3}
+- **GIVEN** `PHX_SERVER` set and the port taken by another process
+- **WHEN** `start_offline/2` runs
+- **THEN** it starts and the other process keeps the port
+
+#### Scenario: plugins false is the known failure {#deployment/FR-390/S4}
+- **GIVEN** the fixture of S1 with Oban `plugins: false`
+- **WHEN** the application starts
+- **THEN** AshOban raises that cron is not configured, so a kit that set `plugins: false` fails this scenario
+
+### Requirement: `deployment/FR-391` - the pending-migrations count reads and never writes
+
+`LagrangeApp.Release.pending_migrations/1` SHALL return the sorted versions of the migration files of the repo's migration paths that `schema_migrations` does not list, using one `select` on `schema_migrations`. It SHALL NOT call `Ecto.Migrator.migrations/1` or `/2`, SHALL NOT create or alter any table, and SHALL work for a database role without the right to create tables. When `schema_migrations` does not exist it SHALL return every version.
+
+#### Scenario: an unprivileged role counts {#deployment/FR-391/S1}
+- **GIVEN** a database role with `select` and no `create` right, and one unapplied migration file
+- **WHEN** `pending_migrations/1` runs
+- **THEN** it returns that version and the role has created nothing
+
+#### Scenario: all applied is empty {#deployment/FR-391/S2}
+- **GIVEN** every migration file applied
+- **WHEN** `pending_migrations/1` runs
+- **THEN** it returns `[]`
+
+#### Scenario: no version table is every version {#deployment/FR-391/S3}
+- **GIVEN** an empty database
+- **WHEN** `pending_migrations/1` runs
+- **THEN** it returns every migration version and creates no table
+
+### Requirement: `deployment/FR-392` - the health contract answers 200 only on a database that is ready
+
+`LagrangeApp.Health.check/1` SHALL return `{200, body}` only when the repo answers a query and `pending_migrations/1` is `[]`, with `body.status` `"ok"`. Otherwise it SHALL return `{503, body}` with `body.status` `"error"` and `body.reason` one of `"database_unreachable"`, `"migrations_pending"` or `"migrations_unknown"`, the last when the count itself fails; `migrations_pending` SHALL add `body.pending`, the number of versions. `LagrangeApp.Health.Plug` SHALL send that answer as JSON with a product version header the product names. The contract is the handler that `deployment/FR-387` requires of a served product, and the function SHALL be callable from the `serve.pending` expression without a web request.
+
+#### Scenario: a ready database is 200 {#deployment/FR-392/S1}
+- **GIVEN** a migrated database
+- **WHEN** `check/1` runs
+- **THEN** it returns `{200, %{status: "ok"}}`
+
+#### Scenario: an empty database is 503 with a reason {#deployment/FR-392/S2}
+- **GIVEN** the empty database of 2026-11-13, with no tables
+- **WHEN** `check/1` runs
+- **THEN** it returns `{503, %{status: "error", reason: "migrations_pending", pending: n}}` with `n` above 0
+
+#### Scenario: an unreachable database is 503 {#deployment/FR-392/S3}
+- **GIVEN** a repo whose connection is refused
+- **WHEN** the plug answers a request
+- **THEN** the status is 503 and the body reason is `database_unreachable`
+
+#### Scenario: a failing count is 503, not a crash {#deployment/FR-392/S4}
+- **GIVEN** a repo that answers a query but whose count raises
+- **WHEN** `check/1` runs
+- **THEN** it returns 503 with reason `migrations_unknown`
+
+### Requirement: `deployment/FR-414` - a converge of a converged host reports no change
+
+A `mix host.converge` of a loop host that the previous converge left in the
+declared state, with no edit of the declaration between them, SHALL report
+`changed=0`. In the `loop_host` role the retire task SHALL count a unit of a
+retired account only when it is enabled by a link or active, never when it
+is static; the plugin task SHALL report a change only when the recorded
+marketplace or plugin entry differs after its `claude plugin` call; and the
+sharing task SHALL treat an entry as unshared only when its group is not the loop group, its group lacks a bit its owner has, or it is a directory without set-group-ID, so a read-only entry that its group can read is shared, and SHALL report every repair as a change.
+
+#### Scenario: a retired account with a static unit is not retired again {#deployment/FR-414/S1}
+- **GIVEN** a retired account whose `lagrange-green.service` is static and whose other units are disabled and stopped
+- **WHEN** the loop play converges
+- **THEN** the retire task reports `ok`, and no `systemctl disable` or `stop` runs
+
+#### Scenario: an update that moves nothing is not a change {#deployment/FR-414/S2}
+- **GIVEN** an installed plugin recorded at a commit other than the checkout's, and a `claude plugin update` that leaves the record as it was
+- **WHEN** the loop play converges
+- **THEN** the plugin task reports `ok`
+
+#### Scenario: a read-only entry is shared and a missing owner bit is a change {#deployment/FR-414/S3}
+- **GIVEN** a converged host with shared checkouts, a file of mode `0444` owned by the account below the checkout, then a file of mode `0644` owned by the account
+- **WHEN** the loop play converges after each
+- **THEN** the `0444` file stays `0444` and the sharing task reports `ok`, the `0644` file becomes `0664` and the sharing task reports `changed`

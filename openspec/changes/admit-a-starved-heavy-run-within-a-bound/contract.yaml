@@ -1,0 +1,69 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1408/S1
+    test: test/gatehouse/heavy_aging_test.exs
+    app: gatehouse
+  - id: testing/FR-1408/S2
+    test: test/gatehouse/heavy_aging_test.exs
+    app: gatehouse
+  - id: testing/FR-1408/S3
+    test: test/gatehouse/gate_slot_test.exs
+    app: gatehouse
+  - id: testing/FR-1408/S4
+    test: test/gatehouse/heavy_aging_test.exs
+    app: gatehouse
+  - id: testing/FR-1408/S5
+    test: test/gatehouse/heavy_aging_test.exs
+    app: gatehouse
+  - id: testing/FR-1409/S1
+    test: test/gatehouse/heavy_load_window_test.exs
+    app: gatehouse
+  - id: testing/FR-1409/S2
+    test: test/gatehouse/heavy_load_window_test.exs
+    app: gatehouse
+  - id: testing/FR-1409/S3
+    test: test/gatehouse/heavy_load_window_test.exs
+    app: gatehouse
+  - id: testing/FR-1409/S4
+    test: test/gatehouse/gate_slot_test.exs
+    app: gatehouse
+  - id: testing/FR-1410/S1
+    test: test/gatehouse/heavy_abandon_test.exs
+    app: gatehouse
+  - id: testing/FR-1410/S2
+    test: test/gatehouse/heavy_abandon_test.exs
+    app: gatehouse
+  - id: testing/FR-1410/S3
+    test: test/gatehouse/heavy_abandon_test.exs
+    app: gatehouse
+  - id: testing/FR-1410/S4
+    test: test/gatehouse/heavy_abandon_test.exs
+    app: gatehouse
+  - id: testing/FR-1410/S5
+    test: test/gatehouse/heavy_abandon_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-605/S1
+    test: test/lagrange/loop/load_admission_aged_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-605/S2
+    test: test/lagrange/loop/load_admission_aged_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-605/S3
+    test: test/lagrange/loop/load_admission_aged_test.exs
+    app: lagrange_loop
+  - id: deployment/FR-449/S1
+    test: test/loop_host_lane_gate_aged_test.exs
+    app: lagrange_host
+  - id: deployment/FR-449/S2
+    test: test/loop_host_lane_gate_aged_test.exs
+    app: lagrange_host
+  - id: deployment/FR-449/S3
+    test: test/loop_host_lane_gate_aged_test.exs
+    app: lagrange_host

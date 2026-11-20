@@ -38,37 +38,48 @@ Three independent defects, each in one module:
 
 `--subject TEXT` (a lane's explicit choice), then `{subject: TEXT}` on
 the task line (the author's choice, read by both the lane and the
-loop), then the closing note's optional `subject` (the loop's coder),
-then the task text. Each goes through the same cut at 50 characters.
-`TaskCommit.message/3` takes the subject source in its options; the
-trailers stay as they are.
+loop), then the closing note's optional `subject` (the loop's coder).
+Each goes through the same first-sentence cut at 50 characters. With
+none of them, the subject is the change's title and the task id
+(SCR-002): the change name without a leading number, hyphens read as
+spaces, first letter capitalised, cut at a whole word so the subject
+with the id fits 50 characters. The task's text is never the subject:
+it is a test plan, and in a product whose tasks are not English the
+product's commit-msg hook refuses it. `TaskCommit.message/4` takes the
+given subjects in its options; the trailers stay as they are.
 
 Considered: translate the subject automatically. Not adopted: it needs a
-model call in a commit path, and a wrong subject is worse than a refusal
-that names the fix.
+model call in a commit path. Considered: a clause cut of the task text
+(SCR-001). Superseded by SCR-002: a cut of text in another language still
+fails the hook.
 
-### D2. The loop asks for the subject when it will be needed
+### D2. The note's subject is an optional summary
 
 `Lagrange.Loop.Prompt` adds the `subject` field to the closing note's
-schema as optional, and the coder prompt asks for it when the task text
-holds a character outside ASCII and the task carries no `{subject:}`.
-The runner passes it to `TaskCommit.message/3`.
+schema as optional, described as a short English summary of the task's
+change. It is never required: without it the title and the task id are
+the subject. The runner passes it to `TaskCommit` below the marker.
 
 ### D3. node_modules beside each tracked package.json
 
 `Gatehouse.Handback` lists the lane's tracked `package.json` files with
 `git ls-files`, and for each one's directory clones `node_modules` with
-the same `cp -c -R` it uses for `deps`. A tracked `package.json` without
-`node_modules` beside it is a finding before the merge, naming the
-directory and that the lane's setup (`mix gatehouse.lane.new`)
-installs it. `LaneNew` is not called: the hand-back copies, it does not
+the same `cp -c -R` it uses for `deps`, when the lane holds it. A
+tracked `assets/package.json` without `assets/node_modules` is a finding
+before the merge, naming `assets` and that the lane's setup (`mix
+gatehouse.lane.new`) installs it; `assets` is the one directory that setup
+installs (`Gatehouse.OpenSpec.LaneNew.node_modules/3`), and any other
+tracked `package.json` without `node_modules` is skipped (SCR-003). `LaneNew` is not called: the hand-back copies, it does not
 install.
 
 ### D4. The default account's config dir is a loop setting
 
 `loop: [config_dir:]` in the product's settings, default
 `Path.join(System.user_home!(), ".claude")` of the loop's user. The
-default account's `env` sets `CLAUDE_CONFIG_DIR` to it, and
+default account's `env` sets `CLAUDE_CONFIG_DIR` to `config_dir:` when it
+names one and unsets it otherwise, so the CLI reads its own default: the
+CLI on macOS reads a named default dir as signed out (SCR-005). The account's
+dir is still `~/.claude` for its limit holds, and
 `LimitHold.account/0` and `Skills` read it through `Config` instead of
 the environment. An account named in the host profile keeps its own dir.
 

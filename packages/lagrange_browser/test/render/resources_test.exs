@@ -312,10 +312,16 @@ defmodule LagrangeBrowser.Render.ResourcesTest do
         _url, _opts -> ok("x", "image/png")
       end
 
-      {elapsed, {:ok, %{resources: map, notes: [note]}}} =
-        :timer.tc(fn -> Resources.prefetch(html, dir, fetch: fetch, per_resource_ms: 200) end)
+      # an hour of budget, so only the per-resource cut can end the call; a
+      # prefetch that waits on the hang ends the test at its timeout
+      assert {:ok, %{resources: map, attempted: attempted, notes: [note]}} =
+               Resources.prefetch(html, dir,
+                 fetch: fetch,
+                 per_resource_ms: 200,
+                 budget_ms: 3_600_000
+               )
 
-      assert div(elapsed, 1000) < 2_000
+      assert MapSet.member?(attempted, "https://slow.test/a.png")
       assert Map.keys(map) == ["https://fast.test/b.png"]
       assert note =~ "https://slow.test/a.png (timed out)"
     end

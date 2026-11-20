@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `mix lagrange_gen.gen.owner_list RESOURCE` puts a table of the resource's rows, newest first, on the owner page at `/owner`, with its test; it adds the owner area when there is none (`platform/FR-273`).
 - `mix lagrange.lessons` (`verification/FR-1015`, `FR-1017`) promotes the lessons
   journal's recurring or costly signatures to `openspec/lessons.tsv` and prints a
   capped proposal draft for each; `add` appends a review, agent-correction or CI row

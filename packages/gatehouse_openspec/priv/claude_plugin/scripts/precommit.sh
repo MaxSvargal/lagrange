@@ -1,15 +1,21 @@
 #!/usr/bin/env bash
 # PreToolUse on Bash: the front of the commit gate (testing/FR-1033). Each
 # `git commit` of the command is graded in the checkout it commits in, read
-# from its -C options, else the hook's cwd (verification/FR-1050); a commit
-# into a directory with no .gatehouse.exs above it passes. In each such
+# from its -C options, a `cd` before it and the variables the command
+# assigns, else the hook's cwd (verification/FR-1050); a commit into a
+# directory with no .gatehouse.exs above it passes, and one whose directory
+# the hook cannot expand is refused. In each such
 # checkout the commit is refused when the commit it builds on holds a red
 # precommit verdict, naming that commit, its failed steps and the first
 # finding of each; `--amend` builds on the red commit's parent, so it is how
-# the agent repairs one. Then the guards that judge who wrote what run with
-# GATEHOUSE_ACTOR=agent, `readonly` and `test_integrity`, and a failure
-# blocks the commit with its report. The rest of `mix precommit` runs after
-# the commit, from background-gate.sh.
+# the agent repairs one. For a session with no actor, the guards that judge
+# who wrote what then run with GATEHOUSE_ACTOR=agent, `readonly` and
+# `test_integrity`, and a failure blocks the commit with its report; the rest
+# of `mix precommit` runs after the commit, from background-gate.sh. A
+# subagent's command (the input holds agent_id) runs with an actor
+# (actor-env.sh), so its commit is the gate (testing/FR-1344): the git
+# pre-commit hook runs those guards as steps of the gate, in the commit's own
+# checkout, and this hook starts no `mix`.
 set -u
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -18,7 +24,21 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 input=$(cat)
 command=$(jq -r '.tool_input.command // ""' <<<"$input")
-roots=$(commit_dirs "$command" "$(jq -r '.cwd // ""' <<<"$input")" | gated_roots)
+dirs=$(commit_dirs "$command" "$(jq -r '.cwd // ""' <<<"$input")")
+agent=$(jq -r '(.agent_id // "") | tostring' <<<"$input")
+
+# verification/FR-1050: a commit whose directory names a variable, a $( ) or
+# a backquote the hook cannot expand is refused; it never guesses a checkout.
+unresolved=$(sed -n 's/^unresolved://p' <<<"$dirs")
+if [ -n "$unresolved" ]; then
+  while IFS= read -r path; do
+    printf 'Refused: the commit hook cannot tell which checkout `git -C %s commit` commits in.\n' "$path" >&2
+  done <<<"$unresolved"
+  printf 'Name it as written on disk: `git -C <absolute path> commit`.\n' >&2
+  exit 2
+fi
+
+roots=$(gated_roots <<<"$dirs")
 [ -n "$roots" ] || exit 0
 
 # verification/FR-1106: a blocked commit is one friction ledger row, written
@@ -56,8 +76,10 @@ grade() {
     fi
   fi
 
+  [ -z "$agent" ] || return 0
+
   for step in readonly test_integrity; do
-    if ! output=$(cd "$dir" && GATEHOUSE_ACTOR=agent mix gatehouse.step "$step" 2>&1); then
+    if ! output=$(cd "$dir" && kit_export "$dir" && GATEHOUSE_ACTOR=agent mix gatehouse.step "$step" 2>&1); then
       friction "$step" "fix the failed step above; \`mix fix\` runs the mechanical ones"
       printf '%s\n' "$output" >&2
       return 2

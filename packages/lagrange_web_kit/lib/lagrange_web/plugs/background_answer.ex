@@ -22,7 +22,7 @@ defmodule LagrangeWeb.Plugs.BackgroundAnswer do
   import Plug.Conn
 
   @header "x-background-submit"
-  @document_header "x-axonn-document"
+  @document_header "x-lagrange-document"
 
   @doc "The request header `app.js` sets on a background submit."
   def header, do: @header

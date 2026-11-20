@@ -127,3 +127,87 @@ then the lane-mode landing test, then SCR-001's decision.
 ## Open Questions
 
 None.
+
+## Amendment 2026-11-18 (rules and gates review)
+
+Grounding, checked on this tree:
+
+- `packages/lagrange_loop/lib/lagrange/loop/preflight.ex:72-82`:
+  `protocol/1` calls `Skills.find(root, "lagrange-lane-protocol")` and
+  passes on `{:ok, _}`, whatever the copy says.
+- `Lagrange.Loop.Skills` already resolves a skill to its directory
+  (`resolve/3`) and hashes it (`hash/1`, used by the run record of
+  `coding-loop/FR-144`), so the run shows which text ran but nothing
+  compares it with the shipped text.
+- `packages/gatehouse_openspec/.claude-plugin/plugin.json` says version
+  `0.2.0` while `packages/gatehouse_openspec/mix.exs` says `0.1.0`, so a
+  version string does not identify the skill text.
+- Rules review F8: a product's tracked `lagrange-lane-protocol` says
+  "Never push" and commit per task, against the shipped skill, and the
+  product's read-only list protects `.claude/skills/lagrange-` so no agent
+  can refresh it.
+
+### D6. Compare hashes with the resolved package, refuse any difference
+
+Preflight resolves each `lagrange-*` skill the roles invoke (the lane
+protocol for every session, `skills: [review:]` when it is a `lagrange-*`
+name) and compares `Skills.hash/1` of the found directory with
+`Skills.hash/1` of `Application.app_dir(:gatehouse_openspec,
+"priv/claude_plugin/skills/<name>")`. Equal passes; anything else stops
+the start. The hash decides for a plugin source too, since the plugin
+version and the package version disagree today. An installed copy from
+`mix gatehouse.openspec.skills` is byte-equal and passes; a vendored,
+edited copy fails. Alternative: compare the plugin version. Rejected: two
+version strings exist and neither changes with a skill edit.
+
+Enforcement: `Lagrange.Loop.Preflight`, which `mix lagrange.loop` runs
+before any turn; the check replaces `protocol/1`.
+
+### D7. Product lines live in an extension skill
+
+A product that needs more lane rules writes its own skill and names it
+under `loop: [skills: [extends: %{"lagrange-lane-protocol" => name}]]`.
+`Lagrange.Loop.Prompt` names the extension right after the Lagrange
+skill, and the shipped skill's opening says to load the extension the
+prompt names. Preflight resolves the extension and refuses a
+`lagrange-` name, so a product cannot ship a second copy under a
+Lagrange name. Alternative: let the product patch the shipped skill
+through overrides. Rejected: two texts for one skill is the drift F8
+found.
+
+Enforcement: `Lagrange.Loop.Preflight` (resolution and name) and
+`Lagrange.Loop.Prompt` (order), both under `lagrange_loop`'s tests.
+
+### D8. The rule block is generated from the registry
+
+The skills' rule lines move into one block per skill between
+`<!-- rules: generated -->` and `<!-- rules: end -->`. The block is the
+output of the rules registry's generator (owned by
+`declare-every-rule-in-one-registry`) for the skill's actor and role. The
+plugin test regenerates each block and compares; it also fails a
+generated line repeated outside the block, so a rule has one text. The
+markers of `coding-loop/FR-147` (`git -C`, `--no-verify`, `git stash`)
+then come from registry entries, and the FR-147 test keeps passing.
+Prose that is not a rule (how to write a hand-back, examples) stays
+hand-written outside the block.
+
+Enforcement: `test/claude_plugin_test.exs` in `gatehouse_openspec`, run
+by `mix precommit`.
+
+### Reuse record (amendment)
+
+Checked: `Lagrange.Loop.Skills` (`resolve/3`, `hash/1`, reused as they
+are), `Gatehouse.OpenSpec.SkillsInstall` (records the SHA-256 of what it
+installs; the installed copy matches by construction, so preflight needs
+no second record), `Lagrange.Loop.Config` (`skills:` section, which gains
+`extends:`), `Lagrange.Loop.Prompt`, `gatehouse.doc_rules` (the generator
+the registry change extends; this change calls it, it does not add one).
+
+### Forward review (amendment)
+
+- Deletes: `Preflight.protocol/1`'s name-only test and the hand-written
+  rule lines of the three shipped skills.
+- A product with an edited tracked copy stops at its next loop start;
+  the line names the fix, and the product's own change deletes the copy.
+- Tasks 7.3 runs only after the registry's generator lands; 7.1 and 7.2
+  do not wait for it.

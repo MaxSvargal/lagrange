@@ -33,7 +33,7 @@ defmodule LagrangeWeb.Live.LocaleHook do
   The re-mount also rebuilds the scope, so a later run records the new
   language.
   """
-  @moduledoc tier: :internal, facade: LagrangeWeb.Shell.Hooks
+  @moduledoc tier: :internal, facade: LagrangeWeb.Hooks
 
   require Logger
 
@@ -91,5 +91,10 @@ defmodule LagrangeWeb.Live.LocaleHook do
 
   defp switch(_event, _params, socket), do: {:cont, socket}
 
-  defp chosen(value), do: Enum.find(Locale.values(), &(Atom.to_string(&1) == value))
+  defp chosen(value) do
+    case Locale.match(value) do
+      {:ok, locale} -> locale
+      :error -> nil
+    end
+  end
 end

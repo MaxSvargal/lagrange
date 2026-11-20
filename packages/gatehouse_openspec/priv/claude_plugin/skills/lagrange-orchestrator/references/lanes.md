@@ -45,7 +45,13 @@ runner changes nothing a reviewer reads. You never push a lane branch by hand: e
    A requirement about a gate run goes under `specs/gates/`, one about
    determinism or isolation under `specs/test-isolation/`, and one about
    the kit or its fixtures under `specs/test-kit/`, each with an id from
-   `mix gatehouse.openspec.id_next` for that capability.
+   `mix gatehouse.openspec.id_next` for that capability. The loop's
+   requirements go under `landing`, `coder-sessions`, `loop-watch`,
+   `loop-resources`, `staging-deploy` or `skill-install`; spec checks
+   under `spec-process`; derived tests, mutation runs, the failure
+   journal and the boundary compiler under `derived-tests`,
+   `mutation-testing`, `gate-lessons` and `boundary-compiler`; host
+   rules under `host-hardening`, `host-backup` or `loop-host`.
 4. While lanes run, do proactive work and ask the operator product
    questions. Do not wait idle on a lane.
 

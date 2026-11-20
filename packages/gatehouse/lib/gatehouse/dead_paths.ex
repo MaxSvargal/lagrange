@@ -29,6 +29,7 @@ defmodule Gatehouse.DeadPaths do
     [:bookkeeping, :hints],
     [:compile_connected, :baseline],
     [:memory, :baseline],
+    [:step_inputs, :baseline],
     [:boundary, :baseline],
     [:boundary, :apps],
     [:boundary, :exemptions],

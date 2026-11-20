@@ -50,7 +50,10 @@ defmodule Gatehouse.OpenSpec.IdReservationTest do
         :exit_status,
         :stderr_to_stdout,
         args: ["-e", @caller, dir | argv],
-        env: [{~c"ERL_LIBS", String.to_charlist(Path.join(Mix.Project.build_path(), "lib"))}]
+        env: [
+          {~c"ERL_LIBS", String.to_charlist(Path.join(Mix.Project.build_path(), "lib"))},
+          {~c"GATEHOUSE_BASE", false}
+        ]
       ])
 
     assert_receive {^port, {:data, "ready\n"}}, 60_000

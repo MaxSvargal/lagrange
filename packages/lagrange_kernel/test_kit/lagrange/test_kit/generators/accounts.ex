@@ -9,8 +9,6 @@ if Mix.env() == :test do
     @moduledoc tier: :public
     use Ash.Generator
 
-    alias Lagrange.Platform.TestSupport.Generators.Tenancy
-
     @doc "An actor permitted to drive tenant lifecycle actions."
     def platform_admin(overrides \\ %{}) do
       Map.merge(%{id: Ash.UUID.generate(), platform_admin?: true}, overrides)
@@ -48,27 +46,6 @@ if Mix.env() == :test do
     def confirmed_user(opts \\ []) do
       {user, password} = user(opts)
       {Ash.Seed.update!(user, %{confirmed_at: DateTime.utc_now()}), password}
-    end
-
-    @doc """
-    An account with a domain-join offer (`accounts/FR-013`): an active
-    organization admitting a domain by a verified, joining claim, and a
-    confirmed account at that domain with no membership. Returns
-    `{tenant, user}`.
-    """
-    @spec domain_offer() :: {Lagrange.Tenancy.Tenant.t(), Lagrange.Accounts.User.t()}
-    def domain_offer do
-      domain = "d#{System.unique_integer([:positive])}.example.test"
-      tenant = Tenancy.active_tenant()
-      {claimant, _} = confirmed_user(email: "c#{System.unique_integer([:positive])}@#{domain}")
-      membership(claimant, tenant)
-
-      claim = Lagrange.Accounts.claim_email_domain!(tenant.id, domain, actor: claimant)
-      claim = Lagrange.Accounts.mark_email_domain_verified!(claim, authorize?: false)
-      Lagrange.Accounts.set_domain_joining!(claim, true, actor: claimant)
-
-      {user, _} = confirmed_user(email: "p#{System.unique_integer([:positive])}@#{domain}")
-      {tenant, user}
     end
 
     @doc "Grants a user membership in an organization through `:grant`."

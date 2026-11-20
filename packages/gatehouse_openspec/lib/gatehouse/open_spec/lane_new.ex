@@ -1,19 +1,19 @@
 defmodule Gatehouse.OpenSpec.LaneNew do
   @moduledoc """
-  Creates a lane worktree ready to commit in (`testing/FR-1109`): `git
-  worktree add -b lane/NAME DIR BASE`, the directories the invoking
-  checkout's `deps/`, `_build/` and `assets/node_modules` resolve to cloned
-  in (copy-on-write where the OS allows), never a link to them, `npm ci`
-  in `assets` instead when there is no `node_modules` to clone, then the session hook's
-  once-per-lock preparation (`testing/FR-1003`) run on it, which also
-  installs the githooks. Refuses an existing branch or directory before
-  touching anything. With a change, claims it for the lane on the claims
-  remote first (`coding-loop/FR-241`) and creates nothing when the claim is
-  taken or the remote does not answer, dropping the claim when the
-  worktree is not added. A base on a remote (`REMOTE/BRANCH`) is fetched
-  first and the lane starts at the fetched tip; any other base must be a
-  commit some remote holds, and `local` starts the lane at the invoking
-  checkout's HEAD.
+  Creates a lane worktree ready to commit in (`testing/FR-1109`): `git worktree
+  add -b lane/NAME DIR BASE`, the directories the invoking checkout's `deps/`,
+  `_build/` and `assets/node_modules` resolve to cloned in (copy-on-write where
+  the OS allows), never a link to them, `npm ci` in `assets` instead when there
+  is no `node_modules` to clone, then the session hook's once-per-lock
+  preparation (`testing/FR-1003`) run on it, which also installs the githooks.
+  Refuses an existing branch or directory before touching anything. With a
+  change, claims it for the lane on the claims remote first
+  (`coding-loop/FR-241`) and creates nothing when the claim is taken or the
+  remote does not answer, dropping the claim when the worktree is not added. A
+  base on a remote (`REMOTE/BRANCH`) is fetched first and the lane starts at the
+  fetched tip; any other base must be a commit some remote holds, and `local`
+  starts the lane at the invoking checkout's HEAD. A kit that is no directory
+  creates nothing; else its path is the lane's `lagrange-path` (`create/3`).
   """
 
   alias Gatehouse.OpenSpec.IdClaims
@@ -34,7 +34,13 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   `:base` (default the upstream of the base branch, else the base branch;
   `local` for this checkout's HEAD), `:dir` (default `default_dir/2`),
   `:branch` (default `lane/NAME`), `:env` (extra environment for the
-  preparation) and `:change` (the change the lane claims).
+  preparation), `:change` (the change the lane claims) and `:kit` (the kit checkout,
+  expanded against the current directory: refused before anything else when
+  it is not a directory, else its absolute path is written to `lagrange-path`
+  in the worktree's own git directory before the preparation, which runs with
+  it as `LAGRANGE_PATH`, `verification/FR-1300`).
+  A created worktree appends `lane_setup`, the seconds of each stage and
+  whether its build was warm (`verification/FR-1352`).
   """
   @spec create(Path.t(), String.t(), keyword()) :: {:ok, Path.t()} | {:error, String.t()}
   def create(root, name, opts \\ []) do
@@ -42,14 +48,67 @@ defmodule Gatehouse.OpenSpec.LaneNew do
     dir = Path.expand(opts[:dir] || default_dir(root, name))
     base = opts[:base] || default_base(root)
 
-    with :ok <- check_name(name),
+    kit = opts[:kit] && Path.expand(opts[:kit])
+    env = opts[:env] || []
+
+    with :ok <- check_kit(kit),
+         :ok <- check_name(name),
+         :ok <- make_room(root),
          :ok <- check_free(root, branch, dir),
          :ok <- claim(root, branch, opts[:change]),
-         :ok <- root |> start(branch, dir, base) |> unclaim(root, opts[:change]),
-         :ok <- clone_in(root, dir),
-         :ok <- node_modules(root, dir, opts[:env] || []) do
-      prepare(dir, opts[:env] || [])
+         {:ok, worktree_s} <-
+           timed(fn -> root |> start(branch, dir, base) |> unclaim(root, opts[:change]) end),
+         warm? = warm?(root, dir),
+         {:ok, copy_s} <-
+           timed(fn ->
+             with :ok <- warm(root, dir, env),
+                  :ok <- write_kit(dir, kit),
+                  do: node_modules(root, dir, env)
+           end) do
+      {hook_s, prepared} = :timer.tc(fn -> prepare(dir, env) end, :millisecond)
+      stages = %{"worktree_s" => worktree_s, "copy_s" => copy_s, "hook_s" => hook_s / 1000}
+      setup(root, name, stages, warm?)
+      prepared
     end
+  end
+
+  defp timed(stage) do
+    case :timer.tc(stage, :millisecond) do
+      {ms, :ok} -> {:ok, ms / 1000}
+      {_ms, error} -> error
+    end
+  end
+
+  # verification/FR-1352: a failed write is a note; the lane stands.
+  defp setup(root, name, stages, warm?) do
+    data =
+      Map.merge(stages, %{
+        "lane" => Gatehouse.Events.key(name),
+        "total_s" => Float.round(Enum.sum(Map.values(stages)), 3),
+        "warm" => warm?
+      })
+
+    case Gatehouse.Events.append(root, "lane_setup", data, source: "lane.new") do
+      :ok -> :ok
+      {:error, line} -> IO.puts(:stderr, "gatehouse.lane.new: " <> line)
+    end
+  end
+
+  # Below the prepush floor of `Gatehouse.Disk`, the worktrees whose work the
+  # base holds go first (`testing/FR-1341`). It never refuses the lane.
+  defp make_room(root) do
+    case Gatehouse.Disk.status(:prepush, root: root) do
+      {:environment, :disk, line} ->
+        Mix.shell().info(line)
+        report = fn text -> Mix.shell().info(text) end
+        %{freed: freed} = Gatehouse.Worktrees.Prune.run(root, report: report)
+        Mix.shell().info("freed #{Gatehouse.Disk.size(freed)} before creating the lane")
+
+      _ ->
+        :ok
+    end
+
+    :ok
   end
 
   defp default_base(root) do
@@ -59,6 +118,21 @@ defmodule Gatehouse.OpenSpec.LaneNew do
       {out, 0} -> String.trim(out)
       _ -> base
     end
+  end
+
+  defp check_kit(nil), do: :ok
+
+  defp check_kit(kit) do
+    if File.dir?(kit),
+      do: :ok,
+      else: {:error, "--kit #{kit} is not a directory; nothing created"}
+  end
+
+  defp write_kit(_dir, nil), do: :ok
+
+  defp write_kit(dir, kit) do
+    {git_dir, 0} = git(dir, ["rev-parse", "--path-format=absolute", "--git-dir"])
+    File.write!(Path.join(String.trim(git_dir), "lagrange-path"), kit <> "\n")
   end
 
   defp check_name(name) do
@@ -151,6 +225,35 @@ defmodule Gatehouse.OpenSpec.LaneNew do
     case git(root, ["worktree", "add", "-q", "-b", branch, dir, base]) do
       {_, 0} -> :ok
       {out, _} -> {:error, "git worktree add failed:\n" <> String.trim(out)}
+    end
+  end
+
+  # The lane's `deps/` and `_build/` from the checkout's (`testing/FR-1339`): warmed when the lane's `mix.lock`
+  # equals the checkout's, cloned as before (`testing/FR-1109`) when it differs, for `deps.get` to bring to the
+  # lock. A refusal of the warm step is a note on stderr and the lane is still made, as `node_modules/3` does,
+  # since a lane without a warm build still works.
+  defp warm?(root, dir),
+    do:
+      File.dir?(Path.join(root, "_build")) and
+        File.read(Path.join(root, "mix.lock")) == File.read(Path.join(dir, "mix.lock"))
+
+  defp warm(root, dir, env) do
+    if warm?(root, dir) do
+      case Gatehouse.OpenSpec.Warm.warm(dir, from: root, env: env, mix: mix_in(env)) do
+        {:ok, _} -> :ok
+        {:error, message} -> IO.puts(:stderr, "gatehouse.lane.new: " <> message)
+      end
+    else
+      clone_in(root, dir)
+    end
+
+    :ok
+  end
+
+  # The `mix` first on the `PATH` the caller gave, when it gave one.
+  defp mix_in(env) do
+    with {_, path} <- List.keyfind(env, "PATH", 0) do
+      path |> String.split(":") |> Enum.map(&Path.join(&1, "mix")) |> Enum.find(&File.regular?/1)
     end
   end
 

@@ -107,7 +107,7 @@ defmodule Lagrange.Engine.Roles.Reply do
 
   def stated?(_item, _non_empty, _may_be_empty), do: false
 
-  # ⚠️ `LagrangeWeb.Shell.PartialJson.complete/1` judges fences the
+  # ⚠️ The product's partial-JSON repair judges fences the
   # same way on purpose, without calling this: this one is all-or-nothing control
   # flow, that one salvages a half-arrived reply. Change both.
   #

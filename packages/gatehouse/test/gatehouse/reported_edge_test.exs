@@ -1,7 +1,12 @@
 # protects: testing/FR-059/S4 -- a domain edge over its baseline is reported, never failing the gate
 defmodule Gatehouse.ReportedEdgeTest do
-  use ExUnit.Case, async: false
-  # Sync: node_global -- the graph task finds `.gatehouse.exs` from the working directory.
+  use ExUnit.Case, async: true
+
+  # The root the tasks find, scoped to this test in place of its working directory.
+  defp in_root(dir, fun) do
+    Gatehouse.Config.put_scoped(:root, dir)
+    fun.()
+  end
 
   alias Gatehouse.Gates
 
@@ -32,7 +37,7 @@ defmodule Gatehouse.ReportedEdgeTest do
     step = %{Gatehouse.Steps.step(:graph) | needs: []}
 
     assert {%{status: :warned, message: message}, {:warned, "graph"}} =
-             File.cd!(dir, fn ->
+             in_root(dir, fn ->
                [result] = Gates.run([step])
                {result, Gates.report("precommit", [result])}
              end)

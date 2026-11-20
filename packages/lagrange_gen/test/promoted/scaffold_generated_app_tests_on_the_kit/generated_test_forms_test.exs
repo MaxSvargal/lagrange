@@ -356,8 +356,8 @@ defmodule Lagrange.Promoted.ScaffoldGeneratedAppTestsOnTheKit.GeneratedTestForms
             line = Enum.at(lines, index)
 
             for row <- surface, row.practice == practice do
-              assert String.contains?(line, entry(row.entry)),
-                     "#{name}: #{practice} does not name #{entry(row.entry)}"
+              assert String.contains?(line, entries(row.entry)),
+                     "#{name}: #{practice} does not name #{Enum.join(entries(row.entry), " or ")}"
             end
 
             {practice, index}
@@ -371,9 +371,11 @@ defmodule Lagrange.Promoted.ScaffoldGeneratedAppTestsOnTheKit.GeneratedTestForms
     end
   end
 
-  defp entry({:use, module}), do: module |> Module.split() |> List.last()
-  defp entry({:tag, tag}), do: "@tag :#{tag}"
-  defp entry({_module, function, arity}), do: "#{function}/#{arity}"
+  # A tag is named bare (`@tag :quarantine`) or with its value (`@tag tmp_dir: ...`, the
+  # run-folder form that testing-practices.md P10 asks for instead of a bare `@tag :tmp_dir`).
+  defp entries({:tag, tag}), do: ["@tag :#{tag}", "@tag #{tag}:"]
+  defp entries({:use, module}), do: [module |> Module.split() |> List.last()]
+  defp entries({_module, function, arity}), do: ["#{function}/#{arity}"]
 
   describe "an upgrade of an app generated before the kit" do
     @describetag scenario: "testing/FR-058/S5"

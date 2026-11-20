@@ -70,6 +70,17 @@ count from the formatter's events. It prints the totals line when a lane
 ends. `SerialReport.step_rows/1` takes the gate: ten for `prepush`, five
 otherwise.
 
+Implementation note (2026-11-19, task 3.1): `Lanes` had no gate identity, so
+the prepush's `affected` step passes `--gate-name prepush` to `mix
+test.affected`; `Lanes.affected/2` turns it into the `gate:` option of
+`Lanes.run/3`, which reaches `Gatehouse.Tests.LaneTotals.print/7` and
+`SerialReport.print_step/5`. Without the flag (precommit, a person's run) the
+step prints no totals and five rows. The formatter's events stay in the lane's
+VM, so the totals read the lane's ExUnit result line for the test count and
+the lane's test files for the modules: the files its arguments name, else
+every `test/**/*_test.exs` of its directory, async when the file says
+`async: true`.
+
 ### D5. Split by requirement, not by size
 
 Each split module takes whole `describe` blocks of one requirement group,
@@ -106,7 +117,7 @@ let another proof start on the same loaded cores. Decided by the owner,
 
 Moved from `slim-the-docker-tier` Decision 13 with task 12.1 (now 2.0) on 2026-11-16.
 
-Both steps get the pass store's existing key form (`testing/FR-003`) over a project's inputs: its files outside `test/`, `deps/`, `_build/`, `mix.lock`, the files of in-repo path dependencies (Boundary checks calls into them), the step's config (`.boundary.exs`, `.sobelow-skips.tsv`, the step's `.gatehouse.exs` entry) and the tool version from `mix.lock`. `gates/FR-006` already plans sobelow by changed paths at precommit; this adds the prepush skip.
+Both steps get the pass store's existing key form (`testing/FR-003`) over a project's inputs. For `sobelow`: its files outside `test/`, `deps/`, `_build/`, the step's config (`.sobelow-skips.tsv`, the step's `.gatehouse.exs` entry) and the tool version from `mix.lock`, since Sobelow scans only the project's own source. For `boundary.packages`: the same, `mix.lock`, `.boundary.exs` and the files of in-repo path dependencies the project compiles against at runtime (Boundary checks calls into them). A path dependency declared `only: [:dev, :test]` with `runtime: false` enters only through the files the project's `mix.exs` evaluates from it (for example `deps/gatehouse/priv/mix/gate_slot.exs`) and the files of its modules the project's `lib` names, so a gatehouse `lib` change no longer reruns 25 projects (SCR-001). A project whose dependency declarations cannot be read is run. `gates/FR-006` already plans sobelow by changed paths at precommit; this adds the prepush skip.
 
 - Saving: `boundary.packages` 43 to 373 s and `sobelow` 75 to 524 s, mostly skipped on a run touching one to three packages (ESTIMATED 70 to 85 % of each). Sobelow runs beside the suites, so its saving is machine time; boundary's is on the critical path.
 - Could miss: an input outside the hash (an environment variable a project reads at compile time, a config file outside the project).
@@ -123,6 +134,12 @@ Moved from `slim-the-docker-tier` Decision 12 with task 11.1 (now 2.4) on 2026-1
 - Saving: most of the 226 s late start, on the critical path (ESTIMATED 150 to 200 s; the remaining wait is the slowest package the first lanes need). On a change that touches `gatehouse`, which 25 of 26 packages depend on by path, D9 skips little, and this edge still lets the first packages' lanes start before the whole step ends.
 - Could miss: a lane reading a dependency's build that is still being written (a race, seen as a spurious compile error or a stale beam).
 - Closed by: the edge covers path dependencies; a lane whose package graph cannot be read waits for the whole step, as today; the scenario test runs a dependent package against a slow fake writer.
+
+Amended by SCR-005 (accepted 2026-11-19) with three decisions:
+
+- D10a, a compile wait per directory. `Gatehouse.Tests.Lanes.compile_lane_dirs/4` compiles a lane directory once its packages are ready in the build registry, and always before that directory's first lane. A ready directory's lanes start without waiting for the other directories. A directory whose compile fails starts none of its lanes and fails the run with its output (`testing/FR-1229/S4`). Lanes that have already started run to their end.
+- D10b, a build registry for the whole VM (`Gatehouse.Tests.BuildRegistry`). The gate opens it before the suites step or any writer starts. It lists each writer that reports per package with the packages that writer will build, so a lane can never miss a writer that has not started yet. A writer marks a package done or failed as it finishes it; a package skipped on its hash (D9) is marked done at once. When a writer ends, it marks every package it still holds: done on a pass, failed otherwise. A directory is ready when every listed writer has marked its package and that package's in-repo path dependencies done. A failed mark starts no lane of the directory. With no registry open (precommit, a person's run) nothing waits.
+- D10c, needs. `stage_needs/2` gives the suites step `compile` plus each build writer that does not report per package. `boundary.packages` reports per package and leaves the list. `packages compile alone`, `gettext` and `ash_codegen` stay in it until each reports through the registry.
 
 ### D11. A static step whose every project passed ends at once (`testing/FR-1306`)
 

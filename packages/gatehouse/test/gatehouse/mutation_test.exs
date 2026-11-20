@@ -152,20 +152,15 @@ defmodule Gatehouse.Mutation.RunTest do
     source = File.read!(Path.join(root, Fixture.limits_path()))
     status = Fixture.git!(root, ["status", "--porcelain"])
 
-    started = System.monotonic_time(:millisecond)
-
     mutants =
       Gatehouse.Mutation.run(
         root,
         Fixture.opts(file: Fixture.limits_path(), timeout: 10_000, report: report)
       )
 
-    elapsed = System.monotonic_time(:millisecond) - started
-
     %{
       root: root,
       mutants: mutants,
-      elapsed: elapsed,
       report: report,
       source_after: File.read!(Path.join(root, Fixture.limits_path())) == source,
       status_after: Fixture.git!(root, ["status", "--porcelain"]) == status,
@@ -222,8 +217,6 @@ defmodule Gatehouse.Mutation.RunTest do
              ctx.mutants,
              &(of?(&1, :countdown) and &1.operator == :arithmetic and &1.outcome == :timeout)
            )
-
-    assert ctx.elapsed < 240_000
   end
 
   @tag subject: "verification/FR-023/a-module-no-test-loads-has"

@@ -200,7 +200,7 @@ defmodule Lagrange.Engine.Profiles do
         {:error, details} -> {binding, true, {:no_resident_provider, details}}
       end
 
-    model = binding && binding.model
+    model = rung_model(rung, binding, tiers, context.cap) || (binding && binding.model)
 
     fallback_model =
       cond do
@@ -225,6 +225,7 @@ defmodule Lagrange.Engine.Profiles do
       tools: profile.tools,
       platform_tools: profile.platform_tools,
       budget_usd: context.cap && context.cap[:stage_budget_usd],
+      fast_output: (context.cap && context.cap[:fast_output]) == true,
       run_budget_usd: clamp_budget(profile.run_budget_usd, context.cap),
       provenance:
         provenance
@@ -233,6 +234,28 @@ defmodule Lagrange.Engine.Profiles do
         |> Map.put(:effort, effort_source),
       refusal: refusal
     }
+  end
+
+  # A rung's model stands in for its tier's, on that tier's provider, unless
+  # only a tier above the plan's cap binds it (`agents/FR-549`).
+  defp rung_model(%{model: model}, %{provider: provider}, tiers, cap) when is_binary(model) do
+    carried? =
+      Models.check(model, provider) not in [
+        {:error, :unknown_model},
+        {:error, :provider_does_not_carry}
+      ]
+
+    if carried? and not above_cap?(model, tiers, cap), do: model
+  end
+
+  defp rung_model(_rung, _binding, _tiers, _cap), do: nil
+
+  defp above_cap?(_model, _tiers, nil), do: false
+  defp above_cap?(_model, _tiers, %{max_tier: nil}), do: false
+
+  defp above_cap?(model, tiers, %{max_tier: max}) do
+    ranks = for {tier, %{model: ^model}} <- tiers, do: Models.tier_rank(tier)
+    ranks != [] and Enum.min(ranks) > Models.tier_rank(max)
   end
 
   defp calls_tools?(%Profile{tools: tools, platform_tools: platform_tools}),
@@ -282,8 +305,10 @@ defmodule Lagrange.Engine.Profiles do
 
   @doc """
   The options the launch path passes `Lagrange.ModelAccess.Cli.Args`: model,
-  fallback, effort, turns, tools, off anthropic the provider by name, and
-  `backend: :api` when the tier binds that kind (`model-access/FR-051`).
+  fallback, effort, turns, tools, off anthropic the provider by name,
+  `backend: :api` when the tier binds that kind (`model-access/FR-051`), and
+  `fast: true` when the plan's cap grants fast output (`model-access/FR-077`);
+  the backend asks for it only of a model that offers it.
   The harness adapter turns the provider into its environment, so no
   credential crosses the port (`engine/FR-441`). A `nil` is kept, never
   dropped: `Lagrange.ModelAccess.Pins.selection/1` reads a present `nil` as
@@ -309,6 +334,9 @@ defmodule Lagrange.Engine.Profiles do
     end)
     |> then(fn opts ->
       if resolved.backend == :api, do: Keyword.put(opts, :backend, :api), else: opts
+    end)
+    |> then(fn opts ->
+      if resolved.fast_output, do: Keyword.put(opts, :fast, true), else: opts
     end)
     |> then(fn opts ->
       case resolved.budget_usd do
@@ -374,6 +402,9 @@ defmodule Lagrange.Engine.Profiles do
     }
     |> then(fn values ->
       if resolved.backend == :api, do: Map.put(values, "backend", "api"), else: values
+    end)
+    |> then(fn values ->
+      if resolved.fast_output, do: Map.put(values, "fast_output", true), else: values
     end)
   end
 end

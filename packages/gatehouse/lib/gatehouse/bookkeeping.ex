@@ -13,7 +13,10 @@ defmodule Gatehouse.Bookkeeping do
   @ceilings [:surface, :bytes, :prose, :keyed, :scalar]
   @history [:register, :ledger]
   @defaults [
-    kinds: [keyed: ["**/test.ceiling", "**/complexity.ceiling"], scalar: ["**/*.ceiling"]],
+    kinds: [
+      keyed: ["**/test.ceiling", "**/time.ceiling", "**/complexity.ceiling"],
+      scalar: ["**/*.ceiling"]
+    ],
     hints: %{},
     ratchets: []
   ]
@@ -447,7 +450,11 @@ defmodule Gatehouse.Bookkeeping do
   defp notes(row), do: Map.take(row, [:owner, :until, :change, :forced])
 
   defp count?(:scalar, _row), do: true
-  defp count?(:keyed, row), do: row.key != "wall"
+  # A time budget (`wall`, and `wall:<tier>` and `median:<path>` of a
+  # `time.ceiling`, testing/FR-1102) merges as a ceiling, never as a count.
+  defp count?(:keyed, row),
+    do: row.key != "wall" and not String.starts_with?(row.key, ["wall:", "median:"])
+
   defp count?(_kind, _row), do: false
 
   defp add(_kind, _base, nil, row), do: row

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The fold's marks take `config :lagrange_canvas, attribute_prefix:`, `data-lagrange` by default (`LagrangeCanvas.Fold.attribute/1`, `platform/FR-274`). A product whose stored designs carry another prefix sets it; Axonn sets `data-axonn`.
+
 ### Breaking
 
 - `lagrange_canvas/*`: a module whose text moduledoc carries no `tier:` tag is

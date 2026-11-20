@@ -32,7 +32,7 @@ defmodule Lagrange.Storage.RepositoryRefsTest do
   setup_all {TestGitTemplate, :ensured}
   setup {TestGitTemplate, :install}
 
-  @published_ref "refs/heads/axonn-published"
+  @published_ref "refs/heads/acme-published"
 
   describe "fetch_commit/3" do
     @tag subject: "Lagrange.Storage.Repository/moves-one-commit-workspace-never"

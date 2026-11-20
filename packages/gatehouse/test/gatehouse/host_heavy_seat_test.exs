@@ -1,6 +1,5 @@
 defmodule Gatehouse.HostHeavySeatTest do
-  # Sync: each test holds loopback ports it found by closing probes.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   # protects: testing/FR-1231, heavy runs take turns across a host's products when the host declares a bound
 
@@ -28,7 +27,7 @@ defmodule Gatehouse.HostHeavySeatTest do
     {:ok, env: env, dir: dir, host: host}
   end
 
-  defp product_port, do: Gatehouse.Ports.free_block(4) + 2
+  defp product_port, do: Gatehouse.Ports.heavy_port()
 
   defp code_path, do: Enum.flat_map(:code.get_path(), &["-pa", to_string(&1)])
 

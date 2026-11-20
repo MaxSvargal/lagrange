@@ -49,7 +49,12 @@ defmodule Lagrange.Loop.Prompt do
       "learned" => %{"type" => "string"},
       "stable_files" => %{"type" => "array", "items" => %{"type" => "string"}},
       "rest_tokens" => %{"type" => "integer"},
-      "blocked" => %{"type" => "string"}
+      "blocked" => %{"type" => "string"},
+      "subject" => %{
+        "type" => "string",
+        "description" =>
+          "optional: a short English sentence naming what the task changed, the commit subject; without it the subject is the change and the task id"
+      }
     },
     "required" => ["done", "fragile", "next"]
   }

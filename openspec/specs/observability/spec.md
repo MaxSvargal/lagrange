@@ -218,3 +218,12 @@ product SHALL be identified by the `service.name` resource attribute.
 - **WHEN** an attribute named `lagrange.run.id` is set on a span
 - **THEN** the exporter keeps it, and an `axonn.`-prefixed attribute set by framework code is not emitted
 - **AND** for the pin that renames it, the exporter also emits it as `axonn.run.id`
+
+### Requirement: `observability/FR-013` - an empty prefix reads every firing alert
+
+The `:firing` read of `Lagrange.Observability.Alert` SHALL accept the empty string as its prefix and return every firing alert, so a caller asking for all of them does not fail.
+
+#### Scenario: the empty prefix returns a firing alert {#observability/FR-013/S1}
+- **GIVEN** a firing alert
+- **WHEN** `Lagrange.Observability.firing_alerts!("", authorize?: false)` reads
+- **THEN** the alert is in the result and no argument error is raised

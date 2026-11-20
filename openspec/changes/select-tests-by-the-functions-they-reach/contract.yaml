@@ -88,3 +88,9 @@ scenarios:
   - id: testing/FR-1296/S14
     test: test/gatehouse/tests/reach_test.exs
     app: gatehouse
+  - id: testing/FR-1296/S15
+    test: test/gatehouse/tests/reach_test.exs
+    app: gatehouse
+  - id: testing/FR-1298/S5
+    test: test/gatehouse/tests/reach_replay_test.exs
+    app: gatehouse

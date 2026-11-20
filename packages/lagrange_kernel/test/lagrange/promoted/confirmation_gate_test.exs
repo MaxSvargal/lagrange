@@ -19,7 +19,7 @@ defmodule Contract.ConfirmationGateTest do
   `Lagrange.Accounts.User` directly — `contract.yaml` says so in as many words.
 
   That fixes what `S1`'s "the request is left with no session" can mean in
-  `apps/axonn`, which has no requests. The domain half of the claim is that the
+  `apps/acme`, which has no requests. The domain half of the claim is that the
   identity registration produces **cannot be used to obtain one**: the address is
   unconfirmed, and the password it was registered with is refused by the same
   strategy the front door signs in through. The request half — the controller not

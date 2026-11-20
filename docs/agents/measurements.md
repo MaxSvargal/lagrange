@@ -12,61 +12,65 @@ A product's own suite figures live in that product's copy of this page.
 
 ### Package suites under load ("Tiers", `:benchmark`; `testing/FR-1025`)
 
-MEASURED 2026-11-05, load 8 to 60: two wall-clock bounds moved to `:benchmark`; the engine and kernel suites passed 20 seeded runs each. Records: `keep-the-package-suites-honest` design, "Measurements".
+MEASURED 2026-11-05: 20 runs green. Record: `keep-the-package-suites-honest`.
 
 ### Gate steps and the Rust question (`testing/FR-1055`)
 
-MEASURED 2026-11-05, load 7 to 10: `mix precommit --all` 114.5 s, 107.3 s of it `boundary.packages`; no heavy step pays to rewrite in Rust. Tables: `scan-the-repository-once-per-gate-run` design.
+MEASURED 2026-11-05: no step pays to rewrite. Record: `scan-the-repository-once-per-gate-run`.
 
 ### A no-op root compile (`testing/FR-1053`)
 
-MEASURED 2026-11-05: 9.26 s to 1.71 s wall (median of 3). Table: `keep-a-no-op-compile-from-rewriting-the-build` design.
+MEASURED 2026-11-05: 9.26 s to 1.71 s. Record: `keep-a-no-op-compile-from-rewriting-the-build`.
 
 ### The boundary step without forced compiles (`testing/FR-1054`)
 
-MEASURED 2026-11-06: 235.40 s to 72.65 s (median of 3), the same findings. Table: `check-boundaries-without-recompiling-every-package` design.
+MEASURED 2026-11-06: 235 s to 73 s. Record: `check-boundaries-without-recompiling-every-package`.
 
 ### The package surface scan from cached facts (`testing/FR-1052`)
 
-MEASURED 2026-11-05: 12.77 s to 2.92 s warm (median of 3), the same findings. Table: `cache-the-package-surface-scan-by-content` design.
+MEASURED 2026-11-05: 12.8 s to 2.9 s. Record: `cache-the-package-surface-scan-by-content`.
 
 ### Disk floors and lane footprint (`testing/FR-1057`)
 
-MEASURED 2026-11-06 on the owner's laptop: a fresh lane tree 40.9 MiB, a cloned `_build` 470 MiB. Table: `keep-lanes-from-filling-the-disk` design, "Measurements".
+MEASURED 2026-11-06: a `_build` 470 MiB. Record: `keep-lanes-from-filling-the-disk`.
 
 ### A hand-back from parked builds ([`testing-runs.md`](testing-runs.md))
 
-MEASURED 2026-11-13 on the owner's laptop, load 8 to 17: a first `mix gatehouse.handback` 401 s, a second on the same lock 253 s, adding 34,856 KiB of used blocks; the slot holds 2.2 GiB by `du`. Record: `prepare-a-worktree-once-per-lock` tasks.md, 4.1.
+MEASURED 2026-11-13: 401 s, then 253 s. Record: `prepare-a-worktree-once-per-lock` 4.1.
 
 ### The loop package's suite ([`testing-runs.md`](testing-runs.md), "What bounds a hung test")
 
-MEASURED 2026-11-13 on the owner's laptop: `lagrange_loop` 797.3 s serial at load 25, 273.2 s with its modules async at load 32 to 49, green; no default `@moduletag timeout` needed. Record: `2026.md`.
+MEASURED 2026-11-14: no default timeout needed. Record: `2026.md`.
 
 ### Test closures and the affected selection (`testing/FR-001`, `testing/FR-1296`)
 
-MEASURED 2026-11-15 and 2026-11-16 on tree `31bce847`: module-level closures p50 1545 of 3986 files, and `mix gatehouse.affected --since aaee19ef` selected 1612 of 1612 tests (1448 through `usage-rules.md`); a function-level prototype gave p50 610 files (380 without globals, 96 for a test's own reach) and selected 156 for `aaee19ef` to `baf90dae`. Records: `select-tests-by-the-functions-they-reach` design, "Options".
+MEASURED 2026-11-16: 156 tests, not 1612. Record: `select-tests-by-the-functions-they-reach`.
+
+## From [`gates.md`](gates.md)
+
+### A step's peak (`verification/FR-905`)
+
+MEASURED 2026-11-17: 21 MB in each of 3 runs. Record: `2026.md`.
 
 ## From the commit gate (`testing/FR-1033`)
 
 ### What stays in front of a commit
 
-MEASURED 2026-11-05, load 46 to 55: the `readonly` and `test_integrity` hooks take 30 to 37 s each, almost all of it booting `mix`, against 222 s for `mix precommit`. Table: `2026.md`.
+MEASURED 2026-11-05: 30 to 37 s a hook. Record: `2026.md`.
 
 ### The formatting hook (`verification/FR-1101`, "Commit" in [`gates.md`](gates.md))
 
-MEASURED 2026-11-06: a median 1.78 s with one staged `.ex` file, 0.02 s with none. Table: `remove-the-places-agents-get-stuck` design, Risks.
-
-MEASURED 2026-11-15, owner's Mac: with `--no-compile` a median 1.83 s for one staged `.ex` file at load 70 to 80 (91.7 s before); the `format-inputs.exs` helper a median 0.33 s over forty RESHER paths at load 24 to 26. Records: `2026.md`.
+MEASURED 2026-11-15: 1.83 s a file. Record: `2026.md`.
 
 ## From the change brief (`testing/FR-1036`)
 
-MEASURED 2026-11-05 and 2026-11-06: `mix gatehouse.brief --change` prints 0.5 to 17 KB per change, against a target of under 40 KB. Tables: `2026.md`.
+MEASURED 2026-11-06: 0.5 to 17 KB a change. Record: `2026.md`.
 
 ## From the coding loop design (`run-a-change-through-a-coding-loop`)
 
 ### Fresh-session ramp-up ("why batch tasks")
 
-MEASURED 2026-11-06 over 40 lane transcripts, to the first edit: a median of 11.0 minutes, 98K tokens of context growth and 10.6 KB of rules read. Record: `2026.md`.
+MEASURED 2026-11-06: 11 minutes to an edit. Record: `2026.md`.
 
 ### The agent CLI's real turns (task 2.7)
 
@@ -152,6 +156,8 @@ MEASURED 2026-11-16 on loop host dev1 over the 40 newest coder transcripts, dedu
 
 MEASURED 2026-11-15 by the orchestrator, prepush of `aaee19ef` on loop host dev1: 2601 s of wall against a bound of 1157 s, 3.5 cores busy on average, 1744 s of idle cores beside waiting lanes. This is the base task 7.1 compares three prepushes of the change against. Records: the change's design, Measurements.
 
+MEASURED 2026-11-17 on loop host dev1, `LAGRANGE_TOPOLOGY_CONTAINER=1 mix test.tiers` in the `--nightly` `lagrange-prepush` units (task 5.2): on the base (`bb645fdc`) about 3,970 s of wall, 0.8 cores CPU over wall without the containers, 4 items at once (one per directory); on the head with the scenario items (`7ae68a9f`) about 5,950 s of wall including alone reruns of two red items, 1.2 cores with containers counted (5,590 s of container CPU), most items at once 3 of 10, held by the Docker turns, 4,047 s of idle cores beside waiting lanes. Records: the change's design, Measurements.
+
 ## From shards that consolidate one build (`build-one-checkout-safely-from-parallel-commands`, SCR-001)
 
 MEASURED 2026-11-15 (orchestrator's report, dev1 prepush `a0e60572`, first attempt): at 19:38 to 19:39 shards `ops-r4-10of15` and `ops-r5-1of5` of the `affected` step failed together; one with "Error loading module 'Elixir.Enumerable'" and `Req.Finch` failing to start, the other with `File.Error` "could not write to file .../ops/_build/test/lib/lagrange_ops/consolidated/Elixir.Reactor.Argument.Build.beam: no such file or directory". Its log `~/loops/logs/prepush-a0e60572.log` now holds the green rerun of 19:44. MEASURED 2026-11-15 by reading `~/loops/logs/prepush-51fae451.log` on dev1 (2026-11-14): 6 `File.Error` lines under the same `ops/_build/test/lib/lagrange_ops/consolidated/`, raised from `Mix.Compilers.Protocol.consolidate_each/4`, failing shard `ops-rlast-24of68`. Records: the change's proposal, Why, and SCR-001, Evidence.
@@ -174,3 +180,103 @@ MEASURED 2026-11-17 on the developer Mac (14 schedulers, load average 40 to 52),
 MEASURED 2026-11-17 on the developer Mac, the lane's `packages/gatehouse` over tree `baf90dae`, `aaee19ef` to `baf90dae` (task 5.1): node mode selects 296 of 1612 test files, module mode 1612; own reach p50 311 files (target under 150), full closure p50 1122 (891 without the globals). With `use Boundary` not driving its module (experiment, SCR-005) 175 and p50 251. Records: `select-tests-by-the-functions-they-reach` design.md, Decision 8.
 
 MEASURED 2026-11-17 on the developer Mac (14 CPUs, `GATEHOUSE_GATE_SLOTS=3`, default closure mode), landing train `land/1117a`: `mise exec -- mix prepush` took 3626 s on `97428d45a` (red in sobelow and affected), then 786 s green on `8801678b5` with 15 steps passed earlier on their key, and 777 s green on `e79c7d073` with 11. The dev1 prepush of `land/1116a` `b0216ad87` took 111 min. Records: `prepush` step tables of the runs, the `land/1117a` hand-back.
+## From the gate speed drafts (`gate-speed-2`)
+
+MEASURED 2026-11-16 on the developer Mac (14 cores, 36 GiB RAM, about 9.2 GiB free), lane worktree at `d90b69eac`, `GATEHOUSE_LOCAL_ONLY=1 /usr/bin/time -l mix precommit --all`, three runs, the process tree's summed RSS sampled every 2 s: tree peak median 1.78 GiB (1.93, 1.49, 1.78), largest single process median 1.45 GiB, wall 547.2 s cold and 88.7 s and 95.2 s warm; the 6 GiB slot reservation gives 1 slot. Record: `size-local-gate-slots-by-measured-peak` design, Evidence.
+
+MEASURED 2026-11-16 over 255 dev1 prepush logs: about 22 runs failed a step that took under 60 s (`loop.rehearsal` in 17) and still ran `affected`, about 38,000 s of it in all. Record: `stop-a-prepush-at-its-first-cheap-red` design, Evidence.
+
+MEASURED 2026-11-16 at `server/main` `d90b69eac`, first-parent since 2026-11-01: the `packages/lagrange_loop/lib` tree moved 95 times and the tree of the accounting files of `coding-loop/FR-246` 58 times; 167 open changes carry a `rehearsal.txt`. Record: `derive-gate-records-on-the-proven-tree` SCR-002.
+
+MEASURED 2026-11-16 over 257 dev1 prepush logs in `~/loops/logs` (2026-11-14 to 2026-11-16): 1 run (a76f139a, `land/1116b`) ended with the `testing/FR-1234` refusal, after 2,456 s of host-seat waiting and no failed fetch; two more logs (e406606a, 56b263fe) hold the refusal text only inside failing `affected` test output. Record: `refresh-a-queued-prepush-on-a-moved-main` design, Evidence.
+MEASURED 2026-11-17 on the developer Mac (load average 31 to 34), the lane's `packages/gatehouse` after SCR-005 (on `240cbca6b`) over tree `baf90dae` with `inert_uses: ["Boundary"]`, `aaee19ef` to `baf90dae` (task 1.5): node mode selects 175 of 1612 test files (target under 200), module mode 1612; own reach p10 3, p50 251, p90 906, max 1765; full closure p50 1116 (885 without the globals); node graph build 9.6 s. Records: `select-tests-by-the-functions-they-reach` design.md, Decision 8.
+MEASURED 2026-11-17 on the developer Mac (load average 33 to 42), `lane/canary-after-landing` at `ed1b2ac26`: the blocking `example` build in `mix prepush` (`Ops.Canary.report/2` through `mix run`, boot included) took 111 s with `tmp/canary` removed and 24 s warm; both under the 120 s bar. Record: `run-the-product-canary-after-the-landing` task 1.1.
+
+## From the warm worktree build (`warm-a-worktrees-build-from-a-sibling`, `testing/FR-1327`)
+
+MEASURED 2026-11-17 on the developer Mac at the lane tree on base `76cb64beb`: `Gatehouse.OpenSpec.Warm.check/1` over this repository's `deps/` and `_build/` (dev, test) took 112 ms, 85 ms and 80 ms in three calls of one `mix run`, and found nothing on a warm tree; it starts no `mix`. Task 1.1 of the change.
+MEASURED 2026-11-17 on dev1 from `~/loops/logs/prepush-beb2fd49.*` and the prepush clones' `gate_run` events: the 113 s RESHER prepush `beb2fd49` of 2026-11-16 took its product seat in 1 ms and waited about 40.5 minutes for a host seat held by two Lagrange prepush runs; RESHER's other prepush runs that day took 542 to 4,816 s and no dev1 prepush has a queue ticket (`PREPUSH_QUEUE` empty). Record: `let-a-short-proof-pass-a-long-one` design.md, Evidence, and its SCR-001.
+MEASURED 2026-11-17 on the developer Mac under `mise exec --` (load average 14 to 30 at the start, 51 at the end, 6 h 46 min), tree `bfec96e3c` (task 4.1): `GATEHOUSE_CLOSURE=node mix gatehouse.reach.replay --count 20 --seed 20261116`, 18 faults compiled, 11 misses: 2 a defect of the replay's selection for a global file, 1 a Mix task named by a string, 8 that passed a second run under the same fault at load 17 to 39. Records: `select-tests-by-the-functions-they-reach` design.md, Decision 9.
+MEASURED 2026-11-17 on the developer Mac (load average 36 to 38): the removal check's fetches of the two git products (`testing/FR-1043`) take 24.1 s with cold clones (both `git clone --no-checkout` in parallel) and, warm, 3.3 s for Axonn and 1.2 s for Reelsberry (`git fetch origin main`); the longer governs, so 24.1 s cold and 3.3 s warm, paid only when a pushed range removes a package. Record: `run-the-product-canary-after-the-landing` task 1.3.
+MEASURED 2026-11-17 on the developer Mac (14 cores, load average 45 to 96), train `land/1117e`: the prepush step `worktree_check` failed its 1 s wall-clock budget at 5389 ms and, after the check lost its full `priv/` glob, at 1709 ms; standalone runs took 1222 to 1566 ms or passed. Each file call took 1 to 2 ms at that load, and parallel listing was no faster (694 to 1142 ms sequential, 1017 to 1538 ms with 32 tasks). `:erlang.statistics(:runtime)` around `Warm.check/1` read 28 to 29 ms of CPU for 235 to 253 ms wall at load 45 to 77. Record: `run-the-worktree-check-first-and-warm-new-lanes` SCR-001 and design D2.
+
+## From the openspec check budget (`check-the-openspec-tree-in-thirty-seconds`, `gates/FR-028`)
+
+MEASURED 2026-11-17 on the developer Mac (14 CPUs), `time mix openspec.check --all` on the lane tree cut from `223de52c0`: base 110.6 s at load 54 to 72; after the change, at most 2 steps side by side, 18.1 s at load 31 to 30 with no `budget:` line, 38.1 s at load 67 and 64.9 s (run 35.4 s) at load 65 to 102, where scenario links and spec refs pass their 5 s budget. With the file lists from git, 82.9 s (run 34.0 s, scenario links 11.6 s) at load 91 to 79. Record: `check-the-openspec-tree-in-thirty-seconds` design.md, Evidence.
+
+## Commit gate (`make-the-commit-the-gate`)
+
+MEASURED 2026-11-17 on the developer Mac (14 CPUs), worktree at `f2e65fb70` before any code change of the lane (task 1.1), `GATEHOUSE_ACTOR=agent GATEHOUSE_LOCAL_ONLY=1`, three runs per case in order edit, again, tick. Method: "commit" is what a commit costs the lane today, the PreToolUse guards (`mix gatehouse.step readonly`, `mix gatehouse.step test_integrity`) plus the background `mix gatehouse.run precommit --json` until its verdict lands, on an uncommitted edit; "again" is `mix gatehouse.run precommit --json` with nothing changed since the previous run. Seconds, with the 5-minute load average at the start:
+
+| Case | Run 1 | Run 2 | Run 3 |
+|---|---|---|---|
+| one-line edit in `packages/gatehouse/lib` | 828.2 s (load 48.8, red: `pubsub_check` timed out) | 269.3 s (load 40.7) | 504.3 s (load 32.6) |
+| `tasks.md` tick only | 99.6 s (load 51.5) | 63.5 s (load 33.4) | 129.9 s (load 137.7) |
+| `mix precommit` again, nothing changed | 95.4 s (load 45.5) | 5.3 s (load 33.6) | 20.1 s (load 157.4) |
+
+After, MEASURED 2026-11-17 on the same Mac, lane worktree with every code change of the lane in place (task 5.3), after a green `mix precommit` dry run, `MIX_ENV=test GATEHOUSE_ACTOR=agent GATEHOUSE_LOCAL_ONLY=1`, three runs per case in order edit, again, tick. Method: "commit" is what the `pre-commit` hook now runs, `mix gatehouse.run precommit --tree <tree>` in place on the tree a temporary index writes after `git add -A`; the edit is a blank line and a comment appended to `packages/gatehouse/lib/gatehouse/result.ex`; "again" is the same call on the same tree; "tick" is the edit undone and one `tasks.md` box ticked. Seconds, with the 5-minute load average at the start:
+
+| Case | Run 1 | Run 2 | Run 3 |
+|---|---|---|---|
+| one-line edit in `packages/gatehouse/lib` | 585.7 s (load 66.2) | 495.4 s (load 78.9, red: `pubsub_check` timed out, `registries` over its memory baseline) | 691.2 s (load 55.7, red: `pubsub_check` timed out) |
+| `tasks.md` tick only | 228.1 s (load 74.7) | 101.0 s (load 58.5) | 72.6 s (load 72.8) |
+| `mix precommit` again, nothing changed | 31.6 s (load 73.6) | 10.6 s (load 60.2, the red verdict stands) | 8.6 s (load 74.0, the red verdict stands) |
+
+Reading: the load was 1.5 to 2 times the before runs, so the edit case shows no gain; its cost is the steps the diff reaches, which the cache does not shorten by design. "Again" decides on the recorded verdict in one boot. A tick still runs every step that declares no `paths:` (`text`, `prompt_names`, `task_ledger`, `quarantine`, `gate_answers`, `boundary.packages`, `sobelow`, `dead_paths`), since such a step keys on the whole tree (design D2); about ten keyed steps report `cached`, and `compile` does not rebuild. Declaring `paths:` on those steps is the follow-on that makes the tick case cheap. The before "commit" also left the lane waiting for a background verdict; the after commit holds its verdict when it returns.
+## From the walk and read budget (`walk-no-disk-for-what-git-lists`, `verification/FR-903`, `verification/FR-1308`)
+
+MEASURED 2026-11-17 on the developer Mac, one-minute load 25 to 36: `mix openspec.check --all` warm and unchanged, `scenario links` 10.7 s, 5.9 s, 7.4 s (totals 29.4 s, 23.0 s, 40.5 s), over the 3 s target; `mix gatehouse.step source_rules --all` 139 s then 102 s; `no_root_walk` baseline sum 44.
+
+## From the seat routing draft (`route-heavy-runs-to-the-seat-that-finishes-first`)
+
+MEASURED 2026-11-17 on the developer Mac (owner's report), load average 40 to 65 on 14 CPUs: prepush steps `registries`, `pubsub_check` and `package_repeat` failed after an 1800 s seat wait, and `sobelow` took 383 s against 19 s on a calm run. Record: the change's proposal, Why.
+
+MEASURED 2026-11-17 on the developer Mac (load average 75 to 79 on 14 CPUs), lane `forward-design` (task 3.1): `mix gatehouse.openspec.related "warm slot pool"` warm over 302 open changes and the living specs took 39.5 s wall, 4.4 s user + 4.3 s sys; `mix gatehouse.step citations --all` on the same tree, same load, took 53.7 s wall, 3.3 s user + 3.1 s sys, so the command's own CPU net of the Mix boot is about 2 s (budget 3 s). Record: `answer-forward-questions-before-approval` design.md, Load and time budget.
+
+## From the step inputs (`key-each-gate-step-on-its-own-inputs`, `gates/FR-034`)
+
+MEASURED 2026-11-18 on the loop host (16 CPUs, 5-minute load 16 to 30), tree `56e74905a` (task 1.2). Method: two `git archive` checkouts of the tree in `/tmp`, A and B; `Gatehouse.Registries.check/1` under `Gatehouse.Capped.run(..., sample: true)` (peak by `heap`, the step's own measure) in a fresh `elixir -pa _build/test/lib/*/ebin` VM per run, with the `:cache_dir` override. "cold" is an empty cache dir; "warm" is A on the cache an earlier A run saved; "clone" is B on a copy of that warm cache, as a worktree cloning another's `_build`. "before" compiles `Gatehouse.Registries.Source` without `portable: true`, the scan keyed per root as it was before task 4.2; "after" is the tree as it is. Peak MB, with seconds:
+
+| Case | before | after |
+|---|---|---|
+| cold | 27.3 (27.4 s), 27.3 (22.9 s), 36.0 (32.4 s) | 26.7 (23.8 s), 33.7 (23.9 s), 26.7 (19.9 s) |
+| warm, own root | 21.4 (12.0 s), 21.4 (13.8 s), 21.4 (9.5 s) | 18.2 (9.7 s), 21.4 (10.2 s), 21.4 (12.0 s) |
+| clone of a warm `_build` | 31.3 (22.7 s), 27.3 (21.0 s), 27.3 (18.8 s) | 21.4 (13.5 s), 21.4 (14.6 s), 21.4 (15.8 s) |
+
+Reading: before the portable scan, a clone of a warm `_build` peaked and timed like the cold run, so a cloned cache served registries nothing, which confirms the cause `gates/FR-034` names; after it, the clone runs as warm. Cold peaks here are 27 to 36 MB, not the ~160 MB the gate reported against the 22 MB baseline, so the cold parse is one cause of that gate peak and this run does not account for the rest. Each run reported the same one finding, `LagrangeWebKit.MixProject` was not compiled, because it ran outside the Mix project.
+MEASURED 2026-11-06: `record.sh` 33 s. Record: `2026.md`.
+## From the breaker holds on dev1 (`probe-a-held-stream-and-skip-host-faults`)
+
+MEASURED 2026-11-16 on loop host dev1 (orchestrator's report): the stream breaker held 26 changes, the Lagrange streams `gates` at an own park share of 0.4, `loop` at 0.6 and `runtime` at 0.6, and the RESHER streams `core` and `V` at 1.0; many of the parks were host faults of the night (a staging prepush that could not run for a missing browser, dirty worktrees, a lost heavy queue), and only `resume --stream` lifted a hold. MEASURED 2026-11-16 in this repository at `bb645fdc5` by reading `packages/lagrange_loop/lib`: `StreamCost.judge/3` counts every non-`closed` event of the window; `harness_fault` events carry only a `reason` text. Records: the change's design, Evidence.
+## From prepush runs cancelled when main moved (`keep-a-run-whose-base-moved`)
+
+MEASURED 2026-11-16 on dev1 (orchestrator's report, prepush verdict rows): of the last 40 prepush runs, 19 ended with exit 130 because they were cancelled as stale after another lane landed, often after 20 to 30 minutes of a run of about 50 CPU-minutes; 17 ended green and 4 red. MEASURED 2026-11-16 on dev1 (orchestrator's report, loop transcripts of 24 hours): 256 coder turns, none halted on a token wall, mean 21 minutes, p90 62 minutes. MEASURED 2026-11-16 in this repository at `origin/main` `5169f4fe` by reading `lagrange-prepush` and `Gatehouse.Tests.Store`: each seat proves in its own clone and the pass store lives under the clone's git common directory. Records: the change's proposal, Evidence.
+
+## From the idle reference of the cheap tier (`run-a-gates-cheap-tier-first`)
+
+MEASURED 2026-11-19 on the owner's Mac (14 cores), three `mix gatehouse.run precommit --all --json` runs of `land/1118e` at `84b099004` started at 1-minute loads 10.4, 12.3 and 9.1: 16 steps had a median at or under 15 s (`compile`, `format`, `deps.unlock`, `readonly`, `shebang_mode`, `complexity`, `doc_links`, `tree_guards` 14.7, `alias_check`, `check_comments`, `migrations.check`, `signal_listeners`, `replay_keys`, `image_packages`, `ash_codegen` 11.5, `loop.rehearsal` 15.0); `text` 47.0, `source_rules` 103.2 and `boundary.packages` 150.9 did not; `registries` peaked at 159 MB in run 1 and 21 MB in runs 2 and 3 on the same tree. Record: the change's design, Measurements.
+
+## From the overload reruns of steps load cannot fail (`rerun-only-load-sensitive-steps-on-overload`)
+
+MEASURED 2026-11-19 on loop host dev1 (read only, the lane gate logs of `/home/dev1/loops/_loop/gates` from 2026-11-18): 6 gate runs reran 14 overload reds (`testing/FR-1349`), all at a lane gate seat ceiling of 3, and every rerun ended with no seat under its ceiling after 10 minutes; 11 were steps that run no tests (`boundary.packages` 4, `gettext` 4, `packages compile alone`, `openspec.check`, `source_rules`) and 3 ran tests or timed work (`affected` 2, `tree_guards`); the waits ran one after another, 140 minutes in all, 110 on the 11; a prepush of `12f0055c` and a precommit of `4caca88d` waited 40 minutes each. The prepush logs of `/home/dev1/loops/logs` from 2026-11-18 held 3 overload reruns (`loop.rehearsal`, `affected` 2), each of which found a seat. MEASURED 2026-11-19 on the owner's Mac (the `gate_step` events of the Lagrange clone, 2026-11-17 and 18): 39 gate runs held 45 overload reds, 32 of steps that run no tests (`source_rules` 9, `proposal_checks` 8, `package_surface` 5, `registries` 5, `format` 4, `openspec.check`) and 13 of tests or timed work (`affected` 6, `loop.rehearsal` 6, `tree_guards`); the 26 runs with only the first kind spent at most 110 minutes in their rerun phase (each run's seconds less its longest step), 274 minutes over all 39; one `step_overload` event, `source_rules` red in 100 s at load 27.29 over 21 on the Mac and green in 7247 s on dev1. Record: the change's proposal, Why.
+## From one listing per gate run (`scan-the-repository-once-per-gate-run`)
+
+MEASURED 2026-11-19 on the owner's Mac (14 cores), `mix gatehouse.step <step> --all` on `land/1118f` at `6e7cb7d26` before and after one shared listing, with a counting `git` wrapper (24 Mix path-dependency starts included): `git` processes went from 1,472 to 237 in `source_rules`, 460 to 26 in `registries`, 104 to 26 in `dead_paths`, 455 to 164 in `package_surface` and 28 to 26 in `text`; walls went from 69.37 to 61.61 s, 22.12 to 9.74 s, 6.77 to 5.25 s, 37.85 to 16.72 s and 15.15 to 8.53 s, at 1-minute loads 8.7 to 12.8. The listing is 2 `git` processes per step; `source_rules` misses its 10 s target on CPU in the rules. Record: the change's design, Measurements.
+
+MEASURED 2026-11-19 on the owner's Mac, `:erlang.statistics(:runtime)` around `Gatehouse.Text.findings/1` over 10,832 listed files, four calls in one VM: 1,701 to 1,819 ms VM CPU per call with every text file split (`6e7cb7d26`) at 1-minute load 16.2 to 16.9, and 373 to 493 ms with the lead-byte prefilter at 18.3 (382 to 454 ms at 14.0 to 14.5, of it 22 to 28 ms the listing); the 0.3 s target is missed by about 0.08 s at that load. Record: the change's design, Measurements.
+## From the ops tests queued on the code server (`fix-three-load-and-selection-holes-found-on-1109`)
+
+MEASURED 2026-11-19 on the owner's Mac (14 cores, 1-minute load 5 to 21 from other lanes), in `ops` under `MIX_ENV=test`, each call in a fresh VM, with the code server held 100 ms per request by a tracer that suspends it: `Gatehouse.PromptNames.tasks/0` went from 612 code-server requests, 305 modules loaded and 124.7 s to 4 requests, none of its task modules loaded and 0.47 s; `Gatehouse.StepKey.codes/1` over the 326 modules of `:gatehouse` and `:lagrange_ops` went from 646 requests, 323 loaded and 65.9 s to 3 requests and 0.46 s, with equal results. Under the same delay `prompt_names_step_test.exs` went from 57.8 s to 7.1 s and `gates_inputs_test.exs` from a 60 s ExUnit timeout to 13.3 s; with no delay the old calls took 165 ms and 147 ms. Both files then passed 20 of 20 under `mix gatehouse.flake --repeat 20 --load 0.5` with the delay in every run. Record: the change's task 3.1.
+## From a heavy run that waited 129 minutes on dev1 (`admit-a-starved-heavy-run-within-a-bound`)
+
+MEASURED 2026-11-20 on loop host dev1 (read only, 19:00 to 21:20 MSK): queue entry `1795104445346483-3ed9` (`mix gatehouse.step package_surface --all`) waited with `waiting: load 24 over ceiling 24` while the load was 12 to 15. Its runner, a `systemd-run --user` unit in `heavy.slice`, was alive and polling (2 min 6 s of CPU in 2 h 13 min). The heavy seat `heavy-47047` was held from 15:54 MSK by pid 598780, a RESHER staging `mix gatehouse.run prepush --base main --json`, alive 6 h 15 min with 5 min 48 s of CPU and reparented to `systemd --user`; the `:busy` answer keeps the last `waiting` text, and `status` lists no holder outside the queue. `/proc/loadavg` every 5 s, 680 samples over 3,447 s: five-minute load at most 17.98, mean 14.26, one-minute mean 14.00, not once at or over 24. Admitted tickets of the last 7 days waited 1, 1, 1, 268, 452, 730, 1,669, 4,855, 6,989 and 8,348 s; no field records which of those waits the load kept back, so `starve_after_s` stays 900 s. Record: the change's design, Measurements.
+## From the bound of a heavy seat holder (`name-every-heavy-seat-holder-and-bound-its-hold`)
+
+MEASURED 2026-11-20 on loop host dev1 (read only, the 116 `prepush` runs of `/home/dev1/loops/logs` that ended in the 7 days to 2026-11-19 21:42 MSK, each hold from its `.exit` time less the `wait` event `on: heavy_run` of its sha): the 40 green runs held their seat at most 79 min (`953df6ac` and `baf578f0`, RESHER), walls 2 to 83 min, median 39; the longest red hold was 254 min (`2374e6c4`, Lagrange); at 18:44Z the one seat holder older than 2 hours was pid 598780 (seat 47047 and host seat 47000, 5 h 50 min), and 26 more `heavy-PORT` records named gone processes. So `hold_max_minutes` defaults to 180 (79 x 2, rounded up to 30 min). Record: the change's design, Measurements.
+
+## From five loop gaps (`fix-five-loop-gaps-found-on-1120`)
+
+MEASURED 2026-11-20 in this repository at `origin/main` `8369bcc8e` (read only): `Runner.close/6` and the stable-part and revert commits match `{:ok, _}` on a commit the hook may refuse; `Ops.LoopRehearsal.pending/2` adds missing records only when the base resolves and the diff touches the accounting files; of 381 open changes, 233 non-draft ones have a `rehearsal.txt`, 125 have none and 23 are drafts; `2293a06c9` lets `release --force` run from a detached `HEAD`, and RESHER's lock pins `lagrange` at `80f15b1a`, before it. REPORTED 2026-11-20 by the orchestrator from dev1: RESHER runs `ac03ae0f` (a refused task commit after a passed check, unit exit 1, reaped `failed` after about 9 h of CPU) and `237ff35e` (orphaned after a green check, reaped `failed`); RESHER changes 12, 15, 194 and 195 in `ran` after a `failed` or `stalled` loop, hand-started `run --from` loops orphaned, and loop `dfd12a73` of 194 classed `change` on "no space left on device". Record: the change's design, Evidence.
+## From the gaps between a change's task commits (`keep-claims-and-runs-in-step-with-main`)
+
+MEASURED 2026-11-20 on Lagrange `origin/main` (commits since 2026-11-01 carrying `Change:` and `Task:` trailers, gap = time between consecutive task commits of the same change): n = 765, p50 0.13 h, p75 0.42 h, p90 2.5 h, p95 21.2 h, p99 84.9 h; 694 gaps (90.7%) at most 3 h, 700 at most 6 h, 6 between 3 h and 6 h, 33 over 24 h. The knee is 3 h, so `claim_lapse` keeps its 6 h default (twice the knee). Record: the change's design, Decision 1.

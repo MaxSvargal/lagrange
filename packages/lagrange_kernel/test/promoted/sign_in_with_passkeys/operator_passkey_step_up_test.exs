@@ -7,10 +7,9 @@ defmodule Lagrange.Promoted.SignInWithPasskeys.OperatorPasskeyStepUpTest do
   response})`, judged by a sensitive action's own policy:
   `Lagrange.Accounts.lock_sign_in/3`.
   """
-  # Sync: app_env -- flips the node-global operator password flag.
-  use Lagrange.Platform.DataCase, async: false
+  use Lagrange.Platform.DataCase, async: true
 
-  @moduletag app: :axonn
+  @moduletag app: :acme
 
   alias Lagrange.Platform.TestSupport.Generators
   alias Lagrange.Platform.TestSupport.Passkeys

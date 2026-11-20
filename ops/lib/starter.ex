@@ -29,9 +29,14 @@ defmodule Ops.Starter do
 
   @packages ~w(lagrange_kernel lagrange_billing lagrange_storage lagrange_engine lagrange_model_access lagrange_resource lagrange_test_kit)
 
+  @doc "The packages, under `packages/`, the starter is built from."
+  @spec packages() :: [String.t()]
+  def packages, do: @packages
+
   @doc "Generates the starter into `dir` and raises naming whatever fails."
   @spec check(Path.t(), Path.t()) :: :ok
   def check(root, dir \\ "tmp/starter") do
+    refuse_unbuilt!(root)
     dir = Path.expand(dir, root)
     files = generate(root, dir)
 
@@ -55,6 +60,21 @@ defmodule Ops.Starter do
         do: mix!(dir, args, dev)
 
     boot!(root, dir)
+  end
+
+  # A dependency artifact missing from the tree fails the starter minutes in with a NIF load error;
+  # the check names it in a second (`testing/FR-1327`).
+  defp refuse_unbuilt!(root) do
+    case Gatehouse.OpenSpec.Warm.check(root) do
+      [] ->
+        :ok
+
+      findings ->
+        Mix.raise(
+          "the starter check: #{root} has a missing dependency artifact\n" <>
+            Enum.join(Gatehouse.OpenSpec.Warm.describe(findings), "\n")
+        )
+    end
   end
 
   defp mix!(dir, args, env) do

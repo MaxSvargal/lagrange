@@ -1,0 +1,60 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources:
+  - module: Lagrange.Webhooks.Endpoint
+    domain: Lagrange.Webhooks
+    operation: modified
+    multitenancy:
+      strategy: attribute
+      attribute: tenant_id
+    attributes:
+      - name: secret
+        operation: modified
+        type: Lagrange.Resource.Secrets.Encrypted
+        allow_nil?: false
+      - name: previous_secret
+        operation: modified
+        type: Lagrange.Resource.Secrets.Encrypted
+        allow_nil?: true
+
+scenarios:
+  - id: platform/FR-279/S1
+    test: test/lagrange/resource/secrets_test.exs
+    app: lagrange_resource
+  - id: platform/FR-279/S2
+    test: test/lagrange/resource/secrets_test.exs
+    app: lagrange_resource
+  - id: platform/FR-280/S1
+    test: test/lagrange/platform_kernel_secret_key_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-280/S2
+    test: test/lagrange/platform_kernel_secret_key_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-281/S1
+    test: test/lagrange/resource/secrets_test.exs
+    app: lagrange_resource
+  - id: platform/FR-281/S2
+    test: test/lagrange/resource/secrets_test.exs
+    app: lagrange_resource
+  - id: platform/FR-282/S1
+    test: test/lagrange/resource/secrets_reencrypt_test.exs
+    app: lagrange_resource
+  - id: platform/FR-282/S2
+    test: test/lagrange/resource/secrets_reencrypt_test.exs
+    app: lagrange_resource
+  - id: platform/FR-283/S1
+    test: test/lagrange/resource/secrets_test.exs
+    app: lagrange_resource
+  - id: platform/FR-283/S2
+    test: test/lagrange/resource/secrets_test.exs
+    app: lagrange_resource
+  - id: webhooks/FR-007/S1
+    test: test/lagrange/webhooks/endpoint_secret_test.exs
+    app: lagrange_kernel
+  - id: webhooks/FR-007/S2
+    test: test/lagrange/webhooks/endpoint_secret_test.exs
+    app: lagrange_kernel

@@ -1,6 +1,5 @@
 defmodule Gatehouse.HeavyRunTest do
-  # Sync: each test holds a loopback port it found by closing a probe.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   # protects: testing/FR-935, heavy runs on the machine take turns, a light run waits on none;
   # coding-loop/FR-169, each wait for the lock is recorded with its length
@@ -31,7 +30,7 @@ defmodule Gatehouse.HeavyRunTest do
   """
 
   setup %{tmp_dir: dir} do
-    port = Gatehouse.Ports.free_block(4) + 2
+    port = Gatehouse.Ports.heavy_port()
     # Its own repository, ignoring every file as the outer one ignores
     # `tmp/`, so the events a run records stay in the test.
     {_, 0} = System.cmd("git", ~w(init -q), cd: dir)
@@ -45,9 +44,14 @@ defmodule Gatehouse.HeavyRunTest do
       # the user manager's environment, where a host puts its bound.
       {"GATEHOUSE_HOST_HEAVY_RUNS", "0"},
       {"GATEHOUSE_HEAVY_RUNS", nil},
-      {"GATEHOUSE_TEST_PASSES", nil}
+      {"GATEHOUSE_TEST_PASSES", nil},
+      # A load the test sets (`testing/FR-1348`): 0.5 under any ceiling.
+      {"GATEHOUSE_LOADAVG", Path.join(dir, "loadavg")},
+      {"GATEHOUSE_SEAT_CPUS", "14"},
+      {"GATEHOUSE_LOAD_PER_CPU", nil}
     ]
 
+    File.write!(Path.join(dir, "loadavg"), "0.5 0.5 0.5\n")
     {:ok, port: port, env: env, dir: dir}
   end
 
@@ -398,6 +402,9 @@ defmodule Gatehouse.HeavyRunTest do
 
       {_, 0} = run(context, main.(:other))
       File.rm!(Path.join(context.dir, "ran"))
+      # The other gate's pass is recorded under the step's input key
+      # (testing/FR-1343); without it the prepush must run the step.
+      File.rm_rf(Gatehouse.StepKey.store(context.dir))
 
       prepush = beam(context, main.(:prepush))
       refute_in(prepush, 2_500)

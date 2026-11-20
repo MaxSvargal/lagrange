@@ -1,0 +1,24 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-423/S1 2
+    test: test/loop_host_prepush_nightly_tiers_test.exs
+    app: lagrange_host
+  - id: deployment/FR-424/S1 2 3
+    test: test/loop_host_browser_path_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-522/S1 2 3
+    test: test/lagrange/loop/watch_share_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-523/S1 2
+    test: test/lagrange/loop/load_admission_steal_test.exs
+    app: lagrange_loop
+  - id: verification/FR-1303/S1 2
+    test: test/gatehouse/source_rules/test_integrity_code_globs_test.exs
+    app: gatehouse

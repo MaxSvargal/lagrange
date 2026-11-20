@@ -9,7 +9,7 @@ The platform's route call SHALL accept the product's layouts, its auth overrides
 - **THEN** the page renders inside that layout, and it still signs a user in
 
 #### Scenario: a group left out {#web-shell/FR-411/S2}
-- **WHEN** a product leaves out `:organizations`
+- **WHEN** a product leaves out `:auth`
 - **THEN** that route answers not found, and the rest still answer
 
 #### Scenario: no options {#web-shell/FR-411/S3}

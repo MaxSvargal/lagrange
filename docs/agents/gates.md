@@ -6,7 +6,7 @@ The steps are the aliases in `mix.exs`; this page is why they sit where they do.
 
 | Tier | Runs | What |
 |---|---|---|
-| T0 | every iteration | `mix precommit` |
+| T0 | every commit | `precommit`, run by the `pre-commit` hook for an actor on the staged tree; `mix precommit` is its dry run |
 | T1 | every iteration | tests scoped to touched domains, properties at low `max_runs` |
 | — | on demand | `mix mutate`, fault injection on the logic authored; never in a gate (`testing.md`) |
 | T2 | per change | tenancy + policy matrices, `mix ash.codegen --check`, contract snapshots, browser journeys for the flows it touches |
@@ -37,8 +37,30 @@ from them; `mix gates.check` fails on a step with no fix.
 - **Steps marked `diff` read only the diff** (`Ops.DiffScope`,
   `verification/FR-069`), whole when it cannot be read; how `prepush`
   skips a passed step: Gatehouse's usage rules.
-- **Only a Claude Code session's commit runs `precommit`**, via the `elixir`
-  plugin's hook; `packages/gatehouse/priv/githooks/` has `commit-msg`, `pre-commit` and `pre-push`.
+- **The commit is the gate** (`testing/FR-1344`): with `GATEHOUSE_ACTOR`
+  `agent`, `runner` or `orchestrator`, the git `pre-commit` hook runs
+  `mix gatehouse.run precommit --tree <staged tree>` in the commit's own
+  worktree, in place when the working tree is the staged tree and else in
+  a shadow worktree at it, records the verdict and refuses a red or
+  `environment` end. A verdict that already stands on the tree decides
+  at once. A person's commit runs no step. `mix precommit` is an optional
+  dry run whose pass the commit reuses.
+  (check: packages/gatehouse/test/gatehouse/githooks_commit_gate_test.exs)
+- **A lane commits once, at its end** (`coding-loop/FR-521`):
+  `mix gatehouse.openspec.task_commit CHANGE --ticked` commits every task
+  the staged `tasks.md` ticks, each with its `Fault-injection:` and
+  `Caught-by:` lines. Per-task history is read from `tasks.md`, never from
+  the commit count. A mid-lane commit is a checkpoint before a risky step
+  or a handover only.
+  (check: packages/gatehouse_openspec/test/task_commit_test.exs)
+- **Every step is keyed on the blobs it reads** (`testing/FR-1343`), plus
+  its build, its inputs, and its scope and base when it judges a diff, and
+  the actor with `actor: true`; a key that holds a pass reports the step
+  `cached`. Prepush and the hand-back look up the same keys
+  (`testing/FR-1345`). A changed input always runs the step, and an
+  unreadable store runs every step.
+  (check: packages/gatehouse/test/gatehouse/step_key_test.exs)
+- `packages/gatehouse/priv/githooks/` has `commit-msg`, `pre-commit` and `pre-push`.
 - **The `pre-commit` hook formats the staged files in the formatter
   inputs** (`verification/FR-1101`, `verification/FR-1290`; Gatehouse's
   usage rules): a staged file outside `.formatter.exs` `inputs` is
@@ -61,6 +83,16 @@ from them; `mix gates.check` fails on a step with no fix.
   framework subject, a forbidden domain edge) still block.
 - **Ceilings and baselines merge by row key** (`verification/FR-050`,
   `FR-051`): the `bookkeeping` driver in Gatehouse's usage rules.
+- **A product's ceiling rises only by a person's raise commit**
+  (`verification/FR-1277`): a person `persons:` of `.gatehouse.exs` lists
+  runs `mix gatehouse.ceiling.raise NAME VALUE --reason TEXT`, which commits
+  only the ceiling file with `Approved-By: person`, `Person:` and
+  `Ceiling-Raise:`. The product preset's `ceilings` step and `readonly` read
+  the base..HEAD range, not the branch, so the detached prepush of `main`
+  accepts that raise and nothing wider; an agent or runner actor is refused.
+  It replaces about 25 of the 82 lines of RESHER's `tools/gates/readonly.ex`
+  (`approved_only?/3`, counted 2026-11-14).
+  (check: packages/gatehouse/test/gatehouse/ceiling_raise_test.exs)
 
 ### Push
 
@@ -70,6 +102,22 @@ from them; `mix gates.check` fails on a step with no fix.
   A push to `main` then runs `mix precommit` (`testing/FR-1112`), which
   returns at once on a tree that already passed (`testing/FR-1113`).
   `pre-push` reads no `prepush` pass.
+- **A product's `prepush` alias ends with `gatehouse.passed.record
+  prepush`** (`testing/FR-1286`), or a green run leaves no pass and the
+  trunk `pre-push` hook refuses the push. The product preset's
+  `alias_check` step in `precommit` (`mix gatehouse.alias.check`) fails on
+  such an alias before any push, and the hook's refusal names the missing
+  step. RESHER's `prepush` alias lacked it on 2026-11-14: 1 blocked landing.
+  (check: packages/gatehouse/test/gatehouse/alias_check_test.exs)
+- **A served product answers health and runs one-off commands through the
+  release kit** (`deployment/FR-390` to `FR-392`):
+  `LagrangeApp.Release.start_offline/2`, `pending_migrations/1` and
+  `LagrangeApp.Health.Plug`, which the probe of `deployment/FR-387` reads
+  ([`lagrange_app`'s usage rules](../../packages/lagrange_app/usage-rules.md)).
+  It replaces about 161 product lines in RESHER (77 of `lib/resher/release.ex`,
+  60 of `lib/resher/platform/health.ex`, 24 of
+  `lib/resher_web/controllers/health_controller.ex`, counted 2026-11-14).
+  (check: packages/lagrange_app/test/lagrange_app/health_test.exs)
 - **`prepush` runs affected tests** (`testing/FR-003`, `FR-072`, `FR-073`) on
   one key snapshot ([`testing-runs.md`](testing-runs.md)), then seed repeats of
   the push's changed files (`testing/FR-079`).
@@ -97,6 +145,19 @@ from them; `mix gates.check` fails on a step with no fix.
   ServerAliveCountMax=200"`.
 - **The `push_deploy` rehearsal runs by hand** (`deployment/FR-078`):
   [`lagrange_host`'s usage rules](../../packages/lagrange_host/usage-rules.md).
+- **The products' canary builds run after a landing, not in `prepush`**
+  (`testing/FR-295`, `deployment/FR-418`, `deployment/FR-419`): `prepush`
+  builds only a product marked `blocking: true` in `ops/canary.exs` (`example`)
+  and runs the removal check (`testing/FR-1043`). A push that moves `main` of a
+  mirror row marked `canary: true` makes the mirror's `post-receive` hook write
+  the sha to `lagrange-canary-request`; the prepush account's
+  `lagrange-canary.path` starts `lagrange-canary`, which runs `mix
+  lagrange.canary --landed <sha> --host` inside the heavy-run hold and appends
+  one `canary` row to the verdict stream: `ok`, or `warned` with
+  `failed=PRODUCT:STEP,...` (never `red`). The host never builds Axonn: the
+  list is a constant of `Ops.Canary`, applied before any fetch. A landing
+  during a run costs one more run at the newest sha
+  (check: packages/lagrange_host/test/loop_host_canary_test.exs)
 - **`main` is proved whole each night** (`deployment/FR-258`,
   `deployment/FR-295`): a landing pushes `main` and `green` together, and
   no push starts a proof. The loop host's nightly `lagrange-green-full.timer`

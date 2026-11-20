@@ -157,10 +157,13 @@ defmodule LagrangeHost.HostProbeLoopTest do
   end
 
   # Runs the task in `root` with a remote that executes each ssh command locally against the stubs.
-  defp probe(dir, root, args) do
+  defp probe(dir, root, args, extra_env \\ []) do
     runner = fn "ssh", [_target, command], opts ->
       # The caller's own CLAUDE_CONFIG_DIR must not reach the probe: it would point the plugin list at the caller's home.
-      env = [{"STUB_DIR", dir}, {"STUB_LOG", Path.join(dir, "log")}, {"CLAUDE_CONFIG_DIR", nil}]
+      env =
+        [{"STUB_DIR", dir}, {"STUB_LOG", Path.join(dir, "log")}, {"CLAUDE_CONFIG_DIR", nil}] ++
+          extra_env
+
       path = Path.join(dir, "sudo") <> ":" <> System.get_env("PATH")
 
       System.cmd("sh", ["-c", command],
@@ -395,6 +398,28 @@ defmodule LagrangeHost.HostProbeLoopTest do
       assert {:error, _} = result
     end
 
+    test "the phx_new archive is read from the account's own Mix home, not the toolchain's", %{
+      tmp_dir: dir
+    } do
+      root =
+        setup_host(dir,
+          answers: %{
+            {"dev1", "mix"} => """
+            if [ -n "$MIX_HOME$MIX_ARCHIVES" ]; then echo '* hex-2.4.1'; else echo '* phx_new-1.8.16'; fi
+            """
+          }
+        )
+
+      toolchain = [
+        {"MIX_HOME", "/opt/mise/elixir/.mix"},
+        {"MIX_ARCHIVES", "/opt/mise/elixir/.mix/archives"}
+      ]
+
+      {out, _result} = probe(dir, root, [], toolchain)
+
+      assert out =~ ~r/^ok dev1:phx_new /m, out
+    end
+
     test "buildx is read with the account's own engine socket", %{tmp_dir: dir} do
       root = setup_host(dir, [])
 
@@ -471,7 +496,8 @@ defmodule LagrangeHost.HostProbeLoopTest do
 
     test "a missing stamp and a stamp older than the lock file or profile warn, a current one is ok",
          %{tmp_dir: dir} do
-      root = setup_host(dir, [])
+      git = ~S|case "$*" in *rev-parse*) echo c0ffee ;; *) echo 'abc refs/heads/develop' ;; esac|
+      root = setup_host(dir, answers: %{{"dev1", "git"} => git})
       File.rm!(stamp(dir, "dev1"))
 
       {out, :ok} = probe(dir, root, [])
@@ -483,6 +509,13 @@ defmodule LagrangeHost.HostProbeLoopTest do
 
       write_state(dir, "dev1", fn lock, profile ->
         digest(lock) <> " " <> digest(profile) <> "\n"
+      end)
+
+      {out, :ok} = probe(dir, root, [])
+      assert out =~ ~r/^warn dev1:clone:lagrange .*changed since its last successful setup/m, out
+
+      write_state(dir, "dev1", fn lock, profile ->
+        digest(lock) <> " " <> digest(profile) <> " c0ffee\n"
       end)
 
       {out, :ok} = probe(dir, root, [])

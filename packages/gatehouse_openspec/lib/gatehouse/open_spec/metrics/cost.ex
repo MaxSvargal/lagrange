@@ -95,7 +95,9 @@ defmodule Gatehouse.OpenSpec.Metrics.Cost do
 
   defp class(ctx, change, task), do: get_in(ctx.changes, [change, :classes, task]) || "unclassed"
 
-  defp sum(events) do
+  @doc false
+  @spec sum([map()]) :: cost()
+  def sum(events) do
     %{
       usd: Enum.sum_by(events, &(usd(&1) || 0)) / 1,
       unpriced: Enum.count(events, &(usd(&1) == nil)),

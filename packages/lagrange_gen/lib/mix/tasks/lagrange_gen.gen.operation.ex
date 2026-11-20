@@ -67,7 +67,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       |> mount(dir, web, operation)
       |> LagrangeGen.Samples.ensure()
       |> LagrangeGen.create_module(
-        Module.concat([web, Operations, LagrangeGen.camelize(operation.slug) <> "Test"]),
+        LagrangeGen.operation_test(igniter, operation.slug),
         LagrangeGen.OperationTest.source(LagrangeGen.names(igniter), base, operation),
         :test
       )

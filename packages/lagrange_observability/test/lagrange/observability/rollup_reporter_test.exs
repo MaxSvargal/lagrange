@@ -15,7 +15,7 @@ defmodule Lagrange.Observability.RollupReporterTest do
     tag = System.unique_integer([:positive])
     event = [:lagrange, :test, :"rollup#{tag}", :stop]
     name = :"rollup_reporter_#{tag}"
-    metric_name = "axonn.test.rollup#{tag}.stop.duration"
+    metric_name = "acme.test.rollup#{tag}.stop.duration"
 
     metric =
       Telemetry.Metrics.distribution(metric_name,
@@ -45,7 +45,7 @@ defmodule Lagrange.Observability.RollupReporterTest do
 
   @tag subject: "Lagrange.Observability/prune-deletes-rows-older-than"
   test "the prune deletes rows older than its age and keeps the rest" do
-    metric = "axonn.test.prune#{System.unique_integer([:positive])}.count"
+    metric = "acme.test.prune#{System.unique_integer([:positive])}.count"
     old = DateTime.add(DateTime.utc_now(), -40, :day) |> DateTime.truncate(:second)
     fresh = DateTime.add(DateTime.utc_now(), -1, :day) |> DateTime.truncate(:second)
 

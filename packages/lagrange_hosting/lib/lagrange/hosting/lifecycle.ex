@@ -38,7 +38,8 @@ defmodule Lagrange.Hosting.Lifecycle do
   Stops a running sandbox, preserving its data store.
 
   Returns the updated registry record. Already-stopped is success. A stop with
-  `reason: :idle` (the idle sweep's) raises no stop notification (`sandbox/FR-293`).
+  `reason: :idle` (the idle sweep's) and `reason: :evicted` (pressure eviction's)
+  raise no stop notification (`sandbox/FR-293`).
   """
   @spec stop_sandbox(struct() | String.t(), keyword()) :: {:ok, struct()} | {:error, term()}
   def stop_sandbox(sandbox, opts \\ [])
@@ -59,7 +60,7 @@ defmodule Lagrange.Hosting.Lifecycle do
            :ok <- mechanism_stop(mechanism, stopping),
            :ok <- Placements.release(mechanism, record.id, record.memory_limit_mb),
            {:ok, stopped} <- transition(stopping, :mark_stopped) do
-        unless Keyword.get(opts, :reason) == :idle,
+        unless Keyword.get(opts, :reason) in [:idle, :evicted],
           do: notify_stopped(stopped, was_stopped?, began_at)
 
         {:ok, stopped}
@@ -302,6 +303,7 @@ defmodule Lagrange.Hosting.Lifecycle do
            |> Lagrange.Hosting.Slots.sandbox()
            |> memory_floor(record)
            |> memory_high(record)
+           |> egress(record)
          ) do
       {:ok, sandbox} ->
         with {:error, _reason} = error <- launch(mechanism, sandbox) do
@@ -327,6 +329,21 @@ defmodule Lagrange.Hosting.Lifecycle do
       %{sandbox | context: put_context(sandbox.context, :memory_low_mb, mb)}
     else
       _ -> sandbox
+    end
+  end
+
+  # A stopped sandbox relaunches from what it is handed, so the allowlist a
+  # provision composes is composed again here.
+  defp egress(sandbox, record) do
+    with {:ok, environment} <-
+           Ash.get(Lagrange.Hosting.Environment, record.environment_ref, authorize?: false),
+         {:ok, allowed} <-
+           Lagrange.Hosting.Egress.parse(Lagrange.Hosting.Egress.allowed_for(environment)) do
+      %{sandbox | context: put_context(sandbox.context, :network_allowlist, allowed)}
+    else
+      error ->
+        Logger.warning("sandbox #{record.id}: starts without its allowlist: #{inspect(error)}")
+        sandbox
     end
   end
 

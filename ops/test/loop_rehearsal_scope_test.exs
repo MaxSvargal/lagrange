@@ -2,7 +2,7 @@ defmodule Ops.LoopRehearsalScopeTest do
   @moduledoc "The rehearsal step judges the commit's own changes at precommit and every open change at prepush (`coding-loop/FR-246`)."
   use ExUnit.Case, async: true
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @lib "packages/lagrange_loop/lib"
   @runner @lib <> "/lagrange/loop/runner.ex"

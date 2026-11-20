@@ -52,6 +52,44 @@ end
   `Lagrange.Http.Destination.resolve/2` first. Never fetch it unguarded.
 - Never make the call inside a transaction; run it from a declared effect.
 
+## Logging an outside call
+
+```elixir
+Lagrange.Http.request(:smsc, [method: :post, url: url, json: body],
+  log: %{
+    tenant_id: tenant_id,
+    operation: :deliver,
+    connection_id: connection.id,
+    message_ref: reference,
+    secrets: [api_key],
+    keys: ["pin"]
+  }
+)
+```
+
+- A call made for an organization passes `log:`; it then leaves one
+  exchange entry: organization, connection, message, operation, outcome,
+  duration and the request and response summaries (`platform/FR-284`).
+  Without `log:` nothing is written and the answer is the same.
+- Pass in `secrets:` every credential value the call carries and in `keys:`
+  every body or query key of your own that is sensitive. Common keys and
+  headers (`password`, `token`, `authorization`, `cookie` and the like) are
+  masked without being named. `Lagrange.Http.Redact.redact/2` masks a value
+  in its plain, URL-encoded, Base64 and Basic forms with
+  `Lagrange.Http.Redact.marker/0`; use it for any other text you log.
+- The error a logged call returns, and the warning it logs, are masked
+  the same way, so inspecting or reporting it leaks no secret
+  (`platform/FR-286`).
+- Members read entries with `Lagrange.Integrations.exchanges_for_message/3`
+  and `Lagrange.Integrations.exchanges_for_connection/3`, organization
+  first, newest first, within their own organization only
+  (`platform/FR-287`).
+- Entries are pruned after
+  `config :lagrange_kernel, Lagrange.Integrations, exchange_log_retention_days:`
+  (30 by default). `Lagrange.Integrations.ExchangeLog` writes them; a
+  failed write is a warning and never fails the call. The product writes
+  the log context; it never writes an entry itself.
+
 ## Small helpers
 
 - `Lagrange.Poll.until/2` asks again until an answer or a deadline

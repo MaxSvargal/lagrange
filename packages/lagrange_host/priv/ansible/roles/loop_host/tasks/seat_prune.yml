@@ -1,0 +1,58 @@
+# The owner's daily prune of finished lane worktrees (`testing/FR-1342`): the seat registry lists every checkout,
+# and a user timer runs `mix gatehouse.seat.prune` in the first one. Nothing here prunes by hand.
+- name: The seat registry, one absolute checkout path per line
+  ansible.builtin.copy:
+    content: |
+      {% for row in lagrange_loop_checkout_repos | sort(attribute='name') %}
+      {{ (row.path | default('~/loops/' ~ row.name)) | regex_replace('^~', lagrange_acct_home) }}
+      {% endfor %}
+    dest: "{{ lagrange_acct_home }}/.config/lagrange/seat-repos"
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0644"
+
+- name: The checkout the prune task runs in
+  ansible.builtin.set_fact:
+    lagrange_acct_seat_prune_dir: "{{ (lagrange_loop_seat_prune_repo | default(lagrange_loop_checkout_repos[0].name, true)) | regex_replace('^', lagrange_acct_home ~ '/loops/') }}"
+
+- name: The user unit directories
+  ansible.builtin.file:
+    path: "{{ lagrange_acct_home }}/{{ item }}"
+    state: directory
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0755"
+  loop: [.config/systemd, .config/systemd/user, .config/systemd/user/timers.target.wants]
+
+- name: The prune's timer and service
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ lagrange_acct_home }}/.config/systemd/user/{{ item }}"
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0644"
+  loop: [lagrange-seat-prune.timer, lagrange-seat-prune.service]
+  register: lagrange_acct_seat_units
+
+- name: The timer is enabled, so a reboot brings it back
+  ansible.builtin.file:
+    src: ../lagrange-seat-prune.timer
+    dest: "{{ lagrange_acct_home }}/.config/systemd/user/timers.target.wants/lagrange-seat-prune.timer"
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    state: link
+  register: lagrange_acct_seat_wants
+
+- name: The user manager reads the units and runs the timer
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - env
+      - "XDG_RUNTIME_DIR=/run/user/{{ lagrange_acct_uid }}"
+      - sh
+      - -c
+      - systemctl --user daemon-reload && systemctl --user enable --now lagrange-seat-prune.timer
+  when: lagrange_acct_seat_units is changed or lagrange_acct_seat_wants is changed
+  changed_when: true

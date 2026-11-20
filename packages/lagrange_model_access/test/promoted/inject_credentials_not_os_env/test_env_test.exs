@@ -18,7 +18,7 @@ defmodule Lagrange.Promoted.InjectCredentialsNotOsEnv.LeftTest do
 
   alias Lagrange.Promoted.InjectCredentialsNotOsEnv.Read
 
-  @name "AXONN_CONTRACT_DECLARED_ENV"
+  @name "ACME_CONTRACT_DECLARED_ENV"
 
   describe "testing/FR-049/S1" do
     @describetag subject: "testing/FR-049/S1/left-reads-its-value"
@@ -39,7 +39,7 @@ defmodule Lagrange.Promoted.InjectCredentialsNotOsEnv.RightTest do
 
   alias Lagrange.Promoted.InjectCredentialsNotOsEnv.Read
 
-  @name "AXONN_CONTRACT_DECLARED_ENV"
+  @name "ACME_CONTRACT_DECLARED_ENV"
 
   describe "testing/FR-049/S1" do
     @describetag subject: "testing/FR-049/S1/right-reads-its-value"
@@ -65,7 +65,7 @@ defmodule Lagrange.Promoted.InjectCredentialsNotOsEnv.RightTest do
 end
 
 defmodule Lagrange.Promoted.InjectCredentialsNotOsEnv.EmptyProviderTest do
-  @moduledoc "Promoted out of `inject-credentials-not-os-env` (`testing/FR-049`): the empty provider supplies nothing the OS env holds. The offline golden replay is graded by `Axonn.Eval.GoldenSetOfflineTest`."
+  @moduledoc "Promoted out of `inject-credentials-not-os-env` (`testing/FR-049`): the empty provider supplies nothing the OS env holds. The offline golden replay is graded by `Acme.Eval.GoldenSetOfflineTest`."
   use ExUnit.Case, async: true
 
   import LagrangeTestKit.Config, only: [with_config: 2]
@@ -113,7 +113,7 @@ defmodule Lagrange.Promoted.InjectCredentialsNotOsEnv.TestEnvTest do
 
   @operator "CLAUDE_CODE_OAUTH_TOKEN"
   @org_key "ANTHROPIC_API_KEY"
-  @dev_grant "AXONN_CONTRACT_DEV_GRANT"
+  @dev_grant "ACME_CONTRACT_DEV_GRANT"
 
   defp before(env, names, opts) do
     getenv = &Map.get(env, &1)
@@ -177,18 +177,15 @@ defmodule Lagrange.Promoted.InjectCredentialsNotOsEnv.TestEnvTest do
     test "compiled for :prod, the reader contains no declared-env lookup" do
       source = Lagrange.Env.module_info(:compile)[:source] |> to_string() |> File.read!()
 
+      assert source =~ "Mix.env()"
+
+      # `Mix.env/1` is the node's: setting it here moves every async test's build path.
       prod =
-        String.replace(source, "defmodule Lagrange.Env do", "defmodule Axonn.Promoted.ProdEnv do")
+        source
+        |> String.replace("defmodule Lagrange.Env do", "defmodule Acme.Promoted.ProdEnv do")
+        |> String.replace("Mix.env()", ":prod")
 
-      test_env = Mix.env()
-
-      [{module, beam}] =
-        try do
-          Mix.env(:prod)
-          Code.compile_string(prod)
-        after
-          Mix.env(test_env)
-        end
+      [{module, beam}] = Code.compile_string(prod)
 
       {:ok, {_, [imports: imports]}} = :beam_lib.chunks(beam, [:imports])
       called = imports |> Enum.map(&elem(&1, 0)) |> Enum.uniq()
@@ -196,9 +193,9 @@ defmodule Lagrange.Promoted.InjectCredentialsNotOsEnv.TestEnvTest do
       refute Lagrange.Owner in called
       refute {:erlang, :process_info, 2} in imports
 
-      Read.declare(%{"AXONN_CONTRACT_PROD_ENV" => "declared"})
-      assert module.get("AXONN_CONTRACT_PROD_ENV") == nil
-      refute Map.has_key?(module.all(), "AXONN_CONTRACT_PROD_ENV")
+      Read.declare(%{"ACME_CONTRACT_PROD_ENV" => "declared"})
+      assert module.get("ACME_CONTRACT_PROD_ENV") == nil
+      refute Map.has_key?(module.all(), "ACME_CONTRACT_PROD_ENV")
     end
   end
 end

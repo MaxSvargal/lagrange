@@ -405,7 +405,7 @@ defmodule Ops.GroupKillGateTest do
              Enum.join(offenders, "\n")
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "a file git ignores or has not seen is not scanned, a tracked one is", %{tmp_dir: dir} do
     bad = "kill $(cat x)\n"
     ex_bad = ~s|System.cmd("kill", ["-TERM", "--", group])\n|
@@ -437,7 +437,7 @@ defmodule Ops.GroupKillGateTest do
       File.write!(path, text)
     end
 
-    File.chmod!(Path.join(dir, "packages/p/priv/bin/stop"), 0o755)
+    File.chmod!(Path.join(dir, "packages/p/priv/bin/stop"), 0o775)
 
     git = fn args -> {_, 0} = System.cmd("git", args, cd: dir, stderr_to_stdout: true) end
     git.(~w(init -q))

@@ -49,7 +49,7 @@ defmodule LagrangeWeb.Auth.SignInClosureTest do
     |> Plug.Conn.put_private(:plug_skip_csrf_protection, true)
     |> Plug.Conn.put_private(:phoenix_endpoint, @endpoint)
     |> Map.put(:secret_key_base, @endpoint.config(:secret_key_base))
-    |> LagrangeWeb.Test.Router.call(LagrangeWeb.Test.Router.init([]))
+    |> LagrangeWeb.Test.PickerRouter.call(LagrangeWeb.Test.PickerRouter.init([]))
   end
 
   @tag scenario: "accounts/FR-060/S3"
@@ -81,7 +81,11 @@ defmodule LagrangeWeb.Auth.SignInClosureTest do
     conn = bind(ctx.member, ctx.tenant.id)
 
     assert conn.status == 403
-    assert conn.resp_body =~ "set-new-password"
+
+    assert Plug.Conn.get_resp_header(conn, "x-lagrange-binding-error") == [
+             "password_change_required"
+           ]
+
     assert Plug.Conn.get_session(conn, "tenant_id") == nil
 
     conn = next_request(ctx.member, ctx.tenant.id)

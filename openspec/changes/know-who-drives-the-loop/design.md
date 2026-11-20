@@ -294,3 +294,219 @@ attended run on a Linux host (task 3.2).
 ## Open Questions
 
 None. The key restriction is decided above.
+
+## Amendment 2026-11-18 (rules and gates review)
+
+### Grounding
+
+Checked on this tree at `56e74905a`:
+
+- `packages/gatehouse/lib/gatehouse/actor.ex:15-21`: `parse("agent")`,
+  `parse("runner")`, anything else, unset included, is `:person`.
+- `actor-env.sh:3-8` prefixes `export GATEHOUSE_ACTOR=agent; ` only for a
+  subagent's command; `precommit.sh:82` forces `agent` only for the
+  `readonly` and `test_integrity` steps. The main session is a person to
+  every other step and to `mix gatehouse.openspec.approve`.
+- `packages/gatehouse/lib/gatehouse/events/context.ex:56` already reads
+  `CLAUDECODE=1` as `orchestrator` for event records; the actor checks
+  do not.
+- `packages/lagrange_loop/lib/lagrange/loop/agent/cli.ex:168` starts a
+  coder with `GATEHOUSE_ACTOR=agent`, `GATEHOUSE_LOOP=1` and `CLAUDECODE`
+  removed; `git.ex:9` runs the loop's git as `runner`.
+- `packages/lagrange_loop/lib/lagrange/loop/priority.ex:30` refuses
+  `agent` and `runner`: "only a person or the orchestrator's chat sets a
+  priority". Binding a chat as plain `agent` would break it, hence the
+  `orchestrator` actor.
+- `Gatehouse.Base`: `GATEHOUSE_BASE` (`base.ex:27-47`) moves every diff
+  check's base, so `GATEHOUSE_BASE=HEAD git commit` empties `readonly`,
+  `task_ledger` and `test_integrity`; `GATEHOUSE_MIRROR_AHEAD_OK` is read
+  by `System.get_env` (`base.ex:204`); `person_commit/3`
+  (`base.ex:411-445`) is three trailers ("Trailers are all the proof
+  there is").
+- `lagrange_loop/lib/lagrange/loop/orchestrator.ex:23` takes the person
+  from `LAGRANGE_PERSON`, then `USER`, then `LOGNAME`.
+- `Gatehouse.OpenSpec.Approve.allowed/2` (`approve.ex:125-136`) refuses
+  `agent` and lets any other actor approve `--by person`.
+- `lagrange-lane-protocol/SKILL.md:90-93` tells an agent that a commit
+  editing a read-only path "carries `Approved-By: person` or
+  `Approved-By: orchestrator`" (F5), while `:51-52` of the same file
+  allows only `Test-Rewrite:` and `Co-Authored-By:`.
+
+### D9. Four actors, bound by whoever starts the process
+
+`Gatehouse.Actor` knows `agent`, `orchestrator`, `runner` and `person`
+(`verification/FR-1312`). `orchestrator` is an agent for every diff
+check, guard and settings reader; only the loop's own order and inbox
+commands (priority, `--by orchestrator` answers) tell it from `agent`.
+The binder, not the caller, sets the value:
+
+- the plugin's `SessionStart` writes `export GATEHOUSE_ACTOR=...` to
+  `CLAUDE_ENV_FILE` for every Claude session: `orchestrator` when the
+  hook input has no `agent_id` and no actor is set, else keeps a set
+  `agent` or `runner`; `actor-env.sh` still forces `agent` on a
+  subagent's command;
+- the loop sets `agent` on each coder turn and `runner` on its own git;
+- outside every harness the actor is unset, and only there is it
+  `person`.
+
+`parse/1` loses its catch-all `:person`. Unset reads `CLAUDECODE` and
+`GATEHOUSE_LOOP`: either set means an agent. The shell guard of
+`guard-an-agents-writes-from-the-readonly-setting` (`verification/FR-1229`)
+refuses an agent's `export GATEHOUSE_ACTOR=person`.
+
+Alternative: a signed token in the environment (rejected: an agent
+reads its own environment, so a token proves nothing the binder does
+not). Alternative: plain `agent` for the main session (rejected by
+`priority.ex:30`, and the event record already says `orchestrator`).
+
+### D10. Marked variables go through one reader
+
+`declare-gatehouse-settings-in-one-schema` owns the table that marks a
+variable as one an agent may not set; this change refuses them. Every
+read of a marked variable goes through `Gatehouse.Config.env/1`
+(`verification/FR-1313`), which stops the command for an agent,
+orchestrator or runner actor that has it set, naming the setting that
+replaces it. `Gatehouse.Base`'s direct reads move onto it, and a source
+check (`mix gatehouse.rules` of `declare-every-rule-in-one-registry`, or
+a test until then) fails on a `System.get_env` of a marked name. A run's
+`--base REF` is the same hole by a flag and is refused for those actors
+unless it names the ref `base:` resolves to. `mix gatehouse.brief`
+prints the actor, its binder and the marked variables.
+
+Alternative: ignore the variable silently for agents (rejected: an
+agent then believes a base it set is in force).
+
+### D11. A person commit is a signature
+
+A person commit (`verification/FR-1314`, `verification/FR-1302`
+modified) is one whose signature `git verify-commit` accepts with
+`gpg.ssh.allowedSignersFile` set to the file `person_signers:` names;
+the principal is the person. The trailers stay as a record, not as
+proof. The signers file is guarded as the list's own file is (D9 of
+`guard-an-agents-writes-from-the-readonly-setting`), so an agent cannot
+add its own key. `Gatehouse.Base.person_commit/3` keeps its signature
+and caller, and the authorship predicate (`verification/FR-1310`) calls
+it.
+
+An approval commit is trusted by shape plus actor:
+`Approved-By: person` needs a person commit; `Approved-By: orchestrator`
+needs the approval rules to let an orchestrator approve each change it
+names, re-judged by the step from the change's metadata.
+`mix gatehouse.openspec.approve --by person` refuses any actor but
+`person`.
+
+Alternative: record the actor in a trailer (rejected: text, the defect
+itself). Alternative: a server-side receive hook as the only judge
+(rejected: a product without the server mirror gets nothing; it may be
+added later on top).
+
+### D12. The lane skill stops teaching trailers
+
+`lagrange-lane-protocol/SKILL.md:90-93` is replaced by one line: a lane
+never edits a read-only path; an approved contract or an SCR comes from
+`mix gatehouse.openspec.approve` run by its actor.
+`declare-every-rule-in-one-registry` later generates that line from the
+approval rule's entry.
+
+### Enforcement (amendment)
+
+- D9: `actor_test.exs` for `parse` and the harness default;
+  `claude_plugin_session_start_test.exs` for the file `SessionStart`
+  writes; the loop's coder env test for the turn's binding.
+- D10: `config_env_test.exs` runs a gate with each marked name set per
+  actor; a test greps `packages/*/lib` for `System.get_env` of a marked
+  name and fails on one.
+- D11: `person_commit_signature_test.exs` signs fixture commits with an
+  SSH key made in the test; `approve_actor_test.exs`.
+- D12: `skills_test.exs` fails when a shipped skill names
+  `Approved-By:` as something an agent writes.
+
+### Forward review (amendment)
+
+#### Related changes
+
+- `declare-gatehouse-settings-in-one-schema`: the marked variables and
+  `person_signers:`; depended on.
+- `declare-every-rule-in-one-registry`: the approval rule's actor scope
+  and the generated skill line; depended on.
+- `guard-an-agents-writes-from-the-readonly-setting`: the shell refusal
+  and the authorship predicate; depended on.
+- `run-every-agent-guard-from-one-hook-entry`: later folds
+  `actor-env.sh` into its dispatcher; it keeps D9's values.
+- `schedule-coder-turns-across-credentials`: separates the coder's Unix
+  account, which the open question below needs.
+
+#### Options
+
+One-way door: every product's approvals and test rewrites become
+signature-gated. Criteria in order: an agent cannot pose as a person, a
+person's flow stays one command, no new service.
+
+| Option | Cost now | Cost at 10x | Risk | Lines |
+|---|---|---|---|---|
+| Harness binding plus signed person commits (chosen) | a key per person | one signers line per person | a person without a key cannot approve | about 350 |
+| Harness binding, trailers kept | small | none | any process types the trailers | about 200 |
+| Server receive hook only | a hook per mirror | one per host | no check off the mirror | about 300 |
+
+Switch if: a product cannot give its persons signing keys; it then
+keeps `--by orchestrator` within the approval rules and leaves
+person-only changes to a host whose receive hook signs.
+
+#### Load and time budget
+
+`SessionStart` writes one more line. `git verify-commit` runs once per
+candidate person commit per step, milliseconds each.
+
+#### Complexity
+
+O(commits in range) signature checks, only for commits that touch a
+judged path.
+
+#### Resource bounds
+
+No new process lives past its command; the signers file is read per
+check.
+
+#### Recursion and re-entry
+
+None: binding happens once per session start or process start.
+
+#### Failure and degraded mode
+
+No signers file, or git without SSH signing: no commit is a person
+commit, so a person's rewrite measures from the base and an agent is
+blocked; the person approves in a terminal once the key is listed. An
+unknown actor value is an agent, so every failure closes.
+
+#### Security and tenancy
+
+The trust boundary moves from text to the binder and the signing key.
+An agent can still run `env -u GATEHOUSE_ACTOR`; the shell guard refuses
+it, and unset inside a harness is an agent anyway.
+
+#### Public interface
+
+`GATEHOUSE_ACTOR=orchestrator` (new value); `person_signers:` (key,
+declared by the schema change); `mix gatehouse.brief` prints the actor.
+
+#### Observability
+
+Each refusal names the actor and its binder; the brief shows both.
+
+#### Second and third step
+
+`run-every-agent-guard-from-one-hook-entry` folds `actor-env.sh` into
+its dispatcher. A host receive hook may later check the same signature
+on push.
+
+### Open question (amendment)
+
+A loop approval for a person through the wrapper (`coding-loop/FR-181/S2`)
+runs as the tenant's service account, which holds no person's key.
+Options: (a) the person signs locally and pushes the approval commit,
+the loop only checks it; (b) the wrapper signs with a tenant approval key
+held by a separate account that only the wrapper's sudoers line reaches;
+(c) such approvals stay `--by orchestrator`. Pick: (a) now, since it
+needs no new key handling and the signature then is the person's own;
+(b) once `schedule-coder-turns-across-credentials` moves coder turns off
+the service account.

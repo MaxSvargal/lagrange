@@ -1,0 +1,45 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-581/S1
+    test: test/lagrange/loop/pool_size_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-581/S2
+    test: test/lagrange/loop/pool_size_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-581/S3
+    test: test/lagrange/loop/pool_size_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-582/S1
+    test: test/lagrange/loop/slot_peak_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-582/S2
+    test: test/lagrange/loop/slot_peak_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-582/S3
+    test: test/lagrange/loop/slot_peak_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-583/S1
+    test: test/lagrange/loop/watch_pool_full_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-583/S2
+    test: test/lagrange/loop/watch_pool_full_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-584/S1
+    test: test/lagrange/loop/status_pool_test.exs
+    app: lagrange_loop
+  - id: deployment/FR-439/S1
+    test: test/loop_host_slots_cap_test.exs
+    app: lagrange_host
+  - id: deployment/FR-439/S2
+    test: test/loop_host_slots_cap_test.exs
+    app: lagrange_host
+  - id: deployment/FR-439/S3
+    test: test/loop_host_slots_cap_test.exs
+    app: lagrange_host

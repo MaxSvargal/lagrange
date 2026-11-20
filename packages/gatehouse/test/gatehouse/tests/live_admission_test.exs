@@ -135,6 +135,28 @@ defmodule Gatehouse.Tests.LiveAdmissionTest do
     assert line == "  [60s] running: r; waiting: a, b; 1 idle core"
   end
 
+  # The host of testing/FR-1312/S1: no idle core, 12 owed to the run's
+  # slice. The slice's room holds 4 lanes of 1 GB; the settle window outlasts
+  # the test, so the room the admitted lanes take stays counted.
+  @tag scenario: "testing/FR-1312/S4"
+  test "memory still binds a slice owed most of the host" do
+    pool = pool(reader({0, 12}), free: fn -> 4 * @gb end, settle: 60_000)
+
+    lanes = for n <- 1..10, do: {"l#{n}", lane(pool, n)}
+    assert started_n(4) == [1, 2, 3, 4]
+    assert started(300) == []
+
+    ref = make_ref()
+    send(pool, {:status, self(), ref})
+    assert_receive {^ref, %{idle: 12} = status}
+    assert Lanes.most_at_once(status) == "  most items at once 4, held there by memory"
+
+    line = Lanes.progress_line(pool, lanes, 60)
+
+    assert line ==
+             "  [60s] running: l1, l2, l3, l4; waiting: l5, l6, l7, l8, l9, l10; 0 idle cores (12 owed)"
+  end
+
   # The step's clock is injected, so 300 s of a queue beside idle cores pass at once.
   defp clock do
     {:ok, agent} = Agent.start_link(fn -> 0 end)

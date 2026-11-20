@@ -64,6 +64,13 @@ defmodule Gatehouse.HeavyRun.Arrival do
     not (older |> Enum.map(&live(dir, &1)) |> Enum.any?())
   end
 
+  @doc "Whether a live process holds a ticket now: a run waits for a seat."
+  @spec waiting?() :: boolean()
+  def waiting? do
+    dir = dir()
+    dir |> names() |> Enum.any?(&live(dir, &1))
+  end
+
   defp live(dir, name) do
     alive = alive?(name)
     unless alive, do: File.rm(Path.join(dir, name))

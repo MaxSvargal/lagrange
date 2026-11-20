@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-18
+status: approved
+level: platform
+depends_on: [record-agent-work-in-one-event-shape]
+blast_radius: coupled
+autonomy: attended
+stream: runtime
+origin: agent

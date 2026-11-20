@@ -1,7 +1,7 @@
 defmodule Gatehouse.SourceRules.TelemetryTest do
   @moduledoc "The telemetry rule reports in every env (`testing/FR-1048`)."
   # guards: Gatehouse.SourceRules.Telemetry
-  # Sync: cwd -- `mix gatehouse.run` reads `.gatehouse.exs` from the working directory.
+  # Sync: node_cwd -- `mix gatehouse.run` reads `.gatehouse.exs` from the working directory.
   use ExUnit.Case, async: false
 
   import Gatehouse.GitFixture

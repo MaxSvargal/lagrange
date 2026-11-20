@@ -13,7 +13,7 @@ defmodule LagrangeWeb.Live.SandboxHook do
   Mounted only when `:sql_sandbox` is configured (`:test` alone). It must run
   before any hook that reads the database, so the product's `Router` prepends it.
   """
-  @moduledoc tier: :internal, facade: LagrangeWeb.Shell.Hooks
+  @moduledoc tier: :internal, facade: LagrangeWeb.Hooks
   import Phoenix.Component, only: [assign_new: 3]
   import Phoenix.LiveView, only: [connected?: 1, get_connect_info: 2]
 

@@ -65,3 +65,12 @@
 - `db.provisioner` (`Lagrange.Hosting.Provisioner.run/0`) creates or
   reasserts the sandbox provisioning role as `LAGRANGE_DB_SUPERUSER`:
   `mix lagrange.op db.provisioner`, or `Lagrange.Platform.Release.op/2` in a release.
+- A sleeping site's visitor is answered by `Lagrange.Hosting.Web.ColdStart`
+  from the snapshot the idle sweep captured (`sandbox/FR-330`, `sandbox/FR-331`),
+  and other waking requests are held up to `hold_ms` (`sandbox/FR-332`). Tune
+  both under `config :lagrange_hosting, Lagrange.Hosting.Web.ColdStart`:
+  `hold_ms:` (8000, env `LAGRANGE_COLD_START_HOLD_MS`) and
+  `snapshot_max_bytes:` (5 MB, env `LAGRANGE_SNAPSHOT_MAX_BYTES`; `0` turns
+  either off). Set `hold_ms: 0` in the product's test config, or every
+  cold-start test waits the hold. The product generates the `page_snapshots`
+  table with `mix ash.codegen`.

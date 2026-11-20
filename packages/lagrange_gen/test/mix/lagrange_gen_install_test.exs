@@ -48,6 +48,18 @@ defmodule Mix.Tasks.LagrangeGen.InstallTest do
     end)
   end
 
+  @tag scenario: "deployment/FR-440/S1"
+  test "a product gets the loop package beside the gates, so a loop host can run its setup" do
+    test_project()
+    |> install()
+    |> then(fn igniter ->
+      mix = igniter.rewrite |> Rewrite.source!("mix.exs") |> Rewrite.Source.get(:content)
+
+      assert mix =~
+               ~r/\{:lagrange_loop, "~> 0.1",\s+path:\s+"[^"]*lagrange_loop",\s+only: \[:dev, :test\],\s+runtime: false\}/
+    end)
+  end
+
   @tag scenario: "verification/FR-990/S5"
   test "the default gates hold the skills to their usage rules" do
     igniter = install(test_project())

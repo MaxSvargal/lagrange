@@ -1,0 +1,12 @@
+==> credo
+{"name":"format","status":"ok","findings":[],"fix":"run `mix format`"}
+red: credo failed after 3.2s; the gate goes on
+
+credo failed:
+the credo run crashed reading its config
+
+precommit:
+  format    ok                           0.4
+  credo     FAILED                       3.2  edit each issue above
+  dialyzer  skipped, credo failed        0.0
+** (Mix) precommit: 1 failed, 1 skipped: credo, dialyzer

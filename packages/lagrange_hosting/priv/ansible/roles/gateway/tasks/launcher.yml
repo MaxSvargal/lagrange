@@ -33,17 +33,11 @@
 
 - name: Each verb the platform calls, run as the launch key runs it
   ansible.builtin.command:
-    argv:
-      - runuser
-      - -u
-      - "{{ lagrange_gateway_account }}"
-      - --
-      - env
-      - "XDG_RUNTIME_DIR=/run/user/{{ lagrange_gateway_uid }}"
-      - "SSH_ORIGINAL_COMMAND={{ item }}"
-      - "{{ lagrange_gateway_launcher }}"
-      - "{{ lagrange_gateway_slice_dir }}"
-      - "{{ lagrange_gateway_systemd_run }}"
+    argv: >-
+      {{ ['runuser', '-u', lagrange_gateway_account, '--', 'env',
+          'XDG_RUNTIME_DIR=/run/user/' ~ lagrange_gateway_uid, 'SSH_ORIGINAL_COMMAND=' ~ item]
+         + lagrange_gateway_userns
+         + [lagrange_gateway_launcher, lagrange_gateway_slice_dir, lagrange_gateway_systemd_run] }}
   loop: [ping, conform]
   register: lagrange_gateway_verbs
   changed_when: false

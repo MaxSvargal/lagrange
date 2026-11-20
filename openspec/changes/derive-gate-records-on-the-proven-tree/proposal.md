@@ -1,3 +1,5 @@
+> Superseded 2026-11-18 by `record-one-verdict-per-tree`: task 3.4 moves to the one verdict record. Ticked work stands; the change now depends on `record-one-verdict-per-tree`.
+
 ## Why
 
 Most red host proofs are bookkeeping, not defects. MEASURED 2026-11-13 on
@@ -16,7 +18,8 @@ outside the lane:
 
 - A rehearsal records the lib tree hash (`coding-loop/FR-246`). Every
   landing that changes `packages/lagrange_loop/lib` makes the record of
-  every other open loop change stale, and `prepush` judges the whole set
+  every other open loop change stale (SCR-002 narrows the key to the
+  accounting files, so only a change to those does), and `prepush` judges the whole set
   (`check-only-the-diffs-rehearsals-at-commit`, `coding-loop/FR-360` in
   `judge-every-verdict-against-the-mirror`). `mix lagrange.land`
   rehearses them on its own tree (`coding-loop/FR-266`), but the host
@@ -35,7 +38,7 @@ file.
 
 - **The host prepush derives the records on the tree it proves**
   (`coding-loop/FR-389`). Before its first step, `lagrange-prepush`
-  rehearses every open change whose record names another lib tree, in one
+  rehearses every open change whose record names another tree of the accounting files, in one
   turn (`coding-loop/FR-351`), and rewrites each baseline that holds a
   stale row with the step's `--write`. It applies the result to its
   worktree, proves that tree, and records the pass with the records patch.

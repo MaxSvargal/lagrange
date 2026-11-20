@@ -1,0 +1,142 @@
+defmodule Gatehouse.HeavyRun.Route do
+  @moduledoc """
+  Where a heavy run starts (`testing/FR-1347`, design D3): on the seat with
+  the lowest expected finish time, its held runs' remaining time (at least
+  60 s) and the runs queued before it placed in order onto its heavy seats,
+  earliest free first, plus the run's own duration there, plus the measured
+  transport for a remote seat. A seat that did not answer, is over its
+  ceiling while another is under its own is passed over; one with no
+  duration for the kind takes the local seat's (`testing/FR-1438`); with no
+  known duration anywhere, and on a tie, the local seat wins. Pure: the reports come in, the decision and its line go out.
+  """
+  @moduledoc tier: :internal
+
+  alias Gatehouse.HeavyRun.Seat
+
+  @least_remaining 60
+
+  @type decision :: :local | {:remote, map()}
+
+  @doc """
+  The decision for a run of `kind` with `ahead` (the kinds queued before it
+  locally), the local `report`, and each remote seat with its report or the
+  reason it has none; `transport` the local median of past transports.
+  """
+  @spec decide(String.t(), map(), [String.t()], [{map(), {:ok, map()} | {:error, String.t()}}]) ::
+          {decision(), String.t()}
+  def decide(kind, local, ahead, remotes) do
+    transport = local["transport"]
+
+    seats =
+      [{:local, local, finish(local, kind, ahead, 0)}] ++
+        for {seat, {:ok, report}} <- remotes,
+            report = estimated(report, local, kind),
+            do:
+              {{:remote, seat}, report, finish(report, kind, all_queued(report), transport || 0)}
+
+    under = Enum.filter(seats, fn {_, report, _} -> under?(report) end)
+    eligible = if under == [], do: seats, else: under
+
+    choice =
+      case for({where, _, finish} <- eligible, is_integer(finish), do: {finish, where}) do
+        [] ->
+          :local
+
+        known ->
+          known |> Enum.min_by(fn {finish, where} -> {finish, where != :local} end) |> elem(1)
+      end
+
+    {choice, line(kind, seats, remotes, transport, choice)}
+  end
+
+  @doc """
+  The seconds until a run of `kind` would end on the seat of `report`, after
+  `ahead` started there, plus `transport`; nil when the seat has no duration
+  for `kind`.
+  """
+  @spec finish(map(), String.t(), [String.t()], number()) :: integer() | nil
+  def finish(report, kind, ahead, transport) do
+    with own when is_integer(own) <- seconds(report, kind) do
+      slots = max(report["heavy_seats"] || 1, 1)
+
+      held =
+        for run <- report["held"] || [] do
+          max((seconds(report, run["kind"]) || 0) - (run["elapsed"] || 0), @least_remaining)
+        end
+
+      free = List.duplicate(0, max(slots - length(held), 0))
+      frees = Enum.take(Enum.sort(held ++ free), slots)
+
+      frees =
+        Enum.reduce(ahead, frees, fn ahead_kind, [first | rest] ->
+          Enum.sort([first + (seconds(report, ahead_kind) || own) | rest])
+        end)
+
+      hd(frees) + own + round(transport)
+    end
+  end
+
+  defp estimated(report, local, kind) do
+    case {seconds(report, kind), get_in(local, ["durations", kind])} do
+      {nil, %{} = own} ->
+        Map.put(report, "durations", Map.put(report["durations"] || %{}, kind, own))
+
+      _ ->
+        report
+    end
+  end
+
+  defp all_queued(report), do: for(run <- report["queued"] || [], do: run["kind"])
+
+  defp seconds(report, kind) do
+    case report["durations"][kind] do
+      %{"seconds" => seconds} when is_number(seconds) -> round(seconds)
+      _ -> nil
+    end
+  end
+
+  defp under?(%{"load" => load, "ceiling" => ceiling})
+       when is_number(load) and is_number(ceiling),
+       do: load < ceiling
+
+  defp under?(_report), do: true
+
+  defp line(kind, seats, remotes, transport, choice) do
+    answered =
+      for {where, report, finish} <- seats do
+        name = if where == :local, do: "local #{report["seat"]}", else: elem(where, 1).name
+        "#{name} #{finish_text(where, finish, transport)} (#{inputs(report, kind)})"
+      end
+
+    silent = for {seat, {:error, reason}} <- remotes, do: "#{seat.name} not answering (#{reason})"
+    to = if choice == :local, do: "local", else: elem(choice, 1).name
+    "route #{kind}: " <> Enum.join(answered ++ silent, "; ") <> " -> #{to}"
+  end
+
+  defp finish_text(:local, nil, _transport), do: "unknown"
+  defp finish_text(:local, seconds, _transport), do: "#{seconds} s"
+
+  defp finish_text(_remote, nil, transport),
+    do: "unknown + transport #{transport_text(transport)}"
+
+  defp finish_text(_remote, seconds, nil), do: "#{seconds} s + transport unmeasured"
+
+  defp finish_text(_remote, seconds, transport),
+    do: "#{seconds - round(transport)} s + transport #{transport_text(transport)} = #{seconds} s"
+
+  defp transport_text(nil), do: "unmeasured"
+  defp transport_text(seconds), do: "#{round(seconds)} s"
+
+  defp inputs(report, kind) do
+    duration =
+      case report["durations"][kind] do
+        %{"seconds" => s, "samples" => n, "source" => source} -> "#{s} s median of #{n} #{source}"
+        _ -> "no duration"
+      end
+
+    load = if is_number(report["load"]), do: Seat.number(report["load"]), else: "unknown"
+
+    "#{length(report["held"] || [])} held, #{length(report["queued"] || [])} queued, " <>
+      "#{report["heavy_seats"]} heavy seats, #{duration}, load #{load}/#{Seat.number(report["ceiling"])}"
+  end
+end

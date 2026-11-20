@@ -1,3 +1,5 @@
+> Superseded in part 2026-11-18 by `admit-every-gate-run-through-one-seat`: turn-taking becomes part of the one queue; the last task (a person measurement) still runs.
+
 ## Why
 
 Heavy runs take turns within one product but not across the products of

@@ -84,18 +84,47 @@ defmodule Lagrange.Hosting.Beam.Slice do
   @doc """
   The larger share of the last ten seconds, in percent, of the local slice's
   `some avg10` (some sandbox task stalled on memory) and the host's
-  `full avg10` (every task on the host stalled at once). A file that cannot
-  be read counts as no stall.
+  `full avg10` (every task on the host stalled at once). A sandbox scope at
+  its own `memory.high` stalls on its own limit, not for want of room: its
+  stall leaves the slice's share, which is then the largest `some avg10` of
+  the other scopes, and its `full avg10` is taken off the host's. A file that
+  cannot be read counts as no stall.
   """
   @spec pressure() :: {:ok, float()}
   def pressure do
-    slice =
+    {slice, own} =
       case local_dir() do
-        {:ok, dir} -> avg10(Path.join(dir, "memory.pressure"), "some")
-        {:error, _} -> 0.0
+        {:ok, dir} -> slice_pressure(dir)
+        {:error, _} -> {0.0, 0.0}
       end
 
-    {:ok, max(slice, avg10(host_pressure_path(), "full"))}
+    {:ok, max(slice, max(avg10(host_pressure_path(), "full") - own, 0.0))}
+  end
+
+  defp slice_pressure(dir) do
+    case Path.wildcard(Path.join(dir, "sandbox-*.scope")) do
+      [] ->
+        {avg10(Path.join(dir, "memory.pressure"), "some"), 0.0}
+
+      scopes ->
+        {throttled, others} = Enum.split_with(scopes, &at_own_high?/1)
+
+        {others
+         |> Enum.map(&avg10(Path.join(&1, "memory.pressure"), "some"))
+         |> Enum.max(fn -> 0.0 end),
+         throttled
+         |> Enum.map(&avg10(Path.join(&1, "memory.pressure"), "full"))
+         |> Enum.max(fn -> 0.0 end)}
+    end
+  end
+
+  defp at_own_high?(scope) do
+    with {:ok, current} <- read_bytes(Path.join(scope, "memory.current")),
+         {:ok, high} <- read_bytes(Path.join(scope, "memory.high")) do
+      current * 20 >= high * 19
+    else
+      _ -> false
+    end
   end
 
   defp avg10(path, line) do

@@ -51,6 +51,7 @@ defmodule Gatehouse.GithooksPreCommitTest do
   defp commit(%{project: project, bin: bin}) do
     env = [
       {"PATH", bin <> ":" <> System.get_env("PATH")},
+      {"GATEHOUSE_ACTOR", nil},
       {"MIX_DEPS_PATH", nil},
       {"MIX_BUILD_PATH", nil},
       {"MIX_BUILD_ROOT", nil},

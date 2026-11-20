@@ -1,5 +1,5 @@
 # protects: with a heavy-run queue set, `lagrange-prepush REPO BRANCH SHA` enqueues the run and prints its queue id instead of refusing on busy seats, the admitted run waits for a prepush seat, runs in prepush.slice through the gate wrapper so a green run records its pass, and writes a green verdict row, holding only the queue's heavy seat, whose token reaches the gate in the unit (deployment/FR-361/S1), and a red run records no pass and writes a red verdict row naming the failed step (deployment/FR-361/S2)
-# protects: with every prepush seat busy a start enqueues into the real heavy-run queue and prints `queued <id>` (deployment/FR-386/S1), `--wait <id>` on a queued run returns its exit code and log tail (deployment/FR-386/S2), a start of a descendant sha supersedes the queued run of its branch with exit 130 (deployment/FR-386/S3), and a queued run of main or of a sibling sha is left alone (deployment/FR-386/S4)
+# protects: with every prepush seat busy a start enqueues into the real heavy-run queue and prints `queued <id>` (deployment/FR-386/S1), `--wait <id>` on a queued run returns its exit code and log tail (deployment/FR-386/S2), a start of a descendant sha supersedes the queued run of its branch with exit 130 (deployment/FR-386/S3), and a queued run of main or of a sibling sha is left alone (deployment/FR-386/S4), and a start with the host heavy seats full and the prepush seats free is queued and listed (deployment/FR-422/S2)
 defmodule LagrangeHost.LoopHostPrepushQueueTest do
   use ExUnit.Case, async: true
 
@@ -312,8 +312,9 @@ esac
     %{"name" => "other", "branch" => "develop", "prepush" => true}
   ]
 
-  # `other`'s mirror: develop's first commit F; main m1 and its child m2; on lane a base B, l1 and its child l2
-  # on `lane`, and l3, l1's sibling, on `lane-sibling`.
+  # `other`'s mirror: develop's first commit F; main m1 and its child m2; on lane, cut from m2 so a run proves its
+  # commit unmerged (deployment/FR-416), a base B, l1 and its child l2 on `lane`, and l3, l1's sibling, on
+  # `lane-sibling`.
   defp seed_other(dir) do
     mirror = Path.join(dir, "srv/git/other.git")
     work = Path.join(dir, "work-other")
@@ -330,7 +331,7 @@ esac
     m1 = head.()
     commit.("m2")
     m2 = head.()
-    git(~w(checkout -q -b lane develop), cd: work)
+    git(~w(checkout -q -b lane main), cd: work)
     commit.("base")
     commit.("l1")
     l1 = head.()
@@ -559,10 +560,36 @@ esac
       main = start(context, "main", shas.m1)
       lane = start(context, "lane", shas.l1)
       start(context, "main", shas.m2)
-      start(context, "lane", shas.l3)
+      # A sibling start is refused while the run of its branch is queued (deployment/FR-393/S5).
+      {out, 2} = helper(context, ["other", "lane", shas.l3])
+      assert out =~ "queue id #{lane}", out
 
       assert state(context, main) == "queued"
       assert state(context, lane) == "queued"
+    end
+  end
+
+  describe "deployment/FR-422/S2" do
+    @describetag scenario: "deployment/FR-422/S2"
+
+    test "with the host's heavy seat held and the prepush seats free a start is queued and listed",
+         %{shas: shas} = context do
+      {:ok, seat} = :gen_tcp.listen(context.port, ip: {127, 0, 0, 1})
+      free_seats(context.tmp_dir)
+
+      {out, 0} = helper(context, ["other", "lane", shas.l1])
+      assert [_, id] = Regex.run(~r/^queued (\S+)$/m, out), out
+      assert state(context, id) == "queued"
+
+      {status, 0} =
+        System.cmd(Path.join(context.tmp_dir, "bin/mix"), ["gatehouse.heavy", "status"],
+          stderr_to_stdout: true,
+          env: env(context)
+        )
+
+      assert status =~ id, status
+      refute log(context.tmp_dir) =~ "unit=lagrange-prepush-#{short(shas.l1)}"
+      :gen_tcp.close(seat)
     end
   end
 end

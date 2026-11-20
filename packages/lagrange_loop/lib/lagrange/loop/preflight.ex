@@ -14,15 +14,22 @@ defmodule Lagrange.Loop.Preflight do
   the host's temp dir carries the OS process id, so loops on one host
   never share it.
 
+  With `start.sign_ins` (`sign_ins/3`), the agent CLI is signed in for at
+  least one account of the pool, or cannot tell for one; when every account
+  answers signed out, each is one reason naming its dir and its login
+  command (`coding-loop/FR-471`).
+
   Options replace a check for a test: `:validate` (`fn dir, change ->
   :ok | {:error, text} end`, `dir` the extract) and `:database`
   (`fn -> :ok | {:error, text} end`).
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Git, Rehearsal, Skills, Tasks}
+  alias Lagrange.Loop.{Config, Git, Rehearsal, Skills, Tasks}
+  alias Lagrange.Loop.Agent.Cli
 
   @rehearsal_ms 1_000
+  @sign_in_ms 10_000
   @reading {__MODULE__, :reading}
 
   @doc "The reasons to refuse the start, empty when it may go on."
@@ -50,9 +57,59 @@ defmodule Lagrange.Loop.Preflight do
       ),
       forbidden(start.env, start.config[:forbidden_env]),
       error(database.()),
-      protocol(start.root),
-      mutants(start)
+      protocol(start.root, Config.config_dir(start.config)),
+      mutants(start),
+      signed_out(start[:sign_ins] || [])
     ])
+  end
+
+  @doc """
+  The sign-in of each account of `pool` (`Lagrange.Loop.Accounts.pool/2`):
+  `agent`'s `auth_status/1` with `agent_opts` and the account's environment,
+  in order, as maps of `:account`, `:dir`, `:login` and `:status` (`:ok`,
+  `{:error, reason}` or `:unknown`). An agent without the callback, an
+  account whose turns run as another Unix user, and a check that has not
+  answered in ten seconds are `:unknown` (`coding-loop/FR-471`).
+  """
+  @spec sign_ins(module(), keyword(), [map()]) :: [map()]
+  def sign_ins(agent, agent_opts, pool) do
+    checks? =
+      match?({:module, _}, Code.ensure_loaded(agent)) and
+        function_exported?(agent, :auth_status, 1)
+
+    pool
+    |> Task.async_stream(
+      fn
+        %{user: user} when is_binary(user) -> :unknown
+        _account when not checks? -> :unknown
+        account -> agent.auth_status(Keyword.put(agent_opts, :env, account.env))
+      end,
+      timeout: @sign_in_ms,
+      on_timeout: :kill_task,
+      ordered: true
+    )
+    |> Enum.zip_with(pool, fn answer, account ->
+      status =
+        case answer do
+          {:ok, :ok} -> :ok
+          {:ok, {:error, reason}} -> {:error, reason}
+          _ -> :unknown
+        end
+
+      %{account: account.name, dir: account.dir, login: account.login, status: status}
+    end)
+  end
+
+  defp signed_out(sign_ins) do
+    if sign_ins != [] and Enum.all?(sign_ins, &match?({:error, _}, &1.status)),
+      do: Enum.map(sign_ins, &not_signed_in/1),
+      else: []
+  end
+
+  defp not_signed_in(%{dir: dir, login: login, status: {:error, reason}}) do
+    status = if reason == Cli.not_signed_in(), do: "loggedIn: false", else: reason
+
+    "the agent CLI is not signed in for #{dir} (#{status}); sign in as the loop's user with `#{login}`"
   end
 
   defp mutants(start) do
@@ -69,8 +126,8 @@ defmodule Lagrange.Loop.Preflight do
   defp error(:ok), do: []
   defp error({:error, text}), do: [text]
 
-  defp protocol(root) do
-    case Skills.find(root, "lagrange-lane-protocol") do
+  defp protocol(root, config_dir) do
+    case Skills.find(root, "lagrange-lane-protocol", config_dir: config_dir) do
       {:ok, _} ->
         []
 

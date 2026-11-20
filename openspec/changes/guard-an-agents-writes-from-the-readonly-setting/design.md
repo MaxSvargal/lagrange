@@ -188,9 +188,10 @@ changes the list by a commit in a terminal.
 
 The guard does not tell the orchestrator's main session from a
 subagent: both are agents, and the person's path is the terminal. A
-platform command that lands or approves (a Mix task) is opaque to the
-guard, so the orchestrator's landing is unchanged; a literal `git merge`
-of a branch that changes a protected path is refused with the repair.
+merge, whether an agent types it or a landing command runs it, is
+judged by the one authorship predicate (D12): it passes when the
+commits it brings authored nothing on a protected path, and is refused
+with the repair otherwise.
 
 ### D11. An approval commit is judged by its shape
 
@@ -217,10 +218,9 @@ can write any message, so the shape check is what makes a forged
 approval change nothing an approval would not. What remains is an agent
 that runs the approve task's shape by hand: it can only approve a
 proposed contract as written, and `FR-1177` still judges whether the
-status it sets is one the approval rule allows. The write guard asks the
-same question of the commits a `git merge` or `cherry-pick` brings
-(`FR-1228`), so the orchestrator's merge of a lane holding an approval
-passes.
+status it sets is one the approval rule allows. The approval shape is
+one of the three cases of the authorship predicate (D12), which the
+step, the guard and the landing command share.
 
 Alternatives: trust the trailer (rejected: an agent forges it); a list
 of approval commit ids kept by the approve task (rejected: another file
@@ -288,3 +288,229 @@ unaffected.
 - Should Lagrange set its own `readonly:` (for example `openspec/specs/**`
   and change contracts)? Recommended: a separate change, since the
   `readonly` step would then grade Lagrange lanes that archive specs.
+
+## Amendment 2026-11-18 (rules and gates review)
+
+### Grounding
+
+Checked on this tree at `56e74905a`:
+
+- `packages/gatehouse_openspec/priv/claude_plugin/hooks/hooks.json`
+  registers `protected-paths.sh` under `PreToolUse` for `Bash`. That
+  script (37 lines) runs `mix gatehouse.openspec.protected_paths` on
+  every call (line 31), backed by `Gatehouse.OpenSpec.ProtectedPaths`
+  with `Words` and `Writers` (625 lines), and lets the command through on
+  any problem of its own (lines 12 to 18). It is `verification/FR-1209`.
+  The context of this change said Lagrange ships no such hook; it does,
+  so the write guard must replace it, not stand beside it.
+- `contract-guard.sh` (19 lines) refuses `Write` and `Edit` of a
+  change's `contract.yaml` (`testing/FR-1035`). It is registered in this
+  repository's `.claude/settings.json` (lines 11 to 19), not in the
+  plugin's `hooks.json`, so no product runs it.
+- `Gatehouse.Readonly.check/4` (`packages/gatehouse/lib/gatehouse/readonly.ex:44-57`)
+  grades every changed path against the base; nothing asks who authored
+  the commits that changed it.
+- `Gatehouse.Base.person_commit/3` (`base.ex:411-436`) reads a person
+  commit from trailers alone ("Trailers are all the proof there is").
+  `know-who-drives-the-loop` binds it to a signature; this change only
+  calls it.
+- A caller-set `GATEHOUSE_BASE` moves the diff base (`base.ex:27-47`), so
+  `GATEHOUSE_BASE=HEAD git commit` empties `readonly`, `task_ledger` and
+  `test_integrity`. `GATEHOUSE_MIRROR_AHEAD_OK=1` (`base.ex:204`) and
+  `LAGRANGE_PERSON` (`lagrange_loop/lib/lagrange/loop/orchestrator.ex:20-23`)
+  are caller-set too. FR-1229 guarded only `GATEHOUSE_ACTOR`.
+- The rules review (F17) found RESHER's text-matching hook turns every
+  `git merge X` into `git diff HEAD...X` and refuses when any path in it
+  is protected, so main into a land branch and a land branch carrying
+  approvals into main both need a person, while RESHER's own commit-time
+  rule passes both. The rule is about authorship (Principle X), not about
+  which process writes the bytes. D10 as approved made a landing command
+  "opaque to the guard", a bypass by design that works only where the
+  landing task exists.
+
+### D12. One authorship predicate for the step, the guard and the lander
+
+`Gatehouse.Readonly.authored_by_agent?(root, range, path)`
+(`verification/FR-1310`) is the one answer to "did an agent author this
+protected path in this range". A commit that touches the path authored
+nothing when it is:
+
+- (a) reachable from the base ref's upstream on the remote that upstream
+  names (`Gatehouse.Base.mirror/2` reads it: `server/main` in Lagrange).
+  Not any `refs/remotes/*`: lanes pushed by `mix gatehouse.lane.push`
+  sit on the same remote under other names, and RESHER's "published on
+  any remote" query is too weak;
+- (b) an approval commit by shape (`verification/FR-1232`);
+- (c) a person commit (`Gatehouse.Base.person_commit/3`).
+
+A merge commit in the range is an agent's edit of the path when its blob
+there differs from what `git merge-tree --write-tree P1 P2` gives for its
+parents, or when that automatic merge conflicts there: a conflict
+resolution on a protected path stays an agent edit. Uncommitted edits of
+the path are always an agent's while an agent runs the step.
+
+Callers:
+
+- the `readonly` step judges `fork..HEAD` per finding before it reports
+  one, which replaces the approval-only pass of D11;
+- the write guard, for a `merge`, `cherry-pick`, `rebase`, or a
+  `checkout`, `switch`, `reset` or `restore` from a commit, judges
+  `HEAD..TARGET` through `mix gatehouse.readonly --authored` (D13);
+- the landing command (`land-every-lane-through-one-queue`) judges each
+  branch before it merges it.
+
+Alternatives: the RESHER rule (paths equal to base dropped, paths
+changed only by approvals dropped) as the platform rule (rejected: it
+has no case (a) or (c), so a main-into-lane merge with a person's spec
+edit still blocks); a second implementation in awk for the guard
+(rejected: two copies of one rule drift, the defect F1 names).
+
+Requires git 2.38 or newer for `merge-tree --write-tree`
+(this machine: 2.50.1). The predicate refuses to answer, and the caller
+fails closed, on an older git.
+
+### D13. The guard asks Mix only for an invocation that brings commits
+
+D1 stands for every call that brings no commits: the awk decides, no
+BEAM starts. A git invocation that brings commits is rare (merges,
+rebases, branch moves) and the predicate needs the commit graph, the
+approval shapes and the merge-tree check, which only the Elixir side
+has. The guard then runs `mix gatehouse.readonly --authored HEAD..TARGET
+PATH...` for the protected paths the invocation would change, within the
+hook's bound, and refuses when the command fails, times out or answers
+yes. A refusal names the path, the commit and the repair (a person runs
+the merge in a terminal, or the agent's commit becomes a Spec Change
+Request). Cost: one Mix start per merge-like command, seconds on a
+loaded host (D1's measurement), against about 50 ms on every other call.
+
+### D14. The guard replaces `protected-paths.sh` and `contract-guard.sh`
+
+The plugin keeps one path hook (`verification/FR-1311`). Deleted:
+`protected-paths.sh`, `Gatehouse.OpenSpec.ProtectedPaths` with `Words`
+and `Writers`, `mix gatehouse.openspec.protected_paths`,
+`protected_paths_hook_test.exs` (its cases move into the write guard's
+table), `contract-guard.sh`, `contract_guard_test.exs` and the
+`PreToolUse` entry of this repository's `.claude/settings.json`.
+`verification/FR-1209` is removed. `testing/FR-1035` keeps its contract
+rule, now enforced by the guard under the checkout's `readonly:`, which
+`fold-the-gate-changes-and-enforce-the-stated-rules` sets for
+`openspec/changes/*/contract.yaml` in Lagrange's own `.gatehouse.exs`.
+The approved Non-Goal "Folding `contract-guard.sh` into the write guard"
+is dropped, and "Adding a `readonly:` setting to Lagrange's own
+`.gatehouse.exs`" belongs to that change.
+
+### D15. Marked variables are refused at the shell
+
+`declare-gatehouse-settings-in-one-schema` owns the one table of
+environment overrides and marks which of them an agent may not set. This
+change does not list them: `mix gatehouse.readonly --export` writes one
+`env<TAB>NAME` row per marked name, and the awk refuses an assignment or
+export of one (`verification/FR-1229`), as it refuses `GATEHOUSE_ACTOR`.
+Unsetting a marked variable passes, since it only drops an override;
+unsetting `GATEHOUSE_ACTOR` stays refused, since it fails open today.
+`know-who-drives-the-loop` adds the reader side: `Gatehouse.Config.env/1`
+ignores a marked variable for an agent or runner actor, so a variable
+that reaches a process another way changes nothing either.
+
+### D16. `readonly_deny:` stays the product's fingerprint list
+
+A product's clean-room fingerprints are `readonly_deny:` entries
+(`verification/FR-1230`, design D8); the key is declared in the settings
+schema of `declare-gatehouse-settings-in-one-schema` with the other
+read-only keys. No product hook or product list is needed beside it.
+
+### Enforcement
+
+- D12: `readonly_authorship_test.exs` runs the predicate and the step on
+  fixture repositories with a bare `server` remote; the step's run
+  function calls the predicate, and a test fails when
+  `Gatehouse.Readonly` grades a finding without it.
+- D13: `write_guard_git_test.exs` runs the hook through a port; FR-1231/S5
+  (no `erl` on `PATH`) still passes for calls that bring no commits.
+- D14: `claude_plugin_test.exs` reads `hooks.json`, the scripts
+  directory, the task list and this repository's settings.
+- D15: `write_guard_shell_test.exs` reads the export's `env` rows.
+
+### Forward review (amendment)
+
+#### Related changes
+
+- `fold-the-gate-changes-and-enforce-the-stated-rules`: sets Lagrange's
+  `readonly:` so the guard protects contracts here; depended on.
+- `declare-gatehouse-settings-in-one-schema`: owns the variable table and
+  the keys `readonly:`, `readonly_allow:`, `readonly_deny:`; depended on.
+- `know-who-drives-the-loop`: binds the actor and the person commit this
+  change's predicate calls; it depends on this change.
+- `land-every-lane-through-one-queue`: the landing command that calls the
+  predicate; it depends on this change.
+- `run-every-agent-guard-from-one-hook-entry`: dispatches the guard from
+  one hook entry later; it only calls the guard.
+
+#### Options
+
+One-way door: the predicate is the security boundary of every read-only
+path in every product. Criteria in order: one implementation, no false
+pass on an agent's edit, no person needed for a published merge.
+
+| Option | Cost now | Cost at 10x | Risk | Lines |
+|---|---|---|---|---|
+| Elixir predicate, guard calls Mix for merge-like commands (chosen) | one module, one task flag | one Mix start per merge | seconds per merge on a loaded host | about 250 |
+| Predicate in awk and Elixir | two copies | two copies drift | the drift F1 names | about 450 |
+| Extend RESHER's rule (approval and base-equal only) | small | none | person and published merges still blocked | about 120 |
+
+Switch if: a merge-like command's hook time passes 10 s p90 in
+`docs/agents/measurements.md`, then move the predicate behind the
+resident dispatcher of `run-every-agent-guard-from-one-hook-entry`.
+
+#### Load and time budget
+
+The step's predicate reads `git log` for each finding's path only, so a
+diff with no protected path costs nothing more. A merge-like command
+pays one Mix start (D1: 3.7 to 11.2 s at load 103) plus one
+`merge-tree`; every other call is unchanged.
+
+#### Complexity
+
+O(commits in range x protected paths found), with one `git log --
+PATH` per path and one `merge-tree` per merge commit.
+
+#### Resource bounds
+
+The predicate starts git processes only, one at a time; the guard's Mix
+call is bounded by the hook timeout and leaves no file behind.
+
+#### Recursion and re-entry
+
+The predicate runs no hook and commits nothing. The guard's Mix call
+runs with `GATEHOUSE_IN_HOOK=1`, so the session hooks do not run it again.
+
+#### Failure and degraded mode
+
+No git 2.38, no Mix, or a timeout: the guard refuses the merge-like
+command naming the cause and the terminal route; the step reports the
+error and blocks an agent.
+
+#### Security and tenancy
+
+The trust boundary moves from "which command wrote it" to "who authored
+the commits"; case (a) trusts only the configured upstream; case (c)
+trusts what `know-who-drives-the-loop` signs.
+
+#### Public interface
+
+New: `Gatehouse.Readonly.authored_by_agent?/3` and `mix
+gatehouse.readonly --authored`. Removed: `mix
+gatehouse.openspec.protected_paths`, `protected-paths.sh`,
+`contract-guard.sh`.
+
+#### Observability
+
+Each refusal starts `write guard:` and names the commit; the friction
+ledger counts them. A landing train that needs a person shows as a
+refusal naming case (a), (b) or (c) missing.
+
+#### Second and third step
+
+The resident dispatcher of `run-every-agent-guard-from-one-hook-entry`
+can call the predicate without a Mix start. RESHER then deletes its
+`protected_paths.sh`, `shell_writes.awk` and `config/readonly_paths.txt`.

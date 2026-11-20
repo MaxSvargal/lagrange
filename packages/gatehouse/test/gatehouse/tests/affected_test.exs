@@ -34,6 +34,21 @@ defmodule Gatehouse.Tests.AffectedTest do
     assert_received {:mix_shell, :info, ["3 of 3 test files selected"]}
   end
 
+  @tag scenario: "testing/FR-1376/S1"
+  test "--since with --since-base stops before the graph is read", ctx do
+    # Not a graph: any read of it raises something other than Mix.Error.
+    unread = :graph_must_not_be_read
+
+    assert_raise Mix.Error, ~r/--since and --since-base .*pass one/, fn ->
+      Affected.select(ctx.root, ["--since", "main", "--since-base"],
+        graph: unread,
+        store: ctx.store
+      )
+    end
+
+    refute_received {:mix_shell, :info, [_]}
+  end
+
   test "--part keeps the configured part and refuses an unknown one", ctx do
     assert :none =
              Affected.select(ctx.root, ["--part", "rest"], graph: ctx.graph, store: ctx.store)

@@ -2,23 +2,8 @@ defmodule LagrangeHost.Playbook do
   @moduledoc """
   A product's host playbook, derived from its extensions (`deployment/FR-095`).
 
-  Each roles directory keeps a `roles.exs`: `roles`, the `{name, tags}` it runs in order;
-  `extension`, the extension module that must be registered for them to run (none for a
-  library); `parts`, the roles a kernel role includes from inside itself; `products`, the
-  roles that run once per product of `lagrange_products` (`deployment/FR-094`); `host` and
-  `tenant`, the roles the host play and the tenant play run, each play running every role of
-  a manifest that names neither, and a role both name running its `host` task file in the host
-  play and its `main` in the tenant play (`deployment/FR-227`); `vars`, the
-  values the package's extension sets for the kernel's roles, which turn on the checks that
-  serve it (`deployment/FR-098`); `deploy`, the steps a deploy runs by phase (`after_build`,
-  `before_cutover`) and the host commands by name (`commands`), each a path relative to the
-  package's root, or the product's (`deployment/FR-273`, `FR-274`, `FR-275`); `packages`, the apt packages
-  the loop play installs on top of the base role's list, merged across the manifests in the order
-  below and each once, so an extension or a product adds a package without a host inventory and
-  an inventory adds its own as `lagrange_base_host_packages` (`deployment/FR-405`). The manifest is
-  read as literals. The kernel's roles come first, then each registered extension's in registration order, then each
-  library's, then the product's own. A variable two manifests set is written once, with the
-  later manifest's value.
+  Each roles directory keeps a `roles.exs` manifest; `derive/7` names its keys and the order
+  the manifests merge in.
 
   The playbook holds the plays the inventory selects (`deployment/FR-227`,
   `LagrangeHost.Inventory.plays/2`). The host play runs its roles once with
@@ -80,6 +65,24 @@ defmodule LagrangeHost.Playbook do
   `group_vars/all/allocation.yml`, and a declaration `LagrangeHost.Allocation.rows/1` refuses
   raises, so nothing is written. Without it nothing is allocated yet, and the roles read the
   rows the owner's inventory names.
+
+  Each roles directory keeps a `roles.exs`: `roles`, the `{name, tags}` it runs in order;
+  `extension`, the extension module that must be registered for them to run (none for a
+  library); `parts`, the roles a kernel role includes from inside itself; `products`, the
+  roles that run once per product of `lagrange_products` (`deployment/FR-094`); `host` and
+  `tenant`, the roles the host play and the tenant play run, each play running every role of
+  a manifest that names neither, and a role both name running its `host` task file in the host
+  play and its `main` in the tenant play (`deployment/FR-227`); `vars`, the
+  values the package's extension sets for the kernel's roles, which turn on the checks that
+  serve it (`deployment/FR-098`); `deploy`, the steps a deploy runs by phase (`after_build`,
+  `before_cutover`) and the host commands by name (`commands`), each a path relative to the
+  package's root, or the product's (`deployment/FR-273`, `FR-274`, `FR-275`); `packages`, the apt packages
+  the loop play installs on top of the base role's list, merged across the manifests in the order
+  below and each once, so an extension or a product adds a package without a host inventory and
+  an inventory adds its own as `lagrange_base_host_packages` (`deployment/FR-405`). The manifest is
+  read as literals. The kernel's roles come first, then each registered extension's in registration order, then each
+  library's, then the product's own. A variable two manifests set is written once, with the
+  later manifest's value.
   """
   @spec derive(
           LagrangeHost.config(),

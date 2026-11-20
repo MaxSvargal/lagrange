@@ -9,6 +9,7 @@ defmodule Lagrange.ModelAccess.Cli.Args do
   @moduledoc tier: :internal
 
   alias Lagrange.Engine.Prompt.Boundary
+  alias Lagrange.ModelAccess.Catalog
   alias Lagrange.ModelAccess.Pins
   alias Lagrange.ModelAccess.ToolNames
 
@@ -76,6 +77,7 @@ defmodule Lagrange.ModelAccess.Cli.Args do
        model_args(opts) ++
        session_arg(opts) ++
        budget_args(opts) ++
+       fast_args(opts) ++
        schema_args(opts) ++
        ["-p"])
     |> refuse_if_oversized(prompt, opts)
@@ -302,6 +304,19 @@ defmodule Lagrange.ModelAccess.Cli.Args do
                 "session_id: #{inspect(preset)}, resume_session_id: #{inspect(resume)}. " <>
                 "A continuation resumes and passes no session_id; a first launch presets one."
     end
+  end
+
+  @doc """
+  The flags that ask for fast output (`model-access/FR-077`): when `:fast`
+  is `true` and `Catalog.fast?/2` holds for the selected model and
+  `:provider`, the session's `fastMode` setting through `--settings`.
+  """
+  @spec fast_args(keyword()) :: [String.t()]
+  def fast_args(opts) do
+    if Keyword.get(opts, :fast) == true and
+         Catalog.fast?(Pins.selection(opts).model, Keyword.get(opts, :provider)),
+       do: ["--settings", ~s({"fastMode":true})],
+       else: []
   end
 
   # `--json-schema` adds the CLI's `StructuredOutput` tool; the terminal

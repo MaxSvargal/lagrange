@@ -154,27 +154,45 @@ defmodule Lagrange.Billing.Subscriptions do
   Reads the payment of each checkout `tenant_id` left at the provider, for
   the return page: a paid one starts or renews the subscription even when
   the provider's notification is late, and one the tenant left unpaid is
-  abandoned, so the page shows no pending upgrade.
+  abandoned, so the page shows no pending upgrade. A payment the provider
+  declined with a reason keeps that reason on its charge and answers
+  `{:declined, reason}`.
   """
-  @spec confirm_checkouts(Ash.UUID.t()) :: :ok
+  @spec confirm_checkouts(Ash.UUID.t()) :: :ok | {:declined, String.t()}
   def confirm_checkouts(tenant_id) do
-    hosted =
-      SubscriptionCharge
-      |> Ash.Query.filter(state == :pending and not is_nil(ref))
-      |> Ash.Query.sort(inserted_at: :desc)
-      |> Ash.Query.limit(10)
-      |> Ash.Query.set_tenant(tenant_id)
-      |> Ash.read!(authorize?: false)
-
-    for %{ref: ref} = charge <- hosted do
+    SubscriptionCharge
+    |> Ash.Query.filter(state == :pending and not is_nil(ref))
+    |> Ash.Query.sort(inserted_at: :desc)
+    |> Ash.Query.limit(10)
+    |> Ash.Query.set_tenant(tenant_id)
+    |> Ash.read!(authorize?: false)
+    |> Enum.reduce(:ok, fn %{ref: ref} = charge, result ->
       case Payments.payment(ref, at(charge)) do
-        {:ok, %{status: :canceled}} -> settle(charge, %{state: :abandoned})
-        {:ok, %{status: :succeeded}} -> Payments.confirm(ref, orders(), at(charge))
-        _waiting -> :ok
-      end
-    end
+        {:ok, %{status: :canceled} = payment} ->
+          declined(charge, payment[:reason], result)
 
-    :ok
+        {:ok, %{status: :succeeded}} ->
+          Payments.confirm(ref, orders(), at(charge))
+          result
+
+        _waiting ->
+          result
+      end
+    end)
+  end
+
+  defp declined(charge, nil, result) do
+    settle(charge, %{state: :abandoned})
+    result
+  end
+
+  defp declined(charge, reason, result) do
+    Logger.warning(
+      "#{charge.provider} declined #{charge.kind} charge #{charge.id} of tenant #{charge.tenant_id}: #{reason}"
+    )
+
+    settle(charge, %{state: :abandoned, reason: reason})
+    if result == :ok, do: {:declined, reason}, else: result
   end
 
   @doc "Whether `tenant_id` has paid or may still pay a checkout not yet confirmed."
@@ -874,16 +892,16 @@ defmodule Lagrange.Billing.Subscriptions do
   defp plan_change_charge(subscription, plan, amount, key_id) do
     period_start = subscription.current_period_start
 
-    declined =
+    closed =
       SubscriptionCharge
       |> Ash.Query.filter(
         subscription_id == ^subscription.id and kind == :plan_change and plan_id == ^plan.id and
-          period_start == ^period_start and state == :declined
+          period_start == ^period_start and state in [:declined, :abandoned]
       )
       |> Ash.Query.set_tenant(subscription.tenant_id)
       |> Ash.count!(authorize?: false)
 
-    attempt = declined + 1
+    attempt = closed + 1
 
     with {:ok, charged} <- charged(subscription, amount) do
       Billing.open_subscription_charge(

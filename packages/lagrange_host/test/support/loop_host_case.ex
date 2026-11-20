@@ -89,7 +89,7 @@ defmodule LagrangeHost.LoopHostCase do
           {"GIT_CONFIG_SYSTEM", Path.join(dir, "gitconfig")},
           {"GIT_CONFIG_GLOBAL", Path.join(dir, "gitconfig.global")},
           {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")}
-        ] ++ env
+        ] ++ env ++ [{"CLAUDE_CONFIG_DIR", nil}]
     )
   end
 
@@ -98,7 +98,11 @@ defmodule LagrangeHost.LoopHostCase do
   keeps the result as the template `copy/1` restores.
   """
   def once(module, build) do
-    root = Path.expand(Path.join(["tmp", "loop_host_case", inspect(module)]))
+    root =
+      Path.expand(
+        Path.join(["tmp", "loop_host_case", inspect(module), Gatehouse.Tests.TmpDir.run()])
+      )
+
     work = Path.join(root, "work")
     template = Path.join(root, "template")
     File.rm_rf!(root)
@@ -141,6 +145,7 @@ exec "$@"
 echo "claude $*" >> "$STUB_LOG"
 if [ -e "$STUB_CLAUDE_FAIL" ]; then echo "marketplace refused: offline" >&2; exit 1; fi
 d="${CLAUDE_CONFIG_DIR:-$PWD/.claude}/plugins"
+case "$d" in "$STUB_HOMES"/*) ;; *) echo "claude stub refuses to write outside the test: $d" >&2; exit 1 ;; esac
 mkdir -p "$d"
 case "$2 $3" in
   "marketplace add") printf '{"demo-market":{"source":{"source":"directory","path":"%s"}}}\n' "$4" > "$d/known_marketplaces.json" ;;
@@ -232,7 +237,9 @@ for unit; do
   state="$STUB_HOMES/on.$STUB_USER.$unit"
   run="$STUB_HOMES/run.$STUB_USER.$unit"
   case "$cmd" in
-    is-enabled) [ -e "$state" ] || exit 1 ;;
+    is-enabled)
+      if [ -e "$STUB_HOMES/static.$STUB_USER.$unit" ]; then echo static; continue; fi
+      if [ -e "$state" ]; then echo enabled; else echo disabled; exit 1; fi ;;
     is-active)
       if [ -s "$run" ]; then
         n=$(cat "$run")
@@ -297,7 +304,7 @@ done
         {"STUB_UNIT_FAIL", unit_fail},
         {"STUB_MEMBERS", Enum.join(opts[:members] || [], ",")},
         {"STUB_BUS_DOWN", Path.join(dir, "bus_down")}
-      ],
+      ] ++ (opts[:env] || []),
       if(opts[:check], do: ["--check"], else: [])
     )
   end

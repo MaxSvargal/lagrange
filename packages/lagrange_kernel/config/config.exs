@@ -25,12 +25,19 @@ if config_env() == :test do
     ]
 
   config :lagrange_resource, Lagrange.Verification.Runtime, mode: :assert
+
+  config :lagrange_resource, Lagrange.Resource.Secrets,
+    key: "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc="
+
   config :lagrange_resource, test_isolation: Lagrange.Platform.TestSupport.Isolation
 
   config :lagrange_kernel, Lagrange.Webhooks,
     catalogues: [Lagrange.Platform.TestSupport.EventCatalogue],
     disable_after: 15,
     req_options: [plug: {Req.Test, Lagrange.Webhooks.Delivery}, retry: false]
+
+  config :lagrange_kernel, Lagrange.Integrations,
+    req_options: [plug: {Req.Test, Lagrange.Integrations}, retry: false]
 
   config :lagrange_kernel, Lagrange.Metering.Bounds,
     deduplication_window_ms: 7 * 24 * 60 * 60 * 1_000,
@@ -52,6 +59,6 @@ if config_env() == :test do
   config :lagrange_kernel, :tenant_content_domains, [Lagrange.Platform.TestSupport.Notes]
   config :lagrange_kernel, token_signing_secret: "KF0XqMgsOnsWhOqcva0dhtmwT+B9jcrT"
   config :lagrange_kernel, identity_base_url: "http://localhost:4200"
-  config :lagrange_kernel, admin_base_url: "https://admin.axonn.test"
+  config :lagrange_kernel, admin_base_url: "https://admin.lagrange.test"
   config :lagrange_kernel, identity_from: {"Lagrange (test)", "noreply@lagrange.test"}
 end

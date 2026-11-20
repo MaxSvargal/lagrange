@@ -89,7 +89,7 @@ defmodule LagrangeBrowser.EgressProxyTest do
   end
 
   defp refused(answer) do
-    case Regex.run(~r/x-axonn-refused: (\S+)/, answer) do
+    case Regex.run(~r/x-lagrange-refused: (\S+)/, answer) do
       [_, class] -> class
       nil -> nil
     end
@@ -147,6 +147,15 @@ defmodule LagrangeBrowser.EgressProxyTest do
 
       {_pid, path} = proxy(resolver: resolver, connect: connect_to(fixture, self()))
       {:ok, path: path}
+    end
+
+    @tag subject: "platform/FR-274/S4"
+    test "a refusal names the platform and no product", %{path: path} do
+      {answer, _log} =
+        with_log(fn -> ask(path, "GET http://internal.example/ HTTP/1.1\r\n\r\n") end)
+
+      assert answer =~ ~r{^x-lagrange-refused: private\r$}m
+      refute answer =~ ~r/axonn/i
     end
 
     for {target, class} <- [

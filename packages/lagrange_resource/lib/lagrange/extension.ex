@@ -33,7 +33,7 @@ defmodule Lagrange.Extension do
   @callback queues() :: [gated({atom(), pos_integer()})]
   @doc "The Oban cron entries."
   @callback crontab() :: [gated(tuple())]
-  @doc "The routes, quoted, that `LagrangeWeb.Shell.Router.lagrange_routes/0` expands in the product's router."
+  @doc "The routes, quoted, that `LagrangeWeb.Router.lagrange_routes/0` expands in the product's router."
   @callback routes() :: Macro.t() | nil
   @callback ash_domains() :: [module()]
   @doc "The directory holding the extension's migrations."
@@ -61,9 +61,9 @@ defmodule Lagrange.Extension do
   run's own folder.
   """
   @callback suite() :: keyword()
-  @doc "The routes, quoted, that `LagrangeWeb.Shell.Router.lagrange_internal_routes/1` expands in the internal endpoint's router (`web-shell/FR-432`)."
+  @doc "The routes, quoted, that `LagrangeWeb.Router.lagrange_internal_routes/1` expands in the internal endpoint's router (`web-shell/FR-432`)."
   @callback internal_routes() :: Macro.t() | nil
-  @doc "`{plug, opts}` pairs `LagrangeWeb.Shell.Router.lagrange_endpoint_plugs/0` runs before the product's router (`web-shell/FR-433`)."
+  @doc "`{plug, opts}` pairs `LagrangeWeb.Router.lagrange_endpoint_plugs/0` runs before the product's router (`web-shell/FR-433`)."
   @callback endpoint_plugs() :: [{module(), term()}]
   @doc "`{name, fun}` steps `Lagrange.Platform.Release.setup/0` runs after the kernel's (`platform/FR-224`)."
   @callback setup_steps() :: [{String.t(), (-> term())}]

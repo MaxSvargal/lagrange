@@ -26,6 +26,21 @@
   with `Code.require_file/2` and writes `prepush: Gatehouse.GateAlias.wrap(:prepush,
   [...])` (`testing/FR-1227`). With no pass recorded, `mix gatehouse.passed`
   names an alias that lacks it by its `mix.exs` line (`testing/FR-1226`).
+- `mix gatehouse.alias.check` (`Gatehouse.AliasCheck`, the product preset's
+  `alias_check` step in `precommit`) fails when such an alias does not end
+  with the record: a record before another step, a single task or a
+  function alias records no proven tree. The hook's refusal names the same
+  missing step (`testing/FR-1286`).
+- A ceiling (`<NAME>.ceiling` under the `ceilings: [dir:]` directory, by
+  default docs/agents/ceilings of the product) rises only by `mix gatehouse.ceiling.raise NAME
+  VALUE --reason TEXT`, run by a person `persons:` of `.gatehouse.exs`
+  lists (`verification/FR-1277`). It commits only the ceiling file with
+  `Approved-By: person`, `Person:` and `Ceiling-Raise: NAME OLD NEW`; an
+  agent or runner actor is refused. The product preset's `ceilings` step
+  (`Gatehouse.Ceilings`, a `Gatehouse.Check`) reads the base..HEAD range, not the branch
+  name: a raise is allowed only by such a commit the listed person
+  authored, at most `NEW`, and changing nothing else, with `persons:` read
+  from the base. `readonly` lets that commit's ceiling file through.
 - The shipped `pre-commit` hook formats the fully staged Elixir files the
   formatter inputs match and refuses a partly staged one that is not
   formatted; a staged file outside the inputs is committed as staged
@@ -62,9 +77,30 @@
   a second one waits and prints who holds it. Wrap another heavy command in
   `mix gatehouse.heavy -- COMMAND`; a test that builds images or starts
   containers takes `Gatehouse.HeavyRun.turn/2`.
+- Stop your own heavy run with `mix gatehouse.heavy cancel ID`, the id
+  `enqueue` printed, queued or running (`testing/FR-1354`); never `pkill` or
+  `killall` a run by name, which ends other sessions' runs too.
 - Holding the machine's turn, a run reads the Docker VM's free disk
   (`Gatehouse.HeavyRun.DockerDisk.free_bytes/0`) and refuses below
   `heavy_run: [docker_free_floor:]`, 3 GB by default; `0` turns it off.
+- The seat's ceiling is compared with the five-minute load. A queued run the
+  load keeps back with a seat free is aged after `heavy: [starve_after_s:]`,
+  900 by default, and admitted over the ceiling at twice that
+  (`testing/FR-1408`); a queued ticket whose waiters all ended is cancelled
+  after `heavy: [abandon_after_s:]`, 300 by default (`testing/FR-1410`).
+  Both are read when the run is enqueued; `nil` turns either off.
+- The queue stops a run that printed nothing and used no CPU for
+  `heavy_run: [hang_minutes:]`, 30 by default, read when it is enqueued; it
+  ends 124 and leaves a `heavy_end` event (`testing/FR-1356`). `0` turns the
+  check off.
+- A run that holds a heavy seat itself (`mix gatehouse.run prepush`,
+  `mix test.lanes`) ends itself after `heavy_run: [hold_max_minutes:]`, 180
+  by default, or after `hang_minutes` of silence with no CPU: it stops what
+  it started, frees the seat, exits 124 and leaves a `heavy_end` event with
+  `end: wall_time` or `hung` (`testing/FR-1416`). `0` turns either off.
+  `mix gatehouse.heavy status` lists every held seat with its account and
+  repo, and a queued run's `waiting:` names the holder (`testing/FR-1414`,
+  `FR-1415`); never end another run's holder by hand.
 - Every child VM of a gate or lane runs on its seat's share of the cores
   (`testing/FR-1284`): `+S N:N` in `ERL_AFLAGS`, N the online schedulers
   over `GATEHOUSE_SEATS`, over the lane's units, at least 2.
@@ -96,6 +132,12 @@
   others) among your rule modules and configure them under `source_rules:`;
   a file a rule permits goes in a row of the `seams:` file, with its reason,
   not in a local copy of the rule.
+- A web product lists `Gatehouse.SourceRules.BespokeDate` to keep
+  `Calendar.strftime(` out of its `*_web` apps' `lib/`
+  (`source_rules: [bespoke_date: [sources:]]` overrides the globs).
+- `kit: [paths:]` names the kit modules' globs: `mix gatehouse.kit` prints
+  each module's components and purpose, and `{:kit, Gatehouse.Kit}` in
+  `gates:` fails a kit module whose `@moduledoc` states none.
 - `:source_rules` runs the rule modules `source_rules: [modules:]` names and
   skips the paths matching its `exclude:` regexes; with no `modules:` it runs
   no rule, and a rule module is adopted by listing it.

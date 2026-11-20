@@ -2,6 +2,7 @@ defmodule Gatehouse.BudgetSchedulersTest do
   # protects: every child VM of a gate or test lane runs on its seat's share of
   # the cores (`+S N:N`), an operator's `+S` is kept, and the setting turns the
   # bound off without dropping the busy-wait flags (`testing/FR-1284`).
+  # Sync: node_global -- it erases the node's started-aflags term, which every child env of a gate reads.
   use ExUnit.Case, async: false
 
   alias Gatehouse.Budget

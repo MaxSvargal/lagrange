@@ -37,7 +37,37 @@ defmodule Lagrange.Engine.AttachmentsTest do
     assert Attachments.put([resume_session_id: "s"], run, []) == [resume_session_id: "s"]
   end
 
+  @tag subject: "Lagrange.Engine.Attachments/context-attachments-reach-launch"
+  test "a message's context attachments reach the launch beside its own files", ctx do
+    message =
+      message!(ctx, "the request", %{
+        "attachments" => [file("a1", "sketch.png")],
+        "context_attachments" => [file("c1", "menu.pdf")]
+      })
+
+    assert {_tenant, [%{"id" => "a1"}, %{"id" => "c1"}]} =
+             Attachments.put([], %{message_id: message.id})[:reference_attachments]
+
+    only_context = message!(ctx, "again", %{"context_attachments" => [file("c2", "notes.md")]})
+
+    assert {_tenant, [%{"id" => "c2"}]} =
+             Attachments.put([], %{message_id: only_context.id})[:reference_attachments]
+  end
+
   defp file(id, name), do: %{"id" => id, "filename" => name, "media_type" => "image/png"}
+
+  defp message!(ctx, body, %{} = options) do
+    Engine.send_message!(
+      %{
+        tenant_id: ctx.tenant.id,
+        thread_id: ctx.thread.id,
+        body: body,
+        addressee_kind: :brief,
+        options: options
+      },
+      scope: ctx.scope
+    )
+  end
 
   defp message!(ctx, body, attachments) do
     Engine.send_message!(

@@ -1,8 +1,8 @@
 #!/bin/sh
-# Managed by ops/ansible (role loop_host, deployment/FR-358).
+# Managed by ops/ansible (role loop_host, deployment/FR-358, deployment/FR-424).
 #
 # Prepare a product's browser tier as the account that runs it:
-#   lagrange-browser ASSETS_DIR STATE_DIR KEY ACCOUNT_HOME
+#   lagrange-browser ASSETS_DIR STATE_DIR KEY ACCOUNT_HOME [--no-npm]
 #
 #   `npm ci` in ASSETS_DIR when its package-lock.json changed since the last good run or node_modules is gone,
 #   then the Playwright browsers the installed Playwright pins (the full chromium and the headless shell, SCR-002),
@@ -10,10 +10,14 @@
 #   stamp in STATE_DIR (named with KEY) only after it succeeded. No root step: when the browser's shared
 #   libraries do not resolve, they are named and nothing is installed.
 #
+#   Last it links the full chromium of the pinned revision as ACCOUNT_HOME/.local/bin/chromium and runs it with
+#   `--version`: a binary that does not run is `failed:` naming it (deployment/FR-424). --no-npm skips `npm ci`, for a pool
+#   user that reads the owner's checkout and must not write to it.
+#
 # Prints `changed: npm`, `changed: browser`, `warning: ...` and, with exit 1, `failed: ...` lines.
 set -u
 
-dir="$1" state="$2" key="$3" home="$4"
+dir="$1" state="$2" key="$3" home="$4" npm=${5:-}
 lock="$dir/package-lock.json"
 [ -f "$lock" ] || { echo "warning: no package-lock.json in $dir"; exit 0; }
 mkdir -p "$state"
@@ -26,14 +30,19 @@ fail() {
   exit 1
 }
 
+# The revision of browser $1 that the installed Playwright pins, read from its browsers.json.
+pinned_revision() {
+  awk -v want="$1" '
+    /"name":/ { n = $0; sub(/.*"name": *"/, "", n); sub(/".*/, "", n) }
+    /"revision":/ && n == want { r = $0; sub(/.*"revision": *"/, "", r); sub(/".*/, "", r); print r; exit }
+  ' "$dir/node_modules/playwright-core/browsers.json" 2>/dev/null
+}
+
 # The cache directories of the pinned browsers that hold no INSTALLATION_COMPLETE marker, read from the installed
 # Playwright's browsers.json: another checkout's install may prune a browser the version stamp still names.
 absent() {
   for name in $browsers; do
-    rev="$(awk -v want="$name" '
-      /"name":/ { n = $0; sub(/.*"name": *"/, "", n); sub(/".*/, "", n) }
-      /"revision":/ && n == want { r = $0; sub(/.*"revision": *"/, "", r); sub(/".*/, "", r); print r; exit }
-    ' "$dir/node_modules/playwright-core/browsers.json" 2>/dev/null)"
+    rev="$(pinned_revision "$name")"
     [ -n "$rev" ] || continue
     d="$PLAYWRIGHT_BROWSERS_PATH/$(printf '%s' "$name" | tr - _)-$rev"
     [ -f "$d/INSTALLATION_COMPLETE" ] || printf '%s ' "$d"
@@ -41,7 +50,7 @@ absent() {
 }
 
 hash="$(sha256sum < "$lock")"
-if [ "$(cat "$state/browser_npm.$key" 2>/dev/null)" != "$hash" ] || [ ! -d "$dir/node_modules" ]; then
+if [ "$npm" != --no-npm ] && { [ "$(cat "$state/browser_npm.$key" 2>/dev/null)" != "$hash" ] || [ ! -d "$dir/node_modules" ]; }; then
   out="$(cd "$dir" && npm ci 2>&1)" || fail "npm ci in $dir" "$out"
   printf '%s\n' "$hash" > "$state/browser_npm.$key"
   echo "changed: npm"
@@ -63,4 +72,12 @@ find "$PLAYWRIGHT_BROWSERS_PATH" -type f \( -name headless_shell -o -name chrome
   missing="$(ldd "$bin" 2>/dev/null | awk '/not found/ {print $1}' | tr '\n' ' ')"
   [ -z "$missing" ] || echo "warning: $bin lacks the shared libraries $missing; no package is installed here"
 done
+# The command a product's browser tests and a turn's tools name: the pinned full chromium, linked and run (deployment/FR-424).
+rev="$(pinned_revision chromium)"
+[ -n "$rev" ] || fail "no chromium revision in $dir/node_modules/playwright-core/browsers.json" ""
+bin="$(find "$PLAYWRIGHT_BROWSERS_PATH/chromium-$rev" -type f -name chrome -perm -u+x 2>/dev/null | head -n 1)"
+[ -n "$bin" ] || fail "no chromium binary in $PLAYWRIGHT_BROWSERS_PATH/chromium-$rev" ""
+mkdir -p "$home/.local/bin"
+ln -sfn "$bin" "$home/.local/bin/chromium"
+out="$("$home/.local/bin/chromium" --version 2>&1)" || fail "$bin does not run --version" "$out"
 exit 0

@@ -1,0 +1,7 @@
+schema: lagrange
+created: 2026-11-18
+status: approved
+level: platform
+depends_on: [rebuild-the-gates-on-one-check-kernel, declare-every-rule-in-one-registry]
+blast_radius: coupled
+origin: agent

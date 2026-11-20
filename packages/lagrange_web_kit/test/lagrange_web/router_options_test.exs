@@ -61,25 +61,13 @@ defmodule LagrangeWeb.RouterOptionsTest do
   test "a group left out answers not found, and the rest still answer" do
     router = LagrangeWeb.Test.GroupRouter
 
-    assert_raise Phoenix.Router.NoRouteError, fn ->
-      router.call(Plug.Test.conn(:get, "/organizations"), router.init([]))
-    end
+    assert :error = Phoenix.Router.route_info(router, "GET", "/sign-in", "localhost")
 
-    for {method, path} <- [
-          {"GET", "/sign-in"},
-          {"GET", "/invitations/i"},
-          {"POST", "/webhooks/telegram"},
-          {"GET", "/fixture"}
-        ] do
+    for {method, path} <- [{"POST", "/webhooks/telegram"}, {"GET", "/fixture"}] do
       assert %{plug: _plug} = Phoenix.Router.route_info(router, method, path, "localhost")
     end
 
-    assert paths(LagrangeWeb.Test.Router) -- paths(router) == [
-             {:get, "/organizations"},
-             {:post, "/organizations"},
-             {:post, "/organizations/:tenant_id"},
-             {:post, "/organizations/:tenant_id/join"}
-           ]
+    refute Enum.any?(paths(router), fn {_verb, path} -> String.starts_with?(path, "/auth") end)
   end
 
   @tag scenario: "web-shell/FR-411/S2"
@@ -94,7 +82,7 @@ defmodule LagrangeWeb.RouterOptionsTest do
         import Plug.Conn
         import Phoenix.Controller
         import Phoenix.LiveView.Router
-        import LagrangeWeb.Shell.Router
+        import LagrangeWeb.Router
 
         shell_pipelines()
         lagrange_routes(except: [:billing])

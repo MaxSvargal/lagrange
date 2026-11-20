@@ -24,6 +24,10 @@
     "packages/lagrange_host/lib/mix/tasks/services.outdated.ex" =>
       "an operator's mix task that reads public package indexes; it never " <>
         "runs in a product, and the kernel depends on this package, not the reverse",
+    "packages/lagrange_host/lib/lagrange_host/published.ex" =>
+      "the host package's operator probe, a workstation library that host.deploy and " <>
+        "host.sites call to request the operator's own published hosts; it never runs in " <>
+        "a product, and Lagrange.Http lives in the kernel, which depends on this package",
     "packages/lagrange_site/lib/mix/tasks/lagrange_site.refresh_font_catalog.ex" =>
       "an operator's mix task that refreshes a checked-in catalog; it never " <>
         "runs in a product",
@@ -89,6 +93,10 @@
       "rewrites the raw ciphertext of every `AshSandbox.EncryptedSecret` column " <>
         "in one transaction per table; an Ash read decrypts under the current key " <>
         "only, and an update would run each resource's actions over a key rotation",
+    "packages/lagrange_resource/lib/lagrange/resource/secrets/reencrypt.ex" =>
+      "rewrites the raw ciphertext of every declared secret column in one " <>
+        "transaction per table (`platform/FR-282`); an Ash read opens under the " <>
+        "current key only, and an update would run each resource's actions over a key rotation",
     "packages/lagrange_hosting/lib/lagrange/hosting/reap_storage.ex" =>
       "a counted DELETE of settled `OrphanedStore` rows; the resource " <>
         "deliberately declares no read that could own the filter (see its moduledoc)",
@@ -168,6 +176,19 @@
     "packages/lagrange_engine/lib/lagrange/engine/flow/stranded.ex" =>
       "reads the run ids of live flow-step `Oban.Job` rows by `args->>'run_id'`; " <>
         "no Ash resource owns `oban_jobs`",
+    "packages/lagrange_observability/lib/lagrange/observability/partitions.ex" =>
+      "creates, attaches and drops the day partitions of `observability_batches` " <>
+        "and reads `pg_inherits`; DDL and the catalog have no Ash resource",
+    "packages/lagrange_observability/lib/lagrange/observability/fold.ex" =>
+      "marks a page of batches folded by id, inserts a late batch's marker with " <>
+        "`ON CONFLICT DO NOTHING` on the partitioned table, whose upsert AshPostgres " <>
+        "cannot express, and prunes hour rollups by one counted DELETE",
+    "packages/lagrange_observability/lib/lagrange/observability/series.ex" =>
+      "unnests a batch's payload records and steps rollups into time buckets " <>
+        "with `floor(extract(epoch ...))` grouping; no Ash aggregate expresses either",
+    "packages/lagrange_observability/lib/lagrange/observability/records.ex" =>
+      "unnests the kept batches' payload records to filter event records by " <>
+        "envelope kind and count records per name; no Ash query reads inside `jsonb_array_elements`",
     "packages/lagrange_observability/lib/lagrange/observability/queue_depth.ex" =>
       "one grouped count of waiting `Oban.Job` rows per queue and state for the " <>
         "queue-depth poller; no Ash resource owns `oban_jobs`",
@@ -182,12 +203,19 @@
     "packages/lagrange_loop/lib/lagrange/loop/mcp.ex" =>
       "a presence row counts only while its server's process lives, " <>
         "checked with `Process.alive?/1` or `kill -0`; no column holds that",
+    "packages/lagrange_hosting/lib/lagrange/hosting/published_hosts.ex" =>
+      "the query keeps each environment's latest deployment with `distinct`; a state " <>
+        "condition in the query would apply before `distinct` and keep the latest live " <>
+        "one instead, so `Enum.filter/2` drops environments whose latest is not live",
     "packages/lagrange_hosting/lib/lagrange/hosting/reconcile.ex" =>
       "`Enum.count/2` over rows the query already chose, counting which " <>
         "`:mark_failed` updates succeeded; nothing is filtered out",
     "packages/lagrange_hosting/lib/lagrange/hosting/reap_storage.ex" =>
       "`Enum.count/2` over rows the query already chose, counting which " <>
         "`:release` updates succeeded; nothing is filtered out",
+    "packages/lagrange_hosting/lib/lagrange/hosting/beam/placements.ex" =>
+      "`Enum.count/2` over rows the query already chose, counting which " <>
+        "stale starts `withdraw_start/2` withdrew; nothing is filtered out",
     "packages/lagrange_app/lib/lagrange_app/probe.ex" =>
       "the probe seeds a generated app's resource it knows only at run time; " <>
         "`Enum.filter/2` keeps the visitor's own row without assuming the " <>
@@ -201,6 +229,7 @@
   },
   "req_through_http" => [
     "packages/lagrange_host/lib/mix/tasks/services.outdated.ex",
+    "packages/lagrange_host/lib/lagrange_host/published.ex",
     "packages/lagrange_site/lib/mix/tasks/lagrange_site.refresh_font_catalog.ex",
     "packages/lagrange_hosting/lib/lagrange/hosting/probe.ex",
     "packages/lagrange_kernel/lib/lagrange/http.ex",
@@ -310,6 +339,8 @@
       "a generator: the names an operator types, in a mix run",
     "packages/lagrange_gen/lib/mix/tasks/lagrange_gen.gen.owner_area.ex" =>
       "a generator: the names an operator types, in a mix run",
+    "packages/lagrange_gen/lib/mix/tasks/lagrange_gen.gen.owner_list.ex" =>
+      "a generator: the names an operator types, in a mix run",
     "packages/lagrange_gen/lib/mix/tasks/lagrange_gen.gen.page.ex" =>
       "a generator: the names an operator types, in a mix run",
     "packages/lagrange_gen/lib/mix/tasks/lagrange_gen.gen.relation.ex" =>
@@ -327,14 +358,14 @@
     "packages/lagrange_kernel/lib/lagrange/passkeys/strategy/transformer.ex" =>
       "a Spark transformer: names an action per declared strategy, at compile time",
     "packages/lagrange_resource/lib/lagrange/resource/effects/check.ex" =>
-      "a compile-time check: names modules the resource's source aliases",
-    "packages/lagrange_web_kit/lib/lagrange_web/shell/wording.ex" =>
-      "every caller passes literal keys"
+      "a compile-time check: names modules the resource's source aliases"
   },
   "owner_lookup_confined" => %{
     "packages/lagrange_resource/lib/lagrange/owner.ex" => "the one owner lookup",
     "packages/gatehouse/lib/gatehouse/capped.ex" =>
       "a capped rule or step keeps its caller's `$callers` chain, as Task does, and reads no owner",
+    "packages/gatehouse/lib/gatehouse/config.ex" =>
+      "a scoped seam (`testing/FR-1333`) reads the value its setter's chain holds, not an owner; gatehouse does not depend on Lagrange.Owner",
     "packages/gatehouse/lib/gatehouse/source_rules/owner_lookup.ex" =>
       "the rule itself, which names the walk it looks for"
   },
@@ -343,12 +374,14 @@
     Lagrange.Hosting.Routing.Telemetry,
     Lagrange.Hosting.Routing.Verification,
     Lagrange.Accounts.Telemetry,
+    Lagrange.Http,
     Lagrange.Tenancy.Telemetry,
     Lagrange.Engine.Telemetry,
     Lagrange.Metering.Workers.MeteringWriter,
+    Lagrange.ModelAccess.Catalog,
+    Lagrange.Resource.Secrets.Reveal,
     Lagrange.Observability.Health,
     Lagrange.Observability.Catalog,
-    LagrangeWeb.Shell.CapabilityTier,
     LagrangeWeb.Interaction.Telemetry,
     LagrangeWeb.Shell.Redraw
   ],
@@ -367,6 +400,8 @@
       "proves `hold_global_config/0` undoes writes to the global env, so it has to write there"
   },
   "process_internals" => %{
+    "packages/gatehouse_openspec/test/gatehouse/open_spec/spec_refs_ignored_tree_test.exs" =>
+      "traces the node's file server to count the listings a check makes, which no event shows",
     "packages/gatehouse/test/gatehouse/graph/references_walk_test.exs" =>
       "counts the parses of a walk, a pure call that emits nothing",
     "packages/gatehouse/test/gatehouse/package_surface_cache_test.exs" =>
@@ -385,6 +420,18 @@
       "walks the graph's configured lib tree and its callers' directories",
     "packages/gatehouse/lib/gatehouse/tests/closure.ex" =>
       "walks a fixture root that is no git checkout, where nothing lists it",
+    "packages/gatehouse/lib/gatehouse/worktree_removal.ex" =>
+      "walks a worktree directory that is no git checkout of the repository it is removed from",
+    "packages/gatehouse_openspec/lib/gatehouse/open_spec/archive_index.ex" =>
+      "walks the specs directory of one change",
+    "packages/gatehouse_openspec/lib/gatehouse/open_spec/skills_install.ex" =>
+      "walks the plugin's shipped skills directory, outside any checkout",
+    "packages/gatehouse_openspec/lib/gatehouse/open_spec/skills_install/store.ex" =>
+      "prunes a skills store directory in the home directory, outside any checkout",
+    "packages/gatehouse_openspec/lib/gatehouse/open_spec/spec_bytes.ex" =>
+      "walks the specs directory of one change",
+    "packages/gatehouse_openspec/lib/gatehouse/open_spec/spec_refs.ex" =>
+      "walks the specs directory of one change",
     "packages/gatehouse_openspec/lib/gatehouse/open_spec/archive_binaries.ex" =>
       "walks one archived change's directory"
   },
@@ -404,9 +451,19 @@
     "packages/gatehouse_openspec/test/claude_plugin/background_gate_test.exs" =>
       "links a build's dependency directory to a sibling `deps/`, as Mix does, never an ancestor (`testing/FR-1175`)",
     "packages/gatehouse_openspec/test/claude_plugin_session_start_test.exs" =>
-      "links a worktree's `deps` to a sibling shared directory, never an ancestor (`testing/FR-1003`)",
+      "links a worktree's `deps` and `_build` to a sibling shared directory or one that does not exist, never an ancestor (`testing/FR-1003`, `testing/FR-1307`)",
     "packages/gatehouse_openspec/test/lane_new_test.exs" =>
       "links a checkout's `deps` to a sibling shared directory, never an ancestor (`testing/FR-1109`)",
+    "ops/test/gates_worktree_check_test.exs" =>
+      "links a build's dependency `priv` to a sibling `deps/`, as Mix does, never an ancestor (`gates/FR-026`)",
+    "packages/gatehouse_openspec/test/gatehouse/open_spec/lane_new_warm_test.exs" =>
+      "links a build's dependency `priv` to a sibling `deps/`, as Mix does, never an ancestor (`testing/FR-1339`)",
+    "ops/test/starter_warm_check_test.exs" =>
+      "links a build's dependency `priv` to a sibling `deps/`, as Mix does, never an ancestor (`testing/FR-1327`)",
+    "packages/gatehouse_openspec/test/gatehouse/open_spec/warm_worktree_test.exs" =>
+      "links a build's dependency `priv` to a sibling `deps/`, as Mix does, never an ancestor (`testing/FR-1327`)",
+    "packages/lagrange_gen/test/mix/tasks/lagrange_upgrade_linked_deps_test.exs" =>
+      "links a product worktree's `deps` and `_build` to its sibling main checkout's, never an ancestor (`platform/FR-272`)",
     "ops/test/seed_builds_test.exs" =>
       "links a worktree's `deps` to its sibling main checkout's, never an ancestor (`testing/FR-1045`)",
     "packages/gatehouse_openspec/test/gatehouse/open_spec/schemas_test.exs" =>

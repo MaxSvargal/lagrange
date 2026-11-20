@@ -143,7 +143,7 @@ defmodule Lagrange.ModelAccess.DelegatedLiveLaunchTest do
       # See the launch test above on why `:prompt` is passed to
       # `port_options/3`: the prompt is delivered on stdin, not on argv.
       prompt =
-        "Run the shell command `echo axonn-scratch-ok` and reply with nothing but its output."
+        "Run the shell command `echo acme-scratch-ok` and reply with nothing but its output."
 
       opts = with_storage([env: [ctx.credential], prompt: user_message(prompt)], ctx)
 
@@ -197,7 +197,7 @@ defmodule Lagrange.ModelAccess.DelegatedLiveLaunchTest do
              shell call and the case needs a stronger one.
              """
 
-      assert out =~ "axonn-scratch-ok", """
+      assert out =~ "acme-scratch-ok", """
       The tool call did not produce its output. The run reached a terminal
       event without the shell command's result, which is the silent shape
       `FR-016` describes: healthy-looking run, no work done.

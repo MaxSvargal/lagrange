@@ -84,51 +84,48 @@ defmodule LagrangeAi.Fake do
 
   defp chat(conn, request) do
     :ets.insert(table(), {:requests, [request | stored(:requests)]})
-
-    reply =
-      case stored(:script) do
-        [next | rest] ->
-          :ets.insert(table(), {:script, rest})
-          next
-
-        [] ->
-          %{text: "OK."}
-      end
-
+    reply = next_reply()
     text = Map.get(reply, :text, "")
-
-    tool_calls =
-      reply
-      |> Map.get(:tool_calls, [])
-      |> Enum.with_index(fn call, index ->
-        %{
-          "id" => "toolu_#{index}_#{System.unique_integer([:positive])}",
-          "name" => call.name,
-          "input" => call.input
-        }
-      end)
-
-    events =
-      if(text == "", do: [], else: [{"text", %{"text" => text}}]) ++
-        [
-          {"done",
-           %{
-             "text" => text,
-             "tool_calls" => tool_calls,
-             "usage" => %{"input_tokens" => 10, "output_tokens" => 10},
-             "stop_reason" => if(tool_calls == [], do: "end_turn", else: "tool_use")
-           }}
-        ]
+    tool_calls = reply |> Map.get(:tool_calls, []) |> Enum.with_index(&tool_call/2)
 
     conn
     |> put_resp_content_type("text/event-stream")
-    |> send_resp(
-      200,
-      Enum.map_join(events, fn {name, data} ->
-        "event: #{name}\ndata: #{Jason.encode!(data)}\n\n"
-      end)
-    )
+    |> send_resp(200, Enum.map_join(events(text, tool_calls), &event/1))
   end
+
+  defp next_reply do
+    case stored(:script) do
+      [next | rest] ->
+        :ets.insert(table(), {:script, rest})
+        next
+
+      [] ->
+        %{text: "OK."}
+    end
+  end
+
+  defp tool_call(call, index) do
+    %{
+      "id" => "toolu_#{index}_#{System.unique_integer([:positive])}",
+      "name" => call.name,
+      "input" => call.input
+    }
+  end
+
+  defp events(text, tool_calls) do
+    if(text == "", do: [], else: [{"text", %{"text" => text}}]) ++
+      [
+        {"done",
+         %{
+           "text" => text,
+           "tool_calls" => tool_calls,
+           "usage" => %{"input_tokens" => 10, "output_tokens" => 10},
+           "stop_reason" => if(tool_calls == [], do: "end_turn", else: "tool_use")
+         }}
+      ]
+  end
+
+  defp event({name, data}), do: "event: #{name}\ndata: #{Jason.encode!(data)}\n\n"
 
   defp embeddings(conn, %{"input" => inputs}) when is_list(inputs) do
     body = %{

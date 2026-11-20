@@ -168,9 +168,9 @@ end
 - Put the button where the organization's members manage it; a second
   request while one runs, or within 24 hours, is refused with the export or
   the next allowed time.
-- `lagrange_routes/1` mounts `GET /exports/:token` on
-  `LagrangeWeb.ExportController`, which signs the visitor in and redirects to
-  `Lagrange.Tenancy.download_export/2`'s URL; that records who downloaded it.
+- The product serves `GET /exports/:token`, the link the export mails: it
+  signs the visitor in and redirects to `Lagrange.Tenancy.download_export/2`'s
+  URL, which records who downloaded it.
   Its refusals are `{:error, :not_found}`, `{:error, :expired}`,
   `{:error, :signed_out}` and `{:error, :refused}`, the last for an actor the
   export was not mailed to who is not a member.

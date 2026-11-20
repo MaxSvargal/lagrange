@@ -39,6 +39,43 @@
       changed_when: false
       when: lagrange_kernel_apply | bool
 
+    # deployment/FR-415: the browser path of dev1 may create a user namespace, the same binary elsewhere may not
+    - name: The browser path holds a copy of unshare, and so does another path
+      ansible.builtin.shell: |
+        set -e
+        d=/home/dev1/.cache/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-linux64
+        mkdir -p "$d" /home/dev1/elsewhere
+        cp /usr/bin/unshare "$d/chrome-headless-shell"
+        cp /usr/bin/unshare /home/dev1/elsewhere/unshare-copy
+        chown -R dev1: /home/dev1/.cache /home/dev1/elsewhere
+      changed_when: false
+      when: lagrange_kernel_apply | bool
+
+    - name: The browser path creates a user namespace as dev1
+      ansible.builtin.command: >-
+        /usr/local/bin/lagrange-as -n dev1
+        /home/dev1/.cache/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-linux64/chrome-headless-shell
+        --user /bin/true
+      changed_when: false
+      when: lagrange_kernel_apply | bool
+
+    - name: The same binary at another path is denied
+      ansible.builtin.command: /usr/local/bin/lagrange-as -n dev1 /home/dev1/elsewhere/unshare-copy --user /bin/true
+      register: loop_browser_elsewhere
+      changed_when: false
+      failed_when: loop_browser_elsewhere.rc == 0
+      when: lagrange_kernel_apply | bool
+
+    - name: The browser profile names no wildcard home and no recursive path
+      ansible.builtin.shell: test -f /etc/apparmor.d/lagrange-loop-browser && ! grep -E '\*\*|/home/\*' /etc/apparmor.d/lagrange-loop-browser
+      changed_when: false
+
+    - name: The browser test files are removed
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop: [/home/dev1/.cache/ms-playwright, /home/dev1/elsewhere]
+
     # deployment/FR-247 renamed foreign file: a profile the platform does not own, renamed, is kept out of the way
     - name: A hand-made profile renamed to bwrap-local is not attached to bwrap
       ansible.builtin.copy:
@@ -635,3 +672,50 @@
           test -e /tmp/systemd-private-x/obj/f
           rm -rf /tmp/dev2-build-y /tmp/systemd-private-x
       changed_when: true
+
+    # deployment/FR-359: the role installs the verdict stream it ships, which every host gate writes to.
+    - name: The verdict stream's writer, reader, directory and stream
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /usr/local/bin/lagrange-verdict
+        - /usr/local/bin/lagrange-verdicts
+        - /var/lib/lagrange/verdicts
+        - /var/lib/lagrange/verdicts/stream.jsonl
+      register: lagrange_verdicts_stat
+
+    - name: The scripts are root's and executable, the directory the loop group's at 2775, the stream at 0660
+      ansible.builtin.assert:
+        that:
+          - lagrange_verdicts_stat.results[0].stat.mode == '0755' and lagrange_verdicts_stat.results[0].stat.pw_name == 'root'
+          - lagrange_verdicts_stat.results[1].stat.mode == '0755' and lagrange_verdicts_stat.results[1].stat.pw_name == 'root'
+          - lagrange_verdicts_stat.results[2].stat.mode == '2775' and lagrange_verdicts_stat.results[2].stat.gr_name == lagrange_loop_group
+          - lagrange_verdicts_stat.results[3].stat.mode == '0660' and lagrange_verdicts_stat.results[3].stat.gr_name == lagrange_loop_group
+        quiet: true
+
+    - name: The stream's attributes and the boot unit's state
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          lsattr -d /var/lib/lagrange/verdicts/stream.jsonl | cut -d' ' -f1
+          systemctl is-enabled lagrange-verdicts-boot.service
+      register: lagrange_verdicts_state
+      changed_when: false
+
+    - name: The stream is append-only and the boot unit is enabled
+      ansible.builtin.assert:
+        that:
+          - "'a' in lagrange_verdicts_state.stdout_lines[0]"
+          - lagrange_verdicts_state.stdout_lines[1] == 'enabled'
+        quiet: true
+
+    - name: A loop account appends a row and reads it back, and cannot truncate the stream
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          sudo -u dev1 lagrange-verdict end prepush molecule r1 0 repo=demo
+          sudo -u dev1 lagrange-verdicts | grep -q '"id":"prepush:molecule:r1"'
+          ! sudo -u dev1 sh -c ': > /var/lib/lagrange/verdicts/stream.jsonl' 2>/dev/null
+      changed_when: false

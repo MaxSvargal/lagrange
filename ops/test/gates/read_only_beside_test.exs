@@ -5,12 +5,14 @@ defmodule Ops.Gates.ReadOnlyBesideTest do
   alias Gatehouse.Gates
 
   @stages ["affected", "test.quarantine", "canary"]
+  # Reads the tree and waits for nothing; `compile` waits for it (`gates/FR-026`), so it is not held.
+  @first "worktree_check"
 
   defp held(steps, log) do
     test = self()
 
     for step <- steps do
-      reads? = Ops.Gates.classes()[step.name] == :reads
+      reads? = Ops.Gates.classes()[step.name] == :reads and step.name != @first
 
       run = fn _argv ->
         Agent.update(log, &[{:start, step.name} | &1])
@@ -48,9 +50,15 @@ defmodule Ops.Gates.ReadOnlyBesideTest do
 
     @tag scenario: "testing/FR-1116/S2"
     test "S2 #{gate}: the read-only steps all run at once, and the rest keep their order" do
+      # The class decides overlap, the cheap tier a barrier before it
+      # (`testing/FR-1292`, graded in Gatehouse.GatesTierTest); with the tier
+      # on, a held cheap reader would hold every other reader back.
+      Gatehouse.Config.put_scoped(:env, %{"GATEHOUSE_TIERS" => "off"})
       log = start_supervised!({Agent, fn -> [] end})
       steps = held(Gatehouse.Gates.steps(@gate), log)
-      reads = for s <- steps, Ops.Gates.classes()[s.name] == :reads, do: s.name
+
+      reads =
+        for s <- steps, Ops.Gates.classes()[s.name] == :reads, s.name != @first, do: s.name
 
       task = Task.async(fn -> Gates.run(steps) end)
 

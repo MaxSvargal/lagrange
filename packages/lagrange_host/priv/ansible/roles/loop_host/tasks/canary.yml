@@ -1,0 +1,86 @@
+# The account's landing canary: a path unit on each canary mirror's request file and the one-shot service it starts (`deployment/FR-418`).
+- name: The repositories whose landings start the canary
+  ansible.builtin.set_fact:
+    lagrange_acct_canary_rows: "{{ lagrange_loop_repos | selectattr('canary', 'defined') | selectattr('canary') | list }}"
+    lagrange_acct_canary_logs: "{{ lagrange_loop_logs_dir | regex_replace('^~', lagrange_acct_home) }}"
+
+- name: The log directory the units name
+  ansible.builtin.set_fact:
+    lagrange_acct_logs: "{{ lagrange_acct_canary_logs }}"
+  when: lagrange_acct_logs is not defined
+
+- name: The helper that builds the landed commit's products
+  ansible.builtin.copy:
+    src: lagrange-canary
+    dest: "{{ lagrange_loop_canary }}"
+    owner: "{{ lagrange_loop_prepush_owner }}"
+    mode: "0755"
+  when: lagrange_acct_canary_rows | length > 0
+
+- name: The account's user unit directories
+  ansible.builtin.file:
+    path: "{{ lagrange_acct_home }}/{{ item }}"
+    state: directory
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0755"
+  loop: [.config/systemd, .config/systemd/user, .config/systemd/user/paths.target.wants]
+
+- name: The canary path unit and service, written from every canary row
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ lagrange_acct_home }}/.config/systemd/user/{{ item }}"
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0644"
+  loop: [lagrange-canary.path, lagrange-canary.service]
+  register: lagrange_acct_canary_units
+  when: lagrange_acct_canary_rows | length > 0
+
+- name: The path unit is enabled, so a reboot brings it back
+  ansible.builtin.file:
+    src: ../lagrange-canary.path
+    dest: "{{ lagrange_acct_home }}/.config/systemd/user/paths.target.wants/lagrange-canary.path"
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    state: link
+  register: lagrange_acct_canary_wants
+  when: lagrange_acct_canary_rows | length > 0
+
+- name: With no canary row the units are gone
+  ansible.builtin.file:
+    path: "{{ lagrange_acct_home }}/.config/systemd/user/{{ item }}"
+    state: absent
+  loop: [paths.target.wants/lagrange-canary.path, lagrange-canary.path, lagrange-canary.service]
+  register: lagrange_acct_canary_gone
+  when: lagrange_acct_canary_rows | length == 0
+
+- name: The user manager reads the units and starts the path unit
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - env
+      - "XDG_RUNTIME_DIR=/run/user/{{ lagrange_acct_uid }}"
+      - sh
+      - -c
+      - |
+        systemctl --user daemon-reload && systemctl --user enable --now lagrange-canary.path
+  when: lagrange_acct_canary_rows | length > 0 and (lagrange_acct_canary_units is changed or lagrange_acct_canary_wants is changed)
+  changed_when: true
+
+- name: The user manager stops a path unit no row asks for
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - env
+      - "XDG_RUNTIME_DIR=/run/user/{{ lagrange_acct_uid }}"
+      - sh
+      - -c
+      - |
+        systemctl --user stop lagrange-canary.path 2>/dev/null; systemctl --user daemon-reload
+  when: lagrange_acct_canary_rows | length == 0 and lagrange_acct_canary_gone is changed
+  changed_when: true

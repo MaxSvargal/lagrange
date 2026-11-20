@@ -1,0 +1,37 @@
+# A pool user that runs turns gets the pinned browsers in its own cache and its own ~/.local/bin/chromium, prepared as
+# that user from the owner's checkout of the first row with assets (deployment/FR-424). The owner's `npm ci` is not
+# repeated: the pool user only reads the checkout (--no-npm).
+- name: Where the first row with assets keeps its checkout, and the pool user's home
+  ansible.builtin.set_fact:
+    lagrange_pool_assets_row: "{{ lagrange_loop_checkout_repos | selectattr('assets', 'defined') | first | default({}) }}"
+    lagrange_pool_home: "{{ (lagrange_loop_passwd.results | selectattr('item', 'equalto', lagrange_pool_user) | first).stdout.split(':')[5] }}"
+
+- name: The pool user's browser tier, prepared as that user
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_pool_user }}"
+      - "{{ lagrange_loop_browser }}"
+      - "{{ (lagrange_pool_assets_row.path | default('~/loops/' ~ lagrange_pool_assets_row.name) | regex_replace('^~', lagrange_acct_home)) }}/{{ lagrange_pool_assets_row.assets }}"
+      - "{{ lagrange_pool_home }}/.local/state/lagrange"
+      - "{{ lagrange_pool_assets_row.name }}"
+      - "{{ lagrange_pool_home }}"
+      - --no-npm
+  register: lagrange_pool_browser
+  changed_when: "lagrange_pool_browser.stdout_lines | select('match', 'changed: ') | list | length > 0"
+  failed_when: false
+  when:
+    - lagrange_pool_assets_row | length > 0
+    - not ansible_check_mode
+
+- name: A pool user's browser tier that could not be prepared is named
+  ansible.builtin.debug:
+    msg: >-
+      warning: the browser tier of the pool user {{ lagrange_pool_user }} is not ready:
+      {{ ((lagrange_pool_browser.stdout_lines | select('match', '(warning|failed): ') | list) + (lagrange_pool_browser.stderr_lines | default([]) | select | list)[-1:]) | join(' | ') }}
+  when:
+    - lagrange_pool_browser is not skipped
+    - >-
+      lagrange_pool_browser.rc != 0 or
+      (lagrange_pool_browser.stdout_lines | select('match', '(warning|failed): ') | list | length > 0)

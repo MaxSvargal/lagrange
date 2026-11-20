@@ -1,3 +1,5 @@
+> Superseded 2026-11-16 by `keep-a-run-whose-base-moved`: cancelling a run on a passed base threw away 19 of the last 40 prepush runs on dev1; that change keeps the run and lands it by an incremental re-proof. `deployment/FR-402` is not built; `deployment/FR-403` is covered by `mix gatehouse.heavy cancel` of `run-one-prepush-per-branch-and-reattach-its-wait` (its design D6). Kept as a draft for its record; not to be approved.
+
 ## Why
 
 On 2026-11-15 three prepush runs (6d2db1c4, df131013, 48c0b82a) ran on a
@@ -12,11 +14,14 @@ The refusal is exercised at `packages/lagrange_host/test/loop_host_prepush_test.
 
 ## What Changes
 
-- **A stale base ends a run.** When main moves, every queued or running
-  prepush run of a branch other than `main` whose commit does not contain
-  the new main is cancelled with a verdict row `stale base` and exit 130,
-  naming the main sha it fell behind (`deployment/FR-402`). A run of
-  `main` is never cancelled this way. The heavy queue of
+- **A stale base ends a run.** When main moves, every running prepush run
+  of a branch other than `main` whose commit does not contain the new main
+  is cancelled with a verdict row `stale base` and exit 130, naming the
+  main sha it fell behind (`deployment/FR-402`). A queued run is cancelled
+  so only when its merge with the new main conflicts; one that merges
+  cleanly stays queued, since its unit merges the new main when it starts
+  (`refresh-a-queued-prepush-on-a-moved-main`, `deployment/FR-416`). A run
+  of `main` is never cancelled this way. The heavy queue of
   `queue-heavy-runs-and-wait-on-them-by-id` drops such an entry before it
   is admitted.
 - **The land tool builds on current main.** Batches are built only on the

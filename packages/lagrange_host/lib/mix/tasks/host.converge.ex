@@ -8,36 +8,13 @@ defmodule Mix.Tasks.Host.Converge do
 
       mix host.converge [--check | --dry-run] [--host NAME] [--json] [-- ansible-playbook args]
 
-  `--check` adds `--check --diff` and exits non-zero when a refusal stopped the run or a
-  read-back really failed. It names what a task's failure could not prove, because an earlier
-  task of its role did not really run, and each name of the release environment a converge
-  would change, without a value (`deployment/FR-197`, `deployment/FR-198`). A rename conflict
-  fails it.
-
   `mix host.converge --check -- --tags release_env` asks about the environment, and its
   read-backs of the secrets and the release still run. The tag is not environment-only.
   Without `--check` it also generates a missing secret, writes the file, boots the release,
   sets the platform database roles and stops an epmd that listens off loopback.
   `pg-upgrade.sh` relies on that.
 
-  `--dry-run` prints the command and the hosts, then
-  runs it under `--check --diff`, which skips `command` and `shell` tasks. `--host`
-  limits the run to one inventory host, and the plan names each play of the playbook. An
-  inventory whose tenants claim one port twice is refused before anything runs, and so is a
-  generated playbook whose `allocation.yml` is missing or differs from `lagrange_tenants`
-  (`deployment/FR-228/S5`), and a row the edge parts refuse (`deployment/FR-236`). Every other argument, and every argument after
-  `--`, goes to `ansible-playbook`.
-
-  To reach the hosts through a SOCKS5 proxy, put its URL in the environment, never on the
-  command line:
-
-      export LAGRANGE_HOST_PROXY=socks5://USER:PASSWORD@HOST:PORT
-      # or
-      export LAGRANGE_HOST_PROXY_FILE=~/.config/host-proxy.url
-      mix host.converge --check
-
-  The run gets a control path directory of its own, so a direct ControlMaster left over
-  from an earlier run is not reused (`LagrangeHost.Proxy`).
+  `--check`, `--dry-run`, `--host` and the proxy: the package README, `mix host.converge`.
   """
   use Mix.Task
 

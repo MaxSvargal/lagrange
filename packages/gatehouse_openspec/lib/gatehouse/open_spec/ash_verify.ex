@@ -9,6 +9,8 @@ defmodule Gatehouse.OpenSpec.AshVerify do
   """
   @moduledoc tier: :public
 
+  @compile {:no_warn_undefined, [Ash.Domain.Info]}
+
   alias Gatehouse.OpenSpec.AshVerify.{Claims, Creep, Facts, Scenarios, Vocabulary}
 
   @defaults [domains: nil, app: nil, capabilities: %{}, solo_task: nil, parallel: false]
@@ -231,7 +233,65 @@ defmodule Gatehouse.OpenSpec.AshVerify do
       foreign_claims: foreign_claims(settings, change),
       baseline_age_days: baseline_age_days(dir)
     )
+    |> untouched({change, dir, contract}, settings, opts)
   end
+
+  # `verification/FR-1309`: with `--base`, a change whose only reason it
+  # cannot grade is a missing capability, and that the diff from the base
+  # does not touch, is a warning and exit 0.
+  defp untouched({result, 3}, {change, dir, contract}, settings, opts) do
+    missing = result["missing_capabilities"]
+
+    stripped = %{
+      result
+      | "missing_capabilities" => [],
+        "ungradeable" => Enum.reject(result["ungradeable"], &(&1["reason"] == "not run"))
+    }
+
+    with base when is_binary(base) <- opts[:base],
+         [_ | _] <- missing,
+         true <- code(stripped, opts[:strict] == true) != 3,
+         {:ok, changes} <- Gatehouse.Base.changes(settings[:root], base),
+         guarded = guarded(settings, dir, contract),
+         false <- Enum.any?(changes, fn {_kind, path} -> touches?(path, guarded) end) do
+      warning =
+        "warning: #{change} cannot be graded here, missing: #{Enum.join(missing, ", ")}; " <>
+          "the diff does not touch it"
+
+      {Map.put(result, "untouched_warning", warning), 0}
+    else
+      _ -> {result, 3}
+    end
+  end
+
+  defp untouched(graded, _change, _settings, _opts), do: graded
+
+  # The change's directory, its scenarios' test files and the source files
+  # of the graded resources its contract names, relative to the root.
+  defp guarded(settings, dir, contract) do
+    root = settings[:root]
+
+    tests =
+      for %{"test" => test} when is_binary(test) <- List.wrap(contract["scenarios"]),
+          do: Path.expand(test, dir)
+
+    names =
+      for %{"module" => name} when is_binary(name) <- List.wrap(contract["resources"]), do: name
+
+    sources =
+      for domain <- domains(settings),
+          module <- Ash.Domain.Info.resources(domain),
+          inspect(module) in names,
+          source = module.__info__(:compile)[:source],
+          do: to_string(source)
+
+    {relative(dir, root), Enum.map(tests ++ sources, &relative(&1, root))}
+  end
+
+  defp relative(path, root), do: Path.relative_to(Path.expand(path), Path.expand(root))
+
+  defp touches?(path, {dir, files}),
+    do: path == dir or String.starts_with?(path, dir <> "/") or path in files
 
   @doc "Writes the change's `.baseline.json` from `actual`, returning its path."
   @spec snapshot(String.t(), keyword(), map()) :: Path.t()

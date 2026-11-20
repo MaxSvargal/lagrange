@@ -7,7 +7,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
   """
   use ExUnit.Case, async: true
 
-  # protects: testing/FR-1003
+  # protects: testing/FR-1003, testing/FR-1307
 
   @package Path.expand("..", __DIR__)
   @plugin Path.join(@package, "priv/claude_plugin")
@@ -33,6 +33,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
       [ "${STUB_FAIL:-}" = deps.get ] && { echo 'could not reach hex.pm'; exit 1; }
       mkdir -p deps/dep_a
     fi
+    if [ "$1" = compile ]; then mkdir -p _build && touch _build/stub_compiled; fi
     exit 0
     """)
 
@@ -241,5 +242,37 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
 
     assert "wt test compile" in String.split(File.read!(ctx.log), "\n")
     assert Enum.uniq(envs) == ["test"]
+  end
+
+  @tag scenario: "testing/FR-1307/S1"
+  test "testing/FR-1307/S1 a linked _build is copied, its target untouched", ctx do
+    shared = Path.join(ctx.main, "_build")
+    File.mkdir_p!(shared)
+    File.write!(Path.join(shared, "marker"), "main")
+    link = Path.join(ctx.worktree, "_build")
+    File.ln_s!(shared, link)
+
+    assert {out, 0} = session(ctx, ctx.worktree)
+
+    assert {:ok, %File.Stat{type: :directory}} = File.lstat(link)
+    assert File.read!(Path.join(link, "marker")) == "main"
+    assert File.exists?(Path.join(link, "stub_compiled"))
+    assert File.read!(Path.join(shared, "marker")) == "main"
+    refute File.exists?(Path.join(shared, "stub_compiled"))
+    assert context(out) =~ "#{link} linked to #{shared}"
+  end
+
+  @tag scenario: "testing/FR-1307/S2"
+  test "testing/FR-1307/S2 a dangling link starts empty", ctx do
+    missing = Path.join(ctx.tmp_dir, "gone/_build")
+    link = Path.join(ctx.worktree, "_build")
+    File.ln_s!(missing, link)
+
+    assert {out, 0} = session(ctx, ctx.worktree)
+
+    assert {:ok, %File.Stat{type: :directory}} = File.lstat(link)
+    refute File.exists?(missing)
+    assert File.read!(ctx.log) =~ "wt test compile\n"
+    assert context(out) =~ "#{link} linked to #{missing}"
   end
 end

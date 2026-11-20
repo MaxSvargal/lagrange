@@ -619,7 +619,7 @@ LagrangeWeb.Shell.Draft	lagrange_web_kit	promote:public	axonn:prod axonn:test	pr
 LagrangeWeb.Shell.Gate	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
 LagrangeWeb.Shell.Guide	lagrange_web_kit	promote:public	axonn:prod	product code depends on it
 LagrangeWeb.Shell.Header	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
-LagrangeWeb.Shell.Hooks	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
+LagrangeWeb.Hooks	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
 LagrangeWeb.Shell.Live.Activity	lagrange_web_kit	promote:public	axonn:prod	product code depends on it
 LagrangeWeb.Shell.Live.CapabilityTier	lagrange_web_kit	promote:public	axonn:prod	product code depends on it
 LagrangeWeb.Shell.Live.ClientScope	lagrange_web_kit	promote:public	axonn:prod	product code depends on it
@@ -636,7 +636,7 @@ LagrangeWeb.Shell.Rail.Changes	lagrange_web_kit	promote:public	axonn:prod	produc
 LagrangeWeb.Shell.Rail.Presenter	lagrange_web_kit	promote:public	axonn:prod	product code depends on it
 LagrangeWeb.Shell.Redraw	lagrange_web_kit	promote:public	axonn:prod axonn:test	product code depends on it
 LagrangeWeb.Shell.ResizeHandle	lagrange_web_kit	promote:public	axonn:prod	product code depends on it
-LagrangeWeb.Shell.Router	lagrange_web_kit	promote:public	axonn:prod axonn:test reelsberry:prod	product code depends on it
+LagrangeWeb.Router	lagrange_web_kit	promote:public	axonn:prod axonn:test reelsberry:prod	product code depends on it
 LagrangeWeb.Shell.Settings.Members	lagrange_web_kit	promote:public	axonn:prod	product code depends on it
 LagrangeWeb.Shell.Settings.Notifications	lagrange_web_kit	promote:public	axonn:prod	product code depends on it
 LagrangeWeb.Shell.SettingsCard	lagrange_web_kit	promote:public	axonn:prod	product code depends on it

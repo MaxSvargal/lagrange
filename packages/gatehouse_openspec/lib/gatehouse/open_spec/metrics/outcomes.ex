@@ -11,6 +11,7 @@ defmodule Gatehouse.OpenSpec.Metrics.Outcomes do
   @doc "The `lanes`, `changes`, overall `first_pass` and lane `leads` of the window."
   @spec figures(map()) :: map()
   def figures(ctx) do
+    ctx = Map.put(ctx, :repairs, Metrics.in_window(ctx.events, ctx.window, ~w(loop_repair land)))
     landings = Metrics.landings(ctx)
     runs = Metrics.in_window(ctx.events, ctx.window, "gate_run")
     attempts = attempts_of(runs, Metrics.flake_marks(ctx.events, "gate_run", &failed_steps/1))
@@ -131,14 +132,23 @@ defmodule Gatehouse.OpenSpec.Metrics.Outcomes do
   defp change_lead(ctx, change, landings) do
     landing = Enum.max_by(landings, & &1.at, DateTime)
 
-    case Enum.find(ctx.history, &(change in &1.approved)) do
-      %{at: approved} -> Metrics.minutes(approved, landing.at)
-      nil -> nil
-    end
+    approved =
+      case Enum.find(ctx.history, &(change in &1.approved)) do
+        %{at: at} ->
+          at
+
+        nil ->
+          landings
+          |> Enum.map(&Map.get(&1, :approved_at))
+          |> Enum.reject(&is_nil/1)
+          |> Enum.min(DateTime, fn -> nil end)
+      end
+
+    if approved, do: Metrics.minutes(approved, landing.at)
   end
 
   defp rework(ctx, key, name, landings, attempts) do
-    events = Metrics.in_window(ctx.events, ctx.window, ~w(loop_repair land))
+    events = ctx.repairs
 
     %{
       reverts:

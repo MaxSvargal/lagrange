@@ -11,14 +11,14 @@ defmodule Lagrange.Hosting.Workers.ColdStartPinTest do
 
   @tag subject: "Lagrange.Hosting.Workers.ColdStartWorker/pinned-start-snoozes-elsewhere"
   test "a start pinned to another node snoozes there" do
-    assert {:snooze, 5} = ColdStartWorker.perform(job("axonn_a@127.0.0.1", DateTime.utc_now()))
+    assert {:snooze, 5} = ColdStartWorker.perform(job("acme_a@127.0.0.1", DateTime.utc_now()))
   end
 
   @tag subject: "Lagrange.Hosting.Workers.ColdStartWorker/pinned-start-runs-after-window"
   test "a start pinned to a node gone past its window runs anywhere" do
     stale = DateTime.add(DateTime.utc_now(), -120, :second)
 
-    refute match?({:snooze, _}, ColdStartWorker.perform(job("axonn_a@127.0.0.1", stale)))
+    refute match?({:snooze, _}, ColdStartWorker.perform(job("acme_a@127.0.0.1", stale)))
   end
 
   @tag subject: "Lagrange.Hosting.Workers.ColdStartWorker/pinned-start-runs-on-its-node"

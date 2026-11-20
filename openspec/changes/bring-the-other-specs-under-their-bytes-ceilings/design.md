@@ -5,7 +5,7 @@ and by `mix gatehouse.openspec.show`, the lock and the id gate whole.
 `split-the-testing-capability` moves 26 gate requirements out of `testing`
 by subject, keeps every id, and makes the move repeatable with
 `ops/scripts/move_requirements.exs FROM TO ID...` and its `--check`. Its
-D1, D2 and D4 are the method; this change applies it to six more specs and
+D1, D2 and D4 are the method; this change applies it to five more specs and
 adds nothing to the method.
 
 The sizes were measured on this tree (`0d7a4bad5`, 2026-11-14) with `wc -c`
@@ -80,7 +80,7 @@ exist: the Purpose of each new capability, and `mix gatehouse.openspec.lock
 --write`, which changes no digest. The single `spec_cap` covers every new
 capability, so no row is written and none is lowered.
 
-### D5. Ordered after `let-the-product-word-the-shell`
+### D5. Ordered after `keep-only-shared-utilities-in-the-web-kit`
 
 Both changes edit `specs/web-shell/`. This change moves `FR-410` and
 `FR-425` to `FR-429`; that one adds `FR-413` to `FR-415` and `FR-418`, and
@@ -92,7 +92,7 @@ archived, so the move script reads a settled `web-shell` spec.
 
 ## Risks / Trade-offs
 
-- Seven new capability names are seven new words every product reads in a
+- Six new capability names are six new words every product reads in a
   spec path. The names are the owner's to confirm (task 1.1), and an id is
   unchanged by a rename of a directory.
 - A group chosen by title may hide a requirement that reads across two

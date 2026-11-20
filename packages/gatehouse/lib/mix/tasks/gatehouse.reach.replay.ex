@@ -4,9 +4,12 @@ defmodule Mix.Tasks.Gatehouse.Reach.Replay do
   @moduledoc """
   Injects a fault that raises at the start of every clause of `N` functions
   drawn with seed `S` from the nodes the tests reach, runs the test files the
-  module-level closure selects for each, and fails on every failing test file
-  the node selection did not select (`testing/FR-1298`). Every file it
-  changes is written back.
+  module-level closure selects for each, runs again alone under the same
+  fault each failing test file the node selection did not select, and fails
+  on every one that fails again (`testing/FR-1298`). One that passes its
+  second run is printed as not repeated. Every file it changes is written
+  back, by a guard process too when the replay is killed; a tree with a
+  changed or untracked file is refused (`testing/FR-1357`).
 
       mix gatehouse.reach.replay --count 20 --seed 7 [--timeout MS] [--baseline-timeout MS]
 
@@ -41,6 +44,12 @@ defmodule Mix.Tasks.Gatehouse.Reach.Replay do
 
     for cause <- report.invalid,
         do: Mix.shell().info("  skipped: #{cause}, the fault does not compile")
+
+    for {cause, test} <- report.not_repeated,
+        do:
+          Mix.shell().info(
+            "  not repeated: #{cause}  failed #{test}, not selected, passed when run again"
+          )
 
     for {cause, test} <- report.misses,
         do: Mix.shell().error("  miss: #{cause}  failed #{test}, not selected")

@@ -131,13 +131,22 @@ defmodule Gatehouse.Tests.RiskOrderTest do
     store = Store.default(root)
     Store.record_failure(store, "test/t7_test.exs", "plain")
 
+    # Each file is long enough to stay an item of its own beside the floor of `testing/FR-1331`.
+    for n <- 0..9, do: Store.record_duration(store, "test/t#{n}_test.exs", :plain, 30_000)
+
     [first | rest] = started(root, Affected.selection(graph, store, graph.tests))
 
     assert {_name, "", args, _env} = first
     assert "test/t7_test.exs" in args
     assert length(Enum.filter(args, &String.ends_with?(&1, ".exs"))) == 1
-    assert [{_, "", others, _}] = rest
-    assert length(Enum.filter(others, &String.ends_with?(&1, ".exs"))) == 9
+
+    others =
+      Enum.flat_map(rest, fn {_, "", args, _} ->
+        Enum.filter(args, &String.ends_with?(&1, ".exs"))
+      end)
+
+    assert length(others) == 9
+    refute "test/t7_test.exs" in others
   end
 
   @tag scenario: "testing/FR-1073/S3"
@@ -160,7 +169,7 @@ defmodule Gatehouse.Tests.RiskOrderTest do
     store = Store.default(root)
 
     # Longest first alone would start them the other way round.
-    for {test, ms} <- [{"direct", 1_000}, {"near", 5_000}, {"far", 9_000}],
+    for {test, ms} <- [{"direct", 30_000}, {"near", 50_000}, {"far", 90_000}],
         do: Store.record_duration(store, "test/#{test}_test.exs", :plain, ms)
 
     selection = Affected.selection(graph, store, graph.tests)
@@ -191,7 +200,10 @@ defmodule Gatehouse.Tests.RiskOrderTest do
   IO.puts("in")
   """
 
+  # The runner's root is a repository of its own, so its store and its
+  # clean-checkout check never read the checkout the suite runs in.
   defp runner(dir, scripts, extra \\ []) do
+    Gatehouse.GitFixture.repo!(dir, %{})
     port = Gatehouse.Ports.free_block(3)
 
     env =
@@ -220,10 +232,13 @@ defmodule Gatehouse.Tests.RiskOrderTest do
 
   defp lane_script(dir, name, body \\ "") do
     path = Path.join(dir, name <> ".sh")
-    File.write!(path, "#!/bin/sh\necho #{name} >> started\n" <> body)
+    File.write!(path, "#!/bin/sh\nmkdir -p tmp\necho #{name} >> tmp/started\n" <> body)
     File.chmod!(path, 0o755)
     "./" <> name <> ".sh"
   end
+
+  # Under the runner repository's `tmp`, which its clean-checkout check allows.
+  defp started_order(dir), do: dir |> Path.join("tmp/started") |> File.read!() |> String.split()
 
   @tag timeout: 120_000
   @tag subject: "Gatehouse.Tests.Lanes/starts-lanes-in-list-order"
@@ -233,7 +248,7 @@ defmodule Gatehouse.Tests.RiskOrderTest do
 
     assert {out, 0} = runner(dir, scripts)
     assert out =~ ~r/^in$/m
-    assert dir |> Path.join("started") |> File.read!() |> String.split() == names
+    assert started_order(dir) == names
   end
 
   @tag timeout: 120_000
@@ -252,7 +267,7 @@ defmodule Gatehouse.Tests.RiskOrderTest do
     assert status != 0
     assert out =~ "the suite failed in: red"
     assert out =~ ~r/not started after the first failure.*: two, three/
-    assert stopped |> Path.join("started") |> File.read!() |> String.split() == ["red"]
+    assert started_order(stopped) == ["red"]
 
     going = Path.join(dir, "going")
     File.mkdir_p!(going)
@@ -266,7 +281,7 @@ defmodule Gatehouse.Tests.RiskOrderTest do
     assert {out, status} = runner(going, scripts, [{"GATEHOUSE_KEEP_GOING", "1"}])
     assert status != 0
     refute out =~ "not started"
-    assert going |> Path.join("started") |> File.read!() |> String.split() == ~w(red two three)
+    assert started_order(going) == ~w(red two three)
   end
 
   @tag subject: "Gatehouse.Tests.Risk/gate-lane-split-by-rank"

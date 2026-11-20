@@ -17,7 +17,7 @@ defmodule Lagrange.Hosting.Routing.ReservedLabelsTest do
 
   alias Lagrange.Hosting.Routing.Changes.NormalizeHostname
 
-  @base "axonn.io"
+  @base "acme.io"
 
   @tag subject: "Lagrange.Hosting.Routing.Derive/set-empty-words-themselves-valid-labels"
   test "the set is not empty and the words are themselves valid labels" do

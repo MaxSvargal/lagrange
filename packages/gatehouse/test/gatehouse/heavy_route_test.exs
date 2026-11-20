@@ -1,0 +1,223 @@
+defmodule Gatehouse.HeavyRouteTest do
+  use ExUnit.Case, async: true
+
+  # protects: testing/FR-1347, a heavy run starts on the seat that finishes it first
+
+  import Gatehouse.HeavyQueueFixture
+  import Gatehouse.HeavySeatsFixture
+
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  @moduletag timeout: 180_000
+
+  defp greens(kind, seconds), do: for(_ <- 1..5, do: {kind, seconds, 0})
+
+  # A held local run of `kind`, `elapsed` seconds in: a fixture run holding the seat, its ticket rewritten.
+  defp held(local, kind, elapsed) do
+    id = enqueue(local, "H")
+    socket = assert_started("H")
+    ticket = ticket(local, id)
+    admitted = System.os_time(:microsecond) - elapsed * 1_000_000
+    command = if kind == "prepush", do: ["mix", "prepush"], else: ticket["command"]
+    ticket = Map.merge(ticket, %{"kind" => kind, "admitted" => admitted, "command" => command})
+    File.write!(Path.join(local.queue, "#{id}.json"), JSON.encode!(ticket))
+    socket
+  end
+
+  # The route line of `id` while the seat is held: nothing may start as it waits.
+  defp held_route(local, id, tries) do
+    log = log(local, id)
+
+    cond do
+      log =~ "-> " ->
+        log
+
+      tries == 0 ->
+        flunk("no route line in the log:\n" <> log)
+
+      true ->
+        refute_started(500)
+        held_route(local, id, tries - 1)
+    end
+  end
+
+  defp enqueue_mix(local, args) do
+    {out, 0} = heavy(local, ["enqueue", "--" | ["mix" | args]])
+    out |> String.split("\n", trim: true) |> List.last() |> String.trim()
+  end
+
+  defp seconds(line, name) do
+    [_, seconds] = Regex.run(~r/#{name} (\d+) s/, line)
+    String.to_integer(seconds)
+  end
+
+  describe "testing/FR-1347/S1" do
+    @describetag scenario: "testing/FR-1347/S1"
+
+    test "the faster seat wins although busy", %{tmp_dir: dir} do
+      %{local: local, remote: remote} = two_seats(dir)
+      history(local, greens("prepush", 790))
+      history(remote, greens("prepush", 6660))
+      holder = held(local, "prepush", 200)
+
+      id = enqueue_mix(local, ["prepush"])
+      line = held_route(local, id, 60)
+
+      # 590 s left of the held run plus 790 s, less the seconds a loaded host takes to
+      # route; without the held run it would be 790 s.
+      assert line =~ "-> local", line
+      assert seconds(line, "local mac") in 1300..1382, line
+      assert line =~ "dev1 6660 s + transport unmeasured", line
+
+      release(holder)
+      release(assert_started("mix prepush"))
+      assert {_, 0} = heavy(local, ["wait", id])
+    end
+  end
+
+  describe "testing/FR-1347/S2" do
+    @describetag scenario: "testing/FR-1347/S2"
+
+    test "the remote seat wins when it finishes first", %{tmp_dir: dir} do
+      %{local: local, remote: remote} = two_seats(dir)
+      history(local, greens("prepush", 790) ++ greens("transport", 40))
+      history(remote, greens("prepush", 1500))
+
+      # 90 s left of the held run: the three queued ahead make the local finish 3250 s, without them 880 s.
+      holder = held(local, "prepush", 700)
+
+      for ago <- [30, 20, 10],
+          do: put_ticket(local, "queued", "prepush", ago, %{"route" => "local"})
+
+      File.write!(Path.join(dir, "remote-exit"), "3\n")
+
+      id = enqueue_mix(local, ["prepush"])
+      {out, status} = heavy(local, ["wait", id])
+
+      assert status == 3, out
+      assert out =~ "remote-out prepush", out
+      assert ticket(local, id)["seat"] == "dev1"
+      log = log(local, id)
+      assert seconds(log, "local mac") in 3235..3250, log
+      assert log =~ "dev1 1500 s + transport 40 s = 1540 s", log
+      assert log =~ "-> dev1", log
+      refute_started(500)
+      release(holder)
+    end
+  end
+
+  describe "testing/FR-1347/S3" do
+    @describetag scenario: "testing/FR-1347/S3"
+
+    test "an unanswering seat is skipped", %{tmp_dir: dir} do
+      %{local: local, remote: remote} = two_seats(dir, report_ms: 3000)
+      history(local, greens("prepush", 790))
+      history(remote, greens("prepush", 100))
+      File.write!(Path.join(dir, "slow"), "")
+
+      id = enqueue_mix(local, ["prepush"])
+      release(assert_started("mix prepush"))
+      assert {_, 0} = heavy(local, ["wait", id])
+
+      log = log(local, id)
+      assert log =~ "dev1 not answering (does not answer within 3 s)", log
+      assert log =~ "-> local", log
+    end
+  end
+
+  describe "testing/FR-1347/S4" do
+    @describetag scenario: "testing/FR-1347/S4"
+
+    test "no history routes locally", %{tmp_dir: dir} do
+      %{local: local} = two_seats(dir)
+
+      id = enqueue_mix(local, ["gatehouse.step", "sobelow", "--all"])
+      release(assert_started("mix gatehouse.step sobelow --all"))
+      assert {_, 0} = heavy(local, ["wait", id])
+
+      log = log(local, id)
+      assert log =~ "route step:sobelow: local mac unknown", log
+      assert log =~ "dev1 unknown + transport unmeasured", log
+      assert log =~ "-> local", log
+    end
+  end
+
+  describe "testing/FR-1347 decisions" do
+    @describetag scenario: "testing/FR-1347/S2"
+
+    alias Gatehouse.HeavyRun.Route
+
+    defp report(seat, opts) do
+      %{
+        "seat" => seat,
+        "load" => opts[:load] || 1.0,
+        "ceiling" => opts[:ceiling] || 21.0,
+        "heavy_seats" => opts[:seats] || 1,
+        "held" => opts[:held] || [],
+        "queued" => opts[:queued] || [],
+        "durations" => %{
+          "prepush" => %{"seconds" => opts[:prepush], "samples" => 5, "source" => "history"}
+        },
+        "transport" => opts[:transport]
+      }
+    end
+
+    test "a tie goes to the local seat, and an overloaded seat loses to one under its ceiling" do
+      dev1 = %{name: "dev1"}
+      local = report("mac", prepush: 1000, transport: 0)
+
+      assert {:local, _} =
+               Route.decide("prepush", local, [], [{dev1, {:ok, report("dev1", prepush: 1000)}}])
+
+      loaded = report("mac", prepush: 100, load: 50.0)
+
+      assert {{:remote, ^dev1}, line} =
+               Route.decide("prepush", loaded, [], [{dev1, {:ok, report("dev1", prepush: 9000)}}])
+
+      assert line =~ "load 50/21", line
+    end
+
+    test "queued runs are placed onto the earliest free heavy seat" do
+      held = [%{"kind" => "prepush", "elapsed" => 100}]
+      report = report("mac", prepush: 790, seats: 2, held: held)
+
+      # Seat one frees at 690, seat two is free: the first queued run takes seat two (790), the second seat one (690 + 790).
+      assert Route.finish(report, "prepush", ["prepush", "prepush"], 0) == 790 + 790
+    end
+  end
+
+  describe "testing/FR-1438/S1" do
+    @describetag scenario: "testing/FR-1438/S1"
+
+    test "a busy local seat sends the run to a seat with no durations" do
+      local = %{
+        "seat" => "dev1",
+        "load" => 1.0,
+        "ceiling" => 16,
+        "heavy_seats" => 1,
+        "held" => [],
+        "queued" => [],
+        "durations" => %{"mix precommit" => %{"seconds" => 600}}
+      }
+
+      fresh = %{
+        "seat" => "check",
+        "load" => 0.0,
+        "ceiling" => 32,
+        "heavy_seats" => 4,
+        "held" => [],
+        "queued" => [],
+        "durations" => %{}
+      }
+
+      seat = %{name: "check", host: "gate@check", repo: "lagrange", remote: "server"}
+      ahead = ["mix precommit", "mix precommit"]
+
+      assert {{:remote, ^seat}, line} =
+               Gatehouse.HeavyRun.Route.decide("mix precommit", local, ahead, [
+                 {seat, {:ok, fresh}}
+               ])
+
+      assert line =~ "check 600 s", line
+    end
+  end
+end

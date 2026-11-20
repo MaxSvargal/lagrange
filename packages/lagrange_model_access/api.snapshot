@@ -120,6 +120,7 @@ fun Lagrange.ModelAccess.Cli.Invoke.put_stage/2
 fun Lagrange.ModelAccess.Cli.Invoke.with_provider/1
 fun Lagrange.ModelAccess.Cli.Invoke.with_provider/2
 fun Lagrange.ModelAccess.Cli.close_confined/1
+fun Lagrange.ModelAccess.Cli.confine/3
 fun Lagrange.ModelAccess.Cli.escalation_ms/0
 fun Lagrange.ModelAccess.Cli.exclusively/2
 fun Lagrange.ModelAccess.Cli.flush_interrupts/0

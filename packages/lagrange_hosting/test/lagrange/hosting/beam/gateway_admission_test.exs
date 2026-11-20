@@ -140,7 +140,7 @@ defmodule Lagrange.Hosting.Beam.GatewayAdmissionTest do
 
       Admission.register(%{
         node_name: "gw-#{System.unique_integer([:positive])}",
-        launch_target: "axonn-gw@10.77.0.2",
+        launch_target: "acme-gw@10.77.0.2",
         max_sandboxes: 10,
         memory_total_mb: 65_536
       })
@@ -228,6 +228,43 @@ defmodule Lagrange.Hosting.Beam.GatewayAdmissionTest do
 
         assert unavailable.status == :unavailable
       end
+    end
+  end
+
+  describe "a browser's reservation (sandbox/FR-322)" do
+    setup do
+      with_config(:lagrange_hosting, [{Placements, mechanisms: [PlacedMechanism]}])
+    end
+
+    @tag scenario: "sandbox/FR-322/S1"
+    test "a browser with readings is placed with its measured amount, not its cap" do
+      gateway(%{memory_total_mb: 8192}) |> mark_available!()
+      template = "browser-#{System.unique_integer([:positive])}"
+
+      for _ <- 1..10 do
+        Lagrange.Hosting.Beam.SandboxSample
+        |> Ash.Changeset.for_create(
+          :record,
+          %{environment_id: Placements.template_key(template), peak_bytes: 600 * 1024 * 1024},
+          authorize?: false
+        )
+        |> Ash.create!()
+      end
+
+      id = Ash.UUID.generate()
+
+      browser =
+        struct!(ExSandbox.Sandbox,
+          id: id,
+          owner_ref: "browser",
+          template_ref: template,
+          memory_limit_mb: 3072
+        )
+
+      assert {:ok, _placed} = Placements.place(PlacedMechanism, browser)
+
+      assert [%{memory_mb: 750}] =
+               Placement |> Ash.Query.filter(sandbox_id == ^id) |> Ash.read!(authorize?: false)
     end
   end
 

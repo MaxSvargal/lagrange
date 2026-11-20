@@ -5,9 +5,13 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
   The door to the machine's heavy-run queue (`Gatehouse.HeavyRun.Queue`,
   `testing/FR-1239` to `testing/FR-1241`, `deployment/FR-386`).
 
-      mix gatehouse.heavy enqueue [--after ID] [--timeout MIN] [--branch B --sha S [--repo DIR]] -- mix prepush
+      mix gatehouse.heavy enqueue [--after ID] [--timeout MIN] [--supersede] [--branch B --sha S [--repo DIR]] -- mix prepush
       mix gatehouse.heavy wait ID [--deadline MIN]
+      mix gatehouse.heavy cancel ID [--note TEXT]
       mix gatehouse.heavy status | boot
+      mix gatehouse.heavy seat [--json] [--install]
+      mix gatehouse.heavy claim ID --by SEAT | renew ID --by SEAT | settle ID --by SEAT --exit N < LOG
+      mix gatehouse.heavy pull
       mix gatehouse.heavy -- molecule test -s push_deploy
 
   `enqueue` prints the run's id; runs start in enqueue order as seats free, one
@@ -15,17 +19,35 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
   With `--branch` and `--sha` a run supersedes each queued run of that branch
   but `main` whose sha is an ancestor of `S` in the repository `DIR`. `wait`
   exits with the run's status after its log's last 40 lines: 75 for a lost
-  run, 130 for a superseded one, 124 at the deadline. `boot` is a host's start
-  pass. A bare command is `enqueue` then `wait`; inside a heavy run it runs.
+  run, 130 for a superseded one, 124 at the deadline. `cancel` ends a queued
+  run with exit 130 and the note in its log (`deployment/FR-393`), stops a
+  running one, its command and every process it started, frees its seat and
+  returns once it ended with exit 130, its log naming the cancel and the note
+  (`testing/FR-1324`, `testing/FR-1354`); it refuses, exit 2, an ended or
+  lost run. Stop your own run this way, by the id `enqueue` printed, never
+  with `pkill` or `killall` by name, which ends other sessions' runs too. An
+  enqueuer on other pins than `mise.toml` is refused with exit 75 and takes no
+  ticket, and a run starts under `mise exec --` where `mise` is on the PATH
+  (`testing/FR-1353`). `boot` is a host's start pass. `--supersede` first
+  cancels each queued or running run of the same command in the same worktree
+  or on the same branch but `main` (`testing/FR-1325`). A bare command is
+  `enqueue` then `wait`; inside a heavy run it runs.
+
+  `seat` prints this seat's report (`testing/FR-1346`) and takes nothing;
+  `--install` writes the `launchd` agent that runs `pull` every 120 s.
+  `claim`, `renew` and `settle` act for another seat on a queued, claimed
+  and claimed run (`deployment/FR-422`) and refuse any other with exit 2
+  naming its state; `pull` runs one pull pass (`testing/FR-1350`).
   """
   use Mix.Task
 
   alias Gatehouse.HeavyRun
-  alias Gatehouse.HeavyRun.Queue
+  alias Gatehouse.HeavyRun.{Pull, Queue, Seat}
 
   @usage "usage: mix gatehouse.heavy enqueue [--after ID] [--timeout MIN] " <>
-           "[--branch B --sha S [--repo DIR]] -- COMMAND [ARGS] | " <>
-           "wait ID [--deadline MIN] | status | boot | -- COMMAND [ARGS]"
+           "[--supersede] [--branch B --sha S [--repo DIR]] -- COMMAND [ARGS] | " <>
+           "wait ID [--deadline MIN] | cancel ID [--note TEXT] | status | boot | seat [--json] [--install] | " <>
+           "claim ID --by SEAT | renew ID --by SEAT | settle ID --by SEAT --exit N | pull | -- COMMAND [ARGS]"
 
   @impl Mix.Task
   def run(["enqueue" | args]) do
@@ -33,15 +55,22 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
 
     {opts, _, _} =
       OptionParser.parse(flags,
-        strict: [after: :string, timeout: :float, branch: :string, sha: :string, repo: :string]
+        strict: [
+          after: :string,
+          timeout: :float,
+          branch: :string,
+          sha: :string,
+          repo: :string,
+          supersede: :boolean
+        ]
       )
 
     ticket = [after: opts[:after], timeout_ms: ms(opts[:timeout]), root: root()]
-    ticket = ticket ++ Keyword.take(opts, [:branch, :sha, :repo])
+    ticket = ticket ++ Keyword.take(opts, [:branch, :sha, :repo, :supersede])
 
     case Queue.enqueue(command, ticket) do
       {:ok, id} -> IO.puts(id)
-      {:error, message} -> Mix.raise("mix gatehouse.heavy: #{message}")
+      refused -> finish(refused)
     end
   end
 
@@ -50,7 +79,56 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
     finish(Queue.wait(id, deadline_ms: ms(opts[:deadline])))
   end
 
-  def run(["status"]), do: IO.puts(Queue.status())
+  def run(["cancel", id | args]) do
+    {opts, _, _} = OptionParser.parse(args, strict: [note: :string])
+
+    case Queue.cancel(id, note: opts[:note]) do
+      :ok ->
+        IO.puts("cancelled #{id}")
+
+      {:error, message} ->
+        IO.puts(:stderr, "mix gatehouse.heavy: #{message}")
+        exit({:shutdown, 2})
+    end
+  end
+
+  def run(["status"]) do
+    IO.puts(Queue.status())
+    IO.puts(Gatehouse.Budget.Schedulers.census_line())
+  end
+
+  def run(["seat" | args]) do
+    {opts, _, _} = OptionParser.parse(args, strict: [json: :boolean, install: :boolean])
+
+    cond do
+      opts[:install] ->
+        case Pull.install(root()) do
+          :ok -> IO.puts("heavy pull agent installed")
+          {:error, message} -> Mix.raise("mix gatehouse.heavy: #{message}")
+        end
+
+      opts[:json] ->
+        IO.puts(JSON.encode!(Seat.report(root())))
+
+      true ->
+        IO.puts(Seat.text(Seat.report(root())))
+    end
+  end
+
+  def run(["claim", id | args]), do: for_seat(args, &Queue.claim(id, &1))
+  def run(["renew", id | args]), do: for_seat(args, &Queue.renew(id, &1))
+
+  def run(["settle", id | args]) do
+    {opts, _, _} = OptionParser.parse(args, strict: [by: :string, exit: :integer])
+    code = opts[:exit] || Mix.raise(@usage)
+    for_seat(args, &Queue.settle(id, &1, code, IO.read(:stdio, :eof) |> text()))
+  end
+
+  def run(["pull"]) do
+    for {id, code} <- Pull.pass(root()), do: IO.puts("pulled #{id}: exit #{code}")
+    :ok
+  end
+
   def run(["boot"]), do: Queue.boot()
   def run(["--" | command]), do: run_command(command)
   def run([]), do: Mix.raise(@usage)
@@ -74,14 +152,37 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
           IO.puts(:stderr, "heavy run #{id}: queued")
           finish(Queue.wait(id, follow: true))
 
-        {:error, message} ->
-          Mix.raise("mix gatehouse.heavy: #{message}")
+        refused ->
+          finish(refused)
       end
     end
   end
 
+  defp for_seat(args, fun) do
+    {opts, _, _} = OptionParser.parse(args, strict: [by: :string, exit: :integer])
+    by = opts[:by] || Mix.raise(@usage)
+
+    case fun.(by) do
+      {:ok, ticket} ->
+        IO.puts(JSON.encode!(ticket))
+
+      {:error, message} ->
+        IO.puts(:stderr, "mix gatehouse.heavy: #{message}")
+        exit({:shutdown, Queue.state_exit()})
+    end
+  end
+
+  defp text(data) when is_binary(data), do: data
+  defp text(_eof), do: ""
+
   defp finish({:ok, 0}), do: :ok
   defp finish({:ok, status}), do: exit({:shutdown, status})
+  # A refusal over the environment exits 75, as the gate's preflight does (`testing/FR-1353`).
+  defp finish({:error, {:environment, text}}) do
+    IO.puts(:stderr, text)
+    exit({:shutdown, 75})
+  end
+
   defp finish({:error, message}), do: Mix.raise("mix gatehouse.heavy: #{message}")
 
   defp split(args) do

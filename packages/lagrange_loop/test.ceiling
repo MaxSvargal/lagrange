@@ -1,0 +1,2 @@
+# packages/lagrange_loop's test-hygiene rows (testing/FR-053).
+hygiene_sync_no_reason 34 # change: make-tests-fast-by-construction

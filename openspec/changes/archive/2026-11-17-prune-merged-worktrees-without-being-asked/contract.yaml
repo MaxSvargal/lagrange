@@ -1,0 +1,39 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1340/S1
+    test: test/gatehouse/open_spec/land_prune_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1340/S2
+    test: test/gatehouse/open_spec/land_prune_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1340/S3
+    test: test/gatehouse/open_spec/land_prune_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1341/S1
+    test: test/gatehouse/open_spec/lane_new_prune_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1341/S2
+    test: test/gatehouse/open_spec/lane_new_prune_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1341/S3
+    test: test/gatehouse/open_spec/lane_new_prune_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1342/S1
+    test: test/mix/tasks/gatehouse_seat_install_test.exs
+    app: gatehouse
+  - id: testing/FR-1342/S2
+    test: test/mix/tasks/gatehouse_seat_install_test.exs
+    app: gatehouse
+  - id: testing/FR-1342/S3
+    test: test/mix/tasks/gatehouse_seat_install_test.exs
+    app: gatehouse
+  - id: testing/FR-1342/S4
+    test: test/mix/tasks/gatehouse_seat_install_test.exs
+    app: gatehouse

@@ -10,7 +10,7 @@ defmodule Lagrange.Observability.StepCost do
   require Logger
 
   @table __MODULE__
-  @handler "axonn-observability-step-cost"
+  @handler "lagrange-observability-step-cost"
   @cache_limit 10_000
 
   @doc "Owns the stage cache; called from `Lagrange.Observability.Supervisor`."

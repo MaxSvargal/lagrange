@@ -1,0 +1,54 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-408/S1
+    test: test/loop_host_prepush_refresh_test.exs
+    app: lagrange_host
+  - id: deployment/FR-408/S2
+    test: test/loop_host_prepush_refresh_test.exs
+    app: lagrange_host
+  - id: deployment/FR-408/S3
+    test: test/loop_host_prepush_refresh_test.exs
+    app: lagrange_host
+  - id: deployment/FR-409/S1
+    test: test/loop_host_prepush_rebuild_test.exs
+    app: lagrange_host
+  - id: deployment/FR-409/S2
+    test: test/loop_host_prepush_rebuild_test.exs
+    app: lagrange_host
+  - id: deployment/FR-409/S3
+    test: test/loop_host_prepush_rebuild_test.exs
+    app: lagrange_host
+  - id: deployment/FR-410/S1
+    test: test/loop_host_prepush_store_test.exs
+    app: lagrange_host
+  - id: deployment/FR-410/S2
+    test: test/loop_host_prepush_store_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-485/S1
+    test: test/land_reproof_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-485/S2
+    test: test/land_reproof_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-485/S3
+    test: test/land_reproof_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-485/S4
+    test: test/land_reproof_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-485/S5
+    test: test/land_reproof_test.exs
+    app: lagrange_ops
+  - id: testing/FR-1299/S1
+    test: test/gatehouse/heavy_reproof_test.exs
+    app: gatehouse
+  - id: testing/FR-1299/S2
+    test: test/gatehouse/heavy_reproof_test.exs
+    app: gatehouse

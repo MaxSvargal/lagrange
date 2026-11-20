@@ -9,7 +9,7 @@ defmodule LagrangeWeb.Live.ScopeHook do
   subscribes to the tenant's topic, so a suspension while connected reaches
   this session rather than waiting for the next request.
   """
-  @moduledoc tier: :internal, facade: LagrangeWeb.Shell.Hooks
+  @moduledoc tier: :internal, facade: LagrangeWeb.Hooks
   import Phoenix.Component, only: [assign: 3, assign_new: 3]
   import Phoenix.LiveView, only: [attach_hook: 4, redirect: 2]
 

@@ -2,14 +2,17 @@ defmodule Gatehouse.Tests.ReachReplayTest do
   @moduledoc """
   `testing/FR-1298/S1` -- a replay where every failing test file is in the node selection reports no miss.
   `testing/FR-1298/S2` -- a replay names the function and the test file the node selection missed.
+  `testing/FR-1298/S5` -- an unselected failure that passes its second run under the same fault is named as not repeated, not a miss.
   The time limit of each run: a fault that hangs only selected test files is
   no miss once its unselected ones pass alone; one that hangs an unselected
   test file fails the replay.
+  `testing/FR-1357/S1` -- a replay refuses a tree with an uncommitted change, naming the path.
+  `testing/FR-1357/S2` -- a replay killed with SIGKILL while its fault is on disk leaves the committed tree.
   """
   # protects: testing/FR-1298
+  # protects: testing/FR-1357
   # guards: Mix.Tasks.Gatehouse.Reach.Replay
-  # Sync: the root is an override every reader shares.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Gatehouse.Config
   alias Mix.Tasks.Gatehouse.Reach.Replay
@@ -51,15 +54,14 @@ defmodule Gatehouse.Tests.ReachReplayTest do
   """
 
   setup %{tmp_dir: root} do
-    Config.put_override(:root, root)
-    on_exit(fn -> Config.delete_override(:root) end)
+    Config.put_scoped(:root, root)
   end
 
-  defp project!(root, tests) do
+  defp project!(root, tests, settings \\ @settings) do
     files =
       Map.merge(
         %{
-          ".gatehouse.exs" => @settings,
+          ".gatehouse.exs" => settings,
           "mix.exs" => @mix,
           "lib/fx/a.ex" => @a,
           "lib/fx/b.ex" => @b,
@@ -133,6 +135,37 @@ defmodule Gatehouse.Tests.ReachReplayTest do
     assert unchanged?(root, before)
   end
 
+  # A change to a global file selects every test file (`testing/FR-003`),
+  # so a fault there is no miss even where no test file's reach holds it.
+  test "a fault in a global file is no miss", %{tmp_dir: root} do
+    settings =
+      String.replace(@settings, ~s|globals: ["mix.exs"]|, ~s|globals: ["mix.exs", "lib/fx/g.ex"]|)
+
+    built = """
+      test "k through a built name" do
+        name = "G"
+        assert Module.concat(Fx, name).k() == :ok
+      end
+    """
+
+    before =
+      project!(
+        root,
+        %{
+          "lib/fx/g.ex" => "defmodule Fx.G do\n  def k, do: :ok\nend\n",
+          "test/fx/a_test.exs" => test_file("A", built),
+          "test/fx/c_test.exs" => test_file("C", ~s|  test "k", do: assert(Fx.G.k() == :ok)|)
+        },
+        settings
+      )
+
+    Replay.run(["--count", "1", "--seed", "1"])
+
+    assert_received {:mix_shell, :info, ["  lib/fx/g.ex: Fx.G.k - 2 run, 2 selected, 2 failed"]}
+    assert_received {:mix_shell, :info, ["gatehouse.reach.replay: 1 function(s), 0 miss(es)"]}
+    assert unchanged?(root, before)
+  end
+
   # A test that rescues the fault and waits forever: the run ends only by
   # the time limit. A real run of it waits out that limit, so a hang test
   # puts `stand_in/2` in place of the `mix test` child.
@@ -152,17 +185,18 @@ defmodule Gatehouse.Tests.ReachReplayTest do
   # functions}` in order, the first whose function holds the fault now
   # deciding, so a hang answers as its time limit passing at once. The
   # outcomes are the ones the fixture's own test files give in a real run.
-  defp stand_in(root, outcomes) do
-    Config.put_override(:mix_test, fn _root, _app, tests, _env, _timeout ->
+  # A test file in `once` gives its outcome on its first run under a fault
+  # and passes every later run under that fault, as a failure from load does.
+  defp stand_in(root, outcomes, once \\ []) do
+    {:ok, seen} = Agent.start_link(fn -> MapSet.new() end)
+
+    Config.put_scoped(:mix_test, fn _root, _app, tests, _env, _timeout ->
       faulted = faulted(root)
 
       results =
         for test <- tests,
             do:
-              {test,
-               Enum.find_value(outcomes[test] || [], :pass, fn {outcome, funs} ->
-                 if Enum.any?(funs, &(&1 in faulted)), do: outcome
-               end)}
+              {test, outcome(outcomes[test] || [], faulted, test in once, {test, faulted}, seen)}
 
       failed = for {test, :fail} <- results, do: "     #{test}:1\n"
 
@@ -172,8 +206,19 @@ defmodule Gatehouse.Tests.ReachReplayTest do
         true -> {:exit, 2, Enum.join(failed)}
       end
     end)
+  end
 
-    on_exit(fn -> Config.delete_override(:mix_test) end)
+  defp outcome(outcomes, faulted, once?, key, seen) do
+    outcome =
+      Enum.find_value(outcomes, :pass, fn {outcome, funs} ->
+        if Enum.any?(funs, &(&1 in faulted)), do: outcome
+      end)
+
+    cond do
+      outcome == :pass or not once? -> outcome
+      Agent.get_and_update(seen, &{key in &1, MapSet.put(&1, key)}) -> :pass
+      true -> outcome
+    end
   end
 
   # The functions the replay's fault raises in, as it wrote them on disk.
@@ -186,6 +231,45 @@ defmodule Gatehouse.Tests.ReachReplayTest do
           ),
         uniq: true,
         do: name
+  end
+
+  @tag scenario: "testing/FR-1298/S5"
+  test "a failure that does not repeat", %{tmp_dir: root} do
+    built = """
+      test "g through a built name" do
+        name = "A"
+        assert Module.concat(Fx, name).g(:y) == :ok
+      end
+
+      test "f", do: assert(Fx.A.f() == :ok)
+    """
+
+    before =
+      project!(root, %{
+        "test/fx/a_test.exs" => test_file("A", built),
+        "test/fx/c_test.exs" => test_file("C", ~s|  test "g", do: assert(Fx.A.g(:y) == :ok)|)
+      })
+
+    stand_in(
+      root,
+      %{
+        "test/fx/a_test.exs" => [fail: ["g", "f", "h"]],
+        "test/fx/c_test.exs" => [fail: ["g"]]
+      },
+      ["test/fx/a_test.exs"]
+    )
+
+    Replay.run(["--count", "5", "--seed", "1"])
+
+    assert_received {:mix_shell, :info,
+                     [
+                       "  not repeated: lib/fx/a.ex: Fx.A.g  failed test/fx/a_test.exs, " <>
+                         "not selected, passed when run again"
+                     ]}
+
+    assert_received {:mix_shell, :info, ["gatehouse.reach.replay: " <> summary]}
+    assert summary =~ ", 0 miss(es)"
+    assert unchanged?(root, before)
   end
 
   test "a fault that hangs only selected tests is not a miss", %{tmp_dir: root} do
@@ -239,5 +323,122 @@ defmodule Gatehouse.Tests.ReachReplayTest do
                      ]}
 
     assert unchanged?(root, before)
+  end
+
+  @select """
+    test "f", do: assert(Fx.A.f() == :ok)
+  """
+
+  @tag scenario: "testing/FR-1357/S1"
+  test "a replay refuses a tree with an uncommitted change", %{tmp_dir: root} do
+    project!(root, %{
+      "test/fx/a_test.exs" => test_file("A", @select),
+      "test/fx/c_test.exs" => test_file("C", ~s|  test "g", do: assert(Fx.A.g(:y) == :ok)|)
+    })
+
+    edited = String.replace(@a, "def f, do: Fx.B.h()", "def f, do: Fx.B.h() # a person's edit")
+    File.write!(Path.join(root, "lib/fx/a.ex"), edited)
+    test = self()
+
+    Config.put_override(:mix_test, fn _root, _app, _tests, _env, _timeout ->
+      send(test, :ran)
+      {:exit, 0, ""}
+    end)
+
+    on_exit(fn -> Config.delete_override(:mix_test) end)
+
+    assert_raise Mix.Error, ~r/lib\/fx\/a\.ex/, fn ->
+      Replay.run(["--count", "1", "--seed", "1"])
+    end
+
+    refute_received :ran
+    assert File.read!(Path.join(root, "lib/fx/a.ex")) == edited
+  end
+
+  # The replay in an `elixir` process of its own, its `mix test` child a
+  # stand-in that passes the run without a fault and, once a fault is on
+  # disk, says so and waits forever.
+  defp child(root) do
+    """
+    Gatehouse.Config.put_override(:root, #{inspect(root)})
+
+    Gatehouse.Config.put_override(:mix_test, fn root, _app, _tests, _env, _timeout ->
+      faulted =
+        root
+        |> Path.join("lib/**/*.ex")
+        |> Path.wildcard()
+        |> Enum.any?(&(File.read!(&1) =~ "gatehouse.reach.replay: injected fault"))
+
+      if faulted do
+        IO.puts("faulted")
+        Process.sleep(:infinity)
+      end
+
+      {:exit, 0, ""}
+    end)
+
+    Gatehouse.Tests.ReachReplay.run(#{inspect(root)}, 1, 1)
+    """
+  end
+
+  @tag scenario: "testing/FR-1357/S2"
+  test "a replay killed with SIGKILL under its fault leaves the committed tree", %{
+    tmp_dir: root
+  } do
+    before =
+      project!(root, %{
+        "test/fx/a_test.exs" => test_file("A", @select),
+        "test/fx/c_test.exs" => test_file("C", ~s|  test "g", do: assert(Fx.A.g(:y) == :ok)|)
+      })
+
+    script = Path.join(System.tmp_dir!(), "replay-#{System.unique_integer([:positive])}.exs")
+    File.write!(script, child(root))
+    on_exit(fn -> File.rm(script) end)
+    paths = Enum.flat_map(:code.get_path(), &["-pa", to_string(&1)])
+
+    port =
+      Port.open(
+        {:spawn_executable, System.find_executable("elixir")},
+        [:binary, :exit_status, :stderr_to_stdout, args: paths ++ [script]]
+      )
+
+    {:os_pid, pid} = Port.info(port, :os_pid)
+    assert heard(port, "faulted") =~ "faulted"
+    refute unchanged?(root, before)
+
+    {_, 0} = System.cmd("kill", ["-KILL", to_string(pid)])
+    assert_receive {^port, {:exit_status, 137}}, 30_000
+
+    assert restored?(root, before, 200)
+    assert {"", 0} = System.cmd("git", ["status", "--porcelain"], cd: root)
+  end
+
+  defp heard(port, word, seen \\ "") do
+    receive do
+      {^port, {:data, data}} ->
+        seen = seen <> data
+        if seen =~ word, do: seen, else: heard(port, word, seen)
+
+      {^port, {:exit_status, status}} ->
+        flunk("the replay exited #{status} before its fault: #{seen}")
+    after
+      120_000 -> flunk("the replay wrote no fault in 120 s: #{seen}")
+    end
+  end
+
+  # The guard writes the file back once it reads end of file; up to `tries`
+  # looks, 50 ms apart.
+  defp restored?(root, before, tries) do
+    cond do
+      unchanged?(root, before) ->
+        true
+
+      tries == 0 ->
+        false
+
+      true ->
+        Process.sleep(50)
+        restored?(root, before, tries - 1)
+    end
   end
 end

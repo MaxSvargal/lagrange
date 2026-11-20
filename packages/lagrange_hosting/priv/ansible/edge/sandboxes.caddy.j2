@@ -12,6 +12,7 @@ http://127.0.0.1:4009 {
 		health_uri {{ serving }}
 		health_interval 1s
 		health_timeout 1s
+		stream_close_delay 1h
 	}
 }
 
@@ -38,6 +39,7 @@ https:// {
 			health_uri {{ serving }}
 			health_interval 1s
 			health_timeout 1s
+			stream_close_delay 1h
 		}
 	}
 
@@ -50,6 +52,7 @@ https:// {
 			health_uri {{ serving }}
 			health_interval 1s
 			health_timeout 1s
+			stream_close_delay 1h
 		}
 	}
 
@@ -62,6 +65,7 @@ https:// {
 			health_uri {{ serving }}
 			health_interval 1s
 			health_timeout 1s
+			stream_close_delay 1h
 		}
 	}
 
@@ -80,6 +84,7 @@ https:// {
 			health_uri {{ serving }}
 			health_interval 1s
 			health_timeout 1s
+			stream_close_delay 1h
 		}
 	}
 }

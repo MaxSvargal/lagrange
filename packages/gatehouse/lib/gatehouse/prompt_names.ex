@@ -21,6 +21,7 @@ defmodule Gatehouse.PromptNames do
   alias Gatehouse.Finding
 
   @rule "prompt_names"
+  @task_prefix "Elixir.Mix.Tasks."
 
   @paths [
     "packages/*/usage-rules.md",
@@ -60,7 +61,8 @@ defmodule Gatehouse.PromptNames do
       for rel <-
             Gatehouse.SourceRules.listed(root, Keyword.get(opts, :paths, @paths), excluded: true),
           File.regular?(Path.join(root, rel)),
-          {line, number} <- Enum.with_index(File.stream!(Path.join(root, rel)), 1),
+          {:ok, text} <- [Gatehouse.SourceCache.read(Path.join(root, rel))],
+          {line, number} <- Enum.with_index(String.split(text, ~r/(?<=\n)/, trim: true), 1),
           not Regex.match?(product, line),
           {kind, name} <- names(line),
           not MapSet.member?(allowed, name),
@@ -120,9 +122,34 @@ defmodule Gatehouse.PromptNames do
   defp finding(file, line, message),
     do: %Finding{rule: @rule, file: file, line: line, message: message}
 
-  defp tasks do
-    Mix.Task.load_all()
+  # The names `Mix.Task.load_all/0` with `Mix.Task.all_modules/0` give, and
+  # the root's aliases, found without loading a module: a loaded module
+  # under `Mix.Tasks` by its exports, any other by the exports of the beam
+  # file the code server would load. Loading the 300 task modules asks the
+  # code server some 600 times, which under load passes a test's timeout.
+  @doc false
+  @spec tasks() :: [String.t()]
+  def tasks do
+    loaded =
+      for {module, _} <- :code.all_loaded(),
+          String.starts_with?(Atom.to_string(module), @task_prefix),
+          into: %{},
+          do: {Atom.to_string(module), module}
+
+    # A beam's module is named from its file name, as `Mix.Task.task_name/1`
+    # names a module from its alias, without making an atom for it.
+    tasks =
+      for(
+        {_, module} <- loaded,
+        function_exported?(module, :run, 1),
+        do: Mix.Task.task_name(module)
+      ) ++
+        for {name, path} <- Gatehouse.CodePath.beams(@task_prefix),
+            not Map.has_key?(loaded, name),
+            Gatehouse.CodePath.exports?(path, :run, 1),
+            do: Mix.Utils.module_name_to_command(String.replace_prefix(name, "Elixir.", ""), 2)
+
     aliases = for {name, _} <- Mix.Project.config()[:aliases] || [], do: to_string(name)
-    Enum.map(Mix.Task.all_modules(), &Mix.Task.task_name/1) ++ aliases
+    tasks ++ aliases
   end
 end

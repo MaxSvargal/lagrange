@@ -1,3 +1,5 @@
+> Superseded in part 2026-11-18 by `record-one-verdict-per-tree`: the recorded-pass rule moves to the one verdict record; the open tasks are not about verdicts and still run.
+
 ## Why
 
 The gates disagree about who writes a lock. Axonn's prewarm audit told an agent to run `mix deps.update ecto` in `docker/sandbox-prewarm`; the hand-updated lock dropped the `[:mix]` managers field and then failed `prewarm_lock`, which accepts only `mix lagrange_gen.prewarm.lock --write`. Two pushes and about 40 minutes went to that. The same ecto advisory was fixed three times, once per lock, because the dependency audit reads only the root lock and `apps/` and `packages/`. A push to `main` holds the SSH connection open for the whole ~20 minute `mix prepush`, so it needs hand-set keepalives or dies.

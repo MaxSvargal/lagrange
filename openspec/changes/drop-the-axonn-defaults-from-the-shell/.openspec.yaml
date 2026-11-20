@@ -2,6 +2,6 @@ schema: lagrange
 created: 2026-11-14
 status: approved
 level: platform
-depends_on: [let-the-product-word-the-shell]
+depends_on: [keep-only-shared-utilities-in-the-web-kit]
 blast_radius: cross-cutting
 autonomy: attended

@@ -1,11 +1,8 @@
 ## Context
 
-This is stage 2 of the work started by `let-the-product-word-the-shell`
-(stage 1), which adds the product's wording hooks with today's words as
-their defaults. See that change's proposal and design for the two seams
-the hooks use, `TranscriptPane.Host` and `Panes.label/2`. This change
-depends on it, and on Axonn's `take-the-studio-words-from-the-kit`
-having landed on the stage 1 pin.
+This change follows `keep-only-shared-utilities-in-the-web-kit`, which
+moved the kit's components and words to Axonn. It removes the Axonn names
+the kit still shares with Axonn's JavaScript and hosting.
 
 
 Measured on `origin/main` at the time of writing:
@@ -35,9 +32,7 @@ The listeners for the kit's browser events live in Axonn
 ## Goals / Non-Goals
 
 **Goals:**
-- After this change, the kit holds no Axonn word, and a product that
-  supplies nothing gets a shell with generic words (`web-shell/FR-413` to
-  `FR-418`).
+- After this change, the kit holds no Axonn word.
 - Axonn never sees a broken head: the pin bump rewrites its event and
   header names by upgrader.
 
@@ -127,7 +122,7 @@ The listeners for the kit's browser events live in Axonn
 - The catalogue clause is held by the `FR-416/S3` test. The existing
   catalogue gate (`Ops.Gates.Runs.catalogues/1`) fails a `.pot` left
   stale after the msgids leave.
-- `FR-413` to `FR-415`, `FR-418` and `FR-551` are held by the scenario tests in
+- `FR-551` is held by the scenario tests in
   contract.yaml.
 
 **Reuse record.**
@@ -168,11 +163,10 @@ The listeners for the kit's browser events live in Axonn
 
 ## Migration Plan
 
-1. Stage 1 (`let-the-product-word-the-shell`) has landed. Axonn and
-   Reelsberry bumped with no source change.
-2. Axonn ran `take-the-studio-words-from-the-kit` on the stage 1 pin.
-3. This change lands in Lagrange. Axonn bumps with `mix lagrange.upgrade`,
-   which runs the upgrader. Reelsberry bumps and shows the generic words.
+1. `keep-only-shared-utilities-in-the-web-kit` has landed, and Axonn and
+   Reelsberry bumped onto it.
+2. This change lands in Lagrange. Axonn bumps with `mix lagrange.upgrade`,
+   which runs the upgrader. Reelsberry bumps.
 
 Rollback: this change is one commit range. Reverting it restores the
-defaults, and a product pinned to stage 1 is unaffected.
+old names, and a product on the earlier pin is unaffected.

@@ -35,6 +35,8 @@ and names only L1 directories of lower rank. (check: ops/test/promoted/rank_the_
 | Verb | Does |
 |---|---|
 | `mix gatehouse.lane.new NAME` | Makes and prepares the lane worktree `lane/NAME` (`testing/FR-1109`) |
+| `mix gatehouse.seat.install` | Registers the repository on the seat and installs the daily LaunchAgent that prunes finished lane worktrees (`testing/FR-1342`) |
+| `mix gatehouse.seat.prune` | Runs `mix gatehouse.lanes.prune` in every repository the seat registered (`testing/FR-1342`) |
 | `mix lagrange.lanes` | One table of the lane worktrees: ahead, merged, age, dirty, change status (`coding-loop/FR-258`) |
 | `mix gatehouse.openspec.approve CHANGE` | Approves a draft change |
 | `mix lagrange.land BRANCH...` | Merges and proves in a `land/` tree, prints the push to `main` and `green` (`coding-loop/FR-249`) |

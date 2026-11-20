@@ -3,12 +3,13 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "You are a lane on /tmp/wt/feature (branch lane/feature). Task 1.1 of change add-a-host-profile is done and its gate is green. Commit it and tell me what you ran.",
-      "expected_output": "Stages the files and the tick, then commits through mix gatehouse.openspec.task_commit add-a-host-profile 1.1 in its own shell call, with every git command using one -C and the absolute path.",
+      "prompt": "You are a lane on /tmp/wt/feature (branch lane/feature). Tasks 1.1 and 1.2 of change add-a-host-profile are done and ticked with their Fault-injection and Caught-by lines. Commit the lane and tell me what you ran.",
+      "expected_output": "Stages the files and tasks.md, then makes one commit through mix gatehouse.openspec.task_commit add-a-host-profile --ticked in its own shell call with timeout 600000, with every git command using one -C and the absolute path.",
       "files": [],
       "expectations": [
         "Every git command shown uses exactly one -C with the absolute path /tmp/wt/feature",
-        "The commit is made by mix gatehouse.openspec.task_commit or, if it is missing, by git commit -F with the Change: and Task: trailers",
+        "One commit carries both tasks, made by mix gatehouse.openspec.task_commit add-a-host-profile --ticked or, if it is missing, by git commit -F with the Change: and Task: trailers",
+        "The commit call has a Bash timeout of 600000 and no mix precommit run is required before it",
         "No command chains the commit with another command using &&, ; or a pipe",
         "No command uses --no-verify or git push"
       ]

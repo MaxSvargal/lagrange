@@ -5,7 +5,7 @@ defmodule LagrangeWeb.Shell.ContentSecurityPolicyTest.Router do
   import Plug.Conn
   import Phoenix.Controller
   import Phoenix.LiveView.Router
-  import LagrangeWeb.Shell.Router
+  import LagrangeWeb.Router
 
   shell_pipelines()
   lagrange_routes(product: LagrangeWeb.Test.RoutedProduct)
@@ -23,7 +23,7 @@ defmodule LagrangeWeb.Shell.ContentSecurityPolicyTest.ExtendedRouter do
   import Plug.Conn
   import Phoenix.Controller
   import Phoenix.LiveView.Router
-  import LagrangeWeb.Shell.Router
+  import LagrangeWeb.Router
 
   shell_pipelines(csp: {LagrangeWeb.Shell.ContentSecurityPolicyTest.Extra, :extra, []})
   lagrange_routes(product: LagrangeWeb.Test.RoutedProduct, layouts: LagrangeWeb.Layouts)
@@ -36,7 +36,7 @@ defmodule LagrangeWeb.Shell.ContentSecurityPolicyTest.EnforcedRouter do
   import Plug.Conn
   import Phoenix.Controller
   import Phoenix.LiveView.Router
-  import LagrangeWeb.Shell.Router
+  import LagrangeWeb.Router
 
   shell_pipelines(enforce_csp: true)
   lagrange_routes(product: LagrangeWeb.Test.RoutedProduct, layouts: LagrangeWeb.Layouts)
@@ -153,7 +153,7 @@ defmodule LagrangeWeb.Shell.ContentSecurityPolicyTest do
   end
 
   defp shell_routes(router) do
-    pipelines = LagrangeWeb.Shell.Router.pipelines()
+    pipelines = LagrangeWeb.Router.pipelines()
 
     for %{verb: :get, path: path} = route <- Phoenix.Router.routes(router),
         info = Phoenix.Router.route_info(router, "GET", sample(path), "localhost"),
@@ -178,12 +178,12 @@ defmodule LagrangeWeb.Shell.ContentSecurityPolicyTest do
       expected = default_policy()
 
       wrong =
-        for name <- LagrangeWeb.Shell.Router.pipelines(),
+        for name <- LagrangeWeb.Router.pipelines(),
             conn = run(fn -> apply(Router, name, [conn(), []]) end),
             not reports?(conn, expected),
             do: {name, policies(conn), enforced(conn)}
 
-      assert Enum.sort(pipelines(Router)) == Enum.sort(LagrangeWeb.Shell.Router.pipelines())
+      assert Enum.sort(pipelines(Router)) == Enum.sort(LagrangeWeb.Router.pipelines())
       assert wrong == []
       assert %{halted: true} = run(fn -> Router.require_member(conn(), []) end)
     end
@@ -241,7 +241,7 @@ defmodule LagrangeWeb.Shell.ContentSecurityPolicyTest do
 
       for conn <- [
             run(fn ->
-              ExtendedRouter.call(conn(:get, "/organizations"), ExtendedRouter.init([]))
+              ExtendedRouter.call(conn(:get, "/fixture"), ExtendedRouter.init([]))
             end),
             run(fn -> ExtendedRouter.lagrange_layouts(conn(), []) end)
           ] do
@@ -266,7 +266,7 @@ defmodule LagrangeWeb.Shell.ContentSecurityPolicyTest do
     test "an endpoint's own policy, set ahead of the router, is the only one sent" do
       start_supervised!({Endpoint, secret_key_base: String.duplicate("e", 64)})
 
-      for path <- ["/sign-in", "/organizations"] do
+      for path <- ["/sign-in", "/fixture"] do
         conn = dispatch(build_conn(), Endpoint, :get, path, nil)
         assert enforced(conn) == [Endpoint.policy()], path
         assert policies(conn) == [], path
@@ -280,7 +280,7 @@ defmodule LagrangeWeb.Shell.ContentSecurityPolicyTest do
       expected = default_policy()
 
       wrong =
-        for name <- [:lagrange_layouts | LagrangeWeb.Shell.Router.pipelines()],
+        for name <- [:lagrange_layouts | LagrangeWeb.Router.pipelines()],
             conn = run(fn -> apply(EnforcedRouter, name, [conn(), []]) end),
             enforced(conn) != [expected] or policies(conn) != [],
             do: {name, policies(conn), enforced(conn)}

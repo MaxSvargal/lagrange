@@ -44,20 +44,18 @@ defmodule LagrangeHost.SlotRpcTest do
     assert System.monotonic_time(:millisecond) - booted >= 2_000
     assert registered_port(dir, "#{product}_a") == dist
 
-    asked = System.monotonic_time(:millisecond)
+    # Net of a same-run baseline: the same `rpc` without the node's flags,
+    # before and after the slot's own. A client that took the slot's
+    # `RELEASE_VM_ARGS` would wait out the 2 s peer wait on top of what a
+    # loaded host costs both runs alike.
+    clean = Map.merge(env, %{"RELEASE_VM_ARGS" => nil, "ERL_FLAGS" => nil})
+    assert {_, 0, before} = rpc(bin, clean)
+    assert {out, 0, slot} = rpc(bin, env)
+    assert {_, 0, later} = rpc(bin, clean)
 
-    assert {out, 0} =
-             System.cmd(
-               bin,
-               [
-                 "rpc",
-                 "IO.inspect({node(), Application.get_env(:kernel, :sync_nodes_optional)})"
-               ],
-               env: Map.to_list(env),
-               stderr_to_stdout: true
-             )
+    assert slot < max(before, later) + 1_000,
+           "the slot's rpc took #{slot} ms against #{before} and #{later} ms clean"
 
-    assert System.monotonic_time(:millisecond) - asked < 1_500
     assert out =~ ~s({:"#{product}_a@127.0.0.1", [:"#{product}_b@127.0.0.1"]})
   end
 
@@ -135,12 +133,27 @@ defmodule LagrangeHost.SlotRpcTest do
         env: Enum.map(env, fn {k, v} -> {~c"#{k}", ~c"#{v}"} end)
       ])
 
-    asked = System.monotonic_time(:millisecond)
-
     error = assert_raise ExUnit.AssertionError, fn -> await_started(server, "") end
 
+    # The exit, not the seconds: a wait that ignored it would meet the test's
+    # timeout instead.
     assert error.message =~ "exited"
-    assert System.monotonic_time(:millisecond) - asked < 15_000
+  end
+
+  # `bin/<product> rpc` printing the node and its peers: the output, the
+  # exit status and the milliseconds it took.
+  defp rpc(bin, env) do
+    asked = System.monotonic_time(:millisecond)
+
+    {out, status} =
+      System.cmd(
+        bin,
+        ["rpc", "IO.inspect({node(), Application.get_env(:kernel, :sync_nodes_optional)})"],
+        env: Map.to_list(env),
+        stderr_to_stdout: true
+      )
+
+    {out, status, System.monotonic_time(:millisecond) - asked}
   end
 
   defp stub(dir, name, body) do

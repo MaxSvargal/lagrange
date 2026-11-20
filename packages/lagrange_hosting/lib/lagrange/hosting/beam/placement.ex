@@ -209,7 +209,7 @@ defmodule Lagrange.Hosting.Beam.Placement do
     end
 
     update :resize do
-      description("Records the larger memory a running sandbox now reserves (`sandbox/FR-288`).")
+      description("Records the memory a running sandbox now reserves (`sandbox/FR-288`).")
       accept([:memory_mb])
     end
 

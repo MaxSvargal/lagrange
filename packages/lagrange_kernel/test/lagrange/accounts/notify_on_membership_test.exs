@@ -151,7 +151,7 @@ defmodule Lagrange.Accounts.NotifyOnMembershipTest do
       without_oban!()
 
       # The Elixir-level refusal, for the reason
-      # `apps/axonn/test/axonn/engine/notify_on_run_failure_test.exs` records in full: with no Oban
+      # `apps/acme/test/acme/engine/notify_on_run_failure_test.exs` records in full: with no Oban
       # instance running `Oban.insert/1` raises before it opens a statement, so
       # the accept's transaction is untouched and the swallow in
       # `Lagrange.Accounts.Invitation.Changes.GrantMembership` is what decides the

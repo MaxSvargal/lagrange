@@ -8,7 +8,8 @@ defmodule Lagrange.Engine.Flow.Runner do
   (`agents/FR-476`); a stale step whose key is unchanged takes its stored
   result (`agents/FR-478`); a step with `variants:` runs once per seed and
   asks which to keep (`agents/FR-479`); a submitted provider job waits for
-  its signal or the next poll (`agents/FR-480`).
+  its signal or the next poll (`agents/FR-480`). A `detached:` child runs
+  beside its parent until the step it `joins_at` (`engine/FR-607`).
   """
   @moduledoc tier: :internal
 
@@ -17,6 +18,7 @@ defmodule Lagrange.Engine.Flow.Runner do
   alias Lagrange.Engine
   alias Lagrange.Engine.Admission
   alias Lagrange.Engine.Budget
+  alias Lagrange.Engine.Cancellation
   alias Lagrange.Engine.Clock
   alias Lagrange.Engine.Digest
   alias Lagrange.Engine.Events
@@ -374,24 +376,26 @@ defmodule Lagrange.Engine.Flow.Runner do
     :ok
   end
 
-  defp walk(ctx, :complete, buffer) do
+  defp walk(ctx, step, buffer), do: ctx |> join_detached(step) |> stride(step, buffer)
+
+  defp stride(ctx, :complete, buffer) do
     transact(fn ->
       flush(ctx, buffer)
       complete!(ctx)
     end)
   end
 
-  defp walk(ctx, %Step{kind: :branch} = step, buffer),
+  defp stride(ctx, %Step{kind: :branch} = step, buffer),
     do: walk(ctx, named(ctx, arm(ctx, step)), buffer)
 
-  defp walk(%{sweep: true} = ctx, %Step{} = step, [_ | _] = buffer) do
+  defp stride(%{sweep: true} = ctx, %Step{} = step, [_ | _] = buffer) do
     transact(fn ->
       flush(ctx, buffer)
       enqueue!(ctx.run.id, step.name, sweep: true)
     end)
   end
 
-  defp walk(ctx, %Step{kind: :step, pure: true, ask: nil, variants: nil} = step, buffer) do
+  defp stride(ctx, %Step{kind: :step, pure: true, ask: nil, variants: nil} = step, buffer) do
     started = Clock.now()
 
     case body(ctx, step, started) do
@@ -405,14 +409,14 @@ defmodule Lagrange.Engine.Flow.Runner do
     end
   end
 
-  defp walk(ctx, step, [_ | _] = buffer) do
+  defp stride(ctx, step, [_ | _] = buffer) do
     transact(fn ->
       flush(ctx, buffer)
       enqueue!(ctx.run.id, step.name)
     end)
   end
 
-  defp walk(ctx, %Step{kind: :step, variants: count} = step, [])
+  defp stride(ctx, %Step{kind: :step, variants: count} = step, [])
        when is_integer(count) and is_nil(ctx.variant) do
     transact(fn ->
       for variant <- 0..(count - 1) do
@@ -426,7 +430,7 @@ defmodule Lagrange.Engine.Flow.Runner do
     end)
   end
 
-  defp walk(ctx, %Step{kind: :step} = step, []) do
+  defp stride(ctx, %Step{kind: :step} = step, []) do
     started = Clock.now()
 
     case deadline(ctx, step, nil, context(ctx, step, started)) do
@@ -435,9 +439,9 @@ defmodule Lagrange.Engine.Flow.Runner do
     end
   end
 
-  defp walk(ctx, %Step{kind: :map} = step, []), do: start_map(ctx, step)
-  defp walk(ctx, %Step{kind: :wait} = step, []), do: check(ctx, step, nil)
-  defp walk(ctx, %Step{kind: :flow} = step, []), do: start_child(ctx, step)
+  defp stride(ctx, %Step{kind: :map} = step, []), do: start_map(ctx, step)
+  defp stride(ctx, %Step{kind: :wait} = step, []), do: check(ctx, step, nil)
+  defp stride(ctx, %Step{kind: :flow} = step, []), do: start_child(ctx, step)
 
   defp run_step(ctx, step, started, deadline) do
     case reserve(ctx, step, started) do
@@ -1208,17 +1212,121 @@ defmodule Lagrange.Engine.Flow.Runner do
         )
 
       enqueue!(child.id, first.name)
-
-      record!(ctx, step, %{
-        step_kind: :flow,
-        input: %{"child_run_id" => child.id},
-        outcome: nil,
-        started_at: Clock.now(),
-        finished_at: nil
-      })
-
-      Engine.wait_run!(run, %{current_stage: step.name}, scope: ctx.scope)
+      started(ctx, step, child)
     end)
+  end
+
+  defp started(ctx, %Step{detached: true} = step, child) do
+    output = %{"child_run_id" => child.id}
+
+    record!(ctx, step, %{step_kind: :flow, input: output, output: output, started_at: Clock.now()})
+
+    advance(put_state(ctx, step, output), successor(ctx, step))
+  end
+
+  defp started(ctx, step, child) do
+    record!(ctx, step, %{
+      step_kind: :flow,
+      input: %{"child_run_id" => child.id},
+      outcome: nil,
+      started_at: Clock.now(),
+      finished_at: nil
+    })
+
+    Engine.wait_run!(ctx.run, %{current_stage: step.name}, scope: ctx.scope)
+  end
+
+  # The detached children that join at `step` (`engine/FR-607`): each one's
+  # outcome replaces its step's result, a child still running cancelled first.
+  defp join_detached(ctx, :complete), do: ctx
+
+  defp join_detached(ctx, %Step{name: name}) do
+    ctx.module
+    |> Info.steps()
+    |> Enum.filter(&(&1.detached and &1.joins_at == name))
+    |> Enum.reduce(ctx, &join_child/2)
+  end
+
+  defp join_child(detached, ctx) do
+    case ctx.state[to_string(detached.name)] do
+      %{"child_run_id" => child_id} = started when not is_map_key(started, "state") ->
+        outcome = join(ctx.run, child_id)
+        stage = stage(ctx.run.id, detached, nil, nil)
+        Engine.settle_step!(stage, %{output: outcome}, scope: ctx.scope)
+        put_state(ctx, detached, outcome)
+
+      _joined_or_skipped ->
+        ctx
+    end
+  end
+
+  @doc """
+  Admits a run of `flow` on `input` as a detached child of `parent`, of any
+  origin, and enqueues its first step without waiting for it
+  (`engine/FR-607`). `parent:` is `:cancel` (the default: the child stops
+  when the parent ends) or `:detach`.
+  """
+  @spec start_detached(Run.t(), module(), map(), keyword()) :: {:ok, Run.t()} | {:error, term()}
+  def start_detached(%Run{} = parent, flow, input, opts \\ []) do
+    [first | _] = Info.steps(flow)
+
+    Events.transact(@resources, fn ->
+      with {:ok, child} <-
+             Engine.admit_flow_run(
+               %{
+                 tenant_id: parent.tenant_id,
+                 pipeline: Pipelines.name(flow),
+                 starting_stage: first.name,
+                 input: input,
+                 scope_snapshot: parent.scope_snapshot,
+                 parent_run_id: parent.id,
+                 parent_policy: Keyword.get(opts, :parent, :cancel)
+               },
+               Keyword.take(opts, [:scope, :authorize?])
+             ),
+           {:ok, _job} <- enqueue(child.id, first.name) do
+        {:ok, child}
+      end
+    end)
+    |> case do
+      {:ok, {:ok, child}} -> {:ok, child}
+      {:ok, %Run{} = child} -> {:ok, child}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  @doc """
+  A detached child's outcome at its join (`engine/FR-607`): its state and the
+  result of the last step it finished, a child still running cancelled first.
+  """
+  @spec join(Run.t(), String.t()) :: %{String.t() => term()}
+  def join(%Run{id: parent_id}, child_id) do
+    case Ash.get!(Run, child_id, authorize?: false) do
+      %Run{parent_run_id: ^parent_id} = child -> joined(child)
+      _other -> raise ArgumentError, "run #{child_id} is not a child of run #{parent_id}"
+    end
+  end
+
+  defp joined(child) do
+    child_id = child.id
+
+    child =
+      if child.state in [:completed, :failed, :cancelled, :expired],
+        do: child,
+        else: cancel_child(child)
+
+    %{
+      "child_run_id" => child_id,
+      "state" => to_string(child.state),
+      "result" => Signals.last_result(child_id)
+    }
+  end
+
+  defp cancel_child(child) do
+    case Cancellation.cancel(child, :cancelled_with_parent, authorize?: false) do
+      {:ok, cancelled} -> cancelled
+      {:error, _ended_meanwhile} -> Ash.get!(Run, child.id, authorize?: false)
+    end
   end
 
   defp record!(ctx, step, attrs) do

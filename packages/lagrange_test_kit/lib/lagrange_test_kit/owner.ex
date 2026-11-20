@@ -192,10 +192,15 @@ defmodule LagrangeTestKit.Owner do
   def members(owner), do: Enum.map(registered(owner), fn {pid, _drain} -> pid end)
 
   @doc false
-  def handle_event(_event, _measurements, %{job: %{meta: %{"axonn_owner" => text}}}, _config)
-      when is_binary(text) do
-    owner = text |> String.to_charlist() |> :erlang.list_to_pid()
-    if Process.alive?(owner), do: adopt(owner)
+  def handle_event(_event, _measurements, %{job: %{meta: %{} = meta}}, _config) do
+    case meta["lagrange_owner"] || meta["axonn_owner"] do
+      text when is_binary(text) ->
+        owner = text |> String.to_charlist() |> :erlang.list_to_pid()
+        if Process.alive?(owner), do: adopt(owner)
+
+      _none ->
+        :ok
+    end
   rescue
     ArgumentError -> :ok
   end

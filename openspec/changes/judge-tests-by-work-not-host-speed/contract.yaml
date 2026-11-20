@@ -1,0 +1,23 @@
+version: 1
+
+requires: []
+
+scenarios:
+  - id: testing/FR-1358/S1
+    test: test/gatehouse/gate_preflight_test.exs
+    app: gatehouse
+  - id: testing/FR-1358/S2
+    test: test/chat_test.exs
+    app: lagrange_ai
+  - id: testing/FR-1358/S3
+    test: test/slot_rpc_test.exs
+    app: lagrange_host
+  - id: testing/FR-1358/S4
+    test: test/lagrange/loop/rehearse_preflight_test.exs
+    app: lagrange_loop
+  - id: verification/FR-905/S3
+    test: test/gatehouse/capped_heap_test.exs
+    app: gatehouse
+  - id: testing/FR-1033/S1
+    test: test/claude_plugin/background_gate_test.exs
+    app: gatehouse_openspec

@@ -193,4 +193,25 @@ defmodule Lagrange.Loop.SlotTest do
 
     refute_received :compiled_dep
   end
+
+  @tag subject: "Lagrange.Loop.Slot.switch/3"
+  test "a slot left by a repository that is gone is added again for the one taking it",
+       %{root: root, pool: pool, dir: dir, a: a, b: b} do
+    {:ok, slot} = take(root, pool, "loop/c/1", a)
+    Slot.return(slot, "main")
+
+    # A rehearsal's scratch product is removed and a new one made at the same path.
+    File.rm_rf!(root)
+    root = repo!(dir, %{}, files: %{"mix.lock" => @lock, ".gitignore" => "/deps/\n/_build/\n"})
+
+    assert {:ok, ^slot} = take(root, pool, "loop/c/2", b)
+    assert slot in worktrees(root)
+    assert git!(slot, ["branch", "--show-current"]) == "loop/c/2"
+
+    # A slot that is a worktree of another, living repository is not taken as placed.
+    other = repo!(Path.join(dir, "other"), %{}, files: %{".gitignore" => "/deps/\n/_build/\n"})
+    Slot.return(slot, "main")
+    assert {:ok, ^slot} = take(other, pool, "loop/c/3", a)
+    assert slot in worktrees(other)
+  end
 end

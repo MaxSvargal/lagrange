@@ -100,7 +100,7 @@ EOS
         profile=$HOME/.config/lagrange/loop_host.exs
         stamp=$(cat "$HOME/.local/state/lagrange/loop_setup.$a" 2>/dev/null)
         if [ -r "$lock" ] && [ -r "$profile" ] && command -v sha256sum >/dev/null 2>&1 &&
-          [ "$stamp" != "$(printf '%s %s\n' "$(sha256sum < "$lock")" "$(sha256sum < "$profile")")" ]; then
+          [ "$stamp" != "$(printf '%s %s %s\n' "$(sha256sum < "$lock")" "$(sha256sum < "$profile")" "$(git -C "$path" rev-parse HEAD 2>/dev/null || echo none)")" ]; then
           row warn "clone:$a" "$path has changed since its last successful setup; the next converge runs it again"
         else
           row ok "clone:$a" "$path, set up"
@@ -175,8 +175,8 @@ for key, on in enabled.items():
       fi
       ;;
     archive)
-      # a=archive name
-      if mix archive 2>&1 | grep -F -- "$a-" >/dev/null 2>&1; then
+      # a=archive name, read from the account's own ~/.mix as the loop unit and the converge read it
+      if env -u MIX_HOME -u MIX_ARCHIVES mix archive 2>&1 | grep -F -- "$a-" >/dev/null 2>&1; then
         row ok "$a" "the Hex archive is installed"
       else
         row fail "$a" "$acct holds no $a archive in mix archive"

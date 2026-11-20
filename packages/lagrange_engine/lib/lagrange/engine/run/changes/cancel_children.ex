@@ -1,8 +1,9 @@
 defmodule Lagrange.Engine.Run.Changes.CancelChildren do
   @moduledoc """
-  Cancels a flow run's live `parent: :cancel` children once its own
-  cancellation, failure or stranding has committed (`agents/FR-468`). A
-  detached child runs on.
+  Cancels a run's live `parent: :cancel` children once its own
+  ending has committed (`agents/FR-468`): a `detached:` child still running
+  when its parent completes stops with it (`engine/FR-607`). A
+  `parent: :detach` child runs on.
   """
   @moduledoc tier: :internal
   use Ash.Resource.Change
@@ -15,7 +16,7 @@ defmodule Lagrange.Engine.Run.Changes.CancelChildren do
     changeset
     |> Ash.Changeset.set_context(%{warn_on_transaction_hooks?: false})
     |> Ash.Changeset.after_transaction(fn
-      _changeset, {:ok, %{origin: :flow} = run} = result ->
+      _changeset, {:ok, %{} = run} = result ->
         Events.after_commit(fn -> Cancellation.cancel_child_runs(run.id) end)
         result
 

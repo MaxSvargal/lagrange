@@ -288,13 +288,21 @@ target: task 5.1 records it next to the target. Narrowing what a helper
 boots is the follow-up `narrow-what-a-test-helper-boots` (proposal.md,
 Non-Goals); the globals stay with `testing/FR-1097`.
 
-The acceptance check of task 5.1 is therefore:
+Changed on 2026-11-17 by SCR-006 (accepted by the owner): the own reach
+p50 measures how wide a key is, a cost, and no longer gates the
+default. The acceptance check of task 5.2, the default, is:
 
-- `aaee19ef` to `baf90dae` selects under 200 tests under the node mode;
-- the p50 of the own reach over every test file not tagged
-  `closure: :tree` is under 150 files;
-- recorded, with no target: the full closure's p10, p50, p90 and max,
-  with and without the globals.
+- `aaee19ef` to `baf90dae` selects under 200 tests under the node mode
+  (task 5.1);
+- the replay of task 4.1 reports no miss: no test file that fails under
+  a fault is outside the node selection while the module-level closure
+  selects it;
+- recorded, with no target: the own reach's and the full closure's p10,
+  p50, p90 and max, the full closure with and without the globals.
+
+After the switch the safety net is the full run on `main` with the
+module mode (`mix test.lanes --full` and its closure-miss line,
+`testing/FR-1298`), watched by task 6.2.
 
 Task 5.1, MEASURED 2026-11-17 on the developer Mac, the lane's
 `packages/gatehouse` (`ec7b3e0`) over a scratch worktree at `baf90dae`,
@@ -315,6 +323,20 @@ functions. With that `use` not driving its module (an experiment, not
 committed) the selection is 175 and the own reach p50 251. SCR-005
 proposes the settings list that makes it so; the own reach target stays
 missed after it, so task 5.1 stays open and task 5.2 waits.
+
+After SCR-005 (task 1.5), MEASURED 2026-11-17 on the developer Mac at
+load average 31 to 34, the lane's `packages/gatehouse` over a scratch
+worktree at `baf90dae` with `inert_uses: ["Boundary"]` in its settings
+(the settings file left out of the diff), the same functions:
+
+- the node mode selects 175 of 1612 test files, the module mode 1612;
+- the own reach: p10 3, p50 251, p90 906, max 1765 files over 1593 test
+  files;
+- the full closure: p10 253, p50 1116, p90 1336, max 1990; without the
+  globals p10 22, p50 885, p90 1105, max 1759.
+
+The selection target is met (175 against 200); the own reach p50 (251)
+is recorded with no target (SCR-006).
 
 ### Decision 9. Soundness evidence
 
@@ -429,6 +451,70 @@ Task 4.2, 2026-11-17: task 2.1 of
 `fix-three-load-and-selection-holes-found-on-1109` has not landed (it is
 open on `server/main` at the lane's fetch), so its `CredentialsTest`
 case is not replayed here; the case is left to that change.
+
+Task 4.1, MEASURED 2026-11-17 on the developer Mac under `mise exec --`
+(erlang 29.1.2), tree `bfec96e3c`, from 01:49 to 08:35 (load average 14
+to 30 at the start, 51 at the end, other gates running beside it):
+`GATEHOUSE_CLOSURE=node mix gatehouse.reach.replay --count 20 --seed
+20261116`. Of 20 functions drawn, 18 faults compiled and 2 did not
+(`Lagrange.Storage.Objects.listed_parts`,
+`Lagrange.Tenancy.Changes.QueueResumedJobs.change`). Test files run (the
+module closure), selected by the node selection, and failed:
+
+| function | run | selected | failed |
+|---|---|---|---|
+| `Lagrange.Metering.Calculations.PeriodPlatformTokens.calculate` | 1675 | 1197 | 2 |
+| `LagrangeWeb.Shell.Transcript.Presenter.directive_sentence` | 23 | 22 | 0 |
+| `LagrangeAdminWeb.ProductAdmin.Info.prompt_preview` | 101 | 73 | 1 |
+| `Mix.Tasks.Lagrange.Loop.steer_limits` | 53 | 52 | 1 |
+| `Lagrange.Engine.Changes.RecordInvocation.settled` | 1675 | 1197 | 3 |
+| `Lagrange.Loop.Mcp.restore` | 53 | 51 | 7 |
+| `Gatehouse.OpenSpec.AshVerify.Claims.type_matches?` | 25 | 23 | 3 |
+| `Gatehouse.Tests.Risk.test_file?` | 1675 | 109 | 8 |
+| `Gatehouse.OpenSpec.GraderRefs.resolve` | 1675 | 134 | 1 |
+| `Lagrange.Product.Upgrade.gate` | 29 | 26 | 5 |
+| `Lagrange.Loop.Runner.session_cap` | 170 | 168 | 27 |
+| `Lagrange.Loop.Staging.open_step` | 170 | 166 | 4 |
+| `Ops.Lanes.deps_get_env` | 1675 | 22 | 3 |
+| `Lagrange.Engine.Test.Triggers.enqueue_trigger!` | 32 | 24 | 4 |
+| `Gatehouse.Review.Blast.run` | 24 | 23 | 1 |
+| `Gatehouse.Bookkeeping.parse_as` | 1675 | 390 | 25 |
+| `Lagrange.Observability.Objectives.ratio` | 1675 | 345 | 1 |
+| `Lagrange.Engine.Evals.Experiments.Guardrails.breached?` | 1675 | 206 | 4 |
+
+It reported 11 misses and exited 1. Each was read again:
+
+- 2 under `Ops.Lanes.deps_get_env` (`staging_test`,
+  `operator_credential_test`) are a defect of the replay: `ops/lib/lanes.ex`
+  is a global, so `affected_in/3` selects all 1675 test files, but
+  `Closure.node_selection/2` skipped the globals rule and selected 22. It
+  now selects every test file for a global (task 4.1's note).
+- 1 under `Lagrange.Product.Upgrade.gate` is a real miss:
+  `upgrade_removed_packages_test` runs
+  `Igniter.compose_task("lagrange_kernel.upgrade", ...)`, a Mix task named
+  by a string, which no edge follows; the task calls the `gate_*`
+  functions, which call `gate`. The same fault over the same 8 test files
+  of `lagrange_kernel` fails it again, raising the injected fault at
+  `Upgrade.gate/2`. The module closure selects it, since the test reaches
+  the file through `Upgrade.replace_removed_packages/1`.
+- 8 did not fail again: 3 under `Gatehouse.Tests.Risk.test_file?`
+  (`background_gate_test`, `gatehouse_metrics_test`, `hooks_check_test` of
+  `gatehouse_openspec`), 1 under `Gatehouse.Bookkeeping.parse_as`
+  (`gatehouse_base_test`) and 4 under `Guardrails.breached?`
+  (`rehearse_preflight_test`, `finish_rehearsal_test`,
+  `partial_markdown_test`, `transcript_pane_test`). The same mutated file
+  over the same run set of each app, at load average 17 to 39, passed all
+  8; no edge reaches the mutated file from any of them. The files that
+  failed in those runs failed on time and load (a closed database pool,
+  `assert wall < 1000` at 2233 ms, a 60 s test timeout), none on the
+  injected fault. The replay counts as failed every test file that fails
+  under the fault and passed the run without one, so a failure from load
+  reads as a miss.
+
+The run does not meet "no miss", so task 4.1 stays open and task 5.2 (the
+node default) waits. SCR-007 proposes an edge for a Mix task named by a
+string, and SCR-008 a second run of each missed test file under the
+fault before it counts.
 
 ## Risks
 

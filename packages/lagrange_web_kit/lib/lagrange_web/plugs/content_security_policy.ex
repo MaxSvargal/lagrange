@@ -2,7 +2,7 @@ defmodule LagrangeWeb.Plugs.ContentSecurityPolicy do
   @moduledoc """
   Sets the shell's policy when the response has none yet, in either
   header (`web-shell/FR-434`). It leads every pipeline
-  `LagrangeWeb.Shell.Router.shell_pipelines/1` defines, and a product may put
+  `LagrangeWeb.Router.shell_pipelines/1` defines, and a product may put
   it in a pipeline of its own.
 
   The policy goes out as `content-security-policy-report-only`, and as
