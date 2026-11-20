@@ -16,25 +16,21 @@ defmodule Gatehouse.Tests.Recorder do
   """
   use GenServer
 
-  @hermetic_git %{
-    "GIT_CONFIG_GLOBAL" => "/dev/null",
-    "GIT_CONFIG_NOSYSTEM" => "1",
-    "GIT_AUTHOR_NAME" => "test",
-    "GIT_AUTHOR_EMAIL" => "test@localhost",
-    "GIT_COMMITTER_NAME" => "test",
-    "GIT_COMMITTER_EMAIL" => "test@localhost"
-  }
-
   @doc """
   Holds the test VM under `Gatehouse.Ceiling` with the heap cap
   (`verification/FR-1179`), and adds the recorder to ExUnit's formatters
   when `GATEHOUSE_TEST_PASSES` is set. A light run never waits on a heavy
-  run (`testing/FR-935`). Every `git` the VM starts reads no user, XDG or
-  system config and commits as a fixed identity (`testing/FR-1443`).
+  run (`testing/FR-935`). Every `git` the VM starts reads, in place of the
+  host's user, XDG and system config, only `priv/test_gitconfig`, a fixed
+  identity (`testing/FR-1443`).
   """
   def attach do
     Gatehouse.Ceiling.start(heap: true)
-    System.put_env(@hermetic_git)
+
+    System.put_env(%{
+      "GIT_CONFIG_GLOBAL" => Application.app_dir(:gatehouse, "priv/test_gitconfig"),
+      "GIT_CONFIG_NOSYSTEM" => "1"
+    })
 
     if System.get_env("GATEHOUSE_TEST_PASSES") do
       formatters = ExUnit.configuration()[:formatters] || [ExUnit.CLIFormatter]

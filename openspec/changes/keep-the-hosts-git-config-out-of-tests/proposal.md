@@ -28,9 +28,9 @@ and every new fixture copies the form it sees first.
 - **A test VM's git reads no host configuration** (`testing/FR-1443`).
   `Gatehouse.Tests.Recorder.attach/0`, which every package's test helper
   already calls (directly or through `LagrangeTestKit.start/1`), sets
-  `GIT_CONFIG_GLOBAL=/dev/null`, `GIT_CONFIG_NOSYSTEM=1` and a fixed author
-  and committer, so every `git` a test starts sees the repository's own
-  config and nothing else.
+  `GIT_CONFIG_NOSYSTEM=1` and points `GIT_CONFIG_GLOBAL` at a shipped file
+  that holds only a fixed identity, so every `git` a test starts sees that
+  identity and the repository's own config, nothing of the host's.
 
 ## Non-Goals
 
@@ -54,7 +54,7 @@ None.
 
 - `packages/lagrange_gen`: one row in `LagrangeGen.TestHygiene`.
 - `packages/gatehouse`: `Gatehouse.Tests.Recorder.attach/0` sets the git
-  environment.
+  environment; `priv/test_gitconfig` holds the identity.
 - 129 fixture lines across `packages/*/test` and `ops/test`, and
   `packages/lagrange_loop/test/fixtures/loop/record.sh`.
 - Products that run Lagrange's hygiene rows (Axonn, Reelsberry, RESHER) see

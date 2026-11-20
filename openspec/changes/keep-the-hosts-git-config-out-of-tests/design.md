@@ -16,10 +16,14 @@ added line and counts existing hits against `test.ceiling`.
   because a bare word follows.
 - **D2. Isolation in `Recorder.attach/0`.** It is the one call every package
   test VM makes before its first test (`Gatehouse.Tests.Lanes` refuses a
-  lane run whose helper skips it). `GIT_CONFIG_GLOBAL=/dev/null` replaces the
-  user and XDG files, `GIT_CONFIG_NOSYSTEM=1` the system file. A fixed
-  `GIT_AUTHOR_*`/`GIT_COMMITTER_*` pair replaces the identity the global file
-  used to give. Alternative: set them in each gate step that runs a suite.
+  lane run whose helper skips it). `GIT_CONFIG_GLOBAL` pointing at
+  gatehouse's `priv/test_gitconfig` replaces the user and XDG files,
+  `GIT_CONFIG_NOSYSTEM=1` the system file. The shipped file holds only
+  `user.name` and `user.email`, the identity the host's global file used to
+  give. Alternative: `/dev/null` plus `GIT_AUTHOR_*` variables. Rejected: the
+  variables override a fixture's own `-c user.name=Ana` (MEASURED 2026-11-21:
+  `Gatehouse.BookkeepingDebtInitTest` read `@test` where it set `@ana`).
+  Alternative: set the variables in each gate step that runs a suite.
   Rejected: a person's `mix test` in a package would still read the host.
 - **D3. Both, not one.** Isolation alone makes the default branch `master`
   on every host, so a fixture that pushes `main` fails everywhere instead of

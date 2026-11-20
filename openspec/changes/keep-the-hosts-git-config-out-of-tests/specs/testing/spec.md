@@ -22,14 +22,16 @@ form to use. A line that names the branch SHALL pass.
 
 ### Requirement: `testing/FR-1443` - a package test reads no host git configuration
 
-Every package test VM SHALL start each `git` it runs with the user, XDG and
-system git configuration files ignored and with a fixed author and committer,
-so the host's git configuration cannot change a test's result.
+Every package test VM SHALL start each `git` it runs with the system git
+configuration ignored and the user and XDG files replaced by one file the
+platform ships, which sets only an author and committer identity, so the
+host's git configuration cannot change a test's result. A repository's own
+config and a `-c` option SHALL still override that identity.
 
 #### Scenario: a test's repository sees only its own config {#testing/FR-1443/S1}
 - **GIVEN** a package test VM started by its test helper on a host whose
   global or system git config sets any key
 - **WHEN** a test creates a repository and lists `git config --list
   --show-origin`, then commits with no identity of its own
-- **THEN** every listed key comes from the repository's own config and the
-  commit succeeds
+- **THEN** every listed key comes from the shipped file or the repository's
+  own config, and the commit succeeds

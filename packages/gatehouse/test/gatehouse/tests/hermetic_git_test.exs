@@ -18,7 +18,10 @@ defmodule Gatehouse.Tests.HermeticGitTest do
           uniq: true,
           do: origin
 
-    assert origins == ["file:.git/config"]
+    assert origins == [
+             "file:" <> Application.app_dir(:gatehouse, "priv/test_gitconfig"),
+             "file:.git/config"
+           ]
 
     File.write!(Path.join(dir, "a"), "a")
     {_, 0} = git.(["add", "a"])
