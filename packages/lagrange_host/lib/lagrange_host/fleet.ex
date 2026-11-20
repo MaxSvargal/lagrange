@@ -202,15 +202,25 @@ defmodule LagrangeHost.Fleet do
         nil
 
       checks ->
-        rows =
-          for product <- me.products,
-              holders = Enum.filter(checks, &(product in &1.products)),
-              holders != [],
-              do:
-                {product, for(c <- holders, do: {c.name, [host: c.ssh, remote: url(c, product)]})}
-
-        inspect(rows, pretty: true, limit: :infinity) <> "\n"
+        seats_text(checks, me.products)
     end
+  end
+
+  @doc "A workstation's seats file: every check host of `fleet` for each product it holds (`deployment/FR-484`)."
+  @spec workstation_seats(t()) :: String.t()
+  def workstation_seats(fleet) do
+    checks = Enum.filter(fleet.hosts, &(&1.role == :check))
+    seats_text(checks, Enum.uniq(Enum.flat_map(checks, & &1.products)))
+  end
+
+  defp seats_text(checks, products) do
+    rows =
+      for product <- products,
+          holders = Enum.filter(checks, &(product in &1.products)),
+          holders != [],
+          do: {product, for(c <- holders, do: {c.name, [host: c.ssh, remote: url(c, product)]})}
+
+    inspect(rows, pretty: true, limit: :infinity) <> "\n"
   end
 
   defp workstations(fleet, %{role: :check}),

@@ -11,8 +11,10 @@
   Verify: `cd packages/lagrange_host && mix test test/host_fleet_derive_test.exs` green.
   Fault-injection: workstation keys authorized on every host
   Caught-by: `deployment/FR-484/S2` (`dev` authorizes `mac`)
-- [ ] 2.2 After `describe-the-host-fleet-in-one-file` task 1.4, write `deployment/FR-484/S1` first in `packages/lagrange_host/test/host_fleet_seats_test.exs`; red with no `seats` subcommand. Then add `mix host.fleet seats`. Oracle: naming loop hosts as seats sends a workstation's run into a loop host's queue. {tokens: 20000}
+- [x] 2.2 After `describe-the-host-fleet-in-one-file` task 1.4, write `deployment/FR-484/S1` first in `packages/lagrange_host/test/host_fleet_seats_test.exs`; red with no `seats` subcommand. Then add `mix host.fleet seats`. Oracle: naming loop hosts as seats sends a workstation's run into a loop host's queue. {tokens: 20000}
   Verify: `cd packages/lagrange_host && mix test test/host_fleet_seats_test.exs` green.
+  Fault-injection: every fleet host named as a workstation seat
+  Caught-by: `deployment/FR-484/S1` (`dev` named for lagrange)
 
 ## 3. Real hosts
 

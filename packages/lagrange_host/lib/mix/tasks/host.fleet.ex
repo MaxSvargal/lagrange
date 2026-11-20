@@ -1,6 +1,6 @@
 defmodule Mix.Tasks.Host.Fleet do
   use Boundary, classify_to: LagrangeHost
-  @shortdoc "Adds a host to the fleet and converges it and the hosts sharing its products"
+  @shortdoc "Adds a host to the fleet, or writes this workstation's heavy-run seats from it"
   @moduledoc """
   Adds a host to the fleet file (`deployment/FR-481`).
 
@@ -10,6 +10,11 @@ defmodule Mix.Tasks.Host.Fleet do
   the host, records its `/etc/lagrange/fleet.key.pub` as `fleet_key`, then converges each host
   sharing a product with it. Without `--fleet`, the fleet is the one the current host
   repository names.
+
+      mix host.fleet seats [--fleet FILE]
+
+  Writes `$XDG_CONFIG_HOME/lagrange/heavy-seats.exs`, else `~/.config/lagrange/heavy-seats.exs`,
+  naming each check host of the fleet as a seat of each product it holds (`deployment/FR-484`).
   """
   use Mix.Task
 
@@ -24,13 +29,14 @@ defmodule Mix.Tasks.Host.Fleet do
   def run(argv, deps) do
     case OptionParser.parse(argv, strict: @switches) do
       {opts, ["add", name, ssh], []} -> add(name, ssh, opts, deps)
+      {opts, ["seats"], []} -> seats(opts)
       _ -> Mix.raise("usage: " <> usage())
     end
   end
 
   defp usage,
     do:
-      "mix host.fleet add NAME OWNER@ADDRESS --role loop|check --products A,B --dir PATH [--fleet FILE]"
+      "mix host.fleet add NAME OWNER@ADDRESS --role loop|check --products A,B --dir PATH [--fleet FILE] | mix host.fleet seats [--fleet FILE]"
 
   defp add(name, ssh, opts, deps) do
     path = fleet_path(opts)
@@ -85,6 +91,21 @@ defmodule Mix.Tasks.Host.Fleet do
     end
 
     :ok
+  end
+
+  defp seats(opts) do
+    fleet = ok(Fleet.read(fleet_path(opts)))
+
+    base =
+      case System.get_env("XDG_CONFIG_HOME") do
+        home when home in [nil, ""] -> Path.join(System.user_home!(), ".config")
+        home -> home
+      end
+
+    file = Path.join(base, "lagrange/heavy-seats.exs")
+    File.mkdir_p!(Path.dirname(file))
+    File.write!(file, Fleet.workstation_seats(fleet))
+    step("wrote", file)
   end
 
   defp fleet_path(opts) do
