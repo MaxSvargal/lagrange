@@ -237,7 +237,17 @@ defmodule Lagrange.Loop.Watch do
         opts[:staging] || []
       )
 
-    Map.put(decision, :staging, Lagrange.Loop.Staging.tick(root, commit, config, staging_opts))
+    decision
+    |> Map.put(:staging, Lagrange.Loop.Staging.tick(root, commit, config, staging_opts))
+    |> Map.put(
+      :pin_bump,
+      Lagrange.Loop.PinBump.tick(
+        root,
+        base,
+        config,
+        Keyword.merge([worktrees: opts[:worktrees]], opts[:pin_bump] || [])
+      )
+    )
   end
 
   @doc """

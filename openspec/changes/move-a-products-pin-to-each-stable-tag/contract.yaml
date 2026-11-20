@@ -1,0 +1,33 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-653/S1
+    test: test/lagrange/loop/pin_bump_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-653/S2
+    test: test/lagrange/loop/pin_bump_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-653/S3
+    test: test/lagrange/loop/pin_bump_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-653/S4
+    test: test/lagrange/loop/pin_bump_test.exs
+    app: lagrange_loop
+  - id: deployment/FR-487/S1
+    test: test/loop_host_stable_tag_test.exs
+    app: lagrange_host
+  - id: deployment/FR-487/S2
+    test: test/loop_host_stable_tag_test.exs
+    app: lagrange_host
+  - id: deployment/FR-487/S3
+    test: test/loop_host_stable_tag_test.exs
+    app: lagrange_host
+  - id: deployment/FR-487/S4
+    test: test/loop_host_stable_tag_test.exs
+    app: lagrange_host

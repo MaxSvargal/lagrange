@@ -42,6 +42,13 @@
     owner: "{{ lagrange_loop_prepush_owner }}"
     mode: "0755"
 
+- name: The helper that cuts the day's stable tag once green and the canary agree (deployment/FR-487)
+  ansible.builtin.copy:
+    src: lagrange-stable-tag
+    dest: "{{ lagrange_loop_stable_tag }}"
+    owner: "{{ lagrange_loop_prepush_owner }}"
+    mode: "0755"
+
 # A pool row naming another user is run as that user through lagrange-as, and nothing else is granted (deployment/FR-264, design D8).
 - name: The loop owner runs lagrange-as as each pool user and nothing else
   ansible.builtin.copy:
