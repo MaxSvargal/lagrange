@@ -18,10 +18,12 @@ heavy run to the seat that finishes first (`testing/FR-1347`), and the
    dev1 on 130 had no key at all, and 130's mirror forward key is a
    person's step (design D6 of the mirror change).
 4. Each product names the check host as a seat in its committed
-   `.gatehouse.exs`, so adding a check host is a commit in every product.
+   `.gatehouse.exs` (`packages/gatehouse/lib/gatehouse/heavy_run/remote.ex`
+   reads only that file), so adding a check host is a commit in every product.
 5. A seat with no recorded duration for a kind is passed over by
    `Gatehouse.HeavyRun.Route.decide/4`, so a new check host takes no run
-   until one of each kind is started on it by hand.
+   until one of each kind is started on it by hand
+   (`packages/gatehouse/lib/gatehouse/heavy_run/route.ex:27`).
 
 ## What Changes
 
