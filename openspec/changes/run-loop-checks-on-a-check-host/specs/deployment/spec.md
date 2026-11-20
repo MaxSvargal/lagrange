@@ -82,3 +82,14 @@ loop host.
 - **GIVEN** a loop host row whose repository has `env: %{"RESHER_TEST_PG" => "container"}` and a lane-gate seat
 - **WHEN** the converge writes the lane-gate settings and a gate run starts
 - **THEN** the settings carry `RESHER_TEST_PG=container` and the unit's environment has it
+
+### Requirement: `deployment/FR-470` - a run under the pinned toolchain finds phx_new
+The toolchain converge SHALL install the `phx_new` archive into the pinned
+Elixir's `MIX_HOME`, which mise sets for every run under the toolchain,
+whenever any account is to hold the archive, so a gate that generates a
+Phoenix project finds it on a fresh host as on one an operator fixed by hand.
+
+#### Scenario: a fresh host's toolchain holds phx_new {#deployment/FR-470/S1}
+- **GIVEN** a toolchain converge with `lagrange_toolchain_phx_new_accounts` set and a pinned Elixir whose `MIX_HOME` holds only hex
+- **WHEN** the converge runs
+- **THEN** `MIX_HOME/archives` holds a `phx_new-*` archive, and a second converge installs nothing

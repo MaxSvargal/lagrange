@@ -58,7 +58,8 @@ defmodule Gatehouse.HeavyRun.Remote do
 
     with true <- File.regular?(file),
          {rows, _} when is_list(rows) <- Code.eval_file(file),
-         seats when is_list(seats) <- rows[String.to_atom(repo)] do
+         seats when is_list(seats) <-
+           Enum.find_value(rows, fn {k, v} -> if to_string(k) == repo, do: v end) do
       for {name, opts} <- seats,
           seat = seat(to_string(name), Keyword.put_new(opts, :repo, repo), []),
           do: seat

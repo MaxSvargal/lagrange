@@ -22,6 +22,8 @@
   Verify: `cd packages/lagrange_host && mix test test/loop_host_lane_gate_warm_test.exs test/loop_host_lane_gate_test.exs` green.
 - [ ] 2.7 Write `deployment/FR-458/S1` first in `packages/lagrange_host/test/loop_host_lane_gate_env_test.exs`; it is red on the base, where `lane-gate.env.j2` carries no row env and `systemd-run` sets only `GATEHOUSE_LOCAL_ONLY`. Then write the row's `env` into the lane-gate settings and pass each to the unit with `--setenv`. Oracle: writing the env only into the settings file leaves the unit without it. {tokens: 30000}
   Verify: `cd packages/lagrange_host && mix test test/loop_host_lane_gate_env_test.exs test/loop_host_lane_gate_test.exs` green.
+- [ ] 2.8 Write `deployment/FR-470/S1` first in `packages/lagrange_host/test/toolchain_phx_new_home_test.exs` with a `mix` stub that writes under `MIX_HOME`; it is red on a base without the task. Then keep the `phx_new` task in `roles/toolchain/tasks/main.yml` that installs into the pinned `MIX_HOME` once. Oracle: installing per account under `~/.mix` leaves `MIX_HOME/archives` without it. {tokens: 30000}
+  Verify: `cd packages/lagrange_host && mix test test/toolchain_phx_new_home_test.exs test/loop_host_tools_test.exs` green.
 
 ## 3. Gates
 
