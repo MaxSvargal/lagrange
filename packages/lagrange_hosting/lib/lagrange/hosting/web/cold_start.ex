@@ -39,16 +39,60 @@ defmodule Lagrange.Hosting.Web.ColdStart do
 
   import Plug.Conn
 
+  alias Lagrange.Hosting.GatewayBackend
+  alias Lagrange.Hosting.Routing
   alias Lagrange.Hosting.Routing.CaddyClient
   alias Lagrange.Hosting.Routing.CaddyReconciler
   alias Lagrange.Hosting.Routing.HostResolution
-  alias Lagrange.Hosting.GatewayBackend
+  alias Lagrange.Hosting.Routing.PageSnapshot
   alias Lagrange.Hosting.Workers.ColdStartWorker
 
   require Logger
 
   # Seconds. Short: the page's refresh interval is what the requester feels.
   @default_retry_after 5
+
+  @probe_header "x-lagrange-snapshot-probe"
+
+  @swap_script ~S"""
+  (function () {
+    var live = false, held = null, tries = 0;
+    var banner = document.getElementById("lagrange-snapshot");
+    document.addEventListener("submit", function (event) {
+      if (live) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      held = { form: event.target, submitter: event.submitter || null };
+      if (banner) banner.textContent = "Waking up, your form is sent as soon as the site answers";
+    }, true);
+    function token(html) {
+      var doc = new DOMParser().parseFromString(html, "text/html");
+      var meta = doc.querySelector('meta[name="csrf-token"]');
+      var input = doc.querySelector('input[name="_csrf_token"]');
+      return (meta && meta.content) || (input && input.value) || null;
+    }
+    function send() {
+      live = true;
+      var form = held.form, submitter = held.submitter;
+      fetch(location.href, { cache: "no-store", credentials: "same-origin" })
+        .then(function (response) { return response.text(); })
+        .then(function (html) {
+          var fresh = token(html);
+          if (!fresh) return;
+          form.querySelectorAll('input[name="_csrf_token"]').forEach(function (input) { input.value = fresh; });
+        })
+        .catch(function () {})
+        .then(function () { form.requestSubmit(submitter); });
+    }
+    function probe() {
+      tries += 1;
+      fetch(location.href, { method: "HEAD", cache: "no-store", credentials: "omit", headers: { "x-lagrange-snapshot-probe": "1" } })
+        .then(function (response) { response.status === 503 ? later() : (held ? send() : location.reload()); }, later);
+    }
+    function later() { if (tries < 300) setTimeout(probe, 1000); }
+    later();
+  })();
+  """
 
   @impl Plug
   def init(opts), do: opts
@@ -160,9 +204,9 @@ defmodule Lagrange.Hosting.Web.ColdStart do
     wake(conn, environment_id)
   end
 
-  defp answer(conn, _host, _environment_id, %{state: state})
+  defp answer(conn, _host, environment_id, %{state: state})
        when state in [:starting, :provisioning] do
-    starting(conn)
+    waking(conn, environment_id)
   end
 
   defp answer(conn, host, environment_id, %{state: :running}) do
@@ -248,7 +292,7 @@ defmodule Lagrange.Hosting.Web.ColdStart do
   defp wake(conn, environment_id) do
     case ColdStartWorker.request(environment_id, visitor: true) do
       {:ok, _job} ->
-        starting(conn)
+        waking(conn, environment_id)
 
       {:error, reason} ->
         Logger.error(
@@ -257,6 +301,59 @@ defmodule Lagrange.Hosting.Web.ColdStart do
 
         unavailable(conn)
     end
+  end
+
+  defp waking(conn, environment_id) do
+    case snapshot(conn, environment_id) do
+      %PageSnapshot{} = page -> serve_snapshot(conn, page)
+      nil -> starting(conn)
+    end
+  end
+
+  defp snapshot(%Plug.Conn{method: method} = conn, environment_id)
+       when method in ["GET", "HEAD"] do
+    anonymous? =
+      Enum.all?(["cookie", "authorization", @probe_header], &(get_req_header(conn, &1) == []))
+
+    with true <- anonymous?,
+         {:ok, %PageSnapshot{} = page} <-
+           Routing.page_snapshot(environment_id, conn.request_path, authorize?: false) do
+      page
+    else
+      _none -> nil
+    end
+  end
+
+  defp snapshot(_conn, _environment_id), do: nil
+
+  defp serve_snapshot(conn, %PageSnapshot{} = page) do
+    body =
+      if page.content_type =~ ~r/html/i, do: marked(page.body), else: page.body
+
+    conn
+    |> put_resp_header("content-type", page.content_type)
+    |> put_resp_header("cache-control", "no-store")
+    |> put_resp_header("x-lagrange-snapshot", DateTime.to_iso8601(page.captured_at))
+    |> send_resp(200, body)
+    |> halt()
+  end
+
+  defp marked(html) do
+    case :binary.matches(html, ["</body>", "</BODY>", "</Body>"]) do
+      [] ->
+        html <> snapshot_mark()
+
+      matches ->
+        {at, _length} = List.last(matches)
+        binary_part(html, 0, at) <> snapshot_mark() <> binary_part(html, at, byte_size(html) - at)
+    end
+  end
+
+  defp snapshot_mark do
+    """
+    <div id="lagrange-snapshot" role="status" style="position:fixed;inset:auto 0 0 0;z-index:2147483647;padding:.5rem 1rem;font:14px/1.4 ui-sans-serif,system-ui,sans-serif;text-align:center;background:#18181b;color:#fafafa">Saved copy, the live site opens in a moment</div>
+    <script>#{@swap_script}</script>
+    """
   end
 
   defp starting(conn) do
