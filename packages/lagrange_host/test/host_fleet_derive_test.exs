@@ -97,6 +97,26 @@ defmodule LagrangeHost.HostFleetDeriveTest do
     assert message =~ path
   end
 
+  @tag scenario: "deployment/FR-484/S2"
+  test "a workstation's key reaches the check hosts only", %{tmp_dir: dir} do
+    path = Path.join(dir, "fleet.exs")
+
+    File.write!(
+      path,
+      inspect(%{hosts: @hosts, workstations: [%{name: "mac", key: "ssh-ed25519 KEYMAC"}]},
+        limit: :infinity
+      )
+    )
+
+    {:ok, fleet} = Fleet.read(path)
+
+    assert {:ok, check} = Fleet.derive(fleet, "check")
+    assert {:ok, dev} = Fleet.derive(fleet, "dev")
+
+    assert "restrict ssh-ed25519 KEYMAC" in check.authorized
+    refute Enum.any?(dev.authorized, &(&1 =~ "KEYMAC"))
+  end
+
   test "an unknown role or a missing ssh is refused, naming the row", %{tmp_dir: dir} do
     path = Path.join(dir, "fleet.exs")
 

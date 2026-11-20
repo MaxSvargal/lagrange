@@ -4,7 +4,8 @@ defmodule LagrangeHost.Fleet do
   each row a host's `name`, `ssh` (`owner@address`), `role` (`:loop` or `:check`), `products`,
   `dir`, and the recorded public keys `host_key` and `fleet_key`. A product's hosts in row
   order form its forward chain; a loop host routes heavy runs to each check host holding one
-  of its products.
+  of its products. `workstations`, each a `name` and a public `key`, are authorized on every
+  check host (`deployment/FR-484`).
   """
 
   @roles [:loop, :check]
@@ -188,7 +189,9 @@ defmodule LagrangeHost.Fleet do
 
   defp authorized(fleet, me) do
     prefix = if me.role == :check, do: "restrict", else: @git_shell
-    for %{fleet_key: key} <- clients(fleet, me), is_binary(key), do: "#{prefix} #{key}"
+
+    hosts = for %{fleet_key: key} <- clients(fleet, me), is_binary(key), do: "#{prefix} #{key}"
+    hosts ++ workstations(fleet, me)
   end
 
   defp seats(_fleet, %{role: :check}), do: nil
@@ -209,6 +212,12 @@ defmodule LagrangeHost.Fleet do
         inspect(rows, pretty: true, limit: :infinity) <> "\n"
     end
   end
+
+  defp workstations(fleet, %{role: :check}),
+    do:
+      for(%{key: key} <- Map.get(fleet, :workstations, []), is_binary(key), do: "restrict #{key}")
+
+  defp workstations(_fleet, _me), do: []
 
   defp shared(a, b), do: Enum.filter(a.products, &(&1 in b.products))
 
