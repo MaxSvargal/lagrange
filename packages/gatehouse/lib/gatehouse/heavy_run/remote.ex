@@ -180,15 +180,12 @@ defmodule Gatehouse.HeavyRun.Remote do
   """
   @spec run(map(), seat()) :: {:ran, integer()} | {:refused, String.t()}
   def run(ticket, seat) do
-    offload = offload()
     root = ticket["root"] || ticket["cwd"]
     head = Gatehouse.Gates.clean_head(root)
     gate = gate(Seat.ticket_kind(ticket))
     started = System.monotonic_time(:millisecond)
 
-    with {:ok, tree, commit} <- File.cd!(root, fn -> tree(offload, head, root) end),
-         {:ok, base} <- File.cd!(root, fn -> apply(offload, :base, [seat.remote]) end),
-         {:ok, bundle} <- File.cd!(root, fn -> apply(offload, :bundle, [base, commit]) end) do
+    with {:ok, tree, bundle} <- pack(seat, root, head) do
       try do
         case stream(seat, gate, bundle, started) do
           # `ssh` exits 255 for its own failure: the host may still be running
@@ -215,6 +212,170 @@ defmodule Gatehouse.HeavyRun.Remote do
       end
     else
       {:error, reason} -> {:refused, reason}
+    end
+  end
+
+  # `rev`, a clean HEAD as it is, else the working tree as a commit, bundled
+  # over the newest base `seat.remote` holds: its tree and the bundle's file.
+  defp pack(seat, root, rev) do
+    offload = offload()
+
+    File.cd!(root, fn ->
+      with {:ok, tree, commit} <- tree(offload, rev, root),
+           {:ok, base} <- apply(offload, :base, [seat.remote]),
+           {:ok, bundle} <- apply(offload, :bundle, [base, commit]),
+           do: {:ok, tree, bundle}
+    end)
+  end
+
+  @doc """
+  Sends `rev` of `root` (the clean HEAD, else the working tree, when nil) to
+  `lagrange-lane-gate REPO GATE` on `seat`, with `--detach` when `detach?`
+  (`testing/FR-1446`). Attached, it streams the run and records a green
+  prepush of the clean HEAD's tree as `run/2` does; `{:ran, status}` once the
+  host started it. Detached, `{:detached, id}` once the host started the run,
+  else `{:refused, reason}` either way.
+  """
+  @spec start(seat(), Path.t(), String.t(), keyword()) ::
+          {:ran, integer()} | {:detached, String.t()} | {:refused, String.t()}
+  def start(seat, root, gate, opts \\ []) do
+    head = Gatehouse.Gates.clean_head(root)
+
+    with {:ok, rev} <- rev(root, opts[:ref], head),
+         {:ok, tree, bundle} <- pack(seat, root, rev) do
+      try do
+        if opts[:detach],
+          do: detach(seat, gate, bundle),
+          else: attached(seat, gate, bundle, tree, head, root)
+      after
+        File.rm(bundle)
+      end
+    else
+      {:error, reason} -> {:refused, reason}
+    end
+  end
+
+  defp rev(_root, nil, head), do: {:ok, head}
+
+  defp rev(root, ref, _head) do
+    case System.cmd("git", ["rev-parse", "--verify", "-q", ref <> "^{commit}"], cd: root) do
+      {sha, 0} -> {:ok, String.trim(sha)}
+      _ -> {:error, "#{ref} names no commit"}
+    end
+  end
+
+  defp attached(seat, gate, bundle, tree, head, root) do
+    case stream(seat, gate, bundle, System.monotonic_time(:millisecond)) do
+      {:started, host_tree, status} ->
+        if status == 0 and gate == "prepush" and head != nil and host_tree == tree,
+          do: Gatehouse.Gates.record_commit("prepush", head, root)
+
+        {:ran, status}
+
+      refused ->
+        refused
+    end
+  end
+
+  defp detach(seat, gate, bundle) do
+    {status, lines} = follow(seat, [gate, "--detach"], bundle)
+
+    case {status, Enum.find_value(lines, &detached_id/1)} do
+      {0, id} when is_binary(id) -> {:detached, id}
+      _ -> {:refused, "refused the run (exit #{status})"}
+    end
+  end
+
+  defp detached_id(line) do
+    case Regex.run(~r/^lane-gate: run (\S+) of \S+ detached$/, line) do
+      [_, id] -> id
+      _ -> nil
+    end
+  end
+
+  @doc """
+  Runs `lagrange-lane-gate REPO ARGS` on `seat` with the file `stdin` (none
+  when nil), printing each line as it comes; its exit and lines.
+  """
+  @spec follow(seat(), [String.t()], Path.t() | nil) :: {integer(), [String.t()]}
+  def follow(seat, args, stdin) do
+    port =
+      Port.open({:spawn_executable, System.find_executable("sh")}, [
+        :binary,
+        :exit_status,
+        :stderr_to_stdout,
+        {:line, 65_536},
+        {:env, port_env()},
+        args: [
+          "-c",
+          ~S(f="$1"; shift; exec ssh "$@" < "$f"),
+          "sh",
+          stdin || "/dev/null" | @ssh ++ [seat.host, "lagrange-lane-gate", seat.repo | args]
+        ]
+      ])
+
+    echo(port, [], "")
+  end
+
+  defp echo(port, lines, partial) do
+    receive do
+      {^port, {:data, {:noeol, part}}} ->
+        echo(port, lines, partial <> part)
+
+      {^port, {:data, {:eol, part}}} ->
+        line = partial <> part
+        IO.puts(line)
+        echo(port, [line | lines], "")
+
+      {^port, {:exit_status, status}} ->
+        {status, Enum.reverse(lines)}
+    end
+  end
+
+  @doc """
+  Records the verdict of the last ended run among `lines`, the state lines of
+  `deployment/FR-483`, on its tree, once per run, and a green prepush of the
+  clean HEAD's tree as the HEAD's pass (`testing/FR-1446`).
+  """
+  @spec settle(seat(), Path.t(), [String.t()]) :: :ok
+  def settle(seat, root, lines) do
+    case lines |> Enum.map(&ended/1) |> Enum.reject(&is_nil/1) |> List.last() do
+      nil -> :ok
+      {run, gate, tree, status} -> settle(seat, root, run, gate, tree, status)
+    end
+  end
+
+  defp settle(seat, root, run, gate, tree, status) do
+    unless (Gatehouse.Verdicts.fetch(root, tree, gate) || %{})["run"] == run do
+      Gatehouse.Verdicts.record(root, %{
+        tree: tree,
+        gate: gate,
+        status: if(status == 0, do: "ok", else: "failed"),
+        seat: seat.name,
+        run: run
+      })
+    end
+
+    head = Gatehouse.Gates.clean_head(root)
+
+    if status == 0 and gate == "prepush" and head != nil and tree_of(root, head) == tree,
+      do: Gatehouse.Gates.record_commit("prepush", head, root)
+
+    :ok
+  end
+
+  defp tree_of(root, rev) do
+    {tree, 0} = System.cmd("git", ["rev-parse", rev <> "^{tree}"], cd: root)
+    String.trim(tree)
+  end
+
+  defp ended(line) do
+    case Regex.run(
+           ~r/^lane-gate: run (\S+) of \S+, gate (\S+), tree ([0-9a-f]+), exit (\d+)$/,
+           line
+         ) do
+      [_, run, gate, tree, status] -> {run, gate, tree, String.to_integer(status)}
+      _ -> nil
     end
   end
 

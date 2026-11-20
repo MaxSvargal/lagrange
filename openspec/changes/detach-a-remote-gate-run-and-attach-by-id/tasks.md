@@ -10,8 +10,10 @@
 
 ## 2. Workstation
 
-- [ ] 2.1 Write `testing/FR-1446/S1` to `S3` first in `packages/gatehouse/test/mix/tasks/gatehouse_remote_test.exs`, with a stub `ssh` on the scoped `PATH`; red on the base, where `mix gatehouse.remote` does not exist. Then add the task and `Gatehouse.HeavyRun.Remote.start/4`, `follow/3` and the verdict record. Oracle: recording on every state line, `running` included, records a `failed` row in S3. {tokens: 50000}
+- [x] 2.1 Write `testing/FR-1446/S1` to `S3` first in `packages/gatehouse/test/mix/tasks/gatehouse_remote_test.exs`, with a stub `ssh` on the scoped `PATH`; red on the base, where `mix gatehouse.remote` does not exist. Then add the task and `Gatehouse.HeavyRun.Remote.start/4`, `follow/3` and the verdict record. Oracle: recording on every state line, `running` included, records a `failed` row in S3. {tokens: 50000}
   Verify: `cd packages/gatehouse && mix test test/mix/tasks/gatehouse_remote_test.exs test/gatehouse/lane_gate_keepalive_test.exs` green.
+  Fault-injection: settling every state line, `running` read as a failure, before the lost-connection branch records a row in S3.
+  Caught-by: `testing/FR-1446/S3`.
 
 ## 3. Close
 
