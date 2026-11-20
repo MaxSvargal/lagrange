@@ -21,7 +21,7 @@ defmodule LagrangeHost.HostFleetAddTest do
       inspect(%{
         hosts: [
           %{name: "dev", ssh: "dev1@10.0.0.1", role: :loop, products: ["lagrange"], dir: "dev"},
-          %{name: "other", ssh: "o@10.0.0.2", role: :loop, products: ["axonn"], dir: "other"}
+          %{name: "other", ssh: "o@10.0.0.2", role: :loop, products: ["shop"], dir: "other"}
         ]
       })
     )

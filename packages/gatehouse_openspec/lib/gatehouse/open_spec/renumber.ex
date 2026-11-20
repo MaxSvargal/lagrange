@@ -94,11 +94,7 @@ defmodule Gatehouse.OpenSpec.Renumber do
     with {fork, 0} <- git(root, ["merge-base", base, "HEAD"]),
          {diff, 0} <- git(root, ["diff", "--name-only", String.trim(fork)]),
          {new, 0} <- git(root, ["ls-files", "--others", "--exclude-standard"]) do
-      own =
-        root
-        |> Path.join("#{dir}/changes/#{change}/**/*")
-        |> Path.wildcard(match_dot: true)
-        |> Enum.map(&Path.relative_to(&1, root))
+      own = Gatehouse.SourceRules.listed(root, "#{dir}/changes/#{change}/**", excluded: true)
 
       outside =
         (diff <> new)

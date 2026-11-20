@@ -29,7 +29,7 @@ defmodule LagrangeHost.HostFleetDeriveTest do
       name: "loop2",
       ssh: "loop@10.0.0.3",
       role: :loop,
-      products: ["lagrange", "axonn"],
+      products: ["lagrange", "shop"],
       host_key: "ssh-ed25519 HOSTLOOP2",
       fleet_key: "ssh-ed25519 KEYLOOP2"
     }
