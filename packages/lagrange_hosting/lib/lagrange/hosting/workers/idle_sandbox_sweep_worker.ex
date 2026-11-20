@@ -50,6 +50,7 @@ defmodule Lagrange.Hosting.Workers.IdleSandboxSweepWorker do
 
   alias Lagrange.Hosting.Environment
   alias Lagrange.Hosting.Lifecycle
+  alias Lagrange.Hosting.Routing.SnapshotCapture
   alias Lagrange.Hosting.SandboxRecord
   alias Lagrange.Hosting.Workers.RequestActivityScrapeWorker
 
@@ -161,6 +162,8 @@ defmodule Lagrange.Hosting.Workers.IdleSandboxSweepWorker do
   # transition, writes the operation record, and fails the record when the
   # mechanism refuses. A direct `mark_stopped` leaves a container running.
   defp stop(sandbox_id) do
+    _ = SnapshotCapture.capture(sandbox_id)
+
     case Lifecycle.stop_sandbox(sandbox_id, reason: :idle) do
       {:ok, _record} ->
         Logger.info("sandbox: stopped #{sandbox_id} for idleness")
