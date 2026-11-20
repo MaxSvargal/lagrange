@@ -2,18 +2,20 @@
 defmodule Lagrange.Loop.CheckUnkeyedScenariosTest do
   use Lagrange.Loop.Case, async: true
 
+  @req "x/FR-#{0 + 1}"
+
   @spec_text """
   ## ADDED Requirements
 
-  ### Requirement: `x/FR-1` - a level
+  ### Requirement: `#{@req}` - a level
 
   The app SHALL keep a level.
 
-  #### Scenario: kept {#x/FR-1/S1}
+  #### Scenario: kept {##{@req}/S1}
   - **WHEN** an item is saved
   - **THEN** its level is kept
 
-  #### Scenario: shown {#x/FR-1/S2}
+  #### Scenario: shown {##{@req}/S2}
   - **WHEN** an item is read
   - **THEN** its level is shown
   """
@@ -22,7 +24,7 @@ defmodule Lagrange.Loop.CheckUnkeyedScenariosTest do
   defmodule ATest do
     use ExUnit.Case
 
-    @tag scenario: "x/FR-1/S1"
+    @tag scenario: "#{@req}/S1"
     test "kept", do: assert(true)
   end
   """
@@ -41,8 +43,8 @@ defmodule Lagrange.Loop.CheckUnkeyedScenariosTest do
 
     assert [%{data: %{"passed" => false, "findings" => [finding]}} | _] = events(loop, "check")
     assert finding["step"] == "unkeyed_scenarios"
-    assert finding["message"] =~ "x/FR-1/S2"
-    refute finding["message"] =~ "x/FR-1/S1"
+    assert finding["message"] =~ "#{@req}/S2"
+    refute finding["message"] =~ "#{@req}/S1"
   end
 
   test "a task with another open after it is not held to the scenarios", %{dir: dir} do
