@@ -48,9 +48,10 @@ defmodule Mix.Tasks.Host.Converge do
       {:error, message} -> Mix.raise("host.converge: #{message}")
     end
 
+    fleet = fleet_args(config, root, limit)
     LagrangeHost.Tools.ensure(config, root)
     LagrangeHost.Tools.ensure_dir(config, root, LagrangeHost.ansible_dir())
-    args = forwarded ++ Enum.drop(extra, 1)
+    args = forwarded ++ Enum.drop(extra, 1) ++ fleet
     check = opts[:check] || opts[:dry_run]
 
     if opts[:dry_run] do
@@ -149,6 +150,28 @@ defmodule Mix.Tasks.Host.Converge do
     do: own_options(rest, [{:host, name} | opts], fwd)
 
   defp own_options([arg | rest], opts, fwd), do: own_options(rest, opts, [arg | fwd])
+
+  # The fleet's values for this host as one variables file (`deployment/FR-479`).
+  defp fleet_args(%{fleet: nil}, _root, _limit), do: []
+
+  defp fleet_args(config, root, limit) do
+    with {:ok, name} <- fleet_host(config, root, limit),
+         {:ok, vars} <- LagrangeHost.Fleet.vars(config, root, name) do
+      file =
+        Path.join(System.tmp_dir!(), "lagrange-fleet-#{System.unique_integer([:positive])}.json")
+
+      File.write!(file, JSON.encode!(vars))
+      ["-e", "@" <> file]
+    else
+      {:error, message} -> Mix.raise("host.converge: #{message}")
+    end
+  end
+
+  defp fleet_host(_config, _root, name) when is_binary(name), do: {:ok, name}
+
+  defp fleet_host(config, root, nil) do
+    with {:ok, host} <- LagrangeHost.Inventory.resolve(config, root, nil), do: {:ok, host.name}
+  end
 
   defp limit(_config, _root, nil), do: nil
 

@@ -9,6 +9,7 @@ defmodule LagrangeHost.Fleet do
 
   @roles [:loop, :check]
   @mirror_root "/srv/git"
+  @key "/etc/lagrange/fleet.key"
   @git_shell ~s(restrict,command="git-shell -c \\"$SSH_ORIGINAL_COMMAND\\"")
 
   @type row :: %{required(:name) => String.t(), optional(atom()) => term()}
@@ -20,6 +21,49 @@ defmodule LagrangeHost.Fleet do
           known_hosts: [String.t()],
           seats: String.t() | nil
         }
+
+  @doc """
+  The extra variables of host `name`'s converge when `config` names a fleet (`deployment/FR-479`):
+  `lagrange_fleet` with the derived values, and `lagrange_loop_repos` with the derived forward in
+  each row that sets none. Nil without a fleet.
+  """
+  @spec vars(LagrangeHost.config(), Path.t(), String.t()) ::
+          {:ok, map() | nil} | {:error, String.t()}
+  def vars(%{fleet: nil}, _root, _name), do: {:ok, nil}
+
+  def vars(config, root, name) do
+    path = Path.expand(config.fleet, root)
+    hand = LagrangeHost.Inventory.value(config, root, "lagrange_loop_check_hosts")
+
+    with :ok <- no_hand_rows(hand, path),
+         {:ok, fleet} <- read(path),
+         {:ok, derived} <- derive(fleet, name),
+         {:ok, rows} <- LagrangeHost.Inventory.loop_rows(config, root) do
+      repos =
+        for row <- rows.repos do
+          case derived.forwards[row["name"]] do
+            url when is_binary(url) and not is_map_key(row, "forward") ->
+              Map.merge(row, %{"forward" => url, "forward_key" => @key})
+
+            _ ->
+              row
+          end
+        end
+
+      {:ok,
+       %{
+         "lagrange_fleet" => Map.new(derived, fn {k, v} -> {to_string(k), v} end),
+         "lagrange_loop_repos" => repos
+       }}
+    end
+  end
+
+  defp no_hand_rows(hand, _path) when hand in [nil, []], do: :ok
+
+  defp no_hand_rows(_hand, path),
+    do:
+      {:error,
+       "the inventory sets lagrange_loop_check_hosts, and the fleet #{path} derives them; remove the rows"}
 
   @doc "The fleet at `path`, or the first refusal naming the file and the row."
   @spec read(Path.t()) :: {:ok, t()} | {:error, String.t()}
