@@ -241,7 +241,7 @@ defmodule LagrangeWeb.Shell.ContentSecurityPolicyTest do
 
       for conn <- [
             run(fn ->
-              ExtendedRouter.call(conn(:get, "/organizations"), ExtendedRouter.init([]))
+              ExtendedRouter.call(conn(:get, "/fixture"), ExtendedRouter.init([]))
             end),
             run(fn -> ExtendedRouter.lagrange_layouts(conn(), []) end)
           ] do
@@ -266,7 +266,7 @@ defmodule LagrangeWeb.Shell.ContentSecurityPolicyTest do
     test "an endpoint's own policy, set ahead of the router, is the only one sent" do
       start_supervised!({Endpoint, secret_key_base: String.duplicate("e", 64)})
 
-      for path <- ["/sign-in", "/organizations"] do
+      for path <- ["/sign-in", "/fixture"] do
         conn = dispatch(build_conn(), Endpoint, :get, path, nil)
         assert enforced(conn) == [Endpoint.policy()], path
         assert policies(conn) == [], path

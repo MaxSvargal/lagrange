@@ -281,6 +281,17 @@ defmodule Lagrange.Accounts.Invitation do
   end
 
   @doc """
+  Where an invitation stands for the page its link opens (`accounts/FR-023/S1`).
+  """
+  @spec state(t()) :: :pending | :expired | :superseded | :already_accepted
+  def state(%__MODULE__{accepted_at: at}) when not is_nil(at), do: :already_accepted
+  def state(%__MODULE__{superseded_by_id: id}) when not is_nil(id), do: :superseded
+
+  def state(%__MODULE__{expires_at: expires_at}) do
+    if DateTime.compare(expires_at, DateTime.utc_now()) == :gt, do: :pending, else: :expired
+  end
+
+  @doc """
   The `t:Lagrange.Accounts.Invitation.Refused.reason/0` inside an error returned by
   `:accept`, or `nil` when the error is something else.
 

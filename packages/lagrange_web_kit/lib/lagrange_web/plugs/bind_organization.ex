@@ -25,6 +25,8 @@ defmodule LagrangeWeb.Plugs.BindOrganization do
   @moduledoc tier: :internal, facade: "LagrangeWeb.Router"
   @behaviour Plug
 
+  use Gettext, backend: LagrangeWeb.Gettext
+
   import Plug.Conn
   import Phoenix.Controller, only: [redirect: 2, put_flash: 3]
 
@@ -91,7 +93,7 @@ defmodule LagrangeWeb.Plugs.BindOrganization do
   defp unbind(conn, user, tenant_id, reason) do
     message =
       (reason == :refused_by_product && Binding.refusal_message(user, tenant_id)) ||
-        LagrangeWeb.OrganizationHTML.refusal_message(reason)
+        refusal_message(reason)
 
     Lagrange.Accounts.Telemetry.binding_ended(user.id, tenant_id, reason)
 
@@ -102,6 +104,20 @@ defmodule LagrangeWeb.Plugs.BindOrganization do
     |> redirect(to: "/organizations")
     |> halt()
   end
+
+  defp refusal_message(state)
+       when state in [:tenant_provisioning, :tenant_suspended, :tenant_offboarding],
+       do: LagrangeWeb.Plugs.LoadScope.refusal_message(state)
+
+  defp refusal_message(:not_bound), do: gettext("No organization was named.")
+
+  defp refusal_message(:refused_by_product),
+    do: gettext("This organization is not admitting you at the moment.")
+
+  defp refusal_message(:password_change_required),
+    do: gettext("This organization asks you to set a new password before you continue.")
+
+  defp refusal_message(_other), do: gettext("That organization is not available to you.")
 
   # Mirrors `LagrangeWeb.Plugs.LoadScope`'s refusal: a status plus a header
   # naming the reason.

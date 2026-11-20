@@ -82,9 +82,12 @@ end
 
   `lagrange_routes/1` takes `layouts:` (a module with `root/1` and `auth/1`,
   which also gives `/sign-in`, `/register` and `/reset` pages of their own),
-  `auth_overrides:` (in place of the kit's) and `except:` (any of `:auth`,
-  `:organizations`, `:invitations`). A group left out answers not found, so
-  remove the links to it too.
+  `auth_overrides:` (in place of the kit's) and `except:` (`:auth`). A group left out answers not found, so remove the links
+  to it too. The organization picker (`/organizations`), the invitation page
+  (`/invitations/:id`) and the export link (`/exports/:token`) are the
+  product's, built on `LagrangeWeb.SessionBinding`,
+  `Lagrange.Accounts.Invitation.state/1` and
+  `Lagrange.Tenancy.download_export/2`.
 
 - With no `migration_apps`, the repo migrates the kernel's layers, the
   `migrations_path/0` of each extension the product runs, then its own.

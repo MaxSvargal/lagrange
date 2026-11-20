@@ -7,6 +7,8 @@
 - `LagrangeWeb.Shell.Router`, `LagrangeWeb.Shell.Hooks` and `LagrangeWeb.Shell.Live.RunFeed` are `LagrangeWeb.Router`, `LagrangeWeb.Hooks` and `LagrangeWeb.RunFeed` (`web-shell/FR-445`). `mix lagrange_kernel.upgrade` rewrites a product's references.
 ### Breaking
 
+- `LagrangeWeb.OrganizationController`, `LagrangeWeb.InvitationController`, `LagrangeWeb.ExportController`, their HTML modules and templates, and the `:organizations` and `:invitations` route groups are removed (`web-shell/FR-410`). `lagrange_routes/1` mounts sign-in and the webhook only, and `except:` takes `:auth` alone. The product serves `/organizations`, `/invitations/:id` and `/exports/:token` in its own look and words, on `LagrangeWeb.SessionBinding` (`enter/3`, `refusal_status/1`, `creation_status/1`, `creation_form/1`, `web-shell/FR-446`), `Lagrange.Accounts.Invitation.state/1` and `Lagrange.Tenancy.download_export/2`. The kit's plugs still redirect an unbound member to `/organizations`.
+
 - The kit's browser events are `lagrange:<name>` and its response headers `x-lagrange-<name>`; the slot health check asks `/_lagrange/serving`. `mix lagrange_web_kit.upgrade`, run by `mix lagrange.upgrade`, rewrites a product's `axonn:` kit events, `x-axonn-` kit headers and `/_axonn/serving` in its `lib`, `assets`, `dev`, `test` and `ops/caddy` sources, and leaves its own names (`web-shell/FR-416`, `web-shell/FR-417`).
 - `LagrangeWeb.OrganizationController.join/2`, `LagrangeWeb.OrganizationHTML.join_offers/1` and the `POST /organizations/:tenant_id/join` route are removed with email-domain joining. The organizations pages offer creating one and the invitations.
 
@@ -78,6 +80,8 @@
     their off-origin redirects answer a `GET`.
 
 ### Breaking
+
+- `LagrangeWeb.OrganizationController`, `LagrangeWeb.InvitationController`, `LagrangeWeb.ExportController`, their HTML modules and templates, and the `:organizations` and `:invitations` route groups are removed (`web-shell/FR-410`). `lagrange_routes/1` mounts sign-in and the webhook only, and `except:` takes `:auth` alone. The product serves `/organizations`, `/invitations/:id` and `/exports/:token` in its own look and words, on `LagrangeWeb.SessionBinding` (`enter/3`, `refusal_status/1`, `creation_status/1`, `creation_form/1`, `web-shell/FR-446`), `Lagrange.Accounts.Invitation.state/1` and `Lagrange.Tenancy.download_export/2`. The kit's plugs still redirect an unbound member to `/organizations`.
 
 - The studio shell's modules moved into the product (`web-shell/FR-444`);
   `mix lagrange_kernel.upgrade` names each reference a product keeps. Gone:
@@ -173,6 +177,8 @@
 ## 0.1.0
 
 ### Breaking
+
+- `LagrangeWeb.OrganizationController`, `LagrangeWeb.InvitationController`, `LagrangeWeb.ExportController`, their HTML modules and templates, and the `:organizations` and `:invitations` route groups are removed (`web-shell/FR-410`). `lagrange_routes/1` mounts sign-in and the webhook only, and `except:` takes `:auth` alone. The product serves `/organizations`, `/invitations/:id` and `/exports/:token` in its own look and words, on `LagrangeWeb.SessionBinding` (`enter/3`, `refusal_status/1`, `creation_status/1`, `creation_form/1`, `web-shell/FR-446`), `Lagrange.Accounts.Invitation.state/1` and `Lagrange.Tenancy.download_export/2`. The kit's plugs still redirect an unbound member to `/organizations`.
 
 - `LagrangeWeb.Telemetry`, with `metrics/0` and `start_link/1`, is gone: the
   product owns its telemetry module, and the kit's events are `[:lagrange, ...]`
