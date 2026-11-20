@@ -12,8 +12,10 @@
   Verify: `cd packages/lagrange_host && mix test test/loop_host_fleet_test.exs --include local_play` green.
   Fault-injection: the authorized lines written as the whole `authorized_keys` with `copy`
   Caught-by: `deployment/FR-480/S1` (the person's key is gone)
-- [ ] 1.4 After 1.2, write `deployment/FR-481/S1` and `S2` first in `packages/lagrange_host/test/host_fleet_add_test.exs` with scripted runners; red with no task. Then add `mix host.fleet add`. Oracle: converging every host instead of those sharing a product converges `other` and fails S1. {tokens: 50000}
+- [x] 1.4 After 1.2, write `deployment/FR-481/S1` and `S2` first in `packages/lagrange_host/test/host_fleet_add_test.exs` with scripted runners; red with no task. Then add `mix host.fleet add`. Oracle: converging every host instead of those sharing a product converges `other` and fails S1. {tokens: 50000}
   Verify: `cd packages/lagrange_host && mix test test/host_fleet_add_test.exs` green.
+  Fault-injection: every other host converged instead of `Fleet.sharing/2`
+  Caught-by: `deployment/FR-481/S1` (`other` converged)
 
 ## 2. Real hosts
 
