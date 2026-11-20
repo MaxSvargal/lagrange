@@ -23,7 +23,13 @@ defmodule LagrangeConsoleWeb.Test.ChartLive do
   @impl Phoenix.LiveView
   def render(assigns) do
     ~H"""
-    <.live_component module={LagrangeConsoleWeb.Chart} id="cpu" title="dev1 CPU" reader={@reader} unit={@unit} />
+    <.live_component
+      module={LagrangeConsoleWeb.Chart}
+      id="cpu"
+      title="dev1 CPU"
+      reader={@reader}
+      unit={@unit}
+    />
     """
   end
 end

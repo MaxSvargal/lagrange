@@ -100,7 +100,13 @@ defmodule LagrangeConsoleWeb.EnrollLive do
       </p>
       <form id="enroll" phx-submit="enroll">
         <label>Password (12 characters or more)
-        <input type="password" name="enroll[password]" autocomplete="new-password" minlength="12" required /></label>
+        <input
+          type="password"
+          name="enroll[password]"
+          autocomplete="new-password"
+          minlength="12"
+          required
+        /></label>
         <label>
           Code from the authenticator
           <input

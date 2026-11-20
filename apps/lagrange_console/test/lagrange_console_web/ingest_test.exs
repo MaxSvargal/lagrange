@@ -8,7 +8,9 @@ defmodule LagrangeConsoleWeb.IngestTest do
       Lagrange.Observability.enroll_source!(
         "console-#{System.unique_integer([:positive])}",
         :server,
-        "ops", authorize?: false)
+        "ops",
+        authorize?: false
+      )
 
     ingest = fn conn, token ->
       conn

@@ -122,7 +122,12 @@ defmodule LagrangeConsoleWeb.MachinesLive do
           <% else %>
             <div class="facts" id="facts">
               <span data-fact="enrolled">enrolled as <b>{@machine.source.kind}</b></span>
-              <span data-fact="cores">cores <b><%= if @cores == :not_collected do %><Parts.miss /><% else %>{round(@cores)}<% end %></b></span>
+              <span data-fact="cores">cores
+              <b><%= if @cores == :not_collected do %>
+                <Parts.miss />
+              <% else %>
+                {round(@cores)}
+              <% end %></b></span>
               <span data-fact="os">OS <Parts.miss /></span>
               <span data-fact="memory">RAM <Parts.miss /></span>
               <span data-fact="uptime">up <Parts.miss /></span>
@@ -130,7 +135,9 @@ defmodule LagrangeConsoleWeb.MachinesLive do
             </div>
 
             <div class="panel" id="disks">
-              <div class="ph"><h2>Disk used per mount</h2><span class="sub">days until full at the last 7 days' rate</span></div>
+              <div class="ph">
+                <h2>Disk used per mount</h2><span class="sub">days until full at the last 7 days' rate</span>
+              </div>
               <div class="pb">
                 <%= if @disks == :not_collected do %>
                   <Parts.miss />
@@ -139,7 +146,11 @@ defmodule LagrangeConsoleWeb.MachinesLive do
                     <li :for={d <- @disks} data-mount={d.mount}>
                       <span class="grow">{d.mount}</span>
                       <span class="num">{Figures.gb(d.used)} used</span>
-                      <span class="free"><%= if d.free do %>{Figures.gb(d.free)} free<% else %><Parts.miss /><% end %></span>
+                      <span class="free"><%= if d.free do %>
+                        {Figures.gb(d.free)} free
+                      <% else %>
+                        <Parts.miss />
+                      <% end %></span>
                       <span class="full">{full(d.full_in_days)}</span>
                     </li>
                   </ul>
@@ -156,7 +167,9 @@ defmodule LagrangeConsoleWeb.MachinesLive do
                 reader={Reads.reader(Figures.metrics().cpu, @machine.source)}
               />
               <div class="panel" id="cpu-by-mode">
-                <div class="ph"><h2>CPU busy % by mode</h2></div>
+                <div class="ph">
+                  <h2>CPU busy % by mode</h2>
+                </div>
                 <div class="pb"><Parts.miss /></div>
               </div>
               <.live_component
@@ -170,10 +183,16 @@ defmodule LagrangeConsoleWeb.MachinesLive do
                 id="chart-memory"
                 title="Memory used"
                 unit="GB"
-                reader={Reads.reader(Figures.metrics().memory, @machine.source, %{"system.memory.state" => "used"})}
+                reader={
+                  Reads.reader(Figures.metrics().memory, @machine.source, %{
+                    "system.memory.state" => "used"
+                  })
+                }
               />
               <div class="panel" id="page-cache">
-                <div class="ph"><h2>Page cache</h2></div>
+                <div class="ph">
+                  <h2>Page cache</h2>
+                </div>
                 <div class="pb"><Parts.miss /></div>
               </div>
               <.live_component
@@ -189,25 +208,33 @@ defmodule LagrangeConsoleWeb.MachinesLive do
                 reader={Reads.reader(Figures.metrics().run_queue, @machine.source)}
               />
               <div class="panel" id="beam-processes">
-                <div class="ph"><h2>BEAM processes</h2></div>
+                <div class="ph">
+                  <h2>BEAM processes</h2>
+                </div>
                 <div class="pb"><Parts.miss /></div>
               </div>
             </div>
 
             <div class="two">
               <div class="panel" id="running">
-                <div class="ph"><h2>Running now</h2><span class="sub">soonest end first</span></div>
+                <div class="ph">
+                  <h2>Running now</h2><span class="sub">soonest end first</span>
+                </div>
                 <Parts.actor :for={a <- @machine.actors} actor={a} now={@now} fold={false} />
                 <p :if={@machine.actors == []} class="idle">nothing running</p>
               </div>
               <div class="panel" id="busy-hours">
-                <div class="ph"><h2>Busy hours, last 4 weeks</h2></div>
+                <div class="ph">
+                  <h2>Busy hours, last 4 weeks</h2>
+                </div>
                 <div class="pb"><Parts.miss /></div>
               </div>
             </div>
 
             <div class="panel" id="timeline">
-              <div class="ph"><h2>Work on this machine</h2><span class="sub">last 8 hours</span></div>
+              <div class="ph">
+                <h2>Work on this machine</h2><span class="sub">last 8 hours</span>
+              </div>
               <div class="tl">
                 <div :for={run <- @timeline} class={"k-#{run.kind}"} data-run={run.id}>
                   <span class="ln">{run.label} · started {Calendar.strftime(run.since, "%H:%M")}</span>
