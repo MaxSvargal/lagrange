@@ -12,7 +12,7 @@ defmodule Gatehouse.LessonsTest do
     main = Path.join(dir, "main")
     File.mkdir_p!(Path.join(main, "openspec"))
     File.write!(Lessons.ledger(main), "")
-    git!(main, ~w(init -q))
+    git!(main, ~w(init -b main -q))
     git!(main, ~w(add .))
     commit!(main, "a")
 

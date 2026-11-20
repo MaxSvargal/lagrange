@@ -43,7 +43,7 @@ defmodule Gatehouse.Graph.ReferencesTierTest do
         """
       })
 
-    git(root, ~w(init -q))
+    git(root, ~w(init -b main -q))
     assert Tier.references(root, Tier.framework([framework])) == [{Fw.Bare, "lib/a.ex"}]
   end
 end

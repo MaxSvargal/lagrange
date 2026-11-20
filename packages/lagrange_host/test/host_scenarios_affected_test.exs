@@ -38,7 +38,7 @@ defmodule LagrangeHost.HostScenariosAffectedTest do
             name: fx_included
     """)
 
-    git(root, ["init", "-q"])
+    git(root, ["init", "-b", "main", "-q"])
     git(root, ["add", "-A"])
     git(root, ["commit", "-q", "-m", "base"])
     %{root: root, ansible: ansible}

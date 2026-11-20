@@ -33,7 +33,7 @@ defmodule LagrangeHost.HostDeployStepsTest do
       """)
 
     library = package(root, "lagrange_tool", ~s|%{deploy: [before_cutover: ["priv/bin/t.sh"]]}|)
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: root)
 
     {_, 0} =
       System.cmd("git", ~w(-c user.email=t@t -c user.name=t commit -q --allow-empty -m x),

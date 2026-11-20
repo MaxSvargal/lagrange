@@ -8,7 +8,7 @@ defmodule Ops.PrePushClaimRefsTest do
 
   # Runs the hook on `refs` with a stub `mix` that logs its call and fails.
   defp hook(repo, refs) do
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: repo)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: repo)
     bin = Path.join(repo, "bin")
     calls = Path.join(repo, "mix.calls")
     File.rm(calls)

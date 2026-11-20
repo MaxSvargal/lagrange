@@ -9,7 +9,7 @@ defmodule Gatehouse.CyrillicClassTest do
   @below_and_above [0x03FF, 0x0530, 0x1C7F, 0x1C90, 0x2DDF, 0x2E00, 0xA63F, 0xA6A0]
 
   defp checkout(root) do
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: root)
     File.write!(Path.join(root, ".gatehouse.exs"), inspect(text: [cyrillic: :forbid]))
     root
   end

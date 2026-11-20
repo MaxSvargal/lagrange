@@ -39,7 +39,7 @@ defmodule Gatehouse.Tests.LaneCasesEnvTest do
     File.mkdir_p!(Path.join(root, "app"))
     File.write!(Path.join(bin, "mix"), @stub)
     File.chmod!(Path.join(bin, "mix"), 0o755)
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: root)
 
     # The start reading: 2 lanes at once, 3 cases each.
     for table <- [Unpinned, PinnedTotal] do

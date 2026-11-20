@@ -42,7 +42,7 @@ defmodule Gatehouse.Tests.RiskOrderTest do
     end
 
     for args <- [
-          ~w(init -q),
+          ~w(init -b main -q),
           ~w(add -A),
           ~w(-c user.email=t@t -c user.name=t commit -q -m base),
           ~w(update-ref refs/remotes/origin/main HEAD)

@@ -6,10 +6,12 @@ Package tests read the git configuration of the machine they run on. On
 config sets `init.defaultBranch` and an identity:
 
 - `packages/gatehouse_openspec/test/gatehouse/open_spec/id_remote_test.exs`
-  made its remote with `git init --bare` and no branch, then pushed `main`;
+  made its remote with `git init --bare` and no branch
+  (`packages/gatehouse_openspec/test/gatehouse/open_spec/id_remote_test.exs:31`, now with `-b main`), then pushed `main`;
   the bare repository's `HEAD` named `master`. The orchestrator fixed it by
   hand.
-- `Lagrange.Loop.ClaimsTest` (`git init --bare` with no branch) and
+- `Lagrange.Loop.ClaimsTest` (`git init --bare` with no branch)
+  (`packages/lagrange_loop/test/lagrange/loop/claims_test.exs:13`) and
   `Mix.Tasks.Gatehouse.InstallTest` (`git init -q` with no branch) failed
   with "ambiguous argument 'HEAD'" and "the base main is no commit HEAD
   shares here".

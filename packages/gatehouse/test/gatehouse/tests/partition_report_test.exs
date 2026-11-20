@@ -55,7 +55,7 @@ defmodule Gatehouse.Tests.PartitionReportTest do
     root = Path.join(tmp, "proj")
     app = Path.join(root, "app")
     File.mkdir_p!(Path.join(app, "test"))
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: root)
 
     File.write!(Path.join(app, "mix.exs"), """
     defmodule Fixture.MixProject do

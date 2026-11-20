@@ -37,7 +37,7 @@ defmodule Gatehouse.Tests.LanesSlotsOptionTest do
     File.write!(Path.join(bin, "mix"), @stub)
     File.chmod!(Path.join(bin, "mix"), 0o755)
     for name <- ~w(a b c), do: File.mkdir_p!(Path.join(root, name))
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: root)
     %{root: root, bin: bin, record: Path.join(tmp, "record")}
   end
 

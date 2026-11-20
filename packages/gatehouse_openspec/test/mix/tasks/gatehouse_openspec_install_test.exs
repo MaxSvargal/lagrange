@@ -89,7 +89,7 @@ defmodule Mix.Tasks.GatehouseOpenspec.InstallTest do
     File.mkdir_p!(Path.join(root, "openspec/changes/broken"))
     File.write!(Path.join(root, ".gatehouse.exs"), "[extensions: [Gatehouse.OpenSpec]]\n")
     on_exit(fn -> File.rm_rf!(root) end)
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: root)
 
     findings = Gatehouse.OpenSpec.findings(root)
 

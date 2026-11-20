@@ -14,7 +14,7 @@ defmodule Gatehouse.Tests.LanesStopQueueTest do
   # for the test, as under a 30 s settle. Each lane's machine slot comes from
   # a heavy port block of the test's own, so no other run holds them all.
   setup %{tmp_dir: root} do
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: root)
     Gatehouse.Config.put_scoped(:heavy_port, Gatehouse.Ports.heavy_port())
     %{root: root}
   end

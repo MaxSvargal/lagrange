@@ -13,7 +13,7 @@ defmodule Lagrange.Loop.PauseChangeTest do
   defp product(dir) do
     root = repo!(dir, %{"c" => planned(), "d" => planned()})
     remote = Path.join(dir, "shared.git")
-    git!(dir, ["init", "-q", "--bare", remote])
+    git!(dir, ["init", "-b", "main", "-q", "--bare", remote])
     git!(root, ["remote", "add", "server", remote])
     git!(root, ["push", "-q", "server", "main"])
     %{root: root, bin: systemctl!(dir)}

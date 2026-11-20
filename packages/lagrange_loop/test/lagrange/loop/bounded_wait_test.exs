@@ -169,7 +169,7 @@ defmodule Lagrange.Loop.BoundedWaitTest do
   defp gatehouse_root!(dir) do
     root = Path.join(dir, "gate_root")
     File.mkdir_p!(root)
-    {_, 0} = System.cmd("git", ~w(init -q), cd: root)
+    {_, 0} = System.cmd("git", ~w(init -b main -q), cd: root)
     File.write!(Path.join(root, ".git/info/exclude"), "*\n")
     root
   end

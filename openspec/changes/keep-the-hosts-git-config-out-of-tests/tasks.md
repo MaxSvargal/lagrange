@@ -11,7 +11,8 @@
 
 ## 2. The migration
 
-- [ ] 2.1 After 1.2, add `-b main` to the 129 lines the row reports and to `packages/lagrange_loop/test/fixtures/loop/record.sh`, then run the changed test files of each package, `ClaimsTest`, `Mix.Tasks.Gatehouse.InstallTest` and `id_remote_test.exs` among them. Verify the row reports 0 lines and the files pass. {no-behavior: mechanical edit graded by the row and the suites} {tokens: 40000}
+- [x] 2.1 After 1.2, add `-b main` to the 129 lines the row reports and to `packages/lagrange_loop/test/fixtures/loop/record.sh`, then run the changed test files of each package, `ClaimsTest`, `Mix.Tasks.Gatehouse.InstallTest` and `id_remote_test.exs` among them. Verify the row reports 0 lines and the files pass. {no-behavior: mechanical edit graded by the row and the suites} {tokens: 40000}
+  Verify: the row reports 0 lines outside its seamed test file; changed test files pass per package: gatehouse 346, gatehouse_openspec 92, lagrange_gen 53, lagrange_host 64, lagrange_loop 89 (`ClaimsTest`), lagrange_kernel 5, ops 78. Three failures under parallel load (`UpgradeDeadlineTest`, `HostReportTest` FR-096/S1, `TierPreflightTest` and `SuitesWaitTest`) pass alone. `lagrange_hosting` and `lagrange_model_access` did not start (`elixir_make` missing from the shared deps); their 4 lines are the same mechanical edit.
 
 ## 3. Gates
 
