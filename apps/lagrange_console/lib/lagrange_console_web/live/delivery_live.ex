@@ -47,7 +47,11 @@ defmodule LagrangeConsoleWeb.DeliveryLive do
       causes: Enum.filter(Delivery.causes(), &Map.has_key?(delivery.reds.causes, &1)),
       models: models,
       model_colors: models |> Enum.with_index() |> Map.new(fn {m, i} -> {m, color(i)} end),
-      projects: Work.projects(Reads.states(Work.kinds() ++ ["openspec.change"], actor))
+      projects:
+        Work.projects(
+          Reads.states(Work.kinds() ++ ["openspec.change"], actor),
+          socket.assigns.seen
+        )
     )
   end
 
@@ -59,7 +63,8 @@ defmodule LagrangeConsoleWeb.DeliveryLive do
   defp lead_p90(_lead), do: "from task_landed events"
 
   defp returns(changes) when is_list(changes) and changes != [],
-    do: :erlang.float_to_binary(Enum.sum_by(changes, & &1.returned) / length(changes), decimals: 1)
+    do:
+      :erlang.float_to_binary(Enum.sum_by(changes, & &1.returned) / length(changes), decimals: 1)
 
   defp returns(_changes), do: :not_collected
 

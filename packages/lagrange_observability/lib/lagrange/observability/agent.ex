@@ -1,11 +1,11 @@
 defmodule Lagrange.Observability.Agent do
   @moduledoc """
   The agent one machine runs (`observability/FR-016`): every interval it
-  samples the host, forwards the new rows of the gate events file, and sends
+  samples the host, forwards the new rows of each gate events file, and sends
   its buffered batches oldest first. Unsent batches are files in its state
   directory, capped by count, the oldest dropped past it and reported as
-  `lagrange.agent.dropped_batches`. The events offset is kept on disk, so a
-  restart resumes after the last row buffered.
+  `lagrange.agent.dropped_batches`. Each events file's offset is kept on disk,
+  so a restart resumes after the last row buffered.
   """
   @moduledoc tier: :internal
   use GenServer
@@ -16,7 +16,7 @@ defmodule Lagrange.Observability.Agent do
 
   @type config :: %{
           dir: Path.t(),
-          events: Path.t() | nil,
+          events: [Path.t()],
           filesystems: [String.t()],
           cap: pos_integer(),
           interval_ms: pos_integer(),
@@ -24,7 +24,7 @@ defmodule Lagrange.Observability.Agent do
         }
 
   @doc """
-  The agent's config from `opts`: `dir:`, `events:`, `filesystems:`, `cap:`
+  The agent's config from `opts`: `dir:`, `events:` (a file or a list), `filesystems:`, `cap:`
   (8,640 batches), `interval_ms:` (10 s) and `send:`, or `url:` and `token:`
   for the HTTP sender.
   """
@@ -32,7 +32,7 @@ defmodule Lagrange.Observability.Agent do
   def config(opts) do
     %{
       dir: Keyword.fetch!(opts, :dir),
-      events: Keyword.get(opts, :events),
+      events: opts |> Keyword.get(:events) |> List.wrap(),
       filesystems: Keyword.get(opts, :filesystems, ["/"]),
       cap: Keyword.get(opts, :cap, 8_640),
       interval_ms: Keyword.get(opts, :interval_ms, 10_000),
@@ -46,12 +46,12 @@ defmodule Lagrange.Observability.Agent do
   @doc "Starts the agent's loop with `config/1`'s options."
   def start_link(opts), do: GenServer.start_link(__MODULE__, config(opts))
 
-  @switches [to: :string, filesystem: :keep, interval: :integer, events: :string, state: :string]
+  @switches [to: :string, filesystem: :keep, interval: :integer, events: :keep, state: :string]
 
   @doc """
   Runs the agent from command-line `argv` and blocks until it stops: `--to URL`
   (or `LAGRANGE_OBSERVE_URL`), `--filesystem PATH` (repeatable), `--interval SECONDS`,
-  `--events FILE` and `--state DIR` (or `LAGRANGE_OBSERVE_STATE`). The token is read
+  `--events FILE` (repeatable) and `--state DIR` (or `LAGRANGE_OBSERVE_STATE`). The token is read
   from `LAGRANGE_OBSERVE_TOKEN` only. Returns `{:error, message}` instead of raising.
   """
   @spec main([String.t()]) :: {:error, String.t()}
@@ -87,7 +87,7 @@ defmodule Lagrange.Observability.Agent do
       url: url,
       token: token,
       dir: opts[:state] || Lagrange.Env.get("LAGRANGE_OBSERVE_STATE") || state_dir(),
-      events: opts[:events] || events_file(),
+      events: opts |> Keyword.get_values(:events) |> default(List.wrap(events_file())),
       filesystems: opts |> Keyword.get_values(:filesystem) |> default(["/"]),
       interval_ms: Keyword.get(opts, :interval, 10) * 1000
     ]
@@ -167,34 +167,43 @@ defmodule Lagrange.Observability.Agent do
     end
   end
 
-  @doc "Buffers the event rows appended since the last call, in batches of #{@max_rows}."
+  @doc "Buffers the event rows appended to each events file since the last call, in batches of #{@max_rows}."
   @spec forward(config()) :: :ok
-  def forward(%{events: nil}), do: :ok
-
   def forward(config) do
-    case File.open(config.events, [:read, :binary]) do
+    config.events
+    |> Enum.with_index()
+    |> Enum.each(fn {path, index} -> forward(config, path, index) end)
+  end
+
+  defp forward(config, path, index) do
+    name = "offset-" <> Base.url_encode64(:crypto.hash(:sha256, path), padding: false)
+
+    case File.open(path, [:read, :binary]) do
       {:ok, file} ->
-        offset = offset(config)
+        offset = offset(config, path, name, index)
         {:ok, _} = :file.position(file, offset)
         data = IO.binread(file, :eof)
         File.close(file)
-        forward_rows(config, offset, if(is_binary(data), do: data, else: ""))
+        forward_rows(config, name, offset, if(is_binary(data), do: data, else: ""))
 
       {:error, _} ->
         :ok
     end
   end
 
-  defp offset(config) do
-    offset = count(config, "offset")
+  defp offset(config, path, name, index) do
+    offset =
+      if index == 0 and not File.exists?(Path.join(config.dir, name)),
+        do: count(config, "offset"),
+        else: count(config, name)
 
-    case File.stat(config.events) do
+    case File.stat(path) do
       {:ok, %{size: size}} when offset > size -> 0
       _ -> offset
     end
   end
 
-  defp forward_rows(config, offset, data) do
+  defp forward_rows(config, name, offset, data) do
     complete = data |> :binary.matches("\n") |> List.last()
 
     if complete do
@@ -207,7 +216,7 @@ defmodule Lagrange.Observability.Agent do
       |> Enum.chunk_every(@max_rows)
       |> Enum.each(&enqueue(config, "logs", logs(&1)))
 
-      put_count(config, "offset", offset + byte_size(text))
+      put_count(config, name, offset + byte_size(text))
     end
 
     :ok

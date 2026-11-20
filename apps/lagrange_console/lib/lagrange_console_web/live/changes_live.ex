@@ -10,7 +10,8 @@ defmodule LagrangeConsoleWeb.ChangesLive do
   alias LagrangeConsoleWeb.{Chart, LivePage, Parts}
 
   @turn_days 90
-  @row_h 24
+  @row_h 26
+  @shown 18
 
   @impl Phoenix.LiveView
   def mount(_params, _session, socket),
@@ -36,7 +37,7 @@ defmodule LagrangeConsoleWeb.ChangesLive do
     assign(socket,
       now: now,
       repos: Schedule.build(changes, turns, now, stale_days: stale),
-      projects: Work.projects(states)
+      projects: Work.projects(states, socket.assigns.seen)
     )
   end
 
@@ -55,6 +56,7 @@ defmodule LagrangeConsoleWeb.ChangesLive do
     %{
       kind: "gantt",
       now: ms(now),
+      shown: @shown,
       rows:
         for row <- repo.rows do
           start = row.start || lo
@@ -119,6 +121,7 @@ defmodule LagrangeConsoleWeb.ChangesLive do
       assign(assigns,
         points: points,
         row_h: @row_h,
+        shown: @shown,
         gantts: Map.new(assigns.repos, &{&1.repo, gantt(&1, assigns.now)})
       )
 
@@ -148,7 +151,7 @@ defmodule LagrangeConsoleWeb.ChangesLive do
             id={"schedule-#{repo.repo}"}
             class="chart gantt"
             plot={@gantts[repo.repo]}
-            style={"height:#{max(length(repo.rows), 1) * @row_h + 40}px"}
+            style={"height:#{min(max(length(repo.rows), 1), @shown) * @row_h + 40}px"}
             role="img"
             aria-label={"schedule of #{repo.repo}"}
           />

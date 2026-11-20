@@ -151,6 +151,29 @@ defmodule Lagrange.Observability.AgentTest do
     assert ids(collect()) == ~w(d)
   end
 
+  test "one agent forwards every repository's events file, none twice", %{
+    local: local,
+    events: events,
+    dir: dir,
+    tmp_dir: tmp
+  } do
+    other = Path.join(tmp, "resher.jsonl")
+    File.write!(other, "")
+    config = Agent.config(dir: dir, send: local, events: [events, other])
+    append(events, [row("a")])
+    append(other, [row("r1", %{"repo" => "resher"})])
+
+    Agent.forward(config)
+    Agent.flush(config)
+    assert Enum.sort(ids(collect())) == ~w(a r1)
+
+    append(other, [row("r2", %{"repo" => "resher"})])
+    restarted = Agent.config(dir: dir, send: local, events: [events, other])
+    Agent.forward(restarted)
+    Agent.flush(restarted)
+    assert ids(collect()) == ~w(r2)
+  end
+
   test "a truncated buffer file is dropped and counted, not retried", %{local: local, dir: dir} do
     config = Agent.config(dir: dir, send: local)
     Agent.enqueue(config, "metrics", %{})

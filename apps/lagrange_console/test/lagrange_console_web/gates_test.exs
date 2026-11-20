@@ -64,4 +64,19 @@ defmodule LagrangeConsoleWeb.GatesTest do
     assert text(html, "#{row} .per-catch") == "50 min"
     assert count(html, "#{row} .cpu .miss") == 1
   end
+
+  test "failed runs come 25 to a page", %{conn: conn} do
+    dev1 = source("dev1") |> received()
+    for n <- 1..30, do: step(dev1, n, "credo", "failed", 1, "t#{n}")
+    conn = operator_conn(conn)
+
+    first = conn |> get(~p"/gates?range=1d") |> html_response(200)
+    second = conn |> get(~p"/gates?range=1d&page=2") |> html_response(200)
+
+    assert count(first, "#failed [data-failed]") == 25
+    assert count(second, "#failed [data-failed]") == 5
+    assert text(first, "#failed [data-pager]") =~ "page 1 of 2"
+    assert count(first, ~s(#failed a[rel="next"][href*="page=2"])) == 1
+    assert text(first, "#failed .sub") =~ "30"
+  end
 end

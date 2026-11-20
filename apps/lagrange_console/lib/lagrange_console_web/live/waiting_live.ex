@@ -56,7 +56,7 @@ defmodule LagrangeConsoleWeb.WaitingLive do
       pages: pages,
       page: min(socket.assigns.page, pages),
       history: Waits.history(changes, scope),
-      projects: Work.projects(states),
+      projects: Work.projects(states, socket.assigns.seen),
       whos: @whos
     )
   end

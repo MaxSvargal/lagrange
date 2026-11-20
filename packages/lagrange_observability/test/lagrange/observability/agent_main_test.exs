@@ -24,6 +24,13 @@ defmodule Lagrange.Observability.AgentMainTest do
     end)
   end
 
+  test "repeated --events flags name every file" do
+    Env.with_env(LAGRANGE_OBSERVE_TOKEN: "t", LAGRANGE_OBSERVE_URL: nil)
+
+    assert {:ok, opts} = Agent.parse(~w(--to http://x --events a.jsonl --events b.jsonl))
+    assert opts[:events] == ["a.jsonl", "b.jsonl"]
+  end
+
   test "an unknown option returns an error" do
     capture_io(:stderr, fn -> assert {:error, _} = Agent.main(["--bogus"]) end)
   end

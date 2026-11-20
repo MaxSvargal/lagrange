@@ -52,6 +52,64 @@ defmodule Lagrange.Observability.RecordsTest do
     assert DateTime.diff(counts[{:metric, "m"}].last, now) == 0
   end
 
+  test "a slim read keeps the dimensions and data, not the whole envelope" do
+    source = Observability.enroll_source!("records-slim", :server, "ops", authorize?: false)
+    now = DateTime.utc_now()
+
+    batch(source, now, [
+      %{
+        "kind" => "event",
+        "repo" => "lagrange",
+        "envelope" => %{
+          "kind" => "gate_step",
+          "at" => DateTime.to_iso8601(now),
+          "lane" => "l1",
+          "sha" => "abc",
+          "data" => %{"status" => "failed"}
+        }
+      }
+    ])
+
+    range = {DateTime.add(now, -60), DateTime.add(now, 1)}
+    [full] = Observability.events(["gate_step"], range)
+    [slim] = Observability.events(["gate_step"], range, envelope: false)
+
+    assert full.envelope["sha"] == "abc"
+    refute Map.has_key?(slim.envelope, "sha")
+    assert Map.drop(slim, [:envelope]) == Map.drop(full, [:envelope])
+    assert slim.lane == "l1" and slim.repo == "lagrange"
+  end
+
+  test "each source's host and repositories come from its records" do
+    dev1 = Observability.enroll_source!("records-dev1", :server, "ops", authorize?: false)
+
+    resher =
+      Observability.enroll_source!("records-dev1-resher", :server, "ops", authorize?: false)
+
+    now = DateTime.utc_now()
+
+    metric = %{
+      "kind" => "metric",
+      "name" => "m",
+      "value" => 1,
+      "attributes" => %{"host.name" => "dev1.example"}
+    }
+
+    batch(dev1, now, [
+      metric,
+      %{"kind" => "event", "repo" => "lagrange", "envelope" => %{"kind" => "gate_step"}}
+    ])
+
+    batch(resher, now, [
+      %{"kind" => "state", "repo" => "resher", "subject" => "s", "value" => %{}}
+    ])
+
+    sources = Observability.record_sources(DateTime.add(now, -60))
+
+    assert sources[dev1.id] == %{host: "dev1.example", repos: ["lagrange"]}
+    assert sources[resher.id] == %{host: nil, repos: ["resher"]}
+  end
+
   test "a backlog sent now counts at the time its records happened" do
     source = Observability.enroll_source!("records-b", :server, "ops", authorize?: false)
     now = DateTime.utc_now()

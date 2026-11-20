@@ -32,7 +32,7 @@ defmodule LagrangeConsoleWeb.MetricsLive do
 
     assign(socket,
       areas: Catalog.figures(Reads.counts(seconds), states, {DateTime.add(now, -seconds), now}),
-      projects: Work.projects(states)
+      projects: Work.projects(states, socket.assigns.seen)
     )
   end
 

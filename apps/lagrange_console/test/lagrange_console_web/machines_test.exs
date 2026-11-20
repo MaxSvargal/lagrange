@@ -170,4 +170,43 @@ defmodule LagrangeConsoleWeb.MachinesTest do
 
     assert text(html, "#cpu-by-mode") =~ "not collected"
   end
+
+  test "the agents of one host are one card with its slot pool and every repository's loop", %{
+    conn: conn
+  } do
+    dev1 = source("dev1", :loop_host)
+    resher = source("dev1-resher", :loop_host)
+    now = DateTime.add(DateTime.utc_now(), -5)
+    metrics(dev1, now, [{"system.cpu.utilization", 0.4, %{"host.name" => "379867.fornex.cloud"}}])
+
+    metrics(resher, now, [
+      {"system.cpu.utilization", 0.4, %{"host.name" => "379867.fornex.cloud"}}
+    ])
+
+    state(dev1, "loop.slots/379867.fornex.cloud/lagrange", %{"status" => "known", "slots" => 12})
+    task(dev1, "t1", "lagrange", ago(60))
+    event(resher, now, "gate_step", %{"status" => "ok"}, %{"repo" => "resher"})
+
+    html = conn |> operator_conn() |> get(~p"/") |> html_response(200)
+
+    assert count(html, "[id^=machine-]") == 1
+    card = "#machine-dev1"
+    assert text(html, "#{card} [data-pool]") =~ "warm-slot pool"
+    assert text(html, ~s(#{card} [data-actor="loop:lagrange"] .ac)) == "1 of 12 slots"
+    assert count(html, ~s(#{card} [data-actor="loop:resher"])) == 1
+    assert count(html, ~s([data-actor="loop:379867.fornex.cloud/lagrange"])) == 0
+    assert count(html, ~s(#{card} [data-actor="loop:resher"] [data-quiet])) == 0
+    assert text(html, "header") =~ "resher"
+  end
+
+  test "a loop host's repository with no events reads no events yet", %{conn: conn} do
+    dev1 = source("dev1", :loop_host)
+    load(dev1)
+    state(dev1, "openspec.change/resher/c1", %{"status" => "approved", "repo" => "resher"})
+
+    html = conn |> operator_conn() |> get(~p"/") |> html_response(200)
+
+    assert text(html, ~s(#machine-dev1 [data-actor="loop:resher"] [data-quiet])) ==
+             "no events yet"
+  end
 end

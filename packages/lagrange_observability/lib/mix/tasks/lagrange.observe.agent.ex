@@ -8,8 +8,8 @@ defmodule Mix.Tasks.Lagrange.Observe.Agent do
 
   The token is read from `LAGRANGE_OBSERVE_TOKEN` only, never from argv.
   `--filesystem PATH` (repeatable, `/` by default), `--interval SECONDS`
-  (10), `--events FILE` (the repository's `gatehouse/events.jsonl` by
-  default) and `--state DIR` (`$XDG_STATE_HOME/lagrange/observe`).
+  (10), `--events FILE` (repeatable, one per repository; the current
+  repository's `gatehouse/events.jsonl` by default) and `--state DIR` (`$XDG_STATE_HOME/lagrange/observe`).
   `--launchd` prints a LaunchAgent for macOS instead of running.
   """
   use Mix.Task
@@ -18,7 +18,7 @@ defmodule Mix.Tasks.Lagrange.Observe.Agent do
     to: :string,
     filesystem: :keep,
     interval: :integer,
-    events: :string,
+    events: :keep,
     state: :string,
     launchd: :boolean
   ]

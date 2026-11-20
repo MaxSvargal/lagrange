@@ -88,29 +88,31 @@
     };
   };
 
-  const gantt = ({ rows, links, now }) => {
+  const short = (text, max) => (text.length > max ? text.slice(0, max - 1) + "…" : text);
+
+  const gantt = ({ rows, links, now, shown }, el) => {
     const index = new Map(rows.map((r, i) => [r.name, i]));
+    const max = el.clientWidth < 600 ? 22 : 44;
     const style = (row, part) => {
-      const stroke = row.critical ? css("--crit") : null;
-      const width = row.critical ? 2 : 1.2;
+      const edge = row.critical ? { stroke: css("--crit"), lineWidth: 2 } : {};
       const kinds = {
-        done: { fill: css("--ok"), opacity: 0.55, stroke },
-        approved: { fill: css("--accent-soft"), stroke: stroke || css("--accent") },
-        draft: { fill: "none", stroke: stroke || css("--faint"), lineDash: [4, 3] },
-        spent: { fill: css("--accent"), stroke },
-        eta: { fill: "none", stroke: stroke || css("--accent"), lineDash: [3, 2] },
+        done: { fill: css("--ok"), opacity: 0.55 },
+        approved: { fill: css("--accent-soft"), stroke: css("--accent"), lineWidth: 1.2 },
+        draft: { fill: "transparent", stroke: css("--faint"), lineWidth: 1.2, lineDash: [4, 3] },
+        spent: { fill: css("--accent") },
+        eta: { fill: "transparent", stroke: css("--accent"), lineWidth: 1.2, lineDash: [3, 2] },
       };
-      return Object.assign({ lineWidth: width, opacity: row.waiting ? 0.5 : 1 }, kinds[part]);
+      return Object.assign({ opacity: row.waiting ? 0.5 : 1 }, kinds[part], edge);
     };
 
     const bar = (params, api) => {
       const row = rows[params.dataIndex];
       const y = api.coord([row.start, params.dataIndex])[1];
-      const h = api.size([0, 1])[1] * 0.6;
+      const h = api.size([0, 1])[1] * 0.56;
       const rect = (from, to, part) => {
-        const x1 = api.coord([from, params.dataIndex])[0];
-        const x2 = api.coord([to, params.dataIndex])[0];
-        return { type: "rect", shape: { x: x1, y: y - h / 2, width: Math.max(x2 - x1, 2), height: h, r: 2 }, style: style(row, part) };
+        const x1 = api.coord([from, 0])[0];
+        const x2 = api.coord([to, 0])[0];
+        return { type: "rect", shape: { x: x1, y: y - h / 2, width: Math.max(x2 - x1, 3), height: h, r: 2 }, style: style(row, part) };
       };
       const parts =
         row.kind === "running" && now > row.start && now < row.end
@@ -120,44 +122,63 @@
     };
 
     const link = (params, api) => {
-      const l = links[params.dataIndex];
-      const from = rows[index.get(l.from)];
-      const to = rows[index.get(l.to)];
-      if (!from || !to) return null;
-      const [x1, y1] = api.coord([from.end, index.get(l.from)]);
-      const [x2, y2] = api.coord([to.start, index.get(l.to)]);
+      const [x1, y1] = api.coord([api.value(0), api.value(1)]);
+      const [x2, y2] = api.coord([api.value(2), api.value(3)]);
+      const hot = api.value(4);
       return {
         type: "polyline",
         shape: { points: [[x1 - 3, y1], [x1 - 3, y2], [x2, y2]] },
-        style: { fill: "none", stroke: l.critical ? css("--crit") : css("--faint"), lineWidth: l.critical ? 1.6 : 1 },
+        style: { fill: null, stroke: hot ? css("--crit") : css("--faint"), lineWidth: hot ? 1.6 : 1, opacity: hot ? 0.9 : 0.7 },
       };
     };
 
+    const day = (ms) => new Date(ms).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    const scroll = rows.length > shown;
+    const ctx = document.createElement("canvas").getContext("2d");
+    ctx.font = `11px ${css("--sans") || "sans-serif"}`;
+    const left = 16 + Math.max(0, ...rows.map((r) => ctx.measureText(short(r.name, max)).width));
+
     return {
       animation: false,
-      textStyle: { color: css("--fg") },
-      grid: { left: 8, right: 16, top: 8, bottom: 24, containLabel: true },
+      textStyle: { color: css("--fg"), fontFamily: css("--sans") },
+      grid: { left, right: scroll ? 24 : 16, top: 26, bottom: 8 },
       tooltip: {
         trigger: "item",
         confine: true,
+        backgroundColor: css("--panel"),
+        borderColor: css("--line"),
+        textStyle: { color: css("--fg"), fontSize: 12 },
         formatter: (p) => {
-          const r = rows[p.dataIndex];
-          return r && p.seriesName === "changes"
-            ? `${r.name}: ${new Date(r.start).toLocaleString()} to ${new Date(r.end).toLocaleString()}`
-            : "";
+          const r = p.seriesName === "changes" && rows[p.value[2]];
+          return r ? `<b>${r.name}</b><br>${r.kind}${r.critical ? " · critical path" : ""}${r.waiting ? " · waits on an unfinished change" : ""}<br>${day(r.start)} → ${day(r.end)}` : "";
         },
       },
+      dataZoom: scroll
+        ? [
+            { type: "slider", yAxisIndex: 0, right: 4, width: 12, startValue: 0, endValue: shown - 1, zoomLock: true, showDetail: false, brushSelect: false, filterMode: "empty", borderColor: "transparent", fillerColor: css("--sunk"), handleSize: 0, showDataShadow: false },
+            { type: "inside", yAxisIndex: 0, zoomOnMouseWheel: false, moveOnMouseWheel: true, moveOnMouseMove: false, filterMode: "empty" },
+          ]
+        : [],
       xAxis: {
         type: "time",
-        axisLabel: { color: css("--muted"), hideOverlap: true },
-        splitLine: { show: true, lineStyle: { color: css("--line") } },
+        position: "top",
+        axisLabel: { color: css("--muted"), hideOverlap: true, fontSize: 10.5 },
+        axisLine: { show: false },
+        splitLine: { show: true, lineStyle: { color: css("--line"), opacity: 0.5 } },
       },
       yAxis: {
         type: "category",
         inverse: true,
-        data: rows.map((r) => ({ value: r.name, textStyle: { color: r.critical ? css("--crit") : css("--fg") } })),
+        data: rows.map((r) => r.name),
         axisTick: { show: false },
-        axisLabel: { fontFamily: css("--mono") },
+        axisLine: { lineStyle: { color: css("--line") } },
+        axisLabel: {
+          interval: 0,
+          fontSize: 11,
+          color: css("--fg"),
+          formatter: (v, i) => (rows[i] && rows[i].critical ? `{c|${short(v, max)}}` : short(v, max)),
+          rich: { c: { color: css("--crit"), fontSize: 11 } },
+        },
       },
       series: [
         {
@@ -166,10 +187,12 @@
           renderItem: bar,
           encode: { x: [0, 1], y: 2 },
           data: rows.map((r, i) => [r.start, r.end, i]),
+          clip: true,
+          z: 3,
           markLine: {
             silent: true,
             symbol: "none",
-            label: { show: false },
+            label: { formatter: "now", color: css("--muted"), fontSize: 10 },
             lineStyle: { color: css("--fg"), opacity: 0.45, type: "solid" },
             data: [{ xAxis: now }],
           },
@@ -178,9 +201,14 @@
           name: "links",
           type: "custom",
           silent: true,
+          clip: true,
+          z: 2,
+          tooltip: { show: false },
           renderItem: link,
           encode: { x: [0, 2], y: [1, 3] },
-          data: links.map((l) => [(rows[index.get(l.from)] || {}).end, index.get(l.from), (rows[index.get(l.to)] || {}).start, index.get(l.to)]),
+          data: links
+            .filter((l) => index.has(l.from) && index.has(l.to))
+            .map((l) => [rows[index.get(l.from)].end, index.get(l.from), rows[index.get(l.to)].start, index.get(l.to), l.critical ? 1 : 0]),
         },
       ],
     };
@@ -211,7 +239,7 @@
     },
     plot() {
       const spec = JSON.parse(this.el.dataset.plot);
-      if (this.chart && plots[spec.kind]) this.chart.setOption(plots[spec.kind](spec), true);
+      if (this.chart && plots[spec.kind]) this.chart.setOption(plots[spec.kind](spec, this.el), true);
     },
     destroyed() {
       window.removeEventListener("resize", this.resize);

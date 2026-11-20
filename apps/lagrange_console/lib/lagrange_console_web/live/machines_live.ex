@@ -37,10 +37,12 @@ defmodule LagrangeConsoleWeb.MachinesLive do
     scope = socket.assigns.project
     states = Reads.states(Work.kinds() ++ Waits.kinds() ++ ["openspec.change"], actor)
     sources = Reads.sources(actor)
-    machines = Work.machines(sources, states, scope, now)
+    machines = Work.machines(sources, states, scope, now, socket.assigns.seen)
 
     machine =
-      Enum.find(machines, &(&1.source.name == socket.assigns.name)) || List.first(machines)
+      Enum.find(machines, fn m ->
+        socket.assigns.name in [m.name | Enum.map(m.sources, & &1.name)]
+      end) || List.first(machines)
 
     socket
     |> assign(
@@ -48,7 +50,7 @@ defmodule LagrangeConsoleWeb.MachinesLive do
       sources: sources,
       machines: machines,
       machine: machine,
-      projects: Work.projects(states),
+      projects: Work.projects(states, socket.assigns.seen),
       waiting: states |> Waits.open(scope, now) |> length()
     )
     |> assign(details(machine, states, scope, now, actor))
@@ -81,7 +83,7 @@ defmodule LagrangeConsoleWeb.MachinesLive do
     ~H"""
     <Layouts.app
       page="Machines"
-      path={if @machine, do: "/machines/#{@machine.source.name}", else: "/machines"}
+      path={if @machine, do: "/machines/#{@machine.name}", else: "/machines"}
       project={@project}
       projects={@projects}
       waiting={@waiting}
@@ -90,11 +92,11 @@ defmodule LagrangeConsoleWeb.MachinesLive do
         <nav class="tabs" role="tablist" aria-label="Machines">
           <a
             :for={m <- @machines}
-            href={"/machines/#{m.source.name}"}
+            href={"/machines/#{m.name}"}
             role="tab"
             aria-selected={to_string(m == @machine)}
           >
-            <span class={["st", to_string(m.status)]}></span>{m.source.name}
+            <span class={["st", to_string(m.status)]}></span>{m.name}
           </a>
         </nav>
         <p :if={@machines == []} class="explain">No machine serves this project.</p>
@@ -102,13 +104,14 @@ defmodule LagrangeConsoleWeb.MachinesLive do
         <section :if={@machine} id="machine">
           <div class="chd">
             <span class={["st", to_string(@machine.status)]}></span>
-            <span class="name">{@machine.source.name}</span>
+            <span class="name">{@machine.name}</span>
             <span class="role">{@machine.source.kind} · {@machine.source.owner}</span>
             <span class="status">{Parts.status(@machine.status)}</span>
             <span :if={@machine.source.last_received_at} class="muted">
               last batch {Parts.ago(@machine.source.last_received_at, @now)}
             </span>
           </div>
+          <Parts.pools machine={@machine} />
 
           <%= if @machine.status == :never do %>
             <div class="pb">

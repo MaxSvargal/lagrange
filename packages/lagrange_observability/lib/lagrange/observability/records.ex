@@ -24,36 +24,40 @@ defmodule Lagrange.Observability.Records do
   The event records whose envelope kind is in `kinds` and whose own time
   (the envelope `at`, else the batch's) is in `[from, to)`, oldest first.
   A record is never sent before it happens, so only batches sent from
-  `from` on are read.
+  `from` on are read. With `envelope: false` the envelope keeps only its
+  kind and data.
   """
-  @spec events([String.t()], {DateTime.t(), DateTime.t()}) :: [event()]
-  def events(kinds, {from, to}) do
+  @spec events([String.t()], {DateTime.t(), DateTime.t()}, keyword()) :: [event()]
+  def events(kinds, {from, to}, opts \\ []) do
     %{rows: rows} =
       query!(
         """
-        SELECT b.seq, b.source_id, r
-        FROM observability_batches b, jsonb_array_elements(b.payload -> 'records') r
+        SELECT b.seq, b.source_id, CASE WHEN $3 THEN e END, e -> 'at', e ->> 'kind', e -> 'data',
+          COALESCE(r ->> 'repo', e ->> 'repo'), COALESCE(r ->> 'change', e ->> 'change'),
+          COALESCE(r ->> 'task', e ->> 'task'), COALESCE(r ->> 'lane', e ->> 'lane'),
+          COALESCE(r ->> 'account', e ->> 'account')
+        FROM observability_batches b, jsonb_array_elements(b.payload -> 'records') r,
+          LATERAL (SELECT COALESCE(r -> 'envelope', '{}') AS e) x
         WHERE b.seq >= $1
-          AND r ->> 'kind' = 'event' AND r -> 'envelope' ->> 'kind' = ANY($2)
+          AND r ->> 'kind' = 'event' AND e ->> 'kind' = ANY($2)
         """,
-        [micros(from), kinds]
+        [micros(from), kinds, Keyword.get(opts, :envelope, true)]
       )
 
-    for [seq, source_id, record] <- rows,
-        envelope = record["envelope"] || %{},
-        at = at(envelope["at"], seq),
+    for [seq, source_id, envelope, at, kind, data, repo, change, task, lane, account] <- rows,
+        at = at(at, seq),
         within?(at, from, to) do
       %{
         at: at,
-        kind: envelope["kind"],
+        kind: kind,
         source_id: Ecto.UUID.cast!(source_id),
-        data: envelope["data"] || %{},
-        repo: dimension(record, envelope, "repo"),
-        change: dimension(record, envelope, "change"),
-        task: dimension(record, envelope, "task"),
-        lane: dimension(record, envelope, "lane"),
-        account: dimension(record, envelope, "account"),
-        envelope: envelope
+        data: data || %{},
+        repo: repo,
+        change: change,
+        task: task,
+        lane: lane,
+        account: account,
+        envelope: envelope || %{"kind" => kind, "data" => data || %{}}
       }
     end
     |> Enum.sort_by(&DateTime.to_unix(&1.at, :microsecond))
@@ -108,10 +112,35 @@ defmodule Lagrange.Observability.Records do
     |> Map.merge(metric_counts)
   end
 
+  @doc """
+  What each source's records since `from` say about it, keyed by source id:
+  `host`, the latest `host.name` of its metrics (`nil` when none), and
+  `repos`, the repositories its events and states name.
+  """
+  @spec sources(DateTime.t()) :: %{String.t() => %{host: String.t() | nil, repos: [String.t()]}}
+  def sources(from) do
+    %{rows: rows} =
+      query!(
+        """
+        SELECT b.source_id,
+          (array_agg(r -> 'attributes' ->> 'host.name' ORDER BY b.seq DESC)
+            FILTER (WHERE r ->> 'kind' = 'metric' AND r -> 'attributes' ? 'host.name'))[1],
+          array_agg(DISTINCT r ->> 'repo') FILTER (WHERE r ->> 'kind' IN ('event', 'state'))
+        FROM observability_batches b, jsonb_array_elements(b.payload -> 'records') r
+        WHERE b.seq >= $1 AND r ->> 'kind' IN ('metric', 'event', 'state')
+        GROUP BY 1
+        """,
+        [micros(from)]
+      )
+
+    for [source_id, host, repos] <- rows, into: %{} do
+      {Ecto.UUID.cast!(source_id),
+       %{host: host, repos: (repos || []) |> Enum.reject(&(&1 in [nil, ""])) |> Enum.sort()}}
+    end
+  end
+
   defp within?(at, from, to),
     do: DateTime.compare(at, from) != :lt and DateTime.compare(at, to) == :lt
-
-  defp dimension(record, envelope, key), do: record[key] || envelope[key]
 
   defp at(text, seq) when is_binary(text) do
     case DateTime.from_iso8601(text) do

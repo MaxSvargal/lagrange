@@ -106,6 +106,11 @@ section[data-page][hidden]{display:none}
 .ah .an{font-weight:600}
 .ah .ac{font-family:var(--mono);font-size:12px;color:var(--muted);margin-left:auto;white-space:nowrap}
 .ah .ac b{color:var(--fg);font-weight:500}
+.pool{display:flex;gap:8px;align-items:center;margin:0;border-top:1px solid var(--line);padding-top:10px;font-size:13px}
+.ab.pool{background:var(--sunk);color:var(--muted)}
+.pool .ac{font-family:var(--mono);font-size:12px;color:var(--muted);margin-left:auto}
+.pool .ac b{color:var(--fg);font-weight:500}
+.card .agents{margin:0;font-size:12px}
 .slots{display:flex;flex-wrap:wrap;gap:2px}
 .slots i{width:9px;height:13px;border-radius:2px;background:var(--sunk);box-shadow:inset 0 0 0 1px var(--line)}
 .slots i[class]{background:var(--k);box-shadow:none}
@@ -135,6 +140,7 @@ details.more[open]>summary{margin-bottom:5px}
 .stg .pg{height:5px;border-radius:3px;background:var(--line);margin-top:6px;overflow:hidden}
 .stg .pg i{display:block;height:100%;background:var(--accent)}
 .lcols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.lcols .rows li{flex-direction:column;gap:2px;overflow-wrap:anywhere}
 .lcols h3{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:500;margin:0 0 6px}
 .rows{list-style:none;margin:0;padding:0}
 .rows li{display:flex;gap:8px;align-items:baseline;padding:5px 0;font-size:12.5px;border-top:1px solid var(--line);min-width:0}
@@ -238,7 +244,7 @@ input{font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:6
 .rows li.near .used{color:var(--crit)}
 .legend i.done{background:var(--ok);opacity:.55} .legend i.running{background:var(--accent)} .legend i.approved{background:var(--accent-soft);border:1px solid var(--accent)} .legend i.draft{border:1px dashed var(--faint)}
 .sched h3{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:10px 0 4px}
-.sched .links{list-style:none;margin:2px 0 8px;padding:0;display:flex;flex-wrap:wrap;gap:4px 12px;font:11px var(--mono);color:var(--muted)}
-.sched .links li.crit{color:var(--crit)}
+.sched .links{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 #estimate-actual .empty{color:var(--muted);font-size:12px;margin:0;padding:8px 14px}
 .stack{width:100%;height:auto;display:block}
+.pager{display:flex;gap:12px;align-items:center;justify-content:flex-end;padding-top:8px}

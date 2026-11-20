@@ -43,7 +43,7 @@ defmodule LagrangeConsoleWeb.OverviewLive do
     scope = socket.assigns.project
     states = Reads.states(Work.kinds() ++ Waits.kinds() ++ ["openspec.change"], actor)
     sources = Reads.sources(actor)
-    machines = Work.machines(sources, states, scope, now)
+    machines = Work.machines(sources, states, scope, now, socket.assigns.seen)
     waits = Waits.open(states, scope, now)
 
     changes =
@@ -66,7 +66,7 @@ defmodule LagrangeConsoleWeb.OverviewLive do
       land: Work.land(states, scope),
       waits: Waits.summary(waits),
       timeline: Work.timeline(changes, states, socket.assigns.hours, scope, now),
-      projects: Work.projects(states),
+      projects: Work.projects(states, socket.assigns.seen),
       windows: @windows,
       charts:
         for(
@@ -162,8 +162,8 @@ defmodule LagrangeConsoleWeb.OverviewLive do
           :for={m <- @machines}
           :if={m.status != :never}
           module={Chart}
-          id={"cpu-#{m.source.name}"}
-          title={"CPU busy %, #{m.source.name}"}
+          id={"cpu-#{m.name}"}
+          title={"CPU busy %, #{m.name}"}
           unit="%"
           reader={Reads.reader(Figures.metrics().cpu, m.source)}
         />
@@ -171,8 +171,8 @@ defmodule LagrangeConsoleWeb.OverviewLive do
           :for={m <- @machines}
           :if={m.status != :never}
           module={Chart}
-          id={"memory-#{m.source.name}"}
-          title={"Memory used, #{m.source.name}"}
+          id={"memory-#{m.name}"}
+          title={"Memory used, #{m.name}"}
           unit="GB"
           reader={Reads.reader(Figures.metrics().memory, m.source, %{"system.memory.state" => "used"})}
         />

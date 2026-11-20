@@ -27,25 +27,71 @@ defmodule LagrangeConsole.Work do
   @spec shown() :: pos_integer()
   def shown, do: @shown
 
-  @doc "Every source with its actors and runs at `now`, narrowed to `scope` (a repository or `nil`)."
-  @spec machines([struct()], [struct()], String.t() | nil, DateTime.t()) :: [map()]
-  def machines(sources, states, scope, now) do
+  @doc """
+  Every machine with its actors and runs at `now`, narrowed to `scope` (a
+  repository or `nil`). Sources on one host are one machine: `seen` maps a
+  source id to the `host` and `repos` its records name, and a source without
+  a host is a machine of its own. A machine lists a loop per repository it
+  runs, every known repository on a loop host, and its warm-slot pools.
+  """
+  @spec machines([struct()], [struct()], String.t() | nil, DateTime.t(), map()) :: [map()]
+  def machines(sources, states, scope, now, seen \\ %{}) do
     medians = medians(states)
+    known = projects(states, seen)
 
-    slots =
+    pools =
       for %{subject_kind: "loop.slots"} = s <- states,
-          into: %{},
-          do: {{s.source_id, last(s.subject_key)}, s.value["slots"]}
+          do: %{source_id: s.source_id, repo: last(s.subject_key), slots: s.value["slots"]}
 
     runs = states |> Enum.filter(&running?/1) |> Enum.map(&run(&1, medians))
-    by_source = Enum.group_by(runs, & &1.source_id)
 
-    for source <- sources,
-        actors = actors(Map.get(by_source, source.id, []), source, slots, scope),
-        scope == nil or actors != [] do
-      %{source: source, status: status(source, now), actors: actors}
+    sources
+    |> Enum.group_by(&host(&1, seen))
+    |> Enum.map(fn {host, members} ->
+      ids = MapSet.new(members, & &1.id)
+      mine = &MapSet.member?(ids, &1.source_id)
+      here = seen_repos(members, seen)
+      loops = if Enum.any?(members, &(&1.kind == :loop_host)), do: known, else: []
+
+      repos =
+        pools
+        |> Enum.filter(mine)
+        |> Enum.map(& &1.repo)
+        |> Enum.concat(loops)
+        |> Enum.concat(here)
+        |> Enum.uniq()
+
+      primary = Enum.max_by(members, &{received(&1), -String.length(&1.name)})
+
+      %{
+        name: members |> Enum.map(& &1.name) |> Enum.min_by(&{String.length(&1), &1}),
+        host: with({:host, name} <- host, do: name, else: (_ -> nil)),
+        sources: members,
+        source: primary,
+        status: members |> Enum.map(&status(&1, now)) |> Enum.min_by(&status_order/1),
+        actors: actors(Enum.filter(runs, mine), repos, here, slots(pools, mine), scope),
+        pools: pools |> Enum.filter(mine) |> Enum.filter(&(scope == nil or &1.repo == scope))
+      }
+    end)
+    |> Enum.filter(&(scope == nil or &1.actors != []))
+    |> Enum.sort_by(& &1.name)
+  end
+
+  defp host(source, seen) do
+    case get_in(seen, [source.id, :host]) do
+      host when is_binary(host) and host != "" -> {:host, host |> String.split(".") |> hd()}
+      _ -> {:source, source.id}
     end
   end
+
+  defp seen_repos(members, seen),
+    do: members |> Enum.flat_map(&(get_in(seen, [&1.id, :repos]) || [])) |> Enum.sort()
+
+  defp received(%{last_received_at: nil}), do: 0
+  defp received(%{last_received_at: at}), do: DateTime.to_unix(at, :microsecond)
+
+  defp status_order(status),
+    do: Enum.find_index([:online, :late, :offline, :never], &(&1 == status))
 
   @doc "`online`, `late` (a batch is overdue), `offline` or `never` for `source` at `now`."
   @spec status(struct(), DateTime.t()) :: :online | :late | :offline | :never
@@ -101,8 +147,17 @@ defmodule LagrangeConsole.Work do
   defp actor("seat.run", _v), do: {:seat, nil}
   defp actor(_kind, v), do: {:loop, v["repo"]}
 
-  defp actors(runs, source, slots, scope) do
-    idle = for {{source_id, repo}, _n} <- slots, source_id == source.id, do: {{:loop, repo}, []}
+  defp slots(pools, mine) do
+    pools
+    |> Enum.filter(mine)
+    |> Enum.group_by(& &1.repo, & &1.slots)
+    |> Map.new(fn {repo, counts} ->
+      {repo, counts |> Enum.filter(&is_integer/1) |> Enum.sum()}
+    end)
+  end
+
+  defp actors(runs, repos, seen, slots, scope) do
+    idle = for repo <- repos, do: {{:loop, repo}, []}
 
     idle
     |> Map.new()
@@ -116,7 +171,8 @@ defmodule LagrangeConsole.Work do
         key: key,
         actor: actor,
         serves?: serves?,
-        slots: if(type == :loop, do: Map.get(slots, {source.id, key})),
+        quiet?: type == :loop and all == [] and key not in seen,
+        slots: if(type == :loop, do: Map.get(slots, key)),
         runs: Enum.sort_by(shown, &order/1)
       }
     end)
@@ -225,9 +281,9 @@ defmodule LagrangeConsole.Work do
 
   defp parse(_other), do: nil
 
-  @doc "The repositories named by `states`, for the project switch."
-  @spec projects([struct()]) :: [String.t()]
-  def projects(states) do
+  @doc "The repositories named by `states` and by the sources' records in `seen`, for the project switch."
+  @spec projects([struct()], map()) :: [String.t()]
+  def projects(states, seen \\ %{}) do
     states
     |> Enum.flat_map(fn s ->
       case s.subject_kind do
@@ -241,7 +297,8 @@ defmodule LagrangeConsole.Work do
           [s.value["repo"]]
       end
     end)
-    |> Enum.reject(&(&1 in [nil, ""]))
+    |> Enum.concat(Enum.flat_map(seen, fn {_id, facts} -> facts[:repos] || [] end))
+    |> Enum.filter(&(is_binary(&1) and &1 != ""))
     |> Enum.uniq()
     |> Enum.sort()
   end

@@ -52,24 +52,38 @@ defmodule LagrangeConsoleWeb.Parts do
 
   def machine_card(assigns) do
     ~H"""
-    <article class={["card", @machine.status == :never && "never"]} id={"machine-#{@machine.source.name}"}>
+    <article class={["card", @machine.status == :never && "never"]} id={"machine-#{@machine.name}"}>
       <div class="chd">
         <span class={["st", to_string(@machine.status)]}></span>
-        <span class="name">{@machine.source.name}</span>
+        <span class="name">{@machine.name}</span>
         <span class="role">{@machine.source.kind} · {@machine.source.owner}</span>
         <span class="status">{status(@machine.status)}</span>
         <span :if={@machine.source.last_received_at} class="muted">last batch {ago(@machine.source.last_received_at, @now)}</span>
-        <a href={"/machines/#{@machine.source.name}"}>details →</a>
+        <a href={"/machines/#{@machine.name}"}>details →</a>
       </div>
       <div :if={@figures} class="res4">
-        <.tile label="CPU busy" metric="cpu" id={"spark-#{@machine.source.name}-cpu"} figure={@figures.cpu} format={&Figures.percent(&1.now)} />
-        <.tile label="Memory used" metric="memory" id={"spark-#{@machine.source.name}-memory"} figure={@figures.memory} format={&Figures.percent(&1.now)} />
-        <.tile label="Disk used" metric="disk" id={"spark-#{@machine.source.name}-disk"} figure={@figures.disk} format={&Figures.gb(&1.now)} />
-        <.tile label="Network" metric="network" id={"spark-#{@machine.source.name}-network"} figure={@figures.network} format={&"#{round(&1.now)} B/s"} />
+        <.tile label="CPU busy" metric="cpu" id={"spark-#{@machine.name}-cpu"} figure={@figures.cpu} format={&Figures.percent(&1.now)} />
+        <.tile label="Memory used" metric="memory" id={"spark-#{@machine.name}-memory"} figure={@figures.memory} format={&Figures.percent(&1.now)} />
+        <.tile label="Disk used" metric="disk" id={"spark-#{@machine.name}-disk"} figure={@figures.disk} format={&Figures.gb(&1.now)} />
+        <.tile label="Network" metric="network" id={"spark-#{@machine.name}-network"} figure={@figures.network} format={&"#{round(&1.now)} B/s"} />
       </div>
+      <.pools machine={@machine} />
       <.actor :for={actor <- @machine.actors} actor={actor} now={@now} />
       <p :if={@machine.actors == []} class="idle">nothing running</p>
+      <p :if={length(@machine.sources) > 1} class="muted agents">agents {Enum.map_join(@machine.sources, ", ", & &1.name)}</p>
     </article>
+    """
+  end
+
+  attr(:machine, :map, required: true)
+
+  def pools(assigns) do
+    ~H"""
+    <p :for={pool <- @machine.pools} class="pool" data-pool={pool.repo} title="checkouts with a built tree kept ready, so a loop task starts warm">
+      <span class="ab pool">warm-slot pool</span>
+      <span class="an">{pool.repo}</span>
+      <span class="ac"><b>{pool.slots}</b> slots</span>
+    </p>
     """
   end
 
@@ -91,7 +105,12 @@ defmodule LagrangeConsoleWeb.Parts do
         <span class={["ab", badge(@actor.type)]}>{actor_name(@actor.type)}</span>
         <span class="an">{@actor.key || actor_name(@actor.type)}</span>
         <span class="ac">
-          <b>{length(@actor.runs)}</b><%= if @actor.slots do %> of {@actor.slots} slots<% else %> running<% end %>
+          <%= cond do %>
+            <% @actor.quiet? -> %><span class="muted" data-quiet>no events yet</span>
+            <% @actor.slots -> %><b>{length(@actor.runs)}</b> of {@actor.slots} slots
+            <% @actor.runs == [] -> %><span class="muted">idle</span>
+            <% true -> %><b>{length(@actor.runs)}</b> running
+          <% end %>
         </span>
       </div>
       <ul class="runs">

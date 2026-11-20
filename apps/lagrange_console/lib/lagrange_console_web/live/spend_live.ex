@@ -40,7 +40,7 @@ defmodule LagrangeConsoleWeb.SpendLive do
       totals: Spend.totals(in_range),
       limits: Spend.limits(states),
       per_change: Spend.per_change(changes, turns),
-      projects: Work.projects(states)
+      projects: Work.projects(states, socket.assigns.seen)
     )
   end
 

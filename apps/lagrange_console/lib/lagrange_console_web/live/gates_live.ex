@@ -2,19 +2,28 @@ defmodule LagrangeConsoleWeb.GatesLive do
   @moduledoc """
   Gates (`monitoring-console/FR-004`): per host and step in the chosen
   range, its runs, outcomes, cost and catches, the time saved by cache and
-  skips, and the failed runs newest first.
+  skips, and the failed runs newest first, 25 to a page.
   """
   use LagrangeConsoleWeb, :live_view
 
   alias LagrangeConsole.{Figures, GateSteps, Reads, Work}
   alias LagrangeConsoleWeb.{LivePage, Parts}
 
+  @per_page 25
+
   @impl Phoenix.LiveView
   def mount(_params, _session, socket), do: {:ok, LivePage.watch(socket, [])}
 
   @impl Phoenix.LiveView
-  def handle_params(params, _uri, socket),
-    do: {:noreply, socket |> assign(:range, LivePage.range(params)) |> load()}
+  def handle_params(params, _uri, socket) do
+    page =
+      case Integer.parse(params["page"] || "") do
+        {n, ""} when n > 1 -> n
+        _other -> 1
+      end
+
+    {:noreply, socket |> assign(range: LivePage.range(params), page: page) |> load()}
+  end
 
   @impl Phoenix.LiveView
   def handle_info(message, socket) do
@@ -28,12 +37,23 @@ defmodule LagrangeConsoleWeb.GatesLive do
     actor = socket.assigns.current_user
     {_name, seconds} = socket.assigns.range
     hosts = Map.new(Reads.sources(actor), &{&1.id, &1.name})
-    events = Reads.events(["gate_step"], seconds, socket.assigns.project)
+    events = Reads.events(["gate_step"], seconds, socket.assigns.project, envelope: false)
+    {failed, gates} = Map.pop(GateSteps.build(events, hosts), :failed)
+    pages = max(div(length(failed) + @per_page - 1, @per_page), 1)
+    page = min(socket.assigns.page, pages)
 
     assign(socket,
-      gates: GateSteps.build(events, hosts),
+      gates: gates,
+      failed: Enum.slice(failed, (page - 1) * @per_page, @per_page),
+      failed_count: length(failed),
+      page: page,
+      pages: pages,
       hosts: hosts,
-      projects: Work.projects(Reads.states(Work.kinds() ++ ["openspec.change"], actor))
+      projects:
+        Work.projects(
+          Reads.states(Work.kinds() ++ ["openspec.change"], actor),
+          socket.assigns.seen
+        )
     )
   end
 
@@ -93,14 +113,19 @@ defmodule LagrangeConsoleWeb.GatesLive do
       </div>
 
       <div class="panel" id="failed">
-        <div class="ph"><h2>Failed runs</h2><span class="sub">newest first</span></div>
+        <div class="ph"><h2>Failed runs</h2><span class="sub">{@failed_count} · newest first</span></div>
         <ul class="rows">
-          <li :for={f <- @gates.failed} data-failed data-step={f.data["step"]} data-at={DateTime.to_iso8601(f.at)}>
+          <li :for={f <- @failed} data-failed data-step={f.data["step"]} data-at={DateTime.to_iso8601(f.at)}>
             <span class="grow"><code>{f.data["step"]}</code> · {f.change || "-"} · {@hosts[f.source_id]}</span>
             <span class="num">{Parts.day(f.at)}</span>
           </li>
         </ul>
-        <p :if={@gates.failed == []} class="muted">No failed run in this range.</p>
+        <p :if={@failed == []} class="muted">No failed run in this range.</p>
+        <nav :if={@pages > 1} class="pager" data-pager>
+          <.link :if={@page > 1} patch={~p"/gates?#{%{range: elem(@range, 0), page: @page - 1}}"} rel="prev">Newer</.link>
+          <span class="num">page {@page} of {@pages}</span>
+          <.link :if={@page < @pages} patch={~p"/gates?#{%{range: elem(@range, 0), page: @page + 1}}"} rel="next">Older</.link>
+        </nav>
       </div>
     </Layouts.app>
     """
