@@ -1,0 +1,27 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-485/S1
+    test: test/toolchain_locale_test.exs
+    app: lagrange_host
+  - id: deployment/FR-486/S1
+    test: test/loop_host_gate_env_test.exs
+    app: lagrange_host
+  - id: deployment/FR-486/S2
+    test: test/loop_host_gate_env_test.exs
+    app: lagrange_host
+  - id: deployment/FR-486/S3
+    test: test/loop_host_gate_env_test.exs
+    app: lagrange_host
+  - id: deployment/FR-486/S4
+    test: test/loop_host_gate_env_test.exs
+    app: lagrange_host
+  - id: deployment/FR-486/S5
+    test: test/loop_host_gate_env_test.exs
+    app: lagrange_host
