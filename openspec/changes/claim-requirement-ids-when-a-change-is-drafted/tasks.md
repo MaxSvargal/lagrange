@@ -1,6 +1,9 @@
 ## 1. Drafting text
 
-- [ ] 1.1 Write `verification/FR-1381/S1` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/draft_ids_instruction_test.exs`, reading the `specs` instruction from `priv/openspec/schemas/lagrange/schema.yaml` and `usage-rules/skills/openspec-propose/SKILL.md`; red on the base. Then add the id rule to both. Verify S1. Oracle: a rule only in the skill fails the schema half, and one naming `id_next` without `--claim` fails both. {tokens: 15000}
+- [x] 1.1 Write `verification/FR-1381/S1` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/draft_ids_instruction_test.exs`, reading the `specs` instruction from `priv/openspec/schemas/lagrange/schema.yaml` and `usage-rules/skills/openspec-propose/SKILL.md`; red on the base. Then add the id rule to both. Verify S1. Oracle: a rule only in the skill fails the schema half, and one naming `id_next` without `--claim` fails both. {tokens: 15000}
+  Verify: `mix test test/gatehouse/open_spec/draft_ids_instruction_test.exs` in packages/gatehouse_openspec, 1 passed; red on the base (specs instruction names no id_next).
+  Fault-injection: dropped `--claim` from the schema line.
+  Caught-by: verification/FR-1381/S1 ("specs_instruction names no --claim").
 
 ## 2. The renumber task
 
