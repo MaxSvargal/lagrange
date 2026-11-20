@@ -65,6 +65,26 @@ root `compile --warnings-as-errors` step already holds to the same bar
 for the code they share; the starter stays out of the precommit, as
 `packages compile alone` is today.
 
+**D5. `gettext` reports per package (`testing/FR-1426`).**
+`Runs.catalogues/2` checks each due package in its own directory with
+`MIX_ENV=test` (`mix gettext.extract --check-up-to-date`, then a merge
+into a copy), which compiles into that package's `_build`, so it is a
+writer and the suites wait for it today (`@build_writers --
+@per_package_writers`, `ops/lib/gates.ex:963`). It joins
+`@per_package_writers`; `Runs.build_writers/1` returns `"gettext"` with
+the packages that have `priv/gettext` beside `boundary.packages`; on a
+whole run, `catalogues/2` marks each package skipped on its hash `:done`
+at start and each checked package `:done` or `:failed` as its check ends,
+as `boundary_packages/2` does with `built/2`. On a diff run it holds its
+packages until the step ends, as `boundary_packages/2` does, since the
+registry's `ended/2` marks them by the step's status. The check stays
+sequential (Non-Goals): side by side checks are a separate question of
+CPU on a loaded seat. Alternative: take `gettext` off the suites' needs
+with no registry entry. Rejected: a lane could start while its package's
+`_build` is being written, the race `testing/FR-1124` exists to prevent.
+Evidence: dev1 median 156 s, 124 s in `cc96d169`; Mac 4.31 h since
+2026-11-18 (MEASURED 2026-11-20, read only).
+
 **D4. Old names.** The ledger and the catch store keep their rows under
 `packages compile alone`; no reader keys a decision on that name except
 `@slotted` and `@build_writers`, both edited here.
@@ -86,6 +106,10 @@ for the code they share; the starter stays out of the precommit, as
 - `Ops.Gates.Runs.boundary_packages/2`: extended (a flag per package and a
   failure text), not copied.
 - `Ops.Starter.check/1`: reused unchanged as the new step's body.
+- `Gatehouse.Tests.BuildRegistry` (`testing/FR-1124`) and
+  `@per_package_writers`: D5 adds a writer to both, no new wait.
+- `Ops.Gates.Runs.catalogues/2` and its project hash (`testing/FR-1290`):
+  extended with marks, not copied.
 - `Gatehouse.Gates` needs and slots (`testing/FR-1115`): reused; no new
   scheduling.
 - `spend-the-prepush-on-what-changed` `testing/FR-1125`: composes; its
@@ -149,9 +173,9 @@ gap between `compile` end and `affected` start is the measure (task 3.1).
 
 ### Second and third step
 
-`gettext` and `ash_codegen` are the next writers on the chain; each can
-follow the same reading once `spend-the-prepush-on-what-changed` keys
-them per package.
+`gettext` follows in this change (D5). `ash_codegen` is the next writer on
+the chain; it can follow the same reading once it keys its work per
+package.
 
 ### Grounding
 
