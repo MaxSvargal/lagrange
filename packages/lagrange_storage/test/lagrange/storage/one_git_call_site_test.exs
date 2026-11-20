@@ -44,8 +44,9 @@ defmodule Lagrange.Storage.OneGitCallSiteTest do
   # tenant's workspace, which is what `Confinement` guards.
   # The coding loop's one git module works the product's own checkout too,
   # as do the two lint tasks that read the developer's diff: the migration
-  # check against `main` and the examples lint against `HEAD`.
-  @tooling ~w(packages/lagrange_gen/ packages/gatehouse/ packages/gatehouse_openspec/ packages/lagrange_host/lib/mix/ packages/lagrange_host/lib/lagrange_host/molecule.ex packages/lagrange_kernel/lib/lagrange/product/upgrade.ex packages/lagrange_loop/lib/lagrange/loop/git.ex packages/lagrange_kernel/lib/mix/tasks/lagrange.migrations.check.ex packages/lagrange_engine/lib/mix/tasks/lagrange.engine.lint.examples.ex)
+  # check against `main` and the examples lint against `HEAD`, and the host
+  # source that checks out the operator's Lagrange at the ref a converge names.
+  @tooling ~w(packages/lagrange_gen/ packages/gatehouse/ packages/gatehouse_openspec/ packages/lagrange_host/lib/mix/ packages/lagrange_host/lib/lagrange_host/molecule.ex packages/lagrange_host/lib/lagrange_host/source.ex packages/lagrange_kernel/lib/lagrange/product/upgrade.ex packages/lagrange_loop/lib/lagrange/loop/git.ex packages/lagrange_kernel/lib/mix/tasks/lagrange.migrations.check.ex packages/lagrange_engine/lib/mix/tasks/lagrange.engine.lint.examples.ex)
 
   defp source_files do
     Enum.flat_map(@scanned_apps, fn app ->
