@@ -14,7 +14,7 @@ defmodule Lagrange.Loop.PrepareSigns do
         do: [["assets.build"]],
         else:
           for(
-            app <- root |> Path.join("apps/*") |> Path.wildcard() |> Enum.sort(),
+            app <- [root, "apps", "*"] |> Path.join() |> Path.wildcard() |> Enum.sort(),
             assets_build?(app),
             do: ["cmd", "--app", Path.basename(app), "mix", "assets.build"]
           )
