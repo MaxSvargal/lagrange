@@ -3,7 +3,7 @@
 The host repositories of the check host 178 and the loop host 217
 (`check-host-178`, a scaffold written by hand on 2026-11-20) take
 `lagrange_host` as a path dependency on `LAGRANGE_PATH`, else on
-`deps/lagrange`, which they never fetch. They pin no Lagrange revision:
+`deps/lagrange` (the path form of `./README.md:30`), which they never fetch. They pin no Lagrange revision:
 `mix.lock` has no `lagrange` entry, so `mix host.converge` converges from
 whatever the checkout `LAGRANGE_PATH` names holds, in practice the main
 checkout on the orchestrator's Mac.
@@ -14,7 +14,13 @@ lane-gate script, the `phx_new` archive task and the lane-gate env
 installed them on the hosts by hand. Nothing on the host says which
 Lagrange revision wrote its managed files, so the next converge from the
 main checkout silently puts the old files back, and no probe tells a
-person beforehand.
+person beforehand. `packages/lagrange_host/lib/mix/tasks/host.converge.ex`
+prints no revision, and `packages/lagrange_host/priv/bin/probe-loop.sh`
+reads none.
+
+The record must survive a converge of one role by its tag
+(`deployment/FR-477`, change `converge-one-role-of-a-host-by-its-tag`), so
+this change builds on it.
 
 ## What Changes
 

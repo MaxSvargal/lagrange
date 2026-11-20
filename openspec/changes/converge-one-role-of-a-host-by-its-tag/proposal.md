@@ -2,15 +2,17 @@
 
 On 217.194.148.240 root login and password login stayed open after its
 converge: the `access` role hardens sshd only with
-`lagrange_admin_verified=true`, which only `bootstrap.sh` passed.
+`lagrange_admin_verified=true`
+(`packages/lagrange_host/priv/ansible/roles/access/tasks/sshd.yml:7`), which
+only `bootstrap.sh` passed.
 `deployment/FR-472` (change `run-loop-checks-on-a-check-host`) now passes
 it on a loop host converge as a non-root key login. Closing sshd on a host
 that is already converged, or changing one sshd value later, should then
 cost the `access` role alone. A full loop host converge took about 20
 minutes on 217 (2026-11-20, the orchestrator's run).
 
-`mix host.converge` already hands any argument it does not know to
-`ansible-playbook`, so `mix host.converge --host NAME --tags access` runs
+`mix host.converge` (`packages/lagrange_host/lib/mix/tasks/host.converge.ex`)
+already hands any argument it does not know to `ansible-playbook`, so `mix host.converge --host NAME --tags access` runs
 today. Nothing states it, its dry run does not say which roles it selects,
 and nothing proves that the loop play under `--tags access` reaches the
 `sshd` tasks and only the `access` role: a role whose tasks come in through
