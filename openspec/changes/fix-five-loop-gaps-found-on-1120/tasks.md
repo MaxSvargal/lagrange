@@ -65,7 +65,8 @@
 
 ## 8. Docs
 
-- [ ] 8.1 Describe the refused-commit park and the `subject:` answer in `Lagrange.Loop.Runner`'s moduledoc and the `lagrange_loop` README's answer section, the orphan park in `Lagrange.Loop.Reap`'s moduledoc, `--by rule:NAME` and the hand-back of `resume --change` in `mix lagrange.loop`'s help, the full-disk class in `Lagrange.Loop.Crashes`' moduledoc, and the `ascii:` option in `TaskCommit`'s docs. Verify `mix precommit`'s `package_surface` step passes. {no-behavior: docs text} {tokens: 8000}
+- [x] 8.1 Describe the refused-commit park and the `subject:` answer in `Lagrange.Loop.Runner`'s moduledoc and the `lagrange_loop` README's answer section, the orphan park in `Lagrange.Loop.Reap`'s moduledoc, `--by rule:NAME` and the hand-back of `resume --change` in `mix lagrange.loop`'s help, the full-disk class in `Lagrange.Loop.Crashes`' moduledoc, and the `ascii:` option in `TaskCommit`'s docs. Verify `mix precommit`'s `package_surface` step passes. {no-behavior: docs text} {tokens: 8000}
+  Verify: `mix gatehouse.step package_surface` passed on the merged tree. The texts are in place: `Lagrange.Loop.Runner`'s moduledoc and `answer/4` doc (FR-606), the README's "Answering a parked run" (the refused commit and `subject: TEXT`, and the ASCII rule), `Lagrange.Loop.Reap`'s moduledoc (the orphan park, `rule:orphaned`), `mix lagrange.loop`'s help (`answer --by rule:NAME`, `resume --change` handing a failed or stalled change back), `Lagrange.Loop.Crashes`' moduledoc (the full disk is `platform`), and `Gatehouse.OpenSpec.TaskCommit`'s moduledoc, `message/4` and `commit/5` docs (`ascii: true`).
 
 ## 9. Gates
 
