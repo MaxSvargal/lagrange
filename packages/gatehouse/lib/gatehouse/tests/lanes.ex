@@ -583,6 +583,8 @@ defmodule Gatehouse.Tests.Lanes do
               :not_started
             else
               {env, partition} = take_partition(partitions, index, app_dir, env)
+              # testing/FR-1419: the cases the lane starts with, after its resize.
+              env = with_lane_cases(env, command)
 
               # testing/FR-901: the run's budget sizes its lanes, the machine's slots cap every run's.
               {began, {status, peak, watched}} =
@@ -2197,7 +2199,7 @@ defmodule Gatehouse.Tests.Lanes do
       |> Enum.flat_map(fn {name, _app_dir, _args, _env} = lane ->
         case table.split(name) do
           :serial -> partitioned(lane, serial_partitions(partitions), max_cases(table))
-          :partitioned -> partitioned(lane, partitions, max_cases(table))
+          :partitioned -> partitioned(lane, partitions, partition_cases(table, partitions))
           :single -> [single(lane, max_cases(table))]
         end
       end)
@@ -2250,6 +2252,29 @@ defmodule Gatehouse.Tests.Lanes do
   # cases are pinned.
   defp sized_cases(table) do
     if pinned(table, :cases, "GATEHOUSE_TEST_CASES"), do: nil, else: max_cases(table)
+  end
+
+  # testing/FR-1419: a pinned case total spread over a split lane's partitions,
+  # at least one each; else the budget's cases a lane.
+  defp partition_cases(table, count) when count > 1 do
+    case pinned(table, :cases, "GATEHOUSE_TEST_CASES") do
+      nil -> max_cases(table)
+      total -> max(div(total, count), 1)
+    end
+  end
+
+  defp partition_cases(table, _count), do: max_cases(table)
+
+  # `env` with `GATEHOUSE_LANE_CASES`, the `--max-cases` of `command`
+  # (`testing/FR-1419`); a command without one leaves it.
+  defp with_lane_cases(env, command) do
+    case Enum.drop_while(command, &(&1 != "--max-cases")) do
+      ["--max-cases", cases | _] ->
+        List.keystore(env, "GATEHOUSE_LANE_CASES", 0, {"GATEHOUSE_LANE_CASES", cases})
+
+      _none ->
+        env
+    end
   end
 
   defp with_max_cases({:script, _} = script, _cases), do: script
