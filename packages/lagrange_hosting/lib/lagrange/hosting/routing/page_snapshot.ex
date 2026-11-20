@@ -8,7 +8,7 @@ defmodule Lagrange.Hosting.Routing.PageSnapshot do
   reads it by hostname before any tenant context exists.
   `Lagrange.Hosting.Routing.SnapshotCapture` writes the set.
   """
-  @moduledoc tier: :public
+  @moduledoc tier: :internal
   use Ash.Resource,
     domain: Lagrange.Hosting.Routing,
     data_layer: AshPostgres.DataLayer,

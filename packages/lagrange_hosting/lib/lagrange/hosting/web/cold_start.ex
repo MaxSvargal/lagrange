@@ -27,12 +27,25 @@ defmodule Lagrange.Hosting.Web.ColdStart do
   | `:running`, the edge's dial failed | `503` + `Retry-After`, one application check queued |
   | `:running` | `503` + `Retry-After` -- the route is missing; a `Lagrange.Hosting.Routing.CaddyReconciler` pass is requested |
 
-  Nothing here waits for the sandbox: the start runs as
-  `Lagrange.Hosting.Workers.ColdStartWorker`, and the page reloads to look again.
+  The start runs as `Lagrange.Hosting.Workers.ColdStartWorker`. Where a row
+  above says the `503` for a waking sandbox (`:stopped`, `:starting`,
+  `:provisioning`, or a repair just enqueued):
+
+  * a cookie-less `GET` or `HEAD` with no `Authorization`, for a path the
+    environment's `Lagrange.Hosting.Routing.PageSnapshot` holds, gets the
+    snapshot at once: `200`, `Cache-Control: no-store`, `X-Lagrange-Snapshot`
+    with the capture time, and, on HTML, a saved-copy banner and a script that
+    probes the page with `HEAD` and `X-Lagrange-Snapshot-Probe` until it stops
+    getting `503`, then reloads it or sends the form it held (`sandbox/FR-331`);
+  * any other request is held up to `hold_ms` while the start runs, then gets a
+    `307` to the same URL if the sandbox runs, else the `503`. At most 32 are
+    held per environment, in the `Holds` registry; one over the bound, and the
+    probe, are answered at once (`sandbox/FR-332`).
 
   Configured under `config :lagrange_hosting, Lagrange.Hosting.Web.ColdStart`:
-  `platform_hosts:`, more hostnames that skip the lookup, and
-  `retry_after_seconds:`.
+  `platform_hosts:`, more hostnames that skip the lookup,
+  `retry_after_seconds:`, `hold_ms:` (8000; `0` turns the hold off) and
+  `snapshot_max_bytes:` (5 MB; `0` turns the capture off).
   """
   @moduledoc tier: :public
   @behaviour Plug
@@ -54,6 +67,7 @@ defmodule Lagrange.Hosting.Web.ColdStart do
 
   @default_hold_ms 8_000
   @hold_bound 32
+  @default_snapshot_max_bytes 5_000_000
   @hold_poll_ms 250
   @probe_header "x-lagrange-snapshot-probe"
 
@@ -313,9 +327,14 @@ defmodule Lagrange.Hosting.Web.ColdStart do
     end
   end
 
-  @doc "How many requests one environment may hold at once."
+  @doc false
   @spec hold_bound() :: pos_integer()
   def hold_bound, do: @hold_bound
+
+  @doc false
+  @spec snapshot_max_bytes() :: non_neg_integer()
+  def snapshot_max_bytes,
+    do: Keyword.get(config(), :snapshot_max_bytes, @default_snapshot_max_bytes)
 
   defp held(conn, environment_id) do
     hold_ms = Keyword.get(config(), :hold_ms, @default_hold_ms)

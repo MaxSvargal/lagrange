@@ -40,7 +40,9 @@
 - [x] 5.3 Hold a waking request up to `hold_ms` (8000 default, 0 off) with at most 32 held per environment, then answer `307` to the same URL or fall back to the snapshot or the page; oracle: `sandbox/FR-332/S1` to S3 in `packages/lagrange_hosting/test/lagrange/hosting/web/cold_start_hold_test.exs` with a fake start of 3 s and one longer than the hold.
   - Verify: `sandbox/FR-332/S1` to S3 green in `cold_start_hold_test.exs` (3 tests, about 7 s); the package suite sets `hold_ms: 0` so the other cold-start tests answer at once. A request the snapshot can answer gets it at once, not after the hold: the visitor sees the page sooner, and the swap script brings the live page.
   - Fault-injection: the per-environment bound check removed / Caught-by: S3 red
-- [ ] 5.4 Add `hold_ms` and `snapshot_max_bytes` to the hosting extension's config keys and the hosting usage rules, and a `CHANGELOG.md` entry and `api.snapshot` rows; oracle: `mix gatehouse.api` and `mix gatehouse.surface` pass.
+- [x] 5.4 Add `hold_ms` and `snapshot_max_bytes` to the hosting extension's config keys and the hosting usage rules, and a `CHANGELOG.md` entry and `api.snapshot` rows; oracle: `mix gatehouse.api` and `mix gatehouse.surface` pass.
+  - Verify: `mix gatehouse.api` (31 snapshots match) and `mix gatehouse.surface` exit 0; `PageSnapshot` and `SnapshotCapture` are `tier: :internal`, the size read sits in `ColdStart` config. Hosting web and workers suites: 35 passed.
+  - Fault-injection: none, config keys and docs only
 
 ## 6. Products
 

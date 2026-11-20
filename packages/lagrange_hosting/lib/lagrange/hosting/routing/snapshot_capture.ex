@@ -13,26 +13,18 @@ defmodule Lagrange.Hosting.Routing.SnapshotCapture do
   10-second budget, and replaces the previous one in one transaction. A
   capture that fails keeps the previous set and never raises.
   """
-  @moduledoc tier: :public
+  @moduledoc tier: :internal
 
   alias Lagrange.Hosting.Routing.PageSnapshot
   alias Lagrange.Hosting.Routing.RouteSource
   alias Lagrange.Hosting.SandboxRecord
+  alias Lagrange.Hosting.Web.ColdStart
 
   require Logger
 
   @budget_ms 10_000
-  @default_max_bytes 5_000_000
   @max_links 100
   @origin "http://snapshot.invalid/"
-
-  @doc "The byte bound of one environment's snapshot."
-  @spec max_bytes() :: non_neg_integer()
-  def max_bytes do
-    :lagrange_hosting
-    |> Lagrange.Config.get_env(Lagrange.Hosting.Web.ColdStart, [])
-    |> Keyword.get(:snapshot_max_bytes, @default_max_bytes)
-  end
 
   @doc "Captures the snapshot of the sandbox `sandbox_id` serves."
   @spec capture(String.t()) :: :ok | {:error, term()}
@@ -56,7 +48,7 @@ defmodule Lagrange.Hosting.Routing.SnapshotCapture do
   end
 
   defp enabled do
-    case max_bytes() do
+    case ColdStart.snapshot_max_bytes() do
       max when is_integer(max) and max > 0 -> {:ok, max}
       _off -> {:error, :off}
     end
