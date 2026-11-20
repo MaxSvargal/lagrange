@@ -46,6 +46,8 @@ lagrange_loop_prepush_owner: root
 lagrange_loop_browser: /usr/local/bin/lagrange-browser
 # Proves the mirror's main whole each night and moves its green forward on a pass (`deployment/FR-258`).
 lagrange_loop_green: /usr/local/bin/lagrange-green
+# Tags a commit `stable-YYYY-MM-DD` in the mirror once its green move and its canary row agree (`deployment/FR-487`).
+lagrange_loop_stable_tag: /usr/local/bin/lagrange-stable-tag
 # Builds the landed commit's non-blocking products after a push to a row marked `canary: true` (`deployment/FR-418`, `deployment/FR-419`).
 lagrange_loop_canary: /usr/local/bin/lagrange-canary
 # The host's verdict stream (`deployment/FR-359`, design D1 to D3): the writer every host gate calls as its run starts

@@ -41,15 +41,20 @@ product's own gates.
   leaves the base and its pin unchanged and opens one item for the
   orchestrator, keyed `pin-bump:<tag>`, naming the failing step and the last
   lines of its output. The same tag is not tried again; the next tag is.
+- **The loop host cuts the tag (`deployment/FR-487`).** A new
+  `lagrange-stable-tag MIRROR SHA`, run by `lagrange-green` after it moves
+  green and by `lagrange-canary` after an `ok` row, tags SHA
+  `stable-YYYY-MM-DD` in the mirror when green is SHA and the repository's
+  last canary row for SHA is `ok`: at most one tag a day and one per
+  commit. The owner answered the open question (b) on 2026-11-20.
 - A repository whose lock pins no Lagrange (Lagrange itself), whose pin URL
   holds no stable tag, or whose newest tag does not descend from the locked
   commit, does nothing; a base paused by an `all` hold waits.
 
 ## Non-Goals
 
-- Cutting stable tags, and when they are cut: `pin-products-to-a-stable-release-tag`
-  (the tag task and the orchestrator's decision). Until a tag exists this
-  change moves nothing.
+- `mix lagrange.release.tag` of `pin-products-to-a-stable-release-tag`
+  task 1.1 stays the by-hand cut; the host cut here needs no person.
 - Pinning a product to `main` or `green`: the written decision is tags.
 - Moving a pin backwards, to a tag older than the locked commit.
 - Repairing a product the new tag breaks: the item names the step, and
@@ -65,11 +70,14 @@ None.
 ### Modified Capabilities
 
 - `loop-watch`: `coding-loop/FR-653` (added).
+- `deployment`: `deployment/FR-487` (added).
 
 ## Impact
 
 - `lagrange_loop`: a new `Lagrange.Loop.PinBump`, called by
   `Lagrange.Loop.Watch.tick/2` after the staging pass.
+- `lagrange_host`: role `loop_host` installs `lagrange-stable-tag`, and
+  `lagrange-green` and `lagrange-canary` run it.
 - `pin-products-to-a-stable-release-tag`: its Non-Goal "Moving a product
   for it" is now done by the product's watch; its task 2.2 (`mix
   lagrange.upgrade TAG` as one revertible commit) is the step this change

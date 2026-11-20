@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Managed by ops/ansible (role loop_host, deployment/FR-418, deployment/FR-419).
+# Managed by ops/ansible (role loop_host, deployment/FR-418, deployment/FR-419, deployment/FR-487).
 #
 # Build the products of the landed Lagrange commit that no push gate builds:
 #   lagrange-canary MIRROR
@@ -25,6 +25,7 @@ clones="${LAGRANGE_CANARY_DIR:-$HOME/canary}"
 logs="${LAGRANGE_CANARY_LOGS:-$HOME/loops/logs}"
 heavy="${LAGRANGE_CANARY_HEAVY:-mix gatehouse.heavy --}"
 verdict="${LAGRANGE_VERDICT:-$(command -v lagrange-verdict || true)}"
+stable_tag="${LAGRANGE_STABLE_TAG:-$(command -v lagrange-stable-tag || true)}"
 clone="$clones/$name"
 
 row() { [ -z "$verdict" ] || "$verdict" "$@" || true; }
@@ -56,6 +57,7 @@ build() {
     row end canary "$sha" "$run" 1 repo="$name" log="$log" failed="$failed" status=warned
   else
     row end canary "$sha" "$run" 0 repo="$name" log="$log" status=ok
+    [ -z "$stable_tag" ] || "$stable_tag" "$mirror" "$sha" || true
   fi
 }
 
