@@ -1521,8 +1521,20 @@ defmodule Lagrange.Loop.Runner do
       st.check.(st.worktree, gate, st.base, gate_opts(st, task.change, task.id))
       |> Map.put_new_lazy(:tree, fn -> Worktree.snapshot_tree(st.worktree) end)
 
+    check = add_finding(check, Finish.build_output(Finish.added(st.worktree, check.tree)))
     event = trace(st, task.change, task.id, gate, check)
     check |> Map.put(:event, event.seq) |> ran_out(st, task.change, gate)
+  end
+
+  defp add_finding(check, nil), do: check
+
+  defp add_finding(check, finding) do
+    %{
+      check
+      | findings: check.findings ++ [finding],
+        passed: false,
+        failing: Enum.uniq(Map.get(check, :failing, []) ++ [finding.step])
+    }
   end
 
   defp ran_out(%{environment: :heavy_run}, st, change, gate) do

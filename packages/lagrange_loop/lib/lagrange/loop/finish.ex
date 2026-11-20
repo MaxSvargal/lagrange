@@ -91,6 +91,15 @@ defmodule Lagrange.Loop.Finish do
 
   defp commit(worktree, change) do
     with {:ok, _} <- Git.run(worktree, ["add", "-A"]),
+         {:ok, staged} <-
+           Git.run(worktree, [
+             "diff",
+             "--cached",
+             "--name-only",
+             "--no-renames",
+             "--diff-filter=A"
+           ]),
+         nil <- build_output(String.split(staged, "\n", trim: true)),
          {:ok, _} <-
            Git.run(worktree, ["commit", "-q", "-m", "#{change}: archive"], env: Git.runner_env()) do
       {:ok, Git.run!(worktree, ["rev-parse", "HEAD"])}
@@ -98,6 +107,10 @@ defmodule Lagrange.Loop.Finish do
       {:error, {_status, out}} ->
         undo(worktree)
         {:refused, out |> String.split("\n") |> Enum.take(-40) |> Enum.join("\n")}
+
+      %{step: "build_output"} = finding ->
+        undo(worktree)
+        {:error, [Map.put(finding, :blocking, true)]}
     end
   end
 
@@ -164,6 +177,52 @@ defmodule Lagrange.Loop.Finish do
       apps: [],
       repair: kind
     }
+  end
+
+  @build_dirs ["_build", "deps", "node_modules"]
+
+  @doc """
+  The one agent-owned finding naming each of `paths` under a `_build`, `deps`
+  or `node_modules` directory at any depth or ending in `.beam`, or `nil`
+  (`coding-loop/FR-614`).
+  """
+  @spec build_output([String.t()]) :: map() | nil
+  def build_output(paths) do
+    case Enum.filter(paths, &build_path?/1) do
+      [] ->
+        nil
+
+      built ->
+        %{
+          step: "build_output",
+          file: nil,
+          line: nil,
+          message: "build output in the commit: " <> Enum.join(built, ", "),
+          fix: "delete these paths and ignore them; commit sources only",
+          owner: :agent
+        }
+    end
+  end
+
+  defp build_path?(path) do
+    String.ends_with?(path, ".beam") or
+      Enum.any?(path |> Path.split() |> Enum.drop(-1), &(&1 in @build_dirs))
+  end
+
+  @doc "The paths `tree` adds over `HEAD` in `worktree`."
+  @spec added(Path.t(), String.t()) :: [String.t()]
+  def added(worktree, tree) do
+    case Git.run(worktree, [
+           "diff",
+           "--name-only",
+           "--no-renames",
+           "--diff-filter=A",
+           "HEAD",
+           tree
+         ]) do
+      {:ok, out} -> String.split(out, "\n", trim: true)
+      {:error, _} -> []
+    end
   end
 
   @doc "A finding's file, line and message on one line."

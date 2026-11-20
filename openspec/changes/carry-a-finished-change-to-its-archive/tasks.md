@@ -15,8 +15,9 @@
 
 ## 2. Findings at the check
 
-- [ ] 2.1 Write `coding-loop/FR-614/S1` first in `packages/lagrange_loop/test/lagrange/loop/check_build_output_test.exs`; it is red on the base. Then add the build-output finding to the task check and to `Finish.archive/3`. Oracle: matching `_build` only at the repository root passes S1. {tokens: 40000}
+- [x] 2.1 Write `coding-loop/FR-614/S1` first in `packages/lagrange_loop/test/lagrange/loop/check_build_output_test.exs`; it is red on the base. Then add the build-output finding to the task check and to `Finish.archive/3`. Oracle: matching `_build` only at the repository root passes S1. {tokens: 40000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/check_build_output_test.exs` green.
+  Fault-injection: matching `_build` only at the repository root / Caught-by: `coding-loop/FR-614/S1`
 - [ ] 2.2 Write `coding-loop/FR-615/S1` first in `packages/lagrange_loop/test/lagrange/loop/check_unkeyed_scenarios_test.exs`; it is red on the base. Then read the delta scenario ids and the keyed tests with the reader `product_tests` uses, when the checked task is the change's last open one. Oracle: reading the main specs instead of the deltas reports neither id. {tokens: 50000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/check_unkeyed_scenarios_test.exs` green.
 
