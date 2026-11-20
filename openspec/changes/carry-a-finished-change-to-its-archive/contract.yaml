@@ -10,27 +10,27 @@ scenarios:
   - id: coding-loop/FR-610/S1
     test: test/lagrange/loop/runner_from_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-611/S1
+  - id: coding-loop/FR-640/S1
     test: test/lagrange/loop/runner_arrived_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-612/S1
+  - id: coding-loop/FR-641/S1
     test: test/lagrange/loop/finish_repair_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-612/S2
+  - id: coding-loop/FR-641/S2
     test: test/lagrange/loop/finish_repair_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-613/S1
+  - id: coding-loop/FR-642/S1
     test: test/lagrange/loop/finish_archive_refused_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-614/S1
+  - id: coding-loop/FR-643/S1
     test: test/lagrange/loop/check_build_output_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-615/S1
+  - id: coding-loop/FR-644/S1
     test: test/lagrange/loop/check_unkeyed_scenarios_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-616/S1
+  - id: coding-loop/FR-645/S1
     test: test/lagrange/loop/worktree_prepare_steps_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-616/S2
+  - id: coding-loop/FR-645/S2
     test: test/lagrange/loop/worktree_prepare_steps_test.exs
     app: lagrange_loop

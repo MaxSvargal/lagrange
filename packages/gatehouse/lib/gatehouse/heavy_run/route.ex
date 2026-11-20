@@ -6,7 +6,7 @@ defmodule Gatehouse.HeavyRun.Route do
   earliest free first, plus the run's own duration there, plus the measured
   transport for a remote seat. A seat that did not answer, is over its
   ceiling while another is under its own is passed over; one with no
-  duration for the kind takes the local seat's (`testing/FR-1419`); with no
+  duration for the kind takes the local seat's (`testing/FR-1438`); with no
   known duration anywhere, and on a tie, the local seat wins. Pure: the reports come in, the decision and its line go out.
   """
   @moduledoc tier: :internal

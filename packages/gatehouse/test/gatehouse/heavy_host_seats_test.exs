@@ -1,4 +1,4 @@
-# protects: the host seats file adds check hosts to a checkout's seats, keyed by its main checkout's name (testing/FR-1418)
+# protects: the host seats file adds check hosts to a checkout's seats, keyed by its main checkout's name (testing/FR-1437)
 defmodule Gatehouse.HeavyHostSeatsTest do
   use ExUnit.Case, async: true
 
@@ -30,7 +30,7 @@ defmodule Gatehouse.HeavyHostSeatsTest do
     {:ok, root: root}
   end
 
-  @tag scenario: "testing/FR-1418/S1"
+  @tag scenario: "testing/FR-1437/S1"
   test "a host file adds a check host", %{root: root} do
     assert [
              %{name: "dev1@main", repo: "lagrange"},
@@ -43,7 +43,7 @@ defmodule Gatehouse.HeavyHostSeatsTest do
            ] = Remote.seats(root)
   end
 
-  @tag scenario: "testing/FR-1418/S2"
+  @tag scenario: "testing/FR-1437/S2"
   test "a linked worktree takes its main checkout's seats", %{root: root, tmp_dir: dir} do
     slot = Path.join(dir, "slot-3")
     File.mkdir_p!(slot)

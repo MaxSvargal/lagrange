@@ -4,7 +4,7 @@ defmodule Gatehouse.HeavyRun.Remote do
   design D4, D10): `heavy: [seats: [NAME: [host:, repo:, remote:]]]` in
   `.gatehouse.exs`, else the `handback: [host:, repo:]` seat, and the seats
   the host file `GATEHOUSE_HEAVY_SEATS` (`/etc/lagrange/heavy-seats.exs`)
-  names for the main checkout's name (`testing/FR-1418`), none with
+  names for the main checkout's name (`testing/FR-1437`), none with
   `GATEHOUSE_LOCAL_ONLY=1`. Each is asked through `ssh HOST lagrange-lane-gate
   REPO heavy ...` (`deployment/FR-422`): its report, cached 30 s and given up
   after 20 s (`GATEHOUSE_SEAT_REPORT_MS`), a claim, renewal or settle of one

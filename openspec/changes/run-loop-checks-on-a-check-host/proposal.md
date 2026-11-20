@@ -27,7 +27,7 @@ heavy run to the seat that finishes first (`testing/FR-1347`), and the
 
 ## What Changes
 
-- **A loop host converge hardens sshd (`deployment/FR-453`).** When the
+- **A loop host converge hardens sshd (`deployment/FR-472`).** When the
   inventory's `ansible_user` of a `kind: :loop_host` is not `root`, the
   converge's own key login proves the replacement account, and
   `mix host.converge` passes `lagrange_admin_verified=true`.
@@ -41,10 +41,10 @@ heavy run to the seat that finishes first (`testing/FR-1347`), and the
   each push to a named repository's mirror to the check host's mirror with
   that key, and write the host seats file naming each check host as a seat
   of each repository.
-- **Gatehouse reads the host seats file (`testing/FR-1418`).** Seats in
+- **Gatehouse reads the host seats file (`testing/FR-1437`).** Seats in
   `/etc/lagrange/heavy-seats.exs` (or `GATEHOUSE_HEAVY_SEATS`) for the
   checkout's repository join those of `.gatehouse.exs`.
-- **A seat with no duration is estimated (`testing/FR-1419`).** A remote
+- **A seat with no duration is estimated (`testing/FR-1438`).** A remote
   seat with no duration for the kind takes the local seat's duration for
   it, so a new seat takes runs while it is faster to finish there.
 

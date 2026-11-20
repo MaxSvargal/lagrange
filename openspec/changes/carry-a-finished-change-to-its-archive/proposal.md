@@ -38,27 +38,27 @@ the ledger rows are cited by number.
   whose loop has no branch for a named change is refused before any loop
   row, naming the loop, the missing branch and the command without
   `--from`.
-- **An arrived change takes the finish gate (`coding-loop/FR-611`).** A
+- **An arrived change takes the finish gate (`coding-loop/FR-640`).** A
   change whose tasks are all ticked when the run starts is graded by the
   finish gate before its archive, as one whose last task converged in the
   run.
-- **A red finish gate repairs or asks (`coding-loop/FR-612`).** Failing
+- **A red finish gate repairs or asks (`coding-loop/FR-641`).** Failing
   steps owned by the agent get a repair turn, up to `repairs`; otherwise,
   or once those are spent, the run parks with an ask that names the
   failing steps and the log, so the inbox shows it.
-- **A refused archive parks (`coding-loop/FR-613`).** When the archive
+- **A refused archive parks (`coding-loop/FR-642`).** When the archive
   commit is refused, the archive is undone, an `archive_refused` row
   records the tail of the output, and the run parks with an ask. The
   runner does not raise.
-- **Build output is a finding (`coding-loop/FR-614`).** The task check and
+- **Build output is a finding (`coding-loop/FR-643`).** The task check and
   the archive report a path the commit adds under `_build/`, `deps/` or
   `node_modules/` at any depth, or ending `.beam`, as an agent-owned
   finding naming the paths.
-- **Unkeyed scenarios surface at the last task (`coding-loop/FR-615`).**
+- **Unkeyed scenarios surface at the last task (`coding-loop/FR-644`).**
   When the last open task of a change is checked, the check reports each
   scenario of the change's spec deltas that no test is keyed by, as an
   agent-owned finding.
-- **A product declares extra preparation (`coding-loop/FR-616`).** The
+- **A product declares extra preparation (`coding-loop/FR-645`).** The
   loop config's `prepare:` lists mix commands a slot runs after its
   `compile`; they enter the slot's preparation key, so a changed list
   re-prepares.

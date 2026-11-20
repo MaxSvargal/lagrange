@@ -7,10 +7,10 @@ requires: []
 resources: []
 
 scenarios:
-  - id: deployment/FR-453/S1
+  - id: deployment/FR-472/S1
     test: test/host_converge_admin_verified_test.exs
     app: lagrange_host
-  - id: deployment/FR-453/S2
+  - id: deployment/FR-472/S2
     test: test/host_converge_admin_verified_test.exs
     app: lagrange_host
   - id: deployment/FR-454/S1
@@ -19,9 +19,9 @@ scenarios:
   - id: deployment/FR-455/S1
     test: test/loop_host_check_hosts_test.exs
     app: lagrange_host
-  - id: testing/FR-1418/S1
+  - id: testing/FR-1437/S1
     test: test/gatehouse/heavy_host_seats_test.exs
     app: gatehouse
-  - id: testing/FR-1419/S1
+  - id: testing/FR-1438/S1
     test: test/gatehouse/heavy_route_test.exs
     app: gatehouse

@@ -1,17 +1,17 @@
 ## ADDED Requirements
 
-### Requirement: `deployment/FR-453` - a loop host converge hardens sshd
+### Requirement: `deployment/FR-472` - a loop host converge hardens sshd
 When the inventory's `ansible_user` of a `kind: :loop_host` host is set and
 is not `root`, `mix host.converge` SHALL pass `lagrange_admin_verified=true`
 to the play, so the `access` role hardens sshd. With `root`, or with none,
 it SHALL NOT pass it.
 
-#### Scenario: a converge as a non-root owner hardens {#deployment/FR-453/S1}
+#### Scenario: a converge as a non-root owner hardens {#deployment/FR-472/S1}
 - **GIVEN** a loop host inventory whose `ansible_user` is `admin`
 - **WHEN** `mix host.converge --dry-run` plans the play
 - **THEN** its arguments hold `-e lagrange_admin_verified=true`
 
-#### Scenario: a converge as root does not {#deployment/FR-453/S2}
+#### Scenario: a converge as root does not {#deployment/FR-472/S2}
 - **GIVEN** a loop host inventory whose `ansible_user` is `root`
 - **WHEN** `mix host.converge --dry-run` plans the play
 - **THEN** its arguments hold no `lagrange_admin_verified`
