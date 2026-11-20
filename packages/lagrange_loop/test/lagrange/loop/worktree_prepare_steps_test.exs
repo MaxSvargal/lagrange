@@ -1,4 +1,4 @@
-# protects: coding-loop/FR-616 a product's prepare: commands run after compile when a slot is prepared, and a changed list prepares the slot again
+# protects: coding-loop/FR-645 a product's prepare: commands run after compile when a slot is prepared, and a changed list prepares the slot again
 defmodule Lagrange.Loop.WorktreePrepareStepsTest do
   use Lagrange.Loop.Case, async: true
 
@@ -50,14 +50,14 @@ defmodule Lagrange.Loop.WorktreePrepareStepsTest do
     |> Enum.map(& &1.data["source"])
   end
 
-  @tag scenario: "coding-loop/FR-616/S1"
+  @tag scenario: "coding-loop/FR-645/S1"
   test "a cold slot runs the product's commands after compile", %{root: root, pool: pool} do
     assert {:ok, _slot} = take(root, pool, [["assets.build"]])
 
     assert ran() == [["deps.get"], ["compile"], ["gatehouse.githooks"], ["assets.build"]]
   end
 
-  @tag scenario: "coding-loop/FR-616/S2"
+  @tag scenario: "coding-loop/FR-645/S2"
   test "a slot prepared under another list is prepared again", %{root: root, pool: pool} do
     assert {:ok, slot} = take(root, pool, [])
     refute ["assets.build"] in ran()

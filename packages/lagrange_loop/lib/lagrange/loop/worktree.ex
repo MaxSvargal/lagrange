@@ -96,7 +96,7 @@ defmodule Lagrange.Loop.Worktree do
   compiles only what changed; one at another key is seeded from the seed of
   its key (`seed`) when that is whole, else prepared from nothing (`cold`).
   The lock key written there carries `:steps`, so a checkout prepared
-  under other steps is not a `slot` (`coding-loop/FR-616`).
+  under other steps is not a `slot` (`coding-loop/FR-645`).
   With the seed whole, `deps.get` runs offline first. The preparation
   records a `prepared` event in `repo`; `prepare: false` seeds and stops.
   """
@@ -153,7 +153,7 @@ defmodule Lagrange.Loop.Worktree do
   compile, git hooks. Option `:cmd` (`fn argv, dir, env -> {output,
   status} end`) runs each mix command in place of `System.cmd/3`.
   `:steps` lists the product's mix commands run after those, each a list
-  of arguments (`coding-loop/FR-616`).
+  of arguments (`coding-loop/FR-645`).
 
   With `offline: true` (the seed of the checkout's lock key is there,
   `coding-loop/FR-448`) `deps.get` runs with `HEX_OFFLINE=1` and, when that
@@ -223,17 +223,20 @@ defmodule Lagrange.Loop.Worktree do
   @doc """
   Commits every change in the worktree as `task` of `change` through
   `Gatehouse.OpenSpec.TaskCommit` (`coding-loop/FR-145`), the one task
-  commit shape a lane writes too, under the runner's environment. `subject`
-  is the closing note's subject, if any (`coding-loop/FR-237`).
+  commit shape a lane writes too, under the runner's environment. `subjects`
+  are the given subjects: `note:` the closing note's (`coding-loop/FR-237`),
+  `subject:` a person's answer to a refused commit (`coding-loop/FR-606`).
+  A marker or note subject outside printable ASCII is dropped for the next
+  (`coding-loop/FR-607`); `{:ok, sha, dropped}` names those dropped.
   """
-  @spec commit_task(Path.t(), String.t(), String.t(), String.t() | nil) ::
-          {:ok, String.t()} | {:error, term()}
-  def commit_task(path, change, task, subject) do
-    opts = [env: Git.runner_env(), note: subject]
+  @spec commit_task(Path.t(), String.t(), String.t(), keyword()) ::
+          {:ok, String.t(), [String.t()]} | {:error, term()}
+  def commit_task(path, change, task, subjects) do
+    opts = [env: Git.runner_env(), ascii: true] ++ Keyword.take(subjects, [:note, :subject])
 
     with {:ok, _} <- Git.run(path, ["add", "-A"]),
-         {:ok, sha} <- TaskCommit.commit(path, change, task, [], opts),
-         do: {:ok, sha}
+         {:ok, sha, dropped} <- TaskCommit.commit(path, change, task, [], opts),
+         do: {:ok, sha, dropped}
   end
 
   @doc """

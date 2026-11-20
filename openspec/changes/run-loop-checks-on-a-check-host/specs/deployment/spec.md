@@ -1,17 +1,17 @@
 ## ADDED Requirements
 
-### Requirement: `deployment/FR-453` - a loop host converge hardens sshd
+### Requirement: `deployment/FR-472` - a loop host converge hardens sshd
 When the inventory's `ansible_user` of a `kind: :loop_host` host is set and
 is not `root`, `mix host.converge` SHALL pass `lagrange_admin_verified=true`
 to the play, so the `access` role hardens sshd. With `root`, or with none,
 it SHALL NOT pass it.
 
-#### Scenario: a converge as a non-root owner hardens {#deployment/FR-453/S1}
+#### Scenario: a converge as a non-root owner hardens {#deployment/FR-472/S1}
 - **GIVEN** a loop host inventory whose `ansible_user` is `admin`
 - **WHEN** `mix host.converge --dry-run` plans the play
 - **THEN** its arguments hold `-e lagrange_admin_verified=true`
 
-#### Scenario: a converge as root does not {#deployment/FR-453/S2}
+#### Scenario: a converge as root does not {#deployment/FR-472/S2}
 - **GIVEN** a loop host inventory whose `ansible_user` is `root`
 - **WHEN** `mix host.converge --dry-run` plans the play
 - **THEN** its arguments hold no `lagrange_admin_verified`
@@ -93,3 +93,14 @@ Phoenix project finds it on a fresh host as on one an operator fixed by hand.
 - **GIVEN** a toolchain converge with `lagrange_toolchain_phx_new_accounts` set and a pinned Elixir whose `MIX_HOME` holds only hex
 - **WHEN** the converge runs
 - **THEN** `MIX_HOME/archives` holds a `phx_new-*` archive, and a second converge installs nothing
+
+### Requirement: `deployment/FR-471` - a seat's branches are the mirror's
+Before a run, `lagrange-lane-gate` SHALL set each branch of the seat's clone
+to the mirror's, so a prepush whose base is the mirror's `main` finds the
+local `main` at the same commit and is not refused as judged against a
+stale base.
+
+#### Scenario: a seat runs after main moved {#deployment/FR-471/S1}
+- **GIVEN** a seat clone made when the mirror's `main` was at A, and the mirror's `main` now at B
+- **WHEN** a prepush run starts on that seat
+- **THEN** the clone's `main` is at B before the gate runs, and the run is not refused for a stale base

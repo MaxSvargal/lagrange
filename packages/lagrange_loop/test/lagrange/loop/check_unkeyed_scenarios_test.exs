@@ -1,4 +1,4 @@
-# protects: coding-loop/FR-615 the check of a change's last open task names each delta scenario no test is keyed by
+# protects: coding-loop/FR-644 the check of a change's last open task names each delta scenario no test is keyed by
 defmodule Lagrange.Loop.CheckUnkeyedScenariosTest do
   use Lagrange.Loop.Case, async: true
 
@@ -33,7 +33,7 @@ defmodule Lagrange.Loop.CheckUnkeyedScenariosTest do
     )
   end
 
-  @tag scenario: "coding-loop/FR-615/S1"
+  @tag scenario: "coding-loop/FR-644/S1"
   test "the last task leaves one scenario unkeyed", %{dir: dir} do
     root = fixture(dir, ["1.1 First"])
 

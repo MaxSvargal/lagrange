@@ -185,8 +185,8 @@ defmodule Gatehouse.HeavyRouteTest do
     end
   end
 
-  describe "testing/FR-1419/S1" do
-    @describetag scenario: "testing/FR-1419/S1"
+  describe "testing/FR-1438/S1" do
+    @describetag scenario: "testing/FR-1438/S1"
 
     test "a busy local seat sends the run to a seat with no durations" do
       local = %{

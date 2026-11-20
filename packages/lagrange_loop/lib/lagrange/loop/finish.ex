@@ -56,7 +56,7 @@ defmodule Lagrange.Loop.Finish do
   the archive. Each `lessons:` entry of its contract appends a `guarded`
   ledger row (`verification/FR-1016`). `{:ok, sha}`, `{:error, findings}`, or
   `{:refused, tail}` when the commit is refused, undone, with the last 40
-  lines of its output (`coding-loop/FR-613`).
+  lines of its output (`coding-loop/FR-642`).
   """
   @spec archive(Path.t(), String.t(), [String.t()]) ::
           {:ok, String.t()} | {:error, [map()]} | {:refused, String.t()}
@@ -184,7 +184,7 @@ defmodule Lagrange.Loop.Finish do
   @doc """
   The one agent-owned finding naming each of `paths` under a `_build`, `deps`
   or `node_modules` directory at any depth or ending in `.beam`, or `nil`
-  (`coding-loop/FR-614`).
+  (`coding-loop/FR-643`).
   """
   @spec build_output([String.t()]) :: map() | nil
   def build_output(paths) do
@@ -212,7 +212,7 @@ defmodule Lagrange.Loop.Finish do
   @doc """
   The one agent-owned finding naming each scenario of `change`'s spec deltas
   in `worktree` that no test is keyed by, or `nil`; a tree with no test
-  directory reads nothing (`coding-loop/FR-615`).
+  directory reads nothing (`coding-loop/FR-644`).
   """
   @spec unkeyed(Path.t(), String.t()) :: map() | nil
   def unkeyed(worktree, change) do

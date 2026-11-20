@@ -1,13 +1,13 @@
 ## 1. Gatehouse
 
-- [x] 1.1 Write `testing/FR-1419/S1` first in `packages/gatehouse/test/gatehouse/heavy_route_test.exs`; it is red on the base, where the remote seat is passed over. Then take the local duration in `Route.decide/4` for a remote seat with none. Oracle: estimating also when the local seat has none sends a run with no duration anywhere away. {tokens: 30000}
+- [x] 1.1 Write `testing/FR-1438/S1` first in `packages/gatehouse/test/gatehouse/heavy_route_test.exs`; it is red on the base, where the remote seat is passed over. Then take the local duration in `Route.decide/4` for a remote seat with none. Oracle: estimating also when the local seat has none sends a run with no duration anywhere away. {tokens: 30000}
   Verify: `cd packages/gatehouse && mix test test/gatehouse/heavy_route_test.exs` green.
-- [x] 1.2 Write `testing/FR-1418/S1` first in `packages/gatehouse/test/gatehouse/heavy_host_seats_test.exs`; it is red on the base. Then read the seats file in `Remote.seats/1`. Oracle: keying by the checkout's path instead of its basename adds no seat. {tokens: 40000}
+- [x] 1.2 Write `testing/FR-1437/S1` first in `packages/gatehouse/test/gatehouse/heavy_host_seats_test.exs`; it is red on the base. Then read the seats file in `Remote.seats/1`. Oracle: keying by the checkout's path instead of its basename adds no seat. {tokens: 40000}
   Verify: `cd packages/gatehouse && mix test test/gatehouse/heavy_host_seats_test.exs` green.
 
 ## 2. Hosts
 
-- [ ] 2.1 Write `deployment/FR-453/S1` and `S2` first in `packages/lagrange_host/test/host_converge_admin_verified_test.exs`; both are red on the base. Then pass the flag in `mix host.converge` for a loop host. Oracle: passing it for `root` fails S2. {tokens: 30000}
+- [ ] 2.1 Write `deployment/FR-472/S1` and `S2` first in `packages/lagrange_host/test/host_converge_admin_verified_test.exs`; both are red on the base. Then pass the flag in `mix host.converge` for a loop host. Oracle: passing it for `root` fails S2. {tokens: 30000}
   Verify: `cd packages/lagrange_host && mix test test/host_converge_admin_verified_test.exs` green.
 - [ ] 2.2 Write `deployment/FR-454/S1` first in `packages/lagrange_host/test/loop_host_gate_clients_test.exs`; it is red on the base. Then add `lagrange_loop_gate_clients` to the `loop_host` role. Oracle: replacing the whole file loses the person's key. {tokens: 40000}
   Verify: `cd packages/lagrange_host && mix test test/loop_host_gate_clients_test.exs` green.
@@ -24,6 +24,8 @@
   Verify: `cd packages/lagrange_host && mix test test/loop_host_lane_gate_env_test.exs test/loop_host_lane_gate_test.exs` green.
 - [ ] 2.8 Write `deployment/FR-470/S1` first in `packages/lagrange_host/test/toolchain_phx_new_home_test.exs` with a `mix` stub that writes under `MIX_HOME`; it is red on a base without the task. Then keep the `phx_new` task in `roles/toolchain/tasks/main.yml` that installs into the pinned `MIX_HOME` once. Oracle: installing per account under `~/.mix` leaves `MIX_HOME/archives` without it. {tokens: 30000}
   Verify: `cd packages/lagrange_host && mix test test/toolchain_phx_new_home_test.exs test/loop_host_tools_test.exs` green.
+- [ ] 2.9 Write `deployment/FR-471/S1` first in `packages/lagrange_host/test/loop_host_lane_gate_base_test.exs` with a mirror whose `main` moves after the seat clone is made; it is red on a base where the run fetches only `refs/remotes/origin/*`. Then fetch the mirror's heads into the clone's own branches before the checkout. Oracle: updating only `origin/main` leaves the clone's `main` at A. {tokens: 30000}
+  Verify: `cd packages/lagrange_host && mix test test/loop_host_lane_gate_base_test.exs test/loop_host_lane_gate_test.exs` green.
 
 ## 3. Gates
 

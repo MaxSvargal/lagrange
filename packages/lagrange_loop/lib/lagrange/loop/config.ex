@@ -17,7 +17,7 @@ defmodule Lagrange.Loop.Config do
   base moved (`coding-loop/FR-476`). `archive:` lists the commands run on
   the archived tree before the archive commit (`coding-loop/FR-270`).
   `prepare:` lists mix commands, each a list of arguments, a slot runs
-  after its `compile` when it is prepared (`coding-loop/FR-616`).
+  after its `compile` when it is prepared (`coding-loop/FR-645`).
   `lanes:`, `plan:` and
   `budget: [weekly_tokens:, reserve:]` are the machine budgets a host
   profile may replace on its host (`coding-loop/FR-140`). `load_per_core:`

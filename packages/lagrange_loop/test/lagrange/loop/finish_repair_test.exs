@@ -1,4 +1,4 @@
-# protects: coding-loop/FR-612 a red finish gate gives agent-owned steps a repair turn and otherwise parks with an ask naming the steps and the log
+# protects: coding-loop/FR-641 a red finish gate gives agent-owned steps a repair turn and otherwise parks with an ask naming the steps and the log
 defmodule Lagrange.Loop.FinishRepairTest do
   use Lagrange.Loop.Case, async: true
 
@@ -68,7 +68,7 @@ defmodule Lagrange.Loop.FinishRepairTest do
       |> Enum.map(& &1.kind)
       |> Enum.filter(&(&1 in ["repair", "finish_gate"]))
 
-  @tag scenario: "coding-loop/FR-612/S1"
+  @tag scenario: "coding-loop/FR-641/S1"
   test "an agent-owned red gets a repair turn", %{dir: dir} do
     root = fixture(dir)
 
@@ -88,7 +88,7 @@ defmodule Lagrange.Loop.FinishRepairTest do
     assert repair.prompt =~ "delete the comment"
   end
 
-  @tag scenario: "coding-loop/FR-612/S2"
+  @tag scenario: "coding-loop/FR-641/S2"
   test "spent repairs park with an ask", %{dir: dir} do
     root = fixture(dir)
 

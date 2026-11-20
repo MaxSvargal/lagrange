@@ -25,7 +25,7 @@ defmodule Lagrange.Loop.Watch do
   require Ash.Query
 
   alias Gatehouse.OpenSpec.{Escalation, Metadata, Roadmap, Tree}
-  alias Lagrange.Loop.{Batch, Claims, Config, Crashes, Gc, Git, Inbox, Locks}
+  alias Lagrange.Loop.{Batch, Claims, Config, Crashes, Gc, Git, Handback, Inbox, Locks}
   alias Lagrange.Loop.{Pin, PriorityHold, Reap, Refusals, Slot, Spend, Stalls, StreamCost, Tasks}
   alias Lagrange.Loop.Store.{Event, Hold, Loop, TaskRun}
 
@@ -57,7 +57,9 @@ defmodule Lagrange.Loop.Watch do
   reads its changes, starts what the start rule allows and records what
   waits. Options: `:base`, `:start`
   (`fn kind, changes, opts -> any end`, run for each loop the tick
-  creates; the default runs it in its own unit, else in a task), `:path`
+  creates, and with kind `"answer"` and the run in `:run` for each orphan
+  ask the tick answers, `coding-loop/FR-381`; the default runs it in its
+  own unit, else in a task), `:path`
   (where `systemd-run`, `systemctl` and `mix` are found, default `PATH`),
   `:worktrees`, `:now` (the clock of the health items, default the
   time), `:unit` (the watch's own unit, whose journal is read for an OOM
@@ -106,6 +108,8 @@ defmodule Lagrange.Loop.Watch do
     %{base: base, config: config, commit: commit, view: view, settings: settings} = at
     rows = read(view, settings)
     orphans(root, path(opts), config)
+    # A run this tick's reap parks is answered on the next tick (`coding-loop/FR-381/S5`).
+    asks = Reap.orphan_asks(root)
     Reap.reap(root)
     warm(root, commit, opts)
     Inbox.withdraw(root, view)
@@ -118,6 +122,7 @@ defmodule Lagrange.Loop.Watch do
 
     host = if opts[:start] == :unit, do: path(opts)
     if host, do: own_kills(root, config, host, Keyword.get_lazy(opts, :unit, &own_unit/0))
+    Enum.each(asks, &answer_orphan(root, &1, opts))
 
     crash = %{
       now: opts[:now] || DateTime.utc_now(),
@@ -701,7 +706,11 @@ defmodule Lagrange.Loop.Watch do
   defp ran_reason(id, {:wait, line, _blocker}), do: [{id, line}]
 
   defp ran_reason(id, {loop, outcome, at}),
-    do: [{id, "its loop #{loop} ended #{outcome} at #{at}; the watch does not start it again"}]
+    do: [
+      {id,
+       "its loop #{loop} ended #{outcome} at #{at}; the watch does not start it again " <>
+         "until mix lagrange.loop resume --change #{id} hands it back"}
+    ]
 
   defp ran_reason(_id, nil), do: []
 
@@ -1070,6 +1079,7 @@ defmodule Lagrange.Loop.Watch do
   @orphan_limit 3
   @oom "Failed with result 'oom-kill'"
   @unit "lagrange-loop-"
+  @answer_unit "lagrange-answer-"
   @restart ["RestartForceExitStatus=75", "StartLimitBurst=4", "StartLimitIntervalSec=infinity"]
   @passed ~w(PATH HOME MIX_ENV LAGRANGE_LOOP_HOST LAGRANGE_LOOP_DATABASE_URL GATEHOUSE_ACTOR)
 
@@ -1094,11 +1104,13 @@ defmodule Lagrange.Loop.Watch do
     marked =
       Event
       |> Ash.Query.for_read(:in_repo, %{repo_root: root})
-      |> Ash.Query.filter(kind in ["orphaned", "slot_timeout"])
+      |> Ash.Query.filter(kind in ["orphaned", "slot_timeout", "reaped", ^Handback.kind()])
       |> Ash.read!()
 
     orphaned = MapSet.new(for e <- marked, e.kind == "orphaned", do: e.loop_id)
+    handed = MapSet.new(for e <- marked, e.kind == Handback.kind(), do: e.loop_id)
     slot_timeouts = MapSet.new(for e <- marked, e.kind == "slot_timeout", do: e.loop_id)
+    parked = orphan_parked(marked)
 
     crashed = Crashes.events(root)
 
@@ -1126,7 +1138,25 @@ defmodule Lagrange.Loop.Watch do
         n = Enum.count(ls, &MapSet.member?(orphaned, &1.id))
         platform? = Enum.any?(ls, &MapSet.member?(platform, &1.id))
 
+        held = Enum.find_value(ls, &parked[&1.id])
+
         cond do
+          held ->
+            run = String.slice(held.id, 0, 8)
+
+            {MapSet.put(ran, change), resume, exhausted,
+             Map.put(
+               waits,
+               change,
+               {:wait,
+                "its run #{run} was orphaned and waits on its ask; the watch answers it once, then a person",
+                "whose run #{run} waits on its orphan ask"}
+             )}
+
+          # `coding-loop/FR-609`: the newest loop decides, outside the orphan count.
+          MapSet.member?(handed, newest.id) ->
+            {ran, resume_from(root, resume, change, [newest]), exhausted, waits}
+
           not Enum.all?(ls, &MapSet.member?(resumable, &1.id)) ->
             {MapSet.put(ran, change), resume, exhausted, waits}
 
@@ -1156,6 +1186,19 @@ defmodule Lagrange.Loop.Watch do
     {ran, resume, exhausted, Map.merge(ended(root, ran, by_change), waits), newest}
   end
 
+  # `coding-loop/FR-381`: the task runs `Reap` parked on an orphan ask that
+  # still wait or run again on its answer, by loop id; their change stays in
+  # `ran`, so the watch resumes the run rather than start a loop from the
+  # branch, which would lose the kept tree.
+  defp orphan_parked(marked) do
+    ids = for e <- marked, e.kind == "reaped", e.data["orphaned"] == true, do: e.task_run_id
+
+    TaskRun
+    |> Ash.Query.filter(id in ^Enum.uniq(ids) and state in [:waiting, :running])
+    |> Ash.read!()
+    |> Map.new(&{&1.loop_id, &1})
+  end
+
   # `coding-loop/FR-476`: a stalled change whose base moved past its stall
   # leaves `ran` and resumes from the stalled loop's branch; every other
   # stalled change keeps its head's wait line. `stalled` holds the moved
@@ -1167,7 +1210,9 @@ defmodule Lagrange.Loop.Watch do
          Map.delete(ended, change), Map.put(stalled, change, head)}
 
       {change, head}, {ran, resume, ended, stalled} ->
-        {ran, resume, Map.put(ended, change, {:wait, head.line, head.blocker}), stalled}
+        if MapSet.member?(ran, change),
+          do: {ran, resume, Map.put(ended, change, {:wait, head.line, head.blocker}), stalled},
+          else: {ran, resume, ended, stalled}
     end)
   end
 
@@ -1735,30 +1780,90 @@ defmodule Lagrange.Loop.Watch do
   end
 
   defp unit(root, loop, base, opts) do
-    path = path(opts)
     run = String.slice(loop.id, 0, 8)
     name = @unit <> run
-    env_file = Path.join([System.user_home!(), ".config", "lagrange", "loop.env"])
-    cli = if exe = opts[:agent_opts][:executable], do: ["--agent-cli", exe], else: []
-    reap = Enum.join([find("mix", path) || "mix", "lagrange.loop", "reap", "--loop", run], " ")
+    command = ["run" | loop.changes] ++ ["--loop", run, "--base", base] ++ cli(opts)
 
-    args =
-      ["--user", "--unit", name, "--slice", Lagrange.Loop.Limits.slice(), "--collect"] ++
-        ["--working-directory", root] ++
-        Enum.flat_map(
-          @restart ++ ["EnvironmentFile=-" <> env_file, "ExecStopPost=-" <> reap],
-          &["-p", &1]
-        ) ++
-        Enum.flat_map(@passed ++ ["LAGRANGE_LOOP_RUN=" <> run], &["--setenv", &1]) ++
-        ["--", find("mix", path) || "mix", "lagrange.loop", "run"] ++
-        loop.changes ++ ["--loop", run, "--base", base] ++ cli
-
-    case System.cmd(find("systemd-run", path), args, stderr_to_stdout: true) do
+    case systemd_run(root, {name, run}, @restart, command, opts) do
       {_, 0} ->
         Ash.update!(loop, %{owner: name}, action: :place)
 
       {out, code} ->
         crashed(root, loop, "systemd-run exited #{code}: #{out}")
+    end
+  end
+
+  defp cli(opts),
+    do: if(exe = opts[:agent_opts][:executable], do: ["--agent-cli", exe], else: [])
+
+  # `systemd-run` of `mix lagrange.loop COMMAND` in the transient unit
+  # `name` for the loop `run`: the loop's slice, environment and
+  # `ExecStopPost` reap, with `props` before them.
+  defp systemd_run(root, {name, run}, props, command, opts) do
+    path = path(opts)
+    mix = find("mix", path) || "mix"
+    env_file = Path.join([System.user_home!(), ".config", "lagrange", "loop.env"])
+    reap = Enum.join([mix, "lagrange.loop", "reap", "--loop", run], " ")
+
+    args =
+      ["--user", "--unit", name, "--slice", Lagrange.Loop.Limits.slice(), "--collect"] ++
+        ["--working-directory", root] ++
+        Enum.flat_map(
+          props ++ ["EnvironmentFile=-" <> env_file, "ExecStopPost=-" <> reap],
+          &["-p", &1]
+        ) ++
+        Enum.flat_map(@passed ++ ["LAGRANGE_LOOP_RUN=" <> run], &["--setenv", &1]) ++
+        ["--", mix, "lagrange.loop" | command]
+
+    System.cmd(find("systemd-run", path), args, stderr_to_stdout: true)
+  end
+
+  # `coding-loop/FR-381`: the one answer `resume` to a run's orphan ask, by
+  # `rule:orphaned`, in a process of its own so the tick does not wait on
+  # the coder's turn: the transient unit `lagrange-answer-<run8>` where
+  # loops run in units, else a task in this node. A unit that does not
+  # start records an `orphan_answer_failed` event and is tried again next
+  # tick; the unit's name refuses a second start while one runs.
+  defp answer_orphan(root, run, opts) do
+    short = String.slice(run.id, 0, 8)
+    loop = String.slice(run.loop_id, 0, 8)
+
+    case opts[:start] do
+      :unit ->
+        command = ["answer", short, "resume", "--by", Reap.rule()] ++ cli(opts)
+
+        case systemd_run(root, {@answer_unit <> short, loop}, [], command, opts) do
+          {_, 0} ->
+            :ok
+
+          {out, code} ->
+            Ash.create!(
+              Event,
+              %{
+                loop_id: run.loop_id,
+                task_run_id: run.id,
+                repo_root: root,
+                change: run.change,
+                task: run.task,
+                kind: "orphan_answer_failed",
+                data: %{"reason" => "systemd-run exited #{code}: #{out}"}
+              },
+              action: :record
+            )
+        end
+
+      :task ->
+        Task.start(fn ->
+          Lagrange.Loop.Decide.decide(root, {:run, run.id}, "resume",
+            by: :orchestrator,
+            person: Reap.rule(),
+            surface: "watch",
+            runner: Keyword.put(opts, :answered_by, Reap.rule())
+          )
+        end)
+
+      fun when is_function(fun, 3) ->
+        fun.("answer", [run.change], Keyword.put(opts, :run, run.id))
     end
   end
 

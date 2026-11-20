@@ -1,4 +1,4 @@
-# protects: coding-loop/FR-611 a change that arrives with every task ticked is graded by the finish gate before its archive
+# protects: coding-loop/FR-640 a change that arrives with every task ticked is graded by the finish gate before its archive
 defmodule Lagrange.Loop.RunnerArrivedTest do
   use Lagrange.Loop.Case, async: true
 
@@ -15,7 +15,7 @@ defmodule Lagrange.Loop.RunnerArrivedTest do
   - **THEN** its level is kept
   """
 
-  @tag scenario: "coding-loop/FR-611/S1"
+  @tag scenario: "coding-loop/FR-640/S1"
   test "a resumed finished change is graded before its archive", %{dir: dir} do
     ticked = String.replace(tasks(["1.1 Edit `lib/c1.ex` {tokens: 1000}"]), "- [ ]", "- [x]")
 

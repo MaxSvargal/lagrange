@@ -1,4 +1,4 @@
-# protects: coding-loop/FR-613 a refused archive commit is undone, recorded and parked, and the runner does not raise
+# protects: coding-loop/FR-642 a refused archive commit is undone, recorded and parked, and the runner does not raise
 defmodule Lagrange.Loop.FinishArchiveRefusedTest do
   use Lagrange.Loop.Case, async: true
 
@@ -23,7 +23,7 @@ defmodule Lagrange.Loop.FinishArchiveRefusedTest do
   fi
   """
 
-  @tag scenario: "coding-loop/FR-613/S1"
+  @tag scenario: "coding-loop/FR-642/S1"
   test "a hook refuses the archive", %{dir: dir} do
     change =
       planned("status: approved\n", %{

@@ -1,4 +1,4 @@
-# protects: coding-loop/FR-614 build output a commit adds is one agent-owned finding naming its paths
+# protects: coding-loop/FR-643 build output a commit adds is one agent-owned finding naming its paths
 defmodule Lagrange.Loop.CheckBuildOutputTest do
   use Lagrange.Loop.Case, async: true
 
@@ -6,7 +6,7 @@ defmodule Lagrange.Loop.CheckBuildOutputTest do
 
   @build "apps/a/test/support/pkg/_build/test/lib/pkg/ebin/pkg.app"
 
-  @tag scenario: "coding-loop/FR-614/S1"
+  @tag scenario: "coding-loop/FR-643/S1"
   test "a fixture's build in a task commit fails the check", %{dir: dir} do
     root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 First"])}})
 
