@@ -1,0 +1,29 @@
+## 1. Claims follow main
+
+- [ ] 1.1 Write `coding-loop/FR-611/S1` to `S4` first in `packages/lagrange_loop/test/lagrange/loop/claims_lapse_merged_test.exs`, over a temporary bare mirror with `main` and a claims ref namespace; red while `Lagrange.Loop.Claims` records no `head` or `base` and lapses only by time. Then record `head` at each take and refresh and `base` at the take, add the `merged` and `idle` reasons to `lapsed?/1`, and have the watch delete a lapsed ref under the lease and record one `claim_lapsed` event (design.md, Decision 2). Oracle: a lapse that ignores `base` fails S2, and one that ignores a later `head` fails S3. {after: none} {tokens: 45000}
+- [ ] 1.2 Re-measure the gaps of design.md, Decision 1 on `origin/main` when 1.1 lands and add a row under this change's heading in `docs/agents/measurements.md`; keep `claim_lapse` at 6 h unless the 3 h knee moved. Oracle: the new row names n and the share of gaps at most 3 h and 6 h. {after: 1.1} {tokens: 8000}
+
+## 2. Automatic claims
+
+- [ ] 2.1 Write `coding-loop/FR-612/S1` and `S2` first in `packages/gatehouse/test/gatehouse/githooks_post_commit_test.exs`, over a temporary repository with a fixture claim command that writes its arguments to a file; red while gatehouse ships no `post-commit`. Then add `priv/githooks/post-commit`, `mix gatehouse.githooks.hook post-commit` and the `githooks: [claim: CMD]` key of `.gatehouse.exs` (design.md, Decisions 3 and 4). Oracle: a hook that waits for the command fails S1's one-second bound; one that ignores `LAGRANGE_LOOP_RUN` fails S2. {after: none} {tokens: 40000}
+- [ ] 2.2 Write `coding-loop/FR-612/S3` and `S4` first in `packages/lagrange_loop/test/lagrange/loop/claim_auto_test.exs`; red while `mix lagrange.loop claim` has no `--auto`. Then add `--auto` on top of `claim --branch` (`coding-loop/FR-391`): take, refresh with `head`, or record one `claim_conflict` event and one inbox item. Oracle: an `--auto` that replaces another holder fails S4. {after: 1.1} {tokens: 35000}
+- [ ] 2.3 Write `coding-loop/FR-613/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/watch_pushed_claims_test.exs`, over a temporary mirror with branches; red while the start rule reads only claim refs. Then read the mirror's unmerged branches younger than `claim_lapse`, list the changes whose `tasks.md` each touches, cache by tip, and list them in `status` with `pushed`. Oracle: a reading without the tip cache fails S3; one without the age bound fails S2. {after: 1.1} {tokens: 40000}
+- [ ] 2.4 Set `githooks: [claim: "mix lagrange.loop claim --auto"]` in Lagrange's `.gatehouse.exs` and in the product template's. Oracle: a generated product's `mix gatehouse.brief --gates` names the claim command. {after: 2.1, 2.2} {tokens: 10000}
+
+## 3. The archive run
+
+- [ ] 3.1 Write `coding-loop/FR-269/S6` and `S7` first in `packages/lagrange_loop/test/lagrange/loop/finish_archive_cheap_test.exs` with a fixture `finish_gate` whose steps declare `reads:` keys; red while the runner runs the whole `finish_gate` on an archive. Then add the `archive_gate` (default `openspec validate --strict` and `mix gatehouse.openspec.check`) and reuse the base's pass for each `finish_gate` step whose key the archive diff leaves unchanged (design.md, Decision 5). Oracle: a runner that skips every code step fails S7; one that runs them all fails S6. {after: none} {tokens: 45000}
+- [ ] 3.2 Update `coding-loop/FR-269/S1` to `S3` in `finish_arrived_test.exs` and `S4`, `S5` in `watch_finished_test.exs` to the archive run: the watch starts an archive run, not a code loop, with no coder slot and at most one per repository. Oracle: a watch that starts a code loop for a finished change fails S4. {after: 3.1} {tokens: 35000}
+
+## 4. Superseded loops
+
+- [ ] 4.1 Write `coding-loop/FR-614/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/watch_superseded_test.exs`, reusing the fixture unit of `stop_test.exs`; red while the watch leaves a live loop on a task the base ticked. Then stop such a loop through the stop of `coding-loop/FR-395` with `--by watch --reason superseded --release`, record one `superseded` event, leave it out of the intervention count, and merge the stopped branch at the next start (design.md, Decision 6). Oracle: a stop that removes the worktree fails S1; a restart from the bare base fails S2; a stop on any base commit fails S3. {after: 1.1} {tokens: 45000}
+
+## 5. Citations in the commit gate and after a merge
+
+- [ ] 5.1 Write `testing/FR-1427/S1` to `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/cited_ids_changed_test.exs`, with an upstream fixture holding an id only in an open change; red while `Gatehouse.OpenSpec.CitedIds` reads only the whole tree. Then add a file-list entry to `CitedIds`, the precommit citation step keyed on the changed files, and `openspec: [cite_check: CMD]`. Oracle: a step that resolves upstream open changes fails S1; one that reads the whole tree fails S2. {after: none} {tokens: 40000}
+- [ ] 5.2 Write `testing/FR-1428/S1` to `S3` first in `packages/gatehouse/test/gatehouse/githooks_post_merge_test.exs`, over a temporary repository; red while gatehouse ships no `post-merge`. Then add `priv/githooks/post-merge`, `mix gatehouse.githooks.hook post-merge`, the `cite` verdict in `Gatehouse.Verdicts`, the refusal in `Gatehouse.CommitGate` of a commit on a red `cite` parent that does not fix it, and `GATEHOUSE_LANDING` in the landing command. Oracle: a hook that records nothing fails S1; a refusal that ignores the commit's own tree fails S2. {after: 5.1} {tokens: 45000}
+
+## 6. Gates
+
+- [ ] 6.1 Run `mix precommit`, `openspec validate keep-claims-and-runs-in-step-with-main --strict` and `mix gatehouse.openspec.check`. Oracle: all exit 0. {after: 1.2, 2.3, 2.4, 3.2, 4.1, 5.2} {tokens: 10000}

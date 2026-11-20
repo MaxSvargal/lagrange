@@ -1,0 +1,207 @@
+## ADDED Requirements
+
+### Requirement: `coding-loop/FR-611` - a claim lapses when its branch lands on the mirror's main or stops getting commits
+
+Each take and refresh of a claim on `refs/claims/<change>`
+(`coding-loop/FR-241`, `coding-loop/FR-344`, `coding-loop/FR-391`) SHALL
+record in the ref the holder branch's commit at that moment as `head` and,
+at the first take, the mirror's `main` commit as `base`. A claim whose
+`head` differs from its `base` and is reachable from the mirror's `main`
+SHALL count as none for every reader on every host, as a lapsed claim of
+`coding-loop/FR-344` does, with the reason `merged`; a claim not refreshed
+for `claim_lapse` SHALL count as none with the reason `idle`. A claim whose
+holder begins with `freeze/` SHALL lapse by neither rule. When the watch
+first reads a claim that lapsed by either rule, it SHALL delete the ref
+under the lease of `coding-loop/FR-241` and record one `claim_lapsed`
+event naming the change, the holder, the reason and, for `merged`, the
+`head`; for `idle` it SHALL also open the inbox item of
+`coding-loop/FR-344`, and for `merged` it SHALL open none. No person
+command SHALL be needed for either lapse.
+
+#### Scenario: a landed branch drops its claim {#coding-loop/FR-611/S1}
+- **GIVEN** a claim on C by `lane/x` taken at mirror `main` commit M0 and last refreshed with `head` H1, and a mirror `main` that now holds H1
+- **WHEN** the watch ticks
+- **THEN** `refs/claims/C` is gone, one `claim_lapsed` event names C, `lane/x`, `merged` and H1, no inbox item is opened, and the start rule decides C as unclaimed
+
+#### Scenario: a claim with no commit yet does not count as landed {#coding-loop/FR-611/S2}
+- **GIVEN** a claim on C by `lane/y` taken a minute ago, whose `head` equals its `base` M0, which the mirror's `main` holds
+- **WHEN** the watch ticks
+- **THEN** the claim holds and no event is recorded
+
+#### Scenario: a branch that lands then goes on keeps its claim {#coding-loop/FR-611/S3}
+- **GIVEN** the claim of S1 refreshed after the landing with `head` H2, a commit the mirror's `main` does not hold
+- **WHEN** the watch ticks
+- **THEN** the claim holds, named by `lane/x` with `head` H2
+
+#### Scenario: an idle claim lapses with its reason {#coding-loop/FR-611/S4}
+- **GIVEN** a claim on C by `lane/z` whose last refresh is seven hours old under the default `claim_lapse`, and whose `head` is not on the mirror's `main`
+- **WHEN** the watch ticks twice
+- **THEN** one `claim_lapsed` event names `idle`, one inbox item of `coding-loop/FR-344` names C, and the second tick adds neither
+
+### Requirement: `coding-loop/FR-612` - a commit that works on a change claims it for its branch
+
+Gatehouse SHALL ship a `post-commit` hook beside its others, and the
+command `mix gatehouse.githooks.hook post-commit` that the hook runs, so a
+product that keeps hooks of its own calls the same command from its
+`post-commit`. When the product names a claim command in
+`.gatehouse.exs` `githooks: [claim: CMD]`, and the new commit is not
+reachable from the mirror's `main`, and it either changes
+`openspec/changes/<C>/tasks.md` for a change C not under `archive/` or
+carries the trailer `Change: C`, the hook SHALL start `CMD --branch NAME C`
+detached from the commit, once per such C, where NAME is the checkout's
+branch, or `main@<host>` when the branch is the default branch, and SHALL
+exit 0 within one second whatever the command does, writing its output to
+`gatehouse/claim.log` under the common git directory. The hook SHALL do
+nothing in a run of the loop's runner (`LAGRANGE_LOOP_RUN` set), on a
+detached `HEAD`, and when no claim command is named. Lagrange's
+`mix lagrange.loop claim --auto --branch NAME C` SHALL take the claim when
+none is held, refresh it with the commit as `head` when NAME holds it,
+and, when another holder holds it, take nothing, record one
+`claim_conflict` event and open one orchestrator inbox item naming C, both
+holders and the commit, and exit 0.
+
+#### Scenario: a person's commit on local main claims the change {#coding-loop/FR-612/S1}
+- **GIVEN** a product checkout on `main` with `githooks: [claim: "mix lagrange.loop claim --auto"]`, and a commit that ticks a task in `openspec/changes/C/tasks.md` and is not on the mirror's `main`
+- **WHEN** the commit is made
+- **THEN** the commit returns within one second, and `gatehouse/claim.log` shows `mix lagrange.loop claim --auto --branch main@<host> C` started
+
+#### Scenario: commits the hook leaves alone {#coding-loop/FR-612/S2}
+- **GIVEN** the checkout of S1
+- **WHEN** a commit touches no change's `tasks.md` and has no `Change:` trailer, or a commit runs with `LAGRANGE_LOOP_RUN` set, or the product names no claim command
+- **THEN** no claim command starts
+
+#### Scenario: an automatic claim takes or refreshes {#coding-loop/FR-612/S3}
+- **GIVEN** an approved change C with no claim, and a change D claimed by `lane/x` an hour ago
+- **WHEN** `mix lagrange.loop claim --auto --branch lane/x C` and `mix lagrange.loop claim --auto --branch lane/x D` run after a commit H on `lane/x`
+- **THEN** both refs are held by `lane/x` with `head` H, and the watch starts no loop of C or D
+
+#### Scenario: an automatic claim never takes from another holder {#coding-loop/FR-612/S4}
+- **GIVEN** a change C claimed by the watch for a running loop
+- **WHEN** `mix lagrange.loop claim --auto --branch main@laptop C` runs
+- **THEN** the claim still names the watch, the command exits 0, and one `claim_conflict` event and one orchestrator inbox item name C, the watch, `main@laptop` and the commit; a second run adds no second item
+
+### Requirement: `coding-loop/FR-613` - an unmerged pushed branch that works on a change holds it
+
+On each tick the watch SHALL read the mirror's branch refs other than its
+default branch and the loop's own run branches, and for each branch whose
+tip is not reachable from the mirror's `main` and whose tip commit is
+younger than `claim_lapse`, SHALL list the changes C whose
+`openspec/changes/<C>/tasks.md` differs between the branch's merge base
+with `main` and its tip. The start rule SHALL treat each such C as claimed
+by that branch, starting no loop and no plan run of it, and `status` SHALL
+list it with the branch and `pushed`. The watch SHALL read a branch's
+changes once per tip commit. A branch claim SHALL write no ref and SHALL
+end when its tip is reachable from `main` or ages past `claim_lapse`.
+
+#### Scenario: a pushed lane holds its change {#coding-loop/FR-613/S1}
+- **GIVEN** an approved, prioritized change C with no claim ref, and a branch `lane/c` on the mirror, unmerged, last commit an hour ago, that ticks a task of C
+- **WHEN** the watch ticks
+- **THEN** no loop of C starts and `status` lists C held by `lane/c` with `pushed`
+
+#### Scenario: a merged or stale branch holds nothing {#coding-loop/FR-613/S2}
+- **GIVEN** the change of S1, and `lane/c` either merged into `main` or with its last commit seven hours old
+- **WHEN** the watch ticks
+- **THEN** the start rule decides C as unclaimed
+
+#### Scenario: a branch is read once per tip {#coding-loop/FR-613/S3}
+- **GIVEN** the branch of S1 with an unchanged tip
+- **WHEN** the watch ticks three times
+- **THEN** it diffs the branch once
+
+### Requirement: `coding-loop/FR-614` - a running loop stops and keeps its work when the base closes its task
+
+On each tick, for each live code loop whose open task run's task is ticked
+in the base's `tasks.md` of its change, or whose change is under
+`openspec/changes/archive/` on the base, the watch SHALL stop the loop as
+`mix lagrange.loop stop --loop ID --by watch --reason superseded --release`
+does (`coding-loop/FR-395`): the run's worktree and branch stay, the run
+ends `parked`, and the claim is dropped. It SHALL record one `superseded`
+event naming the change, the task and the base commit that closed it, and
+`coding-loop/FR-275` SHALL NOT count the stop as a person's intervention.
+This SHALL be the one update that does not wait for a task boundary
+(`coding-loop/FR-042`). The next start of the change SHALL begin from the
+base with the stopped run's branch merged in, so its task commits that the
+base lacks are kept; a conflict SHALL park the change with an ask naming
+the files, as `coding-loop/FR-042` does. When the base ticks every task,
+the change SHALL go to the archive run of `coding-loop/FR-269`.
+
+#### Scenario: a task closed on main stops the loop on it {#coding-loop/FR-614/S1}
+- **GIVEN** a live loop of C on task 2.1 with task 1.1 committed on its branch, and a base commit B that ticks 2.1 in C's `tasks.md`
+- **WHEN** the watch ticks
+- **THEN** the loop's unit is stopped, its worktree and branch with 1.1's commit remain, one `superseded` event names C, 2.1 and B, `refs/claims/C` is gone, and the intervention count is unchanged
+
+#### Scenario: the next run keeps the stopped branch's tasks {#coding-loop/FR-614/S2}
+- **GIVEN** the state after S1, with tasks 1.1 and 3.1 open on the base
+- **WHEN** the watch starts C again
+- **THEN** the new run's branch holds B and 1.1's commit, 1.1 counts as done, and the first task run is 3.1
+
+#### Scenario: other base commits wait for the boundary {#coding-loop/FR-614/S3}
+- **GIVEN** a live loop of C on task 2.1, and a base commit that edits C's `proposal.md` and ticks no task the loop is on
+- **WHEN** the watch ticks
+- **THEN** the loop runs on and the update is queued as `coding-loop/FR-042` says
+
+## MODIFIED Requirements
+
+### Requirement: `coding-loop/FR-269` — the loop archives a change that arrives finished
+
+When a change whose `tasks.md` holds at least one task and every task
+ticked on the base is to be finished, the loop SHALL NOT start a coder, a
+reviewer or the radius's `finish:` commands for it, and the watch SHALL
+NOT start a code loop for it. The watch SHALL start an archive run of the
+change instead, and a code loop that starts on such a change (`mix
+lagrange.loop run CHANGE`) SHALL do the same work. The archive run SHALL
+park the change with an inbox item naming each reason
+`Gatehouse.OpenSpec.ArchiveReady` gives, when it gives one. Otherwise it
+SHALL archive the change with the archive command of
+`verification/FR-1301`, run the product's archive steps
+(`coding-loop/FR-270`), and judge the archived tree with the
+`archive_gate` (default: `openspec validate --strict` of the archived
+specs and `mix gatehouse.openspec.check`), not with `finish_gate`. A step
+of `finish_gate` whose input key (`gates/FR-030`, `testing/FR-1343`) the
+archive diff leaves unchanged SHALL count as passed by the base's pass;
+when the archive diff changes a file such a key reads, those steps SHALL
+run as well. A green archive run SHALL land the archive commit on the base
+(`coding-loop/FR-032`), and a refused archive or a red gate SHALL go to a
+repair run as `coding-loop/FR-020` does. An archive run SHALL use no coder
+slot and at most one SHALL run per repository at a time.
+
+The watch SHALL start the archive run when the change is approved, even
+after a code loop of it ran, at most once per base commit, and SHALL leave
+it waiting while an open person item of the inbox names it. A `critical`
+change with every task ticked SHALL NOT be started by the watch; it SHALL
+wait with a person item naming `mix lagrange.loop run CHANGE`.
+
+#### Scenario: a change ticked on the base is archived and lands without a coder {#coding-loop/FR-269/S1}
+- **GIVEN** a base holding an approved change whose every task is ticked and whose code is on the base
+- **WHEN** a code loop runs the change
+- **THEN** no coder or reviewer session starts, the base holds an archive commit and a merge commit naming the change, the change is under `openspec/changes/archive/`, and the loop's log holds `archived` and `landed` for it
+
+#### Scenario: a reason against the archive parks the change with it {#coding-loop/FR-269/S2}
+- **GIVEN** a change of S1 with an SCR that has no decision
+- **WHEN** a code loop runs the change
+- **THEN** the base is unchanged and an open person item names the change and the undecided SCR
+
+#### Scenario: a red landing gate on the archived tree goes to a repair, then lands {#coding-loop/FR-269/S3}
+- **GIVEN** a change of S1 whose `archive_gate` fails on the archived tree and passes after one coder run
+- **WHEN** a code loop runs the change
+- **THEN** one repair task `finish-1` runs with the gate's findings, and the change lands after it
+
+#### Scenario: the watch starts a finished change again on a new base commit {#coding-loop/FR-269/S4}
+- **GIVEN** an approved change with every task ticked, an archive run of it that ran at an earlier base commit, and no open person item naming it
+- **WHEN** the start rule decides at a new base commit
+- **THEN** an archive run of the change starts and no code loop; at a base commit where one already started, or while a person item names it, it waits with the reason
+
+#### Scenario: a finished critical change waits on a person {#coding-loop/FR-269/S5}
+- **GIVEN** an approved `critical` change with every task ticked
+- **WHEN** the watch ticks
+- **THEN** the change does not start and an open person item names it and `mix lagrange.loop run`
+
+#### Scenario: an archive that touches only specs runs no code step {#coding-loop/FR-269/S6}
+- **GIVEN** a finished change whose archive diff changes only files under `openspec/`, a base with a recorded `finish_gate` pass, and a `finish_gate` whose test, lint and build steps read no `openspec/` file
+- **WHEN** the archive run judges the archived tree
+- **THEN** only the `archive_gate` steps run, the test, lint and build steps are reported as reused from the base's pass, and the change lands
+
+#### Scenario: an archive that changes a file a code step reads runs that step {#coding-loop/FR-269/S7}
+- **GIVEN** a finished change whose archive steps rewrite a file under `test/` that the `test` step's key reads
+- **WHEN** the archive run judges the archived tree
+- **THEN** the `archive_gate` steps and the `test` step run, and the other code steps are reused from the base's pass
