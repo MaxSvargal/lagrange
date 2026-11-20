@@ -519,7 +519,8 @@ release_claim
 
 clone="$(seat_clone "$seat")"
 [ -d "$clone/.git" ] || die "no clone at $clone; converge the loop host"
-git -C "$clone" fetch -q origin
+# The seat's branches are the mirror's, so a prepush judges against the base the mirror holds now (deployment/FR-471).
+git -C "$clone" fetch -q --update-head-ok origin '+refs/heads/*:refs/heads/*' '+refs/heads/*:refs/remotes/origin/*'
 git -C "$clone" fetch -q "$incoming" "+$head_ref:refs/lane-gate/head"
 
 if [ -d "${LANE_GATE_PASSES:-}" ]; then
