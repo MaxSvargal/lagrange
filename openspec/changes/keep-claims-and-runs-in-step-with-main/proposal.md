@@ -1,7 +1,9 @@
 ## Why
 
 On 2026-11-20 two kinds of waste reached production work, and each needed a
-person to notice it.
+person to notice it. The rule the loops follow, that a landing pushes
+`main` and `green` together, is in `docs/agents/gates.md:161-171`; the
+`## Evidence` section below lists what was read on dev1.
 
 - **A loop spent 1 h 40 min of a loaded host on an archive.** Unit
   `lagrange-loop-1140d441` on dev1 started at 07:18 MSK for

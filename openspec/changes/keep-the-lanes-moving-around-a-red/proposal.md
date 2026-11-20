@@ -27,7 +27,7 @@ first lane runs, and the step does not say where it goes.
   cached, 87 files were selected and 4 items ran, with 0 s predicted, yet
   `affected` took 588 s. The progress line read "[65s] running: none;
   waiting: 4 lanes; 2 idle cores (5 owed)" and the same at 125 s. The pool
-  admits the first lane when none is held (`lanes.ex:1526`), so the lanes
+  admits the first lane when none is held (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:1526`), so the lanes
   were waiting on something the line does not name. `a474faba`: 115 files,
   7 items, 24 s predicted, 286 s of wall.
 

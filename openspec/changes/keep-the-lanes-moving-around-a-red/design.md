@@ -11,9 +11,9 @@ held-back lanes run in a second, recursive pass
 false, compile_lanes: :built`). A lane with no named failed tests, or with
 more than 10, is not rerun alone.
 
-The progress line (`lanes.ex:470`) prints "running: ...; waiting: ...; N
+The progress line (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:470`) prints "running: ...; waiting: ...; N
 idle cores (M owed)". It does not say why a lane waits. The pool's
-`room/3` (`lanes.ex:1526`) admits the first lane at once when none is
+`room/3` (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:1526`) admits the first lane at once when none is
 held, so a wait with "running: none" comes from before admission: the
 selection, the shared build compile, a lane directory compile
 (`stop-unstartable-test-lanes-and-compile-each-directory-once`) or a build
@@ -105,12 +105,12 @@ fix is a follow-up change, named in task 3.2.
   add a rerun path.
 - The slot pool's pause and withdrawal (`testing/FR-1328`): D1 uses the
   pause without the withdrawal.
-- The recursive second pass (`lanes.ex:757-776`): kept for D3; D2 bypasses
+- The recursive second pass (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:757-776`): kept for D3; D2 bypasses
   it.
 - `Gatehouse.Tests.StartOverhead`: considered for D5's phases. It measures
   a lane's own start, after admission, so it does not cover the time
   before the first lane; D5 adds marks before it and leaves it as is.
-- The progress line (`lanes.ex:470`): D5 extends its "waiting" part, the
+- The progress line (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:470`): D5 extends its "waiting" part, the
   rest stays.
 
 ## Enforcement
