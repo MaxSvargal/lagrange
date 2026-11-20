@@ -1,0 +1,108 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources:
+  - module: Lagrange.Accounts.InboxEntry
+    domain: Lagrange.Accounts
+    operation: added
+    multitenancy:
+      strategy: attribute
+      attribute: tenant_id
+    attributes:
+      - name: user_id
+        operation: added
+        type: :uuid
+        allow_nil?: false
+      - name: subject
+        operation: added
+        type: :atom
+        allow_nil?: false
+      - name: subject_ref
+        operation: added
+        type: :string
+        allow_nil?: true
+      - name: case_key
+        operation: added
+        type: :string
+        allow_nil?: true
+      - name: title
+        operation: added
+        type: :string
+        allow_nil?: false
+      - name: body
+        operation: added
+        type: :string
+        allow_nil?: true
+      - name: action
+        operation: added
+        type: :map
+        allow_nil?: true
+      - name: read_at
+        operation: added
+        type: :utc_datetime_usec
+        allow_nil?: true
+    identities:
+      - name: one_entry_per_case
+        keys: [user_id, subject, case_key]
+    actions:
+      - name: keep
+        operation: added
+        type: create
+        accept: [user_id, subject, subject_ref, case_key, title, body, action]
+      - name: inbox
+        operation: added
+        type: read
+      - name: mark_read
+        operation: added
+        type: update
+        accept: []
+      - name: mark_all_read
+        operation: added
+        type: action
+      - name: unread_count
+        operation: added
+        type: action
+
+scenarios:
+  - id: accounts/FR-087/S1
+    test: test/lagrange/accounts/inbox_entry_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-087/S2
+    test: test/lagrange/accounts/inbox_entry_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-087/S3
+    test: test/lagrange/accounts/inbox_entry_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-088/S1
+    test: test/lagrange/accounts/inbox_reads_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-088/S2
+    test: test/lagrange/accounts/inbox_reads_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-088/S3
+    test: test/lagrange/accounts/inbox_reads_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-089/S1
+    test: test/lagrange/accounts/inbox_topic_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-089/S2
+    test: test/lagrange/accounts/inbox_topic_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-090/S1
+    test: test/lagrange/accounts/notification_readers_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-090/S2
+    test: test/lagrange/accounts/notification_readers_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-091/S1
+    test: test/lagrange/accounts/notify_effect_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-091/S2
+    test: test/lagrange/accounts/notify_effect_test.exs
+    app: lagrange_kernel
+  - id: accounts/FR-091/S3
+    test: test/lagrange/accounts/notify_effect_test.exs
+    app: lagrange_kernel

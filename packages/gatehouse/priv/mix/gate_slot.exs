@@ -762,13 +762,15 @@ defmodule Gatehouse.GateSlot.Offload do
   @moduledoc """
   Moves a lane's `mix precommit` to the loop host (`testing/FR-1247`): once it
   has waited `tests: [offload_wait:]` seconds (60) for a local gate slot, or
-  finds the one-minute load above the cores, it commits its working tree
+  finds the five-minute load above the cores, it commits its working tree
   outside every branch and the stash stack, bundles that commit over the
   newest base the host's mirror holds, and pipes the bundle to
   `ssh HOST lagrange-lane-gate REPO` (`deployment/FR-370`) with the
   `handback:` host. A run the host starts ends with the host's status, and a
   pass is recorded as the tree's precommit verdict; a host that refuses or
-  does not answer gets one line, and the run stays local.
+  does not answer gets one line, and the run stays local. A started run whose
+  `ssh` exits 255 lost its host: one line names it, and no pass is recorded
+  (`testing/FR-1405`).
   `GATEHOUSE_LOCAL_ONLY=1` keeps every run local.
   """
 
@@ -777,6 +779,10 @@ defmodule Gatehouse.GateSlot.Offload do
   @busy 75
   @silent 255
   @started "lane-gate: seat "
+  # A host that stops answering ends the call within a minute, and the host
+  # sees its session close (`testing/FR-1405`).
+  @ssh "-o BatchMode=yes -o ConnectTimeout=10 " <>
+         "-o ServerAliveInterval=15 -o ServerAliveCountMax=4"
   @identity [
     {"GIT_AUTHOR_NAME", "gatehouse"},
     {"GIT_AUTHOR_EMAIL", "gatehouse@localhost"},
@@ -830,7 +836,7 @@ defmodule Gatehouse.GateSlot.Offload do
   def loaded(plan, label) do
     case plan.load.() do
       load when is_number(load) and load >= plan.ceiling ->
-        "gate slot: #{label} moves to #{plan.host}: the one-minute load " <>
+        "gate slot: #{label} moves to #{plan.host}: the five-minute load " <>
           "#{number(load)} is over the ceiling #{number(plan.ceiling)} of #{plan.cores} CPUs"
 
       _ ->
@@ -868,6 +874,17 @@ defmodule Gatehouse.GateSlot.Offload do
          {:ok, bundle} <- bundle(base, commit) do
       try do
         case ssh(plan, bundle) do
+          # `ssh` exits 255 for its own failure: the host may still be running
+          # the gate, but this end cannot know how it ends (`testing/FR-1405`).
+          {:started, _host_tree, @silent} ->
+            IO.puts(
+              :stderr,
+              "gate slot: #{plan.host} lost the connection after the run started " <>
+                "(ssh exit #{@silent}); no pass is recorded for tree #{tree}"
+            )
+
+            {:ran, @silent}
+
           {:started, host_tree, status} ->
             if status == 0, do: record(plan.host, tree, host_tree)
             {:ran, status}
@@ -992,7 +1009,7 @@ defmodule Gatehouse.GateSlot.Offload do
         {:line, 65_536},
         args: [
           "-c",
-          ~S(exec ssh -o BatchMode=yes -o ConnectTimeout=10 "$0" lagrange-lane-gate "$1" < "$2"),
+          "exec ssh " <> @ssh <> ~S( "$0" lagrange-lane-gate "$1" < "$2"),
           plan.host,
           plan.repo,
           bundle
@@ -1105,7 +1122,10 @@ defmodule Gatehouse.GateSlot.Offload do
   defp basename(path) when is_binary(path) and path != "", do: Path.basename(path)
   defp basename(_path), do: nil
 
-  @doc "The one-minute load average, or nil where it cannot be read."
+  @doc """
+  The five-minute load average (`testing/FR-1409`): the second figure of the
+  load text, the only one when it holds one; nil where it cannot be read.
+  """
   @spec load() :: float() | nil
   def load do
     text =
@@ -1116,12 +1136,16 @@ defmodule Gatehouse.GateSlot.Offload do
         _ -> :error
       end
 
-    with {:ok, text} <- text,
-         [_, first] <- Regex.run(~r/(\d+(?:\.\d+)?)/, text),
-         {load, _} <- Float.parse(first) do
-      load
-    else
-      _ -> nil
+    figures =
+      case text do
+        {:ok, text} -> for word <- String.split(text), {load, ""} <- [Float.parse(word)], do: load
+        _ -> []
+      end
+
+    case figures do
+      [_one, five | _] -> five
+      [one] -> one
+      [] -> nil
     end
   end
 
@@ -1135,19 +1159,47 @@ defmodule Gatehouse.GateSlot.Offload do
   end
 
   @doc """
-  Why the pool `ports` hands out no new slot now (`testing/FR-1348`): the
-  load at or over the ceiling while a slot of it is held, else nil. The
-  ceiling is `heavy: [load_per_cpu:]`, else `GATEHOUSE_LOAD_PER_CPU`, else
-  1.5, times the CPUs, as `Gatehouse.HeavyRun.Seat` reads it; this file runs
-  before compile and so keeps its own reader.
+  Why the pool `ports` hands out no new slot now, while a slot of it is
+  held: the five-minute load at or over the ceiling (`testing/FR-1348`,
+  `testing/FR-1409`), else an aged heavy run of a queue of this account
+  (`testing/FR-1408`), else nil. The ceiling is `heavy: [load_per_cpu:]`,
+  else `GATEHOUSE_LOAD_PER_CPU`, else 1.5, times the CPUs, as
+  `Gatehouse.HeavyRun.Seat` reads it; this file runs before compile and so
+  keeps its own readers.
   """
   @spec over([pos_integer()]) :: String.t() | nil
   def over(ports) do
     ceiling = ceiling()
     load = load()
 
-    if is_number(load) and load >= ceiling and Enum.any?(ports, &held?/1),
-      do: "load #{number(load)} over ceiling #{number(ceiling)}"
+    reason =
+      if is_number(load) and load >= ceiling,
+        do: "load #{number(load)} over ceiling #{number(ceiling)}",
+        else: aged()
+
+    if reason && Enum.any?(ports, &held?/1), do: reason
+  end
+
+  @aged_fresh_s 60
+
+  # The aged run a queue publishes as `queue-*/aged.json` (`testing/FR-1408`),
+  # refreshed within a minute, as `Gatehouse.HeavyRun.Queue.aged/0` reads it.
+  defp aged do
+    state = System.get_env("XDG_STATE_HOME") || Path.join(System.user_home!(), ".local/state")
+    now = System.os_time(:second)
+
+    Path.join(state, "gatehouse/queue-*/aged.json")
+    |> Path.wildcard()
+    |> Enum.find_value(fn path ->
+      with {:ok, text} <- File.read(path),
+           {:ok, %{"id" => id, "load_wait_since" => since, "refreshed" => at}}
+           when is_binary(id) and is_integer(since) and is_integer(at) <- JSON.decode(text),
+           true <- now - at <= @aged_fresh_s do
+        "heavy run #{id} has waited #{now - since} s on the load"
+      else
+        _ -> nil
+      end
+    end)
   end
 
   @doc "This machine's load ceiling, read once per process."

@@ -10,9 +10,9 @@ Putting a product on a loop host takes a hand-edited inventory, a converge, a pr
 
 ## What Changes
 
-- `mix host.add_product <repo>` adds the product to the host's inventory from its mirror URL, converges, runs the clone's `mix lagrange.loop setup` as the loop account, and ends on the probe rows for that product (`deployment/FR-441`).
-- Every probe `fail` row names the command or converge variable that fixes it; `mix host.probe --fix` runs the fixes that are a converge (`deployment/FR-442`).
-- `mix lagrange.loop setup` prepares one worktree slot per product, deps fetched and compiled, so the first run starts on its first task (`deployment/FR-443`).
+- `mix host.add_product <repo>` adds the product to the host's inventory from its mirror URL, converges, runs the clone's `mix lagrange.loop setup` as the loop account, and ends on the probe rows for that product (`deployment/FR-450`).
+- Every probe `fail` row names the command or converge variable that fixes it; `mix host.probe --fix` runs the fixes that are a converge (`deployment/FR-451`).
+- `mix lagrange.loop setup` prepares one worktree slot per product, deps fetched and compiled, so the first run starts on its first task (`deployment/FR-452`).
 
 ## Non-Goals
 

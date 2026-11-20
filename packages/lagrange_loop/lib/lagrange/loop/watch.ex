@@ -26,7 +26,7 @@ defmodule Lagrange.Loop.Watch do
 
   alias Gatehouse.OpenSpec.{Escalation, Metadata, Roadmap, Tree}
   alias Lagrange.Loop.{Batch, Claims, Config, Crashes, Gc, Git, Inbox, Locks}
-  alias Lagrange.Loop.{Pin, PriorityHold, Reap, Refusals, Spend, Stalls, StreamCost, Tasks}
+  alias Lagrange.Loop.{Pin, PriorityHold, Reap, Refusals, Slot, Spend, Stalls, StreamCost, Tasks}
   alias Lagrange.Loop.Store.{Event, Hold, Loop, TaskRun}
 
   @type row :: %{
@@ -110,7 +110,7 @@ defmodule Lagrange.Loop.Watch do
     warm(root, commit, opts)
     Inbox.withdraw(root, view)
     Spend.same_ask(root, config)
-    live = live(root)
+    live = live(root, pool(opts))
     claimed = claimed(root, live)
 
     opts =
@@ -170,7 +170,8 @@ defmodule Lagrange.Loop.Watch do
       planning: planning(root),
       parked: unlanded(root, commit),
       refused: for({key, h} <- refusals, h.held, into: %{}, do: {key, h.reason}),
-      claimed: claimed
+      claimed: claimed,
+      slots: slots(pool(opts))
     }
 
     decision = decide(rows, Map.put(ctx, :live, live))
@@ -205,7 +206,13 @@ defmodule Lagrange.Loop.Watch do
     Inbox.waits(root, decision.waiting)
 
     decision =
-      Map.merge(decision, %{commit: commit, loops: started ++ planned, rows: rows, view: view})
+      Map.merge(decision, %{
+        commit: commit,
+        loops: started ++ planned,
+        rows: rows,
+        view: view,
+        slot_waiting: slot_waiting(live)
+      })
 
     if decision.start == [] and decision.plan == [] and live == [],
       do: Inbox.digest(root, commit, rows, config)
@@ -350,8 +357,10 @@ defmodule Lagrange.Loop.Watch do
   `coding-loop/FR-031` holds it, `:changes`, the reason by change that `coding-loop/FR-282`
   holds it, `:refused`, the reason by `{change, kind}` that the backoff of
   `coding-loop/FR-312` holds it, `:tried`, the changes a code loop started
-  at this base commit, and `:person_items`, the reason of an open person
-  item by change).
+  at this base commit, `:person_items`, the reason of an open person
+  item by change, and `:slots`, the pool's room as `slots/1` gives it, under
+  which no code loop starts (`coding-loop/FR-588`)). Toward `:limit` count
+  only the live loops that hold a worktree (`holds`).
   Returns `%{start: [line], plan: [change], waiting: [{change, reason}]}`,
   each line a list of changes in run order.
   """
@@ -409,6 +418,9 @@ defmodule Lagrange.Loop.Watch do
                 "the follow-up backlog of #{drafts} drafts is over followups_max #{ctx.followups_max}"}
                | waiting
              ], held}
+
+          reason = slot_full(ctx[:slots], length(starts)) ->
+            {starts, [{r.id, reason} | waiting], held}
 
           length(starts) >= room ->
             {starts, [{r.id, limit_wait(share, length(starts), ctx)} | waiting], held}
@@ -487,7 +499,7 @@ defmodule Lagrange.Loop.Watch do
   defp share(_ctx), do: nil
 
   defp limit_wait(share, started, ctx) do
-    if share && length(ctx.live) + started < share,
+    if share && holding(ctx.live) + started < share,
       do: Lagrange.Loop.Limits.share_wait(share, ctx.limit, ctx.others),
       else: Lagrange.Loop.Limits.limit_wait(ctx.limit)
   end
@@ -498,16 +510,19 @@ defmodule Lagrange.Loop.Watch do
   defp over_share(share, started, ctx) do
     starved = for {_, h} = holder <- ctx.others, h.waiting and h.running < share, do: holder
 
-    if starved != [] and length(ctx.live) + started >= share,
+    if starved != [] and holding(ctx.live) + started >= share,
       do: Lagrange.Loop.Limits.over_share_wait(share, ctx.limit, starved)
   end
 
   defp room(%{limit: nil}), do: :infinity
-  defp room(%{limit: n, live: live} = ctx), do: max(n - Map.get(ctx, :in_flight, length(live)), 0)
+
+  defp room(%{limit: n, live: live} = ctx),
+    do: max(n - Map.get(ctx, :in_flight, holding(live)), 0)
 
   # The runs in flight on the host: every run unit the user manager lists, of any watch
-  # (`coding-loop/FR-321`), and this watch's live loops that run outside one.
-  defp in_flight(live, nil), do: length(live)
+  # (`coding-loop/FR-321`), and this watch's live loops that run outside one. A loop
+  # that waits for a slot holds no worktree and counts for none (`coding-loop/FR-588`).
+  defp in_flight(live, nil), do: holding(live)
 
   defp in_flight(live, path) do
     units =
@@ -522,7 +537,13 @@ defmodule Lagrange.Loop.Watch do
           MapSet.new()
       end
 
-    MapSet.size(units) + Enum.count(live, &(not MapSet.member?(units, &1.loop.owner)))
+    waiters = for l <- live, not Map.get(l, :holds, true), into: MapSet.new(), do: l.loop.owner
+
+    MapSet.size(MapSet.difference(units, waiters)) +
+      Enum.count(
+        live,
+        &(Map.get(&1, :holds, true) and not MapSet.member?(units, &1.loop.owner))
+      )
   end
 
   defp run_units do
@@ -840,8 +861,18 @@ defmodule Lagrange.Loop.Watch do
     waiting = Enum.map(decision.waiting, fn {id, reason} -> "\n  #{id}: #{reason}" end)
 
     "#{String.slice(decision.commit, 0, 12)}: started #{inspect(decision.start)}, planning #{inspect(decision.plan)}, waiting #{length(decision.waiting)}" <>
-      staging(decision[:staging]) <> Enum.join(waiting)
+      slot_waits(decision[:slot_waiting]) <> staging(decision[:staging]) <> Enum.join(waiting)
   end
+
+  defp slot_waits(nil), do: ""
+  defp slot_waits([]), do: ""
+
+  defp slot_waits(loops),
+    do:
+      ", waiting for a slot: " <>
+        Enum.map_join(loops, "; ", fn {id, changes} ->
+          "loop #{id} #{Enum.join(changes, ", ")}"
+        end)
 
   defp staging(nil), do: ""
   defp staging(:off), do: ""
@@ -933,14 +964,63 @@ defmodule Lagrange.Loop.Watch do
   defp claim(root, change),
     do: not match?({:taken, _}, Claims.claim(root, change, Claims.loop(root)))
 
-  @doc "The live loops of `root`: `%{loop, changes, locks, kind}`."
-  @spec live(Path.t()) :: [map()]
-  def live(root) do
-    Loop
-    |> Ash.Query.for_read(:live, %{repo_root: root})
-    |> Ash.read!()
-    |> Enum.map(&%{loop: &1, changes: &1.changes, locks: &1.locks, kind: &1.kind})
+  @doc """
+  The live loops of `root`: `%{loop, changes, locks, kind, holds}`, `holds`
+  false for a loop that waits for a slot of `pool` (`coding-loop/FR-588`).
+  """
+  @spec live(Path.t(), map() | nil) :: [map()]
+  def live(root, pool \\ nil) do
+    loops = Loop |> Ash.Query.for_read(:live, %{repo_root: root}) |> Ash.read!()
+    waiting = Slot.waiting(loops, pool)
+
+    Enum.map(
+      loops,
+      &%{
+        loop: &1,
+        changes: &1.changes,
+        locks: &1.locks,
+        kind: &1.kind,
+        holds: not MapSet.member?(waiting, &1.id)
+      }
+    )
   end
+
+  @doc """
+  The pool's room for a code loop (`coding-loop/FR-588`): `%{dir, size, free,
+  parked, running}`, `parked` the short ids of ended loops still holding a
+  slot and `running` the count of the others; `nil` with no pool.
+  """
+  @spec slots(map() | nil) :: map() | nil
+  def slots(nil), do: nil
+
+  def slots(pool) do
+    holders = Gc.holders(Slot.held(pool.dir))
+    {running, parked} = Enum.split_with(holders, &(&1["outcome"] == "running"))
+
+    %{
+      dir: pool.dir,
+      size: pool.size,
+      free: max(pool.size - length(holders), 0),
+      parked: Enum.map(parked, &String.slice(&1["loop"], 0, 8)),
+      running: length(running)
+    }
+  end
+
+  defp slot_full(nil, _started), do: nil
+
+  defp slot_full(%{free: free} = s, started) when started >= free,
+    do:
+      "no free slot of #{s.dir}: #{length(s.parked)} held by parked loops " <>
+        "(#{Enum.join(s.parked, ", ")}), #{s.running} by running loops"
+
+  defp slot_full(_slots, _started), do: nil
+
+  # The live loops that hold a worktree; those waiting for a slot do not count.
+  defp holding(live), do: Enum.count(live, &Map.get(&1, :holds, true))
+
+  defp slot_waiting(live),
+    do:
+      for(l <- live, not Map.get(l, :holds, true), do: {String.slice(l.loop.id, 0, 8), l.changes})
 
   # The watch's own claim on a change whose newest loop was stopped stays held
   # (`coding-loop/FR-395`, `coding-loop/FR-397`): the change waits on it, as on another's.
@@ -1003,7 +1083,7 @@ defmodule Lagrange.Loop.Watch do
   # or ended in a platform crash that may start again; `crash` holds the tick's time
   # and a reader of the code identity. A loop stopped by `stop` (`coding-loop/FR-397`)
   # counts as orphaned for the start again, from its branch, and not towards
-  # `@orphan_limit`.
+  # `@orphan_limit`; so does one that waited out its slot wait (`coding-loop/FR-586`).
   defp ran(root, unit_retries, crash) do
     loops =
       Loop
@@ -1011,12 +1091,14 @@ defmodule Lagrange.Loop.Watch do
       |> Ash.Query.filter(kind == "code" and (is_nil(outcome) or outcome != :refused))
       |> Ash.read!()
 
-    orphaned =
+    marked =
       Event
       |> Ash.Query.for_read(:in_repo, %{repo_root: root})
-      |> Ash.Query.filter(kind == "orphaned")
+      |> Ash.Query.filter(kind in ["orphaned", "slot_timeout"])
       |> Ash.read!()
-      |> MapSet.new(& &1.loop_id)
+
+    orphaned = MapSet.new(for e <- marked, e.kind == "orphaned", do: e.loop_id)
+    slot_timeouts = MapSet.new(for e <- marked, e.kind == "slot_timeout", do: e.loop_id)
 
     crashed = Crashes.events(root)
 
@@ -1028,7 +1110,9 @@ defmodule Lagrange.Loop.Watch do
           do: l.id
 
     stopped = MapSet.new(for l <- loops, l.outcome == :stopped, do: l.id)
-    resumable = orphaned |> MapSet.union(platform) |> MapSet.union(stopped)
+
+    resumable =
+      orphaned |> MapSet.union(platform) |> MapSet.union(stopped) |> MapSet.union(slot_timeouts)
 
     by_change =
       for l <- loops,

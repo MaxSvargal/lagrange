@@ -32,8 +32,40 @@ defmodule Lagrange.Accounts.Notification.Channel do
   @typedoc "What a messenger adapter delivers: the chat and the text, in its markup."
   @type messenger_message :: %{address: String.t(), text: String.t()}
 
-  @callback deliver(message :: term(), description :: String.t(), opts :: [action: action()]) ::
+  @typedoc """
+  What an adapter is handed besides the message: the action, the recipient,
+  the case key and title the sender rendered, and the text it gave.
+  """
+  @type deliver_opts :: [
+          action: action(),
+          recipient: recipient(),
+          case: String.t(),
+          title: String.t(),
+          text: String.t()
+        ]
+
+  @callback deliver(message :: term(), description :: String.t(), opts :: deliver_opts()) ::
               :ok | {:gone, atom()} | {:retry_after, pos_integer()}
+
+  @doc """
+  The person's address on this channel when it needs no linked chat, as the
+  in-app channel does (`accounts/FR-087`); `:none` when they have none. An
+  adapter without it is addressed by the person's enabled messenger link.
+  """
+  @callback address(user_id :: Ash.UUID.t()) :: {:ok, term()} | :none
+
+  @doc """
+  Whether the adapter can deliver for organization `tenant_id`, as a channel
+  backed by the organization's own provider connection answers
+  (`accounts/FR-093`). A notification on a channel that answers `false` goes
+  by email instead. An adapter without it delivers for every organization.
+  Called once per recipient, so it reads a cached or indexed value.
+  """
+  @callback available_for?(tenant_id :: Ash.UUID.t()) :: boolean()
+
+  @optional_callbacks address: 1, available_for?: 1
+
+  @forwarded [:action, :recipient, :case, :title, :text]
 
   @mail Lagrange.Accounts.Notification.Mail
 
@@ -42,7 +74,8 @@ defmodule Lagrange.Accounts.Notification.Channel do
   names it in the log when delivery fails. An `action:` is a label and a path
   on the release's host the adapter offers the person. `recipient:` names the
   person and subject; `text:` is what a messenger shows, the mail's subject
-  when absent. Always returns `:ok`.
+  when absent. `case:` and `title:` reach the adapter with them, so the
+  in-app channel keeps one entry per case. Always returns `:ok`.
   """
   @spec deliver(term(), String.t(), keyword()) :: :ok
   def deliver(message, description, opts \\ []) do
@@ -88,7 +121,7 @@ defmodule Lagrange.Accounts.Notification.Channel do
         mail(message, description, opts)
 
       adapter ->
-        case adapter.deliver(messenger, description, Keyword.take(opts, [:action])) do
+        case adapter.deliver(messenger, description, Keyword.take(opts, @forwarded)) do
           {:gone, reason} ->
             disable(channel, messenger.address, reason)
             if opts[:mailed?], do: :ok, else: mail(message, description, opts)

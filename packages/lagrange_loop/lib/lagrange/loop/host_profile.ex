@@ -134,9 +134,16 @@ defmodule Lagrange.Loop.HostProfile do
   `coding-loop/FR-413`, `coding-loop/FR-523`): on Linux `/proc/loadavg`, an
   active `lagrange-prepush-*` user unit and `steal/2` of `/proc/stat` since
   this process's previous reading, elsewhere `sysctl -n vm.loadavg`, a live
-  heavy-run record and steal 0. A load that does not read is 0.
+  heavy-run record and steal 0. A load that does not read is 0. `aged` is
+  the aged heavy run of `aged/1` (`coding-loop/FR-605`), or nil.
   """
-  @spec reading() :: %{load: float(), cores: pos_integer(), proof: boolean(), steal: float()}
+  @spec reading() :: %{
+          load: float(),
+          cores: pos_integer(),
+          proof: boolean(),
+          steal: float(),
+          aged: map() | nil
+        }
   def reading do
     linux? = :os.type() == {:unix, :linux}
 
@@ -144,9 +151,20 @@ defmodule Lagrange.Loop.HostProfile do
       load: one_minute(linux?),
       cores: System.schedulers_online(),
       proof: proof?(linux?),
-      steal: stolen(linux?)
+      steal: stolen(linux?),
+      aged: aged()
     }
   end
+
+  @doc """
+  The heavy run this account's queues publish as aged under `state_dir`
+  (`testing/FR-1408`), `%{"id" => id, "waited" => seconds}` with more, or
+  nil; a publication not refreshed for over 60 s is not one
+  (`coding-loop/FR-605/S3`).
+  """
+  @spec aged(Path.t()) :: map() | nil
+  def aged(state_dir \\ Gatehouse.HeavyRun.Records.state_dir()),
+    do: Gatehouse.HeavyRun.Queue.aged(state_dir)
 
   @doc """
   The share of CPU time in the steal column of the `cpu` line of `/proc/stat`

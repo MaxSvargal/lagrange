@@ -7,6 +7,10 @@ config :lagrange_kernel, repo: Lagrange.Workspace.Repo
 config :phoenix, :json_library, Jason
 config :logger, level: :warning
 
+# `mix pubsub.check` reports a call to these subscribe helpers outside a
+# live view as it does a literal resource topic (platform/FR-120).
+config :lagrange_resource, pubsub_check: [helpers: [{Lagrange.Accounts.InboxEntry, :subscribe}]]
+
 # `mix lagrange.loop rehearse --stale` rehearses the set the workspace's
 # loop.rehearsal step rejects (coding-loop/FR-389); ops builds in dev and test only.
 if config_env() in [:dev, :test],

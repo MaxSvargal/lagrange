@@ -375,6 +375,108 @@ Then:
   authorize_if: relating this.user to the actor
 ```
 
+### `Lagrange.Accounts.InboxEntry`
+
+**Multitenancy:** `:attribute`, attribute `:tenant_id`.
+
+#### Attributes
+
+| Name | Type | Nullable | Public | Default |
+|---|---|---|---|---|
+| `action` | `Map` | yes | yes | -- |
+| `body` | `String` | yes | yes | -- |
+| `case_key` | `String` | yes | yes | -- |
+| `id` | `UUIDv7` | no | yes | _opaque (function)_ |
+| `inserted_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
+| `read_at` | `UtcDatetimeUsec` | yes | yes | -- |
+| `subject` | `Atom` | no | yes | -- |
+| `subject_ref` | `String` | yes | yes | -- |
+| `tenant_id` | `UUID` | no | yes | -- |
+| `title` | `String` | no | yes | -- |
+| `updated_at` | `UtcDatetimeUsec` | no | no | _opaque (function)_ |
+| `user_id` | `UUID` | no | yes | -- |
+
+#### Identities
+
+- `one_entry_per_case`: `user_id`, `subject`, `case_key`
+
+#### Relationships
+
+- `user` (`belongs_to`) -> `Lagrange.Accounts.User`
+
+#### Actions
+
+- **`mark_all_read`** (`action`) -- **escape hatch:** generic (`Lagrange.Accounts.InboxEntry.MarkAllRead`)
+  - Marks every unread entry of the actor in the bound organization read.
+- **`prune_expired`** (`action`) -- **escape hatch:** generic (`Lagrange.Resource.Actions.Prune`)
+  - Runs `:prune` at the retention age; the `:prune` schedule calls it.
+- **`unread_count`** (`action`) -- **escape hatch:** generic (`Lagrange.Accounts.InboxEntry.UnreadCount`)
+  - The actor's unread entries in the bound organization.
+- **`keep`** (`create`)
+  - Keeps one notification in the recipient's inbox, unread.
+  - change set_attribute(attribute: `:read_at`, value: `nil`)
+  - change `Lagrange.Accounts.InboxEntry.Broadcast`(entry?: `true`)
+  - change `Lagrange.Resource.Changes.ReportTenant`
+- **`prune`** (`destroy`)
+  - Removes the entries read before `cutoff`; unread entries stay.
+  - arg `cutoff`: `UtcDatetimeUsec`, nullable no
+  - change filter(filter: `not is_nil(read_at) and (read_at < {:_arg, :cutoff})`)
+  - change `Lagrange.Resource.Changes.ReportTenant`
+- **`inbox`** (`read`)
+  - The actor's entries in the bound organization, newest first.
+  - prepare build(options: `[sort: [updated_at: :desc, id: :desc]]`)
+- **`read`** (`read`, primary)
+  - Inbox entries, filtered by the read policy to the actor's own in the bound organization.
+- **`mark_read`** (`update`)
+  - Marks one of the actor's entries read.
+  - change set_attribute(attribute: `:read_at`, value: _opaque (function)_)
+  - change `Lagrange.Accounts.InboxEntry.Broadcast`(entry?: `false`)
+  - change `Lagrange.Resource.Changes.ReportTenant`
+
+#### Resource-level changes
+
+Applied to every action of the matching type, not to one action.
+
+- change `Lagrange.Resource.Changes.SetTenantSetting`
+- change `Lagrange.Resource.Changes.Audit`
+- validate `Lagrange.Resource.Validations.ReadOnlyScope`
+- prepare `Lagrange.Resource.Preparations.SetTenantSetting`
+
+#### Policies
+
+```
+When:
+  actor.platform_admin? == true
+Then:
+  authorize_if: always true
+  
+When:
+  actor is an enabled operator
+Then:
+  authorize_if: always true
+  
+When:
+  AshOban is performing this interaction
+Then:
+  authorize_if: action == :prune_expired
+  
+When:
+  action == :keep
+Then:
+  forbid_if: always true
+  
+When:
+  action.type in [:read, :update]
+Then:
+  forbid_unless: tenant_id == {:_context, :tenant_id}
+  authorize_if: user_id == {:_actor, :id}
+  
+When:
+  action in [:mark_all_read, :unread_count]
+Then:
+  authorize_if: actor is present
+```
+
 ### `Lagrange.Accounts.Invitation`
 
 **Multitenancy:** none declared. Isolation for this resource is by placement or policy, not by strategy -- see the resource moduledoc for which, and why.
@@ -728,6 +830,13 @@ Then:
   - arg `subject_ref`: `UUID`, nullable yes
   - arg `tenant_id`: `UUID`, nullable no
   - filter `(tenant_id == {:_arg, :tenant_id}) and (subject == {:_arg, :subject}) and (channel == :email) and (enabled == false) and ((is_nil({:_arg, :subject_ref}) and is_nil(subject_ref)) or (subject_ref == {:_arg, :subject_ref}))`
+- **`declined_on`** (`read`)
+  - Everyone who turned one subject off on any of `channels` in one organization. Read by the notification path for a subject with default channels (`accounts/FR-092`).
+  - arg `channels`: `{:array, Ash.Type.Atom}`, nullable no
+  - arg `subject`: `Atom`, nullable no
+  - arg `subject_ref`: `UUID`, nullable yes
+  - arg `tenant_id`: `UUID`, nullable no
+  - filter `(tenant_id == {:_arg, :tenant_id}) and (subject == {:_arg, :subject}) and (channel in {:_arg, :channels}) and (enabled == false) and ((is_nil({:_arg, :subject_ref}) and is_nil(subject_ref)) or (subject_ref == {:_arg, :subject_ref}))`
 - **`enabled_for`** (`read`)
   - Everyone who asked to be told about one subject in one organization. Read by the notification path, which has no actor.
   - arg `subject`: `Atom`, nullable no

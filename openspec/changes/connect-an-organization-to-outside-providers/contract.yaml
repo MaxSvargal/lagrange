@@ -1,0 +1,140 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources:
+  - module: Lagrange.Integrations.Connection
+    domain: Lagrange.Integrations
+    operation: added
+    multitenancy:
+      strategy: attribute
+      attribute: tenant_id
+    attributes:
+      - name: provider
+        operation: added
+        type: :atom
+        allow_nil?: false
+      - name: direction
+        operation: added
+        type: :atom
+        allow_nil?: false
+      - name: name
+        operation: added
+        type: :string
+        allow_nil?: false
+      - name: settings
+        operation: added
+        type: :map
+        allow_nil?: false
+      - name: credentials
+        operation: added
+        type: Lagrange.Resource.Secrets.Encrypted
+        allow_nil?: true
+      - name: state
+        operation: added
+        type: :atom
+        allow_nil?: false
+        constraints:
+          one_of: [":draft", ":active", ":paused", ":archived"]
+      - name: default?
+        operation: added
+        type: :boolean
+        allow_nil?: false
+      - name: failure_count
+        operation: added
+        type: :integer
+        allow_nil?: false
+      - name: paused_reason
+        operation: added
+        type: :string
+        allow_nil?: true
+      - name: checked_at
+        operation: added
+        type: :utc_datetime_usec
+        allow_nil?: true
+    identities:
+      - name: one_default_per_direction
+        keys: [direction]
+    actions:
+      - name: create
+        operation: added
+        type: create
+        accept: [provider, direction, name, settings, credentials]
+      - name: activate
+        operation: added
+        type: update
+      - name: resume
+        operation: added
+        type: update
+      - name: pause
+        operation: added
+        type: update
+      - name: archive
+        operation: added
+        type: update
+      - name: make_default
+        operation: added
+        type: update
+      - name: update_settings
+        operation: added
+        type: update
+        accept: [name, settings]
+      - name: replace_credentials
+        operation: added
+        type: update
+        accept: [credentials]
+      - name: record_success
+        operation: added
+        type: update
+      - name: record_failure
+        operation: added
+        type: update
+
+scenarios:
+  - id: platform/FR-289/S1
+    test: test/lagrange/integrations/connection_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-289/S2
+    test: test/lagrange/integrations/declaration_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-290/S1
+    test: test/lagrange/integrations/connection_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-290/S2
+    test: test/lagrange/integrations/connection_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-291/S1
+    test: test/lagrange/integrations/default_connection_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-291/S2
+    test: test/lagrange/integrations/default_connection_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-292/S1
+    test: test/lagrange/integrations/connection_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-292/S2
+    test: test/lagrange/integrations/connection_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-292/S3
+    test: test/lagrange/integrations/deliver_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-293/S1
+    test: test/lagrange/integrations/deliver_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-293/S2
+    test: test/lagrange/integrations/deliver_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-293/S3
+    test: test/lagrange/integrations/deliver_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-294/S1
+    test: test/lagrange/integrations/sms_segments_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-295/S1
+    test: test/lagrange/integrations/deliver_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-295/S2
+    test: test/lagrange/integrations/declaration_test.exs
+    app: lagrange_kernel

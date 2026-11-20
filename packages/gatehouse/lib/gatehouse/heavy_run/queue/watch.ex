@@ -72,15 +72,24 @@ defmodule Gatehouse.HeavyRun.Queue.Watch do
   defp active?({pids, cpu}, {now_pids, now_cpu}, span),
     do: pids != now_pids or (now_cpu - cpu) * 100 >= span
 
-  @doc "The pids of the tree under `pid`, itself included, and their CPU time in ms."
-  @spec tree(String.t()) :: {MapSet.t(), non_neg_integer()}
-  def tree(pid) do
-    table = if File.exists?("/proc/self/stat"), do: proc(), else: ps()
+  @doc """
+  The pids of the tree under `pid`, itself included, and their CPU time in
+  ms, less that of the pids in `uncounted`. The `ps` that samples is not in
+  it.
+  """
+  @spec tree(String.t(), [String.t()]) :: {MapSet.t(), non_neg_integer()}
+  def tree(pid, uncounted \\ []) do
+    table = table()
     children = Enum.group_by(table, &elem(&1, 1), &elem(&1, 0))
     cpu = Map.new(table, fn {p, _ppid, ms} -> {p, ms} end)
     pids = descend([pid], children, MapSet.new())
-    {pids, pids |> Enum.map(&Map.get(cpu, &1, 0)) |> Enum.sum()}
+    counted = Enum.reject(pids, &(&1 in uncounted))
+    {pids, counted |> Enum.map(&Map.get(cpu, &1, 0)) |> Enum.sum()}
   end
+
+  @doc "Every OS process as `{pid, ppid, cpu_ms}`, the sampling `ps` left out."
+  @spec table() :: [{String.t(), String.t(), non_neg_integer()}]
+  def table, do: if(File.exists?("/proc/self/stat"), do: proc(), else: ps())
 
   defp descend([], _children, seen), do: seen
 
@@ -104,15 +113,34 @@ defmodule Gatehouse.HeavyRun.Queue.Watch do
     end
   end
 
+  # Through a port, to leave out the `ps` itself, a child of a watched BEAM.
   defp ps do
-    case System.cmd("ps", ["-A", "-o", "pid=,ppid=,time="], stderr_to_stdout: true) do
+    port =
+      Port.open({:spawn_executable, System.find_executable("ps")}, [
+        :binary,
+        :exit_status,
+        :stderr_to_stdout,
+        args: ["-A", "-o", "pid=,ppid=,time="]
+      ])
+
+    self_pid = port |> Port.info(:os_pid) |> elem(1) |> Integer.to_string()
+
+    case collect(port, []) do
       {out, 0} ->
         for line <- String.split(out, "\n", trim: true),
             [pid, ppid, time] <- [String.split(line)],
+            pid != self_pid,
             do: {pid, ppid, cpu_ms(time)}
 
       _ ->
         []
+    end
+  end
+
+  defp collect(port, acc) do
+    receive do
+      {^port, {:data, data}} -> collect(port, [acc | data])
+      {^port, {:exit_status, status}} -> {IO.iodata_to_binary(acc), status}
     end
   end
 

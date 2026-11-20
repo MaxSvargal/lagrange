@@ -1,0 +1,18 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-569/S1
+    test: test/lagrange/loop/watch_pin_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-569/S2
+    test: test/lagrange/loop/watch_pin_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-569/S3
+    test: test/lagrange/loop/watch_pin_test.exs
+    app: lagrange_loop

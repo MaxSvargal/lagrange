@@ -8,12 +8,13 @@ defmodule Lagrange.Platform.TestSupport.Isolation do
   import Lagrange.TestKit.Context, only: [scope_for: 2]
   @behaviour Lagrange.Resource.Test.Isolation
 
+  # The actor is a registered person, so a row the kit seeds for a resource
+  # that belongs to a person is the actor's own and its read can find it.
   @impl true
   def scope do
     tenant = Lagrange.Platform.TestSupport.Generators.Tenancy.active_tenant()
-    actor = Lagrange.Platform.TestSupport.Generators.Accounts.normal_actor()
-    scope = scope_for(tenant, actor)
-    scope
+    {actor, _password} = Lagrange.Platform.TestSupport.Generators.Accounts.user()
+    scope_for(tenant, actor)
   end
 
   @impl true

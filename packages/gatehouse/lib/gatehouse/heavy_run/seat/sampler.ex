@@ -58,7 +58,7 @@ defmodule Gatehouse.HeavyRun.Seat.Sampler do
     end
   end
 
-  defp sample, do: {System.monotonic_time(:millisecond), Seat.load()}
+  defp sample, do: {System.monotonic_time(:millisecond), Seat.one_minute()}
 
   defp interval do
     case Integer.parse(Gatehouse.Config.env("GATEHOUSE_LOAD_SAMPLE_MS") || "") do

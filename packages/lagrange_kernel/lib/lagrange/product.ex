@@ -9,7 +9,8 @@ defmodule Lagrange.Product do
   @moduledoc tier: :extension
   use Spark.Dsl, default_extensions: [extensions: [Lagrange.Product.Dsl]]
 
-  @platform_subjects [:member_joined, :payment_due]
+  @platform_subjects [:member_joined, :payment_due, :integration_failing]
+  @platform_senders %{integration_failing: Lagrange.Integrations.Senders.IntegrationFailing}
   @platform_kinds []
   @units [:token, :request, :megabyte]
   @checkout Path.expand("../../../..", __DIR__)
@@ -26,6 +27,10 @@ defmodule Lagrange.Product do
   @doc "The notification subjects the platform owns; a product may not declare them."
   @spec platform_subjects() :: [atom()]
   def platform_subjects, do: @platform_subjects
+
+  @doc "The sender of a platform subject `Lagrange.Accounts.Notification.notify/5` tells, or `nil`."
+  @spec platform_sender(atom()) :: module() | nil
+  def platform_sender(subject), do: Map.get(@platform_senders, subject)
 
   @doc "The guidance kinds the platform owns; a product may not declare them."
   @spec platform_kinds() :: [atom()]

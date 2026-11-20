@@ -54,7 +54,10 @@ keeping a withdrawn run's loop with no edit to their text.
 
 `coding-loop/FR-504` runs where `Inbox.withdraw/2` already runs (watch
 tick, `status`, `inbox`), reading the same base tree, so no new pass or
-schedule. A ticked task is read with `Lagrange.Loop.Tasks`; a gone change
+schedule. A ticked task and an open task marked `{operator: ...}` are
+read with `Lagrange.Loop.Tasks` (the operator reason is SCR-001: the
+picker drops such a task before its skip list, so `coding-loop/FR-248`
+never withdraws its run); a gone change
 is a missing `openspec/changes/<change>` in the base tree, and the reason
 says `archived` when `openspec/changes/archive/*-<change>` exists.
 

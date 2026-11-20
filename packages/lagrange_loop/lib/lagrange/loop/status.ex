@@ -16,19 +16,23 @@ defmodule Lagrange.Loop.Status do
   require Ash.Query
 
   alias Gatehouse.OpenSpec.{Chains, Roadmap}
-  alias Lagrange.Loop.{Config, HostProfile}
+  alias Lagrange.Loop.{Config, HostProfile, Slot}
   alias Lagrange.Loop.Store.{Event, Item, Loop, TaskRun}
 
   @window 20
 
   @doc """
   The status report of the repository at `root`, opening with the host
-  profile's block when `profile` is given (`coding-loop/FR-140`).
+  profile's block when `profile` is given (`coding-loop/FR-140`). A live
+  loop that waits for a slot of the profile's pool shows as `waiting for a
+  slot` (`coding-loop/FR-588`).
   """
   @spec report(Path.t(), HostProfile.t() | nil) :: String.t()
   def report(root, profile \\ nil) do
     {loops, runs, events} = rows(root)
-    text = format(loops, runs, metrics(events))
+    live = Enum.filter(loops, &is_nil(&1.outcome))
+    m = Map.put(metrics(events), :slot_waiting, Slot.waiting(live, HostProfile.pool(profile)))
+    text = format(loops, runs, m)
 
     text =
       red_main_line(root) <>
@@ -862,7 +866,13 @@ defmodule Lagrange.Loop.Status do
     end
   end
 
-  defp outcome(loop, _m), do: loop.outcome || "running"
+  defp outcome(%{outcome: nil, id: id}, m) do
+    if MapSet.member?(Map.get(m, :slot_waiting, MapSet.new()), id),
+      do: "waiting for a slot",
+      else: "running"
+  end
+
+  defp outcome(loop, _m), do: loop.outcome
 
   @doc "The report's text."
   @spec format([struct()], [struct()], map()) :: String.t()

@@ -1,0 +1,36 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-586/S1
+    test: test/lagrange/loop/slot_wait_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-586/S2
+    test: test/lagrange/loop/slot_wait_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-587/S1
+    test: test/lagrange/loop/parked_slot_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-587/S2
+    test: test/lagrange/loop/parked_slot_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-587/S3
+    test: test/lagrange/loop/parked_slot_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-588/S1
+    test: test/lagrange/loop/watch_slot_room_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-588/S2
+    test: test/lagrange/loop/watch_slot_room_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-449/S2
+    test: test/lagrange/loop/parked_slot_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-374/S4
+    test: test/lagrange/loop/parked_slot_test.exs
+    app: lagrange_loop

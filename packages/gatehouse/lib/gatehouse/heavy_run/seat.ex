@@ -1,9 +1,9 @@
 defmodule Gatehouse.HeavyRun.Seat do
   @moduledoc """
   A machine as a place heavy runs go (`testing/FR-1346`, `testing/FR-1348`):
-  its name, CPUs, one-minute load, load ceiling, the duration history its
-  runs leave, and the report `mix gatehouse.heavy seat` prints and a remote
-  asker reads. The ceiling is the load per CPU (`heavy: [load_per_cpu:]`,
+  its name, CPUs, five-minute and one-minute load (`testing/FR-1409`), load
+  ceiling, the duration history its runs leave, and the report `mix
+  gatehouse.heavy seat` prints and a remote asker reads. The ceiling is the load per CPU (`heavy: [load_per_cpu:]`,
   else `GATEHOUSE_LOAD_PER_CPU`, else 1.5) times the CPUs, read once by each
   process that admits; `GATEHOUSE_LOADAVG` (or the `:loadavg` override, a
   file or a number) names a file read in place of the machine's load, `GATEHOUSE_SEAT_CPUS` a CPU count.
@@ -75,9 +75,24 @@ defmodule Gatehouse.HeavyRun.Seat do
     end
   end
 
-  @doc "The one-minute load average, or nil where it cannot be read."
+  @doc """
+  The five-minute load average, the figure every comparison with the ceiling
+  reads (`testing/FR-1409`), or nil where it cannot be read.
+  """
   @spec load() :: float() | nil
-  def load do
+  def load, do: loads().five
+
+  @doc "The one-minute load average, or nil where it cannot be read."
+  @spec one_minute() :: float() | nil
+  def one_minute, do: loads().one
+
+  @doc """
+  Both figures: the first and second of `/proc/loadavg`, of `sysctl -n
+  vm.loadavg` or of the `GATEHOUSE_LOADAVG` file; a number sets both, and a
+  text with one figure gives it as both.
+  """
+  @spec loads() :: %{one: float() | nil, five: float() | nil}
+  def loads do
     text =
       case {Gatehouse.Config.override(:loadavg) || Gatehouse.Config.env("GATEHOUSE_LOADAVG"),
             :os.type()} do
@@ -88,12 +103,16 @@ defmodule Gatehouse.HeavyRun.Seat do
         _ -> :error
       end
 
-    with {:ok, text} <- text,
-         [_, first] <- Regex.run(~r/(\d+(?:\.\d+)?)/, text),
-         {load, _} <- Float.parse(first) do
-      load
-    else
-      _ -> nil
+    figures =
+      case text do
+        {:ok, text} -> for word <- String.split(text), {load, ""} <- [Float.parse(word)], do: load
+        _ -> []
+      end
+
+    case figures do
+      [one, five | _] -> %{one: one, five: five}
+      [one] -> %{one: one, five: one}
+      [] -> %{one: nil, five: nil}
     end
   end
 
@@ -130,12 +149,17 @@ defmodule Gatehouse.HeavyRun.Seat do
   @spec ceiling(Path.t()) :: float()
   def ceiling(root \\ Gatehouse.Config.root()), do: per_cpu(root) * cpus()
 
-  @doc "Why `load` keeps heavy work back under `ceiling`, else nil."
-  @spec over(number() | nil, number()) :: String.t() | nil
-  def over(load, ceiling) when is_number(load) and load >= ceiling,
-    do: "load #{number(load)} over ceiling #{number(ceiling)}"
+  @doc """
+  Why the five-minute figure of `loads` keeps heavy work back under
+  `ceiling`, the one-minute figure beside it when it differs, else nil.
+  """
+  @spec over(%{one: float() | nil, five: float() | nil}, number()) :: String.t() | nil
+  def over(%{five: five, one: one}, ceiling) when is_number(five) and five >= ceiling do
+    beside = if is_number(one) and one != five, do: " (one minute #{number(one)})", else: ""
+    "load #{number(five)} over ceiling #{number(ceiling)}#{beside}"
+  end
 
-  def over(_load, _ceiling), do: nil
+  def over(_loads, _ceiling), do: nil
 
   @doc "A load or a ceiling as a line prints it: whole numbers without a fraction."
   @spec number(number()) :: String.t()
@@ -302,6 +326,7 @@ defmodule Gatehouse.HeavyRun.Seat do
     tickets = Tickets.all(queue)
     now = System.os_time(:microsecond)
     rows = history()
+    loads = loads()
 
     held =
       for %{"state" => state} = ticket <- tickets, state in ["running", "claimed"] do
@@ -337,7 +362,8 @@ defmodule Gatehouse.HeavyRun.Seat do
     %{
       "seat" => name(root),
       "cpus" => cpus(),
-      "load" => load(),
+      "load" => loads.five,
+      "load_one_minute" => loads.one,
       "ceiling" => Keyword.get_lazy(opts, :ceiling, fn -> ceiling(root) end),
       "heavy_seats" => HeavyRun.count(),
       "held" => held,

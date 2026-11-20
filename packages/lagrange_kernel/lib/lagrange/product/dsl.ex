@@ -3,12 +3,13 @@ defmodule Lagrange.Product.Dsl do
   The sections of a product declaration (`platform/FR-035`): `identity`, `engine`,
   `tenancy` and `billing` (`platform/FR-102`), `sign_in` (`accounts/FR-059`), `notifications`, `guidance`, `meters`, `inbound`, `capabilities`
   (`platform/FR-037`), `extensions` (`platform/FR-072`), `names` (`platform/FR-084`)
-  and `departures` (`platform/FR-093`) and `locales` (`accounts/FR-010`).
+  and `departures` (`platform/FR-093`) and `locales` (`accounts/FR-010`), and
+  `integrations` (`platform/FR-295`).
   """
   @moduledoc tier: :internal
 
   alias Lagrange.Product.{Capability, Channel, Departure, Extension, Kind, Locale, Meter, Source}
-  alias Lagrange.Product.Subject
+  alias Lagrange.Product.{Direction, Provider, Subject}
   alias Lagrange.Product.{Transformers, Verifiers}
 
   @identity %Spark.Dsl.Section{
@@ -106,7 +107,12 @@ defmodule Lagrange.Product.Dsl do
     schema: [
       name: [type: :atom, required: true],
       sender: [type: :module, required: true, doc: "The module that sends its notification."],
-      default: [type: :boolean, default: false, doc: "Whether it is on before a person answers."],
+      default: [
+        type: {:or, [:boolean, {:list, :atom}]},
+        default: false,
+        doc:
+          "The channels it goes on before a person answers: `true` is `[:email]`, `false` is none (`accounts/FR-092`)."
+      ],
       urgent?: [
         type: :boolean,
         default: false,
@@ -182,6 +188,49 @@ defmodule Lagrange.Product.Dsl do
     name: :inbound,
     describe: "The inbound webhook sources.",
     entities: [@source]
+  }
+
+  @direction %Spark.Dsl.Entity{
+    name: :direction,
+    describe: "A kind of outside message besides the platform's `:sms` and `:mail`.",
+    target: Direction,
+    args: [:name],
+    schema: [
+      name: [type: :atom, required: true],
+      adapter: [
+        type: :module,
+        required: true,
+        doc: "A `Lagrange.Integrations.Direction` that validates the direction's messages."
+      ]
+    ]
+  }
+
+  @provider %Spark.Dsl.Entity{
+    name: :provider,
+    describe: "An outside provider an organization may connect to.",
+    target: Provider,
+    args: [:name],
+    schema: [
+      name: [type: :atom, required: true],
+      direction: [type: :atom, required: true, doc: "The direction the provider carries."],
+      adapter: [
+        type: :module,
+        required: true,
+        doc: "The `Lagrange.Integrations.Provider` that checks and delivers."
+      ],
+      stub?: [
+        type: :boolean,
+        default: false,
+        doc: "Offered and used in development and test only, never in production."
+      ]
+    ]
+  }
+
+  @integrations %Spark.Dsl.Section{
+    name: :integrations,
+    describe:
+      "The outside providers organizations connect to, and the product's own directions (`platform/FR-295`).",
+    entities: [@direction, @provider]
   }
 
   @capability %Spark.Dsl.Entity{
@@ -281,11 +330,12 @@ defmodule Lagrange.Product.Dsl do
       @guidance,
       @meters,
       @inbound,
+      @integrations,
       @capabilities,
       @extensions,
       @departures,
       @locales
     ],
-    transformers: [Transformers.Check],
-    verifiers: [Verifiers.Modules, Verifiers.Extensions]
+    transformers: [Transformers.DefaultChannels, Transformers.Check],
+    verifiers: [Verifiers.Modules, Verifiers.Extensions, Verifiers.Integrations]
 end

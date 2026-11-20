@@ -22,7 +22,9 @@ defmodule Lagrange.Loop.Runner do
   environment the coder inherits, for the preflight) and `:profile`
   (the host profile, default `Lagrange.Loop.HostProfile.load/1` of the
   checkout, `coding-loop/FR-140`); `:waits` (`:clock` and `:sleep`
-  for the turn slot wait, `Lagrange.Loop.Accounts.turn/3`); `:land_steps` (the
+  for the turn slot wait, `Lagrange.Loop.Accounts.turn/3`); `:slot_waits`
+  (`:clock` and `:sleep` for the warm slot wait, `Lagrange.Loop.Slot.wait/3`,
+  whose deadline is `loop: [slot_wait_minutes:]`, `coding-loop/FR-586`); `:land_steps` (the
   step runner the land queue grades entries queued before the change with,
   `Gatehouse.OpenSpec.Land.run/2`). `:preformat` (options of
   `Lagrange.Loop.Preformat.run/2`, the pre-gate format of `coding-loop/FR-452`). A `:loop` whose worktree exists
@@ -40,6 +42,7 @@ defmodule Lagrange.Loop.Runner do
     Config,
     Finish,
     Gate,
+    Gc,
     Git,
     Handoff,
     HostProfile,
@@ -206,35 +209,104 @@ defmodule Lagrange.Loop.Runner do
 
     run = String.slice(loop.id, 0, 8)
     branches = Map.new(changes, &{&1, branch(mode, &1, run)})
+
+    case place(root, loop, changes, branches, config, opts) do
+      {:slot_timeout, pool} ->
+        slot_timeout(root, loop, pool, config[:slot_wait_minutes])
+
+      {loop, worktree} ->
+        go(root, {changes, base, branches}, {config, coder, check}, opts, {loop, worktree})
+    end
+  end
+
+  defp place(root, loop, changes, branches, config, opts) do
     [first | rest] = changes
 
-    {loop, worktree} =
-      if loop.worktree && File.dir?(loop.worktree) do
-        {loop, loop.worktree}
-      else
-        worktree =
-          Path.join(opts[:worktrees] || HostProfile.worktrees_dir(opts[:profile]), run)
-
-        from = from(root, opts[:from], changes)
-
-        # `coding-loop/FR-447`: a warm slot of the host's pool when it has one.
-        worktree =
-          case Worktree.create(root, worktree, branches[first], from[first] || opts[:start_at],
-                 prepare: Keyword.get(opts, :prepare, true),
-                 slots: opts[:slots] || HostProfile.pool(opts[:profile]),
-                 owner: loop.id
-               ) do
-            :ok -> worktree
-            {:ok, slot} -> slot
-          end
-
-        Enum.each(
-          rest,
-          &(:ok = Worktree.add_branch(root, branches[&1], from[&1] || opts[:start_at]))
+    if loop.worktree && File.dir?(loop.worktree) && own_slot?(loop) do
+      {loop, loop.worktree}
+    else
+      worktree =
+        Path.join(
+          opts[:worktrees] || HostProfile.worktrees_dir(opts[:profile]),
+          String.slice(loop.id, 0, 8)
         )
 
-        {Ash.update!(loop, %{worktree: worktree}, action: :place), worktree}
+      from = from(root, opts[:from], changes)
+      pool = opts[:slots] || HostProfile.pool(opts[:profile])
+
+      # `coding-loop/FR-447`: a warm slot of the host's pool when it has one.
+      case Worktree.create(root, worktree, branches[first], from[first] || opts[:start_at],
+             prepare: Keyword.get(opts, :prepare, true),
+             slots: pool,
+             owner: loop.id,
+             slot_waits: slot_waits(root, loop, pool, config, opts)
+           ) do
+        {:error, :slot_timeout} ->
+          {:slot_timeout, pool}
+
+        created ->
+          worktree = if created == :ok, do: worktree, else: elem(created, 1)
+
+          Enum.each(
+            rest,
+            &(:ok = Worktree.add_branch(root, branches[&1], from[&1] || opts[:start_at]))
+          )
+
+          {Ash.update!(loop, %{worktree: worktree}, action: :place), worktree}
       end
+    end
+  end
+
+  # A recorded slot counts as the loop's only while its owner file names the loop.
+  defp own_slot?(loop),
+    do: not Slot.slot?(loop.worktree) or Slot.owner(loop.worktree) == loop.id
+
+  # `coding-loop/FR-586`: the wait for a slot names its holders each time they
+  # change, and ends at `slot_wait_minutes`.
+  defp slot_waits(root, loop, pool, config, opts) do
+    deadline = if m = config[:slot_wait_minutes], do: [deadline_ms: m * 60_000], else: []
+
+    waiting = fn held ->
+      holders = Gc.holders(held)
+      data = %{"pool" => pool.dir, "size" => pool.size, "holders" => holders}
+      record(%{loop: loop, root: root}, nil, nil, "slot_wait", data)
+      IO.puts(slot_line(pool, holders))
+    end
+
+    [waiting: waiting] ++ deadline ++ (opts[:slot_waits] || [])
+  end
+
+  defp slot_line(pool, holders) do
+    "waiting for a slot of #{pool.dir} (#{pool.size} slots), held by " <>
+      Enum.map_join(holders, "; ", fn h ->
+        parked = if h["run"], do: ", run #{h["run"]}: #{h["ask"]}", else: ""
+
+        "loop #{String.slice(h["loop"], 0, 8)} #{Enum.join(h["changes"], ", ")} #{h["outcome"]}" <>
+          parked
+      end)
+  end
+
+  # The stall's cause is the pool, not the task (`"own" => false`), so the watch
+  # starts the change again once a slot is free.
+  defp slot_timeout(root, loop, pool, minutes) do
+    st = %{loop: loop, root: root}
+
+    record(st, nil, nil, "slot_timeout", %{
+      "pool" => pool.dir,
+      "minutes" => minutes,
+      "holders" => Gc.holders(Slot.held(pool.dir)),
+      "own" => false
+    })
+
+    loop = Ash.update!(loop, %{outcome: :stalled}, action: :finish)
+    record(st, nil, nil, "loop_ended", %{"outcome" => :stalled, "exit" => exit_code(:stalled)})
+    {:ok, :stalled, loop}
+  end
+
+  defp go(root, {changes, base, branches}, {config, coder, check}, opts, {loop, worktree}) do
+    mode = Keyword.get(opts, :mode, :code)
+    run = String.slice(loop.id, 0, 8)
+    [first | _] = changes
 
     depends =
       Map.new(changes, fn c ->
@@ -299,7 +371,7 @@ defmodule Lagrange.Loop.Runner do
     outcome = Enum.find(@rank, :converged, &(&1 in outcomes))
     outcome = if outcomes == [] and tasks == [], do: :converged, else: outcome
     loop = Ash.update!(loop, %{outcome: outcome}, action: :finish)
-    release_slot(st, outcome)
+    release_slot(st)
     record(st, nil, nil, "loop_ended", %{"outcome" => outcome, "exit" => exit_code(outcome)})
     {:ok, outcome, loop}
   end
@@ -318,12 +390,12 @@ defmodule Lagrange.Loop.Runner do
 
   defp clean(_st), do: :ok
 
-  # `coding-loop/FR-449`: the loop's slot goes back to the pool when it ends, unless
-  # a run of it waits on an answer there (`coding-loop/FR-374`).
-  defp release_slot(st, outcome) do
-    if Slot.owner(st.worktree) == st.loop.id and outcome not in [:waiting, :stalled] and
-         not Lagrange.Loop.Gc.parked?(st.root, st.loop.id),
-       do: Slot.return(st.worktree, st.base)
+  # `coding-loop/FR-449`: the loop's slot goes back to the pool when it ends; a
+  # parked run's changes stay under its kept ref and an answer takes a slot
+  # of its own (`coding-loop/FR-587`).
+  defp release_slot(st) do
+    if Slot.owner(st.worktree) == st.loop.id,
+      do: Gc.return_slot(st.root, st.worktree, st.base)
   end
 
   defp branch(:plan, change, run), do: "plan/#{change}/#{run}"
@@ -2573,13 +2645,15 @@ defmodule Lagrange.Loop.Runner do
     with {:ok, run} <- parked(root, prefix),
          {:ok, rewrite} <- rewrite_reason(run, text),
          {:ok, profile} <- answer_profile(root, opts),
+         config = HostProfile.on_host(profile, Config.load(root)),
          loop = Ash.get!(Loop, run.loop_id),
-         worktree = loop.worktree,
          brings = Git.start_point(root, loop.base, [run.change]),
-         {:ok, restored} <- restore_worktree(root, loop, run, brings, opts),
+         pool = opts[:slots] || HostProfile.pool(profile),
+         {:ok, restored, loop} <-
+           restore_worktree(root, {loop, run, brings}, {pool, config, text}, opts),
+         worktree = loop.worktree,
          :ok <- step("switch to #{run.branch}", Worktree.switch(worktree, run.branch)),
          {:ok, task} <- task_of(worktree, run) do
-      config = HostProfile.on_host(profile, Config.load(root))
       radius = run.radius || :coupled
       entry = Config.model(config, :coder, radius) |> Keyword.put(:model, run.model)
 
@@ -2630,70 +2704,147 @@ defmodule Lagrange.Loop.Runner do
 
       kept = if rewrite || match?(%{"source" => "base"}, restored), do: nil, else: run.ref
 
-      case bring_base(st, run.change, kept, if(rewrite, do: :task, else: :answer)) do
-        :ok ->
-          Inbox.withdraw_group(root, run, asked)
-          deliver(st, run, task, rewrite, text, file)
+      result = answered(st, {run, task, asked}, {rewrite, text, file}, kept)
 
-        {:conflict_in_turn, conflict} ->
-          Inbox.withdraw_group(root, run, asked)
-          deliver(Map.put(st, :conflict, conflict), run, task, rewrite, text, file)
+      # `coding-loop/FR-587`: a slot the answer took goes back when its turn ends.
+      if restored["slot"], do: Gc.return_slot(root, worktree, loop.base)
+      result
+    end
+  end
 
-        {:error, reason} ->
-          record(st, run, run.change, "verdict", %{
-            "task" => run.task,
-            "verdict" => "waiting",
-            "ask" => asked,
-            "ref" => run.ref,
-            "reason" => reason
-          })
+  defp answered(st, {run, task, asked}, {rewrite, text, file}, kept) do
+    root = st.root
 
-          Ash.update!(run, %{ask: asked, ref: run.ref, session_id: run.session_id}, action: :park)
+    case bring_base(st, run.change, kept, if(rewrite, do: :task, else: :answer)) do
+      :ok ->
+        Inbox.withdraw_group(root, run, asked)
+        deliver(st, run, task, rewrite, text, file)
 
-          {:error, "answer: #{reason}; run #{String.slice(run.id, 0, 8)} still waits on its ask"}
+      {:conflict_in_turn, conflict} ->
+        Inbox.withdraw_group(root, run, asked)
+        deliver(Map.put(st, :conflict, conflict), run, task, rewrite, text, file)
 
-        {:conflict, ask, _paths} ->
-          Inbox.withdraw_group(root, run, asked)
+      {:error, reason} ->
+        record(st, run, run.change, "verdict", %{
+          "task" => run.task,
+          "verdict" => "waiting",
+          "ask" => asked,
+          "ref" => run.ref,
+          "reason" => reason
+        })
 
-          record(st, run, run.change, "verdict", %{
-            "task" => run.task,
-            "verdict" => "waiting",
-            "ask" => ask,
-            "ref" => run.ref
-          })
+        Ash.update!(run, %{ask: asked, ref: run.ref, session_id: run.session_id}, action: :park)
 
-          Ash.update!(run, %{ask: ask, ref: run.ref, session_id: run.session_id}, action: :park)
-          {:ok, :waiting}
-      end
+        {:error, "answer: #{reason}; run #{String.slice(run.id, 0, 8)} still waits on its ask"}
+
+      {:conflict, ask, _paths} ->
+        Inbox.withdraw_group(root, run, asked)
+
+        record(st, run, run.change, "verdict", %{
+          "task" => run.task,
+          "verdict" => "waiting",
+          "ask" => ask,
+          "ref" => run.ref
+        })
+
+        Ash.update!(run, %{ask: ask, ref: run.ref, session_id: run.session_id}, action: :park)
+        {:ok, :waiting}
     end
   end
 
   # `coding-loop/FR-375`: at the recorded path, from the branch, else the head the run
-  # parked on, else the base.
-  defp restore_worktree(root, loop, run, brings, opts) do
+  # parked on, else the base. A recorded slot whose owner file names another loop, or
+  # none, is not the loop's any more: the answer takes a slot of the pool in the same
+  # order (`coding-loop/FR-587`). `{:ok, restored | nil, loop}`.
+  defp restore_worktree(root, {loop, run, brings}, slot, opts) do
     path = loop.worktree
+    prepare = [prepare: Keyword.get(opts, :prepare, true)]
 
-    if File.dir?(path) do
-      {:ok, nil}
-    else
-      _ = Git.run(root, ["worktree", "prune"])
-      prepare = [prepare: Keyword.get(opts, :prepare, true)]
+    cond do
+      Slot.slot?(path) and Slot.owner(path) != loop.id ->
+        take_slot(root, {loop, run, brings}, slot, prepare ++ [slot_waits: opts[:slot_waits]])
 
-      {source, from, added} =
-        cond do
-          Git.commit(root, "refs/heads/" <> run.branch) ->
-            {"branch", run.branch, Worktree.checkout(root, path, run.branch, prepare)}
+      File.dir?(path) ->
+        {:ok, nil, loop}
 
-          run.ref && Git.commit(root, run.ref) ->
-            {"ref", run.ref, Worktree.create(root, path, run.branch, run.ref <> "^", prepare)}
+      true ->
+        _ = Git.run(root, ["worktree", "prune"])
 
-          true ->
-            {"base", brings, Worktree.create(root, path, run.branch, brings, prepare)}
-        end
+        {source, from, added} =
+          restore_from(root, run, brings, fn
+            {:checkout, branch} -> Worktree.checkout(root, path, branch, prepare)
+            {:create, branch, at} -> Worktree.create(root, path, branch, at, prepare)
+          end)
 
-      with :ok <- step("add the worktree #{path} from #{source} #{from}", added),
-           do: {:ok, %{"source" => source, "from" => from, "worktree" => path}}
+        with :ok <- step("add the worktree #{path} from #{source} #{from}", added),
+             do: {:ok, %{"source" => source, "from" => from, "worktree" => path}, loop}
     end
+  end
+
+  defp restore_from(root, run, brings, add) do
+    cond do
+      Git.commit(root, "refs/heads/" <> run.branch) ->
+        {"branch", run.branch, add.({:checkout, run.branch})}
+
+      run.ref && Git.commit(root, run.ref) ->
+        {"ref", run.ref, add.({:create, run.branch, run.ref <> "^"})}
+
+      true ->
+        {"base", brings, add.({:create, run.branch, brings})}
+    end
+  end
+
+  defp take_slot(_root, {loop, _run, _brings}, {nil, _config, _text}, _opts),
+    do:
+      {:error,
+       "answer: the slot #{loop.worktree} is no longer loop #{String.slice(loop.id, 0, 8)}'s " <>
+         "and the host profile gives no pool to take another from"}
+
+  defp take_slot(root, {loop, run, brings}, {pool, config, text}, opts) do
+    taking =
+      Keyword.merge(opts,
+        slots: pool,
+        owner: loop.id,
+        slot_waits: slot_waits(root, loop, pool, config, slot_waits: opts[:slot_waits])
+      )
+
+    {source, from, taken} =
+      restore_from(root, run, brings, fn
+        {:checkout, branch} -> Worktree.checkout(root, nil, branch, taking)
+        {:create, branch, at} -> Worktree.create(root, nil, branch, at, taking)
+      end)
+
+    case taken do
+      {:ok, slot} ->
+        loop = Ash.update!(loop, %{worktree: slot}, action: :place)
+        {:ok, %{"source" => source, "from" => from, "worktree" => slot, "slot" => true}, loop}
+
+      {:error, :slot_timeout} ->
+        answer_slot_timeout(root, {loop, run}, pool, {config[:slot_wait_minutes], text})
+
+      error ->
+        step("take a slot of #{pool.dir} from #{source} #{from}", error)
+    end
+  end
+
+  # The run stays `waiting` on its ask; the answer stays in the event for the
+  # watch's delivery (`coding-loop/FR-462`). Not `slot_timeout`: that one makes
+  # the watch start the change again.
+  defp answer_slot_timeout(root, {loop, run}, pool, {minutes, text}) do
+    short = String.slice(run.id, 0, 8)
+
+    record(%{loop: loop, root: root}, run, run.change, "answer_slot_timeout", %{
+      "pool" => pool.dir,
+      "minutes" => minutes,
+      "holders" => Gc.holders(Slot.held(pool.dir)),
+      "run" => short,
+      "task" => run.task,
+      "answer" => text
+    })
+
+    {:error,
+     "answer: no free slot of #{pool.dir} in #{minutes} minutes; run #{short} " <>
+       "still waits on its ask, the answer kept"}
   end
 
   defp gone(st),

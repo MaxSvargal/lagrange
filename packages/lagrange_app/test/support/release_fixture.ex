@@ -27,7 +27,11 @@ defmodule LagrangeApp.ReleaseFixture do
 
     oban do
       scheduled_actions do
-        schedule(:tick, "* * * * *", action: :tick, queue: :reports)
+        schedule(:tick, "* * * * *",
+          action: :tick,
+          queue: :reports,
+          worker_module_name: LagrangeApp.ReleaseFixture.Report.AshOban.ActionWorker.Tick
+        )
       end
     end
   end
