@@ -268,6 +268,7 @@ defmodule Lagrange.Loop.Runner do
       # `coding-loop/FR-447`: a warm slot of the host's pool when it has one.
       case Worktree.create(root, worktree, branches[first], from[first] || opts[:start_at],
              prepare: Keyword.get(opts, :prepare, true),
+             steps: config[:prepare],
              slots: pool,
              owner: loop.id,
              slot_waits: slot_waits(root, loop, pool, config, opts)
@@ -376,7 +377,11 @@ defmodule Lagrange.Loop.Runner do
       land: Keyword.get(opts, :land, true),
       land_steps: opts[:land_steps],
       preformat: Keyword.get(opts, :preformat, []),
-      refetch: opts[:refetch] || if(Keyword.get(opts, :prepare, true), do: &Worktree.prepare/1),
+      refetch:
+        opts[:refetch] ||
+          if(Keyword.get(opts, :prepare, true),
+            do: &Worktree.prepare(&1, steps: config[:prepare])
+          ),
       review: Keyword.get(opts, :review, []),
       progress: opts[:progress]
     }
@@ -2798,9 +2803,9 @@ defmodule Lagrange.Loop.Runner do
   # parked on, else the base. A recorded slot whose owner file names another loop, or
   # none, is not the loop's any more: the answer takes a slot of the pool in the same
   # order (`coding-loop/FR-587`). `{:ok, restored | nil, loop}`.
-  defp restore_worktree(root, {loop, run, brings}, slot, opts) do
+  defp restore_worktree(root, {loop, run, brings}, {_pool, config, _text} = slot, opts) do
     path = loop.worktree
-    prepare = [prepare: Keyword.get(opts, :prepare, true)]
+    prepare = [prepare: Keyword.get(opts, :prepare, true), steps: config[:prepare]]
 
     cond do
       Slot.slot?(path) and Slot.owner(path) != loop.id ->

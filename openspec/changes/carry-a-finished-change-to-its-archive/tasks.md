@@ -18,8 +18,9 @@
 
 ## 3. Preparation
 
-- [ ] 3.1 Write `coding-loop/FR-616/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/worktree_prepare_steps_test.exs`; both are red on the base. Then add `prepare:` to `Lagrange.Loop.Config` and append it to the steps and the key in `Worktree`. Oracle: running the steps before `compile` fails S1's order. {tokens: 40000}
+- [x] 3.1 Write `coding-loop/FR-616/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/worktree_prepare_steps_test.exs`; both are red on the base. Then add `prepare:` to `Lagrange.Loop.Config` and append it to the steps and the key in `Worktree`. Oracle: running the steps before `compile` fails S1's order. {tokens: 40000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/worktree_prepare_steps_test.exs test/lagrange/loop/worktree_test.exs` green.
+  Fault-injection: running `prepare:` before `compile` in `Worktree` steps / Caught-by: `coding-loop/FR-616/S1` order assertion
 
 ## 4. Gates
 

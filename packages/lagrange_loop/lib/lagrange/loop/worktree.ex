@@ -86,7 +86,7 @@ defmodule Lagrange.Loop.Worktree do
   end
 
   defp prep_opts(opts) do
-    Keyword.merge(Keyword.take(opts, [:cmd, :clock, :cpu]), loop_id: opts[:owner])
+    Keyword.merge(Keyword.take(opts, [:cmd, :clock, :cpu, :steps]), loop_id: opts[:owner])
   end
 
   @doc """
@@ -95,6 +95,8 @@ defmodule Lagrange.Loop.Worktree do
   checkout last prepared at its lock key (`<dir>.key`) is a `slot` and
   compiles only what changed; one at another key is seeded from the seed of
   its key (`seed`) when that is whole, else prepared from nothing (`cold`).
+  The lock key written there carries `:steps`, so a checkout prepared
+  under other steps is not a `slot` (`coding-loop/FR-616`).
   With the seed whole, `deps.get` runs offline first. The preparation
   records a `prepared` event in `repo`; `prepare: false` seeds and stops.
   """
@@ -104,7 +106,8 @@ defmodule Lagrange.Loop.Worktree do
     key = Warm.key_of_dir(dir)
     file = dir <> ".key"
     warm = opts[:warm]
-    same = key != nil and File.read(file) == {:ok, key}
+    prepared = key && prepared_key(key, opts[:steps] || [])
+    same = key != nil and File.read(file) == {:ok, prepared}
     whole = key != nil and warm != nil and match?({:ok, _}, Warm.seed(warm, key))
 
     {source, offline} =
@@ -123,12 +126,15 @@ defmodule Lagrange.Loop.Worktree do
           Keyword.merge(prep_opts(opts), root: repo, source: source, offline: offline)
         )
 
-      if result == :ok and key, do: File.write!(file, key)
+      if result == :ok and key, do: File.write!(file, prepared)
       result
     else
       :ok
     end
   end
+
+  defp prepared_key(key, []), do: key
+  defp prepared_key(key, steps), do: key <> "\n" <> inspect(steps)
 
   @doc "Adds a branch `branch` from `from` in `repo` without checking it out."
   @spec add_branch(Path.t(), String.t(), String.t()) :: :ok | {:error, term()}
@@ -146,6 +152,8 @@ defmodule Lagrange.Loop.Worktree do
   Prepares a checkout as `testing/FR-1003` prepares a session's: deps,
   compile, git hooks. Option `:cmd` (`fn argv, dir, env -> {output,
   status} end`) runs each mix command in place of `System.cmd/3`.
+  `:steps` lists the product's mix commands run after those, each a list
+  of arguments (`coding-loop/FR-616`).
 
   With `offline: true` (the seed of the checkout's lock key is there,
   `coding-loop/FR-448`) `deps.get` runs with `HEX_OFFLINE=1` and, when that
@@ -160,7 +168,10 @@ defmodule Lagrange.Loop.Worktree do
     offline = opts[:offline] == true
 
     {{result, fetch}, cost} =
-      Prepared.measure(fn -> steps(path, run, offline) end, Keyword.take(opts, [:clock, :cpu]))
+      Prepared.measure(
+        fn -> steps(path, run, offline, opts[:steps] || []) end,
+        Keyword.take(opts, [:clock, :cpu])
+      )
 
     if root = opts[:root] do
       Prepared.record(
@@ -179,8 +190,8 @@ defmodule Lagrange.Loop.Worktree do
     result
   end
 
-  defp steps(path, run, offline) do
-    Enum.reduce_while(@prepare, {:ok, :online}, fn args, {:ok, fetch} ->
+  defp steps(path, run, offline, extra) do
+    Enum.reduce_while(@prepare ++ extra, {:ok, :online}, fn args, {:ok, fetch} ->
       case step(run, path, args, offline) do
         {{_, 0}, f} -> {:cont, {:ok, f || fetch}}
         {{out, _}, f} -> {:halt, {{:error, {:prepare, Enum.join(args, " "), out}}, f || fetch}}
