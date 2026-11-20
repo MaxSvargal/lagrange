@@ -18,6 +18,8 @@ defmodule LagrangeConsoleWeb.Router do
     plug OperatorAuth, :require_operator
   end
 
+  forward "/observe/v1", Lagrange.Observability.Ingest
+
   scope "/", LagrangeConsoleWeb do
     pipe_through :browser
 
