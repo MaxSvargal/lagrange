@@ -100,7 +100,8 @@ defmodule Lagrange.Loop.LoopHealthTest do
     refute_received {:started, _, _, _}
 
     reason =
-      "its loop #{String.slice(loop.id, 0, 8)} ended failed at #{at}; the watch does not start it again"
+      "its loop #{String.slice(loop.id, 0, 8)} ended failed at #{at}; the watch does not start it again " <>
+        "until mix lagrange.loop resume --change d hands it back"
 
     assert {"d", reason} in decision.waiting
     assert waits(root) == %{"d" => reason}

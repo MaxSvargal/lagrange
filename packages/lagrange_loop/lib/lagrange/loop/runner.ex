@@ -2795,7 +2795,8 @@ defmodule Lagrange.Loop.Runner do
   the hook's reason. `{:ok, outcome}`.
   A harness fault on the answer's first turn leaves the run waiting as
   it was and returns `{:error, text}` (`coding-loop/FR-250`). A missing
-  worktree is added back first (`coding-loop/FR-375`).
+  worktree is added back first (`coding-loop/FR-375`). `:answered_by`
+  (`rule:NAME`) is recorded in the `answered` event as who answered.
   """
   @spec answer(Path.t(), String.t(), String.t(), keyword()) ::
           {:ok, atom()} | {:error, String.t()}
@@ -2860,7 +2861,9 @@ defmodule Lagrange.Loop.Runner do
         run,
         run.change,
         "answered",
-        Map.merge(%{"task" => run.task, "answer" => text, "scr" => file}, Reap.mark())
+        %{"task" => run.task, "answer" => text, "scr" => file}
+        |> Map.merge(Reap.mark())
+        |> Map.merge(if by = opts[:answered_by], do: %{"answered_by" => by}, else: %{})
       )
 
       asked = run.ask

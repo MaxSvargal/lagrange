@@ -92,6 +92,31 @@ defmodule Lagrange.Loop.PlatformCrashTest do
     assert Crashes.unit_class("exit-code") == nil
   end
 
+  @tag scenario: "coding-loop/FR-324/S4"
+  test "a full disk is a platform crash", %{dir: dir} do
+    root = repo!(dir, @one)
+
+    file =
+      crash!(root, fn _, _, _, _ ->
+        raise File.Error, reason: :enospc, action: "write to file", path: "lib/a.ex"
+      end)
+
+    assert crashed(file).data["class"] == "platform"
+    assert Ash.get!(Loop, file.id).outcome == :failed
+
+    git =
+      crash!(root, fn _, _, _, _ ->
+        raise "git commit failed: fatal: write error: No space left on device"
+      end)
+
+    assert crashed(git).data["class"] == "platform"
+
+    assert Crashes.class(:exit, :enospc, []) == "platform"
+    assert Crashes.class(:exit, {:enospc, :write}, []) == "platform"
+    assert Crashes.class(:exit, "no SPACE left on device", []) == "platform"
+    assert Crashes.class(:error, %RuntimeError{message: "space left: plenty"}, []) == "change"
+  end
+
   defp boom(_, _, _, _) do
     reraise %KeyError{key: :proofs, term: %{}}, [{Lagrange.Loop.Preflight, :shared, 2, []}]
   end
