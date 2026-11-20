@@ -36,7 +36,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop pause --steward [--by orchestrator] [--reason TEXT]
       mix lagrange.loop resume --steward [--by orchestrator]  # the steward takes no action while held
       mix lagrange.loop resume --stream NAME [--by orchestrator]  # lifts the hold of a stream over its cost ceiling
-      mix lagrange.loop resume --change NAME [--by orchestrator]  # lifts the hold of a change over its spend
+      mix lagrange.loop resume --change NAME [--by orchestrator]  # lifts the hold of a change, hands a failed or stalled change back to the watch
       mix lagrange.loop log --staging             # staging deploys, failures and holds
       mix lagrange.loop limits [--turns N|none [--rev R]] # the most loops that run at once
       mix lagrange.loop gc [--dry-run]            # removes what ended runs left behind
@@ -90,6 +90,16 @@ defmodule Mix.Tasks.Lagrange.Loop do
   finishes the loop `stopped`; the loop host's claim stays unless
   `--release`, and `--hold CHANGE` keeps the watch off CHANGE until
   `resume --change CHANGE` (`coding-loop/FR-396`).
+
+  `resume --change NAME` also hands NAME back to the watch
+  (`coding-loop/FR-609`) when no loop of it is live and its newest code
+  loop ended `failed` or `stalled`: a `handed_back` event with the `--by`
+  goes on that loop, and the watch starts NAME again from that loop's
+  branch in its own unit, within its usual limits, locks, holds and
+  claims. It prints the loop it handed back, or why there was none (a
+  live loop, a newest loop that ended otherwise, or no loop). The
+  hand-back counts for one start: a loop that ends `failed` or `stalled`
+  after it needs another `resume --change`, and its wait line says so.
 
   `ledger` writes and reads the orchestrator ledger (`coding-loop/FR-196`):
   KIND is `lane`, `merge`, `decision` or `plan`, TEXT is at most 280
@@ -971,6 +981,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
   defp resume_change(opts) do
     {:ok, n} = Lagrange.Loop.Spend.resume(File.cwd!(), opts[:change], by(opts))
     Mix.shell().info("lifted #{n} hold(s) of change #{opts[:change]}")
+    {_, line} = Lagrange.Loop.Handback.hand_back(File.cwd!(), opts[:change], by(opts))
+    Mix.shell().info(line)
   end
 
   defp resume_unprioritized(opts) do

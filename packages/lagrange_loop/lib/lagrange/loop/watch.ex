@@ -25,7 +25,7 @@ defmodule Lagrange.Loop.Watch do
   require Ash.Query
 
   alias Gatehouse.OpenSpec.{Escalation, Metadata, Roadmap, Tree}
-  alias Lagrange.Loop.{Batch, Claims, Config, Crashes, Gc, Git, Inbox, Locks}
+  alias Lagrange.Loop.{Batch, Claims, Config, Crashes, Gc, Git, Handback, Inbox, Locks}
   alias Lagrange.Loop.{Pin, PriorityHold, Reap, Refusals, Slot, Spend, Stalls, StreamCost, Tasks}
   alias Lagrange.Loop.Store.{Event, Hold, Loop, TaskRun}
 
@@ -706,7 +706,11 @@ defmodule Lagrange.Loop.Watch do
   defp ran_reason(id, {:wait, line, _blocker}), do: [{id, line}]
 
   defp ran_reason(id, {loop, outcome, at}),
-    do: [{id, "its loop #{loop} ended #{outcome} at #{at}; the watch does not start it again"}]
+    do: [
+      {id,
+       "its loop #{loop} ended #{outcome} at #{at}; the watch does not start it again " <>
+         "until mix lagrange.loop resume --change #{id} hands it back"}
+    ]
 
   defp ran_reason(_id, nil), do: []
 
@@ -1100,10 +1104,11 @@ defmodule Lagrange.Loop.Watch do
     marked =
       Event
       |> Ash.Query.for_read(:in_repo, %{repo_root: root})
-      |> Ash.Query.filter(kind in ["orphaned", "slot_timeout", "reaped"])
+      |> Ash.Query.filter(kind in ["orphaned", "slot_timeout", "reaped", ^Handback.kind()])
       |> Ash.read!()
 
     orphaned = MapSet.new(for e <- marked, e.kind == "orphaned", do: e.loop_id)
+    handed = MapSet.new(for e <- marked, e.kind == Handback.kind(), do: e.loop_id)
     slot_timeouts = MapSet.new(for e <- marked, e.kind == "slot_timeout", do: e.loop_id)
     parked = orphan_parked(marked)
 
@@ -1147,6 +1152,10 @@ defmodule Lagrange.Loop.Watch do
                 "its run #{run} was orphaned and waits on its ask; the watch answers it once, then a person",
                 "whose run #{run} waits on its orphan ask"}
              )}
+
+          # `coding-loop/FR-609`: the newest loop decides, outside the orphan count.
+          MapSet.member?(handed, newest.id) ->
+            {ran, resume_from(root, resume, change, [newest]), exhausted, waits}
 
           not Enum.all?(ls, &MapSet.member?(resumable, &1.id)) ->
             {MapSet.put(ran, change), resume, exhausted, waits}
@@ -1201,7 +1210,9 @@ defmodule Lagrange.Loop.Watch do
          Map.delete(ended, change), Map.put(stalled, change, head)}
 
       {change, head}, {ran, resume, ended, stalled} ->
-        {ran, resume, Map.put(ended, change, {:wait, head.line, head.blocker}), stalled}
+        if MapSet.member?(ran, change),
+          do: {ran, resume, Map.put(ended, change, {:wait, head.line, head.blocker}), stalled},
+          else: {ran, resume, ended, stalled}
     end)
   end
 
