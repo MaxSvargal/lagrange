@@ -54,9 +54,12 @@ defmodule Lagrange.Loop.Finish do
   obligation lock when `openspec: [lock:]` is set and runs the product's
   `steps` (`coding-loop/FR-270`), in one runner commit. A failure undoes
   the archive. Each `lessons:` entry of its contract appends a `guarded`
-  ledger row (`verification/FR-1016`). `{:ok, sha}` or `{:error, findings}`.
+  ledger row (`verification/FR-1016`). `{:ok, sha}`, `{:error, findings}`, or
+  `{:refused, tail}` when the commit is refused, undone, with the last 40
+  lines of its output (`coding-loop/FR-613`).
   """
-  @spec archive(Path.t(), String.t(), [String.t()]) :: {:ok, String.t()} | {:error, [map()]}
+  @spec archive(Path.t(), String.t(), [String.t()]) ::
+          {:ok, String.t()} | {:error, [map()]} | {:refused, String.t()}
   def archive(worktree, change, steps \\ []) do
     settings = Gatehouse.OpenSpec.settings(worktree)
     dir = Path.join(Gatehouse.OpenSpec.Tree.changes_dir(settings[:root]), change)
@@ -73,13 +76,7 @@ defmodule Lagrange.Loop.Finish do
 
         case Enum.find_value(steps, &failed_step(worktree, &1)) do
           nil ->
-            Git.run!(worktree, ["add", "-A"])
-
-            Git.run!(worktree, ["commit", "-q", "-m", "#{change}: archive"],
-              env: Git.runner_env()
-            )
-
-            {:ok, Git.run!(worktree, ["rev-parse", "HEAD"])}
+            commit(worktree, change)
 
           finding ->
             undo(worktree)
@@ -89,6 +86,18 @@ defmodule Lagrange.Loop.Finish do
       {out, status} ->
         undo(worktree)
         {:error, [finding("openspec archive #{change} exited #{status}: " <> String.trim(out))]}
+    end
+  end
+
+  defp commit(worktree, change) do
+    with {:ok, _} <- Git.run(worktree, ["add", "-A"]),
+         {:ok, _} <-
+           Git.run(worktree, ["commit", "-q", "-m", "#{change}: archive"], env: Git.runner_env()) do
+      {:ok, Git.run!(worktree, ["rev-parse", "HEAD"])}
+    else
+      {:error, {_status, out}} ->
+        undo(worktree)
+        {:refused, out |> String.split("\n") |> Enum.take(-40) |> Enum.join("\n")}
     end
   end
 
@@ -103,6 +112,7 @@ defmodule Lagrange.Loop.Finish do
   end
 
   defp undo(worktree) do
+    _ = Git.run(worktree, ["reset", "-q"])
     _ = Git.run(worktree, ["checkout", "-q", "--", "."])
     _ = Git.run(worktree, ["clean", "-fdq"])
   end

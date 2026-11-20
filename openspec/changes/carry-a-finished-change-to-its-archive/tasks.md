@@ -9,8 +9,9 @@
 - [x] 1.3 After 1.2, write `coding-loop/FR-612/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/finish_repair_test.exs`; both are red on the base, where a red finish gate returns `:waiting` with no ask. Then give agent-owned failures a repair turn in `finish_change/3` and park the rest through `park/4`. Oracle: counting repairs per task instead of per change gives a third round in S2. {tokens: 60000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/finish_repair_test.exs` green.
   Fault-injection: counting repairs per repair task instead of per change / Caught-by: `coding-loop/FR-612/S2` (a third round)
-- [ ] 1.4 Write `coding-loop/FR-613/S1` first in `packages/lagrange_loop/test/lagrange/loop/finish_archive_refused_test.exs` with a pre-commit hook that exits 1; it is red on the base, where `Git.run!` raises. Then commit with `Git.run/3` in `Finish.archive/3`, undo on error, and park in the runner. Oracle: undoing without `reset` leaves the archive staged and fails the clean-worktree assertion. {tokens: 40000}
+- [x] 1.4 Write `coding-loop/FR-613/S1` first in `packages/lagrange_loop/test/lagrange/loop/finish_archive_refused_test.exs` with a pre-commit hook that exits 1; it is red on the base, where `Git.run!` raises. Then commit with `Git.run/3` in `Finish.archive/3`, undo on error, and park in the runner. Oracle: undoing without `reset` leaves the archive staged and fails the clean-worktree assertion. {tokens: 40000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/finish_archive_refused_test.exs` green.
+  Fault-injection: undoing without `reset` / Caught-by: the clean-worktree assertion of `coding-loop/FR-613/S1`
 
 ## 2. Findings at the check
 

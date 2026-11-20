@@ -755,6 +755,17 @@ defmodule Lagrange.Loop.Runner do
 
       {:error, findings} ->
         fix(st, change, :archive, findings, k, &archive/3)
+
+      {:refused, tail} ->
+        record(st, nil, change, "archive_refused", %{"tail" => tail})
+
+        park(
+          st,
+          change,
+          "the archive commit was refused and undone; its output is in " <>
+            "mix lagrange.loop log #{st.run}",
+          "archive_refused"
+        )
     end
   end
 
