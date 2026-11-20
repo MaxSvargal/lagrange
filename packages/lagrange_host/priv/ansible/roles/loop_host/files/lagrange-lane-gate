@@ -83,7 +83,7 @@ if [ "$gate" = heavy ]; then
   c=$?
   if grep -q "Can't continue due to errors on dependencies" "$err"; then
     rm -f "$err"
-    exec "$LANE_GATE_AS" -e -s mix do deps.loadpaths --no-deps-check + gatehouse.heavy "$@"
+    exec "$LANE_GATE_AS" -e -s mix "do" deps.loadpaths --no-deps-check + gatehouse.heavy "$@"
   fi
   cat "$err" >&2; rm -f "$err"; exit "$c"
 fi
