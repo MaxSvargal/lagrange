@@ -28,11 +28,16 @@ defmodule LagrangeConsole.Delivery do
     rows = Enum.map(events, & &1.envelope)
 
     days =
-      for day <- Date.range(DateTime.to_date(from), DateTime.to_date(to)) do
-        start = DateTime.new!(day, ~T[00:00:00])
-        window = %{from: max_at(start, from), to: min_at(DateTime.add(start, 86_400), to)}
-        rows |> figures(Metrics.week(%{events: rows}, window), window) |> Map.put(:day, day)
-      end
+      Date.range(DateTime.to_date(from), DateTime.to_date(to))
+      |> Task.async_stream(
+        fn day ->
+          start = DateTime.new!(day, ~T[00:00:00])
+          window = %{from: max_at(start, from), to: min_at(DateTime.add(start, 86_400), to)}
+          rows |> figures(Metrics.week(%{events: rows}, window), window) |> Map.put(:day, day)
+        end,
+        timeout: :infinity
+      )
+      |> Enum.map(fn {:ok, day} -> day end)
 
     week = Metrics.week(%{events: rows}, %{from: from, to: to})
     landed? = Enum.any?(rows, &(&1["kind"] == "task_landed"))

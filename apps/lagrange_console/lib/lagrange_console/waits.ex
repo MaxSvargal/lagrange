@@ -81,7 +81,11 @@ defmodule LagrangeConsole.Waits do
     {Enum.slice(waits, (n - 1) * @page, @page), pages}
   end
 
-  @doc "The counts, per addressee and per kind, the median wait per addressee, the oldest and the overdue count."
+  @doc """
+  The counts per addressee, the median wait per addressee, the oldest, the
+  overdue count, and per kind and addressee the ages, person first, then by
+  oldest.
+  """
   @spec summary([map()]) :: map()
   def summary(waits) do
     by_who = Enum.group_by(waits, & &1.who)
@@ -90,11 +94,18 @@ defmodule LagrangeConsole.Waits do
       open: length(waits),
       person: length(Map.get(by_who, "person", [])),
       orchestrator: length(Map.get(by_who, "orchestrator", [])),
-      per_kind: waits |> Enum.frequencies_by(& &1.kind) |> Enum.sort(),
+      groups: groups(waits),
       median: Map.new(by_who, fn {who, list} -> {who, median(Enum.map(list, & &1.age))} end),
       oldest: waits |> Enum.map(& &1.age) |> Enum.max(fn -> nil end),
       overdue: Enum.count(waits, & &1.overdue?)
     }
+  end
+
+  defp groups(waits) do
+    waits
+    |> Enum.group_by(&{&1.item_kind || &1.kind, &1.who}, & &1.age)
+    |> Enum.map(fn {{kind, who}, ages} -> %{kind: kind, who: who, ages: ages} end)
+    |> Enum.sort_by(&{&1.who != "person", -Enum.max(&1.ages), &1.kind})
   end
 
   @doc "The middle of `values`, the lower one of an even count."

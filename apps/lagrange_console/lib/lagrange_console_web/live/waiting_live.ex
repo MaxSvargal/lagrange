@@ -11,6 +11,13 @@ defmodule LagrangeConsoleWeb.WaitingLive do
 
   @whos [{"all", "all"}, {"person", "person only"}, {"orchestrator", "orchestrator can"}]
   @history_days 14
+  @age_buckets [
+    {"< 1 h", 0, 3600},
+    {"1–6 h", 3600, 21_600},
+    {"6–24 h", 21_600, 86_400},
+    {"1–3 d", 86_400, 259_200},
+    {"> 3 d", 259_200, nil}
+  ]
 
   @impl Phoenix.LiveView
   def mount(_params, _session, socket),
@@ -49,17 +56,46 @@ defmodule LagrangeConsoleWeb.WaitingLive do
       |> Waits.page(socket.assigns.page)
 
     changes = Reads.changes(Waits.kinds(), DateTime.add(now, -@history_days * 86_400), actor)
+    history = Waits.history(changes, scope)
+    ages = ages(waits)
+    opened = days(history.opened)
 
     assign(socket,
       summary: Waits.summary(waits),
       rows: rows,
       pages: pages,
       page: min(socket.assigns.page, pages),
-      history: Waits.history(changes, scope),
+      history: history,
+      ages: ages,
+      age_max: ages |> Enum.map(&(&1.person + &1.orchestrator)) |> Enum.max(),
+      opened: opened,
+      opened_max: opened |> Enum.map(& &1.total) |> Enum.max(fn -> 0 end),
+      days: @history_days,
+      ticks: Parts.wait_ticks(),
       projects: Work.projects(states, socket.assigns.seen),
       whos: @whos
     )
   end
+
+  defp ages(waits) do
+    for {label, from, to} <- @age_buckets do
+      in_bucket = Enum.filter(waits, &(&1.age >= from and (to == nil or &1.age < to)))
+      n = &Enum.count(in_bucket, fn w -> w.who == &1 end)
+      %{label: label, person: n.("person"), orchestrator: n.("orchestrator")}
+    end
+  end
+
+  defp days(opened) do
+    opened
+    |> Enum.group_by(& &1.day, &{&1.kind, &1.count})
+    |> Enum.sort()
+    |> Enum.map(fn {day, kinds} ->
+      %{day: day, kinds: kinds, total: kinds |> Enum.map(&elem(&1, 1)) |> Enum.sum()}
+    end)
+  end
+
+  defp pct(_n, 0), do: 0
+  defp pct(n, total), do: Float.round(n * 100 / total, 2)
 
   defp pick(value, allowed), do: if(value in allowed, do: value, else: "all")
 
@@ -84,63 +120,151 @@ defmodule LagrangeConsoleWeb.WaitingLive do
   @impl Phoenix.LiveView
   def render(assigns) do
     ~H"""
-    <Layouts.app page="Waiting" path="/waiting" project={@project} projects={@projects} waiting={@summary.open}>
+    <Layouts.app
+      page="Waiting"
+      path="/waiting"
+      project={@project}
+      projects={@projects}
+      waiting={@summary.open}
+    >
       <div class="two">
         <div class="panel">
-          <div class="ph"><h2>Who can answer, and how long it waits</h2></div>
+          <div class="ph">
+            <h2>Who can answer, and how long it waits</h2><span class="sub">each dot is one open item</span>
+          </div>
           <div class="pb"><Parts.wait_summary summary={@summary} /></div>
         </div>
-        <div class="panel" id="answered">
-          <div class="ph"><h2>Time to answer, last {length(Enum.uniq_by(@history.answered, & &1.day))} days</h2><span class="sub">decided items, median and 90th percentile</span></div>
-          <ul class="rows">
-            <li :for={a <- @history.answered}>
-              <span class="grow">{a.day} · {a.who}</span>
-              <span class="num">p50 {Waits.age(a.p50)} · p90 {Waits.age(a.p90)}</span>
-            </li>
-          </ul>
-          <p :if={@history.answered == []} class="muted">No item answered yet.</p>
+        <div style="display:grid;gap:16px">
+          <div class="panel" id="answered">
+            <div class="ph">
+              <h2>Time to answer, last {@days} days</h2><span class="sub">decided items, p50 solid, p90 faded</span>
+            </div>
+            <div class="pb">
+              <div :if={@history.answered != []} class="wk">
+                <span class="hd">Day</span>
+                <span class="hd num">who</span>
+                <div class="sticks">
+                  <span :for={{seconds, label} <- @ticks} style={"left:#{Parts.age_at(seconds)}%"}>{label}</span>
+                </div>
+                <span class="hd num">p50</span>
+                <span class="hd num">p90</span>
+                <%= for a <- @history.answered do %>
+                  <span>{String.slice(a.day, 5, 5)}</span>
+                  <span class="num"><span class={[
+                    "who",
+                    if(a.who == "person", do: "person", else: "orch")
+                  ]}>{if a.who == "person", do: "person", else: "orch"}</span></span>
+                  <div class={["strip", if(a.who == "person", do: "p", else: "o")]}>
+                    <b style={"left:#{Parts.age_at(a.p50)}%"}></b>
+                    <b class="p90" style={"left:#{Parts.age_at(a.p90)}%"}></b>
+                  </div>
+                  <span class="num">{Waits.age(a.p50)}</span>
+                  <span class="num">{Waits.age(a.p90)}</span>
+                <% end %>
+              </div>
+              <p :if={@history.answered == []} class="muted">No item answered yet.</p>
+            </div>
+          </div>
+          <div class="panel" id="ages">
+            <div class="ph">
+              <h2>Age now, by who can answer</h2>
+            </div>
+            <div class="pb">
+              <div class="agebars">
+                <%= for b <- @ages do %>
+                  <span>{b.label}</span>
+                  <div class="split">
+                    <i class="who-p" style={"width:#{pct(b.person, @age_max)}%"}></i>
+                    <i class="who-o" style={"width:#{pct(b.orchestrator, @age_max)}%"}></i>
+                  </div>
+                  <span class="num">{b.person + b.orchestrator}</span>
+                <% end %>
+              </div>
+              <div class="legend" style="margin-top:8px">
+                <span><i class="who-p"></i>person only</span><span><i class="who-o"></i>orchestrator can</span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
       <div class="panel" id="opened">
-        <div class="ph"><h2>Opened per day, by kind</h2></div>
-        <ul class="rows">
-          <li :for={o <- @history.opened}><span class="grow">{o.day} · {o.kind}</span><span class="num">{o.count}</span></li>
-        </ul>
-        <p :if={@history.opened == []} class="muted">Nothing opened in the last 14 days.</p>
+        <div class="ph">
+          <h2>Opened per day, by kind</h2>
+          <span class="sub">last {@days} days</span>
+          <div class="spacer"></div>
+          <div class="legend">
+            <span :for={k <- ~w(hold ask item)}><i class={"wk-#{k}"}></i>{k}</span>
+          </div>
+        </div>
+        <div class="pb">
+          <div :if={@opened != []} class="dcols">
+            <div :for={d <- @opened} class="dcol" title={"#{d.day}: #{d.total} opened"}>
+              <div class="dbar">
+                <i
+                  :for={{kind, n} <- d.kinds}
+                  class={"wk-#{kind}"}
+                  style={"height:#{pct(n, @opened_max)}%"}
+                ></i>
+              </div>
+              <span>{String.slice(d.day, 5, 5)}</span>
+            </div>
+          </div>
+          <p :if={@opened == []} class="muted">Nothing opened in the last {@days} days.</p>
+        </div>
       </div>
 
       <div class="panel" id="waits">
         <div class="filters">
           <label>Who</label>
           <span class="seg">
-            <a :for={{who, name} <- @whos} href={href(assigns, %{"who" => who, "page" => 1})} aria-pressed={to_string(who == @who)}>{name}</a>
+            <a
+              :for={{who, name} <- @whos}
+              href={href(assigns, %{"who" => who, "page" => 1})}
+              aria-pressed={to_string(who == @who)}
+            >{name}</a>
           </span>
           <label>Kind</label>
           <span class="seg">
-            <a :for={kind <- ~w(all hold ask item)} href={href(assigns, %{"kind" => kind, "page" => 1})} aria-pressed={to_string(kind == @kind)}>{kind}</a>
+            <a
+              :for={kind <- ~w(all hold ask item)}
+              href={href(assigns, %{"kind" => kind, "page" => 1})}
+              aria-pressed={to_string(kind == @kind)}
+            >{kind}</a>
           </span>
         </div>
-        <table class="wl">
-          <thead>
-            <tr><th>Kind</th><th>Who</th><th>Repository</th><th>Change</th><th>Reason</th><th>Placed by</th><th>Age</th><th>Next</th></tr>
-          </thead>
-          <tbody>
-            <tr :for={w <- @rows} data-wait={w.id} class={[w.overdue? && "overdue"]}>
-              <td>{w.kind}</td>
-              <td><span class={["who", if(w.who == "person", do: "person", else: "orch")]}>{if w.who == "person", do: "person only", else: "orchestrator can"}</span></td>
-              <td>{w.repo}</td>
-              <td>{w.change}</td>
-              <td>{w.reason}</td>
-              <td>{w.by}</td>
-              <td class={["age", w.overdue? && "over"]}>{Waits.age(w.age)}<span :if={w.overdue?}> · overdue</span></td>
-              <td><code>{w.command}</code></td>
-            </tr>
-          </tbody>
-        </table>
-        <p :if={@rows == []} class="muted">Nothing waits.</p>
+        <ul class="wl plist">
+          <li :for={w <- @rows} data-wait={w.id} class={[w.overdue? && "overdue"]}>
+            <span class={["sev", w.overdue? && "over"]}></span>
+            <div>
+              <div class="t">
+                {w.kind}: {w.change || w.id}
+                <span class={["who", if(w.who == "person", do: "person", else: "orch")]}>{if w.who ==
+                                                                                               "person",
+                                                                                             do:
+                                                                                               "person only",
+                                                                                             else:
+                                                                                               "orchestrator can"}</span>
+                <span :if={w.repo} class="tag">{w.repo}</span>
+              </div>
+              <div class="m">{Enum.join(Enum.reject([w.by, w.reason], &is_nil/1), " · ")}</div>
+              <div class="m">next: <code>{w.command}</code></div>
+            </div>
+            <div class={["age", w.overdue? && "over"]}>
+              {Waits.age(w.age)}
+              <%= if w.overdue? do %>
+                <br />overdue
+              <% end %>
+            </div>
+          </li>
+        </ul>
+        <p :if={@rows == []} class="muted" style="padding:9px 14px">Nothing waits.</p>
         <nav :if={@pages > 1} class="pnav" aria-label="Pages">
-          <a :for={n <- 1..@pages} href={href(assigns, %{"page" => n})} aria-current={if(n == @page, do: "page")}>{n}</a>
+          <a
+            :for={n <- 1..@pages}
+            href={href(assigns, %{"page" => n})}
+            aria-current={if(n == @page, do: "page")}
+          >{n}</a>
         </nav>
       </div>
     </Layouts.app>

@@ -80,6 +80,53 @@ defmodule Lagrange.Observability.RecordsTest do
     assert slim.lane == "l1" and slim.repo == "lagrange"
   end
 
+  test "a per-run read keeps one gate_step per run, the compile step first" do
+    source = Observability.enroll_source!("records-runs", :server, "ops", authorize?: false)
+    now = DateTime.utc_now()
+    later = DateTime.add(now, 30)
+
+    step = fn at, lane, name ->
+      %{
+        "kind" => "event",
+        "envelope" => %{
+          "kind" => "gate_step",
+          "at" => DateTime.to_iso8601(at),
+          "lane" => lane,
+          "data" => %{"gate" => "precommit", "step" => name, "tree" => "t-#{lane}"}
+        }
+      }
+    end
+
+    run = %{"kind" => "event", "envelope" => %{"kind" => "gate_run", "lane" => "l1"}}
+
+    batch(source, now, [
+      step.(now, "l1", "credo"),
+      step.(now, "l1", "compile"),
+      step.(now, "l1", "format"),
+      step.(later, "l1", "format"),
+      step.(later, "l1", "credo"),
+      step.(now, "l2", "format"),
+      run
+    ])
+
+    range = {DateTime.add(now, -60), DateTime.add(now, 60)}
+
+    per_run =
+      ~w(gate_step gate_run)
+      |> Observability.events(range, steps: :per_run)
+      |> Enum.map(&{&1.kind, &1.lane, &1.data["step"]})
+      |> Enum.sort()
+
+    assert per_run == [
+             {"gate_run", "l1", nil},
+             {"gate_step", "l1", "compile"},
+             {"gate_step", "l1", "credo"},
+             {"gate_step", "l2", "format"}
+           ]
+
+    assert length(Observability.events(["gate_step"], range)) == 6
+  end
+
   test "each source's host and repositories come from its records" do
     dev1 = Observability.enroll_source!("records-dev1", :server, "ops", authorize?: false)
 

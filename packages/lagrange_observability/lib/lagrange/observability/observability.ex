@@ -145,7 +145,7 @@ defmodule Lagrange.Observability do
   def series(metric, source, {from, to}, _opts),
     do: Lagrange.Observability.Series.read(metric, source, {from, to})
 
-  @doc "The event records of envelope kinds `kinds` sent between `from` and `to`, oldest first; `envelope: false` slims the envelope."
+  @doc "The event records of envelope kinds `kinds` sent between `from` and `to`, oldest first; `envelope: false` slims the envelope, `steps: :per_run` reads one `gate_step` per gate run."
   @spec events([String.t()], {DateTime.t(), DateTime.t()}, keyword()) ::
           [Lagrange.Observability.Records.event()]
   defdelegate events(kinds, range, opts \\ []), to: Lagrange.Observability.Records

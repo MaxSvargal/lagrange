@@ -25,28 +25,48 @@ defmodule Lagrange.Observability.Records do
   (the envelope `at`, else the batch's) is in `[from, to)`, oldest first.
   A record is never sent before it happens, so only batches sent from
   `from` on are read. With `envelope: false` the envelope keeps only its
-  kind and data.
+  kind and data. With `steps: :per_run` a gate run's `gate_step` records
+  (one lane, gate and time, so one tree) are read as one: its `compile`
+  step, else its first step by name.
   """
   @spec events([String.t()], {DateTime.t(), DateTime.t()}, keyword()) :: [event()]
   def events(kinds, {from, to}, opts \\ []) do
     %{rows: rows} =
       query!(
         """
-        SELECT b.seq, b.source_id, CASE WHEN $3 THEN e END, e -> 'at', e ->> 'kind', e -> 'data',
+        WITH x AS (
+          SELECT b.seq, b.source_id, r, COALESCE(r -> 'envelope', '{}') AS e
+          FROM observability_batches b, jsonb_array_elements(b.payload -> 'records') r
+          WHERE b.seq >= $1 AND r ->> 'kind' = 'event'
+            AND COALESCE(r -> 'envelope', '{}') ->> 'kind' = ANY($2)
+        ), y AS (
+          SELECT * FROM x WHERE NOT ($4 AND e ->> 'kind' = 'gate_step')
+          UNION ALL
+          (SELECT DISTINCT ON (e ->> 'lane', e -> 'data' ->> 'gate', e ->> 'at') *
+           FROM x WHERE $4 AND e ->> 'kind' = 'gate_step'
+           ORDER BY e ->> 'lane', e -> 'data' ->> 'gate', e ->> 'at',
+             e -> 'data' ->> 'step' = 'compile' DESC, e -> 'data' ->> 'step')
+        )
+        SELECT seq, source_id, CASE WHEN $3 THEN e END, e -> 'at', e ->> 'kind',
+          CASE WHEN $3 THEN NULL ELSE e -> 'data' END,
           COALESCE(r ->> 'repo', e ->> 'repo'), COALESCE(r ->> 'change', e ->> 'change'),
           COALESCE(r ->> 'task', e ->> 'task'), COALESCE(r ->> 'lane', e ->> 'lane'),
           COALESCE(r ->> 'account', e ->> 'account')
-        FROM observability_batches b, jsonb_array_elements(b.payload -> 'records') r,
-          LATERAL (SELECT COALESCE(r -> 'envelope', '{}') AS e) x
-        WHERE b.seq >= $1
-          AND r ->> 'kind' = 'event' AND e ->> 'kind' = ANY($2)
+        FROM y
         """,
-        [micros(from), kinds, Keyword.get(opts, :envelope, true)]
+        [
+          micros(from),
+          kinds,
+          Keyword.get(opts, :envelope, true),
+          Keyword.get(opts, :steps) == :per_run
+        ]
       )
 
     for [seq, source_id, envelope, at, kind, data, repo, change, task, lane, account] <- rows,
         at = at(at, seq),
         within?(at, from, to) do
+      data = if envelope, do: envelope["data"], else: data
+
       %{
         at: at,
         kind: kind,

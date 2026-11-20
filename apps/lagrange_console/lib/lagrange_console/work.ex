@@ -1,23 +1,26 @@
 defmodule LagrangeConsole.Work do
   @moduledoc """
   What runs where (`monitoring-console/FR-001`, `FR-008`, `FR-010`): each
-  source with its actors (a loop per repository, an orchestrator session,
-  the heavy-run seat, the deployer) and their running runs, soonest
-  expected end first, each end its start plus the reporting host's
-  `seat.median` of its kind; the land queue of each repository.
+  source with its actors (a loop per repository, an orchestrator session
+  with its lanes, the heavy-run seat, the deployer) and their running runs,
+  soonest expected end first, each end its start plus the reporting host's
+  `seat.median` of its kind, or for a lane's gate its `gate.median`; a lane
+  idle for 2 hours is gone. The land queue of each repository.
   """
   @runs %{
     "loop.task_run" => {:task, "task"},
     "gate.run" => {:check, "check"},
     "agent.run" => {:sub, "subagent"},
     "deploy.run" => {:deploy, "deploy"},
-    "seat.run" => {:check, "check"}
+    "seat.run" => {:check, "check"},
+    "lane.run" => {:check, "check"}
   }
   @shown 5
+  @lane_idle_seconds 2 * 3600
 
   @doc "The subject kinds the model reads."
   @spec kinds() :: [String.t()]
-  def kinds, do: Map.keys(@runs) ++ ~w(seat.median loop.slots land.entry)
+  def kinds, do: Map.keys(@runs) ++ ~w(seat.median gate.median loop.slots land.entry)
 
   @doc "The run subject kinds."
   @spec run_kinds() :: [String.t()]
@@ -43,7 +46,10 @@ defmodule LagrangeConsole.Work do
       for %{subject_kind: "loop.slots"} = s <- states,
           do: %{source_id: s.source_id, repo: last(s.subject_key), slots: s.value["slots"]}
 
-    runs = states |> Enum.filter(&running?/1) |> Enum.map(&run(&1, medians))
+    runs =
+      states
+      |> Enum.filter(&(running?(&1) and live?(&1, now)))
+      |> Enum.map(&run(&1, medians))
 
     sources
     |> Enum.group_by(&host(&1, seen))
@@ -111,6 +117,32 @@ defmodule LagrangeConsole.Work do
 
   defp running?(%{subject_kind: kind, value: value}),
     do: Map.has_key?(@runs, kind) and value["status"] == "running"
+
+  defp live?(%{subject_kind: "lane.run", value: v}, now) do
+    case parse(v["since"]) do
+      nil -> false
+      since -> v["gate"] != nil or DateTime.diff(now, since) < @lane_idle_seconds
+    end
+  end
+
+  defp live?(_state, _now), do: true
+
+  defp run(%{subject_kind: "lane.run", value: v} = state, medians) do
+    since = parse(v["since"])
+    median = v["gate"] && Map.get(medians, {state.source_id, v["gate"]})
+
+    %{
+      id: state.subject_key,
+      kind: if(v["gate"], do: :check, else: :task),
+      repo: v["repo"],
+      label: v["change"] || v["lane"],
+      step: v["gate"] || v["last"],
+      actor: {:orchestrator, nil},
+      source_id: state.source_id,
+      since: since,
+      ends_at: if(since && median, do: DateTime.add(since, round(median)))
+    }
+  end
 
   defp run(state, medians) do
     {kind, median_kind} = Map.fetch!(@runs, state.subject_kind)
@@ -192,7 +224,8 @@ defmodule LagrangeConsole.Work do
   @doc "Each source's seat median per run kind, in seconds."
   @spec medians([struct()]) :: %{{String.t(), String.t()} => number()}
   def medians(states) do
-    for %{subject_kind: "seat.median", value: %{"seconds" => s}} = state <- states,
+    for %{subject_kind: kind, value: %{"seconds" => s}} = state <- states,
+        kind in ["seat.median", "gate.median"],
         is_number(s),
         into: %{},
         do: {{state.source_id, last(state.subject_key)}, s}
@@ -255,6 +288,7 @@ defmodule LagrangeConsole.Work do
     running =
       for %{value: %{"status" => "running"} = value} = s <- states,
           Map.has_key?(@runs, s.subject_kind),
+          live?(s, now),
           do: {{s.subject_kind, s.subject_key}, {value, s.source_id, nil}}
 
     (ended ++ running)

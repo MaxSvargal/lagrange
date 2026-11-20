@@ -167,6 +167,15 @@ details.more[open]>summary{margin-bottom:5px}
 .strip .ovz{position:absolute;top:0;bottom:0;right:0;border-radius:0 4px 4px 0;background:color-mix(in srgb,var(--crit) 16%,transparent)}
 .strip b{position:absolute;top:4px;width:8px;height:8px;margin-left:-4px;border-radius:50%;opacity:.8}
 .strip.p b{background:var(--crit)} .strip.o b{background:var(--c4)}
+.strip b.p90{opacity:.35}
+.agebars{display:grid;grid-template-columns:56px minmax(0,1fr) 32px;gap:6px 10px;align-items:center;font-size:12.5px}
+.agebars .num{font-family:var(--mono);text-align:right}
+.dcols{display:flex;gap:4px;align-items:flex-end;height:140px}
+.dcol{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%}
+.dcol .dbar{flex:1;width:100%;max-width:28px;display:flex;flex-direction:column-reverse}
+.dcol .dbar i{display:block;width:100%}
+.dcol span{font-family:var(--mono);font-size:10px;color:var(--faint);white-space:nowrap}
+.wk-hold{background:var(--c1)} .wk-ask{background:var(--c3)} .wk-item{background:var(--c4)}
 .sticks{position:relative;height:14px;font-family:var(--mono);font-size:10px;color:var(--faint)}
 .sticks span{position:absolute;transform:translateX(-50%)}
 .who{font-size:11px;font-weight:500;padding:0 6px;border-radius:9px;white-space:nowrap}
@@ -191,6 +200,9 @@ code,.cmd{font-family:var(--mono);font-size:11.5px;background:var(--sunk);paddin
 table.t{border-collapse:collapse;width:100%;font-size:12.5px}
 .t th,.t td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
 .t td.wrap{white-space:normal;min-width:220px}
+table thead th{cursor:pointer;user-select:none}
+table thead th[aria-sort="ascending"]::after{content:" \25B2";font-size:8px}
+table thead th[aria-sort="descending"]::after{content:" \25BC";font-size:8px}
 .t th{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:500}
 .t td.num,.t th.num{font-family:var(--mono);text-align:right;font-variant-numeric:tabular-nums}
 .t td.hi{color:var(--crit)} .t td.lo{color:var(--ok)}

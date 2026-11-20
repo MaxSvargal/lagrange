@@ -45,15 +45,15 @@ defmodule LagrangeConsoleWeb.WaitingTest do
     assert ["h1", "r1"] ==
              html
              |> LazyHTML.from_document()
-             |> LazyHTML.query("#waits tr[data-wait]")
+             |> LazyHTML.query("#waits li[data-wait]")
              |> LazyHTML.attribute("data-wait")
 
-    assert count(html, ~s(#waits tr[data-wait="h1"].overdue)) == 1
+    assert count(html, ~s(#waits li[data-wait="h1"].overdue)) == 1
 
-    assert text(html, ~s(#waits tr[data-wait="h1"] code)) ==
+    assert text(html, ~s(#waits li[data-wait="h1"] code)) ==
              "mix lagrange.loop resume --change c2"
 
-    assert count(html, ~s(#waits tr[data-wait="r1"].overdue)) == 0
+    assert count(html, ~s(#waits li[data-wait="r1"].overdue)) == 0
   end
 
   @tag scenario: "monitoring-console/FR-002/S2"
@@ -66,13 +66,13 @@ defmodule LagrangeConsoleWeb.WaitingTest do
     assert text(html, "[data-open]") == "30"
     assert text(html, "[data-person]") == "4 person only"
     assert text(html, "[data-orchestrator]") == "26 orchestrator can"
-    assert count(html, "#waits tr[data-wait]") == 25
+    assert count(html, "#waits li[data-wait]") == 25
 
     second = conn |> get(~p"/waiting?page=2") |> html_response(200)
-    assert count(second, "#waits tr[data-wait]") == 5
+    assert count(second, "#waits li[data-wait]") == 5
 
     {:ok, view, _html} = live(conn, ~p"/waiting?page=2&who=person")
-    assert view |> element("#waits") |> render() |> count("tr[data-wait]") == 4
+    assert view |> element("#waits") |> render() |> count("li[data-wait]") == 4
   end
 
   @tag scenario: "monitoring-console/FR-002/S3"

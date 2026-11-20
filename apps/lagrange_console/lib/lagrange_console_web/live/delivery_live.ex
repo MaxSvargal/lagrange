@@ -2,7 +2,8 @@ defmodule LagrangeConsoleWeb.DeliveryLive do
   @moduledoc """
   Delivery (`monitoring-console/FR-011`): how work flows from approval to
   main in the chosen range, from `LagrangeConsole.Delivery`; a figure the
-  events do not hold reads `not collected`.
+  events do not hold reads `not collected`. The figures are read on the
+  connected mount only.
   """
   use LagrangeConsoleWeb, :live_view
 
@@ -35,10 +36,21 @@ defmodule LagrangeConsoleWeb.DeliveryLive do
   end
 
   defp load(socket) do
-    actor = socket.assigns.current_user
+    projects =
+      Work.projects(
+        Reads.states(Work.kinds() ++ ["openspec.change"], socket.assigns.current_user),
+        socket.assigns.seen
+      )
+
+    socket |> assign(:projects, projects) |> figures(connected?(socket))
+  end
+
+  defp figures(socket, false), do: assign(socket, :delivery, nil)
+
+  defp figures(socket, true) do
     {_name, seconds} = socket.assigns.range
     now = DateTime.utc_now()
-    events = Reads.events(Delivery.kinds(), seconds, socket.assigns.project)
+    events = Reads.events(Delivery.kinds(), seconds, socket.assigns.project, steps: :per_run)
     delivery = Delivery.build(events, {DateTime.add(now, -seconds), now})
     models = delivery.models |> Map.keys() |> Enum.sort()
 
@@ -46,12 +58,7 @@ defmodule LagrangeConsoleWeb.DeliveryLive do
       delivery: delivery,
       causes: Enum.filter(Delivery.causes(), &Map.has_key?(delivery.reds.causes, &1)),
       models: models,
-      model_colors: models |> Enum.with_index() |> Map.new(fn {m, i} -> {m, color(i)} end),
-      projects:
-        Work.projects(
-          Reads.states(Work.kinds() ++ ["openspec.change"], actor),
-          socket.assigns.seen
-        )
+      model_colors: models |> Enum.with_index() |> Map.new(fn {m, i} -> {m, color(i)} end)
     )
   end
 
@@ -85,7 +92,13 @@ defmodule LagrangeConsoleWeb.DeliveryLive do
     ~H"""
     <div class={["kpi", @class]} data-figure={@id}>
       <div class="l">{@label}</div>
-      <div class="v"><%= if @value in [:not_collected, nil, false] do %><Parts.miss /><% else %>{@value}<% end %></div>
+      <div class="v">
+        <%= if @value in [:not_collected, nil, false] do %>
+          <Parts.miss />
+        <% else %>
+          {@value}
+        <% end %>
+      </div>
       <div :if={@sub} class="s">{@sub}</div>
     </div>
     """
@@ -117,7 +130,15 @@ defmodule LagrangeConsoleWeb.DeliveryLive do
     ~H"""
     <svg class="stack" viewBox="0 0 1000 200" role="img" aria-label={@label}>
       <g :for={b <- @bars} data-day={Date.to_iso8601(b.day)}>
-        <rect :for={r <- b.rects} :if={r.h > 0} x={b.x} y={r.y} width={b.w} height={r.h} fill={"var(#{@colors[r.series]})"}>
+        <rect
+          :for={r <- b.rects}
+          :if={r.h > 0}
+          x={b.x}
+          y={r.y}
+          width={b.w}
+          height={r.h}
+          fill={"var(#{@colors[r.series]})"}
+        >
           <title>{Calendar.strftime(b.day, "%b %-d")} · {r.series}: {r.value}</title>
         </rect>
         <text x={b.x} y="196" class="axis">{Calendar.strftime(b.day, "%b %-d")}</text>
@@ -135,88 +156,195 @@ defmodule LagrangeConsoleWeb.DeliveryLive do
         <label>Range</label>
         <Parts.ranges path="/delivery" range={elem(@range, 0)} ranges={LivePage.ranges()} />
       </div>
-      <div class="kpis wide">
-        <.kpi id="lead-time" label="Lead time, approval to landed" value={with %{p50: m} <- @delivery.lead, do: Waits.age(m * 60)} sub={lead_p90(@delivery.lead)} />
-        <.kpi id="landed-per-day" label="Tasks landed per day" value={is_number(@delivery.per_day) && :erlang.float_to_binary(@delivery.per_day / 1, decimals: 1)} sub="from task_landed events" />
-        <.kpi
-          id="first-pass"
-          label="First pass"
-          value={@delivery.first_pass.total > 0 && Figures.percent(@delivery.first_pass.first / @delivery.first_pass.total)}
-          sub={"#{@delivery.first_pass.total} attempts"}
-        />
-        <.kpi id="real-reds" label="Reds that were real" value={Delivery.share(@delivery.reds, "defect") && Figures.percent(Delivery.share(@delivery.reds, "defect"))} sub={"#{@delivery.reds.total} reds"} />
-        <.kpi id="false-reds" label="False reds" value={Delivery.share(@delivery.reds, "false") && Figures.percent(Delivery.share(@delivery.reds, "false"))} sub="flaky or overload" />
-        <.kpi id="returns" label="Train returns per change" value={returns(@delivery.changes)} />
-        <.kpi id="tokens-per-task" label="Tokens per landed task" value={with n when is_number(n) <- per_task(@delivery.models), do: Parts.tokens(n)} />
-        <.kpi id="questions" label="Questions per change" value={:not_collected} />
-        <.kpi id="scrs" label="SCRs per change" value={:not_collected} sub="and tasks rewritten after start" />
-        <.kpi id="lane-setup" label="Lane setup" value={with %{p50: s} <- @delivery.lane_setup, do: secs(s)} sub="lane.new, median" />
-        <.kpi id="compile" label="Compile" value={with %{p50: s} <- @delivery.compile, do: secs(s)} sub="compile step, median" />
-      </div>
+      <p :if={@delivery == nil} class="muted" id="delivery-loading">Reading the range's events.</p>
+      <%= if @delivery do %>
+        <div class="kpis wide">
+          <.kpi
+            id="lead-time"
+            label="Lead time, approval to landed"
+            value={with %{p50: m} <- @delivery.lead, do: Waits.age(m * 60)}
+            sub={lead_p90(@delivery.lead)}
+          />
+          <.kpi
+            id="landed-per-day"
+            label="Tasks landed per day"
+            value={
+              is_number(@delivery.per_day) &&
+                :erlang.float_to_binary(@delivery.per_day / 1, decimals: 1)
+            }
+            sub="from task_landed events"
+          />
+          <.kpi
+            id="first-pass"
+            label="First pass"
+            value={
+              @delivery.first_pass.total > 0 &&
+                Figures.percent(@delivery.first_pass.first / @delivery.first_pass.total)
+            }
+            sub={"#{@delivery.first_pass.total} attempts"}
+          />
+          <.kpi
+            id="real-reds"
+            label="Reds that were real"
+            value={
+              Delivery.share(@delivery.reds, "defect") &&
+                Figures.percent(Delivery.share(@delivery.reds, "defect"))
+            }
+            sub={"#{@delivery.reds.total} reds"}
+          />
+          <.kpi
+            id="false-reds"
+            label="False reds"
+            value={
+              Delivery.share(@delivery.reds, "false") &&
+                Figures.percent(Delivery.share(@delivery.reds, "false"))
+            }
+            sub="flaky or overload"
+          />
+          <.kpi id="returns" label="Train returns per change" value={returns(@delivery.changes)} />
+          <.kpi
+            id="tokens-per-task"
+            label="Tokens per landed task"
+            value={with n when is_number(n) <- per_task(@delivery.models), do: Parts.tokens(n)}
+          />
+          <.kpi id="questions" label="Questions per change" value={:not_collected} />
+          <.kpi
+            id="scrs"
+            label="SCRs per change"
+            value={:not_collected}
+            sub="and tasks rewritten after start"
+          />
+          <.kpi
+            id="lane-setup"
+            label="Lane setup"
+            value={with %{p50: s} <- @delivery.lane_setup, do: secs(s)}
+            sub="lane.new, median"
+          />
+          <.kpi
+            id="compile"
+            label="Compile"
+            value={with %{p50: s} <- @delivery.compile, do: secs(s)}
+            sub="compile step, median"
+          />
+        </div>
 
-      <div class="two">
-        <div class="panel" id="reds">
-          <div class="ph"><h2>Reds by cause</h2><span class="sub">per day; flaky = passed on rerun of the same tree</span></div>
-          <div class="legend">
-            <span :for={c <- @causes} data-series={c}><i style={"background:var(#{colors()[c]})"}></i>{c} {@delivery.reds.causes[c]}</span>
+        <div class="two">
+          <div class="panel" id="reds">
+            <div class="ph">
+              <h2>Reds by cause</h2><span class="sub">per day; flaky = passed on rerun of the same tree</span>
+            </div>
+            <div class="legend">
+              <span :for={c <- @causes} data-series={c}><i style={"background:var(#{colors()[c]})"}></i>{c} {@delivery.reds.causes[
+                c
+              ]}</span>
+            </div>
+            <.stack
+              :if={@causes != []}
+              days={Enum.map(@delivery.days, &{&1.day, &1.reds.causes})}
+              series={@causes}
+              colors={colors()}
+              label="reds per day by cause"
+            />
+            <p :if={@causes == []} class="muted"><Parts.miss /> no red gate run in this range</p>
           </div>
-          <.stack :if={@causes != []} days={Enum.map(@delivery.days, &{&1.day, &1.reds.causes})} series={@causes} colors={colors()} label="reds per day by cause" />
-          <p :if={@causes == []} class="muted"><Parts.miss /> no red gate run in this range</p>
-        </div>
-        <div class="panel" id="tokens">
-          <div class="ph"><h2>Tokens by model</h2><span class="sub">per day, from agent usage</span></div>
-          <div class="legend">
-            <span :for={m <- @models} data-series={m}><i style={"background:var(#{@model_colors[m]})"}></i>{m}</span>
+          <div class="panel" id="tokens">
+            <div class="ph">
+              <h2>Tokens by model</h2><span class="sub">per day, from agent usage</span>
+            </div>
+            <div class="legend">
+              <span :for={m <- @models} data-series={m}><i style={"background:var(#{@model_colors[m]})"}></i>{m}</span>
+            </div>
+            <.stack
+              :if={@models != []}
+              days={
+                Enum.map(
+                  @delivery.days,
+                  &{&1.day, Map.new(&1.models, fn {m, v} -> {m, v.tokens} end)}
+                )
+              }
+              series={@models}
+              colors={@model_colors}
+              label="tokens per day by model"
+            />
+            <p :if={@models == []} class="muted"><Parts.miss /> no agent usage in this range</p>
           </div>
-          <.stack :if={@models != []} days={Enum.map(@delivery.days, &{&1.day, Map.new(&1.models, fn {m, v} -> {m, v.tokens} end)})} series={@models} colors={@model_colors} label="tokens per day by model" />
-          <p :if={@models == []} class="muted"><Parts.miss /> no agent usage in this range</p>
         </div>
-      </div>
 
-      <div class="panel" id="setup">
-        <div class="ph"><h2>Lane setup and compile</h2><span class="sub">setup = worktree, deps and _build copy, session hook; compile from the compile step</span></div>
-        <div class="tbl">
-          <table class="t">
-            <thead><tr><th>Day</th><th class="num">Lane setup p50</th><th class="num">p90</th><th class="num">Compile p50</th><th class="num">p90</th></tr></thead>
-            <tbody>
-              <tr :for={d <- @delivery.days} data-day={Date.to_iso8601(d.day)}>
-                <td>{Calendar.strftime(d.day, "%b %-d")}</td>
-                <%= if d.lane_setup == :not_collected do %>
-                  <td class="num lane" colspan="2"><Parts.miss /></td>
-                <% else %>
-                  <td class="num lane">{secs(d.lane_setup.p50)}</td>
-                  <td class="num lane">{secs(d.lane_setup.p90)}</td>
-                <% end %>
-                <%= if d.compile == :not_collected do %>
-                  <td class="num compile" colspan="2"><Parts.miss /></td>
-                <% else %>
-                  <td class="num compile">{secs(d.compile.p50)}</td>
-                  <td class="num compile">{secs(d.compile.p90)}</td>
-                <% end %>
-              </tr>
-            </tbody>
-          </table>
+        <div class="panel" id="setup">
+          <div class="ph">
+            <h2>Lane setup and compile</h2><span class="sub">setup = worktree, deps and _build copy, session hook; compile from the compile step</span>
+          </div>
+          <div class="tbl">
+            <table class="t">
+              <thead>
+                <tr>
+                  <th>Day</th><th class="num">Lane setup p50</th><th class="num">p90</th><th class="num">
+                    Compile p50
+                  </th><th class="num">p90</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr :for={d <- @delivery.days} data-day={Date.to_iso8601(d.day)}>
+                  <td>{Calendar.strftime(d.day, "%b %-d")}</td>
+                  <%= if d.lane_setup == :not_collected do %>
+                    <td class="num lane" colspan="2"><Parts.miss /></td>
+                  <% else %>
+                    <td class="num lane">{secs(d.lane_setup.p50)}</td>
+                    <td class="num lane">{secs(d.lane_setup.p90)}</td>
+                  <% end %>
+                  <%= if d.compile == :not_collected do %>
+                    <td class="num compile" colspan="2"><Parts.miss /></td>
+                  <% else %>
+                    <td class="num compile">{secs(d.compile.p50)}</td>
+                    <td class="num compile">{secs(d.compile.p90)}</td>
+                  <% end %>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
 
-      <div class="panel" id="per-change">
-        <div class="ph"><h2>Per change</h2><span class="sub">changes with a landed task</span></div>
-        <p :if={@delivery.changes in [:not_collected, []]} class="muted"><Parts.miss /> no task landed in this range</p>
-        <div :if={is_list(@delivery.changes) and @delivery.changes != []} class="tbl">
-          <table class="t">
-            <thead><tr><th>Change</th><th class="num">Landed</th><th class="num">Lead time</th><th class="num">First pass</th><th class="num">Returns</th></tr></thead>
-            <tbody>
-              <tr :for={c <- @delivery.changes} data-change={c.change}>
-                <td>{c.change}</td>
-                <td class="num landed">{c.landed}</td>
-                <td class="num lead"><%= if c.lead_min do %>{Waits.age(c.lead_min * 60)}<% else %><Parts.miss /><% end %></td>
-                <td class="num first"><%= if c.first_pass.total > 0 do %>{c.first_pass.first}/{c.first_pass.total}<% else %><Parts.miss /><% end %></td>
-                <td class="num returns">{c.returned}</td>
-              </tr>
-            </tbody>
-          </table>
+        <div class="panel" id="per-change">
+          <div class="ph">
+            <h2>Per change</h2><span class="sub">changes with a landed task</span>
+          </div>
+          <p :if={@delivery.changes in [:not_collected, []]} class="muted">
+            <Parts.miss /> no task landed in this range
+          </p>
+          <div :if={is_list(@delivery.changes) and @delivery.changes != []} class="tbl">
+            <table class="t">
+              <thead>
+                <tr>
+                  <th>Change</th><th class="num">Landed</th><th class="num">Lead time</th><th class="num">
+                    First pass
+                  </th><th class="num">Returns</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr :for={c <- @delivery.changes} data-change={c.change}>
+                  <td>{c.change}</td>
+                  <td class="num landed">{c.landed}</td>
+                  <td class="num lead">
+                    <%= if c.lead_min do %>
+                      {Waits.age(c.lead_min * 60)}
+                    <% else %>
+                      <Parts.miss />
+                    <% end %>
+                  </td>
+                  <td class="num first">
+                    <%= if c.first_pass.total > 0 do %>
+                      {c.first_pass.first}/{c.first_pass.total}
+                    <% else %>
+                      <Parts.miss />
+                    <% end %>
+                  </td>
+                  <td class="num returns">{c.returned}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
+      <% end %>
     </Layouts.app>
     """
   end

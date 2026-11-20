@@ -247,6 +247,67 @@
     },
   };
 
+  const sorts = new Map();
+  const tableKey = (table) =>
+    `${location.pathname}#${Array.from(document.querySelectorAll("table")).indexOf(table)}`;
+
+  const cellValue = (row, col) => {
+    const cell = row.cells[col];
+    if (!cell) return "";
+    const text = (cell.dataset.sort ?? cell.textContent).trim();
+    const units = { d: 86400, h: 3600, m: 60, s: 1, ms: 0.001 };
+    const parts = text.match(/^(\d+(?:\.\d+)?\s*(?:ms|d|h|m|s)\s*)+$/i);
+    if (parts) {
+      return Array.from(text.matchAll(/(\d+(?:\.\d+)?)\s*(ms|d|h|m|s)/gi)).reduce(
+        (sum, [, n, u]) => sum + Number(n) * units[u.toLowerCase()],
+        0,
+      );
+    }
+    const number = text.replace(/[\s,$%×]/g, "");
+    return number !== "" && !Number.isNaN(Number(number)) ? Number(number) : text.toLowerCase();
+  };
+
+  const compare = (a, b) =>
+    typeof a === "number" && typeof b === "number"
+      ? a - b
+      : String(a).localeCompare(String(b), undefined, { numeric: true });
+
+  const applySort = (table) => {
+    const state = sorts.get(tableKey(table));
+    const body = table.tBodies[0];
+    if (!state || !body) return;
+    table.querySelectorAll("thead th").forEach((th, i) => {
+      th.setAttribute("aria-sort", i === state.col ? (state.dir > 0 ? "ascending" : "descending") : "none");
+    });
+    const rows = Array.from(body.rows);
+    const sorted = rows
+      .map((row, i) => ({ row, i, v: cellValue(row, state.col) }))
+      .sort((x, y) => compare(x.v, y.v) * state.dir || x.i - y.i)
+      .map((x) => x.row);
+    if (sorted.some((row, i) => row !== rows[i])) sorted.forEach((row) => body.appendChild(row));
+  };
+
+  document.addEventListener("click", (event) => {
+    const th = event.target.closest("table thead th");
+    if (!th) return;
+    const table = th.closest("table");
+    const key = tableKey(table);
+    const col = th.cellIndex;
+    const prev = sorts.get(key);
+    sorts.set(key, { col, dir: prev && prev.col === col ? -prev.dir : 1 });
+    applySort(table);
+  });
+
+  let pending = false;
+  new MutationObserver(() => {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(() => {
+      pending = false;
+      document.querySelectorAll("table").forEach(applySort);
+    });
+  }).observe(document.body, { childList: true, subtree: true, characterData: true });
+
   const token = document.querySelector("meta[name='csrf-token']").getAttribute("content");
   const socket = new window.LiveView.LiveSocket("/live", window.Phoenix.Socket, {
     params: { _csrf_token: token },
