@@ -8,7 +8,10 @@ session ended, but on 2026-11-20 every prepush the orchestrator started from
 the Mac against 178.172.172.255 died with the Mac's network: a 20-minute
 prepush does not survive a Wi-Fi handover. The orchestrator then wrote a
 wrapper on the dev server, started it with `setsid nohup`, and polled its log
-by hand, once per run.
+by hand, once per run. The run's life is the SSH session's in
+`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:153`
+(its `client_here` watchdog), and `packages/gatehouse/lib/gatehouse/heavy_run/remote.ex:395`
+streams a run only while its `ssh` lives.
 
 Nothing on the workstation names such a run either: there is no command that
 starts a remote gate on a chosen seat, and the only record of its outcome is
