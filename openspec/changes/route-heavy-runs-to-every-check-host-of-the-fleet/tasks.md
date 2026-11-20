@@ -4,8 +4,10 @@
   Verify: `cd packages/gatehouse && mix test test/gatehouse/heavy_route_test.exs` green.
   Fault-injection: free cores ordered ahead of the finish time
   Caught-by: `testing/FR-1445/S1` (the idle `check` with two runs held wins over `dev1`)
-- [ ] 1.2 After `run-loop-checks-on-a-check-host` task 1.2 is in main, write `testing/FR-1444/S1` first in `packages/gatehouse/test/gatehouse/heavy_host_seats_test.exs`; red where only the host file is read. Then add the user file to the lookup of `Remote.seats/1`. Oracle: reading the user file even when the host file exists gives a loop host its owner's seats twice. {tokens: 20000}
+- [x] 1.2 After `run-loop-checks-on-a-check-host` task 1.2 is in main, write `testing/FR-1444/S1` first in `packages/gatehouse/test/gatehouse/heavy_host_seats_test.exs`; red where only the host file is read. Then add the user file to the lookup of `Remote.seats/1`. Oracle: reading the user file even when the host file exists gives a loop host its owner's seats twice. {tokens: 20000}
   Verify: `cd packages/gatehouse && mix test test/gatehouse/heavy_host_seats_test.exs` green.
+  Fault-injection: the user file read although the host file exists
+  Caught-by: `testing/FR-1444/S1` (the user file's `mine` seat appears)
 
 ## 2. Fleet
 

@@ -4,7 +4,8 @@ defmodule Gatehouse.HeavyRun.Remote do
   design D4, D10): `heavy: [seats: [NAME: [host:, repo:, remote:]]]` in
   `.gatehouse.exs`, else the `handback: [host:, repo:]` seat, and the seats
   the host file `GATEHOUSE_HEAVY_SEATS` (`/etc/lagrange/heavy-seats.exs`)
-  names for the main checkout's name (`testing/FR-1437`), none with
+  names for the main checkout's name (`testing/FR-1437`), or without a host
+  file the user's `$XDG_CONFIG_HOME/lagrange/heavy-seats.exs` (`testing/FR-1444`), none with
   `GATEHOUSE_LOCAL_ONLY=1`. Each is asked through `ssh HOST lagrange-lane-gate
   REPO heavy ...` (`deployment/FR-422`): its report, cached 30 s and given up
   after 20 s (`GATEHOUSE_SEAT_REPORT_MS`), a claim, renewal or settle of one
@@ -53,7 +54,7 @@ defmodule Gatehouse.HeavyRun.Remote do
   end
 
   defp host_seats(root) do
-    file = Gatehouse.Config.env("GATEHOUSE_HEAVY_SEATS") || "/etc/lagrange/heavy-seats.exs"
+    file = Gatehouse.Config.env("GATEHOUSE_HEAVY_SEATS") || seats_file()
     repo = checkout(root)
 
     with true <- File.regular?(file),
@@ -68,6 +69,18 @@ defmodule Gatehouse.HeavyRun.Remote do
     end
   rescue
     _ -> []
+  end
+
+  defp seats_file do
+    host = Gatehouse.Config.override(:host_seats_file) || "/etc/lagrange/heavy-seats.exs"
+
+    config =
+      case Gatehouse.Config.env("XDG_CONFIG_HOME") do
+        home when home in [nil, ""] -> Path.join(System.user_home!(), ".config")
+        home -> home
+      end
+
+    if File.regular?(host), do: host, else: Path.join(config, "lagrange/heavy-seats.exs")
   end
 
   defp checkout(root) do
