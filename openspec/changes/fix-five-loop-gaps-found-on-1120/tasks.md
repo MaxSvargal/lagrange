@@ -70,4 +70,5 @@
 
 ## 9. Gates
 
-- [ ] 9.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate fix-five-loop-gaps-found-on-1120 --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
+- [x] 9.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate fix-five-loop-gaps-found-on-1120 --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
+  Verify: on the land tree of both lanes merged over `origin/main` `a3afd98a1` (tree `2bf0abbf86e7`): `mix precommit` green, `mix gatehouse.openspec.ids` 0 collisions, `mix gatehouse.openspec.check` clean, `openspec validate fix-five-loop-gaps-found-on-1120 --strict` valid; each exits 0.
