@@ -468,7 +468,7 @@ defmodule Gatehouse.Tests.Lanes do
         {running, waiting} = Enum.split_with(pending, fn {_name, pid} -> pid in held end)
 
         "  [#{elapsed}s] running: #{names(running)}; waiting: #{names(waiting)}" <>
-          idle_text(status[:reading] || idle)
+          idle_text(status[:reading] || idle) <> wait_text(status[:wait])
 
       _none ->
         "  [#{elapsed}s] still running: #{names(pending)}"
@@ -482,6 +482,10 @@ defmodule Gatehouse.Tests.Lanes do
   defp idle_text({idle, owed}), do: idle_text(idle) <> " (#{owed} owed)"
   defp idle_text(1), do: "; 1 idle core"
   defp idle_text(cores), do: "; #{cores} idle cores"
+
+  # testing/FR-1420: the seat's load ceiling holding the queue's head.
+  defp wait_text({:load_ceiling, reason}), do: "; held by #{reason}"
+  defp wait_text(_other), do: ""
 
   defp run_lanes(lanes, selection, opts) do
     root = Keyword.get(opts, :root, Gatehouse.Config.root())
@@ -1327,8 +1331,10 @@ defmodule Gatehouse.Tests.Lanes do
   # machine cap bounds the pool and live idle cores admit, the plan's
   # reading seeding them.
   defp pool_opts(table, plan) do
+    load = [load: load_reader(Gatehouse.Config.root())]
+
     if pinned(table, :at_once, "GATEHOUSE_TEST_LANES") do
-      [units: plan.units]
+      [units: plan.units] ++ load
     else
       [
         cap: Gatehouse.HeavyRun.machine_slots(),
@@ -1337,8 +1343,17 @@ defmodule Gatehouse.Tests.Lanes do
         headroom: Settings.get().headroom,
         db_cases: plan.db_cases,
         window: Settings.get().admission_window
-      ]
+      ] ++ load
     end
+  end
+
+  # testing/FR-1420: a reader of why the seat's five-minute load holds a
+  # further lane, nil under the ceiling or without a reading. The ceiling is
+  # read once, from `root`; the reader only reads the load.
+  @doc false
+  def load_reader(root \\ Gatehouse.Config.root()) do
+    ceiling = Gatehouse.HeavyRun.Seat.ceiling(root)
+    fn -> Gatehouse.HeavyRun.Seat.over(Gatehouse.HeavyRun.Seat.loads(), ceiling) end
   end
 
   # The lane pool (`testing/FR-901`, `testing/FR-1242`, design D1). `units:`
@@ -1354,7 +1369,10 @@ defmodule Gatehouse.Tests.Lanes do
   # runs. A `{:take, lane, cost, :sized}` is answered `{:slot, cases}`, the
   # `--max-cases` of `testing/FR-901` over the idle cores at that lane's
   # start (nil without a reading), the cases of the held lanes together
-  # within `db_cases:`; a plain take is answered `:slot`.
+  # within `db_cases:`; a plain take is answered `:slot`. `load:` (a reader
+  # of `load_reader/1`'s shape) holds a further lane, pinned or not, while
+  # it names a reason; the first lane starts whatever it says
+  # (`testing/FR-1420`, design D3).
   @doc false
   def slot_pool(opts) do
     units = Keyword.get(opts, :units)
@@ -1383,7 +1401,10 @@ defmodule Gatehouse.Tests.Lanes do
       # the most items held at once with the bound that held the queue there.
       turns: Keyword.get(opts, :turns, &Gatehouse.HeavyRun.Turns.count/0),
       peak: 0,
-      held_by: nil
+      held_by: nil,
+      # testing/FR-1420: the seat's load reader, and why the queue's head waits now.
+      load: Keyword.get(opts, :load),
+      wait: nil
     }
 
     spawn(fn ->
@@ -1472,7 +1493,8 @@ defmodule Gatehouse.Tests.Lanes do
       idle_queued: state.idle_queued,
       lane_ms: state.lane_ms,
       peak: state.peak,
-      held_by: state.held_by
+      held_by: state.held_by,
+      wait: state.wait
     }
   end
 
@@ -1492,7 +1514,7 @@ defmodule Gatehouse.Tests.Lanes do
 
     case :queue.out(state.waiting) do
       {:empty, _} ->
-        state
+        %{state | wait: nil}
 
       {{:value, {lane, cost, sized?, scenarios}}, waiting} ->
         case room(state, cost, scenarios) do
@@ -1509,12 +1531,13 @@ defmodule Gatehouse.Tests.Lanes do
                 held: Map.put(state.held, lane, {Process.monitor(lane), cases, scenarios}),
                 recent: [{now, cost - outside(scenarios), lane} | state.recent],
                 peak: peak,
-                held_by: held_by
+                held_by: held_by,
+                wait: nil
             })
 
           {:wait, reason} ->
             held_by = if map_size(state.held) >= state.peak, do: reason, else: state.held_by
-            recheck(%{state | held_by: held_by})
+            recheck(%{state | held_by: held_by, wait: reason})
         end
     end
   end
@@ -1534,6 +1557,7 @@ defmodule Gatehouse.Tests.Lanes do
 
     cond do
       map_size(state.held) == 0 -> {:ok, cases && max(cases, 1)}
+      reason = state.load && state.load.() -> {:wait, {:load_ceiling, reason}}
       state.cap && map_size(state.held) >= state.cap -> {:wait, :cap}
       not turns?(state, scenarios) -> {:wait, :turns}
       not memory?(state, cost) -> {:wait, :memory}
@@ -1622,6 +1646,7 @@ defmodule Gatehouse.Tests.Lanes do
   defp held_by(:memory), do: "held there by memory"
   defp held_by(:cores), do: "held there by idle cores"
   defp held_by(:cap), do: "held there by the lane cap"
+  defp held_by({:load_ceiling, reason}), do: "held there by the load ceiling (#{reason})"
 
   @doc false
   def budget(table) do
