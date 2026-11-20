@@ -2,13 +2,15 @@
 
 An Axonn loop run on the loop host 217.194.148.240 (2026-11-20, loops
 4b12452c and d0e2bd6f) stalled at the archive: its slot was prepared cold
-(`deps.get`, `compile`, `gatehouse.githooks`), its assets were never built,
+(`deps.get`, `compile`, `gatehouse.githooks`,
+`packages/lagrange_loop/lib/lagrange/loop/worktree.ex:13`), its assets were never built,
 and the archive commit's pre-commit hook failed `assets.stale`.
 `carry-a-finished-change-to-its-archive` added `loop: [prepare:]`
 (`coding-loop/FR-645`) so a product can list the extra commands, but a
 person still has to know that the product needs them and write them.
 `mix lagrange.loop setup`, the one command run when a product joins a
-loop host, says nothing about it.
+loop host, says nothing about it
+(`packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:1317`).
 
 ## What Changes
 
