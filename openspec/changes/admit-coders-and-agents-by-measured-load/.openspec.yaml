@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-20
+status: draft
+level: process
+depends_on: [admit-a-starved-heavy-run-within-a-bound]
+blast_radius: coupled
+stream: gates
+origin: agent
