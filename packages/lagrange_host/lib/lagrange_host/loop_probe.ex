@@ -23,6 +23,7 @@ defmodule LagrangeHost.LoopProbe do
   @role_defaults Path.join(LagrangeHost.priv(), "ansible/roles/confinement/defaults/main.yml")
   @watches "fs.inotify.max_user_watches"
   @skill "lagrange-lane-protocol"
+  @source_file "/etc/lagrange/lagrange-source"
 
   # The executable and the version command a pinned tool is read with, and how much of the
   # pin the command reports. A tool not listed is read as `<last segment> --version`.
@@ -67,6 +68,8 @@ defmodule LagrangeHost.LoopProbe do
     floor = sysctls[@watches] || role_sysctls()[@watches]
     port = Inventory.loop_var(config, root, "lagrange_loop_db_port") || 5432
     mirrors = Inventory.loop_var(config, root, "lagrange_loop_mirror_root") || "/srv/git"
+    record = Inventory.loop_var(config, root, "lagrange_loop_source_file") || @source_file
+    source = LagrangeHost.Source.read(root, LagrangeHost.Source.checkout(), System.get_env())
 
     %{
       floor: to_string(floor),
@@ -74,7 +77,8 @@ defmodule LagrangeHost.LoopProbe do
       mirrors: mirrors,
       repos: Map.new(rows.repos, &{&1["name"], &1}),
       claude: rows.claude,
-      pins: Enum.map(pins, &tool_spec/1)
+      pins: Enum.map(pins, &tool_spec/1),
+      source: "source|#{record}|#{source.commit}|#{source.ref}"
     }
   end
 
@@ -119,7 +123,8 @@ defmodule LagrangeHost.LoopProbe do
         "buildx",
         "exe|socat",
         "archive|phx_new",
-        "test-server"
+        "test-server",
+        specs.source
       ] ++
       agents(name, Enum.filter(specs.claude, &(&1["user"] in [nil, name]))) ++
       List.flatten(repos)

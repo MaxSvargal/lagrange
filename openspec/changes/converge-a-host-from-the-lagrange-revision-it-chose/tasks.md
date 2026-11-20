@@ -19,8 +19,11 @@
 
 ## 3. The probe
 
-- [ ] 3.1 Write `deployment/FR-476/S1` and `S2` first in `packages/lagrange_host/test/host_probe_loop_source_test.exs`, running the probe script locally as `host_probe_loop_test.exs` does; both are red on the base. Then add the `source` spec to `LagrangeHost.LoopProbe` and `probe-loop.sh`. Oracle: comparing refs instead of commits calls a moved branch current. {tokens: 40000}
+- [x] 3.1 Write `deployment/FR-476/S1` and `S2` first in `packages/lagrange_host/test/host_probe_loop_source_test.exs`, running the probe script locally as `host_probe_loop_test.exs` does; both are red on the base. Then add the `source` spec to `LagrangeHost.LoopProbe` and `probe-loop.sh`. Oracle: comparing refs instead of commits calls a moved branch current. {tokens: 40000}
   Verify: `cd packages/lagrange_host && mix test test/host_probe_loop_source_test.exs test/host_probe_loop_test.exs` green.
+  As built: the owner's specs gain `source|RECORD|COMMIT|REF`; `probe-loop.sh` prints the `lagrange` row from the record's `commit`, `ref` and `tags` lines. `host_probe_loop_test.exs` seeds a current record for its ready host.
+  Fault-injection: packages/lagrange_host/priv/bin/probe-loop.sh -- the `source` case comparing the record's ref with this repository's ref instead of the commits
+  Caught-by: deployment/FR-476/S2
 
 ## 4. Gates
 
