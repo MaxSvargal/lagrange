@@ -1,0 +1,19 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: web-shell/FR-410/S1
+    test: test/lagrange_web/shell/lagrange_routes_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-446/S1
+    test: test/lagrange_web/session_binding_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-446/S2
+    test: test/lagrange_web/session_binding_test.exs
+    app: lagrange_web_kit
+  - id: web-shell/FR-446/S3
+    test: test/lagrange_web/session_binding_test.exs
+    app: lagrange_web_kit

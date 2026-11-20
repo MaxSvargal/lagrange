@@ -40,7 +40,8 @@ defmodule Lagrange.Hosting.Beam.PressureEvictionTest do
        pressure_limit: nil,
        launch_limit: nil,
        local_memory_mb: 3 * @mb,
-       admission_wait_ms: 0}
+       admission_wait_ms: 0},
+      {Eviction, rewarm_spare_mb: 0}
     ])
 
     capture_log(fn -> :ok = Placements.register_local() end)
@@ -229,6 +230,19 @@ defmodule Lagrange.Hosting.Beam.PressureEvictionTest do
       [_] = make_room()
       Mechanism.set_status(production, :stopped)
       _filled = running(ctx, :free, idle_minutes: 1)
+
+      assert Eviction.rewarm() == []
+      assert all_enqueued(worker: ColdStartWorker) == []
+    end
+
+    @tag scenario: "sandbox/FR-336/S2"
+    test "leaves the spare free for a start someone waits on", ctx do
+      production = running(ctx, :pro, idle_minutes: 3000)
+      _ = running(ctx, :business, idle_minutes: 1)
+      _ = running(ctx, :enterprise, idle_minutes: 1)
+      [_] = make_room()
+      Mechanism.set_status(production, :stopped)
+      with_config(:lagrange_hosting, [{Eviction, rewarm_spare_mb: @mb}])
 
       assert Eviction.rewarm() == []
       assert all_enqueued(worker: ColdStartWorker) == []

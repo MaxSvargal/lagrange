@@ -16,13 +16,14 @@ defmodule LagrangeWeb.Router do
   `AshAuthentication.Phoenix.Router`.
 
   `lagrange_routes/1`, after `shell_pipelines/1`, mounts the platform's
-  routes (inbound webhooks, sign-in, organizations, invitations) and each
-  extension the product registers, at the paths its `routes/0` declares
-  (`web-shell/FR-410`).
+  routes (inbound webhooks and sign-in) and each extension the product
+  registers, at the paths its `routes/0` declares (`web-shell/FR-410`). The
+  organization picker, `/invitations/:id` and `/exports/:token` are the
+  product's own pages, built on `LagrangeWeb.SessionBinding`.
   """
   @moduledoc tier: :public
 
-  @groups [:auth, :organizations, :invitations]
+  @groups [:auth]
   @library_overrides AshAuthentication.Phoenix.Overrides.Default
 
   @pipelines [
@@ -128,8 +129,8 @@ defmodule LagrangeWeb.Router do
       product's home to draw.
     * `auth_overrides:` lists the override modules ahead of the library's,
       in place of `LagrangeWeb.AuthOverrides`.
-    * `except:` lists the groups to leave out: `:auth`, `:organizations` and
-      `:invitations`. A left-out group's routes answer not found.
+    * `except:` lists the groups to leave out: `:auth`. A left-out group's
+      routes answer not found.
   """
   defmacro lagrange_routes(opts \\ []) do
     opts = Keyword.validate!(opts, [:product, :layouts, :auth_overrides, except: []])
@@ -263,30 +264,6 @@ defmodule LagrangeWeb.Router do
         reset_route unquote([{:auth_routes_prefix, "/auth"} | live])
 
         get "/confirm_new_user/:token", ConfirmationController, :show
-      end
-    end
-  end
-
-  defp group(:organizations, opts) do
-    quote do
-      scope "/", LagrangeWeb do
-        pipe_through unquote(pipes(opts, [:require_member]))
-
-        get "/organizations", OrganizationController, :index
-        post "/organizations", OrganizationController, :create
-        post "/organizations/:tenant_id", OrganizationController, :bind
-      end
-    end
-  end
-
-  defp group(:invitations, opts) do
-    quote do
-      scope "/", LagrangeWeb do
-        pipe_through unquote(pipes(opts, []))
-
-        get "/invitations/:id", InvitationController, :show
-        post "/invitations/:id/accept", InvitationController, :accept
-        get "/exports/:token", ExportController, :show
       end
     end
   end

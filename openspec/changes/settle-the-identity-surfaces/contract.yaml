@@ -26,9 +26,6 @@ scenarios:
   - id: web-shell/FR-435/S1
     test: test/lagrange_web/auth/identity_words_test.exs
     app: lagrange_web_kit
-  - id: web-shell/FR-435/S2
-    test: test/lagrange_web/auth/identity_words_test.exs
-    app: lagrange_web_kit
   - id: web-shell/FR-436/S1
     test: test/lagrange_web/auth/identity_words_test.exs
     app: lagrange_web_kit

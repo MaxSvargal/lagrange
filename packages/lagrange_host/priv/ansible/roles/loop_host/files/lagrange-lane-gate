@@ -72,12 +72,20 @@ conf="${LAGRANGE_LANE_GATE_CONF:-$HOME/.config/lagrange/lane-gate-$repo.env}"
 # shellcheck disable=SC1090
 . "$conf"
 
-# Another seat's question to this one's heavy-run queue, answered from the first clone.
+# Another seat's question to this one's heavy-run queue, answered from the first clone, whose deps are the last run's
+# while its checkout is back at the base (deployment/FR-457).
 if [ "$gate" = heavy ]; then
   shift
   case "${1:-}" in seat | claim | renew | settle | status) ;; *) die "$usage" ;; esac
   cd "$LANE_GATE_CLONE" || die "no clone at $LANE_GATE_CLONE; converge the loop host"
-  exec "$LANE_GATE_AS" -e -s mix gatehouse.heavy "$@"
+  err="$(mktemp)"
+  "$LANE_GATE_AS" -e -s mix gatehouse.heavy "$@" 2>"$err" && { rm -f "$err"; exit 0; }
+  c=$?
+  if grep -q "Can't continue due to errors on dependencies" "$err"; then
+    rm -f "$err"
+    exec "$LANE_GATE_AS" -e -s mix "do" deps.loadpaths --no-deps-check + gatehouse.heavy "$@"
+  fi
+  cat "$err" >&2; rm -f "$err"; exit "$c"
 fi
 
 seats="${LANE_GATE_SEATS:-2}"
@@ -511,7 +519,8 @@ release_claim
 
 clone="$(seat_clone "$seat")"
 [ -d "$clone/.git" ] || die "no clone at $clone; converge the loop host"
-git -C "$clone" fetch -q origin
+# The seat's branches are the mirror's, so a prepush judges against the base the mirror holds now (deployment/FR-471).
+git -C "$clone" fetch -q --update-head-ok origin '+refs/heads/*:refs/heads/*' '+refs/heads/*:refs/remotes/origin/*'
 git -C "$clone" fetch -q "$incoming" "+$head_ref:refs/lane-gate/head"
 
 if [ -d "${LANE_GATE_PASSES:-}" ]; then
