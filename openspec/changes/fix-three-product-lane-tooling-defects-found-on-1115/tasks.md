@@ -40,4 +40,6 @@
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate fix-three-product-lane-tooling-defects-found-on-1115 --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
+- [x] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate fix-three-product-lane-tooling-defects-found-on-1115 --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
+  Landing branch `land/subject-1120` on `origin/main` 8369bcc8e: `Lagrange.Loop.Config.config_dir/1` is `@doc false`, as `package_surface` reported it unused outside the package, and the FR-237/S12 fixture text cites a held id, as `gatehouse.openspec.check` refused `platform/FR-297`.
+  Verified: `GATEHOUSE_BASE=origin/main mix precommit` green, `mix gatehouse.openspec.ids` 0 collisions, `mix gatehouse.openspec.check` exit 0, `openspec validate ... --strict` valid.
