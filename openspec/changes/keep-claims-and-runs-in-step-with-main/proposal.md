@@ -22,6 +22,14 @@ person to notice it.
   watch starts a loop on a change already being done. A running loop
   goes on with a task that `main` has closed elsewhere until its next
   task boundary (`coding-loop/FR-042`).
+- **The loops' base lagged `main` by 18 hours and nobody saw it.** The
+  server loops' Lagrange checkouts follow `green`; on dev1
+  `/srv/git/lagrange.git` `green` was `4c1f39507`, 50 commits behind
+  `main` `a3afd98a1`, because a push of `main` left `green` behind
+  (`docs/agents/gates.md` says a landing pushes both). The watch read
+  `bind-drawn-pages-to-the-generated-backend` from `green`, where its
+  tasks were open, so it ran a change `main` had already finished. The
+  orchestrator fast-forwarded `green` by hand.
 - **A dangling requirement id reached a product's `main` with no gate.**
   Axonn's `apps/axonn_admin/lib/axonn_admin_web/product/gateway_live.ex`
   cited `sandbox/FR-335`, held only by the open Lagrange change
@@ -53,6 +61,14 @@ person to notice it.
 - The watch stops a running code loop, keeping its worktree and branch,
   when the base ticks the task it is on or archives its change, and records
   it as `superseded`, not as a person's intervention.
+- The watch reads finished and archived changes from the mirror's `main`
+  even when its base (`green`) lags, starts nothing for a change finished
+  there, and `status` shows `green N commits behind main`; a lag over
+  `base_lag_max` (3 hours) opens one orchestrator item.
+- The mirror of a repository whose loops follow `green` refuses a push
+  that moves `main` and leaves `green` behind, unless the landing command
+  marks it as waiting for a proof (`lagrange-green=pending`, the case
+  `coding-loop/FR-600` allows).
 - Gatehouse's commit gate checks the requirement ids that the changed
   files cite, and a `post-merge` hook checks the whole tree when a merge
   or fast-forward moves `main` outside the landing command; a red result
@@ -86,6 +102,14 @@ person to notice it.
   `archive_gate` is a separate, smaller gate; neither change is changed.
 - `catch-landing-failures` (`testing/FR-1411`): a pass is shared between
   worktrees; the citation verdict of this change uses the same record.
+- `land-green-lanes-in-host-trains` (`coding-loop/FR-600`): a landing
+  moves `green` only on a prepush of the exact tree and otherwise pushes
+  `main` alone. This change keeps that rule and only makes the landing
+  mark such a push, so the mirror can refuse every other push of `main`
+  alone.
+- `deployment/FR-258`, `deployment/FR-262`, `deployment/FR-295`: the proof
+  that moves `green`, its request and timer, and `Red main:`. This change
+  reads their result; it does not change how a proof runs.
 - `limit-open-changes-and-reserve-a-hardening-share`: not related; it caps
   open changes, not claims or runs.
 - `testing/FR-298` (Gatehouse `CitedIds`): the whole-tree count against a
@@ -114,8 +138,11 @@ None.
 
 - `coding-loop`: `coding-loop/FR-611` the merged and idle lapse,
   `coding-loop/FR-612` the commit claim, `coding-loop/FR-613` the pushed
-  branch claim, `coding-loop/FR-614` the superseded stop; `coding-loop/FR-269`
-  modified, the archive run.
+  branch claim, `coding-loop/FR-614` the superseded stop,
+  `coding-loop/FR-615` finished work read from the mirror's `main`;
+  `coding-loop/FR-269` modified, the archive run.
+- `deployment`: `deployment/FR-453`, the mirror refuses `main` without
+  `green` unless the landing marks it.
 - `testing`: `testing/FR-1427` the commit gate checks cited ids of the
   changed files, `testing/FR-1428` the `post-merge` check of `main`.
 
@@ -130,6 +157,10 @@ None.
   `Gatehouse.CommitGate`, `Gatehouse.Verdicts`.
 - `packages/gatehouse_openspec`: `Gatehouse.OpenSpec.CitedIds` on a file
   list.
+- `packages/lagrange_host`: a `pre-receive` template and
+  `receive.advertisePushOptions` in `roles/loop_host/tasks/mirrors.yml`.
+- `packages/lagrange_loop`: `Lagrange.Loop.Land` sends
+  `-o lagrange-green=pending` when it pushes `main` alone.
 - Products: `.gatehouse.exs` gains `githooks: [claim: CMD]` and
   `openspec: [cite_check: CMD]`; a product that sets neither gets the
   Lagrange defaults.
@@ -151,6 +182,9 @@ None; design.md resolves each at its recommendation.
   `git -C /home/dev1/loops/_loop/slots/lagrange-8671cc63/1 diff --stat
   a3afd98a1 51b15da39` lists only `openspec/` paths; load 27.99 32.33
   31.92.
+- dev1, 2026-11-20, read by the orchestrator: `/srv/git/lagrange.git`
+  `green` at `4c1f39507`, `main` at `a3afd98a1`, 50 commits and about
+  18 hours apart, before `green` was fast-forwarded by hand.
 - Claim gaps: `MEASURED 2026-11-20`, design.md, Decision 1, and
   `docs/agents/measurements.md`.
 - Axonn: `git log -S sandbox/FR-335` finds only `3748d8cdd`; Lagrange `git

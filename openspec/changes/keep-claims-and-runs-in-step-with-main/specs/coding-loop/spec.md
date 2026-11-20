@@ -140,6 +140,41 @@ the change SHALL go to the archive run of `coding-loop/FR-269`.
 - **WHEN** the watch ticks
 - **THEN** the loop runs on and the update is queued as `coding-loop/FR-042` says
 
+### Requirement: `coding-loop/FR-615` - the watch reads finished work from the mirror's main even when its base lags
+
+When the loop's base is a branch other than the mirror's `main` (the
+server loops follow `green`), the watch SHALL read each change's tasks,
+its archive state and the `head` tests of `coding-loop/FR-611` and
+`coding-loop/FR-613` from the mirror's `main`, and the stop of
+`coding-loop/FR-614` from either the base or the mirror's `main`. It SHALL
+start no code loop, plan run or claim for an approved change whose every
+task is ticked, or which is archived, on the mirror's `main`; such a change
+SHALL wait with the reason `finished on main, base N commits behind` until
+the base holds the commit that finished it, and then go to the archive
+run of `coding-loop/FR-269` when it is not archived. `mix lagrange.loop
+status` SHALL show `green N commits behind main` when the base is behind
+the mirror's `main`, with the age of the base's tip, and `status --json`
+SHALL carry `base_behind` with N and the age. The watch SHALL open one
+orchestrator inbox item when the base stays behind for longer than
+`base_lag_max` (default 3 hours), naming N, the base's tip and
+`lagrange-green-failed` when that file exists, and SHALL close it when the
+base catches up.
+
+#### Scenario: a change finished on main is not started from a lagging green {#coding-loop/FR-615/S1}
+- **GIVEN** a loop whose base `green` is 50 commits behind the mirror's `main`, and an approved change C whose every task is ticked on `main` and open on `green`
+- **WHEN** the watch ticks
+- **THEN** no code loop, plan run or claim of C starts, C waits with `finished on main, base 50 commits behind`, and `status` shows `green 50 commits behind main`
+
+#### Scenario: the archive run starts once green holds the finish {#coding-loop/FR-615/S2}
+- **GIVEN** the state of S1, after `green` moves to the mirror's `main`
+- **WHEN** the watch ticks
+- **THEN** the archive run of C starts, `status` shows no lag line, and the lag item is closed
+
+#### Scenario: a long lag opens one item {#coding-loop/FR-615/S3}
+- **GIVEN** a `green` behind `main` for four hours under the default `base_lag_max`
+- **WHEN** the watch ticks twice
+- **THEN** one orchestrator inbox item names the number of commits and the tip of `green`
+
 ## MODIFIED Requirements
 
 ### Requirement: `coding-loop/FR-269` — the loop archives a change that arrives finished

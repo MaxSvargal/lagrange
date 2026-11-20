@@ -49,6 +49,24 @@ scenarios:
   - id: coding-loop/FR-614/S3
     test: test/lagrange/loop/watch_superseded_test.exs
     app: lagrange_loop
+  - id: coding-loop/FR-615/S1
+    test: test/lagrange/loop/watch_green_lag_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-615/S2
+    test: test/lagrange/loop/watch_green_lag_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-615/S3
+    test: test/lagrange/loop/watch_green_lag_test.exs
+    app: lagrange_loop
+  - id: deployment/FR-453/S1
+    test: test/loop_host_mirror_green_guard_test.exs
+    app: lagrange_host
+  - id: deployment/FR-453/S2
+    test: test/loop_host_mirror_green_guard_test.exs
+    app: lagrange_host
+  - id: deployment/FR-453/S3
+    test: test/loop_host_mirror_green_guard_test.exs
+    app: lagrange_host
   - id: coding-loop/FR-269/S1
     test: test/lagrange/loop/finish_arrived_test.exs
     app: lagrange_loop

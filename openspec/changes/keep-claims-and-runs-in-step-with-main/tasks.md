@@ -19,6 +19,9 @@
 
 - [ ] 4.1 Write `coding-loop/FR-614/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/watch_superseded_test.exs`, reusing the fixture unit of `stop_test.exs`; red while the watch leaves a live loop on a task the base ticked. Then stop such a loop through the stop of `coding-loop/FR-395` with `--by watch --reason superseded --release`, record one `superseded` event, leave it out of the intervention count, and merge the stopped branch at the next start (design.md, Decision 6). Oracle: a stop that removes the worktree fails S1; a restart from the bare base fails S2; a stop on any base commit fails S3. {after: 1.1} {tokens: 45000}
 
+- [ ] 4.2 Write `coding-loop/FR-615/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/watch_green_lag_test.exs`, over a temporary mirror whose `green` is behind `main`; red while the start rule reads tasks from the base. Then read tasks and the archive state from the mirror's `main`, hold a change finished there with `finished on main, base N commits behind`, add the `status` line and `base_behind` in `--json`, and the one inbox item past `base_lag_max` (design.md, Decision 8). Oracle: a rule that reads the base starts C in S1; a lag item opened on every tick fails S3. {after: 3.2} {tokens: 40000}
+- [ ] 4.3 Write `deployment/FR-453/S1` to `S3` first in `packages/lagrange_host/test/loop_host_mirror_green_guard_test.exs`, against a local bare mirror converged with `ansible_connection: local`, as `loop_host_mirrors_test.exs` does; red while the play installs no `pre-receive`. Then add the `pre-receive` template and `receive.advertisePushOptions` for rows with `branch: green`, and send `-o lagrange-green=pending` from `Lagrange.Loop.Land` when it pushes `main` alone (design.md, Decision 9). Oracle: a hook that ignores the option refuses S2's second push; a hook installed for a `main` row fails S3. {after: none} {tokens: 40000}
+
 ## 5. Citations in the commit gate and after a merge
 
 - [ ] 5.1 Write `testing/FR-1427/S1` to `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/cited_ids_changed_test.exs`, with an upstream fixture holding an id only in an open change; red while `Gatehouse.OpenSpec.CitedIds` reads only the whole tree. Then add a file-list entry to `CitedIds`, the precommit citation step keyed on the changed files, and `openspec: [cite_check: CMD]`. Oracle: a step that resolves upstream open changes fails S1; one that reads the whole tree fails S2. {after: none} {tokens: 40000}
@@ -26,4 +29,4 @@
 
 ## 6. Gates
 
-- [ ] 6.1 Run `mix precommit`, `openspec validate keep-claims-and-runs-in-step-with-main --strict` and `mix gatehouse.openspec.check`. Oracle: all exit 0. {after: 1.2, 2.3, 2.4, 3.2, 4.1, 5.2} {tokens: 10000}
+- [ ] 6.1 Run `mix precommit`, `openspec validate keep-claims-and-runs-in-step-with-main --strict` and `mix gatehouse.openspec.check`. Oracle: all exit 0. {after: 1.2, 2.3, 2.4, 3.2, 4.1, 4.2, 4.3, 5.2} {tokens: 10000}

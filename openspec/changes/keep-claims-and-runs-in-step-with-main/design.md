@@ -111,6 +111,33 @@ dangling citation that reached `main` without a landing.
    terminal is a worse experience than a verdict and a message.
    Enforcement: `testing/FR-1427`, `testing/FR-1428`.
 
+8. **The watch reads "finished" from the mirror's `main`, not from its
+   base.** The server loops follow `green` so that a run starts from a
+   proved tree; that is right for code and wrong for deciding what is
+   done. Reading tasks and the archive state from `main` costs one more
+   `git show` per change per tick on a ref the watch already fetches.
+   The archive run still waits for `green` to hold the finishing commit,
+   so it never archives from a tree the loops cannot start from.
+   `base_lag_max` defaults to 3 hours: the longest green prepush hold
+   measured on dev1 was 79 min and the longest red 254 min
+   (MEASURED 2026-11-20, `docs/agents/measurements.md`, "From the bound of
+   a heavy seat holder"), so a lag past 3 hours means two proofs in a row
+   did not move `green`, which a person should hear about. Enforcement:
+   `coding-loop/FR-615`.
+9. **The mirror refuses `main` alone unless the landing marks it, and
+   does not move `green` itself.** The orchestrator asked for either a
+   refusal or a landing that moves both. Moving both always contradicts
+   the approved `coding-loop/FR-600` (`land-green-lanes-in-host-trains`):
+   `green` moves only on a prepush of the exact tree. So the landing
+   command, the one place that knows whether its tree was proved, sends
+   both refs when it was and `-o lagrange-green=pending` when it was not;
+   the mirror's `pre-receive` refuses any other push of `main` alone,
+   which is the hand push that left `green` 50 commits behind. The
+   option is visible in the command, so a person who passes it by hand
+   does so on purpose. Alternative: a `post-receive` that moves `green`
+   to `main`; rejected, it moves `green` on an unproved tree.
+   Enforcement: `deployment/FR-453`.
+
 ## Risks / Trade-offs
 
 - A branch named on the mirror for a long-lived experiment that touches a
@@ -133,4 +160,7 @@ None. Each was resolved at its recommendation: the lapse stays 6 h
 (Decision 1), "merged" is read from the claim's `head` (Decision 2), both
 the hook and the pushed-branch reading (Decision 3), an archive run with
 its own gate (Decision 5), stop at once and keep the work (Decision 6),
-and a verdict rather than a refused merge (Decision 7).
+a verdict rather than a refused merge (Decision 7), finished work read
+from `main` with a 3-hour lag alarm (Decision 8), and a refusal of an
+unmarked `main` push rather than a `green` that moves without a proof
+(Decision 9).
