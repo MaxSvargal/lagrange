@@ -10,6 +10,7 @@ defmodule Gatehouse.GatesOverloadTest do
   """
   # protects: testing/FR-1349, an overload red that fails the gate, reruns on the loaded seat, or reruns a calm red
   # protects: testing/FR-1476, a precommit step's rerun that waits in the check host's heavy queue
+  # protects: testing/FR-1378, a load-steady red that reruns or waits, or a load-sensitive red that does not
   use ExUnit.Case, async: true
 
   import Gatehouse.HeavySeatsFixture
@@ -56,17 +57,24 @@ defmodule Gatehouse.GatesOverloadTest do
 
   # A `sobelow` that runs at `load` and fails: the load the gate reads as
   # the step ends, and the one this seat shows the rerun.
-  defp sobelow(root, load) do
+  defp sobelow(root, load), do: failing(root, "sobelow", load)
+
+  # A step `name` with `fields` that runs at `load` and fails.
+  defp failing(root, name, load, fields \\ []) do
     run = fn _argv ->
       File.write!(Path.join(root, "loadavg"), "#{load} #{load} #{load}\n")
-      {:error, "sobelow finding"}
+      {:error, "#{name} finding"}
     end
 
-    %Gatehouse.Step{name: "sobelow", run: run, fix: nil, after: [], needs: []}
+    struct!(%Gatehouse.Step{name: name, run: run, fix: nil, after: [], needs: []}, fields)
   end
 
-  # A stub step `name` that runs at `load` and fails, as `sobelow/2`.
-  defp failing(root, name, load), do: %{sobelow(root, load) | name: name}
+  defmodule Probe do
+    @moduledoc false
+    @behaviour Gatehouse.Check
+    @impl true
+    def findings(_root), do: []
+  end
 
   defp prepush(steps), do: gate(:prepush, steps)
 
@@ -185,6 +193,95 @@ defmodule Gatehouse.GatesOverloadTest do
       refute out =~ "rerunning", out
       refute ssh_calls(seats.dir) =~ "step:sobelow"
       assert overload_events(root) == []
+    end
+  end
+
+  describe "testing/FR-1378/S1" do
+    @describetag scenario: "testing/FR-1378/S1"
+
+    test "a steady step's overload red fails at once", %{seats: seats, root: root} do
+      %{raised: raised, out: out} = prepush([failing(root, "format", 52, load: :steady)])
+
+      assert raised, out
+      assert out =~ ~r/format\s+FAILED/, out
+      assert out =~ "failed at load 52 over ceiling 21 on mac; load-steady, not rerun", out
+      refute out =~ "rerunning", out
+      refute out =~ "an overload red", out
+      refute ssh_calls(seats.dir) =~ "step:format"
+      assert overload_events(root) == []
+
+      [step] =
+        Gatehouse.Events.read(root, kind: "gate_step", with_test: true)
+        |> Enum.filter(&(&1["data"]["step"] == "format"))
+
+      assert step["data"]["load_max"] == 52.0
+      assert step["data"]["ceiling"] == 21.0
+    end
+  end
+
+  describe "testing/FR-1378/S2" do
+    @describetag scenario: "testing/FR-1378/S2"
+
+    test "an undeclared step keeps the rerun", %{seats: seats, root: root} do
+      %{raised: raised, out: out} = prepush([failing(root, "affected", 52)])
+
+      refute raised, out
+      assert out =~ ~r/affected\s+ENVIRONMENT \(overload\)/, out
+      assert ssh_calls(seats.dir) =~ "step:affected", ssh_calls(seats.dir)
+      assert [%{"data" => %{"step" => "affected"}}] = overload_events(root)
+    end
+  end
+
+  describe "testing/FR-1378/S3" do
+    @describetag scenario: "testing/FR-1378/S3"
+
+    # `doc_links` starts after `probe` ends: its steady red is a fast cheap red (`testing/FR-1321`).
+    test "a check is steady unless it declares otherwise", %{seats: seats, root: root} do
+      %{raised: raised, out: out} =
+        prepush([
+          failing(root, "probe", 52, check: Probe, load: :sensitive),
+          failing(root, "doc_links", 52, check: Probe, after: ["probe"])
+        ])
+
+      assert raised, out
+      assert out =~ ~r/doc_links\s+FAILED/, out
+      assert out =~ "doc_links: failed at load 52 over ceiling 21 on mac; load-steady", out
+      assert out =~ ~r/probe\s+ENVIRONMENT \(overload\)/, out
+      refute ssh_calls(seats.dir) =~ "step:doc_links"
+      assert ssh_calls(seats.dir) =~ "step:probe", ssh_calls(seats.dir)
+      assert [%{"data" => %{"step" => "probe"}}] = overload_events(root)
+    end
+  end
+
+  describe "testing/FR-1378/S4" do
+    @describetag scenario: "testing/FR-1378/S4"
+
+    test "a steady overload red in the cheap tier stops the run", %{seats: seats, root: root} do
+      ran = Path.join(root, "later-ran")
+
+      later = %Gatehouse.Step{
+        name: "later",
+        run: fn _argv -> File.write!(ran, "") end,
+        fix: nil,
+        needs: []
+      }
+
+      %{raised: raised, out: out} =
+        gate(:precommit, [failing(root, "format", 52, load: :steady, tier: :cheap), later])
+
+      assert raised, out
+      assert out =~ ~r/format\s+FAILED/, out
+      assert out =~ "load-steady, not rerun", out
+      refute File.exists?(ran)
+      refute ssh_calls(seats.dir) =~ "step:format"
+    end
+  end
+
+  test "a load: other than :sensitive or :steady is refused naming the step", %{root: root} do
+    :persistent_term.put(Gate, [failing(root, "format", 1, load: :calm)])
+
+    assert_raise ArgumentError, ~r/step format: load: :calm/, fn ->
+      Gates.steps(:prepush, gates: Gate)
     end
   end
 end

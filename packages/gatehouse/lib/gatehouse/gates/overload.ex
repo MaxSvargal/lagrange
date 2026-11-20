@@ -11,6 +11,8 @@ defmodule Gatehouse.Gates.Overload do
   as passed and the report still names; a red rerun is failed with both
   outputs; no seat under its ceiling within 10 minutes
   (`GATEHOUSE_OVERLOAD_WAIT_MS`) fails the step naming each seat's load.
+  A red of a step whose `Gatehouse.Step.load/1` is `:steady` is no overload
+  red: it fails at once, its load named (`testing/FR-1378`).
 
   A remote rerun of a light gate's step (`precommit`, `testing/FR-1476`)
   asks the entry for `precommit-step:NAME`, which runs beside the light runs
@@ -22,7 +24,7 @@ defmodule Gatehouse.Gates.Overload do
 
   alias Gatehouse.HeavyRun.{Remote, Seat}
   alias Gatehouse.HeavyRun.Seat.Sampler
-  alias Gatehouse.Result
+  alias Gatehouse.{Result, Step}
 
   @wait_ms 600_000
   @poll_ms 15_000
@@ -83,16 +85,32 @@ defmodule Gatehouse.Gates.Overload do
       load = loads[result.step.name]
       result = with_load(result, load, state.ceiling)
 
-      if overload?(result, load, state.ceiling),
-        do:
+      cond do
+        overload?(result, load, state.ceiling) ->
           rerun.(
             result,
             %{seat: state.seat, load: load, ceiling: state.ceiling, gate: state.gate},
             root
-          ),
-        else: result
+          )
+
+        over_ceiling?(result, load, state.ceiling) ->
+          steady(result, load, state)
+
+        true ->
+          result
+      end
     end
   end
+
+  defp steady(result, load, state),
+    do: %{
+      result
+      | message:
+          join(
+            result.message,
+            "#{result.step.name}: failed at load #{Seat.number(load)} over ceiling #{Seat.number(state.ceiling)} on #{state.seat}; load-steady, not rerun"
+          )
+    }
 
   defp with_load(result, nil, _ceiling), do: result
 
@@ -102,14 +120,17 @@ defmodule Gatehouse.Gates.Overload do
       | stats: Map.merge(result.stats || %{}, %{"load_max" => load, "ceiling" => ceiling})
     }
 
-  defp overload?(%Result{status: :failed}, load, ceiling) when is_number(load),
+  defp overload?(result, load, ceiling),
+    do: over_ceiling?(result, load, ceiling) and Step.load(result.step) == :sensitive
+
+  defp over_ceiling?(%Result{status: :failed}, load, ceiling) when is_number(load),
     do: load >= ceiling
 
-  defp overload?(_result, _load, _ceiling), do: false
+  defp over_ceiling?(_result, _load, _ceiling), do: false
 
   @doc """
   Whether the landed `result` is an overload red, one `apply/4` reruns: a
-  red whose load `watch/2` noted is at or over the ceiling. Such a red is
+  load-sensitive red whose load `watch/2` noted is at or over the ceiling. Such a red is
   no cheap red (`testing/FR-1308`): stopping the other steps on it would
   fail the gate its green rerun passes.
   """
