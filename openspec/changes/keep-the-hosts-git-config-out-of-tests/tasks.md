@@ -4,7 +4,10 @@
   Verify: `mix test test/gatehouse/tests/hermetic_git_test.exs` in packages/gatehouse, 1 passed; red on the base listing the Xcode system file and `~/.gitconfig`.
   Fault-injection: renamed `GIT_CONFIG_NOSYSTEM` in the env map.
   Caught-by: testing/FR-1443/S1 (left listed the Xcode system gitconfig).
-- [ ] 1.2 Write `testing/FR-1442/S1` and `S2` first in `packages/lagrange_gen/test/lagrange_gen/test_hygiene_git_init_test.exs`; S1 red on the base. Then add the `git_init_branch` row to `LagrangeGen.TestHygiene` (design D1) and its line to `docs/agents/testing-practices.md`. Verify both. Oracle: a pattern without the `-b` exception fails S2, and one matching any `"init"` element fails S2 on the subtype list. {tokens: 30000}
+- [x] 1.2 Write `testing/FR-1442/S1` and `S2` first in `packages/lagrange_gen/test/lagrange_gen/test_hygiene_git_init_test.exs`; S1 red on the base. Then add the `git_init_branch` row to `LagrangeGen.TestHygiene` (design D1) and its line to `docs/agents/testing-practices.md`. Verify both. Oracle: a pattern without the `-b` exception fails S2, and one matching any `"init"` element fails S2 on the subtype list. {tokens: 30000}
+  Verify: `mix test test/lagrange_gen/test_hygiene_git_init_test.exs` in packages/lagrange_gen, 2 passed; S1 red on the base (no row). The row finds 129 lines in the tree, the seam file aside.
+  Fault-injection: dropped `except: @git_init_branch` from the row.
+  Caught-by: testing/FR-1442/S2.
 
 ## 2. The migration
 

@@ -505,6 +505,10 @@
     "packages/lagrange_storage/test/lagrange/storage/confinement_test.exs" =>
       "links out of a storage root to test confinement; no link targets an ancestor"
   },
+  "git_init_branch" => %{
+    "packages/lagrange_gen/test/lagrange_gen/test_hygiene_git_init_test.exs" =>
+      "holds the forms the row refuses as source text for `testing/FR-1442/S1`"
+  },
   "tmp_dir" => %{
     "packages/gatehouse/test/gatehouse/runners_test.exs" =>
       "runs the shipped format command in a project of its own, outside this repository's `.formatter.exs`",
