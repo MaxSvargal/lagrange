@@ -15,7 +15,8 @@ author drafts from never sends them there:
   substitution over the files it listed, because the base had taken them.
   `Gatehouse.OpenSpec.Renumber` does exactly this, but only inside
   `mix gatehouse.handback`'s trial merge, not on demand, and it takes ids
-  with `IdNext.next/4`, which reserves nothing, so a second lane can take
+  with `IdNext.next/4`, which reserves nothing
+  (`packages/gatehouse_openspec/lib/gatehouse/open_spec/renumber.ex:39`), so a second lane can take
   the same replacement.
 
 ## What Changes
