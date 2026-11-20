@@ -6,7 +6,7 @@ defmodule Mix.Tasks.Gatehouse.GithooksCheckTest do
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp hooked(root, path) do
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: root)
     if path, do: {_, 0} = System.cmd("git", ["config", "core.hooksPath", path], cd: root)
   end
 

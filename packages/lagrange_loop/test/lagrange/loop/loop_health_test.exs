@@ -174,7 +174,7 @@ defmodule Lagrange.Loop.LoopHealthTest do
 
   defp shared!(dir, root) do
     remote = Path.join(dir, "shared.git")
-    git!(dir, ["init", "-q", "--bare", remote])
+    git!(dir, ["init", "-b", "main", "-q", "--bare", remote])
     git!(root, ["remote", "add", "server", remote])
     git!(root, ["push", "-q", "server", "main"])
   end
@@ -344,7 +344,7 @@ defmodule Lagrange.Loop.LoopHealthTest do
 
   defp mirror!(dir, root) do
     mirror = Path.join(dir, "mirror.git")
-    git!(dir, ["init", "-q", "--bare", mirror])
+    git!(dir, ["init", "-b", "main", "-q", "--bare", mirror])
     git!(root, ["remote", "add", "origin", mirror])
     git!(root, ["push", "-q", "origin", "main"])
     mirror

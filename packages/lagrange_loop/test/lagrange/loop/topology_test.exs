@@ -24,7 +24,7 @@ defmodule Lagrange.Loop.TopologyTest do
     observer = Path.join(dir, "observer.git")
     person = Path.join(dir, "person")
     git!(dir, ["init", "-q", "--bare", "-b", "main", mirror])
-    git!(dir, ["init", "-q", "--bare", observer])
+    git!(dir, ["init", "-b", "main", "-q", "--bare", observer])
     git!(root, ["remote", "add", "origin", mirror])
     git!(root, ["push", "-q", "origin", "main", "main:green"])
     git!(root, ["fetch", "-q", "origin"])

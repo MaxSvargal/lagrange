@@ -19,7 +19,7 @@ defmodule Gatehouse.Bookkeeping.AttributesTest do
     File.write!(Path.join(root, "app/bytes.ceiling"), "10\n")
     File.write!(Path.join(root, "baselines/graph.tsv"), "a\t1\n")
     File.write!(Path.join(root, ".gitattributes"), "*.ceiling merge=bookkeeping\n")
-    git!(root, ["init", "-q"])
+    git!(root, ["init", "-b", "main", "-q"])
     git!(root, ["add", "-A"])
 
     assert [finding] = Attributes.findings(root)

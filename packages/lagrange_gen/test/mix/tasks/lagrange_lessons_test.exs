@@ -11,7 +11,7 @@ defmodule Mix.Tasks.Lagrange.LessonsTest do
     root = Path.join(dir, "product")
     File.mkdir_p!(Path.join(root, "openspec"))
     File.write!(Lessons.ledger(root), "")
-    git!(root, ~w(init -q))
+    git!(root, ~w(init -b main -q))
     git!(root, ~w(add .))
     git!(root, ~w(-c user.email=t@t -c user.name=t commit -q -m a))
 

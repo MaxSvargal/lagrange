@@ -28,7 +28,7 @@ defmodule Gatehouse.BookkeepingDebtInitTest do
     end
 
     env = [{"GIT_AUTHOR_DATE", "#{on}T12:00:00Z"}, {"GIT_COMMITTER_DATE", "#{on}T12:00:00Z"}]
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: root)
     {_, 0} = System.cmd("git", ["add", "-A"], cd: root)
 
     {_, 0} =

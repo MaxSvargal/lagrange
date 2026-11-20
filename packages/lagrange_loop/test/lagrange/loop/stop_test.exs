@@ -14,7 +14,7 @@ defmodule Lagrange.Loop.StopTest do
   defp fixture(dir, opts \\ []) do
     root = repo!(dir, %{"c" => planned()}, Keyword.take(opts, [:config]))
     remote = Path.join(dir, "shared.git")
-    git!(dir, ["init", "-q", "--bare", remote])
+    git!(dir, ["init", "-b", "main", "-q", "--bare", remote])
     git!(root, ["remote", "add", "server", remote])
     git!(root, ["push", "-q", "server", "main"])
 

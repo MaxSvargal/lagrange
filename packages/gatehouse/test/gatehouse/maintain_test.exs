@@ -28,7 +28,7 @@ defmodule Gatehouse.MaintainTest do
     git!(root, ["config", "user.name", "Maintain"])
     git!(root, ["add", "-A"])
     git!(root, ["commit", "-q", "-m", "Start"])
-    git!(root, ["init", "-q", "--bare", remote])
+    git!(root, ["init", "-b", "main", "-q", "--bare", remote])
     git!(root, ["remote", "add", "origin", remote])
     git!(root, ["push", "-q", "origin", "main"])
 

@@ -21,6 +21,12 @@ defmodule LagrangeGen.TestHygiene do
   @poll_definition ~S/\bdefp?\s+(?:holds\?|value!|eventually|wait_until)\(/
   @deadline ~S/System\.monotonic_time\([^)]*\)\s*[-+<>]|[-<>]\s*System\.monotonic_time\(/
   @clock_trees ["lib/lagrange/engine/**/*.ex", "lib/lagrange/build/**/*.ex"]
+  @git_init [
+    ~S/\[\s*"init"\s*(?:\]|,\s*(?:"-|[a-z_]\w*\s*[\],)]))/,
+    ~S/~w[(\[]init(?:\s+-[^\s)\]]*)*\s*[)\]]/,
+    ~S/\bgit init\b/
+  ]
+  @git_init_branch ~S/(?m)^.*(?:"-b"|[\s(]-b[\s)\]]|--initial-branch).*$/
 
   @rules [
     %{
@@ -147,6 +153,15 @@ defmodule LagrangeGen.TestHygiene do
         "listed in the link and tmp_dir seams; a link left in a `tmp_dir` loops every walk that follows it",
       anchor: "lifecycle-in-the-test",
       since: "bound-the-gate-and-test-load"
+    },
+    %{
+      name: :git_init_branch,
+      match: {:regex, @git_init, except: @git_init_branch},
+      trees: :tests,
+      instead: "git init -b main",
+      hint: "or `--initial-branch=main`; a host's `init.defaultBranch` must not pick the branch",
+      anchor: "hermetic",
+      since: "keep-the-hosts-git-config-out-of-tests"
     },
     %{
       name: :sync_no_reason,

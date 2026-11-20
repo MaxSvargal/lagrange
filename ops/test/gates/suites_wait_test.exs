@@ -20,7 +20,7 @@ defmodule Ops.Gates.SuitesWaitTest do
     on_exit(fn -> Mix.shell(previous) end)
     root = Path.join(tmp_dir, "repo")
     File.mkdir_p!(root)
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: root)
     File.write!(Path.join(root, ".gitignore"), "_build/\n")
     File.write!(Path.join(root, ".gatehouse.exs"), "[]\n")
     File.write!(Path.join(root, "mix.lock"), "%{}\n")

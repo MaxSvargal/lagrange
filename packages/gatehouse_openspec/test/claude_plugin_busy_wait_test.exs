@@ -25,7 +25,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginBusyWaitTest do
     File.mkdir_p!(repo)
     File.write!(Path.join(repo, ".gatehouse.exs"), "[]\n")
     File.write!(Path.join(repo, "mix.lock"), "%{}\n")
-    git(repo, ["init", "-q"])
+    git(repo, ["init", "-b", "main", "-q"])
     git(repo, ["add", "-A"])
     git(repo, ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init"])
 

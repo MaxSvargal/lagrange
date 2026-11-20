@@ -57,7 +57,7 @@ defmodule Gatehouse.Bookkeeping.DebtForcedTest do
       File.write!(path, body)
     end
 
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: root)
     {_, 0} = System.cmd("git", ["add", "-A"], cd: root)
     root
   end

@@ -30,7 +30,7 @@ defmodule Gatehouse.SourceRules.NewExportsTest do
 
     put(dir, "packages/pkg/mix.exs", "defmodule Pkg.MixProject do\nend\n")
     put(dir, "packages/pkg/lib/pkg/limits.ex", @limits)
-    git(dir, ["init", "-q"])
+    git(dir, ["init", "-b", "main", "-q"])
     git(dir, ["add", "-A"])
     git(dir, ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "base"])
   end

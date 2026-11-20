@@ -190,7 +190,7 @@ defmodule Gatehouse.OpenSpec.LaneNewTest do
   @tag scenario: "coding-loop/FR-241/S7"
   test "a lane created for a change claims it, and a taken change creates nothing", ctx do
     remote = Path.join(ctx.tmp_dir, "shared.git")
-    {_, 0} = System.cmd("git", ["init", "-q", "--bare", remote])
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q", "--bare", remote])
     {_, 0} = System.cmd("git", ["-C", ctx.main, "remote", "add", "server", remote])
     assert :ok = IdClaims.claim(ctx.main, "server", "d", "lane/other", "refs/claims/")
 
