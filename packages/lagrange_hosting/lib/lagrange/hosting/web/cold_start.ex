@@ -404,6 +404,9 @@ defmodule Lagrange.Hosting.Web.ColdStart do
 
   defp snapshot(_conn, _environment_id), do: nil
 
+  # The body is the environment's own application's anonymous answer, served
+  # on its own host, as the proxy would serve it live.
+  # sobelow_skip ["XSS.SendResp"]
   defp serve_snapshot(conn, %PageSnapshot{} = page) do
     body =
       if page.content_type =~ ~r/html/i, do: marked(page.body), else: page.body

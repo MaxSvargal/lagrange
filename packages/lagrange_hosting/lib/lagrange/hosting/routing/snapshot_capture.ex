@@ -122,33 +122,35 @@ defmodule Lagrange.Hosting.Routing.SnapshotCapture do
     if remaining <= 0 do
       {:error, :timeout}
     else
-      "http://#{upstream}#{path}"
-      |> Req.get(
+      __MODULE__
+      |> Lagrange.Http.request(
+        method: :get,
+        url: "http://#{upstream}#{path}",
         receive_timeout: remaining,
         connect_options: [timeout: remaining],
-        retry: false,
         redirect: false,
-        decode_body: false,
-        compressed: false
+        decode_body: false
       )
       |> kept(path)
     end
   end
 
-  defp kept({:ok, %Req.Response{status: 200, body: body} = response}, path) do
-    content_type = response |> Req.Response.get_header("content-type") |> List.first()
-    cache = response |> Req.Response.get_header("cache-control") |> Enum.join(",")
+  defp kept({:ok, %{status: 200, body: body} = response}, path) do
+    content_type = response |> header("content-type") |> List.first()
+    cache = response |> header("cache-control") |> Enum.join(",")
 
     cond do
-      Req.Response.get_header(response, "set-cookie") != [] -> {:error, :sets_cookie}
+      header(response, "set-cookie") != [] -> {:error, :sets_cookie}
       cache =~ ~r/\b(no-store|private)\b/i -> {:error, :uncacheable}
       is_nil(content_type) or content_type =~ ~r/javascript|ecmascript/i -> {:error, :script}
       true -> {:ok, %{path: path, content_type: content_type, body: body}}
     end
   end
 
-  defp kept({:ok, %Req.Response{status: status}}, _path), do: {:error, {:status, status}}
+  defp kept({:ok, %{status: status}}, _path), do: {:error, {:status, status}}
   defp kept({:error, reason}, _path), do: {:error, reason}
+
+  defp header(%{headers: headers}, name), do: Map.get(headers, name, [])
 
   defp linked(body, content_type) do
     if content_type =~ ~r/html/i do

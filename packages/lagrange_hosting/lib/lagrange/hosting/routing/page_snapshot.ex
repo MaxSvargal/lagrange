@@ -92,7 +92,10 @@ defmodule Lagrange.Hosting.Routing.PageSnapshot do
   end
 
   actions do
-    defaults([:destroy])
+    destroy :destroy do
+      primary?(true)
+      description("Removes one snapshot page.")
+    end
 
     read :read do
       primary?(true)
