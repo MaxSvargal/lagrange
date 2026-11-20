@@ -8,8 +8,10 @@
   Verify: `cd packages/lagrange_host && mix test test/host_fleet_converge_test.exs test/host_declaration_test.exs` green.
   Fault-injection: packages/lagrange_host/lib/lagrange_host/fleet.ex -- the derived forward written over a row's own
   Caught-by: packages/lagrange_host/test/host_fleet_converge_test.exs -- "the converge carries the derived forward and keeps a row's own"
-- [ ] 1.3 Write `deployment/FR-480/S1` first in `packages/lagrange_host/test/loop_host_fleet_test.exs`, a local play of `tasks/fleet.yml` against scratch paths; red with no task file. Then add `tasks/fleet.yml` and include it from `tasks/main.yml` when `lagrange_fleet` is set. Oracle: writing `authorized_keys` whole loses the person's key. {tokens: 50000}
+- [x] 1.3 Write `deployment/FR-480/S1` first in `packages/lagrange_host/test/loop_host_fleet_test.exs`, a local play of `tasks/fleet.yml` against scratch paths; red with no task file. Then add `tasks/fleet.yml` and include it from `tasks/main.yml` when `lagrange_fleet` is set. Oracle: writing `authorized_keys` whole loses the person's key. {tokens: 50000}
   Verify: `cd packages/lagrange_host && mix test test/loop_host_fleet_test.exs --include local_play` green.
+  Fault-injection: the authorized lines written as the whole `authorized_keys` with `copy`
+  Caught-by: `deployment/FR-480/S1` (the person's key is gone)
 - [ ] 1.4 After 1.2, write `deployment/FR-481/S1` and `S2` first in `packages/lagrange_host/test/host_fleet_add_test.exs` with scripted runners; red with no task. Then add `mix host.fleet add`. Oracle: converging every host instead of those sharing a product converges `other` and fails S1. {tokens: 50000}
   Verify: `cd packages/lagrange_host && mix test test/host_fleet_add_test.exs` green.
 

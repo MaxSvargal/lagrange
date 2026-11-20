@@ -25,6 +25,10 @@
 - name: The loops of retired loop accounts, stopped once their work ends, with their data kept
   ansible.builtin.import_tasks: retire.yml
 
+- name: The fleet's key, authorized keys, known hosts, ssh config and seats (`deployment/FR-480`)
+  ansible.builtin.include_tasks: fleet.yml
+  when: lagrange_fleet is defined
+
 - name: One shared mirror per repository
   ansible.builtin.import_tasks: mirrors.yml
 
