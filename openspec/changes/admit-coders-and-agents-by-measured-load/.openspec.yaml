@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-20
-status: draft
+status: approved
 level: process
 depends_on: [admit-a-starved-heavy-run-within-a-bound]
 blast_radius: coupled
