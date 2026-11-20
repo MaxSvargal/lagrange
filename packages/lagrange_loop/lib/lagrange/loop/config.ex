@@ -372,11 +372,11 @@ defmodule Lagrange.Loop.Config do
     end
   end
 
-  @doc """
-  The default account's agent CLI configuration directory of `config`:
-  `config_dir:`, or `~/.claude` of the user the loop runs as
-  (`coding-loop/FR-471`).
-  """
+  # The default account's agent CLI configuration directory of `config`:
+  # `config_dir:`, or `~/.claude` of the user the loop runs as
+  # (`coding-loop/FR-471`). The package's own read, kept off the extension
+  # surface.
+  @doc false
   @spec config_dir(keyword()) :: Path.t()
   def config_dir(config),
     do: config[:config_dir] || Path.join(System.user_home!(), ".claude")
