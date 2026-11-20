@@ -87,6 +87,9 @@ defmodule Lagrange.Loop.Runner do
   def run(root, changes, opts \\ []) do
     root = Path.expand(root)
 
+    opts =
+      if opts[:from], do: Keyword.put(opts, :from, from(root, opts[:from], changes)), else: opts
+
     with {:ok, profile} <- profile(root, opts),
          {:ok, config} <- config(root, profile),
          {:ok, coder} <- override(config, opts[:model]) do
@@ -459,7 +462,16 @@ defmodule Lagrange.Loop.Runner do
       end
 
     run = String.slice(loop.id, 0, 8)
-    Map.new(changes, &{&1, Worktree.branch(&1, run)})
+    branches = Map.new(changes, &{&1, Worktree.branch(&1, run)})
+    missing = for c <- changes, !Git.commit(root, "refs/heads/" <> branches[c]), do: branches[c]
+
+    if missing != [] do
+      raise ArgumentError,
+            "--from #{prefix}: loop #{run} has no branch #{Enum.join(missing, ", ")}; " <>
+              "start without it: mix lagrange.loop run #{Enum.join(changes, " ")}"
+    end
+
+    branches
   end
 
   defp pick(worktree, changes) do
