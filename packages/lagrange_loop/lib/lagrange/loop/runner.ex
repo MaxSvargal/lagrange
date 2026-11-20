@@ -574,14 +574,15 @@ defmodule Lagrange.Loop.Runner do
     end)
   end
 
-  defp finish_change(st, change, done, next \\ &settle/3) do
+  defp finish_change(st, change, done, next \\ &settle/3, repairs \\ 0) do
     check = graded(st, st.worktree, change)
     record(st, nil, change, "finish_gate", check_data(check))
     shape = shape(st, change)
 
     cond do
       not (check.passed and shape) ->
-        {st, done ++ [{change, :waiting}]}
+        {st, outcome} = finish_red(st, change, {check, shape}, {next, repairs})
+        if outcome == :converged, do: {st, done}, else: {st, done ++ [{change, outcome}]}
 
       st.land and st.mode == :code ->
         {st, outcome} = next.(st, change, %{repairs: 0, rounds: 0})
@@ -589,6 +590,54 @@ defmodule Lagrange.Loop.Runner do
 
       true ->
         {st, done}
+    end
+  end
+
+  # `coding-loop/FR-612`: agent-owned failing steps get a repair turn, up to
+  # `repairs` per change; otherwise the run parks with an ask.
+  defp finish_red(st, change, {check, shape}, {next, repairs}) do
+    owned =
+      check.findings != [] and Enum.all?(check.findings, &(Map.get(&1, :owner, :agent) == :agent))
+
+    if shape and owned and st.mode == :code and repairs < st.config[:repairs] do
+      task = %{
+        Finish.repair_task(change, :finish_gate, check.findings, repairs + 1)
+        | id: "finish-gate-#{repairs + 1}"
+      }
+
+      record(st, nil, change, "finish_repair", %{
+        "kind" => "finish_gate",
+        "task" => task.id,
+        "text" => task.text
+      })
+
+      record(st, nil, change, "repair", %{
+        "task" => task.id,
+        "round" => repairs + 1,
+        "steps" => check.failing
+      })
+
+      case run_task(%{st | session: nil}, task) do
+        {st, :converged} ->
+          case finish_change(st, change, [], next, repairs + 1) do
+            {st, []} -> {st, :converged}
+            {st, [{_, outcome}]} -> {st, outcome}
+          end
+
+        other ->
+          other
+      end
+    else
+      steps = if shape, do: check.failing, else: ["shape" | check.failing]
+      log = if check[:log], do: "; log: #{check.log}", else: ""
+      spent = if owned and repairs > 0, do: " after #{repairs} repair(s)", else: ""
+
+      park(
+        st,
+        change,
+        "the finish gate failed#{spent}: #{Enum.join(steps, ", ")}#{log}",
+        "finish_gate"
+      )
     end
   end
 
