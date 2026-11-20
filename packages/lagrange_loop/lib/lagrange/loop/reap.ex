@@ -6,11 +6,20 @@ defmodule Lagrange.Loop.Reap do
   `running` run is live while its loop has no outcome (the loop's owner
   runs it), or while the `answer` process its newest `answered` event
   names by `mark/0` still runs; a process on another host counts as live.
+
+  A run with no ask whose loop has an `orphaned` event and whose worktree
+  still exists is not failed: its working tree is kept under
+  `refs/loop/<run8>/<task>` (or, on a clean worktree, the ref an earlier
+  reap kept is used as it is), and it is parked on an ask naming the owner
+  that ended, with `orphaned: true` in the `reaped` event. The watch answers
+  that ask once, as `rule:orphaned` (`Lagrange.Loop.Watch`); a second orphan
+  of the same run waits for a person.
   """
   @moduledoc tier: :internal
 
   require Ash.Query
 
+  alias Lagrange.Loop.{Git, Worktree}
   alias Lagrange.Loop.Store.{Event, Loop, TaskRun}
 
   @doc "The fields that name this OS process in an `answered` event: its pid, start time and host."
@@ -65,14 +74,20 @@ defmodule Lagrange.Loop.Reap do
   end
 
   defp reaped(root, run, reason) do
-    {to, run} =
-      if run.ask in [nil, ""],
-        do: {"failed", Ash.update!(run, %{}, action: :fault)},
-        else:
+    {to, run, extra} =
+      cond do
+        run.ask not in [nil, ""] ->
           {"waiting",
            Ash.update!(run, %{ask: run.ask, ref: run.ref, session_id: run.session_id},
              action: :park
-           )}
+           ), %{}}
+
+        orphan = orphan(run) ->
+          orphaned(run, orphan)
+
+        true ->
+          {"failed", Ash.update!(run, %{}, action: :fault), %{}}
+      end
 
     Ash.create!(
       Event,
@@ -83,12 +98,61 @@ defmodule Lagrange.Loop.Reap do
         change: run.change,
         task: run.task,
         kind: "reaped",
-        data: %{"task" => run.task, "to" => to, "reason" => reason}
+        data: Map.merge(%{"task" => run.task, "to" => to, "reason" => reason}, extra)
       },
       action: :record
     )
 
     run
+  end
+
+  # `coding-loop/FR-381`: a run with no ask whose loop was orphaned and whose
+  # worktree still exists; `{worktree, owner}` or `nil`.
+  defp orphan(run) do
+    with {:ok, loop} <- Ash.get(Loop, run.loop_id),
+         true <- is_binary(loop.worktree) and File.dir?(loop.worktree),
+         %{data: data} <- orphaned_event(loop) do
+      {loop.worktree, data["owner"] || loop.owner}
+    else
+      _ -> nil
+    end
+  end
+
+  defp orphaned_event(loop) do
+    Event
+    |> Ash.Query.for_read(:of_loop, %{loop_id: loop.id})
+    |> Ash.Query.filter(kind == "orphaned")
+    |> Ash.Query.limit(1)
+    |> Ash.read_one!()
+  end
+
+  # Keeps the worktree under the run's ref and parks on the orphan ask; a
+  # clean worktree whose ref exists was kept by an earlier reap and parks on
+  # that ref as it is. A keep that fails ends the run `failed` with why.
+  defp orphaned(run, {worktree, owner}) do
+    ref = "refs/loop/#{String.slice(run.id, 0, 8)}/#{run.task}"
+
+    kept =
+      try do
+        if Git.changed(worktree) == [] and Git.commit(worktree, ref),
+          do: :ok,
+          else: with({:ok, _} <- Worktree.keep(worktree, ref), do: :ok)
+      rescue
+        e -> {:error, Exception.message(e)}
+      end
+
+    case kept do
+      :ok ->
+        ask =
+          "the loop's process (owner #{owner}) ended while #{run.task} was open; " <>
+            "the work so far is kept at #{ref} and the watch resumes it once"
+
+        {"waiting", Ash.update!(run, %{ask: ask, ref: ref}, action: :park),
+         %{"orphaned" => true, "owner" => owner}}
+
+      {:error, why} ->
+        {"failed", Ash.update!(run, %{}, action: :fault), %{"orphaned" => true, "keep" => why}}
+    end
   end
 
   defp started(pid) do

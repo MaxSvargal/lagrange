@@ -1094,11 +1094,12 @@ defmodule Lagrange.Loop.Watch do
     marked =
       Event
       |> Ash.Query.for_read(:in_repo, %{repo_root: root})
-      |> Ash.Query.filter(kind in ["orphaned", "slot_timeout"])
+      |> Ash.Query.filter(kind in ["orphaned", "slot_timeout", "reaped"])
       |> Ash.read!()
 
     orphaned = MapSet.new(for e <- marked, e.kind == "orphaned", do: e.loop_id)
     slot_timeouts = MapSet.new(for e <- marked, e.kind == "slot_timeout", do: e.loop_id)
+    parked = orphan_parked(marked)
 
     crashed = Crashes.events(root)
 
@@ -1126,7 +1127,20 @@ defmodule Lagrange.Loop.Watch do
         n = Enum.count(ls, &MapSet.member?(orphaned, &1.id))
         platform? = Enum.any?(ls, &MapSet.member?(platform, &1.id))
 
+        held = Enum.find_value(ls, &parked[&1.id])
+
         cond do
+          held ->
+            run = String.slice(held.id, 0, 8)
+
+            {MapSet.put(ran, change), resume, exhausted,
+             Map.put(
+               waits,
+               change,
+               {:wait, "its run #{run} waits on the orphan ask; the watch answers it once",
+                "whose run #{run} waits on its orphan ask"}
+             )}
+
           not Enum.all?(ls, &MapSet.member?(resumable, &1.id)) ->
             {MapSet.put(ran, change), resume, exhausted, waits}
 
@@ -1154,6 +1168,19 @@ defmodule Lagrange.Loop.Watch do
 
     newest = Map.new(by_change, fn {change, [l | _]} -> {change, l} end)
     {ran, resume, exhausted, Map.merge(ended(root, ran, by_change), waits), newest}
+  end
+
+  # `coding-loop/FR-381`: the task runs `Reap` parked on an orphan ask that
+  # still wait or run again on its answer, by loop id; their change stays in
+  # `ran`, so the watch resumes the run rather than start a loop from the
+  # branch, which would lose the kept tree.
+  defp orphan_parked(marked) do
+    ids = for e <- marked, e.kind == "reaped", e.data["orphaned"] == true, do: e.task_run_id
+
+    TaskRun
+    |> Ash.Query.filter(id in ^Enum.uniq(ids) and state in [:waiting, :running])
+    |> Ash.read!()
+    |> Map.new(&{&1.loop_id, &1})
   end
 
   # `coding-loop/FR-476`: a stalled change whose base moved past its stall
