@@ -27,6 +27,8 @@ defmodule Mix.Tasks.Host.Deploy do
 
   @doc false
   def run(argv, deps) do
+    Application.ensure_all_started(:req)
+
     {opts, _, _} =
       OptionParser.parse(argv,
         strict: [host: :string, no_start: :boolean, allow_unmerged: :boolean] ++ Report.switches()

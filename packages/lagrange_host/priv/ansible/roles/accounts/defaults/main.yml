@@ -19,6 +19,7 @@ lagrange_generated_secrets: []
 lagrange_framework_secrets:
   - {name: SECRET_KEY_BASE, gen: "openssl rand -base64 48 | tr -d '\\n'", owner: "{{ lagrange_product_accounts.serve.name }}"}
   - {name: RELEASE_COOKIE, gen: "openssl rand -hex 32 | tr -d '\\n'", owner: "{{ lagrange_product_accounts.serve.name }}"}
+  - {name: LAGRANGE_SECRET_KEY, irreplaceable: true, gen: "openssl rand -base64 32 | tr -d '\\n'", owner: "{{ lagrange_product_accounts.serve.name }}"}
   - {name: PLATFORM_DB_PASSWORD, irreplaceable: true, gen: "openssl rand -base64 48 | tr -d '\\n'", owner: "{{ lagrange_product_accounts.serve.name }}"}
   - {name: GARAGE_RPC_SECRET, gen: "openssl rand -hex 32 | tr -d '\\n'", owner: "{{ lagrange_product_accounts.serve.name }}"}
   - {name: OBJECTS_SECRET_ACCESS_KEY, irreplaceable: true, gen: "openssl rand -hex 32 | tr -d '\\n'", owner: "{{ lagrange_product_accounts.serve.name }}"}

@@ -79,7 +79,8 @@ defmodule Lagrange.Hosting.Workers.SampleGateways do
 
     environments = environments(Enum.map(placements, & &1.sandbox_id))
 
-    for placement <- placements, {environment_id, cap_mb} = environments[placement.sandbox_id] do
+    for placement <- placements,
+        {environment_id, cap_mb} <- List.wrap(environments[placement.sandbox_id]) do
       case Slice.read_peak(gateway, placement.sandbox_id) do
         {:ok, peak_bytes} ->
           record(environment_id, peak_bytes)
