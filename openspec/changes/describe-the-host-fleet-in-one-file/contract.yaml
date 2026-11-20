@@ -1,0 +1,31 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-478/S1
+    test: test/host_fleet_derive_test.exs
+    app: lagrange_host
+  - id: deployment/FR-478/S2
+    test: test/host_fleet_derive_test.exs
+    app: lagrange_host
+  - id: deployment/FR-478/S3
+    test: test/host_fleet_derive_test.exs
+    app: lagrange_host
+  - id: deployment/FR-479/S1
+    test: test/host_fleet_converge_test.exs
+    app: lagrange_host
+  - id: deployment/FR-479/S2
+    test: test/host_fleet_converge_test.exs
+    app: lagrange_host
+  - id: deployment/FR-480/S1
+    test: test/loop_host_fleet_test.exs
+    app: lagrange_host
+  - id: deployment/FR-481/S1
+    test: test/host_fleet_add_test.exs
+    app: lagrange_host
+  - id: deployment/FR-481/S2
+    test: test/host_fleet_add_test.exs
+    app: lagrange_host
