@@ -558,8 +558,11 @@ if [ "$wall" -gt 0 ]; then
   deadline=$(($(date +%s) + wall))
   limit=(--property=RuntimeMaxSec=$((wall + grace)))
 fi
+row_env=()
+for name in ${LANE_GATE_ENV:-}; do row_env+=(--setenv="$name=${!name}"); done
 systemd-run --user --quiet --collect --expand-environment=no --pipe --wait --unit="$unit" --slice=lagrange-runs.slice \
   ${limit[@]+"${limit[@]}"} \
+  ${row_env[@]+"${row_env[@]}"} \
   --working-directory="$clone" \
   --setenv=GATEHOUSE_LOCAL_ONLY=1 \
   --setenv=LANE_GATE_EXIT="$lock/exit" \
