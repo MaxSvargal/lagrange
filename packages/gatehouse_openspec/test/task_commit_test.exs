@@ -218,7 +218,7 @@ defmodule Gatehouse.OpenSpec.TaskCommitTest do
   @tag scenario: "coding-loop/FR-237/S12"
   test "with no subject given the subject is the change title and the task id, never the task text" do
     text =
-      "Write `platform/FR-297/S1` to `S3` first in `test/delivery_retry_test.exs`; then add the backoff"
+      "Write `coding-loop/FR-237/S1` to `S3` first in `test/delivery_retry_test.exs`; then add the backoff"
 
     assert TaskCommit.message(
              "deliver-outbound-messages-with-receipts",
