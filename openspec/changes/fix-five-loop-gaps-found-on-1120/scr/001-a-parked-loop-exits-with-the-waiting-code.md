@@ -1,6 +1,6 @@
 # SCR-001: FR-606/S1 says the loop exits 0, and a loop that ends `waiting` exits 10
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; S1 and the requirement say the loop ends with the waiting code of `coding-loop/FR-236` instead of 1, which is what the refusal used to cost.
 
@@ -57,9 +57,9 @@ Capabilities affected: coding-loop
 
 ## Downstream regeneration required
 
-- [ ] specs/coding-loop/spec.md of this change: the replacement above for FR-606 and its S1
-- [ ] contract.yaml: none; the scenario id stays
-- [ ] tasks.md: none
+- [x] specs/coding-loop/spec.md of this change: the replacement above for FR-606 and its S1
+- [x] contract.yaml: none; the scenario id stays
+- [x] tasks.md: none
 
 ## Alternatives considered
 
@@ -68,6 +68,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person
+Date: 2026-11-20
+Rationale: as recommended

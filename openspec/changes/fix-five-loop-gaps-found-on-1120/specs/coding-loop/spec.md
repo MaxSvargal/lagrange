@@ -7,7 +7,8 @@ worktree (a task, plan, repair, stable-part or revert commit), the runner
 SHALL keep the worktree's tree under the run's ref, leave the worktree
 clean, and park the run with an ask that names the commit, the hook's
 first lines of output, and the answers `subject: TEXT` and a fix in
-words, without raising and without ending its process non-zero. An
+words, without raising, so its process ends with the waiting code of
+`coding-loop/FR-236`. An
 answer `subject: TEXT` SHALL restore the kept tree and, when the answer
 brought no base commit into the branch, SHALL commit it with TEXT as the
 subject and close the task with no coder turn and no check. Any other
@@ -19,7 +20,7 @@ the run again with the new reason.
 #### Scenario: a refused task commit parks the run {#coding-loop/FR-606/S1}
 - **GIVEN** a repository whose commit-msg hook refuses every message holding `XFAIL`, a task `1.1` whose closing note's subject is `XFAIL subject`, and a stub agent that converges with a passing check
 - **WHEN** the loop runs the change
-- **THEN** the loop ends `waiting` and exits 0, the run is `waiting` with an ask holding the hook's refusal line and `subject:`, its ref's tree holds the ticked `tasks.md` and the task's edits, the worktree is clean, and the branch has no commit for `1.1`
+- **THEN** the loop ends `waiting` with its exit code 10 (`coding-loop/FR-236`), not a crash, the run is `waiting` with an ask holding the hook's refusal line and `subject:`, its ref's tree holds the ticked `tasks.md` and the task's edits, the worktree is clean, and the branch has no commit for `1.1`
 
 #### Scenario: a subject answer commits the kept tree without a turn {#coding-loop/FR-606/S2}
 - **GIVEN** the waiting run of S1 and a base that has not moved
