@@ -24,6 +24,10 @@ defmodule LagrangeConsoleWeb.Router do
     get "/sign-in", SessionController, :new
     post "/sign-in", SessionController, :create
     delete "/sign-out", SessionController, :delete
+
+    live_session :enroll do
+      live "/enroll", EnrollLive, :new
+    end
   end
 
   scope "/", LagrangeConsoleWeb do
