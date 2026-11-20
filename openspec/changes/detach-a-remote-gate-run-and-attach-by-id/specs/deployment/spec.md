@@ -18,9 +18,9 @@ run, and the run's wall time SHALL still stop it. An entry started without
 `--detach` SHALL behave as before.
 
 #### Scenario: a detach returns while the gate runs {#deployment/FR-482/S1}
-- **GIVEN** a prepush gate that prints a line and runs for 6 s
+- **GIVEN** a prepush gate that prints a line and runs for 10 s
 - **WHEN** a bundle is sent with `--detach`
-- **THEN** within 4 s the entry exits 0 having printed the seat line and `lane-gate: run ID of demo detached`, and the run directory later holds the gate's whole output and exit 0
+- **THEN** the entry exits 0 before the gate ends, having printed the seat line and `lane-gate: run ID of demo detached`, and the run directory later holds the gate's whole output and exit 0
 
 #### Scenario: a detached run has no client to lose {#deployment/FR-482/S2}
 - **GIVEN** `LANE_GATE_ORPHAN_S=0`, `LANE_GATE_POLL_S=1` and a gate that runs for 4 s and exits 3

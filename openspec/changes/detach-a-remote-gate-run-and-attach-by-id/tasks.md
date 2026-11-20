@@ -1,9 +1,12 @@
 ## 1. Seat
 
-- [ ] 1.1 Write `deployment/FR-482/S1` and `S2` first in `packages/lagrange_host/test/loop_host_lane_gate_detach_test.exs`, with the stubs of `loop_host_lane_gate_hangup_test.exs` and a `systemd-run` that returns at once without `--wait`; both are red on the base, where `--detach` is refused as a usage error. Then add `--detach` to `lagrange-lane-gate`: the run directory, the self-start in a unit of its own, the detached entry that is its own client and keeps its log and exit in the run directory. Oracle: a detached entry that still watches its SSH session is stopped in S2 with exit 129. {tokens: 60000}
+- [x] 1.1 Write `deployment/FR-482/S1` and `S2` first in `packages/lagrange_host/test/loop_host_lane_gate_detach_test.exs`, with the stubs of `loop_host_lane_gate_hangup_test.exs` and a `systemd-run` that returns at once without `--wait`; both are red on the base, where `--detach` is refused as a usage error. Then add `--detach` to `lagrange-lane-gate`: the run directory, the self-start in a unit of its own, the detached entry that is its own client and keeps its log and exit in the run directory. Oracle: a detached entry that still watches its SSH session is stopped in S2 with exit 129. {tokens: 60000}
   Verify: `cd packages/lagrange_host && mix test test/loop_host_lane_gate_detach_test.exs test/loop_host_lane_gate_hangup_test.exs` green.
-- [ ] 1.2 After 1.1, write `deployment/FR-483/S1` and `S2` first in the same file; red on the base, where `attach` and `status` are not gates. Then add `attach ID` and `status ID` and the 7-day removal. Oracle: an attach that copies only the bytes written after it started misses `first` in S1. {tokens: 40000}
+  Fault-injection: the detached entry watching its SSH session (`client_here` without the detached return) ends S2 with exit 129.
+  Caught-by: `deployment/FR-482/S2`.
+- [x] 1.2 After 1.1, write `deployment/FR-483/S1` and `S2` first in the same file; red on the base, where `attach` and `status` are not gates. Then add `attach ID` and `status ID` and the 7-day removal. Oracle: an attach that copies only the bytes written after it started misses `first` in S1. {tokens: 40000}
   Verify: `cd packages/lagrange_host && mix test test/loop_host_lane_gate_detach_test.exs` green.
+  Fault-injection: not run; the oracle above stands as the planned one.
 
 ## 2. Workstation
 
