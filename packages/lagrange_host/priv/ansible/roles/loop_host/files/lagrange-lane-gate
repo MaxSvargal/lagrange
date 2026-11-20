@@ -34,6 +34,14 @@
 #   (deployment/FR-447): it prints the seat line with ", attached", copies the run's log from its start and exits as the
 #   run exits; it ends alone, leaving the run, when its own client goes. The run counts it as a client.
 #
+#   With --detach (deployment/FR-482) the entry keeps the bundle in the run directory lane-gate-REPO-runs/ID, starts
+#   itself on it as a `systemd --user` unit of its own, prints that entry's seat line and "lane-gate: run ID of REPO
+#   detached" and exits 0, or exits as that entry refused. The detached entry is its own client, so it is never stopped
+#   as hung up; its output, its run's log and its exit stay in the run directory. `attach ID` copies the run's log from
+#   its start and exits as the run exits, `status ID` prints its state; both print "lane-gate: run ID of REPO, gate
+#   GATE, tree TREE, STATE", STATE running, exit N or lost, an attach also once the run ended (deployment/FR-483).
+#   A detach removes run directories older than 7 days.
+#
 #   Exit 75, starting nothing: every seat is held (the holders are named), or, for a precommit, the idle cores, the
 #   cores less the one-minute load, are fewer than the floor, or, for a prepush or a step, the five-minute load is at or
 #   over the ceiling, LANE_GATE_LOAD_PER_CPU (1.5) times the cores (testing/FR-1348, deployment/FR-449), or, for a
@@ -52,13 +60,22 @@ die() {
   exit 2
 }
 
-usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME] < BUNDLE, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS]"
+usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME] [--detach] < BUNDLE, lagrange-lane-gate REPO attach|status ID, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS]"
 [ $# -ge 1 ] || die "$usage"
 repo="$1"
 shift
 gate="${1:-precommit}"
+detach=""
+if [ $# -eq 2 ] && [ "$2" = --detach ]; then
+  detach=1
+  set -- "$1"
+fi
 case "$gate" in
   heavy) ;;
+  attach | status)
+    [ $# -eq 2 ] || die "$usage"
+    case "$2" in '' | *[!A-Za-z0-9-]*) die "$2 is not a run id" ;; esac
+    ;;
   precommit | prepush) [ $# -le 1 ] || die "$usage" ;;
   step:*)
     [ $# -eq 1 ] || die "$usage"
@@ -138,8 +155,13 @@ descends_from() {
   return 1
 }
 
-# The client is here while its session lives, the entry descends from it and no write to it has failed.
-client_here() { kill -0 "$session" 2>/dev/null && descends_from "$session" && [ ! -e "$gone_mark" ]; }
+# The client is here while its session lives, the entry descends from it and no write to it has failed; a detached
+# entry is its own client (deployment/FR-482).
+detached=""
+client_here() {
+  [ -z "$detached" ] || return 0
+  kill -0 "$session" 2>/dev/null && descends_from "$session" && [ ! -e "$gone_mark" ]
+}
 session="$(session_of)"
 
 seat_clone() { if [ "$1" -eq 1 ]; then printf '%s' "$LANE_GATE_CLONE"; else printf '%s-%s' "$LANE_GATE_CLONE" "$1"; fi; }
@@ -246,6 +268,97 @@ stop_copier() {
   copier=""
 }
 
+runs="$LANE_GATE_LOGS/lane-gate-$repo-runs"
+
+# A detached run's state line (deployment/FR-483); a run whose entry is gone without an exit is lost, and one with no
+# entry yet is running for its first minute.
+if [ "$gate" = attach ] || [ "$gate" = status ]; then
+  rd="$runs/$2"
+  [ -d "$rd" ] || die "no run $2 of $repo on this host"
+  state() {
+    local code pid
+    code="$(tr -d '[:space:]' 2>/dev/null < "$rd/exit" || true)"
+    [ -z "$code" ] || { printf 'exit %s' "$code"; return 0; }
+    pid="$(tr -d '[:space:]' 2>/dev/null < "$rd/pid" || true)"
+    if { [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; } ||
+      { [ -z "$pid" ] && [ -z "$(find "$rd" -maxdepth 0 -mmin +1 2>/dev/null)" ]; }; then
+      printf running
+      return 0
+    fi
+    code="$(tr -d '[:space:]' 2>/dev/null < "$rd/exit" || true)"
+    if [ -n "$code" ]; then printf 'exit %s' "$code"; else printf lost; fi
+  }
+  line() {
+    printf 'lane-gate: run %s of %s, gate %s, tree %s, %s\n' "$2" "$repo" "$(cat "$rd/gate" 2>/dev/null)" \
+      "$(tr -d '[:space:]' 2>/dev/null < "$rd/tree" || printf -)" "$1"
+  }
+  now="$(state)"
+  [ "$gate" = attach ] || { line "$now" "$2"; exit 0; }
+  line "$now" "$2"
+  copier=""
+  while [ "$now" = running ]; do
+    if [ -z "$copier" ] && [ -e "$rd/run.log" ]; then
+      copy_log "$rd/run.log" &
+      copier=$!
+    fi
+    [ ! -e "$gone_mark" ] || { rm -f "$gone_mark"; exit 129; }
+    sleep "$poll"
+    now="$(state)"
+  done
+  if [ -n "$copier" ]; then stop_copier; elif [ -e "$rd/run.log" ]; then cat "$rd/run.log"; fi
+  rm -f "$gone_mark"
+  line "$now" "$2"
+  case "$now" in
+    exit*) exit "${now#exit }" ;;
+    *) exit "$busy" ;;
+  esac
+fi
+
+# A detach starts this entry on the bundle as a unit of its own and returns once that entry has taken or joined a run
+# or refused (deployment/FR-482).
+if [ -n "$detach" ]; then
+  mkdir -p "$runs"
+  find "$runs" -mindepth 1 -maxdepth 1 -mtime +7 -exec rm -rf {} + 2>/dev/null || true
+  id="$(date -u +%Y%m%dT%H%M%SZ)-$$"
+  rd="$runs/$id"
+  mkdir "$rd"
+  printf '%s\n' "$gate" > "$rd/gate"
+  cat > "$rd/bundle"
+  if [ ! -s "$rd/bundle" ]; then
+    rm -rf "$rd"
+    die "no bundle on stdin; send one with 'git bundle create - BASE..REF | ssh HOST lagrange-lane-gate $repo $gate --detach'"
+  fi
+  self="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
+  systemd-run --user --quiet --collect --expand-environment=no --unit="lagrange-lane-gate-$repo-run-$id" \
+    --setenv=LANE_GATE_RUN="$id" --setenv=LAGRANGE_LANE_GATE_CONF="$conf" --setenv=SSH_CLIENT="${SSH_CLIENT:-}" \
+    "$self" "$repo" "$gate" || die "systemd did not start run $id"
+  i=0
+  until grep -q '^lane-gate: seat ' "$rd/entry.log" 2>/dev/null || [ -s "$rd/exit" ]; do
+    pid="$(tr -d '[:space:]' 2>/dev/null < "$rd/pid" || true)"
+    if { [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; } || { [ -z "$pid" ] && [ "$i" -ge 600 ]; }; then
+      sleep 1
+      [ -s "$rd/exit" ] || { cat "$rd/entry.log" 2>/dev/null; die "run $id ended before it started"; }
+    fi
+    sleep 0.1
+    i=$((i + 1))
+  done
+  cat "$rd/entry.log"
+  if ! grep -q '^lane-gate: seat ' "$rd/entry.log"; then exit "$(tr -d '[:space:]' < "$rd/exit")"; fi
+  printf 'lane-gate: run %s of %s detached\n' "$id" "$repo"
+  exit 0
+fi
+
+# The detached entry: its output, pid and exit in the run directory, the bundle read from there.
+if [ -n "${LANE_GATE_RUN:-}" ]; then
+  case "$LANE_GATE_RUN" in *[!A-Za-z0-9-]*) die "$LANE_GATE_RUN is not a run id" ;; esac
+  rd="$runs/$LANE_GATE_RUN"
+  [ -d "$rd" ] || die "no run directory $rd"
+  exec >> "$rd/entry.log" 2>&1
+  printf '%s\n' "$$" > "$rd/pid"
+  trap 'printf "%s\n" "$?" > "$rd/exit"' EXIT
+  detached=1
+fi
+
 # True while the run has a client: the entry's own, or an attached entry whose recorded session lives (design D4).
 run_has_client() {
   local f s
@@ -330,6 +443,7 @@ release_claim() {
 
 seat="" lock="" clone="" restore="" unit="" child="" copier="" watchdog="" owned="" endline="" joined="" probed="" wall=0 deadline=0
 incoming="$LANE_GATE_LOGS/lane-gate-$repo-incoming-$$.bundle"
+[ -z "$detached" ] || incoming="$rd/bundle"
 cleanup() {
   local code=$?
   trap - EXIT HUP INT TERM
@@ -362,6 +476,7 @@ cleanup() {
   fi
   [ -z "$clone" ] || git -C "$clone" update-ref -d refs/lane-gate/head 2>/dev/null || true
   [ -z "$lock" ] || rm -rf "$lock"
+  [ -z "$detached" ] || printf '%s\n' "$code" > "$rd/exit"
   exit "$code"
 }
 trap cleanup EXIT
@@ -374,7 +489,7 @@ trap 'endline="lane-gate: seat $seat of $repo ran over its wall time of $wall s;
 # The bundle is read and its tree probed in the first clone before any seat is taken, so a run of the same tree and
 # gate can be joined. The probe's ref is the entry's own and goes at once.
 [ -d "$LANE_GATE_CLONE/.git" ] || die "no clone at $LANE_GATE_CLONE; converge the loop host"
-cat > "$incoming"
+[ -n "$detached" ] || cat > "$incoming"
 [ -s "$incoming" ] || die "no bundle on stdin; send one with 'git bundle create - BASE..REF | ssh HOST lagrange-lane-gate $repo'"
 bases="$(awk 'NR == 1 { next } /^$/ { exit } /^-/ { print substr($1, 2) }' "$incoming")"
 [ -n "$bases" ] || die "the bundle has no base commit; bundle BASE..REF with BASE a commit the mirror holds"
@@ -394,6 +509,7 @@ tree="$(git -C "$LANE_GATE_CLONE" rev-parse "refs/lane-gate/probe-$$^{tree}")"
 git -C "$LANE_GATE_CLONE" update-ref -d "refs/lane-gate/probe-$$"
 probed=""
 key="$tree $gate"
+[ -z "$detached" ] || printf '%s\n' "$tree" > "$rd/tree"
 
 # Joins seat N's run when its key is this bundle's and it has not ended; returns 1 when it cannot, and the entry
 # claims as usual. Exits as the run exits, 129 when its own client goes, 75 when the run ended unread.
@@ -409,8 +525,12 @@ attach() {
   release_claim
   printf 'lane-gate: seat %s of %s runs tree %s in lagrange-runs.slice as %s, attached\n' \
     "$n" "$repo" "$tree" "$(seat_unit "$n")"
-  copy_log "$at/run.log" &
-  copier=$!
+  if [ -n "$detached" ]; then
+    ln -f "$at/run.log" "$rd/run.log"
+  else
+    copy_log "$at/run.log" &
+    copier=$!
+  fi
   set +e
   while :; do
     code="$(tr -d '[:space:]' 2>/dev/null < "$at/exit")"
@@ -513,6 +633,7 @@ fi
 # The key names the run others may join; it and the run log are written before the claim lock goes, so a second claim
 # of the same tree and gate finds this seat.
 : > "$lock/run.log"
+[ -z "$detached" ] || ln -f "$lock/run.log" "$rd/run.log"
 printf '%s\n' "$key" > "$lock/key"
 owned=1
 release_claim
@@ -569,8 +690,10 @@ systemd-run --user --quiet --collect --expand-environment=no --pipe --wait --uni
   "$LANE_GATE_AS" -e -s sh -c "$run"'
 c=$?; printf "%s\n" "$c" > "$LANE_GATE_EXIT"; exit "$c"' < /dev/null > "$lock/run.log" 2>&1 &
 child=$!
-copy_log "$lock/run.log" &
-copier=$!
+if [ -z "$detached" ]; then
+  copy_log "$lock/run.log" &
+  copier=$!
+fi
 watch_client &
 watchdog=$!
 set +e
