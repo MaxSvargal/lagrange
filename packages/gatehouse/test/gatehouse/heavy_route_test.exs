@@ -184,4 +184,43 @@ defmodule Gatehouse.HeavyRouteTest do
       assert Route.finish(report, "prepush", ["prepush", "prepush"], 0) == 790 + 790
     end
   end
+
+  describe "testing/FR-1445/S1" do
+    @describetag scenario: "testing/FR-1445/S1"
+
+    alias Gatehouse.HeavyRun.Route
+
+    defp seat(name, cpus, load, held) do
+      %{
+        "seat" => name,
+        "cpus" => cpus,
+        "load" => load,
+        "ceiling" => 40.0,
+        "heavy_seats" => 2,
+        "held" => for(_ <- 1..held//1, do: %{"kind" => "precommit", "elapsed" => 0}),
+        "queued" => [],
+        "durations" => %{
+          "precommit" => %{"seconds" => 300, "samples" => 5, "source" => "history"}
+        },
+        "transport" => 0
+      }
+    end
+
+    test "an idle check host beats a busy loop host listed first" do
+      dev1 = %{name: "dev1"}
+      check = %{name: "check"}
+
+      assert {{:remote, ^check}, _} =
+               Route.decide("precommit", seat("mac", 10, 2.0, 2), [], [
+                 {dev1, {:ok, seat("dev1", 16, 12.0, 0)}},
+                 {check, {:ok, seat("check", 32, 1.0, 0)}}
+               ])
+
+      assert {{:remote, ^dev1}, _} =
+               Route.decide("precommit", seat("mac", 10, 2.0, 2), [], [
+                 {dev1, {:ok, seat("dev1", 16, 12.0, 0)}},
+                 {check, {:ok, seat("check", 32, 1.0, 2)}}
+               ])
+    end
+  end
 end
