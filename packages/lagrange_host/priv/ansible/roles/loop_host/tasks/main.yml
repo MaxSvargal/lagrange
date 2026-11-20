@@ -28,6 +28,9 @@
 - name: One shared mirror per repository
   ansible.builtin.import_tasks: mirrors.yml
 
+- name: The check hosts this host runs its gates on, their key and the host seats file (`deployment/FR-455`)
+  ansible.builtin.import_tasks: check_hosts.yml
+
 # Only the platform's profile grants the user-namespace capability to bwrap, and a hand-made one is removed (design D3a).
 - name: The platform's AppArmor profiles, loaded
   ansible.builtin.include_role:

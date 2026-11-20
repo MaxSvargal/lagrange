@@ -12,8 +12,9 @@
 - [x] 2.2 Write `deployment/FR-454/S1` first in `packages/lagrange_host/test/loop_host_gate_clients_test.exs`; it is red on the base. Then add `lagrange_loop_gate_clients` to the `loop_host` role. Oracle: replacing the whole file loses the person's key. {tokens: 40000}
   Verify: `cd packages/lagrange_host && mix test test/loop_host_gate_clients_test.exs` green.
   Fault-injection: the keys written with `copy` over the whole file instead of `blockinfile`. / Caught-by: `loop_host_gate_clients_test.exs` (the person's key is gone).
-- [ ] 2.3 After 2.2, write `deployment/FR-455/S1` first in `packages/lagrange_host/test/loop_host_check_hosts_test.exs`; it is red on the base. Then add `lagrange_loop_check_hosts` to the `loop_host` role: the key, the forwards beside a row's own and the seats file. Oracle: regenerating the key each converge fails the second converge's no-change. {tokens: 60000}
+- [x] 2.3 After 2.2, write `deployment/FR-455/S1` first in `packages/lagrange_host/test/loop_host_check_hosts_test.exs`; it is red on the base. Then add `lagrange_loop_check_hosts` to the `loop_host` role: the key, the forwards beside a row's own and the seats file. Oracle: regenerating the key each converge fails the second converge's no-change. {tokens: 60000}
   Verify: `cd packages/lagrange_host && mix test test/loop_host_check_hosts_test.exs test/loop_host_mirrors_test.exs` green.
+  Fault-injection: the key task removes the key and runs `ssh-keygen` on every converge. / Caught-by: `loop_host_check_hosts_test.exs` (the second converge reports a change).
 
 - [x] 2.4 Write `deployment/FR-456/S1` first in `packages/lagrange_host/test/toolchain_probe_cwd_test.exs`; it is red on the base, where the probe inherits the ansible user's home and the BEAM of `gate` dies reading it. Then run the probe with `chdir: /`. Oracle: `chdir` on the hand-install assert instead of the probe fails S1. {tokens: 10000}
   Verify: `cd packages/lagrange_host && mix test test/toolchain_probe_cwd_test.exs` green.

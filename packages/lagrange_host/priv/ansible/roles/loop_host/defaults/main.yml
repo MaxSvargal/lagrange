@@ -19,6 +19,11 @@ lagrange_loop_retire_wait: 3600
 lagrange_loop_mirror_root: /srv/git
 # The client hosts that run gates here: rows of `name` and a public `key`, the loop owner's authorized keys (`deployment/FR-454`).
 lagrange_loop_gate_clients: []
+# The hosts this host runs its gates on: rows of `host` (`user@address`) and `repos`. The converge makes one client key,
+# forwards each named mirror's pushes to `<host>:/srv/git/<repo>.git` with it, and writes the host seats file (`deployment/FR-455`).
+lagrange_loop_check_hosts: []
+lagrange_loop_check_host_key: /etc/lagrange/check-host.key
+lagrange_loop_heavy_seats: /etc/lagrange/heavy-seats.exs
 # The git config file of the rows' `git_insteadof` rewrites, included by each loop account's global config (`deployment/FR-302`).
 lagrange_loop_insteadof_file: /etc/lagrange-loop.gitconfig
 # The file that marks a host this role converged; `LagrangeHost.LocalPlay` refuses to run there (`deployment/FR-304`).
