@@ -83,6 +83,99 @@ defmodule Lagrange.Observability.Records do
     |> Enum.sort_by(&DateTime.to_unix(&1.at, :microsecond))
   end
 
+  @gate_steps """
+  WITH x AS (
+    SELECT b.seq, b.source_id, r, r -> 'envelope' AS e
+    FROM observability_batches b, jsonb_array_elements(b.payload -> 'records') r
+    WHERE b.seq >= $1 AND r ->> 'kind' = 'event' AND r -> 'envelope' ->> 'kind' = 'gate_step'
+  ), y AS (
+    SELECT source_id, COALESCE(e -> 'data', '{}') AS d,
+      CASE WHEN e ->> 'at' ~ '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:?\\d{2})$'
+        THEN (e ->> 'at')::timestamptz ELSE to_timestamp(seq / 1000000.0) END AS at,
+      COALESCE(r ->> 'repo', e ->> 'repo') AS repo,
+      COALESCE(r ->> 'change', e ->> 'change') AS change
+    FROM x
+  ), z AS (
+    SELECT source_id, d, at, change, d ->> 'status' AS st,
+      CASE WHEN jsonb_typeof(d -> 'seconds') = 'number' THEN (d ->> 'seconds')::float8 ELSE 0 END AS s
+    FROM y
+    WHERE at >= $2 AND at < $3 AND ($4::text IS NULL OR repo = $4)
+  )
+  """
+
+  @doc """
+  The `gate_step` records whose own time is in `[from, to)`, kept to
+  `repo` when set, summed per source and step in the database: runs per
+  outcome, wall seconds (a record without numeric `seconds` counts 0), the
+  nearest-rank p50 and p95 of the passed and failed runs' seconds, the p50
+  of `wait_s`, the sum of `cpu_s` and the max of `peak_mb` (`nil` where no
+  record holds the figure); and the failed records, newest first.
+  """
+  @spec gate_steps({DateTime.t(), DateTime.t()}, String.t() | nil) :: %{
+          steps: [map()],
+          failed: [map()]
+        }
+  def gate_steps({from, to}, repo) do
+    params = [micros(from), from, to, repo]
+
+    %{rows: steps} =
+      query!(
+        @gate_steps <>
+          """
+          SELECT source_id, d ->> 'step', count(*),
+            count(*) FILTER (WHERE st IN ('ok', 'warned')),
+            count(*) FILTER (WHERE st = 'failed'),
+            count(*) FILTER (WHERE st = 'cached'),
+            count(*) FILTER (WHERE st IN ('unaffected', 'skipped')),
+            sum(s),
+            percentile_disc(0.5) WITHIN GROUP (ORDER BY s) FILTER (WHERE st IN ('ok', 'warned', 'failed')),
+            percentile_disc(0.95) WITHIN GROUP (ORDER BY s) FILTER (WHERE st IN ('ok', 'warned', 'failed')),
+            percentile_disc(0.5) WITHIN GROUP (ORDER BY #{number("wait_s")}),
+            sum(#{number("cpu_s")}),
+            max(#{number("peak_mb")})
+          FROM z GROUP BY 1, 2
+          """,
+        params
+      )
+
+    %{rows: failed} =
+      query!(
+        @gate_steps <>
+          "SELECT source_id, at, d, change FROM z WHERE st = 'failed' ORDER BY at DESC",
+        params
+      )
+
+    %{
+      steps:
+        for [source_id, step, runs, passed, failed, cached, unaffected, wall | figures] <- steps do
+          [p50, p95, wait, cpu, peak_mb] = figures
+
+          %{
+            source_id: Ecto.UUID.cast!(source_id),
+            step: step,
+            runs: runs,
+            passed: passed,
+            failed: failed,
+            cached: cached,
+            unaffected: unaffected,
+            wall: wall,
+            p50: p50,
+            p95: p95,
+            wait: wait,
+            cpu: cpu,
+            peak_mb: peak_mb
+          }
+        end,
+      failed:
+        for [source_id, at, data, change] <- failed do
+          %{source_id: Ecto.UUID.cast!(source_id), at: at, data: data, change: change}
+        end
+    }
+  end
+
+  defp number(key),
+    do: "CASE WHEN jsonb_typeof(d -> '#{key}') = 'number' THEN (d ->> '#{key}')::float8 END"
+
   @doc """
   The count and last time of the records whose own time is in `[from, to)`,
   keyed `{:metric, name}` or `{:event, kind}`: a metric's `time`, an

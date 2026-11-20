@@ -19,6 +19,7 @@ fun Lagrange.Observability.events/2
 fun Lagrange.Observability.events/3
 fun Lagrange.Observability.funnel_count/2
 fun Lagrange.Observability.funnel_count/3
+fun Lagrange.Observability.gate_steps/2
 fun Lagrange.Observability.health/0
 fun Lagrange.Observability.health/1
 fun Lagrange.Observability.metrics/0

@@ -150,6 +150,13 @@ defmodule Lagrange.Observability do
           [Lagrange.Observability.Records.event()]
   defdelegate events(kinds, range, opts \\ []), to: Lagrange.Observability.Records
 
+  @doc "Per source and step, the `gate_step` records' outcomes, times and figures between `from` and `to` (kept to `repo` when set), and the failed ones newest first."
+  @spec gate_steps({DateTime.t(), DateTime.t()}, String.t() | nil) :: %{
+          steps: [map()],
+          failed: [map()]
+        }
+  defdelegate gate_steps(range, repo), to: Lagrange.Observability.Records
+
   @doc "Each metric name's and event kind's record count and last time between `from` and `to`."
   @spec record_counts({DateTime.t(), DateTime.t()}) :: map()
   defdelegate record_counts(range), to: Lagrange.Observability.Records, as: :counts

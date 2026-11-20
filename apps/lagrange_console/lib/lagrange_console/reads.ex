@@ -49,6 +49,13 @@ defmodule LagrangeConsole.Reads do
     |> Enum.filter(&(scope == nil or &1.repo == scope))
   end
 
+  @doc "The `gate_step` records of the last `seconds` per source and step, and the failed ones, kept to `scope`'s repository when set."
+  @spec gate_steps(pos_integer(), String.t() | nil) :: %{steps: [map()], failed: [map()]}
+  def gate_steps(seconds, scope) do
+    now = DateTime.utc_now()
+    Observability.gate_steps({DateTime.add(now, -seconds), DateTime.add(now, 1)}, scope)
+  end
+
   @doc "Each metric name's and event kind's record count and last time in the last `seconds`."
   @spec counts(pos_integer()) :: map()
   def counts(seconds) do
