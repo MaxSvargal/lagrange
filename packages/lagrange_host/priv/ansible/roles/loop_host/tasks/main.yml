@@ -49,6 +49,9 @@
 - name: The loop accounts' browser may create a user namespace
   ansible.builtin.import_tasks: apparmor_browser.yml
 
+- name: The client hosts that run gates here, as the loop owner's authorized keys (`deployment/FR-454`)
+  ansible.builtin.import_tasks: gate_clients.yml
+
 - name: The loop owner's rootless Docker engine
   ansible.builtin.import_tasks: docker.yml
 
