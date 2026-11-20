@@ -8,8 +8,8 @@ defmodule LagrangeHost.LoopRows do
 
   A key that names a credential refuses the declaration before any command runs. The refusal
   names the row and the key and never the value, so a pasted secret does not reach a log.
-  The budget keys `lanes`, `plan`, `weekly_tokens` and `reserve` are not credentials,
-  whatever words their names hold.
+  The budget keys `lanes`, `plan`, `weekly_tokens` and `reserve`, and `forward_key`, the path
+  of the key a mirror forwards with, are not credentials, whatever words their names hold.
 
   A repository row's `serve` names the staging the host serves for it (`deployment/FR-345`):
   `domain`, `port`, `release`, `migrate`, optionally `env`, `generate`, `user` and `name`. The
@@ -19,7 +19,7 @@ defmodule LagrangeHost.LoopRows do
   that the host roles own.
   """
 
-  @budgets ~w(lanes plan weekly_tokens reserve)
+  @budgets ~w(lanes plan weekly_tokens reserve forward_key)
   @credential ~r/pass|token|secret|key|credential|auth|cookie|session/i
   @account ~r/\A[a-z_][a-z0-9_-]{0,31}\z/
   @env_name ~r/\A[A-Za-z_][A-Za-z0-9_]*\z/

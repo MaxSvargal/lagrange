@@ -125,6 +125,33 @@
     creates: "{{ lagrange_toolchain_home.elixir }}/.mix/archives"
   when: "'elixir' in lagrange_toolchain_tools"
 
+# A repository a gate or a test makes starts on main, as on a workstation (deployment/FR-473).
+- name: Git starts a new repository on main for every account
+  community.general.ini_file:
+    path: /etc/gitconfig
+    section: init
+    option: defaultBranch
+    value: main
+    owner: root
+    group: root
+    mode: "0644"
+
+# A run under the pinned toolchain reads archives from that MIX_HOME, not the
+# account's ~/.mix (deployment/FR-470).
+- name: The phx_new archive in the pinned Elixir's MIX_HOME, which a run under the toolchain reads
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_toolchain_as }}"
+      - "{{ lagrange_toolchain_owner }}"
+      - sh
+      - -c
+      - "mix archive.install hex phx_new {{ lagrange_phx_new_version | default('') }} --force"
+    chdir: "{{ lagrange_toolchain_root }}"
+    creates: "{{ lagrange_toolchain_home.elixir }}/.mix/archives/phx_new-{{ lagrange_phx_new_version | default('', true) or '*' }}"
+  when:
+    - "'elixir' in lagrange_toolchain_tools"
+    - lagrange_toolchain_phx_new_accounts | length > 0
+
 - name: The Hex archive phx_new, per account
   ansible.builtin.import_tasks: phx_new.yml
   when: lagrange_toolchain_phx_new_accounts | length > 0

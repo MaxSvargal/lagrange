@@ -22,7 +22,8 @@ defmodule Lagrange.Hosting.Beam.Eviction do
   set). Each stop is `Lifecycle.stop_sandbox/2` with `reason: :evicted`, whose
   operation record names the freed memory and starts with `evicted_detail/0`.
   An evicted sandbox wakes on its next request through the cold-start path,
-  and boot recovery leaves it stopped (`evicted/1`).
+  or once a gateway has room for it again (`rewarm/0`, `sandbox/FR-336`);
+  boot recovery leaves it stopped (`evicted/1`).
   """
   @moduledoc tier: :internal
 
@@ -31,17 +32,19 @@ defmodule Lagrange.Hosting.Beam.Eviction do
 
   alias Lagrange.Hosting.Beam.Gateway
   alias Lagrange.Hosting.Beam.Placement
+  alias Lagrange.Hosting.Beam.Placements
   alias Lagrange.Hosting.Environment
   alias Lagrange.Hosting.Lifecycle
   alias Lagrange.Hosting.OperationRecord
   alias Lagrange.Hosting.SandboxRecord
+  alias Lagrange.Hosting.Workers.ColdStartWorker
   alias Lagrange.Hosting.Workers.IdleSandboxSweepWorker
   alias Lagrange.Tenancy.Plans
   alias Lagrange.Tenancy.Tenant
 
   @evicted_detail "evicted"
   @idle_ms :timer.minutes(10)
-  @production_idle_ms :timer.minutes(60)
+  @production_idle_ms :timer.hours(24)
 
   @type evicted :: %{sandbox_id: String.t(), environment_ref: String.t(), freed_mb: integer()}
 
@@ -96,6 +99,43 @@ defmodule Lagrange.Hosting.Beam.Eviction do
     |> Ash.Query.select([:sandbox_ref])
     |> Ash.read!(authorize?: false)
     |> MapSet.new(& &1.sandbox_ref)
+  end
+
+  @doc """
+  Queues an owed start for each evicted always-running sandbox a gateway has
+  room for, the highest plan first and the most recently visited first within
+  a plan, counting the room the earlier ones take (`sandbox/FR-336`). Answers
+  the environment ids it queued.
+  """
+  @spec rewarm() :: [String.t()]
+  def rewarm do
+    stopped =
+      SandboxRecord
+      |> Ash.Query.filter(state == :stopped and not is_nil(mechanism))
+      |> Ash.read!(authorize?: false)
+
+    modes = modes(Enum.map(stopped, & &1.environment_ref))
+    kept_up = Enum.filter(stopped, &(modes[&1.environment_ref] == :always_running))
+    evicted = kept_up |> Enum.map(& &1.id) |> evicted()
+    plans = plans(Enum.map(kept_up, & &1.owner_ref))
+
+    kept_up
+    |> Enum.filter(&MapSet.member?(evicted, &1.id))
+    |> Enum.sort_by(&{-rank(plans[&1.owner_ref]), -visited(&1)})
+    |> Enum.reduce({0, []}, fn record, {reserved, queued} ->
+      needed = reserved + (record.memory_limit_mb || 0)
+
+      with true <- Placements.room_for?(needed),
+           {:ok, _job} <-
+             ColdStartWorker.request(record.environment_ref, owed: true, priority: 3) do
+        Logger.info("hosting: re-warming evicted sandbox #{record.id}")
+        {needed, [record.environment_ref | queued]}
+      else
+        _no_room -> {reserved, queued}
+      end
+    end)
+    |> elem(1)
+    |> Enum.reverse()
   end
 
   defp evict(_memory_mb, [], _keep, stopped), do: stopped
@@ -236,16 +276,14 @@ defmodule Lagrange.Hosting.Beam.Eviction do
   defp before?(at, since), do: DateTime.before?(at, since)
 
   defp order(%{kind: kind, plan_rank: rank, record: record}) do
-    visited =
-      if record.last_request_at,
-        do: DateTime.to_unix(record.last_request_at, :microsecond),
-        else: 0
-
     case kind do
-      :preview -> {0, 0, visited}
-      :production -> {1, rank, visited}
+      :preview -> {0, 0, visited(record)}
+      :production -> {1, rank, visited(record)}
     end
   end
+
+  defp visited(%{last_request_at: nil}), do: 0
+  defp visited(%{last_request_at: at}), do: DateTime.to_unix(at, :microsecond)
 
   defp idle_ms, do: Keyword.get(config(), :evict_idle_ms, @idle_ms)
 

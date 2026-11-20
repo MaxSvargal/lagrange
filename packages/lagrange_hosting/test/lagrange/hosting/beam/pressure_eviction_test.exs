@@ -51,7 +51,7 @@ defmodule Lagrange.Hosting.Beam.PressureEvictionTest do
   describe "who is evicted first" do
     @tag scenario: "sandbox/FR-325/S1"
     test "an idle preview of another owner goes before an idle production app", ctx do
-      production = running(ctx, :pro, idle_minutes: 600)
+      production = running(ctx, :pro, idle_minutes: 3000)
       preview = running(ctx, :free, idle_minutes: 30)
       _full = running(ctx, :free, idle_minutes: 1)
 
@@ -79,7 +79,7 @@ defmodule Lagrange.Hosting.Beam.PressureEvictionTest do
     test "a recently visited sandbox and the one being placed are never evicted", ctx do
       recent = running(ctx, :free, idle_minutes: 2)
       kept = running(ctx, :pro, idle_minutes: 5)
-      placing = running(ctx, :free, idle_minutes: 600)
+      placing = running(ctx, :free, idle_minutes: 3000)
 
       assert Eviction.make_room(@mb, :any, placing.id) == []
       assert Enum.map([recent, kept, placing], &state/1) == [:running, :running, :running]
@@ -87,9 +87,9 @@ defmodule Lagrange.Hosting.Beam.PressureEvictionTest do
 
     @tag scenario: "sandbox/FR-325/S2"
     test "nothing is evicted while the request-activity signal is stale", ctx do
-      stale = running(ctx, :free, idle_minutes: 600)
-      _ = running(ctx, :free, idle_minutes: 600)
-      _ = running(ctx, :free, idle_minutes: 600)
+      stale = running(ctx, :free, idle_minutes: 3000)
+      _ = running(ctx, :free, idle_minutes: 3000)
+      _ = running(ctx, :free, idle_minutes: 3000)
       TestRepo.query!("UPDATE oban_jobs SET completed_at = now() - interval '1 day'")
 
       assert make_room() == []
@@ -101,9 +101,9 @@ defmodule Lagrange.Hosting.Beam.PressureEvictionTest do
     @tag scenario: "sandbox/FR-329/S1"
     test "is on by default, the lowest plan first and the least visited first within it",
          ctx do
-      business = running(ctx, :business, idle_minutes: 900)
-      pro_recent = running(ctx, :pro, idle_minutes: 120)
-      pro_old = running(ctx, :pro, idle_minutes: 600)
+      business = running(ctx, :business, idle_minutes: 4500)
+      pro_recent = running(ctx, :pro, idle_minutes: 1500)
+      pro_old = running(ctx, :pro, idle_minutes: 3000)
 
       assert [%{sandbox_id: first}] = make_room()
       assert first == pro_old.id
@@ -116,7 +116,7 @@ defmodule Lagrange.Hosting.Beam.PressureEvictionTest do
     @tag scenario: ["sandbox/FR-329/S2", "tenancy/FR-012/S3"]
     test "an active free user's start evicts an idle paid app when nothing lower remains",
          ctx do
-      paid = running(ctx, :pro, idle_minutes: 600)
+      paid = running(ctx, :pro, idle_minutes: 3000)
       _busy = running(ctx, :free, idle_minutes: 1)
       _busy = running(ctx, :business, idle_minutes: 1)
       start = starting(ctx, :free)
@@ -129,9 +129,9 @@ defmodule Lagrange.Hosting.Beam.PressureEvictionTest do
     @tag scenario: "sandbox/FR-329/S3"
     test "off in the application environment, production is never evicted", ctx do
       with_config(:lagrange_hosting, evict_production_under_pressure: false)
-      production = running(ctx, :pro, idle_minutes: 600)
-      _ = running(ctx, :business, idle_minutes: 600)
-      _ = running(ctx, :enterprise, idle_minutes: 600)
+      production = running(ctx, :pro, idle_minutes: 3000)
+      _ = running(ctx, :business, idle_minutes: 3000)
+      _ = running(ctx, :enterprise, idle_minutes: 3000)
 
       assert make_room() == []
       assert state(production) == :running
@@ -139,9 +139,9 @@ defmodule Lagrange.Hosting.Beam.PressureEvictionTest do
 
     @tag scenario: "sandbox/FR-335/S1"
     test "an operator turns it off on the gateway and the next start evicts none", ctx do
-      production = running(ctx, :pro, idle_minutes: 600)
-      _ = running(ctx, :business, idle_minutes: 600)
-      _ = running(ctx, :enterprise, idle_minutes: 600)
+      production = running(ctx, :pro, idle_minutes: 3000)
+      _ = running(ctx, :business, idle_minutes: 3000)
+      _ = running(ctx, :enterprise, idle_minutes: 3000)
 
       {:ok, gateway} =
         Lagrange.Hosting.set_production_eviction(local_gateway(), false, authorize?: false)
@@ -160,7 +160,7 @@ defmodule Lagrange.Hosting.Beam.PressureEvictionTest do
   describe "an evicted production app" do
     @tag scenario: "sandbox/FR-334/S1"
     test "stays stopped through boot recovery and its stop names the eviction", ctx do
-      production = running(ctx, :pro, idle_minutes: 600)
+      production = running(ctx, :pro, idle_minutes: 3000)
       _ = running(ctx, :business, idle_minutes: 1)
       _ = running(ctx, :enterprise, idle_minutes: 1)
       [_] = make_room()
@@ -178,7 +178,7 @@ defmodule Lagrange.Hosting.Beam.PressureEvictionTest do
 
     @tag scenario: "sandbox/FR-334/S2"
     test "is woken by its next request's start", ctx do
-      production = running(ctx, :pro, idle_minutes: 600)
+      production = running(ctx, :pro, idle_minutes: 3000)
       _ = running(ctx, :business, idle_minutes: 1)
       _ = running(ctx, :enterprise, idle_minutes: 1)
       [_] = make_room()
@@ -194,6 +194,47 @@ defmodule Lagrange.Hosting.Beam.PressureEvictionTest do
     end
   end
 
+  describe "re-warming an evicted production app" do
+    @tag scenario: "sandbox/FR-329/S1"
+    test "a production app visited within the day is not evicted", ctx do
+      production = running(ctx, :pro, idle_minutes: 600)
+      _ = running(ctx, :business, idle_minutes: 1)
+      _ = running(ctx, :enterprise, idle_minutes: 1)
+
+      assert make_room() == []
+      assert state(production) == :running
+    end
+
+    @tag scenario: "sandbox/FR-336/S1"
+    test "starts again once a gateway has room", ctx do
+      production = running(ctx, :pro, idle_minutes: 3000)
+      _ = running(ctx, :business, idle_minutes: 1)
+      _ = running(ctx, :enterprise, idle_minutes: 1)
+      [_] = make_room()
+      Mechanism.set_status(production, :stopped)
+
+      assert Eviction.rewarm() == [production.environment_ref]
+
+      assert [%{args: %{"environment_id" => env, "owed" => true}}] =
+               all_enqueued(worker: ColdStartWorker)
+
+      assert env == production.environment_ref
+    end
+
+    @tag scenario: "sandbox/FR-336/S2"
+    test "stays stopped while no gateway has room", ctx do
+      production = running(ctx, :pro, idle_minutes: 3000)
+      _ = running(ctx, :business, idle_minutes: 1)
+      _ = running(ctx, :enterprise, idle_minutes: 1)
+      [_] = make_room()
+      Mechanism.set_status(production, :stopped)
+      _filled = running(ctx, :free, idle_minutes: 1)
+
+      assert Eviction.rewarm() == []
+      assert all_enqueued(worker: ColdStartWorker) == []
+    end
+  end
+
   defp make_room, do: Eviction.make_room(@mb, :any, Ash.UUID.generate())
 
   defp running(ctx, plan, idle_minutes: minutes) do
@@ -204,7 +245,7 @@ defmodule Lagrange.Hosting.Beam.PressureEvictionTest do
     running =
       Ash.update!(record, %{address: "127.0.0.1:1"}, action: :mark_running, authorize?: false)
 
-    long_ago = DateTime.add(DateTime.utc_now(), -1, :day)
+    long_ago = DateTime.add(DateTime.utc_now(), -5, :day)
     visited = minutes && DateTime.add(DateTime.utc_now(), -minutes, :minute)
 
     TestRepo.query!(
