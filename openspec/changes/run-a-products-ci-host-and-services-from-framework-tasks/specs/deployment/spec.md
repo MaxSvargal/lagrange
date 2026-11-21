@@ -60,6 +60,39 @@ exit 1 naming the revision and `mix host.deploy`.
 - **WHEN** the script runs with a stub `release.sh` on that directory
 - **THEN** it exits 1 naming both commits, and the stub records no `activate`
 
+### Requirement: `deployment/FR-522` - the nightly proof runs the routing rig
+
+A `--nightly` run of `lagrange-prepush` SHALL, after a green `mix
+test.tiers` or its `tiers: none defined` (`deployment/FR-423`), run `mix
+lagrange_hosting.routing` in the seat clone when `mix help
+lagrange_hosting.routing` exits 0 there, else in the clone's
+`packages/lagrange_hosting` when that directory exists. The rig's exit
+SHALL be the run's exit. When neither holds, it SHALL run no rig and add
+no note. When `docker info` does not exit 0 in the seat, it SHALL run no
+rig, SHALL write `routing: no docker` to the run's log and the note of
+its verdict row, and SHALL NOT change the run's exit. A run without
+`--nightly` SHALL run no rig.
+
+#### Scenario: a product's nightly runs the rig {#deployment/FR-522/S1}
+- **GIVEN** a seat clone whose `mix help lagrange_hosting.routing` exits 0, a green `mix prepush` and `mix test.tiers`, and a stub rig that exits 1
+- **WHEN** `lagrange-prepush REPO main SHA --nightly` runs
+- **THEN** the log shows `mix lagrange_hosting.routing` in the clone after `mix test.tiers`, and the run exits 1
+
+#### Scenario: the framework's nightly runs the package's rig {#deployment/FR-522/S2}
+- **GIVEN** a seat clone whose `mix help lagrange_hosting.routing` exits 1 and which has `packages/lagrange_hosting/`
+- **WHEN** the nightly runs
+- **THEN** the log shows `mix lagrange_hosting.routing` in `packages/lagrange_hosting`
+
+#### Scenario: no Docker is a note {#deployment/FR-522/S3}
+- **GIVEN** the clone of S1 with a green rig and `docker info` exiting 1
+- **WHEN** the nightly runs
+- **THEN** no rig ran, the log and the verdict row's note hold `routing: no docker`, and the run exits 0
+
+#### Scenario: a branch run runs no rig {#deployment/FR-522/S4}
+- **GIVEN** the clone of S1
+- **WHEN** `lagrange-prepush REPO BRANCH SHA` runs without `--nightly`
+- **THEN** the log shows no `mix lagrange_hosting.routing`
+
 ### Requirement: `deployment/FR-520` - a product writes the CI include from its pin
 
 `mix lagrange.ci.include` SHALL write `.gitlab/lagrange.gitlab-ci.yml`.

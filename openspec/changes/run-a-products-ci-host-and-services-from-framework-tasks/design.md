@@ -123,6 +123,9 @@ playbook's pattern exactly:
 
 Lagrange's own `.gitlab-ci.yml` keeps `include: local: ci/gate.gitlab-ci.yml`.
 
+2026-11-21, decided by the orchestrator: the include is generated into the
+product from its pin, as above; the rejected options below stay rejected.
+
 Rejected:
 
 - Mirroring Lagrange into every product's GitLab for
@@ -196,6 +199,20 @@ Rejected:
   product's apps, and the cache mounts already keep `deps` and `_build`
   between runs.
 
+### D7. The routing tier runs in the nightly proof
+
+2026-11-21, decided by the orchestrator. The rig takes minutes and needs
+Docker, so it stays out of `precommit` and `prepush` and runs once a night
+on the loop host, after `mix test.tiers` (`deployment/FR-522`). The
+nightly branch of `lagrange-prepush` already runs the tiers where a
+product defines them (`deployment/FR-423`); it runs the rig the same way,
+from the product's task or from the framework's own
+`packages/lagrange_hosting`. A seat with no Docker notes it and keeps the
+night's verdict, so a missing daemon is seen and never turns main red.
+
+Rejected: a `prepush` tier lane, which would add the rig's minutes to
+every push of a change that touches no routing.
+
 ## Reuse record
 
 | Need | Reused | New |
@@ -242,5 +259,4 @@ Rejected:
 
 ## Open Questions
 
-None that change what is built. Which gate runs the routing tier in
-Lagrange is left to a follow-up.
+None that change what is built.

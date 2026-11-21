@@ -40,6 +40,18 @@ scenarios:
   - id: deployment/FR-520/S3
     test: test/mix/tasks/lagrange_upgrade_test.exs
     app: lagrange_gen
+  - id: deployment/FR-522/S1
+    test: test/loop_host_prepush_nightly_routing_test.exs
+    app: lagrange_host
+  - id: deployment/FR-522/S2
+    test: test/loop_host_prepush_nightly_routing_test.exs
+    app: lagrange_host
+  - id: deployment/FR-522/S3
+    test: test/loop_host_prepush_nightly_routing_test.exs
+    app: lagrange_host
+  - id: deployment/FR-522/S4
+    test: test/loop_host_prepush_nightly_routing_test.exs
+    app: lagrange_host
   - id: hosting/FR-010/S1
     test: test/lagrange/hosting/fullstack_image_test.exs
     app: lagrange_hosting

@@ -48,8 +48,8 @@ the framework checkout's common git directory, which the task resolves
 and passes as a named build context, so the product names no framework
 path for the rig. It SHALL
 take the stack down after the run, pass or fail, and exit with the
-tests' status. `ops/tiers.exs` SHALL name the task as where the tier
-runs.
+tests' status. `ops/tiers.exs` SHALL name the task, run by the loop
+host's nightly proof (`deployment/FR-522`), as where the tier runs.
 
 #### Scenario: the package's routing tests run in the rig {#hosting/FR-011/S1}
 - **GIVEN** a Docker daemon

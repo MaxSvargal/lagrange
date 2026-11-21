@@ -86,6 +86,10 @@ Details:
   seeds the framework from the lock with `seed-framework.sh`. The task
   finds the framework's git directory itself, so the product names no
   framework path and needs no `LAGRANGE_GIT_DIR`.
+- **The nightly proof runs the rig** (`deployment/FR-522`). A
+  `--nightly` run of `lagrange-prepush` runs it after `mix test.tiers`,
+  in a product that has the task or in the framework's own package. A
+  seat without Docker notes `routing: no docker` and keeps the verdict.
 
 ## Covered elsewhere
 
@@ -118,8 +122,6 @@ This change only names them:
   change what a release holds.
 - A default prewarm dependency set in hosting. The set is the
   generator's, and Axonn's is bound to its own scaffold.
-- Placing the routing tier in Lagrange's gate ladder. This change gives
-  the tier a runner. Which gate calls it is a separate decision.
 - Changing what any deploy, rollback or build does.
 
 ## Capabilities
@@ -132,7 +134,8 @@ None.
 
 - `gates`: the push hook judges trunk by the remote as well as the ref.
 - `deployment`: the CI include ships the release jobs and the framework
-  seed, and a product writes the include from its pin.
+  seed, a product writes the include from its pin, and the nightly proof
+  runs the routing rig.
 - `hosting`: the sandbox image recipe and the Caddy routing rig ship in
   the package.
 
@@ -143,6 +146,7 @@ None.
 - `lagrange_host`:
   - `priv/bin/seed-framework.sh` (new);
   - `Mix.Tasks.Lagrange.Ci.Include` (new);
+  - the nightly branch of `roles/loop_host/files/lagrange-prepush`;
   - tests.
 - `ci/gate.gitlab-ci.yml`: four templates, and the seed in
   `.lagrange_toolchain`.
