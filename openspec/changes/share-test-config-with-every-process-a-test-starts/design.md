@@ -41,6 +41,7 @@ The eleven direct reads become `LagrangePayments.Config.get_env/2`. A source tes
 - A kernel test reads every `packages/*/mix.exs`. It fails on a path dependency on a runtime package (one with `lagrange/1` or `lagrange_extensions` in its `mix.exs`, plus `lagrange_payments`) that lacks `env: Mix.env()`. `lagrange_gen` and `lagrange_test_kit` are tools, so they are exempt.
   - Implemented (2026-11-21): no package `mix.exs` defines `lagrange/1`, so the set is each package whose `mix.exs` names `lagrange_extensions`, plus `lagrange_kernel`, `lagrange_resource` and `lagrange_payments`, as `config_keys_cover_reads_test.exs` reads the runtime packages.
 - A `mix lagrange_kernel.upgrade` step adds `env: Mix.env()` to a product dependency on a runtime package that lacks it. It uses `Igniter.Project.Deps.set_dep_option/4` and leaves a declaration that has it unchanged. Axonn is the only product that declares payments itself.
+  - Implemented (2026-11-21): `set_dep_option/4` edits the root `mix.exs` only, and Axonn declares payments in `apps/axonn/mix.exs`. The step `Lagrange.Product.Upgrade.runtime_deps_env/1` walks the root and every `apps/*/mix.exs` instead, as `replace_removed_packages/1` does, and is keyed to the task 1.2 commit.
 
 - **Rejected: asking each product to add the option.** Reelsberry does not declare payments; it reaches it through billing. Only the packages' own declarations reach it.
 - **Rejected: a wiring finding instead of an upgrade step.** The fix is mechanical, and the upgrader already edits `mix.exs` (`Lagrange.Product.Upgrade.RootPin`).
@@ -85,7 +86,7 @@ Decided 2026-11-21 by the orchestrator under the operator's standing best-practi
 | `LagrangeTestKit.Owner` table, `owner_of/1`, `close/1` | Extended by one row kind |
 | `Ecto.Adapters.SQL.Sandbox.allow/3` | The shape copied: owner, then process; also called by `allow/2` for each checked-out repo (D5) |
 | `Gatehouse.Config.lend/1` in `run-the-sync-test-modules-async-and-split-the-long-poles` | Same intent for gatehouse's own seams. Gatehouse does not depend on the test kit, so the two stay separate |
-| `Igniter.Project.Deps.set_dep_option/4` | Reused by the upgrade step |
+| `Igniter.Project.Deps.set_dep_option/4` | Not used: root `mix.exs` only (D2); the step reuses the upgrader's `mix_files/1` and `dep_name/1` |
 | `packages/lagrange_kernel/lib/lagrange/platform_starter.ex:53` | Already writes `env: Mix.env()` for a new product; the guard covers the packages, the upgrade step covers existing products |
 
 ## Risks / Trade-offs
