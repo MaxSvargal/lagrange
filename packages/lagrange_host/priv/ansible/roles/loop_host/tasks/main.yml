@@ -52,6 +52,10 @@
   vars:
     lagrange_bwrap_accounts: "{{ [lagrange_loop_owner.name] }}"
 
+# The libraries the browser loads, before its sandbox is read back by starting it (deployment/FR-498).
+- name: The system libraries of the loop accounts' browser
+  ansible.builtin.import_tasks: browser_deps.yml
+
 # The browser the loop accounts install may create its sandbox, and no other path may (deployment/FR-415).
 - name: The loop accounts' browser may create a user namespace
   ansible.builtin.import_tasks: apparmor_browser.yml
