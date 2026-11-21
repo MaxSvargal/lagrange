@@ -89,4 +89,17 @@ defmodule Lagrange.Loop.OrchestratorHoldTest do
     assert line =~ "orchestrator"
     assert line =~ "2d"
   end
+
+  @tag scenario: "coding-loop/FR-547/S4"
+  test "the skill keeps no holds file" do
+    text =
+      Path.join(Lagrange.Loop.State.skill(), "**/*.md")
+      |> Path.wildcard()
+      |> Enum.map_join("\n", &File.read!/1)
+
+    assert text =~ ~r/pause --change NAME --lifts COND/
+    assert text =~ ~r/`claim CHANGE`|`claim`/
+    refute text =~ ~r/outside the repository/
+    refute text =~ ~r/holds register|in the register/i
+  end
 end

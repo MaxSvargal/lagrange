@@ -88,9 +88,9 @@ moving.
 ## Holds and waits
 
 A loop that stands still raises no item, so look for silence yourself.
-Every hold, pause, claim or deferral you place gets a row in the holds
-register with its lift condition; each cycle read the register, the
-loop's held reasons and the host load, and lift what is due. A landing
+Hold with `pause --change NAME --lifts COND` and claim with `claim`; the
+loop store keeps both and the watch lifts a met condition. Each cycle
+read `status`, the held reasons and the host load; lift what is due. A landing
 includes its archive; a park counts as a failure only when the change
 itself caused it. Rules and why: `references/holds.md`.
 
@@ -275,8 +275,8 @@ tightens targets, and loosening one takes a change
 - Give an agent the loop's tools, or run a coder yourself for a change
   the loop runs.
 - Keep a decision, a risk or a debt item only in chat.
-- Place a hold, pause or claim without a register row and a lift
-  condition.
+- Place a hold without `--lifts`, or keep holds or claims in a file of
+  your own.
 - Run in sequence work that has no dependency between its parts.
 - Write Cyrillic or any non-English text into the repository. Speak to
   the operator in the operator's language.
@@ -291,7 +291,7 @@ tightens targets, and loosening one takes a change
   examples and the exact escalation list.
 - `references/playbooks.md`: per item kind, what to do; drafting a
   proposal; pacing lanes; staging.
-- `references/holds.md`: the holds register, the per-cycle check, parks,
+- `references/holds.md`: holds and claims in the loop store, the per-cycle check, parks,
   external resources, and why work stood still.
 - `references/lanes.md`: lane mode end to end; review and landing go
   through the `lagrange-reviewer` skill, a lane's rules through

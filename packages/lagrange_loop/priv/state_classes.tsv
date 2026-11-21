@@ -9,6 +9,9 @@ decision	run	until archived	the loop and the orchestrators	loop store	ledger ent
 plan	run	until archived	the loop and the orchestrators	loop store	ledger entry	ledger put plan
 handoff	run	until archived	the loop and the orchestrators	loop store	handoff record	handoff
 event	run	until archived	the loop and the orchestrators	loop store	event	the runner
+standing	truth	the project	the loop and the orchestrators	.gatehouse.exs	standing entry	a person
+hold	run	until lifted	the loop and the orchestrators	loop store	hold	pause --change
+claim	run	until released	the loop and the orchestrators	loop store	claim	claim
 preference	preference	the person	that person's sessions	Claude memory	memory front matter	the person's session
 decisions	view	until re-rendered	a person or a tool	decisions.tsv	view decisions	view decisions
 queue	view	until re-rendered	a person or a tool	merge-queue.md	view queue	view queue
