@@ -1,0 +1,93 @@
+# The resource delta of this change. It touches no Ash resource: the foreign
+# mark, the rebuild, the base check and the slot fault are event data, and
+# the unhealthy mark is a file in the slot pool. The behaviour is graded by
+# the scenario tests below.
+
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-526/S1
+    test: test/lagrange/loop/red_reuse_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-526/S2
+    test: test/lagrange/loop/red_reuse_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-526/S3
+    test: test/lagrange/loop/red_reuse_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-526/S4
+    test: test/lagrange/loop/red_reuse_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-526/S5
+    test: test/lagrange/loop/red_reuse_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-526/S6
+    test: test/lagrange/loop/red_reuse_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-627/S1
+    test: test/lagrange/loop/reach_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-627/S2
+    test: test/lagrange/loop/reach_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-627/S3
+    test: test/lagrange/loop/reach_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-627/S4
+    test: test/lagrange/loop/reach_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-627/S5
+    test: test/lagrange/loop/reach_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-627/S6
+    test: test/lagrange/loop/reach_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-627/S7
+    test: test/lagrange/loop/reach_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-628/S1
+    test: test/lagrange/loop/foreign_red_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-628/S2
+    test: test/lagrange/loop/foreign_red_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-628/S3
+    test: test/lagrange/loop/foreign_red_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-628/S4
+    test: test/lagrange/loop/foreign_red_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-628/S5
+    test: test/lagrange/loop/foreign_red_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-629/S1
+    test: test/lagrange/loop/foreign_red_cause_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-629/S2
+    test: test/lagrange/loop/foreign_red_cause_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-629/S3
+    test: test/lagrange/loop/foreign_red_cause_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-629/S4
+    test: test/lagrange/loop/foreign_red_cause_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-629/S5
+    test: test/lagrange/loop/foreign_red_cause_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-630/S1
+    test: test/lagrange/loop/slot_health_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-630/S2
+    test: test/lagrange/loop/slot_health_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-630/S3
+    test: test/lagrange/loop/slot_health_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-630/S4
+    test: test/lagrange/loop/slot_health_test.exs
+    app: lagrange_loop
