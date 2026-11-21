@@ -1,6 +1,7 @@
-## 1. The moduledoc
+## 1. The moduledoc and the overload rerun
 
 - [ ] 1.1 Replace the require line in the `Gatehouse.GateSlot` moduledoc (`packages/gatehouse/priv/mix/gate_slot.exs:6`) with design D3's form. Verify `mix docs` for gatehouse builds and the line names `deps/lagrange/packages/gatehouse`. {no-behavior: documentation text} {tokens: 5000}
+- [ ] 1.2 Write a `testing/FR-1349` test first in `packages/gatehouse/test/gatehouse/gates_test.exs`: a stub `mix` that prints a line with the bytes `0xC3` and `0xFF` and exits 3; red while `Gates.rerun_in/2` raises `ArgumentError` from `put_chars`. Then stream through `IO.binstream(:stdio, :line)` (design D5). Verify the test, the existing `testing/FR-1349` test, and that `rerun_in` returns 3 with no `:epipe` in the captured output. Oracle: the test fails with `IO.stream(:stdio, :line)` restored. {tokens: 10000}
 
 ## 2. Seats by name (`gates/FR-068`)
 

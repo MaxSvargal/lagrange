@@ -50,6 +50,10 @@ Read on 2026-11-21:
   `.gatehouse.exs` still works and is reported once per run with the line
   to write instead.
 - **The moduledoc path is fixed** to the path a product has.
+- **The overload rerun streams any bytes** (`testing/FR-1349`).
+  `Gatehouse.Gates.rerun_in/2` writes its rerun's output as bytes, so a
+  line that is not whole UTF-8 is shown instead of killing the gate with
+  `ArgumentError` and then `:epipe` (design D5).
 
 ## Non-Goals
 
@@ -74,7 +78,7 @@ None.
 ## Impact
 
 - `gatehouse`: `priv/mix/gate_slot.exs` (`alias/2`, `Offload.plan/1`,
-  moduledoc), `Gatehouse.Handback`'s seat lookup.
+  moduledoc), `Gatehouse.Handback`'s seat lookup, `Gatehouse.Gates.rerun_in/2`.
 - Axonn: `axonn@3c750c545:.gatehouse.exs:6-10` loses the address; the owner's
   `~/.config/lagrange/heavy-seats.exs` names the loop host.
 

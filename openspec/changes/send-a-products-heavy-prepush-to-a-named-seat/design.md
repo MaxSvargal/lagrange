@@ -42,7 +42,7 @@ off a host whose measured run is 111 minutes unless the Mac is overloaded.
 Rejected: a second SSH transport for prepush beside `GateSlot.Offload`,
 which `admit-every-gate-run-through-one-seat` D5 says to delete; moving on
 "held" alone regardless of finish time, which can make the person wait
-longer (open question 1).
+longer (D4).
 
 ### D2 - One seat list for offload, hand-back and router
 
@@ -53,6 +53,11 @@ repository's name, else the `handback: [host:]` value. An address-shaped
 `seats` row to write. Enforcement: `gates/FR-068/S1` to `S3` in
 `packages/gatehouse/test/gatehouse/gate_slot_offload_test.exs`.
 
+This is how the loop host's address committed in Axonn's `.gatehouse.exs`
+(`axonn@3c750c545:.gatehouse.exs:6-10`) goes away: task 4.2 replaces it
+with `handback: [seat: "loop"]`, and the seats file outside the repository
+holds the address.
+
 `GateSlot` is a `.exs` loaded before deps compile, so it cannot call
 `Remote` at alias time; the alias resolves the seat when it runs, after
 Mix has loaded the deps, as `plan/1` reads `.gatehouse.exs` today.
@@ -61,6 +66,25 @@ Mix has loaded the deps, as `plan/1` reads `.gatehouse.exs` today.
 
 `Code.require_file(Path.join(System.get_env("LAGRANGE_PATH") ||
 "deps/lagrange", "packages/gatehouse/priv/mix/gate_slot.exs"), __DIR__)`.
+
+### D4 - The router places a held heavy prepush by finish time
+
+2026-11-21, decided by the orchestrator. With the local heavy slots held,
+the router picks the seat with the earlier expected finish, the local seat
+included; "held" alone never moves a run. The person gets the result
+soonest. Enforcement: `gates/FR-069/S2`.
+
+### D5 - The overload rerun streams bytes
+
+2026-11-21, decided by the orchestrator. `Gatehouse.Gates.rerun_in/2`
+(`packages/gatehouse/lib/gatehouse/gates.ex:1744-1748`) streams the rerun's
+output through `IO.stream(:stdio, :line)`, a unicode device, so a chunk
+that is not whole UTF-8 (a split multi-byte character or a binary byte)
+raises `ArgumentError` in `put_chars`, and the writer then dies with
+`:epipe`. It streams through `IO.binstream(:stdio, :line)` instead, which
+writes the bytes as they come. A gate's output is shown, never refused.
+Enforcement: the `testing/FR-1349` test in
+`packages/gatehouse/test/gatehouse/gates_test.exs` (task 1.2).
 
 ## Reuse record
 
