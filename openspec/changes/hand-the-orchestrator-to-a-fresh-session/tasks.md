@@ -75,7 +75,11 @@
 
 ## 6. The skill
 
-- [ ] 6.1 Write `coding-loop/FR-199/S1` to `S4` first in the plugin test and the name check, then change `SKILL.md`'s "Start of a session" to the brief, add the ledger-in-the-step rule, the `rev` and `already decided` rules, the compaction rule and the hand-off step, add `references/handoff.md`, and list the three tools in `references/tools.md`; keep `SKILL.md` under 300 lines; verify S1 to S4 and `coding-loop/FR-120/S1` to `S3`. Oracle: listing `brief` in the skill but not in `tools.md` passes S1 and fails S4, a skill that keeps the six reads beside the brief passes S1 and fails S2, and a skill that mentions `lease` anywhere fails S4.
+- [x] 6.1 Write `coding-loop/FR-199/S1` to `S4` first in the plugin test and the name check, then change `SKILL.md`'s "Start of a session" to the brief, add the ledger-in-the-step rule, the `rev` and `already decided` rules, the compaction rule and the hand-off step, add `references/handoff.md`, and list the three tools in `references/tools.md`; keep `SKILL.md` under 300 lines; verify S1 to S4 and `coding-loop/FR-120/S1` to `S3`. Oracle: listing `brief` in the skill but not in `tools.md` passes S1 and fails S4, a skill that keeps the six reads beside the brief passes S1 and fails S2, and a skill that mentions `lease` anywhere fails S4.
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/references/tools.md -- the `brief --orchestrator` row is deleted
+  Caught-by: ops/test/orchestrator_skill_names_test.exs:96 -- "the tool reference names the ledger, the brief and the hand-off, and no lease" (S4)
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md -- the start keeps `status`, `results`, `roadmap` and `metrics` beside the brief
+  Caught-by: packages/gatehouse_openspec/test/claude_plugin_orchestrator_handoff_test.exs:193 -- "starts a session with the brief alone" (S2)
 - [ ] 6.2 Write `coding-loop/FR-199/S5` to `S7` in `ops/test/orchestrator_skill_live_test.exs` against the stub loop server, three runs each; verify three of three. Oracle: deleting `references/handoff.md` from a copy of the skill makes S6's last line something other than `resume:` in at least one run, and deleting the `stale` rule makes S7's next call something other than `brief` in at least one run.
   Blocked: needs `mix lagrange.loop mcp` and a signed-in `claude -p`, as tasks 3.1 and 3.2 of `ship-the-orchestrator-skill`.
 

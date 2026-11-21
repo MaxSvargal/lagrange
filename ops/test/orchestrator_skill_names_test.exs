@@ -92,6 +92,20 @@ defmodule Ops.OrchestratorSkillNamesTest do
     assert failure =~ "tools/0"
   end
 
+  @tag scenario: "coding-loop/FR-199/S4"
+  test "the tool reference names the ledger, the brief and the hand-off, and no lease" do
+    tools = File.read!(Path.join(@skill, "references/tools.md"))
+    loop = Ops.SkillNames.draft_loop_names(@root)
+
+    for name <- ~w(ledger brief handoff) do
+      assert tools =~ ~r/`#{name}[` ]/, name
+      assert name in loop, name
+    end
+
+    refute tools =~ ~r/\blease\b/
+    refute "lease" in loop
+  end
+
   @tag scenario: "coding-loop/FR-121/S3"
   test "a tool reference that omits a deciding command fails, naming it and FR-009",
        %{tmp_dir: dir} do

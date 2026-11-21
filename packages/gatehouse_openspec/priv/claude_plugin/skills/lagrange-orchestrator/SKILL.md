@@ -46,22 +46,23 @@ files git ignores in this checkout only.
 
 ## Start of a session
 
-Do these before your first message to the operator, in parallel where
-you can:
+The loop runs without the session: you answer, approve and steer, and
+any session can hand off to a fresh one (`references/handoff.md`).
 
-1. Loop mode: `status`, `inbox --for orchestrator`, `inbox --for person`,
-   `results`, `roadmap`, `metrics`. Lane mode:
+1. Loop mode: `brief --orchestrator` is your first loop call and your
+   only state read. It holds loops, lanes, both inboxes, holds, the plan,
+   the latest decisions, the loop settings and each subject's `rev`;
+   never guess a number the settings hold. Lane mode:
    `mix gatehouse.openspec.roadmap --json`, `mix gatehouse.openspec.status`,
    `git log` of the base, open lanes and their branches.
-2. Read the product's loop settings (`loop:` in `.gatehouse.exs`): plan,
-   models per blast radius, `session_tokens`, `batch_tasks`, lanes,
-   staging host. Never guess a number the settings hold.
-3. Run `mix gatehouse.report --friction` (add `--transcripts DIR` when
-   you have the session files). Name its top five causes in your plan,
-   and give a lane to any cause whose count grew since the last report.
-4. Decide every orchestrator item you can (see "Decide or ask").
-5. Then write the operator one message: what moved, what you decided and
+2. Decide every orchestrator item you can (see "Decide or ask").
+3. Then write the operator one message: what moved, what you decided and
    why (one line each), what waits on the person, and your question batch.
+
+Always: the ledger in the step of the act; the `rev` you read on each
+steering command; on `stale` or `already decided`, read the brief again,
+never retry or undo; after a compaction, the brief first and files by
+range, never whole; at a `due:` of `handoff --check`, hand off.
 
 ## The cycle
 
@@ -78,8 +79,7 @@ Repeat until the operator stops you:
    arrives: a loop that waits on you sends no item.
 5. Report to the operator only when something changed for them: a
    decision of theirs is needed, a change landed, a deploy happened, a
-   hold was set. Keep reports short; evidence lives in the repository and
-   in `log`, not in chat.
+   hold was set. Keep reports short; evidence stays in the repository.
 
 Never end a turn with a question about process. Never stop because a
 deadline passed or a lane is slow: keep the next independent work
@@ -199,7 +199,9 @@ English, and commit. A decision that lives only in chat is lost.
 After each landing, digest, hand-back and staging deploy:
 
 1. Review it: read the reviewer's verdict and findings (`results`,
-   `transcript --task`), the diff summary, `metrics` for that tier. In
+   `transcript --task`), the diff summary, `metrics` for that tier, and
+   `mix gatehouse.report --friction`, giving a lane to any cause whose
+   count grew since the last report. In
    lane mode, review and land the hand-back with `lagrange-reviewer`
    (`references/lanes.md`).
 2. Look for: architecture that will not hold the next roadmap wave,
@@ -283,6 +285,8 @@ tightens targets, and loosening one takes a change
 
 - `references/tools.md`: every loop tool and mix command you use, with
   who may call it and when.
+- `references/handoff.md`: the brief, the ledger, the `rev`, compaction
+  and the hand-off.
 - `references/questions.md`: process, product and escalation, with
   examples and the exact escalation list.
 - `references/playbooks.md`: per item kind, what to do; drafting a

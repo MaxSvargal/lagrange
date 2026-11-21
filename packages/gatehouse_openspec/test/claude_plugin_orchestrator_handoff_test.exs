@@ -166,4 +166,55 @@ defmodule Gatehouse.OpenSpec.ClaudePluginOrchestratorHandoffTest do
              "export LAGRANGE_SESSION_ID=client"
            ]
   end
+
+  describe "the skill" do
+    @orchestrator Path.expand("../priv/claude_plugin/skills/lagrange-orchestrator", __DIR__)
+
+    @tag scenario: "coding-loop/FR-199/S1"
+    test "states the start and the hand-off" do
+      skill = File.read!(Path.join(@orchestrator, "SKILL.md"))
+      text = skill <> File.read!(Path.join(@orchestrator, "references/handoff.md"))
+
+      for phrase <- [
+            "brief --orchestrator",
+            "handoff --check",
+            "resume:",
+            "hand-off tool",
+            "never whole",
+            "last line"
+          ] do
+        assert text =~ phrase, phrase
+      end
+
+      assert length(String.split(skill, "\n")) < 300
+    end
+
+    @tag scenario: "coding-loop/FR-199/S2"
+    test "starts a session with the brief alone" do
+      [_, start] =
+        String.split(File.read!(Path.join(@orchestrator, "SKILL.md")), "## Start of a session")
+
+      [start | _] = String.split(start, ~r/^## /m)
+      [first_step] = Regex.run(~r/^1\. (.*?)(?=^2\. )/ms, start, capture: :all_but_first)
+
+      assert first_step =~ ~r/^Loop mode: `brief --orchestrator`/
+      for read <- ~w(status results roadmap metrics), do: refute(start =~ "`#{read}`", read)
+    end
+
+    @tag scenario: "coding-loop/FR-199/S3"
+    test "states the concurrency rules" do
+      text =
+        Enum.map_join(Path.wildcard(Path.join(@orchestrator, "**/*.md")), &File.read!/1)
+
+      for phrase <- [
+            "`rev`",
+            "`stale`",
+            "`already decided",
+            "read the brief again",
+            "the loop runs without the session"
+          ] do
+        assert String.downcase(text) =~ String.downcase(phrase), phrase
+      end
+    end
+  end
 end

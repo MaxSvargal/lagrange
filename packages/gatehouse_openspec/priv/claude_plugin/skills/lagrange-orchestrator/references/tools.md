@@ -28,6 +28,9 @@ even then: relay them only with the operator's explicit words.
 
 | Command | Use it for |
 |---|---|
+| `brief --orchestrator` (`--json`, `--read-only`) | the first loop call of a session and its only state read: loops, lanes, merge queue, waiting items, holds, plan, decisions, settings, `rev:`, `state-hash:`, presence |
+| `ledger list` | the open lane, merge and plan entries and the decisions |
+| `handoff --check [--compacted] [--context-tokens N] [--since TIME]` | whether a hand-off is due: `due: compaction`, `due: context`, `due: landings` or `due: none` |
 | `status` | loops, runs, holds, inbox, budget and pace, knobs, live sessions' peak context and budget left, orchestrator presence |
 | `inbox --for orchestrator` / `inbox --for person` / `inbox --wait SECONDS` | items waiting on a decision, with reason and evidence path; `--wait` returns when one opens |
 | `log` | run events, each with its actor |
@@ -57,6 +60,8 @@ even then: relay them only with the operator's explicit words.
 | `comment CHANGE TEXT` | a finding on a landed change; it becomes a follow-up draft |
 | `plan CHANGE --note TEXT` | send a running change back to its planner at the next task boundary |
 | `tune KNOB VALUE --reason TEXT` | move a knob within its bounds |
+| `ledger put KIND KEY TEXT [--rev R]` / `ledger done KIND KEY` | record a lane, merge, decision or plan step in the step of the act; `--rev` on a key that exists |
+| `handoff --reason R --next TEXT` | write your `next:` plan entry and print the `state-hash:` and the `resume:` line (`references/handoff.md`) |
 | `gc` (after `gc --dry-run`) | remove worktrees and branches of ended runs |
 | `stop --loop RUN [--reason TEXT]` | stop one live loop's unit now, never by hand with systemctl or kill; its worktree and commits stay, it ends stopped, not orphaned, and the loop host keeps its claim on the change |
 | `stop --loop RUN --release` | the same, and the claim is dropped so the watch may start the change again from the run's branch |
