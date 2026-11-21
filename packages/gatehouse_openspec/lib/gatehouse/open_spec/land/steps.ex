@@ -7,8 +7,14 @@ defmodule Gatehouse.OpenSpec.Land.Steps do
   the tree check, the compare-and-swap of the base (`coding-loop/FR-032`)
   and the review note. Each returns `:ok` (or a value) or `{:error, step,
   finding}`. The finish gate's commands go through a step runner, `fn step,
-  entry, lane -> :ok | {:error, finding} end`, so a test can stand in for
-  them.
+  entry, lane -> :ok | {:error, finding} | {:wait, finding} end`, so a test
+  can stand in for them. With `land: [proof: :remote]` in the lane's
+  `.gatehouse.exs` the prepush runs on the repository's remote seats
+  instead (`coding-loop/FR-682`): the host seats file's seats first, then
+  the others, each in their order, `proof_attempts` rounds
+  (default 5) `proof_retry_s` apart (default 60), and `{:wait, finding}`
+  when no seat ran it; the `:land_proof` override of `Gatehouse.Config`
+  (`seats:`, `start:`, `pause:`) stands in for the seats in a test.
   """
   @moduledoc tier: :internal
 
@@ -21,11 +27,87 @@ defmodule Gatehouse.OpenSpec.Land.Steps do
   def gate_steps, do: [:handback, :prepush]
 
   @doc "The default step runner: the real commands, run in the lane."
-  @spec run_step(atom(), map(), Path.t()) :: :ok | {:error, String.t()}
+  @spec run_step(atom(), map(), Path.t()) :: :ok | {:error, String.t()} | {:wait, String.t()}
   def run_step(:handback, _entry, lane), do: mix(lane, ["gatehouse.handback"])
 
   def run_step(:prepush, entry, lane) do
-    Gatehouse.HeavyRun.hold("land #{entry["branch"]}", fn -> mix(lane, ["prepush"]) end)
+    land = Gatehouse.Config.section(:land, lane)
+
+    case Keyword.get(land, :proof, :local) do
+      :remote ->
+        remote_prepush(lane, land)
+
+      :local ->
+        Gatehouse.HeavyRun.hold("land #{entry["branch"]}", fn -> mix(lane, ["prepush"]) end)
+
+      other ->
+        {:error,
+         "land: [proof: #{inspect(other)}] in .gatehouse.exs is neither :local nor :remote"}
+    end
+  end
+
+  # The exits of a started remote run that say nothing of the lane: 75 the
+  # run ended unread, 129 the host lost its client, 255 ssh lost the host.
+  @unproven [75, 129, 255]
+  @proof_attempts 5
+  @proof_retry_s 60
+
+  # `coding-loop/FR-682`: the lane's clean head goes to the remote seats,
+  # the host seats file's first (S5); a refusal or an unproven exit passes
+  # it to the next seat, a spent round pauses and tries the seats again, and
+  # spent rounds are `{:wait, finding}`, the entry left queued.
+  defp remote_prepush(lane, land) do
+    seams = Gatehouse.Config.override(:land_proof) || []
+
+    seats =
+      Keyword.get_lazy(seams, :seats, fn ->
+        Gatehouse.HeavyRun.Remote.seats(lane, host_first: true)
+      end)
+
+    start = Keyword.get(seams, :start, &Gatehouse.HeavyRun.Remote.start/3)
+    pause = Keyword.get(seams, :pause, &Process.sleep/1)
+    attempts = Keyword.get(land, :proof_attempts, @proof_attempts)
+    retry_ms = Keyword.get(land, :proof_retry_s, @proof_retry_s) * 1_000
+
+    if seats == [] do
+      {:wait, "no remote seat is named for #{lane}"}
+    else
+      prove(seats, lane, start, fn -> pause.(retry_ms) end, attempts)
+    end
+  end
+
+  defp prove(seats, lane, start, pause, left) do
+    case round(seats, lane, start, []) do
+      {:wait, _reasons} when left > 1 ->
+        pause.()
+        prove(seats, lane, start, pause, left - 1)
+
+      {:wait, reasons} ->
+        {:wait, "no seat proved the lane: " <> Enum.join(Enum.reverse(reasons), "; ")}
+
+      result ->
+        result
+    end
+  end
+
+  defp round([], _lane, _start, reasons), do: {:wait, reasons}
+
+  defp round([seat | rest], lane, start, reasons) do
+    named = "#{seat.name} (#{seat.host})"
+
+    case start.(seat, lane, "prepush") do
+      {:ran, 0} ->
+        :ok
+
+      {:ran, status} when status in @unproven ->
+        round(rest, lane, start, ["#{named}: exit #{status}" | reasons])
+
+      {:ran, status} ->
+        {:error, "prepush on #{named} exited #{status}"}
+
+      {:refused, reason} ->
+        round(rest, lane, start, ["#{named}: #{reason}" | reasons])
+    end
   end
 
   defp mix(lane, args) do
@@ -83,9 +165,13 @@ defmodule Gatehouse.OpenSpec.Land.Steps do
     end
   end
 
-  @doc "Runs the finish gate in `lane` through `runner`, stopping at the first red step."
+  @doc """
+  Runs the finish gate in `lane` through `runner`, stopping at the first red
+  step, or at the first step that could not run yet (`{:wait, step,
+  finding}`, `coding-loop/FR-682`).
+  """
   @spec gate(map(), Path.t(), function(), (atom() -> term())) ::
-          :ok | {:error, String.t(), String.t()}
+          :ok | {:error, String.t(), String.t()} | {:wait, String.t(), String.t()}
   def gate(entry, lane, runner, beat) do
     Enum.reduce_while(gate_steps(), :ok, fn step, :ok ->
       beat.(step)
@@ -93,6 +179,7 @@ defmodule Gatehouse.OpenSpec.Land.Steps do
       case runner.(step, entry, lane) do
         :ok -> {:cont, :ok}
         {:error, finding} -> {:halt, {:error, Atom.to_string(step), to_string(finding)}}
+        {:wait, finding} -> {:halt, {:wait, Atom.to_string(step), to_string(finding)}}
       end
     end)
   end
