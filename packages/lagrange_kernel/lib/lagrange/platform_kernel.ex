@@ -180,6 +180,8 @@ defmodule Lagrange.Platform.Kernel do
            former: ["<APP>_OPERATOR_TELEGRAM_CHAT_ID"]
          ]
        ]},
+      {:lagrange_kernel, Lagrange.Platform.Release.RehearsalExport,
+       [recipient: [type: {:or, [:string, nil]}, variable: "LAGRANGE_REHEARSAL_RECIPIENT"]]},
       {:lagrange_kernel, Lagrange.Platform.Drain,
        [
          start_paused: [

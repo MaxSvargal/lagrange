@@ -24,7 +24,9 @@
 
 ## 5. Moved behaviour
 
-- [ ] 5.1 Move the rehearsal export into the kernel and declare hosting's `reencrypt_credentials` rewrite. Verify `platform/FR-229/S1`. Oracle: without the rewrite, the export decrypts under the production key.
+- [x] 5.1 Move the rehearsal export into the kernel and declare hosting's `reencrypt_credentials` rewrite. Verify `platform/FR-229/S1`. Oracle: without the rewrite, the export decrypts under the production key. Done: rehearsal_rewrite_test.exs passes; the export moved to Lagrange.Platform.Release.RehearsalExport with the leak scan, /etc/<product> paths and the repo's app domains (SCR-002), and its tests came with it.
+  Fault-injection: packages/lagrange_hosting/lib/lagrange/hosting/extension.ex -- rehearsal_rewrites/0 returned []
+  Caught-by: packages/lagrange_hosting/test/lagrange/hosting/rehearsal_rewrite_test.exs -- "the exported credential opens under the rehearsal key and not the production key"
 - [x] 5.2 Add `rename_workers` to setup and the kernel's boot (design D10). Verify `platform/FR-230/S1`. Oracle: without the rewrite, the job is discarded for an unknown worker. Done: renamed_workers_test.exs passes; setup's rename_workers step already existed, the kernel's boot/0 now runs it too.
   Fault-injection: packages/lagrange_kernel/lib/lagrange/platform_kernel.ex -- boot no longer calls rename_workers
   Caught-by: packages/lagrange_kernel/test/lagrange/renamed_workers_test.exs -- "boot points an available job at the current module and the queue completes it"
