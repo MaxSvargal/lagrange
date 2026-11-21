@@ -13,7 +13,8 @@ defmodule Mix.Tasks.Lagrange.CodegenTest do
     def config, do: [otp_app: :fr330_shop]
   end
 
-  defmodule Thing do
+  @things ~S"""
+  defmodule Mix.Tasks.Lagrange.CodegenTest.Thing do
     use Ash.Resource,
       domain: Mix.Tasks.Lagrange.CodegenTest.Things,
       data_layer: AshPostgres.DataLayer
@@ -28,12 +29,20 @@ defmodule Mix.Tasks.Lagrange.CodegenTest do
     end
   end
 
-  defmodule Things do
+  defmodule Mix.Tasks.Lagrange.CodegenTest.Things do
     use Ash.Domain, validate_config_inclusion?: false
 
     resources do
       resource Mix.Tasks.Lagrange.CodegenTest.Thing
     end
+  end
+  """
+
+  alias Mix.Tasks.Lagrange.CodegenTest.Things
+
+  setup_all do
+    {_modules, _diagnostics} = Code.with_diagnostics(fn -> Code.compile_string(@things) end)
+    :ok
   end
 
   defmodule Stock do
