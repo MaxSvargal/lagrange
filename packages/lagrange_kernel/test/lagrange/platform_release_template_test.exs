@@ -187,7 +187,7 @@ defmodule Lagrange.Platform.Release.TemplateTest do
     path
   end
 
-  @tag subject: "Lagrange.Platform.Release.Template.build/3/product-lock"
+  @tag subject: "Lagrange.Platform.Release.Template.build/3/lock-drift-message"
   @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "two locks that differ on ash are named with both versions and the fix", %{tmp_dir: dir} do
     product = lock(dir, "product.lock", "3.37.2", "0.12.0")
