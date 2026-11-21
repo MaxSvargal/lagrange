@@ -37,6 +37,7 @@ defmodule Lagrange.Platform.Release.RehearsalExportTest do
   end
 
   describe "sanitize/1" do
+    @tag subject: "platform/FR-229/export-replaces-string-attributes-with-placeholders"
     test "a string attribute leaves the export as a placeholder" do
       kept = MapSet.new([{@table, "kind"}])
 
@@ -56,6 +57,7 @@ defmodule Lagrange.Platform.Release.RehearsalExportTest do
       assert [<<"r-", _::binary>>, 2] = doc["list"]
     end
 
+    @tag subject: "platform/FR-229/export-placeholders-keep-unique-indexes"
     test "equal values stay equal so unique indexes hold, and the salt decides the placeholder" do
       Ecto.Adapters.SQL.query!(
         Repo,
@@ -81,6 +83,7 @@ defmodule Lagrange.Platform.Release.RehearsalExportTest do
   describe "scan/1" do
     @describetag :tmp_dir
 
+    @tag subject: "platform/FR-229/export-scan-refuses-a-host-secret"
     test "a value planted from a fixture secrets directory refuses the export naming table and column",
          %{tmp_dir: dir} do
       secrets = Path.join(dir, "secrets")

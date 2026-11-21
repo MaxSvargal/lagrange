@@ -3,6 +3,8 @@ defmodule Lagrange.Hosting.RehearsalRewriteTest do
   # Sync: app_env -- the credential key is app env.
   use Lagrange.Platform.DataCase, async: false
 
+  import LagrangeTestKit.State, only: [global_config: 2]
+
   alias Lagrange.Platform.Release.RehearsalExport
 
   @table "rehearsal_credentials"
@@ -10,19 +12,9 @@ defmodule Lagrange.Hosting.RehearsalRewriteTest do
   @rehearsal Base.encode64(String.duplicate("r", 32))
   @target %{table: @table, schema: nil, pk: "id", columns: ["secret"]}
 
-  defp key(encoded) do
-    Application.put_env(:ash_sandbox, AshSandbox.EncryptedSecret, key: encoded)
-  end
+  defp key(encoded), do: global_config(:ash_sandbox, [{AshSandbox.EncryptedSecret, key: encoded}])
 
   setup do
-    previous = Application.get_env(:ash_sandbox, AshSandbox.EncryptedSecret)
-
-    on_exit(fn ->
-      if previous,
-        do: Application.put_env(:ash_sandbox, AshSandbox.EncryptedSecret, previous),
-        else: Application.delete_env(:ash_sandbox, AshSandbox.EncryptedSecret)
-    end)
-
     key(@production)
     {:ok, stored} = AshSandbox.EncryptedSecret.dump_to_native("production-password", [])
 
@@ -62,6 +54,7 @@ defmodule Lagrange.Hosting.RehearsalRewriteTest do
     assert :error = AshSandbox.EncryptedSecret.cast_stored(stored, [])
   end
 
+  @tag subject: "platform/FR-229/hosting-declares-the-rewrite-by-name"
   test "hosting declares the rewrite by name" do
     assert [{"reencrypt_credentials", _}] = Lagrange.Hosting.Extension.rehearsal_rewrites()
   end

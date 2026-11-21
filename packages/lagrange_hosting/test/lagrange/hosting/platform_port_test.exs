@@ -44,12 +44,14 @@ defmodule Lagrange.Hosting.PlatformPortTest do
     assert Workspace.registries() == [{Lagrange.Hosting.StatusWatcher.Registry, :sandbox_watcher}]
   end
 
+  @tag subject: "platform/FR-231/without-hosting-nothing-is-hosted"
   test "without hosting registered, nothing is hosted" do
     with_config(:lagrange_kernel, product: Bare)
 
     assert Workspace.registries() == []
   end
 
+  @tag subject: "platform/FR-231/a-configured-port-wins"
   test "a port the product configures wins" do
     with_config(:lagrange_kernel, product: Hosted)
     with_config(:lagrange_engine, [{Lagrange.Engine, hooks: [hosting: Own]}])
