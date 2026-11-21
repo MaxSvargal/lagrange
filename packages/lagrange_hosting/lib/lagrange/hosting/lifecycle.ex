@@ -388,7 +388,7 @@ defmodule Lagrange.Hosting.Lifecycle do
   defp await_if_waiting(started, _starting), do: {:ok, started}
 
   defp launch(mechanism, sandbox) do
-    case ExSandbox.start(mechanism, sandbox) do
+    case start_or_launch(mechanism, sandbox) do
       {:ok, %ExSandbox.Sandbox{} = started} ->
         {:ok, started}
 
@@ -413,6 +413,21 @@ defmodule Lagrange.Hosting.Lifecycle do
 
       {:error, reason} ->
         {:error, reason}
+    end
+  end
+
+  # A stopped sandbox placed on a gateway that never ran it is launched there
+  # afresh: its workspace is shared, its own storage holds only caches.
+  defp start_or_launch(mechanism, sandbox) do
+    with {:error, _reason} = error <- ExSandbox.start(mechanism, sandbox) do
+      case ExSandbox.status(mechanism, sandbox) do
+        {:ok, :absent} ->
+          with {:ok, provisioned} <- ExSandbox.provision(mechanism, sandbox),
+               do: ExSandbox.start(mechanism, provisioned)
+
+        _known ->
+          error
+      end
     end
   end
 
