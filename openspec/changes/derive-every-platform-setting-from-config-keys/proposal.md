@@ -94,6 +94,11 @@ None.
   - `lagrange_payments.install.ex:174-199` appends `System.get_env("STRIPE_SECRET_KEY")`, the YooKassa and the Ameriabank reads.
   - `Lagrange.Mailer.UnisenderGo.Credential` (`packages/lagrange_kernel/lib/lagrange/mailer/unisender_go/credential.ex:28`) reads its key itself.
   - `Lagrange.Accounts.Notification.Telegram.register/0` (`packages/lagrange_kernel/lib/lagrange/accounts/notification/telegram.ex:92`) names `TELEGRAM_BOT_TOKEN` in its error, but no row declares it.
+- **Axonn's read-config lane, 2026-11-21** (`axonn@lane/read-config-and-routes-through-extensions`, its design D1 and tasks 1.2, 1.3 and 2.6). It deleted every `runtime.exs` re-read a framework row covers; these reads stay in Axonn until a row holds them:
+  - five `Axonn.Environment` rows stay because the framework row reads the variable but carries no `former:`: `AXONN_BROWSER_ROOT`, `AXONN_SANDBOX_GATEWAY_SOCKET`, `AXONN_SANDBOX_MECHANISMS`, `AXONN_SANDBOX_PREWARM` and `AXONN_SANDBOX_TOOLCHAIN`;
+  - hosting's tenant database: `maintenance_database: "postgres"`, the dev and test port defaults (5434 and 5432, with the `LAGRANGE_TEST_DB_*` fallbacks), and `Lagrange.Hosting.Credentials`' `host_from_sandbox` for a socket dir;
+  - the production `:beam` slice (`<app>-sandbox.slice`, the OOM score) and `AXONN_SANDBOX_DEFAULT_ALLOWLIST`;
+  - the endpoint's `server: true` in a release, which no row writes, so `runtime.exs` keeps `config :axonn_web, AxonnWeb.Endpoint, server: true`.
 
 ## Consumers
 
