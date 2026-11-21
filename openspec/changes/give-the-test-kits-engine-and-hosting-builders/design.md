@@ -44,11 +44,14 @@ The engine kit is `Lagrange.Engine.Test` with `Lagrange.Engine.Test.Generators`,
 - **Rejected: adding `:agent_runs` to `Lagrange.Engine.Binding`.** The run port is read through configuration by design (its moduledoc, "Binding"). A second lookup path would make the two disagree.
 - **Rejected: leaving Axonn's dispatcher.** It exists only because the default had to be named, and the default is internal.
 
-### D4. Recorded runs are tested in the engine
+### D4. Recorded runs are tested in the engine (decided 2026-11-21)
+
+Decided 2026-11-21 by the orchestrator under the operator's standing best-practice instruction: option (a). `agents/FR-406` and `agents/FR-420`–`FR-422` state engine behaviour, the code is Lagrange's, and no Lagrange test covers it today, so Lagrange's engine suite tests them and Axonn retires them. Reelsberry gets the same guarantee with no test of its own.
+
 
 Three tests move into `packages/lagrange_engine/test/lagrange/engine/recorded_runs_test.exs`, with their builders in the engine's `test/support`: keeping a recorded run, serving a replay from it, and refusing it across tenants. They cover `Executor.Recording` and `Evals.Replay`, which no engine test names today. Axonn retires its `agents/FR-406` and `agents/FR-420`–`FR-422` scenarios through a change of its own, and deletes `recorded_runs.ex`, `reuse_harness.ex` and the promoted tests.
 
-- **Rejected: publishing `record_run/2` and `replay/2` builders.** Products would keep testing engine behaviour the engine does not test. See Open Question 1.
+- **Rejected: (b) Axonn keeps the scenarios, and the engine kit publishes `record_run/2` and `replay/2` builders.** Products would keep testing engine behaviour the engine does not test, and each new product would copy the tests.
 
 ### D5. Hosting builders
 
@@ -101,6 +104,4 @@ Three tests move into `packages/lagrange_engine/test/lagrange/engine/recorded_ru
 
 ## Open Questions
 
-1. Where do `agents/FR-406` and `agents/FR-420`–`FR-422` belong: in Axonn or in Lagrange?
-   - Options: (a) Lagrange, since they state engine behaviour: Lagrange's engine suite tests them and Axonn retires them; (b) Axonn keeps them, and the engine kit publishes `record_run/2` and `replay/2` builders for its tests.
-   - Recommendation: (a). The code is Lagrange's, no Lagrange test covers it today, and Reelsberry would get the same guarantee for free.
+None.
