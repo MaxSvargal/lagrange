@@ -1,9 +1,13 @@
 ## 1. The route
 
-- [ ] 1.1 Write `coding-loop/FR-723/S1`, `S2`, `S3`, `S4` and `S5` first in `packages/lagrange_loop/test/lagrange/loop/gate_route_test.exs`. Use stubbed `ssh` reports through `GATEHOUSE_HEAVY_SEATS`, a `GATEHOUSE_LOADAVG` file and a remote command script. S1, S3 and S4 are red on the base, which always runs the local gate. Then add `Lagrange.Loop.Gate.Route` (design D2) and the remote run with its fallback, log and verdict (design D1, D3, D4) to `Lagrange.Loop.Gate.check/4`. Oracle: a route that ignores the over-ceiling fallback passes S2 and S5 and fails S1. {tokens: 70000}
+- [x] 1.1 Write `coding-loop/FR-723/S1`, `S2`, `S3`, `S4` and `S5` first in `packages/lagrange_loop/test/lagrange/loop/gate_route_test.exs`. Use stubbed `ssh` reports through `GATEHOUSE_HEAVY_SEATS`, a `GATEHOUSE_LOADAVG` file and a remote command script. S1, S3 and S4 are red on the base, which always runs the local gate. Then add `Lagrange.Loop.Gate.Route` (design D2) and the remote run with its fallback, log and verdict (design D1, D3, D4) to `Lagrange.Loop.Gate.check/4`. Oracle: a route that ignores the over-ceiling fallback passes S2 and S5 and fails S1. {tokens: 70000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/gate_route_test.exs test/lagrange/loop/gate_remote_test.exs test/lagrange/loop/gate_check_test.exs test/lagrange/loop/gate_log_test.exs` green.
-- [ ] 1.2 After 1.1, write `coding-loop/FR-723/S6` first in the same file. It is red while a local precommit records nothing. Then record a local precommit's seconds as `mix precommit` under the queue lock (design D4). Oracle: recording a remote run's seconds too makes S1's local duration the remote one. {tokens: 20000}
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/gate/route.ex -- `fallback/5` returns the local decision as it came, with no over-ceiling fallback
+  Caught-by: coding-loop/FR-723/S1 (the remote command never runs; S3, S4 and S6 fail too)
+- [x] 1.2 After 1.1, write `coding-loop/FR-723/S6` first in the same file. It is red while a local precommit records nothing. Then record a local precommit's seconds as `mix precommit` under the queue lock (design D4). Oracle: recording a remote run's seconds too makes S1's local duration the remote one. {tokens: 20000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/gate_route_test.exs` green.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/gate.ex -- a started remote run also appends its seconds to the seat history
+  Caught-by: coding-loop/FR-723/S6 (the history holds two `mix precommit` rows)
 
 ## 2. Gates
 
