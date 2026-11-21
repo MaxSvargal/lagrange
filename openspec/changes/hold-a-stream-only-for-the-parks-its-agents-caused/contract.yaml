@@ -1,0 +1,24 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-715/S1
+    test: test/lagrange/loop/stream_own_parks_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-715/S2
+    test: test/lagrange/loop/stream_own_parks_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-715/S3
+    test: test/lagrange/loop/stream_own_parks_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-716/S1
+    test: test/lagrange/loop/host_park_item_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-716/S2
+    test: test/lagrange/loop/host_park_item_test.exs
+    app: lagrange_loop

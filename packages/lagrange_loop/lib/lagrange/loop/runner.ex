@@ -815,6 +815,9 @@ defmodule Lagrange.Loop.Runner do
           "checkout:#{change}"
         )
 
+      {:error, :push, detail} ->
+        park(st, change, "the landing pushed nothing: " <> detail, "push:#{change}")
+
       {:error, :queue, detail} ->
         park(
           st,
@@ -879,7 +882,7 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp push(st, base) do
-    if st.config[:push] == true do
+    if st.config[:push] == true and Land.mirror(st.root) == :ok do
       match?({:ok, _}, Git.run(st.root, ["push", "origin", base], env: Git.runner_env()))
     else
       false

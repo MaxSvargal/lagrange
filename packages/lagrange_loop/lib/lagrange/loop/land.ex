@@ -8,8 +8,11 @@ defmodule Lagrange.Loop.Land do
   rebases and grades again. With `push: true` the base follows the fetched
   `origin` first, and M goes to `origin`'s `main` and `green` in one atomic
   push leased on OLD and the fetched `green` before the swap; a refused
-  lease is a moved base. A conflict, a red gate or a checkout whose
-  uncommitted files block the fast-forward leaves the base unchanged.
+  lease is a moved base. A push goes only to a mirror on this machine
+  (`coding-loop/FR-685`): an `origin` whose push URL is not a local path
+  fails the landing at step `push` before any fetch. A conflict, a red
+  gate, a refused push or a checkout whose uncommitted files block the
+  fast-forward leaves the base unchanged.
   `queued/5` lands through the repository's one land queue
   (`coding-loop/FR-155`), taking its turn after the entries queued before it.
   """
@@ -26,14 +29,39 @@ defmodule Lagrange.Loop.Land do
   branch `base`. Options: `:subject` (the merge's subject), `:body`,
   `:grade` (`fn worktree -> check end`, a map with `:passed` and
   `:findings`; default passes), `:attempts`, `:push`. `{:ok, m}`, or
-  `{:error, :conflict | :gate | :checkout, detail}` with the base
+  `{:error, :conflict | :gate | :checkout | :push, detail}` with the base
   unchanged and the worktree back on `branch`.
   """
   @spec land(Path.t(), Path.t(), String.t(), String.t(), keyword()) ::
           {:ok, String.t()} | {:error, atom(), term()}
   def land(root, worktree, branch, base, opts \\ []) do
     grade = Keyword.get(opts, :grade, fn _ -> %{passed: true, findings: []} end)
-    attempt(root, worktree, branch, base, grade, opts, Keyword.get(opts, :attempts, @attempts))
+
+    with :ok <- if(opts[:push] == true, do: mirror(root), else: :ok) do
+      attempt(root, worktree, branch, base, grade, opts, Keyword.get(opts, :attempts, @attempts))
+    end
+  end
+
+  @doc """
+  `:ok` when `origin`'s push URL names a path on this machine, an absolute
+  path or a `file://` URL: the host's mirror (`coding-loop/FR-685`).
+  Otherwise `{:error, :push, detail}` naming the URL; a loop never pushes
+  there.
+  """
+  @spec mirror(Path.t()) :: :ok | {:error, :push, String.t()}
+  def mirror(root) do
+    case Git.run(root, ["remote", "get-url", "--push", "origin"]) do
+      {:ok, url} ->
+        if String.starts_with?(url, ["/", "file://"]),
+          do: :ok,
+          else:
+            {:error, :push,
+             "origin's push URL #{url} is not a path on this machine; " <>
+               "a loop pushes only to the mirror on its host"}
+
+      {:error, {_, out}} ->
+        {:error, :push, "origin has no push URL: " <> String.trim(out)}
+    end
   end
 
   @doc """
@@ -57,8 +85,9 @@ defmodule Lagrange.Loop.Land do
     end
   end
 
-  # A run that ended at another live owner's entry leaves this branch queued:
-  # wait for the next turn. One that ended at a failed entry stops here and
+  # A run that ended at another live owner's entry, or at an entry whose
+  # proof found no seat yet (`coding-loop/FR-682`), leaves this branch
+  # queued: wait for the next turn. One that ended at a failed entry stops here and
   # takes this branch out of the queue, so no lander waits on it.
   defp turn(root, branch, run_opts) do
     {status, outcomes} = Queue.run(root, run_opts)
@@ -68,7 +97,7 @@ defmodule Lagrange.Loop.Land do
         result
 
       nil ->
-        if status == :ok and Enum.any?(Queue.queue(root), &(&1["branch"] == branch)) do
+        if status in [:ok, :waiting] and Enum.any?(Queue.queue(root), &(&1["branch"] == branch)) do
           Process.sleep(@queue_poll_ms)
           turn(root, branch, run_opts)
         else

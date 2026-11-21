@@ -1,0 +1,24 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-717/S1
+    test: test/lagrange/loop/same_ask_lift_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-717/S2
+    test: test/lagrange/loop/same_ask_lift_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-718/S1
+    test: test/lagrange/loop/host_failure_restart_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-718/S2
+    test: test/lagrange/loop/host_failure_restart_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-718/S3
+    test: test/lagrange/loop/host_failure_restart_test.exs
+    app: lagrange_loop

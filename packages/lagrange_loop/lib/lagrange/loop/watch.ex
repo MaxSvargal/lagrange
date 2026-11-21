@@ -82,6 +82,7 @@ defmodule Lagrange.Loop.Watch do
       diverged(root, config, base, fetched)
       _ = Lagrange.Loop.Land.follow(root, base, config[:push] == true and base == "main")
       commit = Git.run!(root, ["rev-parse", base <> "^{commit}"])
+      _ = Lagrange.Loop.AfterLanding.run(root, config, commit)
       view = view(root, commit, opts)
 
       case Pin.settings(root, base, fn -> Gatehouse.OpenSpec.settings(view) end) do
