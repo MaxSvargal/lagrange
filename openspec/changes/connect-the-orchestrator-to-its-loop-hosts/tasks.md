@@ -1,17 +1,29 @@
 ## 0. Order
 
-- [ ] 0.1 Before this change starts, land `drive-a-loop-from-a-chat-within-limits` task 1.2 (the loop's MCP server) and `hand-the-orchestrator-to-a-fresh-session` (the brief); their priorities are set ahead of this change. Verify: both are `implemented` or their tasks named here are ticked on the base this change starts from.
+- [x] 0.1 Before this change starts, land `drive-a-loop-from-a-chat-within-limits` task 1.2 (the loop's MCP server) and `hand-the-orchestrator-to-a-fresh-session` (the brief); their priorities are set ahead of this change. Verify: both are `implemented` or their tasks named here are ticked on the base this change starts from.
+  {no-behavior: an order check; no logic}
+  `drive-a-loop-from-a-chat-within-limits` 1.2 (`mix lagrange.loop mcp`) is ticked, and every task of `hand-the-orchestrator-to-a-fresh-session` but the live tier 6.2 and its gates 7.1, so the brief is in.
 
 ## 1. Hosts and the install
 
-- [ ] 1.1 Write `coding-loop/FR-404/S1` to `S4` first, then add `hosts`, `hosts add`, `hosts check` and `hosts remove` to `mix lagrange.loop` over a `Lagrange.Loop.Hosts` module, with the SSH call behind a behaviour the tests script; verify S1 to S4; oracle: keying by the root path when an origin exists fails S2, and accepting a target with a password fails S4.
+- [x] 1.1 Write `coding-loop/FR-404/S1` to `S4` first, then add `hosts`, `hosts add`, `hosts check` and `hosts remove` to `mix lagrange.loop` over a `Lagrange.Loop.Hosts` module, with the SSH call behind a behaviour the tests script; verify S1 to S4; oracle: keying by the root path when an origin exists fails S2, and accepting a target with a password fails S4.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/hosts.ex -- key by the root path when an origin exists
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/hosts_test.exs:55 -- "two clones share their hosts" (coding-loop/FR-404/S2)
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/hosts.ex -- accept an ssh target holding a password
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/hosts_test.exs:96 -- "no secret reaches the file" (coding-loop/FR-404/S4)
 - [ ] 1.2 Install Codex on a scratch account and record where it loads repository skills and how it reads user-scope MCP servers; correct design D3 if they differ, then add the `codex` target to `Gatehouse.OpenSpec.SkillsInstall`. Verify: a `MEASURED` line with the Codex version, and the scratch Codex session lists `lagrange-orchestrator`.
 - [ ] 1.3 Write `coding-loop/FR-405/S1` to `S3` first, then make `mix lagrange_gen.install` compose the skills install with detection and `--agents`, and keep the per-host MCP entries from `hosts add` and `hosts remove`; verify S1 to S3; oracle: writing the entries into `.mcp.json` of the product fails S2.
 
 ## 2. The picture
 
-- [ ] 2.1 Write `coding-loop/FR-407/S1` to `S3` first, then add `dashboard [--json]` composing the existing commands read-only, with `unavailable` sections and the 24 KB cap; verify S1 to S3; oracle: falling back to the previous friction report fails S2, and cutting the oldest drafts instead of keeping the newest fails S3.
-- [ ] 2.2 Add `hosts` and `dashboard` to the loop's MCP tool list and to `references/tools.md`; verify the name check of `coding-loop/FR-121` passes over the shipped skill.
+- [x] 2.1 Write `coding-loop/FR-407/S1` to `S3` first, then add `dashboard [--json]` composing the existing commands read-only, with `unavailable` sections and the 24 KB cap; verify S1 to S3; oracle: falling back to the previous friction report fails S2, and cutting the oldest drafts instead of keeping the newest fails S3.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/dashboard.ex -- a failing friction report falls back to earlier figures
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/dashboard_test.exs:92 -- "a failing source is named, not filled" (coding-loop/FR-407/S2)
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/dashboard.ex -- the cap keeps the oldest drafts and cuts the newest
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/dashboard_test.exs:115 -- "the picture keeps its cap" (coding-loop/FR-407/S3)
+- [x] 2.2 Add `hosts` and `dashboard` to the loop's MCP tool list and to `references/tools.md`; verify the name check of `coding-loop/FR-121` passes over the shipped skill.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/mcp.ex -- `dashboard` left out of the tool list
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/mcp_server_test.exs:214 -- "the tools are the commands but mcp and setup, and list over the protocol" (coding-loop/FR-121)
 
 ## 3. The skill
 

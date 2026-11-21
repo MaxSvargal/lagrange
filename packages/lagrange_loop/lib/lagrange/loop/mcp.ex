@@ -57,7 +57,10 @@ defmodule Lagrange.Loop.Mcp do
     {"state",
      "classes | check | memory --dir PATH: the classes of orchestration state, the check of their writers, the project facts in memory"},
     {"view", "decisions|queue [--out PATH] | --check [--dir DIR]: the view files of the ledger"},
-    {"import", "decisions PATH: imports a decision log file into the ledger once"}
+    {"import", "decisions PATH: imports a decision log file into the ledger once"},
+    {"hosts",
+     "[--json] | add NAME SSH_TARGET --dir PATH [--default] | check [NAME] [--json] | remove NAME: the person's loop hosts of this product"},
+    {"dashboard", "[--json] [--host NAME | --all]: the opening picture, read-only, under 24 KB"}
   ]
 
   @doc "The tool names, one per `mix lagrange.loop` command but `mcp` and `setup`."

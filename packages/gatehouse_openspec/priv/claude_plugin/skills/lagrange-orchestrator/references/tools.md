@@ -29,6 +29,8 @@ even then: relay them only with the operator's explicit words.
 | Command | Use it for |
 |---|---|
 | `brief --orchestrator` (`--json`, `--read-only`) | the first loop call of a session and its only state read: loops, lanes, merge queue, waiting items, holds, plan, decisions, settings, `rev:`, `state-hash:`, presence |
+| `dashboard --json` (`--host NAME`, `--all`) | the opening picture in one read: host, situation, waiting, metrics, observations, proposals, in work; a section that failed says unavailable |
+| `hosts` / `hosts check [NAME] --json` | the person's loop hosts of this product, and what each can do: ready, no_loop, unreachable or denied |
 | `ledger list` | the open lane, merge and plan entries and the decisions |
 | `view decisions`, `view queue`, `view --check` | the decision log and the merge queue rendered for a person, and the check that reports a hand edit; never read back |
 | `handoff --check [--compacted] [--context-tokens N] [--since TIME]` | whether a hand-off is due: `due: compaction`, `due: context`, `due: landings` or `due: none` |
