@@ -75,6 +75,10 @@ None.
   - `Lagrange.Product.Shape.children/1` reports a child beyond `Lagrange.Platform`, `Phoenix.PubSub` and `*.Endpoint` unless a departure names it.
   - `Lagrange.Platform.Kernel.operator_commands/0` (`platform_kernel.ex:40-55`) declares five operator functions and `telegram.register`, but not the backfill.
   - The AI gateway's `:app_hosting` check needs no work. `Lagrange.Hosting.Extension` provides `:app_hosting` and contributes `/gateway/v1` only when it is registered, so the hand-written `held/2` in `axonn@3c750c545:apps/axonn_web/lib/axonn_web/gateway_router.ex:23-24` goes away with the router.
+- **Axonn's read-config lane, 2026-11-21** (`axonn@lane/read-config-and-routes-through-extensions`, tasks 2.5 and 3.2):
+  - Axonn registers `Axonn.Release` as an extension only to declare the `provisioner`, `seed_skills` and `seed_templates` setup steps. Hosting declares `db.provisioner` as an operator command but no `provisioner` setup step, so every hosting product writes that step itself.
+  - Registering both kits needs `apps/axonn/mix.exs` to depend on `lagrange_web_kit` and `lagrange_admin_kit`, because `Axonn.Product` names their extension modules; the product app otherwise compiles without the web apps.
+  - `axonn.operators.backfill_studio_accounts` is the one operator mix task the lane could not delete.
 
 ## Consumers
 
