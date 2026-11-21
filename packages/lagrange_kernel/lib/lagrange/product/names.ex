@@ -12,7 +12,8 @@ defmodule Lagrange.Product.Names do
   alias Lagrange.Product.Info
 
   @provisioner_role "lagrange_provisioner"
-  @reads [:variable, :required_in, :not_in, :parse, :former]
+  @reads [:variable, :required_in, :not_in, :parse, :former, :example]
+  @placeholder Base.encode64(<<0::384>>)
 
   @typedoc "Where a setting lives. A `nil` key is the option directly under the app."
   @type setting :: {app :: atom(), key :: atom() | nil, option :: atom()}
@@ -25,7 +26,8 @@ defmodule Lagrange.Product.Names do
           not_in: [atom()],
           default: term(),
           parse: (String.t() -> term()) | nil,
-          former: [String.t()]
+          former: [String.t()],
+          example: String.t() | nil
         }
 
   @typedoc "One variable a product's host playbook writes (`deployment/FR-122`)."
@@ -89,7 +91,8 @@ defmodule Lagrange.Product.Names do
         not_in: Keyword.get(spec, :not_in, []),
         default: spec[:default],
         parse: spec[:parse],
-        former: Enum.map(Keyword.get(spec, :former, []), &String.replace(&1, "<APP>", prefix))
+        former: Enum.map(Keyword.get(spec, :former, []), &String.replace(&1, "<APP>", prefix)),
+        example: spec[:example]
       }
     end
   end
@@ -108,6 +111,23 @@ defmodule Lagrange.Product.Names do
         required: Enum.any?(rows, &(:prod in &1.required_in)),
         former: rows |> Enum.flat_map(& &1.former) |> Enum.uniq()
       }
+    end)
+  end
+
+  @doc """
+  Each variable a registered row of `product` requires in `env` with no default, mapped to
+  the row's `example:`, else a 64-character placeholder (`testing/FR-1463`). A prod config
+  test hands it to `LagrangeTestKit.Env.with_env/1`.
+  """
+  @spec example_env(module(), atom()) :: %{String.t() => String.t()}
+  def example_env(product, env) do
+    product
+    |> rows()
+    |> Enum.filter(&(&1.variable && env in &1.required_in && env not in &1.not_in))
+    |> Enum.filter(&is_nil(&1.default))
+    |> Enum.group_by(& &1.variable, & &1.example)
+    |> Map.new(fn {variable, examples} ->
+      {variable, Enum.find(examples, @placeholder, &is_binary/1)}
     end)
   end
 

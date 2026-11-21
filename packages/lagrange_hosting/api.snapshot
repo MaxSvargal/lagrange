@@ -265,6 +265,7 @@ fun Lagrange.Hosting.Registry.mechanisms/0
 fun Lagrange.Hosting.Registry.required_callbacks/0
 fun Lagrange.Hosting.Registry.resolve/1
 fun Lagrange.Hosting.Registry.stacks/0
+fun Lagrange.Hosting.Release.sandbox_boot/1
 fun Lagrange.Hosting.Restore.ref/1
 fun Lagrange.Hosting.Restore.restore/1
 fun Lagrange.Hosting.Restore.restore/2
@@ -603,6 +604,7 @@ module Lagrange.Hosting.ReapStorage
 module Lagrange.Hosting.Reconcile
 module Lagrange.Hosting.ReencryptCredentials
 module Lagrange.Hosting.Registry
+module Lagrange.Hosting.Release
 module Lagrange.Hosting.Restore
 module Lagrange.Hosting.RestoreGaps
 module Lagrange.Hosting.Routing
