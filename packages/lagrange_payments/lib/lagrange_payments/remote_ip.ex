@@ -69,5 +69,5 @@ defmodule LagrangePayments.RemoteIp do
   defp to_integer(address) when tuple_size(address) == 8,
     do: address |> Tuple.to_list() |> Enum.reduce(0, &((&2 <<< 16) + &1))
 
-  defp trusted, do: Application.get_env(:lagrange_payments, :trusted_proxies, @private)
+  defp trusted, do: LagrangePayments.Config.get_env(:trusted_proxies, @private)
 end

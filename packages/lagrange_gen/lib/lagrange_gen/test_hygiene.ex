@@ -55,7 +55,8 @@ defmodule LagrangeGen.TestHygiene do
          [{Application, :put_env}, {Application, :put_all_env}, {Application, :delete_env}]},
       trees: :tests,
       instead: "LagrangeTestKit.Config.with_config/2",
-      hint: "or a `config:` tag",
+      hint:
+        "or a `config:` tag; for a process the application started, `LagrangeTestKit.Owner.allow/2` first",
       anchor: "explicit-collaborators",
       since: "derive-races-and-declare-test-state"
     },

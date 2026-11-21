@@ -81,6 +81,12 @@ defmodule LagrangeTestKit do
       example: "test/examples/with_config_test.exs"
     },
     %{
+      entry: {LagrangeTestKit.Owner, :allow, 2},
+      practice: "explicit-collaborators",
+      replaces: [:put_env],
+      example: "test/lagrange_test_kit/owner_allow_test.exs"
+    },
+    %{
       entry: {LagrangeTestKit.Env, :with_env, 1},
       practice: "explicit-environment",
       replaces: [:os_env],

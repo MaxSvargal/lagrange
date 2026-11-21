@@ -76,7 +76,7 @@ defmodule LagrangeHosting.MixProject do
       {:lagrange_storage, path: "../lagrange_storage", env: Mix.env()},
       {:lagrange_resource, path: "../lagrange_resource", env: Mix.env()},
       {:lagrange_model_access, path: "../lagrange_model_access", env: Mix.env()},
-      {:lagrange_payments, path: "../lagrange_payments"},
+      {:lagrange_payments, path: "../lagrange_payments", env: Mix.env()},
       {:lagrange_app, path: "../lagrange_app"},
       {:lagrange_browser, path: "../lagrange_browser", env: Mix.env()},
       {:boundary, "~> 0.10", runtime: false},
