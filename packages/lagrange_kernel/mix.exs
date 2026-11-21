@@ -98,6 +98,13 @@ defmodule LagrangeKernel.MixProject do
   end
 
   defp lockfile do
+    case System.get_env("LAGRANGE_TEMPLATE_LOCKFILE") do
+      nil -> kernel_lockfile()
+      path -> path
+    end
+  end
+
+  defp kernel_lockfile do
     umbrella = Path.expand("../../mix.lock", __DIR__)
     if File.regular?(umbrella), do: umbrella, else: "mix.lock"
   end

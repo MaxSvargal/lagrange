@@ -5,7 +5,10 @@ defmodule Lagrange.Product.Wiring do
   another use of its path in any source file, a config import from outside
   the product's `config/` other than a package's `priv/` file found through
   `Mix.Project.deps_paths/0`, and a test helper naming a package's migrations
-  directory. `findings/1` adds a suite on the kit whose `test` alias starts the application
+  directory. `findings/1` adds each `config/*.exs` line that reads
+  `LAGRANGE_PATH` or builds a path into `deps/lagrange/packages` and each
+  stylesheet line under `assets/` that names that path (`platform/FR-331`),
+  a suite on the kit whose `test` alias starts the application
   (`testing/FR-920`), a root pin written as a literal git dependency
   (`platform/FR-271`) and the product's departures from the standard shape
   (`platform/FR-093`).
@@ -20,16 +23,45 @@ defmodule Lagrange.Product.Wiring do
                  "write it as {:lagrange, lagrange_source(git: URL, ref: REF)}, as " <>
                  "`mix lagrange_kernel.upgrade` does"
 
+  @checkout_packages "deps/lagrange/packages"
+  @config_path_form "names the framework checkout; reach the package through " <>
+                      "Mix.Project.deps_paths()[:PACKAGE] (platform/FR-321)"
+  @stylesheet_path_form "names the framework checkout; " <>
+                          ~s(@import "./lagrange_sources.css"; and run ) <>
+                          "mix lagrange_web_kit.sources (platform/FR-321)"
+
   @type finding :: {path :: String.t(), line :: pos_integer(), message :: String.t()}
 
   @doc "The findings in the product at `root`, by path and line."
   @spec findings(Path.t()) :: [finding()]
   def findings(root) do
+    named = Enum.flat_map(sources(root), &file_findings(&1, File.read!(Path.join(root, &1))))
+    lines = MapSet.new(named, fn {path, line, _message} -> {path, line} end)
+
     checkout(root) ++
-      Enum.flat_map(sources(root), &file_findings(&1, File.read!(Path.join(root, &1)))) ++
+      named ++
+      Enum.reject(path_forms(root), &MapSet.member?(lines, {elem(&1, 0), elem(&1, 1)})) ++
       starting_suites(root) ++
       root_pin(root) ++
       Lagrange.Product.Shape.findings(root)
+  end
+
+  defp path_forms(root) do
+    configs =
+      for path <- root |> Path.join("config/*.exs") |> Path.wildcard() |> Enum.sort(),
+          {text, line} <- path |> File.read!() |> numbered(),
+          text =~ "LAGRANGE_PATH" or text =~ @checkout_packages,
+          do: {Path.relative_to(path, root), line, @config_path_form}
+
+    stylesheets =
+      for path <- sources(root, [".css"]),
+          "assets" in Path.split(path),
+          Path.basename(path) != "lagrange_sources.css",
+          {text, line} <- root |> Path.join(path) |> File.read!() |> numbered(),
+          text =~ @checkout_packages,
+          do: {path, line, @stylesheet_path_form}
+
+    configs ++ stylesheets
   end
 
   defp root_pin(root) do

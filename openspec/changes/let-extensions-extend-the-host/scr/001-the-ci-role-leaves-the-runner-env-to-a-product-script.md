@@ -1,6 +1,6 @@
 # SCR-001: the `ci` role leaves the database env of CI jobs to a product script
 
-Status: proposed
+Status: accepted
 
 Recommended: accept: task 4.2's `ci` role also gives runners the `LAGRANGE_DB_*` env and replaces Axonn's `ops/ci/env.sh` and `axonn-deploy.j2`; behaviour NO.
 
@@ -54,8 +54,8 @@ Capabilities affected: deployment
 
 - [ ] contract.yaml
 - [ ] specs/
-- [x] tasks.md: 4.2
-- [x] design.md: D5's migration line
+- [x] tasks.md: 4.2 (applied)
+- [x] design.md: D5's migration line (applied)
 - [ ] tests
 
 ## Alternatives considered
@@ -65,6 +65,6 @@ Capabilities affected: deployment
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: operator (person)
+Date: 2026-11-21
+Rationale: accepted as recommended, so Axonn can delete `ops/ci/env.sh` (operator, in chat: "a) Accept: Axonn will be able to delete ops/ci/env.sh.").

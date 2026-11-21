@@ -84,6 +84,9 @@
         "`engine_gates` and `oban_jobs` in one ordered union, which no Ash read spans",
     "packages/lagrange_web_kit/lib/lagrange_web/plugs/health.ex" =>
       "`SELECT 1` asks whether the repo answers at all; no Ash resource is the subject",
+    "packages/lagrange_kernel/lib/lagrange/platform_release_rehearsal_export.ex" =>
+      "rewrites and scans every text column of every public table of a scratch restore " <>
+        "(`platform/FR-229`); the tables are those the database holds, not one Ash resource's",
     "packages/lagrange_hosting/lib/lagrange/hosting/workers/await_capacity.ex" =>
       "finds and wakes its own queued `Oban.Job` rows (`Oban.retry_all_jobs/1` " <>
         "takes an Ecto query); no Ash resource owns `oban_jobs`",

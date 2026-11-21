@@ -4,7 +4,13 @@ defmodule Gatehouse.GateSlot do
   before Mix compiles anything for them. A project's `mix.exs` loads this
   file before its dependencies compile and wraps its gate aliases:
 
-      Code.require_file("deps/gatehouse/priv/mix/gate_slot.exs", __DIR__)
+      Code.require_file(
+        Path.join(
+          System.get_env("LAGRANGE_PATH") || "deps/lagrange",
+          "packages/gatehouse/priv/mix/gate_slot.exs"
+        ),
+        __DIR__
+      )
       # in aliases/0:
       precommit: Gatehouse.GateSlot.alias("gatehouse.run precommit"),
       prepush: Gatehouse.GateSlot.alias("gatehouse.run prepush", heavy: true)
@@ -43,6 +49,7 @@ defmodule Gatehouse.GateSlot do
   @unrecorded ":unrecorded"
   @light_slots 2
   @offloaded "gatehouse.run precommit"
+  @local_env "GATEHOUSE_LOCAL_ONLY"
 
   @doc """
   An alias function running `command` (a task and its arguments) under a
@@ -66,9 +73,25 @@ defmodule Gatehouse.GateSlot do
           else: opts
 
       gate = if task == "gatehouse.run" and args != [], do: hd(args), else: task
-      hold(label, fn -> Mix.Task.run(task, args ++ more) end, Keyword.put_new(opts, :gate, gate))
+
+      if queued?(opts, more) do
+        stoppable(label, fn -> Mix.Task.run("gatehouse.heavy", ["--", "mix", gate]) end)
+      else
+        hold(
+          label,
+          fn -> Mix.Task.run(task, args ++ more) end,
+          Keyword.put_new(opts, :gate, gate)
+        )
+      end
     end
   end
+
+  # A heavy alias with no arguments of its own goes through the heavy queue,
+  # whose router places it (`gates/FR-069`); inside a held run, with arguments
+  # or with `GATEHOUSE_LOCAL_ONLY=1` it keeps the local slot.
+  defp queued?(opts, more),
+    do:
+      opts[:heavy] == true and more == [] and not inside?() and System.get_env(@local_env) != "1"
 
   @doc """
   Runs `fun` holding a slot; at once and with none inside a holder or a heavy
@@ -802,8 +825,12 @@ defmodule Gatehouse.GateSlot.Offload do
 
   @doc """
   What an offload needs, from `.gatehouse.exs` in the working directory; nil
-  without `offload: true`, with `GATEHOUSE_LOCAL_ONLY=1`, or without a
-  `handback: [host:]`. `load:` and `cores:` replace the machine's readers.
+  without `offload: true`, with `GATEHOUSE_LOCAL_ONLY=1`, or without a seat
+  (`gates/FR-068`): `handback: [seat: NAME]`, else the seat whose `repo:` is
+  the `handback:`'s `repo:`, else its `host:`. The seats are those
+  `Gatehouse.HeavyRun.Remote.seats/1` reads, read here because this file
+  runs before the dependencies compile. `load:` and `cores:` replace the
+  machine's readers.
   """
   @spec plan(keyword()) :: plan() | nil
   def plan(opts) do
@@ -811,14 +838,13 @@ defmodule Gatehouse.GateSlot.Offload do
          false <- System.get_env(@local_env) == "1",
          config when is_list(config) <- config(),
          handback when is_list(handback) <- config[:handback],
-         host when is_binary(host) and host != "" <- handback[:host],
-         repo when is_binary(repo) and repo != "" <- handback[:repo] || basename(handback[:path]) do
+         %{host: host, repo: repo, remote: remote} <- seat(config, handback) do
       cores = Keyword.get(opts, :cores, cpus())
 
       %{
         host: host,
         repo: repo,
-        remote: handback[:remote] || "server",
+        remote: remote,
         wait_ms: wait(config[:tests]) * 1000,
         load: Keyword.get(opts, :load, &load/0),
         cores: cores,
@@ -828,6 +854,118 @@ defmodule Gatehouse.GateSlot.Offload do
       _ -> nil
     end
   end
+
+  defp seat(config, handback) do
+    seats = seats(config, handback)
+
+    case handback[:seat] do
+      name when is_binary(name) and name != "" ->
+        with nil <- Enum.find(seats, &(&1.name == name)) do
+          IO.puts(
+            :stderr,
+            "gate slot: seat `#{name}` is in neither the seats file nor .gatehouse.exs; " <>
+              "the run stays on this machine"
+          )
+
+          nil
+        end
+
+      _ ->
+        repo = handback[:repo]
+        host = handback[:host]
+        found = (is_binary(repo) and repo != "") && Enum.find(seats, &(&1.repo == repo))
+        chosen = found || Enum.find(seats, &(&1.host == host))
+        if chosen && chosen.host == host, do: report_address(chosen)
+        chosen
+    end
+  end
+
+  defp report_address(%{host: host, repo: repo, remote: remote}) do
+    if address?(host) do
+      IO.puts(
+        :stderr,
+        "gate slot: .gatehouse.exs holds the address #{host}; write the seat in " <>
+          "~/.config/lagrange/heavy-seats.exs as " <>
+          ~s|{"#{repo}", [loop: [host: "#{host}", remote: "#{remote}"]]}| <>
+          ~s| and use `handback: [seat: "loop"]`|
+      )
+    end
+  end
+
+  defp address?(host) do
+    host
+    |> String.split("@")
+    |> List.last()
+    |> String.to_charlist()
+    |> :inet.parse_address()
+    |> elem(0) == :ok
+  end
+
+  defp seats(config, handback) do
+    own =
+      case config |> Keyword.get(:heavy, []) |> Keyword.get(:seats) do
+        rows when is_list(rows) ->
+          for {name, row} <- rows, seat = seat_row(to_string(name), row, handback), do: seat
+
+        _ ->
+          List.wrap(seat_row(handback[:host], handback, handback))
+      end
+
+    Enum.uniq_by(own ++ file_seats(), & &1.name)
+  end
+
+  defp file_seats do
+    file = System.get_env("GATEHOUSE_HEAVY_SEATS") || seats_file()
+    repo = checkout(File.cwd!())
+
+    with true <- File.regular?(file),
+         {rows, _} when is_list(rows) <- Code.eval_file(file),
+         seats when is_list(seats) <-
+           Enum.find_value(rows, fn {k, v} -> if to_string(k) == repo, do: v end) do
+      for {name, row} <- seats,
+          seat = seat_row(to_string(name), Keyword.put_new(row, :repo, repo), []),
+          do: seat
+    else
+      _ -> []
+    end
+  rescue
+    _ -> []
+  end
+
+  defp seats_file do
+    host = "/etc/lagrange/heavy-seats.exs"
+
+    config =
+      case System.get_env("XDG_CONFIG_HOME") do
+        home when home in [nil, ""] -> Path.join(System.user_home!(), ".config")
+        home -> home
+      end
+
+    if File.regular?(host), do: host, else: Path.join(config, "lagrange/heavy-seats.exs")
+  end
+
+  defp checkout(root) do
+    case File.read(Path.join(root, ".git")) do
+      {:ok, "gitdir: " <> gitdir} ->
+        case String.split(String.trim(gitdir), "/.git/worktrees/") do
+          [main, _] -> Path.basename(main)
+          _ -> Path.basename(root)
+        end
+
+      _ ->
+        Path.basename(root)
+    end
+  end
+
+  defp seat_row(name, row, handback) when is_binary(name) and name != "" do
+    host = row[:host] || name
+    repo = row[:repo] || handback[:repo] || basename(handback[:path])
+
+    if is_binary(repo) and repo != "",
+      do: %{name: name, host: host, repo: repo, remote: row[:remote] || "server"}
+  end
+
+  defp seat_row(_name, _row, _handback), do: nil
 
   @doc "The reason to move now, before any slot is taken: the load over the ceiling, else nil."
   @spec loaded(plan() | nil, String.t()) :: String.t() | nil

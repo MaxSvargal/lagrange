@@ -27,7 +27,7 @@ The probe grant. Owner, 2026-11-09, chat: "Yes, be rootless if possible and nece
 ## 4. Plays
 
 - [ ] 4.1 Read `gateway:` and emit the link and gateway plays; declare them in lagrange_host's and hosting's manifests. Verify `deployment/FR-280/S1`. Oracle: the generated play diffs from Axonn's `gateway.yml` in role order.
-- [ ] 4.2 Ship the `ci` role (accounts include, `lagrange-as`, runner units, CI cluster) and read `ci:`. Verify `deployment/FR-280/S2` and a `ci` molecule `--check`. Oracle: the play appears for a product with no `ci:`.
+- [ ] 4.2 Ship the `ci` role (accounts include, `lagrange-as`, runner units, CI cluster) and read `ci:`. The runner config sets `LAGRANGE_DB_HOST`, `LAGRANGE_DB_PORT` and `LAGRANGE_DB_SUPERUSER` in `environment`, and a `pre_build_script` exports `LAGRANGE_DB_SUPERPASS` from the build account's superpass file; the deploy grant is the accounts role's `cutover.sudoers.j2`. Verify `deployment/FR-280/S2` and a `ci` molecule `--check` that renders the runner config with those keys. Oracle: the play appears for a product with no `ci:`; a job script with no `source` line reaches the cluster in the molecule run.
 
 ## 5. Tooling
 

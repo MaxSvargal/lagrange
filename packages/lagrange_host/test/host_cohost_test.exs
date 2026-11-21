@@ -1096,21 +1096,23 @@ defmodule LagrangeHost.HostCohostTest do
       ansible/molecule/cohost/files/standin-release
       ansible/roles/backups/templates/product-restore-drill.j2
       ansible/roles/loop_host/files/lagrange-prepush
+      ansible/roles/loop_host/files/lagrange-rehearse
       ansible/roles/loop_host/tasks/prepush.yml
       ansible/roles/loop_host/tasks/repo.yml
+      ansible/roles/loop_host/templates/heavy-seats.exs.j2
       ansible/roles/objects/tasks/host.yml
       ansible/roles/objects/tasks/main.yml
       ansible/roles/objects/templates/garage.toml.j2
       bin/deploy.sh
       bin/graders.sh
-      bin/host-health.sh
+      bin/host-eval.sh
       bin/pg-upgrade.sh
       bin/probe-loop.sh
     )
 
-    # Those files use the words as a Python variable, Garage's secret, git's remote config (also `git remote` in repo.yml and prepush.yml, `git ls-remote` in probe-loop.sh and lagrange-prepush) and a
+    # Those files use the words as a Python variable, Garage's secret, git's remote config (also `git remote` in repo.yml and prepush.yml, `git ls-remote` in probe-loop.sh, lagrange-prepush and lagrange-rehearse), a seat's `remote:` in heavy-seats.exs.j2 and a
     # shell variable, and
-    # the stand-in release sets ERL_EPMD_PORT itself; host-health.sh sources the slot's env,
+    # the stand-in release sets ERL_EPMD_PORT itself; host-eval.sh sources the slot's env,
     # which host_health_script_test.exs proves.
     # `eval` starts no distribution, so only a new `rpc` or `remote` needs ERL_EPMD_PORT.
     test "no role or script makes a release call that would miss the slot's variable", %{

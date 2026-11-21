@@ -1,0 +1,36 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: platform/FR-318/S1
+    test: test/lagrange/product/upgrade/app_deps_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-318/S2
+    test: test/lagrange/product/upgrade/app_deps_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-318/S3
+    test: test/lagrange/product/wiring_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-318/S4
+    test: test/lagrange/product/upgrade/app_deps_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-319/S1
+    test: test/lagrange/product/dev_fetch_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-319/S2
+    test: test/lagrange/package_deps_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-319/S3
+    test: test/lagrange/product/dev_fetch_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-320/S1
+    test: test/lagrange/platform_release_template_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-320/S2
+    test: test/lagrange/platform_release_template_test.exs
+    app: lagrange_kernel

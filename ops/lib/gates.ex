@@ -111,6 +111,7 @@ defmodule Ops.Gates do
     "graph" => "Lagrange is the framework: gatehouse.api checks every package's api.snapshot",
     "tier" => "Lagrange is the framework: no internal framework module is foreign to it",
     "connection" => "Lagrange is the framework: it sets no product config",
+    "template_lock" => "Lagrange is the framework: its test template builds against its own lock",
     "test_integrity" => "runs as Gatehouse.SourceRules.TestIntegrity under source_rules",
     "test.affected" => "runs as the `affected` step beside the package suites"
   }
