@@ -1,0 +1,48 @@
+## 1. Kit assets (`platform/FR-321`, `platform/FR-331`)
+
+- [ ] 1.1 Write `platform/FR-321/S1` first in `packages/lagrange_web_kit/test/mix/tasks/lagrange_web_kit_sources_test.exs` over a fixture umbrella and a fixture framework clone. It checks the Assumption that a root config sees a child's dependency path. If it does not, take design D1's fallback through the root pin's entry and write that form into S1. Verify S1 with `LAGRANGE_PATH` set and unset. Oracle: S1 fails when the config builds the path from `System.get_env("LAGRANGE_PATH")` with no default and the variable is unset. {tokens: 20000}
+- [ ] 1.2 Write `platform/FR-321/S2` and `S3` first in the same file. They are red while no `lagrange_web_kit.sources` task exists. Then add `Mix.Tasks.LagrangeWebKit.Sources`, which picks dependencies by template content and writes only on a change (design D1). Verify S2 and S3. Oracle: S2 fails when every Lagrange dependency gets a line; S3 fails when the file is written on every run. {tokens: 25000}
+- [ ] 1.3 After 1.2, write `platform/FR-321/S4` first in `packages/lagrange_web_kit/test/mix/tasks/lagrange_web_kit_upgrade_test.exs`, red while the upgrade leaves `app.css` alone. Then make `lagrange_web_kit.upgrade` add the import, the ignore line and the alias step, each once. Verify S4 and the file's existing tests. Oracle: S4's second run fails when the import is added without checking for an existing one. {tokens: 20000}
+- [ ] 1.4 Write `platform/FR-331/S1` to `S3` first in `packages/lagrange_kernel/test/lagrange/product/wiring_test.exs`, red while Wiring reads only `lagrange.exs` uses. Then add the config and stylesheet clauses (design D2). Verify S1 to S3, the Wiring suite, and `platform/FR-079/S1` on a fresh starter. Oracle: S2 passes when stylesheets are skipped, unless the clause reads `assets/**/*.css`. {tokens: 20000}
+
+## 2. Layers (`platform/FR-329`, `platform/FR-330`)
+
+- [ ] 2.1 Write `platform/FR-329/S1` to `S3` first in `packages/lagrange_kernel/test/mix/tasks/lagrange_rollback_test.exs` on the test database, red while neither task exists. Then add `Mix.Tasks.Lagrange.Rollback` and `Mix.Tasks.Lagrange.Migrations` beside `Mix.Tasks.Lagrange.Migrate` (design D3). Verify S1 to S3 and `platform/FR-047/S2`. Oracle: S1 fails when the paths are only the product's `priv/repo/migrations`. {tokens: 30000}
+- [ ] 2.2 Write `platform/FR-330/S1` to `S3` first in `packages/lagrange_kernel/test/mix/tasks/lagrange_codegen_test.exs` over a fixture product, a fixture extension with no migrations, and a fixture clone. They are red while no task exists. Then add `Mix.Tasks.Lagrange.Codegen` (design D3). Verify S1 to S3. Oracle: S2 fails when a layer under `deps/` runs without `--check`; S1 fails when the extension's domains are dropped. {tokens: 35000}
+
+## 3. Releases (`deployment/FR-517`, `hosting/FR-009`)
+
+- [ ] 3.1 Write `deployment/FR-517/S1` to `S4` first in `packages/lagrange_kernel/test/lagrange/platform_release_steps_test.exs` over a fixture product release, red while no steps module exists. Then add `Lagrange.Platform.Release.Steps` (design D4). Verify S1 to S4 and `deployment/FR-020/S1`. Oracle: S1 fails when git is read before the variable; S4 fails when the step removes `priv/repo` whole. {tokens: 30000}
+- [ ] 3.2 After 3.1, write `deployment/FR-517/S5` first in `packages/lagrange_host/test/release_starter_commit_test.exs` over a starter written by `lagrange_kernel.install` into a temporary git repository, red while the starter declares no release. Then add the release to `packages/lagrange_kernel/priv/templates/starter/mix.exs`, the installer's notice for a release that lacks a step, and a README line. Verify S5 and `lagrange_kernel_install_test.exs`. Oracle: S5 fails when the starter's release omits `write_commit/1`. {tokens: 30000}
+- [ ] 3.3 Write `hosting/FR-009/S1` and `S2` first in `packages/lagrange_hosting/test/lagrange/hosting/release_boot_test.exs` and `packages/lagrange_hosting/test/mix/tasks/lagrange_hosting_install_test.exs`, red while no `Lagrange.Hosting.Release` exists. Then move Axonn's `write_sandbox_boot/1` and `root_relative/1` into `Lagrange.Hosting.Release.sandbox_boot/1`, and make `lagrange_hosting.install` add the step. Verify S1, S2 and the install test's existing cases. Oracle: S1 fails when a path keeps `$RELEASE_LIB/`. {tokens: 25000}
+
+## 4. Prod config env (`testing/FR-1463`)
+
+- [ ] 4.1 Write `testing/FR-1463/S2` and `S3` first in `packages/lagrange_kernel/test/lagrange/product/names_test.exs`, red while `example_env/2` does not exist. Then read `example:` in `Lagrange.Product.Names` (add it to `@reads`), add `example_env/2`, and declare `example:` on the kernel rows of design D5. Verify S2, S3 and `runtime_config_test.exs`. Oracle: S3 fails when rows are read from every package rather than from the product's registered extensions. {tokens: 25000}
+- [ ] 4.2 After 4.1, write `testing/FR-1463/S1` first in `packages/lagrange_hosting/test/lagrange/hosting/prod_example_env_test.exs` over a fixture product that registers hosting and every extension in its dependencies (design D5). Then declare `example:` on every row it reports, in each package. Verify S1, and that each touched package's suite passes. Oracle: S1 fails when the placeholder alone is used for `LAGRANGE_SECRET_KEY`. {tokens: 30000}
+
+## 5. Products (after the pin moves past groups 1 to 4)
+
+- [ ] 5.1 Reelsberry: replace the three `LAGRANGE_PATH` reads in `config/config.exs` with `Mix.Project.deps_paths()` lookups, and take its release steps from the kernel, deleting `write_commit/1`. Run `mix lagrange_web_kit.upgrade` and `mix lagrange_web_kit.sources`. Verify that `Lagrange.Product.Wiring.findings/1` names nothing in `config/` or `assets/`, that `mix assets.build` exits 0, that `mix release` writes `COMMIT`, and that `mix precommit` exits 0. {no-behavior: product adoption graded by FR-321, FR-331 and FR-517} {tokens: 25000}
+- [ ] 5.2 After 5.1, Axonn, in two parts.
+  - Delete:
+    - the `lagrange` binding and its uses in `config/config.exs` and `config/dev.exs`;
+    - the two `@source` lines;
+    - `layered/2` and `codegen_per_layer/1` in `apps/axonn/mix.exs`;
+    - `strip_dev_seeds/1`, `write_sandbox_boot/1`, `write_commit/1`, `lagrange_commit/0` and `root_relative/1` in `mix.exs`;
+    - the hand framework variables in the three prod config tests.
+  - Point the aliases and the steps at the framework's tasks and steps, and pass `example_env(Axonn.Product, :prod)` to `with_env/1`.
+
+  Verify:
+  - Wiring names nothing in `config/` or `assets/`;
+  - `mix assets.build` exits 0, and the two built CSS files hold the same class set as before;
+  - `mix lagrange.migrations` lists the six layers;
+  - `mix release` writes `COMMIT` and `bin/start.boot`;
+  - the three config tests pass;
+  - `mix precommit` exits 0.
+
+  {no-behavior: product adoption graded by FR-321, FR-329, FR-330, FR-517, FR-009 and FR-1463} {tokens: 40000}
+
+## 6. Gates
+
+- [ ] 6.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate ship-kit-assets-migrations-and-release-steps --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 15000}

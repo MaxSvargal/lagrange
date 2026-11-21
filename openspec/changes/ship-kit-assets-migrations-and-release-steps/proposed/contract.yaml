@@ -1,0 +1,78 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: platform/FR-321/S1
+    test: test/mix/tasks/lagrange_web_kit_sources_test.exs
+    app: lagrange_web_kit
+  - id: platform/FR-321/S2
+    test: test/mix/tasks/lagrange_web_kit_sources_test.exs
+    app: lagrange_web_kit
+  - id: platform/FR-321/S3
+    test: test/mix/tasks/lagrange_web_kit_sources_test.exs
+    app: lagrange_web_kit
+  - id: platform/FR-321/S4
+    test: test/mix/tasks/lagrange_web_kit_upgrade_test.exs
+    app: lagrange_web_kit
+  - id: platform/FR-331/S1
+    test: test/lagrange/product/wiring_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-331/S2
+    test: test/lagrange/product/wiring_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-331/S3
+    test: test/lagrange/product/wiring_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-329/S1
+    test: test/mix/tasks/lagrange_rollback_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-329/S2
+    test: test/mix/tasks/lagrange_rollback_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-329/S3
+    test: test/mix/tasks/lagrange_rollback_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-330/S1
+    test: test/mix/tasks/lagrange_codegen_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-330/S2
+    test: test/mix/tasks/lagrange_codegen_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-330/S3
+    test: test/mix/tasks/lagrange_codegen_test.exs
+    app: lagrange_kernel
+  - id: deployment/FR-517/S1
+    test: test/lagrange/platform_release_steps_test.exs
+    app: lagrange_kernel
+  - id: deployment/FR-517/S2
+    test: test/lagrange/platform_release_steps_test.exs
+    app: lagrange_kernel
+  - id: deployment/FR-517/S3
+    test: test/lagrange/platform_release_steps_test.exs
+    app: lagrange_kernel
+  - id: deployment/FR-517/S4
+    test: test/lagrange/platform_release_steps_test.exs
+    app: lagrange_kernel
+  - id: deployment/FR-517/S5
+    test: test/release_starter_commit_test.exs
+    app: lagrange_host
+  - id: hosting/FR-009/S1
+    test: test/lagrange/hosting/release_boot_test.exs
+    app: lagrange_hosting
+  - id: hosting/FR-009/S2
+    test: test/mix/tasks/lagrange_hosting_install_test.exs
+    app: lagrange_hosting
+  - id: testing/FR-1463/S1
+    test: test/lagrange/hosting/prod_example_env_test.exs
+    app: lagrange_hosting
+  - id: testing/FR-1463/S2
+    test: test/lagrange/product/names_test.exs
+    app: lagrange_kernel
+  - id: testing/FR-1463/S3
+    test: test/lagrange/product/names_test.exs
+    app: lagrange_kernel
