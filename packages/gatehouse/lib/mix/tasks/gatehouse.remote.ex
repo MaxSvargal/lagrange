@@ -5,7 +5,7 @@ defmodule Mix.Tasks.Gatehouse.Remote do
   A gate run on a remote seat that outlives this end's connection
   (`testing/FR-1446`, `deployment/FR-482`, `deployment/FR-483`).
 
-      mix gatehouse.remote GATE [REF] [--seat NAME] [--detach]
+      mix gatehouse.remote GATE [REF] [--seat NAME] [--detach] [--wait]
       mix gatehouse.remote attach ID [--seat NAME]
       mix gatehouse.remote status ID [--seat NAME]
 
@@ -13,6 +13,12 @@ defmodule Mix.Tasks.Gatehouse.Remote do
   HEAD, else the working tree. The seat is one of
   `Gatehouse.HeavyRun.Remote.seats/1`, the first when none is named. An
   attach or status that reads an ended run records its verdict on its tree.
+
+  `--wait` sends the run through `Gatehouse.HeavyRun.Remote.submit/4`
+  (`testing/FR-1457`): to the named seat, else to every seat of
+  `Remote.ci_seats/1` in order, waiting out a busy one within the `ci:`
+  bound. It exits with the gate's status, and 75 after naming each seat's
+  reason when no seat started the run.
   """
 
   use Mix.Task
@@ -20,17 +26,26 @@ defmodule Mix.Tasks.Gatehouse.Remote do
   alias Gatehouse.HeavyRun.Remote
 
   @lost 255
+  @busy 75
 
   @impl Mix.Task
   def run(args) do
-    {opts, rest} = OptionParser.parse!(args, strict: [seat: :string, detach: :boolean])
+    {opts, rest} =
+      OptionParser.parse!(args, strict: [seat: :string, detach: :boolean, wait: :boolean])
+
     root = Gatehouse.Config.root()
-    seat = seat(root, opts[:seat])
 
     case rest do
-      [verb, id] when verb in ["attach", "status"] -> ask(seat, root, verb, id)
-      [gate | ref] when length(ref) <= 1 -> start(seat, root, gate, List.first(ref), opts)
-      _ -> usage()
+      [verb, id] when verb in ["attach", "status"] ->
+        ask(seat(root, opts[:seat]), root, verb, id)
+
+      [gate | ref] when length(ref) <= 1 ->
+        if opts[:wait],
+          do: wait(root, gate, List.first(ref), opts),
+          else: start(seat(root, opts[:seat]), root, gate, List.first(ref), opts)
+
+      _ ->
+        usage()
     end
   end
 
@@ -47,6 +62,32 @@ defmodule Mix.Tasks.Gatehouse.Remote do
       {:refused, reason} ->
         Mix.shell().error("gatehouse.remote: #{seat.name} #{reason}")
         exit({:shutdown, 1})
+    end
+  end
+
+  defp wait(root, gate, ref, opts) do
+    seats = if opts[:seat], do: [seat(root, opts[:seat])], else: Remote.ci_seats(root)
+
+    if seats == [] do
+      Mix.shell().error("gatehouse.remote: no remote seat is configured")
+      exit({:shutdown, 2})
+    end
+
+    case Remote.submit(seats, root, gate, ref: ref, detach: opts[:detach]) do
+      {:detached, id, seat} ->
+        IO.puts(
+          "gatehouse.remote: run #{id} on #{seat.name} goes on; attach with: #{attach(id, seat)}"
+        )
+
+      {:ran, status, _seat} ->
+        done(status)
+
+      {:unavailable, reasons} ->
+        Mix.shell().error(
+          "gatehouse.remote: no seat started the run: " <> Enum.join(reasons, "; ")
+        )
+
+        exit({:shutdown, @busy})
     end
   end
 
@@ -72,7 +113,7 @@ defmodule Mix.Tasks.Gatehouse.Remote do
   defp done(status), do: exit({:shutdown, status})
 
   defp seat(root, name) do
-    seats = Remote.seats(root)
+    seats = Enum.uniq_by(Remote.seats(root) ++ Remote.ci_seats(root), & &1.name)
 
     case Enum.find(seats, &(name == nil or &1.name == name)) do
       nil ->
@@ -86,7 +127,7 @@ defmodule Mix.Tasks.Gatehouse.Remote do
 
   defp usage do
     Mix.shell().error(
-      "usage: mix gatehouse.remote GATE [REF] [--seat NAME] [--detach] | attach ID | status ID"
+      "usage: mix gatehouse.remote GATE [REF] [--seat NAME] [--detach] [--wait] | attach ID | status ID"
     )
 
     exit({:shutdown, 2})
