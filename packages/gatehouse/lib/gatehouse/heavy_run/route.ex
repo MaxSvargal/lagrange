@@ -9,6 +9,9 @@ defmodule Gatehouse.HeavyRun.Route do
   duration for the kind takes the local seat's (`testing/FR-1438`); with no
   known duration anywhere, and on a tie, the local seat wins, and a tie
   between remote seats goes to the most free cores (`testing/FR-1445`).
+  A light run, `mix precommit`, waits on no heavy run (`testing/FR-935`): its
+  finish time on a seat counts only the light runs held there or ahead of it,
+  never the heavy runs the seat holds and queues (`coding-loop/FR-723`).
   Pure: the reports come in, the decision and its line go out.
   """
   @moduledoc tier: :internal
@@ -16,6 +19,7 @@ defmodule Gatehouse.HeavyRun.Route do
   alias Gatehouse.HeavyRun.Seat
 
   @least_remaining 60
+  @light ["mix precommit"]
 
   @type decision :: :local | {:remote, map()}
 
@@ -62,10 +66,21 @@ defmodule Gatehouse.HeavyRun.Route do
   @doc """
   The seconds until a run of `kind` would end on the seat of `report`, after
   `ahead` started there, plus `transport`; nil when the seat has no duration
-  for `kind`.
+  for `kind`. A light kind waits only on light runs.
   """
   @spec finish(map(), String.t(), [String.t()], number()) :: integer() | nil
-  def finish(report, kind, ahead, transport) do
+  def finish(report, kind, ahead, transport) when kind in @light do
+    light =
+      Map.update(report, "held", [], fn held ->
+        Enum.filter(held || [], &(&1["kind"] in @light))
+      end)
+
+    placed(light, kind, Enum.filter(ahead, &(&1 in @light)), transport)
+  end
+
+  def finish(report, kind, ahead, transport), do: placed(report, kind, ahead, transport)
+
+  defp placed(report, kind, ahead, transport) do
     with own when is_integer(own) <- seconds(report, kind) do
       slots = max(report["heavy_seats"] || 1, 1)
 
