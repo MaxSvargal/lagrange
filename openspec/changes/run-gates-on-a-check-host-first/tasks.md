@@ -18,8 +18,10 @@
   Verify: `cd packages/gatehouse && mix test test/mix/tasks/gatehouse_remote_test.exs` green.
   Fault-injection: `--wait` exiting 1 instead of 75 when no seat started the run fails the busy-past-the-bound test.
   Caught-by: `testing/FR-1457/S1`.
-- [ ] 3.2 After 3.1, write `testing/FR-1457/S2` and `S3` first in `packages/gatehouse/test/gatehouse/lagrange_ci_test.exs`; red on the base, where neither the script nor `mix gatehouse.ci.install` exists. Then add `packages/gatehouse/priv/bin/lagrange-ci` and the install task. Oracle: a gate check that accepts any word lets `deploy` reach the stub `ssh` in S2. {tokens: 40000}
+- [x] 3.2 After 3.1, write `testing/FR-1457/S2` and `S3` first in `packages/gatehouse/test/gatehouse/lagrange_ci_test.exs`; red on the base, where neither the script nor `mix gatehouse.ci.install` exists. Then add `packages/gatehouse/priv/bin/lagrange-ci` and the install task. Oracle: a gate check that accepts any word lets `deploy` reach the stub `ssh` in S2. {tokens: 40000}
   Verify: `cd packages/gatehouse && mix test test/gatehouse/lagrange_ci_test.exs` green.
+  Fault-injection: the script's gate check accepting any word (`*) ;;`) lets `deploy` reach the stub `mix`, and S2 records a call.
+  Caught-by: `testing/FR-1457/S2`.
 
 ## 4. Lagrange
 

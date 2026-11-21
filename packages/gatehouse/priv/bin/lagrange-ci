@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# lagrange-ci DIR GATE [REF] (testing/FR-1457): sends GATE on REF of the
+# gatehouse checkout DIR to a check host through `mix gatehouse.remote GATE
+# [REF] --wait`, which waits out a busy seat within the `ci:` bound, streams
+# the host's output and exits with the gate's status, 75 when no seat took
+# the run. A bad call exits 2 before anything runs. `mix gatehouse.ci.install`
+# links it into ~/.local/bin; one permission rule, `Bash(lagrange-ci:*)`,
+# allows it (design D5 of run-gates-on-a-check-host-first).
+set -euo pipefail
+
+refuse() {
+  printf 'lagrange-ci: %s\n' "$1" >&2
+  printf 'usage: lagrange-ci DIR precommit|prepush|step:NAME [REF]\n' >&2
+  exit 2
+}
+
+[ "$#" -ge 2 ] && [ "$#" -le 3 ] || refuse "takes DIR, GATE and an optional REF"
+dir=$1
+gate=$2
+ref=${3:-}
+
+case $gate in
+  precommit | prepush) ;;
+  step:*)
+    case ${gate#step:} in
+      '' | *[!A-Za-z0-9_.-]*) refuse "the step name in $gate holds a character outside A-Z a-z 0-9 _ . -" ;;
+    esac
+    ;;
+  *) refuse "GATE is precommit, prepush or step:NAME, not $gate" ;;
+esac
+
+case $ref in
+  -*) refuse "REF may not start with -: $ref" ;;
+esac
+
+[ -f "$dir/mix.exs" ] && [ -f "$dir/.gatehouse.exs" ] ||
+  refuse "$dir holds no mix.exs and .gatehouse.exs, so it is not a gatehouse checkout"
+
+cd "$dir"
+
+if [ -n "$ref" ]; then
+  exec mix gatehouse.remote "$gate" "$ref" --wait
+else
+  exec mix gatehouse.remote "$gate" --wait
+fi
