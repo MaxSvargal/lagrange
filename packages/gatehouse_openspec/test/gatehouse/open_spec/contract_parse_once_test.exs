@@ -15,18 +15,34 @@ defmodule Gatehouse.OpenSpec.ContractParseOnceTest do
       app: app
   """
 
-  # Counts this process's calls of the YAML reader while `fun` runs.
+  # Counts this process's calls of the YAML reader while `fun` runs; a
+  # process cannot be its own tracer, so a collector counts them.
   defp yaml_reads(fun) do
-    :erlang.trace_pattern({YamlElixir, :read_from_string, :_}, true, [:global])
-    :erlang.trace(self(), true, [:call])
+    test = self()
+
+    collector =
+      spawn_link(fn ->
+        receive do
+          :count -> send(test, {:count, count(0)})
+        end
+      end)
+
+    # A pattern on a module not loaded yet matches nothing.
+    Code.ensure_loaded!(YamlElixir)
+    :erlang.trace(test, true, [:call, {:tracer, collector}])
+    assert :erlang.trace_pattern({YamlElixir, :read_from_string, :_}, true, [:global]) > 0
 
     try do
       fun.()
     after
-      :erlang.trace(self(), false, [:call])
+      :erlang.trace(test, false, [:call])
     end
 
-    count(0)
+    ref = :erlang.trace_delivered(:all)
+    assert_receive {:trace_delivered, :all, ^ref}
+    send(collector, :count)
+    assert_receive {:count, n}
+    n
   end
 
   defp count(n) do
