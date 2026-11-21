@@ -76,7 +76,9 @@ missing. Read on 2026-11-21:
 - Moving the pin to stable tags: `move-a-products-pin-to-each-stable-tag`
   and `pin-products-to-a-stable-release-tag`.
 - Reading undeclared transitive deps in `usage_rules.sync`: that task is
-  upstream's; Axonn's `live_optimistic` line stays until it reads them.
+  upstream's. This change only drafts the issue for its authors (design
+  D6, task 4.3); Axonn's `live_optimistic` line stays until a release reads
+  them.
 - Product-only duplication such as Axonn's two `heroicons` lines.
 - `phoenix_live_dashboard` in `axonn@3c750c545:apps/axonn_web/mix.exs:57`: the app calls it
   in its own router, so the line is a real dependency, not glue.

@@ -17,6 +17,7 @@
 
 - [ ] 4.1 Reelsberry: run `mix lagrange_kernel.upgrade`, delete the `igniter` line at `apps/reelsberry/mix.exs:37` and every hand `env: Mix.env()` on a Lagrange package, then `mix deps.get`. Verify `Lagrange.Product.Wiring.findings/1` names nothing for `mix.exs` files, `mix precommit` exits 0, `MIX_ENV=test mix compile` exits 0 after a dev-only fetch into an empty `deps`, and `mix.lock` holds `ex_sandbox` v1.13.0 or later with no product `mix.exs` line naming it. {no-behavior: product adoption graded by FR-318 and FR-319} {tokens: 25000}
 - [ ] 4.2 After 4.1, Axonn: the same, deleting the four `@lagrange` attributes, the literal root pin at `axonn@3c750c545:mix.exs:61-66` (rewritten to `lagrange_source/1`), the `igniter` glue at `axonn@3c750c545:apps/axonn/mix.exs:64-65`, and the 22 hand `env: Mix.env()` lines. Verify the same checks. {no-behavior: product adoption graded by FR-318 and FR-319} {tokens: 30000}
+- [ ] 4.3 {person: person/001-file-the-transitive-deps-issue-with-usage-rules.md} The owner files the issue text of that file with the `usage_rules` authors and adds its link under design D6. Verify the link is in `design.md`. {no-behavior: an upstream issue; no code} {tokens: 3000}
 
 ## 5. Gates
 

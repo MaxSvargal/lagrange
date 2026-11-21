@@ -79,6 +79,27 @@ with both versions; the build goes on. This is
 and `boundary` to every dependency, and its early-fail precommit step (task
 1.3) becomes a report under the product rule.
 
+### D5 - A lock drift is a report; the build goes on
+
+2026-11-21, decided by the orchestrator. The early-fail step of
+`align-the-test-template-with-the-products-lock` (its task 1.3) prints each
+drifted dependency with both versions and exits 0; the template build
+goes on and compiles the product's version (`platform/FR-320/S1`). Only a
+lock that does not resolve fails, because nothing can be built from it
+(`platform/FR-320/S2`).
+
+### D6 - The transitive `live_optimistic` line goes upstream
+
+2026-11-21, decided by the orchestrator. `usage_rules.sync` 1.2.8 keeps only
+the dependencies that a `deps:` list of the root or an umbrella app names
+(`discover_deps/1` of `mix usage_rules.sync`, Axonn's locked 1.2.8),
+so Axonn declares `live_optimistic` again
+(`axonn@3c750c545:apps/axonn_web/mix.exs:62-63`) for the sync to see it.
+The change raises this with the package's authors and writes no code: the
+issue text is in `person/001-file-the-transitive-deps-issue-with-usage-rules.md`,
+and the owner files it (task 4.3). Axonn's line stays until a release
+reads such dependencies.
+
 ## Reuse record
 
 | Need | Reused | Why not new |
