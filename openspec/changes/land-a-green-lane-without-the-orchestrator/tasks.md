@@ -24,8 +24,11 @@
 
 ## 4. The push guard
 
-- [ ] 4.1 Write `coding-loop/FR-685/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/land_mirror_push_test.exs`, with a local bare `origin` and, for S2, `remote.origin.pushurl` set to `ssh://git@example.invalid/x.git`; S2 red on the base, where the push is tried. Then add the check of design D5 to `Lagrange.Loop.Land`. Oracle: a check of the fetch URL alone passes the pushurl of S2 and fails it. {tokens: 40000}
-  Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/land_mirror_push_test.exs` green.
+- [x] 4.1 Write `coding-loop/FR-685/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/land_mirror_push_test.exs`, with a local bare `origin` and, for S2, `remote.origin.pushurl` set to `ssh://git@example.invalid/x.git`; S2 red on the base, where the push is tried. Then add the check of design D5 to `Lagrange.Loop.Land`. Oracle: a check of the fetch URL alone passes the pushurl of S2 and fails it. {tokens: 40000}
+  Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/land_mirror_push_test.exs` green (3 tests, 0 failures; with `runner_land_push_test.exs`, `land_queue_test.exs`, `staging_test.exs` and `topology_test.exs` also green). The runner's own push after a landing to another base asks the same check, and a `{:error, :push, detail}` landing parks the change.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/land.ex -- `mirror/1` read `git remote get-url origin`, the fetch URL, instead of the push URL
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/land_mirror_push_test.exs -- "an origin whose push URL is not on this machine is refused before any push"
+  Result: with the fault the landing tried the push to `ssh://git@example.invalid/x.git` and returned `:conflict`; the other two tests stayed green.
 - [ ] 4.2 Once `Lagrange.Loop.Train` of `land-green-lanes-in-host-trains` is on the base, add a case to `packages/lagrange_loop/test/lagrange/loop/watch_train_intake_test.exs` where the train's `origin` push URL is not a path and the landed entry is returned at step `push` with nothing pushed; then make the train's push call the check of task 4.1. Verify that file green. {tokens: 30000}
 
 ## 5. Settings, figures and gates
