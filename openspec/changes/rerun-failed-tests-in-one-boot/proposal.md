@@ -1,6 +1,6 @@
 ## Why
 
-When a prepush partition has tests that failed under load, Gatehouse reruns each failed test alone three times, each run in its own `mix test` boot, and goes through the partitions one after another. On the RESHER prepush on the check host, 17 failed tests became 51 boots and about 6000 s of a 7234 s run, while the tests themselves take 10-100 s each. A boot costs 125-222 s.
+When a prepush partition has tests that failed under load, Gatehouse (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:540`) reruns each failed test alone three times, each run in its own `mix test` boot, and goes through the partitions one after another. On the RESHER prepush on the check host, 17 failed tests became 51 boots and about 6000 s of a 7234 s run, while the tests themselves take 10-100 s each. A boot costs 125-222 s.
 
 ## Evidence
 
@@ -15,9 +15,9 @@ Estimate (not measured): about 5400 s saved per RESHER prepush, 3 a day, 270 wal
 
 ## What Changes
 
-- For each partition, one boot runs all of its failed tests three times with `mix test --repeat-until-failure 3 file:line ...` (`testing/FR-1447`).
-- The rerun partitions run in parallel within the host budget (`testing/FR-1448`).
-- A test that fails alone is still red and the flake ledger entry is unchanged (`testing/FR-1449`).
+- For each partition, one boot runs all of its failed tests three times with `mix test --repeat-until-failure 3 file:line ...` (`testing/FR-1471`).
+- The rerun partitions run in parallel within the host budget (`testing/FR-1472`).
+- A test that fails alone is still red and the flake ledger entry is unchanged (`testing/FR-1473`).
 
 ## Non-Goals
 
@@ -30,7 +30,9 @@ Estimate (not measured): about 5400 s saved per RESHER prepush, 3 a day, 270 wal
 
 ## Consumers
 
-- RESHER prepush: the rerun phase is at most 3 boots per partition instead of 51 boots in total.
-  Cost: one failing test in a batch can hide behind another in the same boot, which the per-test result of `--repeat-until-failure` already separates.
+- RESHER's prepush, on a green run with failures under load: the rerun phase is at most 3 boots per partition instead of 51 boots in total (`packages/gatehouse/lib/gatehouse/tests/lanes.ex`).
+  Cost: one failing test in a batch could hide behind another in the same boot, which the per-test result of `--repeat-until-failure` already separates.
   Escape hatch: `--rerun-per-test` restores one boot per test.
-- Lagrange prepush: the same for its packages.
+- Lagrange's own prepush: the same rerun for its packages (`packages/gatehouse/lib/gatehouse/budget.ex`).
+  Cost: the same.
+  Escape hatch: the same.
