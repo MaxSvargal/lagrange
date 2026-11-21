@@ -23,7 +23,7 @@ cache, and changing any gate step.
 commands. Gatehouse is a dependency of every product, and `lagrange_loop`
 is not (Reelsberry has none). So the shape rule of
 `Lagrange.Loop.PrepareSigns` moves to `Gatehouse.Prepare.signs/1`, and
-`PrepareSigns.proposal/1` calls it. The declared list stays where products
+`PrepareSigns` is deleted with the setup line it fed (D5). The declared list stays where products
 already write it, `loop: [prepare:]` (`coding-loop/FR-645`). Gatehouse
 reads it through an optional `prepare/1` callback of
 `Gatehouse.Config.Section`, which `Lagrange.Loop.Config` implements.
@@ -42,8 +42,8 @@ Rejected:
   shipped key and give a product two places to write one list.
 - Leaving the shape rule as a setup hint only (`coding-loop/FR-654`): every
   product with assets would then have to commit the line before a seat
-  works. The product rule asks for the default to be right. The setup line
-  stays, and it now prints what already runs.
+  works. The product rule asks for the default to be right, and a setup
+  line that prints what already runs tells the person nothing (D5).
 
 ### D2. One host script, `lagrange-clone-prepare`
 
@@ -95,11 +95,40 @@ beyond `mix.lock` names and directory listings, so it stays within seconds
 (`testing/FR-1327`). The main checkout is `git rev-parse
 --git-common-dir`'s parent.
 
+### D5. Setup stops proposing a preparation
+
+2026-11-21, decided by the orchestrator. `coding-loop/FR-654` is removed
+(`specs/coding-loop/spec.md`). Its line printed the shape rule's list for
+the person to commit; with the rule running by default (`testing/FR-1461`)
+the line proposes nothing new. Deleted: `Lagrange.Loop.PrepareSigns`
+(`packages/lagrange_loop/lib/lagrange/loop/prepare_signs.ex`), its print in
+`mix lagrange.loop setup`
+(`packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:1336`), the
+moduledoc sentence at `:151-153`, and
+`packages/lagrange_loop/test/lagrange/loop/prepare_signs_test.exs`. Its
+cases live on in `gatehouse_prepare_test.exs`: the umbrella shape is
+`testing/FR-1461/S1`, a declared list winning is `S2`, and task 1.1 adds
+the root shape as a case beside S1.
+This change waits for `propose-a-products-slot-preparation-at-setup` to
+archive, so the requirement it removes is in `openspec/specs/` first.
+
+### D6. Does the precommit tree hash count untracked files
+
+`Gatehouse.Gates.tree_hash/1`
+(`packages/gatehouse/lib/gatehouse/gates.ex:1496-1521`) runs `git add -A`
+on a copy of the index and keys precommit's pass on the written tree, so
+an untracked, not ignored file is part of the key. While these drafts were
+written, precommit printed the same tree before and after a change's files
+were staged, which fits that reading, but whether the steps judge the
+same untracked files the key counts is not checked. Task 5.2 measures it;
+the product rule keeps a pass valid until a measured gap shows otherwise.
+
 ## Reuse record
 
 - `Gatehouse.Config.Section` and its optional-callback pattern (`paths/0`,
   `handback/3`).
-- `Lagrange.Loop.PrepareSigns`'s shape rule, moved and not rewritten.
+- `Lagrange.Loop.PrepareSigns`'s shape rule, moved and not rewritten;
+  the module itself is deleted (D5).
 - `Gatehouse.Base`'s `GATEHOUSE_BASE`.
 - The `lagrange-browser` stamp pattern for the `npm ci` stamp.
 - The loop-host script tests' stub `mix` and `npm` (`loop_host_lane_gate_warm_test.exs`).

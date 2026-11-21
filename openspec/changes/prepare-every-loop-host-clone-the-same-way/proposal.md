@@ -51,6 +51,9 @@ Read on Lagrange main 8170318af:
   `assets/` directory and an `assets.build` alias. That is the rule
   `Lagrange.Loop.PrepareSigns` already applies, moved into gatehouse. The
   loop slot and the session-start hook take the same list.
+- **Setup stops printing a proposed `prepare:`** (removes
+  `coding-loop/FR-654`). The rule it printed now runs by default, so
+  `mix lagrange.loop setup` no longer prints it and `PrepareSigns` goes.
 - **Every loop-host clone is prepared by one script** (`deployment/FR-515`).
   `lagrange-clone-prepare CLONE` cleans while keeping every `node_modules`,
   runs `MIX_ENV=test mix deps.get` and, when a tracked `package-lock.json`
@@ -94,6 +97,7 @@ None.
 - `deployment`: adds `deployment/FR-515` and `deployment/FR-516`.
 - `testing`: adds `testing/FR-1461` and `testing/FR-1462`.
 - `gates`: modifies `testing/FR-1184`.
+- `coding-loop`: removes `coding-loop/FR-654`.
 
 ## Impact
 
@@ -106,7 +110,7 @@ None.
 - `gatehouse_openspec`: `LaneNew.node_modules/3`, `Warm.check/2`, and
   `priv/claude_plugin/scripts/session-start.sh`.
 - `lagrange_loop`: `Worktree.prepare/2` takes `Gatehouse.Prepare.steps/1`.
-  `PrepareSigns` delegates to `Gatehouse.Prepare.signs/1`, and `Config`
+  `PrepareSigns`, its test and the `setup` line are deleted, and `Config`
   implements `prepare/1`.
 
 ## Consumers
