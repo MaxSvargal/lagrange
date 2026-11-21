@@ -238,10 +238,17 @@ defmodule Lagrange.Loop.Orchestrator do
   defp actor(nil), do: ""
   defp actor(actor), do: ", actor #{actor}"
 
-  @doc "The ledger of `root` oldest first, narrowed by `:kind` and `:person`."
-  @spec list(Path.t(), keyword()) :: [struct()]
+  @doc "The ledger of `root`, or of every repository when nil, oldest first, narrowed by `:kind` and `:person`."
+  @spec list(Path.t() | nil, keyword()) :: [struct()]
   def list(root, opts \\ []) do
-    query = Ash.Query.for_read(LedgerEntry, :in_repo, %{repo_root: root})
+    query =
+      if root,
+        do: Ash.Query.for_read(LedgerEntry, :in_repo, %{repo_root: root}),
+        else:
+          LedgerEntry
+          |> Ash.Query.for_read(:read)
+          |> Ash.Query.sort(inserted_at: :asc, kind: :asc, key: :asc)
+
     query = if k = opts[:kind], do: Ash.Query.filter(query, kind == ^k), else: query
     query = if p = opts[:person], do: Ash.Query.filter(query, person == ^p), else: query
     Ash.read!(query)

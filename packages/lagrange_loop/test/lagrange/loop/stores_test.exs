@@ -1,5 +1,5 @@
 defmodule Lagrange.Loop.StoresTest do
-  use Lagrange.Loop.Case, async: false, reason: "writes ledger entries of a scratch repository"
+  use Lagrange.Loop.Case, async: true
 
   alias Gatehouse.{Events, Lessons}
   alias Lagrange.Loop.Orchestrator

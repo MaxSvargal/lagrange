@@ -59,7 +59,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop handoff --reason R --next TEXT  # hands this client off to a fresh session
       mix lagrange.loop state classes | state check  # the classes of orchestration state
       mix lagrange.loop state memory --dir PATH   # the project facts in a memory directory, with their homes
-      mix lagrange.loop view decisions|queue [--out PATH]  # renders a view file of the ledger
+      mix lagrange.loop view decisions|queue [--out PATH] [--repo NAME] [--actor ACTOR]  # renders a view file of the ledger
       mix lagrange.loop view --check [--dir DIR]  # reports a view file edited by hand
       mix lagrange.loop import decisions PATH     # imports a decision log file into the ledger once
       mix lagrange.loop reap --loop RUN           # ends the processes RUN's turns left under a pool user
@@ -241,7 +241,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
     hold: :string,
     out: :string,
     dir: :string,
-    lifts: :string
+    lifts: :string,
+    repo: :string,
+    actor: :string
   ]
 
   # The switches each subcommand takes (`coding-loop/FR-437`); anything else
@@ -280,7 +282,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     "handoff" => [:base, :check, :compacted, :context_tokens, :since, :reason, :next],
     "reap" => [:loop],
     "state" => [:dir],
-    "view" => [:out, :dir, :check],
+    "view" => [:out, :dir, :check, :repo, :actor],
     "import" => []
   }
 
@@ -476,7 +478,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       _ ->
         Mix.raise(
-          "usage: mix lagrange.loop setup | mcp | run CHANGE... | status | log [LOOP | --staging] | deploy --staging | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N|none [--rev R] | inbox | metrics [--days N | --weeks N] [--by-change] [--json] | prepared [--days N] [--json] | pause [--staging | --unprioritized | --steward | --change NAME [--lifts COND]] [--by orchestrator] [--reason TEXT] | stop --loop ID [--by orchestrator] [--reason TEXT] [--release] [--hold CHANGE] | resume [--staging | --unprioritized | --steward | --stream NAME | --change NAME] | limits [--turns N|none --rev R] | gc [--rehearsals] [--dry-run] | react | steward | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE... [--on HOST] | rehearse --stale | ledger put KIND KEY TEXT [--rev R] | ledger done KIND KEY | ledger list | brief --orchestrator | reap --loop RUN | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT | state classes | state check | state memory --dir PATH | view decisions|queue [--out PATH] | view --check [--dir DIR] | import decisions PATH"
+          "usage: mix lagrange.loop setup | mcp | run CHANGE... | status | log [LOOP | --staging] | deploy --staging | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N|none [--rev R] | inbox | metrics [--days N | --weeks N] [--by-change] [--json] | prepared [--days N] [--json] | pause [--staging | --unprioritized | --steward | --change NAME [--lifts COND]] [--by orchestrator] [--reason TEXT] | stop --loop ID [--by orchestrator] [--reason TEXT] [--release] [--hold CHANGE] | resume [--staging | --unprioritized | --steward | --stream NAME | --change NAME] | limits [--turns N|none --rev R] | gc [--rehearsals] [--dry-run] | react | steward | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE... [--on HOST] | rehearse --stale | ledger put KIND KEY TEXT [--rev R] | ledger done KIND KEY | ledger list | brief --orchestrator | reap --loop RUN | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT | state classes | state check | state memory --dir PATH | view decisions|queue [--out PATH] [--repo NAME] [--actor ACTOR] | view --check [--dir DIR] | import decisions PATH"
         )
     end
   end
@@ -1154,7 +1156,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
       do: Mix.raise("view: #{name} is not a view; give decisions or queue")
 
     path = opts[:out] || Lagrange.Loop.Views.path(name)
-    text = Lagrange.Loop.Views.render(name, Lagrange.Loop.Orchestrator.list(File.cwd!()))
+    entries = Lagrange.Loop.Orchestrator.list(if(opts[:repo], do: nil, else: File.cwd!()))
+    text = Lagrange.Loop.Views.render(name, Lagrange.Loop.Views.select(entries, opts))
     File.mkdir_p!(Path.dirname(path))
     File.write!(path, text)
     Mix.shell().info("view #{name}: #{path}")

@@ -52,9 +52,9 @@ defmodule Lagrange.Loop.ViewsTest do
 
     [_header | rows] = String.split(decisions, "\n", trim: true)
     assert length(rows) == 4
-    assert Enum.all?(rows, &(length(String.split(&1, "\t")) == 7))
-    assert hd(rows) == "date\tperson\twhat\twhy\tevidence\tundo\treversed-by"
-    assert Enum.at(rows, 1) =~ ~r/\tann\tw1\ty1\ta1\.ex\tnone\td3$/
+    assert Enum.all?(rows, &(length(String.split(&1, "\t")) == 9))
+    assert hd(rows) == "date\tperson\trepo\tactor\twhat\twhy\tevidence\tundo\treversed-by"
+    assert Enum.at(rows, 1) =~ ~r/\tann\tproduct\torchestrator\tw1\ty1\ta1\.ex\tnone\td3$/
     assert queue =~ "- m1 (queued): lane/a"
   end
 

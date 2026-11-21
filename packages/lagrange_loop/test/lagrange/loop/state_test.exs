@@ -1,7 +1,7 @@
 defmodule Lagrange.Loop.StateTest do
   # protects: coding-loop/FR-228 each kind of orchestration state has one
   # class, one home and one schema, and every writer has a row.
-  use ExUnit.Case, async: true
+  use ExUnit.Case, async: false
 
   import ExUnit.CaptureIO
 

@@ -45,7 +45,7 @@ defmodule Lagrange.Loop.StewardBudgetTest do
     assert [{"cap", {:escalated, text}}] = pass(ctx, now: @now)
     refute_received {:steward, {:answer, _}, _}
     assert text =~ "40 turns" and text =~ "until 00:00 UTC"
-    assert log_rows(ctx.log) == []
+    assert log_rows(ctx) == []
 
     # Escalated once a day, not once a pass.
     pass(ctx, now: DateTime.add(@now, 3600))
@@ -80,7 +80,7 @@ defmodule Lagrange.Loop.StewardBudgetTest do
     assert [{"paused", text}] = pass(ctx, now: @now, on_queue: pause)
     refute_received {:steward, _, _}
     assert text =~ "person"
-    assert log_rows(ctx.log) == []
+    assert log_rows(ctx) == []
 
     assert Enum.any?(PriorityHold.lines(ctx.root), &(&1 =~ "steward: set by person"))
     assert Pause.held(ctx.root) =~ "resume --steward"
@@ -149,7 +149,7 @@ defmodule Lagrange.Loop.StewardBudgetTest do
 
     assert [{_, {:error, reason}}] = pass(ctx, now: @now, replies: [answer: hang])
     assert reason =~ "timed out after 200 ms"
-    assert [_start, result] = log_rows(ctx.log)
+    assert [_start, result] = log_rows(ctx)
     assert result["what"] =~ "failed: timed out"
   end
 

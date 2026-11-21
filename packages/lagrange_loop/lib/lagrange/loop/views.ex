@@ -10,7 +10,7 @@ defmodule Lagrange.Loop.Views do
   alias Lagrange.Loop.Decision
 
   @files %{"decisions" => "decisions.tsv", "queue" => "merge-queue.md"}
-  @columns ~w(date person what why evidence undo reversed-by)
+  @columns ~w(date person repo actor what why evidence undo reversed-by)
 
   @doc "The view names, `decisions` and `queue`."
   @spec names() :: [String.t()]
@@ -23,6 +23,19 @@ defmodule Lagrange.Loop.Views do
   @doc "The default path of the view `name` under `dir`."
   @spec path(String.t(), Path.t()) :: Path.t()
   def path(name, dir \\ dir()), do: Path.join(dir, Map.fetch!(@files, name))
+
+  @doc """
+  `entries` narrowed to the repository named `opts[:repo]` and the actor
+  `opts[:actor]` (`coding-loop/FR-707`), each when given.
+  """
+  @spec select([struct()], keyword()) :: [struct()]
+  def select(entries, opts) do
+    Enum.filter(entries, fn entry ->
+      opts[:repo] in [nil, repo(entry)] and opts[:actor] in [nil, (entry.data || %{})["actor"]]
+    end)
+  end
+
+  defp repo(entry), do: (entry.data || %{})["repo"] || Path.basename(entry.repo_root)
 
   @doc "The view `name` of `entries`, header first."
   @spec render(String.t(), [struct()]) :: String.t()
@@ -92,6 +105,8 @@ defmodule Lagrange.Loop.Views do
         [
           Date.to_iso8601(DateTime.to_date(entry.inserted_at)),
           entry.person,
+          repo(entry),
+          data["actor"],
           data["what"] || entry.text,
           data["why"],
           Enum.join(List.wrap(data["evidence"]), ", "),
