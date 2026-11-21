@@ -1,6 +1,7 @@
 # protects: deployment/FR-458/S1, the converge writes a repository row's env into its lane-gate settings and
 # `lagrange-lane-gate REPO` passes each of it to the run's unit, so the gate there picks the same database or
-# toolchain as the loop checkout's runs
+# toolchain as the loop checkout's runs; the heavy-queue answer `heavy seat` reads the same env, so its report names
+# the heavy seats the host runs (deployment/FR-458, testing/FR-1347)
 defmodule LagrangeHost.LoopHostLaneGateEnvTest do
   use ExUnit.Case, async: true
 
@@ -20,7 +21,7 @@ shift
 exec "$@"
 |,
     "mix" => ~S|#!/bin/sh
-echo "mix $* pg=${RESHER_TEST_PG:-unset}" >> "$STUB_LOG"
+echo "mix $* pg=${RESHER_TEST_PG:-unset} runs=${GATEHOUSE_HEAVY_RUNS:-unset}" >> "$STUB_LOG"
 exit 0
 |,
     "nproc" => ~S|#!/bin/sh
@@ -64,7 +65,7 @@ exit 0
             "name" => "demo",
             "branch" => "develop",
             "prepush" => true,
-            "env" => %{"RESHER_TEST_PG" => "container"}
+            "env" => %{"RESHER_TEST_PG" => "container", "GATEHOUSE_HEAVY_RUNS" => "3"}
           }
         ],
         "lagrange_loop_owner" => %{"name" => "dev1"}
@@ -127,5 +128,27 @@ exit 0
     File.write!(Path.join(dir, "log"), "")
     assert {out, 0} = entry(dir, bundle(dir))
     assert File.read!(Path.join(dir, "log")) =~ "mix precommit pg=container", out
+  end
+
+  # check-178 runs GATEHOUSE_HEAVY_RUNS=2 from its row, and its report said
+  # "1 heavy seats" (dev1 gate logs of 2026-11-21).
+  @tag scenario: "deployment/FR-458/S1"
+  test "the heavy-queue answer runs with the row's env", %{tmp_dir: dir} do
+    File.write!(Path.join(dir, "log"), "")
+
+    assert {out, 0} =
+             System.cmd(Path.join(dir, "bin/lagrange-lane-gate"), ~w(demo heavy seat --json),
+               stderr_to_stdout: true,
+               env: [
+                 {"HOME", home(dir)},
+                 {"GATEHOUSE_HEAVY_RUNS", nil},
+                 {"STUB_LOG", Path.join(dir, "log")},
+                 {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")}
+               ]
+             )
+
+    assert File.read!(Path.join(dir, "log")) =~
+             "mix gatehouse.heavy seat --json pg=container runs=3",
+           out
   end
 end
