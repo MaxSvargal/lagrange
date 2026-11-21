@@ -11,7 +11,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop status [--json]           # this repository's runs, figures and host profile
       mix lagrange.loop log [LOOP]                # a loop's runs, steps and verdicts
       mix lagrange.loop log --person NAME         # what NAME did, with its surface and session
-      mix lagrange.loop answer RUN TEXT [--by orchestrator | --by rule:NAME]  # answers a parked task's ask
+      mix lagrange.loop answer RUN TEXT [--by orchestrator | --by rule:NAME]  # records the answer to a parked task's ask
       mix lagrange.loop decide ITEM ANSWER [--by orchestrator]  # decides an inbox item or a run's ask, once
       mix lagrange.loop escalate ITEM             # addresses an undecided item to the person
       mix lagrange.loop watch [--once]            # starts loops and plan runs as the base allows
@@ -79,9 +79,12 @@ defmodule Mix.Tasks.Lagrange.Loop do
   `metrics` counts (`coding-loop/FR-275`); `stop` records it only once the
   loop's unit is confirmed stopped. `answer --by rule:NAME` is a rule's
   answer, not an intervention: the watch's one `resume` of a run parked on
-  an orphan ask runs it as `rule:orphaned` in the unit
-  `lagrange-answer-<run8>` (`coding-loop/FR-381`), and its `answered`
-  event and decision name `rule:NAME`. `metrics` opens with the base's
+  an orphan ask is recorded as `rule:orphaned` (`coding-loop/FR-381`), and
+  its `answered` event and decision name `rule:NAME`. `answer` only records
+  the decision and returns (`coding-loop/FR-461`); each watch tick delivers
+  the recorded answers in the unit `lagrange-answer-<run8>` by the hidden
+  `deliver RUN` (`coding-loop/FR-462`), and `log RUN` shows the outcome.
+  `metrics` opens with the base's
   dependency chains beside their ceilings, and `--json` puts them under
   `chains` in the total row (`coding-loop/FR-493`).
 
@@ -221,6 +224,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     "status" => [:json],
     "log" => [:staging, :person],
     "answer" => [:by, :agent_cli],
+    "deliver" => [:agent_cli],
     "watch" => [:base, :agent_cli, :once, :interval],
     "plan" => [:base, :model, :agent_cli, :note],
     "roadmap" => [:json],
@@ -302,7 +306,10 @@ defmodule Mix.Tasks.Lagrange.Loop do
         with_repo(fn -> log(List.first(prefix)) end)
 
       ["answer", run, text] ->
-        with_repo(fn -> answer(run, text, opts, profile) end)
+        with_repo(fn -> answer(run, text, opts) end)
+
+      ["deliver", run] ->
+        with_repo(fn -> as_runner(fn -> deliver(run, opts, profile) end) end)
 
       ["watch"] ->
         with_repo(fn -> as_runner(fn -> watch(opts, profile) end) end)
@@ -317,7 +324,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
         with_repo(fn -> approve(names, opts) end)
 
       ["decide", id, answer] ->
-        with_repo(fn -> decide(id, answer, opts, profile) end)
+        with_repo(fn -> decide(id, answer, opts) end)
 
       ["escalate", id] ->
         with_repo(fn -> escalate(id, opts) end)
@@ -1447,27 +1454,19 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
-  defp answer(run, text, opts, profile) do
-    agent_opts = if cli = opts[:agent_cli], do: [executable: cli], else: []
+  # `coding-loop/FR-461`: the decision is recorded and the watch delivers it.
+  defp answer(run, text, opts) do
+    root = File.cwd!()
 
-    rule = if String.starts_with?(by(opts), "rule:"), do: [answered_by: by(opts)], else: []
+    case Lagrange.Loop.Decide.decide(root, {:run, run}, text, actor(opts)) do
+      {:ok, :decided, _} ->
+        Mix.shell().info("run #{run}: answer recorded; the watch resumes it")
 
-    runner =
-      Keyword.merge(
-        [agent_opts: agent_opts, profile: profile] ++ rule,
-        Keyword.get(Process.get(@context, []), :runner) || []
-      )
-
-    case Lagrange.Loop.Decide.decide(
-           File.cwd!(),
-           {:run, run},
-           text,
-           actor(opts) ++ [runner: runner]
-         ) do
-      {:ok, :decided, {:ok, outcome}} ->
-        Mix.shell().info("run #{run}: #{outcome}")
-        code = Runner.exit_code(outcome)
-        if code != 0, do: exit({:shutdown, code})
+        if !Watch.watching?(root),
+          do:
+            Mix.shell().info(
+              "no watch is live: the answer is kept until mix lagrange.loop watch runs"
+            )
 
       {:ok, :already_applied} ->
         Mix.shell().info("run #{run}: already applied")
@@ -1477,11 +1476,27 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
+  # `coding-loop/FR-462`: the watch's delivery unit of a recorded answer.
+  defp deliver(run, opts, profile) do
+    agent_opts = if cli = opts[:agent_cli], do: [executable: cli], else: []
+
+    runner =
+      Keyword.merge(
+        [agent_opts: agent_opts, profile: profile],
+        Keyword.get(Process.get(@context, []), :runner) || []
+      )
+
+    case Lagrange.Loop.Delivery.deliver(File.cwd!(), run, runner) do
+      {:ok, outcome} -> Mix.shell().info("run #{run}: #{outcome}")
+      {:error, reason} -> Mix.shell().info("run #{run}: #{reason}")
+    end
+  end
+
   # `decide ID ANSWER` (`coding-loop/FR-206`): an inbox item by its id, else
   # a parked run's ask.
-  defp decide(id, answer, opts, profile) do
+  defp decide(id, answer, opts) do
     if Lagrange.Loop.Decide.target(File.cwd!(), id) == {:run, id} do
-      answer(id, answer, opts, profile)
+      answer(id, answer, opts)
     else
       case Lagrange.Loop.Decide.decide(File.cwd!(), {:item, id}, answer, actor(opts)) do
         {:ok, :decided, _} -> Mix.shell().info("item #{id}: decided #{answer}")

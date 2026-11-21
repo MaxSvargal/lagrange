@@ -25,7 +25,7 @@ defmodule Lagrange.Loop.Watch do
   require Ash.Query
 
   alias Gatehouse.OpenSpec.{Escalation, Metadata, Roadmap, Tree}
-  alias Lagrange.Loop.{Batch, Claims, Config, Crashes, Gc, Git, Handback, Inbox, Locks}
+  alias Lagrange.Loop.{Batch, Claims, Config, Crashes, Delivery, Gc, Git, Handback, Inbox, Locks}
   alias Lagrange.Loop.{Pin, PriorityHold, Reap, Refusals, Slot, Spend, Stalls, StreamCost, Tasks}
   alias Lagrange.Loop.Store.{Event, Hold, Loop, TaskRun}
 
@@ -57,9 +57,9 @@ defmodule Lagrange.Loop.Watch do
   reads its changes, starts what the start rule allows and records what
   waits. Options: `:base`, `:start`
   (`fn kind, changes, opts -> any end`, run for each loop the tick
-  creates, and with kind `"answer"` and the run in `:run` for each orphan
-  ask the tick answers, `coding-loop/FR-381`; the default runs it in its
-  own unit, else in a task), `:path`
+  creates, and with kind `"deliver"` and the run in `:run` for each
+  recorded answer the tick delivers, `coding-loop/FR-462`; the default
+  runs it in its own unit, else in a task), `:path`
   (where `systemd-run`, `systemctl` and `mix` are found, default `PATH`),
   `:worktrees`, `:now` (the clock of the health items, default the
   time), `:unit` (the watch's own unit, whose journal is read for an OOM
@@ -123,7 +123,16 @@ defmodule Lagrange.Loop.Watch do
 
     host = if opts[:start] == :unit, do: path(opts)
     if host, do: own_kills(root, config, host, Keyword.get_lazy(opts, :unit, &own_unit/0))
-    Enum.each(asks, &answer_orphan(root, &1, opts))
+    Enum.each(asks, &answer_orphan(root, &1))
+
+    limit =
+      Lagrange.Loop.Limits.limit(
+        path: host,
+        run_memory: opts[:profile] && opts[:profile].run_memory
+      )
+
+    flight = in_flight(live, host)
+    delivering = deliveries(root, max(limit - flight, 0), opts)
 
     crash = %{
       now: opts[:now] || DateTime.utc_now(),
@@ -154,13 +163,9 @@ defmodule Lagrange.Loop.Watch do
       unprioritized: PriorityHold.reason(root),
       streams: StreamCost.check(root, rows, config),
       changes: Spend.held(root, Enum.map(rows, & &1.id), config),
-      limit:
-        Lagrange.Loop.Limits.limit(
-          path: host,
-          run_memory: opts[:profile] && opts[:profile].run_memory
-        ),
+      limit: limit,
       in_flight:
-        in_flight(live, host) +
+        flight + delivering +
           if(host, do: 0, else: Enum.sum(for {_, h} <- others, do: h.running)),
       others: others,
       plan_approval: config[:plan_approval],
@@ -1645,21 +1650,43 @@ defmodule Lagrange.Loop.Watch do
   end
 
   @doc """
-  Whether the loop owner `owner` still runs: a run unit the user manager
-  reports active (its `systemctl` found on `path`), else a live process id.
+  Whether the loop owner `owner` still runs: a run or delivery unit the
+  user manager reports active (its `systemctl` found on `path`), else a
+  live process id.
   """
   @spec alive?(String.t(), String.t()) :: boolean()
-  def alive?(@unit <> _ = unit, path) do
+  def alive?(@unit <> _ = unit, path), do: active?(unit, path)
+  def alive?(@answer_unit <> _ = unit, path), do: active?(unit, path)
+
+  def alive?(owner, _path) do
+    if owner == System.pid(),
+      do: true,
+      else: match?({_, 0}, System.cmd("kill", ["-0", owner], stderr_to_stdout: true))
+  end
+
+  defp active?(unit, path) do
     case systemd(path, "systemctl", ["--user", "show", "-p", "ActiveState", "--value", unit]) do
       {:ok, state} -> String.trim(state) in ~w(active activating reloading deactivating)
       {:error, _} -> false
     end
   end
 
-  def alive?(owner, _path) do
-    if owner == System.pid(),
-      do: true,
-      else: match?({_, 0}, System.cmd("kill", ["-0", owner], stderr_to_stdout: true))
+  @doc """
+  Whether a watch of `root` is live on any host (`coding-loop/FR-461`): a
+  connection to the loop's database carries the watch's `application_name`.
+  """
+  @spec watching?(Path.t()) :: boolean()
+  def watching?(root) do
+    name = "lagrange-loop:watch:" <> Path.basename(root)
+    name = binary_part(name, 0, min(byte_size(name), 63))
+
+    case Lagrange.Loop.Repo.query(
+           "SELECT 1 FROM pg_stat_activity WHERE application_name = $1 LIMIT 1",
+           [name]
+         ) do
+      {:ok, %{num_rows: n}} -> n > 0
+      {:error, _} -> false
+    end
   end
 
   @doc "The reason starts are held in `root`, or `nil`: a pause of every loop or of this repository."
@@ -1830,51 +1857,83 @@ defmodule Lagrange.Loop.Watch do
   end
 
   # `coding-loop/FR-381`: the one answer `resume` to a run's orphan ask, by
-  # `rule:orphaned`, in a process of its own so the tick does not wait on
-  # the coder's turn: the transient unit `lagrange-answer-<run8>` where
-  # loops run in units, else a task in this node. A unit that does not
-  # start records an `orphan_answer_failed` event and is tried again next
-  # tick; the unit's name refuses a second start while one runs.
-  defp answer_orphan(root, run, opts) do
+  # `rule:orphaned`, recorded for the tick's delivery pass.
+  defp answer_orphan(root, run) do
+    Lagrange.Loop.Decide.decide(root, {:run, run.id}, "resume",
+      by: :orchestrator,
+      person: Reap.rule(),
+      surface: "watch"
+    )
+  end
+
+  # `coding-loop/FR-462`: the recorded answers start their deliveries, oldest
+  # decision first, while `room` less the live deliveries lasts. A started
+  # delivery whose process is gone counts as a failed one, and the item of a
+  # run that left its ask closes. The deliveries live after the pass.
+  defp deliveries(root, room, opts) do
+    {live, ready} =
+      root
+      |> Delivery.recorded()
+      |> Enum.reduce({0, []}, fn rec, {live, ready} ->
+        case delivery(root, rec, opts) do
+          :live -> {live + 1, ready}
+          :ready -> {live, [rec | ready]}
+          :none -> {live, ready}
+        end
+      end)
+
+    started = ready |> Enum.reverse() |> Enum.take(max(room - live, 0))
+    Enum.each(started, &start_delivery(root, &1, opts))
+    live + length(started)
+  end
+
+  defp delivery(root, {run, item} = rec, opts) do
+    last = Delivery.last(root, rec)
+    started = match?(%{kind: "delivery_started"}, last)
+
+    cond do
+      run.state not in [:waiting, :running] ->
+        Ash.update!(item, %{}, action: :close)
+        :none
+
+      started and alive?(last.data["owner"], path(opts)) ->
+        :live
+
+      run.state == :running ->
+        :none
+
+      started ->
+        reason = "its delivery #{last.data["owner"]} ended without a result"
+        if Delivery.failed(root, rec, reason) == :retry, do: :ready, else: :none
+
+      true ->
+        :ready
+    end
+  end
+
+  # The delivery runs `mix lagrange.loop deliver RUN` in the transient unit
+  # `lagrange-answer-<run8>` where loops run in units, else in this node.
+  defp start_delivery(root, {run, _item} = rec, opts) do
     short = String.slice(run.id, 0, 8)
-    loop = String.slice(run.loop_id, 0, 8)
 
     case opts[:start] do
       :unit ->
-        command = ["answer", short, "resume", "--by", Reap.rule()] ++ cli(opts)
+        name = @answer_unit <> short
+        Delivery.started(root, rec, name)
+        command = ["deliver", short] ++ cli(opts)
 
-        case systemd_run(root, {@answer_unit <> short, loop}, [], command, opts) do
-          {_, 0} ->
-            :ok
-
-          {out, code} ->
-            Ash.create!(
-              Event,
-              %{
-                loop_id: run.loop_id,
-                task_run_id: run.id,
-                repo_root: root,
-                change: run.change,
-                task: run.task,
-                kind: "orphan_answer_failed",
-                data: %{"reason" => "systemd-run exited #{code}: #{out}"}
-              },
-              action: :record
-            )
+        case systemd_run(root, {name, String.slice(run.loop_id, 0, 8)}, [], command, opts) do
+          {_, 0} -> :ok
+          {out, code} -> Delivery.failed(root, rec, "systemd-run exited #{code}: #{out}")
         end
 
       :task ->
-        Task.start(fn ->
-          Lagrange.Loop.Decide.decide(root, {:run, run.id}, "resume",
-            by: :orchestrator,
-            person: Reap.rule(),
-            surface: "watch",
-            runner: Keyword.put(opts, :answered_by, Reap.rule())
-          )
-        end)
+        Delivery.started(root, rec, System.pid())
+        Task.start(fn -> Delivery.deliver(root, run.id, opts) end)
 
       fun when is_function(fun, 3) ->
-        fun.("answer", [run.change], Keyword.put(opts, :run, run.id))
+        Delivery.started(root, rec, System.pid())
+        fun.("deliver", [run.change], Keyword.put(opts, :run, run.id))
     end
   end
 
@@ -1946,10 +2005,11 @@ defmodule Lagrange.Loop.Watch do
     Ash.update!(Ash.get!(Loop, loop.id), %{outcome: :failed}, action: :finish)
   end
 
-  @doc "Runs a loop the watch started: a coding loop, or a plan run."
+  @doc "Runs a loop the watch started: a coding loop, a plan run, or the delivery of an answer."
   @spec run(Path.t(), String.t(), [String.t()], keyword()) :: term()
   def run(root, "code", changes, opts), do: Lagrange.Loop.Runner.run(root, changes, opts)
   def run(root, "plan", [change], opts), do: Lagrange.Loop.PlanRun.run(root, change, opts)
+  def run(root, "deliver", _changes, opts), do: Delivery.deliver(root, opts[:run], opts)
 
   # The profile's worktrees directory (`coding-loop/FR-140`), else beside the checkout.
   defp worktrees_dir(root, nil), do: Path.join(Path.dirname(root), Path.basename(root) <> ".loop")
