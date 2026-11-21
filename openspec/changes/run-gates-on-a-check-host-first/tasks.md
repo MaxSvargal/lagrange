@@ -30,5 +30,5 @@
 
 ## 5. Close
 
-- [ ] 5.1 Run `openspec validate run-gates-on-a-check-host-first --strict` and `mix gatehouse.openspec.check`. {tokens: 5000}
+- [x] 5.1 Run `openspec validate run-gates-on-a-check-host-first --strict` and `mix gatehouse.openspec.check`. {tokens: 5000}
   Verify: both green.
