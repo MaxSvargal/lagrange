@@ -11,8 +11,8 @@
   Caught-by: packages/lagrange_hosting/test/lagrange/hosting/beam/pressure_eviction_test.exs -- `sandbox/FR-337/S1` and both S2 tests red
 - [x] 2.2 Keep a remote gateway out of `:remote` and `:any` until its link answered `hello`, and update the admission test that asserted `exec_via`; oracle: `packages/lagrange_hosting/test/lagrange/hosting/beam/gateway_admission_test.exs`.
   Verify: `gateway_admission_test.exs` 11/11 green.
-  Fault-injection: packages/lagrange_hosting/lib/lagrange/hosting/beam/placements.ex -- the same reversal; the readiness filter is the S3 path
-  Caught-by: packages/lagrange_hosting/test/lagrange/hosting/beam/pressure_eviction_test.exs -- `sandbox/FR-337/S1` red; S3 stays green under it and guards the filter
+  Fault-injection: packages/lagrange_hosting/lib/lagrange/hosting/beam/placements.ex -- the `:remote` scope without the `Links.ready_ids/0` filter
+  Caught-by: packages/lagrange_hosting/test/lagrange/hosting/beam/pressure_eviction_test.exs -- `sandbox/FR-337/S3` red
 
 ## 3. Links
 
