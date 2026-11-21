@@ -12,7 +12,7 @@ defmodule Lagrange.Loop.Orchestrator do
   require Ash.Query
   import Ash.Expr, only: [expr: 1]
 
-  alias Lagrange.Loop.{Config, Decide, Git, Steer}
+  alias Lagrange.Loop.{Config, Decide, Decision, Git, Steer}
   alias Lagrange.Loop.Store.{Event, Hold, Item, LedgerEntry, LedgerRule, Loop, TaskRun}
 
   @decisions 10
@@ -44,8 +44,17 @@ defmodule Lagrange.Loop.Orchestrator do
   def put(root, kind, key, text, opts \\ []) do
     with :ok <- client("ledger put"),
          :ok <- known_rev(root, kind, key, opts),
+         :ok <- decision_data(root, kind, key, opts),
          do: write(root, kind, key, text, opts)
   end
+
+  defp decision_data(root, "decision", key, opts) do
+    if entry(root, "decision", key),
+      do: :ok,
+      else: Decision.validate(Keyword.get(opts, :data, %{}))
+  end
+
+  defp decision_data(_root, _kind, _key, _opts), do: :ok
 
   defp known_rev(root, kind, key, opts) do
     if entry(root, kind, key), do: Steer.required("ledger put #{kind} #{key}", opts), else: :ok
@@ -222,7 +231,9 @@ defmodule Lagrange.Loop.Orchestrator do
   @spec line(struct()) :: String.t()
   def line(entry) do
     state = if entry.state, do: " #{entry.state}", else: ""
-    "#{entry.kind} #{entry.key}#{state} rev #{entry.rev} by #{entry.person}: #{entry.text}"
+
+    "#{entry.kind} #{entry.key}#{state} rev #{entry.rev} by #{entry.person}: #{entry.text}" <>
+      if(entry.kind == "decision", do: Decision.fields(entry.data || %{}), else: "")
   end
 
   @doc """
@@ -440,16 +451,25 @@ defmodule Lagrange.Loop.Orchestrator do
       |> Ash.Query.filter(repo_root == ^root)
       |> Ash.Query.filter(kind == "decision")
 
+    reversed = query |> Ash.read!() |> Decision.reversed_by()
+
     rows =
       query
       |> Ash.Query.sort(inserted_at: :desc, key: :desc)
       |> Ash.Query.limit(@decisions)
       |> Ash.read!()
       |> Enum.reverse()
-      |> Enum.map(&"#{line(&1)} (at #{at(&1.inserted_at)})")
+      |> Enum.map(&"#{line(&1)} (at #{at(&1.inserted_at)})#{reversed_mark(reversed, &1.key)}")
 
     section = part("decisions", rows, "mix lagrange.loop ledger list --kind decision")
     %{section | hidden: Ash.count!(query) - length(rows)}
+  end
+
+  defp reversed_mark(reversed, key) do
+    case reversed[key] do
+      nil -> ""
+      by -> " reversed by #{by}"
+    end
   end
 
   # Oldest first by stored time, then key: two entries of one instant keep

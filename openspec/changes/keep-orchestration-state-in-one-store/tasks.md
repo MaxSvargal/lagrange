@@ -8,10 +8,11 @@
 
 ## 2. The decision schema
 
-- [ ] 2.1 Read the ledger's limit on a `data` map once it is on the tree and renumber the bounds of `coding-loop/FR-229` if they do not fit. Write `coding-loop/FR-229/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/decision_schema_test.exs`; red on the base. Then add the schema and the refusals to `ledger put`, the reversal mark in `brief` and the `undo: none` listing. Verify S1 to S3 and that `coding-loop/FR-196/S7` still passes. Oracle: accepting any evidence string passes S1 and fails S2; editing the reversed decision to mark it passes S3's mark and fails its unchanged assertion.
-  Fault-injection: `ledger put` accepts a free-text evidence entry.
-  Caught-by: `packages/lagrange_loop/test/lagrange/loop/decision_schema_test.exs`.
-  Blocked: needs `hand-the-orchestrator-to-a-fresh-session` on the tree.
+- [x] 2.1 Read the ledger's limit on a `data` map once it is on the tree and renumber the bounds of `coding-loop/FR-229` if they do not fit. Write `coding-loop/FR-229/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/decision_schema_test.exs`; red on the base. Then add the schema and the refusals to `ledger put`, the reversal mark in `brief` and the `undo: none` listing. Verify S1 to S3 and that `coding-loop/FR-196/S7` still passes. Oracle: accepting any evidence string passes S1 and fails S2; editing the reversed decision to mark it passes S3's mark and fails its unchanged assertion.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/decision.ex -- every evidence string counts as a reference
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/decision_schema_test.exs:45 -- "a missing field is named" (coding-loop/FR-229/S2)
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/orchestrator.ex -- `put` skips the decision schema
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/decision_schema_test.exs:45 -- "a missing field is named" (coding-loop/FR-229/S2)
 
 ## 3. The views
 

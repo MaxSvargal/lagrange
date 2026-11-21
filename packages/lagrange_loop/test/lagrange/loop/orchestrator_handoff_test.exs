@@ -199,7 +199,16 @@ defmodule Lagrange.Loop.OrchestratorHandoffTest do
     end)
 
     as("bo", fn ->
-      assert loop!(root, ["ledger", "put", "decision", "d1", "x before y"]) =~ "decision d1"
+      assert loop!(root, [
+               "ledger",
+               "put",
+               "decision",
+               "d1",
+               "x before y",
+               "--data",
+               ~s({"what":"w","why":"y","evidence":["a.ex"],"undo":"none"})
+             ]) =~ "decision d1"
+
       assert loop!(root, ["decide", String.slice(item.id, 0, 8), "x"]) =~ "decided x"
       loop!(root, ["handoff", "--reason", "context", "--next", "bo's next step"])
     end)
