@@ -18,7 +18,7 @@ defmodule Lagrange.Loop.Decide do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Orchestrator, Runner}
+  alias Lagrange.Loop.Orchestrator
   alias Lagrange.Loop.Store.{Event, Item, TaskRun}
 
   @notices ["notice", "digest"]
@@ -31,8 +31,9 @@ defmodule Lagrange.Loop.Decide do
   (`:person`, the default, or `:orchestrator`), `:addressee` (an
   approval's), and `:effect`, a function of the decided target and the
   answer returning `:ok`, `{:ok, term}` or `{:error, text}` (default: an
-  item closes, a run's ask is answered through `Lagrange.Loop.Runner.answer/4`
-  with `:runner` as its options). A failed effect clears the decision.
+  item closes, and a run's ask keeps its item open and decided for the
+  watch to deliver, `coding-loop/FR-461`, returning `:recorded`). A failed
+  effect clears the decision; a run's item closes after any other effect.
   `{:ok, :decided, effect_result}`, `{:ok, :already_applied}` or
   `{:error, text}`.
   """
@@ -262,7 +263,7 @@ defmodule Lagrange.Loop.Decide do
         {:error, reason}
 
       result ->
-        if held.run, do: Ash.update!(held.item, %{}, action: :close)
+        if held.run && result != :recorded, do: Ash.update!(held.item, %{}, action: :close)
         {:ok, :decided, result}
     end
   end
@@ -278,8 +279,7 @@ defmodule Lagrange.Loop.Decide do
     :ok
   end
 
-  defp default_effect(root, {:run, run, _item}, answer, opts),
-    do: Runner.answer(root, run.id, answer, Keyword.get(opts, :runner, []))
+  defp default_effect(_root, {:run, _run, _item}, _answer, _opts), do: :recorded
 
   defp conflict(root, %{item: item}, by, command) do
     Ash.create!(
