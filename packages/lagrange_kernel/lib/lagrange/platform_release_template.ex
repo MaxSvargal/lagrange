@@ -79,7 +79,7 @@ defmodule Lagrange.Platform.Release.Template do
   end
 
   defp lock_env do
-    if System.get_env("LAGRANGE_TEMPLATE_LOCK") == "deps" do
+    if Lagrange.Env.get("LAGRANGE_TEMPLATE_LOCK") == "deps" do
       []
     else
       product = Path.expand(Mix.Project.config()[:lockfile] || "mix.lock")

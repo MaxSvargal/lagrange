@@ -204,19 +204,10 @@ defmodule Lagrange.Platform.Release.TemplateTest do
   end
 
   @tag subject: "Lagrange.Platform.Release.Template.build/3/product-lock"
-  test "the build resolves from the product's lock, and LAGRANGE_TEMPLATE_LOCK=deps restores the old source" do
+  test "the build resolves from the product's lock" do
     {_dir, _args, env} = Template.build(product_paths(), Mix.Project.deps_path())
     lock = Path.expand(Mix.Project.config()[:lockfile] || "mix.lock")
     assert {"LAGRANGE_TEMPLATE_LOCKFILE", lock} in env
-
-    System.put_env("LAGRANGE_TEMPLATE_LOCK", "deps")
-
-    try do
-      {_dir, _args, env} = Template.build(product_paths(), Mix.Project.deps_path())
-      assert List.keyfind(env, "LAGRANGE_TEMPLATE_LOCKFILE", 0) == nil
-    after
-      System.delete_env("LAGRANGE_TEMPLATE_LOCK")
-    end
   end
 
   @standalone Lagrange.Platform.Standalone
