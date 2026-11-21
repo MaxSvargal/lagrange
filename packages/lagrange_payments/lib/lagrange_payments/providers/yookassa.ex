@@ -269,7 +269,7 @@ defmodule LagrangePayments.Providers.YooKassa do
   end
 
   defp vat_code do
-    case Application.get_env(:lagrange_payments, :yookassa, [])[:vat_code] do
+    case LagrangePayments.Config.get_env(:yookassa, [])[:vat_code] do
       code when is_integer(code) and code in 1..12 ->
         code
 
@@ -317,12 +317,12 @@ defmodule LagrangePayments.Providers.YooKassa do
            base_url: "https://api.yookassa.ru",
            auth: {:basic, shop_id <> ":" <> secret_key}
          ]
-         |> Keyword.merge(Application.get_env(:lagrange_payments, :yookassa_req_options, []))}
+         |> Keyword.merge(LagrangePayments.Config.get_env(:yookassa_req_options, []))}
     end
   end
 
   defp credentials do
-    config = Application.get_env(:lagrange_payments, :yookassa, [])
+    config = LagrangePayments.Config.get_env(:yookassa, [])
 
     case {present(config[:shop_id]), present(config[:secret_key])} do
       {shop, secret} when is_binary(shop) and is_binary(secret) -> {shop, secret}
