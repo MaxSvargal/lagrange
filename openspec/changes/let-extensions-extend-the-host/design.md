@@ -85,6 +85,7 @@ Alternative rejected: a variable per extension that the product's template inclu
 - lagrange_hosting declares `link: [{"gateway", "platform_key"}]` (run on `platform` when `lagrange_wireguard_enabled`) and `roles: ["gateway"]`.
 - `ci:` names roles for hosts in group `ci`. lagrange_host ships a `ci` role that includes `accounts`, registers runners through the framework's `/usr/local/bin/lagrange-as` (Axonn's role calls the legacy `/usr/local/bin/axonn-as`), installs the GitLab runner units, and creates the CI cluster through the `databases` role's `detect_version` and cluster tasks.
 - A play is emitted only when a manifest names it and the inventory has the group.
+- Migration for Axonn: Axonn deletes `ops/ansible/roles/ci/`, `ops/ansible/ci.yml`, `ops/ci/env.sh` and the `source ops/ci/env.sh` line in its CI file (SCR-001, accepted by the operator 2026-11-21).
 
 ### D6. `mix host.lint` runs ansible-lint over the converge's roles
 
