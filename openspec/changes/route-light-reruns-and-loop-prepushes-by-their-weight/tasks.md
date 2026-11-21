@@ -1,0 +1,17 @@
+## 1. The light rerun
+
+- [ ] 1.1 Accept `precommit-step:NAME` in `lagrange-lane-gate` and run it on the precommit branch (design D1); oracle: `testing/FR-1476/S1` and `S2` in `packages/lagrange_host/test/loop_host_lane_gate_test.exs`
+- [ ] 1.2 Send a light gate's remote rerun as `precommit-step:NAME` from `Gatehouse.Gates.Overload`; oracle: `testing/FR-1476/S1` in `packages/gatehouse/test/gatehouse/gates_overload_test.exs`
+
+## 2. The wait notes
+
+- [ ] 2.1 Print the heavy run's wait notes through one tagged request and leave them out of `Gatehouse.HeavyRun.Bound`'s output (design D2); oracle: `testing/FR-1477/S1` and `S2` in `packages/gatehouse/test/gatehouse/heavy_hold_bound_test.exs`
+
+## 3. The loop prepush
+
+- [ ] 3.1 Route the loop's staging and landing prepush through `Route.decide/4` (design D3); oracle: `coding-loop/FR-729/S1` and `S2` in `packages/lagrange_loop/test/lagrange/loop/gate_route_test.exs`
+
+## 4. Docs and gates
+
+- [ ] 4.1 Say in `docs/agents/testing-runs.md` that a light rerun stays light and that wait notes are not activity; add a `packages/gatehouse/CHANGELOG.md` entry; oracle: `mix gatehouse.step doc_links` passes
+- [ ] 4.2 Run `mix precommit` and `openspec validate route-light-reruns-and-loop-prepushes-by-their-weight --strict`; oracle: both exit 0
