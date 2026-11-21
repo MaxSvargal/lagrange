@@ -171,7 +171,7 @@ defmodule Lagrange.Loop.Hosts do
     end)
   end
 
-  defp env(opts), do: Keyword.get_lazy(opts, :env, &System.get_env/0)
+  defp env(opts), do: Keyword.get_lazy(opts, :env, &Lagrange.Env.all/0)
 
   defp real(root) do
     case System.cmd("pwd", ["-P"], cd: root) do

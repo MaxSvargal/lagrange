@@ -21,6 +21,7 @@
   Caught-by: packages/lagrange_loop/test/lagrange/loop/dashboard_test.exs:92 -- "a failing source is named, not filled" (coding-loop/FR-407/S2)
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/dashboard.ex -- the cap keeps the oldest drafts and cuts the newest
   Caught-by: packages/lagrange_loop/test/lagrange/loop/dashboard_test.exs:115 -- "the picture keeps its cap" (coding-loop/FR-407/S3)
+  Superseded by coding-loop/FR-693 in the amendment of 2026-11-22: Lagrange.Loop.Dashboard became Lagrange.Loop.Opening and the dashboard command was removed.
 - [x] 2.2 Add `hosts` and `dashboard` to the loop's MCP tool list and to `references/tools.md`; verify the name check of `coding-loop/FR-121` passes over the shipped skill.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/mcp.ex -- `dashboard` left out of the tool list
   Caught-by: packages/lagrange_loop/test/lagrange/loop/mcp_server_test.exs:214 -- "the tools are the commands but mcp and setup, and list over the protocol" (coding-loop/FR-121)
@@ -29,17 +30,20 @@
 
 - [x] 3.1 Rewrite the skill's "Mode" and "Start of a session" as design D5 and D6 state: hosts first, the one question when there is none, the SSH fallback, the opening picture, remote-first placement, and the background waits of D7; keep `SKILL.md` under 300 lines.
   {no-behavior: skill text; the plugin and name checks of coding-loop/FR-120, FR-121 and FR-411/S2 cover it}
+  The FR-408 part is dropped by the amendment of 2026-11-22; the skill's first read is `brief --orchestrator --opening` (coding-loop/FR-693, FR-694).
 - [x] 3.2 Write `coding-loop/FR-411/S1` and `S2` first, then add `references/practices.md` with the practices of design.md, each with its `Evidence:` line, and the check in `test/claude_plugin_test.exs`; verify S1 and S2; oracle: accepting an `Evidence:` line naming a lesson row that does not exist passes S1's copy.
   Fault-injection: packages/gatehouse_openspec/test/claude_plugin_test.exs -- an Evidence line naming a lesson row that does not exist is accepted
   Caught-by: packages/gatehouse_openspec/test/claude_plugin_test.exs:200 -- "a practice without its evidence fails naming it" (coding-loop/FR-411/S1)
   Fault-injection: packages/gatehouse_openspec/test/claude_plugin_test.exs -- a practice without an Evidence line is accepted
   Caught-by: packages/gatehouse_openspec/test/claude_plugin_test.exs:196 -- "a practice without its evidence fails naming it" (coding-loop/FR-411/S1)
 - [ ] 3.3 Add evals to `evals/evals.json` for FR-406/S1, FR-408/S1, FR-409/S1 and FR-416/S1, and run them in the live tier of `ship-the-orchestrator-skill`.
+  The FR-408/S1 eval is dropped by the amendment of 2026-11-22; FR-694 carries the opening.
 - [ ] 3.4 Write `coding-loop/FR-416/S1` to `S3` first as live-tier tests over a fixture host, then add the question batch of design D9 to the skill's report cycle and practices 1 and 2 to `references/practices.md`; verify S1 to S3; oracle: a skill that asks only in the opening fails S2, and one that repeats an unanswered question every turn fails S3.
 
 ## 4. Live tier and measurement
 
 - [ ] 4.1 Write `coding-loop/FR-406/S1`, `S2`, `FR-408/S1`, `S2`, `FR-409/S1`, `S2` and `FR-410/S1` as live-tier tests over a fixture host; verify each.
+  The FR-408 tests are dropped by the amendment of 2026-11-22; FR-694's live tests replace them.
 - [ ] 4.2 Run the install and a first session in Claude Code, Cursor and Codex on a scratch product against the staging loop host; record which harness reached the opening picture and how.
 - [ ] 4.3 Measure the time from the operator's first message to the opening picture with one reachable host; record it as `MEASURED` against the proposal's 120 s target.
 - [ ] 4.4 Run `mix precommit` and `openspec validate connect-the-orchestrator-to-its-loop-hosts --strict`.

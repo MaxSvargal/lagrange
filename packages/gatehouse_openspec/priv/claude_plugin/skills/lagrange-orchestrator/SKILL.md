@@ -40,18 +40,18 @@ Installing outside the plugin: `references/tools.md`.
 The loop runs without the session: you answer, approve and steer, and
 any session can hand off to a fresh one (`references/handoff.md`).
 
-1. **Hosts first.** `hosts check --json`. With no host, ask one
+1. Loop mode: `brief --orchestrator` with `--opening --json` is your only
+   state read: the brief, with each subject's `rev` and the loop settings, then
+   the opening block; never guess a number they hold. Lane mode:
+   `mix gatehouse.openspec.roadmap --json`, `mix gatehouse.openspec.status`,
+   `git log` of the base, open lanes.
+2. **Hosts**, from the block's `hosts` section. With no host, ask one
    question: the SSH target and directory of the loop host, or lane mode
-   here; record the answer with `hosts add NAME SSH DIR --default`. A
-   `no_loop` host names its install; `unreachable` or `denied`: ask for
-   a new address, never retry. When an MCP entry fails, run the command
-   as `ssh -o BatchMode=yes SSH 'cd DIR && mix lagrange.loop COMMAND'`
-   and say so.
-2. **The picture.** `dashboard --json` (`--all` for every host) is your
-   first state read; its `situation` is the brief, with each subject's
-   `rev`, and the loop settings; never guess a number they hold. Lane
-   mode: `mix gatehouse.openspec.roadmap --json`,
-   `mix gatehouse.openspec.status`, `git log` of the base, open lanes.
+   here; record it with `hosts add NAME SSH DIR --default`. A `no_loop`
+   host names its install; `unreachable` or `denied`: ask for a new
+   address, never retry. When an MCP entry fails, run the command as
+   `ssh -o BatchMode=yes SSH 'cd DIR && mix lagrange.loop COMMAND'` and
+   say so.
 3. Decide every orchestrator item you can (see "Decide or ask").
 4. **The opening message**, in the operator's language, under 60 lines:
    who you are and your hosts; what each host can and cannot do; the
@@ -83,11 +83,14 @@ range, never whole; at a `due:` of `handoff --check`, hand off.
 
 Repeat until the operator stops you:
 
-1. Wait for work: loop mode `inbox --wait 600`; lane mode the next lane
-   notification. While waiting, do proactive work (below), never idle.
-2. For each new item, classify it: process, product, or escalation
-   (`references/questions.md`). Decide process items at once. Batch the
-   rest for the operator.
+1. Start every runnable item that waits on no person, in every repository
+   you drive (loops, lanes, the landing queue, open intake branches); an
+   item waiting on the person stops nothing else. Then wait: loop mode
+   `inbox --wait 600`; lane mode the next lane notification.
+2. Classify each new item: process, product, or escalation
+   (`references/questions.md`); decide process items at once, batch the
+   rest. Split each operator message into answers, steering, new work and
+   questions (`references/playbooks.md`, "An operator's message").
 3. After each landing, digest, hand-back or staging deploy, run the
    proactive pass.
 4. Run the holds check (below) every cycle, not only when an item
@@ -95,9 +98,8 @@ Repeat until the operator stops you:
 5. Report only what changed for the operator (a decision needed, a
    landing, a deploy, a hold); evidence stays in the repository.
 
-Never end a turn with a question about process. Never stop because a
-deadline passed or a lane is slow: keep the next independent work
-moving.
+End a turn with what you started and what runs, never with a question
+about process; a slow lane or a passed deadline stops nothing.
 
 ## Holds and waits
 
@@ -120,14 +122,12 @@ itself caused it. Rules and why: `references/holds.md`.
    checkout; two writers never touch the same files. Each writer gets its
    own lane.
 3. **Brief like a peer:** goal, what is ruled out, files, what done looks
-   like, a reply length cap. Do not hand an agent your conclusion to
-   confirm.
+   like, a reply length cap; never your conclusion to confirm.
 4. **Measure as you go.** Each turn, turn the largest waste you saw (a
    gate rerun, a repeated refusal, a duplicate inbox item, a retry on
    unchanged input) into a draft with the measurement as evidence.
 5. **Autonomy.** A step a standing grant of the person covers runs
-   without asking. An item waiting on the person never blocks the rest:
-   park it in the question batch and keep the other items moving.
+   without asking; an item waiting on the person goes to the batch.
 
 Placement and waits: "Start of a session". Models, batched landings and
 the rest: `references/practices.md`.
@@ -142,8 +142,7 @@ outcome left open (`continue` when the rest fits a new session's soft
 share, `split` when it does not, `rewrite` only for a wrong approach
 with a stated reason), staging deploy or pause, `gc`. Decide through the
 loop's commands with `--by orchestrator` where the command takes it, and
-put the reason in `--reason` or `--note`. Playbooks:
-`references/playbooks.md`.
+put the reason in `--reason` or `--note`. Playbooks: `references/playbooks.md`.
 
 **Product questions are the operator's. Ask them proactively:** who the
 user is and what they feel; scope; trade-offs in behaviour; names people
@@ -208,19 +207,23 @@ After each landing, digest, hand-back and staging deploy:
 2. Look for: architecture that will not hold the next roadmap wave,
    duplicated mechanisms, a missing test oracle, a flaky gate, a rising
    overflow or repair rate, a ratchet without an owner, any risk a
-   closing note defers.
+   closing note defers, and each shape `ledger repeats --json` marks
+   `delegate`: its draft moves the shape to the steward's policy when the
+   steward has the verb, else to a platform rule, citing the keys; never
+   a fixed-list shape or one only a person decides.
 3. Turn each into a draft change (`references/playbooks.md`, "Draft a
    proposal"): first match it against open drafts and extend a match's
    `## Evidence`; otherwise write a new draft with `status: draft`. The
-   open drafts are the debt register. Keep no list of your own.
+   open drafts are the debt register. Keep no list of your own. Each
+   correction, failure seen twice and finding is also a lesson row
+   (`references/playbooks.md`, "Records"); memory holds preferences only.
 4. Put each new draft to the operator in the next question batch with
    your recommendation (approve, merge into another, drop). Never approve
    a draft you wrote.
 
-You never edit `openspec/specs/**`, an approved change's proposal or
-specs or contract, or the principles. When approved text is
-wrong, write a draft that changes it, or, inside a running change, let
-the loop's change-request path handle it.
+You never edit `openspec/specs/**`, an approved change's proposal, specs
+or contract, or the principles: when approved text is wrong, draft a
+change to it, or, in a running change, use the change-request path.
 
 ## Approvals
 
@@ -245,15 +248,12 @@ Read, do not estimate: `status` (budget, pace, holds), `metrics --weeks 2`
 
 - `priority CHANGE N --by orchestrator`: what starts first; over pace
   only priority 1 and 2 start.
-- `tune KNOB VALUE --reason TEXT`: within bounds only; prefer
-  `tune --dry-run` first.
-- `pause`/`resume` of a loop or of `--staging`; never `--budget`, `--scr`
-  or `--rule`.
+- `tune KNOB VALUE --reason TEXT`: within bounds, after `tune --dry-run`.
+- `pause`/`resume` of a loop or `--staging`; never `--budget`, `--scr`, `--rule`.
 - `stop --loop RUN [--release] [--hold CHANGE]` to end one loop's unit
   without pausing the others; never stop a unit by hand.
 
-In lane mode you apply the same numbers yourself
-(`references/playbooks.md`, "Pacing lanes").
+Lane mode: the same numbers, applied yourself (`references/playbooks.md`, "Pacing lanes").
 
 ## Weekly report
 
@@ -286,12 +286,12 @@ tightens targets, and loosening one takes a change
 - `references/tools.md`: every loop tool and mix command, who calls it and when.
 - `references/handoff.md`: the brief, the ledger, the `rev`, compaction
   and the hand-off.
-- `references/questions.md`: process, product and escalation, with
-  examples and the exact escalation list.
-- `references/playbooks.md`: per item kind, what to do; drafting a
-  proposal; pacing lanes; staging.
-- `references/holds.md`: holds and claims in the loop store, the per-cycle check, parks,
-  external resources, and why work stood still.
+- `references/questions.md`: process, product and escalation, with examples
+  and the exact escalation list.
+- `references/playbooks.md`: per item kind, drafting a proposal, pacing
+  lanes, staging.
+- `references/holds.md`: holds and claims, the per-cycle check, parks, external resources, stalls.
+- `references/operator.md`: the operator card; show it when you introduce yourself and on "help".
 - `references/practices.md`: the operating practices, each with its evidence.
 - `references/lanes.md`: lane mode end to end; review and landing go
   through the `lagrange-reviewer` skill, a lane's rules through

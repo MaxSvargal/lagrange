@@ -12,6 +12,13 @@ Outside the plugin, `mix gatehouse.openspec.skills --role operator
 --agents claude,codex` installs this skill and each host's MCP entry,
 git-ignored, in this checkout only.
 
+Start a session as the orchestrator: in Claude Code, `claude --agent
+gatehouse-openspec:lagrange-orchestrator`, the plugin's agent, which only
+loads this skill; in Codex or Cursor, which run no plugin agent, set
+`LAGRANGE_ROLE=orchestrator` and ask for this skill by name in the first
+message. Where the plugin's SessionStart hook runs, it then prepares the
+opening block.
+
 Each tool is one `mix lagrange.loop` command, named `mcp__lagrange-loop__<command>`,
 taking the command line's arguments. Below, calls are written in command
 line form. While a chat is connected the loop counts an orchestrator as
@@ -32,10 +39,10 @@ even then: relay them only with the operator's explicit words.
 
 | Command | Use it for |
 |---|---|
-| `brief --orchestrator` (`--json`, `--read-only`) | the first loop call of a session and its only state read: loops, lanes, merge queue, waiting items, holds, plan, decisions, settings, `rev:`, `state-hash:`, presence |
-| `dashboard --json` (`--host NAME`, `--all`) | the opening picture in one read: host, situation, waiting, metrics, observations, proposals, in work; a section that failed says unavailable |
+| `brief --orchestrator` (`--opening`, `--json`, `--read-only`) | the first loop call of a session and its only state read: loops, lanes, merge queue, waiting items, holds, plan, decisions, settings, `rev:`, `state-hash:`, presence; `--opening` adds hosts, metrics, observations, proposals, questions and unfinished work, a failed section saying unavailable |
 | `hosts` / `hosts check [NAME] --json` | the person's loop hosts of this product, and what each can do: ready, no_loop, unreachable or denied |
 | `ledger list` | the open lane, merge and plan entries and the decisions |
+| `ledger repeats [--days N] [--json]` | your decision shapes of the last 14 days with count and keys; `delegate` from `delegate_after:` (default 3) on, read in the proactive pass |
 | `view decisions`, `view queue`, `view --check` | the decision log and the merge queue rendered for a person, and the check that reports a hand edit; never read back |
 | `handoff --check [--compacted] [--context-tokens N] [--since TIME]` | whether a hand-off is due: `due: compaction`, `due: context`, `due: landings` or `due: none` |
 | `status` | loops, runs, holds, inbox, budget and pace, knobs, live sessions' peak context and budget left, orchestrator presence |

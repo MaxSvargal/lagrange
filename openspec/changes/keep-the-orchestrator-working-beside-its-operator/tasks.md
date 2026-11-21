@@ -1,25 +1,44 @@
 ## 0. Order and amendment
 
-- [ ] 0.1 Once this change is approved, append an `## Amendment` to `connect-the-orchestrator-to-its-loop-hosts`'s proposal that drops `coding-loop/FR-407` and `coding-loop/FR-408` with their scenarios and contract entries, drops its task 2.1 and the FR-408 parts of tasks 3.1, 3.3 and 4.1, and adds this change to its `depends_on`. Verify: `openspec validate connect-the-orchestrator-to-its-loop-hosts --strict` and `mix openspec.check` pass, and no requirement id is defined twice.
+- [x] 0.1 Once this change is approved, append an `## Amendment` to `connect-the-orchestrator-to-its-loop-hosts`'s proposal that drops `coding-loop/FR-407` and `coding-loop/FR-408` with their scenarios and contract entries, drops its task 2.1 and the FR-408 parts of tasks 3.1, 3.3 and 4.1, and adds this change to its `depends_on`. Verify: `openspec validate connect-the-orchestrator-to-its-loop-hosts --strict` and `mix openspec.check` pass, and no requirement id is defined twice.
+  {no-behavior: the amendment edits the connect change's proposal, spec delta, proposed contract and depends_on; openspec validate --strict and mix openspec.check pass}
+  Task 2.1 of the connect change stays ticked with a note: its module became Lagrange.Loop.Opening, since the task ledger keeps every task.
 - [ ] 0.2 Before task 2.1, `hand-the-orchestrator-to-a-fresh-session` is `implemented`. Verify: its tasks are ticked on the base this change starts from.
 
 ## 1. The opening block
 
-- [ ] 1.1 Write `coding-loop/FR-693/S1` to `S3` first, then add `--opening` to `brief --orchestrator` and to the MCP tool `brief`, composing the existing commands read-only after the `state-hash:` line, with `unavailable` sections and the 24 KB cap; verify S1 to S3; oracle: a block inside the hashed body fails S1, and falling back to an earlier friction report fails S2.
-- [ ] 1.2 Write `coding-loop/FR-699/S1` first, then add the `questions` section: inbox items for a person, SCRs with no decision, `## Open Questions` bullets of draft, approved and in-progress designs, minus those with a `question:` decision; verify S1; oracle: keying by line number instead of text fails S1 after a line is inserted above the bullet.
-- [ ] 1.3 Add the `unfinished` section of `coding-loop/FR-697` from `roadmap` order, unmerged branches older than 2 days and parked runs; verify with the fixture of FR-697/S1.
+- [x] 1.1 Write `coding-loop/FR-693/S1` to `S3` first, then add `--opening` to `brief --orchestrator` and to the MCP tool `brief`, composing the existing commands read-only after the `state-hash:` line, with `unavailable` sections and the 24 KB cap; verify S1 to S3; oracle: a block inside the hashed body fails S1, and falling back to an earlier friction report fails S2.
+  Fault-injection: packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex -- the opening block written inside the hashed body
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/opening_test.exs:95 -- "the brief stays the start and gains the block" (coding-loop/FR-693/S1)
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/opening.ex -- a failed friction report replaced by an earlier report's causes
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/opening_test.exs:129 -- "a failing source is named, not filled" (coding-loop/FR-693/S2)
+- [x] 1.2 Write `coding-loop/FR-699/S1` first, then add the `questions` section: inbox items for a person, SCRs with no decision, `## Open Questions` bullets of draft, approved and in-progress designs, minus those with a `question:` decision; verify S1; oracle: keying by line number instead of text fails S1 after a line is inserted above the bullet.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/opening.ex -- the question key built from the bullet's line number instead of its text
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/opening_test.exs:188 -- "an answered question is not asked again" (coding-loop/FR-699/S1)
+- [x] 1.3 Add the `unfinished` section of `coding-loop/FR-697` from `roadmap` order, unmerged branches older than 2 days and parked runs; verify with the fixture of FR-697/S1.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/opening.ex -- an unmerged branch counted stale only after 5 days instead of 2
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/opening_test.exs:216 -- "unfinished work comes in roadmap order with stale branches" (coding-loop/FR-697)
 
 ## 2. The skill
 
 - [ ] 2.1 Rewrite "Start of a session" to `brief --orchestrator --opening` and the two shapes of `coding-loop/FR-694`, the local opening of `coding-loop/FR-695`, and the what-next ending of `coding-loop/FR-697`; keep `SKILL.md` under 300 lines.
-- [ ] 2.2 Write `coding-loop/FR-696/S1` first in `test/claude_plugin_test.exs`, then add `references/operator.md`; verify S1; oracle: a card missing `resume --scr` fails S1.
-- [ ] 2.3 Add the message classes and the new-work path of `coding-loop/FR-698` to `SKILL.md` and `references/playbooks.md`, with the intake branch for a product's platform need.
-- [ ] 2.4 Add the never-idle cycle of `coding-loop/FR-700` and the records of `coding-loop/FR-701` (lesson rows, drafts, memory for preferences only) to the cycle and the proactive pass.
+- [x] 2.2 Write `coding-loop/FR-696/S1` first in `test/claude_plugin_test.exs`, then add `references/operator.md`; verify S1; oracle: a card missing `resume --scr` fails S1.
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/references/operator.md -- the card without `resume --scr`
+  Caught-by: packages/gatehouse_openspec/test/claude_plugin_test.exs:239 -- "the operator card follows the tool list" (coding-loop/FR-696/S1)
+- [x] 2.3 Add the message classes and the new-work path of `coding-loop/FR-698` to `SKILL.md` and `references/playbooks.md`, with the intake branch for a product's platform need.
+  {no-behavior: skill text; the cycle splits each operator message and references/playbooks.md holds "An operator's message" with the new-work path and the intake branch; the live check is FR-698 in task 6.x}
+- [x] 2.4 Add the never-idle cycle of `coding-loop/FR-700` and the records of `coding-loop/FR-701` (lesson rows, drafts, memory for preferences only) to the cycle and the proactive pass.
+  {no-behavior: skill text; cycle item 1 starts every runnable item before it waits, and the proactive pass and references/playbooks.md "Records" write lessons, drafts and decisions, memory for preferences only; the live checks are FR-700 and FR-701 in task 6.x}
 
 ## 3. Delegation
 
-- [ ] 3.1 Write `coding-loop/FR-702/S1` and `S2` first, then add `ledger repeats` with `delegate_after:` in `Lagrange.Loop.Config` and the MCP form; verify S1 and S2; oracle: grouping by command alone fails S2, since person relays and orchestrator decisions then share a shape.
-- [ ] 3.2 Add the delegation step to the proactive pass, matching an open delegation draft before writing one.
+- [x] 3.1 Write `coding-loop/FR-702/S1` and `S2` first, then add `ledger repeats` with `delegate_after:` in `Lagrange.Loop.Config` and the MCP form; verify S1 and S2; oracle: grouping by command alone fails S2, since person relays and orchestrator decisions then share a shape.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/orchestrator.ex -- repeats/3 without its orchestrator-actor filter
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/ledger_repeats_test.exs:68 -- "a person's relayed decisions form no shape" (coding-loop/FR-702/S2)
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/orchestrator.ex -- the shape without the reason's class
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/ledger_repeats_test.exs:41 -- "three flake reruns form one shape with its keys" (coding-loop/FR-702/S1)
+- [x] 3.2 Add the delegation step to the proactive pass, matching an open delegation draft before writing one.
+  {no-behavior: skill text; item 2 of the proactive pass reads `ledger repeats --json` and item 3 matches open drafts first; the live check is FR-702 in task 6.x}
 
 ## 4. Addresses
 
@@ -27,8 +46,13 @@
 
 ## 5. The first message
 
-- [ ] 5.1 Write `coding-loop/FR-704/S2` first, then make `session-start.sh` start the background `--opening` run for orchestrator sessions only; verify S2; oracle: a hook that checks only the agent and not `LAGRANGE_ROLE` fails a Codex session in task 6.2.
-- [ ] 5.2 Add the plugin's `agents/lagrange-orchestrator.md`, which loads the skill and nothing else; check that the plugin manifest loads it in Claude Code, and record how Codex and Cursor start the skill instead.
+- [x] 5.1 Write `coding-loop/FR-704/S2` first, then make `session-start.sh` start the background `--opening` run for orchestrator sessions only; verify S2; oracle: a hook that checks only the agent and not `LAGRANGE_ROLE` fails a Codex session in task 6.2.
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/scripts/session-start.sh -- the opening run starts for every session
+  Caught-by: packages/gatehouse_openspec/test/claude_plugin/opening_hook_test.exs:81 -- "a lane session prepares nothing" (coding-loop/FR-704/S2)
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/scripts/session-start.sh -- the role read from the agent only, not LAGRANGE_ROLE
+  Caught-by: packages/gatehouse_openspec/test/claude_plugin/opening_hook_test.exs:80 -- "a lane session prepares nothing" (coding-loop/FR-704/S2)
+- [x] 5.2 Add the plugin's `agents/lagrange-orchestrator.md`, which loads the skill and nothing else; check that the plugin manifest loads it in Claude Code, and record how Codex and Cursor start the skill instead.
+  {no-behavior: agent definition and manifest entry; `claude plugin validate` passes; Codex and Cursor start through `LAGRANGE_ROLE=orchestrator` and the skill by name, recorded in references/tools.md}
 
 ## 6. Live tier and measurement
 

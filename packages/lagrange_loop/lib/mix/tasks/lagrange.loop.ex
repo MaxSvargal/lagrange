@@ -54,7 +54,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop ledger put KIND KEY TEXT [--state S] [--data JSON] [--rev R]  # an orchestrator ledger entry
       mix lagrange.loop ledger done KIND KEY      # moves an entry to its kind's closing state
       mix lagrange.loop ledger list [--kind K] [--person NAME]
-      mix lagrange.loop brief --orchestrator [--json] [--read-only]  # the one picture every orchestrator client reads
+      mix lagrange.loop ledger repeats [--days N] [--json]  # the orchestrator's repeated decision shapes, read-only
+      mix lagrange.loop brief --orchestrator [--opening] [--json] [--read-only]  # the one picture every orchestrator client reads
       mix lagrange.loop handoff --check [--compacted] [--context-tokens N] [--since TIME]  # is a hand-off due
       mix lagrange.loop handoff --reason R --next TEXT  # hands this client off to a fresh session
       mix lagrange.loop state classes | state check  # the classes of orchestration state
@@ -64,7 +65,6 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop import decisions PATH     # imports a decision log file into the ledger once
       mix lagrange.loop reap --loop RUN           # ends the processes RUN's turns left under a pool user
       mix lagrange.loop hosts [--json] | hosts add NAME SSH_TARGET --dir PATH [--default] | hosts check [NAME] [--json] | hosts remove NAME  # the person's loop hosts of this product
-      mix lagrange.loop dashboard [--json] [--host NAME | --all]  # the opening picture, read-only
 
   `watch` reads the base every `loop: [interval:]` seconds (`--interval`
   overrides); `--once` reads it once and runs what it starts to the end.
@@ -230,6 +230,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     data: :string,
     orchestrator: :boolean,
     read_only: :boolean,
+    opening: :boolean,
     check: :boolean,
     compacted: :boolean,
     context_tokens: :integer,
@@ -246,9 +247,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     lifts: :string,
     repo: :string,
     actor: :string,
-    default: :boolean,
-    host: :string,
-    all: :boolean
+    default: :boolean
   ]
 
   # The switches each subcommand takes (`coding-loop/FR-437`); anything else
@@ -282,15 +281,14 @@ defmodule Mix.Tasks.Lagrange.Loop do
     "release" => [:force],
     "record_turn" => [],
     "rehearse" => [:agent_cli, :model, :on, :stale],
-    "ledger" => [:by, :rev, :state, :data, :kind, :person],
-    "brief" => [:orchestrator, :base, :json, :read_only],
+    "ledger" => [:by, :rev, :state, :data, :kind, :person, :days, :json],
+    "brief" => [:orchestrator, :base, :json, :read_only, :opening],
     "handoff" => [:base, :check, :compacted, :context_tokens, :since, :reason, :next],
     "reap" => [:loop],
     "state" => [:dir],
     "view" => [:out, :dir, :check, :repo, :actor],
     "import" => [],
-    "hosts" => [:json, :dir, :default],
-    "dashboard" => [:json, :host, :all]
+    "hosts" => [:json, :dir, :default]
   }
 
   @impl Mix.Task
@@ -456,8 +454,11 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["ledger", "list"] ->
         with_repo(fn -> ledger_list(opts) end)
 
+      ["ledger", "repeats"] ->
+        with_repo(fn -> ledger_repeats(opts) end)
+
       ["brief"] when orchestrator ->
-        with_repo(fn -> brief(opts) end)
+        with_repo(fn -> brief(opts, profile) end)
 
       ["handoff"] ->
         with_repo(fn -> handoff(opts) end)
@@ -486,12 +487,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["hosts" | args] ->
         hosts(args, opts, profile)
 
-      ["dashboard"] ->
-        dashboard(opts, profile)
-
       _ ->
         Mix.raise(
-          "usage: mix lagrange.loop setup | mcp | run CHANGE... | status | log [LOOP | --staging] | deploy --staging | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N|none [--rev R] | inbox | metrics [--days N | --weeks N] [--by-change] [--json] | prepared [--days N] [--json] | pause [--staging | --unprioritized | --steward | --change NAME [--lifts COND]] [--by orchestrator] [--reason TEXT] | stop --loop ID [--by orchestrator] [--reason TEXT] [--release] [--hold CHANGE] | resume [--staging | --unprioritized | --steward | --stream NAME | --change NAME] | limits [--turns N|none --rev R] | gc [--rehearsals] [--dry-run] | react | steward | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE... [--on HOST] | rehearse --stale | ledger put KIND KEY TEXT [--rev R] | ledger done KIND KEY | ledger list | brief --orchestrator | reap --loop RUN | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT | state classes | state check | state memory --dir PATH | view decisions|queue [--out PATH] [--repo NAME] [--actor ACTOR] | view --check [--dir DIR] | import decisions PATH | hosts [--json] | hosts add NAME SSH_TARGET --dir PATH [--default] | hosts check [NAME] [--json] | hosts remove NAME | dashboard [--json] [--host NAME | --all]"
+          "usage: mix lagrange.loop setup | mcp | run CHANGE... | status | log [LOOP | --staging] | deploy --staging | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N|none [--rev R] | inbox | metrics [--days N | --weeks N] [--by-change] [--json] | prepared [--days N] [--json] | pause [--staging | --unprioritized | --steward | --change NAME [--lifts COND]] [--by orchestrator] [--reason TEXT] | stop --loop ID [--by orchestrator] [--reason TEXT] [--release] [--hold CHANGE] | resume [--staging | --unprioritized | --steward | --stream NAME | --change NAME] | limits [--turns N|none --rev R] | gc [--rehearsals] [--dry-run] | react | steward | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE... [--on HOST] | rehearse --stale | ledger put KIND KEY TEXT [--rev R] | ledger done KIND KEY | ledger list | ledger repeats [--days N] [--json] | brief --orchestrator [--opening] | reap --loop RUN | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT | state classes | state check | state memory --dir PATH | view decisions|queue [--out PATH] [--repo NAME] [--actor ACTOR] | view --check [--dir DIR] | import decisions PATH | hosts [--json] | hosts add NAME SSH_TARGET --dir PATH [--default] | hosts check [NAME] [--json] | hosts remove NAME"
         )
     end
   end
@@ -1245,33 +1243,6 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
-  # `coding-loop/FR-407`: the opening picture, here or from the named hosts.
-  defp dashboard(opts, profile) do
-    root = File.cwd!()
-    context = Keyword.take(Process.get(@context, []), [:host_cmd, :env])
-
-    if opts[:host] || opts[:all] do
-      cmd = Keyword.get(context, :host_cmd, &System.cmd(&1, &2, stderr_to_stdout: true))
-
-      for host <- Lagrange.Loop.Hosts.list(root, context),
-          opts[:all] || host["name"] == opts[:host] do
-        line =
-          "cd '#{String.replace(host["dir"], "'", "'\\''")}' && mix lagrange.loop dashboard --json"
-
-        {out, _} =
-          cmd.("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host["ssh"], line])
-
-        say("# #{host["name"]}\n" <> String.trim(out))
-      end
-    else
-      sections = with_repo(fn -> Lagrange.Loop.Dashboard.build(root, profile) end)
-
-      if opts[:json],
-        do: say(JSON.encode!(sections)),
-        else: Enum.each(sections, &say("#{&1["section"]}: #{&1["source"]} as of #{&1["as_of"]}"))
-    end
-  end
-
   defp host_line(host),
     do: "#{host["name"]} #{host["ssh"]}:#{host["dir"]}#{if host["default"], do: " (default)"}"
 
@@ -1316,7 +1287,33 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
-  defp brief(opts) do
+  defp ledger_repeats(opts) do
+    root = File.cwd!()
+    after_n = Lagrange.Loop.Config.load(root)[:orchestrator][:delegate_after]
+
+    shapes =
+      for shape <- Lagrange.Loop.Orchestrator.repeats(root, opts[:days] || 14),
+          do: Map.put(shape, :delegate, shape.count >= after_n)
+
+    cond do
+      opts[:json] ->
+        Mix.shell().info(JSON.encode!(shapes))
+
+      shapes == [] ->
+        Mix.shell().info("no decision of the orchestrator repeats")
+
+      true ->
+        for s <- shapes do
+          mark = if s.delegate, do: " delegate", else: ""
+
+          Mix.shell().info(
+            "#{s.count}\t#{s.command} #{s.subject} #{s.class}#{mark}\t#{Enum.join(s.keys, ", ")}"
+          )
+        end
+    end
+  end
+
+  defp brief(opts, profile) do
     root = File.cwd!()
     brief = Lagrange.Loop.Orchestrator.brief(root, Keyword.take(opts, [:base]))
 
@@ -1328,12 +1325,20 @@ defmodule Mix.Tasks.Lagrange.Loop do
           Keyword.take(opts, [:base])
         )
 
-    if opts[:json],
-      do:
-        Mix.shell().info(
-          JSON.encode!(%{body: brief.body, state_hash: brief.hash, presence: brief.presence})
-        ),
-      else: Mix.shell().info(String.trim_trailing(brief.text))
+    opening =
+      if opts[:opening] do
+        context = Keyword.take(Process.get(@context, []), [:host_cmd, :env])
+        Lagrange.Loop.Opening.build(root, profile, context ++ Keyword.take(opts, [:base]))
+      end
+
+    json = %{body: brief.body, state_hash: brief.hash, presence: brief.presence}
+
+    cond do
+      opts[:json] && opening -> Mix.shell().info(JSON.encode!(Map.put(json, :opening, opening)))
+      opts[:json] -> Mix.shell().info(JSON.encode!(json))
+      opening -> Mix.shell().info(brief.text <> "opening: " <> JSON.encode!(opening))
+      true -> Mix.shell().info(String.trim_trailing(brief.text))
+    end
   end
 
   # `coding-loop/FR-198`: `--check` answers from the facts the session

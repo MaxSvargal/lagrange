@@ -50,8 +50,10 @@ defmodule Lagrange.Loop.Mcp do
     {"release", "CHANGE [--force]: drops the claim on CHANGE"},
     {"record_turn", "TRANSCRIPT NAME: a CLI transcript as a turn fixture"},
     {"rehearse", "CHANGE... [--on HOST] | --stale: one real turn on a scratch repo"},
-    {"ledger", "put KIND KEY TEXT [--rev R] | done KIND KEY | list: the orchestrator ledger"},
-    {"brief", "--orchestrator [--json] [--read-only]: the one picture every client reads"},
+    {"ledger",
+     "put KIND KEY TEXT [--rev R] | done KIND KEY | list | repeats [--days N] [--json]: the orchestrator ledger"},
+    {"brief",
+     "--orchestrator [--opening] [--json] [--read-only]: the one picture every client reads; --opening adds hosts, metrics, observations, proposals, questions and unfinished work"},
     {"handoff", "--check ... | --reason R --next TEXT: hands this client off"},
     {"reap", "--loop RUN: ends the processes RUN's turns left under a pool user"},
     {"state",
@@ -59,8 +61,7 @@ defmodule Lagrange.Loop.Mcp do
     {"view", "decisions|queue [--out PATH] | --check [--dir DIR]: the view files of the ledger"},
     {"import", "decisions PATH: imports a decision log file into the ledger once"},
     {"hosts",
-     "[--json] | add NAME SSH_TARGET --dir PATH [--default] | check [NAME] [--json] | remove NAME: the person's loop hosts of this product"},
-    {"dashboard", "[--json] [--host NAME | --all]: the opening picture, read-only, under 24 KB"}
+     "[--json] | add NAME SSH_TARGET --dir PATH [--default] | check [NAME] [--json] | remove NAME: the person's loop hosts of this product"}
   ]
 
   @doc "The tool names, one per `mix lagrange.loop` command but `mcp` and `setup`."

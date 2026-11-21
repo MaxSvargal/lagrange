@@ -238,6 +238,36 @@ defmodule Lagrange.Loop.Orchestrator do
   defp actor(nil), do: ""
   defp actor(actor), do: ", actor #{actor}"
 
+  @doc """
+  The orchestrator's `decision` entries of `root` from the last `days`
+  days before `now`, grouped by shape (`coding-loop/FR-702`): the command
+  (`command` of the data, else the first word of `what`), the subject
+  kind (the key up to its first `:`) and the reason's class (`class`,
+  else `unclassified`); each with its count and keys, the largest first.
+  """
+  @spec repeats(Path.t(), pos_integer(), DateTime.t()) :: [map()]
+  def repeats(root, days, now \\ DateTime.utc_now()) do
+    since = DateTime.add(now, -days * 86_400, :second)
+
+    for entry <- list(root, kind: "decision"),
+        data = entry.data || %{},
+        data["actor"] == "orchestrator",
+        DateTime.compare(entry.inserted_at, since) != :lt do
+      {shape(entry.key, data), entry.key}
+    end
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+    |> Enum.map(fn {{command, subject, class}, keys} ->
+      %{command: command, subject: subject, class: class, count: length(keys), keys: keys}
+    end)
+    |> Enum.sort_by(&{-&1.count, &1.command, &1.subject, &1.class})
+  end
+
+  defp shape(key, data) do
+    command = data["command"] || (data["what"] || "") |> String.split(" ", parts: 2) |> hd()
+    subject = key |> String.split(":", parts: 2) |> hd()
+    {command, subject, data["class"] || "unclassified"}
+  end
+
   @doc "The ledger of `root`, or of every repository when nil, oldest first, narrowed by `:kind` and `:person`."
   @spec list(Path.t() | nil, keyword()) :: [struct()]
   def list(root, opts \\ []) do

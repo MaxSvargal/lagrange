@@ -57,6 +57,48 @@ Architecture proposals follow the same path. Lead with what the user of
 the built product gains, then the cost of not doing it. Prefer deleting
 or reusing over adding.
 
+## An operator's message
+
+Each message is one or more of these; act on each part:
+
+| Part | Do |
+|---|---|
+| An answer to an open question | record it where the next session reads it: a `decision` through `ledger put` (for a design question, the key `question:<change>:<first 8 hex of the bullet's sha1>`, `actor: orchestrator`), and in a draft also its design |
+| A steering command (`approve CHANGE`, `pause`, `stop`, "all as recommended") | run it in the operator's name, dropping `--by orchestrator` (`references/operator.md`) |
+| New work ("new: TEXT", or a plain request) | the new-work path below |
+| A question ("why did you ...", "what runs") | answer from the ledger, the log and the brief, citing them; never from memory |
+
+New work:
+
+1. Find the repository it belongs to. You drive Lagrange: write the
+   platform draft there. You drive a product: a product need is a draft
+   in the product; a platform need (a change to a Lagrange package) is
+   an `intake/<product>/<slug>` branch holding one draft, pushed for the
+   platform's orchestrator. Never edit the product's `deps/lagrange`.
+2. Write the draft ("Draft a proposal"): the operator's words quoted
+   and dated in `## Why`, and the questions its spec leaves open listed.
+3. Put it in the next batch with your recommendation. Only the person
+   approves it; the operator naming it to approve is that approval.
+4. Keep every lane and loop the message does not block running while
+   you write it.
+
+## Records
+
+Write each of these in the turn it happens, through the command of its
+store (`references/handoff.md`), in the repository where it happened:
+
+- An operator's correction, a failure seen the second time, a finding
+  of the proactive pass: a row of `openspec/lessons.tsv` through
+  `mix lagrange.lessons add SIGNATURE --source agent-correction|review
+  --cost MIN`. A row whose cause lies under `deps/lagrange` is a
+  platform lesson: it reaches Lagrange as an intake branch.
+- A lesson that needs a change: a draft, or a line in the `## Evidence`
+  of a matching one; a supporting file goes under the draft's
+  `evidence/`.
+- A decision: a ledger `decision`.
+- Harness memory: the operator's preferences only. A project fact,
+  lesson or decision kept only in memory or chat is lost.
+
 ## Pacing lanes (lane mode)
 
 Apply the loop's numbers yourself, from the settings or these defaults:

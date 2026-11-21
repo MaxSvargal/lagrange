@@ -219,6 +219,28 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
       assert length(String.split(skill, "\n")) < 300
     end
 
+    @tag scenario: "coding-loop/FR-696/S1"
+    test "the operator card follows the tool list" do
+      card = File.read!(Path.join(@orchestrator, "references/operator.md"))
+      tools = File.read!(Path.join(@orchestrator, "references/tools.md"))
+
+      [person, _] =
+        String.split(tools, "## The person's", parts: 2)
+        |> List.last()
+        |> String.split("\n## ", parts: 2)
+
+      more =
+        String.replace(
+          tools,
+          person,
+          String.replace(person, "`seen`,", "`seen`, `release --force`,")
+        )
+
+      assert card_failures(card, more) == ["release --force is missing from the card"]
+      assert card_failures(card, tools) == []
+      assert File.read!(Path.join(@orchestrator, "SKILL.md")) =~ "references/operator.md"
+    end
+
     @tag scenario: "coding-loop/FR-120/S3"
     test "holds no Cyrillic" do
       for file <- Path.wildcard(Path.join(@orchestrator, "**/*.md")) do
@@ -370,6 +392,27 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
           do: "#{skill}: names #{ref}, which does not exist"
 
     name ++ phrases ++ size ++ cyrillic ++ markers ++ references
+  end
+
+  defp card_failures(card, tools) do
+    [_, person] = String.split(tools, "## The person's", parts: 2)
+    [person | _] = String.split(person, ".", parts: 2)
+    commands = &(Regex.scan(~r/`([a-z][^`]*)`/, &1, capture: :all_but_first) |> List.flatten())
+    known = MapSet.new(commands.(tools), &hd(String.split(&1)))
+    [_, named] = String.split(card, "## Commands only you run", parts: 2)
+
+    missing =
+      for command <- commands.(person),
+          not String.contains?(card, "`#{command}`"),
+          do: "#{command} is missing from the card"
+
+    unknown =
+      for command <- commands.(named),
+          word = hd(String.split(command)),
+          not MapSet.member?(known, word),
+          do: "#{word} is not a loop command"
+
+    missing ++ unknown
   end
 
   defp practice_failures(file, lessons) do
