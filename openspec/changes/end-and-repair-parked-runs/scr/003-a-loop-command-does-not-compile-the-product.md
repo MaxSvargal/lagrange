@@ -1,6 +1,6 @@
 # SCR-003: coding-loop/FR-509/S2 expects a loop command to compile a stale product
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; a `mix lagrange.loop` command never compiles the project it runs in, only the dependencies Mix compiles to find the task, so S2 becomes "neither compiles the product, both exit 0".
 
@@ -82,3 +82,7 @@ Capabilities affected: coding-loop
   compiles nothing anyway; the wait that costs minutes is the stale one.
 
 ## Decision
+
+By: person (owner, standing item 13)
+Date: 2026-11-21
+Rationale: accepted as proposed; the loop needs no product module, and a compile of the product under the one build lock stood every other loop command for nine minutes on dev1.

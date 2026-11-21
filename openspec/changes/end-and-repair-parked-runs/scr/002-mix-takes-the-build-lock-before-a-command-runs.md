@@ -1,6 +1,6 @@
 # SCR-002: coding-loop/FR-509 asks a command not to wait on a lock Mix takes before the command runs
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; state S1 by its outcome (all four exit within 60 seconds and none holds the build lock while its own command runs), and name the claims read as the bound status must meet, since the 7-minute status was the claims scan and not the lock.
 
@@ -112,3 +112,7 @@ Capabilities affected: coding-loop
   person's shell still starts `mix`.
 
 ## Decision
+
+By: person (owner, standing item 13)
+Date: 2026-11-21
+Rationale: accepted as proposed; Mix takes the build lock before any loop code runs, so the requirement states the outcome (no command holds the lock during its own body, all finish) and bounds the claims read that made status take 9 minutes.
