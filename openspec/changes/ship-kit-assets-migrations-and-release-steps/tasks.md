@@ -55,7 +55,10 @@
 
 ## 4. Prod config env (`testing/FR-1463`)
 
-- [ ] 4.1 Write `testing/FR-1463/S2` and `S3` first in `packages/lagrange_kernel/test/lagrange/product/names_test.exs`, red while `example_env/2` does not exist. Then read `example:` in `Lagrange.Product.Names` (add it to `@reads`), add `example_env/2`, and declare `example:` on the kernel rows of design D5. Verify S2, S3 and `runtime_config_test.exs`. Oracle: S3 fails when rows are read from every package rather than from the product's registered extensions. {tokens: 25000}
+- [x] 4.1 Write `testing/FR-1463/S2` and `S3` first in `packages/lagrange_kernel/test/lagrange/product/names_test.exs`, red while `example_env/2` does not exist. Then read `example:` in `Lagrange.Product.Names` (add it to `@reads`), add `example_env/2`, and declare `example:` on the kernel rows of design D5. Verify S2, S3 and `runtime_config_test.exs`. Oracle: S3 fails when rows are read from every package rather than from the product's registered extensions. {tokens: 25000}
+  Verify: names_test.exs 5/5 (S2, S3, and example: dropped by Names.schema/1) and runtime_config_test.exs 8/8 green. Kernel rows with example:: LAGRANGE_BASE_URL, LAGRANGE_IDENTITY_FROM, LAGRANGE_SECRET_KEY (32 bytes Base64), DATABASE_URL; the deidentification and token keys take the 64-character placeholder. S3's unregistered fixture declares SANDBOX_CREDENTIAL_KEY, since the kernel's suite cannot load hosting.
+  Fault-injection: example_env reads the rows of every loaded module with config_keys/0; example_env ignores example:.
+  Caught-by: S3 and S2 red under the first; S2 red under the second.
 - [ ] 4.2 After 4.1, write `testing/FR-1463/S1` first in `packages/lagrange_hosting/test/lagrange/hosting/prod_example_env_test.exs` over a fixture product that registers hosting and every extension in its dependencies (design D5). Then declare `example:` on every row it reports, in each package. Verify S1, and that each touched package's suite passes. Oracle: S1 fails when the placeholder alone is used for `LAGRANGE_SECRET_KEY`. {tokens: 30000}
 
 ## 5. Products (after the pin moves past groups 1 to 4)

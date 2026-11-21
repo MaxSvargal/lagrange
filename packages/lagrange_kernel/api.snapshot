@@ -396,6 +396,7 @@ fun Lagrange.Product.Info.sources/1
 fun Lagrange.Product.Info.subject_names/1
 fun Lagrange.Product.Info.subjects/1
 fun Lagrange.Product.Installer.install/2
+fun Lagrange.Product.Names.example_env/2
 fun Lagrange.Product.Names.table/1
 fun Lagrange.Product.Names.variables/1
 fun Lagrange.Product.Runtime.config/2
