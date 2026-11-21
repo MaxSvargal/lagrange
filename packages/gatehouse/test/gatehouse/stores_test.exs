@@ -76,4 +76,23 @@ defmodule Gatehouse.StoresTest do
     assert %{class: "telemetry", contributor: "gatehouse"} =
              root |> rows([]) |> Enum.find(&String.ends_with?(&1.path, "events.jsonl"))
   end
+
+  @tag scenario: "coding-loop/FR-706/S2"
+  test "a schema that maps eight of the nine identity fields is named with the missing one",
+       %{tmp_dir: root} do
+    nine = Enum.map(Store.identity(), &{&1, &1})
+    eight = Enum.reject(nine, &(elem(&1, 0) == "session"))
+    run = fn identity -> row(id: "runs", class: "run", path: "table:runs", identity: identity) end
+
+    assert [failure] = Store.check(root, rows(root, [run.(eight)]))
+    assert failure == "store runs: its schema maps no session of the identity"
+
+    assert [_] = Store.check(root, rows(root, [run.([{"at", "inserted_at"} | eight])]))
+    assert Store.check(root, rows(root, [run.(nine)])) == []
+
+    assert Store.check(
+             root,
+             rows(root, [run.(Enum.map_join(nine, " ", fn {k, v} -> "#{k}=#{v}" end))])
+           ) == []
+  end
 end

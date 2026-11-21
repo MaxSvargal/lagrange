@@ -4,11 +4,15 @@ defmodule Gatehouse.Store do
   or a tool writes, contributed by gatehouse, by each module under
   `extensions:` that exports `stores/0`, and by `stores:` of
   `.gatehouse.exs`. The check names a package module writing a path no row
-  matches, two rows claiming one path, and a `local` or `telemetry` path
-  git tracks.
+  matches, two rows claiming one path, a `local` or `telemetry` path git
+  tracks, and a row of class `run` or `telemetry`, or `truth` with merge
+  `union`, whose `identity` maps fewer than the nine identity fields
+  (`coding-loop/FR-706`). `identity` maps each field to the column or key
+  it is written to, as `"field=column ..."` or a map.
   """
 
   @fields ~w(id path class schema writer readers retention merge)a
+  @identity ~w(at repo change task requirement actor session kind source)
   @classes ~w(truth run preference view telemetry local)
   @merges ~w(union rewrite database none)
   @writes [:write, :write!, :touch, :touch!]
@@ -24,7 +28,8 @@ defmodule Gatehouse.Store do
       writer: "Gatehouse.Events",
       readers: "mix gatehouse.events, the loop's metrics",
       retention: "the checkout",
-      merge: "none"
+      merge: "none",
+      identity: Enum.map_join(@identity, " ", &"#{&1}=#{&1}")
     }
   ]
 
@@ -33,6 +38,10 @@ defmodule Gatehouse.Store do
   @doc "The six classes."
   @spec classes() :: [String.t()]
   def classes, do: @classes
+
+  @doc false
+  @spec identity() :: [String.t()]
+  def identity, do: @identity
 
   @doc "The row fields, in print order."
   @spec fields() :: [atom()]
@@ -60,8 +69,11 @@ defmodule Gatehouse.Store do
   def register(contributions) do
     rows =
       for {who, rows} <- contributions, row <- rows do
+        {identity, row} = row |> Map.new() |> Map.pop(:identity)
         row = Map.new(row, fn {k, v} -> {k, to_string(v)} end)
-        Map.merge(Map.new(@fields, &{&1, ""}), row) |> Map.put(:contributor, who)
+
+        Map.merge(Map.new(@fields, &{&1, ""}), row)
+        |> Map.merge(%{contributor: who, identity: mapping(identity)})
       end
 
     case for {id, [_, _ | _] = same} <- Enum.group_by(rows, & &1.id),
@@ -104,13 +116,34 @@ defmodule Gatehouse.Store do
       unregistered(root, rows, sources) ++ shared(rows) ++ tracked(root, rows)
   end
 
+  defp mapping(nil), do: []
+
+  defp mapping(text) when is_binary(text) do
+    for pair <- String.split(text, ~r/\s+/, trim: true) do
+      case String.split(pair, "=", parts: 2) do
+        [field, column] -> {field, column}
+        [field] -> {field, ""}
+      end
+    end
+  end
+
+  defp mapping(map), do: Enum.map(map, fn {k, v} -> {to_string(k), to_string(v)} end)
+
+  defp identity?(%{class: class, merge: merge}),
+    do: class in ~w(run telemetry) or (class == "truth" and merge == "union")
+
   defp row_failures(row) do
+    missing = @identity -- Enum.map(row.identity, &elem(&1, 0))
+
     cond do
       row.class not in @classes ->
         ["store #{row.id}: class #{inspect(row.class)} is none of #{Enum.join(@classes, ", ")}"]
 
       row.merge not in @merges ->
         ["store #{row.id}: merge #{inspect(row.merge)} is none of #{Enum.join(@merges, ", ")}"]
+
+      identity?(row) and missing != [] ->
+        ["store #{row.id}: its schema maps no #{Enum.join(missing, ", ")} of the identity"]
 
       true ->
         []

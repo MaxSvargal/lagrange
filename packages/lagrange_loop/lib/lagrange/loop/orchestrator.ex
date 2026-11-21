@@ -38,7 +38,10 @@ defmodule Lagrange.Loop.Orchestrator do
   `stale` with the entry's state. A command from the MCP server or with
   `by: :orchestrator` must carry it on a known key; `rev: :current` acts
   on the current one. `:at` writes a new entry at that time, for an
-  imported decision whose data is kept as its source gave it.
+  imported decision whose data is kept as its source gave it. A new
+  entry's data also holds `change`, `task`, `requirement` and `actor` of
+  `Gatehouse.Events.context/2` (`coding-loop/FR-706`), nil when unknown;
+  `:env` overrides the environment read.
   """
   @spec put(Path.t(), String.t(), String.t(), String.t(), keyword()) ::
           {:ok, struct()} | {:error, String.t()}
@@ -77,7 +80,7 @@ defmodule Lagrange.Loop.Orchestrator do
               key: key,
               state: state,
               text: text,
-              data: Keyword.get(opts, :data, %{})
+              data: Map.merge(identity(root, opts), Keyword.get(opts, :data, %{}))
             })
 
           {action, attrs} =
@@ -90,12 +93,27 @@ defmodule Lagrange.Loop.Orchestrator do
             by
             |> Map.put(:text, text)
             |> Map.put(:state, Keyword.get(opts, :state, entry.state))
-            |> Map.put(:data, Keyword.get(opts, :data, entry.data))
+            |> Map.put(:data, revised(entry.data, opts))
 
           revise(root, entry, attrs, by, opts[:rev])
       end
 
     recorded(root, result, by, "put")
+  end
+
+  @identity ~w(change task requirement actor)
+
+  defp identity(root, opts) do
+    root
+    |> Gatehouse.Events.context(Keyword.get_lazy(opts, :env, &System.get_env/0))
+    |> Map.take(@identity)
+  end
+
+  defp revised(data, opts) do
+    case Keyword.fetch(opts, :data) do
+      {:ok, new} -> Map.merge(Map.take(data, @identity), new)
+      :error -> data
+    end
   end
 
   defp revise(_root, entry, attrs, _by, rev) when not is_integer(rev),

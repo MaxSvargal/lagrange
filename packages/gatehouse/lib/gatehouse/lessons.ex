@@ -4,8 +4,10 @@ defmodule Gatehouse.Lessons do
   `FR-1016`): a failed gate step appends a scrubbed row to a journal in
   the user cache directory that a checkout's worktrees share, and the
   committed `openspec/lessons.tsv` holds the rows promoted from it. Both
-  have six columns: date, signature, source, cost in minutes,
-  requirement and status. A repository without `openspec/lessons.tsv`
+  have the columns date, signature, source, cost in minutes, requirement
+  and status, then the identity columns repo, change, task, actor,
+  session and kind (`coding-loop/FR-706`), `-` when unknown; a row of six
+  reads with no identity. A repository without `openspec/lessons.tsv`
   gets no row.
   """
   @moduledoc tier: :public
@@ -15,6 +17,7 @@ defmodule Gatehouse.Lessons do
   @ledger "openspec/lessons.tsv"
   @max_line 160
   @min_env 6
+  @identity ~w(repo change task actor session kind)
 
   @type row :: %{
           date: String.t(),
@@ -22,7 +25,8 @@ defmodule Gatehouse.Lessons do
           source: String.t(),
           cost: non_neg_integer(),
           requirement: String.t(),
-          status: String.t()
+          status: String.t(),
+          identity: %{String.t() => String.t()}
         }
 
   @doc "The committed ledger's path under `root`."
@@ -112,7 +116,7 @@ defmodule Gatehouse.Lessons do
 
       write(
         ledger(root),
-        for({sig, req} <- entries, do: line(at, sig, "gate", 0, req, "guarded"))
+        for({sig, req} <- entries, do: line(at, sig, "gate", 0, req, "guarded", identity(root)))
       )
     end
 
@@ -190,30 +194,77 @@ defmodule Gatehouse.Lessons do
     )
   end
 
-  @doc "One row as a TSV line, the date `at` to the second."
-  @spec line(DateTime.t(), String.t(), String.t(), non_neg_integer(), String.t(), String.t()) ::
-          String.t()
-  def line(at, signature, source, cost, requirement \\ "-", status \\ "open") do
+  @doc """
+  The identity of a ledger row written at `root` now: repo, change, task,
+  actor and session from `Gatehouse.Events.context/2` of `env`, and kind
+  `lesson`.
+  """
+  @spec identity(Path.t(), %{String.t() => String.t()}) :: %{String.t() => String.t() | nil}
+  def identity(root, env \\ System.get_env()) do
+    root
+    |> Events.context(env)
+    |> Map.take(@identity)
+    |> Map.put("kind", "lesson")
+  end
+
+  @doc "One row as a TSV line, the date `at` to the second, `identity` as `identity/2` gives it."
+  @spec line(
+          DateTime.t(),
+          String.t(),
+          String.t(),
+          non_neg_integer(),
+          String.t(),
+          String.t(),
+          map()
+        ) :: String.t()
+  def line(at, signature, source, cost, requirement \\ "-", status \\ "open", identity \\ %{}) do
     date = at |> DateTime.truncate(:second) |> DateTime.to_iso8601()
 
+    row_line(%{
+      date: date,
+      signature: signature,
+      source: source,
+      cost: cost,
+      requirement: requirement,
+      status: status,
+      identity: identity
+    })
+  end
+
+  @doc "`row`, as `read/1` returns it, as a TSV line."
+  @spec row_line(row()) :: String.t()
+  def row_line(row) do
+    identity = Enum.map(@identity, &(present(row.identity[&1]) || "-"))
+
     Enum.join(
-      [date, String.replace(signature, "\t", " "), source, cost, requirement, status],
+      [
+        row.date,
+        String.replace(row.signature, "\t", " "),
+        row.source,
+        row.cost,
+        row.requirement,
+        row.status | identity
+      ],
       "\t"
     ) <> "\n"
   end
+
+  defp present(value) when value in [nil, ""], do: nil
+  defp present(value), do: String.replace(to_string(value), ~r/\s/, " ")
 
   @doc "The rows of the TSV at `path`, oldest first; a missing file has none."
   @spec read(Path.t() | nil) :: [row()]
   def read(path) do
     for line <- path |> read_text() |> String.split("\n", trim: true),
-        [date, sig, source, cost, req, status] <- [String.split(line, "\t")] do
+        [date, sig, source, cost, req, status | identity] <- [String.split(line, "\t")] do
       %{
         date: date,
         signature: sig,
         source: source,
         cost: cost_value(cost),
         requirement: req,
-        status: status
+        status: status,
+        identity: for({k, v} <- Enum.zip(@identity, identity), v != "-", into: %{}, do: {k, v})
       }
     end
   end

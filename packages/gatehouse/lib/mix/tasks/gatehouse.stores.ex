@@ -33,7 +33,14 @@ defmodule Mix.Tasks.Gatehouse.Stores do
         end
 
       opts[:json] ->
-        IO.puts(JSON.encode!(Enum.map(rows, &Map.take(&1, [:contributor | Store.fields()]))))
+        rows
+        |> Enum.map(
+          &(&1
+            |> Map.take([:contributor, :identity | Store.fields()])
+            |> Map.update!(:identity, fn i -> Map.new(i) end))
+        )
+        |> JSON.encode!()
+        |> IO.puts()
 
       true ->
         IO.write(Store.render(rows))
