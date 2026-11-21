@@ -68,6 +68,10 @@ For an `isolated: true` endpoint, the web kit computes `LagrangeWebKit.Origin.of
 - Each scenario is in `proposed/contract.yaml`.
 - The macro's expansion is tested against the hook order that `LagrangeWeb.Hooks.hooks/1` returns, so a new stage changes one place.
 
+### D6. Axonn spells out the frame host's tenant label (decided 2026-11-21)
+
+Decided 2026-11-21 by the orchestrator under the operator's standing best-practice instruction: option (a). The `host:` forms stay `{:base_domain, label}` and `{:variable, name}`, and Axonn's declaration writes the frame label `"frames-" <> String.duplicate("0", 32)` itself, as D2 shows. Only Axonn serves per-tenant frames today, so a `{:tenant_subdomain, "frames"}` form would be a platform shape with one consumer. Rejected: (b) the platform adds that form now. A second product that serves tenant subdomains reopens this as its own change.
+
 ### Reuse record
 
 | Candidate | Verdict |
@@ -94,6 +98,4 @@ For an `isolated: true` endpoint, the web kit computes `LagrangeWebKit.Origin.of
 
 ## Open Questions
 
-1. Should the frame host's 32-zero tenant label stay in Axonn's declaration, or should the section take a `{:tenant_subdomain, "frames"}` host form?
-   - Options: (a) Axonn's declaration spells it out; (b) the platform adds the form.
-   - Recommendation: (a). Only Axonn serves per-tenant frames today. A second product with tenant subdomains would justify (b).
+None.

@@ -15,7 +15,7 @@
 
 - [ ] 4.1 Axonn: in one commit,
   - replace the three live sessions in `apps/axonn_web/lib/axonn_web/router.ex` with the macro, deleting `@auth_on_mount` and `@locale_hook`;
-  - declare the frame, gallery and admin endpoints in `apps/axonn/lib/axonn/product.ex`;
+  - declare the frame, gallery and admin endpoints in `apps/axonn/lib/axonn/product.ex`, with the frame host's 32-zero tenant label written out under `{:base_domain, ...}` (design D6);
   - delete the endpoint blocks of `config/runtime.exs` (`:133-157` less the internal endpoint, `:244-257`), both endpoint guards, `guarded/2`, the endpoint branch of `AxonnAdmin.Application` and the two endpoint departures.
 
   Move the guards' tests to the framework scenario or delete them. Verify the Axonn suites the touched files map to, a dev boot that serves the frame and the gallery on their ports, and a boot without `LAGRANGE_ADMIN_HOST` that logs the admin endpoint as off. Oracle: a dev config with the frame on the studio's port refuses to boot. {tokens: 60000}
