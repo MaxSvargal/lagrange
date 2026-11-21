@@ -91,28 +91,96 @@ interface only; the input chain accepts the same.
 
 ### D4. What else a remote sandbox needs, by host part
 
-- **The workspace.** A sandbox's workspace and storage are paths on the
-  platform host (`/var/lib/<product>/tenants`, loop-mounted, 23 GB on prod).
-  The remote gateway prepares and binds them on its own host, so the same
-  path must hold the same files there. Proposed: an NFSv4 export of that path
-  to the gateway's link address, mounted at the same path. Its gateway account
-  must map sandbox uids as the platform account does (`subuid` start and
-  count equal), or the hand-off's `chown` gives files to other uids. Not
-  done in this change: the chown and chmod semantics over NFS with
-  root_squash are unverified, and it puts every tenant's workspace in reach
-  of the gateway host. Task 4.2.
-- **The gateway release on the remote host.** Same release, unit and socket
-  as the platform host, as the gateway account. The deploy's gateway step
-  must install and switch it there as well (task 4.3).
+- **The workspace.** A sandbox's workspace is a path on the platform host
+  (`/var/lib/<product>/tenants`, loop-mounted, 23 GB on prod). The remote
+  gateway prepares and binds it on its own host, so the same path must hold
+  the same files there: D5.
+- **The gateway release on the remote host.** D6.
 - **Tenant Postgres.** Already on the link: pgbouncer listens on the link
   address and the wireguard role opens 6432 to the gateway peers. The
   product sets `Credentials.host_from_sandbox` to the platform's link address
-  and lets it through the egress allowlist.
+  and lets it through the egress allowlist. Postgres itself needs no change:
+  the pooler reaches it on the platform host, so `pg_hba` sees loopback.
 - **Toolchain and prewarm.** The gateway role's `toolchain` and `prewarm`
   steps.
 - **A platform gateway restart** does not touch a remote sandbox: it runs
   under the remote gateway. A platform restart reopens the links; the
   remote placements are kept by `register_local/0`.
+
+### D5. The workspace over NFSv4, as the platform account
+
+Owner answer 2026-11-21 («Ок», task 1.2): NFSv4 over WireGuard.
+
+- The platform host exports `/var/lib/<product>/tenants` to the gateway's link
+  address alone (`/etc/exports.d/<product>-gateway-<host>.exports`), with
+  `all_squash,anonuid,anongid` set to the platform account. The NFS port
+  (2049) opens on the link interface to that address alone.
+- The gateway mounts it (`nfsvers=4.2`, hard) under a root-only directory,
+  `/var/lib/<gateway account>-mounts/tenants`. Its unit binds that mount at
+  `/var/lib/<product>/tenants` with `BindPaths`. Sandboxes start through
+  `systemd-run --scope` from the gateway, so they inherit its mount
+  namespace. No other account on the gateway host can reach the export.
+- The gateway account's subuid and subgid range is read from the platform
+  account's and set equal. The role refuses a host where another account's
+  range or uid overlaps it.
+
+Why `all_squash`, not `no_root_squash`, as the orchestrator first proposed.
+The hand-off's `chown` cannot work over NFS under any squash setting. The
+server lets only uid 0 give a file to another uid. The gateway runs as an
+unprivileged account in a user namespace, so its requests never carry
+uid 0. `no_root_squash` would not fix the hand-off. It would also give the
+gateway host's root the platform's root over every tenant's tree.
+
+With `all_squash` as the platform account:
+- `chmod 0770` passes, because the server sees the owner.
+- `chown` and `chgrp` get `EPERM`, which `Hardening.Linux.prepare_workspace/1`
+  already reads as nothing to hand off.
+- The sandbox reads and writes its workspace because the server checks every
+  request as the owner.
+- What a sandbox writes is the platform's on the platform host, so git sees
+  no foreign owner.
+
+Isolation between sandboxes on that host rests on each one's `bwrap` binding
+only its own workspace, the boundary every sandbox already has. The trust
+placed in the gateway account equals the platform gateway's, which owns
+every workspace on the platform host.
+
+Verified by eye, not on a host:
+- whether the NFS client leaves the `chmod` owner check to the server;
+- whether a write through the mount lands as the platform account. The
+  role's probe read-back checks this at converge.
+
+### D6. The gateway release on the remote host
+
+Owner answer 2026-11-21 («Ок», task 1.2): install it in this change despite
+the overlap with `lagrange-hosting-owns-its-gateway`.
+
+The gateway role (tag `gateway_release`) installs it as follows:
+- It reads the locked id with that change's `gateway.sh` `gateway_id`, from
+  the controller's checkout.
+- When `/opt/<product>/gateway/<id>` is absent, it packs the checkout's
+  `deps/ex_sandbox`, builds `ex_sandbox_gateway` on the gateway host under
+  the pinned toolchain, smokes it, and installs it root-owned. The gateway
+  account cannot rewrite its own code.
+- It points `current` at the release.
+- It renders the platform's own unit template (`sandbox_confinement`), with
+  three new variables: the gateway account as `User`, its runtime directory,
+  and the workspace bind. Their defaults render the platform's unit
+  byte-for-byte as before.
+- It restarts the unit when the release or the unit changes.
+
+The forced command passes the socket path to the launcher, so `connect`
+does not depend on the login's `XDG_RUNTIME_DIR`. The read-backs check:
+- the socket exists;
+- `ssh <gateway>@<link address> connect` from the platform account exits 0.
+
+Left for `lagrange-hosting-owns-its-gateway`:
+- the deploy's gateway step switching remote gateways (here, a converge with
+  `--tags gateway_release` after a deploy that moves ex_sandbox);
+- `GATEWAY_WIRE` and its wire comparison (a mismatched remote gateway refuses
+  `hello` and takes no placement);
+- relaunching a remote gateway's sandboxes across a switch. A restart stops
+  them, and D1 restarts them.
 
 ## Risks / Trade-offs
 
@@ -126,12 +194,19 @@ interface only; the input chain accepts the same.
   no placement.
 - [`route_localnet`] → limited to the link interface and to the platform's
   link addresses by the nat rule.
+- [The gateway host can read every tenant's workspace] → through its gateway
+  account alone, under a root-only mount directory; equal to the platform
+  gateway's reach. Its root is squashed to the platform account, never root.
+- [The NFS link drops] → `hard` mounts block the sandbox's file calls until
+  it returns; a long outage looks like a hung sandbox, which the idle and
+  heartbeat paths already stop.
 
 ## Migration Plan
 
 1. Land this change; the pinned ex_sandbox keeps placement local.
-2. Host parts (task 4) on gw1 and the platform host, verified by hand: a
-   gateway socket on gw1, `connect` answering `hello`, the workspace mounted.
-3. Release ex_sandbox with routing, move the pins, readmit gw1.
+2. Release ex_sandbox with routing (v1.13.0) and move the pins.
+3. Converge the gateway role on gw1 (tags `gateway_account`,
+   `gateway_workspace`, `gateway_release` among the rest); its read-backs
+   check the export, the mount, the socket and `connect`. Then readmit gw1.
 
 Rollback: drain gw1; its sandboxes restart locally.

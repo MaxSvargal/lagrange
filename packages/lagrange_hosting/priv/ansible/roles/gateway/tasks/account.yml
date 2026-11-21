@@ -19,6 +19,64 @@
   ansible.builtin.set_fact:
     lagrange_gateway_slice_dir: "/sys/fs/cgroup/user.slice/user-{{ lagrange_gateway_uid }}.slice/user@{{ lagrange_gateway_uid }}.service/{{ lagrange_product }}.slice/{{ lagrange_product }}-sandbox.slice"
 
+- name: The platform account's subordinate ranges, which sandbox ids map through there
+  ansible.builtin.command:
+    argv: [awk, -F, ":", -v, "a={{ lagrange_gateway_platform_account }}", '$1 == a {print FILENAME, $2, $3}', /etc/subuid, /etc/subgid]
+  delegate_to: "{{ lagrange_gateway_platform_host }}"
+  register: lagrange_gateway_platform_subids
+  changed_when: false
+  check_mode: false
+  when: lagrange_gateway_platform_host | length > 0
+
+- name: Read-back, the platform account has one equal subuid and subgid range
+  ansible.builtin.assert:
+    that:
+      - lagrange_gateway_platform_subids.stdout_lines | length == 2
+      - (lagrange_gateway_platform_subids.stdout_lines | map('regex_replace', '^\\S+\\s+', '') | unique | list | length) == 1
+    fail_msg: >-
+      {{ lagrange_gateway_platform_account }} on {{ lagrange_gateway_platform_host }} holds
+      {{ lagrange_gateway_platform_subids.stdout_lines | default([]) }} in /etc/subuid and /etc/subgid, not one equal range;
+      a sandbox's ids would not read the same on both hosts
+    quiet: true
+  when: lagrange_gateway_platform_host | length > 0
+
+- name: The gateway account's range is the platform account's (sandbox/FR-339)
+  ansible.builtin.set_fact:
+    lagrange_gateway_subid_start: "{{ (lagrange_gateway_platform_subids.stdout_lines[0] | split)[1] }}"
+    lagrange_gateway_subid_count: "{{ (lagrange_gateway_platform_subids.stdout_lines[0] | split)[2] }}"
+  when: lagrange_gateway_platform_host | length > 0
+
+- name: Ranges and uids of other accounts here that overlap the gateway account's range
+  ansible.builtin.command:
+    argv:
+      - awk
+      - -F
+      - ":"
+      - -v
+      - "a={{ lagrange_gateway_account }}"
+      - -v
+      - "s={{ lagrange_gateway_subid_start }}"
+      - -v
+      - "e={{ lagrange_gateway_subid_start | int + lagrange_gateway_subid_count | int }}"
+      - >-
+        FILENAME == "/etc/passwd" { if ($3 >= s && $3 < e) print FILENAME, $1, $3; next }
+        $1 != a && $2 < e && $2 + $3 > s { print FILENAME, $1, $2, $3 }
+      - /etc/subuid
+      - /etc/subgid
+      - /etc/passwd
+  register: lagrange_gateway_subid_overlap
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read-back, no other account here can act as a sandbox's ids
+  ansible.builtin.assert:
+    that: lagrange_gateway_subid_overlap.stdout | trim | length == 0
+    fail_msg: >-
+      {{ lagrange_gateway_subid_overlap.stdout_lines | join('; ') }} overlap {{ lagrange_gateway_subid_start }}+{{ lagrange_gateway_subid_count }},
+      the range sandboxes run under; move those ranges before admitting this gateway
+    quiet: true
+
 - name: The subordinate id range for the gateway account
   ansible.builtin.lineinfile:
     path: "{{ item }}"
@@ -64,7 +122,7 @@
   ansible.posix.authorized_key:
     user: "{{ lagrange_gateway_account }}"
     key: "{{ lagrange_gateway_launch_key }}"
-    key_options: 'restrict,command="{{ lagrange_gateway_userns | join(" ") }} {{ lagrange_gateway_launcher }} {{ lagrange_gateway_slice_dir }} {{ lagrange_gateway_systemd_run }}"'
+    key_options: 'restrict,command="{{ lagrange_gateway_userns | join(" ") }} {{ lagrange_gateway_launcher }} {{ lagrange_gateway_slice_dir }} {{ lagrange_gateway_systemd_run }} {{ lagrange_gateway_socket }}"'
     exclusive: true
     manage_dir: true
 

@@ -39,3 +39,19 @@ ports from the link to its loopback, for the platform's link addresses only.
 - **GIVEN** a sandbox placed on the remote gateway reached at `acme-gw@10.77.0.2`, and one on the platform gateway
 - **WHEN** each one's service address is answered as `127.0.0.1:41000`
 - **THEN** the remote one is recorded as `10.77.0.2:41000` and the local one as `127.0.0.1:41000`
+
+### Requirement: `sandbox/FR-339` — a remote gateway runs its own gateway over the platform's workspace
+
+A remote gateway host SHALL run the ex_sandbox gateway release the platform
+locks, as its gateway account, with the platform's workspace root bound at
+the same path into that unit alone. The workspace SHALL reach it over the
+private link only, exported to that host's link address alone, every request
+acting as the platform account. The gateway account's subordinate id range
+SHALL equal the platform account's, and no other account on the gateway host
+SHALL hold ids in it. The platform host's own gateway unit SHALL bind nothing.
+
+#### Scenario: the remote unit binds the workspace, the platform's binds nothing {#sandbox/FR-339/S1}
+- **GIVEN** the gateway unit rendered for the platform host and for a remote gateway account `acme-gw`
+- **WHEN** each unit is read
+- **THEN** the remote one runs as `acme-gw`, binds the mounted export at `/var/lib/acme/tenants` and requires that mount
+- **AND** the platform one runs as `acme` and binds nothing

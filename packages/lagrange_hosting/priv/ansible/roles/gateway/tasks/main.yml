@@ -33,3 +33,12 @@
 - name: The platform reaches the launcher over the link
   ansible.builtin.import_tasks: link.yml
   tags: [gateway_link]
+
+- name: The platform's workspace, shared over the link
+  ansible.builtin.import_tasks: workspace.yml
+  when: lagrange_gateway_platform_host | length > 0
+  tags: [gateway_workspace]
+
+- name: The gateway release and its unit, reached through the launcher's connect
+  ansible.builtin.import_tasks: release.yml
+  tags: [gateway_release]
