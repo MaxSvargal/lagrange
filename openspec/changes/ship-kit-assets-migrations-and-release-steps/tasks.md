@@ -89,4 +89,5 @@
 
 ## 6. Gates
 
-- [ ] 6.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate ship-kit-assets-migrations-and-release-steps --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 15000}
+- [x] 6.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate ship-kit-assets-migrations-and-release-steps --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 15000}
+  Verify: `mix precommit` green on base main 87c0b9f6c (boundary.packages an overload red that passed on its rerun); `mix gatehouse.openspec.ids` 0 collisions; `mix openspec.check` and `openspec validate --strict` exit 0. The gate fixes: the web kit upgrade globs build `apps/*` with Path.join, and the sources task keys child apps by their known atoms and finds `~H` by a regex.

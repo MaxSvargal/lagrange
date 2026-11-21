@@ -10,6 +10,7 @@ defmodule Mix.Tasks.LagrangeWebKit.Sources do
       mix lagrange_web_kit.sources [APP_DIR ...]
 
   With no `APP_DIR`, the current project and, in an umbrella, each child app.
+  An `APP_DIR` that is neither is named and skipped.
   """
   @shortdoc "Writes the Tailwind sources of the app's Lagrange dependencies"
 
@@ -19,26 +20,38 @@ defmodule Mix.Tasks.LagrangeWebKit.Sources do
   @header "/* Written by mix lagrange_web_kit.sources from the app's dependency paths. */\n"
 
   @impl Mix.Task
-  def run([]) do
-    dirs = ["." | Map.values(Mix.Project.apps_paths() || %{})]
-    Enum.each(dirs, &write_app/1)
+  def run(dirs) do
+    apps = [{nil, "."} | Enum.to_list(Mix.Project.apps_paths() || %{})]
+    Enum.each(pick(apps, dirs), &write_app/1)
   end
 
-  def run(dirs), do: Enum.each(dirs, &write_app/1)
+  defp pick(apps, []), do: apps
 
-  defp write_app(dir) do
+  defp pick(apps, dirs) do
+    known = Map.new(apps, fn {app, dir} -> {Path.expand(dir), app} end)
+
+    Enum.flat_map(dirs, fn dir ->
+      case Map.fetch(known, Path.expand(dir)) do
+        {:ok, app} ->
+          [{app, dir}]
+
+        :error ->
+          Mix.shell().error("#{dir} is neither this project nor one of its apps; skipped")
+          []
+      end
+    end)
+  end
+
+  defp write_app({app, dir}) do
     css = Path.expand(Path.join(dir, "assets/css"))
 
     if File.regular?(Path.join(css, "app.css")) do
-      deps = if Path.expand(dir) == File.cwd!(), do: deps_paths(), else: in_app(dir)
+      deps = if app, do: in_app(app, dir), else: deps_paths()
       write(Path.join(css, @file_name), content(css, deps))
     end
   end
 
-  defp in_app(dir) do
-    app = dir |> Path.expand() |> Path.basename() |> String.to_atom()
-    Mix.Project.in_project(app, dir, fn _module -> deps_paths() end)
-  end
+  defp in_app(app, dir), do: Mix.Project.in_project(app, dir, fn _module -> deps_paths() end)
 
   defp deps_paths, do: Mix.Project.deps_paths()
 
@@ -60,7 +73,7 @@ defmodule Mix.Tasks.LagrangeWebKit.Sources do
 
   defp templates?(lib) do
     Path.wildcard(Path.join(lib, "**/*.heex")) != [] or
-      lib |> Path.join("**/*.ex") |> Path.wildcard() |> Enum.any?(&(File.read!(&1) =~ "~H"))
+      lib |> Path.join("**/*.ex") |> Path.wildcard() |> Enum.any?(&(File.read!(&1) =~ ~r/~H["']/))
   end
 
   defp write(path, content) do

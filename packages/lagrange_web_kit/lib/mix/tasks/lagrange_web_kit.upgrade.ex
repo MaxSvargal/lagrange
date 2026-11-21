@@ -45,6 +45,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     @sources_import ~s(@import "./lagrange_sources.css";)
     @sources_ignore "**/assets/css/lagrange_sources.css"
     @asset_aliases [:"assets.setup", :"assets.build", :"assets.deploy"]
+    @projects Path.join(["{.,apps", "*}"])
 
     @impl Igniter.Mix.Task
     def info(_argv, _composing_task),
@@ -117,7 +118,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       case files(
              igniter,
              ~r{^(?:apps/[^/]+/)?assets/css/app\.css$},
-             "{.,apps/*}/assets/css/app.css"
+             Path.join(@projects, "assets/css/app.css")
            ) do
         [] ->
           igniter
@@ -167,7 +168,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     end
 
     defp alias_sources(igniter) do
-      for path <- files(igniter, ~r{^(?:apps/[^/]+/)?mix\.exs$}, "{.,apps/*}/mix.exs"),
+      for path <- files(igniter, ~r{^(?:apps/[^/]+/)?mix\.exs$}, Path.join(@projects, "mix.exs")),
           reduce: igniter do
         igniter ->
           Igniter.update_elixir_file(
