@@ -1,0 +1,26 @@
+## 1. The remote proof
+
+- [ ] 1.1 Write `coding-loop/FR-682/S1` to `S4` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/land_remote_proof_test.exs`, over the fixture repository of `land_queue_test.exs` with `.gatehouse.exs` setting `land: [proof: :remote]` and a `:land_proof` override whose seats and start answer by script and whose pause records instead of sleeping; red on the base, where the step takes a local seat. Then add `:land` to `Gatehouse.Config`'s keys, the seat loop of design D1 to `Gatehouse.OpenSpec.Land.Steps`, and the `waiting` outcome and exit 75 of design D2 to `Gatehouse.OpenSpec.Land` and `Lagrange.Loop.Land`. Oracle: a proof that returns a refusal as red fails S1 and S2; one that retries a red exit fails S3. {tokens: 80000}
+  Verify: `cd packages/gatehouse_openspec && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/open_spec/land_remote_proof_test.exs test/gatehouse/open_spec/land_queue_test.exs` green.
+
+## 2. The lead time
+
+- [ ] 2.1 Write `coding-loop/FR-683/S1` and `S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/land_lead_time_test.exs`, with the queue entry's `queued` and a fixture log written directly; red on the base, where a landed outcome has no `lead_s`. Then add design D3 to `Gatehouse.OpenSpec.Land`. Oracle: a lead taken from the newest head's time fails S1; a median over failed outcomes too fails S2. {tokens: 40000}
+  Verify: `cd packages/gatehouse_openspec && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/open_spec/land_lead_time_test.exs` green.
+
+## 3. The after-landing commands
+
+- [ ] 3.1 Write `coding-loop/FR-684/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/after_landing_test.exs`, over a tmp repository and commands that append to a file; red on the base, where no module runs them. Then add `Lagrange.Loop.AfterLanding` of design D4, `after_landing:` to `Lagrange.Loop.Config` and its call in `Lagrange.Loop.Watch.tick/2`. Oracle: a run keyed by tick instead of head fails S1's second tick; one that stops at a failure fails S2. {tokens: 60000}
+  Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/after_landing_test.exs` green.
+
+## 4. The push guard
+
+- [ ] 4.1 Write `coding-loop/FR-685/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/land_mirror_push_test.exs`, with a local bare `origin` and, for S2, `remote.origin.pushurl` set to `ssh://git@example.invalid/x.git`; S2 red on the base, where the push is tried. Then add the check of design D5 to `Lagrange.Loop.Land`. Oracle: a check of the fetch URL alone passes the pushurl of S2 and fails it. {tokens: 40000}
+  Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/land_mirror_push_test.exs` green.
+- [ ] 4.2 Once `Lagrange.Loop.Train` of `land-green-lanes-in-host-trains` is on the base, add a case to `packages/lagrange_loop/test/lagrange/loop/watch_train_intake_test.exs` where the train's `origin` push URL is not a path and the landed entry is returned at step `push` with nothing pushed; then make the train's push call the check of task 4.1. Verify that file green. {tokens: 30000}
+
+## 5. Settings, figures and gates
+
+- [ ] 5.1 Person step: in Lagrange's `.gatehouse.exs` set `land: [proof: :remote]` and `loop: [after_landing: [["mix", "gatehouse.seat.install"]]]`, and run `mix gatehouse.config.check` (or `mix precommit`'s config step). Verify the settings load on the loop host with `lagrange-loop lagrange status`. {tokens: 5000} {no-behavior: settings of a protected file}
+- [ ] 5.2 After 20 landings through the chain, record the `lead:` line of `mix gatehouse.land status` on the loop host and the count of trains a person built that week under this task and in `docs/agents/measurements.md` as `MEASURED <date>`. Verify: the figures and the commands are written here. {tokens: 10000} {no-behavior: a measurement}
+- [ ] 5.3 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate land-a-green-lane-without-the-orchestrator --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic}
