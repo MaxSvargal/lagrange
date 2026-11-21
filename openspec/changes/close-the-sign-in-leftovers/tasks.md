@@ -13,7 +13,8 @@
 - [x] 2.3.1 Add an upgrade step that names every product call of `:change_password` whose actor is not the record (`Upgrade.notice_calls/3`); verify the step's test with a fixture product holding one such call; oracle: a step that matches only `Ash.update/3` misses `Ash.Changeset.for_update(..., :change_password, ...)` and the fixture has both.
   Fault-injection: packages/lagrange_kernel/lib/mix/tasks/lagrange_kernel.upgrade.ex -- the step's call list keeps only `Ash.update`/`Ash.update!`, dropping `Ash.Changeset.for_update/2,3,4`
   Caught-by: packages/lagrange_kernel/test/mix/tasks/change_password_upgrade_test.exs:57 -- "each run of :change_password for another actor gets a notice naming its line"
-- [ ] 2.3.2 {person: person/002-run-the-upgrade-dry-run-on-the-products.md} After 2.3.1, run the step's dry run on Axonn, Reelsberry and RESHER read-only and record the calls it names. A person's task: the loop host has no GitHub access to Axonn or Reelsberry. {no-behavior: a recorded read-only run; the step is graded by 2.3.1}
+- [x] 2.3.2 {person: person/002-run-the-upgrade-dry-run-on-the-products.md} After 2.3.1, run the step's dry run on Axonn, Reelsberry and RESHER read-only and record the calls it names. A person's task: the loop host has no GitHub access to Axonn or Reelsberry. {no-behavior: a recorded read-only run; the step is graded by 2.3.1}
+  Verify: the scan above, recorded in person/002, exits 0 on each product.
 
 ## 3. Isolation and coupling
 
