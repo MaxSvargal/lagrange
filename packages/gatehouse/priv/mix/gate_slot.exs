@@ -4,7 +4,13 @@ defmodule Gatehouse.GateSlot do
   before Mix compiles anything for them. A project's `mix.exs` loads this
   file before its dependencies compile and wraps its gate aliases:
 
-      Code.require_file("deps/gatehouse/priv/mix/gate_slot.exs", __DIR__)
+      Code.require_file(
+        Path.join(
+          System.get_env("LAGRANGE_PATH") || "deps/lagrange",
+          "packages/gatehouse/priv/mix/gate_slot.exs"
+        ),
+        __DIR__
+      )
       # in aliases/0:
       precommit: Gatehouse.GateSlot.alias("gatehouse.run precommit"),
       prepush: Gatehouse.GateSlot.alias("gatehouse.run prepush", heavy: true)
