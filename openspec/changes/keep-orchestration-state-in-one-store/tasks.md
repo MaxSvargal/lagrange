@@ -33,10 +33,9 @@
 
 ## 5. The import
 
-- [ ] 5.1 Write `coding-loop/FR-232/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/import_decisions_test.exs` over a fixture file; red on the base. Then add `Lagrange.Loop.State.Import` and `import decisions PATH`. Verify S1 to S3. Oracle: keying rows by line number passes S1 and fails S2 after a row is inserted; editing the source passes S1's counts and fails its byte-equality.
-  Fault-injection: rows are keyed by position, not by hash.
-  Caught-by: `packages/lagrange_loop/test/lagrange/loop/import_decisions_test.exs`.
-  Blocked: needs 2.1.
+- [x] 5.1 Write `coding-loop/FR-232/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/import_decisions_test.exs` over a fixture file; red on the base. Then add `Lagrange.Loop.State.Import` and `import decisions PATH`. Verify S1 to S3. Oracle: keying rows by line number passes S1 and fails S2 after a row is inserted; editing the source passes S1's counts and fails its byte-equality.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/state/import.ex -- rows are keyed by position, not by hash
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/import_decisions_test.exs:62 -- "a second import adds nothing" (coding-loop/FR-232/S2)
 - [ ] 5.2 With a yes from the person, run `import decisions` over `~/.claude/orchestrator/decisions.tsv`, read the counts, enter the open items of `merge-queue.md` with `ledger put`, and then render both views. Verify the decision count in the ledger equals the rows imported plus skipped, and `view --check` prints no drift. Oracle: the imported count plus the skipped count equals the source's row count.
   {no-behavior: a one-time migration run by a session; the importer is tested by 5.1}
 

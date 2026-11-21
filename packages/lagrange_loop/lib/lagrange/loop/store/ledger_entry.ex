@@ -36,6 +36,21 @@ defmodule Lagrange.Loop.Store.LedgerEntry do
       validate(Lagrange.Loop.Store.LedgerRule)
     end
 
+    create :import do
+      description("Writes an imported decision at rev 0 at the time of its source row.")
+      accept([:repo_root, :kind, :key, :state, :text, :data, :person, :surface, :session])
+      argument(:at, :utc_datetime_usec, allow_nil?: false)
+      validate(Lagrange.Loop.Store.LedgerRule)
+
+      change(fn changeset, _context ->
+        at = Ash.Changeset.get_argument(changeset, :at)
+
+        changeset
+        |> Ash.Changeset.force_change_attribute(:inserted_at, at)
+        |> Ash.Changeset.force_change_attribute(:updated_at, at)
+      end)
+    end
+
     update :revise do
       description("Rewrites an entry's state, text or data and raises its rev by 1.")
       accept([:state, :text, :data, :person, :surface, :session])

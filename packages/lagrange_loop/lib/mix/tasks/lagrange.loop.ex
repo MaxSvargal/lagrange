@@ -61,6 +61,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop state memory --dir PATH   # the project facts in a memory directory, with their homes
       mix lagrange.loop view decisions|queue [--out PATH]  # renders a view file of the ledger
       mix lagrange.loop view --check [--dir DIR]  # reports a view file edited by hand
+      mix lagrange.loop import decisions PATH     # imports a decision log file into the ledger once
       mix lagrange.loop reap --loop RUN           # ends the processes RUN's turns left under a pool user
 
   `watch` reads the base every `loop: [interval:]` seconds (`--interval`
@@ -141,6 +142,11 @@ defmodule Mix.Tasks.Lagrange.Loop do
   (`coding-loop/FR-230`); `view --check` prints `drifted` with the first
   differing line for a file edited by hand and changes nothing. No command
   reads a view back.
+
+  `import decisions PATH` appends one decision per row of a decision log
+  file (date, session, repo, what, why, evidence, undo) that is not yet in
+  the ledger, keyed by the row's hash, and prints the rows imported,
+  skipped, cut and dropped (`coding-loop/FR-232`). It leaves PATH as it is.
 
   Every command that acts (`answer`, `approve`, `decide`, `escalate`,
   `priority`, `pause`, `resume`, `claim`, `release`, `plan`, `limits
@@ -271,7 +277,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
     "handoff" => [:base, :check, :compacted, :context_tokens, :since, :reason, :next],
     "reap" => [:loop],
     "state" => [:dir],
-    "view" => [:out, :dir, :check]
+    "view" => [:out, :dir, :check],
+    "import" => []
   }
 
   @impl Mix.Task
@@ -460,9 +467,12 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["view", name] ->
         with_repo(fn -> view(name, opts) end)
 
+      ["import", "decisions", path] ->
+        with_repo(fn -> import_decisions(path) end)
+
       _ ->
         Mix.raise(
-          "usage: mix lagrange.loop setup | mcp | run CHANGE... | status | log [LOOP | --staging] | deploy --staging | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N|none [--rev R] | inbox | metrics [--days N | --weeks N] [--by-change] [--json] | prepared [--days N] [--json] | pause [--staging | --unprioritized | --steward | --change NAME] [--by orchestrator] [--reason TEXT] | stop --loop ID [--by orchestrator] [--reason TEXT] [--release] [--hold CHANGE] | resume [--staging | --unprioritized | --steward | --stream NAME | --change NAME] | limits [--turns N|none --rev R] | gc [--rehearsals] [--dry-run] | react | steward | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE... [--on HOST] | rehearse --stale | ledger put KIND KEY TEXT [--rev R] | ledger done KIND KEY | ledger list | brief --orchestrator | reap --loop RUN | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT | state classes | state check | state memory --dir PATH | view decisions|queue [--out PATH] | view --check [--dir DIR]"
+          "usage: mix lagrange.loop setup | mcp | run CHANGE... | status | log [LOOP | --staging] | deploy --staging | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N|none [--rev R] | inbox | metrics [--days N | --weeks N] [--by-change] [--json] | prepared [--days N] [--json] | pause [--staging | --unprioritized | --steward | --change NAME] [--by orchestrator] [--reason TEXT] | stop --loop ID [--by orchestrator] [--reason TEXT] [--release] [--hold CHANGE] | resume [--staging | --unprioritized | --steward | --stream NAME | --change NAME] | limits [--turns N|none --rev R] | gc [--rehearsals] [--dry-run] | react | steward | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE... [--on HOST] | rehearse --stale | ledger put KIND KEY TEXT [--rev R] | ledger done KIND KEY | ledger list | brief --orchestrator | reap --loop RUN | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT | state classes | state check | state memory --dir PATH | view decisions|queue [--out PATH] | view --check [--dir DIR] | import decisions PATH"
         )
     end
   end
@@ -1131,6 +1141,18 @@ defmodule Mix.Tasks.Lagrange.Loop do
     File.mkdir_p!(Path.dirname(path))
     File.write!(path, text)
     Mix.shell().info("view #{name}: #{path}")
+  end
+
+  defp import_decisions(path) do
+    case Lagrange.Loop.State.Import.decisions(File.cwd!(), path, surface: surface()) do
+      {:ok, c} ->
+        Mix.shell().info(
+          "import decisions: #{c.imported} imported, #{c.skipped} skipped as already present, #{c.cut} cut, #{c.dropped} dropped"
+        )
+
+      {:error, reason} ->
+        Mix.raise("import decisions: " <> reason)
+    end
   end
 
   defp view_check(opts) do

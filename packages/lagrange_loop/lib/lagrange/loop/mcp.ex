@@ -56,7 +56,8 @@ defmodule Lagrange.Loop.Mcp do
     {"reap", "--loop RUN: ends the processes RUN's turns left under a pool user"},
     {"state",
      "classes | check | memory --dir PATH: the classes of orchestration state, the check of their writers, the project facts in memory"},
-    {"view", "decisions|queue [--out PATH] | --check [--dir DIR]: the view files of the ledger"}
+    {"view", "decisions|queue [--out PATH] | --check [--dir DIR]: the view files of the ledger"},
+    {"import", "decisions PATH: imports a decision log file into the ledger once"}
   ]
 
   @doc "The tool names, one per `mix lagrange.loop` command but `mcp` and `setup`."

@@ -37,7 +37,8 @@ defmodule Lagrange.Loop.Orchestrator do
   on a known key it applies only at that `rev`, else it is refused as
   `stale` with the entry's state. A command from the MCP server or with
   `by: :orchestrator` must carry it on a known key; `rev: :current` acts
-  on the current one.
+  on the current one. `:at` writes a new entry at that time, for an
+  imported decision whose data is kept as its source gave it.
   """
   @spec put(Path.t(), String.t(), String.t(), String.t(), keyword()) ::
           {:ok, struct()} | {:error, String.t()}
@@ -49,7 +50,7 @@ defmodule Lagrange.Loop.Orchestrator do
   end
 
   defp decision_data(root, "decision", key, opts) do
-    if entry(root, "decision", key),
+    if opts[:at] || entry(root, "decision", key),
       do: :ok,
       else: Decision.validate(Keyword.get(opts, :data, %{}))
   end
@@ -69,9 +70,7 @@ defmodule Lagrange.Loop.Orchestrator do
           state =
             Keyword.get_lazy(opts, :state, fn -> List.first(LedgerRule.states()[kind] || []) end)
 
-          LedgerEntry
-          |> Ash.Changeset.for_create(
-            :write,
+          attrs =
             Map.merge(by, %{
               repo_root: root,
               kind: kind,
@@ -80,8 +79,11 @@ defmodule Lagrange.Loop.Orchestrator do
               text: text,
               data: Keyword.get(opts, :data, %{})
             })
-          )
-          |> Ash.create()
+
+          {action, attrs} =
+            if at = opts[:at], do: {:import, Map.put(attrs, :at, at)}, else: {:write, attrs}
+
+          LedgerEntry |> Ash.Changeset.for_create(action, attrs) |> Ash.create()
 
         entry ->
           attrs =
