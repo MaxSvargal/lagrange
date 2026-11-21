@@ -18,13 +18,14 @@
   when: lagrange_gateway_service_sysctl.changed
   changed_when: true
 
-- name: Directory for the gateway's own nft tables
+- name: Directories for the gateway's own nft tables and its unit's drop-ins
   ansible.builtin.file:
-    path: /etc/nftables.d/tables
+    path: "{{ item }}"
     state: directory
     owner: root
     group: root
     mode: "0755"
+  loop: [/etc/nftables.d/tables, /etc/systemd/system/ex-sandbox-gateway.service.d]
 
 - name: The service ports open to the platform over the link
   ansible.builtin.template:
@@ -48,6 +49,29 @@
   ansible.builtin.command: nft -f /etc/nftables.conf
   when: lagrange_gateway_service_filter.changed or lagrange_gateway_service_nat.changed
   changed_when: true
+
+- name: The forward as the host's ruleset left it
+  ansible.builtin.command: nft list table ip {{ lagrange_product }}_gateway_service
+  register: lagrange_gateway_service_included
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: The forward, loaded on its own where the host's ruleset does not include it
+  ansible.builtin.command: "nft -f /etc/nftables.d/tables/60-{{ lagrange_product }}-sandbox-service.nft"
+  changed_when: true
+  when: "'dnat to 127.0.0.1' not in lagrange_gateway_service_included.stdout"
+
+- name: The forward, loaded again whenever the gateway starts
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/ex-sandbox-gateway.service.d/60-service-ports.conf
+    content: |
+      [Service]
+      ExecStartPre=+/usr/sbin/nft -f /etc/nftables.d/tables/60-{{ lagrange_product }}-sandbox-service.nft
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd
 
 - name: The loaded ruleset
   ansible.builtin.command: nft list table ip {{ lagrange_product }}_gateway_service

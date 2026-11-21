@@ -1,5 +1,8 @@
 # sandbox/FR-338. Managed by ops/ansible (role gateway). A sandbox's service
 # forward listens on loopback; the platform dials this host's link address.
+table ip {{ lagrange_product }}_gateway_service
+delete table ip {{ lagrange_product }}_gateway_service
+
 table ip {{ lagrange_product }}_gateway_service {
 	chain prerouting {
 		type nat hook prerouting priority dstnat; policy accept;
