@@ -26,6 +26,10 @@
   ansible.builtin.import_tasks: prewarm.yml
   tags: [gateway_prewarm]
 
+- name: The sandboxes' service ports, open to the platform over the link
+  ansible.builtin.import_tasks: service_ports.yml
+  tags: [gateway_service_ports]
+
 - name: The platform reaches the launcher over the link
   ansible.builtin.import_tasks: link.yml
   tags: [gateway_link]

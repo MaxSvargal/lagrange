@@ -67,6 +67,30 @@
     state: started
   loop: ["{{ lagrange_product }}.slice", "{{ lagrange_product }}-sandbox.slice"]
 
+- name: Start the sandbox slice in the gateway account's user manager
+  ansible.builtin.shell:
+    cmd: >-
+      /usr/local/bin/lagrange-as -n {{ lagrange_gateway_account }} env XDG_RUNTIME_DIR=/run/user/{{ lagrange_gateway_uid }}
+      systemctl --user start {{ lagrange_product }}-sandbox.slice
+    executable: /bin/bash
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: The sandbox slice's cgroup, which the launcher's sample reads
+  ansible.builtin.stat:
+    path: "{{ lagrange_gateway_slice_dir }}/memory.max"
+  register: lagrange_gateway_slice_cgroup
+  when: not ansible_check_mode
+
+- name: Read-back, the sandbox slice is started
+  ansible.builtin.assert:
+    that: lagrange_gateway_slice_cgroup.stat.exists
+    fail_msg: >-
+      {{ lagrange_gateway_slice_dir }} is absent after starting {{ lagrange_product }}-sandbox.slice
+      as {{ lagrange_gateway_account }}; sample answers nothing and admission sees no memory
+    quiet: true
+  when: not ansible_check_mode
+
 - name: Enable systemd-oomd for memory pressure
   ansible.builtin.systemd_service:
     name: systemd-oomd

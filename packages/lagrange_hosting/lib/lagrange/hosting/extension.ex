@@ -465,7 +465,8 @@ defmodule Lagrange.Hosting.Extension do
       is_binary(gateway) ->
         [
           {ExSandbox.Mechanism.Gateway,
-           socket_path: gateway, on_hello: {Hosting.BootRecovery, :on_hello, []}}
+           socket_path: gateway, on_hello: {Hosting.BootRecovery, :on_hello, []}},
+          Hosting.Beam.Links
         ]
 
       env(:recover_sandboxes_at_boot?, true) ->

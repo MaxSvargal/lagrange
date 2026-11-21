@@ -1,0 +1,41 @@
+## ADDED Requirements
+
+### Requirement: `sandbox/FR-337` — a gateway-client sandbox is placed on a remote gateway first
+
+A sandbox launched through a host's gateway SHALL be placed on an available
+remote gateway whose link has answered, the one with the most free memory,
+and on the platform host's own gateway only when no remote gateway has room
+for it. When no gateway has room, idle sandboxes SHALL be stopped on the
+remote gateways first, as `sandbox/FR-325` orders them, and on the platform
+host only when that freed no room. A remote gateway whose link has not
+answered SHALL take no placement. A sandbox running in the platform node's
+own host SHALL be placed on the platform host's gateway only. Every request
+about a sandbox SHALL reach the gateway its placement names.
+
+#### Scenario: remote while it has room, then local {#sandbox/FR-337/S1}
+- **GIVEN** a remote gateway with room for two sandboxes, its link answered, and a platform gateway with room for three
+- **WHEN** three gateway-client sandboxes start
+- **THEN** the first two are placed on the remote gateway and the third on the platform gateway
+
+#### Scenario: eviction follows the same order {#sandbox/FR-337/S2}
+- **GIVEN** both gateways full, the remote one of idle previews or of busy ones, the platform one of idle previews
+- **WHEN** a gateway-client sandbox starts
+- **THEN** with idle previews on the remote gateway, one of them is stopped and the start is placed there, and nothing on the platform gateway is stopped
+- **AND** with only busy sandboxes on the remote gateway, an idle preview on the platform gateway is stopped and the start is placed there
+
+#### Scenario: no placement before the link answers {#sandbox/FR-337/S3}
+- **GIVEN** a remote gateway with room whose link has not answered
+- **WHEN** a gateway-client sandbox starts
+- **THEN** it is placed on the platform gateway
+
+### Requirement: `sandbox/FR-338` — a remote sandbox's service answers at its gateway's link address
+
+The address the platform records and routes to for a sandbox placed on a
+remote gateway SHALL name that gateway's address on the private link in
+place of loopback, with the same port. The gateway host SHALL forward those
+ports from the link to its loopback, for the platform's link addresses only.
+
+#### Scenario: the address names the link {#sandbox/FR-338/S1}
+- **GIVEN** a sandbox placed on the remote gateway reached at `acme-gw@10.77.0.2`, and one on the platform gateway
+- **WHEN** each one's service address is answered as `127.0.0.1:41000`
+- **THEN** the remote one is recorded as `10.77.0.2:41000` and the local one as `127.0.0.1:41000`

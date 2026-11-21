@@ -1,0 +1,64 @@
+- name: Refuse service ports with no platform link address to open them to
+  ansible.builtin.assert:
+    that: lagrange_gateway_platform_link_addresses | length > 0
+    fail_msg: no platform host in the inventory has lagrange_wg_address; the service ports stay closed
+    quiet: true
+
+- name: Loopback reachable from the link for the forwarded ports
+  ansible.builtin.copy:
+    dest: "/etc/sysctl.d/60-{{ lagrange_product }}-gateway-service.conf"
+    content: "net.ipv4.conf.{{ lagrange_gateway_link_interface }}.route_localnet = 1\n"
+    owner: root
+    group: root
+    mode: "0644"
+  register: lagrange_gateway_service_sysctl
+
+- name: Apply the link's route_localnet
+  ansible.builtin.command: "sysctl -p /etc/sysctl.d/60-{{ lagrange_product }}-gateway-service.conf"
+  when: lagrange_gateway_service_sysctl.changed
+  changed_when: true
+
+- name: Directory for the gateway's own nft tables
+  ansible.builtin.file:
+    path: /etc/nftables.d/tables
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: The service ports open to the platform over the link
+  ansible.builtin.template:
+    src: service_ports.nft.j2
+    dest: "/etc/nftables.d/60-{{ lagrange_product }}-sandbox-service.nft"
+    owner: root
+    group: root
+    mode: "0644"
+  register: lagrange_gateway_service_filter
+
+- name: The service ports forwarded to loopback
+  ansible.builtin.template:
+    src: service_ports_nat.nft.j2
+    dest: "/etc/nftables.d/tables/60-{{ lagrange_product }}-sandbox-service.nft"
+    owner: root
+    group: root
+    mode: "0644"
+  register: lagrange_gateway_service_nat
+
+- name: Load the ruleset with the service ports
+  ansible.builtin.command: nft -f /etc/nftables.conf
+  when: lagrange_gateway_service_filter.changed or lagrange_gateway_service_nat.changed
+  changed_when: true
+
+- name: The loaded ruleset
+  ansible.builtin.command: nft list table ip {{ lagrange_product }}_gateway_service
+  register: lagrange_gateway_service_loaded
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read-back, the forward is loaded
+  ansible.builtin.assert:
+    that: "'dnat to 127.0.0.1' in lagrange_gateway_service_loaded.stdout"
+    fail_msg: "the {{ lagrange_product }}_gateway_service table is not loaded: {{ lagrange_gateway_service_loaded.stderr }}"
+    quiet: true
+  when: not ansible_check_mode

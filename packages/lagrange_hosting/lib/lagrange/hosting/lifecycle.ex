@@ -28,6 +28,7 @@ defmodule Lagrange.Hosting.Lifecycle do
   require Logger
 
   alias Lagrange.Poll
+  alias Lagrange.Hosting.Beam.Links
   alias Lagrange.Hosting.Beam.Placements
   alias Lagrange.Hosting.Beam.Reservation
   alias Lagrange.Hosting.OperationLog
@@ -234,8 +235,14 @@ defmodule Lagrange.Hosting.Lifecycle do
   # `"peer:<id>"` in `context`.
   defp resolve_address(mechanism, started) do
     case serving_port(mechanism, started) do
-      nil -> resolve_started_address(mechanism, started)
-      port -> with_address(started, ExSandbox.address(mechanism, started, port))
+      nil ->
+        resolve_started_address(mechanism, started)
+
+      port ->
+        with_address(
+          started,
+          Links.address(started.id, ExSandbox.address(mechanism, started, port))
+        )
     end
   end
 
@@ -257,7 +264,7 @@ defmodule Lagrange.Hosting.Lifecycle do
   defp resolve_started_address(mechanism, started) do
     case address_of(started) do
       nil ->
-        with {:ok, address} <- ExSandbox.address(mechanism, started) do
+        with {:ok, address} <- Links.address(started.id, ExSandbox.address(mechanism, started)) do
           {:ok, %{started | context: put_address(started.context, address)}}
         end
 

@@ -29,3 +29,9 @@ lagrange_gateway_prewarm: {}
 
 lagrange_gateway_swapfile: /swapfile
 lagrange_gateway_swap_size_mb: 4096
+
+# sandbox/FR-338: the platform reaches a sandbox's service port, which the
+# gateway forwards on loopback, at this host's link address.
+lagrange_gateway_service_ports: "32768-60999"
+lagrange_gateway_link_interface: "{{ lagrange_wg_interface | default('wg0') }}"
+lagrange_gateway_platform_link_addresses: "{{ groups['platform'] | default([]) | map('extract', hostvars, 'lagrange_wg_address') | select('defined') | list }}"

@@ -1,0 +1,2 @@
+# sandbox/FR-338. Managed by ops/ansible (role gateway).
+iifname "{{ lagrange_gateway_link_interface }}" ip saddr { {{ lagrange_gateway_platform_link_addresses | join(', ') }} } tcp dport {{ lagrange_gateway_service_ports }} accept comment "{{ lagrange_product }}-sandbox-service-ports"
