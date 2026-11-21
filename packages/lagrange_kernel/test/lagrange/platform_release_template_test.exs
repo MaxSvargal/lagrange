@@ -172,4 +172,50 @@ defmodule Lagrange.Platform.Release.TemplateTest do
     assert message =~ product
     assert message =~ framework
   end
+
+  defp lock(dir, name, ash, boundary) do
+    path = Path.join(dir, name)
+
+    File.write!(path, """
+    %{
+      "ash": {:hex, :ash, "#{ash}", "x", [:mix], [], "hexpm", "y"},
+      "boundary": {:hex, :boundary, "#{boundary}", "x", [:mix], [], "hexpm", "y"},
+      "jason": {:hex, :jason, "1.4.4", "x", [:mix], [], "hexpm", "y"}
+    }
+    """)
+
+    path
+  end
+
+  @tag subject: "Lagrange.Platform.Release.Template.build/3/product-lock"
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  test "two locks that differ on ash are named with both versions and the fix", %{tmp_dir: dir} do
+    product = lock(dir, "product.lock", "3.37.2", "0.12.0")
+    kernel = lock(dir, "kernel.lock", "3.37.7", "0.12.0")
+
+    assert [{"ash", "3.37.2", "3.37.7"}] = drift = Template.lock_drift(product, kernel)
+    message = Template.drift_message(drift)
+
+    assert message =~ "ash"
+    assert message =~ "3.37.2"
+    assert message =~ "3.37.7"
+    assert message =~ "mix deps.update ash"
+    assert Template.lock_drift(product, product) == []
+  end
+
+  @tag subject: "Lagrange.Platform.Release.Template.build/3/product-lock"
+  test "the build resolves from the product's lock, and LAGRANGE_TEMPLATE_LOCK=deps restores the old source" do
+    {_dir, _args, env} = Template.build(product_paths(), Mix.Project.deps_path())
+    lock = Path.expand(Mix.Project.config()[:lockfile] || "mix.lock")
+    assert {"LAGRANGE_TEMPLATE_LOCKFILE", lock} in env
+
+    System.put_env("LAGRANGE_TEMPLATE_LOCK", "deps")
+
+    try do
+      {_dir, _args, env} = Template.build(product_paths(), Mix.Project.deps_path())
+      assert List.keyfind(env, "LAGRANGE_TEMPLATE_LOCKFILE", 0) == nil
+    after
+      System.delete_env("LAGRANGE_TEMPLATE_LOCK")
+    end
+  end
 end

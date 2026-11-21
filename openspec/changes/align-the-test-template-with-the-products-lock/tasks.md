@@ -1,7 +1,10 @@
 ## 1. The lock
 
 - [x] 1.1 Reproduce the drift in a scratch product: set its `ash` one patch version away from `deps/lagrange/mix.lock` and run `mix test`. Verify: the failure and the two versions are recorded in this change's proposal. {no-behavior: a recorded reproduction}
-- [ ] 1.2 Make `Template.build/3` resolve from the product's lock and name both versions when they differ. Verify: a test with two fixture locks asserts the message names `ash`, both versions and the fix; oracle: the product's lock wins.
+- [x] 1.2 Make `Template.build/3` resolve from the product's lock and name both versions when they differ. Verify: a test with two fixture locks asserts the message names `ash`, both versions and the fix; oracle: the product's lock wins.
+  - Verify: `mix test packages/lagrange_kernel/test/lagrange/platform_release_template_test.exs` passes the two new tests.
+  - Fault-injection: `lock_env/0` returned no `LAGRANGE_TEMPLATE_LOCKFILE`.
+  - Caught-by: `Lagrange.Platform.Release.Template.build/3/product-lock` (the build resolves from the product's lock).
 - [ ] 1.3 Add the precommit step comparing the locks for the packages the template compiles. Verify: a fixture product with a drifted `boundary` fails the step and an aligned one passes.
 
 ## 2. The standalone migration
