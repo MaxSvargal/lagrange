@@ -20,6 +20,7 @@ defmodule Gatehouse.HeavyRun.Remote do
   @cache_ms 30_000
   @started "lane-gate: seat "
   @lost 255
+  @busy 75
   # A host that stops answering ends the call within a minute, and the host sees
   # its session close (`testing/FR-1405`).
   @ssh ~w(-o BatchMode=yes -o ConnectTimeout=10) ++
@@ -33,6 +34,103 @@ defmodule Gatehouse.HeavyRun.Remote do
 
   def seats(root) do
     if Gatehouse.Config.env("GATEHOUSE_LOCAL_ONLY") == "1", do: [], else: configured(root)
+  end
+
+  @doc """
+  The seats a check-host-first caller asks (`testing/FR-1456`): `ci: [seats:
+  [NAME: [host:, repo:, remote:]]]` in `root`'s `.gatehouse.exs`, else
+  `seats/1`; none with `GATEHOUSE_LOCAL_ONLY=1`.
+  """
+  @spec ci_seats(Path.t() | nil) :: [seat()]
+  def ci_seats(nil), do: []
+
+  def ci_seats(root) do
+    cond do
+      Gatehouse.Config.env("GATEHOUSE_LOCAL_ONLY") == "1" -> []
+      (own = ci_configured(root)) != [] -> own
+      true -> configured(root)
+    end
+  end
+
+  defp ci_configured(root) do
+    config = Gatehouse.Config.read(root)
+    handback = Keyword.get(config, :handback, [])
+
+    case ci(config)[:seats] do
+      seats when is_list(seats) ->
+        for {name, opts} <- seats, seat = seat(to_string(name), opts, handback), do: seat
+
+      _ ->
+        []
+    end
+  rescue
+    _ -> []
+  end
+
+  defp ci(config) do
+    case Keyword.get(config, :ci) do
+      ci when is_list(ci) -> ci
+      _ -> []
+    end
+  end
+
+  @doc """
+  Asks `seats` in order to run `gate` on `root`'s tree (`start/4`'s `ref:`
+  and `detach:`) until one starts it (`testing/FR-1455`). A round asks every
+  seat; after a round in which a seat answered busy (exit 75 before the
+  start), it prints one line per busy seat and asks again `retry_s` later,
+  until `busy_s` have passed since the first ask. Both come from `opts`, else
+  `ci: [retry_s:, busy_s:]`, else 30 and 600. `{:ran, status, seat}` or
+  `{:detached, id, seat}` from the seat that started it, else
+  `{:unavailable, ["SEAT: REASON", ...]}` with each seat's last reason.
+  """
+  @spec submit([seat()], Path.t(), String.t(), keyword()) ::
+          {:ran, integer(), seat()}
+          | {:detached, String.t(), seat()}
+          | {:unavailable, [String.t()]}
+  def submit(seats, root, gate, opts \\ []) do
+    ci = ci(Gatehouse.Config.read(root))
+    busy_s = opts[:busy_s] || ci[:busy_s] || 600
+    retry_s = opts[:retry_s] || ci[:retry_s] || 30
+    start_opts = opts |> Keyword.take([:ref, :detach]) |> Keyword.put(:busy, true)
+    asked = System.monotonic_time(:millisecond)
+
+    ask(seats, root, gate, start_opts, {busy_s, retry_s, asked})
+  end
+
+  defp ask(seats, root, gate, opts, {busy_s, retry_s, asked} = bound) do
+    answers =
+      Enum.reduce_while(seats, [], fn seat, said ->
+        case start(seat, root, gate, opts) do
+          {:ran, status} -> {:halt, {:ran, status, seat}}
+          {:detached, id} -> {:halt, {:detached, id, seat}}
+          {kind, reason} -> {:cont, [{seat, kind, reason} | said]}
+        end
+      end)
+
+    with said when is_list(said) <- answers do
+      said = Enum.reverse(said)
+      waited = div(System.monotonic_time(:millisecond) - asked, 1000)
+      busy = for {seat, :busy, reason} <- said, do: {seat, reason}
+
+      if busy != [] and waited < busy_s do
+        for {seat, reason} <- busy,
+            do:
+              IO.puts(
+                "ci: #{seat.name} is busy (#{reason}); asking again in #{retry_s} s " <>
+                  "(#{waited} of #{busy_s} s waited)"
+              )
+
+        receive do
+        after
+          retry_s * 1000 -> :ok
+        end
+
+        ask(seats, root, gate, opts, bound)
+      else
+        {:unavailable, for({seat, _kind, reason} <- said, do: "#{seat.name}: #{reason}")}
+      end
+    end
   end
 
   defp configured(root) do
@@ -253,8 +351,8 @@ defmodule Gatehouse.HeavyRun.Remote do
 
             {:ran, status}
 
-          {:refused, _} = refused ->
-            refused
+          {:not_started, status, said} ->
+            refusal(status, said, false)
         end
       after
         File.rm(bundle)
@@ -263,6 +361,13 @@ defmodule Gatehouse.HeavyRun.Remote do
       {:error, reason} -> {:refused, reason}
     end
   end
+
+  # A run the host did not start: busy for an exit 75 when the caller asked
+  # to tell it apart (`testing/FR-1455`), else refused with the host's words.
+  defp refusal(@busy, said, true), do: {:busy, said || "exit #{@busy}"}
+
+  defp refusal(status, said, _busy?),
+    do: {:refused, "refused the run (exit #{status}#{if said, do: ": " <> said})"}
 
   # `rev`, a clean HEAD as it is, else the working tree as a commit, bundled
   # over the newest base `seat.remote` holds: its tree and the bundle's file.
@@ -283,19 +388,25 @@ defmodule Gatehouse.HeavyRun.Remote do
   (`testing/FR-1446`). Attached, it streams the run and records a green
   prepush of the clean HEAD's tree as `run/2` does; `{:ran, status}` once the
   host started it. Detached, `{:detached, id}` once the host started the run,
-  else `{:refused, reason}` either way.
+  else `{:refused, reason}` either way. With `busy: true` a host that
+  answers exit 75 before it starts the run gives `{:busy, reason}` instead
+  (`testing/FR-1455`).
   """
   @spec start(seat(), Path.t(), String.t(), keyword()) ::
-          {:ran, integer()} | {:detached, String.t()} | {:refused, String.t()}
+          {:ran, integer()}
+          | {:detached, String.t()}
+          | {:refused, String.t()}
+          | {:busy, String.t()}
   def start(seat, root, gate, opts \\ []) do
     head = Gatehouse.Gates.clean_head(root)
+    busy? = opts[:busy] || false
 
     with {:ok, rev} <- rev(root, opts[:ref], head),
          {:ok, tree, bundle} <- pack(seat, root, rev) do
       try do
         if opts[:detach],
-          do: detach(seat, gate, bundle),
-          else: attached(seat, gate, bundle, tree, head, root)
+          do: detach(seat, gate, bundle, busy?),
+          else: attached(seat, gate, bundle, tree, head, root, busy?)
       after
         File.rm(bundle)
       end
@@ -313,7 +424,7 @@ defmodule Gatehouse.HeavyRun.Remote do
     end
   end
 
-  defp attached(seat, gate, bundle, tree, head, root) do
+  defp attached(seat, gate, bundle, tree, head, root, busy?) do
     case stream(seat, gate, bundle, System.monotonic_time(:millisecond)) do
       {:started, host_tree, status} ->
         if status == 0 and gate == "prepush" and head != nil and host_tree == tree,
@@ -321,16 +432,17 @@ defmodule Gatehouse.HeavyRun.Remote do
 
         {:ran, status}
 
-      refused ->
-        refused
+      {:not_started, status, said} ->
+        refusal(status, said, busy?)
     end
   end
 
-  defp detach(seat, gate, bundle) do
+  defp detach(seat, gate, bundle, busy?) do
     {status, lines} = follow(seat, [gate, "--detach"], bundle)
 
     case {status, Enum.find_value(lines, &detached_id/1)} do
       {0, id} when is_binary(id) -> {:detached, id}
+      {@busy, nil} when busy? -> refusal(@busy, Enum.find(lines, &(String.trim(&1) != "")), true)
       _ -> {:refused, "refused the run (exit #{status})"}
     end
   end
@@ -486,8 +598,7 @@ defmodule Gatehouse.HeavyRun.Remote do
         {:started, tree, status}
 
       {^port, {:exit_status, status}} ->
-        said = Enum.find(before, &(String.trim(&1) != ""))
-        {:refused, "refused the run (exit #{status}#{if said, do: ": " <> said})"}
+        {:not_started, status, Enum.find(before, &(String.trim(&1) != ""))}
     end
   end
 

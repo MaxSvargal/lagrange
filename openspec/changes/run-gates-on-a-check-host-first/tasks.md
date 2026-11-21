@@ -1,7 +1,9 @@
 ## 1. Submit
 
-- [ ] 1.1 Write `testing/FR-1455/S1` to `S3` first in `packages/gatehouse/test/gatehouse/heavy_run/remote_submit_test.exs`, with a stub `ssh` on the scoped `PATH` that counts its calls and answers from a script per call; red on the base, where `Remote.submit/4` does not exist. Then add `busy: true` to `Remote.start/4`, which returns `{:busy, reason}` for an exit 75 before the seat line, `Remote.submit/4`, `Remote.ci_seats/1` and the `ci:` key in `Gatehouse.Config`. Oracle: treating busy as refused passes over the only seat in S1 and gives unavailable. {tokens: 60000}
+- [x] 1.1 Write `testing/FR-1455/S1` to `S3` first in `packages/gatehouse/test/gatehouse/heavy_run/remote_submit_test.exs`, with a stub `ssh` on the scoped `PATH` that counts its calls and answers from a script per call; red on the base, where `Remote.submit/4` does not exist. Then add `busy: true` to `Remote.start/4`, which returns `{:busy, reason}` for an exit 75 before the seat line, `Remote.submit/4`, `Remote.ci_seats/1` and the `ci:` key in `Gatehouse.Config`. Oracle: treating busy as refused passes over the only seat in S1 and gives unavailable. {tokens: 60000}
   Verify: `cd packages/gatehouse && mix test test/gatehouse/heavy_run/remote_submit_test.exs test/mix/tasks/gatehouse_remote_test.exs` green.
+  Fault-injection: `submit/4` calling `start/4` with `busy: false`, so a busy seat reads as refused, ends S1 with unavailable after one ask.
+  Caught-by: `testing/FR-1455/S1`.
 
 ## 2. Commit gate
 
