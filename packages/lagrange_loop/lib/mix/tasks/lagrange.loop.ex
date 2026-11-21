@@ -58,6 +58,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop handoff --check [--compacted] [--context-tokens N] [--since TIME]  # is a hand-off due
       mix lagrange.loop handoff --reason R --next TEXT  # hands this client off to a fresh session
       mix lagrange.loop state classes | state check  # the classes of orchestration state
+      mix lagrange.loop state memory --dir PATH   # the project facts in a memory directory, with their homes
       mix lagrange.loop view decisions|queue [--out PATH]  # renders a view file of the ledger
       mix lagrange.loop view --check [--dir DIR]  # reports a view file edited by hand
       mix lagrange.loop reap --loop RUN           # ends the processes RUN's turns left under a pool user
@@ -128,6 +129,11 @@ defmodule Mix.Tasks.Lagrange.Loop do
   (`coding-loop/FR-228`); `state check` exits non-zero naming each writer
   of the ledger or the orchestrator skill with no row, each `run` kind
   outside the loop store, and each view written by other than its renderer.
+  `state memory --dir PATH` lists each memory file of PATH from its name
+  and front matter alone: a `user` or `feedback` file stays, and a
+  `project` file or one naming a change, lane or branch is listed with
+  its home and the command that moves it (`coding-loop/FR-231`). It moves
+  nothing.
 
   `view decisions` and `view queue` render the ledger's decisions and merge
   entries to their default files in the orchestrator's directory
@@ -264,7 +270,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     "brief" => [:orchestrator, :base, :json, :read_only],
     "handoff" => [:base, :check, :compacted, :context_tokens, :since, :reason, :next],
     "reap" => [:loop],
-    "state" => [],
+    "state" => [:dir],
     "view" => [:out, :dir, :check]
   }
 
@@ -445,6 +451,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["state", "check"] ->
         state_check()
 
+      ["state", "memory"] ->
+        with_repo(fn -> state_memory(opts) end)
+
       ["view"] when check ->
         with_repo(fn -> view_check(opts) end)
 
@@ -453,7 +462,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       _ ->
         Mix.raise(
-          "usage: mix lagrange.loop setup | mcp | run CHANGE... | status | log [LOOP | --staging] | deploy --staging | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N|none [--rev R] | inbox | metrics [--days N | --weeks N] [--by-change] [--json] | prepared [--days N] [--json] | pause [--staging | --unprioritized | --steward | --change NAME] [--by orchestrator] [--reason TEXT] | stop --loop ID [--by orchestrator] [--reason TEXT] [--release] [--hold CHANGE] | resume [--staging | --unprioritized | --steward | --stream NAME | --change NAME] | limits [--turns N|none --rev R] | gc [--rehearsals] [--dry-run] | react | steward | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE... [--on HOST] | rehearse --stale | ledger put KIND KEY TEXT [--rev R] | ledger done KIND KEY | ledger list | brief --orchestrator | reap --loop RUN | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT | state classes | state check | view decisions|queue [--out PATH] | view --check [--dir DIR]"
+          "usage: mix lagrange.loop setup | mcp | run CHANGE... | status | log [LOOP | --staging] | deploy --staging | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N|none [--rev R] | inbox | metrics [--days N | --weeks N] [--by-change] [--json] | prepared [--days N] [--json] | pause [--staging | --unprioritized | --steward | --change NAME] [--by orchestrator] [--reason TEXT] | stop --loop ID [--by orchestrator] [--reason TEXT] [--release] [--hold CHANGE] | resume [--staging | --unprioritized | --steward | --stream NAME | --change NAME] | limits [--turns N|none --rev R] | gc [--rehearsals] [--dry-run] | react | steward | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE... [--on HOST] | rehearse --stale | ledger put KIND KEY TEXT [--rev R] | ledger done KIND KEY | ledger list | brief --orchestrator | reap --loop RUN | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT | state classes | state check | state memory --dir PATH | view decisions|queue [--out PATH] | view --check [--dir DIR]"
         )
     end
   end
@@ -1133,6 +1142,18 @@ defmodule Mix.Tasks.Lagrange.Loop do
           Mix.shell().info(
             Lagrange.Loop.Views.check(name, Lagrange.Loop.Views.path(name, dir), entries)
           )
+  end
+
+  defp state_memory(opts) do
+    dir = opts[:dir] || Mix.raise("state memory: give --dir PATH, the memory directory")
+    unless File.dir?(dir), do: Mix.raise("state memory: #{dir} is not a directory")
+    root = File.cwd!()
+    lanes = Enum.map(Lagrange.Loop.Orchestrator.list(root, kind: "lane"), & &1.key)
+
+    case Lagrange.Loop.State.Memory.list(dir, Lagrange.Loop.State.Memory.names(root, lanes)) do
+      [] -> Mix.shell().info("state memory: #{dir} holds no memory file")
+      lines -> Enum.each(lines, fn line -> Mix.shell().info(line) end)
+    end
   end
 
   defp state_check do

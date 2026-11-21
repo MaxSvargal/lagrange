@@ -23,13 +23,13 @@
   Caught-by: packages/lagrange_loop/test/lagrange/loop/views_test.exs:60 -- "a hand edit is detected, not absorbed" (coding-loop/FR-230/S2)
 - [x] 3.2 Write `coding-loop/FR-230/S3` first as a source test in the same file, then update the orchestrator skill to read the brief and to name the view commands. Verify S3 and `coding-loop/FR-120` to `FR-121` tests. Oracle: a skill line that reads `decisions.tsv` fails S3.
   Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/references/handoff.md -- the skill reads the default decisions view
-  Caught-by: packages/lagrange_loop/test/lagrange/loop/views_test.exs:94 -- "no reader takes a view as input" (coding-loop/FR-230/S3)
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/views_test.exs:86 -- "no reader takes a view as input" (coding-loop/FR-230/S3)
 
 ## 4. Memory
 
-- [ ] 4.1 Write `coding-loop/FR-231/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/state_memory_test.exs` over a fixture directory; red on the base. Then add `Lagrange.Loop.State.Memory` and `state memory --dir`, reading front matter only, and the skill sentence. Verify S1 and S2. Oracle: reading whole bodies to classify passes S1 and fails S2.
-  Fault-injection: the command reads whole files.
-  Caught-by: `packages/lagrange_loop/test/lagrange/loop/state_memory_test.exs`.
+- [x] 4.1 Write `coding-loop/FR-231/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/state_memory_test.exs` over a fixture directory; red on the base. Then add `Lagrange.Loop.State.Memory` and `state memory --dir`, reading front matter only, and the skill sentence. Verify S1 and S2. Oracle: reading whole bodies to classify passes S1 and fails S2.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/state/memory.ex -- the type is read from the whole file
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/state_memory_test.exs:68 -- "nothing but the front matter is read" (coding-loop/FR-231/S2)
 
 ## 5. The import
 

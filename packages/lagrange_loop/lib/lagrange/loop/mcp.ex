@@ -55,7 +55,7 @@ defmodule Lagrange.Loop.Mcp do
     {"handoff", "--check ... | --reason R --next TEXT: hands this client off"},
     {"reap", "--loop RUN: ends the processes RUN's turns left under a pool user"},
     {"state",
-     "classes | check: the classes of orchestration state and the check of their writers"},
+     "classes | check | memory --dir PATH: the classes of orchestration state, the check of their writers, the project facts in memory"},
     {"view", "decisions|queue [--out PATH] | --check [--dir DIR]: the view files of the ledger"}
   ]
 

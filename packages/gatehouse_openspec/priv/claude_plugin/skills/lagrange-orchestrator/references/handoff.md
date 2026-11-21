@@ -37,6 +37,11 @@ The decision log and the merge queue files are views for a person:
 `view --check` reports one edited by hand. Never read a view to decide;
 the brief holds the same facts.
 
+A project fact is written to the ledger or to git, never to memory;
+memory keeps only the person's preferences. `state memory --dir PATH`
+lists the project facts a memory directory holds, each with its home and
+the command that moves it; it moves nothing.
+
 ## The rev
 
 Every steering command (`priority`, `limits`, a `ledger put` over an
