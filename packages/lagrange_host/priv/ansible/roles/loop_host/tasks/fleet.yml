@@ -74,3 +74,9 @@
     mode: "0644"
     content: "{{ lagrange_fleet.seats }}"
   when: lagrange_fleet.seats is string
+
+- name: With no seat derived, no heavy-run seats file
+  ansible.builtin.file:
+    path: "{{ lagrange_fleet_seats }}"
+    state: absent
+  when: lagrange_fleet.seats is not string

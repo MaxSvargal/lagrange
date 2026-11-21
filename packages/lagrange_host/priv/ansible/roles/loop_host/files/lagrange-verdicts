@@ -42,7 +42,10 @@ started=1
 
 if [ -n "$follow" ]; then
   [ -e "$stream" ] || { mkdir -p "$(dirname "$stream")" && touch "$stream"; } || die "no stream at $stream"
-  tail -n +1 -F "$stream" 2>/dev/null > >(awk -v after="$after" -v started="$started" "$filter") &
+  # mawk reads a pipe in blocks, so a row would wait for the tail to end; -W interactive reads it by line.
+  line_awk=(awk)
+  if awk -W version </dev/null 2>/dev/null | grep -q mawk; then line_awk=(awk -W interactive); fi
+  tail -n +1 -F "$stream" 2>/dev/null > >("${line_awk[@]}" -v after="$after" -v started="$started" "$filter") &
   tail_pid=$!
   # A reader that is stopped stops its tail; awk ends with the tail's output.
   trap '[ "$tail_pid" -gt 0 ] && kill "$tail_pid" 2>/dev/null; exit 0' TERM INT HUP
