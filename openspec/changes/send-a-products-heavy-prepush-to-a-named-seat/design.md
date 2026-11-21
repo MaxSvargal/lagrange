@@ -108,6 +108,21 @@ path the hand-back's pass import reads. `handback: [seat:, path:]` takes the
 host from the seat and the path from `.gatehouse.exs`; a missing `path:`
 reports the error it reported for a `host:` with no `path:`.
 
+### D8 - What the alias enqueues, and the S3 load
+
+2026-11-21, decided by the lane. `alias/2` enqueues `mix GATE` (for
+`gatehouse.run prepush`, `mix prepush`), because the router's gate kind is
+`prepush` only for `mix prepush` (`Gatehouse.HeavyRun.Seat.kind/1`); the
+queued run enters the alias again and takes the local path, being inside a
+held run. `GATEHOUSE_LOCAL_ONLY=1` keeps the old local slot path, as the
+escape hatch says. The enqueue runs `mix gatehouse.heavy` through
+`Mix.Task.run`, which loads the project first: one compile on the
+workstation before admission, cached for the run that follows. Test
+`gates/FR-069/S3` leaves the workstation under its ceiling: over the
+ceiling with no seat answering, the queue's admission waits for the load
+(`testing/FR-1348`) instead of starting the run, which the router, not
+this change, decides.
+
 ## Reuse record
 
 | Need | Reused | Why not new |

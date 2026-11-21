@@ -18,7 +18,12 @@ Caught-by: packages/gatehouse/test/gatehouse/handback_test.exs -- "gates/FR-068/
 
 ## 3. The heavy alias (`gates/FR-069`)
 
-- [ ] 3.1 After 2.1, write `gates/FR-069/S1` to `S4` first in `packages/gatehouse/test/gatehouse/gate_slot_heavy_route_test.exs` with a stub load reader, the two-seat stub of `heavy_route_test.exs` and a stub `lagrange-lane-gate`; red while a `heavy: true` alias holds a local slot. Then add design D1's enqueue-and-follow branch to `alias/2`. Verify S1 to S4, `heavy_route_test.exs` and the gate-slot tests. Oracle: S1 passes when the alias waits on the ticket without following its log; S2 fails when held slots force a move whatever the finish time. {tokens: 35000}
+- [x] 3.1 After 2.1, write `gates/FR-069/S1` to `S4` first in `packages/gatehouse/test/gatehouse/gate_slot_heavy_route_test.exs` with a stub load reader, the two-seat stub of `heavy_route_test.exs` and a stub `lagrange-lane-gate`; red while a `heavy: true` alias holds a local slot. Then add design D1's enqueue-and-follow branch to `alias/2`. Verify S1 to S4, `heavy_route_test.exs` and the gate-slot tests. Oracle: S1 passes when the alias waits on the ticket without following its log; S2 fails when held slots force a move whatever the finish time. {tokens: 35000}
+Verify: from `packages/gatehouse` with `MIX_DEPS_PATH` set to the main checkout's deps, `mix test test/gatehouse/gate_slot_heavy_route_test.exs` (5 tests, S1 to S4 and a held-slot-stays-local case) passes; `gate_slot_test.exs`, `gate_slot_peak_test.exs`, `gate_slot_offload_test.exs` and `precommit_offload_test.exs` pass except `precommit_offload_test.exs:242`, which fails under this shell's `GATEHOUSE_LOAD_PER_CPU=1.0` on the base too. `heavy_route_test.exs` was not run: no router code changed.
+Fault-injection: before the alias branch existed, a `heavy: true` alias held a local slot; all five tests of the module failed (S4 and S3 at once, S1 and S2 by timeout).
+Caught-by: packages/gatehouse/test/gatehouse/gate_slot_heavy_route_test.exs -- all five tests, 0 of 5 passed.
+Fault-injection: `priv/mix/gate_slot.exs` `alias/2` enqueued `mix gatehouse.run prepush` instead of `mix prepush`, so the router saw another kind.
+Caught-by: packages/gatehouse/test/gatehouse/gate_slot_heavy_route_test.exs -- "an overloaded workstation sends its prepush" (timeout). The oracle `S2 fails when held slots force a move whatever the finish time` lives in the router (`testing/FR-1347`) and was not injected here; the case "a held slot keeps the run local when the seat would finish later" asserts it from the alias.
 
 ## 4. Products (after the pin moves past 3.1)
 

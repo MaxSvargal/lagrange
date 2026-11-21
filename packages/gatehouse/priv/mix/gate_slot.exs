@@ -49,6 +49,7 @@ defmodule Gatehouse.GateSlot do
   @unrecorded ":unrecorded"
   @light_slots 2
   @offloaded "gatehouse.run precommit"
+  @local_env "GATEHOUSE_LOCAL_ONLY"
 
   @doc """
   An alias function running `command` (a task and its arguments) under a
@@ -72,9 +73,25 @@ defmodule Gatehouse.GateSlot do
           else: opts
 
       gate = if task == "gatehouse.run" and args != [], do: hd(args), else: task
-      hold(label, fn -> Mix.Task.run(task, args ++ more) end, Keyword.put_new(opts, :gate, gate))
+
+      if queued?(opts, more) do
+        stoppable(label, fn -> Mix.Task.run("gatehouse.heavy", ["--", "mix", gate]) end)
+      else
+        hold(
+          label,
+          fn -> Mix.Task.run(task, args ++ more) end,
+          Keyword.put_new(opts, :gate, gate)
+        )
+      end
     end
   end
+
+  # A heavy alias with no arguments of its own goes through the heavy queue,
+  # whose router places it (`gates/FR-069`); inside a held run, with arguments
+  # or with `GATEHOUSE_LOCAL_ONLY=1` it keeps the local slot.
+  defp queued?(opts, more),
+    do:
+      opts[:heavy] == true and more == [] and not inside?() and System.get_env(@local_env) != "1"
 
   @doc """
   Runs `fun` holding a slot; at once and with none inside a holder or a heavy
