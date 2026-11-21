@@ -2,7 +2,7 @@
 
 The loop has a fixed number of turns per account
 (`Lagrange.Loop.Accounts`,
-`packages/lagrange_loop/lib/lagrange/loop/accounts.ex`), and nobody is
+`packages/lagrange_loop/lib/lagrange/loop/accounts.ex:4`), and nobody is
 told when most of them sit idle while approved work waits. The approved
 `keep-each-seat-full-of-coding-sessions` (`coding-loop/FR-562`,
 `FR-564`, no task ticked) measures a seat's coding share against its lane

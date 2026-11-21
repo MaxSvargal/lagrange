@@ -2,7 +2,7 @@
 
 A product loop starts tasks whose prerequisites are not on its base, and
 each such start costs a turn and ends as a failed or stalled run. The
-task picker (`packages/lagrange_loop/lib/lagrange/loop/tasks.ex`) reads
+task picker (`packages/lagrange_loop/lib/lagrange/loop/tasks.ex:44`) reads
 the "after `NAME` lands" phrase and `depends_on`, but it judges a
 prerequisite against whatever tree the change came from, not against the
 loop's base, and it reads no task of another change and no approval that

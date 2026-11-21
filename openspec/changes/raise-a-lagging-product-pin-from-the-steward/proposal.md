@@ -6,7 +6,7 @@ the product only when its pin moves. Two paths move it today, and both
 run inside the product's own watch, on the product's own pin:
 
 - `Lagrange.Loop.PinBump` (`coding-loop/FR-653`,
-  `packages/lagrange_loop/lib/lagrange/loop/pin_bump.ex`) moves the pin
+  `packages/lagrange_loop/lib/lagrange/loop/pin_bump.ex:39`) moves the pin
   to each new `stable-*` tag, and a tag is cut only when green main and
   the canary agree (`deployment/FR-487`);
 - `raise-a-consumers-pin-after-a-green-platform-main`
