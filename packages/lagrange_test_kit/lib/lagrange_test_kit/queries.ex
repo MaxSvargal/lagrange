@@ -64,7 +64,14 @@ defmodule LagrangeTestKit.Queries do
 
   @doc false
   @spec listen([module()]) :: :ok
-  def listen(repos), do: :persistent_term.put(__MODULE__, query_events(repos))
+  def listen(repos) do
+    :persistent_term.put({__MODULE__, :repos}, repos)
+    :persistent_term.put(__MODULE__, query_events(repos))
+  end
+
+  @doc false
+  @spec repos() :: [module()]
+  def repos, do: Enum.uniq(:persistent_term.get({__MODULE__, :repos}, []) ++ loaded_repos())
 
   defp events, do: :persistent_term.get(__MODULE__, nil) || query_events(loaded_repos())
 

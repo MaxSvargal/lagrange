@@ -1745,7 +1745,7 @@ defmodule Gatehouse.Gates do
   @spec rerun_in([String.t()], [{String.t(), String.t()}]) :: non_neg_integer()
   def rerun_in([executable | args], env) do
     path = System.find_executable(executable) || executable
-    {_out, status} = System.cmd(path, args, env: env, into: IO.stream(:stdio, :line))
+    {_out, status} = System.cmd(path, args, env: env, into: IO.binstream(:stdio, :line))
     status
   end
 

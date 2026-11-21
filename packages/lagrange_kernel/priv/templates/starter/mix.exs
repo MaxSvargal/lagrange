@@ -9,7 +9,17 @@ defmodule MyApp.MixProject do
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
       aliases: aliases(),
-      deps: deps()
+      deps: deps(),
+      releases: [
+        my_app: [
+          applications: [my_app: :permanent],
+          steps: [
+            :assemble,
+            &Lagrange.Platform.Release.Steps.strip_seeds/1,
+            &Lagrange.Platform.Release.Steps.write_commit/1
+          ]
+        ]
+      ]
     ]
   end
 

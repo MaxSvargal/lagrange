@@ -51,6 +51,9 @@ fun LagrangeTestKit.Lanes.tiers/1
 fun LagrangeTestKit.Lanes.tiers/2
 fun LagrangeTestKit.Owner.adopt/1
 fun LagrangeTestKit.Owner.adopt/2
+fun LagrangeTestKit.Owner.allow/1
+fun LagrangeTestKit.Owner.allow/2
+fun LagrangeTestKit.Owner.allow/3
 fun LagrangeTestKit.Owner.as/2
 fun LagrangeTestKit.Owner.carry/0
 fun LagrangeTestKit.Owner.chain/0

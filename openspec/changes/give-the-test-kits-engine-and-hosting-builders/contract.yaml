@@ -1,0 +1,51 @@
+status: draft
+level: platform
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: engine/FR-611/S1
+    test: test/lagrange/test_kit/run_stage_test.exs
+    app: lagrange_engine
+  - id: engine/FR-611/S2
+    test: test/lagrange/test_kit/run_stage_test.exs
+    app: lagrange_engine
+  - id: engine/FR-612/S1
+    test: test/lagrange/test_kit/follow_test.exs
+    app: lagrange_engine
+  - id: engine/FR-612/S2
+    test: test/lagrange/test_kit/follow_test.exs
+    app: lagrange_engine
+  - id: engine/FR-613/S1
+    test: test/lagrange/test_kit/bind_agent_runs_test.exs
+    app: lagrange_engine
+  - id: engine/FR-614/S1
+    test: test/lagrange/engine/recorded_runs_test.exs
+    app: lagrange_engine
+  - id: engine/FR-614/S2
+    test: test/lagrange/engine/recorded_runs_test.exs
+    app: lagrange_engine
+  - id: engine/FR-614/S3
+    test: test/lagrange/engine/recorded_runs_test.exs
+    app: lagrange_engine
+  - id: testing/FR-1466/S1
+    test: test/lagrange/test_kit/generators_test.exs
+    app: lagrange_hosting
+  - id: testing/FR-1466/S2
+    test: test/lagrange/test_kit/generators_test.exs
+    app: lagrange_hosting
+  - id: testing/FR-1466/S3
+    test: test/lagrange/test_kit/generators_test.exs
+    app: lagrange_hosting
+  - id: testing/FR-1467/S1
+    test: test/lagrange/resource/test_isolation_declared_test.exs
+    app: lagrange_resource
+  - id: testing/FR-1467/S2
+    test: test/lagrange/resource/test_isolation_declared_test.exs
+    app: lagrange_resource
+  - id: platform/FR-332/S1
+    test: test/lagrange_web_kit/stated_tiers_test.exs
+    app: lagrange_web_kit
+  - id: platform/FR-332/S2
+    test: test/lagrange_gen/stated_tier_test.exs
+    app: lagrange_gen
