@@ -3,12 +3,16 @@ defmodule Gatehouse.Store do
   The register of stores (`coding-loop/FR-705`): one row per store an agent
   or a tool writes, contributed by gatehouse, by each module under
   `extensions:` that exports `stores/0`, and by `stores:` of
-  `.gatehouse.exs`. The check names a package module writing a path no row
-  matches, two rows claiming one path, a `local` or `telemetry` path git
-  tracks, and a row of class `run` or `telemetry`, or `truth` with merge
-  `union`, whose `identity` maps fewer than the nine identity fields
-  (`coding-loop/FR-706`). `identity` maps each field to the column or key
-  it is written to, as `"field=column ..."` or a map.
+  `.gatehouse.exs`; gatehouse's own are `priv/stores.tsv`. The check names
+  a package module writing a path no row matches, two rows claiming one
+  path, a `local` or `telemetry` path git tracks, and a row of class `run`
+  or `telemetry`, or `truth` with merge `union`, whose `identity` maps
+  fewer than the nine identity fields (`coding-loop/FR-706`). `identity`
+  maps each field to the column or key it is written to, as
+  `"field=column ..."` or a map. A row naming `duplicate_of:` is listed
+  with its readers (`coding-loop/FR-710`), and a `local` row outside
+  `$XDG_STATE_HOME/<package>/<repo-key>/` and `_build/<package>/` fails
+  unless it is marked `legacy:` (`coding-loop/FR-711`).
   """
 
   @fields ~w(id path class schema writer readers retention merge)a
@@ -18,20 +22,9 @@ defmodule Gatehouse.Store do
   @writes [:write, :write!, :touch, :touch!]
   @opens [:open, :open!]
   @store_file ~r/^[\w.\/<>-]*[\w-]\.(tsv|jsonl|json|log|md|txt)$/
-
-  @own [
-    %{
-      id: "events",
-      path: "<git-common-dir>/gatehouse/events.jsonl",
-      class: "telemetry",
-      schema: "Gatehouse.Events event",
-      writer: "Gatehouse.Events",
-      readers: "mix gatehouse.events, the loop's metrics",
-      retention: "the checkout",
-      merge: "none",
-      identity: Enum.map_join(@identity, " ", &"#{&1}=#{&1}")
-    }
-  ]
+  @columns @fields ++ [:identity, :duplicate_of, :legacy]
+  @roots [~r{^\$XDG_STATE_HOME/[\w.-]+/<repo-key>/}, ~r{^_build/[\w.-]+/}]
+  @root_text "$XDG_STATE_HOME/<package>/<repo-key>/ or _build/<package>/"
 
   @type row :: %{atom() => String.t()}
 
@@ -61,7 +54,22 @@ defmodule Gatehouse.Store do
           function_exported?(ext, :stores, 0),
           do: {inspect(ext), ext.stores()}
 
-    register([{"gatehouse", @own} | extensions] ++ [{".gatehouse.exs", config[:stores] || []}])
+    own = table(Application.app_dir(:gatehouse, "priv/stores.tsv"))
+    register([{"gatehouse", own} | extensions] ++ [{".gatehouse.exs", config[:stores] || []}])
+  end
+
+  @doc """
+  The rows of a store table at `path`: a header line, then one tab-separated
+  row per store in the columns #{Enum.join(@columns, ", ")}; an empty cell
+  is left out.
+  """
+  @spec table(Path.t()) :: [map()]
+  def table(path) do
+    [_header | lines] = path |> File.read!() |> String.split("\n", trim: true)
+
+    for line <- lines do
+      for {k, v} <- Enum.zip(@columns, String.split(line, "\t")), v != "", into: %{}, do: {k, v}
+    end
   end
 
   @doc false
@@ -113,8 +121,47 @@ defmodule Gatehouse.Store do
     sources = Keyword.get(opts, :sources, ["packages/*/lib/**/*.ex"])
 
     Enum.flat_map(rows, &row_failures/1) ++
-      unregistered(root, rows, sources) ++ shared(rows) ++ tracked(root, rows)
+      unregistered(root, rows, sources) ++
+      shared(rows) ++ tracked(root, rows) ++ duplicates(rows) ++ roots(rows)
   end
+
+  @doc """
+  What `--check` prints without failing: each `duplicate_of:` row with its
+  readers, and each `legacy:` row whose `local` path lies outside the roots.
+  """
+  @spec warnings([row()]) :: [String.t()]
+  def warnings(rows) do
+    for(
+      %{duplicate_of: of} = row <- rows,
+      of not in [nil, ""],
+      do: "store #{row.id} (#{row.path}) duplicates #{of}; its readers: #{row.readers}"
+    ) ++
+      for row <- rows, outside?(row), legacy?(row) do
+        "store #{row.id} (#{row.path}) is a legacy-path outside #{@root_text}"
+      end
+  end
+
+  defp duplicates(rows) do
+    ids = MapSet.new(rows, & &1.id)
+
+    for %{duplicate_of: of} = row <- rows,
+        of not in [nil, ""],
+        of not in ids,
+        do: "store #{row.id}: duplicate_of names no store #{of}"
+  end
+
+  defp roots(rows) do
+    for row <- rows,
+        outside?(row),
+        not legacy?(row),
+        do:
+          "store #{row.id}: its local path #{row.path} lies outside #{@root_text}; move it under one"
+  end
+
+  defp outside?(%{class: "local", path: path}), do: not Enum.any?(@roots, &Regex.match?(&1, path))
+  defp outside?(_row), do: false
+
+  defp legacy?(row), do: row[:legacy] not in [nil, "", "false"]
 
   defp mapping(nil), do: []
 

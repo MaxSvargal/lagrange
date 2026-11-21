@@ -25,6 +25,11 @@ Write the ledger in the same step as the act it records, never later:
 | a merge queued | `ledger put merge KEY TEXT` |
 | a decision, with its reason | `ledger put decision KEY TEXT` (never edited; a reversal is a new decision) |
 | the next step of the plan | `ledger put plan KEY TEXT` |
+| a lesson | `mix lagrange.lessons add` |
+
+Each store has one writer, and `mix gatehouse.stores` names it. Never
+append to `openspec/lessons.tsv` or a rendered view by hand: the guard
+refuses it and names the command.
 
 `ledger done KIND KEY` closes a lane, merge or plan entry; `ledger list`
 prints them. TEXT is at most 280 characters. A decision also takes

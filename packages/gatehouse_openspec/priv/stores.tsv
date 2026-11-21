@@ -1,0 +1,14 @@
+id	path	class	schema	writer	readers	retention	merge	identity	duplicate_of	legacy
+archive-index	openspec/changes/archive/INDEX.tsv	truth	archive index	Gatehouse.OpenSpec.ArchiveIndex	mix openspec.check	the project	rewrite
+ash-contract	openspec/specs/*/contract.md	truth	Ash contract	Gatehouse.OpenSpec.AshSync	mix openspec.check	the project	rewrite
+ash-baseline	openspec/changes/*/.baseline.json	truth	Ash baseline	Gatehouse.OpenSpec.AshVerify	Gatehouse.OpenSpec.AshVerify	the change	rewrite
+claude-settings	~/.claude/settings.json	preference	harness settings	a person or the harness	Gatehouse.OpenSpec.HooksCheck	the person	none
+claude-local-settings	.claude/settings.local.json	preference	harness settings	a person or the harness	Gatehouse.OpenSpec.HooksCheck	the person	none
+installed-plugins	~/.claude/plugins/installed_plugins.json	preference	installed plugins	the harness	Gatehouse.OpenSpec.HooksCheck	the person	none
+plugin-manifest	<plugin>/.claude-plugin/plugin.json	truth	plugin manifest	a person	Gatehouse.OpenSpec.HooksCheck	the plugin	rewrite
+plugin-hooks	<plugin>/hooks/hooks.json	truth	plugin hooks	a person	Gatehouse.OpenSpec.HooksCheck	the plugin	rewrite
+id-reservations	<git-common-dir>/gatehouse/ids.tsv	local	id reservation	Gatehouse.OpenSpec.IdReservations	mix gatehouse.openspec.ids	the checkout	none			true
+lander-lock	<land-dir>/lander.json	local	lander lock	Gatehouse.OpenSpec.Land.Lock	Gatehouse.OpenSpec.Land.Lock	the landing	none			true
+land-log	<land-dir>/log.jsonl	local	landing log	Gatehouse.OpenSpec.Land.Store	Gatehouse.OpenSpec.Land.Store	the landing	none			true
+promoted	<root>/promoted.tsv	truth	change test live	Gatehouse.OpenSpec.PromotedPointers	Gatehouse.OpenSpec.PromotedPointers	the project	rewrite
+package-lock	assets/package-lock.json	truth	npm lock	npm	Gatehouse.OpenSpec.LaneNew	the project	rewrite

@@ -95,4 +95,45 @@ defmodule Gatehouse.StoresTest do
              rows(root, [run.(Enum.map_join(nine, " ", fn {k, v} -> "#{k}=#{v}" end))])
            ) == []
   end
+
+  @tag scenario: "coding-loop/FR-710/S1"
+  test "duplicates are listed with their readers, never failed; an unknown one fails",
+       %{tmp_dir: root} do
+    shipped = rows(root, [])
+
+    assert Store.check(root, shipped) == []
+    assert friction = Enum.find(Store.warnings(shipped), &(&1 =~ "friction.tsv"))
+    assert friction =~ "duplicates events"
+    assert friction =~ "Gatehouse.Friction"
+
+    assert [failure] = Store.check(root, rows(root, [row(duplicate_of: "nope")]))
+    assert failure == "store notes: duplicate_of names no store nope"
+  end
+
+  @tag scenario: "coding-loop/FR-711/S1"
+  test "a new local file outside the root fails, naming the row and the root",
+       %{tmp_dir: root} do
+    assert [failure] =
+             Store.check(root, rows(root, [row(id: "hosts2", path: "~/.lagrange_hosts")]))
+
+    assert failure =~ "store hosts2"
+    assert failure =~ "~/.lagrange_hosts"
+    assert failure =~ "$XDG_STATE_HOME/<package>/<repo-key>/"
+
+    inside = row(id: "hosts2", path: "$XDG_STATE_HOME/fx/<repo-key>/hosts.json")
+    assert Store.check(root, rows(root, [inside])) == []
+  end
+
+  @tag scenario: "coding-loop/FR-711/S2"
+  test "an existing stamp is listed as legacy-path, not failed", %{tmp_dir: root} do
+    shipped = rows(root, [])
+
+    assert %{path: "_build/gatehouse_prepared"} = Enum.find(shipped, &(&1.id == "prepared"))
+    assert Store.check(root, shipped) == []
+
+    assert Enum.any?(
+             Store.warnings(shipped),
+             &(&1 =~ "store prepared (_build/gatehouse_prepared) is a legacy-path")
+           )
+  end
 end

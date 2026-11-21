@@ -4,8 +4,9 @@ defmodule Mix.Tasks.Gatehouse.Stores do
   @moduledoc """
   Prints the register of `Gatehouse.Store` (`coding-loop/FR-705`). `--check`
   exits non-zero naming a package module that writes a path no row
-  matches, two rows claiming one path, or a `local` or `telemetry` path
-  git tracks.
+  matches, two rows claiming one path, a `local` or `telemetry` path git
+  tracks, a `duplicate_of:` naming no store, or a new `local` path outside
+  the roots; it prints each duplicate and `legacy-path` row as a warning.
 
       mix gatehouse.stores [--check] [--json]
   """
@@ -27,6 +28,8 @@ defmodule Mix.Tasks.Gatehouse.Stores do
 
     cond do
       opts[:check] ->
+        Enum.each(Store.warnings(rows), &Mix.shell().info("warning: " <> &1))
+
         case Store.check(root, rows) do
           [] -> Mix.shell().info("stores: #{length(rows)} rows; every writer is registered")
           failures -> Mix.raise("stores:\n" <> Enum.join(failures, "\n"))

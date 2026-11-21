@@ -12,7 +12,7 @@ defmodule Lagrange.Loop.State do
 
   alias Lagrange.Loop.Store.LedgerRule
 
-  @columns ~w(kind class lifetime reader home schema writer path merge identity)a
+  @columns ~w(kind class lifetime reader home schema writer path merge identity duplicate_of legacy)a
   @store "loop store"
 
   @doc "The shipped table."
@@ -42,7 +42,9 @@ defmodule Lagrange.Loop.State do
           readers: row.reader,
           retention: row.lifetime,
           merge: row.merge,
-          identity: row.identity
+          identity: row.identity,
+          duplicate_of: row.duplicate_of,
+          legacy: row.legacy
         }
   end
 
