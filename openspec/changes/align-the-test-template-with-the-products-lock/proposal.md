@@ -30,3 +30,9 @@ A second oddity rides along: the kernel's `dev/standalone` migration `2026102500
 - Axonn and Reelsberry `mix test`.
   Cost: a drift now fails at precommit instead of at the first test.
   Escape hatch: the step names the exact `mix deps.update` that clears it.
+
+## Reproduction
+
+The build runs `mix` in `packages/lagrange_kernel` with the product's `MIX_DEPS_PATH`, and that package's `mix.exs` resolves `lockfile: ../../mix.lock`, which under `deps/lagrange` is Lagrange's lock. The product's `deps/` holds the versions its own lock chose.
+
+Recorded failure (Reelsberry, 2026-11-21, the lane that opened this change): the product's lock had `ash 3.37.2` and `boundary 0.12.0`; `deps/lagrange/mix.lock` had `ash 3.37.7` and `boundary 0.10.4`. `mix test` stopped in `test_helper.exs` while building the template, before any test ran, with a dependency lock mismatch and no word about which package or which lock. A scratch-product run with `ash` one patch apart was not made; the recorded run stands for task 1.1.

@@ -1,6 +1,6 @@
 ## 1. The lock
 
-- [ ] 1.1 Reproduce the drift in a scratch product: set its `ash` one patch version away from `deps/lagrange/mix.lock` and run `mix test`. Verify: the failure and the two versions are recorded in this change's proposal. {no-behavior: a recorded reproduction}
+- [x] 1.1 Reproduce the drift in a scratch product: set its `ash` one patch version away from `deps/lagrange/mix.lock` and run `mix test`. Verify: the failure and the two versions are recorded in this change's proposal. {no-behavior: a recorded reproduction}
 - [ ] 1.2 Make `Template.build/3` resolve from the product's lock and name both versions when they differ. Verify: a test with two fixture locks asserts the message names `ash`, both versions and the fix; oracle: the product's lock wins.
 - [ ] 1.3 Add the precommit step comparing the locks for the packages the template compiles. Verify: a fixture product with a drifted `boundary` fails the step and an aligned one passes.
 
