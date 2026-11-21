@@ -11,4 +11,5 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate hold-light-gates-for-a-heavy-run --strict`. Verify that each exits 0. {no-behavior: gate runs} {tokens: 20000}
+- [x] 2.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate hold-light-gates-for-a-heavy-run --strict`. Verify that each exits 0. {no-behavior: gate runs} {tokens: 20000}
+  Verify: `mix precommit` green on tree 8c6348aec188 (base main 37a4ef76f), `mix gatehouse.openspec.ids` 0 collisions, `mix gatehouse.openspec.check` clean, `openspec validate hold-light-gates-for-a-heavy-run --strict` valid; each exit 0.
