@@ -218,4 +218,16 @@ defmodule Lagrange.Platform.Release.TemplateTest do
       System.delete_env("LAGRANGE_TEMPLATE_LOCK")
     end
   end
+
+  @standalone Lagrange.Platform.Standalone
+
+  @tag subject: "Lagrange.Platform.Release.Template.build/3/standalone-migration"
+  test "the build adds no standalone migration, and the kit lists it only while the standalone project is in use" do
+    {_dir, args, _env} = Template.build([], Mix.Project.deps_path())
+    in_use? = Code.ensure_loaded?(@standalone) and @standalone.project_in_use?()
+    listed = Enum.filter(LagrangeTestKit.migration_paths(), &(&1 =~ "dev/standalone"))
+
+    assert Enum.filter(migration_paths(args), &(&1 =~ "dev/standalone")) == []
+    assert listed != [] == in_use?
+  end
 end
