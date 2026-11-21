@@ -81,7 +81,7 @@ defmodule Lagrange.Platform.Release.RehearsalExportTest do
   end
 
   describe "scan/1" do
-    @describetag :tmp_dir
+    @describetag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
     @tag subject: "platform/FR-229/export-scan-refuses-a-host-secret"
     test "a value planted from a fixture secrets directory refuses the export naming table and column",
