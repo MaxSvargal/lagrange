@@ -26,4 +26,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit` and `openspec validate run-person-steps-from-a-runbook --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [x] 4.1 Run `mix precommit` and `openspec validate run-person-steps-from-a-runbook --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
