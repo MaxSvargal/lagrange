@@ -16,10 +16,11 @@
 
 ## 3. The views
 
-- [ ] 3.1 Write `coding-loop/FR-230/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/views_test.exs` over a fixture ledger; red on the base. Then add `Lagrange.Loop.Views`, `view decisions|queue` and `view --check`. Verify S1 and S2. Oracle: a render that includes the current time passes S2 and fails S1's byte equality; a check that rewrites the file fails S2's unchanged assertion.
-  Fault-injection: the render adds the render time to the header.
-  Caught-by: `packages/lagrange_loop/test/lagrange/loop/views_test.exs`.
-  Blocked: needs 2.1.
+- [x] 3.1 Write `coding-loop/FR-230/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/views_test.exs` over a fixture ledger; red on the base. Then add `Lagrange.Loop.Views`, `view decisions|queue` and `view --check`. Verify S1 and S2. Oracle: a render that includes the current time passes S2 and fails S1's byte equality; a check that rewrites the file fails S2's unchanged assertion.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/views.ex -- the header holds the render time
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/views_test.exs:38 -- "a render is stable" (coding-loop/FR-230/S1)
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/views.ex -- the check rewrites a drifted file
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/views_test.exs:60 -- "a hand edit is detected, not absorbed" (coding-loop/FR-230/S2)
 - [ ] 3.2 Write `coding-loop/FR-230/S3` first as a source test in the same file, then update the orchestrator skill to read the brief and to name the view commands. Verify S3 and `coding-loop/FR-120` to `FR-121` tests. Oracle: a skill line that reads `decisions.tsv` fails S3.
   Fault-injection: the skill text reads the default view path.
   Caught-by: `packages/lagrange_loop/test/lagrange/loop/views_test.exs`.

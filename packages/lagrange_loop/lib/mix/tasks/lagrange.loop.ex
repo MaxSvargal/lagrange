@@ -58,6 +58,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop handoff --check [--compacted] [--context-tokens N] [--since TIME]  # is a hand-off due
       mix lagrange.loop handoff --reason R --next TEXT  # hands this client off to a fresh session
       mix lagrange.loop state classes | state check  # the classes of orchestration state
+      mix lagrange.loop view decisions|queue [--out PATH]  # renders a view file of the ledger
+      mix lagrange.loop view --check [--dir DIR]  # reports a view file edited by hand
       mix lagrange.loop reap --loop RUN           # ends the processes RUN's turns left under a pool user
 
   `watch` reads the base every `loop: [interval:]` seconds (`--interval`
@@ -126,6 +128,13 @@ defmodule Mix.Tasks.Lagrange.Loop do
   (`coding-loop/FR-228`); `state check` exits non-zero naming each writer
   of the ledger or the orchestrator skill with no row, each `run` kind
   outside the loop store, and each view written by other than its renderer.
+
+  `view decisions` and `view queue` render the ledger's decisions and merge
+  entries to `~/.claude/orchestrator/decisions.tsv` and `merge-queue.md`
+  (or `--out PATH`) behind a header holding the body's hash
+  (`coding-loop/FR-230`); `view --check` prints `drifted` with the first
+  differing line for a file edited by hand and changes nothing. No command
+  reads a view back.
 
   Every command that acts (`answer`, `approve`, `decide`, `escalate`,
   `priority`, `pause`, `resume`, `claim`, `release`, `plan`, `limits
@@ -215,7 +224,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
     on: :string,
     by_change: :boolean,
     release: :boolean,
-    hold: :string
+    hold: :string,
+    out: :string,
+    dir: :string
   ]
 
   # The switches each subcommand takes (`coding-loop/FR-437`); anything else
@@ -253,7 +264,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
     "brief" => [:orchestrator, :base, :json, :read_only],
     "handoff" => [:base, :check, :compacted, :context_tokens, :since, :reason, :next],
     "reap" => [:loop],
-    "state" => []
+    "state" => [],
+    "view" => [:out, :dir, :check]
   }
 
   @impl Mix.Task
@@ -433,9 +445,15 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["state", "check"] ->
         state_check()
 
+      ["view"] when check ->
+        with_repo(fn -> view_check(opts) end)
+
+      ["view", name] ->
+        with_repo(fn -> view(name, opts) end)
+
       _ ->
         Mix.raise(
-          "usage: mix lagrange.loop setup | mcp | run CHANGE... | status | log [LOOP | --staging] | deploy --staging | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N|none [--rev R] | inbox | metrics [--days N | --weeks N] [--by-change] [--json] | prepared [--days N] [--json] | pause [--staging | --unprioritized | --steward | --change NAME] [--by orchestrator] [--reason TEXT] | stop --loop ID [--by orchestrator] [--reason TEXT] [--release] [--hold CHANGE] | resume [--staging | --unprioritized | --steward | --stream NAME | --change NAME] | limits [--turns N|none --rev R] | gc [--rehearsals] [--dry-run] | react | steward | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE... [--on HOST] | rehearse --stale | ledger put KIND KEY TEXT [--rev R] | ledger done KIND KEY | ledger list | brief --orchestrator | reap --loop RUN | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT | state classes | state check"
+          "usage: mix lagrange.loop setup | mcp | run CHANGE... | status | log [LOOP | --staging] | deploy --staging | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N|none [--rev R] | inbox | metrics [--days N | --weeks N] [--by-change] [--json] | prepared [--days N] [--json] | pause [--staging | --unprioritized | --steward | --change NAME] [--by orchestrator] [--reason TEXT] | stop --loop ID [--by orchestrator] [--reason TEXT] [--release] [--hold CHANGE] | resume [--staging | --unprioritized | --steward | --stream NAME | --change NAME] | limits [--turns N|none --rev R] | gc [--rehearsals] [--dry-run] | react | steward | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE... [--on HOST] | rehearse --stale | ledger put KIND KEY TEXT [--rev R] | ledger done KIND KEY | ledger list | brief --orchestrator | reap --loop RUN | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT | state classes | state check | view decisions|queue [--out PATH] | view --check [--dir DIR]"
         )
     end
   end
@@ -1093,6 +1111,28 @@ defmodule Mix.Tasks.Lagrange.Loop do
       {:ok, entry} -> Mix.shell().info(Lagrange.Loop.Orchestrator.line(entry))
       {:error, reason} -> Mix.raise("ledger done: " <> reason)
     end
+  end
+
+  defp view(name, opts) do
+    unless name in Lagrange.Loop.Views.names(),
+      do: Mix.raise("view: #{name} is not a view; give decisions or queue")
+
+    path = opts[:out] || Lagrange.Loop.Views.path(name)
+    text = Lagrange.Loop.Views.render(name, Lagrange.Loop.Orchestrator.list(File.cwd!()))
+    File.mkdir_p!(Path.dirname(path))
+    File.write!(path, text)
+    Mix.shell().info("view #{name}: #{path}")
+  end
+
+  defp view_check(opts) do
+    entries = Lagrange.Loop.Orchestrator.list(File.cwd!())
+    dir = opts[:dir] || Lagrange.Loop.Views.dir()
+
+    for name <- Lagrange.Loop.Views.names(),
+        do:
+          Mix.shell().info(
+            Lagrange.Loop.Views.check(name, Lagrange.Loop.Views.path(name, dir), entries)
+          )
   end
 
   defp state_check do

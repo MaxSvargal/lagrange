@@ -55,7 +55,8 @@ defmodule Lagrange.Loop.Mcp do
     {"handoff", "--check ... | --reason R --next TEXT: hands this client off"},
     {"reap", "--loop RUN: ends the processes RUN's turns left under a pool user"},
     {"state",
-     "classes | check: the classes of orchestration state and the check of their writers"}
+     "classes | check: the classes of orchestration state and the check of their writers"},
+    {"view", "decisions|queue [--out PATH] | --check [--dir DIR]: the view files of the ledger"}
   ]
 
   @doc "The tool names, one per `mix lagrange.loop` command but `mcp` and `setup`."
