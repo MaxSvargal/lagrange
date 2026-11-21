@@ -111,6 +111,7 @@ defmodule Lagrange.Loop.Watch do
     # A run this tick's reap parks is answered on the next tick (`coding-loop/FR-381/S5`).
     asks = Reap.orphan_asks(root)
     Reap.reap(root)
+    Lagrange.Loop.HoldLift.lift(root, base, Keyword.take(opts, [:now]))
     warm(root, commit, opts)
     Inbox.withdraw(root, view)
     Spend.same_ask(root, config)

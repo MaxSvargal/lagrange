@@ -30,7 +30,7 @@ defmodule Lagrange.Loop.Mcp do
     {"approve", "CHANGE...: one approval commit"},
     {"priority", "CHANGE N|none [--rev R]: the order of startable changes"},
     {"pause",
-     "holds every start; --staging, --unprioritized or --steward for those only; --change NAME stops and holds one change"},
+     "holds every start; --staging, --unprioritized or --steward for those only; --change NAME [--lifts COND] stops and holds one change until COND (landed:, handed_back:, at: or person:)"},
     {"stop",
      "--loop ID [--reason TEXT] [--release] [--hold CHANGE]: stops one live loop and keeps its work"},
     {"resume",

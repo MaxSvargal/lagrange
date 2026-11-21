@@ -25,7 +25,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop metrics --by-change [--days N] [--json]  # turns, tools/msg, wait, refused waits and polls per change
       mix lagrange.loop prepared [--days N] [--json]  # what preparing a checkout cost: wall, CPU, seed hit rate
       mix lagrange.loop pause [--reason TEXT]     # holds every start
-      mix lagrange.loop pause --change NAME [--by orchestrator] [--reason TEXT]  # holds one change, stops the loops that run it
+      mix lagrange.loop pause --change NAME [--lifts COND] [--by orchestrator] [--reason TEXT]  # holds one change, stops the loops that run it
       mix lagrange.loop stop --loop ID [--by orchestrator] [--reason TEXT] [--release] [--hold CHANGE]  # stops one loop's run, keeps its work
       mix lagrange.loop resume                    # lifts the hold
       mix lagrange.loop deploy --staging [--by orchestrator]  # the stable base head to staging now, skipping only the quiet window
@@ -238,7 +238,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
     release: :boolean,
     hold: :string,
     out: :string,
-    dir: :string
+    dir: :string,
+    lifts: :string
   ]
 
   # The switches each subcommand takes (`coding-loop/FR-437`); anything else
@@ -261,7 +262,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     "metrics" => [:days, :weeks, :json, :by_change, :policy],
     "prepared" => [:days, :json],
     "deploy" => [:staging, :base, :by],
-    "pause" => [:by, :reason, :change, :staging, :unprioritized, :steward],
+    "pause" => [:by, :reason, :change, :lifts, :staging, :unprioritized, :steward],
     "resume" => [:by, :change, :staging, :unprioritized, :stream, :steward],
     "stop" => [:loop, :by, :reason, :release, :hold],
     "limits" => [:by, :turns, :rev],
@@ -292,6 +293,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     Process.put(@context, context)
     {opts, rest, invalid} = OptionParser.parse(args, strict: @switches)
     switches!(List.first(rest), opts, invalid)
+    lifts!(opts)
     Mix.Task.run("app.config")
     staging = opts[:staging] == true
     unprioritized = opts[:unprioritized] == true
@@ -472,7 +474,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       _ ->
         Mix.raise(
-          "usage: mix lagrange.loop setup | mcp | run CHANGE... | status | log [LOOP | --staging] | deploy --staging | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N|none [--rev R] | inbox | metrics [--days N | --weeks N] [--by-change] [--json] | prepared [--days N] [--json] | pause [--staging | --unprioritized | --steward | --change NAME] [--by orchestrator] [--reason TEXT] | stop --loop ID [--by orchestrator] [--reason TEXT] [--release] [--hold CHANGE] | resume [--staging | --unprioritized | --steward | --stream NAME | --change NAME] | limits [--turns N|none --rev R] | gc [--rehearsals] [--dry-run] | react | steward | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE... [--on HOST] | rehearse --stale | ledger put KIND KEY TEXT [--rev R] | ledger done KIND KEY | ledger list | brief --orchestrator | reap --loop RUN | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT | state classes | state check | state memory --dir PATH | view decisions|queue [--out PATH] | view --check [--dir DIR] | import decisions PATH"
+          "usage: mix lagrange.loop setup | mcp | run CHANGE... | status | log [LOOP | --staging] | deploy --staging | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N|none [--rev R] | inbox | metrics [--days N | --weeks N] [--by-change] [--json] | prepared [--days N] [--json] | pause [--staging | --unprioritized | --steward | --change NAME [--lifts COND]] [--by orchestrator] [--reason TEXT] | stop --loop ID [--by orchestrator] [--reason TEXT] [--release] [--hold CHANGE] | resume [--staging | --unprioritized | --steward | --stream NAME | --change NAME] | limits [--turns N|none --rev R] | gc [--rehearsals] [--dry-run] | react | steward | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE... [--on HOST] | rehearse --stale | ledger put KIND KEY TEXT [--rev R] | ledger done KIND KEY | ledger list | brief --orchestrator | reap --loop RUN | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT | state classes | state check | state memory --dir PATH | view decisions|queue [--out PATH] | view --check [--dir DIR] | import decisions PATH"
         )
     end
   end
@@ -613,6 +615,20 @@ defmodule Mix.Tasks.Lagrange.Loop do
     case Lagrange.Loop.Orchestrator.acts(File.cwd!(), person) do
       [] -> Mix.shell().info("no act of #{person}")
       lines -> Enum.each(lines, &Mix.shell().info(&1))
+    end
+  end
+
+  defp lifts!(opts) do
+    cond do
+      is_nil(opts[:lifts]) ->
+        :ok
+
+      is_nil(opts[:change]) ->
+        Mix.raise("pause: --lifts COND takes --change NAME")
+
+      true ->
+        with {:error, r} <- Lagrange.Loop.HoldLift.parse(opts[:lifts]),
+             do: Mix.raise("pause --change #{opts[:change]}: " <> r)
     end
   end
 
@@ -1050,7 +1066,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     case Lagrange.Loop.Stop.pause_change(
            File.cwd!(),
            change,
-           [by: by(opts)] ++ Keyword.take(opts, [:reason])
+           [by: by(opts)] ++ Keyword.take(opts, [:reason, :lifts])
          ) do
       {:ok, stopped} ->
         loops =
@@ -1059,9 +1075,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
             else:
               "stopped loop(s) #{Enum.join(stopped, ", ")}, their work kept and claims released"
 
-        Mix.shell().info(
-          "#{change}: held until mix lagrange.loop resume --change #{change}; #{loops}"
-        )
+        until = if l = opts[:lifts], do: l, else: "mix lagrange.loop resume --change #{change}"
+        Mix.shell().info("#{change}: held until #{until}; #{loops}")
 
       {:error, reason} ->
         Mix.raise("pause --change #{change}: the hold stands, but #{reason}")
