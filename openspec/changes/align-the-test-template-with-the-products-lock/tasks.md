@@ -5,7 +5,10 @@
   - Verify: `mix test packages/lagrange_kernel/test/lagrange/platform_release_template_test.exs` passes the two new tests.
   - Fault-injection: `lock_env/0` returned no `LAGRANGE_TEMPLATE_LOCKFILE`.
   - Caught-by: `Lagrange.Platform.Release.Template.build/3/product-lock` (the build resolves from the product's lock).
-- [ ] 1.3 Add the precommit step comparing the locks for the packages the template compiles. Verify: a fixture product with a drifted `boundary` fails the step and an aligned one passes.
+- [x] 1.3 Add the precommit step comparing the locks for the packages the template compiles. Verify: a fixture product with a drifted `boundary` fails the step and an aligned one passes.
+  - Verify: `mix test packages/gatehouse/test/gatehouse/template_lock_test.exs` passes.
+  - Fault-injection: the step compared only `ash`.
+  - Caught-by: `Gatehouse.TemplateLock.run/1` (a drifted boundary fails, an aligned one passes).
 
 ## 2. The standalone migration
 
