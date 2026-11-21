@@ -2,7 +2,7 @@
 
 - [x] 1.1 {no-behavior: a recorded owner decision} Owner decision 2026-11-21 (in chat, given in Russian, recorded in English): move the sandboxes to the server loop@217.194.148.240 and use the current host only when that one is full. Approved by the orchestrator under standing items 13 and 17; row in `~/.claude/orchestrator/decisions.tsv`.
   Verify: the owner's words and the decisions.tsv row.
-- [x] 1.2 {no-behavior: a recorded owner decision} Owner answer 2026-11-21 in chat («Ок»), relayed by the orchestrator: the workspace reaches gw1 as an NFSv4 export of `/var/lib/<product>/tenants` over WireGuard, and the gateway release is installed on gw1 in this change despite its overlap with `lagrange-hosting-owns-its-gateway`. Recorded in design D5 and D6.
+- [x] 1.2 {no-behavior: a recorded owner decision} Owner answer 2026-11-21 in chat ("OK"), relayed by the orchestrator: the workspace reaches gw1 as an NFSv4 export of `/var/lib/<product>/tenants` over WireGuard, and the gateway release is installed on gw1 in this change despite its overlap with `lagrange-hosting-owns-its-gateway`. Recorded in design D5 and D6.
   Verify: the orchestrator's relay of the owner's answer.
 
 ## 2. Placement and eviction

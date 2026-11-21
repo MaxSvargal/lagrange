@@ -108,7 +108,7 @@ interface only; the input chain accepts the same.
 
 ### D5. The workspace over NFSv4, as the platform account
 
-Owner answer 2026-11-21 («Ок», task 1.2): NFSv4 over WireGuard.
+Owner answer 2026-11-21 ("OK", task 1.2): NFSv4 over WireGuard.
 
 - The platform host exports `/var/lib/<product>/tenants` to the gateway's link
   address alone (`/etc/exports.d/<product>-gateway-<host>.exports`), with
@@ -151,7 +151,7 @@ Verified by eye, not on a host:
 
 ### D6. The gateway release on the remote host
 
-Owner answer 2026-11-21 («Ок», task 1.2): install it in this change despite
+Owner answer 2026-11-21 ("OK", task 1.2): install it in this change despite
 the overlap with `lagrange-hosting-owns-its-gateway`.
 
 The gateway role (tag `gateway_release`) installs it as follows:
