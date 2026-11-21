@@ -22,7 +22,7 @@
 
 ## 3. The skill
 
-- [ ] 3.1 After 1.1, change the orchestrator skill to name `mix gatehouse.person` for person steps. Verify `mix gatehouse.openspec.check` passes its prompt-names check. {no-behavior: text only}
+- [x] 3.1 After 1.1, change the orchestrator skill to name `mix gatehouse.person` for person steps. Verify `mix gatehouse.openspec.check` passes its prompt-names check. {no-behavior: text only}
 
 ## 4. Gates
 
