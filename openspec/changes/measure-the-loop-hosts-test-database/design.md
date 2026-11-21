@@ -79,7 +79,7 @@ The rule is checked by the person task's record, not by a gate: one run on one h
 ## Enforcement
 
 - D1: `testing/FR-056/S6` (a fixture product built as a dependency sees `with_config/2` through `Lagrange.Config` in an async test) and `S4` (unchanged: no kit reference in `:prod`), plus `Switch.check!` at `use` time.
-- D2: `deployment/FR-454/S1` and `S2`, over a stubbed `systemd-run` in the way `systemd_run_no_expand_test.exs` stubs it.
+- D2: `deployment/FR-512/S1` and `S2`, over a stubbed `systemd-run` in the way `systemd_run_no_expand_test.exs` stubs it.
 - D3: the person task's `MEASURED` row and the decisions log entry for the row edit.
 
 ## Reuse record (Principle XI)

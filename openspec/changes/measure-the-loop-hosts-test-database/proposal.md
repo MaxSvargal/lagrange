@@ -29,7 +29,7 @@ sync class, about 400 tests, needs per-test configuration.
 
 ## What Changes
 
-- **A loop row's env reaches its prepush runs** (`deployment/FR-454`).
+- **A loop row's env reaches its prepush runs** (`deployment/FR-512`).
   - `lagrange-prepush` passes the variables of the repository row's env
     file into the prepush unit, the same values the loop unit reads.
   - The gate's own variables win over a row variable of the same name, and
@@ -77,7 +77,7 @@ None.
 - `test-kit`: `testing/FR-056` gains S6. A framework reader compiled as a
   product's dependency consults the overlay when the product's test
   config turns it on.
-- `loop-host`: `deployment/FR-454` added. A loop row's env reaches its
+- `loop-host`: `deployment/FR-512` added. A loop row's env reaches its
   prepush runs.
 
 ## Consumers
