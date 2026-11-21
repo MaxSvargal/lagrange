@@ -86,6 +86,28 @@ writes the bytes as they come. A gate's output is shown, never refused.
 Enforcement: the `testing/FR-1349` test in
 `packages/gatehouse/test/gatehouse/gates_test.exs` (task 1.2).
 
+### D6 - Seat lookup in `GateSlot.Offload` reads the seats files itself
+
+2026-11-21, decided by the lane. `GateSlot` runs before the dependencies
+compile, and its purpose is that nothing compiles before a slot is taken;
+calling `Gatehouse.HeavyRun.Remote.seats/1` from `plan/1` would compile the
+product's dependencies first. `Offload.plan/1` therefore reads the same
+inputs with the same rules in the `.exs` (`.gatehouse.exs` `heavy: [seats:]`
+and `handback:`, then `GATEHOUSE_HEAVY_SEATS`, `/etc/lagrange/heavy-seats.exs`
+or `$XDG_CONFIG_HOME/lagrange/heavy-seats.exs`, rows keyed by the checkout's
+name). The hand-back, a compiled module, calls `Remote.seats/1`. Order in
+`plan/1`: `seat:`, then the seat whose `repo:` is the `handback:`'s `repo:`,
+then `host:`; an own `host:` seat has the same host, so the order shows only
+with a seats-file row for the repository. The one-time report is printed by
+`plan/1`, which the alias calls once per run.
+
+### D7 - The hand-back keeps `path:`
+
+2026-11-21, decided by the lane. A seat row holds a host, not the checkout
+path the hand-back's pass import reads. `handback: [seat:, path:]` takes the
+host from the seat and the path from `.gatehouse.exs`; a missing `path:`
+reports the error it reported for a `host:` with no `path:`.
+
 ## Reuse record
 
 | Need | Reused | Why not new |

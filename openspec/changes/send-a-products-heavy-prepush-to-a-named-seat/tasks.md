@@ -9,7 +9,12 @@ Caught-by: packages/gatehouse/test/gatehouse/gates_test.exs:327 -- "testing/FR-1
 
 ## 2. Seats by name (`gates/FR-068`)
 
-- [ ] 2.1 Write `gates/FR-068/S1` to `S3` first in `packages/gatehouse/test/gatehouse/gate_slot_offload_test.exs` with a temp seats file and a stub SSH; red while `Offload.plan/1` reads `handback: [host:]` only. Then make `plan/1` and the hand-back resolve the seat through `Gatehouse.HeavyRun.Remote.seats/1` (design D2) and add the one-time report. Verify S1 to S3 and the existing offload tests. Oracle: S1 fails when the lookup matches `repo:` before `seat:`. {tokens: 25000}
+- [x] 2.1 Write `gates/FR-068/S1` to `S3` first in `packages/gatehouse/test/gatehouse/gate_slot_offload_test.exs` with a temp seats file and a stub SSH; red while `Offload.plan/1` reads `handback: [host:]` only. Then make `plan/1` and the hand-back resolve the seat through `Gatehouse.HeavyRun.Remote.seats/1` (design D2) and add the one-time report. Verify S1 to S3 and the existing offload tests. Oracle: S1 fails when the lookup matches `repo:` before `seat:`. {tokens: 25000}
+Verify: from `packages/gatehouse` with `MIX_DEPS_PATH` set to the main checkout's deps, `mix test test/gatehouse/gate_slot_offload_test.exs test/gatehouse/handback_test.exs test/gatehouse/precommit_offload_test.exs test/gatehouse/gate_slot_test.exs`: all pass except `precommit_offload_test.exs:242`, which expects a ceiling of 6 and fails under this shell's `GATEHOUSE_LOAD_PER_CPU=1.0` with or without this change.
+Fault-injection: `priv/mix/gate_slot.exs` `seat/2` made to match the seat by `repo:` as well as by name.
+Caught-by: packages/gatehouse/test/gatehouse/gate_slot_offload_test.exs -- "gates/FR-068/S1 a seat is found by name before the repository's".
+Fault-injection: `lib/gatehouse/handback.ex` `seat_host/2` returning nil for a named seat.
+Caught-by: packages/gatehouse/test/gatehouse/handback_test.exs -- "gates/FR-068/S1 a loop host named by seat comes from the seats file".
 
 ## 3. The heavy alias (`gates/FR-069`)
 
