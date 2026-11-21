@@ -25,3 +25,6 @@ scenarios:
   - id: testing/FR-1465/S3
     test: test/lagrange_test_kit/owner_allow_test.exs
     app: lagrange_test_kit
+  - id: testing/FR-1465/S4
+    test: test/lagrange_test_kit/owner_allow_test.exs
+    app: lagrange_test_kit

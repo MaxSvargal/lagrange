@@ -19,10 +19,11 @@ A product test that changes a payment provider, or configures a process its appl
   - `mix lagrange_kernel.upgrade` adds `env: Mix.env()` to a product's Lagrange runtime dependency that lacks it.
 - **A test lends itself to a running process** (`testing/FR-1465`). `LagrangeTestKit.Owner.allow(pid_or_name, owner \\ self())` registers a running process under the test, as `Ecto.Adapters.SQL.Sandbox.allow/3` does for a connection.
   - Until the test exits, `LagrangeTestKit.Owner.lookup/0` in that process, and in the processes it starts, returns the test. So the process reads the test's `with_config/2` values and its other overlays.
+  - It also allows the process on each repo where the test holds a sandbox connection, so one call lends both the config and the database (design D5).
   - At the test's exit the process is released, not stopped.
   - A process another live test holds is lent once that test exits; after a timeout `allow/2` raises, naming the holding test.
 - **Adoption.**
-  - Axonn deletes `ameriabank_env.ex`, `ScriptedCli.node_global!/0` and the four put-and-restore pairs. It replaces them with `with_config/2` and `allow/2`, drops the `put_env` seam row, and turns the touched modules `async: true` where nothing else holds them serial.
+  - Axonn deletes `ameriabank_env.ex`, `ScriptedCli.node_global!/0` and the four put-and-restore pairs. It replaces them with `with_config/2` and `allow/2`, drops each `Ecto.Adapters.SQL.Sandbox.allow/3` call that `allow/2` now covers, drops the `put_env` seam row, and turns the touched modules `async: true` where nothing else holds them serial.
   - Reelsberry replaces its two YooKassa put-and-delete pairs with `with_config/2`.
 
 ## Capabilities

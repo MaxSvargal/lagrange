@@ -51,6 +51,7 @@ The eleven direct reads become `LagrangePayments.Config.get_env/2`. A source tes
 - `lookup/0`, after `owner?/1` and before `cached/0`, returns the owner of the calling process's `{:lent, self()}` row. It does not write the lent process's dictionary, so nothing is left in it after the release.
 - `walk/3` treats a pid with a `{:lent, pid}` row as resolving to its owner. A task the lent process starts therefore resolves to the test too.
 - `close/1` deletes each `{:lent, pid}` row of the owner and does not stop the process. The application owns it.
+- For each repo in the loaded applications' `:ecto_repos`, as `LagrangeTestKit.Queries` reads them, it calls `Ecto.Adapters.SQL.Sandbox.allow(repo, owner, pid)` once the row is in. A `:not_found` answer means the owner holds no connection on that repo and is skipped, and `{:already, _}` means the process is already allowed. The ownership manager drops the allowance when the owner checks in, so the release at the owner's exit covers it (D5).
 - When another live owner holds the row, `allow/2` monitors that owner and waits for its exit, then lends. After `:timeout` (default 15 s) it raises an `ArgumentError` naming both tests.
 - When the owner exits without `close/1`, the row's owner is no longer `owner?/1`, so `lookup/0` ignores the row and the next `allow/2` replaces it.
 
@@ -71,13 +72,17 @@ Every reader that goes through `Owner.chain/0` sees the lent owner:
 - The payments source test and the kernel declaration test run in those packages' suites.
 - `mix lagrange_gen.check_tests` already lists a product's `Application.put_env` in a test. Its hint names `with_config/2` and, for a running process, `Owner.allow/2`.
 
+### D5. `allow/2` also lends the SQL sandbox (decided 2026-11-21)
+
+Decided 2026-11-21 by the orchestrator under the operator's standing best-practice instruction: option (a). Every Axonn process that needs a test's config also reads the database, so a lend that covers only the config leaves a second call the test can forget, and the process then fails on a connection it does not own. `allow/2` allows the process on each repo where the owner holds a sandbox connection and skips the rest, so the call is safe in a test that checked out no repo. `testing/FR-1465/S4` pins it. Rejected: (b) the test also calls `Ecto.Adapters.SQL.Sandbox.allow/3`, which keeps two calls that must always come together.
+
 ### Reuse record
 
 | Candidate | Verdict |
 |---|---|
 | `LagrangePayments.Config` | Reused; its callers grow from one to twelve |
 | `LagrangeTestKit.Owner` table, `owner_of/1`, `close/1` | Extended by one row kind |
-| `Ecto.Adapters.SQL.Sandbox.allow/3` | The shape copied: owner, then process |
+| `Ecto.Adapters.SQL.Sandbox.allow/3` | The shape copied: owner, then process; also called by `allow/2` for each checked-out repo (D5) |
 | `Gatehouse.Config.lend/1` in `run-the-sync-test-modules-async-and-split-the-long-poles` | Same intent for gatehouse's own seams. Gatehouse does not depend on the test kit, so the two stay separate |
 | `Igniter.Project.Deps.set_dep_option/4` | Reused by the upgrade step |
 | `packages/lagrange_kernel/lib/lagrange/platform_starter.ex:53` | Already writes `env: Mix.env()` for a new product; the guard covers the packages, the upgrade step covers existing products |
@@ -98,6 +103,4 @@ Every reader that goes through `Owner.chain/0` sees the lent owner:
 
 ## Open Questions
 
-1. Should `Owner.allow/2` also lend the test's SQL sandbox connection to the process?
-   - Options: (a) yes, for each repo the test checked out, so one call does both; (b) no, the test also calls `Ecto.Adapters.SQL.Sandbox.allow/3`.
-   - Recommendation: (a). Every Axonn process that needs the config also reads the database, and one call cannot be half-forgotten.
+None.
