@@ -1,7 +1,10 @@
 ## 1. The remote proof
 
-- [ ] 1.1 Write `coding-loop/FR-682/S1` to `S4` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/land_remote_proof_test.exs`, over the fixture repository of `land_queue_test.exs` with `.gatehouse.exs` setting `land: [proof: :remote]` and a `:land_proof` override whose seats and start answer by script and whose pause records instead of sleeping; red on the base, where the step takes a local seat. Then add `:land` to `Gatehouse.Config`'s keys, the seat loop of design D1 to `Gatehouse.OpenSpec.Land.Steps`, and the `waiting` outcome and exit 75 of design D2 to `Gatehouse.OpenSpec.Land` and `Lagrange.Loop.Land`. Oracle: a proof that returns a refusal as red fails S1 and S2; one that retries a red exit fails S3. {tokens: 80000}
-  Verify: `cd packages/gatehouse_openspec && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/open_spec/land_remote_proof_test.exs test/gatehouse/open_spec/land_queue_test.exs` green.
+- [x] 1.1 Write `coding-loop/FR-682/S1` to `S4` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/land_remote_proof_test.exs`, over the fixture repository of `land_queue_test.exs` with `.gatehouse.exs` setting `land: [proof: :remote]` and a `:land_proof` override whose seats and start answer by script and whose pause records instead of sleeping; red on the base, where the step takes a local seat. Then add `:land` to `Gatehouse.Config`'s keys, the seat loop of design D1 to `Gatehouse.OpenSpec.Land.Steps`, and the `waiting` outcome and exit 75 of design D2 to `Gatehouse.OpenSpec.Land` and `Lagrange.Loop.Land`. Oracle: a proof that returns a refusal as red fails S1 and S2; one that retries a red exit fails S3. {tokens: 80000}
+  Verify: `cd packages/gatehouse_openspec && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/open_spec/land_remote_proof_test.exs test/gatehouse/open_spec/land_queue_test.exs` green (8 tests, 0 failures).
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/land/steps.ex -- a refused seat returned `{:error, reason}` instead of asking the next seat
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/land_remote_proof_test.exs -- "a busy seat passes the proof to the next seat, which lands the lane"
+  Result: the same edit also failed "every seat busy for every round leaves the entry waiting and the run exits 75". Adding exit 1 to `@unproven` failed "a proof that ran red fails the lane at prepush and is not tried again" alone.
 
 ## 2. The lead time
 

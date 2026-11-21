@@ -103,12 +103,15 @@ defmodule Gatehouse.OpenSpec.Land do
   ...}`. An entry its live owner queued (`enqueue/3`'s `:owner`) and this
   run does not own ends the run, for its owner to land; one whose owner is
   gone leaves the queue as failed. `{:ok, outcomes}` when the queue
-  emptied, `{:error, outcomes}` when an entry failed, `{:busy, %{pid: pid,
+  emptied, `{:error, outcomes}` when an entry failed, `{:waiting, outcomes}`
+  when the first entry's proof found no seat to run it and stays queued
+  (`coding-loop/FR-682`; `mix gatehouse.land run` exits 75), `{:busy, %{pid: pid,
   queued: count}}` when a live lander holds the lock.
   """
   @spec run(Path.t(), keyword()) ::
           {:ok, [map()]}
           | {:error, [map()]}
+          | {:waiting, [map()]}
           | {:busy, %{pid: String.t(), queued: non_neg_integer()}}
   def run(root, opts \\ []) do
     dir = Store.dir(root)
@@ -171,6 +174,9 @@ defmodule Gatehouse.OpenSpec.Land do
               %{"outcome" => "landed"} ->
                 Store.remove(ctx.dir, entry)
                 drain(ctx, me, [outcome | done])
+
+              %{"outcome" => "waiting"} ->
+                {:waiting, Enum.reverse([outcome | done])}
 
               _failed ->
                 {:error, Enum.reverse([outcome | done])}
@@ -239,6 +245,9 @@ defmodule Gatehouse.OpenSpec.Land do
 
       {:error, step, finding} ->
         outcome(entry, "failed", %{"step" => step, "finding" => finding})
+
+      {:wait, step, finding} ->
+        outcome(entry, "waiting", %{"step" => step, "finding" => finding})
 
       {:error, finding} ->
         outcome(entry, "failed", %{"step" => "base", "finding" => finding})
@@ -310,6 +319,9 @@ defmodule Gatehouse.OpenSpec.Land do
 
           {:error, outcomes} ->
             {1, Enum.map_join(outcomes, "\n", &describe/1)}
+
+          {:waiting, outcomes} ->
+            {75, Enum.map_join(outcomes, "\n", &describe/1)}
         end
 
       ["status"] ->
@@ -349,6 +361,9 @@ defmodule Gatehouse.OpenSpec.Land do
     pruned = Enum.map(o["pruned"] || [], &("  " <> &1))
     Enum.join(["#{o["time"]} landed #{o["branch"]} as #{short(o["merge"])}" | pruned], "\n")
   end
+
+  defp describe(%{"outcome" => "waiting"} = o),
+    do: "#{o["time"]} waiting #{o["branch"]} at #{o["step"]}: #{o["finding"]}"
 
   defp describe(o), do: "#{o["time"]} failed #{o["branch"]} at #{o["step"]}: #{o["finding"]}"
 

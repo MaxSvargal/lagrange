@@ -57,8 +57,9 @@ defmodule Lagrange.Loop.Land do
     end
   end
 
-  # A run that ended at another live owner's entry leaves this branch queued:
-  # wait for the next turn. One that ended at a failed entry stops here and
+  # A run that ended at another live owner's entry, or at an entry whose
+  # proof found no seat yet (`coding-loop/FR-682`), leaves this branch
+  # queued: wait for the next turn. One that ended at a failed entry stops here and
   # takes this branch out of the queue, so no lander waits on it.
   defp turn(root, branch, run_opts) do
     {status, outcomes} = Queue.run(root, run_opts)
@@ -68,7 +69,7 @@ defmodule Lagrange.Loop.Land do
         result
 
       nil ->
-        if status == :ok and Enum.any?(Queue.queue(root), &(&1["branch"] == branch)) do
+        if status in [:ok, :waiting] and Enum.any?(Queue.queue(root), &(&1["branch"] == branch)) do
           Process.sleep(@queue_poll_ms)
           turn(root, branch, run_opts)
         else
