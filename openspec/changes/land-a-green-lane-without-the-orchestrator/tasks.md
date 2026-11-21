@@ -16,8 +16,11 @@
 
 ## 3. The after-landing commands
 
-- [ ] 3.1 Write `coding-loop/FR-684/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/after_landing_test.exs`, over a tmp repository and commands that append to a file; red on the base, where no module runs them. Then add `Lagrange.Loop.AfterLanding` of design D4, `after_landing:` to `Lagrange.Loop.Config` and its call in `Lagrange.Loop.Watch.tick/2`. Oracle: a run keyed by tick instead of head fails S1's second tick; one that stops at a failure fails S2. {tokens: 60000}
-  Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/after_landing_test.exs` green.
+- [x] 3.1 Write `coding-loop/FR-684/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/after_landing_test.exs`, over a tmp repository and commands that append to a file; red on the base, where no module runs them. Then add `Lagrange.Loop.AfterLanding` of design D4, `after_landing:` to `Lagrange.Loop.Config` and its call in `Lagrange.Loop.Watch.tick/2`. Oracle: a run keyed by tick instead of head fails S1's second tick; one that stops at a failure fails S2. {tokens: 60000}
+  Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/after_landing_test.exs` green (3 tests, 0 failures; with `watch_test.exs` 6).
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/after_landing.ex -- the head was never recorded, so every tick ran the commands again
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/after_landing_test.exs -- "each command runs once per base head, in order"
+  Result: stopping the run at the first failing command failed "a failing command opens one item and the next command still runs" alone. The test calls `AfterLanding.run/3` directly; the call in `Watch.tick/2` is covered only by `watch_test.exs` staying green.
 
 ## 4. The push guard
 
