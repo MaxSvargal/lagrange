@@ -12,7 +12,7 @@
 
 ## 2. The standalone migration
 
-- [ ] 2.1 Find why `dev/standalone` migration `20261025000000` is in a product's template, by listing the template's migration paths for Axonn and Reelsberry. The first lead: `build/3` appends the kernel's `test/support/migrations` directory to every product's list. Verify: the answer, with file and line, is recorded in this change. {no-behavior: a recorded finding}
+- [x] 2.1 Find why `dev/standalone` migration `20261025000000` is in a product's template, by listing the template's migration paths for Axonn and Reelsberry. The first lead: `build/3` appends the kernel's `test/support/migrations` directory to every product's list. Verify: the answer, with file and line, is recorded in this change. {no-behavior: a recorded finding}
 - [ ] 2.2 Act on the finding: exclude the path from the template, or record why it stays. Verify: a template test asserts the migration's presence matches the decision.
 
 ## 3. Gates
