@@ -11,10 +11,12 @@ defmodule Mix.Tasks.Gatehouse.Person do
       mix gatehouse.person queue add RUNBOOK
       mix gatehouse.person queue approve NAME
       mix gatehouse.person queue status
+      mix gatehouse.person queue run
 
   Each step prints `step N KIND exit E Ss`, also appended to `RUNBOOK.log`;
   the summary line comes last. Exits 1 when it stopped, 2 when the runbook
-  cannot run or a queue command is refused.
+  cannot run or a queue command is refused. `queue run` exits 0 also while
+  another runner holds the queue (`coding-loop/FR-687`).
   """
   use Mix.Task
 
@@ -22,12 +24,17 @@ defmodule Mix.Tasks.Gatehouse.Person do
 
   @usage """
   usage: mix gatehouse.person RUNBOOK
-         mix gatehouse.person queue add RUNBOOK | approve NAME | status\
+         mix gatehouse.person queue add RUNBOOK | approve NAME | status | run\
   """
 
   @impl Mix.Task
   def run(["queue", "add", path]), do: done(Queue.add(path), "pending")
   def run(["queue", "approve", name]), do: done(Queue.approve(name), "approved")
+
+  def run(["queue", "run"]) do
+    Queue.run(fn line -> Mix.shell().info(line) end)
+    :ok
+  end
 
   def run(["queue", "status"]) do
     case Queue.status() do

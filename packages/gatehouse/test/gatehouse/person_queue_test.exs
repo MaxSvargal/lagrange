@@ -1,6 +1,8 @@
 defmodule Gatehouse.PersonQueueTest do
   # protects: coding-loop/FR-686, a runbook enters the person queue's approved/ only through an
   # approval by an actor other than agent or runner, with a marker holding its digest
+  # protects: coding-loop/FR-687, one runner at a time runs each approved item once, in order,
+  # and refuses one without a matching marker
   # guards: Gatehouse.Person.Queue, Mix.Tasks.Gatehouse.Person
   use ExUnit.Case, async: true
 
@@ -14,7 +16,13 @@ defmodule Gatehouse.PersonQueueTest do
 
   setup %{tmp_dir: dir} do
     queue = Path.join(dir, "queue")
-    env(%{"LAGRANGE_PERSON_QUEUE" => queue, "GATEHOUSE_ACTOR" => nil})
+
+    env(%{
+      "LAGRANGE_PERSON_QUEUE" => queue,
+      "LAGRANGE_PERSON_QUEUE_PORT" => Integer.to_string(free_port()),
+      "GATEHOUSE_ACTOR" => nil
+    })
+
     %{queue: queue}
   end
 
@@ -100,6 +108,111 @@ defmodule Gatehouse.PersonQueueTest do
       {0, said} = person(["queue", "status"])
       assert said =~ "approved/000001-fix: approved", said
       assert said =~ "approved/000002-next: approved", said
+    end
+  end
+
+  defp free_port do
+    {:ok, socket} = :gen_tcp.listen(0, ip: {127, 0, 0, 1})
+    {:ok, port} = :inet.port(socket)
+    :gen_tcp.close(socket)
+    port
+  end
+
+  # Adds and approves, as the orchestrator, a runbook of one `check`.
+  defp approved(dir, name, check) do
+    {0, _} = person(["queue", "add", runbook(dir, name, [check])])
+    env(%{"GATEHOUSE_ACTOR" => "orchestrator"})
+    {0, _} = person(["queue", "approve", name])
+    env(%{"GATEHOUSE_ACTOR" => nil})
+  end
+
+  describe "coding-loop/FR-687/S1" do
+    @describetag scenario: "coding-loop/FR-687/S1"
+
+    test "an unapproved or changed item does not run", %{tmp_dir: dir, queue: queue} do
+      approved(dir, "changed", ~s(check touch "#{dir}/changed.ran"))
+
+      File.write!(
+        Path.join(queue, "approved/000001-changed"),
+        ~s(check touch "#{dir}/edited.ran"\n)
+      )
+
+      File.write!(
+        Path.join(queue, "approved/000002-bare"),
+        ~s(check touch "#{dir}/bare.ran"\n)
+      )
+
+      {0, said} = person(["queue", "run"])
+
+      assert said =~ "refused 000001-changed: changed after approval", said
+      assert said =~ "refused 000002-bare: no approval marker", said
+
+      assert File.read!(Path.join(queue, "refused/000001-changed/reason")) =~
+               "changed after approval"
+
+      assert File.read!(Path.join(queue, "refused/000002-bare/reason")) =~ "no approval marker"
+      assert File.ls!(Path.join(queue, "approved")) == []
+
+      for ran <- ~w(changed.ran edited.ran bare.ran),
+          do: refute(File.exists?(Path.join(dir, ran)), ran)
+    end
+  end
+
+  describe "coding-loop/FR-687/S2" do
+    @describetag scenario: "coding-loop/FR-687/S2"
+
+    test "items run in order, once", %{tmp_dir: dir, queue: queue} do
+      names = Path.join(dir, "names")
+
+      for name <- ~w(first second),
+          do: approved(dir, name, ~s(check sh -c "echo #{name} >> '#{names}'; echo said #{name}"))
+
+      {0, _} = person(["queue", "run"])
+      {0, _} = person(["queue", "run"])
+
+      assert File.read!(names) == "first\nsecond\n"
+
+      for {name, seq} <- [{"first", "000001"}, {"second", "000002"}] do
+        item = Path.join(queue, "done/#{seq}-#{name}")
+        assert Queue.read(Path.join(item, "state")) == "ok"
+        assert Queue.read(Path.join(item, "exit")) == "0"
+        assert File.read!(Path.join(item, "output.log")) =~ "said #{name}"
+        assert File.exists?(Path.join(item, "started")) and File.exists?(Path.join(item, "ended"))
+      end
+    end
+
+    test "an item a crash left running is marked lost and not run again", %{
+      tmp_dir: dir,
+      queue: queue
+    } do
+      item = Path.join(queue, "done/000001-crashed")
+      File.mkdir_p!(item)
+      File.write!(Path.join(item, "runbook"), ~s(check touch "#{dir}/again.ran"\n))
+      File.write!(Path.join(item, "state"), "running\n")
+
+      {0, said} = person(["queue", "run"])
+
+      assert said =~ "000001-crashed was left running; marked lost", said
+      assert Queue.read(Path.join(item, "state")) == "lost"
+      refute File.exists?(Path.join(dir, "again.ran"))
+    end
+  end
+
+  describe "coding-loop/FR-687/S3" do
+    @describetag scenario: "coding-loop/FR-687/S3"
+
+    test "a second runner does not run", %{tmp_dir: dir, queue: queue} do
+      {:ok, lock} = :gen_tcp.listen(0, ip: {127, 0, 0, 1})
+      {:ok, port} = :inet.port(lock)
+      env(%{"LAGRANGE_PERSON_QUEUE_PORT" => Integer.to_string(port)})
+      approved(dir, "waits", ~s(check touch "#{dir}/waits.ran"))
+
+      {0, said} = person(["queue", "run"])
+      :gen_tcp.close(lock)
+
+      assert said =~ "person queue: another runner holds it", said
+      assert File.exists?(Path.join(queue, "approved/000001-waits"))
+      refute File.exists?(Path.join(dir, "waits.ran"))
     end
   end
 end

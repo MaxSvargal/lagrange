@@ -14,12 +14,20 @@ defmodule Gatehouse.Person.Queue do
   Approval refuses the actors `agent` and `runner` (design D6, with its
   limit: one account, so the marker stops an edit after approval and an
   agent that uses the command, not a hostile process).
+
+  `run/1` is the one runner (design D7): a loopback port is its lock, each
+  approved item moves to `done/` before it runs, so it runs once, and an
+  item a crash left `running` is marked `lost` and never runs again. A
+  runbook's `in DIR` should be absolute here, as the runbook runs from
+  `done/SEQ-NAME/`.
   """
   @moduledoc tier: :internal
 
   alias Gatehouse.{Actor, Config}
+  alias Gatehouse.Person.Runbook
 
   @dirs ~w(pending approved done refused)
+  @port 47_615
 
   @doc "The queue's root directory."
   @spec root() :: Path.t()
@@ -93,6 +101,143 @@ defmodule Gatehouse.Person.Queue do
         end
     end
   end
+
+  @doc "The lock port: `LAGRANGE_PERSON_QUEUE_PORT`, else #{@port}."
+  @spec port() :: :inet.port_number()
+  def port do
+    case Integer.parse(Config.env("LAGRANGE_PERSON_QUEUE_PORT") || "") do
+      {n, ""} when n in 1..65_535 -> n
+      _ -> @port
+    end
+  end
+
+  @doc """
+  Runs every approved item once, in SEQ order, reporting each line through
+  `report`. `:busy` when another runner holds the lock; else the items it
+  handled, as `{name, state}`.
+  """
+  @spec run((String.t() -> any())) :: :busy | {:ran, [{String.t(), String.t()}]}
+  def run(report) do
+    case :gen_tcp.listen(port(), [:binary, ip: {127, 0, 0, 1}, active: false, reuseaddr: false]) do
+      {:ok, lock} ->
+        try do
+          lost(report)
+          {:ran, drain(report, [])}
+        after
+          :gen_tcp.close(lock)
+        end
+
+      {:error, _held} ->
+        report.("person queue: another runner holds it")
+        :busy
+    end
+  end
+
+  # An item left `running` by a crash: it may have done some steps, so it
+  # never runs again.
+  defp lost(report) do
+    for name <- entries("done"),
+        state = Path.join([dir("done"), name, "state"]),
+        read(state) == "running" do
+      File.write!(state, "lost\n")
+      report.("person queue: #{name} was left running; marked lost, not run again")
+    end
+  end
+
+  defp drain(report, handled) do
+    case entries("approved") do
+      [] -> Enum.reverse(handled)
+      [name | _] -> drain(report, [{name, item(name, report)} | handled])
+    end
+  end
+
+  defp item(name, report) do
+    file = Path.join(dir("approved"), name)
+
+    case approval(file) do
+      :ok -> execute(name, file, report)
+      {:refused, reason} -> refuse(name, file, reason, report)
+    end
+  end
+
+  defp approval(file) do
+    marker = file <> ".approved"
+
+    with {:ok, text} <- File.read(marker),
+         [_, sha] <- Regex.run(~r/^sha256: ([0-9a-f]{64})$/m, text) do
+      actual = digest(file)
+
+      if actual == sha,
+        do: :ok,
+        else: {:refused, "changed after approval: sha256 #{actual}, approved #{sha}"}
+    else
+      {:error, _} -> {:refused, "no approval marker"}
+      nil -> {:refused, "the approval marker holds no sha256"}
+    end
+  end
+
+  defp refuse(name, file, reason, report) do
+    item = Path.join(dir("refused"), name)
+    File.mkdir_p!(item)
+    File.rename!(file, Path.join(item, "runbook"))
+
+    if File.exists?(file <> ".approved"),
+      do: File.rename!(file <> ".approved", Path.join(item, "approved"))
+
+    File.write!(Path.join(item, "reason"), reason <> "\n")
+    report.("person queue: refused #{name}: #{reason}")
+    "refused"
+  end
+
+  # Moved to `done/` first: a second runner, or this one after a crash,
+  # never finds it approved again.
+  defp execute(name, file, report) do
+    item = Path.join(dir("done"), name)
+
+    if File.exists?(item) do
+      refuse(name, file, "#{item} already exists", report)
+    else
+      File.mkdir_p!(item)
+      runbook = Path.join(item, "runbook")
+      File.rename!(file, runbook)
+      File.rename!(file <> ".approved", Path.join(item, "approved"))
+      File.write!(Path.join(item, "state"), "running\n")
+      File.write!(Path.join(item, "started"), now() <> "\n")
+      out = Path.join(item, "output.log")
+      File.write!(out, "")
+      report.("person queue: running #{name}")
+      say = fn line -> File.write!(out, line <> "\n", [:append]) end
+
+      result =
+        Runbook.run(runbook, say,
+          into: File.stream!(out, [:append]),
+          actor: :person,
+          env: [{"GATEHOUSE_ACTOR", nil}],
+          log: Path.join(item, "steps.log")
+        )
+
+      {state, exit} =
+        case result do
+          {:ok, _} ->
+            {"ok", 0}
+
+          {:stopped, _, _, _, status} ->
+            {"failed", status}
+
+          {:error, reason} ->
+            say.("cannot run: " <> reason)
+            {"failed", 2}
+        end
+
+      File.write!(Path.join(item, "exit"), "#{exit}\n")
+      File.write!(Path.join(item, "ended"), now() <> "\n")
+      File.write!(Path.join(item, "state"), state <> "\n")
+      report.("person queue: #{name} #{state}, exit #{exit}")
+      state
+    end
+  end
+
+  defp now, do: DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
 
   @doc "Each item as `{dir, name, state}`, in directory then name order."
   @spec status() :: [{String.t(), String.t(), String.t()}]

@@ -11,8 +11,10 @@
   Verify: `cd packages/gatehouse && mix test test/gatehouse/person_queue_test.exs` green.
   Fault-injection: `approve` not reading the actor (its refusal clause `false`) moves the runbook to `approved/` under `agent` in S1.
   Caught-by: `coding-loop/FR-686/S1`.
-- [ ] 2.2 After 2.1, write `coding-loop/FR-687/S1` to `S3` first in the same file, with a lock port of the test's own; red on the base, where `queue run` does not exist. Then add `queue run` (design D7). Oracle: a runner that checks only the marker's presence runs the edited runbook in S1; one that runs before moving to `done/` runs an item twice when the second run starts during it. {tokens: 50000}
+- [x] 2.2 After 2.1, write `coding-loop/FR-687/S1` to `S3` first in the same file, with a lock port of the test's own; red on the base, where `queue run` does not exist. Then add `queue run` (design D7). Oracle: a runner that checks only the marker's presence runs the edited runbook in S1; one that runs before moving to `done/` runs an item twice when the second run starts during it. {tokens: 50000}
   Verify: `cd packages/gatehouse && mix test test/gatehouse/person_queue_test.exs` green.
+  Fault-injection: the digest check passing any marker (`if true,`) runs the edited runbook in S1; the lock bound to port 0, so it never conflicts, runs the item under a held lock in S3.
+  Caught-by: `coding-loop/FR-687/S1`, `coding-loop/FR-687/S3`.
 - [ ] 2.3 After 2.2, write a test first that `queue install --print` prints a plist with `WatchPaths` on `approved/`, `StartInterval` 60 and the checkout's `mix gatehouse.person queue run`, and that `queue install` with `Config.override(:seat)` loads it through the stubbed `launchctl`; red on the base. Then add it (design D8). Oracle: a plist that watches the queue root instead of `approved/` fails the test. {tokens: 25000}
   Verify: `cd packages/gatehouse && mix test test/gatehouse/person_queue_test.exs` green.
 
