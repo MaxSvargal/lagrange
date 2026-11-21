@@ -366,7 +366,11 @@ defmodule Gatehouse.GatesTest do
     File.write!(Path.join(repo, "a.txt"), "a\n")
     git = &System.cmd("git", &1, cd: repo, stderr_to_stdout: true)
 
-    for args <- [~w(init -q), ~w(add -A), ~w(-c user.email=t@t -c user.name=T commit -q -m a)],
+    for args <- [
+          ~w(init -b main -q),
+          ~w(add -A),
+          ~w(-c user.email=t@t -c user.name=T commit -q -m a)
+        ],
         do: {_, 0} = git.(args)
 
     {repo, git}

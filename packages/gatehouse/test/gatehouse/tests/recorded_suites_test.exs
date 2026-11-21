@@ -37,7 +37,7 @@ defmodule Gatehouse.Tests.RecordedSuitesTest do
       File.write!(Path.join(root, path), body)
     end
 
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: root)
     root
   end
 

@@ -1,0 +1,10 @@
+# Written by the loop_host role from lagrange_loop_check_hosts (`deployment/FR-455`).
+[
+{% for repo in lagrange_loop_check_hosts | map(attribute='repos') | flatten | unique %}
+  {{ repo | to_json }}: [
+{% for check in lagrange_loop_check_hosts if repo in check.repos %}
+    {{ check.host | to_json }}: [host: {{ check.host | to_json }}, remote: {{ (check.host ~ ':/srv/git/' ~ repo ~ '.git') | to_json }}]{{ ',' if not loop.last else '' }}
+{% endfor %}
+  ]{{ ',' if not loop.last else '' }}
+{% endfor %}
+]

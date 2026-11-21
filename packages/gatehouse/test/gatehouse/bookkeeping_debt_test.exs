@@ -26,7 +26,7 @@ defmodule Gatehouse.BookkeepingDebtTest do
       File.write!(path, body)
     end
 
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: root)
     {_, 0} = System.cmd("git", ["add", "-A"], cd: root)
     root
   end
@@ -76,7 +76,7 @@ defmodule Gatehouse.BookkeepingDebtTest do
 
   test "a project with no ratchets table is not checked", %{tmp_dir: root} do
     File.write!(Path.join(root, ".gatehouse.exs"), "[]\n")
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: root)
     assert Debt.findings(root, @today) == []
   end
 

@@ -17,10 +17,19 @@ lagrange_loop_pool_sudoers: /etc/sudoers.d/lagrange-loop-pool
 lagrange_loop_retired: []
 lagrange_loop_retire_wait: 3600
 lagrange_loop_mirror_root: /srv/git
+# The client hosts that run gates here: rows of `name` and a public `key`, the loop owner's authorized keys (`deployment/FR-454`).
+lagrange_loop_gate_clients: []
+# The hosts this host runs its gates on: rows of `host` (`user@address`) and `repos`. The converge makes one client key,
+# forwards each named mirror's pushes to `<host>:/srv/git/<repo>.git` with it, and writes the host seats file (`deployment/FR-455`).
+lagrange_loop_check_hosts: []
+lagrange_loop_check_host_key: /etc/lagrange/check-host.key
+lagrange_loop_heavy_seats: /etc/lagrange/heavy-seats.exs
 # The git config file of the rows' `git_insteadof` rewrites, included by each loop account's global config (`deployment/FR-302`).
 lagrange_loop_insteadof_file: /etc/lagrange-loop.gitconfig
 # The file that marks a host this role converged; `LagrangeHost.LocalPlay` refuses to run there (`deployment/FR-304`).
 lagrange_loop_converged_marker: /etc/lagrange/host-converged
+# The Lagrange commit, ref and tags of the last converge (`deployment/FR-474`).
+lagrange_loop_source_file: /etc/lagrange/lagrange-source
 lagrange_loop_mirror_owner: root
 lagrange_loop_mirror_root_group: root
 
@@ -46,6 +55,8 @@ lagrange_loop_prepush_owner: root
 lagrange_loop_browser: /usr/local/bin/lagrange-browser
 # Proves the mirror's main whole each night and moves its green forward on a pass (`deployment/FR-258`).
 lagrange_loop_green: /usr/local/bin/lagrange-green
+# Tags a commit `stable-YYYY-MM-DD` in the mirror once its green move and its canary row agree (`deployment/FR-487`).
+lagrange_loop_stable_tag: /usr/local/bin/lagrange-stable-tag
 # Builds the landed commit's non-blocking products after a push to a row marked `canary: true` (`deployment/FR-418`, `deployment/FR-419`).
 lagrange_loop_canary: /usr/local/bin/lagrange-canary
 # The host's verdict stream (`deployment/FR-359`, design D1 to D3): the writer every host gate calls as its run starts
@@ -207,3 +218,9 @@ lagrange_loop_scratch_tmp_keep: [/tmp/systemd-private-*, /tmp/tmux-*, /tmp/ssh-*
 lagrange_browser_aa_dir: /etc/apparmor.d
 lagrange_browser_aa_profiles: /sys/kernel/security/apparmor/profiles
 lagrange_browser_rel: .cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell
+# The fleet's links (`deployment/FR-480`): set only by `mix host.converge` from the host's fleet file.
+lagrange_fleet_key: /etc/lagrange/fleet.key
+lagrange_fleet_authorized_keys: "{{ '~' + lagrange_loop_owner.name }}/.ssh/authorized_keys"
+lagrange_fleet_known_hosts: /etc/ssh/ssh_known_hosts
+lagrange_fleet_ssh_config: /etc/ssh/ssh_config.d/lagrange-fleet.conf
+lagrange_fleet_seats: /etc/lagrange/heavy-seats.exs

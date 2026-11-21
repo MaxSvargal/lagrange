@@ -16,6 +16,8 @@ defmodule Lagrange.Loop.Config do
   how often and how soon the watch starts a stalled change again once its
   base moved (`coding-loop/FR-476`). `archive:` lists the commands run on
   the archived tree before the archive commit (`coding-loop/FR-270`).
+  `prepare:` lists mix commands, each a list of arguments, a slot runs
+  after its `compile` when it is prepared (`coding-loop/FR-645`).
   `lanes:`, `plan:` and
   `budget: [weekly_tokens:, reserve:]` are the machine budgets a host
   profile may replace on its host (`coding-loop/FR-140`). `load_per_core:`
@@ -140,6 +142,7 @@ defmodule Lagrange.Loop.Config do
     health: [],
     orchestrator: [],
     archive: [],
+    prepare: [],
     config_dir: nil
   ]
 
@@ -183,6 +186,7 @@ defmodule Lagrange.Loop.Config do
     |> Keyword.update!(:health, &health!/1)
     |> Keyword.update!(:orchestrator, &orchestrator!/1)
     |> Keyword.update!(:archive, &archive!/1)
+    |> Keyword.update!(:prepare, &prepare!/1)
     |> Keyword.update!(:config_dir, &config_dir!/1)
     |> plan_approval!()
     |> turn_waits!()
@@ -260,6 +264,16 @@ defmodule Lagrange.Loop.Config do
         raise(
           ArgumentError,
           "loop: [archive: #{inspect(commands)}] is not a list of commands"
+        )
+  end
+
+  defp prepare!(commands) do
+    if is_list(commands) and Enum.all?(commands, &argv?/1),
+      do: commands,
+      else:
+        raise(
+          ArgumentError,
+          "loop: [prepare: #{inspect(commands)}] is not a list of mix commands, each a list of arguments"
         )
   end
 

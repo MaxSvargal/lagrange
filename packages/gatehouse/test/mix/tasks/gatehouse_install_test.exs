@@ -199,7 +199,7 @@ defmodule Mix.Tasks.Gatehouse.InstallTest do
 
     File.write!(file, String.replace(File.read!(file), ~r/defp deps do\n\s*\[\n/, deps <> "\n"))
     assert {_, 0} = mix(app, ["deps.get"], env)
-    git(app, ["init", "-q"])
+    git(app, ["init", "-b", "main", "-q"])
     git(app, ["add", "-A"])
     git(app, ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "new"])
     assert {output, 0} = mix(app, ["gatehouse.install", "--yes"], env)
@@ -276,7 +276,7 @@ defmodule Mix.Tasks.Gatehouse.InstallTest do
   end
 
   defp checkout(dir) do
-    git(dir, ["init", "-q"])
+    git(dir, ["init", "-b", "main", "-q"])
     File.write!(Path.join(dir, ".gatehouse.exs"), "[]\n")
     dir
   end

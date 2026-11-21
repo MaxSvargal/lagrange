@@ -100,7 +100,7 @@ defmodule Gatehouse.RunnersTest do
       dir = project()
       File.cp!(Path.join(@runners, "lefthook.yml"), Path.join(dir, "lefthook.yml"))
 
-      git(dir, ["init", "-q"])
+      git(dir, ["init", "-b", "main", "-q"])
       {_, 0} = System.cmd("lefthook", ["install"], cd: dir, stderr_to_stdout: true)
       git(dir, ["add", "-A"])
 

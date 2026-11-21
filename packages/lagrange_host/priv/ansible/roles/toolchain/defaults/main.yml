@@ -12,6 +12,7 @@ lagrange_toolchain_link_accounts: []
 # (`deployment/FR-248`); the loop play lists its accounts. Empty takes the newest.
 lagrange_toolchain_phx_new_accounts: []
 lagrange_phx_new_version: ""
+lagrange_toolchain_locale_file: /etc/default/locale
 lagrange_mise_keyring: /etc/apt/keyrings/mise-archive-keyring.gpg
 lagrange_mise_list: /etc/apt/sources.list.d/mise.list
 lagrange_mise_config: "/etc/{{ lagrange_product }}/mise.toml"

@@ -16,7 +16,7 @@ defmodule Gatehouse.Tests.RedStopTest do
   # The lane runner keeps its records under the root's repository, as a gate
   # in a checkout does; the tmp folder is fenced from the enclosing one.
   setup %{tmp_dir: root} do
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: root)
     :ok
   end
 

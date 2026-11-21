@@ -47,7 +47,7 @@ defmodule Gatehouse.Tests.LanesTest do
 
   setup do
     root = Fixture.write!("lanes_project", "lanes")
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: root)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: root)
     on_exit(fn -> File.rm_rf!(root) end)
     %{root: root}
   end

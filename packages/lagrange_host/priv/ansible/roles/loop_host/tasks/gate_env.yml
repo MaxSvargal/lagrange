@@ -1,0 +1,71 @@
+# What every gate on the host relies on, read as the loop owner the way a gate runs, once the converge is done
+# (deployment/FR-486). A failed check names its fix; every failed check is named.
+- name: The checks of the gate environment
+  ansible.builtin.set_fact:
+    lagrange_gate_env_checks:
+      - name: archives
+        as: []
+        run: mix archive
+        expect: "{{ ['hex-'] + (['phx_new-'] if lagrange_toolchain_phx_new_accounts | default([]) | length > 0 else []) }}"
+        fix: >-
+          converge the toolchain role, which installs them into the pinned Elixir's MIX_HOME that a run under
+          lagrange-as reads; an archive in the account's ~/.mix is not read
+      - name: locale
+        as: []
+        run: >-
+          unset LANG LC_ALL LC_CTYPE; set -a; . {{ lagrange_gate_env_locale | quote }}; set +a;
+          exec erl -noshell -eval 'io:put_chars(atom_to_list(file:native_name_encoding())), halt().'
+        expect: [utf8]
+        fix: >-
+          set LANG=C.UTF-8 in {{ lagrange_gate_env_locale }} (the toolchain role writes it) and drop a non-UTF-8
+          LC_ALL or LC_CTYPE there
+      - name: git default branch
+        as: [-n]
+        run: echo "init.defaultBranch=$(git config --get init.defaultBranch)"
+        expect: [init.defaultBranch=main]
+        fix: >-
+          set init.defaultBranch=main in /etc/gitconfig (the toolchain role writes it) and remove another value
+          from the account's ~/.gitconfig
+  vars:
+    lagrange_gate_env_locale: "{{ lagrange_toolchain_locale_file | default('/etc/default/locale') }}"
+
+- name: Each row's probe, run with the row's env
+  ansible.builtin.set_fact:
+    lagrange_gate_env_checks: >-
+      {{ lagrange_gate_env_checks + [{
+           'name': 'probe of ' ~ item.name ~ ' (' ~ item.probe ~ ')',
+           'as': [],
+           'run': 'exec env ' ~ (item.env | default({}) | dictsort | map('join', '=') | map('quote') | join(' ')) ~ ' sh -c ' ~ (item.probe | quote),
+           'expect': [],
+           'fix': 'make what the row ' ~ item.name ~ ' tests against reachable for the account, or correct its probe'}] }}
+  loop: "{{ lagrange_loop_repos | selectattr('probe', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: The gate environment as the loop owner reads it, read once
+  ansible.builtin.command:
+    argv: "{{ [lagrange_loop_as] + item.as + [lagrange_loop_owner.name, 'sh', '-c', item.run] }}"
+    chdir: /
+  loop: "{{ lagrange_gate_env_checks }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: lagrange_gate_env
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read-back, the gate environment holds for the loop owner
+  ansible.builtin.assert:
+    that:
+      - item.rc == 0
+      - item.item.expect | reject('in', item.stdout) | list | length == 0
+    fail_msg: >-
+      {{ lagrange_loop_owner.name }}: the {{ item.item.name }} check found
+      "{{ (item.stdout_lines + item.stderr_lines) | first | default('nothing', true) }}"{{
+      (', missing ' ~ (item.item.expect | reject('in', item.stdout) | join(', '))) if item.item.expect | reject('in', item.stdout) | list | length > 0 else '' }};
+      {{ item.item.fix }}
+    quiet: true
+  loop: "{{ lagrange_gate_env.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  when: not ansible_check_mode

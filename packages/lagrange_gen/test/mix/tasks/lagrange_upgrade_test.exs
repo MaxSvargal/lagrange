@@ -105,7 +105,9 @@ defmodule Mix.Tasks.Lagrange.UpgradeTest do
         stderr_to_stdout: true
       )
 
-    if !File.dir?(Path.join(repo, ".git")), do: {_out, 0} = git.(["init", "--quiet"])
+    if !File.dir?(Path.join(repo, ".git")),
+      do: {_out, 0} = git.(["init", "-b", "main", "--quiet"])
+
     {_out, 0} = git.(["add", "-A"])
     {_out, 0} = git.(["commit", "--quiet", "-m", subject])
     {sha, 0} = git.(["rev-parse", "HEAD"])

@@ -25,8 +25,15 @@
 - name: The loops of retired loop accounts, stopped once their work ends, with their data kept
   ansible.builtin.import_tasks: retire.yml
 
+- name: The fleet's key, authorized keys, known hosts, ssh config and seats (`deployment/FR-480`)
+  ansible.builtin.include_tasks: fleet.yml
+  when: lagrange_fleet is defined
+
 - name: One shared mirror per repository
   ansible.builtin.import_tasks: mirrors.yml
+
+- name: The check hosts this host runs its gates on, their key and the host seats file (`deployment/FR-455`)
+  ansible.builtin.import_tasks: check_hosts.yml
 
 # Only the platform's profile grants the user-namespace capability to bwrap, and a hand-made one is removed (design D3a).
 - name: The platform's AppArmor profiles, loaded
@@ -48,6 +55,9 @@
 # The browser the loop accounts install may create its sandbox, and no other path may (deployment/FR-415).
 - name: The loop accounts' browser may create a user namespace
   ansible.builtin.import_tasks: apparmor_browser.yml
+
+- name: The client hosts that run gates here, as the loop owner's authorized keys (`deployment/FR-454`)
+  ansible.builtin.import_tasks: gate_clients.yml
 
 - name: The loop owner's rootless Docker engine
   ansible.builtin.import_tasks: docker.yml
@@ -72,6 +82,9 @@
   ansible.builtin.include_tasks: steward.yml
   when: lagrange_steward_enabled | bool
 
+- name: The gate environment holds for the loop owner (`deployment/FR-486`)
+  ansible.builtin.import_tasks: gate_env.yml
+
 - name: The converged marker's directory
   ansible.builtin.file:
     path: "{{ lagrange_loop_converged_marker | dirname }}"
@@ -87,3 +100,6 @@
     owner: root
     group: root
     mode: "0644"
+
+- name: The Lagrange revision of this converge (`deployment/FR-474`)
+  ansible.builtin.import_tasks: source.yml

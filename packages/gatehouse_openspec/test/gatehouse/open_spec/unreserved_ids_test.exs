@@ -24,7 +24,7 @@ defmodule Gatehouse.OpenSpec.UnreservedIdsTest do
 
     if remote? do
       remote = Path.join(root, "remote.git")
-      git(root, ["init", "-q", "--bare", remote])
+      git(root, ["init", "-b", "main", "-q", "--bare", remote])
       git(repo, ["remote", "add", "server", remote])
       git(repo, ["push", "-q", "server", "main"])
     end

@@ -30,6 +30,13 @@ A product's production host, run from the product's own data:
   `LAGRANGE_HOST_PROXY_FILE` naming a file that holds that URL, it reaches the
   hosts through the proxy, with a control path directory of its own so a direct
   ControlMaster is not reused. The credential stays out of every argument list.
+- `mix host.fleet add NAME OWNER@ADDRESS --role loop|check --products A,B --dir PATH`:
+  adds a host to the fleet file a host repository names with `fleet:` in
+  `ops/host.exs`, converges it, records its fleet key and converges the hosts
+  sharing a product with it. `mix host.converge` of a host in a fleet derives its
+  forwards, inter-host keys, known hosts and heavy-run seats from that file.
+  `mix host.fleet seats` writes a workstation's seats file naming the fleet's check
+  hosts.
 - `mix host.escrow_init [--keys DIR]`: creates a product's operator and
   recovery age keys outside the repository and writes `.sops.yaml`, once. Move
   the keys offline and commit the file before the `escrow` tag runs.

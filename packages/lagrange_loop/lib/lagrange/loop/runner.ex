@@ -89,6 +89,9 @@ defmodule Lagrange.Loop.Runner do
   def run(root, changes, opts \\ []) do
     root = Path.expand(root)
 
+    opts =
+      if opts[:from], do: Keyword.put(opts, :from, from(root, opts[:from], changes)), else: opts
+
     with {:ok, profile} <- profile(root, opts),
          {:ok, config} <- config(root, profile),
          {:ok, coder} <- override(config, opts[:model]) do
@@ -270,6 +273,7 @@ defmodule Lagrange.Loop.Runner do
       # `coding-loop/FR-447`: a warm slot of the host's pool when it has one.
       case Worktree.create(root, worktree, branches[first], from[first] || opts[:start_at],
              prepare: Keyword.get(opts, :prepare, true),
+             steps: config[:prepare],
              slots: pool,
              owner: loop.id,
              slot_waits: slot_waits(root, loop, pool, config, opts)
@@ -378,7 +382,11 @@ defmodule Lagrange.Loop.Runner do
       land: Keyword.get(opts, :land, true),
       land_steps: opts[:land_steps],
       preformat: Keyword.get(opts, :preformat, []),
-      refetch: opts[:refetch] || if(Keyword.get(opts, :prepare, true), do: &Worktree.prepare/1),
+      refetch:
+        opts[:refetch] ||
+          if(Keyword.get(opts, :prepare, true),
+            do: &Worktree.prepare(&1, steps: config[:prepare])
+          ),
       review: Keyword.get(opts, :review, []),
       progress: opts[:progress]
     }
@@ -456,7 +464,16 @@ defmodule Lagrange.Loop.Runner do
       end
 
     run = String.slice(loop.id, 0, 8)
-    Map.new(changes, &{&1, Worktree.branch(&1, run)})
+    branches = Map.new(changes, &{&1, Worktree.branch(&1, run)})
+    missing = for c <- changes, !Git.commit(root, "refs/heads/" <> branches[c]), do: branches[c]
+
+    if missing != [] do
+      raise ArgumentError,
+            "--from #{prefix}: loop #{run} has no branch #{Enum.join(missing, ", ")}; " <>
+              "start without it: mix lagrange.loop run #{Enum.join(changes, " ")}"
+    end
+
+    branches
   end
 
   defp pick(worktree, changes) do
@@ -551,8 +568,7 @@ defmodule Lagrange.Loop.Runner do
 
         false ->
           if mine == [] and st.land and st.mode == :code and finished?(st.worktree, change) do
-            {st, outcome} = arrived(st, change)
-            if outcome == :converged, do: {st, done}, else: {st, done ++ [{change, outcome}]}
+            arrived(st, change, done)
           else
             {st, done}
           end
@@ -560,21 +576,70 @@ defmodule Lagrange.Loop.Runner do
     end)
   end
 
-  defp finish_change(st, change, done) do
+  defp finish_change(st, change, done, next \\ &settle/3, repairs \\ 0) do
     check = graded(st, st.worktree, change)
     record(st, nil, change, "finish_gate", check_data(check))
     shape = shape(st, change)
 
     cond do
       not (check.passed and shape) ->
-        {st, done ++ [{change, :waiting}]}
+        {st, outcome} = finish_red(st, change, {check, shape}, {next, repairs})
+        if outcome == :converged, do: {st, done}, else: {st, done ++ [{change, outcome}]}
 
       st.land and st.mode == :code ->
-        {st, outcome} = settle(st, change, %{repairs: 0, rounds: 0})
+        {st, outcome} = next.(st, change, %{repairs: 0, rounds: 0})
         if outcome == :converged, do: {st, done}, else: {st, done ++ [{change, outcome}]}
 
       true ->
         {st, done}
+    end
+  end
+
+  # `coding-loop/FR-641`: agent-owned failing steps get a repair turn, up to
+  # `repairs` per change; otherwise the run parks with an ask.
+  defp finish_red(st, change, {check, shape}, {next, repairs}) do
+    owned =
+      check.findings != [] and Enum.all?(check.findings, &(Map.get(&1, :owner, :agent) == :agent))
+
+    if shape and owned and st.mode == :code and repairs < st.config[:repairs] do
+      task = %{
+        Finish.repair_task(change, :finish_gate, check.findings, repairs + 1)
+        | id: "finish-gate-#{repairs + 1}"
+      }
+
+      record(st, nil, change, "finish_repair", %{
+        "kind" => "finish_gate",
+        "task" => task.id,
+        "text" => task.text
+      })
+
+      record(st, nil, change, "repair", %{
+        "task" => task.id,
+        "round" => repairs + 1,
+        "steps" => check.failing
+      })
+
+      case run_task(%{st | session: nil}, task) do
+        {st, :converged} ->
+          case finish_change(st, change, [], next, repairs + 1) do
+            {st, []} -> {st, :converged}
+            {st, [{_, outcome}]} -> {st, outcome}
+          end
+
+        other ->
+          other
+      end
+    else
+      steps = if shape, do: check.failing, else: ["shape" | check.failing]
+      log = if check[:log], do: "; log: #{check.log}", else: ""
+      spent = if owned and repairs > 0, do: " after #{repairs} repair(s)", else: ""
+
+      park(
+        st,
+        change,
+        "the finish gate failed#{spent}: #{Enum.join(steps, ", ")}#{log}",
+        "finish_gate"
+      )
     end
   end
 
@@ -583,26 +648,30 @@ defmodule Lagrange.Loop.Runner do
     tasks != [] and Enum.all?(tasks, &(&1.box == :ticked))
   end
 
-  defp arrived(st, change) do
+  # `coding-loop/FR-640`: graded by the finish gate before its archive.
+  defp arrived(st, change, done) do
     case switch(st, change) do
       {%{} = st, _} ->
         case Gatehouse.OpenSpec.ArchiveReady.reasons(st.worktree, change) do
           [] ->
-            archive(st, change, %{repairs: 0, rounds: 0})
+            finish_change(st, change, done, &archive/3)
 
           reasons ->
-            park(
-              st,
-              change,
-              "every task is ticked, but the change cannot be archived: " <>
-                Enum.join(reasons, "; "),
-              "archive_ready"
-            )
+            {st, outcome} =
+              park(
+                st,
+                change,
+                "every task is ticked, but the change cannot be archived: " <>
+                  Enum.join(reasons, "; "),
+                "archive_ready"
+              )
+
+            {st, done ++ [{change, outcome}]}
         end
 
       {:error, reason} ->
         record(st, nil, change, "harness_fault", %{"reason" => reason})
-        {st, :waiting}
+        {st, done ++ [{change, :waiting}]}
     end
   end
 
@@ -688,6 +757,17 @@ defmodule Lagrange.Loop.Runner do
 
       {:error, findings} ->
         fix(st, change, :archive, findings, k, &archive/3)
+
+      {:refused, tail} ->
+        record(st, nil, change, "archive_refused", %{"tail" => tail})
+
+        park(
+          st,
+          change,
+          "the archive commit was refused and undone; its output is in " <>
+            "mix lagrange.loop log #{st.run}",
+          "archive_refused"
+        )
     end
   end
 
@@ -1443,8 +1523,33 @@ defmodule Lagrange.Loop.Runner do
       st.check.(st.worktree, gate, st.base, gate_opts(st, task.change, task.id))
       |> Map.put_new_lazy(:tree, fn -> Worktree.snapshot_tree(st.worktree) end)
 
+    check =
+      check
+      |> add_finding(Finish.build_output(Finish.added(st.worktree, check.tree)))
+      |> add_finding(
+        if last_open?(st.worktree, task), do: Finish.unkeyed(st.worktree, task.change)
+      )
+
     event = trace(st, task.change, task.id, gate, check)
     check |> Map.put(:event, event.seq) |> ran_out(st, task.change, gate)
+  end
+
+  defp last_open?(worktree, task) do
+    tasks = Tasks.all(worktree, task.change)
+
+    Enum.any?(tasks, &(&1.id == task.id)) and
+      Enum.all?(tasks, &(&1.box == :ticked or &1.id == task.id))
+  end
+
+  defp add_finding(check, nil), do: check
+
+  defp add_finding(check, finding) do
+    %{
+      check
+      | findings: check.findings ++ [finding],
+        passed: false,
+        failing: Enum.uniq(Map.get(check, :failing, []) ++ [finding.step])
+    }
   end
 
   defp ran_out(%{environment: :heavy_run}, st, change, gate) do
@@ -3014,9 +3119,9 @@ defmodule Lagrange.Loop.Runner do
   # parked on, else the base. A recorded slot whose owner file names another loop, or
   # none, is not the loop's any more: the answer takes a slot of the pool in the same
   # order (`coding-loop/FR-587`). `{:ok, restored | nil, loop}`.
-  defp restore_worktree(root, {loop, run, brings}, slot, opts) do
+  defp restore_worktree(root, {loop, run, brings}, {_pool, config, _text} = slot, opts) do
     path = loop.worktree
-    prepare = [prepare: Keyword.get(opts, :prepare, true)]
+    prepare = [prepare: Keyword.get(opts, :prepare, true), steps: config[:prepare]]
 
     cond do
       Slot.slot?(path) and Slot.owner(path) != loop.id ->

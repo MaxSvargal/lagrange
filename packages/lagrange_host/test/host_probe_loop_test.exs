@@ -55,6 +55,15 @@ defmodule LagrangeHost.HostProbeLoopTest do
 
     if opts[:watch], do: watch!(root)
 
+    record = Path.join(dir, "lagrange-source")
+    %{commit: commit} = LagrangeHost.Source.read(root, LagrangeHost.Source.checkout(), %{})
+    File.write!(record, "commit #{commit}\nref main\ntags all\n")
+
+    File.write!(
+      Path.join(root, "ops/ansible/inventory/group_vars/all/source.yml"),
+      "lagrange_loop_source_file: #{record}\n"
+    )
+
     if floor = opts[:floor] do
       File.write!(
         Path.join(root, "ops/ansible/inventory/group_vars/all/sysctls.yml"),

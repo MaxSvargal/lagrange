@@ -158,7 +158,7 @@ defmodule Gatehouse.DepsAuditTest do
       File.write!(Path.join([root, dir, "mix.exs"]), "")
     end
 
-    git!.(["init", "-q"])
+    git!.(["init", "-b", "main", "-q"])
     git!.(["add", "mix.lock", ".gitignore"])
 
     assert DepsAudit.lockfiles(root) == ["mix.lock"]
@@ -180,7 +180,7 @@ defmodule Gatehouse.DepsAuditTest do
       if dir != "notes", do: File.write!(Path.join([root, dir, "mix.exs"]), "")
     end
 
-    git!.(["init", "-q"])
+    git!.(["init", "-b", "main", "-q"])
     git!.(["add", "-A"])
 
     assert DepsAudit.lockfiles(root) == [

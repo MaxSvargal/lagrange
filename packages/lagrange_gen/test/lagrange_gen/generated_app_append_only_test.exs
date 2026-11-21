@@ -40,7 +40,7 @@ defmodule LagrangeGen.GeneratedAppAppendOnlyTest do
 
     write!(dir, files)
     write!(dir, Map.new(@logs, &{&1, "row\n"}))
-    git!(dir, ["init", "-q"])
+    git!(dir, ["init", "-b", "main", "-q"])
     git!(dir, ["add", "-A"])
     git!(dir, @author ++ ["commit", "-q", "-m", "generated"])
 

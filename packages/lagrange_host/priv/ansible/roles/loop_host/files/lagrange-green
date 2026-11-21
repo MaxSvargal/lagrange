@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Managed by ops/ansible (role loop_host, deployment/FR-258, deployment/FR-295, deployment/FR-359).
+# Managed by ops/ansible (role loop_host, deployment/FR-258, deployment/FR-295, deployment/FR-359, deployment/FR-487).
 #
 # Prove the mirror's main whole with every tier and move green forward on a pass:
 #   lagrange-green MIRROR PREPUSH_HELPER [REPO]
@@ -43,6 +43,7 @@ short="${sha:0:8}"
 write() { printf '%s\t%s\n' "$sha" "$2" > "$1.$$" && mv "$1.$$" "$1"; }
 fail() { write "$marker" "$1"; exit 1; }
 verdict="${LAGRANGE_VERDICT:-$(command -v lagrange-verdict || true)}"
+stable_tag="${LAGRANGE_STABLE_TAG:-$(command -v lagrange-stable-tag || true)}"
 # A red row of gate $1 for the tip, naming step $2, when the writer is installed.
 red_row() {
   [ -z "$verdict" ] || "$verdict" end "$1" "$sha" "${INVOCATION_ID:-$$}" 1 failed="$2" || true
@@ -75,3 +76,4 @@ if [ -n "$old" ] && ! git --git-dir="$mirror" merge-base --is-ancestor "$old" "$
 fi
 git --git-dir="$mirror" update-ref refs/heads/green "$sha" ${old:+"$old"} || { red_row green-move update-ref; fail "green could not move to $sha"; }
 rm -f "$marker"
+[ -z "$stable_tag" ] || "$stable_tag" "$mirror" "$sha" || true

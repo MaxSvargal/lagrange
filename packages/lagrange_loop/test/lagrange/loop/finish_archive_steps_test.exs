@@ -81,7 +81,9 @@ defmodule Lagrange.Loop.FinishArchiveStepsTest do
         spec: @spec_text,
         files: %{
           "openspec/changes/c/contract/a_test.exs" => "../../../../test/fixtures/a.txt\n",
-          "test/fixtures/a.txt" => "a\n"
+          "test/fixtures/a.txt" => "a\n",
+          "test/c_test.exs" =>
+            "defmodule CTest do\n  use ExUnit.Case\n\n  @tag scenario: \"#{@req}/S1\"\n  test \"kept\", do: assert(true)\nend\n"
         }
       })
 

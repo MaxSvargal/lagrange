@@ -11,7 +11,7 @@ defmodule Gatehouse.GithooksTest do
   end
 
   test "a checkout with no hooks path gets the shipped hooks", %{tmp_dir: root} do
-    git!(root, ["init", "-q"])
+    git!(root, ["init", "-b", "main", "-q"])
 
     assert Githooks.install(root) == :ok
     assert git!(root, ["config", "core.hooksPath"]) == Githooks.dir()
@@ -21,7 +21,7 @@ defmodule Gatehouse.GithooksTest do
   # The relative half of testing/FR-1002/S1; the install test holds the alias and the task.
   @tag scenario: "testing/FR-1002/S1"
   test "hooks inside the checkout are written relative to its top level", %{tmp_dir: root} do
-    git!(root, ["init", "-q"])
+    git!(root, ["init", "-b", "main", "-q"])
     hooks = Path.join(root, "deps/lagrange/packages/gatehouse/priv/githooks")
     File.mkdir_p!(hooks)
     app = Path.join(root, "apps/shop")
@@ -40,7 +40,7 @@ defmodule Gatehouse.GithooksTest do
   end
 
   test "another checkout's gatehouse hooks are replaced", %{tmp_dir: root} do
-    git!(root, ["init", "-q"])
+    git!(root, ["init", "-b", "main", "-q"])
     git!(root, ["config", "core.hooksPath", "/elsewhere/gatehouse/priv/githooks"])
 
     assert Githooks.install(root) == :ok
@@ -48,7 +48,7 @@ defmodule Gatehouse.GithooksTest do
   end
 
   test "hooks of the repository's own are kept", %{tmp_dir: root} do
-    git!(root, ["init", "-q"])
+    git!(root, ["init", "-b", "main", "-q"])
     File.mkdir_p!(Path.join(root, ".githooks"))
     git!(root, ["config", "core.hooksPath", ".githooks"])
 
@@ -58,7 +58,7 @@ defmodule Gatehouse.GithooksTest do
 
   @tag scenario: "testing/FR-1190/S3"
   test "a hooks path naming no directory gets the shipped hooks", %{tmp_dir: root} do
-    git!(root, ["init", "-q"])
+    git!(root, ["init", "-b", "main", "-q"])
     git!(root, ["config", "core.hooksPath", ".githooks"])
 
     assert Githooks.install(root) == :ok

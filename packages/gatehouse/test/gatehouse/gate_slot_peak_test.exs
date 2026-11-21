@@ -1,5 +1,5 @@
 defmodule Gatehouse.GateSlotPeakTest do
-  # Sync: node_global -- FR-1310/S1 reads its tree's resident peak, which async neighbours lower (1337 of 1500 MiB beside gate_slot_test).
+  # Sync: node_global -- FR-1310/S1 reads its tree's resident peak, which async neighbours lower (1337 of 1500 MiB beside gate_slot_test); verification/FR-905/S4 suspends the node's one heap monitor.
   use ExUnit.Case, async: false
 
   # protects: testing/FR-1310, a gate run records the peak memory of its process tree; testing/FR-1311, a gate slot
@@ -258,6 +258,25 @@ defmodule Gatehouse.GateSlotPeakTest do
       release(first)
       heard(waiter, "in")
       release(waiter)
+    end
+  end
+
+  @tag scenario: "verification/FR-905/S4"
+  test "a run whose heap monitor does not answer keeps its value and reports the floor" do
+    assert Gatehouse.Capped.measure() == :heap
+    heaps = Process.whereis(Gatehouse.Capped.Heaps)
+    :sys.suspend(heaps)
+
+    try do
+      assert {:ok, :done, peak} =
+               Gatehouse.Capped.run(fn -> :done end, Gatehouse.Capped.cap(:step),
+                 sample: true,
+                 heaps_timeout: 50
+               )
+
+      assert peak == Gatehouse.Capped.Heaps.floor_bytes()
+    after
+      :sys.resume(heaps)
     end
   end
 end

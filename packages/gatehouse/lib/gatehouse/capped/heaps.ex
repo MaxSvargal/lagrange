@@ -40,11 +40,17 @@ defmodule Gatehouse.Capped.Heaps do
     end
   end
 
-  @doc "Starts keeping the largest heap of the processes that share `leader`."
-  def watch(leader), do: GenServer.call(__MODULE__, {:watch, leader})
+  @doc "Starts keeping the largest heap of the processes that share `leader`; `:late` when no answer comes within `timeout`."
+  def watch(leader, timeout \\ 5000), do: call({:watch, leader}, timeout, :late)
 
-  @doc "The largest heap in bytes reported for `leader`, at least the floor; forgets `leader`."
-  def take(leader), do: GenServer.call(__MODULE__, {:take, leader})
+  @doc "The largest heap in bytes reported for `leader`, at least the floor, the floor when no answer comes within `timeout`; forgets `leader`."
+  def take(leader, timeout \\ 5000), do: call({:take, leader}, timeout, @floor_bytes)
+
+  defp call(request, timeout, late) do
+    GenServer.call(__MODULE__, request, timeout)
+  catch
+    :exit, {:timeout, _} -> late
+  end
 
   @impl true
   def init(nil), do: {:ok, %{}}

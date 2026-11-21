@@ -11,7 +11,7 @@ defmodule Gatehouse.PassImportTest do
     git = &System.cmd("git", ["-c", "user.email=t@t", "-c", "user.name=T" | &1], cd: repo)
     File.write!(Path.join(repo, ".gitignore"), "_build/\n")
     File.write!(Path.join(repo, "a.txt"), "a\n")
-    for args <- [~w(init -q), ~w(add -A), ~w(commit -q -m a)], do: {_, 0} = git.(args)
+    for args <- [~w(init -b main -q), ~w(add -A), ~w(commit -q -m a)], do: {_, 0} = git.(args)
     {head, 0} = git.(~w(rev-parse HEAD))
     {tree, 0} = git.(~w(rev-parse HEAD^{tree}))
     %{head: String.trim(head), tree: String.trim(tree)}

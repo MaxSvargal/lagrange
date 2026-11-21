@@ -15,7 +15,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginOrchestratorHandoffTest do
 
   setup %{tmp_dir: dir} do
     project = Path.join(dir, "project")
-    {_, 0} = System.cmd("git", ["init", "-q", project])
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q", project])
     common = Path.join([project, ".git", "gatehouse"])
     File.mkdir_p!(common)
 

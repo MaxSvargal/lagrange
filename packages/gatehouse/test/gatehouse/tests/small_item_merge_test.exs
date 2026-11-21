@@ -41,7 +41,7 @@ defmodule Gatehouse.Tests.SmallItemMergeTest do
       )
     end
 
-    {_, 0} = System.cmd("git", ["init", "-q"], cd: dir)
+    {_, 0} = System.cmd("git", ["init", "-b", "main", "-q"], cd: dir)
     {dir, Store.default(dir)}
   end
 
