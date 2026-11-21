@@ -7,7 +7,7 @@ Three gates report a fault and let it through. The gate-limits audit of
   `lagrange-lane-protocol` SKILL.md from 198 to 201 lines; the 200-line check
   (`packages/gatehouse_openspec/test/claude_plugin_test.exs:318`) went red on
   main 73c149197 and stayed red, because `tests.sources`
-  (`.gatehouse.exs:42-47`) lists no `priv` file and the test builds the
+  (`./.gatehouse.exs:42-47`) lists no `priv` file and the test builds the
   path at run time, so `Gatehouse.Tests.Closure` has no edge to it. 1201
   tracked files live under `packages/*/priv` outside migrations, and 50
   commits touched 27 of them in the 30 days to 2026-11-20 (MEASURED

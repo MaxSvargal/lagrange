@@ -5,7 +5,7 @@ Three gates see a fault and let it pass.
 **Test selection.** `Gatehouse.Tests.Closure.affected_in/3` selects the
 tests a diff reaches through edges: a string literal naming a project file
 is an edge, and `@moduletag closure: :tree` scans the whole tree. The files
-it scans are `tests.sources` (`.gatehouse.exs:42-47`): `lib`, `test_kit`,
+it scans are `tests.sources` (`./.gatehouse.exs:42-47`): `lib`, `test_kit`,
 `dev` and `test` under each package, no `priv`. `claude_plugin_test.exs`
 reads the shipped skills by joining path pieces at run time, so no literal
 names `SKILL.md`; its only link to them is the header `# guards:
@@ -141,7 +141,7 @@ revert and a converge; no data is migrated.
 
 ## Evidence
 
-- `.gatehouse.exs:42-47`: `tests.sources` without `priv`.
+- `./.gatehouse.exs:42-47`: `tests.sources` without `priv`.
 - `packages/gatehouse_openspec/test/claude_plugin_test.exs:3` (`# guards:
   priv/claude_plugin`) and `:318` (`lines < 200`).
 - `packages/gatehouse/lib/gatehouse/tests/closure.ex:1-9`: the edge rules.
