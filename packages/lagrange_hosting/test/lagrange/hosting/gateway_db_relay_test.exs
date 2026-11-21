@@ -21,6 +21,7 @@ defmodule Lagrange.Hosting.GatewayDbRelayTest do
 
       vars = [
         "lagrange_product=acme",
+        "lagrange_gateway_account=acme-gw",
         "lagrange_gateway_link_interface=wg0",
         "lagrange_gateway_db_socket_dir=/run/acme-db",
         "lagrange_gateway_db_port=6432",
@@ -41,7 +42,8 @@ defmodule Lagrange.Hosting.GatewayDbRelayTest do
       assert exec_start =~ ~r/ TCP:10\.77\.0\.1:6432$/
       assert values(unit, "RuntimeDirectory") == ["acme-db"]
       assert values(unit, "RuntimeDirectoryPreserve") == ["yes"]
-      assert values(unit, "DynamicUser") == ["yes"]
+      assert values(unit, "User") == ["acme-gw"]
+      assert values(unit, "DynamicUser") == []
     end
   end
 end

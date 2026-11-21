@@ -6,7 +6,7 @@ Wants=network-online.target
 After=network-online.target wg-quick@{{ lagrange_gateway_link_interface }}.service
 
 [Service]
-DynamicUser=yes
+User={{ lagrange_gateway_account }}
 RuntimeDirectory={{ lagrange_gateway_db_socket_dir | regex_replace('^/run/', '') }}
 RuntimeDirectoryMode=0711
 RuntimeDirectoryPreserve=yes
