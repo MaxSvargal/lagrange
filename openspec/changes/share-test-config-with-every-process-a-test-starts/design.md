@@ -39,6 +39,7 @@ The eleven direct reads become `LagrangePayments.Config.get_env/2`. A source tes
 
 - `packages/lagrange_billing/mix.exs` and `packages/lagrange_hosting/mix.exs` declare `lagrange_payments` with `env: Mix.env()`, as they already declare every other Lagrange runtime package.
 - A kernel test reads every `packages/*/mix.exs`. It fails on a path dependency on a runtime package (one with `lagrange/1` or `lagrange_extensions` in its `mix.exs`, plus `lagrange_payments`) that lacks `env: Mix.env()`. `lagrange_gen` and `lagrange_test_kit` are tools, so they are exempt.
+  - Implemented (2026-11-21): no package `mix.exs` defines `lagrange/1`, so the set is each package whose `mix.exs` names `lagrange_extensions`, plus `lagrange_kernel`, `lagrange_resource` and `lagrange_payments`, as `config_keys_cover_reads_test.exs` reads the runtime packages.
 - A `mix lagrange_kernel.upgrade` step adds `env: Mix.env()` to a product dependency on a runtime package that lacks it. It uses `Igniter.Project.Deps.set_dep_option/4` and leaves a declaration that has it unchanged. Axonn is the only product that declares payments itself.
 
 - **Rejected: asking each product to add the option.** Reelsberry does not declare payments; it reaches it through billing. Only the packages' own declarations reach it.
