@@ -29,7 +29,12 @@
   Caught-by: packages/lagrange_kernel/test/mix/tasks/lagrange_rollback_test.exs -- "a rollback reaches a framework migration", "the listing names every layer's migrations"
   Fault-injection: packages/lagrange_kernel/lib/mix/tasks/lagrange.migrations.ex -- ecto_args/1 added the layer list even when the caller gave `--migrations-path`
   Caught-by: packages/lagrange_kernel/test/mix/tasks/lagrange_rollback_test.exs -- "a given path replaces the list"
-- [ ] 2.2 Write `platform/FR-330/S1` to `S3` first in `packages/lagrange_kernel/test/mix/tasks/lagrange_codegen_test.exs` over a fixture product, a fixture extension with no migrations, and a fixture clone. They are red while no task exists. Then add `Mix.Tasks.Lagrange.Codegen` (design D3). Verify S1 to S3. Oracle: S2 fails when a layer under `deps/` runs without `--check`; S1 fails when the extension's domains are dropped. {tokens: 35000}
+- [x] 2.2 Write `platform/FR-330/S1` to `S3` first in `packages/lagrange_kernel/test/mix/tasks/lagrange_codegen_test.exs` over a fixture product, a fixture extension with no migrations, and a fixture clone. They are red while no task exists. Then add `Mix.Tasks.Lagrange.Codegen` (design D3). Verify S1 to S3. Oracle: S2 fails when a layer under `deps/` runs without `--check`; S1 fails when the extension's domains are dropped. {tokens: 35000}
+  Verify: `cd packages/lagrange_kernel && mix test test/mix/tasks/lagrange_codegen_test.exs` 3 of 3 with the real `ash.codegen`. The fixture product is an app on a tmp code path; S2 and S3 point the kernel layer at a fixture `deps/` and a fixture clone with no snapshots, so every kernel resource reads as changed. A fetched layer is checked in a scratch copy of its `priv`, since AshPostgres's `--check` still creates snapshot directories; its drift is reported by package name and does not fail the run, as the product cannot fix it. `mix lagrange.codegen --check` was run once in the kernel's test env: it reaches `ash.codegen` and reports drift against `test_repo`, which has no snapshots there.
+  Fault-injection: packages/lagrange_kernel/lib/mix/tasks/lagrange.codegen.ex -- run_layer/3 ran every layer without `--check`
+  Caught-by: packages/lagrange_kernel/test/mix/tasks/lagrange_codegen_test.exs -- "a fetched layer is checked, not written"
+  Fault-injection: packages/lagrange_kernel/lib/mix/tasks/lagrange.codegen.ex -- joined/1 dropped the domains of extensions with no `migrations_path/0`
+  Caught-by: packages/lagrange_kernel/test/mix/tasks/lagrange_codegen_test.exs -- "an extension with no migrations lands in the product layer"
 
 ## 3. Releases (`deployment/FR-517`, `hosting/FR-009`)
 
