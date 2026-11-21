@@ -1,6 +1,6 @@
 ## Why
 
-`spend-the-prepush-on-what-changed` (approved) narrows the prepush tests to what changed, but three package-wide steps still run for every package on every prepush: `boundary.packages`, `packages_compile_alone` and `sobelow`. They are the longest steps of the Lagrange prepush. This change amends that change; it does not edit it.
+`spend-the-prepush-on-what-changed` (approved) narrows the prepush tests to what changed, but three package-wide steps (`packages/gatehouse/lib/gatehouse/steps.ex:210`) still run for every package on every prepush: `boundary.packages`, `packages_compile_alone` and `sobelow`. They are the longest steps of the Lagrange prepush. This change amends that change; it does not edit it.
 
 ## Evidence
 
@@ -14,9 +14,9 @@ Estimate (not measured): up to 0.6 of the 8200 s step time saved per prepush, ab
 
 ## What Changes
 
-- Each package's result of the three steps is keyed by its closure hash (the package and the packages it depends on), and a prepush runs the steps only for packages whose closure changed (`gates/FR-066`).
-- A full run of the three steps happens once a day on main, so a key defect is found within a day (`gates/FR-067`).
-- A `sobelow` run that fails because it needs the network or a writable home is recorded as an environment red, not a finding (`gates/FR-068`).
+- Each package's result of the three steps is keyed by its closure hash (the package and the packages it depends on), and a prepush runs the steps only for packages whose closure changed (`gates/FR-074`).
+- A full run of the three steps happens once a day on main, so a key defect is found within a day (`gates/FR-075`).
+- A `sobelow` run that fails because it needs the network or a writable home is recorded as an environment red, not a finding (`gates/FR-076`).
 
 ## Non-Goals
 
@@ -29,6 +29,9 @@ Estimate (not measured): up to 0.6 of the 8200 s step time saved per prepush, ab
 
 ## Consumers
 
-- Lagrange prepush: a diff that touches one package runs the three steps for that package and its dependents.
+- Lagrange's own prepush, on a diff that touches one package: the three steps run for that package and its dependents (`packages/gatehouse/lib/gatehouse/steps.ex`).
   Cost: a stale closure key could skip a package that changed; the daily full run on main guards it.
   Escape hatch: `--full` runs every package.
+- A product with several packages, such as RESHER's prepush on a one-package lane (`packages/gatehouse/lib/gatehouse/planner.ex`): the plan lists only that package's closure.
+  Cost: the same.
+  Escape hatch: the same.
