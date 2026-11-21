@@ -45,8 +45,9 @@
     mode: "0644"
   when: lagrange_loop_check_hosts | length > 0
 
-- name: With no check host, no host seats file
+# With a fleet the fleet's tasks own the seats file at the same path (`deployment/FR-480`).
+- name: With no check host and no fleet, no host seats file
   ansible.builtin.file:
     path: "{{ lagrange_loop_heavy_seats }}"
     state: absent
-  when: lagrange_loop_check_hosts | length == 0
+  when: lagrange_loop_check_hosts | length == 0 and lagrange_fleet is not defined

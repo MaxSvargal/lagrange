@@ -15,6 +15,7 @@ defmodule Lagrange.Hosting.Publish.Candidate do
   alias Lagrange.Hosting.Probe
   alias Lagrange.Hosting.Routing.CaddyReconciler
   alias Lagrange.Hosting
+  alias Lagrange.Hosting.Beam.Links
   alias Lagrange.Hosting.MaterializedApp
   alias Lagrange.Hosting.Slots
   alias Lagrange.Storage.Repository
@@ -35,7 +36,12 @@ defmodule Lagrange.Hosting.Publish.Candidate do
   @doc "Where `slot`'s application answers from this host, or `nil`."
   @spec address(module(), struct(), Slots.serving()) :: {:ok, String.t() | nil} | {:error, term()}
   def address(mechanism, record, slot) do
-    ExSandbox.address(mechanism, Slots.sandbox(record), Slots.port(slot, record.service_port))
+    sandbox = Slots.sandbox(record)
+
+    Links.address(
+      sandbox.id,
+      ExSandbox.address(mechanism, sandbox, Slots.port(slot, record.service_port))
+    )
   end
 
   @doc """

@@ -1,0 +1,18 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-577/S1
+    test: test/lagrange/loop/deps_refresh_trigger_test.exs
+    app: lagrange_loop
+  - id: deployment/FR-432/S1
+    test: test/loop_host_hex_cache_test.exs
+    app: lagrange_host
+  - id: deployment/FR-432/S2
+    test: test/loop_host_hex_cache_test.exs
+    app: lagrange_host

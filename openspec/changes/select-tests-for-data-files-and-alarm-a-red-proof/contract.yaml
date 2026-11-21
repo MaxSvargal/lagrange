@@ -1,0 +1,42 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1434/S1
+    test: test/gatehouse/tests/closure_priv_test.exs
+    app: gatehouse
+  - id: testing/FR-1434/S2
+    test: test/gatehouse/tests/closure_priv_test.exs
+    app: gatehouse
+  - id: testing/FR-1434/S3
+    test: test/gatehouse/tests/closure_priv_test.exs
+    app: gatehouse
+  - id: testing/FR-1435/S1
+    test: test/gatehouse/complexity_block_test.exs
+    app: gatehouse
+  - id: testing/FR-1435/S2
+    test: test/gatehouse/complexity_block_test.exs
+    app: gatehouse
+  - id: testing/FR-1435/S3
+    test: test/gatehouse/complexity_block_test.exs
+    app: gatehouse
+  - id: testing/FR-1435/S4
+    test: test/gatehouse/complexity_block_test.exs
+    app: gatehouse
+  - id: deployment/FR-514/S1
+    test: test/loop_host_green_alarm_test.exs
+    app: lagrange_host
+  - id: deployment/FR-514/S2
+    test: test/loop_host_green_alarm_test.exs
+    app: lagrange_host
+  - id: deployment/FR-514/S3
+    test: test/loop_host_green_alarm_test.exs
+    app: lagrange_host
+  - id: deployment/FR-514/S4
+    test: test/loop_host_green_alarm_test.exs
+    app: lagrange_host

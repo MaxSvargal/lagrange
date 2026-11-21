@@ -1,0 +1,18 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-573/S1
+    test: test/lagrange/loop/escalate_items_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-573/S2
+    test: test/lagrange/loop/escalate_items_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-574/S1
+    test: test/lagrange/loop/item_age_metrics_test.exs
+    app: lagrange_loop

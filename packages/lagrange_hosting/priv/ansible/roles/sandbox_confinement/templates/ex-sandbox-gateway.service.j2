@@ -1,17 +1,25 @@
 # deployment/FR-091. Managed by ops/ansible (role confinement, gateway).
+{% set gateway_user = lagrange_gateway_unit_user | default(lagrange_product) %}
+{% set gateway_uid = lagrange_gateway_unit_uid | default(lagrange_uid) %}
 [Unit]
 Description=ex_sandbox gateway for the product's sandboxes
-Wants=user@{{ lagrange_uid }}.service
-After=user@{{ lagrange_uid }}.service network-online.target
+Wants=user@{{ gateway_uid }}.service
+After=user@{{ gateway_uid }}.service network-online.target
 ConditionPathExists={{ lagrange_gateway_root }}/current/bin/ex_sandbox_gateway
+{% if lagrange_gateway_unit_bind | default('') | length > 0 %}
+RequiresMountsFor={{ lagrange_gateway_unit_bind.split(':')[0] }}
+{% endif %}
 
 [Service]
-User={{ lagrange_product }}
-Group={{ lagrange_product }}
+User={{ gateway_user }}
+Group={{ gateway_user }}
 Slice={{ lagrange_product }}-gateway.slice
 Environment=LANG=C.UTF-8
-Environment=XDG_RUNTIME_DIR=/run/user/{{ lagrange_uid }}
-Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ lagrange_uid }}/bus
+Environment=XDG_RUNTIME_DIR=/run/user/{{ gateway_uid }}
+Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ gateway_uid }}/bus
+{% if lagrange_gateway_unit_bind | default('') | length > 0 %}
+BindPaths={{ lagrange_gateway_unit_bind }}
+{% endif %}
 ExecStart=/usr/bin/unshare --user --map-auto --map-root-user -- {{ lagrange_gateway_root }}/current/bin/ex_sandbox_gateway start
 LimitNOFILE=65536
 KillSignal=SIGTERM
