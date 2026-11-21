@@ -1,6 +1,6 @@
 ## Why
 
-The tree analysis steps of `precommit` (`source_rules`, `tree_guards`, `registries`, `gettext`, `boundary.packages`, `prompt_names`) read the whole tree on every run in a fresh worktree, although a lane commit changes a handful of files. They are the largest cost and the largest source of step flakes in the gate. A step pass is keyed by the whole tree closure, so one changed file invalidates all of it. The blob sha of each file is free (`git ls-files -s`), and keyed by blob most of the work is a cache hit.
+The tree analysis steps of `precommit` (`source_rules`, `tree_guards`, `registries`, `gettext`, `boundary.packages`, `prompt_names`) read the whole tree on every run in a fresh worktree, although a lane commit changes a handful of files. They are the largest cost and the largest source of step flakes in the gate. A step pass is keyed by the whole tree closure (`packages/gatehouse/lib/gatehouse/step_key.ex:35`), so one changed file invalidates all of it. Evidence below. The blob sha of each file is free (`git ls-files -s`), and keyed by blob most of the work is a cache hit.
 
 ## Evidence
 
@@ -15,9 +15,9 @@ Estimate (not measured): about 100 s wall per precommit, about 340 wall minutes 
 
 ## What Changes
 
-- A per-file step (`source_rules`, `tree_guards`, `prompt_names`) keeps its verdict per (blob sha, rule set hash, tool version) in a cache in the git common dir, shared by all worktrees of the repository, and checks only the files whose key has no entry (`gates/FR-063`).
-- A whole-tree step (`registries`, `boundary.packages`) keys its pass by the inputs it reads, so a change that touches none of them reuses the pass. `gettext` extracts only when a file with gettext calls changed (`gates/FR-064`).
-- A cold run in `prepush` ignores the cache and stays the oracle (`gates/FR-065`).
+- A per-file step (`source_rules`, `tree_guards`, `prompt_names`) keeps its verdict per (blob sha, rule set hash, tool version) in a cache in the git common dir, shared by all worktrees of the repository, and checks only the files whose key has no entry (`gates/FR-071`).
+- A whole-tree step (`registries`, `boundary.packages`) keys its pass by the inputs it reads, so a change that touches none of them reuses the pass. `gettext` extracts only when a file with gettext calls changed (`gates/FR-072`).
+- A cold run in `prepush` ignores the cache and stays the oracle (`gates/FR-073`).
 
 ## Non-Goals
 
@@ -30,6 +30,9 @@ Estimate (not measured): about 100 s wall per precommit, about 340 wall minutes 
 
 ## Consumers
 
-- Every product that runs the Lagrange gate ladder: a one-file commit runs the six steps over that file and its dependents, not the tree.
+- Lagrange's own precommit, on a one-file commit: the six steps check that file and its dependents, not the tree (`packages/gatehouse/lib/gatehouse/step_key.ex`).
   Cost: a cache directory in the git common dir; a stale cache could give a wrong green, so the cold `prepush` run guards it.
   Escape hatch: `--no-step-cache` runs the steps cold.
+- RESHER's precommit, on a lane commit that touches a few files: the same steps over the same cache (`packages/gatehouse/lib/gatehouse/steps.ex`).
+  Cost: the first run in a fresh clone is cold.
+  Escape hatch: the same.
