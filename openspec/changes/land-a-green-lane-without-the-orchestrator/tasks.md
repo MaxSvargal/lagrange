@@ -8,8 +8,11 @@
 
 ## 2. The lead time
 
-- [ ] 2.1 Write `coding-loop/FR-683/S1` and `S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/land_lead_time_test.exs`, with the queue entry's `queued` and a fixture log written directly; red on the base, where a landed outcome has no `lead_s`. Then add design D3 to `Gatehouse.OpenSpec.Land`. Oracle: a lead taken from the newest head's time fails S1; a median over failed outcomes too fails S2. {tokens: 40000}
-  Verify: `cd packages/gatehouse_openspec && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/open_spec/land_lead_time_test.exs` green.
+- [x] 2.1 Write `coding-loop/FR-683/S1` and `S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/land_lead_time_test.exs`, with the queue entry's `queued` and a fixture log written directly; red on the base, where a landed outcome has no `lead_s`. Then add design D3 to `Gatehouse.OpenSpec.Land`. Oracle: a lead taken from the newest head's time fails S1; a median over failed outcomes too fails S2. {tokens: 40000}
+  Verify: `cd packages/gatehouse_openspec && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/open_spec/land_lead_time_test.exs` green (2 tests, 0 failures; with the land tests 10).
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/land/store.ex -- `put/2` took the new head's `queued` instead of keeping the first
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/land_lead_time_test.exs -- "the lead time runs from the first queue entry, not the newest head"
+  Result: a p90 at rank `ceil(0.5 * N)` failed "status prints the median and p90 lead over the landed outcomes" alone.
 
 ## 3. The after-landing commands
 

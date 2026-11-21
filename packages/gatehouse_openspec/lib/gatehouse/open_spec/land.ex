@@ -17,7 +17,9 @@ defmodule Gatehouse.OpenSpec.Land do
   afterwards (`testing/FR-1340`), by the prune of `testing/FR-1060`; the
   lines it printed ride in the outcome's `"pruned"`. A branch landed for its
   owner is left to the owner, whose worktree it still reads.
-  `command/3` is `mix gatehouse.land`.
+  A landed outcome carries `queued`, when its branch was first queued, and
+  `lead_s`, the seconds since (`coding-loop/FR-683`); `status/1` reports
+  their median and p90. `command/3` is `mix gatehouse.land`.
   """
   @moduledoc tier: :internal
 
@@ -26,6 +28,8 @@ defmodule Gatehouse.OpenSpec.Land do
 
   @attempts 3
   @last 10
+  @lead_landings 20
+  @log_window 500
   @poll_ms 1_000
 
   @doc """
@@ -255,11 +259,27 @@ defmodule Gatehouse.OpenSpec.Land do
   end
 
   defp outcome(entry, kind, fields) do
+    time = now()
+
     entry
     |> Map.take(["branch", "change", "lane"])
-    |> Map.merge(%{"outcome" => kind, "head" => entry["head"], "time" => now()})
+    |> Map.merge(%{"outcome" => kind, "head" => entry["head"], "time" => time})
+    |> Map.merge(lead(kind, entry["queued"], time))
     |> Map.merge(fields)
   end
+
+  # `coding-loop/FR-683`: a landing carries the time its branch was first
+  # queued and the whole seconds since.
+  defp lead("landed", queued, time) when is_binary(queued) do
+    with {:ok, from, _} <- DateTime.from_iso8601(queued),
+         {:ok, to, _} <- DateTime.from_iso8601(time) do
+      %{"queued" => queued, "lead_s" => DateTime.diff(to, from)}
+    else
+      _ -> %{}
+    end
+  end
+
+  defp lead(_kind, _queued, _time), do: %{}
 
   defp base(_root, base) when is_binary(base), do: base
 
@@ -273,10 +293,17 @@ defmodule Gatehouse.OpenSpec.Land do
   end
 
   @doc """
-  The lander, the queue in order and the last ten outcomes of the
-  repository holding `root`.
+  The lander, the queue in order, the last ten outcomes and the lead time
+  (`coding-loop/FR-683`: the median and p90 seconds over the last 20
+  landings that carry one, nil before the first) of the repository holding
+  `root`.
   """
-  @spec status(Path.t()) :: %{lander: map() | nil, queue: [map()], outcomes: [map()]}
+  @spec status(Path.t()) :: %{
+          lander: map() | nil,
+          queue: [map()],
+          outcomes: [map()],
+          lead: %{median_s: integer(), p90_s: integer(), count: pos_integer()} | nil
+        }
   def status(root) do
     dir = Store.dir(root)
     lock = Lock.read(dir)
@@ -284,8 +311,30 @@ defmodule Gatehouse.OpenSpec.Land do
     %{
       lander: if(Lock.live?(lock), do: lock),
       queue: Store.entries(dir),
-      outcomes: Store.outcomes(dir, @last)
+      outcomes: Store.outcomes(dir, @last),
+      lead: lead(dir)
     }
+  end
+
+  defp lead(dir) do
+    leads =
+      for %{"outcome" => "landed", "lead_s" => s} when is_integer(s) <-
+            Store.outcomes(dir, @log_window),
+          do: s
+
+    case leads |> Enum.take(-@lead_landings) |> Enum.sort() do
+      [] ->
+        nil
+
+      sorted ->
+        count = length(sorted)
+
+        %{
+          median_s: Enum.at(sorted, div(count - 1, 2)),
+          p90_s: Enum.at(sorted, ceil(0.9 * count) - 1),
+          count: count
+        }
+    end
   end
 
   @doc """
@@ -333,7 +382,7 @@ defmodule Gatehouse.OpenSpec.Land do
     end
   end
 
-  defp render(%{lander: lander, queue: queue, outcomes: outcomes}) do
+  defp render(%{lander: lander, queue: queue, outcomes: outcomes, lead: lead}) do
     lander_line =
       case lander do
         nil ->
@@ -351,7 +400,7 @@ defmodule Gatehouse.OpenSpec.Land do
       end)
 
     Enum.join(
-      [lander_line, "queue (#{length(queue)}):" | queue_lines] ++
+      [lander_line, lead_line(lead), "queue (#{length(queue)}):" | queue_lines] ++
         ["last outcomes:" | Enum.map(outcomes, &("  " <> describe(&1)))],
       "\n"
     )
@@ -367,11 +416,21 @@ defmodule Gatehouse.OpenSpec.Land do
 
   defp describe(o), do: "#{o["time"]} failed #{o["branch"]} at #{o["step"]}: #{o["finding"]}"
 
+  defp lead_line(nil), do: "lead: none yet"
+
+  defp lead_line(%{median_s: median, p90_s: p90, count: count}),
+    do: "lead: median #{minutes(median)} min, p90 #{minutes(p90)} min over #{count} landings"
+
+  defp minutes(seconds), do: div(seconds + 30, 60)
+
   defp default("", text), do: text
   defp default(text, _), do: text
 
   defp short(nil), do: "-"
   defp short(sha), do: String.slice(sha, 0, 9)
 
-  defp now, do: DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+  defp now do
+    clock = Gatehouse.Config.override(:land_now) || (&DateTime.utc_now/0)
+    clock.() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+  end
 end
