@@ -98,7 +98,7 @@ if [ "$gate" = heavy ]; then
   cd "$LANE_GATE_CLONE" || die "no clone at $LANE_GATE_CLONE; converge the loop host"
   # The row env reaches the answer as it reaches a run, so a report names the heavy seats the host runs
   # (deployment/FR-458, testing/FR-1347).
-  for name in ${LANE_GATE_ENV:-}; do export "$name"; done
+  for name in ${LANE_GATE_ENV:-}; do export "${name?}"; done
   err="$(mktemp)"
   "$LANE_GATE_AS" -e -s mix gatehouse.heavy "$@" 2>"$err" && { rm -f "$err"; exit 0; }
   c=$?
