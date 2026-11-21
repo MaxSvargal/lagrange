@@ -29,7 +29,7 @@ defmodule Lagrange.RuntimeDepsEnvTest do
            ]
   end
 
-  @tag subject: "Lagrange.RuntimeDepsEnv/every-package-declares-runtime-deps-with-env"
+  @tag subject: "testing/FR-1464/every-package-declares-runtime-deps-with-env"
   test "every package declares its runtime Lagrange dependencies with env: Mix.env()" do
     runtime = runtime_packages()
 
