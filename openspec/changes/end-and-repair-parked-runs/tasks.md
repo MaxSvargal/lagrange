@@ -19,6 +19,7 @@
   Fault-injection: `Claims.read/1` back to one `IdClaims.info/4` fetch per claim / Caught-by: S1, status not done within 60 s.
   Fault-injection: `command/2` runs `app.config` without `BuildLock.report/3` / Caught-by: S2, no report with the holder's pid and command line.
   Fault-injection: `BuildLock.holder/1` does not skip this process's own pid / Caught-by: S3, the report names the waiter once it holds the lock.
+  Fault-injection: `configure/0` runs `app.config` without `--no-compile`, so a loop command compiles the product under the checkout's build lock (dev1, 2026-11-21, nine minutes for four runs) / Caught-by: `cli_build_lock_test.exs:180` "a loop command does not compile the product's sources", the probe compiler ran (SCR-003 for S2's wording).
 - [ ] 3.3 Write `coding-loop/FR-508/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/restore_attic_test.exs` over a fixture repository; S1 is red on the base, where the second answer fails with "local changes would be overwritten". Then add the attic write in the runner's end path and the check at the start of an answer, a delivery, a base merge and a turn (design D6). Verify S1 to S3 and the existing `coding-loop/FR-494` scenarios. Oracle: an attic write without untracked files loses one file and fails S2; acting on a worktree a live run holds fails S3.
 
 ## 4. The skill and the gates

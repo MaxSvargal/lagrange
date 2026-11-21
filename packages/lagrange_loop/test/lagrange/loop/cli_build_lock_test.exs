@@ -139,6 +139,51 @@ defmodule Lagrange.Loop.CliBuildLockTest do
     assert_receive {^port, {:exit_status, 0}}, 30_000
   end
 
+  defmodule Product do
+    @moduledoc false
+    def project do
+      dir = :persistent_term.get({__MODULE__, :dir})
+
+      [
+        app: :lagrange_loop_fixture_product,
+        version: "0.1.0",
+        compilers: [:fixture_probe],
+        build_path: Path.join(dir, "_build"),
+        prune_code_paths: false
+      ]
+    end
+  end
+
+  defmodule :"Elixir.Mix.Tasks.Compile.FixtureProbe" do
+    @moduledoc false
+    use Mix.Task.Compiler
+
+    @impl true
+    def run(_args) do
+      send(:persistent_term.get({Product, :test}), :product_compiled)
+      {:noop, []}
+    end
+  end
+
+  # A product whose sources need compiling: its one compiler reports a run.
+  defp product!(dir) do
+    :persistent_term.put({Product, :dir}, dir)
+    :persistent_term.put({Product, :test}, self())
+    Mix.Project.push(Product, Path.join(dir, "mix.exs"))
+    on_exit(fn -> Mix.Project.pop() end)
+  end
+
+  # guards: coding-loop/FR-509 (SCR-003) a loop command in a product
+  # checkout whose sources moved does not compile the product
+  @tag timeout: 120_000
+  test "a loop command does not compile the product's sources", %{dir: dir} do
+    root = repo!(dir, %{"c" => planned()})
+    product!(dir)
+
+    assert command(root, ["status"]) == 0
+    refute_received :product_compiled
+  end
+
   @tag scenario: "coding-loop/FR-509/S3"
   @tag timeout: 120_000
   test "a holder that does not move is named, again while it holds, then the lock is taken" do

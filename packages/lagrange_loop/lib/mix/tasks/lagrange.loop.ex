@@ -252,6 +252,27 @@ defmodule Mix.Tasks.Lagrange.Loop do
   @impl Mix.Task
   def run(args), do: command(args, [])
 
+  # `coding-loop/FR-509`: configures the apps without compiling the
+  # project's own sources, and without its consolidated protocols, which
+  # may predate the dependencies Mix compiled to find this task.
+  defp configure do
+    case Mix.Task.run("app.config", ["--no-compile", "--no-validate-compile-env"]) do
+      :noop -> :ok
+      _ -> unconsolidate(Mix.Project.consolidation_path())
+    end
+  end
+
+  defp unconsolidate(consolidated) do
+    Code.delete_path(consolidated)
+
+    with {:ok, files} <- File.ls(consolidated) do
+      for "Elixir." <> _ = file <- files, module = String.to_atom(Path.rootname(file)) do
+        :code.purge(module)
+        :code.delete(module)
+      end
+    end
+  end
+
   @doc false
   # `args` as `run/1` takes them, from the `:surface` given (default
   # `cli`), with `:runner` merged into the options of a run `answer` resumes.
@@ -260,7 +281,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     Process.put(@context, context)
     {opts, rest, invalid} = OptionParser.parse(args, strict: @switches)
     switches!(List.first(rest), opts, invalid)
-    Lagrange.Loop.BuildLock.report(Mix.Project.build_path(), fn -> Mix.Task.run("app.config") end)
+    Lagrange.Loop.BuildLock.report(Mix.Project.build_path(), &configure/0)
     staging = opts[:staging] == true
     unprioritized = opts[:unprioritized] == true
     steward = opts[:steward] == true
