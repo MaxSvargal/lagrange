@@ -20,4 +20,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit` and `openspec validate align-the-test-template-with-the-products-lock --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [x] 3.1 Run `mix precommit` and `openspec validate align-the-test-template-with-the-products-lock --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}

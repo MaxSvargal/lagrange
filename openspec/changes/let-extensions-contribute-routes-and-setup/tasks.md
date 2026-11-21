@@ -36,7 +36,7 @@
 
 ## 6. Gates
 
-- [ ] 6.1 `mix precommit`, the kernel, web kit, admin kit and hosting suites, and `mix openspec.check` are green.
+- [x] 6.1 `mix precommit`, the kernel, web kit, admin kit and hosting suites, and `mix openspec.check` are green.
 
 ## 7. Products (after the pin)
 
