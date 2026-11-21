@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-21
-status: draft
+status: approved
 level: process
 depends_on: [detach-a-remote-gate-run-and-attach-by-id, route-heavy-runs-to-every-check-host-of-the-fleet]
 blast_radius: contained
