@@ -40,7 +40,8 @@ None.
   - `apps/axonn/lib/axonn/design/stage_jobs.ex` reads `Runs.stages/2` for an engine capture;
   - `apps/axonn/lib/axonn/design/capture/runs.ex` calls `cancel_queued_stages/2`;
   - `apps/axonn/lib/axonn/studio/workers/send_held_brief_now_worker.ex` calls `Jobs.list/3`;
-  - `apps/axonn/lib/axonn/design/capture/stages.ex` calls `Jobs.cancel/3` once its workers are tenant workers (open question 1);
+  - the four capture workers under `apps/axonn/lib/axonn/design/workers/` become `TenantWorker`s carrying `tenant_id`, with a migration that writes it into unfinished capture jobs (design D5);
+  - `apps/axonn/lib/axonn/design/capture/stages.ex` calls `Jobs.cancel/3`, and every place that queues a capture job passes `tenant_id`;
   - `ops/seams.exs` loses four `raw_ecto` entries.
 - **Reelsberry:** none.
 

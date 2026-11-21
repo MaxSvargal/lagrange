@@ -5,7 +5,7 @@
 
 ## 2. Tenant jobs
 
-- [ ] 2.1 Write `tenancy/FR-041/S1` to `S3` in `packages/lagrange_kernel/test/lagrange/tenancy/jobs_test.exs`, then add `Lagrange.Tenancy.Jobs` (tier `:extension`) by design D3. Verify the three scenarios and the kernel's tenant worker tests. Oracle: S1 fails when the tenant filter is dropped. {tokens: 35000}
+- [ ] 2.1 Write `tenancy/FR-041/S1` to `S4` in `packages/lagrange_kernel/test/lagrange/tenancy/jobs_test.exs`, then add `Lagrange.Tenancy.Jobs` (tier `:extension`) by design D3. Verify the four scenarios and the kernel's tenant worker tests. Oracle: S1 fails when the tenant filter is dropped, and S4 fails when a `nil` value is compared as a string. {tokens: 35000}
 
 ## 3. Gates
 
@@ -14,11 +14,12 @@
 ## 4. Products (after the pin)
 
 - [ ] 4.1 Axonn: in one commit,
-  - read an engine capture's stages through `Runs.stages/2` in `apps/axonn/lib/axonn/design/stage_jobs.ex`, keeping the design workers' query only if open question 1 is answered (b);
+  - read an engine capture's stages through `Runs.stages/2` in `apps/axonn/lib/axonn/design/stage_jobs.ex`;
   - call `cancel_queued_stages/2` from `place/2` in `apps/axonn/lib/axonn/design/capture/runs.ex`;
   - call `Jobs.list/4` in `SendHeldBriefNowWorker.sending/1`, moving its former name into Axonn's extension `renamed_workers/0`;
-  - call `Jobs.cancel/3` in `Capture.Stages.cancel_page/2` under answer (a);
+  - make `CaptureWorker`, `AnalyseWorker`, `AdaptWorker` and `CompareWorker` `TenantWorker`s, pass `tenant_id` wherever `Capture.Stages` queues them, and add a migration that writes each unfinished capture job's tenant into its args (design D5);
+  - call `Jobs.cancel/3` in `Capture.Stages.cancel_page/2`, with `"pass" => nil` for `:fixing`;
   - delete each replaced `raw_ecto` entry in `ops/seams.exs`.
 
-  Verify the Axonn suites the touched files map to, and a capture page that shows a waiting stage. Oracle: `ops/seams.exs` holds no `oban_jobs` reason for a replaced file, and its ratchet passes. {tokens: 50000}
+  Verify the Axonn suites the touched files map to, a capture page that shows a waiting stage, and a capture queued before the migration that still finishes after it. Oracle: `ops/seams.exs` holds no `oban_jobs` reason for a replaced file, and its ratchet passes. {tokens: 50000}
 - [ ] 4.2 Reelsberry: confirm that no `lib` file names `StageWorker` or queries `oban_jobs`, and record the search in the task's commit. Verify the search output. Oracle: the search lists nothing. {tokens: 3000}
