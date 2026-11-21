@@ -110,6 +110,13 @@ step's body is Axonn's, moved unchanged.
 Rejected: the boot step in the kernel. It would ship a hosting concern to
 every product.
 
+Axonn's release step also writes a `LAGRANGE_COMMIT` file, the framework
+checkout's commit from `lagrange_commit/0`
+(`axonn@3c750c545:mix.exs:137-160`), and nothing in Axonn or Lagrange reads
+it. Adoption deletes the writer and the file with
+it (task 5.3), and Axonn's `COMMIT` then takes the variable before git as
+`deployment/FR-517/S1` grades.
+
 ### D5. The example env is a reading of the Names table
 
 `Lagrange.Product.Names.rows/1` already holds each registered row's

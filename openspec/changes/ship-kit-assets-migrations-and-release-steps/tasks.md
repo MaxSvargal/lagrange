@@ -42,6 +42,7 @@
   - `mix precommit` exits 0.
 
   {no-behavior: product adoption graded by FR-321, FR-329, FR-330, FR-517, FR-009 and FR-1463} {tokens: 40000}
+- [ ] 5.3 After 5.2, Axonn: build a release with `LAGRANGE_RELEASE_COMMIT` set to a sha other than HEAD (design D4). Verify the release holds no `LAGRANGE_COMMIT` file, its `COMMIT` holds the variable's sha, `git grep -n 'LAGRANGE_COMMIT\b\|lagrange_commit' -- mix.exs` prints nothing, and with the variable unset `COMMIT` holds HEAD. {no-behavior: product adoption graded by FR-517} {tokens: 8000}
 
 ## 6. Gates
 
