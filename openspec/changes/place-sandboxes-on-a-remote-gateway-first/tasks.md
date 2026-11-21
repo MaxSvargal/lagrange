@@ -2,6 +2,8 @@
 
 - [x] 1.1 {no-behavior: a recorded owner decision} Owner decision 2026-11-21 (in chat, given in Russian, recorded in English): move the sandboxes to the server loop@217.194.148.240 and use the current host only when that one is full. Approved by the orchestrator under standing items 13 and 17; row in `~/.claude/orchestrator/decisions.tsv`.
   Verify: the owner's words and the decisions.tsv row.
+- [x] 1.2 {no-behavior: a recorded owner decision} Owner answer 2026-11-21 in chat («Ок»), relayed by the orchestrator: the workspace reaches gw1 as an NFSv4 export of `/var/lib/<product>/tenants` over WireGuard, and the gateway release is installed on gw1 in this change despite its overlap with `lagrange-hosting-owns-its-gateway`. Recorded in design D5 and D6.
+  Verify: the orchestrator's relay of the owner's answer.
 
 ## 2. Placement and eviction
 
@@ -22,7 +24,8 @@
   Caught-by: packages/lagrange_hosting/test/lagrange/hosting/beam/links_test.exs -- `sandbox/FR-338/S1` red
 - [x] 3.2 {no-behavior: in this repository; graded by the ex_sandbox routing test} ex_sandbox: route a sandbox's requests to the client its route names, context functions through the same client, `list_running/0` over every client; local branch `route-requests-to-several-gateways` in the ex_sandbox repository, not pushed; oracle: `test/gateway/routing_test.exs` there.
   Verify: ex_sandbox `mix test test/gateway/routing_test.exs test/gateway/gateway_test.exs` 15/15 green, `mix compile --warnings-as-errors` clean.
-- [ ] 3.3 Release ex_sandbox with 3.2 (the owner's push) and move the pins in Lagrange and the products. Verify: `Links.routing?/0` is true in the product's release.
+- [x] 3.3 {no-behavior: a dependency pin} Release ex_sandbox with 3.2 (the owner's push) and move the pins in Lagrange and the products. Verify: `Links.routing?/0` is true in the product's release.
+  Verify: ex_sandbox v1.13.0 (b858472) released by the owner; Lagrange's three `mix.exs` pins and `mix.lock` moved to it; `Links.routing?/0` answers true under it; lagrange_hosting 682/682, lagrange_browser 41/41, lagrange_model_access 765/765 green. The products' pins are the orchestrator's, with the Lagrange pin.
 
 ## 4. Host parts
 
