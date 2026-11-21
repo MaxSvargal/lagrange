@@ -14,7 +14,12 @@
   Verify: `cd packages/lagrange_web_kit && mix test test/mix/tasks/lagrange_web_kit_upgrade_test.exs` S4 and FR-417/S1, S2, S4 pass. FR-417/S3 ("a second run writes no file") and `agent_cursors_upgrade_test.exs` fail on the base ca862c15d alone as well. The step is keyed to f7f6ed7b and wires only a product that has an `app.css`.
   Fault-injection: packages/lagrange_web_kit/lib/mix/tasks/lagrange_web_kit.upgrade.ex -- add_import/1 inserted the import without the `String.contains?(css, "lagrange_sources.css")` check
   Caught-by: packages/lagrange_web_kit/test/mix/tasks/lagrange_web_kit_upgrade_test.exs -- "the upgrade wires the sources file once"
-- [ ] 1.4 Write `platform/FR-331/S1` to `S3` first in `packages/lagrange_kernel/test/lagrange/product/wiring_test.exs`, red while Wiring reads only `lagrange.exs` uses. Then add the config and stylesheet clauses (design D2). Verify S1 to S3, the Wiring suite, and `platform/FR-079/S1` on a fresh starter. Oracle: S2 passes when stylesheets are skipped, unless the clause reads `assets/**/*.css`. {tokens: 20000}
+- [x] 1.4 Write `platform/FR-331/S1` to `S3` first in `packages/lagrange_kernel/test/lagrange/product/wiring_test.exs`, red while Wiring reads only `lagrange.exs` uses. Then add the config and stylesheet clauses (design D2). Verify S1 to S3, the Wiring suite, and `platform/FR-079/S1` on a fresh starter. Oracle: S2 passes when stylesheets are skipped, unless the clause reads `assets/**/*.css`. {tokens: 20000}
+  Verify: `cd packages/lagrange_kernel && mix test test/lagrange/product/wiring_test.exs` 28 of 28, with FR-331/S1 to S3 and `platform/FR-079/S1` on a fresh starter. A config line that an import finding already names gets no second finding. S2's "`mix compile` still exits 0" holds by construction: no build step calls `Wiring.findings/1`.
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/product/wiring.ex -- path_forms/1 returned the config findings only, skipping stylesheets
+  Caught-by: packages/lagrange_kernel/test/lagrange/product/wiring_test.exs -- "a stylesheet source into the checkout is named"
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/product/wiring.ex -- the config clause dropped `text =~ "LAGRANGE_PATH"`
+  Caught-by: packages/lagrange_kernel/test/lagrange/product/wiring_test.exs -- "a config read of the variable is named"
 
 ## 2. Layers (`platform/FR-329`, `platform/FR-330`)
 
