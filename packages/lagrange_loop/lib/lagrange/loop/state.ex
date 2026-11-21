@@ -5,13 +5,14 @@ defmodule Lagrange.Loop.State do
   reader, home, schema and writer, and the check that every writer the
   loop or the orchestrator skill names has a row, that `run` state lives
   in the loop store, and that a view has only its renderer as writer.
+  The table is the loop's contribution to `Gatehouse.Store`
+  (`coding-loop/FR-705`).
   """
   @moduledoc tier: :internal
 
   alias Lagrange.Loop.Store.LedgerRule
 
-  @columns ~w(kind class lifetime reader home schema writer)a
-  @classes ~w(truth run preference view)
+  @columns ~w(kind class lifetime reader home schema writer path merge)a
   @store "loop store"
 
   @doc "The shipped table."
@@ -24,9 +25,25 @@ defmodule Lagrange.Loop.State do
     do:
       Application.app_dir(:gatehouse_openspec, "priv/claude_plugin/skills/lagrange-orchestrator")
 
-  @doc "The four classes."
+  @doc "The classes of the store register."
   @spec classes() :: [String.t()]
-  def classes, do: @classes
+  def classes, do: Gatehouse.Store.classes()
+
+  @doc "The table's rows as `Gatehouse.Store` rows."
+  @spec stores(Path.t()) :: [map()]
+  def stores(path \\ table()) do
+    for row <- rows(path),
+        do: %{
+          id: row.kind,
+          path: row.path,
+          class: row.class,
+          schema: row.schema,
+          writer: row.writer,
+          readers: row.reader,
+          retention: row.lifetime,
+          merge: row.merge
+        }
+  end
 
   @doc "The rows of the table at `path`, as maps keyed by column."
   @spec rows(Path.t()) :: [%{atom() => String.t()}]
@@ -79,8 +96,8 @@ defmodule Lagrange.Loop.State do
 
   defp row_failures(%{kind: kind, class: class} = row) do
     cond do
-      class not in @classes ->
-        ["#{kind}: class #{inspect(class)} is none of #{Enum.join(@classes, ", ")}"]
+      class not in classes() ->
+        ["#{kind}: class #{inspect(class)} is none of #{Enum.join(classes(), ", ")}"]
 
       class == "run" and row.home != @store ->
         ["#{kind}: run state has the home #{row.home}; run state lives in the #{@store}"]

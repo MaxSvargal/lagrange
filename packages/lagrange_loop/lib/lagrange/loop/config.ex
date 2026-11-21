@@ -169,6 +169,9 @@ defmodule Lagrange.Loop.Config do
   @impl true
   def key, do: :loop
 
+  @doc false
+  def stores, do: Lagrange.Loop.State.stores()
+
   @impl true
   def validate(section) do
     section = Keyword.validate!(section, @defaults)

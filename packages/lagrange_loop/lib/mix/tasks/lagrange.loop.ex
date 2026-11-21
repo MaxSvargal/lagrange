@@ -126,8 +126,10 @@ defmodule Mix.Tasks.Lagrange.Loop do
   line, the command that starts a fresh session from the brief. It takes
   no lock and is refused to a coder or the runner.
 
-  `state classes` prints the table of `priv/state_classes.tsv`
-  (`coding-loop/FR-228`); `state check` exits non-zero naming each writer
+  `state classes` prints the store register of `Gatehouse.Store`, the
+  loop's rows from `priv/state_classes.tsv` (`coding-loop/FR-228`,
+  `coding-loop/FR-705`); `state check` exits non-zero naming a store id
+  contributed twice, each writer
   of the ledger or the orchestrator skill with no row, each `run` kind
   outside the loop store, and each view written by other than its renderer.
   `state memory --dir PATH` lists each memory file of PATH from its name
@@ -455,7 +457,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
         reap(opts, profile)
 
       ["state", "classes"] ->
-        Mix.shell().info(Lagrange.Loop.State.render(Lagrange.Loop.State.rows()))
+        Mix.shell().info(Gatehouse.Store.render(stores!()))
 
       ["state", "check"] ->
         state_check()
@@ -1193,7 +1195,20 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
+  defp stores! do
+    root = Gatehouse.Config.root()
+    config = Gatehouse.Config.read(root)
+    extensions = Enum.uniq([Lagrange.Loop.Config | Keyword.get(config, :extensions, [])])
+
+    case Gatehouse.Store.rows(root, config: Keyword.put(config, :extensions, extensions)) do
+      {:ok, rows} -> rows
+      {:error, duplicates} -> Mix.raise("state:\n" <> Enum.join(duplicates, "\n"))
+    end
+  end
+
   defp state_check do
+    stores!()
+
     case Lagrange.Loop.State.check(Lagrange.Loop.State.rows()) do
       [] -> Mix.shell().info("state: every writer has a class and a home")
       failures -> Mix.raise("state check:\n" <> Enum.join(failures, "\n"))

@@ -26,15 +26,16 @@ defmodule Lagrange.Loop.StateTest do
   test "the table is printed" do
     rows = State.rows()
 
-    assert rows |> Enum.map(& &1.class) |> Enum.uniq() |> Enum.sort() ==
-             Enum.sort(State.classes())
+    classes = rows |> Enum.map(& &1.class) |> Enum.uniq()
+    assert ~w(truth run preference view) -- classes == []
+    assert classes -- State.classes() == []
 
     for row <- rows, column <- [:lifetime, :reader, :home, :schema] do
       assert row[column] not in [nil, ""], "#{row.kind} has no #{column}"
     end
 
     output = capture_io(fn -> Mix.Tasks.Lagrange.Loop.run(["state", "classes"]) end)
-    for class <- State.classes(), do: assert(output =~ class)
+    for class <- classes, do: assert(output =~ class)
     assert State.check(rows) == []
   end
 

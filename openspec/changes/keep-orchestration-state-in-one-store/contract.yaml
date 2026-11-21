@@ -74,8 +74,8 @@ scenarios:
     test: test/lagrange/loop/orchestrator_hold_test.exs
     app: lagrange_loop
   - id: coding-loop/FR-705/S1
-    test: test/gatehouse/stores_test.exs
-    app: gatehouse
+    test: test/lagrange/loop/stores_test.exs
+    app: lagrange_loop
   - id: coding-loop/FR-705/S2
     test: test/gatehouse/stores_test.exs
     app: gatehouse
