@@ -16,6 +16,10 @@
   Verify: `cd packages/lagrange_host && mix test test/host_fleet_add_test.exs` green.
   Fault-injection: every other host converged instead of `Fleet.sharing/2`
   Caught-by: `deployment/FR-481/S1` (`other` converged)
+- [x] 1.5 After 1.4, write `deployment/FR-481/S3` first in `packages/lagrange_host/test/host_fleet_add_test.exs`; red while `add` takes any name. Then refuse a name the new host repository's inventory does not hold, before the scan. Oracle: the converge of 130 on 2026-11-21 refused `dev-130` after the row was written, as `dev-server` is its inventory name. {tokens: 15000}
+  Verify: `cd packages/lagrange_host && mix test test/host_fleet_add_test.exs` green.
+  Fault-injection: the inventory check removed from `Mix.Tasks.Host.Fleet.add/4`
+  Caught-by: `deployment/FR-481/S3` (the add returns `:ok`)
 
 ## 2. Real hosts
 
