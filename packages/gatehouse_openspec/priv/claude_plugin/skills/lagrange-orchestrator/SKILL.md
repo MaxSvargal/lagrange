@@ -283,8 +283,7 @@ tightens targets, and loosening one takes a change
 
 ## References
 
-- `references/tools.md`: every loop tool and mix command you use, with
-  who may call it and when.
+- `references/tools.md`: every loop tool and mix command, who calls it and when.
 - `references/handoff.md`: the brief, the ledger, the `rev`, compaction
   and the hand-off.
 - `references/questions.md`: process, product and escalation, with
@@ -293,6 +292,7 @@ tightens targets, and loosening one takes a change
   proposal; pacing lanes; staging.
 - `references/holds.md`: holds and claims in the loop store, the per-cycle check, parks,
   external resources, and why work stood still.
+- `references/practices.md`: the operating practices, each with its evidence.
 - `references/lanes.md`: lane mode end to end; review and landing go
   through the `lagrange-reviewer` skill, a lane's rules through
   `lagrange-lane-protocol`.

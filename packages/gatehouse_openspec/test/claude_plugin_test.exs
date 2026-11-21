@@ -182,6 +182,43 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
       assert length(String.split(text, "\n")) < 300
     end
 
+    @lessons Path.expand("../../../openspec/lessons.tsv", __DIR__)
+
+    @tag scenario: "coding-loop/FR-411/S1"
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+    test "a practice without its evidence fails naming it", %{tmp_dir: dir} do
+      text = File.read!(Path.join(@orchestrator, "references/practices.md"))
+      copy = Path.join(dir, "practices.md")
+
+      without = Regex.replace(~r/^Evidence: MEASURED 659 commits.*\n/m, text, "")
+      refute without == text
+      File.write!(copy, without)
+
+      assert practice_failures(copy, @lessons) == [
+               "8. Brief from an exact commit: no Evidence line"
+             ]
+
+      File.write!(
+        copy,
+        String.replace(text, "Evidence: MEASURED 659", "Evidence: lessons.tsv row 9999, 659")
+      )
+
+      assert practice_failures(copy, @lessons) == [
+               "8. Brief from an exact commit: lessons.tsv row 9999 does not exist"
+             ]
+    end
+
+    @tag scenario: "coding-loop/FR-411/S2"
+    test "the shipped practices carry their evidence and SKILL.md points at them" do
+      skill = File.read!(Path.join(@orchestrator, "SKILL.md"))
+      practices = Path.join(@orchestrator, "references/practices.md")
+
+      assert practice_failures(practices, @lessons) == []
+      assert length(Regex.scan(~r/^### /m, File.read!(practices))) == 19
+      assert skill =~ "references/practices.md"
+      assert length(String.split(skill, "\n")) < 300
+    end
+
     @tag scenario: "coding-loop/FR-120/S3"
     test "holds no Cyrillic" do
       for file <- Path.wildcard(Path.join(@orchestrator, "**/*.md")) do
@@ -333,6 +370,24 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
           do: "#{skill}: names #{ref}, which does not exist"
 
     name ++ phrases ++ size ++ cyrillic ++ markers ++ references
+  end
+
+  defp practice_failures(file, lessons) do
+    rows =
+      lessons |> File.read!() |> String.split("\n", trim: true) |> Enum.reject(&(&1 =~ ~r/^#/))
+
+    for "### " <> section <- String.split(File.read!(file), ~r/^(?=### )/m),
+        [name | body] = String.split(section, "\n"),
+        failure <- evidence_failures(Enum.find(body, &String.starts_with?(&1, "Evidence:")), rows),
+        do: "#{name}: #{failure}"
+  end
+
+  defp evidence_failures(nil, _rows), do: ["no Evidence line"]
+
+  defp evidence_failures(line, rows) do
+    for [n] <- Regex.scan(~r/lessons\.tsv row (\d+)/, line, capture: :all_but_first),
+        String.to_integer(n) > length(rows),
+        do: "lessons.tsv row #{n} does not exist"
   end
 
   # `verification/FR-1061`: each `lagrange-*` skill holds at least three
