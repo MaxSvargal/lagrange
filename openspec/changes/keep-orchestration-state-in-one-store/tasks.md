@@ -21,9 +21,9 @@
   Caught-by: packages/lagrange_loop/test/lagrange/loop/views_test.exs:38 -- "a render is stable" (coding-loop/FR-230/S1)
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/views.ex -- the check rewrites a drifted file
   Caught-by: packages/lagrange_loop/test/lagrange/loop/views_test.exs:60 -- "a hand edit is detected, not absorbed" (coding-loop/FR-230/S2)
-- [ ] 3.2 Write `coding-loop/FR-230/S3` first as a source test in the same file, then update the orchestrator skill to read the brief and to name the view commands. Verify S3 and `coding-loop/FR-120` to `FR-121` tests. Oracle: a skill line that reads `decisions.tsv` fails S3.
-  Fault-injection: the skill text reads the default view path.
-  Caught-by: `packages/lagrange_loop/test/lagrange/loop/views_test.exs`.
+- [x] 3.2 Write `coding-loop/FR-230/S3` first as a source test in the same file, then update the orchestrator skill to read the brief and to name the view commands. Verify S3 and `coding-loop/FR-120` to `FR-121` tests. Oracle: a skill line that reads `decisions.tsv` fails S3.
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/references/handoff.md -- the skill reads the default decisions view
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/views_test.exs:94 -- "no reader takes a view as input" (coding-loop/FR-230/S3)
 
 ## 4. Memory
 

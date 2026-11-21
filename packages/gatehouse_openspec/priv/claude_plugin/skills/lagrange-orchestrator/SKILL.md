@@ -168,7 +168,7 @@ product if a person using the built product would notice the answer.
 any question, product or escalation, check whether one of these settles
 it: best practice, the user rule, a standing grant of the person, or an
 earlier answer of the person to the same kind of question. If one does,
-act on it, record the source in the decision log, and do not ask. Ask
+act on it, record it as a decision with the source in its evidence, and do not ask. Ask
 only a real trade-off the person might answer either way, or an item no
 grant covers (irreversible, loosening a guard, money, tenants, security,
 production, a push). When the person answers a batch "all as

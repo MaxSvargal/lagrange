@@ -81,4 +81,29 @@ defmodule Lagrange.Loop.ViewsTest do
     assert File.read!(Path.join(views, "decisions.tsv")) == original
     assert Orchestrator.list(root) == ledger
   end
+
+  @tag scenario: "coding-loop/FR-230/S3"
+  test "no reader takes a view as input" do
+    files =
+      Path.wildcard(Path.expand("../../../lib/**/*.ex", __DIR__)) --
+        [Path.expand("../../../lib/lagrange/loop/views.ex", __DIR__)]
+
+    skill = Path.wildcard(Path.join(Lagrange.Loop.State.skill(), "**/*.md"))
+
+    read =
+      ~r/File\.(read|read!|stream!|open|open!)\([^\n]*(Views\.(path|dir)|decisions\.tsv|merge-queue\.md)/
+
+    assert files != [] and skill != []
+
+    for file <- files, text = File.read!(file) do
+      refute text =~ read, "#{file} reads a view file"
+
+      refute text =~ ~r/\.claude\/orchestrator|"\.claude", "orchestrator"/,
+             "#{file} names the view directory"
+    end
+
+    for file <- skill, text = File.read!(file) do
+      refute text =~ ~r/decisions\.tsv|merge-queue\.md/, "#{file} reads a view file"
+    end
+  end
 end

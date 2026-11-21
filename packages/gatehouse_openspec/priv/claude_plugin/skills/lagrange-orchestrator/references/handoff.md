@@ -27,7 +27,15 @@ Write the ledger in the same step as the act it records, never later:
 | the next step of the plan | `ledger put plan KEY TEXT` |
 
 `ledger done KIND KEY` closes a lane, merge or plan entry; `ledger list`
-prints them. TEXT is at most 280 characters.
+prints them. TEXT is at most 280 characters. A decision also takes
+`--data` with `what`, `why`, `evidence` (up to five shas, ledger keys,
+event ids or repository paths) and `undo` (a command, or `none`); a
+reversal adds `reverses` with the earlier key.
+
+The decision log and the merge queue files are views for a person:
+`view decisions` and `view queue` render them from the ledger, and
+`view --check` reports one edited by hand. Never read a view to decide;
+the brief holds the same facts.
 
 ## The rev
 

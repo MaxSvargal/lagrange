@@ -130,7 +130,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
   outside the loop store, and each view written by other than its renderer.
 
   `view decisions` and `view queue` render the ledger's decisions and merge
-  entries to `~/.claude/orchestrator/decisions.tsv` and `merge-queue.md`
+  entries to their default files in the orchestrator's directory
   (or `--out PATH`) behind a header holding the body's hash
   (`coding-loop/FR-230`); `view --check` prints `drifted` with the first
   differing line for a file edited by hand and changes nothing. No command
