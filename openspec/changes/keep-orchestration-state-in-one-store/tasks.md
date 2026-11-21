@@ -41,7 +41,8 @@
 
 ## 6. Gates
 
-- [ ] 6.1 Run `mix gatehouse.openspec.id_next coding-loop --peek` and confirm `coding-loop/FR-228` to `FR-232` are still this change's, renumbering spec, contract and tasks if another change took one. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate keep-orchestration-state-in-one-store --strict`. Verify each exits 0.
+- [x] 6.1 Run `mix gatehouse.openspec.id_next coding-loop --peek` and confirm `coding-loop/FR-228` to `FR-232` are still this change's, renumbering spec, contract and tasks if another change took one. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate keep-orchestration-state-in-one-store --strict`. Verify each exits 0.
+  `id_next coding-loop --peek` gives `coding-loop/FR-724`; `FR-228` to `FR-232` are this change's alone (id collisions: 0). `mix precommit` passed at the 8.5 commit; `mix openspec.check`, `mix gatehouse.stores --check` and the strict validation exit 0. `task_commit` now reads this marker on a note line (`packages/gatehouse_openspec/test/task_commit_test.exs:430`).
   {no-behavior: gate runs; no logic}
 
 ## 7. Standing entries and holds (amendment 2026-11-18)
@@ -55,7 +56,7 @@
 - [x] 7.3 Write `coding-loop/FR-547/S4` first as a source test in `packages/lagrange_loop/test/lagrange/loop/orchestrator_hold_test.exs`; red while `references/holds.md` keeps the register outside the repository. Then rewrite rule 1 and rule 7 of `lagrange-orchestrator/references/holds.md` and the matching `SKILL.md` lines to place holds with `pause --change NAME --lifts COND` and claims with `claim` and `release`, and add the two class rows (`standing` entries as `truth` in `.gatehouse.exs`, holds and claims as `run` in the loop store) to `priv/state_classes.tsv`. Verify S4, `coding-loop/FR-228`'s tests and `test/claude_plugin_test.exs`. Fault-injection plan: keep the "outside the repository" sentence; S4 fails. Oracle: a skill that names `pause --change` but still says to keep a register file passes the first THEN clause and fails the second. {after: 7.2, 1.1} {tokens: 15000}
   Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/references/holds.md -- the "outside the repository" register sentence is kept
   Caught-by: packages/lagrange_loop/test/lagrange/loop/orchestrator_hold_test.exs:94 -- "the skill keeps no holds file" (coding-loop/FR-547/S4)
-- [ ] 7.4 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate keep-orchestration-state-in-one-store --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {after: 7.3} {tokens: 8000}
+- [x] 7.4 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate keep-orchestration-state-in-one-store --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {after: 7.3} {tokens: 8000}
 
 ## 8. Agent stores (amendment 2026-11-21)
 
@@ -87,4 +88,4 @@
   Fault-injection: packages/lagrange_gen/lib/mix/tasks/lagrange.lessons.ex -- the command's own append is refused as a readonly write
   Caught-by: packages/lagrange_gen/test/lagrange_gen/readonly_stores_test.exs:38 -- "a direct append to the lesson journal is refused naming the command; the command appends" (coding-loop/FR-712/S1)
 - [ ] 8.6 After `split-the-platform-and-product-orchestrators` lands its loop, append an `## Amendment` to its proposal that replaces its per-kind `decisions.tsv` with ledger `decision` entries filtered by `repo` and `actor` (`coding-loop/FR-707`). Verify: `openspec validate split-the-platform-and-product-orchestrators --strict` and `mix openspec.check` pass. {no-behavior: amendment text} {after: 8.3} {tokens: 8000}
-- [ ] 8.7 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check`, `mix gatehouse.stores --check` and `openspec validate keep-orchestration-state-in-one-store --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {after: 8.5, 8.6} {tokens: 8000}
+- [x] 8.7 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check`, `mix gatehouse.stores --check` and `openspec validate keep-orchestration-state-in-one-store --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {after: 8.5, 8.6} {tokens: 8000}
