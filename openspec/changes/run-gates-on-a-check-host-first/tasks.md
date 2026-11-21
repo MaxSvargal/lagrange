@@ -7,8 +7,10 @@
 
 ## 2. Commit gate
 
-- [ ] 2.1 After 1.1, write `testing/FR-1456/S1` to `S3` first in `packages/gatehouse/test/gatehouse/commit_gate_ci_test.exs`, with a temp repository, a bare mirror as the seat's remote, a stub `ssh` and a precommit step that writes a marker file; red on the base, where the gate never submits. Then add the check-host branch to `Gatehouse.CommitGate.run/3`. Oracle: recording the host's red as green passes the commit in S2. {tokens: 60000}
+- [x] 2.1 After 1.1, write `testing/FR-1456/S1` to `S3` first in `packages/gatehouse/test/gatehouse/commit_gate_ci_test.exs`, with a temp repository, a bare mirror as the seat's remote, a stub `ssh` and a precommit step that writes a marker file; red on the base, where the gate never submits. Then add the check-host branch to `Gatehouse.CommitGate.run/3`. Oracle: recording the host's red as green passes the commit in S2. {tokens: 60000}
   Verify: `cd packages/gatehouse && mix test test/gatehouse/commit_gate_ci_test.exs test/gatehouse/githooks_commit_gate_test.exs` green.
+  Fault-injection: the host branch matching every started run as green (`{:ran, _green, seat}`) passes the commit in S2.
+  Caught-by: `testing/FR-1456/S2`.
 
 ## 3. Command
 
