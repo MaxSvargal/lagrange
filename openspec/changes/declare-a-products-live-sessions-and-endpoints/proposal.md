@@ -52,6 +52,7 @@ None.
   - `Lagrange.Product.Dsl` gains the `endpoints` section, and `Lagrange.Product.Info` gains `endpoints/1`.
   - `Lagrange.Product.Runtime.config/2` derives the endpoint rows.
   - `Lagrange.Product.Shape.children/1` treats a declared endpoint as wired.
+- **Order:** `LagrangeWeb.Extension.children/1` returns the endpoints only for a product whose `extensions` section lists the web kit. `finish-the-extension-surface-for-products` (`platform/FR-322`) is what tells both products to list it, so it lands first.
 - **Axonn**, once it takes the pin:
   - `apps/axonn_web/lib/axonn_web/router.ex` uses the macro;
   - `apps/axonn/lib/axonn/product.ex` declares the endpoints;
