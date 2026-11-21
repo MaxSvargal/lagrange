@@ -1,6 +1,6 @@
 ## Why
 
-Property tests that touch the database run a fixed number of cases under a fixed timeout. Under load they time out, and the prepush rerun then spends a boot on each. `prevent-flaky-tests-at-the-platform` (approved) and `judge-tests-by-work-not-host-speed` (approved) hold the pieces; this change amends them with a tier-aware run count and a deadline measured in work. It does not edit them.
+Property tests that touch the database run a fixed number of cases under a fixed timeout; the kit (`packages/lagrange_test_kit/lib/lagrange_test_kit.ex:196`) has no tier-aware count. Under load they time out, and the prepush rerun then spends a boot on each. `prevent-flaky-tests-at-the-platform` (approved) and `judge-tests-by-work-not-host-speed` (approved) hold the pieces; this change amends them with a tier-aware run count and a deadline measured in work. It does not edit them.
 
 ## Evidence
 
@@ -14,8 +14,8 @@ Estimate (not measured): about 360 seat minutes a day if 30% of red full suites 
 
 ## What Changes
 
-- The test kit gives property checks that touch the database a run count set by the tier of the gate: small in precommit, default in prepush, large in the nightly run (`testing/FR-1450`).
-- The deadline of such a check is stated in work done, not wall time, so a loaded host does not time it out (`testing/FR-1451`).
+- The test kit gives property checks that touch the database a run count set by the tier of the gate: small in precommit, default in prepush, large in the nightly run (`testing/FR-1474`).
+- The deadline of such a check is stated in work done, not wall time, so a loaded host does not time it out (`testing/FR-1475`).
 
 ## Non-Goals
 
@@ -28,6 +28,9 @@ Estimate (not measured): about 360 seat minutes a day if 30% of red full suites 
 
 ## Consumers
 
-- RESHER: adopts the helper in its DB-backed property files, first `record_access`, `isolation_property`, `schedule` and `import_resume`.
+- RESHER's DB-backed property files, first `record_access`, `isolation_property`, `schedule` and `import_resume`: they take their run count from the helper (`packages/lagrange_test_kit/lib/lagrange_test_kit.ex`).
   Cost: a smaller run count in precommit finds fewer cases; the nightly tier covers them.
   Escape hatch: a check may pin its own run count with a stated reason.
+- Lagrange's own property tests that touch the database: the same helper (`packages/gatehouse/lib/gatehouse/budget.ex`).
+  Cost: the same.
+  Escape hatch: the same.
