@@ -1,14 +1,13 @@
 defmodule Lagrange.Loop.CliBuildLockTest do
   # protects: coding-loop/FR-509 loop commands started at once in one
-  # checkout all finish: status reads the change claims with one listing
-  # and one fetch however many there are, and a command that waits on the
+  # checkout all finish without holding the build lock in their bodies or
+  # compiling the product; status reads the change claims with one listing
+  # and one fetch however many there are; a command that waits on the
   # build lock names the holder's pid and command line, again while it
   # waits, and runs once the holder is gone.
   use Lagrange.Loop.Case,
     async: false,
-    reason: "the commands change the process cwd and PATH, and S2 and S3 hold the build lock"
-
-  alias Lagrange.Loop.Store.Loop
+    reason: "the commands change the process cwd and PATH, and S1 and S3 hold the build lock"
 
   @claims 30
 
@@ -29,23 +28,80 @@ defmodule Lagrange.Loop.CliBuildLockTest do
   end
 
   # The remote `server` of `root` answers each listing and fetch after
-  # 2.5 s, as a claims remote over SSH does.
-  defp slow_remote!(dir, root) do
+  # 2.5 s, as a claims remote over SSH does. Before it answers, it tries
+  # Mix's lock on `key` for up to 5 s: a command whose own body waits on
+  # the remote must not hold it. `held` records each time one did, and
+  # `held.free` each time the lock was free.
+  defp slow_remote!(dir, root, key) do
     pack = Path.join(dir, "slow-upload-pack")
-    File.write!(pack, "#!/bin/sh\nsleep 2.5\nexec git upload-pack \"$@\"\n")
+    probe = Path.join(dir, "lock-probe.exs")
+    held = Path.join(dir, "lock-held-in-a-body")
+
+    File.write!(probe, """
+    Mix.start()
+    [key, held] = System.argv()
+    try = Task.async(fn -> Mix.Sync.Lock.with_lock(key, fn -> :free end) end)
+
+    case Task.yield(try, 5_000) do
+      {:ok, :free} -> File.write!(held <> ".free", "free\\n", [:append])
+      _ -> File.write!(held, "held\\n", [:append])
+    end
+
+    System.halt(0)
+    """)
+
+    File.write!(pack, """
+    #!/bin/sh
+    '#{System.find_executable("elixir")}' '#{probe}' '#{key}' '#{held}'
+    sleep 2.5
+    exec git upload-pack "$@"
+    """)
+
     File.chmod!(pack, 0o755)
     git!(root, ["config", "remote.server.uploadpack", pack])
+    held
   end
 
-  defp command(root, args) do
+  # A run of `c` waiting on its ask, and an agent CLI stub that marks its
+  # start, so an answer's effect can be seen.
+  defp parked!(dir) do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["2.1 Edit `lib/a.ex`"])}})
+
+    {{:ok, :waiting, loop}, _script} =
+      run_loop(root, ["c"], [
+        %{write: %{"lib/a.ex" => "wip", "openspec/changes/c/scr/001-why.md" => "evidence"}}
+      ])
+
+    [run] = runs(loop)
+    marker = Path.join(dir, "agent-started")
+    cli = Path.join(dir, "stub-agent")
+    File.write!(cli, "#!/bin/sh\ntouch '#{marker}'\n")
+    File.chmod!(cli, 0o755)
+    {root, String.slice(run.id, 0, 8), cli, marker}
+  end
+
+  defp command(root, args), do: File.cd!(root, fn -> command(args) end)
+
+  defp command(args) do
     LagrangeTestKit.Shell.capture()
 
     try do
-      File.cd!(root, fn -> Mix.Tasks.Lagrange.Loop.run(args) end)
+      Mix.Tasks.Lagrange.Loop.run(args)
       0
     rescue
       Mix.Error -> 1
     end
+  end
+
+  # Starts each of `commands` at once in `root`, and calls `during` while
+  # they run. The working directory is the process's, so it changes once
+  # around all of them: a command that ends first must not move the others.
+  defp at_once(root, commands, during) do
+    File.cd!(root, fn ->
+      tasks = for args <- commands, do: Task.async(fn -> command(args) end)
+      during.()
+      Task.yield_many(tasks, 60_000)
+    end)
   end
 
   defp output(acc \\ []) do
@@ -94,33 +150,37 @@ defmodule Lagrange.Loop.CliBuildLockTest do
 
   @tag scenario: "coding-loop/FR-509/S1"
   @tag timeout: 120_000
-  test "status, inbox and log at once finish within 60 seconds", %{dir: dir} do
-    root = repo!(dir, %{"c" => planned()})
+  test "status, inbox, log and an answer at once finish within 60 seconds, the lock free",
+       %{dir: dir} do
+    {root, short, cli, marker} = parked!(dir)
     remote = shared!(dir, root)
     for n <- 1..@claims, do: plant!(dir, remote, "c#{n}")
+    key = File.cd!(root, fn -> Mix.Project.build_path() end)
+    held = slow_remote!(dir, root, key)
+    LagrangeTestKit.Env.with_env(%{"LAGRANGE_PERSON" => "ann"})
 
-    Ash.create!(
-      Loop,
-      %{repo_root: root, changes: ["c"], base: "main", kind: "code", owner: "1"},
-      action: :start
-    )
+    commands = [
+      ["status"],
+      ["inbox"],
+      ["log"],
+      ["answer", short, "use the sku", "--agent-cli", cli]
+    ]
 
-    slow_remote!(dir, root)
-
-    tasks =
-      for args <- [["status"], ["inbox"], ["log"]], do: Task.async(fn -> command(root, args) end)
-
-    results = Task.yield_many(tasks, 60_000)
+    results = at_once(root, commands, fn -> :ok end)
+    refute File.exists?(held), "a command held the build lock while its body waited on the remote"
+    assert File.read!(held <> ".free") =~ "free", "no command reached the remote"
 
     assert Enum.all?(results, &match?({_, {:ok, 0}}, &1)),
            "not every command exited 0 within 60 s: #{inspect(results)}"
 
     out = output()
     assert out =~ "c#{@claims}: claimed by lane/c#{@claims} on elsewhere"
-    refute out =~ "waiting for the build lock"
+    assert out =~ "run #{short}: answer recorded"
+    refute File.exists?(marker)
   end
 
-  @tag scenario: "coding-loop/FR-509/S2"
+  # guards: coding-loop/FR-509 a command that waits on the build lock
+  # names the holder and runs once it is gone.
   @tag timeout: 120_000
   test "a command behind a compile waits for it and then runs", %{dir: dir} do
     root = repo!(dir, %{"c" => planned()})
@@ -173,14 +233,13 @@ defmodule Lagrange.Loop.CliBuildLockTest do
     on_exit(fn -> Mix.Project.pop() end)
   end
 
-  # guards: coding-loop/FR-509 (SCR-003) a loop command in a product
-  # checkout whose sources moved does not compile the product
+  @tag scenario: "coding-loop/FR-509/S2"
   @tag timeout: 120_000
-  test "a loop command does not compile the product's sources", %{dir: dir} do
+  test "status and inbox at once in a stale checkout compile none of its sources", %{dir: dir} do
     root = repo!(dir, %{"c" => planned()})
     product!(dir)
 
-    assert command(root, ["status"]) == 0
+    assert [{_, {:ok, 0}}, {_, {:ok, 0}}] = at_once(root, [["status"], ["inbox"]], fn -> :ok end)
     refute_received :product_compiled
   end
 
