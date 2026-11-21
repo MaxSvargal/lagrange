@@ -1,3 +1,7 @@
+## 0. Tests first
+
+- [ ] 0.1 Write `test/gatehouse/step_blob_cache_test.exs` (app `gatehouse`) with one test per scenario of the specs, each failing before the change and passing after.
+
 ## 1. Measure
 
 - [ ] 1.1 Measure one cold and one warm run of each of the six steps on the idle check host and record them in `docs/agents/measurements.md` (`gates/FR-071`).

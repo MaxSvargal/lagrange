@@ -1,3 +1,7 @@
+## 0. Tests first
+
+- [ ] 0.1 Write `test/gatehouse/prepush_package_closure_test.exs` (app `gatehouse`) with one test per scenario of the specs, each failing before the change and passing after.
+
 ## 1. Closure keys
 
 - [ ] 1.1 `boundary.packages`, `packages_compile_alone` and `sobelow` run in a prepush only for packages whose closure hash has no green result (`gates/FR-074`).

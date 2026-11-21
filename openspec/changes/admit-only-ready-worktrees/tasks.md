@@ -1,3 +1,7 @@
+## 0. Tests first
+
+- [ ] 0.1 Write `test/lagrange/loop/ready_worktree_test.exs` (app `lagrange_loop`) with one test per scenario of the specs, each failing before the change and passing after.
+
 ## 1. Readiness
 
 - [ ] 1.1 A gate run checks dependencies against `mix.lock`, the warm build and the disk floor before taking a seat, and fetches dependencies when that is the only gap (`coding-loop/FR-691`).

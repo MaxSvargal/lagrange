@@ -1,3 +1,7 @@
+## 0. Tests first
+
+- [ ] 0.1 Write `test/gatehouse/tests/rerun_one_boot_test.exs` (app `gatehouse`) with one test per scenario of the specs, each failing before the change and passing after.
+
 ## 1. One boot per partition
 
 - [ ] 1.1 The rerun phase runs a partition's failed tests in one `mix test --repeat-until-failure 3` boot (`testing/FR-1471`).
