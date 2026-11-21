@@ -1,0 +1,54 @@
+- name: Refuse a relay with no socket path under /run or no platform link address
+  ansible.builtin.assert:
+    that:
+      - lagrange_gateway_db_socket_dir is match('^/run/[^/]+$')
+      - lagrange_gateway_db_upstream | length > 0
+    fail_msg: the relay listens in a directory directly under /run and forwards to the platform's link address
+    quiet: true
+
+- name: The relay
+  ansible.builtin.apt:
+    name: socat
+    state: present
+
+- name: The relay unit
+  ansible.builtin.template:
+    src: db-relay.service.j2
+    dest: "/etc/systemd/system/{{ lagrange_product }}-db-relay.service"
+    owner: root
+    group: root
+    mode: "0644"
+  register: lagrange_gateway_db_relay_unit
+
+- name: The relay runs
+  ansible.builtin.systemd_service:
+    name: "{{ lagrange_product }}-db-relay.service"
+    enabled: true
+    daemon_reload: "{{ lagrange_gateway_db_relay_unit.changed }}"
+    state: "{{ 'restarted' if lagrange_gateway_db_relay_unit.changed else 'started' }}"
+
+- name: The relay's socket and the pooler behind it, as the gateway account
+  ansible.builtin.command:
+    argv:
+      - sh
+      - -c
+      - test -S "$1" && timeout 5 socat -u /dev/null "UNIX-CONNECT:$1" && timeout 5 socat -u /dev/null "TCP:$2"
+      - sh
+      - "{{ lagrange_gateway_db_socket_dir }}/.s.PGSQL.{{ lagrange_gateway_db_port }}"
+      - "{{ lagrange_gateway_db_upstream }}:{{ lagrange_gateway_db_port }}"
+  become: true
+  become_user: "{{ lagrange_gateway_account }}"
+  register: lagrange_gateway_db_relay_probe
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read-back, a sandbox here reaches the platform's pooler at its socket path
+  ansible.builtin.assert:
+    that: lagrange_gateway_db_relay_probe.rc == 0
+    fail_msg: >-
+      no relay at {{ lagrange_gateway_db_socket_dir }}/.s.PGSQL.{{ lagrange_gateway_db_port }} to
+      {{ lagrange_gateway_db_upstream }}:{{ lagrange_gateway_db_port }}: {{ lagrange_gateway_db_relay_probe.stderr }}
+      (journalctl -u {{ lagrange_product }}-db-relay.service)
+    quiet: true
+  when: not ansible_check_mode

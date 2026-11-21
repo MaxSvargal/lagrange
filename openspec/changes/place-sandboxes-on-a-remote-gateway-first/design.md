@@ -96,11 +96,10 @@ interface only; the input chain accepts the same.
   gateway prepares and binds it on its own host, so the same path must hold
   the same files there: D5.
 - **The gateway release on the remote host.** D6.
-- **Tenant Postgres.** Already on the link: pgbouncer listens on the link
-  address and the wireguard role opens 6432 to the gateway peers. The
-  product sets `Credentials.host_from_sandbox` to the platform's link address
-  and lets it through the egress allowlist. Postgres itself needs no change:
-  the pooler reaches it on the platform host, so `pg_hba` sees loopback.
+- **Tenant Postgres.** A sandbox reaches its pooler through the socket
+  directory `/run/<product>-db`, bound in read-only; its private network
+  namespace reaches nothing else on the host. The remote gateway host serves
+  the same path with a relay to the pooler's link address: D7.
 - **Toolchain and prewarm.** The gateway role's `toolchain` and `prewarm`
   steps.
 - **A platform gateway restart** does not touch a remote sandbox: it runs
@@ -182,6 +181,30 @@ Left for `lagrange-hosting-owns-its-gateway`:
 - relaunching a remote gateway's sandboxes across a switch. A restart stops
   them, and D1 restarts them.
 
+### D7. The pooler at the same socket path on the remote host
+
+The gateway role (tag `gateway_db_relay`) runs `<product>-db-relay.service`
+on the remote host: `socat` listening at `/run/<product>-db/.s.PGSQL.<port>`
+(mode 0777, directory 0711, kept across restarts), forwarding to the platform
+pooler at its link address and port. The pooler already listens there with
+scram, and the wireguard role opens its port to the gateway peers.
+
+Why a relay, not a database address chosen by placement:
+- The credential file is written into the workspace once
+  (`Credentials.ensure/1`), and the workspace is the same files on both hosts
+  (D5). A sandbox placed locally, then remotely after an eviction, would keep
+  whichever address it was given first.
+- The gateway's read-only binds come from the client's `hello`, the same for
+  every gateway (`config :ex_sandbox, :beam, extra_ro_binds`). A remote
+  gateway cannot leave the socket directory out without a new ex_sandbox
+  release, and `bwrap` refuses a missing bind source.
+- A placement-dependent egress entry would add a host address to remote
+  sandboxes' allowlists. The relay needs none.
+
+The product's configuration does not change. The relay reaches only what any
+account on the remote host already reaches over the link, and the pooler
+still asks each sandbox's own credential.
+
 ## Risks / Trade-offs
 
 - [The link drops] → the client reconnects every 500 ms through a new ssh;
@@ -197,6 +220,8 @@ Left for `lagrange-hosting-owns-its-gateway`:
 - [The gateway host can read every tenant's workspace] → through its gateway
   account alone, under a root-only mount directory; equal to the platform
   gateway's reach. Its root is squashed to the platform account, never root.
+- [The relay stops] → a remote sandbox's database calls fail until systemd
+  restarts it (2 s); its directory stays, so running sandboxes keep the bind.
 - [The NFS link drops] → `hard` mounts block the sandbox's file calls until
   it returns; a long outage looks like a hung sandbox, which the idle and
   heartbeat paths already stop.
@@ -206,7 +231,7 @@ Left for `lagrange-hosting-owns-its-gateway`:
 1. Land this change; the pinned ex_sandbox keeps placement local.
 2. Release ex_sandbox with routing (v1.13.0) and move the pins.
 3. Converge the gateway role on gw1 (tags `gateway_account`,
-   `gateway_workspace`, `gateway_release` among the rest); its read-backs
+   `gateway_workspace`, `gateway_db_relay`, `gateway_release` among the rest); its read-backs
    check the export, the mount, the socket and `connect`. Then readmit gw1.
 
 Rollback: drain gw1; its sandboxes restart locally.

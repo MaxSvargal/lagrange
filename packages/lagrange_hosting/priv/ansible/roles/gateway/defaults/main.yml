@@ -52,3 +52,6 @@ lagrange_gateway_source: "{{ lagrange_repo_root }}/deps/ex_sandbox"
 lagrange_gateway_socket: "/run/user/{{ lagrange_gateway_uid | default('none') }}/ex-sandbox/gateway.sock"
 lagrange_gateway_high_mb: 256
 lagrange_gateway_max_mb: 512
+lagrange_gateway_db_socket_dir: "{{ lagrange_pgb_socket_dir | default('/run/' ~ lagrange_product ~ '-db') }}"
+lagrange_gateway_db_port: "{{ lagrange_pgb_port | default(6432) }}"
+lagrange_gateway_db_upstream: "{{ hostvars[lagrange_gateway_platform_host].lagrange_wg_address | default('') if lagrange_gateway_platform_host | length > 0 else '' }}"

@@ -39,6 +39,11 @@
   when: lagrange_gateway_platform_host | length > 0
   tags: [gateway_workspace]
 
+- name: The platform's sandbox pooler at its socket path, relayed over the link
+  ansible.builtin.import_tasks: db_relay.yml
+  when: lagrange_gateway_platform_host | length > 0
+  tags: [gateway_db_relay]
+
 - name: The gateway release and its unit, reached through the launcher's connect
   ansible.builtin.import_tasks: release.yml
   tags: [gateway_release]

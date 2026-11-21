@@ -55,3 +55,16 @@ SHALL hold ids in it. The platform host's own gateway unit SHALL bind nothing.
 - **WHEN** each unit is read
 - **THEN** the remote one runs as `acme-gw`, binds the mounted export at `/var/lib/acme/tenants` and requires that mount
 - **AND** the platform one runs as `acme` and binds nothing
+
+### Requirement: `sandbox/FR-340` — a remote sandbox reaches its database at the platform's socket path
+
+A remote gateway host SHALL serve the platform's sandbox pooler at the same
+socket path the platform host serves it, relayed over the private link to the
+pooler's link address, so a sandbox reads the same database address wherever
+it is placed and moves between hosts with its workspace unchanged.
+
+#### Scenario: the relay listens at the platform's socket path and forwards over the link {#sandbox/FR-340/S1}
+- **GIVEN** the relay unit rendered for a remote gateway of product `acme` whose platform link address is `10.77.0.1`
+- **WHEN** the unit is read
+- **THEN** it listens at `/run/acme-db/.s.PGSQL.6432` and forwards to `10.77.0.1:6432`
+- **AND** it keeps its socket directory across restarts, so a running sandbox's bind still holds the socket
