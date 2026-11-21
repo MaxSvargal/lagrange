@@ -15,8 +15,8 @@
 
 ## 4. Products (after the pin moves past 1.2, 2.1 and 3.1)
 
-- [ ] 4.1 Reelsberry: run `mix lagrange_kernel.upgrade`, delete the `igniter` line at `apps/reelsberry/mix.exs:37` and every hand `env: Mix.env()` on a Lagrange package, then `mix deps.get`. Verify `Lagrange.Product.Wiring.findings/1` names nothing for `mix.exs` files, `mix precommit` exits 0, and `MIX_ENV=test mix compile` exits 0 after a dev-only fetch into an empty `deps`. {no-behavior: product adoption graded by FR-318 and FR-319} {tokens: 25000}
-- [ ] 4.2 After 4.1, Axonn: the same, deleting the four `@lagrange` attributes, the literal root pin at `axonn@3c750c545:mix.exs:61-66` (rewritten to `lagrange_source/1`), the `igniter` glue at `axonn@3c750c545:apps/axonn/mix.exs:64-65`, and the 22 hand `env: Mix.env()` lines. Verify the same three checks. {no-behavior: product adoption graded by FR-318 and FR-319} {tokens: 30000}
+- [ ] 4.1 Reelsberry: run `mix lagrange_kernel.upgrade`, delete the `igniter` line at `apps/reelsberry/mix.exs:37` and every hand `env: Mix.env()` on a Lagrange package, then `mix deps.get`. Verify `Lagrange.Product.Wiring.findings/1` names nothing for `mix.exs` files, `mix precommit` exits 0, `MIX_ENV=test mix compile` exits 0 after a dev-only fetch into an empty `deps`, and `mix.lock` holds `ex_sandbox` v1.13.0 or later with no product `mix.exs` line naming it. {no-behavior: product adoption graded by FR-318 and FR-319} {tokens: 25000}
+- [ ] 4.2 After 4.1, Axonn: the same, deleting the four `@lagrange` attributes, the literal root pin at `axonn@3c750c545:mix.exs:61-66` (rewritten to `lagrange_source/1`), the `igniter` glue at `axonn@3c750c545:apps/axonn/mix.exs:64-65`, and the 22 hand `env: Mix.env()` lines. Verify the same checks. {no-behavior: product adoption graded by FR-318 and FR-319} {tokens: 30000}
 
 ## 5. Gates
 

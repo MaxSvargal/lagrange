@@ -31,7 +31,18 @@ missing. Read on 2026-11-21:
   1.8.16 while Axonn's had 1.3.1 and 1.8.17, and the template build failed
   with "lock mismatch" (`packages/lagrange_kernel/mix.exs:100`,
   `lockfile/0` reads `../../mix.lock`). `align-the-test-template-with-the-products-lock`
-  (approved, 0 of 6) plans the fix for `ash` and `boundary` only.
+  (approved, 0 of 6) plans the fix for `ash` and `boundary` only. On
+  Axonn main (dafedc976) every fresh test database template build runs in
+  the kernel's directory against the pin's lock and stops on that error.
+- `ex_sandbox` is declared three times with `override: true`
+  (`packages/lagrange_browser/mix.exs:55`,
+  `packages/lagrange_hosting/mix.exs:90`,
+  `packages/lagrange_model_access/mix.exs:113`). Lagrange main is at
+  v1.13.0 (`./mix.lock:39`, since f75c72b71), which carries 1.12.3's
+  failed-boot scope cleanup; the pin 9233b445d is at v1.12.2. Neither
+  product's `mix.exs` names `ex_sandbox` (Axonn dafedc976, Reelsberry
+  9cc7d9279), so a product takes the fix by moving its pin, and a product
+  line added to get it early is glue `platform/FR-319` forbids keeping.
 
 ## What Changes
 
