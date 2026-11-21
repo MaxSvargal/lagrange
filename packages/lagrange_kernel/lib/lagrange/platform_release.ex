@@ -499,8 +499,22 @@ defmodule Lagrange.Platform.Release do
   # their configuration without starting the tree this runs before.
   defp load do
     Application.load(:lagrange_resource)
-    with otp_app when is_atom(otp_app) <- repo().config()[:otp_app], do: Application.load(otp_app)
+
+    with otp_app when is_atom(otp_app) <- repo().config()[:otp_app],
+         do: load_tree([otp_app], MapSet.new())
+
     :ok
+  end
+
+  defp load_tree([], _seen), do: :ok
+
+  defp load_tree([app | rest], seen) do
+    if MapSet.member?(seen, app) do
+      load_tree(rest, seen)
+    else
+      Application.load(app)
+      load_tree(List.wrap(Application.spec(app, :applications)) ++ rest, MapSet.put(seen, app))
+    end
   end
 
   defp start_postgrex do
