@@ -1,0 +1,22 @@
+## 1. The moduledoc
+
+- [ ] 1.1 Replace the require line in the `Gatehouse.GateSlot` moduledoc (`packages/gatehouse/priv/mix/gate_slot.exs:6`) with design D3's form. Verify `mix docs` for gatehouse builds and the line names `deps/lagrange/packages/gatehouse`. {no-behavior: documentation text} {tokens: 5000}
+
+## 2. Seats by name (`gates/FR-068`)
+
+- [ ] 2.1 Write `gates/FR-068/S1` to `S3` first in `packages/gatehouse/test/gatehouse/gate_slot_offload_test.exs` with a temp seats file and a stub SSH; red while `Offload.plan/1` reads `handback: [host:]` only. Then make `plan/1` and the hand-back resolve the seat through `Gatehouse.HeavyRun.Remote.seats/1` (design D2) and add the one-time report. Verify S1 to S3 and the existing offload tests. Oracle: S1 fails when the lookup matches `repo:` before `seat:`. {tokens: 25000}
+
+## 3. The heavy alias (`gates/FR-069`)
+
+- [ ] 3.1 After 2.1, write `gates/FR-069/S1` to `S4` first in `packages/gatehouse/test/gatehouse/gate_slot_heavy_route_test.exs` with a stub load reader, the two-seat stub of `heavy_route_test.exs` and a stub `lagrange-lane-gate`; red while a `heavy: true` alias holds a local slot. Then add design D1's enqueue-and-follow branch to `alias/2`. Verify S1 to S4, `heavy_route_test.exs` and the gate-slot tests. Oracle: S1 passes when the alias waits on the ticket without following its log; S2 fails when held slots force a move whatever the finish time. {tokens: 35000}
+
+## 4. Products (after the pin moves past 3.1)
+
+- [ ] 4.1 {person: person/001-name-the-loop-host-in-the-workstation-seats-file.md} The owner writes the loop host's seat row for `axonn` in `~/.config/lagrange/heavy-seats.exs` on the workstation. Verify `mix gatehouse.heavy seat --json` in Axonn lists the seat. {no-behavior: machine setup} {tokens: 5000}
+- [ ] 4.2 After 4.1, Axonn: replace `handback: [host:, repo:, remote:]` at `.gatehouse.exs:6-10` with `handback: [seat: "loop"]`. Verify no IP literal is left in `.gatehouse.exs`, `mix precommit` exits 0, and an `uptime`-loaded `mix prepush` prints a route line naming the seat. {no-behavior: product adoption graded by FR-068 and FR-069} {tokens: 15000}
+- [ ] 4.3 Reelsberry: when it takes `GateSlot`, take it with design D3's require line and `handback: [seat:]`. Verify `mix precommit` exits 0. {no-behavior: product adoption graded by FR-068} {tokens: 10000}
+
+## 5. Measurement and gates
+
+- [ ] 5.1 After 4.2, run three Axonn prepushes on the Mac while two lanes run, and record in `docs/agents/measurements.md` each route line, seat, wall time, the Mac's peak load and whether the Docker VM killed a container. Verify the three rows exist. {no-behavior: a measurement} {tokens: 20000}
+- [ ] 5.2 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate send-a-products-heavy-prepush-to-a-named-seat --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 15000}
