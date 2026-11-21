@@ -1,5 +1,5 @@
 defmodule Gatehouse.OpenSpec.LandRemoteProofTest do
-  # protects: coding-loop/FR-682 - the lander proves a lane on a remote seat and waits out a busy seat
+  # protects: coding-loop/FR-682 - the lander proves a lane on a remote seat, the host seats file's first, and waits out a busy seat
   use ExUnit.Case, async: true
 
   import Gatehouse.OpenSpec.TreeFixture
@@ -30,7 +30,8 @@ defmodule Gatehouse.OpenSpec.LandRemoteProofTest do
   # The proof's seams: `answers` maps a seat's name to the answers of its
   # successive starts; each start records the seat and the head it was
   # given, and each pause records its milliseconds instead of sleeping.
-  defp proof(calls, answers) do
+  # `seats: false` leaves the seats to `Gatehouse.HeavyRun.Remote`.
+  defp proof(calls, answers, opts \\ []) do
     {:ok, script} = Agent.start_link(fn -> answers end)
 
     start = fn seat, lane, gate ->
@@ -46,10 +47,12 @@ defmodule Gatehouse.OpenSpec.LandRemoteProofTest do
 
     pause = fn ms -> Agent.update(calls, &[{:pause, ms} | &1]) end
 
-    Gatehouse.Config.put_scoped(:land_proof,
-      seats: Enum.map(Map.keys(answers), &seat/1),
-      start: start,
-      pause: pause
+    seams = [start: start, pause: pause]
+    seats = Keyword.get_lazy(opts, :seats, fn -> Enum.map(Map.keys(answers), &seat/1) end)
+
+    Gatehouse.Config.put_scoped(
+      :land_proof,
+      if(seats, do: [{:seats, seats} | seams], else: seams)
     )
   end
 
@@ -139,6 +142,36 @@ defmodule Gatehouse.OpenSpec.LandRemoteProofTest do
     assert {:ok, [%{"outcome" => "landed"}]} = Land.run(ctx.main, steps: steps())
     assert length(starts(ctx.calls, "a")) == 2
     assert pauses(ctx.calls) == [7_000]
+    assert merges(ctx.main) == ["Land x"]
+  end
+
+  @tag scenario: "coding-loop/FR-682/S5"
+  test "the host file's seats are asked first", ctx do
+    put(ctx.x, ".gatehouse.exs", """
+    [
+      land: [proof: :remote, proof_attempts: 2, proof_retry_s: 7],
+      handback: [host: "dev1", repo: "repo"]
+    ]
+    """)
+
+    commit(ctx.x, "Hand back to dev1")
+
+    file = Path.join(ctx.tmp_dir, "heavy-seats.exs")
+    File.write!(file, ~s([repo: [check: [host: "gate@check"]]]\n))
+
+    Gatehouse.Config.put_scoped(:env, %{
+      "GATEHOUSE_HEAVY_SEATS" => file,
+      "GATEHOUSE_LOCAL_ONLY" => nil
+    })
+
+    proof(ctx.calls, %{"dev1" => [{:ran, 0}], "check" => [{:ran, 0}]}, seats: false)
+    assert {:ok, _} = Land.enqueue(ctx.x, "lane/x", change: "x")
+    lane_head = head(ctx.x)
+
+    assert {:ok, [%{"outcome" => "landed"}]} = Land.run(ctx.main, steps: steps())
+
+    assert starts(ctx.calls, "check") == [{"prepush", lane_head}]
+    assert starts(ctx.calls, "dev1") == []
     assert merges(ctx.main) == ["Land x"]
   end
 end

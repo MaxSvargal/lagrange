@@ -10,7 +10,8 @@ defmodule Gatehouse.OpenSpec.Land.Steps do
   entry, lane -> :ok | {:error, finding} | {:wait, finding} end`, so a test
   can stand in for them. With `land: [proof: :remote]` in the lane's
   `.gatehouse.exs` the prepush runs on the repository's remote seats
-  instead (`coding-loop/FR-682`): seats in order, `proof_attempts` rounds
+  instead (`coding-loop/FR-682`): the host seats file's seats first, then
+  the others, each in their order, `proof_attempts` rounds
   (default 5) `proof_retry_s` apart (default 60), and `{:wait, finding}`
   when no seat ran it; the `:land_proof` override of `Gatehouse.Config`
   (`seats:`, `start:`, `pause:`) stands in for the seats in a test.
@@ -51,13 +52,18 @@ defmodule Gatehouse.OpenSpec.Land.Steps do
   @proof_attempts 5
   @proof_retry_s 60
 
-  # `coding-loop/FR-682`: the lane's clean head goes to the remote seats in
-  # their order; a refusal or an unproven exit passes it to the next seat,
-  # a spent round pauses and tries the seats again, and spent rounds are
-  # `{:wait, finding}`, the entry left queued.
+  # `coding-loop/FR-682`: the lane's clean head goes to the remote seats,
+  # the host seats file's first (S5); a refusal or an unproven exit passes
+  # it to the next seat, a spent round pauses and tries the seats again, and
+  # spent rounds are `{:wait, finding}`, the entry left queued.
   defp remote_prepush(lane, land) do
     seams = Gatehouse.Config.override(:land_proof) || []
-    seats = Keyword.get_lazy(seams, :seats, fn -> Gatehouse.HeavyRun.Remote.seats(lane) end)
+
+    seats =
+      Keyword.get_lazy(seams, :seats, fn ->
+        Gatehouse.HeavyRun.Remote.seats(lane, host_first: true)
+      end)
+
     start = Keyword.get(seams, :start, &Gatehouse.HeavyRun.Remote.start/3)
     pause = Keyword.get(seams, :pause, &Process.sleep/1)
     attempts = Keyword.get(land, :proof_attempts, @proof_attempts)

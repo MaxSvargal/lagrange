@@ -5,8 +5,11 @@
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/land/steps.ex -- a refused seat returned `{:error, reason}` instead of asking the next seat
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/land_remote_proof_test.exs -- "a busy seat passes the proof to the next seat, which lands the lane"
   Result: the same edit also failed "every seat busy for every round leaves the entry waiting and the run exits 75". Adding exit 1 to `@unproven` failed "a proof that ran red fails the lane at prepush and is not tried again" alone.
-- [ ] 1.2 After SCR-001: write `coding-loop/FR-682/S5` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/land_remote_proof_test.exs`, with a hand-back seat `dev1` in the fixture's `.gatehouse.exs`, a host seats file through the `:env` override `GATEHOUSE_HEAVY_SEATS` and a `:land_proof` override that scripts only `start:`; red on the base, where `dev1` is asked first. Then add `Gatehouse.HeavyRun.Remote.seats/2` with `host_first: true` and take it in `Land.Steps`. Oracle: the host seats appended after the others, as `seats/1` does, fails S5. {tokens: 30000}
-  Verify: `cd packages/gatehouse_openspec && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/open_spec/land_remote_proof_test.exs` green, and `cd packages/gatehouse && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/heavy_host_seats_test.exs` green.
+- [x] 1.2 After SCR-001: write `coding-loop/FR-682/S5` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/land_remote_proof_test.exs`, with a hand-back seat `dev1` in the fixture's `.gatehouse.exs`, a host seats file through the `:env` override `GATEHOUSE_HEAVY_SEATS` and a `:land_proof` override that scripts only `start:`; red on the base, where `dev1` is asked first. Then add `Gatehouse.HeavyRun.Remote.seats/2` with `host_first: true` and take it in `Land.Steps`. Oracle: the host seats appended after the others, as `seats/1` does, fails S5. {tokens: 30000}
+  Verify: `cd packages/gatehouse_openspec && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/open_spec/land_remote_proof_test.exs` green, and `cd packages/gatehouse && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/heavy_host_seats_test.exs` green. (5 tests and 3 tests, 0 failures; S5 red on the base with no start on `check`.)
+  Fault-injection: packages/gatehouse/lib/gatehouse/heavy_run/remote.ex -- with `host_first: true` the host seats appended after the others (`rest ++ first`)
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/land_remote_proof_test.exs -- "the host file's seats are asked first"
+  Result: with the fault `dev1` ran the prepush and `check` was never started; S1 to S4 and `testing/FR-1437/S1` stayed green.
 
 ## 2. The lead time
 
