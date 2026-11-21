@@ -34,12 +34,12 @@ scenarios:
   - id: testing/FR-1432/S3
     test: test/gatehouse/catches_reason_test.exs
     app: gatehouse
-  - id: deployment/FR-455/S1
+  - id: deployment/FR-513/S1
     test: test/loop_host_lane_gate_step_wall_test.exs
     app: lagrange_host
-  - id: deployment/FR-455/S2
+  - id: deployment/FR-513/S2
     test: test/loop_host_lane_gate_step_wall_test.exs
     app: lagrange_host
-  - id: deployment/FR-455/S3
+  - id: deployment/FR-513/S3
     test: test/loop_host_lane_gate_step_wall_test.exs
     app: lagrange_host

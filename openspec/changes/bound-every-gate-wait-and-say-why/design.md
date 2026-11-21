@@ -56,7 +56,7 @@ line it read, and returns `{:deadline, seconds}`; both callers map it to
 exit 124 and record no pass, as a lost host does under `testing/FR-1405/S2`.
 
 - The default per kind (1800 s, 3600 s, 14400 s) is the host's own wall
-  time (`deployment/FR-455`, `deployment/FR-448` defaults), plus 300 s,
+  time (`deployment/FR-513`, `deployment/FR-448` defaults), plus 300 s,
   the host's `LANE_GATE_GRACE_S` default, plus 60 s for transport. The
   host normally ends the run first with its own 124; the client deadline
   is the backstop for a host whose entry or unit did not.

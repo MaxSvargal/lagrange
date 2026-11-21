@@ -38,7 +38,7 @@ gate-limits audit of 2026-11-20 (design.md, Evidence) found:
   closes its ssh, which the host already treats as a hang-up
   (`deployment/FR-446`), prints one line naming the host, the kind, the
   seconds waited and the host's last line, exits 124 and records no pass.
-- **A step has its own host wall time** (`deployment/FR-455`). The role
+- **A step has its own host wall time** (`deployment/FR-513`). The role
   writes `LANE_GATE_MAX_S_STEP` (1800 s by default) beside the precommit and
   heavy wall times of `deployment/FR-448`; the entry reads it for
   `step:NAME`, and `LANE_GATE_MAX_S_HEAVY` stays the prepush's.
@@ -64,7 +64,7 @@ None.
 - `testing`: the client deadline of a remote or offloaded run, the streamed
   overload rerun and the reason of a `step_red` event (`testing/FR-1430` to
   `testing/FR-1432`).
-- `deployment`: the lane-gate entry's step wall time (`deployment/FR-455`).
+- `deployment`: the lane-gate entry's step wall time (`deployment/FR-513`).
 
 ## Non-Goals
 
@@ -79,7 +79,7 @@ None.
 - The precommit wall time, the orphan time and the keep-alive:
   `end-a-lane-gate-run-when-its-client-hangs-up` (`deployment/FR-446`,
   `deployment/FR-448`, `testing/FR-1405`) owns them. It left steps on the
-  prepush's wall time, which `deployment/FR-455` splits.
+  prepush's wall time, which `deployment/FR-513` splits.
 - Which steps an overload reruns and how long they wait for a seat:
   `rerun-only-load-sensitive-steps-on-overload` (`testing/FR-1378`,
   `testing/FR-1379`). This change only streams the rerun's output.
