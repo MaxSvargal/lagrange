@@ -1,6 +1,6 @@
 ## Why
 
-A loop worktree is admitted to a gate seat before anyone checks that it can run. Many RESHER precommits then fail after a long seat wait on unfetched dependencies, compile errors or a full disk, and the seat is lost. `start-loop-worktrees-from-a-warm-build` (approved) warms the build; this change amends it with an admission check. It does not edit it.
+A loop worktree is admitted to a gate seat (`packages/lagrange_loop/lib/lagrange/loop/gate.ex:75`) before anyone checks that it can run. Many RESHER precommits then fail after a long seat wait on unfetched dependencies, compile errors or a full disk, and the seat is lost. `start-loop-worktrees-from-a-warm-build` (approved) warms the build; this change amends it with an admission check. It does not edit it.
 
 ## Evidence
 
@@ -14,8 +14,8 @@ Estimate (not measured): about 4 wasted runs a day, about 130 wall minutes of lo
 
 ## What Changes
 
-- Before a gate run takes a seat, the worktree passes a readiness check: dependencies match `mix.lock` (otherwise `deps.get` runs first), the warm build is for this lock, and the disk is above the floor (`coding-loop/FR-686`).
-- The check host removes its `/tmp/gl-*` run directories when their run ends or after a fixed age (`coding-loop/FR-687`).
+- Before a gate run takes a seat, the worktree passes a readiness check: dependencies match `mix.lock` (otherwise `deps.get` runs first), the warm build is for this lock, and the disk is above the floor (`coding-loop/FR-691`).
+- The check host removes its `/tmp/gl-*` run directories when their run ends or after a fixed age (`coding-loop/FR-692`).
 
 ## Non-Goals
 
@@ -28,6 +28,9 @@ Estimate (not measured): about 4 wasted runs a day, about 130 wall minutes of lo
 
 ## Consumers
 
-- Every loop worktree: it is made ready before it waits for a seat.
+- Every loop worktree of Lagrange: it is made ready before it waits for a seat (`packages/lagrange_loop/lib/lagrange/loop/gc.ex`).
   Cost: a `deps.get` the agent would have needed anyway, run before the wait.
   Escape hatch: `--skip-ready-check` queues as now.
+- A product's loop, such as RESHER on dev1: the same check on its worktrees (`packages/gatehouse/lib/gatehouse/budget.ex`).
+  Cost: the same.
+  Escape hatch: the same.
