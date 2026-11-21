@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-19
+status: approved
+level: process
+depends_on: [check-a-draft-against-the-spec-graph-before-approval]
+blast_radius: contained
+autonomy: attended
+stream: verification
+origin: agent
