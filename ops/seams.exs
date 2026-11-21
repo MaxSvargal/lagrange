@@ -76,6 +76,9 @@
     "packages/lagrange_engine/lib/lagrange/engine/stage_tools.ex"
   ],
   "raw_ecto" => %{
+    "packages/lagrange_loop/lib/lagrange/loop/watch.ex" =>
+      "`watching?/1` reads `pg_stat_activity` for the watch's `application_name` " <>
+        "(`coding-loop/FR-461`); PostgreSQL owns that view and no Ash resource does",
     "packages/lagrange_engine/lib/mix/tasks/lagrange.engine.run.trace.ex" =>
       "a diagnostic that starts the repo alone, so no worker claims the parked " <>
         "run it prints; it reads `engine_runs` and `oban_jobs` rows as stored",

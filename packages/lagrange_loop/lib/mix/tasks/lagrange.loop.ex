@@ -269,11 +269,12 @@ defmodule Mix.Tasks.Lagrange.Loop do
   defp unconsolidate(consolidated) do
     Code.delete_path(consolidated)
 
-    with {:ok, files} <- File.ls(consolidated) do
-      for "Elixir." <> _ = file <- files, module = String.to_atom(Path.rootname(file)) do
-        :code.purge(module)
-        :code.delete(module)
-      end
+    # The loaded modules whose beam is in `consolidated`: no atom is made.
+    dir = consolidated |> Path.expand() |> Kernel.<>("/") |> String.to_charlist()
+
+    for {module, path} when is_list(path) <- :code.all_loaded(), List.starts_with?(path, dir) do
+      :code.purge(module)
+      :code.delete(module)
     end
   end
 

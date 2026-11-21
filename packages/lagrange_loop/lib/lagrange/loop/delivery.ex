@@ -107,10 +107,13 @@ defmodule Lagrange.Loop.Delivery do
     at = DateTime.to_iso8601(item.decided_at)
 
     Event
-    |> Ash.Query.filter(repo_root == ^root and task_run_id == ^run.id and kind in ^@kinds)
+    |> Ash.Query.filter(
+      repo_root == ^root and task_run_id == ^run.id and kind in ^@kinds and
+        fragment("?->>'item'", data) == ^item.id and
+        fragment("?->>'decided_at'", data) == ^at
+    )
     |> Ash.Query.sort(seq: :asc)
     |> Ash.read!()
-    |> Enum.filter(&(&1.data["item"] == item.id and &1.data["decided_at"] == at))
   end
 
   defp record(root, {run, item}, kind, data) do
