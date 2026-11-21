@@ -12,6 +12,10 @@ defmodule Gatehouse.GateSlotHeavyRouteTest do
 
   @source Path.expand("../../priv/mix/gate_slot.exs", __DIR__)
 
+  setup %{tmp_dir: dir} do
+    on_exit(fn -> System.cmd("pkill", ["-9", "-f", dir], stderr_to_stdout: true) end)
+  end
+
   defp greens(kind, seconds), do: for(_ <- 1..5, do: {kind, seconds, 0})
 
   defp code_path, do: Enum.flat_map(:code.get_path(), &["-pa", to_string(&1)])
