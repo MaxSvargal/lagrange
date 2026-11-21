@@ -2,7 +2,10 @@
 
 - [x] 1.1 Replace the require line in the `Gatehouse.GateSlot` moduledoc (`packages/gatehouse/priv/mix/gate_slot.exs:6`) with design D3's form. Verify `mix docs` for gatehouse builds and the line names `deps/lagrange/packages/gatehouse`. {no-behavior: documentation text} {tokens: 5000}
 Verify: `mix docs` cannot run here (ex_doc is not fetched in this worktree); the moduledoc line was read back and names `deps/lagrange/packages/gatehouse`; the file compiles under `mix precommit`.
-- [ ] 1.2 Write a `testing/FR-1349` test first in `packages/gatehouse/test/gatehouse/gates_test.exs`: a stub `mix` that prints a line with the bytes `0xC3` and `0xFF` and exits 3; red while `Gates.rerun_in/2` raises `ArgumentError` from `put_chars`. Then stream through `IO.binstream(:stdio, :line)` (design D5). Verify the test, the existing `testing/FR-1349` test, and that `rerun_in` returns 3 with no `:epipe` in the captured output. Oracle: the test fails with `IO.stream(:stdio, :line)` restored. {tokens: 10000}
+- [x] 1.2 Write a `testing/FR-1349` test first in `packages/gatehouse/test/gatehouse/gates_test.exs`: a stub `mix` that prints a line with the bytes `0xC3` and `0xFF` and exits 3; red while `Gates.rerun_in/2` raises `ArgumentError` from `put_chars`. Then stream through `IO.binstream(:stdio, :line)` (design D5). Verify the test, the existing `testing/FR-1349` test, and that `rerun_in` returns 3 with no `:epipe` in the captured output. Oracle: the test fails with `IO.stream(:stdio, :line)` restored. {tokens: 10000}
+Verify: `mix test packages/gatehouse/test/gatehouse/gates_test.exs` from the worktree root: the new test and the existing `testing/FR-1349` argv test pass; `rerun_in` returns 3 with the bytes shown. Five other tests of that module fail from the root (`Gatehouse.GitFixture` not loaded, mix_shell messages) with or without this change; the package-level run cannot start here (deps unavailable).
+Fault-injection: packages/gatehouse/lib/gatehouse/gates.ex `rerun_in/2` restored to `IO.stream(:stdio, :line)`.
+Caught-by: packages/gatehouse/test/gatehouse/gates_test.exs:327 -- "testing/FR-1349 a rerun line that is not whole UTF-8 is shown and the status kept" (ErlangError :no_translation from put_chars).
 
 ## 2. Seats by name (`gates/FR-068`)
 
