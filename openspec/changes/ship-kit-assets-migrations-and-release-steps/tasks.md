@@ -23,7 +23,12 @@
 
 ## 2. Layers (`platform/FR-329`, `platform/FR-330`)
 
-- [ ] 2.1 Write `platform/FR-329/S1` to `S3` first in `packages/lagrange_kernel/test/mix/tasks/lagrange_rollback_test.exs` on the test database, red while neither task exists. Then add `Mix.Tasks.Lagrange.Rollback` and `Mix.Tasks.Lagrange.Migrations` beside `Mix.Tasks.Lagrange.Migrate` (design D3). Verify S1 to S3 and `platform/FR-047/S2`. Oracle: S1 fails when the paths are only the product's `priv/repo/migrations`. {tokens: 30000}
+- [x] 2.1 Write `platform/FR-329/S1` to `S3` first in `packages/lagrange_kernel/test/mix/tasks/lagrange_rollback_test.exs` on the test database, red while neither task exists. Then add `Mix.Tasks.Lagrange.Rollback` and `Mix.Tasks.Lagrange.Migrations` beside `Mix.Tasks.Lagrange.Migrate` (design D3). Verify S1 to S3 and `platform/FR-047/S2`. Oracle: S1 fails when the paths are only the product's `priv/repo/migrations`. {tokens: 30000}
+  Verify: `cd packages/lagrange_kernel && mix test test/mix/tasks/lagrange_rollback_test.exs` 3 of 3, red first while neither task existed. The fixture product is an app on a tmp code path with its own `priv/repo/migrations`; its framework layer is a fixture extension's `migrations_path`, because the kernel's real newest migration cannot be reverted on the shared test database. `platform/FR-047/S2` holds on the test database: S2 finds every file of every real kernel layer listed `up` by name. Paths `paths/1` returns that are not directories are left out, since `ecto.*` refuses a missing directory. The tasks call `Mix.Task.rerun`, so a second call in one session runs again.
+  Fault-injection: packages/lagrange_kernel/lib/mix/tasks/lagrange.migrations.ex -- ecto_args/1 passed only the product's `priv/repo/migrations`
+  Caught-by: packages/lagrange_kernel/test/mix/tasks/lagrange_rollback_test.exs -- "a rollback reaches a framework migration", "the listing names every layer's migrations"
+  Fault-injection: packages/lagrange_kernel/lib/mix/tasks/lagrange.migrations.ex -- ecto_args/1 added the layer list even when the caller gave `--migrations-path`
+  Caught-by: packages/lagrange_kernel/test/mix/tasks/lagrange_rollback_test.exs -- "a given path replaces the list"
 - [ ] 2.2 Write `platform/FR-330/S1` to `S3` first in `packages/lagrange_kernel/test/mix/tasks/lagrange_codegen_test.exs` over a fixture product, a fixture extension with no migrations, and a fixture clone. They are red while no task exists. Then add `Mix.Tasks.Lagrange.Codegen` (design D3). Verify S1 to S3. Oracle: S2 fails when a layer under `deps/` runs without `--check`; S1 fails when the extension's domains are dropped. {tokens: 35000}
 
 ## 3. Releases (`deployment/FR-517`, `hosting/FR-009`)
