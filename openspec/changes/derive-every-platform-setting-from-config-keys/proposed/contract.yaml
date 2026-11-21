@@ -16,6 +16,12 @@ scenarios:
   - id: platform/FR-324/S3
     test: test/lagrange/hosting/config_rows_test.exs
     app: lagrange_hosting
+  - id: platform/FR-324/S4
+    test: test/lagrange/engine/kernel_config_keys_test.exs
+    app: lagrange_engine
+  - id: platform/FR-324/S5
+    test: test/lagrange/engine/kernel_config_keys_test.exs
+    app: lagrange_engine
   - id: platform/FR-325/S1
     test: test/lagrange/hosting/config_rows_test.exs
     app: lagrange_hosting

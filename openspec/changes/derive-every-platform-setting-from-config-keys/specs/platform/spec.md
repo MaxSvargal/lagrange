@@ -2,7 +2,7 @@
 
 ### Requirement: `platform/FR-324` — every variable a runtime package reads has a row in that package
 
-Every environment variable that a runtime package reads in `lib`, outside `lib/mix/` and outside a `quote`, SHALL be declared by a `config_keys` row of an extension that package ships. This SHALL hold whatever the variable's prefix. The only exceptions SHALL be the process and tool names the guard lists. The kernel SHALL declare the Telegram bot token and the Unisender Go key and endpoint. Payments SHALL declare its providers' secrets. The engine SHALL declare the OTLP endpoint that turns tracing on. Hosting SHALL declare the gateway socket's fallback and its production sandbox limits. A product SHALL need no read of its own for any of them.
+Every environment variable that a runtime package reads in `lib`, outside `lib/mix/` and outside a `quote`, SHALL be declared by a `config_keys` row of an extension that package ships. This SHALL hold whatever the variable's prefix. The only exceptions SHALL be the process and tool names the guard lists. The kernel SHALL declare the Telegram bot token and the Unisender Go key and endpoint. Payments SHALL declare its providers' secrets. The engine SHALL declare the OTLP endpoint that turns tracing on: in `:prod`, a set endpoint SHALL turn tracing on when `LAGRANGE_TRACING` is unset, and `LAGRANGE_TRACING=0` SHALL keep it off. Hosting SHALL declare the gateway socket's fallback and its production sandbox limits. A product SHALL need no read of its own for any of them.
 
 #### Scenario: an undeclared non-prefixed read fails the suite {#platform/FR-324/S1}
 - **GIVEN** a runtime package `lib` file that reads `ACME_SECRET` and no extension that declares it
@@ -18,6 +18,16 @@ Every environment variable that a runtime package reads in `lib`, outside `lib/m
 - **GIVEN** `PHX_HOST=studio.example.com` and no `LAGRANGE_PLATFORM_ORIGINS`
 - **WHEN** `Lagrange.Product.Runtime.config(product, :prod)` runs for a product with hosting registered
 - **THEN** hosting's `platform_origins` is `["studio.example.com"]`
+
+#### Scenario: an OTLP endpoint alone turns tracing on in production {#platform/FR-324/S4}
+- **GIVEN** `OTEL_EXPORTER_OTLP_ENDPOINT=http://collector:4318` and no `LAGRANGE_TRACING`
+- **WHEN** `Lagrange.Product.Runtime.config(product, :prod)` runs
+- **THEN** it writes `Lagrange.Tracing` `enabled: true` and the `:opentelemetry` exporter with that endpoint
+
+#### Scenario: the tracing switch overrides the endpoint {#platform/FR-324/S5}
+- **GIVEN** `OTEL_EXPORTER_OTLP_ENDPOINT=http://collector:4318` and `LAGRANGE_TRACING=0`
+- **WHEN** `Lagrange.Product.Runtime.config(product, :prod)` runs
+- **THEN** `Lagrange.Tracing` `enabled` is `false`
 
 ### Requirement: `platform/FR-325` — a row holds a per-environment default, or is listed without being written
 

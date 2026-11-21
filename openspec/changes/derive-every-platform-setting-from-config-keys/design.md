@@ -75,6 +75,10 @@ Task 1.1 runs the widened guard on main first and records what it finds, so that
 - The finding runs in `mix lagrange_kernel.upgrade`.
 - The playbook agreement test (`deployment/FR-122/S1`) picks up the new rows unchanged.
 
+### D7. An OTLP endpoint alone turns tracing on in production (decided 2026-11-21)
+
+Decided 2026-11-21 by the orchestrator under the operator's standing best-practice instruction: option (a). A host that sets `OTEL_EXPORTER_OTLP_ENDPOINT` wants traces, which is what Axonn does today, and `LAGRANGE_TRACING=0` still turns tracing off because its row is applied later (D1). `platform/FR-324/S4` and `S5` pin both halves. Rejected: (b) require `LAGRANGE_TRACING=1` as well. Every host that already sets the endpoint would lose its traces on the pin bump until someone adds a second variable.
+
 ### Reuse record
 
 | Candidate | Verdict |
@@ -102,6 +106,4 @@ Task 1.1 runs the widened guard on main first and records what it finds, so that
 
 ## Open Questions
 
-1. Should `OTEL_EXPORTER_OTLP_ENDPOINT` alone turn tracing on in production?
-   - Options: (a) yes, as Axonn does today, with `LAGRANGE_TRACING=0` to turn it off; (b) no, `LAGRANGE_TRACING=1` is required.
-   - Recommendation: (a). A host that sets an OTLP endpoint wants traces, and the switch still overrides.
+None.
