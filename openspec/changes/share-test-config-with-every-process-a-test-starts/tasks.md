@@ -1,0 +1,19 @@
+## 1. Payments read a test's configuration
+
+- [ ] 1.1 Route the eleven `Application.get_env` reads in `packages/lagrange_payments/lib` through `LagrangePayments.Config.get_env/2`, and add `test/config_test.exs` with the async provider test and the source test. Verify: `cd packages/lagrange_payments && mix test test/config_test.exs`. Oracle: `testing/FR-1464/S1` and `testing/FR-1464/S2` pass; with one read put back, S2 names it. {tokens: 40000}
+- [ ] 1.2 Declare `lagrange_payments` with `env: Mix.env()` in `packages/lagrange_billing/mix.exs` and `packages/lagrange_hosting/mix.exs`, and add the kernel's `test/lagrange/runtime_deps_env_test.exs`. Verify: `cd packages/lagrange_kernel && mix test test/lagrange/runtime_deps_env_test.exs`, then the billing and hosting payment modules. Oracle: `testing/FR-1464/S3` passes, and reverting one declaration fails it naming that `mix.exs`. {tokens: 30000}
+- [ ] 1.3 Add the `mix lagrange_kernel.upgrade` step that adds `env: Mix.env()` to a product's runtime dependency, with `test/mix/tasks/runtime_dep_env_upgrade_test.exs`. Verify: `cd packages/lagrange_kernel && mix test test/mix/tasks/runtime_dep_env_upgrade_test.exs`. Oracle: `testing/FR-1464/S4` passes, and a second upgrade run changes nothing. {tokens: 30000}
+
+## 2. A test lends itself to a running process
+
+- [ ] 2.1 Add `LagrangeTestKit.Owner.allow/2` with the `{:lent, pid}` row, read it in `lookup/0` and `walk/3`, release it in `close/1`, and wait on a held row up to `:timeout`. Add `test/lagrange_test_kit/owner_allow_test.exs`. Verify: `cd packages/lagrange_test_kit && mix test test/lagrange_test_kit/owner_allow_test.exs`. Oracle: `testing/FR-1465/S1`, `S2` and `S3` pass, and the existing Owner and Config tests still pass. {tokens: 50000}
+- [ ] 2.2 Name `Owner.allow/2` in the `put_env` hint of `LagrangeGen.TestHygiene` and in the test kit's usage rules, beside `with_config/2`. Verify: `cd packages/lagrange_gen && mix test test/mix/tasks/lagrange_gen.check_tests_test.exs` after adding a case there for a `put_env` line. Oracle: the printed hint names `LagrangeTestKit.Owner.allow/2`. {tokens: 10000}
+
+## 3. Gates
+
+- [ ] 3.1 Run `mix precommit` and fix what it reports. Verify: it exits 0. Oracle: the gate's own report. {no-behavior: gate runs} {tokens: 10000}
+
+## 4. Adoption
+
+- [ ] 4.1 Axonn: add `env: Mix.env()` to `apps/axonn/mix.exs:98` (or take it from the upgrade). Replace `ameriabank_env.ex`, `ScriptedCli.node_global!/0` and the put-and-restore pairs in `fake_caddy_admin.ex`, `role_prompts.ex`, `variant_sweep_world.ex` and `payments_provider.ex` with `with_config/2` and `Owner.allow/2`. Delete the `put_env` row at `ops/seams.exs:117-120`, and set the touched modules `async: true` where nothing else holds them serial. Verify: the touched test modules pass, scoped, and `mix lagrange_gen.check_tests` lists no `put_env` in them. Oracle: `git grep -n "put_env(:lagrange_" apps/*/test` is empty. {tokens: 80000}
+- [ ] 4.2 Reelsberry: replace the YooKassa put-and-delete pairs in `apps/reelsberry_web/test/support/pipeline_fixtures.ex` and `apps/reelsberry/test/reelsberry/catalog/plans_test.exs` with `with_config/2`. Verify: those modules pass, scoped. Oracle: `git grep -n "put_env(:lagrange_payments" apps` is empty. {tokens: 20000}
