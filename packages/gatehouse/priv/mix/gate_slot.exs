@@ -978,7 +978,10 @@ defmodule Gatehouse.GateSlot.Offload do
   end
 
   # A bundle of `commit` over `base`, through a ref no one else names and that
-  # is gone again once the bundle is written.
+  # is gone again once the bundle is written. A `commit` the base already
+  # holds, a lane with nothing over it, goes over its own parents instead,
+  # which the mirror holds too (`coding-loop/FR-723`): git refuses an empty
+  # bundle.
   @doc false
   def bundle(base, commit) do
     ref = "refs/gatehouse/lane-gate/#{System.pid()}-#{System.unique_integer([:positive])}"
@@ -986,7 +989,8 @@ defmodule Gatehouse.GateSlot.Offload do
 
     try do
       with {:ok, _} <- git(["update-ref", ref, commit]),
-           {:ok, _} <- git(["bundle", "create", "-q", file, "#{base}..#{ref}"]) do
+           {:ok, over} <- over(base, commit),
+           {:ok, _} <- git(["bundle", "create", "-q", file, ref, "--not" | over]) do
         {:ok, file}
       else
         {:error, out} ->
@@ -995,6 +999,22 @@ defmodule Gatehouse.GateSlot.Offload do
       end
     after
       git(["update-ref", "-d", ref])
+    end
+  end
+
+  # The commits the bundle goes over: `base`, or the parents of a `commit`
+  # that `base` already reaches; a root commit has none to go over.
+  defp over(base, commit) do
+    case git(["merge-base", "--is-ancestor", commit, base]) do
+      {:ok, _} ->
+        case git(["rev-parse", commit <> "^@"]) do
+          {:ok, ""} -> {:error, "#{commit} is a root commit the mirror already holds"}
+          {:ok, parents} -> {:ok, String.split(parents, "\n", trim: true)}
+          error -> error
+        end
+
+      {:error, _} ->
+        {:ok, [base]}
     end
   end
 
