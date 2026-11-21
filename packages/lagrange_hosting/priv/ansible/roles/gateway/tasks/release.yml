@@ -129,19 +129,11 @@
     daemon_reload: "{{ lagrange_gateway_unit_file.changed or lagrange_gateway_slice.changed }}"
     state: "{{ 'restarted' if (lagrange_gateway_current.changed or lagrange_gateway_unit_file.changed) else 'started' }}"
 
-- name: The gateway's socket
+- name: Read-back, the gateway listens on its socket
   ansible.builtin.wait_for:
     path: "{{ lagrange_gateway_socket }}"
     timeout: 30
-  failed_when: false
-  register: lagrange_gateway_socket_up
-  when: not ansible_check_mode
-
-- name: Read-back, the gateway listens on its socket
-  ansible.builtin.assert:
-    that: lagrange_gateway_socket_up.state | default('') == 'present'
-    fail_msg: "no {{ lagrange_gateway_socket }} 30 s after the start (journalctl -u ex-sandbox-gateway.service)"
-    quiet: true
+    msg: "no {{ lagrange_gateway_socket }} 30 s after the start (journalctl -u ex-sandbox-gateway.service)"
   when: not ansible_check_mode
 
 - name: Connect from the platform account, as a link does
