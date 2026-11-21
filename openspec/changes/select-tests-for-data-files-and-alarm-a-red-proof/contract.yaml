@@ -28,15 +28,15 @@ scenarios:
   - id: testing/FR-1435/S4
     test: test/gatehouse/complexity_block_test.exs
     app: gatehouse
-  - id: deployment/FR-456/S1
+  - id: deployment/FR-514/S1
     test: test/loop_host_green_alarm_test.exs
     app: lagrange_host
-  - id: deployment/FR-456/S2
+  - id: deployment/FR-514/S2
     test: test/loop_host_green_alarm_test.exs
     app: lagrange_host
-  - id: deployment/FR-456/S3
+  - id: deployment/FR-514/S3
     test: test/loop_host_green_alarm_test.exs
     app: lagrange_host
-  - id: deployment/FR-456/S4
+  - id: deployment/FR-514/S4
     test: test/loop_host_green_alarm_test.exs
     app: lagrange_host

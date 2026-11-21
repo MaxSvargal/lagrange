@@ -35,7 +35,7 @@ Three gates report a fault and let it through. The gate-limits audit of
   or `# protects:` header names it or a directory above it. A priv file no
   test names selects every test of its package, so a data edit never
   selects nothing.
-- **A failed nightly unit raises an alarm** (`deployment/FR-456`). The unit
+- **A failed nightly unit raises an alarm** (`deployment/FR-514`). The unit
   runs every product through one entry that ends non-zero when any proof
   script did, and its `OnFailure=` unit writes a red `green-full` row with
   step `unit` through `lagrange-verdict`, which the verdict reactor already
@@ -59,7 +59,7 @@ None.
 
 - `testing`: data files in test selection (`testing/FR-1434`) and the
   complexity block (`testing/FR-1435`).
-- `deployment`: the nightly unit's alarm (`deployment/FR-456`).
+- `deployment`: the nightly unit's alarm (`deployment/FR-514`).
 
 ## Non-Goals
 
