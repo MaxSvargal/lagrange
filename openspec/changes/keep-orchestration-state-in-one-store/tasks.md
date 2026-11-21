@@ -1,9 +1,10 @@
 ## 1. The classes
 
-- [ ] 1.1 Write `coding-loop/FR-228/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/state_test.exs` over the shipped table and a fixture skill text; red on the base, where no table exists. Then add `priv/state_classes.tsv`, `Lagrange.Loop.State` and `state classes|check`. Verify S1 to S3. Oracle: a check that reads only the table's own rows passes S1 and fails S2; one that ignores the home passes S2 and fails S3.
-  Fault-injection: the check does not compare the skill's writers with the table.
-  Caught-by: `packages/lagrange_loop/test/lagrange/loop/state_test.exs`.
-  Blocked: needs `hand-the-orchestrator-to-a-fresh-session` on the tree for the ledger kinds.
+- [x] 1.1 Write `coding-loop/FR-228/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/state_test.exs` over the shipped table and a fixture skill text; red on the base, where no table exists. Then add `priv/state_classes.tsv`, `Lagrange.Loop.State` and `state classes|check`. Verify S1 to S3. Oracle: a check that reads only the table's own rows passes S1 and fails S2; one that ignores the home passes S2 and fails S3.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/state.ex -- the check drops the writers the skill names
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/state_test.exs:42 -- "a writer with no class is named" (S2)
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/state.ex -- the check ignores a run row's home
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/state_test.exs:56 -- "run state outside the store is refused" (S3)
 
 ## 2. The decision schema
 

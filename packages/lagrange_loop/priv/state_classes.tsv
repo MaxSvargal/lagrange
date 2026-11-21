@@ -1,0 +1,14 @@
+kind	class	lifetime	reader	home	schema	writer
+spec	truth	the project	every agent and person	git	openspec spec	archive of a change
+change	truth	the project	every agent and person	git	openspec change	a person or the planner
+task	truth	the project	every agent and person	git	tasks.md	the coder and task_commit
+lesson	truth	the project	the proposal flow	git	openspec/lessons.tsv	mix lagrange.lessons add
+lane	run	until archived	the loop and the orchestrators	loop store	ledger entry	ledger put lane
+merge	run	until archived	the loop and the orchestrators	loop store	ledger entry	ledger put merge
+decision	run	until archived	the loop and the orchestrators	loop store	ledger entry	ledger put decision
+plan	run	until archived	the loop and the orchestrators	loop store	ledger entry	ledger put plan
+handoff	run	until archived	the loop and the orchestrators	loop store	handoff record	handoff
+event	run	until archived	the loop and the orchestrators	loop store	event	the runner
+preference	preference	the person	that person's sessions	Claude memory	memory front matter	the person's session
+decisions	view	until re-rendered	a person or a tool	decisions.tsv	view decisions	view decisions
+queue	view	until re-rendered	a person or a tool	merge-queue.md	view queue	view queue

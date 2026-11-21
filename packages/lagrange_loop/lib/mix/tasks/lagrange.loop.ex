@@ -57,6 +57,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop brief --orchestrator [--json] [--read-only]  # the one picture every orchestrator client reads
       mix lagrange.loop handoff --check [--compacted] [--context-tokens N] [--since TIME]  # is a hand-off due
       mix lagrange.loop handoff --reason R --next TEXT  # hands this client off to a fresh session
+      mix lagrange.loop state classes | state check  # the classes of orchestration state
       mix lagrange.loop reap --loop RUN           # ends the processes RUN's turns left under a pool user
 
   `watch` reads the base every `loop: [interval:]` seconds (`--interval`
@@ -120,6 +121,11 @@ defmodule Mix.Tasks.Lagrange.Loop do
   `next:<person>`, then prints the brief's `state-hash:` and a `resume:`
   line, the command that starts a fresh session from the brief. It takes
   no lock and is refused to a coder or the runner.
+
+  `state classes` prints the table of `priv/state_classes.tsv`
+  (`coding-loop/FR-228`); `state check` exits non-zero naming each writer
+  of the ledger or the orchestrator skill with no row, each `run` kind
+  outside the loop store, and each view written by other than its renderer.
 
   Every command that acts (`answer`, `approve`, `decide`, `escalate`,
   `priority`, `pause`, `resume`, `claim`, `release`, `plan`, `limits
@@ -246,7 +252,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
     "ledger" => [:by, :rev, :state, :data, :kind, :person],
     "brief" => [:orchestrator, :base, :json, :read_only],
     "handoff" => [:base, :check, :compacted, :context_tokens, :since, :reason, :next],
-    "reap" => [:loop]
+    "reap" => [:loop],
+    "state" => []
   }
 
   @impl Mix.Task
@@ -420,9 +427,15 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["reap"] ->
         reap(opts, profile)
 
+      ["state", "classes"] ->
+        Mix.shell().info(Lagrange.Loop.State.render(Lagrange.Loop.State.rows()))
+
+      ["state", "check"] ->
+        state_check()
+
       _ ->
         Mix.raise(
-          "usage: mix lagrange.loop setup | mcp | run CHANGE... | status | log [LOOP | --staging] | deploy --staging | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N|none [--rev R] | inbox | metrics [--days N | --weeks N] [--by-change] [--json] | prepared [--days N] [--json] | pause [--staging | --unprioritized | --steward | --change NAME] [--by orchestrator] [--reason TEXT] | stop --loop ID [--by orchestrator] [--reason TEXT] [--release] [--hold CHANGE] | resume [--staging | --unprioritized | --steward | --stream NAME | --change NAME] | limits [--turns N|none --rev R] | gc [--rehearsals] [--dry-run] | react | steward | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE... [--on HOST] | rehearse --stale | ledger put KIND KEY TEXT [--rev R] | ledger done KIND KEY | ledger list | brief --orchestrator | reap --loop RUN | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT"
+          "usage: mix lagrange.loop setup | mcp | run CHANGE... | status | log [LOOP | --staging] | deploy --staging | answer RUN TEXT | decide ITEM ANSWER | escalate ITEM | watch | plan CHANGE | roadmap | approve CHANGE... | priority CHANGE N|none [--rev R] | inbox | metrics [--days N | --weeks N] [--by-change] [--json] | prepared [--days N] [--json] | pause [--staging | --unprioritized | --steward | --change NAME] [--by orchestrator] [--reason TEXT] | stop --loop ID [--by orchestrator] [--reason TEXT] [--release] [--hold CHANGE] | resume [--staging | --unprioritized | --steward | --stream NAME | --change NAME] | limits [--turns N|none --rev R] | gc [--rehearsals] [--dry-run] | react | steward | claim CHANGE | release [--force] CHANGE | record_turn TRANSCRIPT NAME | rehearse CHANGE... [--on HOST] | rehearse --stale | ledger put KIND KEY TEXT [--rev R] | ledger done KIND KEY | ledger list | brief --orchestrator | reap --loop RUN | handoff --check [--compacted] [--context-tokens N] [--since TIME] | handoff --reason R --next TEXT | state classes | state check"
         )
     end
   end
@@ -1079,6 +1092,13 @@ defmodule Mix.Tasks.Lagrange.Loop do
     case Lagrange.Loop.Orchestrator.done(File.cwd!(), kind, key, surface: surface()) do
       {:ok, entry} -> Mix.shell().info(Lagrange.Loop.Orchestrator.line(entry))
       {:error, reason} -> Mix.raise("ledger done: " <> reason)
+    end
+  end
+
+  defp state_check do
+    case Lagrange.Loop.State.check(Lagrange.Loop.State.rows()) do
+      [] -> Mix.shell().info("state: every writer has a class and a home")
+      failures -> Mix.raise("state check:\n" <> Enum.join(failures, "\n"))
     end
   end
 
