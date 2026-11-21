@@ -88,23 +88,28 @@ defmodule Gatehouse.Seat do
           File.write!(plist_path(), body)
         end
 
-        loaded = if load?, do: load(changed?), else: :skipped
+        loaded = if load?, do: load(@label, plist_path(), changed?), else: :skipped
         lines(registered, main, changed?, loaded)
     end
   end
 
-  defp load(changed?) do
+  @doc """
+  Loads the LaunchAgent `label` from `plist`, booting out a loaded one first
+  when `changed?`: `:loaded`, `:unchanged` or `{:failed, message}`.
+  """
+  @spec load(String.t(), Path.t(), boolean()) :: :loaded | :unchanged | {:failed, String.t()}
+  def load(label, plist, changed?) do
     target = "gui/#{uid()}"
-    loaded? = match?({_, 0}, launchctl(["print", "#{target}/#{@label}"]))
+    loaded? = match?({_, 0}, launchctl(["print", "#{target}/#{label}"]))
 
     cond do
       loaded? and not changed? ->
         :unchanged
 
       true ->
-        if loaded?, do: launchctl(["bootout", "#{target}/#{@label}"])
+        if loaded?, do: launchctl(["bootout", "#{target}/#{label}"])
 
-        case launchctl(["bootstrap", target, plist_path()]) do
+        case launchctl(["bootstrap", target, plist]) do
           {_, 0} -> :loaded
           {out, _} -> {:failed, String.trim(out)}
         end
@@ -181,7 +186,9 @@ defmodule Gatehouse.Seat do
     """
   end
 
-  defp xml(text) do
+  @doc false
+  @spec xml(String.t()) :: String.t()
+  def xml(text) do
     text
     |> String.replace("&", "&amp;")
     |> String.replace("<", "&lt;")
@@ -230,9 +237,13 @@ defmodule Gatehouse.Seat do
     end
   end
 
-  defp mix, do: setting(:mix) || System.find_executable("mix")
+  @doc false
+  @spec mix() :: Path.t() | nil
+  def mix, do: setting(:mix) || System.find_executable("mix")
 
-  defp home, do: setting(:home) || System.user_home!()
+  @doc false
+  @spec home() :: Path.t()
+  def home, do: setting(:home) || System.user_home!()
 
   defp os do
     case setting(:os) do

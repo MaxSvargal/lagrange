@@ -12,6 +12,7 @@ defmodule Mix.Tasks.Gatehouse.Person do
       mix gatehouse.person queue approve NAME
       mix gatehouse.person queue status
       mix gatehouse.person queue run
+      mix gatehouse.person queue install [--print]
 
   Each step prints `step N KIND exit E Ss`, also appended to `RUNBOOK.log`;
   the summary line comes last. Exits 1 when it stopped, 2 when the runbook
@@ -24,7 +25,7 @@ defmodule Mix.Tasks.Gatehouse.Person do
 
   @usage """
   usage: mix gatehouse.person RUNBOOK
-         mix gatehouse.person queue add RUNBOOK | approve NAME | status | run\
+         mix gatehouse.person queue add RUNBOOK | approve NAME | status | run | install [--print]\
   """
 
   @impl Mix.Task
@@ -34,6 +35,13 @@ defmodule Mix.Tasks.Gatehouse.Person do
   def run(["queue", "run"]) do
     Queue.run(fn line -> Mix.shell().info(line) end)
     :ok
+  end
+
+  def run(["queue", "install" | rest]) when rest in [[], ["--print"]] do
+    case Queue.install(Gatehouse.Config.root(), print: rest == ["--print"]) do
+      {:ok, lines} -> Enum.each(lines, fn line -> Mix.shell().info(line) end)
+      {:error, reason} -> refuse(reason)
+    end
   end
 
   def run(["queue", "status"]) do

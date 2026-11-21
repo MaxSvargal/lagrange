@@ -23,11 +23,12 @@ defmodule Gatehouse.Person.Queue do
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.{Actor, Config}
+  alias Gatehouse.{Actor, Config, Seat, Worktrees}
   alias Gatehouse.Person.Runbook
 
   @dirs ~w(pending approved done refused)
   @port 47_615
+  @label "dev.lagrange.person-queue"
 
   @doc "The queue's root directory."
   @spec root() :: Path.t()
@@ -209,12 +210,16 @@ defmodule Gatehouse.Person.Queue do
       say = fn line -> File.write!(out, line <> "\n", [:append]) end
 
       result =
-        Runbook.run(runbook, say,
-          into: File.stream!(out, [:append]),
-          actor: :person,
-          env: [{"GATEHOUSE_ACTOR", nil}],
-          log: Path.join(item, "steps.log")
-        )
+        try do
+          Runbook.run(runbook, say,
+            into: File.stream!(out, [:append]),
+            actor: :person,
+            env: [{"GATEHOUSE_ACTOR", nil}],
+            log: Path.join(item, "steps.log")
+          )
+        rescue
+          error -> {:error, Exception.message(error)}
+        end
 
       {state, exit} =
         case result do
@@ -238,6 +243,91 @@ defmodule Gatehouse.Person.Queue do
   end
 
   defp now, do: DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+
+  @doc "The runner's LaunchAgent plist file (design D8)."
+  @spec plist_path() :: Path.t()
+  def plist_path, do: Path.join([Seat.home(), "Library", "LaunchAgents", @label <> ".plist"])
+
+  @doc """
+  Writes and loads the runner's LaunchAgent for the main checkout of
+  `root`, or with `print: true` only returns its plist. The agent runs
+  `mix gatehouse.person queue run` when `approved/` changes and every
+  minute; the home, `mix` and `launchctl` come from `Gatehouse.Seat`.
+  """
+  @spec install(Path.t(), keyword()) :: {:ok, [String.t()]} | {:error, String.t()}
+  def install(root, opts \\ []) do
+    case Seat.mix() do
+      nil ->
+        {:error, "no `mix` on PATH; the agent runs the `mix` of the PATH it is given"}
+
+      mix ->
+        body = plist(mix, Worktrees.main(root))
+
+        if Keyword.get(opts, :print, false) do
+          {:ok, [body]}
+        else
+          File.mkdir_p!(dir("approved"))
+          changed? = File.read(plist_path()) != {:ok, body}
+
+          if changed? do
+            File.mkdir_p!(Path.dirname(plist_path()))
+            File.write!(plist_path(), body)
+          end
+
+          case Seat.load(@label, plist_path(), changed?) do
+            {:failed, message} ->
+              {:error, "wrote #{plist_path()}, but launchctl could not load it: #{message}"}
+
+            :unchanged ->
+              {:ok, ["already installed: #{@label}"]}
+
+            :loaded ->
+              {:ok, ["installed #{@label}: runs approved items of #{root()}, log #{log_path()}"]}
+          end
+        end
+    end
+  end
+
+  defp log_path, do: Path.join(root(), "runner.log")
+
+  @doc false
+  @spec plist(Path.t(), Path.t()) :: String.t()
+  def plist(mix, checkout) do
+    path = Config.env("PATH") || "/usr/local/bin:/usr/bin:/bin"
+
+    """
+    <?xml version="1.0" encoding="UTF-8"?>
+    <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+    <plist version="1.0">
+    <dict>
+      <key>Label</key><string>#{@label}</string>
+      <key>ProgramArguments</key>
+      <array>
+        <string>#{Seat.xml(mix)}</string>
+        <string>gatehouse.person</string>
+        <string>queue</string>
+        <string>run</string>
+      </array>
+      <key>WorkingDirectory</key><string>#{Seat.xml(checkout)}</string>
+      <key>EnvironmentVariables</key>
+      <dict>
+        <key>PATH</key><string>#{Seat.xml(path)}</string>
+        <key>HOME</key><string>#{Seat.xml(Seat.home())}</string>
+        <key>LAGRANGE_PERSON_QUEUE</key><string>#{Seat.xml(root())}</string>
+        <key>LAGRANGE_PERSON_QUEUE_PORT</key><string>#{port()}</string>
+      </dict>
+      <key>WatchPaths</key>
+      <array>
+        <string>#{Seat.xml(dir("approved"))}</string>
+      </array>
+      <key>StartInterval</key><integer>60</integer>
+      <key>StandardOutPath</key><string>#{Seat.xml(log_path())}</string>
+      <key>StandardErrorPath</key><string>#{Seat.xml(log_path())}</string>
+      <key>ProcessType</key><string>Background</string>
+    </dict>
+    </plist>
+    """
+  end
 
   @doc "Each item as `{dir, name, state}`, in directory then name order."
   @spec status() :: [{String.t(), String.t(), String.t()}]

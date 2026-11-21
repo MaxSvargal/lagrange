@@ -215,4 +215,52 @@ defmodule Gatehouse.PersonQueueTest do
       refute File.exists?(Path.join(dir, "waits.ran"))
     end
   end
+
+  describe "queue install" do
+    setup %{tmp_dir: dir} do
+      {:ok, calls} = Agent.start_link(fn -> [] end)
+      home = Path.join(dir, "home")
+      repo = Path.join(dir, "repo")
+      File.mkdir_p!(repo)
+      Gatehouse.GitFixture.repo!(repo, %{"a.txt" => "a\n"})
+
+      launchctl = fn args ->
+        Agent.update(calls, &[args | &1])
+        if match?(["print" | _], args), do: {"", 113}, else: {"", 0}
+      end
+
+      Config.put_scoped(:seat, home: home, mix: "/opt/mix", uid: 501, launchctl: launchctl)
+      Config.put_scoped(:root, repo)
+      %{calls: calls, home: home, repo: repo}
+    end
+
+    test "--print prints the agent that runs the queue on a change of approved/", %{
+      queue: queue,
+      repo: repo,
+      home: home
+    } do
+      {0, plist} = person(["queue", "install", "--print"])
+
+      assert plist =~ "<key>WatchPaths</key>\n  <array>\n    <string>#{queue}/approved</string>",
+             plist
+
+      assert plist =~ "<key>StartInterval</key><integer>60</integer>", plist
+
+      assert plist =~
+               "<string>/opt/mix</string>\n    <string>gatehouse.person</string>\n    <string>queue</string>\n    <string>run</string>",
+             plist
+
+      assert plist =~ "<key>WorkingDirectory</key><string>#{repo}</string>", plist
+      refute File.exists?(Path.join(home, "Library"))
+    end
+
+    test "install writes the plist and loads it through launchctl", %{calls: calls, home: home} do
+      {0, said} = person(["queue", "install"])
+
+      file = Path.join(home, "Library/LaunchAgents/dev.lagrange.person-queue.plist")
+      assert said =~ "installed dev.lagrange.person-queue", said
+      assert File.read!(file) =~ "<string>gatehouse.person</string>"
+      assert ["bootstrap", "gui/501", file] in Agent.get(calls, & &1)
+    end
+  end
 end

@@ -15,8 +15,10 @@
   Verify: `cd packages/gatehouse && mix test test/gatehouse/person_queue_test.exs` green.
   Fault-injection: the digest check passing any marker (`if true,`) runs the edited runbook in S1; the lock bound to port 0, so it never conflicts, runs the item under a held lock in S3.
   Caught-by: `coding-loop/FR-687/S1`, `coding-loop/FR-687/S3`.
-- [ ] 2.3 After 2.2, write a test first that `queue install --print` prints a plist with `WatchPaths` on `approved/`, `StartInterval` 60 and the checkout's `mix gatehouse.person queue run`, and that `queue install` with `Config.override(:seat)` loads it through the stubbed `launchctl`; red on the base. Then add it (design D8). Oracle: a plist that watches the queue root instead of `approved/` fails the test. {tokens: 25000}
+- [x] 2.3 After 2.2, write a test first that `queue install --print` prints a plist with `WatchPaths` on `approved/`, `StartInterval` 60 and the checkout's `mix gatehouse.person queue run`, and that `queue install` with `Config.override(:seat)` loads it through the stubbed `launchctl`; red on the base. Then add it (design D8). Oracle: a plist that watches the queue root instead of `approved/` fails the test. {tokens: 25000}
   Verify: `cd packages/gatehouse && mix test test/gatehouse/person_queue_test.exs` green.
+  Fault-injection: the plist's `WatchPaths` on the queue root instead of `approved/` fails the `--print` test.
+  Caught-by: `test/gatehouse/person_queue_test.exs` "queue install --print prints the agent that runs the queue on a change of approved/".
 
 ## 3. The skill
 
