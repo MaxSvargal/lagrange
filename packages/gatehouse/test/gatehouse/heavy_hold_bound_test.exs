@@ -5,6 +5,7 @@ defmodule Gatehouse.HeavyHoldBoundTest do
   # hold_max_minutes or after hang_minutes of silence: it stops its command,
   # frees the seat, exits 124 and leaves a heavy_end event; a talking holder
   # under the bound holds on
+  # guards: no holder's `sh` outlives its test, in a session of its own
 
   import Gatehouse.HeavyQueueFixture, only: [queue: 1, kill: 1, alive?: 1]
 
@@ -21,11 +22,21 @@ defmodule Gatehouse.HeavyHoldBoundTest do
 
   # A holder in its own OS process: it takes the seat through `hold/3` and
   # runs `command` in `sh`, its output passed through the holder.
+  #
+  # A port's program starts in a session of its own, so the holder's `sh`
+  # outlives a kill of the holder. The `sh` writes its pid, which is its
+  # process group, and the exit kills that group too.
   defp holder(context, label, command) do
+    pids = Path.join(context.dir, "holder-#{System.unique_integer([:positive])}.pid")
+    on_exit(fn -> kill_group(pids) end)
+
     script = """
     Gatehouse.HeavyRun.hold(#{inspect(label)}, fn ->
       IO.puts("in")
-      System.cmd("sh", ["-c", #{inspect(command)}], into: IO.stream(), stderr_to_stdout: true)
+      System.cmd("sh", ["-c", #{inspect("echo $$ > '#{pids}'; " <> command)}],
+        into: IO.stream(),
+        stderr_to_stdout: true
+      )
     end)
     """
 
@@ -43,6 +54,10 @@ defmodule Gatehouse.HeavyHoldBoundTest do
     {:os_pid, pid} = Port.info(port, :os_pid)
     on_exit(fn -> kill(pid) end)
     %{port: port, pid: pid}
+  end
+
+  defp kill_group(pidfile) do
+    with {:ok, pid} <- File.read(pidfile), do: Gatehouse.Signal.group(String.trim(pid), "KILL")
   end
 
   defp charlists(env) do
