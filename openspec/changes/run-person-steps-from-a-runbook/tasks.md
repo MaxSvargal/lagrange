@@ -1,6 +1,9 @@
 ## 1. The runner
 
-- [ ] 1.1 Write `coding-loop/FR-472/S1` to `S3` first in `packages/gatehouse/test/gatehouse/person_runbook_test.exs` with a temporary repository and a bare remote; all red on the base, which has no command. Then add `mix gatehouse.person` and its reader (design D1 to D4). Verify S1 to S3. Oracle: a runner that ignores a failed `check` pushes in S1; a commit message built without the blank-line grouping fails S3.
+- [x] 1.1 Write `coding-loop/FR-472/S1` to `S3` first in `packages/gatehouse/test/gatehouse/person_runbook_test.exs` with a temporary repository and a bare remote; all red on the base, which has no command. Then add `mix gatehouse.person` and its reader (design D1 to D4). Verify S1 to S3. Oracle: a runner that ignores a failed `check` pushes in S1; a commit message built without the blank-line grouping fails S3.
+  Verify: `cd packages/gatehouse && mix test test/gatehouse/person_runbook_test.exs` green.
+  Fault-injection: the run going on after a non-zero step (`if status == 0 or true`) pushes in S1; the message paragraphs joined by one newline put the trailers in the body in S3.
+  Caught-by: `coding-loop/FR-472/S1`, `coding-loop/FR-472/S3`.
 
 ## 2. The queue
 
