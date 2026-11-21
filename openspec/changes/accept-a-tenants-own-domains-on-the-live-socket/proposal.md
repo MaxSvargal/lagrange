@@ -51,6 +51,7 @@ None.
 
 - **Custom domains a hosted app's owner attaches.** `Lagrange.Hosting.Routing.Origin` already reads `DomainRegistration` at connect time. This change is about the tenant row's own domains.
 - **Redirecting aliases to the apex.** Whether `www` or the alias redirects is the edge's choice. This change only makes the socket work wherever a page is served.
+- **Per-request URL hosts.** `url/1` helpers keep the row's first domain; the list widens only the socket's origin check (design D5).
 - **`check_origin: false` in `:dev`.** The generated `config/dev.exs` keeps it for `localhost` work. A production guard against it is a separate finding.
 - **A host with no tenant row.** A single-product host without a host declaration writes no `LAGRANGE_DOMAINS`, and its socket accepts the endpoint's own origin as it does today.
 

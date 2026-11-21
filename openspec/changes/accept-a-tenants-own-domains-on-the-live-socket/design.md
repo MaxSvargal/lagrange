@@ -59,6 +59,10 @@ The endpoint rows write `check_origin: {LagrangeWebKit.Origin, :listed?, [endpoi
 - `platform/FR-334/S2` refuses an unlisted host, an `http` origin on a listed host, and a listed host's unlisted subdomain. A check that accepted everything would pass S1 and fail S2.
 - The playbook agreement test (`deployment/FR-122/S1`) picks up the new row.
 
+### D5. URLs keep the first domain (decided 2026-11-21)
+
+Decided 2026-11-21 by the orchestrator under the operator's standing best-practice instruction: option (a). The list widens only the socket's origin check. The endpoint's `url` host stays the row's first domain, so `url/1` helpers, mail links, cookies and redirects render one canonical host whichever alias served the page. The socket is what fails today, and a per-request host would make every rendered link depend on the alias a visitor typed. Rejected: (b) render `url/1` per request through `Plug.Conn.host`.
+
 ### Reuse record
 
 | Candidate | Verdict |
@@ -85,6 +89,4 @@ The endpoint rows write `check_origin: {LagrangeWebKit.Origin, :listed?, [endpoi
 
 ## Open Questions
 
-1. Should the list also be the endpoint's `url` alias set, so that `url/1` helpers render the host a request came on?
-   - Options: (a) no, URLs keep the first domain; (b) yes, per request through `Plug.Conn.host`.
-   - Recommendation: (a). One canonical host keeps mail links, cookies and redirects stable, and the socket is what fails today.
+None.
