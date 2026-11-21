@@ -280,3 +280,7 @@ MEASURED 2026-11-20 in this repository at `origin/main` `8369bcc8e` (read only):
 ## From the gaps between a change's task commits (`keep-claims-and-runs-in-step-with-main`)
 
 MEASURED 2026-11-20 on Lagrange `origin/main` (commits since 2026-11-01 carrying `Change:` and `Task:` trailers, gap = time between consecutive task commits of the same change): n = 765, p50 0.13 h, p75 0.42 h, p90 2.5 h, p95 21.2 h, p99 84.9 h; 694 gaps (90.7%) at most 3 h, 700 at most 6 h, 6 between 3 h and 6 h, 33 over 24 h. The knee is 3 h, so `claim_lapse` keeps its 6 h default (twice the knee). Record: the change's design, Decision 1.
+
+## From an approval made on a loop host (`keep-an-approval-made-on-a-loop-host`)
+
+MEASURED 2026-11-22 00:40 MSK on loop host dev1, RESHER loop checkout `~/loops/resher` (detached `HEAD` at the mirror's `main`, kept by the loop_host role), reported by the orchestrator: three `mix lagrange.loop approve CHANGE` runs committed `a548ee90`, `c470bfd0` and `ac50e637` onto the detached `HEAD` and pushed nothing; no branch or remote held them until the orchestrator pushed them by hand as the mirror's `draft/approve-1122`; each approve took about 10 minutes, waiting on the checkout's shared build lock (`coding-loop/FR-509`). Record: the change's proposal, Evidence.
