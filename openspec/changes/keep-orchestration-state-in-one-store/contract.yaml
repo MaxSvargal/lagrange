@@ -95,14 +95,14 @@ scenarios:
     test: test/lagrange/loop/steward_audit_test.exs
     app: lagrange_loop
   - id: coding-loop/FR-708/S1
-    test: test/gatehouse_openspec/change_folder_test.exs
+    test: test/gatehouse/open_spec/change_folder_test.exs
     app: gatehouse_openspec
   - id: coding-loop/FR-708/S2
-    test: test/gatehouse_openspec/change_folder_test.exs
+    test: test/gatehouse/open_spec/change_folder_test.exs
     app: gatehouse_openspec
   - id: coding-loop/FR-709/S1
-    test: test/gatehouse_openspec/change_folder_test.exs
-    app: gatehouse_openspec
+    test: test/mix/tasks/lagrange_lessons_header_test.exs
+    app: lagrange_gen
   - id: coding-loop/FR-710/S1
     test: test/gatehouse/stores_test.exs
     app: gatehouse

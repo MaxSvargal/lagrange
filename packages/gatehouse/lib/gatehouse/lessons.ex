@@ -18,6 +18,8 @@ defmodule Gatehouse.Lessons do
   @max_line 160
   @min_env 6
   @identity ~w(repo change task actor session kind)
+  @header "# schema: lesson v1: date signature source cost requirement status " <>
+            Enum.join(@identity, " ")
 
   @type row :: %{
           date: String.t(),
@@ -32,6 +34,31 @@ defmodule Gatehouse.Lessons do
   @doc "The committed ledger's path under `root`."
   @spec ledger(Path.t()) :: Path.t()
   def ledger(root), do: Path.join(root, @ledger)
+
+  @doc """
+  Appends `lines` to the ledger under `root`, first writing the header
+  in place of an older `#` first line, or above the rows when it has none.
+  """
+  @spec append(Path.t(), [String.t()]) :: :ok
+  def append(root, lines) do
+    path = ledger(root)
+
+    case path |> read_text() |> String.split("\n", parts: 2) do
+      [@header | _] ->
+        :ok
+
+      ["#" <> _, rest] ->
+        File.write!(path, [@header, "\n", rest])
+
+      [""] ->
+        File.write!(path, [@header, "\n"])
+
+      _ ->
+        File.write!(path, [@header, "\n", read_text(path)])
+    end
+
+    write(path, lines)
+  end
 
   @doc "Whether `root` opted in by committing the ledger."
   @spec enabled?(Path.t()) :: boolean()
@@ -114,8 +141,8 @@ defmodule Gatehouse.Lessons do
     if enabled?(root) do
       at = DateTime.utc_now()
 
-      write(
-        ledger(root),
+      append(
+        root,
         for({sig, req} <- entries, do: line(at, sig, "gate", 0, req, "guarded", identity(root)))
       )
     end

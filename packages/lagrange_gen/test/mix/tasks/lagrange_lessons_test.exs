@@ -54,7 +54,7 @@ defmodule Mix.Tasks.Lagrange.LessonsTest do
 
     Task.run([], ctx.opts)
 
-    assert File.read!(Lessons.ledger(ctx.root)) == ""
+    assert Lessons.read(Lessons.ledger(ctx.root)) == []
   end
 
   @tag subject: "verification/FR-1015/S3"

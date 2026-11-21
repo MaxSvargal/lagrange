@@ -56,7 +56,7 @@ if Code.ensure_loaded?(Gatehouse.Lessons) do
         env = Keyword.get_lazy(opts, :env, &System.get_env/0)
         identity = Lessons.identity(root, env)
         line = Lessons.line(now(opts), signature, source, cost, "-", "open", identity)
-        Lessons.write(Lessons.ledger(root), [line])
+        Lessons.append(root, [line])
         shell().info("lagrange.lessons: #{source} row added: #{signature}")
       else
         _ ->
@@ -70,7 +70,7 @@ if Code.ensure_loaded?(Gatehouse.Lessons) do
       journal = Lessons.journal(root, Keyword.take(opts, [:dir]))
       ledger = Lessons.read(Lessons.ledger(root))
       promoted = promote(Lessons.read(journal), ledger)
-      Lessons.write(Lessons.ledger(root), Enum.map(promoted, &Lessons.row_line/1))
+      Lessons.append(root, Enum.map(promoted, &Lessons.row_line/1))
 
       lessons = summarize(ledger ++ promoted)
       Enum.each(lessons, &shell().info(summary(&1)))

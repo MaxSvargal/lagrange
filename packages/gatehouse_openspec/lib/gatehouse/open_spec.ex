@@ -157,6 +157,8 @@ defmodule Gatehouse.OpenSpec do
     [
       Gatehouse.OpenSpec.ChangeShape,
       Gatehouse.OpenSpec.ChangeFiles,
+      Gatehouse.OpenSpec.ChangeFolder,
+      Gatehouse.Store.Journals,
       Gatehouse.OpenSpec.Consumers,
       Gatehouse.OpenSpec.Validity,
       Gatehouse.OpenSpec.Ids,

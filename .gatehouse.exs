@@ -304,6 +304,7 @@
       {"dead functions", keep: :deletions}
     ]
   ],
+  append_only: ["docs/agents/measurements.md", "openspec/lessons.tsv"],
   extensions: [Gatehouse.OpenSpec, Lagrange.Loop.Config],
   openspec: [
     root: "openspec",
