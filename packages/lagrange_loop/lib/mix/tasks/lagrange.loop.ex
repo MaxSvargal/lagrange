@@ -260,7 +260,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     Process.put(@context, context)
     {opts, rest, invalid} = OptionParser.parse(args, strict: @switches)
     switches!(List.first(rest), opts, invalid)
-    Mix.Task.run("app.config")
+    Lagrange.Loop.BuildLock.report(Mix.Project.build_path(), fn -> Mix.Task.run("app.config") end)
     staging = opts[:staging] == true
     unprioritized = opts[:unprioritized] == true
     steward = opts[:steward] == true
