@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-21
-status: draft
+status: approved
 level: platform
 depends_on: [hand-the-orchestrator-to-a-fresh-session, keep-orchestration-state-in-one-store]
 blast_radius: coupled
