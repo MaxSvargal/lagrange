@@ -49,6 +49,14 @@ A recorded departure says why the product keeps a child the standard shape lacks
 - `platform/FR-323` is tested through `mix lagrange.op` in `operator_commands_test.exs`.
 - Both scenarios are in `proposed/contract.yaml`.
 
+### D6. `AxonnWeb.EdgeBridge` stays in Axonn (decided 2026-11-21)
+
+Decided 2026-11-21 by the orchestrator under the operator's standing best-practice instruction: option (a). The bridge restarts `ops/dev/caddy-admin-bridge.sh`, a script in Axonn's own tree, and Axonn is the only product that runs hosting behind a development Caddy. Moving it into `lagrange_hosting` would ship a product script as framework code with one consumer. Rejected: (b) move it with the script into `lagrange_hosting`'s dev tooling. A second product that runs hosting behind a development Caddy reopens this as its own change.
+
+### D7. Reelsberry lists the web kit and serves `/api/v1` (decided 2026-11-21)
+
+Decided 2026-11-21 by the orchestrator under the operator's standing best-practice instruction: option (a). One list line replaces two hand-started children, and the JSON API answers only to bearer tokens, which Reelsberry issues to nobody until it chooses to. Nothing becomes reachable without a token. Rejected: (b) name the kit under `leaves_out` and keep the two children with departures. That keeps the duplicated wiring this change removes.
+
 ### Reuse record
 
 | Candidate | Verdict |
@@ -58,13 +66,13 @@ A recorded departure says why the product keeps a child the standard shape lacks
 | `Lagrange.Extension.get/2` with `:children` | Reused to read each extension's children |
 | `left_out_defaults/0` boot warning (`platform/FR-072/S12`) | Kept as is; it covers a left-out kit whose children nobody starts |
 | `Lagrange.Platform.Kernel.operator_commands/0` | Extended by one row |
-| `AxonnWeb.EdgeBridge` | Not moved: one consumer, product script (open question 1) |
+| `AxonnWeb.EdgeBridge` | Not moved: one consumer, product script (D6) |
 
 ## Risks / Trade-offs
 
 - [A product takes the pin, lists a kit, and keeps one hand-started child] → The boot stops on a duplicate start. The adoption tasks list the kit and delete the children in one commit, and the finding names every child to delete.
 - [`children([])` raises for an extension that needs options] → The comparison rescues and skips that extension, and logs its name in the finding list as unread.
-- [Reelsberry gains `/api/v1` by listing the web kit] → The JSON API comes with the kit. Open question 2 asks whether Reelsberry should serve it. If the answer is no, Reelsberry names the kit under `leaves_out` and keeps its two children with departures. That is exactly the escape hatch.
+- [Reelsberry gains `/api/v1` by listing the web kit] → The JSON API comes with the kit. D7 decides that Reelsberry serves it, behind bearer tokens it issues to nobody yet. A product that wants no v1 API names the kit under `leaves_out` and keeps its two children with departures. That is exactly the escape hatch.
 
 ## Migration Plan
 
@@ -75,9 +83,4 @@ A recorded departure says why the product keeps a child the standard shape lacks
 
 ## Open Questions
 
-1. Should `AxonnWeb.EdgeBridge` move into `lagrange_hosting` as a development child? It restarts Axonn's `ops/dev/caddy-admin-bridge.sh` when the reconciler cannot reach Caddy's admin API.
-   - Options: (a) keep it in Axonn; (b) move it with the script into `lagrange_hosting`'s dev tooling.
-   - Recommendation: (a), until a second product runs hosting behind a development Caddy.
-2. Should Reelsberry serve the v1 JSON API that comes with the web kit?
-   - Options: (a) list the kit and serve `/api/v1`, which needs a bearer token, so nothing is reachable without one; (b) leave the kit out and keep the two children.
-   - Recommendation: (a). One list line replaces two hand-started children, and the API answers only to tokens Reelsberry never issues until it wants to.
+None.

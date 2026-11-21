@@ -42,13 +42,13 @@ None.
   - Four mix tasks are deleted: `axonn.operators.backfill_studio_accounts`, `axonn.operators.grant_agent_configuration`, `axonn.operators.revoke_agent_configuration` and `axonn.telegram.register`.
   - The files that task 7.1 of `let-extensions-contribute-routes-and-setup` names go in the same bump.
 - Reelsberry, once it takes the pin:
-  - `apps/reelsberry/lib/reelsberry/product.ex` lists `LagrangeWeb.Extension`;
+  - `apps/reelsberry/lib/reelsberry/product.ex` lists `LagrangeWeb.Extension`, so Reelsberry serves `/api/v1` behind bearer tokens it issues to nobody yet (design D7);
   - `apps/reelsberry_web/lib/reelsberry_web/application.ex` drops the throttle counter and the identity announcement.
 
 ## Non-Goals
 
 - **Running a kit the product's section leaves out.** The JSON API under `/api/v1` is a public surface. A product that does not list the kit must not gain it through a pin bump (design D1).
-- **`AxonnWeb.EdgeBridge`.** It restarts a script in Axonn's own `ops/dev/`, and Axonn is its only consumer (open question 1).
+- **`AxonnWeb.EdgeBridge`.** It restarts a script in Axonn's own `ops/dev/`, and Axonn is its only consumer (design D6).
 - **Work `let-extensions-contribute-routes-and-setup` already holds:**
   - the rehearsal export (`platform/FR-229`);
   - renamed workers (`platform/FR-230`);
