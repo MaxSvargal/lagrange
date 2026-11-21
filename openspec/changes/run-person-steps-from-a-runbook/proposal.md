@@ -8,6 +8,14 @@ split a trailer paragraph, or skip a log line.
 
 A person step a runbook would carry is the answer to a parked run, at `packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:966`.
 
+On 2026-11-21 the owner asked for the next half: the orchestrator writes a
+person script under its scratchpad, then opens a terminal tab and runs it by
+hand, one tab per script, and nothing records which script ran, how it
+ended, or whether two ran at once against the same checkout. The owner wants
+one runner that takes approved person steps from a queue in order, runs each
+once, records its exit and output, never runs two at once, and refuses a
+step no one approved.
+
 ## What Changes
 
 - **A runbook command.** `mix gatehouse.person RUNBOOK` runs a declared
@@ -20,6 +28,20 @@ A person step a runbook would carry is the answer to a parked run, at `packages/
 - **It logs and summarizes.** Each step is logged with its exit code, and
   the command prints one summary line (`ok 5/5` or `stopped at step 3
   check: exit 2`).
+- **A queue with approval** (`coding-loop/FR-686`). `mix gatehouse.person
+  queue add RUNBOOK` puts a runbook in the queue's `pending/`. `mix
+  gatehouse.person queue approve NAME`, which the orchestrator or a person
+  may run and an agent or the runner may not, moves it to `approved/` under
+  a sequence number and writes a marker beside it with the runbook's sha256,
+  the approving actor and the time.
+- **One runner, each item once** (`coding-loop/FR-687`). `mix
+  gatehouse.person queue run` takes the approved items in sequence order,
+  refuses one without a marker or whose digest changed (it moves to
+  `refused/` with the reason and nothing in it runs), moves each to `done/`
+  before it runs it, and records its exit, output and times there. A second
+  runner exits at once while one holds the queue. `queue install` writes
+  and loads a LaunchAgent that runs it when `approved/` changes and every
+  minute.
 
 ## Non-Goals
 
@@ -30,6 +52,12 @@ A person step a runbook would carry is the answer to a parked run, at `packages/
 - A general shell. Steps are the five kinds above; no arbitrary command
   outside a `check`.
 - Pushing without the grant `push` already needs.
+- Proof of who approved. The marker records the actor the environment
+  names; on one account the queue's directories are the boundary, not a
+  signature (design D6).
+- Rerunning a lost item. An item the runner started and did not finish
+  stays `lost`; a person adds it again.
+- Installing the LaunchAgent on the owner's workstation: a person step.
 
 ## Capabilities
 
@@ -39,7 +67,8 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: `coding-loop/FR-472` (added).
+- `coding-loop`: `coding-loop/FR-472`, `coding-loop/FR-686` and
+  `coding-loop/FR-687` (added).
 
 ## Metric
 
@@ -48,10 +77,14 @@ None.
   runbook in a session log.
 - Red trees pushed after a refused check: 1 on 2026-11-15; target 0
   (`coding-loop/FR-472/S1`).
+- Person steps run from a terminal tab per orchestrator session: target 0
+  after the LaunchAgent is installed, falsified by a session log that opens
+  a tab to run a person script.
 
 ## Impact
 
-- gatehouse: `mix gatehouse.person`, its runbook reader and step log.
+- gatehouse: `mix gatehouse.person`, its runbook reader and step log, the
+  queue (`Gatehouse.Person.Queue`) and its LaunchAgent.
 - The orchestrator skill names the command instead of a script.
 - Depends on `run-a-person-gated-command-after-a-chat-answer` for who may
   run person-gated steps.
