@@ -22,5 +22,5 @@
 
 ## 5. Gates
 
-- [ ] 5.1 `mix precommit` and `mix prepush` on the check host through `lagrange-lane-gate lagrange`.
-  Precommit: green on 178.172.172.255, `lagrange-lane-gate lagrange precommit`, base 37a4ef76, tree 91f6d508850e, 2026-11-21. This is the gate of record for the lane commit, made while the Mac's load was 14 or more. Prepush: queued for the heavy run there.
+- [x] 5.1 {no-behavior: gate runs; no logic} `mix precommit` and `mix prepush` on the check host through `lagrange-lane-gate lagrange`.
+  Precommit: green on 178.172.172.255, `lagrange-lane-gate lagrange precommit`, base 37a4ef76, tree 91f6d508850e, 2026-11-21. This is the gate of record for the lane commit, made while the Mac's load was 14 or more. Prepush: green on 178.172.172.255, `lagrange-lane-gate lagrange prepush`, run 20261121T182240Z-3643196, base 1f2410118, tree 4829c144f885, 2026-11-21; landed as 93997f804. Check host 178 converged at that pin (check-host-178 67cfdea), and RESHER run 20261121T192259Z-4165972 on seat resher-7 printed `changed: npm`, `changed: browser` and the probe line `playwright: the browser launches`.
