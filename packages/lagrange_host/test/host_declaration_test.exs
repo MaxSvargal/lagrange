@@ -39,7 +39,19 @@ defmodule LagrangeHost.HostDeclarationTest do
   end
 
   defp pre_tasks(play),
-    do: Enum.map(play["pre_tasks"], &get_in(&1, ["ansible.builtin.include_role", "tasks_from"]))
+    do:
+      for(
+        task <- play["pre_tasks"],
+        from = get_in(task, ["ansible.builtin.include_role", "tasks_from"]),
+        do: from
+      )
+
+  defp memory_fact(play),
+    do:
+      Enum.find(
+        play["pre_tasks"],
+        &get_in(&1, ["ansible.builtin.set_fact", "lagrange_memtotal_mb"])
+      )
 
   defp post_tasks(%{"post_tasks" => [post]}),
     do: Enum.map(post["block"], &get_in(&1, ["ansible.builtin.include_role", "tasks_from"]))
@@ -177,6 +189,7 @@ defmodule LagrangeHost.HostDeclarationTest do
       assert play["name"] == @tenant_play
       assert play["vars"] == %{"lagrange_host_tenant" => true}
       assert pre_tasks(play) == ~w(old_names host_ledger detect_version converge_lock)
+      assert get_in(memory_fact(play), ["ansible.builtin.set_fact", "lagrange_memtotal_mb"])
       assert post_tasks(play) == ["marker"]
       assert looped(play) == ~w(accounts storage platform escrow)
 
