@@ -8,6 +8,9 @@
   `use LagrangeTestKit.ConnCase, endpoint: ...`. Every test is `async: true`.
 - Configuration: `with_config(app, key: value)` or the `config:` tag, never
   `Application.put_env`. Lib code reads it through `LagrangeApp.Config.get_env/3`.
+  A process the application started reads it once the test lends itself to it:
+  `LagrangeTestKit.Owner.allow(MyApp.Worker)`, which also allows it on the
+  test's sandbox connections, until the test exits.
 - OS variables: `with_env(%{"NAME" => "value"})` or the `env:` tag, never
   `System.put_env`. Lib code reads them through `LagrangeApp.Env.get/2`.
 - Time: `freeze/1` and `advance/1`, never `Process.sleep` or

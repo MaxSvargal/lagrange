@@ -15,7 +15,10 @@
 - [x] 2.1 Add `LagrangeTestKit.Owner.allow/2` with the `{:lent, pid}` row, read it in `lookup/0` and `walk/3`, release it in `close/1`, wait on a held row up to `:timeout`, and allow the process on each repo where the owner holds a sandbox connection (design D5). Add `test/lagrange_test_kit/owner_allow_test.exs`. Verify: `cd packages/lagrange_test_kit && mix test test/lagrange_test_kit/owner_allow_test.exs`. Oracle: `testing/FR-1465/S1` to `S4` pass, S4 fails when the sandbox allow is removed, and the existing Owner and Config tests still pass. {tokens: 50000}
   Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/owner.ex -- `allow/3` returned `:ok` without calling `allow_repo/3`
   Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/owner_allow_test.exs -- S4 failed with "DBConnection.OwnershipError) cannot find ownership process", 5/6 passed
-- [ ] 2.2 Name `Owner.allow/2` in the `put_env` hint of `LagrangeGen.TestHygiene` and in the test kit's usage rules, beside `with_config/2`. Verify: `cd packages/lagrange_gen && mix test test/mix/tasks/lagrange_gen.check_tests_test.exs` after adding a case there for a `put_env` line. Oracle: the printed hint names `LagrangeTestKit.Owner.allow/2`. {tokens: 10000}
+- [x] 2.2 Name `Owner.allow/2` in the `put_env` hint of `LagrangeGen.TestHygiene` and in the test kit's usage rules, beside `with_config/2`. Verify: `cd packages/lagrange_gen && mix test test/mix/tasks/lagrange_gen.check_tests_test.exs` after adding a case there for a `put_env` line. Oracle: the printed hint names `LagrangeTestKit.Owner.allow/2`. {tokens: 10000}
+  Implemented (2026-11-21): no `check_tests_test.exs` exists; the case is `test/lagrange_gen/test_hygiene_put_env_test.exs`, beside the other `TestHygiene.Check.findings/1` cases. `Owner.allow/2` is added to `LagrangeTestKit.surface/0` and the README table, since `package_surface` refuses a product test's call to an entry off the surface.
+  Fault-injection: packages/lagrange_gen/lib/lagrange_gen/test_hygiene.ex -- the `put_env` hint without `LagrangeTestKit.Owner.allow/2`
+  Caught-by: packages/lagrange_gen/test/lagrange_gen/test_hygiene_put_env_test.exs -- failed on `assert message =~ "LagrangeTestKit.Owner.allow/2"`
 
 ## 3. Gates
 
