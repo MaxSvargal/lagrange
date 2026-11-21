@@ -34,4 +34,5 @@ Caught-by: packages/gatehouse/test/gatehouse/gate_slot_heavy_route_test.exs -- "
 ## 5. Measurement and gates
 
 - [ ] 5.1 After 4.2, run three Axonn prepushes on the Mac while two lanes run, and record in `docs/agents/measurements.md` each route line, seat, wall time, the Mac's peak load and whether the Docker VM killed a container. Verify the three rows exist. {no-behavior: a measurement} {tokens: 20000}
-- [ ] 5.2 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate send-a-products-heavy-prepush-to-a-named-seat --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 15000}
+- [x] 5.2 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate send-a-products-heavy-prepush-to-a-named-seat --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 15000}
+Verify: `mix precommit` green at 184193760; `openspec validate --strict` valid; `mix gatehouse.openspec.ids` 0 collisions; `mix openspec.check` ran with no failing step shown.
