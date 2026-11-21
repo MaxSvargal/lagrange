@@ -43,7 +43,7 @@ None.
 
 ## Non-Goals
 
-- **A `stream` DSL in the product declaration.** No second product streams a document today; see Open Question 1 in the design.
+- **A `stream` DSL in the product declaration.** No second product streams a document today (design D6).
 - **Streams across nodes.** The registry is node-local, as Axonn's adapters are today. A cluster-wide stream over `Phoenix.PubSub` is a later change if a product needs one.
 - **Moving the design adapters.** `Cli`, `Fake`, the recorder lanes and the fold are Axonn's product code. Only the join leaves.
 - **Reelsberry's montage patches.** `reelsberry@9cc7d9279:apps/reelsberry/lib/reelsberry/render/editor.ex:255` dedupes a browser tab's patches by `last_seq` on the server. That is a different direction: the client numbers, the server keeps the last one, and no replay is joined.

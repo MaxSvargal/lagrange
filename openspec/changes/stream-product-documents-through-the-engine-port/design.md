@@ -68,6 +68,10 @@ The registry is an Elixir `Registry` with `keys: :duplicate`, partitioned by sch
 - `engine/FR-617/S1` runs the same out-of-order sequences through `Subscription` and `Join` and compares the releases.
 - `mix gatehouse.api` holds the new public rows.
 
+### D6. No stream declaration in the product DSL (decided 2026-11-21)
+
+Decided 2026-11-21 by the orchestrator under the operator's standing best-practice instruction: option (a). A product streams a document through the two function modules of D1 and D2 alone. Only Axonn streams a document today, and a `stream :design, chunk: ..., key: :variant_id` line would add nothing the functions do not already do. Rejected: (b) a `streams` section the doctor and the playbook can list. A second product that streams a document reopens this as its own change.
+
 ### Reuse record
 
 | Candidate | Verdict |
@@ -92,6 +96,4 @@ The registry is an Elixir `Registry` with `keys: :duplicate`, partitioned by sch
 
 ## Open Questions
 
-1. Should a product declare its streams in the product DSL, for example `stream :design, chunk: Axonn.Design.Port.ChunkView, key: :variant_id`?
-   - Options: (a) no, the two function modules only; (b) yes, a `streams` section the doctor and the playbook can list.
-   - Recommendation: (a). Only Axonn streams a document, and a declaration would add nothing the functions do not do. Revisit when a second product streams.
+None.
