@@ -23,8 +23,8 @@ scenarios:
     test: test/lagrange/product/dev_fetch_test.exs
     app: lagrange_kernel
   - id: platform/FR-319/S2
-    test: test/package_deps_test.exs
-    app: lagrange_workspace
+    test: test/lagrange/package_deps_test.exs
+    app: lagrange_kernel
   - id: platform/FR-319/S3
     test: test/lagrange/product/dev_fetch_test.exs
     app: lagrange_kernel

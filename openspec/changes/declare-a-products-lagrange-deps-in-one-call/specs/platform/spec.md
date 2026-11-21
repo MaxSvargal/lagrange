@@ -41,8 +41,8 @@ A Lagrange package SHALL NOT declare `optional: true` a dependency its own
 compile needs in the env a product loads it in, and a package a product
 takes `only: :test` SHALL NOT limit its own dependencies with `only:`. A
 product whose apps take `lagrange_test_kit_web` `only: :test` SHALL compile
-its tests after one `mix deps.get` run in `:dev`. A workspace test SHALL
-fail on a package `mix.exs` that breaks either rule, naming the package,
+its tests after one `mix deps.get` run in `:dev`. A kernel test over every
+`packages/*/mix.exs` SHALL fail on a package `mix.exs` that breaks either rule, naming the package,
 the dependency and the line.
 
 #### Scenario: a dev fetch is enough for the tests {#platform/FR-319/S1}
@@ -52,7 +52,7 @@ the dependency and the line.
 
 #### Scenario: a hidden need is refused {#platform/FR-319/S2}
 - **GIVEN** a fixture package declaring `{:igniter, "~> 0.6", optional: true}` and a module that calls `Igniter` outside `Code.ensure_loaded?/1`
-- **WHEN** the workspace dependency test runs
+- **WHEN** the package dependency test runs
 - **THEN** it fails naming the package, `igniter` and the line
 
 #### Scenario: gatehouse compiles without a product line {#platform/FR-319/S3}

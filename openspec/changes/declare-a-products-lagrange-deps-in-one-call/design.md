@@ -57,7 +57,10 @@ whenever the product fetches in `:dev`, and `optional: true` leaves the
 product to declare it. `lagrange_test_kit_web` drops `only:` from its stack;
 the product's `only: :test` on the kit keeps it out of a release.
 `gatehouse` declares `{:igniter, "~> 0.6", only: [:dev, :test], runtime:
-false}`. Enforcement: a workspace test reads every `packages/*/mix.exs` and
+false}`. Enforcement: a kernel test, `packages/lagrange_kernel/test/lagrange/package_deps_test.exs`,
+reads every `packages/*/mix.exs` from the repository root (the Lagrange
+root has no suite of its own; `lagrange_admin_kit/test/platform/` reads
+package files the same way) and
 fails on an `optional: true` dependency the package's compile reaches, and
 on an `only: :test` dependency of a package whose usage rules say it is
 taken `only: :test` (`platform/FR-319/S2`).
@@ -84,7 +87,7 @@ and `boundary` to every dependency, and its early-fail precommit step (task
 | root pin following `LAGRANGE_PATH` | `lagrange_source/1`, `Upgrade.RootPin` | shipped, only not adopted |
 | naming a leftover form | `Lagrange.Product.Wiring.findings/1` | the existing finder |
 | template lock source | `align-the-test-template-with-the-products-lock` 1.2 | the owner of the code |
-| new code | the app-file rewrite, two Wiring findings, one workspace test | nothing covers them |
+| new code | the app-file rewrite, two Wiring findings, one kernel test | nothing covers them |
 
 ## Risks / Trade-offs
 

@@ -59,7 +59,7 @@ missing. Read on 2026-11-21:
   product loads it in, and no package a product takes `only: :test` limits
   its own stack with `only: :test`. `gatehouse` declares `igniter` as a
   plain dev and test dependency; `lagrange_test_kit_web` declares its stack
-  with no `only:`. A workspace check refuses a package `mix.exs` that
+  with no `only:`. A kernel test refuses a package `mix.exs` that
   breaks either rule.
 - **The test template compiles from the product's lock**
   (`platform/FR-320`). A follow-up to
@@ -97,9 +97,10 @@ None.
 - `lagrange_kernel`: `Lagrange.Product.Upgrade.RootPin` and a sibling
   rewrite for app `mix.exs` files, `Lagrange.Product.Wiring`, and
   `Lagrange.Platform.Release.Template.build/3`.
-- `gatehouse/mix.exs`, `lagrange_test_kit_web/mix.exs`, and a workspace test
+- `gatehouse/mix.exs`, `lagrange_test_kit_web/mix.exs`, and a kernel test
   over every package `mix.exs`.
-- `lagrange_gen`'s base `mix.exs.eex` writes the new form.
+- `Lagrange.Platform.Starter` writes the new form (the starter's
+  `lagrange/1` and dependency lines, `packages/lagrange_kernel/lib/lagrange/platform_starter.ex:52-81`).
 - Every product's `mix.lock` gains the test kit's stack on a dev fetch.
 
 ## Consumers
