@@ -16,7 +16,7 @@ defmodule Lagrange.Loop.Gate do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{VmSchedulers, Worktree}
+  alias Lagrange.Loop.{HostProfile, LoadAdmission, VmSchedulers, Worktree}
 
   @blocking ~w(failed blocked)
   @gaming ~w(test_integrity readonly)
@@ -25,6 +25,10 @@ defmodule Lagrange.Loop.Gate do
   @summary ~r/^(?:\*\* \(Mix\) )?[\w.-]+: \d+ failed, \d+ skipped: (.+)$/
   @compile_failed ~r/== Compilation error|\(CompileError\)|could not compile dependency/
   @heavy_wait :timer.minutes(60)
+  # The gates `mix gatehouse.run` runs as a heavy run (`testing/FR-935`).
+  @heavy ~w(prepush)
+  @yield_every :timer.minutes(1)
+  @yield_limit :timer.minutes(30)
 
   @type finding :: %{
           step: String.t(),
@@ -120,6 +124,56 @@ defmodule Lagrange.Loop.Gate do
     end
 
   def on_host(check, _profile), do: check
+
+  @doc """
+  Wraps `check` so a light gate run here first waits while a heavy run is on
+  the machine (a running proof or an aged heavy run) and the load is over the
+  bound `per_core` gives, halved as `Lagrange.Loop.LoadAdmission.measure/2`
+  halves it (`coding-loop/FR-673`). It reads the load every minute and starts
+  the gate once the load falls or after `:limit_ms` (30 minutes) of waiting.
+  A heavy gate, a check on another host (`:host`) and a `nil` `per_core`
+  never wait. `:reader` replaces `HostProfile.reading/0`, `:sleep`
+  `Process.sleep/1`.
+  """
+  @spec yielding(
+          (Path.t(), String.t(), String.t(), keyword() -> check()),
+          number() | nil,
+          keyword()
+        ) ::
+          (Path.t(), String.t(), String.t(), keyword() -> check())
+  def yielding(check, per_core, opts \\ [])
+
+  def yielding(check, nil, _opts), do: check
+
+  def yielding(check, per_core, opts) do
+    reader = opts[:reader] || (&HostProfile.reading/0)
+    sleep = opts[:sleep] || (&Process.sleep/1)
+    limit = Keyword.get(opts, :limit_ms, @yield_limit)
+
+    fn dir, gate, base, check_opts ->
+      if gate not in @heavy and check_opts[:host] == nil,
+        do: yield(gate, per_core, reader, sleep, limit, 0)
+
+      check.(dir, gate, base, check_opts)
+    end
+  end
+
+  defp yield(_gate, _per_core, _reader, _sleep, limit, waited) when waited >= limit, do: :ok
+
+  defp yield(gate, per_core, reader, sleep, limit, waited) do
+    reading = reader.()
+    %{load: load, bound: bound, over: over} = LoadAdmission.measure(per_core, reading)
+
+    if over and (reading.proof or Map.get(reading, :aged) != nil) do
+      if waited == 0,
+        do: IO.puts("#{gate} waits for a heavy run: load #{figure(load)} over #{figure(bound)}")
+
+      sleep.(@yield_every)
+      yield(gate, per_core, reader, sleep, limit, waited + @yield_every)
+    end
+  end
+
+  defp figure(x), do: :erlang.float_to_binary(x / 1, decimals: 1)
 
   defp scoped(argv, nil, {systemd_run, unit}) when is_binary(systemd_run) do
     [systemd_run, "--user", "--scope", "--quiet", "--collect"] ++
