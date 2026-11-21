@@ -4,7 +4,7 @@ defmodule Lagrange.RuntimeDepsEnvTest do
 
   @packages Path.expand("../../..", __DIR__)
 
-  @tag subject: "testing/FR-1464/S3/a-runtime-dependency-without-the-environment-option"
+  @tag subject: "testing/FR-1464/S3"
   test "a path dependency on a runtime package without env: is named with its file and line" do
     source = """
     defmodule Fixture.MixProject do
@@ -29,7 +29,7 @@ defmodule Lagrange.RuntimeDepsEnvTest do
            ]
   end
 
-  @tag subject: "testing/FR-1464/S3/a-runtime-dependency-without-the-environment-option"
+  @tag subject: "Lagrange.RuntimeDepsEnv/every-package-declares-runtime-deps-with-env"
   test "every package declares its runtime Lagrange dependencies with env: Mix.env()" do
     runtime = runtime_packages()
 
@@ -40,7 +40,7 @@ defmodule Lagrange.RuntimeDepsEnvTest do
           do: miss
 
     assert misses == [],
-           "declare each with `env: Mix.env()`, so it compiles in the depending project's environment:\n" <>
+           "declare each with `env: Mix.env()`, so it compiles in the depending project's Mix.env():\n" <>
              Enum.join(misses, "\n")
   end
 

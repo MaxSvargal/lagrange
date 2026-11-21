@@ -22,7 +22,8 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit` and fix what it reports. Verify: it exits 0. Oracle: the gate's own report. {no-behavior: gate runs} {tokens: 10000}
+- [x] 3.1 Run `mix precommit` and fix what it reports. Verify: it exits 0. Oracle: the gate's own report. {no-behavior: gate runs} {tokens: 10000}
+  Implemented (2026-11-21): `tree_guards` named two subject keys held by two tests each and the word "environment" over the kernel test tree's vocabulary ceiling of 1. The kernel tests take the bare scenario ids, and each second test of a scenario takes its own key.
 
 ## 4. Adoption
 

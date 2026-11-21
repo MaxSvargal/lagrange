@@ -49,7 +49,7 @@ defmodule LagrangePayments.ConfigTest do
     assert started_with("shop-a") == "Basic " <> Base.encode64("shop-a:test_secret")
   end
 
-  @tag subject: "testing/FR-1464/S1/two-async-tests-each-read-their-own-provider-settings"
+  @tag subject: "LagrangePayments.Config/another-async-test-reads-its-own-shop-id"
   test "another test's YooKassa request carries its own shop id" do
     assert started_with("shop-b") == "Basic " <> Base.encode64("shop-b:test_secret")
   end

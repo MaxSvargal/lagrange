@@ -1,5 +1,5 @@
 defmodule Mix.Tasks.RuntimeDepEnvUpgradeTest do
-  @moduledoc "The kernel upgrader compiles a product's runtime Lagrange dependencies in its environment (`testing/FR-1464`)."
+  @moduledoc "The kernel upgrader compiles a product's runtime Lagrange dependencies in its own `Mix.env()` (`testing/FR-1464`)."
   # Sync: node_global -- Igniter's project build disturbs the shared Mix and code state the async suites read.
   use ExUnit.Case, async: false
 
@@ -37,7 +37,7 @@ defmodule Mix.Tasks.RuntimeDepEnvUpgradeTest do
   defp content(igniter),
     do: igniter.rewrite |> Rewrite.source!("mix.exs") |> Rewrite.Source.get(:content)
 
-  @tag subject: "testing/FR-1464/S4/the-upgrade-adds-the-option"
+  @tag subject: "testing/FR-1464/S4"
   test "a runtime dependency without env: gains it, and one with it is unchanged" do
     igniter = [files: %{"mix.exs" => @product}] |> test_project() |> upgrade()
     mix = content(igniter)

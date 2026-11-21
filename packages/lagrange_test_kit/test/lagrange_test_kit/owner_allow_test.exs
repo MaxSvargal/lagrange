@@ -109,7 +109,7 @@ defmodule LagrangeTestKit.OwnerAllowTest do
     stop(holder)
   end
 
-  @tag subject: "testing/FR-1465/S3/a-held-process-waits-then-raises"
+  @tag subject: "LagrangeTestKit.Owner/allow-lends-once-the-holding-test-exits"
   test "a process whose holding test exits within the timeout is lent to the waiting test" do
     holder = borrower("the holding test", "salut")
     assert lend(holder, @reader) == :ok
@@ -146,7 +146,7 @@ defmodule LagrangeTestKit.OwnerAllowNoRepoTest do
     :ok
   end
 
-  @tag subject: "testing/FR-1465/S4/a-lent-process-queries-inside-its-test-s-sandbox"
+  @tag subject: "LagrangeTestKit.Owner/allow-skips-a-repo-with-no-connection"
   test "a test with no sandbox connection lends a process without an error" do
     with_config(:lagrange_test_kit, greeting: "hej")
 
