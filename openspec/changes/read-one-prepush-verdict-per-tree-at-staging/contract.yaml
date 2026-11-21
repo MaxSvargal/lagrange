@@ -1,0 +1,18 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-575/S1
+    test: test/lagrange/loop/staging_one_verdict_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-575/S2
+    test: test/lagrange/loop/staging_one_verdict_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-576/S1
+    test: test/lagrange/loop/staging_one_verdict_test.exs
+    app: lagrange_loop
