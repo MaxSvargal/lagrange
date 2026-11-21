@@ -1,0 +1,27 @@
+status: draft
+level: platform
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: engine/FR-615/S1
+    test: test/lagrange/engine/port/stream_join_test.exs
+    app: lagrange_engine
+  - id: engine/FR-615/S2
+    test: test/lagrange/engine/port/stream_join_test.exs
+    app: lagrange_engine
+  - id: engine/FR-616/S1
+    test: test/lagrange/engine/port/stream_test.exs
+    app: lagrange_engine
+  - id: engine/FR-616/S2
+    test: test/lagrange/engine/port/stream_test.exs
+    app: lagrange_engine
+  - id: engine/FR-616/S3
+    test: test/lagrange/engine/port/stream_test.exs
+    app: lagrange_engine
+  - id: engine/FR-616/S4
+    test: test/lagrange/engine/port/stream_test.exs
+    app: lagrange_engine
+  - id: engine/FR-617/S1
+    test: test/lagrange/engine/port/subscription_join_test.exs
+    app: lagrange_engine
