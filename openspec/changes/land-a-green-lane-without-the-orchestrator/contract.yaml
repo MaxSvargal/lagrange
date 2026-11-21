@@ -19,6 +19,9 @@ scenarios:
   - id: coding-loop/FR-682/S4
     test: test/gatehouse/open_spec/land_remote_proof_test.exs
     app: gatehouse_openspec
+  - id: coding-loop/FR-682/S5
+    test: test/gatehouse/open_spec/land_remote_proof_test.exs
+    app: gatehouse_openspec
   - id: coding-loop/FR-683/S1
     test: test/gatehouse/open_spec/land_lead_time_test.exs
     app: gatehouse_openspec

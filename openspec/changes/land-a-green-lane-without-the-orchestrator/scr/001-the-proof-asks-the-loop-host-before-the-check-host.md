@@ -1,6 +1,6 @@
 # SCR-001: `coding-loop/FR-682` takes the seats in `Remote.seats/1` order, which puts the loop host before the check host
 
-Status: proposed
+Status: accepted
 
 Recommended: the remote proof asks the seats the host seats file names first (`testing/FR-1437`, the fleet's check hosts), then the other seats of `Remote.seats/1`, each group in its order; add scenario S5.
 
@@ -62,9 +62,9 @@ Capabilities affected: coding-loop
 
 ## Downstream regeneration required
 
-- [ ] specs/landing/spec.md (the sentence above and scenario S5)
-- [ ] contract.yaml (`coding-loop/FR-682/S5`, `test/gatehouse/open_spec/land_remote_proof_test.exs`, app `gatehouse_openspec`)
-- [ ] tasks.md (task 1.2: S5 first, then `Remote.seats/2` with `host_first: true` and its use in `Land.Steps`)
+- [x] specs/landing/spec.md (the sentence above and scenario S5)
+- [x] contract.yaml (`coding-loop/FR-682/S5`, `test/gatehouse/open_spec/land_remote_proof_test.exs`, app `gatehouse_openspec`)
+- [x] tasks.md (task 1.2: S5 first, then `Remote.seats/2` with `host_first: true` and its use in `Land.Steps`)
 
 ## Alternatives considered
 
@@ -78,6 +78,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (owner, standing permissions 12 and 13)
+Date: 2026-11-21
+Rationale: accepted as recommended; the proof exists to run off the loaded loop host, and the host seats file is where the fleet names the check hosts. Contained: only the order the remote proof asks its seats in changes.

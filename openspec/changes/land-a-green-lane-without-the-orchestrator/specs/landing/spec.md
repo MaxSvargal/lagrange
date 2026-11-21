@@ -4,8 +4,9 @@
 
 When `.gatehouse.exs` sets `land: [proof: :remote]`, the lander's
 `prepush` step of `coding-loop/FR-155` SHALL send the lane's clean head to
-the repository's remote seats (`Gatehouse.HeavyRun.Remote.seats/1`), in
-their order, as a `prepush` run of `lagrange-lane-gate` (`deployment/FR-422`),
+the repository's remote seats (`Gatehouse.HeavyRun.Remote.seats/1`), the
+seats the host seats file names (`testing/FR-1437`) first and the others
+after them, each in their order, as a `prepush` run of `lagrange-lane-gate` (`deployment/FR-422`),
 and SHALL NOT take a local heavy seat. A seat that refuses the run SHALL
 pass it to the next seat. When every seat refused, or a started run ended
 with exit 75, 129 or 255, the lander SHALL try the seats again after
@@ -36,6 +37,11 @@ reason, the run SHALL end there, and `mix gatehouse.land run` SHALL exit
 - **GIVEN** the same setting and seat `a` whose first run exits 255 and second run exits 0
 - **WHEN** the lander runs
 - **THEN** `a` was asked twice and `x` is landed
+
+#### Scenario: the host file's seats are asked first {#coding-loop/FR-682/S5}
+- **GIVEN** `land: [proof: :remote]`, a checkout with the hand-back seat `dev1`, a host seats file naming `check` for it, both seats green, and a queued lane `x`
+- **WHEN** the lander runs
+- **THEN** `check` ran `prepush` on `x`'s head, `x` is landed, and `dev1` ran nothing
 
 ### Requirement: `coding-loop/FR-683` - each landing carries its lead time
 
