@@ -8,6 +8,10 @@ loop's machine:
 claude mcp add lagrange-loop -- ssh HOST 'cd /srv/PRODUCT && mix lagrange.loop mcp'
 ```
 
+Outside the plugin, `mix gatehouse.openspec.skills --role operator
+--agents claude,codex` installs this skill and each host's MCP entry,
+git-ignored, in this checkout only.
+
 Each tool is one `mix lagrange.loop` command, named `mcp__lagrange-loop__<command>`,
 taking the command line's arguments. Below, calls are written in command
 line form. While a chat is connected the loop counts an orchestrator as

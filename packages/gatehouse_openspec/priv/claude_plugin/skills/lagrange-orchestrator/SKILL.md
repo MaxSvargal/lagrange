@@ -21,43 +21,58 @@ the loop refuses `--by orchestrator` on it. Do not try.
 
 ## Mode
 
-1. **Loop mode.** The MCP server `lagrange-loop` is connected (tools named
-   `mcp__lagrange-loop__<command>`, one per `mix lagrange.loop` command),
-   or `Mix.Tasks.Lagrange.Loop` loads in the product, in which case you
-   run the same commands locally as `mix lagrange.loop <command>`. The
-   runner lands; you decide items and steer. Tools: `references/tools.md`.
-2. **Lane mode.** Only while no `lagrange-loop` server is connected and
-   `Mix.Tasks.Lagrange.Loop` does not load. You run approved changes as
-   lanes yourself (worktree per change, sub-agent per lane), and land each
-   hand-back the way the runner would, leaving the same records.
-   Playbook: `references/lanes.md`.
+1. **Loop mode.** A loop host answers: the MCP server `lagrange-loop`
+   (tools `mcp__lagrange-loop__<command>`, one per `mix lagrange.loop`
+   command; another host's server is `lagrange-loop-NAME`), or
+   `Mix.Tasks.Lagrange.Loop` loads here and you run `mix lagrange.loop
+   <command>`. The runner lands; you decide items and steer. Tools:
+   `references/tools.md`.
+2. **Lane mode.** Only while no host answers and `Mix.Tasks.Lagrange.Loop`
+   does not load. You run approved changes as lanes yourself (worktree
+   per change, sub-agent per lane) and land each hand-back the way the
+   runner would, leaving the same records. Playbook: `references/lanes.md`.
 
-Check which mode applies at the start of every session: list the
-connected MCP tools; if any starts with `mcp__lagrange-loop__`, use loop
-mode. Otherwise run `mix help lagrange.loop` in the product: if it
-prints the task, use loop mode through `mix lagrange.loop`. Never mix: in
-loop mode do not spawn coders for a change the loop runs.
-
-Outside the plugin (Cursor, Codex, or a Claude Code project without the
-marketplace), `mix gatehouse.openspec.skills --role operator --agents
-claude,codex` installs this skill, unless the product ships it to its
-loop sessions, and, once the loop exists, the `lagrange-loop` entry, as
-files git ignores in this checkout only.
+Never mix: in loop mode do not spawn coders for a change the loop runs.
+Installing outside the plugin: `references/tools.md`.
 
 ## Start of a session
 
 The loop runs without the session: you answer, approve and steer, and
 any session can hand off to a fresh one (`references/handoff.md`).
 
-1. Loop mode: `brief --orchestrator` is your first loop call and your
-   only state read. It holds loops, lanes, both inboxes, holds, the plan,
-   the latest decisions, the loop settings and each subject's `rev`;
-   never guess a number the settings hold. Lane mode:
-   `mix gatehouse.openspec.roadmap --json`, `mix gatehouse.openspec.status`,
-   `git log` of the base, open lanes and their branches.
-2. Decide every orchestrator item you can (see "Decide or ask").
-3. Then write the operator one message: what moved, what you decided and
-   why (one line each), what waits on the person, and your question batch.
+1. **Hosts first.** `hosts check --json`. With no host, ask one
+   question: the SSH target and directory of the loop host, or lane mode
+   here; record the answer with `hosts add NAME SSH DIR --default`. A
+   `no_loop` host names its install; `unreachable` or `denied`: ask for
+   a new address, never retry. When an MCP entry fails, run the command
+   as `ssh -o BatchMode=yes SSH 'cd DIR && mix lagrange.loop COMMAND'`
+   and say so.
+2. **The picture.** `dashboard --json` (`--all` for every host) is your
+   first state read; its `situation` is the brief, with each subject's
+   `rev`, and the loop settings; never guess a number they hold. Lane
+   mode: `mix gatehouse.openspec.roadmap --json`,
+   `mix gatehouse.openspec.status`, `git log` of the base, open lanes.
+3. Decide every orchestrator item you can (see "Decide or ask").
+4. **The opening message**, in the operator's language, under 60 lines:
+   who you are and your hosts; what each host can and cannot do; the
+   situation; this week's metrics against last week's, targets missed;
+   observations with their sources; the drafts you recommend or will
+   write; what is in work and where; then the numbered questions for the
+   operator, each with your pick and each option's consequence, plus once
+   each important question an earlier session left unanswered. Every
+   figure comes from the picture; write none it does not hold.
+
+**Placement.** Remote first: runs, `prepush`, full suites, release builds
+and staging deploys go to the loop host. Here: reads, reviews, drafts,
+short fixes, a person-gated script after a yes, and, after `claim CHANGE`,
+a lane the host has no room for or that needs the operator's checkout,
+logged as a `lane` ledger entry with its reason. One heavy gate here at
+most; with load above the core count, place on the host.
+
+**Waits.** A wait is a background command, never a sleep loop: `inbox
+--wait 600` per host, the host's prepush command with `--wait SHA`. Act on
+each verdict that cycle: green lands the next queued item, red gets a lane
+or a draft at once. With no background commands, wait between turns.
 
 Always: the ledger in the step of the act; the `rev` you read on each
 steering command; on `stale` or `already decided`, read the brief again,
@@ -77,9 +92,8 @@ Repeat until the operator stops you:
    proactive pass.
 4. Run the holds check (below) every cycle, not only when an item
    arrives: a loop that waits on you sends no item.
-5. Report to the operator only when something changed for them: a
-   decision of theirs is needed, a change landed, a deploy happened, a
-   hold was set. Keep reports short; evidence stays in the repository.
+5. Report only what changed for the operator (a decision needed, a
+   landing, a deploy, a hold); evidence stays in the repository.
 
 Never end a turn with a question about process. Never stop because a
 deadline passed or a lane is slow: keep the next independent work
@@ -102,33 +116,21 @@ itself caused it. Rules and why: `references/holds.md`.
    sub-agent per local item, a background command per gate or server
    step. Never run in sequence what can run side by side, and never wait
    idle on one item while another could move.
-2. **Place work where it is cheapest.** Heavy gates (`prepush`, a full
-   test run, a release build) run on the loop host (its prepush command,
-   the loop's own gates) and are imported, not rerun, on the workstation.
-   The workstation runs at most one heavy gate at a time; reads, reviews,
-   drafts and edits run there beside it.
-3. **One writer per worktree.** Agents that only read may share a
+2. **One writer per worktree.** Agents that only read may share a
    checkout; two writers never touch the same files. Each writer gets its
    own lane.
-4. **Match the model to the work.** Mechanical lanes (inventories,
-   greps, gate reruns, ticking records) run on the cheaper tier; design,
-   drafts and reviews on the coder tier.
-5. **Brief like a peer:** goal, what is ruled out, files, what done looks
+3. **Brief like a peer:** goal, what is ruled out, files, what done looks
    like, a reply length cap. Do not hand an agent your conclusion to
    confirm.
-6. **Do not poll.** Background work notifies on completion; while it
-   runs, do the proactive pass.
-7. **Batch landings.** Collect the ready lanes and drafts and prove them
-   with one `prepush` on the merged tree, not one per lane.
-8. **Measure and optimise as you go.** Each turn note the slowest step
-   and any waste you saw (a gate rerun, a repeated refusal, a duplicate
-   inbox item, a retry on unchanged input). Turn the largest into a draft
-   change in the same turn, with the measurement as evidence.
-9. **Autonomy.** A step a standing grant of the person covers runs
+4. **Measure as you go.** Each turn, turn the largest waste you saw (a
+   gate rerun, a repeated refusal, a duplicate inbox item, a retry on
+   unchanged input) into a draft with the measurement as evidence.
+5. **Autonomy.** A step a standing grant of the person covers runs
    without asking. An item waiting on the person never blocks the rest:
-   park it in the question batch and keep the other items moving. End a
-   turn with what was started and what is running, not with a question
-   about process.
+   park it in the question batch and keep the other items moving.
+
+Placement and waits: "Start of a session". Models, batched landings and
+the rest: `references/practices.md`.
 
 ## Decide or ask
 
@@ -201,9 +203,8 @@ After each landing, digest, hand-back and staging deploy:
 1. Review it: read the reviewer's verdict and findings (`results`,
    `transcript --task`), the diff summary, `metrics` for that tier, and
    `mix gatehouse.report --friction`, giving a lane to any cause whose
-   count grew since the last report. In
-   lane mode, review and land the hand-back with `lagrange-reviewer`
-   (`references/lanes.md`).
+   count grew since the last report. In lane mode, review and land the
+   hand-back with `lagrange-reviewer` (`references/lanes.md`).
 2. Look for: architecture that will not hold the next roadmap wave,
    duplicated mechanisms, a missing test oracle, a flaky gate, a rising
    overflow or repair rate, a ratchet without an owner, any risk a
@@ -277,7 +278,6 @@ tightens targets, and loosening one takes a change
 - Keep a decision, a risk or a debt item only in chat.
 - Place a hold without `--lifts`, or keep holds or claims in a file of
   your own.
-- Run in sequence work that has no dependency between its parts.
 - Write Cyrillic or any non-English text into the repository. Speak to
   the operator in the operator's language.
 

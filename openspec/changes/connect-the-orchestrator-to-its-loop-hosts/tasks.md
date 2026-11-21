@@ -27,7 +27,8 @@
 
 ## 3. The skill
 
-- [ ] 3.1 Rewrite the skill's "Mode" and "Start of a session" as design D5 and D6 state: hosts first, the one question when there is none, the SSH fallback, the opening picture, remote-first placement, and the background waits of D7; keep `SKILL.md` under 300 lines.
+- [x] 3.1 Rewrite the skill's "Mode" and "Start of a session" as design D5 and D6 state: hosts first, the one question when there is none, the SSH fallback, the opening picture, remote-first placement, and the background waits of D7; keep `SKILL.md` under 300 lines.
+  {no-behavior: skill text; the plugin and name checks of coding-loop/FR-120, FR-121 and FR-411/S2 cover it}
 - [x] 3.2 Write `coding-loop/FR-411/S1` and `S2` first, then add `references/practices.md` with the practices of design.md, each with its `Evidence:` line, and the check in `test/claude_plugin_test.exs`; verify S1 and S2; oracle: accepting an `Evidence:` line naming a lesson row that does not exist passes S1's copy.
   Fault-injection: packages/gatehouse_openspec/test/claude_plugin_test.exs -- an Evidence line naming a lesson row that does not exist is accepted
   Caught-by: packages/gatehouse_openspec/test/claude_plugin_test.exs:200 -- "a practice without its evidence fails naming it" (coding-loop/FR-411/S1)
