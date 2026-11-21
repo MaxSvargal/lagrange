@@ -280,3 +280,7 @@ MEASURED 2026-11-20 in this repository at `origin/main` `8369bcc8e` (read only):
 ## From the gaps between a change's task commits (`keep-claims-and-runs-in-step-with-main`)
 
 MEASURED 2026-11-20 on Lagrange `origin/main` (commits since 2026-11-01 carrying `Change:` and `Task:` trailers, gap = time between consecutive task commits of the same change): n = 765, p50 0.13 h, p75 0.42 h, p90 2.5 h, p95 21.2 h, p99 84.9 h; 694 gaps (90.7%) at most 3 h, 700 at most 6 h, 6 between 3 h and 6 h, 33 over 24 h. The knee is 3 h, so `claim_lapse` keeps its 6 h default (twice the knee). Record: the change's design, Decision 1.
+
+## From the build lock of loop commands (`end-and-repair-parked-runs`)
+
+MEASURED 2026-11-21 on the Mac, `packages/lagrange_loop` of `server/main` `22f935357`, Elixir 1.20.4 on OTP 29, build current: one `mix lagrange.loop status` took 9 min 01 s wall at 1.6 s CPU, spent in `Lagrange.Loop.Claims.read/1`, one `git fetch` over SSH per claim (144 claims, one fetch 3.7 s, one `ls-remote` 3.2 s); `status`, `inbox` and `log` started at once printed Mix's "Waiting for lock on the build directory" 2 to 4 times each, the holder always a sibling command's own beam in its start-up check (`deps.loadpaths` takes the lock for every path dependency, `compile.all` on every run, a no-op `mix compile` 2.1 s to 3.1 s), the lock free while a command body ran, and no child `mix` in the caller's checkout; `inbox` 12.7 s alone. Record: the change's design, D7, and SCR-002.
