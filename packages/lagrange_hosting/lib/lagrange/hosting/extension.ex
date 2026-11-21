@@ -94,6 +94,10 @@ defmodule Lagrange.Hosting.Extension do
   def endpoint_plugs, do: [{Lagrange.Hosting.Web.ColdStart, []}]
 
   @impl Lagrange.Extension
+  def rehearsal_rewrites,
+    do: [{"reencrypt_credentials", &Hosting.ReencryptCredentials.rehearsal_rewrite/2}]
+
+  @impl Lagrange.Extension
   def operator_commands do
     [
       {"db.provisioner", {Lagrange.Hosting.Provisioner, :run},

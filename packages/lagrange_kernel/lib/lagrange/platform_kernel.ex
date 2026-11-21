@@ -8,6 +8,8 @@ defmodule Lagrange.Platform.Kernel do
   """
   @behaviour Lagrange.Extension
 
+  require Logger
+
   alias Lagrange.Resource.Secrets.Key, as: SecretKey
 
   @impl Lagrange.Extension
@@ -53,6 +55,18 @@ defmodule Lagrange.Platform.Kernel do
       {"telegram.register", {Lagrange.Accounts.Notification.Telegram, :register},
        "points the Telegram bot's updates at this release's webhook"}
     ]
+  end
+
+  @impl Lagrange.Extension
+  def boot do
+    case Lagrange.Platform.Release.rename_workers() do
+      {:ok, line} -> Logger.info("boot: rename_workers -- #{line}")
+      {:error, reason} -> Logger.warning("boot: rename_workers failed: #{inspect(reason)}")
+    end
+
+    :ok
+  rescue
+    error -> Logger.warning("boot: rename_workers failed: #{Exception.message(error)}")
   end
 
   @env Mix.env()
@@ -166,6 +180,8 @@ defmodule Lagrange.Platform.Kernel do
            former: ["<APP>_OPERATOR_TELEGRAM_CHAT_ID"]
          ]
        ]},
+      {:lagrange_kernel, Lagrange.Platform.Release.RehearsalExport,
+       [recipient: [type: {:or, [:string, nil]}, variable: "LAGRANGE_REHEARSAL_RECIPIENT"]]},
       {:lagrange_kernel, Lagrange.Platform.Drain,
        [
          start_paused: [

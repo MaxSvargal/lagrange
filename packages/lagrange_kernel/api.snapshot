@@ -347,6 +347,8 @@ fun Lagrange.Platform.Release.op/2
 fun Lagrange.Platform.Release.operator_command/1
 fun Lagrange.Platform.Release.operator_commands/0
 fun Lagrange.Platform.Release.own/0
+fun Lagrange.Platform.Release.rehearsal_export/1
+fun Lagrange.Platform.Release.rehearsal_export/2
 fun Lagrange.Platform.Release.rename_workers/0
 fun Lagrange.Platform.Release.renamed_workers/0
 fun Lagrange.Platform.Release.repo/0

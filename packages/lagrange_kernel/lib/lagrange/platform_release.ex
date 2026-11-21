@@ -318,6 +318,19 @@ defmodule Lagrange.Platform.Release do
   end
 
   @doc """
+  Rewrites the database `DATABASE_URL` names into the sanitized export the
+  rehearsal loads and leaves `latest.dump.age` in `dir`, encrypted to
+  `LAGRANGE_REHEARSAL_RECIPIENT` (`platform/FR-229`). Point it at a scratch
+  restore, never the serving cluster. See `Lagrange.Platform.Release.RehearsalExport`.
+
+      bin/<release> eval 'Lagrange.Platform.Release.rehearsal_export("/var/lib/<release>/rehearsal")'
+  """
+  @spec rehearsal_export(Path.t(), keyword()) :: :ok | no_return()
+  def rehearsal_export(dir, opts \\ []) do
+    operator_command(fn -> Lagrange.Platform.Release.RehearsalExport.run(dir, opts) end)
+  end
+
+  @doc """
   Runs the operator command `name` an extension's `operator_commands/0`
   declares with `args`, through `operator_command/1` (`platform/FR-225`).
   An unknown name prints the commands and halts with status 1.
