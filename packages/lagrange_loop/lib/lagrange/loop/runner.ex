@@ -1797,7 +1797,7 @@ defmodule Lagrange.Loop.Runner do
         {%{st | session: nil}, {:undelivered, text}}
 
       {{:ok, turn}, _} ->
-        figures = Stream.figures(turn.events, Weights.from(st.config))
+        figures = edited(Stream.figures(turn.events, Weights.from(st.config)), st, before)
         session = %{st.session | id: turn.session_id, peak: max(st.session.peak, figures.peak)}
         prior = if a.resume, do: Map.get(st.session, :spent, 0), else: 0
         weights = Weights.from(st.config)
@@ -1993,6 +1993,12 @@ defmodule Lagrange.Loop.Runner do
         })
     end
   end
+
+  # A turn edited when it called an edit tool or moved the tree from
+  # `before`: a coder that writes files through Bash calls no edit tool
+  # (`coding-loop/FR-526`).
+  defp edited(figures, st, before),
+    do: %{figures | edited: figures.edited or Worktree.snapshot_tree(st.worktree) != before}
 
   defp record_turn(st, run, task, a, turn, figures) do
     entry =
