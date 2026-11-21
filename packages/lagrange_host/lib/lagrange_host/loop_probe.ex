@@ -21,6 +21,7 @@ defmodule LagrangeHost.LoopProbe do
 
   @script Path.join(LagrangeHost.priv(), "bin/probe-loop.sh")
   @role_defaults Path.join(LagrangeHost.priv(), "ansible/roles/confinement/defaults/main.yml")
+  @loop_defaults Path.join(LagrangeHost.priv(), "ansible/roles/loop_host/defaults/main.yml")
   @watches "fs.inotify.max_user_watches"
   @skill "lagrange-lane-protocol"
   @source_file "/etc/lagrange/lagrange-source"
@@ -71,6 +72,10 @@ defmodule LagrangeHost.LoopProbe do
     record = Inventory.loop_var(config, root, "lagrange_loop_source_file") || @source_file
     source = LagrangeHost.Source.read(root, LagrangeHost.Source.checkout(), %{})
 
+    browser =
+      Inventory.loop_var(config, root, "lagrange_browser_rel") ||
+        loop_default("lagrange_browser_rel")
+
     %{
       floor: to_string(floor),
       port: to_string(port),
@@ -78,9 +83,18 @@ defmodule LagrangeHost.LoopProbe do
       repos: Map.new(rows.repos, &{&1["name"], &1}),
       claude: rows.claude,
       pins: Enum.map(pins, &tool_spec/1),
-      source: "source|#{record}|#{source.commit}|#{source.ref}"
+      source: "source|#{record}|#{source.commit}|#{source.ref}",
+      browser: browser_spec(rows.repos, browser)
     }
   end
+
+  # A host whose rows name `assets` runs browser tests: its probe starts the installed headless shell once
+  # (`deployment/FR-499`).
+  defp browser_spec(repos, rel) do
+    if Enum.any?(repos, &(&1["assets"] not in [nil, ""])), do: ["browser|#{rel}"], else: []
+  end
+
+  defp loop_default(name), do: @loop_defaults |> YamlElixir.read_from_file!() |> Map.fetch!(name)
 
   defp role_sysctls do
     @role_defaults |> YamlElixir.read_from_file!() |> Map.fetch!("lagrange_sysctls")
@@ -126,6 +140,7 @@ defmodule LagrangeHost.LoopProbe do
         "test-server",
         specs.source
       ] ++
+      specs.browser ++
       agents(name, Enum.filter(specs.claude, &(&1["user"] in [nil, name]))) ++
       List.flatten(repos)
   end

@@ -1,0 +1,226 @@
+defmodule Lagrange.Loop.GateRouteTest do
+  # protects: a loop precommit runs on the seat that finishes first: an
+  # overloaded loop host sends it to a check host under its ceiling, a
+  # refused remote run falls back to the local gate, a green remote run on
+  # the check's tree records its verdict, an idle local seat keeps it, and a
+  # local precommit leaves its duration (coding-loop/FR-723).
+  use Lagrange.Loop.Case, async: true
+
+  alias Gatehouse.HeavyRun.Seat
+  alias Lagrange.Loop.{Gate, Worktree}
+
+  @gate """
+  #!/bin/sh
+  echo "$*" >> "$(dirname "$0")/gate.log"
+  echo '{"name":"format","status":"passed","findings":[]}'
+  exit "${GATE_EXIT:-0}"
+  """
+
+  # The `mix gatehouse.remote` stand-in: the host's seat line and the
+  # gate's output as `REMOTE_MODE` says.
+  @remote """
+  #!/bin/sh
+  echo "$*" >> "$(dirname "$0")/remote.log"
+  case "$REMOTE_MODE" in
+    red)
+      echo "lane-gate: seat 1 of product runs tree ${REMOTE_TREE:-abc}"
+      echo "test failed:"
+      echo "  test/a_test.exs:3 expected 1, got 2"
+      echo ""
+      echo "precommit: 1 failed, 0 skipped: test"
+      exit 1 ;;
+    green)
+      echo "lane-gate: seat 1 of product runs tree ${REMOTE_TREE:-abc}"
+      echo "precommit: passed"
+      exit 0 ;;
+    *)
+      echo "gatehouse.remote: check-178 refused the run (exit 75: every seat is held)" >&2
+      exit 1 ;;
+  esac
+  """
+
+  defp script!(dir, name, body) do
+    path = Path.join(dir, name)
+    File.mkdir_p!(Path.dirname(path))
+    File.write!(path, body)
+    File.chmod!(path, 0o755)
+    path
+  end
+
+  # A seat setup: the local load and CPUs, the remote seat's report, the
+  # seat history rows, and the environment `Gatehouse.HeavyRun` reads.
+  defp seats!(dir, opts) do
+    load = Path.join(dir, "loadavg")
+    File.write!(load, "#{opts[:load]} #{opts[:load]} #{opts[:load]} 1/1 1\n")
+
+    report = Path.join(dir, "report.json")
+    File.write!(report, JSON.encode!(opts[:remote]) <> "\n")
+
+    file = Path.join(dir, "heavy-seats.exs")
+
+    File.write!(file, """
+    [product: ["check-178": [host: "gate@check", remote: "gate@check:/srv/git/product.git"]]]
+    """)
+
+    script!(dir, "bin/ssh", """
+    #!/bin/sh
+    printf '%s\\n' "$*" >> "#{dir}/ssh.log"
+    cat "#{report}"
+    """)
+
+    state = Path.join(dir, "state")
+    rows = Keyword.get(opts, :history, [])
+
+    if rows != [] do
+      File.mkdir_p!(Path.join(state, "gatehouse"))
+
+      File.write!(
+        Path.join(state, "gatehouse/seat-history.tsv"),
+        Enum.map(rows, fn {kind, s} -> "#{kind}\t#{s}\t0\t\t1\n" end)
+      )
+    end
+
+    Gatehouse.Config.put_scoped(:env, %{
+      "GATEHOUSE_HEAVY_SEATS" => file,
+      "GATEHOUSE_LOCAL_ONLY" => opts[:local_only],
+      "GATEHOUSE_LOADAVG" => load,
+      "GATEHOUSE_SEAT_CPUS" => "16",
+      "GATEHOUSE_LOAD_PER_CPU" => "1.5",
+      "XDG_STATE_HOME" => state,
+      "PATH" => Path.join(dir, "bin") <> ":" <> System.get_env("PATH")
+    })
+  end
+
+  defp report(load, ceiling, durations \\ %{}),
+    do: %{
+      "seat" => "check-178",
+      "cpus" => 32,
+      "load" => load,
+      "ceiling" => ceiling,
+      "heavy_seats" => 1,
+      "held" => [],
+      "queued" => [],
+      "durations" => durations
+    }
+
+  defp opts(dir, env) do
+    [
+      command: [script!(dir, "gate.sh", @gate)],
+      remote_command: [script!(dir, "remote.sh", @remote)],
+      route: true,
+      env: env
+    ]
+  end
+
+  defp read(dir, name) do
+    case File.read(Path.join(dir, name)) do
+      {:ok, text} -> text
+      _ -> ""
+    end
+  end
+
+  @overloaded [load: 47, remote: %{}]
+
+  @tag scenario: "coding-loop/FR-723/S1"
+  test "an overloaded loop host sends the gate to the check host", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    seats!(dir, Keyword.put(@overloaded, :remote, report(14, 48)))
+
+    check = Gate.check(root, "precommit", "main", opts(dir, [{"REMOTE_MODE", "red"}]))
+
+    assert read(dir, "remote.log") =~ "precommit --seat check-178"
+    assert read(dir, "gate.log") == ""
+    assert %{passed: false, failing: ["test"], seat: "check-178"} = check
+    assert [%{step: "test", message: message}] = check.findings
+    assert message =~ "test/a_test.exs:3 expected 1, got 2"
+    [first | _] = check.log |> File.read!() |> String.split("\n")
+    assert first =~ ~r/^route mix precommit: .*-> check-178/
+  end
+
+  @tag scenario: "coding-loop/FR-723/S2"
+  test "a local-only run never asks a seat", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+
+    seats!(
+      dir,
+      @overloaded |> Keyword.put(:remote, report(14, 48)) |> Keyword.put(:local_only, "1")
+    )
+
+    check = Gate.check(root, "precommit", "main", opts(dir, [{"REMOTE_MODE", "red"}]))
+
+    assert %{passed: true} = check
+    assert read(dir, "gate.log") =~ "precommit --base main --json"
+    assert read(dir, "remote.log") == ""
+    assert read(dir, "ssh.log") == ""
+  end
+
+  @tag scenario: "coding-loop/FR-723/S3"
+  test "a refused remote run falls back to the local gate", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    seats!(dir, Keyword.put(@overloaded, :remote, report(14, 48)))
+
+    check = Gate.check(root, "precommit", "main", opts(dir, [{"REMOTE_MODE", "refuse"}]))
+
+    assert read(dir, "remote.log") =~ "precommit --seat check-178"
+    assert read(dir, "gate.log") =~ "precommit --base main --json"
+    assert %{passed: true} = check
+    refute Map.has_key?(check, :seat)
+    log = File.read!(check.log)
+    assert log =~ "check-178 refused the run"
+    assert log =~ "running here"
+  end
+
+  @tag scenario: "coding-loop/FR-723/S4"
+  test "a green remote run records the tree's verdict", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    seats!(dir, Keyword.put(@overloaded, :remote, report(14, 48)))
+    tree = Worktree.snapshot_tree(root)
+
+    env = [{"REMOTE_MODE", "green"}, {"REMOTE_TREE", tree}]
+    check = Gate.check(root, "precommit", "main", opts(dir, env))
+
+    assert %{passed: true, seat: "check-178", tree: ^tree} = check
+    assert read(dir, "gate.log") == ""
+
+    assert %{"status" => "ok", "seat" => "check-178"} =
+             Gatehouse.Verdicts.fetch(root, tree, "precommit")
+  end
+
+  @tag scenario: "coding-loop/FR-723/S5"
+  test "an idle local seat keeps the gate", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    duration = %{"mix precommit" => %{"seconds" => 600, "samples" => 3, "source" => "history"}}
+
+    seats!(dir,
+      load: 2,
+      remote: report(1, 48, duration),
+      history: List.duplicate({"mix precommit", 600}, 3) ++ List.duplicate({"transport", 60}, 3)
+    )
+
+    check = Gate.check(root, "precommit", "main", opts(dir, [{"REMOTE_MODE", "green"}]))
+
+    assert %{passed: true} = check
+    assert read(dir, "gate.log") =~ "precommit --base main --json"
+    assert read(dir, "remote.log") == ""
+    assert File.read!(check.log) =~ ~r/^route mix precommit: .*-> local/
+  end
+
+  @tag scenario: "coding-loop/FR-723/S6"
+  test "a local precommit leaves its duration, a remote one none", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    seats!(dir, load: 2, remote: report(60, 48))
+
+    assert %{passed: true} = Gate.check(root, "precommit", "main", opts(dir, []))
+    assert [%{"kind" => "mix precommit", "exit" => 0}] = Seat.history()
+
+    # The report cache of this process would answer the first report again.
+    Process.delete({Gatehouse.HeavyRun.Remote, :report, "check-178"})
+    seats!(dir, Keyword.put(@overloaded, :remote, report(14, 48)))
+    env = [{"REMOTE_MODE", "green"}]
+
+    assert %{passed: true, seat: "check-178"} =
+             Gate.check(root, "precommit", "main", opts(dir, env))
+
+    assert [%{"kind" => "mix precommit"}] = Seat.history()
+  end
+end

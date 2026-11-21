@@ -949,7 +949,7 @@ defmodule Lagrange.Loop.Watch do
   defp apps(nil), do: []
 
   defp apps(keys) do
-    case Gatehouse.OpenSpec.Contract.parse(JSON.encode!(keys)) do
+    case Gatehouse.OpenSpec.Contract.from_keys(keys) do
       {:ok, %{scenarios: scenarios}} ->
         scenarios |> Enum.map(& &1.app) |> Enum.reject(&is_nil/1) |> Enum.uniq() |> Enum.sort()
 

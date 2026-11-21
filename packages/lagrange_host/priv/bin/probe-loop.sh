@@ -216,6 +216,30 @@ for key, on in enabled.items():
         row warn lagrange "converged from ${hc:-no commit} ($hr) with tags ${ht:-all}; this repository converges from $b ($c): mix host.converge --check lists the files that differ"
       fi
       ;;
+    browser)
+      # a=the headless shell's path under the home, a wildcard for the Playwright revision (deployment/FR-499).
+      # Started once, headless on a blank page: a shared library the host lacks fails it at load.
+      shell=
+      for found in $HOME/$a; do [ -x "$found" ] && shell=$found; done
+      if [ -z "$shell" ]; then
+        row warn browser "the Playwright browser is not installed yet for $acct; lagrange-browser installs it on the next setup or gate run"
+        continue
+      fi
+      if command -v timeout >/dev/null 2>&1; then
+        out=$(timeout 30 "$shell" --headless --dump-dom about:blank 2>&1 >/dev/null)
+      else
+        out=$("$shell" --headless --dump-dom about:blank 2>&1 >/dev/null)
+      fi
+      rc=$?
+      libs=$(printf '%s\n' "$out" | sed -n 's/.*error while loading shared libraries: \([^:]*\):.*/\1/p' | tr '\n' ' ')
+      if [ "$rc" -eq 0 ]; then
+        row ok browser "$(basename "$shell") starts headless"
+      elif [ -n "$libs" ]; then
+        row fail browser "$(basename "$shell") lacks the shared libraries ${libs% }; the converge installs lagrange_loop_browser_packages"
+      else
+        row fail browser "$(basename "$shell") exited $rc: $(printf '%s' "$out" | tail -n 1)"
+      fi
+      ;;
     agent)
       cfg=$(home_path "$b")
       if ! command -v claude >/dev/null 2>&1; then
