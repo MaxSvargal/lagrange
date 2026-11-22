@@ -1,7 +1,7 @@
 
 # SCR-001: host-owns-the-machine and host-two-products-on-one-machine edit five requirements with no order
 
-Status: proposed
+Status: accepted
 
 ## Trigger
 
@@ -85,3 +85,9 @@ Capabilities affected: deployment
 - Leave the order to whoever archives. Rejected: archive order is not
   recorded anywhere a gate reads, and the overlap check flags the pair
   on every precommit until it is.
+
+## Decision
+
+By: person (owner), through the orchestrator under standing permissions 1, 12 and 13
+Date: 2026-11-22
+Rationale: Accepted as proposed. The `depends_on: [host-two-products-on-one-machine]` line was already added by commit 9fa1edf1a on 2026-11-10, and `host-two-products-on-one-machine` archived on 2026-11-17, so nothing else changes; this records the decision.
