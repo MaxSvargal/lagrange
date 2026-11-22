@@ -327,3 +327,6 @@ MEASURED 2026-11-23 19:27 UTC on dev1, read only (`lagrange_loop_dev1`, `prepare
 | cold wall median (p90) | 1163.3 s (2008.8 s) | 526.4 s (1630.3 s) | |
 
 Lagrange misses the slot wall median and 90th percentile and the hit rate; RESHER misses the hit rate. Half of Lagrange's preparations are still cold. Disk bound: `_loop/warm` holds 6 keys (bound 4), the pools `slots/lagrange-8671cc63` and `slots/resher-95382337` hold 16 and 13 slots, and `_loop/worktrees/*` still lists 117 entries. Record: this change's tasks.md, task 7.1.
+## From staging on a host prepush row (`stage-a-main-whose-host-prepush-row-is-green`)
+
+MEASURED 2026-11-22 09:35 MSK on loop host dev1, read only, the steward's decision log `/var/lib/lagrange/steward/decisions.tsv` and the host verdict stream `/var/lib/lagrange/verdicts/stream.jsonl`, from the steward's first pass (2026-11-19T19:47:55Z) to its last row (2026-11-22T05:58:55Z): 0 `deploy` actions ending in "the row is not a green prepush row of a commit", and 0 `deploy` actions of any result; all 506 log rows and all 492 stream `steward` rows are `answer`. The stream holds 5 green `resher` `prepush` verdicts in that window, the trigger of policy entry `deploy-resher-staging`, and none got a `deploy` action. Record: the change's task 2.1.
