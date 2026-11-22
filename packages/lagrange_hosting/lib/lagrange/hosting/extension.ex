@@ -307,6 +307,27 @@ defmodule Lagrange.Hosting.Extension do
            parse: &(&1 == "true")
          ]
        ]},
+      {:lagrange_hosting, Hosting.Beam.Eviction,
+       [
+         evict_idle_ms: [
+           type: :non_neg_integer,
+           variable: "LAGRANGE_EVICT_IDLE_MS",
+           parse: &String.to_integer/1,
+           default: 600_000
+         ],
+         evict_production_idle_ms: [
+           type: :non_neg_integer,
+           variable: "LAGRANGE_EVICT_PRODUCTION_IDLE_MS",
+           parse: &String.to_integer/1,
+           default: 86_400_000
+         ],
+         rewarm_spare_mb: [
+           type: :non_neg_integer,
+           variable: "LAGRANGE_REWARM_SPARE_MB",
+           parse: &String.to_integer/1,
+           default: 1024
+         ]
+       ]},
       {:lagrange_hosting, Hosting.Web.ColdStart,
        [
          hold_ms: [
