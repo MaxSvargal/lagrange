@@ -32,5 +32,6 @@
 
 ## 5. Docs and gates
 
-- [ ] 5.1 Say in `docs/agents/testing-runs.md` that a light rerun stays light and that wait notes are not activity; add a `packages/gatehouse/CHANGELOG.md` entry; oracle: `mix gatehouse.step doc_links` passes
+- [x] 5.1 Say in `docs/agents/testing-runs.md` that a light rerun stays light and that wait notes are not activity; add a `packages/gatehouse/CHANGELOG.md` entry; oracle: `mix gatehouse.step doc_links` passes
+  Verify: `mix gatehouse.step doc_links` and `mix gatehouse.step text` (documentation only, no behavior)
 - [ ] 5.2 Run `mix precommit` and `openspec validate route-light-reruns-and-loop-prepushes-by-their-weight --strict`; oracle: both exit 0
