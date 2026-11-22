@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-755/S1
+    test: test/lagrange/loop/gate_route_wait_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-755/S2
+    test: test/lagrange/loop/gate_route_wait_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-755/S3
+    test: test/lagrange/loop/gate_route_wait_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-755/S4
+    test: test/lagrange/loop/gate_route_wait_test.exs
+    app: lagrange_loop
