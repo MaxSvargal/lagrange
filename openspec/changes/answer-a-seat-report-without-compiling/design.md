@@ -1,6 +1,6 @@
 ## Context
 
-Pins read: Lagrange main `c75688f9c`. `lagrange-lane-gate REPO heavy VERB` runs in the first seat's clone, whose dependencies are the last run's while its checkout is back at the base (`deployment/FR-457`). The clone's `_build/test` holds gatehouse's beams from the last run that built it. `Mix.Tasks.Gatehouse.Heavy` prefers `MIX_ENV=test` (`mix.exs:29`), so a `mix gatehouse.heavy` first compiles the root project and its path deps when the checkout changed.
+Pins read: Lagrange main `c75688f9c`. `lagrange-lane-gate REPO heavy VERB` runs in the first seat's clone, whose dependencies are the last run's while its checkout is back at the base (`deployment/FR-457`). The clone's `_build/test` holds gatehouse's beams from the last run that built it. `Mix.Tasks.Gatehouse.Heavy` prefers `MIX_ENV=test` (`./mix.exs:29`), so a `mix gatehouse.heavy` first compiles the root project and its path deps when the checkout changed.
 
 ## Goals / Non-Goals
 

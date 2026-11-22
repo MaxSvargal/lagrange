@@ -21,7 +21,8 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit` and fix what it reports. Verify: it exits 0. {no-behavior: gate runs} {tokens: 10000}
+- [x] 4.1 Run `mix precommit` and fix what it reports. Verify: it exits 0. {no-behavior: gate runs} {tokens: 10000}
+  Verify: `mix precommit` exits 0 after the citation fix.
 
 ## 5. Adoption
 
