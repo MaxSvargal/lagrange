@@ -7,7 +7,10 @@
 
 ## 2. The converge makes the stores (`deployment/FR-545`)
 
-- [ ] 2.1 Add a loop over the six store names after the `.passes` task in `roles/loop_host/tasks/lane_gate.yml` and in `prepush.yml`, and `test/loop_host_lane_gate_stores_test.exs` rendering as `loop_host_lane_gate_warm_test.exs` does, with a pre-made empty `.passes`. Verify: `cd packages/lagrange_host && mix test --include local_play test/loop_host_lane_gate_stores_test.exs test/loop_host_prepush_test.exs`. Oracle: without the loop S1 fails on the missing directories. {tokens: 40000}
+- [x] 2.1 Add a loop over the six store names after the `.passes` task in `roles/loop_host/tasks/lane_gate.yml` and in `prepush.yml`, and `test/loop_host_lane_gate_stores_test.exs` rendering as `loop_host_lane_gate_warm_test.exs` does, with a pre-made empty `.passes`. Verify: `cd packages/lagrange_host && mix test --include local_play test/loop_host_lane_gate_stores_test.exs test/loop_host_prepush_test.exs`. Oracle: without the loop S1 fails on the missing directories. {tokens: 40000}
+  Verify: `cd packages/lagrange_host && mix test --include local_play test/loop_host_lane_gate_stores_test.exs test/loop_host_lane_gate_test.exs test/loop_host_lane_gate_env_test.exs`, 20 passed; `test/loop_host_prepush_test.exs` fails in its `setup_all` on the base too (41 invalid), so it is not a signal here.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/tasks/lane_gate.yml and prepush.yml -- the store loop emptied
+  Caught-by: packages/lagrange_host/test/loop_host_lane_gate_stores_test.exs -- "the converge makes the six stores of a bare passes directory, twice"
 
 ## 3. The seat report answers without mix (`deployment/FR-544`)
 
