@@ -1,10 +1,9 @@
 schema: lagrange
 created: 2026-11-22
 status: draft
-level: platform
+level: process
 depends_on: []
 blast_radius: contained
 autonomy: attended
 stream: verification
 origin: agent
-skip_specs: true
