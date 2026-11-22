@@ -8,6 +8,12 @@ requires: []
 resources: []
 
 scenarios:
+  - id: testing/FR-1490/S1
+    test: test/gatehouse/heavy_seat_count_test.exs
+    app: gatehouse
+  - id: testing/FR-1490/S2
+    test: test/gatehouse/heavy_seat_count_test.exs
+    app: gatehouse
   - id: testing/FR-1414/S1
     test: test/gatehouse/heavy_seat_holder_test.exs
     app: gatehouse

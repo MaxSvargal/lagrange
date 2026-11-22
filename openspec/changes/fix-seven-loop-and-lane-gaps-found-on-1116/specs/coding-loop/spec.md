@@ -53,6 +53,13 @@ with a permission error SHALL repeat the removal through `lagrange-as` as
 the owner of the failing path, and SHALL leave no `.removed-*` directory.
 A path the repair or the removal cannot change SHALL be named in `status`
 with its owner.
+A pool user's turn SHALL build into its own build root
+(`MIX_BUILD_ROOT=_build/pool-<user>`), so `_build/<env>` of the
+worktree stays the loop user's. When a gate the loop user runs in the
+worktree fails with `not owner` or a permission error on a path under
+`_build` or `deps` that another account owns, the loop SHALL remove that
+path through `lagrange-as` as its owner and run the gate once more; the
+second failure is the gate's verdict.
 
 #### Scenario: a tool leaves a closed directory {#coding-loop/FR-514/S1}
 - **GIVEN** a turn as `dev2` after which a directory in the worktree has mode 0755 and group `dev2`
@@ -68,6 +75,16 @@ with its owner.
 - **GIVEN** a path the owner cannot change either
 - **WHEN** the worktree is removed
 - **THEN** `status` names the path and its owner, and the command exits non-zero
+
+#### Scenario: a pool user's turn leaves the loop's build alone {#coding-loop/FR-514/S4}
+- **GIVEN** a turn as `dev2` that runs `mix compile` in `dev1`'s worktree
+- **WHEN** the turn ends
+- **THEN** its output is under `_build/pool-dev2`, and no path under `_build/test` or `_build/dev` is owned by `dev2`
+
+#### Scenario: a foreign build directory does not fail the gate {#coding-loop/FR-514/S5}
+- **GIVEN** `_build/test/lib/ecto/ebin` owned by `dev2`, mode 2775, and a gate as `dev1` whose compile fails `could not touch ".../ebin": not owner`
+- **WHEN** the loop runs the gate
+- **THEN** it removes `_build/test/lib/ecto` through `lagrange-as` as `dev2`, runs the gate again, and the second run's result is the verdict
 
 ### Requirement: `coding-loop/FR-515` - a task commit takes the change's claim for its lane
 

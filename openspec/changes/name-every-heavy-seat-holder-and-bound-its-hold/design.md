@@ -123,6 +123,18 @@ them. The waiter line of `testing/FR-935/S2` appends them.
 
 Enforcement: `testing/FR-1417/S1` in `heavy_seat_holder_test.exs`.
 
+### D5. The queue records its seats (FR-1490)
+
+A ticket's runner is a process of the lane-gate unit that started it, with
+that unit's environment. A converge that changes `GATEHOUSE_HEAVY_RUNS`
+reaches only runners started after it, and one head with the old count
+holds every later ticket in the strict order of `testing/FR-1239`. Options:
+(a) read the count from the env file at each pass: ties gatehouse to the
+lane-gate's file; (b) let the head skip ahead: breaks first come, first
+served; (c) a seat record beside the queue, written by a runner that names
+a count, read by one that does not. (c): one source for the queue,
+gatehouse alone, and a host whose runners never name a count keeps one seat.
+
 ## Thresholds
 
 - `hold_max_minutes`: 180, MEASURED 2026-11-20 (task 1.1, Measurements). The

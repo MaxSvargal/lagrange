@@ -20,6 +20,24 @@ are not edited. Two of the figures sit in tracked files: the page row
 | 6 | a local lane and dev1 loop `1d73a37c` both implemented `infer-dependencies-from-contracts`; the lane held no claim | `coding-loop/FR-241` and `FR-391` (claims, named branches); `mix gatehouse.lane.new --change` claims, `start-and-hand-back-a-lane-by-command` says it adds no start of its own | a lane made by `git worktree add` or `lane.new` without `--change` never claims, and nothing later does | `coding-loop/FR-515` |
 | 7 | the `registries` gate peaked at 150 MB against a 17 MB baseline (`ops/baselines/memory.tsv`) at Mac load 40, over the bound of `verification/FR-905` (double plus 100 MB, 134 MB), and failed the precommit of an unrelated diff | `verification/FR-905` fixes the bound; `testing/FR-901` reads live free memory | a peak that depends on host load is judged as if it did not | `gates/FR-024` |
 
+### Evidence for `coding-loop/FR-514`, 2026-11-22
+
+MEASURED 2026-11-22 18:55 MSK on `dev1` (130.17.17.61), read only: under
+`/home/dev1/loops/_loop/worktrees/*/*/{_build,deps}`, 29 worktrees hold files
+not owned by `dev1`, every one owned by `dev2`, the pool user
+(`packages/lagrange_loop/lib/lagrange/loop/agent/cli.ex:13-23`, umask 002 in
+`dev1`'s worktree). Examples: `lagrange/327036e3` 11 436 such paths, 4 939 of
+them without group write, made 08:37 to 18:22; `lagrange/fc8547d4` 29 567;
+`lagrange/1da55353` 784, all group-writable. Group write is not enough:
+`_build/test/lib/ecto/ebin` in 327036e3 is `dev2:resher 2775`, yet `dev1`'s
+gate failed `could not touch ...: not owner` (EPERM), because Mix's
+`File.touch!` in `Mix.Tasks.Compile.App` sets an explicit time, which only
+the owner may do. In `1da55353` a `File.cp!` into `deps/phoenix/priv` was
+refused. Both failures came from the routed precommit's `mix gatehouse.remote`
+compiling here, so the gate ran on the loaded loop host instead of the check
+host (`compare-both-seats-load-per-core-before-a-refused-gate-falls-back`).
+The group repair of D3 (b) would not have fixed either case.
+
 ## What Changes
 
 - **`coding-loop/FR-512`**: every `mix lagrange.loop` command except

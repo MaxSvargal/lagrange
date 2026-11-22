@@ -42,6 +42,16 @@ which `coding-loop/FR-475` already ends. The role that grants
 `lagrange-as` is the `loop_host` role; this change adds no sudo rule
 beyond the existing one.
 
+MEASURED 2026-11-22 (proposal, Evidence for FR-514): (b) is not enough
+for a build. Mix touches `ebin` with an explicit time and copies into
+`deps/*/priv`; setting a time needs the owner, not group write. Added:
+(d) a pool user's turn builds into `_build/pool-<user>` through
+`MIX_BUILD_ROOT`, so the loop user's `_build/<env>` is never another
+account's; (e) a gate that fails `not owner` on a foreign path under
+`_build` or `deps` removes it through `lagrange-as` as its owner, the
+removal of (c), and runs once more. Recommendation: (b), (c), (d) and (e).
+`deps` stays shared: a pool user's `deps.get` is (b)'s and (e)'s case.
+
 ### D4. A claim at the first task commit (FR-515)
 
 `lane.new --change` already claims. The gap is every other start. The

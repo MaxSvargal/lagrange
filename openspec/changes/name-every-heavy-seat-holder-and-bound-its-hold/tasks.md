@@ -29,6 +29,12 @@
 
 - [ ] 4.1 {person: person/001-read-dev1-seat-holders.md} {no-behavior: graded by the tests of 2.x and 3.x} After this change is on `green`, on dev1, read one `mix gatehouse.heavy status` while a staging prepush holds the seat, and confirm it lists that holder with account and repo. Then confirm a queued ticket behind it names the holder. Record it as `MEASURED <date>` in design.md. {tokens: 5000}
 
+## 4b. One seat count per queue (`testing/FR-1490`), evidence of 2026-11-22
+
+- [ ] 4.2 {no-behavior: a reading; its result edits design.md} On the check host 178, read only, find which door took seat 47047 for the staging prepush `lagrange-gate-c75688f9c455-1795350235` (pid 2754488) and why `Gatehouse.HeavyRun.Bound` did not end it at 180 min. Record it as `MEASURED <date>` in design.md, Measurements, and add a task here if `hold/3` was not the door. {tokens: 10000}
+- [ ] 4.3 Write `testing/FR-1490/S1` and `S2` first in `packages/gatehouse/test/gatehouse/heavy_seat_count_test.exs` with a `# protects:` header, using `Gatehouse.HeavyQueueFixture`, a holder of 47047 in its own OS process and a head runner started with `GATEHOUSE_HEAVY_RUNS` unset. S1 is red on the base, where the head waits on 47047. Then add the seat record and its read to `Gatehouse.HeavyRun.Queue` and pass its count to `HeavyRun.admit/1` (design D5). Oracle: reading the record only when the environment names no port still fails S1 if the head's environment names a stale count; a record written by every runner, even one with no count, writes 1 over 2 and fails S1. {after: 2.2} {tokens: 40000}
+  Verify: `cd packages/gatehouse && mix test test/gatehouse/heavy_seat_count_test.exs test/gatehouse/heavy_seat_holder_test.exs test/gatehouse/heavy_queue_test.exs test/gatehouse/heavy_order_test.exs` green.
+
 ## 5. Gates
 
 - [x] 5.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate name-every-heavy-seat-holder-and-bound-its-hold --strict`. Verify each exits 0. {tokens: 15000}
