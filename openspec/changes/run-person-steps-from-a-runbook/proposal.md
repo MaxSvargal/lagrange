@@ -21,6 +21,20 @@ A person step a runbook would carry is the answer to a parked run, at `packages/
   the command prints one summary line (`ok 5/5` or `stopped at step 3
   check: exit 2`).
 
+## Evidence
+
+- MEASURED 2026-11-22 from `~/.claude/orchestrator/decisions.tsv` on the
+  operator's Mac, rows dated 2026-11-20 to 22: 132 of 769 orchestrator
+  decisions were person items or person commits. Each `contract.yaml` edit
+  or person commit went through a terminal tab of the main session,
+  because agents are refused them by design. On the same days a pre-push
+  refusal hid behind `| tail` with rc 0, and two person branches were
+  reported pushed but were absent from the remote.
+  `cut-the-orchestrators-load-found-on-1122` builds on this runbook:
+  `coding-loop/FR-762` lets an agent prepare a lane's steps for one shown
+  command, and `coding-loop/FR-761` makes the `push` step read the remote
+  ref back.
+
 ## Non-Goals
 
 - Widening who may approve. The runbook runs under the actor that started

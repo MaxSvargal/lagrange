@@ -45,6 +45,17 @@ live one.
   path (`verification/FR-1258`).
 - **Open question, proposal only: load-aware lanes.** See Open Questions.
 
+## Evidence
+
+- MEASURED 2026-11-22 on loop host dev1 (orchestrator's notes): one loop
+  lane ran two identical molecule containers (`mix test --only
+  local_play`, about 170 ansible plays) in one worktree at load 220 on 16
+  cores, and other lanes' gates then timed out. The second run was not a
+  gate run, so `testing/FR-1275` as written would not have joined it.
+  `cut-the-orchestrators-load-found-on-1122` (`testing/FR-1488`) extends
+  the join to any heavy test command an agent starts, keyed by tree and
+  argv.
+
 ## Non-Goals
 
 - Killing a silent holder. Detection only.
