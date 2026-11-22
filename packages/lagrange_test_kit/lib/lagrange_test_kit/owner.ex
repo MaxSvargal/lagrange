@@ -34,7 +34,7 @@ defmodule LagrangeTestKit.Owner do
   exits (`testing/FR-1465`): `lookup/0` in it, and in what it starts,
   returns `owner`, and it is allowed on each repo where `owner` holds a
   sandbox connection. A process another live test holds is lent once that
-  test exits; still held after `timeout:` (15 s scaled by the host load, `testing/FR-1483`),
+  test exits; still held after `timeout:` (15 s scaled by the host load, `testing/FR-1486`),
   it raises. `close/1`
   releases it and does not stop it.
   """

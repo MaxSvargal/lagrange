@@ -7,7 +7,7 @@ defmodule LagrangeTestKit.Watchdog do
   it off.
 
   The ceiling is 900 000 ms, or 1 800 000 ms when `:integration_cli` is on,
-  scaled by the host load (`testing/FR-1483`) so it stays above the scaled
+  scaled by the host load (`testing/FR-1486`) so it stays above the scaled
   test timeouts.
   `LAGRANGE_TEST_SILENCE_MS` overrides it for one run and `0` turns it off.
 

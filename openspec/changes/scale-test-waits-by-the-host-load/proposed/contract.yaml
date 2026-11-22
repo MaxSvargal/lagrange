@@ -4,33 +4,33 @@ version: 1
 requires: []
 resources: []
 scenarios:
-  - id: testing/FR-1481/S1
+  - id: testing/FR-1484/S1
     test: test/lagrange_test_kit/load_test.exs
     app: lagrange_test_kit
-  - id: testing/FR-1481/S2
+  - id: testing/FR-1484/S2
     test: test/lagrange_test_kit/load_test.exs
     app: lagrange_test_kit
-  - id: testing/FR-1481/S3
+  - id: testing/FR-1484/S3
     test: test/lagrange_test_kit/load_test.exs
     app: lagrange_test_kit
-  - id: testing/FR-1481/S4
+  - id: testing/FR-1484/S4
     test: test/lagrange_test_kit/load_test.exs
     app: lagrange_test_kit
-  - id: testing/FR-1482/S1
+  - id: testing/FR-1485/S1
     test: test/lagrange_test_kit/load_test.exs
     app: lagrange_test_kit
-  - id: testing/FR-1482/S2
+  - id: testing/FR-1485/S2
     test: test/lagrange_test_kit/load_test.exs
     app: lagrange_test_kit
-  - id: testing/FR-1482/S3
+  - id: testing/FR-1485/S3
     test: test/lagrange_test_kit/load_test.exs
     app: lagrange_test_kit
-  - id: testing/FR-1482/S4
+  - id: testing/FR-1485/S4
     test: test/lagrange_test_kit/load_test.exs
     app: lagrange_test_kit
-  - id: testing/FR-1483/S1
+  - id: testing/FR-1486/S1
     test: test/lagrange_test_kit/load_defaults_test.exs
     app: lagrange_test_kit
-  - id: testing/FR-1483/S2
+  - id: testing/FR-1486/S2
     test: test/lagrange_test_kit/load_defaults_test.exs
     app: lagrange_test_kit

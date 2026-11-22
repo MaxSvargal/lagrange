@@ -14,7 +14,7 @@ defmodule LagrangeTestKit.Within do
   calls it pauses 10, 20, 40 ... ms, never past the deadline, and when the
   deadline passes it fails naming `label:` and the last value `fun` returned.
   Options: `timeout:` (ms, default 1000 scaled by the host load,
-  `testing/FR-1483`; a given value is kept), `label:`, and for the kit's own
+  `testing/FR-1486`; a given value is kept), `label:`, and for the kit's own
   tests `clock:` (a function returning monotonic ms) and `pause:` (a function
   taking ms).
   """

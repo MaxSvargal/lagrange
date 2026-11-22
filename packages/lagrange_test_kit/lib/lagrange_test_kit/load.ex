@@ -1,6 +1,6 @@
 defmodule LagrangeTestKit.Load do
   @moduledoc """
-  The host load a test run waits by (`testing/FR-1481`, `testing/FR-1482`).
+  The host load a test run waits by (`testing/FR-1484`, `testing/FR-1485`).
 
   The factor is the host's load per logical CPU at the run's first read,
   the larger of the 1 and 5 minute load averages, never under 1 and never

@@ -53,8 +53,8 @@ None.
 
 ### Modified Capabilities
 
-- `test-kit`: adds `testing/FR-1481` (the factor), `testing/FR-1482` (the
-  scaled ExUnit and repo options) and `testing/FR-1483` (the kit's default
+- `test-kit`: adds `testing/FR-1484` (the factor), `testing/FR-1485` (the
+  scaled ExUnit and repo options) and `testing/FR-1486` (the kit's default
   waits).
 
 ## Impact
@@ -66,3 +66,23 @@ None.
   test repo config); a product that does not call `Load.exunit/1` or
   `Load.repo/1` sees only the kit's default waits scale.
 - An idle host (factor 1) runs exactly as today.
+
+## Consumers
+
+- RESHER: `test/test_helper.exs` passes its ExUnit options through
+  `LagrangeTestKit.Load.exunit/1`, and the test block of `config/runtime.exs`
+  passes the repo waits through `LagrangeTestKit.Load.repo/1` (RESHER draft
+  `218-scale-test-waits-by-host-load`). Its staging prepush on the loaded
+  loop host stops failing on ExUnit and `DBConnection` timeouts.
+  Cost: a pin raise and two call sites.
+  Escape hatch: a product that keeps calling `ExUnit.start/1` with its own
+  numbers keeps them unscaled; a wait passed explicitly to `Within.until/2`
+  or `Owner.allow/3` is kept as written.
+- Axonn and Reelsberry: any suite started with `LagrangeTestKit.start/1`
+  scales its ExUnit waits with no call change on a pin raise, and an idle
+  host keeps every wait as written (factor 1).
+  Cost: none on an idle host; on a loaded host a real hang is reported up to
+  8 times later.
+  Escape hatch: pass `exunit: [timeout: ...]` to `start/1` and the given
+  number is scaled; a product that must not scale calls `ExUnit.start/1`
+  itself.

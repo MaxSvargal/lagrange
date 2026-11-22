@@ -223,7 +223,7 @@ defmodule LagrangeTestKit do
   the run writes to a bucket of its own, `testing/FR-086`) and `sandbox:` (the mode
   each repo's SQL sandbox takes after it, before the mutant loader).
   The ExUnit `:timeout` and `:assert_receive_timeout` are scaled by the host
-  load (`LagrangeTestKit.Load`, `testing/FR-1482`), and a run over factor 1
+  load (`LagrangeTestKit.Load`, `testing/FR-1485`), and a run over factor 1
   prints its factor.
 
   With `migrations:`, a list of migration directories, the kit gives the

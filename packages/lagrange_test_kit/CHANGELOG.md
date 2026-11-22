@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- `LagrangeTestKit.Load` scales a run's waits by the host load: the factor is load per logical CPU at the run's first read, from 1 to 8. `exunit/1` and `repo/1` scale the ExUnit and repo waits, `start/1` scales its ExUnit options and prints the factor when it is over 1, and the default waits of `Within.until/2`, `Owner.allow/3` and the watchdog follow it. Ceilings are kept (`testing/FR-1481`, `FR-1482`, `FR-1483`).
+- `LagrangeTestKit.Load` scales a run's waits by the host load: the factor is load per logical CPU at the run's first read, from 1 to 8. `exunit/1` and `repo/1` scale the ExUnit and repo waits, `start/1` scales its ExUnit options and prints the factor when it is over 1, and the default waits of `Within.until/2`, `Owner.allow/3` and the watchdog follow it. Ceilings are kept (`testing/FR-1484`, `FR-1485`, `FR-1486`).
 - `LagrangeTestKit.Owner` adopts a job's owner from `lagrange_owner`, and from `axonn_owner` until 2026-12-31 (`platform/FR-274`).
 
 - `LagrangeTestKit.start/1` and `LagrangeTestKit.Database.open/3` take `roles: [owner: o, app: a]`, also from `config :lagrange_test_kit, LagrangeTestKit.Database`: the template is built as the owner, named from both roles, and each run connects as the app role (`testing/FR-1182`).

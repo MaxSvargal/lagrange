@@ -74,4 +74,4 @@
   `queue_target`, `queue_interval`, `connect_timeout`, `ownership_timeout`) in
   the test block of `config/runtime.exs`, and `LagrangeTestKit.Load.scale/1` one
   wait of a test's own. The factor is load per CPU from 1 to 8, read once per
-  run. A budget a requirement states is not a wait: never scale it (`testing/FR-1481` to `FR-1483`).
+  run. A budget a requirement states is not a wait: never scale it (`testing/FR-1484` to `FR-1486`).
