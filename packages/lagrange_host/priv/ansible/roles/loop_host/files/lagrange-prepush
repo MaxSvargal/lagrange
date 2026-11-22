@@ -145,7 +145,7 @@ clean_clone() {
 # npm ci in each asset directory when its lock moved, the browser once: in the row's assets, else in the first
 # directory whose lock names playwright-core (deployment/FR-546). A failed step is named in the log and the gate runs on.
 prepare_assets() {
-  local d key browser_dir="${PREPUSH_ASSETS:-}"
+  local d browser_dir="${PREPUSH_ASSETS:-}"
   if [ -z "$browser_dir" ]; then
     while IFS= read -r d; do
       if grep -q '"node_modules/playwright-core"' "$d/package-lock.json" 2>/dev/null; then browser_dir="$d"; break; fi
