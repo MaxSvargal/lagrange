@@ -12,7 +12,9 @@
 
 ## 2. The hosting kit builds what product tests reach for
 
-- [ ] 2.1 Add `expire_release_retry/1`, `slice/2` and `running_sandbox/2` to `Lagrange.Hosting.Test.Generators`, with `test/lagrange/test_kit/generators_test.exs`. Verify: `cd packages/lagrange_hosting && mix test test/lagrange/test_kit/generators_test.exs`. Oracle: `testing/FR-1466/S1`, `S2` and `S3` pass; S3's mechanism double records the destroy after the test pid exits. {tokens: 50000}
+- [x] 2.1 Add `expire_release_retry/1`, `slice/2` and `running_sandbox/2` to `Lagrange.Hosting.Test.Generators`, with `test/lagrange/test_kit/generators_test.exs`. Verify: `cd packages/lagrange_hosting && mix test test/lagrange/test_kit/generators_test.exs`. Oracle: `testing/FR-1466/S1`, `S2` and `S3` pass; S3's mechanism double records the destroy after the test pid exits. {tokens: 50000}
+  Fault-injection: packages/lagrange_hosting/test_kit/lagrange/test_kit/generators.ex -- `running_sandbox/2` registers no destroy at exit
+  Caught-by: packages/lagrange_hosting/test/lagrange/test_kit/generators_test.exs (testing/FR-1466/S3)
 
 ## 3. Recorded runs are proved in the engine
 
