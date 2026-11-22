@@ -7,8 +7,11 @@ precommit on 130.17.17.61, the host that is already at load 60 to 70 on
 16 cores, while 178 sits at about half idle.
 
 - **A tree with no commit of its own cannot be bundled.**
-  `Gatehouse.HeavyRun.Remote.pack/3` always bundles the run's commit over
-  the newest base the seat holds
+  `Gatehouse.HeavyRun.Remote.pack/3` bundles the run's commit over
+  the newest base the seat holds, and since c8037109b over the commit's
+  parents when the base already reaches it
+  (`packages/gatehouse/priv/mix/gate_slot.exs:1143-1157`); task 1.1 first
+  shows a refusal from a client that has c8037109b, else drops `coding-loop/FR-770`
   (`packages/gatehouse/lib/gatehouse/heavy_run/remote.ex:283-292`), and
   `Offload.bundle/2` runs `git bundle create ... --not BASE`
   (`packages/gatehouse/priv/mix/gate_slot.exs:1124-1136`). When the commit
@@ -44,12 +47,17 @@ The measurements are under design.md, `## Evidence`.
 
 - **`coding-loop/FR-770`:** a routed run whose commit the seat's mirror
   already holds is sent with no bundle; the seat checks that commit out.
-- **`coding-loop/FR-771`:** the lane gate answers `heavy seat` from code no
+- **`coding-loop/FR-771`** (overlaps approved `deployment/FR-457`, a new
+  lane-gate seat answers before its first run; it extends that rule, not a second one):
+  the lane gate answers `heavy seat` from code no
   older than the remote's `main`, not from whatever tree its first clone
   ran last.
 - **`coding-loop/FR-772`:** a seat answers the estimate of `mix precommit`
   from its own lane-gate precommit runs; a borrowed estimate is named as
-  borrowed on the route line and never wins a tie.
+  borrowed on the route line and never wins a tie. This modifies approved
+  `testing/FR-1438` (borrow the local figure) and `testing/FR-1445` (a tie
+  goes to local), and sends more runs to the check host: a person decides it
+  by approving this change.
 - **`coding-loop/FR-773`:** a seat whose host and user are the asking
   process's own is not asked over SSH; it is the local seat.
 
