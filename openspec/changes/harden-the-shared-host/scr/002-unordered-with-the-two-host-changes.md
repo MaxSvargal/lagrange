@@ -1,7 +1,7 @@
 
 # SCR-002: harden-the-shared-host edits FR-203, FR-204 and FR-209 with no order against the two host changes
 
-Status: proposed
+Status: accepted
 
 ## Trigger
 
@@ -227,3 +227,9 @@ Capabilities affected: deployment
 - Keep owner and guest words in `FR-203` and `FR-209`. Rejected: they
   would replace `host-owns-the-machine`'s host and tenant text in the
   living spec, which is the lost edit this SCR closes.
+
+## Decision
+
+By: person (owner), through the orchestrator under standing permissions 1, 12 and 13
+Date: 2026-11-22
+Rationale: Accepted as proposed. `host-two-products-on-one-machine` archived on 2026-11-17, and `host-owns-the-machine` is the reading this change moves onto, so the three MODIFIED blocks now carry the host and tenant text with this change's sentences and scenarios, and `.openspec.yaml` orders this change after both. `FR-204` is unchanged, since `host-owns-the-machine` does not modify it. Applied to `.openspec.yaml` and `specs/deployment/spec.md`; contract rows keep their ids.

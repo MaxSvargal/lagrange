@@ -1,0 +1,15 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1474/S1
+    test: test/lagrange_test_kit/property_tier_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1475/S1
+    test: test/lagrange_test_kit/property_tier_test.exs
+    app: lagrange_test_kit

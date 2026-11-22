@@ -5,16 +5,18 @@
 #   lagrange-lane-gate REPO [GATE] < BUNDLE
 #   lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS]
 #
-#   GATE is precommit (the default), prepush or step:NAME. A prepush or a step runs as `mix prepush` or
-#   `mix gatehouse.step NAME --all` inside `mix gatehouse.heavy`, so it takes the host's heavy seats and queue order.
+#   GATE is precommit (the default), prepush, step:NAME or precommit-step:NAME. A prepush or a step runs as
+#   `mix prepush` or `mix gatehouse.step NAME --all` inside `mix gatehouse.heavy`, so it takes the host's heavy seats
+#   and queue order. A precommit-step, a precommit's step rerun alone (testing/FR-1476), runs as
+#   `mix gatehouse.step NAME --all` outside it and is light as a precommit is: its floor, its wall time, no heavy queue.
 #   `heavy` runs `mix gatehouse.heavy ARGS` in the first seat's clone: another seat asks for this one's report and
 #   claims, renews or settles one of its queued runs (testing/FR-1346, testing/FR-1350).
 #
 #   BUNDLE is a git bundle of one ref, the lane's tree as a commit, over a base commit the mirror holds
 #   (`git bundle create - BASE..REF`). The entry takes a free seat of REPO (settings in lane-gate-REPO.env),
 #   fetches the mirror into the seat's clone, checks the bundled commit out detached and runs `mix deps.get`, the
-#   row's assets preparation when LANE_GATE_ASSETS names a directory (deployment/FR-496, whose node_modules each clean
-#   keeps), and the gate there in a unit of lagrange-runs.slice, with GATEHOUSE_LOCAL_ONLY=1 so the gate
+#   the assets preparation of every tracked package-lock.json's directory and of LANE_GATE_ASSETS (deployment/FR-496,
+#   deployment/FR-546; each clean keeps their node_modules), and the gate there in a unit of lagrange-runs.slice, with GATEHOUSE_LOCAL_ONLY=1 so the gate
 #   runs here. It prints "lane-gate: seat N of REPO runs tree TREE ...", streams the gate's output and exits
 #   with its status; the clone is back at the base once the run ends, however it ends.
 #
@@ -47,7 +49,9 @@
 #   cores less the one-minute load, are fewer than the floor, or, for a prepush or a step, the five-minute load is at or
 #   over the ceiling, LANE_GATE_LOAD_PER_CPU (1.5) times the cores (testing/FR-1348, deployment/FR-449), or, for a
 #   precommit while another seat is held, a heavy run of this account's queues is aged (`aged.json` refreshed within
-#   60 s, testing/FR-1408) and is named (deployment/FR-449). Exit 2, starting nothing: a
+#   60 s, testing/FR-1408) and is named (deployment/FR-449), or, for a prepush or a step on a repository with more than
+#   one seat, heavy gates already hold all seats but one, which stays for light runs; the line names those heavy
+#   holders (deployment/FR-527). Each seat's lock names its gate. Exit 2, starting nothing: a
 #   bundle over a commit the mirror does not hold, no bundle at all, a gate it does not know, or a repository with no settings.
 #
 # Run by the loop account itself, over ssh; the unit lives in its own `systemd --user` manager.
@@ -61,7 +65,7 @@ die() {
   exit 2
 }
 
-usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME] [--detach] < BUNDLE, lagrange-lane-gate REPO attach|status ID, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS]"
+usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME] [--detach] < BUNDLE, lagrange-lane-gate REPO attach|status ID, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS]"
 [ $# -ge 1 ] || die "$usage"
 repo="$1"
 shift
@@ -78,11 +82,11 @@ case "$gate" in
     case "$2" in '' | *[!A-Za-z0-9-]*) die "$2 is not a run id" ;; esac
     ;;
   precommit | prepush) [ $# -le 1 ] || die "$usage" ;;
-  step:*)
+  step:* | precommit-step:*)
     [ $# -eq 1 ] || die "$usage"
-    case "${gate#step:}" in '' | *[!A-Za-z0-9._-]*) die "$gate names no step" ;; esac
+    case "${gate#*step:}" in '' | *[!A-Za-z0-9._-]*) die "$gate names no step" ;; esac
     ;;
-  *) die "$gate is not a gate: precommit, prepush or step:NAME" ;;
+  *) die "$gate is not a gate: precommit, prepush, step:NAME or precommit-step:NAME" ;;
 esac
 case "$repo" in '' | *[!A-Za-z0-9._-]*) die "$repo is not a repository name" ;; esac
 conf="${LAGRANGE_LANE_GATE_CONF:-$HOME/.config/lagrange/lane-gate-$repo.env}"
@@ -99,6 +103,15 @@ if [ "$gate" = heavy ]; then
   # The row env reaches the answer as it reaches a run, so a report names the heavy seats the host runs
   # (deployment/FR-458, testing/FR-1347).
   for name in ${LANE_GATE_ENV:-}; do export "${name?}"; done
+  # A seat report reads the queue and the load, so the gatehouse beams the last run built answer it with no project
+  # compile (deployment/FR-544).
+  ebin="$LANE_GATE_CLONE/_build/test/lib/gatehouse/ebin"
+  if [ -d "$ebin" ]; then
+    case "$*" in
+      seat) exec "$LANE_GATE_AS" -e -s elixir -pa "$ebin" -e 'IO.puts(Gatehouse.HeavyRun.Seat.text(Gatehouse.HeavyRun.Seat.report()))' ;;
+      "seat --json") exec "$LANE_GATE_AS" -e -s elixir -pa "$ebin" -e 'IO.puts(JSON.encode!(Gatehouse.HeavyRun.Seat.report()))' ;;
+    esac
+  fi
   err="$(mktemp)"
   "$LANE_GATE_AS" -e -s mix gatehouse.heavy "$@" 2>"$err" && { rm -f "$err"; exit 0; }
   c=$?
@@ -112,6 +125,22 @@ fi
 # The row's assets directory, relative to the clone (deployment/FR-496); its node_modules outlives each clean.
 assets="${LANE_GATE_ASSETS:-}"
 case "$assets" in '' ) ;; /* | *..* | *[!A-Za-z0-9._/-]*) die "LANE_GATE_ASSETS=$assets is not a directory inside the clone" ;; esac
+# The asset directories of the clone's checked-out tree (deployment/FR-546): the directory of every tracked
+# package-lock.json and the row's assets, one per line, safe names only.
+asset_dirs() {
+  { git -C "$clone" ls-files -- package-lock.json '*/package-lock.json' | sed 's|/\{0,1\}package-lock.json$||; s|^$|.|'
+    [ -z "$assets" ] || printf '%s\n' "$assets"; } | grep -v -e '\.\.' -e '[^A-Za-z0-9._/-]' | sort -u || true
+}
+
+# Cleans the clone of everything untracked but deps, _build and each asset directory's node_modules.
+clean_clone() {
+  local d ex=()
+  while IFS= read -r d; do
+    if [ "$d" = . ]; then ex+=(-e /node_modules); elif [ -n "$d" ]; then ex+=(-e "$d/node_modules"); fi
+  done < <(asset_dirs)
+  git -C "$clone" clean -fdxq -e deps -e _build ${ex[@]+"${ex[@]}"}
+}
+
 seats="${LANE_GATE_SEATS:-2}"
 floor="${LANE_GATE_FLOOR:-4}"
 poll="${LANE_GATE_POLL_S:-5}"
@@ -124,8 +153,10 @@ for v in LANE_GATE_ORPHAN_S="$orphan" LANE_GATE_GRACE_S="$grace" LANE_GATE_MAX_S
   LANE_GATE_MAX_S_HEAVY="$max_heavy"; do
   case "${v#*=}" in '' | *[!0-9]*) die "$v is not a whole number of seconds" ;; esac
 done
+# A light gate, a precommit or one of its steps alone (testing/FR-1476), runs outside `mix gatehouse.heavy`.
+light_gate() { case "$1" in precommit | precommit-step:*) return 0 ;; *) return 1 ;; esac; }
 # The wall time of a gate, 0 for none (deployment/FR-448): a prepush and a step run inside `mix gatehouse.heavy`.
-max_of() { if [ "$1" = precommit ]; then printf '%s' "$max_precommit"; else printf '%s' "$max_heavy"; fi; }
+max_of() { if light_gate "$1"; then printf '%s' "$max_precommit"; else printf '%s' "$max_heavy"; fi; }
 mkdir -p "$LANE_GATE_LOGS"
 # A write into a client's closed pipe fails instead of killing the entry, so its end still runs.
 trap '' PIPE
@@ -479,7 +510,7 @@ cleanup() {
   release_claim
   if [ -n "$restore" ]; then
     git -C "$clone" checkout -q --detach --force "$restore" 2>/dev/null || true
-    git -C "$clone" clean -fdxq -e deps -e _build ${assets:+-e "$assets/node_modules"} 2>/dev/null || true
+    clean_clone 2>/dev/null || true
   fi
   [ -z "$clone" ] || git -C "$clone" update-ref -d refs/lane-gate/head 2>/dev/null || true
   [ -z "$lock" ] || rm -rf "$lock"
@@ -566,8 +597,51 @@ take_seat() {
   echo "$$" > "$lock/pid"
   echo "$session" > "$lock/client"
   date +%s > "$lock/started"
+  printf '%s\n' "$gate" > "$lock/gate"
   mkdir "$lock/clients"
 }
+# A heavy gate (prepush, step:NAME) runs inside `mix gatehouse.heavy` and may wait there; a light one never does.
+heavy_gate() { case "$1" in prepush | step:*) return 0 ;; *) return 1 ;; esac; }
+# The gate seat N's live holder runs: its lock's gate, else its key's, else nothing.
+seat_gate() {
+  local lk g
+  lk="$(seat_lock "$1")"
+  g="$(tr -d '[:space:]' 2>/dev/null < "$lk/gate" || true)"
+  [ -n "$g" ] || g="$(awk '{ print $2; exit }' "$lk/key" 2>/dev/null || true)"
+  printf '%s' "$g"
+}
+# The live seats held by heavy gates, "N" per line, dead holders' seats freed first.
+heavy_held() {
+  local n
+  for n in $(seq 1 "$seats"); do
+    reclaim "$n"
+    [ -d "$(seat_lock "$n")" ] && heavy_gate "$(seat_gate "$n")" && printf '%s\n' "$n"
+  done
+  return 0
+}
+heavy_holders() {
+  local n out=""
+  for n in $(heavy_held); do
+    out="$out; seat $n: $(seat_gate "$n") $(cat "$(seat_lock "$n")/holder" 2>/dev/null ||
+      printf 'pid %s' "$(cat "$(seat_lock "$n")/pid" 2>/dev/null)")"
+  done
+  printf '%s' "${out#; }"
+}
+# deployment/FR-527: heavy gates leave one seat to light runs, so a precommit sent here finds a seat while prepushes
+# wait in the heavy queue. Stale heavy holders are freed before the count refuses; one seat is anyone's.
+if heavy_gate "$gate" && [ "$seats" -gt 1 ]; then
+  if [ "$(heavy_held | wc -l | tr -d '[:space:]')" -ge "$((seats - 1))" ]; then
+    for n in $(heavy_held); do
+      if stale "$n"; then free_holder "$n"; fi
+    done
+  fi
+  held="$(heavy_held | wc -l | tr -d '[:space:]')"
+  if [ "$held" -ge "$((seats - 1))" ]; then
+    printf 'lagrange-lane-gate: heavy gates hold %s of %s lane-gate seats of %s, one stays for light runs: %s\n' \
+      "$held" "$seats" "$repo" "$(heavy_holders)" >&2
+    exit "$busy"
+  fi
+fi
 # Free and dead holders' seats first, so a claim never waits on a stale seat while another is free.
 for n in $(seq 1 "$seats"); do
   reclaim "$n"
@@ -619,7 +693,7 @@ load="${loads%% *}"
 five="${loads#* }"
 idle="$(awk -v c="$cores" -v l="${load:-0}" 'BEGIN { i = c - l; if (i < 0) i = 0; printf "%d", i }')"
 ceiling="$(awk -v c="$cores" -v p="${LANE_GATE_LOAD_PER_CPU:-1.5}" 'BEGIN { printf "%g", c * p }')"
-if [ "$gate" != precommit ]; then
+if ! light_gate "$gate"; then
   if awk -v l="${five:-0}" -v c="$ceiling" 'BEGIN { exit !(l >= c) }'; then
     printf 'lagrange-lane-gate: load %s at or over the ceiling %s of %s cores; the host is busy\n' "$five" "$ceiling" "$cores" >&2
     exit "$busy"
@@ -664,7 +738,14 @@ fi
 restore="${bases%%[[:space:]]*}"
 umask 002
 git -C "$clone" checkout -q --detach --force refs/lane-gate/head
-git -C "$clone" clean -fdxq -e deps -e _build ${assets:+-e "$assets/node_modules"}
+clean_clone
+dirs="$(asset_dirs | paste -sd' ' -)"
+browser_dir="$assets"
+if [ -z "$browser_dir" ]; then
+  for d in $dirs; do
+    if grep -q '"node_modules/playwright-core"' "$clone/$d/package-lock.json" 2>/dev/null; then browser_dir="$d"; break; fi
+  done
+fi
 tree="$(git -C "$clone" rev-parse 'HEAD^{tree}')"
 unit="$(seat_unit "$seat")"
 printf 'tree %s from %s since %s\n' "$tree" "$(printf %s "${SSH_CLIENT:-local}" | cut -d " " -f 1)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$lock/holder"
@@ -673,12 +754,16 @@ printf 'lane-gate: seat %s of %s runs tree %s in lagrange-runs.slice as %s\n' "$
 # After deps.get, a row's assets are prepared by the browser preparer of the loop checkout's prepush (deployment/FR-358):
 # npm ci only when the lock file's hash moved since this seat's last good run or node_modules is gone, then the browser
 # the installed Playwright pins. A failed step is named in the run log and the gate runs on (deployment/FR-496).
-prepare='mix deps.get && { [ -z "$LANE_GATE_ASSETS_DIR" ] || "$LANE_GATE_BROWSER" "$LANE_GATE_ASSETS_DIR" \
-  "$HOME/.local/state/lagrange" "$LANE_GATE_ASSETS_KEY" "$HOME" || true; }'
+prepare='mix deps.get && for d in $LANE_GATE_ASSETS_DIRS; do
+  if [ "$d" = "$LANE_GATE_BROWSER_DIR" ]; then key="$LANE_GATE_ASSETS_KEY"; only=; else
+    key="$LANE_GATE_ASSETS_KEY-$(printf %s "$d" | tr / _)"; only=--npm-only; fi
+  "$LANE_GATE_BROWSER" "$LANE_GATE_CLONE_DIR/$d" "$HOME/.local/state/lagrange" "$key" "$HOME" $only || true
+done'
 case "$gate" in
   precommit) run="$prepare && mix precommit" ;;
   prepush) run="$prepare && mix gatehouse.heavy -- mix prepush" ;;
   step:*) run="$prepare && mix gatehouse.heavy -- mix gatehouse.step ${gate#step:} --all" ;;
+  precommit-step:*) run="$prepare && mix gatehouse.step ${gate#precommit-step:} --all" ;;
 esac
 
 # The unit writes the seat's run log, never the client's descriptor, and its exit to the lock; the copier sends the
@@ -699,7 +784,9 @@ systemd-run --user --quiet --collect --expand-environment=no --pipe --wait --uni
   --working-directory="$clone" \
   --setenv=GATEHOUSE_LOCAL_ONLY=1 \
   --setenv=LANE_GATE_EXIT="$lock/exit" \
-  --setenv=LANE_GATE_ASSETS_DIR="${assets:+$clone/$assets}" \
+  --setenv=LANE_GATE_ASSETS_DIRS="$dirs" \
+  --setenv=LANE_GATE_CLONE_DIR="$clone" \
+  --setenv=LANE_GATE_BROWSER_DIR="$browser_dir" \
   --setenv=LANE_GATE_ASSETS_KEY="lane-gate-$repo-$seat" \
   --setenv=LANE_GATE_BROWSER="${LANE_GATE_BROWSER:-}" \
   "$LANE_GATE_AS" -e -s sh -c "$run"'

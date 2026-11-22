@@ -1,6 +1,6 @@
 # SCR-001: coding-loop/FR-521 keeps an `N tasks:` subject that FR-237 S11 replaces
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; a commit of several tasks with no subject given takes the change's title and `<first id> to <last id>`, as `coding-loop/FR-237/S11` of fix-three-product-lane-tooling-defects-found-on-1115 (its accepted SCR-002) says, and FR-521/S1 checks that subject.
 
@@ -72,9 +72,9 @@ Capabilities affected: coding-loop
 
 ## Downstream regeneration required
 
-- [ ] specs/coding-loop/spec.md of make-the-commit-the-gate: the replacement above and S1
-- [ ] packages/gatehouse_openspec/test/task_commit_test.exs: FR-521/S1 checks the new subject; FR-237/S11 is written
-- [ ] `Gatehouse.OpenSpec.TaskCommit`: the several-task subject
+- [x] specs/coding-loop/spec.md of make-the-commit-the-gate: the replacement above and S1
+- [x] packages/gatehouse_openspec/test/task_commit_test.exs: FR-521/S1 checks the new subject; FR-237/S11 is written
+- [x] `Gatehouse.OpenSpec.TaskCommit`: the several-task subject
 
 ## Alternatives considered
 
@@ -85,6 +85,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (owner, standing permissions 12 and 13)
+Date: 2026-11-21
+Rationale: accepted as recommended; a several-task commit with no subject given takes the change's title and `<first id> to <last id>`, as accepted `coding-loop/FR-237/S11` says, and FR-521/S1 checks that subject. Contained: only the subject of a `--ticked` commit of several tasks changes.

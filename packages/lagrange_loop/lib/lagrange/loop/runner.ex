@@ -830,7 +830,8 @@ defmodule Lagrange.Loop.Runner do
 
   defp graded(st, wt, change, rehearse? \\ true) do
     gate = st.config[:finish_gate]
-    check = st.check.(wt, gate, st.base, gate_opts(st, change, nil))
+    # coding-loop/FR-729: the finish and landing prepush is routed.
+    check = st.check.(wt, gate, st.base, gate_opts(st, change, nil) ++ [route: true])
     trace(st, change, nil, gate, check)
     check = ran_out(check, st, change, gate)
     {mine, rest} = Enum.split_with(check.findings, &Rehearsal.wanted?(&1, change))

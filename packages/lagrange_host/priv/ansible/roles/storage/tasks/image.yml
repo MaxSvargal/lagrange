@@ -41,6 +41,9 @@
 - name: The image's size
   ansible.builtin.stat:
     path: "{{ lagrange_img.image }}"
+    get_checksum: false
+    get_mime: false
+    get_attributes: false
   register: lagrange_img_stat
   check_mode: false
 

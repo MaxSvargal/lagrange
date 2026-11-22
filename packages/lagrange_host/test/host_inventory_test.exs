@@ -127,6 +127,20 @@ defmodule LagrangeHost.HostInventoryTest do
       assert :installed = LagrangeHost.Tools.ensure(config, root, install: fn _ -> 0 end)
     end
 
+    test "an install a reset download fails twice is tried a third time", %{tmp_dir: root} do
+      config = product(root, @one)
+      write(root, "ops/ansible/requirements.yml", "collections: []\n")
+      counter = :counters.new(1, [])
+
+      install = fn _args ->
+        :counters.add(counter, 1, 1)
+        if :counters.get(counter, 1) < 3, do: 1, else: 0
+      end
+
+      assert :installed = LagrangeHost.Tools.ensure(config, root, install: install)
+      assert :counters.get(counter, 1) == 3
+    end
+
     test "concurrent installs each write their own tree", %{tmp_dir: root} do
       config = product(root, @one)
       write(root, "ops/ansible/requirements.yml", "collections: []\n")

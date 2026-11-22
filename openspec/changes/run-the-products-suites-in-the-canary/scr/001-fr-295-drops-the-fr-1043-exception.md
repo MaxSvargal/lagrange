@@ -1,7 +1,7 @@
 
 # SCR-001: this change's `testing/FR-295` block drops the `testing/FR-1043` exception the living spec holds
 
-Status: proposed
+Status: accepted
 
 ## Trigger
 
@@ -100,3 +100,9 @@ Capabilities affected: testing
   living FR-295 would then say a product's failure never fails the
   push, which `testing/FR-1043` contradicts.
 - Restore the clause only in `speed-up-the-dev-loop`. Rejected: this change archives first, so the living spec would lose the clause between the two archives.
+
+## Decision
+
+By: person (owner), through the orchestrator under standing permissions 1, 12 and 13
+Date: 2026-11-22
+Rationale: Accepted as proposed. The clause is the living cross reference to `testing/FR-1043`; without it the archive of this change would leave a living `testing/FR-295` that says a product never fails the push until `run-the-product-canary-after-the-landing` archives. Applied to `specs/testing/spec.md`, the one sentence; SCR-002 of this change (Option A) is unaffected.

@@ -1,4 +1,4 @@
-# protects: `mix host.fleet add` scans, records and converges a new host and then only the hosts sharing a product with it, and refuses a name the fleet holds before anything runs (deployment/FR-481/S1, S2)
+# protects: `mix host.fleet add` scans, records and converges a new host and then only the hosts sharing a product with it, and refuses a name the fleet holds or the inventory lacks before anything runs (deployment/FR-481/S1 to S3)
 defmodule LagrangeHost.HostFleetAddTest do
   use ExUnit.Case, async: true
 
@@ -12,6 +12,7 @@ defmodule LagrangeHost.HostFleetAddTest do
     for host <- ~w(dev other check) do
       File.mkdir_p!(Path.join(dir, "#{host}/ops"))
       File.write!(Path.join(dir, "#{host}/ops/host.exs"), "%{kind: :loop_host}\n")
+      inventory(dir, host, host)
     end
 
     path = Path.join(dir, "fleet.exs")
@@ -27,6 +28,22 @@ defmodule LagrangeHost.HostFleetAddTest do
     )
 
     path
+  end
+
+  defp inventory(dir, repo, host) do
+    File.mkdir_p!(Path.join(dir, "#{repo}/ops/ansible/inventory"))
+
+    File.write!(
+      Path.join(dir, "#{repo}/ops/ansible/inventory/hosts.yml"),
+      "all:\n  hosts:\n    #{host}:\n      ansible_host: 10.0.0.9\n  children:\n    loop:\n      hosts:\n        #{host}:\n"
+    )
+
+    File.mkdir_p!(Path.join(dir, "#{repo}/ops/ansible/inventory/group_vars/all"))
+
+    File.write!(
+      Path.join(dir, "#{repo}/ops/ansible/inventory/group_vars/all/loop.yml"),
+      "lagrange_loop_owner:\n  name: loop\n"
+    )
   end
 
   defp deps(test) do
@@ -99,6 +116,25 @@ defmodule LagrangeHost.HostFleetAddTest do
              )
 
     assert message =~ ~s("dev")
+    assert File.read!(path) == before
+    refute_received {:scan, _}
+    refute_received {:converge, _}
+  end
+
+  @tag scenario: "deployment/FR-481/S3"
+  test "a name the inventory does not hold is refused", %{tmp_dir: dir} do
+    path = setup_fleet(dir)
+    inventory(dir, "check", "check-9")
+    before = File.read!(path)
+
+    assert {:error, message} =
+             add(
+               ~w(add check gate@10.0.0.9 --role check --products lagrange --dir #{Path.join(dir, "check")} --fleet #{path}),
+               deps(self())
+             )
+
+    assert message =~ ~s("check")
+    assert message =~ "check-9"
     assert File.read!(path) == before
     refute_received {:scan, _}
     refute_received {:converge, _}

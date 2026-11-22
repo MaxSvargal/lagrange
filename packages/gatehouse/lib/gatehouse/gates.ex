@@ -1054,7 +1054,7 @@ defmodule Gatehouse.Gates do
     Gatehouse.Budget.export_child_env()
     start = clean_head(root)
     checked = if gate == :precommit, do: tree_hash(root)
-    overload = Overload.start(root)
+    overload = Overload.start(root, gate)
     over? = &Overload.over?(overload, &1)
 
     step_opts = [
