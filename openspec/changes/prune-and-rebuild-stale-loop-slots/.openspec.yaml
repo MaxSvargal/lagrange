@@ -1,10 +1,9 @@
 schema: lagrange
 created: 2026-11-22
 status: draft
-level: platform
-depends_on: []
+level: process
+depends_on: [rerun-a-red-outside-the-diff-on-a-clean-build]
 blast_radius: contained
 autonomy: attended
 stream: loop
 origin: agent
-skip_specs: true
