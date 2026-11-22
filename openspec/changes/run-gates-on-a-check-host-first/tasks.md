@@ -25,7 +25,7 @@
 
 ## 4. Lagrange
 
-- [x] 4.1 After 2.1, add `ci: [first: true, seats: [check: [host: "gate@178.172.172.255"]]]` to `./.gatehouse.exs`. {tokens: 5000}
+- [x] 4.1 After 2.1, add `ci: [first: true, seats: [check: [host: "loop@217.194.148.240"]]]` to `./.gatehouse.exs`. {tokens: 5000}
   Verify: `mix run -e 'IO.inspect(Gatehouse.HeavyRun.Remote.ci_seats(File.cwd!()))'` prints the `check` seat; `GATEHOUSE_LOCAL_ONLY=1` prints `[]`.
 
 ## 5. Close

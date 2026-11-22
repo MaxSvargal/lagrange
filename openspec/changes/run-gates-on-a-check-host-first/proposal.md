@@ -13,8 +13,8 @@ a check host is free. Today:
   alias. On 2026-11-21 the workstation's load stayed above its cores for
   hours while 5 to 7 agents committed, and the orchestrator's person scripts
   waited in `until` loops for the 15-minute load to drop under 14 before
-  running `mix precommit`, while the check host 178.172.172.255 (32 cores)
-  had seats free.
+  running `mix precommit`, while a 32-core check host had
+  seats free.
 - **A busy seat is given up at once.** `lagrange-lane-gate` exits 75 when
   every seat is held or the load is over its ceiling
   (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:45`).
@@ -53,7 +53,7 @@ a check host is free. Today:
   status, 75 when no seat took the run within the bound. The owner adds one
   permission rule for it (design D5); this change edits no permission file.
 - **Lagrange's workstation takes it** (task 4.1): `ci: [first: true, seats:
-  [check: [host: "gate@178.172.172.255"]]]` in `./.gatehouse.exs`.
+  [check: [host: "loop@217.194.148.240"]]]` in `./.gatehouse.exs`.
 
 ## Capabilities
 
