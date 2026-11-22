@@ -1,0 +1,33 @@
+# One account writes each loop worktree (deployment/FR-549); a build or deps path another account left
+# there is given back to the worktree's owner on every converge, which changes nothing once none is left
+# (deployment/FR-551).
+- name: The helper that gives a loop root's worktree build and deps back to each worktree's owner
+  ansible.builtin.copy:
+    src: lagrange-worktree-owners
+    dest: "{{ lagrange_loop_worktree_owners }}"
+    owner: "{{ lagrange_loop_prepush_owner }}"
+    mode: "0755"
+
+- name: The loop owner's passwd entry, for its home
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ lagrange_loop_owner.name }}"
+  check_mode: false
+
+- name: The loop roots of the owner's checkouts
+  ansible.builtin.set_fact:
+    lagrange_loop_roots: >-
+      {{ lagrange_loop_roots | default([]) + [(item.path | default('~/loops/' ~ item.name)) | dirname ~ '/_loop'] }}
+  loop: "{{ lagrange_loop_checkout_repos }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Each loop root's worktree build and deps belong to the worktree's owner
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_worktree_owners }}"
+      - "{{ item | regex_replace('^~', ansible_facts.getent_passwd[lagrange_loop_owner.name][4]) }}"
+  loop: "{{ lagrange_loop_roots | default([]) | unique }}"
+  register: lagrange_loop_worktree_owned
+  changed_when: "lagrange_loop_worktree_owned.stdout_lines | select('match', 'changed: ') | list | length > 0"
+  when: not ansible_check_mode

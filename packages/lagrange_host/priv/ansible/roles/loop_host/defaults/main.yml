@@ -16,6 +16,8 @@ lagrange_loop_pool_sudoers: /etc/sudoers.d/lagrange-loop-pool
 # The users a row's turns run as: only a row with `as_user: true`. Any other row naming a user runs its turns as the
 # loop owner with its own sign-in dir under the owner's home, so one account writes each worktree (deployment/FR-549).
 lagrange_loop_turn_users: "{{ lagrange_loop_claude_accounts | selectattr('user', 'defined') | selectattr('as_user', 'defined') | selectattr('as_user') | map(attribute='user') | reject('equalto', lagrange_loop_owner.name) | unique | list }}"
+# The helper that gives the worktrees' build and deps under the owner's loop roots back to each worktree's owner (deployment/FR-551).
+lagrange_loop_worktree_owners: /usr/local/bin/lagrange-worktree-owners
 # Former loop accounts whose loops the converge stops, and how long it waits for their running work (`deployment/FR-265`).
 lagrange_loop_retired: []
 lagrange_loop_retire_wait: 3600
