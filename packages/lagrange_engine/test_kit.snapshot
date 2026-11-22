@@ -42,9 +42,12 @@ fun Lagrange.Engine.Test.decide/3
 fun Lagrange.Engine.Test.prompts/1
 fun Lagrange.Engine.Test.resume/1
 fun Lagrange.Engine.Test.run/3
+fun Lagrange.Engine.Test.run_stage/3
+fun Lagrange.Engine.Test.run_stage/4
 fun Lagrange.Engine.Test.script/2
 fun Lagrange.Engine.Test.settle/2
 fun Lagrange.Engine.Test.signal/3
+fun Lagrange.Engine.Test.stage_key/2
 fun Lagrange.Engine.Test.stage_processes/0
 fun Lagrange.Engine.Test.start/3
 fun Lagrange.Engine.Test.stop_started_by/1

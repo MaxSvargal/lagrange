@@ -12,16 +12,21 @@ if Mix.env() == :test do
 
     alias Lagrange.Engine
     alias Lagrange.Engine.Clock
+    alias Lagrange.Engine.Executor
     alias Lagrange.Engine.Flow.Runner
     alias Lagrange.Engine.Gates
+    alias Lagrange.Engine.Key
     alias Lagrange.Engine.Pipeline.Info
     alias Lagrange.Engine.Pipelines
     alias Lagrange.Engine.Port.AgentRuns
+    alias Lagrange.Engine.Reuse
+    alias Lagrange.Engine.Roles.Context
     alias Lagrange.Engine.Roles.Role
     alias Lagrange.Engine.Roles.Base
     alias Lagrange.Engine.Roles.Reply
     alias Lagrange.Engine.Routes
     alias Lagrange.Engine.Run
+    alias Lagrange.Engine.StageExecution
     alias Lagrange.Engine.Test.Report
     alias Lagrange.Engine.Workers.StageWorker
 
@@ -362,6 +367,46 @@ if Mix.env() == :test do
     @spec settle(Run.t() | Ecto.UUID.t(), term()) :: Report.t()
     def settle(%Run{} = run, scope), do: drive(run, scope)
     def settle(run_id, scope) when is_binary(run_id), do: settle(fetch_run(run_id), scope)
+
+    @doc """
+    Begins `role`'s stage of `run` with the key the engine derives for it and
+    executes it in the calling process (`engine/FR-611`); `retry: true` runs
+    it as a person's retry.
+    """
+    @spec run_stage(Run.t(), atom(), term(), keyword()) ::
+            {:ok, Ash.Resource.record()} | {:error, term()}
+    def run_stage(run, role, scope, opts \\ []) do
+      run = Engine.get_run!(run.id, scope: scope)
+      attrs = stage_attrs(run, role)
+      key = Reuse.stage_key(run, attrs)
+      stage = Engine.begin_stage!(Map.put(attrs, :key, key && Key.to_string(key)), scope: scope)
+
+      {:ok, module} = Executor.implementation(Pipelines.for_run(run), {role, nil})
+      {:ok, context} = Context.new(run, stage, module)
+
+      _ =
+        StageExecution.execute(%{context | resumed?: Keyword.get(opts, :retry, false)}, :created)
+
+      Engine.get_stage(stage.id, scope: scope)
+    end
+
+    @doc "The key `role`'s stage of `run` would be begun with, as the stage row stores it, or `nil`."
+    @spec stage_key(Run.t(), atom()) :: String.t() | nil
+    def stage_key(run, role) do
+      case Reuse.stage_key(run, stage_attrs(run, role)) do
+        nil -> nil
+        key -> Key.to_string(key)
+      end
+    end
+
+    defp stage_attrs(run, role),
+      do: %{
+        run_id: run.id,
+        role: role,
+        pass: nil,
+        attempt: 1,
+        input: %{"instruction" => run.instruction}
+      }
 
     @doc """
     Every process running a stage on this node: the stage waiters and the
