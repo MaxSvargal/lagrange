@@ -6,7 +6,9 @@ defmodule Lagrange.Loop.Gate.Route do
   seat's duration for the kind from its seat history, else from its passed
   gate runs. A decision that stays local only because no seat knows a
   duration, while the local load is at or over its ceiling, goes to the
-  remote seat under its own ceiling with the most free cores. No seats
+  remote seat under its own ceiling with the most free cores. A heavy kind
+  (`prepush`, `coding-loop/FR-729`) counts the local heavy queue ahead of it,
+  as the queue's admission does. No seats
   (`GATEHOUSE_LOCAL_ONLY=1` among them) is local with no line.
   """
   @moduledoc tier: :internal
@@ -25,7 +27,10 @@ defmodule Lagrange.Loop.Gate.Route do
       seats ->
         local = local(dir, kind)
         remotes = for seat <- seats, do: {seat, Remote.report(seat)}
-        {decision, line} = Gatehouse.HeavyRun.Route.decide(kind, local, [], remotes)
+
+        {decision, line} =
+          Gatehouse.HeavyRun.Route.decide(kind, local, ahead(kind, local), remotes)
+
         fallback(decision, line, kind, local, remotes)
     end
   end
@@ -41,6 +46,12 @@ defmodule Lagrange.Loop.Gate.Route do
         Map.update(report, "durations", %{kind => duration}, &Map.put(&1, kind, duration))
     end
   end
+
+  # A heavy kind run here joins the end of the local heavy queue
+  # (`coding-loop/FR-729`); a precommit waits in no heavy queue
+  # (`testing/FR-935`).
+  defp ahead("mix precommit", _local), do: []
+  defp ahead(_kind, local), do: for(run <- local["queued"] || [], do: run["kind"])
 
   defp gate("mix " <> gate), do: gate
   defp gate(kind), do: kind

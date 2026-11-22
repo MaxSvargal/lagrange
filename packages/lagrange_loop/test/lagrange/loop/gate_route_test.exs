@@ -3,7 +3,9 @@ defmodule Lagrange.Loop.GateRouteTest do
   # overloaded loop host sends it to a check host under its ceiling, a
   # refused remote run falls back to the local gate, a green remote run on
   # the check's tree records its verdict, an idle local seat keeps it, and a
-  # local precommit leaves its duration (coding-loop/FR-723).
+  # local precommit leaves its duration (coding-loop/FR-723); the loop's
+  # prepush takes the same route with `route: true`, a remote one taking no
+  # local heavy seat (coding-loop/FR-729).
   use Lagrange.Loop.Case, async: true
 
   alias Gatehouse.HeavyRun.Seat
@@ -258,5 +260,102 @@ defmodule Lagrange.Loop.GateRouteTest do
              Gate.check(root, "precommit", "main", opts(dir, env))
 
     assert [%{"kind" => "mix precommit"}] = Seat.history()
+  end
+
+  # The loop host of 2026-11-21: a prepush held its heavy seat and others
+  # queued behind it for over an hour, while check-178 would finish one in
+  # 1200 s (coding-loop/FR-729).
+  defp loaded_loop_host!(dir) do
+    durations = %{"prepush" => %{"seconds" => 1200, "samples" => 3, "source" => "history"}}
+
+    seats!(dir,
+      load: 2,
+      remote: report(10, 48, durations),
+      history: List.duplicate({"prepush", 1500}, 3) ++ List.duplicate({"transport", 4}, 3)
+    )
+
+    queue = Gatehouse.HeavyRun.Queue.dir()
+    File.mkdir_p!(queue)
+    now = System.os_time(:microsecond)
+
+    tickets =
+      [%{"id" => "held-1", "state" => "running", "admitted" => now}] ++
+        for n <- 1..2, do: %{"id" => "queued-#{n}", "state" => "queued"}
+
+    for {ticket, n} <- Enum.with_index(tickets) do
+      Gatehouse.HeavyRun.Queue.Tickets.write(
+        queue,
+        Map.merge(ticket, %{"kind" => "prepush", "enqueued" => now + n})
+      )
+    end
+
+    queue
+  end
+
+  @tag scenario: "coding-loop/FR-729/S1"
+  test "a staging prepush on a loaded loop host goes to the check host", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    queue = loaded_loop_host!(dir)
+    tree = Worktree.snapshot_tree(root)
+
+    env = [{"REMOTE_MODE", "green"}, {"REMOTE_TREE", tree}]
+    check = Gate.check(root, "prepush", "main", opts(dir, env))
+
+    assert read(dir, "remote.log") =~ "prepush --seat check-178"
+    # The local gate, which takes a local heavy seat, never ran, and no
+    # ticket joined the local heavy queue.
+    assert read(dir, "gate.log") == ""
+    assert queue |> Path.join("*.json") |> Path.wildcard() |> length() == 3
+    assert %{passed: true, seat: "check-178", tree: ^tree} = check
+
+    assert %{"status" => "ok", "seat" => "check-178"} =
+             Gatehouse.Verdicts.fetch(root, tree, "prepush")
+
+    [first | _] = check.log |> File.read!() |> String.split("\n")
+    assert first =~ ~r/^route prepush: .*-> check-178$/, first
+    # A remote run leaves the local prepush duration alone.
+    assert Enum.all?(Seat.history(), &(&1["kind"] in ["prepush", "transport"]))
+    assert length(Seat.history()) == 6
+  end
+
+  @tag scenario: "coding-loop/FR-729/S1"
+  test "a prepush stays local without route: true or with GATEHOUSE_LOCAL_ONLY", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    loaded_loop_host!(dir)
+
+    unrouted = Keyword.delete(opts(dir, [{"REMOTE_MODE", "green"}]), :route)
+    assert %{passed: true} = check = Gate.check(root, "prepush", "main", unrouted)
+    refute Map.has_key?(check, :seat)
+    assert read(dir, "remote.log") == ""
+
+    Gatehouse.Config.put_scoped(
+      :env,
+      Map.put(Gatehouse.Config.override(:env), "GATEHOUSE_LOCAL_ONLY", "1")
+    )
+
+    assert %{passed: true} = Gate.check(root, "prepush", "main", opts(dir, []))
+    assert read(dir, "remote.log") == ""
+    assert read(dir, "ssh.log") == ""
+    assert read(dir, "gate.log") =~ ~r/(prepush --base main --json\n){2}/
+  end
+
+  @tag scenario: "coding-loop/FR-729/S2"
+  test "a refused remote prepush runs locally", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    loaded_loop_host!(dir)
+
+    check = Gate.check(root, "prepush", "main", opts(dir, [{"REMOTE_MODE", "refuse"}]))
+
+    assert read(dir, "remote.log") =~ "prepush --seat check-178"
+    assert read(dir, "gate.log") =~ "prepush --base main --json"
+    assert %{passed: true} = check
+    refute Map.has_key?(check, :seat)
+    [first | rest] = check.log |> File.read!() |> String.split("\n")
+    assert first =~ ~r/^route prepush: .*-> check-178$/, first
+    rest = Enum.join(rest, "\n")
+    assert rest =~ "check-178 refused the run"
+    assert rest =~ "route: check-178 refused the run (exit 1); running here"
+    # A local prepush's time includes its heavy-seat wait: not a duration.
+    assert length(Seat.history()) == 6
   end
 end

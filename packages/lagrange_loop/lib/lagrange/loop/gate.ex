@@ -80,7 +80,10 @@ defmodule Lagrange.Loop.Gate do
   replaces its argv head), read as a local run is, with `seat:` naming it; a
   green one on the check's tree records the tree's verdict; one the seat
   refused or lost runs here. The log begins with the route line. With
-  `:command` given, only `route: true` routes.
+  `:command` given, only `route: true` routes. A `prepush` is routed the same
+  way, as the kind `prepush`, only with `route: true` (`coding-loop/FR-729`,
+  the loop's staging and landing prepush): a remote win runs `mix
+  gatehouse.remote prepush --seat NAME` and takes no local heavy seat.
   """
   @spec check(Path.t(), String.t(), String.t(), keyword()) :: check()
   def check(dir, gate, base, opts \\ []) do
@@ -139,19 +142,24 @@ defmodule Lagrange.Loop.Gate do
   end
 
   # coding-loop/FR-723: a precommit with no verify_host is routed; a test
-  # that replaces the command routes only with `route: true`.
-  defp route?(gate, opts),
-    do:
-      gate == "precommit" and opts[:host] == nil and
-        Keyword.get(opts, :route, not Keyword.has_key?(opts, :command))
+  # that replaces the command routes only with `route: true`. coding-loop/FR-729:
+  # a prepush is routed only when its caller (staging, the landing) passes
+  # `route: true`.
+  defp route?("precommit", opts),
+    do: opts[:host] == nil and Keyword.get(opts, :route, not Keyword.has_key?(opts, :command))
+
+  defp route?("prepush", opts), do: opts[:host] == nil and opts[:route] == true
+  defp route?(_gate, _opts), do: false
 
   defp routed(dir, gate, tree, env, local, opts) do
-    case choose(dir) do
+    kind = kind(gate)
+
+    case choose(dir, kind) do
       {:local, nil} ->
         local.()
 
       {:local, line} ->
-        {check, out, status} = recorded(local)
+        {check, out, status} = recorded(local, kind)
         {check, line <> "\n" <> out, status}
 
       {{:remote, seat}, line} ->
@@ -169,22 +177,28 @@ defmodule Lagrange.Loop.Gate do
             {Map.put(parse(out, status), :seat, seat.name), line <> "\n" <> out, status}
 
           {:refused, said, reason} ->
-            {check, out, status} = recorded(local)
+            {check, out, status} = recorded(local, kind)
             here = "route: #{seat.name} #{reason}; running here"
             {check, Enum.join([line, String.trim_trailing(said), here, out], "\n"), status}
         end
     end
   end
 
-  defp choose(dir) do
-    Route.choose(dir, @kind)
+  # The route kind of a gate, as the heavy queue names its runs.
+  defp kind("precommit"), do: @kind
+  defp kind(gate), do: gate
+
+  defp choose(dir, kind) do
+    Route.choose(dir, kind)
   rescue
-    error -> {:local, "route #{@kind}: #{Exception.message(error)} -> local"}
+    error -> {:local, "route #{kind}: #{Exception.message(error)} -> local"}
   end
 
   # A local precommit's seconds in the seat history, for the next decision
   # (design D4); a remote run's never, which would skew the local duration.
-  defp recorded(local) do
+  # A local prepush's seconds include its wait for a heavy seat, so its
+  # duration stays the one its gate runs record.
+  defp recorded(local, @kind) do
     started = System.monotonic_time(:millisecond)
     {_check, _out, status} = result = local.()
     seconds = (System.monotonic_time(:millisecond) - started) / 1000
@@ -196,6 +210,8 @@ defmodule Lagrange.Loop.Gate do
 
     result
   end
+
+  defp recorded(local, _kind), do: local.()
 
   defp on_seat(seat, dir, gate, env, opts) do
     [exe | head] = Keyword.get(opts, :remote_command, ["mix", "gatehouse.remote"])

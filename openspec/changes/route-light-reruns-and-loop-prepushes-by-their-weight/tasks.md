@@ -9,7 +9,10 @@
 
 ## 3. The loop prepush
 
-- [ ] 3.1 Route the loop's staging and landing prepush through `Route.decide/4` (design D3); oracle: `coding-loop/FR-729/S1` and `S2` in `packages/lagrange_loop/test/lagrange/loop/gate_route_test.exs`
+- [x] 3.1 Route the loop's staging and landing prepush through `Route.decide/4` (design D3); oracle: `coding-loop/FR-729/S1` and `S2` in `packages/lagrange_loop/test/lagrange/loop/gate_route_test.exs`
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/gate_route_test.exs test/lagrange/loop/staging_test.exs test/lagrange/loop/runner_events_test.exs`
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/gate.ex -- `route?("prepush", _opts)` returned false, so a staging prepush never asked the route
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/gate_route_test.exs:296 -- "a staging prepush on a loaded loop host goes to the check host"
 
 ## 4. The lane-gate seats
 
