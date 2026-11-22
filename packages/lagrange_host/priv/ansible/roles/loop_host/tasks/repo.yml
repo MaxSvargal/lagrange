@@ -132,7 +132,7 @@
     item.rc != 0 or
     (item.stdout_lines | select('match', 'warning: ') | list | length > 0)
 
-# A pool user works in the owner's checkouts through the loop group (deployment/FR-264, design D8).
+# A pool user works in, and the loop operator reads, the owner's checkouts through the loop group (deployment/FR-264, design D8, deployment/FR-550).
 - name: The checkout's directory is shared with the loop group and the owner's home lets the group through, as the account
   ansible.builtin.command:
     argv:
@@ -173,7 +173,7 @@
   changed_when: "lagrange_repo_shared.stdout_lines | select('match', 'changed: ') | list | length > 0"
   when:
     - lagrange_repo_git.stat.exists
-    - lagrange_acct_claude | selectattr('user') | list | length > 0
+    - lagrange_acct_claude | selectattr('user') | list | length > 0 or lagrange_loop_operator | length > 0
 
 - name: Entries the loops created below the checkout are named as repaired
   ansible.builtin.debug:

@@ -1,0 +1,87 @@
+# The loop operator (deployment/FR-550): an account the orchestrator's delegated agents use. It is in the
+# loop group, may run lagrange-as as each account lagrange_loop_operator_targets lists that exists here and
+# the loop command wrapper, and holds no key the role makes; an account added to the list is covered on
+# the next converge.
+- name: The loop operator is none of the accounts it acts as, and its keys are public keys
+  ansible.builtin.assert:
+    that:
+      - lagrange_loop_operator not in lagrange_loop_operator_targets
+      - lagrange_loop_operator != 'root'
+      - lagrange_loop_operator_keys | select('search', 'PRIVATE KEY') | list | length == 0
+    fail_msg: >-
+      lagrange_loop_operator {{ lagrange_loop_operator }} names root or an account it would act as,
+      or lagrange_loop_operator_keys holds a private key; it lists public keys only (deployment/FR-550)
+    quiet: true
+
+- name: Which accounts the loop operator may act as exist on this host
+  ansible.builtin.command:
+    argv: [getent, passwd, "{{ item }}"]
+  loop: "{{ lagrange_loop_operator_targets }}"
+  register: lagrange_loop_operator_passwd
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: The accounts the loop operator acts as
+  ansible.builtin.set_fact:
+    lagrange_loop_operator_as: "{{ lagrange_loop_operator_passwd.results | selectattr('rc', 'equalto', 0) | map(attribute='item') | list }}"
+
+- name: A listed name that is no account here is named and left out
+  ansible.builtin.debug:
+    msg: "notice: {{ item }} is no account on this host, so the loop operator does not act as it"
+  loop: "{{ lagrange_loop_operator_targets | reject('in', lagrange_loop_operator_as) | list }}"
+
+- name: The loop operator's account, in the loop group, with no key made
+  ansible.builtin.user:
+    name: "{{ lagrange_loop_operator }}"
+    groups: "{{ lagrange_loop_group }}"
+    append: true
+    home: "{{ lagrange_loop_operator_home }}"
+    shell: /bin/bash
+    create_home: true
+    generate_ssh_key: false
+  when: lagrange_loop_operator_create_account | bool
+
+- name: The loop operator's ssh directory
+  ansible.builtin.file:
+    path: "{{ lagrange_loop_operator_home }}/.ssh"
+    state: directory
+    owner: "{{ lagrange_loop_operator if lagrange_loop_operator_create_account | bool else omit }}"
+    mode: "0700"
+  when: lagrange_loop_operator_keys | length > 0
+
+- name: The loop operator's authorized keys, the inventory's public keys
+  ansible.builtin.copy:
+    content: "{{ lagrange_loop_operator_keys | join('\n') }}\n"
+    dest: "{{ lagrange_loop_operator_home }}/.ssh/authorized_keys"
+    owner: "{{ lagrange_loop_operator if lagrange_loop_operator_create_account | bool else omit }}"
+    mode: "0600"
+  when: lagrange_loop_operator_keys | length > 0
+
+- name: The loop command wrapper's settings, the owner, its checkouts and loop roots
+  ansible.builtin.copy:
+    content: |
+      # Written by the loop_host role (deployment/FR-550); a hand edit is restored.
+      OWNER="{{ lagrange_loop_owner.name }}"
+      LAGRANGE_AS="{{ lagrange_loop_as }}"
+      WORKTREE_OWNERS="{{ lagrange_loop_worktree_owners }}"
+      REPOS="{% for row in lagrange_loop_checkout_repos %}{{ row.name }}={{ row.path | default('~/loops/' ~ row.name) }} {% endfor %}"
+      ROOTS="{{ lagrange_loop_roots | default([]) | unique | join(' ') }}"
+    dest: "{{ lagrange_loop_operator_conf }}"
+    owner: "{{ lagrange_loop_operator_file_owner }}"
+    mode: "0644"
+
+- name: The loop command wrapper
+  ansible.builtin.copy:
+    src: lagrange-loopops
+    dest: "{{ lagrange_loop_operator_wrapper }}"
+    owner: "{{ lagrange_loop_operator_file_owner }}"
+    mode: "0755"
+
+- name: The loop operator runs lagrange-as as each account it acts as and the wrapper, nothing else
+  ansible.builtin.template:
+    src: loop-operator.sudoers.j2
+    dest: "{{ lagrange_loop_operator_sudoers }}"
+    owner: "{{ lagrange_loop_operator_file_owner }}"
+    mode: "0440"
+    validate: "{{ 'visudo -cf %s' if lagrange_loop_operator_create_account | bool else omit }}"
