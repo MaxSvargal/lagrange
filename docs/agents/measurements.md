@@ -280,3 +280,11 @@ MEASURED 2026-11-20 in this repository at `origin/main` `8369bcc8e` (read only):
 ## From the gaps between a change's task commits (`keep-claims-and-runs-in-step-with-main`)
 
 MEASURED 2026-11-20 on Lagrange `origin/main` (commits since 2026-11-01 carrying `Change:` and `Task:` trailers, gap = time between consecutive task commits of the same change): n = 765, p50 0.13 h, p75 0.42 h, p90 2.5 h, p95 21.2 h, p99 84.9 h; 694 gaps (90.7%) at most 3 h, 700 at most 6 h, 6 between 3 h and 6 h, 33 over 24 h. The knee is 3 h, so `claim_lapse` keeps its 6 h default (twice the knee). Record: the change's design, Decision 1.
+
+## From refused lane-gate entries on the check host (`queue-a-detached-lane-gate-run-instead-of-refusing-it`)
+
+MEASURED 2026-11-22 on the check host (32 cores), read only, lane gate run directories 2026-11-21 13:34 to 2026-11-22 01:00 UTC: 266 prepush entries ended; 166 refused with every seat held and 49 with the load at or over the ceiling 48 (exit 75), 16 admitted and ended by SIGTERM (exit 143, 5 together at 17:27 UTC), 35 reached a verdict; no refusal named a stale base or a second copy of a tree. Precommit: 119 refusals (118 seats held, 1 idle core floor). Refused prepush trees: 14, knocking 11850 s in all, median 472 s, longest 4468 s, 2 never admitted, 5 of 51 admissions ahead of an earlier knocking tree; precommit: 8 trees, 4681 s, median 518 s, longest 1814 s, 2 never admitted, 1 of 30. Retries came every 23 to 35 s per tree.
+
+MEASURED 2026-11-22 in the orchestrator's session transcripts on the Mac: 16 subagents made 109 direct `lagrange-lane-gate ... --detach` calls to the check host, 27 of them hand retry loops on exit 75 with `sleep 30` to `sleep 60`; no Mac heavy queue ticket names the check host.
+
+MEASURED 2026-11-22 01:21 UTC on the check host, read only: load 45.17, steal 27.6%; 41 `beam.smp`, 30 without busy-wait off (12 lane-gate seat waiters 0.8 cores, 12 heavy runners 0.9 cores, 5 gate VMs 5.0 cores, 1 stray), 11 test and precommit children with the flags 7.3 cores, CPU over 10 s. A stray `mix precommit` in `/home/gate/manual/route-loop-checks`, SSH session 750 opened 2026-11-21 06:44 UTC, parent PID 1, 18 h 37 min old, 36% of a core. `heavy status`: 3 holders, 9 queued, each with a live waiter.
