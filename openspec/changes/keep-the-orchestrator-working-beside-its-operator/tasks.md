@@ -3,7 +3,9 @@
 - [x] 0.1 Once this change is approved, append an `## Amendment` to `connect-the-orchestrator-to-its-loop-hosts`'s proposal that drops `coding-loop/FR-407` and `coding-loop/FR-408` with their scenarios and contract entries, drops its task 2.1 and the FR-408 parts of tasks 3.1, 3.3 and 4.1, and adds this change to its `depends_on`. Verify: `openspec validate connect-the-orchestrator-to-its-loop-hosts --strict` and `mix openspec.check` pass, and no requirement id is defined twice.
   {no-behavior: the amendment edits the connect change's proposal, spec delta, proposed contract and depends_on; openspec validate --strict and mix openspec.check pass}
   Task 2.1 of the connect change stays ticked with a note: its module became Lagrange.Loop.Opening, since the task ledger keeps every task.
-- [ ] 0.2 Before task 2.1, `hand-the-orchestrator-to-a-fresh-session` is `implemented`. Verify: its tasks are ticked on the base this change starts from.
+- [x] 0.2 Before task 2.1, `hand-the-orchestrator-to-a-fresh-session` is `implemented`. Verify: its tasks are ticked on the base this change starts from.
+  Verify: 2026-11-22, every task of `hand-the-orchestrator-to-a-fresh-session` ticked at commit de1f7bf74 and after its 6.2.
+  {no-behavior: an ordering check; no code}
 
 ## 1. The opening block
 

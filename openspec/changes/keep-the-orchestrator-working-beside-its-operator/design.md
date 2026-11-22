@@ -127,6 +127,11 @@ never waits. The state hash decides whether the file is current.
 - 2026-11-22, the operator, on the live tier: "Accept. Sonnet must pass."
   A live-tier scenario passes at two of three runs on `--model sonnet`;
   an oracle run (`ORCH_LIVE_PLUGIN` set) is caught by one failing run.
+- 2026-11-22, the operator approved recording the oracles that still
+  pass as not provable, and ticking their tasks: ship 3.2 (a park decided
+  alone), ship 3.6 (the trial merge, which `mix gatehouse.handback` runs)
+  and hand 6.2 for S7 (a stale refusal). Sonnet, or the loop's own output,
+  does it without the skill's text.
 - Codex runs through the CLI the ChatGPT app ships
   (`/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex`,
   0.167): the older standalone `codex` (0.142) has no metadata for the
