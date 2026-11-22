@@ -103,6 +103,15 @@ if [ "$gate" = heavy ]; then
   # The row env reaches the answer as it reaches a run, so a report names the heavy seats the host runs
   # (deployment/FR-458, testing/FR-1347).
   for name in ${LANE_GATE_ENV:-}; do export "${name?}"; done
+  # A seat report reads the queue and the load, so the gatehouse beams the last run built answer it with no project
+  # compile (deployment/FR-544).
+  ebin="$LANE_GATE_CLONE/_build/test/lib/gatehouse/ebin"
+  if [ -d "$ebin" ]; then
+    case "$*" in
+      seat) exec "$LANE_GATE_AS" -e -s elixir -pa "$ebin" -e 'IO.puts(Gatehouse.HeavyRun.Seat.text(Gatehouse.HeavyRun.Seat.report()))' ;;
+      "seat --json") exec "$LANE_GATE_AS" -e -s elixir -pa "$ebin" -e 'IO.puts(JSON.encode!(Gatehouse.HeavyRun.Seat.report()))' ;;
+    esac
+  fi
   err="$(mktemp)"
   "$LANE_GATE_AS" -e -s mix gatehouse.heavy "$@" 2>"$err" && { rm -f "$err"; exit 0; }
   c=$?
