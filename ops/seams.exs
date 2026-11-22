@@ -76,6 +76,9 @@
     "packages/lagrange_engine/lib/lagrange/engine/stage_tools.ex"
   ],
   "raw_ecto" => %{
+    "packages/lagrange_loop/lib/lagrange/loop/watch.ex" =>
+      "`watching?/1` reads `pg_stat_activity` for the watch's `application_name` " <>
+        "(`coding-loop/FR-461`); PostgreSQL owns that view and no Ash resource does",
     "packages/lagrange_engine/lib/mix/tasks/lagrange.engine.run.trace.ex" =>
       "a diagnostic that starts the repo alone, so no worker claims the parked " <>
         "run it prints; it reads `engine_runs` and `oban_jobs` rows as stored",
@@ -84,6 +87,9 @@
         "`engine_gates` and `oban_jobs` in one ordered union, which no Ash read spans",
     "packages/lagrange_web_kit/lib/lagrange_web/plugs/health.ex" =>
       "`SELECT 1` asks whether the repo answers at all; no Ash resource is the subject",
+    "packages/lagrange_kernel/lib/lagrange/platform_release_rehearsal_export.ex" =>
+      "rewrites and scans every text column of every public table of a scratch restore " <>
+        "(`platform/FR-229`); the tables are those the database holds, not one Ash resource's",
     "packages/lagrange_hosting/lib/lagrange/hosting/workers/await_capacity.ex" =>
       "finds and wakes its own queued `Oban.Job` rows (`Oban.retry_all_jobs/1` " <>
         "takes an Ecto query); no Ash resource owns `oban_jobs`",

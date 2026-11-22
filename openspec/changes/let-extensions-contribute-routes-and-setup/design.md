@@ -15,7 +15,7 @@ See proposal.md, Why. Verified facts:
 - **Setup.** `product-setup.service.j2` and `product-setup@.service.j2` run `{{ lagrange_release_module }}.setup()`. The default is the product's name camelised plus `.Release`. `product-rehearsal-export.j2` calls `{{ lagrange_backup_rehearsal_module }}.rehearsal_export`, defaulting to `lagrange_product | capitalize ~ ".Release"`, which is wrong for `my_shop`.
   - `Lagrange.Platform.Release` already has `steps/0` (roles, migrate, own, verify), `run_steps/1` and `operator_command/1`.
   - Axonn's `Release.setup` adds `harden`, `seed_skills`, `seed_plan_caps` (`Lagrange.ModelAccess.Seed.run`), `seed_billing_plans`, `seed_credit_packs` and `seed_templates`.
-- **Rehearsal export.** Axonn's `rehearsal_export.ex` is generic apart from `:axonn` and `Axonn.Repo`, and uses `Lagrange.Hosting.ReencryptCredentials`. The kernel cannot depend on hosting.
+- **Rehearsal export.** Axonn's `rehearsal_export.ex` is generic apart from `:axonn`, `Axonn.Repo`, `/etc/axonn/secrets`, `/etc/axonn/axonn.env` and its `AXONN_REHEARSAL_RECIPIENT`, and it scans the export for production secrets before it leaves the host. It uses `Lagrange.Hosting.ReencryptCredentials`. The kernel cannot depend on hosting.
 - **Config rows.**
   - The kernel already owns `PHX_HOST`, `PORT`, `SECRET_KEY_BASE`, `DATABASE_URL` and `POOL_SIZE`. `listen/1` binds all interfaces, and no row lets an operator bind loopback.
   - Hosting's `:sandbox_database` keys have hostname, socket dir, port and username, but no password and no maintenance database.
@@ -102,7 +102,7 @@ Alternative rejected: a runtime loader in `Application.start`. Config read at co
 
 ### D9. The rehearsal export and its rewrites
 
-`Lagrange.Platform.Release.rehearsal_export(dir, opts)` holds Axonn's export with the repo and app taken from configuration. `rehearsal_rewrites/0` returns `[{name, fun(repo, opts)}]`, run in order after the copy. Hosting declares `reencrypt_credentials` (`Lagrange.Hosting.ReencryptCredentials`).
+`Lagrange.Platform.Release.rehearsal_export(dir, opts)` holds Axonn's export with the app, repo and Ash domains taken from configuration, the secrets and env file read from `/etc/<product>`, the recipient from `LAGRANGE_REHEARSAL_RECIPIENT` (the name `product-rehearsal-export.j2` exports), and Axonn's scan for production secrets kept (SCR-002). `rehearsal_rewrites/0` returns `[{name, fun(repo, opts)}]`, run in order after the copy. Hosting declares `reencrypt_credentials` (`Lagrange.Hosting.ReencryptCredentials`).
 
 ### D10. Renamed workers
 

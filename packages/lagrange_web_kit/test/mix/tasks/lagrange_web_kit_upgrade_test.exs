@@ -73,6 +73,49 @@ defmodule Mix.Tasks.LagrangeWebKitUpgradeTest do
     assert test =~ ~s{conn.req_cookies["_axonn_passkey"]}
   end
 
+  @mix """
+  defmodule Test.MixProject do
+    use Mix.Project
+
+    def project, do: [app: :test, version: "0.1.0", aliases: aliases()]
+
+    defp aliases do
+      [
+        "assets.build": ["compile", "tailwind test", "esbuild test"],
+        "assets.deploy": ["tailwind test --minify", "phx.digest"]
+      ]
+    end
+  end
+  """
+
+  @app_css """
+  @import "tailwindcss" source(none);
+  @source "../js";
+  """
+
+  @tag subject: "platform/FR-321/S4"
+  test "the upgrade wires the sources file once" do
+    files = %{"mix.exs" => @mix, "assets/css/app.css" => @app_css, ".gitignore" => "/_build/\n"}
+    once = upgrade(files)
+    paths = Map.keys(files)
+    twice = paths |> Map.new(&{&1, content(once, &1)}) |> upgrade()
+
+    css = content(twice, "assets/css/app.css")
+    assert length(String.split(css, ~s(@import "./lagrange_sources.css";))) == 2
+    assert css =~ ~s|source(none);\n@import "./lagrange_sources.css";\n@source|
+
+    ignore = content(twice, ".gitignore") |> String.split("\n")
+    assert Enum.count(ignore, &(&1 == "**/assets/css/lagrange_sources.css")) == 1
+
+    mix = content(twice, "mix.exs")
+
+    assert mix =~
+             ~s("assets.build": ["compile", "lagrange_web_kit.sources", "tailwind test", "esbuild test"])
+
+    assert mix =~ ~s("assets.deploy": ["lagrange_web_kit.sources", "tailwind test --minify")
+    assert length(String.split(mix, "lagrange_web_kit.sources")) == 3
+  end
+
   @tag subject: "web-shell/FR-417/S3"
   test "a second run writes no file" do
     once = upgrade(files())

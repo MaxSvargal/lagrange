@@ -8,8 +8,9 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     (`platform/FR-101`), and rewrites the kit's `axonn:*` events, `x-axonn-*`
     headers and the `/_axonn/serving` health path to the platform's names
     (`web-shell/FR-417`), and names each reference to the removed organization,
-    invitation and export pages (`web-shell/FR-410`). `mix lagrange.upgrade`
-    runs it.
+    invitation and export pages (`web-shell/FR-410`), and wires
+    `mix lagrange_web_kit.sources` into each `app.css`, `.gitignore` and the
+    asset aliases (`platform/FR-321`). `mix lagrange.upgrade` runs it.
 
     ```bash
     #{@example}
@@ -20,6 +21,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     use Igniter.Mix.Task
 
     alias Lagrange.Product.Upgrade
+    alias Sourceror.Zipper
 
     @agent_cursors {Module.concat(["LagrangeWeb.Shell.Canvas.AgentCursors"]), :agent_cursors, 1}
     @agent_cursors_answer "the web kit no longer ships it; copy the component into the product"
@@ -38,6 +40,12 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     @sources ~r{(?:^|/)(?:lib|assets|dev|test)/}
     @serving_sources ~r{(?:^|/)(?:test/|ops/caddy/)}
     @skipped ~r{(?:^|/)(?:deps|node_modules|_build)/}
+    @sources_ref "f7f6ed7b"
+    @sources_task "lagrange_web_kit.sources"
+    @sources_import ~s(@import "./lagrange_sources.css";)
+    @sources_ignore "**/assets/css/lagrange_sources.css"
+    @asset_aliases [:"assets.setup", :"assets.build", :"assets.deploy"]
+    @projects Path.join(["{.,apps", "*}"])
 
     @impl Igniter.Mix.Task
     def info(_argv, _composing_task),
@@ -75,7 +83,8 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
              "fun LagrangeWeb.OrganizationHTML.create_organization_form/1",
              "fun LagrangeWeb.OrganizationHTML.creation_error_message/1",
              "fun LagrangeWeb.OrganizationHTML.refusal_message/1"
-           ]}
+           ]},
+          {@sources_ref, &wire_sources/1}
         ],
         Lagrange.Env.get("LAGRANGE_PATH")
       )
@@ -102,6 +111,113 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
               end)
             end)
           end)
+      end
+    end
+
+    defp wire_sources(igniter) do
+      case files(
+             igniter,
+             ~r{^(?:apps/[^/]+/)?assets/css/app\.css$},
+             Path.join(@projects, "assets/css/app.css")
+           ) do
+        [] ->
+          igniter
+
+        stylesheets ->
+          igniter
+          |> import_sources(stylesheets)
+          |> Igniter.create_or_update_file(".gitignore", @sources_ignore <> "\n", fn source ->
+            Rewrite.Source.update(source, :content, &ignore_sources/1)
+          end)
+          |> alias_sources()
+      end
+    end
+
+    defp import_sources(igniter, stylesheets) do
+      for path <- stylesheets, reduce: igniter do
+        igniter ->
+          Igniter.update_file(igniter, path, fn source ->
+            Rewrite.Source.update(source, :content, &add_import/1)
+          end)
+      end
+    end
+
+    defp add_import(css) do
+      if String.contains?(css, "lagrange_sources.css") do
+        css
+      else
+        lines = String.split(css, "\n")
+
+        at =
+          lines
+          |> Enum.with_index(1)
+          |> Enum.filter(fn {line, _index} -> String.starts_with?(line, "@import") end)
+          |> List.last({nil, 0})
+          |> elem(1)
+
+        lines |> List.insert_at(at, @sources_import) |> Enum.join("\n")
+      end
+    end
+
+    defp ignore_sources(ignore) do
+      cond do
+        ignore |> String.split("\n") |> Enum.member?(@sources_ignore) -> ignore
+        ignore == "" or String.ends_with?(ignore, "\n") -> ignore <> @sources_ignore <> "\n"
+        true -> ignore <> "\n" <> @sources_ignore <> "\n"
+      end
+    end
+
+    defp alias_sources(igniter) do
+      for path <- files(igniter, ~r{^(?:apps/[^/]+/)?mix\.exs$}, Path.join(@projects, "mix.exs")),
+          reduce: igniter do
+        igniter ->
+          Igniter.update_elixir_file(
+            igniter,
+            path,
+            &{:ok, Zipper.traverse(&1, fn zipper -> alias_source(zipper) end)}
+          )
+      end
+    end
+
+    defp alias_source(
+           %Zipper{node: {{:__block__, _, [name]}, {:__block__, meta, [steps]}}} = zipper
+         )
+         when name in @asset_aliases and is_list(steps) do
+      if Enum.any?(steps, &(step_name(&1) == @sources_task)) do
+        zipper
+      else
+        case Enum.find_index(steps, &(step_name(&1) =~ ~r/^tailwind(?:[\s.]|$)/)) do
+          nil ->
+            zipper
+
+          index ->
+            {key, _value} = zipper.node
+            sources = {:__block__, [delimiter: "\""], [@sources_task]}
+
+            Zipper.replace(
+              zipper,
+              {key, {:__block__, meta, [List.insert_at(steps, index, sources)]}}
+            )
+        end
+      end
+    end
+
+    defp alias_source(zipper), do: zipper
+
+    defp step_name({:__block__, _, [name]}) when is_binary(name), do: name
+    defp step_name(_node), do: ""
+
+    defp files(igniter, pattern, glob) do
+      if igniter.assigns[:test_mode?] do
+        igniter.assigns[:test_files]
+        |> Map.keys()
+        |> Enum.filter(&Regex.match?(pattern, &1))
+        |> Enum.sort()
+      else
+        glob
+        |> Path.wildcard()
+        |> Enum.map(&Path.relative_to_cwd/1)
+        |> Enum.filter(&File.regular?/1)
       end
     end
 

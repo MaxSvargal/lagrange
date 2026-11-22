@@ -7,8 +7,9 @@ defmodule Lagrange.Loop.Agent.Cli do
   role, the closing note's schema (`--json-schema`), and
   `GATEHOUSE_ACTOR=agent` and `GATEHOUSE_LOOP` in its environment. The
   prompt goes on stdin. Option `:executable` names the CLI (default `claude`);
-  a first program not on `PATH` ends the turn as `missing/1`
-  (`coding-loop/FR-250`).
+  a first program `locate/2` does not find ends the turn as `missing/1`
+  (`coding-loop/FR-250`). Option `:home` names the account's home `locate/2`
+  looks under (default the user's home).
   A request with `:as` runs the CLI as that Unix user through
   `sudo -n lagrange-as` (`coding-loop/FR-240`), in the worktree with umask
   0002, that user's own container engine and git trusting the owner's
@@ -38,11 +39,37 @@ defmodule Lagrange.Loop.Agent.Cli do
     session = request.resume || uuid()
     [program | argv] = command(request, executable, session, opts)
 
-    case System.find_executable(program) do
+    case locate(program, home(opts)) do
       nil -> {:error, missing(program)}
       path -> start(request, session, [path | argv], opts)
     end
   end
+
+  @doc """
+  The path of `program`: the first executable of that name on `PATH`, else
+  the one in `home`'s `.local/bin`, where the agent CLI's installer puts it
+  and where a non-login shell's `PATH` does not reach; nil when neither holds
+  it. A `program` that names a path is only checked.
+  """
+  @spec locate(String.t(), Path.t() | nil) :: Path.t() | nil
+  def locate(program, home) do
+    System.find_executable(program) || local_bin(program, home)
+  end
+
+  defp local_bin(program, home) when is_binary(home) do
+    if not String.contains?(program, "/") do
+      dir = Path.join([home, ".local", "bin"])
+
+      case :os.find_executable(String.to_charlist(program), String.to_charlist(dir)) do
+        false -> nil
+        found -> List.to_string(found)
+      end
+    end
+  end
+
+  defp local_bin(_program, _home), do: nil
+
+  defp home(opts), do: Keyword.get_lazy(opts, :home, &System.user_home/0)
 
   defp start(request, session, command, opts) do
     prompt_file =
@@ -99,7 +126,7 @@ defmodule Lagrange.Loop.Agent.Cli do
   def auth_status(opts \\ []) do
     executable = Keyword.get(opts, :executable, "claude")
 
-    with path when is_binary(path) <- System.find_executable(executable),
+    with path when is_binary(path) <- locate(executable, home(opts)),
          {out, _status} <-
            System.cmd(
              "sh",
@@ -125,11 +152,11 @@ defmodule Lagrange.Loop.Agent.Cli do
   @spec not_signed_in() :: String.t()
   def not_signed_in, do: @not_signed_in
 
-  @doc "The harness fault a turn returns when `program` is not an executable on `PATH`."
+  @doc "The harness fault a turn returns when `locate/2` does not find `program`."
   @spec missing(String.t()) :: String.t()
   def missing(program),
     do:
-      "agent CLI not found: #{program} is not an executable on PATH; " <>
+      "agent CLI not found: #{program} is not an executable on PATH nor in ~/.local/bin; " <>
         "pass --agent-cli PATH or run from a login shell"
 
   @doc "The argv of one turn, the prompt aside: the same for every session of a role but for the session flag."

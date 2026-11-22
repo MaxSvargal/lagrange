@@ -10,8 +10,10 @@ if Code.ensure_loaded?(Igniter) do
     `Lagrange.Platform.Starter.files/2`.
 
     In an existing project it edits rather than replaces: `mix.exs` gains
-    the missing dependencies, `mod`, `elixirc_paths` and the `precommit` and
-    `prepush` aliases; an existing config
+    the missing dependencies, `mod`, `elixirc_paths`, the `precommit` and
+    `prepush` aliases and, when it declares none, a release with the steps of
+    `Lagrange.Platform.Release.Steps` (`deployment/FR-517`); a release that
+    lacks one of those steps is left as it is and named in a notice; an existing config
     file gains each key it does not set; `.formatter.exs` imports the Ash
     and Ecto rules; a stock `README.md` or `test/test_helper.exs` is
     replaced; every other file is written only when absent.
@@ -35,6 +37,7 @@ if Code.ensure_loaded?(Igniter) do
 
     @formatter_deps [:ash, :ash_postgres, :ecto, :ecto_sql]
     @edited ["mix.exs", ".formatter.exs", "README.md", "test/test_helper.exs"]
+    @release_steps ["strip_seeds", "write_commit"]
 
     @impl Igniter.Mix.Task
     def info(_argv, _composing_task) do
@@ -81,6 +84,43 @@ if Code.ensure_loaded?(Igniter) do
       |> gate_alias(:precommit)
       |> gate_alias(:prepush)
       |> add_deps(template)
+      |> release(template)
+    end
+
+    defp release(igniter, template) do
+      {:ok, releases} =
+        with {:ok, module} <-
+               template
+               |> Sourceror.parse_string!()
+               |> Sourceror.Zipper.zip()
+               |> Igniter.Code.Module.move_to_module_using(Mix.Project),
+             {:ok, project} <- Function.move_to_def(module, :project, 0) do
+          project |> Sourceror.Zipper.rightmost() |> Igniter.Code.Keyword.get_key(:releases)
+        end
+
+      igniter
+      |> MixProject.update(:project, [:releases], fn
+        nil -> {:ok, {:code, releases.node}}
+        zipper -> {:ok, zipper}
+      end)
+      |> release_notices()
+    end
+
+    defp release_notices(igniter) do
+      mix = igniter.rewrite |> Rewrite.source!("mix.exs") |> Rewrite.Source.get(:content)
+
+      for step <- @release_steps,
+          not String.contains?(mix, "Release.Steps.#{step}/1"),
+          reduce: igniter do
+        igniter ->
+          Igniter.add_notice(
+            igniter,
+            "mix.exs declares a release without &Lagrange.Platform.Release.Steps.#{step}/1; " <>
+              "add it to the release's steps: [:assemble, " <>
+              "&Lagrange.Platform.Release.Steps.strip_seeds/1, " <>
+              "&Lagrange.Platform.Release.Steps.write_commit/1] (deployment/FR-517)"
+          )
+      end
     end
 
     defp gate_alias(igniter, gate) do

@@ -19,6 +19,7 @@ defmodule Lagrange.Loop.GateYieldTest do
     test = self()
 
     fn _dir, gate, _base, opts ->
+      if yield = opts[:yield], do: yield.()
       send(test, {:checked, gate, opts[:host]})
       %{passed: true}
     end

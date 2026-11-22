@@ -1,0 +1,18 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1363/S1
+    test: test/gatehouse/open_spec/ids_scope_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1363/S2
+    test: test/gatehouse/open_spec/ids_scope_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1364/S1
+    test: test/gatehouse/open_spec/unreserved_ids_test.exs
+    app: gatehouse_openspec

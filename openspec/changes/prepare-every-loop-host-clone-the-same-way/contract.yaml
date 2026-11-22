@@ -1,0 +1,66 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1461/S1
+    test: test/mix/tasks/gatehouse_prepare_test.exs
+    app: gatehouse
+  - id: testing/FR-1461/S2
+    test: test/mix/tasks/gatehouse_prepare_test.exs
+    app: gatehouse
+  - id: testing/FR-1461/S3
+    test: test/mix/tasks/gatehouse_prepare_test.exs
+    app: gatehouse
+  - id: testing/FR-1461/S4
+    test: test/lagrange/loop/worktree_prepare_steps_test.exs
+    app: lagrange_loop
+  - id: testing/FR-1462/S1
+    test: test/gatehouse/open_spec/warm_worktree_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1462/S2
+    test: test/gatehouse/open_spec/warm_worktree_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1462/S3
+    test: test/gatehouse/open_spec/warm_worktree_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1462/S4
+    test: test/gatehouse/open_spec/warm_worktree_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1184/S1
+    test: test/lane_new_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1184/S2
+    test: test/lane_new_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1184/S3
+    test: test/lane_new_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1184/S5
+    test: test/lane_new_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1184/S4
+    test: test/lagrange/loop/worktree_test.exs
+    app: lagrange_loop
+  - id: deployment/FR-515/S1
+    test: test/loop_host_clone_prepare_test.exs
+    app: lagrange_host
+  - id: deployment/FR-515/S2
+    test: test/loop_host_clone_prepare_test.exs
+    app: lagrange_host
+  - id: deployment/FR-515/S3
+    test: test/loop_host_clone_prepare_test.exs
+    app: lagrange_host
+  - id: deployment/FR-515/S4
+    test: test/loop_host_clone_prepare_test.exs
+    app: lagrange_host
+  - id: deployment/FR-516/S1
+    test: test/loop_host_lane_gate_base_test.exs
+    app: lagrange_host
+  - id: deployment/FR-516/S2
+    test: test/loop_host_lane_gate_base_test.exs
+    app: lagrange_host

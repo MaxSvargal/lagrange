@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-20
+status: approved
+level: process
+depends_on: [probe-a-held-stream-and-skip-host-faults, start-loop-worktrees-from-a-warm-build, keep-a-product-loop-moving-in-task-order]
+blast_radius: coupled
+autonomy: attended
+stream: loop
+origin: agent

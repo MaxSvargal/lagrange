@@ -1,7 +1,7 @@
 
 # SCR-001: this change's `testing/FR-295` block drops the `testing/FR-1043` exception the living spec holds
 
-Status: proposed
+Status: accepted
 
 ## Trigger
 
@@ -105,3 +105,9 @@ Capabilities affected: testing
   living FR-295 would then say a product's failure never fails the
   push, which `testing/FR-1043` contradicts.
 - Fail the push from the background run for a removed package. Rejected: `testing/FR-1043` already refuses it before the push from the products' `mix.exs` without building, so the background run needs no part in it.
+
+## Decision
+
+By: person (owner), through the orchestrator under standing permissions 1, 12 and 13
+Date: 2026-11-22
+Rationale: Accepted with an amendment. The proposed block predates SCR-003 (accepted 2026-11-17), which withdrew the hook-started run, the printed last result and scenarios S5 to S7; restoring that block would undo SCR-003. Only the missing clause is applied: the current `testing/FR-295` block of `specs/testing/spec.md` now ends its non-blocking sentence with "except for a removed package that a product still names (`testing/FR-1043`)". Scenarios, contract and tasks are unchanged.

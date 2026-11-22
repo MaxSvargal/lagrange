@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-22
+status: approved
+level: process
+depends_on: [route-each-loop-gate-to-the-seat-that-finishes-first, detach-a-remote-gate-run-and-attach-by-id, free-the-slots-parked-loops-hold, count-every-run-unit-against-the-turns-limit]
+blast_radius: coupled
+autonomy: attended
+stream: coding-loop

@@ -5,7 +5,8 @@ defmodule LagrangeTestKit.Owner do
   a carrier put, and registers the caller under it; `close/1` drains or stops
   what registered under it, logging each process it stopped. `value/1` reads
   a test's overlay along the same chain. `as/2` runs one call of a process
-  the application started as the test that made it.
+  the application started as the test that made it; `allow/3` lends such a
+  process to a test until the test exits.
   """
   @moduledoc tier: :public
 
@@ -23,7 +24,88 @@ defmodule LagrangeTestKit.Owner do
     cond do
       :ets.whereis(@table) == :undefined -> nil
       owner?(self()) -> self()
+      lent = lent_to(self()) -> lent
       true -> cached() || resolve()
+    end
+  end
+
+  @doc """
+  Lends the running process `target`, a pid or a name, to `owner` until it
+  exits (`testing/FR-1465`): `lookup/0` in it, and in what it starts,
+  returns `owner`, and it is allowed on each repo where `owner` holds a
+  sandbox connection. A process another live test holds is lent once that
+  test exits; still held after `timeout:` (15 s scaled by the host load, `testing/FR-1486`),
+  it raises. `close/1`
+  releases it and does not stop it.
+  """
+  @spec allow(pid() | GenServer.name(), pid(), keyword()) :: :ok
+  def allow(target, owner \\ self(), opts \\ []) when is_pid(owner) do
+    pid =
+      GenServer.whereis(target) ||
+        raise ArgumentError, "no running process is registered as #{inspect(target)}"
+
+    ensure_table()
+
+    deadline =
+      System.monotonic_time(:millisecond) +
+        Keyword.get_lazy(opts, :timeout, fn -> LagrangeTestKit.Load.scale(15_000) end)
+
+    lend(pid, owner, deadline)
+    Enum.each(LagrangeTestKit.Queries.repos(), &allow_repo(&1, owner, pid))
+  end
+
+  defp lend(pid, owner, deadline) do
+    case :ets.lookup(@table, {:lent, pid}) do
+      [{_key, ^owner}] ->
+        :ok
+
+      [{_key, holder} = row] ->
+        if owner?(holder) and Process.alive?(holder) do
+          await(holder, pid, owner, deadline)
+        else
+          :ets.delete_object(@table, row)
+        end
+
+        lend(pid, owner, deadline)
+
+      [] ->
+        if :ets.insert_new(@table, {{:lent, pid}, owner}),
+          do: :ok,
+          else: lend(pid, owner, deadline)
+    end
+  end
+
+  defp await(holder, pid, owner, deadline) do
+    ref = Process.monitor(holder)
+
+    receive do
+      {:DOWN, ^ref, :process, ^holder, _reason} -> :ok
+    after
+      max(deadline - System.monotonic_time(:millisecond), 0) ->
+        Process.demonitor(ref, [:flush])
+
+        raise ArgumentError,
+              "#{inspect(pid)} is lent to #{name_of(holder)}, which still runs; " <>
+                "#{name_of(owner)} cannot borrow it"
+    end
+  end
+
+  defp allow_repo(repo, owner, pid) do
+    if repo in Ecto.Repo.all_running() and repo.config()[:pool] == Ecto.Adapters.SQL.Sandbox do
+      case Ecto.Adapters.SQL.Sandbox.allow(repo, owner, pid, unallow_existing: true) do
+        :ok -> :ok
+        :not_found -> :ok
+        {:already, _kind} -> :ok
+      end
+    end
+
+    :ok
+  end
+
+  defp lent_to(pid) do
+    case :ets.lookup(@table, {:lent, pid}) do
+      [{_key, owner}] -> if owner?(owner), do: owner
+      [] -> nil
     end
   end
 
@@ -181,6 +263,7 @@ defmodule LagrangeTestKit.Owner do
       |> Enum.each(&stop(&1, name))
 
       for {pid, _drain} <- registered, do: :ets.delete(@table, {:member, pid})
+      :ets.match_delete(@table, {{:lent, :_}, owner})
       :ets.delete(@table, {:owner, owner})
     end
 
@@ -242,6 +325,7 @@ defmodule LagrangeTestKit.Owner do
     cond do
       MapSet.member?(seen, pid) -> walk(rest, seen, left)
       owner?(pid) -> pid
+      lent = lent_to(pid) -> lent
       true -> walk(rest ++ neighbours(pid), MapSet.put(seen, pid), left - 1)
     end
   end

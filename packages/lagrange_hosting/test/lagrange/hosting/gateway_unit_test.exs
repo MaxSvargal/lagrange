@@ -16,11 +16,11 @@ defmodule Lagrange.Hosting.GatewayUnitTest do
     "lagrange_gateway_root=/opt/reelsberry/gateway"
   ]
 
-  defp gateway_unit(dir) do
+  defp gateway_unit(dir, extra \\ []) do
     dest = Path.join(dir, "ex-sandbox-gateway.service")
 
     {out, status} =
-      System.cmd(@render, [@gateway, dest | @vars],
+      System.cmd(@render, [@gateway, dest | @vars ++ extra],
         env: [{"LAGRANGE_PRODUCT", nil}],
         stderr_to_stdout: true
       )
@@ -75,6 +75,34 @@ defmodule Lagrange.Hosting.GatewayUnitTest do
       [slot_exec_start] = @slot |> File.read!() |> String.split("\n") |> values("ExecStart")
       assert wrapper(exec_start) == wrapper(slot_exec_start)
       assert wrapper(exec_start) =~ "unshare --user"
+    end
+  end
+
+  describe "sandbox/FR-339/S1" do
+    @describetag scenario: "sandbox/FR-339/S1"
+
+    @tag subject: "sandbox/FR-339/S1"
+    test "the remote unit binds the workspace, the platform's binds nothing", %{tmp_dir: dir} do
+      remote =
+        gateway_unit(dir, [
+          "lagrange_gateway_unit_user=acme-gw",
+          "lagrange_gateway_unit_uid=997",
+          "lagrange_gateway_unit_bind=/var/lib/acme-gw-mounts/tenants:/var/lib/acme/tenants"
+        ])
+
+      assert values(remote, "User") == ["acme-gw"]
+
+      assert values(remote, "BindPaths") == [
+               "/var/lib/acme-gw-mounts/tenants:/var/lib/acme/tenants"
+             ]
+
+      assert values(remote, "RequiresMountsFor") == ["/var/lib/acme-gw-mounts/tenants"]
+      assert "XDG_RUNTIME_DIR=/run/user/997" in values(remote, "Environment")
+
+      platform = gateway_unit(dir)
+      assert values(platform, "User") == ["reelsberry"]
+      assert values(platform, "BindPaths") == []
+      assert values(platform, "RequiresMountsFor") == []
     end
   end
 end

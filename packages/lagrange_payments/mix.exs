@@ -78,7 +78,7 @@ defmodule LagrangePayments.MixProject do
       {:decimal, "~> 2.0 or ~> 3.0"},
       {:igniter, "~> 0.6", optional: true},
       {:lagrange_gen, path: "../lagrange_gen", runtime: false, optional: true},
-      {:ex_doc, "~> 0.34", only: :dev, runtime: false}
+      {:ex_doc, "~> 0.34", only: :dev, runtime: false, optional: true}
     ]
   end
 end

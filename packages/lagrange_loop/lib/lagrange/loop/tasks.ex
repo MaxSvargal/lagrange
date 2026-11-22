@@ -153,7 +153,7 @@ defmodule Lagrange.Loop.Tasks do
 
     with {:ok, body} <- File.read(path),
          {:ok, %{"scenarios" => scenarios}} when is_list(scenarios) <-
-           YamlElixir.read_from_string(body) do
+           Gatehouse.OpenSpec.Contract.yaml(body) do
       scenarios
     else
       _ -> []

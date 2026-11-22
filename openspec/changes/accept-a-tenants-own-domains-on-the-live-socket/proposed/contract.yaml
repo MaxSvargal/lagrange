@@ -1,0 +1,30 @@
+status: draft
+level: platform
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: deployment/FR-521/S1
+    test: test/slot_env_domains_test.exs
+    app: lagrange_host
+  - id: deployment/FR-521/S2
+    test: test/slot_env_domains_test.exs
+    app: lagrange_host
+  - id: platform/FR-333/S1
+    test: test/lagrange/product/domains_row_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-333/S2
+    test: test/lagrange/product/domains_row_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-334/S1
+    test: test/lagrange_web_kit/origin_listed_test.exs
+    app: lagrange_web_kit
+  - id: platform/FR-334/S2
+    test: test/lagrange_web_kit/origin_listed_test.exs
+    app: lagrange_web_kit
+  - id: platform/FR-334/S3
+    test: test/lagrange/product/domains_row_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-334/S4
+    test: test/lagrange/hosting/routing/origin_listed_test.exs
+    app: lagrange_hosting

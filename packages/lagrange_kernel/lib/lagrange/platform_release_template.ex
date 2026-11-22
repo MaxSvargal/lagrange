@@ -17,6 +17,8 @@ defmodule Lagrange.Platform.Release.Template do
   @package Path.expand("../..", __DIR__)
   @package_role "lagrange_kernel_app"
   @support Path.join(@package, "test/support/migrations")
+  @kernel_lock Path.expand("../../mix.lock", @package)
+  @compared ~w(ash boundary)
 
   @spec files() :: [Path.t()]
   def files do
@@ -48,8 +50,63 @@ defmodule Lagrange.Platform.Release.Template do
      [
        {"MIX_DEPS_PATH", deps},
        {"MIX_BUILD_PATH", Path.join(@package, "_build/template")}
-     ] ++ connects_as(role)}
+     ] ++ lock_env() ++ connects_as(role)}
   end
+
+  @doc """
+  The packages `build/3` compiles that `product_lock` and `kernel_lock` pin to
+  different versions, as `{package, product_version, kernel_version}`.
+  """
+  @spec lock_drift(Path.t(), Path.t()) :: [{String.t(), String.t() | nil, String.t() | nil}]
+  def lock_drift(product_lock, kernel_lock) do
+    product = read_lock(product_lock)
+    kernel = read_lock(kernel_lock)
+
+    for package <- @compared,
+        product[package] != kernel[package],
+        do: {package, product[package], kernel[package]}
+  end
+
+  @doc "The text that names each drifted package, both versions and the fix."
+  @spec drift_message([{String.t(), String.t() | nil, String.t() | nil}]) :: String.t()
+  def drift_message(drift) do
+    Enum.map_join(drift, "\n", fn {package, product, kernel} ->
+      "template lock: #{package} is #{product || "absent"} in the product's mix.lock but " <>
+        "#{kernel || "absent"} in lagrange's. The template builds against the product's. " <>
+        "Align them with `mix deps.update #{package}` in the product, or move the lagrange pin to the " <>
+        "release that locks #{product || "it"}."
+    end)
+  end
+
+  defp lock_env do
+    if Lagrange.Env.get("LAGRANGE_TEMPLATE_LOCK") == "deps" do
+      []
+    else
+      product = Path.expand(Mix.Project.config()[:lockfile] || "mix.lock")
+
+      case lock_drift(product, @kernel_lock) do
+        [] -> :ok
+        drift -> IO.puts(:stderr, drift_message(drift))
+      end
+
+      [{"LAGRANGE_TEMPLATE_LOCKFILE", product}]
+    end
+  end
+
+  defp read_lock(path) do
+    if File.regular?(path) do
+      path
+      |> Mix.Dep.Lock.read()
+      |> Map.new(fn {name, entry} -> {to_string(name), lock_version(entry)} end)
+    else
+      %{}
+    end
+  end
+
+  defp lock_version({:hex, _name, version, _, _, _, _, _}), do: version
+  defp lock_version({:hex, _name, version, _, _, _, _}), do: version
+  defp lock_version({:git, _url, ref, _}), do: ref
+  defp lock_version(_), do: nil
 
   defp connects_as(roles) when is_list(roles),
     do: connects_as(name(Keyword.fetch!(roles, :owner)))

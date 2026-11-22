@@ -16,6 +16,15 @@
   Verify: `cd packages/lagrange_host && mix test test/host_fleet_add_test.exs` green.
   Fault-injection: every other host converged instead of `Fleet.sharing/2`
   Caught-by: `deployment/FR-481/S1` (`other` converged)
+- [x] 1.5 After 1.3: the converges of 130 on 2026-11-21 wrote `/etc/lagrange/heavy-seats.exs` from the fleet and then removed it again, because `tasks/check_hosts.yml` removes the file at the same path whenever `lagrange_loop_check_hosts` is empty, which a fleet requires. Write a second `deployment/FR-480/S1` case first in `packages/lagrange_host/test/loop_host_fleet_test.exs` that plays `fleet.yml` then `check_hosts.yml`, as `tasks/main.yml` does; red on the base. Then let the check-host tasks remove the file only without a fleet, and let `fleet.yml` remove it when the fleet derives no seats. Oracle: the removal left in `check_hosts.yml` leaves no seats file after the first converge. {tokens: 20000}
+  Verify: `cd packages/lagrange_host && MIX_DEPS_PATH="$PWD/../../deps" mix test test/loop_host_fleet_test.exs test/loop_host_check_hosts_test.exs --include local_play` green (3 tests, 0 failures); red on the base with `File.read!/2` finding no seats file after the first converge.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/tasks/fleet.yml -- the removal for a fleet that derives no seats taken out
+  Caught-by: packages/lagrange_host/test/loop_host_fleet_test.exs -- "the check-host tasks after the fleet's keep its seats file"
+  Result: with the fault the stale seats file stayed after the converge with no seats; the base's `check_hosts.yml` failed the same test at its first read.
+- [x] 1.6 After 1.4, write `deployment/FR-481/S3` first in `packages/lagrange_host/test/host_fleet_add_test.exs`; red while `add` takes any name. Then refuse a name the new host repository's inventory does not hold, before the scan. Oracle: the converge of 130 on 2026-11-21 refused `dev-130` after the row was written, as `dev-server` is its inventory name. {tokens: 15000}
+  Verify: `cd packages/lagrange_host && mix test test/host_fleet_add_test.exs` green.
+  Fault-injection: the inventory check removed from `Mix.Tasks.Host.Fleet.add/4`
+  Caught-by: `deployment/FR-481/S3` (the add returns `:ok`)
 
 ## 2. Real hosts
 

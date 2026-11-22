@@ -821,6 +821,9 @@ defmodule Lagrange.Loop.Runner do
           "checkout:#{change}"
         )
 
+      {:error, :push, detail} ->
+        park(st, change, "the landing pushed nothing: " <> detail, "push:#{change}")
+
       {:error, :queue, detail} ->
         park(
           st,
@@ -833,7 +836,8 @@ defmodule Lagrange.Loop.Runner do
 
   defp graded(st, wt, change, rehearse? \\ true) do
     gate = st.config[:finish_gate]
-    check = st.check.(wt, gate, st.base, gate_opts(st, change, nil))
+    # coding-loop/FR-729: the finish and landing prepush is routed.
+    check = st.check.(wt, gate, st.base, gate_opts(st, change, nil) ++ [route: true])
     trace(st, change, nil, gate, check)
     check = ran_out(check, st, change, gate)
     {mine, rest} = Enum.split_with(check.findings, &Rehearsal.wanted?(&1, change))
@@ -885,7 +889,7 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp push(st, base) do
-    if st.config[:push] == true do
+    if st.config[:push] == true and Land.mirror(st.root) == :ok do
       match?({:ok, _}, Git.run(st.root, ["push", "origin", base], env: Git.runner_env()))
     else
       false
@@ -1800,7 +1804,7 @@ defmodule Lagrange.Loop.Runner do
         {%{st | session: nil}, {:undelivered, text}}
 
       {{:ok, turn}, _} ->
-        figures = Stream.figures(turn.events, Weights.from(st.config))
+        figures = edited(Stream.figures(turn.events, Weights.from(st.config)), st, before)
         session = %{st.session | id: turn.session_id, peak: max(st.session.peak, figures.peak)}
         prior = if a.resume, do: Map.get(st.session, :spent, 0), else: 0
         weights = Weights.from(st.config)
@@ -1996,6 +2000,12 @@ defmodule Lagrange.Loop.Runner do
         })
     end
   end
+
+  # A turn edited when it called an edit tool or moved the tree from
+  # `before`: a coder that writes files through Bash calls no edit tool
+  # (`coding-loop/FR-526`).
+  defp edited(figures, st, before),
+    do: %{figures | edited: figures.edited or Worktree.snapshot_tree(st.worktree) != before}
 
   defp record_turn(st, run, task, a, turn, figures) do
     entry =

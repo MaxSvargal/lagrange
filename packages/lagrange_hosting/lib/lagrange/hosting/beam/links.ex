@@ -1,0 +1,165 @@
+defmodule Lagrange.Hosting.Beam.Links do
+  @moduledoc """
+  One `Lagrange.Hosting.Beam.Link` and one `ExSandbox.Mechanism.Gateway`
+  client per available remote gateway, and the route that sends a sandbox's
+  requests to the client of the gateway it is placed on (`sandbox/FR-337`).
+  A remote gateway takes placements once its client's `hello` is answered
+  (`ready_ids/0`), and only with an ex_sandbox whose client routes
+  (`routing?/0`). A remote sandbox's address names the gateway's private
+  address in place of its loopback (`address/2`).
+  """
+  @moduledoc tier: :internal
+
+  use Supervisor
+
+  require Ash.Query
+  require Logger
+
+  alias Lagrange.Hosting.Beam.Gateway
+  alias Lagrange.Hosting.Beam.Link
+  alias Lagrange.Hosting.Beam.Placement
+  alias Lagrange.Hosting.Workers.AwaitCapacity
+
+  @registry Module.concat(__MODULE__, Registry)
+  @links Module.concat(__MODULE__, Supervisor)
+
+  @spec start_link(keyword()) :: Supervisor.on_start()
+  def start_link(opts \\ []), do: Supervisor.start_link(__MODULE__, opts, name: __MODULE__)
+
+  @impl Supervisor
+  def init(_opts) do
+    :ets.new(__MODULE__, [:named_table, :public, :set])
+
+    client = Application.get_env(:ex_sandbox, :gateway_client, [])
+
+    Application.put_env(
+      :ex_sandbox,
+      :gateway_client,
+      Keyword.merge(client, route: {__MODULE__, :route, []}, clients: {__MODULE__, :clients, []})
+    )
+
+    Supervisor.init(
+      [
+        {Registry, keys: :unique, name: @registry},
+        {DynamicSupervisor, name: @links, strategy: :one_for_one},
+        Supervisor.child_spec({Task, &open_available/0}, id: :open, restart: :temporary)
+      ],
+      strategy: :rest_for_one
+    )
+  end
+
+  @doc "Whether the pinned ex_sandbox client routes requests between gateways."
+  @spec routing?() :: boolean()
+  def routing? do
+    Keyword.get_lazy(config(), :routing, fn ->
+      Code.ensure_loaded?(ExSandbox.Mechanism.Gateway) and
+        function_exported?(ExSandbox.Mechanism.Gateway, :request_on, 4)
+    end)
+  end
+
+  @doc "Opens the link and the client of a remote `gateway`; the local one has none."
+  @spec open(Gateway.t()) :: :ok
+  def open(%Gateway{launch_target: nil}), do: :ok
+
+  def open(%Gateway{id: id, launch_target: target}) do
+    if routing?() and Process.whereis(@links) do
+      path = Link.path(id)
+      start(Link, {target, path, name(:link, id)})
+
+      start(
+        ExSandbox.Mechanism.Gateway,
+        socket_path: path,
+        name: name(:client, id),
+        on_hello: {__MODULE__, :hello, [id]}
+      )
+    end
+
+    :ok
+  end
+
+  @doc false
+  def hello(_info, gateway_id) do
+    :ets.insert(__MODULE__, {gateway_id})
+    Logger.info("hosting: the remote gateway #{gateway_id} answered its link")
+    AwaitCapacity.wake()
+  end
+
+  @doc "The remote gateways whose client has answered `hello`."
+  @spec ready_ids() :: [String.t()]
+  def ready_ids do
+    Keyword.get_lazy(config(), :ready, fn ->
+      if :ets.whereis(__MODULE__) == :undefined,
+        do: [],
+        else: :ets.select(__MODULE__, [{{:"$1"}, [], [:"$1"]}])
+    end)
+  end
+
+  @doc false
+  def route(sandbox_id) do
+    case remote_gateway(sandbox_id) do
+      nil -> nil
+      %Gateway{id: id} -> name(:client, id)
+    end
+  end
+
+  @doc false
+  def clients do
+    if Process.whereis(@registry),
+      do:
+        for(
+          id <- Registry.select(@registry, [{{{:client, :"$1"}, :_, :_}, [], [:"$1"]}]),
+          do: name(:client, id)
+        ),
+      else: []
+  end
+
+  @doc """
+  The address a sandbox answers at from this host: a remote sandbox's
+  loopback address names its gateway's host instead.
+  """
+  @spec address(String.t(), {:ok, term()} | {:error, term()}) :: {:ok, term()} | {:error, term()}
+  def address(sandbox_id, {:ok, "127.0.0.1:" <> port} = local) do
+    case remote_gateway(sandbox_id) do
+      nil -> local
+      %Gateway{launch_target: target} -> {:ok, host(target) <> ":" <> port}
+    end
+  end
+
+  def address(_sandbox_id, answer), do: answer
+
+  defp host(target), do: target |> String.split("@") |> List.last()
+
+  defp remote_gateway(sandbox_id) do
+    Placement
+    |> Ash.Query.filter(
+      sandbox_id == ^to_string(sandbox_id) and active == true and
+        not is_nil(gateway.launch_target)
+    )
+    |> Ash.Query.load(:gateway)
+    |> Ash.Query.limit(1)
+    |> Ash.read_one(authorize?: false)
+    |> case do
+      {:ok, %Placement{gateway: gateway}} -> gateway
+      _none -> nil
+    end
+  end
+
+  defp open_available do
+    Gateway
+    |> Ash.Query.filter(status == :available and not is_nil(launch_target))
+    |> Ash.read!(authorize?: false)
+    |> Enum.each(&open/1)
+  end
+
+  defp start(module, arg) do
+    case DynamicSupervisor.start_child(@links, {module, arg}) do
+      {:ok, _pid} -> :ok
+      {:error, {:already_started, _pid}} -> :ok
+      error -> Logger.error("hosting: #{inspect(module)} did not start: #{inspect(error)}")
+    end
+  end
+
+  defp name(kind, id), do: {:via, Registry, {@registry, {kind, id}}}
+
+  defp config, do: Lagrange.Config.get_env(:lagrange_hosting, __MODULE__, [])
+end

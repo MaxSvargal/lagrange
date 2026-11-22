@@ -8,6 +8,7 @@ defmodule Gatehouse.GateAliasTest do
   end
 
   # protects: testing/FR-1226, the refusal names an alias that records no pass; testing/FR-1227, a wrapped alias records its pass only when green; testing/FR-1228, hook setup warns about an unwrapped gate alias
+  # guards: the wrapped-run cases run `mix prepush` on a host whose PATH holds a shell shim for `mix`
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
@@ -132,10 +133,29 @@ defmodule Gatehouse.GateAliasTest do
 
   # `mix prepush` runs in a VM of its own, as an operator runs it, so no project
   # it loads stays on this VM's Mix stack.
+  #
+  # The VM runs the running Elixir's own `mix` script by its path. `elixir -S mix`
+  # reads the first `mix` on PATH as Elixir source, and a host's PATH may hold a
+  # shell shim there (`exec '/opt/.../bin/mix' "$@"`), which is a syntax error to
+  # Elixir. The PATH here puts such a shim first, so every host runs the case a
+  # shimmed host runs.
   defp prepush(dir) do
-    System.cmd("elixir", ["-pa", Application.app_dir(:gatehouse, "ebin"), "-S", "mix", "prepush"],
+    bin = Path.expand("../../bin", to_string(:code.lib_dir(:elixir)))
+    shims = Path.join(dir, "_build/shims")
+    File.mkdir_p!(shims)
+    shim = Path.join(shims, "mix")
+    File.write!(shim, "#!/bin/sh\nexec '#{Path.join(bin, "mix")}' \"$@\"\n")
+    File.chmod!(shim, 0o755)
+
+    System.cmd(
+      Path.join(bin, "elixir"),
+      ["-pa", Application.app_dir(:gatehouse, "ebin"), Path.join(bin, "mix"), "prepush"],
       cd: dir,
-      env: [{"MIX_ENV", "dev"}, {"MIX_DEPS_PATH", nil}],
+      env: [
+        {"MIX_ENV", "dev"},
+        {"MIX_DEPS_PATH", nil},
+        {"PATH", shims <> ":" <> System.get_env("PATH", "")}
+      ],
       stderr_to_stdout: true
     )
   end

@@ -1,0 +1,30 @@
+status: draft
+level: platform
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: testing/FR-1464/S1
+    test: test/config_test.exs
+    app: lagrange_payments
+  - id: testing/FR-1464/S2
+    test: test/config_test.exs
+    app: lagrange_payments
+  - id: testing/FR-1464/S3
+    test: test/lagrange/runtime_deps_env_test.exs
+    app: lagrange_kernel
+  - id: testing/FR-1464/S4
+    test: test/mix/tasks/runtime_dep_env_upgrade_test.exs
+    app: lagrange_kernel
+  - id: testing/FR-1465/S1
+    test: test/lagrange_test_kit/owner_allow_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1465/S2
+    test: test/lagrange_test_kit/owner_allow_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1465/S3
+    test: test/lagrange_test_kit/owner_allow_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1465/S4
+    test: test/lagrange_test_kit/owner_allow_test.exs
+    app: lagrange_test_kit

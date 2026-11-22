@@ -1,0 +1,42 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-730/S1
+    test: test/lagrange/loop/approve_detached_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-730/S2
+    test: test/lagrange/loop/approve_detached_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-730/S3
+    test: test/lagrange/loop/approve_detached_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-731/S1
+    test: test/lagrange/loop/approved_on_base_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-731/S2
+    test: test/lagrange/loop/approved_on_base_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-731/S3
+    test: test/lagrange/loop/approved_on_base_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-732/S1
+    test: test/lagrange/loop/approve_detached_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-732/S2
+    test: test/lagrange/loop/approve_detached_test.exs
+    app: lagrange_loop
+  - id: deployment/FR-523/S1
+    test: test/loop_host_checkouts_test.exs
+    app: lagrange_host
+  - id: deployment/FR-523/S2
+    test: test/loop_host_checkouts_test.exs
+    app: lagrange_host
+  - id: deployment/FR-523/S3
+    test: test/loop_host_checkouts_test.exs
+    app: lagrange_host

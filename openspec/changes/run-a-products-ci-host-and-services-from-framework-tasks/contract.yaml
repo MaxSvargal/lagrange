@@ -1,0 +1,75 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: gates/FR-070/S1
+    test: test/gatehouse/githooks_pre_push_test.exs
+    app: gatehouse
+  - id: gates/FR-070/S2
+    test: test/gatehouse/githooks_pre_push_test.exs
+    app: gatehouse
+  - id: gates/FR-070/S3
+    test: test/gatehouse/githooks_pre_push_test.exs
+    app: gatehouse
+  - id: deployment/FR-519/S1
+    test: test/seed_framework_test.exs
+    app: lagrange_host
+  - id: deployment/FR-519/S2
+    test: test/seed_framework_test.exs
+    app: lagrange_host
+  - id: deployment/FR-519/S3
+    test: test/seed_framework_test.exs
+    app: lagrange_host
+  - id: deployment/FR-519/S4
+    test: test/ci_templates_test.exs
+    app: lagrange_host
+  - id: deployment/FR-519/S5
+    test: test/ci_templates_test.exs
+    app: lagrange_host
+  - id: deployment/FR-520/S1
+    test: test/mix/tasks/lagrange_ci_include_test.exs
+    app: lagrange_host
+  - id: deployment/FR-520/S2
+    test: test/mix/tasks/lagrange_upgrade_test.exs
+    app: lagrange_gen
+  - id: deployment/FR-520/S3
+    test: test/mix/tasks/lagrange_upgrade_test.exs
+    app: lagrange_gen
+  - id: deployment/FR-522/S1
+    test: test/loop_host_prepush_nightly_routing_test.exs
+    app: lagrange_host
+  - id: deployment/FR-522/S2
+    test: test/loop_host_prepush_nightly_routing_test.exs
+    app: lagrange_host
+  - id: deployment/FR-522/S3
+    test: test/loop_host_prepush_nightly_routing_test.exs
+    app: lagrange_host
+  - id: deployment/FR-522/S4
+    test: test/loop_host_prepush_nightly_routing_test.exs
+    app: lagrange_host
+  - id: hosting/FR-010/S1
+    test: test/lagrange/hosting/fullstack_image_test.exs
+    app: lagrange_hosting
+  - id: hosting/FR-010/S2
+    test: test/lagrange/hosting/fullstack_image_test.exs
+    app: lagrange_hosting
+  - id: hosting/FR-010/S3
+    test: test/lagrange/hosting/fullstack_image_test.exs
+    app: lagrange_hosting
+  - id: hosting/FR-010/S4
+    test: test/lagrange/hosting/package_sandbox_image_test.exs
+    app: lagrange_hosting
+  - id: hosting/FR-011/S1
+    test: test/mix/tasks/lagrange_hosting_routing_test.exs
+    app: lagrange_hosting
+  - id: hosting/FR-011/S2
+    test: test/mix/tasks/lagrange_hosting_routing_test.exs
+    app: lagrange_hosting
+  - id: hosting/FR-011/S3
+    test: test/mix/tasks/lagrange_hosting_routing_test.exs
+    app: lagrange_hosting

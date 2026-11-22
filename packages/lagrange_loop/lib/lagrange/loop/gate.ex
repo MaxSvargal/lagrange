@@ -17,6 +17,7 @@ defmodule Lagrange.Loop.Gate do
   @moduledoc tier: :internal
 
   alias Lagrange.Loop.{HostProfile, LoadAdmission, VmSchedulers, Worktree}
+  alias Lagrange.Loop.Gate.Route
 
   @blocking ~w(failed blocked)
   @gaming ~w(test_integrity readonly)
@@ -29,6 +30,7 @@ defmodule Lagrange.Loop.Gate do
   @heavy ~w(prepush)
   @yield_every :timer.minutes(1)
   @yield_limit :timer.minutes(30)
+  @kind "mix precommit"
 
   @type finding :: %{
           step: String.t(),
@@ -41,6 +43,7 @@ defmodule Lagrange.Loop.Gate do
   @type check :: %{
           optional(:fix) => String.t(),
           optional(:tail) => String.t(),
+          optional(:seat) => String.t(),
           log: Path.t() | nil,
           exit: non_neg_integer(),
           duration_ms: non_neg_integer(),
@@ -74,6 +77,19 @@ defmodule Lagrange.Loop.Gate do
   file (`coding-loop/FR-263`), local or remote. A local run with `:scope`
   (`{systemd_run, unit}`) runs as the user scope unit `unit` in the run
   slice (`deployment/FR-349`), out of the caller's own unit.
+
+  A `precommit` with no `:host` runs on the seat that finishes first
+  (`coding-loop/FR-723`, `Lagrange.Loop.Gate.Route`): a remote seat's run
+  goes through `mix gatehouse.remote precommit --seat NAME` (`:remote_command`
+  replaces its argv head), read as a local run is, with `seat:` naming it; a
+  green one on the check's tree records the tree's verdict; one the seat
+  refused or lost runs here. The log begins with the route line. With
+  `:command` given, only `route: true` routes. A `prepush` is routed the same
+  way, as the kind `prepush`, only with `route: true` (`coding-loop/FR-729`,
+  the loop's staging and landing prepush): a remote win runs `mix
+  gatehouse.remote prepush --seat NAME` and takes no local heavy seat.
+  `:yield` (a function `yielding/3` passes) runs before a run here, never
+  before a run on a remote seat.
   """
   @spec check(Path.t(), String.t(), String.t(), keyword()) :: check()
   def check(dir, gate, base, opts \\ []) do
@@ -94,11 +110,12 @@ defmodule Lagrange.Loop.Gate do
 
     argv = scoped([exe | head ++ [gate, "--base", base, "--json"]], opts[:host], opts[:scope])
 
+    local = fn -> local(argv, dir, env, opts) end
+
     {check, out, status} =
-      case run(argv, dir, env, opts[:host], opts) do
-        {:unreachable, out} -> {unreachable(opts[:host], out), out, @ssh_failed}
-        {out, status} -> {parse(out, status), out, status}
-      end
+      if route?(gate, opts),
+        do: routed(dir, gate, tree, env, local, opts),
+        else: here(local, opts)
 
     log = write_log(out, gate, tree, opts)
 
@@ -131,8 +148,9 @@ defmodule Lagrange.Loop.Gate do
   bound `per_core` gives, halved as `Lagrange.Loop.LoadAdmission.measure/2`
   halves it (`coding-loop/FR-673`). It reads the load every minute and starts
   the gate once the load falls or after `:limit_ms` (30 minutes) of waiting.
-  A heavy gate, a check on another host (`:host`) and a `nil` `per_core`
-  never wait. `:reader` replaces `HostProfile.reading/0`, `:sleep`
+  The wait runs as `check/4`'s `:yield`, so a precommit routed to a remote
+  seat does not wait. A heavy gate, a check on another host (`:host`) and a
+  `nil` `per_core` never wait. `:reader` replaces `HostProfile.reading/0`, `:sleep`
   `Process.sleep/1`.
   """
   @spec yielding(
@@ -151,8 +169,13 @@ defmodule Lagrange.Loop.Gate do
     limit = Keyword.get(opts, :limit_ms, @yield_limit)
 
     fn dir, gate, base, check_opts ->
-      if gate not in @heavy and check_opts[:host] == nil,
-        do: yield(gate, per_core, reader, sleep, limit, 0)
+      check_opts =
+        if gate in @heavy or check_opts[:host] != nil,
+          do: check_opts,
+          else:
+            Keyword.put(check_opts, :yield, fn ->
+              yield(gate, per_core, reader, sleep, limit, 0)
+            end)
 
       check.(dir, gate, base, check_opts)
     end
@@ -174,6 +197,123 @@ defmodule Lagrange.Loop.Gate do
   end
 
   defp figure(x), do: :erlang.float_to_binary(x / 1, decimals: 1)
+
+  defp here(local, opts) do
+    if yield = opts[:yield], do: yield.()
+    local.()
+  end
+
+  defp local(argv, dir, env, opts) do
+    case run(argv, dir, env, opts[:host], opts) do
+      {:unreachable, out} -> {unreachable(opts[:host], out), out, @ssh_failed}
+      {out, status} -> {parse(out, status), out, status}
+    end
+  end
+
+  # coding-loop/FR-723: a precommit with no verify_host is routed; a test
+  # that replaces the command routes only with `route: true`. coding-loop/FR-729:
+  # a prepush is routed only when its caller (staging, the landing) passes
+  # `route: true`.
+  defp route?("precommit", opts),
+    do: opts[:host] == nil and Keyword.get(opts, :route, not Keyword.has_key?(opts, :command))
+
+  defp route?("prepush", opts), do: opts[:host] == nil and opts[:route] == true
+  defp route?(_gate, _opts), do: false
+
+  defp routed(dir, gate, tree, env, local, opts) do
+    kind = kind(gate)
+
+    case choose(dir, kind) do
+      {:local, nil} ->
+        here(local, opts)
+
+      {:local, line} ->
+        {check, out, status} = recorded(local, kind, opts)
+        {check, line <> "\n" <> out, status}
+
+      {{:remote, seat}, line} ->
+        case on_seat(seat, dir, gate, env, opts) do
+          {:ran, out, status, host_tree} ->
+            if status == 0 and host_tree == tree,
+              do:
+                Gatehouse.Verdicts.record(dir, %{
+                  tree: tree,
+                  gate: gate,
+                  status: "ok",
+                  seat: seat.name
+                })
+
+            {Map.put(parse(out, status), :seat, seat.name), line <> "\n" <> out, status}
+
+          {:refused, said, reason} ->
+            {check, out, status} = recorded(local, kind, opts)
+            here = "route: #{seat.name} #{reason}; running here"
+            {check, Enum.join([line, String.trim_trailing(said), here, out], "\n"), status}
+        end
+    end
+  end
+
+  # The route kind of a gate, as the heavy queue names its runs.
+  defp kind("precommit"), do: @kind
+  defp kind(gate), do: gate
+
+  defp choose(dir, kind) do
+    Route.choose(dir, kind)
+  rescue
+    error -> {:local, "route #{kind}: #{Exception.message(error)} -> local"}
+  end
+
+  # A local precommit's seconds in the seat history, for the next decision
+  # (design D4); a remote run's never, which would skew the local duration.
+  # A local prepush's seconds include its wait for a heavy seat, so its
+  # duration stays the one its gate runs record.
+  defp recorded(local, @kind, opts) do
+    if yield = opts[:yield], do: yield.()
+    started = System.monotonic_time(:millisecond)
+    {_check, _out, status} = result = local.()
+    seconds = (System.monotonic_time(:millisecond) - started) / 1000
+    queue = Gatehouse.HeavyRun.Queue.dir()
+
+    Gatehouse.HeavyRun.Queue.Tickets.locked(queue, fn ->
+      Gatehouse.HeavyRun.Seat.record(@kind, seconds, status, nil)
+    end)
+
+    result
+  end
+
+  defp recorded(local, _kind, opts), do: here(local, opts)
+
+  defp on_seat(seat, dir, gate, env, opts) do
+    [exe | head] = Keyword.get(opts, :remote_command, ["mix", "gatehouse.remote"])
+
+    {out, status} =
+      System.cmd(exe, head ++ [gate, "--seat", seat.name],
+        cd: dir,
+        env: env,
+        stderr_to_stdout: true
+      )
+
+    case {host_tree(out), status} do
+      {nil, _} -> {:refused, out, "refused the run (exit #{status})"}
+      {_, @ssh_failed} -> {:refused, out, "lost the connection after the run started (exit 255)"}
+      {host_tree, status} -> {:ran, out, status, host_tree}
+    end
+  end
+
+  # The host's seat line, `lane-gate: seat N of REPO runs tree TREE`: the
+  # run started there.
+  defp host_tree(out) do
+    out
+    |> String.split("\n")
+    |> Enum.find_value(fn line ->
+      if String.starts_with?(line, "lane-gate: seat ") do
+        case Regex.run(~r/ runs tree ([0-9a-f]+)/, line) do
+          [_, tree] -> tree
+          _ -> ""
+        end
+      end
+    end)
+  end
 
   defp scoped(argv, nil, {systemd_run, unit}) when is_binary(systemd_run) do
     [systemd_run, "--user", "--scope", "--quiet", "--collect"] ++
