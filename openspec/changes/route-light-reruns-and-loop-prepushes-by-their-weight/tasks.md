@@ -11,7 +11,10 @@
 
 ## 2. The wait notes
 
-- [ ] 2.1 Print the heavy run's wait notes through one tagged request and leave them out of `Gatehouse.HeavyRun.Bound`'s output (design D2); oracle: `testing/FR-1477/S1` and `S2` in `packages/gatehouse/test/gatehouse/heavy_hold_bound_test.exs`
+- [x] 2.1 Print the heavy run's wait notes through one tagged request and leave them out of `Gatehouse.HeavyRun.Bound`'s output (design D2); oracle: `testing/FR-1477/S1` and `S2` in `packages/gatehouse/test/gatehouse/heavy_hold_bound_test.exs`
+  Verify: `cd packages/gatehouse && mix test test/gatehouse/heavy_hold_bound_test.exs test/gatehouse/budget_test.exs test/gatehouse/heavy_order_test.exs test/gatehouse/heavy_run_test.exs test/gatehouse/heavy_run_turns_test.exs test/gatehouse/heavy_seat_holder_test.exs test/gatehouse/host_heavy_seat_test.exs test/gatehouse/gate_slot_test.exs` (the notes still print on stderr, through the watchdog inside a holder)
+  Fault-injection: packages/gatehouse/lib/gatehouse/heavy_run/bound.ex -- the wait note request set `output?: true`, so a holder that only waited was never quiet
+  Caught-by: packages/gatehouse/test/gatehouse/heavy_hold_bound_test.exs:222 -- "a holder that only waits on another seat ends"
 
 ## 3. The loop prepush
 

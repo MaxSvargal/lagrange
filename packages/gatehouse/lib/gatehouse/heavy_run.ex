@@ -233,7 +233,7 @@ defmodule Gatehouse.HeavyRun do
     case Enum.find_value(ports, &free_slot/1) do
       nil ->
         if not noted?,
-          do: IO.puts(:stderr, "machine slots: #{label} waits, all #{length(ports)} are held")
+          do: wait_note("machine slots: #{label} waits, all #{length(ports)} are held")
 
         Process.sleep(@slot_retry_ms)
         take_slot(ports, label, true)
@@ -364,10 +364,27 @@ defmodule Gatehouse.HeavyRun do
         noted
 
       _ ->
-        IO.puts(:stderr, "heavy run: #{label} is waiting for #{holder}")
+        wait_note("heavy run: #{label} is waiting for #{holder}")
         {holder, now}
     end
   end
+
+  @doc """
+  Prints `text`, a wait note of this run, on stderr (`testing/FR-1477`,
+  design D2). Inside a holder it goes as a request
+  `Gatehouse.HeavyRun.Bound` tells from output: waiting is not activity.
+  """
+  @spec wait_note(String.t()) :: :ok
+  def wait_note(text) do
+    leader = Process.group_leader()
+    device = if Bound.watchdog?(leader), do: leader, else: :standard_error
+    :io.request(device, {:put_chars, :unicode, __MODULE__, :note_chars, [text]})
+    :ok
+  end
+
+  @doc false
+  @spec note_chars(String.t()) :: iodata()
+  def note_chars(text), do: [text, ?\n]
 
   defp holders(ports), do: Enum.map_join(ports, "; ", &holder/1)
 

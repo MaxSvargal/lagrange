@@ -5,6 +5,8 @@ defmodule Gatehouse.HeavyHoldBoundTest do
   # hold_max_minutes or after hang_minutes of silence: it stops its command,
   # frees the seat, exits 124 and leaves a heavy_end event; a talking holder
   # under the bound holds on
+  # protects: testing/FR-1477, a holder whose only output is its own wait
+  # notes ends as hung naming the last one; one printing its own work holds on
   # guards: no holder's `sh` outlives its test, in a session of its own
 
   import Gatehouse.HeavyQueueFixture, only: [queue: 1, kill: 1, alive?: 1]
@@ -210,6 +212,64 @@ defmodule Gatehouse.HeavyHoldBoundTest do
       heard(run, "tick")
       # Past the 3 s hang_minutes of 0.05.
       refute_receive {^port, {:exit_status, _}}, 4_000
+      refute free?(seat_port(context))
+    end
+  end
+
+  describe "testing/FR-1477/S1" do
+    @describetag scenario: "testing/FR-1477/S1"
+
+    test "a holder that only waits on another seat ends", %{tmp_dir: dir} do
+      context = queue(dir)
+      context = %{context | env: [{"GATEHOUSE_MACHINE_SLOTS", "1"} | context.env]}
+      bound(context, "hold_max_minutes: 0, hang_minutes: 0.05")
+      # This process holds the machine's one test lane slot.
+      {:ok, slot} =
+        :gen_tcp.listen(seat_port(context) + 2, ip: {127, 0, 0, 1}, active: false)
+
+      on_exit(fn -> :gen_tcp.close(slot) end)
+      note = "machine slots: mix test.lanes waits, all 1 are held"
+
+      run =
+        beam_holder(context, "mix prepush", """
+        spawn(fn -> Gatehouse.HeavyRun.slot("mix test.lanes", fn _env -> :ok end) end)
+
+        Stream.repeatedly(fn ->
+          Process.sleep(1_000)
+          Gatehouse.HeavyRun.wait_note(#{inspect(note)})
+        end)
+        |> Stream.run()
+        """)
+
+      heard(run, "in")
+      heard(run, note)
+      {lines, status} = ended(run)
+
+      assert status == 124, inspect({status, lines})
+      assert Enum.count(lines, &(&1 == note)) >= 1, inspect(lines)
+
+      assert List.last(lines) =~ "mix prepush ended: printed nothing and used no CPU for",
+             inspect(lines)
+
+      assert List.last(lines) =~ "; it last waited: #{note}", inspect(lines)
+      assert free?(seat_port(context))
+      assert [%{"end" => "hung"} | _] = heavy_ends(dir)
+    end
+  end
+
+  describe "testing/FR-1477/S2" do
+    @describetag scenario: "testing/FR-1477/S2"
+
+    test "a holder that prints its own work holds on", %{tmp_dir: dir} do
+      context = queue(dir)
+      bound(context, "hold_max_minutes: 0, hang_minutes: 0.05")
+
+      %{port: port} =
+        run = holder(context, "mix prepush", "while :; do echo working; sleep 1; done")
+
+      heard(run, "working")
+      # Twice the 3 s hang_minutes of 0.05.
+      refute_receive {^port, {:exit_status, _}}, 6_500
       refute free?(seat_port(context))
     end
   end
