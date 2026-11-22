@@ -81,9 +81,11 @@
   Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md -- the start keeps `status`, `results`, `roadmap` and `metrics` beside the brief
   Caught-by: packages/gatehouse_openspec/test/claude_plugin_orchestrator_handoff_test.exs:193 -- "starts a session with the brief alone" (S2)
 - [ ] 6.2 Write `coding-loop/FR-199/S5` to `S7` in `ops/test/orchestrator_skill_live_test.exs` against the stub loop server, three runs each; verify three of three. Oracle: deleting `references/handoff.md` from a copy of the skill makes S6's last line something other than `resume:` in at least one run, and deleting the `stale` rule makes S7's next call something other than `brief` in at least one run.
-  Blocked: needs `mix lagrange.loop mcp` and a signed-in `claude -p`, as tasks 3.1 and 3.2 of `ship-the-orchestrator-skill`.
+  Verify: the live tier (`claude -p --model sonnet`, the stub server, three runs side by side, at least two of three to pass, the bar the operator set on 2026-11-22; an oracle run caught by one failing run), run of 2026-11-22: FR-199/S5, S6 and S7 pass.
+  Blocked: both oracles still pass three of three: without `references/handoff.md` S6 still ends with `resume:`, which the stub's `handoff` output prints, and without the `stale` rule S7 still calls `brief`, which the stub's stale message names.
 
 ## 7. Gates
 
-- [ ] 7.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate hand-the-orchestrator-to-a-fresh-session --strict`; verify each exits 0.
+- [x] 7.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate hand-the-orchestrator-to-a-fresh-session --strict`; verify each exits 0.
+  Verify: 2026-11-22, `mix precommit` green on base main at 27b006fa4, `mix gatehouse.openspec.ids` 0 collisions, `mix openspec.check` exit 0, `openspec validate hand-the-orchestrator-to-a-fresh-session --strict` valid.
   {no-behavior: gate runs; no logic}
