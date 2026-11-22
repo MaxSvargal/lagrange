@@ -1,0 +1,40 @@
+## 1. Operator decisions
+
+- [ ] 1.1 Decide the rotation model of D7 finding 1: a key ring where the previous key still verifies and decrypts until a re-encryption ends, or accept that a rotation signs everyone out; and whether `Lagrange.Resource.Secrets.Encrypted` becomes the one at-rest type. Verify the answer is recorded under this task. {no-behavior: a decision}
+- [ ] 1.2 Decide the tenant-database target per cluster (S7): today's ceiling of 85, or a larger one with a bigger `max_connections` and prepared statements handled under transaction pooling. Verify the answer is recorded under this task. {no-behavior: a decision}
+- [ ] 1.3 Decide the longest a job may wait after its node is lost, per queue (S3), starting with `identity_mail`. Verify the answer is recorded under this task. {no-behavior: a decision}
+- [ ] 1.4 Decide whether restoring one tenant's platform data is a product promise (S9), and whether the export may carry its sensitive attributes encrypted for that tenant. Verify the answer is recorded under this task. {no-behavior: a decision}
+- [ ] 1.5 Decide where the one HTTP client lives so payments, storage, ai and model_access use it (S8), given that payments is in the `library` layer and cannot depend on the kernel, and whether it opens a breaker. Verify the answer is recorded under this task. {no-behavior: a decision}
+- [ ] 1.6 Decide whether the platform runs as a cluster (D3): turn distribution on, or replace the four `:global` locks with database locks. Verify the answer is recorded under this task. {no-behavior: a decision}
+- [ ] 1.7 Decide whether reading `AuditLive` leaves an audit entry (D2, `audit_live.ex:5`). Verify the answer is recorded under this task. {no-behavior: a decision}
+
+## 2. Checks of this audit
+
+- [ ] 2.1 Read the deployed values of the Oban plugins, the platform supervisor's intensity and the pool sizes on the production host, read-only. Verify each S2, S3 and S7 verdict still holds or is corrected here. {no-behavior: a measurement}
+- [ ] 2.2 Read the pgbouncer version on the tenant cluster and run one tenant app query through it with named prepared statements. Verify the S7 inference is confirmed or removed. {no-behavior: a measurement}
+- [ ] 2.3 Recount the module cycles of D5 with each Ash domain and its resources merged into one node. Verify the engine's remaining component is named by module. {no-behavior: a measurement}
+- [ ] 2.4 Check ADR 0001 against `StageRunner`, and ADRs 0004, 0012 and 0013 against the tree. Verify each row of D4 has a status other than "not checked". {no-behavior: a measurement}
+- [ ] 2.5 Record the D5 metrics as `MEASURED` rows in `docs/agents/measurements.md`, each with the command that reproduces it. Verify each row reproduces. {no-behavior: a measurement}
+
+## 3. Additions to decided follow-ups
+
+- [ ] 3.1 Add to the draft of `keep-the-core-compact` task 4.1: each extension's supervisor has its own restart intensity, does not escalate to `Lagrange.Platform`, and its processes run under `max_heap_size`. Verify the draft names S2. {no-behavior: a decision to draft}
+
+## 4. Follow-up changes
+
+Each is its own change, drafted from this design.
+
+- [ ] 4.1 Draft `rotate-every-secret-on-a-key-ring` (after 1.1). Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft}
+- [ ] 4.2 Draft `scope-every-topic-to-a-tenant` and `cap-the-unauthorized-calls`. Verify the drafts pass `mix openspec.check`. {no-behavior: a decision to draft}
+- [ ] 4.3 Draft `rescue-a-lost-job-in-minutes` (after 1.3). Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft}
+- [ ] 4.4 Draft `restore-one-tenant` (after 1.4). Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft}
+- [ ] 4.5 Draft `size-the-tenant-database-cluster` (after 1.2 and 2.2). Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft}
+- [ ] 4.6 Draft `fail-fast-on-an-outside-outage` (after 1.5). Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft}
+- [ ] 4.7 Draft `lock-through-the-database` (after 1.6). Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft}
+- [ ] 4.8 Draft `break-the-engine-cycle` (after 2.3). Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft}
+- [ ] 4.9 Draft `split-the-loop-runner` and `split-the-gate-runner` along the seams of D6. Verify the drafts pass `mix openspec.check`. {no-behavior: a decision to draft}
+- [ ] 4.10 Draft `keep-hot-paths-off-persistent-term`. Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft}
+
+## 5. Gates
+
+- [ ] 5.1 Run `mix openspec.check`. Verify it reports nothing about this change. {no-behavior: gate runs}
