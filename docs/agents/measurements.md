@@ -280,3 +280,11 @@ MEASURED 2026-11-20 in this repository at `origin/main` `8369bcc8e` (read only):
 ## From the gaps between a change's task commits (`keep-claims-and-runs-in-step-with-main`)
 
 MEASURED 2026-11-20 on Lagrange `origin/main` (commits since 2026-11-01 carrying `Change:` and `Task:` trailers, gap = time between consecutive task commits of the same change): n = 765, p50 0.13 h, p75 0.42 h, p90 2.5 h, p95 21.2 h, p99 84.9 h; 694 gaps (90.7%) at most 3 h, 700 at most 6 h, 6 between 3 h and 6 h, 33 over 24 h. The knee is 3 h, so `claim_lapse` keeps its 6 h default (twice the knee). Record: the change's design, Decision 1.
+
+## From heavy runs planning for the whole check host (`bound-a-heavy-runs-schedulers-by-its-budget`)
+
+MEASURED 2026-11-22 on the check host (32 cores, 62 GB), reported by the orchestrator: with `GATEHOUSE_HEAVY_RUNS=3` and a lane gate budget of 40 cores (heavy weight 13), three heavy prepush test VMs ran at once, each with `-S 32:32`; a tmp-prune agent saw load 202; run 2 of `fix/tmp-stale-sweep-1122` was red only on `gatehouse_openspec` timeouts and an id reservation error; load 37 at 03:53.
+
+MEASURED 2026-11-22 03:55 on the check host, read only: `nproc` 32, load 52.17 / 34.54 / 30.27, 44 `beam.smp` processes, 9 with `-S 32:32`; the lane gate env files set `LANE_GATE_SEATS=8`, `GATEHOUSE_HEAVY_RUNS=3` and no weight variables.
+
+MEASURED 2026-11-22 on the check host, read only, lane gate run directories (2026-11-21 13:34 to 2026-11-22) plus `prepush-*.exit` of the last 3 days: 267 finished prepush runs, 8 green, 231 refused or busy (exit 75, 129, 143), 27 red (one interrupted run left out). Of the 27 reds, 2 (7.4%) have only timeouts among their failing tests, 9 (33%) have at least one timeout, 8 (30%) have timeouts as at least half. The `affected` step ran about a dozen test lanes at once with `--max-cases 39` or 33; no `affected` step was an overload rerun.
