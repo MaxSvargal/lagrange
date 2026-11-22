@@ -6,7 +6,9 @@
 - [x] 1.2 Add `follow/3` and `judge/2` to `Lagrange.Engine.Test` over `Checks.route/5`, `Checks.judge/4` and `Pipeline.follow/4`, with `test/lagrange/test_kit/follow_test.exs`. Verify: `cd packages/lagrange_engine && mix test test/lagrange/test_kit/follow_test.exs`. Oracle: `engine/FR-612/S1` and `S2` pass, and `Check.Verdict` keeps `tier: :internal`. {tokens: 40000}
   Fault-injection: packages/lagrange_engine/test_kit/lagrange/test_kit/test.ex -- a repair route followed as a go-on
   Caught-by: packages/lagrange_engine/test/lagrange/test_kit/follow_test.exs (engine/FR-612/S1)
-- [ ] 1.3 Add the `Lagrange.Engine.Port.AgentRuns` clause to `bind/2` over `with_config/2`, with `test/lagrange/test_kit/bind_agent_runs_test.exs`. Verify: `cd packages/lagrange_engine && mix test test/lagrange/test_kit/bind_agent_runs_test.exs`. Oracle: `engine/FR-613/S1` passes with both tests `async: true`. {tokens: 20000}
+- [x] 1.3 Add the `Lagrange.Engine.Port.AgentRuns` clause to `bind/2` over `with_config/2`, with `test/lagrange/test_kit/bind_agent_runs_test.exs`. Verify: `cd packages/lagrange_engine && mix test test/lagrange/test_kit/bind_agent_runs_test.exs`. Oracle: `engine/FR-613/S1` passes with both tests `async: true`. {tokens: 20000}
+  Fault-injection: packages/lagrange_engine/test_kit/lagrange/test_kit/test.ex -- `bind/2` writes the adapter under another application's configuration
+  Caught-by: packages/lagrange_engine/test/lagrange/test_kit/bind_agent_runs_test.exs (engine/FR-613/S1)
 
 ## 2. The hosting kit builds what product tests reach for
 

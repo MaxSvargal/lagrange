@@ -85,8 +85,15 @@ if Mix.env() == :test do
     @spec fakes() :: %{Lagrange.Engine.Binding.key() => module()}
     def fakes, do: @fakes
 
-    @doc "Binds `port` (`Lagrange.Engine.Harness`, ...) to `implementation` for this test."
+    @doc """
+    Binds `port` (`Lagrange.Engine.Harness`, ...) to `implementation` for this
+    test; `Lagrange.Engine.Port.AgentRuns` is bound through the test's
+    configuration (`engine/FR-613`).
+    """
     @spec bind(module(), module()) :: :ok
+    def bind(AgentRuns, adapter),
+      do: LagrangeTestKit.Config.with_config(:lagrange_engine, [{AgentRuns, adapter: adapter}])
+
     def bind(port, implementation),
       do: Lagrange.Engine.Binding.bind(Map.fetch!(@ports, port), implementation)
 
