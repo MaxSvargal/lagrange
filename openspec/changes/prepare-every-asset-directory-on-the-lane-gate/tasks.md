@@ -1,6 +1,9 @@
 ## 1. Every asset directory on the lane gate (`deployment/FR-546`)
 
-- [ ] 1.1 Find the asset directories after the checkout, exclude each `node_modules` from both cleans, and prepare each in `lagrange-lane-gate`; add `--npm-only` to `lagrange-browser`. Verify: `cd packages/lagrange_host && mix test --include local_play test/loop_host_lane_gate_assets_dirs_test.exs test/loop_host_lane_gate_assets_test.exs`. Oracle: S1 fails with the old single-directory clean. {tokens: 60000}
+- [x] 1.1 Find the asset directories after the checkout, exclude each `node_modules` from both cleans, and prepare each in `lagrange-lane-gate`; add `--npm-only` to `lagrange-browser`. Verify: `cd packages/lagrange_host && mix test --include local_play test/loop_host_lane_gate_assets_dirs_test.exs test/loop_host_lane_gate_assets_test.exs`. Oracle: S1 fails with the old single-directory clean. {tokens: 60000}
+  Verify: `cd packages/lagrange_host && mix test --include local_play test/loop_host_lane_gate_assets_dirs_test.exs test/loop_host_lane_gate_assets_test.exs`, 6 passed.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate -- the clean keeps only the row's assets directory
+  Caught-by: packages/lagrange_host/test/loop_host_lane_gate_assets_dirs_test.exs -- "a second run keeps both node_modules and installs nothing"
 
 ## 2. The same in the prepush refresh (`deployment/FR-546`)
 

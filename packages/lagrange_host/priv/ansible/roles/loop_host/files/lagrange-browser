@@ -2,7 +2,7 @@
 # Managed by ops/ansible (role loop_host, deployment/FR-358, deployment/FR-424).
 #
 # Prepare a product's browser tier as the account that runs it:
-#   lagrange-browser ASSETS_DIR STATE_DIR KEY ACCOUNT_HOME [--no-npm]
+#   lagrange-browser ASSETS_DIR STATE_DIR KEY ACCOUNT_HOME [--no-npm | --npm-only]
 #
 #   `npm ci` in ASSETS_DIR when its package-lock.json changed since the last good run or node_modules is gone,
 #   then the Playwright browsers the installed Playwright pins (the full chromium and the headless shell, SCR-002),
@@ -12,7 +12,8 @@
 #
 #   Last it links the full chromium of the pinned revision as ACCOUNT_HOME/.local/bin/chromium and runs it with
 #   `--version`: a binary that does not run is `failed:` naming it (deployment/FR-424). --no-npm skips `npm ci`, for a pool
-#   user that reads the owner's checkout and must not write to it.
+#   user that reads the owner's checkout and must not write to it. --npm-only stops after the `npm ci` step
+#   (deployment/FR-546).
 #
 # Prints `changed: npm`, `changed: browser`, `warning: ...` and, with exit 1, `failed: ...` lines.
 set -u
@@ -55,6 +56,8 @@ if [ "$npm" != --no-npm ] && { [ "$(cat "$state/browser_npm.$key" 2>/dev/null)" 
   printf '%s\n' "$hash" > "$state/browser_npm.$key"
   echo "changed: npm"
 fi
+
+[ "$npm" != --npm-only ] || exit 0
 
 out="$(cd "$dir" && npx --no-install playwright --version 2>&1)" || fail "playwright --version in $dir" "$out"
 version="$(printf '%s\n' "$out" | awk '{print $NF}' | tail -n 1)"
