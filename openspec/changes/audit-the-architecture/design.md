@@ -216,15 +216,16 @@ developers.
 | 1 | `rotate-every-secret-on-a-key-ring`: a key ring for token signing, TOTP and de-identification; one encrypted-secret type and one re-encryptor in resource |
 | 2 | `scope-every-topic-to-a-tenant`: tenant in every topic, `Events.join/1` internal, `pubsub_check` checks scoping |
 | 2 | `cap-the-unauthorized-calls`: a falling ceiling on `authorize?: false` per package |
-| 3 | `rescue-a-lost-job-in-minutes`: a rescue window per queue |
+| 3 | `rescue-a-lost-job-in-minutes`: ten minutes on every queue, longer work split into stages (decision 1.3) |
 | 4 | added to `keep-the-core-compact` 4.1: intensity, no escalation and `max_heap_size` per extension |
-| 5 | `restore-one-tenant`: import of the export, after decision 1.4 |
-| 6 | `size-the-tenant-database-cluster`: after decision 1.2 |
-| 7 | `fail-fast-on-an-outside-outage`: one HTTP client every package uses, with a breaker, after decision 1.5 |
-| 8 | `lock-through-the-database`: after decision 1.6 |
+| 5 | `restore-one-tenant`: import of the export, sensitive attributes encrypted for the tenant (decision 1.4) |
+| 6 | `size-the-tenant-database-cluster`: 500 per cluster, the means chosen after check 2.2 (decision 1.2) |
+| 7 | `fail-fast-on-an-outside-outage`: `Lagrange.Http` moves to a new `library` package, `lagrange_http`, every package uses it, with a breaker per host (decision 1.5) |
+| 8 | `lock-through-the-database`: the four `:global` locks become Postgres advisory locks; distribution stays off (decision 1.6) |
 | 9 | `break-the-engine-cycle`: after check 2.3 |
 | 10 | `split-the-loop-runner` and `split-the-gate-runner` |
 | 11 | `keep-hot-paths-off-persistent-term` |
+| D2 | `audit-the-audit-reader`: reading `AuditLive` leaves an audit entry (decision 1.7) |
 
 ### Reuse record
 

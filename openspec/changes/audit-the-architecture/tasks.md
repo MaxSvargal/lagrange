@@ -1,12 +1,19 @@
 ## 1. Operator decisions
 
-- [ ] 1.1 Decide the rotation model of D7 finding 1: a key ring where the previous key still verifies and decrypts until a re-encryption ends, or accept that a rotation signs everyone out; and whether `Lagrange.Resource.Secrets.Encrypted` becomes the one at-rest type. Verify the answer is recorded under this task. {no-behavior: a decision}
-- [ ] 1.2 Decide the tenant-database target per cluster (S7): today's ceiling of 85, or a larger one with a bigger `max_connections` and prepared statements handled under transaction pooling. Verify the answer is recorded under this task. {no-behavior: a decision}
-- [ ] 1.3 Decide the longest a job may wait after its node is lost, per queue (S3), starting with `identity_mail`. Verify the answer is recorded under this task. {no-behavior: a decision}
-- [ ] 1.4 Decide whether restoring one tenant's platform data is a product promise (S9), and whether the export may carry its sensitive attributes encrypted for that tenant. Verify the answer is recorded under this task. {no-behavior: a decision}
-- [ ] 1.5 Decide where the one HTTP client lives so payments, storage, ai and model_access use it (S8), given that payments is in the `library` layer and cannot depend on the kernel, and whether it opens a breaker. Verify the answer is recorded under this task. {no-behavior: a decision}
-- [ ] 1.6 Decide whether the platform runs as a cluster (D3): turn distribution on, or replace the four `:global` locks with database locks. Verify the answer is recorded under this task. {no-behavior: a decision}
-- [ ] 1.7 Decide whether reading `AuditLive` leaves an audit entry (D2, `audit_live.ex:5`). Verify the answer is recorded under this task. {no-behavior: a decision}
+- [x] 1.1 Decide the rotation model of D7 finding 1: a key ring where the previous key still verifies and decrypts until a re-encryption ends, or accept that a rotation signs everyone out; and whether `Lagrange.Resource.Secrets.Encrypted` becomes the one at-rest type. Verify the answer is recorded under this task. {no-behavior: a decision}
+  - Decided 2026-11-23: A key ring. The previous key still verifies and decrypts until the re-encryption ends, so a rotation signs no one out and no operator re-enrolls. `Lagrange.Resource.Secrets.Encrypted` becomes the one at-rest type, and the other two mechanisms and their re-encryptors go (rule 8).
+- [x] 1.2 Decide the tenant-database target per cluster (S7): today's ceiling of 85, or a larger one with a bigger `max_connections` and prepared statements handled under transaction pooling. Verify the answer is recorded under this task. {no-behavior: a decision}
+  - Decided 2026-11-23: Target 500 tenant databases per cluster. How (pool size, `max_connections`, prepared statements under transaction pooling, or more clusters) is chosen in 4.5 from the 2.2 measurement.
+- [x] 1.3 Decide the longest a job may wait after its node is lost, per queue (S3), starting with `identity_mail`. Verify the answer is recorded under this task. {no-behavior: a decision}
+  - Decided 2026-11-23: Ten minutes, for every queue, starting with `identity_mail`. Work longer than that is split into stages, as the engine's stages already are.
+- [x] 1.4 Decide whether restoring one tenant's platform data is a product promise (S9), and whether the export may carry its sensitive attributes encrypted for that tenant. Verify the answer is recorded under this task. {no-behavior: a decision}
+  - Decided 2026-11-23: Yes, restoring one tenant's platform data is a product promise. The export carries sensitive attributes encrypted for that tenant, and gets an import.
+- [x] 1.5 Decide where the one HTTP client lives so payments, storage, ai and model_access use it (S8), given that payments is in the `library` layer and cannot depend on the kernel, and whether it opens a breaker. Verify the answer is recorded under this task. {no-behavior: a decision}
+  - Decided 2026-11-23: `Lagrange.Http` with `Redact` and `Destination` moves from the kernel into a new `library`-layer package, `lagrange_http`, that payments, storage, ai and model_access all use. It opens a breaker per destination host.
+- [x] 1.6 Decide whether the platform runs as a cluster (D3): turn distribution on, or replace the four `:global` locks with database locks. Verify the answer is recorded under this task. {no-behavior: a decision}
+  - Decided 2026-11-23: No cluster for now. The four `:global` locks become Postgres advisory locks, which hold on one node and on several.
+- [x] 1.7 Decide whether reading `AuditLive` leaves an audit entry (D2, `audit_live.ex:5`). Verify the answer is recorded under this task. {no-behavior: a decision}
+  - Decided 2026-11-23: Yes. Reading `AuditLive` leaves an audit entry.
 
 ## 2. Checks of this audit
 
@@ -34,6 +41,7 @@ Each is its own change, drafted from this design.
 - [ ] 4.8 Draft `break-the-engine-cycle` (after 2.3). Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft}
 - [ ] 4.9 Draft `split-the-loop-runner` and `split-the-gate-runner` along the seams of D6. Verify the drafts pass `mix openspec.check`. {no-behavior: a decision to draft}
 - [ ] 4.10 Draft `keep-hot-paths-off-persistent-term`. Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft}
+- [ ] 4.11 Draft `audit-the-audit-reader` (after 1.7). Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft}
 
 ## 5. Gates
 
