@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-22
+status: draft
+level: process
+depends_on: [prepare-browser-tests-on-every-gate-host]
+blast_radius: coupled
+autonomy: attended
+stream: gates
+origin: agent
