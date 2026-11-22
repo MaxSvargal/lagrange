@@ -21,7 +21,8 @@
 
 ## 2. The skill
 
-- [ ] 2.1 Rewrite "Start of a session" to `brief --orchestrator --opening` and the two shapes of `coding-loop/FR-694`, the local opening of `coding-loop/FR-695`, and the what-next ending of `coding-loop/FR-697`; keep `SKILL.md` under 300 lines.
+- [x] 2.1 Rewrite "Start of a session" to `brief --orchestrator --opening` and the two shapes of `coding-loop/FR-694`, the local opening of `coding-loop/FR-695`, and the what-next ending of `coding-loop/FR-697`; keep `SKILL.md` under 300 lines.
+  {no-behavior: skill text; step 4 of "Start of a session" points at references/opening.md, which holds the introduction and returning shapes chosen by `log --person NAME`, the local-only opening and the Add, Finish, Decide ending; SKILL.md is 297 lines; the live checks are FR-694, FR-695 and FR-697 in task 6.1}
 - [x] 2.2 Write `coding-loop/FR-696/S1` first in `test/claude_plugin_test.exs`, then add `references/operator.md`; verify S1; oracle: a card missing `resume --scr` fails S1.
   Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/references/operator.md -- the card without `resume --scr`
   Caught-by: packages/gatehouse_openspec/test/claude_plugin_test.exs:239 -- "the operator card follows the tool list" (coding-loop/FR-696/S1)

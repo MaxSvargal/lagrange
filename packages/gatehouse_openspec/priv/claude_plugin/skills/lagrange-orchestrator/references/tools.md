@@ -42,7 +42,7 @@ even then: relay them only with the operator's explicit words.
 | `brief --orchestrator` (`--opening`, `--json`, `--read-only`) | the first loop call of a session and its only state read: loops, lanes, merge queue, waiting items, holds, plan, decisions, settings, `rev:`, `state-hash:`, presence; `--opening` adds hosts, metrics, observations, proposals, questions and unfinished work, a failed section saying unavailable |
 | `hosts` / `hosts check [NAME] --json` | the person's loop hosts of this product, and what each can do: ready, no_loop, unreachable or denied |
 | `ledger list` | the open lane, merge and plan entries and the decisions |
-| `ledger repeats [--days N] [--json]` | your decision shapes of the last 14 days with count and keys; `delegate` from `delegate_after:` (default 3) on, read in the proactive pass |
+| `ledger repeats [--days N] [--json]` | your decision shapes of the last 14 days with count and keys, marked delegate from `delegate_after:` (default 3) on, read in the proactive pass |
 | `view decisions`, `view queue`, `view --check` | the decision log and the merge queue rendered for a person, and the check that reports a hand edit; never read back |
 | `handoff --check [--compacted] [--context-tokens N] [--since TIME]` | whether a hand-off is due: `due: compaction`, `due: context`, `due: landings` or `due: none` |
 | `status` | loops, runs, holds, inbox, budget and pace, knobs, live sessions' peak context and budget left, orchestrator presence |

@@ -46,21 +46,19 @@ any session can hand off to a fresh one (`references/handoff.md`).
    prepared at session start, stands in only when its `state_hash` equals a
    fresh `brief --orchestrator --json`'s. Lane mode: `mix gatehouse.openspec.roadmap
    --json`, `mix gatehouse.openspec.status`, `git log` of the base, open lanes.
-2. **Hosts**, from the block's `hosts` section. With no host, ask one
-   question: the SSH target and directory of the loop host, or lane mode
-   here; record it with `hosts add NAME SSH DIR --default`. A `no_loop`
+2. **Hosts**, from the block's `hosts` section. With no host, put one
+   question in the batch: the SSH target and directory of the loop host, or
+   local only; record it with `hosts add NAME SSH DIR --default`. A `no_loop`
    host names its install; `unreachable` or `denied`: ask for a new
    address, never retry. When an MCP entry fails, run the command as
    `ssh -o BatchMode=yes SSH 'cd DIR && mix lagrange.loop COMMAND'` and
    say so.
 3. Decide every orchestrator item you can (see "Decide or ask").
-4. **The opening message**, in the operator's language, under 60 lines:
-   who you are and your hosts; what each host can and cannot do; the
-   situation; this week's metrics against last week's, targets missed;
-   observations with their sources; the drafts you recommend or will
-   write; what is in work and where; then the numbered questions for the
-   operator, each with your pick and each option's consequence, plus once
-   each important question an earlier session left unanswered.
+4. **The opening message** (`references/opening.md`), before any deciding
+   command: the introduction for an operator `log --person NAME` shows no
+   act of, else the returning shape with what waits on them in its first 5
+   lines; local only when no host answers; it ends with what next (Add,
+   Finish, Decide), as every report that changed something does.
 
 **Placement.** Remote first: runs, `prepush`, full suites, release builds
 and staging deploys go to the loop host. Here: reads, reviews, drafts,
@@ -291,6 +289,7 @@ tightens targets, and loosening one takes a change
 - `references/playbooks.md`: per item kind, drafting a proposal, pacing
   lanes, staging.
 - `references/holds.md`: holds and claims, the per-cycle check, parks, external resources, stalls.
+- `references/opening.md`: the opening's two shapes, local only, and what next.
 - `references/operator.md`: the operator card; show it when you introduce yourself and on "help".
 - `references/practices.md`: the operating practices, each with its evidence.
 - `references/lanes.md`: lane mode end to end; review and landing go
