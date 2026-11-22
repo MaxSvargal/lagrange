@@ -1,10 +1,15 @@
 ## 1. Operator decisions
 
-- [ ] 1.1 Decide the visitor stance of D2 and D7: cookieless aggregate counting only, or identified visitors with consent. Verify the answer is recorded under this task. {no-behavior: a decision}
-- [ ] 1.2 Decide the retention windows: raw events and daily rollups, at each level. Verify the answer is recorded under this task. {no-behavior: a decision}
-- [ ] 1.3 Decide the pseudonymous actor key of D4: who holds it, how often it rotates, and what erasure removes. Verify the answer is recorded under this task. {no-behavior: a decision}
-- [ ] 1.4 Decide the first business metrics: recurring revenue and its movements, churn, trial-to-paid conversion, average revenue per tenant, lifetime value, gross margin per tenant. Verify the answer is recorded under this task. {no-behavior: a decision}
-- [ ] 1.5 Decide whether A/B testing enters a later change. Verify the answer is recorded under this task. {no-behavior: a decision}
+- [x] 1.1 Decide the visitor stance of D2 and D7: cookieless aggregate counting only, or identified visitors with consent. Verify the answer is recorded under this task. {no-behavior: a decision}
+  - Decided 2026-11-23: Cookieless aggregate counting only. A visitor is identified only when signed in as the tenant's customer, and through orders.
+- [x] 1.2 Decide the retention windows: raw events and daily rollups, at each level. Verify the answer is recorded under this task. {no-behavior: a decision}
+  - Decided 2026-11-23: Raw events are kept 90 days and daily rollups 25 months, at both levels.
+- [x] 1.3 Decide the pseudonymous actor key of D4: who holds it, how often it rotates, and what erasure removes. Verify the answer is recorded under this task. {no-behavior: a decision}
+  - Decided 2026-11-23: One key per product, held by the platform plane. It rotates only on compromise, since rotation breaks cohorts. Erasing an account deletes its events.
+- [x] 1.4 Decide the first business metrics: recurring revenue and its movements, churn, trial-to-paid conversion, average revenue per tenant, lifetime value, gross margin per tenant. Verify the answer is recorded under this task. {no-behavior: a decision}
+  - Decided 2026-11-23: First: recurring revenue and its movements, churn, and trial-to-paid conversion. Second: average revenue per tenant, lifetime value and gross margin, which needs metering's cost data.
+- [x] 1.5 Decide whether A/B testing enters a later change. Verify the answer is recorded under this task. {no-behavior: a decision}
+  - Decided 2026-11-23: No. A/B testing is its own later change, after the tenant level exists.
 
 ## 2. Checks
 

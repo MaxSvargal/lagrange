@@ -107,8 +107,10 @@ Cube's semantic layer.
 
 A retention cohort needs a stable actor. Funnel events carry none today.
 
-- Product level: the actor is an HMAC of the user id under a platform key
-  that can be rotated. Erasing an account drops its key's events.
+- Product level: the actor is an HMAC of the user id under one key per
+  product, held by the platform plane. The key rotates only on
+  compromise, because rotation breaks every cohort. Erasing an account
+  deletes its events (task 1.3).
 - Tenant level: anonymous visitors have no identity across days. Cohorts
   exist only for signed-in customers and for orders.
 
@@ -137,8 +139,11 @@ A retention cohort needs a stable actor. Funnel events carry none today.
 ### D7. Privacy
 
 - Identifiers only, never content (`observability/FR-001`, `FR-008`).
-- Visitors get no cookie, and their IP address is never stored.
-- Raw events and rollups each have a retention window (task 1.2).
+- Visitors get no cookie, and their IP address is never stored. A visitor
+  is identified only once signed in as the tenant's customer, or through
+  an order (task 1.1).
+- Raw events are kept 90 days and daily rollups 25 months, at both
+  levels (task 1.2).
 - Erasure removes a person's pseudonymous key and its events.
 - Export carries the tenant level and none of the product level.
 
@@ -182,3 +187,7 @@ A retention cohort needs a stable actor. Funnel events carry none today.
 1. Operator decisions (tasks section 1).
 2. Checks (section 2).
 3. Splits (section 3), product level first: it needs no new store.
+   Revenue comes in two steps (task 1.4). The first is recurring revenue
+   and its movements, churn and trial-to-paid conversion. The second is
+   average revenue per tenant, lifetime value and gross margin.
+4. A/B testing is a later change, after the tenant level (task 1.5).
