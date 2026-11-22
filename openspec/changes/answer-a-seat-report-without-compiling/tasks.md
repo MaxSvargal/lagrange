@@ -1,6 +1,9 @@
 ## 1. A tie goes remote (`testing/FR-1488`)
 
-- [ ] 1.1 Change the `Enum.min_by` key in `Gatehouse.HeavyRun.Route.decide/4` to `{finish, where == :local, -free(report)}`, update its moduledoc, and rewrite the tie test at `heavy_route_test.exs:164` to `testing/FR-1488/S1` and add S2. Verify: `cd packages/gatehouse && mix test test/gatehouse/heavy_route_test.exs test/gatehouse/gate_slot_heavy_route_test.exs`. Oracle: S1 fails with the old key. {tokens: 30000}
+- [x] 1.1 Change the `Enum.min_by` key in `Gatehouse.HeavyRun.Route.decide/4` to `{finish, where == :local, -free(report)}`, update its moduledoc, and rewrite the tie test at `heavy_route_test.exs:164` to `testing/FR-1488/S1` and add S2. Verify: `cd packages/gatehouse && mix test test/gatehouse/heavy_route_test.exs test/gatehouse/gate_slot_heavy_route_test.exs`. Oracle: S1 fails with the old key. {tokens: 30000}
+  Verify: `cd packages/gatehouse && mix test test/gatehouse/heavy_route_test.exs test/gatehouse/gate_slot_heavy_route_test.exs`, 14 passed.
+  Fault-injection: packages/gatehouse/lib/gatehouse/heavy_run/route.ex -- the sort key back to `where != :local`
+  Caught-by: packages/gatehouse/test/gatehouse/heavy_route_test.exs -- "a tie goes to the remote seat, and an overloaded seat loses to one under its ceiling"
 
 ## 2. The converge makes the stores (`deployment/FR-545`)
 
