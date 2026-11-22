@@ -30,6 +30,28 @@ Most of the fixes are already approved and wait behind other work; this
 change names them as covering, adds an Evidence paragraph to the open
 drafts among them, and specifies only the gaps nothing covers.
 
+## Evidence
+
+- `packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex`: every command
+  boots Mix; MEASURED 2026-11-22 one `priority` call took about 12 minutes
+  on dev1 behind the build lock of `~/loops/lagrange/_build/dev`, and the
+  command refused `--reason` and any inbox switch.
+- `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate`:
+  the floor counts cores without steal; MEASURED 2026-11-22 it refused at
+  load 13 to 22 on 178 (32 vCPU, 30 to 46% steal) while dev1 sat at 88 to
+  116 on 16 cores, and a prepush that waited proved its head on the base it
+  was sent with.
+- `packages/gatehouse_openspec/lib/mix/tasks/gatehouse.openspec.approve.ex`:
+  on 2026-11-22 it printed `error:` lines for unlanded dependencies and
+  still committed, twice.
+- `packages/gatehouse_openspec/lib/mix/tasks/gatehouse.openspec.ids.ex`:
+  on 2026-11-22 it looked for claims only on a remote named `server`; in a
+  clone with only `origin` it reserved `testing/FR-1480` and `FR-1481`
+  locally, which another lane had already claimed.
+- 2026-11-22: a pre-push hook refusal of two person branches hid behind a
+  pipe into `tail` with exit code 0, and the hook failed in a fresh
+  worktree until `MIX_DEPS_PATH` named a built `deps`.
+
 ## What Changes
 
 ### 1. Asks the runner can settle itself
