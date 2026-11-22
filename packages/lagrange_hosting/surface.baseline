@@ -2,7 +2,6 @@
 dead Lagrange.Hosting.AdvisoryLock.key/1
 dead Lagrange.Hosting.AdvisoryLock.namespace/0
 dead Lagrange.Hosting.Attachments.expire_release_retry/1
-dead Lagrange.Hosting.BootRecovery.on_hello/1
 dead Lagrange.Hosting.CredentialProbe.teardown/1
 dead Lagrange.Hosting.OwnerCheck.isolates_on/0
 dead Lagrange.Hosting.RefusalCollector.flush/0
