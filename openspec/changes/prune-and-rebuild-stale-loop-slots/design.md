@@ -128,6 +128,6 @@ added by the host role.
 
 ### Grounding
 
-`packages/lagrange_loop/lib/lagrange/loop/warm.ex:459-500`,
+`packages/lagrange_loop/lib/lagrange/loop/warm.ex:459-497`,
 `packages/lagrange_loop/lib/lagrange/loop/gc.ex:55-80`,
 `packages/lagrange_loop/lib/lagrange/loop/slot.ex:1-120`.
