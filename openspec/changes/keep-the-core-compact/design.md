@@ -225,7 +225,7 @@ names, budgets and extension points are other facts.
 follow-up uses a dual read: new secrets derive with a neutral salt,
 existing ones keep the old salt recorded per credential, and a rotation
 moves them over. The row in `old_names.tsv` keeps the `persisted:`
-reason until the rotation ends.
+reason until the rotation ends. Decided (task 1.1).
 
 ### D5. Placement of the new mechanisms
 
@@ -236,14 +236,16 @@ reason until the rotation ends.
   is purged by a PubSub message on the tenant's edit topic. It needs an
   edit sequence, which no package has; the kernel owns it.
 
-Rule 6 applies: each mechanism lands with its first user and is
-generalized when the second product uses it. The operator confirms the
-second user (task 1.9).
+Both land with their first user, Axonn's managed tier, as generic
+mechanisms that name no product; the rule 5 contract suite keeps them
+so. Rule 6 binds packages with one user, not a mechanism with a generic
+interface (task 1.9).
 
 ### D6. What stays decided elsewhere
 
 - `split-the-core-from-the-agent-studio`: web kit shell and admin agent
-  pages move; hosting's decision point is 2027-02-05.
+  pages move; hosting's decision point of 2027-02-05 is brought forward
+  by task 1.3.
 - `take-the-product-name-out-of-the-packages`: the window rows of
   `old_names.tsv` end on 2026-12-31.
 - `ship-conformance-kits-with-dsl-packages`: the shape of a conformance
@@ -251,12 +253,64 @@ second user (task 1.9).
 - Axonn: `lagrange_gen` and `lagrange_app` leave; `lagrange.upgrade`,
   `upgrade_impact` and `restated_deps` stay as product tooling.
 
+### D7. Vocabulary
+
+Proposed; the operator decides 1.10 to 1.13. `remove-confusing-names`
+already decides `lagrange_fonts`, `lagrange_platform`, `lagrange_host`,
+`Lagrange.Host` and the namespace-follows-package gate
+(`platform/FR-095`). This section covers what it leaves open.
+
+1. **Packages sit in the layer their definition names.** ADR 0008 keeps
+   L0 libraries, L1 platform services and L2 framework, "what every
+   agent pipeline needs". `ops/layers.exs` puts hosting, the web kit and
+   the admin kit in `framework`, though no pipeline needs them and ADR
+   0010 makes hosting the app builder's capability. After 1.3 and 1.4,
+   hosting's routing, placements and credentials are platform services
+   and the kits' product parts leave. Tooling that no product runtime
+   loads (gatehouse, gatehouse_openspec, loop, the deploy package,
+   test_kit, `lagrange_upgrade`) moves from `library` to a new `tooling`
+   layer. `tenant_runtime` and `platform_client` go when `lagrange_gen`,
+   `lagrange_app` and `lagrange_ai` leave.
+2. **One word per extension concept.** Lines in `packages/*/lib` that
+   name each word, network ports included: port 1,184, provider 1,015,
+   extension 886, hook 372, adapter 247, seam 79, plugin 67. The
+   glossary keeps four: an *extension point* is an extension-tier
+   behaviour; an *extension* implements `Lagrange.Extension`; an
+   *adapter* implements an extension point; a *provider* is an outside
+   service and its adapter. `seam`, `plugin` and `port` for an interface
+   leave the prose. Atoms and options a product already passes, such as
+   `hooks:`, stay until a versioned point (1.8) deprecates them.
+3. **A module root names its capability.** `Lagrange.Deliverables`, the
+   `agents` capability, and `Lagrange.Tracing` live in the engine package
+   under roots of their own. They become `Lagrange.Engine.Deliverables`
+   and `Lagrange.Engine.Tracing`; the engine does not depend on
+   observability, so tracing stays in the engine.
+4. **One product-word gate.** Three gates count product words today:
+   `old_names` (`ops/lib/gates/source_rules/old_names.ex`, the word
+   `axonn`), `Ops.FrameworkVocabulary`
+   (`ops/lib/framework_vocabulary.ex`, ten words with ceilings,
+   `platform/FR-036`) and `engine_names_no_product_word`
+   (`ops/lib/gates/source_rules/core.ex`). D3 `product_names` replaces
+   the three with one word list and one baseline, and holds the retired
+   words of item 2 as a second list (rule 8).
+5. **A glossary.** A "Glossary" section in `docs/agents/conventions.md`,
+   the place `docs/agents/domain.md` names for one: Lagrange, platform
+   services, framework, product, tenant, project, environment, operator,
+   scope, mechanism and the four words of item 2. "The core" means what
+   ADR 0010 calls the platform core: the resource package and L1.
+6. **Renames reach consumers once.** A rename of a module a product
+   names costs Axonn and Reelsberry an upgrade (rule 7). Layer moves, the
+   glossary and the gate touch no consumer and land now; module renames
+   ride the upgrader of `remove-confusing-names` and, after it, the
+   window of the repository split.
+
 ### Reuse record
 
 | Candidate | Verdict |
 |---|---|
 | `ops/lib/gates/source_rules/old_names.ex` and `ops/baselines/old_names.tsv` | reused: `product_names` generalizes it |
 | `ops/lib/gates/source_rules/core.ex` `engine_names_no_product_word` | reused: reads the shared word list |
+| `Ops.FrameworkVocabulary` and `ops/baselines/framework_vocabulary.tsv` | reused: its words and ceilings join the `product_names` list (D7) |
 | `Gatehouse.PackageSurface` | rejected as host: it checks configuration reads and exports, not names or budgets |
 | `Gatehouse.Complexity` and `complexity.ceiling` | reused: the budget is a new blocking field in the same file |
 | `Gatehouse.Graph` and `ops/layers.exs` | reused for the `reaches` ceiling and the dependency findings |
