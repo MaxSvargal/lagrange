@@ -29,7 +29,7 @@ defmodule LagrangeHost.HostEdgeDriftTest do
     }
   end
 
-  defp drift(root, live) do
+  defp drift(root, live, want \\ nil) do
     bin = Path.join(root, "bin")
     File.mkdir_p!(bin)
     File.write!(Path.join(root, "live.json"), JSON.encode!(live))
@@ -40,7 +40,9 @@ defmodule LagrangeHost.HostEdgeDriftTest do
       File.chmod!(Path.join(bin, tool), 0o755)
     end
 
-    File.cp!(@adapted, Path.join(root, "adapted.json"))
+    if want,
+      do: File.write!(Path.join(root, "adapted.json"), JSON.encode!(want)),
+      else: File.cp!(@adapted, Path.join(root, "adapted.json"))
 
     {:ok, parts} = LagrangeHost.Edge.parts([@hosting])
 
@@ -112,6 +114,20 @@ defmodule LagrangeHost.HostEdgeDriftTest do
                "Read-back, the live edge differs from /etc/caddy only inside the runtime namespaces"
 
       refute out =~ "skipping: [localhost]"
+    end
+
+    @tag subject: "deployment/FR-237/S2"
+    test "an error block that holds only demo's routes leaves no edge difference",
+         %{tmp_dir: root} do
+      want = update_in(adapted(), ["apps", "http", "servers", "srv0"], &Map.delete(&1, "errors"))
+
+      live =
+        put_in(want, ["apps", "http", "servers", "srv0", "errors"], %{
+          "routes" => [route("demo-upstream-failed", "a.example")]
+        })
+
+      {out, status} = drift(root, live, want)
+      assert status == 0, out
     end
   end
 
