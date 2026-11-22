@@ -12,7 +12,7 @@
 
 ## 4. Disk watermark (target: 0 hand clean-ups; every gc reported)
 
-- [ ] 4.1 Write `coding-loop/FR-767/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/disk_watermark_test.exs`, with a stubbed free-share reader and fixture worktrees, one finished and one parked. S1 and S3 are red on the base, which starts the run. Then add the pre-start check, the build removal and the `disk_gc` event (design D4). Verify S1 to S3.
+- [ ] 4.1 Write `coding-loop/FR-767/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/disk_watermark_test.exs`, with a stubbed free-share reader and fixture worktrees, one finished and one parked. S1 and S3 are red on the base, which starts the run. Then add the pre-start check, the build removal and the `disk_gc` event (design D4). Verify S1 to S3. Oracle: a gc that removes the `_build` of the parked run fails S2, and a watch that starts the run while still under the floor fails S3.
 
 ## 5. Delegation (target: 0 orchestrator polls per delegated brief)
 
