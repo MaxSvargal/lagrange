@@ -24,6 +24,12 @@ and a third lets a held heavy seat stay held while nothing moves:
   HOLDER`, every 60 s, `packages/gatehouse/lib/gatehouse/heavy_run.ex:367`)
   included, so a run
   that holds its seat while it only waits on another seat is never quiet.
+- `lagrange-lane-gate` takes a lane-gate seat
+  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:571`)
+  before a heavy gate waits in `mix gatehouse.heavy`
+  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:680`),
+  so prepushes queued behind the host's heavy seats hold every lane-gate
+  seat and a precommit routed there is refused as busy.
 
 ## Evidence
 
@@ -52,6 +58,14 @@ and a third lets a held heavy seat stay held while nothing moves:
   report named 1 heavy seat while check-178 runs 2. Both were defects of
   approved text, fixed under `coding-loop/FR-723` and `deployment/FR-458`;
   this change covers what the approved text does not.
+- 2026-11-22, dev1 gate logs `b7768894-precommit-473acb1.log`,
+  `d41ac272-precommit-8fa3720.log` and `228ac46c-precommit-93a5451.log`
+  (01:01Z to 01:17Z): each precommit was routed to check-178 and refused
+  with `all 8 lane-gate seats of lagrange are busy`, then ran on dev1 at
+  load 27 to 45 over a ceiling of 24. check-178's heavy queue at 01:20Z
+  held 2 runs and queued 8, six of them from the lane-gate clones
+  `lagrange`, `lagrange-3`, `-4`, `-6`, `-7` and `-8`; one seat had been
+  held since 2026-11-21T22:04Z.
 
 ## What Changes
 
@@ -70,6 +84,11 @@ and a third lets a held heavy seat stay held while nothing moves:
   as the heavy queue's admission routes a run (`testing/FR-1347`): it runs
   on a check host through `mix gatehouse.remote prepush` when that finishes
   first, else locally, and its verdict is recorded on its tree either way.
+- **Heavy runs leave a lane-gate seat to light runs**
+  (`deployment/FR-527`). A heavy gate takes a lane-gate seat only while
+  heavy gates hold fewer than all seats but one, and is refused at once
+  otherwise, so a precommit sent to a check host finds a seat while
+  prepushes wait in its heavy queue.
 
 ## Capabilities
 
@@ -87,6 +106,9 @@ None.
   counts as output.
 - `coding-loop`: `coding-loop/FR-729` (added), which extends the route of
   `coding-loop/FR-723` from the precommit to the loop's prepush.
+- `deployment`: `deployment/FR-527` (added), which narrows the lane-gate
+  seats of `deployment/FR-422` (in
+  `route-heavy-runs-to-the-seat-that-finishes-first`) for heavy gates.
 
 ## Non-Goals
 
@@ -106,6 +128,10 @@ None.
 - Loop prepushes run on the loop host while a check host's estimate was
   lower: every one today; target 0, falsified by a route line ending `->
   local` whose remote estimate is the lowest.
+- Precommits refused by a check host with `lane-gate seats of REPO are
+  busy` while heavy gates held every seat: 3 of 6 dev1 precommits between
+  00:45Z and 01:20Z on 2026-11-22; target 0, falsified by such a refusal
+  whose holders are all heavy gates.
 
 ## Impact
 
