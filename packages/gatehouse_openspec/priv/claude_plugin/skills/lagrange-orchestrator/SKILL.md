@@ -232,18 +232,8 @@ the loop's change-request path handle it.
   `--by orchestrator`.
 - Never approve a draft you wrote, a follow-up draft the loop wrote, or
   anything while a question about it is open.
-
-## Person steps
-
 - A step only a person runs (a protected path's commit, a granted push)
-  is a runbook, not a shell script: one `check`, `commit`, `merge`,
-  `push` or `prepush` per line. `mix gatehouse.person RUNBOOK` runs it
-  and stops at the first failure.
-- With the seat's runner (`mix gatehouse.person queue install`, once):
-  `mix gatehouse.person queue add RUNBOOK`, then
-  `mix gatehouse.person queue approve NAME` when a standing grant covers
-  it. The runner runs it once; read `mix gatehouse.person queue status`
-  and `done/SEQ-NAME/output.log`. An agent or runner cannot approve.
+  is a runbook: `references/tools.md`, "Person steps".
 
 ## Budget and pacing
 

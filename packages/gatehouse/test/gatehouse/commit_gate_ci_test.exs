@@ -3,8 +3,7 @@ defmodule Gatehouse.CommitGateCiTest do
   # passes the commit with no local step, its red refuses it, and an unreachable host leaves
   # the gate local
   # guards: Gatehouse.CommitGate.run/3
-  # `Remote.start/4` packs the tree under `File.cd!/2`, which is global to the VM.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import ExUnit.CaptureIO
 

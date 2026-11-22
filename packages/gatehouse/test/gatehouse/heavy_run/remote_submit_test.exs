@@ -2,8 +2,7 @@ defmodule Gatehouse.HeavyRun.RemoteSubmitTest do
   # protects: testing/FR-1455, a remote run waits out a busy seat within a bound, passes over an
   # unreachable one, and names each seat's last reason when none started it
   # guards: Gatehouse.HeavyRun.Remote.submit/4
-  # `Remote.start/4` packs the tree under `File.cd!/2`, which is global to the VM.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import ExUnit.CaptureIO
 

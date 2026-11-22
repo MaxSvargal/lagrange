@@ -95,3 +95,15 @@ setting `limits`. The loop runs `watch` as a service; you do not call it.
 
 `mix host.deploy` and `mix host.rollback` are the runner's for staging and
 the person's for production. You never run them against production.
+
+## Person steps
+
+- A step only a person runs (a protected path's commit, a granted push)
+  is a runbook, not a shell script: one `check`, `commit`, `merge`,
+  `push` or `prepush` per line. `mix gatehouse.person RUNBOOK` runs it
+  and stops at the first failure.
+- With the seat's runner (`mix gatehouse.person queue install`, once):
+  `mix gatehouse.person queue add RUNBOOK`, then
+  `mix gatehouse.person queue approve NAME` when a standing grant covers
+  it. The runner runs it once; read `mix gatehouse.person queue status`
+  and `done/SEQ-NAME/output.log`. An agent or runner cannot approve.
