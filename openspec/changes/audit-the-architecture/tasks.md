@@ -14,6 +14,10 @@
   - Decided 2026-11-23: No cluster for now. The four `:global` locks become Postgres advisory locks, which hold on one node and on several.
 - [x] 1.7 Decide whether reading `AuditLive` leaves an audit entry (D2, `audit_live.ex:5`). Verify the answer is recorded under this task. {no-behavior: a decision}
   - Decided 2026-11-23: Yes. Reading `AuditLive` leaves an audit entry.
+- [x] 1.8 Decide how far a bad release can be rolled back (S5). Verify the answer is recorded under this task. {no-behavior: a decision}
+  - Decided 2026-11-23: Any of the last several releases is restorable. A contraction that cannot run `down` ships in its own release, after the expansion it follows has served, so a rollback never crosses it.
+- [x] 1.9 Decide whether the platform's failure scenarios are drilled (S2, S3, S6, S8, S9). Verify the answer is recorded under this task. {no-behavior: a decision}
+  - Decided 2026-11-23: Yes. Recurring drills on a staging host: a node killed, a provider that stops answering, one tenant restored, a key rotated. Each drill is the check of its follow-up change.
 
 ## 2. Checks of this audit
 
@@ -42,6 +46,8 @@ Each is its own change, drafted from this design.
 - [ ] 4.9 Draft `split-the-loop-runner` and `split-the-gate-runner` along the seams of D6. Verify the drafts pass `mix openspec.check`. {no-behavior: a decision to draft}
 - [ ] 4.10 Draft `keep-hot-paths-off-persistent-term`. Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft}
 - [ ] 4.11 Draft `audit-the-audit-reader` (after 1.7). Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft}
+- [ ] 4.12 Draft `roll-back-any-recent-release` (after 1.8). Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft}
+- [ ] 4.13 Draft `drill-the-failure-scenarios` (after 1.9), one drill per scenario of D1 whose verdict is not "holds". Verify the draft passes `mix openspec.check`. {no-behavior: a decision to draft}
 
 ## 5. Gates
 

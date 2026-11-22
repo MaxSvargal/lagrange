@@ -208,6 +208,11 @@ developers.
     requirement.
 11. `persistent_term` writes on every trace export and funnel flush (D3,
     inferred cost).
+12. A bad release rolls back one step at most (S5). `mix host.rollback`
+    reaches only the release before last, and six contractions raise on
+    `down`.
+13. No failure scenario has been exercised. Every verdict of D1 is read
+    from code (Risks), and none is drilled.
 
 ### D8. Follow-up changes
 
@@ -226,6 +231,8 @@ developers.
 | 10 | `split-the-loop-runner` and `split-the-gate-runner` |
 | 11 | `keep-hot-paths-off-persistent-term` |
 | D2 | `audit-the-audit-reader`: reading `AuditLive` leaves an audit entry (decision 1.7) |
+| 12 | `roll-back-any-recent-release`: several releases kept; an irreversible contraction ships in its own release after its expansion has served (decision 1.8) |
+| 13 | `drill-the-failure-scenarios`: recurring staging drills for a lost node, a silent provider, one tenant's restore and a key rotation (decision 1.9) |
 
 ### Reuse record
 
