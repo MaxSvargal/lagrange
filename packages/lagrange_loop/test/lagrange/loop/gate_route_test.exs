@@ -188,6 +188,24 @@ defmodule Lagrange.Loop.GateRouteTest do
              Gatehouse.Verdicts.fetch(root, tree, "precommit")
   end
 
+  @tag scenario: "coding-loop/FR-673/S4"
+  test "a precommit routed to a remote seat never waits, one run here does", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    seats!(dir, Keyword.put(@overloaded, :remote, report(14, 48)))
+    test = self()
+    yield = fn -> send(test, :yielded) end
+
+    remote = opts(dir, [{"REMOTE_MODE", "green"}]) ++ [yield: yield]
+    assert %{seat: "check-178"} = Gate.check(root, "precommit", "main", remote)
+    refute_received :yielded
+
+    Process.delete({Gatehouse.HeavyRun.Remote, :report, "check-178"})
+    refused = opts(dir, [{"REMOTE_MODE", "refuse"}]) ++ [yield: yield]
+    assert %{passed: true} = check = Gate.check(root, "precommit", "main", refused)
+    refute Map.has_key?(check, :seat)
+    assert_received :yielded
+  end
+
   @tag scenario: "coding-loop/FR-723/S5"
   test "an idle local seat keeps the gate", %{dir: dir} do
     root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})

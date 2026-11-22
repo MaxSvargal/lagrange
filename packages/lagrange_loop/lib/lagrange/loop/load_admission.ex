@@ -37,18 +37,34 @@ defmodule Lagrange.Loop.LoadAdmission do
       true
     else
       reading = (reader || (&HostProfile.reading/0)).()
-      aged = Map.get(reading, :aged)
-      bound = per_core * reading.cores / if(reading.proof or aged != nil, do: 2, else: 1)
-      load = reading.load * (1 - Map.get(reading, :steal, 0))
+      %{load: load, bound: bound, over: over} = measure(per_core, reading)
 
-      if load > bound do
-        hold(dir, "waiting: load #{figure(load)} over #{figure(bound)}#{aged(aged)}", bound)
+      if over do
+        hold(
+          dir,
+          "waiting: load #{figure(load)} over #{figure(bound)}#{aged(Map.get(reading, :aged))}",
+          bound
+        )
+
         false
       else
         lift(dir)
         true
       end
     end
+  end
+
+  @doc """
+  The load of `reading` net of steal against the bound `per_core` gives
+  (halved while a proof runs or a heavy run is aged): `%{load, bound, over}`.
+  A light gate check waits on the same `over` (`coding-loop/FR-673`).
+  """
+  @spec measure(number(), map()) :: %{load: float(), bound: float(), over: boolean()}
+  def measure(per_core, reading) do
+    aged = Map.get(reading, :aged)
+    bound = per_core * reading.cores / if(reading.proof or aged != nil, do: 2, else: 1)
+    load = reading.load * (1 - Map.get(reading, :steal, 0))
+    %{load: load, bound: bound, over: load > bound}
   end
 
   defp aged(nil), do: ""

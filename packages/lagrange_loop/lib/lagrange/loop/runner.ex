@@ -97,7 +97,9 @@ defmodule Lagrange.Loop.Runner do
          {:ok, coder} <- override(config, opts[:model]) do
       base = opts[:base] || Gatehouse.Base.ref(root)
       opts = Keyword.merge(opts, profile: profile, start_at: Git.start_point(root, base, changes))
-      check = opts |> Keyword.get(:check, &Gate.check/4) |> Gate.on_host(profile)
+
+      check =
+        opts |> Keyword.get_lazy(:check, fn -> yielding(config) end) |> Gate.on_host(profile)
 
       if opts[:start_at] != base, do: IO.puts("the loop starts from #{opts[:start_at]}")
 
@@ -170,6 +172,10 @@ defmodule Lagrange.Loop.Runner do
   rescue
     e in ArgumentError -> {:refused, [Exception.message(e)]}
   end
+
+  # The loop's own check: a light gate run here waits while a heavy run is
+  # on the machine and the load is over the turns' bound (`coding-loop/FR-673`).
+  defp yielding(config), do: Gate.yielding(&Gate.check/4, config[:load_per_core])
 
   defp override(_config, nil), do: {:ok, nil}
 
@@ -2944,7 +2950,8 @@ defmodule Lagrange.Loop.Runner do
         config: config,
         coder: nil,
         profile: profile,
-        check: opts |> Keyword.get(:check, &Gate.check/4) |> Gate.on_host(profile),
+        check:
+          opts |> Keyword.get_lazy(:check, fn -> yielding(config) end) |> Gate.on_host(profile),
         agent: Keyword.get(opts, :agent, Lagrange.Loop.Agent.Cli),
         agent_opts: Keyword.get(opts, :agent_opts, []),
         branches: %{run.change => run.branch},

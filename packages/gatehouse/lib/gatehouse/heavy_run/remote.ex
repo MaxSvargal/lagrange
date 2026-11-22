@@ -6,10 +6,11 @@ defmodule Gatehouse.HeavyRun.Remote do
   the host file `GATEHOUSE_HEAVY_SEATS` (`/etc/lagrange/heavy-seats.exs`)
   names for the main checkout's name (`testing/FR-1437`), or without a host
   file the user's `$XDG_CONFIG_HOME/lagrange/heavy-seats.exs` (`testing/FR-1444`), none with
-  `GATEHOUSE_LOCAL_ONLY=1`. Each is asked through `ssh HOST lagrange-lane-gate
-  REPO heavy ...` (`deployment/FR-422`): its report, cached 30 s and given up
-  after 20 s (`GATEHOUSE_SEAT_REPORT_MS`), a claim, renewal or settle of one
-  of its tickets, and a run of a tree bundled as `Gatehouse.GateSlot.Offload`
+  `GATEHOUSE_LOCAL_ONLY=1`, and none on this machine (`testing/FR-1452`). Each
+  is asked through `ssh HOST lagrange-lane-gate REPO heavy ...`
+  (`deployment/FR-422`): its report, cached 30 s and given up after 20 s
+  (`GATEHOUSE_SEAT_REPORT_MS`), a claim, renewal or settle of one of its
+  tickets, and a run of a tree bundled as `Gatehouse.GateSlot.Offload`
   bundles a precommit.
   """
   @moduledoc tier: :internal
@@ -152,8 +153,13 @@ defmodule Gatehouse.HeavyRun.Remote do
           List.wrap(seat(handback[:host], handback, handback))
       end
 
+    here = this_machine()
     host = host_seats(root)
-    seats = Enum.uniq_by(own ++ host, & &1.name)
+
+    seats =
+      (own ++ host)
+      |> Enum.uniq_by(& &1.name)
+      |> Enum.reject(&(machine(&1.host) in here))
 
     if opts[:host_first] == true do
       names = MapSet.new(host, & &1.name)
@@ -164,6 +170,30 @@ defmodule Gatehouse.HeavyRun.Remote do
     end
   rescue
     _ -> []
+  end
+
+  # A seat on this machine is its local seat already, so it is never asked over
+  # ssh (`testing/FR-1452`): its host after any `user@`, against the hostname,
+  # its first label, `localhost` and every interface address.
+  defp this_machine do
+    {:ok, name} = :inet.gethostname()
+    name = to_string(name)
+
+    addresses =
+      case :inet.getifaddrs() do
+        {:ok, ifs} -> for {_, opts} <- ifs, {:addr, a} <- opts, do: to_string(:inet.ntoa(a))
+        _ -> []
+      end
+
+    Enum.uniq([name, hd(String.split(name, ".")), "localhost", "127.0.0.1", "::1" | addresses])
+  end
+
+  defp machine(host) do
+    host
+    |> String.split("@")
+    |> List.last()
+    |> String.trim_leading("[")
+    |> String.trim_trailing("]")
   end
 
   defp host_seats(root) do
