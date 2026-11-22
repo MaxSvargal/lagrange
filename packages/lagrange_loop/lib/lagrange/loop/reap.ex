@@ -24,11 +24,49 @@ defmodule Lagrange.Loop.Reap do
 
   @rule "rule:orphaned"
 
-  @doc "The fields that name this OS process in an `answered` event: its pid, start time and host."
+  @doc """
+  The fields that name this OS process in an `answered` event: its pid,
+  start time, host, and the systemd unit it runs in (`coding-loop/FR-674`).
+  """
   @spec mark() :: %{String.t() => String.t() | nil}
   def mark do
     pid = System.pid()
-    %{"pid" => pid, "started" => started(pid), "host" => host()}
+    %{"pid" => pid, "started" => started(pid), "host" => host(), "unit" => unit("self")}
+  end
+
+  @doc """
+  What runs the `running` task run `run` (`coding-loop/FR-674`): the unit,
+  pid and host of the `answer` that resumed it, from its newest `answered`
+  event, or the loop's owner while the loop has no outcome; and whether it
+  is alive as `reap/1` judges it. An event recorded before `mark/0` named
+  the unit takes it from the pid's cgroup on this host.
+  """
+  @spec process(struct()) :: %{
+          unit: String.t() | nil,
+          pid: String.t() | nil,
+          host: String.t() | nil,
+          alive: boolean()
+        }
+  def process(run) do
+    loop = Ash.get(Loop, run.loop_id)
+    answer = answered(run)
+    alive = is_nil(dead(loop, fn -> answer end))
+
+    case {loop, answer} do
+      {{:ok, %{outcome: nil} = loop}, _} ->
+        %{unit: loop.owner, pid: nil, host: nil, alive: alive}
+
+      {_, %{data: data}} ->
+        local = data["host"] in [nil, host()]
+        unit = data["unit"] || if(local && data["pid"], do: unit(data["pid"]))
+        %{unit: unit, pid: data["pid"], host: data["host"], alive: alive}
+
+      {{:ok, loop}, nil} ->
+        %{unit: loop.owner, pid: nil, host: nil, alive: alive}
+
+      {{:error, _}, nil} ->
+        %{unit: nil, pid: nil, host: nil, alive: alive}
+    end
   end
 
   @doc "Parks or fails each `running` task run of `root` that is not live; the runs it reaped."
@@ -46,13 +84,11 @@ defmodule Lagrange.Loop.Reap do
     end)
   end
 
-  defp dead(run) do
-    case Ash.get(Loop, run.loop_id) do
-      {:ok, %{outcome: nil}} -> nil
-      {:ok, loop} -> gone(answered(run), loop.outcome)
-      {:error, _} -> "its loop is gone"
-    end
-  end
+  defp dead(run), do: dead(Ash.get(Loop, run.loop_id), fn -> answered(run) end)
+
+  defp dead({:ok, %{outcome: nil}}, _answer), do: nil
+  defp dead({:ok, loop}, answer), do: gone(answer.(), loop.outcome)
+  defp dead({:error, _}, _answer), do: "its loop is gone"
 
   defp gone(nil, outcome), do: "its loop ended #{outcome} and no answer resumed it"
 
@@ -207,6 +243,17 @@ defmodule Lagrange.Loop.Reap do
   defp started(pid) do
     case System.cmd("ps", ["-o", "lstart=", "-p", pid], stderr_to_stdout: true) do
       {out, 0} -> String.trim(out)
+      _ -> nil
+    end
+  end
+
+  @doc "The systemd unit, without `.service`, that the process `pid` (or `\"self\"`) runs in, from its cgroup; nil off Linux."
+  @spec unit(String.t()) :: String.t() | nil
+  def unit(pid) do
+    with {:ok, text} <- File.read("/proc/#{pid}/cgroup"),
+         [_, unit] <- Regex.run(~r/\/([^\/\s]+)\.service\s*$/, text) do
+      unit
+    else
       _ -> nil
     end
   end

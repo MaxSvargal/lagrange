@@ -16,7 +16,7 @@ defmodule Lagrange.Loop.Status do
   require Ash.Query
 
   alias Gatehouse.OpenSpec.{Chains, Roadmap}
-  alias Lagrange.Loop.{Config, HostProfile, Slot}
+  alias Lagrange.Loop.{Config, HostProfile, Reap, Slot}
   alias Lagrange.Loop.Store.{Event, Item, Loop, TaskRun}
 
   @window 20
@@ -31,7 +31,13 @@ defmodule Lagrange.Loop.Status do
   def report(root, profile \\ nil) do
     {loops, runs, events} = rows(root)
     live = Enum.filter(loops, &is_nil(&1.outcome))
-    m = Map.put(metrics(events), :slot_waiting, Slot.waiting(live, HostProfile.pool(profile)))
+
+    m =
+      events
+      |> metrics()
+      |> Map.put(:slot_waiting, Slot.waiting(live, HostProfile.pool(profile)))
+      |> Map.put(:processes, processes(runs, events))
+
     text = format(loops, runs, m)
 
     text =
@@ -514,6 +520,7 @@ defmodule Lagrange.Loop.Status do
   @spec json(Path.t(), HostProfile.t()) :: map()
   def json(root, profile) do
     {loops, runs, events} = rows(root)
+    processes = processes(runs, events)
 
     %{
       "profile" => HostProfile.block(profile, Config.load(root)),
@@ -529,12 +536,51 @@ defmodule Lagrange.Loop.Status do
             "change" => &1.change,
             "task" => &1.task,
             "state" => &1.state,
-            "ask" => &1.ask
+            "ask" => &1.ask,
+            "process" => process_json(processes[&1.id])
           }
         ),
       "metrics" => metrics(events)
     }
   end
+
+  # `coding-loop/FR-674`: by run id, what runs each `running` run, as
+  # `Reap.process/1` judges it, with the seconds since the run's last event.
+  defp processes(runs, events, now \\ DateTime.utc_now()) do
+    last =
+      for e <- events, e.task_run_id, reduce: %{} do
+        acc ->
+          Map.update(acc, e.task_run_id, e.inserted_at, &Enum.max([&1, e.inserted_at], DateTime))
+      end
+
+    for run <- runs, run.state == :running, into: %{} do
+      age = if at = last[run.id], do: max(DateTime.diff(now, at), 0)
+      {run.id, Map.put(Reap.process(run), :last_event_s, age)}
+    end
+  end
+
+  defp process_json(nil), do: nil
+
+  defp process_json(p),
+    do: %{
+      "unit" => p.unit,
+      "pid" => p.pid,
+      "host" => p.host,
+      "alive" => p.alive,
+      "last_event_s" => p.last_event_s
+    }
+
+  defp process_text(nil), do: ""
+
+  defp process_text(p) do
+    alive = if p.alive, do: "alive", else: "not alive"
+    last = if p.last_event_s, do: "last event #{age(p.last_event_s)} ago", else: "no event"
+    " (unit #{p.unit || "none"}, pid #{p.pid || "none"}, #{alive}, #{last})"
+  end
+
+  defp age(s) when s < 120, do: "#{s}s"
+  defp age(s) when s < 7200, do: "#{div(s, 60)}m"
+  defp age(s), do: "#{div(s, 3600)}h"
 
   defp rows(root) do
     root = Path.expand(root)
@@ -888,7 +934,8 @@ defmodule Lagrange.Loop.Status do
           ] ++
             for run <- runs, run.loop_id == loop.id do
               ask = if run.ask, do: " - #{run.ask}", else: ""
-              "    run #{short(run.id)} #{run.change} #{run.task}: #{run.state}#{ask}"
+              process = process_text(Map.get(m, :processes, %{})[run.id])
+              "    run #{short(run.id)} #{run.change} #{run.task}: #{run.state}#{ask}#{process}"
             end
         end) ++
         skipped_lines(m.skipped) ++
