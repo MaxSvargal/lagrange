@@ -24,7 +24,9 @@ measurements are under design.md, `## Evidence`.
   remote's `main` per repository (`deps` plus `_build/test`, repository
   apps included), refreshed at most every 30 minutes when `main` moved, and
   a seat whose build is older than that warm build starts the run from it.
-- **`deployment/FR-553`:** a seat runs `mix deps.get` only when the run's
+- **`deployment/FR-553`** (narrows the unconditional fetch of `deployment/FR-515`
+  in `lagrange-clone-prepare`, approved `prepare-every-loop-host-clone-the-same-way`):
+  a seat runs `mix deps.get` only when the run's
   `mix.lock` differs from the one its `deps` were fetched for.
 
 ## Non-Goals
