@@ -1,6 +1,9 @@
 ## 1. The light rerun
 
-- [ ] 1.1 Accept `precommit-step:NAME` in `lagrange-lane-gate` and run it on the precommit branch (design D1); oracle: `testing/FR-1476/S1` and `S2` in `packages/lagrange_host/test/loop_host_lane_gate_test.exs`
+- [x] 1.1 Accept `precommit-step:NAME` in `lagrange-lane-gate` and run it on the precommit branch (design D1); oracle: `testing/FR-1476/S1` and `S2` in `packages/lagrange_host/test/loop_host_lane_gate_test.exs`
+  Verify: `cd packages/lagrange_host && mix test --include local_play test/loop_host_lane_gate_test.exs test/loop_host_lane_gate_*_test.exs` and `mix gatehouse.step shellcheck`
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate -- `precommit-step:*` ran as `mix gatehouse.heavy -- mix gatehouse.step NAME --all`, so a light rerun waited in the heavy queue
+  Caught-by: packages/lagrange_host/test/loop_host_lane_gate_test.exs:458 -- "a precommit step reruns on a busy check host at once"
 - [x] 1.2 Send a light gate's remote rerun as `precommit-step:NAME` from `Gatehouse.Gates.Overload`; oracle: `testing/FR-1476/S1` in `packages/gatehouse/test/gatehouse/gates_overload_test.exs`
   Verify: `cd packages/gatehouse && mix test test/gatehouse/gates_overload_test.exs` (a seat that refuses the rerun now leaves it to the local seat, design D1)
   Fault-injection: packages/gatehouse/lib/gatehouse/gates/overload.ex -- `kind(:precommit, name)` returned `"step:" <> name`, so a precommit's rerun asked the entry for a heavy step

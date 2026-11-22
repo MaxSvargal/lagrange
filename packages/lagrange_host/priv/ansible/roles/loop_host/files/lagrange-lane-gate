@@ -5,8 +5,10 @@
 #   lagrange-lane-gate REPO [GATE] < BUNDLE
 #   lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS]
 #
-#   GATE is precommit (the default), prepush or step:NAME. A prepush or a step runs as `mix prepush` or
-#   `mix gatehouse.step NAME --all` inside `mix gatehouse.heavy`, so it takes the host's heavy seats and queue order.
+#   GATE is precommit (the default), prepush, step:NAME or precommit-step:NAME. A prepush or a step runs as
+#   `mix prepush` or `mix gatehouse.step NAME --all` inside `mix gatehouse.heavy`, so it takes the host's heavy seats
+#   and queue order. A precommit-step, a precommit's step rerun alone (testing/FR-1476), runs as
+#   `mix gatehouse.step NAME --all` outside it and is light as a precommit is: its floor, its wall time, no heavy queue.
 #   `heavy` runs `mix gatehouse.heavy ARGS` in the first seat's clone: another seat asks for this one's report and
 #   claims, renews or settles one of its queued runs (testing/FR-1346, testing/FR-1350).
 #
@@ -63,7 +65,7 @@ die() {
   exit 2
 }
 
-usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME] [--detach] < BUNDLE, lagrange-lane-gate REPO attach|status ID, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS]"
+usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME] [--detach] < BUNDLE, lagrange-lane-gate REPO attach|status ID, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS]"
 [ $# -ge 1 ] || die "$usage"
 repo="$1"
 shift
@@ -80,11 +82,11 @@ case "$gate" in
     case "$2" in '' | *[!A-Za-z0-9-]*) die "$2 is not a run id" ;; esac
     ;;
   precommit | prepush) [ $# -le 1 ] || die "$usage" ;;
-  step:*)
+  step:* | precommit-step:*)
     [ $# -eq 1 ] || die "$usage"
-    case "${gate#step:}" in '' | *[!A-Za-z0-9._-]*) die "$gate names no step" ;; esac
+    case "${gate#*step:}" in '' | *[!A-Za-z0-9._-]*) die "$gate names no step" ;; esac
     ;;
-  *) die "$gate is not a gate: precommit, prepush or step:NAME" ;;
+  *) die "$gate is not a gate: precommit, prepush, step:NAME or precommit-step:NAME" ;;
 esac
 case "$repo" in '' | *[!A-Za-z0-9._-]*) die "$repo is not a repository name" ;; esac
 conf="${LAGRANGE_LANE_GATE_CONF:-$HOME/.config/lagrange/lane-gate-$repo.env}"
@@ -126,8 +128,10 @@ for v in LANE_GATE_ORPHAN_S="$orphan" LANE_GATE_GRACE_S="$grace" LANE_GATE_MAX_S
   LANE_GATE_MAX_S_HEAVY="$max_heavy"; do
   case "${v#*=}" in '' | *[!0-9]*) die "$v is not a whole number of seconds" ;; esac
 done
+# A light gate, a precommit or one of its steps alone (testing/FR-1476), runs outside `mix gatehouse.heavy`.
+light_gate() { case "$1" in precommit | precommit-step:*) return 0 ;; *) return 1 ;; esac; }
 # The wall time of a gate, 0 for none (deployment/FR-448): a prepush and a step run inside `mix gatehouse.heavy`.
-max_of() { if [ "$1" = precommit ]; then printf '%s' "$max_precommit"; else printf '%s' "$max_heavy"; fi; }
+max_of() { if light_gate "$1"; then printf '%s' "$max_precommit"; else printf '%s' "$max_heavy"; fi; }
 mkdir -p "$LANE_GATE_LOGS"
 # A write into a client's closed pipe fails instead of killing the entry, so its end still runs.
 trap '' PIPE
@@ -664,7 +668,7 @@ load="${loads%% *}"
 five="${loads#* }"
 idle="$(awk -v c="$cores" -v l="${load:-0}" 'BEGIN { i = c - l; if (i < 0) i = 0; printf "%d", i }')"
 ceiling="$(awk -v c="$cores" -v p="${LANE_GATE_LOAD_PER_CPU:-1.5}" 'BEGIN { printf "%g", c * p }')"
-if [ "$gate" != precommit ]; then
+if ! light_gate "$gate"; then
   if awk -v l="${five:-0}" -v c="$ceiling" 'BEGIN { exit !(l >= c) }'; then
     printf 'lagrange-lane-gate: load %s at or over the ceiling %s of %s cores; the host is busy\n' "$five" "$ceiling" "$cores" >&2
     exit "$busy"
@@ -724,6 +728,7 @@ case "$gate" in
   precommit) run="$prepare && mix precommit" ;;
   prepush) run="$prepare && mix gatehouse.heavy -- mix prepush" ;;
   step:*) run="$prepare && mix gatehouse.heavy -- mix gatehouse.step ${gate#step:} --all" ;;
+  precommit-step:*) run="$prepare && mix gatehouse.step ${gate#precommit-step:} --all" ;;
 esac
 
 # The unit writes the seat's run log, never the client's descriptor, and its exit to the lock; the copier sends the
