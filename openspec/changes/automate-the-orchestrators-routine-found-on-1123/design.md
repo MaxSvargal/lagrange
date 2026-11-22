@@ -17,6 +17,49 @@ every step is a metric.
 Non-Goals: the proposal's list. No guard is loosened and no approved change
 is restated.
 
+## Evidence
+
+MEASURED 2026-11-23 on 130.17.17.61 and 178.172.172.255, read only, by the
+platform half of the performance research (`~/orch/perf-platform-1123.md`
+on 130.17.17.61). These numbers bear on D1 and D7.
+
+- Route lines in `/home/dev1/loops/_loop/gates/*.log` (2,970 logs,
+  2026-11-12 to 11-22; route lines exist since 11-21): 196 runs were routed.
+  On 11-22, 72 of 115 runs routed to `check-178` ran there and 43 fell back
+  to the loop host. Reasons printed before "refused the run": 26 "idle cores
+  below the floor", 11 "all lane-gate seats of lagrange are busy", 9 "the
+  bundle failed (fatal: Refusing to create empty bundle.)", 5 `The task
+  "gatehouse.remote" could not be found`, 3 "Can't continue due to errors on
+  dependencies".
+- The missing task is raised on the loop host, not on 178:
+  `packages/lagrange_loop/lib/lagrange/loop/gate.ex:216-231` runs `mix
+  gatehouse.remote` inside the loop worktree, and that task exists only
+  since `e79fbbf40` (2026-11-21). A worktree cut from an older base cannot
+  route at all. That supports D1's no-Mix client.
+- Routed logs compile on the loop host before the route: for example
+  `615a4450-precommit-04a95b6.log` compiled every dependency (ecto, plug,
+  ash, open_api_spex) and then printed `route: check-178 refused the run
+  (exit 1); running here`. 130 of 2,970 logs (124 precommit, 6 prepush)
+  compiled hex dependencies inside the gate. That was 25 on 11-22 and 17 on 11-21,
+  against 5 to 16 a day before routing.
+- CPU on 130.17.17.61, sampled over 30 s from `/proc/*/stat`, nice 19, at
+  load 61 to 68 (16 cores): 11.2 cores busy, 10.75 of them in `beam.smp`.
+  By mix task: `mix test` 1.6, `gatehouse.run precommit` 1.4, `compile`
+  2.0, `gatehouse.remote precommit` 0.9 (that is the route client of D1
+  booting Mix), `format` 0.9, loop daemons (`watch`, `reap`, `steward`,
+  `deliver`) 2.0. `vmstat 5`: 52 to 74 runnable, 61 to 65% user, 15 to 18%
+  system, 6 to 10% steal, 250,000 context switches a second. CPU pressure
+  `some avg60=71.5`.
+- 178 at the same time: load 13.2 of 32 vCPU. Over 5 s of `/proc/stat`,
+  steal was 4,221 of 17,723 ticks (24%) and idle 49%. That headroom is
+  what D1 should reach.
+- Per-step cost against load on the loop host
+  (`/home/dev1/loops/lagrange/.git/gatehouse/events.jsonl`, `gate_step`
+  since 2026-11-15, precommit, passed). Median seconds at load below 16 and
+  at 60 or more: `text` 39 and 282, `gettext` 125 and 752,
+  `boundary.packages` 61 and 627, `source_rules` 216 and 1,580. D7's limit
+  pays back about 4 to 10 times per step.
+
 ## Decisions
 
 ### D1. The route client sends a bundle and boots no Mix (`coding-loop/FR-764`)
