@@ -34,7 +34,7 @@ The unit's prepare step calls `lagrange-browser DIR STATE KEY HOME` for the brow
 
 ## Enforcement
 
-- `deployment/FR-546/S1` to `S3` in `loop_host_lane_gate_assets_dirs_test.exs`, `S4` in `loop_host_prepush_assets_dirs_test.exs`.
+- `deployment/FR-546/S1` to `S3` in `loop_host_lane_gate_assets_dirs_test.exs`, `S4` in `loop_host_prepush_repos_test.exs`.
 
 ## Risks / Trade-offs
 

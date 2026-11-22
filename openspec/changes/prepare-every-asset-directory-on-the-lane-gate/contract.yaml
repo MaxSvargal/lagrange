@@ -17,5 +17,5 @@ scenarios:
     test: test/loop_host_lane_gate_assets_dirs_test.exs
     app: lagrange_host
   - id: deployment/FR-546/S4
-    test: test/loop_host_prepush_assets_dirs_test.exs
+    test: test/loop_host_prepush_repos_test.exs
     app: lagrange_host

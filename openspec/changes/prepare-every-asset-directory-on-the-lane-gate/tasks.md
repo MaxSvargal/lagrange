@@ -7,7 +7,10 @@
 
 ## 2. The same in the prepush refresh (`deployment/FR-546`)
 
-- [ ] 2.1 Apply the directory search, the exclusions and the per-directory preparation to `lagrange-prepush --refresh`. Verify: `cd packages/lagrange_host && mix test --include local_play test/loop_host_prepush_assets_dirs_test.exs`. Oracle: S4 fails with the old clean. {tokens: 40000}
+- [x] 2.1 Apply the directory search, the exclusions and the per-directory preparation to `lagrange-prepush --refresh`. Verify: `cd packages/lagrange_host && mix test --include local_play test/loop_host_prepush_repos_test.exs`. Oracle: S4 fails with the old clean. {tokens: 40000}
+  Verify: `cd packages/lagrange_host && mix test --include local_play test/loop_host_prepush_repos_test.exs`, 6 passed (the file's setup lacked `lagrange_loop_stable_tag` and failed on the base; added).
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-prepush -- the old single-directory clean and preparation
+  Caught-by: packages/lagrange_host/test/loop_host_prepush_repos_test.exs -- "a repository without assets installs every tracked lock's directory and keeps its node_modules"
 
 ## 3. Gates
 

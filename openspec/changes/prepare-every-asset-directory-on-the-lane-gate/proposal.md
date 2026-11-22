@@ -28,7 +28,7 @@ None.
 ## Impact
 
 - `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate`, `lagrange-prepush`, `lagrange-browser`.
-- Tests: `loop_host_lane_gate_assets_dirs_test.exs`, `loop_host_prepush_assets_dirs_test.exs`, beside `loop_host_lane_gate_assets_test.exs`.
+- Tests: `loop_host_lane_gate_assets_dirs_test.exs`, `loop_host_prepush_repos_test.exs`, beside `loop_host_lane_gate_assets_test.exs`.
 - The CI host converges once to take the scripts.
 
 ## Non-Goals
