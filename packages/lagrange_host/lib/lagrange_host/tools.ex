@@ -2,11 +2,13 @@ defmodule LagrangeHost.Tools do
   @moduledoc """
   Installs the collections the product's playbook needs, once per `requirements.yml`
   (`deployment/FR-079`). A stamp in the collections directory holds the file's hash, and a
-  matching stamp skips the install. Each install goes to its own directory and is renamed
+  matching stamp skips the install. A failed install is tried three times, since a
+  download Galaxy resets fails it. Each install goes to its own directory and is renamed
   into place, so concurrent runs never write into one tree.
   """
 
   @stamp ".requirements.sha256"
+  @attempts 3
 
   @doc """
   Installs `requirements.yml` beside the playbook into its `.collections` unless the
@@ -54,7 +56,7 @@ defmodule LagrangeHost.Tools do
     ]
 
     try do
-      case install.(args) do
+      case attempt(install, args, @attempts) do
         0 ->
           File.mkdir_p!(fresh)
           File.write!(Path.join(fresh, @stamp), hash)
@@ -66,6 +68,14 @@ defmodule LagrangeHost.Tools do
       end
     after
       File.rm_rf!(fresh)
+    end
+  end
+
+  defp attempt(install, args, tries) do
+    case install.(args) do
+      0 -> 0
+      _ when tries > 1 -> attempt(install, args, tries - 1)
+      status -> status
     end
   end
 
