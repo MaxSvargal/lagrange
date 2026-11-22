@@ -129,6 +129,7 @@ defmodule Gatehouse.HeavyRun.Remote do
   def gate("prepush"), do: "prepush"
   def gate("mix precommit"), do: "precommit"
   def gate("step:" <> _ = kind), do: kind
+  def gate("precommit-step:" <> _ = kind), do: kind
   def gate(_kind), do: nil
 
   @doc "`seat`'s report, from this process's 30 s cache or asked now."
