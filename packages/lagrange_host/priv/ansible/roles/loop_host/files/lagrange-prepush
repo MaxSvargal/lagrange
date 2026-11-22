@@ -126,6 +126,42 @@ derive() {
   [ ! -s "$proved" ] || echo "derive: records patch $records proves tree $(cat "$proved")"
 }
 
+# The asset directories of the checked-out tree (deployment/FR-546): the directory of every tracked package-lock.json and
+# the row's assets, one per line, safe names only.
+asset_dirs() {
+  { git ls-files -- package-lock.json '*/package-lock.json' | sed 's|/\{0,1\}package-lock.json$||; s|^$|.|'
+    [ -z "${PREPUSH_ASSETS:-}" ] || printf '%s\n' "$PREPUSH_ASSETS"; } | grep -v -e '\.\.' -e '[^A-Za-z0-9._/-]' | sort -u || true
+}
+
+# Cleans the clone of everything untracked but deps, _build and each asset directory's node_modules.
+clean_clone() {
+  local d ex=()
+  while IFS= read -r d; do
+    if [ "$d" = . ]; then ex+=(-e /node_modules); elif [ -n "$d" ]; then ex+=(-e "$d/node_modules"); fi
+  done < <(asset_dirs)
+  git clean -fdxq -e deps -e _build ${ex[@]+"${ex[@]}"}
+}
+
+# npm ci in each asset directory when its lock moved, the browser once: in the row's assets, else in the first
+# directory whose lock names playwright-core (deployment/FR-546). A failed step is named in the log and the gate runs on.
+prepare_assets() {
+  local d browser_dir="${PREPUSH_ASSETS:-}"
+  if [ -z "$browser_dir" ]; then
+    while IFS= read -r d; do
+      if grep -q '"node_modules/playwright-core"' "$d/package-lock.json" 2>/dev/null; then browser_dir="$d"; break; fi
+    done < <(asset_dirs)
+  fi
+  while IFS= read -r d; do
+    [ -n "$d" ] || continue
+    if [ "$d" = "$browser_dir" ]; then
+      "${PREPUSH_BROWSER:-}" "$PWD/$d" "$HOME/.local/state/lagrange" "${PWD##*/}" "$HOME" || true
+    else
+      "${PREPUSH_BROWSER:-}" "$PWD/$d" "$HOME/.local/state/lagrange" "${PWD##*/}-$(printf %s "$d" | tr / _)" "$HOME" \
+        --npm-only || true
+    fi
+  done < <(asset_dirs)
+}
+
 # The merge of the mirror's main M into the run's commit S, for a run of a branch other than main (deployment/FR-416):
 # a fixed identity, M's committer date and a fixed message, so one S and M give one commit. A merge writes "S R" to
 # $1.refreshed; a conflict is aborted, writes "M PATHS" to $1.stale and fails. No main, or an S that contains it,
@@ -161,18 +197,17 @@ if [ "${1:-}" = "--refresh" ]; then
   [ -s "$stem.run" ] && [ -s "$stem.branch" ] || die "no run of $s is recorded in $PREPUSH_LOGS"
   read -r gate sha _run < "$stem.run"
   branch="$(cat "$stem.branch")"
-  assets="${PREPUSH_ASSETS:-}"
   # Every branch of the mirror, the base included: the gates diff against the local base branch, and a base older
   # than the mirrors names changes this branch never made. The checkout is forced and the clone cleaned first, so
   # what an earlier derive left neither reaches this proof nor blocks the merge.
   git fetch -q --update-head-ok origin "$branch" "+refs/heads/*:refs/heads/*"
   git checkout -q -f --detach "$sha"
-  git clean -fdxq -e deps -e _build ${assets:+-e "$assets/node_modules"}
+  clean_clone
   merge_main "$stem" "$branch" "$sha" "$gate" || exit 1
   mix deps.get
   # The assets steps of the row (deployment/FR-360/S2, deployment/FR-358): npm ci when the lock file changed since the
   # last good run, then the browser the installed Playwright pins; a failed step is named in the log and the gate runs on.
-  [ -z "$assets" ] || "${PREPUSH_BROWSER:-}" "$PWD/$assets" "$HOME/.local/state/lagrange" "${PWD##*/}" "$HOME" || true
+  prepare_assets
   derive "$stem" "$gate"
   exit 0
 fi
