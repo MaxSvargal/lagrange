@@ -40,6 +40,7 @@ None.
 
 - Observed 2026-11-22 on host 217: the exit 75 and the two `node_modules is missing` lines above.
 - `loop_host_lane_gate_assets_test.exs` covers the single-directory row today.
+- `prepare-every-loop-host-clone-the-same-way` (approved, not started: its dependencies are open) moves every clone's preparation into one shared script. Its task 3.1 takes `asset_dirs` and `clean_clone` from both scripts and folds `deployment/FR-546` into `deployment/FR-515`. This change is the interim step: Axonn's prepush on host 217 runs now, not after that change.
 
 ## Consumers
 
