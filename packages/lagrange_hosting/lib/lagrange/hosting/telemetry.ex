@@ -24,6 +24,7 @@ defmodule Lagrange.Hosting.Telemetry do
   | `[:lagrange, :hosting, :placement, :renewed]` | a run's holder extends its placement's lease (`sandbox/FR-307`) | `Lagrange.Hosting.Beam.Placements` | `sandbox_id` |
   | `[:lagrange, :hosting, :start_gate, :queued]` | a sandbox or application start is held back (`sandbox/FR-313`) | `Lagrange.Hosting.StartGate` | `priority`, `kind`, `reason`, `limit` |
   | `[:lagrange, :hosting, :start_gate, :floor_passed]` | a start queued 5 minutes starts under the memory floor (`sandbox/FR-313`) | `Lagrange.Hosting.StartGate` | `priority`, `kind`, `reason`, `limit` |
+  | `[:lagrange, :hosting, :boot_recovery, :batch]` | boot recovery queues a batch of owed starts (`deployment/FR-344`) | `Lagrange.Hosting.BootRecovery` | `index`, `of`, `environments` |
   """
   @moduledoc tier: :public
 
@@ -42,7 +43,8 @@ defmodule Lagrange.Hosting.Telemetry do
       [:lagrange, :hosting, :data_store, :creating],
       [:lagrange, :hosting, :placement, :renewed],
       [:lagrange, :hosting, :start_gate, :queued],
-      [:lagrange, :hosting, :start_gate, :floor_passed]
+      [:lagrange, :hosting, :start_gate, :floor_passed],
+      [:lagrange, :hosting, :boot_recovery, :batch]
     ] ++ preview_events()
   end
 

@@ -1,0 +1,52 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-091/S5
+    test: test/lagrange/hosting/host_gateway_test.exs
+    app: lagrange_hosting
+  - id: deployment/FR-342/S1
+    test: test/lagrange/hosting/gateway_upgrade_test.exs
+    app: lagrange_hosting
+  - id: deployment/FR-342/S2
+    test: test/lagrange/hosting/gateway_upgrade_test.exs
+    app: lagrange_hosting
+  - id: deployment/FR-342/S3
+    test: test/lagrange/hosting/gateway_build_test.exs
+    app: lagrange_hosting
+  - id: deployment/FR-342/S4
+    test: test/lagrange/hosting/gateway_upgrade_test.exs
+    app: lagrange_hosting
+  - id: deployment/FR-342/S5
+    test: test/lagrange/hosting/gateway_upgrade_test.exs
+    app: lagrange_hosting
+  - id: deployment/FR-342/S6
+    test: test/lagrange/hosting/gateway_upgrade_test.exs
+    app: lagrange_hosting
+  - id: deployment/FR-342/S6
+    test: test/lagrange/hosting/host_gateway_test.exs
+    app: lagrange_hosting
+  - id: deployment/FR-342/S7
+    test: test/lagrange/hosting/host_gateway_test.exs
+    app: lagrange_hosting
+  - id: deployment/FR-343/S1
+    test: test/gateway_status_test.exs
+    app: lagrange_host
+  - id: deployment/FR-343/S2
+    test: test/gateway_status_test.exs
+    app: lagrange_host
+  - id: deployment/FR-344/S1
+    test: test/lagrange/hosting/boot_recovery_batches_test.exs
+    app: lagrange_hosting
+  - id: deployment/FR-344/S2
+    test: test/lagrange/hosting/boot_recovery_batches_test.exs
+    app: lagrange_hosting
+  - id: testing/FR-1194/S1
+    test: test/gatehouse/upstream_pins_test.exs
+    app: gatehouse
+  - id: testing/FR-1194/S2
+    test: test/gatehouse/upstream_pins_test.exs
+    app: gatehouse

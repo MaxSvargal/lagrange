@@ -112,6 +112,8 @@ defmodule Ops.Gates do
     "tier" => "Lagrange is the framework: no internal framework module is foreign to it",
     "connection" => "Lagrange is the framework: it sets no product config",
     "template_lock" => "Lagrange is the framework: its test template builds against its own lock",
+    "upstream_pins" =>
+      "Lagrange is the framework: it is the upstream and overrides no upstream pin",
     "test_integrity" => "runs as Gatehouse.SourceRules.TestIntegrity under source_rules",
     "test.affected" => "runs as the `affected` step beside the package suites"
   }

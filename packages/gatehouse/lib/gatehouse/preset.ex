@@ -19,7 +19,8 @@ defmodule Gatehouse.Preset do
     :shellcheck,
     :alias_check,
     :template_lock,
-    :ceilings
+    :ceilings,
+    :upstream_pins
   ]
   @product_prepush [:connection, :sobelow, :"deps.audit", :"test.affected"]
 
