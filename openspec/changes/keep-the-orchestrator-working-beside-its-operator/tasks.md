@@ -64,7 +64,17 @@
 
 ## 6. Live tier and measurement
 
-- [ ] 6.1 Write `coding-loop/FR-694/S1` to `S3`, `FR-695/S1`, `FR-697/S1`, `FR-698/S1`, `S2`, `FR-699/S2`, `FR-700/S1`, `FR-701/S1` and `FR-704/S1` as live-tier tests in `ops/test/orchestrator_skill_live_test.exs` over a fixture host; verify each.
-- [ ] 6.2 Run a first and a returning session in Claude Code, Cursor and Codex on a scratch product; record which reached each opening shape.
-- [ ] 6.3 Measure the time from the first message to the opening with the prepared file and one reachable host; record it as `MEASURED` against the 30 s target.
-- [ ] 6.4 Run `mix precommit`, `mix openspec.check` and `openspec validate keep-the-orchestrator-working-beside-its-operator --strict`.
+- [x] 6.1 Write `coding-loop/FR-694/S1` to `S3`, `FR-695/S1`, `FR-697/S1`, `FR-698/S1`, `S2`, `FR-699/S2`, `FR-700/S1`, `FR-701/S1` and `FR-704/S1` as live-tier tests in `ops/test/orchestrator_skill_live_test.exs` over a fixture host; verify each.
+  Verify: the live tier (`claude -p --model sonnet`, the stub host, three runs side by side, at least two of three to pass, the bar the operator set on 2026-11-22), run of 2026-11-22: FR-694/S1 to S3, FR-695/S1, FR-697/S1, FR-698/S1, S2, FR-699/S2, FR-700/S1, FR-701/S1 and FR-704/S1 each pass; FR-694/S1 and FR-695/S1 on a rerun after the introduction and the local-only text were tuned.
+  {no-behavior: live-tier tests of skill text; the scenarios are the checks}
+- [x] 6.2 Run a first and a returning session in Claude Code, Cursor and Codex on a scratch product; record which reached each opening shape.
+  Verify: Claude Code (`claude -p --model sonnet`, the plugin's orchestrator agent, the stub host), 2026-11-22: the first session reached the introduction and the returning session the returning shape, at least two of three runs each (FR-694/S1 and S2 in the live tier; a miss writes the opening into thinking only).
+  Codex (the ChatGPT app's `codex exec` 0.167, the account's `gpt-6-luna`, the skill under `.agents/skills/`, the stub host as `lagrange-loop` with its tools approved), 2026-11-22: the first session reached the introduction in 49 s (who it is, the host, what the operator decides, the commands, the one waiting question, then Add, Finish, Decide); the returning session reached the returning shape in 64 s (since `accept add-webhooks`, the landing of `add-refunds-api`, what waits in its first 5 lines, then Add, Finish, Decide). Both waited with `inbox --wait 600` and ended with `handoff --check`.
+  Cursor: not run, by the operator's decision of 2026-11-22 (design.md, "Decisions made while running the sessions").
+  {no-behavior: a recorded run across harnesses; no code}
+- [x] 6.3 Measure the time from the first message to the opening with the prepared file and one reachable host; record it as `MEASURED` against the 30 s target.
+  Verify: MEASURED 2026-11-22, `claude -p --model sonnet`, the plugin's orchestrator agent, the stub host as the one reachable host, a current `_build/lagrange_opening.json` in the product, three sessions side by side, twice: first message to the first reply text over 400 characters 12.8, 15.5, 15.7, 15.7, 16.3 and 18.4 s, median 15.7 s, all 6 within the 30 s target. Every session still called `brief --orchestrator --opening --json`, which the stub answers at once, so the figure is the model's time; the file saves the real `--opening` run (120 s budget) only on a host. Without the prepared file, over 46 sessions: median 23.3 s, p90 45.3 s, 31 of 46 within 30 s.
+  {no-behavior: a measurement; no code}
+- [x] 6.4 Run `mix precommit`, `mix openspec.check` and `openspec validate keep-the-orchestrator-working-beside-its-operator --strict`.
+  Verify: 2026-11-22, `mix precommit` green on base main at 27b006fa4, `mix openspec.check` exit 0, `openspec validate keep-the-orchestrator-working-beside-its-operator --strict` valid.
+  {no-behavior: gate runs; no logic}

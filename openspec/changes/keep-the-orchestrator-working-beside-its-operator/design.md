@@ -120,6 +120,21 @@ The hook starts the `--opening` run only for the agent or
 `LAGRANGE_ROLE=orchestrator`, never for lanes, coders or reviewers, and
 never waits. The state hash decides whether the file is current.
 
+## Decisions made while running the sessions
+
+- 2026-11-22, the operator, on Cursor: "Forget, use chatgpt." Task 6.2
+  runs Claude Code and Codex; Cursor is not run.
+- 2026-11-22, the operator, on the live tier: "Accept. Sonnet must pass."
+  A live-tier scenario passes at two of three runs on `--model sonnet`;
+  an oracle run (`ORCH_LIVE_PLUGIN` set) is caught by one failing run.
+- Codex runs through the CLI the ChatGPT app ships
+  (`/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex`,
+  0.167): the older standalone `codex` (0.142) has no metadata for the
+  account's model and the server refuses it. `codex exec` calls a
+  server's MCP tools only with `-c approval_policy="never"` and
+  `-c mcp_servers.<name>.default_tools_approval_mode="approve"`; without
+  the second, exec mode refuses every call as needing approval.
+
 ## Risks / Trade-offs
 
 - [Two changes rewrite "Start of a session"] -> this change orders after
