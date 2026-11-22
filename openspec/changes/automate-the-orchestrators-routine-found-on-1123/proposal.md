@@ -52,7 +52,7 @@ MEASURED 2026-11-22 16:00 MSK on `dev1`, as recorded by the draft
 conflicts with branch loop/X"; 29 naming a dependency that has not landed;
 769 orchestrator decisions in 3 days, 119 of them about host load.
 
-MEASURED while this draft was written, on 130.17.17.61 (the host of `dev1`
+MEASURED 2026-11-23, while this draft was written, on 130.17.17.61 (the host of `dev1`
 and `dev2`): `/` at 96% used, 13 GB free of 296 GB. Each loop worktree's
 `deps` and `_build` take about 420 MB.
 
