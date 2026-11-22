@@ -11,7 +11,11 @@
 
 - [ ] 3.1 Route the loop's staging and landing prepush through `Route.decide/4` (design D3); oracle: `coding-loop/FR-729/S1` and `S2` in `packages/lagrange_loop/test/lagrange/loop/gate_route_test.exs`
 
-## 4. Docs and gates
+## 4. The lane-gate seats
 
-- [ ] 4.1 Say in `docs/agents/testing-runs.md` that a light rerun stays light and that wait notes are not activity; add a `packages/gatehouse/CHANGELOG.md` entry; oracle: `mix gatehouse.step doc_links` passes
-- [ ] 4.2 Run `mix precommit` and `openspec validate route-light-reruns-and-loop-prepushes-by-their-weight --strict`; oracle: both exit 0
+- [ ] 4.1 Refuse a heavy gate in `lagrange-lane-gate` when heavy gates hold all lane-gate seats but one (design D4); oracle: `deployment/FR-527/S1` and `S2` in `packages/lagrange_host/test/loop_host_lane_gate_test.exs`
+
+## 5. Docs and gates
+
+- [ ] 5.1 Say in `docs/agents/testing-runs.md` that a light rerun stays light and that wait notes are not activity; add a `packages/gatehouse/CHANGELOG.md` entry; oracle: `mix gatehouse.step doc_links` passes
+- [ ] 5.2 Run `mix precommit` and `openspec validate route-light-reruns-and-loop-prepushes-by-their-weight --strict`; oracle: both exit 0

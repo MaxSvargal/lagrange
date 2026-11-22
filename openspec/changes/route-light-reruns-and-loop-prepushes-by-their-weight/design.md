@@ -41,6 +41,15 @@ local queue's kinds ahead, and the remote reports, and on a remote win
 runs the `remote_command` with `prepush`. The verdict of a remote run is
 recorded on the tree as `coding-loop/FR-723` records a precommit's.
 
+### D4 Each seat's lock names its gate's weight
+
+`take_seat` writes the gate into the seat's lock beside `pid` and
+`client`. Before it takes a seat for a heavy gate, the entry counts the
+live seats whose gate is heavy; at `LANE_GATE_SEATS - 1` it refuses with
+exit 75 and the holders' line, which the caller reads as a busy host and
+routes elsewhere or retries. A light gate counts nothing new. With one
+seat, heavy gates may take it, as before.
+
 ## Risks / Trade-offs
 
 - A prepush on the check host competes with the person's lane prepushes
