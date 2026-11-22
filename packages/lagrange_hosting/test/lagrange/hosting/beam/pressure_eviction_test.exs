@@ -16,6 +16,7 @@ defmodule Lagrange.Hosting.Beam.PressureEvictionTest do
 
   alias Lagrange.Hosting.Beam.Eviction
   alias Lagrange.Hosting.Beam.Gateway
+  alias Lagrange.Hosting.Beam.Links
   alias Lagrange.Hosting.Beam.Placement
   alias Lagrange.Hosting.Beam.Placements
   alias Lagrange.Hosting.BootRecovery
@@ -30,6 +31,7 @@ defmodule Lagrange.Hosting.Beam.PressureEvictionTest do
   alias Lagrange.Platform.TestSupport.Generators.Tenancy
 
   @mb 512
+  @client ExSandbox.Mechanism.Gateway
 
   setup do
     stack = Mechanism.install(:healthy, stack: :evicting)
@@ -249,11 +251,89 @@ defmodule Lagrange.Hosting.Beam.PressureEvictionTest do
     end
   end
 
+  describe "a gateway client's start, remote first" do
+    setup do
+      remote =
+        Gateway
+        |> Ash.Changeset.for_create(
+          :register,
+          %{
+            node_name: "gw-#{System.unique_integer([:positive])}",
+            launch_target: "acme-gw@10.77.0.2",
+            max_sandboxes: 10,
+            memory_total_mb: 2 * @mb,
+            hardening_available: true
+          },
+          authorize?: false
+        )
+        |> Ash.create!()
+        |> Ash.Changeset.for_update(:mark_available, %{}, authorize?: false)
+        |> Ash.update!()
+
+      with_config(:lagrange_hosting, [
+        {Placements,
+         mechanisms: [Mechanism, @client],
+         pressure_limit: nil,
+         launch_limit: nil,
+         local_memory_mb: 3 * @mb,
+         admission_wait_ms: 0},
+        {Links, routing: true, ready: [remote.id]}
+      ])
+
+      {:ok, remote: remote}
+    end
+
+    @tag scenario: "sandbox/FR-337/S1"
+    test "goes to the remote gateway while it has room, then to the local one", ctx do
+      first = running(ctx, :free, idle_minutes: 1, via: @client)
+      second = running(ctx, :free, idle_minutes: 1, via: @client)
+      third = running(ctx, :free, idle_minutes: 1, via: @client)
+
+      assert placement(first).gateway_id == ctx.remote.id
+      assert placement(second).gateway_id == ctx.remote.id
+      assert placement(third).gateway_id == local_gateway().id
+    end
+
+    @tag scenario: "sandbox/FR-337/S2"
+    test "with no room anywhere, evicts on the remote gateway and starts there", ctx do
+      remote_idle = running(ctx, :free, idle_minutes: 30, via: @client)
+      _remote_idle = running(ctx, :free, idle_minutes: 20, via: @client)
+      local_idle = for _ <- 1..3, do: running(ctx, :free, idle_minutes: 40)
+      start = starting(ctx, :free)
+
+      assert {:ok, _sandbox} = Placements.place(@client, sandbox(start))
+      assert state(remote_idle) == :stopped
+      assert Enum.all?(local_idle, &(state(&1) == :running))
+      assert placement(start).gateway_id == ctx.remote.id
+    end
+
+    @tag scenario: "sandbox/FR-337/S2"
+    test "evicts on the local gateway only when the remote one frees no room", ctx do
+      _busy = for _ <- 1..2, do: running(ctx, :free, idle_minutes: 1, via: @client)
+      local_idle = running(ctx, :free, idle_minutes: 40)
+      _local = for _ <- 1..2, do: running(ctx, :free, idle_minutes: 30)
+      start = starting(ctx, :free)
+
+      assert {:ok, _sandbox} = Placements.place(@client, sandbox(start))
+      assert state(local_idle) == :stopped
+      assert placement(start).gateway_id == local_gateway().id
+    end
+
+    @tag scenario: "sandbox/FR-337/S3"
+    test "a remote gateway whose link has not answered takes no start", ctx do
+      with_config(:lagrange_hosting, [{Links, routing: true, ready: []}])
+      start = running(ctx, :free, idle_minutes: 1, via: @client)
+
+      assert placement(start).gateway_id == local_gateway().id
+    end
+  end
+
   defp make_room, do: Eviction.make_room(@mb, :any, Ash.UUID.generate())
 
-  defp running(ctx, plan, idle_minutes: minutes) do
+  defp running(ctx, plan, opts) do
+    minutes = Keyword.fetch!(opts, :idle_minutes)
     record = starting(ctx, plan)
-    {:ok, _} = Placements.place(Mechanism, sandbox(record))
+    {:ok, _} = Placements.place(Keyword.get(opts, :via, Mechanism), sandbox(record))
     Mechanism.set_status(record, :running)
 
     running =

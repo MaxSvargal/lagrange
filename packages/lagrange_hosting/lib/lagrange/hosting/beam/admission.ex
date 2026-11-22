@@ -10,6 +10,7 @@ defmodule Lagrange.Hosting.Beam.Admission do
   require Logger
 
   alias Lagrange.Hosting.Beam.Gateway
+  alias Lagrange.Hosting.Beam.Links
   alias Lagrange.Hosting.Beam.Remote
   alias Lagrange.Hosting.Workers.AwaitCapacity
 
@@ -61,6 +62,7 @@ defmodule Lagrange.Hosting.Beam.Admission do
            gateway
            |> Ash.Changeset.for_update(:mark_available, %{}, authorize?: false)
            |> Ash.update() do
+      Links.open(gateway)
       AwaitCapacity.wake()
       {:ok, gateway}
     end

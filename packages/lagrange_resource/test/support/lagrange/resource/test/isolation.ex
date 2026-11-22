@@ -8,8 +8,12 @@ defmodule Lagrange.Resource.Test.Isolation do
       use Lagrange.Resource.Test.Isolation, domain: MyApp.Catalog
 
   defines one test per case of the domain that no exception names, inside a
-  module that already `use`s a case template with a database sandbox.
+  module that already `use`s a case template with a database sandbox. A
+  resource whose `tenant_isolation` section declares `isolated?(false)` or
+  `isolated?(:by_check)` is excepted with that section's reason
+  (`testing/FR-1467`).
   """
+  @moduledoc tier: :extension
 
   alias Lagrange.Resource.TenantIsolation
 
@@ -59,7 +63,7 @@ defmodule Lagrange.Resource.Test.Isolation do
   @doc "The cases of `domain` no exception names; `except` defaults to the platform's."
   @spec generated_cases(Ash.Domain.t(), [exception()] | nil) :: [isolation_case()]
   def generated_cases(domain, except \\ nil) do
-    excepted = except |> Kernel.||(platform_exceptions()) |> validate!() |> Map.new()
+    excepted = excepted([domain], except || platform_exceptions())
 
     Enum.reject(cases(domain), fn {resource, _} = isolation_case ->
       Map.has_key?(excepted, resource) or Map.has_key?(excepted, isolation_case)
@@ -69,7 +73,7 @@ defmodule Lagrange.Resource.Test.Isolation do
   @doc "The tenant-scoped resources of `domains` that have no case and no exception."
   @spec uncovered([Ash.Domain.t()], [exception()]) :: [Ash.Resource.t()]
   def uncovered(domains, except) do
-    excepted = except |> validate!() |> Map.new()
+    excepted = excepted(domains, except)
     cased = domains |> Enum.flat_map(&cases/1) |> MapSet.new(&elem(&1, 0))
 
     for domain <- domains,
@@ -79,6 +83,17 @@ defmodule Lagrange.Resource.Test.Isolation do
         not Map.has_key?(excepted, resource),
         uniq: true,
         do: resource
+  end
+
+  defp excepted(domains, except) do
+    declared =
+      for domain <- domains,
+          resource <- Ash.Domain.Info.resources(domain),
+          Lagrange.Resource.Info.tenant_isolation_isolated?(resource) in [false, :by_check],
+          {:ok, reason} <- [Lagrange.Resource.Info.tenant_isolation_reason(resource)],
+          do: {resource, reason}
+
+    except |> validate!() |> Map.new() |> Map.merge(Map.new(declared))
   end
 
   @spec platform_exceptions() :: [exception()]

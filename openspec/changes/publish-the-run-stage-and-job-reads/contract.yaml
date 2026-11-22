@@ -1,0 +1,30 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: engine/FR-609/S1
+    test: test/lagrange/engine/run_stages_test.exs
+    app: lagrange_engine
+  - id: engine/FR-609/S2
+    test: test/lagrange/engine/run_stages_test.exs
+    app: lagrange_engine
+  - id: engine/FR-610/S1
+    test: test/lagrange/engine/run_stages_test.exs
+    app: lagrange_engine
+  - id: tenancy/FR-041/S1
+    test: test/lagrange/tenancy/jobs_test.exs
+    app: lagrange_kernel
+  - id: tenancy/FR-041/S2
+    test: test/lagrange/tenancy/jobs_test.exs
+    app: lagrange_kernel
+  - id: tenancy/FR-041/S3
+    test: test/lagrange/tenancy/jobs_test.exs
+    app: lagrange_kernel
+  - id: tenancy/FR-041/S4
+    test: test/lagrange/tenancy/jobs_test.exs
+    app: lagrange_kernel

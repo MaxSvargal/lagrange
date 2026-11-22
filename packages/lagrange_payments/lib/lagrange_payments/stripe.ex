@@ -52,7 +52,7 @@ defmodule LagrangePayments.Stripe do
         headers: [{"stripe-version", @version}],
         retry: false
       ],
-      Application.get_env(:lagrange_payments, :req_options, [])
+      LagrangePayments.Config.get_env(:req_options, [])
     )
   end
 

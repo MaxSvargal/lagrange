@@ -1,0 +1,109 @@
+defmodule Lagrange.Loop.AfterLanding do
+  @moduledoc """
+  The host's steps after the base moves (`coding-loop/FR-684`): at a watch
+  tick whose base head differs from the one recorded in `lagrange/after-landing`
+  under the repository's common git directory, runs each command of the
+  `loop:` section's `after_landing:` in order in the checkout, records one
+  `after_landing` event per command (command, head, exit, seconds), then
+  records the head. A command that fails, or runs past 600 s, opens one
+  inbox item keyed `after-landing: COMMAND` naming the head and its last
+  lines; the item closes when the command passes again. Nothing a command
+  does stops the other commands or the tick.
+  """
+  @moduledoc tier: :internal
+
+  alias Lagrange.Loop.{Git, Inbox}
+  alias Lagrange.Loop.Store.Event
+
+  @timeout_ms 600_000
+  @tail_lines 20
+
+  @doc """
+  Runs the after-landing commands of `config` in `root` at base head
+  `commit` unless they last ran there: `:ran` or `:current`.
+  """
+  @spec run(Path.t(), keyword(), String.t()) :: :ran | :current
+  def run(root, config, commit) do
+    commands = config[:after_landing] || []
+    marker = marker(root)
+
+    cond do
+      commands == [] ->
+        :current
+
+      File.read(marker) == {:ok, commit} ->
+        :current
+
+      true ->
+        keys = Enum.map(commands, &key/1)
+        Enum.each(commands, &step(root, config, commit, &1, keys))
+        File.mkdir_p!(Path.dirname(marker))
+        File.write!(marker, commit)
+        :ran
+    end
+  end
+
+  defp step(root, config, commit, [exe | args] = argv, keys) do
+    started = System.monotonic_time(:millisecond)
+    {out, status} = cmd(root, exe, args)
+    seconds = div(System.monotonic_time(:millisecond) - started, 1_000)
+    shown = Enum.join(argv, " ")
+
+    Ash.create!(
+      Event,
+      %{
+        repo_root: root,
+        kind: "after_landing",
+        data: %{"command" => shown, "head" => commit, "exit" => status, "seconds" => seconds}
+      },
+      action: :record
+    )
+
+    key = key(argv)
+
+    if status == 0 do
+      Inbox.close(root, key, keys -- [key])
+    else
+      reason =
+        "after-landing command `#{shown}` exited #{status} at #{String.slice(commit, 0, 12)}:\n" <>
+          tail(out)
+
+      Inbox.alert(root, config, %{
+        kind: "after_landing",
+        addressee: "orchestrator",
+        reason: reason,
+        evidence: "the land log and the after_landing events of #{root}",
+        key: key
+      })
+
+      Inbox.revise(root, key, reason)
+    end
+  end
+
+  defp cmd(root, exe, args) do
+    task =
+      Task.async(fn ->
+        try do
+          System.cmd(exe, args, cd: root, stderr_to_stdout: true)
+        rescue
+          error -> {Exception.message(error), 127}
+        end
+      end)
+
+    case Task.yield(task, @timeout_ms) || Task.shutdown(task, :brutal_kill) do
+      {:ok, result} -> result
+      _ -> {"ran past #{div(@timeout_ms, 1_000)} s", 124}
+    end
+  end
+
+  defp key(argv), do: "after-landing: " <> Enum.join(argv, " ")
+
+  defp tail(out) do
+    out |> String.split("\n", trim: true) |> Enum.take(-@tail_lines) |> Enum.join("\n")
+  end
+
+  defp marker(root) do
+    common = Git.run!(root, ["rev-parse", "--path-format=absolute", "--git-common-dir"])
+    Path.join([common, "lagrange", "after-landing"])
+  end
+end

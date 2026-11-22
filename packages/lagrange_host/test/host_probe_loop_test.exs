@@ -1,4 +1,4 @@
-# protects: `mix host.probe --loop` reads, as the loop owner and through the remote, every tool, kernel facility, engine and sign-in a loop run needs, prints one row per item with the command that moves a failure forward, runs no agent CLI command but `claude auth status --json`, and fails when a row fails, asking a pool account that is another user's sign-in as that user (deployment/FR-251/S1 to S6, SCR-003 S6, deployment/FR-255/S4)
+# protects: `mix host.probe --loop` reads, as the loop owner and through the remote, every tool, kernel facility, engine and sign-in a loop run needs, prints one row per item with the command that moves a failure forward, runs no agent CLI command but `claude auth status --json`, and fails when a row fails, asking a pool account that is another user's sign-in as that user (deployment/FR-251/S1 to S6, SCR-003 S6, deployment/FR-255/S4, deployment/FR-499/S1 to S2: a host whose rows name `assets` starts the Playwright browser once and names the shared libraries it lacks)
 defmodule LagrangeHost.HostProbeLoopTest do
   # Sync: cwd -- the task reads the declaration from the working directory
   use ExUnit.Case, async: false
@@ -567,6 +567,65 @@ defmodule LagrangeHost.HostProbeLoopTest do
       {out, result} = probe(bare, root, [])
 
       assert out =~ ~r/^fail dev1:skill:lagrange .*lagrange-lane-protocol/m, out
+      assert out =~ "next: mix host.converge --host dev"
+      assert {:error, _} = result
+    end
+  end
+
+  describe "deployment/FR-499" do
+    @describetag subject: "LagrangeHost.LoopProbe.items/4"
+
+    @shell ".cache/ms-playwright/chromium_headless_shell-1200/chrome-headless-shell-linux64/chrome-headless-shell"
+
+    defp assets!(root) do
+      loop = Path.join(root, "ops/ansible/inventory/group_vars/all/loop.yml")
+
+      File.write!(
+        loop,
+        String.replace(File.read!(loop), "branch: develop}", "branch: develop, assets: assets}")
+      )
+    end
+
+    defp shell!(dir, body) do
+      path = Path.join(dir, "homes/dev1/" <> @shell)
+      File.mkdir_p!(Path.dirname(path))
+      File.write!(path, "#!/bin/sh\necho \"dev1 shell $*\" >> \"$STUB_LOG\"\n#{body}\n")
+      File.chmod!(path, 0o755)
+    end
+
+    @tag scenario: "deployment/FR-499/S1"
+    test "a row with assets starts the installed browser once, and a host without one is not asked",
+         %{tmp_dir: dir} do
+      root = setup_host(dir, [])
+      {out, :ok} = probe(dir, root, [])
+      refute out =~ ~r/dev1:browser /, out
+
+      assets!(root)
+      {out, :ok} = probe(dir, root, [])
+      assert out =~ ~r/^warn dev1:browser .*not installed/m, out
+
+      shell!(dir, "exit 0")
+      {out, :ok} = probe(dir, root, [])
+      assert out =~ ~r/^ok dev1:browser /m, out
+
+      assert Enum.filter(calls(dir), &String.starts_with?(&1, "dev1 shell ")) ==
+               ["dev1 shell --headless --dump-dom about:blank"]
+    end
+
+    @tag scenario: "deployment/FR-499/S2"
+    test "a browser that lacks a shared library fails naming it, with the converge as the next step",
+         %{tmp_dir: dir} do
+      root = setup_host(dir, [])
+      assets!(root)
+
+      shell!(dir, """
+      echo "chrome-headless-shell: error while loading shared libraries: libnspr4.so: cannot open shared object file: No such file or directory" >&2
+      exit 127
+      """)
+
+      {out, result} = probe(dir, root, [])
+
+      assert out =~ ~r/^fail dev1:browser .*lacks the shared libraries libnspr4\.so;/m, out
       assert out =~ "next: mix host.converge --host dev"
       assert {:error, _} = result
     end

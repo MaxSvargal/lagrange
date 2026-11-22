@@ -172,4 +172,53 @@ defmodule Lagrange.Platform.Release.TemplateTest do
     assert message =~ product
     assert message =~ framework
   end
+
+  defp lock(dir, name, ash, boundary) do
+    path = Path.join(dir, name)
+
+    File.write!(path, """
+    %{
+      "ash": {:hex, :ash, "#{ash}", "x", [:mix], [], "hexpm", "y"},
+      "boundary": {:hex, :boundary, "#{boundary}", "x", [:mix], [], "hexpm", "y"},
+      "jason": {:hex, :jason, "1.4.4", "x", [:mix], [], "hexpm", "y"}
+    }
+    """)
+
+    path
+  end
+
+  @tag subject: "Lagrange.Platform.Release.Template.build/3/lock-drift-message"
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  test "two locks that differ on ash are named with both versions and the fix", %{tmp_dir: dir} do
+    product = lock(dir, "product.lock", "3.37.2", "0.12.0")
+    kernel = lock(dir, "kernel.lock", "3.37.7", "0.12.0")
+
+    assert [{"ash", "3.37.2", "3.37.7"}] = drift = Template.lock_drift(product, kernel)
+    message = Template.drift_message(drift)
+
+    assert message =~ "ash"
+    assert message =~ "3.37.2"
+    assert message =~ "3.37.7"
+    assert message =~ "mix deps.update ash"
+    assert Template.lock_drift(product, product) == []
+  end
+
+  @tag subject: "Lagrange.Platform.Release.Template.build/3/product-lock"
+  test "the build resolves from the product's lock" do
+    {_dir, _args, env} = Template.build(product_paths(), Mix.Project.deps_path())
+    lock = Path.expand(Mix.Project.config()[:lockfile] || "mix.lock")
+    assert {"LAGRANGE_TEMPLATE_LOCKFILE", lock} in env
+  end
+
+  @standalone Lagrange.Platform.Standalone
+
+  @tag subject: "Lagrange.Platform.Release.Template.build/3/standalone-migration"
+  test "the build adds no standalone migration, and the kit lists it only while the standalone project is in use" do
+    {_dir, args, _env} = Template.build([], Mix.Project.deps_path())
+    in_use? = Code.ensure_loaded?(@standalone) and @standalone.project_in_use?()
+    listed = Enum.filter(LagrangeTestKit.migration_paths(), &(&1 =~ "dev/standalone"))
+
+    assert Enum.filter(migration_paths(args), &(&1 =~ "dev/standalone")) == []
+    assert listed != [] == in_use?
+  end
 end

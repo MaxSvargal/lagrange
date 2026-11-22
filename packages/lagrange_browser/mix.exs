@@ -52,7 +52,7 @@ defmodule LagrangeBrowser.MixProject do
       {:boundary, "~> 0.10", runtime: false},
       {:gatehouse, path: "../../packages/gatehouse", only: :test},
       {:lagrange_site, path: "../lagrange_site", env: Mix.env()},
-      {:ex_sandbox, github: "FoundryStack/ex_sandbox", tag: "v1.12.2", override: true},
+      {:ex_sandbox, github: "FoundryStack/ex_sandbox", tag: "v1.13.0", override: true},
       {:thousand_island, "~> 1.5"},
       {:jason, "~> 1.2"},
       {:lazy_html, "~> 0.1"},

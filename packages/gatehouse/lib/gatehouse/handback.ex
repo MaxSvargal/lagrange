@@ -22,6 +22,7 @@ defmodule Gatehouse.Handback do
 
   alias Gatehouse.{Base, Config, Gates, PackageSurface, Verdicts}
   alias Gatehouse.Handback.{Checks, Host, Report, Slot}
+  alias Gatehouse.HeavyRun.Remote
   alias Gatehouse.Tests.{Lanes, Repeat}
 
   @tail 40
@@ -325,11 +326,12 @@ defmodule Gatehouse.Handback do
   defp command(nil), do: ["mix", "gatehouse.run", "prepush", "--json"]
   defp command(host), do: host.fast
 
-  # The loop host `handback:` in `.gatehouse.exs` names, or nil.
+  # The loop host `handback:` in `.gatehouse.exs` names, by `host:` or by the
+  # seat `seat:` names in the seats the heavy router reads (`gates/FR-068`), or nil.
   defp loop_host(root) do
     section = Config.section(:handback, root)
 
-    case {section[:host], section[:path]} do
+    case {section[:host] || seat_host(section[:seat], root), section[:path]} do
       {nil, _path} ->
         {:ok, nil}
 
@@ -342,6 +344,12 @@ defmodule Gatehouse.Handback do
          "hand-back: `handback: [host:]` in .gatehouse.exs needs `path:`, the host's prepush checkout"}
     end
   end
+
+  defp seat_host(name, root) when is_binary(name) and name != "" do
+    Enum.find_value(Remote.seats(root), fn seat -> if seat.name == name, do: seat.host end)
+  end
+
+  defp seat_host(_name, _root), do: nil
 
   defp say_split(_root, nil) do
     Mix.shell().info(

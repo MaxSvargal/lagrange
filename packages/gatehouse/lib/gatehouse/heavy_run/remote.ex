@@ -27,15 +27,21 @@ defmodule Gatehouse.HeavyRun.Remote do
 
   @type seat :: %{name: String.t(), host: String.t(), repo: String.t(), remote: String.t()}
 
-  @doc "The remote seats `root`'s `.gatehouse.exs` names."
-  @spec seats(Path.t() | nil) :: [seat()]
-  def seats(nil), do: []
+  @doc """
+  The remote seats `root`'s `.gatehouse.exs` names, then the host file's.
+  `host_first: true` puts the host file's seats first, each group in its
+  order: the lander's remote proof asks the fleet's check hosts before the
+  host it runs on (`coding-loop/FR-682/S5`).
+  """
+  @spec seats(Path.t() | nil, keyword()) :: [seat()]
+  def seats(root, opts \\ [])
+  def seats(nil, _opts), do: []
 
-  def seats(root) do
-    if Gatehouse.Config.env("GATEHOUSE_LOCAL_ONLY") == "1", do: [], else: configured(root)
+  def seats(root, opts) do
+    if Gatehouse.Config.env("GATEHOUSE_LOCAL_ONLY") == "1", do: [], else: configured(root, opts)
   end
 
-  defp configured(root) do
+  defp configured(root, opts) do
     config = Gatehouse.Config.read(root)
     handback = Keyword.get(config, :handback, [])
 
@@ -48,7 +54,16 @@ defmodule Gatehouse.HeavyRun.Remote do
           List.wrap(seat(handback[:host], handback, handback))
       end
 
-    Enum.uniq_by(own ++ host_seats(root), & &1.name)
+    host = host_seats(root)
+    seats = Enum.uniq_by(own ++ host, & &1.name)
+
+    if opts[:host_first] == true do
+      names = MapSet.new(host, & &1.name)
+      {first, rest} = Enum.split_with(seats, &MapSet.member?(names, &1.name))
+      first ++ rest
+    else
+      seats
+    end
   rescue
     _ -> []
   end
@@ -114,6 +129,7 @@ defmodule Gatehouse.HeavyRun.Remote do
   def gate("prepush"), do: "prepush"
   def gate("mix precommit"), do: "precommit"
   def gate("step:" <> _ = kind), do: kind
+  def gate("precommit-step:" <> _ = kind), do: kind
   def gate(_kind), do: nil
 
   @doc "`seat`'s report, from this process's 30 s cache or asked now."

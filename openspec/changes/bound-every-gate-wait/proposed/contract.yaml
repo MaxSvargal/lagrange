@@ -1,0 +1,48 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1397/S1
+    test: test/gatehouse/child_test.exs
+    app: gatehouse
+  - id: testing/FR-1397/S2
+    test: test/gatehouse/child_test.exs
+    app: gatehouse
+  - id: testing/FR-1397/S3
+    test: test/gatehouse/child_test.exs
+    app: gatehouse
+  - id: testing/FR-1397/S4
+    test: test/gatehouse/child_test.exs
+    app: gatehouse
+  - id: testing/FR-1397/S5
+    test: test/gates/bare_child_test.exs
+    app: ops
+  - id: testing/FR-1398/S1
+    test: test/gatehouse/gates_overload_test.exs
+    app: gatehouse
+  - id: testing/FR-1398/S2
+    test: test/gatehouse/heavy_route_test.exs
+    app: gatehouse
+  - id: testing/FR-1399/S1
+    test: test/gatehouse/gates_heartbeat_test.exs
+    app: gatehouse
+  - id: testing/FR-1400/S1
+    test: test/gatehouse/gates_working_directory_test.exs
+    app: gatehouse
+  - id: testing/FR-1400/S2
+    test: test/gatehouse/gates_working_directory_test.exs
+    app: gatehouse
+  - id: testing/FR-1400/S3
+    test: test/gates/bare_child_test.exs
+    app: ops
+  - id: testing/FR-1401/S1
+    test: test/gatehouse/gates_overload_test.exs
+    app: gatehouse
+  - id: testing/FR-1401/S2
+    test: test/gatehouse/gates_overload_test.exs
+    app: gatehouse

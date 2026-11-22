@@ -94,6 +94,10 @@ defmodule Lagrange.Hosting.Extension do
   def endpoint_plugs, do: [{Lagrange.Hosting.Web.ColdStart, []}]
 
   @impl Lagrange.Extension
+  def rehearsal_rewrites,
+    do: [{"reencrypt_credentials", &Hosting.ReencryptCredentials.rehearsal_rewrite/2}]
+
+  @impl Lagrange.Extension
   def operator_commands do
     [
       {"db.provisioner", {Lagrange.Hosting.Provisioner, :run},
@@ -156,6 +160,7 @@ defmodule Lagrange.Hosting.Extension do
            variable: "LAGRANGE_TENANT_DB_HOST",
            former: ["<APP>_DB_HOST"],
            required_in: [:prod],
+           example: "localhost",
            parse: &if(Path.type(&1) == :absolute, do: nil, else: &1)
          ],
          socket_dir: [
@@ -163,6 +168,7 @@ defmodule Lagrange.Hosting.Extension do
            variable: "LAGRANGE_TENANT_DB_HOST",
            former: ["<APP>_DB_HOST"],
            required_in: [:prod],
+           example: "localhost",
            parse: &if(Path.type(&1) == :absolute, do: &1)
          ],
          port: [
@@ -170,6 +176,7 @@ defmodule Lagrange.Hosting.Extension do
            variable: "LAGRANGE_TENANT_DB_PORT",
            former: ["<APP>_DB_PORT"],
            required_in: [:prod],
+           example: "5432",
            parse: &String.to_integer/1
          ],
          username: [
@@ -186,7 +193,14 @@ defmodule Lagrange.Hosting.Extension do
          maintenance_database: [type: :string, default: "postgres"]
        ]},
       {:ash_sandbox, AshSandbox.EncryptedSecret,
-       [key: [type: :string, variable: "SANDBOX_CREDENTIAL_KEY", required_in: [:prod]]]}
+       [
+         key: [
+           type: :string,
+           variable: "SANDBOX_CREDENTIAL_KEY",
+           required_in: [:prod],
+           example: Base.encode64(<<0::256>>)
+         ]
+       ]}
     ] ++ deployment_rows()
   end
 
@@ -465,7 +479,8 @@ defmodule Lagrange.Hosting.Extension do
       is_binary(gateway) ->
         [
           {ExSandbox.Mechanism.Gateway,
-           socket_path: gateway, on_hello: {Hosting.BootRecovery, :on_hello, []}}
+           socket_path: gateway, on_hello: {Hosting.BootRecovery, :on_hello, []}},
+          Hosting.Beam.Links
         ]
 
       env(:recover_sandboxes_at_boot?, true) ->

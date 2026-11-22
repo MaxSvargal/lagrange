@@ -77,6 +77,12 @@ fun LagrangeWeb.Interaction.surfaces/0
 fun LagrangeWeb.Interaction.tiers/0
 fun LagrangeWeb.InternalEndpoint.Guard.loopback?/1
 fun LagrangeWeb.InternalEndpoint.Guard.verify!/1
+fun LagrangeWeb.Layouts.auth/1
+fun LagrangeWeb.Layouts.flash_group/1
+fun LagrangeWeb.Layouts.theme_hash/0
+fun LagrangeWeb.Live.PasskeyOffer.notice/1
+fun LagrangeWeb.Live.PasskeyOffer.on_mount/4
+fun LagrangeWeb.Live.PasskeyOffer.session/1
 fun LagrangeWeb.Live.PasskeysLive.studio_path/1
 fun LagrangeWeb.Plugs.BackgroundAnswer.document/1
 fun LagrangeWeb.Plugs.BackgroundAnswer.document_header/0
@@ -197,6 +203,8 @@ module LagrangeWeb.Interaction
 module LagrangeWeb.Interaction.Telemetry
 module LagrangeWeb.InternalEndpoint
 module LagrangeWeb.InternalEndpoint.Guard
+module LagrangeWeb.Layouts
+module LagrangeWeb.Live.PasskeyOffer
 module LagrangeWeb.Live.PasskeysLive
 module LagrangeWeb.Plugs.BackgroundAnswer
 module LagrangeWeb.Plugs.ContentSecurityPolicy

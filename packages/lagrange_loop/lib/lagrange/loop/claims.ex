@@ -22,9 +22,8 @@ defmodule Lagrange.Loop.Claims do
   @spec read(Path.t()) :: %{String.t() => String.t()}
   def read(root) do
     with remote when is_binary(remote) <- IdClaims.remote(root),
-         {:ok, changes} <- IdClaims.list(root, remote, @prefix) do
-      for change <- changes,
-          info = IdClaims.info(root, remote, change, @prefix),
+         {:ok, infos} <- IdClaims.infos(root, remote, @prefix) do
+      for {change, info} <- infos,
           not lapsed?(info),
           into: %{},
           do: {change, holder(info)}

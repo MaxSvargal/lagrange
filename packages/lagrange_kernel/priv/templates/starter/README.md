@@ -32,6 +32,9 @@ there before `mix host.converge`. `mix lagrange.host.playbook` rewrites
 `ops/ansible/site.yml` from the extensions the product registers; run it
 again after installing one.
 
+`mix release` writes `COMMIT` into the release with the commit it was built
+from; the host's build refuses a release whose `COMMIT` names another.
+
 ## Next steps
 
 Each package's usage rules and DSL cheat sheets say what to declare next:

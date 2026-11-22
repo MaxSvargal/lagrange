@@ -7,6 +7,9 @@
 - name: Restrict the image
   ansible.builtin.file:
     path: "{{ lagrange_img.image }}"
+    get_checksum: false
+    get_mime: false
+    get_attributes: false
     owner: root
     group: root
     mode: "0600"
@@ -60,8 +63,8 @@
   ansible.builtin.file:
     path: "{{ lagrange_img.root }}"
     state: directory
-    owner: "{{ lagrange_product }}"
-    group: "{{ lagrange_product }}"
+    owner: "{{ lagrange_img.owner | default(lagrange_product) }}"
+    group: "{{ lagrange_img.owner | default(lagrange_product) }}"
     mode: "{{ lagrange_img.mode }}"
 
 - name: What backs the mount

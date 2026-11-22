@@ -450,7 +450,8 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
            "fun LagrangeWeb.OrganizationController.join/2",
            "fun LagrangeWeb.OrganizationHTML.join_offers/1",
            "fun Lagrange.Platform.TestSupport.Generators.Accounts.domain_offer/0"
-         ]}
+         ]},
+        {"6abd493d", &Upgrade.runtime_deps_env/1}
       ]
     end
 
