@@ -52,17 +52,11 @@ defmodule Lagrange.Loop.Test.StewardCase do
     })
   end
 
-  @doc "The decision-log rows at `path` as maps of its own header's columns, oldest first."
-  def log_rows(path) do
-    case File.read(path) do
-      {:ok, text} ->
-        [header | lines] = String.split(text, "\n", trim: true)
-        columns = String.split(header, "\t")
-        Enum.map(lines, &(columns |> Enum.zip(String.split(&1, "\t")) |> Map.new()))
-
-      {:error, _} ->
-        []
-    end
+  @doc "The steward's ledger decisions of `ctx.root` as maps of their data, oldest first."
+  def log_rows(ctx) do
+    for entry <- Lagrange.Loop.Orchestrator.list(ctx.root, kind: "decision"),
+        entry.data["actor"] == "steward",
+        do: entry.data
   end
 
   @doc "One steward pass over `ctx` with the fake actions, replying `replies`."

@@ -159,7 +159,7 @@ defmodule Lagrange.Loop.Config do
     stall_retries: 2,
     stall_cooldown_minutes: 30
   ]
-  @orchestrator [brief_bytes: 8192, presence_minutes: 30, handoff: []]
+  @orchestrator [brief_bytes: 8192, presence_minutes: 30, delegate_after: 3, handoff: []]
   @handoff [on_compaction: true, context_tokens: 250_000, landings: 5]
 
   @skills [
@@ -171,6 +171,9 @@ defmodule Lagrange.Loop.Config do
 
   @impl true
   def key, do: :loop
+
+  @doc false
+  def stores, do: Lagrange.Loop.State.stores()
 
   @impl true
   def validate(section) do
@@ -347,7 +350,9 @@ defmodule Lagrange.Loop.Config do
   end
 
   # `orchestrator:` (`coding-loop/FR-196`): the byte cap of the brief's body
-  # and the minutes within which an act names its person on the presence line.
+  # and the minutes within which an act names its person on the presence line;
+  # `delegate_after:` (`coding-loop/FR-702`), the count of a repeated decision
+  # shape that the skill proposes to delegate.
   # `handoff:` (`coding-loop/FR-198`) holds the three hand-off triggers, each
   # `nil` for off: `on_compaction:` a boolean, `context_tokens:` and
   # `landings:` positive whole numbers.

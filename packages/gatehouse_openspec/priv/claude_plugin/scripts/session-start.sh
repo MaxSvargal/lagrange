@@ -17,7 +17,12 @@
 # client's acts and its hand-off client file carry (coding-loop/FR-197,
 # coding-loop/FR-198). A kit checkout the checkout's own `lagrange-path`
 # file names is the steps' LAGRANGE_PATH and is exported to the session the
-# same way (verification/FR-1300).
+# same way (verification/FR-1300). A session started as the orchestrator
+# (the plugin's lagrange-orchestrator agent, or LAGRANGE_ROLE=orchestrator)
+# also starts `brief --orchestrator --opening --json --read-only` in the
+# background into _build/lagrange_opening.json, never waited on, under the
+# session's own MIX_ENV (dev when unset), never the gates' test store
+# (coding-loop/FR-704).
 set -u
 
 input=$(cat)
@@ -41,6 +46,7 @@ while [ "$dir" != / ] && [ ! -f "$dir/.gatehouse.exs" ]; do dir=$(dirname "$dir"
 [ -f "$dir/.gatehouse.exs" ] || exit 0
 cd "$dir" || exit 0
 
+loop_env=${MIX_ENV:-dev}
 export MIX_ENV=${MIX_ENV:-test}
 stamp=_build/gatehouse_prepared
 log=_build/gatehouse_prepare.log
@@ -118,6 +124,18 @@ for link in _build deps; do
   fi
   rm -f "$stamp"
 done
+
+agent=$(jq -r '.agent_type // .agent // ""' <<<"$input" 2>/dev/null || true)
+case "$agent" in *lagrange-orchestrator) role=orchestrator ;; *) role=${LAGRANGE_ROLE:-} ;; esac
+if [ "$role" = orchestrator ]; then
+  mkdir -p _build
+  (
+    trap - EXIT
+    trap '' HUP
+    MIX_ENV=$loop_env mix lagrange.loop brief --orchestrator --opening --json --read-only >_build/lagrange_opening.json.tmp 2>/dev/null &&
+      mv _build/lagrange_opening.json.tmp _build/lagrange_opening.json
+  ) </dev/null >/dev/null 2>&1 &
+fi
 
 if [ -f "$stamp" ] && [ -d deps ] && [ "$(cat "$stamp")" = "$want" ]; then
   output=$(mix gatehouse.githooks 2>&1) || failed gatehouse.githooks "$output"

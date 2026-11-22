@@ -56,6 +56,7 @@ defmodule Gatehouse.Config do
     :preflight,
     :handback,
     :persons,
+    :stores,
     :ceilings,
     :land,
     :extensions

@@ -30,7 +30,7 @@ defmodule Lagrange.Loop.StewardPolicyTest do
     assert pass(ctx) == []
     refute_received {:steward, :land, _}
 
-    assert [start, result] = log_rows(ctx.log)
+    assert [start, result] = log_rows(ctx)
     assert start["what"] =~ "start land"
     assert result["what"] =~ "result land" and result["what"] =~ "land done"
 
@@ -57,7 +57,7 @@ defmodule Lagrange.Loop.StewardPolicyTest do
 
     assert pass(ctx) == []
     refute_received {:steward, _, _}
-    assert log_rows(ctx.log) == []
+    assert log_rows(ctx) == []
   end
 
   @tag scenario: "coding-loop/FR-365/S2"
@@ -88,7 +88,7 @@ defmodule Lagrange.Loop.StewardPolicyTest do
              Digest.entries(ctx.root, DateTime.utc_now())
 
     assert listed =~ "firewall" and listed =~ diff
-    assert log_rows(ctx.log) == []
+    assert log_rows(ctx) == []
   end
 
   test "a converge whose check changes only listed roles converges", ctx do
@@ -117,7 +117,7 @@ defmodule Lagrange.Loop.StewardPolicyTest do
 
     assert [{"policy", {:error, reason}}] = pass(ctx)
     refute_received {:steward, _, _}
-    assert log_rows(ctx.log) == []
+    assert log_rows(ctx) == []
 
     assert [%{key: key, addressee: "person", reason: text}] = Inbox.items(ctx.root)
     assert key == Digest.key(DateTime.utc_now())

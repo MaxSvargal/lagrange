@@ -10,6 +10,7 @@
   ],
   "skills": ["./usage-rules/skills/", "./priv/claude_plugin/skills/"],
   "hooks": "./priv/claude_plugin/hooks/hooks.json",
+  "agents": ["./priv/claude_plugin/agents/lagrange-orchestrator.md"],
   "author": {
     "name": "Gatehouse"
   }

@@ -1,0 +1,22 @@
+kind	class	lifetime	reader	home	schema	writer	path	merge	identity	duplicate_of	legacy
+spec	truth	the project	every agent and person	git	openspec spec	archive of a change	openspec/specs/**/spec.md	rewrite	
+change	truth	the project	every agent and person	git	openspec change	a person or the planner	openspec/changes/*/proposal.md	rewrite	
+task	truth	the project	every agent and person	git	tasks.md	the coder and task_commit	openspec/changes/*/tasks.md	rewrite	
+lane	run	until archived	the loop and the orchestrators	loop store	ledger entry	ledger put lane	table:ledger_entries	database	at=inserted_at repo=repo_root change=data.change task=data.task requirement=data.requirement actor=data.actor session=session kind=kind source=surface
+merge	run	until archived	the loop and the orchestrators	loop store	ledger entry	ledger put merge	table:ledger_entries	database	at=inserted_at repo=repo_root change=data.change task=data.task requirement=data.requirement actor=data.actor session=session kind=kind source=surface
+decision	run	until archived	the loop and the orchestrators	loop store	ledger entry	ledger put decision	table:ledger_entries	database	at=inserted_at repo=repo_root change=data.change task=data.task requirement=data.requirement actor=data.actor session=session kind=kind source=surface
+plan	run	until archived	the loop and the orchestrators	loop store	ledger entry	ledger put plan	table:ledger_entries	database	at=inserted_at repo=repo_root change=data.change task=data.task requirement=data.requirement actor=data.actor session=session kind=kind source=surface
+handoff	run	until archived	the loop and the orchestrators	loop store	handoff record	handoff	table:ledger_entries	database	at=inserted_at repo=repo_root change=data.change task=data.task requirement=data.requirement actor=data.actor session=session kind=kind source=surface
+event	run	until archived	the loop and the orchestrators	loop store	event	the runner	table:events	database	at=inserted_at repo=repo_root change=change task=task requirement=null actor=null session=null kind=kind source=null
+standing	truth	the project	the loop and the orchestrators	.gatehouse.exs	standing entry	a person	.gatehouse.exs	rewrite	
+hold	run	until lifted	the loop and the orchestrators	loop store	hold	pause --change	table:holds	database	at=inserted_at repo=repo change=target task=null requirement=null actor=by session=null kind=hold source=lifts
+claim	run	until released	the loop and the orchestrators	loop store	claim	claim	refs/claims/*	none	at=ref_date repo=remote change=ref_name task=null requirement=null actor=holder session=null kind=claim source=null
+preference	preference	the person	that person's sessions	Claude memory	memory front matter	the person's session	~/.claude/projects/*/memory/*.md	none	
+decisions	view	until re-rendered	a person or a tool	decisions.tsv	view decisions	view decisions	~/.claude/orchestrator/decisions.tsv	rewrite	
+queue	view	until re-rendered	a person or a tool	merge-queue.md	view queue	view queue	~/.claude/orchestrator/merge-queue.md	rewrite	
+hosts	local	the person	the orchestrator and hosts check	$XDG_CONFIG_HOME/lagrange	hosts.json	hosts add	$XDG_CONFIG_HOME/lagrange/hosts.json	none			true
+verdict-stream	telemetry	the host	the ask stream	/var/lib/lagrange/verdicts	verdict stream line	Lagrange.Loop.Verdicts	/var/lib/lagrange/verdicts/stream.jsonl	none	at=at repo=- change=- task=- requirement=- actor=- session=- kind=- source=-
+client-handoff	local	the session	the next orchestrator session	beside the session	orchestrator handoff	Lagrange.Loop.ClientHandoff	<session-dir>/orchestrator-handoff.json	none			true
+state-reported	local	the host	Lagrange.Loop.StateReporter	the state dir	last reported state	Lagrange.Loop.StateReporter	<state-dir>/state-reported.json	none			true
+design	truth	the project	every agent and person	the tree	openspec design	a person or the planner	openspec/changes/*/design.md	rewrite
+rehearsal	truth	the change	the loop	the tree	rehearsal	Lagrange.Loop.Rehearsal	openspec/changes/*/rehearsal.txt	rewrite

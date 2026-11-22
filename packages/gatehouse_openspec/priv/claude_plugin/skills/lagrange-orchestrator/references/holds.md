@@ -3,15 +3,17 @@
 A loop that stands still raises no item. Silence is the symptom to look
 for, so check for it yourself.
 
-1. **Record every hold you place.** A pause, a breaker lift, a claim on a
-   change, a priority freeze or a deferred task gets one row in the
-   orchestrator's holds register, outside the repository: what is held,
-   why, and the condition that lifts it ("load below 32", "lane hands
-   back", "archive lands", "operator sends files"). A hold without a
-   lift condition is not placed.
-2. **Each cycle, read why work waits.** Read the register, the loop's
-   held reasons for every waiting change (`status`, the watch's log), and
-   the host load. Lift every hold whose condition is met at once. An idle
+1. **Place every hold in the loop store.** Hold a change with
+   `pause --change NAME --lifts COND --reason TEXT`. COND is
+   `landed:CHANGE` (its archive lands), `handed_back:CHANGE` (its lane
+   hands back), `at:TIME` (an ISO 8601 time) or `person:TEXT` ("operator
+   sends files"); the watch lifts the first three itself, and you lift a
+   `person:` hold with `resume --change NAME` once it is met. A
+   condition no reader can test is refused, so a hold without a lift is
+   never placed.
+2. **Each cycle, read why work waits.** Read the holds in `status` (each
+   with its lift, who placed it and its age), the loop's held reasons
+   for every waiting change (the watch's log), and the host load. Lift every hold whose condition is met at once. An idle
    host with waiting work means a cause to answer now, not later.
 3. **A landing includes its archive.** When a change's last task closes,
    archive it in the same landing. A landed, unarchived change blocks
@@ -29,8 +31,8 @@ for, so check for it yourself.
    before its gate run: ceilings and gates move on the base, and a lane
    proven on an old base fails at landing.
 7. **Server loops are the default.** A local lane is the exception: it
-   claims its change in the register and releases the claim when it
-   hands back.
+   takes its change with `claim CHANGE` and gives it back with
+   `release CHANGE` when it hands back.
 8. **Measure before you blame.** When a gate run is slow, read its step
    timings and the host load first. Contention and static steps can cost
    more than the tests.

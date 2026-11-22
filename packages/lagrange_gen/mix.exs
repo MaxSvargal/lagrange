@@ -65,6 +65,7 @@ defmodule LagrangeGen.MixProject do
       gatehouse(),
       {:lagrange_app, path: "../lagrange_app"},
       {:lagrange_test_kit, path: "../lagrange_test_kit", only: :test},
+      {:gatehouse_openspec, path: "../gatehouse_openspec", only: :test},
       {:ash_postgres, "~> 2.0", only: :test},
       {:phoenix_live_view, "~> 1.0", only: :test},
       {:igniter, "~> 0.6", optional: true},

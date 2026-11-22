@@ -69,6 +69,15 @@ defmodule Lagrange.Loop.IdleRedAlarm do
     Enum.reverse(sent)
   end
 
+  @doc "What stands for the repository at `root` over the stream at `path`, read-only."
+  @spec standing(Path.t(), Path.t()) :: [alert()]
+  def standing(root, path) do
+    rows = Verdicts.read(path)
+
+    for a <- standing(rows) ++ items(root, rows),
+        do: %{key: a.key, since: iso(a.since), text: a.text}
+  end
+
   defp keep(alarms, _key, nil), do: alarms
   defp keep(alarms, key, last), do: Map.put(alarms, key, last)
 

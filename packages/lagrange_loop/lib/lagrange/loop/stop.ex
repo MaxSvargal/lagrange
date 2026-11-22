@@ -56,7 +56,7 @@ defmodule Lagrange.Loop.Stop do
         target: "change:#{change}",
         reason: "paused: " <> (opts[:reason] || "paused"),
         by: by,
-        lifts: "resume --change #{change}"
+        lifts: opts[:lifts] || "resume --change #{change}"
       },
       action: :place
     )

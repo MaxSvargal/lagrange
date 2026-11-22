@@ -130,6 +130,24 @@ carries it: `verification/FR-1010` makes the status check report it.
   be in the bullet list that follows the paragraph citing it. The
   reference was reworded to quote the requirements' clauses.
 
+## Decisions made while running the live tier
+
+- 2026-11-22, the operator: "Accept. Sonnet must pass. Tune it if
+  needed." A live scenario passes when at most one run in three fails;
+  every run is `claude -p --model sonnet`. A run varies with the model,
+  so three of three in one run was not repeatable.
+- 2026-11-22, the operator: "Keep chatting in the operator's language
+  and test it in English only. All artifacts and files only in English.
+  Chat in language of request." FR-123/S2 sends English messages and
+  checks that the question is English and that the draft holds no
+  letter outside the Latin script; no file of the repository, the tests
+  included, holds another language.
+- An oracle removes a rule from every place the plugin states it (both
+  skills and their references), and a fixture carries no hint the rule
+  would give: the stale refusal names only the revs, the park item only
+  its findings, and the red lane's id collides only in the trial merge
+  with a base that moved after the lane branched.
+
 ## Alternatives rejected
 
 - **The skill in `usage-rules/skills/`.** No manifest change, but

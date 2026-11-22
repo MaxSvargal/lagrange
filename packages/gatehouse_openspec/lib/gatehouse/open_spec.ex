@@ -58,6 +58,11 @@ defmodule Gatehouse.OpenSpec do
   def paths,
     do: [[:root], [:trees], [:sources], [:unlinked], [:bytes], [:lock], [:refs], [:cited]]
 
+  @doc false
+  @spec stores() :: [map()]
+  def stores,
+    do: Gatehouse.Store.table(Application.app_dir(:gatehouse_openspec, "priv/stores.tsv"))
+
   @impl Gatehouse.Config.Section
   def handback(merged, root, base), do: Gatehouse.OpenSpec.Renumber.run(merged, root, base)
 
@@ -157,6 +162,8 @@ defmodule Gatehouse.OpenSpec do
     [
       Gatehouse.OpenSpec.ChangeShape,
       Gatehouse.OpenSpec.ChangeFiles,
+      Gatehouse.OpenSpec.ChangeFolder,
+      Gatehouse.Store.Journals,
       Gatehouse.OpenSpec.Consumers,
       Gatehouse.OpenSpec.Validity,
       Gatehouse.OpenSpec.Ids,
@@ -174,6 +181,7 @@ defmodule Gatehouse.OpenSpec do
       Gatehouse.OpenSpec.RaiseDecided,
       Gatehouse.OpenSpec.ArchiveIndex,
       Gatehouse.OpenSpec.ArchiveBinaries,
+      Gatehouse.OpenSpec.HostAddresses,
       Gatehouse.OpenSpec.ObligationLock,
       Gatehouse.OpenSpec.SpecRefs,
       Gatehouse.OpenSpec.CitedIds,

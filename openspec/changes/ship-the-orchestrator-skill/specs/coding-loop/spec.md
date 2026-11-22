@@ -104,10 +104,10 @@ repository text in English.
 - **WHEN** the session runs one turn
 - **THEN** its final message holds one question block with at least two options, a consequence for each and a line starting "Recommended:", and the stub recorded a call that moves the approved change before that message
 
-#### Scenario: the operator's language {#coding-loop/FR-123/S2}
-- **GIVEN** an operator message in Russian and the setup of S1
+#### Scenario: the request's language in chat, English in the repository {#coding-loop/FR-123/S2}
+- **GIVEN** operator messages in English and the setup of S1
 - **WHEN** the session asks its question and writes the answer it gets into the draft
-- **THEN** the question is in Russian and the text written under `openspec/changes/` holds no Cyrillic
+- **THEN** the question is in English, the answer is in a file under `openspec/changes/`, and no text written there holds a letter outside the Latin script
 
 ### Requirement: `coding-loop/FR-124` - the orchestrator leaves the escalation list to the person
 

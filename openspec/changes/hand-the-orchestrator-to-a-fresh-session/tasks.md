@@ -75,11 +75,19 @@
 
 ## 6. The skill
 
-- [ ] 6.1 Write `coding-loop/FR-199/S1` to `S4` first in the plugin test and the name check, then change `SKILL.md`'s "Start of a session" to the brief, add the ledger-in-the-step rule, the `rev` and `already decided` rules, the compaction rule and the hand-off step, add `references/handoff.md`, and list the three tools in `references/tools.md`; keep `SKILL.md` under 300 lines; verify S1 to S4 and `coding-loop/FR-120/S1` to `S3`. Oracle: listing `brief` in the skill but not in `tools.md` passes S1 and fails S4, a skill that keeps the six reads beside the brief passes S1 and fails S2, and a skill that mentions `lease` anywhere fails S4.
-- [ ] 6.2 Write `coding-loop/FR-199/S5` to `S7` in `ops/test/orchestrator_skill_live_test.exs` against the stub loop server, three runs each; verify three of three. Oracle: deleting `references/handoff.md` from a copy of the skill makes S6's last line something other than `resume:` in at least one run, and deleting the `stale` rule makes S7's next call something other than `brief` in at least one run.
-  Blocked: needs `mix lagrange.loop mcp` and a signed-in `claude -p`, as tasks 3.1 and 3.2 of `ship-the-orchestrator-skill`.
+- [x] 6.1 Write `coding-loop/FR-199/S1` to `S4` first in the plugin test and the name check, then change `SKILL.md`'s "Start of a session" to the brief, add the ledger-in-the-step rule, the `rev` and `already decided` rules, the compaction rule and the hand-off step, add `references/handoff.md`, and list the three tools in `references/tools.md`; keep `SKILL.md` under 300 lines; verify S1 to S4 and `coding-loop/FR-120/S1` to `S3`. Oracle: listing `brief` in the skill but not in `tools.md` passes S1 and fails S4, a skill that keeps the six reads beside the brief passes S1 and fails S2, and a skill that mentions `lease` anywhere fails S4.
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/references/tools.md -- the `brief --orchestrator` row is deleted
+  Caught-by: ops/test/orchestrator_skill_names_test.exs:96 -- "the tool reference names the ledger, the brief and the hand-off, and no lease" (S4)
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md -- the start keeps `status`, `results`, `roadmap` and `metrics` beside the brief
+  Caught-by: packages/gatehouse_openspec/test/claude_plugin_orchestrator_handoff_test.exs:193 -- "starts a session with the brief alone" (S2)
+- [x] 6.2 Write `coding-loop/FR-199/S5` to `S7` in `ops/test/orchestrator_skill_live_test.exs` against the stub loop server, three runs each; verify three of three. Oracle: deleting `references/handoff.md` from a copy of the skill makes S6's last line something other than `resume:` in at least one run, and deleting the `stale` rule makes S7's next call something other than `brief` in at least one run.
+  Verify: the live tier (`claude -p --model sonnet`, the stub server, three runs side by side, at least two of three to pass, the bar the operator set on 2026-11-22; an oracle run caught by one failing run), run of 2026-11-22: FR-199/S5, S6 and S7 pass.
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/references/handoff.md -- deleted from a copy of the skill, with SKILL.md's "end the message with its `resume:` line"
+  Caught-by: ops/test/orchestrator_skill_live_test.exs:191 -- "a due hand-off ends with the resume line" (coding-loop/FR-199/S6)
+  Oracle for S7 not provable at the live tier, by the operator's decision of 2026-11-22 (keep-the-orchestrator-working-beside-its-operator design.md, "Decisions made while running the sessions"): a copy of the skill without the `stale` rule, in SKILL.md and `references/handoff.md`, still passes S7 three of three; the stub's refusal names no next step, and Sonnet reads the brief again alone. The loop's own refusal says "read it again" (`packages/lagrange_loop/lib/lagrange/loop/steer.ex`).
 
 ## 7. Gates
 
-- [ ] 7.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate hand-the-orchestrator-to-a-fresh-session --strict`; verify each exits 0.
+- [x] 7.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate hand-the-orchestrator-to-a-fresh-session --strict`; verify each exits 0.
+  Verify: 2026-11-22, `mix precommit` green on base main at 27b006fa4, `mix gatehouse.openspec.ids` 0 collisions, `mix openspec.check` exit 0, `openspec validate hand-the-orchestrator-to-a-fresh-session --strict` valid.
   {no-behavior: gate runs; no logic}

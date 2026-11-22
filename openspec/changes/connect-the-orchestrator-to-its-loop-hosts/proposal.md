@@ -166,3 +166,25 @@ None.
   a week: at least 90% while a host is reachable.
 - Questions a new operator asks to learn what the orchestrator can do,
   in the first session: zero in the live eval.
+
+## Amendment 2026-11-22 (one opening read)
+
+Task 0.1 of `keep-the-orchestrator-working-beside-its-operator`, approved
+by the person on 2026-11-22.
+
+Removed:
+
+- `coding-loop/FR-407` and `coding-loop/FR-408` with their scenarios and
+  contract entries. `coding-loop/FR-199` makes `brief --orchestrator` the
+  only state read at a session's start, so a separate `dashboard` command
+  contradicts it. The picture is now the `opening:` block of `brief
+  --orchestrator --opening` (`coding-loop/FR-693`), and the opening
+  message is `coding-loop/FR-694`. The `dashboard` command and its MCP
+  tool are gone; task 2.1's module became that block.
+- The FR-408 parts of tasks 3.1, 3.3 and 4.1; they stay as written and
+  their notes name what they no longer cover. A task line is kept, since
+  the task ledger keeps every task.
+
+Added:
+
+- `keep-the-orchestrator-working-beside-its-operator` to `depends_on`.

@@ -175,6 +175,8 @@ These rules hold for every task, on every host. Your product's own skills and pr
   `mix gatehouse.lane.note KIND "TEXT"`, KIND `decision`, `question`,
   `base-finding` or `blocker`. It lands at once in the lane's report,
   outside git, so a refused last call loses nothing.
+- A lesson goes through `mix lagrange.lessons add`, never an edit of
+  `openspec/lessons.tsv`; `mix gatehouse.stores` names every writer.
 
 ## Hand-back
 
