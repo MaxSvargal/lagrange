@@ -280,3 +280,7 @@ MEASURED 2026-11-20 in this repository at `origin/main` `8369bcc8e` (read only):
 ## From the gaps between a change's task commits (`keep-claims-and-runs-in-step-with-main`)
 
 MEASURED 2026-11-20 on Lagrange `origin/main` (commits since 2026-11-01 carrying `Change:` and `Task:` trailers, gap = time between consecutive task commits of the same change): n = 765, p50 0.13 h, p75 0.42 h, p90 2.5 h, p95 21.2 h, p99 84.9 h; 694 gaps (90.7%) at most 3 h, 700 at most 6 h, 6 between 3 h and 6 h, 33 over 24 h. The knee is 3 h, so `claim_lapse` keeps its 6 h default (twice the knee). Record: the change's design, Decision 1.
+
+## From the share walk of a loop host converge (`share-only-what-drifted-in-a-loop-host-converge`)
+
+MEASURED 2026-11-22 on loop host dev1, reported by the orchestrator: `mix host.converge --host dev-server --tags loop_host` took about 30 minutes, about 25 of them in the loop_host task that shares the checkout's directory with the loop group; it walked `~/loops`, about 152 GB, with `find`, `chgrp` and `chmod` on a converge where nothing had changed. MEASURED 2026-11-22 02:57 MSK on dev1, read only (`ls`, `stat`): `~/loops` holds the checkouts `resher` and `lagrange`, the loop root `_loop` (`accounts`, `gates`, `proofs`, `slots`, `turns`, `warm`, `worktrees`) and the view roots `resher.loop` and `lagrange.loop`; the slot pools `_loop/slots/lagrange-8671cc63` and `_loop/slots/resher-95382337` hold 305 and 33 entries; `~/loops` and both pools are group `resher`, mode `drwxrwsr-x`. Record: the change's proposal, Evidence.
