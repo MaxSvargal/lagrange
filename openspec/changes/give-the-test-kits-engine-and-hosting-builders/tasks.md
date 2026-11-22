@@ -18,7 +18,9 @@
 
 ## 5. Tags
 
-- [ ] 5.1 Tag `LagrangeWeb.Layouts` and `LagrangeWeb.Live.PasskeyOffer` `tier: :public` and `LagrangeGen` `tier: :extension`, run `mix gatehouse.api --write`, and add `test/lagrange_web_kit/stated_tiers_test.exs` and `test/lagrange_gen/stated_tier_test.exs`. Verify: both tests pass in their packages, and `mix gatehouse.api` reports no drift. Oracle: `platform/FR-332/S1` and `S2` pass. {tokens: 15000}
+- [x] 5.1 Tag `LagrangeWeb.Layouts` and `LagrangeWeb.Live.PasskeyOffer` `tier: :public` and `LagrangeGen` `tier: :extension`, run `mix gatehouse.api --write`, and add `test/lagrange_web_kit/stated_tiers_test.exs` and `test/lagrange_gen/stated_tier_test.exs`. Verify: both tests pass in their packages, and `mix gatehouse.api` reports no drift. Oracle: `platform/FR-332/S1` and `S2` pass. {tokens: 15000}
+  Fault-injection: packages/lagrange_web_kit/lib/lagrange_web/live/passkey_offer.ex -- the `tier: :public` tag left off
+  Caught-by: packages/lagrange_web_kit/test/lagrange_web_kit/stated_tiers_test.exs (platform/FR-332/S1)
 
 ## 6. Gates
 
