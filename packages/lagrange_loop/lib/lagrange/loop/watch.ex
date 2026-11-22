@@ -1544,7 +1544,14 @@ defmodule Lagrange.Loop.Watch do
   end
 
   # The cgroup of this process names the unit it runs in, under a systemd user manager.
-  defp own_unit, do: Reap.unit("self")
+  defp own_unit do
+    with {:ok, text} <- File.read("/proc/self/cgroup"),
+         [_, unit] <- Regex.run(~r/\/([^\/\s]+)\.service\s*$/, text) do
+      unit
+    else
+      _ -> nil
+    end
+  end
 
   defp oom_killed(root, config, unit, key, loop) do
     seen =
