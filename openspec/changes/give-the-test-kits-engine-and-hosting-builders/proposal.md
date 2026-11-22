@@ -2,7 +2,7 @@
 
 A product test that runs one stage, follows a stage's verdicts, picks the run port's adapter or starts a sandbox has no kit call for it, so the product builds the fixture from the engine's and hosting's internal modules. Each internal rename then breaks the product's tests, and each reach counts against its tier ceiling (`testing/FR-293`).
 
-- Axonn's `axonn@3c750c545:apps/axonn/test/support/engine/reuse_harness.ex:41-56` is a copy of the engine's own `packages/lagrange_engine/test/support/stage_harness.ex:33-54`. It calls `Executor`, `Key` and `Reuse`, all tagged `:internal`. It runs the engine's fixture pipeline `Lagrange.Engine.Test.ReusePipeline`, which lives in the engine's `test/support` and reaches a product only because that directory is compiled in every `:test` build.
+- Axonn's `axonn@3c750c545:apps/axonn/test/support/engine/reuse_harness.ex:41-56` is a copy of the engine's own `lagrange@3e3ad4dfb:packages/lagrange_engine/test/support/stage_harness.ex:33-54`. It calls `Executor`, `Key` and `Reuse`, all tagged `:internal`. It runs the engine's fixture pipeline `Lagrange.Engine.Test.ReusePipeline`, which lives in the engine's `test/support` and reaches a product only because that directory is compiled in every `:test` build.
 - Axonn's `axonn@3c750c545:apps/axonn/test/support/verdicts.ex:7-47` builds `Check.Verdict` structs and calls `Checks.judge/4`, `route/5` and `failures/2`, all internal.
 - Axonn's `axonn@3c750c545:apps/axonn/test/support/dispatcher.ex:122-131` defaults the run port to `Lagrange.Engine.Port.Live`, which is internal. The product needs a per-test choice of adapter.
 - Axonn's hosting helpers reach four untagged modules: `Attachments`, `Beam.Slice`, `Lifecycle` and `OperationRecord`. `state-the-public-surface` sorted them as move-off, a product test reaching into an internal module, and left them "until a later change covers them". This is that change.
@@ -67,7 +67,7 @@ None.
 
 - **Lagrange**
   - `packages/lagrange_engine/mix.exs:64` compiles `test/support` in every `:test` build, a product's included.
-  - `packages/lagrange_engine/test/support/fixtures/reuse_pipeline.ex:1` defines `Lagrange.Engine.Test.ReusePipeline`.
+  - `lagrange@3e3ad4dfb:packages/lagrange_engine/test/support/fixtures/reuse_pipeline.ex:1` defines `Lagrange.Engine.Test.ReusePipeline`.
   - `packages/lagrange_resource/mix.exs:31` does the same for `packages/lagrange_resource/test/support/lagrange/resource/test/isolation.ex`, which reads the exceptions from the product's glue alone (`:84-85`).
   - `packages/lagrange_engine/lib/lagrange/engine/check/verdict.ex:7` tags `Check.Verdict` `:internal`.
   - `packages/lagrange_engine/lib/lagrange/engine/port/agent_runs.ex:220-224` reads the adapter through `Lagrange.Config`, so a per-test choice already works under `with_config/2`.
