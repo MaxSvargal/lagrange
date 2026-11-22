@@ -1,6 +1,6 @@
 ## ADDED Requirements
 
-### Requirement: `testing/FR-1488` - an agent's heavy test command runs through the heavy queue, one run per tree and command
+### Requirement: `testing/FR-1490` - an agent's heavy test command runs through the heavy queue, one run per tree and command
 
 Under `GATEHOUSE_ACTOR` `agent` or `runner`, a `mix test` command whose
 arguments match an entry of the repository's `heavy:` list (by default the
@@ -11,17 +11,17 @@ enqueue whose key matches a queued or running run SHALL wait on that run's id
 and exit with its code, and SHALL NOT start a second run. A command no
 `heavy:` entry matches SHALL run as today.
 
-#### Scenario: a duplicate joins the running one {#testing/FR-1488/S1}
+#### Scenario: a duplicate joins the running one {#testing/FR-1490/S1}
 - **GIVEN** an agent's `mix test --only local_play` running through the queue in a worktree
 - **WHEN** a second agent command with the same argv starts in the same worktree on the same tree
 - **THEN** no second run starts, the second command waits on the first run's id, and it exits with that run's code
 
-#### Scenario: a heavy command started directly is routed {#testing/FR-1488/S2}
+#### Scenario: a heavy command started directly is routed {#testing/FR-1490/S2}
 - **GIVEN** `GATEHOUSE_ACTOR=agent` and a repository whose `heavy:` list names `local_play`
 - **WHEN** the agent runs `mix test --only local_play` in Bash
 - **THEN** the hook runs it as `mix gatehouse.heavy enqueue -- mix test --only local_play` and waits on its id
 
-#### Scenario: a light command is untouched {#testing/FR-1488/S3}
+#### Scenario: a light command is untouched {#testing/FR-1490/S3}
 - **GIVEN** the same setting
 - **WHEN** the agent runs `mix test test/one_test.exs`
 - **THEN** it runs directly as today

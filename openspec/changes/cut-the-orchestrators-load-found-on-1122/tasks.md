@@ -11,11 +11,11 @@
 
 ## 3. Heavy work through admission (target: 0 duplicate heavy runs in one tree, from 2; 0 agent heavy runs outside the queue)
 
-- [ ] 3.1 Write `testing/FR-1488/S1` to `S3` first in `packages/gatehouse/test/gatehouse/heavy_run_join_test.exs` and the hook case in `packages/gatehouse/test/gatehouse/hooks/heavy_route_test.exs`, with a stub heavy command that sleeps on a state file. S1 and S2 are red on the base, which starts a second run. Then key runs by tree and argv and route matching agent commands (design D5). Verify S1 to S3. Oracle: a key without the tree joins runs of different trees.
+- [ ] 3.1 Write `testing/FR-1490/S1` to `S3` first in `packages/gatehouse/test/gatehouse/heavy_run_join_test.exs` and the hook case in `packages/gatehouse/test/gatehouse/hooks/heavy_route_test.exs`, with a stub heavy command that sleeps on a state file. S1 and S2 are red on the base, which starts a second run. Then key runs by tree and argv and route matching agent commands (design D5). Verify S1 to S3. Oracle: a key without the tree joins runs of different trees.
 
 ## 4. Check host refresh (target: 0 stale lane-gate landings, from 44 stale rows in 3 days; check-host share is measured by `count-a-hosts-effective-cores-in-its-load-rules`)
 
-- [ ] 4.1 Write `deployment/FR-546/S1` and `S2` first in `packages/lagrange_host/test/lane_gate_refresh_test.exs`, with a fixture mirror, a seat clone and a stubbed heavy queue. S1 is red on the base, which proves the head as sent. Then add the admission merge to `lagrange-lane-gate` (design D6). Verify S1 and S2.
+- [ ] 4.1 Write `deployment/FR-549/S1` and `S2` first in `packages/lagrange_host/test/lane_gate_refresh_test.exs`, with a fixture mirror, a seat clone and a stubbed heavy queue. S1 is red on the base, which proves the head as sent. Then add the admission merge to `lagrange-lane-gate` (design D6). Verify S1 and S2.
 
 ## 5. Batching (target: 0.5 or fewer prepush runs per landed lane, from 1.0)
 

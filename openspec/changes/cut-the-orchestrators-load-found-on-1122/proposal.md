@@ -104,7 +104,7 @@ drafts among them, and specifies only the gaps nothing covers.
 ### 3. Agent-launched heavy work goes through the host's admission
 
 - **An agent's heavy test command runs through the heavy queue, one run
-  per tree and command** (`testing/FR-1488`). MEASURED 2026-11-22 on dev1:
+  per tree and command** (`testing/FR-1490`). MEASURED 2026-11-22 on dev1:
   one loop lane ran two identical molecule containers
   (`mix test --only local_play`, about 170 ansible plays) in one worktree
   at load 220 on 16 cores, and other lanes' gates timed out.
@@ -116,7 +116,7 @@ drafts among them, and specifies only the gaps nothing covers.
 ### 4. The check host routes and refreshes its work
 
 - **A lane-gate prepush that waited proves its head on the current base**
-  (`deployment/FR-546`). The 178 lane gate proves the head as sent, so a
+  (`deployment/FR-549`). The 178 lane gate proves the head as sent, so a
   train that waited hours lands stale (44 stale rows in 3 days).
   Approved `keep-a-run-whose-base-moved` (`deployment/FR-409`) does this
   for the loop host's `lagrange-prepush`, not for `lagrange-lane-gate`.
@@ -217,8 +217,8 @@ None.
 
 - `coding-loop`: `coding-loop/FR-756`, `FR-757`, `FR-758`, `FR-759`,
   `FR-760`, `FR-761`, `FR-762`, `FR-763` (added).
-- `testing`: `testing/FR-1488`, `testing/FR-1489` (added).
-- `deployment`: `deployment/FR-546`, `deployment/FR-547`,
+- `testing`: `testing/FR-1490`, `testing/FR-1489` (added).
+- `deployment`: `deployment/FR-549`, `deployment/FR-547`,
   `deployment/FR-548` (added).
 - `verification`: `verification/FR-1394` (added).
 

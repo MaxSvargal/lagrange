@@ -49,7 +49,7 @@ entry of `@takes` in `lagrange.loop.ex` and adds `:kind` and `:change` to
 
 ### D5. A duplicate heavy run is a join
 
-`testing/FR-1488` keys a run by `{tree, argv}` in `Gatehouse.HeavyRun`. An
+`testing/FR-1490` keys a run by `{tree, argv}` in `Gatehouse.HeavyRun`. An
 enqueue whose key matches a queued or running run returns that run's id to
 `wait`. The agent hook rewrites the Bash command only when the repository's
 `heavy:` list matches, so the list is the repository's setting and not
@@ -57,7 +57,7 @@ package data.
 
 ### D6. The lane gate refreshes as the loop prepush does
 
-`deployment/FR-546` takes the merge step of `deployment/FR-409` into
+`deployment/FR-549` takes the merge step of `deployment/FR-409` into
 `lagrange-lane-gate` at admission.
 
 ### D7. The watch calls the batch command, it adds no lander

@@ -61,10 +61,10 @@ scenarios:
   - id: coding-loop/FR-763/S1
     test: test/lagrange/loop/hand_back_waiters_test.exs
     app: lagrange_loop
-  - id: deployment/FR-546/S1
+  - id: deployment/FR-549/S1
     test: test/lane_gate_refresh_test.exs
     app: lagrange_host
-  - id: deployment/FR-546/S2
+  - id: deployment/FR-549/S2
     test: test/lane_gate_refresh_test.exs
     app: lagrange_host
   - id: deployment/FR-547/S1
@@ -79,13 +79,13 @@ scenarios:
   - id: deployment/FR-548/S2
     test: test/gatehouse/open_spec/lane_new_warm_test.exs
     app: gatehouse_openspec
-  - id: testing/FR-1488/S1
+  - id: testing/FR-1490/S1
     test: test/gatehouse/heavy_run_join_test.exs
     app: gatehouse
-  - id: testing/FR-1488/S2
+  - id: testing/FR-1490/S2
     test: test/gatehouse/heavy_run_join_test.exs
     app: gatehouse
-  - id: testing/FR-1488/S3
+  - id: testing/FR-1490/S3
     test: test/gatehouse/heavy_run_join_test.exs
     app: gatehouse
   - id: testing/FR-1489/S1
