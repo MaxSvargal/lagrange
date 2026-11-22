@@ -902,7 +902,6 @@ assets/FR-011/S1  # owner: @maxsvargal until: 2027-01-26
 deployment/FR-004/S1  # owner: @maxsvargal until: 2027-01-30
 deployment/FR-091/S1  # owner: @maxsvargal until: 2027-01-30
 deployment/FR-091/S2  # owner: @maxsvargal until: 2027-01-30
-deployment/FR-091/S5  # owner: @maxsvargal until: 2027-01-30
 engine/FR-428/S2  # owner: @maxsvargal until: 2027-01-26
 metering/FR-022/S3  # owner: @maxsvargal until: 2027-01-26
 metering/FR-027/S1  # owner: @maxsvargal until: 2027-01-26

@@ -44,11 +44,11 @@ defmodule LagrangeHost.GatewayStatusTest do
     File.chmod!(path, 0o755)
   end
 
-  defp reader(ctx, args) do
+  defp reader(ctx, args, env \\ []) do
     System.cmd("python3", ["-I", @script | args],
       env: [
         {"PATH", ctx.bin <> ":" <> System.get_env("PATH")},
-        {"LAGRANGE_GATEWAY_UNIT", @gateway}
+        {"LAGRANGE_GATEWAY_UNIT", @gateway} | env
       ],
       stderr_to_stdout: true
     )
@@ -150,5 +150,100 @@ defmodule LagrangeHost.GatewayStatusTest do
       assert missing["item"] == "lagrange-status"
       assert missing["detail"] =~ "is not on the host"
     end
+  end
+
+  describe "deployment/FR-343/S1" do
+    @describetag scenario: "deployment/FR-343/S1"
+
+    test "the gateway item names the release it runs and fails when the serving one locks another",
+         %{tmp_dir: dir} = ctx do
+      gateway_unit(ctx, "active")
+      gateways = Path.join(dir, "gateway")
+      serving = Path.join(dir, "opt/releases/abc")
+      File.mkdir_p!(gateways)
+      File.mkdir_p!(serving)
+      File.mkdir_p!(Path.join(dir, "opt/deployed"))
+      File.ln_s!("../releases/abc", Path.join(dir, "opt/deployed/current"))
+      File.ln_s!("1.12.2-732afe772cea", Path.join(gateways, "current"))
+      File.write!(Path.join(serving, "GATEWAY_ID"), "1.12.3-0d155f54cae9\n")
+      env = [{"LAGRANGE_GATEWAY_ROOT", gateways}, {"LAGRANGE_ROOT", Path.join(dir, "opt")}]
+
+      assert {out, 1} = reader(ctx, ["gateway"], env)
+
+      assert out ==
+               "fail gateway #{@gateway} active (active), 4 restarts; runs 1.12.2-732afe772cea, " <>
+                 "the serving release locks 1.12.3-0d155f54cae9; mix host.gateway switches it\n"
+
+      File.write!(Path.join(serving, "GATEWAY_ID"), "1.12.2-732afe772cea\n")
+
+      assert {"ok gateway #{@gateway} active (active), 4 restarts, runs 1.12.2-732afe772cea\n", 0} ==
+               reader(ctx, ["gateway"], env)
+    end
+
+    test "an empty gateway root reads as the unit's state alone", %{tmp_dir: dir} = ctx do
+      gateway_unit(ctx, "active")
+      File.ln_s!("1.12.2-732afe772cea", Path.join(dir, "current"))
+
+      assert {"ok gateway #{@gateway} active (active), 4 restarts\n", 0} ==
+               System.cmd("python3", ["-I", @script, "gateway"],
+                 cd: dir,
+                 env: [
+                   {"PATH", ctx.bin <> ":" <> System.get_env("PATH")},
+                   {"LAGRANGE_GATEWAY_UNIT", @gateway},
+                   {"LAGRANGE_GATEWAY_ROOT", ""}
+                 ],
+                 stderr_to_stdout: true
+               )
+    end
+  end
+
+  describe "deployment/FR-343/S2" do
+    @describetag scenario: "deployment/FR-343/S2"
+
+    test "a difference while a deploy holds the lock warns that a deploy is in progress",
+         %{tmp_dir: dir} = ctx do
+      gateway_unit(ctx, "active")
+      gateways = Path.join(dir, "gateway")
+      serving = Path.join(dir, "opt/releases/abc")
+      File.mkdir_p!(gateways)
+      File.mkdir_p!(serving)
+      File.mkdir_p!(Path.join(dir, "opt/deployed"))
+      File.ln_s!("../releases/abc", Path.join(dir, "opt/deployed/current"))
+      File.ln_s!("1.12.2-732afe772cea", Path.join(gateways, "current"))
+      File.write!(Path.join(serving, "GATEWAY_ID"), "1.12.3-0d155f54cae9\n")
+      lock = Path.join(dir, "deploy.lock")
+      File.write!(lock, "")
+      hold(lock)
+
+      env = [
+        {"LAGRANGE_GATEWAY_ROOT", gateways},
+        {"LAGRANGE_ROOT", Path.join(dir, "opt")},
+        {"LAGRANGE_DEPLOY_LOCK", lock}
+      ]
+
+      assert {out, 0} = reader(ctx, ["gateway"], env)
+
+      assert out ==
+               "warn gateway #{@gateway} active (active), 4 restarts; runs 1.12.2-732afe772cea, " <>
+                 "the serving release locks 1.12.3-0d155f54cae9; deploy in progress\n"
+    end
+  end
+
+  defp hold(lock) do
+    holder =
+      Port.open({:spawn_executable, System.find_executable("python3")}, [
+        :binary,
+        args: [
+          "-I",
+          "-c",
+          "import fcntl, sys; f = open(sys.argv[1]); fcntl.flock(f, fcntl.LOCK_EX); " <>
+            "print('held', flush=True); sys.stdin.read()",
+          lock
+        ]
+      ])
+
+    assert_receive {^holder, {:data, "held\n"}}, 30_000
+    on_exit(fn -> if Port.info(holder), do: Port.close(holder) end)
+    holder
   end
 end

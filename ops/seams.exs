@@ -480,6 +480,8 @@
       "links a host's previous release to a sibling release, as the host's does, never an ancestor",
     "packages/lagrange_host/test/host_escrow_init_test.exs" =>
       "links a sibling repository to prove a key directory reached through it still counts as inside, never an ancestor",
+    "packages/lagrange_host/test/gateway_status_test.exs" =>
+      "links a host's current release to a sibling release and the gateway's `current` to a release name, never an ancestor",
     "packages/lagrange_host/test/host_health_script_test.exs" =>
       "links a host's current release and slots to sibling releases, never an ancestor",
     "packages/lagrange_host/test/lagrange_status_test.exs" =>
