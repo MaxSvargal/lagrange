@@ -116,6 +116,25 @@ defmodule Lagrange.Loop.OpeningTest do
     assert [_ | _] = JSON.decode!(block)
   end
 
+  test "metrics name the targets a change missed", %{dir: dir} do
+    {root, profile, verdicts} = fixture(dir, %{})
+
+    Ash.create!(
+      Lagrange.Loop.Store.Event,
+      %{
+        repo_root: root,
+        kind: "turn",
+        change: "c",
+        data: %{"role" => "coder", "wall_ms" => 10_000, "tool_wait_ms" => 6000}
+      },
+      action: :record
+    )
+
+    metrics = section(Opening.build(root, profile, opts(dir, verdicts)), "metrics")["data"]
+
+    assert metrics["missed"] == [%{"change" => "c", "misses" => ["wait"]}]
+  end
+
   @tag scenario: "coding-loop/FR-693/S2"
   test "a failing source is named, not filled", %{dir: dir} do
     {root, profile, verdicts} = fixture(dir, %{"add-a-thing" => draft("2026-11-20")})

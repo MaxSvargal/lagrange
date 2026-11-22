@@ -61,7 +61,13 @@ defmodule Lagrange.Loop.Opening do
   defp metrics(root, now) do
     %{
       "current" => Status.metrics(root, 7, now),
-      "previous" => Status.metrics(root, 7, DateTime.add(now, -7 * @day, :second))
+      "previous" => Status.metrics(root, 7, DateTime.add(now, -7 * @day, :second)),
+      "missed" =>
+        for(
+          row <- Status.by_change(root, 7, now),
+          row["misses"] != [],
+          do: %{"change" => row["change"], "misses" => row["misses"]}
+        )
     }
   end
 

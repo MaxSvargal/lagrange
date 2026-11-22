@@ -48,9 +48,11 @@
 
 - [x] 5.1 Write `coding-loop/FR-704/S2` first, then make `session-start.sh` start the background `--opening` run for orchestrator sessions only; verify S2; oracle: a hook that checks only the agent and not `LAGRANGE_ROLE` fails a Codex session in task 6.2.
   Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/scripts/session-start.sh -- the opening run starts for every session
-  Caught-by: packages/gatehouse_openspec/test/claude_plugin/opening_hook_test.exs:81 -- "a lane session prepares nothing" (coding-loop/FR-704/S2)
+  Caught-by: packages/gatehouse_openspec/test/claude_plugin/opening_hook_test.exs:83 -- "a lane session prepares nothing" (coding-loop/FR-704/S2)
   Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/scripts/session-start.sh -- the role read from the agent only, not LAGRANGE_ROLE
-  Caught-by: packages/gatehouse_openspec/test/claude_plugin/opening_hook_test.exs:80 -- "a lane session prepares nothing" (coding-loop/FR-704/S2)
+  Caught-by: packages/gatehouse_openspec/test/claude_plugin/opening_hook_test.exs:81 -- "a lane session prepares nothing" (coding-loop/FR-704/S2)
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/scripts/session-start.sh -- the opening run under the gates' MIX_ENV=test store
+  Caught-by: packages/gatehouse_openspec/test/claude_plugin/opening_hook_test.exs:83 -- "a lane session prepares nothing" (coding-loop/FR-704/S2)
 - [x] 5.2 Add the plugin's `agents/lagrange-orchestrator.md`, which loads the skill and nothing else; check that the plugin manifest loads it in Claude Code, and record how Codex and Cursor start the skill instead.
   {no-behavior: agent definition and manifest entry; `claude plugin validate` passes; Codex and Cursor start through `LAGRANGE_ROLE=orchestrator` and the skill by name, recorded in references/tools.md}
 

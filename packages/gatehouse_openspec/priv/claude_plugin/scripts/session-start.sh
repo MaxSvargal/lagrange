@@ -20,7 +20,8 @@
 # same way (verification/FR-1300). A session started as the orchestrator
 # (the plugin's lagrange-orchestrator agent, or LAGRANGE_ROLE=orchestrator)
 # also starts `brief --orchestrator --opening --json --read-only` in the
-# background into _build/lagrange_opening.json, never waited on
+# background into _build/lagrange_opening.json, never waited on, under the
+# session's own MIX_ENV (dev when unset), never the gates' test store
 # (coding-loop/FR-704).
 set -u
 
@@ -45,6 +46,7 @@ while [ "$dir" != / ] && [ ! -f "$dir/.gatehouse.exs" ]; do dir=$(dirname "$dir"
 [ -f "$dir/.gatehouse.exs" ] || exit 0
 cd "$dir" || exit 0
 
+loop_env=${MIX_ENV:-dev}
 export MIX_ENV=${MIX_ENV:-test}
 stamp=_build/gatehouse_prepared
 log=_build/gatehouse_prepare.log
@@ -130,7 +132,7 @@ if [ "$role" = orchestrator ]; then
   (
     trap - EXIT
     trap '' HUP
-    mix lagrange.loop brief --orchestrator --opening --json --read-only >_build/lagrange_opening.json.tmp 2>/dev/null &&
+    MIX_ENV=$loop_env mix lagrange.loop brief --orchestrator --opening --json --read-only >_build/lagrange_opening.json.tmp 2>/dev/null &&
       mv _build/lagrange_opening.json.tmp _build/lagrange_opening.json
   ) </dev/null >/dev/null 2>&1 &
 fi

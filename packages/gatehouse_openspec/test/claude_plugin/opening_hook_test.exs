@@ -18,7 +18,7 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.OpeningHookTest do
 
     File.write!(Path.join(bin, "mix"), """
     #!/usr/bin/env bash
-    echo "$*" >> "#{dir}/mix.log"
+    echo "${MIX_ENV:-} $*" >> "#{dir}/mix.log"
     [ "$1" = lagrange.loop ] && echo '{"state_hash":"h1"}' && echo started > "#{dir}/brief.fifo"
     exit 0
     """)
@@ -53,7 +53,8 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.OpeningHookTest do
           [
             {"PATH", ctx.bin <> ":" <> System.get_env("PATH")},
             {"CLAUDE_PROJECT_DIR", ctx.checkout},
-            {"LAGRANGE_ROLE", nil}
+            {"LAGRANGE_ROLE", nil},
+            {"MIX_ENV", nil}
           ] ++ env
       )
 
@@ -78,13 +79,29 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.OpeningHookTest do
     start(ctx, %{}, [{"LAGRANGE_ROLE", "orchestrator"}])
 
     assert started(ctx.fifo) == {"started\n", 0}
-    assert briefs(ctx.log) == ["lagrange.loop brief --orchestrator --opening --json --read-only"]
+
+    assert briefs(ctx.log) == [
+             "dev lagrange.loop brief --orchestrator --opening --json --read-only"
+           ]
   end
 
   test "the orchestrator agent prepares the opening without LAGRANGE_ROLE", ctx do
     start(ctx, %{agent_type: "gatehouse-openspec:lagrange-orchestrator"})
 
     assert started(ctx.fifo) == {"started\n", 0}
-    assert briefs(ctx.log) == ["lagrange.loop brief --orchestrator --opening --json --read-only"]
+
+    assert briefs(ctx.log) == [
+             "dev lagrange.loop brief --orchestrator --opening --json --read-only"
+           ]
+  end
+
+  test "the opening reads the session's own environment, never the gates' test store", ctx do
+    start(ctx, %{}, [{"LAGRANGE_ROLE", "orchestrator"}, {"MIX_ENV", "prod"}])
+
+    assert started(ctx.fifo) == {"started\n", 0}
+
+    assert briefs(ctx.log) == [
+             "prod lagrange.loop brief --orchestrator --opening --json --read-only"
+           ]
   end
 end

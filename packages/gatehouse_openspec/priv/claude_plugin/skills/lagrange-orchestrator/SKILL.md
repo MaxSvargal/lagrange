@@ -42,9 +42,10 @@ any session can hand off to a fresh one (`references/handoff.md`).
 
 1. Loop mode: `brief --orchestrator` with `--opening --json` is your only
    state read: the brief, with each subject's `rev` and the loop settings, then
-   the opening block; never guess a number they hold. Lane mode:
-   `mix gatehouse.openspec.roadmap --json`, `mix gatehouse.openspec.status`,
-   `git log` of the base, open lanes.
+   the opening block; never guess a number they hold. `_build/lagrange_opening.json`,
+   prepared at session start, stands in only when its `state_hash` equals a
+   fresh `brief --orchestrator --json`'s. Lane mode: `mix gatehouse.openspec.roadmap
+   --json`, `mix gatehouse.openspec.status`, `git log` of the base, open lanes.
 2. **Hosts**, from the block's `hosts` section. With no host, ask one
    question: the SSH target and directory of the loop host, or lane mode
    here; record it with `hosts add NAME SSH DIR --default`. A `no_loop`
@@ -59,8 +60,7 @@ any session can hand off to a fresh one (`references/handoff.md`).
    observations with their sources; the drafts you recommend or will
    write; what is in work and where; then the numbered questions for the
    operator, each with your pick and each option's consequence, plus once
-   each important question an earlier session left unanswered. Every
-   figure comes from the picture; write none it does not hold.
+   each important question an earlier session left unanswered.
 
 **Placement.** Remote first: runs, `prepush`, full suites, release builds
 and staging deploys go to the loop host. Here: reads, reviews, drafts,
