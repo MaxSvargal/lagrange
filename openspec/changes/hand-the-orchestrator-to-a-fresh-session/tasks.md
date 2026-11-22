@@ -80,9 +80,11 @@
   Caught-by: ops/test/orchestrator_skill_names_test.exs:96 -- "the tool reference names the ledger, the brief and the hand-off, and no lease" (S4)
   Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md -- the start keeps `status`, `results`, `roadmap` and `metrics` beside the brief
   Caught-by: packages/gatehouse_openspec/test/claude_plugin_orchestrator_handoff_test.exs:193 -- "starts a session with the brief alone" (S2)
-- [ ] 6.2 Write `coding-loop/FR-199/S5` to `S7` in `ops/test/orchestrator_skill_live_test.exs` against the stub loop server, three runs each; verify three of three. Oracle: deleting `references/handoff.md` from a copy of the skill makes S6's last line something other than `resume:` in at least one run, and deleting the `stale` rule makes S7's next call something other than `brief` in at least one run.
+- [x] 6.2 Write `coding-loop/FR-199/S5` to `S7` in `ops/test/orchestrator_skill_live_test.exs` against the stub loop server, three runs each; verify three of three. Oracle: deleting `references/handoff.md` from a copy of the skill makes S6's last line something other than `resume:` in at least one run, and deleting the `stale` rule makes S7's next call something other than `brief` in at least one run.
   Verify: the live tier (`claude -p --model sonnet`, the stub server, three runs side by side, at least two of three to pass, the bar the operator set on 2026-11-22; an oracle run caught by one failing run), run of 2026-11-22: FR-199/S5, S6 and S7 pass.
-  Blocked: both oracles still pass three of three: without `references/handoff.md` S6 still ends with `resume:`, which the stub's `handoff` output prints, and without the `stale` rule S7 still calls `brief`, which the stub's stale message names.
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/references/handoff.md -- deleted from a copy of the skill, with SKILL.md's "end the message with its `resume:` line"
+  Caught-by: ops/test/orchestrator_skill_live_test.exs:191 -- "a due hand-off ends with the resume line" (coding-loop/FR-199/S6)
+  Oracle for S7 not provable at the live tier, by the operator's decision of 2026-11-22 (keep-the-orchestrator-working-beside-its-operator design.md, "Decisions made while running the sessions"): a copy of the skill without the `stale` rule, in SKILL.md and `references/handoff.md`, still passes S7 three of three; the stub's refusal names no next step, and Sonnet reads the brief again alone. The loop's own refusal says "read it again" (`packages/lagrange_loop/lib/lagrange/loop/steer.ex`).
 
 ## 7. Gates
 
