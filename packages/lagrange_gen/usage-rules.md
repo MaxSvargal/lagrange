@@ -19,7 +19,7 @@ Tests stand on `lagrange_test_kit`: its cases, helpers and tiers, one practice t
 
 - **lowest-layer**: test a page through `ConnCase` with a request or a LiveView, not a browser; `as_owner/2` opens the owner area; one `assert_isolated/2` (`LagrangeTestKit.TenantIsolation`) proves every isolated resource keeps to its tenant.
 - **a-clock-you-move**: code reads `LagrangeApp.Clock.now/0`; a test moves it with `freeze/1` and `advance/1`, never a sleep.
-- **wait-on-events**: `listen/1`, then `assert_event/2` or `refute_event/2`, never a poll; `capture_queries/2` and `trace_queries/2` (import `LagrangeTestKit.Queries`) read the queries a call ran.
+- **wait-on-events**: `listen/1`, then `assert_event/2` or `refute_event/2`, never a poll; `capture_queries/2` and `trace_queries/2` (import `LagrangeTestKit.Queries`) read the queries a call ran; `exunit/1` and `repo/1` (`LagrangeTestKit.Load`) scale the ExUnit and repo waits by the host load.
 - **explicit-collaborators**: `with_config/2` and `without_config/2` instead of `Application.put_env`; `allow/2` to lend that configuration to a process the application started; `stub_port/2` and `expect_port/3` for a collaborator behind a port.
 - **explicit-environment**: `with_env/1` instead of `System.put_env`.
 - **owner-per-test**: `test/test_helper.exs` calls `start_platform/1`, never a tree by hand; `DataCase` checks out a sandbox owner per test, so every module is `async: true`; never shared mode. A resource async modules share is claimed with `use Shares` and a `shares:` moduletag. A test that commits uses `committing_tenant/2`, `committed/3` and `delete_tenant!/2` (`LagrangeTestKit.Database`) so it deletes only its own tenants.
