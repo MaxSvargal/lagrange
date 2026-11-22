@@ -18,7 +18,9 @@
 
 ## 3. Recorded runs are proved in the engine
 
-- [ ] 3.1 Add `test/lagrange/engine/recorded_runs_test.exs` with its builders in the engine's `test/support`: keep, replay and cross-tenant refusal. Verify: `cd packages/lagrange_engine && mix test test/lagrange/engine/recorded_runs_test.exs`. Oracle: `engine/FR-614/S1`, `S2` and `S3` pass; with `Executor.Recording.fetch/2` reading across tenants, S3 fails. {tokens: 60000}
+- [x] 3.1 Add `test/lagrange/engine/recorded_runs_test.exs` with its builders in the engine's `test/support`: keep, replay and cross-tenant refusal. Verify: `cd packages/lagrange_engine && mix test test/lagrange/engine/recorded_runs_test.exs`. Oracle: `engine/FR-614/S1`, `S2` and `S3` pass; with `Executor.Recording.fetch/2` reading across tenants, S3 fails. {tokens: 60000}
+  Fault-injection: packages/lagrange_engine/lib/lagrange/engine/executor/recording.ex -- `fetch/2` reads with no tenant
+  Caught-by: packages/lagrange_engine/test/lagrange/engine/recorded_runs_test.exs (engine/FR-614/S3)
 
 ## 4. The isolation proof reads each resource's declaration
 
