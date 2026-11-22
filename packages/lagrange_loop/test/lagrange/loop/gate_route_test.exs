@@ -205,6 +205,42 @@ defmodule Lagrange.Loop.GateRouteTest do
     assert File.read!(check.log) =~ ~r/^route mix precommit: .*-> local/
   end
 
+  # A precommit takes a lane-gate seat on the check host, never its heavy
+  # queue (testing/FR-935): the prepushes held and queued there do not delay
+  # it (dev1 gate logs of 2026-11-21: "check-178 4006 s ... 2 held, 3 queued").
+  @tag scenario: "coding-loop/FR-723/S5"
+  test "the check host's heavy queue does not count against a precommit", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+
+    durations = %{
+      "mix precommit" => %{"seconds" => 300, "samples" => 3, "source" => "history"},
+      "prepush" => %{"seconds" => 1200, "samples" => 3, "source" => "history"}
+    }
+
+    busy = %{
+      report(10, 48, durations)
+      | "held" => [
+          %{"kind" => "prepush", "elapsed" => 0},
+          %{"kind" => "prepush", "elapsed" => 0}
+        ],
+        "queued" => List.duplicate(%{"kind" => "prepush"}, 3)
+    }
+
+    seats!(dir,
+      load: 2,
+      remote: busy,
+      history: List.duplicate({"mix precommit", 600}, 3) ++ List.duplicate({"transport", 4}, 3)
+    )
+
+    check = Gate.check(root, "precommit", "main", opts(dir, [{"REMOTE_MODE", "green"}]))
+
+    assert %{passed: true, seat: "check-178"} = check
+    assert read(dir, "gate.log") == ""
+    [first | _] = check.log |> File.read!() |> String.split("\n")
+    assert first =~ "check-178 300 s + transport 4 s = 304 s (2 held, 3 queued", first
+    assert first =~ ~r/-> check-178$/, first
+  end
+
   @tag scenario: "coding-loop/FR-723/S6"
   test "a local precommit leaves its duration, a remote one none", %{dir: dir} do
     root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})

@@ -30,13 +30,20 @@ defmodule Gatehouse.HeavyHoldBoundTest do
     pids = Path.join(context.dir, "holder-#{System.unique_integer([:positive])}.pid")
     on_exit(fn -> kill_group(pids) end)
 
+    beam_holder(context, label, """
+    System.cmd("sh", ["-c", #{inspect("echo $$ > '#{pids}'; " <> command)}],
+      into: IO.stream(),
+      stderr_to_stdout: true
+    )
+    """)
+  end
+
+  # A holder whose run is `body`, Elixir code in the holder's own VM.
+  defp beam_holder(context, label, body) do
     script = """
     Gatehouse.HeavyRun.hold(#{inspect(label)}, fn ->
       IO.puts("in")
-      System.cmd("sh", ["-c", #{inspect("echo $$ > '#{pids}'; " <> command)}],
-        into: IO.stream(),
-        stderr_to_stdout: true
-      )
+      #{body}
     end)
     """
 
@@ -164,6 +171,28 @@ defmodule Gatehouse.HeavyHoldBoundTest do
       assert status == 124, inspect({status, lines})
       assert List.last(lines) =~ "printed nothing and used no CPU for", inspect(lines)
       heard(waiter, "in")
+      assert [%{"end" => "hung"} | _] = heavy_ends(dir)
+    end
+
+    # A loop staging prepush held its seat and a test lane slot at 0% CPU with
+    # no OS child (dev1, 2026-11-21): the silence is in the holder's own VM.
+    test "a holder idle in its own VM, holding a lane slot and no OS process, ends", %{
+      tmp_dir: dir
+    } do
+      context = queue(dir)
+      bound(context, "hold_max_minutes: 0, hang_minutes: 0.05")
+
+      run =
+        beam_holder(context, "mix prepush", """
+        Gatehouse.HeavyRun.slot("lane", fn _env -> Process.sleep(:infinity) end)
+        """)
+
+      heard(run, "in")
+      {lines, status} = ended(run)
+
+      assert status == 124, inspect({status, lines})
+      assert List.last(lines) =~ "printed nothing and used no CPU for", inspect(lines)
+      assert free?(seat_port(context))
       assert [%{"end" => "hung"} | _] = heavy_ends(dir)
     end
   end
