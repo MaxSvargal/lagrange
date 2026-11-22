@@ -7,6 +7,9 @@
 - name: Restrict the image
   ansible.builtin.file:
     path: "{{ lagrange_img.image }}"
+    get_checksum: false
+    get_mime: false
+    get_attributes: false
     owner: root
     group: root
     mode: "0600"
