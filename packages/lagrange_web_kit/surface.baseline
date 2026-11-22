@@ -1,7 +1,6 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
 dead LagrangeWeb.Auth.MethodGate.call/2
 dead LagrangeWeb.Auth.MethodGate.init/1
-dead LagrangeWeb.Layouts.auth/1
 dead LagrangeWeb.Live.LocaleHook.on_mount/4
 dead LagrangeWeb.Live.MembershipHook.on_mount/4
 dead LagrangeWeb.Live.NewVersionHook.on_mount/4
@@ -19,9 +18,6 @@ dead LagrangeWeb.Shell.UI.Helpers.command/1
 dead LagrangeWeb.Shell.UI.Helpers.dynamic/1
 dead LagrangeWeb.Shell.UI.Helpers.textarea_class/2
 dead LagrangeWebKit.Routes.verify!/1
-test-only LagrangeWeb.Live.PasskeyOffer.notice/1
-test-only LagrangeWeb.Live.PasskeyOffer.on_mount/4
-test-only LagrangeWeb.Live.PasskeyOffer.session/1
 test-only LagrangeWeb.Plugs.TakePasskeyOffer.call/2
 env lib/lagrange_web.ex 3
 env lib/lagrange_web/controllers/asset_controller.ex 1

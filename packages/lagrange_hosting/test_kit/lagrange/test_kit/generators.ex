@@ -16,6 +16,8 @@ if Mix.env() == :test do
 
     alias Lagrange.Platform.TestSupport.Generators.Tenancy
 
+    @mib 1024 * 1024
+
     @doc """
     A sandbox project. Takes `scope:` (the owner and the actor), or
     `owner_ref:` (then `authorize?: false`), and `name:`.
@@ -135,6 +137,59 @@ if Mix.env() == :test do
         |> Map.put_new(:tier_reason, "a test fixture's deployment")
 
       build(Lagrange.Hosting.Deployment, :admit, inputs, actor(opts))
+    end
+
+    @doc "Makes `holder_ref`'s pending sandbox release due now and answers the attachment."
+    @spec expire_release_retry(Ecto.UUID.t()) :: Lagrange.Hosting.Attachment.t()
+    def expire_release_retry(holder_ref) do
+      {:ok, attachment} = Lagrange.Hosting.Attachments.expire_release_retry(holder_ref)
+      attachment
+    end
+
+    @doc """
+    Writes a sandbox slice in `dir` whose memory limit is `max_mb` and points
+    the calling test's slice configuration at it. Answers `dir`.
+    """
+    @spec slice(Path.t(), pos_integer()) :: Path.t()
+    def slice(dir, max_mb) do
+      File.mkdir_p!(dir)
+      File.write!(Path.join(dir, "memory.current"), "#{100 * @mib}\n")
+      File.write!(Path.join(dir, "memory.max"), "#{max_mb * @mib}\n")
+
+      LagrangeTestKit.Config.with_config(:lagrange_hosting, [
+        {Lagrange.Hosting.Beam.Slice, path: dir}
+      ])
+
+      dir
+    end
+
+    @doc """
+    Provisions and starts a sandbox for `environment` and answers its record;
+    the sandbox is destroyed when the test exits. `opts` go to
+    `Lagrange.Hosting.Provision.run/2`.
+    """
+    @spec running_sandbox(map(), keyword()) :: struct()
+    def running_sandbox(environment, opts \\ []) do
+      {:ok, record} = Lagrange.Hosting.Provision.run(environment, opts)
+      destroy_on_exit(record)
+      {:ok, running} = Lagrange.Hosting.Lifecycle.start_sandbox(record)
+      running
+    end
+
+    defp destroy_on_exit(record) do
+      repo = Lagrange.Platform.Config.repo()
+      {:ok, keeper} = Agent.start(fn -> :ok end)
+      Ecto.Adapters.SQL.Sandbox.allow(repo, self(), keeper)
+
+      LagrangeTestKit.Config.on_exit(fn ->
+        Ecto.Adapters.SQL.Sandbox.allow(repo, keeper, self())
+
+        try do
+          Lagrange.Hosting.destroy_sandbox(record)
+        after
+          Agent.stop(keeper)
+        end
+      end)
     end
 
     @doc false
