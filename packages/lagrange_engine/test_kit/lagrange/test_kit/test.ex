@@ -11,11 +11,14 @@ if Mix.env() == :test do
     import Ecto.Query, only: [from: 2]
 
     alias Lagrange.Engine
+    alias Lagrange.Engine.Check
+    alias Lagrange.Engine.Checks
     alias Lagrange.Engine.Clock
     alias Lagrange.Engine.Executor
     alias Lagrange.Engine.Flow.Runner
     alias Lagrange.Engine.Gates
     alias Lagrange.Engine.Key
+    alias Lagrange.Engine.Pipeline
     alias Lagrange.Engine.Pipeline.Info
     alias Lagrange.Engine.Pipelines
     alias Lagrange.Engine.Port.AgentRuns
@@ -27,6 +30,7 @@ if Mix.env() == :test do
     alias Lagrange.Engine.Routes
     alias Lagrange.Engine.Run
     alias Lagrange.Engine.StageExecution
+    alias Lagrange.Engine.StageSettlement
     alias Lagrange.Engine.Test.Report
     alias Lagrange.Engine.Workers.StageWorker
 
@@ -407,6 +411,62 @@ if Mix.env() == :test do
         attempt: 1,
         input: %{"instruction" => run.instruction}
       }
+
+    @doc """
+    Routes the finished `stage` of `run` as its step's `after` checks would
+    on `answers`, `{check, :passed | :failed | :not_run, detail}` each, and
+    returns the run as it stands after (`engine/FR-612`).
+    """
+    @spec follow(Run.t(), Ash.Resource.record(), [{atom(), Check.Verdict.kind(), term()}]) ::
+            Run.t()
+    def follow(run, stage, answers) when is_list(answers) do
+      {context, _module, _step} = settlement(run, stage)
+      enact(context, Enum.map(answers, &verdict/1))
+    end
+
+    @doc """
+    Runs the `after` checks of `stage`'s step on the artifacts it recorded,
+    then follows their verdicts as `follow/3` does (`engine/FR-612`).
+    """
+    @spec judge(Run.t(), Ash.Resource.record()) :: Run.t()
+    def judge(run, stage) do
+      {context, module, step} = settlement(run, stage)
+
+      verdicts =
+        Checks.judge(module, step, :after, %Check.Context{
+          run: context.run,
+          stage: stage,
+          step: step,
+          scope: context.scope,
+          artifacts: Checks.artifacts(module, step, :after, context.run, stage.id)
+        })
+
+      enact(context, verdicts)
+    end
+
+    defp settlement(run, stage) do
+      run = fetch_run(run.id)
+      module = Pipelines.for_run(run)
+      step = {stage.role, Map.get(stage, :pass)}
+      {:ok, role_module} = Executor.implementation(module, step)
+      {:ok, context} = Context.new(run, stage, role_module)
+      {context, module, step}
+    end
+
+    defp enact(%Context{run: run, stage: stage} = context, verdicts) do
+      module = Pipelines.for_run(run)
+      step = {stage.role, Map.get(stage, :pass)}
+      routed = Checks.route(module, step, :after, verdicts, run: run, stage: stage)
+      next = Pipeline.follow(run, stage, routed, Checks.failures(module, verdicts))
+      :ok = StageSettlement.enact(context, next, nil)
+      fetch_run(run.id)
+    end
+
+    defp verdict({check, :not_run, detail}),
+      do: %Check.Verdict{check: check, verdict: :not_run, reason: detail}
+
+    defp verdict({check, kind, detail}) when kind in [:passed, :failed],
+      do: %Check.Verdict{check: check, verdict: kind, report: detail}
 
     @doc """
     Every process running a stage on this node: the stage waiters and the
