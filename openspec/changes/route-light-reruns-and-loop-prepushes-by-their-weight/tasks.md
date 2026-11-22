@@ -34,4 +34,5 @@
 
 - [x] 5.1 Say in `docs/agents/testing-runs.md` that a light rerun stays light and that wait notes are not activity; add a `packages/gatehouse/CHANGELOG.md` entry; oracle: `mix gatehouse.step doc_links` passes
   Verify: `mix gatehouse.step doc_links` and `mix gatehouse.step text` (documentation only, no behavior)
-- [ ] 5.2 Run `mix precommit` and `openspec validate route-light-reruns-and-loop-prepushes-by-their-weight --strict`; oracle: both exit 0
+- [x] 5.2 Run `mix precommit` and `openspec validate route-light-reruns-and-loop-prepushes-by-their-weight --strict`; oracle: both exit 0
+  Verify: `mix precommit` green on base main at a2bfefe28, tree 6df877386ab2, after `mix lagrange.loop rehearse route-light-reruns-and-loop-prepushes-by-their-weight --on server` recorded the rehearsal of 5d1f4a8b; `openspec validate route-light-reruns-and-loop-prepushes-by-their-weight --strict` valid (gates only, no behavior)
