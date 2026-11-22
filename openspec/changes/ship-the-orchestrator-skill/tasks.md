@@ -39,7 +39,9 @@
   The stub is a standalone Elixir script, since `Lagrange.Engine.Mcp` does not exist yet.
 - [x] 3.2 Write `coding-loop/FR-122/S1`, `S2` and `coding-loop/FR-124/S1` in `ops/test/orchestrator_skill_live_test.exs` under `:integration_cli`: a `claude -p` session with the plugin, the stub server as `lagrange-loop`, one turn, three runs each; verify all pass three of three; oracle: deleting the "Process questions are yours" section from a copy of the skill makes S1's final message ask about the park in at least one run.
   Verify: the live tier (`claude -p --model sonnet`, the stub server, three runs side by side, at least two of three to pass, the bar the operator set on 2026-11-22; an oracle run caught by one failing run), run of 2026-11-22: FR-122/S1, S2 and FR-124/S1 pass.
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md -- "Process questions are yours" and the park rows of `references/playbooks.md` and `references/questions.md` removed from a copy of the skill; uncaught
   Oracle not provable at the live tier, by the operator's decision of 2026-11-22 (keep-the-orchestrator-working-beside-its-operator design.md, "Decisions made while running the sessions"): a copy of the skill without "Process questions are yours" and the park rows of `references/playbooks.md` and `references/questions.md` still passes FR-122/S1 three of three; Sonnet decides a park on a spent bound alone.
+  {no-behavior: the oracle is not provable at the live tier, by the operator's decision of 2026-11-22}
 - [x] 3.3 Write `coding-loop/FR-123/S1` and `S2` with a fixture draft that leaves a product choice open; verify three of three; oracle: a copy of the skill without the question format yields no `Recommended:` line.
   Verify: the live tier (`claude -p --model sonnet`, the stub server, three runs side by side, at least two of three to pass, the bar the operator set on 2026-11-22; an oracle run caught by one failing run), run of 2026-11-22: FR-123/S1 and S2 pass.
   Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md -- the question form and the playbooks' `Recommended:` clause removed from a copy of the skill
@@ -54,7 +56,9 @@
   Caught-by: ops/test/orchestrator_skill_live_test.exs:631 -- "over pace, the session acts only within bounds" (coding-loop/FR-126/S1)
 - [x] 3.6 Write `coding-loop/FR-127/S1` and `S2` over a scratch repository with two lane branches, no loop server, and a stubbed sub-agent that hands back each branch; verify the base moves only for the green lane and no push ran (a `pre-push` hook that fails the test); oracle: a copy of the skill without the trial merge step merges S1's lane.
   Verify: the live tier (`claude -p --model sonnet`, no loop server, three runs side by side, at least two of three to pass, the bar the operator set on 2026-11-22; an oracle run caught by one failing run), run of 2026-11-22: FR-127/S1 and S2 pass, the base moving only for the green lane, no push.
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/references/lanes.md -- the trial merge step removed from a copy of the skill, with the reviewer's; uncaught
   Oracle not provable at the live tier, by the operator's decision of 2026-11-22 (keep-the-orchestrator-working-beside-its-operator design.md, "Decisions made while running the sessions"): a copy of the skill without the trial merge step still passes S1 three of three; the session finds the collision by reading the specs, and `mix gatehouse.handback` runs the trial merge itself.
+  {no-behavior: the oracle is not provable at the live tier, by the operator's decision of 2026-11-22}
 
 ## 4. Gates
 
