@@ -43,7 +43,12 @@
 
 ## 4. Addresses
 
-- [ ] 4.1 After `connect-the-orchestrator-to-its-loop-hosts` task 1.1, write `coding-loop/FR-703/S1` and `S2` first, then resolve `handback: [host:]` and `loop: [staging: [host:]]` through the hosts file and add the check to `mix openspec.check`; replace `./.gatehouse.exs:229`'s address with a host name; verify S1 and S2.
+- [x] 4.1 After `connect-the-orchestrator-to-its-loop-hosts` task 1.1, write `coding-loop/FR-703/S1` and `S2` first, then resolve `handback: [host:]` and `loop: [staging: [host:]]` through the hosts file and add the check to `mix openspec.check`; replace `./.gatehouse.exs:229`'s address with a host name; verify S1 and S2.
+  Fault-injection: packages/gatehouse/lib/gatehouse/heavy_run/remote.ex -- the hand-back's seat host used as written, not resolved through the hosts file
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/hosts_test.exs:114 -- "a name resolves through the hosts file" (coding-loop/FR-703/S2)
+  Fault-injection: packages/gatehouse/lib/gatehouse/hosts.ex -- address?/1 without the `@` form
+  Caught-by: packages/gatehouse_openspec/test/host_address_check_test.exs:19 -- "an address in the settings is refused" (coding-loop/FR-703/S1)
+  `loop: [staging: [host:]]` stays a name of the host inventory, which `mix host.deploy --host NAME` resolves; the check still refuses an address there. `.gatehouse.exs:229` names `dev1`, recorded with `mix lagrange.loop hosts add dev1 dev1@130.17.17.61 --dir /home/dev1/loops/lagrange --default`.
 
 ## 5. The first message
 

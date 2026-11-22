@@ -98,4 +98,28 @@ defmodule Lagrange.Loop.HostsTest do
     assert reason =~ "SSH config"
     refute File.exists?(Hosts.file(env(dir)[:env]))
   end
+
+  @tag scenario: "coding-loop/FR-703/S2"
+  test "a name resolves through the hosts file", %{tmp_dir: dir} do
+    root = clone!(dir, "a")
+    :ok = Hosts.add(root, "server", "dev@10.0.0.5", "/srv/p", env(dir))
+
+    File.write!(
+      Path.join(root, ".gatehouse.exs"),
+      ~s([handback: [host: "server", path: "/srv/p"]])
+    )
+
+    Gatehouse.Config.put_scoped(:env, %{
+      "XDG_CONFIG_HOME" => Path.join(dir, "config"),
+      "LAGRANGE_HOSTS" => nil,
+      "GATEHOUSE_HEAVY_SEATS" => Path.join(dir, "none.exs"),
+      "GATEHOUSE_LOCAL_ONLY" => nil
+    })
+
+    assert [%{name: "server", host: "dev@10.0.0.5"}] = Gatehouse.HeavyRun.Remote.seats(root)
+    refute File.read!(Path.join(root, ".gatehouse.exs")) =~ "10.0.0.5"
+
+    assert {:unknown, line} = Gatehouse.Hosts.target(root, "other", env(dir)[:env])
+    assert line =~ "mix lagrange.loop hosts add other SSH_TARGET --dir PATH"
+  end
 end

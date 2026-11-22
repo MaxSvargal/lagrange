@@ -17,28 +17,11 @@ defmodule Lagrange.Loop.Hosts do
 
   @doc "The hosts file `env` names."
   @spec file(map()) :: Path.t()
-  def file(env) do
-    base = env["XDG_CONFIG_HOME"] || Path.join(env["HOME"] || System.user_home!(), ".config")
-    Path.join([base, "lagrange", "hosts.json"])
-  end
-
-  defp key(root) do
-    case System.cmd("git", ["-C", root, "remote", "get-url", "origin"], stderr_to_stdout: true) do
-      {url, 0} -> String.trim(url)
-      _ -> real(root)
-    end
-  end
+  defdelegate file(env), to: Gatehouse.Hosts
 
   @doc "The hosts of the product at `root`; `env:` defaults to the process environment."
   @spec list(Path.t(), keyword()) :: [host()]
-  def list(root, opts \\ []) do
-    env = env(opts)
-
-    case env["LAGRANGE_HOSTS"] do
-      value when value not in [nil, ""] -> parse(value)
-      _ -> Map.get(read(file(env))["products"], key(root), [])
-    end
-  end
+  def list(root, opts \\ []), do: Gatehouse.Hosts.list(root, env(opts))
 
   @doc "Records host `name` for the product at `root`; a target holding a password is refused."
   @spec add(Path.t(), String.t(), String.t(), String.t(), keyword()) :: :ok | {:error, String.t()}
@@ -137,8 +120,8 @@ defmodule Lagrange.Loop.Hosts do
 
   defp update(root, opts, fun) do
     path = file(env(opts))
-    data = read(path)
-    key = key(root)
+    data = Gatehouse.Hosts.read(path)
+    key = Gatehouse.Hosts.key(root)
 
     with {:ok, hosts} <- fun.(Map.get(data["products"], key, [])) do
       products =
@@ -151,34 +134,7 @@ defmodule Lagrange.Loop.Hosts do
     end
   end
 
-  defp read(path) do
-    with {:ok, body} <- File.read(path),
-         {:ok, %{"products" => %{}} = data} <- JSON.decode(body) do
-      data
-    else
-      _ -> %{"products" => %{}}
-    end
-  end
-
-  defp parse(value) do
-    value
-    |> String.split(",", trim: true)
-    |> Enum.with_index()
-    |> Enum.map(fn {item, index} ->
-      [name, rest] = String.split(item, "=", parts: 2)
-      [ssh, dir] = String.split(rest, ":", parts: 2)
-      %{"name" => name, "ssh" => ssh, "dir" => dir, "default" => index == 0}
-    end)
-  end
-
   defp env(opts), do: Keyword.get_lazy(opts, :env, &Lagrange.Env.all/0)
-
-  defp real(root) do
-    case System.cmd("pwd", ["-P"], cd: root) do
-      {path, 0} -> String.trim(path)
-      _ -> Path.expand(root)
-    end
-  end
 
   defp shell(value), do: "'" <> String.replace(value, "'", "'\\''") <> "'"
 end

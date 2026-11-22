@@ -181,6 +181,7 @@ defmodule Gatehouse.OpenSpec do
       Gatehouse.OpenSpec.RaiseDecided,
       Gatehouse.OpenSpec.ArchiveIndex,
       Gatehouse.OpenSpec.ArchiveBinaries,
+      Gatehouse.OpenSpec.HostAddresses,
       Gatehouse.OpenSpec.ObligationLock,
       Gatehouse.OpenSpec.SpecRefs,
       Gatehouse.OpenSpec.CitedIds,
