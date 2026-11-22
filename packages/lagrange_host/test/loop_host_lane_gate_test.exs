@@ -2,7 +2,8 @@
 # and `lagrange-lane-gate REPO` runs a bundled tree's commit gate in lagrange-runs.slice, streams it, returns its
 # status and restores the clone, refuses with 75 when the seats are held or the host has fewer idle cores than its
 # floor, and refuses a bundle over a commit the mirror does not hold, starting nothing; deployment/FR-422/S1, a prepush
-# or a step from a bundle runs inside the host heavy queue under the load ceiling, and the heavy verbs reach its queue
+# or a step from a bundle runs inside the host heavy queue under the load ceiling, and the heavy verbs reach its queue;
+# deployment/FR-527/S1 and S2, heavy gates leave one lane-gate seat to light runs, which may hold every seat
 defmodule LagrangeHost.LoopHostLaneGateTest do
   use ExUnit.Case, async: true
 
@@ -79,6 +80,7 @@ exit 0
         "lagrange_loop_rehearse" => Path.join(bin, "lagrange-rehearse"),
         "lagrange_loop_browser" => Path.join(bin, "lagrange-browser"),
         "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
+        "lagrange_loop_stable_tag" => Path.join(bin, "lagrange-stable-tag"),
         "lagrange_loop_prepush_owner" => user(),
         "lagrange_loop_repos" => @marked,
         "lagrange_loop_owner" => @owner
@@ -356,6 +358,96 @@ exit 0
                log_lines(dir),
                &(&1 =~ "mix gatehouse.heavy seat --json in #{seat(dir, 1)}")
              )
+    end
+  end
+
+  # A live holder of seat N running `gate`: its lock names the gate, or only its key does, as a lock from before the
+  # gate was written.
+  defp hold_gate(dir, n, gate, how \\ :gate) do
+    lock = Path.join(logs(dir), "lane-gate-demo-#{n}.lock")
+    File.mkdir_p!(lock)
+    File.write!(Path.join(lock, "pid"), System.pid() <> "\n")
+    File.write!(Path.join(lock, "holder"), "tree t#{n} from lane-#{n}\n")
+
+    case how do
+      :gate -> File.write!(Path.join(lock, "gate"), gate <> "\n")
+      :key -> File.write!(Path.join(lock, "key"), "t#{n} #{gate}\n")
+    end
+  end
+
+  # The settings with `count` seats and a clone for each seat past the converged two.
+  defp seats!(dir, count) do
+    conf = Path.join(dir, "lane-gate-demo-#{count}.env")
+
+    File.write!(
+      conf,
+      String.replace(File.read!(settings(dir)), "LANE_GATE_SEATS=2", "LANE_GATE_SEATS=#{count}")
+    )
+
+    mirror = Path.join(dir, "srv/git/demo.git")
+    for n <- 3..count//1, do: git(~w(clone -q #{mirror} #{seat(dir, n)}))
+    [{"LAGRANGE_LANE_GATE_CONF", conf}]
+  end
+
+  describe "deployment/FR-527/S1" do
+    @describetag scenario: "deployment/FR-527/S1"
+
+    test "a precommit finds a seat while prepushes wait in the heavy queue", %{tmp_dir: dir} do
+      %{bundle: bundle, tree: tree} = lane_bundle(dir)
+      env = seats!(dir, 8)
+      for n <- 1..6, do: hold_gate(dir, n, "prepush")
+      hold_gate(dir, 7, "prepush", :key)
+
+      {out, 0} = entry(dir, bundle, env)
+      assert out =~ "lane-gate: seat 8 of demo runs tree #{tree} in lagrange-runs.slice", out
+      assert out =~ "precommit sees the lane's edit", out
+
+      File.write!(Path.join(dir, "log"), "")
+      {out, 75} = entry(dir, bundle, env, ["prepush"])
+
+      assert out =~ "heavy gates hold 7 of 8 lane-gate seats of demo, one stays for light runs",
+             out
+
+      for n <- 1..7, do: assert(out =~ "seat #{n}: prepush tree t#{n} from lane-#{n}", out)
+      refute Enum.any?(log_lines(dir), &(&1 =~ ~r/^(systemd-run|mix) /)), out
+      refute File.exists?(Path.join(logs(dir), "lane-gate-demo-8.lock"))
+    end
+
+    test "a step counts as heavy, and a prepush takes a seat while heavy gates hold fewer", %{
+      tmp_dir: dir
+    } do
+      %{bundle: bundle} = lane_bundle(dir)
+      hold_gate(dir, 1, "step:sobelow")
+
+      {out, 75} = entry(dir, bundle, [], ["prepush"])
+      assert out =~ "heavy gates hold 1 of 2 lane-gate seats of demo", out
+
+      env = seats!(dir, 3)
+      {out, 0} = entry(dir, bundle, env, ["prepush"])
+      assert out =~ "heavy runs gatehouse.heavy -- mix prepush", out
+    end
+  end
+
+  describe "deployment/FR-527/S2" do
+    @describetag scenario: "deployment/FR-527/S2"
+
+    test "light runs may hold every seat", %{tmp_dir: dir} do
+      %{bundle: bundle, tree: tree} = lane_bundle(dir)
+      hold_gate(dir, 1, "precommit")
+
+      {out, 0} = entry(dir, bundle)
+
+      assert out =~ "lane-gate: seat 2 of demo runs tree #{tree} in lagrange-runs.slice", out
+      assert out =~ "precommit sees the lane's edit", out
+    end
+
+    test "a repository with one seat lets a heavy gate take it", %{tmp_dir: dir} do
+      %{bundle: bundle} = lane_bundle(dir)
+      env = seats!(dir, 1)
+
+      {out, 0} = entry(dir, bundle, env, ["prepush"])
+      assert out =~ "lane-gate: seat 1 of demo runs tree", out
+      assert out =~ "heavy runs gatehouse.heavy -- mix prepush", out
     end
   end
 end

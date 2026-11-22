@@ -47,7 +47,9 @@
 #   cores less the one-minute load, are fewer than the floor, or, for a prepush or a step, the five-minute load is at or
 #   over the ceiling, LANE_GATE_LOAD_PER_CPU (1.5) times the cores (testing/FR-1348, deployment/FR-449), or, for a
 #   precommit while another seat is held, a heavy run of this account's queues is aged (`aged.json` refreshed within
-#   60 s, testing/FR-1408) and is named (deployment/FR-449). Exit 2, starting nothing: a
+#   60 s, testing/FR-1408) and is named (deployment/FR-449), or, for a prepush or a step on a repository with more than
+#   one seat, heavy gates already hold all seats but one, which stays for light runs; the line names those heavy
+#   holders (deployment/FR-527). Each seat's lock names its gate. Exit 2, starting nothing: a
 #   bundle over a commit the mirror does not hold, no bundle at all, a gate it does not know, or a repository with no settings.
 #
 # Run by the loop account itself, over ssh; the unit lives in its own `systemd --user` manager.
@@ -566,8 +568,51 @@ take_seat() {
   echo "$$" > "$lock/pid"
   echo "$session" > "$lock/client"
   date +%s > "$lock/started"
+  printf '%s\n' "$gate" > "$lock/gate"
   mkdir "$lock/clients"
 }
+# A heavy gate (prepush, step:NAME) runs inside `mix gatehouse.heavy` and may wait there; a light one never does.
+heavy_gate() { case "$1" in prepush | step:*) return 0 ;; *) return 1 ;; esac; }
+# The gate seat N's live holder runs: its lock's gate, else its key's, else nothing.
+seat_gate() {
+  local lk g
+  lk="$(seat_lock "$1")"
+  g="$(tr -d '[:space:]' 2>/dev/null < "$lk/gate" || true)"
+  [ -n "$g" ] || g="$(awk '{ print $2; exit }' "$lk/key" 2>/dev/null || true)"
+  printf '%s' "$g"
+}
+# The live seats held by heavy gates, "N" per line, dead holders' seats freed first.
+heavy_held() {
+  local n
+  for n in $(seq 1 "$seats"); do
+    reclaim "$n"
+    [ -d "$(seat_lock "$n")" ] && heavy_gate "$(seat_gate "$n")" && printf '%s\n' "$n"
+  done
+  return 0
+}
+heavy_holders() {
+  local n out=""
+  for n in $(heavy_held); do
+    out="$out; seat $n: $(seat_gate "$n") $(cat "$(seat_lock "$n")/holder" 2>/dev/null ||
+      printf 'pid %s' "$(cat "$(seat_lock "$n")/pid" 2>/dev/null)")"
+  done
+  printf '%s' "${out#; }"
+}
+# deployment/FR-527: heavy gates leave one seat to light runs, so a precommit sent here finds a seat while prepushes
+# wait in the heavy queue. Stale heavy holders are freed before the count refuses; one seat is anyone's.
+if heavy_gate "$gate" && [ "$seats" -gt 1 ]; then
+  if [ "$(heavy_held | wc -l | tr -d '[:space:]')" -ge "$((seats - 1))" ]; then
+    for n in $(heavy_held); do
+      if stale "$n"; then free_holder "$n"; fi
+    done
+  fi
+  held="$(heavy_held | wc -l | tr -d '[:space:]')"
+  if [ "$held" -ge "$((seats - 1))" ]; then
+    printf 'lagrange-lane-gate: heavy gates hold %s of %s lane-gate seats of %s, one stays for light runs: %s\n' \
+      "$held" "$seats" "$repo" "$(heavy_holders)" >&2
+    exit "$busy"
+  fi
+fi
 # Free and dead holders' seats first, so a claim never waits on a stale seat while another is free.
 for n in $(seq 1 "$seats"); do
   reclaim "$n"

@@ -16,7 +16,10 @@
 
 ## 4. The lane-gate seats
 
-- [ ] 4.1 Refuse a heavy gate in `lagrange-lane-gate` when heavy gates hold all lane-gate seats but one (design D4); oracle: `deployment/FR-527/S1` and `S2` in `packages/lagrange_host/test/loop_host_lane_gate_test.exs`
+- [x] 4.1 Refuse a heavy gate in `lagrange-lane-gate` when heavy gates hold all lane-gate seats but one (design D4); oracle: `deployment/FR-527/S1` and `S2` in `packages/lagrange_host/test/loop_host_lane_gate_test.exs`
+  Verify: `cd packages/lagrange_host && mix test --include local_play test/loop_host_lane_gate_test.exs test/loop_host_lane_gate_*_test.exs` (31 tests; the lane-gate tests' converge now names `lagrange_loop_stable_tag`, which the role installs and the tests had left at `/usr/local/bin`)
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate -- the heavy refusal compared the heavy holders with `$seats` instead of `$((seats - 1))`
+  Caught-by: packages/lagrange_host/test/loop_host_lane_gate_test.exs:395 -- "a precommit finds a seat while prepushes wait in the heavy queue"
 
 ## 5. Docs and gates
 
