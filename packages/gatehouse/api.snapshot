@@ -509,6 +509,7 @@ module Gatehouse.Tests.Store
 module Gatehouse.Tests.SuiteChecks
 module Gatehouse.Tests.TmpDir
 module Gatehouse.Text
+module Gatehouse.UpstreamPins
 module Gatehouse.Verdicts
 module Mix.Tasks.Lagrange.Maintain
 task lagrange.maintain

@@ -4,7 +4,7 @@ defmodule Gatehouse.Steps do
   `:format`, `:quarantine`, `:graph`, `:"test.affected"`, `:doc_rules`,
   `:codemap`, `:complexity`, `:deprecations`, `:"deps.audit"`, `:registries`,
   `:tier`, `:connection`, `:ash_codegen`, `:sobelow`, `:source_rules`, `:text`,
-  `:doc_links`, `:prompt_names`, `:readonly`, `:test_integrity`, `:usage_rules`, `:shebang_mode`, `:shellcheck`, `:alias_check`, `:template_lock`, `:ceilings` and `:time_budget`, plus
+  `:doc_links`, `:prompt_names`, `:readonly`, `:test_integrity`, `:usage_rules`, `:shebang_mode`, `:shellcheck`, `:alias_check`, `:template_lock`, `:ceilings`, `:time_budget` and `:upstream_pins`, plus
   `{name, check_module}` for a `Gatehouse.Check`. `Gatehouse.Preset` names the
   steps of a preset (`testing/FR-1132`).
   """
@@ -392,6 +392,15 @@ defmodule Gatehouse.Steps do
       run: fn argv -> Gatehouse.Shellcheck.run(Gatehouse.Config.root(), argv) end,
       after: [],
       fix: {:edit, "each file:line shellcheck printed above"}
+    }
+  end
+
+  def step(:upstream_pins) do
+    %{
+      step({:upstream_pins, Gatehouse.UpstreamPins})
+      | fix:
+          {:edit,
+           "the override above: drop it to follow the upstream, or name the reason in a comment above it"}
     }
   end
 
