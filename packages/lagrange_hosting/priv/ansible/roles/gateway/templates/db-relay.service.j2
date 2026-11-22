@@ -1,0 +1,23 @@
+# sandbox/FR-340. Managed by ops/ansible (role gateway, db_relay).
+{% set socket = lagrange_gateway_db_socket_dir ~ '/.s.PGSQL.' ~ lagrange_gateway_db_port %}
+[Unit]
+Description=The platform's sandbox pooler at its socket path, relayed over the link
+Wants=network-online.target
+After=network-online.target wg-quick@{{ lagrange_gateway_link_interface }}.service
+
+[Service]
+User={{ lagrange_gateway_account }}
+RuntimeDirectory={{ lagrange_gateway_db_socket_dir | regex_replace('^/run/', '') }}
+RuntimeDirectoryMode=0711
+RuntimeDirectoryPreserve=yes
+ExecStart=/usr/bin/socat UNIX-LISTEN:{{ socket }},fork,mode=0777,unlink-early TCP:{{ lagrange_gateway_db_upstream }}:{{ lagrange_gateway_db_port }}
+ExecStartPost=/bin/ln -sfn .s.PGSQL.{{ lagrange_gateway_db_port }} {{ lagrange_gateway_db_socket_dir }}/.s.PGSQL.5432
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

@@ -41,6 +41,9 @@
 - name: The image's size
   ansible.builtin.stat:
     path: "{{ lagrange_img.image }}"
+    get_checksum: false
+    get_mime: false
+    get_attributes: false
   register: lagrange_img_stat
   check_mode: false
 
@@ -60,8 +63,8 @@
   ansible.builtin.file:
     path: "{{ lagrange_img.root }}"
     state: directory
-    owner: "{{ lagrange_product }}"
-    group: "{{ lagrange_product }}"
+    owner: "{{ lagrange_img.owner | default(lagrange_product) }}"
+    group: "{{ lagrange_img.owner | default(lagrange_product) }}"
     mode: "{{ lagrange_img.mode }}"
 
 - name: What backs the mount

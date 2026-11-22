@@ -47,3 +47,6 @@ lagrange_toolchain_pins:
   erlang: "{{ lookup('ansible.builtin.ini', 'erlang section=tools file=' ~ lagrange_pin_file) | trim('\"') }}"
   elixir: "{{ lookup('ansible.builtin.ini', 'elixir section=tools file=' ~ lagrange_pin_file) | trim('\"') }}"
   node: "{{ lookup('ansible.builtin.ini', 'node section=tools file=' ~ lagrange_pin_file) | trim('\"') }}"
+lagrange_gateway_root: "/opt/{{ lagrange_product }}/gateway"
+lagrange_gateway_high_mb: 256
+lagrange_gateway_max_mb: 512

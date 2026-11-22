@@ -30,7 +30,7 @@ defmodule LagrangePayments.Providers.Fake do
   def name, do: "Test payment"
 
   @impl true
-  def configured?, do: Application.get_env(:lagrange_payments, :fake) in [true, "true"]
+  def configured?, do: LagrangePayments.Config.get_env(:fake) in [true, "true"]
 
   @impl true
   def mode, do: :test

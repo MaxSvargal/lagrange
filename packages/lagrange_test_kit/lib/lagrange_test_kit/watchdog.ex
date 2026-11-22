@@ -6,7 +6,9 @@ defmodule LagrangeTestKit.Watchdog do
   each open module is doing and halts. A running test's larger `timeout` holds
   it off.
 
-  The ceiling is 900 000 ms, or 1 800 000 ms when `:integration_cli` is on.
+  The ceiling is 900 000 ms, or 1 800 000 ms when `:integration_cli` is on,
+  scaled by the host load (`testing/FR-1486`) so it stays above the scaled
+  test timeouts.
   `LAGRANGE_TEST_SILENCE_MS` overrides it for one run and `0` turns it off.
 
   It also times each test file (`testing/FR-014`): at suite end it writes
@@ -32,8 +34,12 @@ defmodule LagrangeTestKit.Watchdog do
 
   @doc false
   @spec default_silence_ms() :: pos_integer()
-  def default_silence_ms,
-    do: if(LagrangeTestKit.on?(:integration_cli), do: @cli_silence_ms, else: @default_silence_ms)
+  def default_silence_ms do
+    base =
+      if LagrangeTestKit.on?(:integration_cli), do: @cli_silence_ms, else: @default_silence_ms
+
+    LagrangeTestKit.Load.scale(base)
+  end
 
   @impl true
   def init(_opts) do

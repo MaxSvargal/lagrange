@@ -144,7 +144,8 @@ defmodule Lagrange.ModelAccess.Seed do
 
   defp seed_layers do
     for plan <- Plans.keys(),
-        {subject, settings} <- Enum.sort(Map.fetch!(@layers, plan)),
+        {subject, settings} <- Enum.sort(Map.get(@layers, plan, %{})),
+        Lagrange.Engine.Profiles.Subjects.valid?(subject),
         not layered?(plan, subject) do
       Lagrange.Engine.publish_profile_layer!(
         %{

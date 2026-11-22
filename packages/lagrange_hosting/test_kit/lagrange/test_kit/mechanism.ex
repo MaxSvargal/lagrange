@@ -25,10 +25,6 @@ if Mix.env() == :test and Code.ensure_loaded?(LagrangeTestKit.Config) do
 
     @modes [:healthy, :failing, :healing]
 
-    @doc false
-    def child_spec(mode),
-      do: %{id: __MODULE__, start: {Agent, :start_link, [fn -> initial(mode) end]}}
-
     defp initial(mode),
       do: %{
         mode: mode,
@@ -41,12 +37,15 @@ if Mix.env() == :test and Code.ensure_loaded?(LagrangeTestKit.Config) do
 
     @doc """
     Registers the double under `stack:` (default `:elixir`) for the calling
-    test, in `mode` (`:healthy` by default). Answers the stack.
+    test, in `mode` (`:healthy` by default). Answers the stack. The double
+    keeps recording through the test's `on_exit` callbacks registered after
+    this call.
     """
     @spec install(atom(), keyword()) :: atom()
     def install(mode \\ :healthy, opts \\ []) when mode in @modes do
       stack = Keyword.get(opts, :stack, :elixir)
-      agent = ExUnit.Callbacks.start_supervised!({__MODULE__, mode})
+      {:ok, agent} = Agent.start(fn -> initial(mode) end)
+      ExUnit.Callbacks.on_exit(fn -> if Process.alive?(agent), do: Agent.stop(agent) end)
       Config.with_config(:lagrange_hosting, sandbox_mechanisms: %{stack => __MODULE__})
       Config.with_config(:lagrange_hosting, [{__MODULE__, agent: agent}])
       stack

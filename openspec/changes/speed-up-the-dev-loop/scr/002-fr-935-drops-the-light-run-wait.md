@@ -1,6 +1,6 @@
 # SCR-002: this change's `testing/FR-935` block still makes a light run wait, which the living spec and the code no longer do
 
-Status: proposed
+Status: accepted
 
 ## Trigger
 
@@ -105,3 +105,9 @@ Capabilities affected: testing
   agents, and the user rule puts the person's work first.
 - Drop the whole block and let the living text stand. Rejected: the
   canary run after a push would then not be named as a heavy run.
+
+## Decision
+
+By: person (owner), through the orchestrator under standing permissions 1, 12 and 13
+Date: 2026-11-22
+Rationale: Accepted as proposed. The `testing/FR-935` block, the contract rows, `proposal.md` and `design.md` Decision 8 were already brought to the living text plus the canary run by commit 4115b9175 on 2026-11-09; this records the decision. No light run waits on a heavy run, matching the code on main.

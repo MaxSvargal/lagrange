@@ -46,6 +46,9 @@ its example under `test/examples/`. Anything not listed is internal.
 | `LagrangeTestKit.Database.delete_tenant!/2` | owner-per-test | `shared_mode` | `test/examples/committing_tenant_test.exs` |
 | `LagrangeTestKit.Config.with_config/2` | explicit-collaborators | `put_env` | `test/examples/with_config_test.exs` |
 | `LagrangeTestKit.Config.without_config/2` | explicit-collaborators | `put_env` | `test/examples/with_config_test.exs` |
+| `LagrangeTestKit.Load.exunit/1` | wait-on-events | `sleep` | `test/lagrange_test_kit/load_test.exs` |
+| `LagrangeTestKit.Load.repo/1` | wait-on-events | `sleep` | `test/lagrange_test_kit/load_test.exs` |
+| `LagrangeTestKit.Owner.allow/2` | explicit-collaborators | `put_env` | `test/lagrange_test_kit/owner_allow_test.exs` |
 | `LagrangeTestKit.Env.with_env/1` | explicit-environment | `os_env` | `test/examples/with_env_test.exs` |
 | `LagrangeTestKit.Clock.freeze/1` | a-clock-you-move | `wall_clock`, `sleep` | `test/examples/clock_test.exs` |
 | `LagrangeTestKit.Clock.advance/1` | a-clock-you-move | `wall_clock`, `sleep` | `test/examples/clock_test.exs` |

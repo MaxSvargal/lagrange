@@ -11,7 +11,8 @@ defmodule LagrangeHost.LoopHostFleetTest do
   defp group, do: "id" |> System.cmd(["-gn"]) |> elem(0) |> String.trim()
   defp user, do: "id" |> System.cmd(["-un"]) |> elem(0) |> String.trim()
 
-  defp converge(dir, fleet) do
+  # Plays the role's task files `files` in order, as `tasks/main.yml` does.
+  defp converge(dir, fleet, files \\ ["fleet.yml"]) do
     File.write!(
       Path.join(dir, "play.yml"),
       JSON.encode!([
@@ -28,16 +29,21 @@ defmodule LagrangeHost.LoopHostFleetTest do
             "lagrange_fleet_known_hosts" => Path.join(dir, "etc/ssh/ssh_known_hosts"),
             "lagrange_fleet_ssh_config" =>
               Path.join(dir, "etc/ssh/ssh_config.d/lagrange-fleet.conf"),
-            "lagrange_fleet_seats" => Path.join(dir, "etc/lagrange/heavy-seats.exs")
+            "lagrange_fleet_seats" => Path.join(dir, "etc/lagrange/heavy-seats.exs"),
+            "lagrange_loop_mirror_root_group" => group(),
+            "lagrange_loop_check_hosts" => [],
+            "lagrange_loop_check_host_key" => Path.join(dir, "etc/lagrange/check-host.key"),
+            "lagrange_loop_heavy_seats" => Path.join(dir, "etc/lagrange/heavy-seats.exs")
           },
-          tasks: [
-            %{
-              "ansible.builtin.include_role" => %{
-                "name" => "loop_host",
-                "tasks_from" => "fleet.yml"
+          tasks:
+            for file <- files do
+              %{
+                "ansible.builtin.include_role" => %{
+                  "name" => "loop_host",
+                  "tasks_from" => file
+                }
               }
-            }
-          ]
+            end
         }
       ])
     )
@@ -94,5 +100,32 @@ defmodule LagrangeHost.LoopHostFleetTest do
     assert config =~ "IdentityFile #{key}"
 
     assert File.read!(Path.join(dir, "etc/lagrange/heavy-seats.exs")) == seats
+  end
+
+  # The role's check-host tasks run after the fleet's and share the seats
+  # file's path: with a fleet they must keep the file the fleet wrote, or every
+  # converge writes it and removes it again (130.17.17.61, 2026-11-21).
+  @tag scenario: "deployment/FR-480/S1"
+  test "the check-host tasks after the fleet's keep its seats file", %{tmp_dir: dir} do
+    seats =
+      ~s([{"lagrange", [{"check", [host: "gate@10.0.0.2", remote: "gate@10.0.0.2:/srv/git/lagrange.git"]}]}]\n)
+
+    fleet = %{
+      "authorized" => [],
+      "peers" => ["10.0.0.2"],
+      "known_hosts" => [],
+      "seats" => seats,
+      "forwards" => %{}
+    }
+
+    files = ["fleet.yml", "check_hosts.yml"]
+    assert {out, 0} = converge(dir, fleet, files)
+    assert File.read!(Path.join(dir, "etc/lagrange/heavy-seats.exs")) == seats, out
+    assert {again, 0} = converge(dir, fleet, files), out
+    assert again =~ ~r/changed=0/, again
+    assert File.read!(Path.join(dir, "etc/lagrange/heavy-seats.exs")) == seats
+
+    assert {_, 0} = converge(dir, Map.put(fleet, "seats", nil), files)
+    refute File.exists?(Path.join(dir, "etc/lagrange/heavy-seats.exs"))
   end
 end

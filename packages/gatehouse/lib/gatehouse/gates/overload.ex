@@ -11,6 +11,12 @@ defmodule Gatehouse.Gates.Overload do
   as passed and the report still names; a red rerun is failed with both
   outputs; no seat under its ceiling within 10 minutes
   (`GATEHOUSE_OVERLOAD_WAIT_MS`) fails the step naming each seat's load.
+
+  A remote rerun of a light gate's step (`precommit`, `testing/FR-1476`)
+  asks the entry for `precommit-step:NAME`, which runs beside the light runs
+  and in no heavy queue; a heavy gate's asks for `step:NAME`. A seat that
+  refuses the rerun (one whose entry predates the light kind among them)
+  leaves it to this seat.
   """
   @moduledoc tier: :internal
 
@@ -21,13 +27,26 @@ defmodule Gatehouse.Gates.Overload do
   @wait_ms 600_000
   @poll_ms 15_000
 
-  @type t :: %{sampler: pid(), loads: pid(), ceiling: float(), seat: String.t()}
+  @type t :: %{
+          sampler: pid(),
+          loads: pid(),
+          ceiling: float(),
+          seat: String.t(),
+          gate: atom() | nil
+        }
 
-  @doc "Starts the sampler and the per-step load table of one gate run in `root`."
-  @spec start(Path.t()) :: t()
-  def start(root) do
+  @doc "Starts the sampler and the per-step load table of one run of `gate` in `root`."
+  @spec start(Path.t(), atom() | nil) :: t()
+  def start(root, gate \\ nil) do
     {:ok, loads} = Agent.start_link(fn -> %{} end)
-    %{sampler: Sampler.start(), loads: loads, ceiling: Seat.ceiling(root), seat: Seat.name(root)}
+
+    %{
+      sampler: Sampler.start(),
+      loads: loads,
+      ceiling: Seat.ceiling(root),
+      seat: Seat.name(root),
+      gate: gate
+    }
   end
 
   @doc "Stops what `start/1` started."
@@ -65,7 +84,12 @@ defmodule Gatehouse.Gates.Overload do
       result = with_load(result, load, state.ceiling)
 
       if overload?(result, load, state.ceiling),
-        do: rerun.(result, %{seat: state.seat, load: load, ceiling: state.ceiling}, root),
+        do:
+          rerun.(
+            result,
+            %{seat: state.seat, load: load, ceiling: state.ceiling, gate: state.gate},
+            root
+          ),
         else: result
     end
   end
@@ -102,7 +126,8 @@ defmodule Gatehouse.Gates.Overload do
 
   @doc """
   Reruns the failed `result` once on the least loaded seat under its
-  ceiling; `first` the seat, load and ceiling it failed at. The final result.
+  ceiling; `first` the seat, load and ceiling it failed at and the gate it
+  ran in (`:gate`, nil for a heavy one). The final result.
   """
   @spec rerun(Result.t(), map(), Path.t()) :: Result.t()
   def rerun(result, first, root) do
@@ -115,7 +140,7 @@ defmodule Gatehouse.Gates.Overload do
     case pick(root, deadline()) do
       {:ok, seat, reading} ->
         started = System.monotonic_time(:millisecond)
-        {status, output} = run(seat, name, root)
+        {seat, reading, {status, output}} = run(seat, reading, name, first[:gate], root)
         seconds = (System.monotonic_time(:millisecond) - started) / 1000
         both = both(result, first, seat_name(seat, first), reading, seconds)
         finish(result, status, output, both, root)
@@ -232,7 +257,26 @@ defmodule Gatehouse.Gates.Overload do
   defp reading_text({_seat, %{name: name, load: load, ceiling: ceiling}}),
     do: "#{name} load #{Seat.number(load)} over ceiling #{Seat.number(ceiling)}"
 
-  defp run(:local, name, root) do
+  # The rerun on `seat` with the seat and reading it ran under; a remote seat
+  # that refuses it leaves it to this one.
+  defp run(:local, reading, name, _gate, root), do: {:local, reading, local(name, root)}
+
+  defp run(seat, reading, name, gate, root) do
+    case remote(seat, kind(gate, name), root) do
+      {:refused, out, reason} ->
+        Mix.shell().info(out <> "==> #{name}: #{seat.name} #{reason}; rerunning it here")
+        here = %{name: Seat.name(root), load: Seat.load(), ceiling: Seat.ceiling(root)}
+        {:local, here, local(name, root)}
+
+      ran ->
+        {seat, reading, ran}
+    end
+  end
+
+  defp kind(:precommit, name), do: "precommit-step:" <> name
+  defp kind(_gate, name), do: "step:" <> name
+
+  defp local(name, root) do
     {out, status} =
       System.cmd("mix", ["gatehouse.step", name, "--all"],
         cd: root,
@@ -243,14 +287,14 @@ defmodule Gatehouse.Gates.Overload do
     {status, out}
   end
 
-  defp run(seat, name, root) do
+  defp remote(seat, kind, root) do
     {:ok, io} = StringIO.open("")
     leader = Process.group_leader()
     Process.group_leader(self(), io)
 
     answer =
       try do
-        Remote.run(%{"root" => root, "kind" => "step:" <> name}, seat)
+        Remote.run(%{"root" => root, "kind" => kind}, seat)
       after
         Process.group_leader(self(), leader)
       end
@@ -260,7 +304,7 @@ defmodule Gatehouse.Gates.Overload do
 
     case answer do
       {:ran, status} -> {status, out}
-      {:refused, reason} -> {1, out <> "#{seat.name} #{reason}"}
+      {:refused, reason} -> {:refused, out, reason}
     end
   end
 

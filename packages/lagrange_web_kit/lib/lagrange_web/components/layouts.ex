@@ -3,6 +3,7 @@ defmodule LagrangeWeb.Layouts do
   The app's layouts, styled against the token bridge in
   `assets/css/app.css` (precedence rule: `LagrangeWeb.Shell.UI`).
   """
+  @moduledoc tier: :public
   use LagrangeWeb, :html
   import LagrangeWeb.Shell.CoreComponents, only: [flash: 1, icon: 1, show: 1, hide: 1]
 

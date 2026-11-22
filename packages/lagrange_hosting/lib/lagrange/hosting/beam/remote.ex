@@ -2,8 +2,8 @@ defmodule Lagrange.Hosting.Beam.Remote do
   @moduledoc """
   The SSH link to a remote gateway (`sandbox/FR-280`, design D2). Every call
   names a verb of the gateway's launcher, the forced command its account's
-  key is restricted to: `launch` (a sandbox), `sample` (the slice's memory)
-  and `ping` (the heartbeat). One multiplexed connection per gateway.
+  key is restricted to: `connect` (the gateway socket, `Lagrange.Hosting.Beam.Link`),
+  `conform` (admission), `sample` (the slice's memory) and `ping` (the heartbeat). One multiplexed connection per gateway.
   """
 
   @timeout_ms 10_000
@@ -33,10 +33,6 @@ defmodule Lagrange.Hosting.Beam.Remote do
       verb
     ]
   end
-
-  @doc "The `exec_via:` a sandbox placed on `target` launches with."
-  @spec exec_via(String.t()) :: [String.t()]
-  def exec_via(target), do: command(target, "launch")
 
   @doc "Runs `verb` with `args` on `target`'s launcher and answers its output."
   @spec run(String.t(), [String.t()], timeout()) :: {:ok, String.t()} | {:error, term()}

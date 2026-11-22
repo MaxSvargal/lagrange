@@ -51,14 +51,31 @@ defmodule LagrangeHost.StorageImageFstabTest do
     |> JSON.encode!()
   end
 
-  defp converge(dir, fstab) do
-    File.write!(Path.join(dir, "tasks.yml"), mount_tasks(fstab))
+  defp image_tasks do
+    @image
+    |> YamlElixir.read_from_file!()
+    |> Enum.filter(fn task ->
+      args = task["ansible.builtin.file"] || task["ansible.builtin.stat"]
+      args && args["path"] == "{{ lagrange_img.image }}"
+    end)
+    |> Enum.map(fn task ->
+      task
+      |> Map.delete("when")
+      |> Map.replace_lazy("ansible.builtin.file", &Map.drop(&1, ["owner", "group"]))
+    end)
+    |> JSON.encode!()
+  end
+
+  defp converge(dir, fstab), do: play(dir, mount_tasks(fstab), @src, [])
+
+  defp play(dir, tasks, image, flags) do
+    File.write!(Path.join(dir, "tasks.yml"), tasks)
 
     File.write!(Path.join(dir, "play.yml"), """
     - hosts: localhost
       gather_facts: false
       vars:
-        lagrange_img: {image: #{@src}, root: #{@root}, opts: "#{@opts}"}
+        lagrange_img: {image: #{image}, root: #{@root}, opts: "#{@opts}"}
       tasks:
         - ansible.builtin.import_tasks: tasks.yml
     """)
@@ -66,7 +83,7 @@ defmodule LagrangeHost.StorageImageFstabTest do
     [_, core] = Regex.run(~r/^ANSIBLE_CORE=(\S+)$/m, File.read!(@pins))
 
     LagrangeHost.LocalPlay.cmd(
-      ~w(--from ansible-core==#{core} ansible-playbook -i localhost, -c local play.yml),
+      ~w(--from ansible-core==#{core} ansible-playbook -i localhost, -c local play.yml) ++ flags,
       cd: dir,
       stderr_to_stdout: true,
       env: [
@@ -116,5 +133,17 @@ defmodule LagrangeHost.StorageImageFstabTest do
 
     assert status == 0, out
     assert changed(out) == 0
+  end
+
+  @tag scenario: "deployment/FR-006/S2"
+  test "the image's file and stat tasks take only their own module's parameters",
+       %{tmp_dir: dir} do
+    image = Path.join(dir, "tenants.img")
+    File.write!(image, "")
+
+    {out, status} = play(dir, image_tasks(), image, ["--check"])
+
+    assert status == 0, out
+    assert out =~ ~r/localhost\s+: ok=2 /
   end
 end

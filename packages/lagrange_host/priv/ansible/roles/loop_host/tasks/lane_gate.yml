@@ -39,6 +39,15 @@
     group: "{{ lagrange_loop_group }}"
     mode: "2775"
 
+- name: The recorded-pass stores inside it, made here so a seat only links them (`deployment/FR-545`)
+  ansible.builtin.file:
+    path: "{{ lagrange_acct_lane_gate_passes }}/{{ item }}"
+    state: directory
+    owner: "{{ lagrange_loop_mirror_owner }}"
+    group: "{{ lagrange_loop_group }}"
+    mode: "2775"
+  loop: [passes, skipped, failed, durations, steady, steps]
+
 - name: The entry's settings, written from the row
   ansible.builtin.template:
     src: lane-gate.env.j2

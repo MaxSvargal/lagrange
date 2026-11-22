@@ -1,0 +1,48 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-736/S1
+    test: test/lagrange/loop/stale_decision_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-736/S2
+    test: test/lagrange/loop/stale_decision_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-736/S3
+    test: test/lagrange/loop/stale_decision_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-737/S1
+    test: test/lagrange/loop/ask_item_close_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-737/S2
+    test: test/lagrange/loop/ask_item_close_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-738/S1
+    test: test/lagrange/loop/withdraw_done_on_main_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-738/S2
+    test: test/lagrange/loop/withdraw_done_on_main_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-738/S3
+    test: test/lagrange/loop/withdraw_done_on_main_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-739/S1
+    test: test/lagrange/loop/withdraw_command_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-739/S2
+    test: test/lagrange/loop/withdraw_command_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-739/S3
+    test: test/lagrange/loop/withdraw_command_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-740/S1
+    test: test/lagrange/loop/blocked_answer_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-740/S2
+    test: test/lagrange/loop/blocked_answer_test.exs
+    app: lagrange_loop

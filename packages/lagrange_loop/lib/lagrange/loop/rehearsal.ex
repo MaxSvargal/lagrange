@@ -24,7 +24,9 @@ defmodule Lagrange.Loop.Rehearsal do
   or `{:error, text}`. A list's text names every change, and no record is
   written unless the turn converged (`coding-loop/FR-351`). Options:
   `:model` (default the cheapest of the loop's model table), `:executable`
-  (the agent CLI, default `claude`), `:scratch` (the scratch directory),
+  (the agent CLI, default `claude`, found as `Lagrange.Loop.Agent.Cli.locate/2`
+  finds it under `:home`, default the user's home, `coding-loop/FR-420`),
+  `:scratch` (the scratch directory),
   `:agent`, `:agent_opts` (whose `:executable` wins), `:profile`,
   `:progress`, `:migrations` (the loop's migrations directory, default
   this checkout's, whose pending migrations `migrate/1` applies inside the
@@ -100,7 +102,8 @@ defmodule Lagrange.Loop.Rehearsal do
     model = opts[:model] || cheapest(Config.load(root))
     agent_opts = Keyword.get(opts, :agent_opts, [])
     executable = agent_opts[:executable] || Keyword.get(opts, :executable, "claude")
-    agent_opts = Keyword.put(agent_opts, :executable, executable)
+    home = Keyword.get_lazy(opts, :home, &System.user_home/0)
+    agent_opts = agent_opts |> Keyword.put(:executable, executable) |> Keyword.put(:home, home)
 
     scratch =
       opts[:scratch] ||
@@ -111,7 +114,7 @@ defmodule Lagrange.Loop.Rehearsal do
 
     with {:ok, dirs} <- dirs(root, changes),
          {:ok, tree} <- tree(root),
-         {:ok, version} <- version(executable),
+         {:ok, version} <- version(executable, home),
          :ok <- preflight(changes, agent, agent_opts, migrations) do
       try do
         product = scratch!(scratch, model)
@@ -369,11 +372,18 @@ defmodule Lagrange.Loop.Rehearsal do
     end
   end
 
-  defp version(executable) do
-    case System.find_executable(executable) &&
-           System.cmd(executable, ["--version"], stderr_to_stdout: true) do
-      {out, 0} -> {:ok, out |> String.split() |> hd()}
-      _ -> {:error, "the agent CLI #{executable} is not on PATH or gives no version"}
+  defp version(executable, home) do
+    case Lagrange.Loop.Agent.Cli.locate(executable, home) do
+      nil ->
+        {:error,
+         "the agent CLI #{executable} is not on PATH nor in " <>
+           Path.join([home || "~", ".local", "bin"])}
+
+      path ->
+        case System.cmd(path, ["--version"], stderr_to_stdout: true) do
+          {out, 0} -> {:ok, out |> String.split() |> hd()}
+          _ -> {:error, "the agent CLI #{path} gives no version"}
+        end
     end
   end
 

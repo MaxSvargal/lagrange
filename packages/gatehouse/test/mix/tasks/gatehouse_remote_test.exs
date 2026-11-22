@@ -1,6 +1,7 @@
 defmodule Mix.Tasks.GatehouseRemoteTest do
   # protects: testing/FR-1446, `mix gatehouse.remote` sends a tree to a remote seat attached or detached, attaches to
-  # and asks a detached run by its id, and records an ended run's verdict on its tree once
+  # and asks a detached run by its id, and records an ended run's verdict on its tree once; coding-loop/FR-723, a lane
+  # with no commit over the mirror's base is still sent
   # protects: testing/FR-1457, `--wait` waits out a busy ci seat and exits with the gate's status,
   # 75 when no seat took the run
   # guards: Mix.Tasks.Gatehouse.Remote
@@ -232,6 +233,29 @@ defmodule Mix.Tasks.GatehouseRemoteTest do
 
       assert_received {:mix_shell, :error, [said]}
       assert said =~ ~r/no seat started the run: check: .*busy/, said
+    end
+  end
+
+  describe "coding-loop/FR-723" do
+    test "a clean lane whose HEAD the mirror already holds still sends a bundle of its tree", %{
+      tmp_dir: dir,
+      lane: lane,
+      tree: tree,
+      head: head
+    } do
+      git(~w(push -q server main), lane)
+      reply(dir, "lane-gate: seat 1 of demo runs tree #{tree} in lagrange-runs.slice as x\n")
+
+      {out, 0} = remote(["precommit"])
+
+      refute out =~ "bundle failed", out
+      assert Enum.take(args(dir), -3) == ["lagrange-lane-gate", "demo", "precommit"]
+      bundle = Path.join(dir, "stdin")
+      assert File.read!(bundle) =~ ~r/\A# v[23] git bundle/
+      mirror = Path.join(dir, "mirror.git")
+      # The helper matches exit 0: the mirror holds every commit the bundle needs.
+      git(["bundle", "verify", "-q", bundle], mirror)
+      assert git(["bundle", "list-heads", bundle], mirror) =~ head
     end
   end
 end

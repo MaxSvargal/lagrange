@@ -1,0 +1,21 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: gates/FR-071/S1
+    test: test/gatehouse/step_blob_cache_test.exs
+    app: gatehouse
+  - id: gates/FR-071/S2
+    test: test/gatehouse/step_blob_cache_test.exs
+    app: gatehouse
+  - id: gates/FR-072/S1
+    test: test/gatehouse/step_blob_cache_test.exs
+    app: gatehouse
+  - id: gates/FR-073/S1
+    test: test/gatehouse/step_blob_cache_test.exs
+    app: gatehouse

@@ -1,6 +1,6 @@
 # SCR-001: task 4.1's blocked ops steps belong to two later changes
 
-Status: proposed
+Status: accepted
 
 Recommended: accept: task 4.1 no longer lists `test_put_env`, `merge_check`, `main_failures` or `migration_layers` as its own blocked work; behaviour NO.
 
@@ -59,6 +59,6 @@ Capabilities affected: testing
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (owner), through the orchestrator under standing permissions 1, 12 and 13
+Date: 2026-11-22
+Rationale: Accepted as proposed. `move-the-gate-engines-into-gatehouse` task 4.2 and 5.1 carry `test_put_env`, and `move-the-suite-ledgers-into-gatehouse` tasks 2.1, 2.2 and 3.1 carry `merge_check`, `main_failures` and `migration_layers`, so task 4.1 keeps only source-rule work it can verify by `testing/FR-1136/S1`. Applied to `tasks.md` task 4.1, its note.

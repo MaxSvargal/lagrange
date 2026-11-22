@@ -28,18 +28,37 @@ defmodule Gatehouse.OpenSpec.IdClaims do
   @doc "The ids claimed on `remote`, as `{:ok, ids}`, or `:error` when it does not answer."
   @spec list(Path.t(), String.t(), String.t()) :: {:ok, [String.t()]} | :error
   def list(root, remote, prefix \\ @prefix) do
-    case git(root, ["ls-remote", remote, prefix <> "*"]) do
-      {:ok, out} ->
-        ids =
-          for line <- String.split(out, "\n", trim: true),
-              [_sha, ref] <- [String.split(line, "\t")],
-              String.starts_with?(ref, prefix),
-              do: String.replace_prefix(ref, prefix, "")
+    with {:ok, refs} <- refs(root, remote, prefix), do: {:ok, Enum.map(refs, &elem(&1, 0))}
+  end
 
-        {:ok, ids}
+  @doc """
+  Every claim under `prefix` on `remote` as `{:ok, %{id => info}}`, each
+  `info` as `info/4` gives it, read with one listing and one fetch
+  (`coding-loop/FR-509`); `:error` when the remote does not answer.
+  """
+  @spec infos(Path.t(), String.t(), String.t()) :: {:ok, %{String.t() => map()}} | :error
+  def infos(root, remote, prefix \\ @prefix) do
+    with {:ok, refs} <- refs(root, remote, prefix) do
+      fetch = ["fetch", "-q", "--no-tags", remote | Enum.map(refs, &(prefix <> elem(&1, 0)))]
 
-      :error ->
-        :error
+      read =
+        if refs == [] or match?({:ok, _}, git(root, fetch)),
+          do: fn {id, sha} -> {id, parse(root, sha)} end,
+          else: fn {id, _sha} -> {id, info(root, remote, id, prefix)} end
+
+      {:ok, for({id, %{} = info} <- Enum.map(refs, read), into: %{}, do: {id, info})}
+    end
+  end
+
+  defp refs(root, remote, prefix) do
+    with {:ok, out} <- git(root, ["ls-remote", remote, prefix <> "*"]) do
+      refs =
+        for line <- String.split(out, "\n", trim: true),
+            [sha, ref] <- [String.split(line, "\t")],
+            String.starts_with?(ref, prefix),
+            do: {String.replace_prefix(ref, prefix, ""), sha}
+
+      {:ok, refs}
     end
   end
 
@@ -78,8 +97,15 @@ defmodule Gatehouse.OpenSpec.IdClaims do
   @spec info(Path.t(), String.t(), String.t(), String.t()) :: map() | nil
   def info(root, remote, id, prefix \\ @prefix) do
     with {:ok, _} <- git(root, ["fetch", "-q", "--no-tags", remote, prefix <> id]),
-         {:ok, sha} <- git(root, ["rev-parse", "FETCH_HEAD"]),
-         {:ok, text} <- git(root, ["cat-file", "-p", sha]),
+         {:ok, sha} <- git(root, ["rev-parse", "FETCH_HEAD"]) do
+      parse(root, sha)
+    else
+      _ -> nil
+    end
+  end
+
+  defp parse(root, sha) do
+    with {:ok, text} <- git(root, ["cat-file", "-p", sha]),
          [branch, host | rest] <- String.split(text, "\n") do
       %{
         sha: sha,

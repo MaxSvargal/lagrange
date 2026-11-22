@@ -1,0 +1,136 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources:
+  - module: Lagrange.Loop.Store.Loop
+    domain: Lagrange.Loop.Store
+    operation: modified
+    attributes:
+      - name: phase
+        operation: added
+        type: :atom
+        allow_nil?: true
+        constraints:
+          one_of: [":boot", ":turn", ":gate", ":wait"]
+      - name: phase_at
+        operation: added
+        type: :utc_datetime_usec
+        allow_nil?: true
+      - name: outcome
+        operation: modified
+        type: :atom
+        constraints:
+          one_of: [":converged", ":waiting", ":stalled", ":refused", ":failed", ":stopped", ":gating"]
+    actions:
+      - name: phase
+        operation: added
+        type: update
+        accept: [phase, phase_at]
+  - module: Lagrange.Loop.Store.TaskRun
+    domain: Lagrange.Loop.Store
+    operation: modified
+    attributes:
+      - name: state
+        operation: modified
+        type: :atom
+        constraints:
+          one_of: [":running", ":waiting", ":converged", ":stalled", ":refused", ":failed", ":withdrawn", ":gating"]
+      - name: gate_run
+        operation: added
+        type: :string
+        allow_nil?: true
+      - name: gate_seat
+        operation: added
+        type: :string
+        allow_nil?: true
+      - name: gate_tree
+        operation: added
+        type: :string
+        allow_nil?: true
+      - name: gate_host
+        operation: added
+        type: :string
+        allow_nil?: true
+    actions:
+      - name: gate_park
+        operation: added
+        type: update
+        accept: [gate_run, gate_seat, gate_tree, gate_host, ref, session_id]
+      - name: wake
+        operation: added
+        type: update
+        accept: []
+
+scenarios:
+  - id: coding-loop/FR-724/S1
+    test: test/lagrange/loop/phase_room_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-724/S2
+    test: test/lagrange/loop/phase_room_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-724/S3
+    test: test/lagrange/loop/phase_room_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-724/S4
+    test: test/lagrange/loop/phase_room_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-724/S5
+    test: test/lagrange/loop/loop_phase_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-725/S1
+    test: test/lagrange/loop/gate_park_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-725/S2
+    test: test/lagrange/loop/gate_park_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-725/S3
+    test: test/lagrange/loop/gate_park_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-725/S4
+    test: test/lagrange/loop/gate_park_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-725/S5
+    test: test/lagrange/loop/gate_park_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-726/S1
+    test: test/lagrange/loop/gate_wake_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-726/S2
+    test: test/lagrange/loop/gate_wake_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-726/S3
+    test: test/lagrange/loop/gate_wake_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-726/S4
+    test: test/lagrange/loop/gate_wake_watch_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-726/S5
+    test: test/lagrange/loop/gate_wake_watch_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-727/S1
+    test: test/lagrange/loop/gate_lost_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-727/S2
+    test: test/lagrange/loop/gate_lost_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-727/S3
+    test: test/lagrange/loop/gate_lost_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-727/S4
+    test: test/lagrange/loop/gate_lost_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-727/S5
+    test: test/lagrange/loop/gate_lost_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-727/S6
+    test: test/lagrange/loop/gate_lost_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-728/S1
+    test: test/lagrange/loop/turn_share_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-728/S2
+    test: test/lagrange/loop/turn_share_test.exs
+    app: lagrange_loop

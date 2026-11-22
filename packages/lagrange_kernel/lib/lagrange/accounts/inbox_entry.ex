@@ -46,6 +46,7 @@ defmodule Lagrange.Accounts.InboxEntry do
       )
 
       index([:read_at], all_tenants?: true, where: "read_at IS NOT NULL", concurrently: true)
+      index([:user_id], all_tenants?: true, concurrently: true)
     end
   end
 

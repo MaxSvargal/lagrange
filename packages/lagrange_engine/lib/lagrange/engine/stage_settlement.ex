@@ -162,25 +162,7 @@ defmodule Lagrange.Engine.StageSettlement do
     for {module, function} <- Pipeline.effects(context.stage),
         do: apply(module, function, [context.run, context.stage])
 
-    case next(context) do
-      :complete ->
-        # ⚠️ Every other caller of `complete`/`fail` -- cancellation from
-        # Studio, expiry -- passes nothing, which is how a platform-decided
-        # ending records no harness account rather than a stale one.
-        with {:ok, _run} <-
-               Engine.complete_run(context.run, %{harness: harness}, scope: context.scope) do
-          :ok
-        end
-
-      {:handoff, role, input, attempt} ->
-        hand_off(context, role, input, attempt)
-
-      {:gate, kind, opts} ->
-        gate(context, kind, opts, harness)
-
-      {:fail, cause, detail} ->
-        terminate_run(context, cause, detail, harness)
-    end
+    enact(context, next(context), harness)
   end
 
   # An escalated coder hands its draft to the planner (`agents/FR-289`).
@@ -206,6 +188,30 @@ defmodule Lagrange.Engine.StageSettlement do
       gate(context, kind, opts, harness)
     else
       _nothing_to_salvage -> terminate_run(context, cause, detail, harness)
+    end
+  end
+
+  @doc "Does what `Lagrange.Engine.Pipeline.follow/4` answered for the context's finished stage."
+  @spec enact(Context.t(), Pipeline.next(), term()) :: :ok | {:error, term()}
+  def enact(%Context{} = context, next, harness) do
+    case next do
+      :complete ->
+        # ⚠️ Every other caller of `complete`/`fail` -- cancellation from
+        # Studio, expiry -- passes nothing, which is how a platform-decided
+        # ending records no harness account rather than a stale one.
+        with {:ok, _run} <-
+               Engine.complete_run(context.run, %{harness: harness}, scope: context.scope) do
+          :ok
+        end
+
+      {:handoff, role, input, attempt} ->
+        hand_off(context, role, input, attempt)
+
+      {:gate, kind, opts} ->
+        gate(context, kind, opts, harness)
+
+      {:fail, cause, detail} ->
+        terminate_run(context, cause, detail, harness)
     end
   end
 

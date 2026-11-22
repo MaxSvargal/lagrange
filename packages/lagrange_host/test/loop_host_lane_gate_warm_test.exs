@@ -1,4 +1,4 @@
-# protects: deployment/FR-457/S1 and S2, the converge leaves the first lane-gate clone checked out with its
+# protects: deployment/FR-544/S1 and S2, a built first clone answers a seat report from its gatehouse beams with no mix call; deployment/FR-457/S1 and S2, the converge leaves the first lane-gate clone checked out with its
 # dependencies fetched and compiled, once per lock file, so `lagrange-lane-gate REPO heavy seat` answers on a host
 # that has run no gate, and after a run that moved the lock
 defmodule LagrangeHost.LoopHostLaneGateWarmTest do
@@ -37,6 +37,11 @@ exec "$@"
     esac
     exit 0
     """,
+    "elixir" => ~S"""
+    #!/bin/sh
+    echo "elixir $* in $(pwd)" >> "$STUB_LOG"
+    echo '{"seat":"local","heavy_seats":1}'
+    """,
     "systemctl" => ~S|#!/bin/sh
 exit 0
 |
@@ -59,6 +64,7 @@ exit 0
         "lagrange_loop_rehearse" => Path.join(bin, "lagrange-rehearse"),
         "lagrange_loop_browser" => Path.join(bin, "lagrange-browser"),
         "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
+        "lagrange_loop_stable_tag" => Path.join(bin, "lagrange-stable-tag"),
         "lagrange_loop_prepush_owner" => user(),
         "lagrange_loop_repos" => [%{"name" => "demo", "branch" => "develop", "prepush" => true}],
         "lagrange_loop_owner" => %{"name" => "dev1"}
@@ -135,5 +141,30 @@ exit 0
 
     assert File.read!(Path.join(dir, "log")) =~
              "mix do deps.loadpaths --no-deps-check + gatehouse.heavy seat"
+  end
+
+  @tag scenario: "deployment/FR-544/S1"
+  test "a built clone answers the seat report without a mix call", %{tmp_dir: dir} do
+    first = Path.join(dir, "homes/dev1/lane-gate/demo")
+    File.mkdir_p!(Path.join(first, "_build/test/lib/gatehouse/ebin"))
+    File.touch!(Path.join(dir, "lock_moved"))
+    before = File.read!(Path.join(dir, "log"))
+
+    assert {report, 0} = seat(dir, ~w(seat --json))
+    assert report =~ ~s("seat":"local"), report
+
+    calls = File.read!(Path.join(dir, "log")) |> String.replace_prefix(before, "")
+    assert calls =~ ~r|^elixir -pa .*gatehouse/ebin -e .*Seat.report|m, calls
+    refute calls =~ ~r/^mix /m, calls
+  end
+
+  @tag scenario: "deployment/FR-544/S2"
+  test "an unbuilt clone and the other verbs take the mix path", %{tmp_dir: dir} do
+    assert {_, 0} = seat(dir, ~w(seat --json))
+    assert File.read!(Path.join(dir, "log")) =~ "mix gatehouse.heavy seat --json"
+
+    File.mkdir_p!(Path.join(dir, "homes/dev1/lane-gate/demo/_build/test/lib/gatehouse/ebin"))
+    assert {_, 0} = seat(dir, ~w(status))
+    assert File.read!(Path.join(dir, "log")) =~ "mix gatehouse.heavy status"
   end
 end

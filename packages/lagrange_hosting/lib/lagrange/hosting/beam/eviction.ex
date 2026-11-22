@@ -54,11 +54,11 @@ defmodule Lagrange.Hosting.Beam.Eviction do
   def evicted_detail, do: @evicted_detail
 
   @doc """
-  Stops candidates on gateways in `scope` (`:any` or `:local`) until one has
+  Stops candidates on gateways in `scope` (`:any`, `:local` or `:remote`) until one has
   room for `memory_mb`, never `keep`. Answers what it stopped, `[]` when there
   was room already or nothing to stop.
   """
-  @spec make_room(non_neg_integer(), :any | :local, String.t()) :: [evicted()]
+  @spec make_room(non_neg_integer(), :any | :local | :remote, String.t()) :: [evicted()]
   def make_room(memory_mb, scope, keep) do
     if fits?(memory_mb, scope) or IdleSandboxSweepWorker.activity_signal() != :fresh do
       []
@@ -183,15 +183,14 @@ defmodule Lagrange.Hosting.Beam.Eviction do
     end
   end
 
-  defp fits?(memory_mb, scope) do
+  @doc "Whether a gateway in `scope` has room for `memory_mb`."
+  @spec fits?(non_neg_integer(), :any | :local | :remote) :: boolean()
+  def fits?(memory_mb, scope) do
     Gateway
     |> Ash.Query.for_read(:with_capacity_for, %{memory_mb: memory_mb}, authorize?: false)
-    |> local_only(scope)
+    |> Placements.scoped(scope)
     |> Ash.exists?()
   end
-
-  defp local_only(query, :local), do: Ash.Query.filter(query, is_nil(launch_target))
-  defp local_only(query, _any), do: query
 
   # Bounded by the sandboxes placed on the fleet's gateways, a few dozen.
   defp candidates(scope, keep) do
@@ -236,7 +235,8 @@ defmodule Lagrange.Hosting.Beam.Eviction do
 
   # Every placement has its gateway (`allow_nil?: false`, restricted delete).
   defp placed_in(query, :local), do: Ash.Query.filter(query, is_nil(gateway.launch_target))
-  defp placed_in(query, _any), do: query
+  defp placed_in(query, :remote), do: Ash.Query.filter(query, not is_nil(gateway.launch_target))
+  defp placed_in(query, :any), do: query
 
   defp idle_records([]), do: []
 
