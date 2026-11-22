@@ -26,6 +26,11 @@ the branch ..., then answer", 29 name a dependency that has not landed, and
 5 a refused task commit. The status lists 65 runs stalled as "the turn
 moved no line".
 
+The host side shows the same: the lane gate's floor at
+`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:120`
+counts cores without steal, so checks fell back to the busier host. The
+`## Evidence` section lists the files behind each lesson.
+
 Most of the fixes are already approved and wait behind other work; this
 change names them as covering, adds an Evidence paragraph to the open
 drafts among them, and specifies only the gaps nothing covers.
