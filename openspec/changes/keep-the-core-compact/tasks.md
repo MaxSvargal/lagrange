@@ -17,11 +17,15 @@
 - [x] 1.8 Decide whether `Lagrange.Extension` gets `version/0` and a supervisor per extension (D3), and the callback ceiling per extension point. Verify the answer is recorded under this task. {no-behavior: a decision}
   - Decided 2026-11-23: yes. Every extension point declares `version/0`, `Lagrange.Extension.children/1` starts under a supervisor named for its extension, and each point's callback ceiling is today's count, which only falls.
 - [x] 1.9 Name the second product user of the tenant-database drainer and of the response cache (D5). Verify the answer is recorded under this task. {no-behavior: a decision}
-  - Decided 2026-11-23: no second product is required before building. Both mechanisms name no product and land with their first user, Axonn's managed tier; the rule 5 contract suite keeps them generic. Rule 6 binds packages with one user, not mechanisms with a generic interface.
-- [ ] 1.10 Decide the layer moves of D7 item 1: hosting's remaining parts to `platform`, a `tooling` layer for gatehouse, gatehouse_openspec, loop, the deploy package, test_kit and `lagrange_upgrade`, and the removal of `tenant_runtime` and `platform_client`. Verify the answer is recorded under this task. {no-behavior: a decision}
-- [ ] 1.11 Decide the glossary of D7 items 2 and 5: the four extension words, the retired `seam`, `plugin` and `port`-as-interface, and the terms listed. Verify the answer is recorded under this task. {no-behavior: a decision}
-- [ ] 1.12 Decide `Lagrange.Deliverables` and `Lagrange.Tracing` moving under `Lagrange.Engine` (D7 item 3), with an upgrader row. Verify the answer is recorded under this task. {no-behavior: a decision}
-- [ ] 1.13 Decide the rename timing of D7 item 6: what lands now and what waits for the repository split. Verify the answer is recorded under this task. {no-behavior: a decision}
+  - Decided 2026-11-23: both go in the core by rule 1, not because they are generic. The drainer holds the connections and credentials of every tenant database, so outside the core a product would gain ambient authority over all of them (rule 4). The cache sits in the request seam and decides which tenant receives which response, and its key and purge come from the seam. The first user is Axonn's managed tier. A mechanism that rule 1 does not place in the core incubates in its product (ADR 0012, ADR 0013).
+- [x] 1.10 Decide the layer moves of D7 item 1: hosting's remaining parts to `platform`, a `tooling` layer for gatehouse, gatehouse_openspec, loop, the deploy package, test_kit and `lagrange_upgrade`, and the removal of `tenant_runtime` and `platform_client`. Verify the answer is recorded under this task. {no-behavior: a decision}
+  - Decided 2026-11-23: accepted as D7 item 1 proposes.
+- [x] 1.11 Decide the glossary of D7 items 2 and 5: the four extension words, the retired `seam`, `plugin` and `port`-as-interface, and the terms listed. Verify the answer is recorded under this task. {no-behavior: a decision}
+  - Decided 2026-11-23: accepted as D7 items 2 and 5 propose.
+- [x] 1.12 Decide `Lagrange.Deliverables` and `Lagrange.Tracing` moving under `Lagrange.Engine` (D7 item 3), with an upgrader row. Verify the answer is recorded under this task. {no-behavior: a decision}
+  - Decided 2026-11-23: accepted, with an upgrader row.
+- [x] 1.13 Decide the rename timing of D7 item 6: what lands now and what waits for the repository split. Verify the answer is recorded under this task. {no-behavior: a decision}
+  - Decided 2026-11-23: accepted as D7 item 6 proposes: layer moves, the glossary and the gate land now; module renames ride the upgrader of `remove-confusing-names`, then the window of the repository split.
 
 ## 2. Checks of this audit
 

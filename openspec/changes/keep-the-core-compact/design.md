@@ -8,7 +8,8 @@ eleven rules for a compact core:
 3. A narrow waist: few interfaces, each versioned.
 4. Capabilities scoped to one tenant: a handle reaches one tenant.
 5. A contract suite at every extension point.
-6. Generalize at the second real user.
+6. Generalize at the second real user, or when rule 1 places it in the
+   core; otherwise it incubates in its product (ADR 0012, ADR 0013).
 7. Hyrum's law: a declared public surface; the rest is internal.
 8. Nothing derived is written twice.
 9. Fitness functions: each rule has a gate.
@@ -236,10 +237,11 @@ reason until the rotation ends. Decided (task 1.1).
   is purged by a PubSub message on the tenant's edit topic. It needs an
   edit sequence, which no package has; the kernel owns it.
 
-Both land with their first user, Axonn's managed tier, as generic
-mechanisms that name no product; the rule 5 contract suite keeps them
-so. Rule 6 binds packages with one user, not a mechanism with a generic
-interface (task 1.9).
+Both are in the core by rule 1. The drainer holds every tenant
+database's connections and credentials; outside the core a product would
+hold them all (rule 4). The cache decides which tenant receives which
+response, with its key and purge from the request seam. Their first user
+is Axonn's managed tier (task 1.9).
 
 ### D6. What stays decided elsewhere
 
@@ -255,7 +257,7 @@ interface (task 1.9).
 
 ### D7. Vocabulary
 
-Proposed; the operator decides 1.10 to 1.13. `remove-confusing-names`
+Decided (tasks 1.10 to 1.13). `remove-confusing-names`
 already decides `lagrange_fonts`, `lagrange_platform`, `lagrange_host`,
 `Lagrange.Host` and the namespace-follows-package gate
 (`platform/FR-095`). This section covers what it leaves open.
