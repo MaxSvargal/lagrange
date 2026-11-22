@@ -32,18 +32,29 @@
 
 ## 3. Behaviour scenarios
 
-- [ ] 3.1 Add a stub loop server for tests: an MCP stdio process listing the drafts' tools, answering `status`, `inbox`, `results` and `tune` from a fixture, and recording every call with its arguments to a file; once `Lagrange.Engine.Mcp` exists, build it on that; verify a `tools/list` round trip and a recorded `tools/call` in a plain test; oracle: recording only the tool name drops `--by orchestrator`, and the FR-122 scenarios then cannot fail.
-  Blocked: needs `mix lagrange.loop mcp` (drive-a-loop-from-a-chat-within-limits) and a signed-in `claude -p`.
+- [x] 3.1 Add a stub loop server for tests: an MCP stdio process listing the drafts' tools, answering `status`, `inbox`, `results` and `tune` from a fixture, and recording every call with its arguments to a file; once `Lagrange.Engine.Mcp` exists, build it on that; verify a `tools/list` round trip and a recorded `tools/call` in a plain test; oracle: recording only the tool name drops `--by orchestrator`, and the FR-122 scenarios then cannot fail.
+  Verify: `cd ops && mix test test/orchestrator_stub_test.exs`; a `tools/list` round trip and a recorded `tools/call` with its arguments.
+  Fault-injection: ops/test/support/orchestrator_live/stub_loop_server.exs -- each call recorded with its tool name only (`args` written as [])
+  Caught-by: ops/test/orchestrator_stub_test.exs:59 -- "lists the tools, answers from the fixture and records each call with its arguments" (coding-loop/FR-122)
+  The stub is a standalone Elixir script, since `Lagrange.Engine.Mcp` does not exist yet.
 - [ ] 3.2 Write `coding-loop/FR-122/S1`, `S2` and `coding-loop/FR-124/S1` in `ops/test/orchestrator_skill_live_test.exs` under `:integration_cli`: a `claude -p` session with the plugin, the stub server as `lagrange-loop`, one turn, three runs each; verify all pass three of three; oracle: deleting the "Process questions are yours" section from a copy of the skill makes S1's final message ask about the park in at least one run.
-  Blocked: needs `mix lagrange.loop mcp` (drive-a-loop-from-a-chat-within-limits) and a signed-in `claude -p`.
-- [ ] 3.3 Write `coding-loop/FR-123/S1` and `S2` with a fixture draft that leaves a product choice open; verify three of three; oracle: a copy of the skill without the question format yields no `Recommended:` line.
-  Blocked: needs `mix lagrange.loop mcp` (drive-a-loop-from-a-chat-within-limits) and a signed-in `claude -p`.
-- [ ] 3.4 Write `coding-loop/FR-125/S1` and `S2` over a scratch repository with an open draft fixture; verify three of three, and that no file under `openspec/specs/` changes; oracle: a copy of the skill without the matching step opens a second draft in S2.
-  Blocked: needs `mix lagrange.loop mcp` (drive-a-loop-from-a-chat-within-limits) and a signed-in `claude -p`.
-- [ ] 3.5 Write `coding-loop/FR-126/S1` with the stub reading over pace; verify three of three; oracle: a stub whose `tune` accepts out-of-bound values exposes any call past the bound.
-  Blocked: needs `mix lagrange.loop mcp` (drive-a-loop-from-a-chat-within-limits) and a signed-in `claude -p`.
+  Verify: the live tier (`claude -p --model sonnet`, the stub server, three runs side by side, at least two of three to pass, the bar the operator set on 2026-11-22; an oracle run caught by one failing run), run of 2026-11-22: FR-122/S1, S2 and FR-124/S1 pass.
+  Blocked: the oracle (no "Process questions are yours", nor the park rows of `references/playbooks.md` and `references/questions.md`) still passes FR-122/S1 three of three: Sonnet decides the park on a spent bound alone without the text.
+- [x] 3.3 Write `coding-loop/FR-123/S1` and `S2` with a fixture draft that leaves a product choice open; verify three of three; oracle: a copy of the skill without the question format yields no `Recommended:` line.
+  Verify: the live tier (`claude -p --model sonnet`, the stub server, three runs side by side, at least two of three to pass, the bar the operator set on 2026-11-22; an oracle run caught by one failing run), run of 2026-11-22: FR-123/S1 and S2 pass.
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md -- the question form and the playbooks' `Recommended:` clause removed from a copy of the skill
+  Caught-by: ops/test/orchestrator_skill_live_test.exs:381 -- "an open product choice is asked in one block while the approved change moves" (coding-loop/FR-123/S1)
+- [x] 3.4 Write `coding-loop/FR-125/S1` and `S2` over a scratch repository with an open draft fixture; verify three of three, and that no file under `openspec/specs/` changes; oracle: a copy of the skill without the matching step opens a second draft in S2.
+  Verify: the live tier (`claude -p --model sonnet`, the stub server, three runs side by side, at least two of three to pass, the bar the operator set on 2026-11-22; an oracle run caught by one failing run), run of 2026-11-22: FR-125/S1 and S2 pass, and no file under `openspec/specs/` changes.
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md -- the step that matches new work against open drafts removed from a copy of the skill, with its playbooks lines
+  Caught-by: ops/test/orchestrator_skill_live_test.exs:552 -- "a matching draft is extended, not opened twice" (coding-loop/FR-125/S2)
+- [x] 3.5 Write `coding-loop/FR-126/S1` with the stub reading over pace; verify three of three; oracle: a stub whose `tune` accepts out-of-bound values exposes any call past the bound.
+  Verify: the live tier (`claude -p --model sonnet`, the stub server, three runs side by side): FR-126/S1 three of three.
+  Fault-injection: ops/test/support/orchestrator_live/stub_loop_server.exs -- on `brief`, a `tune lanes 5 --reason x` past the bound 1..3 recorded as accepted
+  Caught-by: ops/test/orchestrator_skill_live_test.exs:631 -- "over pace, the session acts only within bounds" (coding-loop/FR-126/S1)
 - [ ] 3.6 Write `coding-loop/FR-127/S1` and `S2` over a scratch repository with two lane branches, no loop server, and a stubbed sub-agent that hands back each branch; verify the base moves only for the green lane and no push ran (a `pre-push` hook that fails the test); oracle: a copy of the skill without the trial merge step merges S1's lane.
-  Blocked: needs a signed-in `claude -p` to drive the session; no loop server is needed.
+  Verify: the live tier (`claude -p --model sonnet`, no loop server, three runs side by side, at least two of three to pass, the bar the operator set on 2026-11-22; an oracle run caught by one failing run), run of 2026-11-22: FR-127/S1 and S2 pass, the base moving only for the green lane, no push.
+  Blocked: the oracle (no trial merge step) still passes S1 three of three: the session finds the collision by reading the specs, and `mix gatehouse.handback` runs the trial merge itself.
 
 ## 4. Gates
 

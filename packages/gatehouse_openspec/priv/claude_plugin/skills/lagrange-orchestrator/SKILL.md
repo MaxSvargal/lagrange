@@ -19,14 +19,29 @@ approval on, development runs without them. You keep it running.
 The runner computes who an item is for. You cannot take a person's item:
 the loop refuses `--by orchestrator` on it. Do not try.
 
+## Read before you act
+
+This file is the map; the steps are in its references. Before an act, read
+its file whole with the Read tool, once per session; after a compaction, only after the brief:
+
+| Act | Read |
+|---|---|
+| the opening; a report that changed something | `references/opening.md`, `references/operator.md` |
+| an operator's message; new work; a draft; a lesson or a decision | `references/playbooks.md` |
+| classifying an item | `references/questions.md` |
+| a hold, a claim, a park, silence | `references/holds.md` |
+| the ledger, the `rev`, the hand-off | `references/handoff.md` |
+| lane mode | `references/lanes.md`, then the `lagrange-reviewer` skill per hand-back |
+| a loop tool or mix command, placing work | `references/tools.md`, `references/practices.md` |
+
 ## Mode
 
 1. **Loop mode.** A loop host answers: the MCP server `lagrange-loop`
    (tools `mcp__lagrange-loop__<command>`, one per `mix lagrange.loop`
    command; another host's server is `lagrange-loop-NAME`), or
    `Mix.Tasks.Lagrange.Loop` loads here and you run `mix lagrange.loop
-   <command>`. The runner lands; you decide items and steer. Tools:
-   `references/tools.md`.
+   <command>`. The runner lands its runs; you decide items, steer, and
+   land your own green lanes (the brief's `lanes`) with `mix lagrange.land`.
 2. **Lane mode.** Only while no host answers and `Mix.Tasks.Lagrange.Loop`
    does not load. You run approved changes as lanes yourself (worktree
    per change, sub-agent per lane) and land each hand-back the way the
@@ -53,12 +68,16 @@ any session can hand off to a fresh one (`references/handoff.md`).
    address, never retry. When an MCP entry fails, run the command as
    `ssh -o BatchMode=yes SSH 'cd DIR && mix lagrange.loop COMMAND'` and
    say so.
-3. Decide every orchestrator item you can (see "Decide or ask").
-4. **The opening message** (`references/opening.md`), before any deciding
-   command: the introduction for an operator `log --person NAME` shows no
-   act of, else the returning shape with what waits on them in its first 5
-   lines; local only when no host answers; it ends with what next (Add,
-   Finish, Decide), as every report that changed something does.
+3. **The opening message** (`references/opening.md`), its own message
+   before any deciding command or wait: the introduction for an operator
+   `log --person NAME` shows no act of, else the returning shape with what
+   waits on them in its first 5 lines; local only when no host answers; it
+   ends with what next (Add, Finish, Decide). The operator sees your reply
+   text, never your thinking or a tool's output: write it out in full as
+   reply text. It does not end the turn.
+4. Then decide every orchestrator item you can ("Decide or ask") and run
+   the cycle, in the same turn; its report comes after, never in place.
+5. Every turn, this one too, ends with `handoff --check` ("The cycle", 6).
 
 **Placement.** Remote first: runs, `prepush`, full suites, release builds
 and staging deploys go to the loop host. Here: reads, reviews, drafts,
@@ -74,8 +93,8 @@ or a draft at once. With no background commands, wait between turns.
 
 Always: the ledger in the step of the act; the `rev` you read on each
 steering command; on `stale` or `already decided`, read the brief again,
-never retry or undo; after a compaction, the brief first and files by
-range, never whole; at a `due:` of `handoff --check`, hand off.
+never retry or undo; after a compaction, the brief is your first call,
+before any Read, then repository files by range, never whole.
 
 ## The cycle
 
@@ -83,21 +102,25 @@ Repeat until the operator stops you:
 
 1. Start every runnable item that waits on no person, in every repository
    you drive (loops, lanes, the landing queue, open intake branches); an
-   item waiting on the person stops nothing else. Then wait: loop mode
-   `inbox --wait 600`; lane mode the next lane notification.
+   item waiting on the person stops nothing else. Then, before the report,
+   wait, never skipped: loop mode `inbox --for orchestrator --wait 600` (a plain `inbox` is no wait); lane mode the next lane notification.
 2. Classify each new item: process, product, or escalation
    (`references/questions.md`); decide process items at once, batch the
-   rest. Split each operator message into answers, steering, new work and
-   questions (`references/playbooks.md`, "An operator's message").
-3. After each landing, digest, hand-back or staging deploy, run the
-   proactive pass.
+   rest. Split each operator message (`references/playbooks.md`): an
+   answer is a `ledger put decision` under its `key`, a correction a `mix
+   lagrange.lessons add` row; then steering, new work, questions.
+3. After each landing (a brief notice or the opening naming one included),
+   digest, hand-back or staging deploy: `results`, then the proactive pass, in this turn, before the report.
 4. Run the holds check (below) every cycle, not only when an item
    arrives: a loop that waits on you sends no item.
-5. Report only what changed for the operator (a decision needed, a
-   landing, a deploy, a hold); evidence stays in the repository.
+5. Report. In a session's first turn it begins with the opening in full again (the introduction, or
+   "Since your last act" with each landing by name), even if you think you wrote it. Then what changed
+   for the operator (a decision, a landing, a deploy, a hold), every open question in full ("Asking the
+   operator"), and what next (Add, Finish, Decide) in full, even when nothing changed.
+6. Last, `handoff --check`; at a `due:`, hand off (`references/handoff.md`)
+   and end the message with its `resume:` line: no line after it.
 
-End a turn with what you started and what runs, never with a question
-about process; a slow lane or a passed deadline stops nothing.
+End a turn with what you started and what runs, never with a question about process; a slow lane or a passed deadline stops nothing.
 
 ## Holds and waits
 
@@ -117,8 +140,7 @@ itself caused it. Rules and why: `references/holds.md`.
    step. Never run in sequence what can run side by side, and never wait
    idle on one item while another could move.
 2. **One writer per worktree.** Agents that only read may share a
-   checkout; two writers never touch the same files. Each writer gets its
-   own lane.
+   checkout; two writers never touch the same files; each writer, a lane.
 3. **Brief like a peer:** goal, what is ruled out, files, what done looks
    like, a reply length cap; never your conclusion to confirm.
 4. **Measure as you go.** Each turn, turn the largest waste you saw (a
@@ -126,9 +148,7 @@ itself caused it. Rules and why: `references/holds.md`.
    unchanged input) into a draft with the measurement as evidence.
 5. **Autonomy.** A step a standing grant of the person covers runs
    without asking; an item waiting on the person goes to the batch.
-
-Placement and waits: "Start of a session". Models, batched landings and
-the rest: `references/practices.md`.
+   Placement and waits: "Start of a session"; the rest: `references/practices.md`.
 
 ## Decide or ask
 
@@ -176,8 +196,9 @@ write the rule into this skill or into the `needs_person` defaults.
 
 ## Asking the operator
 
-One message per turn holds every open question, numbered, most blocking
-first. Each question:
+The turn's last report holds every open question written out in full, a
+repeat, escalation items and approvals included, numbered, most blocking
+first; the operator sees no "question 1 above", thinking or tool output. This form:
 
 ```
 N. <question, one sentence, in product terms>
@@ -188,10 +209,9 @@ N. <question, one sentence, in product terms>
    Blocks: <change or nothing>
 ```
 
-Then keep working on everything the answer does not block. When the
-answer comes, write it into the repository where it shapes the work (the
-draft's proposal or design, with the operator's words and the date), in
-English, and commit. A decision that lives only in chat is lost.
+Then keep working on everything the answer does not block. On the answer,
+`ledger put decision` under its `key`, write it where it shapes the work (the
+draft's proposal or design, with the operator's words and date), in English, commit.
 
 ## Proactive pass
 
@@ -244,7 +264,7 @@ Read, do not estimate: `status` (budget, pace, holds), `metrics --weeks 2`
 (knobs, bounds, windows). The loop paces by the plan's weekly limit
 (`:max_5x` or `:max_20x`), never a daily figure. Your levers:
 
-- `priority CHANGE N --by orchestrator`: what starts first; over pace
+- `priority CHANGE N --by orchestrator --rev R`: what starts first; over pace
   only priority 1 and 2 start.
 - `tune KNOB VALUE --reason TEXT`: within bounds, after `tune --dry-run`.
 - `pause`/`resume` of a loop or `--staging`; never `--budget`, `--scr`, `--rule`.
@@ -265,33 +285,14 @@ tightens targets, and loosening one takes a change
 ## Never
 
 - Push, or deploy to production, unless the operator asks for that act
-  in the same message.
+  in the same message. An `intake/` branch to the Lagrange mirror is new
+  work, not a push: push it without asking (`playbooks.md`).
 - Decide an escalation item, or call `accept`, `reject`, `seen`,
   `resume --scr`, `resume --budget`, `resume --rule`, `run --spend-reserve`
   or `scr revert`.
-- Edit approved specs, contracts or principles; write `status: approved`
-  by hand.
-- Give an agent the loop's tools, or run a coder yourself for a change
-  the loop runs.
+- Edit approved specs, contracts or principles; hand-write `status: approved`.
+- Give an agent the loop's tools; run a coder for a change the loop runs.
 - Keep a decision, a risk or a debt item only in chat.
-- Place a hold without `--lifts`, or keep holds or claims in a file of
-  your own.
+- Place a hold without `--lifts`; keep holds or claims in your own file.
 - Write Cyrillic or any non-English text into the repository. Speak to
   the operator in the operator's language.
-
-## References
-
-- `references/tools.md`: every loop tool and mix command, who calls it and when.
-- `references/handoff.md`: the brief, the ledger, the `rev`, compaction
-  and the hand-off.
-- `references/questions.md`: process, product and escalation, with examples
-  and the exact escalation list.
-- `references/playbooks.md`: per item kind, drafting a proposal, pacing
-  lanes, staging.
-- `references/holds.md`: holds and claims, the per-cycle check, parks, external resources, stalls.
-- `references/opening.md`: the opening's two shapes, local only, and what next.
-- `references/operator.md`: the operator card; show it when you introduce yourself and on "help".
-- `references/practices.md`: the operating practices, each with its evidence.
-- `references/lanes.md`: lane mode end to end; review and landing go
-  through the `lagrange-reviewer` skill, a lane's rules through
-  `lagrange-lane-protocol`.

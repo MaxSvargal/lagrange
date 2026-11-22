@@ -71,8 +71,8 @@ remember what you were doing. The brief and the ledger are the memory.
 
 ## The hand-off
 
-Run `handoff --check` when the hook tells you to, and after each batch of
-landings. It answers `due: compaction`, `due: context`, `due: landings`
+Run `handoff --check` before each turn ends, when the hook tells you to,
+and after each batch of landings. It answers `due: compaction`, `due: context`, `due: landings`
 or `due: none`. At any `due:` other than `none`, or on the hook's
 instruction:
 
@@ -81,7 +81,7 @@ instruction:
    prints the `state-hash:` and a `resume:` line.
 3. Hand off. In the desktop app, use the session hand-off tool with the
    command of the `resume:` line as the new session's prompt. Elsewhere,
-   end the turn with the `resume:` line as its last line. Never end a
+   end the turn with the `resume:` line as its last line, nothing after it. Never end a
    hand-off with a question.
 
 A hand-off takes no lock and changes nothing for another person's

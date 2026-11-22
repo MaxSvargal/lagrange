@@ -95,7 +95,7 @@ defmodule Ops.Tiers do
       [
         tag: :integration_cli,
         runs_in: "`mix test.live` on request; the `live` gate",
-        lane: {:live, ["packages/lagrange_model_access"]}
+        lane: {:live, ["packages/lagrange_model_access", "ops"]}
       ],
       [
         tag: :integration_caddy,

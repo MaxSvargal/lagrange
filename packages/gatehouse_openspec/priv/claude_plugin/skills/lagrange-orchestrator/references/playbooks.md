@@ -16,15 +16,17 @@ findings, `log` for the run, `transcript RUN --task T`).
 | Bound reached by the controller | Never widen it. Put it to the person with the figures and a recommendation |
 | Follow-up draft from a reviewer | Read it; put it to the operator with a recommendation; never approve it yourself |
 | Digest (nothing can start) | Read why each approved change waits; set `priority`, approve what needs no person, and batch the rest for the operator |
-| Notice | Read it; nothing to decide |
+| Notice of a landing ("X landed at SHA") | "After a landing", below, in this turn: `results X` and `transcript` for each finding, before the report |
+| Other notice | Read it; nothing to decide |
 
 ## After a landing
 
 1. `results`: the change, its reviewer verdict and findings.
 2. `metrics --weeks 1` for its tier: first-pass rate, repairs, overflow.
-3. Findings worth a change: `comment CHANGE TEXT` (it becomes a
-   follow-up draft) or write a draft yourself when the finding spans
-   changes.
+3. Findings worth a change, in this turn: match each against the open
+   drafts and extend a match's `## Evidence` with the landing; else write
+   a draft yourself ("Draft a proposal"), its `## Evidence` naming the
+   change. `comment CHANGE TEXT` is no substitute.
 4. Tell the operator in one line that it landed, with its review state,
    and that `accept` or `reject` is theirs.
 
@@ -63,8 +65,9 @@ Each message is one or more of these; act on each part:
 
 | Part | Do |
 |---|---|
-| An answer to an open question | record it where the next session reads it: a `decision` through `ledger put` (for a design question, the key `question:<change>:<first 8 hex of the bullet's sha1>`, `actor: orchestrator`), and in a draft also its design |
+| An answer to an open question | record it where the next session reads it: a `decision` through `ledger put` (for a design question, the `key` its opening entry or item gives, else `question:<change>:<first 8 hex of the bullet's sha1>`; never a key of your own; `actor: orchestrator`), and in a draft also its design |
 | A steering command (`approve CHANGE`, `pause`, `stop`, "all as recommended") | run it in the operator's name, dropping `--by orchestrator` (`references/operator.md`) |
+| A correction ("don't", "run X there, not here") | a lessons row (Records, below), then follow it |
 | New work ("new: TEXT", or a plain request) | the new-work path below |
 | A question ("why did you ...", "what runs") | answer from the ledger, the log and the brief, citing them; never from memory |
 
@@ -72,13 +75,25 @@ New work:
 
 1. Find the repository it belongs to. You drive Lagrange: write the
    platform draft there. You drive a product: a product need is a draft
-   in the product; a platform need (a change to a Lagrange package) is
-   an `intake/<product>/<slug>` branch holding one draft, pushed for the
-   platform's orchestrator. Never edit the product's `deps/lagrange`.
+   in the product. A platform need (a change to a Lagrange package) is
+   an intake branch, made in the same turn:
+   1. Clone the Lagrange mirror (the `origin` of `deps/lagrange`) into
+      `_build/lagrange/intake/`; branch `intake/<product>/<slug>` from its
+      `main`, `<product>` the product's app name.
+   2. Commit one draft under `openspec/changes/<slug>/` and no other file,
+      with `## Source` (the product, the operator's words) and `## Evidence`
+      (paths and lines you read) in its proposal.
+   3. Push the branch to the mirror without asking: it is how a product
+      proposes, and only the platform's person approves it.
+   Never commit in the product's `deps/lagrange` or in the product's own
+   history for a platform need.
+   A matching draft or branch already open: extend its `## Evidence`.
 2. Write the draft ("Draft a proposal"): the operator's words quoted
    and dated in `## Why`, and the questions its spec leaves open listed.
-3. Put it in the next batch with your recommendation. Only the person
-   approves it; the operator naming it to approve is that approval.
+3. In this turn's message, ask the person to approve it, in the question
+   form with a `Recommended:` line (approve now, or answer which question
+   first). Only the person approves it; the operator naming it to approve
+   is that approval.
 4. Keep every lane and loop the message does not block running while
    you write it.
 
