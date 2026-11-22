@@ -389,12 +389,10 @@ defmodule Gatehouse.HeavyRun.Remote do
   defp pack(seat, root, rev) do
     offload = offload()
 
-    File.cd!(root, fn ->
-      with {:ok, tree, commit} <- tree(offload, rev, root),
-           {:ok, base} <- apply(offload, :base, [seat.remote]),
-           {:ok, bundle} <- apply(offload, :bundle, [base, commit]),
-           do: {:ok, tree, bundle}
-    end)
+    with {:ok, tree, commit} <- tree(offload, rev, root),
+         {:ok, base} <- apply(offload, :base, [seat.remote, root]),
+         {:ok, bundle} <- apply(offload, :bundle, [base, commit, root]),
+         do: {:ok, tree, bundle}
   end
 
   @doc """
@@ -572,7 +570,7 @@ defmodule Gatehouse.HeavyRun.Remote do
     {:ok, String.trim(tree), head}
   end
 
-  defp tree(offload, nil, _root), do: apply(offload, :snapshot, [])
+  defp tree(offload, nil, root), do: apply(offload, :snapshot, [root])
 
   # The `:env` override of `Gatehouse.Config.env/1` for an `ssh` port.
   defp port_env do
