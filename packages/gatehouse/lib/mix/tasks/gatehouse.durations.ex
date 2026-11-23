@@ -12,11 +12,13 @@ defmodule Mix.Tasks.Gatehouse.Durations do
       mix gatehouse.durations --tests
       mix gatehouse.durations --serial [--cases N]
       mix gatehouse.durations --predictions [--factor F]
+      mix gatehouse.durations --store
 
   `--cases` is the `--max-cases` of a lane, else the one the last test step
   recorded. `--factor` is the prediction factor, else `tests: [targets:
-  [prediction_factor:]]`, else 2. `--root` and `--store` name the checkout
-  and the store.
+  [prediction_factor:]]`, else 2. `--root` and `--store PATH` name the
+  checkout and the store; `--store` with no path prints the store directory
+  a run of this checkout uses (`testing/FR-1505`).
   """
   use Mix.Task
 
@@ -26,6 +28,8 @@ defmodule Mix.Tasks.Gatehouse.Durations do
 
   @impl Mix.Task
   def run(args) do
+    {where?, args} = bare_store(args)
+
     {opts, _rest} =
       OptionParser.parse!(args,
         strict: [
@@ -43,6 +47,7 @@ defmodule Mix.Tasks.Gatehouse.Durations do
     store = opts[:store] || Store.default(root)
 
     cond do
+      where? -> Mix.shell().info(store)
       opts[:serial] -> serial(store, root, opts[:cases])
       opts[:predictions] -> predictions(store, opts[:factor] || factor(root))
       opts[:tests] -> list("test", Store.test_durations(store))
@@ -50,6 +55,14 @@ defmodule Mix.Tasks.Gatehouse.Durations do
     end
 
     :ok
+  end
+
+  defp bare_store(args) do
+    case Enum.split_while(args, &(&1 != "--store")) do
+      {before, ["--store"]} -> {true, before}
+      {before, ["--store", "-" <> _ = next | rest]} -> {true, before ++ [next | rest]}
+      _ -> {false, args}
+    end
   end
 
   defp serial(store, root, cases) do
