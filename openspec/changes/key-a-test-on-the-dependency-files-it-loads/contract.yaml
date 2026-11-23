@@ -1,0 +1,15 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1501/S1
+    test: test/gatehouse/tests/dependency_key_test.exs
+    app: gatehouse
+  - id: testing/FR-1501/S2
+    test: test/gatehouse/tests/dependency_key_test.exs
+    app: gatehouse
