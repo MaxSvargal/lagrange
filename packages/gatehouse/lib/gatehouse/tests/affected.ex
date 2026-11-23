@@ -10,7 +10,8 @@ defmodule Gatehouse.Tests.Affected do
   `base: BASE, no fork: REASON` and every test file, each with the cause
   `no fork` (`testing/FR-1375`). The two flags together are a usage error.
   Without either: every test file whose key has no recorded pass or
-  whole-file skip.
+  whole-file skip; with either and `--unpassed`, that selection less the
+  files with such a record (`testing/FR-1504`).
   """
   @moduledoc tier: :public
 

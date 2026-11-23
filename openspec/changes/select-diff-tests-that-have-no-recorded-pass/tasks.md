@@ -4,7 +4,8 @@
   Verify: `cd packages/gatehouse && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/tests/affected_unpassed_test.exs test/gatehouse/tests/affected_since_base_test.exs test/gatehouse/tests/affected_test.exs` green, 20 passed.
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/affected.ex -- the `--since-base` branch of `choose/3` returned unfiltered; second, the `Store.skipped?/2` clause of `unpassed/4` dropped
   Caught-by: packages/gatehouse/test/gatehouse/tests/affected_unpassed_test.exs:83 -- "a rerun on the same tree selects only the failed file" (first fault); packages/gatehouse/test/gatehouse/tests/affected_unpassed_test.exs:109 -- "explain names the dropped files and the flag alone changes nothing" (second fault)
-- [ ] 1.2 Add the `--unpassed` line to the `mix gatehouse.affected` moduledoc and to `docs/agents/testing.md` where the affected modes are listed. Verify: `mix gatehouse.step docs` green. {tokens: 5000} {no-behavior: documentation}
+- [x] 1.2 Add the `--unpassed` line to the `mix gatehouse.affected` moduledoc and to `docs/agents/testing.md` where the affected modes are listed. Verify: `mix gatehouse.step docs` green. {tokens: 5000} {no-behavior: documentation}
+  Verify: no step is named `docs`; `mix gatehouse.step doc_links`, `docs.rules`, `ceilings` and `format` passed.
 
 ## 2. Gates
 
