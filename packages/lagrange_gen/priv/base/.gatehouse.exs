@@ -29,7 +29,7 @@
   tests: [
     sources: ["lib/**/*.ex"],
     tests: ["test/**/*_test.exs"],
-    globals: ["config/*.exs", "mix.lock", "test/support/**"],
+    globals: ["config/*.exs", "test/support/**"],
     lanes: LagrangeGen.Lanes
   ]
 ]

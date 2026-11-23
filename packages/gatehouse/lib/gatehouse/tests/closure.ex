@@ -372,14 +372,8 @@ defmodule Gatehouse.Tests.Closure do
             _join, acc -> acc
           end)
 
-        reached = Enum.uniq(leaves ++ Enum.map(code, &elem(&1, 0)))
-
-        files =
-          Enum.uniq(
-            leaves ++
-              graph.globals ++
-              local_globals(graph, test) ++ [test | dep_paths(graph, test, reached)]
-          )
+        deps = dep_paths(graph, test, leaves ++ Enum.map(code, &elem(&1, 0)))
+        files = Enum.uniq(leaves ++ graph.globals ++ local_globals(graph, test) ++ [test | deps])
 
         {test, Enum.filter(code, &keep.(elem(&1, 0))), Enum.filter(files, keep)}
       end
@@ -891,10 +885,10 @@ defmodule Gatehouse.Tests.Closure do
     File.rename!(tmp, cache)
   end
 
-  @doc """
-  `%{hash => %{defs:, embeds:, strings:}}` for each `{hash, read}` of
-  `items`, `read` giving the source; kept by hash in `cache` `<> ".deps"`.
-  """
+  # `%{hash => %{defs:, embeds:, strings:}}` for each `{hash, read}` of
+  # `items`, `read` giving the source; kept by hash in `cache` `<> ".deps"`,
+  # for `Gatehouse.Tests.Locks.keys/2`.
+  @doc false
   def source_scans(items, cache) do
     cache = cache && cache <> ".deps"
     cached = read_cache(cache)

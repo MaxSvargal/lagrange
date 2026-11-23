@@ -14,5 +14,6 @@
 
 ## 2. Templates and gates
 
-- [ ] 2.1 Drop `mix.lock` from the `globals:` of the three templates; run
+- [x] 2.1 Drop `mix.lock` from the `globals:` of the three templates; run
   `mix precommit` and `mix openspec.check` `{tokens: 15000}`
+  Verify: `globals:` without `mix.lock` in `mix gatehouse.install`, `lagrange_gen/priv/base/.gatehouse.exs`, `lagrange_kernel/priv/templates/starter/.gatehouse.exs`, the README example and the ten goldens that print them; `gatehouse_install_test` 12 passed, `lagrange_gen` `templates_test` 6 passed, `lagrange_kernel` `platform_starter_output_test` 2 passed; `mix precommit` exit 0 (warnings only, none new: `Closure.source_scans/2` is `@doc false`, `node_keys/4` kept under 40 lines); `mix openspec.check` exit 0; `openspec validate key-a-test-on-the-dependency-files-it-loads --strict` valid.
