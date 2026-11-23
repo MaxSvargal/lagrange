@@ -1,0 +1,14 @@
+# Written by the loop_host role (deployment/FR-1496); a hand edit is restored.
+[Unit]
+Description=Deploy the newest green landed commit of {{ lagrange_acct_prepush_rows | map(attribute='name') | join(', ') }}
+
+[Service]
+Type=oneshot
+Environment=LAGRANGE_DEPLOY_DIR={{ lagrange_acct_home }}/deploy
+Environment=LAGRANGE_DEPLOY_LOGS={{ lagrange_acct_logs }}
+{% if lagrange_loop_deploy_notice %}
+Environment=LAGRANGE_DEPLOY_NOTICE={{ lagrange_loop_deploy_notice }}
+{% endif %}
+{% for row in lagrange_acct_prepush_rows %}
+ExecStart=-{{ lagrange_loop_deploy | quote }} {{ (lagrange_loop_mirror_root ~ '/' ~ row.name ~ '.git') | quote }}
+{% endfor %}

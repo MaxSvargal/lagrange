@@ -132,6 +132,7 @@ exit 0
             "lagrange_loop_lane_gate" => Path.join(bin, "lagrange-lane-gate"),
             "lagrange_loop_rehearse" => Path.join(bin, "lagrange-rehearse"),
             "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
+            "lagrange_loop_deploy" => Path.join(bin, "lagrange-deploy"),
             "lagrange_loop_prepush_owner" => user(),
             "lagrange_loop_repos" => repos,
             "lagrange_loop_owner" => @owner
@@ -236,7 +237,7 @@ exit 0
       {out, 0} = converge(dir, @marked)
 
       assert File.exists?(Path.join(dir, "bin/lagrange-green")), out
-      refute File.exists?(hook), out
+      refute File.read!(hook) =~ "lagrange-green-request", out
       for unit <- @old_units, do: refute(File.exists?(Path.join(units(dir), unit)), unit)
 
       refute File.exists?(Path.join(units(dir), "paths.target.wants/lagrange-green.path"))

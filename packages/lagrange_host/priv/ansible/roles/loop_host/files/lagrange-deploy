@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# Managed by ops/ansible (role loop_host, deployment/FR-1496).
+#
+# Deploy the product's landed main once its tree has a green prepush:
+#   lagrange-deploy MIRROR
+#
+# MIRROR's post-receive hook writes the sha a push moved main to in MIRROR/lagrange-deploy-request when the tree's
+# .gatehouse.exs names `deploy:`. This reads the newest sha there. A sha whose tree no green `prepush` row of the verdict
+# stream names is not deployed and ends in a `skipped` row. Otherwise, in the account's own clone of the mirror at that
+# sha, it reads the host alias with `mix gatehouse.land.deploy_host`, runs `mix host.deploy --host ALIAS` and ends in a
+# `deployed` row with the seconds, or a `failed` row naming the step and the log's last lines. Each row is followed by
+# one notice. A landing during a run leaves the request, and one more run at the newest sha follows.
+#
+# $LAGRANGE_DEPLOY_DIR is the account's clones (default ~/deploy), $LAGRANGE_DEPLOY_LOGS the run logs (default
+# ~/loops/logs) and $LAGRANGE_DEPLOY_NOTICE the command each notice is passed to as one argument (default: printed
+# to the journal).
+set -uo pipefail
+
+[ $# -eq 1 ] || { printf 'usage: lagrange-deploy MIRROR\n' >&2; exit 2; }
+mirror="$1"
+name="$(basename "$mirror" .git)"
+request="$mirror/lagrange-deploy-request"
+clones="${LAGRANGE_DEPLOY_DIR:-$HOME/deploy}"
+logs="${LAGRANGE_DEPLOY_LOGS:-$HOME/loops/logs}"
+notify="${LAGRANGE_DEPLOY_NOTICE:-}"
+stream="${LAGRANGE_VERDICTS:-/var/lib/lagrange/verdicts/stream.jsonl}"
+verdict="${LAGRANGE_VERDICT:-$(command -v lagrange-verdict || true)}"
+clone="$clones/$name"
+
+row() { [ -z "$verdict" ] || "$verdict" "$@" || true; }
+
+notice() {
+  if [ -n "$notify" ]; then "$notify" "$1" || true; else printf '%s\n' "$1"; fi
+}
+
+newest() { tr -d '[:space:]' 2>/dev/null < "$request"; }
+
+# Whether a green `prepush` verdict row names a commit whose tree is $1.
+green() {
+  [ -r "$stream" ] || return 1
+  grep '^{"row":"verdict",' "$stream" | grep -F '"gate":"prepush",' | grep -F '"status":"green",' \
+    | sed -n 's/.*"commit":"\([0-9a-f]*\)".*/\1/p' | awk '!seen[$0]++ { print $0 "^{tree}" }' \
+    | git --git-dir="$mirror" cat-file --batch-check='%(objectname)' 2>/dev/null | grep -xF "$1" > /dev/null
+}
+
+# One request at $1: its log, its verdict row and its notice.
+deploy() {
+  local sha="$1" short="${1:0:8}" run="${INVOCATION_ID:-$$}-${1:0:8}" log tree host="" step="" started
+  mkdir -p "$logs" "$clones"
+  log="$logs/deploy-$short.log"
+  tree="$(git --git-dir="$mirror" rev-parse -q --verify "$sha^{tree}" 2>/dev/null || true)"
+  if [ -z "$tree" ] || ! green "$tree"; then
+    row end deploy "$sha" "$run" 0 repo="$name" status=skipped failed=prepush \
+      note="no recorded green prepush on tree ${tree:-of $sha}"
+    notice "deploy $name $short skipped: no recorded green prepush on its tree"
+    return
+  fi
+  : > "$log"
+  step=checkout
+  { [ -d "$clone/.git" ] || git clone --quiet "$mirror" "$clone"; } >> "$log" 2>&1 \
+    && git -C "$clone" fetch --quiet origin '+refs/heads/*:refs/remotes/origin/*' >> "$log" 2>&1 \
+    && git -C "$clone" checkout --quiet --force --detach "$sha" >> "$log" 2>&1 \
+    && { (cd "$clone" && mix deps.get) >> "$log" 2>&1 || true; } \
+    && step=config && host="$(cd "$clone" && mix gatehouse.land.deploy_host 2>> "$log" | sed -n 's/^deploy-host: //p' | tail -n 1)" \
+    && step=deploy
+  if [ "$step" = deploy ] && [ -z "$host" ]; then
+    row end deploy "$sha" "$run" 0 repo="$name" log="$log" status=skipped failed=config \
+      note="no land: [deploy: [host: ALIAS]] in .gatehouse.exs"
+    notice "deploy $name $short skipped: .gatehouse.exs names no deploy host"
+    return
+  fi
+  if [ "$step" = deploy ]; then
+    row started deploy "$sha" "$run" repo="$name" log="$log"
+    started="$(date +%s)"
+    if (cd "$clone" && mix host.deploy --host "$host") >> "$log" 2>&1; then
+      local secs=$(($(date +%s) - started))
+      row end deploy "$sha" "$run" 0 repo="$name" log="$log" status=deployed note="deployed to $host in ${secs}s"
+      notice "deploy $name $short deployed to $host in ${secs}s"
+      return
+    fi
+  fi
+  local tail
+  tail="$(tail -n 5 "$log" | tr '\n' '|' | cut -c 1-1000)"
+  row end deploy "$sha" "$run" 1 repo="$name" log="$log" status=failed failed="$step" note="$tail"
+  notice "deploy $name $short failed at $step: $tail"
+}
+
+while sha="$(newest)" && [ -n "$sha" ]; do
+  case "$sha" in *[!0-9a-f]*) rm -f "$request"; exit 0 ;; esac
+  deploy "$sha"
+  [ "$(newest)" = "$sha" ] && rm -f "$request"
+done
+exit 0
