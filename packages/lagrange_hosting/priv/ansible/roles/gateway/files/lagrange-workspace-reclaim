@@ -22,7 +22,8 @@ p=$(id -u "$account") g=$(id -g "$account")
 set -- $(awk -F: -v a="$account" '$1 == a {print $2, $3; exit}' /etc/subuid)
 [ $# -eq 2 ] || exit 65
 lo=$1 hi=$(($1 + $2 - 1))
-u=$(stat -c %g -- "$w")
-[ "$u" -ge "$lo" ] && [ "$u" -le "$hi" ] || exit 0
+f=$(find "$w" -xdev -uid +$((lo - 1)) -uid -$((hi + 1)) -print -quit)
+[ -n "$f" ] || exit 0
+u=$(stat -c %u -- "$f")
 ! pgrep -U "$u" >/dev/null || exit 75
 find "$w" -xdev -uid +$((lo - 1)) -uid -$((hi + 1)) -exec chown -h "$p:$g" -- {} +
