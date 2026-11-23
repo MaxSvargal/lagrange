@@ -2,7 +2,10 @@
 
 - [x] 1.1 Rename `Gatehouse.Seat` (`packages/gatehouse/lib/gatehouse/seat.ex`) to `Gatehouse.Seat.Prune` and move its tests; `mix gatehouse.seat.install` keeps its name. Verify `testing/FR-1342/S1` and the prune's tests unchanged. {after: none} {tokens: 20000} {no-behavior: a rename; the prune's tests are the check}
   Verify: `mix test test/mix/tasks/gatehouse_seat_install_test.exs` in packages/gatehouse, 5 passed (`testing/FR-1342/S1` to `S4`), unchanged but for the module name.
-- [ ] 1.2 Write `gates/FR-056/S1` to `S5` first in `packages/gatehouse_seat/test/gatehouse/seat_test.exs`; red while no `gatehouse_seat` package exists and `GateSlot` sizes slots by count only. Then create `packages/gatehouse_seat` with no dependencies, add `Gatehouse.Seat` (two-dimension capacity, shares as ports with records, one run per worktree, a log path per run id) and move `GateSlot.Peak` to `Gatehouse.Seat.Peak` writing one ledger row per run (design D2). Verify S1 to S5. Fault-injection plan: admit on CPU alone; S1 admits the 8 GiB waiter and fails. Oracle: a seat that sizes memory from the last run instead of the median of three passes S1 to S4 and fails S5. {after: 1.1} {tokens: 120000}
+- [x] 1.2 Write `gates/FR-056/S1` to `S5` first in `packages/gatehouse_seat/test/gatehouse/seat_test.exs`; red while no `gatehouse_seat` package exists and `GateSlot` sizes slots by count only. Then create `packages/gatehouse_seat` with no dependencies, add `Gatehouse.Seat` (two-dimension capacity, shares as ports with records, one run per worktree, a log path per run id) and move `GateSlot.Peak` to `Gatehouse.Seat.Peak` writing one ledger row per run (design D2). Verify S1 to S5. Fault-injection plan: admit on CPU alone; S1 admits the 8 GiB waiter and fails. Oracle: a seat that sizes memory from the last run instead of the median of three passes S1 to S4 and fails S5. {after: 1.1} {tokens: 120000}
+  Verify: `mix test test/gatehouse/seat_test.exs` in packages/gatehouse_seat, 5 passed twice (`gates/FR-056/S1` to `S5`); red first with `Gatehouse.Seat.Peak.path/1` undefined.
+  Fault-injection: `short/2` ignores memory (admit on CPU alone): S1 failed, 4/5. The median taken as the last of three peaks: S5 failed, 4/5.
+  Caught-by: `gates/FR-056/S1`, `gates/FR-056/S5`.
 
 ## 2. The door
 

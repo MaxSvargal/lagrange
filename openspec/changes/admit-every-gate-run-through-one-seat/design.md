@@ -132,6 +132,28 @@ command, so `Gatehouse.Seat` names admission only.
 
 Enforcement: the compile; the prune's existing tests move with it.
 
+### D7 - Choices the decisions left open, as built
+
+- The seat's ports sit at 46800 and below (a lock port, 32 share ports,
+  then 2 light ports), clear of GateSlot's 47047 range and the host
+  seats' 47000, so the old and new mechanisms do not collide during the
+  one landing both exist. The settings may move the range (`port:`).
+- A share's CPU is a quarter of the seat's CPUs for a gate run and the
+  rest for a heavy run; a light run takes a light port and no capacity.
+- The ledger is the file GateSlot.Peak writes (`gate-peaks` under
+  `$XDG_STATE_HOME/gatehouse`), so the measurements of past runs size the
+  first shares. Each row now also names its run. `GateSlot.Peak` stays
+  beside the copy until task 5.1 deletes `gate_slot.exs`, since the
+  aliases still run through it until then.
+- A held port whose record is missing counts as a gate share of the
+  default size; a record whose port is free is removed by its reader.
+- One run per worktree counts gate and heavy runs, not light ones, so a
+  light rung inside a worktree with a waiting prepush still runs.
+- The wait list is the seat's `waiters/` directory, ordered by arrival;
+  a waiter whose process is gone is removed by the next reader. Task 3.1
+  makes `HeavyRun.Queue` tickets this list, so the seat's package needs no
+  dependency on `gatehouse`.
+
 ## Reuse record
 
 Checked and reused: `Gatehouse.HeavyRun.Queue` (tickets, enqueue, wait,

@@ -146,6 +146,7 @@
       "packages/lagrange_test_kit/",
       "packages/lagrange_host/",
       "packages/gatehouse/",
+      "packages/gatehouse_seat/",
       "packages/gatehouse_openspec/",
       "packages/lagrange_loop/"
     ],
