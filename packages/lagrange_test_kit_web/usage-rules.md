@@ -35,6 +35,8 @@ The web test kits of a Lagrange product, compiled under the test env only.
   LiveView test. A product with its own sign-in names it once in
   `config :lagrange_test_kit_web, sign_in: {Module, :function}` (or passes
   `sign_in:` to the call); the helper then calls `function.(conn, member)`.
+  `sign_in: :platform` picks the platform accounts' session, which needs
+  `lagrange_web_kit` in the product's deps.
 - Configure the kits in the app's test config under
   `config :lagrange_test_kit_web, LagrangeWeb.Journey` and
   `LagrangeWeb.Surface.Test`; a missing endpoint or case fails at compile

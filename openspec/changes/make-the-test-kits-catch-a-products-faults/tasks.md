@@ -7,17 +7,36 @@
 ## 2. Row-level security a product's role can run
 
 - [ ] 2.1 Read the policy name, the setting and `owner_role:` through the kit's config reader with per-call overrides, and assert the defaults equal `Lagrange.Resource.RowLevelSecurity.policy/0` and `setting/0` (D3); write `testing/FR-304/S4` in `packages/lagrange_test_kit/test/lagrange_test_kit/tenant_isolation_row_level_security_test.exs`; verify it passes; oracle: a hard-coded `lagrange_tenant` finds no table in S4 and the leaking read is not proven under row-level security.
-- [ ] 2.2 Choose the mode per table before the proof (D4); write `testing/FR-304/S5` and `S6` in `packages/lagrange_test_kit/test/lagrange_test_kit/row_level_security_forced_test.exs`, with the tables owned by a role the test creates and the run's role set to another; verify they pass and the existing `S3` still passes; oracle: always running `ALTER TABLE` fails S5 with `42501`, and accepting an unforced table lets S6 reach the proof.
+  Open: the code and S4 are on the branch and S4 passes, but the oracle does not fail S4 (a hard-coded `lagrange_tenant` still finds the checked table through `platform/FR-248`); `scr/001-the-policy-name-oracle-cannot-fail-s4.md` asks for a fixture that can.
+- [x] 2.2 Choose the mode per table before the proof (D4); write `testing/FR-304/S5` and `S6` in `packages/lagrange_test_kit/test/lagrange_test_kit/row_level_security_forced_test.exs`, with the tables owned by a role the test creates and the run's role set to another; verify they pass and the existing `S3` still passes; oracle: always running `ALTER TABLE` fails S5 with `42501`, and accepting an unforced table lets S6 reach the proof.
+  Verify: `cd packages/lagrange_test_kit && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange_test_kit/row_level_security_forced_test.exs test/lagrange_test_kit/tenant_isolation_row_level_security_test.exs` (5 tests, S3, S5 and S6 green).
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/tenant_isolation.ex -- every table read as `owned`, so the helper always runs `ALTER TABLE`
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/row_level_security_forced_test.exs:29 -- "a role that neither owns nor bypasses forced row-level security proves the domain without altering it" (and :41)
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/tenant_isolation.ex -- a table neither owned nor forced read as `forced` instead of `refused`
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/row_level_security_forced_test.exs:41 -- "a table neither owned nor forced fails before any proof, naming both remedies"
 
 ## 3. Tenant seeds
 
-- [ ] 3.1 Add `seed!/3` with `tenant:` (D5); write `testing/FR-1087/S1` and `S2` in `packages/lagrange_test_kit/test/lagrange_test_kit/seed_tenant_test.exs` on the forced tables of 2.2; verify they pass; oracle: a seed that skips `set_config` fails S1 with the policy's `42501`, and one that leaves the setting set fails S1's last check.
+- [x] 3.1 Add `seed!/3` with `tenant:` (D5); write `testing/FR-1087/S1` and `S2` in `packages/lagrange_test_kit/test/lagrange_test_kit/seed_tenant_test.exs` on the forced tables of 2.2; verify they pass; oracle: a seed that skips `set_config` fails S1 with the policy's `42501`, and one that leaves the setting set fails S1's last check.
+  Split by a person's answer: this task delivered `tenant:` and S1 with its oracle; S2 moved to 3.1.1.
+  Verify: `cd packages/lagrange_test_kit && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange_test_kit/seed_tenant_test.exs` (1 test, `testing/FR-1087/S1` green).
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/seed.ex -- the seed wrote without `set_config` of the tenant setting
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/seed_tenant_test.exs:40 -- "a tenant row is written under forced row-level security and the setting is restored" (the policy's `42501`)
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/seed.ex -- the seed left the tenant setting set after the write
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/seed_tenant_test.exs:50 -- `assert held == other`
+- [ ] 3.1.1 Make `seed!/3` without `tenant:` fail on a tenant resource whose table row-level security binds the run's role, naming the resource and the option (D5); write `testing/FR-1087/S2` in the same file on the forced tables of 2.2; verify it and S1 pass; oracle: a seed that writes without the check fails S2 on the policy's `42501` instead of the named error.
 - [ ] 3.2 Add `seed!/3`, `assert_tenant_required/2` and the new options to the kit's surface list with docs and examples, and to its README and usage rules (`testing/FR-055`); verify `mix precommit`'s `package_surface` step passes.
 
 ## 4. The web kit in a product
 
-- [ ] 4.1 Build the fixture product of `testing/FR-1088/S1` under `packages/lagrange_test_kit_web/test/fixture_product/` and record which declaration brings in each of `lagrange_kernel`, `lagrange_billing`, `lagrange_storage` and `lagrange_web_kit`, and which config each compile needs, in this change's design (D8); verify the list names a declaration for each.
-- [ ] 4.2 Apply D8; write `testing/FR-1088/S1` and `S2` in `packages/lagrange_test_kit_web/test/lagrange/test_kit/product_build_test.exs`; verify they pass and the web kit's own suite passes; oracle: restoring `lagrange_web_kit` as an `only: :test` dependency of the kit fetches it in S1, and dropping the compile guard makes S2 fail on an undefined module instead of naming the package.
+- [x] 4.1 Build the fixture product of `testing/FR-1088/S1` under `packages/lagrange_test_kit_web/test/fixture_product/` and record which declaration brings in each of `lagrange_kernel`, `lagrange_billing`, `lagrange_storage` and `lagrange_web_kit`, and which config each compile needs, in this change's design (D8); verify the list names a declaration for each.
+  Verify: `design.md`, D8's table names a declaration (or none on the fixture's path) and the compile-time config for each of the four packages; the fixture product is `packages/lagrange_test_kit_web/test/fixture_product/`.
+  Fault-injection: packages/lagrange_test_kit_web/test/fixture_product/mix.exs -- the fixture product declared `lagrange_web_kit` as a test dependency
+  Caught-by: packages/lagrange_test_kit_web/test/lagrange/test_kit/product_build_test.exs:77 -- "a product with the resource layer only compiles and runs its tests" (`assert status == 0`)
+- [x] 4.2 Apply D8; write `testing/FR-1088/S1` and `S2` in `packages/lagrange_test_kit_web/test/lagrange/test_kit/product_build_test.exs`; verify they pass and the web kit's own suite passes; oracle: restoring `lagrange_web_kit` as an `only: :test` dependency of the kit fetches it in S1, and dropping the compile guard makes S2 fail on an undefined module instead of naming the package.
+  Verify: `cd packages/lagrange_test_kit_web && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/test_kit/product_build_test.exs` (2 tests, S1 and S2 green, 476 s); the web kit's suite `mix test` (29 passed).
+  Fault-injection: packages/lagrange_test_kit_web/test_kit/lagrange/test_kit/sign_in.ex -- the compile guard of `live_as/4` dropped
+  Caught-by: packages/lagrange_test_kit_web/test/lagrange/test_kit/product_build_test.exs:88 -- "a kit module that needs lagrange_web_kit fails the compile naming it"
 
 ## 5. Derived routes
 
