@@ -39,7 +39,7 @@ A fresh clone of a product on Lagrange takes a person through eight manual steps
   Cost: none beyond its own deps and build.
   Escape hatch: the steps stay separate commands (`mix lagrange.loop setup`, `mix gatehouse.openspec.skills`).
 
-## Open Questions
+## Decisions made at approval
 
-- A workstation whose loop already keeps runs in `ecto://localhost/lagrange_loop`: keep reading that database, as D3 proposes, or copy it into the loop's own Postgres once with a `mix lagrange.loop db move`?
-- The loop's Postgres port: D2 proposes `127.0.0.1:54329`, chosen to clear a product's own 5432. Is another port already taken on the team's machines?
+- 2026-11-23, the operator: "Approve as recommended". A workstation whose `ecto://localhost/lagrange_loop` already holds runs keeps reading it (D3); `mix lagrange.loop db move` stays a later step.
+- 2026-11-23, the operator, same message: the loop's Postgres listens on `127.0.0.1:54329` (D2), overridable with `LAGRANGE_LOOP_DB_PORT`.
