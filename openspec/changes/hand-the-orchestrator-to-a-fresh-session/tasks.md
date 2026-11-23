@@ -91,3 +91,9 @@
 - [x] 7.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate hand-the-orchestrator-to-a-fresh-session --strict`; verify each exits 0.
   Verify: 2026-11-22, `mix precommit` green on base main at 27b006fa4, `mix gatehouse.openspec.ids` 0 collisions, `mix openspec.check` exit 0, `openspec validate hand-the-orchestrator-to-a-fresh-session --strict` valid.
   {no-behavior: gate runs; no logic}
+
+## 8. One window by default (SCR-004)
+
+- [ ] 8.1 Write `coding-loop/FR-198/S10` first in `packages/lagrange_loop/test/lagrange/loop/orchestrator_handoff_test.exs` and the plugin hook test, red on the base's defaults; then set `@handoff [on_compaction: false, context_tokens: nil, landings: nil]` in `Lagrange.Loop.Config`, give `S8`'s test `on_compaction: true` in its exported settings, and add the "operator asks for a fresh session" and "otherwise keeps the session" rules to the skill (`coding-loop/FR-199/S1`).
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/orchestrator_handoff_test.exs` and the plugin hook test green.
+  Oracle: the old defaults fail S10.

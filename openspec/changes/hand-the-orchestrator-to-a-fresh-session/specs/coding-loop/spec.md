@@ -230,7 +230,10 @@ compaction` when the session reports a compaction and `loop:
 when the reported context size is at least `context_tokens:`, `due:
 landings` when the loop's events show at least `landings:` landings since
 the time the session reports as its start, and `due: none` otherwise,
-each with its figures, a `nil` setting turning its trigger off. `handoff
+each with its figures, a `nil` setting turning its trigger off. Each
+trigger SHALL be off unless the operator's settings turn it on: the
+defaults SHALL be `on_compaction: false`, `context_tokens: nil` and
+`landings: nil`. `handoff
 --reason R --next TEXT` SHALL write the person's `plan` entry
 `next:<person>` and print the body's `state-hash:` and one line `resume:
 <command>`, where the command starts a fresh agent session in the project
@@ -280,7 +283,7 @@ hand-off; and SHALL never stop a tool call.
 - **THEN** the first's first run emits additional context naming `handoff`, its second run emits nothing, the second session's run emits nothing, and every run exits 0 without a deny
 
 #### Scenario: a source of compact raises the compaction trigger {#coding-loop/FR-198/S8}
-- **GIVEN** the `SessionStart` input with source `compact` for a session that ran `brief --orchestrator`
+- **GIVEN** the exported settings with `on_compaction: true` and the `SessionStart` input with source `compact` for a session that ran `brief --orchestrator`
 - **WHEN** the hook runs
 - **THEN** it emits additional context naming `handoff --reason compaction` and `brief --orchestrator`
 
@@ -288,6 +291,11 @@ hand-off; and SHALL never stop a tool call.
 - **GIVEN** a transcript path that is missing, and one whose last line holds no usage
 - **WHEN** the hook runs for a client session
 - **THEN** it exits 0 and emits nothing for the context trigger
+
+#### Scenario: the defaults raise no trigger {#coding-loop/FR-198/S10}
+- **GIVEN** the default `handoff:` settings and a session that reports a compaction, a context size of 300000 and six landings since its start
+- **WHEN** `handoff --check` runs and two tool calls finish in the session
+- **THEN** it answers `due: none`, and the hook adds no trigger
 
 ### Requirement: `coding-loop/FR-199` - the orchestrator skill starts from the brief, steers with the rev it read, and hands off at a trigger
 
@@ -302,10 +310,13 @@ or `already decided` it reads the brief again and does not retry the same
 act or undo the other person's; that after a compaction the first loop
 call is `brief --orchestrator` and a file is read only by range or
 search for a stated reason, never whole to remember; that at `due:` from
-`handoff --check`, or on the hook's instruction, it runs `handoff`; and
-that it then hands off, in the desktop app by the session hand-off tool
-with the resume prompt, and elsewhere by ending its turn with the
-`resume:` line as the last line, never with a question. `SKILL.md` SHALL
+`handoff --check`, or on the hook's instruction, or when the operator asks
+for a fresh session, it runs `handoff`; that it then hands off, in the
+desktop app by the session hand-off tool with the resume prompt, and
+elsewhere by ending its turn with the `resume:` line as the last line,
+never with a question; and that otherwise it keeps the session, a
+compaction included, and its first loop call after a compaction is
+`brief --orchestrator`. `SKILL.md` SHALL
 stay under 300 lines, its tool reference SHALL list `ledger`, `brief` and
 `handoff`, and every name it uses SHALL pass `coding-loop/FR-121`.
 
