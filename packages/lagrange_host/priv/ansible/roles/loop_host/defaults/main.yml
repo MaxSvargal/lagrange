@@ -144,8 +144,9 @@ lagrange_loop_keep_going: 0
 lagrange_loop_proof_memory_high: "14G"
 lagrange_loop_proof_memory_max: "18G"
 # The ceilings of heavy.slice, where the heavy-run queue starts the runs it admits (`testing/FR-1239`, design D3).
-lagrange_loop_heavy_memory_high: "{{ lagrange_loop_proof_memory_high }}"
-lagrange_loop_heavy_memory_max: "{{ lagrange_loop_proof_memory_max }}"
+# Sized from physical memory: 35% a run up to 70%, and 10% more as the hard ceiling (`deployment/FR-1493`).
+lagrange_loop_heavy_memory_high: "{{ [35 * (lagrange_loop_heavy_runs | int), 70] | min }}%"
+lagrange_loop_heavy_memory_max: "{{ ([35 * (lagrange_loop_heavy_runs | int), 70] | min) + 10 }}%"
 lagrange_loop_work_memory_high: "50%"
 lagrange_loop_work_memory_max: "60%"
 # The ceilings of lagrange-runs.slice, where the watch starts run and gate units; below app.slice's, so memory
