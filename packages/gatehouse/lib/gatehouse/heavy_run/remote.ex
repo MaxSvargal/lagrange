@@ -65,7 +65,9 @@ defmodule Gatehouse.HeavyRun.Remote do
 
     case ci(config)[:seats] do
       seats when is_list(seats) ->
-        for {name, opts} <- seats, seat = seat(to_string(name), opts, handback), do: seat
+        for {name, opts} <- seats,
+            seat = seat(to_string(name), opts, handback),
+            do: %{seat | host: target(root, seat.host)}
 
       _ ->
         []

@@ -62,7 +62,7 @@ drafts among them, and specifies only the gaps nothing covers.
 ### 1. Asks the runner can settle itself
 
 - **A stall on a red that only load made is rerun unchanged**
-  (`coding-loop/FR-756`). Today a gate red that failed only by ExUnit
+  (`coding-loop/FR-1498`). Today a gate red that failed only by ExUnit
   timeouts on an overloaded host stops the task as "the turn moved no
   line" (`coding-loop/FR-526` reuses that red), and a person answers
   "rerun unchanged". Example: run of loop `765c2128`, precommit `7181ec3`,
@@ -78,14 +78,14 @@ drafts among them, and specifies only the gaps nothing covers.
 
 ### 2. Loop commands without a build, one client, one vocabulary
 
-- **Commands served by the running watch** (`coding-loop/FR-757`). Today
+- **Commands served by the running watch** (`coding-loop/FR-1499`). Today
   every `mix lagrange.loop` command boots Mix and waits on the build lock
   of the loop's checkout (`Lagrange.Loop.BuildLock`, `coding-loop/FR-509`).
   MEASURED 2026-11-22 on dev1: one `priority` call took about 12 minutes
   under load waiting on `~/loops/lagrange/_build/dev`; setting 12
   priorities took hours. The watch answers the read and decide commands
   over a local socket, so they need no compile.
-- **A remote orchestrator client** (`coding-loop/FR-758`). Today the
+- **A remote orchestrator client** (`coding-loop/FR-1500`). Today the
   orchestrator drives the server loop through hand-made wrappers
   (`/tmp/rs-asks/unit-lg.sh`, a `systemd-run` with the watch's
   environment). The runner wrapper sets `GATEHOUSE_ACTOR=runner`, so
@@ -95,7 +95,7 @@ drafts among them, and specifies only the gaps nothing covers.
   reads and retries the revision itself, and names the loop it reached.
   Builds on `coding-loop/FR-404` to `FR-407` of approved
   `connect-the-orchestrator-to-its-loop-hosts`.
-- **One flag vocabulary** (`coding-loop/FR-759`). Today `--reason` is
+- **One flag vocabulary** (`coding-loop/FR-1501`). Today `--reason` is
   refused by `priority` and `inbox` takes no switch at all
   (`packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:234-235`). Every
   command takes the same `--by`, `--reason`, `--json` and `--host`, and
@@ -166,7 +166,7 @@ drafts among them, and specifies only the gaps nothing covers.
   (`deployment/FR-547`). dev2 could not read the fleet key until fixed,
   and cannot read the loop's env, so it cannot answer or set a priority.
   A delegate row grants loop commands through the served socket of
-  `coding-loop/FR-757`, as actor `delegate`, with no secret readable.
+  `coding-loop/FR-1499`, as actor `delegate`, with no secret readable.
 - **Agent worktrees come from a warm clone per host**
   (`deployment/FR-548`). MEASURED 2026-11-22 15:45 on 379867: four
   delegated agents, each cloning and compiling from scratch, took about 6
@@ -215,7 +215,7 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: `coding-loop/FR-756`, `FR-757`, `FR-758`, `FR-759`,
+- `coding-loop`: `coding-loop/FR-1498`, `FR-1499`, `FR-1500`, `FR-1501`,
   `FR-760`, `FR-761`, `FR-762`, `FR-763` (added).
 - `testing`: `testing/FR-1490`, `testing/FR-1489` (added).
 - `deployment`: `deployment/FR-549`, `deployment/FR-547`,
