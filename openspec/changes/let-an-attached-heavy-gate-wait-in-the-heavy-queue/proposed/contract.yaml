@@ -20,8 +20,20 @@ scenarios:
     test: packages/lagrange_host/test/loop_host_lane_gate_load_wait_test.exs
     app: lagrange_host
   - id: deployment/FR-560/S5
-    test: packages/lagrange_host/test/loop_host_lane_gate_load_wait_test.exs
-    app: lagrange_host
-  - id: deployment/FR-560/S6
     test: packages/gatehouse/test/mix/tasks/gatehouse_heavy_running_line_test.exs
     app: gatehouse
+  - id: deployment/FR-561/S1
+    test: packages/lagrange_host/test/loop_host_lane_gate_heavy_stop_test.exs
+    app: lagrange_host
+  - id: deployment/FR-561/S2
+    test: packages/lagrange_host/test/loop_host_lane_gate_heavy_stop_test.exs
+    app: lagrange_host
+  - id: deployment/FR-561/S3
+    test: packages/lagrange_host/test/loop_host_lane_gate_heavy_stop_test.exs
+    app: lagrange_host
+  - id: deployment/FR-561/S4
+    test: packages/lagrange_host/test/loop_host_lane_gate_heavy_stop_test.exs
+    app: lagrange_host
+  - id: deployment/FR-561/S5
+    test: packages/lagrange_host/test/loop_host_lane_gate_heavy_stop_test.exs
+    app: lagrange_host
