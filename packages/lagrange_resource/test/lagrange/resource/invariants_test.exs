@@ -1,9 +1,9 @@
 defmodule Lagrange.Resource.InvariantsTest do
   @moduledoc "`platform/FR-127`: a declared invariant is checked in the transaction that could break it."
-  use ExUnit.Case, async: true
+  use Lagrange.Resource.Test.DataCase, async: true
 
   alias Lagrange.Resource.Test.Compile
-  alias Lagrange.Resource.Test.Invariants.Domain
+  alias Lagrange.Resource.Test.Invariants.{Domain, Grant}
 
   for {label, declaration, message} <- [
         {"a field `on` does not have",
@@ -56,4 +56,66 @@ defmodule Lagrange.Resource.InvariantsTest do
       assert Exception.message(error) =~ unquote(Macro.escape(message))
     end
   end
+
+  for action <- [:draw, :draw_in_memory] do
+    @tag scenario: "platform/FR-127/S1"
+    test "#{action} that overdraws is refused with the explained text and leaves no row written" do
+      grant = grant(5)
+
+      assert {:error, %Ash.Error.Invalid{errors: [error]}} = draw(grant, 10, unquote(action))
+      assert %Ash.Error.Changes.InvalidChanges{fields: nil} = error
+      assert error.message == "This grant has no credits left."
+      assert left(grant) == 5
+    end
+
+    @tag scenario: "platform/FR-127/S2"
+    test "#{action} beside a row already broken succeeds" do
+      broken = grant(-5)
+      grant = grant(15)
+
+      assert {:ok, %{credits_left: 10}} = draw(grant, 5, unquote(action))
+      assert left(broken) == -5
+    end
+  end
+
+  @tag scenario: "platform/FR-127/S1"
+  test "an atomic bulk draw that overdraws one grant writes none" do
+    grants = [grant(20), grant(5)]
+
+    assert %Ash.BulkResult{status: :error, errors: [error]} =
+             Grant
+             |> Ash.Query.for_read(:read, %{}, tenant: "a")
+             |> Ash.bulk_update(:draw, %{credits: 10}, tenant: "a", return_errors?: true)
+
+    assert Exception.message(error) =~ "This grant has no credits left."
+    assert Enum.map(grants, &left/1) == [20, 5]
+  end
+
+  @tag scenario: "platform/FR-127/S1"
+  test "the rows `keys` names are the rows checked" do
+    payer = grant(5)
+    paid = grant(-5)
+
+    assert {:error, %Ash.Error.Invalid{} = error} = pay(paid, payer, 10)
+    assert Exception.message(error) =~ "The payer has no credits left."
+    assert {left(paid), left(payer)} == {-5, 5}
+
+    assert {:ok, %{credits_left: -1}} = pay(paid, payer, 4)
+    assert left(payer) == 1
+  end
+
+  defp grant(credits, tenant \\ "a"),
+    do: Ash.Seed.seed!(Grant, %{tenant_id: tenant, credits_left: credits}, tenant: tenant)
+
+  defp draw(grant, credits, action),
+    do: Ash.update(grant, %{credits: credits}, action: action, tenant: grant.tenant_id)
+
+  defp pay(grant, payer, credits) do
+    Ash.update(grant, %{credits: credits, payer_id: payer.id},
+      action: :pay_from,
+      tenant: grant.tenant_id
+    )
+  end
+
+  defp left(grant), do: Ash.reload!(grant, tenant: grant.tenant_id).credits_left
 end
