@@ -1,0 +1,15 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1397/S1
+    test: packages/gatehouse_openspec/test/gatehouse/open_spec/early_status_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1397/S2
+    test: packages/gatehouse_openspec/test/gatehouse/open_spec/early_status_test.exs
+    app: gatehouse_openspec
