@@ -64,12 +64,12 @@ defmodule Gatehouse.OpenSpec.DeriveContract do
   end
 
   defp app("ops", _verify), do: "lagrange_ops"
-  defp app("packages/" <> app, _verify), do: app
 
-  defp app(_none, verify) do
-    case Regex.run(@from, verify) do
-      [_, app] -> app
-      nil -> nil
+  defp app(root, verify) do
+    case {Path.split(root), Regex.run(@from, verify)} do
+      {["packages", app | _], _} -> app
+      {_, [_, app]} -> app
+      {_, nil} -> nil
     end
   end
 
