@@ -1,6 +1,6 @@
 # The account's heavy-run queue (testing/FR-1239 to testing/FR-1241): its boot pass, a user unit enabled in
 # default.target, written when the host names a queue command (`lagrange_loop_prepush_queue`), and removed when it names none;
-# and the host bound of testing/FR-1231 in the account's user environment.
+# the host bound of testing/FR-1231 and the test database settings of testing/FR-1498 in the account's user environment.
 - name: The account's user unit directory for the queue's boot pass
   ansible.builtin.file:
     path: "{{ lagrange_acct_home }}/{{ item }}"
@@ -56,14 +56,13 @@
     - lagrange_total_mb is not defined
     - lagrange_acct_meminfo.stdout | default('') is match('^[0-9]+$')
 
-- name: The account's environment directory for the host bound
+- name: The account's environment directory for the host bound and the test database settings
   ansible.builtin.file:
     path: "{{ lagrange_acct_home }}/.config/environment.d"
     state: directory
     owner: "{{ lagrange_acct_uid }}"
     group: "{{ lagrange_acct_gid }}"
     mode: "0755"
-  when: lagrange_loop_host_heavy_runs | string | length > 0
 
 - name: The host bound in the account's user environment
   ansible.builtin.copy:
@@ -84,7 +83,19 @@
   when: lagrange_loop_host_heavy_runs | string | length == 0
   register: lagrange_acct_host_bound_gone
 
-- name: The user manager reads the boot pass and the host bound
+- name: The test database settings in the account's user environment (`testing/FR-1498`)
+  ansible.builtin.copy:
+    content: |
+      # Written by the loop_host role (testing/FR-1498); a hand edit is restored.
+      LAGRANGE_TEST_PG_IDLE_MINUTES={{ lagrange_loop_test_pg_idle_minutes }}
+      LAGRANGE_TEST_SERVER_POOL={{ lagrange_loop_test_server_pool }}
+    dest: "{{ lagrange_acct_home }}/.config/environment.d/61-lagrange-test-pg.conf"
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0644"
+  register: lagrange_acct_test_pg
+
+- name: The user manager reads the boot pass, the host bound and the test database settings
   ansible.builtin.command:
     argv:
       - "{{ lagrange_loop_as }}"
@@ -97,5 +108,5 @@
       - daemon-reload
   when: >-
     lagrange_acct_heavy_boot is changed or lagrange_acct_heavy_wants is changed or lagrange_acct_heavy_gone is changed
-    or lagrange_acct_host_bound is changed or lagrange_acct_host_bound_gone is changed
+    or lagrange_acct_host_bound is changed or lagrange_acct_host_bound_gone is changed or lagrange_acct_test_pg is changed
   changed_when: true

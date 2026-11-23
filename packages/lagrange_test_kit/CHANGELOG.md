@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The shared test server's idle stop takes its minutes from `LAGRANGE_TEST_PG_IDLE_MINUTES`, 30 when unset; `0` keeps it up. A run with a server of its own claims a free pooled server of its size before it starts one, and at its end drops its databases and hands the server back with its templates; a pooled server idle for 30 minutes stops, and the account's pool keeps at most `LAGRANGE_TEST_SERVER_POOL` servers, 2 when unset (`testing/FR-1498`).
 - `LagrangeTestKit.Load` scales a run's waits by the host load: the factor is load per logical CPU at the run's first read, from 1 to 8. `exunit/1` and `repo/1` scale the ExUnit and repo waits, `start/1` scales its ExUnit options and prints the factor when it is over 1, and the default waits of `Within.until/2`, `Owner.allow/3` and the watchdog follow it. Ceilings are kept (`testing/FR-1484`, `FR-1485`, `FR-1486`).
 - `LagrangeTestKit.Owner` adopts a job's owner from `lagrange_owner`, and from `axonn_owner` until 2026-12-31 (`platform/FR-274`).
 
