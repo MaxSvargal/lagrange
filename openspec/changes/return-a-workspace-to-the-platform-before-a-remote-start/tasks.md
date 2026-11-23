@@ -1,6 +1,7 @@
 ## 1. Owner decisions
 
-- [ ] 1.1 {no-behavior: a recorded owner decision} Approve the reverse hand-off before a remote start, or name another route.
+- [x] 1.1 {no-behavior: a recorded owner decision} Approve the reverse hand-off before a remote start, or name another route.
+  - Decided: the operator approved the reverse hand-off, 2026-11-23 ("apply all").
 
 ## 2. Reverse hand-off
 
