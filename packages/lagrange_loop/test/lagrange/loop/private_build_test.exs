@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-450 a read-only gate command that finds its checkout's build lock held runs on a private build path copied from `_build/` and removed after, and a writing command keeps the single build and waits on its lock
 defmodule Lagrange.Loop.PrivateBuildTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
