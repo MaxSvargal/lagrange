@@ -221,11 +221,14 @@ defmodule Gatehouse.Tests.Recorder do
 
   defp record_passes(run, files) do
     store = run.store
+    env = Gatehouse.Tests.HostEnvironment.capture(run.root)
 
     for {file, entry} <- files,
         entry.failed == 0,
         entry.passed > 0,
         key = run.keys[file] do
+      Gatehouse.Tests.Store.record_environment(store, Path.relative_to(file, run.root), env)
+
       if MapSet.equal?(entry.parts, entry.passed_parts),
         do: Gatehouse.Tests.Store.record(store, key),
         else: record_parts(store, key, entry)

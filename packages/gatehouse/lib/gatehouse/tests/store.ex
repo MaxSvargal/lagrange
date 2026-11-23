@@ -30,6 +30,26 @@ defmodule Gatehouse.Tests.Store do
 
   def passed?(store, key), do: File.regular?(Path.join(store, key))
 
+  @doc "Records `env` as the environment of the last pass of the test file at `path`, beside `store` (`testing/FR-1500`)."
+  def record_environment(store, path, env) do
+    dir = beside(store, "environments")
+    File.mkdir_p!(dir)
+    name = environment_name(path)
+    tmp = Path.join(dir, ".#{name}.#{System.unique_integer([:positive])}")
+    File.write!(tmp, :erlang.term_to_binary(env))
+    File.rename!(tmp, Path.join(dir, name))
+  end
+
+  @doc "The environment recorded with the last pass of the test file at `path`, or `nil`."
+  def environment(store, path) do
+    case File.read(Path.join(beside(store, "environments"), environment_name(path))) do
+      {:ok, binary} -> :erlang.binary_to_term(binary)
+      {:error, _} -> nil
+    end
+  end
+
+  defp environment_name(path), do: Base.encode16(:crypto.hash(:sha256, path), case: :lower)
+
   @doc """
   Records `key` as a file every test of which the run excluded or skipped,
   beside `store`: not a pass, so never a closure miss.
