@@ -18,6 +18,6 @@
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/lanes.ex -- `sweep_run_dirs/2` with an age of 48 hours, so a directory 25 hours old stays
   Caught-by: packages/lagrange_loop/test/lagrange/loop/ready_worktree_test.exs:136 -- "an orphaned run directory is swept"
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/lanes.ex -- `with_run_dir/2` without its removal
-  Caught-by: packages/lagrange_loop/test/lagrange/loop/ready_worktree_test.exs:150 -- "a green run's directory is removed at its end, a red run keeps it for its logs"
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/ready_worktree_test.exs:150 -- "a green run removes its directory, a red run keeps it"
   Verified: `Gatehouse.Tests.Lanes.run_lanes/3` makes its `gl-*` directory through `with_run_dir/2`, removed when the run returns (a red run keeps it until the sweep, SCR-001: the green half and the sweep are done, the red half waits for that request), and first calls `sweep_run_dirs/2`, which removes this user's `gl-*` directories last changed over 24 hours ago (another account's stay). Both tests red before, green after. The `lanes*`, `red_stop` and `only_tags` files of gatehouse: 43 of 48 pass; the 5 `lanes_one_compile*` failures fail the same on the base when the test run's `MIX_BUILD_PATH` reaches their fixture lanes.
 - [ ] 2.2 Over 7 days no gate run ends on a lock mismatch or the disk floor, and the `/tmp/gl-*` count stays under 50 (`coding-loop/FR-691`).
