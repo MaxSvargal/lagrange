@@ -43,7 +43,7 @@ defmodule Gatehouse.Tests.Store do
   @doc "The environment recorded with the last pass of the test file at `path`, or `nil`."
   def environment(store, path) do
     case File.read(Path.join(beside(store, "environments"), environment_name(path))) do
-      {:ok, binary} -> :erlang.binary_to_term(binary)
+      {:ok, binary} -> :erlang.binary_to_term(binary, [:safe])
       {:error, _} -> nil
     end
   end
