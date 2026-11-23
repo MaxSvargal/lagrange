@@ -66,7 +66,15 @@ defmodule Ops.LoopRehearsalPendingTest do
     lane!(dir)
 
     assert Ops.LoopRehearsal.pending(dir, base: "main") |> Enum.sort() == ~w(filed none old)
-    assert rejected(dir) |> Enum.sort() == ~w(filed none old)
+    assert Ops.LoopRehearsal.run(dir, base: "main", scope: :all) == :ok
+
+    git!(dir, ["rm", "-q", "openspec/changes/fresh/rehearsal.txt"])
+    commit!(dir, "drop fresh record")
+
+    assert Ops.LoopRehearsal.pending(dir, base: "main") |> Enum.sort() ==
+             ~w(filed fresh none old)
+
+    assert rejected(dir) |> Enum.sort() == ~w(filed fresh none old)
   end
 
   @tag scenario: "coding-loop/FR-389/S4"
