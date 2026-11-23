@@ -15,6 +15,7 @@ defmodule Gatehouse.Tests.Lanes do
   alias Gatehouse.Tests.DirCompiles
   alias Gatehouse.Tests.ItemMerge
   alias Gatehouse.Tests.LaneTotals
+  alias Gatehouse.Tests.Nightly
   alias Gatehouse.Tests.OnlyTags
   alias Gatehouse.Tests.Prediction
   alias Gatehouse.Tests.Risk
@@ -702,6 +703,7 @@ defmodule Gatehouse.Tests.Lanes do
     Agent.stop(partitions)
     Agent.stop(waiters)
     if totals, do: Agent.stop(totals)
+    {statuses, failed_files, base_note} = base_findings(root, lanes, statuses, dir, opts)
     Enum.each(runs, fn {name, log, _task} -> report_side_by_side(name, log, statuses[name]) end)
     check_predictions(root)
     StartOverhead.finish(Store.default(root), lane_starts([]))
@@ -735,6 +737,7 @@ defmodule Gatehouse.Tests.Lanes do
       for {name, _log, _task} <- runs,
           statuses[name] not in [0, :not_started],
           not match?({:passes_alone, _}, statuses[name]),
+          not match?({:base, _}, statuses[name]),
           do: name
 
     misses = if selection, do: Affected.miss_lines(selection), else: []
@@ -766,7 +769,10 @@ defmodule Gatehouse.Tests.Lanes do
           "the suite failed in: #{Enum.join(failed, ", ")}" <>
             partition_reruns(failed, lanes) <>
             fails_alone(bugs) <>
-            not_started(held_back, stopper) <> not_rerun(not_rerun, rerun_stop) <> unclean(left)
+            not_started(held_back, stopper) <>
+            not_rerun(not_rerun, rerun_stop) <>
+            unclean(left) <>
+            files_line(failed, failed_files)
         )
 
       misses != [] ->
@@ -801,11 +807,66 @@ defmodule Gatehouse.Tests.Lanes do
           )
         )
         |> under_load(under_load, reruns)
+        |> base_warned(base_note)
 
       true ->
-        under_load(:ok, under_load, reruns)
+        :ok |> under_load(under_load, reruns) |> base_warned(base_note)
     end
   end
+
+  # testing/FR-1496: a failed lane whose every failed test file the base's newest
+  # nightly failed too, outside the diff's closures, is a base finding.
+  defp base_findings(root, lanes, statuses, dir, opts) do
+    files =
+      for {name, app_dir, _args, _env} <- lanes,
+          status = statuses[name],
+          status not in [0, :not_started, nil],
+          not match?({:passes_alone, _}, status),
+          into: %{},
+          do: {name, failed_files(app_dir, status, Path.join(dir, "#{name}.log"))}
+
+    case Nightly.base_findings(root, files |> Map.values() |> Enum.concat() |> Enum.uniq(), opts) do
+      nil ->
+        {statuses, files, nil}
+
+      {record, findings} ->
+        base = for {name, [_ | _] = fs} <- files, Enum.all?(fs, &(&1 in findings)), do: name
+        named = files |> Map.take(base) |> Map.values() |> Enum.concat() |> Enum.uniq()
+
+        note =
+          if named != [],
+            do:
+              "base findings: #{Enum.join(named, ", ")}, failed in the nightly #{record.sha} " <>
+                "of the base too, log #{record.log}"
+
+        {Enum.reduce(base, statuses, &Map.update!(&2, &1, fn status -> {:base, status} end)),
+         files, note}
+    end
+  end
+
+  defp failed_files(app_dir, status, log) do
+    tests =
+      case status do
+        {:fails_alone, _status, tests} -> tests
+        _status -> log |> File.read!() |> failures() |> elem(0)
+      end
+
+    for test <- tests,
+        String.ends_with?(test, ".exs") or test =~ ~r/\.exs:\d+$/,
+        uniq: true,
+        do: Settings.in_app(app_dir, String.replace(test, ~r/:\d+$/, ""))
+  end
+
+  defp files_line(failed, files) do
+    case failed |> Enum.flat_map(&Map.get(files, &1, [])) |> Enum.uniq() do
+      [] -> ""
+      named -> "\n" <> Nightly.files_line(named)
+    end
+  end
+
+  defp base_warned(result, nil), do: result
+  defp base_warned({:warned, more}, note), do: {:warned, note <> "\n" <> more}
+  defp base_warned(_ok, note), do: {:warned, note}
 
   # testing/FR-1421: the command that reruns each failed partition alone.
   defp partition_reruns(failed, lanes) do
@@ -2429,6 +2490,12 @@ defmodule Gatehouse.Tests.Lanes do
 
   defp report_side_by_side(lane, log, {:passes_alone, _tests}) do
     Mix.shell().error("  #{lane}: warned, its failed tests pass alone, full log at #{log}")
+  end
+
+  defp report_side_by_side(lane, log, {:base, _status}) do
+    Mix.shell().error(
+      "  #{lane}: base finding, the base's nightly failed its tests too, full log at #{log}"
+    )
   end
 
   defp report_side_by_side(lane, log, {:fails_alone, status, _tests}),

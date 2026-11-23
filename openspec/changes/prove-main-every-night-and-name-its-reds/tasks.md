@@ -7,7 +7,7 @@
 
 ## 2. Base findings (`testing/FR-1496`)
 
-- [ ] 2.1 Write `testing/FR-1496/S1` and `S2` first in `packages/gatehouse/test`, red on the base. Then read the newest `green-full` record in the suite steps and pass a shared red whose closure the diff leaves alone. Oracle: ignoring the record keeps S1 red. {tokens: 50000}
+- [x] 2.1 Write `testing/FR-1496/S1` and `S2` first in `packages/gatehouse/test`, red on the base. Then read the newest `green-full` record in the suite steps and pass a shared red whose closure the diff leaves alone. Oracle: ignoring the record keeps S1 red. {tokens: 50000}
   Verify: `mix test packages/gatehouse/test/gatehouse/tests/nightly_base_findings_test.exs` passes, red on the base.
   Fault-injection: the record ignored
   Caught-by: testing/FR-1496/S1
