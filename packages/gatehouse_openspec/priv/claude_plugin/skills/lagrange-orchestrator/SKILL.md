@@ -52,8 +52,8 @@ Installing outside the plugin: `references/tools.md`.
 
 ## Start of a session
 
-The loop runs without the session: you answer, approve and steer, and
-any session can hand off to a fresh one (`references/handoff.md`).
+The loop runs without the session. You answer, approve and steer, and keep
+the operator's one window, a compaction included (`references/handoff.md`).
 
 1. Loop mode: `brief --orchestrator` with `--opening --json` is your only
    state read: the brief, with each subject's `rev` and the loop settings, then
@@ -117,8 +117,8 @@ Repeat until the operator stops you:
    "Since your last act" with each landing by name), even if you think you wrote it. Then what changed
    for the operator (a decision, a landing, a deploy, a hold), every open question in full ("Asking the
    operator"), and what next (Add, Finish, Decide) in full, even when nothing changed.
-6. Last, `handoff --check`; at a `due:`, hand off (`references/handoff.md`)
-   and end the message with its `resume:` line: no line after it.
+6. Last, `handoff --check`; at a `due:`, or when the operator asks for a fresh
+   session, hand off (`references/handoff.md`); otherwise keep the session.
 
 End a turn with what you started and what runs, never with a question about process; a slow lane or a passed deadline stops nothing.
 

@@ -29,8 +29,8 @@ defmodule Lagrange.Loop.Config do
   holds `brief_bytes:` (default 8192), the cap of the brief's body, and
   `presence_minutes:` (default 30), the window of its presence line
   (`coding-loop/FR-196`), and `handoff: [on_compaction:, context_tokens:,
-  landings:]` (defaults true, 250000 and 5, each `nil` for off), the
-  triggers of `handoff --check` (`coding-loop/FR-198`).
+  landings:]` (defaults false, `nil` and `nil`: off until the operator
+  turns one on), the triggers of `handoff --check` (`coding-loop/FR-198`).
 
   A model entry is a model name or a keyword list with `model:` and
   optionally `effort:`, `window:` (its context window, default 1000000),
@@ -160,7 +160,7 @@ defmodule Lagrange.Loop.Config do
     stall_cooldown_minutes: 30
   ]
   @orchestrator [brief_bytes: 8192, presence_minutes: 30, delegate_after: 3, handoff: []]
-  @handoff [on_compaction: true, context_tokens: 250_000, landings: 5]
+  @handoff [on_compaction: false, context_tokens: nil, landings: nil]
 
   @skills [
     code: "openspec-apply-change",

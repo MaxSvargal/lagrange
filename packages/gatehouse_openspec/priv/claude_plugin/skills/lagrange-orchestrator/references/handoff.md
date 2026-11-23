@@ -71,10 +71,15 @@ remember what you were doing. The brief and the ledger are the memory.
 
 ## The hand-off
 
+You are the operator's one window, so by default you keep the session:
+its triggers are off until the operator turns one on in `loop:
+[orchestrator: [handoff:]]`, and a compaction is not a reason to leave.
+After a compaction, resume from the brief (above).
+
 Run `handoff --check` before each turn ends, when the hook tells you to,
 and after each batch of landings. It answers `due: compaction`, `due: context`, `due: landings`
-or `due: none`. At any `due:` other than `none`, or on the hook's
-instruction:
+or `due: none`. At any `due:` other than `none`, on the hook's
+instruction, or when the operator asks for a fresh session:
 
 1. Write what is still open as `plan` entries.
 2. Run `handoff --reason R --next TEXT`. It writes your `next:` entry and

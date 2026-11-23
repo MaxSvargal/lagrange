@@ -148,6 +148,27 @@ defmodule Gatehouse.OpenSpec.ClaudePluginOrchestratorHandoffTest do
     assert {"", 0} = System.cmd("bash", ["-c", ~s(printf 'not json' | "$0"), @script])
   end
 
+  @tag scenario: "coding-loop/FR-198/S10"
+  test "the default settings raise no trigger", %{dir: dir} = ctx do
+    File.write!(
+      Path.join(ctx.project, ".git/gatehouse/orchestrator-handoff.json"),
+      JSON.encode!(%{on_compaction: false, context_tokens: nil, landings: nil})
+    )
+
+    transcript = transcript!(dir, "big.jsonl", [assistant(%{input_tokens: 300_000})])
+
+    assert {"", 0} = hook(used(ctx, "client", transcript))
+    assert {"", 0} = hook(used(ctx, "client", transcript))
+
+    assert {"", 0} =
+             hook(%{
+               hook_event_name: "SessionStart",
+               source: "compact",
+               session_id: "client",
+               cwd: ctx.project
+             })
+  end
+
   @tag scenario: "coding-loop/FR-198/S7"
   test "session start exports the session id the brief names its client by", %{dir: dir} do
     env_file = Path.join(dir, "env")
