@@ -16,7 +16,7 @@ defmodule Lagrange.Loop.Gate do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{VmSchedulers, Worktree}
+  alias Lagrange.Loop.{PrivateBuild, VmSchedulers, Worktree}
   alias Lagrange.Loop.Gate.Route
 
   @blocking ~w(failed blocked)
@@ -72,7 +72,10 @@ defmodule Lagrange.Loop.Gate do
   and nothing runs here instead. `:log_dir` and `:run` place the output
   file (`coding-loop/FR-263`), local or remote. A local run with `:scope`
   (`{systemd_run, unit}`) runs as the user scope unit `unit` in the run
-  slice (`deployment/FR-349`), out of the caller's own unit.
+  slice (`deployment/FR-349`), out of the caller's own unit. A local run of a
+  gate `loop: [read_only:]` names (`:read_only` replaces the list) that finds
+  the build lock held runs on a private build (`coding-loop/FR-450`,
+  `Lagrange.Loop.PrivateBuild`).
 
   A `precommit` with no `:host` runs on the seat that finishes first
   (`coding-loop/FR-723`, `Lagrange.Loop.Gate.Route`): a remote seat's run
@@ -104,7 +107,12 @@ defmodule Lagrange.Loop.Gate do
 
     argv = scoped([exe | head ++ [gate, "--base", base, "--json"]], opts[:host], opts[:scope])
 
-    local = fn -> local(argv, dir, env, opts) end
+    local = fn ->
+      if opts[:host],
+        do: local(argv, dir, env, opts),
+        else:
+          PrivateBuild.run(dir, gate, read_only(dir, opts), &local(argv, dir, env ++ &1, opts))
+    end
 
     {check, out, status} =
       if route?(gate, opts), do: routed(dir, gate, tree, env, local, opts), else: local.()
@@ -133,6 +141,9 @@ defmodule Lagrange.Loop.Gate do
     end
 
   def on_host(check, _profile), do: check
+
+  defp read_only(dir, opts),
+    do: Keyword.get_lazy(opts, :read_only, fn -> Lagrange.Loop.Config.load(dir)[:read_only] end)
 
   defp local(argv, dir, env, opts) do
     case run(argv, dir, env, opts[:host], opts) do

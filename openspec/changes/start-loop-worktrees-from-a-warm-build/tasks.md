@@ -36,9 +36,10 @@
 
 ## 6. Concurrent commands
 
-- [ ] 6.1 Write `coding-loop/FR-450/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/private_build_test.exs`; red while every command waits on the lock. Then add the read-only declaration to `.gatehouse.exs` and the private build path by design D7, after `build-one-checkout-safely-from-parallel-commands` has landed. Verify the file's tests. Oracle: a private build for a writing command fails S2.
+- [x] 6.1 Write `coding-loop/FR-450/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/private_build_test.exs`; red while every command waits on the lock. Then add the read-only declaration to `.gatehouse.exs` and the private build path by design D7, after `build-one-checkout-safely-from-parallel-commands` has landed. Verify the file's tests. Oracle: a private build for a writing command fails S2.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/private_build.ex -- every command treated as read-only
-  Caught-by: packages/lagrange_loop/test/lagrange/loop/private_build_test.exs -- to be named
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/private_build_test.exs -- "a command not declared read-only keeps _build and waits on its lock"
+  Verified: the file's 4 tests red before `Lagrange.Loop.PrivateBuild` existed, green after; with the fault, S2 failed at `assert env == []` (the writing command got a `MIX_BUILD_PATH`). The gate test files and `config_dir_test.exs` pass (49 tests) with `TMPDIR` private: on 130 `/tmp/lagrange-gates` is dev1's, so 6 `gate_route_test.exs` tests fail for dev2 on the base too. `loop: [read_only: ["openspec_check"]]` in `.gatehouse.exs`; `Lagrange.Loop.Gate.check/4` runs a local gate through it.
 
 ## 7. Prove the thresholds
 

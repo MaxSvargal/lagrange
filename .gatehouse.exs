@@ -181,6 +181,7 @@
   loop: [
     session_tokens: 400_000,
     finish: [critical: ["mix gatehouse.mutate"]],
+    read_only: ["openspec_check"],
     staging: [
       host: "dev-server",
       release: [
