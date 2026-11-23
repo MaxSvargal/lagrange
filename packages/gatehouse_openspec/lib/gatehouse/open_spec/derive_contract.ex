@@ -33,11 +33,11 @@ defmodule Gatehouse.OpenSpec.DeriveContract do
 
   defp ids(root, change) do
     root
-    |> Path.join(change.dir)
-    |> Path.join("specs/**/spec.md")
-    |> Path.wildcard()
-    |> Enum.sort()
-    |> Enum.flat_map(&(Regex.scan(@anchor, File.read!(&1)) |> Enum.map(fn [_, id] -> id end)))
+    |> Gatehouse.SourceRules.listed("#{change.dir}/specs/**/spec.md")
+    |> Enum.flat_map(
+      &(Regex.scan(@anchor, File.read!(Path.join(root, &1)))
+        |> Enum.map(fn [_, id] -> id end))
+    )
     |> Enum.uniq()
   end
 
