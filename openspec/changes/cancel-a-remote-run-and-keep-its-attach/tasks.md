@@ -14,4 +14,5 @@
 
 ## 2. Gates
 
-- [ ] 2.1 `mix precommit` green; `mix openspec.check` clean `{tokens: 5000}`
+- [x] 2.1 `mix precommit` green; `mix openspec.check` clean `{tokens: 5000}`
+  Verify: `mix precommit` green on base main at aacd5e92a, tree 132ed2d6b326 (source_rules, shellcheck, ansible_lint, role_render ok); `mix openspec.check` exit 0, its warnings on files this change does not touch.
