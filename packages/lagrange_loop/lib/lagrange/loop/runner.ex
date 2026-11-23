@@ -24,7 +24,8 @@ defmodule Lagrange.Loop.Runner do
   environment the coder inherits, for the preflight) and `:profile`
   (the host profile, default `Lagrange.Loop.HostProfile.load/1` of the
   checkout, `coding-loop/FR-140`); `:waits` (`:clock` and `:sleep`
-  for the turn slot wait, `Lagrange.Loop.Accounts.turn/3`); `:slot_waits`
+  for the turn slot wait, `Lagrange.Loop.Accounts.turn/3`; `:load`, `:budget` and `:sleep`
+  for the wait before a `load-red` gate runs again, `testing/FR-1479`); `:slot_waits`
   (`:clock` and `:sleep` for the warm slot wait, `Lagrange.Loop.Slot.wait/3`,
   whose deadline is `loop: [slot_wait_minutes:]`, `coding-loop/FR-586`); `:land_steps` (the
   step runner the land queue grades entries queued before the change with,
@@ -854,7 +855,7 @@ defmodule Lagrange.Loop.Runner do
   defp graded(st, wt, change, rehearse? \\ true) do
     gate = st.config[:finish_gate]
     # coding-loop/FR-729: the finish and landing prepush is routed.
-    check = st.check.(wt, gate, st.base, gate_opts(st, change, nil) ++ [route: true])
+    check = gated(st, wt, gate, gate_opts(st, change, nil) ++ [route: true])
     trace(st, change, nil, gate, check)
     check = ran_out(check, st, change, gate)
     {mine, rest} = Enum.split_with(check.findings, &Rehearsal.wanted?(&1, change))
@@ -1547,7 +1548,7 @@ defmodule Lagrange.Loop.Runner do
     gate = st.config[:gate]
 
     check =
-      st.check.(st.worktree, gate, st.base, gate_opts(st, task.change, task.id))
+      gated(st, st.worktree, gate, gate_opts(st, task.change, task.id))
       |> Map.put_new_lazy(:tree, fn -> Worktree.snapshot_tree(st.worktree) end)
 
     check =
@@ -1577,6 +1578,39 @@ defmodule Lagrange.Loop.Runner do
         passed: false,
         failing: Enum.uniq(Map.get(check, :failing, []) ++ [finding.step])
     }
+  end
+
+  # `testing/FR-1479`: a gate that ended `load-red` runs once more after the
+  # host's load is under its budget; a second one is the task's park.
+  defp gated(st, dir, gate, opts) do
+    case st.check.(dir, gate, st.base, opts) do
+      %{environment: :load_red} ->
+        under_budget(Map.get(st, :waits, []))
+        st.check.(dir, gate, st.base, opts)
+
+      check ->
+        check
+    end
+  end
+
+  @load_poll 5_000
+
+  defp under_budget(waits) do
+    load = Keyword.get(waits, :load, &Gatehouse.HeavyRun.Seat.load/0)
+    sleep = Keyword.get(waits, :sleep, &Process.sleep/1)
+    budget = Keyword.get_lazy(waits, :budget, &load_budget/0)
+
+    if load.() >= budget do
+      sleep.(@load_poll)
+      under_budget(waits)
+    end
+  end
+
+  defp load_budget do
+    case Integer.parse(Gatehouse.Config.env("GATEHOUSE_BUDGET_CORES") || "") do
+      {cores, ""} when cores > 0 -> cores
+      _ -> Gatehouse.HeavyRun.Seat.cpus()
+    end
   end
 
   defp ran_out(%{environment: :heavy_run}, st, change, gate) do

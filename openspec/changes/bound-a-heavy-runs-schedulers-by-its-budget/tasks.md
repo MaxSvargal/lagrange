@@ -18,7 +18,8 @@
 - [x] 2.2 After 2.1, write `testing/FR-1479/S2` first in `packages/lagrange_loop/test/lagrange/loop/load_red_verdict_test.exs`, with a stub gate that ends `load-red` and a stub coder that records each call. S2 is red on the base, which hands the red to the coder. Then map the verdict to `environment: :load_red` in `Lagrange.Loop.Gate` and park and requeue it in the runner by design D3. Oracle: mapping `load-red` to a plain red makes the stub coder record one call. {after: 2.1} {tokens: 30000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/load_red_verdict_test.exs test/lagrange/loop/gate_environment_test.exs` green.
   Fault-injection: `@kinds` in `packages/lagrange_loop/lib/lagrange/loop/gate.ex` -- drop the `load-red` entry
-  Caught-by: `testing/FR-1479/S2` in `packages/lagrange_loop/test/lagrange/loop/load_red_verdict_test.exs`
+  Fault-injection: `gated/4` in `packages/lagrange_loop/lib/lagrange/loop/runner.ex` -- return the first load-red check without waiting and running the gate again
+  Caught-by: `testing/FR-1479/S2` in `packages/lagrange_loop/test/lagrange/loop/load_red_verdict_test.exs` (the again-green test)
 
 ## 3. Gates and the real host
 
