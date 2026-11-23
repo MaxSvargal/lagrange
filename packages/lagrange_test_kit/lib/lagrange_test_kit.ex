@@ -341,7 +341,7 @@ defmodule LagrangeTestKit do
   # module of the suite's applications up front, in parallel, costs seconds
   # once (MEASURED 2026-11-05: 7894 modules, 5 s at load average 55).
   # In batches, the loader's native scratch memory is one batch's, not the
-  # suite's (MEASURED 2026-11-24, axonn_web, 11743 modules: RSS 1.97 GB and
+  # suite's (MEASURED 2026-11-24, a product web app, 11743 modules: RSS 1.97 GB and
   # 2.5 s at once, 0.8 GB and 1.8 s in batches of 200).
   defp preload do
     modules =
