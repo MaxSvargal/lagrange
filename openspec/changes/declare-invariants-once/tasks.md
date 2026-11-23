@@ -21,7 +21,9 @@
 - [x] 3.1 Add the reconciliation for one resource and tenant: every row of `on` filtered to `not holds`, plus the `scan` module's `violations(invariant, tenant, :all)`, each issue keyed by invariant and row key, skipping an invariant that resolves to `:off`; verify `platform/FR-219/S1`; oracle: keying an issue by the read's position instead of its row key hands S1's second run a different key.
   Fault-injection: packages/lagrange_resource/lib/lagrange/resource/invariants/reconcile.ex -- reconcile/2 keyed an issue by the read's position instead of its row key
   Caught-by: packages/lagrange_resource/test/lagrange/resource/invariants_reconcile_test.exs:15 -- "a row broken by a direct write is named, and a second run hands the same key again"
-- [ ] 3.2 Add the reconciliation worker to `lagrange_kernel` on the `:maintenance` queue with a row in `Lagrange.Platform.Kernel.crontab/0`, one pass per tenant over every resource declaring an invariant; verify a case added to `test/lagrange/platform/maintenance_queue_test.exs` in `lagrange_kernel`; oracle: a worker declared on `:tenant_work` fails the queue assertion.
+- [x] 3.2 Add the reconciliation worker to `lagrange_kernel` on the `:maintenance` queue with a row in `Lagrange.Platform.Kernel.crontab/0`, one pass per tenant over every resource declaring an invariant; verify a case added to `test/lagrange/platform/maintenance_queue_test.exs` in `lagrange_kernel`; oracle: a worker declared on `:tenant_work` fails the queue assertion.
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/platform_invariant_reconciler.ex -- the worker declared queue: :tenant_work
+  Caught-by: packages/lagrange_kernel/test/lagrange/platform/maintenance_queue_test.exs:150 -- "the invariant reconciliation runs on maintenance, one pass per tenant"
 
 ## 4. Derived test
 

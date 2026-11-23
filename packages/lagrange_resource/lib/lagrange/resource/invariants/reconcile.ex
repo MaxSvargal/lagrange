@@ -20,21 +20,26 @@ defmodule Lagrange.Resource.Invariants.Reconcile do
   def run(resource, tenant) do
     for invariant <- Info.invariants(resource),
         Rows.tenanted?(invariant.on) == not is_nil(tenant),
-        Invariant.enforcement(invariant, tenant) != :off,
         do: reconcile(invariant, tenant)
 
     :ok
   end
 
   defp reconcile(invariant, tenant) do
-    case Rows.broken(invariant, tenant, :all) do
-      {:ok, broken} ->
-        Enum.each(broken, &Sink.hand(Issue.new(invariant, &1, tenant)))
-
-      {:error, error} ->
-        Logger.error(
-          "invariant #{Invariant.subject(invariant)} not reconciled: " <> Exception.message(error)
-        )
+    with true <- Invariant.enforcement(invariant, tenant) != :off,
+         {:ok, broken} <- Rows.broken(invariant, tenant, :all) do
+      Enum.each(broken, &Sink.hand(Issue.new(invariant, &1, tenant)))
+    else
+      false -> :ok
+      {:error, error} -> unread(invariant, error)
     end
+  rescue
+    error -> unread(invariant, error)
+  end
+
+  defp unread(invariant, error) do
+    Logger.error(
+      "invariant #{Invariant.subject(invariant)} not reconciled: " <> Exception.message(error)
+    )
   end
 end
