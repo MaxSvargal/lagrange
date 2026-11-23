@@ -49,11 +49,14 @@
 - [x] 4.1 Build the fixture product of `testing/FR-1088/S1` under `packages/lagrange_test_kit_web/test/fixture_product/` and record which declaration brings in each of `lagrange_kernel`, `lagrange_billing`, `lagrange_storage` and `lagrange_web_kit`, and which config each compile needs, in this change's design (D8); verify the list names a declaration for each.
   Verify: `design.md`, D8's table names a declaration (or none on the fixture's path) and the compile-time config for each of the four packages; the fixture product is `packages/lagrange_test_kit_web/test/fixture_product/`.
   Fault-injection: packages/lagrange_test_kit_web/test/fixture_product/mix.exs -- the fixture product declared `lagrange_web_kit` as a test dependency
-  Caught-by: packages/lagrange_test_kit_web/test/lagrange/test_kit/product_build_test.exs:77 -- "a product with the resource layer only compiles and runs its tests" (`assert status == 0`)
+  Caught-by: packages/lagrange_test_kit_web/test/lagrange/test_kit/product_build_test.exs:78 -- "a product with the resource layer only compiles and runs its tests" (`assert status == 0`)
 - [x] 4.2 Apply D8; write `testing/FR-1088/S1` and `S2` in `packages/lagrange_test_kit_web/test/lagrange/test_kit/product_build_test.exs`; verify they pass and the web kit's own suite passes; oracle: restoring `lagrange_web_kit` as an `only: :test` dependency of the kit fetches it in S1, and dropping the compile guard makes S2 fail on an undefined module instead of naming the package.
   Verify: `cd packages/lagrange_test_kit_web && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/test_kit/product_build_test.exs` (2 tests, S1 and S2 green, 476 s); the web kit's suite `mix test` (29 passed).
   Fault-injection: packages/lagrange_test_kit_web/test_kit/lagrange/test_kit/sign_in.ex -- the compile guard of `live_as/4` dropped
-  Caught-by: packages/lagrange_test_kit_web/test/lagrange/test_kit/product_build_test.exs:88 -- "a kit module that needs lagrange_web_kit fails the compile naming it"
+  Caught-by: packages/lagrange_test_kit_web/test/lagrange/test_kit/product_build_test.exs:89 -- "a kit module that needs lagrange_web_kit fails the compile naming it"
+  Fixed on land/kit-1123: the loop's test built the fixture product in place, so `test/fixture_product/_build` linked each dependency's `priv/` under a test tree and `platform/FR-067/S2` read `Gatehouse.GateSlot` (from `gatehouse/priv/mix/gate_slot.exs`) as a test-tree module; the build now goes to `packages/lagrange_test_kit_web/_build/fixture_product`. S1 and S2 green again; `ops` guard file 5 passed.
+  Fault-injection: packages/lagrange_test_kit_web/test/lagrange/test_kit/product_build_test.exs -- the fixture product built in place under `test/` (the loop's version)
+  Caught-by: ops/test/promoted/split_the_framework_into_its_own_repo/package_names_its_dependencies_test.exs:66 -- "no package's lib names a module defined under a package's test tree", red in `mix precommit`'s `tree_guards` twice on 2026-11-23
 
 ## 5. Derived routes
 

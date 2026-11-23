@@ -8,6 +8,7 @@ defmodule Lagrange.TestKit.ProductBuildTest do
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @product Path.expand("../../fixture_product", __DIR__)
+  @build Path.expand("../../../_build/fixture_product", __DIR__)
 
   @builds ~S'''
   defmodule FixtureProduct.BuildTest do
@@ -64,7 +65,7 @@ defmodule Lagrange.TestKit.ProductBuildTest do
       env: [
         {"MIX_ENV", "test"},
         {"MIX_EXS", nil},
-        {"MIX_BUILD_PATH", nil},
+        {"MIX_BUILD_PATH", @build},
         {"MIX_BUILD_ROOT", nil}
       ]
     )
