@@ -10,8 +10,8 @@ An answer that says "bring main into the branch" did nothing on a checkout that 
 
 ## What Changes
 
-- **The base is merged by its mirror ref** (`coding-loop/FR-748`). The loop resolves the base to the ref it tracks: `origin/NAME` or `server/NAME` when the remote has that branch, else the local branch. The fetch, the ancestor test, the merge and the `base_merged` record all use that ref, so a checkout with no local `main` merges `origin/main`.
-- **An unresolvable base is reported, not skipped** (`coding-loop/FR-749`). When neither the mirror ref nor a local branch resolves, `bring_base` returns an error naming the base and the refs it tried. The run parks with the ask `the base BASE cannot be resolved (tried REFS)` and the event `base_unresolved`, and the task does not start. `left_conflict` reads an unresolved base as not merged.
+- **The base is merged by its mirror ref** (`coding-loop/FR-805`). The loop resolves the base to the ref it tracks: `origin/NAME` or `server/NAME` when the remote has that branch, else the local branch. The fetch, the ancestor test, the merge and the `base_merged` record all use that ref, so a checkout with no local `main` merges `origin/main`.
+- **An unresolvable base is reported, not skipped** (`coding-loop/FR-806`). When neither the mirror ref nor a local branch resolves, `bring_base` returns an error naming the base and the refs it tried. The run parks with the ask `the base BASE cannot be resolved (tried REFS)` and the event `base_unresolved`, and the task does not start. `left_conflict` reads an unresolved base as not merged.
 
 ## Non-Goals
 
@@ -23,7 +23,7 @@ An answer that says "bring main into the branch" did nothing on a checkout that 
 
 ### Modified Capabilities
 
-- `coding-loop`: `coding-loop/FR-748` and `FR-749`, the base-merge step of a task start and of an answer.
+- `coding-loop`: `coding-loop/FR-805` and `FR-749`, the base-merge step of a task start and of an answer.
 
 ## Decisions
 

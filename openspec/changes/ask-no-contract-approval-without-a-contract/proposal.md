@@ -9,8 +9,8 @@ A coder of a change that has no contract asks the orchestrator to reapprove a co
 
 ## What Changes
 
-- **The brief says whether the change has a contract** (`coding-loop/FR-750`). The handoff states `Contract: none (skip_specs)` or `Contract: none` when the change has no `contract.yaml`, `Contract: present` otherwise, and `Resources: none` when the contract declares none.
-- **A change with no contract and no resources never asks for a contract approval** (`coding-loop/FR-751`). Before a coder's ask is parked, the ask check refuses an ask for a contract approval, reapproval or amendment when the change has no contract and no resources. The run goes back to the coder with the reason `this change has no contract and no resources; there is nothing to approve`, and no orchestrator item is opened.
+- **The brief says whether the change has a contract** (`coding-loop/FR-807`). The handoff states `Contract: none (skip_specs)` or `Contract: none` when the change has no `contract.yaml`, `Contract: present` otherwise, and `Resources: none` when the contract declares none.
+- **A change with no contract and no resources never asks for a contract approval** (`coding-loop/FR-808`). Before a coder's ask is parked, the ask check refuses an ask for a contract approval, reapproval or amendment when the change has no contract and no resources. The run goes back to the coder with the reason `this change has no contract and no resources; there is nothing to approve`, and no orchestrator item is opened.
 
 ## Non-Goals
 
@@ -22,7 +22,7 @@ A coder of a change that has no contract asks the orchestrator to reapprove a co
 
 ### Modified Capabilities
 
-- `coding-loop`: `coding-loop/FR-750` and `FR-751`, the handoff brief and the check on a coder's ask.
+- `coding-loop`: `coding-loop/FR-807` and `FR-751`, the handoff brief and the check on a coder's ask.
 
 ## Decisions
 
