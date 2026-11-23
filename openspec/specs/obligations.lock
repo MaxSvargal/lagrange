@@ -1122,6 +1122,12 @@ coding-loop/FR-757	89031bdc557f
 	coding-loop/FR-757/S2	8f6e4ae5351f
 	coding-loop/FR-757/S3	d7e542ab502d
 	coding-loop/FR-757/S4	72fd60b46e74
+coding-loop/FR-758	c999c7cf199e
+	coding-loop/FR-758/S1	de6de396ed80
+	coding-loop/FR-758/S2	f6fea24cb09c
+coding-loop/FR-759	15f0f5a00c98
+	coding-loop/FR-759/S1	9b498b28bbfb
+	coding-loop/FR-759/S2	e68e95329db8
 deployment/FR-004	199a173a101d
 	deployment/FR-004/S1	9e33dbe7814c
 deployment/FR-006	d01ff33f7f23
@@ -2632,6 +2638,12 @@ platform/FR-272	f432b29bdc29
 	platform/FR-272/S2	889a652b56f8
 	platform/FR-272/S3	0df7e5dfa4bb
 	platform/FR-272/S4	38abc41d2570
+platform/FR-335	8f0663a06709
+	platform/FR-335/S1	8827b4c3c5fe
+	platform/FR-335/S2	97a7a8ec6b53
+platform/FR-336	b21e52d34b17
+	platform/FR-336/S1	1288075e7c68
+	platform/FR-336/S2	4ec34beb3f10
 routing/FR-034	d407657362c5
 	routing/FR-034/S1	b28649a30c4b
 	routing/FR-034/S2	d8a0c3b230ac
