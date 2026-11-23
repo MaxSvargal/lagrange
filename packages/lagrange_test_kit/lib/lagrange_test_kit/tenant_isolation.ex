@@ -1,15 +1,17 @@
 defmodule LagrangeTestKit.TenantIsolation do
   @moduledoc """
-  Proves every resource of a product's domains that declares
-  `isolated?(true)` across two tenants (`testing/FR-296`), with row-level
-  security on every tenant table for the run (`testing/FR-304`). For each
+  Proves every resource of a product's domains that declares Ash
+  multitenancy or `isolated?(true)` across two tenants (`testing/FR-296`),
+  with row-level security on every tenant table for the run
+  (`testing/FR-304`). For each
   read, update and destroy action, a row is seeded in tenant A through the
   resource's own create action with generated input; the action must reach
   that row run for tenant A with the policies binding the run's role, and
   must not reach it run for tenant B with the role exempt, so a leak in the
   action itself is found as it would leak with the switch off. A leak fails
   naming the resource and the action. A resource or action the helper cannot
-  seed or exercise for its own tenant is printed as skipped, by name.
+  seed or exercise for its own tenant is printed as skipped, by name; a run
+  that checked no action fails.
   """
   @moduledoc tier: :public
 
@@ -43,7 +45,8 @@ defmodule LagrangeTestKit.TenantIsolation do
   skipped: [{resource, reason}]}`. Options: `tenants:` the two tenant ids
   (default two new UUIDs), `scope:` the action options for a tenant (default
   `&[tenant: &1, context: %{tenant_id: &1}]`), `skip:` `{resource, reason}`
-  pairs, and `policy:`, `setting:` and `owner_role:` over the configured ones.
+  pairs, `resources:` the resources to prove instead of the domains',
+  and `policy:`, `setting:` and `owner_role:` over the configured ones.
 
   The tenant tables are those carrying the product's tenant policy in each
   repo the domains' Postgres resources write through, and the table of each
@@ -76,12 +79,7 @@ defmodule LagrangeTestKit.TenantIsolation do
     scope = Keyword.get(opts, :scope, &[tenant: &1, context: %{tenant_id: &1}])
     tenants = %{id: a, own: scope.(a), other: scope.(b)}
 
-    resources =
-      for domain <- domains,
-          resource <- Ash.Domain.Info.resources(domain),
-          isolated?(resource),
-          uniq: true,
-          do: resource
+    resources = resources(domains, opts)
 
     {skipped, proofs} =
       resources
@@ -99,15 +97,17 @@ defmodule LagrangeTestKit.TenantIsolation do
     for {resource, reason} <- skipped,
         do: IO.puts("tenant isolation: skipped #{inspect(resource)}: #{reason}")
 
+    checked = for {:checked, resource, action} <- results, do: {resource, action}
+
     case for(
            {:leak, resource, action, type} <- results,
            do: "#{inspect(resource)} #{inspect(action)} (#{type})"
          ) do
+      [] when checked == [] ->
+        empty("checked no action", domains, skipped)
+
       [] ->
-        %{
-          checked: for({:checked, resource, action} <- results, do: {resource, action}),
-          skipped: skipped
-        }
+        %{checked: checked, skipped: skipped}
 
       leaks ->
         flunk(
@@ -117,8 +117,30 @@ defmodule LagrangeTestKit.TenantIsolation do
     end
   end
 
-  defp isolated?(resource),
-    do: Spark.Dsl.Extension.get_opt(resource, [:tenant_isolation], :isolated?, nil) == true
+  defp resources(domains, opts) do
+    Keyword.get_lazy(opts, :resources, fn ->
+      for domain <- domains,
+          resource <- Ash.Domain.Info.resources(domain),
+          isolated?(resource),
+          uniq: true,
+          do: resource
+    end)
+  end
+
+  defp isolated?(resource) do
+    Ash.Resource.Info.multitenancy_strategy(resource) in [:attribute, :context] or
+      Spark.Dsl.Extension.get_opt(resource, [:tenant_isolation], :isolated?, nil) == true
+  end
+
+  defp empty(what, domains, skipped) do
+    flunk(
+      "tenant isolation: the run over #{Enum.map_join(domains, ", ", &inspect/1)} #{what}, " <>
+        "so it proved nothing." <>
+        Enum.map_join(skipped, fn {resource, reason} ->
+          "\n  skipped #{inspect(resource)}: #{reason}"
+        end)
+    )
+  end
 
   defp plan(resource, skip) do
     create = Ash.Resource.Info.primary_action(resource, :create) || first(resource, :create)
@@ -254,11 +276,14 @@ defmodule LagrangeTestKit.TenantIsolation do
   defp seed(resource, create, tenants) do
     attribute = Ash.Resource.Info.multitenancy_attribute(resource) || :tenant_id
 
+    tenant =
+      if Ash.Resource.Info.attribute(resource, attribute), do: [{attribute, tenants.id}], else: []
+
     with {:ok, input} <- generate(resource, create),
          {:ok, row} <-
            resource
            |> Ash.Changeset.for_create(create.name, input, tenants.own ++ [authorize?: false])
-           |> Ash.Changeset.force_change_attribute(attribute, tenants.id)
+           |> Ash.Changeset.force_change_attributes(tenant)
            |> Ash.create(authorize?: false) do
       {:ok, row}
     else

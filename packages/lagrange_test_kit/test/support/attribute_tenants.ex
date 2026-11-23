@@ -9,6 +9,18 @@ defmodule KitTest.AttributeTenants do
   end
 end
 
+defmodule KitTest.OwnTenant do
+  @moduledoc "Keeps a destroy to its tenant, as Postgres does and the Ets data layer does not."
+  use Ash.Resource.Change
+
+  @impl true
+  def change(changeset, _opts, _context),
+    do: Ash.Changeset.filter(changeset, tenant_id: changeset.tenant)
+
+  @impl true
+  def atomic(changeset, opts, context), do: {:ok, change(changeset, opts, context)}
+end
+
 defmodule KitTest.AttributeRows do
   @moduledoc false
   defmacro __using__(opts) do
@@ -32,7 +44,12 @@ defmodule KitTest.AttributeRows do
       end
 
       actions do
-        defaults([:read, :destroy, create: [:number], update: [:number]])
+        defaults([:read, create: [:number], update: [:number]])
+
+        destroy :destroy do
+          primary?(true)
+          change(KitTest.OwnTenant)
+        end
       end
     end
   end
