@@ -36,4 +36,13 @@ defmodule Lagrange.Hosting.EnvFile do
          :ok <- File.chmod(path, 0o600),
          do: File.write(path, text)
   end
+
+  @doc "A start's failure: its exit status, and the unreadable-file line when stderr holds one, never other output."
+  @spec would_not_start(non_neg_integer(), String.t() | nil) :: tuple()
+  def would_not_start(status, stderr) do
+    case Regex.run(~r/^environment file .+ is not readable$/m, stderr || "") do
+      [detail] -> {:app_would_not_start, status, detail}
+      nil -> {:app_would_not_start, status}
+    end
+  end
 end

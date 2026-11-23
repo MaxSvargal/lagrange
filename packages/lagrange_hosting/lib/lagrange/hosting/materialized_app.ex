@@ -168,22 +168,14 @@ defmodule Lagrange.Hosting.MaterializedApp do
     script = start_script(@workspace, migrate: StartRepair.migrate(record))
 
     case Lagrange.Hosting.execute_in_sandbox(record, {"sh", ["-c", script]}, timeout: 600_000) do
-      {:ok, %{exit_status: 0}} -> :ok
-      {:ok, %{exit_status: status} = done} -> {:error, would_not_start(status, done[:stderr])}
-      {:error, reason} -> {:error, reason}
-    end
-  end
+      {:ok, %{exit_status: 0}} ->
+        :ok
 
-  @doc """
-  The failure of a start script that exited `status`, naming the environment
-  file it could not read when its standard error says so. No other output is
-  kept: a start's output can hold configuration values.
-  """
-  @spec would_not_start(non_neg_integer(), String.t() | nil) :: tuple()
-  def would_not_start(status, stderr) do
-    case Regex.run(~r/^environment file .+ is not readable$/m, stderr || "") do
-      [detail] -> {:app_would_not_start, status, detail}
-      nil -> {:app_would_not_start, status}
+      {:ok, %{exit_status: status} = done} ->
+        {:error, Lagrange.Hosting.EnvFile.would_not_start(status, done[:stderr])}
+
+      {:error, reason} ->
+        {:error, reason}
     end
   end
 
@@ -220,9 +212,14 @@ defmodule Lagrange.Hosting.MaterializedApp do
       )
 
     case Lagrange.Hosting.execute_in_sandbox(record, {"sh", ["-c", script]}, timeout: 600_000) do
-      {:ok, %{exit_status: 0}} -> :ok
-      {:ok, %{exit_status: status} = done} -> {:error, would_not_start(status, done[:stderr])}
-      {:error, reason} -> {:error, reason}
+      {:ok, %{exit_status: 0}} ->
+        :ok
+
+      {:ok, %{exit_status: status} = done} ->
+        {:error, Lagrange.Hosting.EnvFile.would_not_start(status, done[:stderr])}
+
+      {:error, reason} ->
+        {:error, reason}
     end
   end
 

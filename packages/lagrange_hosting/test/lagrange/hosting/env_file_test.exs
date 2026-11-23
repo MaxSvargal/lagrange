@@ -1,7 +1,7 @@
 defmodule Lagrange.Hosting.EnvFileTest do
   use ExUnit.Case, async: true
 
-  alias Lagrange.Hosting.{Credentials, MaterializedApp}
+  alias Lagrange.Hosting.{Credentials, EnvFile, MaterializedApp}
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
@@ -22,15 +22,15 @@ defmodule Lagrange.Hosting.EnvFileTest do
       {output, 2} =
         System.cmd("sh", ["-c", MaterializedApp.start_script(workspace)], stderr_to_stdout: true)
 
-      assert {:app_would_not_start, 2, detail} = MaterializedApp.would_not_start(2, output)
+      assert {:app_would_not_start, 2, detail} = EnvFile.would_not_start(2, output)
       assert detail =~ file
     end
 
     test "a silent failure, or one with other output, keeps the bare status" do
-      assert {:app_would_not_start, 65} = MaterializedApp.would_not_start(65, "")
+      assert {:app_would_not_start, 65} = EnvFile.would_not_start(65, "")
 
       assert {:app_would_not_start, 1} =
-               MaterializedApp.would_not_start(
+               EnvFile.would_not_start(
                  1,
                  "** (RuntimeError) DATABASE_URL=ecto://u:p@h/db\n"
                )
