@@ -760,10 +760,15 @@ defmodule Gatehouse.Tests.Lanes do
             index -> elem(Enum.at(lanes, index - 1), 0)
           end
 
-        Process.put(:gatehouse_red_stop, %{
-          "not_started" => length(held_back),
-          "not_rerun" => length(not_rerun)
-        })
+        Process.put(
+          :gatehouse_red_stop,
+          %{
+            "not_started" => length(held_back),
+            "not_rerun" => length(not_rerun),
+            "fails_alone" => bugs
+          }
+          |> with_not_passed(not_passed(lanes, failed ++ held_back, selection))
+        )
 
         Mix.raise(
           "the suite failed in: #{Enum.join(failed, ", ")}" <>
@@ -813,6 +818,33 @@ defmodule Gatehouse.Tests.Lanes do
       true ->
         :ok |> under_load(under_load, reruns) |> base_warned(base_note)
     end
+  end
+
+  defp with_not_passed(stats, nil), do: stats
+  defp with_not_passed(stats, files), do: Map.put(stats, "not_passed", files)
+
+  # testing/FR-1422: the selected test files of `names`, nil unless every one
+  # of those lanes names its files.
+  defp not_passed(_lanes, _names, nil), do: nil
+
+  defp not_passed(lanes, names, selection) do
+    files =
+      for {name, dir, args, _env} <- lanes, name in names do
+        files =
+          if is_list(args),
+            do:
+              for(
+                arg <- args,
+                is_binary(arg),
+                String.ends_with?(arg, ".exs"),
+                do: Settings.in_app(dir, arg)
+              ),
+            else: []
+
+        if files != [] and Enum.all?(files, &(&1 in selection.tests)), do: files
+      end
+
+    if files != [] and nil not in files, do: files |> List.flatten() |> Enum.uniq()
   end
 
   # testing/FR-1496: a failed lane whose every failed test file the base's newest

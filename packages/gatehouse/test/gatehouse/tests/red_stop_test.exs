@@ -145,6 +145,8 @@ defmodule Gatehouse.Tests.RedStopTest do
                "test/b_test.exs:3 (b), test/b_test.exs:7 (b), test/b_test.exs:11 (b)"
 
     assert stats["not_rerun"] == 3
+    assert stats["fails_alone"] == ["test/a_test.exs:3 (a)"]
+    refute Map.has_key?(stats, "not_passed")
     assert stats["not_started"] == 0
   end
 

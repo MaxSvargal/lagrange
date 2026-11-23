@@ -94,8 +94,12 @@ defmodule Gatehouse.Gates.Overload do
             first = %{seat: state.seat, load: load, ceiling: state.ceiling, gate: state.gate}
             redo(result, first, root, rerun, wait)
 
+          over_ceiling?(result, load, state.ceiling) and proven(result) != [] ->
+            {not_rerun(result, load, state, "#{Enum.join(proven(result), ", ")} failed alone"),
+             wait}
+
           over_ceiling?(result, load, state.ceiling) ->
-            {steady(result, load, state), wait}
+            {not_rerun(result, load, state, "load-steady"), wait}
 
           true ->
             {result, wait}
@@ -136,15 +140,29 @@ defmodule Gatehouse.Gates.Overload do
           )
     }
 
-  defp steady(result, load, state),
+  defp not_rerun(result, load, state, "load-steady"),
+    do: failed_over(result, load, state, "load-steady, not rerun")
+
+  defp not_rerun(result, load, state, why),
+    do: failed_over(result, load, state, "not rerun: #{why}")
+
+  defp failed_over(result, load, state, text),
     do: %{
       result
       | message:
           join(
             result.message,
-            "#{result.step.name}: failed at load #{Seat.number(load)} over ceiling #{Seat.number(state.ceiling)} on #{state.seat}; load-steady, not rerun"
+            "#{result.step.name}: failed at load #{Seat.number(load)} over ceiling #{Seat.number(state.ceiling)} on #{state.seat}; #{text}"
           )
     }
+
+  defp proven(%Result{stats: %{"fails_alone" => [_ | _] = tests}}), do: tests
+  defp proven(_result), do: []
+
+  defp not_passed(%Result{step: %Step{suites: true}, stats: %{"not_passed" => [_ | _] = files}}),
+    do: files
+
+  defp not_passed(_result), do: nil
 
   defp with_load(result, nil, _ceiling), do: result
 
@@ -155,7 +173,9 @@ defmodule Gatehouse.Gates.Overload do
     }
 
   defp overload?(result, load, ceiling),
-    do: over_ceiling?(result, load, ceiling) and Step.load(result.step) == :sensitive
+    do:
+      over_ceiling?(result, load, ceiling) and Step.load(result.step) == :sensitive and
+        proven(result) == []
 
   defp over_ceiling?(%Result{status: :failed}, load, ceiling) when is_number(load),
     do: load >= ceiling
@@ -197,9 +217,10 @@ defmodule Gatehouse.Gates.Overload do
     case pick(root, Map.get_lazy(first, :deadline, &deadline/0)) do
       {:ok, seat, reading} ->
         started = System.monotonic_time(:millisecond)
-        {seat, reading, {status, output}} = run(seat, reading, name, first[:gate], root)
+        files = not_passed(result)
+        {seat, reading, {status, output}} = run(seat, reading, {name, files}, first[:gate], root)
         seconds = (System.monotonic_time(:millisecond) - started) / 1000
-        both = both(result, first, seat_name(seat, first), reading, seconds)
+        both = both(result, first, {seat_name(seat, first), files}, reading, seconds)
         finish(result, status, output, both, root)
 
       {:none, readings} ->
@@ -227,12 +248,13 @@ defmodule Gatehouse.Gates.Overload do
     %{result | message: message}
   end
 
-  defp both(result, first, seat, reading, seconds) do
+  defp both(result, first, {seat, files}, reading, seconds) do
     first_text =
       "#{first.seat}, load #{Seat.number(first.load)}/#{Seat.number(first.ceiling)}, #{round(result.seconds)} s"
 
     second_text =
-      "#{seat}, load #{Seat.number(reading.load)}/#{Seat.number(reading.ceiling)}, #{round(seconds)} s"
+      "#{seat}, load #{Seat.number(reading.load)}/#{Seat.number(reading.ceiling)}, #{round(seconds)} s" <>
+        files_text(files)
 
     %{
       first: first_text,
@@ -249,11 +271,15 @@ defmodule Gatehouse.Gates.Overload do
           "seat" => seat,
           "load" => reading.load,
           "ceiling" => reading.ceiling,
-          "seconds" => seconds
+          "seconds" => seconds,
+          "files" => files
         }
       }
     }
   end
+
+  defp files_text(nil), do: ""
+  defp files_text(files), do: ", #{length(files)} files: #{Enum.join(files, ", ")}"
 
   defp seat_name(:local, first), do: first.seat
   defp seat_name(seat, _first), do: seat.name
@@ -309,14 +335,14 @@ defmodule Gatehouse.Gates.Overload do
 
   # The rerun on `seat` with the seat and reading it ran under; a remote seat
   # that refuses it leaves it to this one.
-  defp run(:local, reading, name, _gate, root), do: {:local, reading, local(name, root)}
+  defp run(:local, reading, step, _gate, root), do: {:local, reading, local(step, root)}
 
-  defp run(seat, reading, name, gate, root) do
-    case remote(seat, kind(gate, name), root) do
+  defp run(seat, reading, {name, files} = step, gate, root) do
+    case remote(seat, %{"kind" => kind(gate, name), "files" => files}, root) do
       {:refused, out, reason} ->
         Mix.shell().info(out <> "==> #{name}: #{seat.name} #{reason}; rerunning it here")
         here = %{name: Seat.name(root), load: Seat.load(), ceiling: Seat.ceiling(root)}
-        {:local, here, local(name, root)}
+        {:local, here, local(step, root)}
 
       ran ->
         {seat, reading, ran}
@@ -326,9 +352,9 @@ defmodule Gatehouse.Gates.Overload do
   defp kind(:precommit, name), do: "precommit-step:" <> name
   defp kind(_gate, name), do: "step:" <> name
 
-  defp local(name, root) do
+  defp local({name, files}, root) do
     {out, status} =
-      System.cmd("mix", ["gatehouse.step", name, "--all"],
+      System.cmd("mix", ["gatehouse.step", name | selection(files)],
         cd: root,
         env: Gatehouse.Config.child_env(),
         stderr_to_stdout: true
@@ -337,14 +363,17 @@ defmodule Gatehouse.Gates.Overload do
     {status, out}
   end
 
-  defp remote(seat, kind, root) do
+  defp selection(nil), do: ["--all"]
+  defp selection(files), do: ["--files", Enum.join(files, ",")]
+
+  defp remote(seat, ticket, root) do
     {:ok, io} = StringIO.open("")
     leader = Process.group_leader()
     Process.group_leader(self(), io)
 
     answer =
       try do
-        Remote.run(%{"root" => root, "kind" => kind}, seat)
+        Remote.run(Map.put(ticket, "root", root), seat)
       after
         Process.group_leader(self(), leader)
       end
