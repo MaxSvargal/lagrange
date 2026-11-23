@@ -385,6 +385,7 @@ defmodule ShopFloor.MixProject do
       listeners: [Phoenix.CodeReloader],
       deps: deps(),
       aliases: [
+        setup: ["deps.get"],
         test: [&fetch_locked/1, "test"],
         precommit: [&fetch_locked/1, "gatehouse.run precommit"],
         prepush: [&fetch_locked/1, "gatehouse.run prepush"],
