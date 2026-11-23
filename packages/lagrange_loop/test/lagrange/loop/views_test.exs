@@ -16,7 +16,11 @@ defmodule Lagrange.Loop.ViewsTest do
       data = if n == 3, do: Map.put(data, "reverses", "d1"), else: data
 
       {:ok, _} =
-        Orchestrator.put(root, "decision", "d#{n}", "decision #{n}", person: "ann", data: data)
+        Orchestrator.put(root, "decision", "d#{n}", "decision #{n}",
+          person: "ann",
+          data: data,
+          env: %{"CLAUDECODE" => "1"}
+        )
     end
 
     {:ok, _} = Orchestrator.put(root, "merge", "m1", "lane/a", person: "ann")
