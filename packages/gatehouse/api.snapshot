@@ -367,9 +367,11 @@ fun Gatehouse.Tests.ReachReplay.run/3
 fun Gatehouse.Tests.ReachReplay.run/4
 fun Gatehouse.Tests.ReachReport.compare/2
 fun Gatehouse.Tests.ReachReport.stats/1
+fun Gatehouse.Tests.Repeat.base_line/1
 fun Gatehouse.Tests.Repeat.changed_dirs/2
 fun Gatehouse.Tests.Repeat.package_reports/3
 fun Gatehouse.Tests.Repeat.package_reports/4
+fun Gatehouse.Tests.Repeat.package_reports/5
 fun Gatehouse.Tests.Repeat.packages/3
 fun Gatehouse.Tests.Repeat.packages/4
 fun Gatehouse.Tests.Repeat.product/3
