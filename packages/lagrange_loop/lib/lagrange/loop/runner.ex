@@ -256,6 +256,9 @@ defmodule Lagrange.Loop.Runner do
       {:slot_timeout, pool} ->
         slot_timeout(root, loop, pool, config[:slot_wait_minutes])
 
+      {:unplaced, reason} ->
+        unplaced(root, loop, reason)
+
       {loop, worktree} ->
         go(root, {changes, base, branches}, {config, coder, check}, opts, {loop, worktree})
     end
@@ -286,6 +289,9 @@ defmodule Lagrange.Loop.Runner do
            ) do
         {:error, :slot_timeout} ->
           {:slot_timeout, pool}
+
+        {:error, reason} ->
+          {:unplaced, reason}
 
         created ->
           worktree = if created == :ok, do: worktree, else: elem(created, 1)
@@ -345,6 +351,17 @@ defmodule Lagrange.Loop.Runner do
     record(st, nil, nil, "loop_ended", %{"outcome" => :stalled, "exit" => exit_code(:stalled)})
     {:ok, :stalled, loop}
   end
+
+  defp unplaced(root, loop, reason) do
+    st = %{loop: loop, root: root}
+    record(st, nil, nil, "unplaced", %{"reason" => unplaced_reason(reason)})
+    loop = Ash.update!(loop, %{outcome: :failed}, action: :finish)
+    record(st, nil, nil, "loop_ended", %{"outcome" => :failed, "exit" => exit_code(:failed)})
+    {:ok, :failed, loop}
+  end
+
+  defp unplaced_reason({:prepare, step, out}), do: "prepare #{step}: #{one_line(out)}"
+  defp unplaced_reason(reason), do: one_line(reason)
 
   defp go(root, {changes, base, branches}, {config, coder, check}, opts, {loop, worktree}) do
     mode = Keyword.get(opts, :mode, :code)
