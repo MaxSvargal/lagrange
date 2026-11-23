@@ -1,0 +1,101 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources:
+  - module: Lagrange.Integrations.Message
+    domain: Lagrange.Integrations
+    operation: added
+    multitenancy:
+      strategy: attribute
+      attribute: tenant_id
+    attributes:
+      - {name: direction, operation: added, type: ":atom", allow_nil?: false}
+      - {name: connection_id, operation: added, type: ":uuid", allow_nil?: false}
+      - {name: key, operation: added, type: ":string", allow_nil?: false}
+      - {name: reference, operation: added, type: ":string", allow_nil?: false}
+      - {name: payload, operation: added, type: ":map", allow_nil?: false}
+      - name: state
+        operation: added
+        type: ":atom"
+        allow_nil?: false
+        constraints:
+          one_of: [":queued", ":sending", ":accepted", ":delivered", ":rejected", ":failed", ":cancelled"]
+      - {name: attempts, operation: added, type: ":integer", allow_nil?: false}
+      - {name: max_attempts, operation: added, type: ":integer", allow_nil?: false}
+      - {name: next_attempt_at, operation: added, type: ":utc_datetime_usec", allow_nil?: true}
+      - {name: sending_since, operation: added, type: ":utc_datetime_usec", allow_nil?: true}
+      - {name: resent?, operation: added, type: ":boolean", allow_nil?: false}
+      - {name: external_id, operation: added, type: ":string", allow_nil?: true}
+      - {name: receipt, operation: added, type: ":map", allow_nil?: true}
+      - {name: last_error, operation: added, type: ":string", allow_nil?: true}
+      - {name: polled_at, operation: added, type: ":utc_datetime_usec", allow_nil?: true}
+      - {name: poll_step, operation: added, type: ":integer", allow_nil?: false}
+      - {name: source_type, operation: added, type: ":string", allow_nil?: true}
+      - {name: source_id, operation: added, type: ":string", allow_nil?: true}
+      - {name: handler, operation: added, type: ":string", allow_nil?: true}
+    identities:
+      - {name: unique_key, keys: [direction, key]}
+    actions:
+      - {name: enqueue, operation: added, type: create}
+      - {name: start_attempt, operation: added, type: update}
+      - {name: accept, operation: added, type: update}
+      - {name: deliver, operation: added, type: update}
+      - {name: reject, operation: added, type: update}
+      - {name: retry_later, operation: added, type: update}
+      - {name: fail, operation: added, type: update}
+      - {name: requeue, operation: added, type: update}
+      - {name: cancel, operation: added, type: update}
+      - {name: record_poll, operation: added, type: update}
+      - {name: for_source, operation: added, type: read}
+      - {name: for_connection, operation: added, type: read}
+      - {name: waiting, operation: added, type: read}
+
+scenarios:
+  - id: platform/FR-296/S1
+    test: test/lagrange/integrations/enqueue_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-296/S2
+    test: test/lagrange/integrations/enqueue_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-296/S3
+    test: test/lagrange/integrations/enqueue_property_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-297/S1
+    test: test/lagrange/integrations/delivery_retry_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-297/S2
+    test: test/lagrange/integrations/delivery_retry_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-297/S3
+    test: test/lagrange/integrations/delivery_retry_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-298/S1
+    test: test/lagrange/integrations/lost_reply_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-298/S2
+    test: test/lagrange/integrations/lost_reply_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-298/S3
+    test: test/lagrange/integrations/lost_reply_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-299/S1
+    test: test/lagrange/integrations/poll_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-299/S2
+    test: test/lagrange/integrations/poll_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-300/S1
+    test: test/lagrange/integrations/final_handler_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-301/S1
+    test: test/lagrange/integrations/drain_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-301/S2
+    test: test/lagrange/integrations/drain_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-302/S1
+    test: test/lagrange/integrations/outbound_product_test.exs
+    app: lagrange_kernel
