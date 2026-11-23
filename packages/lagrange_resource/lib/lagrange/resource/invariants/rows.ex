@@ -31,6 +31,18 @@ defmodule Lagrange.Resource.Invariants.Rows do
     end
   end
 
+  @doc "Whether a row of `resource` belongs to one tenant."
+  @spec tenanted?(module()) :: boolean()
+  def tenanted?(resource),
+    do: Info.multitenancy_strategy(resource) != nil or tenant_column(resource) != nil
+
+  defp tenant_column(resource) do
+    case Spark.Dsl.Extension.get_opt(resource, [:tenant_content], :key, nil) do
+      nil -> if Info.attribute(resource, :tenant_id), do: :tenant_id
+      key -> key
+    end
+  end
+
   defp read(%Invariant{on: on, holds: holds} = invariant, tenant, keys) do
     refs = Enum.map(Ash.Filter.list_refs(holds), &(&1.relationship_path ++ [name(&1.attribute)]))
 
@@ -53,7 +65,15 @@ defmodule Lagrange.Resource.Invariants.Rows do
     end
   end
 
-  defp among(query, _invariant, :all), do: query
+  defp among(query, %Invariant{on: on}, :all) do
+    case {Info.multitenancy_strategy(on), tenant_column(on), query.tenant} do
+      {nil, column, tenant} when column != nil and tenant != nil ->
+        Ash.Query.do_filter(query, [{column, tenant}])
+
+      _filtered_by_ash ->
+        query
+    end
+  end
 
   defp among(query, %Invariant{on: on}, keys) do
     case Info.primary_key(on) do

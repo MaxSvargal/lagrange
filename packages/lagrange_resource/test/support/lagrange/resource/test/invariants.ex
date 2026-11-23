@@ -168,3 +168,52 @@ defmodule Lagrange.Resource.Test.Invariants.Sink do
   @impl true
   def report(issue), do: send(self(), {:issue, issue})
 end
+
+defmodule Lagrange.Resource.Test.Invariants.History do
+  @moduledoc "A scan that names one position of the history the settled grants have."
+  @behaviour Lagrange.Resource.Invariants.Scan
+
+  @impl true
+  def violations(%{name: :never_at_seven}, _tenant, keys) do
+    require Ash.Query
+
+    Lagrange.Resource.Test.Invariants.ScannedGrant
+    |> Ash.Query.filter(credits_left == 7)
+    |> Ash.read!()
+    |> Enum.filter(&(keys == :all or &1.id in keys))
+    |> Enum.map(&%{key: &1.id, values: %{"position" => 7}})
+  end
+end
+
+defmodule Lagrange.Resource.Test.Invariants.ScannedGrant do
+  @moduledoc "A grant with a condition over its history, whose tenant is a plain column."
+  use Ash.Resource,
+    domain: Lagrange.Resource.Test.Invariants.Domain,
+    data_layer: AshPostgres.DataLayer,
+    extensions: [Lagrange.Resource.Invariants]
+
+  postgres do
+    table("invariant_grants")
+    repo(Lagrange.Resource.TestRepo)
+  end
+
+  attributes do
+    uuid_primary_key(:id)
+    attribute(:tenant_id, :string, allow_nil?: false, public?: true)
+    attribute(:credits_left, :integer, allow_nil?: false, public?: true)
+  end
+
+  actions do
+    defaults([:read, create: :*, update: :*])
+  end
+
+  invariants do
+    invariant(:never_at_seven,
+      holds: expr(credits_left >= 0),
+      after: [:update],
+      enforce: :refuse,
+      scan: Lagrange.Resource.Test.Invariants.History,
+      explain: "Seven is not a balance."
+    )
+  end
+end
