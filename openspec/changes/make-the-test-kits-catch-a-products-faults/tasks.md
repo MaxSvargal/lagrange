@@ -11,18 +11,26 @@
 ## 2. Row-level security a product's role can run
 
 - [x] 2.1 Read the policy name, the setting and `owner_role:` through the kit's config reader with per-call overrides, and assert the defaults equal `Lagrange.Resource.RowLevelSecurity.policy/0` and `setting/0` (D3); write `testing/FR-304/S4` in `packages/lagrange_test_kit/test/lagrange_test_kit/tenant_isolation_row_level_security_test.exs`; verify it passes; oracle: a hard-coded `lagrange_tenant` finds no table in S4 and the leaking read is not proven under row-level security.
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/tenant_isolation.ex -- assert_isolated/2 looked the tenant tables up by the hard-coded policy lagrange_tenant
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/tenant_isolation_row_level_security_test.exs:66 -- "a table no checked resource names is a tenant table by the product's policy name"
 - [x] 2.2 Choose the mode per table before the proof (D4); write `testing/FR-304/S5` and `S6` in `packages/lagrange_test_kit/test/lagrange_test_kit/row_level_security_forced_test.exs`, with the tables owned by a role the test creates and the run's role set to another; verify they pass and the existing `S3` still passes; oracle: always running `ALTER TABLE` fails S5 with `42501`, and accepting an unforced table lets S6 reach the proof.
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/tenant_isolation.ex -- the table modes called an unforced table forced, so the proof ran over it
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/row_level_security_forced_test.exs:41 -- "a table neither owned nor forced fails before any proof, naming both remedies"
 
 ## 3. Tenant seeds
 
 - [x] 3.1 Add `seed!/3` with `tenant:` (D5); write `testing/FR-1087/S1` and `S2` in `packages/lagrange_test_kit/test/lagrange_test_kit/seed_tenant_test.exs` on the forced tables of 2.2; verify they pass; oracle: a seed that skips `set_config` fails S1 with the policy's `42501`, and one that leaves the setting set fails S1's last check.
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/seed.ex -- as_tenant/3 wrote the row without set_config
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/seed_tenant_test.exs:41 -- "a tenant row is written under forced row-level security and the setting is restored"
   Split by a person's answer: this task delivered `tenant:` and S1 with its oracle; S2 moved to 3.1.1.
-- [ ] 3.1.1 Make `seed!/3` without `tenant:` fail on a tenant resource whose table row-level security binds the run's role, naming the resource and the option (D5); write `testing/FR-1087/S2` in the same file on the forced tables of 2.2; verify it and S1 pass; oracle: a seed that writes without the check fails S2 on the policy's `42501` instead of the named error.
+- [x] 3.1.1 Make `seed!/3` without `tenant:` fail on a tenant resource whose table row-level security binds the run's role, naming the resource and the option (D5); write `testing/FR-1087/S2` in the same file on the forced tables of 2.2; verify it and S1 pass; oracle: a seed that writes without the check fails S2 on the policy's `42501` instead of the named error.
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/seed.ex -- seed!/3 wrote without the unbound!/1 check
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/seed_tenant_test.exs:56 -- "a tenant row seeded with no tenant fails naming the resource and the option"
 - [ ] 3.2 Add `seed!/3`, `assert_tenant_required/2` and the new options to the kit's surface list with docs and examples, and to its README and usage rules (`testing/FR-055`); verify `mix precommit`'s `package_surface` step passes.
 
 ## 4. The web kit in a product
 
-- [x] 4.1 Build the fixture product of `testing/FR-1088/S1` under `packages/lagrange_test_kit_web/test/fixture_product/` and record which declaration brings in each of `lagrange_kernel`, `lagrange_billing`, `lagrange_storage` and `lagrange_web_kit`, and which config each compile needs, in this change's design (D8); verify the list names a declaration for each.
+- [x] 4.1 Build the fixture product of `testing/FR-1088/S1` under `packages/lagrange_test_kit_web/test/fixture_product/` and record which declaration brings in each of `lagrange_kernel`, `lagrange_billing`, `lagrange_storage` and `lagrange_web_kit`, and which config each compile needs, in this change's design (D8); verify the list names a declaration for each. {no-behavior: a fixture project and a recorded finding}
 - [x] 4.2 Apply D8; write `testing/FR-1088/S1` and `S2` in `packages/lagrange_test_kit_web/test/lagrange/test_kit/product_build_test.exs`; verify they pass and the web kit's own suite passes; oracle: restoring `lagrange_web_kit` as an `only: :test` dependency of the kit fetches it in S1, and dropping the compile guard makes S2 fail on an undefined module instead of naming the package.
 
 ## 5. Derived routes

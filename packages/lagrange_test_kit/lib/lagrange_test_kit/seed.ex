@@ -12,7 +12,9 @@ defmodule LagrangeTestKit.Seed do
   Writes one `resource` row with `attrs` over a sample of each required
   attribute. With `tenant:` the row is written as that tenant: its
   multitenancy attribute holds it, and the tenant setting of
-  `LagrangeTestKit.TenantIsolation` holds it for this write only.
+  `LagrangeTestKit.TenantIsolation` holds it for this write only. Without
+  it, a tenant resource whose table row-level security binds the run's role
+  is refused before the write.
 
       seed!(MyApp.Note, [title: "Pinned"], tenant: tenant_id)
   """
@@ -29,8 +31,27 @@ defmodule LagrangeTestKit.Seed do
         if repo = repo(resource), do: as_tenant(repo, tenant, write), else: write.()
 
       :error ->
+        unbound!(resource)
         Ash.Seed.seed!(resource, attrs)
     end
+  end
+
+  defp unbound!(resource) do
+    tenanted? = Ash.Resource.Info.multitenancy_strategy(resource) != nil
+    repo = tenanted? && repo(resource)
+
+    if repo && bound?(repo, Spark.Dsl.Extension.get_opt(resource, [:postgres], :table, nil)) do
+      raise ArgumentError,
+            "seed!: row-level security on #{inspect(resource)}'s table binds the run's role, " <>
+              "so the row needs its tenant: pass `tenant:` to seed!/3"
+    end
+  end
+
+  defp bound?(repo, table) do
+    %{rows: [[bound?]]} =
+      repo.query!("SELECT row_security_active(to_regclass(quote_ident($1)))", [table])
+
+    bound? == true
   end
 
   defp with_tenant(attrs, resource, tenant) do

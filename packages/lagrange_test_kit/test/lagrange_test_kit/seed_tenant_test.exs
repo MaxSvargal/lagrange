@@ -37,6 +37,7 @@ defmodule LagrangeTestKit.SeedTenantTest do
   end
 
   @tag scenario: "testing/FR-1087/S1"
+  @tag subject: "testing/FR-1087/S1/a-tenant-row-is-written"
   test "a tenant row is written under forced row-level security and the setting is restored" do
     {a, other} = {Ash.UUID.generate(), Ash.UUID.generate()}
     KitTest.Repo.query!("SELECT set_config('lagrange.tenant', $1, true)", [other])
@@ -48,5 +49,18 @@ defmodule LagrangeTestKit.SeedTenantTest do
     assert [%{id: id, tenant_id: ^a}] = read_as(a)
     assert id == row.id
     assert held == other
+  end
+
+  @tag scenario: "testing/FR-1087/S2"
+  @tag subject: "testing/FR-1087/S2/no-tenant-is-named"
+  test "a tenant row seeded with no tenant fails naming the resource and the option" do
+    error = assert_raise ArgumentError, fn -> seed!(KitTest.RawLeaky, title: "Pinned") end
+
+    assert error.message =~ "KitTest.RawLeaky"
+    assert error.message =~ "tenant:"
+
+    KitTest.Repo.query!("RESET ROLE")
+    KitTest.Repo.query!("ALTER TABLE kit_isolated_rows DISABLE ROW LEVEL SECURITY")
+    assert %{rows: [[0]]} = KitTest.Repo.query!("SELECT count(*) FROM kit_isolated_rows")
   end
 end

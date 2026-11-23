@@ -39,6 +39,7 @@ defmodule LagrangeTestKit.TenantIsolationRowLevelSecurityTest do
   end
 
   @tag scenario: "testing/FR-304/S4"
+  @tag subject: "testing/FR-304/S4/the-product-s-own-policy-name"
   @tag config: [
          lagrange_test_kit: [
            {TenantIsolation, policy: "tenant_isolation", setting: "kit.tenant"}
@@ -58,6 +59,21 @@ defmodule LagrangeTestKit.TenantIsolationRowLevelSecurityTest do
 
     assert_received {:row_level_security, true, true}
     refute_received {:row_level_security, false, _forced}
+  end
+
+  @tag scenario: "testing/FR-304/S4"
+  @tag subject: "testing/FR-304/S4/an-unchecked-table-is-found-by-its-policy"
+  test "a table no checked resource names is a tenant table by the product's policy name" do
+    with_io(fn ->
+      assert_raise ExUnit.AssertionError, fn ->
+        TenantIsolation.assert_isolated([KitTest.RawLeaking], policy: "tenant_isolation")
+      end
+    end)
+
+    assert %{rows: [[true]]} =
+             KitTest.Repo.query!(
+               "SELECT relrowsecurity FROM pg_class WHERE oid = 'kit_named_rows'::regclass"
+             )
   end
 
   @tag subject: "platform/FR-248/S5/test-kit-finds-a-product-policy"
