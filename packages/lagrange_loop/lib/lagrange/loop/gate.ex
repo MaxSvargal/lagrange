@@ -16,7 +16,7 @@ defmodule Lagrange.Loop.Gate do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{VmSchedulers, Worktree}
+  alias Lagrange.Loop.{PrivateBuild, Ready, VmSchedulers, Worktree}
   alias Lagrange.Loop.Gate.Route
 
   @blocking ~w(failed blocked)
@@ -55,12 +55,14 @@ defmodule Lagrange.Loop.Gate do
             | :build_race
             | :unreachable
             | :harness
+            | :not_ready
             | :unknown
             | nil,
           tree: String.t()
         }
 
   @ssh_failed 255
+  @tempfail 75
 
   @doc """
   Runs `gate` in `dir` against `base`. Option `:command` replaces the
@@ -72,7 +74,14 @@ defmodule Lagrange.Loop.Gate do
   and nothing runs here instead. `:log_dir` and `:run` place the output
   file (`coding-loop/FR-263`), local or remote. A local run with `:scope`
   (`{systemd_run, unit}`) runs as the user scope unit `unit` in the run
-  slice (`deployment/FR-349`), out of the caller's own unit.
+  slice (`deployment/FR-349`), out of the caller's own unit. A local run of a
+  gate `loop: [read_only:]` names (`:read_only` replaces the list) that finds
+  the build lock held runs on a private build (`coding-loop/FR-450`,
+  `Lagrange.Loop.PrivateBuild`). A local run first checks the worktree is
+  ready (`coding-loop/FR-691`, `Lagrange.Loop.Ready`) and, refused, ends
+  `environment` (`:disk` or `:not_ready`, exit 75) with the cause as its
+  `fix:` and takes no seat; `ready: false` skips the check, a keyword list
+  passes its options, and with `:command` given only `ready:` checks.
 
   A `precommit` with no `:host` runs on the seat that finishes first
   (`coding-loop/FR-723`, `Lagrange.Loop.Gate.Route`): a remote seat's run
@@ -104,10 +113,21 @@ defmodule Lagrange.Loop.Gate do
 
     argv = scoped([exe | head ++ [gate, "--base", base, "--json"]], opts[:host], opts[:scope])
 
-    local = fn -> local(argv, dir, env, opts) end
+    local = fn ->
+      if opts[:host],
+        do: local(argv, dir, env, opts),
+        else:
+          PrivateBuild.run(dir, gate, read_only(dir, opts), &local(argv, dir, env ++ &1, opts))
+    end
 
     {check, out, status} =
-      if route?(gate, opts), do: routed(dir, gate, tree, env, local, opts), else: local.()
+      case ready(dir, gate, opts) do
+        {:refused, kind, line} ->
+          {refused(kind, line), line, @tempfail}
+
+        :ok ->
+          if route?(gate, opts), do: routed(dir, gate, tree, env, local, opts), else: local.()
+      end
 
     log = write_log(out, gate, tree, opts)
 
@@ -133,6 +153,23 @@ defmodule Lagrange.Loop.Gate do
     end
 
   def on_host(check, _profile), do: check
+
+  defp read_only(dir, opts),
+    do: Keyword.get_lazy(opts, :read_only, fn -> Lagrange.Loop.Config.load(dir)[:read_only] end)
+
+  defp ready(dir, gate, opts) do
+    case opts[:host] == nil and Keyword.get(opts, :ready, not Keyword.has_key?(opts, :command)) do
+      false -> :ok
+      true -> Ready.check(dir, kind: ready_kind(gate))
+      given -> Ready.check(dir, Keyword.put_new(given, :kind, ready_kind(gate)))
+    end
+  end
+
+  defp ready_kind("prepush"), do: :prepush
+  defp ready_kind(_gate), do: :precommit
+
+  defp refused(kind, line),
+    do: %{passed: false, gaming: false, findings: [], failing: [], environment: kind, fix: line}
 
   defp local(argv, dir, env, opts) do
     case run(argv, dir, env, opts[:host], opts) do
@@ -421,7 +458,6 @@ defmodule Lagrange.Loop.Gate do
     "heavy_run" => :heavy_run,
     "build race" => :build_race
   }
-  @tempfail 75
 
   # testing/FR-1230: a check that a build race crashed before any step failed
   # is the machine's, as a step that ended `environment` is.
