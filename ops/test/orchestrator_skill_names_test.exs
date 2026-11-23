@@ -97,13 +97,35 @@ defmodule Ops.OrchestratorSkillNamesTest do
     tools = File.read!(Path.join(@skill, "references/tools.md"))
     loop = Ops.SkillNames.draft_loop_names(@root)
 
-    for name <- ~w(ledger brief handoff) do
+    for name <- ~w(ledger brief handoff window) do
       assert tools =~ ~r/`#{name}[` ]/, name
       assert name in loop, name
     end
 
     refute tools =~ ~r/\blease\b/
     refute "lease" in loop
+  end
+
+  @tag scenario: "coding-loop/FR-756/S1"
+  test "the skill states the window cycle" do
+    skill = File.read!(Path.join(@skill, "SKILL.md"))
+
+    for phrase <- [
+          "`window open`",
+          "`window --check`",
+          "`window close",
+          "`runway` item",
+          "last act of every turn starts the background inbox wait",
+          "`inbox\n--for orchestrator --wait 600`",
+          "naming an outcome",
+          "why it matters",
+          "the queue limit",
+          "`reliability`",
+          "most likely to stop it",
+          "only priority 1 and 2 work"
+        ] do
+      assert skill =~ phrase, phrase
+    end
   end
 
   @tag scenario: "coding-loop/FR-121/S3"

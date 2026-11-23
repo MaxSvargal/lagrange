@@ -22,7 +22,8 @@ defmodule Lagrange.Loop.Mcp do
   @tools [
     {"status",
      "this repository's runs, holds, inbox, figures, host profile and orchestrator presence"},
-    {"inbox", "what waits on a decision, and on whom"},
+    {"inbox",
+     "[--for person|orchestrator] [--wait SECONDS]: what waits on a decision, and on whom; --wait first blocks until a new item opens"},
     {"log", "a loop's runs, steps and verdicts; --person NAME for what NAME did; --staging"},
     {"answer", "RUN TEXT: answers a parked task's ask"},
     {"decide", "ITEM ANSWER: decides an inbox item or a run's ask, once"},
@@ -55,6 +56,8 @@ defmodule Lagrange.Loop.Mcp do
     {"brief",
      "--orchestrator [--opening] [--json] [--read-only]: the one picture every client reads; --opening adds hosts, metrics, observations, proposals, questions and unfinished work"},
     {"handoff", "--check ... | --reason R --next TEXT: hands this client off"},
+    {"window",
+     "open | close [--note TEXT] | --check [--compacted] [--context-tokens N]: the orchestrator's window, its review and the next"},
     {"reap", "--loop RUN: ends the processes RUN's turns left under a pool user"},
     {"state",
      "classes | check | memory --dir PATH: the classes of orchestration state, the check of their writers, the project facts in memory"},

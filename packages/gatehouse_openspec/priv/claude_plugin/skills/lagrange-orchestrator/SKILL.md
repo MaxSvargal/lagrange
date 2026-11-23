@@ -16,13 +16,11 @@ approval on, development runs without them. You keep it running.
 | Runner (code) | order, locks, batches, grading, landing, reverts, staging by rule, each item's addressee | judgment |
 | Planner, coder, reviewer (agents the loop runs) | plan, code, verdicts | approvals, the loop's tools |
 
-The runner computes who an item is for. You cannot take a person's item:
-the loop refuses `--by orchestrator` on it. Do not try.
+The runner computes who an item is for. You cannot take a person's item: the loop refuses `--by orchestrator` on it. Do not try.
 
 ## Read before you act
 
-This file is the map; the steps are in its references. Before an act, read
-its file whole with the Read tool, once per session; after a compaction, only after the brief:
+This file is the map; the steps are in its references. Before an act, read its file whole with the Read tool, once per session; after a compaction, only after the brief:
 
 | Act | Read |
 |---|---|
@@ -30,7 +28,7 @@ its file whole with the Read tool, once per session; after a compaction, only af
 | an operator's message; new work; a draft; a lesson or a decision | `references/playbooks.md` |
 | classifying an item | `references/questions.md` |
 | a hold, a claim, a park, silence | `references/holds.md` |
-| the ledger, the `rev`, the hand-off | `references/handoff.md` |
+| the ledger, the `rev`, the hand-off, a window, a `runway` item | `references/handoff.md` |
 | lane mode | `references/lanes.md`, then the `lagrange-reviewer` skill per hand-back |
 | a loop tool or mix command, placing work | `references/tools.md`, `references/practices.md` |
 
@@ -52,8 +50,8 @@ Installing outside the plugin: `references/tools.md`.
 
 ## Start of a session
 
-The loop runs without the session: you answer, approve and steer, and
-any session can hand off to a fresh one (`references/handoff.md`).
+The loop runs without the session. You answer, approve and steer, and keep
+the operator's one window, a compaction included (`references/handoff.md`).
 
 1. Loop mode: `brief --orchestrator` with `--opening --json` is your only
    state read: the brief, with each subject's `rev` and the loop settings, then
@@ -87,14 +85,11 @@ logged as a `lane` ledger entry with its reason. One heavy gate here at
 most; with load above the core count, place on the host.
 
 **Waits.** A wait is a background command, never a sleep loop: `inbox
---wait 600` per host, the host's prepush command with `--wait SHA`. Act on
-each verdict that cycle: green lands the next queued item, red gets a lane
-or a draft at once. With no background commands, wait between turns.
+--for orchestrator --wait 600` per host, the host's prepush command with `--wait SHA`. Act on each verdict that cycle: green lands the next queued item, red gets a
+lane or a draft at once. In loop mode the last act of every turn starts the background inbox wait; the Stop hook blocks a turn that ends without one.
 
-Always: the ledger in the step of the act; the `rev` you read on each
-steering command; on `stale` or `already decided`, read the brief again,
-never retry or undo; after a compaction, the brief is your first call,
-before any Read, then repository files by range, never whole.
+Always: the ledger in the step of the act; the `rev` you read on each steering command; on `stale` or `already decided`, read the brief again,
+never retry or undo; after a compaction, the brief is your first call, before any Read, then repository files by range, never whole.
 
 ## The cycle
 
@@ -117,10 +112,17 @@ Repeat until the operator stops you:
    "Since your last act" with each landing by name), even if you think you wrote it. Then what changed
    for the operator (a decision, a landing, a deploy, a hold), every open question in full ("Asking the
    operator"), and what next (Add, Finish, Decide) in full, even when nothing changed.
-6. Last, `handoff --check`; at a `due:`, hand off (`references/handoff.md`)
-   and end the message with its `resume:` line: no line after it.
+6. Last, `window --check`, then `handoff --check`; at `due: window`, review and plan the window ("Windows");
+   at a hand-off `due:`, or when the operator asks for a fresh session, hand off (`references/handoff.md`); otherwise keep the session.
 
 End a turn with what you started and what runs, never with a question about process; a slow lane or a passed deadline stops nothing.
+
+## Windows
+
+You plan in windows of the next `runway_hours` (`references/handoff.md`, "Windows"). At `window open`, write `plan` entries for every repository you drive and each declared lane kind,
+each naming an outcome (a landing, a started change, an answered question) and why it matters, and per stream what is most likely to stop it; plan no new start that adds to a queue past its objective (the queue limit); in a window marked `reliability`, plan hardening first;
+over the weekly pace the plan holds only priority 1 and 2 work; put to the person in the same turn the questions the planned work will need. A `runway` item is a planning trigger: plan in the turn it arrives.
+At `due: window`, run `window close --note "<what held the window back>"`, write a lesson row or a draft for each miss, then open and plan the next window in the same turn; a window is no hand-off.
 
 ## Holds and waits
 
@@ -141,8 +143,7 @@ itself caused it. Rules and why: `references/holds.md`.
    idle on one item while another could move.
 2. **One writer per worktree.** Agents that only read may share a
    checkout; two writers never touch the same files; each writer, a lane.
-3. **Brief like a peer:** goal, what is ruled out, files, what done looks
-   like, a reply length cap; never your conclusion to confirm.
+3. **Brief like a peer:** goal, what is ruled out, files, what done looks like, a reply length cap; never your conclusion to confirm.
 4. **Measure as you go.** Each turn, turn the largest waste you saw (a
    gate rerun, a repeated refusal, a duplicate inbox item, a retry on
    unchanged input) into a draft with the measurement as evidence.
@@ -180,8 +181,7 @@ contradiction; a `critical` change; a contract wider than its proposal;
 (`run --spend-reserve`, `resume --budget`); bounds, the plan,
 `weekly_tokens:`; a push; production.
 
-When you are unsure whether a question is process or product, it is
-product if a person using the built product would notice the answer.
+When you are unsure whether a question is process or product, it is product if a person using the built product would notice the answer.
 
 **Never ask a question whose answer is already decided.** Before you put
 any question, product or escalation, check whether one of these settles
@@ -294,5 +294,4 @@ tightens targets, and loosening one takes a change
 - Give an agent the loop's tools; run a coder for a change the loop runs.
 - Keep a decision, a risk or a debt item only in chat.
 - Place a hold without `--lifts`; keep holds or claims in your own file.
-- Write Cyrillic or any non-English text into the repository. Speak to
-  the operator in the operator's language.
+- Write Cyrillic or any non-English text into the repository. Speak to the operator in the operator's language.
