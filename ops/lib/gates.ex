@@ -206,6 +206,7 @@ defmodule Ops.Gates do
              run: task("openspec.check"),
              actor: true,
              needs: [@compile_step],
+             load: :steady,
              fix: {:edit, "what the Fix: line under each failing check above names"}
            ),
            Gatehouse.Steps.step(:"deps.audit")
@@ -527,6 +528,7 @@ defmodule Ops.Gates do
       checks:
         "the citations and forward review of a changed proposal or design (`verification/FR-1305`)",
       paths: ["openspec/changes/*/proposal.md", "openspec/changes/*/design.md"],
+      load: :steady,
       fix: citations.fix,
       run: fn argv ->
         case {citations.run.(argv), review.run.(argv)} do
@@ -586,6 +588,7 @@ defmodule Ops.Gates do
         "packages compile alone",
         "kernel packages compile alone, and the starter product installs, boots and runs (`engine/FR-450`, `platform/FR-004`, `platform/FR-065`, `platform/FR-076`)",
         run: fn _argv -> Runs.packages_compile_alone() end,
+        load: :steady,
         fix: {:edit, "the package file and line the compiler above"}
       ),
       Gatehouse.Steps.step(:"deps.unlock"),
@@ -593,6 +596,7 @@ defmodule Ops.Gates do
         command: "format --check-formatted",
         scope: "format",
         run: fn argv -> Mix.Task.run("format", ["--check-formatted" | argv]) end,
+        load: :steady,
         fix: {:run, "mix format"}
       ),
       %{
@@ -745,6 +749,7 @@ defmodule Ops.Gates do
             ] ++ @package_code
         ],
         run: &Runs.boundary_packages/1,
+        load: :steady,
         needs: [@compile_step],
         after: [],
         fix:
@@ -756,6 +761,7 @@ defmodule Ops.Gates do
         command: "package_surface",
         paths: ["packages/**", "ops/lib/kit_surface.ex"],
         run: fn _argv -> Runs.package_surface() end,
+        load: :steady,
         fix: {:edit, "the export, option or read above: use, hide or delete it"}
       ),
       %{
@@ -837,6 +843,7 @@ defmodule Ops.Gates do
           "ops/lib/gates/runs.ex"
         ],
         run: fn _argv -> Runs.catalogues() end,
+        load: :steady,
         fix:
           {:edit,
            "each package printed above: run `MIX_ENV=test mix gettext.extract --merge` in it and commit its priv/gettext"}

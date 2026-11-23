@@ -56,6 +56,7 @@ defmodule Gatehouse.Steps do
       command: "format --check-formatted",
       scope: "format",
       run: fn argv -> Mix.Task.run("format", ["--check-formatted" | argv]) end,
+      load: :steady,
       fix: {:run, "mix format"}
     }
   end
@@ -159,6 +160,7 @@ defmodule Gatehouse.Steps do
         "every declared queue, config key, env var and test subject is used, and every used one declared",
       command: "gatehouse.registries",
       run: task("gatehouse.registries"),
+      load: :steady,
       fix:
         {:edit,
          "the declaration or use above: delete the dead one or declare the missing one; `mix gatehouse.registries --write` drops stale baseline rows"}
@@ -231,6 +233,7 @@ defmodule Gatehouse.Steps do
       actor: true,
       guards: :security,
       needs: [@compile_step],
+      load: :steady,
       fix: {:edit, "each file:line above, or permit it in its rule"}
     }
   end
