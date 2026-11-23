@@ -8,4 +8,5 @@
 
 ## 2. Gates
 
-- [ ] 2.1 `mix precommit` green; `mix openspec.check` clean. {tokens: 5000}
+- [x] 2.1 `mix precommit` green; `mix openspec.check` clean. {tokens: 5000}
+  Verify: `mix precommit` exit 0 (warnings only, none from this change); `mix openspec.check` exit 0 (warnings in other changes); `openspec validate select-tests-by-what-a-pin-changed --strict` valid.
