@@ -1,0 +1,133 @@
+defmodule KitTest.AttributeTenants do
+  @moduledoc "Tenant-scoped resources that declare Ash multitenancy and no tenant isolation section."
+  use Ash.Domain, validate_config_inclusion?: false
+
+  resources do
+    resource(KitTest.Order)
+    resource(KitTest.Invoice)
+    resource(KitTest.Rate)
+  end
+end
+
+defmodule KitTest.AttributeRows do
+  @moduledoc false
+  defmacro __using__(opts) do
+    quote do
+      use Ash.Resource, domain: unquote(opts[:domain]), data_layer: Ash.DataLayer.Ets
+
+      ets do
+        private?(true)
+      end
+
+      multitenancy do
+        strategy(:attribute)
+        attribute(:tenant_id)
+        global?(unquote(Keyword.get(opts, :global?, false)))
+      end
+
+      attributes do
+        uuid_primary_key(:id)
+        attribute(:tenant_id, :uuid, public?: true)
+        attribute(:number, :integer, allow_nil?: false, public?: true)
+      end
+
+      actions do
+        defaults([:read, :destroy, create: [:number], update: [:number]])
+      end
+    end
+  end
+end
+
+defmodule KitTest.Order do
+  @moduledoc false
+  use KitTest.AttributeRows, domain: KitTest.AttributeTenants
+
+  actions do
+    read :by_number do
+      argument(:number, :integer, allow_nil?: false)
+    end
+  end
+end
+
+defmodule KitTest.Invoice do
+  @moduledoc false
+  use KitTest.AttributeRows, domain: KitTest.AttributeTenants
+end
+
+defmodule KitTest.Rate do
+  @moduledoc false
+  use KitTest.AttributeRows, domain: KitTest.AttributeTenants, global?: true
+end
+
+defmodule KitTest.AttributeLeaking do
+  @moduledoc false
+  use Ash.Domain, validate_config_inclusion?: false
+
+  resources do
+    resource(KitTest.Order)
+    resource(KitTest.LeakyOrder)
+  end
+end
+
+defmodule KitTest.LeakyOrder do
+  @moduledoc "An order whose named read loses the tenant."
+  use KitTest.AttributeRows, domain: KitTest.AttributeLeaking
+
+  actions do
+    read :everything do
+      multitenancy(:bypass)
+    end
+  end
+end
+
+defmodule KitTest.NoTenants do
+  @moduledoc "A domain no tenant holds a row of."
+  use Ash.Domain, validate_config_inclusion?: false
+
+  resources do
+    resource(KitTest.Country)
+  end
+end
+
+defmodule KitTest.Country do
+  @moduledoc false
+  use Ash.Resource, domain: KitTest.NoTenants, data_layer: Ash.DataLayer.Ets
+
+  attributes do
+    uuid_primary_key(:id)
+  end
+
+  actions do
+    defaults([:read, create: []])
+  end
+end
+
+defmodule KitTest.ReadOnlyTenants do
+  @moduledoc "A domain whose resources the proof can seed no row of."
+  use Ash.Domain, validate_config_inclusion?: false
+
+  resources do
+    resource(KitTest.Snapshot)
+  end
+end
+
+defmodule KitTest.Snapshot do
+  @moduledoc false
+  use Ash.Resource, domain: KitTest.ReadOnlyTenants, data_layer: Ash.DataLayer.Ets
+
+  multitenancy do
+    strategy(:attribute)
+    attribute(:tenant_id)
+  end
+
+  attributes do
+    uuid_primary_key(:id)
+    attribute(:tenant_id, :uuid, allow_nil?: false, public?: true)
+  end
+
+  actions do
+    read :ungenerable do
+      argument(:blob, KitTest.NoGenerator, allow_nil?: false)
+    end
+  end
+end
