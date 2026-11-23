@@ -33,4 +33,5 @@
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix precommit` and `openspec validate declare-invariants-once --strict`.
+- [x] 5.1 Run `mix precommit` and `openspec validate declare-invariants-once --strict`. {no-behavior: gate runs; no logic}
+  Gate: `lagrange-lane-gate lagrange precommit` green on 178 at tree 6658ef3901cd, 2026-11-24; `openspec validate declare-invariants-once --strict` exits 0.
