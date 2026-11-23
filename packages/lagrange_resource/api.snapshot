@@ -49,6 +49,16 @@ dsl Lagrange.Resource.Effects option effects.effect.retry
 dsl Lagrange.Resource.Effects option effects.effect.run
 dsl Lagrange.Resource.Effects option effects.effect.when
 dsl Lagrange.Resource.Effects section effects
+dsl Lagrange.Resource.Invariants entity invariants.invariant
+dsl Lagrange.Resource.Invariants option invariants.invariant.after
+dsl Lagrange.Resource.Invariants option invariants.invariant.enforce
+dsl Lagrange.Resource.Invariants option invariants.invariant.explain
+dsl Lagrange.Resource.Invariants option invariants.invariant.holds
+dsl Lagrange.Resource.Invariants option invariants.invariant.keys
+dsl Lagrange.Resource.Invariants option invariants.invariant.name
+dsl Lagrange.Resource.Invariants option invariants.invariant.on
+dsl Lagrange.Resource.Invariants option invariants.invariant.scan
+dsl Lagrange.Resource.Invariants section invariants
 dsl Lagrange.Resource.Objectives.Slo entity observability.edit_of_run
 dsl Lagrange.Resource.Objectives.Slo entity observability.funnel
 dsl Lagrange.Resource.Objectives.Slo entity observability.slo
@@ -188,6 +198,7 @@ module Lagrange.Resource.Effects.Info
 module Lagrange.Resource.Effects.Outbox
 module Lagrange.Resource.Effects.Testing
 module Lagrange.Resource.Feed
+module Lagrange.Resource.Invariants
 module Lagrange.Resource.OperatorAccess
 module Lagrange.Resource.PlatformRepo
 module Lagrange.Resource.RowLevelSecurity

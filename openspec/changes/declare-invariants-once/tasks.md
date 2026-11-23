@@ -1,6 +1,9 @@
 ## 1. Declaration
 
-- [ ] 1.1 Add the `Lagrange.Resource.Invariants` extension: an `invariants` section with one `invariant` entity (`on`, `holds`, `after`, `keys`, `enforce`, `explain`, `scan`), and a verifier that names the invariant and the field or action when `holds` reads a field `on` lacks or `after` names an action the resource lacks; verify `platform/FR-127/S3`; oracle: a verifier that checks `after` but not the fields `holds` references lets `credit_left` compile.
+- [x] 1.1 Add the `Lagrange.Resource.Invariants` extension: an `invariants` section with one `invariant` entity (`on`, `holds`, `after`, `keys`, `enforce`, `explain`, `scan`), and a verifier that names the invariant and the field or action when `holds` reads a field `on` lacks or `after` names an action the resource lacks; verify `platform/FR-127/S3`; oracle: a verifier that checks `after` but not the fields `holds` references lets `credit_left` compile.
+  Verify: `cd packages/lagrange_resource && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/resource/invariants_test.exs` (3 tests, `platform/FR-127/S3` green).
+  Fault-injection: packages/lagrange_resource/lib/lagrange/resource/invariants/verifiers/declarations.ex -- the verifier kept the `after` check and dropped the `holds` field check
+  Caught-by: packages/lagrange_resource/test/lagrange/resource/invariants_test.exs:60 -- "an unknown field does not compile"
 
 ## 2. Transaction path
 
