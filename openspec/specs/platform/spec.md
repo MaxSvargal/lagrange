@@ -2662,7 +2662,7 @@ lagrange.loop`, and SHALL ship no adapter for another loop runner.
 
 Each finding of the probe that runs inside a generated application SHALL carry a stable rule id and a one-line fix. `lagrange_app`'s usage rules SHALL list every rule with its fix, together with the helpers that a generated application's acceptance tests use. A rule with no row in the usage rules SHALL fail `lagrange_app`'s suite.
 
-Evidence: Axonn run `01a1eeea`, 2026-11-19. The coder read the probe's source in five slices and the test library's source to learn why a finding fired.
+Evidence: [2026-11-23-bind-drawn-pages-to-the-generated-backend](../../changes/archive/2026-11-23-bind-drawn-pages-to-the-generated-backend/specs/platform/spec.md).
 
 #### Scenario: a finding names its rule and fix {#platform/FR-313/S1}
 
