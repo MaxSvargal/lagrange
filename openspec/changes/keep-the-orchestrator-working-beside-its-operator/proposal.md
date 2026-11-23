@@ -179,7 +179,7 @@ None.
 ## Evidence
 
 - `./.gatehouse.exs:229`: `handback: [host: "dev1@130.17.17.61", ...]`.
-- `openspec/changes/hand-the-orchestrator-to-a-fresh-session/specs/coding-loop/spec.md:292`:
+- `openspec/changes/archive/2026-11-23-hand-the-orchestrator-to-a-fresh-session/specs/coding-loop/spec.md:292`:
   FR-199, the start is `brief --orchestrator` alone.
 - `openspec/changes/connect-the-orchestrator-to-its-loop-hosts/specs/coding-loop/spec.md:95`:
   FR-407, the `dashboard` command.
