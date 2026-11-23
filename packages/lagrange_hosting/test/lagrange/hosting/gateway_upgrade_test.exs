@@ -277,7 +277,24 @@ defmodule Lagrange.Hosting.GatewayUpgradeTest do
              )
 
     assert out =~
-             "#{Path.join(ctx.dir, "none")} is missing; converge the host with --tags toolchain"
+             "#{Path.join(ctx.dir, "none")} is missing; run under the pinned toolchain"
+  end
+
+  test "without LAGRANGE_ELIXIR the elixir on PATH reads the plan", ctx do
+    bin = Path.join(ctx.dir, "path-bin")
+    File.mkdir_p!(bin)
+    stub(bin, "elixir", "#!/bin/sh\necho 9 8\n")
+
+    assert {"9 8\n", 0} =
+             System.cmd(
+               "bash",
+               ["-c", ~s(. "$0"; gateway_wire "$1"), Path.join(@bin, "gateway.sh"), ctx.release],
+               env: [
+                 {"LAGRANGE_PRODUCT", "demo"},
+                 {"LAGRANGE_ELIXIR", nil},
+                 {"PATH", bin <> ":" <> System.get_env("PATH")}
+               ]
+             )
   end
 
   test "a release that records no version reads as 2 1", ctx do

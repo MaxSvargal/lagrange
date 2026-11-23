@@ -31,5 +31,5 @@ Every check runs before `current` moves: the locked gateway must speak the wire 
 ## Risks / Trade-offs
 
 - A cutover between releases that lock different gateways now always restarts the gateway, and the sandboxes come back over several batches. That is the point of the change; the batches bound the load.
-- `plan` runs `/usr/local/bin/elixir` (`LAGRANGE_ELIXIR` overrides it). The `toolchain` role links it; a host without it fails the step naming the path, and the cutover stops with the serving release untouched.
+- `plan` runs `LAGRANGE_ELIXIR`, else the `elixir` on PATH, else `/usr/local/bin/elixir`. The deploy runs the build step under the pinned toolchain, so the PATH one is found on a product host, where the `toolchain` role links nothing (the first Axonn deploy on 2026-11-23 failed on the bare path); a host with none fails the step naming the path, and the cutover stops with the serving release untouched.
 - The relaunch wait reads `hosting_records` through `psql` as `postgres`; a host where that read fails falls back to the scope count alone.
