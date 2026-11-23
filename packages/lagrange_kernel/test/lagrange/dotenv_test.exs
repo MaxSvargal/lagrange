@@ -5,7 +5,7 @@ defmodule Lagrange.DotenvTest do
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @dotenv Path.expand("../../priv/config/dotenv.exs", __DIR__)
-  @loader Path.expand("../../lib/lagrange/dotenv.ex", __DIR__)
+  @loader Path.expand("../../priv/config/dotenv_load.exs", __DIR__)
   @key "LAGRANGE_AI_ANTHROPIC_KEY"
   @env_file "." <> "env"
 
@@ -56,7 +56,7 @@ defmodule Lagrange.DotenvTest do
 
   defp load(dir, set) do
     script =
-      "Code.require_file(#{inspect(@loader)}); Lagrange.Dotenv.load(); " <>
+      "{load, _} = Code.eval_file(#{inspect(@loader)}); load.(); " <>
         "IO.write(System.get_env(#{inspect(@key)}, \"\"))"
 
     {out, 0} =
