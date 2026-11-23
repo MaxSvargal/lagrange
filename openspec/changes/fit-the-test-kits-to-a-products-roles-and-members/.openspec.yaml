@@ -6,4 +6,4 @@ depends_on: [make-the-test-kits-catch-a-products-faults]
 blast_radius: contained
 autonomy: attended
 stream: testing
-priority: 4
+priority: 1
