@@ -1,0 +1,27 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1500/S1
+    test: packages/gatehouse/test/gatehouse/heavy_seat_load_band_test.exs
+    app: gatehouse
+  - id: testing/FR-1500/S2
+    test: packages/gatehouse/test/gatehouse/heavy_seat_load_band_test.exs
+    app: gatehouse
+  - id: testing/FR-1500/S3
+    test: packages/gatehouse/test/gatehouse/heavy_seat_load_band_test.exs
+    app: gatehouse
+  - id: testing/FR-1501/S1
+    test: packages/gatehouse/test/gatehouse/heavy_queue_lane_bound_test.exs
+    app: gatehouse
+  - id: testing/FR-1501/S2
+    test: packages/gatehouse/test/gatehouse/heavy_queue_lane_bound_test.exs
+    app: gatehouse
+  - id: testing/FR-1501/S3
+    test: packages/gatehouse/test/gatehouse/heavy_queue_lane_bound_test.exs
+    app: gatehouse
