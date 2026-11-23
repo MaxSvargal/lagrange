@@ -4,7 +4,10 @@
 
 ## 2. No selection outside a hand-back (`testing/FR-1425`)
 
-- [ ] 2.1 Write `testing/FR-1425/S1` and `S2` first in `packages/gatehouse/test/gatehouse/tests/time_budget_selection_test.exs` (`async: true`), with `durations:`, `rerun:` and a counting `select:` function. S1 is red on the base, which takes no `select:` and calls the diff. Then add `select:` and call it only at a hand-back (design D1). Verify S1, S2 and `time_budget_test.exs`. Oracle: a `judge/2` that calls `select` before reading `handback` counts one call in S1. {tokens: 25000}
+- [x] 2.1 Write `testing/FR-1425/S1` and `S2` first in `packages/gatehouse/test/gatehouse/tests/time_budget_selection_test.exs` (`async: true`), with `durations:`, `rerun:` and a counting `select:` function. S1 is red on the base, which takes no `select:` and calls the diff. Then add `select:` and call it only at a hand-back (design D1). Verify S1, S2 and `time_budget_test.exs`. Oracle: a `judge/2` that calls `select` before reading `handback` counts one call in S1. {tokens: 25000}
+  Verify: `cd packages/gatehouse && mix test test/gatehouse/tests/time_budget_selection_test.exs test/gatehouse/tests/time_budget_test.exs` green (11 tests). On the base S2 was red (0 calls: the base ignores `select:` and reads the diff itself); S1 passed there, as the base's own diff read is not observable through `select:`, so the oracle below is S1's red. `selected:` stays a list and wins over `select:`.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/time_budget.ex -- `judge/2` calls `select.()` before it reads `handback`
+  Caught-by: packages/gatehouse/test/gatehouse/tests/time_budget_selection_test.exs:57 -- "a precommit calls no selection" counts 1 call, not 0 (and :75, 2 calls in a hand-back)
 
 ## 3. The race check repeats in the tiers (`testing/FR-1229`, SCR-001)
 
