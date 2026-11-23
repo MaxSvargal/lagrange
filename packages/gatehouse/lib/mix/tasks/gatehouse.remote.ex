@@ -5,7 +5,7 @@ defmodule Mix.Tasks.Gatehouse.Remote do
   A gate run on a remote seat that outlives this end's connection
   (`testing/FR-1446`, `deployment/FR-482`, `deployment/FR-483`).
 
-      mix gatehouse.remote GATE [REF] [--seat NAME] [--detach] [--wait]
+      mix gatehouse.remote GATE [REF] [--seat NAME] [--detach] [--wait] [--hotfix]
       mix gatehouse.remote attach ID [--seat NAME]
       mix gatehouse.remote status ID [--seat NAME]
 
@@ -13,6 +13,8 @@ defmodule Mix.Tasks.Gatehouse.Remote do
   HEAD, else the working tree. The seat is one of
   `Gatehouse.HeavyRun.Remote.seats/1`, the first when none is named. An
   attach or status that reads an ended run records its verdict on its tree.
+
+  `--hotfix` marks the host's heavy ticket, admitted first (`testing/FR-1499`).
 
   `--wait` sends the run through `Gatehouse.HeavyRun.Remote.submit/4`
   (`testing/FR-1457`): to the named seat, else to every seat of
@@ -31,7 +33,9 @@ defmodule Mix.Tasks.Gatehouse.Remote do
   @impl Mix.Task
   def run(args) do
     {opts, rest} =
-      OptionParser.parse!(args, strict: [seat: :string, detach: :boolean, wait: :boolean])
+      OptionParser.parse!(args,
+        strict: [seat: :string, detach: :boolean, wait: :boolean, hotfix: :boolean]
+      )
 
     root = Gatehouse.Config.root()
 
@@ -50,7 +54,11 @@ defmodule Mix.Tasks.Gatehouse.Remote do
   end
 
   defp start(seat, root, gate, ref, opts) do
-    case Remote.start(seat, root, gate, ref: ref, detach: opts[:detach]) do
+    case Remote.start(seat, root, gate,
+           ref: ref,
+           detach: opts[:detach],
+           hotfix: opts[:hotfix]
+         ) do
       {:detached, id} ->
         IO.puts(
           "gatehouse.remote: run #{id} on #{seat.name} goes on; attach with: #{attach(id, seat)}"
@@ -73,7 +81,7 @@ defmodule Mix.Tasks.Gatehouse.Remote do
       exit({:shutdown, 2})
     end
 
-    case Remote.submit(seats, root, gate, ref: ref, detach: opts[:detach]) do
+    case Remote.submit(seats, root, gate, ref: ref, detach: opts[:detach], hotfix: opts[:hotfix]) do
       {:detached, id, seat} ->
         IO.puts(
           "gatehouse.remote: run #{id} on #{seat.name} goes on; attach with: #{attach(id, seat)}"
@@ -127,7 +135,7 @@ defmodule Mix.Tasks.Gatehouse.Remote do
 
   defp usage do
     Mix.shell().error(
-      "usage: mix gatehouse.remote GATE [REF] [--seat NAME] [--detach] [--wait] | attach ID | status ID"
+      "usage: mix gatehouse.remote GATE [REF] [--seat NAME] [--detach] [--wait] [--hotfix] | attach ID | status ID"
     )
 
     exit({:shutdown, 2})

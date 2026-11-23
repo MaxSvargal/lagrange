@@ -58,6 +58,8 @@ defmodule Gatehouse.HeavyRun.Queue do
   the seat it was pulled from, which keeps it here (`testing/FR-1350`);
   `branch:` and `sha:` the commit, superseding the queued runs of an ancestor
   sha of that branch but `main`, read in the repository `repo:` (or the cwd).
+  `hotfix: true` marks the ticket, admitted before any ticket that is not one
+  (`testing/FR-1499`).
   With `supersede: true` each queued or running run of the same command and the same `root:` or `branch:`
   but `main` is cancelled first (`testing/FR-1325`).
   An enqueuer whose toolchain differs from the pins of `root:`'s `mise.toml`
@@ -235,6 +237,7 @@ defmodule Gatehouse.HeavyRun.Queue do
       "after" => opts[:after],
       "branch" => opts[:branch],
       "sha" => opts[:sha],
+      "hotfix" => opts[:hotfix] == true,
       "timeout_ms" => opts[:timeout_ms],
       "kind" => Seat.kind(command),
       "hang_ms" => opts[:hang_ms],
@@ -599,7 +602,8 @@ defmodule Gatehouse.HeavyRun.Queue do
     tickets = Tickets.locked(queue, fn -> tend(queue, false) end)
     now = System.os_time(:microsecond)
     running = Enum.filter(tickets, &(&1["state"] in ["running", "routed", "claimed"]))
-    queued = Enum.filter(tickets, &(&1["state"] == "queued"))
+
+    queued = queued(tickets)
 
     holders =
       for(
@@ -613,7 +617,7 @@ defmodule Gatehouse.HeavyRun.Queue do
         after_id = if ticket["after"], do: "  after #{ticket["after"]}", else: ""
 
         line =
-          "  #{index}. #{ticket["id"]}  waiting #{since(now, ticket["enqueued"])}#{after_id}  #{Tickets.label(ticket)}  #{waiters(ticket, now)}"
+          "  #{index}. #{ticket["id"]}  waiting #{since(now, ticket["enqueued"])}#{after_id}  #{Tickets.label(ticket)}#{if ticket["hotfix"], do: "  hotfix", else: ""}  #{waiters(ticket, now)}"
 
         if ticket["waiting"],
           do: line <> "\n     waiting: #{ticket["waiting"]}#{aging(ticket, now)}",
@@ -1268,9 +1272,14 @@ defmodule Gatehouse.HeavyRun.Queue do
 
   defp starting?(_ticket, _now), do: false
 
-  defp queued(tickets), do: Enum.filter(tickets, &(&1["state"] == "queued"))
+  # The queued tickets in admission order: hotfix tickets first (`testing/FR-1499`), each group oldest first.
+  defp queued(tickets),
+    do:
+      tickets
+      |> Enum.filter(&(&1["state"] == "queued"))
+      |> Enum.sort_by(&(&1["hotfix"] != true))
 
-  # The oldest queued ticket whose `after` run has ended, is lost or is gone.
+  # The first queued ticket whose `after` run has ended, is lost or is gone.
   defp next(tickets) do
     states = Map.new(tickets, &{&1["id"], &1["state"]})
 
