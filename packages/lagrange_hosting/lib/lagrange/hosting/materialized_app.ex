@@ -169,8 +169,21 @@ defmodule Lagrange.Hosting.MaterializedApp do
 
     case Lagrange.Hosting.execute_in_sandbox(record, {"sh", ["-c", script]}, timeout: 600_000) do
       {:ok, %{exit_status: 0}} -> :ok
-      {:ok, %{exit_status: status}} -> {:error, {:app_would_not_start, status}}
+      {:ok, %{exit_status: status} = done} -> {:error, would_not_start(status, done[:stderr])}
       {:error, reason} -> {:error, reason}
+    end
+  end
+
+  @doc """
+  The failure of a start script that exited `status`: with what it wrote to
+  standard error when it wrote any, which names an environment file it could
+  not read.
+  """
+  @spec would_not_start(non_neg_integer(), String.t() | nil) :: tuple()
+  def would_not_start(status, stderr) do
+    case String.trim(stderr || "") do
+      "" -> {:app_would_not_start, status}
+      detail -> {:app_would_not_start, status, detail}
     end
   end
 
@@ -208,7 +221,7 @@ defmodule Lagrange.Hosting.MaterializedApp do
 
     case Lagrange.Hosting.execute_in_sandbox(record, {"sh", ["-c", script]}, timeout: 600_000) do
       {:ok, %{exit_status: 0}} -> :ok
-      {:ok, %{exit_status: status}} -> {:error, {:app_would_not_start, status}}
+      {:ok, %{exit_status: status} = done} -> {:error, would_not_start(status, done[:stderr])}
       {:error, reason} -> {:error, reason}
     end
   end

@@ -9,8 +9,14 @@ defmodule Lagrange.Hosting.EnvFile do
   @doc "The shell that sources `new`, or else `old`, or else nothing."
   @spec source_optional(String.t(), String.t(), String.t()) :: String.t()
   def source_optional(workspace, new, old) do
-    "if [ -f #{workspace}/#{new} ]; then . #{workspace}/#{new}; " <>
-      "elif [ -f #{workspace}/#{old} ]; then . #{workspace}/#{old}; fi"
+    "if [ -f #{workspace}/#{new} ]; then #{source(workspace, new)}; " <>
+      "elif [ -f #{workspace}/#{old} ]; then #{source(workspace, old)}; fi"
+  end
+
+  defp source(workspace, name) do
+    path = "#{workspace}/#{name}"
+
+    "[ -r #{path} ] || { echo 'environment file #{path} is not readable' >&2; exit 2; }; . #{path}"
   end
 
   @doc "Writes `text` to `new` and `old` in `workspace`. Returns the path of `new`."
