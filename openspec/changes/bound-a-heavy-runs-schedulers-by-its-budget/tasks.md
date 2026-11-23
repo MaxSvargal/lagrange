@@ -11,8 +11,10 @@
 
 ## 2. The load-red rerun
 
-- [ ] 2.1 Write `testing/FR-1479/S1` and `S3` first in `packages/gatehouse/test/gatehouse/gates_load_red_test.exs`, with a stub sampler that reports load 44 (or 30), a budget of 40, a ceiling of 48, and step outputs of fixture failure blocks. S1 is red on the base, which fails the step at once under the ceiling. Then add the timeouts-only test and the `load-red` report of design D3 to `packages/gatehouse/lib/gatehouse/gates/overload.ex`. Oracle: a test that counts a step as timeouts-only on any timeout reruns S3's mixed step. {tokens: 35000}
+- [x] 2.1 Write `testing/FR-1479/S1` and `S3` first in `packages/gatehouse/test/gatehouse/gates_load_red_test.exs`, with a stub sampler that reports load 44 (or 30), a budget of 40, a ceiling of 48, and step outputs of fixture failure blocks. S1 is red on the base, which fails the step at once under the ceiling. Then add the timeouts-only test and the `load-red` report of design D3 to `packages/gatehouse/lib/gatehouse/gates/overload.ex`. Oracle: a test that counts a step as timeouts-only on any timeout reruns S3's mixed step. {tokens: 35000}
   Verify: `cd packages/gatehouse && mix test test/gatehouse/gates_load_red_test.exs test/gatehouse/gates_overload_test.exs test/gatehouse/gates_test.exs` green.
+  Fault-injection: `load_red?/2` in `packages/gatehouse/lib/gatehouse/gates/overload.ex` -- count a step as timeouts-only on any timeout
+  Caught-by: `testing/FR-1479/S3` in `packages/gatehouse/test/gatehouse/gates_load_red_test.exs`
 - [ ] 2.2 After 2.1, write `testing/FR-1479/S2` first in `packages/lagrange_loop/test/lagrange/loop/load_red_verdict_test.exs`, with a stub gate that ends `load-red` and a stub coder that records each call. S2 is red on the base, which hands the red to the coder. Then map the verdict to `environment: :load_red` in `Lagrange.Loop.Gate` and park and requeue it in the runner by design D3. Oracle: mapping `load-red` to a plain red makes the stub coder record one call. {after: 2.1} {tokens: 30000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/load_red_verdict_test.exs test/lagrange/loop/gate_environment_test.exs` green.
 

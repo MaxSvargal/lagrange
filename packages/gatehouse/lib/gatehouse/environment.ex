@@ -106,6 +106,7 @@ defmodule Gatehouse.Environment do
   @spec label(atom()) :: String.t()
   def label(:read_only), do: "read-only"
   def label(:build_race), do: "build race"
+  def label(kind) when kind in [:load_red, :load_red_again], do: "load-red"
   def label(kind), do: Atom.to_string(kind)
 
   @doc "The way out of an environment failure of `kind`."
@@ -120,6 +121,9 @@ defmodule Gatehouse.Environment do
 
   def fix(:heavy_run),
     do: "wait for the run holding the machine, or raise GATEHOUSE_HEAVY_WAIT_MS, then run again"
+
+  def fix(:load_red_again),
+    do: "run again once the host's load is under its budget; timeouts alone failed twice"
 
   def fix(_docker), do: "start Docker, then run again"
 

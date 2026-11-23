@@ -12,6 +12,11 @@ defmodule Gatehouse.Gates.Overload do
   outputs. The reruns of one `apply/4` share one wait of 10 minutes
   (`GATEHOUSE_OVERLOAD_WAIT_MS`) for a seat under its ceiling; past it each
   overload red fails naming each seat's load (`testing/FR-1379`).
+  A failed step whose failures are all timeouts, at a highest load over the core
+  budget (`GATEHOUSE_BUDGET_CORES`, else the seat's CPUs), reruns once the same way
+  (`testing/FR-1479`): a green rerun is `kind: :load_red`, which passes the gate; a
+  rerun failing with timeouts alone again is `kind: :load_red_again`, which ends the
+  gate with the verdict `load-red`.
   A red of a step whose `Gatehouse.Step.load/1` is `:steady` is no overload
   red: it fails at once, its load named (`testing/FR-1378`).
 
@@ -92,6 +97,19 @@ defmodule Gatehouse.Gates.Overload do
         cond do
           overload?(result, load, state.ceiling) ->
             first = %{seat: state.seat, load: load, ceiling: state.ceiling, gate: state.gate}
+            redo(result, first, root, rerun, wait)
+
+          load_red?(result, load) ->
+            first = %{
+              seat: state.seat,
+              load: load,
+              ceiling: state.ceiling,
+              gate: state.gate,
+              kind: :load_red,
+              budget: budget(),
+              timeouts: timeout_count(result.message)
+            }
+
             redo(result, first, root, rerun, wait)
 
           over_ceiling?(result, load, state.ceiling) and proven(result) != [] ->
@@ -182,6 +200,32 @@ defmodule Gatehouse.Gates.Overload do
 
   defp over_ceiling?(_result, _load, _ceiling), do: false
 
+  defp load_red?(%Result{status: :failed} = result, load) when is_number(load),
+    do: load > budget() and proven(result) == [] and timeout_count(result.message) > 0
+
+  defp load_red?(_result, _load), do: false
+
+  defp budget do
+    case Integer.parse(Gatehouse.Config.env("GATEHOUSE_BUDGET_CORES") || "") do
+      {cores, ""} when cores > 0 -> cores
+      _ -> Seat.cpus()
+    end
+  end
+
+  @failure ~r/^\s*\d+\) /m
+  @timeout ~r/ExUnit\.TimeoutError|\(exit\) :timeout|\*\* \(EXIT\) time out/
+
+  # The number of failures in `message` when every one is a timeout, else 0.
+  defp timeout_count(message) when is_binary(message) do
+    blocks = message |> String.split(@failure) |> tl()
+
+    if blocks != [] and Enum.all?(blocks, &Regex.match?(@timeout, &1)),
+      do: length(blocks),
+      else: 0
+  end
+
+  defp timeout_count(_message), do: 0
+
   @doc """
   Whether the landed `result` is an overload red, one `apply/4` reruns: a
   load-sensitive red whose load `watch/2` noted is at or over the ceiling. Such a red is
@@ -191,12 +235,14 @@ defmodule Gatehouse.Gates.Overload do
   @spec over?(t(), Result.t()) :: boolean()
   def over?(state, result) do
     load = Agent.get(state.loads, &Map.get(&1, result.step.name))
-    overload?(result, load, state.ceiling)
+    overload?(result, load, state.ceiling) or load_red?(result, load)
   end
 
   @doc "Whether `result` is a green overload rerun, which passes its gate."
   @spec passed?(Result.t()) :: boolean()
-  def passed?(%Result{status: :environment, kind: :overload}), do: true
+  def passed?(%Result{status: :environment, kind: kind}) when kind in [:overload, :load_red],
+    do: true
+
   def passed?(_result), do: false
 
   @doc """
@@ -211,7 +257,7 @@ defmodule Gatehouse.Gates.Overload do
     name = result.step.name
 
     Mix.shell().info(
-      "==> #{name}: failed at load #{Seat.number(first.load)} over ceiling #{Seat.number(first.ceiling)} on #{first.seat}; rerunning it once"
+      "==> #{name}: failed at load #{Seat.number(first.load)} over #{limit_text(first)} on #{first.seat}; rerunning it once"
     )
 
     case pick(root, Map.get_lazy(first, :deadline, &deadline/0)) do
@@ -221,14 +267,26 @@ defmodule Gatehouse.Gates.Overload do
         {seat, reading, {status, output}} = run(seat, reading, {name, files}, first[:gate], root)
         seconds = (System.monotonic_time(:millisecond) - started) / 1000
         both = both(result, first, {seat_name(seat, first), files}, reading, seconds)
-        finish(result, status, output, both, root)
+        finish(result, status, output, both, root, Map.get(first, :kind, :overload))
 
       {:none, readings} ->
         {:none, no_seat(result, readings), readings}
     end
   end
 
-  defp finish(result, 0, _output, both, root) do
+  defp limit_text(%{kind: :load_red, budget: budget}), do: "budget #{budget}"
+  defp limit_text(first), do: "ceiling #{Seat.number(first.ceiling)}"
+
+  @doc false
+  @spec finish(Result.t(), integer(), String.t(), map(), Path.t(), :overload | :load_red) ::
+          Result.t()
+  def finish(result, 0, _output, both, root, :load_red) do
+    data = %{"step" => result.step.name, "budget" => both.budget, "timeouts" => both.timeouts}
+    Gatehouse.Events.append(root, "step_load_red", Map.merge(data, both.data))
+    %{result | status: :environment, kind: :load_red, message: both.load_red_line}
+  end
+
+  def finish(result, 0, _output, both, root, :overload) do
     Gatehouse.Events.append(
       root,
       "step_overload",
@@ -238,7 +296,21 @@ defmodule Gatehouse.Gates.Overload do
     %{result | status: :environment, kind: :overload, message: both.line}
   end
 
-  defp finish(result, status, output, both, _root) do
+  def finish(result, status, output, both, _root, :load_red) do
+    if timeout_count(output) > 0 do
+      message =
+        join(
+          "load-red: failed twice with timeouts alone, first on #{both.first}, then on #{both.second}",
+          "first run:\n#{result.message}\nrerun, exit #{status}:\n#{output}"
+        )
+
+      %{result | status: :environment, kind: :load_red_again, message: message}
+    else
+      finish(result, status, output, both, nil, :overload)
+    end
+  end
+
+  def finish(result, status, output, both, _root, :overload) do
     message =
       join(
         "first run (#{both.first}):\n#{result.message}",
@@ -249,6 +321,21 @@ defmodule Gatehouse.Gates.Overload do
   end
 
   defp both(result, first, {seat, files}, reading, seconds) do
+    base = both_lines(result, first, {seat, files}, reading, seconds)
+
+    if first[:kind] == :load_red do
+      Map.merge(base, %{
+        budget: first.budget,
+        timeouts: first.timeouts,
+        load_red_line:
+          "load-red: #{first.timeouts} timeouts alone at load #{Seat.number(first.load)} over budget #{first.budget}; failed on #{base.first}; passed on #{base.second}"
+      })
+    else
+      base
+    end
+  end
+
+  defp both_lines(result, first, {seat, files}, reading, seconds) do
     first_text =
       "#{first.seat}, load #{Seat.number(first.load)}/#{Seat.number(first.ceiling)}, #{round(result.seconds)} s"
 

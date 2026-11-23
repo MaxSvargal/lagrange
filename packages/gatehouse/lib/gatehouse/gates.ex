@@ -695,6 +695,11 @@ defmodule Gatehouse.Gates do
     do: "skipped, #{Enum.join(by, ", ")} #{if kind, do: "environment", else: "failed"}"
 
   defp status_text(%Result{status: :environment, kind: :overload}), do: "ENVIRONMENT (overload)"
+
+  defp status_text(%Result{status: :environment, kind: kind})
+       when kind in [:load_red, :load_red_again],
+       do: "ENVIRONMENT (load-red)"
+
   defp status_text(%Result{status: :environment}), do: "ENVIRONMENT"
 
   defp status_text(%Result{status: :unaffected}), do: "unaffected by the diff"
@@ -715,8 +720,9 @@ defmodule Gatehouse.Gates do
   defp note(%Result{status: :failed, step: step, stats: stats}),
     do: "  " <> skipped_text(stats || %{}) <> fix_text(step.fix)
 
-  defp note(%Result{status: :environment, kind: :overload, message: message}),
-    do: "  " <> first_line(message)
+  defp note(%Result{status: :environment, kind: kind, message: message})
+       when kind in [:overload, :load_red, :load_red_again],
+       do: "  " <> first_line(message)
 
   defp note(%Result{status: :environment, kind: kind}),
     do: "  #{Gatehouse.Environment.label(kind)}: #{Gatehouse.Environment.fix(kind)}"
