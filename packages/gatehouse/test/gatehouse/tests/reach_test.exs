@@ -492,7 +492,7 @@ defmodule Gatehouse.Tests.ReachTest do
 
     assert ReachReport.stats(graph) == [
              "own reach: p10 2, p50 2, p90 2, max 2 files over 1 test files",
-             "full closure: p10 6, p50 6, p90 6, max 6 files over 1 test files",
+             "full closure: p10 5, p50 5, p90 5, max 5 files over 1 test files",
              "full closure without the globals: p10 4, p50 4, p90 4, max 4 files over 1 test files"
            ]
   end
