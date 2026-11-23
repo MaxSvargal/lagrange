@@ -17,4 +17,5 @@
 
 ## 2. Gates
 
-- [ ] 2.1 `mix precommit` green; `mix openspec.check` clean. {tokens: 5000}
+- [x] 2.1 `mix precommit` green; `mix openspec.check` clean. {tokens: 5000}
+  Verify: `mix precommit` green on tree fe9eb2d72bd0; `mix openspec.check` exit 0.
