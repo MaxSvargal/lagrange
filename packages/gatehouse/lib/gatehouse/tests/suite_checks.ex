@@ -449,7 +449,8 @@ defmodule Gatehouse.Tests.SuiteChecks do
     |> Enum.map_join("\n", &("    " <> String.trim(&1)))
   end
 
-  defp run_once(mix, dir, seed, args, deadline, env) do
+  @doc false
+  def run_once(mix, dir, seed, args, deadline, env) do
     case cmd(mix, ["test", "--seed", to_string(seed) | args], dir, env, deadline) do
       {:stopped, out} ->
         {:stopped,

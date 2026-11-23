@@ -1,6 +1,6 @@
 ## 1. The base rerun (`testing/FR-1250`)
 
-- [ ] 1.1 Write `testing/FR-1250/S1` to `S3` first in
+- [x] 1.1 Write `testing/FR-1250/S1` to `S3` first in
   `packages/gatehouse/test/gatehouse/tests/repeat_base_test.exs` over a
   two-commit fixture repository with a seed-dependent test; red on
   `main`, where S1 fails the step. Then add the rerun phase to
@@ -9,6 +9,11 @@
   passes, and `repeat_test.exs` and `repeat_pool_test.exs` still pass.
   Oracle: S2 fails when the rerun runs on the lane's tree instead of the
   base sha; S3 fails when a touched file is rerun.
+  Verify: `mix test test/gatehouse/tests/repeat_base_test.exs repeat_test.exs repeat_pool_test.exs` in packages/gatehouse: 18 passed; red before the rerun phase (the step raised on the base flake of S1).
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/repeat.ex -- at_base/4 checked out HEAD instead of the base sha
+  Caught-by: packages/gatehouse/test/gatehouse/tests/repeat_base_test.exs -- "a test that passes at the base stays the lane's"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/repeat.ex -- attribute/4 reran every failing file, touched or not
+  Caught-by: packages/gatehouse/test/gatehouse/tests/repeat_base_test.exs -- "a failure in a touched file is not rerun"
 
 ## 2. The base flake's records (`testing/FR-1251`)
 
