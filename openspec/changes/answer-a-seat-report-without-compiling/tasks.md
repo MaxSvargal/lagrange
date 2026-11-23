@@ -16,10 +16,11 @@
 
 ## 3. The seat report answers without mix (`deployment/FR-567`)
 
-- [ ] 3.1 Add the `elixir -pa` branch of design D1 to the `heavy` verb of `roles/loop_host/files/lagrange-lane-gate`, and S1 and S2 to `loop_host_lane_gate_warm_test.exs` with a stub `elixir`. Verify: `cd packages/lagrange_host && mix test --include local_play test/loop_host_lane_gate_warm_test.exs test/loop_host_lane_gate_test.exs`. Oracle: S1 fails with the branch removed, because the stub `mix` fails. {tokens: 40000}
+- [x] 3.1 Add the `elixir -pa` branch of design D1 to the `heavy` verb of `roles/loop_host/files/lagrange-lane-gate`, and S1 and S2 to `loop_host_lane_gate_warm_test.exs` with a stub `elixir`. Verify: `cd packages/lagrange_host && mix test --include local_play test/loop_host_lane_gate_warm_test.exs test/loop_host_lane_gate_test.exs`. Oracle: S1 fails with the branch removed, because the stub `mix` fails. {tokens: 40000}
   Verify: `cd packages/lagrange_host && mix test --include local_play test/loop_host_lane_gate_warm_test.exs test/loop_host_lane_gate_test.exs`, green.
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate -- the ebin test made false, so the report takes the `mix` path
-  Caught-by: packages/lagrange_host/test/loop_host_lane_gate_warm_test.exs -- "a built clone answers the seat report without a mix call"
+  Caught-by: packages/lagrange_host/test/loop_host_lane_gate_warm_test.exs:168 -- "a built clone answers the seat report without a mix call" (`** (Mix) refused by the stub`, exit 1)
+  Verify run 2026-11-24 in a container (130.17.17.61 is a converged host): the two files, 22 passed.
 
 ## 4. Gates
 
