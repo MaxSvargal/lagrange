@@ -4,8 +4,10 @@
   Verify: `cd packages/gatehouse && mix test test/gatehouse/budget_schedulers_test.exs test/gatehouse/heavy_seat_test.exs test/gatehouse/budget_test.exs` green.
   Fault-injection: `seats/1` in `packages/gatehouse/lib/gatehouse/budget/schedulers.ex` -- skip the budget step and the heavy-runs step
   Caught-by: `testing/FR-1478/S2` in `packages/gatehouse/test/gatehouse/budget_schedulers_test.exs`
-- [ ] 1.2 After 1.1, write `testing/FR-1478/S1` first in `packages/lagrange_host/test/loop_host_prepush_seats_test.exs`. Use a stub `systemd-run` that records its `--setenv` arguments, in the way of `loop_host_prepush_test.exs`, a host env with `LANE_GATE_CORES=40` and the two weights, and a 32-CPU seat. S1 is red on the base, which passes no budget, no weight and no `ERL_AFLAGS`. Then add `mix gatehouse.vm_flags`, and the variables and the gate VM's flags of design D2 to `lagrange-prepush`, and render the budget into the prepush env in the host role. Oracle: dropping the weight for a light run gives `+S 10:10` instead of `+S 3:3`. {after: 1.1} {tokens: 35000}
+- [x] 1.2 After 1.1, write `testing/FR-1478/S1` first in `packages/lagrange_host/test/loop_host_prepush_seats_test.exs`. Use a stub `systemd-run` that records its `--setenv` arguments, in the way of `loop_host_prepush_test.exs`, a host env with `LANE_GATE_CORES=40` and the two weights, and a 32-CPU seat. S1 is red on the base, which passes no budget, no weight and no `ERL_AFLAGS`. Then add `mix gatehouse.vm_flags`, and the variables and the gate VM's flags of design D2 to `lagrange-prepush`, and render the budget into the prepush env in the host role. Oracle: dropping the weight for a light run gives `+S 10:10` instead of `+S 3:3`. {after: 1.1} {tokens: 35000}
   Verify: `cd packages/lagrange_host && mix test test/loop_host_prepush_seats_test.exs test/loop_host_prepush_test.exs test/loop_host_lane_gate_env_test.exs` green.
+  Fault-injection: `lagrange-prepush` -- drop the budget and weight setenv lines
+  Caught-by: `testing/FR-1478/S1` in `packages/lagrange_host/test/loop_host_prepush_seats_test.exs`
 
 ## 2. The load-red rerun
 

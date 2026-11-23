@@ -501,6 +501,16 @@ if [ "$branch" != main ] && [ -z "$nightly" ]; then
   unit_env+=(--setenv=GATEHOUSE_BASE_REFRESH="LAGRANGE_PREPUSH_CONF=$(printf %q "$conf") $(printf %q "$self") --refresh $s")
 fi
 
+# The gate VM's own schedulers follow its share of the host's core budget (testing/FR-1478): the rule lives in
+# `mix gatehouse.vm_flags`; a clone that cannot print it leaves the VM unbounded, as before.
+budget_env=()
+if [ -n "${PREPUSH_BUDGET_CORES:-}" ] && [ -n "${PREPUSH_HEAVY_WEIGHT:-}" ]; then
+  unit_env+=(--setenv=GATEHOUSE_BUDGET_CORES="$PREPUSH_BUDGET_CORES" --setenv=GATEHOUSE_RUN_WEIGHT="$PREPUSH_HEAVY_WEIGHT")
+  budget_env=(GATEHOUSE_BUDGET_CORES="$PREPUSH_BUDGET_CORES" GATEHOUSE_RUN_WEIGHT="$PREPUSH_HEAVY_WEIGHT")
+fi
+vm_flags="$(cd "$clone" && env GATEHOUSE_HEAVY_RUNS="${PREPUSH_HEAVY_RUNS:-1}" ${budget_env[@]+"${budget_env[@]}"} mix gatehouse.vm_flags 2>/dev/null | tail -n 1)" || vm_flags=""
+case "$vm_flags" in *"+S "*) unit_env+=(--setenv=ERL_AFLAGS="$vm_flags") ;; esac
+
 # --expand-environment=no: systemd >= 254 expands ${...} in the arguments by default, which empties every braced expansion of the inline script.
 systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --slice=prepush.slice \
   --working-directory="$clone" \
