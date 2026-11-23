@@ -23,11 +23,11 @@ defmodule Gatehouse.OpenSpec.MixProject do
         licenses: ["MIT"],
         links: %{},
         files:
-          ~w(.claude-plugin lib priv usage-rules mix.exs README.md usage-rules.md CHANGELOG.md LICENSE)
+          ~w(.claude-plugin guides lib priv usage-rules mix.exs README.md usage-rules.md CHANGELOG.md LICENSE)
       ],
       docs: [
         main: "readme",
-        extras: ["README.md", "usage-rules.md", "CHANGELOG.md"],
+        extras: ["README.md", "guides/orchestrator.md", "usage-rules.md", "CHANGELOG.md"],
         filter_modules: fn _module, meta -> meta[:tier] in [:public, :extension] end,
         groups_for_modules: [Extension: &(&1[:tier] == :extension)]
       ]
