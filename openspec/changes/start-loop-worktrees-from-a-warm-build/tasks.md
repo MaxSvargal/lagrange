@@ -1,8 +1,9 @@
 ## 1. Measure first
 
-- [ ] 1.1 Write `coding-loop/FR-451/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/prepared_event_test.exs`; red while no `prepared` event exists. Then record `wall_ms`, `cpu_ms`, `source` and hit around `Worktree.prepare/2` and print the report by design D8. Run it on the loop host for 30 cold preparations and write the median and 90th percentile with `MEASURED <date>` into this change's proposal as the baseline. Verify the file's tests. Oracle: an event written before the compile ends fails S1's wall assertion.
+- [x] 1.1 Write `coding-loop/FR-451/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/prepared_event_test.exs`; red while no `prepared` event exists. Then record `wall_ms`, `cpu_ms`, `source` and hit around `Worktree.prepare/2` and print the report by design D8. Run it on the loop host for 30 cold preparations and write the median and 90th percentile with `MEASURED <date>` into this change's proposal as the baseline. Verify the file's tests. Oracle: an event written before the compile ends fails S1's wall assertion.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/worktree.ex -- the event cost measured before the steps ran
   Caught-by: packages/lagrange_loop/test/lagrange/loop/prepared_event_test.exs -- "a take from a seed records one event with its wall and CPU time, source and hit"
+  Verified: the code is on `main` (`913edd5def`); the file passes, 4 tests. With the fault (the cost measured around a no-op before the steps) S1 failed at prepared_event_test.exs:54, `wall_ms` 0 for 32000. Baseline MEASURED 2026-11-15 (median 1631 s, 90th percentile 2315 s) in `docs/agents/measurements.md`, not the proposal: SCR-002.
 
 ## 2. The warm seed
 

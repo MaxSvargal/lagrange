@@ -309,3 +309,7 @@ MEASURED 2026-11-22 on the check host (32 cores), read only, lane gate run direc
 MEASURED 2026-11-22 in the orchestrator's session transcripts on the Mac: 16 subagents made 109 direct `lagrange-lane-gate ... --detach` calls to the check host, 27 of them hand retry loops on exit 75 with `sleep 30` to `sleep 60`; no Mac heavy queue ticket names the check host.
 
 MEASURED 2026-11-22 01:21 UTC on the check host, read only: load 45.17, steal 27.6%; 41 `beam.smp`, 30 without busy-wait off (12 lane-gate seat waiters 0.8 cores, 12 heavy runners 0.9 cores, 5 gate VMs 5.0 cores, 1 stray), 11 test and precommit children with the flags 7.3 cores, CPU over 10 s. A stray `mix precommit` in `/home/gate/manual/route-loop-checks`, SSH session 750 opened 2026-11-21 06:44 UTC, parent PID 1, 18 h 37 min old, 36% of a core. `heavy status`: 3 holders, 9 queued, each with a live waiter.
+
+## From warm loop worktrees (`start-loop-worktrees-from-a-warm-build`)
+
+MEASURED 2026-11-15 on the loop host dev1, the baseline of task 1.1: 30 cold preparations (`Worktree.prepare/2`: `deps.get`, `compile`, `gatehouse.githooks`), 29 by loops between 2026-11-14 and 2026-11-15 and one by hand in a fresh worktree of `main`, all `source: cold`, all `status: ok` (source: `mix lagrange.loop prepared --days 2`). Wall time median 1631 s, 90th percentile 2315 s; CPU time median 1447 s; seed hit rate 0 percent. Load average 23 to 33 on 16 cores while the last one ran. Record: commit `8c6ddf5143` on `lane/warm-build-1120` (task 1.1), carried here because the proposal is approved text.
