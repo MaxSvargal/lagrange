@@ -12,7 +12,9 @@ defmodule LagrangeTestKit.Seed do
   Writes one `resource` row with `attrs` over a sample of each required
   attribute. With `tenant:` the row is written as that tenant: its
   multitenancy attribute holds it, and the tenant setting of
-  `LagrangeTestKit.TenantIsolation` holds it for this write only.
+  `LagrangeTestKit.TenantIsolation` holds it for this write only. Without
+  `tenant:`, a tenant resource whose table's row-level security binds the
+  run's role raises before writing, naming the resource and `tenant:`.
 
       seed!(MyApp.Note, [title: "Pinned"], tenant: tenant_id)
   """
@@ -29,8 +31,31 @@ defmodule LagrangeTestKit.Seed do
         if repo = repo(resource), do: as_tenant(repo, tenant, write), else: write.()
 
       :error ->
+        refuse_bound!(resource)
         Ash.Seed.seed!(resource, attrs)
     end
+  end
+
+  @bound """
+  SELECT c.relrowsecurity
+         AND (c.relforcerowsecurity OR NOT pg_has_role(current_user, c.relowner, 'USAGE'))
+         AND NOT (SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user)
+  FROM pg_class c
+  WHERE c.relname = $1 AND pg_table_is_visible(c.oid)
+  """
+
+  defp refuse_bound!(resource) do
+    with strategy when not is_nil(strategy) <- Ash.Resource.Info.multitenancy_strategy(resource),
+         repo when not is_nil(repo) <- repo(resource),
+         table when is_binary(table) <-
+           Spark.Dsl.Extension.get_opt(resource, [:postgres], :table, nil),
+         %{rows: [[true]]} <- repo.query!(@bound, [table]) do
+      raise ArgumentError,
+            "seed!: #{inspect(resource)} is a tenant resource whose table #{table} has " <>
+              "row-level security that binds the run's role; pass `tenant:` to write as a tenant"
+    end
+
+    :ok
   end
 
   defp with_tenant(attrs, resource, tenant) do

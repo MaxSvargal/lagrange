@@ -35,7 +35,10 @@
   Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/seed_tenant_test.exs:40 -- "a tenant row is written under forced row-level security and the setting is restored" (the policy's `42501`)
   Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/seed.ex -- the seed left the tenant setting set after the write
   Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/seed_tenant_test.exs:50 -- `assert held == other`
-- [ ] 3.1.1 Make `seed!/3` without `tenant:` fail on a tenant resource whose table row-level security binds the run's role, naming the resource and the option (D5); write `testing/FR-1087/S2` in the same file on the forced tables of 2.2; verify it and S1 pass; oracle: a seed that writes without the check fails S2 on the policy's `42501` instead of the named error.
+- [x] 3.1.1 Make `seed!/3` without `tenant:` fail on a tenant resource whose table row-level security binds the run's role, naming the resource and the option (D5); write `testing/FR-1087/S2` in the same file on the forced tables of 2.2; verify it and S1 pass; oracle: a seed that writes without the check fails S2 on the policy's `42501` instead of the named error.
+  Verify: `cd packages/lagrange_test_kit && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange_test_kit/seed_tenant_test.exs` (2 tests, S1 and S2 green); the kit's suite (172 passed, 3 excluded).
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/seed.ex -- the seed wrote without the check; on this fixture it failed before the policy, with `Ash.Error.Invalid` for the sampled `tenant_id`, not with `42501`, and still not with the named error
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/seed_tenant_test.exs:55 -- `assert_raise ArgumentError` in "a seed without tenant: on a table whose row-level security binds the role fails and writes nothing"
 - [ ] 3.2 Add `seed!/3`, `assert_tenant_required/2` and the new options to the kit's surface list with docs and examples, and to its README and usage rules (`testing/FR-055`); verify `mix precommit`'s `package_surface` step passes.
 
 ## 4. The web kit in a product

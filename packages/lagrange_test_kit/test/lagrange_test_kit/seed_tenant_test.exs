@@ -49,4 +49,15 @@ defmodule LagrangeTestKit.SeedTenantTest do
     assert id == row.id
     assert held == other
   end
+
+  @tag scenario: "testing/FR-1087/S2"
+  test "a seed without tenant: on a table whose row-level security binds the role fails and writes nothing" do
+    error = assert_raise ArgumentError, fn -> seed!(KitTest.RawLeaky, title: "Loose") end
+
+    assert error.message =~ "KitTest.RawLeaky"
+    assert error.message =~ "`tenant:`"
+
+    KitTest.Repo.query!("RESET ROLE")
+    assert %{rows: [[0]]} = KitTest.Repo.query!("SELECT count(*) FROM #{@table}")
+  end
 end
