@@ -19,6 +19,7 @@ case $rest in
 esac
 [ -d "$w" ] || exit 64
 p=$(id -u "$account") g=$(id -g "$account")
+# shellcheck disable=SC2046
 set -- $(awk -F: -v a="$account" '$1 == a {print $2, $3; exit}' /etc/subuid)
 [ $# -eq 2 ] || exit 65
 lo=$1 hi=$(($1 + $2 - 1))

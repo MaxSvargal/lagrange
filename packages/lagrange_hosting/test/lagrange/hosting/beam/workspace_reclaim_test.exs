@@ -10,12 +10,12 @@ defmodule Lagrange.Hosting.Beam.WorkspaceReclaimTest do
 
   @tag scenario: "sandbox/FR-342/S1"
   test "the helper runs without a password prompt on the workspace path" do
-    assert WorkspaceReclaim.command("/var/lib/axonn/tenants/t/workspaces/w") ==
+    assert WorkspaceReclaim.command("/var/lib/acme/tenants/t/workspaces/w") ==
              {"sudo",
               [
                 "-n",
                 "/usr/local/sbin/lagrange-workspace-reclaim",
-                "/var/lib/axonn/tenants/t/workspaces/w"
+                "/var/lib/acme/tenants/t/workspaces/w"
               ]}
   end
 
