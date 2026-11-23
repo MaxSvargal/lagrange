@@ -12,7 +12,9 @@
 - [x] 2.2 Resolve `enforce` per check (an atom, or a `{Module, :fun}` called with the tenant and the invariant), read nothing under `:off`, and under `:report` hand one issue per broken row (invariant, row key, the values `holds` read, action, actor) to the sink after the transaction; add the `Lagrange.Resource.Invariants.Sink` behaviour named by `config :lagrange_resource, Lagrange.Resource.Invariants, sink:` and read through `Lagrange.Config`; verify `platform/FR-128/S1`; oracle: resolving `enforce` once at compile time gives tenant A and tenant B the same answer.
   Fault-injection: packages/lagrange_resource/lib/lagrange/resource/invariants/invariant.ex -- enforcement/2 kept the first answer of the `enforce` callback for every tenant
   Caught-by: packages/lagrange_resource/test/lagrange/resource/invariants_enforcement_test.exs:23 -- "one tenant's breaking draw commits with an issue, another's is refused with none"
-- [ ] 2.3 Add an `invariant_sink` check to `Lagrange.Platform.Application`'s boot checks over the resources of `Lagrange.Config.ash_domains()`, failing naming each invariant that can report while no sink is configured; verify `platform/FR-128/S2`; oracle: a check that answers `{:warn, _}` instead of `{:error, _}` lets S2's boot go on.
+- [x] 2.3 Add an `invariant_sink` check to `Lagrange.Platform.Application`'s boot checks over the resources of `Lagrange.Config.ash_domains()`, failing naming each invariant that can report while no sink is configured; verify `platform/FR-128/S2`; oracle: a check that answers `{:warn, _}` instead of `{:error, _}` lets S2's boot go on.
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/platform_application.ex -- missing_sink/0 answered {:warn, _} instead of {:error, _}
+  Caught-by: packages/lagrange_kernel/test/lagrange/platform/invariant_sink_boot_check_test.exs:74 -- "a reporting invariant without a sink stops the boot naming it"
 
 ## 3. Reconciliation
 
