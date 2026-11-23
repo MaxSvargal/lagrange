@@ -43,7 +43,12 @@ defmodule LagrangeTestKit.TenantIsolation do
   skipped: [{resource, reason}]}`. Options: `tenants:` the two tenant ids
   (default two new UUIDs), `scope:` the action options for a tenant (default
   `&[tenant: &1, context: %{tenant_id: &1}]`), `skip:` `{resource, reason}`
-  pairs, and `policy:`, `setting:` and `owner_role:` over the configured ones.
+  pairs, `resources:` the resources to prove in place of the domains' walk,
+  and `policy:`, `setting:` and `owner_role:` over the configured ones.
+
+  It proves each resource that declares Ash multitenancy, by attribute or by
+  context, or the tenant isolation section (`testing/FR-296`), and fails a
+  run that checks no action, naming the domains and each skipped resource.
 
   The tenant tables are those carrying the product's tenant policy in each
   repo the domains' Postgres resources write through, and the table of each
@@ -76,7 +81,7 @@ defmodule LagrangeTestKit.TenantIsolation do
     scope = Keyword.get(opts, :scope, &[tenant: &1, context: %{tenant_id: &1}])
     tenants = %{id: a, own: scope.(a), other: scope.(b)}
 
-    resources = select(domains)
+    resources = select(domains, opts)
 
     {skipped, proofs} =
       resources
@@ -99,10 +104,16 @@ defmodule LagrangeTestKit.TenantIsolation do
            do: "#{inspect(resource)} #{inspect(action)} (#{type})"
          ) do
       [] ->
-        %{
-          checked: for({:checked, resource, action} <- results, do: {resource, action}),
-          skipped: skipped
-        }
+        case for({:checked, resource, action} <- results, do: {resource, action}) do
+          [] ->
+            flunk(
+              "tenant isolation: no action was checked in #{inspect(domains)}; skipped: " <>
+                inspect(skipped)
+            )
+
+          checked ->
+            %{checked: checked, skipped: skipped}
+        end
 
       leaks ->
         flunk(
@@ -127,7 +138,7 @@ defmodule LagrangeTestKit.TenantIsolation do
     skip = Keyword.get(opts, :skip, [])
 
     {global, scoped} =
-      domains |> select() |> Enum.split_with(&Ash.Resource.Info.multitenancy_global?/1)
+      domains |> select(opts) |> Enum.split_with(&Ash.Resource.Info.multitenancy_global?/1)
 
     results =
       Enum.flat_map(scoped, fn resource ->
@@ -228,16 +239,24 @@ defmodule LagrangeTestKit.TenantIsolation do
 
   defp tenant_required?(_error), do: false
 
-  defp select(domains) do
-    for domain <- domains,
-        resource <- Ash.Domain.Info.resources(domain),
-        isolated?(resource),
-        uniq: true,
-        do: resource
+  defp select(domains, opts) do
+    case Keyword.fetch(opts, :resources) do
+      {:ok, resources} ->
+        resources
+
+      :error ->
+        for domain <- domains,
+            resource <- Ash.Domain.Info.resources(domain),
+            isolated?(resource),
+            uniq: true,
+            do: resource
+    end
   end
 
-  defp isolated?(resource),
-    do: Spark.Dsl.Extension.get_opt(resource, [:tenant_isolation], :isolated?, nil) == true
+  defp isolated?(resource) do
+    Ash.Resource.Info.multitenancy_strategy(resource) in [:attribute, :context] or
+      Spark.Dsl.Extension.get_opt(resource, [:tenant_isolation], :isolated?, nil) == true
+  end
 
   defp plan(resource, skip) do
     create = Ash.Resource.Info.primary_action(resource, :create) || first(resource, :create)
