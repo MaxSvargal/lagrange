@@ -9,4 +9,5 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix precommit` (Bash timeout 600000), `mix openspec.check` and `openspec validate select-diff-tests-that-have-no-recorded-pass --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic}
+- [x] 2.1 Run `mix precommit` (Bash timeout 600000), `mix openspec.check` and `openspec validate select-diff-tests-that-have-no-recorded-pass --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic}
+  Verify: `precommit` through `lagrange-lane-gate lagrange precommit` on 178 at 7e55a90c3, "precommit: green on base main at 8712d72ee", exit 0; `mix openspec.check` exit 0; `openspec validate --strict` valid.
