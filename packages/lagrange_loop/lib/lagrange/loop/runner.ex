@@ -2245,6 +2245,11 @@ defmodule Lagrange.Loop.Runner do
     {%{st | session: nil}, :stalled}
   end
 
+  defp machine(:load_red, _check),
+    do:
+      "load-red: the gate's timeouts alone failed twice while the host ran over its budget, not a fault of the diff; " <>
+        "answer with mix lagrange.loop answer once the host's load is under its budget, and the gate runs again"
+
   defp machine(:harness, check),
     do:
       "the gate failed and named no step, a harness fault (harness): its log #{check[:log]}, " <>

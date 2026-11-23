@@ -57,6 +57,7 @@ defmodule Lagrange.Loop.Gate do
             | :docker
             | :heavy_run
             | :build_race
+            | :load_red
             | :unreachable
             | :harness
             | :unknown
@@ -489,7 +490,8 @@ defmodule Lagrange.Loop.Gate do
     "read-only" => :read_only,
     "docker" => :docker,
     "heavy_run" => :heavy_run,
-    "build race" => :build_race
+    "build race" => :build_race,
+    "load-red" => :load_red
   }
   @tempfail 75
 
