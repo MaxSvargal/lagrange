@@ -1,6 +1,6 @@
 ## 1. Baseline
 
-- [ ] 1.1 {no-behavior: measurement; its result edits design.md Evidence} Read the dev1 prepush logs (`~/loops/logs/prepush-*.log`, read only) of the last 7 days. For each Lagrange suite run with an `affected` overload rerun, record the first-run seconds, the rerun seconds, the rerun result, and whether the first run held a "fails alone" test. Record the counts and seconds with `MEASURED <date>` in `docs/agents/measurements.md` under this change, and fill the table in design.md, Evidence. Verify the row and the table name every rerun the logs hold. {tokens: 15000}
+- [x] 1.1 {no-behavior: measurement; its result edits design.md Evidence} Read the dev1 prepush logs (`~/loops/logs/prepush-*.log`, read only) of the last 7 days. For each Lagrange suite run with an `affected` overload rerun, record the first-run seconds, the rerun seconds, the rerun result, and whether the first run held a "fails alone" test. Record the counts and seconds with `MEASURED <date>` in `docs/agents/measurements.md` under this change, and fill the table in design.md, Evidence. Verify the row and the table name every rerun the logs hold. {tokens: 15000}
 
 ## 2. The rerun reruns only what load can change (`testing/FR-1422`)
 
