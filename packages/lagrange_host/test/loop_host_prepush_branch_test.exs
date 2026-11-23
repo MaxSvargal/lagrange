@@ -91,6 +91,7 @@ defmodule LagrangeHost.LoopHostPrepushBranchTest do
         "lagrange_loop_lane_gate" => Path.join(bin, "lagrange-lane-gate"),
         "lagrange_loop_rehearse" => Path.join(bin, "lagrange-rehearse"),
         "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
+        "lagrange_loop_deploy" => Path.join(bin, "lagrange-deploy"),
         "lagrange_loop_prepush_owner" => user(),
         "lagrange_loop_repos" => @rows,
         "lagrange_loop_owner" => %{"name" => "dev1"}

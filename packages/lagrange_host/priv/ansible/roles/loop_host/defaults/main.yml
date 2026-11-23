@@ -88,6 +88,10 @@ lagrange_loop_green: /usr/local/bin/lagrange-green
 lagrange_loop_stable_tag: /usr/local/bin/lagrange-stable-tag
 # Builds the landed commit's non-blocking products after a push to a row marked `canary: true` (`deployment/FR-418`, `deployment/FR-419`).
 lagrange_loop_canary: /usr/local/bin/lagrange-canary
+# Deploys a green landed main of a row marked `prepush: true` whose `.gatehouse.exs` sets `land: [deploy: [host: ALIAS]]`, and the
+# command each deploy result is passed to as one argument, empty for the journal (`deployment/FR-1496`).
+lagrange_loop_deploy: /usr/local/bin/lagrange-deploy
+lagrange_loop_deploy_notice: ""
 # The host's verdict stream (`deployment/FR-359`, design D1 to D3): the writer every host gate calls as its run starts
 # and ends, the reader, the stream in a directory of the loop group, and the unit that writes `lost` at boot.
 # Off, the writer, the reader and the boot unit are removed, so the gates record nothing, and the stream is kept.
