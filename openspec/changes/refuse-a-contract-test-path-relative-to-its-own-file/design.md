@@ -14,7 +14,7 @@ survive; a `..` climb from the test's own file does not.
 A line of `openspec/changes/*/contract/**/*.exs`, comments stripped, that
 holds `__DIR__` or `__ENV__.file` and a `".."` path segment is a finding:
 `<path>:<line>: a contract test climbs from its own file; take the path from
-the project root`. RESHER's two regexes (`tools/gates/contract_helpers.ex:77-80`)
+the project root`. RESHER's two regexes (`resher@3affbe59:tools/gates/contract_helpers.ex:77-80`)
 are the tested form.
 
 ### D2. The ratchet
@@ -30,7 +30,7 @@ them.
   "This checks location only."
 - `openspec/specs/testing/spec.md:754-760`: `testing/FR-080`, an archived
   change keeps no `contract/`; the promoted test lives elsewhere.
-- RESHER `tools/gates/contract_helpers.ex:17-23` (scans open and archived
+- RESHER `resher@3affbe59:tools/gates/contract_helpers.ex:17-23` (scans open and archived
   `contract/` dirs) and `:77-80` (`relative_path?/1`), on RESHER origin/main
   `3affbe59`; RESHER archived change 192, design.md D6 item 4, inventory row
   `test/gates/contract_helpers_test.exs ... MOVE 202:2.1`.

@@ -52,8 +52,8 @@ contract: none in .openspec.yaml`, so the planner sees both fixes.
 - `openspec/specs/spec-process/spec.md`, `verification/FR-1187` S2: a
   `skip_specs: true` draft with no contract is approved.
 - RESHER `224-refuse-approval-without-a-contract`, design.md Evidence:
-  `mix.exs:235` (the `resher.contract.verify --allow-remaining` precommit
-  step), `tools/mix/tasks/resher.contract.verify.ex:95-105` (exit 3 with no
+  `resher@3affbe59:mix.exs:235` (the `resher.contract.verify --allow-remaining` precommit
+  step), `resher@3affbe59:tools/mix/tasks/resher.contract.verify.ex:95-105` (exit 3 with no
   contract), and the approval commits `99490189` (220), `f5dc0f74` (202),
   `e6015164` (221), `8f430a98` (222), each moving no contract. MEASURED
   2026-11-23: run `00b9075f` (task 1.1 of 220) parked by that step.

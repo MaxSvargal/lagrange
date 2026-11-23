@@ -6,7 +6,7 @@ cannot call the platform's YAML reader:
 
 - `Gatehouse.OpenSpec.Metadata.parse/1` reads `.openspec.yaml` with
   `YamlElixir` (`packages/gatehouse_openspec/lib/gatehouse/open_spec/metadata.ex:14-22`),
-  a dependency, and `text/2` (`metadata.ex:26`) needs the parsed map.
+  a dependency, and `text/2` (`packages/gatehouse_openspec/lib/gatehouse/open_spec/metadata.ex:26`) needs the parsed map.
 - `packages/gatehouse_openspec/priv/` ships only `claude_plugin` and
   `openspec`; nothing a `mix.exs` can `Code.require_file/1` before
   `deps.loadpaths`.
@@ -16,7 +16,7 @@ orchestrator for Lagrange drafts for the items of D6 of its archived change
 192 (`192-retire-own-gate-tooling-tests`, design.md D6, item 3): the key
 vocabulary of `.openspec.yaml` and reading the status before dependencies
 load. RESHER does the read with its own regex in `mix.exs` (`change_status/1`,
-`mix.exs:58-65`), and a test (`test/gates/change_metadata_test.exs:54-60`)
+`resher@3affbe59:mix.exs:58-65`), and a test (`resher@3affbe59:test/gates/change_metadata_test.exs:54-60`)
 proves that regex agrees with the YAML parse. The key vocabulary half is
 already approved Lagrange work (`hold-a-change-from-its-spec-file`,
 `verification/FR-1271`); this change covers the status half.

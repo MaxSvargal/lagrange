@@ -33,9 +33,9 @@ finding naming the change and both values.
   the parse needs `YamlElixir`.
 - `ls packages/gatehouse_openspec/priv` (2026-11-23, origin/main
   `c75688f9c`): `claude_plugin`, `openspec`; no early reader.
-- RESHER `mix.exs:46-53` (`contract_test_paths/0`, open contract tests only
+- RESHER `resher@3affbe59:mix.exs:46-53` (`contract_test_paths/0`, open contract tests only
   when `implemented`) and `:58-65` (`change_status/1`, regex, default
-  `"draft"`), and `test/gates/change_metadata_test.exs:54-60` (the agreement
+  `"draft"`), and `resher@3affbe59:test/gates/change_metadata_test.exs:54-60` (the agreement
   test), all on RESHER origin/main `3affbe59`.
 - RESHER archived change 192, design.md D6 item 3, and its inventory row
   `test/gates/change_metadata_test.exs ... MOVE 202:2.1`.

@@ -2,7 +2,7 @@
 
 The data case sets up the sandbox per test: a lazy owner holds one
 connection in a transaction and stops at the test's end, rolling back
-(`data_case.ex:157-163`, `lazy_owner.ex:13-28`, `testing/FR-061`). Tests of
+(`packages/lagrange_test_kit/lib/lagrange_test_kit/data_case.ex:157-163`, `lazy_owner.ex:13-28`, `testing/FR-061`). Tests of
 one ExUnit module run one at a time, so a module can keep one connection for
 all its tests if each test's writes are undone. Postgres savepoints inside
 the sandbox transaction do that. `Fixtures.once/2` (`testing/FR-1100`,
@@ -27,7 +27,7 @@ the world back.
 
 Rejected: a `world:` option on the data case's `use`. The world's builder is
 module code, and `setup_all` already has the place and the order (after the
-shares claim of `data_case.ex:35`).
+shares claim of `packages/lagrange_test_kit/lib/lagrange_test_kit/data_case.ex:35`).
 
 ### D2. Savepoint per test
 
@@ -43,7 +43,7 @@ rollback to a savepoint clears the aborted state.
 
 `world/2` raises at `setup_all` when the module's tags hold `:committing` or
 `:real_schemas`, naming the tag: those modes need their own connection
-outside the sandbox (`data_case.ex:143-155`). Shared mode is never used, so
+outside the sandbox (`packages/lagrange_test_kit/lib/lagrange_test_kit/data_case.ex:143-155`). Shared mode is never used, so
 the rule of approved `prevent-flaky-tests-at-the-platform` against a shared
 sandbox in an async module (`testing/FR-911/S4`) still holds.
 

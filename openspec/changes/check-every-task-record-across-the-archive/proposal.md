@@ -16,7 +16,7 @@ RESHER change `202-finish-retiring-gate-tests`, task 2.1, asks for Lagrange
 drafts for the items of D6 of its archived change 192
 (`192-retire-own-gate-tooling-tests`, design.md D6, item 6: the weekly check
 of the `Fault-injection:` and `Caught-by:` records of the archive). RESHER
-runs `mix mutants.records` (`tools/gates/mutants.ex:14-17`, `:33-36`), and the
+runs `mix mutants.records` (`resher@3affbe59:tools/gates/mutants.ex:14-17`, `:33-36`), and the
 approved `run-mutation-testing-on-demand-and-weekly` deletes that task from
 RESHER (`openspec/changes/run-mutation-testing-on-demand-and-weekly/proposal.md:65`)
 with no platform replacement for the archive-wide check.

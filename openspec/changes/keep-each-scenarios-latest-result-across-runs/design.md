@@ -20,7 +20,7 @@ lock directory beside the file (`File.mkdir/1` until it succeeds, bounded by
 the kit's wait factor), reads the JSON, merges, writes to a temp file and
 renames it. The worst result orders `failed > invalid > skipped > passed`.
 The lock and rename are the form RESHER tested
-(`tools/gates/criterion_formatter.ex:116-121`, two lanes test).
+(`resher@3affbe59:tools/gates/criterion_formatter.ex:116-121`, two lanes test).
 
 Rejected: one file per lane merged by a reader. Every reader would then
 repeat the merge.
@@ -32,7 +32,7 @@ repeat the merge.
 - `scenario_report.ex:95-98`: `tags[:scenario]` only; lists are inspected.
 - `packages/gatehouse/lib/gatehouse/tests/settings.ex:71`: `key_tags:`
   exists for keying, not for the report.
-- RESHER `tools/gates/criterion_formatter.ex:61-67` (`events/1`) and
+- RESHER `resher@3affbe59:tools/gates/criterion_formatter.ex:61-67` (`events/1`) and
   `:116-121` (`update/3` under a lock), RESHER origin/main `3affbe59`; tests
   `criterion_formatter_test.exs` (9) and `criterion_formatter_lanes_test.exs`
   (2); RESHER archived change 192, design.md D6 item 5.

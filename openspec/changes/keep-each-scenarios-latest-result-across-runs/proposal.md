@@ -16,7 +16,7 @@ RESHER change `202-finish-retiring-gate-tests`, task 2.1, asks for Lagrange
 drafts for the items of D6 of its archived change 192
 (`192-retire-own-gate-tooling-tests`, design.md D6, item 5: the criterion
 formatter). RESHER's `ResherGates.CriterionFormatter` reads the `:criterion`
-tag, a string or a list (`tools/gates/criterion_formatter.ex:61-67`), and
+tag, a string or a list (`resher@3affbe59:tools/gates/criterion_formatter.ex:61-67`), and
 merges each run under a lock into `_build/<env>/criteria.json`, keeping the
 worst result per scenario and every scenario the run did not touch
 (`:116-121`), which `mix resher.coverage` reads.

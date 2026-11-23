@@ -36,7 +36,7 @@ changes this way at `task_ledger.ex:175`). A path listed in the
 - `openspec/changes/run-mutation-testing-on-demand-and-weekly/proposal.md:65`:
   RESHER deletes `mutants.records` and keeps `tick_requires:` "for the
   records check".
-- RESHER `tools/gates/mutants.ex:14-17` (`@record_line`) and `:33-36`
+- RESHER `resher@3affbe59:tools/gates/mutants.ex:14-17` (`@record_line`) and `:33-36`
   (`records/4` with archive dirs and removed files), RESHER origin/main
   `3affbe59`; RESHER archived change 192, design.md D6 item 6, inventory row
   `test/gates/mutants_records_test.exs ... MOVE 202:2.1`.

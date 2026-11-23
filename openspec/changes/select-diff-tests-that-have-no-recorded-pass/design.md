@@ -1,10 +1,10 @@
 ## Context
 
-`mix gatehouse.affected` has three selections (`affected.ex:263-282`): the
+`mix gatehouse.affected` has three selections (`packages/gatehouse/lib/gatehouse/tests/affected.ex:263-282`): the
 files without a recorded pass (no flag), the files whose closure a diff
 reaches (`--since REF`), and the same from the base's fork (`--since-base`,
 `testing/FR-1374`, `testing/FR-1375`). Passes are recorded for every run
-the lanes start, whatever the selection (`lanes.ex:235`), keyed by the hash
+the lanes start, whatever the selection (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:235`), keyed by the hash
 of the test's closure and the environment fingerprint
 (`tie-a-recorded-test-pass-to-the-lane-environment`, approved). On the same
 tree the key is the same, so a pass from the first gate run is valid for the
@@ -49,8 +49,8 @@ pass)`.
 
 - `packages/gatehouse/lib/gatehouse/tests/affected.ex:22-29`: the switches;
   no flag combines a diff with the store.
-- `affected.ex:263-282`: `choose/3`; only `{nil, _}` reads the store.
-- `affected.ex:287-299`: `since_base/1` returns the fork diff or every test.
+- `packages/gatehouse/lib/gatehouse/tests/affected.ex:263-282`: `choose/3`; only `{nil, _}` reads the store.
+- `packages/gatehouse/lib/gatehouse/tests/affected.ex:287-299`: `since_base/1` returns the fork diff or every test.
 - `packages/gatehouse/lib/gatehouse/tests/closure.ex:635-641`:
   `unpassed_in/3`, the filter to reuse.
 - `packages/gatehouse/lib/gatehouse/tests/lanes.ex:235`: every lane run gets

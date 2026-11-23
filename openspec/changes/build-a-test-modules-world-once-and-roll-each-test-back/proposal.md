@@ -7,11 +7,11 @@ connection that outlives one test:
 - `LagrangeTestKit.Fixtures.once/2` builds a value once per module
   (`packages/lagrange_test_kit/lib/lagrange_test_kit/fixtures.ex:23-41`) but
   runs `build:` in `setup_all`, where no sandbox connection exists, and its
-  doc says a fixture a test writes to belongs in `setup` (`fixtures.ex:18-20`).
+  doc says a fixture a test writes to belongs in `setup` (`packages/lagrange_test_kit/lib/lagrange_test_kit/fixtures.ex:18-20`).
 - The data case's `setup_all` only claims shares
   (`packages/lagrange_test_kit/lib/lagrange_test_kit/data_case.ex:35`); the
   sandbox is per test: each test starts a lazy owner and stops it on exit
-  (`data_case.ex:157-163`, `lazy_owner.ex:13-28`), which rolls back every
+  (`packages/lagrange_test_kit/lib/lagrange_test_kit/data_case.ex:157-163`, `lazy_owner.ex:13-28`), which rolls back every
   row the module built.
 
 RESHER change `222-build-test-actors-once-per-module`, design.md D3 (request

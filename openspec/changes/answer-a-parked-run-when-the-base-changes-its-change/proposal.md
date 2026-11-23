@@ -6,7 +6,7 @@ after the base gained exactly what it asked for. Only an answer resumes a
 parked run; the answer then brings the base into the worktree
 (`bring_base/4`, `coding-loop/FR-253`,
 `packages/lagrange_loop/lib/lagrange/loop/runner.ex:1074`, called from
-`answered/4` at `runner.ex:2997` and before each task at `runner.ex:975`).
+`answered/4` at `packages/lagrange_loop/lib/lagrange/loop/runner.ex:2997` and before each task at `packages/lagrange_loop/lib/lagrange/loop/runner.ex:975`).
 So the loop already merges the base before the resumed turn; what is
 missing is the resume itself.
 

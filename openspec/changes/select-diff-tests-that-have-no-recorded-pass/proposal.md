@@ -9,7 +9,7 @@ never read it:
   `--since` nor `--since-base` is given
   (`packages/gatehouse/lib/gatehouse/tests/affected.ex:263-282`). The
   `--since-base` branch returns the diff selection from the fork as it is
-  (`affected.ex:287-299`), and so does `--since` (`affected.ex:302-319`).
+  (`packages/gatehouse/lib/gatehouse/tests/affected.ex:287-299`), and so does `--since` (`packages/gatehouse/lib/gatehouse/tests/affected.ex:302-319`).
 - The recorder writes a pass for every file of a diff run too: the lanes set
   `GATEHOUSE_TEST_PASSES` for any selection
   (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:235`), and

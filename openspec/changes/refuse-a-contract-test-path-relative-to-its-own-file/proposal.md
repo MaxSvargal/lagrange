@@ -19,7 +19,7 @@ drafts for the items of D6 of its archived change 192
 (`192-retire-own-gate-tooling-tests`, design.md D6, item 4: contract tests
 survive the move to `archive/`). RESHER enforces it with its own
 `ResherGates.ContractHelpers` and `mix resher.lint.contract`
-(`tools/gates/contract_helpers.ex:17-23`, `:77-80`) and a shrinking baseline.
+(`resher@3affbe59:tools/gates/contract_helpers.ex:17-23`, `:77-80`) and a shrinking baseline.
 
 ## What Changes
 
