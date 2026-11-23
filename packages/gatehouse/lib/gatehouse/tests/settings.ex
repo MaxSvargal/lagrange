@@ -85,7 +85,7 @@ defmodule Gatehouse.Tests.Settings do
     sources: ["{lib,test}/**/*.ex", "test/support/**/*.exs"],
     tests: ["test/**/*_test.exs"],
     exclude: [],
-    globals: ["mix.lock", "config/**"],
+    globals: ["config/**"],
     app_depth: 0,
     serial_tags: [],
     shared_tags: [],
@@ -167,11 +167,17 @@ defmodule Gatehouse.Tests.Settings do
   @doc "Whether `path` is a test file."
   def test?(s, path), do: Regex.match?(s.test, path) and not Regex.match?(s.exclude, path)
 
-  @doc "Whether `path` is a global: its change selects every test."
-  def global?(s, path), do: Regex.match?(s.global, path)
+  @doc "Whether `path` is a global: its change selects every test. A lock file never is."
+  def global?(s, path), do: Regex.match?(s.global, path) and not lock?(path)
 
-  @doc "Whether a change to `path` runs every gate step whole: `.gatehouse.exs` or a global."
-  def whole?(s, path), do: path == ".gatehouse.exs" or global?(s, path)
+  @doc "Whether `path` is a `mix.lock`: its change selects by the dependencies it changed (`testing/FR-1494`)."
+  def lock?(path), do: Path.basename(path) == "mix.lock"
+
+  @doc "Whether `path` is in every test's key: a configured global or the root `mix.lock`."
+  def keyed?(s, path), do: path == "mix.lock" or Regex.match?(s.global, path)
+
+  @doc "Whether a change to `path` runs every gate step whole: `.gatehouse.exs`, a global or a lock."
+  def whole?(s, path), do: path == ".gatehouse.exs" or global?(s, path) or lock?(path)
 
   @doc "The app directory a test file runs in, `\"\"` for a single project."
   def app_dir(s, test), do: s |> app_parts(test) |> join()

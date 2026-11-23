@@ -88,7 +88,7 @@ defmodule Gatehouse.Tests.Closure do
     files = files(root)
     sources = Enum.filter(files, &Settings.source?(settings, &1))
     tests = Enum.filter(files, &Settings.test?(settings, &1))
-    globals = Enum.filter(files, &Settings.global?(settings, &1))
+    globals = Enum.filter(files, &Settings.keyed?(settings, &1))
     listed = MapSet.new(files)
 
     helpers =
@@ -432,11 +432,21 @@ defmodule Gatehouse.Tests.Closure do
   files give the base hashes (`testing/FR-1297`): a test is selected by a
   node it reaches whose hash differs or that the base lacks, named
   `<path>: <Module>.<name>`, `<path>: @<name>` or `<path>: body`; by any
-  node of a file that lost one; and by a changed file it reads.
+  node of a file that lost one; and by a changed file it reads. A changed
+  `mix.lock` selects by the dependencies it changed, its old version read at
+  `base:` (`Gatehouse.Tests.Locks`, `testing/FR-1494`).
   """
-  def affected_in(graph, changed, opts \\ [])
+  def affected_in(graph, changed, opts \\ []) do
+    {locks, changed} = graph |> relative(changed) |> Enum.split_with(&Settings.lock?/1)
+    {named, selected} = Gatehouse.Tests.Locks.seeds(graph, locks, opts[:base])
+    opts = Keyword.update(opts, :removed, named, &(&1 ++ named))
 
-  def affected_in(%Graph{mode: :node} = graph, changed, opts) do
+    (select(graph, changed, opts) ++ selected)
+    |> Enum.reduce(%{}, fn {test, cause}, acc -> Map.put_new(acc, test, cause) end)
+    |> Enum.sort()
+  end
+
+  defp select(%Graph{mode: :node} = graph, changed, opts) do
     changed = relative(graph, changed)
     globals = MapSet.new(graph.globals)
     {wide, files} = Enum.split_with(changed, &(MapSet.member?(globals, &1) or local_global?(&1)))
@@ -473,7 +483,7 @@ defmodule Gatehouse.Tests.Closure do
     |> Enum.sort()
   end
 
-  def affected_in(%Graph{} = graph, changed, opts) do
+  defp select(%Graph{} = graph, changed, opts) do
     globals = MapSet.new(graph.globals)
     reverse = reverse(graph.edges)
 
