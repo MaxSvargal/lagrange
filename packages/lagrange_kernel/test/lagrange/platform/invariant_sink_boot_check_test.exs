@@ -6,68 +6,13 @@ defmodule Lagrange.Platform.InvariantSinkBootCheckTest do
   import LagrangeTestKit.Config, only: [with_config: 2]
 
   alias Lagrange.Platform.Application, as: PlatformApplication
+  alias Lagrange.Platform.TestSupport.InvariantGrants
+  alias Lagrange.Platform.TestSupport.InvariantGrants.{Grant, Sink}
   alias Lagrange.Product.Declaration
-
-  defmodule Sink do
-    @behaviour Lagrange.Resource.Invariants.Sink
-
-    @impl Lagrange.Resource.Invariants.Sink
-    def report(_issue), do: :ok
-  end
-
-  defmodule Setting do
-    def enforcement(_tenant, _invariant), do: :refuse
-  end
-
-  defmodule Grant do
-    use Ash.Resource,
-      domain: Lagrange.Platform.InvariantSinkBootCheckTest.Domain,
-      extensions: [Lagrange.Resource.Invariants]
-
-    attributes do
-      uuid_primary_key(:id)
-      attribute(:credits_left, :integer, allow_nil?: false, public?: true)
-    end
-
-    actions do
-      defaults([:read, create: :*, update: :*])
-    end
-
-    invariants do
-      invariant(:reported,
-        holds: expr(credits_left >= 0),
-        after: [:update],
-        enforce: :report,
-        explain: "No credits left."
-      )
-
-      invariant(:by_setting,
-        holds: expr(credits_left >= -10),
-        after: [:update],
-        enforce: {Setting, :enforcement},
-        explain: "No credits left."
-      )
-
-      invariant(:refused,
-        holds: expr(credits_left >= -20),
-        after: [:update],
-        enforce: :refuse,
-        explain: "No credits left."
-      )
-    end
-  end
-
-  defmodule Domain do
-    use Ash.Domain, validate_config_inclusion?: false
-
-    resources do
-      resource(Grant)
-    end
-  end
 
   setup do
     on_exit(fn -> Declaration.load!() end)
-    with_config(:lagrange_kernel, ash_domains: [Domain | Lagrange.Config.ash_domains()])
+    with_config(:lagrange_kernel, ash_domains: [InvariantGrants | Lagrange.Config.ash_domains()])
   end
 
   @tag scenario: "platform/FR-128/S2"

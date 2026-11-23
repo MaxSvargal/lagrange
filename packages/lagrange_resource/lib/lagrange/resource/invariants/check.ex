@@ -42,11 +42,8 @@ defmodule Lagrange.Resource.Invariants.Check do
 
   @only {__MODULE__, :only}
 
-  @doc """
-  Runs `fun` with the calling process checking only the invariants `names`
-  lists: the derived kit's way to see what an action would have left
-  (`testing/FR-1050`).
-  """
+  # The derived kit's way to see what an action would have left (`testing/FR-1050`).
+  @doc false
   @spec only([atom()], (-> result)) :: result when result: term()
   def only(names, fun) do
     Process.put(@only, names)

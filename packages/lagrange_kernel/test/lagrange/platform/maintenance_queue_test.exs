@@ -9,6 +9,8 @@ defmodule Lagrange.Platform.MaintenanceQueueTest do
   alias Lagrange.Platform.InvariantReconciler
   alias Lagrange.Platform.TestRepo
   alias Lagrange.Platform.TestSupport.Generators
+  alias Lagrange.Platform.TestSupport.InvariantGrants
+  alias Lagrange.Platform.TestSupport.InvariantGrants.{Grant, Sink}
 
   @oban Lagrange.Platform.MaintenanceQueueTest.Oban
 
@@ -22,53 +24,6 @@ defmodule Lagrange.Platform.MaintenanceQueueTest do
       receive do
         :never -> :ok
       end
-    end
-  end
-
-  defmodule Sink do
-    @behaviour Lagrange.Resource.Invariants.Sink
-
-    @impl Lagrange.Resource.Invariants.Sink
-    def report(issue),
-      do: send(Lagrange.Config.fetch_env!(:lagrange_kernel, __MODULE__), {:issue, issue})
-  end
-
-  defmodule Grant do
-    use Ash.Resource,
-      domain: Lagrange.Platform.MaintenanceQueueTest.Grants,
-      data_layer: Ash.DataLayer.Ets,
-      extensions: [Lagrange.Resource.Invariants]
-
-    multitenancy do
-      strategy(:attribute)
-      attribute(:tenant_id)
-    end
-
-    attributes do
-      uuid_primary_key(:id)
-      attribute(:tenant_id, :uuid, allow_nil?: false, public?: true)
-      attribute(:credits_left, :integer, allow_nil?: false, public?: true)
-    end
-
-    actions do
-      defaults([:read, create: :*, update: :*])
-    end
-
-    invariants do
-      invariant(:never_overdrawn,
-        holds: expr(credits_left >= 0),
-        after: [:update],
-        enforce: :report,
-        explain: "No credits left."
-      )
-    end
-  end
-
-  defmodule Grants do
-    use Ash.Domain, validate_config_inclusion?: false
-
-    resources do
-      resource(Grant)
     end
   end
 
@@ -149,7 +104,7 @@ defmodule Lagrange.Platform.MaintenanceQueueTest do
   @tag subject: "platform/FR-219/S1/the-invariant-reconciliation-runs-on"
   @tag :config
   test "the invariant reconciliation runs on maintenance, one pass per tenant" do
-    domains = [Grants | Lagrange.Config.ash_domains()]
+    domains = [InvariantGrants | Lagrange.Config.ash_domains()]
     with_config(:lagrange_kernel, [{:ash_domains, domains}, {Sink, self()}])
     with_config(:lagrange_resource, [{Lagrange.Resource.Invariants, sink: Sink}])
 

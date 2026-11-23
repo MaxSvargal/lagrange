@@ -12,11 +12,11 @@ defmodule Lagrange.Resource.Invariants.Info do
       else: []
   end
 
-  @doc "The invariant `name` of `resource`, or nil."
+  @doc false
   @spec invariant(module(), atom()) :: Invariant.t() | nil
   def invariant(resource, name), do: Enum.find(invariants(resource), &(&1.name == name))
 
-  @doc "Whether `resource` uses the extension."
+  @doc false
   @spec declares?(module()) :: boolean()
   def declares?(resource) do
     Code.ensure_loaded?(resource) and function_exported?(resource, :spark_dsl_config, 0) and

@@ -14,7 +14,7 @@
   Caught-by: packages/lagrange_resource/test/lagrange/resource/invariants_enforcement_test.exs:24 -- "one tenant's breaking draw commits with an issue, another's is refused with none"
 - [x] 2.3 Add an `invariant_sink` check to `Lagrange.Platform.Application`'s boot checks over the resources of `Lagrange.Config.ash_domains()`, failing naming each invariant that can report while no sink is configured; verify `platform/FR-128/S2`; oracle: a check that answers `{:warn, _}` instead of `{:error, _}` lets S2's boot go on.
   Fault-injection: packages/lagrange_kernel/lib/lagrange/platform_application.ex -- missing_sink/0 answered {:warn, _} instead of {:error, _}
-  Caught-by: packages/lagrange_kernel/test/lagrange/platform/invariant_sink_boot_check_test.exs:75 -- "a reporting invariant without a sink stops the boot naming it"
+  Caught-by: packages/lagrange_kernel/test/lagrange/platform/invariant_sink_boot_check_test.exs:20 -- "a reporting invariant without a sink stops the boot naming it"
 
 ## 3. Reconciliation
 
@@ -23,7 +23,7 @@
   Caught-by: packages/lagrange_resource/test/lagrange/resource/invariants_reconcile_test.exs:16 -- "a row broken by a direct write is named, and a second run hands the same key again"
 - [x] 3.2 Add the reconciliation worker to `lagrange_kernel` on the `:maintenance` queue with a row in `Lagrange.Platform.Kernel.crontab/0`, one pass per tenant over every resource declaring an invariant; verify a case added to `test/lagrange/platform/maintenance_queue_test.exs` in `lagrange_kernel`; oracle: a worker declared on `:tenant_work` fails the queue assertion.
   Fault-injection: packages/lagrange_kernel/lib/lagrange/platform_invariant_reconciler.ex -- the worker declared queue: :tenant_work
-  Caught-by: packages/lagrange_kernel/test/lagrange/platform/maintenance_queue_test.exs:151 -- "the invariant reconciliation runs on maintenance, one pass per tenant"
+  Caught-by: packages/lagrange_kernel/test/lagrange/platform/maintenance_queue_test.exs:106 -- "the invariant reconciliation runs on maintenance, one pass per tenant"
 
 ## 4. Derived test
 

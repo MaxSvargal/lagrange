@@ -15,14 +15,9 @@ defmodule Lagrange.Resource.Invariants.Sink do
 
   @doc "The configured sink, or nil."
   @spec configured() :: module() | nil
-  def configured,
-    do:
-      Keyword.get(
-        Lagrange.Config.get_env(:lagrange_resource, Lagrange.Resource.Invariants, []),
-        :sink
-      )
+  def configured, do: Lagrange.Resource.Config.invariant_sink()
 
-  @doc "Hands `issue` to the configured sink."
+  @doc false
   @spec hand(Issue.t()) :: :ok
   def hand(%Issue{} = issue) do
     case configured() do

@@ -34,7 +34,8 @@ defmodule Lagrange.Resource.Invariants.Invariant do
   @spec subject(t()) :: String.t()
   def subject(%__MODULE__{resource: resource, name: name}), do: "#{inspect(resource)}.#{name}"
 
-  @doc "What `enforce` answers for `tenant`, resolved on each call (`platform/FR-128`)."
+  # What `enforce` answers for `tenant`, resolved on each call (`platform/FR-128`).
+  @doc false
   @spec enforcement(t(), term()) :: enforcement()
   def enforcement(%__MODULE__{enforce: {module, fun}} = invariant, tenant) do
     case apply(module, fun, [tenant, invariant]) do

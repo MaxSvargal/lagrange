@@ -149,15 +149,11 @@ fun Lagrange.Resource.Feed.absorb/2
 fun Lagrange.Resource.Feed.new/1
 fun Lagrange.Resource.Feed.new/2
 fun Lagrange.Resource.Feed.rows/1
-fun Lagrange.Resource.Invariants.Info.declares?/1
-fun Lagrange.Resource.Invariants.Info.invariant/2
 fun Lagrange.Resource.Invariants.Info.invariants/1
-fun Lagrange.Resource.Invariants.Invariant.enforcement/2
 fun Lagrange.Resource.Invariants.Invariant.reports?/1
 fun Lagrange.Resource.Invariants.Invariant.subject/1
 fun Lagrange.Resource.Invariants.Reconcile.run/2
 fun Lagrange.Resource.Invariants.Sink.configured/0
-fun Lagrange.Resource.Invariants.Sink.hand/1
 fun Lagrange.Resource.RowLevelSecurity.base_policy/0
 fun Lagrange.Resource.RowLevelSecurity.base_statement/0
 fun Lagrange.Resource.RowLevelSecurity.base_statements/1
