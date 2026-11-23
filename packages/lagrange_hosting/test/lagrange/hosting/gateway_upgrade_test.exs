@@ -297,6 +297,26 @@ defmodule Lagrange.Hosting.GatewayUpgradeTest do
              )
   end
 
+  test "without an elixir, root reads the plan as the build account through LAGRANGE_AS",
+       ctx do
+    bin = Path.join(ctx.dir, "as-bin")
+    File.mkdir_p!(bin)
+    stub(bin, "as", ~s(#!/bin/sh\necho "$1 $2"\n))
+    accounts = Path.join(ctx.dir, "accounts.env")
+    File.write!(accounts, "LAGRANGE_BUILD_USER=demo-build\nLAGRANGE_AS=#{Path.join(bin, "as")}\n")
+
+    assert {"demo-build elixir\n", 0} =
+             System.cmd(
+               "bash",
+               ["-c", ~s(. "$0"; gateway_wire "$1"), Path.join(@bin, "gateway.sh"), ctx.release],
+               env: [
+                 {"LAGRANGE_PRODUCT", "demo"},
+                 {"LAGRANGE_ELIXIR", Path.join(ctx.dir, "none")},
+                 {"LAGRANGE_ACCOUNTS_ENV", accounts}
+               ]
+             )
+  end
+
   test "a release that records no version reads as 2 1", ctx do
     assert gateway_sh("gateway_wire", [ctx.release]) == {"2 1\n", 0}
     File.write!(Path.join(ctx.release, "GATEWAY_WIRE"), "3\n")
