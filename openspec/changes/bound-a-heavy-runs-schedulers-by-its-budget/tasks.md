@@ -20,6 +20,8 @@
   Fault-injection: `@kinds` in `packages/lagrange_loop/lib/lagrange/loop/gate.ex` -- drop the `load-red` entry
   Fault-injection: `gated/4` in `packages/lagrange_loop/lib/lagrange/loop/runner.ex` -- return the first load-red check without waiting and running the gate again
   Caught-by: `testing/FR-1479/S2` in `packages/lagrange_loop/test/lagrange/loop/load_red_verdict_test.exs` (the again-green test)
+  Fault-injection: `under_budget/2` in `runner.ex` -- drop the `limit` branch
+  Caught-by: `testing/FR-1479/S2` in `load_red_verdict_test.exs`, the stays-over-budget test
 
 ## 3. Gates and the real host
 

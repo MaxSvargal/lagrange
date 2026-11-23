@@ -24,7 +24,7 @@ defmodule Lagrange.Loop.Runner do
   environment the coder inherits, for the preflight) and `:profile`
   (the host profile, default `Lagrange.Loop.HostProfile.load/1` of the
   checkout, `coding-loop/FR-140`); `:waits` (`:clock` and `:sleep`
-  for the turn slot wait, `Lagrange.Loop.Accounts.turn/3`; `:load`, `:budget` and `:sleep`
+  for the turn slot wait, `Lagrange.Loop.Accounts.turn/3`; `:load`, `:budget`, `:limit` and `:sleep`
   for the wait before a `load-red` gate runs again, `testing/FR-1479`); `:slot_waits`
   (`:clock` and `:sleep` for the warm slot wait, `Lagrange.Loop.Slot.wait/3`,
   whose deadline is `loop: [slot_wait_minutes:]`, `coding-loop/FR-586`); `:land_steps` (the
@@ -1584,9 +1584,11 @@ defmodule Lagrange.Loop.Runner do
   # host's load is under its budget; a second one is the task's park.
   defp gated(st, dir, gate, opts) do
     case st.check.(dir, gate, st.base, opts) do
-      %{environment: :load_red} ->
-        under_budget(Map.get(st, :waits, []))
-        st.check.(dir, gate, st.base, opts)
+      %{environment: :load_red} = first ->
+        case under_budget(Map.get(st, :waits, [])) do
+          :ok -> st.check.(dir, gate, st.base, opts)
+          {:over, waited} -> Map.put(first, :load_over_s, div(waited, 1000))
+        end
 
       check ->
         check
@@ -1595,14 +1597,26 @@ defmodule Lagrange.Loop.Runner do
 
   @load_poll 5_000
 
-  defp under_budget(waits) do
+  @load_limit :timer.minutes(60)
+
+  defp under_budget(waits, waited \\ 0) do
     load = Keyword.get(waits, :load, &Gatehouse.HeavyRun.Seat.load/0)
     sleep = Keyword.get(waits, :sleep, &Process.sleep/1)
     budget = Keyword.get_lazy(waits, :budget, &load_budget/0)
 
-    if load.() >= budget do
-      sleep.(@load_poll)
-      under_budget(waits)
+    limit =
+      Keyword.get_lazy(waits, :limit, fn -> Gatehouse.HeavyRun.wait_limit() || @load_limit end)
+
+    cond do
+      load.() < budget ->
+        :ok
+
+      waited >= limit ->
+        {:over, waited}
+
+      true ->
+        sleep.(@load_poll)
+        under_budget(waits, waited + @load_poll)
     end
   end
 
@@ -2278,6 +2292,11 @@ defmodule Lagrange.Loop.Runner do
     Ash.update!(run, %{ask: reason}, action: :stall)
     {%{st | session: nil}, :stalled}
   end
+
+  defp machine(:load_red, %{load_over_s: seconds}),
+    do:
+      "load-red: the gate's timeouts alone failed while the host's load stayed over its budget for #{seconds} s, " <>
+        "not a fault of the diff; answer with mix lagrange.loop answer once the load is under it, and the gate runs again"
 
   defp machine(:load_red, _check),
     do:

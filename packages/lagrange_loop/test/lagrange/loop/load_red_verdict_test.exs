@@ -71,6 +71,28 @@ defmodule Lagrange.Loop.LoadRedVerdictTest do
   end
 
   @tag scenario: "testing/FR-1479/S2"
+  test "a load that stays over the budget parks the task with no rerun", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    gate = Path.join(dir, "once.sh")
+    File.write!(gate, @once)
+    File.chmod!(gate, 0o755)
+
+    {{:ok, :waiting, loop}, script} =
+      run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}}],
+        check: fn d, g, b, o -> Gate.check(d, g, b, o ++ [command: [gate]]) end,
+        waits: [load: fn -> 50 end, budget: 40, limit: 10_000, sleep: fn _ms -> :ok end]
+      )
+
+    assert length(ScriptedAgent.requests(script)) == 1
+
+    assert dir |> Path.join("runs") |> File.read!() |> String.split("\n", trim: true) |> length() ==
+             2
+
+    [run] = runs(loop)
+    assert run.ask =~ "stayed over its budget for 10 s"
+  end
+
+  @tag scenario: "testing/FR-1479/S2"
   test "the runner starts no fix turn and parks the task after a second load-red", %{dir: dir} do
     root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
     gate = gate!(dir)

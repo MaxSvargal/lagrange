@@ -317,7 +317,9 @@ defmodule Gatehouse.HeavyRun do
     end
   end
 
-  defp wait_limit do
+  @doc "The heavy wait's bound in ms (`GATEHOUSE_HEAVY_WAIT_MS`), or nil when unset."
+  @spec wait_limit() :: non_neg_integer() | nil
+  def wait_limit do
     case Gatehouse.Config.override(:heavy_wait_ms) || System.get_env(@wait_env) do
       nil -> nil
       ms -> String.to_integer(to_string(ms))
