@@ -1,7 +1,8 @@
-# protects: coding-loop/FR-691 a gate run checks its worktree's dependencies, warm build and disk before it takes a seat, fetches dependencies once when that is the only gap and refuses any other cause with no ticket
+# protects: coding-loop/FR-691 a gate run checks its worktree's dependencies, warm build and disk before it takes a seat, fetches dependencies once when that is the only gap and refuses any other cause with no ticket; coding-loop/FR-692 a gate run removes its /tmp/gl-* run directory and a sweep removes those older than 24 hours
 defmodule Lagrange.Loop.ReadyWorktreeTest do
   use Lagrange.Loop.Case, async: true
 
+  alias Gatehouse.Tests.Lanes
   alias Lagrange.Loop.Gate
 
   @gib 1024 * 1024 * 1024
@@ -119,5 +120,43 @@ defmodule Lagrange.Loop.ReadyWorktreeTest do
     assert %{passed: true} = check(root, dir, false)
     assert mix_calls() == []
     assert File.exists?(Path.join(dir, "ticket"))
+  end
+
+  @tag scenario: "coding-loop/FR-692/S1"
+  test "an orphaned run directory is swept", %{dir: dir} do
+    now = System.os_time(:second)
+    old = Path.join(dir, "gl-1-1")
+    fresh = Path.join(dir, "gl-1-2")
+    other = Path.join(dir, "kept-1")
+
+    for path <- [old, fresh, other], do: File.mkdir_p!(Path.join(path, "lane-0"))
+    File.touch!(old, now - 25 * 3600)
+    File.touch!(other, now - 25 * 3600)
+
+    assert Lanes.sweep_run_dirs(dir, now) == [old]
+    refute File.exists?(old)
+    assert File.dir?(fresh)
+    assert File.dir?(other)
+  end
+
+  test "a gate run's directory is removed when its run ends, red or green", %{dir: dir} do
+    seen =
+      Lanes.with_run_dir(dir, fn run ->
+        File.write!(Path.join(run, "lane.log"), "ok")
+        run
+      end)
+
+    assert Path.basename(seen) =~ ~r/^gl-\d+-\d+$/
+    refute File.exists?(seen)
+
+    assert_raise RuntimeError, fn ->
+      Lanes.with_run_dir(dir, fn run ->
+        send(self(), {:run, run})
+        raise "red"
+      end)
+    end
+
+    assert_received {:run, run}
+    refute File.exists?(run)
   end
 end

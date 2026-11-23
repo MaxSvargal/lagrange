@@ -1,6 +1,9 @@
 ## 0. Tests first
 
-- [ ] 0.1 Write `test/lagrange/loop/ready_worktree_test.exs` (app `lagrange_loop`) with one test per scenario of the specs, each failing before the change and passing after.
+- [x] 0.1 Write `test/lagrange/loop/ready_worktree_test.exs` (app `lagrange_loop`) with one test per scenario of the specs, each failing before the change and passing after.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/gate.ex -- the readiness result ignored; packages/gatehouse/lib/gatehouse/tests/lanes.ex -- the sweep's age doubled
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/ready_worktree_test.exs:84 and :136 -- "a full disk is refused at once, with the floor named and no ticket", "an orphaned run directory is swept"
+  Verified: the file holds `coding-loop/FR-691/S1`, `S2` and `coding-loop/FR-692/S1` and 4 more; written first, 6 of 7 red on the base (the `ready: false` escape hatch passes as before), 7 green after.
 
 ## 1. Readiness
 
@@ -11,5 +14,10 @@
 
 ## 2. Cleanup
 
-- [ ] 2.1 `/tmp/gl-*` run directories are removed at run end, and orphans older than 24 hours are swept (`coding-loop/FR-692`).
+- [x] 2.1 `/tmp/gl-*` run directories are removed at run end, and orphans older than 24 hours are swept (`coding-loop/FR-692`).
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/lanes.ex -- `sweep_run_dirs/2` with an age of 48 hours, so a directory 25 hours old stays
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/ready_worktree_test.exs:136 -- "an orphaned run directory is swept"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/lanes.ex -- `with_run_dir/2` without its removal
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/ready_worktree_test.exs:150 -- "a gate run's directory is removed when its run ends, red or green"
+  Verified: `Gatehouse.Tests.Lanes.run_lanes/3` makes its `gl-*` directory through `with_run_dir/2`, removed when the run returns or raises, and first calls `sweep_run_dirs/2`, which removes this user's `gl-*` directories last changed over 24 hours ago (another account's stay). Both tests red before, green after. The `lanes*`, `red_stop` and `only_tags` files of gatehouse: 43 of 48 pass; the 5 `lanes_one_compile*` failures fail the same on the base when the test run's `MIX_BUILD_PATH` reaches their fixture lanes.
 - [ ] 2.2 Over 7 days no gate run ends on a lock mismatch or the disk floor, and the `/tmp/gl-*` count stays under 50 (`coding-loop/FR-691`).
