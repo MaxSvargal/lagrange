@@ -1,7 +1,7 @@
 defmodule Gatehouse.Tests.HostDifferenceTest do
   @moduledoc "`testing/FR-1500`: a test that fails alone names how its host differs."
   # protects: a fails-alone report names the host differences from the last pass of the file and never a variable's value
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Gatehouse.Tests.{HostEnvironment, Lanes, Store}
 
