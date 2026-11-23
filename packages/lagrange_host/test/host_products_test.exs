@@ -140,7 +140,9 @@ defmodule LagrangeHost.HostProductsTest do
 
       error =
         assert_raise Mix.Error, fn ->
-          File.cd!(root, fn -> Mix.Tasks.Host.Converge.run([], runner: runner) end)
+          File.cd!(root, fn ->
+            Mix.Tasks.Host.Converge.run([], tools: fn _, _ -> :ok end, runner: runner)
+          end)
         end
 
       assert error.message =~ "acme and reelsberry both set index 1"

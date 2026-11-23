@@ -38,6 +38,7 @@ defmodule LagrangeHost.HostConvergeTagsTest do
       File.cd!(root(dir), fn ->
         capture_io(fn ->
           Mix.Tasks.Host.Converge.run(["--dry-run", "--tags", "access"],
+            tools: fn _, _ -> :ok end,
             runner: fn _exe, args, _opts ->
               send(test, {:args, args})
               {"", 0}

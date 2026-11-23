@@ -99,7 +99,11 @@ defmodule LagrangeHost.CheckVerdictTest do
         {:verdict,
          try do
            File.cd!(dir, fn ->
-             Mix.Tasks.Host.Converge.run(["--check", "--json"], runner: runner, state: dir)
+             Mix.Tasks.Host.Converge.run(["--check", "--json"],
+               tools: fn _, _ -> :ok end,
+               runner: runner,
+               state: dir
+             )
            end)
 
            :ok

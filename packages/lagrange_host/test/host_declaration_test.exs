@@ -117,6 +117,7 @@ defmodule LagrangeHost.HostDeclarationTest do
 
     File.cd!(root, fn ->
       Mix.Tasks.Host.Converge.run(argv,
+        tools: fn _, _ -> :ok end,
         runner: runner,
         dirs: [LagrangeHost.package_roles() | dirs]
       )
