@@ -69,12 +69,6 @@ defmodule Gatehouse.Tests.TimeBudget do
     durations =
       Keyword.get_lazy(opts, :durations, fn -> Store.durations(Store.default(root), :plain) end)
 
-    select =
-      case Keyword.fetch(opts, :selected) do
-        {:ok, list} -> fn -> list end
-        :error -> Keyword.get(opts, :select, fn -> selected(root, opts[:base]) end)
-      end
-
     rerun = Keyword.get(opts, :rerun, &rerun(root, &1))
     refuses? = Keyword.get(opts, :handback, handback?(env))
     mode = Keyword.get(opts, :mode, mode(env))
@@ -92,12 +86,7 @@ defmodule Gatehouse.Tests.TimeBudget do
           do: %{file: path, ms: ms, budget: budget, rerun: nil}
 
     {mine, others} =
-      if refuses? do
-        selected = MapSet.new(select.())
-        Enum.split_with(over, &MapSet.member?(selected, &1.file))
-      else
-        {[], over}
-      end
+      if refuses?, do: split(over, selection(root, opts)), else: {[], over}
 
     mine = Enum.map(mine, &%{&1 | rerun: rerun.(&1.file)})
 
@@ -162,6 +151,15 @@ defmodule Gatehouse.Tests.TimeBudget do
   end
 
   defp normal(seconds), do: if(String.contains?(seconds, "."), do: seconds, else: seconds <> ".0")
+
+  defp split(over, selected), do: Enum.split_with(over, &MapSet.member?(selected, &1.file))
+
+  defp selection(root, opts) do
+    case Keyword.fetch(opts, :selected) do
+      {:ok, list} -> MapSet.new(list)
+      :error -> MapSet.new(Keyword.get(opts, :select, fn -> selected(root, opts[:base]) end).())
+    end
+  end
 
   # The test files the diff against `base` selects, the changed test files among them.
   defp selected(root, base) do
