@@ -61,9 +61,9 @@ reach it.
 | axonn-1123f | affected_platform | 192.168.0.152, 29.85/14 | 2668 s | 1145 s | green | none |
 | axonn-1123f | affected_product | 192.168.0.152, 29.85/14 | 2296 s | 280 s | green | none |
 | axonn-pin-1123f | affected_platform | 397393.fornex.cloud, 29.23/24 | 4050 s | 795 s | red | none; 4+ machine-global items failed |
-| axonn-pin-1123f | affected_product | 397393.fornex.cloud, 29.23/24 | 3214 s | 774 s | red | `beam_prewarm_config_test.exs:42`, `composed_method_test.exs:72` and more |
-| axonn-gw-local-1123 | affected_platform | 192.168.0.152, 39.18/14 | 3347 s | stopped (SIGTERM) | none | `storefront_journey_docker_test.exs:67` and more |
-| axonn-pin-1123g | affected_product | 397393.fornex.cloud | 1293 s | not reached (exit 143) | none | `client_reporters_test.exs:80` and more |
+| axonn-pin-1123f | affected_product | 397393.fornex.cloud, 29.23/24 | 3214 s | 774 s | red | Axonn tests (beam_prewarm_config_test line 42, composed_method_test line 72 and more) |
+| axonn-gw-local-1123 | affected_platform | 192.168.0.152, 39.18/14 | 3347 s | stopped (SIGTERM) | none | Axonn tests (storefront_journey_docker_test line 67 and more) |
+| axonn-pin-1123g | affected_product | 397393.fornex.cloud | 1293 s | not reached (exit 143) | none | Axonn tests (client_reporters_test line 80 and more) |
 
 8 suites-step reruns ran to their end, 6214 s in all: 5 red again (3770 s),
 3 green (2584 s). The 2 with a `fails alone:` line in the first run were

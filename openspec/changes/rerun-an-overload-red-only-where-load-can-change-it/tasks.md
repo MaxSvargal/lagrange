@@ -10,7 +10,7 @@
 - [x] 2.2 After 2.1, add `--files` to `mix gatehouse.step` for a suites step and refuse it, naming the step, for any other step. Add the files to the `step:` request of `Gatehouse.HeavyRun.Remote`. Write the refusal's case first in a new `packages/gatehouse/test/mix/tasks/gatehouse_step_files_test.exs`, red on the base. Verify that file and `packages/gatehouse/test/gatehouse/step_run_test.exs`. Oracle: `--files` given to `format` runs `format`. {tokens: 25000}
   Fault-injection: packages/gatehouse/lib/gatehouse/step_run.ex -- `with_files/2` without its `suites: true` match, so `--files` given to `format` ran `format`
   Caught-by: packages/gatehouse/test/mix/tasks/gatehouse_step_files_test.exs -- "--files is refused for a step that is not a suites step"
-- [ ] 2.3 {no-behavior: docs} After 2.1, add one line on the overload rerun of `affected` to `docs/agents/gates.md` and the `--files` line to the `mix gatehouse.step` moduledoc. Verify `mix precommit` passes `doc_links`. {tokens: 5000}
+- [x] 2.3 {no-behavior: docs} After 2.1, add one line on the overload rerun of `affected` to `docs/agents/gates.md` and the `--files` line to the `mix gatehouse.step` moduledoc. Verify `mix precommit` passes `doc_links`. {tokens: 5000}
 
 ## 3. Measure
 
