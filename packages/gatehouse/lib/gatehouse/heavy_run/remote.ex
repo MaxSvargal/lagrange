@@ -499,10 +499,12 @@ defmodule Gatehouse.HeavyRun.Remote do
 
   @doc """
   Runs `lagrange-lane-gate REPO ARGS` on `seat` with the file `stdin` (none
-  when nil), printing each line as it comes; its exit and lines.
+  when nil), printing each line as it comes but the first `skip` that are no
+  run's state line; its exit and lines.
   """
-  @spec follow(seat(), [String.t()], Path.t() | nil) :: {integer(), [String.t()]}
-  def follow(seat, args, stdin) do
+  @spec follow(seat(), [String.t()], Path.t() | nil, non_neg_integer()) ::
+          {integer(), [String.t()]}
+  def follow(seat, args, stdin, skip \\ 0) do
     port =
       Port.open({:spawn_executable, System.find_executable("sh")}, [
         :binary,
@@ -518,18 +520,27 @@ defmodule Gatehouse.HeavyRun.Remote do
         ]
       ])
 
-    echo(port, [], "")
+    echo(port, [], "", skip)
   end
 
-  defp echo(port, lines, partial) do
+  @doc "Whether `line` is a run's state line (`deployment/FR-483`)."
+  @spec state_line?(String.t()) :: boolean()
+  def state_line?(line), do: String.starts_with?(line, "lane-gate: run ")
+
+  defp echo(port, lines, partial, skip) do
     receive do
       {^port, {:data, {:noeol, part}}} ->
-        echo(port, lines, partial <> part)
+        echo(port, lines, partial <> part, skip)
 
       {^port, {:data, {:eol, part}}} ->
         line = partial <> part
-        IO.puts(line)
-        echo(port, [line | lines], "")
+
+        if skip == 0 or state_line?(line) do
+          IO.puts(line)
+          echo(port, [line | lines], "", skip)
+        else
+          echo(port, [line | lines], "", skip - 1)
+        end
 
       {^port, {:exit_status, status}} ->
         {status, Enum.reverse(lines)}
