@@ -44,7 +44,8 @@
 
 ## 7. Prove the thresholds
 
-- [ ] 7.1 On the loop host, after tasks 1 to 6, read 30 or more `prepared` events and check the thresholds of design.md (median wall 60 s, p90 180 s, CPU 40 percent of cold, hit rate 90 percent, disk bound). Write the numbers with `MEASURED <date>` into the proposal and `docs/agents/measurements.md` if the repo keeps one. {no-behavior: measurement; no logic}
+- [x] 7.1 On the loop host, after tasks 1 to 6, read 30 or more `prepared` events and check the thresholds of design.md (median wall 60 s, p90 180 s, CPU 40 percent of cold, hit rate 90 percent, disk bound). Write the numbers with `MEASURED <date>` into the proposal and `docs/agents/measurements.md` if the repo keeps one. {no-behavior: measurement; no logic}
+  Verified: MEASURED 2026-11-23 in `docs/agents/measurements.md` (SCR-002 for the proposal). Lagrange misses three thresholds: slot wall median 67.1 s, 90th percentile 249.8 s, hit rate 49.8 %; `_loop/warm` holds 6 keys over the bound 4. RESHER misses the hit rate only (64.6 %).
 
 ## 8. Gates
 
