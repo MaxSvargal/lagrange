@@ -33,6 +33,12 @@
 #   (deployment/FR-448). A claim frees a seat whose live holder is stale, with no client past the orphan time, no
 #   recorded session and parent pid 1, or past its wall time plus the grace, by SIGTERM to the holder.
 #
+#   With --wait (deployment/FR-560) an attached prepush or step is not refused for the load: it takes a seat, prints
+#   "lagrange-lane-gate: load L at or over the ceiling C of N cores; the run waits in the heavy queue" when the load is
+#   over the ceiling, and waits in `mix gatehouse.heavy`'s queue. Its wall time counts from the queue's line "heavy run
+#   ID: running"; a run not admitted within LANE_GATE_LOAD_WAIT_S (7200) is stopped with "lagrange-lane-gate: waited S s
+#   in the heavy queue on the load; the host is busy" and exit 75.
+#
 #   A bundle whose tree and gate equal a running seat's joins that run, with or without a free seat
 #   (deployment/FR-447): it prints the seat line with ", attached", copies the run's log from its start and exits as the
 #   run exits; it ends alone, leaving the run, when its own client goes. The run counts it as a client.
@@ -47,8 +53,8 @@
 #
 #   Exit 75, starting nothing: every seat is held (the holders are named), or, for a precommit, the idle cores, the
 #   cores less the one-minute load, are fewer than the floor, or, for a prepush or a step, the five-minute load is at or
-#   over the ceiling, LANE_GATE_LOAD_PER_CPU (1.5) times the cores (testing/FR-1348, deployment/FR-449), or, for a
-#   precommit while another seat is held, a heavy run of this account's queues is aged (`aged.json` refreshed within
+#   over the ceiling, LANE_GATE_LOAD_PER_CPU (1.5) times the cores, and the claim has no --wait (testing/FR-1348,
+#   deployment/FR-449), or, for a precommit while another seat is held, a heavy run of this account's queues is aged (`aged.json` refreshed within
 #   60 s, testing/FR-1408) and is named (deployment/FR-449), or, for a prepush or a step on a repository with more than
 #   one seat, heavy gates already hold all seats but one, which stays for light runs; the line names those heavy
 #   holders (deployment/FR-527). Each seat's lock names its gate. Exit 2, starting nothing: a
@@ -65,16 +71,25 @@ die() {
   exit 2
 }
 
-usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME] [--detach] < BUNDLE, lagrange-lane-gate REPO attach|status ID, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS]"
+usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME] [--detach|--wait] < BUNDLE, lagrange-lane-gate REPO attach|status ID, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS]"
 [ $# -ge 1 ] || die "$usage"
 repo="$1"
 shift
 gate="${1:-precommit}"
-detach=""
-if [ $# -eq 2 ] && [ "$2" = --detach ]; then
-  detach=1
-  set -- "$1"
-fi
+detach="" load_wait=""
+case "$gate" in
+  heavy | attach | status) ;;
+  *)
+    while [ $# -ge 2 ]; do
+      case "${!#}" in
+        --detach) detach=1 ;;
+        --wait) load_wait=1 ;;
+        *) break ;;
+      esac
+      set -- "${@:1:$(($# - 1))}"
+    done
+    ;;
+esac
 case "$gate" in
   heavy) ;;
   attach | status)
@@ -124,8 +139,9 @@ orphan="${LANE_GATE_ORPHAN_S:-300}"
 grace="${LANE_GATE_GRACE_S:-300}"
 max_precommit="${LANE_GATE_MAX_S_PRECOMMIT:-0}"
 max_heavy="${LANE_GATE_MAX_S_HEAVY:-0}"
+load_wait_s="${LANE_GATE_LOAD_WAIT_S:-7200}"
 for v in LANE_GATE_ORPHAN_S="$orphan" LANE_GATE_GRACE_S="$grace" LANE_GATE_MAX_S_PRECOMMIT="$max_precommit" \
-  LANE_GATE_MAX_S_HEAVY="$max_heavy"; do
+  LANE_GATE_MAX_S_HEAVY="$max_heavy" LANE_GATE_LOAD_WAIT_S="$load_wait_s"; do
   case "${v#*=}" in '' | *[!0-9]*) die "$v is not a whole number of seconds" ;; esac
 done
 # A light gate, a precommit or one of its steps alone (testing/FR-1476), runs outside `mix gatehouse.heavy`.
@@ -389,13 +405,26 @@ run_has_client() {
 # which ends the run (deployment/FR-446).
 #
 # With a wall time it also sends the entry ALRM at the deadline, which ends the run with 124 (deployment/FR-448).
+# A run that waits in the heavy queue (deployment/FR-560) has its deadline set at the queue's admission line, and the
+# watchdog sends USR1 at `queued_until` while that line has not come, which ends the run with 75.
 watch_client() {
-  local since nap
+  local since nap now
   trap - EXIT HUP INT TERM
   set +e
   while :; do
     nap="$poll"
-    if [ "$wall" -gt 0 ]; then
+    if [ "$queued_until" -gt 0 ]; then
+      now="$(date +%s)"
+      if grep -q '^heavy run [^ ]*: running$' "$lock/run.log" 2>/dev/null; then
+        queued_until=0
+        [ "$wall" -le 0 ] || deadline=$((now + wall))
+      else
+        nap=$((queued_until - now))
+        [ "$nap" -gt 0 ] || { kill -USR1 "$entry" 2>/dev/null; exit 0; }
+        [ "$nap" -le "$poll" ] || nap="$poll"
+      fi
+    fi
+    if [ "$queued_until" -eq 0 ] && [ "$wall" -gt 0 ]; then
       nap=$((deadline - $(date +%s)))
       [ "$nap" -gt 0 ] || { kill -ALRM "$entry" 2>/dev/null; exit 0; }
       [ "$nap" -le "$poll" ] || nap="$poll"
@@ -454,13 +483,13 @@ release_claim() {
   claiming=""
 }
 
-seat="" lock="" clone="" restore="" unit="" child="" copier="" watchdog="" owned="" endline="" joined="" probed="" wall=0 deadline=0
+seat="" lock="" clone="" restore="" unit="" child="" copier="" watchdog="" owned="" endline="" joined="" probed="" wall=0 deadline=0 queued_until=0
 incoming="$LANE_GATE_LOGS/lane-gate-$repo-incoming-$$.bundle"
 [ -z "$detached" ] || incoming="$rd/bundle"
 cleanup() {
   local code=$?
   trap - EXIT HUP INT TERM
-  trap '' USR2 ALRM
+  trap '' USR1 USR2 ALRM
   set +e
   if [ -n "$watchdog" ] && [ "$watchdog" -gt 0 ]; then
     kill "$watchdog" 2>/dev/null
@@ -498,6 +527,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'endline="lane-gate: seat $seat of $repo stopped, its client is gone"; exit 129' USR2
 trap 'endline="lane-gate: seat $seat of $repo ran over its wall time of $wall s; stopped"; exit 124' ALRM
+trap 'endline="lagrange-lane-gate: waited $load_wait_s s in the heavy queue on the load; the host is busy"; exit 75' USR1
 
 # The bundle is read and its tree probed in the first clone before any seat is taken, so a run of the same tree and
 # gate can be joined. The probe's ref is the entry's own and goes at once.
@@ -668,10 +698,19 @@ load="${loads%% *}"
 five="${loads#* }"
 idle="$(awk -v c="$cores" -v l="${load:-0}" 'BEGIN { i = c - l; if (i < 0) i = 0; printf "%d", i }')"
 ceiling="$(awk -v c="$cores" -v p="${LANE_GATE_LOAD_PER_CPU:-1.5}" 'BEGIN { printf "%g", c * p }')"
+# An attached heavy claim with --wait waits in the heavy queue instead (deployment/FR-560); the router reads the refusal
+# of one without it (deployment/FR-533).
+queue_wait=""
 if ! light_gate "$gate"; then
+  [ -z "$load_wait" ] || [ -n "$detached" ] || queue_wait=1
   if awk -v l="${five:-0}" -v c="$ceiling" 'BEGIN { exit !(l >= c) }'; then
-    printf 'lagrange-lane-gate: load %s at or over the ceiling %s of %s cores; the host is busy\n' "$five" "$ceiling" "$cores" >&2
-    exit "$busy"
+    if [ -n "$queue_wait" ]; then
+      printf 'lagrange-lane-gate: load %s at or over the ceiling %s of %s cores; the run waits in the heavy queue\n' \
+        "$five" "$ceiling" "$cores" >&2
+    else
+      printf 'lagrange-lane-gate: load %s at or over the ceiling %s of %s cores; the host is busy\n' "$five" "$ceiling" "$cores" >&2
+      exit "$busy"
+    fi
   fi
 elif [ "$idle" -lt "$floor" ]; then
   printf 'lagrange-lane-gate: %s idle cores of %s, below the floor of %s (load %s); the host is busy\n' \
@@ -734,10 +773,14 @@ esac
 # The unit writes the seat's run log, never the client's descriptor, and its exit to the lock; the copier sends the
 # log to the client and the watchdog watches it. In the background, so a hangup, a gone client or a stop reaches the
 # trap at once and stops the unit. systemd's own limit is the wall time plus the grace, so the entry stops the run
-# first and says why, and systemd still stops it when no entry is left (design D5).
+# first and says why, and systemd still stops it when no entry is left (design D5). A run that waits in the heavy queue
+# gets its deadline from the watchdog at admission, and systemd's limit adds the longest wait (deployment/FR-560).
 wall="$(max_of "$gate")"
 limit=()
-if [ "$wall" -gt 0 ]; then
+if [ -n "$queue_wait" ]; then
+  queued_until=$(($(date +%s) + load_wait_s))
+  [ "$wall" -le 0 ] || limit=(--property=RuntimeMaxSec=$((wall + load_wait_s + grace)))
+elif [ "$wall" -gt 0 ]; then
   deadline=$(($(date +%s) + wall))
   limit=(--property=RuntimeMaxSec=$((wall + grace)))
 fi
