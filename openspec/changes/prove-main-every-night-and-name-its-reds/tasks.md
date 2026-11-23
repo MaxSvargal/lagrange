@@ -1,6 +1,6 @@
 ## 1. Nightly start (`deployment/FR-1495`)
 
-- [ ] 1.1 Write `deployment/FR-1495/S1` and `S2` first in `packages/lagrange_host/test`, red on the base (silent `exit 1`, no restart). Then route every early exit of `lagrange-green` through `fail`, fall back to the state directory, and add the manager restart and its check to the role. Oracle: restoring `mkdir "$lock" || exit 1` keeps S1 red. {tokens: 40000}
+- [x] 1.1 Write `deployment/FR-1495/S1` and `S2` first in `packages/lagrange_host/test`, red on the base (silent `exit 1`, no restart). Then route every early exit of `lagrange-green` through `fail`, fall back to the state directory, and add the manager restart and its check to the role. Oracle: restoring `mkdir "$lock" || exit 1` keeps S1 red. {tokens: 40000}
   Verify: `mix test --include local_play packages/lagrange_host/test/loop_host_green_start_test.exs` passes, red on the base.
   Fault-injection: `mkdir "$lock" || exit 1` restored
   Caught-by: deployment/FR-1495/S1

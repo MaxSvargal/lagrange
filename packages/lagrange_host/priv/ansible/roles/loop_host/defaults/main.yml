@@ -13,7 +13,8 @@ lagrange_loop_claude_accounts: []
 # The users whose default sign-ins a row names, run as through lagrange-as, and the sudoers file that allows it (design D8).
 lagrange_loop_pool_users: "{{ lagrange_loop_claude_accounts | selectattr('user', 'defined') | map(attribute='user') | reject('equalto', lagrange_loop_owner.name) | unique | list }}"
 lagrange_loop_pool_sudoers: /etc/sudoers.d/lagrange-loop-pool
-# Former loop accounts whose loops the converge stops, and how long it waits for their running work (`deployment/FR-265`).
+# Former loop accounts whose loops the converge stops, and how long it waits for their running work (`deployment/FR-265`),
+# and for a loop account's heavy runs before it restarts the user manager (`deployment/FR-1495`).
 lagrange_loop_retired: []
 lagrange_loop_retire_wait: 3600
 lagrange_loop_mirror_root: /srv/git

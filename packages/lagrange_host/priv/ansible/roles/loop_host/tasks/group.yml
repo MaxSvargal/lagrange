@@ -19,3 +19,6 @@
   loop: "{{ [lagrange_loop_owner] }}"
   loop_control:
     label: "{{ item.name }}"
+
+- name: Each loop account's user manager holds the loop group (`deployment/FR-1495`)
+  ansible.builtin.import_tasks: user_manager.yml

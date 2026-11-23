@@ -1,0 +1,70 @@
+# Each loop account's running user manager holds the loop group, so the units it starts can write the mirrors: a
+# manager that started before its account joined the group is restarted once no heavy run of the account is held
+# (`deployment/FR-1495`).
+- name: The loop group's id
+  ansible.builtin.command:
+    argv: [getent, group, "{{ lagrange_loop_group }}"]
+  register: lagrange_mgr_group
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Each loop account's user manager without the loop group, restarted once no heavy run is held
+  ansible.builtin.command:
+    argv:
+      - sh
+      - -c
+      - |
+        acct=$1 gid=$2 limit=$3 apply=$4 as=$5
+        uid=$(getent passwd "$acct" | cut -d: -f3)
+        [ -n "$uid" ] || { echo none; exit 0; }
+        manager="user@$uid.service"
+        holds() {
+          pid=$(systemctl show -p MainPID --value "$manager" 2>/dev/null)
+          [ "${pid:-0}" != 0 ] || return 2
+          ps -o supgid= -p "$pid" | tr ', ' '\n\n' | grep -qx "$gid"
+        }
+        holds
+        case $? in
+          0) echo holds; exit 0 ;;
+          2) echo none; exit 0 ;;
+        esac
+        [ "$apply" = 1 ] || { echo "restarted: $manager"; exit 0; }
+        held() {
+          units=$("$as" -n "$acct" env "XDG_RUNTIME_DIR=/run/user/$uid" systemctl --user list-units \
+            --state=active,activating --plain --no-legend 'lagrange-prepush-*' 'gatehouse-heavy-*' \
+            lagrange-green-full.service) || { echo "its user manager does not answer"; return; }
+          printf '%s\n' "$units" | awk 'NF { print $1 }' | paste -sd, -
+        }
+        end=$(( $(date +%s) + limit ))
+        while busy=$(held); [ -n "$busy" ]; do
+          [ "$(date +%s)" -lt "$end" ] || { echo "lacks: still held after ${limit}s: $busy"; exit 0; }
+          sleep 1
+        done
+        systemctl restart "$manager" || { echo "lacks: systemctl restart $manager failed"; exit 0; }
+        echo "restarted: $manager"
+        if holds; then echo holds; else echo "lacks: its groups lack gid $gid after the restart"; fi
+      - sh
+      - "{{ item }}"
+      - "{{ lagrange_mgr_group.stdout.split(':')[2] }}"
+      - "{{ lagrange_loop_retire_wait }}"
+      - "{{ '0' if ansible_check_mode else '1' }}"
+      - "{{ lagrange_loop_as }}"
+  loop: "{{ [lagrange_loop_owner.name] + lagrange_loop_pool_users }}"
+  register: lagrange_mgr
+  changed_when: "lagrange_mgr.stdout_lines | select('match', 'restarted: ') | list | length > 0"
+  check_mode: false
+  when: lagrange_mgr_group.rc == 0
+
+- name: Read-back, each loop account's running user manager holds the loop group
+  ansible.builtin.assert:
+    that: (item.stdout_lines | last) in ['holds', 'none']
+    fail_msg: >-
+      the user manager of {{ item.item }} does not hold the loop group {{ lagrange_loop_group }}
+      ({{ (item.stdout_lines | last)[7:] }}), so the units it starts cannot write the mirrors;
+      converge again once its heavy runs end
+    quiet: true
+  loop: "{{ lagrange_mgr.results | default([]) | selectattr('stdout_lines', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: not ansible_check_mode
