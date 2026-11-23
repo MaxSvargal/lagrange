@@ -1,0 +1,20 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1517/S1
+    test: test/gatehouse/docker_reclaim_order_test.exs
+    app: gatehouse
+  - id: testing/FR-1517/S2
+    test: test/gatehouse/docker_reclaim_order_test.exs
+    app: gatehouse
+  - id: testing/FR-1517/S3
+    test: test/gatehouse/docker_reclaim_order_test.exs
+    app: gatehouse
+  - id: testing/FR-1517/S4
+    test: test/gatehouse/docker_reclaim_order_test.exs
+    app: gatehouse
+
