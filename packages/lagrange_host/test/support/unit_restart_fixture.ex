@@ -1,14 +1,11 @@
-# protects: a converge that moves a loop checkout's HEAD or runs its setup restarts the running unit once after a daemon-reload, leaves a stopped unit to the enable step and a quiet converge alone, and names a failed restart without failing (deployment/FR-284/S1 to S4)
-defmodule LagrangeHost.LoopHostUnitRestartTest do
-  use ExUnit.Case, async: true
-
-  @moduletag :local_play
-
-  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
+defmodule LagrangeHost.UnitRestartFixture do
+  @moduledoc """
+  The stub bins, mirror and converge of the `loop_host_unit_restart_*`
+  test parts (`deployment/FR-284`).
+  """
 
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
   @unit "lagrange-loop-demo.service"
-  @owner %{"name" => "dev1"}
 
   @bins %{
     "getent" => ~S|#!/bin/sh
@@ -42,7 +39,7 @@ done
 }
   }
 
-  defp git(args, opts \\ []) do
+  def git(args, opts \\ []) do
     {out, 0} =
       System.cmd("git", args,
         stderr_to_stdout: true,
@@ -62,9 +59,9 @@ done
 
   defp group, do: "id" |> System.cmd(["-gn"]) |> elem(0) |> String.trim()
   defp user, do: "id" |> System.cmd(["-un"]) |> elem(0) |> String.trim()
-  defp home(dir, name), do: Path.join([dir, "homes", name])
+  def home(dir, name), do: Path.join([dir, "homes", name])
 
-  defp seed_mirror(dir) do
+  def seed_mirror(dir) do
     mirror = Path.join(dir, "srv/git/demo.git")
     work = Path.join(dir, "work")
     File.mkdir_p!(Path.dirname(mirror))
@@ -76,7 +73,7 @@ done
     git(~w(push #{mirror} develop), cd: work)
   end
 
-  defp advance_mirror(dir) do
+  def advance_mirror(dir) do
     work = Path.join(dir, "work")
     File.write!(Path.join(work, "next"), "new\n")
     git(~w(add next), cd: work)
@@ -84,13 +81,13 @@ done
     git(~w(push #{Path.join(dir, "srv/git/demo.git")} develop), cd: work)
   end
 
-  defp unit_file(dir) do
+  def unit_file(dir) do
     path = Path.join(home(dir, "dev1"), ".config/systemd/user/#{@unit}")
     File.mkdir_p!(Path.dirname(path))
     File.write!(path, "[Service]\n")
   end
 
-  defp converge(dir, owner, opts \\ []) do
+  def converge(dir, owner, opts \\ []) do
     bin = Path.join(dir, "bin")
     File.mkdir_p!(bin)
 
@@ -161,99 +158,9 @@ done
     )
   end
 
-  defp log(dir), do: dir |> Path.join("log") |> File.read!() |> String.split("\n", trim: true)
+  def log(dir), do: dir |> Path.join("log") |> File.read!() |> String.split("\n", trim: true)
 
-  defp count(dir, pattern), do: dir |> log() |> Enum.count(&(&1 =~ pattern))
-  defp restarts(dir), do: count(dir, ~r/^systemctl --user restart #{@unit}/)
-  defp setups(dir), do: count(dir, "lagrange.loop setup")
-
-  setup %{tmp_dir: dir} do
-    seed_mirror(dir)
-    unit_file(dir)
-    {_, 0} = converge(dir, @owner)
-    :ok
-  end
-
-  describe "deployment/FR-284/S1" do
-    @describetag scenario: "deployment/FR-284/S1"
-
-    test "a moved checkout restarts the running unit once, after a daemon-reload", %{tmp_dir: dir} do
-      assert restarts(dir) == 0
-      advance_mirror(dir)
-      checkout = Path.join(home(dir, "dev1"), "loops/demo")
-
-      {out, 0} = converge(dir, @owner)
-
-      assert restarts(dir) == 1, out
-      green = git(~w(rev-parse develop), cd: Path.join(dir, "srv/git/demo.git"))
-      assert git(~w(rev-parse HEAD), cd: checkout) == green
-      assert {_, 1} = System.cmd("git", ~w(symbolic-ref -q HEAD), cd: checkout)
-
-      calls = dir |> log() |> Enum.filter(&(&1 =~ ~r/daemon-reload|restart/))
-      assert [reload, restart] = Enum.take(calls, -2)
-      assert reload =~ "daemon-reload"
-      assert restart =~ "restart #{@unit}"
-
-      {out, 0} = converge(dir, @owner)
-
-      assert restarts(dir) == 1, out
-    end
-  end
-
-  describe "deployment/FR-284/S2" do
-    @describetag scenario: "deployment/FR-284/S2"
-
-    test "a setup that ran restarts the running unit", %{tmp_dir: dir} do
-      before = setups(dir)
-
-      {out, 0} = converge(dir, Map.put(@owner, "lanes", 5))
-
-      assert setups(dir) == before + 1, out
-      assert restarts(dir) == 1, out
-    end
-  end
-
-  describe "deployment/FR-284/S3" do
-    @describetag scenario: "deployment/FR-284/S3"
-
-    test "a stopped unit is enabled and never restarted", %{tmp_dir: dir} do
-      File.rm!(Path.join(dir, "homes/on.dev1.#{@unit}"))
-      advance_mirror(dir)
-      starts = count(dir, ~r/^systemctl --user enable --now/)
-
-      {out, 0} = converge(dir, @owner)
-
-      assert count(dir, ~r/^systemctl --user enable --now/) == starts + 1, out
-      assert restarts(dir) == 0, out
-    end
-
-    test "a quiet converge touches nothing", %{tmp_dir: dir} do
-      reloads = count(dir, ~r/daemon-reload/)
-
-      {out, 0} = converge(dir, @owner)
-
-      assert restarts(dir) == 0, out
-      assert count(dir, ~r/daemon-reload/) == reloads, out
-    end
-
-    test "a check run restarts nothing", %{tmp_dir: dir} do
-      advance_mirror(dir)
-
-      {out, 0} = converge(dir, @owner, check: true)
-
-      assert restarts(dir) == 0, out
-    end
-  end
-
-  describe "deployment/FR-284/S4" do
-    @describetag scenario: "deployment/FR-284/S4"
-
-    test "a failed restart is named and does not fail the converge", %{tmp_dir: dir} do
-      advance_mirror(dir)
-
-      {out, 0} = converge(dir, @owner, restart_fails: true)
-
-      assert out =~ ~r/warning: the loop unit #{@unit} of dev1[^"]*Job for #{@unit} failed/s, out
-    end
-  end
+  def count(dir, pattern), do: dir |> log() |> Enum.count(&(&1 =~ pattern))
+  def restarts(dir), do: count(dir, ~r/^systemctl --user restart #{@unit}/)
+  def setups(dir), do: count(dir, "lagrange.loop setup")
 end

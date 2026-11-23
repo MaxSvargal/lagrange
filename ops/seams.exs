@@ -518,7 +518,7 @@
   "tmp_dir" => %{
     "packages/gatehouse/test/gatehouse/runners_test.exs" =>
       "runs the shipped format command in a project of its own, outside this repository's `.formatter.exs`",
-    "packages/gatehouse/test/mix/tasks/gatehouse_install_test.exs" =>
+    "packages/gatehouse/test/mix/tasks/gatehouse_install_phoenix_settings_test.exs" =>
       "`phx.new` makes a project that must sit outside this umbrella",
     "packages/gatehouse_openspec/test/claude_plugin_test.exs" =>
       "the hooks walk up to the nearest `.gatehouse.exs` and `mix.exs`, so the project sits outside this repository",
