@@ -204,7 +204,7 @@ defmodule LagrangeTestKit.TenantIsolation do
              [
                {{:count, name}, fn -> Ash.count(query.(), authorize?: false) end},
                {{:exists?, name}, fn -> Ash.exists(query.(), authorize?: false) end},
-               {{:get, name}, fn -> Ash.get(query.(), key(resource), authorize?: false) end}
+               {{:get, name}, fn -> Ash.get(resource, key(resource), authorize?: false) end}
              ]}
           end
 
