@@ -40,6 +40,7 @@ defmodule Gatehouse.OpenSpec.Approve do
 
   alias Gatehouse.OpenSpec.{
     DependencyMet,
+    DeriveContract,
     Escalation,
     Guards,
     Metadata,
@@ -81,7 +82,9 @@ defmodule Gatehouse.OpenSpec.Approve do
       {approved, refused} =
         names
         |> Enum.uniq()
-        |> Enum.map(&{&1, refusal(root, settings, {by, reapprove?}, changes[&1], rows[&1], &1)})
+        |> Enum.map(
+          &{&1, refusal(root, settings, {by, reapprove?, check?}, changes[&1], rows[&1], &1)}
+        )
         |> Enum.split_with(fn {_name, reason} -> reason == nil end)
 
       approved = for {name, nil} <- approved, do: changes[name]
@@ -148,7 +151,7 @@ defmodule Gatehouse.OpenSpec.Approve do
   defp refusal(_root, _settings, _by, nil, _row, name),
     do: {"approve.no_change", "no open change named #{name}"}
 
-  defp refusal(root, settings, {by, reapprove?}, change, row, _name) do
+  defp refusal(root, settings, {by, reapprove?, check?}, change, row, _name) do
     status = Metadata.text(change.metadata, "status")
 
     cond do
@@ -164,8 +167,8 @@ defmodule Gatehouse.OpenSpec.Approve do
       true ->
         case Validity.change(root, change.id, settings[:validate]) do
           :ok ->
-            contract_refusal(root, settings, change) || proposed_refusal(root, settings, change) ||
-              escalation(root, settings, by, change)
+            contract_refusal(root, settings, change, check?) ||
+              proposed_refusal(root, settings, change) || escalation(root, settings, by, change)
 
           {:error, reason} ->
             {"approve.invalid", "openspec validate --strict: " <> reason}
@@ -173,17 +176,41 @@ defmodule Gatehouse.OpenSpec.Approve do
     end
   end
 
-  defp contract_refusal(root, settings, change) do
+  defp contract_refusal(root, settings, change, check?) do
     proposed = settings[:proposed_contract]
 
     if proposed && Metadata.text(change.metadata, "skip_specs") != "true" &&
          Tasks.parse(change.tasks) != [] &&
          not File.regular?(Path.join([root, change.dir, proposed])) &&
          not File.regular?(Path.join([root, change.dir, "contract.yaml"])) do
-      {"approve.no_contract",
-       "has tasks and no #{proposed}: write #{Path.join(change.dir, proposed)} with status draft, " <>
-         "level, version, requires, resources and the scenarios with id, test and app (verification/FR-1187)"}
+      derive(root, change, Path.join(change.dir, proposed), check?)
     end
+  end
+
+  defp derive(root, change, path, check?) do
+    case DeriveContract.derive(root, change) do
+      {:ok, yaml} ->
+        unless check?, do: write_derived(root, path, yaml)
+        nil
+
+      {:unplaced, yaml, ids} ->
+        unless check?, do: write_derived(root, path, yaml)
+
+        {"approve.no_contract",
+         "no task's Verify line places #{Enum.join(ids, ", ")}: write the rest of #{path} " <>
+           "(verification/FR-1395)"}
+
+      :none ->
+        {"approve.no_contract",
+         "has tasks and no #{path}: write it with status draft, " <>
+           "level, version, requires, resources and the scenarios with id, test and app (verification/FR-1187)"}
+    end
+  end
+
+  defp write_derived(root, path, yaml) do
+    File.mkdir_p!(Path.dirname(Path.join(root, path)))
+    File.write!(Path.join(root, path), yaml)
+    IO.puts("derived #{path}:\n#{yaml}")
   end
 
   defp proposed_refusal(root, settings, change) do
