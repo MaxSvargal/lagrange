@@ -22,3 +22,12 @@ and the dimension it is short of.
 
 The package has no dependencies, so it builds as a Mix archive that loads
 before any project compiles.
+
+A gate alias takes its share with the door before anything compiles:
+
+```elixir
+precommit: ["gatehouse.door precommit", "gatehouse.run precommit"]
+```
+
+`mise install` builds and installs the archive at this checkout's
+version; without it, or at another version, the door exits 75.

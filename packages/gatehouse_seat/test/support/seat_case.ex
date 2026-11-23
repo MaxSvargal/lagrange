@@ -26,15 +26,32 @@ defmodule Gatehouse.SeatCase do
   def ebin, do: Path.join(Mix.Project.app_path(), "ebin")
 
   @doc "An OS process running `body` with this package on its code path; its output goes to the caller."
-  def os_process(body, env \\ []) do
+  def os_process(body, env \\ []),
+    do: spawn_os("elixir", ["-pa", ebin(), "-e", body], File.cwd!(), env)
+
+  @doc """
+  `mix args` run in `dir` with a clean gate environment: no inherited
+  deps path, Mix env or seat marker. An env value of `false` unsets it.
+  """
+  def mix_process(dir, args, env \\ []) do
+    clean =
+      for name <- ~w(MIX_DEPS_PATH MIX_BUILD_PATH MIX_EXS MIX_LOCKFILE GATEHOUSE_SEAT_HELD
+                     GATEHOUSE_GATE_SLOT GATEHOUSE_HEAVY_RUN),
+          do: {name, false}
+
+    spawn_os("mix", args, dir, clean ++ [{"MIX_ENV", "dev"} | env])
+  end
+
+  defp spawn_os(executable, args, dir, env) do
     port =
-      Port.open({:spawn_executable, System.find_executable("elixir")}, [
+      Port.open({:spawn_executable, System.find_executable(executable)}, [
         :binary,
         :exit_status,
         :stderr_to_stdout,
         {:line, 4096},
-        {:args, ["-pa", ebin(), "-e", body]},
-        {:env, for({k, v} <- env, do: {String.to_charlist(k), String.to_charlist(v)})}
+        {:cd, dir},
+        {:args, args},
+        {:env, for({k, v} <- env, do: {String.to_charlist(k), v && String.to_charlist(v)})}
       ])
 
     {:os_pid, pid} = Port.info(port, :os_pid)
@@ -54,10 +71,13 @@ defmodule Gatehouse.SeatCase do
     end
   end
 
-  def await_exit(%{port: port}, timeout \\ 60_000) do
+  def await_exit(proc, timeout \\ 60_000), do: proc |> await_output(timeout) |> elem(0)
+
+  @doc "The exit status and the lines printed until the exit."
+  def await_output(%{port: port} = proc, timeout \\ 120_000, lines \\ []) do
     receive do
-      {^port, {:data, _}} -> await_exit(%{port: port}, timeout)
-      {^port, {:exit_status, status}} -> status
+      {^port, {:data, {_, line}}} -> await_output(proc, timeout, [line | lines])
+      {^port, {:exit_status, status}} -> {status, lines |> Enum.reverse() |> Enum.join("\n")}
     after
       timeout -> raise "no exit in #{timeout} ms"
     end

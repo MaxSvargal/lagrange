@@ -153,6 +153,23 @@ Enforcement: the compile; the prune's existing tests move with it.
   a waiter whose process is gone is removed by the next reader. Task 3.1
   makes `HeavyRun.Queue` tickets this list, so the seat's package needs no
   dependency on `gatehouse`.
+- Until `declare-gatehouse-settings-in-one-schema` lands, the door reads
+  the `seat` object (and its `rungs` map of rung to kind) of
+  `<git common dir>/gatehouse/config.json`, else the defaults.
+- The archive pin sits in the door, not in `Gatehouse.Preflight`: a
+  preflight check would stop every gate, the commit hook's precommit
+  included, on a machine that has not run `mise install` yet, while the
+  door stops only the aliases that use it.
+- `mix gatehouse.install` writes the door form only for a rung the
+  settings seat, and no settings file seats one yet, so it writes the
+  plain aliases as before. `mix gatehouse.ladder` has only `--check`
+  until `give-every-repository-one-gate-ladder-and-lane-worker` adds
+  `--write`.
+- Lagrange's `test.affected`, `test.contracts`, `test.tiers`, `test.live`
+  and `openspec.check` take the door form now. `precommit` keeps
+  `GateSlot` for its offload (task 4.1) and `prepush`, `test.lanes` and
+  `gatehouse.handback` keep it for the heavy queue (task 3.2). A door run
+  inside a `GateSlot` or heavy-run holder takes no second share.
 
 ## Reuse record
 

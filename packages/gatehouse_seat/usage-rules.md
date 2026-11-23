@@ -17,3 +17,7 @@ memory part; it is a listening loopback port of the holder's process.
 - Do not hold a share by any other means than a held port, and do not
   write the records under `Gatehouse.Seat.dir/1` by hand.
 - Add no dependency to this package: it builds as a Mix archive.
+- Put `mix gatehouse.door <rung>` first in a gate alias, then the gate's
+  own command: `precommit: ["gatehouse.door precommit", "gatehouse.run
+  precommit"]`. Install the archive with `mise install` (the `postinstall`
+  hook), never by loading gate code from `mix.exs`.
