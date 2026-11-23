@@ -1,6 +1,8 @@
 ## 1. Declaration
 
-- [ ] 1.1 Add the `Lagrange.Resource.Invariants` extension: an `invariants` section with one `invariant` entity (`on`, `holds`, `after`, `keys`, `enforce`, `explain`, `scan`), and a verifier that names the invariant and the field or action when `holds` reads a field `on` lacks or `after` names an action the resource lacks; verify `platform/FR-127/S3`; oracle: a verifier that checks `after` but not the fields `holds` references lets `credit_left` compile.
+- [x] 1.1 Add the `Lagrange.Resource.Invariants` extension: an `invariants` section with one `invariant` entity (`on`, `holds`, `after`, `keys`, `enforce`, `explain`, `scan`), and a verifier that names the invariant and the field or action when `holds` reads a field `on` lacks or `after` names an action the resource lacks; verify `platform/FR-127/S3`; oracle: a verifier that checks `after` but not the fields `holds` references lets `credit_left` compile.
+  Fault-injection: packages/lagrange_resource/lib/lagrange/resource/invariants/verifiers/declarations.ex -- rows/3 answered no problem instead of checking the fields `holds` references
+  Caught-by: packages/lagrange_resource/test/lagrange/resource/invariants_test.exs:26 -- "a field `on` does not have does not compile"
 
 ## 2. Transaction path
 
