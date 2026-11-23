@@ -340,6 +340,9 @@ defmodule LagrangeTestKit do
   # loaded machine that queue outlasted the 60 s test timeout. Loading every
   # module of the suite's applications up front, in parallel, costs seconds
   # once (MEASURED 2026-11-05: 7894 modules, 5 s at load average 55).
+  # In batches, the loader's native scratch memory is one batch's, not the
+  # suite's (MEASURED 2026-11-24, axonn_web, 11743 modules: RSS 1.97 GB and
+  # 2.5 s at once, 0.8 GB and 1.8 s in batches of 200).
   defp preload do
     modules =
       for {app, _description, _version} <- Application.loaded_applications(),
@@ -347,8 +350,7 @@ defmodule LagrangeTestKit do
           do: module
 
     # A module that cannot load fails where a test calls it, as it would without this.
-    _loaded = Code.ensure_all_loaded(modules)
-    :ok
+    modules |> Enum.chunk_every(200) |> Enum.each(&Code.ensure_all_loaded/1)
   end
 
   # `--no-start` stopped these, and a restarted Logger forgets `config :logger, level:`.
