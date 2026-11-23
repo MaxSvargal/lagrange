@@ -504,18 +504,18 @@ defmodule Gatehouse.Tests.Lanes do
   @run_dir_ttl_s 24 * 3600
 
   # coding-loop/FR-692: calls `fun` with a new run directory `gl-<os pid>-<n>`
-  # under `tmp` and removes it when `fun` returns or raises. Public for its test.
+  # under `tmp` and removes it when `fun` returns. A run that raises (a red
+  # suite) keeps it, so the "full log at" paths it printed stay readable until
+  # `sweep_run_dirs/2` takes it (SCR-001 of admit-only-ready-worktrees).
+  # Public for its test.
   @doc false
   @spec with_run_dir(Path.t(), (Path.t() -> result)) :: result when result: term()
   def with_run_dir(tmp, fun) do
     dir = Path.join(tmp, "gl-#{System.pid()}-#{System.unique_integer([:positive])}")
     File.mkdir_p!(dir)
-
-    try do
-      fun.(dir)
-    after
-      File.rm_rf(dir)
-    end
+    result = fun.(dir)
+    File.rm_rf(dir)
+    result
   end
 
   # coding-loop/FR-692: removes each `gl-*` run directory under `tmp` last

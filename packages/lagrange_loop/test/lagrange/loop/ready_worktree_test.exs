@@ -139,7 +139,7 @@ defmodule Lagrange.Loop.ReadyWorktreeTest do
     assert File.dir?(other)
   end
 
-  test "a gate run's directory is removed when its run ends, red or green", %{dir: dir} do
+  test "a green run's directory is removed at its end, a red run keeps it for its logs", %{dir: dir} do
     seen =
       Lanes.with_run_dir(dir, fn run ->
         File.write!(Path.join(run, "lane.log"), "ok")
@@ -157,6 +157,6 @@ defmodule Lagrange.Loop.ReadyWorktreeTest do
     end
 
     assert_received {:run, run}
-    refute File.exists?(run)
+    assert File.exists?(run)
   end
 end
