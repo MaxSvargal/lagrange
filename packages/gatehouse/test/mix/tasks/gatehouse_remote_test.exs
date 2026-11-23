@@ -165,6 +165,7 @@ defmodule Mix.Tasks.GatehouseRemoteTest do
       tree: tree
     } do
       reply(dir, "lane-gate: run R1 of demo, gate prepush, tree #{tree}, running\nfirst\n", 255)
+      Config.put_scoped(:attach_window_ms, 0)
 
       {out, 255} = remote(["attach", "R1"])
 

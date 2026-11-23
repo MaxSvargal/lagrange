@@ -8,11 +8,20 @@ defmodule Mix.Tasks.Gatehouse.Remote do
       mix gatehouse.remote GATE [REF] [--seat NAME] [--detach] [--wait] [--hotfix]
       mix gatehouse.remote attach ID [--seat NAME]
       mix gatehouse.remote status ID [--seat NAME]
+      mix gatehouse.remote cancel ID [--seat NAME]
 
   GATE is `precommit`, `prepush` or `step:NAME`; REF defaults to the clean
   HEAD, else the working tree. The seat is one of
   `Gatehouse.HeavyRun.Remote.seats/1`, the first when none is named. An
   attach or status that reads an ended run records its verdict on its tree.
+
+  An attach whose connection drops reconnects, after 1 s and twice as long
+  each time up to 30 s, for up to ten minutes since the connection was last
+  up, printing only the log it has not printed yet; it exits with the run's
+  exit code, 69 when the seat holds no such run or names it lost, and 255
+  once ten minutes passed without a connection (`testing/FR-1502`). `cancel`
+  stops the run and every process of its heavy run, removes its ticket and
+  frees its seat, and exits with the seat's answer.
 
   `--hotfix` marks the host's heavy ticket, admitted first (`testing/FR-1499`).
 
@@ -29,6 +38,10 @@ defmodule Mix.Tasks.Gatehouse.Remote do
 
   @lost 255
   @busy 75
+  @gone 69
+  @first_retry_ms 1_000
+  @max_retry_ms 30_000
+  @window_ms 600_000
 
   @impl Mix.Task
   def run(args) do
@@ -40,7 +53,7 @@ defmodule Mix.Tasks.Gatehouse.Remote do
     root = Gatehouse.Config.root()
 
     case rest do
-      [verb, id] when verb in ["attach", "status"] ->
+      [verb, id] when verb in ["attach", "status", "cancel"] ->
         ask(seat(root, opts[:seat]), root, verb, id)
 
       [gate | ref] when length(ref) <= 1 ->
@@ -99,21 +112,91 @@ defmodule Mix.Tasks.Gatehouse.Remote do
     end
   end
 
+  defp ask(seat, root, "attach", id), do: attach(seat, root, id, 0, nil, @first_retry_ms)
+
+  defp ask(seat, _root, "cancel", id) do
+    {status, _lines} = Remote.follow(seat, ["cancel", id], nil)
+    done(status)
+  end
+
   defp ask(seat, root, verb, id) do
-    case Remote.follow(seat, [verb, id], nil) do
-      {@lost, _lines} when verb == "attach" ->
-        IO.puts(
-          "gatehouse.remote: lost the connection to #{seat.name}; run #{id} goes on, " <>
-            "attach again with: #{attach(id, seat)}"
-        )
+    {status, lines} = Remote.follow(seat, [verb, id], nil)
+    Remote.settle(seat, root, lines)
+    done(status)
+  end
 
-        exit({:shutdown, @lost})
+  # `seen` counts the run's log lines printed so far; `dropped` is when the
+  # connection was last up, nil before the first drop.
+  defp attach(seat, root, id, seen, dropped, retry_ms) do
+    {status, lines} = Remote.follow(seat, ["attach", id], nil, seen)
+    seen = max(seen, Enum.count(lines, &(not Remote.state_line?(&1))))
 
-      {status, lines} ->
+    case {state(lines, id), status} do
+      {"exit " <> code, _status} ->
+        Remote.settle(seat, root, lines)
+        done(String.to_integer(code))
+
+      {"lost", _status} ->
+        gone(seat, id)
+
+      {nil, 2} ->
+        if Enum.any?(lines, &String.contains?(&1, "no run #{id} of ")),
+          do: gone(seat, id),
+          else: done(2)
+
+      {_state, @lost} ->
+        now = System.monotonic_time(:millisecond)
+
+        {dropped, retry_ms} =
+          if lines == [] and dropped, do: {dropped, retry_ms}, else: {now, @first_retry_ms}
+
+        reconnect(seat, root, id, seen, dropped, retry_ms, window_ms() - (now - dropped))
+
+      {_state, status} ->
         Remote.settle(seat, root, lines)
         done(status)
     end
   end
+
+  defp reconnect(seat, _root, id, _seen, _dropped, _retry_ms, left) when left <= 0 do
+    IO.puts(
+      "gatehouse.remote: lost the connection to #{seat.name}; run #{id} goes on, " <>
+        "attach again with: #{attach(id, seat)}"
+    )
+
+    exit({:shutdown, @lost})
+  end
+
+  defp reconnect(seat, root, id, seen, dropped, retry_ms, left) do
+    wait = min(retry_ms, left)
+
+    IO.puts(
+      "gatehouse.remote: lost the connection to #{seat.name}; " <>
+        "reconnecting to run #{id} in #{Float.round(wait / 1000, 1)} s"
+    )
+
+    Process.sleep(wait)
+    attach(seat, root, id, seen, dropped, min(retry_ms * 2, @max_retry_ms))
+  end
+
+  defp state(lines, id) do
+    Enum.find_value(Enum.reverse(lines), fn line ->
+      case Regex.run(
+             ~r/^lane-gate: run #{Regex.escape(id)} of \S+, gate \S+, tree \S+, (.+)$/,
+             line
+           ) do
+        [_, state] -> state
+        _ -> nil
+      end
+    end)
+  end
+
+  defp gone(seat, id) do
+    Mix.shell().error("gatehouse.remote: #{seat.name} holds no live run #{id}; it is lost")
+    exit({:shutdown, @gone})
+  end
+
+  defp window_ms, do: Gatehouse.Config.override(:attach_window_ms) || @window_ms
 
   defp attach(id, seat), do: "mix gatehouse.remote attach #{id} --seat #{seat.name}"
 
@@ -135,7 +218,7 @@ defmodule Mix.Tasks.Gatehouse.Remote do
 
   defp usage do
     Mix.shell().error(
-      "usage: mix gatehouse.remote GATE [REF] [--seat NAME] [--detach] [--wait] [--hotfix] | attach ID | status ID"
+      "usage: mix gatehouse.remote GATE [REF] [--seat NAME] [--detach] [--wait] [--hotfix] | attach ID | status ID | cancel ID"
     )
 
     exit({:shutdown, 2})

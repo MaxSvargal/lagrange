@@ -43,6 +43,9 @@
 #   as hung up; its output, its run's log and its exit stay in the run directory. `attach ID` copies the run's log from
 #   its start and exits as the run exits, `status ID` prints its state; both print "lane-gate: run ID of REPO, gate
 #   GATE, tree TREE, STATE", STATE running, exit N or lost, an attach also once the run ended (deployment/FR-483).
+#   `cancel ID` cancels each heavy ticket the run's log names as queued, unless the run joined another's, gives the run
+#   30 s to end, then stops its unit, and prints its state line: exit 0 once the run ended, 1 while it still runs
+#   (testing/FR-1502).
 #   A detach removes run directories older than 7 days.
 #
 #   Exit 75, starting nothing: every seat is held (the holders are named), or, for a precommit, the idle cores, the
@@ -65,7 +68,7 @@ die() {
   exit 2
 }
 
-usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME] [--detach] [--hotfix] < BUNDLE, lagrange-lane-gate REPO attach|status ID, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS]"
+usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME] [--detach] [--hotfix] < BUNDLE, lagrange-lane-gate REPO attach|status|cancel ID, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status|cancel [ARGS]"
 [ $# -ge 1 ] || die "$usage"
 repo="$1"
 shift
@@ -82,7 +85,7 @@ while [ $# -ge 2 ]; do
 done
 case "$gate" in
   heavy) ;;
-  attach | status)
+  attach | status | cancel)
     [ $# -eq 2 ] || die "$usage"
     case "$2" in '' | *[!A-Za-z0-9-]*) die "$2 is not a run id" ;; esac
     ;;
@@ -103,7 +106,7 @@ conf="${LAGRANGE_LANE_GATE_CONF:-$HOME/.config/lagrange/lane-gate-$repo.env}"
 # while its checkout is back at the base (deployment/FR-457).
 if [ "$gate" = heavy ]; then
   shift
-  case "${1:-}" in seat | claim | renew | settle | status) ;; *) die "$usage" ;; esac
+  case "${1:-}" in seat | claim | renew | settle | status | cancel) ;; *) die "$usage" ;; esac
   cd "$LANE_GATE_CLONE" || die "no clone at $LANE_GATE_CLONE; converge the loop host"
   # The row env reaches the answer as it reaches a run, so a report names the heavy seats the host runs
   # (deployment/FR-458, testing/FR-1347).
@@ -315,7 +318,7 @@ runs="$LANE_GATE_LOGS/lane-gate-$repo-runs"
 
 # A detached run's state line (deployment/FR-483); a run whose entry is gone without an exit is lost, and one with no
 # entry yet is running for its first minute.
-if [ "$gate" = attach ] || [ "$gate" = status ]; then
+if [ "$gate" = attach ] || [ "$gate" = status ] || [ "$gate" = cancel ]; then
   rd="$runs/$2"
   [ -d "$rd" ] || die "no run $2 of $repo on this host"
   state() {
@@ -336,6 +339,34 @@ if [ "$gate" = attach ] || [ "$gate" = status ]; then
       "$(tr -d '[:space:]' 2>/dev/null < "$rd/tree" || printf -)" "$1"
   }
   now="$(state)"
+  if [ "$gate" = cancel ]; then
+    ended_within() {
+      local i=0
+      while [ "$(state)" = running ] && [ "$i" -lt "$(($1 * 10))" ]; do
+        sleep 0.1
+        i=$((i + 1))
+      done
+    }
+    if [ "$now" = running ]; then
+      if ! grep -q '^lane-gate: seat .*, attached$' "$rd/entry.log" 2>/dev/null; then
+        self="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
+        heavy=""
+        for hid in $(sed -n 's/^heavy run \([A-Za-z0-9-]*\): queued$/\1/p' "$rd/run.log" 2>/dev/null | sort -u); do
+          "$self" "$repo" heavy cancel "$hid" --note "lane-gate: run $2 of $repo cancelled" >&2 || true
+          heavy=1
+        done
+        [ -z "$heavy" ] || ended_within 30
+      fi
+      if [ "$(state)" = running ]; then
+        systemctl --user stop "lagrange-lane-gate-$repo-run-$2" 2>/dev/null || true
+        ended_within 60
+      fi
+      now="$(state)"
+    fi
+    line "$now" "$2"
+    [ "$now" != running ] || exit 1
+    exit 0
+  fi
   [ "$gate" = attach ] || { line "$now" "$2"; exit 0; }
   line "$now" "$2"
   copier=""
