@@ -9,9 +9,10 @@ defmodule Mix.Tasks.Gatehouse.Door do
   It runs from the installed `gatehouse_seat` archive, before any
   dependency compiles. It reads the seat's settings from
   `<git common dir>/gatehouse/config.json` (its `seat` object), never
-  `.gatehouse.exs`. A missing archive, or one at another version than the
-  project's `gatehouse_seat` dependency, exits 75 naming `mise install`. A
-  run inside a held share takes none.
+  `.gatehouse.exs`. Without the archive, or with one at another version
+  than the project's `gatehouse_seat` dependency, it prints one warning
+  naming `mise install` and the run goes on unseated. A run inside a held
+  share takes none.
   """
 
   use Mix.Task
@@ -36,8 +37,7 @@ defmodule Mix.Tasks.Gatehouse.Door do
         :ok
 
       problem = archive_problem() ->
-        Mix.shell().error(problem <> "; run `mise install` to install it")
-        exit({:shutdown, 75})
+        Mix.shell().error("seat: #{problem}; this run goes unseated; run `mise install`")
 
       true ->
         enter(rung, kind(flags[:kind] || kinds[rung]), settings)

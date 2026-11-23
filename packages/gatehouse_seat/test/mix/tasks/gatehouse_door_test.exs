@@ -98,15 +98,17 @@ defmodule Mix.Tasks.Gatehouse.DoorTest do
   end
 
   @tag scenario: "gates/FR-058/S3"
-  test "gates/FR-058/S3 a Mix home without the archive exits 75 naming mise install" do
+  test "gates/FR-058/S3 a Mix home without the archive runs the gate unseated with one warning" do
     opts = seat()
     dir = product(opts, [{:gatehouse_seat, path: Path.expand("../../..", __DIR__)}])
 
     run = mix_process(dir, ["precommit"], env(opts, archives(opts, false)))
     {status, output} = await_output(run)
 
-    assert status == 75, output
-    assert output =~ "mise install"
-    refute File.exists?(Path.join(opts[:state], "step"))
+    assert status == 0, output
+    assert [_warning] = Regex.scan(~r/mise install/, output)
+    assert output =~ "unseated"
+    assert File.read!(Path.join(opts[:state], "step")) == "ran"
+    assert Seat.holders(opts) == []
   end
 end

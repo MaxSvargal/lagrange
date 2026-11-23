@@ -8,5 +8,6 @@
 - `mix gatehouse.door <rung> [--kind heavy|gate|light]` takes the rung's
   share before the alias's next command compiles, from the installed
   archive and the `seat` object of `<git common dir>/gatehouse/config.json`
-  (`gates/FR-058`). A missing archive, or one at another version than the
-  project's `gatehouse_seat` dependency, exits 75 naming `mise install`.
+  (`gates/FR-058`). Without the archive, or with one at another version
+  than the project's `gatehouse_seat` dependency, it warns once naming
+  `mise install` and the run goes on unseated.

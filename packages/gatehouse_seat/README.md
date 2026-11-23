@@ -30,4 +30,5 @@ precommit: ["gatehouse.door precommit", "gatehouse.run precommit"]
 ```
 
 `mise install` builds and installs the archive at this checkout's
-version; without it, or at another version, the door exits 75.
+version; without it, or at another version, the door warns once and
+the run goes on unseated.

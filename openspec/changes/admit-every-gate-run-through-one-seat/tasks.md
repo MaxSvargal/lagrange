@@ -13,10 +13,12 @@
   Verify: `mix test test/mix/tasks/gatehouse_door_test.exs` in packages/gatehouse_seat, 2 passed twice (`gates/FR-058/S1`, `S3`), and `mix test test/gatehouse/ladder_check_test.exs` in packages/gatehouse, 1 passed (`S2`); red first with no `gatehouse.door` task and no `gatehouse.ladder` task. `mix openspec.check` at the root through the door form from an installed archive: exit 0.
   Fault-injection: the door evaluating `.gatehouse.exs` before its settings: S1 and S3 failed. The door taking the share after `Mix.Task.run("deps.loadpaths")`: S1 failed with the dependency compiled while the seat was full.
   Caught-by: `gates/FR-058/S1`, `gates/FR-058/S3`.
+  Note (2026-11-24, decided by the orchestrator, process): S3 changed by SCR-001; without the archive the door warns once naming `mise install` and the alias runs unseated, never exit 75. Verify after it: `gatehouse_door_test.exs` 2 passed twice, S3 red first on exit 75. Fault-injection: restoring `exit({:shutdown, 75})` failed S3. Caught-by: `gates/FR-058/S3`.
 
 ## 3. One queue
 
 - [ ] 3.1 Write `gates/FR-057/S1` to `S4` first in `packages/gatehouse_seat/test/gatehouse/seat_queue_test.exs`; red while `GateSlot.Arrival` and `HeavyRun.Arrival` keep two orders. Then route every wait through `Gatehouse.HeavyRun.Queue` with the starvation age (design D3), fold both arrival modules into the queue's order, print the wait reasons in `mix gatehouse.heavy status`, and add the source test that fails on a second `Arrival` module. Verify S1 to S4 and `testing/FR-1239` to `FR-1241` unchanged. Fault-injection plan: drop the starvation rule; S2 admits the small waiter and fails. Oracle: a strict first-come queue passes S1, S3 and S4 and fails S2 only when the big waiter is past the age, which S2 sets. {after: 1.2} {tokens: 90000}
+  Note (2026-11-24, decided by the orchestrator, process): fold `HeavyRun.Arrival` into the seat's order now and write S1 to S4; `mix gatehouse.heavy status` shows the seat through a `gatehouse` -> `gatehouse_seat` dependency; the source test that bans a second `Arrival` module exempts `packages/gatehouse/priv/mix/gate_slot.exs` by path, and task 5.1 deletes `GateSlot.Arrival` and the exemption.
 - [ ] 3.2 Write `gates/FR-059/S1` to `S3` first in `packages/gatehouse/test/gatehouse/gates_heavy_rung_test.exs`; red while `Gatehouse.Gates.main/2` holds the run through `HeavyRun.hold/2` without a ticket. Then make a `seat: :heavy` rung enqueue and wait by id from the door, keep the ticket on `SIGTERM`, and let a light rung take a light share without a ticket. Verify S1 to S3 and `testing/FR-1240/S1`. Fault-injection plan: cancel the ticket in the door's `SIGTERM` handler; S2's wait finds no `r2`. Oracle: a door that enqueues and waits but cancels on exit passes S1 and S3 and fails S2. {after: 2.1, 3.1} {tokens: 70000}
 
 ## 4. Targets and the host scripts
@@ -26,6 +28,7 @@
 ## 5. Deletions
 
 - [ ] 5.1 Delete `packages/gatehouse/priv/mix/gate_slot.exs`, `step_alias.exs` and `gate_alias.exs`, the `HeavyRun` port seats and host seats with `GATEHOUSE_HEAVY_RUNS`, `GATEHOUSE_HOST_HEAVY_RUNS` and `GATEHOUSE_GATE_SLOTS`, and their entries in the settings schema's variable table. Verify `mix compile --warnings-as-errors`, the suites of `gatehouse`, `gatehouse_seat` and `lagrange_host`, and that `mix gatehouse.ladder --check` reports no `Code.require_file`. {after: 4.1} {tokens: 50000} {no-behavior: deletions of code no path reaches after 2.1 to 4.1; the suites are the check}
+  Note (2026-11-24, decided by the orchestrator, process): this task also deletes `GateSlot.Arrival` and the `gate_slot.exs` exemption of the source test from task 3.1.
 
 ## 6. Gates
 

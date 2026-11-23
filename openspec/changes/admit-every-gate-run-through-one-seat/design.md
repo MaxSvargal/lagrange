@@ -157,9 +157,22 @@ Enforcement: the compile; the prune's existing tests move with it.
   the `seat` object (and its `rungs` map of rung to kind) of
   `<git common dir>/gatehouse/config.json`, else the defaults.
 - The archive pin sits in the door, not in `Gatehouse.Preflight`: a
-  preflight check would stop every gate, the commit hook's precommit
-  included, on a machine that has not run `mise install` yet, while the
-  door stops only the aliases that use it.
+  preflight check would refuse every gate, the commit hook's precommit
+  included, on a machine that has not run `mise install` yet.
+- Decided by the orchestrator, process, 2026-11-24: a machine without
+  the installed archive never fails a push or a gate. The door prints one
+  warning naming `mise install` and the command runs unseated in-process;
+  a version mismatch does the same (SCR-001).
+- Decided by the orchestrator, process, 2026-11-24: task 3.1 folds
+  `HeavyRun.Arrival` into the seat's order and leaves `GateSlot.Arrival`
+  to task 5.1, which deletes it with `gate_slot.exs`; the `gate_slot.exs`
+  copy loads before any compile, and `precommit` and `prepush` run through
+  it until tasks 3.2 and 4.1. The source test that bans a second `Arrival`
+  module exempts `gate_slot.exs` by path until 5.1 removes the exemption.
+- Decided by the orchestrator, process, 2026-11-24: `gatehouse` depends on
+  `gatehouse_seat`, which has no dependencies, so `mix gatehouse.heavy
+  status` reads the seat through its records API rather than reading its
+  files a second time.
 - `mix gatehouse.install` writes the door form only for a rung the
   settings seat, and no settings file seats one yet, so it writes the
   plain aliases as before. `mix gatehouse.ladder` has only `--check`
@@ -188,11 +201,11 @@ archive pin of `gates/FR-055`). Checked and not reused:
 ## Risks / Trade-offs
 
 - [Two copies of `Gatehouse.Seat` on the code path] -> the preflight
-  pins the archive to the dependency's version; a mismatch stops the run
-  with exit 75.
-- [A person without the archive cannot run a gate] -> the alias exits
-  75 naming `mise install`; plain `mix gatehouse.run <rung>` still runs
-  unadmitted for debugging.
+  pins the archive to the dependency's version; a mismatch warns and the
+  run goes on unseated.
+- [A machine without the archive runs its gates unseated] -> the door
+  prints one warning naming `mise install` and the alias goes on
+  (SCR-001); the run is not admitted, so it can overload the machine.
 - [Folding the host queue loses a supersede rule a lane relies on] ->
   task 4.1 lists each rule of `lagrange-prepush` and maps it to a queue
   behaviour or drops it with a reason.
@@ -269,7 +282,8 @@ queued run never waits on its own ticket.
 
 ### Failure and degraded mode
 
-A missing archive exits 75 naming `mise install`. A target that does not
+A missing archive warns once naming `mise install` and the run goes on
+unseated (SCR-001). A target that does not
 answer is passed over and named. A corrupt record is ignored with a
 warning and the port decides.
 
