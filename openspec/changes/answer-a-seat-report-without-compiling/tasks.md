@@ -1,9 +1,10 @@
 ## 1. A tie goes remote (`testing/FR-1516`)
 
-- [ ] 1.1 Change the `Enum.min_by` key in `Gatehouse.HeavyRun.Route.decide/4` to `{finish, where == :local, -free(report)}`, update its moduledoc, and rewrite the tie test at `heavy_route_test.exs:164` to `testing/FR-1516/S1` and add S2. Verify: `cd packages/gatehouse && mix test test/gatehouse/heavy_route_test.exs test/gatehouse/gate_slot_heavy_route_test.exs`. Oracle: S1 fails with the old key. {tokens: 30000}
+- [x] 1.1 Change the `Enum.min_by` key in `Gatehouse.HeavyRun.Route.decide/4` to `{finish, where == :local, -free(report)}`, update its moduledoc, and rewrite the tie test at `heavy_route_test.exs:164` to `testing/FR-1516/S1` and add S2. Verify: `cd packages/gatehouse && mix test test/gatehouse/heavy_route_test.exs test/gatehouse/gate_slot_heavy_route_test.exs`. Oracle: S1 fails with the old key. {tokens: 30000}
   Verify: `cd packages/gatehouse && mix test test/gatehouse/heavy_route_test.exs test/gatehouse/gate_slot_heavy_route_test.exs`, 14 passed.
   Fault-injection: packages/gatehouse/lib/gatehouse/heavy_run/route.ex -- the sort key back to `where != :local`
-  Caught-by: packages/gatehouse/test/gatehouse/heavy_route_test.exs -- "a tie goes to the remote seat, and an overloaded seat loses to one under its ceiling"
+  Caught-by: packages/gatehouse/test/gatehouse/heavy_route_test.exs:169 -- "a tie goes to the remote seat, and an overloaded seat loses to one under its ceiling" (13 of 14 passed on the old key)
+  Verify run 2026-11-24: the two files and `gates_overload_test.exs`, `heavy_pull_test.exs`, `lane_gate_keepalive_test.exs`, 26 passed.
 
 ## 2. The converge makes the stores (`deployment/FR-568`)
 
