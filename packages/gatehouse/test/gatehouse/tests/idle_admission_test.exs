@@ -250,16 +250,40 @@ defmodule Gatehouse.Tests.IdleAdmissionTest do
     end
   end
 
+  # An idle reader of `cores` that answers once the test sends it `:go`, so
+  # the takes sent meanwhile all wait before the pool reads it.
+  defp gated(cores) do
+    {:ok, idle} = Agent.start_link(fn -> cores end)
+    Agent.cast(idle, fn cores -> receive do: (:go -> cores) end)
+    {idle, fn -> Agent.get(idle, & &1) end}
+  end
+
   @tag scenario: "testing/FR-1492/S1"
   test "the first pass admits within the idle cores" do
-    pool = pool(fn -> 16 end, settle: 60_000)
+    {idle, reader} = gated(16)
+    pool = pool(reader, settle: 60_000)
     for n <- 1..7, do: lane(pool, n)
+    send(idle, :go)
 
-    # 16 idle less the headroom of 2: the first lane's cases come from 14
-    # cores, and those 14 leave no core for a second lane.
-    assert granted(300) == [{1, Budget.lane_cases(14)}]
-    assert %{held: [_], waiting: waiting} = status(pool)
-    assert length(waiting) == 6
+    # 16 idle less the headroom of 2 leave 14, an even share of 2 for each of
+    # the seven, so all seven start on the cases of 2 cores and hold 14.
+    assert granted(300) |> Enum.sort() == for(n <- 1..7, do: {n, Budget.lane_cases(2)})
+    assert %{held: held, waiting: [], settling: settling} = status(pool)
+    assert length(held) == 7
+    assert settling <= 14
+  end
+
+  test "a finished lane gives back the cores it was granted" do
+    pool = pool(fn -> 16 end, settle: 60_000)
+    lane(pool, :keep, @gb, :plain)
+    big = lane(pool, :big)
+    assert started(200) == [:big, :keep]
+
+    lane(pool, :next)
+    assert started(200) == []
+
+    send(pool, {:give, big})
+    assert started(200) == [:next]
   end
 
   @tag scenario: "testing/FR-1492/S2"

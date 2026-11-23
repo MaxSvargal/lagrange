@@ -17,6 +17,10 @@ defmodule Gatehouse.Tests.LiveAdmissionTest do
     agent
   end
 
+  # Holds the reader until the test sends `idle` `:go`, so the takes sent
+  # meanwhile all wait before the pool reads it and share its room.
+  defp hold(idle), do: Agent.cast(idle, fn value -> receive do: (:go -> value) end)
+
   defp pool(idle, opts \\ []) do
     Lanes.slot_pool(
       Keyword.merge(
@@ -150,9 +154,12 @@ defmodule Gatehouse.Tests.LiveAdmissionTest do
   # the test, so the room the admitted lanes take stays counted.
   @tag scenario: "testing/FR-1312/S4"
   test "memory still binds a slice owed most of the host" do
-    pool = pool(reader({0, 12}), free: fn -> 4 * @gb end, settle: 60_000)
+    idle = reader({0, 12})
+    pool = pool(idle, free: fn -> 4 * @gb end, settle: 60_000)
 
-    lanes = for n <- 1..10, do: {"l#{n}", lane(pool, n, :plain)}
+    hold(idle)
+    lanes = for n <- 1..10, do: {"l#{n}", lane(pool, n)}
+    send(idle, :go)
     assert started_n(4) == [1, 2, 3, 4]
     assert started(300) == []
 
@@ -233,9 +240,12 @@ defmodule Gatehouse.Tests.LiveAdmissionTest do
   end
 
   test "the machine cap holds however many cores are idle" do
-    pool = pool(reader(64), cap: 2)
+    idle = reader(64)
+    pool = pool(idle, cap: 2)
 
-    for n <- 1..3, do: lane(pool, n, :plain)
+    hold(idle)
+    for n <- 1..3, do: lane(pool, n)
+    send(idle, :go)
     assert started(300) == [1, 2]
   end
 

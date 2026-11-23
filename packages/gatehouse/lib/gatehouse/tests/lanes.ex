@@ -1415,8 +1415,9 @@ defmodule Gatehouse.Tests.Lanes do
   # the settle window must cover a lane's cost either way, and one lane
   # always starts when none runs. A `{:take, lane, cost, :sized}` (or
   # `{:take, lane, cost, :sized, scenarios, settle}`) is answered
-  # `{:slot, cases}`, the `--max-cases` of `testing/FR-901` over the cores
-  # those leave at that lane's start (nil without a reading), the cases of
+  # `{:slot, cases}`, the `--max-cases` of `testing/FR-901` over its share of
+  # the cores those leave at that lane's start, an even split among the takes
+  # waiting then and at least 2 (nil without a reading), the cases of
   # the held lanes together within `db_cases:`; a plain take is answered
   # `:slot`. `load:` (a reader of `load_reader/1`'s shape) holds a further
   # lane, pinned or not, while it names a reason; the first lane starts whatever it says
@@ -1487,14 +1488,9 @@ defmodule Gatehouse.Tests.Lanes do
     %{state | idle_queued: idle_queued, lane_ms: lane_ms, last: now}
   end
 
-  defp handle(state, {:take, lane, cost, :sized, scenarios, settle}),
-    do: state |> enqueue({lane, cost, true, scenarios, settle}) |> admit()
-
-  defp handle(state, {:take, lane, cost, :sized}),
-    do: state |> enqueue({lane, cost, true, nil, nil}) |> admit()
-
-  defp handle(state, {:take, lane, cost}),
-    do: state |> enqueue({lane, cost, false, nil, nil}) |> admit()
+  defp handle(state, {:take, _, _, :sized, _, _} = take), do: take(state, take)
+  defp handle(state, {:take, _, _, :sized} = take), do: take(state, take)
+  defp handle(state, {:take, _, _} = take), do: take(state, take)
 
   defp handle(state, {:take, lane}) do
     send(self(), {:take, lane, Gatehouse.Budget.cost("lane")})
@@ -1527,7 +1523,27 @@ defmodule Gatehouse.Tests.Lanes do
   defp handle(state, :reset_peak), do: %{state | peak: map_size(state.held), held_by: nil}
   defp handle(state, _other), do: state
 
-  defp enqueue(state, item), do: Map.update!(state, :waiting, &:queue.in(item, &1))
+  defp take(state, take), do: state |> enqueue(take) |> queued() |> admit()
+
+  # testing/FR-1492: the takes already sent queue before any is admitted, so
+  # each is sized against all of them.
+  defp queued(state) do
+    receive do
+      {:take, _, _, :sized, _, _} = take -> state |> enqueue(take) |> queued()
+      {:take, _, _, :sized} = take -> state |> enqueue(take) |> queued()
+      {:take, _, _} = take -> state |> enqueue(take) |> queued()
+    after
+      0 -> state
+    end
+  end
+
+  defp enqueue(state, take), do: Map.update!(state, :waiting, &:queue.in(item(take), &1))
+
+  defp item({:take, lane, cost, :sized, scenarios, settle}),
+    do: {lane, cost, true, scenarios, settle}
+
+  defp item({:take, lane, cost, :sized}), do: {lane, cost, true, nil, nil}
+  defp item({:take, lane, cost}), do: {lane, cost, false, nil, nil}
 
   defp release(state, lane),
     do: %{
@@ -1542,6 +1558,7 @@ defmodule Gatehouse.Tests.Lanes do
       held: Map.keys(state.held),
       waiting: for({lane, _, _, _, _} <- :queue.to_list(state.waiting), do: lane),
       idle: idle_cores(state),
+      settling: settling(state),
       reading: reading(state),
       idle_queued: state.idle_queued,
       lane_ms: state.lane_ms,
@@ -1607,7 +1624,8 @@ defmodule Gatehouse.Tests.Lanes do
 
   defp room(state, cost, scenarios) do
     cores = idle_cores(state)
-    grant = cores && max(trunc(cores - settling(state) - state.headroom), 0)
+    room = cores && max(trunc(cores - settling(state) - state.headroom), 0)
+    grant = room && min(max(div(room, :queue.len(state.waiting)), 2), room)
     cases = grant && min(Gatehouse.Budget.lane_cases(grant), db_room(state))
 
     cond do
