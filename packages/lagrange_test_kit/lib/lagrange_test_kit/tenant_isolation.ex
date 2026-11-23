@@ -117,6 +117,138 @@ defmodule LagrangeTestKit.TenantIsolation do
     end
   end
 
+  @doc """
+  Runs, with no tenant, every read the resources `assert_isolated/2` selects
+  offer: each read action, and a count, an existence check and a get by
+  primary key through the primary read (`testing/FR-1086`). Each must end in
+  an error naming the missing tenant; any other outcome, an empty result
+  included, fails naming the resource and the read. No row is seeded.
+
+  Returns `%{checked: [{resource, read}], skipped: [{resource, reason}],
+  global: [resource]}`, where a read through the primary read is
+  `{:count, action}`, `{:exists?, action}` or `{:get, action}`, and a resource
+  whose multitenancy is `global? true` is listed and not run. Options:
+  `resources:` and `skip:`, as for `assert_isolated/2`.
+
+      test "no resource is read without a tenant" do
+        LagrangeTestKit.TenantIsolation.assert_tenant_required([MyApp.Catalog])
+      end
+  """
+  def assert_tenant_required(domains, opts \\ []) do
+    {global, resources} =
+      domains |> resources(opts) |> Enum.split_with(&Ash.Resource.Info.multitenancy_global?/1)
+
+    results = Enum.flat_map(resources, &tenantless(&1, Keyword.get(opts, :skip, [])))
+    skipped = for {:skipped, resource, reason} <- results, do: {resource, reason}
+    checked = for {:refused, resource, read} <- results, do: {resource, read}
+
+    for {resource, reason} <- skipped,
+        do: IO.puts("tenant required: skipped #{inspect(resource)}: #{reason}")
+
+    case for({:answered, resource, read, how} <- results, do: {resource, read, how}) do
+      [] when checked == [] ->
+        empty("checked no read", domains, skipped)
+
+      [] ->
+        %{checked: checked, skipped: skipped, global: global}
+
+      answered ->
+        flunk(
+          "tenant required: these reads do not refuse a missing tenant:" <>
+            Enum.map_join(answered, fn {resource, read, how} ->
+              "\n  #{inspect(resource)} #{inspect(read)} #{how}"
+            end)
+        )
+    end
+  end
+
+  defp tenantless(resource, skip) do
+    case List.keyfind(skip, resource, 0) do
+      {resource, reason} ->
+        [{:skipped, resource, reason}]
+
+      nil ->
+        for({read, run} <- reads(resource), do: refusal(resource, read, run)) ++
+          aggregates(resource)
+    end
+  end
+
+  defp reads(resource) do
+    for %{type: :read} = action <- Ash.Resource.Info.actions(resource) do
+      {action.name,
+       with {:ok, input} <- generate(resource, action) do
+         {:ok,
+          fn ->
+            resource
+            |> Ash.Query.for_read(action.name, input)
+            |> Ash.read([authorize?: false] ++ page(action))
+          end}
+       end}
+    end
+  end
+
+  defp page(%{pagination: %{required?: true, default_limit: nil}}), do: [page: [limit: 1]]
+  defp page(_action), do: []
+
+  defp aggregates(resource) do
+    case Ash.Resource.Info.primary_action(resource, :read) do
+      nil ->
+        []
+
+      %{name: name} = action ->
+        runs =
+          with {:ok, input} <- generate(resource, action) do
+            query = fn -> Ash.Query.for_read(resource, name, input) end
+
+            {:ok,
+             [
+               {{:count, name}, fn -> Ash.count(query.(), authorize?: false) end},
+               {{:exists?, name}, fn -> Ash.exists(query.(), authorize?: false) end},
+               {{:get, name}, fn -> Ash.get(query.(), key(resource), authorize?: false) end}
+             ]}
+          end
+
+        case runs do
+          {:ok, runs} -> for {read, run} <- runs, do: refusal(resource, read, {:ok, run})
+          {:error, reason} -> [{:skipped, resource, reason}]
+        end
+    end
+  end
+
+  defp key(resource) do
+    for name <- Ash.Resource.Info.primary_key(resource), into: %{} do
+      %{type: type, constraints: constraints} = Ash.Resource.Info.attribute(resource, name)
+      {name, type |> Ash.Type.generator(constraints) |> Enum.at(0)}
+    end
+  end
+
+  defp refusal(resource, _read, {:error, reason}), do: {:skipped, resource, reason}
+
+  defp refusal(resource, read, {:ok, run}) do
+    case attempt(run) do
+      {:error, error} ->
+        if tenant_required?(error),
+          do: {:refused, resource, read},
+          else: {:answered, resource, read, "failed for another reason: #{message(error)}"}
+
+      _answer ->
+        {:answered, resource, read, "answered without a tenant"}
+    end
+  end
+
+  defp attempt(run) do
+    run.()
+  rescue
+    error -> {:error, error}
+  end
+
+  defp tenant_required?(%Ash.Error.Invalid.TenantRequired{}), do: true
+
+  defp tenant_required?(%{errors: errors}) when is_list(errors),
+    do: Enum.any?(errors, &tenant_required?/1)
+
+  defp tenant_required?(_error), do: false
+
   defp resources(domains, opts) do
     Keyword.get_lazy(opts, :resources, fn ->
       for domain <- domains,
