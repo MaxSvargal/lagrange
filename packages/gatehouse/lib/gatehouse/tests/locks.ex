@@ -111,9 +111,11 @@ defmodule Gatehouse.Tests.Locks do
   The root `mix.lock`'s part of the keys of `graph` (`testing/FR-1501`):
   `hashes` of each entry, `files` naming for each project file the files of
   a git dependency at its locked revision that define a module it
-  references, with their templates, and `apps` naming for each app
-  directory the lock entries it reaches whose files `deps/` cannot show,
-  such as a Hex package. An unreadable lock keys itself into every app.
+  references, each hashed over the files it reaches inside the
+  dependencies, and `apps` naming for each app directory the lock entries
+  it reaches whose files `deps/` cannot show, such as a Hex package, and
+  the migrations of each git dependency it reaches. An unreadable lock keys
+  itself into every app.
   """
   def keys(graph, cache) do
     apps = graph.tests |> Enum.map(&Settings.app_dir(graph.settings, &1)) |> Enum.uniq()
@@ -125,31 +127,42 @@ defmodule Gatehouse.Tests.Locks do
         git = MapSet.new(trees, &elem(&1, 0))
 
         wide =
-          for {name, entry} <- lock,
-              not MapSet.member?(git, to_string(name)),
-              into: %{},
-              do: {to_string(name), {"mix.lock #{name}", sha256(:erlang.term_to_binary(entry))}}
+          for({name, entry} <- lock, not MapSet.member?(git, to_string(name)), do: {name, entry})
+          |> Enum.map(fn {name, entry} ->
+            {to_string(name), "mix.lock #{name}", sha256(:erlang.term_to_binary(entry))}
+          end)
 
-        {hashes, defs, owned} = dep_files(trees, cache)
+        migrations =
+          for {name, _dir, _rev, _subdir, blobs} <- trees,
+              files = Enum.filter(blobs, &migration?(elem(&1, 0))),
+              files != [],
+              do: {name, "deps/#{name} migrations", files |> Enum.sort() |> term_hash()}
+
+        {hashes, defs} = dep_files(trees, cache)
         reached = reached(graph, lock)
+        by_app = wide ++ migrations
 
         %{
-          hashes: Map.merge(hashes, Map.new(Map.values(wide))),
-          files: referencing(graph.names, defs, owned),
+          hashes:
+            Map.merge(hashes, Map.new(by_app, fn {_name, entry, hash} -> {entry, hash} end)),
+          files: referencing(graph.names, defs),
           apps:
             Map.new(apps, fn app ->
-              {app, for({name, {entry, _}} <- wide, reaches?(reached[app], name), do: entry)}
+              {app, for({name, entry, _} <- by_app, reaches?(reached[app], name), do: entry)}
             end)
         }
 
       :error ->
-        hash = path |> RawFile.read() |> :erlang.term_to_binary() |> sha256()
+        hash = path |> RawFile.read() |> term_hash()
         %{hashes: %{"mix.lock" => hash}, files: %{}, apps: Map.new(apps, &{&1, ["mix.lock"]})}
     end
   end
 
-  # `{name, dir, rev, [{path, blob}]}` of a git entry whose checkout holds
-  # its revision.
+  defp migration?(path), do: String.contains?("/" <> path, "/priv/repo/migrations/")
+  defp term_hash(term), do: term |> :erlang.term_to_binary() |> sha256()
+
+  # `{name, dir, rev, subdir, [{path, blob}]}` of a git entry whose checkout
+  # holds its revision.
   defp tree(root, name, {:git, _url, rev, opts}) when is_list(opts) do
     dir = Path.join([root, "deps", to_string(name)])
 
@@ -161,7 +174,7 @@ defmodule Gatehouse.Tests.Locks do
               [_mode, "blob", blob] <- [String.split(meta, " ")],
               do: {path, blob}
 
-        {to_string(name), dir, rev, blobs}
+        {to_string(name), dir, rev, opts[:subdir], blobs}
 
       _ ->
         nil
@@ -172,44 +185,98 @@ defmodule Gatehouse.Tests.Locks do
 
   @templates ~w(.heex .eex)
 
-  # Each dependency file's hash, the files defining each module, and each
-  # `.ex` file with the templates beside or embedded in it: one named like
-  # it, one its `embed_templates` matches, one a string of it names. A
-  # template none of them claims counts for every `.ex` file of its
-  # directory, else of its dependency.
+  # Each dependency `.ex` file's hash over its own bytes, the files it
+  # claims, and the hashes of the dependency files whose modules it names,
+  # and the files defining each module. A file claims the templates named
+  # like it, matched by its `embed_templates`, or named by one of its
+  # strings, and any other file of its dependency a string names, such as
+  # an `@external_resource`. A template none claims counts for every `.ex`
+  # file of its directory, else of its dependency.
   defp dep_files(trees, cache) do
+    blobs =
+      for {name, _dir, _rev, _subdir, list} <- trees,
+          {path, blob} <- list,
+          into: %{},
+          do: {"deps/#{name}/#{path}", blob}
+
     sources =
-      for {name, dir, rev, blobs} <- trees,
-          {path, blob} <- blobs,
+      for {name, dir, rev, _subdir, list} <- trees,
+          {path, blob} <- list,
           Path.extname(path) == ".ex",
           do: {"deps/#{name}/#{path}", {blob, fn -> source(dir, rev, path, blob) end}}
 
     scans = Closure.source_scans(Enum.map(sources, &elem(&1, 1)), cache)
     scan_of = Map.new(sources, fn {key, {blob, _read}} -> {key, scans[blob]} end)
 
-    hashes =
-      for {name, _dir, _rev, blobs} <- trees,
-          {path, blob} <- blobs,
-          Path.extname(path) in [".ex" | @templates],
-          into: %{},
-          do: {"deps/#{name}/#{path}", blob}
-
     defs =
       for({key, scan} <- scan_of, module <- scan.defs, do: {module, key})
       |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
 
-    templates = for {key, _} <- hashes, Path.extname(key) in @templates, do: key
-    {hashes, defs, owners(scan_of, templates)}
+    templates = for {key, _} <- blobs, Path.extname(key) in @templates, do: key
+    owned = owners(scan_of, templates, blobs, roots(trees))
+
+    edges =
+      Map.new(scan_of, fn {key, scan} ->
+        {key,
+         scan.refs |> Enum.flat_map(&Closure.resolve(&1, defs)) |> Enum.uniq() |> List.delete(key)}
+      end)
+
+    content =
+      Map.new(scan_of, fn {key, _scan} ->
+        {key, for(file <- Enum.uniq([key | owned[key] || []]), do: "#{file}\0#{blobs[file]}\n")}
+      end)
+
+    {merkle(edges, content), defs}
   end
 
-  defp owners(scan_of, templates) do
-    listed = MapSet.new(templates)
+  defp roots(trees) do
+    Map.new(trees, fn {name, _dir, _rev, subdir, _list} ->
+      {"deps/#{name}", Path.join(["deps", name | List.wrap(subdir)])}
+    end)
+  end
+
+  # Each vertex of `edges` with a hash over the `content` of every vertex it
+  # reaches, built over the strongly connected components, sinks first.
+  defp merkle(edges, content) do
+    graph = :digraph.new()
+
+    try do
+      Enum.each(edges, fn {vertex, _} -> :digraph.add_vertex(graph, vertex) end)
+      for {vertex, outs} <- edges, out <- outs, do: :digraph.add_edge(graph, vertex, out)
+      condensed = :digraph_utils.condensation(graph)
+
+      try do
+        condensed
+        |> :digraph_utils.topsort()
+        |> Enum.reverse()
+        |> Enum.reduce(%{}, fn component, hashes ->
+          own = component |> Enum.flat_map(&content[&1]) |> Enum.sort()
+
+          below =
+            condensed
+            |> :digraph.out_neighbours(component)
+            |> Enum.map(&hashes[&1])
+            |> Enum.sort()
+
+          Map.put(hashes, component, sha256([own, 0 | below]))
+        end)
+        |> Enum.flat_map(fn {component, hash} -> Enum.map(component, &{&1, hash}) end)
+        |> Map.new()
+      after
+        :digraph.delete(condensed)
+      end
+    after
+      :digraph.delete(graph)
+    end
+  end
+
+  defp owners(scan_of, templates, blobs, roots) do
     by_stem = Enum.group_by(templates, &{Path.dirname(&1), stem(&1)})
 
     claims =
       for {source, scan} <- scan_of,
-          template <- claimed(source, scan, templates, listed, by_stem),
-          do: {template, source}
+          file <- claimed(source, scan, templates, blobs, by_stem, roots),
+          do: {file, source}
 
     claimed = MapSet.new(claims, &elem(&1, 0))
     by_dir = scan_of |> Map.keys() |> Enum.group_by(&Path.dirname/1)
@@ -224,7 +291,7 @@ defmodule Gatehouse.Tests.Locks do
     Enum.group_by(claims ++ unclaimed, &elem(&1, 1), &elem(&1, 0))
   end
 
-  defp claimed(source, scan, templates, listed, by_stem) do
+  defp claimed(source, scan, templates, blobs, by_stem, roots) do
     dir = Path.dirname(source)
 
     embedded =
@@ -239,8 +306,8 @@ defmodule Gatehouse.Tests.Locks do
 
     named =
       for literal <- scan.strings,
-          path <- [within(dir, literal), within(dep_of(source), literal)],
-          MapSet.member?(listed, path),
+          path <- [within(dir, literal), within(roots[dep_of(source)], literal)],
+          is_map_key(blobs, path),
           do: path
 
     Map.get(by_stem, {dir, Path.basename(source, ".ex")}, []) ++ embedded ++ named
@@ -251,13 +318,12 @@ defmodule Gatehouse.Tests.Locks do
 
   defp within(dir, literal), do: literal |> Path.expand("/" <> dir) |> Path.relative_to("/")
 
-  defp referencing(names, defs, owned) do
+  defp referencing(names, defs) do
     for {file, refs} <- names,
-        keys = Enum.flat_map(refs, &Closure.resolve(&1, defs)),
+        keys = refs |> Enum.flat_map(&Closure.resolve(&1, defs)) |> Enum.uniq(),
         keys != [],
-        into: %{} do
-      {file, keys |> Enum.flat_map(&[&1 | Map.get(owned, &1, [])]) |> Enum.uniq()}
-    end
+        into: %{},
+        do: {file, keys}
   end
 
   # The file's bytes from the checkout when they are the revision's blob,

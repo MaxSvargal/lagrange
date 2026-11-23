@@ -21,6 +21,7 @@ defmodule Gatehouse.Tests.Closure do
   alias Gatehouse.Tests.Settings
 
   @scan 3
+  @dep_scan {@scan, :refs}
   @reach_scan 6
 
   defmodule Graph do
@@ -885,7 +886,7 @@ defmodule Gatehouse.Tests.Closure do
     File.rename!(tmp, cache)
   end
 
-  # `%{hash => %{defs:, embeds:, strings:}}` for each `{hash, read}` of
+  # `%{hash => %{defs:, refs:, embeds:, strings:}}` for each `{hash, read}` of
   # `items`, `read` giving the source; kept by hash in `cache` `<> ".deps"`,
   # for `Gatehouse.Tests.Locks.keys/2`.
   @doc false
@@ -893,22 +894,26 @@ defmodule Gatehouse.Tests.Closure do
     cache = cache && cache <> ".deps"
     cached = read_cache(cache)
 
+    {hits, misses} =
+      Enum.split_with(items, fn {hash, _read} -> is_map_key(cached, {@dep_scan, hash}) end)
+
     scans =
-      items
+      misses
       |> Task.async_stream(
         fn {hash, read} ->
-          {{@scan, hash},
-           Map.get_lazy(cached, {@scan, hash}, fn ->
-             read.() |> parse_source() |> Map.take([:defs, :embeds, :strings])
-           end)}
+          {{@dep_scan, hash},
+           read.() |> parse_source() |> Map.take([:defs, :refs, :embeds, :strings])}
         end,
         ordered: false,
         timeout: :infinity
       )
       |> Map.new(fn {:ok, pair} -> pair end)
+      |> Map.merge(
+        Map.new(hits, fn {hash, _read} -> {{@dep_scan, hash}, cached[{@dep_scan, hash}]} end)
+      )
 
     write_cache(cache, scans, cached)
-    Map.new(scans, fn {{@scan, hash}, scan} -> {hash, scan} end)
+    Map.new(scans, fn {{@dep_scan, hash}, scan} -> {hash, scan} end)
   end
 
   defp parse(full) do
