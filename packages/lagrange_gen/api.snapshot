@@ -42,6 +42,8 @@ fun LagrangeGen.Lists.path/1
 fun LagrangeGen.Lists.source/1
 fun LagrangeGen.Lists.test_path/2
 fun LagrangeGen.Lists.test_source/3
+fun LagrangeGen.MiseToml.framework_path/0
+fun LagrangeGen.MiseToml.merge/2
 fun LagrangeGen.Mounts.lists?/2
 fun LagrangeGen.Mounts.mounted?/3
 fun LagrangeGen.Mounts.place/4
@@ -135,6 +137,7 @@ module LagrangeGen.Extensions
 module LagrangeGen.Forms
 module LagrangeGen.Lanes
 module LagrangeGen.Lists
+module LagrangeGen.MiseToml
 module LagrangeGen.Mounts
 module LagrangeGen.Plan
 module LagrangeGen.Recipes
@@ -144,7 +147,9 @@ module LagrangeGen.Seeds
 module LagrangeGen.TestHygiene
 module LagrangeGen.TestHygiene.Check
 module LagrangeGen.Traits
+module Mix.Tasks.Lagrange.Setup
 module Mix.Tasks.Lagrange.Upgrade
 module Mix.Tasks.LagrangeGen.CheckComments
+task lagrange.setup
 task lagrange.upgrade
 task lagrange_gen.check_comments

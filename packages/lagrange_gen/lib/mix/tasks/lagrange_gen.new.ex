@@ -4,7 +4,8 @@ defmodule Mix.Tasks.LagrangeGen.New do
   @moduledoc """
   Writes a new application from the base template, with one home page. It carries copies of `lagrange_app`, `lagrange_gen`,
   `lagrange_test_kit` and `gatehouse` under `vendor/`, which its `mix.exs` names by path
-  (`platform/FR-015`, `testing/FR-057`).
+  (`platform/FR-015`, `testing/FR-057`), and a `mise.toml` with the pins of the
+  Lagrange it came from and the `setup` task (`platform/FR-335`).
 
   `--render plain` serves pages from a controller and loads no client;
   `--render live` serves them as LiveViews. `--app` names the OTP
@@ -49,6 +50,7 @@ defmodule Mix.Tasks.LagrangeGen.New do
     |> Map.merge(home(app, web, render))
     |> Map.put("priv/static/assets/app.css", "")
     |> Map.merge(vendored())
+    |> Map.merge(mise_toml())
     |> Enum.each(fn {path, contents} ->
       target = Path.join(dir, path)
       File.mkdir_p!(Path.dirname(target))
@@ -56,6 +58,13 @@ defmodule Mix.Tasks.LagrangeGen.New do
     end)
 
     Mix.shell().info("Wrote a #{render} application, #{app}, to #{dir}")
+  end
+
+  defp mise_toml do
+    case LagrangeGen.MiseToml.framework_path() do
+      nil -> %{}
+      path -> %{"mise.toml" => LagrangeGen.MiseToml.merge(nil, File.read!(path))}
+    end
   end
 
   @top ["mix.exs", ".formatter.exs", "LICENSE", "README.md", "usage-rules.md"]
