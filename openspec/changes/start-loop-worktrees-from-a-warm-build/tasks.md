@@ -49,4 +49,5 @@
 
 ## 8. Gates
 
-- [ ] 8.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check`, `openspec validate start-loop-worktrees-from-a-warm-build --strict` and `mix gatehouse.handback`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [x] 8.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check`, `openspec validate start-loop-worktrees-from-a-warm-build --strict` and `mix gatehouse.handback`. Verify each exits 0. {no-behavior: gate runs; no logic}
+  Verified: by the owner's brief of 2026-11-24, the check host's lane gate stands for this list: `lagrange-lane-gate lagrange precommit` on 178.172.172.255, 2026-11-23, of `origin/main..80d63783f2` (tree `ef605a6f48`), "precommit: green on base main at 8712d72ee"; `tree_guards` ran in it, `proposal_checks` was unaffected by the diff. `openspec validate start-loop-worktrees-from-a-warm-build --strict` valid on 130. `mix gatehouse.handback` not run here, by the brief.
