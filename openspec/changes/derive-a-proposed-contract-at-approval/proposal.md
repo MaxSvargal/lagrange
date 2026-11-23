@@ -1,7 +1,8 @@
 ## Why
 
 `mix gatehouse.openspec.approve` refuses a change that has tasks and no
-`proposed/contract.yaml` (`verification/FR-1187`). In lane mode nobody
+`proposed/contract.yaml` (`verification/FR-1187`,
+`packages/gatehouse_openspec/lib/gatehouse/open_spec/approve.ex:185`). In lane mode nobody
 writes that file: the planner of the loop does, and a lane has no planner.
 Every field the refusal asks for is already in the change: the level in
 `.openspec.yaml`, the scenario ids in its spec deltas, the test file in the

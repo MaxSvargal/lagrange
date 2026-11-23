@@ -2,7 +2,7 @@
 
 A test that fails alone on a gate seat and passes on the author's machine
 is reported as `fails alone` with its failure text and nothing about the
-host. Finding which difference of the host caused it is an investigation by
+host (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:820`). Finding which difference of the host caused it is an investigation by
 hand each time.
 
 ## Evidence

@@ -1,7 +1,7 @@
 ## Why
 
 The kernel's development env file (`platform/FR-227`,
-`packages/lagrange_kernel/priv/config/dotenv.exs`) loads the project's
+`packages/lagrange_kernel/priv/config/dotenv.exs:3`) loads the project's
 `.env` in every environment but production, so in `:test` too, and from a
 worktree it falls back to the main checkout's file. A test then passes on a
 developer's machine because of a setting in their `.env`, and fails on a
@@ -9,9 +9,8 @@ gate host that has none.
 
 ## Evidence
 
-- 2026-11-23, Axonn
-  `apps/axonn/test/promoted/prewarm_a_beam_sandbox_from_the_host/beam_prewarm_config_test.exs:42`
-  passed on the Mac and failed on host 217 in a pin-bump prepush: the beam
+- 2026-11-23, Axonn's `BeamPrewarmConfigTest` ("a named prebuilt set is
+  bound read-only into every beam sandbox") passed on the Mac and failed on host 217 in a pin-bump prepush: the beam
   binds are computed only when `LAGRANGE_SANDBOX_MECHANISMS` is set, which
   the developer's `.env` did. With an empty `.env` in the worktree it failed
   on the Mac too. Fixed in the test (Axonn 5ca410838); the cause stays.

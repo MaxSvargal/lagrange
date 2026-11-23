@@ -2,7 +2,8 @@
 
 A product's hotfix reaches production only through an orchestrator's chat:
 wait for the prepush, push `main` to the CI host's mirror with an ssh
-keepalive, run `mix host.deploy`, run `mix host.converge`, then read the
+keepalive, run `mix host.deploy`
+(`packages/lagrange_host/lib/mix/tasks/host.deploy.ex:26`), run `mix host.converge`, then read the
 host back. Every step waits on a session that can drop.
 
 ## Evidence
@@ -12,7 +13,10 @@ host back. Every step waits on a session that can drop.
   255 when ssh dropped, while the run went on on host 217; the next run, the
   push and the deploy waited on the session to notice.
 - The canary already has the shape this needs (`deployment/FR-418`): the
-  mirror's `post-receive` writes a request file and a path unit of the loop
+  mirror's `post-receive`
+  (`packages/lagrange_host/priv/ansible/roles/loop_host/templates/post-receive.j2`)
+  writes a request file and a path unit
+  (`packages/lagrange_host/priv/ansible/roles/loop_host/templates/lagrange-canary.path.j2`) of the loop
   account runs a oneshot. A deploy has no such unit.
 
 ## What Changes

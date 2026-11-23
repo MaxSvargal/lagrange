@@ -1,7 +1,7 @@
 ## Why
 
 The heavy queue admits the oldest admissible ticket
-(`Gatehouse.HeavyRun.Queue`, `next/1`); priority classes are a non-goal of
+(`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:1274`, `next/1`); priority classes are a non-goal of
 `queue-heavy-runs-and-wait-on-them-by-id`. A production hotfix waits behind
 every full run queued before it.
 
