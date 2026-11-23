@@ -339,19 +339,25 @@ defmodule Gatehouse.Tests.SuiteChecks do
     end
   end
 
-  @doc false
-  def free_ports(names) do
-    sockets =
-      for name <- names do
-        {:ok, socket} = :gen_tcp.listen(0, [])
-        {:ok, port} = :inet.port(socket)
-        {name, to_string(port), socket}
-      end
+  # Below Linux's ephemeral range (32768-60999).
+  @lane_ports 20_000..32_767
 
-    Enum.map(sockets, fn {name, port, socket} ->
-      :gen_tcp.close(socket)
-      {name, port}
-    end)
+  @doc false
+  def free_ports(names), do: Enum.map(names, &{&1, to_string(free_port())})
+
+  defp free_port do
+    size = Range.size(@lane_ports)
+    step = :erlang.phash2(System.pid(), size) + System.unique_integer([:positive, :monotonic])
+    port = @lane_ports.first + rem(step, size)
+
+    case :gen_tcp.listen(port, reuseaddr: true) do
+      {:ok, socket} ->
+        :gen_tcp.close(socket)
+        port
+
+      {:error, _taken} ->
+        free_port()
+    end
   end
 
   defp seed_done(seed, result, started) do
