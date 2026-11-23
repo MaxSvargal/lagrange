@@ -8,7 +8,8 @@
   Verify: `cd packages/gatehouse && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/tests/store_place_test.exs` green. `--store` with no path prints the store; `--store PATH` keeps naming the store as before.
   Fault-injection: packages/gatehouse/lib/mix/tasks/gatehouse.durations.ex -- `--store` prints `Settings.get(root).store` unexpanded
   Caught-by: packages/gatehouse/test/gatehouse/tests/store_place_test.exs:79 -- "a home-relative store expands per user"
-- [ ] 1.3 Document the absolute and `~` forms of `tests: [store:]` in `docs/agents/testing.md`. Verify: `mix gatehouse.step docs` green. {tokens: 4000} {no-behavior: documentation}
+- [x] 1.3 Document the absolute and `~` forms of `tests: [store:]` in `docs/agents/testing.md`. Verify: `mix gatehouse.step docs` green. {tokens: 4000} {no-behavior: documentation}
+  Verify: written in `docs/agents/testing-runs.md` "What reruns", where `testing.md` sends a reader for the store; no step is named `docs`; `mix gatehouse.step doc_links`, `docs.rules` and `ceilings` passed.
 
 ## 2. Gates
 
