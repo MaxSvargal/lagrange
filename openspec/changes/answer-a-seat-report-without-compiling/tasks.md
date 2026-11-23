@@ -8,10 +8,11 @@
 
 ## 2. The converge makes the stores (`deployment/FR-568`)
 
-- [ ] 2.1 Add a loop over the six store names after the `.passes` task in `roles/loop_host/tasks/lane_gate.yml` and in `prepush.yml`, and `test/loop_host_lane_gate_stores_test.exs` rendering as `loop_host_lane_gate_warm_test.exs` does, with a pre-made empty `.passes`. Verify: `cd packages/lagrange_host && mix test --include local_play test/loop_host_lane_gate_stores_test.exs test/loop_host_prepush_test.exs`. Oracle: without the loop S1 fails on the missing directories. {tokens: 40000}
+- [x] 2.1 Add a loop over the six store names after the `.passes` task in `roles/loop_host/tasks/lane_gate.yml` and in `prepush.yml`, and `test/loop_host_lane_gate_stores_test.exs` rendering as `loop_host_lane_gate_warm_test.exs` does, with a pre-made empty `.passes`. Verify: `cd packages/lagrange_host && mix test --include local_play test/loop_host_lane_gate_stores_test.exs test/loop_host_prepush_test.exs`. Oracle: without the loop S1 fails on the missing directories. {tokens: 40000}
   Verify: `cd packages/lagrange_host && mix test --include local_play test/loop_host_lane_gate_stores_test.exs test/loop_host_lane_gate_test.exs test/loop_host_lane_gate_env_test.exs`, 20 passed; `test/loop_host_prepush_test.exs` fails in its `setup_all` on the base too (41 invalid), so it is not a signal here.
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/tasks/lane_gate.yml and prepush.yml -- the store loop emptied
-  Caught-by: packages/lagrange_host/test/loop_host_lane_gate_stores_test.exs -- "the converge makes the six stores of a bare passes directory, twice"
+  Caught-by: packages/lagrange_host/test/loop_host_lane_gate_stores_test.exs:91 -- "the converge makes the six stores of a bare passes directory, twice" (`gate.passes/passes missing` for `lane_gate.yml`, `demo.passes/passes missing` for `prepush.yml`)
+  Verify run 2026-11-24 in a container (130.17.17.61 is a converged host, where `LocalPlay` refuses): the three files, 20 of 21 passed; the one red, `loop_host_lane_gate_env_test.exs:130`, is the entry's own load refusal on the loaded host ("0 idle cores of 16 ... load 64.36", exit 75), not this change. On the base the stores test fails on `demo.passes/passes missing`.
 
 ## 3. The seat report answers without mix (`deployment/FR-567`)
 
