@@ -32,6 +32,7 @@
     ]
   ],
   append_only: ["docs/agents/measurements.md", "openspec/lessons.tsv"],
+  readonly: ["openspec/lessons.tsv"],
   sobelow: [projects: "."],
   tests: [
     sources: ["lib/**/*.ex"],
@@ -1969,6 +1970,7 @@ defmodule ShopFloor.MixProject do
       listeners: [Phoenix.CodeReloader],
       deps: deps(),
       aliases: [
+        setup: ["deps.get"],
         test: [&fetch_locked/1, "test"],
         precommit: [&fetch_locked/1, "gatehouse.run precommit"],
         prepush: [&fetch_locked/1, "gatehouse.run prepush"],

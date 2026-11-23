@@ -9,8 +9,11 @@ defmodule Gatehouse.Gates.Overload do
   among the seats under their ceiling, this seat included. A green rerun is
   `%Result{status: :environment, kind: :overload}`, which the verdict counts
   as passed and the report still names; a red rerun is failed with both
-  outputs; no seat under its ceiling within 10 minutes
-  (`GATEHOUSE_OVERLOAD_WAIT_MS`) fails the step naming each seat's load.
+  outputs. The reruns of one `apply/4` share one wait of 10 minutes
+  (`GATEHOUSE_OVERLOAD_WAIT_MS`) for a seat under its ceiling; past it each
+  overload red fails naming each seat's load (`testing/FR-1379`).
+  A red of a step whose `Gatehouse.Step.load/1` is `:steady` is no overload
+  red: it fails at once, its load named (`testing/FR-1378`).
 
   A remote rerun of a light gate's step (`precommit`, `testing/FR-1476`)
   asks the entry for `precommit-step:NAME`, which runs beside the light runs
@@ -22,7 +25,7 @@ defmodule Gatehouse.Gates.Overload do
 
   alias Gatehouse.HeavyRun.{Remote, Seat}
   alias Gatehouse.HeavyRun.Seat.Sampler
-  alias Gatehouse.Result
+  alias Gatehouse.{Result, Step}
 
   @wait_ms 600_000
   @poll_ms 15_000
@@ -72,27 +75,94 @@ defmodule Gatehouse.Gates.Overload do
 
   @doc """
   The results with their loads in `stats` and each overload red rerun once;
-  `rerun` runs one (the default `rerun/3`).
+  `rerun` runs one (the default `rerun/3`). The first rerun fixes the
+  deadline every later one picks against; once a rerun found no seat by it,
+  each later overload red fails at once with that rerun's readings.
   """
   @spec apply([Result.t()], t(), Path.t(), keyword()) :: [Result.t()]
   def apply(results, state, root, opts \\ []) do
     loads = Agent.get(state.loads, & &1)
     rerun = Keyword.get(opts, :rerun, &rerun/3)
 
-    for result <- results do
-      load = loads[result.step.name]
-      result = with_load(result, load, state.ceiling)
+    {results, _wait} =
+      Enum.map_reduce(results, %{deadline: nil, none: nil}, fn result, wait ->
+        load = loads[result.step.name]
+        result = with_load(result, load, state.ceiling)
 
-      if overload?(result, load, state.ceiling),
-        do:
-          rerun.(
-            result,
-            %{seat: state.seat, load: load, ceiling: state.ceiling, gate: state.gate},
-            root
-          ),
-        else: result
+        cond do
+          overload?(result, load, state.ceiling) ->
+            first = %{seat: state.seat, load: load, ceiling: state.ceiling, gate: state.gate}
+            redo(result, first, root, rerun, wait)
+
+          over_ceiling?(result, load, state.ceiling) and proven(result) != [] ->
+            {not_rerun(result, load, state, "#{Enum.join(proven(result), ", ")} failed alone"),
+             wait}
+
+          over_ceiling?(result, load, state.ceiling) ->
+            {not_rerun(result, load, state, "load-steady"), wait}
+
+          true ->
+            {result, wait}
+        end
+      end)
+
+    results
+  end
+
+  defp redo(result, _first, _root, _rerun, %{none: readings} = wait) when is_binary(readings),
+    do: {no_seat(result, readings), wait}
+
+  defp redo(result, first, root, rerun, wait) do
+    deadline = wait.deadline || deadline()
+
+    case rerun.(result, Map.put(first, :deadline, deadline), root) do
+      {:none, result, readings} ->
+        waited = (System.monotonic_time(:millisecond) - deadline + wait_ms()) / 60_000
+
+        Mix.shell().info(
+          "==> waited #{Float.round(waited, 1)} minutes for a seat under its ceiling; every later overload red fails at once"
+        )
+
+        {result, %{wait | deadline: deadline, none: readings}}
+
+      result ->
+        {result, %{wait | deadline: deadline}}
     end
   end
+
+  defp no_seat(result, readings),
+    do: %{
+      result
+      | message:
+          join(
+            result.message,
+            "no seat came under its ceiling within #{div(wait_ms(), 60_000)} minutes for the rerun: #{readings}"
+          )
+    }
+
+  defp not_rerun(result, load, state, "load-steady"),
+    do: failed_over(result, load, state, "load-steady, not rerun")
+
+  defp not_rerun(result, load, state, why),
+    do: failed_over(result, load, state, "not rerun: #{why}")
+
+  defp failed_over(result, load, state, text),
+    do: %{
+      result
+      | message:
+          join(
+            result.message,
+            "#{result.step.name}: failed at load #{Seat.number(load)} over ceiling #{Seat.number(state.ceiling)} on #{state.seat}; #{text}"
+          )
+    }
+
+  defp proven(%Result{stats: %{"fails_alone" => [_ | _] = tests}}), do: tests
+  defp proven(_result), do: []
+
+  defp not_passed(%Result{step: %Step{suites: true}, stats: %{"not_passed" => [_ | _] = files}}),
+    do: files
+
+  defp not_passed(_result), do: nil
 
   defp with_load(result, nil, _ceiling), do: result
 
@@ -102,14 +172,19 @@ defmodule Gatehouse.Gates.Overload do
       | stats: Map.merge(result.stats || %{}, %{"load_max" => load, "ceiling" => ceiling})
     }
 
-  defp overload?(%Result{status: :failed}, load, ceiling) when is_number(load),
+  defp overload?(result, load, ceiling),
+    do:
+      over_ceiling?(result, load, ceiling) and Step.load(result.step) == :sensitive and
+        proven(result) == []
+
+  defp over_ceiling?(%Result{status: :failed}, load, ceiling) when is_number(load),
     do: load >= ceiling
 
-  defp overload?(_result, _load, _ceiling), do: false
+  defp over_ceiling?(_result, _load, _ceiling), do: false
 
   @doc """
   Whether the landed `result` is an overload red, one `apply/4` reruns: a
-  red whose load `watch/2` noted is at or over the ceiling. Such a red is
+  load-sensitive red whose load `watch/2` noted is at or over the ceiling. Such a red is
   no cheap red (`testing/FR-1308`): stopping the other steps on it would
   fail the gate its green rerun passes.
   """
@@ -126,10 +201,12 @@ defmodule Gatehouse.Gates.Overload do
 
   @doc """
   Reruns the failed `result` once on the least loaded seat under its
-  ceiling; `first` the seat, load and ceiling it failed at and the gate it
-  ran in (`:gate`, nil for a heavy one). The final result.
+  ceiling; `first` the seat, load and ceiling it failed at, the gate it
+  ran in (`:gate`, nil for a heavy one) and the `:deadline` of the wait for
+  a seat. The final result, or `{:none, result,
+  readings}` when no seat came under its ceiling by the deadline.
   """
-  @spec rerun(Result.t(), map(), Path.t()) :: Result.t()
+  @spec rerun(Result.t(), map(), Path.t()) :: Result.t() | {:none, Result.t(), String.t()}
   def rerun(result, first, root) do
     name = result.step.name
 
@@ -137,23 +214,17 @@ defmodule Gatehouse.Gates.Overload do
       "==> #{name}: failed at load #{Seat.number(first.load)} over ceiling #{Seat.number(first.ceiling)} on #{first.seat}; rerunning it once"
     )
 
-    case pick(root, deadline()) do
+    case pick(root, Map.get_lazy(first, :deadline, &deadline/0)) do
       {:ok, seat, reading} ->
         started = System.monotonic_time(:millisecond)
-        {seat, reading, {status, output}} = run(seat, reading, name, first[:gate], root)
+        files = not_passed(result)
+        {seat, reading, {status, output}} = run(seat, reading, {name, files}, first[:gate], root)
         seconds = (System.monotonic_time(:millisecond) - started) / 1000
-        both = both(result, first, seat_name(seat, first), reading, seconds)
+        both = both(result, first, {seat_name(seat, first), files}, reading, seconds)
         finish(result, status, output, both, root)
 
       {:none, readings} ->
-        %{
-          result
-          | message:
-              join(
-                result.message,
-                "no seat came under its ceiling within #{div(wait_ms(), 60_000)} minutes for the rerun: #{readings}"
-              )
-        }
+        {:none, no_seat(result, readings), readings}
     end
   end
 
@@ -177,12 +248,13 @@ defmodule Gatehouse.Gates.Overload do
     %{result | message: message}
   end
 
-  defp both(result, first, seat, reading, seconds) do
+  defp both(result, first, {seat, files}, reading, seconds) do
     first_text =
       "#{first.seat}, load #{Seat.number(first.load)}/#{Seat.number(first.ceiling)}, #{round(result.seconds)} s"
 
     second_text =
-      "#{seat}, load #{Seat.number(reading.load)}/#{Seat.number(reading.ceiling)}, #{round(seconds)} s"
+      "#{seat}, load #{Seat.number(reading.load)}/#{Seat.number(reading.ceiling)}, #{round(seconds)} s" <>
+        files_text(files)
 
     %{
       first: first_text,
@@ -199,11 +271,15 @@ defmodule Gatehouse.Gates.Overload do
           "seat" => seat,
           "load" => reading.load,
           "ceiling" => reading.ceiling,
-          "seconds" => seconds
+          "seconds" => seconds,
+          "files" => files
         }
       }
     }
   end
+
+  defp files_text(nil), do: ""
+  defp files_text(files), do: ", #{length(files)} files: #{Enum.join(files, ", ")}"
 
   defp seat_name(:local, first), do: first.seat
   defp seat_name(seat, _first), do: seat.name
@@ -228,7 +304,7 @@ defmodule Gatehouse.Gates.Overload do
         {:none, Enum.map_join(readings, ", ", &reading_text/1)}
 
       true ->
-        Process.sleep(min(@poll_ms, wait_ms()))
+        Process.sleep(min(@poll_ms, deadline - System.monotonic_time(:millisecond)))
         pick(root, deadline)
     end
   end
@@ -259,14 +335,14 @@ defmodule Gatehouse.Gates.Overload do
 
   # The rerun on `seat` with the seat and reading it ran under; a remote seat
   # that refuses it leaves it to this one.
-  defp run(:local, reading, name, _gate, root), do: {:local, reading, local(name, root)}
+  defp run(:local, reading, step, _gate, root), do: {:local, reading, local(step, root)}
 
-  defp run(seat, reading, name, gate, root) do
-    case remote(seat, kind(gate, name), root) do
+  defp run(seat, reading, {name, files} = step, gate, root) do
+    case remote(seat, %{"kind" => kind(gate, name), "files" => files}, root) do
       {:refused, out, reason} ->
         Mix.shell().info(out <> "==> #{name}: #{seat.name} #{reason}; rerunning it here")
         here = %{name: Seat.name(root), load: Seat.load(), ceiling: Seat.ceiling(root)}
-        {:local, here, local(name, root)}
+        {:local, here, local(step, root)}
 
       ran ->
         {seat, reading, ran}
@@ -276,9 +352,9 @@ defmodule Gatehouse.Gates.Overload do
   defp kind(:precommit, name), do: "precommit-step:" <> name
   defp kind(_gate, name), do: "step:" <> name
 
-  defp local(name, root) do
+  defp local({name, files}, root) do
     {out, status} =
-      System.cmd("mix", ["gatehouse.step", name, "--all"],
+      System.cmd("mix", ["gatehouse.step", name | selection(files)],
         cd: root,
         env: Gatehouse.Config.child_env(),
         stderr_to_stdout: true
@@ -287,14 +363,17 @@ defmodule Gatehouse.Gates.Overload do
     {status, out}
   end
 
-  defp remote(seat, kind, root) do
+  defp selection(nil), do: ["--all"]
+  defp selection(files), do: ["--files", Enum.join(files, ",")]
+
+  defp remote(seat, ticket, root) do
     {:ok, io} = StringIO.open("")
     leader = Process.group_leader()
     Process.group_leader(self(), io)
 
     answer =
       try do
-        Remote.run(%{"root" => root, "kind" => kind}, seat)
+        Remote.run(Map.put(ticket, "root", root), seat)
       after
         Process.group_leader(self(), leader)
       end

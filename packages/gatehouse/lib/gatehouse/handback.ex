@@ -349,11 +349,23 @@ defmodule Gatehouse.Handback do
 
       {host, path} when is_binary(host) and is_binary(path) ->
         remote = Keyword.get(section, :remote, "server")
-        {:ok, %{host: host, path: path, remote: remote, fast: Keyword.get(section, :fast, @fast)}}
+        fast = Keyword.get(section, :fast, @fast)
+        {:ok, %{host: ssh_target(root, host), path: path, remote: remote, fast: fast}}
 
       _other ->
         {:error,
          "hand-back: `handback: [host:]` in .gatehouse.exs needs `path:`, the host's prepush checkout"}
+    end
+  end
+
+  defp ssh_target(root, host) do
+    case Gatehouse.Hosts.target(root, host) do
+      {:ok, ssh} ->
+        ssh
+
+      {:unknown, line} ->
+        unless Gatehouse.Hosts.address?(host), do: Mix.shell().info("hand-back: " <> line)
+        host
     end
   end
 

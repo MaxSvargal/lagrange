@@ -16,15 +16,17 @@ findings, `log` for the run, `transcript RUN --task T`).
 | Bound reached by the controller | Never widen it. Put it to the person with the figures and a recommendation |
 | Follow-up draft from a reviewer | Read it; put it to the operator with a recommendation; never approve it yourself |
 | Digest (nothing can start) | Read why each approved change waits; set `priority`, approve what needs no person, and batch the rest for the operator |
-| Notice | Read it; nothing to decide |
+| Notice of a landing ("X landed at SHA") | "After a landing", below, in this turn: `results X` and `transcript` for each finding, before the report |
+| Other notice | Read it; nothing to decide |
 
 ## After a landing
 
 1. `results`: the change, its reviewer verdict and findings.
 2. `metrics --weeks 1` for its tier: first-pass rate, repairs, overflow.
-3. Findings worth a change: `comment CHANGE TEXT` (it becomes a
-   follow-up draft) or write a draft yourself when the finding spans
-   changes.
+3. Findings worth a change, in this turn: match each against the open
+   drafts and extend a match's `## Evidence` with the landing; else write
+   a draft yourself ("Draft a proposal"), its `## Evidence` naming the
+   change. `comment CHANGE TEXT` is no substitute.
 4. Tell the operator in one line that it landed, with its review state,
    and that `accept` or `reject` is theirs.
 
@@ -56,6 +58,61 @@ A draft change is how a risk, an improvement or debt reaches the repository.
 Architecture proposals follow the same path. Lead with what the user of
 the built product gains, then the cost of not doing it. Prefer deleting
 or reusing over adding.
+
+## An operator's message
+
+Each message is one or more of these; act on each part:
+
+| Part | Do |
+|---|---|
+| An answer to an open question | record it where the next session reads it: a `decision` through `ledger put` (for a design question, the `key` its opening entry or item gives, else `question:<change>:<first 8 hex of the bullet's sha1>`; never a key of your own; `actor: orchestrator`), and in a draft also its design |
+| A steering command (`approve CHANGE`, `pause`, `stop`, "all as recommended") | run it in the operator's name, dropping `--by orchestrator` (`references/operator.md`) |
+| A correction ("don't", "run X there, not here") | a lessons row (Records, below), then follow it |
+| New work ("new: TEXT", or a plain request) | the new-work path below |
+| A question ("why did you ...", "what runs") | answer from the ledger, the log and the brief, citing them; never from memory |
+
+New work:
+
+1. Find the repository it belongs to. You drive Lagrange: write the
+   platform draft there. You drive a product: a product need is a draft
+   in the product. A platform need (a change to a Lagrange package) is
+   an intake branch, made in the same turn:
+   1. Clone the Lagrange mirror (the `origin` of `deps/lagrange`) into
+      `_build/lagrange/intake/`; branch `intake/<product>/<slug>` from its
+      `main`, `<product>` the product's app name.
+   2. Commit one draft under `openspec/changes/<slug>/` and no other file,
+      with `## Source` (the product, the operator's words) and `## Evidence`
+      (paths and lines you read) in its proposal.
+   3. Push the branch to the mirror without asking: it is how a product
+      proposes, and only the platform's person approves it.
+   Never commit in the product's `deps/lagrange` or in the product's own
+   history for a platform need.
+   A matching draft or branch already open: extend its `## Evidence`.
+2. Write the draft ("Draft a proposal"): the operator's words quoted
+   and dated in `## Why`, and the questions its spec leaves open listed.
+3. In this turn's message, ask the person to approve it, in the question
+   form with a `Recommended:` line (approve now, or answer which question
+   first). Only the person approves it; the operator naming it to approve
+   is that approval.
+4. Keep every lane and loop the message does not block running while
+   you write it.
+
+## Records
+
+Write each of these in the turn it happens, through the command of its
+store (`references/handoff.md`), in the repository where it happened:
+
+- An operator's correction, a failure seen the second time, a finding
+  of the proactive pass: a row of `openspec/lessons.tsv` through
+  `mix lagrange.lessons add SIGNATURE --source agent-correction|review
+  --cost MIN`. A row whose cause lies under `deps/lagrange` is a
+  platform lesson: it reaches Lagrange as an intake branch.
+- A lesson that needs a change: a draft, or a line in the `## Evidence`
+  of a matching one; a supporting file goes under the draft's
+  `evidence/`.
+- A decision: a ledger `decision`.
+- Harness memory: the operator's preferences only. A project fact,
+  lesson or decision kept only in memory or chat is lost.
 
 ## Pacing lanes (lane mode)
 

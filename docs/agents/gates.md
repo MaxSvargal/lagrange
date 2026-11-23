@@ -184,6 +184,11 @@ from them; `mix gates.check` fails on a step with no fix.
   starts no step (`GATEHOUSE_DISK_FLOOR`, MB). `mix gatehouse.disk` asks the
   floor's question; `mix gatehouse.lanes.prune` frees space.
   (check: packages/gatehouse/test/gatehouse/environment_test.exs)
+- **An overload red of `affected` reruns only what load can change**
+  (`testing/FR-1422`): a red with a test that failed alone is not rerun,
+  and any other reruns once with `mix gatehouse.step affected --files` over
+  the files its first run did not pass, `--all` when it named none.
+  (check: packages/gatehouse/test/gatehouse/gates_overload_scope_test.exs)
 
 ### Lanes
 

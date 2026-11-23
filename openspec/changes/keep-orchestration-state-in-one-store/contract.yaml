@@ -73,3 +73,45 @@ scenarios:
   - id: coding-loop/FR-547/S4
     test: test/lagrange/loop/orchestrator_hold_test.exs
     app: lagrange_loop
+  - id: coding-loop/FR-705/S1
+    test: test/lagrange/loop/stores_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-705/S2
+    test: test/gatehouse/stores_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-705/S3
+    test: test/gatehouse/stores_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-706/S1
+    test: test/lagrange/loop/stores_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-706/S2
+    test: test/gatehouse/stores_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-707/S1
+    test: test/lagrange/loop/steward_audit_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-707/S2
+    test: test/lagrange/loop/steward_audit_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-708/S1
+    test: test/gatehouse/open_spec/change_folder_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-708/S2
+    test: test/gatehouse/open_spec/change_folder_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-709/S1
+    test: test/mix/tasks/lagrange_lessons_header_test.exs
+    app: lagrange_gen
+  - id: coding-loop/FR-710/S1
+    test: test/gatehouse/stores_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-711/S1
+    test: test/gatehouse/stores_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-711/S2
+    test: test/gatehouse/stores_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-712/S1
+    test: test/lagrange_gen/readonly_stores_test.exs
+    app: lagrange_gen

@@ -65,7 +65,9 @@ defmodule Gatehouse.HeavyRun.Remote do
 
     case ci(config)[:seats] do
       seats when is_list(seats) ->
-        for {name, opts} <- seats, seat = seat(to_string(name), opts, handback), do: seat
+        for {name, opts} <- seats,
+            seat = seat(to_string(name), opts, handback),
+            do: %{seat | host: target(root, seat.host)}
 
       _ ->
         []
@@ -153,6 +155,7 @@ defmodule Gatehouse.HeavyRun.Remote do
           List.wrap(seat(handback[:host], handback, handback))
       end
 
+    own = for seat <- own, do: %{seat | host: target(root, seat.host)}
     here = this_machine()
     host = host_seats(root)
 
@@ -249,6 +252,13 @@ defmodule Gatehouse.HeavyRun.Remote do
 
   defp seat(_name, _opts, _handback), do: nil
 
+  defp target(root, host) do
+    case Gatehouse.Hosts.target(root, host) do
+      {:ok, ssh} -> ssh
+      {:unknown, _line} -> host
+    end
+  end
+
   defp basename(path) when is_binary(path) and path != "", do: Path.basename(path)
   defp basename(_path), do: nil
 
@@ -259,6 +269,9 @@ defmodule Gatehouse.HeavyRun.Remote do
   def gate("step:" <> _ = kind), do: kind
   def gate("precommit-step:" <> _ = kind), do: kind
   def gate(_kind), do: nil
+
+  defp files(%{"files" => [_ | _] = files}), do: ["--files", Enum.join(files, ",")]
+  defp files(_ticket), do: []
 
   @doc "`seat`'s report, from this process's 30 s cache or asked now."
   @spec report(seat()) :: {:ok, map()} | {:error, String.t()}
@@ -364,7 +377,8 @@ defmodule Gatehouse.HeavyRun.Remote do
   @doc """
   Runs `ticket` on `seat` from its root: a clean HEAD as it is,
   else the working tree as a commit outside every branch, bundled over the
-  newest base `seat.remote` holds and piped to `lagrange-lane-gate REPO GATE`.
+  newest base `seat.remote` holds and piped to `lagrange-lane-gate REPO GATE`
+  (and `--files F1,F2` for a ticket's `"files"`).
   Its output goes to this process's, the transport seconds (start to the
   host's seat line) to the history; a green run of the tree the host checked
   records that tree's verdict, and a green prepush of a clean HEAD its pass
@@ -381,7 +395,7 @@ defmodule Gatehouse.HeavyRun.Remote do
 
     with {:ok, tree, bundle} <- pack(seat, root, head) do
       try do
-        case stream(seat, [gate], bundle, started) do
+        case stream(seat, [gate | files(ticket)], bundle, started) do
           # `ssh` exits 255 for its own failure: the host may still be running
           # the gate, but this end cannot know how it ends (`testing/FR-1405`).
           {:started, _host_tree, @lost} ->

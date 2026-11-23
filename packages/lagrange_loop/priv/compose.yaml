@@ -1,0 +1,20 @@
+name: lagrange-loop
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg18-trixie@sha256:ab49524d18df7200b74ac9a475e1db6297fc1eb57da4c214c63d10ecc4b754fa
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "127.0.0.1:${LAGRANGE_LOOP_DB_PORT:-54329}:5432"
+    volumes:
+      - lagrange-loop-pg18:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+volumes:
+  lagrange-loop-pg18:
+    name: lagrange-loop-pg18

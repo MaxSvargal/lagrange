@@ -748,7 +748,8 @@ defmodule Gatehouse.Gates do
   @doc """
   The steps of `gate` under the project's config. A keyword `gates:` runs
   its `preset:`'s steps (`Gatehouse.Preset.steps/2`), then the ones it lists
-  under `gate`, minus each `skip:` (`testing/FR-1132`).
+  under `gate`, minus each `skip:` (`testing/FR-1132`). Raises naming a step
+  whose `load:` is neither `:sensitive` nor `:steady` (`testing/FR-1378`).
   """
   @spec steps(atom(), keyword()) :: [Step.t()]
   def steps(gate, config \\ Config.read()) do
@@ -759,10 +760,21 @@ defmodule Gatehouse.Gates do
         gates when is_list(gates) -> keyword_steps(gates, gate, config[:extensions] || [])
       end
 
+    Enum.each(declared, &refuse_load/1)
+
     if gate in [:precommit, :prepush],
       do: declared ++ [dead_paths(config)],
       else: declared
   end
+
+  defp refuse_load(%Step{load: load}) when load in [nil, :sensitive, :steady], do: :ok
+
+  defp refuse_load(%Step{name: name, load: load}),
+    do:
+      raise(
+        ArgumentError,
+        "step #{name}: load: #{inspect(load)} is neither :sensitive nor :steady"
+      )
 
   # The step reads the settings, the source of the gates module and of each
   # extension, the memory baseline, and every path by name alone

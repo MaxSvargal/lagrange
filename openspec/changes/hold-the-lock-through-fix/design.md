@@ -88,9 +88,9 @@ path, the merge, the template build and the daily advisory scan.
    Axonn's `merge_check` reads `GATEHOUSE_MERGE_RANGE`, falling back to its
    `origin/main..HEAD` range in `prepush`.
 8. **The template build fetches before it builds.** `mix_build/3`
-   (`database.ex:159-181`) runs `mix deps.get` with the same `env` before
+   (`lagrange_test_kit/database.ex:159-181`) runs `mix deps.get` with the same `env` before
    `mix args`. The call runs inside `ensure_template/3`'s advisory lock
-   (`database.ex:757-766`), so two suites never fetch into one `deps/`
+   (`lagrange_test_kit/database.ex:757-766`), so two suites never fetch into one `deps/`
    at once. A build runs only when the template is missing, so the fetch
    costs nothing on a warm run.
 9. **The preflight repairs version drift.** Its `deps` check

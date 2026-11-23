@@ -165,6 +165,7 @@ module Gatehouse.OpenSpec.Evidence
 module Gatehouse.OpenSpec.Freeze
 module Gatehouse.OpenSpec.GraderRefs
 module Gatehouse.OpenSpec.GraphCheck
+module Gatehouse.OpenSpec.HostAddresses
 module Gatehouse.OpenSpec.Hygiene
 module Gatehouse.OpenSpec.IdClaims
 module Gatehouse.OpenSpec.IdNext

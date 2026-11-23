@@ -177,7 +177,8 @@ defmodule Gatehouse.Tests.Lanes do
   @doc """
   `mix gatehouse.affected`: the selected tests in the table's lanes; `--gate`
   adds the table's gate lanes to the same pool; with `--dry-run` it prints
-  them and runs none. The lanes start likely failures first
+  them and runs none; `--files F1,F2` selects exactly those files and no
+  gate lanes (`testing/FR-1422`). The lanes start likely failures first
   (`Gatehouse.Tests.Risk.order/2`). `--gate-name NAME` names the gate whose
   test step this is, the `gate:` option of `run/3` (`testing/FR-1291`).
   """
@@ -185,7 +186,12 @@ defmodule Gatehouse.Tests.Lanes do
     {gate_name, args} = gate_name(args)
     root = Keyword.get(opts, :root, Gatehouse.Config.root())
     table = Keyword.get_lazy(opts, :table, fn -> table(root) end)
-    gate = if "--gate" in args, do: call(table, :gate_lanes, [args -- ["--gate"]], []), else: []
+
+    gate =
+      if "--gate" in args and "--files" not in args,
+        do: call(table, :gate_lanes, [args -- ["--gate"]], []),
+        else: []
+
     dry_run? = "--dry-run" in args
     opts = Keyword.merge([root: root, table: table, gate: gate_name], opts)
 
@@ -760,10 +766,15 @@ defmodule Gatehouse.Tests.Lanes do
             index -> elem(Enum.at(lanes, index - 1), 0)
           end
 
-        Process.put(:gatehouse_red_stop, %{
-          "not_started" => length(held_back),
-          "not_rerun" => length(not_rerun)
-        })
+        Process.put(
+          :gatehouse_red_stop,
+          %{
+            "not_started" => length(held_back),
+            "not_rerun" => length(not_rerun),
+            "fails_alone" => bugs
+          }
+          |> with_not_passed(not_passed(lanes, failed ++ held_back, selection))
+        )
 
         Mix.raise(
           "the suite failed in: #{Enum.join(failed, ", ")}" <>
@@ -813,6 +824,33 @@ defmodule Gatehouse.Tests.Lanes do
       true ->
         :ok |> under_load(under_load, reruns) |> base_warned(base_note)
     end
+  end
+
+  defp with_not_passed(stats, nil), do: stats
+  defp with_not_passed(stats, files), do: Map.put(stats, "not_passed", files)
+
+  # testing/FR-1422: the selected test files of `names`, nil unless every one
+  # of those lanes names its files.
+  defp not_passed(_lanes, _names, nil), do: nil
+
+  defp not_passed(lanes, names, selection) do
+    files =
+      for {name, dir, args, _env} <- lanes, name in names do
+        files =
+          if is_list(args),
+            do:
+              for(
+                arg <- args,
+                is_binary(arg),
+                String.ends_with?(arg, ".exs"),
+                do: Settings.in_app(dir, arg)
+              ),
+            else: []
+
+        if files != [] and Enum.all?(files, &(&1 in selection.tests)), do: files
+      end
+
+    if files != [] and nil not in files, do: files |> List.flatten() |> Enum.uniq()
   end
 
   # testing/FR-1496: a failed lane whose every failed test file the base's newest

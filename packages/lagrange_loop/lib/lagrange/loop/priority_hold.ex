@@ -55,11 +55,13 @@ defmodule Lagrange.Loop.PriorityHold do
     |> Ash.read!()
     |> Enum.map(fn hold ->
       lift =
-        if String.starts_with?(hold.lifts, "itself"),
-          do: "lifts ",
-          else: "lift with mix lagrange.loop "
+        cond do
+          String.starts_with?(hold.lifts, "itself") -> "lifts "
+          Lagrange.Loop.HoldLift.condition?(hold.lifts) -> "lifts on "
+          true -> "lift with mix lagrange.loop "
+        end
 
-      "  #{hold.target}: set by #{hold.by}: #{hold.reason}; #{lift}#{hold.lifts}"
+      "  #{hold.target}: set by #{hold.by}: #{hold.reason}; #{lift}#{hold.lifts}; placed #{Lagrange.Loop.HoldLift.age(hold.inserted_at)} ago"
     end)
   end
 

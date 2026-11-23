@@ -7,6 +7,8 @@ defmodule Lagrange.Loop.Inbox do
   report once per base commit (`coding-loop/FR-025`), and `notify/3` runs
   the product's `on_wait` command (`coding-loop/FR-010`). `withdraw/2`
   ends the asks of tasks the picker now skips (`coding-loop/FR-248`).
+  `wait/4` blocks until a new item opens, keeping the wait marker the
+  `Stop` hook reads (`coding-loop/FR-756`).
   """
   @moduledoc tier: :internal
 
@@ -60,6 +62,55 @@ defmodule Lagrange.Loop.Inbox do
       })
 
       :new
+    end
+  end
+
+  @doc """
+  Blocks until an item for `addressee` (any when nil) opens in `root` that
+  was not open at the start, or `seconds` pass (`coding-loop/FR-756`).
+  Meanwhile `gatehouse/orchestrator-wait-<session>` under the git common
+  directory holds this process id; it goes when the wait ends.
+  """
+  @spec wait(Path.t(), String.t() | nil, non_neg_integer(), String.t() | nil) :: :item | :timeout
+  def wait(root, addressee, seconds, session) do
+    marker = wait_marker(root, session)
+    if marker, do: File.mkdir_p!(Path.dirname(marker))
+    if marker, do: File.write!(marker, System.pid() <> "\n")
+    known = MapSet.new(for i <- items(root), addressee in [nil, i.addressee], do: i.id)
+    deadline = System.monotonic_time(:millisecond) + seconds * 1000
+
+    try do
+      await(root, addressee, known, deadline)
+    after
+      if marker, do: File.rm(marker)
+    end
+  end
+
+  defp await(root, addressee, known, deadline) do
+    cond do
+      Enum.any?(
+        items(root),
+        &(addressee in [nil, &1.addressee] and not MapSet.member?(known, &1.id))
+      ) ->
+        :item
+
+      System.monotonic_time(:millisecond) >= deadline ->
+        :timeout
+
+      true ->
+        Process.sleep(min(1000, max(deadline - System.monotonic_time(:millisecond), 0)))
+        await(root, addressee, known, deadline)
+    end
+  end
+
+  @doc "The wait marker of `session` in `root`, or nil outside a git checkout."
+  @spec wait_marker(Path.t(), String.t() | nil) :: Path.t() | nil
+  def wait_marker(root, session) do
+    name = if session in [nil, ""], do: "orchestrator-wait", else: "orchestrator-wait-" <> session
+
+    case Lagrange.Loop.Git.run(root, ["rev-parse", "--path-format=absolute", "--git-common-dir"]) do
+      {:ok, common} -> Path.join([String.trim(common), "gatehouse", name])
+      _ -> nil
     end
   end
 

@@ -1,0 +1,7 @@
+schema: lagrange
+created: 2026-11-23
+status: approved
+level: process
+depends_on: [hand-the-orchestrator-to-a-fresh-session]
+blast_radius: contained
+stream: coding-loop

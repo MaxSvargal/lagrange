@@ -32,7 +32,7 @@ defmodule Mix.Tasks.LagrangeGen.InstallTest do
       assert mix =~ ~s("lagrange-framework")
       refute mix =~ ~s("phoenix-framework")
       refute mix =~ ~s("ash-framework")
-      assert mix =~ ~s(setup: ["deps.get", "gatehouse.openspec.schemas", "gatehouse.githooks"])
+      assert mix =~ ~s(setup: ["deps.get", "lagrange.setup"])
       assert mix =~ ~s(precommit: ["gatehouse.run precommit"])
       assert mix =~ ~s(prepush: ["gatehouse.run prepush"])
       assert mix =~ ~s("openspec.check": ["gatehouse.openspec.check"])

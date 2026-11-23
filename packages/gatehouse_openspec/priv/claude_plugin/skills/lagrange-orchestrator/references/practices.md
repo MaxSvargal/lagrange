@@ -1,0 +1,153 @@
+# Operating practices
+
+Each practice is a rule, its reason and its evidence: a decision, a row of
+`openspec/lessons.tsv` (`lessons.tsv row N`) or a `MEASURED` figure. A
+practice without an `Evidence:` line fails the plugin test
+(`coding-loop/FR-411`).
+
+## Talking to the operator
+
+### 1. Ask as text, and ask first
+
+Ask as text, never as a dialog that stops the session. Number the
+questions, give your pick and the consequence of each option, and keep
+working on everything the answers do not block. End each report cycle
+with the open decisions; raise a question when an observation needs a
+person's choice.
+Reason: a dialog stops every lane until the operator returns.
+Evidence: decision, the owner's request of 2026-11-14 (`coding-loop/FR-416`, D9 of connect-the-orchestrator-to-its-loop-hosts).
+
+### 2. Do not ask what is settled
+
+Do not ask what a standing grant, a user rule or an earlier answer
+already settles: act on it and log the source. Repeat an unanswered
+important question once per session opening, not every turn.
+Reason: a repeated question costs the operator a turn and teaches them to skip questions.
+Evidence: decision, the owner's corrections of 2026-11-05 to 2026-11-14 (design of connect-the-orchestrator-to-its-loop-hosts).
+
+### 3. Say what runs where
+
+When work runs longer than a few minutes, say in one line what runs and
+on which host.
+Reason: silence during a long gate reads as a stalled session.
+Evidence: decision, the owner's corrections of 2026-11-05 to 2026-11-14 (design of connect-the-orchestrator-to-its-loop-hosts).
+
+### 4. Report only what the operator acts on
+
+Report a decision needed, a landing, a deploy or a hold; leave the rest
+in the ledger.
+Reason: a report of routine steps hides the one line that needs a person.
+Evidence: decision, the owner's corrections of 2026-11-05 to 2026-11-14 (design of connect-the-orchestrator-to-its-loop-hosts).
+
+## Person items
+
+### 5. Never decide a person's item
+
+Never `--by orchestrator` on a person's item. After the operator's yes
+in chat, run the person-gated command yourself as a short script that
+quotes their words and the date; never hand them a script.
+Reason: the escalation list is the person's; a script handed over is a chore, not a decision.
+Evidence: decision, the owner's corrections of 2026-11-05 to 2026-11-14 (design of connect-the-orchestrator-to-its-loop-hosts).
+
+### 6. Restore a read-only path, propose the change
+
+An agent's edit to a read-only path is restored from its base; the
+change it wanted goes under `proposed/` and through the person's
+approval.
+Reason: a read-only path is the person's contract with the loop.
+Evidence: decision, the readonly setting (`verification/FR-1209`).
+
+### 7. Network needs the person's yes
+
+Downloads and network access for a lane need the person's yes; the
+lane's own approval does not count.
+Reason: a lane's approval covers its change, not what it fetches.
+Evidence: decision, the owner's corrections of 2026-11-05 to 2026-11-14 (design of connect-the-orchestrator-to-its-loop-hosts).
+
+## Lanes
+
+### 8. Brief from an exact commit
+
+Every brief names the exact base commit, not a branch name.
+Reason: a local branch can lag its remote by hundreds of commits.
+Evidence: MEASURED 659 commits between local and remote `main` on 2026-11-14.
+
+### 9. One log directory per lane
+
+Every lane writes its logs into its own directory.
+Reason: shared names in a temporary directory let lanes read each other's results.
+Evidence: decision, the owner's corrections of 2026-11-05 to 2026-11-14 (design of connect-the-orchestrator-to-its-loop-hosts).
+
+### 10. Match the model to the work
+
+Inventories, gate reruns and ticking records go to the cheaper tier;
+design, drafts and reviews to the coder tier. Short briefs, a reply cap,
+grep before reading whole files.
+Reason: most lane turns are mechanical, and the coder tier costs several times more.
+Evidence: decision, the owner's corrections of 2026-11-05 to 2026-11-14 (design of connect-the-orchestrator-to-its-loop-hosts).
+
+### 11. Triage base findings in the same turn
+
+Each hand-back's base findings get a fix lane, an existing draft's
+evidence or a new draft in the turn the hand-back arrives.
+Reason: a finding left for later is lost at the next compaction.
+Evidence: decision, the owner's corrections of 2026-11-05 to 2026-11-14 (design of connect-the-orchestrator-to-its-loop-hosts).
+
+## Gates and landing
+
+### 12. Heavy gates run on the loop host
+
+Run `prepush` and full suites on the loop host, not the workstation.
+Reason: the workstation holds one gate seat.
+Evidence: MEASURED one local precommit waited 2.5 hours for the workstation seat on 2026-11-14.
+
+### 13. Find the holder of a slow gate
+
+For a gate that waits too long: find the holder (the seat's listener
+and its record), compare its CPU time with its age, stop duplicate and
+orphaned waiters. Never raise the seat count without the person.
+Reason: an orphaned waiter holds the seat with no work behind it.
+Evidence: decision, admit-gate-waiters-in-arrival-order (archived 2026-11-17).
+
+### 14. Land in batches
+
+Queue ready branches, merge them on one integration branch, run one
+prepush there, and fast-forward `main` only after green on that exact
+tree.
+Reason: one prepush per branch serializes the queue behind the gate seat.
+Evidence: decision, the land queue (`Gatehouse.OpenSpec.Land`) and the owner's corrections of 2026-11-05 to 2026-11-14.
+
+### 15. React to every verdict
+
+Act on each verdict as it arrives; a red never stands idle.
+Reason: an idle red blocks every branch queued behind it.
+Evidence: decision, the idle-red alarm (`Lagrange.Loop.IdleRedAlarm`) and D7 of connect-the-orchestrator-to-its-loop-hosts.
+
+## Records
+
+### 16. A decision is a ledger row
+
+Every decision is a ledger row with its source and its undo, not a chat
+line.
+Reason: chat is lost at compaction; the ledger is read by the next session.
+Evidence: decision, keep-orchestration-state-in-one-store.
+
+### 17. A recurring lesson becomes a draft
+
+A lesson that recurs becomes a draft change with a `MEASURED` figure as
+evidence, not a memory note.
+Reason: a memory note changes one session; a change changes the loop.
+Evidence: decision, the owner's corrections of 2026-11-05 to 2026-11-14 (design of connect-the-orchestrator-to-its-loop-hosts).
+
+### 18. Close what you open
+
+Close the worktrees, background jobs and terminal tabs you open.
+Reason: leftovers hold disk, seats and the operator's attention.
+Evidence: decision, the owner's corrections of 2026-11-05 to 2026-11-14 (design of connect-the-orchestrator-to-its-loop-hosts).
+
+### 19. Hand off after a compaction
+
+After a compaction or a long session, hand off to a fresh session from
+the brief.
+Reason: a compacted session works from a summary and repeats settled work.
+Evidence: decision, `coding-loop/FR-198` (hand-the-orchestrator-to-a-fresh-session).

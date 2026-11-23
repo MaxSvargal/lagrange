@@ -25,7 +25,8 @@ defmodule Gatehouse.Tests.Affected do
     explain: :boolean,
     dry_run: :boolean,
     prune: :boolean,
-    part: :string
+    part: :string,
+    files: :string
   ]
   @prune_days 30
   @snapshot {__MODULE__, :snapshot}
@@ -261,6 +262,16 @@ defmodule Gatehouse.Tests.Affected do
   end
 
   defp choose(graph, store, opts) do
+    case opts[:files] do
+      nil ->
+        choose_unnamed(graph, store, opts)
+
+      files ->
+        for test <- graph.tests, test in String.split(files, ","), do: {test, "named by --files"}
+    end
+  end
+
+  defp choose_unnamed(graph, store, opts) do
     case {opts[:since], opts[:since_base]} do
       {nil, true} ->
         since_base(graph)

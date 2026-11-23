@@ -83,7 +83,16 @@ defmodule Lagrange.Loop.OrchestratorTest do
 
     as("ann", fn ->
       loop!(root, "ledger", ["put", "lane", "x", "lane/x from origin/main"])
-      loop!(root, "ledger", ["put", "decision", "d1", "x before y: y needs x's table"])
+
+      loop!(root, "ledger", [
+        "put",
+        "decision",
+        "d1",
+        "x before y: y needs x's table",
+        "--data",
+        ~s({"what":"w","why":"y","evidence":["a.ex"],"undo":"none"})
+      ])
+
       loop!(root, "ledger", ["put", "plan", "p1", "land x, then ask q2"])
     end)
 
@@ -105,7 +114,13 @@ defmodule Lagrange.Loop.OrchestratorTest do
         do: entry!(root, "lane", key, "running", "lane/#{key}", at)
 
     {:ok, _} = Orchestrator.put(root, "merge", "a", "after b", person: "ann")
-    {:ok, _} = Orchestrator.put(root, "decision", "d1", "a first", person: "ann")
+
+    {:ok, _} =
+      Orchestrator.put(root, "decision", "d1", "a first",
+        person: "ann",
+        data: %{"what" => "w", "why" => "y", "evidence" => ["a.ex"], "undo" => "none"}
+      )
+
     {:ok, _} = Orchestrator.put(root, "plan", "p1", "land a", person: "ann")
     {_, one} = seed_loop!(root, "c")
     seed_loop!(root, "c2")
@@ -251,7 +266,11 @@ defmodule Lagrange.Loop.OrchestratorTest do
       put.("plan", "p", String.duplicate("a", 280), [])
     end
 
-    {:ok, _} = Orchestrator.put(root, "decision", "d", "keep x", person: "ann")
+    {:ok, _} =
+      Orchestrator.put(root, "decision", "d", "keep x",
+        person: "ann",
+        data: %{"what" => "w", "why" => "y", "evidence" => ["a.ex"], "undo" => "none"}
+      )
 
     assert_raise Mix.Error, ~r/decision d is unchangeable/, fn ->
       loop!(root, "ledger", ["put", "decision", "d", "drop x"])

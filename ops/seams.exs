@@ -537,7 +537,11 @@
     "packages/gatehouse/test/gatehouse/source_rules_test.exs" =>
       "builds its linked tree under the system temp directory and removes it on exit (`testing/FR-907`)",
     "packages/lagrange_kernel/test/lagrange/product/wiring_test.exs" =>
-      "builds its linked tree under the system temp directory and removes it on exit (`testing/FR-907`)"
+      "builds its linked tree under the system temp directory and removes it on exit (`testing/FR-907`)",
+    "ops/test/support/orchestrator_live.ex" =>
+      "each `claude -p` session runs in a scratch product outside this repository, so it loads no CLAUDE.md of this checkout (`coding-loop/FR-122`)",
+    "ops/test/orchestrator_skill_live_test.exs" =>
+      "each `claude -p` session runs in a scratch product outside this repository, so it loads no CLAUDE.md of this checkout (`coding-loop/FR-122`)"
   },
   "internet_host" => %{
     "packages/lagrange_hosting/test/support/gateway_wire_peer.ex" =>

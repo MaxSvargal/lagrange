@@ -5,7 +5,10 @@
 # additional context, once per trigger per session (coding-loop/FR-198):
 # the compaction trigger on a SessionStart of source `compact`, the context
 # trigger when the transcript's last assistant line reports at least
-# `context_tokens` of input, cache-read and cache-creation tokens. The
+# `context_tokens` of input, cache-read and cache-creation tokens, and the
+# window trigger (coding-loop/FR-753) once per window, when the context has
+# grown by `window_tokens` since the size `window open` wrote to
+# orchestrator-client-<id>.window, or at a compaction. The
 # settings are the copy the brief exports beside the client files
 # (gatehouse/orchestrator-handoff.json), so no Elixir starts here. Any
 # other session, a missing file or an unreadable transcript is silent; the
@@ -45,16 +48,28 @@ say() {
 
 resume="then hand off: in the desktop app through the session hand-off tool with the resume prompt, elsewhere by ending the turn with the resume: line as its last line, never with a question. The fresh session starts with mix lagrange.loop brief --orchestrator."
 
+# The window the session opened (gatehouse/orchestrator-client-<id>.window:
+# its number and opening size) and its once-marker.
+window=""
+opened=""
+if [ -f "$client.window" ]; then
+  read -r window opened <"$client.window" 2>/dev/null || true
+fi
+case "$window$opened" in "" | *[!0-9]*) window="" ;; esac
+close="run mix lagrange.loop window close --note \"<what held the window back>\", write a lesson or a draft for each miss, then plan the next window with plan entries and keep the session."
+
+texts=()
 case "$event" in
 SessionStart)
   [ "$(field source)" = compact ] || exit 0
-  [ "$(setting on_compaction)" = true ] || exit 0
-  once compaction || exit 0
-  say "This orchestrator session was compacted: run mix lagrange.loop brief --orchestrator before any other loop call, then mix lagrange.loop handoff --reason compaction --next \"<the next step>\", $resume"
+  if [ "$(setting on_compaction)" = true ] && once compaction; then
+    texts+=("This orchestrator session was compacted: run mix lagrange.loop brief --orchestrator before any other loop call, then mix lagrange.loop handoff --reason compaction --next \"<the next step>\", $resume")
+  fi
+  if [ -n "$window" ] && once "window-due-$window"; then
+    texts+=("Window $window ended with a compaction: run mix lagrange.loop brief --orchestrator first, then $close")
+  fi
   ;;
 PostToolUse)
-  limit=$(setting context_tokens)
-  case "$limit" in "" | *[!0-9]*) exit 0 ;; esac
   transcript=$(field transcript_path)
   [ -n "$transcript" ] && [ -f "$transcript" ] || exit 0
   tokens=$(tail -n 200 "$transcript" 2>/dev/null |
@@ -63,9 +78,24 @@ PostToolUse)
       | if type == "object" then ((.input_tokens // 0) + (.cache_read_input_tokens // 0) + (.cache_creation_input_tokens // 0)) else "" end' \
       2>/dev/null) || exit 0
   case "$tokens" in "" | *[!0-9]*) exit 0 ;; esac
-  [ "$tokens" -ge "$limit" ] || exit 0
-  once context || exit 0
-  say "This orchestrator session holds $tokens tokens of $limit: run mix lagrange.loop handoff --reason context --next \"<the next step>\", $resume"
+  limit=$(setting context_tokens)
+  case "$limit" in "" | *[!0-9]*) ;; *)
+    if [ "$tokens" -ge "$limit" ] && once context; then
+      texts+=("This orchestrator session holds $tokens tokens of $limit: run mix lagrange.loop handoff --reason context --next \"<the next step>\", $resume")
+    fi
+    ;;
+  esac
+  size=$(setting window_tokens)
+  case "$size" in "" | *[!0-9]*) ;; *)
+    if [ -n "$window" ] && [ $((tokens - opened)) -ge "$size" ] && once "window-due-$window"; then
+      texts+=("Window $window is due: the context grew $((tokens - opened)) tokens of $size since it opened: $close")
+    fi
+    ;;
+  esac
   ;;
 esac
+
+[ "${#texts[@]}" -gt 0 ] || exit 0
+text=$(printf '%s\n' "${texts[@]}")
+say "${text%$'\n'}"
 exit 0

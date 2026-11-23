@@ -23,7 +23,7 @@ sent.
 ### Requirement: `deployment/FR-547` - a delegate account drives the loop without its secrets
 
 A loop host's `lagrange_loop_delegates` rows SHALL name Unix accounts that may
-run the served loop commands of `coding-loop/FR-757` as actor `delegate`
+run the served loop commands of `coding-loop/FR-1499` as actor `delegate`
 through the socket's group, and read the fleet's public key material, without
 read access to the loop's environment file, its credentials or its database
 password. A delegate SHALL be allowed `status`, `inbox`, `log`, `answer` and
