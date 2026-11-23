@@ -222,7 +222,10 @@ defmodule Gatehouse.Tests.Repeat do
 
   defp clone(from, to) do
     File.mkdir_p!(Path.dirname(to))
-    flags = if match?({:unix, :darwin}, :os.type()), do: ["-c", "-R"], else: ["-R"]
+
+    flags =
+      if match?({:unix, :darwin}, :os.type()), do: ["-c", "-R"], else: ["-R", "--reflink=auto"]
+
     {_, status} = System.cmd("cp", flags ++ [from, to], stderr_to_stdout: true)
     if status != 0, do: System.cmd("cp", ["-R", from, to], stderr_to_stdout: true)
   end
