@@ -1,0 +1,18 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1506/S1
+    test: packages/lagrange_test_kit/test/lagrange_test_kit/fixtures_world_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1506/S2
+    test: packages/lagrange_test_kit/test/lagrange_test_kit/fixtures_world_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1506/S3
+    test: packages/lagrange_test_kit/test/lagrange_test_kit/fixtures_world_test.exs
+    app: lagrange_test_kit

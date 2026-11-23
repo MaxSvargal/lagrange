@@ -1,0 +1,9 @@
+## 1. The flag (target: a same-tree rerun selects only unpassed files)
+
+- [ ] 1.1 Write `testing/FR-1504/S1` to `S3` first in `packages/gatehouse/test/gatehouse/tests/affected_unpassed_test.exs`, with the git checkout fixture of `affected_since_base_test.exs` and a store in a temp dir. S1 and S2 are red on the base, whose `OptionParser` refuses `--unpassed`. Then add `unpassed: :boolean` to `@switches` and filter the result of `since/2` and `since_base/1` in `choose/3` through `Closure.unpassed_in/3` and `Store.skipped?/2` (design D1, D2), and the explain lines and count (design D3). Fault-injection plan: filter only the `--since` branch and not `--since-base`; S1 selects A and B and fails. Second: drop the skip check; S3's skipped file reappears and fails. {tokens: 25000}
+  Verify: `cd packages/gatehouse && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/tests/affected_unpassed_test.exs test/gatehouse/tests/affected_since_base_test.exs test/gatehouse/tests/affected_test.exs` green.
+- [ ] 1.2 Add the `--unpassed` line to the `mix gatehouse.affected` moduledoc and to `docs/agents/testing.md` where the affected modes are listed. Verify: `mix gatehouse.step docs` green. {tokens: 5000} {no-behavior: documentation}
+
+## 2. Gates
+
+- [ ] 2.1 Run `mix precommit` (Bash timeout 600000), `mix openspec.check` and `openspec validate select-diff-tests-that-have-no-recorded-pass --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic}
