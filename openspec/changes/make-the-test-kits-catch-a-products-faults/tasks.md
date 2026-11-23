@@ -2,7 +2,10 @@
 
 - [ ] 1.1 Add to the kit's test support a fixture domain whose resources declare `multitenancy strategy: :attribute` and no tenant isolation section, one with `global? true`, and one with a named read `:by_number` taking a required argument; verify the kit's suite still passes.
 - [ ] 1.2 Select resources by Ash multitenancy or the section, take `resources:`, and fail an empty proof (D1); write `testing/FR-296/S3` to `S5` in `packages/lagrange_test_kit/test/lagrange_test_kit/tenant_isolation_selection_test.exs`; verify they and the existing `S1`, `S2` pass; oracle: with the selection back to the section only, S3's run returns an empty proof and S4 sees it pass.
-- [ ] 1.3 Add `assert_tenant_required/2` (D2); write `testing/FR-1086/S1` to `S3` in `packages/lagrange_test_kit/test/lagrange_test_kit/tenant_required_test.exs`; verify they pass; oracle: a helper that treats an empty result as a refusal passes S1's `multitenancy :bypass` read on an empty table.
+- [x] 1.3 Add `assert_tenant_required/2` (D2); write `testing/FR-1086/S1` to `S3` in `packages/lagrange_test_kit/test/lagrange_test_kit/tenant_required_test.exs`; verify they pass; oracle: a helper that treats an empty result as a refusal passes S1's `multitenancy :bypass` read on an empty table.
+  Verify: `cd packages/lagrange_test_kit && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange_test_kit/tenant_required_test.exs` (3 tests, S1 to S3 green). The work is loop run 509b5938's kept tree `refs/loop/509b5938/1.3`, carried from dev1's clone.
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/tenant_isolation.ex -- `{:ok, []}` from a tenantless read counted as a refusal
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/tenant_required_test.exs:9 -- "a read that bypasses the tenant fails, naming the resource and the read"
 
 ## 2. Row-level security a product's role can run
 

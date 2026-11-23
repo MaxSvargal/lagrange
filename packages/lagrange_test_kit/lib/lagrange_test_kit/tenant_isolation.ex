@@ -76,12 +76,7 @@ defmodule LagrangeTestKit.TenantIsolation do
     scope = Keyword.get(opts, :scope, &[tenant: &1, context: %{tenant_id: &1}])
     tenants = %{id: a, own: scope.(a), other: scope.(b)}
 
-    resources =
-      for domain <- domains,
-          resource <- Ash.Domain.Info.resources(domain),
-          isolated?(resource),
-          uniq: true,
-          do: resource
+    resources = select(domains)
 
     {skipped, proofs} =
       resources
@@ -115,6 +110,130 @@ defmodule LagrangeTestKit.TenantIsolation do
             Enum.join(leaks, "\n  ")
         )
     end
+  end
+
+  @doc """
+  Runs every read of each resource `assert_isolated/2` selects from `domains`
+  with no tenant (`testing/FR-1086`): each read action with generated
+  arguments, and a count, an existence check and a get by primary key through
+  the primary read. Each must fail with `Ash.Error.Invalid.TenantRequired`;
+  anything else, an empty result included, fails naming the resource and the
+  read. Returns `%{checked: [{resource, read}], skipped: [{resource, reason}],
+  global: [resource]}`, where `global` lists the resources declaring
+  `global? true`, readable without a tenant. Takes `skip:` as
+  `assert_isolated/2` does; a run that checks no read fails.
+  """
+  def assert_tenant_required(domains, opts \\ []) do
+    skip = Keyword.get(opts, :skip, [])
+
+    {global, scoped} =
+      domains |> select() |> Enum.split_with(&Ash.Resource.Info.multitenancy_global?/1)
+
+    results =
+      Enum.flat_map(scoped, fn resource ->
+        case List.keyfind(skip, resource, 0) do
+          {_resource, reason} -> [{:skipped, resource, reason}]
+          nil -> tenantless(resource)
+        end
+      end)
+
+    skipped = for {:skipped, resource, reason} <- results, do: {resource, reason}
+
+    for {resource, reason} <- skipped,
+        do: IO.puts("tenant required: skipped #{inspect(resource)}: #{reason}")
+
+    for resource <- global,
+        do: IO.puts("tenant required: #{inspect(resource)} is global, readable without a tenant")
+
+    checked = for {:checked, resource, read} <- results, do: {resource, read}
+
+    case for(
+           {:open, resource, read, outcome} <- results,
+           do: "#{inspect(resource)} #{inspect(read)}: #{outcome}"
+         ) do
+      [] when checked == [] ->
+        flunk(
+          "tenant required: no read was checked in #{inspect(domains)}; skipped: #{inspect(skipped)}"
+        )
+
+      [] ->
+        %{checked: checked, skipped: skipped, global: global}
+
+      open ->
+        flunk("tenant required: these reads run without a tenant:\n  " <> Enum.join(open, "\n  "))
+    end
+  end
+
+  defp tenantless(resource) do
+    reads = for action <- Ash.Resource.Info.actions(resource), action.type == :read, do: action
+
+    by_action =
+      for action <- reads do
+        case generate(resource, action) do
+          {:ok, input} ->
+            verdict_without_tenant(resource, action.name, fn ->
+              resource |> Ash.Query.for_read(action.name, input, authorize?: false) |> Ash.read()
+            end)
+
+          {:error, reason} ->
+            {:skipped, resource, reason}
+        end
+      end
+
+    by_action ++ primary_reads(resource, Ash.Resource.Info.primary_action(resource, :read))
+  end
+
+  defp primary_reads(_resource, nil), do: []
+
+  defp primary_reads(resource, %{name: read}) do
+    opts = [action: read, authorize?: false]
+
+    [
+      verdict_without_tenant(resource, :count, fn -> Ash.count(resource, opts) end),
+      verdict_without_tenant(resource, :exists, fn -> Ash.exists(resource, opts) end),
+      verdict_without_tenant(resource, :get, fn ->
+        Ash.get(resource, primary_key(resource), opts)
+      end)
+    ]
+  end
+
+  defp primary_key(resource) do
+    Map.new(Ash.Resource.Info.primary_key(resource), fn name ->
+      %{type: type, constraints: constraints} = Ash.Resource.Info.attribute(resource, name)
+      {name, type |> Ash.Type.generator(constraints) |> Enum.at(0)}
+    end)
+  end
+
+  defp verdict_without_tenant(resource, read, run) do
+    case run.() do
+      {:error, error} ->
+        if tenant_required?(error),
+          do: {:checked, resource, read},
+          else: {:open, resource, read, "failed with " <> message(error)}
+
+      other ->
+        {:open, resource, read, "returned #{inspect(other, limit: 3)}"}
+    end
+  rescue
+    error ->
+      if tenant_required?(error),
+        do: {:checked, resource, read},
+        else: {:open, resource, read, "raised " <> message(error)}
+  end
+
+  defp tenant_required?(%Ash.Error.Invalid.TenantRequired{}), do: true
+
+  defp tenant_required?(%{errors: errors}) when is_list(errors),
+    do: Enum.any?(errors, &tenant_required?/1)
+
+  defp tenant_required?(_error), do: false
+
+  defp select(domains) do
+    for domain <- domains,
+        resource <- Ash.Domain.Info.resources(domain),
+        isolated?(resource),
+        uniq: true,
+        do: resource
   end
 
   defp isolated?(resource),

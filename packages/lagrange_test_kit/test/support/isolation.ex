@@ -342,3 +342,57 @@ defmodule KitTest.ForcedKept do
   @moduledoc false
   use KitTest.RawRows, domain: KitTest.ForcedKeeping, table: "kit_isolated_rows", raw_read: false
 end
+
+defmodule KitTest.TenantReads do
+  @moduledoc false
+  use Ash.Domain, validate_config_inclusion?: false
+
+  resources do
+    resource(KitTest.Numbered)
+    resource(KitTest.Shared)
+  end
+end
+
+defmodule KitTest.Numbered do
+  @moduledoc false
+  use KitTest.TenantRows, domain: KitTest.TenantReads
+
+  actions do
+    defaults([:read, create: [:title]])
+
+    read :by_number do
+      argument(:number, :integer, allow_nil?: false)
+    end
+  end
+end
+
+defmodule KitTest.Shared do
+  @moduledoc false
+  use Ash.Resource,
+    domain: KitTest.TenantReads,
+    data_layer: Ash.DataLayer.Ets,
+    extensions: [KitTest.Isolation]
+
+  ets do
+    private?(true)
+  end
+
+  tenant_isolation do
+    isolated?(true)
+  end
+
+  multitenancy do
+    strategy(:attribute)
+    attribute(:tenant_id)
+    global?(true)
+  end
+
+  attributes do
+    uuid_primary_key(:id)
+    attribute(:tenant_id, :uuid, public?: true)
+  end
+
+  actions do
+    defaults([:read, :create])
+  end
+end

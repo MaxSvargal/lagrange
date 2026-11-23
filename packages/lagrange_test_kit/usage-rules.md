@@ -40,6 +40,11 @@
   `skip: [{Resource, "reason"}]` when the defaults cannot seed a row. It
   turns row-level security on for every tenant table of its repos, so call
   it from an `async: false` test; an `async: true` one is refused.
+- Tenantless reads: `TenantIsolation.assert_tenant_required(domains)` runs
+  every read of the same resources with no tenant, plus a count, an existence
+  check and a get, and fails any that does not refuse with `TenantRequired`,
+  an empty result included. A `global? true` resource is listed under
+  `global:`, not failed.
 - Row-level security: `LagrangeTestKit.RowLevelSecurity.enforced/3` runs a
   body with the policies on the given tables binding the run's role, and
   `RowLevelSecurity.bypassing/3` with that role exempt, as the system role
