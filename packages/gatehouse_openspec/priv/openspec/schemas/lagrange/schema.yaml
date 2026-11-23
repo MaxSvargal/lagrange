@@ -5,6 +5,20 @@ description: >-
   (contract.yaml) between proposal and design: `mix openspec.check` holds
   each scenario to the test its `scenarios:` entry names, so convergence is
   graded deterministically instead of by model judgement.
+entries:
+  - .openspec.yaml
+  - .baseline.json
+  - proposal.md
+  - contract.yaml
+  - contract/
+  - design.md
+  - tasks.md
+  - specs/
+  - rehearsal.txt
+  - scr/
+  - person/
+  - proposed/
+  - evidence/
 artifacts:
   - id: proposal
     generates: proposal.md

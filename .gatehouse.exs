@@ -308,6 +308,135 @@
       {"dead functions", keep: :deletions}
     ]
   ],
+  stores: [
+    %{
+      id: "browser-options",
+      path: "<render-dir>/options.json",
+      class: "local",
+      schema: "render options",
+      writer: "LagrangeBrowser.Render.Browser",
+      readers: "LagrangeBrowser.Render.Browser",
+      retention: "the render",
+      merge: "none",
+      legacy: true
+    },
+    %{
+      id: "browser-render",
+      path: "<render-dir>/render.json",
+      class: "local",
+      schema: "render result",
+      writer: "the render script",
+      readers: "LagrangeBrowser.Render.Browser",
+      retention: "the render",
+      merge: "none",
+      legacy: true
+    },
+    %{
+      id: "browser-resources",
+      path: "<render-dir>/resources.json",
+      class: "local",
+      schema: "render resources",
+      writer: "LagrangeBrowser.Render.Resources",
+      readers: "the render script",
+      retention: "the render",
+      merge: "none",
+      legacy: true
+    },
+    %{
+      id: "upgrade-message",
+      path: "tmp/lagrange_upgrade_message.txt",
+      class: "local",
+      schema: "commit message",
+      writer: "mix lagrange.upgrade",
+      readers: "mix lagrange.upgrade",
+      retention: "the upgrade",
+      merge: "none",
+      legacy: true
+    },
+    %{
+      id: "dep-changelog",
+      path: "<dep>/CHANGELOG.md",
+      class: "truth",
+      schema: "changelog",
+      writer: "a person",
+      readers: "mix lagrange.upgrade",
+      retention: "the package",
+      merge: "rewrite"
+    },
+    %{
+      id: "product-readme",
+      path: "README.md",
+      class: "truth",
+      schema: "readme",
+      writer: "mix lagrange_gen.new, then a person",
+      readers: "every agent and person",
+      retention: "the project",
+      merge: "rewrite"
+    },
+    %{
+      id: "usage-rules",
+      path: "usage-rules.md",
+      class: "truth",
+      schema: "usage rules",
+      writer: "mix lagrange_gen.new, then a person",
+      readers: "every agent",
+      retention: "the project",
+      merge: "rewrite"
+    },
+    %{
+      id: "tenancy-export",
+      path: "<export-dir>/manifest.json",
+      class: "local",
+      schema: "tenant export manifest",
+      writer: "Lagrange.Tenancy.Export",
+      readers: "the tenant import",
+      retention: "the export",
+      merge: "none",
+      legacy: true
+    },
+    %{
+      id: "cli-memory",
+      path: "<session-home>/memory/MEMORY.md",
+      class: "preference",
+      schema: "memory index",
+      writer: "Lagrange.ModelAccess.Cli.Launch",
+      readers: "the CLI session",
+      retention: "the session",
+      merge: "none"
+    },
+    %{
+      id: "idle-db",
+      path: "_build/test/idle_db.tsv",
+      class: "local",
+      schema: "idle database",
+      writer: "LagrangeTestKit.IdleDb",
+      readers: "LagrangeTestKit.IdleDb",
+      retention: "the checkout",
+      merge: "none"
+    },
+    %{
+      id: "network-guard",
+      path: "_build/test/network_guard.log",
+      class: "local",
+      schema: "refused connections",
+      writer: "LagrangeTestKit.NetworkGuard",
+      readers: "a person",
+      retention: "the checkout",
+      merge: "none"
+    },
+    %{
+      id: "testing-doc",
+      path: "docs/agents/testing.md",
+      class: "truth",
+      schema: "tier table",
+      writer: "mix lagrange_test_kit.tier_table",
+      readers: "every agent and person",
+      retention: "the project",
+      merge: "rewrite"
+    }
+  ],
+  append_only: ["docs/agents/measurements.md", "openspec/lessons.tsv"],
+  readonly: ["openspec/lessons.tsv"],
   extensions: [Gatehouse.OpenSpec, Lagrange.Loop.Config],
   openspec: [
     root: "openspec",

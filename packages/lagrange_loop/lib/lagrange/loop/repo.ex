@@ -2,8 +2,7 @@ defmodule Lagrange.Loop.Repo do
   @moduledoc """
   The loop's own database, one per machine (`coding-loop/FR-001`): runs of
   every repository on the machine, keyed by repository root and change.
-  Its URL is the host profile's `database` (`coding-loop/FR-140`), else
-  `LAGRANGE_LOOP_DATABASE_URL`, else `ecto://localhost/lagrange_loop`.
+  Its URL is the one `Lagrange.Loop.Database` resolves (`coding-loop/FR-758`).
 
   `mix lagrange.loop` starts it with a pool sized for the process's role
   (`coding-loop/FR-387`) and an `application_name` naming the holder
@@ -28,7 +27,8 @@ defmodule Lagrange.Loop.Repo do
           profile.database
 
         {:error, _} ->
-          System.get_env("LAGRANGE_LOOP_DATABASE_URL", "ecto://localhost/lagrange_loop")
+          {_source, url} = Lagrange.Loop.Database.resolve(nil, System.get_env())
+          url
       end
 
     {:ok, Keyword.merge([url: url, log: false], config)}

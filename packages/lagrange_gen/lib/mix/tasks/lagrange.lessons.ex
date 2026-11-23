@@ -53,7 +53,10 @@ if Code.ensure_loaded?(Gatehouse.Lessons) do
            source when source in @sources <- flags[:source],
            cost when is_integer(cost) and cost >= 0 <- flags[:cost] do
         signature = Lessons.scrub(signature, [root: root] ++ Keyword.take(opts, [:env]))
-        Lessons.write(Lessons.ledger(root), [Lessons.line(now(opts), signature, source, cost)])
+        env = Keyword.get_lazy(opts, :env, &System.get_env/0)
+        identity = Lessons.identity(root, env)
+        line = Lessons.line(now(opts), signature, source, cost, "-", "open", identity)
+        Lessons.append(root, [line])
         shell().info("lagrange.lessons: #{source} row added: #{signature}")
       else
         _ ->
@@ -67,7 +70,7 @@ if Code.ensure_loaded?(Gatehouse.Lessons) do
       journal = Lessons.journal(root, Keyword.take(opts, [:dir]))
       ledger = Lessons.read(Lessons.ledger(root))
       promoted = promote(Lessons.read(journal), ledger)
-      Lessons.write(Lessons.ledger(root), Enum.map(promoted, &line/1))
+      Lessons.append(root, Enum.map(promoted, &Lessons.row_line/1))
 
       lessons = summarize(ledger ++ promoted)
       Enum.each(lessons, &shell().info(summary(&1)))
@@ -199,13 +202,6 @@ if Code.ensure_loaded?(Gatehouse.Lessons) do
         and the check under `lessons:` in the change's `contract.yaml`.
       """
     end
-
-    defp line(row),
-      do:
-        Enum.join(
-          [row.date, row.signature, row.source, row.cost, row.requirement, row.status],
-          "\t"
-        ) <> "\n"
 
     defp week(at) do
       {year, week} = :calendar.iso_week_number(DateTime.to_date(at) |> Date.to_erl())

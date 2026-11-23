@@ -238,7 +238,7 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
   defp evidence(tasks) do
     missing =
       for task <- tasks,
-          not Regex.match?(@no_behavior, task.text),
+          not Enum.any?([task.text | task.notes], &Regex.match?(@no_behavior, &1)),
           line <- @lines,
           not Enum.any?(task.notes, &String.starts_with?(&1, line)),
           do: "task #{task.key} has no `#{line}` line"

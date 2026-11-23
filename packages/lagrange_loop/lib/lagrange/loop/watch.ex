@@ -39,6 +39,7 @@ defmodule Lagrange.Loop.Watch do
           dangling: [String.t()],
           priority: integer() | nil,
           stream: String.t() | nil,
+          lane_kind: String.t() | nil,
           locks: [String.t()],
           apps: [String.t()],
           tasks: non_neg_integer(),
@@ -112,6 +113,7 @@ defmodule Lagrange.Loop.Watch do
     # A run this tick's reap parks is answered on the next tick (`coding-loop/FR-381/S5`).
     asks = Reap.orphan_asks(root)
     Reap.reap(root)
+    Lagrange.Loop.HoldLift.lift(root, base, Keyword.take(opts, [:now]))
     warm(root, commit, opts)
     Inbox.withdraw(root, view)
     Spend.same_ask(root, config)
@@ -234,6 +236,13 @@ defmodule Lagrange.Loop.Watch do
     prompt_adherence(root, tick.now)
     gate_spend(root, tick.now)
     Lagrange.Loop.Health.chains(root, view, settings, config)
+
+    Lagrange.Loop.Runway.tick(root, rows, config, %{
+      lanes: limit,
+      held: ctx.changes,
+      person_items: ctx.person_items,
+      now: tick.now
+    })
 
     scope = if host, do: [scope: find("systemd-run", host)], else: []
 
@@ -927,6 +936,7 @@ defmodule Lagrange.Loop.Watch do
         dangling: Map.get(dangling, row.id, []),
         priority: priority(Metadata.text(change.metadata, "priority")),
         stream: Metadata.text(change.metadata, "stream"),
+        lane_kind: Metadata.text(change.metadata, "lane_kind"),
         locks: Locks.of(keys, row.exclusive),
         apps: apps(keys),
         tasks: Enum.count(all, &Tasks.runnable?/1),

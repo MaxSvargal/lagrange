@@ -345,6 +345,11 @@ defmodule Ops.Gates do
           {:edit,
            "each file printed above: record it in its change's evidence/README.md with the revision that holds it, then delete it"}
       ),
+      spec_check("host addresses", Gatehouse.OpenSpec.HostAddresses,
+        fix:
+          {:edit,
+           "each line printed above: record the address with the `hosts add` command it names and write the host's name"}
+      ),
       spec_check("obligation lock", Gatehouse.OpenSpec.ObligationLock,
         fix:
           {:edit,

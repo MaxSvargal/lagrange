@@ -186,7 +186,7 @@ defmodule Lagrange.Loop.HostParityTest do
     subjects = for {:commit, c} <- local, do: c[:subject]
     assert subjects == ["fixture", "C 1.1", "C 1.2", "c: archive", "c"]
     assert Enum.any?(local, &match?({:event, [{:kind, "landed"} | _]}, &1))
-    assert [{:inbox, digest}] = Enum.filter(local, &match?({:inbox, _}, &1))
+    assert [digest] = for({:inbox, item} <- local, item[:kind] == "digest", do: item)
     assert digest[:kind] == "digest" and digest[:addressee] == "orchestrator"
   end
 

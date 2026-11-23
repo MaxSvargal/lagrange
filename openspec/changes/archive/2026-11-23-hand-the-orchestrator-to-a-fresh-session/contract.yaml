@@ -1,0 +1,144 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-196/S1
+    test: test/lagrange/loop/orchestrator_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-196/S2
+    test: test/lagrange/loop/orchestrator_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-196/S3
+    test: test/lagrange/loop/orchestrator_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-196/S4
+    test: test/lagrange/loop/orchestrator_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-196/S5
+    test: test/lagrange/loop/orchestrator_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-196/S6
+    test: test/lagrange/loop/orchestrator_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-196/S7
+    test: test/lagrange/loop/orchestrator_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-196/S8
+    test: test/lagrange/loop/orchestrator_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-197/S1
+    test: test/lagrange/loop/clients_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-197/S2
+    test: test/lagrange/loop/clients_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-197/S3
+    test: test/lagrange/loop/clients_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-197/S4
+    test: test/lagrange/loop/clients_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-197/S5
+    test: test/lagrange/loop/clients_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-197/S6
+    test: test/lagrange/loop/clients_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-206/S1
+    test: test/lagrange/loop/item_decision_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-206/S2
+    test: test/lagrange/loop/item_decision_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-206/S3
+    test: test/lagrange/loop/item_decision_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-206/S4
+    test: test/lagrange/loop/item_decision_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-206/S5
+    test: test/lagrange/loop/item_decision_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-206/S6
+    test: test/lagrange/loop/item_decision_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-207/S1
+    test: test/lagrange/loop/steer_rev_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-207/S2
+    test: test/lagrange/loop/steer_rev_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-207/S3
+    test: test/lagrange/loop/steer_rev_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-207/S4
+    test: test/lagrange/loop/steer_rev_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-207/S5
+    test: test/lagrange/loop/steer_rev_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-207/S6
+    test: test/lagrange/loop/steer_rev_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-207/S7
+    test: test/lagrange/loop/steer_rev_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-207/S8
+    test: test/lagrange/loop/steer_rev_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-198/S1
+    test: test/lagrange/loop/orchestrator_handoff_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-198/S2
+    test: test/lagrange/loop/orchestrator_handoff_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-198/S3
+    test: test/lagrange/loop/orchestrator_handoff_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-198/S4
+    test: test/lagrange/loop/orchestrator_handoff_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-198/S5
+    test: test/lagrange/loop/orchestrator_handoff_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-198/S6
+    test: test/lagrange/loop/orchestrator_handoff_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-198/S7
+    test: test/claude_plugin_orchestrator_handoff_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-198/S8
+    test: test/claude_plugin_orchestrator_handoff_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-198/S9
+    test: test/claude_plugin_orchestrator_handoff_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-198/S10
+    test: test/lagrange/loop/orchestrator_handoff_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-199/S1
+    test: test/claude_plugin_orchestrator_handoff_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-199/S2
+    test: test/claude_plugin_orchestrator_handoff_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-199/S3
+    test: test/claude_plugin_orchestrator_handoff_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-199/S4
+    test: test/orchestrator_skill_names_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-199/S5
+    test: test/orchestrator_skill_live_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-199/S6
+    test: test/orchestrator_skill_live_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-199/S7
+    test: test/orchestrator_skill_live_test.exs
+    app: lagrange_ops

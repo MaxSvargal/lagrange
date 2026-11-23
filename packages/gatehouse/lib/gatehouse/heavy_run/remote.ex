@@ -153,6 +153,7 @@ defmodule Gatehouse.HeavyRun.Remote do
           List.wrap(seat(handback[:host], handback, handback))
       end
 
+    own = for seat <- own, do: %{seat | host: target(root, seat.host)}
     here = this_machine()
     host = host_seats(root)
 
@@ -248,6 +249,13 @@ defmodule Gatehouse.HeavyRun.Remote do
   end
 
   defp seat(_name, _opts, _handback), do: nil
+
+  defp target(root, host) do
+    case Gatehouse.Hosts.target(root, host) do
+      {:ok, ssh} -> ssh
+      {:unknown, _line} -> host
+    end
+  end
 
   defp basename(path) when is_binary(path) and path != "", do: Path.basename(path)
   defp basename(_path), do: nil

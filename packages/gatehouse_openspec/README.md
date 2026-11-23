@@ -58,6 +58,9 @@ The package claims `openspec:` in `.gatehouse.exs`:
 
 ## Skills for agent harnesses
 
+To run the orchestrator from a product, from a fresh clone to the first
+chat in Claude Code or Codex, follow [the operator's guide](guides/orchestrator.md).
+
 The plugin carries its skills under `priv/claude_plugin/skills/`, the one
 source. `mix gatehouse.openspec.skills` copies them where each agent
 reads skills: `.claude/skills/` for Claude Code (`claude`),

@@ -12,6 +12,8 @@ defmodule Gatehouse.OpenSpec.ProtectedPaths do
   text: denied when the text names a read-only path, else allowed. A command
   that cannot be split is judged the same way as a whole. A write by a
   program the command starts is left to the commit-time `readonly` step.
+  A refused write to a registered store names the command its row gives
+  (`coding-loop/FR-712`).
   """
 
   alias Gatehouse.OpenSpec.ProtectedPaths.{Words, Writers}
@@ -35,7 +37,7 @@ defmodule Gatehouse.OpenSpec.ProtectedPaths do
          globs when globs != [] <- globs(root) do
       case judge(command, cwd, root, globs) do
         :allow -> {0, ""}
-        {:deny, target, glob} -> {2, message(target, glob)}
+        {:deny, target, glob} -> {2, message(target, glob, writer(root, glob))}
       end
     else
       _ -> {0, ""}
@@ -63,9 +65,24 @@ defmodule Gatehouse.OpenSpec.ProtectedPaths do
     end
   end
 
-  defp message(target, glob) do
+  defp message(target, glob, writer) when is_binary(writer) do
+    "#{target} is a store under the read-only path #{inspect(glob)} of .gatehouse.exs; " <>
+      "an agent writes it only through `#{writer}`."
+  end
+
+  defp message(target, glob, nil) do
     "#{target} is under the read-only path #{inspect(glob)} of .gatehouse.exs, which an agent does not write. " <>
       "When the change needs it, write a Spec Change Request or ask a person."
+  end
+
+  # The writer of the store registered at `glob` (`coding-loop/FR-712`).
+  defp writer(root, glob) do
+    case Gatehouse.Store.rows(root) do
+      {:ok, rows} -> Enum.find_value(rows, &(Gatehouse.Glob.match?(glob, &1.path) && &1.writer))
+      _ -> nil
+    end
+  rescue
+    _ -> nil
   end
 
   defp safe_decode(input) do

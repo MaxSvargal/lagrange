@@ -17,7 +17,9 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   (`deployment/FR-095`), then `mix usage_rules.sync --yes` in `dev` when `mix.exs` holds a
   `usage_rules:` config (`platform/FR-075`), then, for a product with `docker/sandbox-prewarm`,
   carries the product lock's newer versions into that prebuilt lock and runs
-  `mix lagrange_gen.prewarm.lock --write` (`platform/FR-108`), then `mix precommit`, and writes the commit message to
+  `mix lagrange_gen.prewarm.lock --write` (`platform/FR-108`), then moves the pins of the
+  product's `mise.toml` to the new ref's, keeping the product's own tools
+  (`platform/FR-335`), then `mix precommit`, and writes the commit message to
   `tmp/lagrange_upgrade_message.txt`: the new ref, `git log --oneline` between
   the refs over the product's packages and the CHANGELOG lines they added.
   It does not commit, and exits non-zero when a step fails. Before the pin it reads the new
@@ -391,6 +393,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
           do: step(name, [name, "--yes"], quiet?, @skills_env)
 
     prebuilt = prebuilt(quiet?)
+    mise = mise_toml(new)
     precommit = step("precommit", ["precommit"], quiet?)
     message = message(from, new)
     File.mkdir_p!(Path.dirname(at(@message)))
@@ -400,6 +403,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
       playbook ++
       skills ++
       prebuilt ++
+      mise ++
       [precommit, %{step: "message", path: @message, result: "ok", message: message}]
   end
 
@@ -501,6 +505,16 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
       end)
 
     if generated?, do: ["lagrange.host.playbook"], else: []
+  end
+
+  defp mise_toml(ref) do
+    with {:ok, product} <- File.read(at("mise.toml")),
+         {:ok, framework} <- git(["show", "#{ref}:mise.toml"]) do
+      File.write!(at("mise.toml"), LagrangeGen.MiseToml.merge(product, framework))
+      [%{step: "mise.toml", result: "ok"}]
+    else
+      _none -> []
+    end
   end
 
   defp skills do

@@ -212,3 +212,179 @@ commands and no holds file outside the repository.
 - **GIVEN** the shipped `lagrange-orchestrator` skill and its references
 - **WHEN** they are searched
 - **THEN** they name `pause --change` with `--lifts` and `claim`, and no text tells the reader to keep holds outside the repository
+
+### Requirement: `coding-loop/FR-705` - one register lists every store an agent or a tool writes, in every package
+
+`Gatehouse.Store` SHALL hold a register of stores to which each package
+adds its rows through a module listed under `extensions:`, and a product
+through `stores:` of `.gatehouse.exs`. A row SHALL name an id, the path
+glob or table, the class, the schema, the writer module or command, the
+readers, the retention and the merge mode (`union`, `rewrite`,
+`database` or `none`). The classes SHALL be the four of
+`coding-loop/FR-228` and two more: `telemetry` (a per-checkout event
+file with no free text; home `<git-common-dir>/<package>/`) and `local`
+(state of one person on one machine, never tracked). `mix
+gatehouse.stores` SHALL print the rows, and `mix gatehouse.stores
+--check` SHALL exit non-zero, naming the writer, when a module of a
+package writes a path or table no row matches, when two rows claim one
+path, or when a `local` or `telemetry` path is tracked by git. `mix
+lagrange.loop state classes|check` SHALL read the same register, the
+loop package's `priv/state_classes.tsv` being its contribution.
+`Gatehouse.Store` SHALL refuse a store id contributed twice, naming both
+contributors, and once the rule registry of
+`declare-every-rule-in-one-registry` is on the tree it SHALL list each
+store as a rule of that registry.
+
+#### Scenario: a package's store is listed with its class {#coding-loop/FR-705/S1}
+- **GIVEN** the shipped packages
+- **WHEN** `mix gatehouse.stores` runs
+- **THEN** it lists `events.jsonl` as `telemetry`, the ledger as `run`, `openspec/lessons.tsv` as `truth` and the hosts file as `local`, each with a writer, readers, retention and merge mode
+
+#### Scenario: an unregistered writer is named {#coding-loop/FR-705/S2}
+- **GIVEN** a fixture package module that appends to `_build/x/notes.tsv` and no row for it
+- **WHEN** `mix gatehouse.stores --check` runs
+- **THEN** it exits non-zero naming the module and the path, and with a row added it exits 0
+
+#### Scenario: a local path that git tracks is refused {#coding-loop/FR-705/S3}
+- **GIVEN** a row of class `local` whose path a scratch repository tracks
+- **WHEN** `mix gatehouse.stores --check` runs
+- **THEN** it exits non-zero naming the row and the tracked file
+
+### Requirement: `coding-loop/FR-706` - every record carries one identity keyed by OpenSpec ids
+
+Each row written to a store of class `run`, `telemetry`, or `truth` with
+merge mode `union` SHALL carry the fields `at` (UTC), `repo`, `change`
+(an OpenSpec change id), `task` (a task id of that change),
+`requirement` (a requirement id), `actor`, `session`, `kind` and
+`source`, each null when unknown and never omitted. `actor` SHALL be one
+of `person`, `orchestrator`, `steward`, `loop`, `runner`, `subagent` and
+`unknown`. A register row's schema SHALL name the identity fields it
+maps and the column or key each is written to, and `mix gatehouse.stores
+--check` SHALL fail a schema that maps fewer than the nine. A `change`,
+`task` or `requirement` value that names no id in the tree SHALL be
+written as given and reported by `--check` as dangling, never refused at
+write time.
+
+#### Scenario: the same act joins across stores {#coding-loop/FR-706/S1}
+- **GIVEN** a fixture run of task `1.1` of change `x` that writes a ledger `lane` entry, a gate event and a lesson row
+- **WHEN** the three rows are read
+- **THEN** each holds `change: x`, `task: 1.1` and the same `session`, and a join on those fields returns the three
+
+#### Scenario: a schema that drops an identity field fails {#coding-loop/FR-706/S2}
+- **GIVEN** a register row whose schema maps eight of the nine identity fields
+- **WHEN** `mix gatehouse.stores --check` runs
+- **THEN** it exits non-zero naming the row and the missing field
+
+### Requirement: `coding-loop/FR-707` - a decision has one home, the ledger, whoever makes it
+
+A decision by an orchestrator of any kind, by the steward or by a person
+relayed through a client SHALL be a ledger `decision` entry
+(`coding-loop/FR-196`, `coding-loop/FR-229`) with its `actor` and
+`repo`. `Lagrange.Loop.Steward.Audit` SHALL write each action's start and
+result as ledger entries with `actor: steward`, and the file at its
+default path SHALL become a view of `coding-loop/FR-230` rendered by
+`view decisions --actor steward`. `view decisions` SHALL take `--repo`
+and `--actor` and print a `repo` and an `actor` column. No writer SHALL
+append to a `decisions.tsv`, and the register SHALL list every
+`decisions.tsv` as a `view`.
+
+#### Scenario: the steward's actions are ledger decisions {#coding-loop/FR-707/S1}
+- **GIVEN** a steward pass over a fixture policy that reruns one red step
+- **WHEN** the pass ends
+- **THEN** the ledger holds the start and result as `decision` entries with `actor: steward`, and no file was appended
+
+#### Scenario: one view per repo and actor {#coding-loop/FR-707/S2}
+- **GIVEN** a ledger with decisions of a platform orchestrator, a product orchestrator and the steward
+- **WHEN** `view decisions --repo lagrange` runs
+- **THEN** it holds only that repo's rows, with the `repo` and `actor` columns, and its header names the command and the body hash
+
+### Requirement: `coding-loop/FR-708` - a change folder holds only the entries its schema declares
+
+The `lagrange` schema SHALL list the entries a change folder may hold:
+its artifacts (`.openspec.yaml`, `proposal.md`, `contract.yaml`,
+`design.md`, `tasks.md`, `specs/`), `rehearsal.txt`, and the folders
+`scr/` (change requests), `person/` (person runbooks), `proposed/`
+(proposed text for a protected file) and `evidence/` (measurements,
+patches, probes, spikes, inventories and any other supporting file).
+`mix openspec.check` SHALL refuse any other entry in a change created
+after this change's archive day, naming it and saying to move it under
+`evidence/`, and SHALL list without failing the entries of older open
+changes. Archived changes SHALL NOT be checked or moved.
+
+#### Scenario: a new change with a loose file is refused {#coding-loop/FR-708/S1}
+- **GIVEN** a change created after the archive day holding `residue/notes.md`
+- **WHEN** `mix openspec.check` runs
+- **THEN** it fails naming `residue/notes.md` and `evidence/`
+
+#### Scenario: an older change is listed, not failed {#coding-loop/FR-708/S2}
+- **GIVEN** an open change created before the archive day holding `sort.tsv`
+- **WHEN** `mix openspec.check` runs
+- **THEN** it passes and lists `sort.tsv` for that change
+
+### Requirement: `coding-loop/FR-709` - a tracked journal declares its columns and is written only by its command
+
+Each tracked store whose merge mode is `union` SHALL begin with one
+header line `# schema: <id> v<N>: <column>...` that matches its register
+row, SHALL be declared under `append_only:` (`verification/FR-1292`), and
+SHALL name in its row the one command that appends to it. `mix
+openspec.check` SHALL fail a tracked journal whose header is missing or
+differs from its row, and a row whose path is not declared
+`append_only:`. A journal of the old header form SHALL keep its rows; the
+new header SHALL be written once by its command.
+
+#### Scenario: a journal without its header fails {#coding-loop/FR-709/S1}
+- **GIVEN** a scratch repository whose `openspec/lessons.tsv` has rows and no `# schema:` line
+- **WHEN** `mix openspec.check` runs
+- **THEN** it fails naming the file and `mix lagrange.lessons`, and after one run of that command it passes with every earlier row kept
+
+### Requirement: `coding-loop/FR-710` - a store that repeats another is marked and its readers listed
+
+A register row SHALL name `duplicate_of: <store id>` when its facts are
+also written to another store, and `mix gatehouse.stores --check` SHALL
+print each duplicate with its readers as a warning, never a failure. The
+rows of `ledger.tsv`, `friction.tsv`, `review.tsv` and `seat-history.tsv`
+SHALL name the events store of `verification/FR-1127` for the kinds it
+holds. A store whose `duplicate_of:` names an unknown id SHALL fail the
+check.
+
+#### Scenario: duplicates are listed with their readers {#coding-loop/FR-710/S1}
+- **GIVEN** the shipped register
+- **WHEN** `mix gatehouse.stores --check` runs
+- **THEN** it exits 0 and prints `friction.tsv` as a duplicate of the events store with `Gatehouse.Friction` among its readers
+
+### Requirement: `coding-loop/FR-711` - local state has one root per package
+
+A store of class `local` SHALL live under
+`$XDG_STATE_HOME/<package>/<repo-key>/` (with `~/.local/state` when the
+variable is unset), where `<repo-key>` is the key of
+`coding-loop/FR-404/S2`, and a checkout's derived file under
+`_build/<package>/`. `mix gatehouse.stores --check` SHALL fail a new row
+whose `local` path or checkout file lies outside these roots, and SHALL
+list rows registered before this change's archive day with their path as
+`legacy-path` without failing.
+
+#### Scenario: a new local file outside the root fails {#coding-loop/FR-711/S1}
+- **GIVEN** a new register row of class `local` at `~/.lagrange_hosts`
+- **WHEN** `mix gatehouse.stores --check` runs
+- **THEN** it fails naming the row and the root it belongs under
+
+#### Scenario: an existing stamp is listed, not failed {#coding-loop/FR-711/S2}
+- **GIVEN** the shipped row for `_build/gatehouse_prepared`
+- **WHEN** `mix gatehouse.stores --check` runs
+- **THEN** it passes and lists the row as `legacy-path`
+
+### Requirement: `coding-loop/FR-712` - agents write stores only through their commands
+
+The path of every tracked journal and every view in the register SHALL
+be a `readonly:` path for agent sessions (`verification/FR-1209`), the
+generated `.gatehouse.exs` of `lagrange_gen` listing them, and an agent
+SHALL append to a store only through the command its row names (`ledger
+put`, `mix lagrange.lessons add`, the event writer). A person's session
+SHALL be unaffected. The orchestrator, lane protocol and reviewer skills
+SHALL name the command for each store they write, and the name check of
+`coding-loop/FR-121` SHALL cover those commands.
+
+#### Scenario: a direct append is refused, the command is not {#coding-loop/FR-712/S1}
+- **GIVEN** an agent session in a scratch product generated by `lagrange_gen`
+- **WHEN** it runs `echo row >> openspec/lessons.tsv`, then `mix lagrange.lessons add` with the same lesson
+- **THEN** the first is refused naming the command, and the second appends a row with the identity fields of `coding-loop/FR-706`

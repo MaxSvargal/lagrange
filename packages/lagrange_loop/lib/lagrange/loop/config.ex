@@ -29,8 +29,14 @@ defmodule Lagrange.Loop.Config do
   holds `brief_bytes:` (default 8192), the cap of the brief's body, and
   `presence_minutes:` (default 30), the window of its presence line
   (`coding-loop/FR-196`), and `handoff: [on_compaction:, context_tokens:,
-  landings:]` (defaults true, 250000 and 5, each `nil` for off), the
-  triggers of `handoff --check` (`coding-loop/FR-198`).
+  landings:]` (defaults false, `nil` and `nil`: off until the operator
+  turns one on), the triggers of `handoff --check` (`coding-loop/FR-198`),
+  `window: [tokens:]` (default 200000, `nil` for off), the context growth
+  that closes a window (`coding-loop/FR-753`), `runway_hours:` (default 4,
+  `nil` for off), under which the watch opens a `runway` item
+  (`coding-loop/FR-755`), and `objectives:` (default `[item_age_minutes:
+  10, runway_low_minutes: 0]`, `[]` for off), the targets a window review
+  checks (`coding-loop/FR-757`).
 
   A model entry is a model name or a keyword list with `model:` and
   optionally `effort:`, `window:` (its context window, default 1000000),
@@ -159,8 +165,18 @@ defmodule Lagrange.Loop.Config do
     stall_retries: 2,
     stall_cooldown_minutes: 30
   ]
-  @orchestrator [brief_bytes: 8192, presence_minutes: 30, handoff: []]
-  @handoff [on_compaction: true, context_tokens: 250_000, landings: 5]
+  @orchestrator [
+    brief_bytes: 8192,
+    presence_minutes: 30,
+    delegate_after: 3,
+    handoff: [],
+    window: [],
+    runway_hours: 4,
+    objectives: [item_age_minutes: 10, runway_low_minutes: 0]
+  ]
+  @window [tokens: 200_000]
+  @objectives [:item_age_minutes, :runway_low_minutes]
+  @handoff [on_compaction: false, context_tokens: nil, landings: nil]
 
   @skills [
     code: "openspec-apply-change",
@@ -171,6 +187,9 @@ defmodule Lagrange.Loop.Config do
 
   @impl true
   def key, do: :loop
+
+  @doc false
+  def stores, do: Lagrange.Loop.State.stores()
 
   @impl true
   def validate(section) do
@@ -347,19 +366,48 @@ defmodule Lagrange.Loop.Config do
   end
 
   # `orchestrator:` (`coding-loop/FR-196`): the byte cap of the brief's body
-  # and the minutes within which an act names its person on the presence line.
+  # and the minutes within which an act names its person on the presence line;
+  # `delegate_after:` (`coding-loop/FR-702`), the count of a repeated decision
+  # shape that the skill proposes to delegate.
   # `handoff:` (`coding-loop/FR-198`) holds the three hand-off triggers, each
   # `nil` for off: `on_compaction:` a boolean, `context_tokens:` and
   # `landings:` positive whole numbers.
   defp orchestrator!(section) do
     section = Keyword.validate!(section, @orchestrator)
 
-    for {key, value} <- section, key != :handoff, not (is_integer(value) and value > 0) do
+    for {key, value} <- section,
+        key not in [:handoff, :window, :objectives],
+        not (is_integer(value) and value > 0),
+        not (key == :runway_hours and is_nil(value)) do
       raise ArgumentError,
             "loop: [orchestrator: [#{key}: #{inspect(value)}]] is not a positive whole number"
     end
 
-    Keyword.update!(section, :handoff, &handoff!/1)
+    section
+    |> Keyword.update!(:handoff, &handoff!/1)
+    |> Keyword.update!(:window, &window!/1)
+    |> Keyword.update!(:objectives, &objectives!/1)
+  end
+
+  defp window!(section) do
+    section = Keyword.validate!(section, @window)
+
+    for {key, value} <- section, value != nil, not (is_integer(value) and value > 0) do
+      raise ArgumentError,
+            "loop: [orchestrator: [window: [#{key}: #{inspect(value)}]]] is not a positive whole number or nil"
+    end
+
+    section
+  end
+
+  defp objectives!(section) do
+    for {key, value} <- section,
+        key not in @objectives or not (is_integer(value) and value >= 0) do
+      raise ArgumentError,
+            "loop: [orchestrator: [objectives: [#{key}: #{inspect(value)}]]] is not one of #{inspect(@objectives)} with a whole number >= 0"
+    end
+
+    section
   end
 
   defp handoff!(section) do

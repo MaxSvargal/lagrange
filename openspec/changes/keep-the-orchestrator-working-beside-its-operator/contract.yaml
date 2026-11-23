@@ -1,0 +1,72 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-693/S1
+    test: test/lagrange/loop/opening_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-693/S2
+    test: test/lagrange/loop/opening_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-693/S3
+    test: test/lagrange/loop/opening_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-694/S1
+    test: test/orchestrator_skill_live_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-694/S2
+    test: test/orchestrator_skill_live_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-694/S3
+    test: test/orchestrator_skill_live_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-695/S1
+    test: test/orchestrator_skill_live_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-696/S1
+    test: test/claude_plugin_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-697/S1
+    test: test/orchestrator_skill_live_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-698/S1
+    test: test/orchestrator_skill_live_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-698/S2
+    test: test/orchestrator_skill_live_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-699/S1
+    test: test/lagrange/loop/opening_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-699/S2
+    test: test/orchestrator_skill_live_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-700/S1
+    test: test/orchestrator_skill_live_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-701/S1
+    test: test/orchestrator_skill_live_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-702/S1
+    test: test/lagrange/loop/ledger_repeats_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-702/S2
+    test: test/lagrange/loop/ledger_repeats_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-703/S1
+    test: test/host_address_check_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-703/S2
+    test: test/lagrange/loop/hosts_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-704/S1
+    test: test/orchestrator_skill_live_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-704/S2
+    test: test/claude_plugin/opening_hook_test.exs
+    app: gatehouse_openspec
