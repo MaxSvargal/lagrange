@@ -2,7 +2,7 @@ defmodule Lagrange.Hosting.Beam.WorkspaceReclaim do
   @moduledoc """
   Gives a workspace that a local start handed to its sandbox uid back to the
   platform account before the sandbox starts on a remote gateway, which reaches
-  it over NFS as that account (`sandbox/FR-339`). Runs the gateway role's root
+  it over NFS as that account (`sandbox/FR-342`). Runs the gateway role's root
   helper through `sudo -n`; a host without it, or a refusal, is logged and the
   start goes on.
   """

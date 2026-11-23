@@ -1,5 +1,5 @@
 #!/bin/sh
-# sandbox/FR-339. Managed by ops/ansible (role gateway, workspace).
+# sandbox/FR-342. Managed by ops/ansible (role gateway, workspace).
 # lagrange-workspace-reclaim WORKSPACE, run through sudo by a platform account:
 # gives WORKSPACE's entries that a local start handed to its sandbox uid back to
 # that account, which a remote gateway acts as over NFS. The account's tenants
