@@ -81,10 +81,8 @@ These rules hold for every task, on every host. Your product's own skills and pr
 - Before handing back a change that edits specs:
   `openspec validate <change> --strict`, `mix gatehouse.openspec.ids`
   (no collision) and `mix gatehouse.openspec.check`.
-- A finding that also fails on the base alone is not yours: name it in the
-  hand-back, do not fix it unless your task says so. A `package_repeat` failure
-  in a file you did not touch is rerun at the base by the step itself; one that
-  fails there is a `base-finding` note, so do not re-prove it by hand.
+- A finding that also fails on the base alone is not yours: name it in the hand-back, do not fix it unless your task says so.
+  The step reruns a `package_repeat` failure in a file you did not touch at the base; red there is a `base-finding` note.
 - Never weaken a check, an assertion or a gate's configuration to pass.
 - **Run gates with `MIX_ENV=test`.** A fresh worktree first needs `mix deps.get`
   and, where the product has Playwright assets, `npm ci` in `assets`; without

@@ -4,7 +4,7 @@ boundary.packages	8	# change: judge-tests-by-work-not-host-speed
 compile	13
 complexity	13	# change: judge-tests-by-work-not-host-speed
 gate_answers	11	# change: judge-tests-by-work-not-host-speed
-package_surface	258
+package_surface	258	# change: set-up-a-product-in-one-command
 package_tests	4
 quarantine	7
 registries	180	# change: judge-tests-by-work-not-host-speed
