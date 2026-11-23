@@ -1,0 +1,18 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-658/S1
+    test: test/resolve_archive_test.exs
+    app: ops
+  - id: coding-loop/FR-658/S2
+    test: test/resolve_archive_test.exs
+    app: ops
+  - id: coding-loop/FR-659/S1
+    test: test/lagrange_land_refresh_test.exs
+    app: ops
