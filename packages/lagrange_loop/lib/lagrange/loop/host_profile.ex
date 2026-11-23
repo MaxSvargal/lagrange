@@ -37,7 +37,6 @@ defmodule Lagrange.Loop.HostProfile do
   ]
   @budgets [:lanes, :plan, :weekly_tokens, :reserve, :load_per_core]
   @services [:launchd, :systemd, :none]
-  @default_database "ecto://localhost/lagrange_loop"
   @run_memory 2 * 1024 * 1024 * 1024
 
   defstruct [:file, :path, :checkout, given: %{}] ++ @keys
@@ -392,7 +391,6 @@ defmodule Lagrange.Loop.HostProfile do
       defaults = %{
         name: hostname(),
         root: Path.join(Path.dirname(checkout), "_loop"),
-        database: env["LAGRANGE_LOOP_DATABASE_URL"] || @default_database,
         service: :none,
         docker_host: nil,
         verify_host: nil,
@@ -406,7 +404,8 @@ defmodule Lagrange.Loop.HostProfile do
         load_per_core: nil
       }
 
-      fields = Map.merge(defaults, supplied)
+      {_source, database} = Lagrange.Loop.Database.resolve(supplied[:database], env)
+      fields = defaults |> Map.merge(supplied) |> Map.put(:database, database)
 
       {:ok,
        struct!(

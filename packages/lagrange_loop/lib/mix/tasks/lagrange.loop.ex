@@ -77,9 +77,10 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   Every command first reads the host profile (`coding-loop/FR-140`), the
   file `LAGRANGE_LOOP_HOST` names or `$XDG_CONFIG_HOME/lagrange/loop_host.exs`,
-  and refuses on a key a host may not set. The database is the profile's
-  `database`, else `LAGRANGE_LOOP_DATABASE_URL`, else
-  `ecto://localhost/lagrange_loop`.
+  and refuses on a key a host may not set. The database is
+  `LAGRANGE_LOOP_DATABASE_URL`, else the profile's `database`, else an
+  `ecto://localhost/lagrange_loop` that exists and answers, else the loop's own
+  Postgres, which `setup` starts from `priv/compose.yaml` (`coding-loop/FR-758`).
 
   `answer`, `release --force`, `pause`, `resume`, `stop` and `run` without
   `--loop` or `--dry-run` each record an `intervention` event that
@@ -1578,6 +1579,13 @@ defmodule Mix.Tasks.Lagrange.Loop do
   defp setup(profile) do
     repo = Lagrange.Loop.Repo
     {:ok, _} = Application.ensure_all_started([:ecto_sql, :postgrex])
+    env = HostProfile.os_env()
+
+    case Lagrange.Loop.Database.resolve(profile.given[:database], env)
+         |> Lagrange.Loop.Database.prepare(env) do
+      {:ok, lines} -> Enum.each(lines, fn line -> Mix.shell().info(line) end)
+      {:error, reason} -> Mix.raise(reason)
+    end
 
     case repo.__adapter__().storage_up(repo.config()) do
       :ok -> :ok

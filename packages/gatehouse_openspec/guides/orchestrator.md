@@ -10,29 +10,35 @@ fresh clone to a first chat with it, in Claude Code or Codex.
 
 | Tool | Why |
 |---|---|
-| Elixir and Erlang/OTP, the versions the product's `mix.exs` names | every step is a `mix` task |
-| Git, and an SSH key for each loop host | the loop and its hosts |
-| PostgreSQL | the loop's own database (`LAGRANGE_LOOP_DATABASE_URL`, default `ecto://localhost/lagrange_loop`) |
-| `jq` | the plugin's hooks read their input with it |
-| The `openspec` CLI (`npm install -g @fission-ai/openspec`) | `mix openspec.check` validates changes with it |
+| [mise](https://mise.jdx.dev/getting-started.html) | installs the toolchain the product pins: Erlang/OTP, Elixir, node, `jq` and the `openspec` CLI |
+| Docker | runs the loop's own Postgres, and the product's compose services |
+| Git, and an SSH key for each loop host | the checkout and the loop's hosts |
 | Claude Code (`claude`), or Codex | the chat the orchestrator runs in |
 
-Sign Claude Code in once with `claude` and `/login`, or `claude
-setup-token`. The loop runs its coders on that sign-in. When you export a
-token, export it in the shell. Never type it on a command line, where
-every process on the machine can read it:
+Setup names the install of each one that is missing.
 
-```bash
-export CLAUDE_CODE_OAUTH_TOKEN=...
-```
-
-## 2. Clone the product and fetch its dependencies
+## 2. Set up the product in one command
 
 ```bash
 git clone git@example.com:you/PRODUCT.git && cd PRODUCT
-mix deps.get
-mix setup
+mise run setup
 ```
+
+`mise run setup` runs `mise install`, then `mix setup`. `mix setup` fetches
+the dependencies and then runs one checked step per line:
+
+| Step | What it does |
+|---|---|
+| `services` | starts the product's database server from its compose file, when nothing answers |
+| `database` | creates and migrates the product's database |
+| `loop` | starts the loop's own Postgres and migrates the loop's database (step 3) |
+| `schemas`, `hooks` | link the OpenSpec schemas and the git hooks; from then on every commit goes through `mix precommit` |
+| `harnesses` | installs the orchestrator into each harness on `PATH` (step 4) |
+| `preflight` | names every input the gate still lacks, with its fix |
+
+Each step prints `ok`, `skipped` or `failed`. A failed step names its fix,
+and the next step still runs, so one run shows every gap. Fix them and run
+`mix setup` again: a step that is already done changes nothing.
 
 A product names Lagrange once, as a git pin, and takes its packages from
 that checkout by path:
@@ -49,27 +55,49 @@ end
 ```
 
 If the product does not have these yet, `mix igniter.install lagrange_gen`
-adds `gatehouse`, `gatehouse_openspec` and `lagrange_loop`, the `setup`,
-`precommit`, `prepush` and `openspec.check` aliases, and a default
-`.gatehouse.exs`. `mix setup` links the OpenSpec schemas and the git hooks.
-From then on every commit goes through `mix precommit`.
+adds:
+
+- `gatehouse`, `gatehouse_openspec` and `lagrange_loop`;
+- the `setup`, `precommit`, `prepush` and `openspec.check` aliases;
+- a default `.gatehouse.exs`;
+- a `mise.toml` with the toolchain pins of the resolved Lagrange and the
+  `setup` task. A tool the product pins itself stays.
 
 To build on a local Lagrange checkout instead of the pin, set
-`LAGRANGE_PATH=/path/to/lagrange` before `mix deps.get`.
+`LAGRANGE_PATH=/path/to/lagrange` before `mise run setup`.
 
-Move the pin to a newer Lagrange with `mix lagrange.upgrade REF`.
+Move the pin to a newer Lagrange with `mix lagrange.upgrade REF`. It also
+moves the pins of `mise.toml`.
 
-## 3. Prepare the loop
+## 3. The loop
 
-On the machine that runs the loop (your own, or a loop host):
+The `loop` step of setup runs `mix lagrange.loop setup`, which prepares the
+loop's database on this machine. The loop takes the first database that
+applies:
 
-```bash
-mix lagrange.loop setup
-```
+| Source | Used when |
+|---|---|
+| `LAGRANGE_LOOP_DATABASE_URL` | set |
+| the host profile's `database:` | on a loop host |
+| `ecto://localhost/lagrange_loop` | that database already exists: the runs it holds are kept, and setup names it |
+| the loop's own Postgres | otherwise |
 
-This creates the loop's database. Then check that the product's
+The loop's own Postgres is one Docker container per machine, shared by every
+product: compose project `lagrange-loop`, on `127.0.0.1:54329`, with its data
+in the volume `lagrange-loop-data`. When that port is taken, set
+`LAGRANGE_LOOP_DB_PORT` to a free one. Check that the product's
 `.gatehouse.exs` lists `Lagrange.Loop.Config` under `extensions:`; its
 `loop:` section holds the loop's settings.
+
+The loop runs its coders on your Claude Code sign-in. You need it only to run
+the loop on this machine, not to chat with the orchestrator. Sign in once with
+`claude` and `/login`, or `claude setup-token`. When you export a token,
+export it in the shell. Never type it on a command line, where every process
+on the machine can read it:
+
+```bash
+export CLAUDE_CODE_OAUTH_TOKEN=...
+```
 
 A loop host is a machine that runs the loop for this product over SSH. You
 record each one on your machine, outside the repository:
@@ -88,17 +116,22 @@ You can skip hosts. With none, the orchestrator runs the loop's commands
 in this checkout. Without the loop installed, it runs changes as parallel
 lanes itself.
 
-## 4. Install it into your harness
+## 4. The harness
+
+The `harnesses` step of setup installs the orchestrator into each harness
+it finds on `PATH`, and writes no tracked file. Set
+`LAGRANGE_SETUP_HARNESSES=claude`, `codex` or `claude,codex` to choose, or
+`none` to skip the step. Run it alone with `mix gatehouse.openspec.harnesses`.
 
 ### Claude Code: the plugin
 
 The Lagrange checkout under `deps/lagrange` is also a Claude Code
-marketplace named `gatehouse`. Add it and install the plugin into this
-project:
+marketplace named `gatehouse`. Setup adds it and installs the plugin at
+local scope, which is what these two commands do by hand:
 
 ```bash
-claude plugin marketplace add ./deps/lagrange --scope project
-claude plugin install gatehouse-openspec@gatehouse --scope project
+claude plugin marketplace add ./deps/lagrange --scope local
+claude plugin install gatehouse-openspec@gatehouse --scope local
 ```
 
 The plugin brings:
@@ -128,7 +161,8 @@ also writes the `lagrange-loop` entry of `.mcp.json`. Both stay out of git.
 
 ### Codex
 
-Codex runs no plugin, so install the skills and the MCP entry as files:
+Codex runs no plugin, so setup installs the skills and the MCP entry as
+files, as this command does:
 
 ```bash
 mix gatehouse.openspec.skills --role operator --agents codex
@@ -235,9 +269,11 @@ old one stopped. The loop keeps running in between.
 
 | You see | Do |
 |---|---|
+| `docker` is not on PATH | install Docker, or set `LAGRANGE_LOOP_DATABASE_URL` to a Postgres server (step 3) |
+| the loop's Postgres cannot bind 54329 | set `LAGRANGE_LOOP_DB_PORT` to a free port and run `mix setup` again |
 | `local only`, no host recorded | answer its host question, or run `mix lagrange.loop hosts add` (step 3) |
 | a host `unreachable` or `denied` | check `ssh HOST` by hand; give it the new address |
-| `agent CLI not signed in` (loop exit 20) | sign Claude Code in again on the loop's machine (step 1) |
+| `agent CLI not signed in` (loop exit 20) | sign Claude Code in again on the loop's machine (step 3) |
 | the MCP tools are missing | `claude mcp list`; in Codex, trust the project and check `.codex/config.toml` |
 | a skill seems out of date | `mix gatehouse.openspec.skills --role operator --agents claude,codex --check` |
 | a commit refused by the gate | read the failing steps it prints: each names its fix |
