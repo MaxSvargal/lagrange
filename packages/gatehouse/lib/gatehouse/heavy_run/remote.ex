@@ -99,7 +99,7 @@ defmodule Gatehouse.HeavyRun.Remote do
     ci = ci(Gatehouse.Config.read(root))
     busy_s = opts[:busy_s] || ci[:busy_s] || 600
     retry_s = opts[:retry_s] || ci[:retry_s] || 30
-    start_opts = opts |> Keyword.take([:ref, :detach]) |> Keyword.put(:busy, true)
+    start_opts = opts |> Keyword.take([:ref, :detach, :hotfix]) |> Keyword.put(:busy, true)
     asked = System.monotonic_time(:millisecond)
 
     ask(seats, root, gate, start_opts, {busy_s, retry_s, asked})
@@ -381,7 +381,7 @@ defmodule Gatehouse.HeavyRun.Remote do
 
     with {:ok, tree, bundle} <- pack(seat, root, head) do
       try do
-        case stream(seat, gate, bundle, started) do
+        case stream(seat, [gate], bundle, started) do
           # `ssh` exits 255 for its own failure: the host may still be running
           # the gate, but this end cannot know how it ends (`testing/FR-1405`).
           {:started, _host_tree, @lost} ->
@@ -433,7 +433,8 @@ defmodule Gatehouse.HeavyRun.Remote do
   host started it. Detached, `{:detached, id}` once the host started the run,
   else `{:refused, reason}` either way. With `busy: true` a host that
   answers exit 75 before it starts the run gives `{:busy, reason}` instead
-  (`testing/FR-1455`).
+  (`testing/FR-1455`). `hotfix: true` sends `--hotfix` with the gate, which marks
+  the host's heavy ticket (`testing/FR-1499`).
   """
   @spec start(seat(), Path.t(), String.t(), keyword()) ::
           {:ran, integer()}
@@ -443,13 +444,14 @@ defmodule Gatehouse.HeavyRun.Remote do
   def start(seat, root, gate, opts \\ []) do
     head = Gatehouse.Gates.clean_head(root)
     busy? = opts[:busy] || false
+    flags = if opts[:hotfix], do: ["--hotfix"], else: []
 
     with {:ok, rev} <- rev(root, opts[:ref], head),
          {:ok, tree, bundle} <- pack(seat, root, rev) do
       try do
         if opts[:detach],
-          do: detach(seat, gate, bundle, busy?),
-          else: attached(seat, gate, bundle, tree, head, root, busy?)
+          do: detach(seat, gate, bundle, busy?, flags),
+          else: attached(seat, gate, bundle, tree, head, root, busy?, flags)
       after
         File.rm(bundle)
       end
@@ -467,8 +469,8 @@ defmodule Gatehouse.HeavyRun.Remote do
     end
   end
 
-  defp attached(seat, gate, bundle, tree, head, root, busy?) do
-    case stream(seat, gate, bundle, System.monotonic_time(:millisecond)) do
+  defp attached(seat, gate, bundle, tree, head, root, busy?, flags) do
+    case stream(seat, [gate | flags], bundle, System.monotonic_time(:millisecond)) do
       {:started, host_tree, status} ->
         passed(seat, root, gate, tree, host_tree, head, status)
         {:ran, status}
@@ -478,8 +480,8 @@ defmodule Gatehouse.HeavyRun.Remote do
     end
   end
 
-  defp detach(seat, gate, bundle, busy?) do
-    {status, lines} = follow(seat, [gate, "--detach"], bundle)
+  defp detach(seat, gate, bundle, busy?, flags) do
+    {status, lines} = follow(seat, [gate, "--detach" | flags], bundle)
 
     case {status, Enum.find_value(lines, &detached_id/1)} do
       {0, id} when is_binary(id) -> {:detached, id}
@@ -608,7 +610,7 @@ defmodule Gatehouse.HeavyRun.Remote do
         do: {String.to_charlist(name), if(value, do: String.to_charlist(value), else: false)}
   end
 
-  defp stream(seat, gate, bundle, started) do
+  defp stream(seat, gate_args, bundle, started) do
     port =
       Port.open({:spawn_executable, System.find_executable("sh")}, [
         :binary,
@@ -620,7 +622,7 @@ defmodule Gatehouse.HeavyRun.Remote do
           "-c",
           ~S(f="$1"; shift; exec ssh "$@" < "$f"),
           "sh",
-          bundle | @ssh ++ [seat.host, "lagrange-lane-gate", seat.repo, gate]
+          bundle | @ssh ++ [seat.host, "lagrange-lane-gate", seat.repo | gate_args]
         ]
       ])
 

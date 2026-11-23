@@ -75,7 +75,11 @@ defmodule Gatehouse.GateSlot do
       gate = if task == "gatehouse.run" and args != [], do: hd(args), else: task
 
       if queued?(opts, more) do
-        stoppable(label, fn -> Mix.Task.run("gatehouse.heavy", ["--", "mix", gate]) end)
+        flags = if more == ["--hotfix"], do: ["--hotfix"], else: []
+
+        stoppable(label, fn ->
+          Mix.Task.run("gatehouse.heavy", flags ++ ["--", "mix", gate])
+        end)
       else
         hold(
           label,
@@ -88,10 +92,12 @@ defmodule Gatehouse.GateSlot do
 
   # A heavy alias with no arguments of its own goes through the heavy queue,
   # whose router places it (`gates/FR-069`); inside a held run, with arguments
-  # or with `GATEHOUSE_LOCAL_ONLY=1` it keeps the local slot.
+  # or with `GATEHOUSE_LOCAL_ONLY=1` it keeps the local slot; `--hotfix` alone
+  # marks the ticket (`testing/FR-1499`).
   defp queued?(opts, more),
     do:
-      opts[:heavy] == true and more == [] and not inside?() and System.get_env(@local_env) != "1"
+      opts[:heavy] == true and more in [[], ["--hotfix"]] and not inside?() and
+        System.get_env(@local_env) != "1"
 
   @doc """
   Runs `fun` holding a slot; at once and with none inside a holder or a heavy

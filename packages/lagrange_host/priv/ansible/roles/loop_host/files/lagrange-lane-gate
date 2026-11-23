@@ -65,16 +65,21 @@ die() {
   exit 2
 }
 
-usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME] [--detach] < BUNDLE, lagrange-lane-gate REPO attach|status ID, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS]"
+usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME] [--detach] [--hotfix] < BUNDLE, lagrange-lane-gate REPO attach|status ID, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS]"
 [ $# -ge 1 ] || die "$usage"
 repo="$1"
 shift
 gate="${1:-precommit}"
 detach=""
-if [ $# -eq 2 ] && [ "$2" = --detach ]; then
-  detach=1
-  set -- "$1"
-fi
+hotfix="${LANE_GATE_HOTFIX:-}"
+while [ $# -ge 2 ]; do
+  case "${!#}" in
+    --detach) detach=1 ;;
+    --hotfix) hotfix=1 ;;
+    *) break ;;
+  esac
+  set -- "${@:1:$#-1}"
+done
 case "$gate" in
   heavy) ;;
   attach | status)
@@ -368,7 +373,7 @@ if [ -n "$detach" ]; then
   fi
   self="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
   systemd-run --user --quiet --collect --expand-environment=no --unit="lagrange-lane-gate-$repo-run-$id" \
-    --setenv=LANE_GATE_RUN="$id" --setenv=LAGRANGE_LANE_GATE_CONF="$conf" --setenv=SSH_CLIENT="${SSH_CLIENT:-}" \
+    --setenv=LANE_GATE_RUN="$id" --setenv=LAGRANGE_LANE_GATE_CONF="$conf" --setenv=SSH_CLIENT="${SSH_CLIENT:-}" --setenv=LANE_GATE_HOTFIX="$hotfix" \
     "$self" "$repo" "$gate" || die "systemd did not start run $id"
   i=0
   until grep -q '^lane-gate: seat ' "$rd/entry.log" 2>/dev/null || [ -s "$rd/exit" ]; do
@@ -761,7 +766,7 @@ prepare='mix deps.get && for d in $LANE_GATE_ASSETS_DIRS; do
 done'
 case "$gate" in
   precommit) run="$prepare && mix precommit" ;;
-  prepush) run="$prepare && mix gatehouse.heavy -- mix prepush" ;;
+  prepush) run="$prepare && mix gatehouse.heavy ${hotfix:+--hotfix} -- mix prepush" ;;
   step:*) run="$prepare && mix gatehouse.heavy -- mix gatehouse.step ${gate#step:} --all" ;;
   precommit-step:*) run="$prepare && mix gatehouse.step ${gate#precommit-step:} --all" ;;
 esac
