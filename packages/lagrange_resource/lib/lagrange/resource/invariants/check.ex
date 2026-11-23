@@ -17,7 +17,7 @@ defmodule Lagrange.Resource.Invariants.Check do
     |> Ash.Changeset.after_action(fn changeset, result ->
       changeset.resource
       |> Info.invariants()
-      |> Enum.filter(&(changeset.action.name in &1.after))
+      |> Enum.filter(&(changeset.action.name in &1.after and checked?(&1.name)))
       |> Enum.reduce_while({:ok, result}, fn invariant, ok ->
         case check(invariant, changeset, result) do
           {:ok, broken} ->
@@ -39,6 +39,28 @@ defmodule Lagrange.Resource.Invariants.Check do
 
   @impl true
   def atomic(changeset, opts, context), do: {:ok, change(changeset, opts, context)}
+
+  @only {__MODULE__, :only}
+
+  @doc """
+  Runs `fun` with the calling process checking only the invariants `names`
+  lists: the derived kit's way to see what an action would have left
+  (`testing/FR-1050`).
+  """
+  @spec only([atom()], (-> result)) :: result when result: term()
+  def only(names, fun) do
+    Process.put(@only, names)
+    fun.()
+  after
+    Process.delete(@only)
+  end
+
+  defp checked?(name) do
+    case Process.get(@only) do
+      nil -> true
+      names -> name in names
+    end
+  end
 
   @doc "The broken rows to report, or the refusal."
   @spec check(Invariant.t(), Ash.Changeset.t(), Ash.Resource.record()) ::

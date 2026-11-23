@@ -3,7 +3,7 @@ defmodule Lagrange.Resource.InvariantsTest do
   use Lagrange.Resource.Test.DataCase, async: true
 
   alias Lagrange.Resource.Test.Compile
-  alias Lagrange.Resource.Test.Invariants.{Domain, Grant}
+  alias Lagrange.Resource.Test.InvariantFixtures.{Domain, Grant}
 
   for {label, declaration, message} <- [
         {"a field `on` does not have",
@@ -19,7 +19,7 @@ defmodule Lagrange.Resource.InvariantsTest do
          "holds: expr(credits_left >= 0), after: [:read], enforce: :refuse",
          ~r/invariant :broken names :read in `after`/},
         {"another resource's rows without keys",
-         "on: Lagrange.Resource.Test.Invariants.Other, holds: expr(true), after: [:draw], enforce: :refuse",
+         "on: Lagrange.Resource.Test.InvariantFixtures.Other, holds: expr(true), after: [:draw], enforce: :refuse",
          ~r/invariant :broken is on .* names no `keys`/}
       ] do
     @tag scenario: "platform/FR-127/S3"

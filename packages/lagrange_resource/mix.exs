@@ -46,7 +46,7 @@ defmodule LagrangeResource.MixProject do
   defp aliases do
     [
       cheat_sheets: [
-        "spark.cheat_sheets --extensions Lagrange.Resource,Lagrange.Resource.Effects,Lagrange.Resource.OperatorAccess,Lagrange.Resource.Secrets,Lagrange.Resource.TenantOwned,Lagrange.Resource.Verification"
+        "spark.cheat_sheets --extensions Lagrange.Resource,Lagrange.Resource.Effects,Lagrange.Resource.Invariants,Lagrange.Resource.OperatorAccess,Lagrange.Resource.Secrets,Lagrange.Resource.TenantOwned,Lagrange.Resource.Verification"
       ]
     ]
   end
@@ -126,6 +126,15 @@ defmodule LagrangeResource.MixProject do
           Lagrange.Resource.Effects.Testing,
           Lagrange.Resource.Effects.Testing.Failed,
           Lagrange.Resource.Binding
+        ],
+        Invariants: [
+          Lagrange.Resource.Invariants,
+          Lagrange.Resource.Invariants.Info,
+          Lagrange.Resource.Invariants.Invariant,
+          Lagrange.Resource.Invariants.Issue,
+          Lagrange.Resource.Invariants.Reconcile,
+          Lagrange.Resource.Invariants.Scan,
+          Lagrange.Resource.Invariants.Sink
         ],
         Observability: [
           Lagrange.Resource.Objectives,

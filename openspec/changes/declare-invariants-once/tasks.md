@@ -27,7 +27,9 @@
 
 ## 4. Derived test
 
-- [ ] 4.1 Add the invariants kit `Lagrange.Resource.Test.Invariants` beside `Lagrange.Resource.Test.Transitions` in `lagrange_resource`'s test support: per invariant, a `stream_data` property over generated sequences of its `after` actions asserting that the keyed check refuses or reports exactly when a full scan of `on` finds a broken touched row, that a refused step wrote no row, and that a reporting step returned no error; verify `testing/FR-1050/S1`; oracle: a kit that compares the keyed check with itself passes S1's fixture whose change a test transformer strips.
+- [x] 4.1 Add the invariants kit `Lagrange.Resource.Test.Invariants` beside `Lagrange.Resource.Test.Transitions` in `lagrange_resource`'s test support: per invariant, a `stream_data` property over generated sequences of its `after` actions asserting that the keyed check refuses or reports exactly when a full scan of `on` finds a broken touched row, that a refused step wrote no row, and that a reporting step returned no error; verify `testing/FR-1050/S1`; oracle: a kit that compares the keyed check with itself passes S1's fixture whose change a test transformer strips.
+  Fault-injection: packages/lagrange_resource/test/support/lagrange/resource/test/invariants.ex -- step/5 took the keyed check's own answer as the scan's verdict
+  Caught-by: packages/lagrange_resource/test/lagrange/resource/invariants_kit_test.exs:26 -- "a resource that lost its check fails naming the invariant"
 
 ## 5. Gates
 

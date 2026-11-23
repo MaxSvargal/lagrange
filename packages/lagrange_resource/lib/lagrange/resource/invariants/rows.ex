@@ -85,7 +85,9 @@ defmodule Lagrange.Resource.Invariants.Rows do
   defp context(tenant) when is_binary(tenant), do: %{tenant_id: tenant}
   defp context(_tenant), do: %{}
 
-  defp key(on, row) do
+  @doc "The primary key of `row`: its value, or a map where it has several fields."
+  @spec key(module(), Ash.Resource.record()) :: key()
+  def key(on, row) do
     case Info.primary_key(on) do
       [field] -> Map.fetch!(row, field)
       fields -> Map.take(row, fields)

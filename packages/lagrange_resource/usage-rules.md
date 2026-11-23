@@ -55,6 +55,7 @@ to opt out, so the opt-out is counted by `mix gatehouse.boundary_opt_outs`.
   and `recorder`.
 - `effects_outbox`: a module implementing
   `Lagrange.Resource.Effects.Outbox`.
+- `Lagrange.Resource.Invariants`: `sink`, the module an invariant reports to.
 - `effects_check`: `external:` and `after_commit:`, the calls
   `mix effects.check` looks for.
 - `funnel_store`: where `funnel` steps are written. Optional.
@@ -75,5 +76,7 @@ to opt out, so the opt-out is counted by `mix gatehouse.boundary_opt_outs`.
   test helpers.
 - `lagrange_resource:observability`: `slo`, `funnel`, `edit_of_run`, spans
   and live feeds.
+- `lagrange_resource:invariants`: declaring `invariants`, enforcement per
+  tenant, the issue sink and reconciliation.
 - `lagrange_resource:secrets`: declaring `secrets`, `reveal/2`, the key and
   its rotation.

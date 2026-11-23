@@ -3,7 +3,7 @@ defmodule Lagrange.Resource.InvariantsReconcileTest do
   use Lagrange.Resource.Test.DataCase, async: true
 
   alias Lagrange.Resource.Invariants.{Issue, Reconcile}
-  alias Lagrange.Resource.Test.Invariants.{Grant, ScannedGrant, SettledGrant, Sink}
+  alias Lagrange.Resource.Test.InvariantFixtures.{Grant, ScannedGrant, SettledGrant, Sink}
 
   setup do
     LagrangeTestKit.Config.with_config(:lagrange_resource, %{

@@ -5,7 +5,7 @@ defmodule Lagrange.Resource.InvariantsEnforcementTest do
   import ExUnit.CaptureLog
 
   alias Lagrange.Resource.Invariants.Issue
-  alias Lagrange.Resource.Test.Invariants.{SettledGrant, Sink}
+  alias Lagrange.Resource.Test.InvariantFixtures.{SettledGrant, Sink}
 
   defmodule Failing do
     @moduledoc false
@@ -29,7 +29,7 @@ defmodule Lagrange.Resource.InvariantsEnforcementTest do
 
     assert_received {:issue,
                      %Issue{
-                       invariant: "Lagrange.Resource.Test.Invariants.SettledGrant.settled",
+                       invariant: "Lagrange.Resource.Test.InvariantFixtures.SettledGrant.settled",
                        on: SettledGrant,
                        key: ^id,
                        values: %{"credits_left" => -5},
