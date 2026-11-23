@@ -104,4 +104,35 @@ defmodule Ops.Gates.LoopRehearsalTest do
     put!(dir, archived, "tree: #{Ops.LoopRehearsal.tree(dir)}\n")
     assert run(dir) == :ok
   end
+
+  defp record_on_main!(dir, tree) do
+    git!(dir, ["checkout", "-q", "main"])
+    put!(dir, "openspec/changes/d/rehearsal.txt", "tree: #{tree}\n")
+    commit!(dir, "d record")
+    git!(dir, ["checkout", "-q", "work"])
+    git!(dir, ["-c", "user.name=t", "-c", "user.email=t@t", "merge", "-q", "main", "-m", "merge"])
+  end
+
+  @tag scenario: "coding-loop/FR-1497/S1"
+  test "another change's rehearsal of the same tree passes and is named", %{tmp_dir: dir} do
+    lane!(dir)
+    put!(dir, @runner, "defmodule Runner, do: :changed\n")
+    tree = Ops.LoopRehearsal.tree(dir)
+    git!(dir, ["checkout", "-q", "--", @runner])
+    record_on_main!(dir, tree)
+    put!(dir, @runner, "defmodule Runner, do: :changed\n")
+
+    assert {:ok, %{note: note}} = Ops.LoopRehearsal.judge(dir, base: "main")
+    assert note =~ "d"
+  end
+
+  @tag scenario: "coding-loop/FR-1497/S2"
+  test "no record of the tree still fails", %{tmp_dir: dir} do
+    lane!(dir)
+    record_on_main!(dir, git!(dir, ["rev-parse", "main:" <> @lib]))
+    put!(dir, @runner, "defmodule Runner, do: :changed\n")
+
+    assert {:error, text} = run(dir)
+    assert text =~ "mix lagrange.loop rehearse c"
+  end
 end

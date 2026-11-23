@@ -56,6 +56,7 @@ defmodule Ops.LoopRehearsal do
   def step(root, argv) do
     with {:ok, scope} <- parse_scope(argv),
          {:ok, report} <- judge(root, scope: scope) do
+      if report.note && report.judged > 0, do: Mix.shell().info(report.note)
       if report.base_note, do: Mix.shell().info(report.base_note)
       {:ok, report}
     end
@@ -80,14 +81,14 @@ defmodule Ops.LoopRehearsal do
       if Enum.any?(paths, &accounting?/1) do
         names = names(root, fork, paths, scope)
 
-        with :ok <- verdict(root, names),
+        with {:ok, note} <- verdict(root, names),
              do:
                {:ok,
                 %{
                   scope: scope,
                   judged: length(names),
                   unit: "changes",
-                  note: nil,
+                  note: note,
                   base_note: base_note(root, names)
                 }}
       else
@@ -299,16 +300,48 @@ defmodule Ops.LoopRehearsal do
 
     case Enum.reject(names, &(gone?(root, &1) or (tree != nil and recorded(root, &1) == tree))) do
       [] ->
-        :ok
+        {:ok, nil}
 
       stale ->
-        {:error,
-         Enum.map_join(stale, "\n", fn name ->
-           "openspec/changes/#{name}/rehearsal.txt is missing or rehearsed another tree of " <>
-             "#{@lib} than #{tree}: run mix lagrange.loop rehearse #{name}" <>
-             last_outcome(root, name)
-         end)}
+        case {stale, borrowed(root, tree)} do
+          {_stale, [from | _]} ->
+            {:ok, "rehearsal of tree #{tree} recorded by change #{from} (coding-loop/FR-1497)"}
+
+          {stale, []} ->
+            stale_error(root, stale, tree)
+        end
     end
+  end
+
+  defp stale_error(root, stale, tree) do
+    {:error,
+     Enum.map_join(stale, "\n", fn name ->
+       "openspec/changes/#{name}/rehearsal.txt is missing or rehearsed another tree of " <>
+         "#{@lib} than #{tree}: run mix lagrange.loop rehearse #{name}" <>
+         last_outcome(root, name)
+     end)}
+  end
+
+  defp borrowed(_root, nil), do: []
+
+  defp borrowed(root, tree) do
+    root
+    |> Gatehouse.SourceRules.listed("openspec/changes/**/rehearsal.txt", excluded: true)
+    |> Enum.filter(&(record_tree(Path.join(root, &1)) == tree))
+    |> Enum.map(
+      &(&1
+        |> Path.dirname()
+        |> Path.basename()
+        |> String.replace(~r/^\d{4}-\d\d-\d\d-/, ""))
+    )
+    |> Enum.sort()
+  end
+
+  defp record_tree(path) do
+    with {:ok, text} <- File.read(path),
+         [_, tree] <- Regex.run(~r/^tree: (\S+)/m, text),
+         do: tree,
+         else: (_ -> nil)
   end
 
   # The one base note over the open changes other than `own` whose record
