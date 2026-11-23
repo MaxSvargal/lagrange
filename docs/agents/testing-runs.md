@@ -78,7 +78,8 @@ installs them. Nothing runs the suite at commit time or on a merge.
 
 **Every run clones its own database on the one tuned server**
 (`testing/FR-019`, `FR-020`, `FR-063`): `lagrange-test-pg`, data on tmpfs,
-durability off, idle-stopped after 30 minutes, run for every suite by
+durability off, idle-stopped after `LAGRANGE_TEST_PG_IDLE_MINUTES` (30 when
+unset; a loop account sets `0`, which keeps it up, `testing/FR-1498`), run for every suite by
 `LagrangeTestKit.Database`. The migrations name a template, built once under
 a lock; each run clones it, runs on the clone through
 `LAGRANGE_TEST_DB_NAME` and drops it; stale databases and templates
@@ -86,7 +87,10 @@ idle for three days are reaped.
 
 **A run gets its own server only when it reaches the cluster**:
 `:machine_global` files not excluded, or `LAGRANGE_MACHINE_GLOBAL=1` or
-`LAGRANGE_TEST_FRESH_SERVER=1` (`run_mode/3`).
+`LAGRANGE_TEST_FRESH_SERVER=1` (`run_mode/3`). It claims a free pooled server
+of its size before it starts one and hands it back with its templates at its
+end; a pooled server idle for 30 minutes stops, and the account keeps at most
+`LAGRANGE_TEST_SERVER_POOL` of them, 2 when unset (`testing/FR-1498`).
 
 **Concurrent runs do not collide**: no two share a database, so the
 `:real_schemas` sweep truncates only its own. Setting `LAGRANGE_DB_HOST`, to

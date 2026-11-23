@@ -390,6 +390,17 @@
           ! grep -rls LAGRANGE_TEST_DATABASE_URL /etc/ssh/sshd_config.d /home/dev1/.config/environment.d /home/dev2/.config/environment.d 2>/dev/null
       changed_when: false
 
+    # testing/FR-1498: the owner's user units keep the shared test server up
+    - name: A user unit of the owner runs with the shared test server's idle stop off
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          got="$(sudo -u dev1 env HOME=/home/dev1 XDG_RUNTIME_DIR=/run/user/{{ loop_dev1_uid.stdout }} \
+            systemd-run --user --wait --pipe --quiet printenv LAGRANGE_TEST_PG_IDLE_MINUTES || true)"
+          [ "$got" = 0 ] || { echo "LAGRANGE_TEST_PG_IDLE_MINUTES in a user unit: want '0', got '$got'"; exit 1; }
+      changed_when: false
+
     # testing/FR-1231: a host under 32 GB bounds every product's heavy runs to one, and the owner's user units carry it
     - name: The host's memory, which sets the host bound
       ansible.builtin.command: awk '/^MemTotal:/ {print int($2 / 1024)}' /proc/meminfo
