@@ -2,7 +2,7 @@
 
 Each mix proof step of a build turn is a fresh `sh -c` through `Lagrange.Hosting.execute_in_sandbox/3`. Each one pays the BEAM boot, the Mix start, the deps load paths and the compile check, about 2 s, eight or nine times in one `check`. `accelerate-the-build-agent` designed a warm node for this (its design D6) and left it out, because it is not contained: `execute_in_sandbox/3` has no process that outlives a step, so the node needs a lifetime, a secret, a health check and a cold fallback, and no test kit runs a real sandbox. Its task 4.1 moves here. Expected gain: about 2 s on each warm step, 8 to 10 s of a 23.6 s `check`, which the owner feels as a shorter wait on every build turn.
 
-Each step runs through `packages/lagrange_hosting/lib/lagrange/hosting/interface.ex:520` (`execute_in_sandbox/3`).
+The warm node it takes over is task 4.1 of `openspec/changes/accelerate-the-build-agent/tasks.md:21`.
 
 ## What Changes
 
