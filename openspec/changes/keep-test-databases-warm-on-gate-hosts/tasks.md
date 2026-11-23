@@ -8,4 +8,5 @@
 
 ## 2. Gates
 
-- [ ] 2.1 `mix precommit` green; `mix openspec.check` clean. {tokens: 5000}
+- [x] 2.1 `mix precommit` green; `mix openspec.check` clean. {tokens: 5000}
+  Verified 2026-11-23: `mix precommit` exit 0, green on base main at aacd5e92a, tree ba4dbd7f6007; `mix openspec.check` exit 0, its warnings (cited ids lowered, person files, scr status, the `docs/agents/testing*.md` byte ceiling) all held on the base.
