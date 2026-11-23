@@ -147,7 +147,7 @@ defmodule LagrangeTestKit do
       example: "test/examples/ports_test.exs"
     },
     %{
-      entry: {LagrangeTestKit.Seed, :seed!, 2},
+      entry: {LagrangeTestKit.Seed, :seed!, 3},
       practice: "seed-state-directly",
       replaces: [:action_chains],
       example: "test/examples/seed_test.exs"

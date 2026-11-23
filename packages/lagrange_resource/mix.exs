@@ -28,8 +28,16 @@ defmodule LagrangeResource.MixProject do
     ]
   end
 
-  defp elixirc_paths(:test), do: ["lib", "test_kit", "test/support"]
+  defp elixirc_paths(:test), do: ["lib", "test_kit" | suite(["test/support"])]
   defp elixirc_paths(_), do: ["lib"]
+
+  defp suite(paths) do
+    top = Mix.Project.project_file()
+
+    if is_nil(top) or Path.dirname(Path.dirname(top)) == Path.dirname(__DIR__),
+      do: paths,
+      else: []
+  end
 
   def application, do: [extra_applications: [:logger]]
 
