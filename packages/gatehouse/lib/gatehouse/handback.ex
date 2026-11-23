@@ -20,7 +20,7 @@ defmodule Gatehouse.Handback do
   """
   @moduledoc tier: :public
 
-  alias Gatehouse.{Base, Config, Gates, PackageSurface, Verdicts}
+  alias Gatehouse.{Base, Config, Gates, LaneReport, PackageSurface, Verdicts}
   alias Gatehouse.Handback.{Checks, Host, Report, Slot}
   alias Gatehouse.HeavyRun.Remote
   alias Gatehouse.Tests.{Lanes, Repeat}
@@ -33,7 +33,7 @@ defmodule Gatehouse.Handback do
   Hands back the lane at `root`. `base:` the ref to merge (`Gatehouse.Base`
   by default), `command:` the checks' argv, `renumber:` a
   `(merged, root, base -> :ok | {:renumbered, text} | {:error, text})`,
-  `repeat:` a `(merged, dirs, base -> :ok | {:error, text})` run over the
+  `repeat:` a `(merged, dirs, base -> :ok | {:ok, base_flakes} | {:error, text})` run over the
   packages whose test files the lane changed, `cmd:` an
   `(argv, dir, env -> {output, status})` that runs the checks.
 
@@ -285,8 +285,15 @@ defmodule Gatehouse.Handback do
     run = Keyword.get(opts, :repeat, &repeat_packages/3)
 
     case run.(dir, tested(root, head, base), base) do
-      :ok -> {"", []}
-      {:error, text} -> {text, [%{"step" => "package_repeat", "finding" => first_line(text)}]}
+      :ok ->
+        {"", []}
+
+      {:ok, flakes} ->
+        for flake <- flakes, do: LaneReport.note(root, "base-finding", Repeat.base_line(flake))
+        {"", []}
+
+      {:error, text} ->
+        {text, [%{"step" => "package_repeat", "finding" => first_line(text)}]}
     end
   end
 
@@ -314,9 +321,14 @@ defmodule Gatehouse.Handback do
       if function_exported?(table, :suite_env, 1), do: table.suite_env(package), else: []
     end
 
-    dirs
-    |> Enum.group_by(env)
-    |> Enum.each(fn {env, group} -> Repeat.packages(dir, group, @seeds, base: base, env: env) end)
+    flakes =
+      dirs
+      |> Enum.group_by(env)
+      |> Enum.flat_map(fn {env, group} ->
+        Repeat.packages(dir, group, @seeds, base: base, env: env)
+      end)
+
+    if flakes == [], do: :ok, else: {:ok, flakes}
   rescue
     error in Mix.Error -> {:error, error.message}
   end

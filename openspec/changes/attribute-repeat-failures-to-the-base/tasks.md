@@ -23,12 +23,17 @@
   design D4. Verify: the file passes, and `flake_events_test.exs` and
   `flake_rate_test.exs` still pass. Oracle: S3 fails when the item is
   keyed by test name instead of test key.
-- [ ] 2.2 Write `testing/FR-1251/S2` first in
+  Done in the 1.1 commit: the `base_rerun` flake event, keyed by test key, one per sighting (`repeat_base_test.exs`, S1 and S3 event halves).
+  Blocked: the flake item. `mix gatehouse.flake.rate --register` and the warnings register do not exist on the base (`keep-one-flake-ledger-and-owned-quarantines` 3.2 is blocked on `keep-main-clean-at-each-landing`), so S1's register row and S3's one-row-per-key half are unwritten.
+- [x] 2.2 Write `testing/FR-1251/S2` first in
   `packages/gatehouse/test/mix/tasks/gatehouse_handback_test.exs`, then
   list base flakes under the hand-back's base findings and keep the
   verdict `ok`. Update the lane protocol skill's base-findings line to
   point at that section. Verify: the test passes. Oracle: S2 fails when
   the verdict reads the step's raw failure count.
+  Verify: `mix test test/mix/tasks/gatehouse_handback_test.exs` in packages/gatehouse: 19 passed; the base flake lands as a `base-finding` note and the verdict stays `ok`. The note names the test, the seed and the base sha; the register row is not named, see 2.1.
+  Fault-injection: packages/gatehouse/lib/gatehouse/handback.ex -- repeat/4 turned each base flake into a failed step finding
+  Caught-by: packages/gatehouse/test/mix/tasks/gatehouse_handback_test.exs -- "a base flake of the repeat is a base finding and the verdict stays ok"
 
 ## 3. Close
 

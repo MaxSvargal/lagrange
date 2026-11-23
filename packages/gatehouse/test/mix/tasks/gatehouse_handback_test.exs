@@ -166,6 +166,43 @@ defmodule Mix.Tasks.Gatehouse.HandbackTest do
              Verdicts.fetch(ctx.lane, verdict["tree"], "handback")
   end
 
+  @tag scenario: "testing/FR-1251/S2"
+  test "testing/FR-1251/S2 a base flake of the repeat is a base finding and the verdict stays ok",
+       ctx do
+    File.write!(
+      Path.join(ctx.main, ".gatehouse.exs"),
+      "[package_surface: [packages: \"packages/*\"]]\n"
+    )
+
+    File.mkdir_p!(Path.join(ctx.main, "packages/gatehouse/test"))
+    File.write!(Path.join(ctx.main, "packages/gatehouse/mix.exs"), "")
+    File.write!(Path.join(ctx.main, "packages/gatehouse/test/a_test.exs"), "")
+    record!(ctx.main, "packages")
+    git!(ctx.lane, ["merge", "-q", "main"])
+    File.write!(Path.join(ctx.lane, "packages/gatehouse/test/a_test.exs"), "# changed\n")
+    record!(ctx.lane, "change a gatehouse test")
+
+    flake = %{
+      dir: "packages/gatehouse",
+      test: "test x (XTest)",
+      seed: 7,
+      base: "abc123",
+      file: "test/x_test.exs",
+      runs: 1,
+      failed: 1
+    }
+
+    repeat = fn _dir, _dirs, _base -> {:ok, [flake]} end
+
+    assert {:ok, %{"status" => "ok", "failed" => []}} =
+             Handback.run(ctx.lane, command: @checks, repeat: repeat)
+
+    assert [%{"kind" => "base-finding", "text" => text}] = LaneReport.read(ctx.lane)["notes"]
+    assert text =~ "test x (XTest)"
+    assert text =~ "--seed 7"
+    assert text =~ "base abc123"
+  end
+
   test "a dependency's files resolve through the build's relative links", ctx do
     # Mix links a dependency's `include/` from `_build` with a path relative
     # to the build, into `deps/`, which the throwaway worktree lacks.

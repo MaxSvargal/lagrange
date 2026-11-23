@@ -274,7 +274,8 @@ defmodule Gatehouse.Tests.Repeat do
     end
   end
 
-  defp base_line(%{dir: dir, test: test, seed: seed, base: base}),
+  @doc "The line that names a base flake: the step prints it and a hand-back notes it."
+  def base_line(%{dir: dir, test: test, seed: seed, base: base}),
     do: "  #{dir}: #{test} fails at the base too (--seed #{seed}, base #{base}): a base flake"
 
   # One `base_rerun` flake per test of the app at `dir` that failed at the
