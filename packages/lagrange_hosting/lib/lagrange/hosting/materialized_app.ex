@@ -175,15 +175,15 @@ defmodule Lagrange.Hosting.MaterializedApp do
   end
 
   @doc """
-  The failure of a start script that exited `status`: with what it wrote to
-  standard error when it wrote any, which names an environment file it could
-  not read.
+  The failure of a start script that exited `status`, naming the environment
+  file it could not read when its standard error says so. No other output is
+  kept: a start's output can hold configuration values.
   """
   @spec would_not_start(non_neg_integer(), String.t() | nil) :: tuple()
   def would_not_start(status, stderr) do
-    case String.trim(stderr || "") do
-      "" -> {:app_would_not_start, status}
-      detail -> {:app_would_not_start, status, detail}
+    case Regex.run(~r/^environment file .+ is not readable$/m, stderr || "") do
+      [detail] -> {:app_would_not_start, status, detail}
+      nil -> {:app_would_not_start, status}
     end
   end
 

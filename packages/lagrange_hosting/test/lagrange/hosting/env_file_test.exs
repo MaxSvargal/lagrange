@@ -26,8 +26,14 @@ defmodule Lagrange.Hosting.EnvFileTest do
       assert detail =~ file
     end
 
-    test "a silent failure keeps the bare status" do
+    test "a silent failure, or one with other output, keeps the bare status" do
       assert {:app_would_not_start, 65} = MaterializedApp.would_not_start(65, "")
+
+      assert {:app_would_not_start, 1} =
+               MaterializedApp.would_not_start(
+                 1,
+                 "** (RuntimeError) DATABASE_URL=ecto://u:p@h/db\n"
+               )
     end
   end
 
