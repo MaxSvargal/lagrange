@@ -177,7 +177,8 @@ defmodule Gatehouse.Tests.Lanes do
   @doc """
   `mix gatehouse.affected`: the selected tests in the table's lanes; `--gate`
   adds the table's gate lanes to the same pool; with `--dry-run` it prints
-  them and runs none. The lanes start likely failures first
+  them and runs none; `--files F1,F2` selects exactly those files and no
+  gate lanes (`testing/FR-1422`). The lanes start likely failures first
   (`Gatehouse.Tests.Risk.order/2`). `--gate-name NAME` names the gate whose
   test step this is, the `gate:` option of `run/3` (`testing/FR-1291`).
   """
@@ -185,7 +186,12 @@ defmodule Gatehouse.Tests.Lanes do
     {gate_name, args} = gate_name(args)
     root = Keyword.get(opts, :root, Gatehouse.Config.root())
     table = Keyword.get_lazy(opts, :table, fn -> table(root) end)
-    gate = if "--gate" in args, do: call(table, :gate_lanes, [args -- ["--gate"]], []), else: []
+
+    gate =
+      if "--gate" in args and "--files" not in args,
+        do: call(table, :gate_lanes, [args -- ["--gate"]], []),
+        else: []
+
     dry_run? = "--dry-run" in args
     opts = Keyword.merge([root: root, table: table, gate: gate_name], opts)
 
