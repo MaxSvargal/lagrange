@@ -99,3 +99,40 @@ instruction, or when the operator asks for a fresh session:
 A hand-off takes no lock and changes nothing for another person's
 client; the next session's brief shows the same `state-hash:` if nothing
 was written in between.
+
+## Windows
+
+The session works in windows (`coding-loop/FR-753`): each starts with a
+plan for the next `runway_hours` and ends with its review. A window ends
+when the context has grown by `loop: [orchestrator: [window: [tokens:]]]`
+(default 200000) since it opened, or at a compaction; it is not a
+hand-off, and you keep the session.
+
+1. `window open` after the brief, when it shows no open window. It
+   prints the window's number and opening size, and `reliability` with
+   the objectives the last window missed.
+2. Plan in the same turn: `ledger put plan KEY TEXT` per stream (every
+   repository you drive, each lane kind), each naming its outcome, why it
+   matters, and what is most likely to stop it. Plan no new start past a
+   queue's objective. In a `reliability` window plan hardening first. Over
+   the weekly pace, only priority 1 and 2 work. Put the questions the
+   plan will need to the person now, not when the loop reaches them.
+3. `window --check` before each turn ends, beside `handoff --check`. It
+   answers `due: window` with its reason, or `due: none` with the growth.
+4. At `due: window`, or when the hook says the window is due:
+   `window close --note "<what held the window back>"` (280 characters at
+   most). It prints, per repository, landings beside reverts and sent-back
+   hand-backs, task commits, parks by cause, item ages, plans done, the
+   runway, open changes and busy lanes, the last window's drafts followed
+   up, asleep turns, and each objective met or not. For each miss write a
+   lesson row or a draft, then plan the window `window close` opened.
+
+A `runway` item (`coding-loop/FR-755`) says the startable work runs out
+within `runway_hours`. Handle it in the turn it arrives: approve what you
+may, put the drafts and the person's questions it names in the batch, and
+plan; it closes itself once the runway holds for 10 minutes.
+
+In loop mode the last act of every turn is a background
+`inbox --for orchestrator --wait 600`; its exit starts the next turn. The
+`Stop` hook blocks a turn that ends without a live wait once, and counts
+a second stop as an asleep turn in the window's review.

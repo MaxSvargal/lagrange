@@ -300,7 +300,7 @@ defmodule Lagrange.Loop.Orchestrator do
   `state-hash:`; `presence` names who acted within `presence_minutes` and
   stays outside the hash; `text` is the three as printed. Options:
   `:base` (default the gatehouse base), `:now` (the presence line's clock,
-  default the current time).
+  default the current time), `:person` (default `person/0`).
   """
   @spec brief(Path.t(), keyword()) :: %{
           body: String.t(),
@@ -326,7 +326,12 @@ defmodule Lagrange.Loop.Orchestrator do
       approved(root),
       part("notices", notices(root), "mix lagrange.loop inbox"),
       part("holds and budget", holds(root), "mix lagrange.loop status", [budget(config)]),
-      part("plan", open_entries(root, "plan"), nil),
+      part(
+        "plan",
+        open_entries(root, "plan"),
+        nil,
+        Lagrange.Loop.Window.brief_lines(opts[:person] || person())
+      ),
       decisions(root)
     ]
 

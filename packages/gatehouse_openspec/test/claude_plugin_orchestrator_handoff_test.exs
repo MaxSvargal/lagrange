@@ -169,6 +169,56 @@ defmodule Gatehouse.OpenSpec.ClaudePluginOrchestratorHandoffTest do
              })
   end
 
+  @tag scenario: "coding-loop/FR-753/S3"
+  test "the hook speaks once per window", %{dir: dir} = ctx do
+    common = Path.join(ctx.project, ".git/gatehouse")
+
+    File.write!(
+      Path.join(common, "orchestrator-handoff.json"),
+      JSON.encode!(%{
+        on_compaction: false,
+        context_tokens: nil,
+        landings: nil,
+        window_tokens: 200_000
+      })
+    )
+
+    window = Path.join(common, "orchestrator-client-client.window")
+    File.write!(window, "1 30000\n")
+
+    at = fn tokens ->
+      transcript!(dir, "w#{tokens}.jsonl", [assistant(%{input_tokens: tokens})])
+    end
+
+    assert {"", 0} = hook(used(ctx, "client", at.(229_999)))
+    assert {first, 0} = hook(used(ctx, "client", at.(230_000)))
+    text = context(first)
+    assert text =~ "Window 1 is due: the context grew 200000 tokens of 200000"
+    assert text =~ "mix lagrange.loop window close"
+    refute text =~ "handoff"
+    assert {"", 0} = hook(used(ctx, "client", at.(240_000)))
+    assert {"", 0} = hook(used(ctx, "other", at.(240_000)))
+
+    # The next window opens at 230000; the hook speaks again past its size.
+    File.write!(window, "2 230000\n")
+    assert {"", 0} = hook(used(ctx, "client", at.(300_000)))
+    assert context(elem(hook(used(ctx, "client", at.(430_000))), 0)) =~ "Window 2 is due"
+    assert {"", 0} = hook(used(ctx, "client", at.(500_000)))
+
+    # A compaction ends the open window once.
+    File.write!(window, "3 20000\n")
+
+    compact = %{
+      hook_event_name: "SessionStart",
+      source: "compact",
+      session_id: "client",
+      cwd: ctx.project
+    }
+
+    assert context(elem(hook(compact), 0)) =~ "Window 3 ended with a compaction"
+    assert {"", 0} = hook(compact)
+  end
+
   @tag scenario: "coding-loop/FR-198/S7"
   test "session start exports the session id the brief names its client by", %{dir: dir} do
     env_file = Path.join(dir, "env")

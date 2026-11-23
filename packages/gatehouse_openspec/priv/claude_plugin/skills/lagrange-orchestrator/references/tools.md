@@ -46,7 +46,8 @@ even then: relay them only with the operator's explicit words.
 | `view decisions`, `view queue`, `view --check` | the decision log and the merge queue rendered for a person, and the check that reports a hand edit; never read back |
 | `handoff --check [--compacted] [--context-tokens N] [--since TIME]` | whether a hand-off is due: `due: compaction`, `due: context`, `due: landings` or `due: none` |
 | `status` | loops, runs, holds, inbox, budget and pace, knobs, live sessions' peak context and budget left, orchestrator presence |
-| `inbox --for orchestrator` / `inbox --for person` / `inbox --wait SECONDS` | items waiting on a decision, with reason and evidence path; `--wait` returns when one opens |
+| `inbox --for orchestrator` / `inbox --for person` / `inbox --wait SECONDS` | items waiting on a decision, with reason and evidence path; `--wait` returns when one opens or at the timeout; run it in the background as the last act of a loop-mode turn |
+| `window open` / `window close --note TEXT` / `window --check [--compacted] [--context-tokens N]` | the orchestrator's window: open one and its plan, review it and open the next, or whether one is due: `due: window` or `due: none` (`references/handoff.md`, "Windows") |
 | `log` | run events, each with its actor |
 | `results` | landed changes and their review state |
 | `roadmap` | waves and order, from `mix gatehouse.openspec.roadmap --json` |
