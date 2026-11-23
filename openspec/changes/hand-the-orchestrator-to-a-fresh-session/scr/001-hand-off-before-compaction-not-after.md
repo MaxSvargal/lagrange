@@ -1,6 +1,6 @@
 # SCR-001: the orchestrator's hand-off fires after its session compacted, when the summary has already replaced the work
 
-Status: accepted
+Status: superseded
 
 Recommended: keep the three triggers, make `due: context` the first-line trigger at a size below the client's compaction size, and keep `due: compaction` only as the late fallback that reports a compaction that already happened.
 
@@ -61,4 +61,5 @@ Delete `due: compaction`. Rejected: a client can compact without being asked, an
 
 By: person
 Date: 2026-11-07
-Rationale: as recommended
+Rationale: as recommended. Superseded on 2026-11-23 by the owner's decision of one window that may compact.
+Superseded-by: scr/004-a-hand-off-replaces-the-operators-only-window.md
