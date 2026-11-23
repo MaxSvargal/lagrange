@@ -5,6 +5,7 @@ defmodule Lagrange.Storage.TestGitTemplateTest do
   alias Lagrange.Storage.TestGitTemplate
 
   @tag :tmp_dir
+  @tag subject: "Lagrange.Storage.TestGitTemplate/copy-over-read-only-objects"
   test "a copy lands over read-only files the destination already holds", %{tmp_dir: dir} do
     template = Path.join(dir, "template")
     dest = Path.join(dir, "dest")
