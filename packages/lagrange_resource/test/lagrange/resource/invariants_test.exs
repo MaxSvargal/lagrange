@@ -23,6 +23,7 @@ defmodule Lagrange.Resource.InvariantsTest do
          ~r/invariant :broken is on .* names no `keys`/}
       ] do
     @tag scenario: "platform/FR-127/S3"
+    @tag subject: "platform/FR-127/S3/#{label}-does-not-compile"
     test "#{label} does not compile" do
       module = Compile.unique(__MODULE__)
 
@@ -59,6 +60,7 @@ defmodule Lagrange.Resource.InvariantsTest do
 
   for action <- [:draw, :draw_in_memory] do
     @tag scenario: "platform/FR-127/S1"
+    @tag subject: "platform/FR-127/S1/#{action}-that-overdraws-is-refused-with"
     test "#{action} that overdraws is refused with the explained text and leaves no row written" do
       grant = grant(5)
 
@@ -69,6 +71,7 @@ defmodule Lagrange.Resource.InvariantsTest do
     end
 
     @tag scenario: "platform/FR-127/S2"
+    @tag subject: "platform/FR-127/S2/#{action}-beside-a-row-already-broken-succeeds"
     test "#{action} beside a row already broken succeeds" do
       broken = grant(-5)
       grant = grant(15)
@@ -79,6 +82,7 @@ defmodule Lagrange.Resource.InvariantsTest do
   end
 
   @tag scenario: "platform/FR-127/S1"
+  @tag subject: "platform/FR-127/S1/an-atomic-bulk-draw-that-overdraws-one"
   test "an atomic bulk draw that overdraws one grant writes none" do
     grants = [grant(20), grant(5)]
 
@@ -92,6 +96,7 @@ defmodule Lagrange.Resource.InvariantsTest do
   end
 
   @tag scenario: "platform/FR-127/S1"
+  @tag subject: "platform/FR-127/S1/the-rows-keys-names-are-the-rows-checked"
   test "the rows `keys` names are the rows checked" do
     payer = grant(5)
     paid = grant(-5)

@@ -12,6 +12,7 @@ defmodule Lagrange.Resource.InvariantsReconcileTest do
   end
 
   @tag scenario: "platform/FR-219/S1"
+  @tag subject: "platform/FR-219/S1/a-row-broken-by-a-direct-write-is-named-and"
   test "a row broken by a direct write is named, and a second run hands the same key again" do
     grant(SettledGrant, "a", 5)
     broken = grant(SettledGrant, "a", 5)
@@ -33,12 +34,14 @@ defmodule Lagrange.Resource.InvariantsReconcileTest do
   end
 
   @tag scenario: "platform/FR-219/S1"
+  @tag subject: "platform/FR-219/S1/an-invariant-that-is-off-for-the-tenant-is"
   test "an invariant that is off for the tenant is not read" do
     grant(SettledGrant, "c", -5)
     assert reconcile(SettledGrant, "c") == []
   end
 
   @tag scenario: "platform/FR-219/S1"
+  @tag subject: "platform/FR-219/S1/each-invariant-of-a-resource-is-read-and-no"
   test "each invariant of a resource is read, and no tenant reads no tenant's rows" do
     grant = grant(Grant, "a", -5)
 
@@ -51,6 +54,7 @@ defmodule Lagrange.Resource.InvariantsReconcileTest do
   end
 
   @tag scenario: "platform/FR-219/S1"
+  @tag subject: "platform/FR-219/S1/a-scan-s-positions-are-handed-over-beside"
   test "a scan's positions are handed over beside the rows, for the one tenant a column names" do
     below = grant(ScannedGrant, "a", -1)
     seven = grant(ScannedGrant, "a", 7)
@@ -61,6 +65,7 @@ defmodule Lagrange.Resource.InvariantsReconcileTest do
   end
 
   @tag scenario: "platform/FR-127/S1"
+  @tag subject: "platform/FR-127/S1/a-scan-refuses-a-touched-row-in-the-transaction"
   test "a scan refuses a touched row in the transaction" do
     grant(ScannedGrant, "a", 7)
     grant = grant(ScannedGrant, "a", 5)

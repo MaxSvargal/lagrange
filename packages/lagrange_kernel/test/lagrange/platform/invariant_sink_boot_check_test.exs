@@ -71,6 +71,7 @@ defmodule Lagrange.Platform.InvariantSinkBootCheckTest do
   end
 
   @tag scenario: "platform/FR-128/S2"
+  @tag subject: "platform/FR-128/S2/a-reporting-invariant-without-a-sink-stops"
   test "a reporting invariant without a sink stops the boot naming it" do
     error = assert_raise ArgumentError, fn -> PlatformApplication.verify!() end
 
@@ -81,6 +82,7 @@ defmodule Lagrange.Platform.InvariantSinkBootCheckTest do
   end
 
   @tag scenario: "platform/FR-128/S2"
+  @tag subject: "platform/FR-128/S2/a-configured-sink-lets-the-boot-go-on"
   test "a configured sink lets the boot go on" do
     with_config(:lagrange_resource, [{Lagrange.Resource.Invariants, sink: Sink}])
     assert PlatformApplication.verify!() == :ok

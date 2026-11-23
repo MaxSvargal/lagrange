@@ -146,6 +146,7 @@ defmodule Lagrange.Platform.MaintenanceQueueTest do
   end
 
   @tag scenario: "platform/FR-219/S1"
+  @tag subject: "platform/FR-219/S1/the-invariant-reconciliation-runs-on"
   @tag :config
   test "the invariant reconciliation runs on maintenance, one pass per tenant" do
     domains = [Grants | Lagrange.Config.ash_domains()]

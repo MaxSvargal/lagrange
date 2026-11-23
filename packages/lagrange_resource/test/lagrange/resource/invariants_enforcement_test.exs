@@ -20,6 +20,7 @@ defmodule Lagrange.Resource.InvariantsEnforcementTest do
   end
 
   @tag scenario: "platform/FR-128/S1"
+  @tag subject: "platform/FR-128/S1/one-tenant-s-breaking-draw-commits-with-an"
   test "one tenant's breaking draw commits with an issue, another's is refused with none" do
     accepted = grant("a", 5)
     id = accepted.id
@@ -47,6 +48,7 @@ defmodule Lagrange.Resource.InvariantsEnforcementTest do
   end
 
   @tag scenario: "platform/FR-128/S1"
+  @tag subject: "platform/FR-128/S1/a-bulk-draw-hands-over-one-issue-per-broken-row"
   test "a bulk draw hands over one issue per broken row" do
     broken = Enum.map([grant("a", 5), grant("a", 6)], & &1.id)
     grant("a", 20)
@@ -61,6 +63,7 @@ defmodule Lagrange.Resource.InvariantsEnforcementTest do
   end
 
   @tag scenario: "platform/FR-128/S1"
+  @tag subject: "platform/FR-128/S1/an-action-rolled-back-after-the-check-hands"
   test "an action rolled back after the check hands nothing over" do
     grant = grant("a", 5)
 
@@ -72,6 +75,7 @@ defmodule Lagrange.Resource.InvariantsEnforcementTest do
   end
 
   @tag scenario: "platform/FR-128/S1"
+  @tag subject: "platform/FR-128/S1/an-invariant-that-is-off-reads-nothing"
   test "an invariant that is off reads nothing" do
     grant = grant("c", 5)
     reads = reads()
@@ -82,6 +86,7 @@ defmodule Lagrange.Resource.InvariantsEnforcementTest do
   end
 
   @tag scenario: "platform/FR-128/S1"
+  @tag subject: "platform/FR-128/S1/a-sink-that-raises-is-logged-and-the-action"
   test "a sink that raises is logged and the action keeps its result" do
     sink(Failing)
     grant = grant("a", 5)
