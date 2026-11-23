@@ -336,6 +336,8 @@ fun Gatehouse.Tests.Closure.unpassed/2
 fun Gatehouse.Tests.Closure.unpassed/3
 fun Gatehouse.Tests.Closure.unpassed_in/2
 fun Gatehouse.Tests.Closure.unpassed_in/3
+fun Gatehouse.Tests.HostEnvironment.capture/1
+fun Gatehouse.Tests.HostEnvironment.differences/2
 fun Gatehouse.Tests.Lanes.affected/1
 fun Gatehouse.Tests.Lanes.affected/2
 fun Gatehouse.Tests.Lanes.affected_lanes/3
@@ -397,12 +399,14 @@ fun Gatehouse.Tests.Store.clear_failure/3
 fun Gatehouse.Tests.Store.default/1
 fun Gatehouse.Tests.Store.default/2
 fun Gatehouse.Tests.Store.durations/2
+fun Gatehouse.Tests.Store.environment/2
 fun Gatehouse.Tests.Store.failed?/2
 fun Gatehouse.Tests.Store.misses/2
 fun Gatehouse.Tests.Store.passed?/2
 fun Gatehouse.Tests.Store.prune/2
 fun Gatehouse.Tests.Store.record/2
 fun Gatehouse.Tests.Store.record_duration/4
+fun Gatehouse.Tests.Store.record_environment/3
 fun Gatehouse.Tests.Store.record_failure/3
 fun Gatehouse.Tests.Store.record_skip/2
 fun Gatehouse.Tests.Store.record_test_durations/3
@@ -498,6 +502,7 @@ module Gatehouse.Step
 module Gatehouse.Steps
 module Gatehouse.Tests.Affected
 module Gatehouse.Tests.Closure
+module Gatehouse.Tests.HostEnvironment
 module Gatehouse.Tests.Lanes
 module Gatehouse.Tests.Lanes.Table
 module Gatehouse.Tests.Reach

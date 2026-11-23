@@ -769,6 +769,7 @@ defmodule Gatehouse.Tests.Lanes do
           "the suite failed in: #{Enum.join(failed, ", ")}" <>
             partition_reruns(failed, lanes) <>
             fails_alone(bugs) <>
+            host_difference(root, runs, statuses, failed_files) <>
             not_started(held_back, stopper) <>
             not_rerun(not_rerun, rerun_stop) <>
             unclean(left) <>
@@ -875,6 +876,20 @@ defmodule Gatehouse.Tests.Lanes do
         command = LaneTotals.rerun(args, env),
         into: "",
         do: "\nrerun: #{command} (#{name}, in #{if app_dir == "", do: ".", else: app_dir})"
+  end
+
+  # testing/FR-1500: how this host differs from the one that last passed the file.
+  defp host_difference(root, runs, statuses, files) do
+    store = Store.default(root)
+    here = Gatehouse.Tests.HostEnvironment.capture(root)
+
+    for {name, _log, _task} <- runs,
+        match?({:fails_alone, _, _}, statuses[name]),
+        file <- Map.get(files, name, []),
+        recorded = Store.environment(store, file),
+        [_ | _] = lines <- [Gatehouse.Tests.HostEnvironment.differences(recorded, here)],
+        into: "",
+        do: "\nhost differs from the last pass of #{file}: " <> Enum.join(lines, "; ")
   end
 
   defp fails_alone([]), do: ""
