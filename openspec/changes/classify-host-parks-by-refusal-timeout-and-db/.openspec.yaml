@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-22
-status: draft
+status: approved
 level: process
 depends_on: [hold-a-stream-only-for-the-parks-its-agents-caused]
 blast_radius: coupled
