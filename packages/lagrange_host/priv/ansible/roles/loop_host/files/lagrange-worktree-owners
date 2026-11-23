@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Managed by ops/ansible (role loop_host, deployment/FR-551).
+#
+# Give every path under a loop root's worktree build and deps back to the worktree's owner:
+#   lagrange-worktree-owners LOOP_ROOT
+#
+# A worktree is LOOP_ROOT/worktrees/REPO/ID; its owner is the owner of that directory. Each path under
+# its `_build` and `deps` another account owns is chowned to it, from inside its own directory
+# (`find -execdir`), never following a symbolic link. One `changed:` line names each worktree changed;
+# a tree its owners already hold prints nothing.
+set -euo pipefail
+
+die() { printf 'lagrange-worktree-owners: %s\n' "$*" >&2; exit 2; }
+
+[ $# -eq 1 ] || die "usage: lagrange-worktree-owners LOOP_ROOT"
+root=$1
+case "$root" in /*) ;; *) die "LOOP_ROOT is an absolute path, not $root" ;; esac
+if [ ! -d "$root/worktrees" ] || [ -L "$root/worktrees" ]; then exit 0; fi
+
+for wt in "$root"/worktrees/*/*; do
+  if [ ! -d "$wt" ] || [ -L "$wt" ]; then continue; fi
+  uid=$(stat -c %u "$wt")
+  dirs=()
+  for d in _build deps; do
+    if [ -e "$wt/$d" ] || [ -L "$wt/$d" ]; then dirs+=("$wt/$d"); fi
+  done
+  [ ${#dirs[@]} -gt 0 ] || continue
+  n=$(find "${dirs[@]}" -xdev ! -uid "$uid" -print -execdir chown -h "$uid" {} + | wc -l)
+  [ "$n" -eq 0 ] || echo "changed: $n paths under $wt given to uid $uid"
+done

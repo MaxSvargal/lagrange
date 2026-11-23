@@ -1,0 +1,6 @@
+# Written by the loop_host role (deployment/FR-550) from lagrange_loop_operator_targets; a hand edit is restored.
+{% for account in lagrange_loop_operator_as %}
+{{ lagrange_loop_operator }} ALL=(root) NOPASSWD: {{ lagrange_loop_as }} {{ account }} *
+{{ lagrange_loop_operator }} ALL=(root) NOPASSWD: {{ lagrange_loop_as }} -n {{ account }} *
+{% endfor %}
+{{ lagrange_loop_operator }} ALL=(root) NOPASSWD: {{ lagrange_loop_operator_wrapper }} *

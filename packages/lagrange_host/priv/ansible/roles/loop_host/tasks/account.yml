@@ -23,7 +23,8 @@
     lagrange_acct_claude: []
 
 # The owner's row with no dir is its default sign-in: no directory, CLAUDE_CONFIG_DIR unset.
-# A row naming another user is that user's default sign-in, of which nothing is made or read here.
+# A row naming another user with `as_user: true` is that user's default sign-in, of which nothing is made or read here;
+# without it the row's turns run as the owner with a dir of its own under the owner's home (deployment/FR-549).
 - name: The Claude accounts' directories, under the owner's home unless a row names one or another user
   ansible.builtin.set_fact:
     lagrange_acct_claude: >-
@@ -36,7 +37,7 @@
                    if lagrange_acct_other else none,
          'turns': item.turns | default(none)}] }}
   vars:
-    lagrange_acct_other: "{{ item.user is defined and item.user != lagrange_acct.name }}"
+    lagrange_acct_other: "{{ item.user is defined and item.user in lagrange_loop_turn_users }}"
     lagrange_acct_default: "{{ item.dir is not defined and (item.user | default(item.name | default(''))) == lagrange_acct.name }}"
   loop: "{{ lagrange_loop_claude_accounts }}"
   loop_control:
