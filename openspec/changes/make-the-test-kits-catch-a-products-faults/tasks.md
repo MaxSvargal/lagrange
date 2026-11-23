@@ -39,7 +39,10 @@
   Verify: `cd packages/lagrange_test_kit && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange_test_kit/seed_tenant_test.exs` (2 tests, S1 and S2 green); the kit's suite (172 passed, 3 excluded).
   Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/seed.ex -- the seed wrote without the check; on this fixture it failed before the policy, with `Ash.Error.Invalid` for the sampled `tenant_id`, not with `42501`, and still not with the named error
   Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/seed_tenant_test.exs:55 -- `assert_raise ArgumentError` in "a seed without tenant: on a table whose row-level security binds the role fails and writes nothing"
-- [ ] 3.2 Add `seed!/3`, `assert_tenant_required/2` and the new options to the kit's surface list with docs and examples, and to its README and usage rules (`testing/FR-055`); verify `mix precommit`'s `package_surface` step passes.
+- [x] 3.2 Add `seed!/3`, `assert_tenant_required/2` and the new options to the kit's surface list with docs and examples, and to its README and usage rules (`testing/FR-055`); verify `mix precommit`'s `package_surface` step passes.
+  Verify: `mix gatehouse.step package_surface` exit 0, "the test kit's surface holds". `seed!/3` was on the list already; `assert_tenant_required/2` added with its example `test/lagrange_test_kit/tenant_required_test.exs`, the README table regenerated with `Ops.KitSurface.write_kit_readme/0`, and `resources:`, `policy:`, `setting:`, `owner_role:`, the multitenancy selection and the tenantless seed refusal in `usage-rules.md`. The step reports, without blocking a person, two findings a person settles: `assert_tenant_required/2` has no consumer yet (RESHER 207 is the first), and `tenant_isolation.ex` reads its config through `LagrangeTestKit.Config.get_env/3` once beyond `surface.baseline` (as `database.ex` does under its own row); this branch adds no baseline row, as the baseline only shrinks.
+  Fault-injection: packages/lagrange_test_kit/README.md -- the `assert_tenant_required/2` row left out of the surface table
+  Caught-by: ops/lib/kit_surface.ex:296 -- `package_surface` blocked: "its surface table is not generated from LagrangeTestKit.surface/0"
 
 ## 4. The web kit in a product
 

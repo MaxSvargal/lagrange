@@ -32,14 +32,22 @@
 - Rows: `seed!(Resource, attrs)` writes a row through `Ash.Seed` with a sample
   for every required attribute; walk an action only when it is under test.
   `Seed.seed!/3` with `tenant: id` writes a tenant row as that tenant, under
-  row-level security too.
+  row-level security too. Without `tenant:`, a tenant resource whose table's
+  row-level security binds the run's role raises before writing, naming the
+  resource and `tenant:`.
 - Tenant isolation: one test calls `assert_isolated(domains)`, which proves
-  every resource declaring `isolated?(true)` across two tenants: each read,
-  update and destroy reaches a tenant A row for A and never for B. Pass
-  `tenants:`, `scope:` (the action options for a tenant) and
-  `skip: [{Resource, "reason"}]` when the defaults cannot seed a row. It
-  turns row-level security on for every tenant table of its repos, so call
-  it from an `async: false` test; an `async: true` one is refused.
+  every resource declaring Ash multitenancy (by attribute or by context) or
+  `isolated?(true)` across two tenants: each read, update and destroy
+  reaches a tenant A row for A and never for B. A run that checks no action
+  fails, naming the domains and each skipped resource. Pass `resources:` to
+  prove named resources in place of the domains, `tenants:`, `scope:` (the
+  action options for a tenant) and `skip: [{Resource, "reason"}]` when the
+  defaults cannot seed a row. It turns row-level security on for every
+  tenant table of its repos, so call it from an `async: false` test; an
+  `async: true` one is refused. A product whose policy, setting or table
+  owner is not the platform's declares `policy:`, `setting:` and
+  `owner_role:` once under `config :lagrange_test_kit,
+  LagrangeTestKit.TenantIsolation`, or passes them per call.
 - Tenantless reads: `TenantIsolation.assert_tenant_required(domains)` runs
   every read of the same resources with no tenant, plus a count, an existence
   check and a get, and fails any that does not refuse with `TenantRequired`,

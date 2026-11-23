@@ -159,6 +159,12 @@ defmodule LagrangeTestKit do
       example: "test/examples/tenant_isolation_test.exs"
     },
     %{
+      entry: {LagrangeTestKit.TenantIsolation, :assert_tenant_required, 2},
+      practice: "lowest-layer",
+      replaces: [:hand_written_isolation_tests],
+      example: "test/lagrange_test_kit/tenant_required_test.exs"
+    },
+    %{
       entry: {:tag, :quarantine},
       doc: LagrangeTestKit.Tiers,
       practice: "quarantine-with-an-owner",
