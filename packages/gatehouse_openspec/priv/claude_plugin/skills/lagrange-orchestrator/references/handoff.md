@@ -69,6 +69,13 @@ The first loop call after a compaction is `brief --orchestrator`. Read a
 file only by range or search, for a reason you can state; never whole to
 remember what you were doing. The brief and the ledger are the memory.
 
+## A lean context
+
+Compactions stay rare when the context holds only what the next act
+needs: send a bulky read to a subagent (a log, a diff, a wide search) and
+keep its conclusion; clear a stale tool result in place of summarising
+it.
+
 ## The hand-off
 
 You are the operator's one window, so by default you keep the session:
