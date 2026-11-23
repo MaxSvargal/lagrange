@@ -542,6 +542,7 @@ defmodule Gatehouse.Tests.Lanes do
     # testing/FR-1421: a full run's partition totals, merged per lane.
     totals = if opts[:full], do: LaneTotals.merging()
     rss_peaks = lane_peaks(Store.default(root))
+    boots = Store.samples(Store.default(root), :boot)
     fallback = Gatehouse.Budget.cost("lane")
 
     {runs, _tasks} =
@@ -571,7 +572,12 @@ defmodule Gatehouse.Tests.Lanes do
         before = after_lane && Map.fetch!(tasks, after_lane)
         planned = sized_cases(table)
         lane_cost = lane_cost(rss_peaks, app_dir, fallback)
-        take = scenario_cost(env, lane_cost, Gatehouse.HeavyRun.Turns.scenario_bytes())
+        settle = lane_settle(boots, app_dir)
+
+        {cost, scenarios} =
+          scenario_cost(env, lane_cost, Gatehouse.HeavyRun.Turns.scenario_bytes())
+
+        take = {cost, scenarios, settle}
         compiled = {board, is_list(lane_args) && dir_key(app_dir, root, env)}
 
         stop_run = fn ->
@@ -585,7 +591,7 @@ defmodule Gatehouse.Tests.Lanes do
           Task.async(fn ->
             slot =
               with :ok <- dir_compiled(compiled, before == nil && {slots, take}, stop, stop_run),
-                   do: await_slot(before, slots, lane_cost, stop)
+                   do: await_slot(before, slots, {lane_cost, nil, settle}, stop)
 
             command = with {:slot, cases} <- slot, do: resize(command, cases, planned)
 
@@ -648,8 +654,8 @@ defmodule Gatehouse.Tests.Lanes do
 
         # testing/FR-1073: lanes ask for a slot in list order, so they start in it.
         if before == nil and board == nil do
-          {cost, scenarios} = take
-          send(slots, {:take, task.pid, cost, :sized, scenarios})
+          {cost, scenarios, settle} = take
+          send(slots, {:take, task.pid, cost, :sized, scenarios, settle})
         end
 
         Agent.update(waiters, &[task.pid | &1])
@@ -937,8 +943,8 @@ defmodule Gatehouse.Tests.Lanes do
   # the moment the run stops, and one that finds the stop set asks for none.
   # `{:slot, cases}` once admitted, `:stopped` when it will not run.
   @doc false
-  def await_slot(before, slots, cost, stop) do
-    with :ok <- take_after(before, slots, cost, stop) do
+  def await_slot(before, slots, take, stop) do
+    with :ok <- take_after(before, slots, take, stop) do
       receive do
         {:slot, cases} -> {:slot, cases}
         {:lane_stop, :withdrawn} -> :stopped
@@ -955,9 +961,9 @@ defmodule Gatehouse.Tests.Lanes do
 
   # A lane that shares its directory, partition and arguments with an
   # earlier one asks for its slot once that one has finished.
-  defp take_after(nil, _slots, _cost, _stop), do: :ok
+  defp take_after(nil, _slots, _take, _stop), do: :ok
 
-  defp take_after(before, slots, cost, stop) do
+  defp take_after(before, slots, {cost, scenarios, settle}, stop) do
     ref = Process.monitor(before)
 
     receive do
@@ -967,7 +973,7 @@ defmodule Gatehouse.Tests.Lanes do
     if :atomics.get(stop, 1) != 0 do
       :stopped
     else
-      send(slots, {:take, self(), cost, :sized})
+      send(slots, {:take, self(), cost, :sized, scenarios, settle})
       # A stop between the check and the take: the pool handles them in order.
       if :atomics.get(stop, 1) != 0, do: send(slots, {:withdraw, self(), :lane_stop})
       :ok
@@ -989,6 +995,12 @@ defmodule Gatehouse.Tests.Lanes do
 
   @doc false
   def lane_cost(peaks, app_dir, fallback), do: Map.get(peaks, app_dir, fallback)
+
+  # testing/FR-1492: a lane's settle window, the longest start overhead kept
+  # for its directory (`boots`, `Store.samples/2` of `:boot`), nil before any.
+  @doc false
+  def lane_settle(boots, app_dir),
+    do: boots |> Map.get(app_dir) |> List.wrap() |> Enum.max(fn -> nil end)
 
   # testing/FR-1243, design D3: the partition numbers each directory's
   # running items hold, the fixed ones its lanes name held throughout.
@@ -1394,17 +1406,20 @@ defmodule Gatehouse.Tests.Lanes do
   # machine's slots) bounds it and `idle:` (a reader of idle cores, or
   # `:sample` for this machine's sampler, its mean over `window:` readings,
   # `seed:` standing in until its first reading) admits a lane only while the
-  # idle cores, less the cores each lane in the settle window used since it
-  # started (a `{:cpu, lane, ms}` report, one core before the first;
-  # `testing/FR-1305`) and one for it, stay at least one above `headroom:`.
-  # Free memory less `reserve:` and the costs in the settle window must
-  # cover a lane's cost either way, and one lane always starts when none
-  # runs. A `{:take, lane, cost, :sized}` is answered `{:slot, cases}`, the
-  # `--max-cases` of `testing/FR-901` over the idle cores at that lane's
-  # start (nil without a reading), the cases of the held lanes together
-  # within `db_cases:`; a plain take is answered `:slot`. `load:` (a reader
-  # of `load_reader/1`'s shape) holds a further lane, pinned or not, while
-  # it names a reason; the first lane starts whatever it says
+  # idle cores, less what each lane in the settle window holds and
+  # `headroom:`, leave it at least 2 cores. A lane holds the larger of the
+  # cores it used since it started (a `{:cpu, lane, ms}` report, one core
+  # before the first; `testing/FR-1305`) and, sized, the cores its cases were
+  # computed from (`testing/FR-1492`). Its settle window is the `settle` its
+  # take names, else `settle:`. Free memory less `reserve:` and the costs in
+  # the settle window must cover a lane's cost either way, and one lane
+  # always starts when none runs. A `{:take, lane, cost, :sized}` (or
+  # `{:take, lane, cost, :sized, scenarios, settle}`) is answered
+  # `{:slot, cases}`, the `--max-cases` of `testing/FR-901` over the cores
+  # those leave at that lane's start (nil without a reading), the cases of
+  # the held lanes together within `db_cases:`; a plain take is answered
+  # `:slot`. `load:` (a reader of `load_reader/1`'s shape) holds a further
+  # lane, pinned or not, while it names a reason; the first lane starts whatever it says
   # (`testing/FR-1420`, design D3).
   @doc false
   def slot_pool(opts) do
@@ -1472,14 +1487,14 @@ defmodule Gatehouse.Tests.Lanes do
     %{state | idle_queued: idle_queued, lane_ms: lane_ms, last: now}
   end
 
-  defp handle(state, {:take, lane, cost, :sized, scenarios}),
-    do: state |> enqueue({lane, cost, true, scenarios}) |> admit()
+  defp handle(state, {:take, lane, cost, :sized, scenarios, settle}),
+    do: state |> enqueue({lane, cost, true, scenarios, settle}) |> admit()
 
   defp handle(state, {:take, lane, cost, :sized}),
-    do: state |> enqueue({lane, cost, true, nil}) |> admit()
+    do: state |> enqueue({lane, cost, true, nil, nil}) |> admit()
 
   defp handle(state, {:take, lane, cost}),
-    do: state |> enqueue({lane, cost, false, nil}) |> admit()
+    do: state |> enqueue({lane, cost, false, nil, nil}) |> admit()
 
   defp handle(state, {:take, lane}) do
     send(self(), {:take, lane, Gatehouse.Budget.cost("lane")})
@@ -1500,7 +1515,7 @@ defmodule Gatehouse.Tests.Lanes do
 
   defp handle(state, {:withdraw, lane, ref}) do
     send(lane, {ref, :withdrawn})
-    Map.update!(state, :waiting, &:queue.filter(fn {l, _, _, _} -> l != lane end, &1))
+    Map.update!(state, :waiting, &:queue.filter(fn {l, _, _, _, _} -> l != lane end, &1))
   end
 
   defp handle(state, {:status, from, ref}) do
@@ -1515,12 +1530,17 @@ defmodule Gatehouse.Tests.Lanes do
   defp enqueue(state, item), do: Map.update!(state, :waiting, &:queue.in(item, &1))
 
   defp release(state, lane),
-    do: %{state | held: Map.delete(state.held, lane), used: Map.delete(state.used, lane)}
+    do: %{
+      state
+      | held: Map.delete(state.held, lane),
+        used: Map.delete(state.used, lane),
+        recent: Enum.reject(state.recent, &(elem(&1, 2) == lane))
+    }
 
   defp status(state) do
     %{
       held: Map.keys(state.held),
-      waiting: for({lane, _, _, _} <- :queue.to_list(state.waiting), do: lane),
+      waiting: for({lane, _, _, _, _} <- :queue.to_list(state.waiting), do: lane),
       idle: idle_cores(state),
       reading: reading(state),
       idle_queued: state.idle_queued,
@@ -1542,16 +1562,16 @@ defmodule Gatehouse.Tests.Lanes do
 
     state = %{
       state
-      | recent: Enum.filter(state.recent, fn {at, _, _} -> now - at < state.settle end)
+      | recent: Enum.filter(state.recent, fn {at, _, _, _, settle} -> now - at < settle end)
     }
 
     case :queue.out(state.waiting) do
       {:empty, _} ->
         %{state | wait: nil}
 
-      {{:value, {lane, cost, sized?, scenarios}}, waiting} ->
+      {{:value, {lane, cost, sized?, scenarios, settle}}, waiting} ->
         case room(state, cost, scenarios) do
-          {:ok, cases} ->
+          {:ok, cases, grant} ->
             send(lane, if(sized?, do: {:slot, cases}, else: :slot))
             held = map_size(state.held) + 1
 
@@ -1562,7 +1582,11 @@ defmodule Gatehouse.Tests.Lanes do
               state
               | waiting: waiting,
                 held: Map.put(state.held, lane, {Process.monitor(lane), cases, scenarios}),
-                recent: [{now, cost - outside(scenarios), lane} | state.recent],
+                recent: [
+                  {now, cost - outside(scenarios), lane, if(sized?, do: grant, else: 0),
+                   settle || state.settle}
+                  | state.recent
+                ],
                 peak: peak,
                 held_by: held_by,
                 wait: nil
@@ -1583,33 +1607,35 @@ defmodule Gatehouse.Tests.Lanes do
 
   defp room(state, cost, scenarios) do
     cores = idle_cores(state)
-    settling = settling(state)
-
-    cases =
-      cores && min(Gatehouse.Budget.lane_cases(max(trunc(cores - settling), 0)), db_room(state))
+    grant = cores && max(trunc(cores - settling(state) - state.headroom), 0)
+    cases = grant && min(Gatehouse.Budget.lane_cases(grant), db_room(state))
 
     cond do
-      map_size(state.held) == 0 -> {:ok, cases && max(cases, 1)}
+      map_size(state.held) == 0 -> {:ok, cases && max(cases, 1), grant || 0}
       reason = state.load && state.load.() -> {:wait, {:load_ceiling, reason}}
       state.cap && map_size(state.held) >= state.cap -> {:wait, :cap}
       not turns?(state, scenarios) -> {:wait, :turns}
       not memory?(state, cost) -> {:wait, :memory}
-      cores == nil -> {:ok, nil}
-      cores - settling - 1 >= state.headroom + 1 and cases >= 2 -> {:ok, cases}
+      cores == nil -> {:ok, nil, 0}
+      grant >= 2 and cases >= 2 -> {:ok, cases, grant}
       true -> {:wait, :cores}
     end
   end
 
-  # testing/FR-1305: the cores the lanes in the settle window used since they
-  # started, each one core until it reports.
+  # testing/FR-1305, testing/FR-1492: each lane in its settle window counts the
+  # larger of the cores it used since it started (one until it reports) and
+  # the cores its cases were computed from.
   defp settling(state) do
     now = state.clock.()
 
-    Enum.sum_by(state.recent, fn {at, _cost, lane} ->
-      case state.used do
-        %{^lane => ms} when now > at -> ms / (now - at)
-        _ -> 1
-      end
+    Enum.sum_by(state.recent, fn {at, _cost, lane, grant, _settle} ->
+      used =
+        case state.used do
+          %{^lane => ms} when now > at -> ms / (now - at)
+          _ -> 1
+        end
+
+      max(used, grant)
     end)
   end
 
@@ -1885,11 +1911,11 @@ defmodule Gatehouse.Tests.Lanes do
 
   defp take_now(false, _stop), do: :ok
 
-  defp take_now({slots, {cost, scenarios}}, stop) do
+  defp take_now({slots, {cost, scenarios, settle}}, stop) do
     if :atomics.get(stop, 1) != 0 do
       :stopped
     else
-      send(slots, {:take, self(), cost, :sized, scenarios})
+      send(slots, {:take, self(), cost, :sized, scenarios, settle})
       # A stop between the check and the take: the pool handles them in order.
       if :atomics.get(stop, 1) != 0, do: send(slots, {:withdraw, self(), :lane_stop})
       :ok

@@ -35,15 +35,25 @@ defmodule Gatehouse.Tests.LiveAdmissionTest do
   end
 
   # A lane process that asks `pool` for a slot and tells the test when it has
-  # one. It returns once the lane has asked, so lanes ask in call order.
-  defp lane(pool, name) do
+  # one. It returns once the lane has asked, so lanes ask in call order. A
+  # `:plain` lane takes an unsized slot, which holds no granted cores
+  # (`testing/FR-1492`), so it counts one core until it reports.
+  defp lane(pool, name, kind \\ :sized) do
     me = self()
 
     pid =
       spawn_link(fn ->
-        send(pool, {:take, self(), @gb, :sized})
+        if kind == :sized,
+          do: send(pool, {:take, self(), @gb, :sized}),
+          else: send(pool, {:take, self(), @gb})
+
         send(me, {:asked, self()})
-        receive do: ({:slot, cases} -> send(me, {:started, name, cases}))
+
+        receive do
+          {:slot, cases} -> send(me, {:started, name, cases})
+          :slot -> send(me, {:started, name, nil})
+        end
+
         receive do: (:never -> :ok)
       end)
 
@@ -105,7 +115,7 @@ defmodule Gatehouse.Tests.LiveAdmissionTest do
     lane(pool, :running)
     assert started(200) == [:running]
 
-    for n <- 1..7, do: lane(pool, n)
+    for n <- 1..7, do: lane(pool, n, :plain)
     assert started(300) == []
 
     # The running lane is past its settle window and goes on.
@@ -142,7 +152,7 @@ defmodule Gatehouse.Tests.LiveAdmissionTest do
   test "memory still binds a slice owed most of the host" do
     pool = pool(reader({0, 12}), free: fn -> 4 * @gb end, settle: 60_000)
 
-    lanes = for n <- 1..10, do: {"l#{n}", lane(pool, n)}
+    lanes = for n <- 1..10, do: {"l#{n}", lane(pool, n, :plain)}
     assert started_n(4) == [1, 2, 3, 4]
     assert started(300) == []
 
@@ -202,7 +212,7 @@ defmodule Gatehouse.Tests.LiveAdmissionTest do
   @tag scenario: "testing/FR-1242/S4"
   test "a lane started later on an idler machine runs more cases" do
     idle = reader(4)
-    pool = pool(idle, settle: 200)
+    pool = pool(idle, settle: 200, headroom: 0)
 
     a = lane(pool, :a)
     assert_receive {:started, :a, a_cases}, 200
@@ -225,7 +235,7 @@ defmodule Gatehouse.Tests.LiveAdmissionTest do
   test "the machine cap holds however many cores are idle" do
     pool = pool(reader(64), cap: 2)
 
-    for n <- 1..3, do: lane(pool, n)
+    for n <- 1..3, do: lane(pool, n, :plain)
     assert started(300) == [1, 2]
   end
 
@@ -238,12 +248,14 @@ defmodule Gatehouse.Tests.LiveAdmissionTest do
   end
 
   test "the database bound caps the cases of the lanes together" do
-    pool = pool(reader(12), db_cases: 20)
+    pool = pool(reader(12), db_cases: 20, headroom: 0, settle: 50)
 
     lane(pool, :a)
     assert_receive {:started, :a, 18}, 200
+    wait(100)
     lane(pool, :b)
     assert_receive {:started, :b, 2}, 300
+    wait(100)
     lane(pool, :c)
     refute_receive {:started, :c, _}, 300
   end
