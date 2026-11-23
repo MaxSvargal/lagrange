@@ -56,6 +56,43 @@
         mode: "0644"
       register: lagrange_gateway_export
 
+    - name: The helper that gives a handed-off workspace back to the platform account before a remote start
+      ansible.builtin.copy:
+        src: lagrange-workspace-reclaim
+        dest: /usr/local/sbin/lagrange-workspace-reclaim
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: The helper's settings directory
+      ansible.builtin.file:
+        path: /etc/lagrange
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: The platform account's tenants root, the only tree the helper acts on for it
+      ansible.builtin.lineinfile:
+        path: /etc/lagrange/workspace-reclaim
+        regexp: "^{{ lagrange_gateway_platform_account }} "
+        line: "{{ lagrange_gateway_platform_account }} {{ lagrange_gateway_workspace }}"
+        create: true
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: The platform account runs the helper as root, and nothing else
+      ansible.builtin.copy:
+        dest: "/etc/sudoers.d/{{ lagrange_product }}-workspace-reclaim"
+        content: |
+          # sandbox/FR-339. Managed by ops/ansible (role gateway, workspace).
+          {{ lagrange_gateway_platform_account }} ALL=(root) NOPASSWD: /usr/local/sbin/lagrange-workspace-reclaim
+        owner: root
+        group: root
+        mode: "0440"
+        validate: visudo -cf %s
+
     - name: The NFS server runs
       ansible.builtin.systemd_service:
         name: nfs-server.service

@@ -94,6 +94,10 @@ defmodule Lagrange.Hosting.Beam.Links do
     end)
   end
 
+  @doc "Whether `sandbox_id` is placed on a remote gateway."
+  @spec remote?(String.t()) :: boolean()
+  def remote?(sandbox_id), do: remote_gateway(sandbox_id) != nil
+
   @doc false
   def route(sandbox_id) do
     case remote_gateway(sandbox_id) do
