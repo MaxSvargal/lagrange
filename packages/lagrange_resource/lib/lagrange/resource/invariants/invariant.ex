@@ -33,4 +33,24 @@ defmodule Lagrange.Resource.Invariants.Invariant do
   @doc "The subject key: `<Resource>.<invariant>`."
   @spec subject(t()) :: String.t()
   def subject(%__MODULE__{resource: resource, name: name}), do: "#{inspect(resource)}.#{name}"
+
+  @doc "What `enforce` answers for `tenant`, resolved on each call (`platform/FR-128`)."
+  @spec enforcement(t(), term()) :: enforcement()
+  def enforcement(%__MODULE__{enforce: {module, fun}} = invariant, tenant) do
+    case apply(module, fun, [tenant, invariant]) do
+      answer when answer in [:refuse, :report, :off] ->
+        answer
+
+      other ->
+        raise ArgumentError,
+              "#{inspect(module)}.#{fun}/2 answered #{inspect(other)} for #{subject(invariant)}; " <>
+                "an enforcement is :refuse, :report or :off"
+    end
+  end
+
+  def enforcement(%__MODULE__{enforce: enforce}, _tenant), do: enforce
+
+  @doc "Whether any tenant's enforcement can be `:report`."
+  @spec reports?(t()) :: boolean()
+  def reports?(%__MODULE__{enforce: enforce}), do: enforce not in [:refuse, :off]
 end
