@@ -1,0 +1,27 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1512/S1
+    test: test/gatehouse/seat_fleet_test.exs
+    app: gatehouse
+  - id: testing/FR-1512/S2
+    test: test/gatehouse/seat_fleet_test.exs
+    app: gatehouse
+  - id: testing/FR-1513/S1
+    test: test/gatehouse/heavy_workstation_route_test.exs
+    app: gatehouse
+  - id: testing/FR-1513/S2
+    test: test/gatehouse/heavy_workstation_route_test.exs
+    app: gatehouse
+  - id: testing/FR-1514/S1
+    test: test/gatehouse/heavy_remote_verdict_test.exs
+    app: gatehouse
+  - id: testing/FR-1514/S2
+    test: test/gatehouse/heavy_remote_verdict_test.exs
+    app: gatehouse
