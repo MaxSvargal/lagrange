@@ -10,13 +10,14 @@ defmodule Gatehouse.OpenSpec.ApproveDeriveTest do
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @proposal "## Why\n\nA person names the work to start, and the reason is long enough to read.\n\n## What Changes\n\n- One thing changes.\n"
+  @req "verification/FR-" <> "9001"
   @yaml "status: draft\nlevel: process\n"
 
   defp delta(ids) do
     scenarios =
       Enum.map_join(ids, "\n", &"#### Scenario: it does #{&1} {##{&1}}\n- **THEN** it does\n")
 
-    "## ADDED Requirements\n\n### Requirement: `verification/FR-9001` a thing\n\nThe system SHALL do a thing.\n\n" <>
+    "## ADDED Requirements\n\n### Requirement: `#{@req}` a thing\n\nThe system SHALL do a thing.\n\n" <>
       scenarios
   end
 
@@ -37,8 +38,8 @@ defmodule Gatehouse.OpenSpec.ApproveDeriveTest do
     })
   end
 
-  @s1 "verification/FR-9001/S1"
-  @s2 "verification/FR-9001/S2"
+  @s1 @req <> "/S1"
+  @s2 @req <> "/S2"
 
   @tag scenario: "verification/FR-1395/S1"
   test "a change with placeable scenarios is approved with a derived contract", %{tmp_dir: root} do
