@@ -69,6 +69,8 @@ Same method and oracle as section 2.
   Found 2026-11-06 (SCR-001): 20 of 20 before the fix at `--repeat 20 --load 2`, load 30 to 99; with the 5.5 s injection the old wait exits with `:sys.get_state` time out; 20 of 20 after the fix, load 52 to 121. On main the three recorder tests of `durations_test.exs` and the one of `quarantine_test.exs` already wait with `GenServer.stop/1`; tick once the harness run is repeated on the current base.
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/recorder.ex -- a 5.5 s pause at the top of `handle_cast({:suite_finished, _}, _)`
   Caught-by: packages/gatehouse/test/gatehouse/tests/durations_test.exs -- "the recorder times every file whose tests passed, machine_global ones too" (with the old `:sys.get_state/1` wait)
+- [ ] 3.10 `packages/gatehouse_openspec/test/claude_plugin/background_gate_test.exs` `testing/FR-1033/S1`, hypothesis H11 (a 5 s wall-clock bound on the commit, where the guarded state is that the commit returns before the gate ends). {no-behavior: verification} The fix is on main: design D5 of `judge-tests-by-work-not-host-speed` (commit 4cce229a47) holds the stub gate with `STUB_HOLD` and asserts on its state at the commit's return, with no clock bound. Verify the file 20 of 20 under `mix gatehouse.flake --repeat 20 --load 2`; oracle: a 6 s pause in the commit hook before the hand-off still passes, since no clock is read.
+- [ ] 3.11 `packages/gatehouse_openspec/test/gatehouse/open_spec/renumber_test.exs` "an id inside a longer id or capability is left alone", hypothesis H12 (`Handback.run/2` over a fixture lane against the 60 s timeout). Injection to try: a 20 s pause in the fixture's `git` path. Verify as above.
 
 ## 4. Residual checks of fixed flakes
 
