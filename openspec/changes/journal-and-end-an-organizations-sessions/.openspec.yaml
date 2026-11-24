@@ -6,4 +6,4 @@ depends_on: []
 blast_radius: critical
 autonomy: attended
 stream: accounts
-priority: 2
+priority: 16

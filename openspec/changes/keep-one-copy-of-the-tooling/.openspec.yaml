@@ -3,4 +3,4 @@ created: 2026-11-02
 status: approved
 level: platform
 depends_on: [install-git-hooks-from-gatehouse-only]
-priority: 2
+priority: 16
