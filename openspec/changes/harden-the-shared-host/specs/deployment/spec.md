@@ -31,7 +31,7 @@ The owner's preflight SHALL read the machine's memory at converge and refuse, be
 
 ### Requirement: `deployment/FR-207` — each product backs up, drills and restores its own data
 
-The owner alone SHALL hold pgBackRest, its stanzas and WAL archiving, and its physical drill SHALL restore the whole cluster. Each product SHALL hold its own logical dump, restic repository, object sync, keys and backup slice. On a host with either variable, each dump SHALL go into that product's restic repository under its retention, while local disk keeps one file. `<product>-restore database` SHALL restore that product's dump from restic to a scratch directory or in place, and in place SHALL take a fresh dump first and touch only that product's database. A guest's drill SHALL restore its latest dump from restic into scratch under its own socket directory and record the result under its own state directory. The two products' drills SHALL run in different weeks. A guest's restore SHALL NOT offer `cluster`. A product with no tenant root SHALL still pass its files snapshot. A guest SHALL watch its own units, Caddy and the platform cluster, and the owner SHALL watch the machine's units.
+The owner alone SHALL hold pgBackRest, its stanzas and WAL archiving, and its physical drill SHALL restore the whole cluster. Each product SHALL hold its own logical dump, restic repository, object sync, keys and backup slice. On a host with either variable, each dump SHALL go into that product's restic repository under its retention, while local disk keeps one file. `<product>-restore database` SHALL restore that product's dump from restic to a scratch directory or in place, and in place SHALL take a fresh dump first and touch only that product's database. A guest's drill SHALL restore its latest dump from restic into scratch under its own socket directory and record the result under its own state directory. A guest's drill SHALL fire on its row's `backup_drill_calendar`, and on the second Sunday of the month at 04:00 UTC when its row sets none. The converge SHALL stop before any change when a guest's calendar and the owner's share a calendar day within a year, naming both products and the day. A guest's restore SHALL NOT offer `cluster`. A product with no tenant root SHALL still pass its files snapshot. A guest SHALL watch its own units, Caddy and the platform cluster, and the owner SHALL watch the machine's units.
 
 #### Scenario: a guest's converge writes no physical backup {#deployment/FR-207/S1}
 
@@ -56,7 +56,7 @@ The owner alone SHALL hold pgBackRest, its stanzas and WAL archiving, and its ph
 #### Scenario: the drills do not overlap {#deployment/FR-207/S5}
 
 - **WHEN** the two products' drill calendars are rendered for the same host
-- **THEN** no calendar day holds both
+- **THEN** no calendar day holds both, and a guest row whose `backup_drill_calendar` is `Sun *-*-1..7 04:00:00 UTC` beside the owner's default is refused naming both products
 
 #### Scenario: an in-place cluster restore waits for the guest {#deployment/FR-207/S6}
 
