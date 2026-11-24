@@ -21,6 +21,9 @@
   Verify: `run-the-sync-test-modules-async-and-split-the-long-poles` has every code task on main (8712d72ee; only its measurements 0.1 and 7.2 are open). Both parts green in the run of 2.1; S1 and S3 green. `ops/seams.exs` `tmp_dir` row moved to the Phoenix part, which holds the `phx.new` project.
   Fault-injection: the original `gatehouse_install_test.exs` kept beside its parts, and a test of it kept in two parts
   Caught-by: packages/gatehouse/test/gatehouse/split_parts_test.exs:173 -- "gatehouse_install_test.exs still exists beside its parts"; packages/gatehouse/test/gatehouse/split_parts_test.exs:178 for the duplicate
+  Decision: the split made two `node_global` modules of one, so the gatehouse count rose to 15 over its `sync 14` row (ops/test/serial_targets_test.exs:43, `testing/FR-1336/S1`, in the landing prepush). The row stays; `package_surface_cache_test.exs` turns async instead, as its reason no longer holds: it traces `Code.string_to_quoted/2` in a trace session of its own (OTP 27), as `ignored_tree_walks_test.exs` does, so a neighbour's call pattern on the same function leaves it alone. Its `process_internals` row in `ops/seams.exs` goes too, as the rule no longer matches it (the 178 gate's `hygiene_permitted`).
+  Fault-injection: `PackageSurface.facts/1` scans each file without the source cache
+  Caught-by: packages/gatehouse/test/gatehouse/package_surface_cache_test.exs:99 and :114; beside an async neighbour that toggles the node's pattern on `Code.string_to_quoted/2` 400 times, the module stays green over 10 runs
 
 ## 3. Items
 
