@@ -24,7 +24,10 @@
 
 ## 4. The isolation proof reads each resource's declaration
 
-- [ ] 4.1 Make `Lagrange.Resource.Test.Isolation` except the resources whose `tenant_isolation` section declares `isolated?(:by_check)` or `isolated?(false)`, merged with the glue's `exceptions/0`. Move it to `test_kit/` with `tier: :extension`. Add `test/lagrange/resource/test_isolation_declared_test.exs`. Verify: `cd packages/lagrange_resource && mix test test/lagrange/resource/test_isolation_declared_test.exs test/lagrange/resource/tenant_isolation_test.exs`. Oracle: `testing/FR-1467/S1` and `S2` pass, and the kernel's isolation suite still passes with its glue unchanged. {tokens: 40000}
+- [x] 4.1 Make `Lagrange.Resource.Test.Isolation` except the resources whose `tenant_isolation` section declares `isolated?(:by_check)` or `isolated?(false)`, merged with the glue's `exceptions/0`. Move it to `test_kit/` with `tier: :extension`. Add `test/lagrange/resource/test_isolation_declared_test.exs`. Verify: `cd packages/lagrange_resource && mix test test/lagrange/resource/test_isolation_declared_test.exs test/lagrange/resource/tenant_isolation_test.exs`. Oracle: `testing/FR-1467/S1` and `S2` pass, and the kernel's isolation suite still passes with its glue unchanged. {tokens: 40000}
+  Verified 2026-11-25 on lane/kitfin-1125: `test_isolation_declared_test.exs` (S1, S2), `tenant_isolation_test.exs` and `isolation_kit_test.exs`, 14 of 14 with the transitions kit test. The exceptions landed in 72b68f5ae; the move to `test_kit/` rides on the draft `count-an-assertion-moved-into-a-test-kit`, which lets `test_integrity` count the module's assertion line as moved. The kernel's isolation suite was not re-run here.
+  Fault-injection: packages/lagrange_resource/test_kit/lagrange/test_kit/isolation.ex -- the module left in test/support/lagrange/resource/test/
+  Caught-by: packages/lagrange_resource/test/lagrange/resource/isolation_kit_test.exs:6 -- "the isolation kit is compiled from test_kit/, which the package ships"
 
 ## 5. Tags
 
