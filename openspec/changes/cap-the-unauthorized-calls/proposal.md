@@ -1,7 +1,8 @@
 ## Why
 
 Packages call Ash with `authorize?: false` 858 times by AST, and nothing
-counts them (`audit-the-architecture` D2, `docs/agents/measurements.md`).
+counts them (`docs/agents/measurements.md`, `audit-the-architecture` D2).
+One is at `packages/lagrange_admin_kit/lib/lagrange_admin_web/screen_guard.ex:73`.
 The number can grow a call at a time, and each new one is a place where one
 tenant's data may be read for another.
 

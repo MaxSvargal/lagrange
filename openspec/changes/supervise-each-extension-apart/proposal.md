@@ -1,7 +1,8 @@
 ## Why
 
 Every extension's children sit in one flat tree with the default intensity,
-three restarts in five seconds (`packages/lagrange_kernel/lib/lagrange/platform.ex:37,100,112`).
+three restarts in five seconds (`packages/lagrange_kernel/lib/lagrange/platform.ex:37`,
+`packages/lagrange_kernel/lib/lagrange/platform.ex:100`).
 A crash loop in one extension ends `Lagrange.Platform`, and with it the
 repo, PubSub and Oban of every other (`audit-the-architecture` S2, finding 4).
 No process of the platform has a heap bound, so one growing process can
@@ -55,7 +56,9 @@ the audit's task 3.1 adds its own intensity, no escalation and a heap bound.
 
 - `apps/lagrange_console/lib/lagrange_console/application.ex` starts the platform.
   Cost: one supervisor and one process per extension; a process over 2 GiB
-  of heap is ended. Escape hatch: `config :lagrange_kernel, Lagrange.Platform, max_heap_mb: 0`.
+  of heap is ended.
+  Escape hatch: `config :lagrange_kernel, Lagrange.Platform, max_heap_mb: 0`.
 - Axonn, Reelsberry and RESHER, through the same child.
   Cost: an extension child is found under its supervisor, not in
-  `Supervisor.which_children(Lagrange.Platform)`. Escape hatch: none needed.
+  `Supervisor.which_children(Lagrange.Platform)`.
+  Escape hatch: none needed; a lookup by name is unchanged.

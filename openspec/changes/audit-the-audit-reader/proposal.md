@@ -38,4 +38,5 @@ rows. An operator who reads the log across every tenant leaves no trace
   Cost: one row per operator and hour.
   Escape hatch: none; a product may not turn the trail off.
 - Axonn and Reelsberry, whose operators read the same log.
-  Cost: the same row. Escape hatch: as above.
+  Cost: the same row.
+  Escape hatch: as above.

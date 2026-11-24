@@ -4,7 +4,7 @@ A PubSub topic authorizes nothing, so its name is the whole boundary. A
 run's topic is `run:<run id>` with no tenant
 (`packages/lagrange_engine/lib/lagrange/engine/events.ex:24`), and
 `Events.join/1` subscribes to any string a caller gives
-(`events.ex:47-50`), its moduledoc noting that a bare uuid would receive
+(`packages/lagrange_engine/lib/lagrange/engine/events.ex:47-50`), its moduledoc noting that a bare uuid would receive
 "any tenant's live events". Image batches (`images:<project id>`) and host
 requests (`host_requests:<project>`) also name no tenant. `pubsub_check`
 checks only where a subscription sits (`audit-the-architecture` S1, D2 and

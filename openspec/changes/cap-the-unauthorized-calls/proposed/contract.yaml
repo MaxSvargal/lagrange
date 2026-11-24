@@ -8,8 +8,8 @@ resources: []
 
 scenarios:
   - id: platform/FR-341/S1
-    test: test/source_rules/unauthorized_calls_test.exs
+    test: test/gates/unauthorized_calls_test.exs
     app: lagrange_ops
   - id: platform/FR-341/S2
-    test: test/source_rules/unauthorized_calls_test.exs
+    test: test/gates/unauthorized_calls_test.exs
     app: lagrange_ops
