@@ -1,6 +1,8 @@
 # SCR-001: `deployment/FR-361` queues a prepush on a busy host, but `deployment/FR-256/S3` and `deployment/FR-317/S1` still require a refusal
 
-Status: proposed
+Status: accepted
+
+Accepted 2026-11-24 by person (owner: apply all proposals)
 
 Recommended: accept the replacement: `deployment/FR-256/S3` and `deployment/FR-317/S1` are superseded by `deployment/FR-361`, so a busy host queues the prepush and nothing is refused for want of a seat.
 
@@ -73,6 +75,6 @@ Capabilities affected: deployment
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (owner)
+Date: 2026-11-24
+Rationale: accept as recommended; the living deployment/FR-256 and FR-317 (loop-host spec) still refuse a busy start while lagrange-prepush queues one when PREPUSH_QUEUE is set, so this change MODIFIES both to refuse only on a host with no queue configured and to enqueue otherwise; the code and the tests already behave so, and task 1.2's note says it.
