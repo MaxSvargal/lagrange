@@ -72,6 +72,67 @@ defmodule Lagrange.TestKit.SignInTest do
       refute_received {:product_sign_in, _}
       assert Plug.Conn.get_session(signed, "product_signed_in") == to_string(member.email)
     end
+
+    @tag subject: "testing/FR-1183/S2/the-configured-function-signs-the-mount-in"
+    test "the function the config names is called once and the mount runs as that member",
+         %{conn: conn} do
+      LagrangeTestKit.Config.with_config(:lagrange_test_kit_web,
+        sign_in: {__MODULE__, :product_session}
+      )
+
+      tenant = Tenancy.active_tenant(name: "acme")
+      {member, _password} = Accounts.confirmed_user()
+      Accounts.membership(member, tenant)
+
+      signed = SignIn.sign_in(conn, member)
+      assert_received {:product_session, ^conn, ^member}
+      refute_received {:product_session, _conn, _member}
+
+      assert {:ok, view, _html} = live(signed, "/members/me")
+      assert view |> element("[data-part=email]") |> render() =~ to_string(member.email)
+    end
+
+    @tag subject: "testing/FR-1183/S2/the-helper-is-the-default-of-sign-in-as"
+    test "with no sign_in_as: named, the product's function signs a role in for the kits", %{
+      conn: conn
+    } do
+      assert SignIn.sign_in_as() == nil
+
+      LagrangeTestKit.Config.with_config(:lagrange_test_kit_web,
+        sign_in: {__MODULE__, :product_role}
+      )
+
+      named = SignIn.sign_in_as()
+      assert named == {SignIn, :sign_in}
+      assert {signed, tenant_id} = SignIn.run_as(named, conn, :member)
+      assert_received {:product_role, :member, ^tenant_id}
+
+      assert {:ok, view, _html} = live(signed, "/members/me")
+      assert view |> element("[data-part=email]") |> render() =~ "@"
+    end
+
+    @tag subject: "testing/FR-1183/a-role-is-no-member"
+    test "a role signed in through the platform accounts fails naming it", %{conn: conn} do
+      error =
+        assert_raise ArgumentError, fn -> SignIn.sign_in(conn, :member, sign_in: :platform) end
+
+      assert error.message =~ ":member is no member"
+    end
+  end
+
+  @doc false
+  def product_session(conn, member) do
+    send(self(), {:product_session, conn, member})
+    SignIn.sign_in(conn, member, sign_in: :platform)
+  end
+
+  @doc false
+  def product_role(conn, role) do
+    tenant = Tenancy.active_tenant()
+    {member, _password} = Accounts.confirmed_user()
+    Accounts.membership(member, tenant)
+    send(self(), {:product_role, role, tenant.id})
+    SignIn.sign_in(conn, member, sign_in: :platform)
   end
 
   @doc false
