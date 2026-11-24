@@ -39,6 +39,8 @@ These lines were moved out of `host-two-products-on-one-machine` when it was cut
 
 - [ ] 6.1 Move the per-product stop list to patterns that cover epmd, timers, drift, watch and heartbeat, remove the site file and import and the firewall row, and take the ledger row out last; verify `deployment/FR-209/S6`; oracle: removal selects the guest under the owner's naming rule, units and timers are stopped, `shop_prod` and state remain, the alert stub stays silent afterwards, and the owner's probe is clean.
 
+- [ ] 6.2 Once `host-owns-the-machine` has archived, rename the owner and guest words in the names and messages of the tests of `deployment/FR-203/S6`, `S7` and `deployment/FR-209/S4`, `S6` to host and tenant, as SCR-002 reads them; verify those tests pass; oracle: a test name that still says owner or guest is listed by `git grep -n -E 'owner|guest'` over those test files. {no-behavior: test names}
+
 ## 7. Contract
 
 - [ ] 7.1 Add `lagrange_host_contract` to `roles.exs`'s `vars`, put it in the ledger, print it from the owner, and refuse in the guest's pre-task unless equal; verify `deployment/FR-210/S2`, `deployment/FR-210/S3`; oracle: refusal tests in both directions, each naming the product to move.
