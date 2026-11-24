@@ -28,6 +28,7 @@ defmodule Lagrange.Hosting.ImageUser do
   answered `:ok`. A missing image is the mechanism's failure to report a
   moment later, with the pull command in it.
   """
+  @moduledoc tier: :public
 
   @doc """
   `:ok`, or the refusal to provision `image_ref` on this host.

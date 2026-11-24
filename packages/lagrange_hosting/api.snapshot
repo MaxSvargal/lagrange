@@ -159,6 +159,9 @@ fun Lagrange.Hosting.Hosts.limit_reached?/1
 fun Lagrange.Hosting.Hosts.output_reads/1
 fun Lagrange.Hosting.Hosts.revoke/3
 fun Lagrange.Hosting.Hosts.settle/2
+fun Lagrange.Hosting.ImageUser.agree/3
+fun Lagrange.Hosting.ImageUser.check/1
+fun Lagrange.Hosting.ImageUser.container_user/1
 fun Lagrange.Hosting.KnownHosts.decide/2
 fun Lagrange.Hosting.KnownHosts.member?/2
 fun Lagrange.Hosting.MaterializedApp.boot_mark/0
@@ -579,6 +582,7 @@ module Lagrange.Hosting.FullstackImage
 module Lagrange.Hosting.GatewayBackend
 module Lagrange.Hosting.HostRequest
 module Lagrange.Hosting.Hosts
+module Lagrange.Hosting.ImageUser
 module Lagrange.Hosting.Installation
 module Lagrange.Hosting.KnownHosts
 module Lagrange.Hosting.MaterializedApp
