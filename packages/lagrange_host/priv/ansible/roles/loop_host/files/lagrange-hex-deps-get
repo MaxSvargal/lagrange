@@ -1,0 +1,22 @@
+#!/bin/sh
+# lagrange-hex-deps-get [ARGS...]: `mix deps.get ARGS` as the loop host runs it (deployment/FR-432). It runs online
+# with a 30 second Hex timeout; when that fails it runs once more with HEX_OFFLINE=1, resolving from the host's Hex
+# cache ($HEX_HOME), and records one deps_offline_fallback row in $LAGRANGE_HEX_EVENTS. A package missing from the
+# cache still fails, and Hex names it.
+set -u
+
+online="$(mktemp)"
+trap 'rm -f "$online"' EXIT
+
+HEX_HTTP_TIMEOUT="${HEX_HTTP_TIMEOUT:-30}" mix deps.get "$@" > "$online" 2>&1
+code=$?
+cat "$online"
+[ "$code" -eq 0 ] && exit 0
+
+events="${LAGRANGE_HEX_EVENTS:-$HOME/.local/state/lagrange/hex-events.jsonl}"
+mkdir -p "$(dirname "$events")"
+printf '{"event":"deps_offline_fallback","dir":"%s","exit":%s,"at":"%s"}\n' \
+  "$(pwd)" "$code" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$events"
+echo "lagrange-hex-deps-get: mix deps.get failed online (exit $code); retrying offline from ${HEX_HOME:-~/.hex}" >&2
+
+HEX_OFFLINE=1 exec mix deps.get "$@"

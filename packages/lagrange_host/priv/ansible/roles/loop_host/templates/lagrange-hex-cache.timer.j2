@@ -1,0 +1,11 @@
+# Written by the loop_host role (deployment/FR-432); a hand edit is restored.
+[Unit]
+Description=Fill the host's Hex cache on {{ lagrange_hex_cache_schedule }}
+
+[Timer]
+OnBootSec=2min
+OnCalendar={{ lagrange_hex_cache_schedule }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target
