@@ -13,13 +13,22 @@ defmodule Lagrange.Loop.Pin do
 
   alias Lagrange.Loop.{Config, Git, Inbox}
 
-  @doc "The `lagrange` git ref the `mix.lock` text `lock` pins; `nil` when it pins none."
-  @spec of(String.t() | nil) :: String.t() | nil
-  def of(nil), do: nil
+  @doc "The git ref of `dep` the `mix.lock` text `lock` pins; `nil` when it pins none."
+  @spec of(String.t() | nil, String.t()) :: String.t() | nil
+  def of(lock, dep \\ "lagrange") do
+    case git(lock, dep) do
+      {_url, sha} -> sha
+      nil -> nil
+    end
+  end
 
-  def of(lock) do
-    case Regex.run(~r/"lagrange": \{:git, "[^"]*", "([0-9a-f]+)"/, lock) do
-      [_, sha] -> sha
+  @doc "The URL and git ref of `dep` in the `mix.lock` text `lock`; `nil` when it pins none."
+  @spec git(String.t() | nil, String.t()) :: {String.t(), String.t()} | nil
+  def git(nil, _dep), do: nil
+
+  def git(lock, dep) do
+    case Regex.run(~r/"#{Regex.escape(dep)}": \{:git, "([^"]*)", "([0-9a-f]+)"/, lock) do
+      [_, url, sha] -> {url, sha}
       nil -> nil
     end
   end
