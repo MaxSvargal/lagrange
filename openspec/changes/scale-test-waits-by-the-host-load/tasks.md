@@ -2,9 +2,10 @@ Prepared before approval on branch `draft/scale-test-waits-by-the-host-load`: ta
 
 ## 1. The factor and the scaled options
 
-- [ ] 1.1 Add `LagrangeTestKit.Load` (`factor/0`, `scale/2`, `exunit/2`, `repo/2`, `line/1`, the kept reading) and `test/lagrange_test_kit/load_test.exs`. Verify: `cd packages/lagrange_test_kit && mix test test/lagrange_test_kit/load_test.exs`. Oracle: `testing/FR-1484/S1` to `S4` and `testing/FR-1485/S1` to `S4` pass. {tokens: 30000}
+- [x] 1.1 Add `LagrangeTestKit.Load` (`factor/0`, `scale/2`, `exunit/2`, `repo/2`, `line/1`, the kept reading) and `test/lagrange_test_kit/load_test.exs`. Verify: `cd packages/lagrange_test_kit && mix test test/lagrange_test_kit/load_test.exs`. Oracle: `testing/FR-1484/S1` to `S4` and `testing/FR-1485/S1` to `S4` pass. {tokens: 30000}
+  Verify: `cd packages/lagrange_test_kit && mix test test/lagrange_test_kit/load_test.exs`: 8 tests, 0 failures on lane `lane/lggq-1124`, the code taken from `draft/scale-test-waits-by-the-host-load` and both fault injections run again here.
   Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/load.ex -- `compute/2` without `min(@cap)`; and `refute_receive_timeout` added to the scaled ExUnit keys
-  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/load_test.exs -- FR-1484/S1 failed on 400.0 on 16 CPUs (25.0, not 8.0); FR-1485/S1 and S3 failed on the added `refute_receive_timeout`
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/load_test.exs:13 and :41, :60 -- FR-1484/S1 failed on 400.0 on 16 CPUs (25.0, not 8.0); FR-1485/S1 and S3 failed on the added `refute_receive_timeout`
 
 ## 2. The kit's own waits
 
