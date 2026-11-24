@@ -92,6 +92,7 @@ a cost gate (recommended); (c) only on a person's command. Recommendation:
   server's by at least 0.5, and it admits a lane (disk floor, an account of
   the pool signed in there and not held, its lane count under its limit);
 - the run has been on its server at least 30 min;
+- the product has had fewer than two hand-offs in the last 24 h;
 - the product's measured hand-off cost (median of its last 5, else 480 s
   cold) is under a quarter of the run's expected remaining turn time
   (median turn time times remaining tasks).
@@ -130,7 +131,9 @@ running turns, lanes and free disk, from the same readings D3 used.
 
 ## Risks / Trade-offs
 
-- [A hand-off's new session costs tokens] → once per run; open question 2.
+- [A hand-off's new session costs tokens] → once per run, one run per lane,
+  and at most two hand-offs per product per 24 h until task 4.2 has measured
+  the cost (proposal, `## Decisions`, 6).
 - [Lanes pile up on the local harness] → the lane admission of D3 refuses
   over its limit, and the run stays on its server.
 - [Two worktrees of one run during a hand-off] → the server one is idle;

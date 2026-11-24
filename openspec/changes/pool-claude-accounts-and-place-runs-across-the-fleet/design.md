@@ -100,7 +100,9 @@ derive, naming the row and the product.
 
 - An account is a Claude login; its rate limit is per account. The fleet
   file lists `accounts:` with `name`, `turns` and `home` (the host whose
-  loops own it); each harness row lists where each account is signed in
+  loops own it); today it lists the two accounts of 130 only, and an account
+  gains a host when that host's harness row exists and a person has signed
+  the account in there. Each harness row lists where each account is signed in
   there (`user:` or `dir:`), as `lagrange_loop_claude_accounts` does on one
   host today. The converge derives each host's `lagrange_loop_claude_accounts`
   from it.
@@ -117,22 +119,26 @@ derive, naming the row and the product.
   `coding-loop/FR-321` stays per host.
 - **Rate-limit hold.** A limit refusal on any host places the hold in the
   canonical loop store with its `until`; every host's take skips the
-  account until then.
+  account until then. No host keeps a reserved share (decision 7).
 - **Sign-in expiry on one host.** A not-signed-in stream on host H places a
   hold on (account, H) only; the probe row of H names the command a person
   runs there; the account keeps running on other hosts. With no account
   left, the run waits, as `hold-a-loop-through-a-sign-in-loss` decided.
-- **The Axonn exception (answer 3).** Options: (a) lift `never:` for Axonn
-  on dev1; (b) let Axonn's harness elsewhere take a dev1 account under a
-  recorded exception (recommended); (c) no borrowing. The owner keeps Axonn
-  off dev1 for now and wants to use dev1's tokens sometimes, so (b): an
+- **The Axonn exception (answer 3, decision 6).** Options: (a) lift `never:`
+  for Axonn on dev1; (b) let Axonn's harness elsewhere take a dev1 account
+  under a recorded exception (chosen); (c) no borrowing. The owner keeps
+  Axonn off dev1 for now and wants to use dev1's tokens sometimes, so (b): an
   `exceptions:` entry `%{product: "axonn", account: NAME, since: DATE,
-  by: PERSON, reason: TEXT}` lets a harness of Axonn on another host take
-  account NAME although NAME's home lists Axonn in `never:`. Axonn's source,
+  until: DATE, by: PERSON, reason: TEXT}` lets a harness of Axonn on another
+  host take account NAME although NAME's home lists Axonn in `never:`, for
+  at most half of NAME's `turns` (fleet count, rounded down, at least 1) and
+  only before `until`. The entry names one account; a second account needs
+  a second entry. Axonn's source,
   mirror and keys stay off dev1; only the account is shared, signed in by a
   person on Axonn's host. Each such turn's event carries `exception:` with
   the entry, and `mix lagrange.loop accounts` lists the turns taken under
-  it. Without the entry the take refuses, naming the rule.
+  it. Without a live entry, or past its cap, the take refuses, naming the
+  rule.
 
 ### D3. One canonical mirror per product
 
@@ -162,9 +168,10 @@ workspace.
 ## Risks / Trade-offs
 
 - [Two harnesses read each other's counts] → a stale read counts as full.
-- [A fleet-wide hold idles an account everywhere] → open question 3.
-- [The Axonn exception outlives its reason] → the entry carries its date
-  and person; open question 2 asks for a share cap.
+- [A fleet-wide hold idles an account everywhere] → decided: the hold is
+  fleet wide with no reserved share (proposal, `## Decisions`, 7).
+- [The Axonn exception outlives its reason] → the entry carries its end
+  date and person and is capped at half the account's `turns`.
 - [Probe facts age] → used only as filters for a harness's products; a
   run that fails on a missing tool parks with the tool named.
 

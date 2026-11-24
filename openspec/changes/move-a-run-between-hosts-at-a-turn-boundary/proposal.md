@@ -70,6 +70,24 @@ The owner's answers, 2026-11-24 (translated):
    its workstation role (the former `coding-loop/FR-846`) are dropped; the
    Mac is a local harness only if the person names it one.
 
+Decided by the orchestrator, 2026-11-24, under the owner's rule "settle
+best-practice choices yourself, never ask", on the two questions this draft
+left to the person (the other three are in
+`pool-claude-accounts-and-place-runs-across-the-fleet`):
+
+5. **The local harness.** 130 is the local harness of Lagrange and RESHER:
+   the dev server where the orchestrator's account runs its lanes today.
+   The Mac sleeps and changes network, and a lane there would die with a
+   Wi-Fi handover, as every remote prepush did on 11-20
+   (`openspec/changes/detach-a-remote-gate-run-and-attach-by-id/proposal.md:3-14`).
+   While the loop itself runs on 130 a hand-off to 130 is a no-op; it acts
+   once the person starts a remote loop elsewhere (217, or a harness on 178
+   later).
+6. **The cost of a hand-off.** A lane takes one run, and a product has at
+   most two hand-offs in any 24 h, until task 4.2 has measured the cost of a
+   hand-off (`coding-loop/FR-844`, `coding-loop/FR-845/S2`). Task 4.2 then
+   proposes the cap's final value from the measurement.
+
 ## What Changes
 
 - **`coding-loop/FR-844`: a run on a slow server is handed to a lane on the
@@ -80,7 +98,7 @@ The owner's answers, 2026-11-24 (translated):
   harness host with `mix gatehouse.lane.start` (`coding-loop/FR-830`), whose
   worktree comes from that host's fetch cache and warm slot (else cold) on
   a branch at the keep ref, and whose brief is the run's handoff prompt and
-  its remaining tasks. The server run is then parked as `handed_to_lane`
+  its remaining tasks. A lane takes one run. The server run is then parked as `handed_to_lane`
   with the lane's name, and only after the lane's agent has started is the
   server worktree freed. Build caches and agent session files are never
   copied between hosts. If any step fails, the run continues on its server.
@@ -91,8 +109,9 @@ The owner's answers, 2026-11-24 (translated):
   turns each took over twice the product's median turn time; the local
   harness host is lower by at least 0.5 per core and admits a lane; the run
   has been on its server 30 min; and the measured hand-off cost is under a
-  quarter of the run's expected remaining turn time. A run on the local
-  harness's own host is never handed off.
+  quarter of the run's expected remaining turn time. The product has had
+  fewer than two hand-offs in the last 24 h. A run on the local harness's
+  own host is never handed off.
 - **`coding-loop/FR-846`: the remote loop starts only on the person's word.**
   No watch, reaper, hand-off or lane hand-back starts, restarts or resumes
   a loop or a run on a host other than the local harness. A run parked
@@ -115,24 +134,9 @@ The owner's answers, 2026-11-24 (translated):
 - Handing off inside a turn: a turn's session, tools and children are bound
   to its host.
 - Copying `_build` or `deps` between hosts (design D2).
-- Choosing which host is a product's local harness: the person sets
-  `loop: [hand_to_lane: HOST]` (open question 1).
-
-## Open questions for the person
-
-1. **Which host is the local harness of each product?** Options: (a) the
-   dev server 130, where the orchestrator's account runs its lanes today;
-   (b) the owner's Mac; (c) per product. Recommended: (a) for Lagrange and
-   RESHER, since the Mac sleeps and changes network and a lane there would
-   die with a Wi-Fi handover
-   (`openspec/changes/detach-a-remote-gate-run-and-attach-by-id/proposal.md:3-14`).
-   While the loop itself runs on 130, (a) makes the hand-off a no-op; it
-   acts once the person starts a remote loop elsewhere (217, or a harness on
-   178 later).
-2. **The cost of a hand-off.** The lane starts a new agent session and pays
-   its context tokens again. Is one hand-off per run enough, or may a lane
-   take several runs of one change? Recommended: one run per lane, at most
-   two hand-offs per product per day until task 4.2 has measured the cost.
+- Choosing a product's local harness by a rule: the person sets
+  `loop: [hand_to_lane: HOST]`, and the decision above names 130 for
+  Lagrange and RESHER.
 
 ## Capabilities
 

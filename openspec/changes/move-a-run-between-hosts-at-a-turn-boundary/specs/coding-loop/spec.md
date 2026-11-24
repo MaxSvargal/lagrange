@@ -2,7 +2,7 @@
 
 ### Requirement: `coding-loop/FR-844` - a run on a slow server is handed to a lane on the local harness at a turn boundary
 
-A hand-off SHALL happen only after a turn has ended and before the next starts. It SHALL write the worktree's uncommitted changes to the run's keep ref as the reaper does, push the ref to the product's canonical mirror with `--force-with-lease`, start a lane on the local harness host named by `loop: [hand_to_lane:]` with `mix gatehouse.lane.start`, on a branch at that ref, in a worktree from that host's fetch cache and its warm slot of the run's lock key (else a cold build), with a brief holding the run's handoff prompt and remaining tasks, park the run as `handed_to_lane` naming the lane, and only then free the server worktree. A hand-off SHALL NOT copy `_build`, `deps` or agent session files between hosts. When any step before the lane's agent starts fails, the run SHALL continue on its server.
+A hand-off SHALL happen only after a turn has ended and before the next starts. It SHALL write the worktree's uncommitted changes to the run's keep ref as the reaper does, push the ref to the product's canonical mirror with `--force-with-lease`, start a lane on the local harness host named by `loop: [hand_to_lane:]` with `mix gatehouse.lane.start`, on a branch at that ref, in a worktree from that host's fetch cache and its warm slot of the run's lock key (else a cold build), with a brief holding the run's handoff prompt and remaining tasks, a lane taking one run only, park the run as `handed_to_lane` naming the lane, and only then free the server worktree. A hand-off SHALL NOT copy `_build`, `deps` or agent session files between hosts. When any step before the lane's agent starts fails, the run SHALL continue on its server.
 
 #### Scenario: uncommitted work arrives in the local lane {#coding-loop/FR-844/S1}
 - **GIVEN** a run on server `s1` whose worktree holds an uncommitted edit after a turn, a local harness host `l1` with a warm slot of the run's lock key, a scratch canonical mirror, and recording `ssh` and `lane.start` scripts standing for both hosts
@@ -16,7 +16,7 @@ A hand-off SHALL happen only after a turn has ended and before the next starts. 
 
 ### Requirement: `coding-loop/FR-845` - only measured slowness hands a run off
 
-When `loop: [hand_to_lane: HOST]` is set, the watch SHALL ask for a hand-off of a running run only when all hold: its server's projected load per core was over the server's ceiling at three readings spanning at least 10 min, or its last two turns each took over twice the product's median turn wall time; `HOST` is not the server and its projected load per core is lower than the server's by at least 0.5; `HOST` admits a lane (disk floor, an account of the pool signed in there and not held, its lane count under its limit); the run has been on its server at least 30 min and was never handed off; and the product's measured hand-off cost (the median of its last 5, else 480 s) is under a quarter of the run's expected remaining turn time (its median turn time times its remaining tasks). The run log SHALL name the rule that held a run that was not handed off.
+When `loop: [hand_to_lane: HOST]` is set, the watch SHALL ask for a hand-off of a running run only when all hold: its server's projected load per core was over the server's ceiling at three readings spanning at least 10 min, or its last two turns each took over twice the product's median turn wall time; `HOST` is not the server and its projected load per core is lower than the server's by at least 0.5; `HOST` admits a lane (disk floor, an account of the pool signed in there and not held, its lane count under its limit); the run has been on its server at least 30 min and was never handed off; the product has had fewer than two hand-offs in the last 24 h; and the product's measured hand-off cost (the median of its last 5, else 480 s) is under a quarter of the run's expected remaining turn time (its median turn time times its remaining tasks). The run log SHALL name the rule that held a run that was not handed off.
 
 #### Scenario: a lasting overload with a clear gain hands off {#coding-loop/FR-845/S1}
 - **GIVEN** a run on `s1` for 40 min, `s1` over its ceiling at readings 0, 5 and 10 min, `l1` lower by 1.2 per core and admitting a lane, a hand-off cost of 300 s and 3 remaining tasks at a median turn of 900 s
@@ -24,7 +24,7 @@ When `loop: [hand_to_lane: HOST]` is set, the watch SHALL ask for a hand-off of 
 - **THEN** it asks for a hand-off to `l1`
 
 #### Scenario: a short spike, a busy local host, a high cost or one host does not hand off {#coding-loop/FR-845/S2}
-- **GIVEN** the setup of S1 changed one way at a time: `s1` over its ceiling at two readings only; `l1` lower by 0.3 per core; a hand-off cost of 900 s; `hand_to_lane` naming `s1` itself
+- **GIVEN** the setup of S1 changed one way at a time: `s1` over its ceiling at two readings only; `l1` lower by 0.3 per core; a hand-off cost of 900 s; two hand-offs of the product in the last 24 h; `hand_to_lane` naming `s1` itself
 - **WHEN** the watch ticks in each case
 - **THEN** it asks for no hand-off, and the run log names the rule that held it
 

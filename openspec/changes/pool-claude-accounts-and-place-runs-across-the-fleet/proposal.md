@@ -77,6 +77,26 @@ drafts (translated):
    `coding-loop/FR-840` are withdrawn and not reused (design.md,
    `## Withdrawn ids`).
 
+Decided by the orchestrator, 2026-11-24, under the owner's rule "settle
+best-practice choices yourself, never ask", on the three questions this
+draft left to the person (the other two are in
+`move-a-run-between-hosts-at-a-turn-boundary`):
+
+5. **Accounts per host.** Pooling adds CPU, not model capacity, since the
+   rate limit is the account's. So the fleet file lists today's two accounts
+   of 130 only, and an account gains a host when that host's harness exists
+   and a person has signed the account in there. The derive refuses an
+   account listed on a host that has no harness row (`deployment/FR-587`,
+   `coding-loop/FR-841`).
+6. **The Axonn exception.** One named dev1 account, taken by Axonn's harness
+   on another host for at most half of that account's `turns`, so dev1's
+   own loops keep the rest. The `exceptions:` entry carries an end date
+   (`until`); an expired entry is no entry (`coding-loop/FR-841/S3` and
+   `S4`).
+7. **Limit holds.** A limit hold applies on every host, with no reserved
+   share for attended work on any host: a host that kept spending a
+   limited account would only earn more refusals (`coding-loop/FR-841/S1`).
+
 ## What Changes
 
 - **`deployment/FR-587`: any fleet row may carry a harness, and the fleet
@@ -100,9 +120,11 @@ drafts (translated):
   platform never copies or reads a credential. A limit hold is fleet wide:
   it is recorded in the canonical loop store and every host skips the
   account until it lifts. A sign-in loss is a hold on that account and host
-  only. An `exceptions:` entry (product, account, date, person, reason) lets
-  a product's harness on another host take an account whose home host lists
-  that product in `never:`; every turn taken under it records the exception.
+  only. An `exceptions:` entry (product, account, `since`, `until`, person,
+  reason) lets a product's harness on another host take an account whose
+  home host lists that product in `never:`, for at most half the account's
+  `turns` and only before `until`; every turn taken under it records the
+  exception. An account is listed only on hosts whose harness row exists.
 - **`coding-loop/FR-842`: an account's `turns` is a fleet count.** Before it
   takes an account, a harness counts the account's live turns over every
   harness host; the per-host limit of `coding-loop/FR-321` stays per host.
@@ -121,23 +143,6 @@ drafts (translated):
 - Placing a new run by a score over hosts: a run goes to the harness that
   takes it. The score of the first draft is dropped with answer 1.
 - Handling tokens: the person runs `claude /login` on each host.
-
-## Open questions for the person
-
-1. **Concurrent use of one account on several hosts.** Pooling adds CPU,
-   not model capacity: the per-account rate limit is shared. Which accounts
-   may be signed in on which hosts, and is concurrent use within their
-   terms? Recommended: list today's two accounts of 130 only; add a host to
-   an account when its harness exists.
-2. **The Axonn exception.** Which of dev1's accounts may Axonn's harness
-   take, from which host, and with how many of the account's `turns`?
-   Recommended: one named account, at most half its `turns`, so dev1's own
-   loops keep the rest; the exception's date makes it easy to end when the
-   forced decision ends.
-3. **A fleet-wide hold idles an account everywhere.** Is that wanted, or
-   should one host keep a reserved share of each account for attended
-   work? Recommended: fleet wide, since a host that keeps spending a limited
-   account only earns more refusals.
 
 ## Capabilities
 
@@ -162,6 +167,6 @@ drafts (translated):
 - Lagrange's loop and RESHER's loop on 130, whose accounts `packages/lagrange_loop/lib/lagrange/loop/accounts.ex` takes: an account limited on one host is skipped on every host, and a sign-in loss on one host leaves the others running.
   - Cost: fleet rows and one sign-in per account and host.
   - Escape hatch: with no `accounts:` in the fleet file each host keeps its own `lagrange_loop_claude_accounts`, as today.
-- Axonn's harness on a host other than dev1: it may take a dev1 account under a recorded exception while Axonn stays off dev1.
+- Axonn's harness on a host other than dev1: it may take one named dev1 account, for at most half its `turns` and until the entry's end date, while Axonn stays off dev1.
   - Cost: one `exceptions:` entry and a sign-in of that account on Axonn's host.
-  - Escape hatch: removing the entry ends the borrowing at the next take.
+  - Escape hatch: removing the entry, or its end date passing, ends the borrowing at the next take.
