@@ -4,11 +4,12 @@ defmodule Lagrange.Loop.PinRaise do
   dependency to its target in the lane `lane/pin-DEP-SHORT` cut from the
   base, through the steps `raise`, `deps.get`, `precommit` and `hand`. A
   green lane is committed once with a `Pin-Raise:` trailer and pushed under
-  the intake prefix; a red one is removed and keeps one `pin-raise:DEP`
-  item.
+  the intake prefix, else queued in the land queue; a red one is removed
+  and keeps one `pin-raise:DEP` item.
   """
   @moduledoc tier: :internal
 
+  alias Gatehouse.OpenSpec.Land, as: Queue
   alias Lagrange.Loop.{Config, Git, Inbox, Land, Pin, Worktree}
 
   @tail 20
@@ -134,7 +135,7 @@ defmodule Lagrange.Loop.PinRaise do
     target = Git.commit(root, target) || target
     short = String.slice(target, 0, 8)
     branch = "lane/pin-#{dep}-#{short}"
-    dir = Path.join(worktrees(root, opts), "pin-raise-" <> dep)
+    dir = Path.join(worktrees(root, opts), "pin-#{dep}-#{short}")
     head = Git.run!(root, ["rev-parse", base <> "^{commit}"])
     _ = Git.run(root, ["worktree", "remove", "--force", dir])
     _ = Git.run(root, ["branch", "-D", branch])
@@ -148,7 +149,7 @@ defmodule Lagrange.Loop.PinRaise do
 
         with true <- Enum.all?(steps, &(&1.result == "ok")),
              {:ok, hand} <- hand(root, dir, branch, dep, pin, target, short) do
-          handed(root, dir, dep, target, branch, steps ++ [hand])
+          handed(root, dep, target, branch, steps ++ [hand])
         else
           false -> failed(root, dir, branch, dep, pin, target, steps)
           {:red, hand} -> failed(root, dir, branch, dep, pin, target, steps ++ [hand])
@@ -200,28 +201,41 @@ defmodule Lagrange.Loop.PinRaise do
 
   defp hand(root, dir, branch, dep, pin, target, short) do
     message = "Raise the #{dep} pin to #{short}\n\nPin-Raise: #{dep} #{pin.sha}..#{target}\n"
-    intake = Config.load(root)[:land][:intake] || ""
 
     with {:ok, _} <- Git.run(dir, ["add", "-A"]),
          {:ok, _} <-
-           Git.run(dir, ["commit", "-q", "--no-verify", "-m", message], env: Git.runner_env()),
-         :ok <- Land.mirror(root),
+           Git.run(dir, ["commit", "-q", "--no-verify", "-m", message], env: Git.runner_env()) do
+      deliver(root, dir, branch, Config.load(root)[:land][:intake], "pin-#{dep}-#{short}")
+    else
+      {:error, {_, out}} -> {:red, failure("hand", out)}
+    end
+  end
+
+  defp deliver(root, dir, branch, nil, _name) do
+    case Queue.enqueue(root, branch, lane: dir) do
+      {:ok, _entry} -> {:ok, %{step: "hand", result: "ok", to: "the land queue"}}
+      {:error, message} -> {:red, failure("hand", message)}
+    end
+  end
+
+  defp deliver(root, dir, branch, intake, name) do
+    with :ok <- Land.mirror(root),
          {:ok, _} <-
            Git.run(root, [
              "push",
              "-q",
              "origin",
-             "refs/heads/#{branch}:refs/heads/#{intake}pin-#{dep}-#{short}"
+             "refs/heads/#{branch}:refs/heads/#{intake}#{name}"
            ]) do
-      {:ok, %{step: "hand", result: "ok", to: "#{intake}pin-#{dep}-#{short}"}}
+      _ = Git.run(root, ["worktree", "remove", "--force", dir])
+      {:ok, %{step: "hand", result: "ok", to: intake <> name}}
     else
       {:error, {_, out}} -> {:red, failure("hand", out)}
       {:error, :push, detail} -> {:red, failure("hand", detail)}
     end
   end
 
-  defp handed(root, dir, dep, target, branch, steps) do
-    _ = Git.run(root, ["worktree", "remove", "--force", dir])
+  defp handed(root, dep, target, branch, steps) do
     close(root, key(dep))
     {:handed, %{target: target, branch: branch, steps: steps}}
   end

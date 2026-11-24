@@ -5,7 +5,9 @@
   Caught-by: packages/lagrange_loop/test/lagrange/loop/pin_raise_test.exs:122 -- "a green raise is handed to the train" (the lane held nothing to commit; `hand` failed)
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/pin_raise.ex -- every run closed the `pin-raise:dep` item before it started
   Caught-by: packages/lagrange_loop/test/lagrange/loop/pin_raise_test.exs:167 -- "a red precommit keeps the old pin and names the step" (the second run opened a new item)
-- [ ] 1.2 After 1.1, write S3 first in the same file, red while a consumer without an intake gets nothing. Then enqueue the lane branch in the checkout's land queue through `Gatehouse.OpenSpec.Land` by design D3. Verify S3 and S1. Oracle: pushing to the mirror whenever no prefix is set leaves S3's queue empty and pushes a branch S3 says is absent. {tokens: 30000}
+- [x] 1.2 After 1.1, write S3 first in the same file, red while a consumer without an intake gets nothing. Then enqueue the lane branch in the checkout's land queue through `Gatehouse.OpenSpec.Land` by design D3. Verify S3 and S1. Oracle: pushing to the mirror whenever no prefix is set leaves S3's queue empty and pushes a branch S3 says is absent. {tokens: 30000}
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/pin_raise.ex -- `hand` pushed to the mirror with an empty prefix when no intake is set
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/pin_raise_test.exs:205 -- "a consumer without an intake enqueues the lane" (the land queue was empty)
 - [ ] 1.3 After 1.1, write S6 first in the same file with the fixture framework of `platform/FR-271/S5`, red while `raise lagrange` takes the generic path. Then route `lagrange` through `mix lagrange.upgrade SHA --json` and report its steps under their names by design D2. Verify S6 and `packages/lagrange_gen/test/mix/tasks/lagrange_upgrade_root_pin_test.exs`. Oracle: the generic path's `mix deps.update lagrange` leaves `lagrange_source/1`'s `ref:` at A, which S6 reads. {tokens: 50000}
 
 ## 2. The watch (`coding-loop/FR-625`, `coding-loop/FR-626`)

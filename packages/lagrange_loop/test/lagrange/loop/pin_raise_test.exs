@@ -155,7 +155,7 @@ defmodule Lagrange.Loop.PinRaiseTest do
     assert git!(root, ["show", "main:mix.exs"]) =~ dep.a
     assert git!(root, ["show", "main:mix.lock"]) =~ dep.a
     assert git!(root, ["status", "--porcelain"]) == ""
-    refute File.exists?(Path.join([dir, "wt", "pin-raise-dep"]))
+    refute File.exists?(Path.join([dir, "wt", "pin-dep-" <> short(dep.g)]))
     assert commit(root, lane) == nil
     assert [item] = items(root)
     assert item.reason =~ dep.g
@@ -191,6 +191,22 @@ defmodule Lagrange.Loop.PinRaiseTest do
       assert git!(r, ["branch", "--list", "lane/pin-*"]) == ""
       assert items(r) == []
     end
+  end
+
+  @tag scenario: "platform/FR-317/S3"
+  test "a consumer without an intake enqueues the lane", %{dir: dir} do
+    dep = dependency!(dir)
+    root = consumer!(dir, dep, intake: nil)
+    mirror = Path.join(dir, "consumer.git")
+
+    assert {:handed, _} = raise!(root, dir, "0")
+
+    branch = "lane/pin-dep-" <> short(dep.g)
+    assert [entry] = Gatehouse.OpenSpec.Land.queue(root)
+    assert entry["branch"] == branch
+    assert entry["head"] == commit(root, branch)
+    assert git!(root, ["show", branch <> ":mix.exs"]) =~ ~s(ref: "#{dep.g}")
+    assert heads(mirror) == "main"
   end
 
   @tag scenario: "platform/FR-317/S5"
