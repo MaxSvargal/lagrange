@@ -29,6 +29,11 @@ when its grants differ from the default) in `LagrangeTestKit.start/1` or under
 `config :lagrange_test_kit, LagrangeTestKit.Database`. The suite then runs as the application
 role against tables the owner owns (`testing/FR-1182`).
 
+A product moving its own test support onto the kit follows
+[`guides/migrating-a-product.md`](guides/migrating-a-product.md): one worked
+example per surface, from the old case, sign-in, configuration, port, seed and
+isolation helpers to the kit's.
+
 ## Surface
 
 Each entry names the practice it serves, the hygiene rules it replaces and
