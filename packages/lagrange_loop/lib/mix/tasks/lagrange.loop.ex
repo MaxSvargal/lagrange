@@ -46,7 +46,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop gc --rehearsals [--dry-run]  # removes the rows rehearsals left in the database
       mix lagrange.loop claim CHANGE              # keeps the loop off CHANGE for this branch
       mix lagrange.loop release CHANGE            # drops this branch's claim on CHANGE
+      mix lagrange.loop claim --branch NAME CHANGE  # keeps the loop off CHANGE for branch NAME, from any checkout
       mix lagrange.loop release --force CHANGE    # drops the claim on CHANGE whoever holds it
+      mix lagrange.loop release --branch NAME CHANGE  # drops branch NAME's claim on CHANGE, made on any host
       mix lagrange.loop record_turn TRANSCRIPT|- NAME  # a CLI transcript as test/fixtures/loop/turns/NAME.jsonl
       mix lagrange.loop rehearse CHANGE... [--model NAME]  # one real turn on a scratch repo, as each CHANGE's rehearsal.txt
       mix lagrange.loop rehearse --stale          # one turn for every change the loop.rehearsal step would reject (config :lagrange_loop, :rehearsal_pending), else every open change whose rehearsal names another lib tree
@@ -226,7 +228,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
     by_change: :boolean,
     release: :boolean,
     hold: :string,
-    to: :string
+    to: :string,
+    branch: :string
   ]
 
   # The switches each subcommand takes (`coding-loop/FR-437`); anything else
@@ -257,8 +260,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
     "gc" => [:base, :dry_run, :rehearsals],
     "react" => [],
     "steward" => [:check, :dry_run, :policy, :log],
-    "claim" => [],
-    "release" => [:force],
+    "claim" => [:branch],
+    "release" => [:force, :branch],
     "record_turn" => [],
     "rehearse" => [:agent_cli, :model, :on, :stale],
     "ledger" => [:by, :rev, :state, :data, :kind, :person],
@@ -435,10 +438,10 @@ defmodule Mix.Tasks.Lagrange.Loop do
         with_repo(fn -> steward(opts) end)
 
       ["claim", change] ->
-        claim(change)
+        claim(change, opts[:branch])
 
       ["release", change] ->
-        release(change, opts[:force] == true)
+        release(change, opts[:force] == true, opts[:branch])
 
       ["record_turn", transcript, name] ->
         record_turn(transcript, name)
@@ -1213,11 +1216,11 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
-  defp claim(change) do
+  defp claim(change, name) do
     root = File.cwd!()
-    branch = branch!(root)
+    branch = name!(root, name) || branch!(root)
 
-    case Lagrange.Loop.Claims.claim(root, change, branch) do
+    case Lagrange.Loop.Claims.claim(root, change, branch, named: name != nil) do
       :ok -> Mix.shell().info("#{change} is claimed by #{branch}")
       {:taken, holder} -> Mix.raise("#{change} is claimed by #{holder}")
       :error -> Mix.raise("no claim taken: remote did not answer")
@@ -1226,16 +1229,23 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   # A forced release drops whoever holds the claim, so it names no claimant
   # and needs no branch: it works from a detached checkout too.
-  defp release(change, force?) do
+  defp release(change, force?, name) do
     root = File.cwd!()
-    branch = if force?, do: "release --force", else: branch!(root)
+    branch = name!(root, name) || if(force?, do: "release --force", else: branch!(root))
 
-    case Lagrange.Loop.Claims.release(root, change, branch, force?) do
+    case Lagrange.Loop.Claims.release(root, change, branch, force?, named: name != nil) do
       :ok -> Mix.shell().info("#{change} is not claimed")
       {:dropped, holder} -> Mix.shell().info("dropped the claim on #{change} held by #{holder}")
       {:taken, holder} -> Mix.raise("#{change} is claimed by #{holder}, not #{branch}")
       :error -> Mix.raise("no claim dropped: remote did not answer")
     end
+  end
+
+  defp name!(_root, nil), do: nil
+
+  defp name!(root, name) do
+    if error = Lagrange.Loop.Claims.name_error(root, name), do: Mix.raise(error)
+    name
   end
 
   defp branch!(root) do

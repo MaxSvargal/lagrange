@@ -40,6 +40,7 @@ fun Gatehouse.OpenSpec.GraphCheck.run/3
 fun Gatehouse.OpenSpec.Hygiene.write/1
 fun Gatehouse.OpenSpec.IdClaims.claim/4
 fun Gatehouse.OpenSpec.IdClaims.claim/5
+fun Gatehouse.OpenSpec.IdClaims.claim/6
 fun Gatehouse.OpenSpec.IdClaims.holder/3
 fun Gatehouse.OpenSpec.IdClaims.holder/4
 fun Gatehouse.OpenSpec.IdClaims.holder_branch/3
@@ -54,6 +55,7 @@ fun Gatehouse.OpenSpec.IdClaims.release/4
 fun Gatehouse.OpenSpec.IdClaims.remote/1
 fun Gatehouse.OpenSpec.IdClaims.replace/5
 fun Gatehouse.OpenSpec.IdClaims.replace/6
+fun Gatehouse.OpenSpec.IdClaims.replace/7
 fun Gatehouse.OpenSpec.IdNext.claim/1
 fun Gatehouse.OpenSpec.IdNext.claim/2
 fun Gatehouse.OpenSpec.IdNext.claim/3

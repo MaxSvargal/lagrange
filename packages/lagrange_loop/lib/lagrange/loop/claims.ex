@@ -35,24 +35,29 @@ defmodule Lagrange.Loop.Claims do
   @doc """
   Claims `change` for `claimant`: `:ok` (also when the claimant already
   holds it or the root has no claims remote), `{:taken, holder}`, or
-  `:error` when the remote does not answer.
+  `:error` when the remote does not answer. With `named: true` the claimant
+  is a branch named from any checkout (`coding-loop/FR-391`): the claim
+  records no checkout and belongs to the branch on any host.
   """
-  @spec claim(Path.t(), String.t(), String.t()) :: :ok | {:taken, String.t()} | :error
-  def claim(root, change, claimant) do
+  @spec claim(Path.t(), String.t(), String.t(), keyword()) :: :ok | {:taken, String.t()} | :error
+  def claim(root, change, claimant, opts \\ []) do
     case IdClaims.remote(root) do
       nil -> :ok
-      remote -> claim(root, remote, change, claimant)
+      remote -> claim(root, remote, change, claimant, opts[:named] == true)
     end
   end
 
-  defp claim(root, remote, change, claimant) do
-    case IdClaims.claim(root, remote, change, claimant, @prefix) do
-      :taken -> held(root, remote, change, claimant)
+  defp claim(root, remote, change, claimant, named?) do
+    case IdClaims.claim(root, remote, change, claimant, @prefix, fields(named?)) do
+      :taken -> held(root, remote, change, claimant, named?)
       result -> result
     end
   end
 
-  defp held(root, remote, change, claimant) do
+  defp fields(true), do: [checkout: ""]
+  defp fields(false), do: []
+
+  defp held(root, remote, change, claimant, named?) do
     case IdClaims.info(root, remote, change, @prefix) do
       nil ->
         :error
@@ -61,11 +66,19 @@ defmodule Lagrange.Loop.Claims do
         holder = holder(info)
 
         cond do
-          mine?(holder, claimant) ->
+          owns?(holder, claimant, named?) ->
             :ok
 
           lapsed?(info) ->
-            case IdClaims.replace(root, remote, change, claimant, info.sha, @prefix) do
+            case IdClaims.replace(
+                   root,
+                   remote,
+                   change,
+                   claimant,
+                   info.sha,
+                   @prefix,
+                   fields(named?)
+                 ) do
               :taken -> {:taken, holder}
               result -> result
             end
@@ -79,25 +92,26 @@ defmodule Lagrange.Loop.Claims do
   @doc """
   Drops the claim on `change` when `claimant` holds it, or whoever holds it
   with `force?`: `:ok` when none stands, `{:dropped, holder}`,
-  `{:taken, holder}`, or `:error` when the remote does not answer.
+  `{:taken, holder}`, or `:error` when the remote does not answer. With
+  `named: true` the claimant is a branch, matched on any host.
   """
-  @spec release(Path.t(), String.t(), String.t(), boolean()) ::
+  @spec release(Path.t(), String.t(), String.t(), boolean(), keyword()) ::
           :ok | {:dropped, String.t()} | {:taken, String.t()} | :error
-  def release(root, change, claimant, force? \\ false) do
+  def release(root, change, claimant, force? \\ false, opts \\ []) do
     case IdClaims.remote(root) do
       nil -> :ok
-      remote -> drop(root, remote, change, claimant, force?)
+      remote -> drop(root, remote, change, claimant, force?, opts[:named] == true)
     end
   end
 
-  defp drop(root, remote, change, claimant, force?) do
+  defp drop(root, remote, change, claimant, force?, named?) do
     with {:ok, changes} <- IdClaims.list(root, remote, @prefix),
          true <- change in changes,
          %{} = info <- IdClaims.info(root, remote, change, @prefix) do
       holder = holder(info)
 
       cond do
-        not (force? or mine?(holder, claimant)) -> {:taken, holder}
+        not (force? or owns?(holder, claimant, named?)) -> {:taken, holder}
         IdClaims.release(root, remote, change, @prefix) == :ok -> {:dropped, holder}
         true -> :error
       end
@@ -110,6 +124,28 @@ defmodule Lagrange.Loop.Claims do
   @doc "Whether `holder` (`claimant on host`, as `read/1` gives it) is `claimant` on this host."
   @spec mine?(String.t(), String.t()) :: boolean()
   def mine?(holder, claimant), do: holder == "#{claimant} on #{host()}"
+
+  defp owns?(holder, claimant, true), do: hd(String.split(holder, " on ", parts: 2)) == claimant
+  defp owns?(holder, claimant, false), do: mine?(holder, claimant)
+
+  @doc """
+  Why `name` cannot be claimed for (`coding-loop/FR-391`): not a valid branch
+  name, or the watch's own `loop:` form; nil when it can.
+  """
+  @spec name_error(Path.t(), String.t()) :: String.t() | nil
+  def name_error(root, name) do
+    valid? =
+      not String.starts_with?(name, "loop:") and
+        match?(
+          {_, 0},
+          System.cmd("git", ["check-ref-format", "--branch", name],
+            cd: root,
+            stderr_to_stdout: true
+          )
+        )
+
+    unless valid?, do: "#{inspect(name)} is not a branch name to claim for"
+  end
 
   defp holder(info), do: "#{info.branch} on #{info.host}"
 
