@@ -41,7 +41,7 @@ defmodule LagrangeConsoleWeb.FormatTest do
     assert ru(fn -> Format.duration(475_200) end) == put(form("%{days} d", 1), days: "5,5")
     assert ru(fn -> Format.usd(1234.5) end) == put(single("$%{amount}"), amount: "1234,50")
     refute ru(fn -> Format.usd(1234.5) end) =~ "$"
-    assert ru(fn -> Format.tokens(60_000) end) == "60 000"
+    assert ru(fn -> Format.tokens(60_000) end) == "60\u00A0000"
   end
 
   @tag scenario: "monitoring-console/FR-030/S2"

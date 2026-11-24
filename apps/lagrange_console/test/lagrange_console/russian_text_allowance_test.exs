@@ -3,7 +3,7 @@ defmodule LagrangeConsole.RussianTextAllowanceTest do
   use ExUnit.Case, async: true
 
   @repo Path.expand("../../../..", __DIR__)
-  @line "msgstr \"Добрый день\"\n"
+  @line "msgstr \"\u0414\u043E\u0431\u0440\u044B\u0439 \u0434\u0435\u043D\u044C\"\n"
 
   @files [
     "apps/lagrange_console/priv/gettext/ru/LC_MESSAGES/default.po",

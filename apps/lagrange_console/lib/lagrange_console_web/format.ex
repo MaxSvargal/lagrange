@@ -23,7 +23,7 @@ defmodule LagrangeConsoleWeb.Format do
   @doc "`n` rounded and grouped by thousands: `60 000`, joined by a no-break space in Russian."
   @spec tokens(number()) :: String.t()
   def tokens(n) do
-    space = if ru?(), do: " ", else: " "
+    space = if ru?(), do: "\u00A0", else: " "
 
     n
     |> round()
