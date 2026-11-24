@@ -1,0 +1,128 @@
+## Why
+
+The owner, 2026-11-24 (said in Russian, in English here): "Automate it. In
+the plan, the current train runs its check: one. Everything else
+accumulates into the next one. Only in exceptional cases may the system
+line up more (the orchestrator by hand), but the system optimizes."
+
+Nothing in the platform keeps that rule today:
+
+- The lander proves and lands one queued entry at a time. `drain/3`
+  takes the queue's head (`packages/gatehouse_openspec/lib/gatehouse/open_spec/land.ex:150`)
+  and `land/4` runs that entry's own gate before its merge
+  (`packages/gatehouse_openspec/lib/gatehouse/open_spec/land.ex:230`,
+  the `Steps.gate` call at
+  `packages/gatehouse_openspec/lib/gatehouse/open_spec/land.ex:239`). Ten
+  green lanes cost ten proofs.
+- The approved batch proof (`coding-loop/FR-454` to `FR-459`,
+  `prove-landings-in-measured-batches`) merges up to K entries into one
+  proof, but says nothing about how many proofs may run at once, nor
+  when a batch forms; K of `coding-loop/FR-457` caps a batch at 8.
+- The lander lock of `coding-loop/FR-155`
+  (`packages/gatehouse_openspec/lib/gatehouse/open_spec/land.ex:120`)
+  keeps one lander process, not one train: a train built by hand with
+  `mix lagrange.land --batch` or a host prepush of a `land/` branch runs
+  beside it unseen.
+- The watch never starts the lander (`Lagrange.Loop.Watch.tick/2`,
+  `packages/lagrange_loop/lib/lagrange/loop/watch.ex:74`, calls only
+  `Lagrange.Loop.Land.follow/3` at
+  `packages/lagrange_loop/lib/lagrange/loop/watch.ex:83`);
+  `coding-loop/FR-598` and the `train/` intake of `coding-loop/FR-599`
+  (`land-green-lanes-in-host-trains`) add the start and the intake, and
+  `coding-loop/FR-650` (`land-a-host-proven-train-in-one-command`) a
+  cadence, but none bounds the trains in flight.
+- `coding-loop/FR-556` to `FR-559` (`keep-coding-while-the-train-proves`)
+  let loops keep coding while a train proves; they assume the queue
+  gathers the next train, which no requirement says.
+
+On 2026-11-24 the orchestrator ran trains 12b, 13 and 14 as separate
+prepush runs on the gate host: 7 prepush runs of 7.6 to 97.9 minutes,
+381 minutes in all, 5 of them red, for 18 landed lanes; it planned
+trains 15 to 19 the same way until the owner asked to fold them into
+one (design.md, Evidence). The stopgap now doing the owner's rule is a
+shell daemon in the orchestrator's home, `~/orch/trainq.sh`: it queues
+green lanes, keeps one train in flight, counts a hand-run train, forms
+the next train after a settle window of 300 s or a maximum wait of
+1200 s, holds conflicting and red entries, requeues on a refusal or a
+moved base, and runs the train's approvals and rehearsals once. This
+change makes the platform do the same, so the script retires.
+
+## What Changes
+
+- **One train in flight per repository (`coding-loop/FR-848`).** A
+  flight record beside the land queue names the train in its prepush;
+  the lander, `mix lagrange.land --batch` and `--train`, and an express
+  take it; a host prepush of a train branch the record does not name
+  counts as a hand train in flight.
+- **Everything else rides the next train (`coding-loop/FR-849`).** A lane
+  that turns green while a train flies joins the land queue. When the
+  flight ends, the next train forms from every queued entry, oldest
+  first, once the newest entry has settled for `land: [settle_s:]` or the
+  oldest has waited `land: [max_wait_s:]`, both in `./.gatehouse.exs`.
+- **Held, requeued, never lost (`coding-loop/FR-850`).** An entry that
+  does not merge onto the train is held with its conflicting paths; a red
+  train holds its entries (bisected by `coding-loop/FR-456` once built);
+  a refusal at the gate's door or a moved base puts the entries back in
+  the queue at their places.
+- **The express train, by exception (`coding-loop/FR-851`).** `mix
+  gatehouse.land express` starts a second train in parallel only with a
+  `--reason`; the land log, `status` and the metric show it.
+- **Approvals and rehearsals once per train (`coding-loop/FR-852`).** The
+  train commits the approvals its entries name, deduplicated, and runs one
+  rehearsal of the union of the changes they name, both on the merged
+  train branch before its prepush.
+- **A metric (`coding-loop/FR-853`).** `prepush_runs_per_landed_lane`,
+  lower is better, in `mix gatehouse.land status` and in the flow group
+  of the delivery vitals (`print-the-delivery-vitals-and-alert-on-thresholds`).
+
+## Capabilities
+
+### New Capabilities
+
+None.
+
+### Modified Capabilities
+
+- `landing`: ADDED `coding-loop/FR-848` to `coding-loop/FR-853`.
+
+## Non-Goals
+
+- The batch proof, bisection and the cheap tier themselves
+  (`coding-loop/FR-454` to `FR-459`): this change bounds how many trains
+  fly and when one forms; the proof is theirs.
+- The landing push and its leases (`coding-loop/FR-649`), the `train/`
+  intake (`coding-loop/FR-599`) and the lander start (`coding-loop/FR-598`).
+- Who may push or approve: an express and an approval keep the grants
+  they need today; this change records them.
+- RESHER and Axonn trains: their repositories get the same rule by their
+  own `.gatehouse.exs` once their lander runs; no setting is changed for
+  them here.
+- Retiring `~/orch/trainq.sh` itself: that is the orchestrator's act once
+  task 4.1 has measured the platform run.
+
+## Metric
+
+- `prepush_runs_per_landed_lane`: prepush runs started for trains
+  (queue, hand and express, bisection halves and reruns included) over
+  the lanes those trains landed, in the window. Baseline 7 runs over 18
+  landed lanes = 0.39 for trains 12b, 13 and 14 on 2026-11-24 (design.md,
+  Evidence). Target: lower, falsified by a week whose figure is higher
+  than the week before the change landed with no express train in it.
+- Trains in flight at once per repository, from the flight records:
+  target at most 1 outside an express, falsified by two overlapping
+  non-express flight rows in the land log.
+
+## Impact
+
+- gatehouse_openspec: `Gatehouse.OpenSpec.Land` (train forming,
+  holds, requeues, express, status, the figure); new
+  `Gatehouse.OpenSpec.Land.Flight` and `Gatehouse.OpenSpec.Land.Train`;
+  `Gatehouse.Config` reads `land: [settle_s:, max_wait_s:, train_refs:]`.
+- lagrange_loop: `Lagrange.Loop.Watch` starts the lander only when no
+  flight is live (after `coding-loop/FR-598` lands); the vitals flow group
+  carries the figure.
+- lagrange_ops: `mix lagrange.land --batch`, `--prepush` and `--train`
+  take and release the flight.
+- `./.gatehouse.exs`: `land: [settle_s: 300, max_wait_s: 1200]`.
+- docs: `docs/agents/gates.md` (the landing paragraph), the orchestrator
+  skill's train section.
