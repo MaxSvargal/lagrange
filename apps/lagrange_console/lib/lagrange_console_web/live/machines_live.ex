@@ -1,6 +1,6 @@
 defmodule LagrangeConsoleWeb.MachinesLive do
   @moduledoc """
-  Machines (`monitoring-console/FR-001`, `FR-007`): one source at a time
+  Machines (`monitoring-console/FR-001`, `FR-032`): one source at a time
   under a tab per enrolled source, with its facts, its utilisation and
   saturation, its disks' days until full, and every run on it now.
   """
@@ -11,7 +11,7 @@ defmodule LagrangeConsoleWeb.MachinesLive do
 
   @impl Phoenix.LiveView
   def mount(_params, _session, socket) do
-    sources = Reads.sources(socket.assigns.current_user)
+    sources = Reads.sources()
 
     {:ok,
      socket
@@ -32,11 +32,10 @@ defmodule LagrangeConsoleWeb.MachinesLive do
   end
 
   defp load(socket) do
-    actor = socket.assigns.current_user
     now = DateTime.utc_now()
     scope = socket.assigns.project
-    states = Reads.states(Work.kinds() ++ Waits.kinds() ++ ["openspec.change"], actor)
-    sources = Reads.sources(actor)
+    states = Reads.states(Work.kinds() ++ Waits.kinds() ++ ["openspec.change"])
+    sources = Reads.sources()
     machines = Work.machines(sources, states, scope, now, socket.assigns.seen)
 
     machine =
@@ -53,12 +52,12 @@ defmodule LagrangeConsoleWeb.MachinesLive do
       projects: Work.projects(states, socket.assigns.seen),
       waiting: states |> Waits.open(scope, now) |> length()
     )
-    |> assign(details(machine, states, scope, now, actor))
+    |> assign(details(machine, states, scope, now))
   end
 
-  defp details(%{status: status, source: source}, states, scope, now, actor)
+  defp details(%{status: status, source: source}, states, scope, now)
        when status != :never do
-    changes = Reads.changes(Work.run_kinds(), DateTime.add(now, -8 * 3600), actor)
+    changes = Reads.changes(Work.run_kinds(), DateTime.add(now, -8 * 3600))
 
     %{
       cores: Figures.latest(source, Figures.metrics().cores),
@@ -75,7 +74,7 @@ defmodule LagrangeConsoleWeb.MachinesLive do
     }
   end
 
-  defp details(_machine, _states, _scope, _now, _actor),
+  defp details(_machine, _states, _scope, _now),
     do: %{cores: :not_collected, disks: :not_collected, timeline: [], charts: []}
 
   @impl Phoenix.LiveView

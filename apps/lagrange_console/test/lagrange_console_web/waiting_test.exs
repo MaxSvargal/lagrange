@@ -40,7 +40,7 @@ defmodule LagrangeConsoleWeb.WaitingTest do
       "since" => ago(30 * 3600)
     })
 
-    html = conn |> operator_conn() |> get(~p"/waiting") |> html_response(200)
+    html = conn |> get(~p"/waiting") |> html_response(200)
 
     assert ["h1", "r1"] ==
              html
@@ -60,7 +60,6 @@ defmodule LagrangeConsoleWeb.WaitingTest do
   test "a change request waits on a person, a plan approval does not", %{conn: conn, dev1: dev1} do
     for n <- 1..4, do: item(dev1, "cr#{n}", "person", "change_request", n * 60)
     for n <- 1..26, do: item(dev1, "pa#{n}", "orchestrator", "plan_approval", n * 61)
-    conn = operator_conn(conn)
 
     html = conn |> get(~p"/waiting") |> html_response(200)
     assert text(html, "[data-open]") == "30"
@@ -83,7 +82,7 @@ defmodule LagrangeConsoleWeb.WaitingTest do
     for {id, minutes} <- [{"o1", 10}, {"o2", 30}],
         do: item(dev1, id, "orchestrator", "plan_approval", minutes * 60)
 
-    html = conn |> operator_conn() |> get(~p"/waiting") |> html_response(200)
+    html = conn |> get(~p"/waiting") |> html_response(200)
 
     assert text(html, "[data-median-person]") == "20 h"
     assert text(html, "[data-median-orchestrator]") == "10 min"

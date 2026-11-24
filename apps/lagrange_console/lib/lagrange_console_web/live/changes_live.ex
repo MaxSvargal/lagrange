@@ -26,10 +26,9 @@ defmodule LagrangeConsoleWeb.ChangesLive do
   end
 
   defp load(socket) do
-    actor = socket.assigns.current_user
     scope = socket.assigns.project
     now = DateTime.utc_now()
-    states = Reads.states(["openspec.change" | Work.kinds()], actor)
+    states = Reads.states(["openspec.change" | Work.kinds()])
     changes = for %{subject_kind: "openspec.change"} = s <- states, scoped?(s, scope), do: s
     turns = Reads.events(["loop_turn"], @turn_days * 86_400, scope)
     stale = Application.get_env(:lagrange_console, :stale_days, 7)

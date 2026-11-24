@@ -13,7 +13,7 @@ defmodule LagrangeConsoleWeb.SpendTest do
 
     turn(dev1, days_ago(1), "lagrange", "c1", 1000, %{"usd" => 0.5})
 
-    html = conn |> operator_conn() |> get(~p"/spend") |> html_response(200)
+    html = conn |> get(~p"/spend") |> html_response(200)
 
     assert count(html, ~s([data-account="team-2"].near)) == 1
     assert text(html, ~s([data-account="team-2"] .used)) == "92 %"
@@ -29,7 +29,7 @@ defmodule LagrangeConsoleWeb.SpendTest do
       "spent_usd" => 2.5
     })
 
-    html = conn |> operator_conn() |> get(~p"/spend") |> html_response(200)
+    html = conn |> get(~p"/spend") |> html_response(200)
 
     assert text(html, ~s([data-archived="old"])) =~ "2.5"
   end

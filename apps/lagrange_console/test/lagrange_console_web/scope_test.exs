@@ -36,7 +36,6 @@ defmodule LagrangeConsoleWeb.ScopeTest do
       "since" => ago(60)
     })
 
-    conn = operator_conn(conn)
     assert count(conn |> get(~p"/") |> html_response(200), "#machine-staging") == 1
 
     conn = pick(conn, "resher", "/waiting")
@@ -61,7 +60,7 @@ defmodule LagrangeConsoleWeb.ScopeTest do
       })
     end
 
-    conn = conn |> operator_conn() |> pick("resher", "/")
+    conn = conn |> pick("resher", "/")
     html = conn |> get(~p"/") |> html_response(200)
 
     seat = ~s(#machine-dev1 [data-actor="seat"])

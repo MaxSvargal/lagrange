@@ -14,8 +14,7 @@ defmodule LagrangeConsoleWeb.OverviewLive do
 
   @impl Phoenix.LiveView
   def mount(_params, _session, socket) do
-    actor = socket.assigns.current_user
-    sources = Reads.sources(actor)
+    sources = Reads.sources()
 
     {:ok,
      socket
@@ -39,16 +38,15 @@ defmodule LagrangeConsoleWeb.OverviewLive do
   end
 
   defp load(socket) do
-    actor = socket.assigns.current_user
     now = DateTime.utc_now()
     scope = socket.assigns.project
-    states = Reads.states(Work.kinds() ++ Waits.kinds() ++ ["openspec.change"], actor)
-    sources = Reads.sources(actor)
+    states = Reads.states(Work.kinds() ++ Waits.kinds() ++ ["openspec.change"])
+    sources = Reads.sources()
     machines = Work.machines(sources, states, scope, now, socket.assigns.seen)
     waits = Waits.open(states, scope, now)
 
     changes =
-      Reads.changes(Work.run_kinds(), DateTime.add(now, -socket.assigns.hours * 3600), actor)
+      Reads.changes(Work.run_kinds(), DateTime.add(now, -socket.assigns.hours * 3600))
 
     figures =
       for %{status: status, source: source} <- machines,
@@ -68,7 +66,7 @@ defmodule LagrangeConsoleWeb.OverviewLive do
         Work.land(
           states,
           scope,
-          Reads.changes(["land.entry"], DateTime.add(now, -86_400), actor),
+          Reads.changes(["land.entry"], DateTime.add(now, -86_400)),
           now
         ),
       deploys: Work.deploys(states, scope, now),

@@ -44,10 +44,9 @@ defmodule LagrangeConsoleWeb.WaitingLive do
   end
 
   defp load(socket) do
-    actor = socket.assigns.current_user
     now = DateTime.utc_now()
     scope = socket.assigns.project
-    states = Reads.states(Waits.kinds() ++ Work.kinds() ++ ["openspec.change"], actor)
+    states = Reads.states(Waits.kinds() ++ Work.kinds() ++ ["openspec.change"])
     waits = Waits.open(states, scope, now)
 
     {rows, pages} =
@@ -55,7 +54,7 @@ defmodule LagrangeConsoleWeb.WaitingLive do
       |> Waits.filter(socket.assigns.who, socket.assigns.kind)
       |> Waits.page(socket.assigns.page)
 
-    changes = Reads.changes(Waits.kinds(), DateTime.add(now, -@history_days * 86_400), actor)
+    changes = Reads.changes(Waits.kinds(), DateTime.add(now, -@history_days * 86_400))
     history = Waits.history(changes, scope)
     ages = ages(waits)
     opened = days(history.opened)

@@ -234,9 +234,6 @@ table thead th[aria-sort="descending"]::after{content:" \25BC";font-size:8px}
 @media (max-width:760px){.two,.three,.mgrid{grid-template-columns:minmax(0,1fr)}.kpis,.kpis.wide,.mk{grid-template-columns:repeat(2,minmax(0,1fr))}
   .res4{grid-template-columns:repeat(2,minmax(0,1fr))}.pipe{grid-template-columns:repeat(3,minmax(0,1fr))}.runs li{grid-template-columns:9px minmax(0,1fr) 84px}.runs .pgb{display:none}.wk{grid-template-columns:minmax(0,1fr) 28px 50px 50px}.wk .strip,.wk .sticks,.wk .sh{display:none}}
 @media (max-width:760px){header{position:static}}
-.sign-in{max-width:360px;margin:40px auto;display:grid;gap:12px}
-.sign-in form{display:grid;gap:12px}
-.sign-in label{display:grid;gap:4px;color:var(--muted)}
 input{font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--fg)}
 .error{color:var(--crit)}
 .chart-panel .ranges{display:inline-flex}

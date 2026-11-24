@@ -41,7 +41,7 @@ defmodule LagrangeConsoleWeb.MachinesTest do
 
     task(dev1, "t3", "resher", ago(120))
 
-    html = conn |> operator_conn() |> get(~p"/") |> html_response(200)
+    html = conn |> get(~p"/") |> html_response(200)
 
     card = "#machine-dev1"
     assert text(html, "#{card} .status") == "online"
@@ -62,7 +62,6 @@ defmodule LagrangeConsoleWeb.MachinesTest do
   @tag scenario: "monitoring-console/FR-001/S2"
   test "a known machine that never reported is listed", %{conn: conn} do
     source("mac-anna", :workstation, "anna")
-    conn = operator_conn(conn)
 
     overview = conn |> get(~p"/") |> html_response(200)
     assert text(overview, "#machine-mac-anna .status") == "never reported"
@@ -76,7 +75,6 @@ defmodule LagrangeConsoleWeb.MachinesTest do
 
   test "a machine's first batch reaches an open page", %{conn: conn} do
     anna = source("mac-anna", :workstation, "anna")
-    conn = operator_conn(conn)
     {:ok, machines, _html} = live(conn, ~p"/machines/mac-anna")
     {:ok, overview, _html} = live(conn, ~p"/")
     assert machines |> element("#machine .status") |> render() =~ "never reported"
@@ -110,7 +108,7 @@ defmodule LagrangeConsoleWeb.MachinesTest do
 
     task(mac, "t1", "lagrange", ago(600))
 
-    html = conn |> operator_conn() |> get(~p"/") |> html_response(200)
+    html = conn |> get(~p"/") |> html_response(200)
 
     orchestrator = ~s(#machine-mac-max [data-actor="orchestrator:orch-1"])
     loop = ~s(#machine-mac-max [data-actor="loop:lagrange"])
@@ -129,7 +127,7 @@ defmodule LagrangeConsoleWeb.MachinesTest do
     state(dev1, "seat.median/task", %{"status" => "known", "seconds" => 7200})
     for n <- 1..24, do: task(dev1, "t#{n}", "lagrange", ago(n * 60))
 
-    html = conn |> operator_conn() |> get(~p"/") |> html_response(200)
+    html = conn |> get(~p"/") |> html_response(200)
 
     actor = ~s(#machine-dev1 [data-actor="loop:lagrange"])
     assert text(html, "#{actor} .ac") == "24 of 24 slots"
@@ -154,7 +152,6 @@ defmodule LagrangeConsoleWeb.MachinesTest do
       rollup(dev1, "system.filesystem.limit", at, used + 268 * gb, mount)
     end
 
-    conn = operator_conn(conn)
     html = conn |> get(~p"/machines/dev1") |> html_response(200)
     assert {:ok, _view, _html} = live(conn, ~p"/machines/dev1")
 
@@ -187,7 +184,7 @@ defmodule LagrangeConsoleWeb.MachinesTest do
     task(dev1, "t1", "lagrange", ago(60))
     event(resher, now, "gate_step", %{"status" => "ok"}, %{"repo" => "resher"})
 
-    html = conn |> operator_conn() |> get(~p"/") |> html_response(200)
+    html = conn |> get(~p"/") |> html_response(200)
 
     assert count(html, "[id^=machine-]") == 1
     card = "#machine-dev1"
@@ -204,7 +201,7 @@ defmodule LagrangeConsoleWeb.MachinesTest do
     load(dev1)
     state(dev1, "openspec.change/resher/c1", %{"status" => "approved", "repo" => "resher"})
 
-    html = conn |> operator_conn() |> get(~p"/") |> html_response(200)
+    html = conn |> get(~p"/") |> html_response(200)
 
     assert text(html, ~s(#machine-dev1 [data-actor="loop:resher"] [data-quiet])) ==
              "no events yet"
@@ -230,7 +227,7 @@ defmodule LagrangeConsoleWeb.MachinesTest do
     lane.("coding", %{"gate" => nil, "last" => "precommit passed", "since" => ago(300)})
     lane.("stale", %{"gate" => nil, "last" => "precommit passed", "since" => ago(3 * 3600)})
 
-    html = conn |> operator_conn() |> get(~p"/") |> html_response(200)
+    html = conn |> get(~p"/") |> html_response(200)
     group = ~s(#machine-mac-lanes [data-actor="orchestrator"])
 
     assert text(html, "#{group} .ac") == "2 running"

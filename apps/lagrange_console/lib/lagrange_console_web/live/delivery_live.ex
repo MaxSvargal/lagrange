@@ -38,7 +38,7 @@ defmodule LagrangeConsoleWeb.DeliveryLive do
   defp load(socket) do
     projects =
       Work.projects(
-        Reads.states(Work.kinds() ++ ["openspec.change"], socket.assigns.current_user),
+        Reads.states(Work.kinds() ++ ["openspec.change"]),
         socket.assigns.seen
       )
 

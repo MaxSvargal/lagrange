@@ -24,7 +24,7 @@ defmodule LagrangeConsoleWeb.GatesTest do
   end
 
   defp page(conn, path \\ ~p"/gates?range=1d") do
-    {:ok, _view, html} = conn |> operator_conn() |> live(path)
+    {:ok, _view, html} = conn |> live(path)
     html
   end
 
@@ -87,7 +87,7 @@ defmodule LagrangeConsoleWeb.GatesTest do
   test "the static render waits for the connected mount", %{conn: conn} do
     dev1 = source("dev1") |> received()
     step(dev1, 5, "credo", "failed", 1, "t1")
-    html = conn |> operator_conn() |> get(~p"/gates?range=1d") |> html_response(200)
+    html = conn |> get(~p"/gates?range=1d") |> html_response(200)
 
     assert html =~ "gates-loading"
     refute html =~ "data-failed"

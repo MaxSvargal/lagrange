@@ -110,7 +110,13 @@ defmodule Lagrange.Observability.RunsTest do
 
     post(
       token,
-      [event("deploy_run", "2026-11-24T10:04:00Z", deploy("end", "staging", %{"outcome" => "ok"}))],
+      [
+        event(
+          "deploy_run",
+          "2026-11-24T10:04:00Z",
+          deploy("end", "staging", %{"outcome" => "ok"})
+        )
+      ],
       2
     )
 
@@ -123,7 +129,11 @@ defmodule Lagrange.Observability.RunsTest do
       token,
       [
         event("deploy_run", "2026-11-24T10:00:00Z", deploy("start", "prod")),
-        event("deploy_run", "2026-11-24T10:01:00Z", deploy("end", "prod", %{"outcome" => "failed"}))
+        event(
+          "deploy_run",
+          "2026-11-24T10:01:00Z",
+          deploy("end", "prod", %{"outcome" => "failed"})
+        )
       ],
       1
     )

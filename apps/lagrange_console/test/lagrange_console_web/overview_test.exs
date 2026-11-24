@@ -27,7 +27,7 @@ defmodule LagrangeConsoleWeb.OverviewTest do
       })
     end
 
-    html = conn |> operator_conn() |> get(~p"/") |> html_response(200)
+    html = conn |> get(~p"/") |> html_response(200)
 
     queue = ~s(#landing [data-repo="lagrange"])
     assert text(html, "#{queue} [data-landing]") == "land/1118c"
@@ -49,7 +49,7 @@ defmodule LagrangeConsoleWeb.OverviewTest do
       "since" => DateTime.to_iso8601(since)
     })
 
-    html = conn |> operator_conn() |> get(~p"/") |> html_response(200)
+    html = conn |> get(~p"/") |> html_response(200)
 
     lane = text(html, ~s(#timeline [data-run="t1"] .ln))
     assert lane =~ "started #{Calendar.strftime(since, "%H:%M")}"
@@ -60,7 +60,7 @@ defmodule LagrangeConsoleWeb.OverviewTest do
 
   test "a reported run reaches an open Overview", %{conn: conn} do
     dev1 = source("dev1") |> received()
-    {:ok, view, _html} = conn |> operator_conn() |> live(~p"/")
+    {:ok, view, _html} = conn |> live(~p"/")
     refute has_element?(view, ~s([data-run="t9"]))
 
     state(dev1, "loop.task_run/t9", %{
@@ -86,7 +86,7 @@ defmodule LagrangeConsoleWeb.OverviewTest do
     deploy(ws, "staging", %{"status" => "running", "sha" => "bbb222"}, DateTime.utc_now())
     deploy(mac, "prod", %{"status" => "failed", "sha" => "ccc333"}, hour_ago)
 
-    html = conn |> operator_conn() |> get(~p"/") |> html_response(200)
+    html = conn |> get(~p"/") |> html_response(200)
 
     assert text(html, ~s(#deploys [data-target="staging"] [data-status])) == "running"
     assert text(html, ~s(#deploys [data-target="staging"] [data-sha])) == "bbb222"
@@ -98,7 +98,7 @@ defmodule LagrangeConsoleWeb.OverviewTest do
   @tag scenario: "monitoring-console/FR-021/S2"
   test "Deploys says no deploy was reported", %{conn: conn} do
     source("mac") |> received()
-    html = conn |> operator_conn() |> get(~p"/") |> html_response(200)
+    html = conn |> get(~p"/") |> html_response(200)
 
     assert text(html, "#deploys .pb") =~ "No deploy reported in 30 days"
     assert text(html, "#deploys .pb") =~ "mix host.deploy"
@@ -118,7 +118,7 @@ defmodule LagrangeConsoleWeb.OverviewTest do
       state(dev1, key, Map.put(value, "step_at", DateTime.to_iso8601(at)), at)
     end
 
-    html = conn |> operator_conn() |> get(~p"/") |> html_response(200)
+    html = conn |> get(~p"/") |> html_response(200)
     checks = ~s(#landing [data-repo="lagrange"] [data-checks])
 
     assert text(html, ~s(#{checks} [data-check="rebase"] [data-time])) == "2 min"
@@ -147,7 +147,7 @@ defmodule LagrangeConsoleWeb.OverviewTest do
       state(dev1, "land.entry/lagrange/#{branch}", closing, DateTime.add(t0, offset))
     end
 
-    html = conn |> operator_conn() |> get(~p"/") |> html_response(200)
+    html = conn |> get(~p"/") |> html_response(200)
     recent = ~s(#landing [data-repo="lagrange"] [data-recent])
 
     assert [
@@ -171,7 +171,7 @@ defmodule LagrangeConsoleWeb.OverviewTest do
     dev1 = source("dev1") |> received()
     state(dev1, "land.entry/lagrange/land/q", %{"status" => "queued", "position" => 1})
 
-    html = conn |> operator_conn() |> get(~p"/") |> html_response(200)
+    html = conn |> get(~p"/") |> html_response(200)
 
     assert text(html, ~s(#landing [data-checks])) =~ "No entry is landing"
 

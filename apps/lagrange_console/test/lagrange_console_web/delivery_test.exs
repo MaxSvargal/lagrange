@@ -19,7 +19,6 @@ defmodule LagrangeConsoleWeb.DeliveryTest do
   end
 
   defp page(conn) do
-    conn = operator_conn(conn)
     assert get(conn, ~p"/delivery?range=7d") |> html_response(200) =~ "delivery-loading"
     {:ok, _view, html} = live(conn, ~p"/delivery?range=7d")
     html

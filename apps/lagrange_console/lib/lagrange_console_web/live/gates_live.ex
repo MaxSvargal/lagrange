@@ -35,15 +35,14 @@ defmodule LagrangeConsoleWeb.GatesLive do
   end
 
   defp load(socket) do
-    actor = socket.assigns.current_user
-    hosts = Map.new(Reads.sources(actor), &{&1.id, &1.name})
+    hosts = Map.new(Reads.sources(), &{&1.id, &1.name})
 
     socket
     |> assign(
       hosts: hosts,
       projects:
         Work.projects(
-          Reads.states(Work.kinds() ++ ["openspec.change"], actor),
+          Reads.states(Work.kinds() ++ ["openspec.change"]),
           socket.assigns.seen
         )
     )

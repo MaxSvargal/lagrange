@@ -48,7 +48,7 @@ defmodule LagrangeConsoleWeb.ChangesTest do
     at
   end
 
-  defp page(conn), do: conn |> operator_conn() |> get(~p"/changes") |> html_response(200)
+  defp page(conn), do: conn |> get(~p"/changes") |> html_response(200)
 
   @tag scenario: "monitoring-console/FR-003/S1"
   test "a blocked change names its blocker", %{conn: conn} do
@@ -139,7 +139,7 @@ defmodule LagrangeConsoleWeb.ChangesTest do
     dev1 = source("dev1") |> received()
     change(dev1, "old", %{"status" => "archived", "spent_tokens" => 70_000})
 
-    html = conn |> operator_conn() |> get(~p"/changes") |> html_response(200)
+    html = conn |> get(~p"/changes") |> html_response(200)
 
     assert text(html, ~s([data-change="old"] .spent)) == "70 000"
   end

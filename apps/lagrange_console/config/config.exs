@@ -9,8 +9,6 @@ config :lagrange_console, LagrangeConsoleWeb.Endpoint,
   adapter: Bandit.PhoenixAdapter,
   live_view: [signing_salt: "lagrange console live"]
 
-config :lagrange_kernel, :operator_password_auth?, true
-
 if config_env() == :test do
   config :logger, level: :warning
 
@@ -36,6 +34,28 @@ config :lagrange_kernel, product: LagrangeConsole.Product
 if config_env() != :test do
   config :lagrange_kernel, repo: LagrangeConsole.Repo
   config :lagrange_console, ecto_repos: [LagrangeConsole.Repo]
+end
+
+if config_env() == :dev do
+  config :lagrange_console, LagrangeConsoleWeb.Endpoint,
+    url: [host: "127.0.0.1", port: 4100, scheme: "http"],
+    http: [ip: {127, 0, 0, 1}, port: 4100],
+    secret_key_base: "console-dev-secret-key-base-console-dev-secret-key-base-console-dev",
+    check_origin: false,
+    pubsub_server: Lagrange.Platform.PubSub
+
+  config :lagrange_console, LagrangeConsole.Repo,
+    url: System.get_env("DATABASE_URL", "ecto://postgres:postgres@localhost/lagrange_console_dev")
+
+  config :lagrange_kernel, token_signing_secret: "dev-only-token-signing-secret-0000"
+  config :lagrange_kernel, identity_base_url: "http://127.0.0.1:4100"
+  config :lagrange_kernel, identity_from: {"Lagrange Console (dev)", "noreply@localhost"}
+  config :lagrange_kernel, Lagrange.Mailer, adapter: Swoosh.Adapters.Logger
+  config :swoosh, :api_client, false
+  config :opentelemetry, traces_exporter: :none
+
+  config :lagrange_kernel, Lagrange.Metering.Changes.DeidentifyTenantRecords,
+    key: "dev-only-metering-deidentification-key-not-for-production"
 end
 
 if config_env() == :prod do

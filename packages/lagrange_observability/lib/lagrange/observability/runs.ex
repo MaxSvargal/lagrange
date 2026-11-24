@@ -64,12 +64,21 @@ defmodule Lagrange.Observability.Runs do
     key = "#{source.name}/#{data[id]}"
     prior = stored(state, key) || %{"since" => nil}
     status = if kind == "deploy_run", do: outcome(data["outcome"]), else: "closed"
-    put(source, state, key, Map.merge(prior, %{"status" => status, "until" => iso(e["at"])}), e["at"])
+
+    put(
+      source,
+      state,
+      key,
+      Map.merge(prior, %{"status" => status, "until" => iso(e["at"])}),
+      e["at"]
+    )
   end
 
   defp step(_source, _event), do: :ok
 
-  defp started("agent_run", data), do: %{"kind" => data["agent_type"], "session" => data["session"]}
+  defp started("agent_run", data),
+    do: %{"kind" => data["agent_type"], "session" => data["session"]}
+
   defp started("deploy_run", data), do: %{"target" => data["target"], "sha" => data["sha"]}
 
   defp outcome(outcome) when outcome in ["ok", "failed"], do: outcome

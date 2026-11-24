@@ -9,7 +9,6 @@ defmodule LagrangeConsoleWeb.MetricsTest do
     dev1 = source("dev1")
     metrics(dev1, DateTime.add(DateTime.utc_now(), -5), [{"system.cpu.utilization", 0.3, %{}}])
 
-    conn = operator_conn(conn)
     html = conn |> get(~p"/metrics?range=1d") |> html_response(200)
 
     assert count(html, ~s([data-figure="disk"] .miss)) == 1
@@ -30,7 +29,7 @@ defmodule LagrangeConsoleWeb.MetricsTest do
       state(dev1, "gate.run/g1", Map.put(run, "status", status), at)
     end
 
-    html = conn |> operator_conn() |> get(~p"/metrics?range=1d") |> html_response(200)
+    html = conn |> get(~p"/metrics?range=1d") |> html_response(200)
 
     assert text(html, ~s([data-figure="gate-runs"] .count)) == "3"
     assert text(html, ~s([data-figure="gate-runs"] [data-writer])) =~ "Gatehouse.GateRuns"
@@ -41,7 +40,7 @@ defmodule LagrangeConsoleWeb.MetricsTest do
     conn: conn
   } do
     source("dev1") |> received()
-    html = conn |> operator_conn() |> get(~p"/metrics?range=1d") |> html_response(200)
+    html = conn |> get(~p"/metrics?range=1d") |> html_response(200)
 
     assert text(html, ~s([data-figure="land-batches"] .miss)) =~ "no writer reports it yet"
     assert text(html, ~s([data-figure="gate-runs"] .miss)) =~ "none arrived in this range"
