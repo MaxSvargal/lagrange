@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-24
-status: draft
+status: approved
 level: process
 depends_on: [stop-the-route-fallbacks-a-ready-seat-does-not-need]
 blast_radius: contained
