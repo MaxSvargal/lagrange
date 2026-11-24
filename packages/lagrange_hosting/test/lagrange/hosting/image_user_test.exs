@@ -76,4 +76,14 @@ defmodule Lagrange.Hosting.ImageUserTest do
       assert ImageUser.check("acme-nonexistent:#{System.unique_integer([:positive])}") == :ok
     end
   end
+
+  describe "container_user/1" do
+    @tag subject: "Lagrange.Hosting.ImageUser/no-image-keeps-its-own-user"
+    test "no image, or one this host cannot inspect, keeps the image's own user" do
+      assert ImageUser.container_user(nil) == nil
+
+      assert ImageUser.container_user("acme-nonexistent:#{System.unique_integer([:positive])}") ==
+               nil
+    end
+  end
 end
