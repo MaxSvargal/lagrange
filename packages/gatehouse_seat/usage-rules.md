@@ -21,3 +21,8 @@ memory part; it is a listening loopback port of the holder's process.
   own command: `precommit: ["gatehouse.door precommit", "gatehouse.run
   precommit"]`. Install the archive with `mise install` (the `postinstall`
   hook), never by loading gate code from `mix.exs`.
+- Read the seat's settings with `Gatehouse.Seat.Settings.read/1`. A run
+  that waits for something other than a share (a product's heavy-run
+  ports) lists itself with `Gatehouse.Seat.Records.join/3` under its
+  scope, tries only while `Gatehouse.Seat.Records.first?/2`, and ends the
+  wait with `Gatehouse.Seat.Records.leave/2`.

@@ -173,6 +173,16 @@ Enforcement: the compile; the prune's existing tests move with it.
   `gatehouse_seat`, which has no dependencies, so `mix gatehouse.heavy
   status` reads the seat through its records API rather than reading its
   files a second time.
+- Until task 5.1 deletes the heavy-run port seats, a `HeavyRun.hold` that
+  waits for its product's ports lists itself in the seat's `waiters/`
+  with a `scope` naming those ports (`Gatehouse.Seat.Records.join/3`). It
+  is ordered among the waiters of its scope, as `HeavyRun.Arrival`
+  ordered one product's waiters, and the seat's own admission (its
+  blocker and one run per worktree) passes over it, so two products'
+  prepushes keep running side by side (`testing/FR-1231/S1`) and a door
+  run in a worktree whose prepush waits is not refused. `mix
+  gatehouse.heavy status` lists it in the one list as waiting for its
+  scope. Task 3.2 turns these waiters into queue tickets.
 - `mix gatehouse.install` writes the door form only for a rung the
   settings seat, and no settings file seats one yet, so it writes the
   plain aliases as before. `mix gatehouse.ladder` has only `--check`

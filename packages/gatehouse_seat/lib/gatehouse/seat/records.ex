@@ -81,13 +81,47 @@ defmodule Gatehouse.Seat.Records do
   end
 
   @doc "Queues `request` as a waiter unless it already waits."
-  @spec queue(Seat.request(), [map()], keyword()) :: :ok
+  @spec queue(Seat.request(), [map()], keyword()) :: :ok | {:error, term()}
   def queue(request, waiters, opts) do
-    unless Enum.any?(waiters, &(&1["run"] == request.run)) do
-      name = "#{System.os_time(:microsecond)}-#{request.run}.json"
-      write(Path.join([Seat.dir(opts), "waiters", name]), record(request))
-    end
+    queue(request, record(request), waiters, opts)
+  end
 
+  defp queue(request, record, waiters, opts) do
+    if Enum.any?(waiters, &(&1["run"] == request.run)) do
+      :ok
+    else
+      name = "#{System.os_time(:microsecond)}-#{request.run}.json"
+      write(Path.join([Seat.dir(opts), "waiters", name]), record)
+    end
+  end
+
+  @doc """
+  Queues `request` for `scope`, a seat outside this one's capacity (a
+  product's heavy-run ports until `gate_slot.exs` goes): it is listed in
+  the one wait list and ordered among the waiters of its scope, and the
+  seat's own admission passes over it.
+  """
+  @spec join(Seat.request(), String.t(), keyword()) :: :ok | {:error, term()}
+  def join(request, scope, opts) do
+    record = Map.put(record(request), "scope", scope)
+    locked(opts, fn -> queue(request, record, waiters(opts), opts) end)
+  end
+
+  @doc "Whether no live waiter of `request`'s scope arrived before it."
+  @spec first?(Seat.request(), keyword()) :: boolean()
+  def first?(request, opts) do
+    waiters = waiters(opts)
+    scope = Enum.find_value(waiters, &(&1["run"] == request.run && &1["scope"]))
+
+    waiters
+    |> Enum.filter(&(&1["scope"] == scope))
+    |> Enum.take_while(&(&1["run"] != request.run)) == []
+  end
+
+  @doc "Takes `request` out of the wait list."
+  @spec leave(Seat.request(), keyword()) :: :ok
+  def leave(request, opts) do
+    for %{"run" => run, "path" => path} <- waiters(opts), run == request.run, do: File.rm(path)
     :ok
   end
 

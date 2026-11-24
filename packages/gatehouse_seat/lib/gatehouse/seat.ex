@@ -172,7 +172,7 @@ defmodule Gatehouse.Seat do
   def ask(request, opts \\ []) do
     Records.locked(opts, fn ->
       holders = holders(opts)
-      waiters = waiters(opts)
+      waiters = opts |> waiters() |> Enum.reject(& &1["scope"])
 
       with :ok <- one_per_worktree(request, holders, waiters) do
         admit(request, holders, waiters, opts)
@@ -236,7 +236,11 @@ defmodule Gatehouse.Seat do
     ] ++ ["waiters:" | none(waiting)]
   end
 
+  defp reason(%{"scope" => scope}, _ahead, _holders, _free, _now, _opts) when is_binary(scope),
+    do: "waits for #{scope}"
+
   defp reason(waiter, ahead, holders, free, now, opts) do
+    ahead = Enum.reject(ahead, & &1["scope"])
     on = Enum.map_join(holders, ", ", &"#{&1["run"]} (#{Lines.age(now, &1["since"])})")
     on = if on == "", do: "", else: "waits on #{on}; "
 

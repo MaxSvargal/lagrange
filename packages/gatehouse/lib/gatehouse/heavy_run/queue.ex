@@ -624,7 +624,8 @@ defmodule Gatehouse.HeavyRun.Queue do
           else: line
       end
 
-    Enum.join(["holders:" | none(holders)] ++ ["queue:" | none(waiting)], "\n")
+    seat = Gatehouse.Seat.status(HeavyRun.seat_opts())
+    Enum.join(["holders:" | none(holders)] ++ ["queue:" | none(waiting)] ++ seat, "\n")
   end
 
   # A queued ticket's waiters as `status` names them (`testing/FR-1410`).

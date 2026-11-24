@@ -17,7 +17,8 @@ defmodule Gatehouse.HeavyRun do
   down, their records in `/tmp` (`testing/FR-1231`).
   """
 
-  alias Gatehouse.HeavyRun.{Arrival, Bound, DockerDisk, Records, Turns}
+  alias Gatehouse.HeavyRun.{Bound, DockerDisk, Records, Turns}
+  alias Gatehouse.Seat
 
   @port 47_047
   @port_env "GATEHOUSE_HEAVY_PORT"
@@ -148,7 +149,8 @@ defmodule Gatehouse.HeavyRun do
   @spec waits?() :: boolean()
   def waits? do
     inside() == nil and
-      (Arrival.waiting?() or not Enum.any?(seats(), &free?/1) or host_full?())
+      (Enum.any?(Seat.waiters(seat_opts()), &(&1["scope"] == scope())) or
+         not Enum.any?(seats(), &free?/1) or host_full?())
   end
 
   @doc """
@@ -260,7 +262,7 @@ defmodule Gatehouse.HeavyRun do
   defp locked(ports, label, opts, fun) do
     clock = Keyword.get(opts, :clock, fn -> System.monotonic_time(:millisecond) end)
     sleep = Keyword.get(opts, :sleep, &Process.sleep/1)
-    ticket = if opts[:order], do: Arrival.join(label)
+    ticket = if opts[:order], do: join(label)
     wait = %{clock: clock, started: clock.(), limit: opts[:limit], sleep: sleep, ticket: ticket}
 
     case taking(ports, label, wait) do
@@ -284,11 +286,45 @@ defmodule Gatehouse.HeavyRun do
   defp taking(ports, label, wait) do
     take(ports, label, nil, wait)
   after
-    Arrival.leave(wait.ticket)
+    leave(wait.ticket)
+  end
+
+  defp join(label) do
+    opts = seat_opts()
+    request = Seat.request(label, :heavy, Keyword.put(opts, :label, label))
+
+    case Seat.Records.join(request, scope(), opts) do
+      :ok ->
+        {request, opts}
+
+      {:error, reason} ->
+        IO.puts(
+          :stderr,
+          "heavy run: cannot order waiters in #{Seat.dir(opts)} (#{inspect(reason)}); " <>
+            "#{label} retries for the seat unordered"
+        )
+
+        :unordered
+    end
+  end
+
+  defp first?({request, opts}), do: Seat.Records.first?(request, opts)
+  defp first?(_unordered), do: true
+
+  defp leave({request, opts}), do: Seat.Records.leave(request, opts)
+  defp leave(_unordered), do: :ok
+
+  defp scope, do: "heavy-run ports #{port()}"
+
+  @doc false
+  @spec seat_opts() :: keyword()
+  def seat_opts do
+    {opts, _kinds} = Seat.Settings.read()
+    Keyword.put_new(opts, :state, Path.join(Records.state_dir(), "gatehouse"))
   end
 
   defp take(ports, label, noted, wait) do
-    case if(Arrival.first?(wait.ticket), do: Enum.find_value(ports, &seize/1)) do
+    case if(first?(wait.ticket), do: Enum.find_value(ports, &seize/1)) do
       nil ->
         if wait.limit && wait.clock.() - wait.started >= wait.limit do
           :ran_out

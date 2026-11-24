@@ -18,19 +18,16 @@ defmodule Mix.Tasks.Gatehouse.Door do
   use Mix.Task
 
   alias Gatehouse.Seat
+  alias Gatehouse.Seat.Settings
 
   @version Mix.Project.config()[:version]
-  @keys Map.new(
-          ~w(cpus memory_gb default_memory_gb starve_after_s port shares light_shares retry_ms state)a,
-          &{Atom.to_string(&1), &1}
-        )
   @legacy ~w(GATEHOUSE_HEAVY_RUN GATEHOUSE_GATE_SLOT)
 
   @impl Mix.Task
   def run(argv) do
     {flags, args, _} = OptionParser.parse(argv, strict: [kind: :string])
     rung = List.first(args) || Mix.raise("usage: mix gatehouse.door <rung> [--kind KIND]")
-    {settings, kinds} = settings()
+    {settings, kinds} = Settings.read()
 
     cond do
       inside?(settings) ->
@@ -98,22 +95,5 @@ defmodule Mix.Tasks.Gatehouse.Door do
     else
       _ -> nil
     end
-  end
-
-  defp settings do
-    seat =
-      with {dir, 0} <-
-             System.cmd("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"],
-               stderr_to_stdout: true
-             ),
-           {:ok, text} <- File.read(Path.join([String.trim(dir), "gatehouse", "config.json"])),
-           {:ok, %{"seat" => %{} = seat}} <- JSON.decode(text) do
-        seat
-      else
-        _ -> %{}
-      end
-
-    settings = for {key, value} <- seat, Map.has_key?(@keys, key), do: {@keys[key], value}
-    {settings, Map.get(seat, "rungs", %{})}
   end
 end
