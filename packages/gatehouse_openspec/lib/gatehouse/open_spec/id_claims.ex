@@ -169,10 +169,15 @@ defmodule Gatehouse.OpenSpec.IdClaims do
     end
   end
 
-  @doc "Deletes the claim on `id`: `:ok`, or `:error` when the remote does not take the push."
-  @spec release(Path.t(), String.t(), String.t(), String.t()) :: :ok | :error
-  def release(root, remote, id, prefix \\ @prefix) do
-    case git(root, ["push", "-q", remote, ":" <> prefix <> id]) do
+  @doc """
+  Deletes the claim on `id`: `:ok`, or `:error` when the remote does not
+  take the push. With `sha`, only while the claim is still that object.
+  """
+  @spec release(Path.t(), String.t(), String.t(), String.t(), String.t() | nil) :: :ok | :error
+  def release(root, remote, id, prefix \\ @prefix, sha \\ nil) do
+    lease = if sha, do: ["--force-with-lease=#{prefix}#{id}:#{sha}"], else: []
+
+    case git(root, ["push", "-q"] ++ lease ++ [remote, ":" <> prefix <> id]) do
       {:ok, _} -> :ok
       :error -> :error
     end

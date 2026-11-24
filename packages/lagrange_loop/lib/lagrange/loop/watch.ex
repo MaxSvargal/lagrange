@@ -116,7 +116,9 @@ defmodule Lagrange.Loop.Watch do
     Inbox.withdraw(root, view)
     Spend.same_ask(root, config)
     live = live(root, pool(opts))
-    claimed = claimed(root, live)
+    lapse = [lapse_hours: config[:claim_lapse_hours]]
+    root |> Claims.tend(lapse) |> Enum.each(&claim_lapsed(root, &1))
+    claimed = claimed(root, live, lapse)
 
     opts =
       Keyword.put_new_lazy(opts, :start, fn -> if unit?(path(opts)), do: :unit, else: :task end)
@@ -1049,10 +1051,46 @@ defmodule Lagrange.Loop.Watch do
 
   # The watch's own claim on a change whose newest loop was stopped stays held
   # (`coding-loop/FR-395`, `coding-loop/FR-397`): the change waits on it, as on another's.
-  defp claimed(root, live) do
+  # `coding-loop/FR-611`: one event per lapsed claim; `coding-loop/FR-344`:
+  # an idle one is also put to the orchestrator, once.
+  defp claim_lapsed(root, lapsed) do
+    refreshed = if lapsed.time, do: DateTime.to_iso8601(lapsed.time), else: "never"
+
+    Ash.create!(
+      Event,
+      %{
+        repo_root: root,
+        change: lapsed.change,
+        kind: "claim_lapsed",
+        data: %{
+          "holder" => lapsed.holder,
+          "host" => lapsed.host,
+          "reason" => Atom.to_string(lapsed.reason),
+          "head" => lapsed.head,
+          "refreshed" => refreshed
+        }
+      },
+      action: :record
+    )
+
+    if lapsed.reason == :idle do
+      Inbox.open(root, %{
+        kind: "question",
+        addressee: "orchestrator",
+        change: lapsed.change,
+        key: "claim_lapsed:#{lapsed.change}:#{refreshed}",
+        reason:
+          "the claim on #{lapsed.change} by #{lapsed.holder} on #{lapsed.host} lapsed: " <>
+            "last refreshed #{refreshed}; the loop may start #{lapsed.change} again",
+        data: %{"holder" => lapsed.holder, "host" => lapsed.host, "refreshed" => refreshed}
+      })
+    end
+  end
+
+  defp claimed(root, live, lapse) do
     running = for l <- live, c <- l.changes, into: MapSet.new(), do: c
     loop = Claims.loop(root)
-    claims = Claims.read(root)
+    claims = Claims.read(root, lapse)
     stopped = if claims == %{}, do: %{}, else: stopped(root)
 
     for {change, holder} <- claims, reduce: %{} do

@@ -27,6 +27,7 @@ fun Gatehouse.OpenSpec.AshVerify.settings/0
 fun Gatehouse.OpenSpec.AshVerify.settings/1
 fun Gatehouse.OpenSpec.AshVerify.snapshot/3
 fun Gatehouse.OpenSpec.AshVerify.state/1
+fun Gatehouse.OpenSpec.ChangeClaim.refresh/2
 fun Gatehouse.OpenSpec.ChangeShape.tree_findings/1
 fun Gatehouse.OpenSpec.Evidence.write/1
 fun Gatehouse.OpenSpec.GraderRefs.fix/1
@@ -52,6 +53,7 @@ fun Gatehouse.OpenSpec.IdClaims.list/2
 fun Gatehouse.OpenSpec.IdClaims.list/3
 fun Gatehouse.OpenSpec.IdClaims.release/3
 fun Gatehouse.OpenSpec.IdClaims.release/4
+fun Gatehouse.OpenSpec.IdClaims.release/5
 fun Gatehouse.OpenSpec.IdClaims.remote/1
 fun Gatehouse.OpenSpec.IdClaims.replace/5
 fun Gatehouse.OpenSpec.IdClaims.replace/6
@@ -159,6 +161,7 @@ module Gatehouse.OpenSpec.AshSync
 module Gatehouse.OpenSpec.AshVerify
 module Gatehouse.OpenSpec.AshVerify.Solo
 module Gatehouse.OpenSpec.ChangeFiles
+module Gatehouse.OpenSpec.ChangeClaim
 module Gatehouse.OpenSpec.ChangeShape
 module Gatehouse.OpenSpec.Citations
 module Gatehouse.OpenSpec.Consumers
