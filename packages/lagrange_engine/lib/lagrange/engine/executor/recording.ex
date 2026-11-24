@@ -260,6 +260,18 @@ defmodule Lagrange.Engine.Executor.Recording do
     |> Enum.map(&from_artifact/1)
   end
 
+  @doc "The version `executor_id`'s recordings imported for the run were made under, or `nil`."
+  @spec imported_version(Ash.UUID.t(), Ash.UUID.t(), atom()) :: String.t() | nil
+  def imported_version(tenant_id, run_id, executor_id) do
+    executor = to_string(executor_id)
+
+    tenant_id
+    |> for_run(run_id)
+    |> Enum.find_value(fn %{header: header} ->
+      header["executor"] == executor && header["version"]
+    end)
+  end
+
   defp recording_type, do: @type_name
 
   defp git(workspace, args, env \\ []),

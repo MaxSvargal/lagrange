@@ -624,6 +624,7 @@ fun Lagrange.Engine.Executor.Recording.fail_next_put/1
 fun Lagrange.Engine.Executor.Recording.fetch/2
 fun Lagrange.Engine.Executor.Recording.for_run/2
 fun Lagrange.Engine.Executor.Recording.import/2
+fun Lagrange.Engine.Executor.Recording.imported_version/3
 fun Lagrange.Engine.Executor.Recording.miss/2
 fun Lagrange.Engine.Executor.Recording.patch/3
 fun Lagrange.Engine.Executor.Recording.play/1
