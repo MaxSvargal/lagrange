@@ -83,6 +83,12 @@ Same method and oracle as section 2.
   Found 2026-11-06 (SCR-004): the fix is on main; `failures/1` splits on and reads `test`, `property` and `doctest` headings, and the 14 tests of `suite_checks_test.exs` and the 3 of `gatehouse_flake_test.exs` passed; tick once they are rerun on the current base.
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/suite_checks.ex -- failures/1 read `test` headings only, as before
   Caught-by: packages/gatehouse/test/gatehouse/tests/suite_checks_test.exs:215 -- "a failed property and a failed doctest are read as failures, as a failed test is"
+- [ ] 3.14 `packages/gatehouse_openspec/test/gatehouse/open_spec/archive_index_test.exs` "every added id appears in exactly one row's added column", hypothesis H13 (30 runs of fixture writes and reads queued on the VM's one file server against the 60 s timeout). Injection to try: a 500 ms pause in `TreeFixture.put/3`. The fix renders changes held in memory through a disk-free `ArchiveIndex.render_changes/1`. Verify as above, and by the 3.6 pair.
+  Found 2026-11-06 (SCR-005): with the 500 ms pause the old property timed out at 60 s inside `put/3` and the new one passed in 2.0 s; the 5 tests of `archive_index_test.exs` and the 12 of `roadmap_test.exs` passed. `ArchiveIndex.render_changes/1` is on main; tick once the harness and the 3.6 pair are rerun on the current base.
+  Fault-injection: packages/gatehouse_openspec/test/support/tree_fixture.exs -- a 500 ms pause in put/3
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/archive_index_test.exs:104 -- the old property times out at 60 s; the new one passes in 2.0 s
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/archive_index.ex -- row/2 kept only the first id of each column
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/archive_index_test.exs:104 -- "every added id appears in exactly one row's added column"
 
 ## 4. Residual checks of fixed flakes
 
