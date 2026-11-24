@@ -16,8 +16,11 @@ if Mix.env() == :test do
     with a path parameter has no signed-in mount, and no route has an
     other-tenant case: no live view declares a `@resource` to build a record
     from. Each is listed by `__lagrange_underivable__/0`, as is every path in
-    `fixtures:` (a screen whose table a test creates). A signed-in visit is
-    admitted when it answers 200 or redirects anywhere but `sign_in`.
+    `fixtures:` (a screen whose table a test creates), and every route `only:` or
+    `except:` leaves out, each a list of paths or `live_session` names. A
+    signed-in visit passes when it answers 200 or redirects to a path in
+    `admitted:`; any other redirect fails naming the route and where it went. A
+    `use` that derives no example does not compile.
     """
     @moduledoc tier: :extension
 
@@ -32,13 +35,21 @@ if Mix.env() == :test do
       sign_in = Keyword.fetch!(opts, :sign_in)
       fixtures = Keyword.get(opts, :fixtures, [])
       sign_in_as = sign_in_as(opts, __CALLER__)
-      register? = Keyword.get(opts, :register, true)
-      {examples, underivable} = plan(router, requires)
+
+      filters = [
+        only: literal(opts, :only, __CALLER__),
+        except: literal(opts, :except, __CALLER__)
+      ]
+
+      admitted = literal(opts, :admitted, __CALLER__) || []
+      {examples, underivable} = plan(router, requires, filters)
 
       underivable =
         underivable ++
           for path <- fixtures,
               do: {path, "signed in: its table exists only inside the test that uses it"}
+
+      if examples == [], do: derives_nothing!(router, filters, __CALLER__)
 
       tests =
         for {path, kind} <- examples do
@@ -71,7 +82,7 @@ if Mix.env() == :test do
                     conn,
                     @endpoint,
                     unquote(path),
-                    :admitted,
+                    {:admitted, unquote(admitted)},
                     unquote(sign_in)
                   )
                 end
@@ -81,8 +92,10 @@ if Mix.env() == :test do
           [signed_out, signed_in]
         end
 
+      case_opts = [async: true] ++ Keyword.take(opts, [:register])
+
       quote do
-        use unquote(conn_case), async: true, register: unquote(register?)
+        use unquote(conn_case), unquote(case_opts)
 
         @endpoint unquote(endpoint)
 
@@ -93,11 +106,24 @@ if Mix.env() == :test do
       end
     end
 
-    defp sign_in_as(opts, caller) do
-      case Keyword.fetch(opts, :sign_in_as) do
-        {:ok, named} -> Lagrange.Examples.Literal.value(named, caller)
-        :error -> Lagrange.TestKit.SignIn.sign_in_as()
-      end
+    defp sign_in_as(opts, caller),
+      do: literal(opts, :sign_in_as, caller) || Lagrange.TestKit.SignIn.sign_in_as()
+
+    defp literal(opts, key, caller) do
+      with {:ok, ast} <- Keyword.fetch(opts, key),
+           do: Lagrange.Examples.Literal.value(ast, caller),
+           else: (:error -> nil)
+    end
+
+    defp derives_nothing!(router, filters, caller) do
+      given = for {key, names} <- filters, names, do: "#{key}: #{inspect(names)}"
+
+      raise CompileError,
+        file: caller.file,
+        line: caller.line,
+        description:
+          "use Lagrange.Examples.Routes derives no example from #{inspect(router)}" <>
+            if(given == [], do: "", else: " with " <> Enum.join(given, ", "))
     end
 
     @doc false
@@ -106,16 +132,18 @@ if Mix.env() == :test do
     def signed_in(conn, {module, function}, role), do: apply(module, function, [conn, role])
 
     @doc false
-    @spec plan(module(), [term()]) ::
+    @spec plan(module(), [term()], keyword()) ::
             {[{String.t(), :redirects | :mounts}], [{String.t(), String.t()}]}
-    def plan(router, requires) do
+    def plan(router, requires, filters \\ []) do
       results =
         for %{metadata: %{phoenix_live_view: {_view, _action, _opts, session}}, path: path} <-
               Phoenix.Router.routes(router) do
           guarded? = Enum.any?(hooks(session), &(&1 in requires))
           params? = String.contains?(path, ":")
+          left_out = left_out([path, session.name], filters)
 
           cond do
+            left_out -> {nil, [{path, left_out}]}
             guarded? and params? -> {{path, :redirects}, [{path, "signed in: " <> @param_reason}]}
             guarded? -> {{path, :redirects}, []}
             params? -> {nil, [{path, "a public route with " <> @param_reason}]}
@@ -127,12 +155,30 @@ if Mix.env() == :test do
        for({_, entries} <- results, entry <- entries, do: entry)}
     end
 
+    defp left_out(names, filters) do
+      cond do
+        filters[:except] && Enum.any?(names, &(&1 in filters[:except])) ->
+          "left out by except: #{inspect(filters[:except])}"
+
+        filters[:only] && not Enum.any?(names, &(&1 in filters[:only])) ->
+          "left out by only: #{inspect(filters[:only])}"
+
+        true ->
+          nil
+      end
+    end
+
     defp hooks(%{extra: %{on_mount: hooks}}), do: Enum.map(hooks, & &1.id)
     defp hooks(_session), do: []
 
     @doc false
-    @spec run(Plug.Conn.t(), module(), String.t(), :redirects | :mounts | :admitted, String.t()) ::
-            :ok
+    @spec run(
+            Plug.Conn.t(),
+            module(),
+            String.t(),
+            :redirects | :mounts | {:admitted, [String.t()]},
+            String.t()
+          ) :: :ok
     def run(conn, endpoint, path, kind, sign_in) do
       conn = Phoenix.ConnTest.dispatch(conn, endpoint, :get, fill(path))
 
@@ -147,14 +193,15 @@ if Mix.env() == :test do
                   "#{path} signed out: expected a redirect to #{sign_in}, got #{conn.status} #{inspect(location)}"
               )
 
-        :admitted ->
+        {:admitted, admitted} ->
           location = conn |> Plug.Conn.get_resp_header("location") |> List.first()
 
-          unless conn.status == 200 or (conn.status in [301, 302, 303] and location != sign_in),
+          unless conn.status == 200 or (conn.status in 301..303 and location in admitted),
             do:
               raise(ExUnit.AssertionError,
                 message:
-                  "#{path} signed in: expected the route to admit, got #{conn.status} #{inspect(location)}"
+                  "#{path} signed in: expected it to mount or to redirect to one of " <>
+                    "#{inspect(admitted)}, got #{conn.status} #{inspect(location)}"
               )
 
         :mounts ->

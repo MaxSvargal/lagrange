@@ -1,5 +1,5 @@
 defmodule Lagrange.TestKitWeb.Fixture.MemberHook do
-  @moduledoc "The fixture product's members-only gate: a signed-in user bound to a tenant, else `/sign-in`."
+  @moduledoc "The fixture product's members-only gate: a signed-in user bound to a tenant, else `/sign-in`; one whose password expired goes to `/account/password`."
   import Phoenix.Component, only: [assign: 3]
 
   alias Lagrange.Accounts.Binding
@@ -7,7 +7,9 @@ defmodule Lagrange.TestKitWeb.Fixture.MemberHook do
   def on_mount(:required, _params, session, socket) do
     with %{} = user <- socket.assigns[:current_user],
          {:ok, scope} <- Binding.from_session(session, user) do
-      {:cont, assign(socket, :scope, scope)}
+      if session["password_expired"],
+        do: {:halt, Phoenix.LiveView.redirect(socket, to: "/account/password")},
+        else: {:cont, assign(socket, :scope, scope)}
     else
       _refused -> {:halt, Phoenix.LiveView.redirect(socket, to: "/sign-in")}
     end
@@ -53,5 +55,10 @@ defmodule Lagrange.TestKitWeb.Fixture.Members do
     Accounts.membership(member, tenant)
 
     {Lagrange.TestKit.SignIn.sign_in(conn, member, sign_in: :platform), tenant.id}
+  end
+
+  def sign_in_expired(conn, role) do
+    {conn, tenant} = sign_in_as(conn, role)
+    {Plug.Conn.put_session(conn, "password_expired", true), tenant}
   end
 end

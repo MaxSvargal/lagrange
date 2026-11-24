@@ -29,7 +29,9 @@ The web test kits of a Lagrange product, compiled under the test env only.
   guarded one signed in through `sign_in_as: {Module, :function}`, named once in
   `config :lagrange_test_kit_web, sign_in_as:`: called with the conn and the role, it
   answers `{conn, tenant}`. While it is unset each signed-in example carries
-  `@tag signed_in: role` for the product's case.
+  `@tag signed_in: role` for the product's case. A signed-in visit passes on 200 or on a
+  redirect to a path in `admitted:`; `only:` and `except:` take paths or `live_session`
+  names, and `__lagrange_underivable__/0` lists what they leave out.
 - Sign a member in for a LiveView test with
   `Lagrange.TestKit.SignIn.sign_in/3`, or mount at once with
   `Lagrange.TestKit.SignIn.live_as/4` (`require` it first): the conn's

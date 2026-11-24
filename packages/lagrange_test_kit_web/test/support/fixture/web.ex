@@ -108,6 +108,14 @@ defmodule Lagrange.TestKitWeb.Fixture.Router do
       live "/members/me", Lagrange.TestKitWeb.Fixture.MemberLive, :show
     end
   end
+
+  live_session :test_only do
+    scope "/test" do
+      pipe_through :browser
+      live "/notes", Lagrange.TestKitWeb.Fixture.NotesLive, :index
+      live "/notes/all", Lagrange.TestKitWeb.Fixture.NotesLive, :index
+    end
+  end
 end
 
 defmodule Lagrange.TestKitWeb.Fixture.Endpoint do

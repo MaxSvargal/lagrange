@@ -52,6 +52,9 @@ a conn and a role that answers `{conn, tenant}`; a `use` may pass another:
 config :lagrange_test_kit_web, sign_in_as: {MyAppWeb.TestSignIn, :sign_in_as}
 ```
 
+A signed-in example passes on 200 or on a redirect the `use` lists in `admitted: [paths]`; `only:` and
+`except:` take paths or `live_session` names.
+
 The platform accounts' sign-in compiles only in a product that depends on
 `lagrange_web_kit`; without it, a `live_as/4` that would sign in that way fails
 the compile naming the package. The kit brings in none of the platform

@@ -18,6 +18,9 @@
 
 ### Breaking
 
+- A signed-in example of `Lagrange.Examples.Routes` fails on a redirect its `use` does not list in
+  `admitted:`, and a `use` that derives no example does not compile. `only:` and `except:` take paths
+  or `live_session` names (`verification/FR-060`).
 - `lagrange_test_kit_web/*`: a module whose text moduledoc carries no `tier:` tag is
   internal now (`platform/FR-088`, change `state-the-public-surface`), so its
   rows leave `api.snapshot`. A module a product needs is tagged
