@@ -1,20 +1,15 @@
-# protects: testing/FR-1344 - an actor's commit is the gate: the shipped
-# pre-commit hook runs the precommit steps on the staged tree, records the
-# verdict, refuses a red one, reuses a verdict that stands, judges a partly
-# staged commit in a shadow worktree, and runs no step for a person.
-defmodule Gatehouse.GithooksCommitGateTest do
-  use ExUnit.Case, async: true
+defmodule Gatehouse.CommitGateFixture do
+  @moduledoc """
+  The gated Mix project and the commit of the `githooks_commit_gate_*`
+  test parts (`testing/FR-1344`).
+  """
 
+  import ExUnit.Assertions
   import Gatehouse.GitFixture, only: [git!: 2, put!: 3]
 
-  alias Gatehouse.Verdicts
-
-  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
-
   @author ["-c", "user.name=t", "-c", "user.email=t@t"]
-  @moduletag timeout: 900_000
 
-  defp source(value), do: "defmodule Bad do\n  def bad, do: :#{value}\nend\n"
+  def source(value), do: "defmodule Bad do\n  def bad, do: :#{value}\nend\n"
 
   # A gated Mix project on a lane whose precommit has one step, `judge`,
   # failing while `lib/bad.ex` holds `:bad` and recording each run in
@@ -24,7 +19,7 @@ defmodule Gatehouse.GithooksCommitGateTest do
   # untracked: the working tree differs from the staged tree after the
   # first run, and the shadow it clones `_build` into differs too, which
   # is how a shadow once started a shadow per level.
-  defp fixture(root) do
+  def fixture(root) do
     project = Path.join(root, "project")
     ran = Path.join(root, "ran")
     File.mkdir_p!(project)
@@ -99,7 +94,7 @@ defmodule Gatehouse.GithooksCommitGateTest do
 
   # Each commit starts at most two gate VMs, the hook's and its shadow's;
   # the stub `mix` refuses a third, so a recursion fails here and stops.
-  defp commit(%{project: project, bin: bin, gates: gates, root: root}, actor) do
+  def commit(%{project: project, bin: bin, gates: gates, root: root}, actor) do
     File.rm(gates)
 
     env = [
@@ -128,114 +123,18 @@ defmodule Gatehouse.GithooksCommitGateTest do
     result
   end
 
-  defp stage(%{project: project}, text) do
+  def stage(%{project: project}, text) do
     put!(project, "lib/bad.ex", text)
     git!(project, ["add", "lib/bad.ex"])
     String.trim(git!(project, ["write-tree"]))
   end
 
-  defp ran(%{ran: ran}) do
+  def ran(%{ran: ran}) do
     case File.read(ran) do
       {:ok, text} -> String.split(text, "\n", trim: true)
       {:error, :enoent} -> []
     end
   end
 
-  defp commits(%{project: project}), do: git!(project, ["rev-list", "--count", "HEAD"])
-
-  @tag subject: "testing/FR-1344/S1"
-  test "a red step refuses the commit and records the red verdict", %{tmp_dir: root} do
-    fx = fixture(root)
-    tree = stage(fx, source(:bad))
-
-    assert {out, status} = commit(fx, "agent")
-
-    assert status != 0
-    assert commits(fx) == "1\n"
-    assert out =~ "judge"
-    assert out =~ "lib/bad.ex"
-    assert out =~ "gatehouse-commit.log"
-
-    assert %{"status" => "failed", "failed" => [%{"step" => "judge"}]} =
-             Verdicts.fetch(fx.project, tree, "precommit")
-  end
-
-  @tag subject: "testing/FR-1344/S2"
-  test "a green commit is made and records an ok verdict on its tree", %{tmp_dir: root} do
-    fx = fixture(root)
-    _red = stage(fx, source(:bad))
-    assert {_, status} = commit(fx, "agent")
-    assert status != 0
-
-    stage(fx, source(:fixed))
-    assert {out, 0} = commit(fx, "agent")
-
-    assert commits(fx) == "2\n"
-    assert length(ran(fx)) == 2
-    head = String.trim(git!(fx.project, ["rev-parse", "HEAD^{tree}"]))
-    assert %{"status" => "ok"} = Verdicts.fetch(fx.project, head, "precommit"), out
-  end
-
-  @tag subject: "testing/FR-1344/S3"
-  test "a verdict that stands on the staged tree runs no step", %{tmp_dir: root} do
-    fx = fixture(root)
-    tree = stage(fx, source(:fixed))
-    :ok = Verdicts.record(fx.project, %{tree: tree, gate: "precommit", status: "ok"})
-
-    assert {out, 0} = commit(fx, "agent")
-
-    assert out =~ "precommit: passed on tree #{String.slice(tree, 0, 12)}"
-    assert ran(fx) == []
-    assert commits(fx) == "2\n"
-  end
-
-  @tag subject: "testing/FR-1344/S3"
-  test "a red verdict that stands on the staged tree refuses the commit", %{tmp_dir: root} do
-    fx = fixture(root)
-    tree = stage(fx, source(:fixed))
-
-    :ok =
-      Verdicts.record(fx.project, %{
-        tree: tree,
-        gate: "precommit",
-        status: "failed",
-        failed: [%{step: "judge", finding: "lib/bad.ex:2: returns :bad"}]
-      })
-
-    assert {out, status} = commit(fx, "agent")
-
-    assert status != 0
-    assert out =~ "judge: lib/bad.ex:2"
-    assert ran(fx) == []
-    assert commits(fx) == "1\n"
-  end
-
-  @tag subject: "testing/FR-1344/S4"
-  test "an unstaged edit does not reach the verdict", %{tmp_dir: root} do
-    fx = fixture(root)
-    tree = stage(fx, source(:fixed))
-    put!(fx.project, "lib/bad.ex", source(:bad))
-
-    assert {out, 0} = commit(fx, "agent")
-
-    assert commits(fx) == "2\n"
-    assert [dir] = ran(fx)
-    refute Path.expand(dir) == Path.expand(fx.project)
-    assert out =~ "shadow worktree"
-    assert String.trim(git!(fx.project, ["rev-parse", "HEAD^{tree}"])) == tree
-    assert %{"status" => "ok"} = Verdicts.fetch(fx.project, tree, "precommit")
-    assert File.read!(Path.join(fx.project, "lib/bad.ex")) == source(:bad)
-  end
-
-  @tag subject: "testing/FR-1344/S5"
-  test "a commit with no actor runs no step", %{tmp_dir: root} do
-    fx = fixture(root)
-    tree = stage(fx, source(:bad))
-
-    assert {_out, 0} = commit(fx, nil)
-
-    assert commits(fx) == "2\n"
-    assert ran(fx) == []
-    assert Verdicts.fetch(fx.project, tree, "precommit") == nil
-  end
+  def commits(%{project: project}), do: git!(project, ["rev-list", "--count", "HEAD"])
 end
