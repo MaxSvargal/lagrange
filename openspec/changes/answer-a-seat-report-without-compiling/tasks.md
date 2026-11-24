@@ -24,8 +24,9 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit` and fix what it reports. Verify: it exits 0. {no-behavior: gate runs} {tokens: 10000}
+- [x] 4.1 Run `mix precommit` and fix what it reports. Verify: it exits 0. {no-behavior: gate runs} {tokens: 10000}
   Verify: `mix precommit` exits 0 after the citation fix.
+  Verify run 2026-11-24: `lagrange-lane-gate lagrange precommit` on 178 at eb53ce65f, "precommit: green on base main at 8712d72ee", exit 0; `shellcheck`, `ansible_lint`, `role_render` ok; nothing to fix.
 
 ## 5. Adoption
 
