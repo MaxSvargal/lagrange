@@ -6,7 +6,8 @@ The web test kits of a Lagrange product, compiled under the test env only.
 - Write a person's path through a page as a `LagrangeWeb.Journey` in
   `test/<app>_web/journeys/`: `given`, `actor`, then `visit`, `fill`, `press`,
   `answer` and `expect`, one journey per test, keyed
-  `journey:<module>/<name>`; a failure names the step. `lint/1` refuses a
+  `journey:<module>/<name>`; a failure names the step. `actor role` signs every
+  later visit in through `sign_in_as:`; with no `actor` a journey visits signed out. `lint/1` refuses a
   `press` no reachable gate declares. Do not hand-roll a LiveView walk the
   journey can express.
 - `smoke: true` runs a journey in a browser (`:playwright`), under the app's

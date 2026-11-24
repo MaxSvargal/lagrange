@@ -18,9 +18,13 @@
 - `Lagrange.Examples.Routes` takes `records: [param: {Module, :function}]` and then visits a route
   with that path parameter with a record of the signed-in tenant and one of another tenant, which
   must answer not found (`verification/FR-060`).
+- A journey's `actor` signs its visits in through `sign_in_as:`, from the `use` or `config
+  :lagrange_test_kit_web, sign_in_as:` (`verification/FR-034`).
 
 ### Breaking
 
+- A smoke journey with no `actor` visits signed out: `given run:` alone no longer signs the browser in
+  (`verification/FR-034`).
 - A signed-in example of `Lagrange.Examples.Routes` fails on a redirect its `use` does not list in
   `admitted:`, and a `use` that derives no example does not compile. `only:` and `except:` take paths
   or `live_session` names (`verification/FR-060`).

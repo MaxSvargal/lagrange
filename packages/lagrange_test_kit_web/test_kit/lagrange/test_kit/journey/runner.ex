@@ -107,7 +107,12 @@ if Mix.env() == :test do
 
     defp run_state(%{smoke?: smoke?} = state, needs) do
       browser? = smoke? and needs == :browser
-      conn = if browser?, do: state.browser_conn, else: Phoenix.ConnTest.build_conn()
+
+      conn =
+        if browser?,
+          do: state.browser_conn,
+          else: state[:signed_in] || Phoenix.ConnTest.build_conn()
+
       %{state | browser?: browser?, conn: conn}
     end
 
@@ -125,12 +130,23 @@ if Mix.env() == :test do
       end)
     end
 
-    defp apply_state(:actor, [actor], state), do: Map.put(state, :actor, actor)
+    defp apply_state(:actor, [actor], state) do
+      state = Map.put(state, :actor, actor)
+
+      case state.options[:sign_in_as] || Lagrange.TestKit.SignIn.sign_in_as() do
+        nil ->
+          state
+
+        {module, function} ->
+          {conn, tenant} = apply(module, function, [Phoenix.ConnTest.build_conn(), actor])
+          state |> Map.put_new(:tenant, tenant) |> Map.put(:signed_in, conn)
+      end
+    end
 
     defp act(:visit, [:run | _], %{browser?: true, parked: %{gate: %{id: gate_id}}} = state) do
       session =
-        state.conn
-        |> browser_case(state).sign_in(state.tenant)
+        state
+        |> browser_session()
         |> PhoenixTest.visit("#{state.options[:gate_path]}/#{gate_id}")
 
       browser(state, fn -> PhoenixTest.assert_has(session, "[data-phx-main].phx-connected") end)
@@ -153,20 +169,14 @@ if Mix.env() == :test do
     defp act(:visit, [:run | _], state),
       do: fail(state, "visit :run needs a run parked at a gate")
 
-    defp act(:visit, [path | _], %{browser?: true} = state) when is_binary(path) do
-      session =
-        if state[:tenant],
-          do: browser_case(state).sign_in(state.conn, state.tenant),
-          else: state.conn
-
-      Map.put(state, :view, PhoenixTest.visit(session, path))
-    end
+    defp act(:visit, [path | _], %{browser?: true} = state) when is_binary(path),
+      do: Map.put(state, :view, state |> browser_session() |> PhoenixTest.visit(path))
 
     defp act(:visit, [path | _], state) when is_binary(path) do
       conn = Phoenix.ConnTest.dispatch(state.conn, endpoint(state), :get, path)
 
       case Phoenix.LiveViewTest.__live__(conn, path, []) do
-        {:ok, view, _html} -> Map.put(state, :view, view)
+        {:ok, view, _html} -> state |> Map.put(:view, view) |> keep_session(conn)
         {:error, reason} -> fail(state, "visit #{path} was refused: #{inspect(reason)}")
       end
     end
@@ -272,6 +282,16 @@ if Mix.env() == :test do
 
     defp expectation({key, _value}, state),
       do: fail(state, "expect #{key}: is not an expectation this kit knows")
+
+    defp browser_session(%{actor: _actor, tenant: tenant} = state),
+      do: browser_case(state).sign_in(state.conn, tenant)
+
+    defp browser_session(state), do: state.conn
+
+    defp keep_session(%{signed_in: _before} = state, conn),
+      do: %{state | signed_in: conn, conn: conn}
+
+    defp keep_session(state, _conn), do: state
 
     defp endpoint(state), do: Keyword.fetch!(state.options, :endpoint)
     defp browser_case(state), do: Keyword.fetch!(state.options, :browser_case)

@@ -45,7 +45,7 @@ platform accounts' session:
 config :lagrange_test_kit_web, sign_in: {MyAppWeb.TestSignIn, :sign_in}
 ```
 
-`Lagrange.Examples.Routes` signs each signed-in example in through one option, a function of
+`Lagrange.Examples.Routes` and a journey's `actor` sign in through one option, a function of
 a conn and a role that answers `{conn, tenant}`; a `use` may pass another:
 
 ```elixir
