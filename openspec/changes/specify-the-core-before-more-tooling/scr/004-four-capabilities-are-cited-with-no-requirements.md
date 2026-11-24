@@ -1,6 +1,8 @@
 # SCR-004: framework code cites `agents`, `deployment`, `assets` and `api` ids that no spec holds
 
-Status: proposed
+Status: superseded
+
+Superseded 2026-11-24 by person (owner: apply all proposals)
 
 Recommended: draft one adoption change per capability, each orchestrator-approvable, starting with the most cited (`agents/FR-277`, `agents/FR-250`, `agents/FR-272`).
 Covers: ops/baselines/cited_ids.tsv#agents
@@ -43,3 +45,10 @@ Capabilities affected: agents, deployment, assets, api
 ## Alternatives considered
 
 - Rewrite the citations to new ids. Rejected: ids are permanent, and products still cite these.
+
+## Decision
+
+By: person (owner)
+Date: 2026-11-24
+Rationale: superseded; pay-down-the-ratchet-rows (in progress) owns the cited rows: its design D3 adopts, re-cites or drops each unheld id, D7 and D8 list the agents, deployment, assets and api ids to adopt under the same ids, and its tasks 2.2 and 2.4 lower the rows; the rows on main still read agents 683, deployment 42, assets 7 and api 8.
+Superseded-by: change pay-down-the-ratchet-rows (design D3, D7, D8; tasks 2.2, 2.4)
