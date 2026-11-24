@@ -8,25 +8,25 @@ resources: []
 
 scenarios:
   - id: coding-loop/FR-844/S1
-    test: test/lagrange/loop/run_move_test.exs
+    test: test/lagrange/loop/hand_to_lane_test.exs
     app: lagrange_loop
   - id: coding-loop/FR-844/S2
-    test: test/lagrange/loop/run_move_test.exs
+    test: test/lagrange/loop/hand_to_lane_test.exs
     app: lagrange_loop
   - id: coding-loop/FR-845/S1
-    test: test/lagrange/loop/run_balance_test.exs
+    test: test/lagrange/loop/hand_to_lane_rule_test.exs
     app: lagrange_loop
   - id: coding-loop/FR-845/S2
-    test: test/lagrange/loop/run_balance_test.exs
+    test: test/lagrange/loop/hand_to_lane_rule_test.exs
     app: lagrange_loop
   - id: coding-loop/FR-846/S1
-    test: test/lagrange/loop/placement_test.exs
+    test: test/lagrange/loop/remote_loop_word_test.exs
     app: lagrange_loop
   - id: coding-loop/FR-846/S2
-    test: test/lagrange/loop/run_move_test.exs
+    test: test/lagrange/loop/remote_loop_word_test.exs
     app: lagrange_loop
   - id: coding-loop/FR-847/S1
-    test: test/lagrange/loop/run_move_test.exs
+    test: test/lagrange/loop/hand_to_lane_test.exs
     app: lagrange_loop
   - id: coding-loop/FR-847/S2
     test: test/lagrange/loop/status_hosts_test.exs

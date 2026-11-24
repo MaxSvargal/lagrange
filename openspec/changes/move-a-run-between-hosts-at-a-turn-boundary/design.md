@@ -1,122 +1,142 @@
 ## Context
 
-Phase 3 of three. After phase 1 a run's turns can execute on a remote host,
-and after phase 2 a new run is placed by filters and one score. This phase
-moves a running run, at a turn boundary only, when its host stays
-overloaded, and shows the fleet's state.
+Phase 2 of two. Phase 1 (`pool-claude-accounts-and-place-runs-across-the-fleet`)
+lets a harness live on any host of the fleet, each running its workspaces
+on its own host, with the Claude accounts one pool. The owner's answers of
+2026-11-24 (proposal, `## Decisions`) make "move to local" a hand-off to a
+lane on the local harness, never a move to a server, and keep starting a
+remote loop a person's act. This draft hands a run from a slow server to
+such a lane at a turn boundary, by measured thresholds, and shows it.
 
 ## Evidence
 
-MEASURED 2026-11-24 (readings in the phase 1 design's `## Evidence`):
+MEASURED 2026-11-24, read-only, as dev2 on 130.17.17.61:
 
-- 178's lane gate refused runs at load 52.56, 73.91 and 78.92 on 32 cores,
-  and read load 1.91 at 13:54. 130 read 73.43 / 67.64 / 65.67 on 16 cores at
-  the same minute. A run placed on either at start does not stay on the
-  better host for its life.
-- RTT 130 to 178: 41.1 ms average; a new SSH connection 0.80 to 0.97 s; a
-  tree bundle's transport estimated at 1 to 3 s by the route lines of 60
-  gate logs.
-- The warm checkout's build is 428 MB in 19,329 files and its deps 116 MB in
-  10,807 files.
-- Cold start of a worktree: about 8 minutes of `Worktree.prepare` per first
-  run of a product (`openspec/changes/add-a-product-to-a-loop-host/proposal.md:9`).
-  A warm-slot start was not measured on 2026-11-24; task 4.2 measures both.
+- **Servers answer slowly for hours.** 130 read load 73.43 / 67.64 / 65.67
+  on 16 cores at 13:54 MSK (4.6 per core, against the gate ceiling of 1.5
+  and the loop's turn admission of 2.0); 178 refused gates at load 52.56,
+  73.91 and 78.92 on 32 cores and read 1.91 at 13:54. At 18:30 MSK 130 read
+  43.44 / 39.84 / 31.79.
+- **Gate logs of the loop on 130** (`/home/dev1/loops/_loop/gates/*.log`,
+  08:42 to 13:55 MSK, 68 logs, all RESHER): 39 ran on a 178 seat, 16 fell
+  back with `route: check-178 refused the run (exit 1); running here`, 12
+  were decided local by the route and 1 had no route line.
+- **Wall time on a loaded server.** In the 24 h to 05:42 UTC, 99 loop gates
+  on 130 took 327,389 s (mean 3,307 s) and 118 on 178 took 130,573 s (mean
+  1,107 s) (`openspec/changes/route-every-heavy-gate-to-the-gate-host/proposal.md:6`).
+  A turn that runs its gates on a loaded host is about three times slower.
+- **What a hand-off would carry if caches were copied.** One warm Lagrange
+  build is 428 MB in 19,329 files under `_build` and 116 MB in 10,807 files
+  under `deps`; RTT 130 to 178 is 41.1 ms and a new `ssh` connection 0.80
+  to 0.97 s. A hand-off copies neither (D2).
+- **Cold start of a worktree**: about 8 minutes of `Worktree.prepare` per
+  first run of a product
+  (`openspec/changes/add-a-product-to-a-loop-host/proposal.md:9`). A
+  warm-slot start was not measured; task 4.2 measures both.
 
 What exists, cited:
 
-- The keep ref and the park: `openspec/changes/free-the-slots-parked-loops-hold/design.md:49`,
-  `packages/lagrange_loop/lib/lagrange/loop/gc.ex:8-9`; gc after a base
-  move, `openspec/changes/keep-a-hosts-workspace-under-a-ceiling/proposal.md:34`.
-- The reaper: `packages/lagrange_loop/lib/lagrange/loop/reap.ex:36`.
-- Warm slots: `packages/lagrange_loop/lib/lagrange/loop/slot.ex:3`,
-  `packages/lagrange_loop/lib/lagrange/loop/warm.ex:260`, the pool size per
-  host, `openspec/changes/size-the-warm-slot-pool-from-the-host/proposal.md:16`;
-  the readiness check, `packages/lagrange_loop/lib/lagrange/loop/ready.ex:25`.
-- The disk floor on 130: `openspec/changes/reclaim-the-build-caches-of-long-parked-worktrees-and-hold-new-runs-at-a-disk-floor/proposal.md:3-5`;
-  readiness before a seat, `openspec/changes/admit-only-ready-worktrees/proposal.md:17`.
-- The Mac: `openspec/changes/detach-a-remote-gate-run-and-attach-by-id/proposal.md:3-14`,
-  `openspec/changes/admit-coders-and-agents-by-measured-load/proposal.md:17-21`.
+- The keep ref and park: `packages/lagrange_loop/lib/lagrange/loop/reap.ex:12`,
+  `packages/lagrange_loop/lib/lagrange/loop/gc.ex:8-9`,
+  `openspec/changes/free-the-slots-parked-loops-hold/design.md:49`.
+- The reaper's return to `waiting`: `packages/lagrange_loop/lib/lagrange/loop/reap.ex:36`;
+  withdrawal of a parked run of a closed task,
+  `openspec/changes/end-and-repair-parked-runs/proposal.md:42`.
+- The lane start on a host and its record: `coding-loop/FR-830`,
+  `coding-loop/FR-831`,
+  `openspec/changes/start-a-lane-agent-on-a-host-from-a-brief/proposal.md:17`.
+- Warm slots and readiness: `packages/lagrange_loop/lib/lagrange/loop/slot.ex:3`,
+  `packages/lagrange_loop/lib/lagrange/loop/warm.ex:260`,
+  `packages/lagrange_loop/lib/lagrange/loop/ready.ex:25`; the disk floor,
+  `openspec/changes/reclaim-the-build-caches-of-long-parked-worktrees-and-hold-new-runs-at-a-disk-floor/proposal.md:3-5`.
+- The load ceiling and the turn admission:
+  `openspec/changes/admit-coders-and-agents-by-measured-load/proposal.md:7-16`.
 
 ## Decisions
 
-### D1. When a move may happen
+### D1. When a hand-off may happen
 
-Options: (a) any time, killing the turn; (b) at a turn boundary (recommended);
-(c) only at a park. Recommendation: (b). A turn owns a session, child
-processes and maybe a gate seat; killing it wastes the turn and risks a half
-written tree. A park is too rare to balance. At a boundary the run's state is
-its ref plus its record, both already on the loop host.
+Options: (a) any time, killing the turn; (b) at a turn boundary
+(recommended); (c) only at a park. Recommendation: (b). A turn owns a
+session, child processes and maybe a gate seat; killing it wastes the turn
+and risks a half-written tree. A park is too rare to help a slow server. At
+a boundary the run's state is its ref plus its record.
 
-### D2. What moves and what is rebuilt
+### D2. What is handed off and what is rebuilt
 
-- **Uncommitted work** goes through the keep ref `refs/loop/<run>/<task>`,
-  written as the park writes it and pushed to the canonical mirror with
-  `--force-with-lease` (phase 1, `coding-loop/FR-839`). The target fetches
-  it from its cache or, if the cache lags, from the canonical mirror.
-- **Build caches** are taken from the target's warm slot of the run's lock
-  key, else built cold. They are never copied: 544 MB in about 30,000 files
-  per worktree over a link whose throughput is unmeasured, absolute paths in
-  the build, and links a clone must resolve
-  (`resolve-a-cloned-builds-links`, archived).
-- **The agent session** is not carried. The next turn starts a new session
-  with the runner's handoff prompt, the same text a resumed turn gets. Session
-  files may hold tool output from the source host and stay there.
-- **The source worktree** is freed only after the target's first turn has
-  started; until then the source keeps it, so a failed move costs nothing
-  but time.
+- **Uncommitted work** goes through the keep ref, written as the reaper
+  writes it and pushed to the canonical mirror (`deployment/FR-588`) with
+  `--force-with-lease`. The lane's branch starts at that ref, fetched from
+  the local host's cache or, if the cache lags, from the canonical mirror.
+- **Build caches** come from the local host's warm slot of the run's lock
+  key, else a cold build. They are never copied: 544 MB in about 30,000
+  files, absolute paths in the build.
+- **The agent session** is not carried. The lane's brief is the run's
+  handoff prompt (the text a resumed turn gets) and the run's remaining
+  tasks, so the lane starts a new session.
+- **The server worktree** is freed only after the lane's agent has started
+  (its `lanes.tsv` row of `coding-loop/FR-831` exists and the process
+  lives); until then a failed hand-off costs only time.
 
-### D3. When balancing moves a run
+### D3. When a run is handed off
 
-Options: (a) every reading; (b) thresholds with dwell and a cost gate
-(recommended); (c) only on a person's command. Recommendation: (b), with all
-of: the run's host over its ceiling for three readings over 10 min, another
-admitted host lower by at least 0.5 per core projected, at least 30 min on
-the current host, no move in the last hour, and the measured move cost of the
-product (median of its last moves, else 8 min cold) under a quarter of the
-run's expected remaining turn time (median turn time times remaining tasks).
-`mix lagrange.loop move RUN HOST` is not added: a person changes the
-placement setting instead, and the next boundary applies it.
+Options: (a) every reading over the ceiling; (b) thresholds with dwell and
+a cost gate (recommended); (c) only on a person's command. Recommendation:
+(b), all of:
 
-### D4. The workstation (the Mac)
+- the server is slow: its projected load per core (five-minute load plus
+  one run's measured cores, over cores) over its ceiling at three readings
+  spanning at least 10 min, or the run's last two turns each over twice the
+  product's median turn wall time;
+- the local harness host's projected load per core is lower than the
+  server's by at least 0.5, and it admits a lane (disk floor, an account of
+  the pool signed in there and not held, its lane count under its limit);
+- the run has been on its server at least 30 min;
+- the product's measured hand-off cost (median of its last 5, else 480 s
+  cold) is under a quarter of the run's expected remaining turn time
+  (median turn time times remaining tasks).
 
-The Mac is local to the person, not to the loop. It counts as a placement
-target only for a run a person started attended from a session on it, while
-that session is open. Its limits: it sleeps, its network changes (a Wi-Fi
-handover killed every remote prepush on 2026-11-20), its sign-in is the
-person's own and short-lived, and its load is often over its ceiling. A sleep
-or a lost link is the phase 1 link fault: the run waits and its next turn
-goes to a server host. The Mac never holds a canonical mirror.
+A run is handed off at most once; it never comes back automatically. The
+server and the local host being the same host ends the check at once.
 
-### D5. Failure during a move
+### D4. The remote loop is the person's (answer 2)
 
-- **The target dies before its first turn starts**: the source worktree is
-  still there; the run continues on the source at the next boundary.
-- **The source dies after the push**: nothing is lost; the ref is on the
-  canonical mirror.
-- **The source dies before the push**: the move had not started; the run is
-  reaped and restarts from its last pushed ref (phase 1).
-- **A full disk on the target**: the readiness check refuses; no move.
-- **Backups**: the canonical mirror holds every turn's end state; host
-  backups do not cover worktrees, and with a turn-end push they need not.
+No automatic path goes from local to remote. The reaper skips runs parked
+`handed_to_lane`. A lane's hand-back goes to review and lands like any
+lane's; when its tasks close, the parked run is withdrawn by
+`coding-loop/FR-504`. When the local harness itself is over its ceiling,
+the watch moves nothing and sends one notice per product per hour naming
+the readings and the command the person may run to start the remote loop;
+it never runs it.
 
-### D6. What the console shows
+### D5. Failure during a hand-off
 
-Each move is a run event `run_moved` with source, target, reason, the
-readings that decided it, and the cost split into push, fetch, ready and
-first-turn start. `mix lagrange.loop status --hosts` prints per host the
-projected load per core, the ceiling, running turns, free gate seats and
-free disk, from the same readings placement used. The run row's
-`executor_host` (phase 1) and the move events give each run's history.
+- **The lane fails to start** (refused admission, no account, disk floor):
+  the server worktree is still there; the next turn runs on the server and
+  the run log names the refusal.
+- **The server dies after the push**: nothing is lost; the ref is on the
+  canonical mirror and the lane continues.
+- **The server dies before the push**: the hand-off had not started; the
+  reaper handles the run as today.
+- **Unpushed work**: at most one turn, as today.
+
+### D6. What the person sees
+
+`run_handed_to_lane` with server, local host, lane name, reason, readings
+and the cost split into push, lane start and first-turn start; the lane's
+`lanes.tsv` row names the run it came from. `mix lagrange.loop status
+--hosts` prints per harness host the projected load per core, the ceiling,
+running turns, lanes and free disk, from the same readings D3 used.
 
 ## Risks / Trade-offs
 
-- [Moves thrash] → dwell 30 min, one move per hour, 0.5 per core margin.
-- [A move's new session costs tokens] → the cost gate counts time only;
-  open question 1 asks the person for a token bound.
-- [Two worktrees of one run during a move] → the source is idle; only the
-  lease holder may push.
+- [A hand-off's new session costs tokens] → once per run; open question 2.
+- [Lanes pile up on the local harness] → the lane admission of D3 refuses
+  over its limit, and the run stays on its server.
+- [Two worktrees of one run during a hand-off] → the server one is idle;
+  only the lease holder may push.
 
 ## Migration Plan
 
-`loop: [moves:]` defaults to `false` for one week after the change lands, so
-phase 3's events and status come first; a person turns moves on.
+`loop: [hand_to_lane:]` is unset by default, so events and `status --hosts`
+come first; a person sets it per product.
