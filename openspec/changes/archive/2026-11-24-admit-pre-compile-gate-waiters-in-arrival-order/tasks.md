@@ -13,7 +13,8 @@ Decision: a slot record that cannot be written no longer stops the run; the hold
 
 ## 2. Measure
 
-- [ ] 2.1 {no-behavior: measurement} After 1.1 reaches the Mac seat, for one week, compare the `gate slot: ... waits` lines with the slot records. Oracle: no waiter took a slot while an older live waiter of a kind that could use it was waiting. Write the count with `MEASURED <date>` in `docs/agents/measurements.md`. {tokens: 8000}
+- [x] 2.1 {no-behavior: superseded} After 1.1 reaches the Mac seat, for one week, compare the `gate slot: ... waits` lines with the slot records. Oracle: no waiter took a slot while an older live waiter of a kind that could use it was waiting. Write the count with `MEASURED <date>` in `docs/agents/measurements.md`. {tokens: 8000}
+Decision: superseded by admit-every-gate-run-through-one-seat, which replaces the gate slot with the seat and measures admission in its own task 3.2; the operator closed this change in chat on 2026-11-24.
 
 ## 3. Gates
 
