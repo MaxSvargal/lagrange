@@ -13,4 +13,5 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix precommit` (Bash timeout 600000), `mix openspec.check` and `openspec validate share-the-test-pass-store-across-a-hosts-seats --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic}
+- [x] 2.1 Run `mix precommit` (Bash timeout 600000), `mix openspec.check` and `openspec validate share-the-test-pass-store-across-a-hosts-seats --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic}
+  Verify: `precommit` through `lagrange-lane-gate lagrange precommit` on 178 at eb53ce65f, "precommit: green on base main at 8712d72ee", exit 0 (two earlier tries at 27bc1cf97 exited 75, host busy); `mix openspec.check` exit 0; `openspec validate --strict` valid.
