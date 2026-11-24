@@ -27,10 +27,10 @@
 
 ## 2. Console
 
-- [ ] 2.1 After 1.4, write `monitoring-console/FR-021/S1` and `S2` first in `apps/lagrange_console/test/lagrange_console_web/overview_test.exs`; red with the fixed mark. Then show the last `deploy.run` per target on Overview with its outcome and age, and an empty state naming why when none was reported. Verify S1 and S2. Oracle: a running deploy shows as running, not as its previous outcome. {tokens: 25000}
-  Verify: `cd apps/lagrange_console && mix test test/lagrange_console_web/overview_test.exs`.
-  Fault-injection: apps/lagrange_console/lib/lagrange_console_web/live/overview_live.ex -- the first deploy per target shown instead of the last
-  Caught-by: apps/lagrange_console/test/lagrange_console_web/overview_test.exs -- "Deploys shows the last deploy per target"
+- [x] 2.1 After 1.4, write `monitoring-console/FR-021/S1` and `S2` first in `apps/lagrange_console/test/lagrange_console_web/overview_test.exs`; red with the fixed mark. Then show the last `deploy.run` per target on Overview with its outcome and age, and an empty state naming why when none was reported. Verify S1 and S2. Oracle: a running deploy shows as running, not as its previous outcome. {tokens: 25000}
+  Verify: `cd apps/lagrange_console && mix test test/lagrange_console_web/overview_test.exs` (5 tests, 0 failures).
+  Fault-injection: apps/lagrange_console/lib/lagrange_console/work.ex (`Work.deploys/3`, read by overview_live.ex) -- the first deploy per target shown instead of the last
+  Caught-by: apps/lagrange_console/test/lagrange_console_web/overview_test.exs:91 -- "Deploys shows the last deploy per target"
 - [ ] 2.2 After 1.5, write `monitoring-console/FR-022/S1` and `S2` first in `apps/lagrange_console/test/lagrange_console_web/overview_test.exs`; red with the fixed marks. Then fill the land queue's "Cheap checks" with the landing entry's steps and their times from its changes, and "Recent" with the outcomes closed in the last 24 hours. Verify S1 and S2. Oracle: a `waiting` outcome is not shown as landed. {tokens: 30000}
   Verify: `cd apps/lagrange_console && mix test test/lagrange_console_web/overview_test.exs`.
   Fault-injection: apps/lagrange_console/lib/lagrange_console/work.ex -- every closed entry counted as landed

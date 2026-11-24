@@ -2,7 +2,8 @@ defmodule LagrangeConsoleWeb.OverviewLive do
   @moduledoc """
   Overview (`monitoring-console/FR-001`, `FR-008`, `FR-010`): each machine
   with its load and its actors' running work, the land queues, what waits,
-  a timeline of the last hours and CPU and memory per machine.
+  a timeline of the last hours, CPU and memory per machine, and the last
+  deploy per target (`monitoring-console/FR-021`).
   """
   use LagrangeConsoleWeb, :live_view
 
@@ -64,6 +65,7 @@ defmodule LagrangeConsoleWeb.OverviewLive do
       figures: figures,
       runs: runs,
       land: Work.land(states, scope),
+      deploys: Work.deploys(states, scope, now),
       waits: Waits.summary(waits),
       timeline: Work.timeline(changes, states, socket.assigns.hours, scope, now),
       projects: Work.projects(states, socket.assigns.seen),
@@ -211,12 +213,31 @@ defmodule LagrangeConsoleWeb.OverviewLive do
           <div class="ph">
             <h2>Deploys</h2><span class="sub">last per target</span>
           </div>
-          <div class="pb"><Parts.miss /></div>
+          <div class="pb">
+            <table :if={@deploys != []} class="t">
+              <tr :for={d <- @deploys} data-target={d.target}>
+                <td>{d.target}</td>
+                <td data-status class={"st-#{d.status}"}>{deploy_status(d.status)}</td>
+                <td data-sha>{d.sha && String.slice(d.sha, 0, 12)}</td>
+                <td data-age>{Parts.ago(d.at, @now)}</td>
+              </tr>
+            </table>
+            <p :if={@deploys == []} class="muted">
+              {gettext("No deploy reported in 30 days. Deploys come from %{command}.",
+                command: "mix host.deploy"
+              )}
+            </p>
+          </div>
         </div>
       </div>
     </Layouts.app>
     """
   end
+
+  defp deploy_status("running"), do: gettext("running")
+  defp deploy_status("ok"), do: gettext("ok")
+  defp deploy_status("failed"), do: gettext("failed")
+  defp deploy_status(other), do: other
 
   defp bar(from, to, hours, now) do
     window = hours * 3600

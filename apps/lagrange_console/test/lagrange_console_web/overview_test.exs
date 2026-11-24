@@ -74,4 +74,45 @@ defmodule LagrangeConsoleWeb.OverviewTest do
     send(view.pid, :reload)
     assert has_element?(view, ~s(#machine-dev1 [data-run="t9"]))
   end
+
+  @tag scenario: "monitoring-console/FR-021/S1"
+  test "Deploys shows the last deploy per target", %{conn: conn} do
+    yesterday = DateTime.add(DateTime.utc_now(), -86_400)
+    hour_ago = DateTime.add(DateTime.utc_now(), -3600)
+    mac = source("mac") |> received()
+    ws = source("ws") |> received()
+
+    deploy(mac, "staging", %{"status" => "ok", "sha" => "aaa111"}, yesterday)
+    deploy(ws, "staging", %{"status" => "running", "sha" => "bbb222"}, DateTime.utc_now())
+    deploy(mac, "prod", %{"status" => "failed", "sha" => "ccc333"}, hour_ago)
+
+    html = conn |> operator_conn() |> get(~p"/") |> html_response(200)
+
+    assert text(html, ~s(#deploys [data-target="staging"] [data-status])) == "running"
+    assert text(html, ~s(#deploys [data-target="staging"] [data-sha])) == "bbb222"
+    assert text(html, ~s(#deploys [data-target="prod"] [data-status])) == "failed"
+    assert text(html, ~s(#deploys [data-target="prod"] [data-age])) == "1 h ago"
+    assert count(html, "#deploys .miss") == 0
+  end
+
+  @tag scenario: "monitoring-console/FR-021/S2"
+  test "Deploys says no deploy was reported", %{conn: conn} do
+    source("mac") |> received()
+    html = conn |> operator_conn() |> get(~p"/") |> html_response(200)
+
+    assert text(html, "#deploys .pb") =~ "No deploy reported in 30 days"
+    assert text(html, "#deploys .pb") =~ "mix host.deploy"
+    assert count(html, "#deploys .miss") == 0
+  end
+
+  defp deploy(source, target, value, at) do
+    since = at |> DateTime.add(-60) |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+
+    state(
+      source,
+      "deploy.run/#{source.name}/#{target}",
+      Map.merge(%{"target" => target, "repo" => "lagrange", "since" => since}, value),
+      at
+    )
+  end
 end

@@ -270,6 +270,33 @@ defmodule LagrangeConsole.Work do
     |> Enum.sort_by(& &1.repo)
   end
 
+  @deploy_days 30
+
+  @doc """
+  The last `deploy.run` per target reported in the last 30 days, by target
+  (`monitoring-console/FR-021`): its status (`running`, `ok` or `failed`), its
+  release and the time its age counts from, the start while it runs and the
+  end once it ended.
+  """
+  @spec deploys([struct()], String.t() | nil, DateTime.t()) :: [map()]
+  def deploys(states, scope, now) do
+    from = DateTime.add(now, -@deploy_days * 86_400)
+
+    states
+    |> Enum.filter(
+      &(&1.subject_kind == "deploy.run" and DateTime.after?(&1.changed_at, from) and
+          (scope == nil or &1.value["repo"] == scope))
+    )
+    |> Enum.group_by(&(&1.value["target"] || last(&1.subject_key)))
+    |> Enum.map(fn {target, all} ->
+      %{value: v, changed_at: changed_at} = Enum.max_by(all, & &1.changed_at, DateTime)
+      at = if v["status"] == "running", do: v["since"], else: v["until"]
+
+      %{target: target, status: v["status"], sha: v["sha"], at: parse(at) || changed_at}
+    end)
+    |> Enum.sort_by(& &1.target)
+  end
+
   @doc """
   The runs of the last `hours`: each running subject now, and each run
   subject that changed in the window, with its start, its end (`nil` while
