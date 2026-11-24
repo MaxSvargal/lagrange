@@ -69,6 +69,18 @@ if Mix.env() == :test do
           gate_path: "/workspace/test/gates",
           root: Path.expand("..", __DIR__)
 
+    `press` takes a gate action's name, or on any page a CSS selector or `text:`,
+    the text of the one button that reads it, and submits the form that holds
+    the control with the values `fill` gave (a control in none is clicked).
+    `expect shows:` and `hides:` take `text:` as well as a selector:
+
+        journey :ends_the_other_session do
+          actor :member
+          visit "/members/sessions"
+          press text: "End session"
+          expect shows: [text: "1 session"]
+        end
+
     A missing `endpoint:`, or the case module a journey runs in, is a
     `CompileError` naming it.
     """
@@ -284,6 +296,7 @@ if Mix.env() == :test do
             pipeline != nil,
             {verb, [action | _]} <- steps,
             verb in [:press, :answer],
+            is_atom(action),
             action not in Lagrange.Engine.Test.actions(pipeline),
             do:
               "journey #{inspect(name)}: #{verb} #{inspect(action)}: no gate " <>

@@ -20,6 +20,8 @@
   must answer not found (`verification/FR-060`).
 - A journey's `actor` signs its visits in through `sign_in_as:`, from the `use` or `config
   :lagrange_test_kit_web, sign_in_as:` (`verification/FR-034`).
+- A journey's `press` takes a CSS selector or `text:` on any page and submits the form that holds the
+  control with `fill`'s values; `expect shows:` and `hides:` take `text:` (`verification/FR-034`).
 
 ### Breaking
 

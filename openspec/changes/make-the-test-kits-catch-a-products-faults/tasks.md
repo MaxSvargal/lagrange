@@ -58,8 +58,10 @@
 - [x] 6.1 Add a sessions screen to the package's fixture web app: the member's current session and one other with an `End session` button (`verification/FR-034/S5`). {no-behavior: a fixture screen, used by 6.2 and 6.3}
 - [x] 6.2 Sign the actor in for live and browser visits (D7); write `verification/FR-034/S4` in `packages/lagrange_test_kit_web/test/lagrange/test_kit/journey/product_screen_test.exs`; verify it and `S1` to `S3` pass; oracle: a runner that builds a fresh conn per live run fails S4's first visit with a redirect to sign-in.
   Fault-injection: packages/lagrange_test_kit_web/test_kit/lagrange/test_kit/journey/runner.ex -- run_state/2 built a fresh conn per live run
-  Caught-by: packages/lagrange_test_kit_web/test/lagrange/test_kit/journey/product_screen_test.exs:46 -- "every visit after the actor is signed in, through one sign-in"
-- [ ] 6.3 Let `press` take a selector or `text:` and `expect` take text (D7); write `verification/FR-034/S5` and `S6` in the same file; verify they pass; oracle: a screen whose `End session` handler ends no session leaves `2 sessions` drawn and fails S5's expect.
+  Caught-by: packages/lagrange_test_kit_web/test/lagrange/test_kit/journey/product_screen_test.exs:104 -- "every visit after the actor is signed in, through one sign-in"
+- [x] 6.3 Let `press` take a selector or `text:` and `expect` take text (D7); write `verification/FR-034/S5` and `S6` in the same file; verify they pass; oracle: a screen whose `End session` handler ends no session leaves `2 sessions` drawn and fails S5's expect.
+  Fault-injection: packages/lagrange_test_kit_web/test/support/fixture/member.ex -- the sessions screen's End session handler ended no session
+  Caught-by: packages/lagrange_test_kit_web/test/lagrange/test_kit/journey/product_screen_test.exs:165 -- "a product's own control is pressed: ends_the_other_session"
 
 ## 7. RESHER's faults
 

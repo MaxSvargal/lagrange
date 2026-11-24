@@ -35,6 +35,64 @@ defmodule Lagrange.TestKit.Journey.ProductScreenTest do
       do: assert(conn |> get("/members/me") |> html_response(200) =~ "@")
   end
 
+  defmodule Presses do
+    use LagrangeWeb.Journey,
+      register: false,
+      sign_in_as: {Fixture.Members, :sign_in_as}
+
+    journey :ends_the_other_session do
+      actor :member
+      visit "/members/sessions"
+      expect shows: [text: "2 sessions"], hides: [text: "1 session"]
+      press text: "End session"
+      expect shows: [text: "1 session"], hides: [text: "End session"]
+    end
+
+    journey :ends_it_by_selector do
+      actor :member
+      visit "/members/sessions"
+      press "[phx-value-id=other]"
+      expect shows: [text: "1 session"]
+    end
+
+    journey :names_this_session do
+      actor :member
+      visit "/members/sessions"
+      fill name: "Desk"
+      press text: "Name this session"
+      expect shows: [text: "Desk"], hides: [text: "This browser"]
+    end
+
+    journey :names_it_inline do
+      actor :member
+      visit "/members/sessions"
+      press text: "Name this session", name: "Desk"
+      expect shows: [text: "Desk"]
+    end
+
+    journey :presses_nothing_drawn do
+      actor :member
+      visit "/members/sessions"
+      press text: "Sign out everywhere"
+    end
+
+    journey :presses_one_of_many do
+      actor :member
+      visit "/members/sessions"
+      press "button"
+    end
+
+    journey :expects_no_sessions do
+      actor :member
+      visit "/members/sessions"
+      expect shows: [text: "No sessions"]
+    end
+  end
+
+  defp failure(journey, context) do
+    assert_raise(ExUnit.AssertionError, fn -> run(Presses, journey, context) end).message
+  end
+
   defp run(suite, journey, context) do
     key = "journey:#{inspect(suite)}/#{journey}"
     test = Enum.find(suite.__ex_unit__().tests, &(&1.tags.subject == key))
@@ -94,5 +152,37 @@ defmodule Lagrange.TestKit.Journey.ProductScreenTest do
 
     LagrangeWeb.Journey.Runner.run(:signed_in, [{:actor, [:member]}, visit], context)
     assert_received {:browser_signed_in, tenant} when is_binary(tenant)
+  end
+
+  for journey <- [
+        :ends_the_other_session,
+        :ends_it_by_selector,
+        :names_this_session,
+        :names_it_inline
+      ] do
+    @tag scenario: "verification/FR-034/S5"
+    @tag subject: "verification/FR-034/S5/#{journey}"
+    test "a product's own control is pressed: #{journey}", %{conn: conn} do
+      run(Presses, unquote(journey), %{conn: conn})
+    end
+  end
+
+  @tag scenario: "verification/FR-034/S6"
+  @tag subject: "verification/FR-034/S6/missing-text-names-the-step"
+  test "a missing text fails naming the journey, the text and the step", %{conn: conn} do
+    pressed = failure(:presses_nothing_drawn, %{conn: conn})
+    assert pressed =~ "journey :presses_nothing_drawn, step 2"
+    assert pressed =~ "Sign out everywhere"
+
+    expected = failure(:expects_no_sessions, %{conn: conn})
+    assert expected =~ "journey :expects_no_sessions, step 2"
+    assert expected =~ "No sessions"
+  end
+
+  @tag subject: "verification/FR-034/a-press-needs-one-control"
+  test "a press that names more than one control fails naming it and the step", %{conn: conn} do
+    message = failure(:presses_one_of_many, %{conn: conn})
+    assert message =~ "journey :presses_one_of_many, step 2"
+    assert message =~ "2 are drawn"
   end
 end

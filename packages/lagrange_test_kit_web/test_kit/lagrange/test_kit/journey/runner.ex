@@ -20,6 +20,7 @@ if Mix.env() == :test do
 
     require Logger
 
+    alias LagrangeWeb.Journey.Control
     alias LagrangeWeb.Journey.RunHost
 
     @sessions {__MODULE__, :sessions}
@@ -184,6 +185,12 @@ if Mix.env() == :test do
     defp act(:fill, [values], state),
       do: %{state | fills: Map.merge(state.fills, stringify(values))}
 
+    defp act(:press, [control | _] = args, state) when is_binary(control) or is_list(control) do
+      {target, values} = Control.target(args)
+      press(target, Map.merge(state.fills, stringify(Keyword.drop(values, @meta))), state)
+      %{state | fills: %{}}
+    end
+
     defp act(verb, [action | rest], %{browser?: true} = state) when verb in [:press, :answer] do
       values = Map.merge(state.fills, stringify(Keyword.drop(List.first(rest) || [], @meta)))
 
@@ -241,14 +248,49 @@ if Mix.env() == :test do
       state
     end
 
+    defp press(target, values, %{browser?: true} = state) do
+      browser(state, fn ->
+        for {field, value} <- values do
+          browser_case(state).fill_selector(state.view, "[name='#{field}']", to_string(value))
+        end
+
+        case target do
+          {:text, label} -> PhoenixTest.click_button(state.view, label)
+          css -> browser_case(state).click_selector(state.view, css)
+        end
+      end)
+    end
+
+    defp press(target, values, %{view: view} = state) do
+      case Control.find(render(view), target) do
+        {:ok, {:submit, selector, own}} ->
+          view |> form(selector, values) |> render_submit(own)
+
+        {:ok, {:click, selector, filter}} ->
+          view |> element(selector, filter) |> render_click()
+
+        {:error, reason} ->
+          fail(state, "press #{named(target)}: #{reason}")
+      end
+    rescue
+      error in ArgumentError ->
+        fail(state, "press #{named(target)}: #{Exception.message(error)}")
+    end
+
+    defp press(target, _values, state),
+      do: fail(state, "press #{named(target)}: no page was visited")
+
+    defp named({:text, label}), do: "text: #{inspect(label)}"
+    defp named(css), do: inspect(css)
+
     defp expectation({:shows, things}, %{browser?: true} = state) do
       for thing <- List.wrap(things),
-          do: browser(state, fn -> PhoenixTest.assert_has(state.view, selector(thing)) end)
+          do: browser(state, fn -> assert_drawn(state.view, selector(thing)) end)
     end
 
     defp expectation({:hides, things}, %{browser?: true} = state) do
       for thing <- List.wrap(things),
-          do: browser(state, fn -> PhoenixTest.refute_has(state.view, selector(thing)) end)
+          do: browser(state, fn -> refute_drawn(state.view, selector(thing)) end)
     end
 
     defp expectation({:decided, action}, %{browser?: true, view: session} = state) do
@@ -258,13 +300,13 @@ if Mix.env() == :test do
 
     defp expectation({:shows, things}, state) do
       for thing <- List.wrap(things),
-          !has_element?(state.view, selector(thing)),
+          !drawn?(state.view, selector(thing)),
           do: fail(state, "expect shows #{inspect(thing)}: it is not drawn")
     end
 
     defp expectation({:hides, things}, state) do
       for thing <- List.wrap(things),
-          has_element?(state.view, selector(thing)),
+          drawn?(state.view, selector(thing)),
           do: fail(state, "expect hides #{inspect(thing)}: it is drawn")
     end
 
@@ -283,6 +325,15 @@ if Mix.env() == :test do
     defp expectation({key, _value}, state),
       do: fail(state, "expect #{key}: is not an expectation this kit knows")
 
+    defp drawn?(view, {css, text}), do: has_element?(view, css, text)
+    defp drawn?(view, css), do: has_element?(view, css)
+
+    defp assert_drawn(session, {css, text}), do: PhoenixTest.assert_has(session, css, text: text)
+    defp assert_drawn(session, css), do: PhoenixTest.assert_has(session, css)
+
+    defp refute_drawn(session, {css, text}), do: PhoenixTest.refute_has(session, css, text: text)
+    defp refute_drawn(session, css), do: PhoenixTest.refute_has(session, css)
+
     defp browser_session(%{actor: _actor, tenant: tenant} = state),
       do: browser_case(state).sign_in(state.conn, tenant)
 
@@ -300,6 +351,7 @@ if Mix.env() == :test do
     defp selector({:field, name}), do: "[data-part='gate-field'][data-field='#{name}']"
     defp selector({:option, id}), do: "[data-part='gate-option'][data-option='#{id}']"
     defp selector({:part, part}), do: "[data-part='#{part}']"
+    defp selector({:text, text}), do: {"*", text}
     defp selector(css) when is_binary(css), do: css
 
     defp field_control(field) do

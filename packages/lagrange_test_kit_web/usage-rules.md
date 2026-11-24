@@ -7,7 +7,10 @@ The web test kits of a Lagrange product, compiled under the test env only.
   `test/<app>_web/journeys/`: `given`, `actor`, then `visit`, `fill`, `press`,
   `answer` and `expect`, one journey per test, keyed
   `journey:<module>/<name>`; a failure names the step. `actor role` signs every
-  later visit in through `sign_in_as:`; with no `actor` a journey visits signed out. `lint/1` refuses a
+  later visit in through `sign_in_as:`; with no `actor` a journey visits signed out.
+  `press` takes a gate action, a CSS selector or `text: "End session"` (the one button that
+  reads it) and submits the form that holds it with `fill`'s values; `expect shows:` and
+  `hides:` take `text:` too. `lint/1` refuses a
   `press` no reachable gate declares. Do not hand-roll a LiveView walk the
   journey can express.
 - `smoke: true` runs a journey in a browser (`:playwright`), under the app's
