@@ -104,7 +104,7 @@ defmodule LagrangeTestKit.TenantIsolation do
            do: "#{inspect(resource)} #{inspect(action)} (#{type})"
          ) do
       [] when checked == [] ->
-        empty("checked no action", domains, skipped)
+        empty("tenant isolation: no action was checked", domains, skipped)
 
       [] ->
         %{checked: checked, skipped: skipped}
@@ -142,12 +142,15 @@ defmodule LagrangeTestKit.TenantIsolation do
     skipped = for {:skipped, resource, reason} <- results, do: {resource, reason}
     checked = for {:refused, resource, read} <- results, do: {resource, read}
 
+    for resource <- global,
+        do: IO.puts("tenant required: #{inspect(resource)} is global, readable without a tenant")
+
     for {resource, reason} <- skipped,
         do: IO.puts("tenant required: skipped #{inspect(resource)}: #{reason}")
 
     case for({:answered, resource, read, how} <- results, do: {resource, read, how}) do
       [] when checked == [] ->
-        empty("checked no read", domains, skipped)
+        empty("tenant required: no read was checked", domains, skipped)
 
       [] ->
         %{checked: checked, skipped: skipped, global: global}
@@ -231,8 +234,9 @@ defmodule LagrangeTestKit.TenantIsolation do
           do: {:refused, resource, read},
           else: {:answered, resource, read, "failed for another reason: #{message(error)}"}
 
-      _answer ->
-        {:answered, resource, read, "answered without a tenant"}
+      answer ->
+        {:answered, resource, read,
+         "answered without a tenant: #{inspect(answer, limit: 3, printable_limit: 80)}"}
     end
   end
 
@@ -266,8 +270,7 @@ defmodule LagrangeTestKit.TenantIsolation do
 
   defp empty(what, domains, skipped) do
     flunk(
-      "tenant isolation: the run over #{Enum.map_join(domains, ", ", &inspect/1)} #{what}, " <>
-        "so it proved nothing." <>
+      "#{what} in #{inspect(domains)}, so the run proved nothing." <>
         Enum.map_join(skipped, fn {resource, reason} ->
           "\n  skipped #{inspect(resource)}: #{reason}"
         end)

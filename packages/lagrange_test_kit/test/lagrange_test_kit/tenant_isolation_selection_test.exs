@@ -42,6 +42,65 @@ defmodule LagrangeTestKit.TenantIsolationSelectionTest do
              [KitTest.Invoice]
   end
 
+  @attributed [KitTest.AttributeKept, KitTest.AttributeShared, KitTest.AttributeNumbered]
+
+  @tag scenario: "testing/FR-296/S3"
+  @tag subject: "testing/FR-296/S3/policies-without-the-section-are-proven"
+  test "attribute multitenancy kept by policies is proven without the section, global and argument reads too" do
+    for resource <- @attributed do
+      assert Ash.Resource.Info.multitenancy_strategy(resource) == :attribute
+      assert Spark.Dsl.Extension.get_opt(resource, [:tenant_isolation], :isolated?, nil) == nil
+    end
+
+    assert Ash.Resource.Info.multitenancy_global?(KitTest.AttributeShared)
+
+    assert %{arguments: [%{name: :number, allow_nil?: false}]} =
+             Ash.Resource.Info.action(KitTest.AttributeNumbered, :by_number)
+
+    {%{checked: checked}, _skipped} =
+      with_io(fn -> TenantIsolation.assert_isolated([KitTest.Attributed]) end)
+
+    for resource <- @attributed,
+        action <- [:read, :update, :destroy],
+        do: assert({resource, action} in checked)
+
+    error = failure(fn -> TenantIsolation.assert_isolated([KitTest.AttributedLeaking]) end)
+    assert error.message =~ "KitTest.AttributeLeaky :everything (read)"
+    refute error.message =~ "KitTest.AttributeLeaky :read "
+  end
+
+  @tag scenario: "testing/FR-296/S4"
+  @tag subject: "testing/FR-296/S4/unseedable-resources-prove-nothing"
+  test "a proof whose every resource cannot be seeded fails with each reason" do
+    error = failure(fn -> TenantIsolation.assert_isolated([KitTest.Untenanted]) end)
+    assert error.message =~ "no action was checked in [KitTest.Untenanted]"
+
+    error =
+      failure(fn ->
+        TenantIsolation.assert_isolated([KitTest.Isolated],
+          resources: [KitTest.Unseedable, KitTest.Ungenerable]
+        )
+      end)
+
+    assert error.message =~ "no action was checked"
+    assert error.message =~ "KitTest.Unseedable"
+    assert error.message =~ "could not seed a row through :create"
+    assert error.message =~ "KitTest.Ungenerable"
+    assert error.message =~ "cannot generate input for :create"
+  end
+
+  @tag scenario: "testing/FR-296/S5"
+  @tag subject: "testing/FR-296/S5/named-resources-in-place-of-the-domains"
+  test "named resources are proven in place of the domains" do
+    {%{checked: checked}, _skipped} =
+      with_io(fn ->
+        TenantIsolation.assert_isolated([KitTest.Attributed], resources: [KitTest.AttributeKept])
+      end)
+
+    assert {KitTest.AttributeKept, :read} in checked
+    assert Enum.all?(checked, &match?({KitTest.AttributeKept, _}, &1))
+  end
+
   defp failure(fun) do
     {error, _skipped} = with_io(fn -> assert_raise ExUnit.AssertionError, fun end)
     error

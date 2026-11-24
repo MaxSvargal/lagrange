@@ -24,7 +24,8 @@ defmodule LagrangeTestKit.TenantRequiredTest do
   @tag scenario: "testing/FR-1086/S2"
   @tag subject: "testing/FR-1086/S2/every-kind-of-read"
   test "every read action, a count, an existence check and a get are tried" do
-    result = TenantIsolation.assert_tenant_required([KitTest.AttributeTenants])
+    {result, _printed} =
+      with_io(fn -> TenantIsolation.assert_tenant_required([KitTest.AttributeTenants]) end)
 
     for read <- [:read, :by_number, {:count, :read}, {:exists?, :read}, {:get, :read}] do
       assert {KitTest.Order, read} in result.checked
@@ -37,7 +38,8 @@ defmodule LagrangeTestKit.TenantRequiredTest do
   @tag scenario: "testing/FR-1086/S3"
   @tag subject: "testing/FR-1086/S3/a-global-resource"
   test "a global resource is listed as readable without a tenant and does not fail" do
-    result = TenantIsolation.assert_tenant_required([KitTest.AttributeTenants])
+    {result, _printed} =
+      with_io(fn -> TenantIsolation.assert_tenant_required([KitTest.AttributeTenants]) end)
 
     assert result.global == [KitTest.Rate]
     refute Enum.any?(result.checked, &match?({KitTest.Rate, _read}, &1))
@@ -58,5 +60,38 @@ defmodule LagrangeTestKit.TenantRequiredTest do
     assert_raise ExUnit.AssertionError, ~r/KitTest.NoTenants/, fn ->
       TenantIsolation.assert_tenant_required([KitTest.NoTenants])
     end
+  end
+
+  @tag scenario: "testing/FR-1086/S1"
+  @tag subject: "testing/FR-1086/S1/an-empty-answer-is-an-answer"
+  test "an empty answer to a read that bypasses the tenant is named" do
+    error =
+      assert_raise ExUnit.AssertionError, fn ->
+        TenantIsolation.assert_tenant_required([KitTest.Leaking])
+      end
+
+    assert error.message =~ "KitTest.Leaky :everything answered without a tenant: {:ok, []}"
+    refute error.message =~ "KitTest.Leaky :read "
+  end
+
+  @tag scenario: "testing/FR-1086/S2"
+  @tag subject: "testing/FR-1086/S2/exactly-the-reads-it-offers"
+  test "exactly the reads a resource offers are tried" do
+    {%{checked: checked, skipped: []}, _printed} =
+      with_io(fn -> TenantIsolation.assert_tenant_required([KitTest.TenantReads]) end)
+
+    assert Enum.sort(for {KitTest.Numbered, read} <- checked, do: read) ==
+             Enum.sort([:by_number, :read, {:count, :read}, {:exists?, :read}, {:get, :read}])
+  end
+
+  @tag scenario: "testing/FR-1086/S3"
+  @tag subject: "testing/FR-1086/S3/a-global-resource-is-printed"
+  test "a global resource is printed by name, not failed" do
+    {result, output} =
+      with_io(fn -> TenantIsolation.assert_tenant_required([KitTest.TenantReads]) end)
+
+    assert %{checked: checked, global: [KitTest.Shared]} = result
+    refute Enum.any?(checked, &match?({KitTest.Shared, _}, &1))
+    assert output =~ "tenant required: KitTest.Shared is global, readable without a tenant"
   end
 end

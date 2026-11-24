@@ -58,6 +58,65 @@ defmodule Lagrange.Resource.InvariantsTest do
     end
   end
 
+  defp never_overdrawn(holds, after_actions) do
+    module = Compile.unique(__MODULE__)
+
+    source = """
+    defmodule #{inspect(module)} do
+      use Ash.Resource,
+        domain: #{inspect(Domain)},
+        data_layer: Ash.DataLayer.Ets,
+        extensions: [Lagrange.Resource.Invariants]
+
+      attributes do
+        uuid_primary_key(:id)
+        attribute(:credits_left, :integer, allow_nil?: false, default: 0, public?: true)
+      end
+
+      actions do
+        defaults([:read, create: [:credits_left]])
+
+        update :draw do
+          accept([:credits_left])
+        end
+      end
+
+      invariants do
+        invariant(:never_overdrawn,
+          holds: expr(#{holds}),
+          after: #{inspect(after_actions)},
+          enforce: :refuse,
+          explain: "A grant cannot be drawn below zero."
+        )
+      end
+    end
+    """
+
+    Compile.compile(source, module)
+  end
+
+  @tag subject: "platform/FR-127/known-fields-and-actions-compile"
+  test "a declaration naming known fields and actions compiles" do
+    assert {:ok, _module} = never_overdrawn("credits_left >= 0", [:draw])
+  end
+
+  @tag scenario: "platform/FR-127/S3"
+  @tag subject: "platform/FR-127/S3/an-unknown-field-does-not-compile"
+  test "an unknown field does not compile" do
+    assert {:error, %Spark.Error.DslError{} = error} =
+             never_overdrawn("credit_left >= 0", [:draw])
+
+    assert Exception.message(error) =~ ":never_overdrawn reads :credit_left, which"
+  end
+
+  @tag subject: "platform/FR-127/an-unknown-action-does-not-compile"
+  test "an unknown action in after does not compile" do
+    assert {:error, %Spark.Error.DslError{} = error} =
+             never_overdrawn("credits_left >= 0", [:withdraw])
+
+    assert Exception.message(error) =~ ":never_overdrawn names :withdraw in `after`"
+  end
+
   for action <- [:draw, :draw_in_memory] do
     @tag scenario: "platform/FR-127/S1"
     @tag subject: "platform/FR-127/S1/#{action}-that-overdraws-is-refused-with"

@@ -32,16 +32,15 @@
 - Rows: `seed!(Resource, attrs)` writes a row through `Ash.Seed` with a sample
   for every required attribute; walk an action only when it is under test.
   `Seed.seed!/3` with `tenant: id` writes a tenant row as that tenant, under
-  row-level security too.
+  row-level security too. Without `tenant:`, a tenant resource whose table's
+  row-level security binds the run's role raises before writing.
 - Tenant isolation: one test calls `assert_isolated(domains)`, which proves
   every resource declaring Ash multitenancy or `isolated?(true)` across two
-  tenants: each read,
-  update and destroy reaches a tenant A row for A and never for B. Pass
-  `tenants:`, `scope:` (the action options for a tenant) and
+  tenants: each read, update and destroy reaches a tenant A row for A and
+  never for B. Pass `tenants:`, `scope:` (the action options for a tenant),
   `skip: [{Resource, "reason"}]` when the defaults cannot seed a row, and
   `resources: [Resource]` to prove those instead. A run that checks nothing
-  fails. It
-  turns row-level security on for every tenant table of its repos, so call
+  fails. It turns row-level security on for every tenant table of its repos, so call
   it from an `async: false` test; an `async: true` one is refused.
 - A product whose policy or tenant setting has another name, or whose tables
   another role owns, says so once: `config :lagrange_test_kit,

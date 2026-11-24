@@ -4,6 +4,8 @@
 - [x] 1.2 Select resources by Ash multitenancy or the section, take `resources:`, and fail an empty proof (D1); write `testing/FR-296/S3` to `S5` in `packages/lagrange_test_kit/test/lagrange_test_kit/tenant_isolation_selection_test.exs`; verify they and the existing `S1`, `S2` pass; oracle: with the selection back to the section only, S3's run returns an empty proof and S4 sees it pass.
   Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/tenant_isolation.ex -- isolated?/1 selected only a resource declaring the tenant isolation section
   Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/tenant_isolation_selection_test.exs:11 -- "attribute multitenancy without the section is proven, and a lost filter fails"
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/tenant_isolation.ex -- an empty proof returned as a pass
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/tenant_isolation_selection_test.exs:27 -- "a proof over nothing fails, naming the domain or each skipped resource"
 - [x] 1.3 Add `assert_tenant_required/2` (D2); write `testing/FR-1086/S1` to `S3` in `packages/lagrange_test_kit/test/lagrange_test_kit/tenant_required_test.exs`; verify they pass; oracle: a helper that treats an empty result as a refusal passes S1's `multitenancy :bypass` read on an empty table.
   Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/tenant_isolation.ex -- refusal/3 took an empty result as a refusal
   Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/tenant_required_test.exs:11 -- "a read that bypasses the tenant fails naming the resource and the read, on an empty table"
@@ -16,12 +18,16 @@
 - [x] 2.2 Choose the mode per table before the proof (D4); write `testing/FR-304/S5` and `S6` in `packages/lagrange_test_kit/test/lagrange_test_kit/row_level_security_forced_test.exs`, with the tables owned by a role the test creates and the run's role set to another; verify they pass and the existing `S3` still passes; oracle: always running `ALTER TABLE` fails S5 with `42501`, and accepting an unforced table lets S6 reach the proof.
   Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/tenant_isolation.ex -- the table modes called an unforced table forced, so the proof ran over it
   Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/row_level_security_forced_test.exs:41 -- "a table neither owned nor forced fails before any proof, naming both remedies"
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/tenant_isolation.ex -- every table read as owned, so the helper always ran ALTER TABLE
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/row_level_security_forced_test.exs:29 -- "a role that neither owns nor bypasses forced row-level security proves the domain without altering it"
 
 ## 3. Tenant seeds
 
 - [x] 3.1 Add `seed!/3` with `tenant:` (D5); write `testing/FR-1087/S1` and `S2` in `packages/lagrange_test_kit/test/lagrange_test_kit/seed_tenant_test.exs` on the forced tables of 2.2; verify they pass; oracle: a seed that skips `set_config` fails S1 with the policy's `42501`, and one that leaves the setting set fails S1's last check.
   Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/seed.ex -- as_tenant/3 wrote the row without set_config
   Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/seed_tenant_test.exs:41 -- "a tenant row is written under forced row-level security and the setting is restored"
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/seed.ex -- as_tenant/3 left the tenant setting set after the write
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/seed_tenant_test.exs:51 -- "a tenant row is written under forced row-level security and the setting is restored"
   Split by a person's answer: this task delivered `tenant:` and S1 with its oracle; S2 moved to 3.1.1.
 - [x] 3.1.1 Make `seed!/3` without `tenant:` fail on a tenant resource whose table row-level security binds the run's role, naming the resource and the option (D5); write `testing/FR-1087/S2` in the same file on the forced tables of 2.2; verify it and S1 pass; oracle: a seed that writes without the check fails S2 on the policy's `42501` instead of the named error.
   Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/seed.ex -- seed!/3 wrote without the unbound!/1 check
@@ -32,6 +38,8 @@
 
 - [x] 4.1 Build the fixture product of `testing/FR-1088/S1` under `packages/lagrange_test_kit_web/test/fixture_product/` and record which declaration brings in each of `lagrange_kernel`, `lagrange_billing`, `lagrange_storage` and `lagrange_web_kit`, and which config each compile needs, in this change's design (D8); verify the list names a declaration for each. {no-behavior: a fixture project and a recorded finding}
 - [x] 4.2 Apply D8; write `testing/FR-1088/S1` and `S2` in `packages/lagrange_test_kit_web/test/lagrange/test_kit/product_build_test.exs`; verify they pass and the web kit's own suite passes; oracle: restoring `lagrange_web_kit` as an `only: :test` dependency of the kit fetches it in S1, and dropping the compile guard makes S2 fail on an undefined module instead of naming the package.
+  Fault-injection: packages/lagrange_test_kit_web/test_kit/lagrange/test_kit/sign_in.ex -- the compile guard of live_as/4 dropped
+  Caught-by: packages/lagrange_test_kit_web/test/lagrange/test_kit/product_build_test.exs:89 -- "a kit module that needs lagrange_web_kit fails the compile naming it"
 
 ## 5. Derived routes
 
