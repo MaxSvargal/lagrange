@@ -772,13 +772,45 @@ if Mix.env() == :test do
     Kills the stage processes `test_pid` started, directly or through its
     tasks, and waits until they are down. `on_exit` callbacks run in another
     process, so capture `test = self()` in the test and pass it here.
+
+    Each is killed while it holds no database connection: one killed holding
+    a connection it checked out ends the test's sandbox ownership.
     """
     @spec stop_started_by(pid()) :: :ok
     def stop_started_by(test_pid) do
       pids = started_by(test_pid)
-      Enum.each(pids, &Process.exit(&1, :kill))
+      deadline = System.monotonic_time(:millisecond) + @waiter_timeout_ms
+      Enum.each(pids, &kill_between_queries(&1, deadline))
       Enum.each(pids, &await_down/1)
     end
+
+    defp kill_between_queries(pid, deadline) do
+      cond do
+        not suspend(pid) ->
+          :ok
+
+        holds_connection?(pid) and System.monotonic_time(:millisecond) < deadline ->
+          :erlang.resume_process(pid)
+          Process.sleep(5)
+          kill_between_queries(pid, deadline)
+
+        true ->
+          Process.exit(pid, :kill)
+      end
+    end
+
+    defp suspend(pid) do
+      :erlang.suspend_process(pid)
+    rescue
+      ArgumentError -> false
+    end
+
+    defp holds_connection?(pid),
+      do:
+        Enum.any?(
+          :ets.all(),
+          &(:ets.info(&1, :owner) == pid and :ets.info(&1, :name) == DBConnection.Holder)
+        )
 
     defp started_by(test_pid) do
       for pid <- Lagrange.Engine.StageRunner.processes(),
