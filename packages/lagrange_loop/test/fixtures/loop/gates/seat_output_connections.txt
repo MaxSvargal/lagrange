@@ -1,0 +1,13 @@
+lane-gate: seat 3 of resher runs tree 9540568fb629e913fa7e287e7019e42719c30d0b in lagrange-runs.slice as lagrange-lane-gate-resher-3
+  test: mix test --max-cases 7 test/support/oban_drain_test.exs --no-deps-check in , /tmp/gl-3128042-369026/test.log
+machine slots: lane test waits, all 32 are held
+  [73s] running: test; waiting: none; 6 idle cores (23 owed)
+  [133s] running: test; waiting: none; 7 idle cores (21 owed)
+  test FAILED (1), full log at /tmp/gl-3128042-369026/test.log
+
+PostgreSQL connections are not enough for the run: free 0 of 200 (used 197, reserve 3), need 15 - pool 7 and 8 service. Wait for other runs on this server to finish or reduce RESHER_TEST_POOL_SIZE; forgotten databases are shown by mix resher.test.db, the server limit is max_connections (docs/agents/testing.md, section "Test database")
+
+  CPU over wall 0.4 cores, 0 s of idle cores beside waiting lanes
+  most items at once 1, the queue never waited there
+  wall time 200 s actual against the 5 s bound: 4 s predicted over 0.6 mean lanes, the longest item 4 s, times 1.25
+** (Mix) the suite failed in: test

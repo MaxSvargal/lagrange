@@ -25,6 +25,8 @@ defmodule Lagrange.Loop.Gate do
   @ansi ~r/\e\[[0-9;]*m/
   @summary ~r/^(?:\*\* \(Mix\) )?[\w.-]+: \d+ failed, \d+ skipped: (.+)$/
   @compile_failed ~r/== Compilation error|\(CompileError\)|could not compile dependency/
+  @no_deps ~r/Can't continue due to errors on dependencies\s*\z/
+  @seat_start ~r/^lane-gate: seat \d+ of \S+ runs tree /
   @heavy_wait :timer.minutes(60)
   @kind "mix precommit"
 
@@ -55,6 +57,8 @@ defmodule Lagrange.Loop.Gate do
             | :build_race
             | :unreachable
             | :harness
+            | :seat_output
+            | :slot
             | :not_ready
             | :unknown
             | nil,
@@ -360,7 +364,9 @@ defmodule Lagrange.Loop.Gate do
   a step is its verdict, and each finding carries the step's `owner`
   (`gates/FR-035`). A red whose JSON lines name no failing step takes its
   findings from the gate's summary line, else from a compile failure, else
-  ends `environment: :harness` with the output's tail (`coding-loop/FR-525`).
+  ends `environment: :harness` with the output's tail (`coding-loop/FR-525`):
+  `:slot` when it ends with errors on dependencies and `:seat_output` when a
+  check seat ran it (`coding-loop/FR-796`).
   """
   @spec parse(String.t(), non_neg_integer()) :: map()
   def parse(out, status) do
@@ -395,7 +401,9 @@ defmodule Lagrange.Loop.Gate do
       environment: environment
     }
 
-    if environment == :harness, do: Map.put(check, :tail, tail(out)), else: check
+    if environment in [:harness, :seat_output, :slot],
+      do: Map.put(check, :tail, tail(out)),
+      else: check
   end
 
   defp step_line(line) do
@@ -418,9 +426,12 @@ defmodule Lagrange.Loop.Gate do
         {Enum.map(names, &agent_finding(&1, printed(lines, &1))), nil}
 
       nil ->
-        if Regex.match?(@compile_failed, out),
-          do: {[agent_finding("compile", tail(out))], nil},
-          else: {[], :harness}
+        cond do
+          Regex.match?(@compile_failed, out) -> {[agent_finding("compile", tail(out))], nil}
+          Regex.match?(@no_deps, out) -> {[], :slot}
+          Enum.any?(lines, &Regex.match?(@seat_start, &1)) -> {[], :seat_output}
+          true -> {[], :harness}
+        end
     end
   end
 

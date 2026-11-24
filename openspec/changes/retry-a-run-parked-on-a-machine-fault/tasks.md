@@ -17,8 +17,10 @@
 
 ## 4. A seat run's output
 
-- [ ] 4.1 Write `coding-loop/FR-796/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/gate_seat_output_test.exs` from the tail of a recorded seat log. Then add `:seat_output` and `:slot` to `Gate.parse/2` and the local rerun to the runner (design D7). Oracle: a rerun on the same seat keeps S1 a harness park. {tokens: 30000}
+- [x] 4.1 Write `coding-loop/FR-796/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/gate_seat_output_test.exs` from the tail of a recorded seat log. Then add `:seat_output` and `:slot` to `Gate.parse/2` and the local rerun to the runner (design D7). Oracle: a rerun on the same seat keeps S1 a harness park. {tokens: 30000}
   Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/gate_seat_output_test.exs` green.
+  Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/runner.ex` -- reran a `:seat_output` check in `run_check/2` with the same options, no `route: false`.
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/gate_seat_output_test.exs` -- "the runner runs a seat output again here and resumes the coder" (`coding-loop/FR-796/S1`): the loop parked instead of converging. On the base, S1 and S2 parse tests were red (`:harness` for every seat fixture and the slot fixture).
 
 ## 5. The host's policy and figures
 

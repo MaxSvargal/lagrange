@@ -1522,9 +1522,21 @@ defmodule Lagrange.Loop.Runner do
 
   defp run_check(st, task) do
     gate = st.config[:gate]
+    opts = gate_opts(st, task.change, task.id)
 
     check =
-      st.check.(st.worktree, gate, st.base, gate_opts(st, task.change, task.id))
+      case st.check.(st.worktree, gate, st.base, opts) do
+        %{environment: :seat_output} = seat ->
+          trace(st, task.change, task.id, gate, seat)
+
+          case st.check.(st.worktree, gate, st.base, opts ++ [route: false]) do
+            %{environment: :seat_output} = again -> %{again | environment: :harness}
+            again -> again
+          end
+
+        check ->
+          check
+      end
       |> Map.put_new_lazy(:tree, fn -> Worktree.snapshot_tree(st.worktree) end)
 
     check =
@@ -2222,7 +2234,7 @@ defmodule Lagrange.Loop.Runner do
     {%{st | session: nil}, :stalled}
   end
 
-  defp machine(:harness, check),
+  defp machine(kind, check) when kind in [:harness, :slot],
     do:
       "the gate failed and named no step, a harness fault (harness): its log #{check[:log]}, " <>
         "its last lines:\n#{check[:tail]}\nfix the harness, then answer with mix lagrange.loop answer"
@@ -2870,7 +2882,7 @@ defmodule Lagrange.Loop.Runner do
     cond do
       exit == 0 and check.passed -> "green"
       exit == 75 -> "capped"
-      Map.get(check, :environment) == :harness -> "harness"
+      Map.get(check, :environment) in [:harness, :slot] -> "harness"
       person_red(check) != nil -> "red_person"
       true -> "red_agent"
     end
