@@ -13,6 +13,7 @@ defmodule Lagrange.Loop.PinRaise do
   alias Lagrange.Loop.{Config, Git, Inbox, Land, Pin, Worktree}
 
   @tail 20
+  @message "tmp/lagrange_upgrade_message.txt"
   @mix_env ~w(MIX_ENV MIX_EXS MIX_LOCKFILE MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT)
 
   @type step :: %{step: String.t(), result: String.t()}
@@ -24,8 +25,10 @@ defmodule Lagrange.Loop.PinRaise do
   @doc """
   Raises `root`'s pin of `dep`. Options: `:to` (the target, default the
   dependency's `green`, else its `main`), `:base` (default the base ref),
-  `:worktrees` (where the lane is added), `:prepare` (default true) and
-  `:env` (more environment for each step's command).
+  `:worktrees` (where the lane is added), `:prepare` (default true),
+  `:env` (more environment for each step's command) and `:upgrade` (`fn
+  dir, sha, env -> {output, status} end`, default `mix lagrange.upgrade SHA
+  --json`), which raises `lagrange` and reports its own steps.
   """
   @spec run(Path.t(), String.t(), keyword()) :: result()
   def run(root, dep, opts \\ []) do
@@ -147,11 +150,11 @@ defmodule Lagrange.Loop.PinRaise do
       _created ->
         steps = steps(dir, dep, pin, target, opts)
 
-        with true <- Enum.all?(steps, &(&1.result == "ok")),
+        with false <- Enum.any?(steps, &(&1.result == "failed")),
              {:ok, hand} <- hand(root, dir, branch, dep, pin, target, short) do
           handed(root, dep, target, branch, steps ++ [hand])
         else
-          false -> failed(root, dir, branch, dep, pin, target, steps)
+          true -> failed(root, dir, branch, dep, pin, target, steps)
           {:red, hand} -> failed(root, dir, branch, dep, pin, target, steps ++ [hand])
         end
     end
@@ -159,6 +162,23 @@ defmodule Lagrange.Loop.PinRaise do
 
   defp worktrees(root, opts),
     do: opts[:worktrees] || Path.join(Path.dirname(root), Path.basename(root) <> ".loop")
+
+  defp steps(dir, "lagrange", _pin, target, opts) do
+    upgrade = opts[:upgrade] || (&upgrade/3)
+    {out, status} = upgrade.(dir, target, env(opts))
+    steps = upgrade_steps(out)
+
+    cond do
+      steps == [] ->
+        [failure("lagrange.upgrade", out)]
+
+      status != 0 and not Enum.any?(steps, &(&1.result == "failed")) ->
+        steps ++ [failure("lagrange.upgrade", out)]
+
+      true ->
+        steps
+    end
+  end
 
   defp steps(dir, dep, pin, target, opts) do
     env = env(opts)
@@ -192,6 +212,32 @@ defmodule Lagrange.Loop.PinRaise do
     mix(dir, ["deps.update", dep], env)
   end
 
+  defp upgrade(dir, sha, env),
+    do:
+      System.cmd("mix", ["lagrange.upgrade", sha, "--json"],
+        cd: dir,
+        env: env,
+        stderr_to_stdout: true
+      )
+
+  # The steps of `mix lagrange.upgrade --json`, its last line holding them.
+  defp upgrade_steps(out) do
+    out
+    |> String.split("\n", trim: true)
+    |> Enum.reverse()
+    |> Enum.find_value([], fn line ->
+      case JSON.decode(line) do
+        {:ok, %{"steps" => steps}} when is_list(steps) -> Enum.map(steps, &upgrade_step/1)
+        _ -> nil
+      end
+    end)
+  end
+
+  defp upgrade_step(%{"step" => step, "result" => "failed"} = s),
+    do: failure(step, s["output"] || "")
+
+  defp upgrade_step(%{"step" => step, "result" => result}), do: %{step: step, result: result}
+
   defp mix(dir, args, env), do: System.cmd("mix", args, cd: dir, env: env, stderr_to_stdout: true)
 
   defp failure(step, out), do: %{step: step, result: "failed", output: tail(out)}
@@ -200,7 +246,9 @@ defmodule Lagrange.Loop.PinRaise do
     do: out |> String.split("\n", trim: true) |> Enum.take(-@tail) |> Enum.join("\n")
 
   defp hand(root, dir, branch, dep, pin, target, short) do
-    message = "Raise the #{dep} pin to #{short}\n\nPin-Raise: #{dep} #{pin.sha}..#{target}\n"
+    message =
+      subject(dir, "Raise the #{dep} pin to #{short}") <>
+        "\n\nPin-Raise: #{dep} #{pin.sha}..#{target}\n"
 
     with {:ok, _} <- Git.run(dir, ["add", "-A"]),
          {:ok, _} <-
@@ -209,6 +257,14 @@ defmodule Lagrange.Loop.PinRaise do
     else
       {:error, {_, out}} -> {:red, failure("hand", out)}
     end
+  end
+
+  # The message `mix lagrange.upgrade` wrote, else `default`; the file is not committed.
+  defp subject(dir, default) do
+    file = Path.join(dir, @message)
+    text = with {:ok, text} <- File.read(file), do: String.trim(text)
+    File.rm(file)
+    if is_binary(text) and text != "", do: text, else: default
   end
 
   defp deliver(root, dir, branch, nil, _name) do

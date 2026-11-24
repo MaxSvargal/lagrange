@@ -224,4 +224,139 @@ defmodule Lagrange.Loop.PinRaiseTest do
     assert git!(mirror, ["log", "-1", "--format=%B", branch]) =~
              "Pin-Raise: dep #{dep.a}..#{dep.m}"
   end
+
+  # The framework of `platform/FR-271/S5`: a bare remote with commits A and
+  # G of `packages/lagrange_fixture`, `green` at G, and a product pinned to A
+  # through `lagrange_source/1`.
+  defp framework!(dir) do
+    remote = Path.join(dir, "remote.git")
+    git!(dir, ["init", "-q", "--bare", "-b", "main", remote])
+    work = Path.join(dir, "framework")
+    git!(dir, ["clone", "-q", remote, work])
+    git!(work, ["config", "user.email", "f@example.com"])
+    git!(work, ["config", "user.name", "F"])
+    git!(work, ["config", "commit.gpgsign", "false"])
+    package = Path.join(work, "packages/lagrange_fixture")
+
+    write!(
+      package,
+      "mix.exs",
+      ~s|defmodule LagrangeFixture.MixProject do\n  use Mix.Project\n  def project, do: [app: :lagrange_fixture, version: "0.1.0"]\nend\n|
+    )
+
+    [a, g] =
+      for name <- ~w(a g) do
+        write!(
+          package,
+          "lib/#{name}.ex",
+          "defmodule LagrangeFixture.#{String.upcase(name)} do\nend\n"
+        )
+
+        git!(work, ["add", "-A"])
+        git!(work, ["commit", "-q", "-m", name])
+        commit(work, "HEAD")
+      end
+
+    git!(work, ["push", "-q", "origin", "#{g}:refs/heads/main", "#{g}:refs/heads/green"])
+    %{url: remote, a: a, g: g}
+  end
+
+  @lagrange_source """
+    defp lagrange_source(pin) do
+      case System.get_env("LAGRANGE_PATH") do
+        nil -> pin ++ [manager: :make, app: false, compile: false]
+        path -> [path: path, manager: :make, app: false, compile: false]
+      end
+    end
+  """
+
+  defp product!(dir, fw) do
+    root =
+      repo!(dir, %{},
+        config: ~s([land: [intake: "train/"]]),
+        files: %{
+          "mix.exs" => """
+          defmodule Product.MixProject do
+            use Mix.Project
+
+            def project,
+              do: [app: :product, version: "0.1.0", deps: deps(), aliases: [precommit: ["compile"]]]
+
+            defp deps, do: [{:lagrange, lagrange_source(git: #{inspect(fw.url)}, ref: "#{fw.a}")}]
+
+          #{@lagrange_source}end
+          """,
+          "mix.lock" =>
+            ~s(%{\n  "lagrange": {:git, "#{fw.url}", "#{fw.a}", [ref: "#{fw.a}"]},\n}\n),
+          ".gitignore" => "/deps\n/_build\n/tmp\n"
+        }
+      )
+
+    mirror = Path.join(dir, "consumer.git")
+    git!(dir, ["clone", "-q", "--bare", root, mirror])
+    git!(root, ["remote", "add", "origin", mirror])
+    root
+  end
+
+  # What `mix lagrange.upgrade SHA --json` does to a product with no
+  # upgraders: the pin, the lock, the message file and its steps.
+  defp upgrade(fw) do
+    test = self()
+
+    fn dir, sha, env ->
+      send(test, {:upgrade, sha})
+      exs = Path.join(dir, "mix.exs")
+      File.write!(exs, String.replace(File.read!(exs), ~s(ref: "#{fw.a}"), ~s(ref: "#{sha}")))
+
+      {out, 0} =
+        System.cmd("mix", ["deps.update", "lagrange"], cd: dir, env: env, stderr_to_stdout: true)
+
+      write!(
+        dir,
+        "tmp/lagrange_upgrade_message.txt",
+        "Upgrade Lagrange to #{String.slice(sha, 0, 8)}\n"
+      )
+
+      steps =
+        for step <- ~w(pin deps.update deps.get precommit message),
+            do: %{"step" => step, "result" => "ok"}
+
+      {out <> JSON.encode!(%{"steps" => steps}) <> "\n", 0}
+    end
+  end
+
+  @tag scenario: "platform/FR-317/S6"
+  test "a Lagrange pin is raised through the upgrade", %{dir: dir} do
+    fw = framework!(dir)
+    root = product!(dir, fw)
+    mirror = Path.join(dir, "consumer.git")
+
+    assert {:handed, %{target: target, steps: steps}} =
+             PinRaise.run(root, "lagrange",
+               base: "main",
+               prepare: false,
+               worktrees: Path.join(dir, "wt"),
+               env: [{"LAGRANGE_PATH", nil}],
+               upgrade: upgrade(fw)
+             )
+
+    assert target == fw.g
+    assert_received {:upgrade, sha} when sha == fw.g
+
+    branch = "train/pin-lagrange-" <> short(fw.g)
+
+    assert git!(mirror, ["show", branch <> ":mix.exs"]) =~
+             ~s|lagrange_source(git: #{inspect(fw.url)}, ref: "#{fw.g}")|
+
+    assert git!(mirror, ["show", branch <> ":mix.lock"]) =~ fw.g
+    assert git!(mirror, ["log", "-1", "--format=%B", branch]) =~ "Upgrade Lagrange to"
+
+    assert git!(mirror, ["log", "-1", "--format=%B", branch]) =~
+             "Pin-Raise: lagrange #{fw.a}..#{fw.g}"
+
+    names = Enum.map(steps, & &1.step)
+    assert Enum.take(names, -1) == ["hand"]
+    assert Enum.find_index(names, &(&1 == "pin")) < Enum.find_index(names, &(&1 == "precommit"))
+    refute "raise" in names
+  end
 end
