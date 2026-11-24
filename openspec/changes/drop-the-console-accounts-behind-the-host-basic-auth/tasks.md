@@ -14,7 +14,7 @@
 
 ## 2. The ingest keeps its machine key
 
-- [ ] 2.1 After 1.1, write `monitoring-console/FR-032/S3` in `apps/lagrange_console/test/lagrange_console_web/ingest_test.exs`: a post with no `authorization` header and one with `Bearer not-a-token` each answer 401 and add no `Batch`, and the enrolled source's post answers 200. No code changes. It guards that removing `:fetch_actor` leaves the `forward "/observe/v1"` line and `Lagrange.Observability.Ingest` as they are. Verify: `cd apps/lagrange_console && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange_console_web/ingest_test.exs`. Oracle: an ingest that accepts a request with no header fails S3. {tokens: 10000}
+- [x] 2.1 After 1.1, write `monitoring-console/FR-032/S3` in `apps/lagrange_console/test/lagrange_console_web/ingest_test.exs`: a post with no `authorization` header and one with `Bearer not-a-token` each answer 401 and add no `Batch`, and the enrolled source's post answers 200. No code changes. It guards that removing `:fetch_actor` leaves the `forward "/observe/v1"` line and `Lagrange.Observability.Ingest` as they are. Verify: `cd apps/lagrange_console && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange_console_web/ingest_test.exs`. Oracle: an ingest that accepts a request with no header fails S3. {tokens: 10000}
   Fault-injection: packages/lagrange_observability/lib/lagrange/observability/ingest.ex -- `authenticate/1` returns the first unrevoked source when the `authorization` header is absent
   Caught-by: apps/lagrange_console/test/lagrange_console_web/ingest_test.exs -- "a post without its source token is refused"
 
