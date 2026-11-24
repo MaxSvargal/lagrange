@@ -44,3 +44,7 @@ classification called one of these reds an overload and reran it.
 
 - Fixing Mix. An upstream report is the operator's call.
 - Partition counts and the budget of `testing/FR-908`.
+
+## Decisions
+
+- 2026-11-24, operator in chat: approved as recommended.
