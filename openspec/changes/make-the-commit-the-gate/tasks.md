@@ -51,6 +51,7 @@
   Caught-by: packages/gatehouse_openspec/test/task_commit_test.exs:257 -- "ticks only in the working tree are not taken"
 - [x] 5.2 Rewrite the `lagrange-lane-protocol` skill (`SKILL.md`, `references/handback.md`, `evals/evals.json`), the orchestrator's `references/tools.md`, the reviewer's `references/checks.md`, `CLAUDE.md`, `docs/agents/gates.md`, `docs/agents/testing.md` and `docs/agents/testing-runs.md`: tick each task with its two lines as it is done, iterate with `mix gatehouse.step NAME`, `mix precommit` only as an optional dry run, one `task_commit CHANGE --ticked` at the lane's end with Bash timeout 600000, a mid-lane commit only as a checkpoint before a risky step or a handover; drop the "reworded commit needs a new gate run" line; verify the skill tests and `doc_links`. {no-behavior: documentation}
 - [x] 5.3 Measure the three cases again as in 1.1 and add the after column; verify the rows hold before and after with dates and loads. {no-behavior: a measurement}
+- [ ] 5.4 Rewrite `coding-loop/FR-521/S1` first in `packages/gatehouse_openspec/test/task_commit_test.exs` for the subject `Add a profile reader 1.1 to 2.1`; it is red on the base, which writes `3 tasks: ` and the first task's subject. Then give `Gatehouse.OpenSpec.TaskCommit`'s several-task commit with no `--subject` the change's title and `<first id> to <last id>` (SCR-001, the several-task subject of `coding-loop/FR-237`). Verify FR-521/S1 to S4 and `coding-loop/FR-237`'s tests. Oracle: the `N tasks: ` prefix left in `commit_ticked/4` fails the new S1.
 
 ## 6. Gates
 
