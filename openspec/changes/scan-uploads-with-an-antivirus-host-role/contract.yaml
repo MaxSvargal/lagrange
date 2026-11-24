@@ -16,6 +16,9 @@ scenarios:
   - id: deployment/FR-299/S3
     test: test/lagrange_host/antivirus_role_test.exs
     app: lagrange_host
+  - id: deployment/FR-299/S4
+    test: test/lagrange_host/antivirus_role_test.exs
+    app: lagrange_host
   - id: assets/FR-025/S1
     test: test/lagrange/assets/scan_test.exs
     app: lagrange_storage

@@ -36,5 +36,5 @@ its own address.
 
 #### Scenario: a members' home page {#platform/FR-241/S1}
 - **GIVEN** the plan of `platform/FR-240/S1`
-- **WHEN** the application's generated pages test runs
-- **THEN** it expects `/about` at `/about` and `/` at `/sign-in`, and passes
+- **WHEN** the rendered pages test's `@paths` are followed through the rendered router as a signed-out visitor
+- **THEN** it expects `/about` at `/about` and `/` at `/sign-in`, and each path lands where it expects

@@ -33,7 +33,7 @@ Moved tasks keep their names, so aliases change only where they name a path. Any
 
 | Rule | Mechanism |
 |---|---|
-| No copied tooling | `FR-927` gate comparing a product's `ops` paths to what the framework ships |
+| No copied tooling | `FR-927` gate comparing a product's `ops` paths to what the framework ships, built by `flag-a-product-copy-of-the-framework` (`testing/FR-1204`, SCR-002) |
 | One hook source | `gatehouse.githooks --check` from `stop-the-gates-reporting-green` |
 | No forked deploy | `FR-927` covers `ops/host/deploy.sh` too |
 

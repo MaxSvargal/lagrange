@@ -2,7 +2,9 @@
 
 Recommended: accept `docs/agents/measurements.md` as the record of both measurements; behaviour NO.
 
-Status: proposed
+Status: accepted
+
+Accepted 2026-11-24 by person (owner: apply all proposals)
 Covers: openspec/changes/start-loop-worktrees-from-a-warm-build/tasks.md
 
 ## Trigger
@@ -73,6 +75,6 @@ Capabilities affected: none
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (owner)
+Date: 2026-11-24
+Rationale: accept as recommended; both measurements are on main in docs/agents/measurements.md under From warm loop worktrees, so tasks 1.1 and 7.1 name that file as the record and the approved proposal is not edited.

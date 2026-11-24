@@ -1,6 +1,8 @@
 # SCR-003: a guest's drill calendar is fixed, while its row may now name one
 
-Status: proposed
+Status: accepted
+
+Accepted 2026-11-24 by person (owner: apply all proposals)
 
 Recommended: task 5.5 reads the guest row's `backup_drill_calendar` and keeps its own different-weeks check, which refuses a pair of calendars that share a day.
 
@@ -96,8 +98,6 @@ and the key makes it easier to cause.
 
 ## Decision
 
-<!-- Left empty until the person decides. -->
-
-By:
-Date:
-Rationale:
+By: person (owner)
+Date: 2026-11-24
+Rationale: accept as recommended; let-a-product-set-its-backup-retention-and-drill (approved) still adds backup_drill_calendar to a row and task 5.5 is open, so FR-207 reads the guest row's calendar with the second Sunday as default and refuses a shared day, S5 gains the refusal, and task 5.5 its oracle.

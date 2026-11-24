@@ -82,9 +82,15 @@ list with its resolution.
 
 A state record upserts `State` on `per_subject` (`subject_kind`,
 `subject_key`). When the stored value differs, the same transaction
-appends one envelope event `lagrange.state.changed` with `from` and
-`to`; an equal value writes nothing. History is a read of those events, kept by the envelope's
-retention.
+appends one `StateEvent` row with `from` and `to`
+(`observability_state_events`); the first value of a subject leaves no
+event, and an equal value keeps `changed_at` and `source_id` as they
+were. A record observed before the stored `changed_at` keeps the stored
+row, leaves no event and is counted as `stale` on
+`[:lagrange, :observe, :state]`. History is the `history` read of
+`StateEvent`, kept in Postgres with no expiry: the envelope's
+`events.jsonl` lives outside the platform's repo and a `Batch` expires
+with the raw retention of 7 days (SCR-001).
 
 ### D5. Publish after commit
 

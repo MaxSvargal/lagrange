@@ -1,6 +1,8 @@
 # SCR-001: the recorder durations flake has no task in this change
 
-Status: proposed
+Status: accepted
+
+Accepted 2026-11-24 by person (owner: apply all proposals)
 
 ## Trigger
 
@@ -71,3 +73,9 @@ Capabilities affected: testing
   widened timeout, which this change refuses.
 - Open a separate change for the one flake: rejected, because this change
   owns the method, the harness and the `MEASURED` rows for every load flake.
+
+## Decision
+
+By: person (owner)
+Date: 2026-11-24
+Rationale: accept as recommended; no task names durations_test.exs and the GenServer.stop/1 fix is on main, so task 3.9 records H10 with its evidence; it is left open for a repeat of the harness run on the current base rather than ticked by this edit.

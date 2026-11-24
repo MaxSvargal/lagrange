@@ -139,6 +139,7 @@ defmodule Lagrange.Loop.ReadyWorktreeTest do
     assert File.dir?(other)
   end
 
+  @tag scenario: "coding-loop/FR-692/S2"
   test "a green run removes its directory, a red run keeps it", %{dir: dir} do
     seen =
       Lanes.with_run_dir(dir, fn run ->

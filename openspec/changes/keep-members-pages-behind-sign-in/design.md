@@ -32,7 +32,10 @@ otherwise to `/`, as today.
 
 `Base` fills `MY_APP_PATHS` with `{path, expected}` pairs: `expected` is
 `/sign-in` for a members' page and the path otherwise, and the test
-asserts `assert_path(expected)`.
+asserts `assert_path(expected)`. `platform/FR-241/S1` is decided over
+the rendered router and the rendered `@paths`; the rendered test runs in
+a generated application once the runner of `platform/FR-233` exists
+(SCR-001).
 
 ## Reuse record
 

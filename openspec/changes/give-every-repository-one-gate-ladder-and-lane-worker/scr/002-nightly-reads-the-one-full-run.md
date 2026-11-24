@@ -1,6 +1,8 @@
 # SCR-002: gates/FR-007 cites two requirements that will not exist
 
-Status: proposed
+Status: superseded
+
+Superseded 2026-11-24 by person (owner: apply all proposals)
 
 Recommended: accept; run `mix gatehouse.openspec.approve give-every-repository-one-gate-ladder-and-lane-worker --reapprove --commit`, which moves `proposed/contract.yaml` over `contract.yaml`.
 
@@ -77,6 +79,7 @@ Capabilities affected: gates
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (owner)
+Date: 2026-11-24
+Rationale: superseded; commit 74c5fd71bc (2026-11-10) already wrote the replacement into gates/FR-007 (the testing/FR-1033 record and the keyless full run of gates/FR-010), and depends_on holds block-the-next-landing-on-a-red-full-run; the contract ids did not change, so no reapproval is due.
+Superseded-by: commit 74c5fd71bc (Propose SCR-002: the nightly rung reads the one full run)

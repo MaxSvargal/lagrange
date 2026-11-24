@@ -1,7 +1,9 @@
 
 # SCR-001: this change and split-the-testing-capability edit `testing/FR-298` with no order
 
-Status: proposed
+Status: accepted
+
+Accepted 2026-11-24 by person (owner: apply all proposals)
 
 ## Trigger
 
@@ -70,3 +72,9 @@ Capabilities affected: testing, gates
 
 - `split-the-testing-capability` lands after this change. Rejected: that
   change has three approved dependants, and this change has not started (0 of 9).
+
+## Decision
+
+By: person (owner)
+Date: 2026-11-24
+Rationale: accept as recommended; this change still MODIFIES testing/FR-298 and split-the-testing-capability still moves it with main's text, so depends_on gains split-the-testing-capability, the order that change's SCR-001 records; spec text unchanged.

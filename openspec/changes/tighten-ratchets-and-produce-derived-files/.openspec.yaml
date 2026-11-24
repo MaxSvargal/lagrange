@@ -2,5 +2,5 @@ schema: lagrange
 created: 2026-11-05
 status: approved
 level: process
-depends_on: [give-every-ratchet-an-owner-and-an-end, make-the-gates-agree, hand-back-a-lane-after-a-trial-merge, rebuild-the-gates-on-one-check-kernel]
+depends_on: [give-every-ratchet-an-owner-and-an-end, make-the-gates-agree, hand-back-a-lane-after-a-trial-merge, rebuild-the-gates-on-one-check-kernel, split-the-testing-capability]
 blast_radius: contained
