@@ -158,7 +158,8 @@ if Mix.env() == :test do
           {:leaked, "#{inspect(resource)}: the first tenant changed the second's row"}
 
         match?({:ok, _}, result) ->
-          {:leaked, "#{inspect(resource)}: the first tenant's update of the second's row succeeded"}
+          {:leaked,
+           "#{inspect(resource)}: the first tenant's update of the second's row succeeded"}
 
         true ->
           :isolated

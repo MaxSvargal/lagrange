@@ -127,7 +127,8 @@ if Mix.env() == :test do
     defp seed(resource, {module, function}, attributes),
       do: apply(module, function, [resource, attributes])
 
-    defp seed(resource, seed, attributes) when is_function(seed, 2), do: seed.(resource, attributes)
+    defp seed(resource, seed, attributes) when is_function(seed, 2),
+      do: seed.(resource, attributes)
 
     @doc """
     `:ok` when one caller succeeded and every other was refused naming one of

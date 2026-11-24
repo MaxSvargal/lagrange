@@ -38,7 +38,11 @@ defmodule Lagrange.Resource.TransitionsKitTest do
   @tag scenario: "testing/FR-1012/S1"
   test "the kit is compiled from test_kit/, which the package ships, and derives a race per guard" do
     source = Transitions.module_info(:compile)[:source] |> List.to_string()
-    assert String.ends_with?(source, "/lagrange_resource/test_kit/lagrange/test_kit/transitions.ex")
+
+    assert String.ends_with?(
+             source,
+             "/lagrange_resource/test_kit/lagrange/test_kit/transitions.ex"
+           )
 
     project = Mix.Project.config()
     assert "test_kit" in project[:package][:files]
