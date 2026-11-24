@@ -19,7 +19,7 @@
 
 ## 3. Documentation
 
-- [ ] 3.1 {no-behavior: documentation} Add one paragraph to the `mix lagrange.loop` task documentation naming the raise modes, the `pin-raise:DEP` item and how to retry a red target (`mix lagrange.loop raise DEP --to SHA`). Verify `mix help lagrange.loop` prints the paragraph. {tokens: 10000}
+- [x] 3.1 {no-behavior: documentation} Add one paragraph to the `mix lagrange.loop` task documentation naming the raise modes, the `pin-raise:DEP` item and how to retry a red target (`mix lagrange.loop raise DEP --to SHA`). Verify `mix help lagrange.loop` prints the paragraph. {tokens: 10000}
 
 ## 4. Consumers
 

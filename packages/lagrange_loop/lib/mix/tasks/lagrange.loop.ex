@@ -69,6 +69,18 @@ defmodule Mix.Tasks.Lagrange.Loop do
   waiting on a person, 12 stalled, 16 refused for gaming, 20 harness
   fault, and 1 when it refuses to start.
 
+  `raise DEP` (`platform/FR-317`) moves the checkout's pin of the git
+  dependency DEP to its target, the `green` of DEP's mirror, else its
+  `main`, or `--to SHA`, in the lane `lane/pin-DEP-SHORT`, and hands a green
+  lane to the `land: [intake:]` prefix of the mirror, else to the land
+  queue. The estate's raise mode of a pin decides who starts it:
+  `after_green_main` the watch, once the target moves past the pin
+  (`coding-loop/FR-625`), `manual` only this command. A red raise keeps the
+  old pin and one `pin-raise:DEP` item naming the target, the failed step
+  and its last lines; the watch does not try that target again. Retry it,
+  once fixed, with `mix lagrange.loop raise DEP --to SHA`; a green raise
+  closes the item.
+
   Every command first reads the host profile (`coding-loop/FR-140`), the
   file `LAGRANGE_LOOP_HOST` names or `$XDG_CONFIG_HOME/lagrange/loop_host.exs`,
   and refuses on a key a host may not set. The database is the profile's
