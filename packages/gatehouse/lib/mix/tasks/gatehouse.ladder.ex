@@ -12,9 +12,14 @@ defmodule Mix.Tasks.Gatehouse.Ladder do
   @impl Mix.Task
   def run(argv) do
     {_opts, _rest} = OptionParser.parse!(argv, strict: [check: :boolean])
+    check!("mix.exs")
+  end
 
+  @doc false
+  @spec check!(Path.t()) :: :ok
+  def check!(mix_exs) do
     findings =
-      for {line, number} <- "mix.exs" |> File.read!() |> String.split("\n") |> Enum.with_index(1),
+      for {line, number} <- mix_exs |> File.read!() |> String.split("\n") |> Enum.with_index(1),
           line =~ ~r/^\s*Code\.require_file\(/,
           do:
             "mix.exs:#{number}: loads gate code with Code.require_file; " <>

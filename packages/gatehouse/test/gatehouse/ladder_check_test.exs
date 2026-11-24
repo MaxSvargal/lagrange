@@ -1,7 +1,6 @@
 defmodule Gatehouse.LadderCheckTest do
   # protects: gates/FR-058, a mix.exs that loads gate code with Code.require_file
-  # Sync: File.cd! -- the task reads the mix.exs of the working directory
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Mix.Tasks.Gatehouse.Ladder
 
@@ -20,7 +19,7 @@ defmodule Gatehouse.LadderCheckTest do
     """)
 
     assert_raise Mix.Error, ~r/mix\.exs:1: .*Code\.require_file/, fn ->
-      File.cd!(dir, fn -> Ladder.run(["--check"]) end)
+      Ladder.check!(Path.join(dir, "mix.exs"))
     end
   end
 end
