@@ -23,7 +23,8 @@ defmodule Gatehouse.Person.Queue do
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.{Actor, Config, Seat, Worktrees}
+  alias Gatehouse.{Actor, Config, Worktrees}
+  alias Gatehouse.Seat.Prune
   alias Gatehouse.Person.Runbook
 
   @dirs ~w(pending approved done refused)
@@ -246,17 +247,18 @@ defmodule Gatehouse.Person.Queue do
 
   @doc "The runner's LaunchAgent plist file (design D8)."
   @spec plist_path() :: Path.t()
-  def plist_path, do: Path.join([Seat.home(), "Library", "LaunchAgents", @label <> ".plist"])
+  def plist_path,
+    do: Path.join([Prune.home(), "Library", "LaunchAgents", @label <> ".plist"])
 
   @doc """
   Writes and loads the runner's LaunchAgent for the main checkout of
   `root`, or with `print: true` only returns its plist. The agent runs
   `mix gatehouse.person queue run` when `approved/` changes and every
-  minute; the home, `mix` and `launchctl` come from `Gatehouse.Seat`.
+  minute; the home, `mix` and `launchctl` come from `Gatehouse.Seat.Prune`.
   """
   @spec install(Path.t(), keyword()) :: {:ok, [String.t()]} | {:error, String.t()}
   def install(root, opts \\ []) do
-    case Seat.mix() do
+    case Prune.mix() do
       nil ->
         {:error, "no `mix` on PATH; the agent runs the `mix` of the PATH it is given"}
 
@@ -274,7 +276,7 @@ defmodule Gatehouse.Person.Queue do
             File.write!(plist_path(), body)
           end
 
-          case Seat.load(@label, plist_path(), changed?) do
+          case Prune.load(@label, plist_path(), changed?) do
             {:failed, message} ->
               {:error, "wrote #{plist_path()}, but launchctl could not load it: #{message}"}
 
@@ -303,26 +305,26 @@ defmodule Gatehouse.Person.Queue do
       <key>Label</key><string>#{@label}</string>
       <key>ProgramArguments</key>
       <array>
-        <string>#{Seat.xml(mix)}</string>
+        <string>#{Prune.xml(mix)}</string>
         <string>gatehouse.person</string>
         <string>queue</string>
         <string>run</string>
       </array>
-      <key>WorkingDirectory</key><string>#{Seat.xml(checkout)}</string>
+      <key>WorkingDirectory</key><string>#{Prune.xml(checkout)}</string>
       <key>EnvironmentVariables</key>
       <dict>
-        <key>PATH</key><string>#{Seat.xml(path)}</string>
-        <key>HOME</key><string>#{Seat.xml(Seat.home())}</string>
-        <key>LAGRANGE_PERSON_QUEUE</key><string>#{Seat.xml(root())}</string>
+        <key>PATH</key><string>#{Prune.xml(path)}</string>
+        <key>HOME</key><string>#{Prune.xml(Prune.home())}</string>
+        <key>LAGRANGE_PERSON_QUEUE</key><string>#{Prune.xml(root())}</string>
         <key>LAGRANGE_PERSON_QUEUE_PORT</key><string>#{port()}</string>
       </dict>
       <key>WatchPaths</key>
       <array>
-        <string>#{Seat.xml(dir("approved"))}</string>
+        <string>#{Prune.xml(dir("approved"))}</string>
       </array>
       <key>StartInterval</key><integer>60</integer>
-      <key>StandardOutPath</key><string>#{Seat.xml(log_path())}</string>
-      <key>StandardErrorPath</key><string>#{Seat.xml(log_path())}</string>
+      <key>StandardOutPath</key><string>#{Prune.xml(log_path())}</string>
+      <key>StandardErrorPath</key><string>#{Prune.xml(log_path())}</string>
       <key>ProcessType</key><string>Background</string>
     </dict>
     </plist>

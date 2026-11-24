@@ -7,7 +7,7 @@ verdicts	<git-common-dir>/gatehouse/verdicts.jsonl	telemetry	verdict	Gatehouse.V
 seat-history	$XDG_STATE_HOME/gatehouse/seat-history.tsv	local	seat run duration	Gatehouse.HeavyRun.Seat	Gatehouse.HeavyRun.Seat	the machine	none		events	true
 pull-log	$XDG_STATE_HOME/gatehouse/pull.log	local	log lines	Gatehouse.HeavyRun.Pull	a person	the machine	none			true
 queue-aged	$XDG_STATE_HOME/gatehouse/queue-<port>/aged.json	local	aged tickets	Gatehouse.HeavyRun.Queue	Gatehouse.HeavyRun.Queue.Tickets	the machine	none			true
-seat-prune	~/Library/Logs/lagrange/seat-prune.log	local	log lines	Gatehouse.Seat	a person	the machine	none			true
+seat-prune	~/Library/Logs/lagrange/seat-prune.log	local	log lines	Gatehouse.Seat.Prune	a person	the machine	none			true
 handback	<git-dir>/lagrange/handback.json	local	hand-back report	Gatehouse.LaneReport	the reviewer	the lane	none			true
 lane-context	<git-dir>/gatehouse-lane.json	local	lane context	Gatehouse.Events.Context	Gatehouse.Events	the lane	none			true
 memory	_build/gatehouse/memory.last.tsv	local	memory peaks	Gatehouse.Memory	the gate	the checkout	none

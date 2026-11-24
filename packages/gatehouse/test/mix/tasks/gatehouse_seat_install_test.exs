@@ -54,8 +54,8 @@ defmodule Mix.Tasks.GatehouseSeatInstallTest do
 
     Install.run([])
 
-    assert File.read!(Seat.registry()) == repo <> "\n"
-    plist = File.read!(Seat.plist_path())
+    assert File.read!(Seat.Prune.registry()) == repo <> "\n"
+    plist = File.read!(Seat.Prune.plist_path())
     assert plist =~ "<string>dev.lagrange.seat.prune</string>"
     assert plist =~ "<string>gatehouse.seat.prune</string>"
     assert plist =~ "<string>/opt/mix</string>"
@@ -63,7 +63,7 @@ defmodule Mix.Tasks.GatehouseSeatInstallTest do
     assert plist =~ Path.join(ctx.home, "Library/Logs/lagrange/seat-prune.log")
     assert plist =~ "<key>WorkingDirectory</key><string>#{repo}</string>"
     assert ["print", "bootstrap"] == calls(ctx.calls) |> Enum.map(&hd/1)
-    assert ["bootstrap", "gui/501", Seat.plist_path()] in calls(ctx.calls)
+    assert ["bootstrap", "gui/501", Seat.Prune.plist_path()] in calls(ctx.calls)
     assert output() =~ "installed dev.lagrange.seat.prune"
   end
 
@@ -74,16 +74,16 @@ defmodule Mix.Tasks.GatehouseSeatInstallTest do
     GitFixture.git!(repo, ["worktree", "add", "-q", "-b", "lane", lane])
     Config.put_scoped(:root, repo)
     Install.run([])
-    registry = File.read!(Seat.registry())
-    plist = File.read!(Seat.plist_path())
+    registry = File.read!(Seat.Prune.registry())
+    plist = File.read!(Seat.Prune.plist_path())
     first = calls(ctx.calls)
     _ = output()
 
     Config.put_scoped(:root, lane)
     Install.run([])
 
-    assert File.read!(Seat.registry()) == registry
-    assert File.read!(Seat.plist_path()) == plist
+    assert File.read!(Seat.Prune.registry()) == registry
+    assert File.read!(Seat.Prune.plist_path()) == plist
     assert calls(ctx.calls) -- first == [["print", "gui/501/dev.lagrange.seat.prune"]]
     assert output() =~ "already installed"
   end
@@ -92,7 +92,7 @@ defmodule Mix.Tasks.GatehouseSeatInstallTest do
   test "--no-load writes the plist and does not call launchctl", ctx do
     Config.put_scoped(:root, repo!(ctx.dir, "repo"))
     Install.run(["--no-load"])
-    assert File.exists?(Seat.plist_path())
+    assert File.exists?(Seat.Prune.plist_path())
     assert calls(ctx.calls) == []
   end
 
@@ -136,8 +136,8 @@ defmodule Mix.Tasks.GatehouseSeatInstallTest do
       end
 
     gone = Path.join(ctx.dir, "gone")
-    File.mkdir_p!(Path.dirname(Seat.registry()))
-    File.write!(Seat.registry(), Enum.join(repos ++ [gone], "\n") <> "\n")
+    File.mkdir_p!(Path.dirname(Seat.Prune.registry()))
+    File.write!(Seat.Prune.registry(), Enum.join(repos ++ [gone], "\n") <> "\n")
 
     runner = fn path ->
       {:ok, lines} = Agent.start_link(fn -> [] end)
@@ -166,8 +166,8 @@ defmodule Mix.Tasks.GatehouseSeatInstallTest do
 
     Install.run([])
 
-    assert File.read!(Seat.registry()) == repo <> "\n"
-    refute File.exists?(Seat.plist_path())
+    assert File.read!(Seat.Prune.registry()) == repo <> "\n"
+    refute File.exists?(Seat.Prune.plist_path())
     assert output() =~ "lane.new"
     assert calls(ctx.calls) == []
   end

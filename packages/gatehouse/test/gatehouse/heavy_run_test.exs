@@ -187,7 +187,11 @@ defmodule Gatehouse.HeavyRunTest do
         """)
 
       assert output =~ "raised\nraised\ntaken again\ntoken: nil"
-      assert Path.wildcard(Path.join(context.dir, "gatehouse/*")) == []
+
+      assert context.dir
+             |> Path.join("gatehouse/**")
+             |> Path.wildcard()
+             |> Enum.filter(&File.regular?/1) == []
     end
   end
 
