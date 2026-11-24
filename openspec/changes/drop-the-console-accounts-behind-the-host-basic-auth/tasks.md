@@ -32,7 +32,7 @@
 
 ## 4. Host and local run
 
-- [ ] 4.1 {no-behavior: deletes a role no inventory uses} Delete `packages/lagrange_host/priv/ansible/roles/console/`, `packages/lagrange_host/priv/ansible/molecule/console/` and the `{"console", ~w(console)}` row of `priv/ansible/roles/roles.exs` (design D5). Verify: `cd packages/lagrange_host && MIX_DEPS_PATH="$PWD/../../deps" mix test` and `git grep -n "role: console\|roles/console" packages/lagrange_host` finds nothing. {tokens: 10000}
+- [x] 4.1 {no-behavior: deletes a role no inventory uses} Delete `packages/lagrange_host/priv/ansible/roles/console/`, `packages/lagrange_host/priv/ansible/molecule/console/` and the `{"console", ~w(console)}` row of `priv/ansible/roles/roles.exs` (design D5). Verify: `cd packages/lagrange_host && MIX_DEPS_PATH="$PWD/../../deps" mix test` and `git grep -n "role: console\|roles/console" packages/lagrange_host` finds nothing. {tokens: 10000}
 - [x] 4.2 {no-behavior: dev configuration} Add the `:dev` block of design D6 to `apps/lagrange_console/config/config.exs`. Verify: with a local PostgreSQL, `cd apps/lagrange_console && mix ecto.create && mix run -e 'LagrangeConsole.Release.migrate()' && mix phx.server` serves `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4100/machines` as `200`, and `/sign-in` as `404`. {tokens: 10000}
 
 ## 5. Gates
