@@ -44,6 +44,10 @@
       {[Gatehouse.HeavyRun],
        "a fixture rehearsal takes its turn where Gatehouse is loaded, as a scenario does; " <>
          "a product has Gatehouse only in dev and test, so a dependency here would diverge"},
+    "packages/lagrange_kernel/lib/lagrange/platform_release_template.ex" =>
+      {[Gatehouse.StaleDependents],
+       "the test template marks its stale dependency builds where Gatehouse is loaded; the " <>
+         "kernel has Gatehouse only in test, so a dependency here would diverge from its `only:`"},
     "packages/lagrange_test_kit/lib/lagrange_test_kit.ex" =>
       {[Lagrange.Platform.Standalone, Lagrange.Platform.Suite],
        "start_platform/1 and migration_paths/0 run in a suite on the kernel; the kernel's " <>
