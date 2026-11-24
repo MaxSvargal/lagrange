@@ -9,9 +9,10 @@ Prepared before approval on branch `draft/scale-test-waits-by-the-host-load`: ta
 
 ## 2. The kit's own waits
 
-- [ ] 2.1 Pass `start/1`'s ExUnit options through `Load.exunit/1` and print the factor line over 1.0; scale the defaults of `Within.until/2`, `Owner.allow/3` and `Watchdog.default_silence_ms/0`; add `test/lagrange_test_kit/load_defaults_test.exs`. Verify: `cd packages/lagrange_test_kit && mix test`. Oracle: `testing/FR-1486/S1` and `S2` pass under `Load.keep/1` at factor 4. {tokens: 25000}
+- [x] 2.1 Pass `start/1`'s ExUnit options through `Load.exunit/1` and print the factor line over 1.0; scale the defaults of `Within.until/2`, `Owner.allow/3` and `Watchdog.default_silence_ms/0`; add `test/lagrange_test_kit/load_defaults_test.exs`. Verify: `cd packages/lagrange_test_kit && mix test`. Oracle: `testing/FR-1486/S1` and `S2` pass under `Load.keep/1` at factor 4. {tokens: 25000}
+  Verify: `cd packages/lagrange_test_kit && mix test`: 171 tests, 0 failures, 3 excluded, on `lane/lggq-1124` with the code from `draft/scale-test-waits-by-the-host-load`; both fault injections run again here. The surface rows of `lagrange_test_kit.ex` wait for 3.1.
   Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/within.ex -- the default deadline back to `Keyword.get(opts, :timeout, 1_000)`; and packages/lagrange_test_kit/lib/lagrange_test_kit/watchdog.ex -- `default_silence_ms/0` returned the unscaled base
-  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/load_defaults_test.exs -- FR-1486/S1 failed (the wait ended at 1 000 ms, not 4 000), FR-1486/S2 failed (900 000, not 3 600 000)
+  Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/load_defaults_test.exs:26 and :37 -- FR-1486/S1 failed (the wait ended at 1 000 ms, not 4 000), FR-1486/S2 failed (900 000, not 3 600 000)
 
 ## 3. Surface and gates
 

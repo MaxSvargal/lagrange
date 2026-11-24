@@ -210,6 +210,9 @@ defmodule LagrangeTestKit do
   zero-arity function run after the shared steps), `objects:` (`{app, key}`:
   the run writes to a bucket of its own, `testing/FR-086`) and `sandbox:` (the mode
   each repo's SQL sandbox takes after it, before the mutant loader).
+  The ExUnit `:timeout` and `:assert_receive_timeout` are scaled by the host
+  load (`LagrangeTestKit.Load`, `testing/FR-1485`), and a run over factor 1
+  prints its factor.
 
   With `migrations:`, a list of migration directories, the kit gives the
   repos their database (`testing/FR-063`) before anything else and starts
@@ -248,12 +251,12 @@ defmodule LagrangeTestKit do
     formatters = [ExUnit.CLIFormatter | List.wrap(opts[:watchdog] || [])]
     preload()
 
-    ExUnit.start(
-      Keyword.merge(
-        [exclude: excluded, formatters: formatters, assert_receive_timeout: 1_000],
-        Keyword.get(opts, :exunit, [])
-      )
-    )
+    if LagrangeTestKit.Load.factor() > 1.0, do: IO.puts(LagrangeTestKit.Load.line())
+
+    [exclude: excluded, formatters: formatters, assert_receive_timeout: 1_000]
+    |> Keyword.merge(Keyword.get(opts, :exunit, []))
+    |> LagrangeTestKit.Load.exunit()
+    |> ExUnit.start()
   end
 
   # The steps after ExUnit starts: the suite's end hooks, the pool listeners, then the
