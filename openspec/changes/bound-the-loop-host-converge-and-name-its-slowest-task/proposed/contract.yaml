@@ -1,0 +1,28 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-577/S1
+    test: test/loop_host_share_bound_test.exs
+    app: lagrange_host
+  - id: deployment/FR-577/S2
+    test: test/loop_host_share_bound_test.exs
+    app: lagrange_host
+  - id: deployment/FR-577/S3
+    test: test/loop_host_share_bound_test.exs
+    app: lagrange_host
+  - id: deployment/FR-578/S1
+    test: test/converge_task_times_test.exs
+    app: lagrange_host
+  - id: deployment/FR-578/S2
+    test: test/converge_task_times_test.exs
+    app: lagrange_host
+  - id: deployment/FR-579/S1
+    test: test/converge_task_times_test.exs
+    app: lagrange_host
+  - id: deployment/FR-579/S2
+    test: test/converge_task_times_test.exs
+    app: lagrange_host
