@@ -9,7 +9,8 @@ test env only:
   declarations it draws.
 - `LagrangeWeb.Surface.Test.Untranslated.english/2`: the English text runs left
   in a page rendered in another locale.
-- `Lagrange.Examples.Routes`: a signed-out visit to every live route.
+- `Lagrange.Examples.Routes`: a signed-out visit and a signed-in mount of every live
+  route.
 
 Depend on it from the app's web layer for tests only:
 
@@ -42,6 +43,13 @@ platform accounts' session:
 
 ```elixir
 config :lagrange_test_kit_web, sign_in: {MyAppWeb.TestSignIn, :sign_in}
+```
+
+`Lagrange.Examples.Routes` signs each signed-in example in through one option, a function of
+a conn and a role that answers `{conn, tenant}`; a `use` may pass another:
+
+```elixir
+config :lagrange_test_kit_web, sign_in_as: {MyAppWeb.TestSignIn, :sign_in_as}
 ```
 
 The platform accounts' sign-in compiles only in a product that depends on

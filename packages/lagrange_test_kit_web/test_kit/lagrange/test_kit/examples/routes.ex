@@ -5,8 +5,11 @@ if Mix.env() == :test do
     @moduledoc """
     `use Lagrange.Examples.Routes, router: R, endpoint: E, case: C, role: role, requires: hooks, sign_in: path`
     derives, for every live route of `R`, a signed-out visit and a signed-in
-    mount (`verification/FR-060`). `C` is the app's conn case and `role` the
-    `signed_in:` tag it signs in with. A route whose `live_session` mounts one
+    mount (`verification/FR-060`). `C` is the app's conn case. A signed-in visit
+    calls `sign_in_as: {Module, :function}` with the conn and `role`, which
+    answers `{conn, tenant}`; a product names it once in `config
+    :lagrange_test_kit_web, sign_in_as:`. While it is unset the example carries
+    the tag `signed_in: role`, for `C` to act on. A route whose `live_session` mounts one
     of `requires` (`{module, arg}` `on_mount` hooks) redirects signed out to
     `sign_in` and mounts signed in; any other route is public and mounts.
     Path parameters are filled with fresh ids for a signed-out visit. A route
@@ -28,6 +31,8 @@ if Mix.env() == :test do
       requires = Lagrange.Examples.Literal.value(Keyword.fetch!(opts, :requires), __CALLER__)
       sign_in = Keyword.fetch!(opts, :sign_in)
       fixtures = Keyword.get(opts, :fixtures, [])
+      sign_in_as = sign_in_as(opts, __CALLER__)
+      register? = Keyword.get(opts, :register, true)
       {examples, underivable} = plan(router, requires)
 
       underivable =
@@ -56,8 +61,12 @@ if Mix.env() == :test do
             if kind == :redirects and not String.contains?(path, ":") and path not in fixtures do
               quote do
                 @tag subject: unquote("#{inspect(router)}#{path}/signed_in")
-                @tag signed_in: unquote(role)
+                unquote(if is_nil(sign_in_as), do: quote(do: @tag(signed_in: unquote(role))))
+
                 test unquote("#{path} signed in"), %{conn: conn} do
+                  {conn, _tenant} =
+                    Lagrange.Examples.Routes.signed_in(conn, unquote(sign_in_as), unquote(role))
+
                   Lagrange.Examples.Routes.run(
                     conn,
                     @endpoint,
@@ -73,7 +82,7 @@ if Mix.env() == :test do
         end
 
       quote do
-        use unquote(conn_case), async: true
+        use unquote(conn_case), async: true, register: unquote(register?)
 
         @endpoint unquote(endpoint)
 
@@ -83,6 +92,18 @@ if Mix.env() == :test do
         unquote_splicing(List.flatten(tests))
       end
     end
+
+    defp sign_in_as(opts, caller) do
+      case Keyword.fetch(opts, :sign_in_as) do
+        {:ok, named} -> Lagrange.Examples.Literal.value(named, caller)
+        :error -> Lagrange.TestKit.SignIn.sign_in_as()
+      end
+    end
+
+    @doc false
+    @spec signed_in(Plug.Conn.t(), {module(), atom()} | nil, term()) :: {Plug.Conn.t(), term()}
+    def signed_in(conn, nil, _role), do: {conn, nil}
+    def signed_in(conn, {module, function}, role), do: apply(module, function, [conn, role])
 
     @doc false
     @spec plan(module(), [term()]) ::

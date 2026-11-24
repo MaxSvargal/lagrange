@@ -39,3 +39,19 @@ defmodule Lagrange.TestKitWeb.Fixture.MemberLive do
     """
   end
 end
+
+defmodule Lagrange.TestKitWeb.Fixture.Members do
+  @moduledoc "The fixture product's one sign-in option: a conn signed in as a role, in a tenant of its own."
+
+  alias Lagrange.Platform.TestSupport.Generators.Accounts
+  alias Lagrange.Platform.TestSupport.Generators.Tenancy
+
+  def sign_in_as(conn, role) do
+    send(self(), {:signed_in, role})
+    tenant = Tenancy.active_tenant()
+    {member, _password} = Accounts.confirmed_user()
+    Accounts.membership(member, tenant)
+
+    {Lagrange.TestKit.SignIn.sign_in(conn, member, sign_in: :platform), tenant.id}
+  end
+end

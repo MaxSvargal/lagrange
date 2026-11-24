@@ -4,6 +4,9 @@
 
 ### Added
 
+- `Lagrange.Examples.Routes` signs its signed-in examples in through `sign_in_as:`, from the `use`
+  or `config :lagrange_test_kit_web, sign_in_as:`, so a product's case handles no `signed_in:` tag
+  (`verification/FR-060`).
 - `Lagrange.TestKit.SignIn.sign_in/3` and `live_as/4` sign a member in for a
   LiveView test with the platform accounts' session; a member with no tenant
   fails naming the member, before any request (`testing/FR-1183`).

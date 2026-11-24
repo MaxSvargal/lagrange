@@ -25,7 +25,11 @@ The web test kits of a Lagrange product, compiled under the test env only.
   suite from the declarations it draws.
 - Find English left in a translated page with
   `LagrangeWeb.Surface.Test.Untranslated.english/2`.
-- `Lagrange.Examples.Routes` visits every live route signed out.
+- `Lagrange.Examples.Routes` visits every live route signed out and mounts every
+  guarded one signed in through `sign_in_as: {Module, :function}`, named once in
+  `config :lagrange_test_kit_web, sign_in_as:`: called with the conn and the role, it
+  answers `{conn, tenant}`. While it is unset each signed-in example carries
+  `@tag signed_in: role` for the product's case.
 - Sign a member in for a LiveView test with
   `Lagrange.TestKit.SignIn.sign_in/3`, or mount at once with
   `Lagrange.TestKit.SignIn.live_as/4` (`require` it first): the conn's

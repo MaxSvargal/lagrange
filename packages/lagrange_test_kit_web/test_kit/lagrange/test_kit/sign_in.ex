@@ -38,8 +38,13 @@ if Mix.env() == :test do
       end
     end
 
-    defp sign_in_option(opts),
-      do: opts[:sign_in] || Application.get_env(:lagrange_test_kit_web, :sign_in) || :platform
+    @doc false
+    @spec sign_in_as() :: {module(), atom()} | nil
+    def sign_in_as, do: config(:sign_in_as)
+
+    defp sign_in_option(opts), do: opts[:sign_in] || config(:sign_in) || :platform
+
+    defp config(key), do: Lagrange.Config.get_env(:lagrange_test_kit_web, key)
 
     if @platform? do
       defp platform_sign_in(conn, member, opts) do
