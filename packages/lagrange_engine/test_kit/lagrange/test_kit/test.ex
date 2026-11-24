@@ -775,13 +775,16 @@ if Mix.env() == :test do
 
     Each is killed while it holds no database connection: one killed holding
     a connection it checked out ends the test's sandbox ownership.
+    A stage that calls this is killed last, at the call.
     """
     @spec stop_started_by(pid()) :: :ok
     def stop_started_by(test_pid) do
-      pids = started_by(test_pid)
+      {caller, pids} = test_pid |> started_by() |> Enum.split_with(&(&1 == self()))
       deadline = System.monotonic_time(:millisecond) + @waiter_timeout_ms
       Enum.each(pids, &kill_between_queries(&1, deadline))
       Enum.each(pids, &await_down/1)
+      if caller != [], do: Process.exit(self(), :kill)
+      :ok
     end
 
     defp kill_between_queries(pid, deadline) do
