@@ -21,11 +21,23 @@ decision below is that script's behaviour moved into the lander.
 
 ## Goals / Non-Goals
 
-Goals: one train per repository in its prepush, the next train formed
+Goals: one train per repository in its prepush, two repositories side by
+side on one host, the next train formed
 from the whole queue, nothing lost on a conflict, a red, a refusal or a
 moved base, a recorded exception, the train's approvals and rehearsals
-run once, and a figure that shows whether batching pays. Non-goals: the
+run once, no train recorded as landed that did not land, no ref left
+behind, and a figure that shows whether batching pays. Non-goals: the
 proposal's.
+
+Reuse record: `Gatehouse.OpenSpec.Land.Store` (queue and log, already one
+per repository checkout, `packages/gatehouse_openspec/lib/gatehouse/open_spec/land/store.ex:16`),
+`Gatehouse.OpenSpec.Land.Lock` (pid and start time, no file descriptor,
+`packages/gatehouse_openspec/lib/gatehouse/open_spec/land/lock.ex:29`),
+`Land.Steps.run_step/3` with `land: [proof: :remote]`
+(`packages/gatehouse_openspec/lib/gatehouse/open_spec/land/steps.ex:36`),
+and the detached start of the heavy queue
+(`packages/gatehouse/lib/gatehouse/heavy_run/queue/runner.ex:62`). Nothing
+new is needed beyond `Land.Flight` and `Land.Train`.
 
 ## Decisions
 
@@ -53,6 +65,28 @@ rule on one machine; the run list is the same on any host.
 Rejected: a second lock file. The flight is a train, not a process; the
 lander may exit while the host still proves, and the record must outlive it.
 
+**Keyed by repository.** The key is the repository name of the handback
+remote's URL (`/srv/git/resher.git` is `resher`), kept as `repo` in the
+record, each queue entry and each log row. The directory is the
+repository's own (`Store.dir/1`), so `take/2` in RESHER's checkout never
+sees a Lagrange record; `live/1` reads only the heavy runs of its own
+`repo`, so a RESHER prepush is no hand train of Lagrange. A record or entry
+of another `repo` in the directory is refused by name, not read: a checkout
+whose handback remote was pointed elsewhere must not land the old queue.
+One watch may serve several checkouts; each gets its own pass, and a pass
+of one waits for nothing of another.
+
+**No descriptor passes on.** The former's locks stay with the former. The
+stopgap held its lock with `flock` on fd 9, and each train it started
+inherited the open fd, so a restarted former met a held lock until the
+train ended; closing the fd on the train's command alone left it open in
+the subshell around it (Evidence). `Land.Lock` is a pid file and leaks
+nothing today; the rule binds the new code: the rehearsal, the proof and
+the landing start detached with no inherited descriptor, and a lander that
+starts while a train flies takes the lander lock at once and collects the
+flight it finds. Rejected: ending the child with the lander; a proof of 30
+to 90 minutes would be lost with every restart.
+
 ### D2. Forming the next train
 
 With no live flight and a non-empty queue, `Gatehouse.OpenSpec.Land.Train.due?/3`
@@ -77,6 +111,13 @@ enqueue of `coding-loop/FR-556`) and waits; nothing starts a proof for it.
 
 ### D3. Holds and requeues
 
+- Landed: only after `git push` of the train's commit to the base exited 0
+  and `git ls-remote` reads that commit on it. The stopgap printed its
+  `ALL-DONE` whatever the push returned.
+- Refused push: when the remote's base holds a commit the train does not
+  contain, it moved, and the entries are requeued (below); otherwise the
+  train is red at step `push` with the remote's last line, and every entry
+  is held, for a hook or a permission refuses the next push as well.
 - Merge conflict: `git merge` of an entry onto the train fails; the
   lander aborts that merge, writes a `held` outcome with step `merge` and
   the paths `git diff --name-only --diff-filter=U` names, and goes on
@@ -122,6 +163,27 @@ train branch, then the prepush. A failed approval holds the entries that
 named that change and rebuilds the train without them; a red rehearsal is
 a red train (D3).
 
+The approve command is the product's: `land: [approve: ARGV]`, a list with
+`:change` where the change's name goes, default `["mix",
+"gatehouse.openspec.approve", :change, "--commit"]`
+(`packages/gatehouse_openspec/lib/mix/tasks/gatehouse.openspec.approve.ex:43`).
+RESHER's is `["mix", "resher.approve", :change, "--commit"]`: the commit
+with `Approved-By:`, `Approval-Rule:` and `Person:` is that command's
+(`resher@2db917e6:tools/gates/approve.ex:515`), and the train writes none of
+its own. The command runs in the train's worktree with the entry's recorded
+actor as `GATEHOUSE_ACTOR`, unset for a person, not with the `runner` of
+the gate steps (`packages/gatehouse_openspec/lib/gatehouse/open_spec/land/steps.ex:22`).
+A command that exits 0 and adds no commit is a failed approval. A package
+names no product: the package reads the list and no more.
+
+The flight has a `phase`: `forming`, `rehearsing`, `proving`, `landing`. The
+forming step ends by starting the rehearsal detached, with the file its exit
+goes to in the record, and returns; a later pass reads the exit and starts
+the proof, holds the train or, when the process is gone and left no exit,
+requeues it. The queue takes entries meanwhile, and other repositories form,
+land and close. Rejected: one process that rehearses, proves and lands (the
+stopgap's first form): the former then serves one repository at a time.
+
 ### D6. `prepush_runs_per_landed_lane`
 
 Every prepush a flight starts appends a `train_proof` row to the land log
@@ -132,6 +194,18 @@ gatehouse.land status` prints it for 7 days with the express count; the
 vitals flow group of `print-the-delivery-vitals-and-alert-on-thresholds`
 reads the same function. Lower is better: one proof for many lanes is the
 goal, reruns and bisection halves count against it.
+
+### D7. Cleaning after a landing (`coding-loop/FR-862`)
+
+After the `landed` rows, the lander fetches the handback remote and, for
+each ref the flight itself pushed (its train branch and its landing
+branch, listed in the record, never a lane's), deletes it with
+`--force-with-lease=REF:SHA` when `git merge-base --is-ancestor SHA
+origin/main` holds for the value just read. It then removes the train's
+worktree with `git worktree remove`, without `--force`, which refuses a
+changed or untracked file. A ref or worktree that stays is named once in
+the land log and changes no outcome. Refs of a red train stay: its log and
+its held entries cite them.
 
 ## Risks / Trade-offs
 
@@ -150,6 +224,11 @@ goal, reruns and bisection halves count against it.
 - D2 lets a train exceed `coding-loop/FR-457`'s K of 8. The owner's rule
   reads as "everything queued"; a person confirms or caps it when
   approving this change.
+- D5 runs `mix resher.approve` unattended inside a train. Nobody has used
+  the stopgap's `--approve` on a RESHER entry; the owner confirms that the
+  standing permission for Lagrange approvals covers RESHER before a RESHER
+  entry names one. Recommended: yes for changes outside RESHER's escalation
+  list, as its command already separates them.
 
 ## Evidence
 
@@ -184,6 +263,45 @@ ends are the log's last write (its `exit=` line). Local times +0300.
   to fold them into one. `~/orch/trainq.sh` (copy read: `~/orch/trainq-ref.sh`,
   5469 bytes) started as a daemon at 15:33:39Z (`~/orch/trainq/events.log`)
   and was paused (`~/orch/trainq/pause`) when this draft was written.
+- The two-repository bridge, read 2026-11-25 as installed at 21:39Z. It is
+  in no git repository, so `bridge@HASH` names the first 12 digits of the
+  file's sha256 (`sha256sum /home/dev2/orch/trainq.sh`, 243 lines, and
+  `/home/dev2/orch/lgtrain.sh`, 127 lines).
+  - Queue roots per repository: `bridge@56883c2dd858:/home/dev2/orch/trainq.sh:24`.
+  - The hand-train probe by repository: `bridge@56883c2dd858:/home/dev2/orch/trainq.sh:37`.
+  - The rehearsal in the background, its exit in a file:
+    `bridge@56883c2dd858:/home/dev2/orch/trainq.sh:89`; a later pass collects
+    it: `bridge@56883c2dd858:/home/dev2/orch/trainq.sh:128`.
+  - Every pass and child with the lock fd closed:
+    `bridge@56883c2dd858:/home/dev2/orch/trainq.sh:241`.
+  - A refused push held before any landed branch:
+    `bridge@56883c2dd858:/home/dev2/orch/trainq.sh:145`.
+  - Merged refs and the clean worktree: `bridge@56883c2dd858:/home/dev2/orch/trainq.sh:108`.
+  - The RESHER train: approvals `bridge@e5d2ff6b1816:/home/dev2/orch/lgtrain.sh:28`,
+    gate `bridge@e5d2ff6b1816:/home/dev2/orch/lgtrain.sh:59`, main push
+    `bridge@e5d2ff6b1816:/home/dev2/orch/lgtrain.sh:66` and its refusal
+    `bridge@e5d2ff6b1816:/home/dev2/orch/lgtrain.sh:69`; the Lagrange train's
+    push and refusal `bridge@e5d2ff6b1816:/home/dev2/orch/lgtrain.sh:120` and
+    `bridge@e5d2ff6b1816:/home/dev2/orch/lgtrain.sh:123`.
+- MEASURED 2026-11-24 (`/home/dev2/orch/rstrain-1125.md`, sections 2 to 4,
+  and `/home/dev2/orch/trainq/events.log`): RESHER's first train by the
+  bridge, `rstrain2-1124`, formed at 20:50:01Z while Lagrange's train23 was
+  gated, and landed at 21:28:21Z as main `2db917e6`, a fast-forward of
+  `0586ceda`; its two refs and those of `rstrain1-1124` stayed on the
+  remote. Lagrange's train24 rehearsed from 21:05:08Z to 21:12:20Z inside the
+  forming step; a RESHER entry queued then would have waited.
+- MEASURED 2026-11-25 00:34 local: with train24 in flight, its wrapper pid
+  631263 held fd 9 on `daemon.flock` (`/proc/631263/fd`), though the train
+  itself, pid 631264, was started with the fd closed.
+- MEASURED 2026-11-25 in a sandbox of two bare repositories with stubbed
+  ssh, sudo and mix: the bridge before the change fails 24 of 35 checks (a
+  refused push logged as landed, a rehearsal that holds the pass past 8 s,
+  refs left behind, a second former refused while a train flies), the
+  installed one none.
+- RESHER at main `2db917e6`: `resher@2db917e6:.gatehouse.exs:29` (its loop
+  settings, no `land:` key in the file), `resher@2db917e6:mix.exs:149` (its
+  pin, `6c7f0bad2`, which has the FR-155 lander and not this change),
+  `resher@2db917e6:config/readonly_paths.txt:20` (the file is a person's).
 - On the base, the lander proves each entry alone:
   `packages/gatehouse_openspec/lib/gatehouse/open_spec/land.ex:239`
   (`Steps.gate` inside `land/4`), and the watch starts no lander:

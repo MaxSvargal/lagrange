@@ -47,9 +47,30 @@ the next train after a settle window of 300 s or a maximum wait of
 moved base, and runs the train's approvals and rehearsals once. This
 change makes the platform do the same, so the script retires.
 
+Amended 2026-11-25: one train per repository, RESHER's included. The
+stopgap has served two repositories since 2026-11-24, and its first
+RESHER trains showed what a Lagrange-only rule lacks (design.md,
+Evidence):
+
+- RESHER has no `land:` section (`resher@2db917e6:.gatehouse.exs:29` is its
+  `loop:` block, with `finish_gate: "prepush"`, and no train key beside it),
+  so nothing forms or bounds its trains.
+- Its approvals are person commits of its own command,
+  `mix resher.approve C --commit`
+  (`resher@2db917e6:tools/mix/tasks/resher.approve.ex:1`, the trailers at
+  `resher@2db917e6:tools/gates/approve.ex:515`), not Lagrange's.
+- A Lagrange rehearsal held the forming step for 7 minutes, and a RESHER
+  entry waited for it.
+- A train child kept the former's lock, so a restarted former could not
+  start while a train flew.
+- A train whose push of main was refused was logged as landed, and the
+  merged `train/` and `land/` refs of landed trains stayed on the remote.
+
 ## What Changes
 
-- **One train in flight per repository (`coding-loop/FR-848`).** A
+- **One train in flight per repository (`coding-loop/FR-848`).** Queue,
+  flight record and log rows are keyed by the repository, and two
+  repositories on one host fly a train each. A
   flight record beside the land queue names the train in its prepush;
   the lander, `mix lagrange.land --batch` and `--train`, and an express
   take it; a host prepush of a train branch the record does not name
@@ -63,17 +84,23 @@ change makes the platform do the same, so the script retires.
   does not merge onto the train is held with its conflicting paths; a red
   train holds its entries (bisected by `coding-loop/FR-456` once built);
   a refusal at the gate's door or a moved base puts the entries back in
-  the queue at their places.
+  the queue at their places. An entry is landed only once the push of main
+  exited 0; a refused push holds the train.
 - **The express train, by exception (`coding-loop/FR-851`).** `mix
   gatehouse.land express` starts a second train in parallel only with a
   `--reason`; the land log, `status` and the metric show it.
 - **Approvals and rehearsals once per train (`coding-loop/FR-852`).** The
-  train commits the approvals its entries name, deduplicated, and runs one
+  train commits the approvals its entries name, deduplicated, through the
+  product's approve command of `land: [approve:]`, and runs one
   rehearsal of the union of the changes they name, both on the merged
-  train branch before its prepush.
+  train branch before its prepush. The rehearsal runs outside the forming
+  step, whose next pass collects its exit.
 - **A metric (`coding-loop/FR-853`).** `prepush_runs_per_landed_lane`,
   lower is better, in `mix gatehouse.land status` and in the flow group
   of the delivery vitals (`print-the-delivery-vitals-and-alert-on-thresholds`).
+- **Merged train refs go (`coding-loop/FR-862`).** A landed train's own
+  refs leave the remote when main contains them, and its clean worktree
+  goes.
 
 ## Capabilities
 
@@ -83,7 +110,8 @@ None.
 
 ### Modified Capabilities
 
-- `landing`: ADDED `coding-loop/FR-848` to `coding-loop/FR-853`.
+- `landing`: ADDED `coding-loop/FR-848` to `coding-loop/FR-853` and
+  `coding-loop/FR-862`.
 
 ## Non-Goals
 
@@ -94,9 +122,16 @@ None.
   intake (`coding-loop/FR-599`) and the lander start (`coding-loop/FR-598`).
 - Who may push or approve: an express and an approval keep the grants
   they need today; this change records them.
-- RESHER and Axonn trains: their repositories get the same rule by their
-  own `.gatehouse.exs` once their lander runs; no setting is changed for
-  them here.
+- The setting of a product other than Lagrange: RESHER's `.gatehouse.exs`
+  is read-only to agents (`resher@2db917e6:config/readonly_paths.txt:20`),
+  so `land: [proof: :remote, settle_s: 300, max_wait_s: 1200, approve:
+  ["mix", "resher.approve", :change, "--commit"]]` is a person commit there,
+  followed by a pin raise past this change (its pin is
+  `resher@2db917e6:mix.exs:149`). Axonn's the same.
+- A proof gate on the mirror that refuses an unproved push of main: the
+  draft `prove-a-products-main-push-by-a-green-remote-prepush`.
+- Which reds are the host's and not the tree's, such as a partition killed
+  with 137: the draft `requeue-a-landing-red-on-a-harness-fault`.
 - Retiring `~/orch/trainq.sh` itself: that is the orchestrator's act once
   task 4.1 has measured the platform run.
 
@@ -110,14 +145,15 @@ None.
   than the week before the change landed with no express train in it.
 - Trains in flight at once per repository, from the flight records:
   target at most 1 outside an express, falsified by two overlapping
-  non-express flight rows in the land log.
+  non-express flight rows of one repository in the land log.
 
 ## Impact
 
 - gatehouse_openspec: `Gatehouse.OpenSpec.Land` (train forming,
   holds, requeues, express, status, the figure); new
   `Gatehouse.OpenSpec.Land.Flight` and `Gatehouse.OpenSpec.Land.Train`;
-  `Gatehouse.Config` reads `land: [settle_s:, max_wait_s:, train_refs:]`.
+  `Gatehouse.Config` reads `land: [settle_s:, max_wait_s:, train_refs:,
+  approve:]`.
 - lagrange_loop: `Lagrange.Loop.Watch` starts the lander only when no
   flight is live (after `coding-loop/FR-598` lands); the vitals flow group
   carries the figure.

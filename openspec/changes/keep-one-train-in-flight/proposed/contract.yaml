@@ -16,6 +16,12 @@ scenarios:
   - id: coding-loop/FR-848/S3
     test: test/gatehouse/open_spec/land_flight_test.exs
     app: gatehouse_openspec
+  - id: coding-loop/FR-848/S4
+    test: test/gatehouse/open_spec/land_train_repo_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-848/S5
+    test: test/gatehouse/open_spec/land_flight_test.exs
+    app: gatehouse_openspec
   - id: coding-loop/FR-849/S1
     test: test/gatehouse/open_spec/land_train_test.exs
     app: gatehouse_openspec
@@ -37,6 +43,9 @@ scenarios:
   - id: coding-loop/FR-850/S4
     test: test/gatehouse/open_spec/land_train_hold_test.exs
     app: gatehouse_openspec
+  - id: coding-loop/FR-850/S5
+    test: test/gatehouse/open_spec/land_train_hold_test.exs
+    app: gatehouse_openspec
   - id: coding-loop/FR-851/S1
     test: test/gatehouse/open_spec/land_express_test.exs
     app: gatehouse_openspec
@@ -49,9 +58,21 @@ scenarios:
   - id: coding-loop/FR-852/S2
     test: test/gatehouse/open_spec/land_train_steps_test.exs
     app: gatehouse_openspec
+  - id: coding-loop/FR-852/S3
+    test: test/gatehouse/open_spec/land_train_steps_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-852/S4
+    test: test/gatehouse/open_spec/land_train_steps_test.exs
+    app: gatehouse_openspec
   - id: coding-loop/FR-853/S1
     test: test/gatehouse/open_spec/land_train_metric_test.exs
     app: gatehouse_openspec
   - id: coding-loop/FR-853/S2
     test: test/gatehouse/open_spec/land_train_metric_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-862/S1
+    test: test/gatehouse/open_spec/land_train_clean_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-862/S2
+    test: test/gatehouse/open_spec/land_train_clean_test.exs
     app: gatehouse_openspec

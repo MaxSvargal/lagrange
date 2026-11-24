@@ -2,7 +2,7 @@
 
 ### Requirement: `coding-loop/FR-848` - at most one train per repository is in its prepush
 
-A repository SHALL have at most one train in its prepush at a time, an express train of `coding-loop/FR-851` aside. The lander, `mix lagrange.land --batch` and `mix lagrange.land --prepush` or `--train` SHALL take the repository's flight record before they start or wait on a train's prepush, and SHALL release it with the outcome when the prepush ends. A flight record whose process is not alive or whose process start time differs SHALL be removed and taken, as the lander lock of `coding-loop/FR-155` is. A running prepush of a branch under `land: [train_refs:]` (default `["land/", "train/"]`) that no flight record names SHALL count as a hand train in flight. While a flight is live, no other train SHALL start its prepush, and `mix gatehouse.land status` SHALL name the flight, its kind and its branch.
+A repository SHALL have at most one train in flight, from its forming to the end of its landing, an express train of `coding-loop/FR-851` aside. The queue, the flight record and the land log rows SHALL be keyed by the repository, the name in its handback remote's URL, so that a flight of one repository SHALL delay no forming, proof, landing or close of another on the same host, and a record, entry or run of another repository SHALL count for nothing. The lander, `mix lagrange.land --batch` and `mix lagrange.land --prepush` or `--train` SHALL take the repository's flight record before they start or wait on a train's prepush, and SHALL release it with the outcome when the prepush ends. A flight record whose process is not alive or whose process start time differs SHALL be removed and taken, as the lander lock of `coding-loop/FR-155` is. A running prepush of a branch under `land: [train_refs:]` (default `["land/", "train/"]`) that no flight record names SHALL count as a hand train in flight. While a flight is live, no other train SHALL start its prepush, and `mix gatehouse.land status` SHALL name the repository, the flight, its kind, its phase and its branch. A process the lander starts for a train SHALL inherit no lock or other open descriptor of the lander, and a lander started while a train flies SHALL take the lander lock at once and collect that flight.
 
 #### Scenario: a second train waits for the first {#coding-loop/FR-848/S1}
 - **GIVEN** a train `t1` in its prepush under a live flight record, and two entries in the queue whose settle window has passed
@@ -18,6 +18,16 @@ A repository SHALL have at most one train in its prepush at a time, an express t
 - **GIVEN** a flight record whose pid is not alive and no running train prepush
 - **WHEN** the lander runs with a due queue
 - **THEN** it removes the record, writes its own and starts one prepush
+
+#### Scenario: a RESHER train flies and lands beside a Lagrange train {#coding-loop/FR-848/S4}
+- **GIVEN** one host with the repositories `lagrange`, with a train `t1` in its prepush, and `resher`, whose `.gatehouse.exs` sets `land: [proof: :remote, settle_s: 300, max_wait_s: 1200, approve: ["mix", "resher.approve", :change, "--commit"]]` and whose queue holds one settled entry
+- **WHEN** the lander passes run for both, and the RESHER prepush ends green
+- **THEN** the RESHER train forms, proves on the remote seat and fast-forwards the `resher` mirror's `main` while `t1` is still in its prepush, and no Lagrange pass reads the RESHER record
+
+#### Scenario: a restarted lander does not wait for the train {#coding-loop/FR-848/S5}
+- **GIVEN** a lander that started a train's proof and was then stopped by its pid, the proof still running
+- **WHEN** a second lander starts
+- **THEN** it takes the lander lock at once, names the flight, starts no second proof, and lands the train once the proof ends green
 
 ### Requirement: `coding-loop/FR-849` - lanes green during a flight ride the next train, formed from the whole queue
 
@@ -40,7 +50,7 @@ A lane that turns green while a train is in flight SHALL join the land queue and
 
 ### Requirement: `coding-loop/FR-850` - a train holds what fails and requeues what was never judged
 
-An entry whose merge onto the train fails SHALL leave the train and be held with outcome `held`, step `merge` and the conflicting paths named, and the train SHALL go on with the other entries. A red train SHALL hold each of its entries with step `prepush`, the red step and the log path, until `coding-loop/FR-456` is built, after which its bisection SHALL decide which entries are held. A train whose prepush the gate refused before any step ran, or whose base moved under it, SHALL put every entry back in the queue at its old place with its old queued time and record `requeued` with the cause. A held entry SHALL leave the queue and SHALL return only when a new head of its branch is enqueued. The next train SHALL form from the queue without the held entries.
+An entry whose merge onto the train fails SHALL leave the train and be held with outcome `held`, step `merge` and the conflicting paths named, and the train SHALL go on with the other entries. A red train SHALL hold each of its entries with step `prepush`, the red step and the log path, until `coding-loop/FR-456` is built, after which its bisection SHALL decide which entries are held. A train whose prepush the gate refused before any step ran, or whose base moved under it, SHALL put every entry back in the queue at its old place with its old queued time and record `requeued` with the cause. An entry SHALL be recorded as landed only after the push of the train's commit to the base branch exited 0 and the remote names that commit; a push refused for a cause other than a moved base SHALL hold the train's entries with step `push` and the remote's last line, and SHALL record no landing. A held entry SHALL leave the queue and SHALL return only when a new head of its branch is enqueued. The next train SHALL form from the queue without the held entries.
 
 #### Scenario: a conflicting entry is held, the rest go on {#coding-loop/FR-850/S1}
 - **GIVEN** queued entries `a`, `b` and `c`, where `b` conflicts with `a` in `lib/x.ex`
@@ -62,6 +72,11 @@ An entry whose merge onto the train fails SHALL leave the train and be held with
 - **WHEN** the flight ends
 - **THEN** `a` is queued again at its place and a `requeued` row names the moved base
 
+#### Scenario: a refused push is no landing {#coding-loop/FR-850/S5}
+- **GIVEN** a green train of `a` and a remote whose hook refuses the push of `main`, with `main` unmoved
+- **WHEN** the flight ends
+- **THEN** `a` is held with step `push` and the hook's line, the land log has no `landed` row for it, and the train's refs stay on the remote
+
 ### Requirement: `coding-loop/FR-851` - an express train runs in parallel only with a recorded reason
 
 `mix gatehouse.land express BRANCH... --reason TEXT` SHALL start a train of exactly the named branches beside a live flight, taking them out of the queue, and SHALL record a flight of kind `express` with the reason, the actor and the branches in the land log. It SHALL refuse, starting nothing, when the reason is missing or empty, or when another express flight is live. `mix gatehouse.land status` SHALL print an `express:` line naming a live express flight and its reason. The lander SHALL never start an express by itself.
@@ -78,7 +93,7 @@ An entry whose merge onto the train fails SHALL leave the train and be held with
 
 ### Requirement: `coding-loop/FR-852` - a train runs its entries' approvals and rehearsals once, on the merged train branch
 
-`mix gatehouse.land enqueue` SHALL accept `--approve CHANGE...` and `--rehearse CHANGE...` and keep them in the entry, accepting `--approve` only from an actor the approve command accepts. A formed train SHALL run the approve command once for each change its entries name, in entry order and without repeats, as commits on the train branch after the merges, then one rehearsal of the union of the changes its entries name for rehearsal on the merged train branch, and only then its prepush. A failed approval SHALL hold the entries that named that change and rebuild the train without them; a red rehearsal SHALL end the train as a red train of `coding-loop/FR-850`.
+`mix gatehouse.land enqueue` SHALL accept `--approve CHANGE...` and `--rehearse CHANGE...` and keep them in the entry, accepting `--approve` only from an actor the approve command accepts. A formed train SHALL run the approve command once for each change its entries name, in entry order and without repeats, as commits on the train branch after the merges, then one rehearsal of the union of the changes its entries name for rehearsal on the merged train branch, and only then its prepush. The approve command SHALL be the list `land: [approve:]` of the repository's `.gatehouse.exs` with `:change` replaced by the change (default `["mix", "gatehouse.openspec.approve", :change, "--commit"]`), run with the entry's recorded actor; a command that fails or adds no commit is a failed approval. The rehearsal SHALL run outside the forming step: the pass that starts it SHALL return without waiting, a later pass SHALL collect its exit, and a rehearsal that ended with no exit SHALL requeue the train. A failed approval SHALL hold the entries that named that change and rebuild the train without them; a red rehearsal SHALL end the train as a red train of `coding-loop/FR-850`.
 
 #### Scenario: a change named twice is approved once {#coding-loop/FR-852/S1}
 - **GIVEN** entries `a` and `b` that both name `--approve x` and `b` also `--approve y`, and both `--rehearse x`
@@ -89,6 +104,16 @@ An entry whose merge onto the train fails SHALL leave the train and be held with
 - **GIVEN** entries `a` naming `--approve x` and `b` naming none, where approving `x` fails
 - **WHEN** the train forms
 - **THEN** `a` is held with step `approve` naming `x`, and the train proves `b` alone
+
+#### Scenario: a product's own approve command {#coding-loop/FR-852/S3}
+- **GIVEN** a repository whose `.gatehouse.exs` sets `land: [approve: ["mix", "resher.approve", :change, "--commit"]]` and an entry queued by a person naming `--approve x`
+- **WHEN** the train forms
+- **THEN** `mix resher.approve x --commit` runs once in the train's worktree with `GATEHOUSE_ACTOR` unset, its commit with `Approved-By: person` is on the train branch, and `mix gatehouse.openspec.approve` does not run
+
+#### Scenario: a rehearsal holds no other repository {#coding-loop/FR-852/S4}
+- **GIVEN** a Lagrange train whose rehearsal is still running and a settled RESHER entry
+- **WHEN** one pass runs for both repositories
+- **THEN** the pass returns while the rehearsal runs, the RESHER train forms, the Lagrange prepush has not started, and a pass after the rehearsal's exit 0 starts it once
 
 ### Requirement: `coding-loop/FR-853` - prepush_runs_per_landed_lane in the delivery vitals
 
@@ -103,3 +128,17 @@ Every prepush a train starts, of kind queue, hand or express, bisection halves a
 - **GIVEN** a land log with 2 `train_proof` rows and no landed entry in the window
 - **WHEN** the figure is read
 - **THEN** it is `nil` and `status` prints `prepush_runs_per_landed_lane n/a (no landed lane)`
+
+### Requirement: `coding-loop/FR-862` - a landed train leaves no merged ref and no clean worktree behind
+
+After a train's landing is recorded, the lander SHALL delete from the handback remote each ref that flight itself pushed whose commit, read then, is an ancestor of the remote's `main`, each deletion leased on that value, and SHALL remove the train's worktree when it has no changed and no untracked file. It SHALL delete no ref the flight did not push, SHALL keep a ref or worktree that fails its condition and name it once in the land log, and SHALL leave the landing's outcome as it is. The refs of a train that did not land SHALL stay.
+
+#### Scenario: a landed train's refs go, its lanes' stay {#coding-loop/FR-862/S1}
+- **GIVEN** a landed train of lane `a` whose flight pushed `train/t1` and `land/t1`, both in `main`, and its clean worktree
+- **WHEN** the lander closes the flight
+- **THEN** the remote has neither `train/t1` nor `land/t1`, still has `a`, and the worktree is gone
+
+#### Scenario: what main does not contain stays {#coding-loop/FR-862/S2}
+- **GIVEN** a landed train whose `train/t2` moved after the landing to a commit `main` does not contain, and whose worktree holds an untracked file
+- **WHEN** the lander closes the flight
+- **THEN** `train/t2` and the worktree stay, the land log names both, and the entries' outcome is `landed`
