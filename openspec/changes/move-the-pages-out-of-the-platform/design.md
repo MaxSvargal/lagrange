@@ -16,6 +16,39 @@
   host entity `record_page` for the pipeline, notes and attachment
   traits; `LagrangeGen.PageController` resolves record page paths.
 
+## Evidence (MEASURED 2026-11-24, origin/main 526adf831)
+
+Added by the package-boundary review of 2026-11-24 (`draft/rv-surface-1124`):
+what else leaves the platform with the admin kit and the record pages.
+
+- Size: `packages/lagrange_admin_kit` is 13,235 `lib` lines in 100 files
+  and 5,505 test lines; its largest modules are
+  `lib/lagrange_admin_web/live/agent_profile_live.ex` (1,021 lines) and
+  `lib/lagrange_admin_web/live/run_live/page.ex` (837).
+- Compile coupling: 84 of the 286 rows of
+  `ops/baselines/compile_connected.tsv` are the admin kit's, one or more
+  per page, from `use LagrangeAdminWeb, :live_view` and the router
+  (`lib/lagrange_admin_web.ex:108-114`). They go with the package.
+- Reaches into other packages' unpublished modules (a file naming a module
+  with no `public` or `extension` tier, counted once per file and module):
+  14 into `lagrange_engine` (`Atlas.Context`, `Atlas.Live`,
+  `Evals.Experiments`, `Evals.Replays` and their results), 13 untagged and
+  2 internal into `lagrange_kernel` (`Operators.Audit`,
+  `Operators.Permissions`, `Operators.Totp`, `Platform.Config`,
+  `Operators.Changes.RevokeAccess`, `Tenancy.Validations.NotHouse`), 4 into
+  `lagrange_model_access` (`Catalog`), and one each into
+  `lagrange_billing` (`CreditPacks`) and `lagrange_observability`
+  (`HostDrift`). Moving the kit into Axonn turns these into product reaches
+  that `state-the-public-surface`'s tier ceiling counts, unless the move
+  promotes or replaces them; Axonn's `mix gatehouse.tier` count should be
+  read before and after its `own-the-admin-and-record-pages` lands.
+- Surface: 15 `public` and 9 `extension` tags, 146 `api.snapshot` rows, and
+  2 Boundary opt-outs (`ops/baselines/boundary_opt_outs.tsv`) that
+  `declare-the-public-surface-in-one-place` would otherwise have to convert.
+- `LagrangeGen.RecordPages` (`lagrange_gen/record_pages.ex`, 1,116 lines)
+  holds two hand-spelled module names (`:906`, `:913`) that
+  `derive-every-generated-module-name-in-one-place` leaves to this change.
+
 ## Decisions
 
 ### D1. The whole admin console moves, not only its page base
