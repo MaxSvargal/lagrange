@@ -28,7 +28,9 @@ defmodule LagrangeConsoleWeb.Layouts do
     ~H"""
     <header>
       <div class="wrap bar">
-        <div class="brand"><span class="dot" aria-hidden="true"></span>Lagrange Console</div>
+        <div class="brand">
+          <span class="dot" aria-hidden="true"></span>{gettext("Lagrange Console")}
+        </div>
         <nav aria-label={gettext("Pages")}>
           <a
             :for={{name, href} <- @pages}

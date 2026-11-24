@@ -23,11 +23,30 @@ defmodule LagrangeConsoleWeb.Chart do
       class={@class}
       phx-hook="Chart"
       phx-update="ignore"
-      data-plot={JSON.encode!(@plot)}
+      data-plot={JSON.encode!(Map.put(@plot, :words, words()))}
       {@rest}
     >
     </div>
     """
+  end
+
+  @doc "The words the chart script draws, in the current language (`monitoring-console/FR-030`)."
+  @spec words() :: %{String.t() => String.t()}
+  def words do
+    %{
+      "estimate_axis" => gettext("estimate, tokens (log)"),
+      "actual_axis" => gettext("actual, tokens (log)"),
+      "estimate" => gettext("estimate"),
+      "actual" => gettext("actual"),
+      "projected" => gettext("projected"),
+      "critical" => gettext("critical path"),
+      "waiting" => gettext("waits on an unfinished change"),
+      "now" => gettext("now"),
+      "done" => gettext("done"),
+      "running" => gettext("running"),
+      "approved" => gettext("approved"),
+      "draft" => gettext("draft")
+    }
   end
 
   @ranges [{"1h", 3_600}, {"6h", 21_600}, {"1d", 86_400}, {"7d", 604_800}, {"30d", 2_592_000}]
@@ -76,6 +95,7 @@ defmodule LagrangeConsoleWeb.Chart do
       title: socket.assigns[:title],
       resolution: resolution,
       unit: socket.assigns[:unit],
+      words: words(),
       points: encode(points, socket.assigns[:unit])
     })
   end

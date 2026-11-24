@@ -125,6 +125,11 @@ defmodule LagrangeConsoleWeb.ChangesLive do
   defp status("done"), do: gettext("done")
   defp status(other), do: other
 
+  defp approver(nil), do: "-"
+  defp approver("orchestrator"), do: gettext("orchestrator")
+  defp approver("person"), do: gettext("person")
+  defp approver(other), do: other
+
   defp level("platform"), do: gettext("platform")
   defp level("product"), do: gettext("product")
   defp level("process"), do: gettext("process")
@@ -285,7 +290,7 @@ defmodule LagrangeConsoleWeb.ChangesLive do
                     <span :if={row.ready?} class="mark ready">{gettext("ready")}</span>
                     <span :if={row.stale?} class="mark stale">{gettext("stale")}</span>
                   </td>
-                  <td class="approved-by">{row.approved_by || "-"}</td>
+                  <td class="approved-by">{approver(row.approved_by)}</td>
                   <td class="tasks">{row.ticked} / {row.total}</td>
                   <td class="num estimate">{Parts.tokens(row.estimate)}</td>
                   <td class="num spent">{Parts.tokens(row.spent)}</td>

@@ -1088,9 +1088,19 @@ msgstr ""
 msgid "a lane per run, by machine and actor; the dashed part is the expected end left"
 msgstr ""
 
+#: lib/lagrange_console_web/components/chart.ex
+#, elixir-autogen, elixir-format
+msgid "actual"
+msgstr ""
+
 #: lib/lagrange_console_web/live/changes_live.ex
 #, elixir-autogen, elixir-format
 msgid "actual to estimate of a running change compares tokens spent with the share of tasks done"
+msgstr ""
+
+#: lib/lagrange_console_web/components/chart.ex
+#, elixir-autogen, elixir-format
+msgid "actual, tokens (log)"
 msgstr ""
 
 #: lib/lagrange_console_web/live/machines_live.ex
@@ -1124,6 +1134,7 @@ msgstr ""
 msgid "and tasks rewritten after start"
 msgstr ""
 
+#: lib/lagrange_console_web/components/chart.ex
 #: lib/lagrange_console_web/live/changes_live.ex
 #, elixir-autogen, elixir-format
 msgid "approved"
@@ -1182,6 +1193,11 @@ msgstr ""
 msgid "cores"
 msgstr ""
 
+#: lib/lagrange_console_web/components/chart.ex
+#, elixir-autogen, elixir-format
+msgid "critical path"
+msgstr ""
+
 #: lib/lagrange_console_web/live/machines_live.ex
 #, elixir-autogen, elixir-format
 msgid "days until full at the last 7 days' rate"
@@ -1223,11 +1239,13 @@ msgstr ""
 msgid "dollars and agent hours of its turns"
 msgstr ""
 
+#: lib/lagrange_console_web/components/chart.ex
 #: lib/lagrange_console_web/live/changes_live.ex
 #, elixir-autogen, elixir-format
 msgid "done"
 msgstr ""
 
+#: lib/lagrange_console_web/components/chart.ex
 #: lib/lagrange_console_web/live/changes_live.ex
 #, elixir-autogen, elixir-format
 msgid "draft"
@@ -1269,9 +1287,19 @@ msgstr ""
 msgid "environment"
 msgstr ""
 
+#: lib/lagrange_console_web/components/chart.ex
+#, elixir-autogen, elixir-format
+msgid "estimate"
+msgstr ""
+
 #: lib/lagrange_console_web/live/changes_live.ex
 #, elixir-autogen, elixir-format
 msgid "estimate against actual tokens"
+msgstr ""
+
+#: lib/lagrange_console_web/components/chart.ex
+#, elixir-autogen, elixir-format
+msgid "estimate, tokens (log)"
 msgstr ""
 
 #: lib/lagrange_console_web/live/metrics_live.ex
@@ -1560,6 +1588,11 @@ msgstr ""
 msgid "nothing running"
 msgstr ""
 
+#: lib/lagrange_console_web/components/chart.ex
+#, elixir-autogen, elixir-format
+msgid "now"
+msgstr ""
+
 #: lib/lagrange_console_web/components/parts.ex
 #, elixir-autogen, elixir-format
 msgid "offline"
@@ -1586,6 +1619,7 @@ msgid "orch"
 msgstr ""
 
 #: lib/lagrange_console_web/components/parts.ex
+#: lib/lagrange_console_web/live/changes_live.ex
 #, elixir-autogen, elixir-format
 msgid "orchestrator"
 msgstr ""
@@ -1660,6 +1694,7 @@ msgid "per host, by wall time"
 msgstr ""
 
 #: lib/lagrange_console_web/components/parts.ex
+#: lib/lagrange_console_web/live/changes_live.ex
 #, elixir-autogen, elixir-format
 msgid "person"
 msgstr ""
@@ -1692,6 +1727,11 @@ msgstr ""
 
 #: lib/lagrange_console_web/components/chart.ex
 #, elixir-autogen, elixir-format
+msgid "projected"
+msgstr ""
+
+#: lib/lagrange_console_web/components/chart.ex
+#, elixir-autogen, elixir-format
 msgid "raw"
 msgstr ""
 
@@ -1703,6 +1743,11 @@ msgstr ""
 #: lib/lagrange_console_web/live/delivery_live.ex
 #, elixir-autogen, elixir-format
 msgid "reds per day by cause"
+msgstr ""
+
+#: lib/lagrange_console_web/components/chart.ex
+#, elixir-autogen, elixir-format
+msgid "running"
 msgstr ""
 
 #: lib/lagrange_console_web/live/changes_live.ex
@@ -1775,6 +1820,11 @@ msgstr ""
 #: lib/lagrange_console_web/live/changes_live.ex
 #, elixir-autogen, elixir-format
 msgid "waiting on"
+msgstr ""
+
+#: lib/lagrange_console_web/components/chart.ex
+#, elixir-autogen, elixir-format
+msgid "waits on an unfinished change"
 msgstr ""
 
 #: lib/lagrange_console_web/components/parts.ex

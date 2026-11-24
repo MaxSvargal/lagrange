@@ -42,6 +42,7 @@ defmodule LagrangeConsole.MixProject do
       {:phoenix, "~> 1.8.7"},
       {:phoenix_html, "~> 4.1"},
       {:gettext, "~> 1.0"},
+      {:telemetry, "~> 1.0"},
       {:phoenix_live_view, "~> 1.2"},
       {:jason, "~> 1.2"},
       {:bandit, "~> 1.5"},

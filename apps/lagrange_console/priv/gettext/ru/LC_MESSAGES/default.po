@@ -1149,3 +1149,30 @@ msgstr "кто"
 msgctxt "area"
 msgid "work"
 msgstr "работа"
+
+msgid "actual"
+msgstr "факт"
+
+msgid "actual, tokens (log)"
+msgstr "факт, единицы работы ИИ (логарифмическая шкала)"
+
+msgid "critical path"
+msgstr "от неё зависит срок"
+
+msgid "estimate"
+msgstr "оценка"
+
+msgid "estimate, tokens (log)"
+msgstr "оценка, единицы работы ИИ (логарифмическая шкала)"
+
+msgid "now"
+msgstr "сейчас"
+
+msgid "projected"
+msgstr "прогноз"
+
+msgid "running"
+msgstr "в работе"
+
+msgid "waits on an unfinished change"
+msgstr "ждёт незавершённую доработку"
