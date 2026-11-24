@@ -5,6 +5,7 @@ defmodule LagrangeConsoleWeb.Router do
   pipeline :browser do
     plug :accepts, ["html"]
     plug :fetch_session
+    plug LagrangeConsoleWeb.Locale
     plug :fetch_live_flash
     plug :put_root_layout, html: {LagrangeConsoleWeb.Layouts, :root}
     plug :protect_from_forgery
@@ -18,7 +19,8 @@ defmodule LagrangeConsoleWeb.Router do
 
     post "/project", Scope, :pick
 
-    live_session :console, on_mount: [{LagrangeConsoleWeb.Scope, :default}] do
+    live_session :console,
+      on_mount: [LagrangeConsoleWeb.Locale, {LagrangeConsoleWeb.Scope, :default}] do
       live "/", OverviewLive, :index
       live "/machines", MachinesLive, :index
       live "/machines/:name", MachinesLive, :show

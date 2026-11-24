@@ -80,6 +80,8 @@ defmodule LagrangeConsoleWeb.OverviewLive do
   def render(assigns) do
     ~H"""
     <Layouts.app
+      locale={@locale}
+      address={@locale_address}
       page="Overview"
       path="/"
       project={@project}

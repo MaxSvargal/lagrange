@@ -77,7 +77,14 @@ defmodule LagrangeConsoleWeb.GatesLive do
   @impl Phoenix.LiveView
   def render(assigns) do
     ~H"""
-    <Layouts.app page="Gates" path="/gates" project={@project} projects={@projects}>
+    <Layouts.app
+      locale={@locale}
+      address={@locale_address}
+      page="Gates"
+      path="/gates"
+      project={@project}
+      projects={@projects}
+    >
       <div class="filters">
         <label>Range</label>
         <Parts.ranges path="/gates" range={elem(@range, 0)} ranges={LivePage.ranges()} />

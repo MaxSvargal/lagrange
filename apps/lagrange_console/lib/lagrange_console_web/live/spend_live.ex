@@ -48,7 +48,14 @@ defmodule LagrangeConsoleWeb.SpendLive do
   @impl Phoenix.LiveView
   def render(assigns) do
     ~H"""
-    <Layouts.app page="Spend" path="/spend" project={@project} projects={@projects}>
+    <Layouts.app
+      locale={@locale}
+      address={@locale_address}
+      page="Spend"
+      path="/spend"
+      project={@project}
+      projects={@projects}
+    >
       <div class="filters">
         <label>Range</label>
         <Parts.ranges path="/spend" range={elem(@range, 0)} ranges={LivePage.ranges()} />

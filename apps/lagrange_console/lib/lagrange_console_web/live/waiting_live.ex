@@ -120,6 +120,8 @@ defmodule LagrangeConsoleWeb.WaitingLive do
   def render(assigns) do
     ~H"""
     <Layouts.app
+      locale={@locale}
+      address={@locale_address}
       page="Waiting"
       path="/waiting"
       project={@project}

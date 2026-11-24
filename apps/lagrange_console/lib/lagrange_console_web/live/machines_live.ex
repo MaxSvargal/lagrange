@@ -81,6 +81,8 @@ defmodule LagrangeConsoleWeb.MachinesLive do
   def render(assigns) do
     ~H"""
     <Layouts.app
+      locale={@locale}
+      address={@locale_address}
       page="Machines"
       path={if @machine, do: "/machines/#{@machine.name}", else: "/machines"}
       project={@project}

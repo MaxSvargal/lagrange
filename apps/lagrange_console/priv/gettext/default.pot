@@ -1,0 +1,72 @@
+## This file is a PO Template file.
+##
+## "msgid"s here are often extracted from source code.
+## Add new messages manually only if they're dynamic
+## messages that can't be statically extracted.
+##
+## Run "mix gettext.extract" to bring this file up to
+## date. Leave "msgstr"s empty as changing them here has no
+## effect: edit them in PO (.po) files instead.
+#
+msgid ""
+msgstr ""
+
+#: lib/lagrange_console_web/components/layouts.ex
+#, elixir-autogen, elixir-format
+msgid "Changes"
+msgstr ""
+
+#: lib/lagrange_console_web/components/layouts.ex
+#, elixir-autogen, elixir-format
+msgid "Delivery"
+msgstr ""
+
+#: lib/lagrange_console_web/components/layouts.ex
+#, elixir-autogen, elixir-format
+msgid "English"
+msgstr ""
+
+#: lib/lagrange_console_web/components/layouts.ex
+#, elixir-autogen, elixir-format
+msgid "Gates"
+msgstr ""
+
+#: lib/lagrange_console_web/components/layouts.ex
+#, elixir-autogen, elixir-format
+msgid "Lagrange Console"
+msgstr ""
+
+#: lib/lagrange_console_web/components/layouts.ex
+#, elixir-autogen, elixir-format
+msgid "Language"
+msgstr ""
+
+#: lib/lagrange_console_web/components/layouts.ex
+#, elixir-autogen, elixir-format
+msgid "Machines"
+msgstr ""
+
+#: lib/lagrange_console_web/components/layouts.ex
+#, elixir-autogen, elixir-format
+msgid "Metrics"
+msgstr ""
+
+#: lib/lagrange_console_web/components/layouts.ex
+#, elixir-autogen, elixir-format
+msgid "Overview"
+msgstr ""
+
+#: lib/lagrange_console_web/components/layouts.ex
+#, elixir-autogen, elixir-format
+msgid "Russian"
+msgstr ""
+
+#: lib/lagrange_console_web/components/layouts.ex
+#, elixir-autogen, elixir-format
+msgid "Spend"
+msgstr ""
+
+#: lib/lagrange_console_web/components/layouts.ex
+#, elixir-autogen, elixir-format
+msgid "Waiting"
+msgstr ""

@@ -125,7 +125,14 @@ defmodule LagrangeConsoleWeb.ChangesLive do
       )
 
     ~H"""
-    <Layouts.app page="Changes" path="/changes" project={@project} projects={@projects}>
+    <Layouts.app
+      locale={@locale}
+      address={@locale_address}
+      page="Changes"
+      path="/changes"
+      project={@project}
+      projects={@projects}
+    >
       <div :for={repo <- @repos} class="kpis" data-repo={repo.repo}>
         <div class="kpi">
           <div class="l">{repo.repo}</div><div class="v">{length(repo.rows)}</div><div class="s">
