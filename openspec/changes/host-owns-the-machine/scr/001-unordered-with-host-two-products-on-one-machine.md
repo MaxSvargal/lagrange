@@ -1,7 +1,9 @@
 
 # SCR-001: host-owns-the-machine and host-two-products-on-one-machine edit five requirements with no order
 
-Status: proposed
+Status: superseded
+
+Superseded 2026-11-24 by person (owner: apply all proposals)
 
 ## Trigger
 
@@ -85,3 +87,10 @@ Capabilities affected: deployment
 - Leave the order to whoever archives. Rejected: archive order is not
   recorded anywhere a gate reads, and the overlap check flags the pair
   on every precommit until it is.
+
+## Decision
+
+By: person (owner)
+Date: 2026-11-24
+Rationale: superseded; commit 9fa1edf1a3 (2026-11-10) added depends_on: [host-two-products-on-one-machine], and that change archived on 2026-11-17, so the order is recorded and met.
+Superseded-by: commit 9fa1edf1a3 (Add the depends_on edges the deltas imply)
