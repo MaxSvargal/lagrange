@@ -38,4 +38,5 @@
 
 ## 5. Gates
 
-- [ ] 5.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate split-the-last-long-pole-test-files --strict`. Verify each exits 0. {tokens: 10000}
+- [x] 5.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate split-the-last-long-pole-test-files --strict`. Verify each exits 0. {tokens: 10000}
+  Verify: precommit green on the 178 lane gate at 6158e16b8 (base main 8712d72ee, tree 8c3d8e567ffa), exit 0; `mix gatehouse.openspec.ids` exit 0 (id collisions: 0); `mix gatehouse.openspec.check` exit 0 (openspec: clean); `openspec validate split-the-last-long-pole-test-files --strict` valid. The measurements 1.1 and 4.1 stay open.
