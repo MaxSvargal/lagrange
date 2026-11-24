@@ -102,10 +102,9 @@ defmodule Mix.Tasks.LagrangeGen.New do
       for {_package, root} <- packages,
           [_, name] <-
             Regex.scan(~r{path: "\.\./([a-z_]+)"}, File.read!(Path.join(root, "mix.exs"))),
-          package = String.to_atom(name),
-          not Keyword.has_key?(packages, package),
+          name not in Enum.map(packages, &to_string(elem(&1, 0))),
           uniq: true,
-          do: {package, Path.expand(Path.join("..", name), root)}
+          do: {name, Path.expand(Path.join("..", name), root)}
 
     if siblings == [], do: packages, else: with_siblings(packages ++ siblings)
   end
