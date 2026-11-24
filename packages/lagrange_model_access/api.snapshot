@@ -139,7 +139,7 @@ fun Lagrange.ModelAccess.Images.edit/3
 fun Lagrange.ModelAccess.Images.generate/2
 fun Lagrange.ModelAccess.Images.running_batches/1
 fun Lagrange.ModelAccess.Images.settings/1
-fun Lagrange.ModelAccess.Images.topic/1
+fun Lagrange.ModelAccess.Images.topic/2
 fun Lagrange.ModelAccess.Media.availability/1
 fun Lagrange.ModelAccess.Media.available?/1
 fun Lagrange.ModelAccess.Media.backend/1

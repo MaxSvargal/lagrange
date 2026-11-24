@@ -84,13 +84,13 @@ defmodule Lagrange.Hosting.HostRequest do
     key(:owner_ref)
   end
 
-  # `"host_requests:<project_ref>"`, which the settings section subscribes to.
+  # `"host_requests:<owner_ref>:<project_ref>"`, which the settings section subscribes to.
   pub_sub do
     module(Lagrange.Hosting.PubSubBroadcast)
     prefix("host_requests")
 
-    publish_all(:create, [:project_ref])
-    publish_all(:update, [:project_ref])
+    publish_all(:create, [:owner_ref, :project_ref])
+    publish_all(:update, [:owner_ref, :project_ref])
   end
 
   attributes do

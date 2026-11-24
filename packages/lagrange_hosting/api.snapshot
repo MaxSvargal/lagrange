@@ -516,6 +516,7 @@ fun Lagrange.Hosting.environment_sandbox_state/1
 fun Lagrange.Hosting.execute_in_sandbox/2
 fun Lagrange.Hosting.execute_in_sandbox/3
 fun Lagrange.Hosting.gateway_sandboxes/1
+fun Lagrange.Hosting.host_requests_topic/2
 fun Lagrange.Hosting.occupant/1
 fun Lagrange.Hosting.occupant/2
 fun Lagrange.Hosting.production_eviction?/1

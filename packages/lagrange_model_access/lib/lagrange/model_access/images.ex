@@ -64,9 +64,9 @@ defmodule Lagrange.ModelAccess.Images do
   @spec running_batches(Ash.UUID.t()) :: [Lagrange.ModelAccess.Images.Batch.t()]
   defdelegate running_batches(project_id), to: Lagrange.ModelAccess.Images.Batch, as: :running
 
-  @doc "Where a project's batch results are broadcast."
-  @spec topic(Ash.UUID.t()) :: String.t()
-  defdelegate topic(project_id), to: Lagrange.ModelAccess.Images.Batch
+  @doc "Where a project's batch results are broadcast, under its tenant."
+  @spec topic(Ash.UUID.t(), Ash.UUID.t()) :: String.t()
+  defdelegate topic(tenant_id, project_id), to: Lagrange.ModelAccess.Images.Batch
 
   @doc """
   What a person may ask of the image model for `tenant_id`: the model, the

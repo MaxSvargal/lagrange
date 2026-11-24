@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- BREAKING: `Images.topic/1` is `Images.topic/2`, taking the tenant and the project, and a batch broadcasts on `images:<tenant>:<project>`; a batch carries `tenant_id` (`engine/FR-618`).
+
 - `Cli.Events.tool_events/1` carries an envelope's non-empty `parent_tool_use_id` as `:parent_tool_use_id` on every fact (`engine/FR-545`). `Catalog.builtin_tools/0` holds `Agent`, the current name of the sub-agent tool, beside `Task` (`agents/FR-550`).
 - `PlanCap.fast_output` (default `false`; one migration) grants fast output, seeded `true` for `enterprise` only; the `seed_plan_caps` setup step (`Lagrange.ModelAccess.Seed.run/0`) upgrades a shipped enterprise cap that predates it. A launch with `fast: true` asks for it when `Catalog.fast?/2` says the model offers it on the Anthropic API (Opus 5.5): the CLI through `--settings {"fastMode":true}`, the API backend through `"speed": "fast"`, priced at the catalog's `fast_usd_per_mtok` (`model-access/FR-077`).
 - `Lagrange.ModelAccess.Cli.Launch.confine/3` confines a host program to one directory with no network (`platform/FR-133/S4`). The extension's rows carry `SANDBOX_CREDENTIAL_KEY`, required of a release, and its `suite/0` sets the suite's credential key; a product drops its `config :ash_sandbox` lines.
