@@ -19,6 +19,9 @@ scenarios:
   - id: testing/FR-1236/S4
     test: test/gatehouse/gate_preflight_test.exs
     app: gatehouse
+  - id: testing/FR-1236/S5
+    test: test/gatehouse/gate_preflight_test.exs
+    app: gatehouse
   - id: testing/FR-1237/S1
     test: test/gatehouse/shebang_mode_test.exs
     app: gatehouse
