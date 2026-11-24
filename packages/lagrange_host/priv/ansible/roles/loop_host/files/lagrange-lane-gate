@@ -39,6 +39,12 @@
 #   ID: running"; a run not admitted within LANE_GATE_LOAD_WAIT_S (7200) is stopped with "lagrange-lane-gate: waited S s
 #   in the heavy queue on the load; the host is busy" and exit 75.
 #
+#   A run the entry stops (its wall time, a gone client, a hang-up or a signal) cancels the heavy run its gate enqueued
+#   through `mix gatehouse.heavy cancel` (60 s at most), stops `gatehouse-heavy-ID` if it is still active and appends
+#   "lane-gate: seat N of REPO stopped heavy run ID" before its seat's lock goes. Each claim reaps the active heavy
+#   units whose LANE_GATE_EXIT names a gone seat lock of REPO, or one that records another heavy run, into
+#   lane-gate-REPO.log. LANE_GATE_STOP_HEAVY=0 keeps the heavy run (deployment/FR-561).
+#
 #   A bundle whose tree and gate equal a running seat's joins that run, with or without a free seat
 #   (deployment/FR-447): it prints the seat line with ", attached", copies the run's log from its start and exits as the
 #   run exits; it ends alone, leaving the run, when its own client goes. The run counts it as a client.
@@ -400,6 +406,69 @@ run_has_client() {
   return 1
 }
 
+# The heavy run the seat's gate enqueued, from the run log's first `heavy run ID: queued` line, in the lock's `heavy`
+# (deployment/FR-561).
+heavy_of_run() { sed -n 's/^heavy run \([A-Za-z0-9-]*\): queued$/\1/p' "$lock/run.log" 2>/dev/null | head -n 1; }
+record_heavy() {
+  local id
+  id="$(heavy_of_run)"
+  [ -z "$id" ] || printf '%s\n' "$id" > "$lock/heavy"
+}
+
+# Cancels heavy run ID through the first clone's queue with NOTE, at most 60 s, then stops its unit if it is still
+# active (deployment/FR-561); 1 when the unit would not stop.
+stop_heavy() {
+  local to=()
+  command -v timeout > /dev/null 2>&1 && to=(timeout 60)
+  (
+    cd "$LANE_GATE_CLONE" || exit 1
+    for name in ${LANE_GATE_ENV:-}; do export "${name?}"; done
+    ${to[@]+"${to[@]}"} "$LANE_GATE_AS" -e -s mix gatehouse.heavy cancel "$1" --note "$2" ||
+      ${to[@]+"${to[@]}"} "$LANE_GATE_AS" -e -s mix "do" deps.loadpaths --no-deps-check + gatehouse.heavy cancel "$1" \
+        --note "$2"
+  ) > /dev/null 2>&1 < /dev/null
+  systemctl --user is-active --quiet "gatehouse-heavy-$1" 2>/dev/null || return 0
+  systemctl --user stop "gatehouse-heavy-$1" 2>/dev/null
+  ! systemctl --user is-active --quiet "gatehouse-heavy-$1" 2>/dev/null
+}
+
+# Each active heavy unit started from a lane-gate run of REPO whose seat lock is gone, or now records another heavy
+# run, is cancelled and stopped, with a line in the lane gate log (deployment/FR-561). A unit with no LANE_GATE_EXIT,
+# or one of another repository, is never touched.
+reap_heavy() {
+  local u id exitf lk n rec
+  [ "${LANE_GATE_STOP_HEAVY:-1}" != 0 ] || return 0
+  for u in $(systemctl --user list-units --plain --no-legend --state=active 'gatehouse-heavy-*' 2>/dev/null |
+    awk '{ print $1 }'); do
+    id="${u%.service}"
+    id="${id#gatehouse-heavy-}"
+    case "$id" in '' | *[!A-Za-z0-9-]*) continue ;; esac
+    exitf="$(systemctl --user show -p Environment "$u" 2>/dev/null | tr ' ' '\n' |
+      sed -n 's/^\(Environment=\)\{0,1\}LANE_GATE_EXIT=//p' | head -n 1)"
+    lk="${exitf%/exit}"
+    n="${lk#"$LANE_GATE_LOGS/lane-gate-$repo-"}"
+    n="${n%.lock}"
+    [ -n "$exitf" ] && [ "$lk" = "$(seat_lock "$n")" ] || continue
+    case "$n" in '' | *[!0-9]*) continue ;; esac
+    if [ -d "$lk" ]; then
+      rec="$(tr -d '[:space:]' 2>/dev/null < "$lk/heavy" || true)"
+      [ -n "$rec" ] && [ "$rec" != "$id" ] || continue
+    fi
+    if stop_heavy "$id" "its lane-gate run has ended"; then
+      printf 'lane-gate: reaped heavy run %s of seat %s of %s; its lane-gate run has ended\n' "$id" "$n" "$repo"
+    else
+      printf 'lane-gate: heavy run %s of seat %s of %s did not stop; its lane-gate run has ended\n' "$id" "$n" "$repo"
+    fi >> "$LANE_GATE_LOGS/lane-gate-$repo.log"
+  done
+}
+
+# Sends the entry SIG every poll until its end stops this watchdog: a signal that comes with the watchdog's own exit
+# can be lost to the entry's `wait`, and its end ignores the repeats.
+end_entry() {
+  while kill -"$1" "$entry" 2>/dev/null; do sleep "$poll"; done
+  exit 0
+}
+
 # Polls the clients every LANE_GATE_POLL_S. The `orphaned` mark records since when the run has had none; a client
 # seen, or one that attaches, clears it. Once the mark is LANE_GATE_ORPHAN_S old, the watchdog sends the entry USR2,
 # which ends the run (deployment/FR-446).
@@ -420,23 +489,24 @@ watch_client() {
         [ "$wall" -le 0 ] || deadline=$((now + wall))
       else
         nap=$((queued_until - now))
-        [ "$nap" -gt 0 ] || { kill -USR1 "$entry" 2>/dev/null; exit 0; }
+        [ "$nap" -gt 0 ] || end_entry USR1
         [ "$nap" -le "$poll" ] || nap="$poll"
       fi
     fi
     if [ "$queued_until" -eq 0 ] && [ "$wall" -gt 0 ]; then
       nap=$((deadline - $(date +%s)))
-      [ "$nap" -gt 0 ] || { kill -ALRM "$entry" 2>/dev/null; exit 0; }
+      [ "$nap" -gt 0 ] || end_entry ALRM
       [ "$nap" -le "$poll" ] || nap="$poll"
     fi
     sleep "$nap"
+    [ -s "$lock/heavy" ] || record_heavy
     if run_has_client; then
       rm -f "$lock/orphaned"
     elif [ ! -s "$lock/orphaned" ]; then
       date +%s > "$lock/orphaned"
     fi
     since="$(tr -d '[:space:]' 2>/dev/null < "$lock/orphaned")"
-    [ -n "$since" ] && [ "$(($(date +%s) - since))" -ge "$orphan" ] && { kill -USR2 "$entry" 2>/dev/null; exit 0; }
+    [ -n "$since" ] && [ "$(($(date +%s) - since))" -ge "$orphan" ] && end_entry USR2
   done
 }
 
@@ -483,7 +553,8 @@ release_claim() {
   claiming=""
 }
 
-seat="" lock="" clone="" restore="" unit="" child="" copier="" watchdog="" owned="" endline="" joined="" probed="" wall=0 deadline=0 queued_until=0
+seat="" lock="" clone="" restore="" unit="" child="" copier="" watchdog="" owned="" endline="" joined="" probed="" wall=0 deadline=0
+queued_until=0 reason="" stopped="" heavy=""
 incoming="$LANE_GATE_LOGS/lane-gate-$repo-incoming-$$.bundle"
 [ -z "$detached" ] || incoming="$rd/bundle"
 cleanup() {
@@ -499,9 +570,20 @@ cleanup() {
     systemctl --user stop "$unit" 2>/dev/null || true
     kill "$child" 2>/dev/null || true
     wait "$child" 2>/dev/null
+    stopped=1
   fi
   if [ -n "$owned" ]; then
     [ -z "$endline" ] || printf '%s\n' "$endline" >> "$lock/run.log"
+    # A run the entry stopped takes its heavy run down before the lock goes (deployment/FR-561).
+    heavy="$(tr -d '[:space:]' 2>/dev/null < "$lock/heavy" || true)"
+    [ -n "$heavy" ] || heavy="$(heavy_of_run)"
+    if [ -n "$stopped" ] && [ -n "$heavy" ] && [ "${LANE_GATE_STOP_HEAVY:-1}" != 0 ]; then
+      if stop_heavy "$heavy" "lane-gate seat $seat of $repo stopped: ${reason:-exit $code}"; then
+        printf 'lane-gate: seat %s of %s stopped heavy run %s\n' "$seat" "$repo" "$heavy" >> "$lock/run.log"
+      else
+        printf 'lane-gate: seat %s of %s could not stop heavy run %s\n' "$seat" "$repo" "$heavy" >> "$lock/run.log"
+      fi
+    fi
     printf '%s\n' "$code" > "$lock/exit"
     stop_copier
     wait_attachers
@@ -525,9 +607,11 @@ trap cleanup EXIT
 trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
-trap 'endline="lane-gate: seat $seat of $repo stopped, its client is gone"; exit 129' USR2
-trap 'endline="lane-gate: seat $seat of $repo ran over its wall time of $wall s; stopped"; exit 124' ALRM
-trap 'endline="lagrange-lane-gate: waited $load_wait_s s in the heavy queue on the load; the host is busy"; exit 75' USR1
+trap 'reason="its client is gone" endline="lane-gate: seat $seat of $repo stopped, its client is gone"; exit 129' USR2
+trap 'reason="ran over its wall time of $wall s"
+  endline="lane-gate: seat $seat of $repo ran over its wall time of $wall s; stopped"; exit 124' ALRM
+trap 'reason="waited $load_wait_s s in the heavy queue on the load"
+  endline="lagrange-lane-gate: waited $load_wait_s s in the heavy queue on the load; the host is busy"; exit 75' USR1
 
 # The bundle is read and its tree probed in the first clone before any seat is taken, so a run of the same tree and
 # gate can be joined. The probe's ref is the entry's own and goes at once.
@@ -593,6 +677,7 @@ attach() {
 }
 
 take_claim
+reap_heavy
 for n in $(seq 1 "$seats"); do
   attach "$n" || true
 done
