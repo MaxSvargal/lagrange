@@ -20,7 +20,7 @@
 
 ## 3. The database keeps no operator
 
-- [ ] 3.1 After 1.1, write `monitoring-console/FR-032/S4` first in `apps/lagrange_console/test/lagrange_console/operator_rows_test.exs`. It makes an operator with `Lagrange.Operators.Commands.create/1`, plus a token, a passkey, a passkey challenge and an audit event, then runs the migration module's `up/0` through `Ecto.Migrator.run(Lagrange.Platform.TestRepo, [{version, module}], :up, all: true)` and counts the five tables. For the fresh database it creates an empty database, migrates it over `Lagrange.Platform.Migrations.paths/1` plus the console's directory, and drops it on exit, as `packages/lagrange_kernel/test/lagrange/platform_release_database_test.exs` does. It is red on the base, where no such migration exists.
+- [x] 3.1 After 1.1, write `monitoring-console/FR-032/S4` first in `apps/lagrange_console/test/lagrange_console/operator_rows_test.exs`. It makes an operator with `Lagrange.Operators.Commands.create/1`, plus a token, a passkey, a passkey challenge and an audit event, then runs the migration module's `up/0` through `Ecto.Migrator.run(Lagrange.Platform.TestRepo, [{version, module}], :up, all: true)` and counts the five tables. For the fresh database it creates an empty database, migrates it over `Lagrange.Platform.Migrations.paths/1` plus the console's directory, and drops it on exit, as `packages/lagrange_kernel/test/lagrange/platform_release_database_test.exs` does. It is red on the base, where no such migration exists.
 
   Then add `apps/lagrange_console/priv/repo/migrations/20261124120000_empty_the_operator_tables.exs` with the one `TRUNCATE` of design D2 and an empty `down/0`, and add the console's `priv/repo/migrations` to the list in `test/test_helper.exs`.
 
