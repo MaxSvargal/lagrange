@@ -23,6 +23,10 @@ defmodule Mix.Tasks.Gatehouse.Remote do
   stops the run and every process of its heavy run, removes its ticket and
   frees its seat, and exits with the seat's answer.
 
+  Once a seat has started a detached run, the earlier detached run this
+  repository started there for the same gate and branch (REF, else the
+  checkout's branch) is cancelled as superseded (`testing/FR-1506`).
+
   `--hotfix` marks the host's heavy ticket, admitted first (`testing/FR-1499`).
 
   `--wait` sends the run through `Gatehouse.HeavyRun.Remote.submit/4`
@@ -73,9 +77,7 @@ defmodule Mix.Tasks.Gatehouse.Remote do
            hotfix: opts[:hotfix]
          ) do
       {:detached, id} ->
-        IO.puts(
-          "gatehouse.remote: run #{id} on #{seat.name} goes on; attach with: #{attach(id, seat)}"
-        )
+        detached(seat, root, gate, ref, id)
 
       {:ran, status} ->
         done(status)
@@ -96,9 +98,7 @@ defmodule Mix.Tasks.Gatehouse.Remote do
 
     case Remote.submit(seats, root, gate, ref: ref, detach: opts[:detach], hotfix: opts[:hotfix]) do
       {:detached, id, seat} ->
-        IO.puts(
-          "gatehouse.remote: run #{id} on #{seat.name} goes on; attach with: #{attach(id, seat)}"
-        )
+        detached(seat, root, gate, ref, id)
 
       {:ran, status, _seat} ->
         done(status)
@@ -109,6 +109,68 @@ defmodule Mix.Tasks.Gatehouse.Remote do
         )
 
         exit({:shutdown, @busy})
+    end
+  end
+
+  defp detached(seat, root, gate, ref, id) do
+    IO.puts(
+      "gatehouse.remote: run #{id} on #{seat.name} goes on; attach with: #{attach(id, seat)}"
+    )
+
+    with branch when is_binary(branch) <- ref || branch(root),
+         {:ok, file} <- runs_file(root) do
+      key = [seat.name, gate, branch]
+      {earlier, others} = Enum.split_with(read_runs(file), &match?({^key, _}, &1))
+
+      for {_key, run} <- earlier, run != id, do: supersede(seat, run, id)
+
+      File.mkdir_p!(Path.dirname(file))
+
+      File.write!(
+        file,
+        for({k, run} <- [{key, id} | others], do: Enum.join(k ++ [run], "\t") <> "\n")
+      )
+    end
+  end
+
+  defp supersede(seat, earlier, id) do
+    case Remote.follow(seat, ["cancel", earlier], nil) do
+      {0, _lines} ->
+        IO.puts("gatehouse.remote: run #{earlier} on #{seat.name} is superseded by #{id}")
+
+      {status, _lines} ->
+        Mix.shell().error(
+          "gatehouse.remote: could not cancel run #{earlier} on #{seat.name}, superseded by #{id} (exit #{status})"
+        )
+    end
+  end
+
+  defp branch(root) do
+    case System.cmd("git", ~w(symbolic-ref --short -q HEAD), cd: root, stderr_to_stdout: true) do
+      {out, 0} -> String.trim(out)
+      _ -> nil
+    end
+  end
+
+  defp runs_file(root) do
+    case System.cmd("git", ~w(rev-parse --path-format=absolute --git-common-dir),
+           cd: root,
+           stderr_to_stdout: true
+         ) do
+      {dir, 0} -> {:ok, Path.join([String.trim(dir), "gatehouse", "remote_detached.tsv"])}
+      _ -> :error
+    end
+  end
+
+  defp read_runs(file) do
+    case File.read(file) do
+      {:ok, text} ->
+        for line <- String.split(text, "\n", trim: true),
+            [s, g, b, run] <- [String.split(line, "\t")],
+            do: {[s, g, b], run}
+
+      {:error, _} ->
+        []
     end
   end
 

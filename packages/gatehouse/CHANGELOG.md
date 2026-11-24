@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `mix gatehouse.remote GATE --detach` cancels, once its seat has started the new run, the earlier detached run this repository started there for the same gate and branch, and names it superseded (`testing/FR-1506`); runs are recorded in `<git-common-dir>/gatehouse/remote_detached.tsv`.
 - `mix gatehouse.deps_audit` reports each retired package or advisory `deps.accepted` does not name, with the writer that clears it, and passes (`testing/FR-297`): a third-party update never blocks a release. `Gatehouse.DepsAudit.report/5` answers them under `advisories`; `failing` keeps only a `deps.accepted` row without a package and a reason.
 - `mix gatehouse.ladder --check` reports each `Code.require_file` line of `mix.exs`, which loads gate code before the seat's door can admit the run, and exits 1 naming the `gatehouse.door` alias form (`gates/FR-058`).
 - A heavy run's wait for its ports takes its place in the seat's one wait list (`gates/FR-057`, `Gatehouse.Seat.Records.join/3`), ordered among the waiters of its product's ports as before; `Gatehouse.HeavyRun.Arrival` and its `arrivals-PORT` directory are gone. `mix gatehouse.heavy status` ends with the seat's lines: its capacity and what is free, each holder, and each waiter with its place, share, the holders it waits on and what it is short of. `gatehouse` depends on `gatehouse_seat`.

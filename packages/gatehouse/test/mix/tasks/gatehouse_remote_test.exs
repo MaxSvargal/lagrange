@@ -2,6 +2,7 @@ defmodule Mix.Tasks.GatehouseRemoteTest do
   # protects: testing/FR-1446, `mix gatehouse.remote` sends a tree to a remote seat attached or detached, attaches to
   # and asks a detached run by its id, and records an ended run's verdict on its tree once; coding-loop/FR-723, a lane
   # with no commit over the mirror's base is still sent
+  # protects: testing/FR-1506, a newer detached run of a branch and gate cancels the earlier one on its seat
   # protects: testing/FR-1457, `--wait` waits out a busy ci seat and exits with the gate's status,
   # 75 when no seat took the run
   # guards: Mix.Tasks.Gatehouse.Remote
@@ -14,10 +15,11 @@ defmodule Mix.Tasks.GatehouseRemoteTest do
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
-  # The seat's `ssh`: records its arguments and its stdin, prints STUB_REPLY and exits STUB_EXIT.
+  # The seat's `ssh`: records its arguments, appends them to STUB_ARGS.log, records its stdin, prints STUB_REPLY and exits STUB_EXIT.
   @ssh ~S"""
   #!/bin/sh
   printf '%s\n' "$@" > "$STUB_ARGS"
+  echo "$*" >> "$STUB_ARGS.log"
   cat > "$STUB_STDIN"
   cat "$STUB_REPLY"
   exit "$(cat "$STUB_EXIT" 2>/dev/null || echo 0)"
@@ -234,6 +236,47 @@ defmodule Mix.Tasks.GatehouseRemoteTest do
 
       assert_received {:mix_shell, :error, [said]}
       assert said =~ ~r/no seat started the run: check: .*busy/, said
+    end
+  end
+
+  defp detach(dir, gate, id) do
+    reply(dir, "lane-gate: run #{id} of demo detached\n")
+    {out, 0} = remote([gate, "--detach"])
+    out
+  end
+
+  defp cancels(dir) do
+    for line <- File.read!(Path.join(dir, "args.log")) |> String.split("\n", trim: true),
+        [_, id] <- [Regex.run(~r/ demo cancel (\S+)$/, line)],
+        do: id
+  end
+
+  describe "testing/FR-1506/S1" do
+    @describetag scenario: "testing/FR-1506/S1"
+
+    test "a second detach of a branch cancels the first, and a third the second", %{tmp_dir: dir} do
+      detach(dir, "prepush", "R1")
+      assert cancels(dir) == []
+
+      out = detach(dir, "prepush", "R2")
+      assert cancels(dir) == ["R1"]
+      assert out =~ "run R1 on loop@host is superseded by R2", out
+
+      detach(dir, "prepush", "R3")
+      assert cancels(dir) == ["R1", "R2"]
+    end
+  end
+
+  describe "testing/FR-1506/S2" do
+    @describetag scenario: "testing/FR-1506/S2"
+
+    test "another gate or another branch cancels nothing", %{tmp_dir: dir, lane: lane} do
+      detach(dir, "prepush", "R1")
+      detach(dir, "precommit", "R2")
+      git(~w(checkout -q -b other), lane)
+      detach(dir, "prepush", "R3")
+
+      assert cancels(dir) == []
     end
   end
 
