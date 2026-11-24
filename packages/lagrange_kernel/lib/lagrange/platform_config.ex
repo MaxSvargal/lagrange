@@ -4,7 +4,7 @@ defmodule Lagrange.Platform.Config do
   @moduledoc """
   The platform's processes and repo as the host names them (`platform/FR-009`):
   `config :lagrange_kernel, Lagrange.Platform` holds `pubsub:`, `task_supervisor:`,
-  `oban:` and `root_extras:`; the repo is `config :lagrange_kernel, :repo`.
+  `oban:`, `root_extras:` and `max_heap_mb:`; the repo is `config :lagrange_kernel, :repo`.
   The installed packages list their extensions under `lagrange_extensions` (`platform/FR-072`).
   """
 
@@ -70,6 +70,10 @@ defmodule Lagrange.Platform.Config do
   @doc "The `{module, function}` component the root layout renders first in `<body>`, or nil."
   @spec root_extras() :: {module(), atom()} | nil
   def root_extras, do: Keyword.get(all(), :root_extras)
+
+  @doc "The heap bound in MB of a process the platform starts, 0 for none (`platform/FR-339`)."
+  @spec max_heap_mb() :: non_neg_integer()
+  def max_heap_mb, do: Keyword.get(all(), :max_heap_mb, 2048)
 
   @doc "The Oban instance the platform enqueues on."
   @spec oban() :: atom()

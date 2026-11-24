@@ -29,6 +29,7 @@ defmodule Lagrange.Platform do
   def init(opts) do
     :ok = same_product!(Keyword.fetch!(opts, :product))
     :ok = Boot.verify!()
+    :ok = bound_heaps()
 
     repo = Lagrange.Platform.Config.repo()
     oban = oban(repo, opts)
@@ -48,6 +49,18 @@ defmodule Lagrange.Platform do
       _same_or_unset ->
         :ok
     end
+  end
+
+  defp bound_heaps do
+    bytes = Lagrange.Platform.Config.max_heap_mb() * 1024 * 1024
+    words = div(bytes, :erlang.system_info(:wordsize))
+    %{size: held} = :erlang.system_info(:max_heap_size)
+
+    if words > 0 and (held == 0 or words < held) do
+      :erlang.system_flag(:max_heap_size, %{size: words, kill: true, error_logger: true})
+    end
+
+    :ok
   end
 
   # The pool's size is derived from `config :<otp_app>, Oban`, so what the child
