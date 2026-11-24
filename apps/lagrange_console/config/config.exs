@@ -9,8 +9,6 @@ config :lagrange_console, LagrangeConsoleWeb.Endpoint,
   adapter: Bandit.PhoenixAdapter,
   live_view: [signing_salt: "lagrange console live"]
 
-config :lagrange_kernel, :operator_password_auth?, true
-
 if config_env() == :test do
   config :logger, level: :warning
 
@@ -27,7 +25,8 @@ if config_env() == :test do
     workspace: Lagrange.Platform.Ports.Workspace,
     tenants: Lagrange.Platform.Ports.Tenants,
     meter: Lagrange.Platform.Ports.Meter,
-    resources: [consumption: Lagrange.Metering.ConsumptionRecord]
+    resources: [consumption: Lagrange.Metering.ConsumptionRecord],
+    pipelines: Lagrange.Engine.Registry.Empty
 end
 
 config :lagrange_kernel, product: LagrangeConsole.Product

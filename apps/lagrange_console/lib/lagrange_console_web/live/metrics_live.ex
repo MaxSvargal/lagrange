@@ -25,10 +25,9 @@ defmodule LagrangeConsoleWeb.MetricsLive do
   end
 
   defp load(socket) do
-    actor = socket.assigns.current_user
     {_name, seconds} = socket.assigns.range
     now = DateTime.utc_now()
-    states = Reads.states(Enum.uniq(Catalog.state_kinds() ++ Work.kinds()), actor)
+    states = Reads.states(Enum.uniq(Catalog.state_kinds() ++ Work.kinds()))
 
     assign(socket,
       areas: Catalog.figures(Reads.counts(seconds), states, {DateTime.add(now, -seconds), now}),

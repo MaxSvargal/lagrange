@@ -33,7 +33,6 @@ defmodule LagrangeConsole.MixProject do
     [
       {:lagrange_resource, path: "../../packages/lagrange_resource", env: Mix.env()},
       {:lagrange_kernel, path: "../../packages/lagrange_kernel", env: Mix.env()},
-      {:eqrcode, "~> 0.2"},
       {:lagrange_engine, path: "../../packages/lagrange_engine", env: Mix.env()},
       {:lagrange_billing, path: "../../packages/lagrange_billing", env: Mix.env()},
       {:lagrange_storage, path: "../../packages/lagrange_storage", env: Mix.env()},

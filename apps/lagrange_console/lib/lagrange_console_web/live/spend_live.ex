@@ -27,10 +27,9 @@ defmodule LagrangeConsoleWeb.SpendLive do
   end
 
   defp load(socket) do
-    actor = socket.assigns.current_user
     scope = socket.assigns.project
     {_name, seconds} = socket.assigns.range
-    states = Reads.states(["account.limit", "openspec.change" | Work.kinds()], actor)
+    states = Reads.states(["account.limit", "openspec.change" | Work.kinds()])
     changes = for %{subject_kind: "openspec.change"} = s <- states, do: s
     turns = Reads.events(["loop_turn"], max(seconds, @archive_days * 86_400), scope)
     from = DateTime.add(DateTime.utc_now(), -seconds)

@@ -27,7 +27,7 @@ defmodule LagrangeConsoleWeb.OverviewTest do
       })
     end
 
-    html = conn |> operator_conn() |> get(~p"/") |> html_response(200)
+    html = conn |> get(~p"/") |> html_response(200)
 
     queue = ~s(#landing [data-repo="lagrange"])
     assert text(html, "#{queue} [data-landing]") == "land/1118c"
@@ -49,7 +49,7 @@ defmodule LagrangeConsoleWeb.OverviewTest do
       "since" => DateTime.to_iso8601(since)
     })
 
-    html = conn |> operator_conn() |> get(~p"/") |> html_response(200)
+    html = conn |> get(~p"/") |> html_response(200)
 
     lane = text(html, ~s(#timeline [data-run="t1"] .ln))
     assert lane =~ "started #{Calendar.strftime(since, "%H:%M")}"
@@ -60,7 +60,7 @@ defmodule LagrangeConsoleWeb.OverviewTest do
 
   test "a reported run reaches an open Overview", %{conn: conn} do
     dev1 = source("dev1") |> received()
-    {:ok, view, _html} = conn |> operator_conn() |> live(~p"/")
+    {:ok, view, _html} = conn |> live(~p"/")
     refute has_element?(view, ~s([data-run="t9"]))
 
     state(dev1, "loop.task_run/t9", %{

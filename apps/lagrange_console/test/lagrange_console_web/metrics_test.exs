@@ -9,7 +9,6 @@ defmodule LagrangeConsoleWeb.MetricsTest do
     dev1 = source("dev1")
     metrics(dev1, DateTime.add(DateTime.utc_now(), -5), [{"system.cpu.utilization", 0.3, %{}}])
 
-    conn = operator_conn(conn)
     html = conn |> get(~p"/metrics?range=1d") |> html_response(200)
 
     assert count(html, ~s([data-figure="disk"] .miss)) == 1

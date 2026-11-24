@@ -1,6 +1,6 @@
 ## 1. Pages open without a session
 
-- [ ] 1.1 Write `monitoring-console/FR-032/S1` and `S2` first in `apps/lagrange_console/test/lagrange_console_web/access_test.exs`, replacing its three operator tests. S1 opens each of the nine pages from `build_conn()` with no session; S2 sends the four sign-in requests. Both are red on the base, where `/machines` redirects to `/sign-in`. Then:
+- [x] 1.1 Write `monitoring-console/FR-032/S1` and `S2` first in `apps/lagrange_console/test/lagrange_console_web/access_test.exs`, replacing its three operator tests. S1 opens each of the nine pages from `build_conn()` with no session; S2 sends the four sign-in requests. Both are red on the base, where `/machines` redirects to `/sign-in`. Then:
   - remove `OperatorAuth`, `SessionController`, `SessionHTML`, `EnrollLive`, the `:operator` pipeline, the four routes and the `:require_operator` on_mount from `router.ex`, and rename the live session `:console` (design D1);
   - make `LagrangeConsole.Reads.sources/0`, `states/1` and `changes/2` read with `authorize?: false`, and drop `current_user` from the eight live pages (design D3);
   - remove `operator_conn/1`, `user_conn/1` and their helpers from `test/support/conn_case.ex`, and call sites in the ten page tests pass `conn` as it is;
