@@ -86,51 +86,62 @@ defmodule LagrangeConsoleWeb.GatesLive do
       projects={@projects}
     >
       <div class="filters">
-        <label>Range</label>
+        <label>{gettext("Range")}</label>
         <Parts.ranges path="/gates" range={elem(@range, 0)} ranges={LivePage.ranges()} />
       </div>
-      <p :if={@gates == nil} class="muted" id="gates-loading">Reading the range's gate steps.</p>
+      <p :if={@gates == nil} class="muted" id="gates-loading">
+        {gettext("Reading the range's gate steps.")}
+      </p>
       <%= if @gates do %>
         <div class="kpis">
           <div class="kpi">
-            <div class="l">Step runs</div><div class="v">
+            <div class="l">{gettext("Step runs")}</div><div class="v">
               {Enum.sum(Enum.map(@gates.steps, & &1.runs))}
             </div>
           </div>
           <div class="kpi">
-            <div class="l">Wall time</div><div class="v">{minutes(@gates.wall)}</div><div class="s">
-              sum over all steps
+            <div class="l">{gettext("Wall time")}</div><div class="v">{minutes(@gates.wall)}</div><div class="s">
+              {gettext("sum over all steps")}
             </div>
           </div>
           <div class="kpi ok">
-            <div class="l">Saved</div><div class="v">{minutes(@gates.saved)}</div><div class="s">
-              by cache or skip, at each step's median
+            <div class="l">{gettext("Saved")}</div><div class="v">{minutes(@gates.saved)}</div><div class="s">
+              {gettext("by cache or skip, at each step's median")}
             </div>
           </div>
           <div class="kpi warn">
-            <div class="l">Failures caught alone</div><div class="v">{@gates.catches}</div>
+            <div class="l">{gettext("Failures caught alone")}</div><div class="v">
+              {@gates.catches}
+            </div>
           </div>
         </div>
 
         <div class="panel" id="steps">
           <div class="ph">
-            <h2>Steps</h2><span class="sub">per host, by wall time</span>
+            <h2>{gettext("Steps")}</h2><span class="sub">{gettext("per host, by wall time")}</span>
           </div>
           <div class="tbl">
             <table class="t">
               <thead>
                 <tr>
-                  <th>Host</th><th>Step</th><th class="num">Runs</th><th class="num">Passed</th><th class="num">
-                    Failed
-                  </th><th class="num">Cached</th><th class="num">Unaffected</th><th class="num">
-                    Failure share
-                  </th><th class="num">From cache</th><th class="num">Slot wait p50</th><th class="num">
-                    Run p50
-                  </th><th class="num">p95</th><th class="num">Wall</th><th class="num">
-                    Share of time
-                  </th><th class="num">CPU</th><th class="num">Peak memory</th><th class="num">
-                    Caught alone
-                  </th><th class="num">Per catch</th>
+                  <th>{gettext("Host")}</th>
+                  <th>{gettext("Step")}</th>
+                  <th class="num">{gettext("Runs")}</th>
+                  <th class="num">{gettext("Passed")}</th>
+                  <th class="num">{gettext("Failed")}</th>
+                  <th class="num">{gettext("Cached")}</th>
+                  <th class="num">{gettext("Unaffected")}</th>
+                  <th class="num">{gettext("Failure share")}</th>
+                  <th class="num">{gettext("From cache")}</th>
+                  <th class="num">{gettext("Slot wait p50")}</th>
+                  <th class="num">{gettext("Run p50")}</th>
+                  <th class="num">{gettext("p95")}</th>
+                  <th class="num">{gettext("Wall")}</th>
+                  <th class="num">{gettext("Share of time")}</th>
+                  <th class="num">{gettext("CPU")}</th>
+                  <th class="num">{gettext("Peak memory")}</th>
+                  <th class="num">{gettext("Caught alone")}</th>
+                  <th class="num">{gettext("Per catch")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -179,12 +190,14 @@ defmodule LagrangeConsoleWeb.GatesLive do
               </tbody>
             </table>
           </div>
-          <p :if={@gates.steps == []} class="muted">No gate step in this range.</p>
+          <p :if={@gates.steps == []} class="muted">{gettext("No gate step in this range.")}</p>
         </div>
 
         <div class="panel" id="failed">
           <div class="ph">
-            <h2>Failed runs</h2><span class="sub">{@failed_count} · newest first</span>
+            <h2>{gettext("Failed runs")}</h2><span class="sub">{gettext("%{count} · newest first",
+              count: @failed_count
+            )}</span>
           </div>
           <ul class="rows">
             <li
@@ -198,19 +211,19 @@ defmodule LagrangeConsoleWeb.GatesLive do
               <span class="num">{Parts.day(f.at)}</span>
             </li>
           </ul>
-          <p :if={@failed == []} class="muted">No failed run in this range.</p>
+          <p :if={@failed == []} class="muted">{gettext("No failed run in this range.")}</p>
           <nav :if={@pages > 1} class="pager" data-pager>
             <.link
               :if={@page > 1}
               patch={~p"/gates?#{%{range: elem(@range, 0), page: @page - 1}}"}
               rel="prev"
-            >Newer</.link>
-            <span class="num">page {@page} of {@pages}</span>
+            >{gettext("Newer")}</.link>
+            <span class="num">{gettext("page %{page} of %{pages}", page: @page, pages: @pages)}</span>
             <.link
               :if={@page < @pages}
               patch={~p"/gates?#{%{range: elem(@range, 0), page: @page + 1}}"}
               rel="next"
-            >Older</.link>
+            >{gettext("Older")}</.link>
           </nav>
         </div>
       <% end %>

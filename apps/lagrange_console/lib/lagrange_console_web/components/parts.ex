@@ -22,7 +22,12 @@ defmodule LagrangeConsoleWeb.Parts do
 
   def miss(assigns) do
     ~H"""
-    <span class="miss" title="the platform does not collect this figure yet">not collected</span>
+    <span
+      class="miss"
+      title={
+        gettext("The platform does not collect this figure yet. That is not an error: it is planned.")
+      }
+    >{gettext("not collected")}</span>
     """
   end
 
@@ -58,47 +63,46 @@ defmodule LagrangeConsoleWeb.Parts do
         <span class="name">{@machine.name}</span>
         <span class="role">{@machine.source.kind} · {@machine.source.owner}</span>
         <span class="status">{status(@machine.status)}</span>
-        <span :if={@machine.source.last_received_at} class="muted">last batch {ago(
-          @machine.source.last_received_at,
-          @now
+        <span :if={@machine.source.last_received_at} class="muted">{gettext("last batch %{ago}",
+          ago: ago(@machine.source.last_received_at, @now)
         )}</span>
-        <a href={"/machines/#{@machine.name}"}>details →</a>
+        <a href={"/machines/#{@machine.name}"}>{gettext("details")} →</a>
       </div>
       <div :if={@figures} class="res4">
         <.tile
-          label="CPU busy"
+          label={gettext("CPU busy")}
           metric="cpu"
           id={"spark-#{@machine.name}-cpu"}
           figure={@figures.cpu}
           format={&Figures.percent(&1.now)}
         />
         <.tile
-          label="Memory used"
+          label={gettext("Memory used")}
           metric="memory"
           id={"spark-#{@machine.name}-memory"}
           figure={@figures.memory}
           format={&Figures.percent(&1.now)}
         />
         <.tile
-          label="Disk used"
+          label={gettext("Disk used")}
           metric="disk"
           id={"spark-#{@machine.name}-disk"}
           figure={@figures.disk}
           format={&Figures.gb(&1.now)}
         />
         <.tile
-          label="Network"
+          label={gettext("Network")}
           metric="network"
           id={"spark-#{@machine.name}-network"}
           figure={@figures.network}
-          format={&"#{round(&1.now)} B/s"}
+          format={&gettext("%{rate} B/s", rate: round(&1.now))}
         />
       </div>
       <.pools machine={@machine} />
       <.actor :for={actor <- @machine.actors} actor={actor} now={@now} />
-      <p :if={@machine.actors == []} class="idle">nothing running</p>
+      <p :if={@machine.actors == []} class="idle">{gettext("nothing running")}</p>
       <p :if={length(@machine.sources) > 1} class="muted agents">
-        agents {Enum.map_join(@machine.sources, ", ", & &1.name)}
+        {gettext("agents %{names}", names: Enum.map_join(@machine.sources, ", ", & &1.name))}
       </p>
     </article>
     """
@@ -112,11 +116,11 @@ defmodule LagrangeConsoleWeb.Parts do
       :for={pool <- @machine.pools}
       class="pool"
       data-pool={pool.repo}
-      title="checkouts with a built tree kept ready, so a loop task starts warm"
+      title={gettext("Copies of the project kept built and ready, so work on a task starts at once.")}
     >
-      <span class="ab pool">warm-slot pool</span>
+      <span class="ab pool">{gettext("warm-slot pool")}</span>
       <span class="an">{pool.repo}</span>
-      <span class="ac"><b>{pool.slots}</b> slots</span>
+      <span class="ac">{ngettext("%{count} slot", "%{count} slots", pool.slots)}</span>
     </p>
     """
   end
@@ -141,13 +145,15 @@ defmodule LagrangeConsoleWeb.Parts do
         <span class="ac">
           <%= cond do %>
             <% @actor.quiet? -> %>
-              <span class="muted" data-quiet>no events yet</span>
+              <span class="muted" data-quiet>{gettext("no events yet")}</span>
             <% @actor.slots -> %>
-              <b>{length(@actor.runs)}</b> of {@actor.slots} slots
+              {ngettext("%{busy} of %{count} slot", "%{busy} of %{count} slots", @actor.slots,
+                busy: length(@actor.runs)
+              )}
             <% @actor.runs == [] -> %>
-              <span class="muted">idle</span>
+              <span class="muted">{gettext("idle")}</span>
             <% true -> %>
-              <b>{length(@actor.runs)}</b> running
+              {ngettext("%{count} running", "%{count} running", length(@actor.runs))}
           <% end %>
         </span>
       </div>
@@ -155,7 +161,9 @@ defmodule LagrangeConsoleWeb.Parts do
         <.run :for={run <- @shown} run={run} now={@now} />
       </ul>
       <details :if={@rest != []} class="more">
-        <summary>+{length(@rest)} more running</summary>
+        <summary>
+          {ngettext("+%{count} more running", "+%{count} more running", length(@rest))}
+        </summary>
         <ul class="runs">
           <.run :for={run <- @rest} run={run} now={@now} />
         </ul>
@@ -174,12 +182,11 @@ defmodule LagrangeConsoleWeb.Parts do
       <span class="lb">{@run.label}<span :if={@run.step} class="muted"> · {@run.step}</span></span>
       <span class="pgb"><i style={"width:#{progress(@run, @now)}%"}></i></span>
       <%= if @run.ends_at do %>
-        <span class="left" data-ends={DateTime.to_iso8601(@run.ends_at)}>ends {until(
-          @run.ends_at,
-          @now
+        <span class="left" data-ends={DateTime.to_iso8601(@run.ends_at)}>{gettext("ends %{when}",
+          when: until(@run.ends_at, @now)
         )}</span>
       <% else %>
-        <span class="left none">no expected end</span>
+        <span class="left none">{gettext("no expected end")}</span>
       <% end %>
     </li>
     """
@@ -191,7 +198,7 @@ defmodule LagrangeConsoleWeb.Parts do
 
   def wait_summary(%{summary: %{open: 0}} = assigns) do
     ~H"""
-    <div class="idle" id="wait-summary">Nothing waits.</div>
+    <div class="idle" id="wait-summary">{gettext("Nothing waits.")}</div>
     """
   end
 
@@ -207,48 +214,62 @@ defmodule LagrangeConsoleWeb.Parts do
           <i class="who-o" style={"width:#{share(@summary.orchestrator, @summary.open)}%"}></i>
         </div>
         <div class="legend" style="margin-top:5px">
-          <span data-person><i class="who-p"></i>{@summary.person} person only</span>
-          <span data-orchestrator><i class="who-o"></i>{@summary.orchestrator} orchestrator can</span>
-          <span style="color:var(--crit)"><b data-overdue>{@summary.overdue}</b>
-          over {Waits.overdue_hours()} h</span>
+          <span data-person><i class="who-p"></i>{gettext("%{count} person only",
+            count: @summary.person
+          )}</span>
+          <span data-orchestrator><i class="who-o"></i>{gettext("%{count} orchestrator can",
+            count: @summary.orchestrator
+          )}</span>
+          <span style="color:var(--crit)">{ngettext(
+            "over %{count} h:",
+            "over %{count} h:",
+            Waits.overdue_hours()
+          )}
+          <b data-overdue>{@summary.overdue}</b></span>
         </div>
       </div>
     </div>
     <div class="wstats">
       <div>
-        <div class="l">Median wait, person</div><div class="v" data-median-person>
+        <div class="l">{gettext("Median wait, person")}</div><div class="v" data-median-person>
           {Waits.age(@summary.median["person"])}
         </div>
       </div>
       <div>
-        <div class="l">Median wait, orchestrator</div><div class="v" data-median-orchestrator>
+        <div class="l">{gettext("Median wait, orchestrator")}</div><div
+          class="v"
+          data-median-orchestrator
+        >
           {Waits.age(@summary.median["orchestrator"])}
         </div>
       </div>
       <div>
-        <div class="l">Oldest</div><div class="v" data-oldest>{Waits.age(@summary.oldest)}</div>
+        <div class="l">{gettext("Oldest")}</div><div class="v" data-oldest>
+          {Waits.age(@summary.oldest)}
+        </div>
       </div>
     </div>
     <div class="wk">
-      <span class="hd">Kind</span>
-      <span class="hd num">n</span>
+      <span class="hd">{gettext("Kind")}</span>
+      <span class="hd num">{gettext("n")}</span>
       <div class="sticks">
-        <span :for={{seconds, label} <- @ticks} style={"left:#{age_at(seconds)}%"}>{label}</span>
+        <span :for={{seconds, label} <- @ticks} style={"left:#{age_at(seconds)}%"}>{tick(label)}</span>
       </div>
-      <span class="hd num">median</span>
-      <span class="hd num">oldest</span>
+      <span class="hd num">{gettext("median")}</span>
+      <span class="hd num">{gettext("oldest")}</span>
       <%= for g <- @summary.groups do %>
         <span data-kind={g.kind}>
-          {String.replace(g.kind, "_", " ")}
-          <span class={["who", if(g.who == "person", do: "person", else: "orch")]}>{if g.who ==
-                                                                                         "person",
-                                                                                       do: "person",
-                                                                                       else: "orch"}</span>
+          {item_kind(g.kind)}
+          <span class={["who", if(g.who == "person", do: "person", else: "orch")]}>{who_mark(g.who)}</span>
         </span>
         <span class="num">{length(g.ages)}</span>
         <div
           class={["strip", if(g.who == "person", do: "p", else: "o")]}
-          title="each dot is one open item, by age; the red zone is overdue"
+          title={
+            gettext(
+              "Each dot is one open item, placed by how long it waits; the red zone means too long."
+            )
+          }
         >
           <span class="ovz" style={"left:#{age_at(@limit)}%"}></span>
           <b :for={age <- g.ages} style={"left:#{age_at(age)}%"}></b>
@@ -285,22 +306,30 @@ defmodule LagrangeConsoleWeb.Parts do
       <div class="lh">
         <span class="ab loop">{String.upcase(@queue.repo)}</span>
         <%= if @queue.landing do %>
-          <span class="muted">landing</span>
+          <span class="muted">{gettext("landing")}</span>
           <b data-landing>{@queue.landing["branch"]}</b>
-          <span class="tag run" data-step>at {@queue.landing["step"]}</span>
+          <span class="tag run" data-step>{gettext("at %{step}", step: @queue.landing["step"])}</span>
           <%= if @queue.landing["ends_at"] do %>
-            <span class="tag" data-step-end>ends {until(@queue.landing["ends_at"], @now)}</span>
+            <span class="tag" data-step-end>{gettext("ends %{when}",
+              when: until(@queue.landing["ends_at"], @now)
+            )}</span>
           <% else %>
-            <span class="tag">no expected end</span>
+            <span class="tag">{gettext("no expected end")}</span>
           <% end %>
         <% else %>
-          <span class="muted">nothing landing</span>
+          <span class="muted">{gettext("nothing landing")}</span>
         <% end %>
       </div>
       <div class="lcols">
         <div>
-          <h3>Next batch · collecting</h3>
-          <p data-collecting>{length(@queue.queued)} collecting for the next batch</p>
+          <h3>{gettext("Next batch · collecting")}</h3>
+          <p data-collecting>
+            {ngettext(
+              "%{count} collecting for the next batch",
+              "%{count} collecting for the next batch",
+              length(@queue.queued)
+            )}
+          </p>
           <ul class="rows">
             <li :for={entry <- @queue.queued}>
               <span class="grow">{entry["branch"]}</span><span class="muted">{entry["change"]}</span>
@@ -308,10 +337,10 @@ defmodule LagrangeConsoleWeb.Parts do
           </ul>
         </div>
         <div>
-          <h3>Cheap checks</h3><.miss />
+          <h3>{gettext("Cheap checks")}</h3><.miss />
         </div>
         <div>
-          <h3>Recent</h3><.miss />
+          <h3>{gettext("Recent")}</h3><.miss />
         </div>
       </div>
     </div>
@@ -320,7 +349,10 @@ defmodule LagrangeConsoleWeb.Parts do
 
   @doc "The words for a source status."
   @spec status(atom()) :: String.t()
-  def status(:never), do: "never reported"
+  def status(:never), do: gettext("never reported")
+  def status(:online), do: gettext("online")
+  def status(:late), do: gettext("late")
+  def status(:offline), do: gettext("offline")
   def status(status), do: to_string(status)
 
   defp badge(:loop), do: "loop"
@@ -328,10 +360,34 @@ defmodule LagrangeConsoleWeb.Parts do
   defp badge(:seat), do: "seat"
   defp badge(:deployer), do: "deploy"
 
-  defp actor_name(:loop), do: "loop"
-  defp actor_name(:orchestrator), do: "orchestrator"
-  defp actor_name(:seat), do: "heavy-run seat"
-  defp actor_name(:deployer), do: "deployer"
+  defp actor_name(:loop), do: gettext("loop")
+  defp actor_name(:orchestrator), do: gettext("orchestrator")
+  defp actor_name(:seat), do: gettext("heavy-run seat")
+  defp actor_name(:deployer), do: gettext("deployer")
+
+  @doc "The mark of who can answer: a person, or the orchestrator."
+  @spec who_mark(String.t()) :: String.t()
+  def who_mark("person"), do: gettext("person")
+  def who_mark(_who), do: gettext("orch")
+
+  @doc "The words for a kind of item that waits."
+  @spec item_kind(String.t()) :: String.t()
+  def item_kind("hold"), do: gettext("hold")
+  def item_kind("ask"), do: gettext("ask")
+  def item_kind("item"), do: gettext("item")
+  def item_kind("all"), do: gettext("all")
+  def item_kind(kind), do: String.replace(kind, "_", " ")
+
+  @doc "The words for an age tick or a range name."
+  @spec tick(String.t()) :: String.t()
+  def tick("1m"), do: gettext("1m")
+  def tick("1h"), do: gettext("1h")
+  def tick("6h"), do: gettext("6h")
+  def tick("1d"), do: gettext("1d")
+  def tick("7d"), do: gettext("7d")
+  def tick("14d"), do: gettext("14d")
+  def tick("30d"), do: gettext("30d")
+  def tick(name), do: name
 
   defp actor_id(%{type: type, key: key}), do: Enum.join(Enum.reject([type, key], &is_nil/1), ":")
 
@@ -349,15 +405,15 @@ defmodule LagrangeConsoleWeb.Parts do
     seconds = DateTime.diff(at, now)
 
     cond do
-      seconds <= 0 -> "overdue"
-      seconds < 5400 -> "in #{round(seconds / 60)} min"
-      true -> "in #{Float.round(seconds / 3600, 1)} h"
+      seconds <= 0 -> gettext("overdue")
+      seconds < 5400 -> ngettext("in %{count} min", "in %{count} min", round(seconds / 60))
+      true -> gettext("in %{hours} h", hours: Float.round(seconds / 3600, 1))
     end
   end
 
   @doc "How long ago `at` was from `now`."
   @spec ago(DateTime.t(), DateTime.t()) :: String.t()
-  def ago(at, now), do: "#{Waits.age(max(DateTime.diff(now, at), 0))} ago"
+  def ago(at, now), do: gettext("%{age} ago", age: Waits.age(max(DateTime.diff(now, at), 0)))
 
   @doc "`n` tokens grouped by thousands: `60 000`."
   @spec tokens(number()) :: String.t()
@@ -381,12 +437,12 @@ defmodule LagrangeConsoleWeb.Parts do
 
   def ranges(assigns) do
     ~H"""
-    <span class="seg" aria-label="Range">
+    <span class="seg" aria-label={gettext("Range")}>
       <a
         :for={{name, _seconds} <- @ranges}
         href={"#{@path}?range=#{name}"}
         aria-pressed={to_string(name == @range)}
-      >{name}</a>
+      >{tick(name)}</a>
     </span>
     """
   end

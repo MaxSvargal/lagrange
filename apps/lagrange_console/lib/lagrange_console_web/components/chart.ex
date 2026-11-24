@@ -9,6 +9,7 @@ defmodule LagrangeConsoleWeb.Chart do
   (design D4).
   """
   use Phoenix.LiveComponent
+  use Gettext, backend: LagrangeConsoleWeb.Gettext
 
   attr(:id, :string, required: true)
   attr(:plot, :map, required: true, doc: "`%{kind: \"spark\" | \"scatter\" | \"gantt\", ...}`")
@@ -79,6 +80,11 @@ defmodule LagrangeConsoleWeb.Chart do
     })
   end
 
+  defp resolution(:raw), do: gettext("raw")
+  defp resolution(:minute), do: gettext("minute")
+  defp resolution(:hour), do: gettext("hour")
+  defp resolution(other), do: other
+
   defp seconds(range), do: @ranges |> List.keyfind(range, 0) |> elem(1)
 
   defp last_at([]), do: nil
@@ -100,7 +106,7 @@ defmodule LagrangeConsoleWeb.Chart do
       <div class="ph">
         <h2 :if={assigns[:title]}>{@title}</h2>
         <div class="spacer"></div>
-        <span class="seg ranges" role="group" aria-label="Range">
+        <span class="seg ranges" role="group" aria-label={gettext("Range")}>
           <button
             :for={range <- @ranges}
             type="button"
@@ -109,12 +115,12 @@ defmodule LagrangeConsoleWeb.Chart do
             phx-target={@myself}
             aria-pressed={to_string(range == @range)}
           >
-            {range}
+            {LagrangeConsoleWeb.Parts.tick(range)}
           </button>
         </span>
-        <span class="res resolution" data-resolution={@resolution}>{@resolution}</span>
+        <span class="res resolution" data-resolution={@resolution}>{resolution(@resolution)}</span>
       </div>
-      <p :if={@empty?} class="empty">No data in this range.</p>
+      <p :if={@empty?} class="empty">{gettext("No data in this range.")}</p>
       <div id={"#{@id}-plot"} class="chart" phx-hook="Chart" phx-update="ignore" data-chart={@id}>
       </div>
     </section>

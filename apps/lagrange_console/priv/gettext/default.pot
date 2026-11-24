@@ -11,9 +11,352 @@
 msgid ""
 msgstr ""
 
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "%{age} ago"
+msgstr ""
+
+#: lib/lagrange_console_web/live/machines_live.ex
+#, elixir-autogen, elixir-format
+msgid "%{amount} free"
+msgstr ""
+
+#: lib/lagrange_console_web/live/spend_live.ex
+#, elixir-autogen, elixir-format
+msgid "%{amount} token"
+msgid_plural "%{amount} tokens"
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "%{amount} token a change-day"
+msgid_plural "%{amount} tokens a change-day"
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/lagrange_console_web/live/machines_live.ex
+#, elixir-autogen, elixir-format
+msgid "%{amount} used"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "%{busy} of %{count} slot"
+msgid_plural "%{busy} of %{count} slots"
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} attempt"
+msgid_plural "%{count} attempts"
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/lagrange_console_web/live/overview_live.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} by subagents"
+msgstr ""
+
+#: lib/lagrange_console_web/live/overview_live.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} collecting"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} collecting for the next batch"
+msgid_plural "%{count} collecting for the next batch"
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/lagrange_console_web/live/machines_live.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} core"
+msgid_plural "%{count} cores"
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/lagrange_console_web/live/overview_live.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} in proof"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} orchestrator can"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} person only"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} red"
+msgid_plural "%{count} reds"
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} running"
+msgid_plural "%{count} running"
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} slot"
+msgid_plural "%{count} slots"
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/lagrange_console_web/live/gates_live.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} · newest first"
+msgstr ""
+
+#: lib/lagrange_console_web/live/overview_live.ex
+#, elixir-autogen, elixir-format
+msgid "%{count}h"
+msgid_plural "%{count}h"
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/lagrange_console_web/live/waiting_live.ex
+#, elixir-autogen, elixir-format
+msgid "%{day}: %{count} opened"
+msgstr ""
+
+#: lib/lagrange_console_web/live/machines_live.ex
+#: lib/lagrange_console_web/live/overview_live.ex
+#, elixir-autogen, elixir-format
+msgid "%{label} · started %{time}"
+msgstr ""
+
+#: lib/lagrange_console_web/live/overview_live.ex
+#, elixir-autogen, elixir-format
+msgid "%{person} person only · oldest %{age}"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "%{rate} B/s"
+msgstr ""
+
+#: lib/lagrange_console_web/live/overview_live.ex
+#, elixir-autogen, elixir-format
+msgid "%{tasks} tasks · %{checks} checks"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "+%{count} more running"
+msgid_plural "+%{count} more running"
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/lagrange_console_web/live/waiting_live.ex
+#, elixir-autogen, elixir-format
+msgid "1 to 3 d"
+msgstr ""
+
+#: lib/lagrange_console_web/live/waiting_live.ex
+#, elixir-autogen, elixir-format
+msgid "1 to 6 h"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "14d"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "1d"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "1h"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "1m"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "30d"
+msgstr ""
+
+#: lib/lagrange_console_web/live/waiting_live.ex
+#, elixir-autogen, elixir-format
+msgid "6 to 24 h"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "6h"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "7d"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Account limits"
+msgstr ""
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "Act/Est"
+msgstr ""
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "Actual"
+msgstr ""
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "Actual / estimate"
+msgstr ""
+
+#: lib/lagrange_console_web/live/waiting_live.ex
+#, elixir-autogen, elixir-format
+msgid "Age now, by who can answer"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Agent turns"
+msgstr ""
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "All changes"
+msgstr ""
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "Approved by"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Asks"
+msgstr ""
+
+#: lib/lagrange_console_web/live/machines_live.ex
+#, elixir-autogen, elixir-format
+msgid "BEAM processes"
+msgstr ""
+
+#: lib/lagrange_console_web/live/machines_live.ex
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "BEAM run queue"
+msgstr ""
+
+#: lib/lagrange_console_web/live/machines_live.ex
+#, elixir-autogen, elixir-format
+msgid "Busy hours, last 4 weeks"
+msgstr ""
+
+#: lib/lagrange_console_web/live/gates_live.ex
+#, elixir-autogen, elixir-format
+msgid "CPU"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "CPU busy"
+msgstr ""
+
+#: lib/lagrange_console_web/live/machines_live.ex
+#, elixir-autogen, elixir-format
+msgid "CPU busy % by mode"
+msgstr ""
+
+#: lib/lagrange_console_web/live/overview_live.ex
+#, elixir-autogen, elixir-format
+msgid "CPU busy %, %{machine}"
+msgstr ""
+
+#: lib/lagrange_console_web/live/machines_live.ex
+#, elixir-autogen, elixir-format
+msgid "CPU busy %, all cores = 100 %"
+msgstr ""
+
+#: lib/lagrange_console_web/live/gates_live.ex
+#, elixir-autogen, elixir-format
+msgid "Cached"
+msgstr ""
+
+#: lib/lagrange_console_web/live/gates_live.ex
+#, elixir-autogen, elixir-format
+msgid "Caught alone"
+msgstr ""
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "Change"
+msgstr ""
+
 #: lib/lagrange_console_web/components/layouts.ex
+#: lib/lagrange_console_web/live/metrics_live.ex
 #, elixir-autogen, elixir-format
 msgid "Changes"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "Cheap checks"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "Compile"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "Compile p50"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "Copies of the project kept built and ready, so work on a task starts at once."
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Cores"
+msgstr ""
+
+#: lib/lagrange_console_web/live/spend_live.ex
+#, elixir-autogen, elixir-format
+msgid "Cost per archived change"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#: lib/lagrange_console_web/live/waiting_live.ex
+#, elixir-autogen, elixir-format
+msgid "Day"
+msgstr ""
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "Days"
 msgstr ""
 
 #: lib/lagrange_console_web/components/layouts.ex
@@ -21,9 +364,120 @@ msgstr ""
 msgid "Delivery"
 msgstr ""
 
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "Depends on"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#: lib/lagrange_console_web/live/overview_live.ex
+#, elixir-autogen, elixir-format
+msgid "Deploys"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Disk size"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Disk use"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "Disk used"
+msgstr ""
+
+#: lib/lagrange_console_web/live/machines_live.ex
+#, elixir-autogen, elixir-format
+msgid "Disk used per mount"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "Each dot is one open item, placed by how long it waits; the red zone means too long."
+msgstr ""
+
 #: lib/lagrange_console_web/components/layouts.ex
 #, elixir-autogen, elixir-format
 msgid "English"
+msgstr ""
+
+#: lib/lagrange_console_web/live/machines_live.ex
+#, elixir-autogen, elixir-format
+msgid "Enrolled for %{owner}. No record has arrived, so there is no load, disk or work to show."
+msgstr ""
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "Estimate"
+msgstr ""
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "Estimate against actual"
+msgstr ""
+
+#: lib/lagrange_console_web/live/gates_live.ex
+#, elixir-autogen, elixir-format
+msgid "Failed"
+msgstr ""
+
+#: lib/lagrange_console_web/live/gates_live.ex
+#, elixir-autogen, elixir-format
+msgid "Failed runs"
+msgstr ""
+
+#: lib/lagrange_console_web/live/gates_live.ex
+#, elixir-autogen, elixir-format
+msgid "Failure share"
+msgstr ""
+
+#: lib/lagrange_console_web/live/gates_live.ex
+#, elixir-autogen, elixir-format
+msgid "Failures caught alone"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "False reds"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Figure"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "First pass"
+msgstr ""
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "Forecast end"
+msgstr ""
+
+#: lib/lagrange_console_web/live/gates_live.ex
+#, elixir-autogen, elixir-format
+msgid "From cache"
+msgstr ""
+
+#: lib/lagrange_console_web/live/spend_live.ex
+#, elixir-autogen, elixir-format
+msgid "Fullest account"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Gate runs"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Gate steps"
 msgstr ""
 
 #: lib/lagrange_console_web/components/layouts.ex
@@ -31,9 +485,70 @@ msgstr ""
 msgid "Gates"
 msgstr ""
 
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Heavy-run seat runs"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Holds"
+msgstr ""
+
+#: lib/lagrange_console_web/live/gates_live.ex
+#, elixir-autogen, elixir-format
+msgid "Host"
+msgstr ""
+
+#: lib/lagrange_console_web/controllers/error_html.ex
+#, elixir-autogen, elixir-format
+msgid "Internal Server Error"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Items"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#: lib/lagrange_console_web/live/waiting_live.ex
+#, elixir-autogen, elixir-format
+msgid "Kind"
+msgstr ""
+
 #: lib/lagrange_console_web/components/layouts.ex
 #, elixir-autogen, elixir-format
 msgid "Lagrange Console"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Land queue"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "Landed"
+msgstr ""
+
+#: lib/lagrange_console_web/live/overview_live.ex
+#, elixir-autogen, elixir-format
+msgid "Landing"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "Lane setup"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "Lane setup and compile"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "Lane setup p50"
 msgstr ""
 
 #: lib/lagrange_console_web/components/layouts.ex
@@ -41,9 +556,77 @@ msgstr ""
 msgid "Language"
 msgstr ""
 
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "Last forecast end"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Last record"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "Lead time"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "Lead time, approval to landed"
+msgstr ""
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "Level"
+msgstr ""
+
+#: lib/lagrange_console_web/live/machines_live.ex
+#, elixir-autogen, elixir-format
+msgid "Load against %{cores}"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Load average"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Loop slots"
+msgstr ""
+
 #: lib/lagrange_console_web/components/layouts.ex
+#: lib/lagrange_console_web/live/machines_live.ex
 #, elixir-autogen, elixir-format
 msgid "Machines"
+msgstr ""
+
+#: lib/lagrange_console_web/live/overview_live.ex
+#, elixir-autogen, elixir-format
+msgid "Machines and what runs on them"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "Median wait, orchestrator"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "Median wait, person"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#: lib/lagrange_console_web/live/machines_live.ex
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Memory used"
+msgstr ""
+
+#: lib/lagrange_console_web/live/overview_live.ex
+#, elixir-autogen, elixir-format
+msgid "Memory used, %{machine}"
 msgstr ""
 
 #: lib/lagrange_console_web/components/layouts.ex
@@ -51,9 +634,254 @@ msgstr ""
 msgid "Metrics"
 msgstr ""
 
+#: lib/lagrange_console_web/components/parts.ex
+#: lib/lagrange_console_web/live/machines_live.ex
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Network"
+msgstr ""
+
+#: lib/lagrange_console_web/live/gates_live.ex
+#, elixir-autogen, elixir-format
+msgid "Newer"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "Next batch · collecting"
+msgstr ""
+
+#: lib/lagrange_console_web/live/spend_live.ex
+#, elixir-autogen, elixir-format
+msgid "No archived change with turns kept."
+msgstr ""
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "No change has spent tokens yet."
+msgstr ""
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "No change reported."
+msgstr ""
+
+#: lib/lagrange_console_web/components/chart.ex
+#, elixir-autogen, elixir-format
+msgid "No data in this range."
+msgstr ""
+
+#: lib/lagrange_console_web/live/gates_live.ex
+#, elixir-autogen, elixir-format
+msgid "No failed run in this range."
+msgstr ""
+
+#: lib/lagrange_console_web/live/gates_live.ex
+#, elixir-autogen, elixir-format
+msgid "No gate step in this range."
+msgstr ""
+
+#: lib/lagrange_console_web/live/waiting_live.ex
+#, elixir-autogen, elixir-format
+msgid "No item answered yet."
+msgstr ""
+
+#: lib/lagrange_console_web/live/machines_live.ex
+#, elixir-autogen, elixir-format
+msgid "No machine serves this project."
+msgstr ""
+
+#: lib/lagrange_console_web/live/machines_live.ex
+#: lib/lagrange_console_web/live/overview_live.ex
+#, elixir-autogen, elixir-format
+msgid "No runs in this window."
+msgstr ""
+
+#: lib/lagrange_console_web/live/spend_live.ex
+#, elixir-autogen, elixir-format
+msgid "No turn in this range."
+msgstr ""
+
+#: lib/lagrange_console_web/controllers/error_html.ex
+#, elixir-autogen, elixir-format
+msgid "Not Found"
+msgstr ""
+
+#: lib/lagrange_console_web/live/waiting_live.ex
+#, elixir-autogen, elixir-format
+msgid "Nothing opened in the last %{count} day."
+msgid_plural "Nothing opened in the last %{count} days."
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/lagrange_console_web/live/overview_live.ex
+#, elixir-autogen, elixir-format
+msgid "Nothing queued."
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#: lib/lagrange_console_web/live/waiting_live.ex
+#, elixir-autogen, elixir-format
+msgid "Nothing waits."
+msgstr ""
+
+#: lib/lagrange_console_web/live/machines_live.ex
+#, elixir-autogen, elixir-format
+msgid "OS"
+msgstr ""
+
+#: lib/lagrange_console_web/live/gates_live.ex
+#, elixir-autogen, elixir-format
+msgid "Older"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "Oldest"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgctxt "area"
+msgid "OpenSpec"
+msgstr ""
+
+#: lib/lagrange_console_web/live/waiting_live.ex
+#, elixir-autogen, elixir-format
+msgid "Opened per day, by kind"
+msgstr ""
+
 #: lib/lagrange_console_web/components/layouts.ex
 #, elixir-autogen, elixir-format
 msgid "Overview"
+msgstr ""
+
+#: lib/lagrange_console_web/live/machines_live.ex
+#, elixir-autogen, elixir-format
+msgid "Page cache"
+msgstr ""
+
+#: lib/lagrange_console_web/components/layouts.ex
+#: lib/lagrange_console_web/live/waiting_live.ex
+#, elixir-autogen, elixir-format
+msgid "Pages"
+msgstr ""
+
+#: lib/lagrange_console_web/live/gates_live.ex
+#, elixir-autogen, elixir-format
+msgid "Passed"
+msgstr ""
+
+#: lib/lagrange_console_web/live/gates_live.ex
+#, elixir-autogen, elixir-format
+msgid "Peak memory"
+msgstr ""
+
+#: lib/lagrange_console_web/live/spend_live.ex
+#, elixir-autogen, elixir-format
+msgid "Per account"
+msgstr ""
+
+#: lib/lagrange_console_web/live/gates_live.ex
+#, elixir-autogen, elixir-format
+msgid "Per catch"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#: lib/lagrange_console_web/live/spend_live.ex
+#, elixir-autogen, elixir-format
+msgid "Per change"
+msgstr ""
+
+#: lib/lagrange_console_web/live/spend_live.ex
+#, elixir-autogen, elixir-format
+msgid "Per day"
+msgstr ""
+
+#: lib/lagrange_console_web/components/layouts.ex
+#, elixir-autogen, elixir-format
+msgid "Project"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "Questions per change"
+msgstr ""
+
+#: lib/lagrange_console_web/live/machines_live.ex
+#, elixir-autogen, elixir-format
+msgid "RAM"
+msgstr ""
+
+#: lib/lagrange_console_web/components/chart.ex
+#: lib/lagrange_console_web/components/parts.ex
+#: lib/lagrange_console_web/live/delivery_live.ex
+#: lib/lagrange_console_web/live/gates_live.ex
+#: lib/lagrange_console_web/live/metrics_live.ex
+#: lib/lagrange_console_web/live/spend_live.ex
+#, elixir-autogen, elixir-format
+msgid "Range"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "Reading the range's events."
+msgstr ""
+
+#: lib/lagrange_console_web/live/gates_live.ex
+#, elixir-autogen, elixir-format
+msgid "Reading the range's gate steps."
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "Recent"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Recorded as"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Records"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "Reds by cause"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "Reds that were real"
+msgstr ""
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "Repo"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "Returns"
+msgstr ""
+
+#: lib/lagrange_console_web/live/gates_live.ex
+#, elixir-autogen, elixir-format
+msgid "Run p50"
+msgstr ""
+
+#: lib/lagrange_console_web/live/machines_live.ex
+#: lib/lagrange_console_web/live/overview_live.ex
+#, elixir-autogen, elixir-format
+msgid "Running now"
+msgstr ""
+
+#: lib/lagrange_console_web/live/gates_live.ex
+#, elixir-autogen, elixir-format
+msgid "Runs"
 msgstr ""
 
 #: lib/lagrange_console_web/components/layouts.ex
@@ -61,12 +889,906 @@ msgstr ""
 msgid "Russian"
 msgstr ""
 
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "SCRs per change"
+msgstr ""
+
+#: lib/lagrange_console_web/live/gates_live.ex
+#, elixir-autogen, elixir-format
+msgid "Saved"
+msgstr ""
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "Schedule"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Seat medians"
+msgstr ""
+
+#: lib/lagrange_console_web/live/gates_live.ex
+#, elixir-autogen, elixir-format
+msgid "Share of time"
+msgstr ""
+
+#: lib/lagrange_console_web/live/gates_live.ex
+#, elixir-autogen, elixir-format
+msgid "Slot wait p50"
+msgstr ""
+
+#: lib/lagrange_console_web/controllers/error_html.ex
+#, elixir-autogen, elixir-format
+msgid "Something went wrong on the console's side. Try again in a minute; if it repeats, tell the team."
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Source"
+msgstr ""
+
 #: lib/lagrange_console_web/components/layouts.ex
+#: lib/lagrange_console_web/live/spend_live.ex
 #, elixir-autogen, elixir-format
 msgid "Spend"
 msgstr ""
 
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "Status"
+msgstr ""
+
+#: lib/lagrange_console_web/live/gates_live.ex
+#, elixir-autogen, elixir-format
+msgid "Step"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Step flakes"
+msgstr ""
+
+#: lib/lagrange_console_web/live/gates_live.ex
+#, elixir-autogen, elixir-format
+msgid "Step runs"
+msgstr ""
+
+#: lib/lagrange_console_web/live/gates_live.ex
+#, elixir-autogen, elixir-format
+msgid "Steps"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Subagent runs"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Task outcomes"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Task runs"
+msgstr ""
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "Tasks"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "Tasks landed per day"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "The platform does not collect this figure yet. That is not an error: it is planned."
+msgstr ""
+
+#: lib/lagrange_console_web/controllers/error_html.ex
+#, elixir-autogen, elixir-format
+msgid "There is no page at this address. Check the address, or open the overview."
+msgstr ""
+
+#: lib/lagrange_console_web/live/waiting_live.ex
+#, elixir-autogen, elixir-format
+msgid "Time to answer, last %{count} day"
+msgid_plural "Time to answer, last %{count} days"
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "Tokens by model"
+msgstr ""
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "Tokens left are the estimate times the repository's measured actual to estimate, less the tokens spent; days left are tokens left divided by its tokens per change per day over the last 14 days. A change not started starts when the last change it depends on ends."
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "Tokens per landed task"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "Train returns per change"
+msgstr ""
+
+#: lib/lagrange_console_web/live/gates_live.ex
+#, elixir-autogen, elixir-format
+msgid "Unaffected"
+msgstr ""
+
+#: lib/lagrange_console_web/live/spend_live.ex
+#, elixir-autogen, elixir-format
+msgid "Use of each account's limit"
+msgstr ""
+
 #: lib/lagrange_console_web/components/layouts.ex
+#: lib/lagrange_console_web/live/overview_live.ex
 #, elixir-autogen, elixir-format
 msgid "Waiting"
+msgstr ""
+
+#: lib/lagrange_console_web/live/overview_live.ex
+#, elixir-autogen, elixir-format
+msgid "Waiting for an answer"
+msgstr ""
+
+#: lib/lagrange_console_web/live/gates_live.ex
+#, elixir-autogen, elixir-format
+msgid "Wall"
+msgstr ""
+
+#: lib/lagrange_console_web/live/gates_live.ex
+#, elixir-autogen, elixir-format
+msgid "Wall time"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "What the platform records"
+msgstr ""
+
+#: lib/lagrange_console_web/live/waiting_live.ex
+#, elixir-autogen, elixir-format
+msgid "Who"
+msgstr ""
+
+#: lib/lagrange_console_web/live/waiting_live.ex
+#, elixir-autogen, elixir-format
+msgid "Who can answer, and how long it waits"
+msgstr ""
+
+#: lib/lagrange_console_web/live/overview_live.ex
+#, elixir-autogen, elixir-format
+msgid "Window"
+msgstr ""
+
+#: lib/lagrange_console_web/live/machines_live.ex
+#, elixir-autogen, elixir-format
+msgid "Work on this machine"
+msgstr ""
+
+#: lib/lagrange_console_web/live/overview_live.ex
+#, elixir-autogen, elixir-format
+msgid "Work over time"
+msgstr ""
+
+#: lib/lagrange_console_web/live/overview_live.ex
+#, elixir-autogen, elixir-format
+msgid "a lane per run, by machine and actor; the dashed part is the expected end left"
+msgstr ""
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "actual to estimate of a running change compares tokens spent with the share of tasks done"
+msgstr ""
+
+#: lib/lagrange_console_web/live/machines_live.ex
+#, elixir-autogen, elixir-format
+msgid "agent"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "agents %{names}"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#: lib/lagrange_console_web/live/waiting_live.ex
+#, elixir-autogen, elixir-format
+msgid "all"
+msgstr ""
+
+#: lib/lagrange_console_web/live/overview_live.ex
+#, elixir-autogen, elixir-format
+msgid "all %{count}"
+msgstr ""
+
+#: lib/lagrange_console_web/components/layouts.ex
+#, elixir-autogen, elixir-format
+msgid "all projects"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "and tasks rewritten after start"
+msgstr ""
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "approved"
+msgstr ""
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "archived"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "ask"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "at %{step}"
+msgstr ""
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "bars by forecast date; red is each repository's critical path, the chain that sets its last end"
+msgstr ""
+
+#: lib/lagrange_console_web/live/gates_live.ex
+#, elixir-autogen, elixir-format
+msgid "by cache or skip, at each step's median"
+msgstr ""
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "change"
+msgid_plural "changes"
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "changes with a landed task"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgctxt "area"
+msgid "checks"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "compile step, median"
+msgstr ""
+
+#: lib/lagrange_console_web/live/machines_live.ex
+#, elixir-autogen, elixir-format
+msgid "cores"
+msgstr ""
+
+#: lib/lagrange_console_web/live/machines_live.ex
+#, elixir-autogen, elixir-format
+msgid "days until full at the last 7 days' rate"
+msgstr ""
+
+#: lib/lagrange_console_web/live/waiting_live.ex
+#, elixir-autogen, elixir-format
+msgid "decided items, p50 solid, p90 faded"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "defect"
+msgstr ""
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "dependencies of %{repo}"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgctxt "area"
+msgid "deploy"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "deployer"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "details"
+msgstr ""
+
+#: lib/lagrange_console_web/live/spend_live.ex
+#, elixir-autogen, elixir-format
+msgid "dollars and agent hours of its turns"
+msgstr ""
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "done"
+msgstr ""
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "draft"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "drift"
+msgstr ""
+
+#: lib/lagrange_console_web/live/waiting_live.ex
+#, elixir-autogen, elixir-format
+msgid "each dot is one open item"
+msgstr ""
+
+#: lib/lagrange_console_web/live/overview_live.ex
+#, elixir-autogen, elixir-format
+msgid "each dot is one open item, by age"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "each figure's source, last record and records in the range"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#: lib/lagrange_console_web/live/overview_live.ex
+#, elixir-autogen, elixir-format
+msgid "ends %{when}"
+msgstr ""
+
+#: lib/lagrange_console_web/live/machines_live.ex
+#, elixir-autogen, elixir-format
+msgid "enrolled as %{kind}"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "environment"
+msgstr ""
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "estimate against actual tokens"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "event"
+msgstr ""
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "finished changes filled, running ones projected and hollow; the line is equal"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "flaky"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "flaky or overload"
+msgstr ""
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "forecast"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "from task_landed events"
+msgstr ""
+
+#: lib/lagrange_console_web/live/machines_live.ex
+#, elixir-autogen, elixir-format
+msgid "full in about %{count} day"
+msgid_plural "full in about %{count} days"
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "gatehouse events"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "heavy-run seat"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "hold"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "host agent"
+msgstr ""
+
+#: lib/lagrange_console_web/components/chart.ex
+#, elixir-autogen, elixir-format
+msgid "hour"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "idle"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "in %{count} min"
+msgid_plural "in %{count} min"
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "in %{hours} h"
+msgstr ""
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "in progress"
+msgstr ""
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "in-progress"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "item"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "landing"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgctxt "area"
+msgid "landing"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "lane.new, median"
+msgstr ""
+
+#: lib/lagrange_console_web/live/waiting_live.ex
+#, elixir-autogen, elixir-format
+msgid "last %{count} day"
+msgid_plural "last %{count} days"
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/lagrange_console_web/live/machines_live.ex
+#, elixir-autogen, elixir-format
+msgid "last 8 hours"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#: lib/lagrange_console_web/live/machines_live.ex
+#, elixir-autogen, elixir-format
+msgid "last batch %{ago}"
+msgstr ""
+
+#: lib/lagrange_console_web/live/overview_live.ex
+#, elixir-autogen, elixir-format
+msgid "last per target"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "late"
+msgstr ""
+
+#: lib/lagrange_console_web/live/spend_live.ex
+#, elixir-autogen, elixir-format
+msgid "limit"
+msgstr ""
+
+#: lib/lagrange_console_web/components/layouts.ex
+#, elixir-autogen, elixir-format
+msgid "live"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "loop"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "loop events"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "loop state reporter"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "lost"
+msgstr ""
+
+#: lib/lagrange_console_web/live/overview_live.ex
+#, elixir-autogen, elixir-format
+msgid "machine › loop, orchestrator, seat or deployer › running work, soonest end first"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgctxt "area"
+msgid "machines"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "max %{count}"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "median"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "metric"
+msgstr ""
+
+#: lib/lagrange_console_web/components/chart.ex
+#, elixir-autogen, elixir-format
+msgid "minute"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "n"
+msgstr ""
+
+#: lib/lagrange_console_web/live/spend_live.ex
+#, elixir-autogen, elixir-format
+msgid "near its limit"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "never reported"
+msgstr ""
+
+#: lib/lagrange_console_web/live/waiting_live.ex
+#, elixir-autogen, elixir-format
+msgid "next:"
+msgstr ""
+
+#: lib/lagrange_console_web/live/spend_live.ex
+#, elixir-autogen, elixir-format
+msgid "no account reports its limit"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "no agent usage in this range"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "no events yet"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#: lib/lagrange_console_web/live/overview_live.ex
+#, elixir-autogen, elixir-format
+msgid "no expected end"
+msgstr ""
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "no pace measured"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "no red gate run in this range"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "no task landed in this range"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "node telemetry"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "not collected"
+msgstr ""
+
+#: lib/lagrange_console_web/live/machines_live.ex
+#, elixir-autogen, elixir-format
+msgid "not filling"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "not reported yet"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "nothing landing"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#: lib/lagrange_console_web/live/machines_live.ex
+#, elixir-autogen, elixir-format
+msgid "nothing running"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "offline"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "oldest"
+msgstr ""
+
+#: lib/lagrange_console_web/live/overview_live.ex
+#, elixir-autogen, elixir-format
+msgid "one queue per repo"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "online"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "orch"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "orchestrator"
+msgstr ""
+
+#: lib/lagrange_console_web/live/waiting_live.ex
+#, elixir-autogen, elixir-format
+msgid "orchestrator can"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "over %{count} h:"
+msgid_plural "over %{count} h:"
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/lagrange_console_web/live/waiting_live.ex
+#, elixir-autogen, elixir-format
+msgid "over 3 d"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#: lib/lagrange_console_web/live/waiting_live.ex
+#, elixir-autogen, elixir-format
+msgid "overdue"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "overload"
+msgstr ""
+
+#: lib/lagrange_console_web/live/waiting_live.ex
+#, elixir-autogen, elixir-format
+msgid "p50"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#: lib/lagrange_console_web/live/waiting_live.ex
+#, elixir-autogen, elixir-format
+msgid "p90"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "p90 %{age}"
+msgstr ""
+
+#: lib/lagrange_console_web/live/gates_live.ex
+#, elixir-autogen, elixir-format
+msgid "p95"
+msgstr ""
+
+#: lib/lagrange_console_web/live/gates_live.ex
+#, elixir-autogen, elixir-format
+msgid "page %{page} of %{pages}"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "per day, from agent usage"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "per day; flaky = passed on rerun of the same tree"
+msgstr ""
+
+#: lib/lagrange_console_web/live/gates_live.ex
+#, elixir-autogen, elixir-format
+msgid "per host, by wall time"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "person"
+msgstr ""
+
+#: lib/lagrange_console_web/live/waiting_live.ex
+#, elixir-autogen, elixir-format
+msgid "person only"
+msgstr ""
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "platform"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgctxt "area"
+msgid "platform"
+msgstr ""
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "process"
+msgstr ""
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "product"
+msgstr ""
+
+#: lib/lagrange_console_web/components/chart.ex
+#, elixir-autogen, elixir-format
+msgid "raw"
+msgstr ""
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "ready"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "reds per day by cause"
+msgstr ""
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "schedule of %{repo}"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "setup = worktree, deps and _build copy, session hook; compile from the compile step"
+msgstr ""
+
+#: lib/lagrange_console_web/live/spend_live.ex
+#, elixir-autogen, elixir-format
+msgid "shared by all projects"
+msgstr ""
+
+#: lib/lagrange_console_web/live/machines_live.ex
+#, elixir-autogen, elixir-format
+msgid "soonest end first"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgctxt "area"
+msgid "spend"
+msgstr ""
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "stale"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "state"
+msgstr ""
+
+#: lib/lagrange_console_web/live/gates_live.ex
+#, elixir-autogen, elixir-format
+msgid "sum over all steps"
+msgstr ""
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "tokens per day by model"
+msgstr ""
+
+#: lib/lagrange_console_web/live/waiting_live.ex
+#, elixir-autogen, elixir-format
+msgid "under 1 h"
+msgstr ""
+
+#: lib/lagrange_console_web/live/machines_live.ex
+#, elixir-autogen, elixir-format
+msgid "up"
+msgstr ""
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "verified"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgctxt "area"
+msgid "waiting"
+msgstr ""
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "waiting on"
+msgstr ""
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "warm-slot pool"
+msgstr ""
+
+#: lib/lagrange_console_web/live/waiting_live.ex
+#, elixir-autogen, elixir-format
+msgid "who"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgctxt "area"
+msgid "work"
 msgstr ""

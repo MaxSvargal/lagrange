@@ -90,31 +90,46 @@ defmodule LagrangeConsoleWeb.OverviewLive do
     >
       <div class="kpis">
         <div class="kpi" id="kpi-running">
-          <div class="l">Running now</div>
+          <div class="l">{gettext("Running now")}</div>
           <div class="v">
-            {Enum.count(@runs, &(&1.kind in [:task, :sub]))} tasks · {Enum.count(
-              @runs,
-              &(&1.kind == :check)
-            )} checks
+            {gettext("%{tasks} tasks · %{checks} checks",
+              tasks: Enum.count(@runs, &(&1.kind in [:task, :sub])),
+              checks: Enum.count(@runs, &(&1.kind == :check))
+            )}
           </div>
-          <div class="s">{Enum.count(@runs, &(&1.kind == :sub))} by subagents</div>
+          <div class="s">
+            {gettext("%{count} by subagents", count: Enum.count(@runs, &(&1.kind == :sub)))}
+          </div>
         </div>
         <div class={["kpi", @waits.overdue > 0 && "crit"]} id="kpi-waiting">
-          <div class="l">Waiting</div>
+          <div class="l">{gettext("Waiting")}</div>
           <div class="v">{@waits.open}</div>
-          <div class="s">{@waits.person} person only · oldest {Waits.age(@waits.oldest)}</div>
+          <div class="s">
+            {gettext("%{person} person only · oldest %{age}",
+              person: @waits.person,
+              age: Waits.age(@waits.oldest)
+            )}
+          </div>
         </div>
         <div class="kpi" id="kpi-landing">
-          <div class="l">Landing</div>
-          <div class="v">{Enum.count(@land, & &1.landing)} in proof</div>
-          <div class="s">{@land |> Enum.map(&length(&1.queued)) |> Enum.sum()} collecting</div>
+          <div class="l">{gettext("Landing")}</div>
+          <div class="v">{gettext("%{count} in proof", count: Enum.count(@land, & &1.landing))}</div>
+          <div class="s">
+            {gettext("%{count} collecting",
+              count: @land |> Enum.map(&length(&1.queued)) |> Enum.sum()
+            )}
+          </div>
         </div>
       </div>
 
       <div class="panel">
         <div class="ph">
-          <h2>Machines and what runs on them</h2>
-          <span class="sub">machine › loop, orchestrator, seat or deployer › running work, soonest end first</span>
+          <h2>{gettext("Machines and what runs on them")}</h2>
+          <span class="sub">
+            {gettext(
+              "machine › loop, orchestrator, seat or deployer › running work, soonest end first"
+            )}
+          </span>
         </div>
         <div class="cards" id="machines">
           <Parts.machine_card
@@ -129,17 +144,17 @@ defmodule LagrangeConsoleWeb.OverviewLive do
       <div class="ov">
         <div class="panel" id="landing">
           <div class="ph">
-            <h2>Landing</h2><span class="sub">one queue per repo</span>
+            <h2>{gettext("Landing")}</h2><span class="sub">{gettext("one queue per repo")}</span>
           </div>
           <Parts.land_queue :for={q <- @land} queue={q} now={@now} />
-          <p :if={@land == []} class="explain">Nothing queued.</p>
+          <p :if={@land == []} class="explain">{gettext("Nothing queued.")}</p>
         </div>
         <div class="panel">
           <div class="ph">
-            <h2>Waiting for an answer</h2>
-            <span class="sub">each dot is one open item, by age</span>
+            <h2>{gettext("Waiting for an answer")}</h2>
+            <span class="sub">{gettext("each dot is one open item, by age")}</span>
             <div class="spacer"></div>
-            <a class="sub" href="/waiting">all {@waits.open} →</a>
+            <a class="sub" href="/waiting">{gettext("all %{count}", count: @waits.open)} →</a>
           </div>
           <div class="pb"><Parts.wait_summary summary={@waits} /></div>
         </div>
@@ -147,10 +162,12 @@ defmodule LagrangeConsoleWeb.OverviewLive do
 
       <div class="panel" id="timeline">
         <div class="ph">
-          <h2>Work over time</h2>
-          <span class="sub">a lane per run, by machine and actor; the dashed part is the expected end left</span>
+          <h2>{gettext("Work over time")}</h2>
+          <span class="sub">
+            {gettext("a lane per run, by machine and actor; the dashed part is the expected end left")}
+          </span>
           <div class="spacer"></div>
-          <span class="seg" role="group" aria-label="Window">
+          <span class="seg" role="group" aria-label={gettext("Window")}>
             <button
               :for={h <- @windows}
               type="button"
@@ -158,19 +175,22 @@ defmodule LagrangeConsoleWeb.OverviewLive do
               phx-value-hours={h}
               aria-pressed={to_string(h == @hours)}
             >
-              {h}h
+              {ngettext("%{count}h", "%{count}h", h)}
             </button>
           </span>
         </div>
         <div class="tl">
           <div :for={run <- @timeline} class={"k-#{run.kind}"} data-run={run.id}>
             <span class="ln">
-              {run.label} · started {Calendar.strftime(run.since, "%H:%M")}
+              {gettext("%{label} · started %{time}",
+                label: run.label,
+                time: Calendar.strftime(run.since, "%H:%M")
+              )}
               <%= if run.ends_at && is_nil(run.ended_at) do %>
-                · ends {Parts.until(run.ends_at, @now)}
+                · {gettext("ends %{when}", when: Parts.until(run.ends_at, @now))}
               <% end %>
               <%= if is_nil(run.ends_at) && is_nil(run.ended_at) do %>
-                · no expected end
+                · {gettext("no expected end")}
               <% end %>
             </span>
             <div class="lane">
@@ -182,7 +202,7 @@ defmodule LagrangeConsoleWeb.OverviewLive do
               ></b>
             </div>
           </div>
-          <p :if={@timeline == []} class="muted">No runs in this window.</p>
+          <p :if={@timeline == []} class="muted">{gettext("No runs in this window.")}</p>
         </div>
       </div>
 
@@ -192,7 +212,7 @@ defmodule LagrangeConsoleWeb.OverviewLive do
           :if={m.status != :never}
           module={Chart}
           id={"cpu-#{m.name}"}
-          title={"CPU busy %, #{m.name}"}
+          title={gettext("CPU busy %, %{machine}", machine: m.name)}
           unit="%"
           reader={Reads.reader(Figures.metrics().cpu, m.source)}
         />
@@ -201,7 +221,7 @@ defmodule LagrangeConsoleWeb.OverviewLive do
           :if={m.status != :never}
           module={Chart}
           id={"memory-#{m.name}"}
-          title={"Memory used, #{m.name}"}
+          title={gettext("Memory used, %{machine}", machine: m.name)}
           unit="GB"
           reader={
             Reads.reader(Figures.metrics().memory, m.source, %{"system.memory.state" => "used"})
@@ -209,7 +229,7 @@ defmodule LagrangeConsoleWeb.OverviewLive do
         />
         <div class="panel" id="deploys">
           <div class="ph">
-            <h2>Deploys</h2><span class="sub">last per target</span>
+            <h2>{gettext("Deploys")}</h2><span class="sub">{gettext("last per target")}</span>
           </div>
           <div class="pb"><Parts.miss /></div>
         </div>

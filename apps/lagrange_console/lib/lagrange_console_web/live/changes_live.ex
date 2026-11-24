@@ -109,8 +109,26 @@ defmodule LagrangeConsoleWeb.ChangesLive do
   defp ratio(nil), do: "-"
   defp ratio(r), do: "×#{:erlang.float_to_binary(r / 1, decimals: 2)}"
 
-  defp pace(nil), do: "no pace measured"
-  defp pace(p), do: "#{Parts.tokens(p)} tokens a change-day"
+  defp pace(nil), do: gettext("no pace measured")
+
+  defp pace(p),
+    do:
+      ngettext("%{amount} token a change-day", "%{amount} tokens a change-day", round(p),
+        amount: Parts.tokens(p)
+      )
+
+  defp status("draft"), do: gettext("draft")
+  defp status("approved"), do: gettext("approved")
+  defp status("in-progress"), do: gettext("in-progress")
+  defp status("verified"), do: gettext("verified")
+  defp status("archived"), do: gettext("archived")
+  defp status("done"), do: gettext("done")
+  defp status(other), do: other
+
+  defp level("platform"), do: gettext("platform")
+  defp level("product"), do: gettext("product")
+  defp level("process"), do: gettext("process")
+  defp level(other), do: other
 
   @impl Phoenix.LiveView
   def render(assigns) do
@@ -136,36 +154,48 @@ defmodule LagrangeConsoleWeb.ChangesLive do
       <div :for={repo <- @repos} class="kpis" data-repo={repo.repo}>
         <div class="kpi">
           <div class="l">{repo.repo}</div><div class="v">{length(repo.rows)}</div><div class="s">
-            changes
+            {ngettext("change", "changes", length(repo.rows))}
           </div>
         </div>
         <div :for={{status, n} <- Enum.sort(repo.counts)} class="kpi" data-status={status}>
-          <div class="l">{status}</div><div class="v">{n}</div>
+          <div class="l">{status(status)}</div><div class="v">{n}</div>
         </div>
         <div class="kpi">
-          <div class="l">Tasks</div><div class="v">{repo.ticked} / {repo.total}</div>
+          <div class="l">{gettext("Tasks")}</div><div class="v">{repo.ticked} / {repo.total}</div>
         </div>
         <div class={["kpi", repo.ratio > 1.25 && "warn"]}>
-          <div class="l">Actual / estimate</div><div class="v">{ratio(repo.ratio)}</div><div class="s">
+          <div class="l">{gettext("Actual / estimate")}</div><div class="v">{ratio(repo.ratio)}</div><div class="s">
             {pace(repo.pace)}
           </div>
         </div>
         <div class="kpi">
-          <div class="l">Last forecast end</div><div class="v">{Parts.day(repo.last_end)}</div>
+          <div class="l">{gettext("Last forecast end")}</div><div class="v">
+            {Parts.day(repo.last_end)}
+          </div>
         </div>
       </div>
 
       <div class="panel">
         <div class="ph">
-          <h2>Schedule</h2>
-          <span class="sub">bars by forecast date; red is each repository's critical path, the chain that sets its last end</span>
+          <h2>{gettext("Schedule")}</h2>
+          <span class="sub">
+            {gettext(
+              "bars by forecast date; red is each repository's critical path, the chain that sets its last end"
+            )}
+          </span>
           <div class="spacer"></div>
           <div class="legend">
-            <span><i class="done"></i>done</span><span><i class="running"></i>in progress</span><span><i class="eta"></i>forecast</span><span><i class="approved"></i>approved</span><span><i class="draft"></i>draft</span>
+            <span><i class="done"></i>{gettext("done")}</span><span><i class="running"></i>{gettext(
+              "in progress"
+            )}</span><span><i class="eta"></i>{gettext("forecast")}</span><span><i class="approved"></i>{gettext(
+              "approved"
+            )}</span><span><i class="draft"></i>{gettext("draft")}</span>
           </div>
         </div>
         <p class="explain">
-          Tokens left are the estimate times the repository's measured actual to estimate, less the tokens spent; days left are tokens left divided by its tokens per change per day over the last 14 days. A change not started starts when the last change it depends on ends.
+          {gettext(
+            "Tokens left are the estimate times the repository's measured actual to estimate, less the tokens spent; days left are tokens left divided by its tokens per change per day over the last 14 days. A change not started starts when the last change it depends on ends."
+          )}
         </p>
         <div :for={repo <- @repos} class="sched" data-schedule={repo.repo}>
           <h3>{repo.repo}</h3>
@@ -175,9 +205,9 @@ defmodule LagrangeConsoleWeb.ChangesLive do
             plot={@gantts[repo.repo]}
             style={"height:#{min(max(length(repo.rows), 1), @shown) * @row_h + 40}px"}
             role="img"
-            aria-label={"schedule of #{repo.repo}"}
+            aria-label={gettext("schedule of %{repo}", repo: repo.repo)}
           />
-          <ul class="links" aria-label={"dependencies of #{repo.repo}"}>
+          <ul class="links" aria-label={gettext("dependencies of %{repo}", repo: repo.repo)}>
             <li
               :for={l <- repo.links}
               class={l.critical? && "crit"}
@@ -188,39 +218,52 @@ defmodule LagrangeConsoleWeb.ChangesLive do
             </li>
           </ul>
         </div>
-        <p :if={@repos == []} class="muted">No change reported.</p>
+        <p :if={@repos == []} class="muted">{gettext("No change reported.")}</p>
       </div>
 
       <div class="panel" id="estimate-actual">
         <div class="ph">
-          <h2>Estimate against actual</h2><span class="sub">finished changes filled, running ones projected and hollow; the line is equal</span>
+          <h2>{gettext("Estimate against actual")}</h2><span class="sub">
+            {gettext("finished changes filled, running ones projected and hollow; the line is equal")}
+          </span>
         </div>
         <%= if @points == [] do %>
-          <p class="empty">No change has spent tokens yet.</p>
+          <p class="empty">{gettext("No change has spent tokens yet.")}</p>
         <% else %>
           <Chart.plot
             id="estimate-scatter"
             class="chart"
             plot={%{kind: "scatter", points: @points}}
             role="img"
-            aria-label="estimate against actual tokens"
+            aria-label={gettext("estimate against actual tokens")}
           />
         <% end %>
       </div>
 
       <div class="panel" id="changes">
         <div class="ph">
-          <h2>All changes</h2><span class="sub">actual to estimate of a running change compares tokens spent with the share of tasks done</span>
+          <h2>{gettext("All changes")}</h2><span class="sub">
+            {gettext(
+              "actual to estimate of a running change compares tokens spent with the share of tasks done"
+            )}
+          </span>
         </div>
         <div class="tbl">
           <table class="t">
             <thead>
               <tr>
-                <th>Change</th><th>Repo</th><th>Level</th><th>Status</th><th>Approved by</th><th>
-                  Tasks
-                </th><th class="num">Estimate</th><th class="num">Actual</th><th class="num">
-                  Act/Est
-                </th><th class="num">Forecast end</th><th>Depends on</th><th class="num">Days</th>
+                <th>{gettext("Change")}</th>
+                <th>{gettext("Repo")}</th>
+                <th>{gettext("Level")}</th>
+                <th>{gettext("Status")}</th>
+                <th>{gettext("Approved by")}</th>
+                <th>{gettext("Tasks")}</th>
+                <th class="num">{gettext("Estimate")}</th>
+                <th class="num">{gettext("Actual")}</th>
+                <th class="num">{gettext("Act/Est")}</th>
+                <th class="num">{gettext("Forecast end")}</th>
+                <th>{gettext("Depends on")}</th>
+                <th class="num">{gettext("Days")}</th>
               </tr>
             </thead>
             <tbody>
@@ -234,13 +277,13 @@ defmodule LagrangeConsoleWeb.ChangesLive do
                 >
                   <td><code>{row.name}</code></td>
                   <td>{row.repo}</td>
-                  <td>{row.level}</td>
+                  <td>{level(row.level)}</td>
                   <td>
-                    <span class={["status", "s-#{row.status}"]}>{row.status}</span>
-                    <span :if={row.waiting?} class="mark waiting">waiting on
+                    <span class={["status", "s-#{row.status}"]}>{status(row.status)}</span>
+                    <span :if={row.waiting?} class="mark waiting">{gettext("waiting on")}
                     <span :for={b <- row.blockers} data-blocker>{b}</span></span>
-                    <span :if={row.ready?} class="mark ready">ready</span>
-                    <span :if={row.stale?} class="mark stale">stale</span>
+                    <span :if={row.ready?} class="mark ready">{gettext("ready")}</span>
+                    <span :if={row.stale?} class="mark stale">{gettext("stale")}</span>
                   </td>
                   <td class="approved-by">{row.approved_by || "-"}</td>
                   <td class="tasks">{row.ticked} / {row.total}</td>

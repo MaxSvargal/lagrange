@@ -9,14 +9,14 @@ defmodule LagrangeConsoleWeb.WaitingLive do
   alias LagrangeConsole.{Reads, Waits, Work}
   alias LagrangeConsoleWeb.{LivePage, Parts}
 
-  @whos [{"all", "all"}, {"person", "person only"}, {"orchestrator", "orchestrator can"}]
+  @whos ~w(all person orchestrator)
   @history_days 14
   @age_buckets [
-    {"< 1 h", 0, 3600},
-    {"1–6 h", 3600, 21_600},
-    {"6–24 h", 21_600, 86_400},
-    {"1–3 d", 86_400, 259_200},
-    {"> 3 d", 259_200, nil}
+    {:under_hour, 0, 3600},
+    {:hours, 3600, 21_600},
+    {:day, 21_600, 86_400},
+    {:days, 86_400, 259_200},
+    {:over_days, 259_200, nil}
   ]
 
   @impl Phoenix.LiveView
@@ -28,7 +28,7 @@ defmodule LagrangeConsoleWeb.WaitingLive do
     {:noreply,
      socket
      |> assign(
-       who: pick(params["who"], Enum.map(@whos, &elem(&1, 0))),
+       who: pick(params["who"], @whos),
        kind: pick(params["kind"], ~w(all hold ask item)),
        page: page(params["page"])
      )
@@ -116,6 +116,16 @@ defmodule LagrangeConsoleWeb.WaitingLive do
     if query == [], do: "/waiting", else: "/waiting?" <> URI.encode_query(query)
   end
 
+  defp who("all"), do: gettext("all")
+  defp who("person"), do: gettext("person only")
+  defp who(_orchestrator), do: gettext("orchestrator can")
+
+  defp age_label(:under_hour), do: gettext("under 1 h")
+  defp age_label(:hours), do: gettext("1 to 6 h")
+  defp age_label(:day), do: gettext("6 to 24 h")
+  defp age_label(:days), do: gettext("1 to 3 d")
+  defp age_label(:over_days), do: gettext("over 3 d")
+
   @impl Phoenix.LiveView
   def render(assigns) do
     ~H"""
@@ -131,30 +141,40 @@ defmodule LagrangeConsoleWeb.WaitingLive do
       <div class="two">
         <div class="panel">
           <div class="ph">
-            <h2>Who can answer, and how long it waits</h2><span class="sub">each dot is one open item</span>
+            <h2>{gettext("Who can answer, and how long it waits")}</h2><span class="sub">{gettext(
+              "each dot is one open item"
+            )}</span>
           </div>
           <div class="pb"><Parts.wait_summary summary={@summary} /></div>
         </div>
         <div style="display:grid;gap:16px">
           <div class="panel" id="answered">
             <div class="ph">
-              <h2>Time to answer, last {@days} days</h2><span class="sub">decided items, p50 solid, p90 faded</span>
+              <h2>
+                {ngettext(
+                  "Time to answer, last %{count} day",
+                  "Time to answer, last %{count} days",
+                  @days
+                )}
+              </h2><span class="sub">{gettext("decided items, p50 solid, p90 faded")}</span>
             </div>
             <div class="pb">
               <div :if={@history.answered != []} class="wk">
-                <span class="hd">Day</span>
-                <span class="hd num">who</span>
+                <span class="hd">{gettext("Day")}</span>
+                <span class="hd num">{gettext("who")}</span>
                 <div class="sticks">
-                  <span :for={{seconds, label} <- @ticks} style={"left:#{Parts.age_at(seconds)}%"}>{label}</span>
+                  <span :for={{seconds, label} <- @ticks} style={"left:#{Parts.age_at(seconds)}%"}>{Parts.tick(
+                    label
+                  )}</span>
                 </div>
-                <span class="hd num">p50</span>
-                <span class="hd num">p90</span>
+                <span class="hd num">{gettext("p50")}</span>
+                <span class="hd num">{gettext("p90")}</span>
                 <%= for a <- @history.answered do %>
                   <span>{String.slice(a.day, 5, 5)}</span>
                   <span class="num"><span class={[
                     "who",
                     if(a.who == "person", do: "person", else: "orch")
-                  ]}>{if a.who == "person", do: "person", else: "orch"}</span></span>
+                  ]}>{Parts.who_mark(a.who)}</span></span>
                   <div class={["strip", if(a.who == "person", do: "p", else: "o")]}>
                     <b style={"left:#{Parts.age_at(a.p50)}%"}></b>
                     <b class="p90" style={"left:#{Parts.age_at(a.p90)}%"}></b>
@@ -163,17 +183,17 @@ defmodule LagrangeConsoleWeb.WaitingLive do
                   <span class="num">{Waits.age(a.p90)}</span>
                 <% end %>
               </div>
-              <p :if={@history.answered == []} class="muted">No item answered yet.</p>
+              <p :if={@history.answered == []} class="muted">{gettext("No item answered yet.")}</p>
             </div>
           </div>
           <div class="panel" id="ages">
             <div class="ph">
-              <h2>Age now, by who can answer</h2>
+              <h2>{gettext("Age now, by who can answer")}</h2>
             </div>
             <div class="pb">
               <div class="agebars">
                 <%= for b <- @ages do %>
-                  <span>{b.label}</span>
+                  <span>{age_label(b.label)}</span>
                   <div class="split">
                     <i class="who-p" style={"width:#{pct(b.person, @age_max)}%"}></i>
                     <i class="who-o" style={"width:#{pct(b.orchestrator, @age_max)}%"}></i>
@@ -182,7 +202,9 @@ defmodule LagrangeConsoleWeb.WaitingLive do
                 <% end %>
               </div>
               <div class="legend" style="margin-top:8px">
-                <span><i class="who-p"></i>person only</span><span><i class="who-o"></i>orchestrator can</span>
+                <span><i class="who-p"></i>{who("person")}</span><span><i class="who-o"></i>{who(
+                  "orchestrator"
+                )}</span>
               </div>
             </div>
           </div>
@@ -191,16 +213,20 @@ defmodule LagrangeConsoleWeb.WaitingLive do
 
       <div class="panel" id="opened">
         <div class="ph">
-          <h2>Opened per day, by kind</h2>
-          <span class="sub">last {@days} days</span>
+          <h2>{gettext("Opened per day, by kind")}</h2>
+          <span class="sub">{ngettext("last %{count} day", "last %{count} days", @days)}</span>
           <div class="spacer"></div>
           <div class="legend">
-            <span :for={k <- ~w(hold ask item)}><i class={"wk-#{k}"}></i>{k}</span>
+            <span :for={k <- ~w(hold ask item)}><i class={"wk-#{k}"}></i>{Parts.item_kind(k)}</span>
           </div>
         </div>
         <div class="pb">
           <div :if={@opened != []} class="dcols">
-            <div :for={d <- @opened} class="dcol" title={"#{d.day}: #{d.total} opened"}>
+            <div
+              :for={d <- @opened}
+              class="dcol"
+              title={gettext("%{day}: %{count} opened", day: d.day, count: d.total)}
+            >
               <div class="dbar">
                 <i
                   :for={{kind, n} <- d.kinds}
@@ -211,27 +237,33 @@ defmodule LagrangeConsoleWeb.WaitingLive do
               <span>{String.slice(d.day, 5, 5)}</span>
             </div>
           </div>
-          <p :if={@opened == []} class="muted">Nothing opened in the last {@days} days.</p>
+          <p :if={@opened == []} class="muted">
+            {ngettext(
+              "Nothing opened in the last %{count} day.",
+              "Nothing opened in the last %{count} days.",
+              @days
+            )}
+          </p>
         </div>
       </div>
 
       <div class="panel" id="waits">
         <div class="filters">
-          <label>Who</label>
+          <label>{gettext("Who")}</label>
           <span class="seg">
             <a
-              :for={{who, name} <- @whos}
+              :for={who <- @whos}
               href={href(assigns, %{"who" => who, "page" => 1})}
               aria-pressed={to_string(who == @who)}
-            >{name}</a>
+            >{who(who)}</a>
           </span>
-          <label>Kind</label>
+          <label>{gettext("Kind")}</label>
           <span class="seg">
             <a
               :for={kind <- ~w(all hold ask item)}
               href={href(assigns, %{"kind" => kind, "page" => 1})}
               aria-pressed={to_string(kind == @kind)}
-            >{kind}</a>
+            >{Parts.item_kind(kind)}</a>
           </span>
         </div>
         <ul class="wl plist">
@@ -239,28 +271,23 @@ defmodule LagrangeConsoleWeb.WaitingLive do
             <span class={["sev", w.overdue? && "over"]}></span>
             <div>
               <div class="t">
-                {w.kind}: {w.change || w.id}
-                <span class={["who", if(w.who == "person", do: "person", else: "orch")]}>{if w.who ==
-                                                                                               "person",
-                                                                                             do:
-                                                                                               "person only",
-                                                                                             else:
-                                                                                               "orchestrator can"}</span>
+                {Parts.item_kind(w.kind)}: {w.change || w.id}
+                <span class={["who", if(w.who == "person", do: "person", else: "orch")]}>{who(w.who)}</span>
                 <span :if={w.repo} class="tag">{w.repo}</span>
               </div>
               <div class="m">{Enum.join(Enum.reject([w.by, w.reason], &is_nil/1), " · ")}</div>
-              <div class="m">next: <code>{w.command}</code></div>
+              <div class="m">{gettext("next:")} <code>{w.command}</code></div>
             </div>
             <div class={["age", w.overdue? && "over"]}>
               {Waits.age(w.age)}
               <%= if w.overdue? do %>
-                <br />overdue
+                <br />{gettext("overdue")}
               <% end %>
             </div>
           </li>
         </ul>
-        <p :if={@rows == []} class="muted" style="padding:9px 14px">Nothing waits.</p>
-        <nav :if={@pages > 1} class="pnav" aria-label="Pages">
+        <p :if={@rows == []} class="muted" style="padding:9px 14px">{gettext("Nothing waits.")}</p>
+        <nav :if={@pages > 1} class="pnav" aria-label={gettext("Pages")}>
           <a
             :for={n <- 1..@pages}
             href={href(assigns, %{"page" => n})}

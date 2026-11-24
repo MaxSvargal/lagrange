@@ -29,7 +29,7 @@ defmodule LagrangeConsoleWeb.Layouts do
     <header>
       <div class="wrap bar">
         <div class="brand"><span class="dot" aria-hidden="true"></span>Lagrange Console</div>
-        <nav aria-label="Pages">
+        <nav aria-label={gettext("Pages")}>
           <a
             :for={{name, href} <- @pages}
             href={href}
@@ -39,7 +39,13 @@ defmodule LagrangeConsoleWeb.Layouts do
           </a>
         </nav>
         <div class="spacer"></div>
-        <form action={~p"/project"} method="post" class="seg switch" id="project" aria-label="Project">
+        <form
+          action={~p"/project"}
+          method="post"
+          class="seg switch"
+          id="project"
+          aria-label={gettext("Project")}
+        >
           <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
           <input type="hidden" name="to" value={@path} />
           <button
@@ -49,10 +55,10 @@ defmodule LagrangeConsoleWeb.Layouts do
             value={choice || "all"}
             aria-pressed={to_string(choice == @project)}
           >
-            {choice || "all projects"}
+            {choice || gettext("all projects")}
           </button>
         </form>
-        <span class="live"><i aria-hidden="true"></i>live</span>
+        <span class="live"><i aria-hidden="true"></i>{gettext("live")}</span>
         <nav class="seg lang" aria-label={gettext("Language")}>
           <a
             :for={

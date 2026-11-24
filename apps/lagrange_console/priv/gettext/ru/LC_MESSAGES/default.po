@@ -27,6 +27,7 @@
 #   ask ........................ вопрос
 #   item ....................... пункт на рассмотрении
 #   change ..................... доработка
+#   land queue entry ........... изменение
 #   repo, project .............. проект
 #   token ...................... единица работы ИИ
 #   account (agent account) .... подписка
@@ -37,7 +38,7 @@
 #   flaky ...................... случайный сбой
 #   first pass ................. с первого раза
 #   lead time .................. срок от одобрения до принятия
-#   return ..................... возврат на доработку
+#   return ..................... возврат на исправление
 #   SCR ........................ изменение плана
 #   compile .................... сборка программы
 #   cache, cached .............. прошлые результаты
@@ -63,38 +64,1088 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100 != 11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10||n%100>=20) ? 1 : 2);\n"
 
+msgid "%{age} ago"
+msgstr "%{age} назад"
+
+msgid "%{amount} free"
+msgstr "свободно %{amount}"
+
+msgid "%{amount} token"
+msgid_plural "%{amount} tokens"
+msgstr[0] "%{amount} единица работы ИИ"
+msgstr[1] "%{amount} единицы работы ИИ"
+msgstr[2] "%{amount} единиц работы ИИ"
+
+msgid "%{amount} token a change-day"
+msgid_plural "%{amount} tokens a change-day"
+msgstr[0] "%{amount} единица работы ИИ в день на одну доработку"
+msgstr[1] "%{amount} единицы работы ИИ в день на одну доработку"
+msgstr[2] "%{amount} единиц работы ИИ в день на одну доработку"
+
+msgid "%{amount} used"
+msgstr "занято %{amount}"
+
+msgid "%{busy} of %{count} slot"
+msgid_plural "%{busy} of %{count} slots"
+msgstr[0] "занято %{busy} из %{count} рабочего места"
+msgstr[1] "занято %{busy} из %{count} рабочих мест"
+msgstr[2] "занято %{busy} из %{count} рабочих мест"
+
+msgid "%{count} attempt"
+msgid_plural "%{count} attempts"
+msgstr[0] "%{count} попытка"
+msgstr[1] "%{count} попытки"
+msgstr[2] "%{count} попыток"
+
+msgid "%{count} by subagents"
+msgstr "из них у вспомогательных ИИ-помощников: %{count}"
+
+msgid "%{count} collecting"
+msgstr "ждут следующей партии: %{count}"
+
+msgid "%{count} collecting for the next batch"
+msgid_plural "%{count} collecting for the next batch"
+msgstr[0] "%{count} изменение ждёт следующей партии"
+msgstr[1] "%{count} изменения ждут следующей партии"
+msgstr[2] "%{count} изменений ждут следующей партии"
+
+msgid "%{count} core"
+msgid_plural "%{count} cores"
+msgstr[0] "%{count} ядро"
+msgstr[1] "%{count} ядра"
+msgstr[2] "%{count} ядер"
+
+msgid "%{count} in proof"
+msgstr "на последней проверке: %{count}"
+
+msgid "%{count} orchestrator can"
+msgstr "может решить ИИ-координатор: %{count}"
+
+msgid "%{count} person only"
+msgstr "только для человека: %{count}"
+
+msgid "%{count} red"
+msgid_plural "%{count} reds"
+msgstr[0] "%{count} непройденная проверка"
+msgstr[1] "%{count} непройденные проверки"
+msgstr[2] "%{count} непройденных проверок"
+
+msgid "%{count} running"
+msgid_plural "%{count} running"
+msgstr[0] "%{count} в работе"
+msgstr[1] "%{count} в работе"
+msgstr[2] "%{count} в работе"
+
+msgid "%{count} slot"
+msgid_plural "%{count} slots"
+msgstr[0] "%{count} рабочее место"
+msgstr[1] "%{count} рабочих места"
+msgstr[2] "%{count} рабочих мест"
+
+msgid "%{count} · newest first"
+msgstr "%{count} · сначала новые"
+
+msgid "%{count}h"
+msgid_plural "%{count}h"
+msgstr[0] "%{count} час"
+msgstr[1] "%{count} часа"
+msgstr[2] "%{count} часов"
+
+msgid "%{day}: %{count} opened"
+msgstr "%{day}: новых %{count}"
+
+msgid "%{label} · started %{time}"
+msgstr "%{label} · начато в %{time}"
+
+msgid "%{person} person only · oldest %{age}"
+msgstr "только для человека: %{person} · дольше всех ждёт %{age}"
+
+msgid "%{rate} B/s"
+msgstr "%{rate} байт в секунду"
+
+msgid "%{tasks} tasks · %{checks} checks"
+msgstr "задач: %{tasks} · проверок: %{checks}"
+
+msgid "+%{count} more running"
+msgid_plural "+%{count} more running"
+msgstr[0] "и ещё %{count} в работе"
+msgstr[1] "и ещё %{count} в работе"
+msgstr[2] "и ещё %{count} в работе"
+
+msgid "1 to 3 d"
+msgstr "от 1 до 3 дней"
+
+msgid "1 to 6 h"
+msgstr "от 1 до 6 часов"
+
+msgid "14d"
+msgstr "14 дней"
+
+msgid "1d"
+msgstr "1 день"
+
+msgid "1h"
+msgstr "1 час"
+
+msgid "1m"
+msgstr "1 минута"
+
+msgid "30d"
+msgstr "30 дней"
+
+msgid "6 to 24 h"
+msgstr "от 6 до 24 часов"
+
+msgid "6h"
+msgstr "6 часов"
+
+msgid "7d"
+msgstr "7 дней"
+
+msgid "Account limits"
+msgstr "Пределы подписок"
+
+msgid "Act/Est"
+msgstr "Факт к оценке"
+
+msgid "Actual"
+msgstr "Факт"
+
+msgid "Actual / estimate"
+msgstr "Факт к оценке"
+
+msgid "Age now, by who can answer"
+msgstr "Сколько ждут сейчас и кто может ответить"
+
+msgid "Agent turns"
+msgstr "Шаги ИИ-помощников"
+
+msgid "All changes"
+msgstr "Все доработки"
+
+msgid "Approved by"
+msgstr "Кто одобрил"
+
+msgid "Asks"
+msgstr "Вопросы"
+
+msgid "BEAM processes"
+msgstr "Внутренние процессы платформы"
+
+msgid "BEAM run queue"
+msgstr "Очередь задач платформы"
+
+msgid "Busy hours, last 4 weeks"
+msgstr "Самые загруженные часы за 4 недели"
+
+msgid "CPU"
+msgstr "Процессор"
+
+msgid "CPU busy"
+msgstr "Загрузка процессора"
+
+msgid "CPU busy % by mode"
+msgstr "Загрузка процессора по видам работы, %"
+
+msgid "CPU busy %, %{machine}"
+msgstr "Загрузка процессора в %, %{machine}"
+
+msgid "CPU busy %, all cores = 100 %"
+msgstr "Загрузка процессора в %; все ядра вместе дают 100 %"
+
+msgid "Cached"
+msgstr "Из прошлых результатов"
+
+msgid "Caught alone"
+msgstr "Нашёл только этот этап"
+
+msgid "Change"
+msgstr "Доработка"
+
 msgid "Changes"
 msgstr "Доработки"
+
+msgid "Cheap checks"
+msgstr "Быстрые проверки"
+
+msgid "Compile"
+msgstr "Сборка программы"
+
+msgid "Compile p50"
+msgstr "Сборка, обычно"
+
+msgid "Copies of the project kept built and ready, so work on a task starts at once."
+msgstr "Заранее подготовленные копии проекта, чтобы работа над задачей начиналась сразу."
+
+msgid "Cores"
+msgstr "Ядра процессора"
+
+msgid "Cost per archived change"
+msgstr "Стоимость завершённых доработок"
+
+msgid "Day"
+msgstr "День"
+
+msgid "Days"
+msgstr "Дней"
 
 msgid "Delivery"
 msgstr "Ход работ"
 
+msgid "Depends on"
+msgstr "Зависит от"
+
+msgid "Deploys"
+msgstr "Выпуски новых версий"
+
+msgid "Disk size"
+msgstr "Объём диска"
+
+msgid "Disk use"
+msgstr "Занятое место на диске"
+
+msgid "Disk used"
+msgstr "Занято на диске"
+
+msgid "Disk used per mount"
+msgstr "Занятое место на каждом диске"
+
+msgid "Each dot is one open item, placed by how long it waits; the red zone means too long."
+msgstr "Каждая точка означает один вопрос без ответа; чем правее, тем дольше он ждёт. Красная зона означает слишком долгое ожидание."
+
 msgid "English"
 msgstr "Английский"
+
+msgid "Enrolled for %{owner}. No record has arrived, so there is no load, disk or work to show."
+msgstr "Сервер подключён для %{owner}, но ещё не прислал ни одной записи, поэтому показать нагрузку, диск и работу пока нельзя."
+
+msgid "Estimate"
+msgstr "Оценка"
+
+msgid "Estimate against actual"
+msgstr "Оценка и факт"
+
+msgid "Failed"
+msgstr "Не пройдено"
+
+msgid "Failed runs"
+msgstr "Непройденные проверки"
+
+msgid "Failure share"
+msgstr "Доля непройденных"
+
+msgid "Failures caught alone"
+msgstr "Ошибки, которые нашёл только один этап"
+
+msgid "False reds"
+msgstr "Ложные тревоги"
+
+msgid "Figure"
+msgstr "Показатель"
+
+msgid "First pass"
+msgstr "С первого раза"
+
+msgid "Forecast end"
+msgstr "Прогноз окончания"
+
+msgid "From cache"
+msgstr "Доля из прошлых результатов"
+
+msgid "Fullest account"
+msgstr "Самая загруженная подписка"
+
+msgid "Gate runs"
+msgstr "Проверки качества"
+
+msgid "Gate steps"
+msgstr "Этапы проверок"
 
 msgid "Gates"
 msgstr "Проверки качества"
 
+msgid "Heavy-run seat runs"
+msgstr "Большие проверки"
+
+msgid "Holds"
+msgstr "Паузы"
+
+msgid "Host"
+msgstr "Сервер"
+
+msgid "Internal Server Error"
+msgstr "Что-то пошло не так"
+
+msgid "Items"
+msgstr "Пункты на рассмотрении"
+
+msgid "Kind"
+msgstr "Вид"
+
 msgid "Lagrange Console"
 msgstr "Панель наблюдения Лагранж"
+
+msgid "Land queue"
+msgstr "Очередь на принятие"
+
+msgid "Landed"
+msgstr "Принято"
+
+msgid "Landing"
+msgstr "Принятие в основную версию"
+
+msgid "Lane setup"
+msgstr "Подготовка рабочего места"
+
+msgid "Lane setup and compile"
+msgstr "Подготовка рабочего места и сборка"
+
+msgid "Lane setup p50"
+msgstr "Подготовка, обычно"
 
 msgid "Language"
 msgstr "Язык"
 
+msgid "Last forecast end"
+msgstr "Прогноз окончания всех работ"
+
+msgid "Last record"
+msgstr "Последняя запись"
+
+msgid "Lead time"
+msgstr "Срок"
+
+msgid "Lead time, approval to landed"
+msgstr "Срок от одобрения до принятия"
+
+msgid "Level"
+msgstr "Уровень"
+
+msgid "Load against %{cores}"
+msgstr "Нагрузка в сравнении с числом ядер (%{cores})"
+
+msgid "Load average"
+msgstr "Средняя нагрузка"
+
+msgid "Loop slots"
+msgstr "Рабочие места"
+
 msgid "Machines"
 msgstr "Серверы"
+
+msgid "Machines and what runs on them"
+msgstr "Серверы и работа на них"
+
+msgid "Median wait, orchestrator"
+msgstr "Обычное ожидание ИИ-координатора"
+
+msgid "Median wait, person"
+msgstr "Обычное ожидание человека"
+
+msgid "Memory used"
+msgstr "Занятая память"
+
+msgid "Memory used, %{machine}"
+msgstr "Занятая память, %{machine}"
 
 msgid "Metrics"
 msgstr "Показатели"
 
+msgid "Network"
+msgstr "Обмен данными по сети"
+
+msgid "Newer"
+msgstr "Новее"
+
+msgid "Next batch · collecting"
+msgstr "Следующая партия набирается"
+
+msgid "No archived change with turns kept."
+msgstr "Ни у одной завершённой доработки не сохранилась работа ИИ-помощников."
+
+msgid "No change has spent tokens yet."
+msgstr "Пока ни одна доработка не потребовала работы ИИ."
+
+msgid "No change reported."
+msgstr "Пока нет ни одной доработки."
+
+msgid "No data in this range."
+msgstr "За этот период данных нет."
+
+msgid "No failed run in this range."
+msgstr "За этот период все проверки пройдены."
+
+msgid "No gate step in this range."
+msgstr "За этот период проверок не было."
+
+msgid "No item answered yet."
+msgstr "Пока ни на один вопрос не ответили."
+
+msgid "No machine serves this project."
+msgstr "Над этим проектом не работает ни один сервер."
+
+msgid "No runs in this window."
+msgstr "За этот период работы не было."
+
+msgid "No turn in this range."
+msgstr "За этот период ИИ-помощники не работали."
+
+msgid "Not Found"
+msgstr "Страница не найдена"
+
+msgid "Nothing opened in the last %{count} day."
+msgid_plural "Nothing opened in the last %{count} days."
+msgstr[0] "За последний %{count} день ничего нового не появилось."
+msgstr[1] "За последние %{count} дня ничего нового не появилось."
+msgstr[2] "За последние %{count} дней ничего нового не появилось."
+
+msgid "Nothing queued."
+msgstr "Очередь пуста."
+
+msgid "Nothing waits."
+msgstr "Ничего не ждёт ответа."
+
+msgid "OS"
+msgstr "операционная система"
+
+msgid "Older"
+msgstr "Старше"
+
+msgid "Oldest"
+msgstr "Дольше всех ждёт"
+
+msgctxt "area"
+msgid "OpenSpec"
+msgstr "планы доработок"
+
+msgid "Opened per day, by kind"
+msgstr "Новые вопросы и паузы по дням"
+
 msgid "Overview"
 msgstr "Обзор"
+
+msgid "Page cache"
+msgstr "Память под копии файлов"
+
+msgid "Pages"
+msgstr "Разделы"
+
+msgid "Passed"
+msgstr "Пройдено"
+
+msgid "Peak memory"
+msgstr "Наибольший расход памяти"
+
+msgid "Per account"
+msgstr "По подпискам"
+
+msgid "Per catch"
+msgstr "Время на одну найденную ошибку"
+
+msgid "Per change"
+msgstr "По доработкам"
+
+msgid "Per day"
+msgstr "По дням"
+
+msgid "Project"
+msgstr "Проект"
+
+msgid "Questions per change"
+msgstr "Вопросов на одну доработку"
+
+msgid "RAM"
+msgstr "оперативная память"
+
+msgid "Range"
+msgstr "Период"
+
+msgid "Reading the range's events."
+msgstr "Загружаем данные за этот период."
+
+msgid "Reading the range's gate steps."
+msgstr "Загружаем проверки качества за этот период."
+
+msgid "Recent"
+msgstr "Недавно принятые"
+
+msgid "Recorded as"
+msgstr "Как записывается"
+
+msgid "Records"
+msgstr "Записей"
+
+msgid "Reds by cause"
+msgstr "Непройденные проверки по причинам"
+
+msgid "Reds that were real"
+msgstr "Настоящие ошибки среди непройденных проверок"
+
+msgid "Repo"
+msgstr "Проект"
+
+msgid "Returns"
+msgstr "Возвраты"
+
+msgid "Run p50"
+msgstr "Обычная длительность"
+
+msgid "Running now"
+msgstr "Выполняется сейчас"
+
+msgid "Runs"
+msgstr "Запуски"
 
 msgid "Russian"
 msgstr "Русский"
 
+msgid "SCRs per change"
+msgstr "Изменений плана на одну доработку"
+
+msgid "Saved"
+msgstr "Сэкономлено"
+
+msgid "Schedule"
+msgstr "График"
+
+msgid "Seat medians"
+msgstr "Обычная длительность больших проверок"
+
+msgid "Share of time"
+msgstr "Доля времени"
+
+msgid "Slot wait p50"
+msgstr "Обычное ожидание рабочего места"
+
+msgid "Something went wrong on the console's side. Try again in a minute; if it repeats, tell the team."
+msgstr "Что-то пошло не так на стороне панели. Попробуйте ещё раз через минуту; если ошибка повторится, сообщите команде."
+
+msgid "Source"
+msgstr "Источник"
+
 msgid "Spend"
 msgstr "Расходы"
 
+msgid "Status"
+msgstr "Состояние"
+
+msgid "Step"
+msgstr "Этап"
+
+msgid "Step flakes"
+msgstr "Случайные сбои этапов"
+
+msgid "Step runs"
+msgstr "Запусков этапов"
+
+msgid "Steps"
+msgstr "Этапы проверки"
+
+msgid "Subagent runs"
+msgstr "Работа вспомогательных ИИ-помощников"
+
+msgid "Task outcomes"
+msgstr "Итоги задач"
+
+msgid "Task runs"
+msgstr "Работа над задачами"
+
+msgid "Tasks"
+msgstr "Задачи"
+
+msgid "Tasks landed per day"
+msgstr "Задач принято в день"
+
+msgid "The platform does not collect this figure yet. That is not an error: it is planned."
+msgstr "Платформа пока не собирает этот показатель. Это не ошибка: он запланирован."
+
+msgid "There is no page at this address. Check the address, or open the overview."
+msgstr "По этому адресу страницы нет. Проверьте адрес или откройте обзор."
+
+msgid "Time to answer, last %{count} day"
+msgid_plural "Time to answer, last %{count} days"
+msgstr[0] "Время до ответа за последний %{count} день"
+msgstr[1] "Время до ответа за последние %{count} дня"
+msgstr[2] "Время до ответа за последние %{count} дней"
+
+msgid "Tokens by model"
+msgstr "Объём работы ИИ по моделям"
+
+msgid "Tokens left are the estimate times the repository's measured actual to estimate, less the tokens spent; days left are tokens left divided by its tokens per change per day over the last 14 days. A change not started starts when the last change it depends on ends."
+msgstr "Оставшийся объём работы ИИ равен оценке, поправленной на то, насколько факт в этом проекте обычно расходится с оценкой, за вычетом уже потраченного. Оставшиеся дни равны этому объёму, делённому на дневную скорость проекта за последние 14 дней. Доработка, которая ещё не начата, начнётся, когда закончится последняя из тех, от которых она зависит."
+
+msgid "Tokens per landed task"
+msgstr "Объём работы ИИ на одну принятую задачу"
+
+msgid "Train returns per change"
+msgstr "Возвратов на исправление на одну доработку"
+
+msgid "Unaffected"
+msgstr "Не затронуто"
+
+msgid "Use of each account's limit"
+msgstr "Сколько израсходовано по каждой подписке"
+
 msgid "Waiting"
 msgstr "Ждут ответа"
+
+msgid "Waiting for an answer"
+msgstr "Вопросы, которые ждут ответа"
+
+msgid "Wall"
+msgstr "Всего времени"
+
+msgid "Wall time"
+msgstr "Общее время"
+
+msgid "What the platform records"
+msgstr "Что записывает платформа"
+
+msgid "Who"
+msgstr "Кто"
+
+msgid "Who can answer, and how long it waits"
+msgstr "Кто может ответить и сколько уже ждёт"
+
+msgid "Window"
+msgstr "Период"
+
+msgid "Work on this machine"
+msgstr "Работа на этом сервере"
+
+msgid "Work over time"
+msgstr "Ход работы за последние часы"
+
+msgid "a lane per run, by machine and actor; the dashed part is the expected end left"
+msgstr "по строке на каждую работу; пунктир показывает, сколько осталось до ожидаемого окончания"
+
+msgid "actual to estimate of a running change compares tokens spent with the share of tasks done"
+msgstr "для идущей доработки факт сравнивается с долей уже выполненных задач"
+
+msgid "agent"
+msgstr "программа сбора данных"
+
+msgid "agents %{names}"
+msgstr "программы сбора данных: %{names}"
+
+msgid "all"
+msgstr "все"
+
+msgid "all %{count}"
+msgstr "все %{count}"
+
+msgid "all projects"
+msgstr "все проекты"
+
+msgid "and tasks rewritten after start"
+msgstr "и задач, переписанных после начала"
+
+msgid "approved"
+msgstr "одобрена"
+
+msgid "archived"
+msgstr "завершена"
+
+msgid "ask"
+msgstr "вопрос"
+
+msgid "at %{step}"
+msgstr "этап: %{step}"
+
+msgid "bars by forecast date; red is each repository's critical path, the chain that sets its last end"
+msgstr "полосы по прогнозу сроков; красным выделена цепочка доработок, от которой зависит срок окончания"
+
+msgid "by cache or skip, at each step's median"
+msgstr "за счёт прошлых результатов и пропуска ненужных этапов"
+
+msgid "change"
+msgid_plural "changes"
+msgstr[0] "доработка"
+msgstr[1] "доработки"
+msgstr[2] "доработок"
+
+msgid "changes with a landed task"
+msgstr "доработки, у которых есть принятые задачи"
+
+msgctxt "area"
+msgid "checks"
+msgstr "проверки качества"
+
+msgid "compile step, median"
+msgstr "обычное время сборки"
+
+msgid "cores"
+msgstr "ядра процессора"
+
+msgid "days until full at the last 7 days' rate"
+msgstr "через сколько дней диск заполнится, если расход будет как за последние 7 дней"
+
+msgid "decided items, p50 solid, p90 faded"
+msgstr "решённые вопросы: яркая отметка показывает обычное время ответа, бледная показывает срок, за который ответили на 9 из 10"
+
+msgid "defect"
+msgstr "ошибка в работе"
+
+msgid "dependencies of %{repo}"
+msgstr "зависимости в проекте %{repo}"
+
+msgctxt "area"
+msgid "deploy"
+msgstr "выпуск версий"
+
+msgid "deployer"
+msgstr "выпуск версий"
+
+msgid "details"
+msgstr "подробнее"
+
+msgid "dollars and agent hours of its turns"
+msgstr "в долларах и часах работы ИИ-помощников"
+
+msgid "done"
+msgstr "готова"
+
+msgid "draft"
+msgstr "черновик"
+
+msgid "drift"
+msgstr "смена инструментов"
+
+msgid "each dot is one open item"
+msgstr "каждая точка означает один вопрос без ответа"
+
+msgid "each dot is one open item, by age"
+msgstr "каждая точка означает один вопрос без ответа, по времени ожидания"
+
+msgid "each figure's source, last record and records in the range"
+msgstr "откуда берётся каждый показатель, когда записан последний раз и сколько записей за период"
+
+msgid "ends %{when}"
+msgstr "закончится %{when}"
+
+msgid "enrolled as %{kind}"
+msgstr "подключён как %{kind}"
+
+msgid "environment"
+msgstr "неполадка на сервере"
+
+msgid "estimate against actual tokens"
+msgstr "оценка и фактический объём работы ИИ"
+
+msgid "event"
+msgstr "событие"
+
+msgid "finished changes filled, running ones projected and hollow; the line is equal"
+msgstr "закрашенные точки означают завершённые доработки, пустые означают идущие, по прогнозу; линия означает равенство факта и оценки"
+
+msgid "flaky"
+msgstr "случайный сбой"
+
+msgid "flaky or overload"
+msgstr "случайный сбой или перегрузка сервера"
+
+msgid "forecast"
+msgstr "прогноз"
+
+msgid "from task_landed events"
+msgstr "по записям о принятых задачах"
+
+msgid "full in about %{count} day"
+msgid_plural "full in about %{count} days"
+msgstr[0] "заполнится примерно через %{count} день"
+msgstr[1] "заполнится примерно через %{count} дня"
+msgstr[2] "заполнится примерно через %{count} дней"
+
+msgid "gatehouse events"
+msgstr "записи проверок качества"
+
+msgid "heavy-run seat"
+msgstr "место для больших проверок"
+
+msgid "hold"
+msgstr "пауза"
+
+msgid "host agent"
+msgstr "программа сбора данных на сервере"
+
+msgid "hour"
+msgstr "по часам"
+
+msgid "idle"
+msgstr "свободно"
+
+msgid "in %{count} min"
+msgid_plural "in %{count} min"
+msgstr[0] "через %{count} минуту"
+msgstr[1] "через %{count} минуты"
+msgstr[2] "через %{count} минут"
+
+msgid "in %{hours} h"
+msgstr "через %{hours} часа"
+
+msgid "in progress"
+msgstr "в работе"
+
+msgid "in-progress"
+msgstr "в работе"
+
+msgid "item"
+msgstr "пункт на рассмотрении"
+
+msgid "landing"
+msgstr "принимается"
+
+msgctxt "area"
+msgid "landing"
+msgstr "принятие в основную версию"
+
+msgid "lane.new, median"
+msgstr "обычное время"
+
+msgid "last %{count} day"
+msgid_plural "last %{count} days"
+msgstr[0] "за последний %{count} день"
+msgstr[1] "за последние %{count} дня"
+msgstr[2] "за последние %{count} дней"
+
+msgid "last 8 hours"
+msgstr "за последние 8 часов"
+
+msgid "last batch %{ago}"
+msgstr "последние данные %{ago}"
+
+msgid "last per target"
+msgstr "последний выпуск на каждой площадке"
+
+msgid "late"
+msgstr "данные запаздывают"
+
+msgid "limit"
+msgstr "предел"
+
+msgid "live"
+msgstr "в реальном времени"
+
+msgid "loop"
+msgstr "автоматическая работа"
+
+msgid "loop events"
+msgstr "записи автоматической работы"
+
+msgid "loop state reporter"
+msgstr "отчёты автоматической работы"
+
+msgid "lost"
+msgstr "результат потерян"
+
+msgid "machine › loop, orchestrator, seat or deployer › running work, soonest end first"
+msgstr "сервер › кто на нём работает › что выполняется; первым то, что скоро закончится"
+
+msgctxt "area"
+msgid "machines"
+msgstr "серверы"
+
+msgid "max %{count}"
+msgstr "наибольшее %{count}"
+
+msgid "median"
+msgstr "обычно"
+
+msgid "metric"
+msgstr "измерение"
+
+msgid "minute"
+msgstr "по минутам"
+
+msgid "n"
+msgstr "Сколько"
+
+msgid "near its limit"
+msgstr "почти исчерпана"
+
+msgid "never reported"
+msgstr "ни разу не выходил на связь"
+
+msgid "next:"
+msgstr "что сделать:"
+
+msgid "no account reports its limit"
+msgstr "ни одна подписка пока не сообщает свой предел"
+
+msgid "no agent usage in this range"
+msgstr "за этот период работа ИИ-помощников не записана"
+
+msgid "no events yet"
+msgstr "пока нет данных"
+
+msgid "no expected end"
+msgstr "срок окончания неизвестен"
+
+msgid "no pace measured"
+msgstr "скорость ещё не измерена"
+
+msgid "no red gate run in this range"
+msgstr "за этот период все проверки пройдены"
+
+msgid "no task landed in this range"
+msgstr "за этот период ни одна задача не принята"
+
+msgid "node telemetry"
+msgstr "данные о работе платформы"
+
+msgid "not collected"
+msgstr "пока не собирается"
+
+msgid "not filling"
+msgstr "не заполняется"
+
+msgid "not reported yet"
+msgstr "пока не передаётся"
+
+msgid "nothing landing"
+msgstr "сейчас ничего не принимается"
+
+msgid "nothing running"
+msgstr "сейчас ничего не выполняется"
+
+msgid "offline"
+msgstr "не на связи"
+
+msgid "oldest"
+msgstr "дольше всех"
+
+msgid "one queue per repo"
+msgstr "у каждого проекта своя очередь"
+
+msgid "online"
+msgstr "на связи"
+
+msgid "orch"
+msgstr "ИИ"
+
+msgid "orchestrator"
+msgstr "ИИ-координатор"
+
+msgid "orchestrator can"
+msgstr "может ИИ-координатор"
+
+msgid "over %{count} h:"
+msgid_plural "over %{count} h:"
+msgstr[0] "дольше %{count} часа:"
+msgstr[1] "дольше %{count} часов:"
+msgstr[2] "дольше %{count} часов:"
+
+msgid "over 3 d"
+msgstr "больше 3 дней"
+
+msgid "overdue"
+msgstr "просрочено"
+
+msgid "overload"
+msgstr "перегрузка сервера"
+
+msgid "p50"
+msgstr "обычно"
+
+msgid "p90"
+msgstr "9 из 10"
+
+msgid "p90 %{age}"
+msgstr "9 из 10 не дольше %{age}"
+
+msgid "p95"
+msgstr "19 из 20 не дольше"
+
+msgid "page %{page} of %{pages}"
+msgstr "страница %{page} из %{pages}"
+
+msgid "per day, from agent usage"
+msgstr "по дням, по учёту работы ИИ-помощников"
+
+msgid "per day; flaky = passed on rerun of the same tree"
+msgstr "по дням; случайный сбой значит, что повторная проверка того же самого прошла"
+
+msgid "per host, by wall time"
+msgstr "по серверам, сначала самые долгие"
+
+msgid "person"
+msgstr "человек"
+
+msgid "person only"
+msgstr "только человек"
+
+msgid "platform"
+msgstr "платформа"
+
+msgctxt "area"
+msgid "platform"
+msgstr "платформа"
+
+msgid "process"
+msgstr "процесс работы"
+
+msgid "product"
+msgstr "продукт"
+
+msgid "raw"
+msgstr "каждое измерение"
+
+msgid "ready"
+msgstr "можно начинать"
+
+msgid "reds per day by cause"
+msgstr "непройденные проверки по дням и причинам"
+
+msgid "schedule of %{repo}"
+msgstr "график проекта %{repo}"
+
+msgid "setup = worktree, deps and _build copy, session hook; compile from the compile step"
+msgstr "подготовка означает копию проекта со всем нужным для работы; сборка означает время сборки программы"
+
+msgid "shared by all projects"
+msgstr "общая для всех проектов"
+
+msgid "soonest end first"
+msgstr "первым то, что скоро закончится"
+
+msgctxt "area"
+msgid "spend"
+msgstr "расходы"
+
+msgid "stale"
+msgstr "давно без движения"
+
+msgid "state"
+msgstr "состояние"
+
+msgid "sum over all steps"
+msgstr "сумма по всем этапам"
+
+msgid "tokens per day by model"
+msgstr "объём работы ИИ по дням и моделям"
+
+msgid "under 1 h"
+msgstr "меньше часа"
+
+msgid "up"
+msgstr "работает без перезапуска"
+
+msgid "verified"
+msgstr "проверена"
+
+msgctxt "area"
+msgid "waiting"
+msgstr "ожидание ответа"
+
+msgid "waiting on"
+msgstr "ждёт"
+
+msgid "warm-slot pool"
+msgstr "запас готовых рабочих мест"
+
+msgid "who"
+msgstr "кто"
+
+msgctxt "area"
+msgid "work"
+msgstr "работа"

@@ -66,8 +66,16 @@ defmodule LagrangeConsoleWeb.DeliveryLive do
 
   defp secs(s), do: "#{round(s)} s"
 
-  defp lead_p90(%{p90: m}), do: "p90 #{Waits.age(m * 60)}"
-  defp lead_p90(_lead), do: "from task_landed events"
+  defp lead_p90(%{p90: m}), do: gettext("p90 %{age}", age: Waits.age(m * 60))
+  defp lead_p90(_lead), do: gettext("from task_landed events")
+
+  defp cause("defect"), do: gettext("defect")
+  defp cause("flaky"), do: gettext("flaky")
+  defp cause("overload"), do: gettext("overload")
+  defp cause("environment"), do: gettext("environment")
+  defp cause("drift"), do: gettext("drift")
+  defp cause("lost"), do: gettext("lost")
+  defp cause(other), do: other
 
   defp returns(changes) when is_list(changes) and changes != [],
     do:
@@ -143,7 +151,7 @@ defmodule LagrangeConsoleWeb.DeliveryLive do
         </rect>
         <text x={b.x} y="196" class="axis">{Calendar.strftime(b.day, "%b %-d")}</text>
       </g>
-      <text x="4" y="12" class="axis">max {@top}</text>
+      <text x="4" y="12" class="axis">{gettext("max %{count}", count: @top)}</text>
     </svg>
     """
   end
@@ -160,88 +168,98 @@ defmodule LagrangeConsoleWeb.DeliveryLive do
       projects={@projects}
     >
       <div class="filters">
-        <label>Range</label>
+        <label>{gettext("Range")}</label>
         <Parts.ranges path="/delivery" range={elem(@range, 0)} ranges={LivePage.ranges()} />
       </div>
-      <p :if={@delivery == nil} class="muted" id="delivery-loading">Reading the range's events.</p>
+      <p :if={@delivery == nil} class="muted" id="delivery-loading">
+        {gettext("Reading the range's events.")}
+      </p>
       <%= if @delivery do %>
         <div class="kpis wide">
           <.kpi
             id="lead-time"
-            label="Lead time, approval to landed"
+            label={gettext("Lead time, approval to landed")}
             value={with %{p50: m} <- @delivery.lead, do: Waits.age(m * 60)}
             sub={lead_p90(@delivery.lead)}
           />
           <.kpi
             id="landed-per-day"
-            label="Tasks landed per day"
+            label={gettext("Tasks landed per day")}
             value={
               is_number(@delivery.per_day) &&
                 :erlang.float_to_binary(@delivery.per_day / 1, decimals: 1)
             }
-            sub="from task_landed events"
+            sub={gettext("from task_landed events")}
           />
           <.kpi
             id="first-pass"
-            label="First pass"
+            label={gettext("First pass")}
             value={
               @delivery.first_pass.total > 0 &&
                 Figures.percent(@delivery.first_pass.first / @delivery.first_pass.total)
             }
-            sub={"#{@delivery.first_pass.total} attempts"}
+            sub={ngettext("%{count} attempt", "%{count} attempts", @delivery.first_pass.total)}
           />
           <.kpi
             id="real-reds"
-            label="Reds that were real"
+            label={gettext("Reds that were real")}
             value={
               Delivery.share(@delivery.reds, "defect") &&
                 Figures.percent(Delivery.share(@delivery.reds, "defect"))
             }
-            sub={"#{@delivery.reds.total} reds"}
+            sub={ngettext("%{count} red", "%{count} reds", @delivery.reds.total)}
           />
           <.kpi
             id="false-reds"
-            label="False reds"
+            label={gettext("False reds")}
             value={
               Delivery.share(@delivery.reds, "false") &&
                 Figures.percent(Delivery.share(@delivery.reds, "false"))
             }
-            sub="flaky or overload"
+            sub={gettext("flaky or overload")}
           />
-          <.kpi id="returns" label="Train returns per change" value={returns(@delivery.changes)} />
+          <.kpi
+            id="returns"
+            label={gettext("Train returns per change")}
+            value={returns(@delivery.changes)}
+          />
           <.kpi
             id="tokens-per-task"
-            label="Tokens per landed task"
+            label={gettext("Tokens per landed task")}
             value={with n when is_number(n) <- per_task(@delivery.models), do: Parts.tokens(n)}
           />
-          <.kpi id="questions" label="Questions per change" value={:not_collected} />
+          <.kpi id="questions" label={gettext("Questions per change")} value={:not_collected} />
           <.kpi
             id="scrs"
-            label="SCRs per change"
+            label={gettext("SCRs per change")}
             value={:not_collected}
-            sub="and tasks rewritten after start"
+            sub={gettext("and tasks rewritten after start")}
           />
           <.kpi
             id="lane-setup"
-            label="Lane setup"
+            label={gettext("Lane setup")}
             value={with %{p50: s} <- @delivery.lane_setup, do: secs(s)}
-            sub="lane.new, median"
+            sub={gettext("lane.new, median")}
           />
           <.kpi
             id="compile"
-            label="Compile"
+            label={gettext("Compile")}
             value={with %{p50: s} <- @delivery.compile, do: secs(s)}
-            sub="compile step, median"
+            sub={gettext("compile step, median")}
           />
         </div>
 
         <div class="two">
           <div class="panel" id="reds">
             <div class="ph">
-              <h2>Reds by cause</h2><span class="sub">per day; flaky = passed on rerun of the same tree</span>
+              <h2>{gettext("Reds by cause")}</h2><span class="sub">{gettext(
+                "per day; flaky = passed on rerun of the same tree"
+              )}</span>
             </div>
             <div class="legend">
-              <span :for={c <- @causes} data-series={c}><i style={"background:var(#{colors()[c]})"}></i>{c} {@delivery.reds.causes[
+              <span :for={c <- @causes} data-series={c}><i style={"background:var(#{colors()[c]})"}></i>{cause(
+                c
+              )} {@delivery.reds.causes[
                 c
               ]}</span>
             </div>
@@ -250,13 +268,17 @@ defmodule LagrangeConsoleWeb.DeliveryLive do
               days={Enum.map(@delivery.days, &{&1.day, &1.reds.causes})}
               series={@causes}
               colors={colors()}
-              label="reds per day by cause"
+              label={gettext("reds per day by cause")}
             />
-            <p :if={@causes == []} class="muted"><Parts.miss /> no red gate run in this range</p>
+            <p :if={@causes == []} class="muted">
+              <Parts.miss /> {gettext("no red gate run in this range")}
+            </p>
           </div>
           <div class="panel" id="tokens">
             <div class="ph">
-              <h2>Tokens by model</h2><span class="sub">per day, from agent usage</span>
+              <h2>{gettext("Tokens by model")}</h2><span class="sub">{gettext(
+                "per day, from agent usage"
+              )}</span>
             </div>
             <div class="legend">
               <span :for={m <- @models} data-series={m}><i style={"background:var(#{@model_colors[m]})"}></i>{m}</span>
@@ -271,23 +293,31 @@ defmodule LagrangeConsoleWeb.DeliveryLive do
               }
               series={@models}
               colors={@model_colors}
-              label="tokens per day by model"
+              label={gettext("tokens per day by model")}
             />
-            <p :if={@models == []} class="muted"><Parts.miss /> no agent usage in this range</p>
+            <p :if={@models == []} class="muted">
+              <Parts.miss /> {gettext("no agent usage in this range")}
+            </p>
           </div>
         </div>
 
         <div class="panel" id="setup">
           <div class="ph">
-            <h2>Lane setup and compile</h2><span class="sub">setup = worktree, deps and _build copy, session hook; compile from the compile step</span>
+            <h2>{gettext("Lane setup and compile")}</h2><span class="sub">
+              {gettext(
+                "setup = worktree, deps and _build copy, session hook; compile from the compile step"
+              )}
+            </span>
           </div>
           <div class="tbl">
             <table class="t">
               <thead>
                 <tr>
-                  <th>Day</th><th class="num">Lane setup p50</th><th class="num">p90</th><th class="num">
-                    Compile p50
-                  </th><th class="num">p90</th>
+                  <th>{gettext("Day")}</th>
+                  <th class="num">{gettext("Lane setup p50")}</th>
+                  <th class="num">{gettext("p90")}</th>
+                  <th class="num">{gettext("Compile p50")}</th>
+                  <th class="num">{gettext("p90")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -313,18 +343,20 @@ defmodule LagrangeConsoleWeb.DeliveryLive do
 
         <div class="panel" id="per-change">
           <div class="ph">
-            <h2>Per change</h2><span class="sub">changes with a landed task</span>
+            <h2>{gettext("Per change")}</h2><span class="sub">{gettext("changes with a landed task")}</span>
           </div>
           <p :if={@delivery.changes in [:not_collected, []]} class="muted">
-            <Parts.miss /> no task landed in this range
+            <Parts.miss /> {gettext("no task landed in this range")}
           </p>
           <div :if={is_list(@delivery.changes) and @delivery.changes != []} class="tbl">
             <table class="t">
               <thead>
                 <tr>
-                  <th>Change</th><th class="num">Landed</th><th class="num">Lead time</th><th class="num">
-                    First pass
-                  </th><th class="num">Returns</th>
+                  <th>{gettext("Change")}</th>
+                  <th class="num">{gettext("Landed")}</th>
+                  <th class="num">{gettext("Lead time")}</th>
+                  <th class="num">{gettext("First pass")}</th>
+                  <th class="num">{gettext("Returns")}</th>
                 </tr>
               </thead>
               <tbody>
