@@ -131,6 +131,26 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
     refute File.exists?(ctx.log)
   end
 
+  test "a subagent's start and stop are agent_run events", ctx do
+    {_, 0} = System.cmd("git", ["init", "-q", ctx.project])
+    input = %{session_id: "s1", agent_id: "a1", agent_type: "Explore", cwd: ctx.project}
+
+    assert {_, 0} = hook("agent-run.sh", Map.put(input, :hook_event_name, "SubagentStart"), ctx)
+    assert {_, 0} = hook("agent-run.sh", Map.put(input, :hook_event_name, "SubagentStop"), ctx)
+
+    events = Gatehouse.Events.read(ctx.project, with_test: true)
+
+    assert [
+             %{"kind" => "agent_run", "data" => %{"phase" => "start"} = start} = first,
+             %{"kind" => "agent_run", "data" => %{"phase" => "stop", "agent" => "a1"}}
+           ] = events
+
+    assert %{"agent" => "a1", "agent_type" => "Explore", "session" => "s1"} = start
+    assert {:ok, _at, 0} = DateTime.from_iso8601(first["at"])
+    assert first["actor"] == "person"
+    assert is_binary(first["id"])
+  end
+
   test "the skills name no path of one repository" do
     files =
       Path.wildcard(Path.join(@package, "usage-rules/skills/*/SKILL.md")) ++
