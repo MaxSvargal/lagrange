@@ -13,7 +13,8 @@ defmodule LagrangeGen.TestHygiene do
   case's `async: false` with no `reason:`, `testing/FR-1098`) or `{:setup, []}` (a
   `setup` that ignores its context and calls a `tests: [fixture_builders:]`
   builder, `testing/FR-1100`). `trees` is `:tests` or `{:clock, globs}`, each
-  glob relative to a project. Plain Elixir, no dependency.
+  glob relative to a project. A row with `kit: false` names a remedy outside
+  the test kit, so the kit surface check skips it. Plain Elixir, no dependency.
   """
   @moduledoc tier: :public
 
@@ -153,7 +154,8 @@ defmodule LagrangeGen.TestHygiene do
       hint:
         "listed in the link and tmp_dir seams; a link left in a `tmp_dir` loops every walk that follows it",
       anchor: "lifecycle-in-the-test",
-      since: "bound-the-gate-and-test-load"
+      since: "bound-the-gate-and-test-load",
+      kit: false
     },
     %{
       name: :git_init_branch,
@@ -162,7 +164,8 @@ defmodule LagrangeGen.TestHygiene do
       instead: "git init -b main",
       hint: "or `--initial-branch=main`; a host's `init.defaultBranch` must not pick the branch",
       anchor: "hermetic",
-      since: "keep-the-hosts-git-config-out-of-tests"
+      since: "keep-the-hosts-git-config-out-of-tests",
+      kit: false
     },
     %{
       name: :sync_no_reason,
@@ -192,6 +195,7 @@ defmodule LagrangeGen.TestHygiene do
   @url ~r{\b(?:https?|wss?)://(?:[^@/\s"'#]+@)?(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9.\-]+)}
 
   @type row :: %{
+          optional(:kit) => false,
           name: atom(),
           match: tuple(),
           trees: :tests | {:clock, [String.t()]},

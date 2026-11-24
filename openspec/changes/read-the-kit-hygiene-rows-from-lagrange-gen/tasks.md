@@ -8,7 +8,7 @@
 
 ## 3. Decide each real rule
 
-- [ ] 3.1 After 2.1, apply design D3: add `:sandbox` and `:sync_no_reason` to the `replaces:` of the `use LagrangeTestKit.DataCase` row of `LagrangeTestKit`'s `@surface` and regenerate its README table with `mix run --no-start -e 'Ops.KitSurface.write_kit_readme()'`; add `kit: false` to the `:link` row of `LagrangeGen.TestHygiene` and the optional `kit` key to its `@type row` and moduledoc; mark `link` "(not kit-facing)" in the rule table of `docs/agents/testing-practices.md`; add one CHANGELOG line to `packages/lagrange_gen` and one to `packages/lagrange_test_kit`. Verify "the real kit passes its own check" passes with no change to that test, and `packages/lagrange_gen/test/lagrange_gen/test_hygiene_sandbox_test.exs` still passes. Oracle: removing `:sandbox` from the DataCase row brings back exactly the `sandbox` finding. {tokens: 30000}
+- [ ] 3.1 After 2.1, apply design D3: add `:sandbox` and `:sync_no_reason` to the `replaces:` of the `use LagrangeTestKit.DataCase` row of `LagrangeTestKit`'s `@surface` and regenerate its README table with `mix run --no-start -e 'Ops.KitSurface.write_kit_readme()'`; add `kit: false` to the `:link` and `:git_init_branch` rows of `LagrangeGen.TestHygiene` and the optional `kit` key to its `@type row` and moduledoc; mark `link` "(not kit-facing)" in the rule table of `docs/agents/testing-practices.md`; add one CHANGELOG line to `packages/lagrange_gen` and one to `packages/lagrange_test_kit`. Verify "the real kit passes its own check" passes with no change to that test, and `packages/lagrange_gen/test/lagrange_gen/test_hygiene_sandbox_test.exs` still passes. Oracle: removing `:sandbox` from the DataCase row brings back exactly the `sandbox` finding. {tokens: 30000}
 
 ## 4. Gates
 

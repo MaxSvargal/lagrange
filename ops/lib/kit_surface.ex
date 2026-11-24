@@ -17,14 +17,16 @@ defmodule Ops.KitSurface do
   @doc """
   The findings of the test kit's surface check (`testing/FR-055`), each
   `%{file, line, message}`. Options: `root:`, `kit:` (the package),
-  `hygiene:` (the file of `LagrangeGen.TestHygiene` rows, `nil` to skip) and
+  `hygiene:` (the rows module, or a file of row literals, `nil` to skip; by
+  default the `rows:` of `source_rules: [hygiene:]` in the root's
+  `.gatehouse.exs`) and
   `practices:` (the page whose `{#anchor}`s rows name, `nil` to skip).
   """
   @spec kit(keyword()) :: [%{file: String.t(), line: pos_integer() | nil, message: String.t()}]
   def kit(opts \\ []) do
     root = Keyword.get(opts, :root, @root)
     kit = Keyword.get(opts, :kit, Path.join(root, @kit_dir))
-    hygiene = Keyword.get_lazy(opts, :hygiene, fn -> hygiene_file(root) end)
+    hygiene = Keyword.get_lazy(opts, :hygiene, fn -> configured_rows(root) end)
     practices = Keyword.get(opts, :practices, Path.join(root, @practices_doc))
     source = Path.join(kit, "lib/lagrange_test_kit.ex")
 
@@ -217,14 +219,19 @@ defmodule Ops.KitSurface do
   defp entry_name({:tag, tag}), do: "@tag #{inspect(tag)}"
   defp entry_name({module, name, arity}), do: "#{inspect(module)}.#{name}/#{arity}"
 
-  defp hygiene_file(root) do
-    root
-    |> Path.join("packages/*/lib/**/test_hygiene.ex")
-    |> Path.wildcard()
-    |> List.first()
+  defp configured_rows(root) do
+    case Gatehouse.Config.section(:source_rules, root)[:hygiene] do
+      hygiene when is_list(hygiene) -> hygiene[:rows]
+      _none -> nil
+    end
   end
 
   defp hygiene_findings(nil, _rows, _root), do: []
+
+  defp hygiene_findings(module, rows, _root) when is_atom(module) do
+    rules = for rule <- module.rules(), do: {rule.name, rule.instead, rule[:kit]}
+    rule_findings(rules, rows, inspect(module))
+  end
 
   defp hygiene_findings(path, rows, root) do
     {_ast, rules} =
@@ -233,26 +240,35 @@ defmodule Ops.KitSurface do
       |> Macro.prewalk([], fn
         {:%{}, _, pairs} = node, acc when is_list(pairs) ->
           if Keyword.keyword?(pairs) and is_binary(pairs[:instead]) and is_atom(pairs[:name]),
-            do: {node, [{pairs[:name], pairs[:instead]} | acc]},
+            do: {node, [{pairs[:name], pairs[:instead], pairs[:kit]} | acc]},
             else: {node, acc}
 
         node, acc ->
           {node, acc}
       end)
 
-    for {rule, instead} <- Enum.reverse(rules),
+    rule_findings(Enum.reverse(rules), rows, relative(path, root))
+  end
+
+  defp rule_findings(rules, rows, file) do
+    for {rule, instead, kit} <- rules,
+        kit != false,
+        not replaced?(rule, rows),
         not on_surface?(instead, rows),
         do: %{
-          file: relative(path, root),
+          file: file,
           line: nil,
           message:
             "hygiene rule #{inspect(rule)} names #{instead} instead, which is not on the kit's surface"
         }
   end
 
-  defp on_surface?("@tag " <> tag, rows),
-    do:
-      Enum.any?(rows, &(&1.entry == {:tag, tag |> String.trim_leading(":") |> String.to_atom()}))
+  defp replaced?(rule, rows), do: Enum.any?(rows, &(rule in Map.get(&1, :replaces, [])))
+
+  defp on_surface?("@tag " <> tag, rows) do
+    [name | _value] = tag |> String.trim_leading(":") |> String.split(~r/[:\s]/, parts: 2)
+    Enum.any?(rows, &(&1.entry == {:tag, String.to_atom(name)}))
+  end
 
   defp on_surface?("use " <> module, rows),
     do: Enum.any?(rows, &(&1.entry == {:use, Module.concat([module])}))
