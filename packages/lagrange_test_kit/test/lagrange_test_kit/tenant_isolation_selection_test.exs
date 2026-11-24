@@ -101,6 +101,17 @@ defmodule LagrangeTestKit.TenantIsolationSelectionTest do
     assert Enum.all?(checked, &match?({KitTest.AttributeKept, _}, &1))
   end
 
+  @tag subject: "testing/FR-296/a-policy-that-hides-the-tenants-own-row"
+  test "a read whose policy hides its own tenant's row is listed as skipped, by name" do
+    {%{checked: checked, skipped: skipped}, printed} =
+      with_io(fn -> TenantIsolation.assert_isolated([KitTest.GlobalReads]) end)
+
+    refute {KitTest.StrangersOrder, :read} in checked
+
+    assert {KitTest.StrangersOrder, ":read does not reach its own tenant's row"} in skipped
+    assert printed =~ "skipped KitTest.StrangersOrder: :read does not reach its own tenant's row"
+  end
+
   defp failure(fun) do
     {error, _skipped} = with_io(fn -> assert_raise ExUnit.AssertionError, fun end)
     error

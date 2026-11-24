@@ -97,6 +97,63 @@ defmodule KitTest.LeakyOrder do
   end
 end
 
+defmodule KitTest.GlobalReads do
+  @moduledoc false
+  use Ash.Domain, validate_config_inclusion?: false
+
+  resources do
+    resource(KitTest.Attachment)
+    resource(KitTest.StrangersOrder)
+  end
+end
+
+defmodule KitTest.Attachment do
+  @moduledoc "An attachment whose named read may run without a tenant."
+  use KitTest.AttributeRows, domain: KitTest.GlobalReads
+
+  actions do
+    read :in_folder do
+      multitenancy(:allow_global)
+    end
+  end
+end
+
+defmodule KitTest.StrangersOrder do
+  @moduledoc "An order whose read policy admits only another tenant's rows."
+  use Ash.Resource,
+    domain: KitTest.GlobalReads,
+    data_layer: Ash.DataLayer.Ets,
+    authorizers: [Ash.Policy.Authorizer]
+
+  ets do
+    private?(true)
+  end
+
+  multitenancy do
+    strategy(:attribute)
+    attribute(:tenant_id)
+  end
+
+  attributes do
+    uuid_primary_key(:id)
+    attribute(:tenant_id, :uuid, public?: true)
+  end
+
+  actions do
+    defaults([:read, :create])
+  end
+
+  policies do
+    policy action_type(:create) do
+      authorize_if(always())
+    end
+
+    policy action_type(:read) do
+      authorize_if(expr(tenant_id != ^context(:tenant_id)))
+    end
+  end
+end
+
 defmodule KitTest.NoTenants do
   @moduledoc "A domain no tenant holds a row of."
   use Ash.Domain, validate_config_inclusion?: false

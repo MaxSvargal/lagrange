@@ -66,6 +66,13 @@
 ## 7. RESHER's faults
 
 - [ ] 7.1 Map each of RESHER's ten faults of 2026-11-06 to the scenario above whose oracle reproduces it, or to `proposal.md`'s Non-Goals for the five declaration-rule faults; verify no fault outside the Non-Goals is left without a scenario.
+  The faults are the ten rows of RESHER commit 577cce87, `openspec/changes/151-move-onto-lagrange-platform/design.md`:
+  faults 1 to 5 (a resource without history, a resource that skips the product's `use`, a resource without policies, a mistyped permission key, row-level security not forced) are declaration rules, in the Non-Goals;
+  fault 6 (a journal read bypasses the tenant): `testing/FR-1086/S1`, `KitTest.LeakyOrder`, and `testing/FR-296/S3`;
+  fault 8 (a folder read allows the global mode): `testing/FR-1086/S1`, `KitTest.Attachment`, at packages/lagrange_test_kit/test/lagrange_test_kit/tenant_required_test.exs "a read that may run globally fails naming it";
+  fault 9 (every signed-in member is sent to change the password): `verification/FR-060/S3`;
+  fault 10 (the current session's label is removed): `verification/FR-034/S5`, whose journey expects the text `Current session`; the label removed from the fixture screen fails packages/lagrange_test_kit_web/test/lagrange/test_kit/journey/product_screen_test.exs "a product's own control is pressed: ends_the_other_session".
+  Open: fault 7 (the labels' read policy lets strangers through) has two readings, and one has no scenario that fails; `scr/002-fault-7-has-no-scenario-that-fails.md` asks.
 
 ## 8. Gates
 

@@ -94,4 +94,16 @@ defmodule LagrangeTestKit.TenantRequiredTest do
     refute Enum.any?(checked, &match?({KitTest.Shared, _}, &1))
     assert output =~ "tenant required: KitTest.Shared is global, readable without a tenant"
   end
+
+  @tag scenario: "testing/FR-1086/S1"
+  @tag subject: "testing/FR-1086/S1/a-read-that-allows-global"
+  test "a read that may run globally fails naming it" do
+    error =
+      assert_raise ExUnit.AssertionError, fn ->
+        TenantIsolation.assert_tenant_required([KitTest.GlobalReads])
+      end
+
+    assert error.message =~ "KitTest.Attachment :in_folder answered without a tenant"
+    refute error.message =~ "KitTest.Attachment :read "
+  end
 end

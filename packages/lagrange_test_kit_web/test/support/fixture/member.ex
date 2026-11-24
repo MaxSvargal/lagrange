@@ -73,6 +73,7 @@ defmodule Lagrange.TestKitWeb.Fixture.SessionsLive do
       <p>{length(@sessions)} {if length(@sessions) == 1, do: "session", else: "sessions"}</p>
       <div :for={session <- @sessions} data-part="session">
         <p>{session.name}</p>
+        <span :if={session.current?}>Current session</span>
         <button :if={not session.current?} phx-click="end_session" phx-value-id={session.id}>
           End session
         </button>

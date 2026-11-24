@@ -43,7 +43,7 @@ defmodule Lagrange.TestKit.Journey.ProductScreenTest do
     journey :ends_the_other_session do
       actor :member
       visit "/members/sessions"
-      expect shows: [text: "2 sessions"], hides: [text: "1 session"]
+      expect shows: [text: "2 sessions", text: "Current session"], hides: [text: "1 session"]
       press text: "End session"
       expect shows: [text: "1 session"], hides: [text: "End session"]
     end
