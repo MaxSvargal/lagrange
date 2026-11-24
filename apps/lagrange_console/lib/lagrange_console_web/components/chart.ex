@@ -45,7 +45,8 @@ defmodule LagrangeConsoleWeb.Chart do
       "done" => gettext("done"),
       "running" => gettext("running"),
       "approved" => gettext("approved"),
-      "draft" => gettext("draft")
+      "draft" => gettext("draft"),
+      "unit_GB" => gettext("GB")
     }
   end
 

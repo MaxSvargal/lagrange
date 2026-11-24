@@ -34,7 +34,7 @@
   Caught-by: monitoring-console/FR-030/S1
   Fault-injection: apps/lagrange_console/lib/lagrange_console_web/format.ex -- the month taken from `Calendar.strftime(at, "%b")`
   Caught-by: monitoring-console/FR-030/S2
-- [ ] 3.2 Write `monitoring-console/FR-030/S3` first in `apps/lagrange_console/test/lagrange_console_web/chart_test.exs` (reads the script file); red on the base, whose script holds `"estimate, tokens (log)"` and `toLocaleString(undefined`. Then pass `words` in `Chart.plot/1`'s `data-plot` and the `chart-load` event, and make `console.js` read them and format with `Intl` for `document.documentElement.lang` (design D5). Verify S3 and `monitoring-console/FR-006`'s chart tests. Fault-injection plan: keep `toLocaleString(undefined` in the line chart's number format; S3 fails. {tokens: 35000}
+- [x] 3.2 Write `monitoring-console/FR-030/S3` first in `apps/lagrange_console/test/lagrange_console_web/chart_test.exs` (reads the script file); red on the base, whose script holds `"estimate, tokens (log)"` and `toLocaleString(undefined`. Then pass `words` in `Chart.plot/1`'s `data-plot` and the `chart-load` event, and make `console.js` read them and format with `Intl` for `document.documentElement.lang` (design D5). Verify S3 and `monitoring-console/FR-006`'s chart tests. Fault-injection plan: keep `toLocaleString(undefined` in the line chart's number format; S3 fails. {tokens: 35000}
   Fault-injection: apps/lagrange_console/priv/static/assets/console.js -- the gantt tooltip keeps the literal " · critical path"
   Caught-by: monitoring-console/FR-030/S3
 

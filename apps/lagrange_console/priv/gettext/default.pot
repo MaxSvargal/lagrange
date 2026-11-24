@@ -554,6 +554,11 @@ msgstr ""
 msgid "Fullest account"
 msgstr ""
 
+#: lib/lagrange_console_web/components/chart.ex
+#, elixir-autogen, elixir-format
+msgid "GB"
+msgstr ""
+
 #: lib/lagrange_console_web/live/metrics_live.ex
 #, elixir-autogen, elixir-format
 msgid "Gate runs"

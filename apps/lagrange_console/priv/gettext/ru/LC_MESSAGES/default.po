@@ -622,6 +622,11 @@ msgstr "Доля из прошлых результатов"
 msgid "Fullest account"
 msgstr "Самая загруженная подписка"
 
+#: lib/lagrange_console_web/components/chart.ex
+#, elixir-autogen, elixir-format
+msgid "GB"
+msgstr "ГБ"
+
 #: lib/lagrange_console_web/live/metrics_live.ex
 #, elixir-autogen, elixir-format
 msgid "Gate runs"

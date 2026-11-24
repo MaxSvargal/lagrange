@@ -84,4 +84,27 @@ defmodule LagrangeConsoleWeb.ChartTest do
 
     assert has_element?(view, ".empty")
   end
+
+  @script Path.expand("../../priv/static/assets/console.js", __DIR__)
+  @status_keys ~w(done running approved draft)
+
+  @tag scenario: "monitoring-console/FR-030/S3"
+  test "the chart script holds no English word and no browser locale" do
+    script = File.read!(@script)
+
+    words =
+      Gettext.with_locale(LagrangeConsoleWeb.Gettext, "en", fn ->
+        LagrangeConsoleWeb.Chart.words()
+      end)
+
+    for {key, word} <- words, key not in @status_keys do
+      refute String.contains?(script, ~s("#{word}")), "the script holds \"#{word}\""
+
+      if String.contains?(word, " "),
+        do: refute(String.contains?(script, word), "the script holds #{word}")
+    end
+
+    refute script =~ "toLocaleString(undefined"
+    assert script =~ "document.documentElement.lang"
+  end
 end

@@ -1,26 +1,37 @@
 (function () {
   const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
+  const lang = () => document.documentElement.lang || "en";
+
   const number = (v, digits) =>
-    Number(v).toLocaleString(undefined, { maximumFractionDigits: digits });
+    new Intl.NumberFormat(lang(), { maximumFractionDigits: digits }).format(Number(v));
+
+  const moment = (options) => (ms) => new Intl.DateTimeFormat(lang(), options).format(new Date(ms));
+
+  const clock = moment({ hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "UTC" });
+  const midnight = moment({ month: "short", day: "numeric", timeZone: "UTC" });
+  const tick = (ms) => (ms % 86400000 === 0 ? midnight(ms) : clock(ms));
 
   const label = (unit, digits) => (v) => (unit ? `${number(v, digits)} ${unit}` : number(v, digits));
 
-  const option = (title, resolution, points, unit) => ({
+  const option = (title, resolution, points, unit, words) => {
+    const shown = (words && words[`unit_${unit}`]) || unit;
+    return {
     animation: false,
     color: [css("--c1"), css("--c2"), css("--c3")],
     textStyle: { color: css("--fg") },
     grid: { left: 8, right: 16, top: 24, bottom: 8, containLabel: true },
-    tooltip: { trigger: "axis", confine: true, valueFormatter: label(unit, 1) },
-    xAxis: { type: "time", axisLabel: { color: css("--muted"), hideOverlap: true } },
+    tooltip: { trigger: "axis", confine: true, valueFormatter: label(shown, 1) },
+    xAxis: { type: "time", axisLabel: { color: css("--muted"), hideOverlap: true, formatter: tick } },
     yAxis: {
       type: "value",
       max: unit === "%" ? 100 : null,
-      axisLabel: { color: css("--muted"), formatter: label(unit, 1) },
+      axisLabel: { color: css("--muted"), formatter: label(shown, 1) },
       splitLine: { lineStyle: { color: css("--line") } },
     },
     series: [{ name: title || resolution, type: "line", showSymbol: false, data: points }],
-  });
+    };
+  };
 
   const spark = ({ points }) => ({
     animation: false,
@@ -32,7 +43,7 @@
     ],
   });
 
-  const scatter = ({ points }) => {
+  const scatter = ({ points, words }) => {
     const values = points.flatMap((p) => [p.estimate, p.value]);
     const lo = Math.min(...values) / 1.5;
     const hi = Math.max(...values) * 1.5;
@@ -58,10 +69,10 @@
         trigger: "item",
         confine: true,
         formatter: (p) =>
-          `${p.name}: estimate ${tokens(p.value[0])}, ${p.seriesName} ${tokens(p.value[1])}`,
+          `${p.name}: ${words.estimate} ${tokens(p.value[0])}, ${p.seriesName} ${tokens(p.value[1])}`,
       },
-      xAxis: axis("estimate, tokens (log)"),
-      yAxis: axis("actual, tokens (log)"),
+      xAxis: axis(words.estimate_axis),
+      yAxis: axis(words.actual_axis),
       series: [
         {
           type: "line",
@@ -71,14 +82,14 @@
           lineStyle: { color: css("--muted"), width: 1 },
         },
         {
-          name: "actual",
+          name: words.actual,
           type: "scatter",
           symbolSize: 10,
           itemStyle: { color: css("--ok") },
           data: points.filter((p) => p.done).map(item),
         },
         {
-          name: "projected",
+          name: words.projected,
           type: "scatter",
           symbolSize: 10,
           itemStyle: { color: "transparent", borderColor: css("--accent"), borderWidth: 1.5 },
@@ -90,7 +101,7 @@
 
   const short = (text, max) => (text.length > max ? text.slice(0, max - 1) + "…" : text);
 
-  const gantt = ({ rows, links, now, shown }, el) => {
+  const gantt = ({ rows, links, now, shown, words }, el) => {
     const index = new Map(rows.map((r, i) => [r.name, i]));
     const max = el.clientWidth < 600 ? 22 : 44;
     const style = (row, part) => {
@@ -132,7 +143,8 @@
       };
     };
 
-    const day = (ms) => new Date(ms).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    const day = moment({ month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "UTC" });
+    const date = moment({ month: "short", day: "numeric", timeZone: "UTC" });
     const scroll = rows.length > shown;
     const ctx = document.createElement("canvas").getContext("2d");
     ctx.font = `11px ${css("--sans") || "sans-serif"}`;
@@ -150,7 +162,7 @@
         textStyle: { color: css("--fg"), fontSize: 12 },
         formatter: (p) => {
           const r = p.seriesName === "changes" && rows[p.value[2]];
-          return r ? `<b>${r.name}</b><br>${r.kind}${r.critical ? " · critical path" : ""}${r.waiting ? " · waits on an unfinished change" : ""}<br>${day(r.start)} → ${day(r.end)}` : "";
+          return r ? `<b>${r.name}</b><br>${words[r.kind] || r.kind}${r.critical ? ` · ${words.critical}` : ""}${r.waiting ? ` · ${words.waiting}` : ""}<br>${day(r.start)} → ${day(r.end)}` : "";
         },
       },
       dataZoom: scroll
@@ -162,7 +174,7 @@
       xAxis: {
         type: "time",
         position: "top",
-        axisLabel: { color: css("--muted"), hideOverlap: true, fontSize: 10.5 },
+        axisLabel: { color: css("--muted"), hideOverlap: true, fontSize: 10.5, formatter: date },
         axisLine: { show: false },
         splitLine: { show: true, lineStyle: { color: css("--line"), opacity: 0.5 } },
       },
@@ -192,7 +204,7 @@
           markLine: {
             silent: true,
             symbol: "none",
-            label: { formatter: "now", color: css("--muted"), fontSize: 10 },
+            label: { formatter: words.now, color: css("--muted"), fontSize: 10 },
             lineStyle: { color: css("--fg"), opacity: 0.45, type: "solid" },
             data: [{ xAxis: now }],
           },
@@ -223,10 +235,10 @@
       this.resize = () => this.chart && this.chart.resize();
       window.addEventListener("resize", this.resize);
       if (this.el.dataset.plot) return this.plot();
-      this.handleEvent("chart-load", ({ id, title, resolution, points, unit }) => {
+      this.handleEvent("chart-load", ({ id, title, resolution, points, unit, words }) => {
         if (id !== this.el.dataset.chart) return;
         this.points = points;
-        if (this.chart) this.chart.setOption(option(title, resolution, points, unit), true);
+        if (this.chart) this.chart.setOption(option(title, resolution, points, unit, words), true);
       });
       this.handleEvent("chart-append", ({ id, points }) => {
         if (id !== this.el.dataset.chart || points.length === 0) return;
