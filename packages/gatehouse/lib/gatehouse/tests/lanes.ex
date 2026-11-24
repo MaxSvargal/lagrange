@@ -12,6 +12,7 @@ defmodule Gatehouse.Tests.Lanes do
 
   alias Gatehouse.Tests.Affected
   alias Gatehouse.Tests.BuildRegistry
+  alias Gatehouse.Tests.DepBuilds
   alias Gatehouse.Tests.DirCompiles
   alias Gatehouse.Tests.ItemMerge
   alias Gatehouse.Tests.LaneTotals
@@ -1952,6 +1953,8 @@ defmodule Gatehouse.Tests.Lanes do
       |> Enum.reject(fn {key, _} -> key in ["MIX_TEST_PARTITION", "GATEHOUSE_ACTOR"] end)
       |> Enum.concat([{"MIX_ENV", "test"}, {"GATEHOUSE_ACTOR", nil}, {"MIX_TEST_PARTITION", nil}])
       |> Enum.uniq_by(&elem(&1, 0))
+
+    DepBuilds.mark_stale(Path.expand(app_dir, root), env)
 
     # Through the shell, so `mix` is the one the lane's own PATH finds.
     case System.cmd("/bin/sh", ["-c", ~S(exec "$@"), "sh", "mix", "compile" | strict],

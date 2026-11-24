@@ -2,6 +2,7 @@ defmodule Ops.Gates.Runs do
   @moduledoc "The step and fix bodies `Ops.Gates` names that are not a single Mix task (`verification/FR-044`)."
 
   alias Gatehouse.Tests.BuildRegistry
+  alias Gatehouse.Tests.DepBuilds
 
   @root Path.expand("../../..", __DIR__)
   @boundary_warning ~r/^.*warning: .*(?:not included in any boundary|forbidden reference|is not exported by its owner boundary|unknown boundary).*$(?:\n  \S.*$)*/m
@@ -105,6 +106,8 @@ defmodule Ops.Gates.Runs do
   defp built(result, _dirs), do: result
 
   defp compile_package(project, root, env) do
+    DepBuilds.mark_stale(Path.join(root, project), env)
+
     {output, status} =
       System.cmd("mix", ["compile", "--no-protocol-consolidation" | force(root, project)],
         cd: Path.join(root, project),
@@ -369,6 +372,8 @@ defmodule Ops.Gates.Runs do
   end
 
   defp compile_alone(project, root, env) do
+    DepBuilds.mark_stale(Path.join(root, project), env)
+
     {output, status} =
       System.cmd("mix", ["compile", "--warnings-as-errors"],
         cd: Path.join(root, project),
