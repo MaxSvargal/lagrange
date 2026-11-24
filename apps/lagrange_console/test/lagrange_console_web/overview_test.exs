@@ -105,6 +105,82 @@ defmodule LagrangeConsoleWeb.OverviewTest do
     assert count(html, "#deploys .miss") == 0
   end
 
+  @tag scenario: "monitoring-console/FR-022/S1"
+  test "Cheap checks lists the landing entry's steps with their times", %{conn: conn} do
+    dev1 = source("dev1") |> received()
+    t0 = DateTime.add(DateTime.utc_now(), -600)
+    key = "land.entry/lagrange/land/x"
+    entry = %{"position" => 1, "change" => "c1", "branch" => "land/x"}
+
+    for {step, offset} <- [{"rebase", 0}, {"compile", 120}, {"proof", 300}] do
+      at = DateTime.add(t0, offset)
+      value = Map.merge(entry, %{"status" => "landing", "step" => step})
+      state(dev1, key, Map.put(value, "step_at", DateTime.to_iso8601(at)), at)
+    end
+
+    html = conn |> operator_conn() |> get(~p"/") |> html_response(200)
+    checks = ~s(#landing [data-repo="lagrange"] [data-checks])
+
+    assert text(html, ~s(#{checks} [data-check="rebase"] [data-time])) == "2 min"
+    assert text(html, ~s(#{checks} [data-check="compile"] [data-time])) == "3 min"
+    assert text(html, ~s(#{checks} [data-current])) =~ "proof"
+    assert count(html, ~s(#landing .miss)) == 0
+  end
+
+  @tag scenario: "monitoring-console/FR-022/S2"
+  test "Recent shows each landing's outcome", %{conn: conn} do
+    dev1 = source("dev1") |> received()
+    t0 = DateTime.add(DateTime.utc_now(), -3600)
+    queued = %{"status" => "queued", "position" => 1, "change" => "c1"}
+
+    for {branch, closing, offset} <- [
+          {"land/a", %{"status" => "landed", "branch" => "land/a"}, 600},
+          {"land/b",
+           %{
+             "status" => "waiting",
+             "branch" => "land/b",
+             "step" => "proof",
+             "finding" => "2_tests_failed"
+           }, 1200}
+        ] do
+      state(dev1, "land.entry/lagrange/#{branch}", queued, t0)
+      state(dev1, "land.entry/lagrange/#{branch}", closing, DateTime.add(t0, offset))
+    end
+
+    html = conn |> operator_conn() |> get(~p"/") |> html_response(200)
+    recent = ~s(#landing [data-repo="lagrange"] [data-recent])
+
+    assert [
+             {"land/b", "waiting"},
+             {"land/a", "landed"}
+           ] =
+             html
+             |> LazyHTML.from_document()
+             |> LazyHTML.query("#{recent} li")
+             |> Enum.map(
+               &{LazyHTML.attribute(&1, "data-branch") |> hd(),
+                LazyHTML.attribute(&1, "data-outcome") |> hd()}
+             )
+
+    assert text(html, ~s(#{recent} [data-branch="land/b"])) =~ "proof"
+    assert text(html, ~s(#{recent} [data-branch="land/b"])) =~ "2_tests_failed"
+    refute text(html, ~s(#{recent} [data-branch="land/b"])) =~ "landed"
+  end
+
+  test "empty land columns say what they wait for", %{conn: conn} do
+    dev1 = source("dev1") |> received()
+    state(dev1, "land.entry/lagrange/land/q", %{"status" => "queued", "position" => 1})
+
+    html = conn |> operator_conn() |> get(~p"/") |> html_response(200)
+
+    assert text(html, ~s(#landing [data-checks])) =~ "No entry is landing"
+
+    assert text(html, ~s(#landing [data-recent])) =~
+             "No entry left the queue in the last 24 hours"
+
+    assert count(html, ~s(#landing .miss)) == 0
+  end
+
   defp deploy(source, target, value, at) do
     since = at |> DateTime.add(-60) |> DateTime.truncate(:second) |> DateTime.to_iso8601()
 

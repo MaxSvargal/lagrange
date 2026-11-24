@@ -307,16 +307,56 @@ defmodule LagrangeConsoleWeb.Parts do
             </li>
           </ul>
         </div>
-        <div>
-          <h3>Cheap checks</h3><.miss />
+        <div data-checks>
+          <h3>Cheap checks</h3>
+          <ul :if={@queue.steps != []} class="rows">
+            <li :for={s <- @queue.steps} data-check={s.step} data-current={s.current}>
+              <span class="grow">{s.step}</span>
+              <span :if={s.current} class="tag run">{gettext("now, since %{time}", time: clock(s.at))}</span>
+              <span :if={!s.current and s.seconds} class="muted" data-time>{Waits.age(s.seconds)}</span>
+            </li>
+          </ul>
+          <p :if={@queue.steps == [] and @queue.landing} class="muted">
+            {gettext("The landing entry has reported no step yet.")}
+          </p>
+          <p :if={@queue.steps == [] and !@queue.landing} class="muted">
+            {gettext("No entry is landing; its steps show here when one starts.")}
+          </p>
         </div>
-        <div>
-          <h3>Recent</h3><.miss />
+        <div data-recent>
+          <h3>Recent</h3>
+          <ul :if={@queue.recent != []} class="rows">
+            <li :for={r <- @queue.recent} data-branch={r.branch} data-outcome={r.outcome}>
+              <span class="grow">{r.branch}</span>
+              <span class={[
+                "tag",
+                r.outcome == "landed" && "ok",
+                r.outcome in ["failed", "waiting"] && "crit"
+              ]}>
+                {land_outcome(r.outcome)}
+              </span>
+              <span :if={r.outcome in ["failed", "waiting"]} class="muted">
+                {gettext("at %{step}: %{finding}", step: r.step || "-", finding: r.finding || "-")}
+              </span>
+              <span class="muted">{ago(r.at, @now)}</span>
+            </li>
+          </ul>
+          <p :if={@queue.recent == []} class="muted">
+            {gettext("No entry left the queue in the last 24 hours.")}
+          </p>
         </div>
       </div>
     </div>
     """
   end
+
+  defp land_outcome("landed"), do: gettext("landed")
+  defp land_outcome("failed"), do: gettext("failed")
+  defp land_outcome("waiting"), do: gettext("waiting")
+  defp land_outcome("closed"), do: gettext("left the queue")
+  defp land_outcome(other), do: other
+
+  defp clock(at), do: Calendar.strftime(at, "%H:%M")
 
   @doc "The words for a source status."
   @spec status(atom()) :: String.t()

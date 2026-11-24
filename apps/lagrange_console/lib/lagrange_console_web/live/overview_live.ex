@@ -64,7 +64,13 @@ defmodule LagrangeConsoleWeb.OverviewLive do
       machines: machines,
       figures: figures,
       runs: runs,
-      land: Work.land(states, scope),
+      land:
+        Work.land(
+          states,
+          scope,
+          Reads.changes(["land.entry"], DateTime.add(now, -86_400), actor),
+          now
+        ),
       deploys: Work.deploys(states, scope, now),
       waits: Waits.summary(waits),
       timeline: Work.timeline(changes, states, socket.assigns.hours, scope, now),

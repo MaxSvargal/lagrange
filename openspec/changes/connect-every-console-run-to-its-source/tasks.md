@@ -31,10 +31,10 @@
   Verify: `cd apps/lagrange_console && mix test test/lagrange_console_web/overview_test.exs` (5 tests, 0 failures).
   Fault-injection: apps/lagrange_console/lib/lagrange_console/work.ex (`Work.deploys/3`, read by overview_live.ex) -- the first deploy per target shown instead of the last
   Caught-by: apps/lagrange_console/test/lagrange_console_web/overview_test.exs:91 -- "Deploys shows the last deploy per target"
-- [ ] 2.2 After 1.5, write `monitoring-console/FR-022/S1` and `S2` first in `apps/lagrange_console/test/lagrange_console_web/overview_test.exs`; red with the fixed marks. Then fill the land queue's "Cheap checks" with the landing entry's steps and their times from its changes, and "Recent" with the outcomes closed in the last 24 hours. Verify S1 and S2. Oracle: a `waiting` outcome is not shown as landed. {tokens: 30000}
-  Verify: `cd apps/lagrange_console && mix test test/lagrange_console_web/overview_test.exs`.
+- [x] 2.2 After 1.5, write `monitoring-console/FR-022/S1` and `S2` first in `apps/lagrange_console/test/lagrange_console_web/overview_test.exs`; red with the fixed marks. Then fill the land queue's "Cheap checks" with the landing entry's steps and their times from its changes, and "Recent" with the outcomes closed in the last 24 hours. Verify S1 and S2. Oracle: a `waiting` outcome is not shown as landed. {tokens: 30000}
+  Verify: `cd apps/lagrange_console && mix test test/lagrange_console_web/overview_test.exs` (8 tests, 0 failures).
   Fault-injection: apps/lagrange_console/lib/lagrange_console/work.ex -- every closed entry counted as landed
-  Caught-by: apps/lagrange_console/test/lagrange_console_web/overview_test.exs -- "Recent shows each landing's outcome"
+  Caught-by: apps/lagrange_console/test/lagrange_console_web/overview_test.exs:153 -- "Recent shows each landing's outcome"
 - [ ] 2.3 After 1.1 to 1.4, write `monitoring-console/FR-023/S1` and `S2` first in `apps/lagrange_console/test/lagrange_console_web/metrics_test.exs`; red with the old labels. Then name each figure's writer, add `lane.run`, `gate.median`, `task_landed`, `agent_usage` and `lane_setup`, and count a state figure from its changes in the range. Verify S1 and S2. Oracle: a subject changed three times in the range counts 3. {tokens: 25000}
   Verify: `cd apps/lagrange_console && mix test test/lagrange_console_web/metrics_test.exs`.
   Fault-injection: apps/lagrange_console/lib/lagrange_console/catalog.ex -- a state figure counted from the subjects that exist now
