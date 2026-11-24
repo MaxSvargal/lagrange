@@ -20,10 +20,10 @@
   Caught-by: packages/lagrange_host/test/host_deploy_events_test.exs:45 -- "a failed deploy records its end"
   Fault-injection: packages/lagrange_observability/lib/lagrange/observability/runs.ex -- every deploy end read as `ok`
   Caught-by: packages/lagrange_observability/test/lagrange/observability/runs_test.exs:131 -- "a failed deploy closes failed, not ok"
-- [ ] 1.5 Write `observability/FR-042/S1` first in `packages/lagrange_loop/test/lagrange/loop/state_reporter_land_test.exs`; red with a bare `closed`. Then make the reporter close a `land.entry` with the outcome `Gatehouse.OpenSpec.Land` recorded for it (status, step, finding). Verify S1. Oracle: an entry gone with no outcome closes as `closed` with no step. {tokens: 20000}
-  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/state_reporter_land_test.exs`.
+- [x] 1.5 Write `observability/FR-042/S1` first in `packages/lagrange_loop/test/lagrange/loop/state_reporter_land_test.exs`; red with a bare `closed`. Then make the reporter close a `land.entry` with the outcome `Gatehouse.OpenSpec.Land` recorded for it (status, step, finding). Verify S1. Oracle: an entry gone with no outcome closes as `closed` with no step. {tokens: 20000}
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/state_reporter_land_test.exs` (2 tests, 0 failures).
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/state_reporter.ex -- the outcome of the previous entry of the same branch used
-  Caught-by: packages/lagrange_loop/test/lagrange/loop/state_reporter_land_test.exs -- "a landing closes with its own outcome"
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/state_reporter_land_test.exs:66 -- "a landing closes with its own outcome"
 
 ## 2. Console
 
