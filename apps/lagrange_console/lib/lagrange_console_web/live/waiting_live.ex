@@ -138,6 +138,11 @@ defmodule LagrangeConsoleWeb.WaitingLive do
       projects={@projects}
       waiting={@summary.open}
     >
+      <:lead>
+        {gettext(
+          "Questions and pauses that stop work until someone answers. Some only a person can answer; the AI coordinator can settle the rest. The longer an item waits, the longer the work behind it stands still."
+        )}
+      </:lead>
       <div class="two">
         <div class="panel">
           <div class="ph">
@@ -183,7 +188,11 @@ defmodule LagrangeConsoleWeb.WaitingLive do
                   <span class="num">{Format.duration(a.p90)}</span>
                 <% end %>
               </div>
-              <p :if={@history.answered == []} class="muted">{gettext("No item answered yet.")}</p>
+              <p :if={@history.answered == []} class="muted">
+                {gettext(
+                  "No question has been answered in this period yet, so there is no answer time to show."
+                )}
+              </p>
             </div>
           </div>
           <div class="panel" id="ages">
@@ -239,8 +248,8 @@ defmodule LagrangeConsoleWeb.WaitingLive do
           </div>
           <p :if={@opened == []} class="muted">
             {ngettext(
-              "Nothing opened in the last %{count} day.",
-              "Nothing opened in the last %{count} days.",
+              "Nothing new was opened in the last %{count} day. That is good: work went on without stops.",
+              "Nothing new was opened in the last %{count} days. That is good: work went on without stops.",
               @days
             )}
           </p>
@@ -286,7 +295,9 @@ defmodule LagrangeConsoleWeb.WaitingLive do
             </div>
           </li>
         </ul>
-        <p :if={@rows == []} class="muted" style="padding:9px 14px">{gettext("Nothing waits.")}</p>
+        <p :if={@rows == []} class="muted" style="padding:9px 14px">
+          {gettext("Nothing is waiting for an answer. That is good: no work is held up.")}
+        </p>
         <nav :if={@pages > 1} class="pnav" aria-label={gettext("Pages")}>
           <a
             :for={n <- 1..@pages}

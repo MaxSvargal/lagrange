@@ -126,6 +126,7 @@ defmodule LagrangeConsoleWeb.Chart do
     <section class={["panel chart-panel", assigns[:class]]} id={@id}>
       <div class="ph">
         <h2 :if={assigns[:title]}>{@title}</h2>
+        <p :if={assigns[:hint]} class="hint">{@hint}</p>
         <div class="spacer"></div>
         <span class="seg ranges" role="group" aria-label={gettext("Range")}>
           <button
@@ -141,7 +142,11 @@ defmodule LagrangeConsoleWeb.Chart do
         </span>
         <span class="res resolution" data-resolution={@resolution}>{resolution(@resolution)}</span>
       </div>
-      <p :if={@empty?} class="empty">{gettext("No data in this range.")}</p>
+      <p :if={@empty?} class="empty">
+        {gettext(
+          "No measurements in this period. The server may have been off or not sending data; if it should be running, take a look."
+        )}
+      </p>
       <div id={"#{@id}-plot"} class="chart" phx-hook="Chart" phx-update="ignore" data-chart={@id}>
       </div>
     </section>

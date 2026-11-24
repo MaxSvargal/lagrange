@@ -36,11 +36,13 @@ defmodule LagrangeConsoleWeb.Parts do
   attr(:format, :any, required: true)
   attr(:metric, :string, required: true)
   attr(:id, :string, required: true)
+  attr(:hint, :string, required: true)
 
   def tile(assigns) do
     ~H"""
-    <div class="rm" data-metric={@metric}>
+    <div class="rm" data-metric={@metric} title={@hint}>
       <div class="l"><span>{@label}</span></div>
+      <p class="hint">{@hint}</p>
       <%= if @figure == :not_collected do %>
         <div class="v"><.miss /></div>
       <% else %>
@@ -71,6 +73,9 @@ defmodule LagrangeConsoleWeb.Parts do
       <div :if={@figures} class="res4">
         <.tile
           label={gettext("CPU busy")}
+          hint={
+            gettext("How busy the server's processor is; near 100 % for long means work queues up.")
+          }
           metric="cpu"
           id={"spark-#{@machine.name}-cpu"}
           figure={@figures.cpu}
@@ -78,6 +83,11 @@ defmodule LagrangeConsoleWeb.Parts do
         />
         <.tile
           label={gettext("Memory used")}
+          hint={
+            gettext(
+              "How much of the server's memory is in use; when it runs out, work slows down or stops."
+            )
+          }
           metric="memory"
           id={"spark-#{@machine.name}-memory"}
           figure={@figures.memory}
@@ -85,6 +95,7 @@ defmodule LagrangeConsoleWeb.Parts do
         />
         <.tile
           label={gettext("Disk used")}
+          hint={gettext("How much disk space is taken; a full disk stops all work on the server.")}
           metric="disk"
           id={"spark-#{@machine.name}-disk"}
           figure={@figures.disk}
@@ -92,6 +103,7 @@ defmodule LagrangeConsoleWeb.Parts do
         />
         <.tile
           label={gettext("Network")}
+          hint={gettext("How much data the server sends and receives each second.")}
           metric="network"
           id={"spark-#{@machine.name}-network"}
           figure={@figures.network}
@@ -100,7 +112,9 @@ defmodule LagrangeConsoleWeb.Parts do
       </div>
       <.pools machine={@machine} />
       <.actor :for={actor <- @machine.actors} actor={actor} now={@now} />
-      <p :if={@machine.actors == []} class="idle">{gettext("nothing running")}</p>
+      <p :if={@machine.actors == []} class="idle">
+        {gettext("Nothing is running now. That is normal when there is no work for it.")}
+      </p>
       <p :if={length(@machine.sources) > 1} class="muted agents">
         {gettext("agents %{names}", names: Enum.map_join(@machine.sources, ", ", & &1.name))}
       </p>
@@ -198,7 +212,9 @@ defmodule LagrangeConsoleWeb.Parts do
 
   def wait_summary(%{summary: %{open: 0}} = assigns) do
     ~H"""
-    <div class="idle" id="wait-summary">{gettext("Nothing waits.")}</div>
+    <div class="idle" id="wait-summary">
+      {gettext("Nothing is waiting for an answer. That is good: no work is held up.")}
+    </div>
     """
   end
 
@@ -231,12 +247,18 @@ defmodule LagrangeConsoleWeb.Parts do
     </div>
     <div class="wstats">
       <div>
-        <div class="l">{gettext("Median wait, person")}</div><div class="v" data-median-person>
+        <div class="l">{gettext("Median wait, person")}</div>
+        <p class="hint">
+          {gettext("How long a question that only a person can answer usually waits.")}
+        </p><div class="v" data-median-person>
           {Format.duration(@summary.median["person"])}
         </div>
       </div>
       <div>
-        <div class="l">{gettext("Median wait, orchestrator")}</div><div
+        <div class="l">{gettext("Median wait, orchestrator")}</div>
+        <p class="hint">
+          {gettext("How long a question the AI coordinator can settle usually waits.")}
+        </p><div
           class="v"
           data-median-orchestrator
         >

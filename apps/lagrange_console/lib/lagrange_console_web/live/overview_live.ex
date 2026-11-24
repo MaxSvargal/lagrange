@@ -88,9 +88,17 @@ defmodule LagrangeConsoleWeb.OverviewLive do
       projects={@projects}
       waiting={@waits.open}
     >
+      <:lead>
+        {gettext(
+          "What is happening right now: which servers work, what each is busy with, what waits for a decision and what is about to join the main version of the product. Start the day here; a red figure means something waits too long."
+        )}
+      </:lead>
       <div class="kpis">
         <div class="kpi" id="kpi-running">
           <div class="l">{gettext("Running now")}</div>
+          <p class="hint">
+            {gettext("How many tasks and quality checks are under way at this moment.")}
+          </p>
           <div class="v">
             {gettext("%{tasks} tasks · %{checks} checks",
               tasks: Enum.count(@runs, &(&1.kind in [:task, :sub])),
@@ -103,6 +111,11 @@ defmodule LagrangeConsoleWeb.OverviewLive do
         </div>
         <div class={["kpi", @waits.overdue > 0 && "crit"]} id="kpi-waiting">
           <div class="l">{gettext("Waiting")}</div>
+          <p class="hint">
+            {gettext(
+              "Questions and pauses that hold work until someone answers; red when one waits too long."
+            )}
+          </p>
           <div class="v">{@waits.open}</div>
           <div class="s">
             {gettext("%{person} person only · oldest %{age}",
@@ -113,6 +126,9 @@ defmodule LagrangeConsoleWeb.OverviewLive do
         </div>
         <div class="kpi" id="kpi-landing">
           <div class="l">{gettext("Landing")}</div>
+          <p class="hint">
+            {gettext("Changes in their last check before they join the main version of the product.")}
+          </p>
           <div class="v">{gettext("%{count} in proof", count: Enum.count(@land, & &1.landing))}</div>
           <div class="s">
             {gettext("%{count} collecting",
@@ -147,7 +163,11 @@ defmodule LagrangeConsoleWeb.OverviewLive do
             <h2>{gettext("Landing")}</h2><span class="sub">{gettext("one queue per repo")}</span>
           </div>
           <Parts.land_queue :for={q <- @land} queue={q} now={@now} />
-          <p :if={@land == []} class="explain">{gettext("Nothing queued.")}</p>
+          <p :if={@land == []} class="explain">
+            {gettext(
+              "Nothing is queued to join the main version. That is normal between batches of work."
+            )}
+          </p>
         </div>
         <div class="panel">
           <div class="ph">
@@ -202,7 +222,11 @@ defmodule LagrangeConsoleWeb.OverviewLive do
               ></b>
             </div>
           </div>
-          <p :if={@timeline == []} class="muted">{gettext("No runs in this window.")}</p>
+          <p :if={@timeline == []} class="muted">
+            {gettext(
+              "No work ran in this period. Either nothing was planned or work is paused; the Waiting page shows what holds it."
+            )}
+          </p>
         </div>
       </div>
 
@@ -213,6 +237,9 @@ defmodule LagrangeConsoleWeb.OverviewLive do
           module={Chart}
           id={"cpu-#{m.name}"}
           title={gettext("CPU busy %, %{machine}", machine: m.name)}
+          hint={
+            gettext("How busy the server's processor is; near 100 % for long means work queues up.")
+          }
           unit="%"
           reader={Reads.reader(Figures.metrics().cpu, m.source)}
         />
@@ -222,6 +249,11 @@ defmodule LagrangeConsoleWeb.OverviewLive do
           module={Chart}
           id={"memory-#{m.name}"}
           title={gettext("Memory used, %{machine}", machine: m.name)}
+          hint={
+            gettext(
+              "How much of the server's memory is in use; when it runs out, work slows down or stops."
+            )
+          }
           unit="GB"
           reader={
             Reads.reader(Figures.metrics().memory, m.source, %{"system.memory.state" => "used"})
@@ -230,6 +262,9 @@ defmodule LagrangeConsoleWeb.OverviewLive do
         <div class="panel" id="deploys">
           <div class="ph">
             <h2>{gettext("Deploys")}</h2><span class="sub">{gettext("last per target")}</span>
+            <p class="hint">
+              {gettext("When a new version of the product was last released to each place it runs.")}
+            </p>
           </div>
           <div class="pb"><Parts.miss /></div>
         </div>

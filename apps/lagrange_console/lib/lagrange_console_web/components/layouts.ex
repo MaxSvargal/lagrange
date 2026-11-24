@@ -20,6 +20,7 @@ defmodule LagrangeConsoleWeb.Layouts do
   attr :waiting, :integer, default: nil
   attr :locale, :string, default: "en"
   attr :address, :any, default: nil
+  slot :lead
   slot :inner_block, required: true
 
   def app(assigns) do
@@ -79,6 +80,7 @@ defmodule LagrangeConsoleWeb.Layouts do
     </header>
     <main class="wrap">
       <section data-page={String.downcase(@page)}>
+        <p :for={lead <- @lead} class="lead">{render_slot(lead)}</p>
         {render_slot(@inner_block)}
       </section>
     </main>

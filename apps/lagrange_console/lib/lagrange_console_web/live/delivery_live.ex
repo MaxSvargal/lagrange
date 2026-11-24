@@ -95,8 +95,9 @@ defmodule LagrangeConsoleWeb.DeliveryLive do
 
   defp kpi(assigns) do
     ~H"""
-    <div class={["kpi", @class]} data-figure={@id}>
+    <div class={["kpi", @class]} data-figure={@id} title={hint(@id)}>
       <div class="l">{@label}</div>
+      <p class="hint">{hint(@id)}</p>
       <div class="v">
         <%= if @value in [:not_collected, nil, false] do %>
           <Parts.miss />
@@ -108,6 +109,37 @@ defmodule LagrangeConsoleWeb.DeliveryLive do
     </div>
     """
   end
+
+  defp hint("lead-time"),
+    do: gettext("How long approved work usually takes to reach the main version.")
+
+  defp hint("landed-per-day"),
+    do: gettext("How many tasks join the main version on an average day.")
+
+  defp hint("first-pass"), do: gettext("Share of attempts accepted without any rework.")
+
+  defp hint("real-reds"),
+    do: gettext("Share of failed checks that found a real mistake in the work.")
+
+  defp hint("false-reds"),
+    do:
+      gettext(
+        "Checks that failed through no fault of the work itself; they cost time and nothing more."
+      )
+
+  defp hint("returns"),
+    do: gettext("How often an improvement was sent back for a fix before it was accepted.")
+
+  defp hint("tokens-per-task"), do: gettext("How much AI work one accepted task took on average.")
+
+  defp hint("questions"), do: gettext("How many questions an improvement raised on average.")
+
+  defp hint("scrs"), do: gettext("How often the plan of an improvement had to change on the way.")
+
+  defp hint("lane-setup"), do: gettext("How long it takes to prepare a workplace for a task.")
+
+  defp hint("compile"),
+    do: gettext("How long it takes to build the program before checking it.")
 
   attr(:days, :list, required: true)
   attr(:series, :list, required: true)
@@ -164,12 +196,17 @@ defmodule LagrangeConsoleWeb.DeliveryLive do
       project={@project}
       projects={@projects}
     >
+      <:lead>
+        {gettext(
+          "How fast approved work reaches the main version of the product, and what slows it down: failed checks, returns for rework and preparation time. These figures show whether the work speeds up or slows down over time."
+        )}
+      </:lead>
       <div class="filters">
         <label>{gettext("Range")}</label>
         <Parts.ranges path="/delivery" range={elem(@range, 0)} ranges={LivePage.ranges()} />
       </div>
       <p :if={@delivery == nil} class="muted" id="delivery-loading">
-        {gettext("Reading the range's events.")}
+        {gettext("Loading the events for this period.")}
       </p>
       <%= if @delivery do %>
         <div class="kpis wide">
@@ -268,7 +305,7 @@ defmodule LagrangeConsoleWeb.DeliveryLive do
               label={gettext("reds per day by cause")}
             />
             <p :if={@causes == []} class="muted">
-              <Parts.miss /> {gettext("no red gate run in this range")}
+              {gettext("No check failed in this period. That is good.")}
             </p>
           </div>
           <div class="panel" id="tokens">
@@ -293,7 +330,7 @@ defmodule LagrangeConsoleWeb.DeliveryLive do
               label={gettext("tokens per day by model")}
             />
             <p :if={@models == []} class="muted">
-              <Parts.miss /> {gettext("no agent usage in this range")}
+              {gettext("The AI assistants did no recorded work in this period.")}
             </p>
           </div>
         </div>
@@ -343,7 +380,9 @@ defmodule LagrangeConsoleWeb.DeliveryLive do
             <h2>{gettext("Per change")}</h2><span class="sub">{gettext("changes with a landed task")}</span>
           </div>
           <p :if={@delivery.changes in [:not_collected, []]} class="muted">
-            <Parts.miss /> {gettext("no task landed in this range")}
+            {gettext(
+              "No task was accepted into the main version in this period. If work was under way, it may be waiting; see the Waiting page."
+            )}
           </p>
           <div :if={is_list(@delivery.changes) and @delivery.changes != []} class="tbl">
             <table class="t">

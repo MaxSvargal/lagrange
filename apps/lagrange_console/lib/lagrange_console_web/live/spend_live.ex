@@ -54,13 +54,21 @@ defmodule LagrangeConsoleWeb.SpendLive do
       project={@project}
       projects={@projects}
     >
+      <:lead>
+        {gettext(
+          "What the AI assistants cost: the volume of their work and its price per subscription, per improvement and per day, and how close each subscription is to its limit. When a subscription runs out, its work stops until the limit resets."
+        )}
+      </:lead>
       <div class="filters">
         <label>{gettext("Range")}</label>
         <Parts.ranges path="/spend" range={elem(@range, 0)} ranges={LivePage.ranges()} />
       </div>
       <div class="kpis">
         <div class="kpi">
-          <div class="l">{gettext("Spend")}</div><div class="v">{Format.usd(@totals.usd)}</div><div class="s">
+          <div class="l">{gettext("Spend")}</div>
+          <p class="hint">{gettext("What the AI assistants' work cost in this period.")}</p><div class="v">
+            {Format.usd(@totals.usd)}
+          </div><div class="s">
             {ngettext("%{amount} token", "%{amount} tokens", round(@totals.tokens),
               amount: Format.tokens(@totals.tokens)
             )}
@@ -68,6 +76,11 @@ defmodule LagrangeConsoleWeb.SpendLive do
         </div>
         <div class={["kpi", Enum.any?(@limits, & &1.near?) && "crit"]}>
           <div class="l">{gettext("Fullest account")}</div>
+          <p class="hint">
+            {gettext(
+              "The subscription closest to its limit; at 100 % its work stops until the limit resets."
+            )}
+          </p>
           <%= case @limits do %>
             <% [top | _] -> %>
               <div class="v">{Format.percent(top.used)}</div><div class="s">{top.account}</div>
@@ -93,7 +106,7 @@ defmodule LagrangeConsoleWeb.SpendLive do
             </li>
           </ul>
           <p :if={@limits == []} class="muted">
-            <Parts.miss /> {gettext("no account reports its limit")}
+            {gettext("No subscription reports its limit yet, so how much is left is unknown.")}
           </p>
         </div>
         <div class="panel" id="accounts">
@@ -107,7 +120,9 @@ defmodule LagrangeConsoleWeb.SpendLive do
               )}</span>
             </li>
           </ul>
-          <p :if={@totals.accounts == []} class="muted">{gettext("No turn in this range.")}</p>
+          <p :if={@totals.accounts == []} class="muted">
+            {gettext("The AI assistants did no work in this period, so there is nothing to pay for.")}
+          </p>
         </div>
         <div class="panel" id="per-change">
           <div class="ph">
@@ -120,6 +135,9 @@ defmodule LagrangeConsoleWeb.SpendLive do
               )}</span>
             </li>
           </ul>
+          <p :if={@totals.changes == []} class="muted">
+            {gettext("The AI assistants did no work in this period, so there is nothing to pay for.")}
+          </p>
         </div>
         <div class="panel" id="per-day">
           <div class="ph">
@@ -132,6 +150,9 @@ defmodule LagrangeConsoleWeb.SpendLive do
               )}</span>
             </li>
           </ul>
+          <p :if={@totals.days == []} class="muted">
+            {gettext("The AI assistants did no work in this period, so there is nothing to pay for.")}
+          </p>
         </div>
       </div>
 
@@ -148,7 +169,9 @@ defmodule LagrangeConsoleWeb.SpendLive do
             )} · {Format.hours(c.hours)}</span>
           </li>
         </ul>
-        <p :if={@per_change == []} class="muted">{gettext("No archived change with turns kept.")}</p>
+        <p :if={@per_change == []} class="muted">
+          {gettext("No finished improvement has its cost recorded yet.")}
+        </p>
       </div>
     </Layouts.app>
     """

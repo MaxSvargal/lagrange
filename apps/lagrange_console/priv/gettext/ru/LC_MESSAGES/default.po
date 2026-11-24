@@ -460,10 +460,25 @@ msgstr "Доработка"
 msgid "Changes"
 msgstr "Доработки"
 
+#: lib/lagrange_console_web/live/overview_live.ex
+#, elixir-autogen, elixir-format
+msgid "Changes in their last check before they join the main version of the product."
+msgstr "Изменения, которые проходят последнюю проверку перед тем, как войти в основную версию продукта."
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Changes waiting to join the main version."
+msgstr "Изменения, которые ждут принятия в основную версию."
+
 #: lib/lagrange_console_web/components/parts.ex
 #, elixir-autogen, elixir-format
 msgid "Cheap checks"
 msgstr "Быстрые проверки"
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "Checks that failed through no fault of the work itself; they cost time and nothing more."
+msgstr "Проверки, которые не прошли не по вине самой работы; они отнимают время, но ошибок не находят."
 
 #: lib/lagrange_console_web/live/delivery_live.ex
 #, elixir-autogen, elixir-format
@@ -542,10 +557,60 @@ msgstr "Занято на диске"
 msgid "Disk used per mount"
 msgstr "Занятое место на каждом диске"
 
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "Each dot compares what an improvement was estimated to cost with what it really cost."
+msgstr "Каждая точка сравнивает, во что доработку оценили и во что она обошлась на самом деле."
+
 #: lib/lagrange_console_web/components/parts.ex
 #, elixir-autogen, elixir-format
 msgid "Each dot is one open item, placed by how long it waits; the red zone means too long."
 msgstr "Каждая точка означает один вопрос без ответа; чем правее, тем дольше он ждёт. Красная зона означает слишком долгое ожидание."
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Each large check on the server kept for them."
+msgstr "Каждая большая проверка на сервере, выделенном для них."
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Each piece of work an AI assistant does on a task."
+msgstr "Каждый отрезок работы ИИ-помощника над задачей."
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Each piece of work of a helper AI assistant."
+msgstr "Каждый отрезок работы вспомогательного ИИ-помощника."
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Each planned improvement and its state."
+msgstr "Каждая запланированная доработка и её состояние."
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Each quality check, while it runs and with its result."
+msgstr "Каждая проверка качества: пока она идёт и чем закончилась."
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Each release of a new version."
+msgstr "Каждый выпуск новой версии."
+
+#: lib/lagrange_console_web/live/machines_live.ex
+#, elixir-autogen, elixir-format
+msgid "Each server the platform works on, how busy it is and how soon its disk fills. An overloaded or nearly full server slows every task on it, so trouble shows here before it costs time."
+msgstr "Здесь все серверы, на которых работает платформа: насколько каждый загружен и скоро ли заполнится его диск. Перегруженный или почти заполненный сервер замедляет всю работу на нём, поэтому неполадки видны здесь раньше, чем начнут отнимать время."
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Each stage of a quality check with its result and time."
+msgstr "Каждый этап проверки качества, его итог и время."
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Each step of an AI assistant, with its volume of work and cost."
+msgstr "Каждый шаг ИИ-помощника: сколько работы сделано и во что это обошлось."
 
 #: lib/lagrange_console_web/components/layouts.ex
 #, elixir-autogen, elixir-format
@@ -554,8 +619,8 @@ msgstr "Английский"
 
 #: lib/lagrange_console_web/live/machines_live.ex
 #, elixir-autogen, elixir-format
-msgid "Enrolled for %{owner}. No record has arrived, so there is no load, disk or work to show."
-msgstr "Сервер подключён для %{owner}, но ещё не прислал ни одной записи, поэтому показать нагрузку, диск и работу пока нельзя."
+msgid "Enrolled for %{owner}. No record has arrived, so there is no load, disk or work to show. If this server should be running, check that its data collection program is on."
+msgstr "Сервер подключён для %{owner}, но ещё не прислал ни одной записи, поэтому показать нагрузку, диск и работу пока нельзя. Если сервер должен работать, проверьте, запущена ли на нём программа сбора данных."
 
 #: lib/lagrange_console_web/live/changes_live.ex
 #, elixir-autogen, elixir-format
@@ -566,6 +631,16 @@ msgstr "Оценка"
 #, elixir-autogen, elixir-format
 msgid "Estimate against actual"
 msgstr "Оценка и факт"
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Every figure the platform can record, where it comes from and when it was last recorded. A figure marked as not collected is planned but not gathered yet; that is not an error."
+msgstr "Все показатели, которые умеет записывать платформа: откуда берётся каждый и когда он был записан в последний раз. Пометка «пока не собирается» значит, что показатель запланирован, но ещё не собирается; это не ошибка."
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "Every planned improvement of the product, its state and when it is forecast to be finished. The forecast compares what each improvement has cost so far with its estimate, so a plan that runs over shows early."
+msgstr "Все запланированные доработки продукта: в каком они состоянии и когда, по прогнозу, будут готовы. Прогноз сравнивает, во что доработка уже обошлась, с её оценкой, поэтому отставание от плана видно заранее."
 
 #: lib/lagrange_console_web/live/gates_live.ex
 #, elixir-autogen, elixir-format
@@ -656,6 +731,164 @@ msgstr "Паузы"
 #, elixir-autogen, elixir-format
 msgid "Host"
 msgstr "Сервер"
+
+#: lib/lagrange_console_web/components/parts.ex
+#: lib/lagrange_console_web/live/machines_live.ex
+#: lib/lagrange_console_web/live/metrics_live.ex
+#: lib/lagrange_console_web/live/overview_live.ex
+#, elixir-autogen, elixir-format
+msgid "How busy the server's processor is; near 100 % for long means work queues up."
+msgstr "Насколько занят процессор сервера; если он долго загружен почти на 100 %, работа начинает ждать своей очереди."
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "How each task ended."
+msgstr "Чем закончилась каждая задача."
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "How fast approved work reaches the main version of the product, and what slows it down: failed checks, returns for rework and preparation time. These figures show whether the work speeds up or slows down over time."
+msgstr "Как быстро одобренная работа попадает в основную версию продукта и что её задерживает: непройденные проверки, возвраты на исправление и подготовка. По этим цифрам видно, ускоряется работа со временем или замедляется."
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "How large each disk is."
+msgstr "Какого объёма каждый диск."
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "How long a question that only a person can answer usually waits."
+msgstr "Сколько обычно ждёт вопрос, на который может ответить только человек."
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "How long a question the AI coordinator can settle usually waits."
+msgstr "Сколько обычно ждёт вопрос, который может решить ИИ-координатор."
+
+#: lib/lagrange_console_web/live/gates_live.ex
+#, elixir-autogen, elixir-format
+msgid "How long all check stages took together in this period."
+msgstr "Сколько времени заняли все этапы проверок вместе за этот период."
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "How long approved work usually takes to reach the main version."
+msgstr "Сколько обычно проходит от одобрения работы до её принятия в основную версию."
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "How long it takes to build the program before checking it."
+msgstr "Сколько времени уходит на сборку программы перед проверкой."
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "How long it takes to prepare a workplace for a task."
+msgstr "Сколько времени уходит на подготовку рабочего места для задачи."
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "How many improvements are in this state."
+msgstr "Сколько доработок сейчас в этом состоянии."
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "How many planned improvements this project has."
+msgstr "Сколько доработок запланировано в этом проекте."
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "How many questions an improvement raised on average."
+msgstr "Сколько вопросов в среднем возникает по одной доработке."
+
+#: lib/lagrange_console_web/live/overview_live.ex
+#, elixir-autogen, elixir-format
+msgid "How many tasks and quality checks are under way at this moment."
+msgstr "Сколько задач и проверок качества идёт прямо сейчас."
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "How many tasks are done, out of all tasks of the planned improvements."
+msgstr "Сколько задач уже сделано из всех задач запланированных доработок."
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "How many tasks join the main version on an average day."
+msgstr "Сколько задач в обычный день принимается в основную версию."
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "How many tasks the processor can run at the same time."
+msgstr "Сколько задач процессор может выполнять одновременно."
+
+#: lib/lagrange_console_web/live/machines_live.ex
+#, elixir-autogen, elixir-format
+msgid "How many tasks wanted the processor at once, against how many it can run; above that, work waits."
+msgstr "Сколько задач одновременно ждали процессор по сравнению с тем, сколько он может выполнять; если больше, работа ждёт."
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "How many tasks wanted the processor at once, averaged over a minute."
+msgstr "Сколько задач одновременно ждали процессор, в среднем за минуту."
+
+#: lib/lagrange_console_web/live/gates_live.ex
+#, elixir-autogen, elixir-format
+msgid "How many times a check stage ran in this period."
+msgstr "Сколько раз за этот период запускались этапы проверки."
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "How many workplaces each project has for work side by side."
+msgstr "Сколько рабочих мест у каждого проекта, чтобы вести несколько задач одновременно."
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "How much AI work one accepted task took on average."
+msgstr "Сколько работы ИИ в среднем ушло на одну принятую задачу."
+
+#: lib/lagrange_console_web/components/parts.ex
+#: lib/lagrange_console_web/live/machines_live.ex
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "How much data the server sends and receives each second."
+msgstr "Сколько данных сервер отправляет и получает каждую секунду."
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "How much disk space is taken."
+msgstr "Сколько места на диске занято."
+
+#: lib/lagrange_console_web/components/parts.ex
+#, elixir-autogen, elixir-format
+msgid "How much disk space is taken; a full disk stops all work on the server."
+msgstr "Сколько места на диске занято; когда диск заполнен, вся работа на сервере останавливается."
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "How much of each subscription's limit is used."
+msgstr "Какая часть предела каждой подписки уже израсходована."
+
+#: lib/lagrange_console_web/components/parts.ex
+#: lib/lagrange_console_web/live/machines_live.ex
+#: lib/lagrange_console_web/live/metrics_live.ex
+#: lib/lagrange_console_web/live/overview_live.ex
+#, elixir-autogen, elixir-format
+msgid "How much of the server's memory is in use; when it runs out, work slows down or stops."
+msgstr "Сколько памяти сервера занято; когда она заканчивается, работа замедляется или останавливается."
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "How often an improvement was sent back for a fix before it was accepted."
+msgstr "Как часто доработку возвращали на исправление, прежде чем принять."
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "How often the plan of an improvement had to change on the way."
+msgstr "Как часто план доработки приходилось менять по ходу работы."
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "How the real cost compares with the estimate; above ×1.25 the plan runs over."
+msgstr "Во сколько раз настоящие затраты больше оценки; выше ×1,25 план заметно превышен."
 
 #: lib/lagrange_console_web/controllers/error_html.ex
 #, elixir-autogen, elixir-format
@@ -763,6 +996,16 @@ msgstr "Нагрузка в сравнении с числом ядер (%{cores
 msgid "Load average"
 msgstr "Средняя нагрузка"
 
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "Loading the events for this period."
+msgstr "Загружаем данные за этот период."
+
+#: lib/lagrange_console_web/live/gates_live.ex
+#, elixir-autogen, elixir-format
+msgid "Loading the quality checks for this period."
+msgstr "Загружаем проверки качества за этот период."
+
 #: lib/lagrange_console_web/live/metrics_live.ex
 #, elixir-autogen, elixir-format
 msgid "Loop slots"
@@ -833,80 +1076,96 @@ msgstr "Новее"
 msgid "Next batch · collecting"
 msgstr "Следующая партия набирается"
 
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "No check failed in this period. That is good."
+msgstr "За этот период все проверки пройдены. Это хорошо."
+
 #: lib/lagrange_console_web/live/spend_live.ex
 #, elixir-autogen, elixir-format
-msgid "No archived change with turns kept."
-msgstr "Ни у одной завершённой доработки не сохранилась работа ИИ-помощников."
+msgid "No finished improvement has its cost recorded yet."
+msgstr "Пока ни у одной завершённой доработки не записана стоимость."
 
 #: lib/lagrange_console_web/live/changes_live.ex
 #, elixir-autogen, elixir-format
-msgid "No change has spent tokens yet."
-msgstr "Пока ни одна доработка не потребовала работы ИИ."
+msgid "No improvement has been reported yet. The plan appears here once the projects send it."
+msgstr "Пока не известно ни об одной доработке. План появится здесь, когда проекты его пришлют."
 
 #: lib/lagrange_console_web/live/changes_live.ex
 #, elixir-autogen, elixir-format
-msgid "No change reported."
-msgstr "Пока нет ни одной доработки."
+msgid "No improvement has used AI work yet, so estimates cannot be compared with actual cost."
+msgstr "Пока ни одна доработка не потребовала работы ИИ, поэтому сравнить оценки с фактом нельзя."
 
 #: lib/lagrange_console_web/components/chart.ex
 #, elixir-autogen, elixir-format
-msgid "No data in this range."
-msgstr "За этот период данных нет."
+msgid "No measurements in this period. The server may have been off or not sending data; if it should be running, take a look."
+msgstr "За этот период измерений нет. Возможно, сервер был выключен или не присылал данные; если он должен работать, стоит проверить."
 
 #: lib/lagrange_console_web/live/gates_live.ex
 #, elixir-autogen, elixir-format
-msgid "No failed run in this range."
-msgstr "За этот период все проверки пройдены."
+msgid "No quality check failed in this period. That is good."
+msgstr "За этот период все проверки качества пройдены. Это хорошо."
 
 #: lib/lagrange_console_web/live/gates_live.ex
 #, elixir-autogen, elixir-format
-msgid "No gate step in this range."
-msgstr "За этот период проверок не было."
+msgid "No quality check ran in this period. That is normal when no work was done; if work was done, the checks may not be reporting."
+msgstr "За этот период не прошло ни одной проверки качества. Если работы не было, это нормально; если работа шла, возможно, проверки не передают данные."
 
 #: lib/lagrange_console_web/live/waiting_live.ex
 #, elixir-autogen, elixir-format
-msgid "No item answered yet."
-msgstr "Пока ни на один вопрос не ответили."
+msgid "No question has been answered in this period yet, so there is no answer time to show."
+msgstr "За этот период ещё ни на один вопрос не ответили, поэтому показать время ответа нельзя."
 
 #: lib/lagrange_console_web/live/machines_live.ex
 #, elixir-autogen, elixir-format
-msgid "No machine serves this project."
-msgstr "Над этим проектом не работает ни один сервер."
+msgid "No server works on this project yet. Choose all projects to see every server."
+msgstr "Над этим проектом пока не работает ни один сервер. Выберите «все проекты», чтобы увидеть все серверы."
+
+#: lib/lagrange_console_web/live/spend_live.ex
+#, elixir-autogen, elixir-format
+msgid "No subscription reports its limit yet, so how much is left is unknown."
+msgstr "Ни одна подписка пока не сообщает свой предел, поэтому неизвестно, сколько осталось."
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "No task was accepted into the main version in this period. If work was under way, it may be waiting; see the Waiting page."
+msgstr "За этот период ни одна задача не принята в основную версию. Если работа шла, возможно, она чего-то ждёт; загляните в раздел «Ждут ответа»."
 
 #: lib/lagrange_console_web/live/machines_live.ex
 #: lib/lagrange_console_web/live/overview_live.ex
 #, elixir-autogen, elixir-format
-msgid "No runs in this window."
-msgstr "За этот период работы не было."
-
-#: lib/lagrange_console_web/live/spend_live.ex
-#, elixir-autogen, elixir-format
-msgid "No turn in this range."
-msgstr "За этот период ИИ-помощники не работали."
+msgid "No work ran in this period. Either nothing was planned or work is paused; the Waiting page shows what holds it."
+msgstr "За этот период работа не шла. Либо ничего не было запланировано, либо работа на паузе; что её держит, видно в разделе «Ждут ответа»."
 
 #: lib/lagrange_console_web/controllers/error_html.ex
 #, elixir-autogen, elixir-format
 msgid "Not Found"
 msgstr "Страница не найдена"
 
-#: lib/lagrange_console_web/live/waiting_live.ex
-#, elixir-autogen, elixir-format
-msgid "Nothing opened in the last %{count} day."
-msgid_plural "Nothing opened in the last %{count} days."
-msgstr[0] "За последний %{count} день ничего нового не появилось."
-msgstr[1] "За последние %{count} дня ничего нового не появилось."
-msgstr[2] "За последние %{count} дней ничего нового не появилось."
-
 #: lib/lagrange_console_web/live/overview_live.ex
 #, elixir-autogen, elixir-format
-msgid "Nothing queued."
-msgstr "Очередь пуста."
+msgid "Nothing is queued to join the main version. That is normal between batches of work."
+msgstr "Сейчас ничего не стоит в очереди на принятие в основную версию. Между партиями работы это обычное дело."
+
+#: lib/lagrange_console_web/components/parts.ex
+#: lib/lagrange_console_web/live/machines_live.ex
+#, elixir-autogen, elixir-format
+msgid "Nothing is running now. That is normal when there is no work for it."
+msgstr "Сейчас ничего не выполняется. Если работы нет, это нормально."
 
 #: lib/lagrange_console_web/components/parts.ex
 #: lib/lagrange_console_web/live/waiting_live.ex
 #, elixir-autogen, elixir-format
-msgid "Nothing waits."
-msgstr "Ничего не ждёт ответа."
+msgid "Nothing is waiting for an answer. That is good: no work is held up."
+msgstr "Ничего не ждёт ответа. Это хорошо: никакая работа не простаивает."
+
+#: lib/lagrange_console_web/live/waiting_live.ex
+#, elixir-autogen, elixir-format
+msgid "Nothing new was opened in the last %{count} day. That is good: work went on without stops."
+msgid_plural "Nothing new was opened in the last %{count} days. That is good: work went on without stops."
+msgstr[0] "За последний %{count} день не появилось ни одного нового вопроса или паузы. Это хорошо: работа шла без остановок."
+msgstr[1] "За последние %{count} дня не появилось ни одного нового вопроса или паузы. Это хорошо: работа шла без остановок."
+msgstr[2] "За последние %{count} дней не появилось ни одного нового вопроса или паузы. Это хорошо: работа шла без остановок."
 
 #: lib/lagrange_console_web/format.ex
 #, elixir-autogen, elixir-format
@@ -965,6 +1224,11 @@ msgstr "Разделы"
 msgid "Passed"
 msgstr "Пройдено"
 
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Pauses that stop work on an improvement."
+msgstr "Паузы, которые останавливают работу по доработке."
+
 #: lib/lagrange_console_web/live/gates_live.ex
 #, elixir-autogen, elixir-format
 msgid "Peak memory"
@@ -991,15 +1255,40 @@ msgstr "По доработкам"
 msgid "Per day"
 msgstr "По дням"
 
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Points that wait for a decision."
+msgstr "Пункты, которые ждут решения."
+
+#: lib/lagrange_console_web/live/gates_live.ex
+#, elixir-autogen, elixir-format
+msgid "Problems that only one stage found; a stage that never finds anything alone may not be needed."
+msgstr "Ошибки, которые нашёл только один этап; этап, который сам ничего не находит, возможно, не нужен."
+
 #: lib/lagrange_console_web/components/layouts.ex
 #, elixir-autogen, elixir-format
 msgid "Project"
 msgstr "Проект"
 
+#: lib/lagrange_console_web/live/overview_live.ex
+#, elixir-autogen, elixir-format
+msgid "Questions and pauses that hold work until someone answers; red when one waits too long."
+msgstr "Вопросы и паузы, которые задерживают работу до ответа; цифра красная, если что-то ждёт слишком долго."
+
+#: lib/lagrange_console_web/live/waiting_live.ex
+#, elixir-autogen, elixir-format
+msgid "Questions and pauses that stop work until someone answers. Some only a person can answer; the AI coordinator can settle the rest. The longer an item waits, the longer the work behind it stands still."
+msgstr "Вопросы и паузы, из-за которых работа стоит, пока кто-нибудь не ответит. На одни может ответить только человек, другие может решить ИИ-координатор. Чем дольше вопрос ждёт ответа, тем дольше простаивает работа за ним."
+
 #: lib/lagrange_console_web/live/delivery_live.ex
 #, elixir-autogen, elixir-format
 msgid "Questions per change"
 msgstr "Вопросов на одну доработку"
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Questions that wait for an answer."
+msgstr "Вопросы, которые ждут ответа."
 
 #: lib/lagrange_console_web/live/machines_live.ex
 #, elixir-autogen, elixir-format
@@ -1015,16 +1304,6 @@ msgstr "оперативная память"
 #, elixir-autogen, elixir-format
 msgid "Range"
 msgstr "Период"
-
-#: lib/lagrange_console_web/live/delivery_live.ex
-#, elixir-autogen, elixir-format
-msgid "Reading the range's events."
-msgstr "Загружаем данные за этот период."
-
-#: lib/lagrange_console_web/live/gates_live.ex
-#, elixir-autogen, elixir-format
-msgid "Reading the range's gate steps."
-msgstr "Загружаем проверки качества за этот период."
 
 #: lib/lagrange_console_web/components/parts.ex
 #, elixir-autogen, elixir-format
@@ -1107,6 +1386,16 @@ msgstr "Обычная длительность больших проверок"
 msgid "Sep"
 msgstr "сентября"
 
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "Share of attempts accepted without any rework."
+msgstr "Доля попыток, принятых без единого исправления."
+
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "Share of failed checks that found a real mistake in the work."
+msgstr "Доля непройденных проверок, которые нашли настоящую ошибку в работе."
+
 #: lib/lagrange_console_web/live/gates_live.ex
 #, elixir-autogen, elixir-format
 msgid "Share of time"
@@ -1132,6 +1421,11 @@ msgstr "Источник"
 #, elixir-autogen, elixir-format
 msgid "Spend"
 msgstr "Расходы"
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Stages that failed once and passed when repeated."
+msgstr "Этапы, которые сначала не прошли, а при повторе прошли."
 
 #: lib/lagrange_console_web/live/changes_live.ex
 #, elixir-autogen, elixir-format
@@ -1183,15 +1477,50 @@ msgstr "Задачи"
 msgid "Tasks landed per day"
 msgstr "Задач принято в день"
 
+#: lib/lagrange_console_web/live/delivery_live.ex
+#, elixir-autogen, elixir-format
+msgid "The AI assistants did no recorded work in this period."
+msgstr "За этот период работа ИИ-помощников не записана."
+
+#: lib/lagrange_console_web/live/spend_live.ex
+#, elixir-autogen, elixir-format
+msgid "The AI assistants did no work in this period, so there is nothing to pay for."
+msgstr "За этот период ИИ-помощники не работали, поэтому платить не за что."
+
+#: lib/lagrange_console_web/live/gates_live.ex
+#, elixir-autogen, elixir-format
+msgid "The automatic quality checks every change passes before it is accepted: how long they take, how often they fail and which problems each one finds. Checks that cost much time and catch nothing are the ones to speed up."
+msgstr "Автоматические проверки качества, которые проходит каждое изменение перед принятием: сколько времени они занимают, как часто не проходят и какие ошибки находит каждая. Проверки, которые идут долго и ничего не находят, стоит ускорить."
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "The forecast takes each improvement's estimate, corrects it by how far this project's estimates have been off so far, and subtracts what is already spent. The work left is turned into days at the project's pace of the last 14 days. An improvement that waits for others starts when the last of them ends."
+msgstr "Прогноз берёт оценку каждой доработки, поправляет её на то, насколько оценки этого проекта расходились с фактом раньше, и вычитает уже потраченное. Оставшаяся работа переводится в дни по скорости проекта за последние 14 дней. Доработка, которая ждёт другие, начнётся, когда закончится последняя из них."
+
 #: lib/lagrange_console_web/components/parts.ex
 #, elixir-autogen, elixir-format
 msgid "The platform does not collect this figure yet. That is not an error: it is planned."
 msgstr "Платформа пока не собирает этот показатель. Это не ошибка: он запланирован."
 
+#: lib/lagrange_console_web/live/spend_live.ex
+#, elixir-autogen, elixir-format
+msgid "The subscription closest to its limit; at 100 % its work stops until the limit resets."
+msgstr "Подписка, которая ближе всех подошла к своему пределу; на 100 % работа по ней останавливается, пока предел не обновится."
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "The usual length of each large check, used for forecasts."
+msgstr "Обычная длительность каждой большой проверки; по ней строятся прогнозы."
+
 #: lib/lagrange_console_web/controllers/error_html.ex
 #, elixir-autogen, elixir-format
 msgid "There is no page at this address. Check the address, or open the overview."
 msgstr "По этому адресу страницы нет. Проверьте адрес или откройте обзор."
+
+#: lib/lagrange_console_web/live/gates_live.ex
+#, elixir-autogen, elixir-format
+msgid "Time the checks did not spend, because an earlier result could be reused or a stage was not needed."
+msgstr "Время, которое проверки сберегли: прошлый результат подошёл снова или этап был не нужен."
 
 #: lib/lagrange_console_web/live/waiting_live.ex
 #, elixir-autogen, elixir-format
@@ -1205,11 +1534,6 @@ msgstr[2] "Время до ответа за последние %{count} дне�
 #, elixir-autogen, elixir-format
 msgid "Tokens by model"
 msgstr "Объём работы ИИ по моделям"
-
-#: lib/lagrange_console_web/live/changes_live.ex
-#, elixir-autogen, elixir-format
-msgid "Tokens left are the estimate times the repository's measured actual to estimate, less the tokens spent; days left are tokens left divided by its tokens per change per day over the last 14 days. A change not started starts when the last change it depends on ends."
-msgstr "Оставшийся объём работы ИИ равен оценке, поправленной на то, насколько факт в этом проекте обычно расходится с оценкой, за вычетом уже потраченного. Оставшиеся дни равны этому объёму, делённому на дневную скорость проекта за последние 14 дней. Доработка, которая ещё не начата, начнётся, когда закончится последняя из тех, от которых она зависит."
 
 #: lib/lagrange_console_web/live/delivery_live.ex
 #, elixir-autogen, elixir-format
@@ -1252,10 +1576,40 @@ msgstr "Всего времени"
 msgid "Wall time"
 msgstr "Общее время"
 
+#: lib/lagrange_console_web/live/overview_live.ex
+#, elixir-autogen, elixir-format
+msgid "What is happening right now: which servers work, what each is busy with, what waits for a decision and what is about to join the main version of the product. Start the day here; a red figure means something waits too long."
+msgstr "Что происходит прямо сейчас: какие серверы работают, чем занят каждый из них, что ждёт решения и что вот-вот войдёт в основную версию продукта. Начинайте день с этой страницы: красная цифра значит, что что-то ждёт слишком долго."
+
+#: lib/lagrange_console_web/live/spend_live.ex
+#, elixir-autogen, elixir-format
+msgid "What the AI assistants cost: the volume of their work and its price per subscription, per improvement and per day, and how close each subscription is to its limit. When a subscription runs out, its work stops until the limit resets."
+msgstr "Во что обходятся ИИ-помощники: объём их работы и её стоимость по каждой подписке, доработке и дню, а также сколько осталось до предела каждой подписки. Когда предел исчерпан, работа по этой подписке останавливается до его обновления."
+
+#: lib/lagrange_console_web/live/spend_live.ex
+#, elixir-autogen, elixir-format
+msgid "What the AI assistants' work cost in this period."
+msgstr "Сколько стоила работа ИИ-помощников за этот период."
+
 #: lib/lagrange_console_web/live/metrics_live.ex
 #, elixir-autogen, elixir-format
 msgid "What the platform records"
 msgstr "Что записывает платформа"
+
+#: lib/lagrange_console_web/live/overview_live.ex
+#, elixir-autogen, elixir-format
+msgid "When a new version of the product was last released to each place it runs."
+msgstr "Когда новая версия продукта в последний раз выходила на каждую площадку, где он работает."
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "When each planned improvement is forecast to start and end, and which ones hold up the rest."
+msgstr "Когда, по прогнозу, каждая доработка начнётся и закончится и какие из них задерживают остальные."
+
+#: lib/lagrange_console_web/live/changes_live.ex
+#, elixir-autogen, elixir-format
+msgid "When the last planned improvement of this project is forecast to be finished."
+msgstr "Когда, по прогнозу, будет готова последняя запланированная доработка этого проекта."
 
 #: lib/lagrange_console_web/live/waiting_live.ex
 #, elixir-autogen, elixir-format
@@ -1281,6 +1635,12 @@ msgstr "Работа на этом сервере"
 #, elixir-autogen, elixir-format
 msgid "Work over time"
 msgstr "Ход работы за последние часы"
+
+#: lib/lagrange_console_web/live/machines_live.ex
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Work waiting inside the platform for its turn; a growing queue means the platform falls behind."
+msgstr "Работа внутри платформы, которая ждёт своей очереди; если очередь растёт, платформа не успевает."
 
 #: lib/lagrange_console_web/live/overview_live.ex
 #, elixir-autogen, elixir-format
@@ -1724,16 +2084,6 @@ msgstr "ни разу не выходил на связь"
 msgid "next:"
 msgstr "что сделать:"
 
-#: lib/lagrange_console_web/live/spend_live.ex
-#, elixir-autogen, elixir-format
-msgid "no account reports its limit"
-msgstr "ни одна подписка пока не сообщает свой предел"
-
-#: lib/lagrange_console_web/live/delivery_live.ex
-#, elixir-autogen, elixir-format
-msgid "no agent usage in this range"
-msgstr "за этот период работа ИИ-помощников не записана"
-
 #: lib/lagrange_console_web/components/parts.ex
 #, elixir-autogen, elixir-format
 msgid "no events yet"
@@ -1749,16 +2099,6 @@ msgstr "срок окончания неизвестен"
 #, elixir-autogen, elixir-format
 msgid "no pace measured"
 msgstr "скорость ещё не измерена"
-
-#: lib/lagrange_console_web/live/delivery_live.ex
-#, elixir-autogen, elixir-format
-msgid "no red gate run in this range"
-msgstr "за этот период все проверки пройдены"
-
-#: lib/lagrange_console_web/live/delivery_live.ex
-#, elixir-autogen, elixir-format
-msgid "no task landed in this range"
-msgstr "за этот период ни одна задача не принята"
 
 #: lib/lagrange_console_web/live/metrics_live.ex
 #, elixir-autogen, elixir-format
@@ -1784,12 +2124,6 @@ msgstr "пока не передаётся"
 #, elixir-autogen, elixir-format
 msgid "nothing landing"
 msgstr "сейчас ничего не принимается"
-
-#: lib/lagrange_console_web/components/parts.ex
-#: lib/lagrange_console_web/live/machines_live.ex
-#, elixir-autogen, elixir-format
-msgid "nothing running"
-msgstr "сейчас ничего не выполняется"
 
 #: lib/lagrange_console_web/components/chart.ex
 #, elixir-autogen, elixir-format

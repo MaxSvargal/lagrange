@@ -150,7 +150,9 @@ defmodule LagrangeConsoleWeb.ChangesTest do
 
     html = page(conn)
 
-    assert text(html, "#estimate-actual .empty") == "No change has spent tokens yet."
+    assert text(html, "#estimate-actual .empty") ==
+             "No improvement has used AI work yet, so estimates cannot be compared with actual cost."
+
     assert count(html, "#estimate-actual [phx-hook]") == 0
 
     paced(dev1)

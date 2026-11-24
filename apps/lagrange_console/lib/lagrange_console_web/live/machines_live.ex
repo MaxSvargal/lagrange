@@ -89,6 +89,11 @@ defmodule LagrangeConsoleWeb.MachinesLive do
       projects={@projects}
       waiting={@waiting}
     >
+      <:lead>
+        {gettext(
+          "Each server the platform works on, how busy it is and how soon its disk fills. An overloaded or nearly full server slows every task on it, so trouble shows here before it costs time."
+        )}
+      </:lead>
       <div class="panel">
         <nav class="tabs" role="tablist" aria-label={gettext("Machines")}>
           <a
@@ -100,7 +105,9 @@ defmodule LagrangeConsoleWeb.MachinesLive do
             <span class={["st", to_string(m.status)]}></span>{m.name}
           </a>
         </nav>
-        <p :if={@machines == []} class="explain">{gettext("No machine serves this project.")}</p>
+        <p :if={@machines == []} class="explain">
+          {gettext("No server works on this project yet. Choose all projects to see every server.")}
+        </p>
 
         <section :if={@machine} id="machine">
           <div class="chd">
@@ -118,7 +125,7 @@ defmodule LagrangeConsoleWeb.MachinesLive do
             <div class="pb">
               <p class="idle">
                 {gettext(
-                  "Enrolled for %{owner}. No record has arrived, so there is no load, disk or work to show.",
+                  "Enrolled for %{owner}. No record has arrived, so there is no load, disk or work to show. If this server should be running, check that its data collection program is on.",
                   owner: @machine.source.owner
                 )}
               </p>
@@ -169,6 +176,11 @@ defmodule LagrangeConsoleWeb.MachinesLive do
                 module={Chart}
                 id="chart-cpu"
                 title={gettext("CPU busy %, all cores = 100 %")}
+                hint={
+                  gettext(
+                    "How busy the server's processor is; near 100 % for long means work queues up."
+                  )
+                }
                 unit="%"
                 reader={Reads.reader(Figures.metrics().cpu, @machine.source)}
               />
@@ -182,12 +194,22 @@ defmodule LagrangeConsoleWeb.MachinesLive do
                 module={Chart}
                 id="chart-load"
                 title={gettext("Load against %{cores}", cores: cores(@cores))}
+                hint={
+                  gettext(
+                    "How many tasks wanted the processor at once, against how many it can run; above that, work waits."
+                  )
+                }
                 reader={Reads.reader(Figures.metrics().load, @machine.source)}
               />
               <.live_component
                 module={Chart}
                 id="chart-memory"
                 title={gettext("Memory used")}
+                hint={
+                  gettext(
+                    "How much of the server's memory is in use; when it runs out, work slows down or stops."
+                  )
+                }
                 unit="GB"
                 reader={
                   Reads.reader(Figures.metrics().memory, @machine.source, %{
@@ -205,12 +227,18 @@ defmodule LagrangeConsoleWeb.MachinesLive do
                 module={Chart}
                 id="chart-network"
                 title={gettext("Network")}
+                hint={gettext("How much data the server sends and receives each second.")}
                 reader={Reads.reader(Figures.metrics().network, @machine.source)}
               />
               <.live_component
                 module={Chart}
                 id="chart-run-queue"
                 title={gettext("BEAM run queue")}
+                hint={
+                  gettext(
+                    "Work waiting inside the platform for its turn; a growing queue means the platform falls behind."
+                  )
+                }
                 reader={Reads.reader(Figures.metrics().run_queue, @machine.source)}
               />
               <div class="panel" id="beam-processes">
@@ -227,7 +255,9 @@ defmodule LagrangeConsoleWeb.MachinesLive do
                   <h2>{gettext("Running now")}</h2><span class="sub">{gettext("soonest end first")}</span>
                 </div>
                 <Parts.actor :for={a <- @machine.actors} actor={a} now={@now} fold={false} />
-                <p :if={@machine.actors == []} class="idle">{gettext("nothing running")}</p>
+                <p :if={@machine.actors == []} class="idle">
+                  {gettext("Nothing is running now. That is normal when there is no work for it.")}
+                </p>
               </div>
               <div class="panel" id="busy-hours">
                 <div class="ph">
@@ -250,7 +280,11 @@ defmodule LagrangeConsoleWeb.MachinesLive do
                     )}
                   </span>
                 </div>
-                <p :if={@timeline == []} class="muted">{gettext("No runs in this window.")}</p>
+                <p :if={@timeline == []} class="muted">
+                  {gettext(
+                    "No work ran in this period. Either nothing was planned or work is paused; the Waiting page shows what holds it."
+                  )}
+                </p>
               </div>
             </div>
           <% end %>

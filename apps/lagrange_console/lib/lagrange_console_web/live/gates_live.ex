@@ -79,34 +79,51 @@ defmodule LagrangeConsoleWeb.GatesLive do
       project={@project}
       projects={@projects}
     >
+      <:lead>
+        {gettext(
+          "The automatic quality checks every change passes before it is accepted: how long they take, how often they fail and which problems each one finds. Checks that cost much time and catch nothing are the ones to speed up."
+        )}
+      </:lead>
       <div class="filters">
         <label>{gettext("Range")}</label>
         <Parts.ranges path="/gates" range={elem(@range, 0)} ranges={LivePage.ranges()} />
       </div>
       <p :if={@gates == nil} class="muted" id="gates-loading">
-        {gettext("Reading the range's gate steps.")}
+        {gettext("Loading the quality checks for this period.")}
       </p>
       <%= if @gates do %>
         <div class="kpis">
           <div class="kpi">
-            <div class="l">{gettext("Step runs")}</div><div class="v">
+            <div class="l">{gettext("Step runs")}</div>
+            <p class="hint">{gettext("How many times a check stage ran in this period.")}</p><div class="v">
               {Enum.sum(Enum.map(@gates.steps, & &1.runs))}
             </div>
           </div>
           <div class="kpi">
-            <div class="l">{gettext("Wall time")}</div><div class="v">
+            <div class="l">{gettext("Wall time")}</div>
+            <p class="hint">{gettext("How long all check stages took together in this period.")}</p><div class="v">
               {Format.minutes(@gates.wall)}
             </div><div class="s">
               {gettext("sum over all steps")}
             </div>
           </div>
           <div class="kpi ok">
-            <div class="l">{gettext("Saved")}</div><div class="v">{Format.minutes(@gates.saved)}</div><div class="s">
+            <div class="l">{gettext("Saved")}</div>
+            <p class="hint">
+              {gettext(
+                "Time the checks did not spend, because an earlier result could be reused or a stage was not needed."
+              )}
+            </p><div class="v">{Format.minutes(@gates.saved)}</div><div class="s">
               {gettext("by cache or skip, at each step's median")}
             </div>
           </div>
           <div class="kpi warn">
-            <div class="l">{gettext("Failures caught alone")}</div><div class="v">
+            <div class="l">{gettext("Failures caught alone")}</div>
+            <p class="hint">
+              {gettext(
+                "Problems that only one stage found; a stage that never finds anything alone may not be needed."
+              )}
+            </p><div class="v">
               {@gates.catches}
             </div>
           </div>
@@ -186,7 +203,11 @@ defmodule LagrangeConsoleWeb.GatesLive do
               </tbody>
             </table>
           </div>
-          <p :if={@gates.steps == []} class="muted">{gettext("No gate step in this range.")}</p>
+          <p :if={@gates.steps == []} class="muted">
+            {gettext(
+              "No quality check ran in this period. That is normal when no work was done; if work was done, the checks may not be reporting."
+            )}
+          </p>
         </div>
 
         <div class="panel" id="failed">
@@ -207,7 +228,9 @@ defmodule LagrangeConsoleWeb.GatesLive do
               <span class="num">{Format.day(f.at)}</span>
             </li>
           </ul>
-          <p :if={@failed == []} class="muted">{gettext("No failed run in this range.")}</p>
+          <p :if={@failed == []} class="muted">
+            {gettext("No quality check failed in this period. That is good.")}
+          </p>
           <nav :if={@pages > 1} class="pager" data-pager>
             <.link
               :if={@page > 1}

@@ -86,6 +86,62 @@ defmodule LagrangeConsoleWeb.MetricsLive do
   defp name("run-queue", _name), do: gettext("BEAM run queue")
   defp name(_id, name), do: name
 
+  defp hint("cpu"),
+    do: gettext("How busy the server's processor is; near 100 % for long means work queues up.")
+
+  defp hint("cores"), do: gettext("How many tasks the processor can run at the same time.")
+
+  defp hint("load"),
+    do: gettext("How many tasks wanted the processor at once, averaged over a minute.")
+
+  defp hint("memory"),
+    do:
+      gettext(
+        "How much of the server's memory is in use; when it runs out, work slows down or stops."
+      )
+
+  defp hint("disk"), do: gettext("How much disk space is taken.")
+  defp hint("disk-size"), do: gettext("How large each disk is.")
+  defp hint("network"), do: gettext("How much data the server sends and receives each second.")
+  defp hint("task-runs"), do: gettext("Each piece of work an AI assistant does on a task.")
+  defp hint("gate-runs"), do: gettext("Each quality check, while it runs and with its result.")
+  defp hint("agent-runs"), do: gettext("Each piece of work of a helper AI assistant.")
+  defp hint("seat-runs"), do: gettext("Each large check on the server kept for them.")
+
+  defp hint("slots"),
+    do: gettext("How many workplaces each project has for work side by side.")
+
+  defp hint("gate-steps"), do: gettext("Each stage of a quality check with its result and time.")
+
+  defp hint("gate-verdicts"),
+    do: gettext("Each quality check, while it runs and with its result.")
+
+  defp hint("step-flakes"), do: gettext("Stages that failed once and passed when repeated.")
+
+  defp hint("seat-medians"),
+    do: gettext("The usual length of each large check, used for forecasts.")
+
+  defp hint("land-queue"), do: gettext("Changes waiting to join the main version.")
+  defp hint("deploys"), do: gettext("Each release of a new version.")
+  defp hint("holds"), do: gettext("Pauses that stop work on an improvement.")
+  defp hint("asks"), do: gettext("Questions that wait for an answer.")
+  defp hint("items"), do: gettext("Points that wait for a decision.")
+
+  defp hint("turns"),
+    do: gettext("Each step of an AI assistant, with its volume of work and cost.")
+
+  defp hint("outcomes"), do: gettext("How each task ended.")
+  defp hint("limits"), do: gettext("How much of each subscription's limit is used.")
+  defp hint("changes"), do: gettext("Each planned improvement and its state.")
+
+  defp hint("run-queue"),
+    do:
+      gettext(
+        "Work waiting inside the platform for its turn; a growing queue means the platform falls behind."
+      )
+
+  defp hint(_id), do: ""
+
   @impl Phoenix.LiveView
   def render(assigns) do
     ~H"""
@@ -97,6 +153,11 @@ defmodule LagrangeConsoleWeb.MetricsLive do
       project={@project}
       projects={@projects}
     >
+      <:lead>
+        {gettext(
+          "Every figure the platform can record, where it comes from and when it was last recorded. A figure marked as not collected is planned but not gathered yet; that is not an error."
+        )}
+      </:lead>
       <div class="filters">
         <label>{gettext("Range")}</label>
         <Parts.ranges path="/metrics" range={elem(@range, 0)} ranges={LivePage.ranges()} />
@@ -123,8 +184,11 @@ defmodule LagrangeConsoleWeb.MetricsLive do
                 <tr class="grp">
                   <td colspan="5">{area(area)}</td>
                 </tr>
-                <tr :for={f <- figures} data-figure={f.id}>
-                  <td>{name(f.id, f.name)}</td>
+                <tr :for={f <- figures} data-figure={f.id} title={hint(f.id)}>
+                  <td>
+                    {name(f.id, f.name)}
+                    <p class="hint">{hint(f.id)}</p>
+                  </td>
                   <td>{kind(f.kind)} <code>{f.key}</code></td>
                   <td class="muted">{source(f.source)}</td>
                   <%= if f.found do %>

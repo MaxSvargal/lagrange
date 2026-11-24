@@ -156,31 +156,47 @@ defmodule LagrangeConsoleWeb.ChangesLive do
       project={@project}
       projects={@projects}
     >
+      <:lead>
+        {gettext(
+          "Every planned improvement of the product, its state and when it is forecast to be finished. The forecast compares what each improvement has cost so far with its estimate, so a plan that runs over shows early."
+        )}
+      </:lead>
       <div :for={repo <- @repos} class="kpis" data-repo={repo.repo}>
         <div class="kpi">
           <div class="l">{repo.repo}</div><div class="v">{length(repo.rows)}</div><div class="s">
             {ngettext("change", "changes", length(repo.rows))}
           </div>
+          <p class="hint">{gettext("How many planned improvements this project has.")}</p>
         </div>
         <div :for={{status, n} <- Enum.sort(repo.counts)} class="kpi" data-status={status}>
           <div class="l">{status(status)}</div><div class="v">{n}</div>
+          <p class="hint">{gettext("How many improvements are in this state.")}</p>
         </div>
         <div class="kpi">
           <div class="l">{gettext("Tasks")}</div><div class="v">{repo.ticked} / {repo.total}</div>
+          <p class="hint">
+            {gettext("How many tasks are done, out of all tasks of the planned improvements.")}
+          </p>
         </div>
         <div class={["kpi", repo.ratio > 1.25 && "warn"]}>
           <div class="l">{gettext("Actual / estimate")}</div><div class="v">{ratio(repo.ratio)}</div><div class="s">
             {pace(repo.pace)}
           </div>
+          <p class="hint">
+            {gettext("How the real cost compares with the estimate; above ×1.25 the plan runs over.")}
+          </p>
         </div>
         <div class="kpi">
           <div class="l">{gettext("Last forecast end")}</div><div class="v">
             {Format.day(repo.last_end)}
           </div>
+          <p class="hint">
+            {gettext("When the last planned improvement of this project is forecast to be finished.")}
+          </p>
         </div>
       </div>
 
-      <div class="panel">
+      <div class="panel chart-panel" id="schedule">
         <div class="ph">
           <h2>{gettext("Schedule")}</h2>
           <span class="sub">
@@ -199,7 +215,12 @@ defmodule LagrangeConsoleWeb.ChangesLive do
         </div>
         <p class="explain">
           {gettext(
-            "Tokens left are the estimate times the repository's measured actual to estimate, less the tokens spent; days left are tokens left divided by its tokens per change per day over the last 14 days. A change not started starts when the last change it depends on ends."
+            "The forecast takes each improvement's estimate, corrects it by how far this project's estimates have been off so far, and subtracts what is already spent. The work left is turned into days at the project's pace of the last 14 days. An improvement that waits for others starts when the last of them ends."
+          )}
+        </p>
+        <p class="hint">
+          {gettext(
+            "When each planned improvement is forecast to start and end, and which ones hold up the rest."
           )}
         </p>
         <div :for={repo <- @repos} class="sched" data-schedule={repo.repo}>
@@ -223,17 +244,30 @@ defmodule LagrangeConsoleWeb.ChangesLive do
             </li>
           </ul>
         </div>
-        <p :if={@repos == []} class="muted">{gettext("No change reported.")}</p>
+        <p :if={@repos == []} class="muted">
+          {gettext(
+            "No improvement has been reported yet. The plan appears here once the projects send it."
+          )}
+        </p>
       </div>
 
-      <div class="panel" id="estimate-actual">
+      <div class="panel chart-panel" id="estimate-actual">
         <div class="ph">
           <h2>{gettext("Estimate against actual")}</h2><span class="sub">
             {gettext("finished changes filled, running ones projected and hollow; the line is equal")}
           </span>
+          <p class="hint">
+            {gettext(
+              "Each dot compares what an improvement was estimated to cost with what it really cost."
+            )}
+          </p>
         </div>
         <%= if @points == [] do %>
-          <p class="empty">{gettext("No change has spent tokens yet.")}</p>
+          <p class="empty">
+            {gettext(
+              "No improvement has used AI work yet, so estimates cannot be compared with actual cost."
+            )}
+          </p>
         <% else %>
           <Chart.plot
             id="estimate-scatter"
