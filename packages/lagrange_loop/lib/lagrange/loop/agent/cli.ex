@@ -94,7 +94,15 @@ defmodule Lagrange.Loop.Agent.Cli do
            ]}
         ])
 
-      {events, status, halted} = collect(port, request.on_call, [], "", false)
+      {events, status, halted} =
+        collect(
+          port,
+          {request.on_call, Map.get(request, :on_event, &Function.identity/1)},
+          [],
+          "",
+          false
+        )
+
       result = Stream.result(events) || %{}
 
       turn = %{
@@ -231,17 +239,18 @@ defmodule Lagrange.Loop.Agent.Cli do
   defp value(false), do: false
   defp value(v), do: String.to_charlist(v)
 
-  defp collect(port, on_call, events, partial, halted) do
+  defp collect(port, {on_call, on_event} = on, events, partial, halted) do
     receive do
       {^port, {:data, {:noeol, chunk}}} ->
-        collect(port, on_call, events, partial <> chunk, halted)
+        collect(port, on, events, partial <> chunk, halted)
 
       {^port, {:data, {:eol, chunk}}} ->
         case decode(partial <> chunk) do
           nil ->
-            collect(port, on_call, events, "", halted)
+            collect(port, on, events, "", halted)
 
           event ->
+            on_event.(event)
             events = [event | events]
 
             with {_key, %{context: context} = call} <- Stream.call(event),
@@ -249,7 +258,7 @@ defmodule Lagrange.Loop.Agent.Cli do
               stop(port)
               {Enum.reverse(events), :halted, true}
             else
-              _ -> collect(port, on_call, events, "", halted)
+              _ -> collect(port, on, events, "", halted)
             end
         end
 

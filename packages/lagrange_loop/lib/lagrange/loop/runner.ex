@@ -1869,6 +1869,7 @@ defmodule Lagrange.Loop.Runner do
     # each with the output counted for it: a call's input classes count once and its output by
     # the increase its later events report (design D5).
     seen = :ets.new(:turn_calls, [:set, :public])
+    runs = subagent_dir(st.worktree)
 
     on_call = fn context, %{key: key} = call ->
       :counters.add(spent, 1, counted(seen, key, call, weights))
@@ -1901,7 +1902,8 @@ defmodule Lagrange.Loop.Runner do
       schema: Prompt.note_schema(),
       tools: RolePrompt.tools(:coder, st.config[:turn_waits]),
       env: [{"LAGRANGE_LOOP_SOFT", soft_file}],
-      on_call: on_call
+      on_call: on_call,
+      on_event: &subagent_run(runs, &1)
     }
 
     lanes = st.config[:lanes]
@@ -1919,6 +1921,53 @@ defmodule Lagrange.Loop.Runner do
       :ets.delete(seen)
     end
   end
+
+  defp subagent_dir(worktree) do
+    with path when is_binary(path) <- Gatehouse.Events.path(worktree),
+         do: Path.join(Path.dirname(path), "agent-runs")
+  end
+
+  @subagent_tools ~w(Agent Task)
+
+  @doc """
+  Keeps the subagent records of a turn under `dir` from one stream event
+  (`observability/FR-040`): a `tool_use` that starts a subagent writes
+  `<tool use id>.json` with its session, kind and start, and its
+  `tool_result` removes it. A nil `dir` keeps nothing.
+  """
+  @spec subagent_run(Path.t() | nil, map()) :: :ok
+  def subagent_run(nil, _event), do: :ok
+
+  def subagent_run(dir, %{"type" => "assistant", "message" => %{"content" => content}} = event)
+      when is_list(content) do
+    for %{"type" => "tool_use", "name" => name, "id" => id} = use <- content,
+        name in @subagent_tools,
+        safe_id?(id) do
+      record = %{
+        "session" => event["session_id"],
+        "kind" => get_in(use, ["input", "subagent_type"]),
+        "since" => DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+      }
+
+      with :ok <- File.mkdir_p(dir),
+           do: File.write(Path.join(dir, id <> ".json"), JSON.encode!(record))
+    end
+
+    :ok
+  end
+
+  def subagent_run(dir, %{"type" => "user", "message" => %{"content" => content}})
+      when is_list(content) do
+    for %{"type" => "tool_result", "tool_use_id" => id} <- content,
+        safe_id?(id),
+        do: File.rm(Path.join(dir, id <> ".json"))
+
+    :ok
+  end
+
+  def subagent_run(_dir, _event), do: :ok
+
+  defp safe_id?(id), do: is_binary(id) and Regex.match?(~r/\A[A-Za-z0-9_-]+\z/, id)
 
   defp account_turn(request, st, lanes) do
     Accounts.turn(
