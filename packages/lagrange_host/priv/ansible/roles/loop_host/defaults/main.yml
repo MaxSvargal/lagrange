@@ -149,8 +149,9 @@ lagrange_loop_lane_gate_budget:
   heavy_weight: 13
   light_weight: 4
 # How many heavy runs the host holds at once across every product (`GATEHOUSE_HOST_HEAVY_RUNS`, `testing/FR-1231`):
-# 1 on a host under 32 GB, otherwise empty, which takes no host seat. Each account's user units read it.
-lagrange_loop_host_heavy_runs: "{{ 1 if (lagrange_total_mb is defined and (lagrange_total_mb | int) < 32768) else '' }}"
+# 1 on a host under 32 GB, otherwise empty, which takes no host seat; MemTotal under 30 GB, since a 32 GB machine
+# reports less than 32768 MB once the kernel holds its share. Each account's user units read it.
+lagrange_loop_host_heavy_runs: "{{ 1 if (lagrange_total_mb is defined and (lagrange_total_mb | int) < 30720) else '' }}"
 # The shared test server's idle stop in minutes, 0 keeps it and its templates up (`LAGRANGE_TEST_PG_IDLE_MINUTES`,
 # `testing/FR-1498`), and the own test servers an account's pool keeps: the heavy runs times a run's two
 # machine-global lanes (`LAGRANGE_TEST_SERVER_POOL`). Each account's user units read both.

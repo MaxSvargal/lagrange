@@ -412,7 +412,7 @@
         executable: /bin/bash
         cmd: |
           set -euo pipefail
-          want="{{ '1' if (loop_memtotal.stdout | int) < 32768 else '' }}"
+          want="{{ '1' if (loop_memtotal.stdout | int) < 30720 else '' }}"
           got="$(sudo -u dev1 env HOME=/home/dev1 XDG_RUNTIME_DIR=/run/user/{{ loop_dev1_uid.stdout }} \
             systemd-run --user --wait --pipe --quiet printenv GATEHOUSE_HOST_HEAVY_RUNS || true)"
           [ "$got" = "$want" ] || { echo "GATEHOUSE_HOST_HEAVY_RUNS in a user unit: want '$want', got '$got'"; exit 1; }
