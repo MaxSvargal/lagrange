@@ -119,8 +119,6 @@ defmodule Axonn.Promoted.PublishTheTestKitAsOneSurface.KitSurfaceTest do
   end
 
   describe "the surface lists each entry with its practice and example" do
-    @describetag subject: "Ops.KitSurface"
-
     @tag scenario: "testing/FR-055/S1"
     test "every required entry is there with an anchor, its replaced rules and a real example" do
       rows = surface()
