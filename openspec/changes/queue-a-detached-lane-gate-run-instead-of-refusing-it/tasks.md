@@ -11,8 +11,10 @@
 
 ## 2. Strays
 
-- [ ] 2.1 Write `deployment/FR-535/S1` and `S2` first in `packages/lagrange_host/test/loop_host_lane_gate_stray_test.exs`. Use a stub `/proc` root and a stub `ps` that the entry reads through `LANE_GATE_PROC_ROOT`, and a stub `kill` that records its signals. S1 is red on the base, which neither lists nor ends the stray. Then add the sweep of design D3 to `lagrange-lane-gate`. Oracle: a sweep that skips the parent check ends the VM in S2. {after: 1.2} {tokens: 30000}
-  Verify: `cd packages/lagrange_host && mix test test/loop_host_lane_gate_stray_test.exs test/loop_host_lane_gate_test.exs` green.
+- [x] 2.1 Write `deployment/FR-535/S1` and `S2` first in `packages/lagrange_host/test/loop_host_lane_gate_stray_test.exs`. Use a stub `/proc` root and a stub `ps` that the entry reads through `LANE_GATE_PROC_ROOT`, and a stub `kill` that records its signals. S1 is red on the base, which neither lists nor ends the stray. Then add the sweep of design D3 to `lagrange-lane-gate`. Oracle: a sweep that skips the parent check ends the VM in S2. {after: 1.2} {tokens: 30000}
+  Verify: `cd packages/lagrange_host && mix test test/loop_host_lane_gate_stray_test.exs test/loop_host_lane_gate_test.exs` green. Ran with `--include local_play` in a container: with the queue and heavy-stop files 33 tests, 0 failures, and the hangup, detach, aged and load-wait files 27, 0 failures; S1 and S2 red on the base (no stray listed). `kill` goes through `env kill` so the stub sees it; `heavy status` lists, only an entry ends. Strays are logged to `lane-gate-REPO.log`.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate -- the sweep skips the parent check
+  Caught-by: packages/lagrange_host/test/loop_host_lane_gate_stray_test.exs:246 -- the VM whose starter lives got TERM
 
 ## 3. Gates and the real host
 
