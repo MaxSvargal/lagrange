@@ -4,9 +4,10 @@ defmodule Lagrange.Loop.StateReporter do
   `state` event per subject whose value changed since the last report, in
   the events file the observe agent forwards, and one `closed` event for a
   subject gone since. Subjects: the open changes, the open holds, the
-  parked asks, the open inbox items, the running task runs, subagents and
-  seat runs, the land queue entries, the loop's slots and the seat's median
-  per run kind under its host, and each account's use of its limit window.
+  parked asks, the open inbox items, the running task runs, subagents,
+  seat runs and gate runs (`observability/FR-039`), the land queue
+  entries, the loop's slots and the seat's median per run kind under its
+  host, and each account's use of its limit window.
   """
   @moduledoc tier: :internal
   use GenServer
@@ -25,6 +26,7 @@ defmodule Lagrange.Loop.StateReporter do
   @median_of 5
   @file_name "state-reported.json"
   @agent_runs "agent-runs"
+  @gate_runs "gate-runs"
   @stale_s 86_400
 
   @doc "Starts the reporter for the checkout at `root:`, reporting every minute."
@@ -100,6 +102,7 @@ defmodule Lagrange.Loop.StateReporter do
         items(root, repo) ++
         task_runs(root, repo) ++
         agent_runs(dir, repo) ++
+        gate_runs(dir, repo) ++
         seat_runs(tickets.(), repo) ++
         slots(host, repo, opts) ++
         land(root, repo) ++
@@ -309,14 +312,8 @@ defmodule Lagrange.Loop.StateReporter do
   defp number(_other), do: 0
 
   defp agent_runs(dir, repo) do
-    now = DateTime.utc_now()
-
-    for file <- Path.wildcard(Path.join([dir, @agent_runs, "*.json"])),
-        {:ok, text} <- [File.read(file)],
-        {:ok, %{"since" => since} = run} <- [JSON.decode(text)],
-        {:ok, at, _offset} <- [DateTime.from_iso8601(to_string(since))],
-        DateTime.diff(now, at) < @stale_s do
-      {"agent.run/#{key(Path.basename(file, ".json"))}",
+    for {id, since, run} <- fresh_runs(Path.join(dir, @agent_runs)) do
+      {"agent.run/#{id}",
        %{
          "status" => "running",
          "repo" => repo,
@@ -325,6 +322,32 @@ defmodule Lagrange.Loop.StateReporter do
          "since" => since
        }}
     end
+  end
+
+  defp gate_runs(dir, repo) do
+    for {id, since, run} <- fresh_runs(Path.join(dir, @gate_runs)) do
+      {"gate.run/#{id}",
+       %{
+         "status" => "running",
+         "repo" => repo,
+         "gate" => key(run["gate"]),
+         "change" => key(run["change"]),
+         "lane" => key(run["lane"]),
+         "since" => since
+       }}
+    end
+  end
+
+  # The run files under `runs` younger than a day, as `{id, since, record}`.
+  defp fresh_runs(runs) do
+    now = DateTime.utc_now()
+
+    for file <- Path.wildcard(Path.join(runs, "*.json")),
+        {:ok, text} <- [File.read(file)],
+        {:ok, %{"since" => since} = run} <- [JSON.decode(text)],
+        {:ok, at, _offset} <- [DateTime.from_iso8601(to_string(since))],
+        DateTime.diff(now, at) < @stale_s,
+        do: {key(Path.basename(file, ".json")), since, run}
   end
 
   defp seat_runs(tickets, repo) do

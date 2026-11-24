@@ -1,11 +1,11 @@
 ## 1. Writers
 
-- [ ] 1.1 Write `observability/FR-039/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/state_reporter_gate_runs_test.exs` and `packages/gatehouse/test/gatehouse/gate_runs_file_test.exs`; red with no file and no subject. Then make the gate runner keep `gatehouse/gate-runs/<id>.json` while a run runs and make `Lagrange.Loop.StateReporter` send it as `gate.run/<id>`. Verify S1 and S2. Oracle: a run that fails still removes its file. {tokens: 30000}
-  Verify: `cd packages/gatehouse && mix test test/gatehouse/gate_runs_file_test.exs`; `cd packages/lagrange_loop && mix test test/lagrange/loop/state_reporter_gate_runs_test.exs`.
-  Fault-injection: packages/gatehouse/lib/gatehouse/gates.ex -- the running file left in place when a step fails
-  Caught-by: packages/gatehouse/test/gatehouse/gate_runs_file_test.exs -- "a failed run removes its running file"
+- [x] 1.1 Write `observability/FR-039/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/state_reporter_gate_runs_test.exs` and `packages/gatehouse/test/gatehouse/gate_runs_file_test.exs`; red with no file and no subject. Then make the gate runner keep `gatehouse/gate-runs/<id>.json` while a run runs and make `Lagrange.Loop.StateReporter` send it as `gate.run/<id>`. Verify S1 and S2. Oracle: a run that fails still removes its file. {tokens: 30000}
+  Verify: `cd packages/gatehouse && mix test test/gatehouse/gate_runs_file_test.exs`; `cd packages/lagrange_loop && mix test test/lagrange/loop/state_reporter_gate_runs_test.exs` (2 tests, 0 failures each).
+  Fault-injection: packages/gatehouse/lib/gatehouse/gate_runs.ex (held around `Gatehouse.Gates` run_steps) -- the running file left in place when a step fails
+  Caught-by: packages/gatehouse/test/gatehouse/gate_runs_file_test.exs:80 -- "a failed run removes its running file"
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/state_reporter.ex -- a gate-run file older than a day still reported
-  Caught-by: packages/lagrange_loop/test/lagrange/loop/state_reporter_gate_runs_test.exs -- "a stale gate run is not reported"
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/state_reporter_gate_runs_test.exs:66 -- "a stale gate run is not reported"
 - [ ] 1.2 Count the loop turns of the last 7 days that started a subagent from the loop host's turn logs and record it in design.md `## Evidence` as MEASURED. Then write `observability/FR-040/S1` first in `packages/lagrange_loop/test/lagrange/loop/runner_agent_runs_test.exs` over a recorded stream; red with no file. Make the loop runner open a subagent file on the `tool_use` that starts one and remove it on its `tool_result`. Verify S1. Oracle: two parallel subagents in one turn give two files. {tokens: 30000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/runner_agent_runs_test.exs`.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- the file keyed by turn instead of by tool use id

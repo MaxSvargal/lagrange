@@ -1036,7 +1036,10 @@ defmodule Gatehouse.Gates do
 
   defp run_gate(gate, config, opts), do: run_steps(gate, config, opts)
 
-  defp run_steps(gate, config, opts) do
+  defp run_steps(gate, config, opts),
+    do: Gatehouse.GateRuns.hold(Config.root(), gate, fn -> run_recorded(gate, config, opts) end)
+
+  defp run_recorded(gate, config, opts) do
     started = System.monotonic_time(:millisecond)
     root = Config.root()
     free = Keyword.take(opts, [:free])
