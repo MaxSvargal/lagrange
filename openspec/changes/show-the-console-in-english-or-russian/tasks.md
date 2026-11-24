@@ -51,7 +51,7 @@
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.step text`, `mix gatehouse.openspec.check` and `openspec validate show-the-console-in-english-or-russian --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic}
+- [x] 5.1 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.step text`, `mix gatehouse.openspec.check` and `openspec validate show-the-console-in-english-or-russian --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic}
 
 ## Appendix A. The catalogue to produce
 
