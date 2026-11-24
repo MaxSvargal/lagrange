@@ -36,7 +36,8 @@ Every `*.ceiling` file and every `ops/baselines/*.tsv` file, with
 `surface.baseline`, `docs/agents/rules.count` and the byte and unenforced
 ceilings of the agent docs, holds a measured number. When a measure is over
 its row or has no row, `precommit`, `prepush` and `mix openspec.check` SHALL
-print it as a finding and SHALL exit 0 for it. A reviewer reads the findings
+print it as a finding, SHALL end that step `warned`, and SHALL NOT fail the
+gate for it. A reviewer reads the findings
 and decides; a gate SHALL NOT block on a ceiling. The rows SHALL keep
 recording the measure and SHALL fall when a gate writes them. A raised value
 or a new row SHALL need no trailer, annotation or exempt row, and no count of
@@ -45,17 +46,18 @@ raising commits SHALL be checked.
 A check that grades correctness SHALL keep failing: compile, format, credo,
 tests, OpenSpec structure, telemetry declarations, the tier table, source
 reads, framework subjects, forbidden domain edges, uncited or dangling doc
-rules.
+rules. A debt row past its end date or without an owner (`testing/FR-929`)
+SHALL fail too: its date is a person's commitment, not a measure.
 
 #### Scenario: an app's counts over their rows are reported {#testing/FR-059/S1}
 - **GIVEN** an app whose `slow` and `support_lines` rows are below their measured counts
 - **WHEN** the product tests are checked
-- **THEN** both findings are marked reported, none fails the step, and the report names each count and row
+- **THEN** both findings are marked reported, the step ends `warned` without failing the gate, and the report names each count and row
 
 #### Scenario: a package's counts over their rows are reported {#testing/FR-059/S2}
 - **GIVEN** a package whose `lines` row is below its measured test lines
 - **WHEN** the package tests are checked
-- **THEN** the finding is marked reported and the step passes
+- **THEN** the finding is marked reported, and the step ends `warned` without failing the gate
 
 #### Scenario: a rule still fails {#testing/FR-059/S3}
 - **GIVEN** a doc rule with no citation and an `(unenforced)` count over its ceiling
@@ -65,11 +67,16 @@ rules.
 #### Scenario: a domain edge over its baseline is reported {#testing/FR-059/S4}
 - **GIVEN** an edge whose measured count is above its baseline row
 - **WHEN** the domain graph is checked
-- **THEN** the verdict is ok and the report names the edge as reported, not failing
+- **THEN** the verdict is `warned` and the report names the edge as reported, not failing
 
 #### Scenario: a raised value needs no reason {#testing/FR-059/S5}
 - **WHEN** `mix openspec.check` lists its checks
 - **THEN** neither "ratchet raises explained" nor "ratchet raise counts" is among them, and no `Ratchet-Raise:` trailer is read anywhere
+
+#### Scenario: an expired debt row still fails {#testing/FR-059/S6}
+- **GIVEN** a debt row whose end date has passed and a limit row below its measured count
+- **WHEN** the gate runs
+- **THEN** the debt row fails the step, and the limit row is only reported
 
 ### Requirement: `testing/FR-072` — prepush runs independent steps at the same time and reports as a serial run would
 
@@ -237,19 +244,24 @@ naming the package and the extension.
 
 ### Requirement: `testing/FR-295` — the products are built at Lagrange HEAD
 
-Before a push to main, the gate SHALL build each product named in the
-canary file against the Lagrange checkout being pushed, compile it with
-warnings as errors and run its precommit gate, and SHALL report each
-product's result with the Lagrange commit. A product's failure SHALL be
-reported and SHALL NOT fail the push.
+Each product named in the canary file SHALL be built against a Lagrange commit. It SHALL fetch the product's dependencies and compile it with warnings as errors, and SHALL stop that product at the first of the two that fails. After a clean compile it SHALL run the product's precommit gate and its test suite, each whatever the other's result, and SHALL report each product's result with every failed step and the Lagrange commit. A product the canary file declares blocking SHALL be built before the push, by the push gate's `canary` step, and a blocking product that fails, or that cannot be fetched, SHALL fail the push. A product that does not block SHALL be built after the push lands, by a host, and its failure SHALL NOT fail the push, except for a removed package that a product still names (`testing/FR-1043`).
 
 #### Scenario: a broken product is reported {#testing/FR-295/S1}
 - **WHEN** a framework change makes a product fail to compile
-- **THEN** the step prints that product, the failing step and the Lagrange commit, and the push proceeds
+- **THEN** the run prints that product, the failing step and the Lagrange commit, and the push stays landed
 
 #### Scenario: healthy products pass {#testing/FR-295/S2}
-- **WHEN** every product compiles and passes its precommit
-- **THEN** the step prints an `ok` line per product
+- **WHEN** every product compiles and passes its precommit and its test suite
+- **THEN** the run prints an `ok` line per product
+
+#### Scenario: a failed check does not hide the suite {#testing/FR-295/S3}
+- **WHEN** a product's precommit fails on a check and its test suite also fails
+- **THEN** the run names both the precommit's failed check and `test`, prints the tail of each output, and the push stays landed
+
+#### Scenario: a blocking product fails the push {#testing/FR-295/S4}
+- **GIVEN** the canary file declares a product `blocking: true`
+- **WHEN** that product fails a step, or cannot be fetched
+- **THEN** the push gate's `canary` step fails, naming the product, its step and the Lagrange commit
 
 ### Requirement: `testing/FR-297` — dependency advisories are gated against an accepted list
 
@@ -465,6 +477,10 @@ cost, and always when none runs. An env var SHALL pin each input it names.
 The run SHALL print the budget and its binding bound in one line.
 `package_repeat`, `product_repeat`, `boundary.packages` and sobelow SHALL take
 their units from the same pool.
+Across every lane runner on the machine, the running test lanes SHALL NOT
+outnumber the CPUs, unless `GATEHOUSE_MACHINE_SLOTS` pins another count. A
+lane SHALL wait for a free machine slot before it starts, and a lane that dies
+SHALL free its slot.
 
 #### Scenario: memory binds before the CPU {#testing/FR-901/S1}
 - **WHEN** the budget is computed for 14 CPUs, 9 GB available, a 2 GB reserve and lanes that peak at 1.5 GB
@@ -481,6 +497,14 @@ their units from the same pool.
 #### Scenario: a busy CPU bounds by its idle share {#testing/FR-901/S4}
 - **WHEN** the budget is computed for 14 CPUs half idle and memory to spare
 - **THEN** it counts 7 idle schedulers, 10 cases, and 2 lanes
+
+#### Scenario: two runners share one cap {#testing/FR-901/S5}
+- **WHEN** two lane runners on a machine with 4 CPUs each plan 3 lanes and start together
+- **THEN** at most 4 lanes run at once across both, and each waiting lane starts when one ends
+
+#### Scenario: a killed lane frees its slot {#testing/FR-901/S6}
+- **WHEN** every machine slot is held and one lane's process is killed with `SIGKILL`
+- **THEN** a waiting lane starts at once
 
 ### Requirement: `testing/FR-908` — child VMs of a gate do not busy-wait
 
@@ -516,12 +540,16 @@ cannot leave a row behind that would excuse its return.
 
 ### Requirement: `testing/FR-935` — heavy runs on one machine take turns
 
-A full run of the test lanes, a push gate, a Molecule scenario and a test's image build SHALL run
-one at a time across every worktree on the machine, the second waiting and printing who holds the
-lock. Inside a run, its container scenarios and image builds SHALL take turns with each other, so
-the Docker VM's peak is the largest of them and not their sum, while its lanes still run side by
-side. The lock SHALL be held only by the process doing the work, and the kernel SHALL free it the
-moment that process dies, with nothing left for anyone to kill or clean up.
+A full run of the test lanes, a push gate, the canary run after a push, a Molecule scenario and a
+test's image build SHALL run across every worktree on the machine no more than
+`GATEHOUSE_HEAVY_RUNS` at a time (default 1; an unset value, a non-integer or a value below 1 is
+1), the next waiting and printing who holds the lock. Inside a run, its container scenarios and
+image builds SHALL take turns with each other, so the Docker VM's peak is the largest of them and
+not their sum, while its lanes still run side by side. The lock SHALL be held only by the process
+doing the work, and the kernel SHALL free it the moment that process dies, with nothing left for
+anyone to kill or clean up. A light run, `mix test`, `mix test.affected` without `--gate` and
+`mix precommit` among them, SHALL start and finish while a heavy run holds the machine and SHALL
+NOT wait on one.
 
 #### Scenario: a second test while one runs {#testing/FR-935/S1}
 - **WHEN** a caller holds the lock and a second caller asks for it
@@ -550,3 +578,11 @@ moment that process dies, with nothing left for anyone to kill or clean up.
 #### Scenario: a Molecule scenario takes a turn and a stub does not {#testing/FR-935/S7}
 - **WHEN** `LagrangeHost.Molecule.run/4` runs while another run holds the lock
 - **THEN** with a fake `docker` on the path it calls nothing until the lock frees, and with a stub `:runner` it does not wait
+
+#### Scenario: a light run waits on no heavy run {#testing/FR-935/S19}
+- **WHEN** a heavy run holds the machine and a test suite starts, and a `mix precommit` runs
+- **THEN** the suite starts at once and every step of the precommit runs, each without waiting
+
+#### Scenario: the count of heavy runs is configurable {#testing/FR-935/S20}
+- **WHEN** `GATEHOUSE_HEAVY_RUNS` is 2 and three heavy runs ask for the lock, and again with the variable unset, 0 or not an integer and two ask
+- **THEN** the first two of the three run side by side, the third waits until one is out, a child of the second holder is inside its run, and with the variable unset, 0 or not an integer the second waits for the first
