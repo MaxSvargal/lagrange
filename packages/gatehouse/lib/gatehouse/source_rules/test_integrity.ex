@@ -141,7 +141,6 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
         {:ok, since} ->
           origin = %{
             tests: Enum.filter(since, fn {_kind, path} -> path in paths end),
-            kits: [],
             implementation?:
               Enum.any?(since, fn {_kind, path} -> implementation?(path, code) end),
             diff: &Base.diff_since(root, sha, &1),
@@ -250,7 +249,9 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
     end)
   end
 
-  defp origin_lines(root, %{tests: tests, kits: kits, diff: diff}, pattern) do
+  defp origin_lines(root, %{tests: tests, diff: diff} = origin, pattern) do
+    kits = Map.get(origin, :kits, [])
+
     {new, tracked} =
       Enum.split_with(tests ++ added(kits), fn {kind, _} -> kind == :added end)
 
