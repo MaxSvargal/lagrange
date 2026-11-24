@@ -8,7 +8,7 @@
 - [ ] 1.3 Set the VM heap bound in `Lagrange.Platform.init/1` with the `max_heap_mb:` config key. Verify: `mix test test/lagrange/platform/heap_bound_test.exs` in `packages/lagrange_kernel` grades platform/FR-339/S4. Oracle: without the flag the process grows past the bound and lives. {tokens: 20000}
   - Decided 2026-11-24: a tighter bound the VM already holds stays, since `Gatehouse.Ceiling` sets one in a test VM and `+hmax` is the host's.
   - Decided 2026-11-24: the default is in `Lagrange.Platform.Config.max_heap_mb/0`, not in the key's schema, which an installer would write into a product's config.
-- [ ] 1.4 Name both in `packages/lagrange_kernel/CHANGELOG.md`. Verify: the entry names platform/FR-339. {no-behavior: docs}
+- [x] 1.4 Name both in `packages/lagrange_kernel/CHANGELOG.md`. Verify: the entry names platform/FR-339. {no-behavior: docs}
 
 ## 2. Gates
 
