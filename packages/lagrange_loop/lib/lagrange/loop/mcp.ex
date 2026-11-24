@@ -53,7 +53,9 @@ defmodule Lagrange.Loop.Mcp do
     {"ledger", "put KIND KEY TEXT [--rev R] | done KIND KEY | list: the orchestrator ledger"},
     {"brief", "--orchestrator [--json] [--read-only]: the one picture every client reads"},
     {"handoff", "--check ... | --reason R --next TEXT: hands this client off"},
-    {"reap", "--loop RUN: ends the processes RUN's turns left under a pool user"}
+    {"reap", "--loop RUN: ends the processes RUN's turns left under a pool user"},
+    {"raise",
+     "DEP [--to SHA]: a lane that raises this checkout's pin of DEP and hands it on when green"}
   ]
 
   @doc "The tool names, one per `mix lagrange.loop` command but `mcp` and `setup`."
