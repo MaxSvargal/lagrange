@@ -301,3 +301,22 @@ Mix project under `packages/`, listed under `incubating:` in the
 product's `ops/layers.exs`, names no product module (`platform/FR-255`),
 writes English text through gettext and has its own tests and
 conformance kit. Gettext and the kit are unenforced.
+
+## The eleven rules of the core
+
+Decided in `keep-the-core-compact` (D2). A row marked (unenforced) is held
+by review until the gate it names lands.
+
+| Rule | Convention | Held by |
+|---|---|---|
+| 1 End-to-end | A package depends only on what its `lib` uses at runtime | `ops/layers.exs`; a `reaches` ceiling (unenforced) |
+| 2 Mechanism, not policy | No product word, route or list in a package | `old_names`, `engine_names_no_product_word`; `product_names` (unenforced) |
+| 3 A narrow waist | An extension point is a behaviour with a callback ceiling | `extension_points` (unenforced) |
+| 4 Scoped to one tenant | An extension-tier handle takes a tenant scope, not a tenant id | the suites of rule 5 (unenforced) |
+| 5 A contract suite | Each extension-tier behaviour has a conformance kit a product can run | `extension_points` (unenforced) |
+| 6 The second user | A package with one product user is incubating or moves out | `consumer_roots`; `package_budget` report (unenforced) |
+| 7 Hyrum's law | Every module declares a tier | `api.snapshot` |
+| 8 Written once | A fact is written once | `duplicates` (unenforced) |
+| 9 Fitness functions | Every rule names its gate | this table |
+| 10 Bulkheads | An extension's children run under its own supervisor | `extension_points` (unenforced) |
+| 11 Versions and windows | An extension point declares `version/0`; a removal names a window | `extension_points` (unenforced) |
