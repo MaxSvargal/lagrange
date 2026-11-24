@@ -15,6 +15,7 @@ defmodule Ops.TestSupport.ScratchProduct do
     do: [
       "Elixir.Lagrange.TestKit.Source.beam",
       "Elixir.Lagrange.TestKit.PoolSize.beam",
+      "Elixir.Lagrange.Resource.Test.Transitions.beam",
       "Elixir.Lagrange.Resource.Test.Isolation.beam"
     ]
 
