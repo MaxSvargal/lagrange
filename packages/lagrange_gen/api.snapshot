@@ -156,6 +156,7 @@ fun LagrangeGen.sample/1
 fun LagrangeGen.spell/2
 fun LagrangeGen.web/1
 fun LagrangeGen.web_dir/1
+fun LagrangeGen.with_siblings/1
 module LagrangeGen
 module LagrangeGen.Accounts
 module LagrangeGen.Backend

@@ -77,12 +77,12 @@ defmodule Mix.Tasks.LagrangeGen.New do
     gates = deps[:gatehouse] || Path.expand("../gatehouse", gen)
 
     packages =
-      with_siblings(
-        lagrange_app: app,
-        lagrange_gen: gen,
-        lagrange_test_kit: kit,
-        gatehouse: gates
-      )
+      LagrangeGen.with_siblings([
+        {"lagrange_app", app},
+        {"lagrange_gen", gen},
+        {"lagrange_test_kit", kit},
+        {"gatehouse", gates}
+      ])
 
     for {package, root} <- packages,
         relative <-
@@ -94,19 +94,7 @@ defmodule Mix.Tasks.LagrangeGen.New do
         source = Path.join(root, relative),
         File.regular?(source),
         into: %{},
-        do: {Path.join(["vendor", to_string(package), relative]), File.read!(source)}
-  end
-
-  defp with_siblings(packages) do
-    siblings =
-      for {_package, root} <- packages,
-          [_, name] <-
-            Regex.scan(~r{path: "\.\./([a-z_]+)"}, File.read!(Path.join(root, "mix.exs"))),
-          name not in Enum.map(packages, &to_string(elem(&1, 0))),
-          uniq: true,
-          do: {name, Path.expand(Path.join("..", name), root)}
-
-    if siblings == [], do: packages, else: with_siblings(packages ++ siblings)
+        do: {Path.join(["vendor", package, relative]), File.read!(source)}
   end
 
   defp route("plain"), do: ~s(    get "/", PageController, :home)

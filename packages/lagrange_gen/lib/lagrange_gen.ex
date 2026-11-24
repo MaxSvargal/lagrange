@@ -23,6 +23,24 @@ defmodule LagrangeGen do
       ~s({:sobelow, "~> 0.15", only: [:dev, :test], runtime: false})
     ]
 
+  @doc """
+  `packages`, each a name and its root, with every package their `mix.exs`
+  files name by a sibling path, at any depth: the set an application's
+  `vendor/` holds for its path entries to resolve (`platform/FR-015`).
+  """
+  @spec with_siblings([{String.t(), Path.t()}]) :: [{String.t(), Path.t()}]
+  def with_siblings(packages) do
+    siblings =
+      for {_package, root} <- packages,
+          [_, name] <-
+            Regex.scan(~r{path: "\.\./([a-z_]+)"}, File.read!(Path.join(root, "mix.exs"))),
+          name not in Enum.map(packages, &elem(&1, 0)),
+          uniq: true,
+          do: {name, Path.expand(Path.join("..", name), root)}
+
+    if siblings == [], do: packages, else: with_siblings(packages ++ siblings)
+  end
+
   @reserved ~w(do end fn true false nil when and or not in catch rescue after else)
 
   @doc """
