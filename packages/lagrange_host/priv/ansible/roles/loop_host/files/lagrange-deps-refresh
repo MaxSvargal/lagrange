@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# Managed by ops/ansible (role loop_host, deployment/FR-1498).
+#
+# Move every tracked lock of the mirror's main forward within its ranges and land it on green:
+#   lagrange-deps-refresh MIRROR PREPUSH_HELPER [REPO]
+#
+# REPO names the repository marked prepush whose settings the helper uses; without it the helper takes the first one.
+# Run by the account's weekly lagrange-deps-refresh.service, once per repository marked prepush. In a clone of main it
+# runs `mix deps.update --all` beside each tracked mix.lock with a mix.exs and `npm update` beside each tracked
+# package-lock.json with a package.json, and commits the moved locks as one commit. No lock moved writes `unchanged`
+# and proves nothing. Otherwise the commit goes to deps/refresh-YYYY-MM-DD and the helper proves it there: green with
+# main where the clone found it moves main to it and removes the branch; green over a moved main, or red, keeps the
+# branch and names the moved main or the red. Each run writes SHA and its outcome to MIRROR/lagrange-deps-refresh,
+# or to $XDG_STATE_HOME/lagrange-deps-refresh/REPO/lagrange-deps-refresh when the mirror is not writable, and one
+# `deps-refresh` row of the verdict stream when the writer is installed.
+set -uo pipefail
+
+[ $# -eq 2 ] || [ $# -eq 3 ] || { printf 'usage: lagrange-deps-refresh MIRROR PREPUSH_HELPER [REPO]\n' >&2; exit 2; }
+mirror="$1" helper="$2" repo="${3:-}"
+outcome="$mirror/lagrange-deps-refresh"
+lock="$mirror/lagrange-deps-refresh.lock.d"
+state="${XDG_STATE_HOME:-$HOME/.local/state}/lagrange-deps-refresh/${repo:-$(basename "$mirror" .git)}"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+verdict="${LAGRANGE_VERDICT:-$(command -v lagrange-verdict || true)}"
+branch="deps/refresh-$(date -u +%F)"
+sha="" work=""
+
+write() { { printf '%s\t%s\n' "$sha" "$2" > "$1.$$"; } 2>/dev/null && mv "$1.$$" "$1"; }
+record() {
+  write "$outcome" "$1" || { mkdir -p "$state" && write "$state/lagrange-deps-refresh" "$1"; }
+}
+# The run's verdict row with exit $1 and KEY=VALUE pairs after it, when the writer is installed.
+row() {
+  local code="$1"; shift
+  [ -z "$verdict" ] || [ -z "$sha" ] || "$verdict" end deps-refresh "$sha" "${INVOCATION_ID:-$$}" "$code" ${repo:+repo="$repo"} "$@" || true
+}
+fail() {
+  row 1 failed="$1"
+  record "failed $2"
+  exit 1
+}
+oneline() { printf '%s' "$1" | tr '\n\t' '  '; }
+on_main() { git --git-dir="$mirror" rev-parse -q --verify refs/heads/main 2>/dev/null; }
+
+sha="$(on_main)" || { sha=""; fail main "$mirror has no main"; }
+base="$sha"
+
+if ! mkdir "$lock" 2>/dev/null; then
+  holder="$(cat "$lock/pid" 2>/dev/null || true)"
+  if [ -n "$holder" ] && kill -0 "$holder" 2>/dev/null; then
+    printf 'lagrange-deps-refresh: %s already refreshes %s\n' "$holder" "$mirror" >&2
+    exit 0
+  fi
+  rm -rf "$lock" 2>/dev/null
+  err="$(mkdir "$lock" 2>&1)" || fail lock "lock: $(oneline "$err")"
+fi
+echo "$$" > "$lock/pid"
+trap 'rm -rf "$lock" ${work:+"$work"}' EXIT
+
+work="$(mktemp -d "${TMPDIR:-/tmp}/lagrange-deps-refresh.XXXXXX")" || fail clone "no temporary directory"
+err="$(git clone --quiet --branch main "$mirror" "$work/repo" 2>&1)" || fail clone "clone: $(oneline "$err")"
+clone="$work/repo"
+git -C "$clone" config user.email > /dev/null || {
+  git -C "$clone" config user.name lagrange-deps-refresh
+  git -C "$clone" config user.email "lagrange-deps-refresh@$(hostname)"
+}
+
+locks=() broken=""
+while IFS= read -r -d '' path; do
+  dir="$(dirname "$path")"
+  case "$(basename "$path")" in
+    mix.lock) [ -f "$clone/$dir/mix.exs" ] || continue; writer=(mix deps.update --all) ;;
+    package-lock.json) [ -f "$clone/$dir/package.json" ] || continue; writer=(npm update) ;;
+    *) continue ;;
+  esac
+  locks+=("$path")
+  if ! (cd "$clone/$dir" && "${writer[@]}") > "$work/writer.log" 2>&1; then
+    git -C "$clone" checkout -q -- "$path"
+    broken="$broken${broken:+, }$path"
+  fi
+done < <(git -C "$clone" ls-files -z -- mix.lock '*/mix.lock' package-lock.json '*/package-lock.json')
+
+note="${broken:+; writer failed for $broken}"
+[ ${#locks[@]} -eq 0 ] || git -C "$clone" add -- "${locks[@]}"
+if git -C "$clone" diff --cached --quiet; then
+  row 0 note="unchanged$note"
+  record "unchanged$note"
+  exit 0
+fi
+
+moved="$(git -C "$clone" diff --cached --name-only | tr '\n' ' ')"
+err="$(git -C "$clone" commit --quiet -m "Refresh the dependency locks within their ranges" -m "Moved: ${moved% }" 2>&1)" \
+  || fail commit "commit: $(oneline "$err")"
+sha="$(git -C "$clone" rev-parse HEAD)"
+short="${sha:0:8}"
+
+err="$(git -C "$clone" push --quiet origin "+HEAD:refs/heads/$branch" 2>&1)" || fail push "push $branch: $(oneline "$err")"
+
+attempts=0
+until started="$("$helper" ${repo:+"$repo"} "$branch" "$sha" 2>&1)"; do
+  running="$(printf '%s' "$started" | grep -q 'seats of .* are busy' && printf '%s' "$started" | grep -o 'lagrange-prepush-[0-9a-f]\{8\}' | head -n 1)"
+  attempts=$((attempts + 1))
+  if [ -z "$running" ] || [ "$attempts" -gt 20 ]; then
+    fail start "branch $branch, start refused: $(oneline "$started")$note"
+  fi
+  "$helper" --wait "${running#lagrange-prepush-}" > /dev/null 2>&1 || true
+done
+
+out="$("$helper" --wait "$short" 2>&1)"
+code=$?
+if [ "$code" -ne 0 ]; then
+  log="$(printf '%s\n' "$out" | sed -n 's/^prepush .* failed with .*; log //p' | head -n 1)"
+  red="${log:-prepush $short failed with $code}"
+  row 1 failed=prepush log="$red"
+  record "branch $branch, red: $red$note"
+  exit 1
+fi
+
+now="$(on_main)"
+if [ "$now" = "$base" ] && git -C "$clone" push --quiet origin HEAD:refs/heads/main 2>/dev/null; then
+  git -C "$clone" push --quiet origin --delete "$branch" 2>/dev/null || true
+  row 0 note="landed$note"
+  record "landed$note"
+  exit 0
+fi
+
+now="$(on_main)"
+row 0 note="main moved to ${now:0:8}$note"
+record "branch $branch, main moved to $now$note"
