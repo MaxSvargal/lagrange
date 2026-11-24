@@ -239,7 +239,11 @@ exit 0
     test "a VM whose starter lives is left alone and listed with its starter", %{tmp_dir: dir} do
       port = Port.open({:spawn_executable, "/bin/sleep"}, args: ["600"])
       {:os_pid, starter} = Port.info(port, :os_pid)
-      on_exit(fn -> System.cmd("kill", ["-9", Integer.to_string(starter)], stderr_to_stdout: true) end)
+
+      on_exit(fn ->
+        System.cmd("kill", ["-9", Integer.to_string(starter)], stderr_to_stdout: true)
+      end)
+
       cwd = vm(dir, starter)
 
       {_out, 0} = entry(dir, lane_bundle(dir), [])

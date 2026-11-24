@@ -127,20 +127,22 @@ exit "$code"
         stdin | args
       ],
       stderr_to_stdout: true,
-      env: extra ++ [
-        {"HOME", home(dir)},
-        {"GIT_CONFIG_GLOBAL", "/dev/null"},
-        {"GIT_CONFIG_SYSTEM", "/dev/null"},
-        {"STUB_HOMES", Path.join(dir, "homes")},
-        {"STUB_LOG", Path.join(dir, "log")},
-        {"STUB_UNITS", Path.join(dir, "units")},
-        {"STUB_GATE", Path.join(dir, "gate.sh")},
-        {"STUB_CORES", "32"},
-        {"LANE_GATE_POLL_S", "1"},
-        {"LAGRANGE_LANE_GATE_LOADAVG", Path.join(dir, "loadavg")},
-        {"LAGRANGE_LANE_GATE_CONF", Path.join(dir, "lane-gate-demo.env")},
-        {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")}
-      ]
+      env:
+        extra ++
+          [
+            {"HOME", home(dir)},
+            {"GIT_CONFIG_GLOBAL", "/dev/null"},
+            {"GIT_CONFIG_SYSTEM", "/dev/null"},
+            {"STUB_HOMES", Path.join(dir, "homes")},
+            {"STUB_LOG", Path.join(dir, "log")},
+            {"STUB_UNITS", Path.join(dir, "units")},
+            {"STUB_GATE", Path.join(dir, "gate.sh")},
+            {"STUB_CORES", "32"},
+            {"LANE_GATE_POLL_S", "1"},
+            {"LAGRANGE_LANE_GATE_LOADAVG", Path.join(dir, "loadavg")},
+            {"LAGRANGE_LANE_GATE_CONF", Path.join(dir, "lane-gate-demo.env")},
+            {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")}
+          ]
     )
   end
 
@@ -323,7 +325,10 @@ exit "$code"
 
   defp status(dir, id) do
     {out, 0} = entry(dir, "/dev/null", ["status", id])
-    [_, state] = Regex.run(~r/^lane-gate: run #{id} of demo, gate \S+, tree \S+, (.+)$/m, out) || flunk(out)
+
+    [_, state] =
+      Regex.run(~r/^lane-gate: run #{id} of demo, gate \S+, tree \S+, (.+)$/m, out) || flunk(out)
+
     state
   end
 
@@ -344,8 +349,14 @@ exit "$code"
       assert status(dir, r2) == "queued 2"
 
       {heavy, 0} = entry(dir, "/dev/null", ["heavy", "status"])
-      assert heavy =~ ~r/^lane-gate: queued 1: run #{r1} of demo, gate precommit, tree \S+, \d+ s$/m, heavy
-      assert heavy =~ ~r/^lane-gate: queued 2: run #{r2} of demo, gate precommit, tree \S+, \d+ s$/m, heavy
+
+      assert heavy =~
+               ~r/^lane-gate: queued 1: run #{r1} of demo, gate precommit, tree \S+, \d+ s$/m,
+             heavy
+
+      assert heavy =~
+               ~r/^lane-gate: queued 2: run #{r2} of demo, gate precommit, tree \S+, \d+ s$/m,
+             heavy
 
       release(first)
       eventually(fn -> seated?(dir, r1) end)
@@ -396,7 +407,11 @@ exit "$code"
       assert File.read!(Path.join(run_dir(dir, r1), "exit")) == "75\n"
       assert status(dir, r1) == "expired"
       log = File.read!(Path.join(run_dir(dir, r1), "entry.log"))
-      assert log =~ "waited 2 s in the queue for a seat; expired: all 2 lane-gate seats of demo are busy: seat 1: tree hhh1", log
+
+      assert log =~
+               "waited 2 s in the queue for a seat; expired: all 2 lane-gate seats of demo are busy: seat 1: tree hhh1",
+             log
+
       assert {_, 75} = entry(dir, "/dev/null", ["attach", r1])
       refute a.commit in gate_order(dir, [a.commit])
     end
