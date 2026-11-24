@@ -1,6 +1,8 @@
 # SCR-002: the approved contract.yaml does not parse as YAML, its `scenarios:` key is missing
 
-Status: proposed
+Status: accepted
+
+Accepted 2026-11-24 by person (owner: apply all proposals)
 
 Recommended: a person commit holding only this change dir inserts the line `scenarios:` between `resources: []` and the first `  - id: deployment/FR-390/S1` of `contract.yaml`; nothing else changes.
 
@@ -60,6 +62,6 @@ Capabilities affected: none
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (owner)
+Date: 2026-11-24
+Rationale: accept as recommended; the contract still lacks its scenarios: key on main 91b86aa63, the one line is added and the 20 rows stay as written (yaml parses, 20 scenarios).
