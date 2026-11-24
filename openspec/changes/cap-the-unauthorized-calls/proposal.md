@@ -24,7 +24,8 @@ tenant's data may be read for another.
 
 ## Impact
 
-- `ops/lib/gates/source_rules/`, the rule's test and the ceiling.
+- The gate tooling app `lagrange_ops`: `ops/lib/gates/source_rules/`, the
+  rule's test and the ceiling. No package's code changes.
 
 ## Non-Goals
 
