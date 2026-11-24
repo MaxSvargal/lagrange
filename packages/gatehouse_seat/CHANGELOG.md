@@ -19,3 +19,8 @@
   waiter's place, share, the holders it waits on and what it is short of.
   `Gatehouse.Seat.Settings.read/1` reads the `seat` object of
   `<git common dir>/gatehouse/config.json`.
+- `mix gatehouse.door <rung> --kind heavy` (or a rung the settings'
+  `rungs` map names `heavy`) enqueues `mix <rung>` with `mix
+  gatehouse.heavy`, waits on the ticket and ends the alias with the run's
+  exit status; a `SIGTERM` ends the wait with exit 143 and leaves the
+  ticket queued for `mix gatehouse.heavy wait ID` (`gates/FR-059`).

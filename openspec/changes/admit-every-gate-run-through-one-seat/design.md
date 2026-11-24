@@ -182,7 +182,20 @@ Enforcement: the compile; the prune's existing tests move with it.
   prepushes keep running side by side (`testing/FR-1231/S1`) and a door
   run in a worktree whose prepush waits is not refused. `mix
   gatehouse.heavy status` lists it in the one list as waiting for its
-  scope. Task 3.2 turns these waiters into queue tickets.
+  scope. The scoped waiters go with the port seats in task 5.1.
+- A heavy rung's door enqueues through `mix gatehouse.heavy -- mix
+  <rung>` and ends the alias with the run's status; the queued `mix
+  <rung>` runs inside the heavy run, where the door takes nothing. The
+  enqueue sits in the door, not in `Gatehouse.Gates.main/2`, so its
+  in-process callers and the hand-back's `mix gatehouse.run prepush
+  --json` keep running locally. The door loads the dependencies' paths
+  first when `gatehouse.heavy` is not loaded, so a heavy rung's enqueuer
+  compiles its dependencies, as `GateSlot.alias(..., heavy: true)` does
+  today; a heavy rung skips the archive check, which guards only a
+  pre-compile share. A ticket a stopped waiter left stays queued for
+  `heavy: [abandon_after_s:]` (300 s, `testing/FR-1410`) with no waiter.
+- `gates/FR-059/S3` passed before task 3.2's code: the door of task 2.1
+  already takes a light share beside a heavy holder without a ticket.
 - `mix gatehouse.install` writes the door form only for a rung the
   settings seat, and no settings file seats one yet, so it writes the
   plain aliases as before. `mix gatehouse.ladder` has only `--check`

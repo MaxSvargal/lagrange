@@ -13,6 +13,12 @@ defmodule Mix.Tasks.Gatehouse.Door do
   than the project's `gatehouse_seat` dependency, it prints one warning
   naming `mise install` and the run goes on unseated. A run inside a held
   share takes none.
+
+  A heavy rung (`gates/FR-059`) takes no share here: the door enqueues
+  `mix <rung>` with `mix gatehouse.heavy`, waits on its ticket and ends
+  the alias with the run's exit status. A `SIGTERM` ends the wait with
+  exit 143 and leaves the ticket queued, so `mix gatehouse.heavy wait ID`
+  attaches to it.
   """
 
   use Mix.Task
@@ -28,17 +34,33 @@ defmodule Mix.Tasks.Gatehouse.Door do
     {flags, args, _} = OptionParser.parse(argv, strict: [kind: :string])
     rung = List.first(args) || Mix.raise("usage: mix gatehouse.door <rung> [--kind KIND]")
     {settings, kinds} = Settings.read()
+    kind = kind(flags[:kind] || kinds[rung])
 
     cond do
       inside?(settings) ->
         :ok
 
+      kind == :heavy ->
+        queue(rung)
+
       problem = archive_problem() ->
         Mix.shell().error("seat: #{problem}; this run goes unseated; run `mise install`")
 
       true ->
-        enter(rung, kind(flags[:kind] || kinds[rung]), settings)
+        enter(rung, kind, settings)
     end
+  end
+
+  defp queue(rung) do
+    unless Mix.Task.get("gatehouse.heavy"), do: Mix.Task.run("deps.loadpaths")
+
+    System.trap_signal(:sigterm, fn ->
+      IO.puts(:stderr, "seat: mix #{rung} stopped by SIGTERM; its ticket stays queued")
+      System.halt(143)
+    end)
+
+    Mix.Task.run("gatehouse.heavy", ["--", "mix", rung])
+    exit({:shutdown, 0})
   end
 
   defp enter(rung, kind, settings) do
