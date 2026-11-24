@@ -57,6 +57,13 @@
 #   GATE, tree TREE, STATE", STATE running, exit N or lost, an attach also once the run ended (deployment/FR-483).
 #   A detach removes run directories older than 7 days.
 #
+#   A detach that would be refused for held seats or the load waits instead in REPO's queue, lane-gate-REPO-queue/, in
+#   arrival order: it prints "lane-gate: run ID of REPO queued N" and exits 0, and its unit takes a seat once no run
+#   queued before it can (deployment/FR-533). A detach of a queued gate and tree prints that run's id. An attached
+#   entry claims only while the queue is empty. `status ID` and `attach ID` show "queued N"; `cancel ID` removes a
+#   queued run (exit 130, cancelled) or stops a running one; a run queued past LANE_GATE_MAX_QUEUE_S (3600) expires
+#   with 75; `heavy status` lists the queue first (deployment/FR-534).
+#
 #   Exit 75, starting nothing: every seat is held (the holders are named), or, for a precommit, the idle cores, the
 #   cores less the one-minute load, are fewer than the floor, or, for a prepush or a step, the five-minute load is at or
 #   over the ceiling, LANE_GATE_LOAD_PER_CPU (1.5) times the cores, and the claim has no --wait (testing/FR-1348,
@@ -77,14 +84,14 @@ die() {
   exit 2
 }
 
-usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME] [--detach|--wait] < BUNDLE, lagrange-lane-gate REPO attach|status ID, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS]"
+usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME] [--detach|--wait] < BUNDLE, lagrange-lane-gate REPO attach|status|cancel ID, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS]"
 [ $# -ge 1 ] || die "$usage"
 repo="$1"
 shift
 gate="${1:-precommit}"
 detach="" load_wait=""
 case "$gate" in
-  heavy | attach | status) ;;
+  heavy | attach | status | cancel) ;;
   *)
     while [ $# -ge 2 ]; do
       case "${!#}" in
@@ -98,7 +105,7 @@ case "$gate" in
 esac
 case "$gate" in
   heavy) ;;
-  attach | status)
+  attach | status | cancel)
     [ $# -eq 2 ] || die "$usage"
     case "$2" in '' | *[!A-Za-z0-9-]*) die "$2 is not a run id" ;; esac
     ;;
@@ -115,11 +122,41 @@ conf="${LAGRANGE_LANE_GATE_CONF:-$HOME/.config/lagrange/lane-gate-$repo.env}"
 # shellcheck disable=SC1090
 . "$conf"
 
+runs="$LANE_GATE_LOGS/lane-gate-$repo-runs"
+# REPO's queue of detached runs waiting for a seat (deployment/FR-533): one file per run, named by its arrival time and
+# run id, holding its gate and tree, read and written under the claim lock. A run whose entry is gone leaves it.
+queue_dir="$LANE_GATE_LOGS/lane-gate-$repo-queue" mine=""
+queued_runs() {
+  local f name id pid
+  for f in "$queue_dir"/*; do
+    [ -e "$f" ] || continue
+    name="${f##*/}"
+    id="${name#*-}"
+    pid="$(tr -d '[:space:]' 2>/dev/null < "$runs/$id/pid" || true)"
+    if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then
+      rm -f "$f"
+      continue
+    fi
+    printf '%s %s\n' "$f" "$(cat "$f" 2>/dev/null)"
+  done
+}
+# The queued run may claim once no run queued before it could take a seat now.
+place_of() { queued_runs | awk -v f="$1" '$1 == f { print NR; exit }'; }
+
 # Another seat's question to this one's heavy-run queue, answered from the first clone, whose deps are the last run's
 # while its checkout is back at the base (deployment/FR-457).
 if [ "$gate" = heavy ]; then
   shift
   case "${1:-}" in seat | claim | renew | settle | status) ;; *) die "$usage" ;; esac
+  # REPO's queued runs come first in a status (deployment/FR-534).
+  if [ "$1" = status ]; then
+    now_s="$(date +%s)"
+    queued_runs | awk '{ print NR, $0 }' | while read -r place qf qgate qtree; do
+      qname="${qf##*/}"
+      printf 'lane-gate: queued %s: run %s of %s, gate %s, tree %s, %s s\n' "$place" "${qname#*-}" "$repo" "$qgate" \
+        "$qtree" "$((now_s - 10#${qname%%-*}))"
+    done
+  fi
   cd "$LANE_GATE_CLONE" || die "no clone at $LANE_GATE_CLONE; converge the loop host"
   # The row env reaches the answer as it reaches a run, so a report names the heavy seats the host runs
   # (deployment/FR-458, testing/FR-1347).
@@ -146,8 +183,10 @@ grace="${LANE_GATE_GRACE_S:-300}"
 max_precommit="${LANE_GATE_MAX_S_PRECOMMIT:-0}"
 max_heavy="${LANE_GATE_MAX_S_HEAVY:-0}"
 load_wait_s="${LANE_GATE_LOAD_WAIT_S:-7200}"
+max_queue="${LANE_GATE_MAX_QUEUE_S:-3600}"
 for v in LANE_GATE_ORPHAN_S="$orphan" LANE_GATE_GRACE_S="$grace" LANE_GATE_MAX_S_PRECOMMIT="$max_precommit" \
-  LANE_GATE_MAX_S_HEAVY="$max_heavy" LANE_GATE_LOAD_WAIT_S="$load_wait_s"; do
+  LANE_GATE_MAX_S_HEAVY="$max_heavy" LANE_GATE_LOAD_WAIT_S="$load_wait_s" \
+  LANE_GATE_MAX_QUEUE_S="$max_queue"; do
   case "${v#*=}" in '' | *[!0-9]*) die "$v is not a whole number of seconds" ;; esac
 done
 # A light gate, a precommit or one of its steps alone (testing/FR-1476), runs outside `mix gatehouse.heavy`.
@@ -303,17 +342,28 @@ stop_copier() {
   copier=""
 }
 
-runs="$LANE_GATE_LOGS/lane-gate-$repo-runs"
-
-# A detached run's state line (deployment/FR-483); a run whose entry is gone without an exit is lost, and one with no
-# entry yet is running for its first minute.
-if [ "$gate" = attach ] || [ "$gate" = status ]; then
+# A detached run's state line (deployment/FR-483, deployment/FR-534): cancelled or expired as its directory records,
+# its exit, queued N while it waits in REPO's queue, running; a run whose entry is gone without an exit is lost, and one
+# with no entry yet is running for its first minute.
+if [ "$gate" = attach ] || [ "$gate" = status ] || [ "$gate" = cancel ]; then
   rd="$runs/$2"
   [ -d "$rd" ] || die "no run $2 of $repo on this host"
+  queue_file() {
+    local f
+    for f in "$queue_dir"/*-"$1"; do [ -e "$f" ] && printf '%s' "$f"; done
+    return 0
+  }
   state() {
-    local code pid
+    local code pid qf place
+    code="$(tr -d '[:space:]' 2>/dev/null < "$rd/state" || true)"
+    [ -z "$code" ] || { printf '%s' "$code"; return 0; }
     code="$(tr -d '[:space:]' 2>/dev/null < "$rd/exit" || true)"
     [ -z "$code" ] || { printf 'exit %s' "$code"; return 0; }
+    qf="$(queue_file "$1")"
+    if [ -n "$qf" ]; then
+      place="$(place_of "$qf")"
+      [ -z "$place" ] || { printf 'queued %s' "$place"; return 0; }
+    fi
     pid="$(tr -d '[:space:]' 2>/dev/null < "$rd/pid" || true)"
     if { [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; } ||
       { [ -z "$pid" ] && [ -z "$(find "$rd" -maxdepth 0 -mmin +1 2>/dev/null)" ]; }; then
@@ -327,26 +377,42 @@ if [ "$gate" = attach ] || [ "$gate" = status ]; then
     printf 'lane-gate: run %s of %s, gate %s, tree %s, %s\n' "$2" "$repo" "$(cat "$rd/gate" 2>/dev/null)" \
       "$(tr -d '[:space:]' 2>/dev/null < "$rd/tree" || printf -)" "$1"
   }
-  now="$(state)"
+  now="$(state "$2")"
+  if [ "$gate" = cancel ]; then
+    case "$now" in
+      queued*)
+        rm -f "$(queue_file "$2")"
+        printf 'cancelled\n' > "$rd/state"
+        printf '130\n' > "$rd/exit"
+        ;;
+      running)
+        : > "$rd/cancel"
+        pid="$(tr -d '[:space:]' 2>/dev/null < "$rd/pid" || true)"
+        case "$pid" in '' | *[!0-9]* | 0) ;; *) kill -TERM "$pid" 2>/dev/null || true ;; esac
+        ;;
+    esac
+    line "$(state "$2")" "$2"
+    exit 0
+  fi
   [ "$gate" = attach ] || { line "$now" "$2"; exit 0; }
   line "$now" "$2"
   copier=""
-  while [ "$now" = running ]; do
-    if [ -z "$copier" ] && [ -e "$rd/run.log" ]; then
+  while case "$now" in running | queued*) true ;; *) false ;; esac; do
+    if [ "$now" = running ] && [ -z "$copier" ] && [ -e "$rd/run.log" ]; then
       copy_log "$rd/run.log" &
       copier=$!
     fi
     [ ! -e "$gone_mark" ] || { rm -f "$gone_mark"; exit 129; }
     sleep "$poll"
-    now="$(state)"
+    was="$now"
+    now="$(state "$2")"
+    case "$now" in queued*) [ "$now" = "$was" ] || line "$now" "$2" ;; esac
   done
   if [ -n "$copier" ]; then stop_copier; elif [ -e "$rd/run.log" ]; then cat "$rd/run.log"; fi
   rm -f "$gone_mark"
   line "$now" "$2"
-  case "$now" in
-    exit*) exit "${now#exit }" ;;
-    *) exit "$busy" ;;
-  esac
+  code="$(tr -d '[:space:]' 2>/dev/null < "$rd/exit" || true)"
+  case "$code" in '' | *[!0-9]*) exit "$busy" ;; *) exit "$code" ;; esac
 fi
 
 # A detach starts this entry on the bundle as a unit of its own and returns once that entry has taken or joined a run
@@ -619,7 +685,9 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 129' HUP
 trap 'exit 130' INT
-trap 'exit 143' TERM
+# A cancel of a running detached run marks it and sends TERM (deployment/FR-534).
+trap '[ ! -e "${rd:-}/cancel" ] || { reason=cancelled endline="lane-gate: seat $seat of $repo stopped: cancelled"; exit 130; }
+  exit 143' TERM
 trap 'reason="its client is gone" endline="lane-gate: seat $seat of $repo stopped, its client is gone"; exit 129' USR2
 trap 'reason="ran over its wall time of $wall s"
   endline="lane-gate: seat $seat of $repo ran over its wall time of $wall s; stopped"; exit 124' ALRM
@@ -812,24 +880,6 @@ refusal() {
   fi
 }
 
-# REPO's queue of detached runs waiting for a seat (deployment/FR-533): one file per run, named by its arrival time and
-# run id, holding its gate and tree, read and written under the claim lock. A run whose entry is gone leaves it.
-queue_dir="$LANE_GATE_LOGS/lane-gate-$repo-queue" mine=""
-queued_runs() {
-  local f name id pid
-  for f in "$queue_dir"/*; do
-    [ -e "$f" ] || continue
-    name="${f##*/}"
-    id="${name#*-}"
-    pid="$(tr -d '[:space:]' 2>/dev/null < "$runs/$id/pid" || true)"
-    if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then
-      rm -f "$f"
-      continue
-    fi
-    printf '%s %s\n' "$f" "$(cat "$f" 2>/dev/null)"
-  done
-}
-# The queued run may claim once no run queued before it could take a seat now.
 may_claim() {
   local f g t
   [ -z "$(refusal "$gate")" ] || return 1
@@ -842,7 +892,6 @@ $(queued_runs)
 QUEUE
   return 0
 }
-place_of() { queued_runs | awk -v f="$1" '$1 == f { print NR; exit }'; }
 
 # An attached heavy claim with --wait waits in the heavy queue instead (deployment/FR-560); the router reads the refusal
 # of one without it (deployment/FR-533).
@@ -875,7 +924,14 @@ if [ -n "$why" ] && [ -n "$detached" ]; then
     release_claim
     sleep "$poll"
     take_claim
-    [ -e "$mine" ] || exit "$busy"
+    # A cancel removed the entry (deployment/FR-534).
+    [ -e "$mine" ] || exit 130
+    if [ "$(($(date +%s) - 10#$(basename "$mine" | cut -d - -f 1)))" -ge "$max_queue" ]; then
+      printf 'lagrange-lane-gate: run %s of %s waited %s s in the queue for a seat; expired: %s\n' "$LANE_GATE_RUN" "$repo" \
+        "$max_queue" "$(refusal "$gate")"
+      printf 'expired\n' > "$rd/state"
+      exit "$busy"
+    fi
     for n in $(seq 1 "$seats"); do
       attach "$n" || true
     done
@@ -900,7 +956,11 @@ if [ -z "$seat" ]; then
   printf 'lagrange-lane-gate: all %s lane-gate seats of %s are busy: %s\n' "$seats" "$repo" "$(holders)" >&2
   exit "$busy"
 fi
-[ -z "$mine" ] || { rm -f "$mine"; mine=""; }
+if [ -n "$mine" ]; then
+  [ -e "$mine" ] || exit 130
+  rm -f "$mine"
+  mine=""
+fi
 read_load
 if [ -n "$queue_wait" ] && over_ceiling; then
   printf 'lagrange-lane-gate: load %s at or over the ceiling %s of %s cores; the run waits in the heavy queue\n' \
