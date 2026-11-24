@@ -424,6 +424,8 @@
       "walks a context's own lib and test directories",
     "packages/gatehouse/lib/gatehouse/graph/tree.ex" =>
       "walks the graph's configured lib tree and its callers' directories",
+    "packages/gatehouse/lib/gatehouse/stale_dependents.ex" =>
+      "lists the build directories under `_build`, which git ignores and so never lists",
     "packages/gatehouse/lib/gatehouse/tests/closure.ex" =>
       "walks a fixture root that is no git checkout, where nothing lists it",
     "packages/gatehouse/lib/gatehouse/worktree_removal.ex" =>
