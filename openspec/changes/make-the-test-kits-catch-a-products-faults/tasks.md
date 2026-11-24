@@ -26,7 +26,7 @@
 - [x] 3.1.1 Make `seed!/3` without `tenant:` fail on a tenant resource whose table row-level security binds the run's role, naming the resource and the option (D5); write `testing/FR-1087/S2` in the same file on the forced tables of 2.2; verify it and S1 pass; oracle: a seed that writes without the check fails S2 on the policy's `42501` instead of the named error.
   Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/seed.ex -- seed!/3 wrote without the unbound!/1 check
   Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/seed_tenant_test.exs:56 -- "a tenant row seeded with no tenant fails naming the resource and the option"
-- [ ] 3.2 Add `seed!/3`, `assert_tenant_required/2` and the new options to the kit's surface list with docs and examples, and to its README and usage rules (`testing/FR-055`); verify `mix precommit`'s `package_surface` step passes.
+- [x] 3.2 Add `seed!/3`, `assert_tenant_required/2` and the new options to the kit's surface list with docs and examples, and to its README and usage rules (`testing/FR-055`); verify `mix precommit`'s `package_surface` step passes. {no-behavior: surface list and docs}
 
 ## 4. The web kit in a product
 

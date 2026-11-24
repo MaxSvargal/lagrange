@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `LagrangeTestKit.TenantIsolation.assert_isolated/2` proves a resource that declares Ash multitenancy as well as one that declares `isolated?(true)`, takes `resources:`, and fails when it checked no action (`testing/FR-296`). A product names its own policy, setting and owner role once under `config :lagrange_test_kit, LagrangeTestKit.TenantIsolation`; a role that owns no tenant table proves them under forced row-level security without altering them (`testing/FR-304`).
+- `LagrangeTestKit.TenantIsolation.assert_tenant_required/2` fails on a read of a tenant resource that answers with no tenant (`testing/FR-1086`).
+- `LagrangeTestKit.Seed.seed!/3` with `tenant:` writes a tenant's row under row-level security; without it, a tenant row the run's role is bound on is refused, naming the option (`testing/FR-1087`).
+
 - `LagrangeTestKit.Owner` adopts a job's owner from `lagrange_owner`, and from `axonn_owner` until 2026-12-31 (`platform/FR-274`).
 
 - `LagrangeTestKit.start/1` and `LagrangeTestKit.Database.open/3` take `roles: [owner: o, app: a]`, also from `config :lagrange_test_kit, LagrangeTestKit.Database`: the template is built as the owner, named from both roles, and each run connects as the app role (`testing/FR-1182`).
