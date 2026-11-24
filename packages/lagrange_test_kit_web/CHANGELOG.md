@@ -15,6 +15,9 @@
   dependency's `test/support`; the platform accounts' sign-in (`sign_in:
   :platform`, the default) needs `lagrange_web_kit` and its absence fails
   `live_as/4`'s compile naming it (`testing/FR-1088`).
+- `Lagrange.Examples.Routes` takes `records: [param: {Module, :function}]` and then visits a route
+  with that path parameter with a record of the signed-in tenant and one of another tenant, which
+  must answer not found (`verification/FR-060`).
 
 ### Breaking
 

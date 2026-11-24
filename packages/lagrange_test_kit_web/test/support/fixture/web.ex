@@ -16,6 +16,36 @@ defmodule Lagrange.TestKitWeb.Fixture.NotesLive do
   end
 end
 
+defmodule Lagrange.TestKitWeb.Fixture.NoteNotFound do
+  @moduledoc "No note of the signed-in tenant has the id."
+  defexception message: "no such note", plug_status: 404
+end
+
+defmodule Lagrange.TestKitWeb.Fixture.NoteLive do
+  @moduledoc "The fixture product's note page: one note of the signed-in tenant."
+  use Phoenix.LiveView
+
+  alias Lagrange.TestKitWeb.Fixture.Note
+  alias Lagrange.TestKitWeb.Fixture.NoteNotFound
+
+  @impl true
+  def mount(%{"id" => id}, _session, socket) do
+    tenant = Lagrange.Scope.tenant_id(socket.assigns.scope)
+
+    case Ash.get(Note, id, tenant: tenant, not_found_error?: false) do
+      {:ok, %Note{} = note} -> {:ok, assign(socket, :note, note)}
+      {:ok, nil} -> raise NoteNotFound
+    end
+  end
+
+  @impl true
+  def render(assigns) do
+    ~H"""
+    <p data-part="note">{@note.title}</p>
+    """
+  end
+end
+
 defmodule Lagrange.TestKitWeb.Fixture.Gate do
   @moduledoc "The fixture product's gate renderer: the ask's label and one button per action."
   use Phoenix.Component
@@ -106,6 +136,7 @@ defmodule Lagrange.TestKitWeb.Fixture.Router do
     scope "/" do
       pipe_through :browser
       live "/members/me", Lagrange.TestKitWeb.Fixture.MemberLive, :show
+      live "/notes/:id", Lagrange.TestKitWeb.Fixture.NoteLive, :show
     end
   end
 

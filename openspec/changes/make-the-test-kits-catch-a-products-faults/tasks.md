@@ -44,12 +44,14 @@
 ## 5. Derived routes
 
 - [x] 5.1 Add `sign_in_as:` to the web kit's options and use it for signed-in examples, keeping the `signed_in:` tag while it is unset (D6); write `verification/FR-060/S6` in `packages/lagrange_test_kit_web/test/lagrange/test_kit/examples/routes_test.exs` against the package's fixture web app; verify it passes; oracle: a fixture case that signs nobody in and a kit that ignores `sign_in_as:` fail S6 with redirects to sign-in.
-  Fault-injection: packages/lagrange_test_kit_web/test_kit/lagrange/test_kit/examples/routes.ex -- signed_in/3 ignored sign_in_as: and left the conn signed out
+  Fault-injection: packages/lagrange_test_kit_web/test_kit/lagrange/test_kit/examples/routes.ex -- signed_in/2 ignored sign_in_as: and left the conn signed out
   Caught-by: packages/lagrange_test_kit_web/test/lagrange/test_kit/examples/routes_test.exs:90 -- "every signed-in example is signed in through sign_in_as: and mounts"
 - [x] 5.2 Add `admitted:`, `only:` and `except:` and fail a `use` that derives nothing (D6); write `verification/FR-060/S3` and `S4` in the same file; verify they pass; oracle: the old admitted check (any redirect but sign-in) passes S3's `/account/password` redirect.
   Fault-injection: packages/lagrange_test_kit_web/test_kit/lagrange/test_kit/examples/routes.ex -- run/5 admitted any redirect but to sign-in
   Caught-by: packages/lagrange_test_kit_web/test/lagrange/test_kit/examples/routes_test.exs:118 -- "a redirect nobody listed fails every signed-in example, naming its route and where it went"
-- [ ] 5.3 Add `records:` (D6); write `verification/FR-060/S5` in `packages/lagrange_test_kit_web/test/lagrange/test_kit/examples/routes_record_test.exs` over a `/notes/:id` route of the fixture web app; verify it and `S2` pass; oracle: a note page that loads by id without the tenant renders the other tenant's note and fails S5.
+- [x] 5.3 Add `records:` (D6); write `verification/FR-060/S5` in `packages/lagrange_test_kit_web/test/lagrange/test_kit/examples/routes_record_test.exs` over a `/notes/:id` route of the fixture web app; verify it and `S2` pass; oracle: a note page that loads by id without the tenant renders the other tenant's note and fails S5.
+  Fault-injection: packages/lagrange_test_kit_web/test/support/fixture/web.ex -- the note page loaded a note by id without the tenant
+  Caught-by: packages/lagrange_test_kit_web/test/lagrange/test_kit/examples/routes_record_test.exs:30 -- "the signed-in visit mounts a record of its tenant and the other tenant's answers not found"
 
 ## 6. Journeys over a product's screen
 

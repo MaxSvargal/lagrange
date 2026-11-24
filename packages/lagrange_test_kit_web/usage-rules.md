@@ -31,7 +31,10 @@ The web test kits of a Lagrange product, compiled under the test env only.
   answers `{conn, tenant}`. While it is unset each signed-in example carries
   `@tag signed_in: role` for the product's case. A signed-in visit passes on 200 or on a
   redirect to a path in `admitted:`; `only:` and `except:` take paths or `live_session`
-  names, and `__lagrange_underivable__/0` lists what they leave out.
+  names, and `__lagrange_underivable__/0` lists what they leave out. `records: [id:
+  {Module, :function}]` names what makes a record in a given tenant and answers its id: a
+  guarded route with that path parameter is then mounted on a record of the signed-in tenant
+  and must answer not found for another tenant's.
 - Sign a member in for a LiveView test with
   `Lagrange.TestKit.SignIn.sign_in/3`, or mount at once with
   `Lagrange.TestKit.SignIn.live_as/4` (`require` it first): the conn's
