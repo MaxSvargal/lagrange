@@ -65,6 +65,10 @@ Same method and oracle as section 2.
   Caught-by: packages/gatehouse/test/gatehouse/tests/repeat_test.exs:103 -- "a seeded run that fails to compile is reported with its package, seed and the error"
   Fault-injection: packages/gatehouse/lib/gatehouse/catches.ex -- detail/1 gave a `failed` row no detail, as before
   Caught-by: packages/gatehouse/test/gatehouse/catches_test.exs:70 -- "a failed row ends with what the step said, so a seed that ran no tests says why"
+- [ ] 3.9 `packages/gatehouse/test/gatehouse/tests/durations_test.exs` "the recorder times every file whose tests passed, machine_global ones too", hypothesis H10 (a `:sys.get_state/1` wait with its 5 s call timeout after the recorder's file writes). Injection to try: a 5.5 s pause at the top of `Gatehouse.Tests.Recorder`'s `handle_cast({:suite_finished, _}, _)` (SCR-001 named `finish/1`, which the recorder no longer has). The fix waits on the recorder's end with `GenServer.stop/1`. Verify as above.
+  Found 2026-11-06 (SCR-001): 20 of 20 before the fix at `--repeat 20 --load 2`, load 30 to 99; with the 5.5 s injection the old wait exits with `:sys.get_state` time out; 20 of 20 after the fix, load 52 to 121. On main the three recorder tests of `durations_test.exs` and the one of `quarantine_test.exs` already wait with `GenServer.stop/1`; tick once the harness run is repeated on the current base.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/recorder.ex -- a 5.5 s pause at the top of `handle_cast({:suite_finished, _}, _)`
+  Caught-by: packages/gatehouse/test/gatehouse/tests/durations_test.exs -- "the recorder times every file whose tests passed, machine_global ones too" (with the old `:sys.get_state/1` wait)
 
 ## 4. Residual checks of fixed flakes
 
