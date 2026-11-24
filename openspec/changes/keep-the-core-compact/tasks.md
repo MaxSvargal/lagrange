@@ -30,7 +30,9 @@
 ## 2. Checks of this audit
 
 - [ ] 2.1 Record the counts of D1 as `MEASURED` rows in `docs/agents/measurements.md`: `lib` lines per package, `studio` occurrences per package, extension-tier behaviours and callbacks, versioned behaviours, `reaches` exceptions. Verify each row reproduces with the `git grep` command it names. {no-behavior: a measurement}
+  - Recorded 2026-11-24 at 5c71a6149: the `reaches` exceptions are 10, not 9 (`platform_release_template.ex`, fc034b173), and the extension-tier callbacks 381 in 61 files, not 355 in 54, where D1 counted behaviours; the rest differ only by the day's growth.
 - [ ] 2.2 Add the eleven rules of D2 to `docs/agents/conventions.md`, each with its check or `(unenforced)`, and correct CLAUDE.md:28 to cite `old_names`. Verify `mix openspec.check` passes its doc-reference step. {no-behavior: docs}
+  - Written 2026-11-24. The rules are a table, which `unenforced-rules.ceiling` does not count; its (unenforced) rows are nine. CLAUDE.md keeps `package_surface` beside `old_names.tsv`: it holds the second half of that line, the `Application` env read.
 
 ## 3. Gate follow-ups
 
