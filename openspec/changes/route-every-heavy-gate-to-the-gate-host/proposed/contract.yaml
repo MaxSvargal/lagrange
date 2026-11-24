@@ -1,0 +1,29 @@
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-580/S1
+    test: test/loop_host_prepush_route_test.exs
+    app: lagrange_host
+  - id: deployment/FR-580/S2
+    test: test/loop_host_prepush_route_test.exs
+    app: lagrange_host
+  - id: deployment/FR-580/S3
+    test: test/loop_host_prepush_route_test.exs
+    app: lagrange_host
+  - id: testing/FR-1524/S1
+    test: test/gatehouse/heavy_queue_test.exs
+    app: gatehouse
+  - id: testing/FR-1524/S2
+    test: test/gatehouse/heavy_queue_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-824/S1
+    test: test/lagrange/loop/gate_route_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-824/S2
+    test: test/lagrange/loop/gate_route_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-824/S3
+    test: test/lagrange/loop/gate_route_test.exs
+    app: lagrange_loop
