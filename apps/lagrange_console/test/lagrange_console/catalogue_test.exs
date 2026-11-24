@@ -46,4 +46,35 @@ defmodule LagrangeConsole.CatalogueTest do
     assert MapSet.difference(pot, ru) == MapSet.new(), "untranslated"
     assert MapSet.difference(ru, pot) == MapSet.new(), "not in the template"
   end
+
+  @jargon [
+    "\u0433\u0435\u0439\u0442",
+    "\u043b\u0435\u0439\u043d",
+    "\u0441\u043b\u043e\u0442",
+    "\u043a\u043e\u043c\u043c\u0438\u0442",
+    "\u0434\u0435\u043f\u043b\u043e\u0439",
+    "\u043c\u0435\u0440\u0436",
+    "\u043f\u0430\u0439\u043f\u043b\u0430\u0439\u043d",
+    "\u0444\u0438\u0447\u0430",
+    "\u0440\u0430\u043d\u043d\u0435\u0440",
+    "\u0442\u043e\u043a\u0435\u043d"
+  ]
+
+  defp placeholders(text), do: ~r/%\{\w+\}/ |> Regex.scan(text) |> List.flatten() |> MapSet.new()
+
+  @tag scenario: "monitoring-console/FR-031/S3"
+  test "the Russian avoids the loop's jargon" do
+    for m <- Expo.PO.parse_file!(@ru).messages, msgstr <- msgstrs(m) do
+      lower = String.downcase(msgstr)
+      id = msgid(m)
+
+      assert Enum.filter(@jargon, &String.contains?(lower, &1)) == [],
+             "jargon in the msgstr of #{inspect(id)}"
+
+      refute msgstr =~ ~r/[\x{2013}\x{2014}]/u, "a dash in the msgstr of #{inspect(id)}"
+
+      assert MapSet.subset?(placeholders(id), placeholders(msgstr)),
+             "a placeholder of #{inspect(id)} is missing"
+    end
+  end
 end

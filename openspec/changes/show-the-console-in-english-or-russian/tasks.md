@@ -45,7 +45,7 @@
   Caught-by: monitoring-console/FR-031/S1
   Fault-injection: apps/lagrange_console/lib/lagrange_console_web/live/overview_live.ex -- the empty land queue keeps "Nothing queued."
   Caught-by: monitoring-console/FR-031/S2
-- [ ] 4.2 Write `monitoring-console/FR-031/S3` first in `apps/lagrange_console/test/lagrange_console/catalogue_test.exs`, the jargon list written as `\u` escapes; it passes on the catalogue of 2.1. Then open every page in Russian and in English at 1280 px and 390 px wide (`mix phx.server` in dev with the test fixtures loaded) and fix any label that overflows its tile by CSS, not by shortening the text. Verify S3. Fault-injection plan: put the Cyrillic word for "slot" into one msgstr; S3 names the msgid. {tokens: 30000}
+- [x] 4.2 Write `monitoring-console/FR-031/S3` first in `apps/lagrange_console/test/lagrange_console/catalogue_test.exs`, the jargon list written as `\u` escapes; it passes on the catalogue of 2.1. Then open every page in Russian and in English at 1280 px and 390 px wide (`mix phx.server` in dev with the test fixtures loaded) and fix any label that overflows its tile by CSS, not by shortening the text. Verify S3. Fault-injection plan: put the Cyrillic word for "slot" into one msgstr; S3 names the msgid. {tokens: 30000}
   Fault-injection: apps/lagrange_console/priv/gettext/ru/LC_MESSAGES/default.po -- the msgstr of "warm-slot pool" changed to hold the Cyrillic form of `slot`
   Caught-by: monitoring-console/FR-031/S3
 
