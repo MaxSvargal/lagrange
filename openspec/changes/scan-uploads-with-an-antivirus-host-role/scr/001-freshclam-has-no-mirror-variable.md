@@ -1,6 +1,8 @@
 # SCR-001: a host that cannot reach the default ClamAV mirrors cannot update its signatures
 
-Status: proposed
+Status: accepted
+
+Accepted 2026-11-24 by person (owner: apply all proposals)
 
 Recommended: add `lagrange_clamav_mirror` to the role, defaulting to the upstream database mirror, and one scenario that holds it.
 
@@ -100,8 +102,6 @@ through the same file without changing this variable.
 
 ## Decision
 
-<!-- Left empty until the person decides. -->
-
-By:
-Date:
-Rationale:
+By: person (owner)
+Date: 2026-11-24
+Rationale: accept as recommended; the antivirus role is not built on main (task 2.1 open, no clamav role under lagrange_host), so FR-299 gains the mirror sentence and S4, the contract its S4 row, design D4 the variable and task 2.1 the template line, S4 and the oracle.
