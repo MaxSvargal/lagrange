@@ -99,13 +99,4 @@ defmodule LagrangeConsole.Figures do
       points -> List.last(points).value
     end
   end
-
-  @doc "`bytes` in GB, rounded."
-  @spec gb(number()) :: String.t()
-  def gb(bytes), do: "#{round(bytes / 1.0e9)} GB"
-
-  @doc "`share` as a whole percentage."
-  @spec percent(number() | nil) :: String.t()
-  def percent(nil), do: "-"
-  def percent(share), do: "#{round(share * 100)} %"
 end

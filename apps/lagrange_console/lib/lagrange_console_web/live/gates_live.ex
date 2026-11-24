@@ -7,7 +7,7 @@ defmodule LagrangeConsoleWeb.GatesLive do
   """
   use LagrangeConsoleWeb, :live_view
 
-  alias LagrangeConsole.{Figures, GateSteps, Reads, Work}
+  alias LagrangeConsole.{GateSteps, Reads, Work}
   alias LagrangeConsoleWeb.{LivePage, Parts}
 
   @per_page 25
@@ -68,12 +68,6 @@ defmodule LagrangeConsoleWeb.GatesLive do
     )
   end
 
-  defp minutes(nil), do: "-"
-  defp minutes(seconds), do: "#{round(seconds / 60)} min"
-
-  defp secs(nil), do: "-"
-  defp secs(s), do: "#{Float.round(s / 1, 1)} s"
-
   @impl Phoenix.LiveView
   def render(assigns) do
     ~H"""
@@ -100,12 +94,14 @@ defmodule LagrangeConsoleWeb.GatesLive do
             </div>
           </div>
           <div class="kpi">
-            <div class="l">{gettext("Wall time")}</div><div class="v">{minutes(@gates.wall)}</div><div class="s">
+            <div class="l">{gettext("Wall time")}</div><div class="v">
+              {Format.minutes(@gates.wall)}
+            </div><div class="s">
               {gettext("sum over all steps")}
             </div>
           </div>
           <div class="kpi ok">
-            <div class="l">{gettext("Saved")}</div><div class="v">{minutes(@gates.saved)}</div><div class="s">
+            <div class="l">{gettext("Saved")}</div><div class="v">{Format.minutes(@gates.saved)}</div><div class="s">
               {gettext("by cache or skip, at each step's median")}
             </div>
           </div>
@@ -154,37 +150,37 @@ defmodule LagrangeConsoleWeb.GatesLive do
                   <td class="num">{s.cached}</td>
                   <td class="num">{s.unaffected}</td>
                   <td class={["num fail-share", s.fail_share > 0.1 && "hi"]}>
-                    {Figures.percent(s.fail_share)}
+                    {Format.percent(s.fail_share)}
                   </td>
-                  <td class="num">{Figures.percent(s.cache_share)}</td>
+                  <td class="num">{Format.percent(s.cache_share)}</td>
                   <td class="num wait">
                     <%= if s.wait == :not_collected do %>
                       <Parts.miss />
                     <% else %>
-                      {secs(s.wait)}
+                      {Format.seconds_fraction(s.wait)}
                     <% end %>
                   </td>
-                  <td class="num">{secs(s.p50)}</td>
-                  <td class="num">{secs(s.p95)}</td>
-                  <td class="num">{minutes(s.wall)}</td>
-                  <td class="num share">{Figures.percent(s.share)}</td>
+                  <td class="num">{Format.seconds_fraction(s.p50)}</td>
+                  <td class="num">{Format.seconds_fraction(s.p95)}</td>
+                  <td class="num">{Format.minutes(s.wall)}</td>
+                  <td class="num share">{Format.percent(s.share)}</td>
                   <td class="num cpu">
                     <%= if s.cpu == :not_collected do %>
                       <Parts.miss />
                     <% else %>
-                      {secs(s.cpu)}
+                      {Format.seconds_fraction(s.cpu)}
                     <% end %>
                   </td>
                   <td class="num mem">
                     <%= if s.peak_mb == :not_collected do %>
                       <Parts.miss />
                     <% else %>
-                      {round(s.peak_mb)} MB
+                      {Format.mb(s.peak_mb)}
                     <% end %>
                   </td>
                   <td class="num">{s.alone}</td>
                   <td class="num per-catch">
-                    {if s.per_catch, do: "#{round(s.per_catch)} min", else: "-"}
+                    {if s.per_catch, do: Format.minutes(s.per_catch * 60), else: "-"}
                   </td>
                 </tr>
               </tbody>
@@ -208,7 +204,7 @@ defmodule LagrangeConsoleWeb.GatesLive do
             >
               <span class="grow"><code>{f.data["step"]}</code>
               · {f.change || "-"} · {@hosts[f.source_id]}</span>
-              <span class="num">{Parts.day(f.at)}</span>
+              <span class="num">{Format.day(f.at)}</span>
             </li>
           </ul>
           <p :if={@failed == []} class="muted">{gettext("No failed run in this range.")}</p>

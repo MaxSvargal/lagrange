@@ -11,9 +11,24 @@
 msgid ""
 msgstr ""
 
-#: lib/lagrange_console_web/components/parts.ex
+#: lib/lagrange_console_web/format.ex
+#, elixir-autogen, elixir-format
+msgid "$%{amount}"
+msgstr ""
+
+#: lib/lagrange_console_web/format.ex
 #, elixir-autogen, elixir-format
 msgid "%{age} ago"
+msgstr ""
+
+#: lib/lagrange_console_web/format.ex
+#, elixir-autogen, elixir-format
+msgid "%{amount} GB"
+msgstr ""
+
+#: lib/lagrange_console_web/format.ex
+#, elixir-autogen, elixir-format
+msgid "%{amount} MB"
 msgstr ""
 
 #: lib/lagrange_console_web/live/machines_live.ex
@@ -21,6 +36,17 @@ msgstr ""
 msgid "%{amount} free"
 msgstr ""
 
+#: lib/lagrange_console_web/format.ex
+#, elixir-autogen, elixir-format
+msgid "%{amount} h"
+msgstr ""
+
+#: lib/lagrange_console_web/format.ex
+#, elixir-autogen, elixir-format
+msgid "%{amount} s"
+msgstr ""
+
+#: lib/lagrange_console_web/format.ex
 #: lib/lagrange_console_web/live/spend_live.ex
 #, elixir-autogen, elixir-format
 msgid "%{amount} token"
@@ -78,10 +104,24 @@ msgid_plural "%{count} cores"
 msgstr[0] ""
 msgstr[1] ""
 
+#: lib/lagrange_console_web/format.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} h"
+msgid_plural "%{count} h"
+msgstr[0] ""
+msgstr[1] ""
+
 #: lib/lagrange_console_web/live/overview_live.ex
 #, elixir-autogen, elixir-format
 msgid "%{count} in proof"
 msgstr ""
+
+#: lib/lagrange_console_web/format.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} min"
+msgid_plural "%{count} min"
+msgstr[0] ""
+msgstr[1] ""
 
 #: lib/lagrange_console_web/components/parts.ex
 #, elixir-autogen, elixir-format
@@ -107,6 +147,13 @@ msgid_plural "%{count} running"
 msgstr[0] ""
 msgstr[1] ""
 
+#: lib/lagrange_console_web/format.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} s"
+msgid_plural "%{count} s"
+msgstr[0] ""
+msgstr[1] ""
+
 #: lib/lagrange_console_web/components/parts.ex
 #, elixir-autogen, elixir-format
 msgid "%{count} slot"
@@ -126,6 +173,13 @@ msgid_plural "%{count}h"
 msgstr[0] ""
 msgstr[1] ""
 
+#: lib/lagrange_console_web/format.ex
+#, elixir-autogen, elixir-format
+msgid "%{days} d"
+msgid_plural "%{days} d"
+msgstr[0] ""
+msgstr[1] ""
+
 #: lib/lagrange_console_web/live/waiting_live.ex
 #, elixir-autogen, elixir-format
 msgid "%{day}: %{count} opened"
@@ -135,6 +189,16 @@ msgstr ""
 #: lib/lagrange_console_web/live/overview_live.ex
 #, elixir-autogen, elixir-format
 msgid "%{label} · started %{time}"
+msgstr ""
+
+#: lib/lagrange_console_web/format.ex
+#, elixir-autogen, elixir-format
+msgid "%{month} %{day}"
+msgstr ""
+
+#: lib/lagrange_console_web/format.ex
+#, elixir-autogen, elixir-format
+msgid "%{month} %{day} %{time}"
 msgstr ""
 
 #: lib/lagrange_console_web/live/overview_live.ex
@@ -249,9 +313,19 @@ msgstr ""
 msgid "Approved by"
 msgstr ""
 
+#: lib/lagrange_console_web/format.ex
+#, elixir-autogen, elixir-format
+msgid "Apr"
+msgstr ""
+
 #: lib/lagrange_console_web/live/metrics_live.ex
 #, elixir-autogen, elixir-format
 msgid "Asks"
+msgstr ""
+
+#: lib/lagrange_console_web/format.ex
+#, elixir-autogen, elixir-format
+msgid "Aug"
 msgstr ""
 
 #: lib/lagrange_console_web/live/machines_live.ex
@@ -359,6 +433,11 @@ msgstr ""
 msgid "Days"
 msgstr ""
 
+#: lib/lagrange_console_web/format.ex
+#, elixir-autogen, elixir-format
+msgid "Dec"
+msgstr ""
+
 #: lib/lagrange_console_web/components/layouts.ex
 #, elixir-autogen, elixir-format
 msgid "Delivery"
@@ -445,6 +524,11 @@ msgstr ""
 msgid "False reds"
 msgstr ""
 
+#: lib/lagrange_console_web/format.ex
+#, elixir-autogen, elixir-format
+msgid "Feb"
+msgstr ""
+
 #: lib/lagrange_console_web/live/metrics_live.ex
 #, elixir-autogen, elixir-format
 msgid "Figure"
@@ -508,6 +592,21 @@ msgstr ""
 #: lib/lagrange_console_web/live/metrics_live.ex
 #, elixir-autogen, elixir-format
 msgid "Items"
+msgstr ""
+
+#: lib/lagrange_console_web/format.ex
+#, elixir-autogen, elixir-format
+msgid "Jan"
+msgstr ""
+
+#: lib/lagrange_console_web/format.ex
+#, elixir-autogen, elixir-format
+msgid "Jul"
+msgstr ""
+
+#: lib/lagrange_console_web/format.ex
+#, elixir-autogen, elixir-format
+msgid "Jun"
 msgstr ""
 
 #: lib/lagrange_console_web/components/parts.ex
@@ -605,6 +704,16 @@ msgstr ""
 #: lib/lagrange_console_web/live/overview_live.ex
 #, elixir-autogen, elixir-format
 msgid "Machines and what runs on them"
+msgstr ""
+
+#: lib/lagrange_console_web/format.ex
+#, elixir-autogen, elixir-format
+msgid "Mar"
+msgstr ""
+
+#: lib/lagrange_console_web/format.ex
+#, elixir-autogen, elixir-format
+msgid "May"
 msgstr ""
 
 #: lib/lagrange_console_web/components/parts.ex
@@ -725,9 +834,19 @@ msgstr ""
 msgid "Nothing waits."
 msgstr ""
 
+#: lib/lagrange_console_web/format.ex
+#, elixir-autogen, elixir-format
+msgid "Nov"
+msgstr ""
+
 #: lib/lagrange_console_web/live/machines_live.ex
 #, elixir-autogen, elixir-format
 msgid "OS"
+msgstr ""
+
+#: lib/lagrange_console_web/format.ex
+#, elixir-autogen, elixir-format
+msgid "Oct"
 msgstr ""
 
 #: lib/lagrange_console_web/live/gates_live.ex
@@ -907,6 +1026,11 @@ msgstr ""
 #: lib/lagrange_console_web/live/metrics_live.ex
 #, elixir-autogen, elixir-format
 msgid "Seat medians"
+msgstr ""
+
+#: lib/lagrange_console_web/format.ex
+#, elixir-autogen, elixir-format
+msgid "Sep"
 msgstr ""
 
 #: lib/lagrange_console_web/live/gates_live.ex
@@ -1369,14 +1493,14 @@ msgstr ""
 msgid "idle"
 msgstr ""
 
-#: lib/lagrange_console_web/components/parts.ex
+#: lib/lagrange_console_web/format.ex
 #, elixir-autogen, elixir-format
 msgid "in %{count} min"
 msgid_plural "in %{count} min"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/lagrange_console_web/components/parts.ex
+#: lib/lagrange_console_web/format.ex
 #, elixir-autogen, elixir-format
 msgid "in %{hours} h"
 msgstr ""
@@ -1641,7 +1765,7 @@ msgstr[1] ""
 msgid "over 3 d"
 msgstr ""
 
-#: lib/lagrange_console_web/components/parts.ex
+#: lib/lagrange_console_web/format.ex
 #: lib/lagrange_console_web/live/waiting_live.ex
 #, elixir-autogen, elixir-format
 msgid "overdue"

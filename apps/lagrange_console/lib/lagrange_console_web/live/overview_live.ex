@@ -107,7 +107,7 @@ defmodule LagrangeConsoleWeb.OverviewLive do
           <div class="s">
             {gettext("%{person} person only · oldest %{age}",
               person: @waits.person,
-              age: Waits.age(@waits.oldest)
+              age: Format.duration(@waits.oldest)
             )}
           </div>
         </div>
@@ -187,7 +187,7 @@ defmodule LagrangeConsoleWeb.OverviewLive do
                 time: Calendar.strftime(run.since, "%H:%M")
               )}
               <%= if run.ends_at && is_nil(run.ended_at) do %>
-                · {gettext("ends %{when}", when: Parts.until(run.ends_at, @now))}
+                · {gettext("ends %{when}", when: Format.until(run.ends_at, @now))}
               <% end %>
               <%= if is_nil(run.ends_at) && is_nil(run.ended_at) do %>
                 · {gettext("no expected end")}

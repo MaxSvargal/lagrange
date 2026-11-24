@@ -128,7 +128,7 @@ defmodule LagrangeConsoleWeb.MetricsLive do
                   <td>{kind(f.kind)} <code>{f.key}</code></td>
                   <td class="muted">{source(f.source)}</td>
                   <%= if f.found do %>
-                    <td class="num last">{Parts.day(f.found.last)}</td>
+                    <td class="num last">{Format.day(f.found.last)}</td>
                     <td class="num count">{f.found.count}</td>
                   <% else %>
                     <td class="num" colspan="2"><Parts.miss /></td>

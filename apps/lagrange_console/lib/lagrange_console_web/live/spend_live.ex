@@ -6,7 +6,7 @@ defmodule LagrangeConsoleWeb.SpendLive do
   """
   use LagrangeConsoleWeb, :live_view
 
-  alias LagrangeConsole.{Figures, Reads, Spend, Work}
+  alias LagrangeConsole.{Reads, Spend, Work}
   alias LagrangeConsoleWeb.{LivePage, Parts}
 
   @archive_days 90
@@ -43,8 +43,6 @@ defmodule LagrangeConsoleWeb.SpendLive do
     )
   end
 
-  defp usd(n), do: "$#{:erlang.float_to_binary(n / 1, decimals: 2)}"
-
   @impl Phoenix.LiveView
   def render(assigns) do
     ~H"""
@@ -62,9 +60,9 @@ defmodule LagrangeConsoleWeb.SpendLive do
       </div>
       <div class="kpis">
         <div class="kpi">
-          <div class="l">{gettext("Spend")}</div><div class="v">{usd(@totals.usd)}</div><div class="s">
+          <div class="l">{gettext("Spend")}</div><div class="v">{Format.usd(@totals.usd)}</div><div class="s">
             {ngettext("%{amount} token", "%{amount} tokens", round(@totals.tokens),
-              amount: Parts.tokens(@totals.tokens)
+              amount: Format.tokens(@totals.tokens)
             )}
           </div>
         </div>
@@ -72,7 +70,7 @@ defmodule LagrangeConsoleWeb.SpendLive do
           <div class="l">{gettext("Fullest account")}</div>
           <%= case @limits do %>
             <% [top | _] -> %>
-              <div class="v">{Figures.percent(top.used)}</div><div class="s">{top.account}</div>
+              <div class="v">{Format.percent(top.used)}</div><div class="s">{top.account}</div>
             <% [] -> %>
               <div class="v"><Parts.miss /></div>
           <% end %>
@@ -90,7 +88,7 @@ defmodule LagrangeConsoleWeb.SpendLive do
             <li :for={l <- @limits} data-account={l.account} class={[l.near? && "near"]}>
               <span class="grow">{l.account} · {l.window || gettext("limit")}</span>
               <span class="prog"><i style={"width:#{min(round(l.used * 100), 100)}%"}></i></span>
-              <span class="num used">{Figures.percent(l.used)}</span>
+              <span class="num used">{Format.percent(l.used)}</span>
               <span :if={l.near?} class="mark stale">{gettext("near its limit")}</span>
             </li>
           </ul>
@@ -104,7 +102,7 @@ defmodule LagrangeConsoleWeb.SpendLive do
           </div>
           <ul class="rows">
             <li :for={a <- @totals.accounts} data-spend-account={a.key}>
-              <span class="grow">{a.key}</span><span class="num">{Parts.tokens(a.tokens)} · {usd(
+              <span class="grow">{a.key}</span><span class="num">{Format.tokens(a.tokens)} · {Format.usd(
                 a.usd
               )}</span>
             </li>
@@ -117,7 +115,7 @@ defmodule LagrangeConsoleWeb.SpendLive do
           </div>
           <ul class="rows">
             <li :for={c <- @totals.changes} data-spend-change={c.key}>
-              <span class="grow"><code>{c.key}</code></span><span class="num">{Parts.tokens(c.tokens)} · {usd(
+              <span class="grow"><code>{c.key}</code></span><span class="num">{Format.tokens(c.tokens)} · {Format.usd(
                 c.usd
               )}</span>
             </li>
@@ -129,7 +127,7 @@ defmodule LagrangeConsoleWeb.SpendLive do
           </div>
           <ul class="rows">
             <li :for={d <- @totals.days} data-day={d.key}>
-              <span class="grow">{d.key}</span><span class="num">{Parts.tokens(d.tokens)} · {usd(
+              <span class="grow">{d.key}</span><span class="num">{Format.tokens(d.tokens)} · {Format.usd(
                 d.usd
               )}</span>
             </li>
@@ -145,10 +143,9 @@ defmodule LagrangeConsoleWeb.SpendLive do
         </div>
         <ul class="rows">
           <li :for={c <- @per_change} data-archived={c.change}>
-            <span class="grow"><code>{c.change}</code> · {c.repo}</span><span class="num">{usd(c.usd)} · {Float.round(
-              c.hours / 1,
-              1
-            )} h</span>
+            <span class="grow"><code>{c.change}</code> · {c.repo}</span><span class="num">{Format.usd(
+              c.usd
+            )} · {Format.hours(c.hours)}</span>
           </li>
         </ul>
         <p :if={@per_change == []} class="muted">{gettext("No archived change with turns kept.")}</p>

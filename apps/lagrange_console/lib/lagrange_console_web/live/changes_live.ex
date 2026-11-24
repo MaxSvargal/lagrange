@@ -7,7 +7,7 @@ defmodule LagrangeConsoleWeb.ChangesLive do
   use LagrangeConsoleWeb, :live_view
 
   alias LagrangeConsole.{Reads, Schedule, Work}
-  alias LagrangeConsoleWeb.{Chart, LivePage, Parts}
+  alias LagrangeConsoleWeb.{Chart, LivePage}
 
   @turn_days 90
   @row_h 26
@@ -104,17 +104,17 @@ defmodule LagrangeConsoleWeb.ChangesLive do
     end
   end
 
-  defp days(row), do: Float.round(row.days, 1)
+  defp days(row), do: Format.decimal(row.days, 1)
 
   defp ratio(nil), do: "-"
-  defp ratio(r), do: "×#{:erlang.float_to_binary(r / 1, decimals: 2)}"
+  defp ratio(r), do: "×" <> Format.decimal(r, 2)
 
   defp pace(nil), do: gettext("no pace measured")
 
   defp pace(p),
     do:
       ngettext("%{amount} token a change-day", "%{amount} tokens a change-day", round(p),
-        amount: Parts.tokens(p)
+        amount: Format.tokens(p)
       )
 
   defp status("draft"), do: gettext("draft")
@@ -175,7 +175,7 @@ defmodule LagrangeConsoleWeb.ChangesLive do
         </div>
         <div class="kpi">
           <div class="l">{gettext("Last forecast end")}</div><div class="v">
-            {Parts.day(repo.last_end)}
+            {Format.day(repo.last_end)}
           </div>
         </div>
       </div>
@@ -292,10 +292,10 @@ defmodule LagrangeConsoleWeb.ChangesLive do
                   </td>
                   <td class="approved-by">{approver(row.approved_by)}</td>
                   <td class="tasks">{row.ticked} / {row.total}</td>
-                  <td class="num estimate">{Parts.tokens(row.estimate)}</td>
-                  <td class="num spent">{Parts.tokens(row.spent)}</td>
+                  <td class="num estimate">{Format.tokens(row.estimate)}</td>
+                  <td class="num spent">{Format.tokens(row.spent)}</td>
                   <td class="num">{ratio(row.actual_ratio)}</td>
-                  <td class="num">{Parts.day(row.end)}</td>
+                  <td class="num">{Format.day(row.end)}</td>
                   <td class="muted">{Enum.join(row.deps_open, ", ")}</td>
                   <td class="num">{days(row)}</td>
                 </tr>

@@ -109,7 +109,7 @@ defmodule LagrangeConsoleWeb.MachinesLive do
             <span class="role">{@machine.source.kind} · {@machine.source.owner}</span>
             <span class="status">{Parts.status(@machine.status)}</span>
             <span :if={@machine.source.last_received_at} class="muted">
-              {gettext("last batch %{ago}", ago: Parts.ago(@machine.source.last_received_at, @now))}
+              {gettext("last batch %{ago}", ago: Format.ago(@machine.source.last_received_at, @now))}
             </span>
           </div>
           <Parts.pools machine={@machine} />
@@ -151,9 +151,9 @@ defmodule LagrangeConsoleWeb.MachinesLive do
                   <ul class="rows">
                     <li :for={d <- @disks} data-mount={d.mount}>
                       <span class="grow">{d.mount}</span>
-                      <span class="num">{gettext("%{amount} used", amount: Figures.gb(d.used))}</span>
+                      <span class="num">{gettext("%{amount} used", amount: Format.gb(d.used))}</span>
                       <span class="free"><%= if d.free do %>
-                        {gettext("%{amount} free", amount: Figures.gb(d.free))}
+                        {gettext("%{amount} free", amount: Format.gb(d.free))}
                       <% else %>
                         <Parts.miss />
                       <% end %></span>

@@ -7,7 +7,7 @@ defmodule LagrangeConsoleWeb.DeliveryLive do
   """
   use LagrangeConsoleWeb, :live_view
 
-  alias LagrangeConsole.{Delivery, Figures, Reads, Waits, Work}
+  alias LagrangeConsole.{Delivery, Reads, Work}
   alias LagrangeConsoleWeb.{LivePage, Parts}
 
   @colors %{
@@ -64,9 +64,7 @@ defmodule LagrangeConsoleWeb.DeliveryLive do
 
   defp color(i), do: Enum.at(@palette, rem(i, length(@palette)))
 
-  defp secs(s), do: "#{round(s)} s"
-
-  defp lead_p90(%{p90: m}), do: gettext("p90 %{age}", age: Waits.age(m * 60))
+  defp lead_p90(%{p90: m}), do: gettext("p90 %{age}", age: Format.duration(m * 60))
   defp lead_p90(_lead), do: gettext("from task_landed events")
 
   defp cause("defect"), do: gettext("defect")
@@ -78,8 +76,7 @@ defmodule LagrangeConsoleWeb.DeliveryLive do
   defp cause(other), do: other
 
   defp returns(changes) when is_list(changes) and changes != [],
-    do:
-      :erlang.float_to_binary(Enum.sum_by(changes, & &1.returned) / length(changes), decimals: 1)
+    do: Format.decimal(Enum.sum_by(changes, & &1.returned) / length(changes), 1)
 
   defp returns(_changes), do: :not_collected
 
@@ -147,9 +144,9 @@ defmodule LagrangeConsoleWeb.DeliveryLive do
           height={r.h}
           fill={"var(#{@colors[r.series]})"}
         >
-          <title>{Calendar.strftime(b.day, "%b %-d")} · {r.series}: {r.value}</title>
+          <title>{Format.date(b.day)} · {r.series}: {r.value}</title>
         </rect>
-        <text x={b.x} y="196" class="axis">{Calendar.strftime(b.day, "%b %-d")}</text>
+        <text x={b.x} y="196" class="axis">{Format.date(b.day)}</text>
       </g>
       <text x="4" y="12" class="axis">{gettext("max %{count}", count: @top)}</text>
     </svg>
@@ -179,7 +176,7 @@ defmodule LagrangeConsoleWeb.DeliveryLive do
           <.kpi
             id="lead-time"
             label={gettext("Lead time, approval to landed")}
-            value={with %{p50: m} <- @delivery.lead, do: Waits.age(m * 60)}
+            value={with %{p50: m} <- @delivery.lead, do: Format.duration(m * 60)}
             sub={lead_p90(@delivery.lead)}
           />
           <.kpi
@@ -187,7 +184,7 @@ defmodule LagrangeConsoleWeb.DeliveryLive do
             label={gettext("Tasks landed per day")}
             value={
               is_number(@delivery.per_day) &&
-                :erlang.float_to_binary(@delivery.per_day / 1, decimals: 1)
+                Format.decimal(@delivery.per_day, 1)
             }
             sub={gettext("from task_landed events")}
           />
@@ -196,7 +193,7 @@ defmodule LagrangeConsoleWeb.DeliveryLive do
             label={gettext("First pass")}
             value={
               @delivery.first_pass.total > 0 &&
-                Figures.percent(@delivery.first_pass.first / @delivery.first_pass.total)
+                Format.percent(@delivery.first_pass.first / @delivery.first_pass.total)
             }
             sub={ngettext("%{count} attempt", "%{count} attempts", @delivery.first_pass.total)}
           />
@@ -205,7 +202,7 @@ defmodule LagrangeConsoleWeb.DeliveryLive do
             label={gettext("Reds that were real")}
             value={
               Delivery.share(@delivery.reds, "defect") &&
-                Figures.percent(Delivery.share(@delivery.reds, "defect"))
+                Format.percent(Delivery.share(@delivery.reds, "defect"))
             }
             sub={ngettext("%{count} red", "%{count} reds", @delivery.reds.total)}
           />
@@ -214,7 +211,7 @@ defmodule LagrangeConsoleWeb.DeliveryLive do
             label={gettext("False reds")}
             value={
               Delivery.share(@delivery.reds, "false") &&
-                Figures.percent(Delivery.share(@delivery.reds, "false"))
+                Format.percent(Delivery.share(@delivery.reds, "false"))
             }
             sub={gettext("flaky or overload")}
           />
@@ -226,7 +223,7 @@ defmodule LagrangeConsoleWeb.DeliveryLive do
           <.kpi
             id="tokens-per-task"
             label={gettext("Tokens per landed task")}
-            value={with n when is_number(n) <- per_task(@delivery.models), do: Parts.tokens(n)}
+            value={with n when is_number(n) <- per_task(@delivery.models), do: Format.tokens(n)}
           />
           <.kpi id="questions" label={gettext("Questions per change")} value={:not_collected} />
           <.kpi
@@ -238,13 +235,13 @@ defmodule LagrangeConsoleWeb.DeliveryLive do
           <.kpi
             id="lane-setup"
             label={gettext("Lane setup")}
-            value={with %{p50: s} <- @delivery.lane_setup, do: secs(s)}
+            value={with %{p50: s} <- @delivery.lane_setup, do: Format.seconds(s)}
             sub={gettext("lane.new, median")}
           />
           <.kpi
             id="compile"
             label={gettext("Compile")}
-            value={with %{p50: s} <- @delivery.compile, do: secs(s)}
+            value={with %{p50: s} <- @delivery.compile, do: Format.seconds(s)}
             sub={gettext("compile step, median")}
           />
         </div>
@@ -322,18 +319,18 @@ defmodule LagrangeConsoleWeb.DeliveryLive do
               </thead>
               <tbody>
                 <tr :for={d <- @delivery.days} data-day={Date.to_iso8601(d.day)}>
-                  <td>{Calendar.strftime(d.day, "%b %-d")}</td>
+                  <td>{Format.date(d.day)}</td>
                   <%= if d.lane_setup == :not_collected do %>
                     <td class="num lane" colspan="2"><Parts.miss /></td>
                   <% else %>
-                    <td class="num lane">{secs(d.lane_setup.p50)}</td>
-                    <td class="num lane">{secs(d.lane_setup.p90)}</td>
+                    <td class="num lane">{Format.seconds(d.lane_setup.p50)}</td>
+                    <td class="num lane">{Format.seconds(d.lane_setup.p90)}</td>
                   <% end %>
                   <%= if d.compile == :not_collected do %>
                     <td class="num compile" colspan="2"><Parts.miss /></td>
                   <% else %>
-                    <td class="num compile">{secs(d.compile.p50)}</td>
-                    <td class="num compile">{secs(d.compile.p90)}</td>
+                    <td class="num compile">{Format.seconds(d.compile.p50)}</td>
+                    <td class="num compile">{Format.seconds(d.compile.p90)}</td>
                   <% end %>
                 </tr>
               </tbody>
@@ -365,7 +362,7 @@ defmodule LagrangeConsoleWeb.DeliveryLive do
                   <td class="num landed">{c.landed}</td>
                   <td class="num lead">
                     <%= if c.lead_min do %>
-                      {Waits.age(c.lead_min * 60)}
+                      {Format.duration(c.lead_min * 60)}
                     <% else %>
                       <Parts.miss />
                     <% end %>

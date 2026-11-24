@@ -179,8 +179,8 @@ defmodule LagrangeConsoleWeb.WaitingLive do
                     <b style={"left:#{Parts.age_at(a.p50)}%"}></b>
                     <b class="p90" style={"left:#{Parts.age_at(a.p90)}%"}></b>
                   </div>
-                  <span class="num">{Waits.age(a.p50)}</span>
-                  <span class="num">{Waits.age(a.p90)}</span>
+                  <span class="num">{Format.duration(a.p50)}</span>
+                  <span class="num">{Format.duration(a.p90)}</span>
                 <% end %>
               </div>
               <p :if={@history.answered == []} class="muted">{gettext("No item answered yet.")}</p>
@@ -279,7 +279,7 @@ defmodule LagrangeConsoleWeb.WaitingLive do
               <div class="m">{gettext("next:")} <code>{w.command}</code></div>
             </div>
             <div class={["age", w.overdue? && "over"]}>
-              {Waits.age(w.age)}
+              {Format.duration(w.age)}
               <%= if w.overdue? do %>
                 <br />{gettext("overdue")}
               <% end %>

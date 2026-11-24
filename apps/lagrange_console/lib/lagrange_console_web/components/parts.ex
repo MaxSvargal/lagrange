@@ -2,7 +2,7 @@ defmodule LagrangeConsoleWeb.Parts do
   @moduledoc "The pieces pages share: sparklines, the `not collected` mark, machine cards, the waiting summary and the land queue."
   use LagrangeConsoleWeb, :html
 
-  alias LagrangeConsole.{Figures, Waits, Work}
+  alias LagrangeConsole.{Waits, Work}
   alias LagrangeConsoleWeb.Chart
 
   attr(:id, :string, required: true)
@@ -64,7 +64,7 @@ defmodule LagrangeConsoleWeb.Parts do
         <span class="role">{@machine.source.kind} · {@machine.source.owner}</span>
         <span class="status">{status(@machine.status)}</span>
         <span :if={@machine.source.last_received_at} class="muted">{gettext("last batch %{ago}",
-          ago: ago(@machine.source.last_received_at, @now)
+          ago: Format.ago(@machine.source.last_received_at, @now)
         )}</span>
         <a href={"/machines/#{@machine.name}"}>{gettext("details")} →</a>
       </div>
@@ -74,21 +74,21 @@ defmodule LagrangeConsoleWeb.Parts do
           metric="cpu"
           id={"spark-#{@machine.name}-cpu"}
           figure={@figures.cpu}
-          format={&Figures.percent(&1.now)}
+          format={&Format.percent(&1.now)}
         />
         <.tile
           label={gettext("Memory used")}
           metric="memory"
           id={"spark-#{@machine.name}-memory"}
           figure={@figures.memory}
-          format={&Figures.percent(&1.now)}
+          format={&Format.percent(&1.now)}
         />
         <.tile
           label={gettext("Disk used")}
           metric="disk"
           id={"spark-#{@machine.name}-disk"}
           figure={@figures.disk}
-          format={&Figures.gb(&1.now)}
+          format={&Format.gb(&1.now)}
         />
         <.tile
           label={gettext("Network")}
@@ -183,7 +183,7 @@ defmodule LagrangeConsoleWeb.Parts do
       <span class="pgb"><i style={"width:#{progress(@run, @now)}%"}></i></span>
       <%= if @run.ends_at do %>
         <span class="left" data-ends={DateTime.to_iso8601(@run.ends_at)}>{gettext("ends %{when}",
-          when: until(@run.ends_at, @now)
+          when: Format.until(@run.ends_at, @now)
         )}</span>
       <% else %>
         <span class="left none">{gettext("no expected end")}</span>
@@ -232,7 +232,7 @@ defmodule LagrangeConsoleWeb.Parts do
     <div class="wstats">
       <div>
         <div class="l">{gettext("Median wait, person")}</div><div class="v" data-median-person>
-          {Waits.age(@summary.median["person"])}
+          {Format.duration(@summary.median["person"])}
         </div>
       </div>
       <div>
@@ -240,12 +240,12 @@ defmodule LagrangeConsoleWeb.Parts do
           class="v"
           data-median-orchestrator
         >
-          {Waits.age(@summary.median["orchestrator"])}
+          {Format.duration(@summary.median["orchestrator"])}
         </div>
       </div>
       <div>
         <div class="l">{gettext("Oldest")}</div><div class="v" data-oldest>
-          {Waits.age(@summary.oldest)}
+          {Format.duration(@summary.oldest)}
         </div>
       </div>
     </div>
@@ -274,8 +274,8 @@ defmodule LagrangeConsoleWeb.Parts do
           <span class="ovz" style={"left:#{age_at(@limit)}%"}></span>
           <b :for={age <- g.ages} style={"left:#{age_at(age)}%"}></b>
         </div>
-        <span class="num">{Waits.age(Waits.median(g.ages))}</span>
-        <span class={["num", Enum.max(g.ages) > @limit && "over"]}>{Waits.age(Enum.max(g.ages))}</span>
+        <span class="num">{Format.duration(Waits.median(g.ages))}</span>
+        <span class={["num", Enum.max(g.ages) > @limit && "over"]}>{Format.duration(Enum.max(g.ages))}</span>
       <% end %>
     </div>
     """
@@ -311,7 +311,7 @@ defmodule LagrangeConsoleWeb.Parts do
           <span class="tag run" data-step>{gettext("at %{step}", step: @queue.landing["step"])}</span>
           <%= if @queue.landing["ends_at"] do %>
             <span class="tag" data-step-end>{gettext("ends %{when}",
-              when: until(@queue.landing["ends_at"], @now)
+              when: Format.until(@queue.landing["ends_at"], @now)
             )}</span>
           <% else %>
             <span class="tag">{gettext("no expected end")}</span>
@@ -398,38 +398,6 @@ defmodule LagrangeConsoleWeb.Parts do
   end
 
   defp progress(_run, _now), do: 0
-
-  @doc "How long until `at` from `now`, in minutes or hours."
-  @spec until(DateTime.t(), DateTime.t()) :: String.t()
-  def until(at, now) do
-    seconds = DateTime.diff(at, now)
-
-    cond do
-      seconds <= 0 -> gettext("overdue")
-      seconds < 5400 -> ngettext("in %{count} min", "in %{count} min", round(seconds / 60))
-      true -> gettext("in %{hours} h", hours: Float.round(seconds / 3600, 1))
-    end
-  end
-
-  @doc "How long ago `at` was from `now`."
-  @spec ago(DateTime.t(), DateTime.t()) :: String.t()
-  def ago(at, now), do: gettext("%{age} ago", age: Waits.age(max(DateTime.diff(now, at), 0)))
-
-  @doc "`n` tokens grouped by thousands: `60 000`."
-  @spec tokens(number()) :: String.t()
-  def tokens(n) do
-    n
-    |> round()
-    |> Integer.to_string()
-    |> String.reverse()
-    |> String.replace(~r/(\d{3})(?=\d)/, "\\1 ")
-    |> String.reverse()
-  end
-
-  @doc "`at` as a day and time: `Nov 19 14:05`."
-  @spec day(DateTime.t() | nil) :: String.t()
-  def day(nil), do: "-"
-  def day(at), do: Calendar.strftime(at, "%b %-d %H:%M")
 
   attr(:path, :string, required: true)
   attr(:range, :string, required: true)
