@@ -1,7 +1,9 @@
 ## 1. The park's kind
 
-- [ ] 1.1 Write `coding-loop/FR-792/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/park_kind_test.exs`, with a stub gate script and repos built with git in a temp dir; S1 is red on the base, whose `ask` row has no `kind`. Then add `kind` to the run's ask in `Lagrange.Loop.Store`, set it at the harness park (`runner.ex:2225`), the base-conflict park (`runner.ex:1042`) and the coder's park (approval read on the base ref through `Gatehouse.OpenSpec.Approve`), and write it in `AskStream.asked/1` (design D1). Oracle: a kind taken from a regex over the ask text fails S1's third run, whose ask is the coder's own words. {tokens: 45000}
+- [x] 1.1 Write `coding-loop/FR-792/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/park_kind_test.exs`, with a stub gate script and repos built with git in a temp dir; S1 is red on the base, whose `ask` row has no `kind`. Then add `kind` to the run's ask in `Lagrange.Loop.Store`, set it at the harness park (`runner.ex:2225`), the base-conflict park (`runner.ex:1042`) and the coder's park (approval read on the base ref through `Gatehouse.OpenSpec.Approve`), and write it in `AskStream.asked/1` (design D1). Oracle: a kind taken from a regex over the ask text fails S1's third run, whose ask is the coder's own words. {tokens: 45000}
   Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/park_kind_test.exs` green, S1 red on the base.
+  Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/runner.ex` -- took the kind in `park_kept/6` from a regex over the ask text (`harness`, else `approv`, else agent) instead of `park_kind/3`.
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/park_kind_test.exs` -- "each machine park carries its kind" (`coding-loop/FR-792/S1`): its third run read `agent` for the stale approval. On the base both S1 and S2 were red (no `kind` on the run).
 
 ## 2. The steward's retry
 

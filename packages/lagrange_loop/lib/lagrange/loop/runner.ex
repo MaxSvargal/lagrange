@@ -1066,7 +1066,7 @@ defmodule Lagrange.Loop.Runner do
       "ask" => ask
     })
 
-    Ash.update!(run, %{ask: ask}, action: :park)
+    Ash.update!(run, %{ask: ask, kind: "base_moved"}, action: :park)
   end
 
   # `coding-loop/FR-253`: on a clean tree only; the diff kept under `kept` goes back on top.
@@ -2610,9 +2610,43 @@ defmodule Lagrange.Loop.Runner do
       Map.merge(data, %{"task" => task.id, "verdict" => "waiting", "ask" => ask, "ref" => ref})
     )
 
-    Ash.update!(run, %{ask: ask, ref: ref, session_id: st.session.id}, action: :park)
+    Ash.update!(
+      run,
+      %{ask: ask, ref: ref, session_id: st.session.id, kind: park_kind(st, task, data)},
+      action: :park
+    )
+
     {%{st | session: nil, last_check: nil}, :waiting}
   end
+
+  # `coding-loop/FR-792`: the kind is read from the runner's facts, not the ask.
+  defp park_kind(_st, _task, %{"environment" => env}) when env in ["harness", "slot"],
+    do: "harness"
+
+  defp park_kind(st, task, _data) do
+    if stale_approval?(st.worktree, st.brings || st.base, task.change),
+      do: "stale_approval",
+      else: "agent"
+  end
+
+  defp stale_approval?(wt, base, change) do
+    path = Path.join(["openspec", "changes", change, ".openspec.yaml"])
+
+    approved?(Git.run(wt, ["show", "#{base}:#{path}"])) and
+      not approved?(Git.run(wt, ["show", "HEAD:#{path}"]))
+  end
+
+  defp approved?({:ok, text}) do
+    case Gatehouse.OpenSpec.Metadata.parse(text) do
+      {:ok, meta} ->
+        Gatehouse.OpenSpec.Metadata.text(meta, "status") in ["approved", "in-progress"]
+
+      _ ->
+        false
+    end
+  end
+
+  defp approved?(_), do: false
 
   defp blocked(%{"blocked" => text}) when is_binary(text) do
     case String.trim(text) do
