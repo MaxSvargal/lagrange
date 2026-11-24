@@ -4,7 +4,8 @@ defmodule Lagrange.Platform do
   @moduledoc """
   The one child a product's `Application` supervises (`platform/FR-086`). It runs
   the boot checks and then starts everything the platform runs, the repo first, in
-  one order under `:one_for_one`. A product's own children go ahead of it to
+  one order under `:one_for_one`, each extension's children under a supervisor of
+  their own (`platform/FR-339`). A product's own children go ahead of it to
   outlive the job queue, or after it to use what it started.
 
       children = [{Lagrange.Platform, product: MyApp.Product}, MyAppWeb.Endpoint]
@@ -97,7 +98,9 @@ defmodule Lagrange.Platform do
           Supervisor.child_spec() | {module(), term()} | module()
         ]
   def tree(repo, domains, oban: oban) do
-    extension_children = Boot.gathered(:children, oban)
+    bulkheads =
+      for {extension, children} <- Boot.children(oban),
+          do: {Lagrange.Platform.Bulkhead, extension: extension, children: children}
 
     [
       repo,
@@ -109,7 +112,7 @@ defmodule Lagrange.Platform do
         restart: :temporary
       )
     ] ++
-      extension_children ++
+      bulkheads ++
       [
         {Lagrange.Platform.Drain, stages: fn -> Boot.gathered(:running) end},
         {AshAuthentication.Supervisor, [otp_app: :lagrange_kernel]},
