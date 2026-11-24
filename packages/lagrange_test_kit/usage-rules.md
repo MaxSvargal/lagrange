@@ -45,7 +45,8 @@
 - A product whose policy or tenant setting has another name, or whose tables
   another role owns, says so once: `config :lagrange_test_kit,
   LagrangeTestKit.TenantIsolation, policy: "...", setting: "...", owner_role:
-  "..."`. With neither ownership nor `owner_role:`, each tenant table must
+  "..."`; `owner_role:` is the owner of the kit's `roles:` unless it names
+  another. With neither ownership nor `owner_role:`, each tenant table must
   already have row-level security enabled and forced.
 - Reads without a tenant: one test calls `assert_tenant_required(domains)`,
   which runs every read action, a count, an existence check and a get with no

@@ -10,6 +10,7 @@
   Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/data_case.ex -- sweep!/1 ran the TRUNCATE through the repo, as the app role, instead of as the owner
   Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/template_roles_test.exs:103 -- "the cleanup truncates as the owner when the roles differ"
 - [ ] 1.4 Default the row-level security helper's `owner_role:` to `roles[:owner]` once `make-the-test-kits-catch-a-products-faults` 2.1 has landed; verify its `testing/FR-304/S5` passes with only `roles:` set; oracle: no default fails S5 with `42501`.
+  Open: the default is on the branch and S5 passes with only `roles:` set, but S5 cannot fail without it; `scr/002-s5-cannot-tell-an-owner-role-default.md` asks for the case beside S5, which is written as packages/lagrange_test_kit/test/lagrange_test_kit/row_level_security_forced_test.exs:55 -- "a table neither owned nor forced is altered as the owner that only roles: names". Without the default it fails with the helper's message naming `owner_role:`.
 
 ## 2. The sign-in helper
 

@@ -3,6 +3,7 @@
 ## Unreleased
 
 - `LagrangeTestKit.TenantIsolation.assert_isolated/2` proves a resource that declares Ash multitenancy as well as one that declares `isolated?(true)`, takes `resources:`, and fails when it checked no action (`testing/FR-296`). A product names its own policy, setting and owner role once under `config :lagrange_test_kit, LagrangeTestKit.TenantIsolation`; a role that owns no tenant table proves them under forced row-level security without altering them (`testing/FR-304`).
+- `owner_role:` of the tenant isolation helper is the owner of the kit's `roles:` unless it names another, so a product says it once (`testing/FR-304`, `testing/FR-1182`).
 - `LagrangeTestKit.TenantIsolation.assert_tenant_required/2` fails on a read of a tenant resource that answers with no tenant (`testing/FR-1086`).
 - `LagrangeTestKit.Seed.seed!/3` with `tenant:` writes a tenant's row under row-level security; without it, a tenant row the run's role is bound on is refused, naming the option (`testing/FR-1087`).
 

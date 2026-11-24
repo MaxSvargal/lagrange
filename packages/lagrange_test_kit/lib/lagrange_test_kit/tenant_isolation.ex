@@ -56,6 +56,7 @@ defmodule LagrangeTestKit.TenantIsolation do
   lock the tables until then. A tenant table the run's role does not own is
   altered as `owner_role:` when the run's role may take it; otherwise it must
   already have row-level security enabled and forced, and is left as it is.
+  `owner_role:` is the owner of the kit's `roles:` unless it names another.
   A product whose policy or setting is not
   `lagrange_tenant` and `lagrange.tenant` declares them once:
 
@@ -383,6 +384,7 @@ defmodule LagrangeTestKit.TenantIsolation do
     configured = LagrangeTestKit.Config.get_env(:lagrange_test_kit, __MODULE__, [])
 
     @defaults
+    |> Keyword.put(:owner_role, LagrangeTestKit.Database.owner_role())
     |> Keyword.merge(configured)
     |> Keyword.merge(Keyword.take(opts, Keyword.keys(@defaults)))
     |> Map.new()
