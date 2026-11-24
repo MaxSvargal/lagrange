@@ -5,7 +5,7 @@
   Caught-by: monitoring-console/FR-028/S2
   Fault-injection: apps/lagrange_console/lib/lagrange_console_web/locale.ex -- the `on_mount` hook leaves Gettext's locale unset in the LiveView process
   Caught-by: monitoring-console/FR-028/S1
-- [ ] 1.2 Write `monitoring-console/FR-028/S4` as the existing suite: run `cd apps/lagrange_console && mix test` after 1.1 with no language chosen, and keep every existing assertion green except the empty states task 4.1 rewrites. Fault-injection plan: default the plug to `ru`; the existing English assertions fail. {tokens: 15000}
+- [x] 1.2 Write `monitoring-console/FR-028/S4` as the existing suite: run `cd apps/lagrange_console && mix test` after 1.1 with no language chosen, and keep every existing assertion green except the empty states task 4.1 rewrites. Fault-injection plan: default the plug to `ru`; the existing English assertions fail. {tokens: 15000}
   Fault-injection: apps/lagrange_console/lib/lagrange_console_web/locale.ex -- the default locale set to `ru`
   Caught-by: monitoring-console/FR-028/S4
 
