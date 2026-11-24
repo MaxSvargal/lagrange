@@ -1,9 +1,9 @@
 defmodule Ops.GateSlotAliasesTest do
-  @moduledoc "The root `mix.exs` wraps its gate commands in a gate slot (`testing/FR-1181`)."
+  @moduledoc "The root `mix.exs` seats its gate commands (`testing/FR-1181`, `gates/FR-058`)."
   use ExUnit.Case, async: true
 
   @mix_exs Path.expand("../../mix.exs", __DIR__)
-  @light ~w(precommit test.affected test.contracts test.tiers test.live)
+  @door ~w(test.affected test.contracts test.tiers test.live)
   @heavy ~w(prepush test.lanes gatehouse.handback)
 
   defp aliases do
@@ -29,17 +29,19 @@ defmodule Ops.GateSlotAliasesTest do
     test "testing/FR-1181/S8 the gate commands take a slot, the heavy ones as heavy" do
       rows = aliases()
 
-      for name <- @light do
-        assert {:slot, [_command]} = rows[name], "#{name} takes no light gate slot"
+      for name <- @door do
+        assert ["gatehouse.door " <> ^name, _command] = rows[name], "#{name} takes no seat"
       end
 
       for name <- @heavy do
         assert {:slot, [_command, [heavy: true]]} = rows[name], "#{name} takes no heavy gate slot"
       end
 
-      assert {:slot, ["openspec.check", [light: true]]} = rows["openspec.check"]
+      assert ["gatehouse.door openspec.check --kind light", "openspec.check"] =
+               rows["openspec.check"]
+
       assert {:slot, ["gatehouse.run precommit"]} = rows["precommit"]
-      assert {:slot, ["gatehouse.lanes --set contracts"]} = rows["test.contracts"]
+      assert [_door, "gatehouse.lanes --set contracts"] = rows["test.contracts"]
     end
   end
 end
