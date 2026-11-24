@@ -25,6 +25,14 @@ defmodule Lagrange.TestKit.Examples.RoutesRecordTest do
 
   def one_tenant(conn, _role), do: {conn, "acme"}
 
+  def own_first(conn, role) do
+    {conn, tenant} = Members.sign_in_as(conn, role)
+    Process.put(:own, Process.get(:own, tenant))
+    {conn, tenant}
+  end
+
+  def leaked(_other), do: Notes.note_id(Process.get(:own))
+
   @tag scenario: "verification/FR-060/S5"
   @tag subject: "verification/FR-060/S5/a-record-of-each-tenant"
   test "the signed-in visit mounts a record of its tenant and the other tenant's answers not found",
@@ -39,6 +47,22 @@ defmodule Lagrange.TestKit.Examples.RoutesRecordTest do
           assert(
             Lagrange.Examples.Routes.run(visit, conn, @endpoint, "/notes/:id", @suite) == :ok
           )
+  end
+
+  @tag scenario: "verification/FR-060/S2"
+  @tag subject: "verification/FR-060/S2/another-tenants-record"
+  test "a page that renders another tenant's record fails naming the route", %{conn: conn} do
+    assert Lagrange.Examples.Routes.run(:not_found, conn, @endpoint, "/notes/:id", @suite) == :ok
+
+    suite = %{@suite | sign_in_as: {__MODULE__, :own_first}, records: [id: {__MODULE__, :leaked}]}
+
+    error =
+      assert_raise ExUnit.AssertionError, fn ->
+        Lagrange.Examples.Routes.run(:not_found, conn, @endpoint, "/notes/:id", suite)
+      end
+
+    assert error.message =~ "/notes/:id with another tenant's record"
+    assert error.message =~ "200"
   end
 
   @tag subject: "verification/FR-060/one-tenant-proves-nothing"

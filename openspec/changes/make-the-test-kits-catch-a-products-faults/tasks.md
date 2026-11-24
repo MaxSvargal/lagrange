@@ -51,7 +51,7 @@
   Caught-by: packages/lagrange_test_kit_web/test/lagrange/test_kit/examples/routes_test.exs:118 -- "a redirect nobody listed fails every signed-in example, naming its route and where it went"
 - [x] 5.3 Add `records:` (D6); write `verification/FR-060/S5` in `packages/lagrange_test_kit_web/test/lagrange/test_kit/examples/routes_record_test.exs` over a `/notes/:id` route of the fixture web app; verify it and `S2` pass; oracle: a note page that loads by id without the tenant renders the other tenant's note and fails S5.
   Fault-injection: packages/lagrange_test_kit_web/test/support/fixture/web.ex -- the note page loaded a note by id without the tenant
-  Caught-by: packages/lagrange_test_kit_web/test/lagrange/test_kit/examples/routes_record_test.exs:30 -- "the signed-in visit mounts a record of its tenant and the other tenant's answers not found"
+  Caught-by: packages/lagrange_test_kit_web/test/lagrange/test_kit/examples/routes_record_test.exs:38 -- "the signed-in visit mounts a record of its tenant and the other tenant's answers not found"
 
 ## 6. Journeys over a product's screen
 
@@ -77,3 +77,4 @@
 ## 8. Gates
 
 - [ ] 8.1 Run `mix precommit`, `mix openspec.check` and `openspec validate make-the-test-kits-catch-a-products-faults --strict`.
+  Open: 7.1 waits on `scr/002-fault-7-has-no-scenario-that-fails.md`, whose answer may change code. Gate: `lagrange-lane-gate lagrange precommit` green on 178 at tree 62e2dbcd800e, base main 91b86aa63, 2026-11-24; `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate --strict` exit 0 on this branch.

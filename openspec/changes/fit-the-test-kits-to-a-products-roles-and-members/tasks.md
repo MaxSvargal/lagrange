@@ -24,4 +24,5 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate fit-the-test-kits-to-a-products-roles-and-members --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [x] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate fit-the-test-kits-to-a-products-roles-and-members --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+  Gate: `lagrange-lane-gate lagrange precommit` green on 178 at tree 62e2dbcd800e, base main 91b86aa63, 2026-11-24; `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate --strict` exit 0 on this branch.
