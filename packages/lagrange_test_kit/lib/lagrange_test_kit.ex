@@ -81,6 +81,18 @@ defmodule LagrangeTestKit do
       example: "test/examples/with_config_test.exs"
     },
     %{
+      entry: {LagrangeTestKit.Load, :exunit, 1},
+      practice: "wait-on-events",
+      replaces: [:sleep],
+      example: "test/lagrange_test_kit/load_test.exs"
+    },
+    %{
+      entry: {LagrangeTestKit.Load, :repo, 1},
+      practice: "wait-on-events",
+      replaces: [:sleep],
+      example: "test/lagrange_test_kit/load_test.exs"
+    },
+    %{
       entry: {LagrangeTestKit.Owner, :allow, 2},
       practice: "explicit-collaborators",
       replaces: [:put_env],

@@ -68,3 +68,10 @@
 - The framework's migrations come from `LagrangeTestKit.migration_paths/0`,
   never a package's directory by path: `migrations:
   LagrangeTestKit.migration_paths() ++ [own]` (`platform/FR-079`).
+- A wait follows the host load: `LagrangeTestKit.Load.exunit/1` scales the
+  `ExUnit.start/1` options a suite gives (`timeout`, `assert_receive_timeout`),
+  `LagrangeTestKit.Load.repo/1` the test repo's waits (`timeout`,
+  `queue_target`, `queue_interval`, `connect_timeout`, `ownership_timeout`) in
+  the test block of `config/runtime.exs`, and `LagrangeTestKit.Load.scale/1` one
+  wait of a test's own. The factor is load per CPU from 1 to 8, read once per
+  run. A budget a requirement states is not a wait: never scale it (`testing/FR-1484` to `FR-1486`).

@@ -16,7 +16,8 @@ Prepared before approval on branch `draft/scale-test-waits-by-the-host-load`: ta
 
 ## 3. Surface and gates
 
-- [ ] 3.1 Add the `Load.exunit/1` and `Load.repo/1` surface rows and README lines, the CHANGELOG entry, and `mix gatehouse.api --write`. Verify: `mix precommit`. Oracle: it exits 0. {no-behavior: surface and gate runs} {tokens: 10000}
+- [x] 3.1 Add the `Load.exunit/1` and `Load.repo/1` surface rows and README lines, the CHANGELOG entry, and `mix gatehouse.api --write`. Verify: `mix precommit`. Oracle: it exits 0. {no-behavior: surface and gate runs} {tokens: 10000}
+  Verify: `mix precommit` on the staged tree: green, exit 0 (`precommit: green on base main at 8712d72ee`); `mix gatehouse.api --write` wrote the same `api.snapshot` as the draft branch.
 
 ## 4. Adoption
 
