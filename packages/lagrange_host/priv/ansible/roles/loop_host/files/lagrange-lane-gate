@@ -368,7 +368,8 @@ if [ -n "$detach" ]; then
     --setenv=LANE_GATE_RUN="$id" --setenv=LAGRANGE_LANE_GATE_CONF="$conf" --setenv=SSH_CLIENT="${SSH_CLIENT:-}" \
     "$self" "$repo" "$gate" || die "systemd did not start run $id"
   i=0
-  until grep -q '^lane-gate: seat ' "$rd/entry.log" 2>/dev/null || [ -s "$rd/exit" ]; do
+  queued_line='^lane-gate: run [^ ]* of [^ ]* queued [0-9]*$'
+  until grep -q -e '^lane-gate: seat ' -e "$queued_line" "$rd/entry.log" 2>/dev/null || [ -s "$rd/exit" ]; do
     pid="$(tr -d '[:space:]' 2>/dev/null < "$rd/pid" || true)"
     if { [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; } || { [ -z "$pid" ] && [ "$i" -ge 600 ]; }; then
       sleep 1
@@ -378,6 +379,17 @@ if [ -n "$detach" ]; then
     i=$((i + 1))
   done
   cat "$rd/entry.log"
+  # A queued run returns on its queued line; one that found its tree queued as another run leaves only that run's
+  # directory (deployment/FR-533).
+  if q="$(grep -m 1 "$queued_line" "$rd/entry.log")"; then
+    q="${q#lane-gate: run }"
+    if [ "${q%% *}" != "$id" ]; then
+      i=0
+      until [ -s "$rd/exit" ] || [ "$i" -ge 100 ]; do sleep 0.1; i=$((i + 1)); done
+      rm -rf "$rd"
+    fi
+    exit 0
+  fi
   if ! grep -q '^lane-gate: seat ' "$rd/entry.log"; then exit "$(tr -d '[:space:]' < "$rd/exit")"; fi
   printf 'lane-gate: run %s of %s detached\n' "$id" "$repo"
   exit 0
@@ -592,6 +604,7 @@ cleanup() {
   stop_copier
   [ -z "$joined" ] || rm -f "$joined/clients/$$"
   rm -f "$gone_mark" "$incoming"
+  [ -z "${mine:-}" ] || rm -f "$mine"
   [ -z "$probed" ] || git -C "$LANE_GATE_CLONE" update-ref -d "refs/lane-gate/probe-$$" 2>/dev/null
   release_claim
   if [ -n "$restore" ]; then
@@ -676,11 +689,6 @@ attach() {
   exit "$code"
 }
 
-take_claim
-reap_heavy
-for n in $(seq 1 "$seats"); do
-  attach "$n" || true
-done
 take_seat() {
   mkdir "$(seat_lock "$1")" 2>/dev/null || return 1
   seat="$1" lock="$(seat_lock "$1")"
@@ -717,37 +725,6 @@ heavy_holders() {
   done
   printf '%s' "${out#; }"
 }
-# deployment/FR-527: heavy gates leave one seat to light runs, so a precommit sent here finds a seat while prepushes
-# wait in the heavy queue. Stale heavy holders are freed before the count refuses; one seat is anyone's.
-if heavy_gate "$gate" && [ "$seats" -gt 1 ]; then
-  if [ "$(heavy_held | wc -l | tr -d '[:space:]')" -ge "$((seats - 1))" ]; then
-    for n in $(heavy_held); do
-      if stale "$n"; then free_holder "$n"; fi
-    done
-  fi
-  held="$(heavy_held | wc -l | tr -d '[:space:]')"
-  if [ "$held" -ge "$((seats - 1))" ]; then
-    printf 'lagrange-lane-gate: heavy gates hold %s of %s lane-gate seats of %s, one stays for light runs: %s\n' \
-      "$held" "$seats" "$repo" "$(heavy_holders)" >&2
-    exit "$busy"
-  fi
-fi
-# Free and dead holders' seats first, so a claim never waits on a stale seat while another is free.
-for n in $(seq 1 "$seats"); do
-  reclaim "$n"
-  take_seat "$n" && break
-done
-if [ -z "$seat" ]; then
-  for n in $(seq 1 "$seats"); do
-    stale "$n" || continue
-    free_holder "$n"
-    take_seat "$n" && break
-  done
-fi
-if [ -z "$seat" ]; then
-  printf 'lagrange-lane-gate: all %s lane-gate seats of %s are busy: %s\n' "$seats" "$repo" "$(holders)" >&2
-  exit "$busy"
-fi
 
 # The aged heavy run of this account's queues (testing/FR-1408), refreshed within 60 s, the longest waiting:
 # "ID SECONDS", or nothing.
@@ -777,37 +754,157 @@ other_held() {
   return 1
 }
 
-cores="$(nproc)"
-loads="$(awk '{ print $1, $2; exit }' "${LAGRANGE_LANE_GATE_LOADAVG:-/proc/loadavg}" 2>/dev/null || true)"
-load="${loads%% *}"
-five="${loads#* }"
-idle="$(awk -v c="$cores" -v l="${load:-0}" 'BEGIN { i = c - l; if (i < 0) i = 0; printf "%d", i }')"
-ceiling="$(awk -v c="$cores" -v p="${LANE_GATE_LOAD_PER_CPU:-1.5}" 'BEGIN { printf "%g", c * p }')"
+read_load() {
+  cores="$(nproc)"
+  loads="$(awk '{ print $1, $2; exit }' "${LAGRANGE_LANE_GATE_LOADAVG:-/proc/loadavg}" 2>/dev/null || true)"
+  load="${loads%% *}"
+  five="${loads#* }"
+  idle="$(awk -v c="$cores" -v l="${load:-0}" 'BEGIN { i = c - l; if (i < 0) i = 0; printf "%d", i }')"
+  ceiling="$(awk -v c="$cores" -v p="${LANE_GATE_LOAD_PER_CPU:-1.5}" 'BEGIN { printf "%g", c * p }')"
+}
+over_ceiling() { awk -v l="${five:-0}" -v c="$ceiling" 'BEGIN { exit !(l >= c) }'; }
+
+# Why a claim of GATE cannot take a seat of REPO now, empty when it can: heavy gates leave one seat to light runs
+# (deployment/FR-527, stale heavy holders freed before the count refuses), every seat held (stale holders freed
+# first), the load ceiling of a heavy gate, the idle core floor of a light one, and the aged heavy run a precommit
+# yields to while another seat is held (testing/FR-1348, deployment/FR-449).
+refusal() {
+  local g="$1" held n free=""
+  read_load
+  if heavy_gate "$g" && [ "$seats" -gt 1 ]; then
+    if [ "$(heavy_held | wc -l | tr -d '[:space:]')" -ge "$((seats - 1))" ]; then
+      for n in $(heavy_held); do
+        if stale "$n"; then free_holder "$n"; fi
+      done
+    fi
+    held="$(heavy_held | wc -l | tr -d '[:space:]')"
+    if [ "$held" -ge "$((seats - 1))" ]; then
+      printf 'heavy gates hold %s of %s lane-gate seats of %s, one stays for light runs: %s' \
+        "$held" "$seats" "$repo" "$(heavy_holders)"
+      return 0
+    fi
+  fi
+  for n in $(seq 1 "$seats"); do
+    reclaim "$n"
+    [ -d "$(seat_lock "$n")" ] || { free=1; break; }
+  done
+  if [ -z "$free" ]; then
+    for n in $(seq 1 "$seats"); do
+      stale "$n" || continue
+      free_holder "$n"
+      free=1
+      break
+    done
+  fi
+  if [ -z "$free" ]; then
+    printf 'all %s lane-gate seats of %s are busy: %s' "$seats" "$repo" "$(holders)"
+  elif ! light_gate "$g"; then
+    if over_ceiling && [ -z "$queue_wait" ]; then
+      printf 'load %s at or over the ceiling %s of %s cores; the host is busy' "$five" "$ceiling" "$cores"
+    fi
+  elif [ "$idle" -lt "$floor" ]; then
+    printf '%s idle cores of %s, below the floor of %s (load %s); the host is busy' "$idle" "$cores" "$floor" "$load"
+  else
+    aged_run="$(aged)"
+    if [ -n "$aged_run" ] && other_held; then
+      printf 'heavy run %s has waited %s s on the load; new precommits wait' "${aged_run%% *}" "${aged_run#* }"
+    fi
+  fi
+}
+
+# REPO's queue of detached runs waiting for a seat (deployment/FR-533): one file per run, named by its arrival time and
+# run id, holding its gate and tree, read and written under the claim lock. A run whose entry is gone leaves it.
+queue_dir="$LANE_GATE_LOGS/lane-gate-$repo-queue" mine=""
+queued_runs() {
+  local f name id pid
+  for f in "$queue_dir"/*; do
+    [ -e "$f" ] || continue
+    name="${f##*/}"
+    id="${name#*-}"
+    pid="$(tr -d '[:space:]' 2>/dev/null < "$runs/$id/pid" || true)"
+    if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then
+      rm -f "$f"
+      continue
+    fi
+    printf '%s %s\n' "$f" "$(cat "$f" 2>/dev/null)"
+  done
+}
+# The queued run may claim once no run queued before it could take a seat now.
+may_claim() {
+  local f g t
+  [ -z "$(refusal "$gate")" ] || return 1
+  while read -r f g t; do
+    [ -n "$f" ] || continue
+    [ "$f" != "$mine" ] || return 0
+    [ -n "$(refusal "$g")" ] || return 1
+  done <<QUEUE
+$(queued_runs)
+QUEUE
+  return 0
+}
+place_of() { queued_runs | awk -v f="$1" '$1 == f { print NR; exit }'; }
+
 # An attached heavy claim with --wait waits in the heavy queue instead (deployment/FR-560); the router reads the refusal
 # of one without it (deployment/FR-533).
 queue_wait=""
-if ! light_gate "$gate"; then
-  [ -z "$load_wait" ] || [ -n "$detached" ] || queue_wait=1
-  if awk -v l="${five:-0}" -v c="$ceiling" 'BEGIN { exit !(l >= c) }'; then
-    if [ -n "$queue_wait" ]; then
-      printf 'lagrange-lane-gate: load %s at or over the ceiling %s of %s cores; the run waits in the heavy queue\n' \
-        "$five" "$ceiling" "$cores" >&2
-    else
-      printf 'lagrange-lane-gate: load %s at or over the ceiling %s of %s cores; the host is busy\n' "$five" "$ceiling" "$cores" >&2
-      exit "$busy"
-    fi
+light_gate "$gate" || [ -z "$load_wait" ] || [ -n "$detached" ] || queue_wait=1
+
+take_claim
+reap_heavy
+for n in $(seq 1 "$seats"); do
+  attach "$n" || true
+done
+why="$(refusal "$gate")"
+ahead="$(queued_runs | wc -l | tr -d '[:space:]')"
+if [ -z "$why" ] && [ "$ahead" -gt 0 ]; then
+  why="$ahead detached runs of $repo are queued for a seat before this one: $(holders)"
+fi
+if [ -n "$why" ] && [ -n "$detached" ]; then
+  # A detach that cannot start now waits in REPO's queue, one entry per gate and tree (design D1, D2).
+  mkdir -p "$queue_dir"
+  same="$(queued_runs | awk -v g="$gate" -v t="$tree" '$2 == g && $3 == t { print $1; exit }')"
+  if [ -n "$same" ]; then
+    same_name="${same##*/}"
+    printf 'lane-gate: run %s of %s queued %s\n' "${same_name#*-}" "$repo" "$(place_of "$same")"
+    exit 0
   fi
-elif [ "$idle" -lt "$floor" ]; then
-  printf 'lagrange-lane-gate: %s idle cores of %s, below the floor of %s (load %s); the host is busy\n' \
-    "$idle" "$cores" "$floor" "$load" >&2
+  mine="$queue_dir/$(printf '%012d' "$(date +%s)")-$LANE_GATE_RUN"
+  printf '%s %s\n' "$gate" "$tree" > "$mine"
+  printf 'lane-gate: run %s of %s queued %s\n' "$LANE_GATE_RUN" "$repo" "$(place_of "$mine")"
+  until may_claim; do
+    release_claim
+    sleep "$poll"
+    take_claim
+    [ -e "$mine" ] || exit "$busy"
+    for n in $(seq 1 "$seats"); do
+      attach "$n" || true
+    done
+  done
+elif [ -n "$why" ]; then
+  printf 'lagrange-lane-gate: %s\n' "$why" >&2
   exit "$busy"
-else
-  aged_run="$(aged)"
-  if [ -n "$aged_run" ] && other_held; then
-    printf 'lagrange-lane-gate: heavy run %s has waited %s s on the load; new precommits wait\n' \
-      "${aged_run%% *}" "${aged_run#* }" >&2
-    exit "$busy"
-  fi
+fi
+# Free and dead holders' seats first, so a claim never waits on a stale seat while another is free.
+for n in $(seq 1 "$seats"); do
+  reclaim "$n"
+  take_seat "$n" && break
+done
+if [ -z "$seat" ]; then
+  for n in $(seq 1 "$seats"); do
+    stale "$n" || continue
+    free_holder "$n"
+    take_seat "$n" && break
+  done
+fi
+if [ -z "$seat" ]; then
+  printf 'lagrange-lane-gate: all %s lane-gate seats of %s are busy: %s\n' "$seats" "$repo" "$(holders)" >&2
+  exit "$busy"
+fi
+[ -z "$mine" ] || { rm -f "$mine"; mine=""; }
+read_load
+if [ -n "$queue_wait" ] && over_ceiling; then
+  printf 'lagrange-lane-gate: load %s at or over the ceiling %s of %s cores; the run waits in the heavy queue\n' \
+    "$five" "$ceiling" "$cores" >&2
 fi
 
 # The key names the run others may join; it and the run log are written before the claim lock goes, so a second claim
