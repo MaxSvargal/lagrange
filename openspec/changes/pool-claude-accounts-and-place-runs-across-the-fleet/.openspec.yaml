@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-11-24
+status: draft
+level: platform
+depends_on: [run-loop-turns-on-the-check-host-under-their-own-account]
+blast_radius: coupled
+autonomy: attended
+stream: loop
+origin: agent
