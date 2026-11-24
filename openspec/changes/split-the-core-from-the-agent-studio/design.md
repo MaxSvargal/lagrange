@@ -164,23 +164,21 @@ gate's concern while hosting stays.
 `lagrange_hosting` has one consumer today (Axonn) and a possible second
 (Reelsberry, not certain). It is already optional: no Lagrange package
 depends on it, so a product that does not list it compiles none of it.
-It stays in Lagrange until a decision point: on 2027-02-05, or when
-Reelsberry decides on sandboxes, whichever comes first, a product other
-than Axonn either lists it or has an open change that does; if neither,
-a change moves it whole into Axonn's repository with its capabilities
-`hosting` and `hosting-routing`. Four open drafts edit it in place
+It stays in Lagrange until a second consumer is named: when a product
+other than Axonn lists it or has an open change that does, its home is
+decided again; until then nothing moves and no date forces the question
+(SCR-001). Four open drafts edit it in place
 (`hand-running-sandboxes-to-a-new-gateway`, `host-clean-by-construction`,
 `host-two-products-on-one-machine`, `harden-the-shared-host`), and
-staying keeps them valid. The decision point is a row in
-`ops/moved.tsv` with status `review 2027-02-05`, so the check of
-`platform/FR-143` lists it until it is settled.
+staying keeps them valid. `ops/moved.tsv` holds no hosting row: the
+package is not on the move list, so the check of `platform/FR-143` has
+nothing to list for it.
 
 Decided 2026-11-05: "develop in Lagrange" (owner, 2026-11-05).
 `lagrange_hosting` stays and is developed in Lagrange, and the four
-hosting drafts below proceed as written. At the decision point
-(2027-02-05 or Reelsberry's sandbox decision, whichever is first) the
-question is revisited; if Reelsberry is then the only consumer, the
-package moves there whole, into Reelsberry's repository with its
+hosting drafts below proceed as written. When a second consumer
+is named the question is revisited; if Reelsberry is then the only
+consumer, the package moves there whole, into Reelsberry's repository with its
 capabilities `hosting` and `hosting-routing`, and the open hosting tasks
 of the drafts go with it as the table says.
 
