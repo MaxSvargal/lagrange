@@ -3,7 +3,7 @@ defmodule Lagrange.Extension do
   The contract a package contributes to a product through (`platform/FR-072`):
   its supervised children, job queues, scheduled jobs, routes, Ash domains,
   migrations, tenant content, capabilities, boot checks, config keys, boot
-  setup and the work a drain waits for. Every callback is optional and
+  setup, the work a drain waits for and the data stores it holds. Every callback is optional and
   defaults to empty. A product registers an extension in its declaration's
   `extensions` section; a package lists its extensions under its app env
   `lagrange_extensions`: `always:` ones run in every product unregistered,
@@ -72,6 +72,8 @@ defmodule Lagrange.Extension do
   @callback operator_commands() :: [{String.t(), {module(), atom()}, String.t()}]
   @doc "`{name, fun(repo, opts)}` rewrites the rehearsal export runs on its copy, in order (`platform/FR-229`)."
   @callback rehearsal_rewrites() :: [{String.t(), (module(), keyword() -> term())}]
+  @doc "The identifiers of the data stores the extension holds, which `Lagrange.Hosting.ReapStorage` never reclaims."
+  @callback data_store_claims() :: [String.t()]
   @doc "Former worker names mapped to the extension's own current modules (`platform/FR-230`)."
   @callback renamed_workers() :: %{String.t() => module()}
 
@@ -93,7 +95,8 @@ defmodule Lagrange.Extension do
                       setup_steps: 0,
                       operator_commands: 0,
                       rehearsal_rewrites: 0,
-                      renamed_workers: 0
+                      renamed_workers: 0,
+                      data_store_claims: 0
 
   @empty %{
     routes: nil,

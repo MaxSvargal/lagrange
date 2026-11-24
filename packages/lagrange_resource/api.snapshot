@@ -5,6 +5,7 @@ callback Lagrange.Extension.boot_checks/0
 callback Lagrange.Extension.children/1
 callback Lagrange.Extension.config_keys/0
 callback Lagrange.Extension.crontab/0
+callback Lagrange.Extension.data_store_claims/0
 callback Lagrange.Extension.endpoint_plugs/0
 callback Lagrange.Extension.internal_routes/0
 callback Lagrange.Extension.migrations_path/0

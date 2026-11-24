@@ -29,7 +29,8 @@ defmodule Lagrange.Hosting.ReapStorage do
   `Lagrange.Hosting.Provision` writes the registry row before the database and sets
   `data_store_ref` only at `:complete`, so the claim set also carries
   `Lagrange.Hosting.DataStore.identifier/1` of each record's `id`, plus
-  `SandboxCredential`'s `role_name` and `data_store_ref`. Records in **every**
+  `SandboxCredential`'s `role_name` and `data_store_ref`, and each identifier an
+  extension's `data_store_claims/0` returns. Records in **every**
   state are consulted: a state disagreement is not licence to destroy data.
 
   A registry returning zero records while the cluster holds stores (wrong
@@ -84,11 +85,15 @@ defmodule Lagrange.Hosting.ReapStorage do
   Reads only. Callable while reclamation is disabled, which is the point: an
   operator decides whether the first destructive run is safe by reading this,
   rather than by discovering the set and destroying it in the same minute.
+
+  `claims:` replaces the extensions' claims, so a test can name its own.
   """
-  @spec inventory() :: {:ok, report()} | {:error, term()}
-  def inventory do
+  @spec inventory(keyword()) :: {:ok, report()} | {:error, term()}
+  def inventory(opts \\ []) do
+    claims = Keyword.get_lazy(opts, :claims, &extension_claims/0)
+
     with {:ok, cluster} <- DataStore.inventory(),
-         {:ok, registry} <- registry_claims() do
+         {:ok, registry} <- registry_claims(claims) do
       databases = MapSet.new(cluster.databases)
       roles = MapSet.new(cluster.roles)
 
@@ -130,7 +135,7 @@ defmodule Lagrange.Hosting.ReapStorage do
     grace = Keyword.get_lazy(opts, :grace_seconds, &grace_seconds/0)
     enabled? = Keyword.get_lazy(opts, :reclaim?, &reclaim?/0)
 
-    with {:ok, report} <- inventory() do
+    with {:ok, report} <- inventory(Keyword.take(opts, [:claims])) do
       observed = observe(report)
       released = settle(report)
       reclamation = reclaim(report, grace, enabled?)
@@ -379,7 +384,9 @@ defmodule Lagrange.Hosting.ReapStorage do
   # name a record claims first is derived from its id in Elixir
   # (`DataStore.identifier/1`), so there is no row the query could leave out.
   # What can be left out is columns, and is.
-  defp registry_claims do
+  defp extension_claims, do: Lagrange.Platform.Application.gathered(:data_store_claims)
+
+  defp registry_claims(claims) do
     records =
       SandboxRecord
       |> Ash.Query.select([:id, :data_store_ref])
@@ -406,7 +413,7 @@ defmodule Lagrange.Hosting.ReapStorage do
         |> put_name(credential.data_store_ref)
       end)
 
-    {:ok, %{records: records, claimed: claimed}}
+    {:ok, %{records: records, claimed: Enum.reduce(claims, claimed, &put_name(&2, &1))}}
   rescue
     error ->
       Logger.error(

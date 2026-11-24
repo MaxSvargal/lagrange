@@ -242,6 +242,7 @@ fun Lagrange.Hosting.Publish.Steps.step/2
 fun Lagrange.Hosting.Publish.Walker.module!/0
 fun Lagrange.Hosting.ReapStorage.grace_seconds/0
 fun Lagrange.Hosting.ReapStorage.inventory/0
+fun Lagrange.Hosting.ReapStorage.inventory/1
 fun Lagrange.Hosting.ReapStorage.prune/0
 fun Lagrange.Hosting.ReapStorage.prune/1
 fun Lagrange.Hosting.ReapStorage.reap_storage/0
