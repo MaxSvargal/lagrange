@@ -79,6 +79,10 @@ Same method and oracle as section 2.
   Caught-by: packages/gatehouse/test/gatehouse/tests/repeat_pool_test.exs:110 -- "a slot that is never freed fails the step within its deadline, naming the package"
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/suite_checks.ex -- each seed run with no deadline
   Caught-by: packages/gatehouse/test/gatehouse/tests/repeat_pool_test.exs:132 -- "a seeded run past its deadline is stopped, named with its seed, and leaves no process"
+- [ ] 3.13 Read a failed property and a failed doctest as failures. Write the test first in `packages/gatehouse/test/gatehouse/tests/suite_checks_test.exs` under the subject `Gatehouse.Tests.SuiteChecks.failures/1`: ExUnit output with a failed property, a failed doctest and a failed test gives three failures, each named with its kind and module, and the property's detail holds its error. Red on the base: one failure. Then split and read on all three headings. Oracle: restoring the `test`-only heading fails this test.
+  Found 2026-11-06 (SCR-004): the fix is on main; `failures/1` splits on and reads `test`, `property` and `doctest` headings, and the 14 tests of `suite_checks_test.exs` and the 3 of `gatehouse_flake_test.exs` passed; tick once they are rerun on the current base.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/suite_checks.ex -- failures/1 read `test` headings only, as before
+  Caught-by: packages/gatehouse/test/gatehouse/tests/suite_checks_test.exs:215 -- "a failed property and a failed doctest are read as failures, as a failed test is"
 
 ## 4. Residual checks of fixed flakes
 
