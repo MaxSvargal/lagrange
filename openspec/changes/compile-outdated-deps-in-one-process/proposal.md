@@ -30,21 +30,40 @@ classification called one of these reds an overload and reran it.
 
 ## What Changes
 
-- Before a partitioned compile, the gate runners check the build for
-  dependencies whose lock or app file is out of date and compile those,
-  and only those, in one process first; the partitioned compile then
-  finds every dependency built.
-- `Ops.Starter` (`ops/lib/starter.ex:21`) drops its own `MIX_OS_DEPS_COMPILE_PARTITION_COUNT=1`
-  and uses the shared rule.
-- A dependency compile failure naming a module of another dependency is
-  a cause of its own in the overload classification
-  (`packages/gatehouse/lib/gatehouse/environment.ex:33`), not an overload.
+- `Gatehouse.StaleDependents` marks for a clean rebuild each built Hex
+  dependency compiled against another lock entry of a dependency below it,
+  at any depth, by removing its `compile.elixir_scm`, the marker
+  `mix deps.get` removes for the dependents of what it fetches. Mix then
+  rebuilds it in order, partitioned or not. Each build it finds current
+  gets a stamp of the lock entries below it beside Mix's manifest, so a
+  copied or seeded build carries it; a build without a stamp is judged by
+  its app file being no older than those below it.
+- `Gatehouse.Gates.main/3` runs it over the checkout's builds and its
+  `packages/*` builds before any step, and `Ops.Lanes.prepare/2` again
+  after seeding package builds.
+- `Ops.Starter` (`ops/lib/starter.ex:21`) drops its own
+  `MIX_OS_DEPS_COMPILE_PARTITION_COUNT=1`.
 
 ## Non-Goals
 
-- Fixing Mix. An upstream report is the operator's call.
+- Fixing Mix. The upstream report the operator approved names this gap.
 - Partition counts and the budget of `testing/FR-908`.
 
 ## Decisions
 
 - 2026-11-24, operator in chat: approved as recommended.
+- 2026-11-24, operator in chat: fix the bugs another way, change the
+  approach, apply best practice. The cause found since: Mix rebuilds a
+  dependency whose own lock entry moved and keeps the builds of its
+  dependents (`Mix.Dep.Loader` `validate_manifest/1`); only
+  `Mix.Dep.Fetcher` marks dependents, and only for what it fetches into
+  the current build path. A lock moved by git, a package build beside the
+  root's, and a seeded build keep code compiled against the old version:
+  spark 2.7.10 with ash built on 2.7.9 gives `@_spark_dsl_opts` undefined
+  and the `:repo` DslError; the revert to 2.7.9 gave the `Spark.Dsl`
+  reds above. A full `mix deps.compile` does not heal it: it rewrites
+  every manifest and rebuilds no dependent. Partitions were not the cause:
+  about 30 partitioned runs did not reproduce a race. What Changes now
+  marks dependents in place of compiling outdated dependencies serially,
+  and the overload classification item is dropped: with the cause gone,
+  no such red is left to classify.

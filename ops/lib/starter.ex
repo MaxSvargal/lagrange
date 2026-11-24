@@ -18,7 +18,6 @@ defmodule Ops.Starter do
     {"MIX_BUILD_PATH", nil},
     {"MIX_DEPS_PATH", nil},
     {"MIX_TEST_PARTITION", nil},
-    {"MIX_OS_DEPS_COMPILE_PARTITION_COUNT", "1"},
     {"DATABASE_URL", nil},
     {"LAGRANGE_DB_HOST", nil},
     {"LAGRANGE_DB_PORT", nil},

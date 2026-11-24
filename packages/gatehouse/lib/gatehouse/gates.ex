@@ -919,9 +919,12 @@ defmodule Gatehouse.Gates do
   the cheap steps that need nothing outside the cheap stage, holding no
   seat; a red among them ends the run (`testing/FR-1318`). `all: true` also
   makes every step that skips a project on its input hash run every project
-  (`Gatehouse.ProjectKey`, `testing/FR-1125`).
+  (`Gatehouse.ProjectKey`, `testing/FR-1125`). It first marks for a rebuild
+  each dependency build compiled against another lock entry below it
+  (`Gatehouse.StaleDependents`).
   """
   def main(gate, config \\ Config.read(), opts \\ []) do
+    say_marked(Gatehouse.StaleDependents.mark(Config.root()))
     with_base = fn fun -> Gatehouse.Base.with_ref(opts[:base], fun) end
     if opts[:all], do: Gatehouse.ProjectKey.run_all()
 
@@ -937,6 +940,15 @@ defmodule Gatehouse.Gates do
     else
       with_base.(fn -> run_gate(gate, config, opts) end)
     end
+  end
+
+  defp say_marked([]), do: :ok
+
+  defp say_marked(dirs) do
+    Mix.shell().info(
+      "rebuilding #{length(dirs)} dependency builds compiled against an older lock: " <>
+        Enum.map_join(dirs, ", ", &Path.relative_to(&1, Config.root()))
+    )
   end
 
   # testing/FR-1318: the early stage, when the run would wait and a cheap red
