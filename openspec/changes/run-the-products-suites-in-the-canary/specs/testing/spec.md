@@ -10,7 +10,8 @@ it SHALL run the product's precommit gate and its test suite, each whatever
 the other's result, and SHALL report each product's result with every
 failed step and the Lagrange commit. A product's failure SHALL be reported
 and SHALL NOT fail the push, unless the canary file declares that product
-blocking. A blocking product that fails, or that cannot be fetched, SHALL
+blocking, and except for a removed package that a product still names
+(`testing/FR-1043`). A blocking product that fails, or that cannot be fetched, SHALL
 fail the push.
 
 #### Scenario: a broken product is reported {#testing/FR-295/S1}

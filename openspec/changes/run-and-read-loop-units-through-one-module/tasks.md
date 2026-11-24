@@ -1,0 +1,16 @@
+## 1. One module for the loop's units
+
+- [ ] 1.1 Record the baseline: run `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test` and keep the count of tests, failures and skips. Verify: the counts are written in this task's commit message. {tokens: 4000} {no-behavior: a recorded baseline}
+- [ ] 1.2 Write a characterization test first in `packages/lagrange_loop/test/lagrange/loop/units_test.exs` with the stub of `packages/lagrange_loop/test/support/service_manager_stub.ex`: for each of `active`, `activating`, `deactivating` and `inactive`, what `Watch.alive?/2` answers and what gc's sort keeps, green on the base. Then add `Lagrange.Loop.Units` by design D1, move `find/2`, `available?/1` (today `unit?/1`), `alive?/2`, `state/2`, `result/3`, `listed/3` and `run/5` out of `packages/lagrange_loop/lib/lagrange/loop/watch.ex`, keep `Watch.alive?/2` as a delegate, and point `units_test.exs` at `Units`. Verify `units_test.exs`, `watch_unit_test.exs`, `watch_slice_test.exs`, `watch_deliver_test.exs`, `watch_orphan_resume_test.exs`, `stop_test.exs` and the counts of 1.1. {tokens: 40000}
+  Fault-injection plan: drop `deactivating` from the states `Units.alive?/2` counts; the `deactivating` case of `units_test.exs` fails. Second: let `run/5` drop `--collect`; `watch_unit_test.exs` fails on the argv.
+  Oracle: the argv each stub records, compared with the base's.
+- [ ] 1.3 Move gc onto `Units.state/2` with its `active`-only rule and a `path:` option by design D2, delete the `:systemctl` read at `packages/lagrange_loop/lib/lagrange/loop/gc.ex:402`, remove that count from the `env` row of `packages/lagrange_loop/surface.baseline`, and pass the stub of `gc_ttl_test.exs` through `path:` in place of `global_config`. Verify `gc_ttl_test.exs`, `gc_base_test.exs`, `gc_parked_test.exs`, `slot_wait_test.exs`, `units_test.exs` and `mix gatehouse.step package_surface`. {tokens: 30000}
+  Fault-injection plan: count `activating` as live in gc; the `activating` case of `units_test.exs` for gc fails. Second: keep reading the application env and drop the option; `gc_ttl_test.exs` fails once its global config is gone.
+  Oracle: `git grep -n 'Application.get_env(:lagrange_loop, :systemctl)' packages/lagrange_loop/lib` prints nothing.
+- [ ] 1.4 Point `stop.ex` (`signal/2`, `command/3`), `limits.ex` (`slice_memory/1`), `host_profile.ex` (`proof?/1`), `warm.ex` (`alive?/1`) and `mcp.ex` (`alive?/1`) at `Units.stop/2`, `Units.show/3`, `Units.listed/3` and `Units.pid_alive?/1` by design D2. Verify `stop_test.exs`, `limits_memory_test.exs`, `status_oom_test.exs`, `host_profile_test.exs`, `warm_seed_test.exs`, `mcp_server_test.exs` and the counts of 1.1. {tokens: 35000}
+  Fault-injection plan: let `Units.stop/2` return `:ok` on a non-zero exit; the refused-stop case of `stop_test.exs` fails. Second: count `deactivating` in the prepush proof's `listed/3` states; the proof case of `host_profile_test.exs` fails.
+  Oracle: `git grep -nE 'find_executable\(.?.?systemctl|"kill", \["-0"' packages/lagrange_loop/lib` lists only `units.ex`.
+
+## 2. Gates
+
+- [ ] 2.1 Run `mix gatehouse.openspec.task_commit run-and-read-loop-units-through-one-module --ticked` and `mix openspec.check`. Verify both green and that the test counts equal 1.1 plus the new `units_test.exs` cases. {tokens: 6000} {no-behavior: gate runs}

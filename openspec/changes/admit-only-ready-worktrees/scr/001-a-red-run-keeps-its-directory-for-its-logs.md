@@ -1,6 +1,8 @@
 # SCR-001: coding-loop/FR-692 removes the logs a red run points to
 
-Status: open
+Status: accepted
+
+Accepted 2026-11-24 by person (owner: apply all proposals)
 
 Recommended: accept; a red run keeps its `/tmp/gl-*` directory until the 24 hour sweep, a green run removes it at its end.
 
@@ -28,3 +30,9 @@ A red suite prints "full log at /tmp/gl-<pid>-<n>/<lane>.log" for each failed la
 ## Interim
 
 `with_run_dir/2` removes the directory when its function returns and keeps it when it raises. Task 2.1 stays open until this request is decided.
+
+## Decision
+
+By: person (owner)
+Date: 2026-11-24
+Rationale: accept as recommended; with_run_dir/2 on main (3f10329501) already keeps a red run's directory, so FR-692 gains the red half and scenario S2, tagged on the existing test.

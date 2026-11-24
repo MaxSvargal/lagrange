@@ -45,6 +45,9 @@ defmodule Lagrange.Loop.Config do
   (`coding-loop/FR-586`).
   `read_only:` (default `[]`) names the gates whose run, beside a held build
   lock, builds on a private copy of the build (`coding-loop/FR-450`).
+  `land: [intake:]` (default `nil`) is the prefix under which a branch pushed
+  to the mirror joins the host's train (`coding-loop/FR-599`); a raise lane
+  is handed there (`platform/FR-317`).
 
   `cost_window:` (default 10), `cost_ceiling:` (tokens per converged task,
   no default) and `park_ceiling:` (default 0.3) hold a stream that spends
@@ -149,7 +152,8 @@ defmodule Lagrange.Loop.Config do
     prepare: [],
     after_landing: [],
     config_dir: nil,
-    read_only: []
+    read_only: [],
+    land: []
   ]
 
   @staging [host: nil, quiet_minutes: 30, smoke: [], deploy: nil, release: nil]
@@ -196,6 +200,7 @@ defmodule Lagrange.Loop.Config do
     |> Keyword.update!(:after_landing, &after_landing!/1)
     |> Keyword.update!(:config_dir, &config_dir!/1)
     |> Keyword.update!(:read_only, &read_only!/1)
+    |> Keyword.update!(:land, &land!/1)
     |> plan_approval!()
     |> turn_waits!()
     |> worktree_ttl!()
@@ -417,6 +422,19 @@ defmodule Lagrange.Loop.Config do
     if is_list(gates) and Enum.all?(gates, &is_binary/1),
       do: gates,
       else: raise(ArgumentError, "loop: [read_only:] is a list of gate names: #{inspect(gates)}")
+  end
+
+  defp land!(section) do
+    section = Keyword.validate!(section, intake: nil)
+    intake = section[:intake]
+
+    if is_nil(intake) or (is_binary(intake) and intake != ""),
+      do: section,
+      else:
+        raise(
+          ArgumentError,
+          "loop: [land: [intake:]] is a branch prefix or nil: #{inspect(intake)}"
+        )
   end
 
   defp config_dir!(nil), do: nil

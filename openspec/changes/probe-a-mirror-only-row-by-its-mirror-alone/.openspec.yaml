@@ -5,4 +5,4 @@ level: process
 depends_on: []
 blast_radius: contained
 origin: agent
-priority: 1
+priority: 15

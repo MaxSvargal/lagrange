@@ -8,3 +8,4 @@ autonomy: attended
 stream: gates
 origin: agent
 metric: hand_landing_steps lower
+priority: 1

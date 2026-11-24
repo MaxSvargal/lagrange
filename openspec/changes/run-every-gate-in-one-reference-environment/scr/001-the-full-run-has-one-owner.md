@@ -1,6 +1,8 @@
 # SCR-001: gates/FR-017 and FR-018 build a second keyless run beside gates/FR-010
 
-Status: proposed
+Status: superseded
+
+Superseded 2026-11-24 by person (owner: apply all proposals)
 
 Recommended: accept; run `mix gatehouse.openspec.approve run-every-gate-in-one-reference-environment --reapprove --commit`, which moves `proposed/contract.yaml` over `contract.yaml`.
 
@@ -88,6 +90,7 @@ Capabilities affected: gates
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (owner)
+Date: 2026-11-24
+Rationale: superseded; the reapproval 6a90a3ba32 (2026-11-10) moved the proposed contract over contract.yaml: gates/FR-017 is gone, FR-018 is the keyless full run with S2 only, and task 4.1 grades S2. The note about report-every-failure-in-one-run's gates/FR-021 wording is that change's to make.
+Superseded-by: commit 6a90a3ba32 (Approve run-every-gate-in-one-reference-environment)

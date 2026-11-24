@@ -118,7 +118,7 @@ defmodule LagrangeTestKit.DataCase do
       import LagrangeTestKit.Clock, only: [freeze: 0, freeze: 1, advance: 1]
       import LagrangeTestKit.Events
       import LagrangeTestKit.Ports, only: [stub_port: 2, expect_port: 3]
-      import LagrangeTestKit.Seed, only: [seed!: 1, seed!: 2]
+      import LagrangeTestKit.Seed, only: [seed!: 1, seed!: 2, seed!: 3]
     end
   end
 

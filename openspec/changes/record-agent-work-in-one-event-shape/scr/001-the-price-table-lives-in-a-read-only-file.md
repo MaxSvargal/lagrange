@@ -1,6 +1,8 @@
 # SCR-001: the price table of design D10 lives in `.gatehouse.exs`, which a lane may not edit
 
-Status: proposed
+Status: accepted
+
+Accepted 2026-11-24 by person (owner: apply all proposals)
 
 Recommended: the owner applies the patch below to `.gatehouse.exs`; the code reads it as is.
 
@@ -67,3 +69,9 @@ Capabilities affected: coding-loop
 
 - Price from `lagrange_model_access`. Rejected by design D10: `gatehouse` must not depend on it.
 - A table file under `ops/`. Rejected: D10 names `.gatehouse.exs`, and one config file keeps one place to look.
+
+## Decision
+
+By: person (owner)
+Date: 2026-11-24
+Rationale: accept; .gatehouse.exs on main still holds no prices: row, so every agent_usage event is usd: null. The edit is a person's, outside this change, so it is task 3.3 with person/001-write-the-price-table.md carrying the table; the prices are to be checked against the list on the day, and the approved declare-gatehouse-settings-in-one-schema moves the keys under openspec: by gates/FR-041.

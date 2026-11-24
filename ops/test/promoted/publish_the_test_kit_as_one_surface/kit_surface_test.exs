@@ -135,7 +135,7 @@ defmodule Axonn.Promoted.PublishTheTestKitAsOneSurface.KitSurfaceTest do
             {:fun, :refute_event, 2},
             {:fun, :stub_port, 2},
             {:fun, :expect_port, 3},
-            {:fun, :seed!, 2},
+            {:fun, :seed!, 3},
             {:tag, :quarantine},
             {:fun, :start, 1}
           ] do

@@ -4,4 +4,4 @@ status: approved
 level: process
 depends_on: [stop-the-gates-reporting-green]
 blast_radius: coupled
-priority: 1
+priority: 15

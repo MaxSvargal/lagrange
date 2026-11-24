@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1522/S1
+    test: test/gatehouse/tests/watch_leftover_test.exs
+    app: gatehouse
+  - id: testing/FR-1522/S2
+    test: test/gatehouse/tests/watch_leftover_test.exs
+    app: gatehouse
+  - id: testing/FR-1523/S1
+    test: test/gatehouse/tests/watch_leftover_test.exs
+    app: gatehouse
+  - id: testing/FR-1523/S2
+    test: test/gatehouse/tests/watch_leftover_test.exs
+    app: gatehouse

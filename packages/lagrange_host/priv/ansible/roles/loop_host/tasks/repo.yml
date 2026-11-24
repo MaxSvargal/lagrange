@@ -209,6 +209,7 @@
     lagrange_repo_setup_due: "{{ lagrange_repo_git.stat.exists and ((lagrange_repo_state.stdout_lines[0] | default('')) != (lagrange_repo_state.stdout_lines[1] | default('')) or lagrange_acct_profile_written is changed) }}"
 
 # A failed setup is recorded, not raised: no stamp is written, so the next converge runs it again (design D7).
+# deps.get goes through lagrange_hex_deps_get with the host's Hex cache once installed (deployment/FR-432).
 - name: Dependencies and setup run as the account when the lock file, the profile or the checkout's commit changed
   ansible.builtin.command:
     argv:
@@ -217,9 +218,13 @@
       - "{{ lagrange_acct.name }}"
       - sh
       - -c
-      - cd "$1" && mix local.hex --force --if-missing && mix local.rebar --force --if-missing && mix deps.get && mix lagrange.loop setup
+      - >-
+        cd "$1" && mix local.hex --force --if-missing && mix local.rebar --force --if-missing
+        && { if [ -x "$2" ]; then HEX_HOME="$3" "$2"; else mix deps.get; fi; } && mix lagrange.loop setup
       - sh
       - "{{ lagrange_repo_path }}"
+      - "{{ lagrange_hex_deps_get }}"
+      - "{{ lagrange_hex_cache_dir }}"
   register: lagrange_repo_setup
   when: lagrange_repo_setup_due
   changed_when: true

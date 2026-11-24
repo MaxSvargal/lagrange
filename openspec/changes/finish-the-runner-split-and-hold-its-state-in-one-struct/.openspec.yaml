@@ -1,0 +1,10 @@
+schema: lagrange-minimal
+created: 2026-11-24
+status: approved
+level: structure
+skip_specs: true
+depends_on: [split-the-runner-by-responsibility]
+blast_radius: contained
+autonomy: attended
+stream: coding-loop
+origin: agent

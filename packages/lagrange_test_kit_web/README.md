@@ -9,7 +9,8 @@ test env only:
   declarations it draws.
 - `LagrangeWeb.Surface.Test.Untranslated.english/2`: the English text runs left
   in a page rendered in another locale.
-- `Lagrange.Examples.Routes`: a signed-out visit to every live route.
+- `Lagrange.Examples.Routes`: a signed-out visit and a signed-in mount of every live
+  route.
 
 Depend on it from the app's web layer for tests only:
 
@@ -43,6 +44,24 @@ platform accounts' session:
 ```elixir
 config :lagrange_test_kit_web, sign_in: {MyAppWeb.TestSignIn, :sign_in}
 ```
+
+`Lagrange.Examples.Routes` and a journey's `actor` sign in through one option, a function of
+a conn and a role that answers `{conn, tenant}`, or the conn alone; a `use` may pass another. A\nproduct that names only `sign_in:` has it called with the role:
+
+```elixir
+config :lagrange_test_kit_web, sign_in_as: {MyAppWeb.TestSignIn, :sign_in_as}
+```
+
+A signed-in example passes on 200 or on a redirect the `use` lists in `admitted: [paths]`; `only:` and
+`except:` take paths or `live_session` names. `records: [id: {MyAppWeb.Records, :order_id}]` names, for a path parameter, the function that
+makes a record in a tenant and answers its id; the route is then mounted on the signed-in tenant's
+record and must answer not found for another tenant's.
+
+The platform accounts' sign-in compiles only in a product that depends on
+`lagrange_web_kit`; without it, a `live_as/4` that would sign in that way fails
+the compile naming the package. The kit brings in none of the platform
+packages its own suite uses, and no dependency's `test/support`
+(`testing/FR-1088`).
 
 A `use` may pass any journey option itself. A journey module whose
 `endpoint:` or case module is missing does not compile, and the error names

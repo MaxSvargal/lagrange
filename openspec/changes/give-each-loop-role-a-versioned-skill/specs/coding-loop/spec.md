@@ -3,8 +3,8 @@
 ### Requirement: `coding-loop/FR-145` - lane mode writes the records the runner writes
 
 `mix gatehouse.openspec.task_commit CHANGE TASK` SHALL commit what is
-staged with the subject `CHANGE TASK: TEXT`, TEXT being the task's
-first line cut to 72 characters, and the trailers `Change: CHANGE` and
+staged with the subject `coding-loop/FR-237` derives, TEXT alone with no
+change or task prefix, and the trailers `Change: CHANGE` and
 `Task: TASK`, followed by any `--trailer` the caller passes from the
 list `Test-Rewrite:`, `Ratchet-Raise:` and `Co-Authored-By:`. It SHALL
 refuse, naming the cause, when nothing is staged, when TASK is not a

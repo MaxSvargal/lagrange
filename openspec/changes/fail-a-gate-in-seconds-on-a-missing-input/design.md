@@ -27,6 +27,12 @@ seen when it happens.
   `node_modules/.package-lock.json`; the check compares the hash of the
   lock's `packages` with it. Existence of `node_modules` (FR-1212) misses a
   lock that moved after install.
+  Only the locks whose directory a step of the run lists in `npm`
+  (`Gatehouse.Step`, task 5.4) are checked, with the browser of each, so a
+  lock kept for a tool run by hand does not stop a run none of whose steps
+  reads it (SCR-002). A caller that names no steps checks every lock. A
+  product declares `npm: ["assets"]` on the steps that run its assets, the
+  asset build and the browser tier.
 - **D3. Browser revision from the package.** Playwright pins its browsers to
   the package version: the check reads the needed revision from the
   installed `playwright-core` `browsers.json` and looks for it in

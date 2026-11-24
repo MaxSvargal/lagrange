@@ -1,7 +1,9 @@
 
 # SCR-001: six moved requirements are modified by open changes with no order against this change
 
-Status: proposed
+Status: accepted
+
+Accepted 2026-11-24 by person (owner: apply all proposals)
 
 ## Trigger
 
@@ -334,3 +336,9 @@ Capabilities affected: testing, gates
   for a move that has not started.
 - Keep D4's order-free rerun. Rejected: the order is invisible to the
   overlap check, which flags all ten pairs until it is recorded.
+
+## Decision
+
+By: person (owner)
+Date: 2026-11-24
+Rationale: accept the order; depends_on gains the three modifiers that land first, D4 names the order, and the four gates blocks carry those changes' current delta text. Their FR-295 and FR-935 blocks moved on since this SCR (speed-up SCR-001 and SCR-003, commit 4115b91759), so their text is used, not the quoted one; share-the-machine-between-heavy-runs-and-agents no longer exists and drops from the list. Contract and tasks unchanged.

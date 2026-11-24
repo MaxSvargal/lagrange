@@ -31,6 +31,15 @@ end
 defmodule KitTest.TenantRows do
   @moduledoc false
   defmacro __using__(opts) do
+    section =
+      if Keyword.get(opts, :section, true) do
+        quote do
+          tenant_isolation do
+            isolated?(true)
+          end
+        end
+      end
+
     quote do
       use Ash.Resource,
         domain: unquote(opts[:domain]),
@@ -42,13 +51,12 @@ defmodule KitTest.TenantRows do
         private?(true)
       end
 
-      tenant_isolation do
-        isolated?(true)
-      end
+      unquote(section)
 
       multitenancy do
         strategy(:attribute)
         attribute(:tenant_id)
+        global?(unquote(Keyword.get(opts, :global?, false)))
       end
 
       attributes do
@@ -181,7 +189,11 @@ defmodule KitTest.SetTenant do
   def set(nil), do: :ok
 
   def set(tenant),
-    do: KitTest.Repo.query!("SELECT set_config('lagrange.tenant', $1, true)", [tenant])
+    do:
+      KitTest.Repo.query!("SELECT set_config($1, $2, true)", [
+        LagrangeTestKit.TenantIsolation.settings().setting,
+        tenant
+      ])
 
   @impl true
   def change(changeset, _opts, _context) do
@@ -211,36 +223,166 @@ defmodule KitTest.RawRead do
   @policies """
   SELECT bool_and(c.relrowsecurity), bool_and(c.relforcerowsecurity)
   FROM pg_class c
-  WHERE c.relname = 'kit_isolated_rows'
+  WHERE c.relname = $1
   """
 
   @impl true
-  def read(_query, _data_layer_query, _opts, _context) do
-    %{rows: [[enabled, forced]]} = KitTest.Repo.query!(@policies)
+  def read(query, _data_layer_query, _opts, _context) do
+    table = AshPostgres.DataLayer.Info.table(query.resource)
+    %{rows: [[enabled, forced]]} = KitTest.Repo.query!(@policies, [table])
     send(self(), {:row_level_security, enabled, forced})
 
     %{rows: rows} =
-      KitTest.Repo.query!("SELECT id::text, tenant_id::text, title FROM kit_isolated_rows")
+      KitTest.Repo.query!(~s{SELECT id::text, tenant_id::text, title FROM "#{table}"})
 
     {:ok,
      Enum.map(rows, fn [id, tenant_id, title] ->
-       struct(KitTest.RawLeaky, id: id, tenant_id: tenant_id, title: title)
+       struct(query.resource, id: id, tenant_id: tenant_id, title: title)
      end)}
+  end
+end
+
+defmodule KitTest.RawRows do
+  @moduledoc false
+  defmacro __using__(opts) do
+    quote do
+      use Ash.Resource,
+        domain: unquote(opts[:domain]),
+        data_layer: AshPostgres.DataLayer,
+        authorizers: [Ash.Policy.Authorizer],
+        extensions: [KitTest.Isolation]
+
+      postgres do
+        table(unquote(opts[:table]))
+        repo(KitTest.Repo)
+        migrate?(false)
+      end
+
+      tenant_isolation do
+        isolated?(true)
+      end
+
+      multitenancy do
+        strategy(:attribute)
+        attribute(:tenant_id)
+      end
+
+      attributes do
+        uuid_primary_key(:id)
+        attribute(:tenant_id, :uuid, allow_nil?: false, public?: true)
+        attribute(:title, :string, allow_nil?: false, public?: true)
+      end
+
+      preparations do
+        prepare(KitTest.SetReadTenant)
+      end
+
+      changes do
+        change(KitTest.SetTenant)
+      end
+
+      actions do
+        defaults([:read, :destroy, create: [:title], update: [:title]])
+
+        unquote(
+          if Keyword.get(opts, :raw_read, true) do
+            quote do
+              read :everything do
+                manual(KitTest.RawRead)
+              end
+            end
+          end
+        )
+      end
+
+      policies do
+        unquote(
+          if Keyword.get(opts, :raw_read, true) do
+            quote do
+              bypass action(:everything) do
+                authorize_if(always())
+              end
+            end
+          end
+        )
+
+        policy action_type(:create) do
+          authorize_if(always())
+        end
+
+        policy action_type([:read, :update, :destroy]) do
+          authorize_if(expr(^ref(:tenant_id) == ^context(:tenant_id)))
+        end
+      end
+    end
   end
 end
 
 defmodule KitTest.RawLeaky do
   @moduledoc false
+  use KitTest.RawRows, domain: KitTest.RawLeaking, table: "kit_isolated_rows"
+end
+
+defmodule KitTest.NamedLeaking do
+  @moduledoc false
+  use Ash.Domain, validate_config_inclusion?: false
+
+  resources do
+    resource(KitTest.NamedLeaky)
+  end
+end
+
+defmodule KitTest.NamedLeaky do
+  @moduledoc false
+  use KitTest.RawRows, domain: KitTest.NamedLeaking, table: "kit_named_rows"
+end
+
+defmodule KitTest.ForcedKeeping do
+  @moduledoc false
+  use Ash.Domain, validate_config_inclusion?: false
+
+  resources do
+    resource(KitTest.ForcedKept)
+  end
+end
+
+defmodule KitTest.ForcedKept do
+  @moduledoc false
+  use KitTest.RawRows, domain: KitTest.ForcedKeeping, table: "kit_isolated_rows", raw_read: false
+end
+
+defmodule KitTest.TenantReads do
+  @moduledoc false
+  use Ash.Domain, validate_config_inclusion?: false
+
+  resources do
+    resource(KitTest.Numbered)
+    resource(KitTest.Shared)
+  end
+end
+
+defmodule KitTest.Numbered do
+  @moduledoc false
+  use KitTest.TenantRows, domain: KitTest.TenantReads
+
+  actions do
+    defaults([:read, create: [:title]])
+
+    read :by_number do
+      argument(:number, :integer, allow_nil?: false)
+    end
+  end
+end
+
+defmodule KitTest.Shared do
+  @moduledoc false
   use Ash.Resource,
-    domain: KitTest.RawLeaking,
-    data_layer: AshPostgres.DataLayer,
-    authorizers: [Ash.Policy.Authorizer],
+    domain: KitTest.TenantReads,
+    data_layer: Ash.DataLayer.Ets,
     extensions: [KitTest.Isolation]
 
-  postgres do
-    table("kit_isolated_rows")
-    repo(KitTest.Repo)
-    migrate?(false)
+  ets do
+    private?(true)
   end
 
   tenant_isolation do
@@ -250,27 +392,109 @@ defmodule KitTest.RawLeaky do
   multitenancy do
     strategy(:attribute)
     attribute(:tenant_id)
+    global?(true)
   end
 
   attributes do
     uuid_primary_key(:id)
-    attribute(:tenant_id, :uuid, allow_nil?: false, public?: true)
-    attribute(:title, :string, allow_nil?: false, public?: true)
+    attribute(:tenant_id, :uuid, public?: true)
   end
 
-  preparations do
-    prepare(KitTest.SetReadTenant)
+  actions do
+    defaults([:read, :create])
+  end
+end
+
+defmodule KitTest.Attributed do
+  @moduledoc false
+  use Ash.Domain, validate_config_inclusion?: false
+
+  resources do
+    resource(KitTest.AttributeKept)
+    resource(KitTest.AttributeShared)
+    resource(KitTest.AttributeNumbered)
+  end
+end
+
+defmodule KitTest.AttributeKept do
+  @moduledoc false
+  use KitTest.TenantRows, domain: KitTest.Attributed, section: false
+
+  actions do
+    defaults([:read, :destroy, create: [:title], update: [:title]])
   end
 
-  changes do
-    change(KitTest.SetTenant)
+  policies do
+    policy action_type(:create) do
+      authorize_if(always())
+    end
+
+    policy action_type([:read, :update, :destroy]) do
+      authorize_if(expr(tenant_id == ^context(:tenant_id)))
+    end
   end
+end
+
+defmodule KitTest.AttributeShared do
+  @moduledoc false
+  use KitTest.TenantRows, domain: KitTest.Attributed, section: false, global?: true
+
+  actions do
+    defaults([:read, :destroy, create: [:title], update: [:title]])
+  end
+
+  policies do
+    policy action_type(:create) do
+      authorize_if(always())
+    end
+
+    policy action_type([:read, :update, :destroy]) do
+      authorize_if(expr(tenant_id == ^context(:tenant_id)))
+    end
+  end
+end
+
+defmodule KitTest.AttributeNumbered do
+  @moduledoc false
+  use KitTest.TenantRows, domain: KitTest.Attributed, section: false
+
+  actions do
+    defaults([:read, :destroy, create: [:title], update: [:title]])
+
+    read :by_number do
+      argument(:number, :integer, allow_nil?: false)
+    end
+  end
+
+  policies do
+    policy action_type(:create) do
+      authorize_if(always())
+    end
+
+    policy action_type([:read, :update, :destroy]) do
+      authorize_if(expr(tenant_id == ^context(:tenant_id)))
+    end
+  end
+end
+
+defmodule KitTest.AttributedLeaking do
+  @moduledoc false
+  use Ash.Domain, validate_config_inclusion?: false
+
+  resources do
+    resource(KitTest.AttributeLeaky)
+  end
+end
+
+defmodule KitTest.AttributeLeaky do
+  @moduledoc false
+  use KitTest.TenantRows, domain: KitTest.AttributedLeaking, section: false
 
   actions do
     defaults([:read, :destroy, create: [:title], update: [:title]])
 
     read :everything do
-      manual(KitTest.RawRead)
+      multitenancy(:bypass)
     end
   end
 
@@ -286,5 +510,34 @@ defmodule KitTest.RawLeaky do
     policy action_type([:read, :update, :destroy]) do
       authorize_if(expr(tenant_id == ^context(:tenant_id)))
     end
+  end
+end
+
+defmodule KitTest.Untenanted do
+  @moduledoc false
+  use Ash.Domain, validate_config_inclusion?: false
+
+  resources do
+    resource(KitTest.Plain)
+  end
+end
+
+defmodule KitTest.Plain do
+  @moduledoc false
+  use Ash.Resource,
+    domain: KitTest.Untenanted,
+    data_layer: Ash.DataLayer.Ets
+
+  ets do
+    private?(true)
+  end
+
+  attributes do
+    uuid_primary_key(:id)
+    attribute(:title, :string, public?: true)
+  end
+
+  actions do
+    defaults([:read, create: [:title]])
   end
 end

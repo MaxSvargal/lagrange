@@ -729,7 +729,10 @@ printf 'lane-gate: seat %s of %s runs tree %s in lagrange-runs.slice as %s\n' "$
 # After deps.get, a row's assets are prepared by the browser preparer of the loop checkout's prepush (deployment/FR-358):
 # npm ci only when the lock file's hash moved since this seat's last good run or node_modules is gone, then the browser
 # the installed Playwright pins. A failed step is named in the run log and the gate runs on (deployment/FR-496).
-prepare='mix deps.get && { [ -z "$LANE_GATE_ASSETS_DIR" ] || "$LANE_GATE_BROWSER" "$LANE_GATE_ASSETS_DIR" \
+# deps.get goes through lagrange-hex-deps-get where the host installs it, so a hex.pm that does not answer falls back
+# to the host's Hex cache (deployment/FR-432).
+prepare='{ if command -v lagrange-hex-deps-get > /dev/null; then lagrange-hex-deps-get; else mix deps.get; fi; } \
+  && { [ -z "$LANE_GATE_ASSETS_DIR" ] || "$LANE_GATE_BROWSER" "$LANE_GATE_ASSETS_DIR" \
   "$HOME/.local/state/lagrange" "$LANE_GATE_ASSETS_KEY" "$HOME" || true; }'
 case "$gate" in
   precommit) run="$prepare && mix precommit" ;;

@@ -1,6 +1,8 @@
 # SCR-002: the shared `ops/lib` files and the copy gate have later, narrower homes
 
-Status: proposed
+Status: accepted
+
+Accepted 2026-11-24 by person (owner: apply all proposals)
 
 Recommended: accept: tasks 2.2, 2.3 and 2.4 hand the gate engine, the suite ledgers and the copy gate to the three changes that now specify them; `testing/FR-927` and its contract are unchanged; behaviour NO.
 
@@ -71,6 +73,6 @@ Capabilities affected: testing
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (owner)
+Date: 2026-11-24
+Rationale: accept as recommended; move-the-gate-engines-into-gatehouse, move-the-suite-ledgers-into-gatehouse and flag-a-product-copy-of-the-framework are open drafts on main (0 of 10, 11 and 6), so tasks 2.2 to 2.4 hand the moves and the copy gate to them, 2.2 keeps its person marker, the design row names the copy gate's change, and FR-927 and the contract stay.

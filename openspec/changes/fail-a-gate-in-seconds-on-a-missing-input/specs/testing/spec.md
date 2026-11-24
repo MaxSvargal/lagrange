@@ -4,13 +4,16 @@
 
 Before its first step, a `prepush` run and a host seat run SHALL check,
 besides the checks of `testing/FR-1212`: that the hash of each
-`package-lock.json` equals the hash `npm ci` recorded in its
-`node_modules`, that the browser revision the installed Playwright package
-needs is present, that the test database answers, that free disk is above
+`package-lock.json` whose directory a step of the run lists in `npm`
+equals the hash `npm ci` recorded in its `node_modules`, that the browser
+revision the Playwright package installed there needs is present, that the
+test database answers, that free disk is above
 the gate's floor, and that each executable pinned in `mise.toml` is at its
 pin. The checks SHALL finish within 10 seconds. A gap SHALL end the run with
 status `environment` and exit code 75, naming each missing input and the
-command that provides it, and no step SHALL run.
+command that provides it, and no step SHALL run. A caller that passes no
+step list SHALL have every tracked `package-lock.json` and its browser
+checked.
 
 #### Scenario: a lock newer than node_modules {#testing/FR-1236/S1}
 - **GIVEN** a checkout whose `assets/package-lock.json` changed after its `node_modules` was installed
@@ -31,6 +34,11 @@ command that provides it, and no step SHALL run.
 - **GIVEN** a prepared checkout
 - **WHEN** `mix prepush` starts
 - **THEN** the preflight passes in under 10 seconds and its line names each check
+
+#### Scenario: a lock no step of the run reads is not required {#testing/FR-1236/S5}
+- **GIVEN** a checkout with a tracked `tools/package-lock.json` and no `tools/node_modules`, and a run none of whose steps lists `tools` in `npm`
+- **WHEN** the run starts
+- **THEN** the preflight passes without naming `tools/package-lock.json`, and the same checkout with a step that lists `tools` exits 75 naming it and `npm ci --prefix tools`
 
 ### Requirement: `testing/FR-1237` - a script committed without its mode fails a static step
 

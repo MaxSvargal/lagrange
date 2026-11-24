@@ -1,0 +1,15 @@
+status: draft
+level: structure
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: gates/FR-079/S1
+    test: test/gatehouse/open_spec/tasks_line_test.exs
+    app: gatehouse_openspec
+  - id: gates/FR-079/S2
+    test: test/gatehouse/open_spec/tasks_line_test.exs
+    app: gatehouse_openspec
