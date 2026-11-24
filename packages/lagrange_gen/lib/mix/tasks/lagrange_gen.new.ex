@@ -3,7 +3,7 @@ defmodule Mix.Tasks.LagrangeGen.New do
   @example "mix lagrange_gen.new shop --render live --app shop"
   @moduledoc """
   Writes a new application from the base template, with one home page. It carries copies of `lagrange_app`, `lagrange_gen`,
-  `lagrange_test_kit` and `gatehouse` under `vendor/`, which its `mix.exs` names by path
+  `lagrange_test_kit` and `gatehouse` under `vendor/`, with each package they name by a sibling path, which its `mix.exs` names by path
   (`platform/FR-015`, `testing/FR-057`), and a `mise.toml` with the pins of the
   Lagrange it came from and the `setup` task (`platform/FR-335`).
 
@@ -76,12 +76,15 @@ defmodule Mix.Tasks.LagrangeGen.New do
     kit = deps[:lagrange_test_kit] || Path.expand("../lagrange_test_kit", gen)
     gates = deps[:gatehouse] || Path.expand("../gatehouse", gen)
 
-    for {package, root} <- [
-          lagrange_app: app,
-          lagrange_gen: gen,
-          lagrange_test_kit: kit,
-          gatehouse: gates
-        ],
+    packages =
+      with_siblings(
+        lagrange_app: app,
+        lagrange_gen: gen,
+        lagrange_test_kit: kit,
+        gatehouse: gates
+      )
+
+    for {package, root} <- packages,
         relative <-
           @top ++
             Enum.map(
@@ -92,6 +95,19 @@ defmodule Mix.Tasks.LagrangeGen.New do
         File.regular?(source),
         into: %{},
         do: {Path.join(["vendor", to_string(package), relative]), File.read!(source)}
+  end
+
+  defp with_siblings(packages) do
+    siblings =
+      for {_package, root} <- packages,
+          [_, name] <-
+            Regex.scan(~r{path: "\.\./([a-z_]+)"}, File.read!(Path.join(root, "mix.exs"))),
+          package = String.to_atom(name),
+          not Keyword.has_key?(packages, package),
+          uniq: true,
+          do: {package, Path.expand(Path.join("..", name), root)}
+
+    if siblings == [], do: packages, else: with_siblings(packages ++ siblings)
   end
 
   defp route("plain"), do: ~s(    get "/", PageController, :home)
