@@ -1,8 +1,8 @@
 defmodule LagrangeConsoleWeb.MetricsLive do
   @moduledoc """
-  Metrics (`monitoring-console/FR-009`): every figure the platform knows how
-  to record, by area, with its source, last record and record count in the
-  chosen range, or `not collected`.
+  Metrics (`monitoring-console/FR-009`, `FR-023`): every figure the platform
+  knows how to record, by area, with its writer, last record and record
+  count in the chosen range, or why it has none.
   """
   use LagrangeConsoleWeb, :live_view
 
@@ -28,10 +28,12 @@ defmodule LagrangeConsoleWeb.MetricsLive do
     actor = socket.assigns.current_user
     {_name, seconds} = socket.assigns.range
     now = DateTime.utc_now()
+    from = DateTime.add(now, -seconds)
     states = Reads.states(Enum.uniq(Catalog.state_kinds() ++ Work.kinds()), actor)
+    changes = Reads.changes(Catalog.state_kinds(), from, actor)
 
     assign(socket,
-      areas: Catalog.figures(Reads.counts(seconds), states, {DateTime.add(now, -seconds), now}),
+      areas: Catalog.figures(Reads.counts(seconds), states, changes, {from, now}),
       projects: Work.projects(states, socket.assigns.seen)
     )
   end
@@ -46,13 +48,17 @@ defmodule LagrangeConsoleWeb.MetricsLive do
       </div>
       <div class="panel" id="catalog">
         <div class="ph">
-          <h2>What the platform records</h2><span class="sub">each figure's source, last record and records in the range</span>
+          <h2>What the platform records</h2><span class="sub">{gettext(
+            "each figure's writer, last record and records in the range"
+          )}</span>
         </div>
         <div class="tbl">
           <table class="t">
             <thead>
               <tr>
-                <th>Figure</th><th>Recorded as</th><th>Source</th><th class="num">Last record</th><th class="num">
+                <th>Figure</th><th>Recorded as</th><th>{gettext("Writer")}</th><th class="num">
+                  Last record
+                </th><th class="num">
                   Records
                 </th>
               </tr>
@@ -65,12 +71,15 @@ defmodule LagrangeConsoleWeb.MetricsLive do
                 <tr :for={f <- figures} data-figure={f.id}>
                   <td>{f.name}</td>
                   <td><code>{f.kind} {f.key}</code></td>
-                  <td class="muted">{f.source}</td>
+                  <td class="muted" data-writer>{f.writer || gettext("none yet")}</td>
                   <%= if f.found do %>
                     <td class="num last">{Parts.day(f.found.last)}</td>
                     <td class="num count">{f.found.count}</td>
                   <% else %>
-                    <td class="num" colspan="2"><Parts.miss /></td>
+                    <td class="num" colspan="2">
+                      <span :if={f.writer} class="miss">{gettext("none arrived in this range")}</span>
+                      <span :if={!f.writer} class="miss">{gettext("no writer reports it yet")}</span>
+                    </td>
                   <% end %>
                 </tr>
               <% end %>

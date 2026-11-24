@@ -35,12 +35,12 @@
   Verify: `cd apps/lagrange_console && mix test test/lagrange_console_web/overview_test.exs` (8 tests, 0 failures).
   Fault-injection: apps/lagrange_console/lib/lagrange_console/work.ex -- every closed entry counted as landed
   Caught-by: apps/lagrange_console/test/lagrange_console_web/overview_test.exs:153 -- "Recent shows each landing's outcome"
-- [ ] 2.3 After 1.1 to 1.4, write `monitoring-console/FR-023/S1` and `S2` first in `apps/lagrange_console/test/lagrange_console_web/metrics_test.exs`; red with the old labels. Then name each figure's writer, add `lane.run`, `gate.median`, `task_landed`, `agent_usage` and `lane_setup`, and count a state figure from its changes in the range. Verify S1 and S2. Oracle: a subject changed three times in the range counts 3. {tokens: 25000}
-  Verify: `cd apps/lagrange_console && mix test test/lagrange_console_web/metrics_test.exs`.
+- [x] 2.3 After 1.1 to 1.4, write `monitoring-console/FR-023/S1` and `S2` first in `apps/lagrange_console/test/lagrange_console_web/metrics_test.exs`; red with the old labels. Then name each figure's writer, add `lane.run`, `gate.median`, `task_landed`, `agent_usage` and `lane_setup`, and count a state figure from its changes in the range. Verify S1 and S2. Oracle: a subject changed three times in the range counts 3. {tokens: 25000}
+  Verify: `cd apps/lagrange_console && mix test test/lagrange_console_web/metrics_test.exs` (4 tests, 0 failures).
   Fault-injection: apps/lagrange_console/lib/lagrange_console/catalog.ex -- a state figure counted from the subjects that exist now
-  Caught-by: apps/lagrange_console/test/lagrange_console_web/metrics_test.exs -- "a state figure counts its changes in the range"
+  Caught-by: apps/lagrange_console/test/lagrange_console_web/metrics_test.exs:35 -- "a state figure counts its changes in the range"
   Fault-injection: apps/lagrange_console/lib/lagrange_console/catalog.ex -- `lane.run` left out of the catalog
-  Caught-by: apps/lagrange_console/test/lagrange_console_web/metrics_test.exs -- "every kind a page reads is in the catalog"
+  Caught-by: apps/lagrange_console/test/lagrange_console_web/metrics_test.exs:61 -- "every kind a page reads is in the catalog"
 
 ## 3. Proof
 
