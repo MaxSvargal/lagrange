@@ -46,7 +46,7 @@ config :lagrange_test_kit_web, sign_in: {MyAppWeb.TestSignIn, :sign_in}
 ```
 
 `Lagrange.Examples.Routes` and a journey's `actor` sign in through one option, a function of
-a conn and a role that answers `{conn, tenant}`; a `use` may pass another:
+a conn and a role that answers `{conn, tenant}`, or the conn alone; a `use` may pass another. A\nproduct that names only `sign_in:` has it called with the role:
 
 ```elixir
 config :lagrange_test_kit_web, sign_in_as: {MyAppWeb.TestSignIn, :sign_in_as}

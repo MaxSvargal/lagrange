@@ -20,6 +20,7 @@ if Mix.env() == :test do
 
     require Logger
 
+    alias Lagrange.TestKit.SignIn
     alias LagrangeWeb.Journey.Control
     alias LagrangeWeb.Journey.RunHost
 
@@ -134,12 +135,12 @@ if Mix.env() == :test do
     defp apply_state(:actor, [actor], state) do
       state = Map.put(state, :actor, actor)
 
-      case state.options[:sign_in_as] || Lagrange.TestKit.SignIn.sign_in_as() do
+      case state.options[:sign_in_as] || SignIn.sign_in_as() do
         nil ->
           state
 
-        {module, function} ->
-          {conn, tenant} = apply(module, function, [Phoenix.ConnTest.build_conn(), actor])
+        named ->
+          {conn, tenant} = SignIn.run_as(named, Phoenix.ConnTest.build_conn(), actor)
           state |> Map.put_new(:tenant, tenant) |> Map.put(:signed_in, conn)
       end
     end

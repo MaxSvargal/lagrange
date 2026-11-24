@@ -7,10 +7,10 @@ if Mix.env() == :test do
     derives, for every live route of `R`, a signed-out visit and a signed-in
     mount (`verification/FR-060`). `C` is the app's conn case. A signed-in visit
     calls `sign_in_as: {Module, :function}` with the conn and `role`, which
-    answers `{conn, tenant}`; a product names it once in `config
-    :lagrange_test_kit_web, sign_in_as:`. While it is unset the example carries
-    the tag `signed_in: role`, for `C` to act on. A route whose `live_session` mounts one
-    of `requires` (`{module, arg}` `on_mount` hooks) redirects signed out to
+    answers `{conn, tenant}` or the conn alone; a product names it once in
+    `config :lagrange_test_kit_web, sign_in_as:`, else its `sign_in:` serves. While
+    neither is set the example carries the tag `signed_in: role`, for `C` to act
+    on. A route whose `live_session` mounts one of `requires` (`{module, arg}` `on_mount` hooks) redirects signed out to
     `sign_in` and mounts signed in; any other route is public and mounts.
     Path parameters are filled with fresh ids for a signed-out visit.
 
@@ -18,8 +18,8 @@ if Mix.env() == :test do
     that makes a record in the tenant it is given and answers its id. A guarded
     route whose every parameter is named gets a signed-in visit to a record of
     the signed-in tenant, and one to a record of a second sign-in's tenant, which
-    must answer not found. Any other route with a path parameter is listed by `__lagrange_underivable__/0`, as is every path in
-    `fixtures:` (a screen whose table a test creates), and every route `only:` or
+    must answer not found. Any other route with a path parameter is listed by
+    `__lagrange_underivable__/0`, as is every path in `fixtures:` (a screen whose table a test creates), and every route `only:` or
     `except:` leaves out, each a list of paths or `live_session` names. A
     signed-in visit passes when it answers 200 or redirects to a path in
     `admitted:`; any other redirect fails naming the route and where it went. A
@@ -243,8 +243,8 @@ if Mix.env() == :test do
 
     defp signed_in(conn, %{sign_in_as: nil}), do: {conn, nil}
 
-    defp signed_in(conn, %{sign_in_as: {module, function}, role: role}),
-      do: apply(module, function, [conn, role])
+    defp signed_in(conn, %{sign_in_as: sign_in_as, role: role}),
+      do: Lagrange.TestKit.SignIn.run_as(sign_in_as, conn, role)
 
     defp visit(conn, endpoint, path) do
       conn = Phoenix.ConnTest.dispatch(conn, endpoint, :get, path)

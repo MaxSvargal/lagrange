@@ -40,11 +40,26 @@ if Mix.env() == :test do
 
     @doc false
     @spec sign_in_as() :: {module(), atom()} | nil
-    def sign_in_as, do: config(:sign_in_as)
+    def sign_in_as, do: config(:sign_in_as) || if(config(:sign_in), do: {__MODULE__, :sign_in})
+
+    @doc false
+    @spec run_as({module(), atom()}, Plug.Conn.t(), term()) :: {Plug.Conn.t(), term()}
+    def run_as({module, function}, conn, role) do
+      case apply(module, function, [conn, role]) do
+        {conn, tenant} -> {conn, tenant}
+        conn -> {conn, (conn.private[:plug_session] || %{})["tenant_id"]}
+      end
+    end
 
     defp sign_in_option(opts), do: opts[:sign_in] || config(:sign_in) || :platform
 
     defp config(key), do: Lagrange.Config.get_env(:lagrange_test_kit_web, key)
+
+    defp platform_sign_in(_conn, member, _opts) when not is_struct(member) do
+      raise ArgumentError,
+            "sign_in: #{inspect(member)} is no member; to sign a role in, name the product's " <>
+              "own function with `config :lagrange_test_kit_web, sign_in_as: {Module, :function}`"
+    end
 
     if @platform? do
       defp platform_sign_in(conn, member, opts) do

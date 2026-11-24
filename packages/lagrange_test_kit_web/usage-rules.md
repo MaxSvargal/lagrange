@@ -32,7 +32,8 @@ The web test kits of a Lagrange product, compiled under the test env only.
 - `Lagrange.Examples.Routes` visits every live route signed out and mounts every
   guarded one signed in through `sign_in_as: {Module, :function}`, named once in
   `config :lagrange_test_kit_web, sign_in_as:`: called with the conn and the role, it
-  answers `{conn, tenant}`. While it is unset each signed-in example carries
+  answers `{conn, tenant}`. With only `sign_in:` named, that function is called with the conn
+  and the role. While both are unset each signed-in example carries
   `@tag signed_in: role` for the product's case. A signed-in visit passes on 200 or on a
   redirect to a path in `admitted:`; `only:` and `except:` take paths or `live_session`
   names, and `__lagrange_underivable__/0` lists what they leave out. `records: [id:

@@ -22,8 +22,7 @@
   :lagrange_test_kit_web, sign_in_as:` (`verification/FR-034`).
 - A journey's `press` takes a CSS selector or `text:` on any page and submits the form that holds the
   control with `fill`'s values; `expect shows:` and `hides:` take `text:` (`verification/FR-034`).
-
-### Breaking
+- With no `sign_in_as:` named, the product's `sign_in:` function signs the routes suite and journeys\n  in: it is called with the conn and the role (`testing/FR-1183`).\n\n### Breaking
 
 - A smoke journey with no `actor` visits signed out: `given run:` alone no longer signs the browser in
   (`verification/FR-034`).
