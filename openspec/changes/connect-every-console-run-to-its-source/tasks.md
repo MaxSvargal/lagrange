@@ -14,10 +14,12 @@
   Verify: `cd packages/lagrange_observability && mix test test/lagrange/observability/runs_test.exs`; `cd packages/gatehouse_openspec && mix test test/claude_plugin_test.exs` (3 tests and 29 tests, 0 failures).
   Fault-injection: packages/lagrange_observability/lib/lagrange/observability/runs.ex -- a stop event ignored, the run kept running
   Caught-by: packages/lagrange_observability/test/lagrange/observability/runs_test.exs:72 -- "a subagent stop closes its run"
-- [ ] 1.4 Write `observability/FR-041/S1` and `S2` first in `packages/lagrange_host/test/host_deploy_events_test.exs` and `packages/lagrange_observability/test/lagrange/observability/runs_test.exs`; red with no event. Then make `mix host.deploy` append `deploy_run` at its start and end with target, sha and outcome, and derive `deploy.run/<target>` in `Runs`. Verify S1 and S2. Oracle: a failed deploy closes with `failed`, not `ok`. {tokens: 30000}
-  Verify: `cd packages/lagrange_host && mix test test/host_deploy_events_test.exs`; `cd packages/lagrange_observability && mix test test/lagrange/observability/runs_test.exs`.
+- [x] 1.4 Write `observability/FR-041/S1` and `S2` first in `packages/lagrange_host/test/host_deploy_events_test.exs` and `packages/lagrange_observability/test/lagrange/observability/runs_test.exs`; red with no event. Then make `mix host.deploy` append `deploy_run` at its start and end with target, sha and outcome, and derive `deploy.run/<target>` in `Runs`. Verify S1 and S2. Oracle: a failed deploy closes with `failed`, not `ok`. {tokens: 30000}
+  Verify: `cd packages/lagrange_host && mix test test/host_deploy_events_test.exs`; `cd packages/lagrange_observability && mix test test/lagrange/observability/runs_test.exs` (2 tests and 5 tests, 0 failures).
   Fault-injection: packages/lagrange_host/lib/mix/tasks/host.deploy.ex -- the end event written only on success
-  Caught-by: packages/lagrange_host/test/host_deploy_events_test.exs -- "a failed deploy records its end"
+  Caught-by: packages/lagrange_host/test/host_deploy_events_test.exs:45 -- "a failed deploy records its end"
+  Fault-injection: packages/lagrange_observability/lib/lagrange/observability/runs.ex -- every deploy end read as `ok`
+  Caught-by: packages/lagrange_observability/test/lagrange/observability/runs_test.exs:131 -- "a failed deploy closes failed, not ok"
 - [ ] 1.5 Write `observability/FR-042/S1` first in `packages/lagrange_loop/test/lagrange/loop/state_reporter_land_test.exs`; red with a bare `closed`. Then make the reporter close a `land.entry` with the outcome `Gatehouse.OpenSpec.Land` recorded for it (status, step, finding). Verify S1. Oracle: an entry gone with no outcome closes as `closed` with no step. {tokens: 20000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/state_reporter_land_test.exs`.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/state_reporter.ex -- the outcome of the previous entry of the same branch used

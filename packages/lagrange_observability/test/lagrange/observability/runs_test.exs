@@ -94,4 +94,40 @@ defmodule Lagrange.Observability.RunsTest do
 
     assert value("agent.run", "#{source.name}/l1") == nil
   end
+
+  defp deploy(phase, target, extra \\ %{}),
+    do: Map.merge(%{"phase" => phase, "target" => target, "sha" => "abc123"}, extra)
+
+  test "a deploy is running, then done {#observability/FR-041/S1}", %{
+    source: source,
+    token: token
+  } do
+    key = "#{source.name}/staging"
+    post(token, [event("deploy_run", "2026-11-24T10:00:00Z", deploy("start", "staging"))], 1)
+
+    assert %{"status" => "running", "since" => "2026-11-24T10:00:00Z", "sha" => "abc123"} =
+             value("deploy.run", key)
+
+    post(
+      token,
+      [event("deploy_run", "2026-11-24T10:04:00Z", deploy("end", "staging", %{"outcome" => "ok"}))],
+      2
+    )
+
+    assert %{"status" => "ok", "until" => "2026-11-24T10:04:00Z"} = value("deploy.run", key)
+    assert history("deploy.run", key) == [{"running", "ok"}]
+  end
+
+  test "a failed deploy closes failed, not ok", %{source: source, token: token} do
+    post(
+      token,
+      [
+        event("deploy_run", "2026-11-24T10:00:00Z", deploy("start", "prod")),
+        event("deploy_run", "2026-11-24T10:01:00Z", deploy("end", "prod", %{"outcome" => "failed"}))
+      ],
+      1
+    )
+
+    assert %{"status" => "failed"} = value("deploy.run", "#{source.name}/prod")
+  end
 end

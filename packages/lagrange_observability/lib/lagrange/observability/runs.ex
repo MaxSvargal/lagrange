@@ -1,10 +1,13 @@
 defmodule Lagrange.Observability.Runs do
   @moduledoc """
-  A machine's runs as states, from its forwarded gatehouse events
-  (`observability/FR-040`): one `agent.run/<source>/<id>` per subagent
-  from its `agent_run` start and stop events, `running` from the start and
-  closed at the stop or a day after the start. A loop's own subagents are
-  left out: its state reporter sends them.
+  A machine's runs as states, from its forwarded gatehouse events: one
+  `agent.run/<source>/<id>` per subagent from its `agent_run` start and
+  stop events (`observability/FR-040`), and one
+  `deploy.run/<source>/<target>` per deploy target from its `deploy_run`
+  start and end events, closed with the end's outcome
+  (`observability/FR-041`). A run is `running` from its start and closed
+  at its end or a day after its start. A loop's own subagents are left
+  out: its state reporter sends them.
   """
   @moduledoc tier: :internal
 
@@ -13,6 +16,8 @@ defmodule Lagrange.Observability.Runs do
   alias Lagrange.Observability.State
 
   @stale_s 86_400
+  # event kind => {state kind, the data key naming the run}
+  @runs %{"agent_run" => {"agent.run", "agent"}, "deploy_run" => {"deploy.run", "target"}}
 
   @doc "Puts the run states that `records` of `source` change, then closes its runs a day old."
   @spec put(struct(), [map()]) :: :ok
@@ -21,50 +26,54 @@ defmodule Lagrange.Observability.Runs do
     |> events()
     |> Enum.each(&step(source, &1))
 
-    close_stale(source, "agent.run")
+    for {_event, {kind, _id}} <- @runs, do: close_stale(source, kind)
+    :ok
   end
 
   defp events(records) do
-    for %{"kind" => "event", "envelope" => %{"kind" => "agent_run"} = e} <- records,
-        e["actor"] != "loop",
+    for %{"kind" => "event", "envelope" => %{"kind" => kind} = e} <- records,
+        Map.has_key?(@runs, kind),
+        not (kind == "agent_run" and e["actor"] == "loop"),
         is_map(e["data"]),
-        safe?(e["data"]["agent"]),
+        safe?(e["data"][elem(@runs[kind], 1)]),
         at = at(e["at"]) do
       Map.put(e, "at", at)
     end
     |> Enum.sort_by(&DateTime.to_unix(&1["at"], :microsecond))
   end
 
-  defp step(source, %{"data" => %{"phase" => "start"} = data} = e) do
+  defp step(source, %{"kind" => kind, "data" => %{"phase" => "start"} = data} = e) do
+    {state, id} = @runs[kind]
+
     put(
       source,
-      "agent.run",
-      "#{source.name}/#{data["agent"]}",
-      %{
+      state,
+      "#{source.name}/#{data[id]}",
+      Map.merge(started(kind, data), %{
         "status" => "running",
         "repo" => e["repo"],
-        "kind" => data["agent_type"],
-        "session" => data["session"],
         "since" => iso(e["at"])
-      },
+      }),
       e["at"]
     )
   end
 
-  defp step(source, %{"data" => %{"phase" => "stop"} = data} = e) do
-    key = "#{source.name}/#{data["agent"]}"
-    prior = stored("agent.run", key) || %{"since" => nil}
-
-    put(
-      source,
-      "agent.run",
-      key,
-      Map.merge(prior, %{"status" => "closed", "until" => iso(e["at"])}),
-      e["at"]
-    )
+  defp step(source, %{"kind" => kind, "data" => %{"phase" => phase} = data} = e)
+       when phase in ["stop", "end"] do
+    {state, id} = @runs[kind]
+    key = "#{source.name}/#{data[id]}"
+    prior = stored(state, key) || %{"since" => nil}
+    status = if kind == "deploy_run", do: outcome(data["outcome"]), else: "closed"
+    put(source, state, key, Map.merge(prior, %{"status" => status, "until" => iso(e["at"])}), e["at"])
   end
 
   defp step(_source, _event), do: :ok
+
+  defp started("agent_run", data), do: %{"kind" => data["agent_type"], "session" => data["session"]}
+  defp started("deploy_run", data), do: %{"target" => data["target"], "sha" => data["sha"]}
+
+  defp outcome(outcome) when outcome in ["ok", "failed"], do: outcome
+  defp outcome(_other), do: "failed"
 
   defp close_stale(source, kind) do
     now = DateTime.utc_now()
