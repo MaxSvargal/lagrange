@@ -42,6 +42,50 @@ defmodule Lagrange.TestKitWeb.Fixture.MemberLive do
   end
 end
 
+defmodule Lagrange.TestKitWeb.Fixture.SessionsLive do
+  @moduledoc "The fixture product's sessions page: the member's current session, which can be named, and one other, which can be ended."
+  use Phoenix.LiveView
+
+  @impl true
+  def mount(_params, _session, socket) do
+    sessions = [
+      %{id: "current", name: "This browser", current?: true},
+      %{id: "other", name: "A phone", current?: false}
+    ]
+
+    {:ok, assign(socket, :sessions, sessions)}
+  end
+
+  @impl true
+  def handle_event("end_session", %{"id" => id}, socket) do
+    {:noreply, update(socket, :sessions, &Enum.reject(&1, fn session -> session.id == id end))}
+  end
+
+  def handle_event("name_session", %{"name" => name}, socket) do
+    {:noreply,
+     update(socket, :sessions, fn [current | others] -> [%{current | name: name} | others] end)}
+  end
+
+  @impl true
+  def render(assigns) do
+    ~H"""
+    <section data-part="sessions">
+      <p>{length(@sessions)} {if length(@sessions) == 1, do: "session", else: "sessions"}</p>
+      <div :for={session <- @sessions} data-part="session">
+        <p>{session.name}</p>
+        <button :if={not session.current?} phx-click="end_session" phx-value-id={session.id}>
+          End session
+        </button>
+      </div>
+      <form id="name-session" phx-submit="name_session">
+        <input name="name" value="" />
+        <button>Name this session</button>
+      </form>
+    </section>
+    """
+  end
+end
+
 defmodule Lagrange.TestKitWeb.Fixture.Members do
   @moduledoc "The fixture product's one sign-in option: a conn signed in as a role, in a tenant of its own."
 

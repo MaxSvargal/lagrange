@@ -55,7 +55,7 @@
 
 ## 6. Journeys over a product's screen
 
-- [ ] 6.1 Add a sessions screen to the package's fixture web app: the member's current session and one other with an `End session` button (`verification/FR-034/S5`).
+- [x] 6.1 Add a sessions screen to the package's fixture web app: the member's current session and one other with an `End session` button (`verification/FR-034/S5`). {no-behavior: a fixture screen, used by 6.2 and 6.3}
 - [ ] 6.2 Sign the actor in for live and browser visits (D7); write `verification/FR-034/S4` in `packages/lagrange_test_kit_web/test/lagrange/test_kit/journey/product_screen_test.exs`; verify it and `S1` to `S3` pass; oracle: a runner that builds a fresh conn per live run fails S4's first visit with a redirect to sign-in.
 - [ ] 6.3 Let `press` take a selector or `text:` and `expect` take text (D7); write `verification/FR-034/S5` and `S6` in the same file; verify they pass; oracle: a screen whose `End session` handler ends no session leaves `2 sessions` drawn and fails S5's expect.
 

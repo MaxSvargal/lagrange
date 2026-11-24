@@ -119,7 +119,7 @@ defmodule Lagrange.TestKit.Examples.RoutesTest do
        %{conn: conn} do
     for test <- tests(Expired, "signed in") do
       error = assert_raise ExUnit.AssertionError, fn -> run(Expired, test, conn) end
-      assert error.message =~ "/members/me signed in"
+      assert error.message =~ String.replace_prefix(to_string(test.name), "test ", "")
       assert error.message =~ "/account/password"
     end
   end

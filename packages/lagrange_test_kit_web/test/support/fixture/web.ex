@@ -136,6 +136,7 @@ defmodule Lagrange.TestKitWeb.Fixture.Router do
     scope "/" do
       pipe_through :browser
       live "/members/me", Lagrange.TestKitWeb.Fixture.MemberLive, :show
+      live "/members/sessions", Lagrange.TestKitWeb.Fixture.SessionsLive, :index
       live "/notes/:id", Lagrange.TestKitWeb.Fixture.NoteLive, :show
     end
   end
