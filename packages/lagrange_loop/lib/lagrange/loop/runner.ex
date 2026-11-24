@@ -2299,6 +2299,8 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
+  @hook_noise ~r/^\s*(==> |Compiling \d|Generated \S+ app|warning: |\d*\s*│|└─)/u
+
   defp refused(st, run, task, {kind, reason, ref}, data) do
     output = refusal(reason)
     fork = Git.fork_point(st.worktree, st.base)
@@ -2315,7 +2317,12 @@ defmodule Lagrange.Loop.Runner do
 
     tree = Git.run!(st.worktree, ["rev-parse", ref <> "^{tree}"])
 
-    lines = output |> String.split("\n", trim: true) |> Enum.take(5)
+    lines =
+      output
+      |> String.replace(~r/\Agit commit [^\n]*?: /, "")
+      |> String.split("\n", trim: true)
+      |> Enum.reject(&(String.trim(&1) == "" or &1 =~ @hook_noise))
+      |> Enum.take(-8)
 
     ask =
       "the repository's hook refused the #{kind} commit of #{task.id}:\n" <>
