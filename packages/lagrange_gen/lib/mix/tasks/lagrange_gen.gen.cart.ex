@@ -65,6 +65,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       |> Enum.reduce(igniter, fn {name, code}, igniter ->
         interface(igniter, domain, resource, name, code)
       end)
+      |> LagrangeGen.Boundaries.ensure(domain)
     end
 
     defp serve(igniter, :app, web_module, web, cart) do

@@ -69,6 +69,7 @@ defmodule LagrangeGen.Resources do
       end
     end
     """
+    |> LagrangeGen.Boundaries.declare()
   end
 
   def defines(entity, operations) do

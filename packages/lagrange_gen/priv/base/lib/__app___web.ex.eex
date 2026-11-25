@@ -3,6 +3,8 @@ defmodule <%= @web %> do
   What a controller<%= if @live? do %>, a LiveView<% end %> and a template in this application are.
   """
 
+  use Boundary, check: [in: false, out: false]
+
   def controller do
     quote do
       use Phoenix.Controller, formats: [:html], layouts: [html: <%= @web %>.Layouts]

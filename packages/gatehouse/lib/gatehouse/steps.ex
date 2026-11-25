@@ -4,7 +4,7 @@ defmodule Gatehouse.Steps do
   `:format`, `:quarantine`, `:graph`, `:"test.affected"`, `:doc_rules`,
   `:codemap`, `:complexity`, `:deprecations`, `:"deps.audit"`, `:registries`,
   `:tier`, `:connection`, `:ash_codegen`, `:sobelow`, `:source_rules`, `:text`,
-  `:doc_links`, `:prompt_names`, `:rule_checks`, `:doctests`, `:dsl_examples`, `:dsl_rules`, `:readonly`, `:test_integrity`, `:usage_rules`, `:shebang_mode`, `:shellcheck`, `:alias_check`, `:template_lock`, `:ceilings` and `:time_budget`, plus
+  `:doc_links`, `:prompt_names`, `:rule_checks`, `:doctests`, `:dsl_examples`, `:dsl_rules`, `:readonly`, `:test_integrity`, `:usage_rules`, `:shebang_mode`, `:shellcheck`, `:alias_check`, `:template_lock`, `:domain_boundaries`, `:ceilings` and `:time_budget`, plus
   `{name, check_module}` for a `Gatehouse.Check`. `Gatehouse.Preset` names the
   steps of a preset (`testing/FR-1132`).
   """
@@ -339,6 +339,20 @@ defmodule Gatehouse.Steps do
       paths: ["mix.lock", "deps/lagrange/mix.lock"],
       run: fn _argv -> Gatehouse.TemplateLock.run(Gatehouse.Config.root()) end,
       fix: {:edit, "the `mix deps.update` or the pin move the line above names"}
+    }
+  end
+
+  def step(:domain_boundaries) do
+    %Step{
+      name: "domain_boundaries",
+      tier: :cheap,
+      checks:
+        "each Ash domain declares its boundary under the boundary compiler, and no relationship names a resource another domain does not export (`verification/FR-1252`)",
+      command: "Gatehouse.DomainBoundaries.run/1",
+      run: fn _argv -> Gatehouse.DomainBoundaries.run(Gatehouse.Config.root()) end,
+      fix:
+        {:edit,
+         "the domain above: `use Boundary, top_level?: true, exports: [...]`, or its path and a reason in the `boundary:` exemptions file"}
     }
   end
 

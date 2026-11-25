@@ -66,6 +66,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         :"list_#{table}_for_visitor",
         "define :list_#{table}_for_visitor, action: :for_visitor, args: [:visitor_id]"
       )
+      |> LagrangeGen.Boundaries.ensure(domain)
       |> LagrangeGen.create_once(
         "test/#{LagrangeGen.app(igniter)}/content/#{Macro.underscore(name)}_test.exs",
         test(igniter, name, resource, table, fields)

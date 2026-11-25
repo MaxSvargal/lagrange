@@ -48,6 +48,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       defmodule #{domain} do
         @moduledoc "What this application stores."
 
+        use Boundary, top_level?: true, exports: []
         use Ash.Domain, otp_app: :#{app}
 
         resources do

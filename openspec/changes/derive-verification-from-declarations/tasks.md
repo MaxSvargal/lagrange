@@ -107,9 +107,11 @@
 
 ## 7. Fitness functions
 
-- [ ] 7.1 Write `verification/FR-1252/S1` and `S2` first in `packages/lagrange_gen/test/lagrange_gen/domain_boundary_test.exs`; then make the generator and the product preset write domain boundaries with exports from the code interface. Verify the test file. {tokens: 60000}
+- [x] 7.1 Write `verification/FR-1252/S1` and `S2` first in `packages/lagrange_gen/test/lagrange_gen/domain_boundary_test.exs`; then make the generator and the product preset write domain boundaries with exports from the code interface. Verify the test file. {tokens: 60000}
   Fault-injection plan: exports list every resource of the domain.
   Caught-by plan: `domain_boundary_test.exs` S1.
+  Fault-injection: exports list every resource of the domain (2026-11-25); also, for the step, a relationship to an unexported resource is let through.
+  Caught-by: `domain_boundary_test.exs` S1 red (the exports, and the cross-domain call that then compiles clean), and `gatehouse/domain_boundaries_test.exs` red. The boundary compiler cannot see a relationship (Spark expands a DSL module option with no trace), so the product preset's new step `domain_boundaries` reads those; it also fails a domain with no boundary and a project without the compiler, until a row of the `boundary:` exemptions file lists them. A generated domain calls another once its `deps:` names it. The accounts and billing templates, the application and its web module are the listed opt-outs.
 - [x] 7.2 Write `verification/FR-1253/S1` to `S3` first in `packages/gatehouse/test/gatehouse/rule_checks_test.exs`; then add the rule-line step, name resolution and the `unchecked_rules.ceiling` ledger seeded with today's counts. Verify the test file and the step on the tree. {tokens: 60000}
   Fault-injection plan: an unknown check name is accepted.
   Caught-by plan: `rule_checks_test.exs` S2.
