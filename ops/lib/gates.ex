@@ -20,7 +20,7 @@ defmodule Ops.Gates do
   # The writers that report each package to `Gatehouse.Tests.BuildRegistry`,
   # the keys of `Runs.build_writers/1`, so the suites step does not wait for
   # their whole step (`testing/FR-1124`).
-  @per_package_writers ["boundary.packages"]
+  @per_package_writers ["boundary.packages", "gettext"]
   @off_the_chain ["gettext", "ash_codegen"]
   # The class of every static step (`testing/FR-1116`): `:alone` runs right
   # after `compile`, before any other static step; `:reads` then runs beside

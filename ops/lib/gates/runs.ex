@@ -8,6 +8,7 @@ defmodule Ops.Gates.Runs do
   @test_warning ~r/^\s*warning: .*$(?:\n(?!\s*warning:).*$)*?\n\s*(?:└─|\\x\{2514\}\\x\{2500\}) test\/\S+/mu
   @compile_tail 15
   @boundary "boundary.packages"
+  @gettext "gettext"
   @alone ~w(lagrange_engine lagrange_kernel lagrange_billing lagrange_storage lagrange_model_access lagrange_resource)
   @warning ~r/^\s*warning: .*$(?:\n(?!\s*warning:)\s+\S.*$)*/m
   @error ~r/^\s*(?:error: |\*\* \()/m
@@ -92,7 +93,13 @@ defmodule Ops.Gates.Runs do
   The build writers of a push gate that report per package, each with the
   projects it may build, for `Gatehouse.Tests.BuildRegistry` (`testing/FR-1124`).
   """
-  def build_writers(root \\ @root), do: %{@boundary => boundary_projects(root, [])}
+  def build_writers(root \\ @root),
+    do: %{@boundary => boundary_projects(root, []), @gettext => catalogue_projects(root)}
+
+  defp catalogue_projects(root) do
+    for dir <- Path.wildcard(Path.join(root, "packages/*/priv/gettext")),
+        do: Path.relative_to(Path.dirname(Path.dirname(dir)), root)
+  end
 
   defp boundary_projects(root, dirs) do
     for project <- Gatehouse.BoundaryCoverage.covered(root),
@@ -242,16 +249,15 @@ defmodule Ops.Gates.Runs do
   A package whose project hash holds a pass is printed passed on its hash
   and not extracted, and a fresh package records its hash
   (`testing/FR-1290`, `Gatehouse.ProjectKey`); `mix prepush --all` extracts
-  every one. `opts`: `check:` judges one package, `(root, project ->
+  every one. Each package is reported to the build registry, a skipped one at
+  once (`testing/FR-1426`). `opts`: `check:` judges one package, `(root, project ->
   [problem])`, and replaces the build seeding and the extract.
   """
   def catalogues(root \\ @root, opts \\ []) do
-    projects =
-      for dir <- Path.wildcard(Path.join(root, "packages/*/priv/gettext")),
-          do: Path.relative_to(Path.dirname(Path.dirname(dir)), root)
+    projects = catalogue_projects(root)
 
     {due, keys} =
-      Gatehouse.ProjectKey.split(root, "gettext", projects,
+      Gatehouse.ProjectKey.split(root, @gettext, projects,
         deps: :runtime,
         globs: ["mix.lock"],
         salt: [
@@ -261,19 +267,27 @@ defmodule Ops.Gates.Runs do
         ]
       )
 
+    Enum.each(projects -- due, &BuildRegistry.mark(@gettext, &1, :done))
+
     check =
       Keyword.get_lazy(opts, :check, fn ->
         Ops.Lanes.seed_builds(root, due)
         &stale_catalogue/2
       end)
 
-    results = for project <- due, do: {project, check.(root, project)}
+    results = for project <- due, do: {project, catalogue(check, root, project)}
     Gatehouse.ProjectKey.record(root, for({project, []} <- results, do: project), keys)
 
     case Enum.flat_map(results, &elem(&1, 1)) do
       [] -> Mix.shell().info("gettext: #{length(due)} catalogues fresh")
       problems -> Mix.raise("gettext report:\n" <> Enum.join(problems, "\n"))
     end
+  end
+
+  defp catalogue(check, root, project) do
+    problems = check.(root, project)
+    BuildRegistry.mark(@gettext, project, if(problems == [], do: :done, else: :failed))
+    problems
   end
 
   defp stale_catalogue(root, project) do

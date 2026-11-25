@@ -24,7 +24,12 @@
 
 ## 4. `gettext` per package (`testing/FR-1426`)
 
-- [ ] 4.1 After 3.1, write `testing/FR-1426/S1` to `S3` first in `ops/test/gates/gettext_per_package_test.exs` with the held-step harness of `ops/test/gates/suites_wait_test.exs` and `catalogues/2`'s `check:` option; S1 is red on the base, where the suites need `gettext`. Then add `gettext` to `@per_package_writers` and to `Runs.build_writers/1`, and mark packages in `Runs.catalogues/2` (design D5). Verify S1 to S3, `suites_wait_test.exs`, `beside_suites_test.exs`, `static_skip_test.exs`, `runs_test.exs` and `mix gates.check`. Oracle: `gettext` in `@per_package_writers` with no marks makes every lane wait for the step's end, so S1 fails; marks without the hash skip leave `a` held in S3. {tokens: 35000}
+- [x] 4.1 After 3.1, write `testing/FR-1426/S1` to `S3` first in `ops/test/gates/gettext_per_package_test.exs` with the held-step harness of `ops/test/gates/suites_wait_test.exs` and `catalogues/2`'s `check:` option; S1 is red on the base, where the suites need `gettext`. Then add `gettext` to `@per_package_writers` and to `Runs.build_writers/1`, and mark packages in `Runs.catalogues/2` (design D5). Verify S1 to S3, `suites_wait_test.exs`, `beside_suites_test.exs`, `static_skip_test.exs`, `runs_test.exs` and `mix gates.check`. Oracle: `gettext` in `@per_package_writers` with no marks makes every lane wait for the step's end, so S1 fails; marks without the hash skip leave `a` held in S3. {tokens: 35000}
+  Verified: `cd ops && mix test test/gates/{gettext_per_package,beside_suites,suites_wait,static_skip,runs}_test.exs` green (with `--timeout 500000` for the last three at load 60 to 80), `mix gatehouse.table` in `ops` green. S1 to S3 are red on the base. The fixture's lanes ask the registry itself (`BuildRegistry.await/1`) instead of starting `mix test`, which `suites_wait_test.exs` covers.
+  Fault-injection: ops/lib/gates/runs.ex -- a checked package is not marked
+  Caught-by: ops/test/gates/gettext_per_package_test.exs -- "S1 a lane starts once its own package's catalogues are checked"
+  Fault-injection: ops/lib/gates/runs.ex -- a package skipped on its hash is not marked
+  Caught-by: ops/test/gates/gettext_per_package_test.exs:126 -- "S3 a package skipped on its hash does not wait"
 - [ ] 4.2 {no-behavior: docs} After 4.1, add `gettext` beside `boundary.packages` as a per-package writer in `docs/agents/gates.md`. Verify `mix precommit` passes `doc_links`. {tokens: 3000}
 
 ## 5. Measure
