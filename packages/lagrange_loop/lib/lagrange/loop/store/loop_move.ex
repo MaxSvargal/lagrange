@@ -38,7 +38,7 @@ defmodule Lagrange.Loop.Store.LoopMove do
       |> Ash.Changeset.force_change_attribute(:outcome, if(to == :running, do: nil, else: to))
       |> Ash.Changeset.filter(held(from))
       |> finished(to)
-      |> Ash.Changeset.after_action(fn _, loop -> moved(loop, to) end)
+      |> Ash.Changeset.after_action(fn cs, loop -> moved(loop, to, cs) end)
     else
       refuse(changeset, action, from, to)
     end
@@ -156,9 +156,16 @@ defmodule Lagrange.Loop.Store.LoopMove do
 
   defp take(changeset, loop) do
     holder = Lease.holder()
+    expires = DateTime.add(DateTime.utc_now(), Lease.stale_after())
 
     Enum.reduce_while(loop.changes, {:ok, loop}, fn change, ok ->
-      params = %{repo_root: loop.repo_root, change: change, loop_id: loop.id, holder: holder}
+      params = %{
+        repo_root: loop.repo_root,
+        change: change,
+        loop_id: loop.id,
+        holder: holder,
+        expires_at: expires
+      }
 
       case Ash.create(Lease, params, action: :take) do
         {:ok, _} ->
@@ -176,13 +183,26 @@ defmodule Lagrange.Loop.Store.LoopMove do
     end)
   end
 
-  defp moved(loop, to) when to in [:running, :waiting], do: {:ok, loop}
+  # `coding-loop/FR-301`: a parked loop's keys never expire; a resumed one's
+  # get the resuming holder, the next epoch and a running expiry.
+  defp moved(loop, :waiting, _cs), do: hand_over(loop, fn _ -> %{expires_at: nil} end)
 
-  defp moved(loop, _to) do
+  defp moved(loop, :running, cs) do
+    holder = Ash.Changeset.get_argument(cs, :holder)
+    expires = DateTime.add(DateTime.utc_now(), Lease.stale_after())
+    hand_over(loop, &%{holder: holder, epoch: &1.epoch + 1, expires_at: expires})
+  end
+
+  defp moved(loop, _to, _cs) do
     Lease
     |> Ash.Query.filter(loop_id == ^loop.id)
     |> Ash.bulk_destroy!(:give_back, %{}, strategy: [:atomic, :stream])
 
+    {:ok, loop}
+  end
+
+  defp hand_over(loop, params) do
+    for lease <- leases_of(loop.id), do: Ash.update!(lease, params.(lease), action: :hand_over)
     {:ok, loop}
   end
 

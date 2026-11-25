@@ -70,7 +70,7 @@ defmodule Lagrange.Loop.Runner do
   }
 
   alias Lagrange.Loop.Agent.Stream
-  alias Lagrange.Loop.Store.{Event, Loop, TaskRun}
+  alias Lagrange.Loop.Store.{Event, Lease, Loop, TaskRun}
 
   @codes %{converged: 0, waiting: 10, stalled: 12, refused: 16, failed: 20}
   @rank [:failed, :refused, :stalled, :waiting, :converged]
@@ -257,7 +257,17 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
-  defp started(root, changes, base, {config, coder, check}, opts, loop) do
+  defp started(root, changes, base, {config, _, _} = with, opts, loop) do
+    keeper = keeper(loop, config)
+
+    try do
+      placed(root, changes, base, with, opts, loop)
+    after
+      if keeper, do: stop_keeper(keeper)
+    end
+  end
+
+  defp placed(root, changes, base, {config, coder, check}, opts, loop) do
     mode = Keyword.get(opts, :mode, :code)
     run = String.slice(loop.id, 0, 8)
     branches = Map.new(changes, &{&1, branch(mode, &1, run)})
@@ -269,6 +279,23 @@ defmodule Lagrange.Loop.Runner do
       {loop, worktree} ->
         go(root, {changes, base, branches}, {config, coder, check}, opts, {loop, worktree})
     end
+  end
+
+  # `coding-loop/FR-301`: a loop that holds keys renews them while it runs.
+  defp keeper(loop, config) do
+    case Lease |> Ash.Query.filter(loop_id == ^loop.id) |> Ash.read!() do
+      [] ->
+        nil
+
+      [lease | _] ->
+        stale = config[:stale_after] || Lease.stale_after()
+        Lagrange.Loop.Lease.Keeper.start_link(loop.id, lease.epoch, stale)
+    end
+  end
+
+  defp stop_keeper(pid) do
+    Process.unlink(pid)
+    Process.exit(pid, :kill)
   end
 
   defp place(root, loop, changes, branches, config, opts) do

@@ -27,7 +27,7 @@ defmodule Lagrange.Loop.Watch do
   alias Gatehouse.OpenSpec.{Escalation, Metadata, Roadmap, Tree}
   alias Lagrange.Loop.{Batch, Claims, Config, Crashes, Delivery, Gc, Git, Handback, Inbox, Locks}
   alias Lagrange.Loop.{Pin, PriorityHold, Reap, Refusals, Slot, Spend, Stalls, StreamCost, Tasks}
-  alias Lagrange.Loop.Store.{Event, Hold, Loop, TaskRun}
+  alias Lagrange.Loop.Store.{Event, Hold, Lease, Loop, TaskRun}
 
   @type row :: %{
           id: String.t(),
@@ -1498,9 +1498,18 @@ defmodule Lagrange.Loop.Watch do
   defp commits(1), do: "1 commit"
   defp commits(n), do: "#{n} commits"
 
+  # `coding-loop/FR-301`: a running loop is reaped when its owner is gone or
+  # its key lapsed, whichever comes first; a lapsed loop's unit is stopped.
   defp orphans(root, path, config) do
-    for %{loop: loop} <- live(root), loop.owner && not alive?(loop.owner, path) do
-      data = unit_state(loop.owner, path, config[:health][:tail_lines])
+    lapsed = lapsed(root)
+
+    for %{loop: loop} <- live(root),
+        lapse <- [lapsed[loop.id]],
+        lapse || (loop.owner && not alive?(loop.owner, path)) do
+      data =
+        if loop.owner, do: unit_state(loop.owner, path, config[:health][:tail_lines]), else: %{}
+
+      if lapse, do: stop_unit(loop.owner, path)
 
       # `coding-loop/FR-324`: a unit the host killed ended in a platform crash.
       data =
@@ -1515,7 +1524,7 @@ defmodule Lagrange.Loop.Watch do
           loop_id: loop.id,
           repo_root: root,
           kind: "orphaned",
-          data: Map.put(data, "owner", loop.owner)
+          data: data |> Map.put("owner", loop.owner) |> Map.merge(lapse || %{})
         },
         action: :record
       )
@@ -1526,6 +1535,29 @@ defmodule Lagrange.Loop.Watch do
       Lagrange.Loop.Store.LoopMove.finish(loop, :failed)
     end
   end
+
+  # The running loops of `root` whose key expired, by loop id, with what the
+  # `orphaned` event names: holder, last renewal and the reason.
+  defp lapsed(root) do
+    now = DateTime.utc_now()
+
+    Lease
+    |> Ash.Query.filter(repo_root == ^root and not is_nil(expires_at) and expires_at < ^now)
+    |> Ash.read!()
+    |> Map.new(
+      &{&1.loop_id,
+       %{
+         "holder" => &1.holder,
+         "renewed_at" => DateTime.to_iso8601(&1.renewed_at),
+         "reason" => "lease lapsed"
+       }}
+    )
+  end
+
+  defp stop_unit(@unit <> _ = unit, path),
+    do: systemd(path, "systemctl", ["--user", "stop", unit])
+
+  defp stop_unit(_owner, _path), do: :ok
 
   # `coding-loop/FR-446`, `coding-loop/FR-449`: with a pool of warm slots, each tick
   # returns the slots of loops that ended and builds the seed of the base's lock key

@@ -7,6 +7,8 @@ defmodule Lagrange.Loop.Store.Lease do
   @moduledoc tier: :internal
   use Ash.Resource, domain: Lagrange.Loop.Store, data_layer: AshPostgres.DataLayer
 
+  require Ash.Query
+
   postgres do
     table("loop_leases")
     repo(Lagrange.Loop.Repo)
@@ -20,7 +22,22 @@ defmodule Lagrange.Loop.Store.Lease do
 
     create :take do
       description("Takes the key of one change for a loop; a held change refuses it.")
-      accept([:repo_root, :change, :loop_id, :holder])
+      accept([:repo_root, :change, :loop_id, :holder, :expires_at])
+      change(set_attribute(:renewed_at, &DateTime.utc_now/0))
+    end
+
+    update :renew do
+      description(
+        "Moves the expiry of a running loop's key; a key of another epoch is not renewed."
+      )
+
+      accept([:expires_at])
+      change(set_attribute(:renewed_at, &DateTime.utc_now/0))
+    end
+
+    update :hand_over do
+      description("Gives a key a new holder, epoch and expiry, as a park or a resume does.")
+      accept([:holder, :epoch, :expires_at])
       change(set_attribute(:renewed_at, &DateTime.utc_now/0))
     end
 
@@ -44,6 +61,28 @@ defmodule Lagrange.Loop.Store.Lease do
   identities do
     identity(:one_live_loop_per_change, [:repo_root, :change])
   end
+
+  @doc """
+  Renews the keys of `loop_id` at `epoch` to expire `seconds` from now
+  (`coding-loop/FR-301`); the number renewed, 0 once the loop was reaped.
+  """
+  @spec renew(String.t(), pos_integer(), pos_integer()) :: non_neg_integer()
+  def renew(loop_id, epoch, seconds) do
+    expires = DateTime.add(DateTime.utc_now(), seconds)
+
+    __MODULE__
+    |> Ash.Query.filter(loop_id == ^loop_id and epoch == ^epoch)
+    |> Ash.bulk_update!(:renew, %{expires_at: expires},
+      strategy: [:atomic, :stream],
+      return_records?: true
+    )
+    |> Map.get(:records)
+    |> length()
+  end
+
+  @doc "Seconds a running loop's key lives without a renewal, before the loop's own `stale_after:`."
+  @spec stale_after() :: pos_integer()
+  def stale_after, do: 300
 
   @doc "This process as a lease holder: host, boot id and OS process id."
   @spec holder() :: String.t()
