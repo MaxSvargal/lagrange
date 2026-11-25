@@ -89,26 +89,28 @@ page's language, not the browser's.
 - **WHEN** it is read
 - **THEN** it holds none of the chart words of the catalogue as a literal, no `toLocaleString(undefined` call, and it reads the language from `document.documentElement.lang`
 
-### Requirement: `monitoring-console/FR-031` - each page, figure and empty state says what it means
+### Requirement: `monitoring-console/FR-031` - each figure explains itself on hover, and the labels stay short
 
-Each page SHALL open with a lead paragraph of two to four sentences that
-says what the page shows and why it matters to the business. Each KPI,
-figure tile, catalogue figure and chart SHALL show a one-sentence hint
-under its label or heading, visible without hovering. Each empty state
-SHALL say in plain words why there is nothing and whether that is good,
-normal or worth a look. Each text SHALL exist in English and in Russian,
-the Russian worded by the glossary of this change, with none of the
-loop's jargon.
+Each page SHALL show the blocks, figures and labels of the console
+prototype, as short in English as the prototype's and in Russian about
+as short, in literary Russian. Each KPI, figure tile, catalogue figure
+and chart SHALL carry a tooltip, shown on hover and on keyboard focus,
+that says in plain words for a reader who is not technical what the
+figure means and when it is worth a look. No page SHALL hold a lead
+paragraph or a hint under a label. Each empty state SHALL say in a few
+words that there is nothing. Each text SHALL exist in English and in
+Russian, the Russian worded by the glossary of this change, with none of
+the loop's jargon.
 
-#### Scenario: every page explains itself {#monitoring-console/FR-031/S1}
+#### Scenario: every figure explains itself on hover {#monitoring-console/FR-031/S1}
 - **GIVEN** the fixtures of `monitoring-console/FR-029/S2`
 - **WHEN** each of the eight pages renders in `en` and in `ru`
-- **THEN** each has one `p.lead` of two to four sentences, each `.kpi`, `.rm` tile, catalogue row and chart panel holds one `.hint`, and the texts differ between the two languages
+- **THEN** each `.kpi`, `.rm` tile, catalogue figure and chart heading holds one `.tip` with a non-empty `data-tip` and a focusable `tabindex`, no page holds a `p.lead` or a `.hint`, and the tooltips differ between the two languages
 
-#### Scenario: an empty page says why and whether that is good {#monitoring-console/FR-031/S2}
+#### Scenario: an empty page says so in a few words {#monitoring-console/FR-031/S2}
 - **GIVEN** no records at all
 - **WHEN** each page renders in `en` and in `ru`
-- **THEN** each empty panel holds its rewritten empty state from the catalogue, the Gates page's failed runs and the Waiting page's list say that this is good, and none holds the old texts "Nothing queued." or "No runs in this window."
+- **THEN** each empty panel holds its empty text from the catalogue in that language, and no empty text is longer than eight words
 
 #### Scenario: the Russian avoids the loop's jargon {#monitoring-console/FR-031/S3}
 - **GIVEN** the Russian `default.po`

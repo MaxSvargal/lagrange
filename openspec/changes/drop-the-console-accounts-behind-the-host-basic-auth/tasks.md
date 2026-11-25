@@ -37,4 +37,4 @@
 
 ## 5. Gates
 
-- [ ] 5.1 {no-behavior: gate runs} Run `mix precommit`, `mix gatehouse.openspec.check` and `openspec validate drop-the-console-accounts-behind-the-host-basic-auth --strict`. Verify: each exits 0. {tokens: 10000}
+- [x] 5.1 {no-behavior: gate runs} Run `mix precommit`, `mix gatehouse.openspec.check` and `openspec validate drop-the-console-accounts-behind-the-host-basic-auth --strict`. Verify: each exits 0. {tokens: 10000}

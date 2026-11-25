@@ -23,7 +23,7 @@ defmodule LagrangeConsoleWeb.GatesTest do
     )
   end
 
-  defp page(conn, path \\ ~p"/gates?range=1d") do
+  defp page(conn, path \\ ~p"/gates") do
     {:ok, _view, html} = conn |> live(path)
     html
   end
@@ -41,7 +41,7 @@ defmodule LagrangeConsoleWeb.GatesTest do
     row = ~s(tr[data-step="credo"][data-host="dev1"])
 
     assert text(html, "#{row} .runs") == "20"
-    assert text(html, "#{row} .fail-share") == "25 %"
+    assert text(html, "#{row} .fail-share") == "25%"
 
     failed =
       html
@@ -66,7 +66,7 @@ defmodule LagrangeConsoleWeb.GatesTest do
     html = page(conn)
     row = ~s(tr[data-step="package_tests"])
 
-    assert text(html, "#{row} .share") == "33 %"
+    assert text(html, "#{row} .share") == "33%"
     assert text(html, "#{row} .per-catch") == "50 min"
     assert count(html, "#{row} .cpu .miss") == 1
   end
@@ -75,7 +75,7 @@ defmodule LagrangeConsoleWeb.GatesTest do
     dev1 = source("dev1") |> received()
     for n <- 1..30, do: step(dev1, n, "credo", "failed", 1, "t#{n}")
     first = page(conn)
-    second = page(build_conn(), ~p"/gates?range=1d&page=2")
+    second = page(build_conn(), ~p"/gates?page=2")
 
     assert count(first, "#failed [data-failed]") == 25
     assert count(second, "#failed [data-failed]") == 5
@@ -87,7 +87,7 @@ defmodule LagrangeConsoleWeb.GatesTest do
   test "the static render waits for the connected mount", %{conn: conn} do
     dev1 = source("dev1") |> received()
     step(dev1, 5, "credo", "failed", 1, "t1")
-    html = conn |> get(~p"/gates?range=1d") |> html_response(200)
+    html = conn |> get(~p"/gates") |> html_response(200)
 
     assert html =~ "gates-loading"
     refute html =~ "data-failed"
@@ -125,29 +125,30 @@ defmodule LagrangeConsoleWeb.GatesTest do
       |> Enum.map(&LazyHTML.text/1)
 
     assert Enum.map(cells, &String.trim/1) == [
-             "dev1",
-             "compile",
+             "compile · dev1",
              "10",
-             "6",
-             "1",
-             "1",
-             "2",
-             "10 %",
-             "10 %",
+             "",
+             "10%",
              "3.0 s",
              "4.0 s",
              "20.0 s",
+             "10%",
              "1 min",
-             "75 %",
-             "12.5 s",
-             "500 MB",
+             "75%",
              "1",
-             "1 min"
+             "1 min",
+             "0.3",
+             "500"
            ]
+
+    assert html
+           |> LazyHTML.from_document()
+           |> LazyHTML.query("#{row} .outcomes")
+           |> LazyHTML.attribute("title") == ["6 passed · 1 failed · 1 cached · 2 unaffected"]
 
     mac_row = ~s(tr[data-step="compile"][data-host="mac"])
     assert text(html, "#{mac_row} .runs") == "3"
-    assert text(html, "#{mac_row} td:nth-child(17)") == "1"
+    assert text(html, "#{mac_row} .alone") == "1"
     assert count(html, "#{mac_row} .cpu .miss") == 1
     assert text(html, ".kpi.warn .v") == "2"
   end

@@ -47,10 +47,12 @@ defmodule LagrangeConsoleWeb.MachinesTest do
     assert text(html, "#{card} .status") == "online"
 
     for metric <- ~w(cpu memory disk network),
-        do: assert(count(html, ~s(#{card} [data-metric="#{metric}"] .sp[phx-hook="Chart"])) == 1)
+        do: assert(count(html, ~s(#{card} [data-metric="#{metric}"])) == 1)
+
+    assert count(html, ~s(#{card} [data-metric="cpu"] .sp[phx-hook="Chart"])) == 1
 
     lagrange = ~s(#{card} [data-actor="loop:lagrange"])
-    assert text(html, "#{lagrange} .ac") == "3 of 4 slots"
+    assert text(html, "#{lagrange} .ac") =~ "slots 3/4"
     assert count(html, "#{lagrange} [data-run]") == 3
     assert text(html, ~s(#{lagrange} [data-run="g1"])) =~ "precommit lane-1 · credo"
 
@@ -113,9 +115,9 @@ defmodule LagrangeConsoleWeb.MachinesTest do
     orchestrator = ~s(#machine-mac-max [data-actor="orchestrator:orch-1"])
     loop = ~s(#machine-mac-max [data-actor="loop:lagrange"])
     assert count(html, ~s(#{orchestrator} [data-run="a1"] [data-ends])) == 1
-    assert text(html, ~s(#{orchestrator} [data-run="a1"] .left)) == "ends in 10 min"
+    assert text(html, ~s(#{orchestrator} [data-run="a1"] .left)) =~ "in 10 min"
     assert count(html, ~s(#{loop} [data-run="t1"] [data-ends])) == 1
-    assert text(html, ~s(#{loop} [data-run="t1"] .left)) == "ends in 20 min"
+    assert text(html, ~s(#{loop} [data-run="t1"] .left)) =~ "in 20 min"
     assert count(html, ~s(#{orchestrator} [data-run="t1"])) == 0
   end
 
@@ -130,9 +132,9 @@ defmodule LagrangeConsoleWeb.MachinesTest do
     html = conn |> get(~p"/") |> html_response(200)
 
     actor = ~s(#machine-dev1 [data-actor="loop:lagrange"])
-    assert text(html, "#{actor} .ac") == "24 of 24 slots"
-    assert count(html, "#{actor} > ul.runs > li") == 5
-    for n <- 20..24, do: assert(count(html, ~s(#{actor} > ul.runs [data-run="t#{n}"])) == 1)
+    assert text(html, "#{actor} .ac") == "24 tasks · slots 24/24"
+    assert count(html, "#{actor} > ol.runs > li") == 5
+    for n <- 20..24, do: assert(count(html, ~s(#{actor} > ol.runs [data-run="t#{n}"])) == 1)
     assert text(html, "#{actor} details.more summary") == "+19 more running"
     assert count(html, "#{actor} details.more li") == 19
   end
@@ -155,17 +157,15 @@ defmodule LagrangeConsoleWeb.MachinesTest do
     html = conn |> get(~p"/machines/dev1") |> html_response(200)
     assert {:ok, _view, _html} = live(conn, ~p"/machines/dev1")
 
-    disk = ~s(#disks [data-mount="/srv"])
-    assert text(html, "#{disk} .free") == "268 GB free"
-    assert text(html, "#{disk} .full") == "full in about 41 days"
+    assert text(html, "#disks .l") =~ "/srv"
+    assert text(html, "#disks .s") =~ "268 GB free"
+    assert text(html, "#disks .s") =~ "full in ~41 d"
     assert text(html, "#facts [data-fact=cores]") =~ "16"
-    assert count(html, "#chart-load") == 1
-    assert text(html, "#chart-load h2") =~ "16 cores"
+    assert text(html, "#kpi-load .s") =~ "saturated above 16"
+    assert count(html, ~s(#m-load[data-plot*="16 cores"])) == 1
 
-    for id <- ~w(chart-cpu chart-memory chart-network chart-run-queue),
-        do: assert(count(html, "##{id}") == 1)
-
-    assert text(html, "#cpu-by-mode") =~ "not collected"
+    for id <- ~w(m-cpu m-memory m-disk m-network m-beam m-gantt),
+        do: assert(count(html, "##{id}[phx-hook=Chart]") == 1)
   end
 
   test "the agents of one host are one card with its slot pool and every repository's loop", %{
@@ -189,7 +189,7 @@ defmodule LagrangeConsoleWeb.MachinesTest do
     assert count(html, "[id^=machine-]") == 1
     card = "#machine-dev1"
     assert text(html, "#{card} [data-pool]") =~ "warm-slot pool"
-    assert text(html, ~s(#{card} [data-actor="loop:lagrange"] .ac)) == "1 of 12 slots"
+    assert text(html, ~s(#{card} [data-actor="loop:lagrange"] .ac)) == "1 task · slots 1/12"
     assert count(html, ~s(#{card} [data-actor="loop:resher"])) == 1
     assert count(html, ~s([data-actor="loop:379867.fornex.cloud/lagrange"])) == 0
     assert count(html, ~s(#{card} [data-actor="loop:resher"] [data-quiet])) == 0
@@ -230,7 +230,7 @@ defmodule LagrangeConsoleWeb.MachinesTest do
     html = conn |> get(~p"/") |> html_response(200)
     group = ~s(#machine-mac-lanes [data-actor="orchestrator"])
 
-    assert text(html, "#{group} .ac") == "2 running"
+    assert text(html, "#{group} .ac") == "1 task · 1 check · slots 2/2"
     gating = ~s(#{group} [data-run="mac-lanes/lagrange/lane/gating"])
     assert text(html, gating) =~ "lane/gating · precommit"
     assert count(html, "#{gating} [data-ends]") == 1

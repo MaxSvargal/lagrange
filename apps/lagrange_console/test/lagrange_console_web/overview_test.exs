@@ -31,9 +31,9 @@ defmodule LagrangeConsoleWeb.OverviewTest do
 
     queue = ~s(#landing [data-repo="lagrange"])
     assert text(html, "#{queue} [data-landing]") == "land/1118c"
-    assert text(html, "#{queue} [data-step]") == "at prepush"
-    assert text(html, "#{queue} [data-step-end]") == "ends in 21 min"
-    assert text(html, "#{queue} [data-collecting]") == "2 collecting for the next batch"
+    assert text(html, ~s(#{queue} [data-check="prepush"] [data-step])) == "10 min of ~31 min"
+    assert text(html, "#{queue} [data-step-end]") =~ "main moves ~"
+    assert count(html, ~s(#{queue} [data-collecting="2"])) == 1
   end
 
   @tag scenario: "monitoring-console/FR-008/S2"
@@ -51,11 +51,16 @@ defmodule LagrangeConsoleWeb.OverviewTest do
 
     html = conn |> get(~p"/") |> html_response(200)
 
-    lane = text(html, ~s(#timeline [data-run="t1"] .ln))
-    assert lane =~ "started #{Calendar.strftime(since, "%H:%M")}"
-    assert lane =~ "no expected end"
-    assert count(html, ~s(#timeline [data-run="t1"] b.eta)) == 0
-    assert text(html, ~s(#machine-dev1 [data-run="t1"] .left)) == "no expected end"
+    [plot] =
+      html
+      |> LazyHTML.from_document()
+      |> LazyHTML.query("#gantt")
+      |> LazyHTML.attribute("data-plot")
+
+    [item] = for a <- JSON.decode!(plot)["actors"], i <- a["items"], do: i
+    assert item["eta"] == false
+    assert item["tip"] =~ "started #{Calendar.strftime(since, "%H:%M")}, no ETA"
+    assert text(html, ~s(#machine-dev1 [data-run="t1"] .left)) == "no ETA yet"
   end
 
   test "a reported run reaches an open Overview", %{conn: conn} do
@@ -100,8 +105,7 @@ defmodule LagrangeConsoleWeb.OverviewTest do
     source("mac") |> received()
     html = conn |> get(~p"/") |> html_response(200)
 
-    assert text(html, "#deploys .pb") =~ "No deploy reported in 30 days"
-    assert text(html, "#deploys .pb") =~ "mix host.deploy"
+    assert text(html, "#deploys") =~ "none in this project"
     assert count(html, "#deploys .miss") == 0
   end
 
@@ -121,8 +125,8 @@ defmodule LagrangeConsoleWeb.OverviewTest do
     html = conn |> get(~p"/") |> html_response(200)
     checks = ~s(#landing [data-repo="lagrange"] [data-checks])
 
-    assert text(html, ~s(#{checks} [data-check="rebase"] [data-time])) == "2 min"
-    assert text(html, ~s(#{checks} [data-check="compile"] [data-time])) == "3 min"
+    assert text(html, ~s(#{checks} [data-check="rebase"] [data-time])) == "✓ 2 min"
+    assert text(html, ~s(#{checks} [data-check="compile"] [data-time])) == "✓ 3 min"
     assert text(html, ~s(#{checks} [data-current])) =~ "proof"
     assert count(html, ~s(#landing .miss)) == 0
   end
@@ -173,10 +177,8 @@ defmodule LagrangeConsoleWeb.OverviewTest do
 
     html = conn |> get(~p"/") |> html_response(200)
 
-    assert text(html, ~s(#landing [data-checks])) =~ "No entry is landing"
-
-    assert text(html, ~s(#landing [data-recent])) =~
-             "No entry left the queue in the last 24 hours"
+    assert text(html, ~s(#landing [data-repo="lagrange"] .lh)) =~ "nothing in proof"
+    assert text(html, ~s(#landing [data-recent])) =~ "none in 24 h"
 
     assert count(html, ~s(#landing .miss)) == 0
   end

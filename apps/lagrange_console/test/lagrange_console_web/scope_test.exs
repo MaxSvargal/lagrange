@@ -44,7 +44,7 @@ defmodule LagrangeConsoleWeb.ScopeTest do
 
     overview = conn |> get(~p"/") |> html_response(200)
     assert count(overview, "#machine-staging") == 0
-    assert text(overview, ~s(header .switch [aria-pressed="true"])) == "resher"
+    assert text(overview, ~s(header #project [aria-pressed="true"])) == "resher"
   end
 
   @tag scenario: "monitoring-console/FR-010/S2"
@@ -64,13 +64,15 @@ defmodule LagrangeConsoleWeb.ScopeTest do
     html = conn |> get(~p"/") |> html_response(200)
 
     seat = ~s(#machine-dev1 [data-actor="seat"])
-    assert text(html, "#{seat} .ac") == "1 running"
+    assert text(html, "#{seat} .ac") =~ "slots 1/1"
     assert count(html, "#{seat} [data-run]") == 1
     assert count(html, ~s(#{seat} [data-run="s3"])) == 1
 
     state(dev1, "account.limit/team-1", %{"status" => "known", "used" => 0.5, "window" => "week"})
     spend = conn |> get(~p"/spend") |> html_response(200)
-    assert count(spend, ~s(#limits [data-account="team-1"])) == 1
-    assert text(spend, "#limits .ph .sub") == "shared by all projects"
+    assert count(spend, ~s(#limits[data-plot*="team-1"])) == 1
+
+    assert text(spend, "#limits-panel .ph .sub") ==
+             "seats are shared, so this does not follow the project switch"
   end
 end

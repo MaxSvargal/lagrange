@@ -132,18 +132,21 @@ reader who is not technical gains the same explanation; and the English
 version stays correct by construction, because it says what the Russian
 says.
 
-Where they appear:
+Where they appear (amended by section 7 of the tasks):
 
-- **Lead paragraph**: `Layouts.app` gains a `lead` slot drawn as
-  `<p class="lead">` above the page's first panel; each page fills it
-  with two to four sentences on what the page shows and why it matters.
-- **Hint**: each KPI tile, figure tile, catalogue row and chart panel has
-  one sentence, drawn as a visible `<p class="hint">` under its label or
-  heading (small, muted, in `console.css`) and repeated as `title`. A
-  visible line, not a tooltip only, because a tooltip does not exist on a
-  phone.
-- **Empty state**: each says why there is nothing, and whether that is
-  good, bad or normal, in plain words.
+- **Labels**: the prototype's own labels, blocks and figures, as short in
+  English as the prototype's; the Russian about as short, in literary
+  Russian. Rejected: a lead paragraph above each page and a visible hint
+  under each label. Reason: in Russian they doubled each tile's height
+  and made labels overlap; the operator asked for the prototype's
+  layout.
+- **Tooltip**: each KPI tile, figure tile, catalogue figure and chart
+  heading has a `?` mark (`Parts.tip/1`, `<span class="tip" tabindex="0"
+  data-tip>`) whose bubble shows the extended text on hover and on
+  keyboard focus. A focusable mark rather than a `title`, so a phone
+  shows it on tap.
+- **Empty state**: a few words that there is nothing, as in the
+  prototype.
 
 The existing panel subtitles (`span.sub`) stay as they are in English and
 are translated plainly.

@@ -20,7 +20,16 @@ defmodule LagrangeConsole.Catalog do
     {"machines", "memory", "Memory used", {:metric, "system.memory.usage"}, @sampler},
     {"machines", "disk", "Disk use", {:metric, "system.filesystem.usage"}, @sampler},
     {"machines", "disk-size", "Disk size", {:metric, "system.filesystem.limit"}, @sampler},
-    {"machines", "network", "Network", {:metric, "system.network.io"}, nil},
+    {"machines", "load5", "Load average, 5 min", {:metric, "system.cpu.load_average.5m"},
+     @sampler},
+    {"machines", "load15", "Load average, 15 min", {:metric, "system.cpu.load_average.15m"},
+     @sampler},
+    {"machines", "cpu-mode", "CPU busy by mode", {:metric, "system.cpu.mode.utilization"},
+     @sampler},
+    {"machines", "memory-size", "Memory size", {:metric, "system.memory.limit"}, @sampler},
+    {"machines", "page-cache", "Page cache", {:metric, "system.memory.page_cache"}, @sampler},
+    {"machines", "network", "Network", {:metric, "system.network.io"}, @sampler},
+    {"machines", "uptime", "Uptime", {:metric, "system.uptime"}, @sampler},
     {"work", "task-runs", "Task runs", {:state, "loop.task_run"}, @reporter},
     {"work", "gate-runs", "Gate runs", {:state, "gate.run"},
      "Gatehouse.GateRuns, sent by #{@reporter}"},
@@ -52,7 +61,8 @@ defmodule LagrangeConsole.Catalog do
     {"delivery", "lane-starts", "Lane starts", {:event, "lane_started"}, nil},
     {"OpenSpec", "changes", "Changes", {:state, "openspec.change"}, @reporter},
     {"platform", "run-queue", "BEAM run queue", {:metric, "lagrange.beam.run_queue"},
-     "Lagrange.Observability.Telemetry"}
+     "Lagrange.Observability.Telemetry"},
+    {"platform", "processes", "BEAM processes", {:metric, "lagrange.beam.processes"}, @sampler}
   ]
 
   @doc "The state kinds the catalog names."

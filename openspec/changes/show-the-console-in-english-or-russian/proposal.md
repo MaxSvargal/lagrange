@@ -66,12 +66,11 @@ does not have.
   Russian month names, 24-hour time, a decimal comma, units spelled out
   ("12 minut" in ISO 9, not "12 min") and Russian plural forms through `ngettext`.
   The charts take their words and their language from the page.
-- **The console explains itself, in both languages.** Each page opens
-  with a short paragraph on what it shows and why it matters to the
-  business; each figure and chart has a one-sentence hint; each empty
-  state says in plain words why there is nothing and whether that is good.
-  The Russian is general literary Russian without loop jargon, by the
-  glossary in design.md.
+- **The console explains itself, in both languages.** Labels stay as
+  short as the prototype's; each figure and chart has a tooltip, shown on
+  hover and focus, that says in plain words what it means for a reader
+  who is not technical. The Russian is general literary Russian without
+  loop jargon, by the glossary in design.md.
 - **The Russian catalogue is the one Russian file in the console.** The
   `text: [allow:]` list in `.gatehouse.exs` gains exactly
   `apps/lagrange_console/priv/gettext/ru/LC_MESSAGES/*.po`; Cyrillic

@@ -48,6 +48,8 @@ defmodule LagrangeConsoleWeb.ChangesTest do
     at
   end
 
+  defp road(html), do: html |> at("#road", "data-plot") |> JSON.decode!()
+
   defp page(conn), do: conn |> get(~p"/changes") |> html_response(200)
 
   @tag scenario: "monitoring-console/FR-003/S1"
@@ -81,7 +83,7 @@ defmodule LagrangeConsoleWeb.ChangesTest do
 
     assert count(html, "#{row} .mark.ready") == 1
     assert count(html, "#{row} .mark.waiting") == 0
-    assert text(html, "#{row} .tasks") == "0 / 5"
+    assert text(html, "#{row} .tasks") == "0/5"
     assert text(html, "#{row} .approved-by") == "person"
   end
 
@@ -106,8 +108,8 @@ defmodule LagrangeConsoleWeb.ChangesTest do
     html = page(conn)
     row = ~s([data-change="d"])
 
-    assert text(html, "#{row} .spent") == "60 000"
-    assert text(html, "#{row} .estimate") == "100 000"
+    assert text(html, "#{row} .spent") == "60k"
+    assert text(html, "#{row} .estimate") == "100k"
 
     days = DateTime.diff(moment(html, row, "data-end"), DateTime.utc_now()) / 86_400
     assert_in_delta days, 1.5, 0.02
@@ -131,8 +133,9 @@ defmodule LagrangeConsoleWeb.ChangesTest do
       |> LazyHTML.attribute("data-change")
 
     assert Enum.sort(critical) == ["a", "b", "c"]
-    assert count(html, "[data-link][data-critical]") == 2
-    assert count(html, "[data-link]") == 2
+    links = road(html)["links"]
+    assert length(links) == 2
+    assert Enum.all?(links, &(List.last(&1) == 1))
   end
 
   test "a change's tokens spent come from its state once its turns expired", %{conn: conn} do
@@ -141,7 +144,7 @@ defmodule LagrangeConsoleWeb.ChangesTest do
 
     html = conn |> get(~p"/changes") |> html_response(200)
 
-    assert text(html, ~s([data-change="old"] .spent)) == "70 000"
+    assert text(html, ~s([data-change="old"] .spent)) == "70k"
   end
 
   test "the estimate chart with nothing spent is an empty state", %{conn: conn} do
@@ -150,12 +153,13 @@ defmodule LagrangeConsoleWeb.ChangesTest do
 
     html = page(conn)
 
-    assert text(html, "#estimate-actual .empty") == "No change has spent tokens yet."
-    assert count(html, "#estimate-actual [phx-hook]") == 0
+    plot = html |> at("#estAct", "data-plot") |> JSON.decode!()
+    assert plot["points"] == []
+    assert plot["words"]["empty"] == "no data in this range"
 
     paced(dev1)
-    html = page(conn)
-    assert count(html, "#estimate-actual .empty") == 0
-    assert count(html, ~s(#estimate-scatter[phx-hook="Chart"][data-plot*="scatter"])) == 1
+    plot = conn |> page() |> at("#estAct", "data-plot") |> JSON.decode!()
+    assert [%{"name" => "p", "est" => 100, "val" => 100, "done" => true}] = plot["points"]
+    assert plot["bar"] == %{"names" => ["p"], "vals" => [1.0]}
   end
 end

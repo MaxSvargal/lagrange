@@ -170,13 +170,6 @@ defmodule LagrangeConsole.Waits do
     %{opened: opened, answered: answered}
   end
 
-  @doc "`seconds` as minutes, hours or days."
-  @spec age(number() | nil) :: String.t()
-  def age(nil), do: "-"
-  def age(seconds) when seconds < 3600, do: "#{div(round(seconds), 60)} min"
-  def age(seconds) when seconds < 86_400, do: "#{round(seconds / 3600)} h"
-  def age(seconds), do: "#{Float.round(seconds / 86_400, 1)} d"
-
   defp parse(nil), do: nil
 
   defp parse(text) do

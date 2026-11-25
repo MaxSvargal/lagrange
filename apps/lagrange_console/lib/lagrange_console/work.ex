@@ -321,7 +321,7 @@ defmodule LagrangeConsole.Work do
           at != nil and (queued == nil or not DateTime.before?(at, queued)),
           do: {value["step"], at}
 
-    current = [{state.value["step"], state.changed_at}]
+    current = [{state.value["step"], parse(state.value["step_at"]) || state.changed_at}]
 
     starts =
       (points ++ current)

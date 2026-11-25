@@ -67,6 +67,9 @@ defmodule LagrangeConsoleWeb.WaitingTest do
     assert text(html, "[data-orchestrator]") == "26 orchestrator can"
     assert count(html, "#waits li[data-wait]") == 25
 
+    for chart <- ~w(wAnswer wAge wTime),
+        do: assert(count(html, ~s(##{chart}[phx-hook="Chart"])) == 1)
+
     second = conn |> get(~p"/waiting?page=2") |> html_response(200)
     assert count(second, "#waits li[data-wait]") == 5
 

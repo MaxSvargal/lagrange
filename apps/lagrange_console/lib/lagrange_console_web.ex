@@ -39,7 +39,7 @@ defmodule LagrangeConsoleWeb do
     quote do
       import Phoenix.HTML
       use Gettext, backend: LagrangeConsoleWeb.Gettext
-      alias LagrangeConsoleWeb.Layouts
+      alias LagrangeConsoleWeb.{Format, Layouts}
       unquote(verified_routes())
     end
   end
