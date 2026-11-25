@@ -158,7 +158,7 @@ CHANGE...`, kept in the entry (the stopgap's `APPROVE` and `REHEARSE`).
 accepts; the train runs the approve command for each named change once,
 in entry order, deduplicated, as commits on the train branch after the
 merges, then one rehearsal (`lagrange-rehearse` through the loop host, as
-the stopgap does) of the union of the `--rehearse` changes on the merged
+the stopgap does) of the set of D8 on the merged
 train branch, then the prepush. A failed approval holds the entries that
 named that change and rebuilds the train without them; a red rehearsal is
 a red train (D3).
@@ -207,7 +207,45 @@ changed or untracked file. A ref or worktree that stays is named once in
 the land log and changes no outcome. Refs of a red train stay: its log and
 its held entries cite them.
 
+### D8. The rehearsal set (`coding-loop/FR-870`)
+
+`land: [rehearsal_set: ARGV]` is a list with `:out` where a file's path
+goes; none set means the entries' `--rehearse` changes alone, so a package
+names no product. The flight runs it in the train's worktree after the
+approval commits, started detached as the rehearsal is, with the base the
+gate uses (`GATEHOUSE_BASE`); its exit goes to a file a later pass reads,
+in a phase `selecting` before `rehearsing`. The file holds one change per
+line and ends with the line `end`, so a killed writer is seen.
+
+Lagrange's command is `mix lagrange.land --rehearsal-set FILE` over a new
+`Ops.LoopRehearsal.rejected/2`, the list `verdict/2` builds its error from
+(`ops/lib/loop_rehearsal.ex:274`), read by both. It takes `--scope all`, as
+the prepush list does (`ops/lib/gates.ex:981`). `pending/2`
+(`ops/lib/loop_rehearsal.ex:148`) is not that set: it adds every open change
+with no record or a stale one, whatever the diff touches.
+
+- Approved changes: their approval commits touch their directories, so the
+  step names them by itself; the stopgap, which approves after the
+  rehearsal, adds them to its set by hand.
+- Archived changes: a `Change:` trailer names a change the same train
+  archives, and the step rejects it without a record in its archived
+  directory. It stays in the set; leaving it out leaves the train red
+  (Evidence). One turn serves every change (`coding-loop/FR-351`), so it
+  costs nothing.
+- Nothing computed is nothing proved: a non-zero exit, no exit, the time
+  limit `land: [rehearsal_set_s:]` (default 7200) or a file without its last
+  line holds every entry with step `rehearsal_set` and the last line of the
+  command's log. No requeue: the next train would compute the same.
+
+Rejected: entries name the set. It depends on the merged tree and on the
+other entries, which no lane sees when it is queued. Rejected: the train
+runs `mix lagrange.loop rehearse --stale`; that is `pending/2`.
+
 ## Risks / Trade-offs
+
+- Computing the set compiles the merged train before the prepush does: 22
+  minutes on 130 at load 130 when the train raises ash (Evidence). It runs
+  outside the forming step and nothing else waits for it.
 
 - A bigger train is likelier red (5 of 7 runs on 2026-11-24 were red, all
   but one at `affected`). Until bisection is built a red holds every
@@ -302,6 +340,29 @@ ends are the log's last write (its `exit=` line). Local times +0300.
   settings, no `land:` key in the file), `resher@2db917e6:mix.exs:149` (its
   pin, `6c7f0bad2`, which has the FR-155 lander and not this change),
   `resher@2db917e6:config/readonly_paths.txt:20` (the file is a person's).
+- Train 24, MEASURED 2026-11-25 from `/home/dev2/orch/prepush-train24-1124.log`:
+  red at `loop.rehearsal` after 3.9 s (line 1580), naming changes without a
+  record for lib tree 0a04f4b0; its entry's hand-written list had 14 names,
+  and `/home/dev1/lanes/t24fix-1125.md` counts 28 the step judges on
+  land/train24-1124 (the other 14 were edited or named by lane/mega-1124,
+  approved by the train after its rehearsal, or approved by
+  land/approve-lg-1125).
+- Train 23 went red earlier, at `openspec.check` (`citations`,
+  `/home/dev2/orch/train23-1124.out`), and never reached the step. Its five
+  entries had an empty list, and `/home/dev1/lanes/t23fix-1125.md` ran the
+  step on their trial merge: 5 changes at scope touched, 6 at scope `all`,
+  because land/train14-1124 edits
+  `packages/lagrange_loop/lib/lagrange/loop/runner.ex`. Requeued as train 26
+  with a list set by hand.
+- MEASURED 2026-11-25 with the stopgap's own computation
+  (`rehset-1125`, `/home/dev2/orch/rehset.exs`, 23:54Z to 00:16Z, load 130) as
+  a dry run over those five branches: lib tree 6f5858c4, 7 changes by the
+  step and 3 by the approvals, 9 in all. In that worktree, with the records
+  of the other 8 written, the step still rejects the archived
+  `bind-drawn-pages-to-the-generated-backend`; with its record too it passes.
+- The stopgap computes the set in the background and holds the train on a
+  failure: `bridge@4c9c4804ac1c:/home/dev2/orch/trainq.sh:94`, `:103` and
+  `:122` (283 lines).
 - On the base, the lander proves each entry alone:
   `packages/gatehouse_openspec/lib/gatehouse/open_spec/land.ex:239`
   (`Steps.gate` inside `land/4`), and the watch starts no lander:

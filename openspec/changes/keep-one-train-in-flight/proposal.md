@@ -66,6 +66,17 @@ Evidence):
 - A train whose push of main was refused was logged as landed, and the
   merged `train/` and `land/` refs of landed trains stayed on the remote.
 
+Amended again 2026-11-25: the train computes its rehearsal set. The
+stopgap rehearsed only what a person wrote in an entry, while the prepush
+step `loop.rehearsal` judges what the merged diff and its `Change:`
+trailers name (`ops/lib/loop_rehearsal.ex:244`), and no entry holds that:
+one lane's edit of `runner.ex` makes the step judge the other lanes'
+changes too. Train 24 went red on it with 14 of 28 named changes not
+rehearsed, and train 23's branches would have (design.md, Evidence).
+`coding-loop/FR-266` covers only `mix lagrange.land`, which rehearses
+inside its own landing (`ops/lib/land_batch.ex:319`), not a train of the
+queue.
+
 ## What Changes
 
 - **One train in flight per repository (`coding-loop/FR-848`).** Queue,
@@ -92,9 +103,14 @@ Evidence):
 - **Approvals and rehearsals once per train (`coding-loop/FR-852`).** The
   train commits the approvals its entries name, deduplicated, through the
   product's approve command of `land: [approve:]`, and runs one
-  rehearsal of the union of the changes they name, both on the merged
+  rehearsal of the set of `coding-loop/FR-870`, both on the merged
   train branch before its prepush. The rehearsal runs outside the forming
   step, whose next pass collects its exit.
+- **The train computes its rehearsal set (`coding-loop/FR-870`).** Through
+  the product's command of `land: [rehearsal_set:]`, run on the merged
+  train after its approvals: for Lagrange the changes `loop.rehearsal`
+  rejects there, with the entries' `--rehearse` changes. A set that cannot
+  be computed holds the train, with no prepush.
 - **A metric (`coding-loop/FR-853`).** `prepush_runs_per_landed_lane`,
   lower is better, in `mix gatehouse.land status` and in the flow group
   of the delivery vitals (`print-the-delivery-vitals-and-alert-on-thresholds`).
@@ -110,8 +126,8 @@ None.
 
 ### Modified Capabilities
 
-- `landing`: ADDED `coding-loop/FR-848` to `coding-loop/FR-853` and
-  `coding-loop/FR-862`.
+- `landing`: ADDED `coding-loop/FR-848` to `coding-loop/FR-853`,
+  `coding-loop/FR-862` and `coding-loop/FR-870`.
 
 ## Non-Goals
 
@@ -159,6 +175,9 @@ None.
   carries the figure.
 - lagrange_ops: `mix lagrange.land --batch`, `--prepush` and `--train`
   take and release the flight.
-- `./.gatehouse.exs`: `land: [settle_s: 300, max_wait_s: 1200]`.
+- lagrange_ops: `Ops.LoopRehearsal.rejected/2` and `mix lagrange.land
+  --rehearsal-set FILE`.
+- `./.gatehouse.exs`: `land: [settle_s: 300, max_wait_s: 1200,
+  rehearsal_set: ["mix", "lagrange.land", "--rehearsal-set", :out]]`.
 - docs: `docs/agents/gates.md` (the landing paragraph), the orchestrator
   skill's train section.
