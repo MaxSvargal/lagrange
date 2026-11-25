@@ -67,6 +67,11 @@ defmodule Lagrange.Examples.ProductTest do
           register: false
       end
 
+      defmodule #{@fx}.MatrixSuite do
+        use ExUnit.Case, register: false
+        use Lagrange.Examples.Matrix, domain: #{@fx}.Domain, product: Lagrange.Resource.Test.ExamplesProduct
+      end
+
       defmodule #{@fx}.Missing do
         @behaviour Lagrange.Examples.Product
         defdelegate tenant(opts), to: Lagrange.Resource.Test.ExamplesProduct
@@ -108,6 +113,16 @@ defmodule Lagrange.Examples.ProductTest do
         resource |> Module.split() |> Enum.join(),
         Macro.camelize("#{action}")
       ])
+
+  @tag subject: "testing/FR-1271/a-derived-test-carries-its-declaration"
+  test "a derived example and a derived matrix carry their declaration as a tag",
+       %{entry: entry, suite: suite} do
+    for module <- [companion(suite, entry, :record), Module.concat([@fx, "MatrixSuite"])] do
+      tags = for test <- module.__ex_unit__().tests, do: test.tags
+      assert [_ | _] = tags
+      for tag <- tags, do: assert(tag.derived == inspect(entry))
+    end
+  end
 
   @tag scenario: "verification/FR-1233/S1"
   test "a product's own member runs the base, and another company's clerk is refused",

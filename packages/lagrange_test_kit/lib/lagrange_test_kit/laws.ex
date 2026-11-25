@@ -3,7 +3,8 @@ defmodule LagrangeTestKit.Laws do
   `use LagrangeTestKit.Laws, domains: [Domain]` in a test module runs, for
   each resource of the domains, every law of every kit that covers an
   extension the resource uses (`testing/FR-1267`), one test per law tagged
-  with its subject key `"<Resource>/<law key>"`. The module names no kit:
+  with its subject key `"<Resource>/<law key>"` and, as `derived:`, its declaration
+  (`testing/FR-1271`). The module names no kit:
   kits are found by `LagrangeTestKit.Kit`.
   """
   @moduledoc tier: :public
@@ -19,6 +20,7 @@ defmodule LagrangeTestKit.Laws do
         quote do
           @tag subject: unquote(law.subject)
           @tag requirement: unquote(law.requirement)
+          @tag derived: unquote(inspect(law.declaration))
           test unquote("#{law.subject} (#{inspect(law.kit)})") do
             LagrangeTestKit.Laws.run!(
               unquote(law.declaration),

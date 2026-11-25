@@ -9,12 +9,15 @@ defmodule Gatehouse.Tests.Recorder do
   A file holding `machine_global` and plain tests passes in two lanes, each excluding the other's
   part, and is recorded once both parts have passed. A file every test of which was excluded or
   skipped is recorded as a skip, which `mix gatehouse.affected` does not select again and which is
-  never a closure miss. Every file whose tests ran and none failed, `machine_global` ones too, has
+  never a closure miss. A file some of whose derived tests the run left out (`testing/FR-1271`) records neither a pass
+  nor a time. Every file whose tests ran and none failed, `machine_global` ones too, has
   its modules' wall time recorded (`Gatehouse.Tests.Store.record_duration/4`); each test that
   passed or failed has its own (`Gatehouse.Tests.Store.record_test_durations/3`) and one run in
   its week (`Gatehouse.Tests.FlakeRate.record_runs/3`).
   """
   use GenServer
+
+  alias Gatehouse.Tests.Derived
 
   @doc """
   Holds the test VM under `Gatehouse.Ceiling` with the heap cap
@@ -32,9 +35,15 @@ defmodule Gatehouse.Tests.Recorder do
       "GIT_CONFIG_NOSYSTEM" => "1"
     })
 
-    if System.get_env("GATEHOUSE_TEST_PASSES") do
-      formatters = ExUnit.configuration()[:formatters] || [ExUnit.CLIFormatter]
-      ExUnit.configure(formatters: formatters ++ [__MODULE__])
+    if path = System.get_env("GATEHOUSE_TEST_PASSES") do
+      configuration = ExUnit.configuration()
+      formatters = configuration[:formatters] || [ExUnit.CLIFormatter]
+      run = path |> File.read!() |> :erlang.binary_to_term()
+
+      ExUnit.configure(
+        formatters: formatters ++ [__MODULE__],
+        exclude: Keyword.get(configuration, :exclude, []) ++ Derived.exclude(run)
+      )
     end
 
     :ok
@@ -66,6 +75,7 @@ defmodule Gatehouse.Tests.Recorder do
     {:noreply,
      acc
      |> note(tags[:file], outcome, tags[:machine_global])
+     |> narrow(tags)
      |> time_test(test, outcome)
      |> fail(test, outcome)}
   end
@@ -126,6 +136,15 @@ defmodule Gatehouse.Tests.Recorder do
     elapsed = System.monotonic_time(:millisecond) - started
     %{acc | times: Map.update(acc.times, Path.expand(file), elapsed, &(&1 + elapsed))}
   end
+
+  # A file with a derived test left out proves only a part of itself.
+  defp narrow(acc, %{file: file} = tags) when is_binary(file) do
+    if Derived.skipped?(acc.run, tags),
+      do: put_in(acc.files[Path.expand(file)][:narrowed?], true),
+      else: acc
+  end
+
+  defp narrow(acc, _tags), do: acc
 
   defp note(acc, nil, _outcome, _machine_global), do: acc
 
@@ -189,6 +208,7 @@ defmodule Gatehouse.Tests.Recorder do
     end
 
     for {file, entry} <- files,
+        not narrowed?(entry),
         entry.passed > 0 and entry.failed == 0,
         ms = times[file] do
       tier = if "global" in entry.parts, do: :machine_global, else: :plain
@@ -223,6 +243,7 @@ defmodule Gatehouse.Tests.Recorder do
     store = run.store
 
     for {file, entry} <- files,
+        not narrowed?(entry),
         entry.failed == 0,
         entry.passed > 0,
         key = run.keys[file] do
@@ -232,6 +253,7 @@ defmodule Gatehouse.Tests.Recorder do
     end
 
     for {file, entry} <- files,
+        not narrowed?(entry),
         entry.failed + entry.passed == 0,
         entry.skipped > 0,
         "global" not in entry.parts,
@@ -239,6 +261,8 @@ defmodule Gatehouse.Tests.Recorder do
       Gatehouse.Tests.Store.record_skip(store, key)
     end
   end
+
+  defp narrowed?(entry), do: Map.get(entry, :narrowed?, false)
 
   # A file part that failed gets a failure record, and a part that passed
   # with no failure loses it (`testing/FR-1073`). By path, so a fix that

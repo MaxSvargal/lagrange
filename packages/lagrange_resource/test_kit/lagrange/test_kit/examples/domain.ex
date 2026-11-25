@@ -178,6 +178,7 @@ if Mix.env() == :test do
         for meta <- examples do
           quote do
             @tag subject: unquote(meta.key)
+            @tag derived: unquote(inspect(resource))
             test unquote(Atom.to_string(meta.name)), context do
               Lagrange.Examples.Domain.run(__MODULE__, unquote(meta.name), context)
             end

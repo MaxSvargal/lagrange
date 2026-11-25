@@ -54,6 +54,7 @@ if Mix.env() == :test do
 
           quote do
             @tag subject: unquote(key)
+            @tag derived: unquote(inspect(resource))
             test unquote(key) do
               Lagrange.Examples.Matrix.assert!(unquote(resource), unquote(opts))
             end

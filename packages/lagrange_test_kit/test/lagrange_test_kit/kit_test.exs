@@ -27,6 +27,7 @@ defmodule LagrangeTestKit.KitTest do
     subjects = tests |> Enum.map(& &1.tags.subject) |> Enum.sort()
 
     assert subjects == ["KitTest.Entry/actions_read_back", "KitTest.Entry/strict_holds"]
+    assert Enum.uniq(Enum.map(tests, & &1.tags.derived)) == ["KitTest.Entry"]
 
     for test <- tests, do: apply(LedgerLaws, test.name, [%{}])
 
