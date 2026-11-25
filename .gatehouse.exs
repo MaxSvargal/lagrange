@@ -178,10 +178,13 @@
       Gatehouse.OpenSpec.ReviewScope
     ]
   ],
+  # The lander proves a queued lane on the check host's seats (coding-loop/FR-682).
+  land: [proof: :remote],
   loop: [
     session_tokens: 400_000,
     finish: [critical: ["mix gatehouse.mutate"]],
     read_only: ["openspec_check"],
+    after_landing: [["mix", "gatehouse.seat.install"]],
     staging: [
       host: "dev-server",
       release: [
