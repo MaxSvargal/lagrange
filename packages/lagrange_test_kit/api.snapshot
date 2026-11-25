@@ -46,6 +46,9 @@ fun LagrangeTestKit.Database.url_for/3
 fun LagrangeTestKit.Env.with_env/1
 fun LagrangeTestKit.Events.listen/1
 fun LagrangeTestKit.Fixtures.once/2
+fun LagrangeTestKit.HandLines.count/2
+fun LagrangeTestKit.HandLines.over/2
+fun LagrangeTestKit.HandLines.write/2
 fun LagrangeTestKit.Kit.all/0
 fun LagrangeTestKit.Kit.check/0
 fun LagrangeTestKit.Kit.check/1
@@ -77,6 +80,8 @@ fun LagrangeTestKit.Queries.capture_queries/1
 fun LagrangeTestKit.Queries.capture_queries/2
 fun LagrangeTestKit.Queries.trace_queries/1
 fun LagrangeTestKit.Queries.trace_queries/2
+fun LagrangeTestKit.Refusals.assert_forbidden/1
+fun LagrangeTestKit.Refusals.assert_invalid/2
 fun LagrangeTestKit.Shares.capacities/0
 fun LagrangeTestKit.Shares.capacities/1
 fun LagrangeTestKit.Shares.claim/1
@@ -116,11 +121,13 @@ module LagrangeTestKit.Database
 module LagrangeTestKit.Env
 module LagrangeTestKit.Events
 module LagrangeTestKit.Fixtures
+module LagrangeTestKit.HandLines
 module LagrangeTestKit.Kit
 module LagrangeTestKit.Lanes
 module LagrangeTestKit.Laws
 module LagrangeTestKit.Owner
 module LagrangeTestKit.Queries
+module LagrangeTestKit.Refusals
 module LagrangeTestKit.Shares
 module LagrangeTestKit.SourceRules.FormRecovery
 module LagrangeTestKit.SourceRules.JourneyWaits
@@ -129,3 +136,5 @@ module LagrangeTestKit.SourceRules.SmokeFiles
 module LagrangeTestKit.TenantIsolation
 module LagrangeTestKit.Tiers
 module LagrangeTestKit.Within
+module Mix.Tasks.LagrangeTestKit.HandLines
+task lagrange_test_kit.hand_lines
