@@ -1,6 +1,6 @@
 # SCR-001: coding-loop/FR-599/S2 names a failed step `test`, and the lander's steps are `handback` and `prepush`
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; S2 names the step `prepush`, the step whose test run fails.
 
@@ -71,6 +71,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (running ~/orch/landfix-work/accept.sh of lane landfix-1125)
+Date: 2026-11-25
+Rationale: as recommended; the requirement text now matches the behaviour carried from land/train-1121L-1122 and its tests; contained. Replacement text applied to the change spec.

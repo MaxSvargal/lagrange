@@ -1,6 +1,6 @@
 # SCR-002: deployment/FR-443 holds main whenever it differs from green, and deployment/FR-303/S2 forwards main from a mirror with no green
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; FR-443 holds `main` only when the mirror has a `green` that names another commit, so a mirror without `green` forwards `main` as `deployment/FR-303` says.
 
@@ -74,6 +74,6 @@ Capabilities affected: deployment
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (running ~/orch/landfix-work/accept.sh of lane landfix-1125)
+Date: 2026-11-25
+Rationale: as recommended; the requirement text now matches the behaviour carried from land/train-1121L-1122 and its tests; contained. Replacement text applied to the change spec.
