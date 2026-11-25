@@ -2,7 +2,10 @@ Approved by the operator on 2026-11-25 ("apply all the optimizations", answering
 
 ## 1. The cut and the bound (`testing/FR-1508`)
 
-- [ ] 1.1 Write `testing/FR-1508/S1` and `S3` first in `packages/gatehouse/test/gatehouse/tests/machine_global_cut_test.exs` (`async: true`) with the fake table and recorded-durations project of `step_queue_test.exs`; S1 is red on the base, where the count is two. Then read the count from the table (design D1). Verify S1, S3, `step_queue_test.exs` and `small_item_merge_test.exs`. Oracle: a count read from `serial_partitions/1` alone passes S3 and fails S1. {tokens: 30000}
+- [x] 1.1 Write `testing/FR-1508/S1` and `S3` first in `packages/gatehouse/test/gatehouse/tests/machine_global_cut_test.exs` (`async: true`) with the fake table and recorded-durations project of `step_queue_test.exs`; S1 is red on the base, where the count is two. Then read the count from the table (design D1). Verify S1, S3, `step_queue_test.exs` and `small_item_merge_test.exs`. Oracle: a count read from `serial_partitions/1` alone passes S3 and fails S1. {tokens: 30000}
+  Verified: 2026-11-25, S1 red on the base (two items), S1 and S3 pass; step_queue, small_item_merge and item_floor pass.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/lanes.ex -- `machine_global_partitions/2` answers the `serial_partitions/1` count alone
+  Caught-by: packages/gatehouse/test/gatehouse/tests/machine_global_cut_test.exs -- "a table of four cuts a rank into four items"
 - [ ] 1.2 After 1.1, write `testing/FR-1508/S2` first in the same file; red while the queue starts every machine-global item a slot frees for. Then add the at-once bound (design D2). Verify S2 and the tests of 1.1. Oracle: a bound counted over all items, not machine-global ones, fails S2's start-on-end assertion. {tokens: 30000}
 
 ## 2. Axonn

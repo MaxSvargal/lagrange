@@ -74,6 +74,9 @@ defmodule Gatehouse.Tests.Lanes do
     @doc "How many partitions a partitioned lane splits into, pinned; `nil` for one a running lane."
     @callback partitions() :: pos_integer() | nil
 
+    @doc "How many machine-global items a rank of the serial lane is cut into, and run at once; two without it."
+    @callback machine_global_partitions() :: pos_integer()
+
     @doc "How many test cases each lane runs at once, pinned; `nil` leaves it to `Gatehouse.Budget`."
     @callback cases() :: pos_integer() | nil
 
@@ -93,6 +96,7 @@ defmodule Gatehouse.Tests.Lanes do
                         named_lanes: 2,
                         at_once: 0,
                         partitions: 0,
+                        machine_global_partitions: 0,
                         cases: 0,
                         db_connections: 0,
                         ports: 0
@@ -2194,8 +2198,8 @@ defmodule Gatehouse.Tests.Lanes do
   `Gatehouse.Tests.Risk.pooled/0`, handed out when it starts; with no serial
   lane, a directory's machine-global files of a rank are one item of their
   own with no partition. A lane with no file is dropped; the serial lane
-  takes only the machine-global files, by name, in at most #{@machine_global}
-  partitions. Every lane gets the budget's `--max-cases`. It prints the
+  takes only the machine-global files, by name, in at most the table's
+  `machine_global_partitions/0`, or #{@machine_global} (`testing/FR-1508`). Every lane gets the budget's `--max-cases`. It prints the
   step's predicted wall time and keeps it for the step's bound.
   """
   def affected_lanes(table, root, selection), do: affected_lanes(table, root, selection, [])
@@ -2256,7 +2260,7 @@ defmodule Gatehouse.Tests.Lanes do
         {count, args, tier} =
           case table.split(name) do
             :serial ->
-              {min(serial_partitions(partitions), @machine_global), held, :machine_global}
+              {machine_global_partitions(table, partitions), held, :machine_global}
 
             _plain ->
               {nil, args ++ held, :plain}
@@ -2554,6 +2558,11 @@ defmodule Gatehouse.Tests.Lanes do
 
   defp with_max_cases(args, cases) do
     if "--max-cases" in args, do: args, else: args ++ ["--max-cases", "#{cases}"]
+  end
+
+  defp machine_global_partitions(table, partitions) do
+    default = min(serial_partitions(partitions), @machine_global)
+    call(table, :machine_global_partitions, [], default)
   end
 
   defp serial_partitions(1), do: 1
