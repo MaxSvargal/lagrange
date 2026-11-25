@@ -29,7 +29,10 @@ defmodule Lagrange.Tenancy.LifecycleTest do
       assert {:error, :tenant_provisioning} = Scope.for_tenant(tenant)
     end
 
-    @tag subject: "Lagrange.Tenancy/suspended-tenant-refused-tenant-suspended"
+    @tag subject: [
+           "Lagrange.Tenancy/suspended-tenant-refused-tenant-suspended",
+           "Lagrange.Tenancy/new-scope-built-suspended-tenant"
+         ]
     test "a suspended tenant is refused with :tenant_suspended", %{admin: admin} do
       tenant = Generators.Tenancy.active_tenant()
       {:ok, tenant} = Tenancy.suspend_tenant(tenant, "non-payment", actor: admin)
