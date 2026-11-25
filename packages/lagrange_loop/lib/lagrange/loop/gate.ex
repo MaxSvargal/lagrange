@@ -148,6 +148,7 @@ defmodule Lagrange.Loop.Gate do
     log = write_log(out, gate, tree, opts)
 
     check
+    |> routed_stop(out)
     |> Map.update!(:findings, fn found -> Enum.map(found, &Map.put(&1, :log, log)) end)
     |> Map.merge(%{
       tree: tree,
@@ -227,8 +228,7 @@ defmodule Lagrange.Loop.Gate do
                   seat: seat.name
                 })
 
-            out = line <> "\n" <> out
-            {Map.put(parse(out, status), :seat, seat.name), out, status}
+            {Map.put(parse(out, status), :seat, seat.name), line <> "\n" <> out, status}
 
           {:refused, said, reason} ->
             {check, out, status} = recorded(local, kind)
@@ -424,6 +424,15 @@ defmodule Lagrange.Loop.Gate do
   defp capture(line, regex) do
     with [_, found] <- Regex.run(regex, line), do: found
   end
+
+  # A routed check was parsed without the log's first line, the route's.
+  defp routed_stop(%{stop: stop} = check, out),
+    do: %{
+      check
+      | stop: %{stop | route: out |> String.split("\n", parts: 2) |> hd() |> predicted()}
+    }
+
+  defp routed_stop(check, _out), do: check
 
   # What the route line expected of the seat it chose: `SEAT N s`.
   defp predicted("route " <> _ = line) do

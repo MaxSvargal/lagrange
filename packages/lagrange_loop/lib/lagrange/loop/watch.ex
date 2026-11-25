@@ -26,8 +26,8 @@ defmodule Lagrange.Loop.Watch do
 
   alias Gatehouse.OpenSpec.{Escalation, Metadata, Roadmap, Tree}
   alias Lagrange.Loop.{Batch, Claims, Config, Crashes, Delivery, Gc, Git, Handback, Inbox, Locks}
-  alias Lagrange.Loop.{MachineParks, Pin, PriorityHold, Reap, Refusals, Slot, Spend, Stalls}
-  alias Lagrange.Loop.{StreamCost, Tasks}
+  alias Lagrange.Loop.{Pin, PriorityHold, Reap, Refusals, Slot, Spend, Stalls, StreamCost, Tasks}
+  alias Lagrange.Loop.MachineParks
   alias Lagrange.Loop.Store.{Event, Hold, Loop, TaskRun}
 
   @type row :: %{
@@ -1137,12 +1137,7 @@ defmodule Lagrange.Loop.Watch do
   @oom "Failed with result 'oom-kill'"
   @unit "lagrange-loop-"
   @answer_unit "lagrange-answer-"
-  @wait_ran_out 75
-  @restart [
-    "RestartForceExitStatus=#{@wait_ran_out}",
-    "StartLimitBurst=4",
-    "StartLimitIntervalSec=infinity"
-  ]
+  @restart ["RestartForceExitStatus=75", "StartLimitBurst=4", "StartLimitIntervalSec=infinity"]
   @passed ~w(PATH HOME MIX_ENV LAGRANGE_LOOP_HOST LAGRANGE_LOOP_DATABASE_URL GATEHOUSE_ACTOR)
 
   # `{ran, resume, exhausted}`: the changes a code loop ran, refused loops aside
@@ -2045,7 +2040,7 @@ defmodule Lagrange.Loop.Watch do
     try do
       runner.(root, kind, changes, opts)
     catch
-      :exit, {:shutdown, @wait_ran_out} = wait when unit? ->
+      :exit, {:shutdown, 75} = wait when unit? ->
         exit(wait)
 
       how, reason when how in [:error, :exit] ->
