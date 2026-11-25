@@ -92,19 +92,34 @@ defmodule Gatehouse.RuleChecks do
     end
   end
 
-  @doc "Whether `name` is a loadable Spark verifier module."
+  @doc "Whether `name` is a Spark verifier module, loaded or on the code path."
   @spec verifier?(String.t()) :: boolean()
   def verifier?(name) do
-    with true <- Regex.match?(@module, name),
-         module = Module.concat([name]),
-         true <- Code.ensure_loaded?(module) do
-      module.module_info(:attributes)
-      |> Keyword.get_values(:behaviour)
-      |> List.flatten()
-      |> Enum.member?(Spark.Dsl.Verifier)
-    else
-      _ -> false
+    Regex.match?(@module, name) and Spark.Dsl.Verifier in behaviours("Elixir." <> name)
+  end
+
+  # A name off the code path is never made an atom.
+  defp behaviours(name) do
+    attributes =
+      case :code.where_is_file(String.to_charlist(name <> ".beam")) do
+        :non_existing -> loaded(name)
+        beam -> attributes(beam)
+      end
+
+    attributes |> Keyword.get_values(:behaviour) |> List.flatten()
+  end
+
+  defp attributes(beam) do
+    case :beam_lib.chunks(beam, [:attributes]) do
+      {:ok, {_module, [attributes: attributes]}} -> attributes
+      _unreadable -> []
     end
+  end
+
+  defp loaded(name) do
+    String.to_existing_atom(name).module_info(:attributes)
+  rescue
+    _not_loaded -> []
   end
 
   @doc "The names that resolve in the project at `root`: gate steps, source rules and `boundary`."

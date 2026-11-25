@@ -17,7 +17,7 @@ defmodule Gatehouse.Doctests do
 
   @behaviour Gatehouse.Check
 
-  alias Gatehouse.{Config, Finding}
+  alias Gatehouse.{CompiledApps, Config, Finding}
 
   @defaults [projects: [], listed: []]
 
@@ -56,27 +56,20 @@ defmodule Gatehouse.Doctests do
   end
 
   defp units(root, settings) do
-    for {dir, app} <- projects(root, settings[:projects]) do
+    for app <- CompiledApps.list(root, settings[:projects]) do
+      glob = Path.join(app.dir, "test/**/*_test.exs") |> String.replace_prefix("./", "")
+
       %{
-        package: Path.relative_to(dir, root),
-        beams: Path.wildcard(Path.join([Mix.Project.build_path(), "lib", app, "ebin/*.beam"])),
+        package: app.dir,
+        beams: app.beams,
         tests:
           for(
-            path <- Path.wildcard(Path.join(dir, "test/**/*_test.exs")),
-            do: {Path.relative_to(path, root), File.read!(path)}
+            rel <- Gatehouse.SourceRules.listed(root, [glob], excluded: true),
+            do: {rel, File.read!(Path.join(root, rel))}
           ),
         listed: settings[:listed]
       }
     end
-  end
-
-  defp projects(root, []), do: [{root, to_string(Mix.Project.config()[:app])}]
-
-  defp projects(root, globs) do
-    for glob <- globs,
-        dir <- Path.wildcard(Path.join(root, glob)),
-        File.regular?(Path.join(dir, "mix.exs")),
-        do: {dir, Path.basename(dir)}
   end
 
   @doc "The findings of one package: its impure doctests and its examples no doctest runs."
@@ -93,7 +86,7 @@ defmodule Gatehouse.Doctests do
       end
 
     for {module, found} <- Enum.sort_by(examples, &inspect(elem(&1, 0))),
-        finding <- judge(unit, module, found, run[module]),
+        finding <- judge(unit, module, found, run[inspect(module)]),
         do: finding
   end
 
@@ -295,7 +288,7 @@ defmodule Gatehouse.Doctests do
 
     doctest = %{
       file: file,
-      module: Module.concat(full),
+      module: Enum.join(full, "."),
       only: opts[:only],
       except: opts[:except] || []
     }

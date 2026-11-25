@@ -13,28 +13,15 @@ defmodule Gatehouse.DslExamples do
 
   @behaviour Gatehouse.Check
 
-  alias Gatehouse.{Config, Finding}
+  alias Gatehouse.{CompiledApps, Config, Finding}
 
   @impl true
   def findings(root) do
     globs = :dsl_examples |> Config.section(root) |> Keyword.validate!(projects: [])
 
-    for {name, app} <- projects(root, globs[:projects]),
-        beams = Path.wildcard(Path.join([Mix.Project.build_path(), "lib", app, "ebin/*.beam"])),
-        finding <- check(name, beams),
+    for app <- CompiledApps.list(root, globs[:projects]),
+        finding <- check(app.dir, app.beams),
         do: finding
-  end
-
-  defp projects(_root, []) do
-    app = to_string(Mix.Project.config()[:app])
-    [{app, app}]
-  end
-
-  defp projects(root, globs) do
-    for glob <- globs,
-        dir <- Path.wildcard(Path.join(root, glob)),
-        File.regular?(Path.join(dir, "mix.exs")),
-        do: {Path.relative_to(dir, root), Path.basename(dir)}
   end
 
   @doc "The findings of `package`, whose compiled modules are `beams`."
