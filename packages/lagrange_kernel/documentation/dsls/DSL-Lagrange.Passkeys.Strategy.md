@@ -19,6 +19,15 @@ Sign in with a passkey through WebAuthn conditional mediation.
 
 
 
+### Examples
+```
+passkey do
+  passkey_resource MyApp.Accounts.Passkey
+  challenge_resource MyApp.Accounts.PasskeyChallenge
+end
+
+```
+
 
 
 

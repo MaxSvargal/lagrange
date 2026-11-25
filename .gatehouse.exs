@@ -239,6 +239,8 @@
   ],
   # verification/FR-1251: each package's doctests, read from its compiled modules.
   doctests: [projects: ["packages/*"]],
+  # verification/FR-1249: each package's public Spark extensions, read from its compiled modules.
+  dsl_examples: [projects: ["packages/*"]],
   heavy_run: [docker_free_floor: 3_000_000_000],
   # The Mac's DHCP host name reads as "192"; name its seat (testing/FR-1348). dev1 keeps its host name.
   heavy: [seat: if(match?({:unix, :darwin}, :os.type()), do: "mac")],

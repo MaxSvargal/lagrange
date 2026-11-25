@@ -54,6 +54,16 @@ defmodule Lagrange.Resource.Effects do
   @effects %Spark.Dsl.Section{
     name: :effects,
     describe: "Side effects of this resource's actions, run from the outbox.",
+    examples: [
+      """
+      effects do
+        effect :send_invitation,
+          on: [:invite, :reissue],
+          run: MyApp.Accounts.Effects.SendInvitation,
+          retry: 5
+      end
+      """
+    ],
     entities: [@effect]
   }
 

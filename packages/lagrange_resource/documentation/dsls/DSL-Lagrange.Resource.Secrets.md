@@ -26,6 +26,15 @@ Attributes this resource keeps encrypted at rest.
  * [secret](#secrets-secret)
 
 
+### Examples
+```
+secrets do
+  secret :api_key
+  secret :settings
+end
+
+```
+
 
 
 

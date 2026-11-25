@@ -87,6 +87,9 @@
 - [ ] 6.1 Write `verification/FR-1249/S1` and `S2` first in `packages/gatehouse/test/gatehouse/dsl_examples_test.exs`; then add the step and add `examples:` to every public entity and section under `packages/` (83 today). Verify the test file and the step on the tree. {tokens: 90000}
   Fault-injection plan: the step walks entities but not sections.
   Caught-by plan: a section fixture in `dsl_examples_test.exs` S1.
+  Fault-injection: the step walks entities and nested sections but reports no section (`own = []` in `section/2`), 2026-11-25.
+  Caught-by: `dsl_examples_test.exs` S1 red (1/2).
+  Done in part (lane derive2b-1125): the step, its tests and the 9 definitions FR-1249 reaches. Left open: the seven extensions marked `tier: :internal` hold the other definitions of the task's 83, and S2 exempts them (SCR-005, proposed).
 - [ ] 6.2 Write `verification/FR-1250/S1` and `S2` first in `packages/gatehouse/test/gatehouse/usage_rules_generated_test.exs`; then write the generated part into each DSL package's `usage-rules.md` between markers and wire `mix fix`. Verify the test file and `mix usage_rules.sync --check`. {tokens: 50000}
   Fault-injection plan: regeneration rewrites the whole file.
   Caught-by plan: `usage_rules_generated_test.exs` S2.

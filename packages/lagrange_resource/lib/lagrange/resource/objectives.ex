@@ -33,6 +33,7 @@ defmodule Lagrange.Resource.Objectives do
     describe: "An objective on the action it names.",
     target: Slo,
     args: [:target],
+    examples: ["slo :publish, p95: 800, success: 0.99"],
     schema: [
       target: [type: :atom, required: true, doc: "The action."],
       p50: [type: :pos_integer],
@@ -48,6 +49,7 @@ defmodule Lagrange.Resource.Objectives do
     describe: "A funnel step reached when the action commits.",
     target: Funnel,
     args: [:name],
+    examples: ["funnel :activation, step: :first_publish, on: :publish"],
     schema: [
       name: [type: :atom, required: true],
       step: [type: :atom, required: true],
@@ -60,6 +62,7 @@ defmodule Lagrange.Resource.Objectives do
     describe: "The action edits a run's output; its size is measured.",
     target: EditOfRun,
     args: [:action],
+    examples: ["edit_of_run :revise, run: :run_id, size: :edit_size"],
     schema: [
       action: [type: :atom, required: true],
       run: [type: :atom, required: true, doc: "The attribute holding the run id."],
@@ -72,6 +75,14 @@ defmodule Lagrange.Resource.Objectives do
     do: %Spark.Dsl.Section{
       name: :observability,
       describe: "The resource's objectives, funnel steps and run edits.",
+      examples: [
+        """
+        observability do
+          slo :publish, p95: 800, success: 0.99
+          funnel :activation, step: :first_publish, on: :publish
+        end
+        """
+      ],
       entities: [@slo, @funnel, @edit_of_run]
     }
 

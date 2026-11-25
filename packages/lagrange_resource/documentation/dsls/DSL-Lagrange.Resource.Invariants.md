@@ -29,6 +29,20 @@ The business rules this resource's actions keep, and its action laws.
  * [inverse](#invariants-inverse)
 
 
+### Examples
+```
+invariants do
+  invariant :never_overdrawn,
+    holds: expr(credits_left >= 0),
+    after: [:draw],
+    enforce: :refuse,
+    explain: "This grant has no credits left."
+
+  idempotent :post
+end
+
+```
+
 
 
 

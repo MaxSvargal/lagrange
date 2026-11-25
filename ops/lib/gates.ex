@@ -45,6 +45,7 @@ defmodule Ops.Gates do
     "prompt_names" => :reads,
     "rule_checks" => :reads,
     "doctests" => :reads,
+    "dsl_examples" => :reads,
     "doc_links" => :reads,
     "task_ledger" => :reads,
     "replay_keys" => :reads,
@@ -635,6 +636,7 @@ defmodule Ops.Gates do
       prompt_names(),
       rule_checks(),
       doctests(),
+      %{Gatehouse.Steps.step(:dsl_examples) | paths: [".gatehouse.exs", "packages/*/lib/**"]},
       doc_links(),
       task_ledger(),
       step(

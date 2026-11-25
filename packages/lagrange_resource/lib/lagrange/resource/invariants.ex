@@ -100,6 +100,19 @@ defmodule Lagrange.Resource.Invariants do
     name: :invariants,
     describe: "The business rules this resource's actions keep, and its action laws.",
     imports: [Ash.Expr],
+    examples: [
+      """
+      invariants do
+        invariant :never_overdrawn,
+          holds: expr(credits_left >= 0),
+          after: [:draw],
+          enforce: :refuse,
+          explain: "This grant has no credits left."
+
+        idempotent :post
+      end
+      """
+    ],
     entities: [@invariant, @idempotent, @inverse]
   }
 

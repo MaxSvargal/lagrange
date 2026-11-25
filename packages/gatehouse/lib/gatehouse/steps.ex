@@ -4,7 +4,7 @@ defmodule Gatehouse.Steps do
   `:format`, `:quarantine`, `:graph`, `:"test.affected"`, `:doc_rules`,
   `:codemap`, `:complexity`, `:deprecations`, `:"deps.audit"`, `:registries`,
   `:tier`, `:connection`, `:ash_codegen`, `:sobelow`, `:source_rules`, `:text`,
-  `:doc_links`, `:prompt_names`, `:rule_checks`, `:doctests`, `:readonly`, `:test_integrity`, `:usage_rules`, `:shebang_mode`, `:shellcheck`, `:alias_check`, `:template_lock`, `:ceilings` and `:time_budget`, plus
+  `:doc_links`, `:prompt_names`, `:rule_checks`, `:doctests`, `:dsl_examples`, `:readonly`, `:test_integrity`, `:usage_rules`, `:shebang_mode`, `:shellcheck`, `:alias_check`, `:template_lock`, `:ceilings` and `:time_budget`, plus
   `{name, check_module}` for a `Gatehouse.Check`. `Gatehouse.Preset` names the
   steps of a preset (`testing/FR-1132`).
   """
@@ -291,6 +291,16 @@ defmodule Gatehouse.Steps do
         fix:
           {:edit,
            "the doctest or module above: test the impure function in a test, or add the `doctest` line"}
+    }
+  end
+
+  def step(:dsl_examples) do
+    %{
+      step({:dsl_examples, Gatehouse.DslExamples})
+      | checks:
+          "each section and entity of a public Spark extension carries an example (`verification/FR-1249`)",
+        needs: [@compile_step],
+        fix: {:edit, "the section or entity above: give its definition `examples:`"}
     }
   end
 

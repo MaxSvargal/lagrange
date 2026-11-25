@@ -170,6 +170,16 @@ defmodule Lagrange.Resource.Verification do
     name: :verification,
     describe:
       "Declared outcomes, preconditions, postconditions, untested reasons, named states, transitions and golden forms.",
+    examples: [
+      """
+      verification do
+        outcomes :withdraw, [:ok, {:invalid, :amount}]
+        requires :withdraw, {Ledger.Checks, :period_open?}
+        ensures :withdraw, {Ledger.Checks, :balance_dropped?}
+        untested :refund, "exercised only through the billing provider's sandbox"
+      end
+      """
+    ],
     entities: [@outcomes, @ensures, @requires, @untested, @state, @transition, @golden]
   }
 
