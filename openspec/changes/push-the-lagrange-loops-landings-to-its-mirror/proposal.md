@@ -45,6 +45,8 @@ the mirror on 2026-11-25.
 
 ## Non-Goals
 
+- Handing the loop's landings to the train: the owner chose a direct push
+  on 2026-11-25 (design D4).
 - Publishing commits already stranded. A merge into `origin/main`
   (lane/loopsync-1125) carries 717f32497.
 - A remote other than `origin`, or `push` in the host profile:

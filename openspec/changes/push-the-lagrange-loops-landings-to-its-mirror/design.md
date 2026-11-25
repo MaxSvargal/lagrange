@@ -41,6 +41,10 @@ says at once why it is not.
   no error.
 - **D3. `:push` is the error kind.** The runner already parks on it with
   `push:<change>` (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:818`).
+- **D4. The loop pushes its landings to `main` directly.** Decided by the
+  owner on 2026-11-25: «Одобрить, прямой push» ("Approve, direct push").
+  This is `coding-loop/FR-032`'s route, and its tree has a green prepush.
+  The loop hands nothing to the train.
 
 ## Risks / Trade-offs
 
@@ -56,6 +60,4 @@ Rollback: remove the variable from the row.
 
 ## Open Questions
 
-Should the loop push to `main` directly, or hand its landings to the train?
-Recommendation: push, as `coding-loop/FR-032` specifies; its tree has a
-green prepush.
+None.
