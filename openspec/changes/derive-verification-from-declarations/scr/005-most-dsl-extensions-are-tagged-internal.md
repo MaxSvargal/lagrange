@@ -1,8 +1,8 @@
 # SCR-005: most Spark extensions a product writes against are tagged `tier: :internal`, so `verification/FR-1249` exempts them
 
-Status: proposed
+Status: accepted
 
-Recommended: read an extension as public when a non-internal DSL module (`use Spark.Dsl, default_extensions:`) names it or it is not marked `tier: :internal`; give the examples in a change of their own, since they are authored text for about 70 sections and entities. Task 6.1 as implemented holds the requirement's letter.
+Recommended: read an extension as public when a non-internal DSL module (`use Spark.Dsl, default_extensions:`) names it or it is not marked `tier: :internal`; give the examples in task 6.4, since they are authored text for about 70 sections and entities. Task 6.1 as implemented holds the requirement's letter.
 
 ## Trigger
 
@@ -48,10 +48,16 @@ Capabilities affected: verification
 
 ## Downstream regeneration required
 
-- [ ] specs/verification/spec.md
-- [ ] tasks.md (a task for the examples)
+- [x] specs/verification/spec.md
+- [x] tasks.md (a task for the examples)
 - [ ] the cheat sheets of `lagrange_engine`, `lagrange_kernel` and `lagrange_admin_kit`
 
 ## Alternatives considered
 
 - Drop `tier: :internal` from the seven. Rejected here: the tier decides the public surface and the API snapshots, which another change owns.
+
+## Decision
+
+By: person (accept.sh of lane derive2c-1125)
+Date: 2026-11-25
+Rationale: option A: an extension a public DSL module names is public whatever its own tier, and its examples are task 6.4 of this change, not a change of its own, so that the requirement and the text that meets it archive together. No step fails until 6.4 lands the rule with the examples.

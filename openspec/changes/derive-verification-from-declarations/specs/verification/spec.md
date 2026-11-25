@@ -199,7 +199,9 @@ draws SHALL fail the property, naming the action and the check.
 ### Requirement: `verification/FR-1249` - every public DSL entity and section carries an example
 
 Each `%Spark.Dsl.Entity{}` and `%Spark.Dsl.Section{}` of a framework
-package's public extension SHALL carry a non-empty `examples:`. The
+package's public extension SHALL carry a non-empty `examples:`. An extension
+that a DSL module without `tier: :internal` names under
+`default_extensions:` is public whatever its own tier. The
 checks gate SHALL fail on one that does not, naming the package, the
 extension and the entity or section. The generated DSL docs SHALL show
 each example under its entity.
@@ -213,6 +215,11 @@ each example under its entity.
 - **GIVEN** the same entity in an extension marked `@moduledoc tier: :internal`
 - **WHEN** the checks gate runs
 - **THEN** it reports nothing for it
+
+#### Scenario: an internal extension of a public DSL is public {#verification/FR-1249/S3}
+- **GIVEN** the extension of S2 named under `default_extensions:` of a DSL module with no `tier: :internal`
+- **WHEN** the checks gate runs
+- **THEN** it fails naming the package, the extension and the entity
 
 ### Requirement: `verification/FR-1250` - a package's usage rules carry a part generated from its DSL docs
 
