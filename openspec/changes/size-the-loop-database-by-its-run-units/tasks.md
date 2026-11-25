@@ -1,7 +1,10 @@
 ## 1. The limit counts run and answer units
 
-- [ ] 1.1 Change `deployment/FR-376/S1` and `deployment/FR-377/S1` first in `packages/lagrange_host/test/loop_connections_test.exs` and `packages/lagrange_host/test/loop_host_roles_test.exs` to the figures of the modified scenarios (104, 424 of 477, 112); both are red on the base, which gives 88. Then add `lagrange_loop_db_answer_units: 4` to the databases role defaults, count `answers` per watching repository in the role's `lagrange_loop_db_conn_limit` and in `LagrangeHost.LoopConnections.budget/2`, name the run and answer units apart in `check/2`, and render the owner row's `answers` in `templates/host_profile.exs.j2`. Oracle: a budget that adds the answer units without multiplying them by the run pool gives 96 for S1 of `deployment/FR-377` and is caught. {tokens: 60000}
+- [x] 1.1 Change `deployment/FR-376/S1` and `deployment/FR-377/S1` first in `packages/lagrange_host/test/loop_connections_test.exs` and `packages/lagrange_host/test/loop_host_roles_test.exs` to the figures of the modified scenarios (104, 424 of 477, 112); both are red on the base, which gives 88. Then add `lagrange_loop_db_answer_units: 4` to the databases role defaults, count `answers` per watching repository in the role's `lagrange_loop_db_conn_limit` and in `LagrangeHost.LoopConnections.budget/2`, name the run and answer units apart in `check/2`, and render the owner row's `answers` in `templates/host_profile.exs.j2`. Oracle: a budget that adds the answer units without multiplying them by the run pool gives 96 for S1 of `deployment/FR-377` and is caught. {tokens: 60000}
   Verify: `cd packages/lagrange_host && mix test test/loop_connections_test.exs test/loop_host_roles_test.exs` green; S2 and S3 of `deployment/FR-376` green unchanged.
+  Fault-injection: counted the answer units without the run pool (`turns * run_pool + answers`); the role's limit and the budget read 96.
+  Caught-by: deployment/FR-376/S1 (loop_connections_test.exs, owner 96 for 104, budget 405 for 477).
+  Verified 2026-11-25: loop_connections_test and loop_host_profile_render_test 9 green; loop_host_roles_test 7 green with `--include local_play` in an own lagrange-molecule-host container (a converged host refuses a local play).
 
 ## 2. The watch keeps the share
 

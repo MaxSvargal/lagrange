@@ -44,6 +44,11 @@ defmodule LagrangeHost.LoopHostProfileRenderTest do
       assert profile(dir, %{"load_per_core" => 6.0, "lanes" => 4})[:load_per_core] == 6.0
     end
 
+    test "the row's answers reach the host profile", %{tmp_dir: dir} do
+      assert profile(dir, %{"answers" => 6})[:answers] == 6
+      refute Keyword.has_key?(profile(dir, %{}), :answers)
+    end
+
     test "a row with no positive load_per_core leaves the key out", %{tmp_dir: dir} do
       for acct <- [%{}, %{"load_per_core" => nil}, %{"load_per_core" => 0}] do
         terms = profile(dir, acct)
