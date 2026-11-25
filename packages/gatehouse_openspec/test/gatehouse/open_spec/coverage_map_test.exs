@@ -7,12 +7,15 @@ defmodule Gatehouse.OpenSpec.CoverageMapTest do
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
+  # The fixture product and platform hold ids the platform's own specs
+  # hold, so citing them adds no unheld citation (`testing/FR-298`).
+
   @product_spec """
   ## Requirements
 
-  ### Requirement: `orders/FR-001` - an order is placed
+  ### Requirement: `testing/FR-929` - an order is placed
 
-  #### Scenario: a signed-in buyer places an order {#orders/FR-001/S1}
+  #### Scenario: a signed-in buyer places an order {#testing/FR-929/S1}
   - **WHEN** a signed-in buyer places an order
   - **THEN** it is kept
   """
@@ -20,9 +23,9 @@ defmodule Gatehouse.OpenSpec.CoverageMapTest do
   @upstream_spec """
   ## Requirements
 
-  ### Requirement: `accounts/FR-047` - a person signs in
+  ### Requirement: `testing/FR-059` - a person signs in
 
-  #### Scenario: a known person signs in {#accounts/FR-047/S1}
+  #### Scenario: a known person signs in {#testing/FR-059/S1}
   - **WHEN** a known person signs in
   - **THEN** a session starts
   """
@@ -56,18 +59,18 @@ defmodule Gatehouse.OpenSpec.CoverageMapTest do
     @tag scenario: "verification/FR-1006/S1"
     test "a row naming a held platform scenario links the product scenario", %{root: root} do
       settings(root, coverage: "openspec/coverage.tsv")
-      put(root, "openspec/coverage.tsv", "orders/FR-001/S1\taccounts/FR-047/S1\n")
+      put(root, "openspec/coverage.tsv", "testing/FR-929/S1\ttesting/FR-059/S1\n")
 
-      refute unlinked?(root, "orders/FR-001/S1")
+      refute unlinked?(root, "testing/FR-929/S1")
       assert of(root, "coverage") == []
     end
 
     @tag scenario: "verification/FR-1006/S1"
     test "with no coverage setting the product scenario stays unlinked", %{root: root} do
       settings(root, [])
-      put(root, "openspec/coverage.tsv", "orders/FR-001/S1\taccounts/FR-047/S1\n")
+      put(root, "openspec/coverage.tsv", "testing/FR-929/S1\ttesting/FR-059/S1\n")
 
-      assert unlinked?(root, "orders/FR-001/S1")
+      assert unlinked?(root, "testing/FR-929/S1")
     end
 
     @tag scenario: "verification/FR-1006/S2"
@@ -77,10 +80,10 @@ defmodule Gatehouse.OpenSpec.CoverageMapTest do
       put(
         root,
         "openspec/coverage.tsv",
-        "# product\tplatform\norders/FR-001/S1\taccounts/FR-047\n"
+        "# product\tplatform\ntesting/FR-929/S1\ttesting/FR-059\n"
       )
 
-      refute unlinked?(root, "orders/FR-001/S1")
+      refute unlinked?(root, "testing/FR-929/S1")
       assert of(root, "coverage") == []
     end
 
@@ -91,7 +94,7 @@ defmodule Gatehouse.OpenSpec.CoverageMapTest do
       put(
         root,
         "openspec/coverage.tsv",
-        "orders/FR-001/S1\taccounts/FR-047/S1\norders/FR-001/S1 accounts/FR-047/S1\n"
+        "testing/FR-929/S1\ttesting/FR-059/S1\ntesting/FR-929/S1 testing/FR-059/S1\n"
       )
 
       assert [%{file: "openspec/coverage.tsv", line: 2, message: message}] =
@@ -103,17 +106,17 @@ defmodule Gatehouse.OpenSpec.CoverageMapTest do
     @tag scenario: "verification/FR-1006/S1"
     test "a mapped scenario that also holds a baseline row asks for its removal", %{root: root} do
       settings(root, coverage: "openspec/coverage.tsv", unlinked: "unlinked.baseline")
-      put(root, "openspec/coverage.tsv", "orders/FR-001/S1\taccounts/FR-047/S1\n")
-      put(root, "unlinked.baseline", "orders/FR-001/S1\n")
+      put(root, "openspec/coverage.tsv", "testing/FR-929/S1\ttesting/FR-059/S1\n")
+      put(root, "unlinked.baseline", "testing/FR-929/S1\n")
 
       assert [%{message: message}] = of(root, "baselined_linked")
-      assert message =~ "orders/FR-001/S1"
+      assert message =~ "testing/FR-929/S1"
     end
 
     @tag scenario: "verification/FR-1006/S1"
     test "a change to the map reruns the check for a diff", %{root: root} do
       settings(root, coverage: "openspec/coverage.tsv")
-      put(root, "openspec/coverage.tsv", "orders/FR-001/S1\taccounts/FR-047/S9\n")
+      put(root, "openspec/coverage.tsv", "testing/FR-929/S1\ttesting/FR-059/S5\n")
 
       assert [_ | _] = ScenarioLinks.for_diff(root, ["openspec/coverage.tsv"])
     end
@@ -126,35 +129,35 @@ defmodule Gatehouse.OpenSpec.CoverageMapTest do
       upstream: upstream
     } do
       settings(root, coverage: "openspec/coverage.tsv")
-      put(root, "openspec/coverage.tsv", "orders/FR-001/S1\taccounts/FR-047/S1\n")
+      put(root, "openspec/coverage.tsv", "testing/FR-929/S1\ttesting/FR-059/S1\n")
 
       put(upstream, "openspec/specs/accounts/spec.md", """
       ## Requirements
 
-      ### Requirement: `accounts/FR-048` - a person signs in by a link
+      ### Requirement: `testing/FR-303` - a person signs in by a link
       """)
 
       assert [%{file: "openspec/coverage.tsv", line: 1, message: message} = finding] =
                of(root, "coverage")
 
-      assert message =~ "accounts/FR-047/S1"
-      assert message =~ "orders/FR-001/S1"
+      assert message =~ "testing/FR-059/S1"
+      assert message =~ "testing/FR-929/S1"
       assert Gatehouse.Check.blocking?(ScenarioLinks) and finding.advisory != true
-      assert unlinked?(root, "orders/FR-001/S1")
+      assert unlinked?(root, "testing/FR-929/S1")
 
       put(upstream, "openspec/specs/accounts/spec.md", @upstream_spec)
       assert of(root, "coverage") == []
-      refute unlinked?(root, "orders/FR-001/S1")
+      refute unlinked?(root, "testing/FR-929/S1")
     end
 
     @tag scenario: "verification/FR-1007/S1"
     test "a platform id only the product itself holds does not link", %{root: root} do
       settings(root, coverage: "openspec/coverage.tsv")
-      put(root, "openspec/coverage.tsv", "orders/FR-001/S1\torders/FR-001\n")
+      put(root, "openspec/coverage.tsv", "testing/FR-929/S1\ttesting/FR-929\n")
 
       assert [%{message: message}] = of(root, "coverage")
-      assert message =~ "orders/FR-001"
-      assert unlinked?(root, "orders/FR-001/S1")
+      assert message =~ "testing/FR-929"
+      assert unlinked?(root, "testing/FR-929/S1")
     end
 
     @tag scenario: "verification/FR-1007/S3"
@@ -164,13 +167,13 @@ defmodule Gatehouse.OpenSpec.CoverageMapTest do
       put(
         root,
         "openspec/coverage.tsv",
-        "orders/FR-001/S1\taccounts/FR-047/S1\norders/FR-002/S1\taccounts/FR-047/S1\n"
+        "testing/FR-929/S1\ttesting/FR-059/S1\ntesting/FR-930/S1\ttesting/FR-059/S1\n"
       )
 
       assert [%{file: "openspec/coverage.tsv", line: 2, message: message}] =
                of(root, "coverage")
 
-      assert message =~ "orders/FR-002/S1"
+      assert message =~ "testing/FR-930/S1"
       assert message =~ "stale"
     end
   end
