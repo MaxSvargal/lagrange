@@ -3,7 +3,10 @@
 The gates `test:PATHS` and `compile` come with
 `route-a-focused-test-and-a-compile-to-the-check-host`. Its files are cited
 below at `0efd95e1e`, the tip of `lane/ciroute-1125`, because main does not
-hold them. This change is implemented only once that one is on main.
+hold them. This change is implemented only once that one is on main. The
+requirement `deployment/FR-590` named below is that change's, and
+`testing/FR-1533` is the one of `place-a-gate-on-the-first-free-seat`; both
+are read at the same tip, and neither is on main.
 
 ## Evidence
 
@@ -16,24 +19,29 @@ CPU ticks and working directory of dev1's own `beam.smp` processes:
 
 | Where the VM runs | CPU-minutes in 1190 s |
 |---|---|
-| lane worktrees and their dependency trees (10 directories) | 84.1 |
+| lane worktrees and their dependency trees (12 directories) | 84.1 |
 | `loops` | 9.5 |
 | all | 93.7 (4.7 cores), mean loadavg 67.8 |
 
 This is a lower bound: a VM that started and ended between two samples is
 not in it, and a VM's last part after its last sample is not either. A
 process name does not tell a focused test from a compile or an OpenSpec
-check; 5.7 of the 84.1 were this lane's own OpenSpec tools. One directory
-under lanes held 8.4 CPU-minutes on average, from 0.1 to 28.0. The CPU of a
+check; 5.7 of the 84.1 were this lane's own OpenSpec tools. Each of the 12
+directories held 7.0 CPU-minutes on average (84.1 in all), from 0.1 to 28.0
+(`core-1124/wt`). The CPU of a
 gate on 178 belongs to another account's process and was not read; the
 one gate log at hand (`~dev1/lanes/ciroute-gate2.log`, precommit, 178)
 lists steps that add up to 2431 s of wall time.
 
-READ 2026-11-25 18:19 to 18:39 UTC on 178, `/proc/loadavg`: 22.38, 33.71,
-26.00 at 18:19; 55.69, then 160.52, between 18:24 and 18:38 (times not
-stamped); 135.49 at 18:38:56, with 36 `beam.smp` of the
-gate account at 1848% CPU. So the idle host of 17:50 was not idle an hour
-later. The floor of 178 was read as 10 idle cores on 2026-11-25 by
+READ 2026-11-25 18:19 to 18:54 UTC on 178, `/proc/loadavg`: 22.38 (5 and 15
+minute 33.71, 26.00) at 18:19; 55.69, then 160.52, between 18:24 and 18:38
+(times not stamped); 135.49 at 18:38:56; then 48.47, 60.70, 68.49, 56.95,
+46.44, 29.59, 18.52 and 11.78 from 18:48:29 to 18:53:51, 46 s apart
+(`~dev1/lanes/testoff-178load.log`; the readings before 18:48 are in the
+lane's report only). A count of `beam.smp` of the gate account with their
+`ps` CPU percentages was dropped: that figure is each process's lifetime
+average, not its CPU at that moment, so the loadavg readings are the
+evidence. So the idle host of 17:50 was not idle an hour later. The floor of 178 was read as 10 idle cores on 2026-11-25 by
 `lane/ciroute-1125` (its report), so a load over 22 refuses a focused run.
 
 READ in `/usr/local/bin/lagrange-lane-gate` on 178, dated Nov 22: its usage
