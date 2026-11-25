@@ -29,8 +29,17 @@
   Caught-by: `packages/lagrange_loop/test/lagrange/loop/steward_repos_test.exs` -- "a failed deploy holds its own repository's staging" (S3)
   Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/steward.ex` -- the digest was the home repository's
   Caught-by: `packages/lagrange_loop/test/lagrange/loop/steward_repos_test.exs` -- "an escalation goes to its repository's digest" (S4)
-- [ ] 1.4 Write `coding-loop/FR-623/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/steward_repos_test.exs`, hashing both checkouts' refs, the state file and the verdict stream before and after. Then make `run/1` in shadow mode fetch nothing, hand each shadow pass the state the previous one returned through a new `pass/1` option `:carry` (design D5), and name the main commit each record read. Oracle: a shadow run that fetches changes `beta`'s refs and fails S1; a shadow run that skips a held repository fails S2; a shadow that starts each pass from the state file loses the first pass's usage and shows in S1's records. {tokens: 30000}
+- [x] 1.4 Write `coding-loop/FR-623/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/steward_repos_test.exs`, hashing both checkouts' refs, the state file and the verdict stream before and after. Then make `run/1` in shadow mode fetch nothing, hand each shadow pass the state the previous one returned through a new `pass/1` option `:carry` (design D5), and name the main commit each record read. Oracle: a shadow run that fetches changes `beta`'s refs and fails S1; a shadow run that skips a held repository fails S2; a shadow that starts each pass from the state file loses the first pass's usage and shows in S1's records. {tokens: 30000}
   Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/steward_repos_test.exs test/lagrange/loop/steward_shadow_test.exs` green.
+  Verified 2026-11-25: `steward_repos_test.exs` 23, with `steward_shadow_test.exs`, `steward_policy_test.exs` and `chain_waiter_test.exs` 44 green. Before the code 4 of the 5 new tests were red; the home hold's one held already.
+  Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/steward.ex` -- a shadow pass fetched
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/steward_repos_test.exs` -- "each repository's records name it and the main it read, nothing moved" (`coding-loop/FR-623/S1`)
+  Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/steward.ex` -- a shadow of a held repository took the act branch
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/steward_repos_test.exs` -- "a held repository's shadow names its hold first and still decides" (S2), "the home repository's hold is named and every repository decided"
+  Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/steward.ex` -- each shadow pass started from the state file
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/steward_repos_test.exs` -- "one repository's model usage counts for the shadows after it"
+  Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/steward/shadow.ex` -- the record named no main commit
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/steward_repos_test.exs` -- the S1 test
 
 ## 2. Holding one repository by name
 

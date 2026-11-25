@@ -1,4 +1,6 @@
 defmodule Lagrange.Loop.StewardReposTest do
+  # protects: coding-loop/FR-623 a shadow run covers each repository, fetches
+  # nothing, names the main it read and counts one repository's usage for the next.
   # protects: coding-loop/FR-621 the home repository's hold stops a run, another
   # one only its own pass, and staging holds and digests stay per repository.
   # protects: coding-loop/FR-620 one steward run passes each repository its
@@ -295,6 +297,100 @@ defmodule Lagrange.Loop.StewardReposTest do
       listed = loop!(second!(ctx, ctx.beta), ["inbox"])
       assert listed |> String.split("prepush:beta:r9 is not one") |> length() == 2
       refute loop!(ctx.root, ["inbox"]) =~ "steward"
+    end
+  end
+
+  describe "coding-loop/FR-623" do
+    setup %{dir: dir} do
+      ctx = dir |> repos_setup() |> policy!([@land, @deploy])
+      c = ahead!(ctx)
+      {:ok, ctx |> green!() |> Map.put(:c, c)}
+    end
+
+    # Every ref of both checkouts, the state and the stream, as bytes.
+    defp bytes(ctx) do
+      refs =
+        for root <- [ctx.root, ctx.beta],
+            do:
+              {git!(root, ["for-each-ref"]), File.read(Path.join(root, ".git/FETCH_HEAD")),
+               head(root)}
+
+      {refs, File.read(ctx.state), File.read(ctx.stream <> ".steward"), File.read(ctx.stream)}
+    end
+
+    defp dry_run(ctx),
+      do: loop!(ctx.root, ["steward", "--dry-run", "--policy", ctx.policy, "--log", ctx.log])
+
+    @tag scenario: "coding-loop/FR-623/S1"
+    test "each repository's records name it and the main it read, nothing moved", ctx do
+      before = bytes(ctx)
+      out = dry_run(ctx)
+      assert bytes(ctx) == before
+
+      lines = String.split(out, "\n")
+      assert [land] = Enum.filter(lines, &(&1 =~ "would land"))
+      assert land =~ "shadow land-alpha on prepush:alpha:r1: would land"
+      assert land =~ "repository alpha, main #{head(ctx.root, "main")}"
+      assert [deploy] = Enum.filter(lines, &(&1 =~ "would deploy"))
+      assert deploy =~ "shadow deploy-beta on prepush:beta:r1: would deploy"
+      assert deploy =~ "repository beta, main #{head(ctx.beta, "origin/main")}"
+      assert head(ctx.beta, "origin/main") != ctx.c
+      assert out =~ "shadow pass: 2 would act, 0 would escalate"
+      assert Enum.map(log_rows(ctx.log), & &1["repo"]) == ~w(alpha beta)
+    end
+
+    @tag scenario: "coding-loop/FR-623/S2"
+    test "a held repository's shadow names its hold first and still decides", ctx do
+      Pause.pause(ctx.beta, "person", "looking")
+      run = steward_run(ctx, shadow: true)
+
+      assert [{_, {:shadow, %{outcome: "would land"}}}] = of(run, "alpha")
+
+      assert [{"paused", {:shadow, held}}, {_, {:shadow, %{outcome: "would deploy"}}}] =
+               of(run, "beta")
+
+      assert held.outcome =~ "paused by person: looking" and held.repo == "beta"
+      assert Pause.held(ctx.beta) =~ "person"
+      assert verbs() == []
+    end
+
+    test "the home repository's hold is named and every repository decided", ctx do
+      Pause.pause(ctx.root, "person", "stop")
+      run = steward_run(ctx, shadow: true)
+
+      assert [{"paused", _}, {_, {:shadow, %{outcome: "would land"}}}] = of(run, "alpha")
+      assert [{"paused", _}, {_, {:shadow, %{outcome: "would deploy"}}}] = of(run, "beta")
+    end
+
+    test "one repository's model usage counts for the shadows after it", ctx do
+      entries =
+        for repo <- ~w(alpha beta) do
+          row!(ctx, %{"row" => "ask", "id" => "ask:" <> repo, "run" => "r", "repo" => repo})
+
+          [
+            id: "answer-" <> repo,
+            action: :answer,
+            repo: repo,
+            trigger: [row: "ask"],
+            limits: [options: ["continue"]]
+          ]
+        end
+
+      policy!(ctx, entries, turns_per_day: 1)
+      replies = [choose: {:ok, "continue", %{turns: 1, tokens: 10}}]
+      run = steward_run(ctx, shadow: true, replies: replies)
+
+      assert [{_, {:shadow, %{outcome: ~s(would answer "continue")}}}] = of(run, "alpha")
+      assert [{"cap", {:shadow, cap}}] = of(run, "beta")
+      assert cap.outcome == "would stop at its cap"
+      refute File.exists?(ctx.state)
+    end
+
+    test "a repository with no checkout is a record and no digest entry", ctx do
+      policy!(ctx, [@gamma])
+      assert [{"gamma", [{"checkout", {:shadow, record}}]}] = steward_run(ctx, shadow: true)
+      assert record.outcome == "would escalate (checkout)" and record.repo == "gamma"
+      assert Digest.entries_of("gamma", DateTime.utc_now()) == []
     end
   end
 

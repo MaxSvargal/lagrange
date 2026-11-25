@@ -72,22 +72,31 @@ defmodule Lagrange.Loop.Steward do
   defp run_repos(home, opts) do
     case Policy.read(Policy.path(opts)) do
       {:ok, policy} ->
-        for repo <- policy.entries |> Enum.map(& &1.repo) |> Enum.uniq(),
-            do: {repo, run_repo(repo, home, opts)}
+        {run, _state} =
+          policy.entries
+          |> Enum.map(& &1.repo)
+          |> Enum.uniq()
+          |> Enum.map_reduce(nil, fn repo, carry ->
+            opts = Keyword.merge(opts, read: policy, carry: carry)
+            {state, results} = run_repo(repo, home, opts)
+            {{repo, results}, state}
+          end)
+
+        run
 
       {:error, _reason} ->
         [{home, pass(opts)}]
     end
   end
 
-  defp run_repo(home, home, opts), do: pass(Keyword.put(opts, :repo, home))
+  defp run_repo(home, home, opts), do: run_pass(Keyword.put(opts, :repo, home))
 
   defp run_repo(repo, _home, opts) do
     path = Path.join(opts[:checkouts] || Path.dirname(opts[:root]), repo)
 
     case Repository.checkout(path, repo) do
-      :ok -> pass(Keyword.merge(opts, root: path, repo: repo))
-      {:error, why} -> [no_checkout(repo, path, why, opts)]
+      :ok -> run_pass(Keyword.merge(opts, root: path, repo: repo))
+      {:error, why} -> {opts[:carry], [no_checkout(repo, path, why, opts)]}
     end
   end
 
@@ -123,28 +132,35 @@ defmodule Lagrange.Loop.Steward do
   Options: `:root`, `:repo` (default the root's basename), `:stream`,
   `:policy`, `:log`, `:state`, `:now`, `:actions` (default
   `Lagrange.Loop.Steward.HostActions`), `:on_queue`, a function called
-  once the queue of a pass is built, before its first action, and
+  once the queue of a pass is built, before its first action, 
   `:shadow`, true for a shadow pass, whose results are `{key, {:shadow,
-  record}}`, the hold first when there is one.
+  record}}`, the hold first when there is one, and `:carry`, the state a
+  shadow pass starts from in place of the file's (`coding-loop/FR-623`).
   """
   @spec pass(keyword()) :: [result()]
-  def pass(opts) do
+  def pass(opts), do: opts |> run_pass() |> elem(1)
+
+  # As `pass/1`, with the state the pass ended in.
+  defp run_pass(opts) do
     ctx = context(opts)
     held = held(ctx)
 
     cond do
       # FR-497, design D5: a shadow names the hold and decides as if it were lifted.
-      ctx.shadow -> Shadow.held(ctx, held) ++ run_pass(ctx)
-      held -> [{"paused", held}]
-      true -> run_pass(ctx)
+      ctx.shadow -> decide(ctx, Shadow.held(ctx, held))
+      held -> {opts[:carry], [{"paused", held}]}
+      true -> decide(ctx, [])
     end
   end
 
-  defp run_pass(ctx) do
-    case Policy.read(ctx.policy_path) do
+  defp decide(ctx, first) do
+    read = if policy = ctx.opts[:read], do: {:ok, policy}, else: Policy.read(ctx.policy_path)
+
+    case read do
       {:error, reason} when ctx.shadow ->
         why = "the policy #{ctx.policy_path} does not read: #{reason}"
-        [Shadow.escalated(ctx, "policy", nil, nil, "would allow nothing", why)]
+        escalated = Shadow.escalated(ctx, "policy", nil, nil, "would allow nothing", why)
+        {ctx.opts[:carry], first ++ [escalated]}
 
       {:error, reason} ->
         escalate(ctx, %{
@@ -153,7 +169,7 @@ defmodule Lagrange.Loop.Steward do
           text: "the policy #{ctx.policy_path} allows nothing: #{reason}"
         })
 
-        [{"policy", {:error, reason}}]
+        {ctx.opts[:carry], [{"policy", {:error, reason}}]}
 
       {:ok, policy} ->
         fetched = fetch(ctx)
@@ -167,13 +183,15 @@ defmodule Lagrange.Loop.Steward do
 
         if candidates != [] and is_function(ctx.opts[:on_queue], 0), do: ctx.opts[:on_queue].()
 
-        {_state, results, _stop} =
-          Enum.reduce(candidates, {state(ctx.state_path), [], nil}, fn
+        state = (ctx.shadow && ctx.opts[:carry]) || state(ctx.state_path)
+
+        {state, results, _stop} =
+          Enum.reduce(candidates, {state, [], nil}, fn
             _candidate, {_, _, stop} = acc when stop != nil -> acc
             candidate, {state, results, nil} -> consider(candidate, {state, results}, ctx)
           end)
 
-        fetched ++ Enum.reverse(results)
+        {state, first ++ fetched ++ Enum.reverse(results)}
     end
   end
 
