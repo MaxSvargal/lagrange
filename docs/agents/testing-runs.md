@@ -47,6 +47,16 @@ holding, exits 143, never 0; a stopped hand-back also writes a `crashed`
 report.
 (check: packages/gatehouse/test/gatehouse/gate_slot_test.exs)
 
+**A push gate's first failure is said at once and stops the heavy work that
+has not started** (`testing/FR-1123`). A failed lane prints `red: STEP: lane
+LANE failed, first in FILE:LINE` and appends a `lane_red` event as it ends, a
+failed step prints `red: STEP failed` and appends `step_red`. From then on no
+heavy-tier lane starts in any step, and a container scenario waiting for its
+turn leaves the queue and is named as not run; what runs finishes and records.
+`GATEHOUSE_KEEP_GOING=1` (`lagrange-prepush --keep-going`) runs every lane and
+turn, except after a red of the prepush's cheap stage (`testing/FR-1308`).
+(check: packages/gatehouse/test/gatehouse/tests/fail_fast_test.exs)
+
 ## What reruns
 
 **A test file runs when what it loads changed** (`testing/FR-001` to

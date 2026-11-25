@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A push gate's first failed lane is printed as `red: STEP: lane LANE failed, first in FILE:LINE` and appended as a `lane_red` event when the lane ends. From a blocking lane's or step's failure on, no heavy-tier lane starts in any step and `Gatehouse.HeavyRun.turn/2` answers `:cancelled` without running its function: a caller that ignored the answer must fail on `:cancelled`. `GATEHOUSE_KEEP_GOING=1` keeps every lane and turn, but not after a cheap red (`testing/FR-1123`, `Gatehouse.FailFast`).
 - `mix gatehouse.remote GATE --detach` cancels, once its seat has started the new run, the earlier detached run this repository started there for the same gate and branch, and names it superseded (`testing/FR-1506`); runs are recorded in `<git-common-dir>/gatehouse/remote_detached.tsv`.
 - `mix gatehouse.deps_audit` reports each retired package or advisory `deps.accepted` does not name, with the writer that clears it, and passes (`testing/FR-297`): a third-party update never blocks a release. `Gatehouse.DepsAudit.report/5` answers them under `advisories`; `failing` keeps only a `deps.accepted` row without a package and a reason.
 - `mix gatehouse.ladder --check` reports each `Code.require_file` line of `mix.exs`, which loads gate code before the seat's door can admit the run, and exits 1 naming the `gatehouse.door` alias form (`gates/FR-058`).
