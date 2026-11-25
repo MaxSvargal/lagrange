@@ -25,6 +25,13 @@ defmodule Lagrange.Loop.CommitRefusedTest do
           fi
           """
 
+        :lock_word ->
+          """
+          #!/bin/sh
+          echo "commit-msg: the message names index.lock: say what holds it" >&2
+          exit 1
+          """
+
         :all ->
           """
           #!/bin/sh
@@ -49,7 +56,7 @@ defmodule Lagrange.Loop.CommitRefusedTest do
           ==> lagrange_loop
           Compiling 2 files (.ex)
           unrecorded-faults: lib/a.ex raises with no fault recorded
-          ** (Mix) precommit: 1 failed, 0 skipped: unrecorded-faults
+          ** (Mix) the commit is refused: unrecorded-faults
           EOF
           exit 1
           """
@@ -117,11 +124,28 @@ defmodule Lagrange.Loop.CommitRefusedTest do
     [run] = runs(loop)
     assert run.ask =~ "the repository's hook refused the task commit of 1.1"
     assert run.ask =~ "unrecorded-faults: lib/a.ex raises with no fault recorded"
-    assert run.ask =~ "precommit: 1 failed, 0 skipped: unrecorded-faults"
+    assert run.ask =~ "the commit is refused: unrecorded-faults"
     refute run.ask =~ "Compiling"
     refute run.ask =~ "==>"
     refute run.ask =~ "TemplateLock"
     assert refused_verdict(loop)["reason"] =~ "TemplateLock"
+  end
+
+  @tag scenario: "coding-loop/FR-606/S1"
+  test "a hook that only prints index.lock is the hook", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 Edit `lib/a.ex`"])}})
+    hook!(root, dir, :lock_word)
+    test = self()
+
+    {{:ok, :waiting, loop}, _script} =
+      run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}, note: note("Edit the module")}],
+        waits: [sleep: &send(test, {:slept, &1})]
+      )
+
+    assert [%{ask: ask}] = runs(loop)
+    assert ask =~ "subject: TEXT"
+    assert ask =~ "the message names index.lock"
+    refute_received {:slept, _}
   end
 
   @tag scenario: "coding-loop/FR-606/S1"
