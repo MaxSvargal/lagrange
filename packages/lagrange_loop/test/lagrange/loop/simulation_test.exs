@@ -4,6 +4,8 @@ defmodule Lagrange.Loop.SimulationTest do
 
   @moduletag timeout: 300_000
 
+  require Ash.Query
+
   import Lagrange.Loop.Test.World
 
   alias Lagrange.Loop.Test.World
@@ -152,5 +154,34 @@ defmodule Lagrange.Loop.SimulationTest do
 
     assert Enum.any?(loops(w.root), &(&1.kind == "plan" and &1.outcome == :converged))
     refute Enum.any?(all_events(w), &(inspect(&1.data) =~ "generated/"))
+  end
+
+  # SCR-003: on main the stall guard ends the run before the spend breaker.
+  @tag scenario: "coding-loop/FR-307/S2"
+  test "2026-11 repeated failure: the same finding every turn stops within the change breaker",
+       %{dir: dir} do
+    change_spend = 2
+
+    red =
+      for n <- 1..60,
+          do: %{write: %{"lib/c.ex" => "RED #{n}\n"}, calls: [%{input: 60_000, output: 1000}]}
+
+    w =
+      scenario(dir, @one,
+        config: "change_spend: #{change_spend}",
+        script: %{"c" => red},
+        bound: change_spend * @session_tokens + @session_tokens
+      )
+
+    w = steps(w, 20)
+
+    held =
+      Lagrange.Loop.Store.Hold
+      |> Ash.Query.for_read(:active)
+      |> Ash.Query.filter(repo_root == ^w.root and target == "change:c")
+      |> Ash.read!()
+
+    assert [loop] = loops(w.root)
+    assert held != [] or loop.outcome == :stalled
   end
 end
