@@ -1,6 +1,6 @@
 # SCR-001: `coding-loop/FR-434` names a policy entry the reader of `coding-loop/FR-365` refuses
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; the grant is an `answer` entry of the form the policy reader already takes, triggered by the item's kind and shape.
 
@@ -60,9 +60,9 @@ Capabilities affected: coding-loop
 
 ## Downstream regeneration required
 
-- [ ] specs/coding-loop/spec.md (this change: `coding-loop/FR-434` and S1, S3)
-- [ ] design.md D4 (reuse `Lagrange.Loop.Steward.Policy`)
-- [ ] tasks.md 4.1
+- [x] specs/coding-loop/spec.md (this change: `coding-loop/FR-434` and S1, S3)
+- [x] design.md D4 (reuse `Lagrange.Loop.Steward.Policy`)
+- [x] tasks.md 4.1
 
 ## Alternatives considered
 
@@ -73,6 +73,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person
+Date: 2026-11-25
+Rationale: The grant stays one entry of the policy file the host reader takes.

@@ -27,7 +27,7 @@ Caught-by: packages/lagrange_loop/test/lagrange/loop/answer_cause_test.exs:85 --
 
 ## 4. `react` under a grant
 
-- [ ] 4.1 After 1.1 and 3.1, write `coding-loop/FR-434/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/host_idle_react_test.exs` with a policy file in a temporary directory and an injected sender; red on the base, which only alarms. Then add `Lagrange.Loop.Policy` and the `host_idle` branch of `IdleRedAlarm.check/1` by design D4. Verify the new test and `idle_red_alarm_test.exs`. Oracle: a match on the shape alone fails S3; an acted key without the opening time answers twice in S1. {tokens: 35000}
+- [ ] 4.1 After 1.1 and 3.1, write `coding-loop/FR-434/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/host_idle_react_test.exs` with a policy file in a temporary directory and an injected sender; red on the base, which only alarms. Then add the `host_idle` branch, over `Lagrange.Loop.Steward.Policy` (SCR-001), of `IdleRedAlarm.check/1` by design D4. Verify the new test and `idle_red_alarm_test.exs`. Oracle: a match on the shape alone fails S3; an acted key without the opening time answers twice in S1. {tokens: 35000}
 
 ## 5. The orchestrator
 
