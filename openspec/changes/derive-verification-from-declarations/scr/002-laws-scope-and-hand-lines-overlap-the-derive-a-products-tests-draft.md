@@ -1,6 +1,6 @@
 # SCR-002: `LagrangeTestKit.Laws`, the case scope and the hand-lines task are shared with `derive-a-products-tests-from-its-declarations`
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; one `LagrangeTestKit.Laws` module holds both this change's `use LagrangeTestKit.Laws, domains:` (`testing/FR-1267`) and the sibling's `assert_laws/2` (`testing/FR-1264`); the scope of `testing/FR-1269` is built by the sibling's `LagrangeTestKit.Scope` (`testing/FR-1266`); the hand-lines ledger of `testing/FR-1272` widens the sibling's `mix lagrange_test_kit.hand_lines` (`testing/FR-1263`). Whichever lane lands second merges into the module the first one shipped, and neither ships a second module of the same job.
 
@@ -68,8 +68,8 @@ Capabilities affected: testing
 
 ## Downstream regeneration required
 
-- [ ] tasks.md (notes under 1.1 and 2.1)
-- [ ] none of specs/, contract.yaml
+- [x] tasks.md (notes under 1.1 and 2.1)
+- [x] none of specs/, contract.yaml
 
 ## Alternatives considered
 
@@ -77,3 +77,9 @@ Capabilities affected: testing
   approved scenario `testing/FR-1267/S1` names `use LagrangeTestKit.Laws`.
 - Wait for the sibling's branch before task 1.1. Rejected: lane
   `derive3-1125` waits on this change's stage 1, which lands alone.
+
+## Decision
+
+By: person (orchestrator under the owner's standing order; accept.sh of lane derive2d-1125)
+Date: 2026-11-25
+Rationale: the Recommended line. Downstream edits applied in the same commit; the merge itself is in the lane's commit before it: assert_laws/2 is on LagrangeTestKit.Laws and asks each kit, the resource half stays in lagrange_resource's test kit because lagrange_test_kit cannot read a resource's declarations, and the sibling's Lagrange.TestKit.Scope builds LagrangeTestKit.Scope.

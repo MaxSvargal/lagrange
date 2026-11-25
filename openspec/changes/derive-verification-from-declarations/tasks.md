@@ -1,6 +1,7 @@
 ## 1. Anatomy and inventory, report-only (stage 1, lands alone)
 
 - [x] 1.1 Write `testing/FR-1267/S1` to `S3` first in `packages/lagrange_test_kit/test/lagrange_test_kit/kit_test.exs` over a fixture extension; red while no behaviour exists. Then add `LagrangeTestKit.Kit` (callbacks of design decision 1), discovery among loaded modules, `use LagrangeTestKit.Laws, domains:` and the kits check. Verify the test file. {tokens: 70000}
+  `LagrangeTestKit.Laws` is shared with the sibling's `assert_laws/2` (`testing/FR-1264`): `use LagrangeTestKit.Laws, domains:` and `assert_laws/2` read the same kit discovery (`LagrangeTestKit.Kit`), and a kit answers the one call through its optional `assert_laws/2` (SCR-002).
   Fault-injection plan: discovery returns only the first kit found, and then the part check skips `mutant`.
   Caught-by plan: `kit_test.exs` S1 (a second kit's laws do not run) and S3.
   Fault-injection: `Kit.all/0` piped into `Enum.take(1)`, and `mutant = []` in the part check (one run, 2026-11-25).
@@ -19,6 +20,7 @@
 ## 2. Harness: one scope, one world
 
 - [x] 2.1 Write `testing/FR-1269/S1` to `S3` first in `packages/lagrange_test_kit/test/lagrange_test_kit/scope_case_test.exs`; then build `Lagrange.Scope` from tags in the kit's `DataCase` and accept `scope:` in `Seed` and the examples runner. Verify the test file. {tokens: 50000}
+  The case scope is `LagrangeTestKit.Scope`, which the sibling's `Lagrange.TestKit.Scope` (`testing/FR-1266`) builds; no second scope struct (SCR-002).
   Fault-injection plan: the tag's actor kind is ignored and the default used, and then `:system` keeps authorization on.
   Caught-by plan: `scope_case_test.exs` S1 and S3.
   Fault-injection: the `actor:` tag is ignored and the member used, and then `:system` keeps authorization on (`get_authorize?` of the kind removed), one run each, 2026-11-25.
@@ -152,6 +154,7 @@
   Fixed with the measurement (lane derive2d-1125): a domain of `use Lagrange.Domain` names its declarations, a suite's options may span lines, and only a project's `test_kit/` that holds a `LagrangeTestKit.Kit` is a kit. Fault-injected one at a time: each red in `affected_declaration_test.exs` (7/8, 7/8, 5/8).
   Departure: the `MEASURED` record is of Lagrange's own kit suite, not RESHER's, which runs none at its pin (orchestrator order, 2026-11-25); RESHER's follows the pin that carries this.
 - [x] 9.2 Write `testing/FR-1272/S1` to `S3` first in `packages/lagrange_test_kit/test/mix/tasks/lagrange_test_kit.hand_lines_test.exs`; then widen the sibling's per-resource `hand_lines.ceiling` key to inventory declarations and add the `gate_tool` row. Needs the sibling's task. Verify the test file. {tokens: 50000}
+  The ledger is the sibling's `mix lagrange_test_kit.hand_lines` (`testing/FR-1263`), widened (SCR-002).
   Fault-injection plan: a green run raises a row, and then the `# change:` tail is ignored.
   Caught-by plan: `lagrange_test_kit.hand_lines_test.exs` S2 and S3.
   Fault-injection: a write sets each row to its count (the lowering test dropped), and then the `# change:` tail is ignored (one run each, 2026-11-25).
