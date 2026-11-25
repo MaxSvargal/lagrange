@@ -188,11 +188,15 @@ defmodule Lagrange.Loop.Store.LoopMove do
 
   defp leases_of(id), do: Lease |> Ash.Query.filter(loop_id == ^id) |> Ash.read!()
 
-  defp holders(root, changes) do
+  defp holders(root, changes), do: for({_, _, text} <- holding(root, changes), do: text)
+
+  @doc "Each of `changes` a loop holds: `{change, loop, text}`, the text naming the loop and its ask."
+  @spec holding(Path.t(), [String.t()]) :: [{String.t(), struct(), String.t()}]
+  def holding(root, changes) do
     for lease <-
           Lease |> Ash.Query.filter(repo_root == ^root and change in ^changes) |> Ash.read!(),
         {:ok, loop} = Ash.get(Loop, lease.loop_id) do
-      "change #{lease.change} is held by loop #{loop.id}" <> ask(loop)
+      {lease.change, loop, "change #{lease.change} is held by loop #{loop.id}" <> ask(loop)}
     end
   end
 

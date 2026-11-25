@@ -213,8 +213,13 @@ defmodule Lagrange.Loop.Watch do
           Keyword.merge(opts, resume: resume, stalled: stalled)
         )
       )
+      |> Enum.reject(&is_nil/1)
 
-    planned = Enum.map(decision.plan, &launch(root, "plan", [&1], rows, commit, base, opts))
+    planned =
+      decision.plan
+      |> Enum.map(&launch(root, "plan", [&1], rows, commit, base, opts))
+      |> Enum.reject(&is_nil/1)
+
     Inbox.waits(root, decision.waiting)
 
     decision =
@@ -1734,20 +1739,57 @@ defmodule Lagrange.Loop.Watch do
 
     depends = Map.new(rows, &{&1.id, Enum.filter(&1.open, fn d -> d in changes end)})
 
-    loop =
+    params = %{
+      repo_root: root,
+      changes: changes,
+      base: base,
+      kind: kind,
+      commit: commit,
+      locks: locks,
+      owner: System.pid()
+    }
+
+    data =
+      %{
+        "commit" => commit,
+        "kind" => kind,
+        "changes" => changes,
+        "locks" => locks,
+        "resumed" => from,
+        "depends" => depends
+      }
+      |> Map.merge(retries(stalled))
+      |> Map.merge(if finding == %{}, do: %{}, else: %{"stalled" => finding})
+
+    case Lagrange.Loop.Store.LoopMove.start(params) do
+      {:ok, loop} -> started(root, kind, loop, base, depends, data, opts)
+      {:refused, _} -> start_refused(root, changes)
+      {:error, error} -> raise Ash.Error.to_error_class(error)
+    end
+  end
+
+  # `coding-loop/FR-293`: a start that another loop's key refuses is recorded
+  # once per held change, and the tick goes on.
+  defp start_refused(root, changes) do
+    for {change, loop, text} <- Lagrange.Loop.Store.LoopMove.holding(root, changes) do
       Ash.create!(
-        Loop,
+        Event,
         %{
+          loop_id: loop.id,
           repo_root: root,
-          changes: changes,
-          base: base,
-          kind: kind,
-          commit: commit,
-          locks: locks,
-          owner: System.pid()
+          change: change,
+          kind: "start_refused",
+          data: %{"change" => change, "holder" => loop.id, "reason" => text}
         },
-        action: :start
+        action: :record
       )
+    end
+
+    nil
+  end
+
+  defp started(root, kind, loop, base, depends, data, opts) do
+    changes = loop.changes
 
     Ash.create!(
       Event,
@@ -1756,17 +1798,7 @@ defmodule Lagrange.Loop.Watch do
         repo_root: root,
         change: hd(changes),
         kind: "watch_started",
-        data:
-          %{
-            "commit" => commit,
-            "kind" => kind,
-            "changes" => changes,
-            "locks" => locks,
-            "resumed" => from,
-            "depends" => depends
-          }
-          |> Map.merge(retries(stalled))
-          |> Map.merge(if finding == %{}, do: %{}, else: %{"stalled" => finding})
+        data: data
       },
       action: :record
     )
@@ -1888,21 +1920,30 @@ defmodule Lagrange.Loop.Watch do
   # delivery whose process is gone counts as a failed one, and the item of a
   # run that left its ask closes. The deliveries live after the pass.
   defp deliveries(root, room, opts) do
-    {live, ready} =
+    {live, busy, ready} =
       root
       |> Delivery.recorded()
-      |> Enum.reduce({[], []}, fn rec, {live, ready} ->
+      |> Enum.reduce({[], [], []}, fn {run, _} = rec, {live, busy, ready} ->
         case delivery(root, rec, opts) do
-          {:live, owner} -> {[owner | live], ready}
-          :ready -> {live, [rec | ready]}
-          :none -> {live, ready}
+          {:live, owner} -> {[owner | live], [run.loop_id | busy], ready}
+          :busy -> {live, [run.loop_id | busy], ready}
+          :ready -> {live, busy, [rec | ready]}
+          :none -> {live, busy, ready}
         end
       end)
 
     live = live_deliveries(root, live, path(opts))
     # `coding-loop/FR-733`: no more at once than the profile's `answers`.
     share = min(room, Lagrange.Loop.HostProfile.answers(opts[:profile]))
-    started = ready |> Enum.reverse() |> Enum.take(max(share - live, 0))
+
+    # `coding-loop/FR-293`: one delivery of a loop at a time.
+    started =
+      ready
+      |> Enum.reverse()
+      |> Enum.reject(fn {run, _} -> run.loop_id in busy end)
+      |> Enum.uniq_by(fn {run, _} -> run.loop_id end)
+      |> Enum.take(max(share - live, 0))
+
     Enum.each(started, &start_delivery(root, &1, opts))
     live + length(started)
   end
@@ -1918,7 +1959,7 @@ defmodule Lagrange.Loop.Watch do
         if Delivery.failed(root, rec, reason) == :retry, do: :ready, else: :none
 
       :running ->
-        :none
+        :busy
 
       standing ->
         standing

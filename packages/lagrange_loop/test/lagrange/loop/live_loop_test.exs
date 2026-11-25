@@ -194,4 +194,104 @@ defmodule Lagrange.Loop.LiveLoopTest do
     assert [%{loop_id: id}] = leases(root, "c")
     assert id == b.id
   end
+
+  @tag scenario: "coding-loop/FR-293/S3"
+  test "a duplicate watch tick starts nothing twice", %{dir: dir} do
+    root = repo!(dir, @one)
+    test = self()
+    start = fn kind, changes, o -> send(test, {:started, kind, changes, o}) end
+
+    results =
+      [1, 2]
+      |> Enum.map(fn n ->
+        worktrees = Path.join(dir, "worktrees-#{n}")
+        Task.async(fn -> tick(root, start: start, worktrees: worktrees) end)
+      end)
+      |> Task.await_many(120_000)
+
+    assert Enum.all?(results, &is_map/1)
+    assert live_on("c") == 1
+    assert_received {:started, "code", ["c"], opts}
+    refute_received {:started, _, ["c"], _}
+    assert [refused] = events(opts[:loop], "start_refused")
+    assert refused.change == "c"
+    assert refused.data["holder"] == opts[:loop].id
+  end
+
+  # A `systemd-run` that records each unit it starts as live, and a
+  # `systemctl` that answers for the live units.
+  @run ~S"""
+  d=$(dirname "$0")
+  while [ $# -gt 0 ]; do
+    if [ "$1" = "--unit" ]; then echo "$2" >> "$d/live"; fi
+    shift
+  done
+  """
+
+  @ctl ~S"""
+  d=$(dirname "$0")
+  case "$*" in
+    *Version*) echo 255 ;;
+    *ActiveState*)
+      for u in "$@"; do :; done
+      if grep -qx "$u" "$d/live" 2>/dev/null; then echo active; else echo inactive; fi ;;
+  esac
+  """
+
+  defp fakes(dir) do
+    bin = Path.join(dir, "bin")
+    File.mkdir_p!(bin)
+
+    for {name, body} <- [{"systemd-run", @run}, {"systemctl", @ctl}] do
+      File.write!(Path.join(bin, name), "#!/bin/sh\n" <> body)
+      File.chmod!(Path.join(bin, name), 0o755)
+    end
+
+    bin
+  end
+
+  defp units(bin) do
+    case File.read(Path.join(bin, "live")) do
+      {:ok, text} -> String.split(text, "\n", trim: true)
+      {:error, _} -> []
+    end
+  end
+
+  @tag scenario: "coding-loop/FR-293/S7"
+  test "deliveries of one loop run one at a time", %{dir: dir} do
+    root = repo!(dir, @one)
+    bin = fakes(dir)
+    Lagrange.Loop.Limits.set_turns(2)
+    a = start!(root, ["c"])
+
+    [r1, r2] =
+      for task <- ["1.1", "1.2"] do
+        run = Ash.update!(run!(a, "c", task), %{ask: "which lot of #{task}?"}, action: :park)
+
+        assert {:ok, :decided, _} =
+                 Lagrange.Loop.Decide.decide(root, {:run, run.id}, "lot 2",
+                   person: "ann",
+                   surface: "cli"
+                 )
+
+        run
+      end
+
+    {:ok, _} = LoopMove.park(a)
+    path = bin <> ":" <> System.get_env("PATH", "")
+
+    tick(root, start: :unit, path: path)
+    assert units(bin) == ["lagrange-answer-" <> String.slice(r1.id, 0, 8)]
+
+    File.write!(Path.join(bin, "live"), "")
+
+    Lagrange.Loop.Store.Item
+    |> Ash.read!()
+    |> Enum.filter(&(&1.target == "ask:" <> r1.id))
+    |> Enum.each(&Ash.update!(&1, %{}, action: :close))
+
+    tick(root, start: :unit, path: path)
+    assert units(bin) == ["lagrange-answer-" <> String.slice(r2.id, 0, 8)]
+    assert events(a, "fenced") == []
+  end
 end
