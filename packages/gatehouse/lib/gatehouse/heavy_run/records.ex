@@ -39,22 +39,24 @@ defmodule Gatehouse.HeavyRun.Records do
   record names the holder's account and repo (`testing/FR-1417`); a reader
   accepts a record without them, as an older holder writes.
   """
-  @spec write(pos_integer(), String.t()) :: String.t()
-  def write(port, label) do
+  @spec write(pos_integer(), String.t(), map()) :: String.t()
+  def write(port, label, extra \\ %{}) do
+    if port not in host_seats(), do: Gatehouse.HeavyRun.Board.clear(port)
     token = "#{System.pid()}-#{System.os_time()}"
     path = path(port)
     File.mkdir_p!(Path.dirname(path))
     dir = File.cwd!()
 
-    record = %{
-      token: token,
-      label: label,
-      pid: System.pid(),
-      dir: dir,
-      account: account(),
-      repo: repo(dir),
-      since: DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
-    }
+    record =
+      Map.merge(extra, %{
+        token: token,
+        label: label,
+        pid: System.pid(),
+        dir: dir,
+        account: account(),
+        repo: repo(dir),
+        since: DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+      })
 
     temporary = "#{path}.#{token}"
     File.write!(temporary, JSON.encode!(record))
@@ -116,14 +118,16 @@ defmodule Gatehouse.HeavyRun.Records do
   end
 
   @doc """
-  Every held seat of the account and every held host seat, each with the
+  Every held seat of the account, its guest port among them, and every held host seat, each with the
   record of its live holder or nil (`testing/FR-1415`). A seat is held when
   its port does not bind; a free port is bound for a moment and released at
   once, as `Gatehouse.HeavyRun.waits?/0` probes.
   """
   @spec held() :: [{pos_integer(), map() | nil}]
   def held do
-    for port <- Gatehouse.HeavyRun.seats() ++ host_seats(), held?(port), do: {port, live(port)}
+    for port <- Gatehouse.HeavyRun.seats() ++ guest_seat() ++ host_seats(),
+        held?(port),
+        do: {port, live(port)}
   end
 
   @doc """
@@ -139,6 +143,12 @@ defmodule Gatehouse.HeavyRun.Records do
     else
       _ -> "seat #{port}  held, no record"
     end
+  end
+
+  # The guest port while a guest of this account has its record there.
+  defp guest_seat do
+    port = Gatehouse.HeavyRun.guest_port()
+    if match?(%{"guest" => true}, read(port)), do: [port], else: []
   end
 
   defp held?(port) do
