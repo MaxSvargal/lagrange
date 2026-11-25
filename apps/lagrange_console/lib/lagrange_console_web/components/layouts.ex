@@ -29,9 +29,6 @@ defmodule LagrangeConsoleWeb.Layouts do
     ~H"""
     <header>
       <div class="wrap bar">
-        <div class="brand">
-          <span class="dot" aria-hidden="true"></span>{gettext("Lagrange Console")}
-        </div>
         <nav aria-label={gettext("Pages")}>
           <a
             :for={{name, href} <- @pages}
@@ -43,6 +40,7 @@ defmodule LagrangeConsoleWeb.Layouts do
         </nav>
         <div class="spacer"></div>
         <form
+          :if={length(@projects) > 1}
           action={~p"/project"}
           method="post"
           class="seg switch"

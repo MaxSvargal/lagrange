@@ -75,4 +75,26 @@ defmodule LagrangeConsoleWeb.ScopeTest do
     assert text(spend, "#limits-panel .ph .sub") ==
              "seats are shared, so this does not follow the project switch"
   end
+
+  @tag scenario: "monitoring-console/FR-010/S1"
+  test "a hidden lagrange leaves one project and no switch", %{conn: conn} do
+    Application.put_env(:lagrange_console, :hide_lagrange, true)
+    on_exit(fn -> Application.put_env(:lagrange_console, :hide_lagrange, false) end)
+    dev1 = source("dev1") |> received()
+
+    for {repo, n} <- [{"resher", 1}, {"resher", 2}, {"lagrange", 3}] do
+      state(dev1, "loop.item/i#{n}", %{
+        "status" => "open",
+        "repo" => repo,
+        "kind" => "plan_approval",
+        "addressee" => "orchestrator",
+        "since" => ago(n * 60)
+      })
+    end
+
+    waiting = conn |> pick("lagrange", "/waiting") |> get(~p"/waiting") |> html_response(200)
+    assert text(waiting, "[data-open]") == "2"
+    assert count(waiting, "header #project") == 0
+    assert count(waiting, "header .brand") == 0
+  end
 end

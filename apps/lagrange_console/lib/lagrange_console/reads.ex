@@ -7,6 +7,7 @@ defmodule LagrangeConsole.Reads do
   require Ash.Query
 
   alias Lagrange.Observability
+  alias LagrangeConsole.Projects
   alias Lagrange.Observability.{State, StateEvent}
 
   @seen_seconds 6 * 3600
@@ -46,14 +47,18 @@ defmodule LagrangeConsole.Reads do
 
     kinds
     |> Observability.events({DateTime.add(now, -seconds), DateTime.add(now, 1)}, opts)
-    |> Enum.filter(&(scope == nil or &1.repo == scope))
+    |> Enum.filter(&Projects.in?(scope, &1.repo))
   end
 
   @doc "The `gate_step` records of the last `seconds` per source and step, and the failed ones, kept to `scope`'s repository when set."
   @spec gate_steps(pos_integer(), String.t() | nil) :: %{steps: [map()], failed: [map()]}
   def gate_steps(seconds, scope) do
     now = DateTime.utc_now()
-    Observability.gate_steps({DateTime.add(now, -seconds), DateTime.add(now, 1)}, scope)
+
+    Observability.gate_steps(
+      {DateTime.add(now, -seconds), DateTime.add(now, 1)},
+      Projects.query(scope)
+    )
   end
 
   @doc "Each metric name's and event kind's record count and last time in the last `seconds`."

@@ -8,7 +8,7 @@ defmodule LagrangeConsoleWeb.GatesLive do
   use LagrangeConsoleWeb, :live_view
 
   alias Lagrange.Observability
-  alias LagrangeConsole.{GateSteps, Reads, Waits, Work}
+  alias LagrangeConsole.{GateSteps, Projects, Reads, Waits, Work}
   alias LagrangeConsoleWeb.{Chart, LivePage, Parts, Scope}
 
   @per_page 25
@@ -185,7 +185,10 @@ defmodule LagrangeConsoleWeb.GatesLive do
 
           gates =
             GateSteps.build(
-              Observability.gate_steps({from, DateTime.add(from, 86_400)}, project),
+              Observability.gate_steps(
+                {from, DateTime.add(from, 86_400)},
+                Projects.query(project)
+              ),
               hosts
             )
 

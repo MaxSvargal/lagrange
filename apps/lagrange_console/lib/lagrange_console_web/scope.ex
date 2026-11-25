@@ -54,5 +54,5 @@ defmodule LagrangeConsoleWeb.Scope do
   defp back(_to), do: "/"
 
   defp blank(value) when value in [nil, "", "all"], do: nil
-  defp blank(value), do: value
+  defp blank(value), do: if(value in LagrangeConsole.Projects.hidden(), do: nil, else: value)
 end

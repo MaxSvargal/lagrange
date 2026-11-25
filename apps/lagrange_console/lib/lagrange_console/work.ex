@@ -7,6 +7,9 @@ defmodule LagrangeConsole.Work do
   `seat.median` of its kind, or for a lane's gate its `gate.median`; a lane
   idle for 2 hours is gone. The land queue of each repository.
   """
+
+  alias LagrangeConsole.Projects
+
   @runs %{
     "loop.task_run" => {:task, "task"},
     "gate.run" => {:check, "check"},
@@ -76,7 +79,7 @@ defmodule LagrangeConsole.Work do
         source: primary,
         status: members |> Enum.map(&status(&1, now)) |> Enum.min_by(&status_order/1),
         actors: actors(Enum.filter(runs, mine), repos, here, slots(pools, mine), scope),
-        pools: pools |> Enum.filter(mine) |> Enum.filter(&(scope == nil or &1.repo == scope))
+        pools: pools |> Enum.filter(mine) |> Enum.filter(&Projects.in?(scope, &1.repo))
       }
     end)
     |> Enum.filter(&(scope == nil or &1.actors != []))
@@ -195,8 +198,11 @@ defmodule LagrangeConsole.Work do
     |> Map.new()
     |> Map.merge(Enum.group_by(runs, & &1.actor))
     |> Enum.map(fn {{type, key} = actor, all} ->
-      shown = if scope, do: Enum.filter(all, &(&1.repo == scope)), else: all
-      serves? = scope == nil or shown != [] or (type == :loop and key == scope)
+      shown = Enum.filter(all, &Projects.in?(scope, &1.repo))
+
+      serves? =
+        shown != [] or (type == :loop and Projects.in?(scope, key)) or
+          (scope == nil and type != :loop)
 
       %{
         type: type,
@@ -263,7 +269,7 @@ defmodule LagrangeConsole.Work do
           "state" => s
         })
       end)
-      |> Enum.filter(&(scope == nil or &1["repo"] == scope))
+      |> Enum.filter(&Projects.in?(scope, &1["repo"]))
       |> Enum.group_by(& &1["repo"])
 
     recent =
@@ -284,7 +290,7 @@ defmodule LagrangeConsole.Work do
           at: c.changed_at
         }
       end)
-      |> Enum.filter(&(scope == nil or &1.repo == scope))
+      |> Enum.filter(&Projects.in?(scope, &1.repo))
       |> Enum.sort_by(& &1.at, {:desc, DateTime})
       |> Enum.group_by(& &1.repo)
 
@@ -360,7 +366,7 @@ defmodule LagrangeConsole.Work do
     states
     |> Enum.filter(
       &(&1.subject_kind == "deploy.run" and DateTime.after?(&1.changed_at, from) and
-          (scope == nil or &1.value["repo"] == scope))
+          Projects.in?(scope, &1.value["repo"]))
     )
     |> Enum.group_by(&(&1.value["target"] || last(&1.subject_key)))
     |> Enum.map(fn {target, all} ->
@@ -400,7 +406,7 @@ defmodule LagrangeConsole.Work do
       Map.put(run(state, medians), :ended_at, ended_at)
     end)
     |> Enum.filter(
-      &(&1.since != nil and (scope == nil or &1.repo == scope) and
+      &(&1.since != nil and Projects.in?(scope, &1.repo) and
           (&1.ended_at == nil or DateTime.after?(&1.ended_at, from)))
     )
     |> Enum.sort_by(&{&1.source_id, &1.actor, unix(&1.since)})
@@ -436,6 +442,7 @@ defmodule LagrangeConsole.Work do
     |> Enum.concat(Enum.flat_map(seen, fn {_id, facts} -> facts[:repos] || [] end))
     |> Enum.filter(&(is_binary(&1) and &1 != ""))
     |> Enum.uniq()
+    |> Projects.visible()
     |> Enum.sort()
   end
 end

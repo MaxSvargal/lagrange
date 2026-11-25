@@ -7,7 +7,7 @@ defmodule LagrangeConsoleWeb.ChangesLive do
   """
   use LagrangeConsoleWeb, :live_view
 
-  alias LagrangeConsole.{Reads, Schedule, Work}
+  alias LagrangeConsole.{Projects, Reads, Schedule, Work}
   alias LagrangeConsoleWeb.{Chart, LivePage, Parts}
 
   @turn_days 90
@@ -63,8 +63,7 @@ defmodule LagrangeConsoleWeb.ChangesLive do
     )
   end
 
-  defp scoped?(_key, nil), do: true
-  defp scoped?(key, scope), do: String.starts_with?(key, scope <> "/")
+  defp scoped?(key, scope), do: Projects.in?(scope, key |> String.split("/") |> hd())
 
   defp kpis(rows) do
     n = fn status -> Enum.count(rows, &(&1.status == status)) end

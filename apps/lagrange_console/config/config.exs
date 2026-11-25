@@ -9,8 +9,11 @@ config :lagrange_console, LagrangeConsoleWeb.Endpoint,
   adapter: Bandit.PhoenixAdapter,
   live_view: [signing_salt: "lagrange console live"]
 
+config :lagrange_console, hide_lagrange: true
+
 if config_env() == :test do
   config :logger, level: :warning
+  config :lagrange_console, hide_lagrange: false
 
   config :lagrange_console, LagrangeConsoleWeb.Endpoint,
     url: [host: "console.lagrange.test", port: 443, scheme: "https"],

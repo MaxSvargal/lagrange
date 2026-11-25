@@ -1,5 +1,9 @@
 import Config
 
+if config_env() != :test and System.get_env("CONSOLE_HIDE_LAGRANGE") do
+  config :lagrange_console, hide_lagrange: System.get_env("CONSOLE_HIDE_LAGRANGE") != "false"
+end
+
 if config_env() == :prod do
   for {app, opts} <- Lagrange.Product.Runtime.config(LagrangeConsole.Product, :prod),
       do: config(app, opts)

@@ -6,7 +6,7 @@ defmodule LagrangeConsoleWeb.WaitingLive do
   """
   use LagrangeConsoleWeb, :live_view
 
-  alias LagrangeConsole.{Reads, Waits, Work}
+  alias LagrangeConsole.{Projects, Reads, Waits, Work}
   alias LagrangeConsoleWeb.{Chart, LivePage, Parts}
 
   @whos ~w(all person orchestrator)
@@ -146,7 +146,7 @@ defmodule LagrangeConsoleWeb.WaitingLive do
     spans =
       Enum.map(waits, &{&1.kind, &1.since, nil}) ++
         for %{from: %{"status" => "open"} = from, to: %{"status" => "closed"}} = c <- changes,
-            scope == nil or from["repo"] == scope,
+            Projects.in?(scope, from["repo"]),
             since = parse(from["since"]),
             since != nil,
             do: {String.replace_prefix(c.subject_kind, "loop.", ""), since, c.changed_at}

@@ -151,7 +151,7 @@ defmodule Lagrange.Observability do
   defdelegate events(kinds, range, opts \\ []), to: Lagrange.Observability.Records
 
   @doc "Per source and step, the `gate_step` records' outcomes, times and figures between `from` and `to` (kept to `repo` when set), and the failed ones newest first."
-  @spec gate_steps({DateTime.t(), DateTime.t()}, String.t() | nil) :: %{
+  @spec gate_steps({DateTime.t(), DateTime.t()}, String.t() | nil | {:except, [String.t()]}) :: %{
           steps: [map()],
           failed: [map()]
         }
