@@ -16,10 +16,16 @@
 
 ## 3. A command waits for a connection
 
-- [ ] 3.1 Write `coding-loop/FR-734/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/loop_db_wait_test.exs` with an injected connect function and clock (no real database refusal, no sleep); S1 is red on the base, where the first refusal raises. Then wrap the probe in `with_repo/1` of `packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex` with the backoff, the lines and exit 75 of `coding-loop/FR-734`. Oracle: a wait that retries every error waits on the authentication error of S3 and is caught. {tokens: 60000}
+- [x] 3.1 Write `coding-loop/FR-734/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/loop_db_wait_test.exs` with an injected connect function and clock (no real database refusal, no sleep); S1 is red on the base, where the first refusal raises. Then wrap the probe in `with_repo/1` of `packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex` with the backoff, the lines and exit 75 of `coding-loop/FR-734`. Oracle: a wait that retries every error waits on the authentication error of S3 and is caught. {tokens: 60000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/loop_db_wait_test.exs` green.
-- [ ] 3.2 After 3.1, write `coding-loop/FR-735/S1` first in `packages/lagrange_loop/test/lagrange/loop/loop_db_wait_test.exs` with a second process holding the migration advisory lock on the test database, then run `setup`'s migration under the wait. Oracle: a setup that waits only on connect refusals fails on the held lock of S1. {tokens: 30000}
+  Fault-injection: made `full?/1` true for every error, so an authentication error waits.
+  Caught-by: coding-loop/FR-734/S3 (loop_db_wait_test.exs: "a wrong password does not wait", "the probe of a real server names its refusal").
+  Verified 2026-11-25: loop_db_wait_test 6 green; with service_unit, loop_database_url, host_profile and mcp_server tests 27 green.
+- [x] 3.2 After 3.1, write `coding-loop/FR-735/S1` first in `packages/lagrange_loop/test/lagrange/loop/loop_db_wait_test.exs` with a second process holding the migration advisory lock on the test database, then run `setup`'s migration under the wait. Oracle: a setup that waits only on connect refusals fails on the held lock of S1. {tokens: 30000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/loop_db_wait_test.exs` green.
+  Fault-injection: waited only on connect refusals (`:lock_not_available` left out).
+  Caught-by: coding-loop/FR-735/S1 (loop_db_wait_test.exs: "a migration lock held by another setup").
+  Verified 2026-11-25: loop_db_wait_test 6 green. The repository's migration lock is Ecto's default table lock on `schema_migrations`, not an advisory lock, so the second process holds that one.
 
 ## 4. Figures and gates
 
