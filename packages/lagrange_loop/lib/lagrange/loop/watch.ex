@@ -25,7 +25,8 @@ defmodule Lagrange.Loop.Watch do
   require Ash.Query
 
   alias Gatehouse.OpenSpec.{Escalation, Metadata, Roadmap, Tree}
-  alias Lagrange.Loop.{Batch, Claims, Config, Crashes, Delivery, Gc, Git, Handback, Inbox, Locks}
+  alias Lagrange.Loop.{Batch, Claims, Config, Crashes, Delivery, Failures, Gc, Git, Handback}
+  alias Lagrange.Loop.{Inbox, Locks}
   alias Lagrange.Loop.{Pin, PriorityHold, Reap, Refusals, Slot, Spend, Stalls, StreamCost, Tasks}
   alias Lagrange.Loop.Store.{Event, Hold, Loop, TaskRun}
 
@@ -151,6 +152,15 @@ defmodule Lagrange.Loop.Watch do
 
     Stalls.alert(root, config, heads)
     {ran, resume, ended, stalled} = stalled(root, heads, {ran, resume, ended})
+
+    failures =
+      Failures.held(root, {base, commit}, for(r <- rows, r.status == "approved", do: r.id), %{
+        now: crash.now,
+        health: config[:health]
+      })
+
+    Failures.alert(root, config, failures)
+    {ran, resume, ended} = failed(root, failures, {ran, resume, ended})
     {ran, resume} = person_reds(root, commit, {ran, resume}, newest)
     exhausted(root, exhausted, rows, config)
     {in_progress, ended} = in_progress(root, rows, {live, claimed}, {ran, ended, newest})
@@ -1240,6 +1250,25 @@ defmodule Lagrange.Loop.Watch do
         if MapSet.member?(ran, change),
           do: {ran, resume, Map.put(ended, change, {:wait, head.line, head.blocker}), stalled},
           else: {ran, resume, ended, stalled}
+    end)
+  end
+
+  # `coding-loop/FR-665`: a failed change whose retry is due leaves `ran` and
+  # resumes from the failed loop's branch; every other failed change keeps
+  # its head's wait line.
+  defp failed(root, heads, {ran, resume, ended}) do
+    Enum.reduce(heads, {ran, resume, ended}, fn {change, head}, {ran, resume, ended} ->
+      cond do
+        not MapSet.member?(ran, change) ->
+          {ran, resume, ended}
+
+        head.case == :due ->
+          {MapSet.delete(ran, change), resume_from(root, resume, change, [head.loop]),
+           Map.delete(ended, change)}
+
+        true ->
+          {ran, resume, Map.put(ended, change, {:wait, head.line, head.blocker})}
+      end
     end)
   end
 
