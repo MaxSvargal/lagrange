@@ -45,7 +45,7 @@ defmodule Lagrange.Loop.Mcp do
     {"prepared", "what preparing a checkout cost; --days N, --json"},
     {"gc", "removes what ended runs left behind; --dry-run, --rehearsals"},
     {"react", "acts on the host's new verdict rows, then checks for an idle red"},
-    {"steward", "one pass of the steward over its policy file"},
+    {"steward", "one pass of the steward for each repository its policy file names"},
     {"claim",
      "CHANGE [--branch NAME]: keeps the loop off CHANGE for this branch, or for branch NAME"},
     {"release", "CHANGE [--force] [--branch NAME]: drops the claim on CHANGE"},
