@@ -1,19 +1,19 @@
 ## 1. Heavy seats (`testing/FR-1448`, `testing/FR-1449`)
 
-- [ ] 1.1 Write `testing/FR-1448/S1` and `S2` first in `packages/gatehouse/test/gatehouse/heavy_away_test.exs`, and `testing/FR-1449/S1` and `S2` in `packages/gatehouse/test/gatehouse/heavy_one_order_test.exs`; red on the base. Then add `HeavyRun.away/2` around the overload rerun's remote run (design D1) and the arrival order to `HeavyRun.admit/2` and the queue's `take/3` (design D2); both change how `hold/3` keeps its seats, so they are one task. Verify both files, `gates_overload_test.exs` and the heavy queue tests. Oracle: holding the seat through the remote part fails `testing/FR-1448/S1`; admitting by retry rate fails `testing/FR-1449/S1`. {tokens: 80000}
+- [x] 1.1 Write `testing/FR-1448/S1` and `S2` first in `packages/gatehouse/test/gatehouse/heavy_away_test.exs`, and `testing/FR-1449/S1` and `S2` in `packages/gatehouse/test/gatehouse/heavy_one_order_test.exs`; red on the base. Then add `HeavyRun.away/2` around the overload rerun's remote run (design D1) and the arrival order to `HeavyRun.admit/2` and the queue's `take/3` (design D2); both change how `hold/3` keeps its seats, so they are one task. Verify both files, `gates_overload_test.exs` and the heavy queue tests. Oracle: holding the seat through the remote part fails `testing/FR-1448/S1`; admitting by retry rate fails `testing/FR-1449/S1`. {tokens: 80000}
 Verify: `cd packages/gatehouse && MIX_DEPS_PATH=../../deps MIX_ENV=test mix test test/gatehouse/heavy_away_test.exs test/gatehouse/heavy_one_order_test.exs test/gatehouse/gates_overload_test.exs` -- 7 passed (one run in four failed one test under load 25; three reruns green).
 Fault-injection: packages/gatehouse/lib/gatehouse/heavy_run.ex -- `away/2` runs `fun` without giving up the held seats.
 Caught-by: packages/gatehouse/test/gatehouse/heavy_away_test.exs:101 -- "the seat is free while the step runs on another seat and held again after" and :118 failed.
 Fault-injection: packages/gatehouse/lib/gatehouse/heavy_run/arrival.ex -- `first?/1` ignores the queue head's enqueue time.
-Caught-by: packages/gatehouse/test/gatehouse/heavy_one_order_test.exs:77 -- "a queued run waiting first takes the freed seat before a later gate run" failed.
+Caught-by: packages/gatehouse/test/gatehouse/heavy_one_order_test.exs:80 -- "a queued run waiting first takes the freed seat before a later gate run" failed.
 Fault-injection: packages/gatehouse/lib/gatehouse/heavy_run.ex -- `admit/2` ignores `since:`.
-Caught-by: packages/gatehouse/test/gatehouse/heavy_one_order_test.exs:102 -- "a gate run waiting first takes the freed seat before a later queued run" failed.
+Caught-by: packages/gatehouse/test/gatehouse/heavy_one_order_test.exs:105 -- "a gate run waiting first takes the freed seat before a later queued run" failed.
 
 ## 2. Check host (`testing/FR-1450`)
 
-- [ ] 2.1 Write `testing/FR-1450/S1` first in `packages/gatehouse/test/gatehouse/gate_slot_bundle_test.exs` and `S2` in `packages/gatehouse/test/gatehouse/overload_refused_test.exs`; red on the base. Then bundle over the parents and rerun a refused step on another seat (design D3). Verify both files and `precommit_offload_test.exs`. Oracle: a bundle of `base..ref` alone fails S1. {tokens: 30000}
-Verify: `cd packages/gatehouse && MIX_DEPS_PATH=../../deps MIX_ENV=test mix test test/gatehouse/gate_slot_bundle_test.exs test/gatehouse/overload_refused_test.exs test/gatehouse/precommit_offload_test.exs test/gatehouse/gates_overload_test.exs` -- all passed.
-Fault-injection: packages/gatehouse/priv/mix/gate_slot.exs -- `Offload.bundle/2` bundles `base..ref` alone, as the base did.
+- [x] 2.1 Write `testing/FR-1450/S1` first in `packages/gatehouse/test/gatehouse/gate_slot_bundle_test.exs` and `S2` in `packages/gatehouse/test/gatehouse/overload_refused_test.exs`; red on the base. Then bundle over the parents and rerun a refused step on another seat (design D3). Verify both files and `precommit_offload_test.exs`. Oracle: a bundle of `base..ref` alone fails S1. {tokens: 30000}
+Verify: `cd packages/gatehouse && MIX_DEPS_PATH=../../deps MIX_ENV=test mix test test/gatehouse/gate_slot_bundle_test.exs test/gatehouse/overload_refused_test.exs test/gatehouse/precommit_offload_test.exs test/gatehouse/gates_overload_test.exs` -- all passed, carried from lane/idle-1121 onto the light rerun of `testing/FR-1476`.
+Fault-injection: packages/gatehouse/priv/mix/gate_slot.exs -- `Offload.bundle/2` bundles over the mirror's base alone (main sends the commit over its parents since `c8037109b`).
 Caught-by: packages/gatehouse/test/gatehouse/gate_slot_bundle_test.exs:84 -- "a commit the mirror already holds is sent" failed with "Refusing to create empty bundle".
 Fault-injection: packages/gatehouse/lib/gatehouse/gates/overload.ex -- a seat's `{:refused, reason}` becomes `{1, out}`, as the base did.
 Caught-by: packages/gatehouse/test/gatehouse/overload_refused_test.exs:97 -- "a seat that refuses the rerun passes it to a seat under its ceiling" and :110 failed.
