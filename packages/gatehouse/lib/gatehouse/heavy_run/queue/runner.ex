@@ -12,6 +12,7 @@ defmodule Gatehouse.HeavyRun.Queue.Runner do
   @moduledoc tier: :internal
 
   alias Gatehouse.HeavyRun.Queue.{Tickets, Watch}
+  alias Gatehouse.HeavyRun.RawIO
 
   @kill_grace_ms 10_000
   @guard_grace_ms 20_000
@@ -178,7 +179,7 @@ defmodule Gatehouse.HeavyRun.Queue.Runner do
   defp collect(%{port: port} = s) do
     receive do
       {^port, {:data, data}} ->
-        IO.binwrite(data)
+        RawIO.write(data)
         collect(%{seen(s, data) | watch: Watch.output(s.watch)})
 
       {^port, {:exit_status, status}} ->

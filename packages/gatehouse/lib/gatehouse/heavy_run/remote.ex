@@ -15,7 +15,7 @@ defmodule Gatehouse.HeavyRun.Remote do
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.HeavyRun.Seat
+  alias Gatehouse.HeavyRun.{RawIO, Seat}
 
   @report_ms 20_000
   @cache_ms 30_000
@@ -550,7 +550,7 @@ defmodule Gatehouse.HeavyRun.Remote do
         line = partial <> part
 
         if skip == 0 or state_line?(line) do
-          IO.puts(line)
+          RawIO.write(line <> "\n")
           echo(port, [line | lines], "", skip)
         else
           echo(port, [line | lines], "", skip - 1)
@@ -661,7 +661,7 @@ defmodule Gatehouse.HeavyRun.Remote do
 
       {^port, {:data, {:eol, part}}} ->
         line = partial <> part
-        IO.puts(line)
+        RawIO.write(line <> "\n")
 
         cond do
           tree != nil ->

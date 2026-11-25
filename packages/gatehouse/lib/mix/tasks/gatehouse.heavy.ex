@@ -45,7 +45,7 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
   use Mix.Task
 
   alias Gatehouse.HeavyRun
-  alias Gatehouse.HeavyRun.{Pull, Queue, Seat}
+  alias Gatehouse.HeavyRun.{Pull, Queue, RawIO, Seat}
 
   @usage "usage: mix gatehouse.heavy enqueue [--after ID] [--timeout MIN] " <>
            "[--supersede] [--hotfix] [--branch B --sha S [--repo DIR]] -- COMMAND [ARGS] | " <>
@@ -125,7 +125,7 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
   def run(["settle", id | args]) do
     {opts, _, _} = OptionParser.parse(args, strict: [by: :string, exit: :integer])
     code = opts[:exit] || Mix.raise(@usage)
-    for_seat(args, &Queue.settle(id, &1, code, IO.read(:stdio, :eof) |> text()))
+    for_seat(args, &Queue.settle(id, &1, code, RawIO.read() |> text()))
   end
 
   def run(["pull"]) do

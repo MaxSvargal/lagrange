@@ -21,7 +21,7 @@ defmodule Gatehouse.HeavyRun.Queue do
   @moduledoc tier: :internal
 
   alias Gatehouse.HeavyRun
-  alias Gatehouse.HeavyRun.{DockerDisk, Records, Remote, Route, Seat}
+  alias Gatehouse.HeavyRun.{DockerDisk, RawIO, Records, Remote, Route, Seat}
   alias Gatehouse.HeavyRun.Seat.Sampler
   alias Gatehouse.HeavyRun.Queue.{Runner, Tickets}
 
@@ -403,7 +403,7 @@ defmodule Gatehouse.HeavyRun.Queue do
 
     cond do
       ticket["state"] in @final ->
-        if offset == nil, do: IO.write(tail(queue, id))
+        if offset == nil, do: RawIO.write(tail(queue, id))
         IO.puts(:stderr, "heavy run #{id}: #{ending(ticket)}")
         code(ticket)
 
@@ -573,7 +573,7 @@ defmodule Gatehouse.HeavyRun.Queue do
 
         case text do
           text when is_binary(text) ->
-            IO.write(text)
+            RawIO.write(text)
             offset + byte_size(text)
 
           _ ->
