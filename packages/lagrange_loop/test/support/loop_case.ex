@@ -259,6 +259,29 @@ defmodule Lagrange.Loop.Case do
 
   def events(loop, kind), do: Enum.filter(events(loop), &(&1.kind == kind))
 
+  @doc """
+  The `waiting` loop that holds `change` in `root`, started over `change`
+  and parked when no loop holds it: one live loop per change
+  (`coding-loop/FR-293`), so the runs a test parks on one change share it.
+  """
+  def parked_loop!(root, change, kind \\ "code") do
+    require Ash.Query
+    alias Lagrange.Loop.Store.{Lease, Loop, LoopMove}
+
+    case Lease |> Ash.Query.filter(repo_root == ^root and change == ^change) |> Ash.read!() do
+      [lease] ->
+        Ash.get!(Loop, lease.loop_id)
+
+      [] ->
+        Loop
+        |> Ash.create!(%{repo_root: root, changes: [change], base: "main", kind: kind},
+          action: :start
+        )
+        |> LoopMove.park()
+        |> elem(1)
+    end
+  end
+
   @doc "The task runs of `loop`."
   def runs(loop) do
     Lagrange.Loop.Store.TaskRun
