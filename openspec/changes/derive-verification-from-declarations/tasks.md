@@ -126,9 +126,11 @@
 - [ ] 9.1 Write `testing/FR-1271/S1` and `S2` first in `packages/gatehouse/test/gatehouse/tests/affected_declaration_test.exs`; then tag derived tests by subject key and select them from the diff's closure. Record `MEASURED <date>` per design.md's method before and after on RESHER. Verify the test file. {tokens: 60000}
   Fault-injection plan: selection by file, not by subject key.
   Caught-by plan: `affected_declaration_test.exs` S1.
-- [ ] 9.2 Write `testing/FR-1272/S1` to `S3` first in `packages/lagrange_test_kit/test/mix/tasks/lagrange_test_kit.hand_lines_test.exs`; then widen the sibling's per-resource `hand_lines.ceiling` key to inventory declarations and add the `gate_tool` row. Needs the sibling's task. Verify the test file. {tokens: 50000}
+- [x] 9.2 Write `testing/FR-1272/S1` to `S3` first in `packages/lagrange_test_kit/test/mix/tasks/lagrange_test_kit.hand_lines_test.exs`; then widen the sibling's per-resource `hand_lines.ceiling` key to inventory declarations and add the `gate_tool` row. Needs the sibling's task. Verify the test file. {tokens: 50000}
   Fault-injection plan: a green run raises a row, and then the `# change:` tail is ignored.
   Caught-by plan: `lagrange_test_kit.hand_lines_test.exs` S2 and S3.
+  Fault-injection: a write sets each row to its count (the lowering test dropped), and then the `# change:` tail is ignored (one run each, 2026-11-25).
+  Caught-by: `lagrange_test_kit.hand_lines_test.exs` S2 red (4/5) and S3 red (4/5). The escapes of a declaration have a `/custom` row beside its line row; a tail lets its row rise for as long as the line carries it.
 
 ## 10. Gates
 

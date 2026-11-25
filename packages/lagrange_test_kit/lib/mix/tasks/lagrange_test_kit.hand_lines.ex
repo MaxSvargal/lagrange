@@ -4,10 +4,12 @@ defmodule Mix.Tasks.LagrangeTestKit.HandLines do
   @shortdoc "Checks or writes the hand-written test lines per resource"
   @moduledoc """
   Counts the hand-written test lines that name each resource of the
-  product's domains (`testing/FR-1263`, `LagrangeTestKit.HandLines`) and
-  checks them against `hand_lines.ceiling`, failing naming each resource
-  whose count rose above its row. `--write` lowers rows and adds new ones;
-  it never raises a row.
+  product's domains and the `custom` escapes of each inventory declaration
+  (`testing/FR-1263`, `testing/FR-1272`, `LagrangeTestKit.HandLines`) and
+  checks them against `hand_lines.ceiling`, failing naming each whose count
+  rose above its row. A row whose line ends in `# change: <why>` takes its
+  count instead. `--write` lowers rows and adds new ones; it never raises a
+  row.
 
       mix lagrange_test_kit.hand_lines
       mix lagrange_test_kit.hand_lines --write
@@ -33,7 +35,10 @@ defmodule Mix.Tasks.LagrangeTestKit.HandLines do
     Mix.Task.run("compile")
     resources = Enum.flat_map(domains(opts[:domains]), &Ash.Domain.Info.resources/1)
     tests = Path.wildcard(opts[:tests] || "test/**/*_test.exs")
-    counts = HandLines.count(resources, for(path <- tests, do: {path, File.read!(path)}))
+    lines = HandLines.count(resources, for(path <- tests, do: {path, File.read!(path)}))
+    kits = LagrangeTestKit.Kit.all()
+    entries = Enum.map(resources, &Mix.Tasks.LagrangeTestKit.Inventory.entry(&1, kits))
+    counts = Map.merge(lines, HandLines.escapes(entries))
     file = opts[:file] || "hand_lines.ceiling"
     ceiling = if File.regular?(file), do: File.read!(file), else: ""
 
@@ -60,13 +65,15 @@ defmodule Mix.Tasks.LagrangeTestKit.HandLines do
   defp check(file, counts, ceiling) do
     case HandLines.over(counts, ceiling) do
       [] ->
-        Mix.shell().info("#{file}: every resource within its row")
+        raised = HandLines.raised(counts, ceiling)
+        if raised != ceiling and ceiling != "", do: File.write!(file, raised)
+        Mix.shell().info("#{file}: every declaration within its row")
 
       over ->
         Mix.raise(
           Enum.map_join(over, "\n", fn {key, count, row} ->
-            "#{key}: #{count} hand-written test lines, above its row `#{row}` in #{file}; " <>
-              "replace them with derived examples, or raise the row with `# change: <id>`"
+            "#{key}: #{count}, above its row `#{row}` in #{file}; replace hand-written tests " <>
+              "with derived examples, or end the row with `# change: <why>`"
           end)
         )
     end

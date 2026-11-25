@@ -47,7 +47,9 @@ fun LagrangeTestKit.Env.with_env/1
 fun LagrangeTestKit.Events.listen/1
 fun LagrangeTestKit.Fixtures.once/2
 fun LagrangeTestKit.HandLines.count/2
+fun LagrangeTestKit.HandLines.escapes/1
 fun LagrangeTestKit.HandLines.over/2
+fun LagrangeTestKit.HandLines.raised/2
 fun LagrangeTestKit.HandLines.write/2
 fun LagrangeTestKit.Kit.all/0
 fun LagrangeTestKit.Kit.check/0
