@@ -1,6 +1,6 @@
 ## Why
 
-`Lagrange.TestKit.Laws.assert_laws/2` (`testing/FR-1264`, change `derive-a-products-tests-from-its-declarations`) runs each declared invariant's property through `Lagrange.Resource.Test.Invariants` (`packages/lagrange_resource/test_kit/lagrange/test_kit/laws.ex:27`). That kit sits in `test/support` (`packages/lagrange_resource/test/support/lagrange/resource/test/invariants.ex:4`), which `lagrange_resource` compiles only when it is the project under test (`packages/lagrange_resource/mix.exs:31`, `packages/lagrange_resource/mix.exs:34`). In a product the module is never loaded, so `assert_laws/2` fails every invariant as having no property (`laws.ex:89`), and a product that declares an invariant cannot prove it.
+`Lagrange.TestKit.Laws.assert_laws/2` (`testing/FR-1264`, change `derive-a-products-tests-from-its-declarations`) runs each declared invariant's property through `Lagrange.Resource.Test.Invariants` (`packages/lagrange_resource/test_kit/lagrange/test_kit/laws.ex:27`). That kit sits in `test/support` (`packages/lagrange_resource/test/support/lagrange/resource/test/invariants.ex:4`), which `lagrange_resource` compiles only when it is the project under test (`packages/lagrange_resource/mix.exs:31`, `packages/lagrange_resource/mix.exs:34`). In a product the module is never loaded, so `assert_laws/2` fails every invariant as having no property (`packages/lagrange_resource/test_kit/lagrange/test_kit/laws.ex:89`), and a product that declares an invariant cannot prove it.
 
 ## What Changes
 

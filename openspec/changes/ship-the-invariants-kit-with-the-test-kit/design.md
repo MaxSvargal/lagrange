@@ -6,7 +6,7 @@ See proposal.md, Why.
 
 - `packages/lagrange_resource/test/support/lagrange/resource/test/invariants.ex:3-4`: the kit is compiled only beside `LagrangeTestKit.Config`, in test support.
 - `packages/lagrange_resource/mix.exs:31-34`: `test/support` joins the compile only when `lagrange_resource` is the top project.
-- `packages/lagrange_resource/test_kit/lagrange/test_kit/laws.ex:27`, `laws.ex:89`: the sweep calls the kit when loaded and fails each invariant otherwise.
+- `packages/lagrange_resource/test_kit/lagrange/test_kit/laws.ex:27`, `packages/lagrange_resource/test_kit/lagrange/test_kit/laws.ex:89`: the sweep calls the kit when loaded and fails each invariant otherwise.
 - Lane derive1-1125 ran `testing/FR-1264/S1` and `S2` in `lagrange_resource` itself, where the kit is loaded; no product run exists.
 
 ## Goals / Non-Goals

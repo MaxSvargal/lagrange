@@ -42,7 +42,8 @@ runner changes nothing a reviewer reads. You never push a lane branch by hand: e
      requirement ids if it writes specs.
    The rules (git, commits, gates, text, budget, hand-back format) live
    in `lagrange-lane-protocol`; do not restate them in the prompt.
-   A requirement about a gate run goes under `specs/gates/`, one about
+   A requirement whose subject is a gate, a ratchet or ceiling row, a hook
+   or the machinery that runs them goes under `specs/gates/`, one about
    determinism or isolation under `specs/test-isolation/`, and one about
    the kit or its fixtures under `specs/test-kit/`, each with an id from
    `mix gatehouse.openspec.id_next` for that capability. The loop's
