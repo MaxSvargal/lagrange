@@ -99,9 +99,11 @@
   Caught-by plan: `claim_derivation_test.exs` S1 and S3.
   Fault-injection: the paths half as derive2 ran it (`8b01304cd`, `~/orch/derive2-1125-fault-8.1.log`: paths conflict only when equal, S1 red; ADDED requirements claimed, S3 red); the claim ref half (2026-11-25): the blob drops the lock list (`Enum.join(claimant, ...)`).
   Caught-by: `claim_derivation_test.exs` S1 and S3, and `claims_test.exs` "a claim ref holds the change's lock list, and a holder that claims again refreshes it" red (10/11). The contract's own locks (`coding-loop/FR-016`) are part of the claim.
-- [ ] 8.2 Write `coding-loop/FR-403/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/claim_check_test.exs`; then add `Claims.check/2` and call it from `claim`, the watch and the lane start command. Verify the test file and `claims_test.exs`. {tokens: 50000}
+- [x] 8.2 Write `coding-loop/FR-403/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/claim_check_test.exs`; then add `Claims.check/2` and call it from `claim`, the watch and the lane start command. Verify the test file and `claims_test.exs`. {tokens: 50000}
   Fault-injection plan: `claim` writes the ref before the check, and then a lapsed claim refuses.
   Caught-by plan: `claim_check_test.exs` S1 (a ref for B exists) and S3.
+  Fault-injection: `Claims.claim/4` takes the ref before `checked/3`, and then `live/1` keeps lapsed claims (`not lapsed?(info)` removed), one run each, 2026-11-25.
+  Caught-by: `claim_check_test.exs` S1 ("leaves no ref"), the same-tick test and the lane start test red (2/5), and S3 red (4/5). The lane start command (`mix gatehouse.lane.new`) asks the configured section's optional `lane_claim/3` (`Gatehouse.Config.Section`), which `Lagrange.Loop.Config` implements: `gatehouse_openspec` may not name `lagrange_loop`.
 
 ## 9. Selection and ratchets
 

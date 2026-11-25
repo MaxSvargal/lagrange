@@ -15,5 +15,14 @@ defmodule Gatehouse.Config.Section do
   @callback handback(merged :: Path.t(), root :: Path.t(), base :: String.t()) ::
               :ok | {:renumbered, String.t()} | {:error, String.t()}
 
-  @optional_callbacks paths: 0, handback: 3
+  @doc """
+  Claims `change` for `branch` before the lane start command adds the
+  lane's worktree at `root` (`coding-loop/FR-403`): the section that holds
+  the claims answers in place of the plain ref claim, `{:error, text}` when
+  the lane may not start and no claim was left.
+  """
+  @callback lane_claim(root :: Path.t(), change :: String.t(), branch :: String.t()) ::
+              :ok | {:error, String.t()}
+
+  @optional_callbacks paths: 0, handback: 3, lane_claim: 3
 end

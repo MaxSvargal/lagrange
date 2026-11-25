@@ -5,12 +5,15 @@ defmodule Lagrange.Loop.Claims do
   requirement id claims, pushed without force, so a loop and a lane never
   both start one change. A claim older than an hour whose holder is on
   this host and gone (for a loop, its checkout or its watch process)
-  counts as none and is replaced under a lease, once.
+  counts as none and is replaced under a lease, once. `check/2` refuses a
+  change whose locks overlap a live claim's (`coding-loop/FR-403`).
   """
   @moduledoc tier: :internal
 
   alias Gatehouse.OpenSpec.IdClaims
   alias Lagrange.Loop.Locks
+
+  @type conflict :: %{lock: Locks.lock(), holder: String.t(), change: String.t()}
 
   @prefix "refs/claims/"
   @lapse 3600
@@ -40,21 +43,56 @@ defmodule Lagrange.Loop.Claims do
   end
 
   @doc """
-  Claims `change` for `claimant`: `:ok` (also when the claimant already
-  holds it or the root has no claims remote), `{:taken, holder}`, or
-  `:error` when the remote does not answer. The ref holds `locks`, the
-  change's claim under `root` by default.
+  Whether the claims of `live/1` let a lane start `change` with `locks`:
+  `:ok`, or `{:conflict, conflict}` with the `lock`, its `holder`
+  (`claimant on host`) and the `change` it holds. A change does not
+  conflict with its own claim, nor with those of `:except`, the changes it
+  starts with.
   """
-  @spec claim(Path.t(), String.t(), String.t(), [Locks.lock()] | nil) ::
-          :ok | {:taken, String.t()} | :error
-  def claim(root, change, claimant, locks \\ nil) do
-    case IdClaims.remote(root) do
+  @spec check([map()], {String.t(), [Locks.lock()]}, keyword()) :: :ok | {:conflict, conflict()}
+  def check(live, {change, locks}, opts \\ []) do
+    held =
+      for c <- live, c.change != change, c.change not in (opts[:except] || []), do: {c, c.locks}
+
+    case Locks.conflict(locks, held) do
       nil -> :ok
-      remote -> claim(root, remote, change, claimant, locks || Locks.claim(root, change))
+      {lock, c} -> {:conflict, %{lock: lock, holder: c.holder, change: c.change}}
     end
   end
 
-  defp claim(root, remote, change, claimant, locks) do
+  @doc "The line a refused start prints for `conflict`."
+  @spec refusal(conflict()) :: String.t()
+  def refusal(%{lock: lock, holder: holder, change: change}),
+    do: "#{lock} is held by #{holder} for change #{change}"
+
+  @doc """
+  Claims `change` for `claimant`: `:ok` (also when the claimant already
+  holds it or the root has no claims remote), `{:taken, holder}`,
+  `{:conflict, conflict}` when `check/3` refuses it, which writes no ref,
+  or `:error` when the remote does not answer. The ref holds `:locks`, the
+  change's claim under `root` by default; `:except` is `check/3`'s, and `check: false`
+  claims a change whose run writes only its own texts.
+  """
+  @spec claim(Path.t(), String.t(), String.t(), keyword()) ::
+          :ok | {:taken, String.t()} | {:conflict, conflict()} | :error
+  def claim(root, change, claimant, opts \\ []) do
+    case IdClaims.remote(root) do
+      nil ->
+        :ok
+
+      remote ->
+        locks = opts[:locks] || Locks.claim(root, change)
+
+        with :ok <- checked(root, {change, locks}, opts),
+             do: take(root, remote, change, claimant, locks)
+    end
+  end
+
+  defp checked(root, wanted, opts) do
+    if Keyword.get(opts, :check, true), do: check(live(root), wanted, opts), else: :ok
+  end
+
+  defp take(root, remote, change, claimant, locks) do
     case IdClaims.claim(root, remote, change, claimant, @prefix, locks) do
       :taken -> held(root, remote, change, claimant, locks)
       result -> result
