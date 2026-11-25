@@ -72,9 +72,11 @@
 - [ ] 5.4 Write `verification/FR-1244/S1` to `S3` first in `packages/lagrange_engine/test/lagrange/engine/declared_laws_test.exs`; then add `commutes`, `conserves` and `compensates` and their derived properties. Needs `declare-invariants-once` for the shared reference shape. Verify the test file. {tokens: 80000}
   Fault-injection plan: `commutes` compares one order with itself, and then `conserves` reads the measure after both sides.
   Caught-by plan: `declared_laws_test.exs` S1 and S2.
-- [ ] 5.5 Write `verification/FR-1245/S1` and `S2` first in `packages/lagrange_resource/test/lagrange/resource/golden_form_test.exs`; then add the `golden` entity and its check, and its re-record through `mix fix`. Verify the test file. {tokens: 40000}
+- [x] 5.5 Write `verification/FR-1245/S1` and `S2` first in `packages/lagrange_resource/test/lagrange/resource/golden_form_test.exs`; then add the `golden` entity and its check, and its re-record through `mix fix`. Verify the test file. {tokens: 40000}
   Fault-injection plan: volatile fields are blanked in the golden file only.
   Caught-by plan: `golden_form_test.exs` S2.
+  Fault-injection: volatile fields are blanked in the recorded file only (the compare side renders them), 2026-11-25.
+  Caught-by: `golden_form_test.exs` S2 red (4/5). The re-record is `mix lagrange.golden.write`, which `mix fix` of a product runs through the dependency's `:gatehouse_fixes`; it writes only when the diff touches the form's module or the resource.
 
 ## 6. Examples in code
 

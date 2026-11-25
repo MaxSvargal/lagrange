@@ -19,6 +19,7 @@ if Mix.env() == :test do
       Derive,
       Generated,
       Given,
+      Golden,
       Product,
       Properties,
       RoundTrip,
@@ -112,6 +113,13 @@ if Mix.env() == :test do
           [:attribute],
           "store an attribute in a column that loses part of its value",
           &round_trip/1
+        ),
+        law(
+          :golden,
+          "verification/FR-1245",
+          [:golden],
+          "render the form without its rounding",
+          &golden/1
         )
       ]
     end
@@ -126,6 +134,7 @@ if Mix.env() == :test do
         Enum.map(Info.outcomes(resource), &{:outcome, &1.action}) ++
         Enum.map(Info.transitions(resource), &{:transition, &1.action}) ++
         Enum.map(Info.states(resource), &{:state, &1.name}) ++
+        Enum.map(Info.goldens(resource), &{:golden, &1.name}) ++
         Enum.map(guarded(resource), &{:guard, elem(&1, 0)}) ++
         if(Ash.Resource.Info.multitenancy_strategy(resource),
           do: [{:tenancy, resource}],
@@ -309,6 +318,11 @@ if Mix.env() == :test do
       for attribute <- RoundTrip.attributes(resource),
           do: RoundTrip.attribute!(resource, attribute, context(resource))
 
+      :ok
+    end
+
+    defp golden(resource) do
+      for golden <- Info.goldens(resource), do: Golden.check!(resource, golden)
       :ok
     end
 

@@ -2,9 +2,10 @@ defmodule Lagrange.Resource.Verification do
   @moduledoc """
   The `verification` section: an action's declared `outcomes`, its
   `requires` and `ensures` checks, why an action has no examples, the named states its
-  examples build, and the states each action may start from
-  (`verification/FR-002`, `verification/FR-004`, `verification/FR-009`,
-  `verification/FR-012`, `verification/FR-014`, `verification/FR-1247`).
+  examples build, the states each action may start from and its printed
+  forms' golden files (`verification/FR-002`, `verification/FR-004`, `verification/FR-009`,
+  `verification/FR-012`, `verification/FR-014`, `verification/FR-1245`,
+  `verification/FR-1247`).
   """
   @moduledoc tier: :extension
 
@@ -42,6 +43,12 @@ defmodule Lagrange.Resource.Verification do
     @moduledoc "The values of `attribute` an action may start from."
     @moduledoc tier: :internal
     defstruct [:action, :from, :attribute, __spark_metadata__: nil]
+  end
+
+  defmodule Golden do
+    @moduledoc "A printed form checked against its golden file."
+    @moduledoc tier: :internal
+    defstruct [:name, :render, :state, volatile: [], __spark_metadata__: nil]
   end
 
   @outcomes %Spark.Dsl.Entity{
@@ -134,11 +141,36 @@ defmodule Lagrange.Resource.Verification do
     ]
   }
 
+  @golden %Spark.Dsl.Entity{
+    name: :golden,
+    target: Golden,
+    args: [:name],
+    describe: """
+    A printed form of this resource, rendered from a named state and compared
+    with the committed `test/golden/<Resource>.<name>.form`. `render` is
+    called with the record and returns the text, or `{text, %{field => printed}}`
+    naming the value each volatile field printed.
+    """,
+    examples: [
+      "golden :invoice, render: {Sales.Forms, :invoice}, state: :issued, volatile: [:printed_at]"
+    ],
+    schema: [
+      name: [type: :atom, required: true, doc: "The form's name."],
+      render: [type: :any, required: true, doc: "A `{Module, :fun}` called with the record."],
+      state: [type: :atom, required: true, doc: "The declared state it is rendered from."],
+      volatile: [
+        type: {:list, :atom},
+        default: [],
+        doc: "The fields whose printed value is blanked."
+      ]
+    ]
+  }
+
   @verification %Spark.Dsl.Section{
     name: :verification,
     describe:
-      "Declared outcomes, preconditions, postconditions, untested reasons, named states and transitions.",
-    entities: [@outcomes, @ensures, @requires, @untested, @state, @transition]
+      "Declared outcomes, preconditions, postconditions, untested reasons, named states, transitions and golden forms.",
+    entities: [@outcomes, @ensures, @requires, @untested, @state, @transition, @golden]
   }
 
   use Spark.Dsl.Extension,

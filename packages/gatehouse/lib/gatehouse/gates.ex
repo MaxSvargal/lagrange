@@ -1696,8 +1696,38 @@ defmodule Gatehouse.Gates do
     if ("--dry-run" not in argv and module) && function_exported?(module, :fixes, 1),
       do: module.fixes(argv)
 
+    run_shipped(shipped_fixes(config), "--dry-run" in argv)
+
     with {:error, failed} <- apply_fixes(results, dry_run: "--dry-run" in argv) do
       Mix.raise("fix: these failed:\n  " <> Enum.join(failed, "\n  "))
+    end
+  end
+
+  @doc """
+  The Mix tasks the dependencies of a project under the product preset ship
+  as fixes, each app's `:gatehouse_fixes` (`verification/FR-1245`).
+  """
+  @spec shipped_fixes(keyword(), [atom()] | nil) :: [String.t()]
+  def shipped_fixes(config, apps \\ nil) do
+    gates = Keyword.get(config, :gates)
+
+    if is_list(gates) and Keyword.get(gates, :preset) == :product do
+      for app <- apps || Map.keys(Mix.Project.deps_paths()),
+          Application.load(app) in [:ok, {:error, {:already_loaded, app}}],
+          task <- Application.get_env(app, :gatehouse_fixes, []),
+          uniq: true,
+          do: task
+    else
+      []
+    end
+  end
+
+  # A fix that fails leaves its finding for the steps to name.
+  defp run_shipped(tasks, dry?) do
+    for task <- tasks do
+      if dry?,
+        do: Mix.shell().info("would run: mix " <> task),
+        else: rerun_in(["mix", task], [{"MIX_ENV", to_string(Mix.env())}])
     end
   end
 

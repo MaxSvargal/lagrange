@@ -46,6 +46,54 @@ defmodule Lagrange.Resource.KitMutantsTest do
     end
   end
 
+  defmodule Forms do
+    @moduledoc false
+    def rounded(invoice), do: "Total #{Decimal.round(invoice.total, 2)}\n"
+    def unrounded(invoice), do: "Total #{invoice.total}\n"
+  end
+
+  defmodule Printed do
+    @moduledoc false
+    defmacro __using__(render: render) do
+      quote do
+        use Ash.Resource,
+          domain: Lagrange.Resource.KitMutantsTest.Domain,
+          data_layer: Ash.DataLayer.Ets,
+          extensions: [Lagrange.Resource.Verification]
+
+        ets do
+          private?(true)
+        end
+
+        attributes do
+          uuid_primary_key(:id)
+          attribute(:tenant_id, :uuid, allow_nil?: false, public?: true)
+          attribute(:total, :decimal, public?: true)
+        end
+
+        verification do
+          state(:issued, total: Decimal.new("10.005"))
+
+          golden(:invoice,
+            render: {Lagrange.Resource.KitMutantsTest.Forms, unquote(render)},
+            state: :issued
+          )
+        end
+      end
+    end
+  end
+
+  # One form twice: the mutant's render drops the rounding its golden file holds.
+  defmodule Sound do
+    @moduledoc false
+    use Printed, render: :rounded
+  end
+
+  defmodule Mutant do
+    @moduledoc false
+    use Printed, render: :unrounded
+  end
+
   @ticket """
   defmodule FIXTURE do
     use Ash.Resource,
@@ -274,6 +322,7 @@ defmodule Lagrange.Resource.KitMutantsTest do
   """
 
   @proofs %{
+    golden: {__MODULE__.Sound, __MODULE__.Mutant},
     identity: {@coded, {"table(\"kit_codes\")", "table(\"kit_codes_loose\")"}},
     round_trip: {@coded, {"table(\"kit_codes\")", "table(\"kit_codes_loose\")"}},
     base_example: {@typed <> @ticket, {":code, :string", ":code, FIXTUREOpaque"}},

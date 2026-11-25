@@ -2,13 +2,23 @@ defmodule Lagrange.Resource.Verification.Verifiers.Declarations do
   @moduledoc """
   Refuses a `verification` entry naming an action or attribute the resource
   lacks, an `ensures` or `requires` that is not a `{Module, :fun}` reference, and an action
-  carrying both `outcomes` and `untested` (`verification/FR-002`,
-  `verification/FR-009`, `verification/FR-012`, `verification/FR-014`).
+  carrying both `outcomes` and `untested`, and a `golden` form of a state the
+  resource lacks (`verification/FR-002`, `verification/FR-009`,
+  `verification/FR-012`, `verification/FR-014`, `verification/FR-1245`).
   """
   @moduledoc tier: :internal
   use Spark.Dsl.Verifier
 
-  alias Lagrange.Resource.Verification.{Ensures, Outcomes, Requires, State, Transition, Untested}
+  alias Lagrange.Resource.Verification.{
+    Ensures,
+    Golden,
+    Outcomes,
+    Requires,
+    State,
+    Transition,
+    Untested
+  }
+
   alias Spark.Dsl.Verifier
   alias Spark.Error.DslError
 
@@ -22,7 +32,7 @@ defmodule Lagrange.Resource.Verification.Verifiers.Declarations do
     errors =
       Enum.flat_map(entries, &unknown(&1, actions)) ++
         Enum.flat_map(entries, &attributes(&1, attributes)) ++
-        Enum.flat_map(entries, &reference/1) ++ both(entries)
+        Enum.flat_map(entries, &reference/1) ++ both(entries) ++ stateless(entries)
 
     case errors do
       [] ->
@@ -34,6 +44,7 @@ defmodule Lagrange.Resource.Verification.Verifiers.Declarations do
   end
 
   defp unknown(%State{}, _actions), do: []
+  defp unknown(%Golden{}, _actions), do: []
 
   defp unknown(%{action: action} = entry, actions) do
     if MapSet.member?(actions, action),
@@ -65,7 +76,22 @@ defmodule Lagrange.Resource.Verification.Verifiers.Declarations do
       "#{kind(entry)} #{inspect(action)} takes a {Module, :fun} reference, not #{inspect(check)}"
     ]
 
+  defp reference(%Golden{render: {module, fun}}) when is_atom(module) and is_atom(fun), do: []
+
+  defp reference(%Golden{name: name, render: render}),
+    do: [
+      "golden #{inspect(name)} takes render: a {Module, :fun} reference, not #{inspect(render)}"
+    ]
+
   defp reference(_entry), do: []
+
+  defp stateless(entries) do
+    states = for %State{name: name} <- entries, into: MapSet.new(), do: name
+
+    for %Golden{name: name, state: state} <- entries, not MapSet.member?(states, state) do
+      "golden #{inspect(name)} names the state #{inspect(state)}, which the section does not declare"
+    end
+  end
 
   defp both(entries) do
     outcomes = for %Outcomes{action: action} <- entries, into: MapSet.new(), do: action
