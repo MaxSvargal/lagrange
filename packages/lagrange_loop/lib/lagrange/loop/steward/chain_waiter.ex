@@ -133,7 +133,7 @@ defmodule Lagrange.Loop.Steward.ChainWaiter do
       batch not in w["batches"] ->
         {:quiet, w}
 
-      row["status"] in ["green", "ok"] ->
+      Verdicts.passed?(row) ->
         w = Map.update!(w, "green", &Enum.uniq(&1 ++ [batch]))
 
         if Enum.all?(w["batches"], &(&1 in w["green"])) do

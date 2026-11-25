@@ -368,7 +368,7 @@ defmodule Lagrange.Loop.Steward do
   defp action_ctx(ctx, entry), do: %{root: ctx.root, repo: ctx.repo, entry: entry, opts: ctx.opts}
 
   defp green_prepush?(row),
-    do: row["row"] == "verdict" and row["gate"] == "prepush" and row["status"] in ["green", "ok"]
+    do: row["row"] == "verdict" and row["gate"] == "prepush" and Verdicts.passed?(row)
 
   defp add_usage(a, b),
     do: %{

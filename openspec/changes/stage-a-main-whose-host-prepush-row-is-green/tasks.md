@@ -1,7 +1,12 @@
 ## 1. The predicate and the staging guard
 
-- [ ] 1.1 Write `coding-loop/FR-602/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/staging_from_verdict_test.exs`, a new `describe` with a row built as `lagrange-verdict end` writes it (design D2); S1 is red on the base, where the guard at `staging.ex:125` refuses `green`. Then add `Lagrange.Loop.Verdicts.passed?/1`, call it from `Staging.from_verdict/3`, and replace the status lists at `steward.ex:371`, `steward/chain_waiter.ex:136` and `steward/metrics.ex:110` with it. Oracle: a guard that keeps `"ok"` only fails S1; a predicate that takes any non-red status passes a `cancelled` row and fails S2 on its `cancelled` row. {tokens: 40000}
+- [x] 1.1 Write `coding-loop/FR-602/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/staging_from_verdict_test.exs`, a new `describe` with a row built as `lagrange-verdict end` writes it (design D2); S1 is red on the base, where the guard at `staging.ex:125` refuses `green`. Then add `Lagrange.Loop.Verdicts.passed?/1`, call it from `Staging.from_verdict/3`, and replace the status lists at `steward.ex:371`, `steward/chain_waiter.ex:136` and `steward/metrics.ex:110` with it. Oracle: a guard that keeps `"ok"` only fails S1; a predicate that takes any non-red status passes a `cancelled` row and fails S2 on its `cancelled` row. {tokens: 40000}
   Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/staging_from_verdict_test.exs test/lagrange/loop/chain_waiter_test.exs test/lagrange/loop/metrics_steward_test.exs` green, S1 red on the base.
+  Verified 2026-11-20: 17 tests green; on the base S1 failed (the guard refused the `green` row), S2 passed.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/verdicts.ex -- `passed?/1` took `ok` only
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/staging_from_verdict_test.exs:216 -- "coding-loop/FR-602/S1 a host prepush row with status green deploys main once"
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/verdicts.ex -- `passed?/1` took any status but `red`, `failed` and `lost`
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/staging_from_verdict_test.exs:232 -- "coding-loop/FR-602/S2 a red or cancelled host row waits and deploys nothing" (the `cancelled` row deployed)
 
 ## 2. Figures and gates
 
