@@ -143,12 +143,14 @@
 
 ## 9. Selection and ratchets
 
-- [ ] 9.1 Write `testing/FR-1271/S1` and `S2` first in `packages/gatehouse/test/gatehouse/tests/affected_declaration_test.exs`; then tag derived tests by subject key and select them from the diff's closure. Record `MEASURED <date>` per design.md's method before and after on RESHER. Verify the test file. {tokens: 60000}
+- [x] 9.1 Write `testing/FR-1271/S1` and `S2` first in `packages/gatehouse/test/gatehouse/tests/affected_declaration_test.exs`; then tag derived tests by subject key and select them from the diff's closure. Record `MEASURED <date>` per design.md's method before and after on RESHER. Verify the test file. {tokens: 60000}
   Fault-injection plan: selection by file, not by subject key.
   Caught-by plan: `affected_declaration_test.exs` S1.
   Fault-injection: the diff leaves no declaration out (`skip: []`, selection by file), and then a kit change adds no suite (one run each, 2026-11-25).
   Caught-by: `affected_declaration_test.exs` S1 red (3/6) and S2 red (5/6).
-  Done in part (lane derive2c-1125): the `derived:` tag on the laws, domain and matrix suites, the selection (`Gatehouse.Tests.Derived`) and its tests. Left open: the `MEASURED` before and after on RESHER, which runs no kit suite of this pin yet. A file some of whose derived tests were left out records no pass.
+  The `derived:` tag on the laws, domain and matrix suites, the selection (`Gatehouse.Tests.Derived`) and its tests came with lane derive2c-1125. A file some of whose derived tests were left out records no pass.
+  Fixed with the measurement (lane derive2d-1125): a domain of `use Lagrange.Domain` names its declarations, a suite's options may span lines, and only a project's `test_kit/` that holds a `LagrangeTestKit.Kit` is a kit. Fault-injected one at a time: each red in `affected_declaration_test.exs` (7/8, 7/8, 5/8).
+  Departure: the `MEASURED` record is of Lagrange's own kit suite, not RESHER's, which runs none at its pin (orchestrator order, 2026-11-25); RESHER's follows the pin that carries this.
 - [x] 9.2 Write `testing/FR-1272/S1` to `S3` first in `packages/lagrange_test_kit/test/mix/tasks/lagrange_test_kit.hand_lines_test.exs`; then widen the sibling's per-resource `hand_lines.ceiling` key to inventory declarations and add the `gate_tool` row. Needs the sibling's task. Verify the test file. {tokens: 50000}
   Fault-injection plan: a green run raises a row, and then the `# change:` tail is ignored.
   Caught-by plan: `lagrange_test_kit.hand_lines_test.exs` S2 and S3.

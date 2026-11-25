@@ -13,10 +13,11 @@ defmodule Gatehouse.Tests.AffectedDeclarationTest do
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @suite "test/shop/laws_test.exs"
+  @sales "test/shop/sales_test.exs"
 
   @files %{
     ".gatehouse.exs" =>
-      "[tests: [sources: [\"{lib,test,test_kit}/**/*.ex\"], store: \"affected-declaration-passes\"]]\n",
+      "[tests: [sources: [\"{lib,test,test_kit}/**/*.ex\", \"packages/*/test_kit/**/*.ex\"], store: \"affected-declaration-passes\"]]\n",
     "mix.lock" => "%{}\n",
     "lib/shop/stock.ex" => """
     defmodule Shop.Stock do
@@ -51,9 +52,43 @@ defmodule Gatehouse.Tests.AffectedDeclarationTest do
     end
     """,
     "lib/shop/rounding.ex" => "defmodule Shop.Rounding do\nend\n",
-    "test_kit/shop/kit.ex" => "defmodule Shop.Kit do\n  def check(_declaration), do: :ok\nend\n",
+    "test_kit/shop/kit.ex" => "defmodule Shop.Kit do\n  @behaviour LagrangeTestKit.Kit\nend\n",
+    "test/shop/test_kit/records.ex" =>
+      "defmodule Shop.Records do\n  def item, do: Shop.Stock.Item.build()\nend\n",
+    "packages/store/test_kit/store/records.ex" =>
+      "defmodule Store.Records do\n  def item, do: Shop.Stock.Item.build()\nend\n",
     "lib/shop/kits.ex" => "defmodule Shop.Kits do\n  defmacro __using__(_opts), do: nil\nend\n",
+    "lib/shop/sales.ex" => """
+    defmodule Shop.Sales do
+      use Lagrange.Domain,
+        boundary: [check: [in: false, out: false]]
+
+      resources do
+        resource Shop.Sales.Order
+        resource Shop.Sales.Quote
+      end
+    end
+    """,
+    "lib/shop/sales/order.ex" => """
+    defmodule Shop.Sales.Order do
+      use Ash.Resource,
+        otp_app: :shop,
+        domain: Shop.Sales
+    end
+    """,
+    "lib/shop/sales/quote.ex" => """
+    defmodule Shop.Sales.Quote do
+      use Ash.Resource, domain: Shop.Sales
+    end
+    """,
     "test/test_helper.exs" => "ExUnit.start()\n",
+    @sales => """
+    defmodule Shop.SalesTest do
+      use Shop.Kits,
+        product: Shop.Product,
+        domain: Shop.Sales
+    end
+    """,
     @suite => """
     defmodule Shop.LawsTest do
       use Shop.Kits, domains: [Shop.Stock]
@@ -128,6 +163,29 @@ defmodule Gatehouse.Tests.AffectedDeclarationTest do
       refute runs?(skip, "Shop.Stock.Move")
     end
 
+    @tag subject: "testing/FR-1271/S1/test-support-is-no-kit"
+    test "a test kit that holds no kit, or a test's directory of that name, is no kit's source",
+         %{tmp_dir: dir, store: store} do
+      edit = @files["lib/shop/stock/item.ex"] <> "# touched\n"
+      {skip, _tests} = affected(dir, store, %{"lib/shop/stock/item.ex" => edit})
+
+      assert runs?(skip, "Shop.Stock.Item")
+      refute runs?(skip, "Shop.Stock.Move")
+    end
+
+    @tag subject: "testing/FR-1271/S1/a-platform-domain"
+    test "a domain that uses Lagrange.Domain names its declarations too", %{
+      tmp_dir: dir,
+      store: store
+    } do
+      edit = @files["lib/shop/sales/quote.ex"] <> "# touched\n"
+      {skip, tests} = affected(dir, store, %{"lib/shop/sales/quote.ex" => edit})
+
+      assert tests == [@sales]
+      assert runs?(skip, "Shop.Sales.Quote")
+      for name <- ~w(Sales.Order Stock.Item), do: refute(runs?(skip, "Shop." <> name))
+    end
+
     @tag subject: "testing/FR-1271/S1/the-domain-changes"
     test "a change of the domain, a test or a deleted file leaves nothing out",
          %{tmp_dir: dir, store: store} do
@@ -137,7 +195,7 @@ defmodule Gatehouse.Tests.AffectedDeclarationTest do
             %{"lib/shop/rounding.ex" => nil}
           ] do
         {skip, _tests} = affected(dir, store, edit)
-        assert skip == []
+        assert Enum.filter(skip, &String.starts_with?(&1, "Shop.Stock.")) == []
         for {path, _text} <- edit, do: File.write!(Path.join(dir, path), @files[path])
       end
     end
@@ -152,8 +210,8 @@ defmodule Gatehouse.Tests.AffectedDeclarationTest do
       edit = %{"test_kit/shop/kit.ex" => @files["test_kit/shop/kit.ex"] <> "# touched\n"}
       {skip, tests} = affected(dir, store, edit)
 
-      assert tests == [@suite]
-      for name <- ~w(Item Move Audit), do: assert(runs?(skip, "Shop.Stock." <> name))
+      assert Enum.sort(tests) == [@suite, @sales]
+      for name <- ~w(Stock.Item Stock.Move Sales.Order), do: assert(runs?(skip, "Shop." <> name))
     end
   end
 

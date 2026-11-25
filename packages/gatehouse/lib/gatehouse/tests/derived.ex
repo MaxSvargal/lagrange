@@ -5,10 +5,11 @@ defmodule Gatehouse.Tests.Derived do
   declarations runs only those the diff touched: `narrow/2` answers the
   declarations it did not, and the test run excludes their tests. A
   declaration is a module an Ash domain's file names. It is touched when a
-  changed file is in its file's closure, or in a kit's: a file under
-  `test_kit/`. A declaration's own `domain:` option is no edge to the
-  domain's other declarations. A change of a test, a test support file, a
-  global or a deleted file skips nothing.
+  changed file is in its file's closure, or in a kit's: a file of a
+  project's `test_kit/` that holds a `LagrangeTestKit.Kit`. A declaration's
+  own `domain:` option is no edge to the domain's other declarations. A
+  change of a test, a test support file, a global or a deleted file skips
+  nothing.
   """
   @moduledoc tier: :internal
 
@@ -16,8 +17,10 @@ defmodule Gatehouse.Tests.Derived do
   alias Gatehouse.Tests.Closure, as: TestClosure
   alias Gatehouse.Tests.Settings
 
-  @domain ~r/^\s*use Ash\.Domain\b/m
-  @suite ~r/^\s*use\s+[A-Z][\w.]*\s*,[^\n]*\bdomains?:/m
+  @domain ~r/^\s*use (?:Ash|Lagrange)\.Domain\b/m
+  @kit ~r/^\s*@behaviour LagrangeTestKit\.Kit\b/m
+  # The options of a `use` run on while a line ends in a comma.
+  @suite ~r/^\s*use\s+(?!Ash\.)[A-Z][\w.]*\s*,[ \t]*\n?(?:[^\n]*,[ \t]*\n)*[^\n]*\bdomains?:/m
 
   @doc """
   What `changed` touches of `graph`'s declarations: `skip`, the ones it does
@@ -67,9 +70,22 @@ defmodule Gatehouse.Tests.Derived do
   end
 
   defp kit?(graph, changed, bounds) do
-    kits = for {file, _edges} <- graph.edges, "test_kit" in Path.split(file), do: file
+    kits =
+      for {file, _edges} <- graph.edges, project = kit_project(file), do: {project, file}
+
+    holding = for {project, file} <- kits, read(graph, file) =~ @kit, uniq: true, do: project
+    kits = for {project, file} <- kits, project in holding, do: file
     kits = closure(graph, kits, bounds)
     Enum.any?(changed, &MapSet.member?(kits, &1))
+  end
+
+  # The project whose `test_kit/` holds `path`.
+  defp kit_project(path) do
+    case Path.split(path) do
+      ["test_kit" | _] -> "."
+      [group, name, "test_kit" | _] when group in ["apps", "packages"] -> group <> "/" <> name
+      _other -> nil
+    end
   end
 
   # The declarations with their files, and the edges from one to a domain its `domain:` option alone makes.
