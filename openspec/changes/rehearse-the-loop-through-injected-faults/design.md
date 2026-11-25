@@ -56,3 +56,43 @@ rehearsal never answers anything itself.
   `bound-a-turns-load-wait-and-flag-a-silent-run` and
   `retry-a-run-parked-on-a-machine-fault` land, the fault rehearsal is red
   on those faults by design; it names them.
+
+### D4 The rehearsal is temporary (owner decision)
+
+On 2026-11-25 the owner said: «думаю это должно быть временным пока все
+проблемы не уйдут, не забудь запланировать удаление.» Gloss: it should be
+temporary until all the problems are gone; plan its removal. The fault
+rehearsal is a safeguard for the period in which the recoveries are
+unproved, and it carries its own exit.
+
+### D5 The exit criterion is measured by the vitals
+
+The criterion reads only figures the loop already prints:
+
+- `metrics --autonomy` (`coding-loop/FR-887`, change
+  `report-the-loops-autonomy-vitals`) over `--days 14`: no figure carries
+  `!`, so every autonomy target is met;
+- the nightly fault rehearsal records (`coding-loop/FR-889`): 14 nights in
+  a row, each `recovered` on all 5 faults;
+- hand acts in the window: 0 `act` events by the orchestrator or a person.
+
+All three must hold for the same 14 consecutive days ending on the night
+that is read. One red night, one missed target or one hand act restarts the
+count. The evidence window is named by its first and last night.
+
+### D6 The loop proposes, a person decides
+
+When the criterion holds, the nightly unit opens one item for the person,
+keyed by the criterion and not by the night, so a later night does not open
+a second one while it is open. The item names the window, the 14 verdicts
+and the vitals read. The loop takes no further step: it does not disable
+the job, delete a fixture or edit a spec. The removal is the draft change
+`retire-the-injected-fault-rehearsal`, started only after the person
+accepts the item. A declined item is closed and reopens only after a new
+14-day window that starts after the decline.
+
+## Risks of the exit
+
+- A person who leaves the item open keeps the rehearsal running; it costs
+  one scratch host for about 30 minutes a night (see Consumers), which is
+  the accepted price of waiting.

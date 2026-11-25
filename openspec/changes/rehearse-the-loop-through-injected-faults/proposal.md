@@ -30,12 +30,18 @@ starts crashed on 11-22 and 11-23).
   result is a row.** The nightly unit that proves main whole runs the
   fault rehearsal after it; a red fault rehearsal opens one item for the
   person naming the fault and the step that did not recover.
+- **`coding-loop/FR-895`: when the rehearsal's exit criterion holds, the
+  loop proposes its retirement and never retires it.** After 14
+  consecutive days with every autonomy target met, a green fault rehearsal
+  each night and no hand act, the nightly unit opens one item for the
+  person naming the evidence window.
 
 ## Non-Goals
 
 - Real coder turns: the scripted agent is the rehearsal's; the turn path
   under test is the runner's.
 - Faults of the gate seats on the check host.
+- Retiring the rehearsal: that is the draft change `retire-the-injected-fault-rehearsal`, started only after a person accepts the item of `coding-loop/FR-895`.
 
 ## Capabilities
 
@@ -45,7 +51,7 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: ADDED `coding-loop/FR-888`, `coding-loop/FR-889`.
+- `coding-loop`: ADDED `coding-loop/FR-888`, `coding-loop/FR-889`, `coding-loop/FR-895`.
 
 ## Impact
 
@@ -54,8 +60,9 @@ None.
   scratch host, the fault schedule and the records.
 - `packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex`: `--faults`.
 - `packages/lagrange_host`: the nightly unit's second step.
+- `packages/lagrange_loop/lib/lagrange/loop/rehearsal/exit.ex` (new): the exit criterion reader and its one item.
 - Tests: `packages/lagrange_loop/test/lagrange/loop/fault_rehearsal_test.exs`
-  (new).
+  (new) and `fault_rehearsal_exit_test.exs` (new).
 
 The apps touched are `lagrange_loop` and `lagrange_host`; the module is
 `Faults`.
@@ -74,3 +81,29 @@ The apps touched are `lagrange_loop` and `lagrange_host`; the module is
 | Item | Baseline (MEASURED 2026-11-25) | Target |
 |---|---|---|
 | Fault kinds proved to recover with no hand step | 0 of 5 | 5 of 5 every night |
+
+## Owner decision
+
+On 2026-11-25 the owner approved this change and said about the rehearsal:
+«думаю это должно быть временным пока все проблемы не уйдут, не забудь запланировать удаление.»
+Gloss: the rehearsal should be temporary, kept until all the problems are
+gone; plan its removal. The fault rehearsal is therefore a temporary
+safeguard, not a permanent part of the loop.
+
+## Exit criterion
+
+The rehearsal has served its purpose when, on 14 consecutive days, both
+hold, read from the vitals of `report-the-loops-autonomy-vitals`
+(`mix lagrange.loop metrics --autonomy`, `coding-loop/FR-887`):
+
+- every autonomy target of the `vitals` settings is met (no figure carries
+  `!`), and
+- the nightly `rehearse --faults` run is green on each of the 14 nights,
+  and no `act` event by the orchestrator or a person is recorded in the 14
+  days.
+
+When the criterion holds the loop opens one item for the person proposing
+the retirement and naming the evidence window (`coding-loop/FR-895`). The
+loop never retires the rehearsal itself: the removal is the draft change
+`retire-the-injected-fault-rehearsal`, which starts only after the person
+accepts that item.
