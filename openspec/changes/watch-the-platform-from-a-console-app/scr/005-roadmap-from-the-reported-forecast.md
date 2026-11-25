@@ -1,6 +1,6 @@
 # SCR-005: the schedule of FR-003 starts every unstarted change at now
 
-Status: proposed
+Status: accepted
 
 Recommended: accept option (a); the Roadmap draws the forecast the loop
 reports (`monitoring-console/FR-036` to `FR-038` of the draft
@@ -73,4 +73,8 @@ Capabilities affected: monitoring-console
 
 ## Decision
 
-Pending.
+Accepted, option (a).
+
+By: orchestrator for the owner
+Date: 2026-11-25
+Rationale: the owner's standing order of 2026-11-25, "Prinimay rekomendovannoe" (accept the recommended), and this SCR recommends option (a); the schedule paragraph of FR-003 is replaced by the reported forecast of FR-036 to FR-038.
