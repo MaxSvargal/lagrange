@@ -124,9 +124,9 @@
   Caught-by plan: `rule_checks_test.exs` S2.
   Fault-injection: a name that resolves to nothing is accepted (`dangling/3` filters on `false`), 2026-11-25.
   Caught-by: `rule_checks_test.exs` S2 red (6/7). The ledger is `ops/baselines/unchecked_rules.ceiling`, seeded with 2026-11-25 counts; on the tree the step found one name that resolved to nothing (`hosts.md`, a test path), now `(check: affected)`.
-- [x] 7.3 Write `verification/FR-1254/S1` first in `packages/lagrange_gen/test/lagrange_gen/fresh_entity_gates_test.exs`; then make `mix lagrange_gen.gen.entity` write the verification section, the companion and the kit `use`. Verify the test file (heavy: a generated product). {tokens: 70000}
-  Fault-injection plan: the generator omits the companion.
-  Caught-by plan: `fresh_entity_gates_test.exs` S1 (the inventory reports uncovered outcomes).
+- [x] 7.3 Write `verification/FR-1254/S1` first in `packages/lagrange_gen/test/lagrange_gen/fresh_entity_gates_test.exs`; then make `mix lagrange_gen.gen.entity` write the verification section, the companion and the kit `use` in an app whose dependencies hold `lagrange_resource` and whose config names a product module. Verify the test file (heavy: a generated product). {tokens: 70000}
+  Fault-injection plan: the generator omits the `verification` section, and then writes it in an app without `lagrange_resource`.
+  Caught-by plan: `fresh_entity_gates_test.exs` S1 (the inventory lists no outcome of the entity, since a kit covers a resource by its extension), and S1's last line.
   Fault-injection: the generator omits the `verification` section, then writes it into an app without `lagrange_resource`, then writes one row per action (one run each, 2026-11-25).
   Caught-by: `fresh_entity_gates_test.exs` S1 red (2/4: the inventory lists no fact of the resource, since a kit covers a resource by its extension), the other-app test red (3/4), the row test red (3/4); `~/lanes/derive2d-work/fault-7.3.log`. Built against SCR-006 as decided. The test runs the generated tree's own `precommit` and the inventory over this suite's build: the web layer, the dependency list and one finding of the base template (`Config.HTTPS`) are left out. The generated companions and laws ran green on a database by hand (29 tests over seven field types, 24 for an entity with no field).
 
