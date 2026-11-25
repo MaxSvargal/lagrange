@@ -3,9 +3,10 @@ if Mix.env() == :test do
     @moduledoc """
     The kit of `Lagrange.Resource.Verification` (`testing/FR-1267`): one law
     per derivation that runs today, each with the requirement it grades and
-    the declaration mutant it must catch. The example, property and
-    sequence laws run through `Lagrange.Examples`, which `lagrange_engine`'s
-    test kit holds; the tenant laws through `LagrangeTestKit.TenantIsolation`.
+    the declaration mutant it must catch (`verification/FR-1240`, proven by
+    `kit_mutants_test.exs`). The example, property and sequence laws run
+    through `Lagrange.Examples` as the configured product's actors; the
+    tenant laws through `LagrangeTestKit.TenantIsolation`.
     Identities and attributes are facts no law covers yet.
     """
     @moduledoc tier: :internal
@@ -14,12 +15,10 @@ if Mix.env() == :test do
 
     @behaviour LagrangeTestKit.Kit
 
+    alias Lagrange.Examples.{Derive, Generated, Given, Product, Properties, Runner, Sequence}
     alias Lagrange.Resource.Verification
     alias Lagrange.Resource.Verification.Info
 
-    @derive_module Lagrange.Examples.Derive
-    @properties Lagrange.Examples.Properties
-    @sequence Lagrange.Examples.Sequence
     @races Lagrange.Resource.Test.Transitions
 
     @impl true
@@ -38,22 +37,22 @@ if Mix.env() == :test do
           :base_example,
           "verification/FR-059",
           [:action],
-          "make an accepted attribute's constraint unsatisfiable, so no base input builds",
+          "give an accepted attribute a type with no generator, so no base input builds",
           &base_example/1
         ),
         law(
           :access_refusals,
           "verification/FR-013",
           [:policy],
-          "drop the action's policy, so no refusal is derived",
-          &derived(&1, :access)
+          "drop the action's policy, so every actor kind may run it",
+          &access/1
         ),
         law(
           :transition_refusals,
           "verification/FR-014",
           [:transition],
-          "add a transition from a state the table refuses",
-          &derived(&1, :transition)
+          "drop an action's state guard, so it runs from a state the table refuses",
+          &transitions/1
         ),
         law(
           :outcome_property,
@@ -87,7 +86,7 @@ if Mix.env() == :test do
           :tenant_isolation,
           "testing/FR-296",
           [:tenancy],
-          "drop the tenant policy from the resource's table",
+          "let an action bypass the resource's multitenancy",
           &tenant_isolation/1
         )
       ]
@@ -122,47 +121,122 @@ if Mix.env() == :test do
       do: %{key: key, requirement: requirement, covers: covers, mutant: mutant, run: run}
 
     defp base_example(resource) do
-      for action <- Ash.Resource.Info.actions(resource),
-          is_nil(Info.untested(resource, action.name)) do
-        case engine(@derive_module, :generated, [{resource, action.name}]) do
-          {:ok, _base, _derived} -> :ok
-          {:skipped, _reason} -> :ok
+      for action <- examined(resource) do
+        case Derive.generated({resource, action.name}) do
           {:unbuildable, reason} -> flunk(resource, action.name, "no base example: #{reason}")
+          _built -> :ok
         end
       end
 
       :ok
     end
 
-    defp derived(resource, _kind) do
-      for action <- Ash.Resource.Info.actions(resource),
-          is_nil(Info.untested(resource, action.name)),
-          do: engine(@derive_module, :generated, [{resource, action.name}])
+    # An action that declares `:forbidden` refuses some actor kind, and each
+    # row and input a `forbid_if` names is refused.
+    defp access(resource) do
+      for %{action: name, outcomes: outcomes} <- Info.outcomes(resource),
+          :forbidden in outcomes do
+        kinds = [:anonymous, :other_tenant | Product.impl().actor_kinds()]
+
+        if not Enum.any?(kinds, &(answer(resource, name, &1) == :forbidden)),
+          do: flunk(resource, name, "declares :forbidden, yet no actor kind is refused")
+      end
+
+      derived(resource, fn {_base, change}, outcome ->
+        outcome == :forbidden and is_tuple(change) and elem(change, 0) in [:record, :input]
+      end)
+    end
+
+    defp transitions(resource) do
+      derived(resource, fn {_base, change}, outcome ->
+        match?({:record, _attribute, _value}, change) and outcome != :forbidden
+      end)
+    end
+
+    defp derived(resource, derived?) do
+      for action <- examined(resource),
+          {:ok, _base, derived} <- [Derive.generated({resource, action.name})],
+          %{derived: {_, change} = from, outcome: outcome} = example <- derived,
+          derived?.(from, outcome) do
+        actual = answer(resource, action.name, example.actor, change)
+
+        if actual != outcome do
+          flunk(
+            resource,
+            action.name,
+            "#{example.name}: expected #{inspect(outcome)}, got #{inspect(actual)}"
+          )
+        end
+      end
 
       :ok
     end
 
+    defp examined(resource) do
+      for action <- Ash.Resource.Info.actions(resource),
+          action.type != :action,
+          is_nil(Info.untested(resource, action.name)),
+          do: action
+    end
+
+    # The outcome of one real call of the action's base input as `kind`.
+    defp answer(resource, name, kind, change \\ nil) do
+      product = Product.impl()
+      tenant = product.tenant([])
+      {actor, scope} = Given.actor(kind, tenant, product)
+      values = resource |> Generated.values(name) |> changed(resource, change)
+
+      built =
+        Given.seed_given(values.given, %{tenant: tenant, actor: actor, scope: scope}, resource)
+
+      example = %{
+        key: "#{inspect(resource)}.#{name}",
+        on: :row,
+        values: Given.resolve(values, [:input], built)
+      }
+
+      with {:ok, _value} <- Runner.action(resource, name, example, built), do: :ok
+    end
+
+    defp changed(values, resource, {:record, attribute, value}) do
+      Map.update!(values, :given, fn given ->
+        Keyword.update!(given, :row, fn {^resource, row} ->
+          {resource, Map.put(row, attribute, value)}
+        end)
+      end)
+    end
+
+    defp changed(values, _resource, {:input, attribute, value}),
+      do: Map.update!(values, :input, &Map.put(&1, attribute, value))
+
+    defp changed(values, _resource, nil), do: values
+
     defp outcome_property(resource) do
-      for %{action: action} <- Info.outcomes(resource),
-          not engine(@properties, :derives?, [{resource, action}]),
-          do: flunk(resource, action, "declares outcomes and derives no property")
+      for action <- Properties.derived(resource),
+          do: Properties.outcome(resource, action, context(resource))
 
       :ok
     end
 
     defp sequence(resource) do
-      if Info.transitions(resource) == [],
-        do: :ok,
-        else: engine(@sequence, :resource, [resource, %{}])
+      moves? =
+        AshStateMachine in Spark.extensions(resource) or Info.transitions(resource) != []
+
+      if moves? and Sequence.commands(resource) != [],
+        do: Sequence.resource(resource, context(resource)),
+        else: :ok
     end
+
+    defp context(resource), do: %{file: "#{inspect(resource)}", line: 0}
 
     defp guarded(resource) do
       if Code.ensure_loaded?(@races), do: apply(@races, :guarded, [resource]), else: []
     end
 
+    # A declared transition is raced whether or not it is guarded: a dropped guard is the mutant.
     defp race(resource) do
-      for {action, states} <- guarded(resource) do
-        result = engine(@races, :race, [resource, action])
+      for {action, states} <- raced(resource) do
+        result = engine(@races, :race, [resource, action, [from: states]])
 
         with {:error, message} <- engine(@races, :one_winner, [result, states]),
              do: flunk(resource, action, message)
@@ -170,6 +244,25 @@ if Mix.env() == :test do
 
       :ok
     end
+
+    defp raced(resource) do
+      declared =
+        for %{action: name, from: from, attribute: attribute} <- Info.transitions(resource),
+            writes?(Ash.Resource.Info.action(resource, name), attribute),
+            do: {name, from}
+
+      Enum.uniq_by(guarded(resource) ++ declared, &elem(&1, 0))
+    end
+
+    defp writes?(%{type: :update, changes: changes}, attribute) do
+      Enum.any?(changes, fn
+        %{change: {Ash.Resource.Change.SetAttribute, opts}} -> opts[:attribute] == attribute
+        %{change: {AshStateMachine.BuiltinChanges.TransitionState, _opts}} -> true
+        _other -> false
+      end)
+    end
+
+    defp writes?(_action, _attribute), do: false
 
     defp tenant_required(resource) do
       if Ash.Resource.Info.multitenancy_strategy(resource),
@@ -191,7 +284,7 @@ if Mix.env() == :test do
         raise ExUnit.AssertionError,
           message:
             "#{inspect(__MODULE__)}: #{inspect(module)}.#{fun}/#{length(args)} is not loaded; " <>
-              "the law runs through lagrange_engine's test kit"
+              "the law runs through it"
       end
     end
 

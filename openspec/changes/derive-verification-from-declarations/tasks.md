@@ -27,9 +27,11 @@
 
 ## 3. Proof
 
-- [ ] 3.1 Write `verification/FR-1240/S1` and `S2` first in `packages/lagrange_resource/test/lagrange/resource/kit_mutants_test.exs`; then add the mutant runner that applies each law's declaration edit to a fixture and expects the law red. Verify the test file. {tokens: 60000}
+- [x] 3.1 Write `verification/FR-1240/S1` and `S2` first in `packages/lagrange_resource/test/lagrange/resource/kit_mutants_test.exs`; then add the mutant runner that applies each law's declaration edit to a fixture and expects the law red. Verify the test file. {tokens: 60000}
   Fault-injection plan: the runner checks only that the law passes on the fixture.
   Caught-by plan: `kit_mutants_test.exs` S2.
+  Fault-injection: the runner reads only the fixture (`{:passed, :passed} -> nil` in `LagrangeTestKit.Mutants.judge/2`), 2026-11-25.
+  Caught-by: `kit_mutants_test.exs` S2 red (2/3). Proving the resource kit made its laws real: the access, transition, outcome and race laws now make calls (before, they only derived), and the race law reads declared transitions, so a dropped guard is not a vacuous pass.
 - [ ] 3.2 Write `verification/FR-1241/S1` first in `packages/gatehouse/test/gatehouse/mutation_kit_partitions_test.exs`; then make each package's `test_kit/` a partition of the mutation ceiling step. Verify the test file. {tokens: 30000}
   Fault-injection plan: the partition list leaves out `test_kit/`.
   Caught-by plan: `mutation_kit_partitions_test.exs` S1.
