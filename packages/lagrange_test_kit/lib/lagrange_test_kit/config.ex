@@ -74,6 +74,22 @@ defmodule LagrangeTestKit.Config do
     end
   end
 
+  @doc false
+  @spec ash_domains([atom()]) :: [module()]
+  def ash_domains(apps) do
+    apps
+    |> Enum.sort()
+    |> Enum.flat_map(fn app ->
+      _loaded = Application.load(app)
+      get_env(app, :ash_domains, [])
+    end)
+    |> Enum.uniq()
+  end
+
+  @doc false
+  @spec inventory_gate?() :: boolean()
+  def inventory_gate?, do: get_env(:lagrange_test_kit, :inventory) == :gate
+
   defp overridden(pid, app, key) when is_pid(pid) do
     case entries(pid, app) do
       %{^key => @unset} -> :unset

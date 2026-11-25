@@ -1,14 +1,14 @@
 defmodule Lagrange.Resource.Verification.Verifiers.Declarations do
   @moduledoc """
   Refuses a `verification` entry naming an action or attribute the resource
-  lacks, an `ensures` that is not a `{Module, :fun}` reference, and an action
+  lacks, an `ensures` or `requires` that is not a `{Module, :fun}` reference, and an action
   carrying both `outcomes` and `untested` (`verification/FR-002`,
   `verification/FR-009`, `verification/FR-012`, `verification/FR-014`).
   """
   @moduledoc tier: :internal
   use Spark.Dsl.Verifier
 
-  alias Lagrange.Resource.Verification.{Ensures, Outcomes, State, Transition, Untested}
+  alias Lagrange.Resource.Verification.{Ensures, Outcomes, Requires, State, Transition, Untested}
   alias Spark.Dsl.Verifier
   alias Spark.Error.DslError
 
@@ -57,10 +57,13 @@ defmodule Lagrange.Resource.Verification.Verifiers.Declarations do
 
   defp attributes(_entry, _attributes), do: []
 
-  defp reference(%Ensures{check: {module, fun}}) when is_atom(module) and is_atom(fun), do: []
+  defp reference(%kind{check: {module, fun}})
+       when kind in [Ensures, Requires] and is_atom(module) and is_atom(fun), do: []
 
-  defp reference(%Ensures{action: action, check: check}),
-    do: ["ensures #{inspect(action)} takes a {Module, :fun} reference, not #{inspect(check)}"]
+  defp reference(%kind{action: action, check: check} = entry) when kind in [Ensures, Requires],
+    do: [
+      "#{kind(entry)} #{inspect(action)} takes a {Module, :fun} reference, not #{inspect(check)}"
+    ]
 
   defp reference(_entry), do: []
 
@@ -74,6 +77,7 @@ defmodule Lagrange.Resource.Verification.Verifiers.Declarations do
 
   defp kind(%Outcomes{}), do: "outcomes"
   defp kind(%Ensures{}), do: "ensures"
+  defp kind(%Requires{}), do: "requires"
   defp kind(%Untested{}), do: "untested"
   defp kind(%Transition{}), do: "transition"
 end

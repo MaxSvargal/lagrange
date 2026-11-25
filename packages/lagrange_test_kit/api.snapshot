@@ -1,4 +1,11 @@
 # The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
+callback LagrangeTestKit.Kit.ceiling/0
+callback LagrangeTestKit.Kit.custom/1
+callback LagrangeTestKit.Kit.extensions/0
+callback LagrangeTestKit.Kit.facts/1
+callback LagrangeTestKit.Kit.generators/1
+callback LagrangeTestKit.Kit.laws/1
+callback LagrangeTestKit.Kit.verifiers/1
 fun LagrangeTestKit.Config.on_exit/1
 fun LagrangeTestKit.Config.with_config/2
 fun LagrangeTestKit.Config.without_config/2
@@ -39,9 +46,9 @@ fun LagrangeTestKit.Database.url_for/3
 fun LagrangeTestKit.Env.with_env/1
 fun LagrangeTestKit.Events.listen/1
 fun LagrangeTestKit.Fixtures.once/2
-fun LagrangeTestKit.HandLines.count/2
-fun LagrangeTestKit.HandLines.over/2
-fun LagrangeTestKit.HandLines.write/2
+fun LagrangeTestKit.Kit.all/0
+fun LagrangeTestKit.Kit.check/0
+fun LagrangeTestKit.Kit.check/1
 fun LagrangeTestKit.Lanes.gate/1
 fun LagrangeTestKit.Lanes.gate/2
 fun LagrangeTestKit.Lanes.inputs/2
@@ -70,8 +77,6 @@ fun LagrangeTestKit.Queries.capture_queries/1
 fun LagrangeTestKit.Queries.capture_queries/2
 fun LagrangeTestKit.Queries.trace_queries/1
 fun LagrangeTestKit.Queries.trace_queries/2
-fun LagrangeTestKit.Refusals.assert_forbidden/1
-fun LagrangeTestKit.Refusals.assert_invalid/2
 fun LagrangeTestKit.Shares.capacities/0
 fun LagrangeTestKit.Shares.capacities/1
 fun LagrangeTestKit.Shares.claim/1
@@ -111,11 +116,11 @@ module LagrangeTestKit.Database
 module LagrangeTestKit.Env
 module LagrangeTestKit.Events
 module LagrangeTestKit.Fixtures
-module LagrangeTestKit.HandLines
+module LagrangeTestKit.Kit
 module LagrangeTestKit.Lanes
+module LagrangeTestKit.Laws
 module LagrangeTestKit.Owner
 module LagrangeTestKit.Queries
-module LagrangeTestKit.Refusals
 module LagrangeTestKit.Shares
 module LagrangeTestKit.SourceRules.FormRecovery
 module LagrangeTestKit.SourceRules.JourneyWaits
@@ -124,5 +129,3 @@ module LagrangeTestKit.SourceRules.SmokeFiles
 module LagrangeTestKit.TenantIsolation
 module LagrangeTestKit.Tiers
 module LagrangeTestKit.Within
-module Mix.Tasks.LagrangeTestKit.HandLines
-task lagrange_test_kit.hand_lines

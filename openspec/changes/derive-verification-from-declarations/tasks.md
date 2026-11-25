@@ -1,14 +1,20 @@
 ## 1. Anatomy and inventory, report-only (stage 1, lands alone)
 
-- [ ] 1.1 Write `testing/FR-1267/S1` to `S3` first in `packages/lagrange_test_kit/test/lagrange_test_kit/kit_test.exs` over a fixture extension; red while no behaviour exists. Then add `LagrangeTestKit.Kit` (callbacks of design decision 1), discovery among loaded modules, `use LagrangeTestKit.Laws, domains:` and the kits check. Verify the test file. {tokens: 70000}
+- [x] 1.1 Write `testing/FR-1267/S1` to `S3` first in `packages/lagrange_test_kit/test/lagrange_test_kit/kit_test.exs` over a fixture extension; red while no behaviour exists. Then add `LagrangeTestKit.Kit` (callbacks of design decision 1), discovery among loaded modules, `use LagrangeTestKit.Laws, domains:` and the kits check. Verify the test file. {tokens: 70000}
   Fault-injection plan: discovery returns only the first kit found, and then the part check skips `mutant`.
   Caught-by plan: `kit_test.exs` S1 (a second kit's laws do not run) and S3.
-- [ ] 1.2 Write `testing/FR-1268/S1` to `S3` first in `packages/lagrange_test_kit/test/mix/tasks/lagrange_test_kit.inventory_test.exs`; then add `mix lagrange_test_kit.inventory` with per-declaration counts and the `inventory: :gate` setting. Verify the test file. {tokens: 50000}
+  Fault-injection: `Kit.all/0` piped into `Enum.take(1)`, and `mutant = []` in the part check (one run, 2026-11-25).
+  Caught-by: `kit_test.exs` S1 ("every kit covering the resource's extension runs its laws") and S3 ("a law with no mutant"); 4 of 8 red, `~/orch/derive2-1125-fault-1.1-1.2.log`.
+- [x] 1.2 Write `testing/FR-1268/S1` to `S3` first in `packages/lagrange_test_kit/test/mix/tasks/lagrange_test_kit.inventory_test.exs`; then add `mix lagrange_test_kit.inventory` with per-declaration counts and the `inventory: :gate` setting. Verify the test file. {tokens: 50000}
   Fault-injection plan: a fact with a `custom` reason counts as uncovered, and then gate mode exits 0.
   Caught-by plan: `lagrange_test_kit.inventory_test.exs` S2 and S3.
-- [ ] 1.3 Add `Lagrange.Resource.TestKit.Kit` in `packages/lagrange_resource/test_kit/` over the derivations that run today (`verification/FR-013`, `FR-014`, `FR-016`, `FR-018`, `FR-059`, `testing/FR-038`, `FR-296`, `FR-1086`), each law with its requirement and a mutant, and record the inventory's counts on Lagrange's fixtures in design.md Context as `MEASURED <date>`. Verify `mix test` in `packages/lagrange_resource` and the inventory task on its fixtures. {tokens: 60000}
+  Fault-injection: the `custom` branch of `Inventory.entry/2` made unreachable, and the gate condition `if false and` (same run).
+  Caught-by: `lagrange_test_kit.inventory_test.exs` S2 ("a custom reason ... covers the identity") and S3 ("under inventory: :gate ... fails").
+- [x] 1.3 Add `Lagrange.Resource.TestKit.Kit` in `packages/lagrange_resource/test_kit/` over the derivations that run today (`verification/FR-013`, `FR-014`, `FR-016`, `FR-018`, `FR-059`, `testing/FR-038`, `FR-296`, `FR-1086`), each law with its requirement and a mutant, and record the inventory's counts on Lagrange's fixtures in design.md Context as `MEASURED <date>`. Verify `mix test` in `packages/lagrange_resource` and the inventory task on its fixtures. {tokens: 60000}
   Fault-injection plan: one law is registered with the wrong requirement id.
   Caught-by plan: the kits check of 1.1 resolving each requirement id against `openspec/specs`.
+  Fault-injection: the `sequence` law registered as `verification/FR-9018` (2026-11-25).
+  Caught-by: `packages/lagrange_resource/test/lagrange/resource/test_kit/kit_test.exs` "the resource kit has every part" red with `part: :requirement`; `~/orch/derive2-1125-fault-1.3.log`. Counts recorded in `docs/agents/measurements.md` (design.md is approved text).
 
 ## 2. Harness: one scope, one world
 
@@ -30,12 +36,16 @@
 
 ## 4. Contracts on actions
 
-- [ ] 4.1 Write `verification/FR-1247/S1` to `S3` first in `packages/lagrange_resource/test/lagrange/resource/verification_requires_test.exs`; then add `requires` to `Lagrange.Resource.Verification` with a before-action change through `Lagrange.Verification.Runtime`, and pass the record before to `ensures`. Verify the test file and `mix test` in `packages/lagrange_resource`. {tokens: 60000}
+- [x] 4.1 Write `verification/FR-1247/S1` to `S3` first in `packages/lagrange_resource/test/lagrange/resource/verification_requires_test.exs`; then add `requires` to `Lagrange.Resource.Verification` with a before-action change through `Lagrange.Verification.Runtime`, and pass the record before to `ensures`. Verify the test file and `mix test` in `packages/lagrange_resource`. {tokens: 60000}
   Fault-injection plan: `requires` runs after the action's changes, and then the caller's line is dropped from the failure.
   Caught-by plan: `verification_requires_test.exs` S2.
-- [ ] 4.2 Write `verification/FR-005/S3` and `S4` first in `packages/lagrange_resource/test/lagrange/verification/production_mode_test.exs`, keeping S1 and S2 green; then add `:refuse` with per-contract overrides and blame to `Lagrange.Verification.Runtime`, and force `:assert` in dev and test. Verify the test file. {tokens: 50000}
+  Fault-injection: the `requires` change appended after the action's changes, and `caller: nil` (one run, 2026-11-25).
+  Caught-by: `verification_requires_test.exs` S2 ("a post in a closed period raises before any change ... and the caller") red; `~/orch/derive2-1125-fault-4.1.log`. The `ensures` of S3 reads the record before as the changeset's `data`, unchanged; the full `mix test` of the package was not run (130 at load 60 to 300, focused tests only).
+- [x] 4.2 Write `verification/FR-005/S3` and `S4` first in `packages/lagrange_resource/test/lagrange/verification/production_mode_test.exs`, keeping S1 and S2 green; then add `:refuse` with per-contract overrides and blame to `Lagrange.Verification.Runtime`, and force `:assert` in dev and test. Verify the test file. {tokens: 50000}
   Fault-injection plan: `:refuse` returns the error after the transaction commits, and then dev reads the production mode.
   Caught-by plan: `production_mode_test.exs` S3 (a row is written) and S4.
+  Fault-injection: the `ensures` change drops the refusal and returns `{:ok, result}`, and `@asserting false` in `Lagrange.Verification.Runtime` (one run, 2026-11-25).
+  Caught-by: `production_mode_test.exs` S3 ("refusal ... rolls back") and S4 ("the test environment asserts") red; `~/orch/derive2-1125-fault-4.2.log`. The mode comes from `Lagrange.Verification.Runtime` `mode:` when set (`:production` reads the production mode), else `:assert` where compiled for dev or test, else `production:` and `overrides:` of the same `Lagrange.Verification.Runtime` config (design decision 8 names `Lagrange.Verification`, a module `lagrange_kernel` owns, which a `lagrange_resource` lib may not name); S2 is held at the runtime (a step check is never refusable), the flow run of S2 stays in `lagrange_engine`.
 - [ ] 4.3 Write `verification/FR-1248/S1` to `S3` first in `packages/lagrange_resource/test/lagrange/resource/contract_property_test.exs`; then filter the derived property's draws by `requires`, hold `ensures` and the invariants whose `after` names the action, and fail on an empty filter. Verify the test file. {tokens: 50000}
   Fault-injection plan: an empty filter passes, and then invariants are not checked.
   Caught-by plan: `contract_property_test.exs` S2 and S3.
