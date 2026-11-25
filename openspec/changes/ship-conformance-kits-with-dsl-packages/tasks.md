@@ -7,4 +7,5 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix precommit` and `openspec validate ship-conformance-kits-with-dsl-packages --strict`.
+- [x] 2.1 Run `mix precommit` and `openspec validate ship-conformance-kits-with-dsl-packages --strict`.
+  Gate: `lagrange-lane-gate lagrange precommit` green on 178 at tree f65020c8699e (lane/kitfin-1125 f776e9969), base main 61469e52a, 2026-11-25; `openspec validate --strict` exit 0.
