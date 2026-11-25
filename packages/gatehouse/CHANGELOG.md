@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A lane table may export `machine_global_partitions/0`, the machine-global items a rank of the serial lane is cut into and the most that run at once, two without it (`testing/FR-1508`). The items start longest first, whatever their rank, one when another ends, under a `MIX_TEST_PARTITION` of that count handed out at the start. `Gatehouse.Tests.Risk.order/2` keeps the plain lanes in the queue's order.
 - A lane table may export `known_failures/1`: given the project root it answers the failed tests its ledger knows, each `file: test name` as the lane log prints it. A step reports such a test as a known failure and does not rerun it alone, and it stays among the lane's failed tests (`testing/FR-1509`).
 - `mix gatehouse.remote GATE --detach` cancels, once its seat has started the new run, the earlier detached run this repository started there for the same gate and branch, and names it superseded (`testing/FR-1506`); runs are recorded in `<git-common-dir>/gatehouse/remote_detached.tsv`.
 - `mix gatehouse.deps_audit` reports each retired package or advisory `deps.accepted` does not name, with the writer that clears it, and passes (`testing/FR-297`): a third-party update never blocks a release. `Gatehouse.DepsAudit.report/5` answers them under `advisories`; `failing` keeps only a `deps.accepted` row without a package and a reason.
