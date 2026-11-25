@@ -42,7 +42,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop gc [--dry-run]            # removes what ended runs left behind
       mix lagrange.loop react                     # acts on the host's new verdict rows, then checks for an idle red
       mix lagrange.loop steward --check  # exit 0 when the steward is not held, 1 when held (prints who and why), 255 when the holds cannot be read; the unit's ExecCondition
-      mix lagrange.loop steward [--dry-run] [--policy PATH] [--log PATH]  # one pass of the steward over its policy file; --dry-run records what it would do and runs nothing
+      mix lagrange.loop steward [--dry-run] [--policy PATH] [--log PATH] [--checkouts DIR]  # one pass per repository its policy file names, in its checkout beside this one or in DIR; --dry-run records what it would do and runs nothing
       mix lagrange.loop gc --rehearsals [--dry-run]  # removes the rows rehearsals left in the database
       mix lagrange.loop claim CHANGE              # keeps the loop off CHANGE for this branch
       mix lagrange.loop release CHANGE            # drops this branch's claim on CHANGE
@@ -206,6 +206,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     steward: :boolean,
     policy: :string,
     log: :string,
+    checkouts: :string,
     stream: :string,
     change: :string,
     days: :integer,
@@ -259,7 +260,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     "limits" => [:by, :turns, :rev],
     "gc" => [:base, :dry_run, :rehearsals],
     "react" => [],
-    "steward" => [:check, :dry_run, :policy, :log],
+    "steward" => [:check, :dry_run, :policy, :log, :checkouts],
     "claim" => [:branch],
     "release" => [:force, :branch],
     "record_turn" => [],
@@ -1004,26 +1005,40 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   defp steward(opts) do
     shadow = opts[:dry_run] == true
-    pass_opts = [root: File.cwd!(), policy: opts[:policy], log: opts[:log], shadow: shadow]
-    results = Lagrange.Loop.Steward.pass(pass_opts)
+    checkouts = if dir = opts[:checkouts], do: Path.expand(dir)
 
-    if shadow, do: shadow_lines(results), else: steward_lines(results)
+    run =
+      Lagrange.Loop.Steward.run(
+        root: File.cwd!(),
+        policy: opts[:policy],
+        log: opts[:log],
+        shadow: shadow,
+        checkouts: checkouts
+      )
 
-    case Lagrange.Loop.Steward.Digest.entries(File.cwd!(), DateTime.utc_now()) do
-      [] -> :ok
-      held -> Mix.shell().info("today's steward digest lists #{length(held)} escalation(s)")
-    end
+    if shadow, do: shadow_lines(run), else: steward_lines(run)
+
+    for {repo, _results} <- run,
+        held = Lagrange.Loop.Steward.Digest.entries_of(repo, DateTime.utc_now()),
+        held != [],
+        do:
+          Mix.shell().info(
+            "today's steward digest of #{repo} lists #{length(held)} escalation(s)"
+          )
   end
 
-  defp steward_lines(results) do
-    for {key, result} <- results do
-      Mix.shell().info("#{key}: #{if is_binary(result), do: result, else: inspect(result)}")
+  # coding-loop/FR-620: each line names the repository its pass was for.
+  defp steward_lines(run) do
+    for {repo, results} <- run, {key, result} <- results do
+      Mix.shell().info(
+        "#{repo}: #{key}: #{if is_binary(result), do: result, else: inspect(result)}"
+      )
     end
   end
 
   # coding-loop/FR-497, design D6: each record, the counts, and whether the log took them.
-  defp shadow_lines(results) do
-    records = for {_key, {:shadow, record}} <- results, do: record
+  defp shadow_lines(run) do
+    records = for {_repo, results} <- run, {_key, {:shadow, record}} <- results, do: record
     Enum.each(records, &Mix.shell().info(Lagrange.Loop.Steward.Shadow.line(&1)))
     Mix.shell().info(Lagrange.Loop.Steward.Shadow.summary(records))
 

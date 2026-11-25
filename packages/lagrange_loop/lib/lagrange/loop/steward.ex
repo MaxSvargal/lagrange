@@ -11,6 +11,9 @@ defmodule Lagrange.Loop.Steward do
   check is escalated to the digest (`Lagrange.Loop.Steward.Digest`); every
   action gets a start and a result row (`Lagrange.Loop.Steward.Audit`).
 
+  `run/1` runs one pass for each repository the policy names
+  (`coding-loop/FR-620`), each in the steward's checkout of it.
+
   A shadow pass (`coding-loop/FR-497`) decides by the same checks through
   `Lagrange.Loop.Steward.Shadow`, and in place of each action and
   escalation records what it would do; it saves no state and writes no
@@ -29,12 +32,65 @@ defmodule Lagrange.Loop.Steward do
     HostActions,
     Pause,
     Policy,
+    Repository,
     Shadow
   }
 
   @type result ::
           {String.t(),
            String.t() | {:error, term()} | {:escalated, String.t()} | {:shadow, Shadow.t()}}
+
+  @doc """
+  One run of the steward (`coding-loop/FR-620`): a pass for each repository
+  the policy names, in the order it first names them, each in the steward's
+  checkout of it; `{repository, its results}` in that order. The home
+  repository is the one of `opts[:root]`; another's checkout is the
+  directory of its name in `opts[:checkouts]`, else beside the home
+  checkout. A missing checkout, or one of another repository, is one
+  escalation in that repository's digest and no pass. A policy that does
+  not read is one pass of the home repository, which escalates it.
+
+  Options as `pass/1`, with `:checkouts`.
+  """
+  @spec run(keyword()) :: [{String.t(), [result()]}]
+  def run(opts) do
+    opts = Keyword.put(opts, :root, Path.expand(Keyword.fetch!(opts, :root)))
+    home = opts[:repo] || Repository.name(opts[:root])
+
+    case Policy.read(Policy.path(opts)) do
+      {:ok, policy} ->
+        for repo <- policy.entries |> Enum.map(& &1.repo) |> Enum.uniq(),
+            do: {repo, run_repo(repo, home, opts)}
+
+      {:error, _reason} ->
+        [{home, pass(opts)}]
+    end
+  end
+
+  defp run_repo(home, home, opts), do: pass(Keyword.put(opts, :repo, home))
+
+  defp run_repo(repo, _home, opts) do
+    path = Path.join(opts[:checkouts] || Path.dirname(opts[:root]), repo)
+
+    case Repository.checkout(path, repo) do
+      :ok -> pass(Keyword.merge(opts, root: path, repo: repo))
+      {:error, why} -> [no_checkout(repo, path, why, opts)]
+    end
+  end
+
+  # Design D2: the digest is the named repository's, whatever the path holds.
+  defp no_checkout(repo, path, why, opts) do
+    ctx = context(Keyword.merge(opts, root: path, repo: repo))
+    text = "the steward passes no row of #{repo}: #{why}"
+
+    if ctx.shadow do
+      Shadow.escalated(ctx, "checkout", nil, nil, "would escalate (checkout)", text)
+    else
+      entry = %{key: "checkout:#{repo}:#{why}", kind: "checkout", text: text}
+      Digest.add(opts[:root], ctx.now, entry, opts[:notify], repo)
+      {"checkout", {:escalated, text}}
+    end
+  end
 
   @doc """
   One pass for the repository at `opts[:root]`; each action taken, failed
@@ -107,7 +163,7 @@ defmodule Lagrange.Loop.Steward do
     %{
       shadow: shadow,
       root: root,
-      repo: opts[:repo] || Lagrange.Loop.Steward.Repository.name(root),
+      repo: opts[:repo] || Repository.name(root),
       stream: stream,
       state_path: opts[:state] || stream <> ".steward",
       policy_path: Policy.path(opts),

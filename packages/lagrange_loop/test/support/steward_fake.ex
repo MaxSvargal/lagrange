@@ -1,7 +1,8 @@
 defmodule Lagrange.Loop.Test.StewardFake do
   @moduledoc """
   A recording `Lagrange.Loop.Steward.Actions`: each call sends
-  `{:steward, verb, trigger_id}` to `opts[:test]` and returns
+  `{:steward, verb, trigger_id}` and `{:steward_root, verb, trigger_id, root}`,
+  the root of the pass that called it, to `opts[:test]` and returns
   `opts[:replies][verb]`, a value or a function of the trigger, else a
   success naming the verb.
   """
@@ -27,6 +28,7 @@ defmodule Lagrange.Loop.Test.StewardFake do
 
   defp reply(verb, trigger, ctx) do
     send(ctx.opts[:test], {:steward, verb, trigger["id"]})
+    send(ctx.opts[:test], {:steward_root, verb, trigger["id"], ctx.root})
     name = if is_tuple(verb), do: elem(verb, 0), else: verb
 
     case get_in(ctx.opts, [:replies, name]) do

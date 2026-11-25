@@ -22,6 +22,38 @@ defmodule Lagrange.Loop.Steward.Repository do
     end
   end
 
+  @doc """
+  Whether `path` is a checkout of the repository `name`
+  (`coding-loop/FR-620`): `{:error, what was found}` for a path that is no
+  directory, no checkout, or a checkout whose main working tree or `origin`
+  is named for another repository. A clone carries the name of the directory
+  it is in, so only its `origin` says what it is a clone of.
+  """
+  @spec checkout(Path.t(), String.t()) :: :ok | {:error, String.t()}
+  def checkout(path, name) do
+    cond do
+      not File.dir?(path) ->
+        {:error, "there is no checkout at #{path}"}
+
+      Git.run(path, ["rev-parse", "--show-prefix"]) != {:ok, ""} ->
+        {:error, "#{path} is not a git checkout"}
+
+      other = Enum.find([name(path), origin(path)], &(&1 not in [nil, name])) ->
+        {:error, "#{path} is a checkout of #{other}"}
+
+      true ->
+        :ok
+    end
+  end
+
+  # The base name of the checkout's `origin`, or nil.
+  defp origin(path) do
+    case Git.run(path, ["remote", "get-url", "origin"]) do
+      {:ok, url} -> url |> Path.basename() |> Path.basename(".git")
+      {:error, _} -> nil
+    end
+  end
+
   # A bare repository has no working tree: its own directory names it.
   defp main_tree(common) do
     if Path.basename(common) == ".git", do: Path.dirname(common), else: common
