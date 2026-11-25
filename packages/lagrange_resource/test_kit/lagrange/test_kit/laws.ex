@@ -6,7 +6,7 @@ if Mix.env() == :test do
     each declared invariant's property (`testing/FR-1050`, through
     `Lagrange.Resource.Test.Invariants` when loaded, given
     `invariants: [tenant: ..., inputs: ...]`), each verified action's
-    outcome property (`verification/FR-016`), the sequence property of a
+    outcome and contract property (`verification/FR-016`, `verification/FR-1248`), the sequence property of a
     transition table (`verification/FR-018`, `verification/FR-1238`) and
     each action law (`testing/FR-1265`). A declaration that gets no property
     fails, naming the resource and the declaration; it prints, per resource,
@@ -100,7 +100,7 @@ if Mix.env() == :test do
 
     defp outcomes(resource, context, opts) do
       if Verification.Info.verified?(resource) do
-        for %{action: name} <- Verification.Info.outcomes(resource) do
+        for name <- Properties.derived(resource) do
           {:outcome, name,
            fn -> Properties.outcome(resource, name, context, product: opts[:product]) end}
         end

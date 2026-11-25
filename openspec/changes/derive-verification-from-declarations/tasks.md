@@ -46,9 +46,11 @@
   Caught-by plan: `production_mode_test.exs` S3 (a row is written) and S4.
   Fault-injection: the `ensures` change drops the refusal and returns `{:ok, result}`, and `@asserting false` in `Lagrange.Verification.Runtime` (one run, 2026-11-25).
   Caught-by: `production_mode_test.exs` S3 ("refusal ... rolls back") and S4 ("the test environment asserts") red; `~/orch/derive2-1125-fault-4.2.log`. The mode comes from `Lagrange.Verification.Runtime` `mode:` when set (`:production` reads the production mode), else `:assert` where compiled for dev or test, else `production:` and `overrides:` of the same `Lagrange.Verification.Runtime` config (design decision 8 names `Lagrange.Verification`, a module `lagrange_kernel` owns, which a `lagrange_resource` lib may not name); S2 is held at the runtime (a step check is never refusable), the flow run of S2 stays in `lagrange_engine`.
-- [ ] 4.3 Write `verification/FR-1248/S1` to `S3` first in `packages/lagrange_resource/test/lagrange/resource/contract_property_test.exs`; then filter the derived property's draws by `requires`, hold `ensures` and the invariants whose `after` names the action, and fail on an empty filter. Verify the test file. {tokens: 50000}
+- [x] 4.3 Write `verification/FR-1248/S1` to `S3` first in `packages/lagrange_resource/test/lagrange/resource/contract_property_test.exs`; then filter the derived property's draws by `requires`, hold `ensures` and the invariants whose `after` names the action, and fail on an empty filter. Verify the test file. {tokens: 50000}
   Fault-injection plan: an empty filter passes, and then invariants are not checked.
   Caught-by plan: `contract_property_test.exs` S2 and S3.
+  Fault-injection: the vacuity check never fires (`if why == :never`), and then `Check.strict` is left out of `contracted/4` (one run each, 2026-11-25).
+  Caught-by: `contract_property_test.exs` S2 and S3 red (3/4 each). The property runs an action that declares a `requires`, an `ensures` or an invariant even without `outcomes`; a drawn row that breaks the invariant beforehand is passed over.
 
 ## 5. Rows and new derivations
 
