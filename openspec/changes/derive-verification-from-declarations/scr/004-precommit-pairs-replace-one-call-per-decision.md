@@ -1,6 +1,6 @@
 # SCR-004: `verification/FR-1242` makes more calls in precommit than the sibling draft's `verification/FR-1239`
 
-Status: proposed
+Status: accepted
 
 Recommended: accept as implemented on `lane/derive2b-1125`; an action two or more of whose dimensions vary makes the covering array's calls in precommit, and an action only one of whose dimensions varies keeps the sibling's one call per decision, since it has no pair of varying values.
 
@@ -49,9 +49,15 @@ Capabilities affected: verification
 
 ## Downstream regeneration required
 
-- [ ] specs/verification/spec.md (one sentence)
-- [ ] none of contract.yaml, tasks.md, design.md
+- [x] specs/verification/spec.md (one sentence)
+- [x] none of contract.yaml, tasks.md, design.md
 
 ## Alternatives considered
 
 - Six calls for the degenerate case, and the sibling's test changed. Rejected: a lane does not loosen another change's test, and a single varying dimension has no interaction to find.
+
+## Decision
+
+By: person (accept.sh of lane derive2c-1125)
+Date: 2026-11-25
+Rationale: option A, as implemented: a single varying dimension has no pair, so the sibling's one call per decision stands for it. Downstream edits applied in the same commit, the sibling's text in the next.

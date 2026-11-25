@@ -37,7 +37,9 @@ For an access matrix over the dimensions actor kind, tenant state, row
 state and input class, precommit SHALL check `Ash.can?` for every cell and
 SHALL make real calls for a strength-2 covering array of the dimensions:
 every pair of values of any two dimensions appears in at least one real
-call. The array SHALL be the same for the same matrix. Prepush SHALL make
+call. An action fewer than two of whose dimensions have two values or more
+has no pair to cover; `verification/FR-1239` decides its calls. The array
+SHALL be the same for the same matrix. Prepush SHALL make
 real calls for every cell. A real call that disagrees with the catalogue
 SHALL fail and print the cell.
 
