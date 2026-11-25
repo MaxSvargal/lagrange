@@ -776,17 +776,17 @@ defmodule Lagrange.Loop.Runner do
     base = Land.branch_of(st.root, st.base)
 
     grade = fn wt -> graded(st, wt, change) end
-    green? = st.config[:push] == true and base == "main"
+    mode = push_mode(st.config, base)
 
     case Land.queued(st.root, st.worktree, branch, base,
            subject: change,
            grade: grade,
-           push: green?,
+           push: mode,
            steps: st.land_steps
          ) do
       {:ok, m} ->
         tree = Git.run!(st.worktree, ["rev-parse", m <> "^{tree}"])
-        pushed = green? or push(st, base)
+        pushed = mode != nil or push(st, base)
         record(st, nil, change, "landed", %{"merge" => m, "tree" => tree, "pushed" => pushed})
         if base == "main", do: task_landed(st, change, m)
         {Map.update(st, :landed, [change], &[change | &1]), :converged}
@@ -825,8 +825,27 @@ defmodule Lagrange.Loop.Runner do
           "the land queue stopped before #{change}: #{inspect(detail, limit: 20)}",
           "queue:#{change}"
         )
+
+      {:error, :tree, detail} ->
+        park(
+          st,
+          change,
+          "the merge's tree #{detail.merge} is not the graded tree #{detail.graded}; nothing was pushed",
+          "tree:#{change}"
+        )
     end
   end
+
+  # `coding-loop/FR-600`: `green` moves with `main` only after a prepush.
+  defp push_mode(config, "main") do
+    cond do
+      config[:push] != true -> nil
+      config[:finish_gate] == "prepush" -> :main_and_green
+      true -> :main
+    end
+  end
+
+  defp push_mode(_config, _base), do: nil
 
   defp graded(st, wt, change, rehearse? \\ true) do
     gate = st.config[:finish_gate]
