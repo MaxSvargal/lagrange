@@ -1,6 +1,11 @@
 ## 1. The item
 
-- [ ] 1.1 Write `coding-loop/FR-431/S1` to `S5` first in `packages/lagrange_loop/test/lagrange/loop/host_idle_test.exs` over a fixture repository with `opts[:load]`, live loops and the limit injected; red on the base, which opens no item. Then add `Limits.load/0`, the `idle_use` and `parked_minutes` keys in `Lagrange.Loop.Config`, and `Health.host_idle/3` called from `Watch` by design D1 and D2. Verify the new test, `health_test.exs` and `limits_test.exs`. Oracle: a use that takes only the load fails S2; a parked time counted from the newest ask fails S3. {tokens: 40000}
+- [x] 1.1 Write `coding-loop/FR-431/S1` to `S5` first in `packages/lagrange_loop/test/lagrange/loop/host_idle_test.exs` over a fixture repository with `opts[:load]`, live loops and the limit injected; red on the base, which opens no item. Then add `Limits.load/0`, the `idle_use` and `parked_minutes` keys in `Lagrange.Loop.Config`, and `Health.host_idle/3` called from `Watch` by design D1 and D2. Verify the new test, `health_test.exs` and `limits_test.exs`. Oracle: a use that takes only the load fails S2; a parked time counted from the newest ask fails S3. {tokens: 40000}
+Verify: `cd packages/lagrange_loop && MIX_ENV=test mix test test/lagrange/loop/host_idle_test.exs test/lagrange/loop/loop_health_test.exs` -- 28 passed (`health_test.exs` and `limits_test.exs` do not exist; the health items are in `loop_health_test.exs`). Red on the base: 6 of 8.
+Fault-injection: packages/lagrange_loop/lib/lagrange/loop/health.ex -- the use takes only the load share.
+Caught-by: packages/lagrange_loop/test/lagrange/loop/host_idle_test.exs:108 -- "a busy host opens nothing" failed.
+Fault-injection: packages/lagrange_loop/lib/lagrange/loop/health.ex -- the parked time counts from the newest ask of a change.
+Caught-by: packages/lagrange_loop/test/lagrange/loop/host_idle_test.exs:126 -- "below the parked threshold, and unprioritized work" failed.
 
 ## 2. The figure
 

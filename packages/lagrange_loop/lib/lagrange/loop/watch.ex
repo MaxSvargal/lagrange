@@ -62,7 +62,8 @@ defmodule Lagrange.Loop.Watch do
   runs it in its own unit, else in a task), `:path`
   (where `systemd-run`, `systemctl` and `mix` are found, default `PATH`),
   `:worktrees`, `:now` (the clock of the health items, default the
-  time), `:unit` (the watch's own unit, whose journal is read for an OOM
+  time), `:load` and `:cores` (the host's 5-minute load, `nil` for an unread one,
+  and its cores, `coding-loop/FR-431`; default the host's), `:unit` (the watch's own unit, whose journal is read for an OOM
   kill, `coding-loop/FR-322`; default the unit in `/proc/self/cgroup`),
   `:staging` (the options of `Lagrange.Loop.Staging.tick/4`), `:pin` and
   `:deps_get` (the options of `Lagrange.Loop.Pin.advance/4`), and the runner
@@ -231,6 +232,16 @@ defmodule Lagrange.Loop.Watch do
     tick = Map.merge(decision, %{live: live, now: opts[:now] || DateTime.utc_now()})
     red = Lagrange.Loop.Health.red(root, tick, config)
     Lagrange.Loop.Health.stall(root, Map.put(tick, :red, red), config)
+    idle = Keyword.take(opts, [:load, :cores])
+
+    _ =
+      Lagrange.Loop.Health.host_idle(
+        root,
+        Map.merge(tick, %{flight: flight, limit: limit}),
+        config,
+        idle
+      )
+
     prompt_adherence(root, tick.now)
     gate_spend(root, tick.now)
     Lagrange.Loop.Health.chains(root, view, settings, config)

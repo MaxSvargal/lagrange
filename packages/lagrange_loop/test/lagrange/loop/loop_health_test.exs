@@ -439,6 +439,8 @@ defmodule Lagrange.Loop.LoopHealthTest do
   test "health: holds the thresholds, each minutes key may be nil" do
     assert Enum.sort(Config.validate([])[:health]) ==
              [
+               idle_use: 0.5,
+               parked_minutes: 30,
                red_minutes: 120,
                stall_cooldown_minutes: 30,
                stall_minutes: 30,
