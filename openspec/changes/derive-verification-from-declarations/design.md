@@ -111,8 +111,11 @@ write (the changeset's `data`). The runtime gains `:refuse`: inside the
 action's transaction it raises a field-free `Ash.Error` that rolls back;
 the error names the check and carries `blame: :caller` for a `requires`
 and `blame: :action` otherwise. Dev and test always run `:assert`. The
-mode is read from `config :lagrange_resource, Lagrange.Verification,
-production: :record | :refuse, overrides: %{subject => mode}`.
+mode is read from `config :lagrange_resource, Lagrange.Verification.Runtime`:
+`mode:` when set (`:production` reads the production mode, for tests of it),
+else `:assert` where the package is compiled for dev or test, else
+`production: :record | :refuse` and `overrides: %{subject => mode}` of the
+same config (SCR-003).
 
 ### 9. Examples and doctests through Spark and ExUnit
 

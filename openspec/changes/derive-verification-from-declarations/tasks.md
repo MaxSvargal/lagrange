@@ -10,7 +10,7 @@
   Caught-by plan: `lagrange_test_kit.inventory_test.exs` S2 and S3.
   Fault-injection: the `custom` branch of `Inventory.entry/2` made unreachable, and the gate condition `if false and` (same run).
   Caught-by: `lagrange_test_kit.inventory_test.exs` S2 ("a custom reason ... covers the identity") and S3 ("under inventory: :gate ... fails").
-- [x] 1.3 Add `Lagrange.Resource.TestKit.Kit` in `packages/lagrange_resource/test_kit/` over the derivations that run today (`verification/FR-013`, `FR-014`, `FR-016`, `FR-018`, `FR-059`, `testing/FR-038`, `FR-296`, `FR-1086`), each law with its requirement and a mutant, and record the inventory's counts on Lagrange's fixtures in design.md Context as `MEASURED <date>`. Verify `mix test` in `packages/lagrange_resource` and the inventory task on its fixtures. {tokens: 60000}
+- [x] 1.3 Add `Lagrange.Resource.TestKit.Kit` in `packages/lagrange_resource/test_kit/` over the derivations that run today (`verification/FR-013`, `FR-014`, `FR-016`, `FR-018`, `FR-059`, `testing/FR-038`, `FR-296`, `FR-1086`), each law with its requirement and a mutant, and record the inventory's counts on Lagrange's fixtures in `docs/agents/measurements.md` as `MEASURED <date>`. Verify `mix test` in `packages/lagrange_resource` and the inventory task on its fixtures. {tokens: 60000}
   Fault-injection plan: one law is registered with the wrong requirement id.
   Caught-by plan: the kits check of 1.1 resolving each requirement id against `openspec/specs`.
   Fault-injection: the `sequence` law registered as `verification/FR-9018` (2026-11-25).

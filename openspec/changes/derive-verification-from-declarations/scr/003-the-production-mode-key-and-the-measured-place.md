@@ -1,6 +1,6 @@
 # SCR-003: the production mode lives under `Lagrange.Verification.Runtime`, and stage 1's counts in `docs/agents/measurements.md`
 
-Status: proposed
+Status: accepted
 
 Recommended: accept both as implemented on `lane/derive2-1125`; the production mode and its overrides are keys of `config :lagrange_resource, Lagrange.Verification.Runtime`, and task 1.3's `MEASURED` record sits in `docs/agents/measurements.md`, where design.md's "Measured method" already puts every stage's numbers.
 
@@ -62,9 +62,9 @@ Capabilities affected: verification
 
 ## Downstream regeneration required
 
-- [ ] design.md (decision 8)
-- [ ] tasks.md (task 1.3)
-- [ ] none of specs/, contract.yaml
+- [x] design.md (decision 8)
+- [x] tasks.md (task 1.3)
+- [x] none of specs/, contract.yaml
 
 ## Alternatives considered
 
@@ -72,3 +72,9 @@ Capabilities affected: verification
   Rejected: `Lagrange.Verification.Runtime` is already the key every test
   and `lagrange_kernel`'s config set (`mode: :assert`), so one key keeps
   one place to look.
+
+## Decision
+
+By: person (accept.sh of lane derive2c-1125)
+Date: 2026-11-25
+Rationale: option A, as implemented: one config key, and a lane may not write into an approved design.md. Downstream edits applied in the same commit.
