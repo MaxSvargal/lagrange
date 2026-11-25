@@ -163,6 +163,20 @@ person instead of starting a new build.
 
 `settings.choice`: A choice among the flow's coded variants, which a `branch` reads from its context.
 
+`verification`: The laws the flow's steps keep.
+
+```elixir
+verification do
+  compensates :reserve
+end
+```
+
+`verification.compensates`: Running the step and its compensation, over a drawn sequence of inputs, leaves the state before it.
+
+```elixir
+compensates :reserve, input: {Stock.Generators, :reserve}, over: [Stock]
+```
+
 ### `Lagrange.Engine.Flow.Observability`
 
 `observability`: The flow's objectives.

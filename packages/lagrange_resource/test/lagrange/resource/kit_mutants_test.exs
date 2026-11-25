@@ -321,7 +321,65 @@ defmodule Lagrange.Resource.KitMutantsTest do
   end
   """
 
+  @posted """
+  defmodule FIXTURE do
+    use Ash.Resource,
+      domain: Lagrange.Resource.KitMutantsTest.Domain,
+      data_layer: Ash.DataLayer.Ets,
+      extensions: [Lagrange.Resource.Verification]
+
+    ets do
+      private?(true)
+    end
+
+    attributes do
+      uuid_primary_key(:id)
+      attribute(:tenant_id, :uuid, allow_nil?: false, public?: true)
+      attribute(:quantity, :integer, allow_nil?: false, public?: true, constraints: [min: 1, max: 100])
+      attribute(:seen, :integer, public?: true, writable?: false)
+    end
+
+    actions do
+      defaults([:read])
+
+      update :post do
+        require_atomic?(false)
+        accept([])
+
+        change(fn changeset, _context ->
+          Ash.Changeset.before_action(changeset, fn changeset ->
+            posted = __MODULE__ |> Ash.read!(authorize?: false) |> Enum.filter(& &1.seen)
+            Ash.Changeset.force_change_attribute(changeset, :seen, 0 * length(posted))
+          end)
+        end)
+      end
+
+      update :transfer do
+        require_atomic?(false)
+        accept([])
+        argument(:to, :uuid, allow_nil?: false)
+
+        change(fn changeset, _context ->
+          Ash.Changeset.before_action(changeset, fn changeset ->
+            other = Ash.get!(__MODULE__, changeset.arguments.to, authorize?: false)
+            Ash.Seed.update!(other, %{quantity: other.quantity + 1})
+            left = changeset.data.quantity - 1
+            Ash.Changeset.force_change_attribute(changeset, :quantity, left)
+          end)
+        end)
+      end
+    end
+
+    verification do
+      commutes([:post])
+      conserves(:quantity, over: [:transfer])
+    end
+  end
+  """
+
   @proofs %{
+    commutes: {@posted, {"0 * length(posted)", "length(posted)"}},
+    conserves: {@posted, {"data.quantity - 1", "data.quantity - 2"}},
     golden: {__MODULE__.Sound, __MODULE__.Mutant},
     identity: {@coded, {"table(\"kit_codes\")", "table(\"kit_codes_loose\")"}},
     round_trip: {@coded, {"table(\"kit_codes\")", "table(\"kit_codes_loose\")"}},

@@ -75,9 +75,11 @@
   Caught-by plan: `identity_round_trip_test.exs` S1 and S2.
   Fault-injection: the second record is written in another tenant, and then every read-back value is taken as equal (one run each, 2026-11-25).
   Caught-by: `identity_round_trip_test.exs` S1 red for the first (S2 still reads a second record taken, its message is the same), S3 red for the second. Both laws carry a mutant in `kit_mutants_test.exs`: the table without the index and with a two-place column.
-- [ ] 5.4 Write `verification/FR-1244/S1` to `S3` first in `packages/lagrange_engine/test/lagrange/engine/declared_laws_test.exs`; then add `commutes`, `conserves` and `compensates` and their derived properties. Needs `declare-invariants-once` for the shared reference shape. Verify the test file. {tokens: 80000}
+- [x] 5.4 Write `verification/FR-1244/S1` to `S3` first in `packages/lagrange_engine/test/lagrange/engine/declared_laws_test.exs`; then add `commutes`, `conserves` and `compensates` and their derived properties. Needs `declare-invariants-once` for the shared reference shape. Verify the test file. {tokens: 80000}
   Fault-injection plan: `commutes` compares one order with itself, and then `conserves` reads the measure after both sides.
   Caught-by plan: `declared_laws_test.exs` S1 and S2.
+  Fault-injection: `commutes` runs one order twice (`[documents, documents]`), and then `conserves` reads the measure after both sides (one run each, 2026-11-25).
+  Caught-by: `declared_laws_test.exs` S1 red (8/9) and S2 red (8/9). `commutes` and `conserves` sit in the resource section and `compensates step, input:, over:` in a `verification` section of the flow; `kit_mutants_test.exs` proves the two resource laws, and the new flow kit its one law. The flow law compares the tenant rows of the named domains, or of the application's.
 - [x] 5.5 Write `verification/FR-1245/S1` and `S2` first in `packages/lagrange_resource/test/lagrange/resource/golden_form_test.exs`; then add the `golden` entity and its check, and its re-record through `mix fix`. Verify the test file. {tokens: 40000}
   Fault-injection plan: volatile fields are blanked in the golden file only.
   Caught-by plan: `golden_form_test.exs` S2.

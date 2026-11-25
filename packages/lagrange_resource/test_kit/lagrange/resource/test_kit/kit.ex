@@ -22,6 +22,7 @@ if Mix.env() == :test do
       Golden,
       Product,
       Properties,
+      RelationLaws,
       RoundTrip,
       Runner,
       Sequence
@@ -120,6 +121,20 @@ if Mix.env() == :test do
           [:golden],
           "render the form without its rounding",
           &golden/1
+        ),
+        law(
+          :commutes,
+          "verification/FR-1244",
+          [:commutes],
+          "let an action write what it read of a running total",
+          &relations(&1, Verification.Commutes)
+        ),
+        law(
+          :conserves,
+          "verification/FR-1244",
+          [:conserves],
+          "round one side of a move of the measure",
+          &relations(&1, Verification.Conserves)
         )
       ]
     end
@@ -135,6 +150,7 @@ if Mix.env() == :test do
         Enum.map(Info.transitions(resource), &{:transition, &1.action}) ++
         Enum.map(Info.states(resource), &{:state, &1.name}) ++
         Enum.map(Info.goldens(resource), &{:golden, &1.name}) ++
+        Enum.map(Info.relations(resource), &relation/1) ++
         Enum.map(guarded(resource), &{:guard, elem(&1, 0)}) ++
         if(Ash.Resource.Info.multitenancy_strategy(resource),
           do: [{:tenancy, resource}],
@@ -323,6 +339,16 @@ if Mix.env() == :test do
 
     defp golden(resource) do
       for golden <- Info.goldens(resource), do: Golden.check!(resource, golden)
+      :ok
+    end
+
+    defp relation(%Verification.Commutes{actions: actions}), do: {:commutes, actions}
+    defp relation(%Verification.Conserves{measure: measure}), do: {:conserves, measure}
+
+    defp relations(resource, kind) do
+      for %^kind{} = law <- Info.relations(resource),
+          do: RelationLaws.check(resource, law, context(resource))
+
       :ok
     end
 

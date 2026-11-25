@@ -8,7 +8,7 @@ if Mix.env() == :test do
     `invariants: [tenant: ..., inputs: ...]`), each verified action's
     outcome and contract property (`verification/FR-016`, `verification/FR-1248`), the sequence property of a
     transition table (`verification/FR-018`, `verification/FR-1238`) and
-    each action law (`testing/FR-1265`). A declaration that gets no property
+    each action law (`testing/FR-1265`) and relation (`verification/FR-1244`). A declaration that gets no property
     fails, naming the resource and the declaration; it prints, per resource,
     the properties it ran and their draw count. `domains` may name resources
     too. `product:` is the product module; `context:` the test's context,
@@ -20,7 +20,7 @@ if Mix.env() == :test do
 
     @compile {:no_warn_undefined, [Lagrange.Resource.Test.Invariants]}
 
-    alias Lagrange.Examples.{ActionLaws, Gate, Info, Properties, Sequence}
+    alias Lagrange.Examples.{ActionLaws, Gate, Info, Properties, RelationLaws, Sequence}
     alias Lagrange.Resource.Invariants
     alias Lagrange.Resource.Verification
 
@@ -139,8 +139,24 @@ if Mix.env() == :test do
       for law <- Invariants.Info.laws(resource) do
         {law.kind, law.action,
          fn -> ActionLaws.check(resource, law, context, product: opts[:product]) end}
+      end ++
+        relations(resource, context, opts)
+    end
+
+    defp relations(resource, context, opts) do
+      if Verification.Info.verified?(resource) do
+        for law <- Verification.Info.relations(resource) do
+          {kind, name} = relation(law)
+          run = fn -> RelationLaws.check(resource, law, context, product: opts[:product]) end
+          {kind, name, run}
+        end
+      else
+        []
       end
     end
+
+    defp relation(%Verification.Commutes{actions: actions}), do: {:commutes, actions}
+    defp relation(%Verification.Conserves{measure: measure}), do: {:conserves, measure}
 
     defp attempt(run) do
       case run.() do

@@ -271,12 +271,40 @@ defmodule Lagrange.Engine.Flow.Dsl.Extension do
     entities: [@setting, @choice]
   }
 
+  @compensates %Spark.Dsl.Entity{
+    name: :compensates,
+    target: Dsl.Compensates,
+    args: [:step],
+    describe:
+      "Running the step and its compensation, over a drawn sequence of inputs, leaves the state before it (`verification/FR-1244`).",
+    examples: ["compensates :reserve, input: {Stock.Generators, :reserve}, over: [Stock]"],
+    schema: [
+      step: [type: :atom, required: true, doc: "The step that declares a compensation."],
+      input: [
+        type: :any,
+        doc: "A `{Module, :fun}` answering a generator of the flow's input; `%{}` when absent."
+      ],
+      over: [
+        type: {:wrap_list, :atom},
+        doc:
+          "The domains or resources whose tenant rows are the state; every domain of the flow's application when absent."
+      ]
+    ]
+  }
+
+  @verification %Spark.Dsl.Section{
+    name: :verification,
+    describe: "The laws the flow's steps keep.",
+    examples: ["verification do\n  compensates :reserve\nend"],
+    entities: [@compensates]
+  }
+
   use Spark.Dsl.Extension,
-    sections: [@flow, @start_form, @settings],
+    sections: [@flow, @start_form, @settings, @verification],
     transformers: [
       Dsl.Transformers.BuildSteps,
       Dsl.Transformers.ProcessDefaults,
       Dsl.Transformers.Check
     ],
-    verifiers: [Dsl.Verifiers.StepsResolve]
+    verifiers: [Dsl.Verifiers.StepsResolve, Dsl.Verifiers.CompensatesResolve]
 end

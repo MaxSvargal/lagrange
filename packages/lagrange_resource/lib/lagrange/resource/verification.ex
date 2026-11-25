@@ -2,10 +2,10 @@ defmodule Lagrange.Resource.Verification do
   @moduledoc """
   The `verification` section: an action's declared `outcomes`, its
   `requires` and `ensures` checks, why an action has no examples, the named states its
-  examples build, the states each action may start from and its printed
-  forms' golden files (`verification/FR-002`, `verification/FR-004`, `verification/FR-009`,
-  `verification/FR-012`, `verification/FR-014`, `verification/FR-1245`,
-  `verification/FR-1247`).
+  examples build, the states each action may start from, its printed
+  forms' golden files and its laws of order and conservation (`verification/FR-002`, `verification/FR-004`, `verification/FR-009`,
+  `verification/FR-012`, `verification/FR-014`, `verification/FR-1244`,
+  `verification/FR-1245`, `verification/FR-1247`).
   """
   @moduledoc tier: :extension
 
@@ -43,6 +43,22 @@ defmodule Lagrange.Resource.Verification do
     @moduledoc "The values of `attribute` an action may start from."
     @moduledoc tier: :internal
     defstruct [:action, :from, :attribute, __spark_metadata__: nil]
+  end
+
+  defmodule Commutes do
+    @moduledoc "Actions whose independent documents may run in any order."
+    @moduledoc tier: :internal
+    defstruct [:actions, __spark_metadata__: nil]
+
+    @type t :: %__MODULE__{}
+  end
+
+  defmodule Conserves do
+    @moduledoc "A sum over the tenant's rows the actions leave unchanged."
+    @moduledoc tier: :internal
+    defstruct [:measure, :over, __spark_metadata__: nil]
+
+    @type t :: %__MODULE__{}
   end
 
   defmodule Golden do
@@ -166,10 +182,39 @@ defmodule Lagrange.Resource.Verification do
     ]
   }
 
+  @commutes %Spark.Dsl.Entity{
+    name: :commutes,
+    target: Commutes,
+    args: [:actions],
+    describe: """
+    Independent documents of these actions, run in either order from one
+    state, leave the same state. The state is the rows of the domain's
+    tenant-scoped resources.
+    """,
+    examples: ["commutes [:post, :void]"],
+    schema: [actions: [type: {:wrap_list, :atom}, required: true, doc: "The actions."]]
+  }
+
+  @conserves %Spark.Dsl.Entity{
+    name: :conserves,
+    target: Conserves,
+    args: [:measure],
+    describe: "The sum of `measure` over the tenant's rows is unchanged by the actions `over`.",
+    examples: ["conserves :quantity, over: [:transfer]"],
+    schema: [
+      measure: [
+        type: :atom,
+        required: true,
+        doc: "A numeric attribute, calculation or aggregate."
+      ],
+      over: [type: {:wrap_list, :atom}, required: true, doc: "The actions that keep the sum."]
+    ]
+  }
+
   @verification %Spark.Dsl.Section{
     name: :verification,
     describe:
-      "Declared outcomes, preconditions, postconditions, untested reasons, named states, transitions and golden forms.",
+      "Declared outcomes, preconditions, postconditions, untested reasons, named states, transitions, golden forms and laws of order and conservation.",
     examples: [
       """
       verification do
@@ -180,7 +225,17 @@ defmodule Lagrange.Resource.Verification do
       end
       """
     ],
-    entities: [@outcomes, @ensures, @requires, @untested, @state, @transition, @golden]
+    entities: [
+      @outcomes,
+      @ensures,
+      @requires,
+      @untested,
+      @state,
+      @transition,
+      @golden,
+      @commutes,
+      @conserves
+    ]
   }
 
   use Spark.Dsl.Extension,

@@ -264,7 +264,7 @@ secret :api_key
 
 ### `Lagrange.Resource.Verification`
 
-`verification`: Declared outcomes, preconditions, postconditions, untested reasons, named states, transitions and golden forms.
+`verification`: Declared outcomes, preconditions, postconditions, untested reasons, named states, transitions, golden forms and laws of order and conservation.
 
 ```elixir
 verification do
@@ -315,6 +315,18 @@ transition :expire_unverified, from: [:pending]
 
 ```elixir
 golden :invoice, render: {Sales.Forms, :invoice}, state: :issued, volatile: [:printed_at]
+```
+
+`verification.commutes`: Independent documents of these actions, run in either order from one state, leave the same state.
+
+```elixir
+commutes [:post, :void]
+```
+
+`verification.conserves`: The sum of `measure` over the tenant's rows is unchanged by the actions `over`.
+
+```elixir
+conserves :quantity, over: [:transfer]
 ```
 
 <!-- dsl:end -->

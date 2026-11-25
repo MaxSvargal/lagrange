@@ -2,6 +2,8 @@ defmodule Lagrange.Resource.Verification.Info do
   @moduledoc "Reads a resource's `verification` section (`verification/FR-002`)."
 
   alias Lagrange.Resource.Verification.{
+    Commutes,
+    Conserves,
     Ensures,
     Golden,
     Outcomes,
@@ -42,6 +44,10 @@ defmodule Lagrange.Resource.Verification.Info do
   @doc "Every `golden` form."
   @spec goldens(module() | map()) :: [%Golden{}]
   def goldens(resource), do: entities(resource, Golden)
+
+  @doc "Every `commutes` and `conserves` law."
+  @spec relations(module() | map()) :: [%Commutes{} | %Conserves{}]
+  def relations(resource), do: entities(resource, Commutes) ++ entities(resource, Conserves)
 
   @doc "Every named `state`."
   @spec states(module() | map()) :: [%State{}]

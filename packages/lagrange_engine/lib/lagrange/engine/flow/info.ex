@@ -48,6 +48,10 @@ defmodule Lagrange.Engine.Flow.Info do
   @spec retired(module() | map()) :: [Lagrange.Engine.Flow.Dsl.Retire.t()]
   def retired(dsl), do: Spark.Dsl.Extension.get_persisted(dsl, :flow_retired, [])
 
+  @doc "The flow's `compensates` laws (`verification/FR-1244`)."
+  @spec compensates(module() | map()) :: [Lagrange.Engine.Flow.Dsl.Compensates.t()]
+  def compensates(dsl), do: Spark.Dsl.Extension.get_entities(dsl, [:verification])
+
   @doc "Every step, a map's children after their map."
   @spec all_steps(module() | map()) :: [Step.t()]
   def all_steps(dsl), do: Enum.flat_map(steps(dsl), &[&1 | &1.steps])

@@ -2,14 +2,17 @@ defmodule Lagrange.Resource.Verification.Verifiers.Declarations do
   @moduledoc """
   Refuses a `verification` entry naming an action or attribute the resource
   lacks, an `ensures` or `requires` that is not a `{Module, :fun}` reference, and an action
-  carrying both `outcomes` and `untested`, and a `golden` form of a state the
-  resource lacks (`verification/FR-002`, `verification/FR-009`,
-  `verification/FR-012`, `verification/FR-014`, `verification/FR-1245`).
+  carrying both `outcomes` and `untested`, a `golden` form of a state the
+  resource lacks, and a law of an action or field it lacks (`verification/FR-002`, `verification/FR-009`,
+  `verification/FR-012`, `verification/FR-014`, `verification/FR-1244`,
+  `verification/FR-1245`).
   """
   @moduledoc tier: :internal
   use Spark.Dsl.Verifier
 
   alias Lagrange.Resource.Verification.{
+    Commutes,
+    Conserves,
     Ensures,
     Golden,
     Outcomes,
@@ -32,7 +35,8 @@ defmodule Lagrange.Resource.Verification.Verifiers.Declarations do
     errors =
       Enum.flat_map(entries, &unknown(&1, actions)) ++
         Enum.flat_map(entries, &attributes(&1, attributes)) ++
-        Enum.flat_map(entries, &reference/1) ++ both(entries) ++ stateless(entries)
+        Enum.flat_map(entries, &reference/1) ++
+        both(entries) ++ stateless(entries) ++ measures(entries, dsl)
 
     case errors do
       [] ->
@@ -46,10 +50,19 @@ defmodule Lagrange.Resource.Verification.Verifiers.Declarations do
   defp unknown(%State{}, _actions), do: []
   defp unknown(%Golden{}, _actions), do: []
 
+  defp unknown(%Commutes{actions: names}, actions), do: absent("commutes", names, actions)
+  defp unknown(%Conserves{over: names}, actions), do: absent("conserves", names, actions)
+
   defp unknown(%{action: action} = entry, actions) do
     if MapSet.member?(actions, action),
       do: [],
       else: ["#{kind(entry)} names #{inspect(action)}, which is not an action of this resource"]
+  end
+
+  defp absent(kind, names, actions) do
+    for name <- names, not MapSet.member?(actions, name) do
+      "#{kind} names #{inspect(name)}, which is not an action of this resource"
+    end
   end
 
   defp attributes(%State{name: name, attributes: values}, attributes) do
@@ -90,6 +103,12 @@ defmodule Lagrange.Resource.Verification.Verifiers.Declarations do
 
     for %Golden{name: name, state: state} <- entries, not MapSet.member?(states, state) do
       "golden #{inspect(name)} names the state #{inspect(state)}, which the section does not declare"
+    end
+  end
+
+  defp measures(entries, dsl) do
+    for %Conserves{measure: measure} <- entries, is_nil(Ash.Resource.Info.field(dsl, measure)) do
+      "conserves names #{inspect(measure)}, which is not a field of this resource"
     end
   end
 

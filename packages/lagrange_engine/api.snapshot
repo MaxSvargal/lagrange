@@ -225,6 +225,7 @@ dsl Lagrange.Engine.Flow.Dsl.Extension entity flow.step
 dsl Lagrange.Engine.Flow.Dsl.Extension entity flow.wait
 dsl Lagrange.Engine.Flow.Dsl.Extension entity settings.choice
 dsl Lagrange.Engine.Flow.Dsl.Extension entity settings.setting
+dsl Lagrange.Engine.Flow.Dsl.Extension entity verification.compensates
 dsl Lagrange.Engine.Flow.Dsl.Extension option flow.branch.description
 dsl Lagrange.Engine.Flow.Dsl.Extension option flow.branch.else
 dsl Lagrange.Engine.Flow.Dsl.Extension option flow.branch.label
@@ -328,9 +329,13 @@ dsl Lagrange.Engine.Flow.Dsl.Extension option settings.setting.name
 dsl Lagrange.Engine.Flow.Dsl.Extension option settings.setting.type
 dsl Lagrange.Engine.Flow.Dsl.Extension option start_form.description
 dsl Lagrange.Engine.Flow.Dsl.Extension option start_form.title
+dsl Lagrange.Engine.Flow.Dsl.Extension option verification.compensates.input
+dsl Lagrange.Engine.Flow.Dsl.Extension option verification.compensates.over
+dsl Lagrange.Engine.Flow.Dsl.Extension option verification.compensates.step
 dsl Lagrange.Engine.Flow.Dsl.Extension section flow
 dsl Lagrange.Engine.Flow.Dsl.Extension section settings
 dsl Lagrange.Engine.Flow.Dsl.Extension section start_form
+dsl Lagrange.Engine.Flow.Dsl.Extension section verification
 dsl Lagrange.Engine.Flow.Observability entity observability.slo
 dsl Lagrange.Engine.Flow.Observability option observability.slo.p50
 dsl Lagrange.Engine.Flow.Observability option observability.slo.p90
