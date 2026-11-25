@@ -94,24 +94,29 @@ defmodule Lagrange.Loop.Store.Fence do
   end
 
   defp fenced(_changeset, {:error, error} = result, loop_id, epoch) do
-    if fenced?(error, loop_id), do: record(loop_id, epoch)
+    case fenced_at(error, loop_id) do
+      {:fenced, held} -> record(loop_id, epoch, held)
+      nil -> :ok
+    end
+
     result
   end
 
   defp fenced(_changeset, result, _loop_id, _epoch), do: result
 
-  defp fenced?(%{errors: errors}, loop_id) when is_list(errors),
-    do: Enum.any?(errors, &fenced?(&1, loop_id))
+  # The epoch the check found, as its error carries it: the transaction that
+  # read it is rolled back, so a read now may see the key as it was before.
+  defp fenced_at(%{errors: errors}, loop_id) when is_list(errors),
+    do: Enum.find_value(errors, &fenced_at(&1, loop_id))
 
-  defp fenced?(%{message: text}, loop_id) when is_binary(text),
-    do: String.starts_with?(text, "fenced: loop #{loop_id}")
+  defp fenced_at(%{message: text} = error, loop_id) when is_binary(text) do
+    if String.starts_with?(text, "fenced: loop #{loop_id}"), do: {:fenced, error.value}
+  end
 
-  defp fenced?(_error, _loop_id), do: false
+  defp fenced_at(_error, _loop_id), do: nil
 
-  defp record(loop_id, epoch) do
+  defp record(loop_id, epoch, held) do
     {:ok, loop} = Ash.get(Loop, loop_id)
-    lease = Lease |> Ash.Query.filter(repo_root == ^loop.repo_root and change in ^loop.changes)
-    held = Ash.read!(lease) |> Enum.map(& &1.epoch) |> Enum.max(fn -> nil end)
     release()
 
     try do

@@ -163,6 +163,46 @@ defmodule Lagrange.Loop.LeaseTest do
     assert data["held"] == 2
   end
 
+  # The key moves after the write's changeset is built and before its row is
+  # written: only a check inside the write's transaction sees it.
+  @tag scenario: "coding-loop/FR-301/S3"
+  test "a key moved between the changeset and the write fences it", %{dir: dir} do
+    root = repo!(dir, @one)
+    a = start!(root, System.pid())
+
+    run =
+      Ash.create!(
+        TaskRun,
+        %{loop_id: a.id, repo_root: root, change: "c", task: "1.1", branch: "b"},
+        action: :start
+      )
+
+    move = fn changeset ->
+      Lagrange.Loop.Repo.query!("UPDATE loop_leases SET epoch = 2 WHERE loop_id = $1", [
+        Ecto.UUID.dump!(a.id)
+      ])
+
+      changeset
+    end
+
+    Fence.hold(a.id, 1)
+
+    result =
+      try do
+        run
+        |> Ash.Changeset.for_update(:converge, %{})
+        |> Ash.Changeset.before_action(move, prepend?: true)
+        |> Ash.update()
+      after
+        Fence.release()
+      end
+
+    assert {:error, %Ash.Error.Invalid{} = error} = result
+    assert Exception.message(error) =~ "fenced: loop #{a.id} writes at epoch 1, the key is at 2"
+    assert Ash.get!(TaskRun, run.id).state == :running
+    assert [%{data: %{"epoch" => 1, "held" => 2}}] = events(a, "fenced")
+  end
+
   test "the keeper renews the keys of its epoch and exits once they are gone", %{dir: dir} do
     root = repo!(dir, @one)
     a = start!(root, System.pid())
