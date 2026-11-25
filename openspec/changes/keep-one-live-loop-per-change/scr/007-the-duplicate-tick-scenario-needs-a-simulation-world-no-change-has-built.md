@@ -1,6 +1,6 @@
 # SCR-007: coding-loop/FR-293/S3 runs in a simulation world that no change has built yet
 
-Status: proposed
+Status: accepted
 
 Recommended: accept option A; S3 runs two watch ticks at once over the store directly, in `live_loop_test.exs`, and the `duplicate_tick` fault kind of design D9 moves to `simulate-the-loop-with-a-fake-agent`, which builds the world.
 
@@ -72,7 +72,7 @@ Capabilities affected: coding-loop
 
 ## Downstream regeneration required
 
-- [ ] contract.yaml: unchanged (S3 keeps its id)
+- [ ] contract.yaml: the test of `coding-loop/FR-293/S3` becomes `test/lagrange/loop/live_loop_test.exs`
 - [ ] specs/coding-loop/spec.md (`coding-loop/FR-293/S3`, its GIVEN)
 - [ ] design.md (D9 dropped, its Reuse record line)
 - [ ] tasks.md (2.2: S3 in `live_loop_test.exs`, no `duplicate_tick`)
@@ -87,6 +87,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person
+Date: 2026-11-25
+Rationale: option A, as recommended, decided by the orchestrator under the owner's standing order of 2026-11-25 ("accept the recommended"). S3 runs two watch ticks at once in `live_loop_test.exs`; the `duplicate_tick` fault kind goes to `simulate-the-loop-with-a-fake-agent` with the world it builds.

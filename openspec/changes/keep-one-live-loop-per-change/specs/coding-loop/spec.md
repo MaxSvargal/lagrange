@@ -42,7 +42,7 @@ left without a key.
 - **THEN** exactly one loop over C is live and the other start is refused
 
 #### Scenario: a duplicate watch tick starts nothing twice {#coding-loop/FR-293/S3}
-- **GIVEN** the simulation world of `coding-loop/FR-307` with change C startable, and two watch ticks run at once
+- **GIVEN** change C startable, and two watch ticks of one repository run at once
 - **WHEN** both ticks finish
 - **THEN** C has one live loop, one `start_refused` event names C, and neither tick crashed
 

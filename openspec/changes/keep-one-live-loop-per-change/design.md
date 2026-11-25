@@ -207,12 +207,13 @@ loop rows already hold every input. `status` prints the same deadline.
 prints the deadline it skipped. Alternative: a per-change counter
 column. Rejected: a second copy of what the rows say.
 
-### D9. The simulation's fault kind
+### D9. Two ticks at once
 
-`Lagrange.Loop.Test.World.schedule/2` (`coding-loop/FR-307`) gets the
-`duplicate_tick` kind: at a scheduled tick, two ticks run at once.
-`coding-loop/FR-293/S3` uses it, and the seeded runs of
-`coding-loop/FR-307/S5` include it from this change on.
+`coding-loop/FR-293/S3` runs two `Watch.tick/2` calls at once in
+`live_loop_test.exs`, each with its own worktrees directory, on the
+shared sandbox connection (SCR-007). The `duplicate_tick` fault kind of
+`Lagrange.Loop.Test.World.schedule/2` (`coding-loop/FR-307`) is left to
+`simulate-the-loop-with-a-fake-agent`, which builds the world.
 
 ## Reuse record
 
@@ -223,7 +224,8 @@ column. Rejected: a second copy of what the rows say.
 - `Ash.Resource` identity: adopted as the unique key, no custom SQL check.
 - `Watch.orphans/3`: extended into the lapse sweep and the duplicate stop.
 - The runner's keep-under-ref call: adopted for a reaped loop's diff.
-- `Lagrange.Loop.Test.World` (`coding-loop/FR-307`): adopted for S3.
+- `Lagrange.Loop.Test.World` (`coding-loop/FR-307`): not used; it is not
+  built yet (SCR-007).
 - `lagrange_engine`'s one-active-run index, stage lease, lapse sweep and
   refused-cancel error: patterns copied, files cited in Context. The
   code is not shared: the engine's tables are tenant-scoped and the
