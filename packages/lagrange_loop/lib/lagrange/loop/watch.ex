@@ -23,11 +23,12 @@ defmodule Lagrange.Loop.Watch do
   @moduledoc tier: :internal
 
   require Ash.Query
+  require Logger
 
   alias Gatehouse.OpenSpec.{Escalation, Metadata, Roadmap, Tree}
   alias Lagrange.Loop.{Batch, Claims, Config, Crashes, Delivery, Gc, Git, Handback, Inbox, Locks}
   alias Lagrange.Loop.{Pin, PriorityHold, Reap, Refusals, Slot, Spend, Stalls, StreamCost, Tasks}
-  alias Lagrange.Loop.Store.{Event, Hold, Lease, Loop, TaskRun}
+  alias Lagrange.Loop.Store.{Event, Hold, Lease, Loop, LoopMove, TaskRun}
 
   @type row :: %{
           id: String.t(),
@@ -108,7 +109,9 @@ defmodule Lagrange.Loop.Watch do
   defp ticked(root, opts, at) do
     %{base: base, config: config, commit: commit, view: view, settings: settings} = at
     rows = read(view, settings)
-    Lagrange.Loop.Store.LoopMove.settle(root)
+    LoopMove.settle(root)
+    LoopMove.adopt(root)
+    duplicates(root, path(opts))
     orphans(root, path(opts), config)
     # A run this tick's reap parks is answered on the next tick (`coding-loop/FR-381/S5`).
     asks = Reap.orphan_asks(root)
@@ -1498,6 +1501,60 @@ defmodule Lagrange.Loop.Watch do
   defp commits(1), do: "1 commit"
   defp commits(n), do: "#{n} commits"
 
+  # `coding-loop/FR-293`, design D5: a live loop the adoption left without a key
+  # is stopped. A loop another pass ended first keeps nothing, so a kept ref is
+  # never replaced by a clean worktree's.
+  defp duplicates(root, path) do
+    for loop <- LoopMove.keyless(root),
+        [_ | _] = holding <- [LoopMove.holding(root, loop.changes || [])] do
+      stop_unit(loop.owner, path)
+
+      with {:ok, %{outcome: outcome} = loop} when outcome in [nil, :waiting] <-
+             Ash.get(Loop, loop.id),
+           {:ok, refs} <- keep_runs(loop) do
+        LoopMove.finish(loop, :failed)
+        duplicate_item(root, loop, holding, refs)
+      end
+    end
+  end
+
+  defp keep_runs(%{worktree: worktree} = loop) when is_binary(worktree) do
+    if File.dir?(worktree) do
+      runs = TaskRun |> Ash.Query.for_read(:of_loop, %{loop_id: loop.id}) |> Ash.read!()
+
+      {:ok,
+       for run <- runs, run.state == :running do
+         ref = "refs/loop/#{String.slice(run.id, 0, 8)}/#{run.task}"
+         {:ok, _} = Lagrange.Loop.Worktree.keep(worktree, ref)
+         ref
+       end}
+    else
+      {:ok, []}
+    end
+  rescue
+    e ->
+      Logger.warning("loop #{loop.id}: its diff was not kept: #{Exception.message(e)}")
+      {:error, e}
+  end
+
+  defp keep_runs(_loop), do: {:ok, []}
+
+  defp duplicate_item(root, loop, [{change, _, _} | _] = holding, refs) do
+    run = String.slice(loop.id, 0, 8)
+    kept = if refs == [], do: "", else: "; its work is kept at #{Enum.join(refs, ", ")}"
+
+    Inbox.open(root, %{
+      kind: "duplicate",
+      addressee: "person",
+      change: change,
+      key: "duplicate:#{loop.id}",
+      reason:
+        "loop #{loop.id} ran beside the loop that holds its change and was stopped: " <>
+          Enum.map_join(holding, "; ", &elem(&1, 2)) <> kept,
+      evidence: "mix lagrange.loop log #{run}"
+    })
+  end
+
   # `coding-loop/FR-301`: a running loop is reaped when its owner is gone or
   # its key lapsed, whichever comes first; a lapsed loop's unit is stopped.
   defp orphans(root, path, config) do
@@ -1532,7 +1589,7 @@ defmodule Lagrange.Loop.Watch do
       if data["result"] == "oom-kill" or String.contains?(data["tail"] || "", @oom),
         do: oom_killed(root, config, data["unit"], data["unit"], loop)
 
-      Lagrange.Loop.Store.LoopMove.finish(loop, :failed)
+      LoopMove.finish(loop, :failed)
     end
   end
 
@@ -1795,7 +1852,7 @@ defmodule Lagrange.Loop.Watch do
       |> Map.merge(retries(stalled))
       |> Map.merge(if finding == %{}, do: %{}, else: %{"stalled" => finding})
 
-    case Lagrange.Loop.Store.LoopMove.start(params) do
+    case LoopMove.start(params) do
       {:ok, loop} -> started(root, kind, loop, base, depends, data, opts)
       {:refused, _} -> start_refused(root, changes)
       {:error, error} -> raise Ash.Error.to_error_class(error)
@@ -1805,7 +1862,7 @@ defmodule Lagrange.Loop.Watch do
   # `coding-loop/FR-293`: a start that another loop's key refuses is recorded
   # once per held change, and the tick goes on.
   defp start_refused(root, changes) do
-    for {change, loop, text} <- Lagrange.Loop.Store.LoopMove.holding(root, changes) do
+    for {change, loop, text} <- LoopMove.holding(root, changes) do
       Ash.create!(
         Event,
         %{
@@ -2146,7 +2203,7 @@ defmodule Lagrange.Loop.Watch do
       action: :record
     )
 
-    Lagrange.Loop.Store.LoopMove.finish(Ash.get!(Loop, loop.id), :failed)
+    LoopMove.finish(Ash.get!(Loop, loop.id), :failed)
   end
 
   @doc "Runs a loop the watch started: a coding loop, a plan run, or the delivery of an answer."

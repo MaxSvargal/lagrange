@@ -232,6 +232,10 @@ defmodule Lagrange.Loop.LiveLoopTest do
   d=$(dirname "$0")
   case "$*" in
     *Version*) echo 255 ;;
+    *" stop "*)
+      for u in "$@"; do :; done
+      echo "$u" >> "$d/stopped"
+      grep -vx "$u" "$d/live" > "$d/live.n" 2>/dev/null; mv "$d/live.n" "$d/live" ;;
     *ActiveState*)
       for u in "$@"; do :; done
       if grep -qx "$u" "$d/live" 2>/dev/null; then echo active; else echo inactive; fi ;;
@@ -293,5 +297,51 @@ defmodule Lagrange.Loop.LiveLoopTest do
     tick(root, start: :unit, path: path)
     assert units(bin) == ["lagrange-answer-" <> String.slice(r2.id, 0, 8)]
     assert events(a, "fenced") == []
+  end
+
+  # A loop recorded before the key table existed: started, then its keys removed.
+  defp keyless!(root, changes, owner) do
+    loop = start!(root, changes)
+    Lease |> Ash.read!() |> Enum.filter(&(&1.loop_id == loop.id)) |> Enum.each(&Ash.destroy!/1)
+    Ash.update!(loop, %{owner: owner}, action: :place)
+  end
+
+  @tag scenario: "coding-loop/FR-293/S4"
+  test "an old duplicate is stopped and keeps its work", %{dir: dir} do
+    root = repo!(dir, @one)
+    bin = fakes(dir)
+    unit = "lagrange-loop-0a0a0a0a"
+    File.write!(Path.join(bin, "live"), unit <> "\n")
+
+    a = keyless!(root, ["c"], unit)
+    worktree = Path.join(dir, "wt-a")
+    git!(root, ["worktree", "add", "-q", "-b", "loop/a", worktree, "main"])
+    a = Ash.update!(a, %{worktree: worktree}, action: :place)
+    run = run!(a, "c", "1.1")
+    File.write!(Path.join(worktree, "half.txt"), "half done\n")
+
+    b = keyless!(root, ["c"], System.pid())
+    assert live_on("c") == 2
+
+    tick(root, path: bin <> ":" <> System.get_env("PATH", ""))
+
+    assert [%{loop_id: holder}] = leases(root, "c")
+    assert holder == b.id
+    assert stored_outcome(b) == nil
+    assert File.read!(Path.join(bin, "stopped")) =~ unit
+
+    ref = "refs/loop/#{String.slice(run.id, 0, 8)}/1.1"
+    assert git!(root, ["show", ref <> ":half.txt"]) == "half done"
+    assert stored_outcome(a) == "failed"
+    assert live_on("c") == 1
+
+    assert [item] =
+             Lagrange.Loop.Store.Item
+             |> Ash.read!()
+             |> Enum.filter(&(&1.repo_root == root and &1.kind == "duplicate"))
+
+    assert item.change == "c"
+    assert item.reason =~ a.id
+    assert item.reason =~ b.id
   end
 end

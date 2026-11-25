@@ -116,6 +116,50 @@ defmodule Lagrange.Loop.Store.LoopMove do
     |> Enum.flat_map(&settle_loop/1)
   end
 
+  @doc """
+  Takes the keys of the loops of `root` live by `coding-loop/FR-293` that
+  hold none, newest first, at epoch 1 (design D5): a running loop's expire
+  `stale_after` from now, a waiting loop's never; a change already held is
+  skipped. The loops that took a key.
+  """
+  @spec adopt(Path.t()) :: [struct()]
+  def adopt(root), do: root |> keyless() |> Enum.filter(&adopted?/1)
+
+  @doc "The loops of `root` live by `coding-loop/FR-293` that hold no key, newest first."
+  @spec keyless(Path.t()) :: [struct()]
+  def keyless(root) do
+    held = MapSet.new(Lease |> Ash.Query.filter(repo_root == ^root) |> Ash.read!(), & &1.loop_id)
+
+    Loop
+    |> Ash.Query.filter(repo_root == ^root and (is_nil(outcome) or outcome == :waiting))
+    |> Ash.Query.sort(inserted_at: :desc)
+    |> Ash.read!()
+    |> Enum.filter(&(not MapSet.member?(held, &1.id) and live?(&1)))
+  end
+
+  defp live?(%{outcome: :waiting, id: id}), do: open_run(id) != nil
+  defp live?(_loop), do: true
+
+  defp adopted?(loop) do
+    expires =
+      if loop.outcome != :waiting,
+        do: DateTime.add(DateTime.utc_now(), Lease.stale_after())
+
+    taken =
+      for change <- loop.changes || [],
+          params = %{
+            repo_root: loop.repo_root,
+            change: change,
+            loop_id: loop.id,
+            holder: Lease.holder(),
+            expires_at: expires
+          },
+          match?({:ok, _}, Ash.create(Lease, params, action: :take)),
+          do: change
+
+    taken != []
+  end
+
   @doc "Settles a loop, or the loop of an id, when it waits on no run; `[loop]` or `[]`."
   def settle_loop(%Loop{} = loop) do
     runs = TaskRun |> Ash.Query.for_read(:of_loop, %{loop_id: loop.id}) |> Ash.read!()
