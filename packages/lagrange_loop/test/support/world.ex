@@ -22,8 +22,9 @@ defmodule Lagrange.Loop.Test.World do
   # `systemd-run` that marks its unit active and a `systemctl` that answers
   # from the unit's state file.
   def new(dir, changes, opts \\ []) do
-    root =
-      repo!(dir, changes, Keyword.merge([config: "[push: true]"], Keyword.get(opts, :repo, [])))
+    push = Keyword.get(opts, :push, true)
+    config = Enum.join(["push: #{push}" | List.wrap(opts[:config])], ", ")
+    root = repo!(dir, changes, [config: "[#{config}]"] ++ Keyword.get(opts, :repo, []))
 
     mirror = Path.join(dir, "mirror.git")
     observer = Path.join(dir, "observer.git")
@@ -43,7 +44,7 @@ defmodule Lagrange.Loop.Test.World do
         ],
         do: git!(person, ["config", key, value])
 
-    %{
+    w = %{
       root: root,
       mirror: mirror,
       observer: observer,
@@ -54,6 +55,7 @@ defmodule Lagrange.Loop.Test.World do
       watch: nil,
       runs: [],
       blocked: %{},
+      push: push,
       block: Keyword.get(opts, :block, []),
       gate: Keyword.get(opts, :gate, :answers),
       unit: Keyword.get(opts, :unit, &run_unit/2),
@@ -67,6 +69,23 @@ defmodule Lagrange.Loop.Test.World do
         input_cap: Keyword.get(opts, :input_cap, :infinity)
       }
     }
+
+    if n = opts[:stale], do: stale!(w, n)
+    w
+  end
+
+  # Design D4 of `simulate-the-loop-with-a-fake-agent`: the mirror's main and
+  # green move one commit adding `n` generated files and the loop clone
+  # fetches them; its local `main` stays a commit behind (a world that
+  # pushes moves it onto the mirror's on its first tick).
+  defp stale!(w, n) do
+    git!(w.person, ["fetch", "-q", "origin"])
+    git!(w.person, ["checkout", "-q", "-B", "main", "origin/main"])
+    for i <- 1..n, do: write!(w.person, "generated/g#{i}.ex", "defmodule G#{i} do\nend\n")
+    git!(w.person, ["add", "-A"])
+    git!(w.person, ["commit", "-q", "-m", "generate #{n} files"])
+    git!(w.person, ["push", "-q", "origin", "main", "main:green"])
+    git!(w.root, ["fetch", "-q", "origin"])
   end
 
   defp fakes(dir) do
@@ -223,11 +242,7 @@ defmodule Lagrange.Loop.Test.World do
     [loop] = loops(w.root, run)
 
     steps =
-      for c <- loop.changes,
-          step <-
-            Map.get(w.script, c, [
-              %{write: %{"lib/#{c}.ex" => "defmodule #{String.upcase(c)} do\nend\n"}}
-            ]) do
+      for c <- loop.changes, step <- script(w, loop.kind, c) do
         Map.put(step, :run, turn(test, w.mirror, run, c, c in w.block))
       end
 
@@ -243,9 +258,21 @@ defmodule Lagrange.Loop.Test.World do
       preflight: [validate: fn _root, _change -> :ok end],
       env: %{},
       land: true,
-      worktrees: worktrees(w)
+      worktrees: worktrees(w),
+      plan_validate: fn _dir, _change -> [] end
     ]
   end
+
+  # The coder's steps for change `c` in a loop of `kind`: the scenario's
+  # `script:` under `c` (code) or `{:plan, c}` (plan), else one step that
+  # writes the change's module or its plan.
+  defp script(w, "plan", c), do: Map.get(w.script, {:plan, c}, [%{write: plan_files(c)}])
+
+  defp script(w, _kind, c),
+    do:
+      Map.get(w.script, c, [
+        %{write: %{"lib/#{c}.ex" => "defmodule #{String.upcase(c)} do\nend\n"}}
+      ])
 
   defp turn(test, mirror, run, change, block?) do
     fn request ->
@@ -347,8 +374,10 @@ defmodule Lagrange.Loop.Test.World do
       )
     end
 
+    # A loop that does not push lands on its clone's local `main`.
     for name <- ["loop", "person"],
         ref <- ["refs/clone/#{name}/main", "refs/clone/#{name}-head"],
+        w.push or ref != "refs/clone/loop/main",
         sha = commit(o, ref),
         sha != nil do
       holds!(w, ancestor?(o, sha, main), "no clone holds a local commit on main", sha, main)

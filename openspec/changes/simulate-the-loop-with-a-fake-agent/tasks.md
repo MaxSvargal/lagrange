@@ -22,9 +22,12 @@
 
 ## 3. The incidents already fixed
 
-- [ ] 3.1 Write `coding-loop/FR-307/S1` in the same file with the stale local base of design D4, the bound 2 × `session_tokens` and input cap 50000 tokens. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/simulation_test.exs`. {tokens: 30000}
+- [x] 3.1 Write `coding-loop/FR-307/S1` in the same file with the stale local base of design D4, the bound 2 × `session_tokens` and input cap 50000 tokens. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/simulation_test.exs`. {tokens: 30000}
   Fault-injection plan: make `Git.fork_point/2` return the base name (`coding-loop/FR-290` undone); S1 fails on its input cap, its token bound or a finding naming a generated file.
   Oracle: the bound is from the spec, not measured; the faulted run spends above it.
+  Verified: `simulation_test.exs` 6 passed, `topology_test.exs` 8 passed. S1 first failed at tick 1 on the topology check "no clone holds a local commit on main": a plan landing was never pushed under `push: true`, now the draft change `push-a-plan-landing-to-the-mirror` (`coding-loop/FR-933`) on this branch. Under `push: true` the watch's `Land.follow` moves the local `main` onto the mirror's each tick, so S1's world does not push, as the storm's host did not; the loop clone's local `main` is then where landings go and the world skips that one ref in the topology check (SCR-002).
+  Fault-injection: `Git.fork_point/2` returns `"main"`.
+  Caught-by: `simulation_test.exs` "2026-11 plan storm: a plan over a stale local base converges within its bounds": the plan never converges in ten ticks (its plan check names the generated files); the scripted planner plays one step, so the token bound is not what fails.
 - [ ] 3.2 Write `coding-loop/FR-307/S2` in the same file with the bound `change_spend` × `session_tokens` plus one session. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/simulation_test.exs`. {tokens: 25000}
   Fault-injection plan: make `Lagrange.Loop.Spend` never place the hold (`coding-loop/FR-282` undone); S2 fails on its token bound.
   Oracle: the scripted coder's own usage log, not the loop's `turn` events, is summed.

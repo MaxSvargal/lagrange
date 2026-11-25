@@ -2,6 +2,8 @@ defmodule Lagrange.Loop.SimulationTest do
   # protects: coding-loop/FR-307 the loop's simulation bounds each incident's spend, parks, prompts and live loops
   use Lagrange.Loop.Case, async: true
 
+  @moduletag timeout: 300_000
+
   import Lagrange.Loop.Test.World
 
   alias Lagrange.Loop.Test.World
@@ -121,5 +123,34 @@ defmodule Lagrange.Loop.SimulationTest do
 
     [_, size] = Regex.run(~r/a prompt of (\d+) tokens/, error.message)
     assert String.to_integer(size) >= 224_000
+  end
+
+  @session_tokens 220_000
+  @models "models: [coder: \"opus\", planner: \"opus\", reviewer: \"sonnet\", fallback: \"sonnet\"]"
+  @openspec "[proposed_contract: \"proposed/contract.yaml\", validate: [\"true\"]]"
+
+  # Every event of the world's loops, in order.
+  defp all_events(w), do: Enum.flat_map(Enum.reverse(loops(w.root)), &events/1)
+
+  # The storm's host: a loop that does not push, so nothing moves its local
+  # `main` onto the mirror's.
+  @tag scenario: "coding-loop/FR-307/S1"
+  test "2026-11 plan storm: a plan over a stale local base converges within its bounds",
+       %{dir: dir} do
+    w =
+      scenario(dir, %{"c" => unplanned("status: approved\n")},
+        push: false,
+        config: "plan_approval: :auto, #{@models}",
+        repo: [openspec: @openspec],
+        stale: 1350,
+        bound: 2 * @session_tokens,
+        input_cap: 50_000
+      )
+
+    refute git!(w.root, ["rev-parse", "main"]) == git!(w.mirror, ["rev-parse", "green"])
+    w = steps(w, 10)
+
+    assert Enum.any?(loops(w.root), &(&1.kind == "plan" and &1.outcome == :converged))
+    refute Enum.any?(all_events(w), &(inspect(&1.data) =~ "generated/"))
   end
 end
