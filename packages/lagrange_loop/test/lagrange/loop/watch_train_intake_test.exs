@@ -80,6 +80,27 @@ defmodule Lagrange.Loop.WatchTrainIntakeTest do
     assert items(w.root) == []
   end
 
+  test "a landed entry whose origin push URL is not a path is returned at push, nothing pushed",
+       %{dir: dir} do
+    w = world(dir)
+    old = git!(w.mirror, ["rev-parse", "refs/heads/main"])
+    head = push!(w, "train/z", "lib/z.ex", "Change: z")
+
+    watch(w)
+    assert {:ok, [%{"outcome" => "landed"}]} = lander(w)
+    git!(w.root, ["config", "remote.origin.pushurl", "ssh://git@example.invalid/x.git"])
+
+    watch(w)
+
+    assert git!(w.mirror, ["rev-parse", "refs/heads/main"]) == old
+    assert git!(w.mirror, ["rev-parse", "refs/heads/green"]) == old
+    assert git!(w.mirror, ["rev-parse", "refs/heads/train/z"]) == head
+    assert [item] = items(w.root)
+    assert item.data["step"] == "push"
+    assert item.data["head"] == head
+    assert item.reason =~ "ssh://git@example.invalid/x.git"
+  end
+
   test "without a Change: trailer the change is the branch name after the prefix", %{dir: dir} do
     w = world(dir)
     push!(w, "train/no-trailer", "lib/n.ex", "Signed-off-by: Person <person@example.com>")

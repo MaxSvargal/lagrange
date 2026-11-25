@@ -9,13 +9,14 @@ defmodule Lagrange.Loop.Train do
 
   alias Gatehouse.OpenSpec.Land, as: Queue
   alias Gatehouse.OpenSpec.Land.Lock
-  alias Lagrange.Loop.{Git, Inbox, Worktree}
+  alias Lagrange.Loop.{Git, Inbox, Land, Worktree}
   alias Lagrange.Loop.Store.Event
 
   @doc """
   Reads the mirror's heads under `land: [intake: PREFIX]`: queues each head
   not queued in a worktree under `worktrees`, pushes a landed entry's merge
-  to the mirror's `main` and `green`, opens one inbox item for a returned
+  to the mirror's `main` and `green` (only a mirror on this machine,
+  `coding-loop/FR-685`), opens one inbox item for a returned
   entry keyed by its branch and head, and deletes each settled branch on
   the mirror with its worktree. `opts`: `:prepare` (default true).
   """
@@ -81,21 +82,27 @@ defmodule Lagrange.Loop.Train do
     end
   end
 
+  # `coding-loop/FR-685`: the merge goes only to a mirror on this machine.
   defp landed(root, %{"merge" => merge} = outcome, worktrees) do
     push =
-      case Git.run(root, ["merge-base", "--is-ancestor", merge, "refs/remotes/origin/main"]) do
-        {:ok, _} ->
-          {:ok, ""}
+      with :ok <- Land.mirror(root) do
+        case Git.run(root, ["merge-base", "--is-ancestor", merge, "refs/remotes/origin/main"]) do
+          {:ok, _} ->
+            {:ok, ""}
 
-        {:error, _} ->
-          refspecs = [merge <> ":refs/heads/main", merge <> ":refs/heads/green"]
-          Git.run(root, ["push", "-q", "--atomic", "origin" | refspecs])
+          {:error, _} ->
+            refspecs = [merge <> ":refs/heads/main", merge <> ":refs/heads/green"]
+            Git.run(root, ["push", "-q", "--atomic", "origin" | refspecs])
+        end
       end
 
     case push do
       {:ok, _} ->
         record(root, "train_landed", Map.take(outcome, ["branch", "head", "merge"]))
         drop(root, outcome, worktrees)
+
+      {:error, :push, detail} ->
+        returned(root, Map.merge(outcome, %{"step" => "push", "finding" => detail}), worktrees)
 
       {:error, {_, out}} ->
         returned(root, Map.merge(outcome, %{"step" => "push", "finding" => out}), worktrees)
@@ -125,7 +132,11 @@ defmodule Lagrange.Loop.Train do
 
   defp drop(root, %{"branch" => branch, "head" => head}, worktrees) do
     lease = "--force-with-lease=refs/heads/#{branch}:#{head}"
-    _ = Git.run(root, ["push", "-q", lease, "origin", ":refs/heads/" <> branch])
+
+    _ =
+      if Land.mirror(root) == :ok,
+        do: Git.run(root, ["push", "-q", lease, "origin", ":refs/heads/" <> branch])
+
     lane = lane(worktrees, branch)
     _ = if File.exists?(lane), do: Git.run(root, ["worktree", "remove", "--force", lane])
     _ = Git.run(root, ["branch", "-D", branch])
