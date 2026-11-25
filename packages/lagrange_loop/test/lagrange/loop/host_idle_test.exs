@@ -8,7 +8,7 @@ defmodule Lagrange.Loop.HostIdleTest do
   import ExUnit.CaptureIO
 
   alias Lagrange.Loop.{Config, Decide, Inbox, Limits}
-  alias Lagrange.Loop.Store.{Item, Loop, TaskRun}
+  alias Lagrange.Loop.Store.{Event, Item, Loop, TaskRun}
 
   @approved "status: approved\n"
   @prioritized "status: approved\npriority: 5\n"
@@ -139,6 +139,29 @@ defmodule Lagrange.Loop.HostIdleTest do
     idle_tick(root, 31, load: 2.0)
     assert [item] = idle(root)
     assert item.reason =~ "host idle: 1 changes parked"
+  end
+
+  test "the parked time counts from the run's park, not its start", %{dir: dir} do
+    :ok = Limits.set_turns(16)
+    root = repo!(dir, changes(["first"]))
+    run = parked!(root, "first", "1.1", "which table holds the price?")
+    backdate!(run, 120)
+
+    Ash.create!(
+      Event,
+      %{
+        repo_root: root,
+        task_run_id: run.id,
+        kind: "verdict",
+        data: %{"verdict" => "waiting"}
+      },
+      action: :record
+    )
+
+    idle_tick(root, 29, load: 2.0)
+    assert idle(root) == []
+    idle_tick(root, 31, load: 2.0)
+    assert [_] = idle(root)
   end
 
   @tag scenario: "coding-loop/FR-431/S4"

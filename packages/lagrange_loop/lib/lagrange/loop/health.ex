@@ -96,9 +96,11 @@ defmodule Lagrange.Loop.Health do
   defp asked(root) do
     Event
     |> Ash.Query.for_read(:in_repo, %{repo_root: root})
-    |> Ash.Query.filter(kind == "verdict")
+    |> Ash.Query.filter(
+      kind == "verdict" and not is_nil(task_run_id) and
+        fragment("?->>'verdict'", data) == "waiting"
+    )
     |> Ash.read!()
-    |> Enum.filter(&(&1.task_run_id && &1.data["verdict"] == "waiting"))
     |> Map.new(&{&1.task_run_id, &1.inserted_at})
   end
 
