@@ -1,9 +1,0 @@
-schema: lagrange
-created: 2026-11-25
-status: draft
-level: process
-depends_on: [keep-lanes-from-filling-the-disk, reclaim-regenerable-docker-images-before-the-floor-refuses]
-blast_radius: contained
-autonomy: attended
-stream: gates
-origin: agent
