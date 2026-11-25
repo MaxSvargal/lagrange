@@ -1,6 +1,6 @@
 # SCR-001: task 1.2 asks `mix lagrange.loop status` for a row only `mix host.probe --loop` prints
 
-Status: proposed
+Status: accepted
 
 Recommended: accept option A; task 1.2 verifies the failing `proof` row through `mix host.probe --loop`, the command that runs `LagrangeHost.LoopProbe`, and its exit status 1.
 
@@ -38,3 +38,7 @@ Option B: a draft change in which `mix lagrange.loop status` reads the account's
 Task 1.1 is built (`proof` row, `packages/lagrange_host/priv/bin/probe-loop.sh`). Task 1.2 stays open until this request is decided.
 
 ## Decision
+
+By: person
+Date: 2026-11-25
+Rationale: accept option A; the probe row is shown where the probe runs.
