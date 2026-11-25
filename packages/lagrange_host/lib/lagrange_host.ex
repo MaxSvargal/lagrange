@@ -11,7 +11,6 @@ defmodule LagrangeHost do
   @config_file "ops/host.exs"
   @own_deploy "ops/host/deploy.sh"
   @lagrange_bin "deps/lagrange/packages/lagrange_host/priv/bin/"
-  @lagrange_deploy @lagrange_bin <> "deploy.sh"
   @defaults %{
     kind: :product,
     release: nil,
@@ -185,10 +184,12 @@ defmodule LagrangeHost do
         [
           "sudo",
           "-n",
+          "-u",
+          "#{config.release}-deploy",
           "env",
           "LAGRANGE_PRODUCT=#{config.release}"
           | for({key, value} <- steps_env(config, root), do: "#{key}=#{value}")
-        ] ++ [build <> @lagrange_deploy, flag]
+        ] ++ ["/usr/local/lib/lagrange/#{config.release}/bin/deploy.sh", flag]
   end
 
   @doc false

@@ -1,0 +1,65 @@
+- name: The deployer group
+  ansible.builtin.group:
+    name: "{{ lagrange_deployers_group }}"
+    system: true
+
+- name: A deployer runs commands as the build and cutover accounts, never as root
+  ansible.builtin.template:
+    src: deployers.sudoers.j2
+    dest: "/etc/sudoers.d/{{ lagrange_product }}-deployers"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s
+
+- name: The build checkout, the build account's
+  ansible.builtin.file:
+    path: "{{ lagrange_build_dir }}"
+    state: directory
+    owner: "{{ lagrange_product_accounts.build.name }}"
+    group: "{{ lagrange_product_accounts.build.name }}"
+    mode: "0755"
+
+- name: The deploy lock and deploys.log directory, the cutover account's
+  ansible.builtin.file:
+    path: "{{ lagrange_deploy_state_dir }}"
+    state: directory
+    owner: "{{ lagrange_product_accounts.cutover.name }}"
+    group: "{{ lagrange_product_accounts.cutover.name }}"
+    mode: "0755"
+
+- name: The root-owned script and step directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop: "{{ [lagrange_deploy_lib ~ '/bin'] + (lagrange_cutover_step_dirs | map('regex_replace', '^', lagrange_deploy_lib ~ '/steps/') | list) }}"
+
+- name: The deploy scripts the cutover account runs, from the framework revision converging
+  ansible.builtin.copy:
+    src: "{{ role_path }}/../../../bin/{{ item }}"
+    dest: "{{ lagrange_deploy_lib }}/bin/{{ item }}"
+    owner: root
+    group: root
+    mode: "0755"
+  loop: "{{ lagrange_deploy_scripts }}"
+
+- name: The framework revision of those scripts
+  ansible.builtin.copy:
+    content: "{{ lagrange_deploy_revision }}\n"
+    dest: "{{ lagrange_deploy_lib }}/bin/REVISION"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: The before_cutover steps, each with the directory beside it
+  ansible.builtin.copy:
+    src: "{{ lagrange_repo_root }}/{{ item }}/"
+    dest: "{{ lagrange_deploy_lib }}/steps/{{ item }}/"
+    owner: root
+    group: root
+    mode: "0755"
+    directory_mode: "0755"
+  loop: "{{ lagrange_cutover_step_dirs }}"

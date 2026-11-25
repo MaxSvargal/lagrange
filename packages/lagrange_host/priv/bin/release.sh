@@ -374,7 +374,7 @@ probe_sandbox() {
 		systemctl_as_deploy start "$PRODUCT-probe@$idle.service" && return 0
 		die "$sha cannot launch a sandbox and $old can; not switching (journalctl -u $PRODUCT-probe@$idle.service)"
 	fi
-	printf 'degraded\n' >"${LAGRANGE_DEPLOY_OUTCOME:-/run/$RELEASE_NAME/deploy.outcome}" 2>/dev/null || true
+	printf 'degraded\n' >"${LAGRANGE_DEPLOY_OUTCOME:-/var/lib/lagrange/$RELEASE_NAME/deploy/deploy.outcome}" 2>/dev/null || true
 	say "WARNING: no release launches a sandbox on this host, so tenant sandboxes are down; the host is at fault, not this release (journalctl -u $PRODUCT-probe@$idle.service); switching anyway"
 }
 

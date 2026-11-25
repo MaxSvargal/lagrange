@@ -5,7 +5,10 @@ defmodule Mix.Tasks.Host.Deploy do
   Sends this checkout's commit to the host and runs the product's `ops/host/deploy.sh`
   there, or Lagrange's when the product ships none (`deployment/FR-098/S3`), keeps the full output in `~/.local/state/lagrange/deploys/`, then runs `host.status`.
   Lagrange's converges the roles tagged `runtime`, or the `push_tags` of `ops/host.exs`, on
-  that host before the push (`deployment/FR-267`), and a failed converge stops the deploy.
+  that host before the push (`deployment/FR-267`), and a failed converge stops the deploy. When
+  the ssh user has no root there it names the converge the host admin runs and deploys on: the
+  build runs as the build account and the cutover as the cutover account, from the scripts
+  converge installs in `/usr/local/lib/lagrange/<release>/bin` (`deployment/FR-1499`, `FR-1500`).
 
       mix host.deploy [--host NAME] [--no-start] [--allow-unmerged] [--dry-run] [--json]
 

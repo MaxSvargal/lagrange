@@ -480,6 +480,8 @@
       "links a deployed slot to the release `host-health.sh` asks",
     "packages/lagrange_host/test/deploy_steps_test.exs" =>
       "links a host's previous release to a sibling release, as the host's does, never an ancestor",
+    "packages/lagrange_host/test/deploy_without_root_test.exs" =>
+      "links a host's previous and current releases to sibling releases, as the host's do, never an ancestor",
     "packages/lagrange_host/test/host_escrow_init_test.exs" =>
       "links a sibling repository to prove a key directory reached through it still counts as inside, never an ancestor",
     "packages/lagrange_host/test/gateway_status_test.exs" =>

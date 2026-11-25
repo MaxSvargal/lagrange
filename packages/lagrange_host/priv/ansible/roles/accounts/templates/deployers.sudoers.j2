@@ -1,0 +1,2 @@
+# Managed by ops/ansible (role accounts). deployment/FR-1499: a member of {{ lagrange_deployers_group }} deploys {{ lagrange_product }} as its build and cutover accounts, never as root.
+%{{ lagrange_deployers_group }} ALL=({{ lagrange_product_accounts.build.name }}, {{ lagrange_product_accounts.cutover.name }}) NOPASSWD: ALL

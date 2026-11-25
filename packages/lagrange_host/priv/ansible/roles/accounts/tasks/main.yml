@@ -35,7 +35,11 @@
     group: root
     mode: "0440"
     validate: /usr/sbin/visudo -cf %s
-  tags: [accounts_env]
+  tags: [accounts_env, runtime]
+
+- name: Deployers
+  ansible.builtin.import_tasks: deployers.yml
+  tags: [accounts_env, runtime]
 
 - name: Secrets restored from the escrow
   ansible.builtin.import_tasks: restore.yml

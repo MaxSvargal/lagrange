@@ -112,6 +112,7 @@
 
 - name: The helper that runs a command as an account under the pinned toolchain
   ansible.builtin.import_tasks: as.yml
+  tags: [accounts_env, runtime]
 
 - name: Hex and rebar in the pinned Elixir's MIX_HOME, which every account's mix reads
   ansible.builtin.command:

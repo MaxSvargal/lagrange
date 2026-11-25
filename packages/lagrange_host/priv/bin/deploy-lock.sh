@@ -2,9 +2,10 @@
 # Sourced by a deploy's host half (deployment/FR-081): one deploy at a time per host,
 # and one line per deploy in deploys.log: SHA OPERATOR START END OUTCOME.
 # The product comes from LAGRANGE_PRODUCT, its `ops/host.exs` release (deployment/FR-093).
-DEPLOY_LOCK="${LAGRANGE_DEPLOY_LOCK:-/run/${LAGRANGE_PRODUCT:?deploy-lock: set LAGRANGE_PRODUCT}/deploy.lock}"
-DEPLOY_LOG="${LAGRANGE_DEPLOY_LOG:-/var/log/${LAGRANGE_PRODUCT:?deploy-lock: set LAGRANGE_PRODUCT}/deploys.log}"
-DEPLOY_OUTCOME="${LAGRANGE_DEPLOY_OUTCOME:-/run/${LAGRANGE_PRODUCT:?deploy-lock: set LAGRANGE_PRODUCT}/deploy.outcome}"
+# The directory is the cutover account's, which converge creates (deployment/FR-1499).
+DEPLOY_LOCK="${LAGRANGE_DEPLOY_LOCK:-/var/lib/lagrange/${LAGRANGE_PRODUCT:?deploy-lock: set LAGRANGE_PRODUCT}/deploy/deploy.lock}"
+DEPLOY_LOG="${LAGRANGE_DEPLOY_LOG:-/var/lib/lagrange/${LAGRANGE_PRODUCT:?deploy-lock: set LAGRANGE_PRODUCT}/deploy/deploys.log}"
+DEPLOY_OUTCOME="${LAGRANGE_DEPLOY_OUTCOME:-/var/lib/lagrange/${LAGRANGE_PRODUCT:?deploy-lock: set LAGRANGE_PRODUCT}/deploy/deploy.outcome}"
 
 _deploy_now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 

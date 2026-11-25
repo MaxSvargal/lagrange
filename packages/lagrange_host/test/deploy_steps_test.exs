@@ -4,7 +4,6 @@ defmodule LagrangeHost.DeployStepsTest do
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
-  @deploy Path.join(LagrangeHost.priv(), "bin/deploy.sh")
   @bin Path.join(LagrangeHost.priv(), "bin")
 
   @flock """
@@ -57,6 +56,14 @@ defmodule LagrangeHost.DeployStepsTest do
 
     stub(bin, "release.sh", @release)
 
+    installed = Path.join(dir, "installed/bin")
+    File.mkdir_p!(installed)
+
+    for name <- ~w(deploy.sh deploy-lock.sh accounts.sh),
+        do: File.cp!(Path.join(@bin, name), Path.join(installed, name))
+
+    stub(installed, "release.sh", @release)
+
     stub(
       build,
       "lock-step.sh",
@@ -94,7 +101,14 @@ defmodule LagrangeHost.DeployStepsTest do
       {"SUDO_USER", "max"}
     ]
 
-    {:ok, env: env, dir: dir, build: build, sha: sha, previous: previous, bin: bin}
+    {:ok,
+     env: env,
+     dir: dir,
+     build: build,
+     sha: sha,
+     previous: previous,
+     bin: bin,
+     installed: installed}
   end
 
   defp stub(dir, name, body) do
@@ -107,7 +121,11 @@ defmodule LagrangeHost.DeployStepsTest do
 
   defp host(ctx, args, steps, extra \\ []) do
     env = [{"LAGRANGE_DEPLOY_STEPS", steps} | extra] ++ ctx.env
-    System.cmd("bash", [@deploy | args], env: env, stderr_to_stdout: true)
+
+    System.cmd("bash", [Path.join(ctx.installed, "deploy.sh") | args],
+      env: env,
+      stderr_to_stdout: true
+    )
   end
 
   defp calls(ctx),

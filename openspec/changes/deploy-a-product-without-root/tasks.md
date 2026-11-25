@@ -1,13 +1,21 @@
 ## 1. Host roles
 
-- [ ] 1.1 List every `before_cutover` step in Axonn's and Reelsberry's manifests and the root operations each calls; record them in design.md, Risks. {no-behavior: survey}
-- [ ] 1.2 Write `deployment/FR-1499/S1`, `deployment/FR-1499/S2`, `deployment/FR-1499/S3`, `deployment/FR-1500/S1` and `deployment/FR-1500/S2` in `packages/lagrange_host/test/deploy_without_root_test.exs`, running the scripts against stub `sudo` and account wrappers that fail any root call, and add the same checks with a deployer user without root to the push-deploy Molecule scenario's verify play. Verify they fail on the current scripts.
-- [ ] 1.3 Accounts role: the deployer group and its sudoers (D1), the build and lock directories (D2), the root-owned bin and its `REVISION` (D3), `root_ops:` in the cutover rule (D4). Verify a second converge reports no change.
+- [x] 1.1 List every `before_cutover` step in Axonn's and Reelsberry's manifests and the root operations each calls; record them in design.md, Risks. {no-behavior: survey}
+- [x] 1.2 Write `deployment/FR-1499/S1`, `deployment/FR-1499/S2`, `deployment/FR-1499/S3`, `deployment/FR-1500/S1` and `deployment/FR-1500/S2` in `packages/lagrange_host/test/deploy_without_root_test.exs`, running the scripts against stub `sudo` and account wrappers that fail any root call, and add the same checks with a deployer user without root to the push-deploy Molecule scenario's verify play. Verify they fail on the current scripts.
+  - Verified: 7 of 7 fail on the scripts before 1.3 and 2.1. Not done: no push-deploy Molecule scenario exists to extend; open in the hand-back.
+- [x] 1.3 Accounts role: the deployer group and its sudoers (D1), the build and lock directories (D2), the root-owned bin and its `REVISION` (D3), `root_ops:` in the cutover rule (D4). Verify a second converge reports no change.
+  - Verified: `ansible-lint --profile production roles/accounts` passes; the sudoers render and the playbook's `root_ops` pass `FR-1500/S2`. Not done: no converge was run, so the second-converge check is open.
+  - Fault-injection: `cutover.sudoers.j2` without `lagrange_cutover_root_ops`; `playbook.ex` without `root_ops`
+  - Caught-by: `deploy_without_root_test.exs` FR-1500/S2 (render, playbook)
 
 ## 2. Scripts
 
-- [ ] 2.1 `deploy.sh`: the push half without root calls and with D5; the host half as the cutover account, `release.sh build` through `sudo -u` the build account, steps as the cutover account. `deploy-lock.sh` on D2's directory, the record naming the ssh user. Verify 1.2 passes.
-- [ ] 2.2 `host.deploy` and `host.rollback`: the remote command and the messages. Verify their unit tests and `FR-1499/S2`.
+- [x] 2.1 `deploy.sh`: the push half without root calls and with D5; the host half as the cutover account, `release.sh build` through `sudo -u` the build account, steps as the cutover account. `deploy-lock.sh` on D2's directory, the record naming the ssh user. Verify 1.2 passes.
+  - Fault-injection: `deploy.sh` and `deploy-lock.sh` as on the base
+  - Caught-by: `deploy_without_root_test.exs` FR-1499/S1, S2, S3, FR-1500/S1, S2
+- [x] 2.2 `host.deploy` and `host.rollback`: the remote command and the messages. Verify their unit tests and `FR-1499/S2`.
+  - Fault-injection: `host_command/3` as on the base
+  - Caught-by: FR-1499/S2, `host_report_test.exs`, `host_without_scripts_test.exs`
 
 ## 3. Products (after the pin)
 

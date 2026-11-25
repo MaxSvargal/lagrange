@@ -36,8 +36,8 @@ defmodule LagrangeHost.HostWithoutScriptsTest do
     :ok
   end
 
-  test "deploy and rollback name the framework's scripts on the host", %{tmp_dir: root} do
-    bin = "/opt/demo/build/deps/lagrange/packages/lagrange_host/priv/bin/"
+  test "deploy and rollback name the framework's installed scripts on the host", %{tmp_dir: root} do
+    bin = "/usr/local/lib/lagrange/demo/bin/"
     deploy = run(root, Mix.Tasks.Host.Deploy, ["--dry-run"])
 
     assert deploy =~ Path.join(LagrangeHost.priv(), "bin/deploy.sh") <> " --push max@10.0.0.1"

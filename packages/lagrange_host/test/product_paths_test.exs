@@ -34,7 +34,7 @@ defmodule LagrangeHost.ProductPathsTest do
         )
 
       assert out ==
-               "/run/reelsberry/deploy.lock /var/log/reelsberry/deploys.log /run/reelsberry/deploy.outcome\n"
+               "/var/lib/lagrange/reelsberry/deploy/deploy.lock /var/lib/lagrange/reelsberry/deploy/deploys.log /var/lib/lagrange/reelsberry/deploy/deploy.outcome\n"
     end
   end
 end

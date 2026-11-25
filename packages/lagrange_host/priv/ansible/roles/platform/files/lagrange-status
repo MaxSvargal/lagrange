@@ -30,7 +30,7 @@ DRIFT_HOURS = int(setting("STATUS_DRIFT_HOURS", "26"))
 DRIFT_TREE = setting("DRIFT_TREE", os.path.join(ROOT, "build"))
 GATEWAY_UNIT = setting("GATEWAY_UNIT", "{{ lagrange_gateway_unit }}")
 GATEWAY_ROOT = setting("GATEWAY_ROOT", "{{ lagrange_gateway_root }}")
-DEPLOY_LOCK = setting("DEPLOY_LOCK", f"/run/{PRODUCT}/deploy.lock")
+DEPLOY_LOCK = setting("DEPLOY_LOCK", f"/var/lib/lagrange/{PRODUCT}/deploy/deploy.lock")
 VOLUMES = {
     "root": "/",
     "tenants": setting("TENANT_ROOT", f"/var/lib/{PRODUCT}/tenants"),

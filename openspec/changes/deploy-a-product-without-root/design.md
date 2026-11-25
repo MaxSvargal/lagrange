@@ -33,3 +33,30 @@ A step runs as the cutover account. A manifest entry may name `root_ops:`, `syst
 
 - Products whose `before_cutover` steps run as root today break until they declare `root_ops:`. The scan of Axonn and Reelsberry manifests is task 1.1.
 - The first deploy after the pin needs the admin's converge (D2, D3); until then the old root path keeps working for the admin.
+
+### The before_cutover steps today (task 1.1)
+
+- Reelsberry: none. `ops/ansible/group_vars/all/extensions.yml` sets no `lagrange_deploy_steps`, so it deploys without root once converged.
+- Axonn: one, `lagrange_hosting`'s `priv/bin/gateway-upgrade.sh` (its `after_build` step `gateway-build.sh` already runs as the build account). As root it calls `systemctl is-active` (needs no root) and, when the gateway must switch, `gateway-switch.sh`, which refuses any caller but root and then:
+  - `systemctl restart`, `enable`, and `disable --now` of `ex-sandbox-gateway.service`, which `root_ops:` can grant;
+  - repoints `/opt/axonn/gateway/current` (root-owned, 0755);
+  - `runuser -u postgres psql` to count the sandboxes `starting`;
+  - `/usr/local/bin/axonn-sandbox-launch probe`;
+  - removes the gateway socket under `/run/user/<serve uid>/ex-sandbox/`;
+  - `lagrange-as` to the build account for `gateway-plan.exs` when no `elixir` is on PATH.
+
+  `root_ops:` covers only the unit operations. The rest needs the gateway's own change (task 3.2): `current` owned by the cutover account, and the probe and the `psql` count granted to it or moved into a unit the cutover account starts.
+
+## Implementation notes
+
+- The lock, `deploys.log` and the deploy outcome live in `/var/lib/lagrange/<product>/deploy/`, owned by the cutover account, mode 0755, not in `/var/lib/<product>/deploy/` (D2). `/var/lib/<product>` is 0750 and the serve account's on a host with several products, and the cutover account cannot join the `<product>` group, so it could not reach D2's path. 0755 keeps `deploys.log` readable by `lagrange-status` and the alert user. The old `/var/log/<product>/deploys.log` history stays where it is.
+- `accounts.sh` is installed beside D3's three scripts, since the host half sources it from its own directory.
+- The cutover account also gets `sudo -u <product>-ci` and one root rule, `systemd-run --scope` into `<product>-build.slice` as the build account, so the build keeps its slice without root (D3).
+- The before_cutover steps run from `/usr/local/lib/lagrange/<product>/steps/<path>`: converge copies the directory of each declared step there, root-owned. A step in the build checkout is the build account's, so the cutover account must not run it from there (D4). As root (the path kept until the admin's converge) the steps run from the checkout as before.
+- `root_ops:` is a key of a manifest's `deploy:` list, beside `before_cutover:`. The playbook generator writes `lagrange_cutover_root_ops` into `extensions.yml`, and the cutover sudoers template appends those operations.
+- D5 probes with `sudo -n -l true`, which runs nothing as root, rather than `sudo -n true`.
+- Until the admin's converge installs `/usr/local/lib/lagrange/<product>/bin`, the push says so and runs the checkout's host half as root, as today (Risks).
+- The deployer group, its sudoers, the directories and the installed scripts are tagged `accounts_env` and `runtime`, so the converge a push runs installs them when the pusher has root.
+- No release-format check: releases carry no format version, so D3's refusal has nothing to read yet.
+- Axonn's `gateway-upgrade.sh` finds `lagrange_host`'s scripts through its path in the checkout, so a copy of its directory alone does not run as installed. Task 3.2 decides between installing the packages' `priv/bin` trees whole and passing the installed `lagrange_host` bin to the step.
+- `lagrange-as` gains a branch for a caller other than root: it reaches the account through `sudo -n -u`, so the deploy scripts keep switching accounts only through it (`deployment/FR-076`). Its install task is tagged `accounts_env` and `runtime` with the deployer tasks. Until that converge, the push runs `lagrange-as` through root `sudo`, as today.

@@ -141,18 +141,26 @@ defmodule LagrangeHost.LagrangeAsTest do
       assert out == "plain\n"
     end
 
-    test "another account is refused unless root runs it", ctx do
+    test "a caller other than root reaches another account only through its sudo grant", ctx do
       {me, 0} = System.cmd("id", ["-u"])
 
       if String.trim(me) != "0" do
+        script(ctx.bin, "sudo", """
+        #!/bin/sh
+        echo "sudo $1 $2 $3" >&2
+        echo "sudo: a password is required" >&2
+        exit 1
+        """)
+
         {out, status} =
-          System.cmd(ctx.helper, ["acme-ci", "true"],
+          System.cmd(ctx.helper, ["-n", "acme-ci", "true"],
             env: [{"PATH", ctx.bin <> ":" <> System.get_env("PATH")}, {"ACCOUNT_HOME", ctx.home}],
             stderr_to_stdout: true
           )
 
-        assert status == 2
-        assert out =~ "run as root to become acme-ci"
+        assert status == 1
+        assert out =~ "sudo -n -u acme-ci"
+        assert out =~ "a password is required"
       end
     end
   end
