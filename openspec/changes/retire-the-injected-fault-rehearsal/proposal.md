@@ -2,7 +2,7 @@
 
 The owner said on 2026-11-25 about the fault rehearsal of
 `rehearse-the-loop-through-injected-faults`:
-«думаю это должно быть временным пока все проблемы не уйдут, не забудь запланировать удаление.»
+(quoted in English; the repository text is English only): "I think this should be temporary until all the problems are gone; do not forget to plan its removal."
 Gloss: it should be temporary until all the problems are gone; plan its
 removal. That change adds an exit criterion (`coding-loop/FR-895`): 14
 consecutive days with every autonomy target of `coding-loop/FR-887` met,

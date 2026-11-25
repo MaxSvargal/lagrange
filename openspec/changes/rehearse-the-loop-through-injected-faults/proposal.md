@@ -85,7 +85,7 @@ The apps touched are `lagrange_loop` and `lagrange_host`; the module is
 ## Owner decision
 
 On 2026-11-25 the owner approved this change and said about the rehearsal:
-«думаю это должно быть временным пока все проблемы не уйдут, не забудь запланировать удаление.»
+(quoted in English; the repository text is English only): "I think this should be temporary until all the problems are gone; do not forget to plan its removal."
 Gloss: the rehearsal should be temporary, kept until all the problems are
 gone; plan its removal. The fault rehearsal is therefore a temporary
 safeguard, not a permanent part of the loop.

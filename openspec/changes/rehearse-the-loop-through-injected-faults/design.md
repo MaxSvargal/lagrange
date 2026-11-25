@@ -59,8 +59,8 @@ rehearsal never answers anything itself.
 
 ### D4 The rehearsal is temporary (owner decision)
 
-On 2026-11-25 the owner said: «думаю это должно быть временным пока все
-проблемы не уйдут, не забудь запланировать удаление.» Gloss: it should be
+On 2026-11-25 the owner said (quoted in English; the repository text is English only): "I think this should be temporary
+until all the problems are gone; do not forget to plan its removal." Gloss: it should be
 temporary until all the problems are gone; plan its removal. The fault
 rehearsal is a safeguard for the period in which the recoveries are
 unproved, and it carries its own exit.
