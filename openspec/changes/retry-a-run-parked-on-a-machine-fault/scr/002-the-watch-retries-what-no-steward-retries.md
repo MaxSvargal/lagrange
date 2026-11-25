@@ -1,6 +1,6 @@
 # SCR-002: coding-loop/FR-795 covers a repository no steward retries, and tasks 2.1 and 2.2 wait for coding-loop/FR-620
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; the watch acts on a moved base whenever the steward retries nothing for the repository, and tasks 2.1 and 2.2 stay open until `pass-every-repository-the-steward-policy-names` lands.
 
@@ -37,6 +37,6 @@ Task 2.2 gains: "and read the day's cap in `Lagrange.Loop.MachineParks` (`stewar
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person
+Date: 2026-11-25
+Rationale: accepted as proposed; until coding-loop/FR-620 lands no policy holds a `retry` entry, so a strict FR-795 would start nothing for a steward that is not held.
