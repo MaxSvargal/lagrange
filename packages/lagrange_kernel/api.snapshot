@@ -151,6 +151,7 @@ fun Lagrange.Accounts.Invitation.state/1
 fun Lagrange.Accounts.Locale.current/0
 fun Lagrange.Accounts.Locale.current/1
 fun Lagrange.Accounts.Locale.default/0
+fun Lagrange.Accounts.Locale.from_accept_language/1
 fun Lagrange.Accounts.Locale.label/1
 fun Lagrange.Accounts.Locale.match/1
 fun Lagrange.Accounts.Locale.put_current/1
