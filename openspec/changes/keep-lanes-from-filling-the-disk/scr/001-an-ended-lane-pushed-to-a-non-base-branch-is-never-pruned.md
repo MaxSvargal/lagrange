@@ -1,6 +1,6 @@
 # SCR-001: a clean lane worktree pushed to a branch the base does not hold is never pruned
 
-Status: proposed
+Status: accepted
 
 Recommended: let `mix gatehouse.lanes.prune` also remove a worktree that is clean, whose head is on a remote branch (the base or not), that no process has as its working directory and whose lane has no live `claude -p` process; keep every other worktree with its reason. This is the requirement of the draft `reclaim-unused-tagged-images-and-worktrees-of-ended-lanes` (`testing/FR-1553`) of lane `lane/diskgap-1125`, folded here so one change owns worktree pruning; that draft's directory is retired on `lane/cleanup2-1125`.
 
@@ -73,3 +73,9 @@ Capabilities affected: testing
 
 - A separate prune for ended lanes (the diskgap draft's own requirement). Rejected: a second worktree prune beside `testing/FR-1060` and the daily `lagrange-seat-prune` (`testing/FR-1342`) would judge the same worktrees by two rules.
 - Remove when the base holds the work only (today). Kept for landed lanes; it leaves salvaged and queued lanes for ever.
+
+## Decision
+
+By: orchestrator for the owner
+Date: 2026-11-25
+Rationale: the owner's standing order of 2026-11-25 to apply the orchestrator's picks ("Prinimay rekomendovannoe", ISO 9 of the Russian order) takes the Recommended line: prune also removes a clean worktree whose head is on a remote branch, with no process in it and no live lane process.
