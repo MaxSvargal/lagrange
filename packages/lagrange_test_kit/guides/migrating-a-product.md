@@ -41,7 +41,7 @@ The examples use `MyApp`; RESHER's names are in the table at the end.
    # .gatehouse.exs
    tests: [
      scenario_tags: [:scenario, :criterion],
-     scenario_results: "_build/test/criteria.json"
+     scenario_results: "_build/test/scenario_results.json"
    ]
    ```
 
