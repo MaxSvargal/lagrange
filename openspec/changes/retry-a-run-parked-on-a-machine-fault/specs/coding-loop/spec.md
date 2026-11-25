@@ -49,7 +49,7 @@ The steward SHALL retry one run at most the entry's `limits: [per_run: N]` times
 
 ### Requirement: `coding-loop/FR-795` - the watch restarts a change held only by machine parks
 
-At each tick the watch SHALL treat a change whose every waiting run has kind `harness`, `base_moved` or `stale_approval` with retries left as retrying, not as waiting on an answer. It SHALL start the change when a `retry` decision is recorded for its run, and, when the steward is held or at its cap, once the base moved past the base commit recorded at the park, closing the run's ask as `withdrawn` with the reason `retried on a moved base`. The wait line of the change and of each dependant SHALL read `retrying (KIND, try N of M)`. A change with any waiting run of kind `agent` SHALL wait as before.
+At each tick the watch SHALL treat a change whose every waiting run has kind `harness`, `base_moved` or `stale_approval` with retries left as retrying, not as waiting on an answer. It SHALL start the change when a `retry` decision is recorded for its run, and, when the steward is held, is at its cap, or holds no `retry` entry for the repository, once the base moved past the base commit recorded at the park, closing the run's ask as `withdrawn` with the reason `retried on a moved base`. The watch SHALL count these retries by change and task. The wait line of the change and of each dependant SHALL read `retrying (KIND, try N of M)`. A change with any waiting run of kind `agent` SHALL wait as before.
 
 #### Scenario: a held steward does not hold the change {#coding-loop/FR-795/S1}
 - **GIVEN** the steward held, a change whose only waiting run has kind `harness` with retries left, and the base moved past the park's base commit

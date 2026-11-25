@@ -31,6 +31,12 @@ defmodule Lagrange.Loop.GateRouteTest do
       echo ""
       echo "precommit: 1 failed, 0 skipped: test"
       exit 1 ;;
+    stop)
+      echo "lane-gate: seat 1 of product runs tree ${REMOTE_TREE:-abc}"
+      echo "Finished in 3424.9 seconds (1291.8s async, 2133.1s sync)"
+      echo "Failed: 65 tests"
+      echo "lane-gate: seat 1 of product ran over its wall time of 3600 s; stopped"
+      exit 124 ;;
     green)
       echo "lane-gate: seat 1 of product runs tree ${REMOTE_TREE:-abc}"
       echo "precommit: passed"
@@ -137,6 +143,18 @@ defmodule Lagrange.Loop.GateRouteTest do
     assert message =~ "test/a_test.exs:3 expected 1, got 2"
     [first | _] = check.log |> File.read!() |> String.split("\n")
     assert first =~ ~r/^route mix precommit: .*-> check-178/
+  end
+
+  @tag scenario: "coding-loop/FR-803/S1"
+  test "a routed run stopped at its wall carries the route's prediction", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    known = %{"mix precommit" => %{"seconds" => 219, "samples" => 5, "source" => "history"}}
+    seats!(dir, Keyword.put(@overloaded, :remote, report(14, 48, known)))
+
+    check = Gate.check(root, "precommit", "main", opts(dir, [{"REMOTE_MODE", "stop"}]))
+
+    assert %{environment: :wall_time, seat: "check-178", exit: 124} = check
+    assert check.stop == %{wall: 3600, tests: "3424.9", route: "219 s"}
   end
 
   @tag scenario: "coding-loop/FR-723/S2"

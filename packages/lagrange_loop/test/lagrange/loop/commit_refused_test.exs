@@ -25,10 +25,39 @@ defmodule Lagrange.Loop.CommitRefusedTest do
           fi
           """
 
+        :lock_word ->
+          """
+          #!/bin/sh
+          echo "commit-msg: the message names index.lock: say what holds it" >&2
+          exit 1
+          """
+
         :all ->
           """
           #!/bin/sh
           echo "commit-msg: this repository takes no commit" >&2
+          exit 1
+          """
+
+        :noisy ->
+          """
+          #!/bin/sh
+          cat >&2 <<'EOF'
+          ==> gatehouse
+          Compiling 3 files (.ex)
+              warning: Gatehouse.TemplateLock.run/1 is undefined (module Gatehouse.TemplateLock is not available)
+              │
+           12 │     Gatehouse.TemplateLock.run(args)
+              │                            ~
+              │
+              └─ lib/mix/tasks/gatehouse.template.ex:12:28: Mix.Tasks.Gatehouse.Template.run/1
+
+          Generated gatehouse app
+          ==> lagrange_loop
+          Compiling 2 files (.ex)
+          unrecorded-faults: lib/a.ex raises with no fault recorded
+          ** (Mix) the commit is refused: unrecorded-faults
+          EOF
           exit 1
           """
       end
@@ -82,6 +111,41 @@ defmodule Lagrange.Loop.CommitRefusedTest do
 
     assert [%{data: %{"exit" => exit}}] = events(loop, "loop_ended")
     assert exit == Runner.exit_code(:waiting)
+  end
+
+  @tag scenario: "coding-loop/FR-606/S1"
+  test "the refusal ask names the refusing lines, not the hook's compile output", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 Edit `lib/a.ex`"])}})
+    hook!(root, dir, :noisy)
+
+    {{:ok, :waiting, loop}, _script} =
+      run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}, note: note("Edit the module")}])
+
+    [run] = runs(loop)
+    assert run.ask =~ "the repository's hook refused the task commit of 1.1"
+    assert run.ask =~ "unrecorded-faults: lib/a.ex raises with no fault recorded"
+    assert run.ask =~ "the commit is refused: unrecorded-faults"
+    refute run.ask =~ "Compiling"
+    refute run.ask =~ "==>"
+    refute run.ask =~ "TemplateLock"
+    assert refused_verdict(loop)["reason"] =~ "TemplateLock"
+  end
+
+  @tag scenario: "coding-loop/FR-606/S1"
+  test "a hook that only prints index.lock is the hook", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 Edit `lib/a.ex`"])}})
+    hook!(root, dir, :lock_word)
+    test = self()
+
+    {{:ok, :waiting, loop}, _script} =
+      run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}, note: note("Edit the module")}],
+        waits: [sleep: &send(test, {:slept, &1})]
+      )
+
+    assert [%{ask: ask}] = runs(loop)
+    assert ask =~ "subject: TEXT"
+    assert ask =~ "the message names index.lock"
+    refute_received {:slept, _}
   end
 
   @tag scenario: "coding-loop/FR-606/S1"
