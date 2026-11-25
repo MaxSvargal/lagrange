@@ -1429,7 +1429,10 @@ defmodule Mix.Tasks.Lagrange.Loop do
   defp with_repo(fun) do
     {:ok, _} = Application.ensure_all_started([:ecto_sql, :postgrex, :ash])
 
-    waited!(db_wait()[:connect] || (&connected/0))
+    # A repo already running has its pool: an MCP server's acts and a test's run on it.
+    running = Process.whereis(Lagrange.Loop.Repo) != nil
+    connect = db_wait()[:connect] || if(not running, do: &connected/0)
+    if connect, do: waited!(connect)
     fun.()
   end
 
