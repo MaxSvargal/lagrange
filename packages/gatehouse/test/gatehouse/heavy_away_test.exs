@@ -30,6 +30,7 @@ defmodule Gatehouse.HeavyAwayTest do
     port = Gatehouse.Ports.heavy_port()
 
     Config.put_scoped(:heavy_port, port)
+    Config.put_scoped(:heavy_runs, 1)
     Config.put_scoped(:disk_floor_env, :unset)
     Config.put_scoped(:root, root)
     Config.put_scoped(:docker_free_bytes, {:ok, 100 * @gib})
