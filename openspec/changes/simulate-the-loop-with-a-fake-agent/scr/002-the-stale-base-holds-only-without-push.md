@@ -1,6 +1,6 @@
 # SCR-002: design D4's stale local base cannot last in a world that pushes
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; S1's world runs without `push: true`, as the storm's host did, and the world's topology check skips the loop clone's own `main` when the world does not push.
 
@@ -30,3 +30,7 @@ The topology world of `testing/FR-1189` runs the loop with `loop: [push: true]`.
 Built as the proposed text: `World.new/3` takes `push:` (default `true`), S1 sets `push: false`, and the check skips `refs/clone/loop/main` only then. With it the fault of task 3.1 is caught: the plan never converges.
 
 ## Decision
+
+By: person
+Date: 2026-11-25
+Rationale: accept as recommended; the lane built the proposed text and its fault is caught.

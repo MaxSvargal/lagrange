@@ -1,6 +1,6 @@
 # SCR-001: design D2 has `ScriptedAgent` log the figures and counts `park` events
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; the world's coder `Lagrange.Loop.Test.WorldCoder`, a new support module around `ScriptedAgent`, logs each turn's prompt size and reported tokens, and a park is a `verdict` or `harness_fault` event, as `Lagrange.Loop.StreamCost` counts them.
 
@@ -35,3 +35,7 @@ Cost to date on this criterion: $0.00
 Built as the proposed text: `WorldCoder` is a new file, `ScriptedAgent` is unchanged. The oracle of 2.2 holds: the size is read from the bytes of the request the coder received.
 
 ## Decision
+
+By: person
+Date: 2026-11-25
+Rationale: accept as recommended; the lane built the proposed text and its fault is caught.

@@ -1,6 +1,6 @@
 # SCR-003: `coding-loop/FR-307/S2` expects the spend breaker, the stall guard ends the run first
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; S2 holds the token bound and asserts the change is stopped, by its stall or by its spend breaker, with no second loop; task 3.2's fault becomes the stall guard turned off.
 
@@ -36,3 +36,7 @@ Task 3.2's fault-injection plan: turn the stall guard off (`thrice` never set); 
 `simulation_test.exs` holds S2 as the proposed text, committed with task 3.2 open. MEASURED: with `thrice` forced to `nil` in `runner.ex` the scenario fails on "the change is stopped".
 
 ## Decision
+
+By: person
+Date: 2026-11-25
+Rationale: accept as recommended; the lane built the proposed text and its fault is caught.

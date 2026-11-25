@@ -28,9 +28,12 @@
   Verified: `simulation_test.exs` 6 passed, `topology_test.exs` 8 passed. S1 first failed at tick 1 on the topology check "no clone holds a local commit on main": a plan landing was never pushed under `push: true`, now the draft change `push-a-plan-landing-to-the-mirror` (`coding-loop/FR-933`) on this branch. Under `push: true` the watch's `Land.follow` moves the local `main` onto the mirror's each tick, so S1's world does not push, as the storm's host did not; the loop clone's local `main` is then where landings go and the world skips that one ref in the topology check (SCR-002).
   Fault-injection: `Git.fork_point/2` returns `"main"`.
   Caught-by: `simulation_test.exs` "2026-11 plan storm: a plan over a stale local base converges within its bounds": the plan never converges in ten ticks (its plan check names the generated files); the scripted planner plays one step, so the token bound is not what fails.
-- [ ] 3.2 Write `coding-loop/FR-307/S2` in the same file with the bound `change_spend` × `session_tokens` plus one session. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/simulation_test.exs`. {tokens: 25000}
-  Fault-injection plan: make `Lagrange.Loop.Spend` never place the hold (`coding-loop/FR-282` undone); S2 fails on its token bound.
+- [x] 3.2 Write `coding-loop/FR-307/S2` in the same file with the bound `change_spend` × `session_tokens` plus one session. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/simulation_test.exs`. {tokens: 25000}
+  Fault-injection plan: turn the stall guard off (`thrice` never set); S2 fails: the run ends neither stalled nor held (SCR-003).
   Oracle: the scripted coder's own usage log, not the loop's `turn` events, is summed.
+  Verified: `simulation_test.exs` S2 green in commit 29014af2c: one loop, ended `stalled` on "one finding failed three times" after 183000 tokens, under 3 × 220000 with `change_spend: 2`, and no later tick started another.
+  Fault-injection: `thrice = nil` in `Lagrange.Loop.Runner` (the stall guard off).
+  Caught-by: `simulation_test.exs` "2026-11 repeated failure: the same finding every turn stops within the change breaker" (the run ends neither stalled nor held).
 
 ## 4. Seeds and replay
 
