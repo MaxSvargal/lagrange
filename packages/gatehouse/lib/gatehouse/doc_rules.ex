@@ -33,8 +33,8 @@ defmodule Gatehouse.DocRules do
   @citation ~r/\((?:check: (?<refs>[^()]+)|(?<unenforced>unenforced))\)\s*\z/
   @code_span ~r/(`+).+?\1/
   @item ~r/\A\s*(?:[-*+]|\d+\.)\s/
-  @region_start ~r/\A\s*<!-- (?:gates|ash-derived):start/
-  @region_end ~r/\A\s*<!-- (?:gates|ash-derived):end/
+  @region_start ~r/\A\s*<!-- (?:gates|ash-derived|dsl):start/
+  @region_end ~r/\A\s*<!-- (?:gates|ash-derived|dsl):end/
   @generated ~r/<!-- (gates|codemap):start -->/
 
   @type block :: %{line: pos_integer(), last: pos_integer(), text: String.t()}

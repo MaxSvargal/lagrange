@@ -90,9 +90,11 @@
   Fault-injection: the step walks entities and nested sections but reports no section (`own = []` in `section/2`), 2026-11-25.
   Caught-by: `dsl_examples_test.exs` S1 red (1/2).
   Done in part (lane derive2b-1125): the step, its tests and the 9 definitions FR-1249 reaches. Left open: the seven extensions marked `tier: :internal` hold the other definitions of the task's 83, and S2 exempts them (SCR-005, proposed).
-- [ ] 6.2 Write `verification/FR-1250/S1` and `S2` first in `packages/gatehouse/test/gatehouse/usage_rules_generated_test.exs`; then write the generated part into each DSL package's `usage-rules.md` between markers and wire `mix fix`. Verify the test file and `mix usage_rules.sync --check`. {tokens: 50000}
+- [x] 6.2 Write `verification/FR-1250/S1` and `S2` first in `packages/gatehouse/test/gatehouse/usage_rules_generated_test.exs`; then write the generated part into each DSL package's `usage-rules.md` between markers and wire `mix fix`. Verify the test file and `mix usage_rules.sync --check`. {tokens: 50000}
   Fault-injection plan: regeneration rewrites the whole file.
   Caught-by plan: `usage_rules_generated_test.exs` S2.
+  Fault-injection: the write replaces the whole file (`replace/2` answers the part alone), 2026-11-25.
+  Caught-by: `usage_rules_generated_test.exs` S2 red (2/3). The part is each section and entity with the first sentence of its description and its examples, not the whole cheat sheet (`documentation/dsls/` holds that); `mix usage_rules.sync --check` has nothing to run here, no mix.exs of this repository depends on `usage_rules`.
 - [x] 6.3 Write `verification/FR-1251/S1` and `S2` first in `packages/gatehouse/test/gatehouse/doctest_purity_test.exs`; then add the purity and coverage checks over xref. Verify the test file and the step on the tree. {tokens: 50000}
   Fault-injection plan: the purity check reads only the documented function, not its module's private calls.
   Caught-by plan: a fixture in S1 that reaches the repo through a private function.

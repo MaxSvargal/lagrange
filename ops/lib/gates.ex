@@ -46,6 +46,7 @@ defmodule Ops.Gates do
     "rule_checks" => :reads,
     "doctests" => :reads,
     "dsl_examples" => :reads,
+    "dsl_rules" => :reads,
     "doc_links" => :reads,
     "task_ledger" => :reads,
     "replay_keys" => :reads,
@@ -637,6 +638,10 @@ defmodule Ops.Gates do
       rule_checks(),
       doctests(),
       %{Gatehouse.Steps.step(:dsl_examples) | paths: [".gatehouse.exs", "packages/*/lib/**"]},
+      %{
+        Gatehouse.Steps.step(:dsl_rules)
+        | paths: [".gatehouse.exs", "packages/*/lib/**", "packages/*/usage-rules.md"]
+      },
       doc_links(),
       task_ledger(),
       step(

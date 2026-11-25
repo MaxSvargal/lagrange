@@ -38,6 +38,7 @@ defmodule Gatehouse.Config do
     :rule_checks,
     :doctests,
     :dsl_examples,
+    :dsl_rules,
     :text,
     :ash_codegen,
     :sobelow,

@@ -83,3 +83,74 @@ playbook that drifted from the extensions.
   and outbound HTTP.
 - `lagrange_kernel:integrations`: declaring outside providers and
   delivering through an organization's connection.
+
+<!-- dsl:start: written by `mix gatehouse.dsl_rules --write`; edit the extension's docs -->
+
+## DSL reference
+
+### `Lagrange.Passkeys.Strategy`
+
+`authentication.strategies.passkey`: Sign in with a passkey through WebAuthn conditional mediation.
+
+```elixir
+passkey do
+  passkey_resource MyApp.Accounts.Passkey
+  challenge_resource MyApp.Accounts.PasskeyChallenge
+end
+```
+
+### `Lagrange.Product.Dsl`
+
+`names`: Departures from the names the app name derives.
+
+`identity`: Who the product is to the people it serves.
+
+`sign_in`: How a person signs in to the product (`accounts/FR-059`).
+
+`engine`: What the engine runs for the product.
+
+`tenancy`: How the product's tenants live.
+
+`billing`: How the product charges.
+
+`notifications`: The notification subjects, besides the platform's own, and the channels.
+
+`notifications.subject`: A notification subject a person can turn on or off.
+
+`notifications.channel`: A channel notifications leave through.
+
+`guidance`: The guidance kinds, in the order a person is asked.
+
+`guidance.kind`: A guidance kind.
+
+`meters`: The meters, in the order they are reported.
+
+`meters.meter`: A quantity the product meters.
+
+`inbound`: The inbound webhook sources.
+
+`inbound.source`: An inbound webhook source.
+
+`integrations`: The outside providers organizations connect to, and the product's own directions (`platform/FR-295`).
+
+`integrations.direction`: A kind of outside message besides the platform's `:sms` and `:mail`.
+
+`integrations.provider`: An outside provider an organization may connect to.
+
+`capabilities`: The capabilities whose processes, queues and routes the release holds.
+
+`capabilities.capability`: A capability the product owns, as `:app_hosting`.
+
+`extensions`: The extensions the release runs, in start order.
+
+`extensions.extension`: A `Lagrange.Extension` the release runs.
+
+`departures`: The places the product departs from the standard shape on purpose; `Lagrange.Product.Wiring.findings/1` does not report them.
+
+`departures.departure`: A departure from the standard shape, and why it stays.
+
+`locales`: The languages besides English, in the order the picker lists them.
+
+`locales.locale`: A language the product is read in, besides English.
+
+<!-- dsl:end -->

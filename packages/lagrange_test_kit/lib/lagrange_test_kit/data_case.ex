@@ -5,10 +5,8 @@ defmodule LagrangeTestKit.DataCase do
   `:real_schemas` sweep, `:committing` connection outside the sandbox
   (`testing/FR-083`), idle-database count and shares claim. `use` takes `repo:`, a module or a `{module, function}` answering one at run time (without it, the case opens only the owner record),
   `keep_tables:`, `prepare:` (before the sandbox), `bind:` (after it),
-  `context:` (a `{module, function}` whose map the test receives) and
-  `scope:` (a product module, whose `tenant`, `actor` and `scope` the test
-  receives, `LagrangeTestKit.Scope`). With
-  `imports: true`, the default, the case imports the kit's surface into each
+  `context:` (a `{module, function}` whose map the test receives) and `scope:`
+  (a product module, `LagrangeTestKit.Scope`). With `imports: true`, the default, the case imports the kit's surface into each
   test module; a case with its own `using` block passes `imports: false`.
   A test needing a scratch directory tags itself `@tag tmp_dir: Gatehouse.Tests.TmpDir.run()` and reads the
   `tmp_dir` key of its context.
