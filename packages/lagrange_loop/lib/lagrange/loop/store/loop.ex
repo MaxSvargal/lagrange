@@ -43,6 +43,7 @@ defmodule Lagrange.Loop.Store.Loop do
       accept([:outcome])
       require_atomic?(false)
       change(Lagrange.Loop.Store.LoopMove)
+      change(Lagrange.Loop.Store.Fence)
     end
 
     update :park do
@@ -50,6 +51,7 @@ defmodule Lagrange.Loop.Store.Loop do
       argument(:epoch, :integer, allow_nil?: false)
       require_atomic?(false)
       change(Lagrange.Loop.Store.LoopMove)
+      change(Lagrange.Loop.Store.Fence)
     end
 
     update :resume do

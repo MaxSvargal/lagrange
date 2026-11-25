@@ -5,7 +5,7 @@ defmodule Lagrange.Loop.LeaseTest do
   use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Lease.Keeper
-  alias Lagrange.Loop.Store.{Lease, Loop, LoopMove, TaskRun}
+  alias Lagrange.Loop.Store.{Fence, Lease, Loop, LoopMove, TaskRun}
   alias Lagrange.Loop.Worktree
 
   @one %{"c" => planned("status: approved\n", %{tasks: tasks(["1.1 Edit `lib/a.ex`"])})}
@@ -120,6 +120,47 @@ defmodule Lagrange.Loop.LeaseTest do
     assert events(a, "orphaned") == []
     assert [%{loop_id: id}] = leases(root)
     assert id == a.id
+  end
+
+  @tag scenario: "coding-loop/FR-301/S3"
+  test "a reaped loop's late write is refused", %{dir: dir} do
+    root = repo!(dir, @one)
+    a = start!(root, System.pid())
+
+    run =
+      Ash.create!(
+        TaskRun,
+        %{loop_id: a.id, repo_root: root, change: "c", task: "1.1", branch: "b"},
+        action: :start
+      )
+
+    LoopMove.finish(a, :failed)
+    b = start!(root, System.pid())
+
+    Lagrange.Loop.Repo.query!("UPDATE loop_leases SET epoch = 2 WHERE loop_id = $1", [
+      Ecto.UUID.dump!(b.id)
+    ])
+
+    callers = [self() | Process.get(:"$callers", [])]
+
+    {runner, ref} =
+      spawn_monitor(fn ->
+        Process.put(:"$callers", callers)
+        Fence.hold(a.id, 1)
+        Ash.update!(run, %{}, action: :converge)
+      end)
+
+    assert_receive {:DOWN, ^ref, :process, ^runner, {%Ash.Error.Invalid{} = error, _}}, 10_000
+    assert Exception.message(error) =~ "fenced: loop #{a.id} writes at epoch 1, the key is at 2"
+
+    assert Ash.get!(TaskRun, run.id).state == :running
+    assert Ash.get!(Loop, b.id).outcome == nil
+    assert [%{loop_id: id, epoch: 2}] = leases(root)
+    assert id == b.id
+    assert [%{data: data}] = events(a, "fenced")
+    assert data["loop"] == a.id
+    assert data["epoch"] == 1
+    assert data["held"] == 2
   end
 
   test "the keeper renews the keys of its epoch and exits once they are gone", %{dir: dir} do

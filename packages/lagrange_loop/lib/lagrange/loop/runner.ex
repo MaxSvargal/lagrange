@@ -281,7 +281,8 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
-  # `coding-loop/FR-301`: a loop that holds keys renews them while it runs.
+  # `coding-loop/FR-301`: a loop that holds keys renews them while it runs,
+  # and its writes are fenced by the epoch it took.
   defp keeper(loop, config) do
     case Lease |> Ash.Query.filter(loop_id == ^loop.id) |> Ash.read!() do
       [] ->
@@ -289,11 +290,13 @@ defmodule Lagrange.Loop.Runner do
 
       [lease | _] ->
         stale = config[:stale_after] || Lease.stale_after()
+        Lagrange.Loop.Store.Fence.hold(loop.id, lease.epoch)
         Lagrange.Loop.Lease.Keeper.start_link(loop.id, lease.epoch, stale)
     end
   end
 
   defp stop_keeper(pid) do
+    Lagrange.Loop.Store.Fence.release()
     Process.unlink(pid)
     Process.exit(pid, :kill)
   end
