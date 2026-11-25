@@ -1,6 +1,9 @@
 ## 1. The world in test support
 
-- [ ] 1.1 Move `world/3` and the tick helper from `packages/lagrange_loop/test/lagrange/loop/topology_test.exs` to `packages/lagrange_loop/test/support/world.ex` as `Lagrange.Loop.Test.World` by design D1, changing no line of behaviour. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/topology_test.exs`: the same tests pass with the same names. Oracle: the test count and names of `topology_test.exs` before and after are equal. {tokens: 25000}
+- [x] 1.1 Move `world/3` and the tick helper from `packages/lagrange_loop/test/lagrange/loop/topology_test.exs` to `packages/lagrange_loop/test/support/world.ex` as `Lagrange.Loop.Test.World` by design D1, changing no line of behaviour. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/topology_test.exs`: the same tests pass with the same names. Oracle: the test count and names of `topology_test.exs` before and after are equal. {tokens: 25000}
+  Verified: `topology_test.exs` 8 passed before and after, the same 8 test names.
+  Fault-injection: `World.holds!/5` that never flunks.
+  Caught-by: `topology_test.exs` "a stub landing that pushes main without green fails the tick naming both shas" (no AssertionError raised).
 
 ## 2. The invariants
 
