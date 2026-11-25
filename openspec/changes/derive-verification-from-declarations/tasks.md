@@ -5,9 +5,11 @@
   Caught-by plan: `kit_test.exs` S1 (a second kit's laws do not run) and S3.
   Fault-injection: `Kit.all/0` piped into `Enum.take(1)`, and `mutant = []` in the part check (one run, 2026-11-25).
   Caught-by: `kit_test.exs` S1 ("every kit covering the resource's extension runs its laws") and S3 ("a law with no mutant"); 4 of 8 red, `~/orch/derive2-1125-fault-1.1-1.2.log`.
-- [ ] 1.2 Write `testing/FR-1268/S1` to `S3` first in `packages/lagrange_test_kit/test/mix/tasks/lagrange_test_kit.inventory_test.exs`; then add `mix lagrange_test_kit.inventory` with per-declaration counts and the `inventory: :gate` setting. Verify the test file. {tokens: 50000}
+- [x] 1.2 Write `testing/FR-1268/S1` to `S3` first in `packages/lagrange_test_kit/test/mix/tasks/lagrange_test_kit.inventory_test.exs`; then add `mix lagrange_test_kit.inventory` with per-declaration counts and the `inventory: :gate` setting. Verify the test file. {tokens: 50000}
   Fault-injection plan: a fact with a `custom` reason counts as uncovered, and then gate mode exits 0.
   Caught-by plan: `lagrange_test_kit.inventory_test.exs` S2 and S3.
+  Fault-injection: the `custom` branch of `Inventory.entry/2` made unreachable, and the gate condition `if false and` (same run).
+  Caught-by: `lagrange_test_kit.inventory_test.exs` S2 ("a custom reason ... covers the identity") and S3 ("under inventory: :gate ... fails").
 - [ ] 1.3 Add `Lagrange.Resource.TestKit.Kit` in `packages/lagrange_resource/test_kit/` over the derivations that run today (`verification/FR-013`, `FR-014`, `FR-016`, `FR-018`, `FR-059`, `testing/FR-038`, `FR-296`, `FR-1086`), each law with its requirement and a mutant, and record the inventory's counts on Lagrange's fixtures in design.md Context as `MEASURED <date>`. Verify `mix test` in `packages/lagrange_resource` and the inventory task on its fixtures. {tokens: 60000}
   Fault-injection plan: one law is registered with the wrong requirement id.
   Caught-by plan: the kits check of 1.1 resolving each requirement id against `openspec/specs`.
