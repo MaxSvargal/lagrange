@@ -1063,7 +1063,8 @@ defmodule Lagrange.Loop.Runner do
     record(st, run, task.change, "verdict", %{
       "task" => task.id,
       "verdict" => "waiting",
-      "ask" => ask
+      "ask" => ask,
+      "base" => Git.commit(st.worktree, st.brings || st.base)
     })
 
     Ash.update!(run, %{ask: ask, kind: "base_moved"}, action: :park)
@@ -2746,6 +2747,15 @@ defmodule Lagrange.Loop.Runner do
   defp first_line(_text), do: nil
 
   defp park_kept(st, run, task, ask, ref, data \\ %{}) do
+    kind = park_kind(st, task, data)
+
+    # `coding-loop/FR-795`: the base commit the branch held when it parked.
+    data =
+      Map.put_new_lazy(data, "base", fn ->
+        fork = Git.fork_point(st.worktree, Map.get(st, :brings) || st.base)
+        Git.commit(st.worktree, fork) || fork
+      end)
+
     record(
       st,
       run,
@@ -2756,7 +2766,7 @@ defmodule Lagrange.Loop.Runner do
 
     Ash.update!(
       run,
-      %{ask: ask, ref: ref, session_id: st.session.id, kind: park_kind(st, task, data)},
+      %{ask: ask, ref: ref, session_id: st.session.id, kind: kind},
       action: :park
     )
 

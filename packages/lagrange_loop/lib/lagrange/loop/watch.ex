@@ -26,7 +26,8 @@ defmodule Lagrange.Loop.Watch do
 
   alias Gatehouse.OpenSpec.{Escalation, Metadata, Roadmap, Tree}
   alias Lagrange.Loop.{Batch, Claims, Config, Crashes, Delivery, Gc, Git, Handback, Inbox, Locks}
-  alias Lagrange.Loop.{Pin, PriorityHold, Reap, Refusals, Slot, Spend, Stalls, StreamCost, Tasks}
+  alias Lagrange.Loop.{MachineParks, Pin, PriorityHold, Reap, Refusals, Slot, Spend, Stalls}
+  alias Lagrange.Loop.{StreamCost, Tasks}
   alias Lagrange.Loop.Store.{Event, Hold, Loop, TaskRun}
 
   @type row :: %{
@@ -153,6 +154,8 @@ defmodule Lagrange.Loop.Watch do
     Stalls.alert(root, config, heads)
     {ran, resume, ended, stalled} = stalled(root, heads, {ran, resume, ended})
     {ran, resume} = person_reds(root, commit, {ran, resume}, newest)
+    parks = MachineParks.heads(root, commit, newest, policy: opts[:steward_policy])
+    {ran, resume, ended} = machine_parks(root, parks, {ran, resume, ended}, newest)
     exhausted(root, exhausted, rows, config)
     {in_progress, ended} = in_progress(root, rows, {live, claimed}, {ran, ended, newest})
     critical(root, rows)
@@ -1311,6 +1314,23 @@ defmodule Lagrange.Loop.Watch do
         Inbox.withdraw_run(root, run, "the base or the change moved past its person-owned red")
         loops = if l = newest[run.change], do: [l], else: []
         {MapSet.delete(ran, run.change), resume_from(root, resume, run.change, loops)}
+    end
+  end
+
+  # `coding-loop/FR-795`: a change held only by machine parks whose base moved
+  # past them leaves `ran` and starts from its newest loop's branch; its line
+  # stays in `ended` for its dependants, as every other head's does.
+  defp machine_parks(root, parks, acc, newest) do
+    for {change, head} <- parks, reduce: acc do
+      {ran, resume, ended} ->
+        ended = Map.put(ended, change, {:wait, head.line, head.blocker})
+
+        if head.case == :moved do
+          MachineParks.retry(root, head)
+          {MapSet.delete(ran, change), resume_from(root, resume, change, [newest[change]]), ended}
+        else
+          {ran, resume, ended}
+        end
     end
   end
 

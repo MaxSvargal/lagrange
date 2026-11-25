@@ -14,8 +14,10 @@
 
 ## 3. The watch
 
-- [ ] 3.1 After 1.1, write `coding-loop/FR-795/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/watch_machine_parks_test.exs`. Then make the watch list a change held only by machine parks as retrying, start it on a recorded `retry` decision or on a moved base when the steward is held or capped, and write the wait line (design D6). Oracle: a watch that starts any change on a moved base fails S2. {tokens: 45000}
-  Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/watch_machine_parks_test.exs test/lagrange/loop/watch_deliver_test.exs` green.
+- [x] 3.1 After 1.1, write `coding-loop/FR-795/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/watch_machine_parks_test.exs`. Then make the watch list a change held only by machine parks as retrying, start it on a recorded `retry` decision or on a moved base when the steward is held or capped, and write the wait line (design D6). Oracle: a watch that starts any change on a moved base fails S2. {tokens: 45000}
+  Verify: `cd packages/lagrange_loop && MIX_ENV=test mix test test/lagrange/loop/watch_machine_parks_test.exs` 8 passed, with `watch_deliver_test.exs` and the other watch files 55 passed. On the base 7 of 8 were red (the change never left `ran`, no wait line, no base on the park). The part "at its cap" needs the cap of task 2.2 (`scr/002`); no steward retries anything before it, and the watch then acts.
+  Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/machine_parks.ex` -- (a) an agent's run did not count; (b) the tries were not bounded; (c) a recorded answer did not count; (d) `wall_time` counted as a retry kind; (e) any base counted as moved; `packages/lagrange_loop/lib/lagrange/loop/runner.ex` -- (f) `park_kept/6` recorded no base.
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/watch_machine_parks_test.exs` -- (a) `coding-loop/FR-795/S2`, (b) "a task's retries are bounded over its loops", (c) "a recorded answer keeps the park for its delivery", (d) "a gate stopped at its wall time is not retried unchanged", (e) "an unmoved base waits and says it retries", (f) "a machine park records the base its branch held".
 
 ## 4. A seat run's output
 
