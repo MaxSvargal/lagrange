@@ -1,6 +1,6 @@
 # SCR-001: design D4 requeues a delivery in a lapse sweep that, since keep-one SCR-003, faults no run
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; move the requeue of a reaped delivery from the lapse sweep of `coding-loop/FR-301` into the reap pass of `coding-loop/FR-381`, which now decides every running run of a reaped loop, and name the loop's event `orphaned` in `coding-loop/FR-296/S1`.
 
@@ -104,6 +104,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person
+Date: 2026-11-25
+Rationale: as recommended, decided by the orchestrator under the owner's standing order of 2026-11-25 ("accept the recommended"). The requeue moves into the reap pass of `coding-loop/FR-381`, and `coding-loop/FR-296/S1` names the loop's `orphaned` event, matching the accepted `coding-loop/FR-301`.
