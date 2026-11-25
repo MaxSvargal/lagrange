@@ -11,7 +11,7 @@ defmodule Gatehouse.DomainBoundaries do
 
   alias Gatehouse.Config
 
-  @sources ["lib/**/*.ex", "apps/*/lib/**/*.ex", "packages/*/lib/**/*.ex"]
+  @sources ["lib/**/*.ex", "{apps,packages}/*/lib/**/*.ex"]
   @compiler ~r/compilers:\s*\[[^\]]*:boundary\b/
   @relationships [:belongs_to, :has_one, :has_many, :many_to_many]
 
