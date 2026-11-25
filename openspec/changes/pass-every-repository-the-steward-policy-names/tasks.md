@@ -43,8 +43,17 @@
 
 ## 2. Holding one repository by name
 
-- [ ] 2.1 Write `coding-loop/FR-622/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/steward_repo_flag_test.exs`, with a temp host profile file for S2 and S3. Then add `--repo NAME` to `pause` and `resume` with `--steward` (a `Pause` form by name) and to `pause`, `resume` and `log` with `--staging` (the root `DIR/NAME` from `Lagrange.Loop.HostProfile`'s `steward: [checkouts: DIR]`, checked by `Repository.name/1`), refusing with the missing key or checkout named and nothing changed (design D6). Oracle: a `--repo` that is parsed and ignored holds `alpha` and fails S1; a staging form that resolves from the cwd lifts no hold of `beta` and fails S2; a missing profile key that falls back to the cwd's parent passes S3's resume and fails S3. {tokens: 35000}
+- [x] 2.1 Write `coding-loop/FR-622/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/steward_repo_flag_test.exs`, with a temp host profile file for S2 and S3. Then add `--repo NAME` to `pause` and `resume` with `--steward` (a `Pause` form by name) and to `pause`, `resume` and `log` with `--staging` (the root `DIR/NAME` from `Lagrange.Loop.HostProfile`'s `steward: [checkouts: DIR]`, checked by `Repository.name/1`), refusing with the missing key or checkout named and nothing changed (design D6). Oracle: a `--repo` that is parsed and ignored holds `alpha` and fails S1; a staging form that resolves from the cwd lifts no hold of `beta` and fails S2; a missing profile key that falls back to the cwd's parent passes S3's resume and fails S3. {tokens: 35000}
   Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/steward_repo_flag_test.exs test/host_profile_test.exs` green.
+  Verified 2026-11-25: `steward_repo_flag_test.exs` 5, with `host_profile_test.exs` and `steward_repos_test.exs` green. On the base the files did not compile (no `steward` in the profile). The `steward:` entry here takes `every_minutes:` too, the form `deployment/FR-441` adds, so either lands first.
+  Fault-injection: `packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex` -- `--repo` was parsed and ignored by `pause` and `resume --steward`
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/steward_repo_flag_test.exs` -- "pause and resume --steward --repo hold and lift another repository's pass" (`coding-loop/FR-622/S1`)
+  Fault-injection: `packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex` -- the staging forms took the cwd
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/steward_repo_flag_test.exs` -- "resume --staging --repo lifts the hold of the steward's checkout" (S2)
+  Fault-injection: `packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex` -- a missing `checkouts:` fell back to the cwd's parent
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/steward_repo_flag_test.exs` -- "a profile with no checkouts refuses each staging form and changes nothing" (S3)
+  Fault-injection: `packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex` -- `--repo` alone was accepted
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/steward_repo_flag_test.exs` -- "--repo without --steward or --staging refuses and holds nothing"
 
 ## 3. The host's checkouts
 

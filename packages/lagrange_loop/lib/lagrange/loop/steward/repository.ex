@@ -23,13 +23,13 @@ defmodule Lagrange.Loop.Steward.Repository do
   end
 
   @doc """
-  Whether `path` is a checkout of the repository `name`
-  (`coding-loop/FR-620`): `{:error, what was found}` for a path that is no
+  The root of the checkout at `path` of the repository `name`
+  (`coding-loop/FR-620`), as git names it: `{:error, what was found}` for a path that is no
   directory, no checkout, or a checkout whose main working tree or `origin`
   is named for another repository. A clone carries the name of the directory
   it is in, so only its `origin` says what it is a clone of.
   """
-  @spec checkout(Path.t(), String.t()) :: :ok | {:error, String.t()}
+  @spec checkout(Path.t(), String.t()) :: {:ok, Path.t()} | {:error, String.t()}
   def checkout(path, name) do
     cond do
       not File.dir?(path) ->
@@ -42,7 +42,7 @@ defmodule Lagrange.Loop.Steward.Repository do
         {:error, "#{path} is a checkout of #{other}"}
 
       true ->
-        :ok
+        {:ok, Git.run!(path, ["rev-parse", "--show-toplevel"])}
     end
   end
 

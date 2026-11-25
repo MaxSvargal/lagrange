@@ -29,15 +29,15 @@ defmodule Mix.Tasks.Lagrange.Loop do
       mix lagrange.loop stop --loop ID [--by orchestrator] [--reason TEXT] [--release] [--hold CHANGE]  # stops one loop's run, keeps its work
       mix lagrange.loop resume                    # lifts the hold
       mix lagrange.loop deploy --staging [--by orchestrator]  # the stable base head to staging now, skipping only the quiet window
-      mix lagrange.loop pause --staging [--by orchestrator] [--reason TEXT]
-      mix lagrange.loop resume --staging [--by orchestrator]  # staging deploys only
+      mix lagrange.loop pause --staging [--repo NAME] [--by orchestrator] [--reason TEXT]  # NAME: the steward's checkout of it
+      mix lagrange.loop resume --staging [--repo NAME] [--by orchestrator]  # staging deploys only
       mix lagrange.loop pause --unprioritized [--by orchestrator] [--reason TEXT]
       mix lagrange.loop resume --unprioritized [--by orchestrator]  # starts only changes with a priority
-      mix lagrange.loop pause --steward [--by orchestrator] [--reason TEXT]
-      mix lagrange.loop resume --steward [--by orchestrator]  # the steward takes no action while held
+      mix lagrange.loop pause --steward [--repo NAME] [--by orchestrator] [--reason TEXT]
+      mix lagrange.loop resume --steward [--repo NAME] [--by orchestrator]  # the steward takes no action while held
       mix lagrange.loop resume --stream NAME [--by orchestrator]  # lifts the hold of a stream over its cost ceiling
       mix lagrange.loop resume --change NAME [--by orchestrator]  # lifts the hold of a change, hands a failed or stalled change back to the watch
-      mix lagrange.loop log --staging             # staging deploys, failures and holds
+      mix lagrange.loop log --staging [--repo NAME]             # staging deploys, failures and holds
       mix lagrange.loop limits [--turns N|none [--rev R]] # the most loops that run at once
       mix lagrange.loop gc [--dry-run]            # removes what ended runs left behind
       mix lagrange.loop react                     # acts on the host's new verdict rows, then checks for an idle red
@@ -207,6 +207,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     policy: :string,
     log: :string,
     checkouts: :string,
+    repo: :string,
     stream: :string,
     change: :string,
     days: :integer,
@@ -240,7 +241,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     "mcp" => [],
     "run" => [:base, :from, :model, :loop, :agent_cli, :dry_run],
     "status" => [:json],
-    "log" => [:staging, :person],
+    "log" => [:staging, :person, :repo],
     "answer" => [:by, :agent_cli],
     "deliver" => [:agent_cli],
     "watch" => [:base, :agent_cli, :once, :interval],
@@ -254,8 +255,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
     "metrics" => [:days, :weeks, :json, :by_change, :policy],
     "prepared" => [:days, :json],
     "deploy" => [:staging, :base, :by],
-    "pause" => [:by, :reason, :change, :staging, :unprioritized, :steward],
-    "resume" => [:by, :change, :staging, :unprioritized, :stream, :steward],
+    "pause" => [:by, :reason, :change, :staging, :unprioritized, :steward, :repo],
+    "resume" => [:by, :change, :staging, :unprioritized, :stream, :steward, :repo],
     "stop" => [:loop, :by, :reason, :release, :hold],
     "limits" => [:by, :turns, :rev],
     "gc" => [:base, :dry_run, :rehearsals],
@@ -315,6 +316,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     change = opts[:change]
     orchestrator = opts[:orchestrator] == true
     profile = HostProfile.load!(File.cwd!())
+    staged = if opts[:repo], do: named!(opts, profile), else: File.cwd!()
     Process.put(@repo_child, repo_child(rest, opts))
     if command = intervention(rest, opts), do: with_repo(fn -> intervene(command, by(opts)) end)
     if act = act(rest, opts), do: with_repo(fn -> record_act(act, opts) end)
@@ -338,7 +340,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
         with_repo(fn -> status(profile, opts) end)
 
       ["log"] when staging ->
-        with_repo(fn -> Mix.shell().info(Lagrange.Loop.Staging.log(File.cwd!())) end)
+        with_repo(fn -> Mix.shell().info(Lagrange.Loop.Staging.log(staged)) end)
 
       ["log"] when is_binary(person) ->
         with_repo(fn -> acts(person) end)
@@ -392,10 +394,10 @@ defmodule Mix.Tasks.Lagrange.Loop do
         with_repo(fn -> resume_steward(opts) end)
 
       ["pause"] when staging ->
-        with_repo(fn -> pause_staging(opts) end)
+        with_repo(fn -> pause_staging(staged, opts) end)
 
       ["resume"] when staging ->
-        with_repo(fn -> resume_staging(opts) end)
+        with_repo(fn -> resume_staging(staged, opts) end)
 
       ["resume"] when stream != nil ->
         with_repo(fn -> resume_stream(opts) end)
@@ -932,9 +934,12 @@ defmodule Mix.Tasks.Lagrange.Loop do
   end
 
   # `coding-loop/FR-046`: the hold `staging` stops staging deploys and nothing else.
-  defp pause_staging(opts) do
-    Lagrange.Loop.Staging.pause(File.cwd!(), by(opts), opts[:reason] || "paused")
-    Mix.shell().info("staging deploys are held until mix lagrange.loop resume --staging")
+  defp pause_staging(root, opts) do
+    Lagrange.Loop.Staging.pause(root, by(opts), opts[:reason] || "paused")
+
+    Mix.shell().info(
+      "staging deploys#{of(opts)} are held until mix lagrange.loop resume --staging#{flag(opts)}"
+    )
   end
 
   # `coding-loop/FR-045`: the deploy out of turn skips only the quiet window.
@@ -958,20 +963,53 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
-  defp resume_staging(opts) do
-    {:ok, n} = Lagrange.Loop.Staging.resume(File.cwd!(), by(opts))
-    Mix.shell().info("lifted #{n} staging hold(s)")
+  defp resume_staging(root, opts) do
+    {:ok, n} = Lagrange.Loop.Staging.resume(root, by(opts))
+    Mix.shell().info("lifted #{n} staging hold(s)#{of(opts)}")
   end
 
   # `coding-loop/FR-367`: the hold `steward` stops the steward before its next action.
   defp pause_steward(opts) do
-    Lagrange.Loop.Steward.Pause.pause(File.cwd!(), by(opts), opts[:reason] || "paused")
-    Mix.shell().info("the steward is held until mix lagrange.loop resume --steward")
+    Lagrange.Loop.Steward.Pause.pause(steward_of(opts), by(opts), opts[:reason] || "paused")
+
+    Mix.shell().info(
+      "the steward#{of(opts)} is held until mix lagrange.loop resume --steward#{flag(opts)}"
+    )
   end
 
   defp resume_steward(opts) do
-    {:ok, n} = Lagrange.Loop.Steward.Pause.resume(File.cwd!(), by(opts))
-    Mix.shell().info("lifted #{n} steward hold(s)")
+    {:ok, n} = Lagrange.Loop.Steward.Pause.resume(steward_of(opts), by(opts))
+    Mix.shell().info("lifted #{n} steward hold(s)#{of(opts)}")
+  end
+
+  # `coding-loop/FR-622`: the repository `--repo` names, in words, as a flag and
+  # as the steward's hold takes it.
+  defp of(opts), do: if(opts[:repo], do: " of #{opts[:repo]}", else: "")
+  defp flag(opts), do: if(opts[:repo], do: " --repo #{opts[:repo]}", else: "")
+  defp steward_of(opts), do: if(opts[:repo], do: {:repo, opts[:repo]}, else: File.cwd!())
+
+  # The root a `--repo` form acts on, before anything is recorded: for
+  # `--staging` the steward's checkout of NAME in the profile's `checkouts:`.
+  defp named!(opts, profile) do
+    cond do
+      opts[:steward] -> File.cwd!()
+      opts[:staging] -> checkout!(opts[:repo], (profile.steward || [])[:checkouts], profile)
+      true -> Mix.raise("--repo goes with --steward or --staging")
+    end
+  end
+
+  defp checkout!(_repo, nil, profile),
+    do:
+      Mix.raise(
+        "the host profile #{profile.path} names no steward: [checkouts: DIR], the directory " <>
+          "of the steward's checkouts"
+      )
+
+  defp checkout!(repo, dir, _profile) do
+    case Lagrange.Loop.Steward.Repository.checkout(Path.join(dir, repo), repo) do
+      {:ok, root} -> root
+      {:error, why} -> Mix.raise("the steward has no checkout of #{repo}: #{why}")
+    end
   end
 
   # `coding-loop/FR-517`, design D4: 0 free to start, 1 held (systemd skips the unit),

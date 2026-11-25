@@ -95,7 +95,7 @@ defmodule Lagrange.Loop.Steward do
     path = Path.join(opts[:checkouts] || Path.dirname(opts[:root]), repo)
 
     case Repository.checkout(path, repo) do
-      :ok -> run_pass(Keyword.merge(opts, root: path, repo: repo))
+      {:ok, root} -> run_pass(Keyword.merge(opts, root: root, repo: repo))
       {:error, why} -> {opts[:carry], [no_checkout(repo, path, why, opts)]}
     end
   end
