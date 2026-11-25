@@ -84,8 +84,8 @@ defmodule Lagrange.Resource.TestKit.KitTest do
     assert {:law, %{key: :transition_refusals}} = by_fact[{:transition, :close}]
     assert {:law, %{key: :sequence}} = by_fact[{:state, :open}]
     assert {:law, %{key: :tenant_required}} = by_fact[{:tenancy, Ticket}]
-    assert by_fact[{:identity, :by_code}] == :uncovered
-    assert by_fact[{:attribute, :code}] == :uncovered
+    assert {:law, %{key: :identity}} = by_fact[{:identity, :by_code}]
+    assert {:law, %{key: :round_trip}} = by_fact[{:attribute, :code}]
     assert by_fact[{:action, :reopen}] == {:custom, "reopened only by an operator's console"}
     assert entry.custom == 1
   end

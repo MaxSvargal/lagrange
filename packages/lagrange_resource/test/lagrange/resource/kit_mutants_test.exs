@@ -239,7 +239,43 @@ defmodule Lagrange.Resource.KitMutantsTest do
   end
   """
 
+  @coded """
+  defmodule FIXTURE do
+    use Ash.Resource,
+      domain: Lagrange.Resource.KitMutantsTest.Domain,
+      data_layer: AshPostgres.DataLayer,
+      extensions: [Lagrange.Resource.Verification]
+
+    postgres do
+      table("kit_codes")
+      repo(Lagrange.Resource.TestRepo)
+    end
+
+    multitenancy do
+      strategy(:attribute)
+      attribute(:tenant_id)
+    end
+
+    attributes do
+      uuid_primary_key(:id)
+      attribute(:tenant_id, :string, allow_nil?: false, public?: true)
+      attribute(:code, :string, allow_nil?: false, public?: true)
+      attribute(:amount, :decimal, allow_nil?: false, public?: true)
+    end
+
+    identities do
+      identity(:unique_code, [:code])
+    end
+
+    actions do
+      defaults([:read])
+    end
+  end
+  """
+
   @proofs %{
+    identity: {@coded, {"table(\"kit_codes\")", "table(\"kit_codes_loose\")"}},
+    round_trip: {@coded, {"table(\"kit_codes\")", "table(\"kit_codes_loose\")"}},
     base_example: {@typed <> @ticket, {":code, :string", ":code, FIXTUREOpaque"}},
     access_refusals:
       {@ticket, {"authorize_if(actor_attribute_equals(:role, :clerk))", "authorize_if(always())"}},

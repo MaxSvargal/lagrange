@@ -62,9 +62,11 @@
 - [ ] 5.2 Write `verification/FR-1242/S1` to `S3` first in `packages/lagrange_resource/test/lagrange/resource/matrix_pairs_test.exs`; then add the deterministic pairwise builder and use it for precommit's real calls of the sibling's matrix. Needs the sibling's matrix. Verify the test file. {tokens: 50000}
   Fault-injection plan: the builder drops the last dimension, and then it seeds from the clock.
   Caught-by plan: `matrix_pairs_test.exs` S1 and S3.
-- [ ] 5.3 Write `verification/FR-1243/S1` to `S3` first in `packages/lagrange_resource/test/lagrange/resource/identity_round_trip_test.exs`; then derive identity collision tests and attribute round-trip properties in the resource kit, each with its mutant. Verify the test file. {tokens: 50000}
+- [x] 5.3 Write `verification/FR-1243/S1` to `S3` first in `packages/lagrange_resource/test/lagrange/resource/identity_round_trip_test.exs`; then derive identity collision tests and attribute round-trip properties in the resource kit, each with its mutant. Verify the test file. {tokens: 50000}
   Fault-injection plan: the collision test writes the second record in another tenant.
   Caught-by plan: `identity_round_trip_test.exs` S1 and S2.
+  Fault-injection: the second record is written in another tenant, and then every read-back value is taken as equal (one run each, 2026-11-25).
+  Caught-by: `identity_round_trip_test.exs` S1 red for the first (S2 still reads a second record taken, its message is the same), S3 red for the second. Both laws carry a mutant in `kit_mutants_test.exs`: the table without the index and with a two-place column.
 - [ ] 5.4 Write `verification/FR-1244/S1` to `S3` first in `packages/lagrange_engine/test/lagrange/engine/declared_laws_test.exs`; then add `commutes`, `conserves` and `compensates` and their derived properties. Needs `declare-invariants-once` for the shared reference shape. Verify the test file. {tokens: 80000}
   Fault-injection plan: `commutes` compares one order with itself, and then `conserves` reads the measure after both sides.
   Caught-by plan: `declared_laws_test.exs` S1 and S2.

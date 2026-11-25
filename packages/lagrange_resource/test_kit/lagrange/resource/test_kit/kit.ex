@@ -6,8 +6,8 @@ if Mix.env() == :test do
     the declaration mutant it must catch (`verification/FR-1240`, proven by
     `kit_mutants_test.exs`). The example, property and sequence laws run
     through `Lagrange.Examples` as the configured product's actors; the
-    tenant laws through `LagrangeTestKit.TenantIsolation`.
-    Identities and attributes are facts no law covers yet.
+    tenant laws through `LagrangeTestKit.TenantIsolation`; the identity and
+    round-trip laws write to the resource's store (`verification/FR-1243`).
     """
     @moduledoc tier: :internal
 
@@ -15,7 +15,17 @@ if Mix.env() == :test do
 
     @behaviour LagrangeTestKit.Kit
 
-    alias Lagrange.Examples.{Derive, Generated, Given, Product, Properties, Runner, Sequence}
+    alias Lagrange.Examples.{
+      Derive,
+      Generated,
+      Given,
+      Product,
+      Properties,
+      RoundTrip,
+      Runner,
+      Sequence
+    }
+
     alias Lagrange.Resource.Verification
     alias Lagrange.Resource.Verification.Info
 
@@ -88,6 +98,20 @@ if Mix.env() == :test do
           [:tenancy],
           "let an action bypass the resource's multitenancy",
           &tenant_isolation/1
+        ),
+        law(
+          :identity,
+          "verification/FR-1243",
+          [:identity],
+          "drop the identity's unique index",
+          &identity/1
+        ),
+        law(
+          :round_trip,
+          "verification/FR-1243",
+          [:attribute],
+          "store an attribute in a column that loses part of its value",
+          &round_trip/1
         )
       ]
     end
@@ -275,6 +299,17 @@ if Mix.env() == :test do
            Ash.DataLayer.data_layer(resource) == AshPostgres.DataLayer,
          do: LagrangeTestKit.TenantIsolation.assert_isolated([], resources: [resource]),
          else: :ok
+    end
+
+    defp identity(resource) do
+      for identity <- RoundTrip.identities(resource), do: RoundTrip.identity!(resource, identity)
+    end
+
+    defp round_trip(resource) do
+      for attribute <- RoundTrip.attributes(resource),
+          do: RoundTrip.attribute!(resource, attribute, context(resource))
+
+      :ok
     end
 
     defp engine(module, fun, args) do
