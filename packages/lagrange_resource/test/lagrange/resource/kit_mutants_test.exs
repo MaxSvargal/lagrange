@@ -335,7 +335,7 @@ defmodule Lagrange.Resource.KitMutantsTest do
     attributes do
       uuid_primary_key(:id)
       attribute(:tenant_id, :uuid, allow_nil?: false, public?: true)
-      attribute(:quantity, :integer, allow_nil?: false, public?: true, constraints: [min: 1, max: 100])
+      attribute(:quantity, :integer, allow_nil?: false, public?: true)
       attribute(:seen, :integer, public?: true, writable?: false)
     end
 
