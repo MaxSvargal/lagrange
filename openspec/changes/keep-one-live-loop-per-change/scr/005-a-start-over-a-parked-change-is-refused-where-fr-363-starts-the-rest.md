@@ -1,6 +1,6 @@
 # SCR-005: coding-loop/FR-293 refuses a start that coding-loop/FR-363 lets go on with its other changes
 
-Status: proposed
+Status: accepted
 
 Recommended: accept option A; a start leaves out each change a `waiting` loop holds, records it `held` as `coding-loop/FR-363` does, and starts the rest; only a change a `running` loop holds refuses the whole start.
 
@@ -110,6 +110,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person
+Date: 2026-11-25
+Rationale: option A, as recommended, decided by the orchestrator under the owner's standing order of 2026-11-25 ("accept the recommended"). A person's restart of a line with one parked change starts the other changes, as on main; a change a running loop holds still refuses the start. Built on lane/livefix3-1125 ahead of this decision.

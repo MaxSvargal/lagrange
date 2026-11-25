@@ -13,10 +13,14 @@ Starting a loop SHALL take
 that key for each of its changes in the same transaction that records
 the loop, and a loop SHALL give its keys back in the transaction that
 moves it to an outcome other than `waiting`.
-A start that finds a change already held SHALL record no loop and SHALL
-return a refusal naming the change and the loop that holds it, and, when
-that loop is `waiting`, its ask; the watch SHALL record that as a
-`start_refused` event and go on with its tick, and `mix lagrange.loop
+A start that finds a change held by a `running` loop SHALL record no
+loop and SHALL return a refusal naming the change and the loop that
+holds it. A start that finds a change held by a `waiting` loop SHALL
+leave that change out and record it held with the reason "waits on RUN"
+(`coding-loop/FR-363`), and SHALL start the rest; when no change is
+left, it SHALL record no loop and SHALL return a refusal naming the
+change, the waiting loop and its ask. The watch SHALL record a refusal
+as a `start_refused` event and go on with its tick, and `mix lagrange.loop
 run` SHALL print it and exit non-zero.
 A loop that is live but holds no key (one started before this
 requirement) SHALL be stopped by the next watch tick: its unit stopped,
@@ -26,7 +30,7 @@ The migration SHALL take keys only for loops live by this rule, newest
 first.
 
 #### Scenario: a second start of a live change is refused {#coding-loop/FR-293/S1}
-- **GIVEN** loop A live on change C
+- **GIVEN** loop A `running` on change C
 - **WHEN** a second loop over C and D starts
 - **THEN** no second loop is recorded, the refusal names C and A, and D has no live loop
 
@@ -47,7 +51,7 @@ first.
 
 #### Scenario: a parked loop keeps its change {#coding-loop/FR-293/S5}
 - **GIVEN** loop A `waiting` on the ask "which lot?" for change C
-- **WHEN** the watch ticks and a person runs `mix lagrange.loop run C`
+- **WHEN** the watch ticks and a person runs `mix lagrange.loop run C`, a start over C alone
 - **THEN** no second loop over C is recorded, the refusal names A and "which lot?", and A still holds C
 
 #### Scenario: a waiting loop with no open run is settled {#coding-loop/FR-293/S6}

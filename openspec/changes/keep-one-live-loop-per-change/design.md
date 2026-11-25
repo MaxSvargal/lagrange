@@ -62,6 +62,16 @@ same way. The watch starts at most one delivery per loop at a time, so
 a second answer of the same loop waits for the next tick after the
 first delivery ends, and `resume` never fences out a live delivery of
 its own loop.
+
+A start leaves out the changes a `waiting` loop holds (SCR-005, option
+A): before `start`, `Runner.start/7` reads the leases of its changes
+(`LoopMove.held_out/2`). Each change a `waiting` loop holds is left out
+of the new loop and recorded `held` on it, naming that loop's open run
+with the reason "waits on RUN", as `coding-loop/FR-363` records a parked
+task; the loop starts over the rest and ends `waiting` as on main. A
+change a `running` loop holds, or a start with no change left, goes to
+`start` whole and is refused with the holder and, for a `waiting`
+holder, its ask. The watch's own start (D3) does not take this path.
 Alternatives:
 - An exclusion constraint on `loops` over `changes`. Rejected: Postgres
   has no GiST operator class for `text[]` overlap without an extension.
@@ -76,7 +86,8 @@ Alternatives:
 D1, that create would fail exactly when the refusal is about a live
 loop. A `refused` create action records the row already in `refused` and
 takes no lease, and `refuse/5` calls it instead of `start` plus
-`finish`. `Runner.start/7` turns a lease refusal into `refuse/5` with the
+`finish`. After the changes a `waiting` loop holds are left out (D1),
+`Runner.start/7` turns a lease refusal into `refuse/5` with the
 error's text as the reason, so `run` prints it and exits with the
 refused code.
 
