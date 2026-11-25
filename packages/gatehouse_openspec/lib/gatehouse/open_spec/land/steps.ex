@@ -239,7 +239,7 @@ defmodule Gatehouse.OpenSpec.Land.Steps do
         :ok
 
       _changed ->
-        case WorktreeReady.check(lane, cmd: Gatehouse.Config.override(:ready_cmd)) do
+        case WorktreeReady.check(lane, cmd: Gatehouse.Config.override(:ready_cmd), build: false) do
           :ok -> :ok
           {:refused, :not_ready, line} -> {:wait, step, line}
         end

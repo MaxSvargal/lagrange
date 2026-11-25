@@ -15,14 +15,17 @@ defmodule Gatehouse.OpenSpec.WorktreeReady do
   @tail 12
 
   @doc """
-  `:ok`, or `{:refused, :not_ready, line}`. Option `:cmd` (`fn argv, dir,
-  env -> {output, status} end`, default `System.cmd/3`).
+  `:ok`, or `{:refused, :not_ready, line}`. Options: `:cmd` (`fn argv, dir,
+  env -> {output, status} end`, default `System.cmd/3`) and `:build`
+  (default true; false checks the lock part alone, as a new lane and the
+  lander do, `coding-loop/FR-832`).
   """
   @spec check(Path.t(), keyword()) :: :ok | {:refused, :not_ready, String.t()}
   def check(dir, opts \\ []) do
     run = opts[:cmd] || (&cmd/3)
 
-    with :ok <- deps(dir, run), do: build(dir)
+    with :ok <- deps(dir, run),
+         do: if(Keyword.get(opts, :build, true), do: build(dir), else: :ok)
   end
 
   defp deps(dir, run) do
