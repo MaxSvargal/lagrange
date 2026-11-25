@@ -14,9 +14,7 @@ defmodule Gatehouse.HeavyRun do
   (`Gatehouse.HeavyRun.DockerDisk`, `testing/FR-945`). Under
   `GATEHOUSE_HOST_HEAVY_RUNS` a run alone then takes one of that many seats
   shared by every product on the host, from `GATEHOUSE_HOST_HEAVY_PORT` (47000)
-  down, their records in `/tmp` (`testing/FR-1231`). A queued run may start
-  beside a holder that left its seat idle, on the guest port below the seats
-  (`testing/FR-1512`).
+  down, their records in `/tmp` (`testing/FR-1231`).
   """
 
   alias Gatehouse.HeavyRun.{Board, Bound, DockerDisk, Records, Turns}
