@@ -1,6 +1,6 @@
 # SCR-001: `coding-loop/FR-556` switches on "a queue that has proof steps", which nothing in the code names
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; a loop enqueues and ends when its repository sets `loop: [land: [enqueue: true]]` (default false) and the watch starts the lander (`land: [auto:]`, `coding-loop/FR-598`); S1 and S2 name that setting instead of proof steps.
 
@@ -54,7 +54,7 @@ Capabilities affected: coding-loop
 
 ## Downstream regeneration required
 
-- [ ] specs/coding-loop/spec.md (the sentences above, S1 and S2's GIVEN lines)
+- [x] specs/coding-loop/spec.md (the sentences above, S1 and S2's GIVEN lines)
 - [ ] design.md D1 (the switch is the setting, not proof steps)
 - [ ] tasks.md 1.1 (add `land: [enqueue:]` to `Lagrange.Loop.Config`; the fixture sets it instead of building proof steps)
 
@@ -66,6 +66,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person (running ~/orch/landfix-work/accept.sh of lane landfix-1125)
+Date: 2026-11-25
+Rationale: accepted as recommended; a loop enqueues and ends only where its repository opts in, so no host changes its finish at once. Spec text replaced; design D1 and task 1.1 follow when the task is built.
