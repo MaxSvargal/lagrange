@@ -327,3 +327,7 @@ MEASURED 2026-11-23 19:27 UTC on dev1, read only (`lagrange_loop_dev1`, `prepare
 | cold wall median (p90) | 1163.3 s (2008.8 s) | 526.4 s (1630.3 s) | |
 
 Lagrange misses the slot wall median and 90th percentile and the hit rate; RESHER misses the hit rate. Half of Lagrange's preparations are still cold. Disk bound: `_loop/warm` holds 6 keys (bound 4), the pools `slots/lagrange-8671cc63` and `slots/resher-95382337` hold 16 and 13 slots, and `_loop/worktrees/*` still lists 117 entries. Record: this change's tasks.md, task 7.1.
+
+## From the loop database's connection limit (`size-the-loop-database-by-its-run-units`)
+
+MEASURED 2026-11-25 11:00 UTC on dev1: the role's old formula gives 64 for dev1's live rows (two accounts of 10 turns, two watches; 48 when the change was written), the inventory override gives 160, the new formula gives 80 (20 turns and 8 answers x 2, 2 watches x 4, 16 for commands). In the same hour 6 run units and 0 answer units were live and the loop database held 21 sessions of its 160. Rendered with `priv/bin/render.sh` from the databases role's defaults over the rows of `~/.config/lagrange/loop_host.exs`, not by a converge.
