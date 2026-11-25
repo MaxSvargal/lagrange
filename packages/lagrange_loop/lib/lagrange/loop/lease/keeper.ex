@@ -27,11 +27,13 @@ defmodule Lagrange.Loop.Lease.Keeper do
   end
 
   defp keep(loop_id, epoch, stale_after, every) do
-    Process.sleep(every)
-
     case renewed(loop_id, epoch, stale_after) do
-      0 -> exit({:reaped, loop_id})
-      _ -> keep(loop_id, epoch, stale_after, every)
+      0 ->
+        exit({:reaped, loop_id})
+
+      _ ->
+        Process.sleep(every)
+        keep(loop_id, epoch, stale_after, every)
     end
   end
 

@@ -74,6 +74,7 @@ defmodule Lagrange.Loop.Runner do
 
   @codes %{converged: 0, waiting: 10, stalled: 12, refused: 16, failed: 20}
   @rank [:failed, :refused, :stalled, :waiting, :converged]
+  @keeper :lagrange_loop_keeper
 
   @doc "The exit code of a loop's outcome."
   @spec exit_code(atom()) :: non_neg_integer()
@@ -261,12 +262,12 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp started(root, changes, base, {config, _, _} = with, opts, loop) do
-    keeper = keeper(loop, config)
+    keeper(loop, config)
 
     try do
       placed(root, changes, base, with, opts, loop)
     after
-      if keeper, do: stop_keeper(keeper)
+      stop_keeper()
     end
   end
 
@@ -289,19 +290,30 @@ defmodule Lagrange.Loop.Runner do
   defp keeper(loop, config) do
     case Lease |> Ash.Query.filter(loop_id == ^loop.id) |> Ash.read!() do
       [] ->
-        nil
+        :ok
 
       [lease | _] ->
         stale = config[:stale_after] || Lease.stale_after()
         Lagrange.Loop.Store.Fence.hold(loop.id, lease.epoch)
-        Lagrange.Loop.Lease.Keeper.start_link(loop.id, lease.epoch, stale)
+        Process.put(@keeper, Lagrange.Loop.Lease.Keeper.start_link(loop.id, lease.epoch, stale))
+        :ok
     end
   end
 
-  defp stop_keeper(pid) do
+  # Before the runner moves its own loop to its end: no renewal finds the
+  # keys it gives back, and its writes after the end are not fenced.
+  defp stop_keeper do
     Lagrange.Loop.Store.Fence.release()
-    Process.unlink(pid)
-    Process.exit(pid, :kill)
+
+    case Process.delete(@keeper) do
+      nil ->
+        :ok
+
+      pid ->
+        Process.unlink(pid)
+        Process.exit(pid, :kill)
+        :ok
+    end
   end
 
   defp place(root, loop, changes, branches, config, opts) do
@@ -384,6 +396,7 @@ defmodule Lagrange.Loop.Runner do
       "own" => false
     })
 
+    stop_keeper()
     loop = Lagrange.Loop.Store.LoopMove.finish(loop, :stalled)
     record(st, nil, nil, "loop_ended", %{"outcome" => :stalled, "exit" => exit_code(:stalled)})
     {:ok, :stalled, loop}
@@ -475,6 +488,7 @@ defmodule Lagrange.Loop.Runner do
     outcomes = Enum.map(done, &elem(&1, 1))
     outcome = Enum.find(@rank, :converged, &(&1 in outcomes))
     outcome = if outcomes == [] and tasks == [], do: :converged, else: outcome
+    stop_keeper()
     loop = ended(loop, outcome)
     release_slot(st)
     record(st, nil, nil, "loop_ended", %{"outcome" => outcome, "exit" => exit_code(outcome)})

@@ -3,7 +3,7 @@ defmodule Lagrange.Loop.Store.Fence do
   Fences a runner's writes by the epoch it took (`coding-loop/FR-301`). A
   runner holds `{loop, epoch}` for its process; a write of that process to
   its loop, its runs or its events checks, in the action's transaction,
-  that no other loop or epoch holds a key of the loop's changes. A fenced
+  that it still holds every key of its changes at that epoch. A fenced
   write changes nothing, fails the action naming both epochs, and records a
   `fenced` event once the transaction is gone.
   """
@@ -35,6 +35,7 @@ defmodule Lagrange.Loop.Store.Fence do
     with {loop_id, epoch} <- Process.get(@key),
          ^loop_id <- loop_of(changeset) do
       changeset
+      |> Ash.Changeset.set_context(%{warn_on_transaction_hooks?: false})
       |> Ash.Changeset.before_action(&check(&1, loop_id, epoch))
       |> Ash.Changeset.after_transaction(&fenced(&1, &2, loop_id, epoch))
     else
@@ -48,36 +49,47 @@ defmodule Lagrange.Loop.Store.Fence do
     do: Ash.Changeset.get_attribute(changeset, :loop_id) || Map.get(changeset.data, :loop_id)
 
   defp check(changeset, loop_id, epoch) do
-    case other(loop_id, epoch) do
-      nil ->
+    case held(loop_id, epoch) do
+      :ok ->
         changeset
 
-      lease ->
+      {:fenced, at} ->
         Ash.Changeset.add_error(
           changeset,
           Ash.Error.Changes.InvalidChanges.exception(
             fields: [:epoch],
             message:
-              "fenced: loop #{loop_id} writes at epoch #{epoch}, the key is at #{lease.epoch}",
-            value: lease.epoch
+              "fenced: loop #{loop_id} writes at epoch #{epoch}, the key is at #{at || "none"}",
+            value: at
           )
         )
     end
   end
 
-  # The key of one of the loop's changes another loop or epoch holds, read
-  # under a row lock in the write's transaction.
-  defp other(loop_id, epoch) do
-    case Ash.get(Loop, loop_id) do
-      {:ok, loop} ->
-        Lease
-        |> Ash.Query.filter(repo_root == ^loop.repo_root and change in ^loop.changes)
-        |> Ash.Query.lock("FOR UPDATE")
-        |> Ash.read!()
-        |> Enum.find(&(&1.loop_id != loop_id or &1.epoch != epoch))
+  # Whether the loop still holds its keys at `epoch`, read under row locks in
+  # the write's transaction, the loop's row first, as a finish takes them:
+  # `{:fenced, epoch}` when another loop or epoch holds one of its changes or
+  # it holds none (it was reaped), the epoch a key is at or nil.
+  defp held(loop_id, epoch) do
+    case Loop
+         |> Ash.Query.filter(id == ^loop_id)
+         |> Ash.Query.lock("FOR UPDATE")
+         |> Ash.read_one() do
+      {:ok, %Loop{} = loop} ->
+        leases =
+          Lease
+          |> Ash.Query.filter(repo_root == ^loop.repo_root and change in ^loop.changes)
+          |> Ash.Query.lock("FOR UPDATE")
+          |> Ash.read!()
+
+        mine = Enum.filter(leases, &(&1.loop_id == loop_id and &1.epoch == epoch))
+
+        if mine != [] and length(mine) == length(leases),
+          do: :ok,
+          else: {:fenced, leases |> Enum.map(& &1.epoch) |> Enum.max(fn -> nil end)}
 
       _ ->
-        nil
+        :ok
     end
   end
 
@@ -86,6 +98,8 @@ defmodule Lagrange.Loop.Store.Fence do
     result
   end
 
+  defp fenced(_changeset, result, _loop_id, _epoch), do: result
+
   defp fenced?(%{errors: errors}, loop_id) when is_list(errors),
     do: Enum.any?(errors, &fenced?(&1, loop_id))
 
@@ -93,8 +107,6 @@ defmodule Lagrange.Loop.Store.Fence do
     do: String.starts_with?(text, "fenced: loop #{loop_id}")
 
   defp fenced?(_error, _loop_id), do: false
-
-  defp fenced(_changeset, result, _loop_id, _epoch), do: result
 
   defp record(loop_id, epoch) do
     {:ok, loop} = Ash.get(Loop, loop_id)

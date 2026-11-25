@@ -74,6 +74,7 @@ defmodule Lagrange.Loop.Store.Lease do
     |> Ash.Query.filter(loop_id == ^loop_id and epoch == ^epoch)
     |> Ash.bulk_update!(:renew, %{expires_at: expires},
       strategy: [:atomic, :stream],
+      return_errors?: true,
       return_records?: true
     )
     |> Map.get(:records)

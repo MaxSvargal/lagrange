@@ -156,15 +156,13 @@ defmodule Lagrange.Loop.Store.LoopMove do
 
   defp take(changeset, loop) do
     holder = Lease.holder()
-    expires = DateTime.add(DateTime.utc_now(), Lease.stale_after())
 
     Enum.reduce_while(loop.changes, {:ok, loop}, fn change, ok ->
       params = %{
         repo_root: loop.repo_root,
         change: change,
         loop_id: loop.id,
-        holder: holder,
-        expires_at: expires
+        holder: holder
       }
 
       case Ash.create(Lease, params, action: :take) do
