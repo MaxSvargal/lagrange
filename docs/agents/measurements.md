@@ -327,3 +327,7 @@ MEASURED 2026-11-23 19:27 UTC on dev1, read only (`lagrange_loop_dev1`, `prepare
 | cold wall median (p90) | 1163.3 s (2008.8 s) | 526.4 s (1630.3 s) | |
 
 Lagrange misses the slot wall median and 90th percentile and the hit rate; RESHER misses the hit rate. Half of Lagrange's preparations are still cold. Disk bound: `_loop/warm` holds 6 keys (bound 4), the pools `slots/lagrange-8671cc63` and `slots/resher-95382337` hold 16 and 13 slots, and `_loop/worktrees/*` still lists 117 entries. Record: this change's tasks.md, task 7.1.
+
+## From derived verification (`derive-verification-from-declarations`)
+
+MEASURED 2026-11-25 on 130 as dev2, task 1.3 (stage 1, the inventory of `Lagrange.Resource.TestKit.Kit`): of `lagrange_resource`'s compiled modules in the test env (lib, test_kit, test/support), 0 use `Lagrange.Resource.Verification`, so the inventory over them lists 0 facts. On the kit's fixture `Lagrange.Resource.TestKit.KitTest.Ticket` (4 actions, one `outcomes`, one `transition`, one `state`, one `untested`, attribute multitenancy, one identity): 13 facts, 7 covered, 1 `custom`, 5 uncovered (1 identity and 4 attributes, which `verification/FR-1243` covers in stage 5). The engine's fixtures and RESHER were not measured: the example laws run through `Lagrange.Examples`, which sits in `lagrange_engine`'s test kit until `derive-a-products-tests-from-its-declarations` moves it. Record: this change's tasks.md, task 1.3; carried here because design.md is approved text.
