@@ -1451,7 +1451,9 @@ defmodule Lagrange.Loop.Runner do
 
   # `coding-loop/FR-526`, design D5: the newest `gate_run` of the change and
   # gate on `tree`, this base commit and this machine, as the check it
-  # recorded when it is a red that did not exit 75; never on a verify host.
+  # recorded when it is a red that did not exit 75; never on a verify host. One
+  # stopped at its wall time is the same stop (`coding-loop/FR-803`) until an
+  # answer to the change lets the gate run once more.
   defp reused(st, task, tree) do
     unless is_binary(Map.get(Map.get(st, :profile) || %{}, :verify_host)) do
       gate = to_string(st.config[:gate])
@@ -1460,14 +1462,24 @@ defmodule Lagrange.Loop.Runner do
 
       Event
       |> Ash.Query.for_read(:in_repo, %{repo_root: st.root})
-      |> Ash.Query.filter(change == ^task.change and kind == "gate_run")
+      |> Ash.Query.filter(change == ^task.change and kind in ["gate_run", "answered"])
       |> Ash.read!()
       |> Enum.reverse()
-      |> Enum.find(fn %{data: d} ->
-        d["tree"] == tree and d["base"] == base and d["env"] == env and
-          to_string(d["gate"]) == gate
+      |> Enum.reduce_while(nil, fn
+        %{kind: "answered"}, _answered ->
+          {:cont, :answered}
+
+        %{data: d} = e, answered ->
+          if d["tree"] == tree and d["base"] == base and d["env"] == env and
+               to_string(d["gate"]) == gate,
+             do: {:halt, {e, answered}},
+             else: {:cont, answered}
       end)
-      |> recorded_red()
+      |> case do
+        {%{data: %{"stop" => %{}}}, :answered} -> nil
+        {e, _answered} -> recorded_red(e)
+        _none -> nil
+      end
     end
   end
 
@@ -1488,9 +1500,17 @@ defmodule Lagrange.Loop.Runner do
       event: e.seq,
       reused: e.seq
     }
+    |> stopped_again(e.data["stop"])
   end
 
   defp recorded_red(_event), do: nil
+
+  defp stopped_again(check, %{} = stop) do
+    stop = %{wall: stop["wall"], tests: stop["tests"], route: stop["route"]}
+    Map.merge(check, %{environment: :wall_time, stop: stop})
+  end
+
+  defp stopped_again(check, _stop), do: check
 
   defp recorded_finding(f) do
     owner =
@@ -2245,6 +2265,18 @@ defmodule Lagrange.Loop.Runner do
       "the gate failed and named no step, a harness fault (harness): its log #{check[:log]}, " <>
         "its last lines:\n#{check[:tail]}\nfix the harness, then answer with mix lagrange.loop answer"
 
+  # `coding-loop/FR-803`: the stop, not the lines a dying run printed after it.
+  defp machine(:wall_time, %{stop: stop} = check) do
+    wall = stop.wall || div(Map.get(check, :duration_ms) || 0, 1000)
+    [%{message: result} | _] = check.findings
+
+    "the gate was stopped at its wall time of #{wall} s: it printed its test result after " <>
+      "#{stop.tests || "an unknown number of"} s, the route had predicted " <>
+      "#{stop.route || "nothing"}, and the result before the stop reads: #{result}; its log " <>
+      "#{check[:log]}; running it again unchanged meets the same wall: raise the wall, cut what " <>
+      "the gate runs or fix the failures, then answer with mix lagrange.loop answer"
+  end
+
   defp machine(kind, %{fix: fix}),
     do: "the machine failed the gate (#{kind}): #{fix}; then answer with mix lagrange.loop answer"
 
@@ -2735,6 +2767,9 @@ defmodule Lagrange.Loop.Runner do
   defp park_kind(_st, _task, %{"environment" => env}) when env in ["harness", "slot"],
     do: "harness"
 
+  # `coding-loop/FR-803`
+  defp park_kind(_st, _task, %{"environment" => "wall_time"}), do: "wall_time"
+
   defp park_kind(st, task, _data) do
     if stale_approval?(st.worktree, st.brings || st.base, task.change),
       do: "stale_approval",
@@ -3015,6 +3050,11 @@ defmodule Lagrange.Loop.Runner do
             "failing" => Map.get(check, :failing, []),
             "gaming" => Map.get(check, :gaming, false)
           })
+
+    data =
+      if stop = Map.get(check, :stop),
+        do: Map.put(data, "stop", Map.new(stop, fn {k, v} -> {Atom.to_string(k), v} end)),
+        else: data
 
     record(st, nil, change, "gate_run", data)
   end

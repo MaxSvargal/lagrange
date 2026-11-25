@@ -9,7 +9,9 @@ defmodule Lagrange.Loop.Gate do
   crashed the check before any step failed, `testing/FR-1230`) carries the kind and
   no finding of its own, for the runner to wait on and not send to a coder;
   so does a red that names no step, no summary line and no compile failure
-  (`harness`, `coding-loop/FR-525`).
+  (`harness`, `coding-loop/FR-525`). A run stopped at its wall time, by the lane
+  gate's stop line or exit 124, carries `wall_time` with the last test result
+  before the stop as its finding (`coding-loop/FR-803`).
   The run waits at most 60 minutes for a heavy-run seat
   (`GATEHOUSE_HEAVY_WAIT_MS`, `coding-loop/FR-012`) and ends `heavy_run` when
   the wait runs out.
@@ -27,6 +29,10 @@ defmodule Lagrange.Loop.Gate do
   @compile_failed ~r/== Compilation error|\(CompileError\)|could not compile dependency/
   @no_deps ~r/Can't continue due to errors on dependencies\s*\z/
   @seat_start ~r/^lane-gate: seat \d+ of \S+ runs tree /
+  @stopped ~r/^lane-gate: .* ran over its wall time of (\d+) s; stopped\s*$/
+  @timed_out 124
+  @result ~r/^\s*(?:Failed: .+|.*\b[1-9]\d* failures?\b.*)$/
+  @finished ~r/^\s*Finished in ([\d.]+) seconds/
   @heavy_wait :timer.minutes(60)
   @kind "mix precommit"
 
@@ -42,6 +48,11 @@ defmodule Lagrange.Loop.Gate do
           optional(:fix) => String.t(),
           optional(:tail) => String.t(),
           optional(:seat) => String.t(),
+          optional(:stop) => %{
+            wall: integer() | nil,
+            tests: String.t() | nil,
+            route: String.t() | nil
+          },
           log: Path.t() | nil,
           exit: non_neg_integer(),
           duration_ms: non_neg_integer(),
@@ -59,6 +70,7 @@ defmodule Lagrange.Loop.Gate do
             | :harness
             | :seat_output
             | :slot
+            | :wall_time
             | :not_ready
             | :unknown
             | nil,
@@ -215,7 +227,8 @@ defmodule Lagrange.Loop.Gate do
                   seat: seat.name
                 })
 
-            {Map.put(parse(out, status), :seat, seat.name), line <> "\n" <> out, status}
+            out = line <> "\n" <> out
+            {Map.put(parse(out, status), :seat, seat.name), out, status}
 
           {:refused, said, reason} ->
             {check, out, status} = recorded(local, kind)
@@ -366,10 +379,65 @@ defmodule Lagrange.Loop.Gate do
   findings from the gate's summary line, else from a compile failure, else
   ends `environment: :harness` with the output's tail (`coding-loop/FR-525`):
   `:slot` when it ends with errors on dependencies and `:seat_output` when a
-  check seat ran it (`coding-loop/FR-796`).
+  check seat ran it (`coding-loop/FR-796`). A stop at the wall time is read
+  before all of these (`coding-loop/FR-803`): its step lines are partial.
   """
   @spec parse(String.t(), non_neg_integer()) :: map()
   def parse(out, status) do
+    lines = out |> String.replace(@ansi, "") |> String.split("\n")
+    stop = Enum.find_index(lines, &Regex.match?(@stopped, &1))
+
+    if stop != nil or status == @timed_out,
+      do: stopped(lines, stop),
+      else: judged(out, status)
+  end
+
+  # The stop's check: the last test result before it as the one finding, and
+  # nothing a dying VM printed after that result.
+  defp stopped(lines, stop) do
+    before = if stop, do: Enum.take(lines, stop), else: lines
+    at = before |> Enum.with_index() |> Enum.reverse() |> Enum.find(&result?/1)
+
+    {message, kept} =
+      case at do
+        {line, i} -> {String.trim(line), Enum.take(before, i + 1)}
+        nil -> {"no test result before the stop", before}
+      end
+
+    %{
+      passed: false,
+      gaming: false,
+      findings: [agent_finding("tests", message)],
+      failing: ["tests"],
+      environment: :wall_time,
+      tail: kept |> Enum.join("\n") |> tail(),
+      stop: %{
+        wall: stop && lines |> Enum.at(stop) |> capture(@stopped) |> String.to_integer(),
+        tests: kept |> Enum.reverse() |> Enum.find_value(&capture(&1, @finished)),
+        route: predicted(hd(lines))
+      }
+    }
+  end
+
+  defp result?({line, _i}), do: Regex.match?(@result, line)
+
+  defp capture(line, regex) do
+    with [_, found] <- Regex.run(regex, line), do: found
+  end
+
+  # What the route line expected of the seat it chose: `SEAT N s`.
+  defp predicted("route " <> _ = line) do
+    with to when is_binary(to) <- capture(line, ~r/ -> (\S+)/),
+         s when is_binary(s) <- capture(line, predicted_of(to)),
+         do: s <> " s"
+  end
+
+  defp predicted(_line), do: nil
+
+  defp predicted_of("local"), do: ~r/\blocal \S+ (\d+) s\b/
+  defp predicted_of(seat), do: Regex.compile!("\\b#{Regex.escape(seat)} (\\d+) s\\b")
+
+  defp judged(out, status) do
     steps = out |> String.split("\n") |> Enum.flat_map(&step_line/1) |> last_per_step()
     failing = for %{"status" => s} = step <- steps, s in @blocking, do: step
     environment = environment(steps, status, failing, out)

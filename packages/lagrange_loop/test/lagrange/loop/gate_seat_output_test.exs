@@ -24,8 +24,7 @@ defmodule Lagrange.Loop.GateSeatOutputTest do
 
   @tag scenario: "coding-loop/FR-796/S1"
   test "recorded seat outputs with no result line are seat output, not harness" do
-    for name <-
-          ~w(seat_output_violations.txt seat_output_wall_time.txt seat_output_connections.txt) do
+    for name <- ~w(seat_output_violations.txt seat_output_connections.txt) do
       assert %{environment: :seat_output, findings: []} = Gate.parse(fixture(name), 1), name
     end
   end
