@@ -98,14 +98,14 @@ defmodule LagrangeGen.FreshEntityGatesTest do
     end
   end
 
-  describe "verification/FR-1254/S2" do
-    @describetag scenario: "verification/FR-1254/S2"
+  describe "an app without the package or the product module" do
+    @describetag scenario: "verification/FR-1254/S1"
 
     for {name, files} <- [
           {"no lagrange_resource", :no_dependency},
           {"no product module", :no_product}
         ] do
-      @tag subject: "verification/FR-1254/S2/#{files}"
+      @tag subject: "verification/FR-1254/S1/#{files}"
       test "an app with #{name} gets the resource, its test and the boundary entry alone" do
         files = generated(base(unquote(files)))
 

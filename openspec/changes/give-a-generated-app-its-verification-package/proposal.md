@@ -60,7 +60,7 @@ None.
 
 ## Consumers
 
-- A person whose app Lagrange generated: the next entity they generate is verified from its first commit.
+- A person whose app Lagrange generated from `packages/lagrange_gen/priv/base/mix.exs.eex`: the next entity they generate is verified from its first commit.
   Cost: one more vendored package (134 files, 479 KB of source beside 2.6 MB today) and its compile.
   Escape hatch: removing the dependency and the config line returns the generator to the plain form.
 - RESHER, Reelsberry and Axonn: none; each depends on `lagrange_resource` and names its product module.

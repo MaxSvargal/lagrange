@@ -50,9 +50,12 @@ None.
 
 ## Consumers
 
-- RESHER, Reelsberry and Axonn at the bump that carries the step: a green first commit with no hand-written row.
+- RESHER, whose bump runs `packages/lagrange_gen/lib/mix/tasks/lagrange.upgrade.ex`: a green first commit with no hand-written row.
   Cost: one generated file to review in the bump's diff.
   Escape hatch: `skip:` of the step in `.gatehouse.exs` with a reason.
+- Reelsberry and Axonn at the same bump: as for RESHER.
+  Cost: as for RESHER.
+  Escape hatch: as for RESHER.
 
 ## Open Questions
 
