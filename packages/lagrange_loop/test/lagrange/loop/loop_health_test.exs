@@ -7,7 +7,7 @@ defmodule Lagrange.Loop.LoopHealthTest do
   import ExUnit.CaptureIO
 
   alias Lagrange.Loop.{Claims, Config, Inbox, Worktree}
-  alias Lagrange.Loop.Store.{Event, Loop}
+  alias Lagrange.Loop.Store.{Event, Loop, LoopMove}
 
   defp loop!(root, changes, outcome) do
     loop =
@@ -172,6 +172,25 @@ defmodule Lagrange.Loop.LoopHealthTest do
     Ash.update!(loop, %{owner: "lagrange-loop-" <> String.slice(loop.id, 0, 8)}, action: :place)
   end
 
+  # A unit loop the watch's orphan pass already finished `failed`: a change has one
+  # live loop (`coding-loop/FR-293`), so an earlier failure ended before the next start.
+  defp orphaned_unit_loop!(root, change) do
+    loop = unit_loop!(root, change)
+
+    Ash.create!(
+      Event,
+      %{
+        loop_id: loop.id,
+        repo_root: root,
+        kind: "orphaned",
+        data: %{"owner" => loop.owner, "unit" => loop.owner, "result" => "exit-code"}
+      },
+      action: :record
+    )
+
+    LoopMove.finish(loop, :failed)
+  end
+
   defp shared!(dir, root) do
     remote = Path.join(dir, "shared.git")
     git!(dir, ["init", "-b", "main", "-q", "--bare", remote])
@@ -227,7 +246,7 @@ defmodule Lagrange.Loop.LoopHealthTest do
   test "a second unit failure parks the change with the orchestrator", %{dir: dir} do
     root = repo!(dir, %{"c" => planned()}, config: on_wait(dir) <> "]")
     bin = units!(dir)
-    unit_loop!(root, "c")
+    orphaned_unit_loop!(root, "c")
     newest = unit_loop!(root, "c")
 
     assert unit_tick(root, bin).start == []
