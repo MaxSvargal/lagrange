@@ -16,6 +16,7 @@ defmodule Gatehouse.OpenSpec do
     source_dirs: ["lib", "test/support"],
     sources: [],
     unlinked: nil,
+    coverage: nil,
     bytes: nil,
     spec_cap: nil,
     design_bytes: nil,
@@ -32,6 +33,9 @@ defmodule Gatehouse.OpenSpec do
     tolerated_contracts: [],
     mutate: "mix gatehouse.mutate",
     proposed_contract: nil,
+    proposed_contract_dir: nil,
+    contract_comparator: nil,
+    reapprove_statuses: ["in-progress"],
     streams: nil,
     milestones: [],
     freeze: [],
@@ -56,7 +60,17 @@ defmodule Gatehouse.OpenSpec do
 
   @impl true
   def paths,
-    do: [[:root], [:trees], [:sources], [:unlinked], [:bytes], [:lock], [:refs], [:cited]]
+    do: [
+      [:root],
+      [:trees],
+      [:sources],
+      [:unlinked],
+      [:coverage],
+      [:bytes],
+      [:lock],
+      [:refs],
+      [:cited]
+    ]
 
   @impl Gatehouse.Config.Section
   def handback(merged, root, base), do: Gatehouse.OpenSpec.Renumber.run(merged, root, base)
@@ -70,6 +84,9 @@ defmodule Gatehouse.OpenSpec do
   * `source_dirs` -- each project's directories a test key may name a
     module in; `sources` -- further directories under the root.
   * `unlinked` -- the baseline of scenarios no test keys yet.
+  * `coverage` -- the map whose tab-separated rows, a product scenario id
+    and a platform id, count the scenario as linked while an `upstream:`
+    root's living specs hold the platform id (`verification/FR-1006`); `nil`, none.
   * `spec_cap` -- the one size, in bytes, every living `spec.md` is
     reported over (`verification/FR-071`); `bytes` -- the per-spec rows
     read while no cap is set; `design_bytes` -- the limit, in bytes, of
@@ -92,6 +109,16 @@ defmodule Gatehouse.OpenSpec do
   * `proposed_contract` -- the path, relative to a change folder, where a
     draft keeps its contract before approval; `nil`, a draft has none
     (`verification/FR-1024`).
+  * `proposed_contract_dir` -- the directory, relative to a change folder,
+    of the proposed contract's tests; the approval moves it to the same
+    path less the proposed contract's directory (`verification/FR-1211`);
+    `nil`, none. A file of the proposed directory neither setting moves
+    refuses the approval (`verification/FR-1210`).
+  * `contract_comparator` -- the `Gatehouse.OpenSpec.ContractComparator`
+    module that judges an amendment additive (`verification/FR-1212`);
+    `nil`, `Gatehouse.OpenSpec.ContractComparator.Lines`.
+  * `reapprove_statuses` -- the statuses `--reapprove` approves again and
+    keeps, `["in-progress"]` by default.
   * `streams` -- the `stream:` names a change may carry; `nil`, any.
   * `freeze` -- the capabilities that do not grow (`testing/FR-931`); `[]`, none.
   * `milestones` -- each milestone's name and what a person sees when it

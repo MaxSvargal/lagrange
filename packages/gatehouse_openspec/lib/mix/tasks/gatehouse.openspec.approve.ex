@@ -18,6 +18,16 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
   `contract.yaml` (`verification/FR-1103`); without it an in-progress
   change is refused.
 
+  A proposed file the approval would not move refuses the change
+  (`verification/FR-1210`); `openspec: [proposed_contract_dir:]` moves the
+  proposed contract's tests with it (`verification/FR-1211`). A change that
+  holds a `contract.yaml` is approved again only when the proposed contract
+  widens it (`verification/FR-1212`), and the commit carries
+  `Approval-Kind: amendment` and `Amends: CHANGE`. `--narrow` lets a person
+  approve a narrower contract of one change when an accepted SCR in its
+  `scr/` covers each narrowed scenario, key and file; the commit carries
+  `Approval-Kind: narrowing` (`verification/FR-1213`).
+
   A change whose spec delta modifies or removes a requirement listed in
   `openspec/guards.txt` is printed as `guards CHANGE: IDS` and recorded in
   its `.openspec.yaml` as `guards:`; `--by orchestrator` refuses it, naming
@@ -43,6 +53,7 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
       mix gatehouse.openspec.approve CHANGE... --commit   # one commit, with Approved-By: trailers
       mix gatehouse.openspec.approve CHANGE... --by orchestrator --commit
       mix gatehouse.openspec.approve CHANGE --reapprove --commit   # an amended in-progress change
+      mix gatehouse.openspec.approve CHANGE --narrow --reapprove --commit   # a person narrows by an SCR
       mix gatehouse.openspec.approve CHANGE... --by orchestrator --check   # dry run, any actor
   """
   use Mix.Task
@@ -53,11 +64,25 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
   def run(argv) do
     {opts, names} =
       OptionParser.parse!(argv,
-        strict: [commit: :boolean, by: :string, check: :boolean, reapprove: :boolean]
+        strict: [
+          commit: :boolean,
+          by: :string,
+          check: :boolean,
+          reapprove: :boolean,
+          narrow: :boolean
+        ]
       )
 
     actor = Gatehouse.Actor.current()
     check? = opts[:check] || false
+
+    if opts[:narrow] &&
+         (actor in [:agent, :runner] or (opts[:by] || "person") != "person" or length(names) != 1),
+       do:
+         refuse(
+           "--narrow is a person's approval of one change; GATEHOUSE_ACTOR is #{actor}",
+           "approve.narrow_actor"
+         )
 
     if check? and opts[:commit],
       do: refuse("--check writes nothing, so it takes no --commit", "approve.usage")
@@ -79,7 +104,8 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
            actor: actor,
            commit: opts[:commit] || false,
            check: check?,
-           reapprove: opts[:reapprove] || false
+           reapprove: opts[:reapprove] || false,
+           narrow: opts[:narrow] || false
          ) do
       {:ok, result} -> report(result, check?)
       {:error, reason} -> refuse(reason, "approve.usage")
