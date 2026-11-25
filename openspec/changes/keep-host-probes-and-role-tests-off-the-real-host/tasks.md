@@ -7,7 +7,7 @@ starts (`deployment/FR-258`, `deployment/FR-295`). `0ee6d3041`
 timer and the mirror's `post-receive` request; the loop_host role now
 deletes them, so no host has a `PathChanged` to check.
 
-- [ ] 1.1 Write the test first in
+- [x] 1.1 Write the test first in
   `packages/lagrange_host/test/host_converge_loop_probe_test.exs`
   with fixture user units for one prepush mirror: a
   `lagrange-green-full.service` whose `ExecStart` names another
@@ -19,6 +19,9 @@ deletes them, so no host has a `PathChanged` to check.
   `systemctl --user show` call per mirror. Verify the four cases.
   Oracle: a probe that checks only that the timer is enabled passes
   `ok` and fails the wrong-mirror case.
+  Verified: the five new tests red first (no `proof` spec, no `systemctl` call), then `host_converge_loop_probe_test.exs` 8 passed; `shellcheck priv/bin/probe-loop.sh` clean. A row with `prepush: true` sends `proof|REPO|MIRROR`; the script reads `lagrange-green-full.service` and `timers.target` in one `systemctl --user show`.
+  Fault-injection: the mirror comparison in the `proof)` case of `probe-loop.sh` never fails.
+  Caught-by: `host_converge_loop_probe_test.exs` "a service on another mirror fails naming both mirrors".
 - [ ] 1.2 Make `mix lagrange.loop status` show a failing row. Verify
   with a status test over the same fixture (a
   `lagrange-green-full.service` naming another mirror) that the
