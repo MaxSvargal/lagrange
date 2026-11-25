@@ -64,11 +64,13 @@ defmodule Gatehouse.OpenSpec.IdClaims do
 
   @doc """
   Claims `id` for `branch` on `remote`: `:ok`, `:taken` when a ref already
-  holds it, or `:error` when the remote does not answer.
+  holds it, or `:error` when the remote does not answer. The claim also holds
+  `locks`, one a line.
   """
-  @spec claim(Path.t(), String.t(), String.t(), String.t(), String.t()) :: :ok | :taken | :error
-  def claim(root, remote, id, branch, prefix \\ @prefix) do
-    with {:ok, sha} <- blob(root, branch),
+  @spec claim(Path.t(), String.t(), String.t(), String.t(), String.t(), [String.t()]) ::
+          :ok | :taken | :error
+  def claim(root, remote, id, branch, prefix \\ @prefix, locks \\ []) do
+    with {:ok, sha} <- blob(root, branch, locks),
          {:ok, _} <- git(root, ["push", "-q", remote, "#{sha}:#{prefix}#{id}"]) do
       :ok
     else
@@ -91,8 +93,8 @@ defmodule Gatehouse.OpenSpec.IdClaims do
 
   @doc """
   The claim on `id`: its object `sha`, `branch`, `host`, the claimant's
-  `root`, `time` (nil when unreadable) and OS `pid` (nil when the claim
-  predates it), or nil when there is none or the remote does not answer.
+  `root`, `time` (nil when unreadable), OS `pid` (nil when the claim
+  predates it) and `locks`, or nil when there is none or the remote does not answer.
   """
   @spec info(Path.t(), String.t(), String.t(), String.t()) :: map() | nil
   def info(root, remote, id, prefix \\ @prefix) do
@@ -113,7 +115,8 @@ defmodule Gatehouse.OpenSpec.IdClaims do
         host: host,
         root: Enum.at(rest, 0),
         time: time(Enum.at(rest, 1)),
-        pid: Enum.at(rest, 3)
+        pid: Enum.at(rest, 3),
+        locks: Enum.drop(rest, 4)
       }
     else
       _ -> nil
@@ -129,14 +132,14 @@ defmodule Gatehouse.OpenSpec.IdClaims do
 
   @doc """
   Replaces the claim on `id`, which must still be the object `sha`, with
-  one for `branch`: `:ok`, `:taken` when the ref moved, or `:error`.
+  one for `branch` and `locks`: `:ok`, `:taken` when the ref moved, or `:error`.
   """
-  @spec replace(Path.t(), String.t(), String.t(), String.t(), String.t(), String.t()) ::
+  @spec replace(Path.t(), String.t(), String.t(), String.t(), String.t(), String.t(), [String.t()]) ::
           :ok | :taken | :error
-  def replace(root, remote, id, branch, sha, prefix \\ @prefix) do
+  def replace(root, remote, id, branch, sha, prefix \\ @prefix, locks \\ []) do
     ref = prefix <> id
 
-    with {:ok, new} <- blob(root, branch),
+    with {:ok, new} <- blob(root, branch, locks),
          {:ok, _} <-
            git(root, ["push", "-q", "--force-with-lease=#{ref}:#{sha}", remote, "#{new}:#{ref}"]) do
       :ok
@@ -169,14 +172,13 @@ defmodule Gatehouse.OpenSpec.IdClaims do
 
   # A blob that differs per claimant: pushing one object twice would
   # succeed twice.
-  defp blob(root, branch) do
+  defp blob(root, branch, locks) do
     {host, _} = System.cmd("hostname", [])
     nonce = Base.encode16(:crypto.strong_rand_bytes(8))
     time = DateTime.utc_now() |> DateTime.to_iso8601()
 
-    text =
-      Enum.join([branch, String.trim(host), Path.expand(root), time, nonce, System.pid()], "\n") <>
-        "\n"
+    claimant = [branch, String.trim(host), Path.expand(root), time, nonce, System.pid()]
+    text = Enum.join(claimant ++ locks, "\n") <> "\n"
 
     file = Path.join(System.tmp_dir!(), "id-claim-#{nonce}")
 

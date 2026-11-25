@@ -90,7 +90,8 @@ defmodule Lagrange.Loop.Locks do
   end
 
   @doc """
-  The claim of `change` under `root` (`coding-loop/FR-402`): a `path:` lock
+  The claim of `change` under `root` (`coding-loop/FR-402`): its contract's
+  locks, a `path:` lock
   for each path its open tasks name, a `path:` lock for the tree of each
   contract app of an open task that names none, and a `req:` lock for each
   requirement its spec deltas modify, remove or rename. Added
@@ -105,7 +106,22 @@ defmodule Lagrange.Loop.Locks do
           path <- if(written(task) == [], do: app_trees(root, task.apps), else: written(task)),
           do: "path:" <> String.trim_trailing(path, "/")
 
-    Enum.uniq(paths ++ requirements(root, change))
+    Enum.uniq(paths ++ requirements(root, change) ++ contract_locks(root, change))
+  end
+
+  defp contract_locks(root, change) do
+    settings = Gatehouse.OpenSpec.settings(root)
+    dir = Path.join(["openspec", "changes", change])
+    of_change(root, %{dir: dir, metadata: metadata(Path.join(root, dir))}, settings)
+  end
+
+  defp metadata(dir) do
+    with {:ok, text} <- File.read(Path.join(dir, ".openspec.yaml")),
+         {:ok, metadata} <- Gatehouse.OpenSpec.Metadata.parse(text) do
+      metadata
+    else
+      _ -> %{}
+    end
   end
 
   defp written(task), do: Enum.filter(task.paths, &String.contains?(&1, "/"))

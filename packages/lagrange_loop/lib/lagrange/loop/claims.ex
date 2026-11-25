@@ -10,6 +10,7 @@ defmodule Lagrange.Loop.Claims do
   @moduledoc tier: :internal
 
   alias Gatehouse.OpenSpec.IdClaims
+  alias Lagrange.Loop.Locks
 
   @prefix "refs/claims/"
   @lapse 3600
@@ -20,39 +21,47 @@ defmodule Lagrange.Loop.Claims do
 
   @doc "The live claims of `root`'s remote with their holders, `%{change => holder}`; none when it does not answer."
   @spec read(Path.t()) :: %{String.t() => String.t()}
-  def read(root) do
+  def read(root), do: for(c <- live(root), into: %{}, do: {c.change, c.holder})
+
+  @doc """
+  The live claims of `root`'s remote with their holders and the locks they
+  hold (`coding-loop/FR-402`), by change; none when it does not answer.
+  """
+  @spec live(Path.t()) :: [%{change: String.t(), holder: String.t(), locks: [Locks.lock()]}]
+  def live(root) do
     with remote when is_binary(remote) <- IdClaims.remote(root),
          {:ok, infos} <- IdClaims.infos(root, remote, @prefix) do
-      for {change, info} <- infos,
+      for {change, info} <- Enum.sort(infos),
           not lapsed?(info),
-          into: %{},
-          do: {change, holder(info)}
+          do: %{change: change, holder: holder(info), locks: info.locks}
     else
-      _ -> %{}
+      _ -> []
     end
   end
 
   @doc """
   Claims `change` for `claimant`: `:ok` (also when the claimant already
   holds it or the root has no claims remote), `{:taken, holder}`, or
-  `:error` when the remote does not answer.
+  `:error` when the remote does not answer. The ref holds `locks`, the
+  change's claim under `root` by default.
   """
-  @spec claim(Path.t(), String.t(), String.t()) :: :ok | {:taken, String.t()} | :error
-  def claim(root, change, claimant) do
+  @spec claim(Path.t(), String.t(), String.t(), [Locks.lock()] | nil) ::
+          :ok | {:taken, String.t()} | :error
+  def claim(root, change, claimant, locks \\ nil) do
     case IdClaims.remote(root) do
       nil -> :ok
-      remote -> claim(root, remote, change, claimant)
+      remote -> claim(root, remote, change, claimant, locks || Locks.claim(root, change))
     end
   end
 
-  defp claim(root, remote, change, claimant) do
-    case IdClaims.claim(root, remote, change, claimant, @prefix) do
-      :taken -> held(root, remote, change, claimant)
+  defp claim(root, remote, change, claimant, locks) do
+    case IdClaims.claim(root, remote, change, claimant, @prefix, locks) do
+      :taken -> held(root, remote, change, claimant, locks)
       result -> result
     end
   end
 
-  defp held(root, remote, change, claimant) do
+  defp held(root, remote, change, claimant, locks) do
     case IdClaims.info(root, remote, change, @prefix) do
       nil ->
         :error
@@ -61,11 +70,11 @@ defmodule Lagrange.Loop.Claims do
         holder = holder(info)
 
         cond do
-          mine?(holder, claimant) ->
+          mine?(holder, claimant) and info.locks == locks ->
             :ok
 
-          lapsed?(info) ->
-            case IdClaims.replace(root, remote, change, claimant, info.sha, @prefix) do
+          mine?(holder, claimant) or lapsed?(info) ->
+            case IdClaims.replace(root, remote, change, claimant, info.sha, @prefix, locks) do
               :taken -> {:taken, holder}
               result -> result
             end
