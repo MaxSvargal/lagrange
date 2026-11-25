@@ -530,5 +530,62 @@ Target: `Lagrange.Engine.Flow.Dsl.Choice`
 
 
 
+## verification
+The laws the flow's steps keep.
+
+### Nested DSLs
+ * [compensates](#verification-compensates)
+
+
+### Examples
+```
+verification do
+  compensates :reserve
+end
+```
+
+
+
+
+### verification.compensates
+```elixir
+compensates step
+```
+
+
+Running the step and its compensation, over a drawn sequence of inputs, leaves the state before it (`verification/FR-1244`).
+
+
+
+### Examples
+```
+compensates :reserve, input: {Stock.Generators, :reserve}, over: [Stock]
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`step`](#verification-compensates-step){: #verification-compensates-step .spark-required} | `atom` |  | The step that declares a compensation. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`input`](#verification-compensates-input){: #verification-compensates-input } | `any` |  | A `{Module, :fun}` answering a generator of the flow's input; `%{}` when absent. |
+| [`over`](#verification-compensates-over){: #verification-compensates-over } | `atom \| list(atom)` |  | The domains or resources whose tenant rows are the state; every domain of the flow's application when absent. |
+
+
+
+
+
+### Introspection
+
+Target: `Lagrange.Engine.Flow.Dsl.Compensates`
+
+
+
+
 
 <style type="text/css">.spark-required::after { content: "*"; color: red !important; }</style>
