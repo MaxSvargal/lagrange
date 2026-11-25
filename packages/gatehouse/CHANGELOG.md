@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A heavy run inside a lane run publishes its lane board beside its seat's record every 5 s (`Gatehouse.HeavyRun.Board`), and the heavy-run queue starts its next run beside a holder with no waiting lane, at most two running ones and at least half the seat's cores idle, under the load ceiling and one guest at a time (`testing/FR-1512`). `mix gatehouse.heavy status` ends the guest's line with `guest of LABEL, pid N`. Under `GATEHOUSE_HOST_HEAVY_RUNS` a guest needs a free host seat, and a guest whose holder ended counts as one of `GATEHOUSE_HEAVY_RUNS`.
 - `mix gatehouse.remote GATE --detach` cancels, once its seat has started the new run, the earlier detached run this repository started there for the same gate and branch, and names it superseded (`testing/FR-1506`); runs are recorded in `<git-common-dir>/gatehouse/remote_detached.tsv`.
 - `mix gatehouse.deps_audit` reports each retired package or advisory `deps.accepted` does not name, with the writer that clears it, and passes (`testing/FR-297`): a third-party update never blocks a release. `Gatehouse.DepsAudit.report/5` answers them under `advisories`; `failing` keeps only a `deps.accepted` row without a package and a reason.
 - `mix gatehouse.ladder --check` reports each `Code.require_file` line of `mix.exs`, which loads gate code before the seat's door can admit the run, and exits 1 naming the `gatehouse.door` alias form (`gates/FR-058`).

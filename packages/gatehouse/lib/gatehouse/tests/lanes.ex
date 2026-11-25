@@ -487,6 +487,22 @@ defmodule Gatehouse.Tests.Lanes do
     end
   end
 
+  # testing/FR-1512: the board of the `pids` lanes over the pool `slots`, nil
+  # without its status. Public for its test.
+  @doc false
+  def lane_board(slots, pids) do
+    case pool_status(slots) do
+      %{held: held, reading: reading} ->
+        pending = Enum.filter(pids, &Process.alive?/1)
+        running = Enum.count(pending, &(&1 in held))
+        idle = with {idle, _owed} <- reading, do: idle
+        %{running: running, waiting: length(pending) - running, idle: idle}
+
+      _none ->
+        nil
+    end
+  end
+
   defp names([]), do: "none"
   defp names(lanes), do: Enum.map_join(lanes, ", ", &elem(&1, 0))
 
@@ -672,38 +688,43 @@ defmodule Gatehouse.Tests.Lanes do
     # Every take is in the pool's mailbox now, so this withdraws the ones a stop beat.
     if not keep_going? and :atomics.get(stop, 1) != 0, do: withdraw_waiters(waiters, slots)
 
-    statuses =
-      runs
-      |> Enum.map(fn {name, _log, task} -> {name, task} end)
-      |> await_side_by_side(slots, started, [])
-      |> Map.new()
+    lane_pids = for {_name, _log, task} <- runs, do: task.pid
 
-    if board, do: raise_dir_failures(board)
-
-    # testing/FR-1302: reruns alone in the order the lanes failed; under the
-    # stop rule none after the first test that fails alone.
+    # testing/FR-1512: the board while the lanes run, and while only their reruns do.
     {statuses, rerun_stop, not_rerun} =
-      lanes
-      |> failure_order(statuses)
-      |> Enum.reduce({statuses, nil, []}, fn name, {statuses, rerun_stop, not_rerun} ->
-        index = Enum.find_index(lanes, &(elem(&1, 0) == name))
+      Gatehouse.HeavyRun.Board.publishing(fn -> lane_board(slots, lane_pids) end, fn ->
+        statuses =
+          runs
+          |> Enum.map(fn {name, _log, task} -> {name, task} end)
+          |> await_side_by_side(slots, started, [])
+          |> Map.new()
 
-        if rerun_stop do
-          log = File.read!(Path.join(dir, "#{name}.log"))
-          {statuses, rerun_stop, not_rerun ++ for(test <- failed_names(log), do: {test, name})}
-        else
-          status =
-            retry_failures(
-              assigned(partitions, index, Enum.at(lanes, index)),
-              table,
-              {root, dir, lane_tmp(dir, index)},
-              reruns,
-              statuses[name]
-            )
+        if board, do: raise_dir_failures(board)
 
-          stops? = not keep_going? and match?({:fails_alone, _, _}, status)
-          {Map.put(statuses, name, status), if(stops?, do: name), not_rerun}
-        end
+        # testing/FR-1302: reruns alone in the order the lanes failed; under the
+        # stop rule none after the first test that fails alone.
+        lanes
+        |> failure_order(statuses)
+        |> Enum.reduce({statuses, nil, []}, fn name, {statuses, rerun_stop, not_rerun} ->
+          index = Enum.find_index(lanes, &(elem(&1, 0) == name))
+
+          if rerun_stop do
+            log = File.read!(Path.join(dir, "#{name}.log"))
+            {statuses, rerun_stop, not_rerun ++ for(test <- failed_names(log), do: {test, name})}
+          else
+            status =
+              retry_failures(
+                assigned(partitions, index, Enum.at(lanes, index)),
+                table,
+                {root, dir, lane_tmp(dir, index)},
+                reruns,
+                statuses[name]
+              )
+
+            stops? = not keep_going? and match?({:fails_alone, _, _}, status)
+            {Map.put(statuses, name, status), if(stops?, do: name), not_rerun}
+          end
+        end)
       end)
 
     Agent.stop(partitions)

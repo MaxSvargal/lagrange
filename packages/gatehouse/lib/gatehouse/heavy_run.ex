@@ -14,10 +14,12 @@ defmodule Gatehouse.HeavyRun do
   (`Gatehouse.HeavyRun.DockerDisk`, `testing/FR-945`). Under
   `GATEHOUSE_HOST_HEAVY_RUNS` a run alone then takes one of that many seats
   shared by every product on the host, from `GATEHOUSE_HOST_HEAVY_PORT` (47000)
-  down, their records in `/tmp` (`testing/FR-1231`).
+  down, their records in `/tmp` (`testing/FR-1231`). A queued run may start
+  beside a holder that left its seat idle, on the guest port below the seats
+  (`testing/FR-1512`).
   """
 
-  alias Gatehouse.HeavyRun.{Bound, DockerDisk, Records, Turns}
+  alias Gatehouse.HeavyRun.{Board, Bound, DockerDisk, Records, Turns}
   alias Gatehouse.Seat
 
   @port 47_047
@@ -40,7 +42,7 @@ defmodule Gatehouse.HeavyRun do
   @doc false
   @spec hold(String.t(), (-> result), keyword()) :: result when result: term()
   def hold(label, fun, opts \\ []) do
-    if inside() do
+    if inside() != nil do
       fun.()
     else
       opts = Keyword.put_new_lazy(opts, :limit, &wait_limit/0)
@@ -70,8 +72,8 @@ defmodule Gatehouse.HeavyRun do
   """
   @spec turn(String.t(), (-> result)) :: result when result: term()
   def turn(label, fun) do
-    if seat = inside() do
-      locked(turn_ports(seat), label, [], fn _token ->
+    if inside = inside() do
+      locked(turn_ports(elem(inside, 0)), label, [], fn _token ->
         DockerDisk.check!()
         fun.()
       end)
@@ -94,9 +96,33 @@ defmodule Gatehouse.HeavyRun do
   """
   @spec admit(String.t()) :: {:ok, String.t(), (-> :ok)} | {:busy, pos_integer()}
   def admit(label) do
-    with {:ok, {socket, port}} <- admit_seat(),
-         {:ok, host} <- admit_host(socket) do
-      token = Records.write(port, label)
+    with {:ok, seat} <- admit_seat(), do: admit_on(seat, label, %{})
+  end
+
+  @doc """
+  Takes a seat for `label` beside a holder that leaves its seat idle
+  (`testing/FR-1512`), as `admit/1` answers with that holder's record, or
+  `:none`. With the guest port the seats hold one run more than their count,
+  so one guest runs at a time; under a host bound it needs a free host seat.
+  """
+  @spec admit_guest(String.t()) :: {:ok, String.t(), (-> :ok), map()} | :none
+  def admit_guest(label) do
+    ports = seats() ++ [guest_port()]
+
+    with {_port, holder} <- Enum.find(Records.held(), &(elem(&1, 0) in ports and idle?(&1))),
+         {_socket, _port} = seat <- Enum.find_value(ports, &seize/1),
+         {:ok, token, release} <- admit_on(seat, label, %{guest: true}) do
+      {:ok, token, release, holder}
+    else
+      _ -> :none
+    end
+  end
+
+  defp idle?({port, record}), do: record != nil and Board.idle?(port, record)
+
+  defp admit_on({socket, port}, label, extra) do
+    with {:ok, host} <- admit_host(socket) do
+      token = Records.write(port, label, extra)
       host_port = host && elem(host, 1)
       if host_port, do: Records.write(host_port, label)
 
@@ -113,8 +139,8 @@ defmodule Gatehouse.HeavyRun do
   end
 
   defp admit_seat do
-    case Enum.find_value(seats(), &seize/1) do
-      nil -> {:busy, hd(seats())}
+    case Enum.find_value(open(seats()), &seize/1) do
+      nil -> {:busy, if(alone?(), do: guest_port(), else: hd(seats()))}
       seat -> {:ok, seat}
     end
   end
@@ -150,7 +176,7 @@ defmodule Gatehouse.HeavyRun do
   def waits? do
     inside() == nil and
       (Enum.any?(Seat.waiters(seat_opts()), &(&1["scope"] == scope())) or
-         not Enum.any?(seats(), &free?/1) or host_full?())
+         not Enum.any?(open(seats()), &free?/1) or host_full?())
   end
 
   @doc """
@@ -158,7 +184,7 @@ defmodule Gatehouse.HeavyRun do
   (`testing/FR-1408`). It looks at each seat and takes none.
   """
   @spec seat_free?() :: boolean()
-  def seat_free?, do: Enum.any?(seats(), &free?/1) and not host_full?()
+  def seat_free?, do: Enum.any?(open(seats()), &free?/1) and not host_full?()
 
   defp host_full? do
     case Records.host_seats() do
@@ -324,12 +350,14 @@ defmodule Gatehouse.HeavyRun do
   end
 
   defp take(ports, label, noted, wait) do
-    case if(first?(wait.ticket), do: Enum.find_value(ports, &seize/1)) do
+    open = open(ports)
+
+    case if(first?(wait.ticket), do: Enum.find_value(open, &seize/1)) do
       nil ->
         if wait.limit && wait.clock.() - wait.started >= wait.limit do
           :ran_out
         else
-          noted = note(ports, label, noted)
+          noted = note(if(open == [], do: [guest_port()], else: ports), label, noted)
           wait.sleep.(@retry_ms)
           take(ports, label, noted, wait)
         end
@@ -439,21 +467,36 @@ defmodule Gatehouse.HeavyRun do
 
   defp alive?(pid), do: Records.alive?(pid)
 
-  defp inside, do: Enum.find(seats(), &inside?/1)
+  @doc false
+  @spec inside() :: {pos_integer(), String.t()} | nil
+  def inside, do: Enum.find_value(seats() ++ [guest_port()], &inside_at/1)
 
-  defp inside?(seat) do
+  defp inside_at(seat) do
     with token when is_binary(token) <- System.get_env(@inside_env),
          %{"token" => ^token} <- Records.read(seat),
          {:error, :eaddrinuse} <- listen(seat) do
-      true
+      {seat, token}
     else
       {:ok, socket} ->
         :gen_tcp.close(socket)
-        false
+        nil
 
       _ ->
-        false
+        nil
     end
+  end
+
+  @doc false
+  @spec guest_port() :: pos_integer()
+  def guest_port, do: port() - 2 * runs()
+
+  # The ports of `ports` a run may take. A guest whose holder ended counts as
+  # a run, so the last free seat is not one while it runs (`testing/FR-935`).
+  defp open(ports), do: if(ports == seats() and alone?(), do: [], else: ports)
+
+  defp alone? do
+    match?(%{"guest" => true}, Records.read(guest_port())) and not free?(guest_port()) and
+      Enum.count(seats(), &free?/1) == 1
   end
 
   @doc false
