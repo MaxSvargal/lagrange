@@ -1134,7 +1134,12 @@ defmodule Lagrange.Loop.Watch do
   @oom "Failed with result 'oom-kill'"
   @unit "lagrange-loop-"
   @answer_unit "lagrange-answer-"
-  @restart ["RestartForceExitStatus=75", "StartLimitBurst=4", "StartLimitIntervalSec=infinity"]
+  @wait_ran_out 75
+  @restart [
+    "RestartForceExitStatus=#{@wait_ran_out}",
+    "StartLimitBurst=4",
+    "StartLimitIntervalSec=infinity"
+  ]
   @passed ~w(PATH HOME MIX_ENV LAGRANGE_LOOP_HOST LAGRANGE_LOOP_DATABASE_URL GATEHOUSE_ACTOR)
 
   # `{ran, resume, exhausted}`: the changes a code loop ran, refused loops aside
@@ -2003,19 +2008,26 @@ defmodule Lagrange.Loop.Watch do
       loop.kind,
       loop.changes,
       loop,
-      opts ++ from ++ depends ++ stalled ++ [loop: loop]
+      opts ++ from ++ depends ++ stalled ++ [loop: loop],
+      true
     )
   end
 
   # `coding-loop/FR-324`: the crash records its class and the code identity the
-  # run held; `:runner` and `:identity` are seams for tests.
-  defp guarded(root, kind, changes, loop, opts) do
+  # run held; `:runner` and `:identity` are seams for tests. In a unit, a wait
+  # that ran out (`coding-loop/FR-012`) ends the unit with 75 for its
+  # `RestartForceExitStatus=75` to start it again, and is no crash
+  # (`coding-loop/FR-670`).
+  defp guarded(root, kind, changes, loop, opts, unit? \\ false) do
     {runner, opts} = Keyword.pop(opts, :runner, &run/4)
     {identity, opts} = Keyword.pop_lazy(opts, :identity, &Crashes.identity/0)
 
     try do
       runner.(root, kind, changes, opts)
     catch
+      :exit, {:shutdown, @wait_ran_out} = wait when unit? ->
+        exit(wait)
+
       how, reason when how in [:error, :exit] ->
         error = Exception.format(how, reason, __STACKTRACE__)
 
