@@ -11,8 +11,15 @@
 
 ## 2. The intake
 
-- [ ] 2.1 After 1.1, write `coding-loop/FR-599/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/watch_train_intake_test.exs`, over a local bare mirror and a lander step runner that passes or fails by branch; red on the base, where no `train/` head is read. Then add the intake of design D2 and `land: [intake:]`. Oracle: an intake that keys the inbox item by change alone opens a second item in S2 after a new head; one that leaves the branch fails S1's last check. {tokens: 90000}
+- [x] 2.1 After 1.1, write `coding-loop/FR-599/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/watch_train_intake_test.exs`, over a local bare mirror and a lander step runner that passes or fails by branch; red on the base, where no `train/` head is read. Then add the intake of design D2 and `land: [intake:]`. Oracle: an intake that keys the inbox item by change alone opens a second item in S2 after a new head; one that leaves the branch fails S1's last check. {tokens: 90000}
   Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/watch_train_intake_test.exs` green, S1 and S2 red on the base.
+  Verified 2026-11-25 (carried from `land/train-1121L-1122` 03a45ab8a): 3 tests green, 6 with `watch_lander_test.exs`; after 1.1 and before the intake, S1, S2 and the trailer test failed (no `train/` head queued). S2 asserts step `prepush` under SCR-001, proposed here, not yet decided.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/train.ex -- `returned/3` keyed the inbox item `train:CHANGE` instead of `train:BRANCH:HEAD`
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/watch_train_intake_test.exs:93 -- "coding-loop/FR-599/S2 a returned lane opens one item" (no second item after a new head)
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/train.ex -- `drop/3` no longer deleted the branch on the mirror
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/watch_train_intake_test.exs:59 -- "coding-loop/FR-599/S1 a pushed lane is queued and landed" (line 77, `train/x` still on the mirror)
+  Decision: S2 asserts the step `prepush`, the lander step whose tests fail; the scenario's `test` is no lander step (SCR `scr/001-the-lander-names-no-step-test.md`).
+  Decision: the intake pushes a landed merge to the mirror's `main` and `green` in one atomic fast-forward push, since the lander ran `prepush` on that tree; a refused push opens the item as a return at step `push`.
 
 ## 3. Green and the forward
 
