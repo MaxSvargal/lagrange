@@ -14,7 +14,7 @@ defmodule Lagrange.Loop.Test.World do
 
   alias Lagrange.Loop.{Watch, Worktree}
   alias Lagrange.Loop.Store.{Event, Loop}
-  alias Lagrange.Loop.Test.ScriptedAgent
+  alias Lagrange.Loop.Test.{ScriptedAgent, WorldCoder}
 
   # A loop clone (the fixture checkout, detached) and a person's clone of a
   # bare mirror whose `main` and `green` start at the fixture; an observer
@@ -54,7 +54,10 @@ defmodule Lagrange.Loop.Test.World do
       blocked: %{},
       block: Keyword.get(opts, :block, []),
       gate: Keyword.get(opts, :gate, :answers),
-      unit: Keyword.get(opts, :unit, &run_unit/2)
+      unit: Keyword.get(opts, :unit, &run_unit/2),
+      ticker: Keyword.get(opts, :watch, :real),
+      log: elem(Elixir.Agent.start_link(fn -> [] end), 1),
+      bounds: %{bound: Keyword.get(opts, :bound, :infinity)}
     }
   end
 
@@ -118,12 +121,52 @@ defmodule Lagrange.Loop.Test.World do
         60_000 -> flunk("tick #{w.tick} did not end")
       end
 
+    if w.ticker == :every, do: start_again(w, decision)
+
     new = units(w) -- w.runs
     w = Enum.reduce(new, %{w | watch: {pid, ref}, runs: w.runs ++ new}, &launch(&2, &1))
     invariants!(w, decision)
+    check!(w, w.bounds)
     night(w)
     w
   end
+
+  # The watch stub of `coding-loop/FR-307/S3`: every change a loop of an
+  # earlier tick still holds gets one more loop record and an active unit,
+  # whose run is not played.
+  defp start_again(w, decision) do
+    for %{loop: l} <- Watch.live(w.root), short(l) in w.runs do
+      loop =
+        Ash.create!(
+          Loop,
+          %{
+            repo_root: w.root,
+            changes: l.changes,
+            base: l.base,
+            kind: l.kind,
+            commit: decision.commit,
+            locks: l.locks
+          },
+          action: :start
+        )
+
+      Ash.create!(
+        Event,
+        %{
+          loop_id: loop.id,
+          repo_root: w.root,
+          change: hd(l.changes),
+          kind: "watch_started",
+          data: %{"commit" => decision.commit, "kind" => l.kind, "changes" => l.changes}
+        },
+        action: :record
+      )
+
+      File.write!(Path.join([w.bin, "units", "lagrange-loop-" <> short(loop)]), "active\n")
+    end
+  end
+
+  defp short(loop), do: String.slice(loop.id, 0, 8)
 
   defp stop_watch(%{watch: nil} = w), do: w
 
@@ -179,14 +222,13 @@ defmodule Lagrange.Loop.Test.World do
         }
       end
 
+    log = {w.log, loop.changes}
+    reviewer = Enum.map(loop.changes, fn _ -> verdict("pass") end)
+
     [
-      agent: ScriptedAgent,
-      agent_opts: [script: ScriptedAgent.start(steps)],
-      review: [
-        agent_opts: [
-          script: ScriptedAgent.start(Enum.map(loop.changes, fn _ -> verdict("pass") end))
-        ]
-      ],
+      agent: WorldCoder,
+      agent_opts: [script: ScriptedAgent.start(steps), log: log],
+      review: [agent_opts: [script: ScriptedAgent.start(reviewer), log: log]],
       check: gate(test, run, w.gate),
       prepare: false,
       preflight: [validate: fn _root, _change -> :ok end],
@@ -324,6 +366,41 @@ defmodule Lagrange.Loop.Test.World do
 
   defp holds!(w, false, name, a, b),
     do: flunk("invariant broken after tick #{w.tick}: #{name} (#{a} #{b})")
+
+  @doc """
+  The bounds of `coding-loop/FR-307` after a tick: fails, naming the change
+  and the figure, when a change has two live loops or the world's coders
+  (`Lagrange.Loop.Test.WorldCoder`) reported more tokens than `bound:`.
+  """
+  def check!(w, bounds) do
+    live = Loop |> Ash.Query.for_read(:live, %{repo_root: w.root}) |> Ash.read!()
+
+    for {change, [_, _ | _] = runs} <-
+          Enum.group_by(
+            for(l <- live, c <- l.changes, do: {c, short(l)}),
+            &elem(&1, 0),
+            &elem(&1, 1)
+          ) do
+      broken!(w, "change #{change} has #{length(runs)} live loops: #{Enum.join(runs, ", ")}")
+    end
+
+    turns = Elixir.Agent.get(w.log, & &1)
+    spent = turns |> Enum.map(& &1.spent) |> Enum.sum()
+
+    if over?(spent, bounds[:bound]),
+      do:
+        broken!(
+          w,
+          "the coder reported #{spent} tokens since the scenario began, over its bound #{bounds[:bound]}"
+        )
+
+    :ok
+  end
+
+  defp over?(_figure, :infinity), do: false
+  defp over?(figure, bound), do: figure > bound
+
+  defp broken!(w, text), do: flunk("check failed after tick #{w.tick}: #{text}")
 
   defp ancestor?(dir, a, b),
     do: match?({:ok, _}, git(dir, ["merge-base", "--is-ancestor", a, b]))

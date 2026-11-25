@@ -7,9 +7,12 @@
 
 ## 2. The invariants
 
-- [ ] 2.1 Write `coding-loop/FR-307/S3` first in `packages/lagrange_loop/test/lagrange/loop/simulation_test.exs`: a watch stub that starts every startable change on each tick; red while `World.check!/2` does not exist. Then add `World.check!/2` with the live-loop and token checks by design D2 and call it after every tick in `World`. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/simulation_test.exs test/lagrange/loop/topology_test.exs`. {tokens: 30000}
+- [x] 2.1 Write `coding-loop/FR-307/S3` first in `packages/lagrange_loop/test/lagrange/loop/simulation_test.exs`: a watch stub that starts every startable change on each tick; red while `World.check!/2` does not exist. Then add `World.check!/2` with the live-loop and token checks by design D2 and call it after every tick in `World`. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/simulation_test.exs test/lagrange/loop/topology_test.exs`. {tokens: 30000}
   Fault-injection plan: make `check!/2` group loops by loop id instead of change; S3 passes when it must fail.
   Oracle: a world with two live loops of one change fails `check!/2`, one with two live loops of two changes passes.
+  Verified: S3 red before `check!/2` (no AssertionError raised), then `simulation_test.exs` 3 passed and `topology_test.exs` 8 passed. The figures come from `Lagrange.Loop.Test.WorldCoder` (SCR-001).
+  Fault-injection: `World.check!/2` groups live loops by loop id instead of change.
+  Caught-by: `simulation_test.exs` "checker: a watch that starts a live change again fails naming the change and both loops" and "checker: two live loops of one change fail, of two changes hold".
 - [ ] 2.2 Write `coding-loop/FR-307/S4` first in `simulation_test.exs`; red while `check!/2` counts neither parks nor prompt sizes. Then add the park and input-cap checks by design D2, with `ScriptedAgent` logging each prompt's size. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/simulation_test.exs`. {tokens: 30000}
   Fault-injection plan: count parks per run instead of per change; S4's park half passes when it must fail.
   Oracle: the prompt size is read from the bytes `ScriptedAgent` received, not from its scripted usage.
