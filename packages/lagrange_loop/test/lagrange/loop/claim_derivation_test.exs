@@ -10,7 +10,7 @@ defmodule Lagrange.Loop.ClaimDerivationTest do
 
   alias Lagrange.Loop.Locks
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defp change(root, name, tasks, spec \\ nil) do
     dir = Path.join([root, "openspec", "changes", name])

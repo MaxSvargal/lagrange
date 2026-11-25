@@ -157,7 +157,7 @@ defmodule Lagrange.Examples.MatrixTest do
   defp opts(extra),
     do: Keyword.merge([product: ExamplesProduct, gate: :prepush], extra)
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag scenario: "verification/FR-1234/S1"
   test "a loosened policy fails against the pinned row", %{tmp_dir: tmp} do
     loose = fx("LooseNote")
@@ -183,7 +183,7 @@ defmodule Lagrange.Examples.MatrixTest do
     refute Enum.any?(failures, &(&1 =~ ":owner"))
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag scenario: "verification/FR-1234/S3"
   test "a suspended company's create, once its check is removed, fails against its row",
        %{tmp_dir: tmp} do
@@ -196,7 +196,7 @@ defmodule Lagrange.Examples.MatrixTest do
     assert length(failures) == 2
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag scenario: "verification/FR-1234/S4"
   test "a loosening without a change tail is not written", %{tmp_dir: tmp} do
     loose = fx("LooseNote")
@@ -215,7 +215,7 @@ defmodule Lagrange.Examples.MatrixTest do
     refute File.read!(path) == before
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag scenario: "verification/FR-1234/S5"
   test "a written example replaces one cell, the others stay derived", %{tmp_dir: tmp} do
     note = fx("Note")

@@ -105,7 +105,7 @@ defmodule Lagrange.Examples.DerivedLockTest do
     result
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag scenario: "verification/FR-1236/S1"
   test "a removed constraint fails through the lock until its row names a change",
        %{tmp_dir: tmp} do
@@ -124,7 +124,7 @@ defmodule Lagrange.Examples.DerivedLockTest do
     assert :ok = Lock.check(path, [memo()], without_limit())
   end
 
-  @tag :tmp_dir
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag scenario: "verification/FR-1236/S2"
   test "a new forbid_if policy joins the lock when it is written", %{tmp_dir: tmp} do
     path = Path.join(tmp, "derived.lock")
