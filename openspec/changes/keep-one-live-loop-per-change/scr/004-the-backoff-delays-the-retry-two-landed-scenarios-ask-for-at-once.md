@@ -1,6 +1,6 @@
 # SCR-004: coding-loop/FR-302 delays the retry that coding-loop/FR-273/S1 asks for in the same tick
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; the backoff counts only failed loops that the landed restart rules do not already pace.
 
@@ -76,6 +76,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person
+Date: 2026-11-25
+Rationale: as recommended. It keeps the id `coding-loop/FR-302` that `queue-answers-for-the-supervised-loop` cites, where withdrawing it would leave that citation dangling.

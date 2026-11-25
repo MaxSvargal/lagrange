@@ -1,6 +1,6 @@
 # SCR-003: coding-loop/FR-301 faults the running run that coding-loop/FR-381 keeps and resumes
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; the lapse sweep reaps the loop and leaves its running run to the pass of `coding-loop/FR-381`.
 
@@ -64,8 +64,18 @@ Capabilities affected: coding-loop
 
 - Drop FR-381's resume. Rejected: it landed to keep the work of a killed unit.
 
+## Accepted text
+
+> - stop the loop's unit;
+> - finish the loop `failed` with an `orphaned` event naming the holder,
+>   the last renewal and the reason `lease lapsed`, and keep and fault no
+>   run itself: the pass of `coding-loop/FR-381` then keeps each running
+>   run's worktree diff under its ref and parks it on the orphan ask the
+>   watch answers once, and faults only a run it cannot park;
+> - give the loop's leases back.
+
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person
+Date: 2026-11-25
+Rationale: accepted with an amended text, recommended by lane scrdec-1125. `Lagrange.Loop.Reap` parks a no-ask run on the orphan ask only when its loop has an `orphaned` event (`packages/lagrange_loop/lib/lagrange/loop/reap.ex` line 160), so a new event kind `lease_lapsed` would leave the run to be faulted. The accepted text finishes the lapsed loop with an `orphaned` event naming the holder, the last renewal and `lease lapsed`, and keeps and faults no run itself; FR-381 does the rest.

@@ -50,6 +50,18 @@ existing lease. The `finish` action's `after_action` gives the loop's
 leases back when the new state is neither `running` nor `waiting`. This
 is the engine's one-active-run-per-thread rule: `waiting` is the
 engine's `awaiting_input`, and a parked run keeps its thread.
+
+A `waiting` loop keeps its leases only while one of its task runs waits
+or runs (SCR-002): on main `waiting` was a loop's last outcome, and no
+code moved the row again once its runs converged, were withdrawn or
+were reaped (110 of 174 waiting loops on `lagrange_loop_dev1` held no
+waiting run on 2026-11-25). Each watch tick settles such a loop first:
+it finishes it with the outcome of its newest run, which gives its
+leases back. A withdrawal of a loop's last waiting run settles it the
+same way. The watch starts at most one delivery per loop at a time, so
+a second answer of the same loop waits for the next tick after the
+first delivery ends, and `resume` never fences out a live delivery of
+its own loop.
 Alternatives:
 - An exclusion constraint on `loops` over `changes`. Rejected: Postgres
   has no GiST operator class for `text[]` overlap without an extension.
@@ -74,33 +86,47 @@ refused code.
 `start_refused` event with the change and holder and returns. The tick
 goes on to its next change.
 
-### D4. Loop as a state machine over `outcome`
+### D4. Loop states over a nil-able `outcome`
 
-`Loop` adds AshStateMachine with `state_attribute :outcome`, initial and
-default `:running`. Transitions: `park` from `:running` to `:waiting`,
-`resume` from `:waiting` to `:running`, and `finish` from `[:running,
-:waiting]` to the four terminal outcomes. Keeping the attribute's name
-keeps `status`, `log` and every `%{outcome: x}` call unchanged. `finish`
-takes `outcome` as an argument and calls `transition_state/1`. A
-wrapping change checks `AshStateMachine.possible_next_states/1` first.
-When the move is not allowed, it records `transition_refused`, with the
-loop, the from and to states and the action, and adds an error to the
-changeset, so the action returns `{:error, %Ash.Error.Invalid{}}` naming
-the move and writes nothing else. Callers use `Ash.update`, not
-`Ash.update!`, and log the error; this is how
-`lagrange_engine`'s `cancellation.ex` classifies a refused cancel. `live`
-filters `outcome in [:running, :waiting]`. `gc.ex` reads `:running`
-where it read nil.
+A running loop is stored with no outcome, and a row with no outcome
+reads as `running` (SCR-001). One database serves loops on several code
+versions: the RESHER loop's pin (6c7f0bad2) reads a live loop as
+`is_nil(outcome)`, so a row written `running` would read as finished
+there and every change it runs would start again each tick. `outcome`
+therefore stays nil-able with no default, and its `one_of` gains
+`:stopped`, the outcome of `coding-loop/FR-397`.
+
+AshStateMachine refuses a state attribute with `allow_nil?: true` (its
+`AddState` transformer), so `Loop` does not use it. A change module on
+`park`, `resume` and `finish` holds the allowed moves, reading nil as
+`running`: `park` from running to `:waiting`, `resume` from `:waiting`
+to running (nil), and `finish` from running or `:waiting` to
+`:converged`, `:stalled`, `:refused`, `:failed` or `:stopped`. Keeping
+the attribute's name keeps `status`, `log` and every `%{outcome: x}`
+call unchanged. When the move is not allowed, the change records
+`transition_refused`, with the loop, the from and to states and the
+action, and adds an error to the changeset, so the action returns
+`{:error, %Ash.Error.Invalid{}}` naming the move and writes nothing
+else. Callers use `Ash.update`, not `Ash.update!`, and log the error;
+this is how `lagrange_engine`'s `cancellation.ex` classifies a refused
+cancel. `live` filters a nil outcome, or `:waiting` with a task run that
+waits or runs (D1). `gc.ex` keeps reading nil as running.
+Alternative: write `running` and migrate old rows. Rejected: it blinds
+every loop on older code that shares the database until its pin moves.
 
 ### D5. Migration and old duplicates
 
-One migration:
-1. `UPDATE loops SET outcome = 'running' WHERE outcome IS NULL`, then
-   `NOT NULL DEFAULT 'running'`.
-2. Create `loop_leases`.
-3. Insert one lease per (repo_root, change) of each live loop, oldest
-   first, epoch 1, `ON CONFLICT DO NOTHING`; a running loop's lease
-   expires `stale_after` from the migration, a waiting loop's has none.
+One migration; it writes no `outcome` (D4):
+1. Create `loop_leases`.
+2. Insert one lease per (repo_root, change) of each loop live by
+   `coding-loop/FR-293` (no outcome, or `waiting` with a task run that
+   waits or runs), newest first, epoch 1, `ON CONFLICT DO NOTHING`; a
+   running loop's lease expires `stale_after` from the migration, a
+   waiting loop's has none.
+
+The settle pass of D1 lands before this migration, so the waiting loops
+with no open run are finished before keys are taken, and none of them
+holds a change for ever.
 
 The watch's orphan pass also takes live loops that hold no lease of
 their own. For each, it:
@@ -121,8 +147,14 @@ transaction; `resume` sets a new holder, raises `epoch` and sets
 `expires_at`. The watch's orphan pass (`Watch.orphans/3`) becomes the
 lapse sweep: it reads leases with `expires_at < now()` and the loops
 whose owner is not alive, and reaps each by the steps of
-`coding-loop/FR-301`, the same steps as the duplicate stop of D5 plus
-the `owner died` fault. This is the heartbeat
+`coding-loop/FR-301`: it stops the unit and finishes the loop `failed`
+with an `orphaned` event naming the holder, the last renewal and the
+reason `lease lapsed`, then gives the leases back. It keeps and faults
+no run itself (SCR-003): `Lagrange.Loop.Reap` (`coding-loop/FR-381`)
+parks a no-ask run only when its loop has an `orphaned` event, keeping
+its worktree under the run's ref, and the watch answers that orphan ask
+once. A run faulted first would be `failed`, which no answer resumes.
+The event kind `reaped` stays the run event of `coding-loop/FR-381`. This is the heartbeat
 `queue-answers-for-the-supervised-loop` first put on `Loop` as
 `beat_at`; one row now carries ownership and liveness, as the engine's
 stage lease does.
@@ -143,8 +175,14 @@ stop by seconds, which is the window a late write lands in.
 
 ### D8. Backoff from the loop rows
 
-The watch's start check reads the change's loops newest first, counts
-the leading `failed` ones (n), and skips the change while
+The check applies only to a change handed back by `resume --change`
+(`coding-loop/FR-609`, a `handed_back` event on its newest failed loop)
+(SCR-004): the restart after a failed unit of `coding-loop/FR-273/S1`
+and `coding-loop/FR-015/S4` happens in the same tick, and the platform
+crash restart of `coding-loop/FR-325` has its own backoff. For a
+handed-back change, the watch's start check reads the change's loops
+newest first, counts the leading `failed` ones (n), and skips the
+change while
 `now < finished_at + min(10 s * 2^(n-1), 300 s)`. `finished_at` is a new
 attribute of `Loop` that `finish` sets; the migration sets it to
 `inserted_at` on old finished rows. No new table: the
@@ -162,7 +200,10 @@ column. Rejected: a second copy of what the rows say.
 
 ## Reuse record
 
-- AshStateMachine: adopted as `TaskRun` uses it, same dependency.
+- AshStateMachine: not used for `Loop`; it needs a non-nil state (D4).
+  The move table follows `TaskRun`'s transitions.
+- `Lagrange.Loop.Reap` and its orphan ask (`coding-loop/FR-381`):
+  adopted for a lapsed loop's runs (D6).
 - `Ash.Resource` identity: adopted as the unique key, no custom SQL check.
 - `Watch.orphans/3`: extended into the lapse sweep and the duplicate stop.
 - The runner's keep-under-ref call: adopted for a reaped loop's diff.
@@ -189,6 +230,5 @@ column. Rejected: a second copy of what the rows say.
 ## Migration Plan
 
 Deploy runs the migration; the first tick stops old duplicates. Rollback:
-drop `loop_leases`; `outcome = 'running'` reads as live to the previous
-code only after `UPDATE loops SET outcome = NULL WHERE outcome =
-'running'`, which the down migration runs.
+drop `loop_leases`. No `outcome` is rewritten, so the previous code and a
+loop on an older pin read every row as before.

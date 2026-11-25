@@ -1,6 +1,6 @@
 # SCR-001: coding-loop/FR-294 lists outcomes main has widened, and its migration blinds the other loop
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; `stopped` is a terminal state, and a row with no outcome reads as `running` without a migration that writes `running`.
 
@@ -74,8 +74,16 @@ Capabilities affected: coding-loop
 - Scope the update to one repository's rows. Rejected: the column default
   still writes `running` into the other loop's rows.
 
+## Accepted text
+
+> A loop SHALL be in exactly one of `running`, `waiting`, `converged`,
+> `stalled`, `refused`, `failed` and `stopped`, and SHALL start in
+> `running`. A running loop SHALL be stored with no outcome, and a row
+> stored with no outcome SHALL read as `running`, so that a loop on older
+> code that shares the store still reads it as live.
+
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person
+Date: 2026-11-25
+Rationale: accepted with an amended text, recommended by lane scrdec-1125. The clause "while a loop on older code may share its database" names a condition no code can test; the accepted text stores a running loop with no outcome and reads no outcome as `running`, so a loop on older code still reads it as live (spec `coding-loop/FR-294`). AshStateMachine refuses a nil-able state attribute (its AddState transformer), so design D4 replaces it by a move table. The contract row is as proposed.

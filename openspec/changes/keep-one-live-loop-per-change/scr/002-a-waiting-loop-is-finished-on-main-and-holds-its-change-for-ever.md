@@ -1,6 +1,6 @@
 # SCR-002: coding-loop/FR-293 makes a waiting loop live, but nothing on main ever moves one out of waiting
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; a waiting loop holds its change only while one of its runs waits or runs, and the tick that finds none finishes it.
 
@@ -88,6 +88,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person
+Date: 2026-11-25
+Rationale: as recommended. The migration takes keys newest first, so `coding-loop/FR-293/S4` now keeps the newer loop B and stops the older A.
