@@ -12,7 +12,7 @@ the mirror on 2026-11-25.
 - **The push is off in Lagrange.** The landing reads `loop: [push:]`
   (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:779`), whose default
   is `nil` (`packages/lagrange_loop/lib/lagrange/loop/config.ex:139`), and
-  Lagrange's `loop:` section does not set it (`.gatehouse.exs:181`). With no
+  Lagrange's `loop:` section does not set it (`./.gatehouse.exs:181`). With no
   push, `publish/5` only moves the local ref
   (`packages/lagrange_loop/lib/lagrange/loop/land.ex:195`) and the runner's
   own push returns false
