@@ -12,8 +12,8 @@ defmodule LagrangeTestKit.Seed do
   Writes one `resource` row with `attrs` over a sample of each required
   attribute. With `tenant:` the row is written as that tenant: its
   multitenancy attribute holds it, and the tenant setting of
-  `LagrangeTestKit.TenantIsolation` holds it for this write only. Without
-  it, a tenant resource whose table row-level security binds the run's role
+  `LagrangeTestKit.TenantIsolation` holds it for this write only; `scope:`
+  names a test's scope in its place (`testing/FR-1269`). Without either, a tenant resource whose table row-level security binds the run's role
   is refused before the write.
 
       seed!(MyApp.Note, [title: "Pinned"], tenant: tenant_id)
@@ -22,7 +22,7 @@ defmodule LagrangeTestKit.Seed do
   def seed!(resource, attrs \\ %{}, opts \\ []) do
     attrs = Map.merge(required(resource), Map.new(attrs))
 
-    case Keyword.fetch(opts, :tenant) do
+    case tenant(opts) do
       {:ok, tenant} ->
         write = fn ->
           Ash.Seed.seed!(resource, with_tenant(attrs, resource, tenant), tenant: tenant)
@@ -33,6 +33,19 @@ defmodule LagrangeTestKit.Seed do
       :error ->
         unbound!(resource)
         Ash.Seed.seed!(resource, attrs)
+    end
+  end
+
+  defp tenant(opts) do
+    case {Keyword.fetch(opts, :scope), Keyword.fetch(opts, :tenant)} do
+      {{:ok, _scope}, {:ok, _tenant}} ->
+        raise ArgumentError, "seed!: pass scope: or tenant:, not both"
+
+      {{:ok, scope}, :error} ->
+        {:ok, LagrangeTestKit.Scope.tenant_of(scope)}
+
+      {:error, tenant} ->
+        tenant
     end
   end
 

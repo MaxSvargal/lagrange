@@ -9,8 +9,9 @@ if Mix.env() == :test do
     action's declarations add derived examples (`verification/FR-013`,
     `verification/FR-014`) and, on a verified action, a property over
     generated input (`verification/FR-016`). Its properties draw through
-    `inputs/1` and run through `exercise/1` (`verification/FR-008`). An
-    example on a flow may drive it with `steps` (`verification/FR-035`).
+    `inputs/1` and run through `exercise/1` (`verification/FR-008`). A
+    row's `scope: [actor: kind, tenant: state]` stands in place of its
+    `actor` (`testing/FR-1269`). An example on a flow may drive it with `steps` (`verification/FR-035`).
 
     `product:` names the product module its tenants and actors come from
     (`verification/FR-1233`). Other options pass to `ExUnit.Case`.
@@ -33,7 +34,8 @@ if Mix.env() == :test do
       :at,
       :waited,
       :setup,
-      :steps
+      :steps,
+      :scope
     ]
     @literal [:actor, :outcome, :on]
 

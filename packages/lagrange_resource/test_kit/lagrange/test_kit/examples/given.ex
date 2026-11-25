@@ -20,9 +20,19 @@ if Mix.env() == :test do
       do: build(companion, Info.example(companion, name))
 
     def build(companion, example) do
-      built = base(example.actor, Info.product(companion))
+      built = scoped(example, Info.product(companion))
       seed_given(Map.get(example.values, :given, []), built, default_resource(companion))
     end
+
+    # A row's own `scope:` is the tags a test case would hold (`testing/FR-1269`).
+    defp scoped(%{values: %{scope: tags}}, product) do
+      %{tenant: tenant, actor: actor, scope: scope} =
+        LagrangeTestKit.Scope.context(Map.new(tags), Product.impl(product))
+
+      %{tenant: tenant, actor: actor, scope: scope}
+    end
+
+    defp scoped(example, product), do: base(example.actor, product)
 
     @doc "`built` with each `given` record seeded in its tenant, by name."
     @spec seed_given(keyword(), map(), module() | nil) :: map()

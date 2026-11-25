@@ -18,9 +18,11 @@
 
 ## 2. Harness: one scope, one world
 
-- [ ] 2.1 Write `testing/FR-1269/S1` to `S3` first in `packages/lagrange_test_kit/test/lagrange_test_kit/scope_case_test.exs`; then build `Lagrange.Scope` from tags in the kit's `DataCase` and accept `scope:` in `Seed` and the examples runner. Verify the test file. {tokens: 50000}
+- [x] 2.1 Write `testing/FR-1269/S1` to `S3` first in `packages/lagrange_test_kit/test/lagrange_test_kit/scope_case_test.exs`; then build `Lagrange.Scope` from tags in the kit's `DataCase` and accept `scope:` in `Seed` and the examples runner. Verify the test file. {tokens: 50000}
   Fault-injection plan: the tag's actor kind is ignored and the default used, and then `:system` keeps authorization on.
   Caught-by plan: `scope_case_test.exs` S1 and S3.
+  Fault-injection: the `actor:` tag is ignored and the member used, and then `:system` keeps authorization on (`get_authorize?` of the kind removed), one run each, 2026-11-25.
+  Caught-by: `scope_case_test.exs` S1 ("the owner's kind is admitted") and S3 red (3/6), and S3 red (5/6). The builder is `LagrangeTestKit.Scope` (the case is `lagrange_test_kit`'s); the sibling's `Lagrange.TestKit.Scope` takes its context from it, and an examples row takes `scope: [actor:, tenant:]`.
 - [ ] 2.2 Write `testing/FR-1270/S1` to `S3` first in `packages/lagrange_test_kit/test/lagrange_test_kit/world_test.exs`; then build the product module's world into the tier's template under a digest of the product module, accounts and tenancy resources and migrations, and refuse writes to the world's tenants. Needs the sibling's product module. Verify the test file. {tokens: 80000}
   Fault-injection plan: the digest leaves out the product module, and then the write guard is removed.
   Caught-by plan: `world_test.exs` S2 and S3.

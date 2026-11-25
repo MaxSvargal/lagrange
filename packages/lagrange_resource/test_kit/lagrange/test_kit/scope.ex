@@ -4,8 +4,9 @@ if Mix.env() == :test do
     One tenant and actor per test (`testing/FR-1266`). `use
     Lagrange.TestKit.Scope` in a case template, or a test module, adds a
     `setup` that builds a tenant and an actor through the product module
-    (`verification/FR-1233`), of the kind `@tag actor:` names or the
-    product's member, and puts `tenant`, `actor` and `scope` into the test's
+    (`verification/FR-1233`), of the kind `@tag actor:` names (`:system`
+    turns authorization off) or the product's member, in the state `@tag
+    tenant:` names (`testing/FR-1269`), and puts `tenant`, `actor` and `scope` into the test's
     context. `scope` implements `Ash.Scope.ToOpts`, so an action takes it as
     `scope: scope`; `as/2` is the same tenant for another kind, `elsewhere/1`
     another tenant. `build/3` seeds a record in the context's tenant.
@@ -45,7 +46,8 @@ if Mix.env() == :test do
     @spec context(map(), keyword()) :: map()
     def context(tags, opts \\ []) do
       product = Product.impl(opts[:product])
-      scope = new(product, Map.get(tags, :actor, :member), product.tenant([]))
+      built = LagrangeTestKit.Scope.context(tags, product).scope
+      scope = new(product, built.kind, built.tenant, built.actor)
       %{tenant: scope.tenant, actor: scope.actor, scope: scope}
     end
 
@@ -63,9 +65,12 @@ if Mix.env() == :test do
     def build(%{scope: %__MODULE__{tenant: tenant}}, resource, attributes),
       do: Given.seed(resource, Map.new(attributes), tenant)
 
-    defp new(product, kind, tenant) do
-      actor = Product.actor!(product, kind, tenant)
+    defp new(product, :system, tenant), do: new(product, :system, tenant, nil)
 
+    defp new(product, kind, tenant),
+      do: new(product, kind, tenant, Product.actor!(product, kind, tenant))
+
+    defp new(product, kind, tenant, actor) do
       %__MODULE__{
         product: product,
         kind: kind,
@@ -80,6 +85,7 @@ if Mix.env() == :test do
       def get_tenant(%{scope: scope}), do: Ash.Scope.ToOpts.get_tenant(scope)
       def get_context(%{scope: scope}), do: Ash.Scope.ToOpts.get_context(scope)
       def get_tracer(%{scope: scope}), do: Ash.Scope.ToOpts.get_tracer(scope)
+      def get_authorize?(%{kind: :system}), do: {:ok, false}
       def get_authorize?(%{scope: scope}), do: Ash.Scope.ToOpts.get_authorize?(scope)
     end
   end

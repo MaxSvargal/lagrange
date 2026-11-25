@@ -4,8 +4,10 @@ defmodule LagrangeTestKit.DataCase do
   (`testing/FR-061`), owner record (`testing/FR-029`),
   `:real_schemas` sweep, `:committing` connection outside the sandbox
   (`testing/FR-083`), idle-database count and shares claim. `use` takes `repo:`, a module or a `{module, function}` answering one at run time (without it, the case opens only the owner record),
-  `keep_tables:`, `prepare:` (before the sandbox), `bind:` (after it) and
-  `context:` (a `{module, function}` whose map the test receives). With
+  `keep_tables:`, `prepare:` (before the sandbox), `bind:` (after it),
+  `context:` (a `{module, function}` whose map the test receives) and
+  `scope:` (a product module, whose `tenant`, `actor` and `scope` the test
+  receives, `LagrangeTestKit.Scope`). With
   `imports: true`, the default, the case imports the kit's surface into each
   test module; a case with its own `using` block passes `imports: false`.
   A test needing a scratch directory tags itself `@tag tmp_dir: Gatehouse.Tests.TmpDir.run()` and reads the
@@ -49,7 +51,8 @@ defmodule LagrangeTestKit.DataCase do
         end
 
         Core.call(@data_case[:bind], tags)
-        {:ok, Core.context(@data_case[:context], tags)}
+        scope = Core.scope(@data_case[:scope], tags)
+        {:ok, Map.merge(scope, Map.new(Core.context(@data_case[:context], tags)))}
       end
 
       def setup_sandbox(tags), do: Core.setup_sandbox(tags, @data_case)
@@ -129,6 +132,10 @@ defmodule LagrangeTestKit.DataCase do
   @doc false
   def context(nil, _tags), do: %{}
   def context({module, function}, tags), do: apply(module, function, [tags])
+
+  @doc false
+  def scope(nil, _tags), do: %{}
+  def scope(product, tags), do: LagrangeTestKit.Scope.context(tags, product)
 
   defp repo({module, function}), do: apply(module, function, [])
   defp repo(repo), do: repo
