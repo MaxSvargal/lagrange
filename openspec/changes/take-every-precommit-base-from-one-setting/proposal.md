@@ -35,6 +35,7 @@ Each precommit step picks its base on its own, and several of them default to th
 - `packages/gatehouse/lib/gatehouse/base.ex:4` and `:50-56`: `Gatehouse.Base.resolve/1` falls to `main` last, the local branch.
 - `packages/gatehouse/lib/gatehouse/tests/quarantine.ex:300`, `packages/gatehouse/lib/gatehouse/tests/risk.ex:80` and `packages/gatehouse_openspec/lib/gatehouse/open_spec/lane_done.ex:16` name `origin/main` by hand, so they ignore `GATEHOUSE_BASE`.
 - MEASURED 2026-11-25 on dev1, RESHER lane `rsmetakey-1125` (`~/lanes/rsmetakey-1125.md`): local `main` 15d3855e, `origin/main` 2db917e6. The read-only-paths step reported 139 violations until `RESHER_BASE_REF=origin/main`; `lagrange.migrations.check` reported `priv/repo/migrations/20261111120000_baseline.exs` as added and unclassifiable, with no override. The commit was blocked and only a worktree from a checkout with a current `main` (2026-11-26, lane `rsmetakey2-1126`) let it through.
+- MEASURED 2026-11-26 on dev1, lane `migbase-1126` (this change's own push): the shared clone's local `main` is stale, so `base: main (from default)` made the pre-push `unreserved ids` step list 336 ids as added by the lane; `GATEHOUSE_BASE=origin/main git push` passed. The same default, the same fix, a second step.
 - Related drafts read: `bring-the-base-by-its-mirror-ref` (the loop's merge step only), `refresh-a-queued-prepush-on-a-moved-main` (prepush refresh), `declare-gatehouse-settings-in-one-schema` (names the `base:` setting, no precommit rule).
 
 ## Consumers
