@@ -1,6 +1,6 @@
 # SCR-006: coding-loop/FR-293 asks the migration for a data backfill that the migration classifier withholds
 
-Status: proposed
+Status: accepted
 
 Recommended: accept option A; the migration only creates `loop_leases`, and the watch's tick takes the keys of live loops that hold none, newest first, right after its settle pass, so the classifier keeps admitting only additive statements.
 
@@ -115,6 +115,6 @@ check of `lagrange_kernel`)
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person
+Date: 2026-11-25
+Rationale: option A, as recommended, decided by the orchestrator under the owner's standing order of 2026-11-25 ("accept the recommended"). The migration only adds the key table; the watch's tick adopts the keys of live loops that hold none, newest first, after its settle pass. `Lagrange.PlatformMigrationClassifier` stays as strict as it is.

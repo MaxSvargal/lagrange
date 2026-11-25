@@ -127,17 +127,22 @@ every loop on older code that shares the database until its pin moves.
 
 ### D5. Migration and old duplicates
 
-One migration; it writes no `outcome` (D4):
-1. Create `loop_leases`.
-2. Insert one lease per (repo_root, change) of each loop live by
-   `coding-loop/FR-293` (no outcome, or `waiting` with a task run that
-   waits or runs), newest first, epoch 1, `ON CONFLICT DO NOTHING`; a
-   running loop's lease expires `stale_after` from the migration, a
-   waiting loop's has none.
+One migration; it creates `loop_leases` and writes no row and no
+`outcome` (D4). The keys of loops started before it are taken by the
+watch (SCR-006): each tick, right after the settle pass of D1,
+`LoopMove.adopt/1` takes one lease per change of each loop live by
+`coding-loop/FR-293` (no outcome, or `waiting` with a task run that
+waits or runs) that holds none, newest first, through the `take` action,
+epoch 1; a change already held is skipped, not raised. A running loop's
+lease expires `stale_after` from the tick, a waiting loop's has none.
+A backfill in the migration would be an `INSERT ... SELECT` that
+`migrations.check` withholds as unclassifiable
+(`Lagrange.PlatformMigrationClassifier`), and it would run inside the
+deploy's window.
 
-The settle pass of D1 lands before this migration, so the waiting loops
-with no open run are finished before keys are taken, and none of them
-holds a change for ever.
+The settle pass runs before the adoption, so the waiting loops with no
+open run are finished before keys are taken, and none of them holds a
+change for ever.
 
 The watch's orphan pass also takes live loops that hold no lease of
 their own. For each, it:
@@ -240,6 +245,7 @@ column. Rejected: a second copy of what the rows say.
 
 ## Migration Plan
 
-Deploy runs the migration; the first tick stops old duplicates. Rollback:
+Deploy runs the migration; the first tick adopts the keys of live loops,
+newest first, and stops the older duplicates. Rollback:
 drop `loop_leases`. No `outcome` is rewritten, so the previous code and a
 loop on an older pin read every row as before.

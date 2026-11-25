@@ -18,7 +18,7 @@
 - [ ] 2.2 Write `coding-loop/FR-293/S3` first in `packages/lagrange_loop/test/lagrange/loop/simulation_test.exs` with the `duplicate_tick` fault kind of design D9, and `coding-loop/FR-293/S7` in `live_loop_test.exs`; red while the second tick raises or starts C, and while two deliveries of one loop start in one tick. Then handle the refusal in `Watch.launch/7` by design D3, and start one delivery per loop by design D1. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/simulation_test.exs`. {tokens: 30000}
   Fault-injection plan: let `launch/7` use `Ash.create!`; S3 fails on a crashed tick. Start every delivery with room; S7 sees two.
   Oracle: `World.check!/2` after each tick, and the event count.
-- [ ] 2.3 Write `coding-loop/FR-293/S4` first in `live_loop_test.exs` with two loops inserted as running before the migration; red while both stay live. Then add the lease backfill for loops live by `coding-loop/FR-293`, newest first, and the duplicate stop by design D5; the settle pass of 2.1 lands first. Verify as in 2.1. {tokens: 40000}
+- [ ] 2.3 Write `coding-loop/FR-293/S4` first in `live_loop_test.exs` with two loops inserted as running before the migration; red while both stay live. Then add the key adoption in the tick for loops live by `coding-loop/FR-293` that hold no key, newest first, and the duplicate stop by design D5 (SCR-006); the settle pass of 2.1 runs first. Verify as in 2.1. {tokens: 40000}
   Fault-injection plan: finish the duplicate before keeping its diff; S4 fails on the missing ref.
   Oracle: the run's ref tree holds the uncommitted file.
 
