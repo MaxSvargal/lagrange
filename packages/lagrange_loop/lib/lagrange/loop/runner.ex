@@ -221,7 +221,7 @@ defmodule Lagrange.Loop.Runner do
         )
 
     record(%{loop: loop, root: root}, nil, nil, "refused_start", %{"reasons" => reasons})
-    Ash.update!(loop, %{outcome: :refused}, action: :finish)
+    Lagrange.Loop.Store.LoopMove.finish(loop, :refused)
     {:refused, reasons}
   end
 
@@ -335,7 +335,7 @@ defmodule Lagrange.Loop.Runner do
       "own" => false
     })
 
-    loop = Ash.update!(loop, %{outcome: :stalled}, action: :finish)
+    loop = Lagrange.Loop.Store.LoopMove.finish(loop, :stalled)
     record(st, nil, nil, "loop_ended", %{"outcome" => :stalled, "exit" => exit_code(:stalled)})
     {:ok, :stalled, loop}
   end
@@ -420,7 +420,7 @@ defmodule Lagrange.Loop.Runner do
     outcomes = Enum.map(done, &elem(&1, 1))
     outcome = Enum.find(@rank, :converged, &(&1 in outcomes))
     outcome = if outcomes == [] and tasks == [], do: :converged, else: outcome
-    loop = Ash.update!(loop, %{outcome: outcome}, action: :finish)
+    loop = Lagrange.Loop.Store.LoopMove.finish(loop, outcome)
     release_slot(st)
     record(st, nil, nil, "loop_ended", %{"outcome" => outcome, "exit" => exit_code(outcome)})
     {:ok, outcome, loop}

@@ -1,8 +1,11 @@
 ## 1. The loop's states
 
-- [ ] 1.1 Write `coding-loop/FR-294/S1` and `coding-loop/FR-294/S2` first in `packages/lagrange_loop/test/lagrange/loop/live_loop_test.exs`; red while `finish` overwrites any outcome; S2 holds what main already does (SCR-001). Then add the move table, its error return and `:stopped` by design D4, with no migration of `outcome`, and change `live`, `gc.ex`, `log.ex` and every `Ash.update!` caller of `finish` to handle the error. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test`. {tokens: 50000}
+- [x] 1.1 Write `coding-loop/FR-294/S1` and `coding-loop/FR-294/S2` first in `packages/lagrange_loop/test/lagrange/loop/live_loop_test.exs`; red while `finish` overwrites any outcome; S2 holds what main already does (SCR-001). Then add the move table, its error return and `:stopped` by design D4, with no migration of `outcome`, and change `live`, `gc.ex`, `log.ex` and every `Ash.update!` caller of `finish` to handle the error. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test`. {tokens: 50000}
   Fault-injection plan: drop the move check so the refused move raises; S1 fails on the raise. Return `:ok` on a refused move; S1 fails on the missing error. Write `running` on start; S2 fails on the stored outcome.
   Oracle: the row's `outcome` read back from the database, not the action's return value.
+  Fault-injection: (a) `LoopMove.finish/2` through `Ash.update!`; (b) the refused move adds no error; (c) `start` sets `outcome` to `running`.
+  Caught-by: (a) coding-loop/FR-294/S1 (the crash handler raises out of `Watch.run_started/3`); (b) coding-loop/FR-294/S1 (the second finish returns `{:ok, _}`); (c) coding-loop/FR-294/S2 (stored outcome `running`, not NULL), live_loop_test.exs.
+  Verified 2026-11-25: live_loop_test 2 green (S1 red on the base: no `transition_refused`; S2 green on the base, as SCR-001 says); the finish callers' tests (loop_health, stall_retry_prompt, watch_reap, reap_slots, watch_orphan_resume, watch_slot_room, hand_back, platform_crash, watch_orphan, stop, outcome, orphaned_in_progress, slot_wait, watch_refusal, gc, gc_parked, status) 90 green. `live`, `gc.ex` and `log.ex` already read no outcome as running and needed no edit. The whole package suite was not run (130 at load 60+).
 
 ## 2. One live loop per change
 

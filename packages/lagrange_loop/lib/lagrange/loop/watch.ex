@@ -1501,7 +1501,7 @@ defmodule Lagrange.Loop.Watch do
       if data["result"] == "oom-kill" or String.contains?(data["tail"] || "", @oom),
         do: oom_killed(root, config, data["unit"], data["unit"], loop)
 
-      Ash.update!(loop, %{outcome: :failed}, action: :finish)
+      Lagrange.Loop.Store.LoopMove.finish(loop, :failed)
     end
   end
 
@@ -2054,7 +2054,7 @@ defmodule Lagrange.Loop.Watch do
       action: :record
     )
 
-    Ash.update!(Ash.get!(Loop, loop.id), %{outcome: :failed}, action: :finish)
+    Lagrange.Loop.Store.LoopMove.finish(Ash.get!(Loop, loop.id), :failed)
   end
 
   @doc "Runs a loop the watch started: a coding loop, a plan run, or the delivery of an answer."

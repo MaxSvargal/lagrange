@@ -33,6 +33,8 @@ defmodule Lagrange.Loop.Store.Loop do
     update :finish do
       description("Records the loop's named outcome.")
       accept([:outcome])
+      require_atomic?(false)
+      change(Lagrange.Loop.Store.LoopMove)
     end
 
     read :live do
@@ -61,7 +63,9 @@ defmodule Lagrange.Loop.Store.Loop do
 
     attribute(:outcome, :atom,
       public?: true,
-      constraints: [one_of: [:converged, :waiting, :stalled, :refused, :failed, :stopped]]
+      constraints: [
+        one_of: [:running, :waiting, :converged, :stalled, :refused, :failed, :stopped]
+      ]
     )
 
     attribute(:kind, :string, allow_nil?: false, default: "code", public?: true)
