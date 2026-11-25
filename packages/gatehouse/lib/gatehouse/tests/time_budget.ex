@@ -56,10 +56,11 @@ defmodule Gatehouse.Tests.TimeBudget do
 
   @doc """
   The files over budget under `root`, sorted by kind. `durations:`
-  (`%{path => ms}`, paths from `root`), `selected:` (the test files the diff
-  selects), `rerun:` (`path -> ms`), `handback:` and `mode:` default to the
-  durations store, the diff against `base:`, a `mix test` of the file alone,
-  and the environment.
+  (`%{path => ms}`, paths from `root`), `select:` (a function answering the
+  test files the diff selects, called only at a hand-back, `testing/FR-1425`;
+  `selected:` gives them as a list), `rerun:` (`path -> ms`), `handback:` and
+  `mode:` default to the durations store, the diff against `base:`, a `mix
+  test` of the file alone, and the environment.
   """
   @spec judge(Path.t(), keyword()) :: judged()
   def judge(root, opts \\ []) do
@@ -68,9 +69,7 @@ defmodule Gatehouse.Tests.TimeBudget do
     durations =
       Keyword.get_lazy(opts, :durations, fn -> Store.durations(Store.default(root), :plain) end)
 
-    selected =
-      MapSet.new(Keyword.get_lazy(opts, :selected, fn -> selected(root, opts[:base]) end))
-
+    select = Keyword.get(opts, :select, fn -> selected(root, opts[:base]) end)
     rerun = Keyword.get(opts, :rerun, &rerun(root, &1))
     refuses? = Keyword.get(opts, :handback, handback?(env))
     mode = Keyword.get(opts, :mode, mode(env))
@@ -89,9 +88,12 @@ defmodule Gatehouse.Tests.TimeBudget do
 
     # Outside a hand-back nothing is rerun: a plain precommit only reports.
     {mine, others} =
-      if refuses?,
-        do: Enum.split_with(over, &MapSet.member?(selected, &1.file)),
-        else: {[], over}
+      if refuses? do
+        selected = MapSet.new(Keyword.get_lazy(opts, :selected, select))
+        Enum.split_with(over, &MapSet.member?(selected, &1.file))
+      else
+        {[], over}
+      end
 
     mine = Enum.map(mine, &%{&1 | rerun: rerun.(&1.file)})
 

@@ -4,7 +4,10 @@
 
 ## 2. No selection outside a hand-back (`testing/FR-1425`)
 
-- [ ] 2.1 Write `testing/FR-1425/S1` and `S2` first in `packages/gatehouse/test/gatehouse/tests/time_budget_selection_test.exs` (`async: true`), with `durations:`, `rerun:` and a counting `select:` function. S1 is red on the base, which takes no `select:` and calls the diff. Then add `select:` and call it only at a hand-back (design D1). Verify S1, S2 and `time_budget_test.exs`. Oracle: a `judge/2` that calls `select` before reading `handback` counts one call in S1. {tokens: 25000}
+- [x] 2.1 Write `testing/FR-1425/S1` and `S2` first in `packages/gatehouse/test/gatehouse/tests/time_budget_selection_test.exs` (`async: true`), with `durations:`, `rerun:` and a counting `select:` function. S1 is red on the base, which takes no `select:` and calls the diff. Then add `select:` and call it only at a hand-back (design D1). Verify S1, S2 and `time_budget_test.exs`. Oracle: a `judge/2` that calls `select` before reading `handback` counts one call in S1. {tokens: 25000}
+  Verified: `cd packages/gatehouse && mix test test/gatehouse/tests/time_budget_selection_test.exs test/gatehouse/tests/time_budget_test.exs` (11 green). S2 is red on the base; S1 is not, because the base ignores `select:` and so never calls the counting function while its own eager diff read is not observable; the fault below makes S1 fail. 1.1's share of the selection is still unmeasured.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/time_budget.ex -- the selection is computed before the hand-back is read
+  Caught-by: packages/gatehouse/test/gatehouse/tests/time_budget_selection_test.exs:42 -- "S1 outside a hand-back the selection is not computed and nothing is rerun"
 
 ## 3. The race check repeats in the tiers (`testing/FR-1229`, SCR-001)
 
