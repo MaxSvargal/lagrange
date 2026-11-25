@@ -55,3 +55,5 @@ Reelsberry's operator question `OPEN-045`, answered by the host admin on 2026-11
 - Axonn deploys through the same script; its build account stops being a path to root.
   Cost: a pin bump, one converge, and `root_ops:` for any `before_cutover` step that needs root.
   Escape hatch: none needed; the admin's deploy works unchanged.
+
+Decided 2026-11-25: approved by the operator, the host admin, who asked to start the work.
