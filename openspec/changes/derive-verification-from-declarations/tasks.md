@@ -61,9 +61,11 @@
   Caught-by plan: `examples_draw_test.exs` S2.
   Fault-injection: the printed row keeps the `draw(...)` node in place of the shrunk literal (2026-11-25).
   Caught-by: `examples_draw_test.exs` S2 red (2/3). `Lagrange.Examples` sits in `lagrange_resource` since the sibling's move, so the code is there and the test in `lagrange_engine`, as contract.yaml names it; `decimal/1` draws each bound often, so a fault at the bound is met.
-- [ ] 5.2 Write `verification/FR-1242/S1` to `S3` first in `packages/lagrange_resource/test/lagrange/resource/matrix_pairs_test.exs`; then add the deterministic pairwise builder and use it for precommit's real calls of the sibling's matrix. Needs the sibling's matrix. Verify the test file. {tokens: 50000}
+- [x] 5.2 Write `verification/FR-1242/S1` to `S3` first in `packages/lagrange_resource/test/lagrange/resource/matrix_pairs_test.exs`; then add the deterministic pairwise builder and use it for precommit's real calls of the sibling's matrix. Needs the sibling's matrix. Verify the test file. {tokens: 50000}
   Fault-injection plan: the builder drops the last dimension, and then it seeds from the clock.
   Caught-by plan: `matrix_pairs_test.exs` S1 and S3.
+  Fault-injection: the builder reads the pairs of the row without its last dimension, and then shuffles the product under a fresh seed (one run each, 2026-11-25).
+  Caught-by: `matrix_pairs_test.exs` S1 red (2/4) and S3 red (3/4). Where fewer than two dimensions vary the sibling's one call per decision stands (SCR-004). Prepush makes every combination of kind, tenant state, row state and input class.
 - [x] 5.3 Write `verification/FR-1243/S1` to `S3` first in `packages/lagrange_resource/test/lagrange/resource/identity_round_trip_test.exs`; then derive identity collision tests and attribute round-trip properties in the resource kit, each with its mutant. Verify the test file. {tokens: 50000}
   Fault-injection plan: the collision test writes the second record in another tenant.
   Caught-by plan: `identity_round_trip_test.exs` S1 and S2.

@@ -19,21 +19,29 @@ if Mix.env() == :test do
     `{resource, action, kind, state}` to `{companion, example}`, whose
     written example runs instead of the derived cell.
 
-    Under the `:precommit` gate (`Lagrange.Examples.Gate`) the real call runs
-    once per action and decision, and only touched resources run; otherwise
-    every cell makes its call. Each check and call is a telemetry event,
+    A real call also varies the row's declared state (`:base` and each
+    `state` of `Lagrange.Resource.Verification`) and the input (`:base`, and
+    `:required`, the optional fields left out). Under the `:precommit` gate
+    (`Lagrange.Examples.Gate`) the calls of an action are a covering array of
+    the pairs of kind, tenant state, row state and input class
+    (`verification/FR-1242`); an action only one of which varies makes one
+    call per decision, and only touched resources run. Otherwise every
+    combination makes its call, and a call must also agree with the pinned
+    decision of its cell. Each check and call is a telemetry event,
     `[:lagrange, :examples, :matrix, :can]` and `[..., :call]`. `product:`,
     `resources:`, `skip:` (a list of `{resource, action}`), `gate:` and
     `touched:` are as for the domain suite.
     """
     @moduledoc tier: :internal
 
-    alias Lagrange.Examples.{Gate, Generated, Given, Info, Product, Runner}
+    alias Lagrange.Examples.{Gate, Generated, Given, Info, Pairs, Product, Runner}
+    alias Lagrange.Resource.Verification
 
     @types [:create, :update, :destroy, :read]
     @header "# Resource.action\tactor kind\ttenant state\tallow|refuse (verification/FR-1234)"
 
     @type cell :: {module(), atom(), atom(), atom()}
+    @type call :: {cell(), row_state :: atom(), input_class :: :base | :required}
 
     defmacro __using__(opts) do
       domain = Macro.expand(Keyword.fetch!(opts, :domain), __CALLER__)
@@ -118,14 +126,33 @@ if Mix.env() == :test do
           end
         end)
 
-      called =
-        for cell <- calls(cells, decisions, written, gate),
-            do: call(cell, decisions[cell], product)
+      wanted = wanted(opts)
 
-      pinned = pinned(resource, decisions, opts)
-      failures = Enum.reverse(failures) ++ Enum.reject(called, &(&1 == :ok)) ++ pinned
+      called =
+        for {cell, _row_state, _input_class} = call <- calls(cells, decisions, written, gate),
+            why = call(call, decisions[cell], wanted.(cell), product),
+            why != :ok,
+            do: {cell, why}
+
+      failures = Enum.reverse(failures) ++ merged(called, pinned(resource, decisions, opts))
 
       if failures == [], do: {:ok, decisions}, else: {:error, failures}
+    end
+
+    # One failure a cell: its first failing call, told with the pinned row it contradicts.
+    defp merged(called, pinned) do
+      called = Enum.uniq_by(called, &elem(&1, 0))
+
+      {told, calls} =
+        Enum.split_with(called, fn {cell, _why} -> List.keymember?(pinned, cell, 0) end)
+
+      for({_cell, why} <- calls, do: why) ++
+        for {cell, line} <- pinned do
+          case List.keyfind(told, cell, 0) do
+            {^cell, why} -> line <> "; " <> String.replace_prefix(why, describe(cell) <> ": ", "")
+            nil -> line
+          end
+        end
     end
 
     defp bases(product) do
@@ -174,28 +201,94 @@ if Mix.env() == :test do
     end
 
     @doc false
-    @spec calls([cell()], map(), map(), atom()) :: [cell()]
+    @spec calls([cell()], map(), map(), atom()) :: [call()]
     def calls(cells, decisions, written, gate) do
       derived =
         Enum.filter(cells, &(Map.has_key?(decisions, &1) and not Map.has_key?(written, &1)))
 
-      case gate do
-        :precommit ->
-          derived
-          |> Enum.uniq_by(fn {resource, action, _kind, _state} = cell ->
-            {resource, action, decisions[cell]}
-          end)
+      derived
+      |> Enum.group_by(fn {resource, action, _kind, _state} -> {resource, action} end)
+      |> Enum.sort_by(fn {_action, [first | _]} -> Enum.find_index(derived, &(&1 == first)) end)
+      |> Enum.flat_map(fn {{resource, action}, cells} ->
+        dimensions = [
+          cells |> Enum.map(&elem(&1, 2)) |> Enum.uniq(),
+          cells |> Enum.map(&elem(&1, 3)) |> Enum.uniq(),
+          row_states(resource, action),
+          input_classes(resource, action)
+        ]
 
-        _gate ->
-          derived
+        for [kind, state, row_state, input_class] <-
+              combinations(dimensions, cells, decisions, gate),
+            cell = {resource, action, kind, state},
+            cell in cells,
+            do: {cell, row_state, input_class}
+      end)
+    end
+
+    defp combinations(dimensions, cells, decisions, :precommit) do
+      if Pairs.interacting?(dimensions) do
+        Pairs.rows(dimensions)
+      else
+        # One dimension varies: there is no pair to cover (`verification/FR-1239/S1`).
+        by_decision =
+          for {_resource, _action, kind, state} = cell <- Enum.uniq_by(cells, &decisions[&1]),
+              do: {cell, kind, state}
+
+        case dimensions do
+          [_kinds, _states, [row_state], [input_class]] ->
+            for {_cell, kind, state} <- by_decision, do: [kind, state, row_state, input_class]
+
+          _one_cell ->
+            Pairs.product(dimensions)
+        end
       end
     end
 
-    defp call({resource, action, kind, state} = cell, decision, product) do
-      :telemetry.execute([:lagrange, :examples, :matrix, :call], %{count: 1}, %{cell: cell})
+    defp combinations(dimensions, _cells, _decisions, _gate), do: Pairs.product(dimensions)
+
+    # The states a call's row may be in: as generated, and each declared one.
+    defp row_states(resource, action) do
+      writes? = Ash.Resource.Info.action(resource, action).type in [:update, :destroy]
+
+      if writes? and Verification.Info.verified?(resource),
+        do: [:base | Enum.map(Verification.Info.states(resource), & &1.name)],
+        else: [:base]
+    end
+
+    defp input_classes(resource, action),
+      do: if(optional(resource, action) == [], do: [:base], else: [:base, :required])
+
+    defp optional(resource, action) do
+      action = Ash.Resource.Info.action(resource, action)
+      required = Map.get(action, :require_attributes, [])
+
+      accepted =
+        for name <- Map.get(action, :accept) || [],
+            attribute = Ash.Resource.Info.attribute(resource, name),
+            attribute.allow_nil? or action.type == :update,
+            name not in required,
+            do: name
+
+      accepted ++ for(argument <- action.arguments, argument.allow_nil?, do: argument.name)
+    end
+
+    defp call(
+           {{resource, action, kind, state} = cell, row_state, input_class},
+           decision,
+           wanted,
+           product
+         ) do
+      :telemetry.execute([:lagrange, :examples, :matrix, :call], %{count: 1}, %{
+        cell: cell,
+        row_state: row_state,
+        input_class: input_class
+      })
+
       tenant = product.tenant([]) |> then(&Product.tenant_state!(product, &1, state))
       {actor, scope} = Given.actor(kind, tenant, product)
-      values = Generated.values(resource, action)
+
+      values =
+        resource |> Generated.values(action) |> varied(resource, action, row_state, input_class)
 
       built =
         Given.seed_given(values.given, %{tenant: tenant, actor: actor, scope: scope}, resource)
@@ -203,24 +296,70 @@ if Mix.env() == :test do
       example = %{key: describe(cell), on: :row, values: Given.resolve(values, [:input], built)}
       before = rows(resource, built)
       result = Runner.action(resource, action, example, built)
+      base? = row_state == :base and input_class == :base
+
+      judge(
+        cell,
+        {row_state, input_class},
+        base?,
+        decision,
+        wanted,
+        result,
+        rows(resource, built) == before
+      )
+    rescue
+      error -> "#{describe(cell)}: the call raised #{Exception.message(error)}"
+    end
+
+    defp varied(values, resource, action, row_state, input_class) do
+      values = if row_state == :base, do: values, else: in_state(values, resource, row_state)
+
+      if input_class == :base,
+        do: values,
+        else: Map.update!(values, :input, &Map.drop(&1, optional(resource, action)))
+    end
+
+    defp in_state(values, resource, state) do
+      attributes = resource |> Verification.Info.state(state) |> Map.new()
+
+      Map.update!(values, :given, fn given ->
+        Keyword.update!(given, :row, fn {^resource, row} ->
+          {resource, Map.merge(row, attributes)}
+        end)
+      end)
+    end
+
+    # A row or input an action refuses as invalid decides nothing about access.
+    defp judge(cell, varied, base?, decision, wanted, result, unchanged?) do
       refused? = result in [:forbidden, :not_found, :refused]
+      open? = match?({:ok, _value}, result)
+      at = describe(cell) <> variation(varied)
 
       cond do
-        decision == :allow and refused? ->
-          "#{describe(cell)}: Ash.can? true, the call #{inspect(result)}"
+        decision == :allow and refused? and base? ->
+          "#{at}: Ash.can? true, the call #{inspect(result)}"
 
-        decision == :refuse and not refused? ->
-          "#{describe(cell)}: Ash.can? false, the call #{short(result)}"
+        decision == :refuse and base? and not refused? ->
+          "#{at}: Ash.can? false, the call #{short(result)}"
 
-        decision == :refuse and rows(resource, built) != before ->
-          "#{describe(cell)}: refused, yet the call changed #{inspect(resource)}'s rows"
+        wanted == :refuse and open? ->
+          "#{at}: the catalogue refuses, the call succeeded"
+
+        wanted == :allow and refused? ->
+          "#{at}: the catalogue allows, the call #{inspect(result)}"
+
+        decision == :refuse and not unchanged? ->
+          "#{at}: refused, yet the call changed #{inspect(elem(cell, 0))}'s rows"
 
         true ->
           :ok
       end
-    rescue
-      error -> "#{describe(cell)}: the call raised #{Exception.message(error)}"
     end
+
+    defp variation({:base, :base}), do: ""
+
+    defp variation({row_state, input_class}),
+      do: " (row state #{row_state}, #{input_class} input)"
 
     defp rows(resource, built) do
       resource
@@ -248,11 +387,37 @@ if Mix.env() == :test do
       end
     end
 
+    # What the catalogue says of a cell, nil where it holds no row or is being written.
+    defp wanted(opts) do
+      case opts[:expected] do
+        nil ->
+          rows =
+            if write?(),
+              do: %{},
+              else:
+                opts
+                |> Keyword.get(:file, "test/access.matrix")
+                |> read()
+                |> Map.new(&{&1.key, &1.decision})
+
+          fn cell -> rows |> Map.get(key(cell)) |> decision() end
+
+        expected ->
+          fn {resource, action, kind, state} ->
+            decision(expected.(resource, action, kind, state))
+          end
+      end
+    end
+
     defp against_file(resource, decisions, opts) do
       path = Keyword.get(opts, :file, "test/access.matrix")
 
       if write?() do
-        write(path, resource, decisions, change: Lagrange.Env.get("LAGRANGE_EXAMPLES_CHANGE"))
+        for line <-
+              write(path, resource, decisions,
+                change: Lagrange.Env.get("LAGRANGE_EXAMPLES_CHANGE")
+              ),
+            do: {nil, line}
       else
         rows = path |> read() |> Map.new(fn row -> {row.key, row.decision} end)
 
@@ -268,15 +433,18 @@ if Mix.env() == :test do
       for {cell, decision} <- Enum.sort(decisions),
           want = expected.(cell),
           want != decision do
-        case want do
-          nil ->
-            "#{describe(cell)}: no row in #{source}; the run decides #{decision} " <>
-              "(write it with mix lagrange.examples.write)"
+        line =
+          case want do
+            nil ->
+              "#{describe(cell)}: no row in #{source}; the run decides #{decision} " <>
+                "(write it with mix lagrange.examples.write)"
 
-          want ->
-            "#{describe(cell)}: row `#{String.replace(key(cell), "\t", " ")} #{want}` in #{source}, " <>
-              "the run decides #{decision}"
-        end
+            want ->
+              "#{describe(cell)}: row `#{String.replace(key(cell), "\t", " ")} #{want}` in #{source}, " <>
+                "the run decides #{decision}"
+          end
+
+        {cell, line}
       end
     end
 
@@ -373,6 +541,8 @@ if Mix.env() == :test do
       do: Enum.join([Info.key({resource, action}), kind, state], "\t")
 
     defp describe({resource, action, kind, state}),
-      do: "#{Info.key({resource, action})} as #{inspect(kind)} in #{inspect(state)}"
+      do:
+        "#{Info.key({resource, action})} as #{inspect(kind)} in #{inspect(state)}, " <>
+          "cell #{kind}, #{state}"
   end
 end
