@@ -63,10 +63,10 @@ product release in the steward's account (Open Questions, Q2).
   `DIR/R`, DIR being `--checkouts DIR` or else the parent of the home
   checkout; on the host that is `/var/lib/lagrange/steward/resher` beside
   `/var/lib/lagrange/steward/lagrange`. The run checks
-  `Repository.name(DIR/R) == R` before the pass; a missing directory or
-  another repository's checkout is one escalation in R's digest (the digest
-  is keyed by name, which `Repository.name/1` gives from the basename when
-  the directory is not a checkout) and no pass. *Rejected:* the loop
+  that `DIR/R` is the top of a git checkout and that `Repository.name(DIR/R)`
+  and, when it has an `origin`, the base name of that remote without `.git`
+  are both R; else R gets one escalation in its own digest, opened by the
+  name R, and no pass (`scr/001`). *Rejected:* the loop
   account's own working checkout of R, which is another identity's tree
   (`coding-loop/FR-366`) and which the loop's own git work moves under the
   deploy. *Rejected:* a checkout map in the policy, which is the owner's

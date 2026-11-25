@@ -1,6 +1,6 @@
 # SCR-001: the checkout check of design D2 also reads the checkout's origin
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; the code acts as proposed, and `coding-loop/FR-620/S4` cannot be met without it.
 
@@ -35,6 +35,6 @@ Consequence for task 3.1: a staged row's mirror has the base name of the row, as
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person
+Date: 2026-11-25
+Rationale: accepted as proposed; S4's second case cannot be met by the name of a clone's own directory.
