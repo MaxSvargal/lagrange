@@ -108,7 +108,9 @@
       {["packages/*/options.ceiling", "ops/baselines/role_options.ceiling"],
        owner: "@maxsvargal", band: {10, 1}},
       {["**/*.ceiling", "ops/baselines/*", "openspec/specs/obligations.lock", "**/access.matrix"],
-       owner: "@maxsvargal", ratchet: :down}
+       owner: "@maxsvargal", ratchet: :down},
+      {["**/derived.lock"],
+       owner: "derive-a-products-tests-from-its-declarations", ratchet: :down}
     ],
     hints: %{
       "openspec/specs/obligations.lock" => "mix gatehouse.openspec.lock --write",

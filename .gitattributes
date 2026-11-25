@@ -5,6 +5,8 @@ ops/baselines/*.tsv    merge=bookkeeping
 packages/*/surface.baseline merge=bookkeeping
 openspec/changes/archive/INDEX.tsv merge=bookkeeping
 openspec/specs/obligations.lock merge=bookkeeping
+access.matrix          merge=bookkeeping
+derived.lock           merge=bookkeeping
 
 # Changelog entries from two branches merge both kept (testing/FR-942).
 packages/*/CHANGELOG.md merge=union

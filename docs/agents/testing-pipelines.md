@@ -185,7 +185,7 @@ rises by `# change: <id>`.
 - Overlap registry: a test's key is its `subject` or `scenario` tag.
   One module's tests may share a key; under `prepush` a key two modules
   hold fails the run; merge or re-key them.
-  An unkeyed test is counted, never failed. (check: packages/lagrange_engine/test_kit/lagrange/test_kit/examples/formatter.ex)
+  An unkeyed test is counted, never failed. (check: packages/lagrange_resource/test_kit/lagrange/test_kit/examples/formatter.ex)
 - The suite's end lists declared outcomes no loaded companion covers.
 
 Flow steps join the same kit with `Lagrange.Engine.Flow`.
