@@ -56,9 +56,11 @@
 
 ## 5. Rows and new derivations
 
-- [ ] 5.1 Write `verification/FR-1246/S1` and `S2` first in `packages/lagrange_engine/test/lagrange/test_kit/examples_draw_test.exs`; then add `draw/1` to table rows, run drawn rows under the gate's profile and print a shrunk literal row. Verify the test file. {tokens: 60000}
+- [x] 5.1 Write `verification/FR-1246/S1` and `S2` first in `packages/lagrange_engine/test/lagrange/test_kit/examples_draw_test.exs`; then add `draw/1` to table rows, run drawn rows under the gate's profile and print a shrunk literal row. Verify the test file. {tokens: 60000}
   Fault-injection plan: the printed row keeps the generator, not the shrunk value.
   Caught-by plan: `examples_draw_test.exs` S2.
+  Fault-injection: the printed row keeps the `draw(...)` node in place of the shrunk literal (2026-11-25).
+  Caught-by: `examples_draw_test.exs` S2 red (2/3). `Lagrange.Examples` sits in `lagrange_resource` since the sibling's move, so the code is there and the test in `lagrange_engine`, as contract.yaml names it; `decimal/1` draws each bound often, so a fault at the bound is met.
 - [ ] 5.2 Write `verification/FR-1242/S1` to `S3` first in `packages/lagrange_resource/test/lagrange/resource/matrix_pairs_test.exs`; then add the deterministic pairwise builder and use it for precommit's real calls of the sibling's matrix. Needs the sibling's matrix. Verify the test file. {tokens: 50000}
   Fault-injection plan: the builder drops the last dimension, and then it seeds from the clock.
   Caught-by plan: `matrix_pairs_test.exs` S1 and S3.

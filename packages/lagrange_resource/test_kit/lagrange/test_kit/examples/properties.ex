@@ -312,6 +312,7 @@ if Mix.env() == :test do
       end
     end
 
+    defp referenced?(%Lagrange.Examples.Draw{}), do: true
     defp referenced?(value) when is_tuple(value) and elem(value, 0) == :given, do: true
     defp referenced?(value) when is_list(value), do: Enum.any?(value, &referenced?/1)
 

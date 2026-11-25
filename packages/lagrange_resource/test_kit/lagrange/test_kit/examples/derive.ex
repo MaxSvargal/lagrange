@@ -10,7 +10,7 @@ if Mix.env() == :test do
     """
     @moduledoc tier: :internal
 
-    alias Lagrange.Examples.{Generated, Given}
+    alias Lagrange.Examples.{Draw, Generated, Given}
     alias Lagrange.Resource.Verification
     alias Ash.Resource.Validation.{AttributeDoesNotEqual, AttributeEquals, AttributeIn}
 
@@ -58,7 +58,7 @@ if Mix.env() == :test do
       apply_change(values, change, on, companion)
     end
 
-    defp base_values(companion, base), do: companion.__lagrange_example__(base)
+    defp base_values(companion, base), do: Draw.sample(companion.__lagrange_example__(base))
 
     defp apply_change(values, {:actor, :read}, _on, _companion), do: Map.put(values, :expect, [])
     defp apply_change(values, {:actor, _type}, _on, _companion), do: values
@@ -338,7 +338,7 @@ if Mix.env() == :test do
         setup?: false,
         derived: {base.name, change}
       })
-      |> Map.delete(:key)
+      |> Map.drop([:key, :row])
     end
   end
 end

@@ -5,21 +5,25 @@ if Mix.env() == :test do
     clock to `at`, runs the action as the example's actor or the step in a context
     of that scope, classifies the result and asserts the outcome and `expect`
     (`verification/FR-001`, `verification/FR-004`, `verification/FR-007`).
+    An example with a drawn field runs once per draw (`verification/FR-1246`).
     A `steps` example drives its flow through `Lagrange.Examples.Flows` and asserts
     the run's final state and the roles it ran (`verification/FR-035`).
     """
     @moduledoc tier: :internal
 
-    alias Lagrange.Examples.{Fakes, Flows, Given, Info}
+    alias Lagrange.Examples.{Draw, Fakes, Flows, Given, Info}
     alias Lagrange.Verification.Violated
 
     @doc "Runs example `name` of `companion`."
     @spec run(module(), atom(), map()) :: :ok
-    def run(companion, name, _context) do
+    def run(companion, name, context) do
       example = Info.example(companion, name)
+      Draw.run(example, context, &run_values(companion, %{example | values: &1}))
+    end
 
+    defp run_values(companion, example) do
       pin(example.values[:at])
-      built = companion |> Given.build(name) |> escape(example.values[:setup])
+      built = companion |> Given.build(example) |> escape(example.values[:setup])
       values = Given.resolve(example.values, [:input, :state, :expect, :fakes, :steps], built)
       example = %{example | values: values}
       Fakes.prepare(values[:fakes] || [])

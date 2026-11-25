@@ -15,9 +15,11 @@ if Mix.env() == :test do
     alias Lagrange.Resource.Verification
 
     @doc false
-    @spec build(module(), atom()) :: map()
-    def build(companion, name) do
-      example = Info.example(companion, name)
+    @spec build(module(), atom() | map()) :: map()
+    def build(companion, name) when is_atom(name),
+      do: build(companion, Info.example(companion, name))
+
+    def build(companion, example) do
       built = base(example.actor, Info.product(companion))
       seed_given(Map.get(example.values, :given, []), built, default_resource(companion))
     end
