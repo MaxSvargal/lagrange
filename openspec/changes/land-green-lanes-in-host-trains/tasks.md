@@ -1,7 +1,13 @@
 ## 1. The watch starts the lander
 
-- [ ] 1.1 Write `coding-loop/FR-598/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/watch_lander_test.exs`, with a real queue under a tmp repository's common git directory and a `:start` stub that records the units it is asked for; both are red on the base, where the tick starts no lander. Then add the lander start of design D1 to `Lagrange.Loop.Watch` and `land: [auto:]` to `Lagrange.Loop.Config`. Oracle: a start that ignores the lock passes S1's first tick and fails its second; one that ignores `auto` fails S2. {tokens: 70000}
+- [x] 1.1 Write `coding-loop/FR-598/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/watch_lander_test.exs`, with a real queue under a tmp repository's common git directory and a `:start` stub that records the units it is asked for; both are red on the base, where the tick starts no lander. Then add the lander start of design D1 to `Lagrange.Loop.Watch` and `land: [auto:]` to `Lagrange.Loop.Config`. Oracle: a start that ignores the lock passes S1's first tick and fails its second; one that ignores `auto` fails S2. {tokens: 70000}
   Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/watch_lander_test.exs` green, S1 and S2 red on the base.
+  Verified 2026-11-25 (carried from `land/train-1121L-1122` 5a33f0105 onto main 61469e52a): 3 tests green, `watch_test.exs` green beside them (6); on main S1 failed (no `{:started, "land", ...}`); S2 passed on main, where `land: [intake:]` already loads and no tick starts a lander, so S2 is proved by the second fault below.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/train.ex -- `lander/3` dropped the `lander != nil` test, so a live lander's lock no longer stops a start
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/watch_lander_test.exs:26 -- "coding-loop/FR-598/S1 a queued entry starts one lander" (the second tick started a second lander)
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/train.ex -- `lander/3` dropped the `land: [auto: false]` test
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/watch_lander_test.exs:48 -- "coding-loop/FR-598/S2 no lander when the switch is off"
+  Decision: an entry whose newest land-log outcome at its queued head is `failed` starts no lander until a new head of its branch is queued, so a returned entry does not restart the lander and re-run its prepush at every tick (test "an entry whose owner lives, or that was returned at its head, starts no lander").
 
 ## 2. The intake
 

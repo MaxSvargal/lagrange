@@ -47,7 +47,9 @@ defmodule Lagrange.Loop.Config do
   lock, builds on a private copy of the build (`coding-loop/FR-450`).
   `land: [intake:]` (default `nil`) is the prefix under which a branch pushed
   to the mirror joins the host's train (`coding-loop/FR-599`); a raise lane
-  is handed there (`platform/FR-317`).
+  is handed there (`platform/FR-317`). `land: [auto:]` (default true) is
+  whether the watch starts the lander for a queued entry no one lands
+  (`coding-loop/FR-598`).
 
   `cost_window:` (default 10), `cost_ceiling:` (tokens per converged task,
   no default) and `park_ceiling:` (default 0.3) hold a stream that spends
@@ -166,6 +168,7 @@ defmodule Lagrange.Loop.Config do
     stall_retries: 2,
     stall_cooldown_minutes: 30
   ]
+  @land [auto: true, intake: nil]
   @orchestrator [brief_bytes: 8192, presence_minutes: 30, handoff: []]
   @handoff [on_compaction: true, context_tokens: 250_000, landings: 5]
 
@@ -424,17 +427,21 @@ defmodule Lagrange.Loop.Config do
       else: raise(ArgumentError, "loop: [read_only:] is a list of gate names: #{inspect(gates)}")
   end
 
+  # `land:` (`coding-loop/FR-598`, `coding-loop/FR-599`).
   defp land!(section) do
-    section = Keyword.validate!(section, intake: nil)
-    intake = section[:intake]
+    section = Keyword.validate!(section, @land)
 
-    if is_nil(intake) or (is_binary(intake) and intake != ""),
-      do: section,
-      else:
-        raise(
-          ArgumentError,
-          "loop: [land: [intake:]] is a branch prefix or nil: #{inspect(intake)}"
-        )
+    cond do
+      not is_boolean(section[:auto]) ->
+        raise ArgumentError, "loop: [land: [auto: #{inspect(section[:auto])}]] is not a boolean"
+
+      not (is_nil(section[:intake]) or (is_binary(section[:intake]) and section[:intake] != "")) ->
+        raise ArgumentError,
+              "loop: [land: [intake:]] is a branch prefix or nil: #{inspect(section[:intake])}"
+
+      true ->
+        section
+    end
   end
 
   defp config_dir!(nil), do: nil

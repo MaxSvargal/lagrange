@@ -57,9 +57,10 @@ defmodule Lagrange.Loop.Watch do
   reads its changes, starts what the start rule allows and records what
   waits. Options: `:base`, `:start`
   (`fn kind, changes, opts -> any end`, run for each loop the tick
-  creates, and with kind `"deliver"` and the run in `:run` for each
-  recorded answer the tick delivers, `coding-loop/FR-462`; the default
-  runs it in its own unit, else in a task), `:path`
+  creates, with kind `"deliver"` and the run in `:run` for each
+  recorded answer the tick delivers, `coding-loop/FR-462`, and with kind
+  `"land"` for the lander `Lagrange.Loop.Train` starts, `coding-loop/FR-598`;
+  the default runs it in its own unit, else in a task), `:path`
   (where `systemd-run`, `systemctl` and `mix` are found, default `PATH`),
   `:worktrees`, `:now` (the clock of the health items, default the
   time), `:unit` (the watch's own unit, whose journal is read for an OOM
@@ -80,6 +81,8 @@ defmodule Lagrange.Loop.Watch do
          {:ok, fetched} <- Pin.advance(root, base, Git.pending(root, base), opts),
          {:ok, config} <- Pin.settings(root, base, fn -> Config.load(root) end) do
       diverged(root, config, base, fetched)
+      opts = Keyword.put_new_lazy(opts, :start, fn -> start_mode(opts) end)
+      train(root, config, opts)
       _ = Lagrange.Loop.Land.follow(root, base, config[:push] == true and base == "main")
       commit = Git.run!(root, ["rev-parse", base <> "^{commit}"])
       _ = Lagrange.Loop.AfterLanding.run(root, config, commit)
@@ -117,9 +120,6 @@ defmodule Lagrange.Loop.Watch do
     Spend.same_ask(root, config)
     live = live(root, pool(opts))
     claimed = claimed(root, live)
-
-    opts =
-      Keyword.put_new_lazy(opts, :start, fn -> if unit?(path(opts)), do: :unit, else: :task end)
 
     host = if opts[:start] == :unit, do: path(opts)
     if host, do: own_kills(root, config, host, Keyword.get_lazy(opts, :unit, &own_unit/0))
@@ -1815,6 +1815,47 @@ defmodule Lagrange.Loop.Watch do
           stderr_to_stdout: true
         )
       )
+  end
+
+  defp start_mode(opts), do: if(unit?(path(opts)), do: :unit, else: :task)
+
+  # `coding-loop/FR-598`: the lander runs as `start` runs a loop, without a wait.
+  defp train(root, config, opts) do
+    start =
+      case opts[:start] do
+        :unit ->
+          fn -> lander_unit(root, path(opts)) end
+
+        :task ->
+          fn ->
+            Task.start(fn -> Gatehouse.OpenSpec.Land.run(root) end)
+            :ok
+          end
+
+        fun when is_function(fun, 3) ->
+          fn ->
+            fun.("land", [], root: root)
+            :ok
+          end
+      end
+
+    Lagrange.Loop.Train.lander(root, config, start)
+  end
+
+  defp lander_unit(root, path) do
+    key = :crypto.hash(:sha256, root) |> Base.encode16(case: :lower) |> binary_part(0, 8)
+    env_file = Path.join([System.user_home!(), ".config", "lagrange", "loop.env"])
+
+    args =
+      ["--user", "--unit", "lagrange-land-" <> key, "--slice", Lagrange.Loop.Limits.slice()] ++
+        ["--collect", "--working-directory", root, "-p", "EnvironmentFile=-" <> env_file] ++
+        Enum.flat_map(@passed, &["--setenv", &1]) ++
+        ["--", find("mix", path) || "mix", "gatehouse.land", "run"]
+
+    case System.cmd(find("systemd-run", path), args, stderr_to_stdout: true) do
+      {_, 0} -> :ok
+      {out, code} -> {:error, "systemd-run exited #{code}: #{out}"}
+    end
   end
 
   defp unit(root, loop, base, opts) do
