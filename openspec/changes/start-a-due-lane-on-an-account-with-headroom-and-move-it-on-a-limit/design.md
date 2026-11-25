@@ -24,6 +24,8 @@ The CLI session of the held account cannot be continued from another account. Th
 
 Both accounts held means a waiting lane is cheaper than a third start; the item names the reset times.
 
+Owner approval: the owner approved this draft on 2026-11-25 (in chat: "Approve all 6"). Handover order of the six drafts is 1, 2, 3, 6, 4, 5, each step one day in shadow (`coding-loop/FR-497`) before its grant is written to the host policy.
+
 ## Risks / Trade-offs
 
 - A lane restarted mid-task may redo a step; its commits are on the branch, so the redo is bounded by one task.

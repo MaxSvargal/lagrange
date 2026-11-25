@@ -28,6 +28,8 @@ The steward pushes the reviewed tip to the loop's own mirror under `land: [intak
 
 A lane whose drafts or person patches need an approval to land opens the person item and is not queued; the person or a session with a grant `to: orchestrator` approves and queues.
 
+Owner approval: the owner approved this draft on 2026-11-25 (in chat: "Approve all 6"). Handover order of the six drafts is 1, 2, 3, 6, 4, 5, each step one day in shadow (`coding-loop/FR-497`) before its grant is written to the host policy.
+
 ## Risks / Trade-offs
 
 - A reviewer session can pass a diff a person would block. The route table sends escalation findings to the person, and the steward's own work is refused by `Authorship`; the lane's work is not the steward's.

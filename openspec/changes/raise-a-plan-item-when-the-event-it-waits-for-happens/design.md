@@ -24,6 +24,8 @@ The item is the record that the event happened; the start is a second act with i
 
 The orchestrator (or the lane start) closes the entry; a raised entry stays visible until then.
 
+Owner approval: the owner approved this draft on 2026-11-25 (in chat: "Approve all 6"). Handover order of the six drafts is 1, 2, 3, 6, 4, 5, each step one day in shadow (`coding-loop/FR-497`) before its grant is written to the host policy.
+
 ## Risks / Trade-offs
 
 - An event named with a typo never happens; the digest names entries whose ref, change or lane is unknown.

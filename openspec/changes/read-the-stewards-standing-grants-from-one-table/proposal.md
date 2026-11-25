@@ -13,7 +13,7 @@ Every later handover draft of this lane (holds, lane review, plan events, lane p
 
 ## Non-Goals
 
-- Writing the owner's grants: the owner (or the orchestrator, by the owner's words) writes the host's policy file; this change reads it.
+- Writing the owner's grants: the owner writes the host's policy file `/etc/lagrange/steward.exs` through a person converge (owner decision, 2026-11-25); this change reads it.
 - New act kinds: each later draft adds its own kind to the vocabulary.
 - Changing what `coding-loop/FR-593` lets the steward approve.
 
@@ -29,6 +29,7 @@ None.
 
 ## Impact
 
+- Who writes the host policy: the owner, through a person converge of `/etc/lagrange/steward.exs`; no lane or session writes it. No grant in it lists `approve`.
 - `packages/lagrange_loop/lib/lagrange/loop/steward/policy.ex`: the `grants:` key, the `grant:` field of an entry, the read refusals.
 - `packages/lagrange_loop/lib/lagrange/loop/steward/deny.ex`: the not-granted kinds.
 - `packages/lagrange_loop/lib/lagrange/loop/steward/audit.ex`: the grant column.

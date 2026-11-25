@@ -28,7 +28,20 @@ Today a policy that does not read allows nothing. A grant problem is narrower: o
 
 As with `Deny` (`packages/lagrange_loop/lib/lagrange/loop/steward/deny.ex:2`): a policy cannot widen it; widening it is a change approved by the owner.
 
+### D5. Owner decision, 2026-11-25
+
+The owner approved all six drafts of lane stewardize-1125 on 2026-11-25, in chat, in these words (glossed into English): "Approve all 6". The two open questions of that lane were settled by the orchestrator under the owner's standing grant to take its picks:
+
+1. `coding-loop/FR-593`: option a. The rule stays as approved, but no grant lists `approve` in the host policy. Reason: it changes nothing approved, keeps approvals off the steward as the owner wants, and the owner can turn the rule on later by writing one grant.
+2. The host policy file: option a. The owner writes `/etc/lagrange/steward.exs` through a person converge. Reason: the file is production-adjacent host configuration, and it holds the owner's own words.
+
+Neither answer changes requirement text: `coding-loop/FR-905` already carves `coding-loop/FR-593` out of the not-granted list, and the file is outside the code this change touches.
+
 ## Risks / Trade-offs
 
 - Existing host policies have no `grant:` on their entries. Until the owner adds grants they stop acting; the steward is off by default on the hosts today, so nothing running stops.
 - The owner's words are glossed into English for the repository-side example; the host file holds the gloss too.
+
+## Open Questions
+
+None.

@@ -28,6 +28,8 @@ Lifting is kind `hold_lift`. The `--then` act is a second kind (`requeue`, `resu
 
 An event hold open past 24 hours goes into the daily digest with the value last read, so a typo in a ref name shows within a day.
 
+Owner approval: the owner approved this draft on 2026-11-25 (in chat: "Approve all 6"). Handover order of the six drafts is 1, 2, 3, 6, 4, 5, each step one day in shadow (`coding-loop/FR-497`) before its grant is written to the host policy.
+
 ## Risks / Trade-offs
 
 - A lane record from a host the steward cannot reach leaves `lane:` unmet; the digest names the host.

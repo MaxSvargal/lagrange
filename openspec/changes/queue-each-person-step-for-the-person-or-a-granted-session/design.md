@@ -24,6 +24,8 @@ A script today exits 4 on a moved tip, after the orchestrator already spent the 
 
 A lane that writes `accept.sh` still hands back; the item tells the orchestrator the step is outside the list, so the habit shows in a count.
 
+Owner approval: the owner approved this draft on 2026-11-25 (in chat: "Approve all 6"). Handover order of the six drafts is 1, 2, 3, 6, 4, 5, each step one day in shadow (`coding-loop/FR-497`) before its grant is written to the host policy.
+
 ## Risks / Trade-offs
 
 - An item a person cleared on another clone is closed only when its commit reaches the branch; the listing shows it open until then.
