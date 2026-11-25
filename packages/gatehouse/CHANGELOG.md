@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A step's queue starts its long poles, the items predicted at least `tests: [long_pole:]` (one half, 0 off) of the step's predicted wall time, before every item but those of rank 0, longest first, and its start line names each it moved ahead (`testing/FR-1360`). Steps that share one slot pool keep their own orders, and a free slot goes to the step whose next item comes first by the same rule.
 - A lane table may export `machine_global_partitions/0`, the machine-global items a rank of the serial lane is cut into and the most that run at once, two without it (`testing/FR-1508`). The items start longest first, whatever their rank, one when another ends, under a `MIX_TEST_PARTITION` of that count handed out at the start. `Gatehouse.Tests.Risk.order/2` keeps the plain lanes in the queue's order.
 - A lane table may export `known_failures/1`: given the project root it answers the failed tests its ledger knows, each `file: test name` as the lane log prints it. A step reports such a test as a known failure and does not rerun it alone, and it stays among the lane's failed tests (`testing/FR-1509`).
 - `mix gatehouse.remote GATE --detach` cancels, once its seat has started the new run, the earlier detached run this repository started there for the same gate and branch, and names it superseded (`testing/FR-1506`); runs are recorded in `<git-common-dir>/gatehouse/remote_detached.tsv`.

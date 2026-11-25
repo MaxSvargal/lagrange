@@ -18,7 +18,11 @@ Approved by the operator on 2026-11-25 ("apply all the optimizations", answering
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/lanes.ex -- `moved_ahead/4` names every long pole, moved or not
   Caught-by: packages/gatehouse/test/gatehouse/tests/long_pole_order_test.exs -- "the start line names no pole that keeps its place"
 
-- [ ] 2.3 After 2.2, write `testing/FR-1360/S6` first in `packages/gatehouse/test/gatehouse/tests/long_pole_order_test.exs` with two steps on one `with_slot` pool; red while a slot goes to the step that asked first. Then let the pool pick the longest waiting item across steps. Verify S6 and the tests of 2.1. Oracle: a pool ordered by request time starts the 1400 s item last. {tokens: 30000}
+- [x] 2.3 After 2.2, write `testing/FR-1360/S6` first in `packages/gatehouse/test/gatehouse/tests/long_pole_order_test.exs` with two steps on one `with_slot` pool; red while a slot goes to the step that asked first. Then let the pool pick the longest waiting item across steps. Verify S6 and the tests of 2.1. Oracle: a pool ordered by request time starts the 1400 s item last. {tokens: 30000}
+  Verified: 2026-11-26, S6 red while both slots went to the step that asked first; S6, the tests of 2.1, and the admission, prediction, only_tags, lanes, lanes_alone and lane env tests pass. lanes_stop_queue S1 times out on some runs under load 70 on the base too; its wait averages 3.2 s here and 3.7 s on the base against its 5 s.
+  As built: each step keeps its own order and the rule picks among the steps' next items; a lane with no prediction (a tier lane, a lane the table renamed) goes after the long poles.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/lanes.ex -- `next/1` takes the first head, in request order
+  Caught-by: packages/gatehouse/test/gatehouse/tests/long_pole_order_test.exs -- "two steps on one slot pool start the longer item first"
 
 ## 3. Measure
 

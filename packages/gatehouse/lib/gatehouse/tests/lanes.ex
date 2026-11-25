@@ -554,6 +554,7 @@ defmodule Gatehouse.Tests.Lanes do
     keep_going? = Keyword.get(opts, :keep_going, System.get_env("GATEHOUSE_KEEP_GOING") == "1")
     reruns = Keyword.get_lazy(opts, :alone_reruns, &alone_reruns/0)
     partitions = partition_pool(lanes)
+    plan = Process.get(:gatehouse_queue_plan)
     # testing/FR-1421: a full run's partition totals, merged per lane.
     totals = if opts[:full], do: LaneTotals.merging()
     rss_peaks = lane_peaks(Store.default(root))
@@ -592,7 +593,7 @@ defmodule Gatehouse.Tests.Lanes do
         {cost, scenarios} =
           scenario_cost(env, lane_cost, Gatehouse.HeavyRun.Turns.scenario_bytes())
 
-        item = take_item(env)
+        item = take_item(name, env, plan)
         take = {cost, scenarios, settle, item}
         compiled = {board, is_list(lane_args) && dir_key(app_dir, root, env)}
 
@@ -1156,11 +1157,26 @@ defmodule Gatehouse.Tests.Lanes do
   defp take_message(lane, take),
     do: {:take, lane, elem(take, 0), :sized, elem(take, 1), elem(take, 2)}
 
-  # testing/FR-1508: what the pool bounds the item of a lane's `env` by.
-  defp take_item(env) do
-    case Risk.machine_global(env) do
-      nil -> %{}
-      at_once -> %{machine_global: at_once}
+  # What the pool orders and bounds a lane's item by (`testing/FR-1360`, `testing/FR-1508`).
+  defp take_item(name, env, plan) do
+    bound =
+      for at_once <- List.wrap(Risk.machine_global(env)),
+          into: %{},
+          do: {:machine_global, at_once}
+
+    case plan do
+      %{step: step, lanes: lanes} ->
+        check = Map.get(lanes, name, %{})
+
+        Map.merge(bound, %{
+          step: step,
+          plan: Map.take(plan, [:total_ms, :longest_ms, :long_pole]),
+          rank: check[:rank],
+          ms: check[:predicted_ms]
+        })
+
+      _unplanned ->
+        bound
     end
   end
 
@@ -1618,9 +1634,10 @@ defmodule Gatehouse.Tests.Lanes do
   # the cores those leave at that lane's start, an even split among the takes
   # waiting then and at least 2 (nil without a reading), the cases of
   # the held lanes together within `db_cases:`; a plain take is answered
-  # `:slot`. `load:` (a reader of `load_reader/1`'s shape) holds a further
-  # lane, pinned or not, while it names a reason; the first lane starts whatever it says
-  # (`testing/FR-1420`, design D3).
+  # `:slot`. A seventh element of a take is the item's bound, step and prediction
+  # (`take_item/3`), by which the waiting are picked. `load:` (a reader of
+  # `load_reader/1`'s shape) holds a further lane, pinned or not, while it names
+  # a reason; the first lane starts whatever it says (`testing/FR-1420`, design D3).
   @doc false
   def slot_pool(opts) do
     units = Keyword.get(opts, :units)
@@ -1752,7 +1769,11 @@ defmodule Gatehouse.Tests.Lanes do
       sized?: true,
       scenarios: scenarios,
       settle: settle,
-      machine_global: nil
+      machine_global: nil,
+      step: nil,
+      plan: nil,
+      rank: nil,
+      ms: nil
     }
 
   defp item({:take, lane, cost, :sized}), do: item({:take, lane, cost, :sized, nil, nil})
@@ -1761,6 +1782,33 @@ defmodule Gatehouse.Tests.Lanes do
   # testing/FR-1508: a machine-global item waits while as many run as its table holds.
   defp startable?(_state, %{machine_global: nil}), do: true
   defp startable?(state, %{machine_global: at_once}), do: MapSet.size(state.globals) < at_once
+
+  # testing/FR-1360: the first item of the step whose turn it is. Each step keeps
+  # its own order; across steps the rule of `poles_first/3` picks from their
+  # heads, a lane with no prediction after the long poles.
+  defp next(state) do
+    case state.waiting |> Enum.filter(&startable?(state, &1)) |> Enum.uniq_by(& &1.step) do
+      [] ->
+        nil
+
+      [only] ->
+        only
+
+      heads ->
+        plans = for %{plan: %{} = plan} <- heads, do: plan
+        share = plans |> Enum.map(& &1.long_pole) |> Enum.min(fn -> 0 end)
+        total = Enum.sum_by(plans, & &1.total_ms)
+        longest = plans |> Enum.map(& &1.longest_ms) |> Enum.max(fn -> 0 end)
+        wall = max(div(total, state.cap || 1), longest)
+        if share > 0, do: Enum.min_by(heads, &turn(&1, wall, share)), else: hd(heads)
+    end
+  end
+
+  defp turn(%{ms: nil}, _wall, _share), do: {2, -1, 0}
+  defp turn(%{rank: 0}, _wall, _share), do: {0, 0, 0}
+
+  defp turn(%{ms: ms, rank: rank}, wall, share),
+    do: if(pole?(ms, wall, share), do: {1, -ms, 0}, else: {2, rank, -ms})
 
   defp release(state, lane),
     do: %{
@@ -1800,7 +1848,7 @@ defmodule Gatehouse.Tests.Lanes do
       | recent: Enum.filter(state.recent, fn {at, _, _, _, settle} -> now - at < settle end)
     }
 
-    case {Enum.find(state.waiting, &startable?(state, &1)), state.waiting} do
+    case {next(state), state.waiting} do
       {nil, []} ->
         %{state | wait: nil}
 
@@ -2388,6 +2436,8 @@ defmodule Gatehouse.Tests.Lanes do
     # testing/FR-1243: the step's predicted wall time, kept for its bound;
     # testing/FR-1244: each item's prediction, checked when it ends.
     Process.put(:gatehouse_queue_plan, %{
+      step: make_ref(),
+      long_pole: settings.long_pole,
       total_ms: total,
       longest_ms: longest,
       lanes: Map.new(items, fn {_rank, _ms, {name, _, _, _}, check} -> {name, check} end)
@@ -2530,6 +2580,7 @@ defmodule Gatehouse.Tests.Lanes do
         dir: app_dir,
         base_ms: files |> Enum.map(&Map.get(group.base, &1, 0)) |> Enum.sum(),
         predicted_ms: predicted,
+        rank: group.rank,
         missing: Enum.filter(files, &(&1 in group.missing)),
         # testing/FR-1331: what the merge of small items reads.
         kind: if(match?({:fixed, _}, group.kind), do: {:fixed, index}, else: group.kind),
