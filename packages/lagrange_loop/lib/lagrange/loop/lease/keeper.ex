@@ -3,9 +3,12 @@ defmodule Lagrange.Loop.Lease.Keeper do
   Renews a running loop's keys every 30 seconds while its runner lives
   (`coding-loop/FR-301`), linked to the runner. A renewal that finds no key
   of its epoch means the loop was reaped: the keeper exits, and the link
-  takes the runner down.
+  takes the runner down. A renewal the store fails is logged and tried
+  again at the next interval.
   """
   @moduledoc tier: :internal
+
+  require Logger
 
   alias Lagrange.Loop.Store.Lease
 
@@ -24,13 +27,19 @@ defmodule Lagrange.Loop.Lease.Keeper do
   end
 
   defp keep(loop_id, epoch, stale_after, every) do
-    case Lease.renew(loop_id, epoch, stale_after) do
-      0 ->
-        exit({:reaped, loop_id})
+    Process.sleep(every)
 
-      _ ->
-        Process.sleep(every)
-        keep(loop_id, epoch, stale_after, every)
+    case renewed(loop_id, epoch, stale_after) do
+      0 -> exit({:reaped, loop_id})
+      _ -> keep(loop_id, epoch, stale_after, every)
     end
+  end
+
+  defp renewed(loop_id, epoch, stale_after) do
+    Lease.renew(loop_id, epoch, stale_after)
+  rescue
+    error ->
+      Logger.warning("loop #{loop_id}: lease renewal failed: #{Exception.message(error)}")
+      :error
   end
 end
