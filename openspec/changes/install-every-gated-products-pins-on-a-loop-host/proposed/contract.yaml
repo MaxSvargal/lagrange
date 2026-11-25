@@ -1,0 +1,24 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-602/S1
+    test: test/host_loop_product_pins_test.exs
+    app: lagrange_host
+  - id: deployment/FR-602/S2
+    test: test/host_loop_product_pins_test.exs
+    app: lagrange_host
+  - id: deployment/FR-603/S1
+    test: test/host_loop_product_pins_test.exs
+    app: lagrange_host
+  - id: testing/FR-1555/S1
+    test: test/gatehouse/preflight_mise_stop_test.exs
+    app: gatehouse
+  - id: testing/FR-1555/S2
+    test: test/gatehouse/preflight_mise_stop_test.exs
+    app: gatehouse
