@@ -13,9 +13,12 @@
   Verified: S3 red before `check!/2` (no AssertionError raised), then `simulation_test.exs` 3 passed and `topology_test.exs` 8 passed. The figures come from `Lagrange.Loop.Test.WorldCoder` (SCR-001).
   Fault-injection: `World.check!/2` groups live loops by loop id instead of change.
   Caught-by: `simulation_test.exs` "checker: a watch that starts a live change again fails naming the change and both loops" and "checker: two live loops of one change fail, of two changes hold".
-- [ ] 2.2 Write `coding-loop/FR-307/S4` first in `simulation_test.exs`; red while `check!/2` counts neither parks nor prompt sizes. Then add the park and input-cap checks by design D2, with `ScriptedAgent` logging each prompt's size. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/simulation_test.exs`. {tokens: 30000}
+- [x] 2.2 Write `coding-loop/FR-307/S4` first in `simulation_test.exs`; red while `check!/2` counts neither parks nor prompt sizes. Then add the park and input-cap checks by design D2, with `ScriptedAgent` logging each prompt's size. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/simulation_test.exs`. {tokens: 30000}
   Fault-injection plan: count parks per run instead of per change; S4's park half passes when it must fail.
   Oracle: the prompt size is read from the bytes `ScriptedAgent` received, not from its scripted usage.
+  Verified: both S4 tests red before the checks (no AssertionError raised), then `simulation_test.exs` 5 passed and `topology_test.exs` 8 passed. The size is `byte_size(request.prompt)` logged by `Lagrange.Loop.Test.WorldCoder` (SCR-001); the 224000 tokens come from the change folder's file list in the first prompt's handoff.
+  Fault-injection: `World.check!/2` groups parks by task run instead of change.
+  Caught-by: `simulation_test.exs` "checker: a park storm fails naming the second park of the change" (the run fails on the prompt instead, no park finding).
 
 ## 3. The incidents already fixed
 

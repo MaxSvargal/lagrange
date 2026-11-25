@@ -1,9 +1,10 @@
 defmodule Lagrange.Loop.Test.WorldCoder do
   @moduledoc """
   The world's coder (`coding-loop/FR-307`): `Lagrange.Loop.Test.ScriptedAgent`
-  that also logs each turn to the world's `log:` as `%{changes:, spent:}`,
-  `spent` the input, cache-creation and output tokens its calls reported,
-  each call counted once.
+  that also logs each turn to the world's `log:` as `%{changes:, spent:,
+  prompt_bytes:}`, `spent` the input, cache-creation and output tokens its
+  calls reported, each call counted once, and `prompt_bytes` the size of the
+  prompt it received.
   """
   @behaviour Lagrange.Loop.Agent
 
@@ -18,7 +19,17 @@ defmodule Lagrange.Loop.Test.WorldCoder do
     result = ScriptedAgent.turn(request, opts)
 
     with {:ok, turn} <- result do
-      Elixir.Agent.update(log, &[%{changes: changes, spent: spent(turn.events)} | &1])
+      Elixir.Agent.update(
+        log,
+        &[
+          %{
+            changes: changes,
+            spent: spent(turn.events),
+            prompt_bytes: byte_size(request.prompt)
+          }
+          | &1
+        ]
+      )
     end
 
     result

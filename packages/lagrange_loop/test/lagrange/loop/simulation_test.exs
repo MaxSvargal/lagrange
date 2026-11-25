@@ -53,4 +53,73 @@ defmodule Lagrange.Loop.SimulationTest do
     assert error.message =~
              ~r/after tick 1: the coder reported \d+ tokens since the scenario began, over its bound 1000/
   end
+
+  @parked %{
+    "partial" => true,
+    "done" => "nothing",
+    "fragile" => "nothing",
+    "next" => "nothing",
+    "blocked" => "waits on a person"
+  }
+
+  # A scenario's world: park bound 1 unless the scenario states another.
+  defp scenario(dir, changes, opts), do: World.new(dir, changes, Keyword.put_new(opts, :parks, 1))
+
+  # Change c of three tasks whose folder holds 330 files of long paths: each
+  # coder session's first prompt lists them, more than 224000 tokens.
+  defp storm_of_parks(dir, note) do
+    deep = Enum.map_join(1..10, "/", &String.pad_leading("#{&1}", 245, "d"))
+
+    files =
+      Map.new(1..330, fn n ->
+        {"openspec/changes/c/#{deep}/#{String.pad_leading("#{n}", 250, "f")}", "x\n"}
+      end)
+
+    scenario(
+      dir,
+      %{
+        "c" =>
+          planned("status: approved\n", %{
+            spec: nil,
+            tasks: tasks(["1.1 One", "1.2 Two", "1.3 Three"]),
+            files: files
+          })
+      },
+      input_cap: 50_000,
+      script: %{
+        "c" =>
+          for(
+            n <- 1..3,
+            do: %{write: %{"lib/c#{n}.ex" => "defmodule C#{n} do\nend\n"}, note: note}
+          )
+      }
+    )
+  end
+
+  @tag scenario: "coding-loop/FR-307/S4"
+  test "checker: a park storm fails naming the second park of the change", %{dir: dir} do
+    w = storm_of_parks(Path.join(dir, "parks"), @parked)
+    error = assert_raise ExUnit.AssertionError, fn -> steps(w, 3) end
+
+    assert error.message =~
+             ~r/change c parked \d+ times, over its park bound 1: park 2 is task 1\.2 \(waiting\)/
+  end
+
+  @tag scenario: "coding-loop/FR-307/S4"
+  test "checker: with the parks removed, the oversized prompt fails naming its size", %{dir: dir} do
+    w =
+      storm_of_parks(dir, %{
+        "done" => "did the task",
+        "fragile" => "nothing",
+        "next" => "the next task"
+      })
+
+    error = assert_raise ExUnit.AssertionError, fn -> steps(w, 3) end
+
+    assert error.message =~
+             ~r/a prompt of (\d+) tokens to change c is over the input cap of 50000 tokens/
+
+    [_, size] = Regex.run(~r/a prompt of (\d+) tokens/, error.message)
+    assert String.to_integer(size) >= 224_000
+  end
 end

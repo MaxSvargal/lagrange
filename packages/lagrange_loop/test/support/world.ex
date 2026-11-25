@@ -22,7 +22,9 @@ defmodule Lagrange.Loop.Test.World do
   # `systemd-run` that marks its unit active and a `systemctl` that answers
   # from the unit's state file.
   def new(dir, changes, opts \\ []) do
-    root = repo!(dir, changes, config: "[push: true]")
+    root =
+      repo!(dir, changes, Keyword.merge([config: "[push: true]"], Keyword.get(opts, :repo, [])))
+
     mirror = Path.join(dir, "mirror.git")
     observer = Path.join(dir, "observer.git")
     person = Path.join(dir, "person")
@@ -57,7 +59,13 @@ defmodule Lagrange.Loop.Test.World do
       unit: Keyword.get(opts, :unit, &run_unit/2),
       ticker: Keyword.get(opts, :watch, :real),
       log: elem(Elixir.Agent.start_link(fn -> [] end), 1),
-      bounds: %{bound: Keyword.get(opts, :bound, :infinity)}
+      script: Keyword.get(opts, :script, %{}),
+      began: DateTime.utc_now(),
+      bounds: %{
+        bound: Keyword.get(opts, :bound, :infinity),
+        parks: Keyword.get(opts, :parks, :infinity),
+        input_cap: Keyword.get(opts, :input_cap, :infinity)
+      }
     }
   end
 
@@ -215,11 +223,12 @@ defmodule Lagrange.Loop.Test.World do
     [loop] = loops(w.root, run)
 
     steps =
-      for c <- loop.changes do
-        %{
-          write: %{"lib/#{c}.ex" => "defmodule #{String.upcase(c)} do\nend\n"},
-          run: turn(test, w.mirror, run, c, c in w.block)
-        }
+      for c <- loop.changes,
+          step <-
+            Map.get(w.script, c, [
+              %{write: %{"lib/#{c}.ex" => "defmodule #{String.upcase(c)} do\nend\n"}}
+            ]) do
+        Map.put(step, :run, turn(test, w.mirror, run, c, c in w.block))
       end
 
     log = {w.log, loop.changes}
@@ -369,8 +378,11 @@ defmodule Lagrange.Loop.Test.World do
 
   @doc """
   The bounds of `coding-loop/FR-307` after a tick: fails, naming the change
-  and the figure, when a change has two live loops or the world's coders
-  (`Lagrange.Loop.Test.WorldCoder`) reported more tokens than `bound:`.
+  and the figure, when a change has two live loops, the world's coders
+  (`Lagrange.Loop.Test.WorldCoder`) reported more tokens than `bound:`, a
+  change parked more often than `parks:` (its `verdict` and `harness_fault`
+  events since the world began, once per task run) or a coder received a
+  prompt over `input_cap:` tokens (its bytes divided by 4).
   """
   def check!(w, bounds) do
     live = Loop |> Ash.Query.for_read(:live, %{repo_root: w.root}) |> Ash.read!()
@@ -394,9 +406,35 @@ defmodule Lagrange.Loop.Test.World do
           "the coder reported #{spent} tokens since the scenario began, over its bound #{bounds[:bound]}"
         )
 
+    parks =
+      Event
+      |> Ash.Query.for_read(:in_repo, %{repo_root: w.root})
+      |> Ash.Query.filter(kind in ["verdict", "harness_fault"] and inserted_at >= ^w.began)
+      |> Ash.read!()
+      |> Enum.uniq_by(&(&1.task_run_id || &1.seq))
+
+    for {change, [_ | _] = parked} <- Enum.group_by(parks, & &1.change),
+        over?(length(parked), bounds[:parks]) do
+      park = Enum.at(parked, bounds[:parks])
+
+      broken!(
+        w,
+        "change #{change} parked #{length(parked)} times, over its park bound #{bounds[:parks]}: " <>
+          "park #{bounds[:parks] + 1} is task #{park.task || park.data["task"]} (#{park.data["verdict"] || park.kind})"
+      )
+    end
+
+    for turn <- turns, tokens = div(turn.prompt_bytes, 4), over?(tokens, bounds[:input_cap]) do
+      broken!(
+        w,
+        "a prompt of #{tokens} tokens to change #{Enum.join(turn.changes, "+")} is over the input cap of #{bounds[:input_cap]} tokens"
+      )
+    end
+
     :ok
   end
 
+  defp over?(_figure, nil), do: false
   defp over?(_figure, :infinity), do: false
   defp over?(figure, bound), do: figure > bound
 
