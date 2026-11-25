@@ -1,6 +1,6 @@
 # SCR-001: coding-loop/FR-299 keys the code by a tree a product's commit does not hold
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; the key is the git commit of the loop's own dependency in a product and the package trees in Lagrange's own checkout.
 
@@ -71,6 +71,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person
+Date: 2026-11-25
+Rationale: as recommended. The spec gains `coding-loop/FR-299/S6` for a product repository, and contract.yaml its scenario row, which the SCR listed as unchanged.

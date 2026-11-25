@@ -1,7 +1,7 @@
 ## 1. The pin
 
-- [ ] 1.1 Write `coding-loop/FR-298/S2` first in `packages/lagrange_loop/test/lagrange/loop/pinned_inputs_test.exs`; red while `Loop` has no `rebase` action. Then add `lock`, `config` and `code`, the `rebase` and `relock` actions and the migration by design D1, and pin at `Watch` launch and at `run` start. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/pinned_inputs_test.exs`. {tokens: 50000}
-  Fault-injection plan: merge the base without calling `rebase`; S2 fails on the stored pin.
+- [ ] 1.1 Write `coding-loop/FR-298/S2`, `coding-loop/FR-298/S6` and `coding-loop/FR-298/S7` first in `packages/lagrange_loop/test/lagrange/loop/pinned_inputs_test.exs`; red while `Loop` has no `rebase` action. Then add `lock`, `config` and `code`, the `rebase` and `relock` actions and the migration by design D1, pin at `Watch` launch and at `run` start, and move the pin forward after each of the four merges by design D3. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/pinned_inputs_test.exs`. {tokens: 50000}
+  Fault-injection plan: merge the base without calling `rebase`; S2 fails on the stored pin. Move the pin only in `bring_base/4`; S6 and S7 fail on the stale pin. Move it to every merged commit; S7 finds the pin at G.
   Oracle: the stored `Loop.commit` read through `Ash.get!`, and the `base_merged` event's two commits.
 
 ## 2. Checks read the pin
@@ -24,11 +24,11 @@
 
 ## 4. Pinned code
 
-- [ ] 4.1 Write `coding-loop/FR-299/S1` first in `simulation_test.exs`, the world holding a `_build` lock of the root checkout; red while units compile in the root. Then add the key, the build unit, the atomic publish and `unit/4`'s directory, build path and `--no-compile` by design D6. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/simulation_test.exs`. {tokens: 60000}
+- [ ] 4.1 Write `coding-loop/FR-299/S1` first in `simulation_test.exs`, the world holding a `_build` lock of the root checkout; red while units compile in the root. Then add the key, the build unit, the atomic publish and `unit/4`'s directory, build path and `--no-compile` by design D6, in a product as well as in Lagrange. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/simulation_test.exs`. {tokens: 60000}
   Fault-injection plan: drop `--no-compile`; S1 waits on the lock past its deadline. Build inside the tick; S1's second change starts a tick late.
   Oracle: the unit argv the world's fake `systemd-run` records, and the world's live-loop check.
-- [ ] 4.2 Write `coding-loop/FR-299/S4` first in `packages/lagrange_loop/test/lagrange/loop/pinned_code_test.exs`, with two commits in a test repository; red while the key is the commit. Then compute the key from tree hashes by design D6. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/pinned_code_test.exs`. {tokens: 30000}
-  Fault-injection plan: leave a path dependency's tree out of the key; a test commit that changes only that dependency reuses the old build, and a case of S4's file fails.
+- [ ] 4.2 Write `coding-loop/FR-299/S4` and `coding-loop/FR-299/S6` first in `packages/lagrange_loop/test/lagrange/loop/pinned_code_test.exs`, with two commits in a test repository and two in a test product repository; red while the key is the commit. Then compute the key from tree hashes, and in a product from the commit its lock pins, by design D6. Verify with `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/pinned_code_test.exs`. {tokens: 30000}
+  Fault-injection plan: leave a path dependency's tree out of the key; a test commit that changes only that dependency reuses the old build, and a case of S4's file fails. Read the tree hashes in a product; S6 fails on the missing path.
   Oracle: the build units the fake `systemd-run` records.
 - [ ] 4.3 Write `coding-loop/FR-299/S5` first in `simulation_test.exs` with the `truncate_build` fault kind of design D8; red while a unit can start from a `.tmp-` directory or a marker. Verify as in 4.1. {tokens: 30000}
   Fault-injection plan: rename before `chmod -R a-w`; S5 fails on a writable file under `code/K`. Write into `code/K` directly; S5 fails on a unit started from a partial directory.
